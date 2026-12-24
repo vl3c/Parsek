@@ -28,26 +28,20 @@ namespace Parsek
         /// Tracking Station: its traced legs, forward runs, forward arcs and the leg-less run
         /// entry) reads for "does this committed recording play a ghost the player could see
         /// now". It composes the same predicates the flight engine's playback flags read
-        /// (<see cref="ResolveHistoricalNeverReplayed"/> over
-        /// <see cref="PlaybackScopeTracker.IsHistoricalNeverReplayed"/>,
+        /// (<see cref="ResolveReplayScope"/>,
         /// <see cref="ShouldSkipExternalVesselGhost(Recording, bool)"/>,
         /// <see cref="ShouldHidePredictedTailGhostForScene"/>), in the engine's order.
-        /// A loop (its own loop, a looping chain, a mission loop unit member, a loop-synced
+        /// A loop (its own loop, a mission loop unit member, a loop-synced
         /// child) replays on its own clock and keeps every line it draws today, so it is never
         /// hidden here; the active Re-Fly session's own tree is exempt from the historical gate
         /// exactly as in the engine. Pure.
         /// </summary>
         internal static MapLineGhostHideReason ResolveMapLineGhostHideReason(
-            bool loopingLike,
-            bool inReFlySessionTree,
-            bool scopeHistorical,
+            bool historicalNeverReplayed,
             bool externalVesselSuppressed,
             bool predictedTailLiveVessel)
         {
-            if (loopingLike)
-                return MapLineGhostHideReason.None;
-            if (ResolveHistoricalNeverReplayed(
-                    loopingLike, inReFlySessionTree, scopeHistorical, forSpawn: false))
+            if (historicalNeverReplayed)
                 return MapLineGhostHideReason.HistoricalNotReplayed;
             if (externalVesselSuppressed)
                 return MapLineGhostHideReason.ExternalVesselSuppressed;
@@ -57,15 +51,12 @@ namespace Parsek
         }
 
         /// <summary>
-        /// <see cref="ResolveMapLineGhostHideReason(bool, bool, bool, bool, bool)"/> for
+        /// <see cref="ResolveMapLineGhostHideReason(bool, bool, bool)"/> for
         /// committed recording <paramref name="rec"/> at index <paramref name="index"/>, with its
-        /// inputs read the way the flight engine reads them. The cheap loop test runs first, and
-        /// the full loop-membership term (a chain walk) only for a recording a gate would hide.
+        /// inputs read the way the flight engine reads them.
         /// Reads, never notes, the replay-scope latch: the flight and Tracking Station sweeps
         /// own it. <paramref name="realVesselExists"/> is the launch-gated existence check
-        /// (<see cref="RealVesselExistsForRecording"/> in production). A pass over every recording
-        /// passes <paramref name="loopingChainIds"/> (<see cref="CollectLoopingChainIds"/>, taken
-        /// at its start), so the chain walk runs once per pass instead of once per chain piece.
+        /// (<see cref="RealVesselExistsForRecording"/> in production).
         /// </summary>
         internal static MapLineGhostHideReason ResolveMapLineGhostHideReasonForRecording(
             Recording rec,
@@ -74,58 +65,19 @@ namespace Parsek
             LoopUnitSet loopUnits,
             double currentUT,
             ReFlySessionMarker activeReFlyMarker,
-            Func<Recording, bool> realVesselExists,
-            HashSet<string> loopingChainIds = null)
+            Func<Recording, bool> realVesselExists)
         {
             if (rec == null || string.IsNullOrEmpty(rec.RecordingId))
                 return MapLineGhostHideReason.None;
-            if (rec.LoopPlayback || (loopUnits != null && loopUnits.IsMember(index)))
+            if (ResolveLoopingLike(rec, index, committed, loopUnits, out _))
                 return MapLineGhostHideReason.None;
 
-            double activationStartUT = GhostPlaybackEngine.ResolveGhostActivationStartUT(rec);
-            bool scopeHistorical = PlaybackScopeTracker.IsHistoricalNeverReplayed(
-                rec.RecordingId, currentUT, activationStartUT);
-            bool inReFlySessionTree = IsInReFlySessionTree(activeReFlyMarker, rec);
-            bool externalVesselSuppressed = ShouldSkipExternalVesselGhost(
-                rec, IsCommittedTreeActiveRecording(rec));
-            bool predictedTailLiveVessel = ShouldHidePredictedTailGhostForScene(
-                rec, currentUT, loopingLike: false, realVesselExists: realVesselExists);
-
-            MapLineGhostHideReason reason = ResolveMapLineGhostHideReason(
-                loopingLike: false, inReFlySessionTree, scopeHistorical,
-                externalVesselSuppressed, predictedTailLiveVessel);
-            if (reason == MapLineGhostHideReason.None)
-                return reason;
-
-            bool chainLooping = rec.IsChainRecording
-                && (loopingChainIds != null
-                    ? loopingChainIds.Contains(rec.ChainId)
-                    : RecordingChainQueries.IsChainLooping(rec.ChainId));
-            bool loopingLike = ResolveLoopingLike(
-                rec, index, chainLooping, committed, loopUnits, out _);
             return ResolveMapLineGhostHideReason(
-                loopingLike, inReFlySessionTree, scopeHistorical,
-                externalVesselSuppressed, predictedTailLiveVessel);
-        }
-
-        /// <summary>
-        /// The chain ids <see cref="RecordingChainQueries.IsChainLooping"/> answers true for over
-        /// <paramref name="committed"/>, into <paramref name="into"/> (cleared first): one walk for
-        /// a whole pass (todo PER-FRAME-COSTS-2026-12-22). Good for that pass only: a loop toggle
-        /// moves no version.
-        /// </summary>
-        internal static void CollectLoopingChainIds(
-            IReadOnlyList<Recording> committed, HashSet<string> into)
-        {
-            into.Clear();
-            if (committed == null) return;
-            for (int i = 0; i < committed.Count; i++)
-            {
-                Recording rec = committed[i];
-                if (rec != null && rec.LoopPlayback && rec.ChainBranch == 0
-                    && !string.IsNullOrEmpty(rec.ChainId))
-                    into.Add(rec.ChainId);
-            }
+                ResolveReplayScope(
+                    rec, onLoopClock: false, currentUT, activeReFlyMarker, notePlayhead: false).HidesGhost,
+                ShouldSkipExternalVesselGhost(rec, IsCommittedTreeActiveRecording(rec)),
+                ShouldHidePredictedTailGhostForScene(
+                    rec, currentUT, loopingLike: false, realVesselExists: realVesselExists));
         }
 
         /// <summary>

@@ -36,17 +36,45 @@ namespace Parsek
         internal static bool IsUnitMemberHiddenByStationApproach(
             LoopUnit unit, int memberIndex, double currentUT, double spanLoopUT,
             IStationApproachLiveQuery live)
+            => IsUnitMemberHiddenByStationApproach(unit, memberIndex, currentUT, spanLoopUT, live, out _);
+
+        /// <summary>The same, with the approach whose station hides the member
+        /// (<paramref name="hiding"/>, null when none does): on a run with two approaches the one
+        /// the member flies, else the first whose dock it comes after.</summary>
+        internal static bool IsUnitMemberHiddenByStationApproach(
+            in LoopUnit unit, int memberIndex, double currentUT, double spanLoopUT,
+            IStationApproachLiveQuery live, out LoopStationApproachPlan hiding)
         {
-            LoopStationApproachPlan plan = unit.StationApproach;
-            if (plan == null || live == null || memberIndex < 0 || UnitMemberOverlaps(unit))
+            hiding = null;
+            if (!StationMayHideMembers(unit, currentUT) || memberIndex < 0 || UnitMemberOverlaps(unit))
                 return false;
-            if (memberIndex == plan.CarrierIndex)
-                return plan.Mode == StationApproachMode.TimingOnly
+            if (IsStartStationPieceHiddenByCircling(unit, memberIndex, currentUT, spanLoopUT))
+                return true;
+            if (unit.StationApproach == null || live == null)
+                return false;
+            LoopStationApproachPlan plan = unit.StationApproachOf(memberIndex);
+            bool hidden;
+            if (plan != null)
+            {
+                hidden = plan.Mode == StationApproachMode.TimingOnly
                     && GhostPlaybackEngine.ResolveStationApproachFrame(unit, memberIndex, currentUT, spanLoopUT).Stretch
                         == StationApproachStretch.Docked
                     && live.IsStationLive(plan, currentUT);
-            return IsAfterDockMemberHiddenByStation(plan, memberIndex, currentUT, live);
+            }
+            else
+            {
+                plan = FindAfterDockApproach(unit, memberIndex, currentUT);
+                hidden = IsAfterDockMemberHiddenByStation(plan, memberIndex, currentUT, live);
+            }
+            hiding = hidden ? plan : null;
+            return hidden;
         }
+
+        /// <summary>Whether any member of <paramref name="unit"/> can be hidden for a live station: a
+        /// destination it docks to, or the start station when the launch active now circles away
+        /// from it. Pure.</summary>
+        internal static bool StationMayHideMembers(in LoopUnit unit, double currentUT)
+            => unit.StationApproach != null || TryFindCirclingWait(unit, currentUT, double.NaN, out _);
 
         /// <summary>
         /// The after-dock half of <see cref="IsUnitMemberHiddenByStationApproach"/>: member
@@ -58,6 +86,35 @@ namespace Parsek
             => plan != null && live != null
                 && plan.IsHiddenAfterDock(memberIndex)
                 && live.IsStationLive(plan, currentUT);
+
+        /// <summary>
+        /// The approach whose dock hides member <paramref name="memberIndex"/> of
+        /// <paramref name="unit"/> while its station lives: the first one it comes after, of those
+        /// the active launch meets (<see cref="LaunchMeetsStation"/>); null for none. The member
+        /// decides, not the clock: the station's own piece an undock leaves behind stays hidden
+        /// while the ship flies on to its next dock. Pure.
+        /// </summary>
+        internal static LoopStationApproachPlan FindAfterDockApproach(
+            in LoopUnit unit, int memberIndex, double currentUT)
+        {
+            for (LoopStationApproachPlan plan = unit.StationApproach; plan != null; plan = plan.Next)
+                if (plan.IsHiddenAfterDock(memberIndex) && LaunchMeetsStation(unit, plan, currentUT))
+                    return plan;
+            return null;
+        }
+
+        /// <summary>
+        /// Whether the launch active at <paramref name="currentUT"/> brings the ship to
+        /// <paramref name="plan"/>'s station. Always for the station the run is timed to; at a
+        /// later dock only when the schedule has a time error for it, so a way back no wait could
+        /// bring in is drawn as recorded, docked pair included. Pure over the unit.
+        /// </summary>
+        internal static bool LaunchMeetsStation(
+            in LoopUnit unit, LoopStationApproachPlan plan, double currentUT)
+            => !plan.IsLaterDock
+                || (unit.RelaunchSchedule != null
+                    && unit.RelaunchSchedule.TryResolveActiveLaunch(currentUT, out _, out long cycleIndex)
+                    && unit.RelaunchSchedule.TryGetLaterStationLeftoverSeconds(cycleIndex, out _));
 
         /// <summary>The step (seconds) the map's approach skew moves in. The ghost map vessel's orbit
         /// is re-seeded at each change of the sample's distance from the live clock, so a lead whose
@@ -88,8 +145,8 @@ namespace Parsek
         {
             docked = false;
             coastLeadSeconds = 0.0;
-            LoopStationApproachPlan plan = unit.StationApproach;
-            if (plan == null || memberIndex != plan.CarrierIndex || UnitMemberOverlaps(unit))
+            LoopStationApproachPlan plan = unit.StationApproachOf(memberIndex);
+            if (plan == null || UnitMemberOverlaps(unit))
                 return loopUT;
             LoopStationApproachFrame frame =
                 GhostPlaybackEngine.ResolveStationApproachFrame(unit, memberIndex, currentUT, loopUT);
@@ -129,7 +186,7 @@ namespace Parsek
             in LoopUnit unit, double currentUT, double loopUT, out LoopApproachTimeline timeline)
         {
             timeline = LoopApproachTimeline.Recorded;
-            if (!TryGetActiveCoastHold(unit, currentUT, out _, out _)
+            if (!TryGetActiveCoastHolds(unit, currentUT, out _)
                 || !unit.RelaunchSchedule.TryResolveActiveLaunch(currentUT, out double launchUT, out long cycleIndex))
                 return false;
             timeline = ResolveLaunchApproachTimeline(

@@ -331,7 +331,7 @@ namespace Parsek
                 PartModule module = prefab.Modules[m];
                 if (module == null || Array.IndexOf(ModPartModuleTable.FillClipModuleNames, module.moduleName) < 0) continue;
                 string clip = ModPartMember.ReadText(module, "animationName");
-                ModClipSamples samples = GetModClipSamples(modelRoot, prefab.partInfo?.name ?? prefab.name, clip);
+                ModClipSamples samples = GetModClipSamples(modelRoot, ProceduralPartCopy.CacheName(prefab), clip);
                 if (materials == null)
                     materials = new HashSet<Material>(
                         CollectPartOwnedMaterialProperties(heatInfo, lightInfo, colorChangerInfos).Keys);

@@ -324,10 +324,32 @@ namespace Parsek
                 inputs.Look.Look = look;
                 NoteLocal(RaceManifestCodec.KeyLook, look.ToString(CultureInfo.InvariantCulture));
             }
+            bool moved = Move(last);
             Post(last);
-            // What a newcomer flew waited for this, and a new look is in the next standing.
-            if (wasFirst || look >= 0)
+            // What a newcomer flew waited for this, and a new look or site is in the next standing.
+            if (wasFirst || look >= 0 || moved)
                 Run();
+        }
+
+        /// <summary>
+        /// Notes the move to another space center, which every later scene goes by (<see cref="RaceSession.MarkNow"/>).
+        /// This scene stays as it was built. What could not be noted has not happened: nobody is told, and the
+        /// next poll finds the clash again.
+        /// </summary>
+        private bool Move(SyncResult result)
+        {
+            int slot = result.NewSlot;
+            result.NewSlot = -1;
+            if (slot < 0 || !NoteLocal(RaceManifestCodec.NodeMoved, node =>
+                {
+                    node.RemoveNodes(RaceManifestCodec.NodeMoved);
+                    node.AddNode(RaceManifestCodec.WriteMoved(inputs.PlayerId, slot));
+                }))
+                return false;
+            ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture, "space center moved: from={0} to={1}", inputs.Look.SiteSlot, slot));
+            inputs.Look.SiteSlot = slot;
+            result.Messages.Add(result.NewSlotMessage);
+            return true;
         }
 
         /// <summary>

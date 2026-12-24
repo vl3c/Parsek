@@ -28,7 +28,7 @@ namespace Parsek.Tests.Race
         private ClaimStatus Marks(string milestone, string player, int day)
         {
             race.NoRetakes = true;
-            return Cell(race.Board(), milestone, player).Entries.Single(e => e.Claim.UT == Day(day)).Marks;
+            return Cell(race.Board(), milestone, player).Entries.Single(e => e.Reached.UT == Day(day)).Marks;
         }
 
         private BoardFixture RewindAfterCarol()
@@ -44,11 +44,11 @@ namespace Parsek.Tests.Race
             Assert.Equal(Row(Landing, "Ana", 31, "3.00"), Holders(false));
             Assert.Equal(Row(Landing, "Carol", 40, "3.00"), Holders(true));
             BoardCell cell = Cell(race.Board(), Landing, Ana);
-            BoardEntry blocked = cell.Entries.Single(e => e.Claim.UT == Day(31));
+            BoardEntry blocked = cell.Entries.Single(e => e.Reached.UT == Day(31));
             Assert.Equal(ClaimStatus.SeenFirst, blocked.Marks);
-            Assert.Equal(Day(40), blocked.SeenFirst.Claim.UT);
+            Assert.Equal(Day(40), blocked.SeenFirst.Reached.UT);
             Assert.Equal(Carol, race.Board().Players[blocked.SeenFirstOf].PlayerId);
-            Assert.Equal(Day(55), cell.Counting.Claim.UT);
+            Assert.Equal(Day(55), cell.Counting.Reached.UT);
         }
 
         [Fact]

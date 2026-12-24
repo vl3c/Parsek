@@ -65,6 +65,7 @@ import krpcdocs  # noqa: E402  (hides kRPC's doc XML from the boot: about 4 s a 
 import provlib  # noqa: E402
 import raceoverlay  # noqa: E402  (the pure half of `[fixture.raceOverlay]`, multiplayer T-48)
 import raceparse  # noqa: E402  (the race evaluator behind the raceParse row, multiplayer T-38)
+import racestructure  # noqa: E402  (its structure facets, multiplayer T-21)
 import rendercompose  # noqa: E402  (the M-A7 pure sibling behind the renderCompose row)
 import savepatch  # noqa: E402  (the pure FLIGHTSTATE patcher behind [[fixture.liveState]])
 import sharedboot  # noqa: E402
@@ -179,6 +180,8 @@ RP_SIDECAR_BY_PRESET = {
     "spawn-safety": None,
     # RSC-1's Real Spawn Control candidate: one committed landed recording, no RP.
     "spawn-control-target": None,
+    # RSC-4's looped Real Spawn Control candidate: one committed landed recording, no RP.
+    "spawn-control-loop": None,
     # HV-1's M2 synthetic drill-run tree alone: a committed tree only, no RP.
     "drill-harvest-route": None,
     # CI-5's background-claim tree: one committed two-recording tree, no RP.
@@ -1380,6 +1383,9 @@ class SelectionContext:
         # --stage-from: the save stage_fixture copies instead of the template
         # (a campaign runner's chained stage), checked by _stage_from_refusal.
         self.stage_from: Optional[str] = None
+        # --race-from: the race folder an earlier campaign stage left, for
+        # sharedFolder = "handover" (multiplayer T-50), checked by _race_from_refusal.
+        self.race_from: Optional[str] = None
         # --pair-dir / --pair-shared (multiplayer T-54): a pair child's barrier folder
         # (results/parallel/<run>/pairs/<group>) and the pair's shared folder
         # (<umbrella>/automation/rs/<run>/<group>), checked by _pair_args_refusal.
@@ -2324,7 +2330,15 @@ def stage_race_shared(spec: Dict, instance_dir: str, logger: HarnessLogger) -> b
                               "staging)" % (os.path.realpath(target), instance_dir))
         return False
     src = None
-    if source != hlib.RACE_SHARED_EMPTY:
+    if (source == hlib.RACE_SHARED_HANDOVER) != (_CTX.race_from is not None):
+        logger.error("Stage", "race shared folder: sharedFolder=%r and --race-from=%s go "
+                              "together; a lane that starts from another lane's folder flies "
+                              "only through tools/campaign_runner.py; aborting pre-boot "
+                              "(INVALID staging)" % (source, _CTX.race_from))
+        return False
+    if source == hlib.RACE_SHARED_HANDOVER:
+        src = _CTX.race_from
+    elif source != hlib.RACE_SHARED_EMPTY:
         if not hlib.is_race_fixture_path(source):
             logger.error("Stage", "race shared folder: sharedFolder=%r is not %r or %s<name>; "
                                   "aborting pre-boot (INVALID staging)"
@@ -2447,6 +2461,28 @@ def stage_race_overlay(spec: Dict, instance_dir: str, target_save: str,
         logger.error("Stage", "race overlay: %s; aborting pre-boot (INVALID staging)" % ex)
         return False
     return True
+
+
+def _staged_overlay(spec: Dict, instance_dir: str) -> Tuple[List[str], Dict[str, bytes]]:
+    """The declared overlay as `stage_race_overlay` lays it: the race node's lines, and the
+    files by path under the save's Parsek/."""
+    name, slot = raceoverlay.declared_race_overlay(spec.get("fixture"))
+    source = os.path.join(RACE_OVERLAYS_DIR, name, "slot%d" % slot)
+    with open(os.path.join(source, raceoverlay.RACE_OVERLAY_NODE_FILE), "rb") as fh:
+        node = raceoverlay.read_race_node(fh.read().decode("utf-8"), slot)
+    files = _read_tree(os.path.join(source, raceoverlay.RACE_OVERLAY_FILES_DIR))
+    local = files[raceoverlay.RACE_LOCAL_FILE].decode("utf-8")
+    files[raceoverlay.RACE_LOCAL_FILE] = raceoverlay.resolve_shared_folder(
+        local, os.path.abspath(race_shared_root(spec, instance_dir) or ""))[0].encode("utf-8")
+    return node, {raceoverlay.RACE_SAVE_DIR[1] + "/" + rel: data for rel, data in files.items()}
+
+
+def _read_tree(root: str) -> Dict[str, bytes]:
+    files: Dict[str, bytes] = {}
+    for rel, _size, _sha in _tree_rows(root):
+        with open(_io_path(os.path.join(root, *rel.split("/"))), "rb") as fh:
+            files[rel] = fh.read()
+    return files
 
 
 def _race_folder_entry(root: str, parts: Sequence[str]) -> Optional[str]:
@@ -2576,6 +2612,15 @@ def apply_race_save_step(args: Dict, instance_dir: str, spec: Dict) -> Tuple[boo
     if not (os.path.isdir(save) and _is_plain_child(saves_dir, instance_dir)
             and _is_plain_child(save, saves_dir)):
         return False, "save %r is missing, or is not a plain folder of saves/" % name
+    if args[hlib.RACE_SAVE_OP_KEY] == hlib.RACE_SAVE_OP_UNCHANGED:
+        try:
+            with open(os.path.join(save, "persistent.sfs"), "rb") as fh:
+                text = fh.read().decode("utf-8")
+            changed = raceoverlay.differences(text, _read_tree(os.path.join(save, raceoverlay.RACE_SAVE_DIR[0])),
+                                              *_staged_overlay(spec, instance_dir))
+        except (raceoverlay.RaceOverlayError, OSError, UnicodeDecodeError) as ex:
+            return False, str(ex)
+        return (False, "the game changed %s" % ", ".join(changed)) if changed else (True, "done")
     lose = args[hlib.RACE_SAVE_OP_KEY] == hlib.RACE_SAVE_OP_LOSE
     parts = [raceoverlay.RACE_SAVE_DIR + (f,)
              for f in (raceoverlay.RACE_FILE, raceoverlay.RACE_LOCAL_FILE)] if lose \
@@ -4761,18 +4806,31 @@ def _race_parse_skipped_row(expectations: Dict, reason: str) -> Dict:
     """The raceParse row when the scan does not run (same keys as a run row)."""
     return {"status": "SKIPPED", "reason": reason,
             "gating": raceparse.race_gating_armed(expectations), "leaked": False,
-            "unevaluable": False, "raceSnapshot": None, "folderFiles": 0,
-            "folderErrors": [], "unrecognised": [], "saves": [], "mismatches": []}
+            "folderLeaked": False, "folder": None, "unevaluable": False,
+            "raceSnapshot": None, "folderFiles": 0, "folderErrors": [],
+            "unrecognised": [], "saves": [], "mismatches": [],
+            "structure": {"status": "SKIPPED", "declared": False, "players": [],
+                          "gating": raceparse.race_structure_armed(expectations),
+                          "mismatches": [], "errors": []}}
+
+
+def _machine_names() -> Tuple[str, ...]:
+    """The account and computer name of this PC: what a shared race file must never say."""
+    names = (os.environ.get(k) for k in ("USERNAME", "USER", "COMPUTERNAME"))
+    return tuple(sorted({n for n in names if n}))
 
 
 def _race_parse_row(rp: "raceparse.RaceParseResult", drive: DriveResult) -> Dict:
     snap = drive.race_snapshot or {}
     return {"status": rp.status, "reason": "", "gating": rp.gating, "leaked": rp.leaked,
+            "folderLeaked": rp.folder_leaked,
+            "folder": rp.folder.to_dict(raceparse.ROW_FINDINGS_CAP) if rp.folder else None,
             "unevaluable": rp.unevaluable, "raceSnapshot": snap.get("path"),
             "folderFiles": rp.folder_files, "folderErrors": list(rp.folder_errors),
             "unrecognised": list(rp.unrecognised[:raceparse.ROW_FINDINGS_CAP]),
             "saves": [r.to_dict() for r in rp.saves],
-            "mismatches": rp.mismatches[:raceparse.ROW_FINDINGS_CAP]}
+            "mismatches": rp.mismatches[:raceparse.ROW_FINDINGS_CAP],
+            "structure": rp.structure.to_dict()}
 
 
 def _run_race_parse(spec: Dict, save_dir: str, run_save_name: str, instance_dir: str,
@@ -4782,35 +4840,41 @@ def _run_race_parse(spec: Dict, save_dir: str, run_save_name: str, instance_dir:
     row (thin I/O; every decision is raceparse.evaluate_race_parse)."""
     expectations = spec.get("expectations", {}) or {}
     snap = drive.race_snapshot or {}
-    listing: Optional[List[str]] = None
+    folder: Optional[Dict[str, bytes]] = None
     folder_errors: List[str] = []
     if not snap.get("ran") or not run_id:
         folder_errors.append("race shared-folder snapshot not taken (%s)"
                              % (snap.get("reason") or "no record"))
     else:
-        listing, problems = raceparse.walk_folder(
-            os.path.join(RESULTS_DIR, run_id + hlib.RACE_SNAPSHOT_DIR_SUFFIX))
+        folder, problems = raceparse.read_save_tree(
+            os.path.join(RESULTS_DIR, run_id + hlib.RACE_SNAPSHOT_DIR_SUFFIX), skip_race=False)
         if problems:
             folder_errors.extend(problems)
-            listing = None
+            folder = None
     saves: List[raceparse.RaceSaveInput] = []
+    host_ids = raceparse.host_flight_ids(spec, HARNESS_ROOT)
     if os.path.isdir(save_dir):
         files, problems = raceparse.read_save_tree(save_dir)
-        saves.append(raceparse.RaceSaveInput(run_save_name, files, problems))
+        saves.append(raceparse.RaceSaveInput(run_save_name, files, problems, host_ids))
     else:
         saves.append(raceparse.RaceSaveInput(run_save_name, None, ("no produced save",)))
     for snapshot_save_name, _suffix in hlib.spec_snapshot_saves(spec, run_save_name):
         named_dir = os.path.join(instance_dir, "saves", snapshot_save_name)
         if os.path.isdir(named_dir):
             files, problems = raceparse.read_save_tree(named_dir)
-            saves.append(raceparse.RaceSaveInput(snapshot_save_name, files, problems))
+            saves.append(raceparse.RaceSaveInput(snapshot_save_name, files, problems, host_ids))
         else:
             saves.append(raceparse.RaceSaveInput(snapshot_save_name, None,
                                                  ("no produced save",)))
-    rp = raceparse.evaluate_race_parse(expectations, listing, folder_errors, saves)
-    logger.info("Verify", "verify raceParse status=%s gating=%s leaked=%s folderFiles=%d "
+    rp = raceparse.evaluate_race_parse(expectations, folder, folder_errors, saves,
+                                       _machine_names())
+    logger.info("Verify", "verify raceParse status=%s gating=%s leaked=%s folder=%s "
+                          "folderFindings=%d folderUnread=%d folderUnjudged=%d folderFiles=%d "
                           "saves=%s unrecognised=%d"
-                % (rp.status, rp.gating, rp.leaked, rp.folder_files,
+                % (rp.status, rp.gating, rp.leaked, rp.folder.status if rp.folder else "-",
+                   len(rp.folder.findings) if rp.folder else 0,
+                   len(rp.folder.unread) if rp.folder else 0,
+                   len(rp.folder.unjudged) if rp.folder else 0, rp.folder_files,
                    ",".join("%s:%s:own=%s:ids=%d:files=%d:findings=%d"
                             % (r.label, r.status, r.own_player or "-", r.ids_scanned,
                                r.files_scanned, len(r.findings)) for r in rp.saves) or "-",
@@ -4829,8 +4893,24 @@ def _run_race_parse(spec: Dict, save_dir: str, run_save_name: str, instance_dir:
     elif mismatches:
         logger.warn("Verify", "raceParse (armed) %s: %s"
                     % ("LEAK -> PARSEK-FAIL(%s)" % hlib.RACE_ISOLATION_SUBKIND if rp.leaked
+                       else "PRIVATE DATA SHARED -> PARSEK-FAIL(%s)" % hlib.RACE_FOLDER_LEAK_SUBKIND
+                       if rp.folder_leaked
                        else "proved nothing -> INVALID(%s)" % hlib.RACE_PARSE_INVALID_SUBKIND,
                        mismatches[:raceparse.ROW_FINDINGS_CAP]))
+    structure = rp.structure
+    logger.info("Verify", "verify raceStructure status=%s gating=%s declared=%s players=%s"
+                % (structure.status, structure.gating, structure.declared,
+                   " ".join("slot%s:%s" % (p.slot, ",".join(
+                       "%s=%d" % kv for kv in p.values.items())) for p in structure.players) or "-"))
+    wrong = structure.mismatches + structure.errors
+    if wrong:
+        logger.warn("Verify", "raceStructure %s: %s" % (
+            "recorded %d report-only finding(s) (not gating; arm with [expectations.race."
+            "structure] gating = true)" % len(wrong) if not structure.gating
+            else "(armed) does not hold -> PARSEK-FAIL(%s)" % hlib.RACE_STRUCTURE_SUBKIND
+            if structure.failed
+            else "(armed) not read -> INVALID(%s)" % hlib.RACE_PARSE_INVALID_SUBKIND,
+            list(wrong[:raceparse.ROW_FINDINGS_CAP])))
     return rp
 
 
@@ -5873,13 +5953,18 @@ def run_verifiers(spec: Dict, instance_dir: str, run_save_name: str,
                            "" if sk.gating else " (report-only, not gating)", sk.problems))
 
     # 7h. raceParse (multiplayer T-38): the leak scan over every save a race lane
-    # produced. Runs only for a spec with [fixture.race] (no row, no flag, no log line
+    # produced (a rival's id in it) and over its shared folder (anything private in it).
+    # Runs only for a spec with [fixture.race] (no row, no flag, no log line
     # otherwise, so no other lane's result JSON changes). Reads the race shared-folder
     # snapshot results/<runId>_race/ (taken at KSP exit, before the next lane stages)
     # and the run save plus each snapshotSaves save under verify_root (the post-quit
     # private copy on the pipelined path), never the live shared folder. Report-only
     # unless [expectations.race] gating = true; armed, a leak reds
-    # PARSEK-FAIL(race-isolation) and a scan that proved nothing is INVALID(race-parse).
+    # PARSEK-FAIL(race-isolation) or PARSEK-FAIL(race-folder-leak) and a scan that
+    # proved nothing is INVALID(race-parse). The same row holds the structure facets
+    # (T-21) over the snapshot and the saves' own mirrors, always measured; armed by
+    # [expectations.race.structure] gating = true, a window that does not hold reds
+    # PARSEK-FAIL(race-structure).
     if hlib.spec_race_fixture(spec) is not None:
         if not driver_valid:
             detail["raceParse"] = _race_parse_skipped_row(expectations, "driver-invalid")
@@ -9128,11 +9213,18 @@ def print_dry_run_plan(selected: Sequence[Dict], instance_root_fn, logger: Harne
                                hlib.SNAPSHOT_SAVE_MISSING_SUBKIND))
         if hlib.spec_race_fixture(spec) is not None:
             if raceparse.race_gating_armed(exp):
-                verify_line += (", raceParse(armed: leak scan -> PARSEK-FAIL(%s) on a leak, "
+                verify_line += (", raceParse(armed: leak scan -> PARSEK-FAIL(%s) on a rival id in a "
+                                "save, PARSEK-FAIL(%s) on private data in the race folder, "
                                 "INVALID(%s) when it proves nothing)"
-                                % (hlib.RACE_ISOLATION_SUBKIND, hlib.RACE_PARSE_INVALID_SUBKIND))
+                                % (hlib.RACE_ISOLATION_SUBKIND, hlib.RACE_FOLDER_LEAK_SUBKIND,
+                                   hlib.RACE_PARSE_INVALID_SUBKIND))
             else:
                 verify_line += ", raceParse(report-only leak scan)"
+            if raceparse.race_structure_armed(exp):
+                verify_line += (", raceStructure(armed: a window that does not hold -> "
+                                "PARSEK-FAIL(%s))" % hlib.RACE_STRUCTURE_SUBKIND)
+            elif racestructure.structure_block(exp.get(raceparse.RACE_BLOCK)) is not None:
+                verify_line += ", raceStructure(report-only windows)"
         print(verify_line)
         print("")
     print("=== end plan ===")
@@ -9229,6 +9321,10 @@ def run(argv: Optional[Sequence[str]] = None, runtime: Optional[Runtime] = None)
                              "tools/campaign_runner.py chained stage (<run>/<chain>/<stage>/in "
                              "under results/campaign/, with the runner's handover marker); "
                              "--slot or --lease only, one lane")
+    parser.add_argument("--race-from",
+                        help="the shared race folder a lane with sharedFolder = \"handover\" "
+                             "starts from: a tools/campaign_runner.py stage's race/ folder, "
+                             "with the runner's marker; --slot or --lease only, one lane")
     parser.add_argument("--pair-dir",
                         help="a paired lane's barrier folder (results/parallel/<run>/pairs/"
                              "<group>), handed by tools/parallel_runner.py; --slot only, one "
@@ -9256,9 +9352,10 @@ def run(argv: Optional[Sequence[str]] = None, runtime: Optional[Runtime] = None)
             parser.error("--slot and --instance-dir are mutually exclusive")
     if args.tests_prebuilt and slot is None:
         parser.error("--tests-prebuilt is accepted only with --slot")
-    if args.stage_from and slot is None and not args.lease:
-        parser.error("--stage-from is accepted only with --slot or --lease (a campaign "
-                     "runner's child)")
+    for flag, value in (("--stage-from", args.stage_from), ("--race-from", args.race_from)):
+        if value and slot is None and not args.lease:
+            parser.error("%s is accepted only with --slot or --lease (a campaign "
+                         "runner's child)" % flag)
     if bool(args.pair_dir) != bool(args.pair_shared):
         parser.error("--pair-dir and --pair-shared go together")
     if args.pair_dir and slot is None:
@@ -9440,6 +9537,13 @@ def _run_invocation(args, runtime, umbrella_root: str, logger, selected_ids: Lis
             return 2
         _CTX.stage_from = real
         logger.info("Select", "campaign handover accepted: --stage-from %s" % real)
+    if _arg_str(args, "race_from") and not (_CTX.lease_requested and not _CTX.lease_mode):
+        refusal, real = _race_from_refusal(args.race_from, selected_ids, runtime)
+        if refusal:
+            logger.error("Select", "refusing --race-from: %s" % refusal)
+            return 2
+        _CTX.race_from = real
+        logger.info("Select", "campaign handover accepted: --race-from %s" % real)
 
     if _arg_str(args, "pair_dir"):
         refusal = _pair_args_refusal(args.pair_dir, args.pair_shared, selected, umbrella_root)
@@ -9534,8 +9638,22 @@ def _stage_from_refusal(stage_from: str, selected_ids: Sequence[str], runtime: R
     folder, the save's persistent.sfs). A slot child's runner holds the machine
     lock, checked at every boundary; a leased run's holds its own lock under
     ``results/campaign/``, checked here."""
+    return _handover_refusal(campaign.stage_from_refusal, campaign.HANDOVER_FILE,
+                             "persistent.sfs", stage_from, selected_ids, runtime, env)
+
+
+def _race_from_refusal(race_from: str, selected_ids: Sequence[str], runtime: Runtime,
+                       env: Optional[Dict[str, str]] = None) -> Tuple[Optional[str], str]:
+    """``_stage_from_refusal`` for ``--race-from``."""
+    return _handover_refusal(campaign.race_from_refusal, campaign.RACE_HANDOVER_FILE,
+                             "race.cfg", race_from, selected_ids, runtime, env)
+
+
+def _handover_refusal(decide, marker_file: str, needed_file: str, path: str,
+                      selected_ids: Sequence[str], runtime: Runtime,
+                      env: Optional[Dict[str, str]]) -> Tuple[Optional[str], str]:
     env = os.environ if env is None else env
-    real = os.path.realpath(stage_from)
+    real = os.path.realpath(path)
     root = os.path.realpath(os.path.join(RESULTS_DIR, campaign.CAMPAIGN_RESULTS_DIRNAME))
     if _CTX.lease_mode:
         runner = slotrun.decide_runner_token(
@@ -9545,7 +9663,7 @@ def _stage_from_refusal(stage_from: str, selected_ids: Sequence[str], runtime: R
         if not runner.ok:
             return "no live campaign_runner.py --lease behind it: %s" % runner.reason, real
     try:
-        with open(os.path.join(os.path.dirname(real), campaign.HANDOVER_FILE), "r",
+        with open(os.path.join(os.path.dirname(real), marker_file), "r",
                   encoding="utf-8") as fh:
             marker = json.load(fh)
     except (OSError, ValueError):
@@ -9554,10 +9672,10 @@ def _stage_from_refusal(stage_from: str, selected_ids: Sequence[str], runtime: R
     def norm(p: str) -> str:
         return os.path.normcase(p).replace(os.sep, "/")
 
-    refusal = campaign.stage_from_refusal(
+    refusal = decide(
         norm(real), norm(root), list(selected_ids), _CTX.slot_mode or _CTX.lease_mode,
         env.get(slotrun.RUNNER_TOKEN_ENV), marker,
-        os.path.isfile(os.path.join(real, "persistent.sfs")))
+        os.path.isfile(os.path.join(real, needed_file)))
     return refusal, real
 
 

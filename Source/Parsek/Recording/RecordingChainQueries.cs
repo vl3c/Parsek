@@ -317,8 +317,7 @@ namespace Parsek
         /// Note: deliberately does not check PlaybackEnabled (bug #433): hiding the ghost
         /// visual must not change the answer. It does NOT gate the chain tip's spawn: a
         /// looped phase keeps the chain's first run real, so the tip spawns once and later
-        /// loop replays stay ghost-only (design 12.7, operator ruling 2026-09-27). It marks
-        /// the chain's segments as looping-like for the replay-scope render gate and names
+        /// loop replays stay ghost-only (design 12.7, operator ruling 2026-09-27). It names
         /// the tip spawn in the log (GhostPlaybackLogic.LogChainLoopFirstRunSpawn). Inside a
         /// <see cref="CommittedChainIndexScope"/> the answer comes from its index.
         /// </summary>

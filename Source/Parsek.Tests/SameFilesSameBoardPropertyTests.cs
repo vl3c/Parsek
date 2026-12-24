@@ -362,8 +362,8 @@ namespace Parsek.Tests
                 for (int i = 0; i < row.Cells.Length; i++)
                 {
                     foreach (BoardEntry e in row.Cells[i].Entries)
-                        text.AppendFormat(CultureInfo.InvariantCulture, "  {0}: {1} {2:R} since={3} marks={4} {5} {6} {7}{8}\n", i, e.Claim.MilestoneId, e.Claim.UT, e.Claim.Since,
-                            e.Marks & ~(ClaimStatus.CannotWatchHere | ClaimStatus.ArrivedLate), e.Unproved, e.Tool?.MarkKind, e.SeenFirst?.Claim.Since, e == row.Cells[i].Counting ? " counts" : "");
+                        text.AppendFormat(CultureInfo.InvariantCulture, "  {0}: {1} {2:R} since={3} marks={4} {5} {6} {7}{8}\n", i, e.Reached.MilestoneId, e.Reached.UT, e.Reached.Since,
+                            e.Marks & ~(ClaimStatus.CannotWatchHere | ClaimStatus.ArrivedLate), e.Unproved, e.Tool?.MarkKind, e.SeenFirst?.Reached.Since, e == row.Cells[i].Counting ? " counts" : "");
                 }
             }
         }

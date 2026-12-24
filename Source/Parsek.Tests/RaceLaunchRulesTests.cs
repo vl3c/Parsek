@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Runtime.Serialization;
 using Parsek.Patches;
 using Xunit;
 
@@ -27,6 +26,8 @@ namespace Parsek.Tests
 
         public void Dispose()
         {
+            ParsekRaceLaunchHold.DifficultyOverrideForTesting = null;
+            ParsekGameModeGate.ResetForTesting();
             FactCapture.ArmForLoadedSave(false, "test");
             RaceGate.Clear(out _);
             ParsekLog.ResetTestOverrides();
@@ -127,28 +128,18 @@ namespace Parsek.Tests
         [Fact]
         public void RaceScenarioLoad_SwitchesTheOptionOff()
         {
-            HighLogic previous = HighLogic.fetch;
-            try
-            {
-                // HighLogic.CurrentGame lives on HighLogic.fetch, which is null without the game.
-                HighLogic.fetch = BackgroundRecorderCharacterizationSupport.Alive<HighLogic>();
-                var game = (Game)FormatterServices.GetUninitializedObject(typeof(Game));
-                game.Parameters = (GameParameters)FormatterServices.GetUninitializedObject(typeof(GameParameters));
-                game.Parameters.Difficulty = new GameParameters.DifficultyParams { AllowOtherLaunchSites = true };
-                HighLogic.CurrentGame = game;
-                ConfigNode node = RaceLinkCodecTests.BuildLinkNode();
-                node.SetValue(RaceLinkCodec.KeyAlternateSites, "False");
-                var scenario = new ParsekRaceScenario();
-                scenario.OnAwake();
-                scenario.OnLoad(node);
-                scenario.OnDestroy();
-                Assert.False(game.Parameters.Difficulty.AllowOtherLaunchSites);
-                Assert.Single(logLines, l => l.Contains("switched off again at=load"));
-            }
-            finally
-            {
-                HighLogic.fetch = previous;
-            }
+            // The gate asks for the running game too, and there is none.
+            ParsekGameModeGate.ModeOverrideForTesting = Game.Modes.CAREER;
+            var difficulty = new GameParameters.DifficultyParams { AllowOtherLaunchSites = true };
+            ParsekRaceLaunchHold.DifficultyOverrideForTesting = () => difficulty;
+            ConfigNode node = RaceLinkCodecTests.BuildLinkNode();
+            node.SetValue(RaceLinkCodec.KeyAlternateSites, "False");
+            var scenario = new ParsekRaceScenario();
+            scenario.OnAwake();
+            scenario.OnLoad(node);
+            scenario.OnDestroy();
+            Assert.False(difficulty.AllowOtherLaunchSites);
+            Assert.Single(logLines, l => l.Contains("switched off again at=load"));
         }
 
         [Fact]

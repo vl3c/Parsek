@@ -67,6 +67,8 @@ namespace Parsek.Reaim
             h = Mix(h, schedule.PhaseAnchorUT);
             h = Mix(h, schedule.CadenceSeconds);
             h = Mix(h, schedule.Prograde);
+            if (plan.ParkingKeepsRecordedFlightTime)
+                h = Mix(h, plan.ParkingKeepsRecordedFlightTime);
             // Only a moon launch carries these, so every other digest is unchanged.
             if (schedule.MoonLaunch != null)
             {
@@ -74,6 +76,14 @@ namespace Parsek.Reaim
                 h = Mix(h, schedule.MoonLaunch.MoonPeriodSeconds);
                 h = Mix(h, schedule.MoonLaunch.CadenceSeconds);
                 h = Mix(h, schedule.MoonLaunch.FirstWindowBestMinusFlownSeconds);
+                h = Mix(h, plan.MoonTurnEligible);
+                if (plan.MoonTurnAxis != null)
+                {
+                    h = Mix(h, plan.MoonTurnAxis.Normal.x);
+                    h = Mix(h, plan.MoonTurnAxis.Normal.y);
+                    h = Mix(h, plan.MoonTurnAxis.Normal.z);
+                }
+                h = Mix(h, schedule.MoonLaunch.Turns != null);
                 MoonPadWait pad = schedule.MoonLaunch.Pad;
                 if (pad != null)
                 {

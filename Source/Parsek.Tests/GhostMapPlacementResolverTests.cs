@@ -855,7 +855,7 @@ namespace Parsek.Tests
                 Assert.True(stamp == "NoteGhostPositioned" || stamp == "StampPositionedThisFrame",
                     "unstamped ghost position write: " + m.Value);
             }
-            Assert.Equal(11, writes);
+            Assert.Equal(12, writes);
         }
 
         /// <summary>

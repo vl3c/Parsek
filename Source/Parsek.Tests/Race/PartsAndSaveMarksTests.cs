@@ -103,7 +103,7 @@ namespace Parsek.Tests.Race
         public void TheHoverNamesTheParts_ThereWereByThen()
         {
             Assert.Equal("day 12 p | Bogdan, day 12, 1:00:00. 0 points: flown with parts outside this game's list: a, b or more. "
-                    + "0 points: flown with changed values: c or more. A race day is 6 hours.",
+                    + "0 points: flown with changed values: c or more. A game day is 6 hours.",
                 Says(View(Race(Mark("outside", "a", 1), Mark("outside", "b", 2), Mark("changed", "c", 3), Mark("outside", "d", Day(13)))), Bogdan));
         }
 
@@ -127,7 +127,7 @@ namespace Parsek.Tests.Race
             race.Of(Bogdan).SaveMarks.Add(Mark(FactCapture.ResearchUnderOtherTree, "heavyRocketry", Day(15)));
             Assert.Equal("Mun/Orbit: Bogdan @241200 2.00; Mun/Landing: Ana @522000 3.00", Held(race.Board()));
             SpaceRaceView view = View(race);
-            Assert.Equal("day 18 m | Bogdan, day 18, 1:00:00. 0 points: after research under another tech tree on day 15. A race day is 6 hours.",
+            Assert.Equal("day 18 m | Bogdan, day 18, 1:00:00. 0 points: after research under another tech tree on day 15. A game day is 6 hours.",
                 Says(view, Bogdan));
             Assert.Equal("! Bogdan", SpaceRaceText.HeaderName(view.Players[1]));
             Assert.Equal("Nothing shared yet. Tick to see Bogdan's flights, from the next scene on. "

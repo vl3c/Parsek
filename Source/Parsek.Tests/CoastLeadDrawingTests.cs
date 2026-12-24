@@ -130,7 +130,7 @@ namespace Parsek.Tests
                             live, unit.PhaseAnchorUT, D.UndockUT, D.SpanS, unit.RelaunchSchedule, null, 0.0).LoopUT;
                     if (unit.RelaunchSchedule != null && unit.RelaunchSchedule.LadderExtraSeconds(0) > 0.0)
                         repeats++;
-                    Assert.False(GhostPlaybackLogic.TryGetActiveCoastHold(unit, live, out _, out _));
+                    Assert.False(GhostPlaybackLogic.TryGetActiveCoastHolds(unit, live, out _));
                     Assert.Equal(0.0, GhostPlaybackLogic.ComputeUnitCoastLeadSeconds(unit, live, loopUT));
                 }
             }
@@ -634,11 +634,11 @@ namespace Parsek.Tests
             {
                 Assert.True(turnBack.IsActive);
                 Assert.Equal(wantLead, turnBack.OrbitUT(loopUT) - loopUT, 1);
-                Assert.Equal(wantShift, turnBack.BodyFixedShiftFor("Kerbin"), 1);
+                Assert.Equal(wantShift, turnBack.BodyFixedShiftFor("Kerbin").Seconds, 1);
                 // A coast section's conic turns by the launch's own share of the planet's spin, one
                 // value before, in and after the hold.
                 Assert.Equal(D.UndockUT - launch, ParsekFlightGhostPositioner.ResolveCheckpointOrbitTurnSeconds(
-                    turnBack, "Kerbin"), 3);
+                    turnBack, "Kerbin").Seconds, 3);
             }
         }
 

@@ -1,4 +1,16 @@
 ## organized version-4 fixtures
+# harness/fixtures/saves/bdock-origin-redock-recorded edges=7 on-row=6
+line 0e655dc8f42549f5a91cc170c8045de2/018b55773fe14d9daf2c6af00d266dee rows=1 span=[472.4,563.6]
+  edge 563.6 Orbit > Docked miss
+line 0e655dc8f42549f5a91cc170c8045de2/19d313a609df495e8f6386ba6ff5ecca rows=6 span=[357.3,580.2]
+  edge 466.1 Orbit > Docked row
+  edge 472.4 Docked > Orbit row
+  edge 563.6 Orbit > Docked row
+  edge 570.3 Docked > Orbit row
+line 0e655dc8f42549f5a91cc170c8045de2/3bec2569ff484fb2bf9efad2d889bb4d rows=3 span=[570.3,3900.3]
+  edge 947.7 Orbit > Docked row
+  edge 953.7 Docked > Orbit row
+line 0e655dc8f42549f5a91cc170c8045de2/53438ad7263b4ef0809d69d30f78dd69 rows=1 span=[953.7,3900.4]
 # harness/fixtures/saves/bdock-redock-transfer-recorded edges=7 on-row=6
 line 78573ea3346d4deea0750c6db983ed67/1902b5ead92b41f38d67f75aae94e4ee rows=6 span=[471.6,3900.1]
   edge 634.0 Orbit > Docked row
@@ -26,6 +38,18 @@ line f8090c31dc494aea98986fbf195f9078/824f7497dd4e4f20b65de63c211f1fd7 rows=2 sp
   edge 196.1 Ascent > Circularization row
   edge 380.3 Circularization > Orbit miss
 line f8090c31dc494aea98986fbf195f9078/bad23dd253c74990965188498a2bd633 rows=1 span=[381.2,386.0]
+# harness/fixtures/saves/bdock-station-flown-recorded edges=7 on-row=6
+line b2e446d00feb4ee299b7ceee65421a1a/235717fdddf34f64acfe5ed1acb65385 rows=5 span=[474.1,3960.1]
+  edge 649.8 Orbit > Docked row
+  edge 656.0 Docked > Orbit row
+  edge 764.3 Orbit > Docked row
+  edge 769.8 Docked > Orbit row
+line b2e446d00feb4ee299b7ceee65421a1a/4d64736df2a540fa9dc028e9d29cbe2a rows=1 span=[656.0,764.3]
+  edge 764.3 Orbit > Docked miss
+line b2e446d00feb4ee299b7ceee65421a1a/50e561db57224634803214ad3c91d7bd rows=1 span=[769.8,3960.1]
+line b2e446d00feb4ee299b7ceee65421a1a/575fabef647347498e9a2972807fd3ec rows=3 span=[357.2,484.1]
+  edge 467.9 Orbit > Docked row
+  edge 474.1 Docked > Orbit row
 # harness/fixtures/saves/duna-direct-landing-recorded edges=8 on-row=5
 line d7c1c2982b1e4b4884034090503b8a87/2c56b1bc481e49f497172b234ca69bc6 rows=6 span=[4653504.3,9169648.2]
   edge 4653505.3 Prelaunch > Ascent miss
@@ -110,6 +134,29 @@ line d06a8384dbe646b18d9210de151a459f/ba1a7766fdc94c03a7079440cf2caa2f rows=1 sp
 line d06a8384dbe646b18d9210de151a459f/bb1348c6f8c54dc48471d47b4fe550af rows=3 span=[2952.6,13100.0]
   edge 8394.9 Orbit > Docked row
   edge 8400.4 Docked > Orbit row
+# harness/fixtures/saves/station-stay-recorded edges=7 on-row=6
+line fc76ecde43e645a1ab78a3e92f36bb61/641b4e02910d473aac1adff605de6670 rows=1 span=[12644.0,20750.0]
+line fc76ecde43e645a1ab78a3e92f36bb61/c0c2547f16dc4f85870b935bcace407a rows=3 span=[471.5,10458.5]
+  edge 647.0 Orbit > Docked row
+  edge 10445.5 Docked > Orbit row
+line fc76ecde43e645a1ab78a3e92f36bb61/c13c233b877a4ce88d817c02bbc524cf rows=1 span=[10445.5,12638.2]
+  edge 12638.2 Orbit > Docked miss
+line fc76ecde43e645a1ab78a3e92f36bb61/f1a7e98857b74b38bc53c7bbe45f5dce rows=6 span=[357.2,20750.0]
+  edge 465.2 Orbit > Docked row
+  edge 471.5 Docked > Orbit row
+  edge 12638.2 Orbit > Docked row
+  edge 12644.0 Docked > Orbit row
+# harness/fixtures/saves/station-trio-recorded edges=6 on-row=6
+line 5dbf94794825423a9ce75270d84b86ff/677db2f6cbfe41ab9669483e6753bddb rows=3 span=[357.0,481.4]
+  edge 465.1 Orbit > Docked row
+  edge 471.6 Docked > Orbit row
+line 5dbf94794825423a9ce75270d84b86ff/6ea7ba4b15fe45ff8abe39e3fc40365f rows=1 span=[8812.8,16850.0]
+line 5dbf94794825423a9ce75270d84b86ff/99c8206f73a74daca4997304aea5ac7a rows=3 span=[6530.5,16850.0]
+  edge 8807.0 Orbit > Docked row
+  edge 8812.8 Docked > Orbit row
+line 5dbf94794825423a9ce75270d84b86ff/b7cfa5ffcd48484aac9e1c2bca865896 rows=3 span=[471.6,6543.4]
+  edge 646.3 Orbit > Docked row
+  edge 6530.5 Docked > Orbit row
 # Source/Parsek.Tests/Fixtures/FormatGolden/v2 edges=2 on-row=1
 line a10e0000000000000000000000000001/a10e0000000000000000000000000011 rows=3 span=[100.0,420.0]
   edge 140.0 Ascent > Circularization row

@@ -1530,6 +1530,7 @@ namespace Parsek
         internal static void ResetForTesting()
         {
             CurrentUTNow = GetCurrentUTSafe;
+            ResetTrackingStationFailurePauseForTesting();
             ghostNamesAppliedVersion = int.MinValue;
             TrackingStationSpawnOverrideForTesting = null;
             OrbitSeedResolver.ResetForTesting();
@@ -1563,6 +1564,7 @@ namespace Parsek
             flightPlacedMapVessels.Clear();
             flightLoopKeptMapVessels.Clear();
             trackingStationPlacedTrajectories.Clear();
+            circlingMap.Clear();
             trackingStationStateVectorOrbitTrajectories.Clear();
             trackingStationStateVectorCachedIndices.Clear();
             activeReFlyDeferredStateVectorGhostSessions.Clear();
@@ -1871,6 +1873,7 @@ namespace Parsek
             flightPlacedMapVessels.Clear();
             flightLoopKeptMapVessels.Clear();
             trackingStationPlacedTrajectories.Clear();
+            circlingMap.Clear();
             trackingStationStateVectorOrbitTrajectories.Clear();
             trackingStationStateVectorCachedIndices.Clear();
             activeReFlyDeferredStateVectorGhostSessions.Clear();
@@ -1963,6 +1966,7 @@ namespace Parsek
             bool hadProto = vesselsByRecordingIndex.ContainsKey(index);
             bool hadFlightEntries = flightPendingMapVessels.ContainsKey(index)
                 || flightPlacedMapVessels.ContainsKey(index)
+                || circlingMap.Vessels.ContainsKey(index)
                 || flightLastMapOrbitByIndex.ContainsKey(index)
                 || flightStateVectorOrbitTrajectories.ContainsKey(index)
                 || flightSoiGapStateVectorExpectedBodies.ContainsKey(index)
@@ -2010,6 +2014,7 @@ namespace Parsek
                 IndexShift.DictAfterInsert(flightPendingMapVessels, pivot);
                 IndexShift.DictAfterInsert(flightPlacedMapVessels, pivot);
                 IndexShift.DictAfterInsert(trackingStationPlacedTrajectories, pivot);
+                IndexShift.DictAfterInsert(circlingMap.Vessels, pivot);
                 IndexShift.DictAfterInsert(flightSoiGapStateVectorExpectedBodies, pivot);
                 IndexShift.DictAfterInsert(flightLastMapOrbitByIndex, pivot);
                 IndexShift.DictAfterInsert(flightStateVectorOrbitTrajectories, pivot);
@@ -2026,6 +2031,7 @@ namespace Parsek
                 IndexShift.DictAfterDelete(flightPendingMapVessels, pivot);
                 IndexShift.DictAfterDelete(flightPlacedMapVessels, pivot);
                 IndexShift.DictAfterDelete(trackingStationPlacedTrajectories, pivot);
+                IndexShift.DictAfterDelete(circlingMap.Vessels, pivot);
                 IndexShift.DictAfterDelete(flightSoiGapStateVectorExpectedBodies, pivot);
                 IndexShift.DictAfterDelete(flightLastMapOrbitByIndex, pivot);
                 IndexShift.DictAfterDelete(flightStateVectorOrbitTrajectories, pivot);

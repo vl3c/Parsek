@@ -24,14 +24,16 @@ namespace Parsek.Logistics
     /// (docs/dev/plans/plan-route-instant-docks.md, rulings O1 and O8): the recorded run less the
     /// docked time beyond the pause at each dock, or back to the recorded run when the loop no
     /// longer takes the cuts. The run length and the interval (same multiple) are written only
-    /// after a dry build of the loop unit took the cuts, so the clock, the ghosts and every
-    /// number the player reads change together.
+    /// after a dry build of the loop unit took the cuts, or the relaunch schedule the route runs on
+    /// can take them, so the clock, the ghosts and every number the player reads change together.
     ///
     /// <para>A route with no run on the way switches at once. A running one is looked at when
     /// the tick has flown every owed window, and switches in a later run than the one it was
     /// first seen in, before that run reaches its first dock and its first cut: the loop restarts
     /// at that run's own launch, so the ghost does not jump, no delivery is owed for the time
-    /// before it and none is lost.</para>
+    /// before it and none is lost. A route timed to a launch window (a relaunch schedule, or docked
+    /// time left out before the flight, which starts the run later) has no launch to restart at in
+    /// the middle of a run: it switches before its first run or parked between two.</para>
     /// </summary>
     internal static class RouteStaySwitch
     {
@@ -106,12 +108,16 @@ namespace Parsek.Logistics
                 return;
             }
             GhostPlaybackLogic.LoopUnit unit = unitOpt.Value;
-            // Only a flat clock has launches this can restart at. A unit that left it (the cuts
-            // were refused later) counts nothing the restart could keep.
+            // Only a flat clock has launches this can restart at in the middle of a run, and only
+            // while the launch itself stays where it is.
             bool flat = unit.RelaunchSchedule == null && !unit.ReaimPlan.HasValue;
+            // A flat unit that refused the cuts flies the recorded run already, with no pause to park in.
+            bool launchMoves = flat && route.StayCutPlan.LeadCuts > 0
+                && (!route.HasCutRun || GhostPlaybackLogic.CarriesStaticCuts(unit));
+            bool betweenRunsOnly = unit.RelaunchSchedule != null || launchMoves;
             bool started = RouteLoopClock.TryGetRouteLoopState(
                 unit, currentUT, out double loopUT, out long cycle, out bool inTail);
-            double launchUT = started && flat ? unit.PhaseAnchorUT + cycle * unit.CadenceSeconds : double.NaN;
+            double launchUT = started ? LaunchUT(unit, flat, cycle, currentUT) : double.NaN;
             // Time went back past the remembered launch: the run flying now is another one.
             if (started && flat && !(launchUT >= state.WaitLaunchUT - SameLaunchSeconds))
                 state.WaitLaunchUT = launchUT;
@@ -123,7 +129,9 @@ namespace Parsek.Logistics
                 wait = "run-under-way";
             else if (!started)
                 anchorUT = Math.Max(route.LoopAnchorUT, unit.PhaseAnchorUT);
-            else if (flat && inTail)
+            else if (betweenRunsOnly && !inTail)
+                wait = "mid-run";
+            else if ((flat || betweenRunsOnly) && inTail)
                 // Parked between runs: the next launch keeps its distance from the last one.
                 anchorUT = Math.Max(currentUT, launchUT + Interval(route, runLength));
             else if (flat && Math.Abs(launchUT - state.WaitLaunchUT) <= SameLaunchSeconds)
@@ -151,6 +159,17 @@ namespace Parsek.Logistics
             ParsekLog.Info(Tag,
                 $"Route run length: route {RouteIds.Short(route.Id)} loop restarted at " +
                 $"loopAnchorUT={anchorUT.ToString("R", IC)} at ut={currentUT.ToString("R", IC)} - nothing owed before it");
+        }
+
+        // The launch of the run the clock is in, or parked after; NaN on a re-aimed clock.
+        private static double LaunchUT(GhostPlaybackLogic.LoopUnit unit, bool flat, long cycle, double currentUT)
+        {
+            if (flat)
+                return unit.PhaseAnchorUT + cycle * unit.CadenceSeconds;
+            return unit.RelaunchSchedule != null
+                && unit.RelaunchSchedule.TryResolveActiveLaunch(currentUT, out double launchUT, out _)
+                ? launchUT
+                : double.NaN;
         }
 
         // The first recorded instant of a run after which a restart at its launch would deliver a
@@ -186,17 +205,21 @@ namespace Parsek.Logistics
                 return true;
             if (route.HasCutRun)
             {
-                if (GhostPlaybackLogic.CarriesStaticCuts(current.Value))
+                if (GhostPlaybackLogic.LeavesOutDockedTime(current.Value))
                     runLength = cutRun;
                 return true;
             }
-            // A scheduled unit takes no cuts at any run length. A dry build of one would announce
-            // its launches at the cut spacing under this route's name, and the live build would
-            // then find none of the launches it has flown or announced.
-            if (current.Value.RelaunchSchedule != null)
-                return true;
             RouteStaySwitchState state = StateOf(route);
             string key = (route.LoopUnitBuilderSignature ?? "") + "|" + route.StayCutPlanSignature;
+            // A scheduled unit is asked, never built dry: a dry build would announce its launches at
+            // the cut spacing under this route's name, and the live build would then find none of
+            // the launches it has flown or announced.
+            if (current.Value.RelaunchSchedule != null)
+            {
+                if (ScheduleTakesCuts(route, plan, current.Value, state, key))
+                    runLength = cutRun;
+                return true;
+            }
             if (!string.Equals(state.ProbeKey, key, StringComparison.Ordinal))
             {
                 if (!TryProbe(route, cutRun, currentUT, out bool takes))
@@ -211,6 +234,28 @@ namespace Parsek.Logistics
             if (state.ProbeTakesCuts)
                 runLength = cutRun;
             return true;
+        }
+
+        // The loop builder's own rule for the schedule the route runs on, read off the unit that
+        // still plays the recorded run.
+        private static bool ScheduleTakesCuts(Route route, RouteStayCutPlan plan,
+            GhostPlaybackLogic.LoopUnit unit, RouteStaySwitchState state, string key)
+        {
+            MissionRelaunchSchedule schedule = unit.RelaunchSchedule;
+            string refusal = MissionRelaunchSchedule.StayCuts.Refuse(
+                route.StayLoopCuts, plan.LeadCuts, schedule.IsStationLadder, schedule.LastTimedEventUT,
+                unit.SpanStartUT, unit.SpanEndUT);
+            if (!string.Equals(state.ProbeKey, key, StringComparison.Ordinal))
+            {
+                state.ProbeKey = key;
+                state.ProbeTakesCuts = refusal == null;
+                ParsekLog.Info(Tag,
+                    $"Route run length: route {RouteIds.Short(route.Id)} launch schedule " +
+                    $"{(refusal == null ? "takes" : "refuses (" + refusal + ")")} the docked stay cuts " +
+                    $"(leadCuts={plan.LeadCuts.ToString(IC)} startsLater={plan.LeadSeconds.ToString("0.###", IC)}s " +
+                    $"recorded run {route.TransitDuration.ToString("0.###", IC)}s)");
+            }
+            return refusal == null;
         }
 
         // Builds the loop unit as the route would run it with the cuts, then puts the route and

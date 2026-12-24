@@ -40,7 +40,7 @@ namespace Parsek
             {
                 if (rival == player || !row.Cells[rival].Entries.Exists(e => e.Scores))
                     continue;
-                first = first ?? players[player].StandingOf(entry.Claim.Since);
+                first = first ?? players[player].StandingOf(entry.Reached.Since);
                 if (first == null)
                 {
                     entry.Marks |= ClaimStatus.HistoryIncomplete;
@@ -49,7 +49,7 @@ namespace Parsek
                 int seen;
                 if (!first.Seen.TryGetValue(players[rival].PlayerId, out seen))
                     continue;
-                entry.SeenFirst = row.Cells[rival].Entries.Find(e => e.Scores && e.Claim.Since <= seen);
+                entry.SeenFirst = row.Cells[rival].Entries.Find(e => e.Scores && e.Reached.Since <= seen);
                 entry.SeenFirstOf = rival;
                 if (entry.SeenFirst != null)
                     return true;

@@ -79,6 +79,9 @@ namespace Parsek.Tests.Logistics
                 return total;
             }
 
+            public int ReadActualInventory(string identityHash) =>
+                InventoryCalls.Where(c => c.Item.IdentityHash == identityHash).Sum(c => c.Units);
+
             public void EmitAction(RouteEvent a) => EmittedActions.Add(a);
         }
 
@@ -157,6 +160,7 @@ namespace Parsek.Tests.Logistics
                 ResourceActualReader = writers.ReadActualResource,
                 InventoryWriter = writers.WriteInventory,
                 InventoryActualCountReader = writers.ReadInventoryActualCount,
+                InventoryActualReader = writers.ReadActualInventory,
                 EventEmitter = writers.EmitAction,
                 // M4a A3 (Horn A): the direct ApplyDeliveryFromPlan tests model a
                 // single complete delivery, so the cycle-complete CompletedCycles
@@ -325,6 +329,51 @@ namespace Parsek.Tests.Logistics
             // Status transition uses the partial reason string.
             Assert.Equal(RouteStatus.Active, route.Status);
             Assert.Contains(logLines, l => l.Contains("delivered-partial"));
+        }
+
+        // catches: the delivered row not naming the stored parts, so the next stop of the run
+        // cannot tell what is still aboard; the parts' snapshots bloating the save; or the row
+        // losing them over a save and load.
+        [Fact]
+        public void StoredParts_DeliveredRowNamesWhatWasStored_AndSurvivesASave()
+        {
+            var route = BuildInTransitKscRoute();
+            InventoryPayloadItem jetpacks = new InventoryPayloadItem
+            {
+                IdentityHash = "hash-jet", PartName = "evaJetpack", Quantity = 3,
+                StoredPartSnapshot = new ConfigNode("STOREDPART"),
+            };
+            var plan = new DeliveryPlan(
+                Array.Empty<ResourceDeliveryLine>(),
+                new[]
+                {
+                    new InventoryDeliveryLine(jetpacks, new InventorySlotAddress(0, 0, 0), 1),
+                    new InventoryDeliveryLine(jetpacks, new InventorySlotAddress(0, 0, 1), 1),
+                    new InventoryDeliveryLine(jetpacks, InventorySlotAddress.None, 1),
+                },
+                isPartial: true, isZero: false);
+            var writers = new CapturingWriters();
+
+            RouteOrchestrator.ApplyDeliveryFromPlan(route, plan, BuildContext(writers));
+
+            RouteEvent row = Assert.Single(writers.EmittedActions);
+            RouteEventLog.ResetForTesting();
+            RouteEventLog.Add(row);
+            var saved = new ConfigNode("PARSEK");
+            RouteEventLog.SaveInto(saved);
+            RouteEventLog.ResetForTesting();
+            RouteEventLog.LoadFrom(saved);
+            RouteEvent loaded = Assert.Single(RouteEventLog.Events);
+            RouteEventLog.ResetForTesting();
+            foreach (RouteEvent r in new[] { row, loaded })
+            {
+                InventoryPayloadItem stored = Assert.Single(r.RouteInventoryManifest);
+                Assert.Equal("hash-jet", stored.IdentityHash);
+                Assert.Equal(2, stored.Quantity);
+                Assert.Null(stored.StoredPartSnapshot);
+                Assert.Equal(3, Assert.Single(r.RouteRequestedInventoryManifest).Quantity);
+            }
+            Assert.NotNull(jetpacks.StoredPartSnapshot);
         }
 
         // catches: zero-fill silently treated as no-op (cycle never completes,
@@ -1381,7 +1430,7 @@ namespace Parsek.Tests.Logistics
                 plan, name => name == "Oxidizer" ? 60.0 : 100.0,
                 inventoryActualCount: 1, inventoryUnitsAttempted: 1);
 
-            Assert.Equal("Oxidizer 60/120; evaJetpack 2/2 not placed (no room)", summary);
+            Assert.Equal("Oxidizer 60/120; evaJetpack 2/2 not placed", summary);
 
             // Rejected stored-part writes (stock refused a call the planner
             // assigned) get their own unit-count clause.

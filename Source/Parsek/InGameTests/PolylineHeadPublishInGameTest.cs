@@ -60,6 +60,12 @@ namespace Parsek.InGameTests
             RecordingStore.ClearCommittedTreesInternal();
             RecordingStore.AddCommittedInternal(bodyFixed);
             RecordingStore.AddCommittedInternal(anchored);
+            // Both recordings start a minute before now, so without a replay-scope mark they are past
+            // flights and the map draws no line for them (GhostPlaybackLogic.ResolveMapLineGhostHideReason).
+            // The playhead is noted before their starts, as after a rewind to before them.
+            var scopeBefore = new PlaybackScopeTracker.ScopeCopy();
+            NotePlayheadBeforeStart(bodyFixed);
+            NotePlayheadBeforeStart(anchored);
             try
             {
                 if (!mapWasOn)
@@ -85,6 +91,7 @@ namespace Parsek.InGameTests
                     RecordingStore.AddCommittedInternal(prevRecordings[i]);
                 for (int i = 0; i < prevTrees.Count; i++)
                     RecordingStore.AddCommittedTreeInternal(prevTrees[i]);
+                PlaybackScopeTracker.RestoreAfterAbandonedRewind(scopeBefore);
             }
 
             Comparison bf = stats[bodyFixed.RecordingId];
@@ -106,6 +113,12 @@ namespace Parsek.InGameTests
             InGameAssert.AreEqual(0, bf.Anchored, "the ascent leg has no conic on either side and must stay body-fixed");
             InGameAssert.AreEqual(an.Count, an.Anchored,
                 "the vacuum leg between two conics of one orbit must be conic-anchored on every compared frame");
+        }
+
+        private static void NotePlayheadBeforeStart(Recording rec)
+        {
+            double start = PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT(rec);
+            PlaybackScopeTracker.NotePlayhead(rec.RecordingId, start - 1.0, start);
         }
 
         private sealed class Comparison

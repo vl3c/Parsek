@@ -1,0 +1,247 @@
+schema = 1
+id = "RACE-6-two-saves-in-turn"
+tier = "operator"
+# =====================================================================================
+# TWO PLAYERS' SAVES EXCHANGE A FLIGHT AND ITS MILESTONE THROUGH ONE SHARED FOLDER, PLAYED IN TURN
+# (multiplayer T-39, the first form, and the board of T-28; docs/dev/plans/multiplayer/test-and-harness.md; design
+# docs/dev/design-competitive-multiplayer.md 11). AUTHORED 2026-12-23, NEVER FLOWN.
+#
+# WHAT IT PROVES, with the real recorder, the real shared folder (`${raceShared}`) and the real import:
+#   shared     Ana commits a flight and it is in the shared folder: `exported`, then `copied out` with
+#              every file.
+#   received   Bob joins afterwards. He takes in what the others shared before he shares anything
+#              (`reason=first-import`), and has Ana's flight with all its files, under the number she
+#              gave it. It never enters his own list of recordings (`kind=committed` stays 0).
+#   milestone  Stock pays Ana the first orbit of Kerbin during the flight. Her own board and then Bob's
+#              have the row, with her id and the same date.
+#   held back  Ana loads her save from before the flight. Looking around takes nothing back:
+#              `reason=withdrawal`, and she still shares the flight.
+#   left       Ana does something there (a building upgrade). The flight leaves the race, the player is
+#              told exactly once, and the share number goes on: it is not used twice.
+#   gone       Bob is back: his save shows Ana's newer share with no flight in it, and the row is gone
+#              from his board.
+#   isolation  The raceParse row (armed): no save holds another player's id outside its race
+#              directory.
+#   structure  What each of them shared holds together: no gap, no broken link, every named file there and
+#              as it was written, the save's own copy the same (report-only for now).
+#
+# `RaceCommand action=sync` IS A WAIT, not a push: it answers when the game's own exchange has gone
+# through the folder once more and has nothing left to do, so the lane has no dwell.
+#
+# HOW SHE GETS TO ORBIT, and what that leaves unproved. `CheatTeleport op=orbit-direct` puts the recorded
+# Flea from the pad into a 100 km orbit: stock's own Set Orbit call, after which stock itself sees a vessel
+# in orbit and completes its achievement. The flight carries the teleport's mark, so the date is on every
+# board and scores nothing (design 7.12): the row has no holder and 0 points, and `held=0` for both. The
+# holder and the points of an exchanged milestone need a flown orbit (T-28; a kRPC mission of minutes).
+#
+# HOW THE PATTERNS WERE CHECKED BEFORE A FLIGHT. Race6LaneLogTests (xUnit) plays these steps with two
+# saves and a shared folder on the disk through the game's own setup, exchange, transport, import and seam
+# formatters, and matches every pattern below, required and forbidden, against what they wrote.
+#
+# PRE-REGISTERED READINGS:
+#   - `racecommand-sync-timeout`: the exchange never came to rest. Read the last `[RaceSync]` lines; the
+#     staged folder first (`shared folder: state=`), then a hold that nothing ends.
+#   - "left the game" before race6-a-looked: loading a save moved the change token by itself
+#     (EffectiveState.ContentToken), so a look into an old save takes flights back. A product defect.
+#   - `not exported` / `not shared: reason=` on the way to race6-a-flew: the recording was not ready to be
+#     shared (RaceExportSource's reasons). Its files are written by the commit; a product defect.
+#   - rival1 with fewer files than it names: the import or its hold; a product defect.
+#   - no `MilestoneAchieved 'Kerbin/Orbit'` after `cheatteleport direct:`: stock saw no change to ORBITING
+#     within the 10 s (it holds a teleported vessel packed at first). The lane's own way, no defect of the
+#     exchange: raise the wait.
+#   - `cheatteleport direct:` and no `Tool used in this flight`: FactCapture is not armed in a race save, or
+#     the recorder did not take the teleport (`[Recorder] Cheat teleport detected`, its action=).
+#   - no row on Ana's own board: the commit booked no milestone, or the export left it out
+#     (`exported ... milestones= withoutFlight= leftOut=`). A row there and none in Bob's: the import.
+#   - `unverified:` in the row's marks: the recording does not cover the date it claims (FlightCover).
+#   - `exittospacecenter` refused with `dialog-required`: the commit left a tree behind (RW-15 has the same
+#     four steps).
+#   - no `applied=true` for the upgrade: the preset's funds. Easy starts with 250000; the upgrade costs
+#     150000 at most.
+#
+# TO LOOK AT after the flight: `race6-b-space-race`, the Space Race window over Bob's real board, the first
+# picture of it that is no made-up state. The row `Orbit` under Kerbin has Ana's day with a `!`, and no color.
+#
+# WHAT IS NOT HERE, and comes with T-28 (todo MP-RACE6-SECOND-FORM): Ana's ghost at site 0 in Bob's game, a
+# held first with its points, Bob's ledger against stock's, and a Mission Rewatch, during which nothing is
+# shared.
+#
+# TIME. One boot, two new games and three loads of the Space Center, one editor and one launch: 115 to
+# 145 s, by SITES-1 (four new games and four launches, 116 s) and SWS-1 (96 s), and 15 s for the orbit and
+# the window.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) reuse - no lane has two saves that share; the later race
+# lanes start from staged folders; (2) two explicit-UT waits, 3 s on the pad so that the
+# recording has a beginning and 10 s in orbit (CHEAT-3's), each keyed on a mark; (3)-(5) no burns, dwells or
+# coasts, the teleport stands in for the ascent; (6) every step is
+# deterministic, retry none; (7) recordings {0,0}: the save the lane was staged with stays as it was;
+# (8) operator, as every race lane; (9) flight_efficiency.py is owed after the first flight.
+# =====================================================================================
+description = "Two saves of one race exchange a flight (multiplayer T-39, AUTHORED, NEVER FLOWN): Ana commits a short flight that a teleport takes into orbit and shares it, Bob joins and receives it with all its files and has her first orbit on his board, Ana loads her save from before the flight, where a look changes nothing and a building upgrade takes the flight out of the race with one message, and Bob's save then shows her newer share without it and without the milestone."
+instanceProfile = "stock-tree"
+tags = ["race", "RACE-6", "career", "new-game", "save-switch", "editor", "teleport", "milestone", "board"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/fresh-career"
+injectedRecordings = "none"
+craft              = []
+snapshotSaves      = ["${runSave}-a", "${runSave}-b"]
+
+[fixture.race]
+sharedFolder = "empty"
+
+[driver]
+kind = "seam"
+# Budgets: 3 LoadGame and 2 RaceSetup, 300 each, GoToEditor 120, LaunchFromEditor 180, StartRecording 180,
+# 2 WarpToUT, CommitTree, ExitToSpaceCenter and SaveGame 120 each, KscAction 60, 6 RaceCommand sync 60
+# each = 3000; runtime 3400 adds the reads and FlushAndQuit.
+steps = [
+  { cmd = "LoadGame",         args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+
+  # ---- Ana creates the race and saves before she flies ----
+  { cmd = "RaceSetup",        args = { action = "create", race = "Taking Turns", name = "Ana", folder = "${raceShared}", mode = "CAREER", preset = "Easy", look = "0", as = "fresh-career-a" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",       args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "RaceCommand",      args = { action = "sync" },                                    expect = "OK", budget = 60 },
+  { cmd = "SaveGame",         args = { name = "race6-before-flight" },                       expect = "OK", budget = 120 },
+  { cmd = "MissionMark",      args = { label = "race6-a-created" },                          expect = "OK" },
+
+  # ---- her flight: a few seconds on the pad, into orbit, committed ----
+  { cmd = "GoToEditor",       args = { facility = "VAB", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                                                expect = "OK", budget = 180 },
+  { cmd = "StartRecording",                                                                  expect = "OK", budget = 180 },
+  { cmd = "MissionMark",      args = { label = "race6-a-on-pad" },    label = "pad",         expect = "OK" },
+  { cmd = "WarpToUT",         args = { ut = "${pad.ut+3}", maxRate = "1" },                  expect = "OK", budget = 120 },
+  { cmd = "CheatTeleport",    args = { op = "orbit-direct", body = "Kerbin", sma = "700000" }, expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race6-a-in-orbit" },  label = "orbit",       expect = "OK" },
+  { cmd = "WarpToUT",         args = { ut = "${orbit.ut+10}", maxRate = "1" },               expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                   expect = "OK" },
+  { cmd = "CommitTree",                                                                      expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                   expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                               expect = "OK", budget = 120 },
+  { cmd = "RaceCommand",      args = { action = "sync" },                                    expect = "OK", budget = 60 },
+  { cmd = "ListHandles",      args = { kind = "committed" },                                 expect = "OK" },
+  { cmd = "ListHandles",      args = { kind = "board" },                                     expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race6-a-flew" },                             expect = "OK" },
+
+  # ---- Bob joins and receives it ----
+  { cmd = "RaceSetup",        args = { action = "join", folder = "${raceShared}", name = "Bob", as = "fresh-career-b" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",       args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "RaceCommand",      args = { action = "sync" },                                    expect = "OK", budget = 60 },
+  { cmd = "ListHandles",      args = { kind = "committed" },                                 expect = "OK" },
+  { cmd = "ListHandles",      args = { kind = "board" },                                     expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race6-b-has-it" },                           expect = "OK" },
+  { cmd = "UiAction",         args = { op = "open", window = "main" },                       expect = "OK" },
+  { cmd = "UiAction",         args = { op = "open", window = "spacerace" },                  expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "race6-b-space-race" },                      expect = "OK" },
+  { cmd = "DumpGuiTree",      args = { label = "race6-b-space-race" },                       expect = "OK" },
+
+  # ---- Ana goes back to before the flight: first she looks, then she plays on ----
+  { cmd = "LoadGame",         args = { save = "fresh-career-a", name = "race6-before-flight", scene = "spacecenter", playerLoad = "true" }, expect = "OK", budget = 300 },
+  { cmd = "RaceCommand",      args = { action = "sync" },                                    expect = "OK", budget = 60 },
+  { cmd = "ListHandles",      args = { kind = "committed" },                                 expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race6-a-looked" },                           expect = "OK" },
+  { cmd = "KscAction",        args = { action = "upgrade-facility", facility = "SpaceCenter/TrackingStation" }, expect = "OK", budget = 60 },
+  { cmd = "RaceCommand",      args = { action = "sync" },                                    expect = "OK", budget = 60 },
+  { cmd = "MissionMark",      args = { label = "race6-a-played-on" },                        expect = "OK" },
+
+  # ---- Bob's save again: the flight is gone ----
+  { cmd = "LoadGame",         args = { save = "fresh-career-b", name = "persistent", scene = "spacecenter", playerLoad = "true" }, expect = "OK", budget = 300 },
+  { cmd = "RaceCommand",      args = { action = "sync" },                                    expect = "OK", budget = 60 },
+  { cmd = "ListHandles",      args = { kind = "committed" },                                 expect = "OK" },
+  { cmd = "ListHandles",      args = { kind = "board" },                                     expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race6-b-lost-it" },                          expect = "OK" },
+  { cmd = "FlushAndQuit",                                                                    expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["career", "scene-ksc", "scene-editor", "scene-flight"]
+D19 = ["create", "join", "two-saves", "quickload-drop"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.race]
+gating = true
+
+# Report-only until its reading runs (T-21). Ana shares three times or more: the empty save, the flight,
+# and what is left without it. Bob shares once, his empty save: no link to follow and no file named.
+[expectations.race.structure]
+gating = false
+players = 2
+[[expectations.race.structure.player]]
+slot = 0
+standings = { min = 3 }
+latestSeq = { min = 3 }
+latestComplete = { min = 3 }
+links = { min = 2 }
+behind = 0
+brokenLinks = 0
+gaps = 0
+unusable = 0
+missingFiles = 0
+changedFiles = 0
+mirrorDiffs = 0
+[[expectations.race.structure.player]]
+slot = 1
+standings = 1
+latestSeq = 1
+latestComplete = 1
+links = 0
+behind = 0
+gaps = 0
+unusable = 0
+mirrorDiffs = 0
+
+[expectations.logContracts]
+required = [
+  # ---- one race, and Bob is the second player in it ----
+  "\\[Race\\] Create: raceId=(race_[0-9a-f]{32}) playerId=p_[0-9a-f]{32} save=fresh-career-a slot=0 [\\s\\S]*?\\[Race\\] Join: raceId=\\1 playerId=p_[0-9a-f]{32} save=fresh-career-b slot=1 ",
+
+  # ---- Ana shares an empty save, then her flight with all its files. When the Space Center shares once
+  #      more, that share finds the files there already: files=0 of the same number ----
+  "\\[Race\\] Create: [\\s\\S]*?\\[RaceSync\\] exported seq=1 flights=0 trees=0 [\\s\\S]*?copied out seq=1 files=0 of=0\\s[\\s\\S]*?racecommand sync: lastSync=\\d{4}-\\S+Z ownSeq=1 ownFlights=0 rivals=0\\s[\\s\\S]*?MISSIONMARK label=race6-a-created ut=",
+  "MISSIONMARK label=race6-a-on-pad ut=[\\s\\S]*?\\[RaceSync\\] exported seq=(\\d+) flights=([1-9]\\d*) trees=1 [^\\n]* milestones=[1-9]\\d* withoutFlight=0 leftOut=0 [\\s\\S]*?copied out seq=\\1 files=([1-9]\\d*) of=\\3\\s(?:[\\s\\S]*?\\[RaceSync\\] exported seq=(\\d+) flights=\\2 trees=1 [\\s\\S]*?copied out seq=\\4 files=0 of=\\3\\s[\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=\\4|[\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=\\1) ownFlights=\\2 rivals=0\\s[\\s\\S]*?listhandles kind=committed count=\\2 [\\s\\S]*?MISSIONMARK label=race6-a-flew ut=",
+
+  # ---- stock pays her the first orbit, and the date is the same on her board and on Bob's ----
+  "MISSIONMARK label=race6-a-on-pad ut=[\\s\\S]*?Tool used in this flight: kind=CheatTeleport [\\s\\S]*?cheatteleport direct: [^\\n]* from=Kerbin to=Kerbin [\\s\\S]*?Game state: MilestoneAchieved 'Kerbin/Orbit' [\\s\\S]*?listhandles board row index=\\d+ id=Kerbin/Orbit holders=none names='' ut=none points=0\\.00 marks='(p_[0-9a-f]{32}@[0-9.]+):tool:CheatTeleport'\\s[\\s\\S]*?MISSIONMARK label=race6-a-flew ut=[\\s\\S]*?listhandles board row index=\\d+ id=Kerbin/Orbit holders=none names='' ut=none points=0\\.00 marks='\\1:tool:CheatTeleport'\\s[\\s\\S]*?MISSIONMARK label=race6-b-has-it ut=",
+
+  # ---- Bob takes it in before he shares anything, and has every file ----
+  "MISSIONMARK label=race6-a-flew ut=[\\s\\S]*?\\[RaceSync\\] not shared: reason=first-import\\s[\\s\\S]*?rival's standing applied: player=(p_[0-9a-f]{32}) seq=(\\d+) flights=([1-9]\\d*) [\\s\\S]*?\\[RaceSync\\] exported seq=1 flights=0 [\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=1 ownFlights=0 rivals=1 rival1=\\1,\\2,\\3,([1-9]\\d*)/\\4\\s[\\s\\S]*?MISSIONMARK label=race6-b-has-it ut=",
+  "\\[Race\\] Create: raceId=\\S+ playerId=(p_[0-9a-f]{32}) [\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=(\\d+) ownFlights=([1-9]\\d*) [\\s\\S]*?MISSIONMARK label=race6-a-flew ut=[\\s\\S]*?rivals=1 rival1=\\1,\\2,\\3,[\\s\\S]*?listhandles kind=board [^\\n]* players=2 [\\s\\S]*?listhandles board player index=\\d id=\\1 name='Ana' seq=\\2 [\\s\\S]*?MISSIONMARK label=race6-b-has-it ut=",
+
+  # ---- Ana looks into the older save: held back, still shared; and she has Bob now ----
+  "MISSIONMARK label=race6-b-has-it ut=[\\s\\S]*?\\[RaceSync\\] not shared: reason=withdrawal\\s[\\s\\S]*?\\[RaceSync\\] Message posted: Bob joined the game\\s[\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=\\d+ ownFlights=[1-9]\\d* rivals=1 rival1=p_[0-9a-f]{32},1,0,0/0\\s[\\s\\S]*?listhandles kind=committed count=0 [\\s\\S]*?MISSIONMARK label=race6-a-looked ut=",
+
+  # ---- she plays on: the flight leaves under a new number, and she is told ----
+  "ownSeq=(\\d+) ownFlights=[1-9]\\d* (?:(?!racecommand sync: )[\\s\\S])*?MISSIONMARK label=race6-a-looked ut=[\\s\\S]*?kscaction action=upgrade-facility target=SpaceCenter/TrackingStation applied=true [\\s\\S]*?\\[RaceSync\\] exported seq=(?!\\1 )(\\d+) flights=0 trees=0 [\\s\\S]*?copied out seq=\\2 files=0 of=0\\s[\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=\\2 ownFlights=0 [\\s\\S]*?MISSIONMARK label=race6-a-played-on ut=",
+  "MISSIONMARK label=race6-a-looked ut=[\\s\\S]*?\\[RaceSync\\] Message posted: 1 shared flight left the game\\s[\\s\\S]*?MISSIONMARK label=race6-a-played-on ut=",
+
+  # ---- Bob's save has her newer share, without the flight and its milestone ----
+  "ownSeq=(\\d+) ownFlights=0 (?:(?!racecommand sync: )[\\s\\S])*?MISSIONMARK label=race6-a-played-on ut=[\\s\\S]*?rival's standing applied: player=(p_[0-9a-f]{32}) seq=\\1 flights=0 [\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=1 ownFlights=0 rivals=1 rival1=\\2,\\1,0,0/0\\s[\\s\\S]*?listhandles kind=board count=0 [^\\n]* players=2 held=0\\s[\\s\\S]*?listhandles board player index=\\d id=\\2 name='Ana' seq=\\1 [\\s\\S]*?MISSIONMARK label=race6-b-lost-it ut=",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # A look into an older save takes nothing back, and one withdrawal is told once.
+  "left the game\\s[\\s\\S]*MISSIONMARK label=race6-a-looked ut=",
+  "left the game\\s[\\s\\S]*left the game\\s",
+  # Another player's flight is never one of the save's own; Ana's older save has none either.
+  "MISSIONMARK label=race6-a-flew ut=[\\s\\S]*listhandles kind=committed count=[1-9]",
+  # Nothing either save shared is damaged, forked or refused.
+  "\\[RaceSync\\] own mirror: [^\\n]*(?:chain=(?!ok )|gaps=[1-9]|refused=[1-9])",
+  "\\[RaceSync\\] rival: player=\\S+ outcome=(?:NewerFormat|Refused) ",
+  "\\[RaceSync\\] rival's standing withdrawn: ",
+  "\\[RaceSync\\] (?:not copied out|standing passed over): ",
+]
+
+[runtime]
+budgetSeconds = 3400
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

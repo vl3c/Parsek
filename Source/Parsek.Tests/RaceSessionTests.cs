@@ -76,16 +76,16 @@ namespace Parsek.Tests
         public void WithNoLocalCfg_TheNameAndLookComeFromTheJoinRecord_AndThereIsNoFolder()
         {
             InMemoryRaceFolder folder = new InMemoryRaceFolder().With("race.cfg", RaceCfg())
-                .With("own/player.cfg", PlayerCfg(name: "Vera at the join", look: 3));
+                .With("own/player.cfg", PlayerCfg(name: "Vera Jo", look: 3));
             RaceSession session = RaceSession.Open(Link(), folder);
             Assert.Null(session.Local);
-            Assert.Equal("Vera at the join", session.DisplayName);
+            Assert.Equal("Vera Jo", session.DisplayName);
             Assert.Equal(3, session.Look);
             Assert.False(session.HasFolder);
             string[] lines = SessionLines();
             Assert.Equal(2, lines.Length);
             Assert.Contains("Session: local.cfg not used, reason=not-found", lines[0]);
-            Assert.Contains("folder=missing name=Vera at the join look=3", lines[1]);
+            Assert.Contains("folder=missing name=Vera Jo look=3", lines[1]);
         }
 
         [Fact]
@@ -162,6 +162,72 @@ namespace Parsek.Tests
             newer.Detach();
             Assert.Null(RaceSession.Current);
             Assert.Null(RaceRuntime.Current);
+        }
+
+        // ------------------------------------------------------------------ the mark as it counts now
+
+        private static InMemoryRaceFolder Moved(int slot, string player = LocalPlayerId)
+        {
+            ConfigNode local = LocalCfg();
+            local.AddNode(RaceManifestCodec.WriteMoved(player, slot));
+            return new InMemoryRaceFolder().With("local.cfg", local);
+        }
+
+        [Fact]
+        public void AMove_ChangesTheSiteOfTheMark_AndNothingElse()
+        {
+            ConfigNode saved = RaceLinkCodecTests.BuildLinkNode();
+            saved.AddValue("ofANewerBuild", "7");
+            saved.AddNode("RACE_FACTS").AddValue("x", "1");
+            string before = saved.ToString();
+            InMemoryRaceFolder folder = Moved(3);
+            ConfigNode now = RaceSession.MarkNow(saved, folder);
+            Assert.Equal(before, saved.ToString());
+            Assert.Equal(before.Replace("siteSlot = 2", "siteSlot = 3"), now.ToString());
+            Assert.Contains("Mark: moved before the first launch, slot=3 was=2", Assert.Single(SessionLines()));
+            // A cut-off save of the settings is put right first.
+            Assert.Equal(new[] { "local.cfg@0" }, folder.Repairs);
+            // Saved with it, it is as it should be.
+            Assert.Same(now, RaceSession.MarkNow(now, folder));
+            Assert.Empty(SessionLines());
+        }
+
+        [Fact]
+        public void WithoutAMoveOfHis_TheMarkIsTheSaves()
+        {
+            ConfigNode saved = RaceLinkCodecTests.BuildLinkNode();
+            Assert.Same(saved, RaceSession.MarkNow(saved, new InMemoryRaceFolder()));
+            Assert.Same(saved, RaceSession.MarkNow(saved, WholeLocal()));
+            Assert.Same(saved, RaceSession.MarkNow(saved, new InMemoryRaceFolder().With("local.cfg", "playerId = {")));
+            Assert.Empty(SessionLines());
+            // The settings of another save, copied by hand.
+            Assert.Same(saved, RaceSession.MarkNow(saved, Moved(3, PlayerId('a'))));
+            Assert.Contains("Mark: MOVED not used, player=" + LocalPlayerId, Assert.Single(SessionLines()));
+
+            InMemoryRaceFolder untouched = Moved(3);
+            Assert.Null(RaceSession.MarkNow(null, untouched));
+            ConfigNode newer = RaceLinkCodecTests.BuildLinkNode("2");
+            Assert.Same(newer, RaceSession.MarkNow(newer, untouched));
+            Assert.Empty(untouched.Reads);
+            Assert.Empty(untouched.Repairs);
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void TheRaceScenario_SavesTheNewSite_UnlessParsekIsOff(bool inert)
+        {
+            if (inert)
+                ParsekGameModeGate.ModeOverrideForTesting = Game.Modes.MISSION;
+            var scenario = new ParsekRaceScenario { FolderForTesting = Moved(3) };
+            scenario.OnAwake();
+            scenario.OnLoad(RaceLinkCodecTests.BuildLinkNode());
+            Assert.Equal(inert ? null : "3", RaceGate.CurrentLink?.SiteSlot.ToString());
+            Assert.Equal(inert ? null : "3", RaceSession.Current?.Link.SiteSlot.ToString());
+            var saved = new ConfigNode("SCENARIO");
+            scenario.OnSave(saved);
+            Assert.Equal(inert ? "2" : "3", saved.GetValue("siteSlot"));
+            scenario.OnDestroy();
         }
 
         [Fact]

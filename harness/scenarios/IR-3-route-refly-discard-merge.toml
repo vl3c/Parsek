@@ -4,16 +4,13 @@ tier = "nightly"
 # =====================================================================================
 # IR-3 + IR-4 (roadmap "The logistics integration program", Phase B; test-gap audit
 # 2026-10-31 item 5): a supply route under a Re-Fly of ANOTHER tree, the Re-Fly first
-# discarded and then merged, with the destination tank read at every step. AUTHORED
-# 2026-10-31; flight 1 INVALID on a spec fault (below), fixed; LIVE-PROVEN 2026-10-31
-# (`2026-10-31_2346` PASS attempt 1, 0 mismatches, wall 172 s, PR #2345 head 1c4865f,
-# automation DLL sha256 prefix ad12bea5): the rewind point rp at UT 982.42 with two
-# controllable slots, four cycle-0 deliveries (one per timeline: the future, Re-Fly 1, the
-# Space Center after the discard on the unloaded path, Re-Fly 2) each from 297.6 to 395.2,
-# every Re-Fly start and the discard read back `completed=0 cursor=-1` at 297.6, the merge
-# kept `completed=1 delivered=1` Active, and cycle-1 BLOCKED `reason=LiquidFuel` at
-# 1078.94 (`completed=1 skipped=1`). Nine recordings, one supersede row, no seal from a
-# delivery (the merge's auto-seal is the Landed terminal's own).
+# discarded and then merged, with the destination tank read at every step.
+#
+# RE-PINNED 2026-12-23 to the fill-until-full rule (owner ruling of that day: a run flies when
+# at least one stop has room for some of its cargo, and is held `DestinationFull` only when
+# nothing fits at any stop). Only the closing crossing moves: it was held for its fuel and now
+# delivers the 4.8 that fits and its three parts. FLOWN GREEN `2026-12-23_1457`; live-proven under the old
+# rule on `2026-10-31_2346` (four run-0 deliveries, one per timeline, each 297.6 -> 395.2).
 #
 # THE STORY. The player activates the rover route, flies a short pad mission whose
 # decouple leaves two controllable vessels (a rewind point), commits it, and warps until
@@ -25,7 +22,7 @@ tier = "nightly"
 # (route and tank with it); a Space Center warp delivers again exactly once. A second
 # Re-Fly takes that delivery back too, delivers once inside the session, and is merged:
 # the route keeps its one delivery, stays Active (the merged tree is not its source), and
-# the next crossing finds the tank full and blocks.
+# the next crossing tops the tank up with what still fits.
 #
 # THE RULES UNDER TEST:
 #   * logistics has no money (owner ruling 2026-10-21): route cycles never touch the
@@ -41,10 +38,9 @@ tier = "nightly"
 # sequences against an independent model).
 #
 # THE HOST AND THE NUMBERS are IR-1's (`rover-route-recorded`, save clock UT 979.48): the
-# route's one stop is `rover fuel 0` (pid 2123618197) at LiquidFuel 297.6 / 400, one
-# delivery of 97.6 -> 395.2, a second needs 97.6 against 4.8 of headroom and blocks
-# DestinationFull. The mission is the RW lanes' `CS Flea Probe` (shared library; the Flea
-# plus a TT-38K probe stand): `PartAction decouple` on the pad leaves the pod and the stand
+# route's one stop is `rover fuel 0` (pid 2123618197) at LiquidFuel 297.6 / 400. Run 0
+# delivers in full, 97.6 LiquidFuel -> 395.2; run 1 finds 4.8 of fuel room -> 400. The mission
+# is the RW lanes' `CS Flea Probe` (the Flea plus a TT-38K probe stand): `PartAction decouple` on the pad leaves the pod and the stand
 # both controllable, so the split authors a rewind point (RW-5's header has the
 # derivation). Both slots end Landed, so the pod slot is stashed to keep the point open
 # (RW-5 / RW-6's shape).
@@ -52,7 +48,7 @@ tier = "nightly"
 # THE ENDPOINT. The live state clears both containers (six slots) and keeps LiquidFuel at
 # the fixture's 297.6. MEASURED manifest per cycle (IR-6, 2026-10-31_1847_a2): 97.6
 # LiquidFuel plus THREE items (evaChute, evaScienceKit, DeployedCentralStation), so the
-# slots hold two cycles and the tank one: the second crossing blocks `reason=LiquidFuel`.
+# slots hold two full runs: run 1 stores its three parts beside the 4.8 LiquidFuel.
 #
 # THE CLOCK. The route is activated IN THE VAB, where the clock stands still (IR-2's
 # reason). MEASURED on IR-6 (2026-10-31_1847_a2): the mission PhaseLock re-anchors an
@@ -84,11 +80,11 @@ tier = "nightly"
 #     not retire the abandoned delivery or restore the loop position (product defect).
 #   - the post-invoke tank reads 395.2: the rewind point's world did not carry the
 #     endpoint's pre-delivery tank (product defect, or the delivery landed before the RP).
-#   - a second delivery in one session, or `BLOCKED kind=DestinationFull` before the
-#     closing warp: a double fire (product defect).
+#   - a second delivery before the closing warp, or a third one after it: a double fire
+#     (product defect). `BLOCKED kind=` anywhere: a run held although something fits.
 #   - status=SourceChanged after the merge: the merge touched the route's source tree.
 # =====================================================================================
-description = "IR-3 (with IR-4): on rover-route-recorded (endpoint inventory cleared) the rover route is activated in the VAB, a CS Flea Probe pad flight is decoupled into two controllable vessels (a rewind point), committed and its pod slot stashed, and a warp lets the route deliver once (endpoint 297.6 -> 395.2). A Re-Fly of the pod slot must take the route and the tank back to the rewind point (no cycle, cursor -1, no route event, 297.6), and a warp inside the session delivers exactly once. Discard Re-fly takes both back again; a Space Center warp delivers once on the unloaded path. A second Re-Fly takes that delivery back, delivers once in session and is merged: the route keeps completed=1 delivered=1, stays Active (not SourceChanged), and the next crossing blocks DestinationFull against the full tank. Logistics has no money, so no delivery seals the Re-Fly."
+description = "IR-3 (with IR-4): on rover-route-recorded (endpoint inventory cleared) the rover route is activated in the VAB, a CS Flea Probe pad flight is decoupled into two controllable vessels (a rewind point), committed and its pod slot stashed, and a warp lets the route deliver once (endpoint 297.6 -> 395.2). A Re-Fly of the pod slot must take the route and the tank back to the rewind point (no cycle, cursor -1, no route event, 297.6), and a warp inside the session delivers exactly once. Discard Re-fly takes both back again; a Space Center warp delivers once on the unloaded path. A second Re-Fly takes that delivery back, delivers once in session and is merged: the route keeps completed=1 delivered=1, stays Active (not SourceChanged), and the next crossing delivers what still fits, 4.8 LiquidFuel (-> 400) and its three parts, as a partial run. RE-PINNED 2026-12-23 for the fill-until-full rule (owner ruling: a run is held only when nothing fits at any stop); that crossing used to be held DestinationFull. FLOWN GREEN `2026-12-23_1457`; live-proven under the old rule on 2026-10-31_2346. Logistics has no money, so no delivery seals the Re-Fly."
 instanceProfile = "stock-minimal"
 tags = ["IR-3", "IR-4", "logistics", "route", "refly", "timeline-ops", "recorded-fixture"]
 
@@ -194,11 +190,11 @@ steps = [
   { cmd = "ListHandles",  args = { kind = "routes" },                           expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "2123618197", resources = "LiquidFuel", expect = "LiquidFuel:395.2", tolerance = "0.01" }, expect = "OK" },
 
-  # ---- the next crossing: the tank is full, the cycle blocks ----
+  # ---- the next crossing: 4.8 of fuel room and three free slots, a partial delivery ----
   { cmd = "WarpToUT",     args = { ut = "1100", maxRate = "50" },               expect = "OK", budget = 180 },
   { cmd = "MissionMark",  args = { label = "ir3-crossed" },                     expect = "OK" },
   { cmd = "ListHandles",  args = { kind = "routes" },                           expect = "OK" },
-  { cmd = "ReadVesselResources", args = { pid = "2123618197", resources = "LiquidFuel", expect = "LiquidFuel:395.2", tolerance = "0.01" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2123618197", resources = "LiquidFuel", expect = "LiquidFuel:400", tolerance = "0.01" }, expect = "OK" },
   { cmd = "FlushAndQuit",                                                       expect = "OK" },
 ]
 
@@ -273,10 +269,12 @@ required = [
   "answermergedialog complete choice=merge result=committed",
   "(?s)MISSIONMARK label=ir3-merged (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='IR3 Rover Supply' status=Active completed=1 skipped=0 cursor=[0-9]+ [^\\r\\n]* dispatched=1 debited=[01] pickedUp=0 delivered=1 ",
   "(?s)MISSIONMARK label=ir3-merged (?:(?!readvesselresources expect ).)*readvesselresources expect resource=LiquidFuel expected=395\\.2000 actual=395\\.[0-9]{4} [^\\r\\n]*match=true",
-  # THE NEXT CROSSING: blocked against the full tank, nothing written.
-  "(?s)MISSIONMARK label=ir3-merged (?:(?!MISSIONMARK label=ir3-crossed ).)*LoopRoute: route \\S+ cycle=cycle-1 BLOCKED kind=DestinationFull reason=LiquidFuel ",
-  "(?s)MISSIONMARK label=ir3-crossed (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='IR3 Rover Supply' status=Active completed=1 skipped=1 cursor=[0-9]+ [^\\r\\n]* dispatched=1 debited=[01] pickedUp=0 delivered=1 ",
-  "(?s)MISSIONMARK label=ir3-crossed (?:(?!readvesselresources expect ).)*readvesselresources expect resource=LiquidFuel expected=395\\.2000 actual=395\\.[0-9]{4} [^\\r\\n]*match=true",
+  # THE NEXT CROSSING: a top-up, the fuel that still fits and all three parts.
+  "(?s)MISSIONMARK label=ir3-merged (?:(?!MISSIONMARK label=ir3-crossed ).)*Delivery write: route=\\S+ dest=rover fuel 0 pid=2123618197 resource=LiquidFuel requested=4\\.(?:8|79999)[0-9]* written=4\\.(?:8|79999)[0-9]* tankBefore=395\\.(?:2|199999)[0-9]* tankAfter=400 capacity=400 path=(?:loaded|unloaded)",
+  "(?s)MISSIONMARK label=ir3-merged (?:(?!MISSIONMARK label=ir3-crossed ).)*Delivery: route [0-9a-f]{8} cycle=cycle-1 PARTIAL - delivered less than recorded: LiquidFuel 4\\.8/97\\.6(?!;)",
+  "(?s)MISSIONMARK label=ir3-merged (?:(?!MISSIONMARK label=ir3-crossed ).)*Delivery: route [0-9a-f]{8} cycle=cycle-1 resources=1 inventoryUnits=3/3 inventoryUnitsSkipped=0 partial=1",
+  "(?s)MISSIONMARK label=ir3-crossed (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='IR3 Rover Supply' status=Active completed=2 skipped=0 cursor=[0-9]+ [^\\r\\n]* dispatched=2 debited=0 pickedUp=0 delivered=2 ",
+  "(?s)MISSIONMARK label=ir3-crossed (?:(?!readvesselresources expect ).)*readvesselresources expect resource=LiquidFuel expected=400\\.0000 actual=400\\.0000 [^\\r\\n]*match=true",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
@@ -294,13 +292,14 @@ forbidden = [
   # The route's source never changes: the Re-Fly is another tree's.
   "status=SourceChanged",
   "status=MissingSourceRecording",
-  # No window delivers twice, and nothing blocks before the closing crossing.
+  # No window delivers twice, and no run is held: every crossing here finds some room.
   "(?s)MISSIONMARK label=ir3-g-committed (?:(?!MISSIONMARK label=ir3-delivered ).)*Delivery write: route=(?:(?!MISSIONMARK label=ir3-delivered ).)*Delivery write: route=",
   "(?s)MISSIONMARK label=ir3-refly1-started (?:(?!MISSIONMARK label=ir3-refly1-delivered ).)*Delivery write: route=(?:(?!MISSIONMARK label=ir3-refly1-delivered ).)*Delivery write: route=",
   "(?s)MISSIONMARK label=ir3-discarded (?:(?!MISSIONMARK label=ir3-ksc-delivered ).)*Delivery write: route=(?:(?!MISSIONMARK label=ir3-ksc-delivered ).)*Delivery write: route=",
   "(?s)MISSIONMARK label=ir3-refly2-started (?:(?!MISSIONMARK label=ir3-refly2-delivered ).)*Delivery write: route=(?:(?!MISSIONMARK label=ir3-refly2-delivered ).)*Delivery write: route=",
-  "(?s)MISSIONMARK label=ir3-refly2-delivered (?:(?!MISSIONMARK label=ir3-crossed ).)*Delivery write: route=",
-  "(?s)\\A(?:(?!MISSIONMARK label=ir3-merged ).)*BLOCKED kind=",
+  "(?s)MISSIONMARK label=ir3-refly2-delivered (?:(?!MISSIONMARK label=ir3-merged ).)*Delivery write: route=",
+  "(?s)MISSIONMARK label=ir3-merged (?:(?!MISSIONMARK label=ir3-crossed ).)*Delivery write: route=(?:(?!MISSIONMARK label=ir3-crossed ).)*Delivery write: route=",
+  "BLOCKED kind=",
 ]
 
 [runtime]

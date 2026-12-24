@@ -348,25 +348,31 @@ class RaceLeakMutatorTests(unittest.TestCase):
     VACUOUS; the shell reads a results archive end to end."""
 
     ARMED = {"race": {"gating": True}}
+    FOLDER_LABELS = tuple("race-leak:folder:" + leak for leak in
+                          ("file", "key", "money", "path", "save-name", "name", "rival"))
+    LABELS = ("race-leak:career-a", "race-leak:career-b", "race-leak:no-persistent-sfs") + FOLDER_LABELS
 
     def _saves(self):
         import raceparse
         import test_raceparse as trp
-        return [raceparse.RaceSaveInput("a", trp._marked(trp._base_save(), trp.OWN)),
-                raceparse.RaceSaveInput("b", trp._marked(
+        roster = "\tROSTER\n\t{\n\t\tKERBAL\n\t\t{\n\t\t\tname = Verhat Kerman\n\t\t}\n\t}\n"
+        save = trp._marked(trp._base_save(), trp.OWN)
+        save["persistent.sfs"] = save["persistent.sfs"].replace(
+            b"\tFLIGHTSTATE\n", roster.encode("utf-8") + b"\tFLIGHTSTATE\n", 1)
+        return [raceparse.RaceSaveInput("career-a", save),
+                raceparse.RaceSaveInput("career-b", trp._marked(
                     {"persistent.sfs": trp.BASE_SFS.replace(trp.OWN_REC, "x").encode("utf-8")},
                     trp.RIVAL))]
 
-    def _listing(self):
+    def _folder(self):
         import test_raceparse as trp
-        return trp.SHARED_LISTING
+        return dict(trp.SHARED_FILES)
 
     def test_a_planted_rival_id_reds_every_save_and_the_fault_is_invalid(self):
-        check = mutsave.mutate_race_leak(self.ARMED, self._listing(), self._saves())
+        check = mutsave.mutate_race_leak(self.ARMED, self._folder(), self._saves())
         self.assertEqual([], check.notes)
         labels = {g.label: g.verdict for g in check.gates}
-        self.assertEqual({"race-leak:a": mutsave.PROVEN, "race-leak:b": mutsave.PROVEN,
-                          "race-leak:no-persistent-sfs": mutsave.PROVEN}, labels)
+        self.assertEqual({label: mutsave.PROVEN for label in self.LABELS}, labels)
         self.assertTrue(all(m.outcome == mutlib.KILLED for m in check.mutations))
         # Save a has a binary sidecar there (PSK0), save b none: a fresh text one.
         details = [m.detail for m in check.mutations]
@@ -385,23 +391,33 @@ class RaceLeakMutatorTests(unittest.TestCase):
                                             res.errors)
 
         with Patched(raceparse, "leak_scan_files", blind):
-            check = mutsave.mutate_race_leak(self.ARMED, self._listing(), self._saves())
+            check = mutsave.mutate_race_leak(self.ARMED, self._folder(), self._saves())
         verdicts = {g.label: g.verdict for g in check.gates}
-        self.assertEqual(mutsave.VACUOUS, verdicts["race-leak:a"])
-        self.assertEqual(mutsave.VACUOUS, verdicts["race-leak:b"])
+        self.assertEqual(mutsave.VACUOUS, verdicts["race-leak:career-a"])
+        self.assertEqual(mutsave.VACUOUS, verdicts["race-leak:career-b"])
         self.assertTrue(any(m.outcome == mutlib.SURVIVED for m in check.mutations))
 
+    def test_a_folder_scan_that_never_reds_is_named_vacuous(self):
+        import racefolder
+        blind = racefolder.FolderReport(racefolder.STATUS_PASS)
+        with Patched(racefolder, "scan_folder", lambda *a: blind):
+            check = mutsave.mutate_race_leak(self.ARMED, self._folder(), self._saves())
+        verdicts = {g.label: g.verdict for g in check.gates}
+        for label in self.FOLDER_LABELS:
+            self.assertEqual(mutsave.VACUOUS, verdicts[label], label)
+        self.assertEqual(mutsave.PROVEN, verdicts["race-leak:career-a"])
+
     def test_an_unarmed_or_red_baseline_runs_no_edit(self):
-        unarmed = mutsave.mutate_race_leak({"race": {}}, self._listing(), self._saves())
+        unarmed = mutsave.mutate_race_leak({"race": {}}, self._folder(), self._saves())
         self.assertEqual(([], []), (unarmed.gates, unarmed.mutations))
         self.assertIn("not armed", unarmed.notes[0])
         saves = self._saves()
         saves[0].files["Parsek/x.txt"] = b"5e5e5e5e5e5e4e5e9e5e5e5e5e5e5e5e"
-        red = mutsave.mutate_race_leak(self.ARMED, self._listing(), saves)
+        red = mutsave.mutate_race_leak(self.ARMED, self._folder(), saves)
         self.assertEqual([], red.gates)
         self.assertIn("does not read PASS", red.notes[0])
         lane = mutlib.check_race_lane({"id": "RACE-x", "expectations": self.ARMED}, "t",
-                                      self._listing(), saves)
+                                      self._folder(), saves)
         self.assertEqual(mutlib.BASELINE_NOT_GREEN, lane.baseline)
 
     def test_the_shell_reads_a_race_run_from_a_results_archive(self):
@@ -415,11 +431,11 @@ class RaceLeakMutatorTests(unittest.TestCase):
         tmp = tempfile.mkdtemp(prefix="race leak ")
         try:
             rid = "2026-11-16_1200_RACE-x"
-            for rel in self._listing():
+            for rel, data in self._folder().items():
                 path = os.path.join(tmp, rid + "_race", *rel.split("/"))
                 os.makedirs(os.path.dirname(path), exist_ok=True)
                 with open(path, "wb") as fh:
-                    fh.write(b"x")
+                    fh.write(data)
             for suffix, save in (("_save", self._saves()[0]), ("_save-b", self._saves()[1])):
                 for rel, data in save.files.items():
                     path = os.path.join(tmp, rid + suffix, *rel.split("/"))
@@ -442,11 +458,12 @@ class RaceLeakMutatorTests(unittest.TestCase):
                 report = fh.read()
             self.assertIn("RACE-x", report)
             ref = mutation_check.discover([tmp])[0]
-            listing, saves = mutation_check.read_race_inputs(ref)
+            folder, saves = mutation_check.read_race_inputs(ref, spec)
             self.assertEqual([rid + "_save", rid + "_save-b"], [s.label for s in saves])
-            lane = mutlib.check_race_lane(spec, "t", listing, saves)
+            lane = mutlib.check_race_lane(spec, "t", folder, saves)
             self.assertEqual(mutlib.BASELINE_GREEN, lane.baseline, lane.baseline_reasons)
-            self.assertEqual(3, sum(1 for g in lane.save_gates if g.verdict == mutsave.PROVEN))
+            self.assertEqual(len(self.LABELS), sum(1 for g in lane.save_gates
+                                                   if g.verdict == mutsave.PROVEN))
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 

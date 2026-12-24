@@ -46,7 +46,9 @@ since 2026-12-20 also what is left of looped missions and the flight paths of lo
 "integrate in this version"; order in
 [`plan-1-0-6-loops-and-routes-sequence.md`](dev/plans/plan-1-0-6-loops-and-routes-sequence.md)):
 the route structure and trimming checked in practice, routes that launch in the right windows
-and intervals and can be watched, and cargo that arrives as the route ship is seen to dock. The
+and intervals and can be watched, and cargo that arrives as the route ship is seen to dock. A ship
+between two stations circles on its way until the other one is in place, for at most 2% extra fuel
+(owner, 2026-12-23; [route design](parsek-logistics-supply-routes-design.md) 8.3 and 8.4). The
 work list is todo `ROUTES-FINISH-1-0-6`; every route document, plan and owner ruling is indexed
 in [`docs/dev/supply-routes-index.md`](dev/supply-routes-index.md).
 
@@ -727,7 +729,9 @@ Done:
   Expansion Redux, the Near Future packs, SystemHeat, DMagic Orbital Science, Kerbal Planetary
   Base Systems, the aircraft packs (Mk2 and Mk3 Expansion, OPT, Airplane Plus, Mark IV), the rocket
   packs (Bluedog Design Bureau, Tantares, SpaceY, Tundra Exploration, Kerbal Reusability
-  Expansion), and the looks picked with B9PartSwitch, Firespitter or Interstellar Fuel Switch. Each part was compared with its ghost; no whole flight with them is recorded yet.
+  Expansion), the looks picked with B9PartSwitch, Firespitter or Interstellar Fuel Switch, and the
+  shapes made with Procedural Parts, Procedural Fairings and B9 Procedural Wings. Each part was
+  compared with its ghost; no whole flight with them is recorded yet.
 - **Planets and launch sites** (1.0.6) - Outer Planets Mod, Kronometer's calendar, Kerbal Konstructs
   launch sites, KSC Switcher.
 - **Career** - rewards a mod pays are kept once across a rewind.
@@ -737,11 +741,11 @@ Done:
   replays find none, and the mod's money is counted once (1.0.6).
 - **Startup notices** - a failed Harmony patch or a wrong install folder is reported once.
 - **Test installs** - `modded-compat`, `modded-restock`, `modded-realchute`, `modded-parts`,
-  `modded-planets`, `modded-sites`, `modded-discovery`, `modded-planes`, `modded-rockets`, `modded-bluedog`, and `steam-mirror`, a copy of
+  `modded-planets`, `modded-sites`, `modded-discovery`, `modded-planes`, `modded-rockets`, `modded-bluedog`, `modded-procedural`, and `steam-mirror`, a copy of
   the owner's own modded game.
 
 Later, no date: Extraplanetary Launchpads and Simple Construction, colony mods, other planet packs
-and star systems, Textures Unlimited, procedural parts, interstellar engines.
+and star systems, Textures Unlimited, interstellar engines.
 
 Not supported: KIS (Parsek stays close to stock systems), VesselMover, Kerbal Konstructs hangars.
 

@@ -198,7 +198,7 @@ namespace Parsek.Tests
         {
             LoopStationApproachPlan plan = unit.StationApproach;
             Assert.True(unit.RelaunchSchedule.TryGetLaunchTiming(0, out LaunchTimingEntry timing));
-            double ext = timing.ExtensionSeconds;
+            double ext = GhostPlaybackLogic.TotalInsertLength(timing.Inserts);
             double spanStart = unit.SpanStartUT;
             double Rel(double recorded) => recorded - spanStart + ext;
             double from = Rel(plan.RampStartUT) - 2.0;

@@ -12,7 +12,7 @@ namespace Parsek
         /// The epoch shift a map vessel of <paramref name="source"/> is seeded with for a sample at
         /// <paramref name="effUT"/> while the live clock reads <paramref name="currentUT"/>: the
         /// replay offset, less the member's coast lead when the vessel runs on a recorded orbit
-        /// segment. A state vector, a placed point and a terminal orbit are the pose of one sample
+        /// segment, or its lead on the circling orbit. A state vector, a placed point and a terminal orbit are the pose of one sample
         /// and take the plain offset. The one place an orbit's epoch shift is computed for a
         /// Mission loop member. Pure.
         /// </summary>
@@ -24,7 +24,8 @@ namespace Parsek
             if (!IsLoopSampleSegmentSource(source))
                 return offset;
             return offset - GhostPlaybackLogic.ComputeUnitMemberCoastLeadSeconds(
-                index, currentUT, effUT, loopUnits, traj);
+                index, currentUT, effUT, loopUnits, traj)
+                - CirclingMapLeadSeconds(index, traj, currentUT, effUT, loopUnits);
         }
 
         /// <summary>True for the two sources that put a vessel on a recorded orbit segment. Pure.</summary>

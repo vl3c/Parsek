@@ -245,7 +245,7 @@ namespace Parsek.Tests.Logistics
 
             // The stale reservation is gone: B is no longer mis-gated, and A holds nothing.
             Assert.Equal(0.0, RouteStore.OtherRoutesReservedFor("route-B", depotX, "LiquidFuel"));
-            Assert.Equal(0.0, RouteStore.GetReservedForTesting("route-A", depotX, "LiquidFuel"));
+            Assert.Equal(0.0, RouteStore.ReservedByRoute("route-A", depotX, "LiquidFuel"));
             Assert.Contains(logLines, l => l.Contains("[Route]") && l.Contains("DropRouteEscrow"));
         }
 
@@ -300,9 +300,9 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(300.0, GateAvailable("route-C", depotX, "Ore", 500.0));
 
             // A's own reservation is gone (released to zero -> key removed).
-            Assert.Equal(0.0, RouteStore.GetReservedForTesting("route-A", depotX, "Ore"));
+            Assert.Equal(0.0, RouteStore.ReservedByRoute("route-A", depotX, "Ore"));
             // B's reservation is intact.
-            Assert.Equal(200.0, RouteStore.GetReservedForTesting("route-B", depotX, "Ore"));
+            Assert.Equal(200.0, RouteStore.ReservedByRoute("route-B", depotX, "Ore"));
         }
 
         // catches: a partial release clamping wrong, or a release below zero
@@ -315,12 +315,12 @@ namespace Parsek.Tests.Logistics
 
             // Partial release: 100 - 30 = 70 remains.
             RouteStore.ReleaseCargo("route-A", depotX, "Ore", 30.0);
-            Assert.Equal(70.0, RouteStore.GetReservedForTesting("route-A", depotX, "Ore"));
+            Assert.Equal(70.0, RouteStore.ReservedByRoute("route-A", depotX, "Ore"));
             Assert.Equal(30.0, GateAvailable("route-B", depotX, "Ore", 100.0));
 
             // Over-release: clamps to zero, key removed (no negative residual).
             RouteStore.ReleaseCargo("route-A", depotX, "Ore", 999.0);
-            Assert.Equal(0.0, RouteStore.GetReservedForTesting("route-A", depotX, "Ore"));
+            Assert.Equal(0.0, RouteStore.ReservedByRoute("route-A", depotX, "Ore"));
             Assert.Equal(100.0, GateAvailable("route-B", depotX, "Ore", 100.0));
         }
 
@@ -332,7 +332,7 @@ namespace Parsek.Tests.Logistics
             const uint depotX = 100u;
             RouteStore.ReserveCargo("route-A", depotX, "LiquidFuel", 100.0);
             RouteStore.ReserveCargo("route-A", depotX, "LiquidFuel", 50.0);
-            Assert.Equal(150.0, RouteStore.GetReservedForTesting("route-A", depotX, "LiquidFuel"));
+            Assert.Equal(150.0, RouteStore.ReservedByRoute("route-A", depotX, "LiquidFuel"));
             // A competing route sees the full accumulated reservation subtracted.
             Assert.Equal(150.0, GateAvailable("route-B", depotX, "LiquidFuel", 300.0));
         }
@@ -357,10 +357,10 @@ namespace Parsek.Tests.Logistics
 
             // After drop: A's reservations (both pids) are gone; C sees only B's 40.
             Assert.Equal(260.0, GateAvailable("route-C", depotX, "LiquidFuel", 300.0));
-            Assert.Equal(0.0, RouteStore.GetReservedForTesting("route-A", depotX, "LiquidFuel"));
-            Assert.Equal(0.0, RouteStore.GetReservedForTesting("route-A", depotY, "Oxidizer"));
+            Assert.Equal(0.0, RouteStore.ReservedByRoute("route-A", depotX, "LiquidFuel"));
+            Assert.Equal(0.0, RouteStore.ReservedByRoute("route-A", depotY, "Oxidizer"));
             // B untouched.
-            Assert.Equal(40.0, RouteStore.GetReservedForTesting("route-B", depotX, "LiquidFuel"));
+            Assert.Equal(40.0, RouteStore.ReservedByRoute("route-B", depotX, "LiquidFuel"));
 
             Assert.Contains(logLines, l => l.Contains("[Route]")
                 && l.Contains("DropRouteEscrow") && l.Contains("droppedPids=2"));
@@ -451,7 +451,7 @@ namespace Parsek.Tests.Logistics
             Assert.DoesNotContain("escrow", saved, StringComparison.OrdinalIgnoreCase);
 
             // Reservation survives the save in RAM (save is read-only over escrow).
-            Assert.Equal(100.0, RouteStore.GetReservedForTesting("route-A", depotX, "LiquidFuel"));
+            Assert.Equal(100.0, RouteStore.ReservedByRoute("route-A", depotX, "LiquidFuel"));
 
             // Load wholesale-replaces routes from the node; the loaded route carries
             // NO escrow (the map is not touched by the load path either - the
@@ -467,7 +467,7 @@ namespace Parsek.Tests.Logistics
             RouteStore.ClearAllEscrow("pre-load-check");
             RouteStore.LoadRoutesFrom(scenarioNode);
             Assert.Equal(0, RouteStore.EscrowRouteCountForTesting);
-            Assert.Equal(0.0, RouteStore.GetReservedForTesting("route-A", depotX, "LiquidFuel"));
+            Assert.Equal(0.0, RouteStore.ReservedByRoute("route-A", depotX, "LiquidFuel"));
         }
 
         // ---- competing-route case end-to-end through the real gate -----------
@@ -521,7 +521,7 @@ namespace Parsek.Tests.Logistics
             }
 
             bool built = RoutePickupSourceGate.TryBuildSourceGroups(
-                routeB, Resolver, out var groups, out string unresolved);
+                routeB, RouteRunCargo.NewRun(routeB).Forecast(0, null), Resolver, out var groups, out string unresolved);
             Assert.True(built, "expected depot to resolve; unresolved=" + unresolved);
 
             // Depot live 400, A reserved 300 -> B sees 100 available < 200 needed: HOLD.
@@ -536,7 +536,7 @@ namespace Parsek.Tests.Logistics
             RouteStore.ReleaseCargo("route-A", depotX, "LiquidFuel", 300.0);
 
             bool builtAgain = RoutePickupSourceGate.TryBuildSourceGroups(
-                routeB, Resolver, out var groupsAgain, out _);
+                routeB, RouteRunCargo.NewRun(routeB).Forecast(0, null), Resolver, out var groupsAgain, out _);
             Assert.True(builtAgain);
             RoutePickupSourceGate.GateResult coveredResult =
                 RoutePickupSourceGate.Evaluate(groupsAgain);

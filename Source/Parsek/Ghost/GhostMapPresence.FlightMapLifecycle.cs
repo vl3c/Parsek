@@ -58,6 +58,7 @@ namespace Parsek
         {
             flightPendingMapVessels.Clear();
             flightPlacedMapVessels.Clear();
+            circlingMap.Clear();
             flightLastMapOrbitByIndex.Clear();
             flightChainMapOwner.Clear();
             flightLoopKeptMapVessels.Clear();
@@ -172,6 +173,7 @@ namespace Parsek
             RefreshGhostProtoNamesIfDisplayNamesMoved("flight");
             ServeWatchedEndOrbitHold(watchedEndOrbitHold, currentUT);       // before any pass can remove it
             RunFlightMapDeferredCreatePass(currentUT, loopUnits);            // Pass 1 (always runs)
+            RunCirclingMapPass(currentUT, loopUnits, trackingStation: false); // before Placed, which takes its ghosts back
             RunFlightMapPlacedModePass(currentUT, loopUnits);                // Placed mode (always runs)
             RunFlightLoopKeptMapVesselSweep(loopUnits);                     // kept loop vessels (always runs)
 
@@ -1837,6 +1839,7 @@ namespace Parsek
             flightLoopKeptMapVessels.Remove(index);
             flightPendingMapVessels.Remove(index);
             flightPlacedMapVessels.Remove(index);
+            circlingMap.Vessels.Remove(index);
             flightLastMapOrbitByIndex.Remove(index);
             flightStateVectorOrbitTrajectories.Remove(index);
             flightSoiGapStateVectorExpectedBodies.Remove(index);

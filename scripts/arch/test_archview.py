@@ -4330,9 +4330,25 @@ class RealTreeSmokeTests(unittest.TestCase):
         # route tick calls and which asks it for the loop unit, joins: 502.
         # RouteEndpointNames (a depot or stop named by its vessel) reads the effective
         # recordings for the Logistics window and the origin text, so it joins: 503.
+        # The reading of the station a route flies on to (StationNextLock), which reads the mission
+        # and the recorded dock and which the loop unit builder asks, joins: 504.
+        # The docked time a relaunch schedule leaves out (MissionRelaunchSchedule.StayCuts), which
+        # reads the ghost logic's loop cuts and which the schedule build asks, joins: 505.
         # A ship another flight destroyed (DESIGN-REVIEW-2026-12-23, S2-G1): RecordedShipLosses
         # reads the recording trees for the scenario module, and the rewind hold's ChangeClaim
-        # carries the lost ship's recording, so both join: 505.
+        # carries the lost ship's recording, so both join: 507.
+        # A route end held for a saved flight, and one that is lost (X1-G1, S7-G3): SavedFlightHold
+        # reads the committed timeline for the endpoint resolver and RouteLostEnd reads the route's
+        # last hold for the Logistics window, so both join: 509.
+        # The table of the orbits a route leg may circle in (CirclingDeparture), which the ladder
+        # input carries and which asks the ladder's coast whether an orbit is safe, joins: 510.
+        # Fill until full (DESIGN-REVIEW-2026-12-23, S7-G1): RouteRunCargo reads the route and its
+        # written rows, RouteRunRoom and RouteRunForecast hold it and RouteRunRoomReader asks the
+        # stops for the dispatch gates, so the four join; RouteOriginDebitPlanner, which no longer
+        # reads the route, leaves: 513.
+        # What one after-walk check has already worked out (PostWalkActionReconciler.PassAnswers,
+        # MAX-PROGRESSION-RECALC-STORM), which asks the reconciler and which its loop asks, so a
+        # burst of rows is not worked out again per row, joins: 514.
         # It was [301, 7, 4, 2, 2] on 2026-09-25,
         # [286, 4, 2, 2] on 2026-09-22 and [391, 4, 2] before the 2026-09-14
         # arch PRs shrank the kernel.
@@ -4357,7 +4373,11 @@ class RealTreeSmokeTests(unittest.TestCase):
         # The rivals in the Tracking Station (R3W-20): a lane of that scene, beside the flight lane: 528.
         # The rivals' suits (R5-09): the style source names the dresser, which asks the ghost builder what is
         # installed, so both join: 530.
-        self.assertEqual([knot["size"] for knot in self.model["knots"]], [530, 9, 4, 3, 2])
+        # Main at df272056c2: StationNextLock, MissionRelaunchSchedule.StayCuts, SavedFlightHold, RouteLostEnd and
+        # CirclingDeparture (see above) join: 535.
+        # Main at 358d7b1e9f: RouteRunCargo, RouteRunForecast, RouteRunRoom, RouteRunRoomReader and
+        # PostWalkActionReconciler.PassAnswers join and one type leaves: 539.
+        self.assertEqual([knot["size"] for knot in self.model["knots"]], [539, 9, 4, 3, 2])
 
     def test_phase_two_catch_all_count(self):
         # Phase 2's revised placement policy (R1 name families first, then
@@ -4643,6 +4663,17 @@ class RealTreeSmokeTests(unittest.TestCase):
         # (499 -> 463, 463 -> 434, 434 -> 412); the route is fourth (412 -> 390).
         # The mod progress keeper (see above) goes with the scenario cut too
         # (500 -> 464, 464 -> 435, 435 -> 412).
+        # On main alone:
+        # The edge census's tracker, RouteEndpointNames and RouteStaySwitch sit on the uncut side of
+        # all four (503 -> 467, 467 -> 438, 438 -> 415, 415 -> 393).
+        # StationNextLock (see above) sits there too (504 -> 468, 468 -> 439, 439 -> 416, 416 -> 394).
+        # MissionRelaunchSchedule.StayCuts (see above) goes with the ghost playback cut
+        # (505 -> 469, 469 -> 439).
+        # RecordedShipLosses and ChangeClaim sit on the uncut side of all four
+        # (507 -> 471, 471 -> 441, 441 -> 418, 418 -> 396).
+        # SavedFlightHold and RouteLostEnd do too (509 -> 473, 473 -> 443, 443 -> 420, 420 -> 398).
+        # CirclingDeparture goes with the ghost playback cut (510 -> 474, 474 -> 443).
+        # On the multiplayer line:
         # The edge census's tracker sits on the uncut side of all four (501 -> 465, 465 -> 436,
         # 436 -> 413).
         # The playback lane and its entry sit on the knot side of the first cut only, so it
@@ -4667,11 +4698,16 @@ class RealTreeSmokeTests(unittest.TestCase):
         # The Tracking Station's lane (R3W-20) does not hang on ParsekFlight, so it and the map presence it
         # shares with the flight lane stay on the uncut side, and so do the style source and the dresser
         # (R5-09): 530 -> 489, 489 -> 460, 460 -> 438, 438 -> 417.
+        # Main at df272056c2: five more, of which StayCuts and CirclingDeparture go with the ghost playback cut
+        # (535 -> 494, 494 -> 463, 463 -> 441, 441 -> 420).
+        # Main at 358d7b1e9f: the run cargo types and PostWalkActionReconciler.PassAnswers, none of which hangs
+        # on the flight controller, the ghost playback or the scenario module, whose cut is third again
+        # (539 -> 498, 498 -> 467, 467 -> 446); the route is fourth (446 -> 428).
         first, second, third = self.model["knots"][0]["cuts"][:3]
         self.assertEqual(first["sink"], "ParsekFlight")
         # Both lines together (2026-12-22), without the lane: 499 -> 462, 462 -> 432, 432 -> 410, 410 -> 391.
-        self.assertEqual(first["sizeBefore"], 530)
-        self.assertEqual(first["sizeAfter"], 489)
+        self.assertEqual(first["sizeBefore"], 539)
+        self.assertEqual(first["sizeAfter"], 498)
         for service in ("ParsekFlightGhostPositioner", "ParsekFlightMapMarkers", "ParsekWindowSet",
                         "ParsekFlightMergeFlow",
                         "ParsekFlightPlaybackHost", "ParsekFlightPostSwitchAutoRecord",
@@ -4679,8 +4715,8 @@ class RealTreeSmokeTests(unittest.TestCase):
                         "ParsekFlightSurfaceCapture", "ParsekFlightSwitchContinuation"):
             self.assertIn(service, first["droppedReferences"])
         self.assertEqual(second["sink"], "GhostPlaybackLogic")
-        self.assertEqual(second["sizeBefore"], 489)
-        self.assertEqual(second["sizeAfter"], 460)
+        self.assertEqual(second["sizeBefore"], 498)
+        self.assertEqual(second["sizeAfter"], 467)
         for dropped in ("LoopUnit", "MissionPeriodicity", "MissionRelaunchSchedule"):
             self.assertIn(dropped, second["droppedReferences"])
         # File-placement PR 4 (2026-11-07) deleted OrbitReseed -> GhostMapPresence;
@@ -4709,16 +4745,16 @@ class RealTreeSmokeTests(unittest.TestCase):
         # with it and is third again (404 -> 385); the route is fourth (385 -> 367).
         # The Route Trim window (see above) puts the route third (419 -> 399) and the
         # scenario module fourth (399 -> 380).
-        self.assertEqual(third["sink"], "Route")
-        self.assertEqual(third["sizeBefore"], 460)
-        self.assertEqual(third["sizeAfter"], 438)
-        self.assertEqual(
-            third["droppedReferences"], ["RouteCodec", "RouteDispatchEvaluator", "RouteIds"])
+        self.assertEqual(third["sink"], "ParsekScenario")
+        self.assertEqual(third["sizeBefore"], 467)
+        self.assertEqual(third["sizeAfter"], 446)
+        self.assertIn("CommittedListOptimizer", third["droppedReferences"])
         fourth = self.model["knots"][0]["cuts"][3]
-        self.assertEqual(fourth["sink"], "ParsekScenario")
-        self.assertEqual(fourth["sizeBefore"], 438)
-        self.assertEqual(fourth["sizeAfter"], 417)
-        self.assertIn("CommittedListOptimizer", fourth["droppedReferences"])
+        self.assertEqual(fourth["sink"], "Route")
+        self.assertEqual(fourth["sizeBefore"], 446)
+        self.assertEqual(fourth["sizeAfter"], 428)
+        self.assertEqual(
+            fourth["droppedReferences"], ["RouteCodec", "RouteDispatchEvaluator", "RouteIds"])
 
     def test_cut_sequence_halves_the_largest_knot(self):
         # It did halve it until 2026-09-25. On 2026-11-01 the greedy cuts leave

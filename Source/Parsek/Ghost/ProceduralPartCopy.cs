@@ -1,0 +1,316 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using UnityEngine;
+
+namespace Parsek
+{
+    /// <summary>
+    /// Builds the shape a player gave a procedural part (<see cref="ProceduralPartShape"/>) on a hidden copy
+    /// of its prefab, and hands that copy to the ghost builder in the prefab's place. The mod's own code
+    /// makes the shape, called by reflection, so the ghost follows whatever version is installed.
+    ///
+    /// <para>The copy is awake for the length of one call and never starts: Unity calls <c>Start</c> on a
+    /// later frame and only on an active object, and <c>Part.Start</c> is where a part registers with the
+    /// game (decompiled KSP 1.12.5). What is left is what every part prefab is after loading, an inactive
+    /// Part whose modules are awake. <c>Part.OnDestroy</c> raises <c>onPartDestroyed</c>, so a copy is kept,
+    /// one per shape for the process, and destroyed only past <see cref="MaxCopies"/>.</para>
+    ///
+    /// <para>Ghosts share the copy's meshes and materials. Unity keeps both after the copy is gone.</para>
+    /// </summary>
+    internal static class ProceduralPartCopy
+    {
+        private const string Tag = "GhostVisual";
+        internal const int MaxCopies = 200;
+        private const BindingFlags AnyInstance = BindingFlags.Instance | BindingFlags.Public
+            | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
+
+        private sealed class Entry
+        {
+            // Null for a shape that could not be built: its ghosts take the prefab without another try.
+            internal Part Copy;
+            internal long LastUse;
+        }
+
+        private static readonly Dictionary<string, Entry> copies = new Dictionary<string, Entry>(StringComparer.Ordinal);
+        // By instance id: what the animation caches, keyed by part name, need to tell shapes apart.
+        private static readonly Dictionary<int, string> cacheNames = new Dictionary<int, string>();
+        private static long useCounter;
+        private static int copySerial;
+
+        /// <summary>
+        /// The part a ghost is built from: a hidden copy in the saved shape for a procedural part, else
+        /// (any other part, or a shape that cannot be built) <paramref name="prefab"/> itself.
+        /// </summary>
+        internal static Part ResolveForGhost(Part prefab, ConfigNode partNode, string partName, uint persistentId)
+        {
+            ProceduralPartKind kind = KindOfPrefab(prefab);
+            if (kind == ProceduralPartKind.None) return prefab;
+            string key = ProceduralPartShape.ShapeKey(kind, partName, partNode);
+            if (key == null) return prefab;
+
+            if (!copies.TryGetValue(key, out Entry entry) || (entry.Copy == null && !ReferenceEquals(entry.Copy, null)))
+            {
+                if (copies.Count >= MaxCopies) DropOldest();
+                entry = new Entry { Copy = TryBuild(kind, prefab, partNode, partName, persistentId) };
+                copies[key] = entry;
+            }
+            entry.LastUse = ++useCounter;
+            return ReferenceEquals(entry.Copy, null) ? prefab : entry.Copy;
+        }
+
+        /// <summary>The name a cache of sampled poses keys a part by: the part's own, and for a hidden
+        /// copy its shape too, because the same clip then moves differently placed transforms.</summary>
+        internal static string CacheName(Part part)
+            => cacheNames.Count > 0 && cacheNames.TryGetValue(part.GetInstanceID(), out string name)
+                ? name : part.partInfo?.name ?? part.name;
+
+        /// <summary>Whether a transform of a hidden copy is switched off, itself or by a parent under the
+        /// model: the mods switch off the wing edges and booster bells that were not chosen. The copy's
+        /// own root is always off, so <c>activeInHierarchy</c> cannot tell.</summary>
+        internal static bool IsSwitchedOff(Transform t, Transform modelRoot)
+        {
+            for (; t != null && t != modelRoot; t = t.parent)
+                if (!t.gameObject.activeSelf) return true;
+            return false;
+        }
+
+        private static ProceduralPartKind KindOfPrefab(Part prefab)
+        {
+            if (prefab == null || prefab.Modules == null) return ProceduralPartKind.None;
+            for (int i = 0; i < prefab.Modules.Count; i++)
+            {
+                ProceduralPartKind kind = ProceduralPartShape.KindOfModule(prefab.Modules[i]?.moduleName);
+                if (kind != ProceduralPartKind.None) return kind;
+            }
+            return ProceduralPartKind.None;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static Part TryBuild(ProceduralPartKind kind, Part prefab, ConfigNode partNode, string partName,
+            uint persistentId)
+        {
+            Stopwatch clock = Stopwatch.StartNew();
+            Part copy = null;
+            try
+            {
+                copy = UnityEngine.Object.Instantiate(prefab, Vector3.zero, Quaternion.identity);
+                copy.gameObject.name = partName;
+                copy.partInfo = prefab.partInfo;
+                UnityEngine.Object.DontDestroyOnLoad(copy.gameObject);
+                copy.gameObject.SetActive(true);
+                switch (kind)
+                {
+                    case ProceduralPartKind.ProceduralPart: ShapeTank(copy, partNode); break;
+                    case ProceduralPartKind.FairingBase: ShapeFairingBase(copy, partNode); break;
+                    case ProceduralPartKind.FairingSide: ShapeFairingSide(copy, partNode); break;
+                    case ProceduralPartKind.Wing: ShapeWing(copy, partNode); break;
+                }
+                copy.gameObject.SetActive(false);
+                cacheNames[copy.GetInstanceID()] =
+                    partName + "#" + (++copySerial).ToString(CultureInfo.InvariantCulture);
+                ParsekLog.Verbose(Tag, $"ProceduralShape built part='{partName}' " +
+                    $"pid={persistentId.ToString(CultureInfo.InvariantCulture)} kind={kind} " +
+                    $"copy=#{copySerial.ToString(CultureInfo.InvariantCulture)} " +
+                    $"ms={clock.Elapsed.TotalMilliseconds.ToString("F1", CultureInfo.InvariantCulture)} " +
+                    $"kept={(copies.Count + 1).ToString(CultureInfo.InvariantCulture)}");
+                return copy;
+            }
+            catch (Exception ex)
+            {
+                Exception cause = ex is TargetInvocationException && ex.InnerException != null ? ex.InnerException : ex;
+                ParsekLog.WarnRateLimited(Tag, "procedural-shape-failed|" + partName,
+                    $"ProceduralShape failed part='{partName}' " +
+                    $"pid={persistentId.ToString(CultureInfo.InvariantCulture)} kind={kind}: " +
+                    $"{cause.GetType().Name}: {cause.Message}; the ghost keeps the default shape");
+                if (copy != null)
+                {
+                    copy.gameObject.SetActive(false);
+                    UnityEngine.Object.Destroy(copy.gameObject);
+                }
+                return null;
+            }
+        }
+
+        private static void DropOldest()
+        {
+            string oldest = null;
+            foreach (KeyValuePair<string, Entry> e in copies)
+                if (oldest == null || e.Value.LastUse < copies[oldest].LastUse) oldest = e.Key;
+            Part copy = copies[oldest].Copy;
+            copies.Remove(oldest);
+            if (copy == null) return;
+            cacheNames.Remove(copy.GetInstanceID());
+            UnityEngine.Object.Destroy(copy.gameObject);
+        }
+
+        // ----- the mods' own steps, in the order a live part runs them -----
+
+        /// <summary>
+        /// ProceduralPart.OnStart and OnStartFinished without what a lone part has no use for. Its
+        /// collider event is switched off: in flight it renders new drag cubes. A shape whose technology is
+        /// not researched is dropped by InitializeShapes, which then takes the first one, so the
+        /// saved shape is freed of that test (a rewound career replays parts it has not researched yet).
+        /// </summary>
+        private static void ShapeTank(Part copy, ConfigNode partNode)
+        {
+            PartModule tank = Required(copy, ProceduralPartShape.PartModuleName);
+            LoadShapeModules(copy, partNode, ProceduralPartKind.ProceduralPart, skip: ProceduralPartShape.BoosterModuleName);
+            string shapeName = Get(tank, ProceduralPartShape.ShapeNameKey) as string;
+            var named = new List<PartModule>();
+            foreach (PartModule m in copy.Modules)
+                if (m.moduleName.StartsWith(ProceduralPartShape.ShapeModulePrefix, StringComparison.Ordinal)
+                    && Get(m, "displayName") as string == shapeName)
+                    named.Add(m);
+            if (named.Count == 1)
+            {
+                Set(named[0], "techRequired", string.Empty);
+                Set(named[0], "techObsolete", string.Empty);
+            }
+            BaseEvent colliderChanged = tank.Events["OnPartColliderChanged"];
+            if (colliderChanged != null) colliderChanged.active = false;
+
+            Call(tank, "InitializeObjects");
+            Call(tank, "InitializeShapes");
+            var shape = Get(tank, "shape") as PartModule;
+            if (shape == null) throw new MissingMemberException("ProceduralPart.shape");
+            Call(shape, "UpdateShape", true);
+
+            // Before the nodes move, as live: the shield's skirt ends at the bottom node of the part config.
+            PartModule shield = Find(copy, ProceduralPartShape.HeatShieldModuleName);
+            if (shield != null) shield.OnStart(PartModule.StartState.None);
+            Call(shape, "InitializeAttachmentNodes");
+            Call(tank, "UpdateTexture");
+
+            PartModule booster = Find(copy, ProceduralPartShape.BoosterModuleName);
+            if (booster != null) ShapeBooster(copy, booster, partNode);
+        }
+
+        /// <summary>
+        /// ProceduralSRB.OnLoad picks the bell, sizes and tilts it, and hides the others. Only in flight
+        /// does it also move the thrust transform to the bell's end, before the bell takes its size, so a
+        /// copy made in another scene repeats that move at the bell's size of that moment.
+        /// </summary>
+        private static void ShapeBooster(Part copy, PartModule booster, ConfigNode partNode)
+        {
+            var sizeBefore = new Dictionary<Transform, Vector3>();
+            foreach (Transform t in copy.GetComponentsInChildren<Transform>(true)) sizeBefore[t] = t.localScale;
+
+            ConfigNode saved = ProceduralPartShape.SavedModule(partNode, ProceduralPartShape.BoosterModuleName, 0);
+            if (saved != null) booster.Load(saved);
+
+            object bell = Get(booster, "selectedBell");
+            var bellTransform = Get(booster, "bellTransform") as Transform;
+            if (bell == null || bellTransform == null) throw new MissingMemberException("ProceduralSRB.selectedBell");
+            Transform thrust = bellTransform.Find(Get(booster, "thrustVectorTransformName") as string ?? string.Empty);
+            var model = Get(bell, "model") as Transform;
+            var exit = Get(bell, "srbAttach") as Transform;
+            if (thrust == null || thrust == bellTransform || model == null || exit == null) return;
+            Vector3 sized = model.localScale;
+            if (sizeBefore.TryGetValue(model, out Vector3 before)) model.localScale = before;
+            thrust.SetParent(exit, true);
+            thrust.position = exit.position;
+            model.localScale = sized;
+        }
+
+        private static void ShapeFairingBase(Part copy, ConfigNode partNode)
+        {
+            PartModule fairing = Required(copy, ProceduralPartShape.FairingBaseModuleName);
+            LoadShapeModules(copy, partNode, ProceduralPartKind.FairingBase, skip: null);
+            if (Get(fairing, "requestLegacyLoad") is bool legacy && legacy) Call(fairing, "LegacyLoad");
+            Call(fairing, "UpdatePartProperties");
+        }
+
+        private static void ShapeFairingSide(Part copy, ConfigNode partNode)
+        {
+            PartModule side = Required(copy, ProceduralPartShape.FairingSideModuleName);
+            LoadShapeModules(copy, partNode, ProceduralPartKind.FairingSide, skip: null);
+            // rebuildMesh takes its colliders from a pool that OnStart makes.
+            FieldInfo pool = FieldOf(side.GetType(), "colliderPool");
+            if (pool != null)
+                pool.SetValue(side, Activator.CreateInstance(pool.FieldType, BindingFlags.Instance | BindingFlags.Public
+                    | BindingFlags.NonPublic, null, new object[] { copy.FindModelComponent<MeshFilter>("model") }, null));
+            Call(side, "rebuildMesh", false);
+        }
+
+        /// <summary>WingProcedural.RefreshGeometry without its lift numbers and its window. OnStart is not
+        /// run: it starts a coroutine that walks the vessel.</summary>
+        private static void ShapeWing(Part copy, ConfigNode partNode)
+        {
+            PartModule wing = Required(copy, ProceduralPartShape.WingModuleName);
+            LoadShapeModules(copy, partNode, ProceduralPartKind.Wing, skip: null);
+            Call(wing, "SetupMeshFilters");
+            Call(wing, "SetupMeshReferences");
+            if (copy.GetComponent("KSPTextureSwitch") == null) Call(wing, "UpdateMaterials");
+            Call(wing, "UpdateGeometry", false);
+        }
+
+        // ----- helpers -----
+
+        // PartModule.Load is what a live part runs: the saved fields, then the module's own OnLoad.
+        private static void LoadShapeModules(Part copy, ConfigNode partNode, ProceduralPartKind kind, string skip)
+        {
+            var seen = new Dictionary<string, int>(StringComparer.Ordinal);
+            for (int i = 0; i < copy.Modules.Count; i++)
+            {
+                PartModule m = copy.Modules[i];
+                if (m == null || !ProceduralPartShape.ShapesPart(kind, m.moduleName) || m.moduleName == skip) continue;
+                seen.TryGetValue(m.moduleName, out int occurrence);
+                seen[m.moduleName] = occurrence + 1;
+                ConfigNode saved = ProceduralPartShape.SavedModule(partNode, m.moduleName, occurrence);
+                if (saved != null) m.Load(saved);
+            }
+        }
+
+        private static PartModule Find(Part copy, string moduleName)
+        {
+            foreach (PartModule m in copy.Modules)
+                if (m != null && m.moduleName == moduleName) return m;
+            return null;
+        }
+
+        private static PartModule Required(Part copy, string moduleName)
+            => Find(copy, moduleName) ?? throw new MissingMemberException(moduleName);
+
+        internal static FieldInfo FieldOf(Type type, string name)
+        {
+            for (; type != null; type = type.BaseType)
+            {
+                FieldInfo f = type.GetField(name, AnyInstance);
+                if (f != null) return f;
+            }
+            return null;
+        }
+
+        private static object Get(object target, string field) => FieldOf(target.GetType(), field)?.GetValue(target);
+
+        private static void Set(object target, string field, object value)
+            => FieldOf(target.GetType(), field)?.SetValue(target, value);
+
+        /// <summary>The most derived method of a name whose parameters take <paramref name="args"/>, public
+        /// or not; an override is found on the derived type first.</summary>
+        internal static MethodInfo MethodOf(Type type, string name, object[] args)
+        {
+            for (; type != null; type = type.BaseType)
+                foreach (MethodInfo m in type.GetMethods(AnyInstance))
+                {
+                    if (m.Name != name) continue;
+                    ParameterInfo[] p = m.GetParameters();
+                    bool fits = p.Length == args.Length;
+                    for (int i = 0; fits && i < p.Length; i++) fits = p[i].ParameterType.IsInstanceOfType(args[i]);
+                    if (fits) return m;
+                }
+            return null;
+        }
+
+        private static void Call(object target, string method, params object[] args)
+        {
+            MethodInfo m = MethodOf(target.GetType(), method, args);
+            if (m == null) throw new MissingMethodException(target.GetType().Name, method);
+            m.Invoke(target, args);
+        }
+    }
+}

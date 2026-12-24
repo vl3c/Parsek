@@ -1,9 +1,9 @@
 # The four sites (R2) - implementation plan
 
-Status: PLAN (2026-11-14; reviewed 2026-12-22 against the merged main). The spikes that decide it flew
+Status: IN PROGRESS (2026-11-14; reviewed 2026-12-22 against the merged main). The spikes that decide it flew
 on 2026-12-22 and passed: the space center moves at a scene change, and three full copies cost
-nothing measurable (`r0-spikes.md`, S4a, S4b, S5, "As flown"). R2-01 is merged (#3466); what it
-builds on, the launch area (P1-02, P1-03) and the race gate (R1-04), is merged. Design sections covered:
+nothing measurable (`r0-spikes.md`, S4a, S4b, S5, "As flown"). By 2026-12-23
+every task is merged but R2-13 (in review, #3547); R2-10 is dropped. Design sections covered:
 `docs/dev/design-competitive-multiplayer.md` 7.3 in full, the site rows of section 12, 7.14 (science
 parity), 15.6 and 15.7 where they name the sites, section 8 cases 16, 16a, 22, 23, 24, 25, 26 and 31,
 prerefactor P1 (consumer side). Phase R2 ("the world of the race, still without rivals").
@@ -804,7 +804,7 @@ Logging (tag `RaceSites`, design section 10):
     stock-control annotation exception), and the click-block is the field hold above. If
     it cannot be reached, the fallback: the toggle stays live, the value snaps back to off
     when the window applies, and one screen message says why ("Other launch sites stay off:
-    this race was created without them"); that message is an event (it changed a value the
+    this game was created without them"); that message is an event (it changed a value the
     player had just set), which the screen-message rule allows. The report of this task
     states which of the two shipped.
   No change outside a race save.
@@ -948,7 +948,7 @@ Logging (tag `RaceSites`, design section 10):
 - **The schedule row:** this task and T-50 (the race campaign generator) each name the other:
   whichever lands second adds the row of T-50's schedule table that puts player B at slot 2,
   so from MS-2 on the campaign's player B flies from a moved site (stage S3,
-  test-and-harness section 4b). The generated specs do not change.
+  test-and-harness section 4b). Done by T-50 (2026-12-23): its first table has player B at slot 2.
 - **Sample points:** this task extends T-07's sample-point table of `ListHandles kind=sites`
   with the four patches of `SiteTable` (T-07 ships only the KSC pad and runway ends), and
   re-pins RACE-0's expected lines for the added points.
@@ -1008,8 +1008,8 @@ Logging (tag `RaceSites`, design section 10):
 - **PC:** yes.
 - **Risk:** low.
 
-- **As built** (2026-12-23, never flown): it needs a committed race content table (R1-19); until then a race
-  names none and nothing is compared. Where it differs from the text above:
+- **As built** (2026-12-23, never flown): it needs a race content table (R1-19), which the build has: without one a
+  race names none and nothing is compared. Where it differs from the text above:
   - "Unchanged `persistent.sfs`" is not read: the seam's `LoadGame` writes that file before it starts the
     game. The lane proves that the refusal comes with no site applied, and that Bob's game still opens.
   - The two refused creates come first, on the empty folder that the real one needs.

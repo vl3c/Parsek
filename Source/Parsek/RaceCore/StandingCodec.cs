@@ -174,7 +174,7 @@ namespace Parsek
             ConfigNode look = node.GetNode(NodeLook);
             if (look == null)
                 return Refuse(RaceLinkCodec.MissingPrefix + NodeLook, out reason);
-            return RaceManifestCodec.TryReadName(look, RaceManifestCodec.KeyDisplayName, out s.Look.DisplayName, out reason)
+            return RaceManifestCodec.TryReadPlayerName(look, out s.Look.DisplayName, out reason)
                 && RaceManifestCodec.TryReadIndex(look, RaceManifestCodec.KeyLook, RaceSlots.LookCount, out s.Look.Look, out reason)
                 && RaceManifestCodec.TryReadIndex(look, RaceLinkCodec.KeySiteSlot, RaceSlots.SeatCount, out s.Look.SiteSlot, out reason);
         }

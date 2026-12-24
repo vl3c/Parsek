@@ -134,7 +134,7 @@ namespace Parsek
             new Dictionary<string, int>(StringComparer.Ordinal);
 
         /// <summary>
-        /// Set of all crew names appearing in any active committed recording.
+        /// Everybody who flew an active committed recording (<see cref="NoteWhoFlew"/>).
         /// Built during ProcessAction for O(1) lookups in ComputeRetiredSet
         /// and IsKerbalInAnyRecording. Includes loop recordings: the per-recording Loop
         /// toggle is visual only and a looped recording's first run is a real flight
@@ -591,6 +591,10 @@ namespace Parsek
             // No stand-in covers him, matching stock (a dead or missing kerbal is not
             // replaced); a respawn clears it on the walk that releases the hold.
             public bool OwnerPermanentlyGone;
+            // Derived each walk: the owner is held and not on the crew yet (his hire, or the end
+            // of the flight that rescued him, is still ahead). His seat does not exist, so nobody
+            // stands in for him; the chain waits with its names.
+            public bool OwnerNotOnCrewYet;
             public List<string> Chain = new List<string>(); // stand-in names, ordered by depth
         }
 
@@ -714,7 +718,6 @@ namespace Parsek
             touristPassengers.Clear();
             rescueRecordingByKerbal.Clear();
             extendedRowCounts.Clear();
-            seatHolds.Clear();
             ClearStandInExitState();
         }
 
@@ -929,7 +932,6 @@ namespace Parsek
             untaggedRecoveryFundsUTs.Clear();
             touristPassengers.Clear();
             rescueRecordingByKerbal.Clear();
-            seatHolds.Clear();
             ClearStandInExitState();
             ReFlySessionActiveOverrideForTesting = null;
             walkClockUT = double.NaN;

@@ -346,7 +346,7 @@ namespace Parsek.Tests.Logistics
             InstallFakeDeliveryApplier();
             // Non-KSC needs the physical origin-debit seam (production ApplyOriginDebit
             // would early-return, but the row still emits). Stub a benign full debit.
-            RouteOrchestrator.OriginDebitApplierForTesting = (r, ut, env) =>
+            RouteOrchestrator.OriginDebitApplierForTesting = (r, ut, env, due) =>
                 new RouteOrchestrator.OriginDebitOutcome
                 {
                     ActualDebited = new Dictionary<string, double>

@@ -25,6 +25,9 @@ committed fixture) and a ``handover.json`` with this runner's token, and its
 child runs ``run.py --slot <s> --stage-from <stage>/in``. A stage that is not
 green, a green stage with no snapshot, or a harvest that refuses breaks its
 chain there: later stages never fly, and ``campaign.txt`` names the stage.
+A race lane's shared folder goes the same way, from its own snapshot
+(``results/<runId>_race``) through the harvest's race check, to the stage that names
+it in ``raceFrom``, in either chain, as ``run.py --race-from <stage>/race``.
 
 UNDER A COPY LEASE (``--lease``): the lanes fly one after another on this
 worktree's leased copy through ``run.py --lease``, beside other sessions' leases.
@@ -208,22 +211,25 @@ def prepare_stage(ctx: pr.Context, run_dir: str, loaded: Loaded, stage: campaign
                   records: Dict[str, campaign.StageRecord], token: str,
                   log: pr.RunnerLog) -> Tuple[List[str], str]:
     """Clear the stage's folder of an earlier attempt and, for a chained stage,
-    build its ``in/`` save and handover marker. Returns (extra run.py argv,
-    source label)."""
+    build its ``in/`` save and handover marker, and for one with a ``raceFrom`` its
+    ``race/`` folder and marker. Returns (extra run.py argv, source label)."""
     sdir = stage_dir(run_dir, stage)
-    for name in (campaign.IN_DIRNAME, campaign.OUT_DIRNAME):
+    for name in (campaign.IN_DIRNAME, campaign.OUT_DIRNAME, campaign.RACE_IN_DIRNAME,
+                 campaign.RACE_OUT_DIRNAME):
         shutil.rmtree(os.path.join(sdir, name), ignore_errors=True)
-    for name in (campaign.STAGE_RECORD_FILE, campaign.HANDOVER_FILE):
+    for name in (campaign.STAGE_RECORD_FILE, campaign.HANDOVER_FILE,
+                 campaign.RACE_HANDOVER_FILE):
         try:
             os.remove(os.path.join(sdir, name))
         except OSError:
             pass
     os.makedirs(sdir, exist_ok=True)
+    race = prepare_race_folder(run_dir, loaded, stage, records, token, log)
     source, prev_id = campaign.stage_source(loaded.ladder, stage, records)
     if source != campaign.HANDOVER_CHAIN:
         log.info("Handover", "stage=%s stages its committed fixture %s (%s)"
                  % (stage.spec_id, stage.template_leaf, stage.reason))
-        return [], campaign.HANDOVER_FIXTURE
+        return race, campaign.HANDOVER_FIXTURE
     prev = loaded.ladder.stage(prev_id)
     rec = records.get(prev_id)
     if prev is None or rec is None or not rec.green or not rec.out_leaf:
@@ -250,7 +256,38 @@ def prepare_stage(ctx: pr.Context, run_dir: str, loaded: Loaded, stage: campaign
              % (stage.spec_id, prev_id, prev_out, ",".join(rec.run_ids) or "-",
                 (" + carryCraft %s" % ", ".join(stage.carry_craft))
                 if stage.carry_craft else ""))
-    return ["--stage-from", in_dir], prev_id
+    return ["--stage-from", in_dir] + race, prev_id
+
+
+def _io_path(path: str) -> str:
+    """``path`` for a file-system call: on Windows the extended-length form, since a race
+    folder under a run directory goes past MAX_PATH (as in run.py)."""
+    if os.name == "nt":
+        return provlib.to_extended_length_path(os.path.abspath(path))
+    return path
+
+
+def prepare_race_folder(run_dir: str, loaded: Loaded, stage: campaign.Stage,
+                        records: Dict[str, campaign.StageRecord], token: str,
+                        log: pr.RunnerLog) -> List[str]:
+    """The run.py argv of a stage with a ``raceFrom``: a fresh copy of that stage's
+    harvested race folder and its marker. [] for any other stage."""
+    if not stage.race_from:
+        return []
+    prev, rec = loaded.ladder.stage(stage.race_from), records.get(stage.race_from)
+    src = "" if prev is None else os.path.join(
+        stage_dir(run_dir, prev), campaign.RACE_OUT_DIRNAME, campaign.RACE_IN_DIRNAME)
+    if rec is None or not rec.green or not os.path.isfile(os.path.join(src, "race.cfg")):
+        raise HandoverError("%s left no harvested race folder" % stage.race_from)
+    sdir = stage_dir(run_dir, stage)
+    target = os.path.join(sdir, campaign.RACE_IN_DIRNAME)
+    shutil.copytree(_io_path(src), _io_path(target))
+    pr.write_json_atomic(os.path.join(sdir, campaign.RACE_HANDOVER_FILE),
+                         campaign.handover_marker(loaded.plan.get("name"), stage,
+                                                  stage.race_from, rec.run_ids, token))
+    log.info("Handover", "stage=%s starts from %s's race folder %s (runIds=%s)"
+             % (stage.spec_id, stage.race_from, src, ",".join(rec.run_ids) or "-"))
+    return ["--race-from", target]
 
 
 def harvest_into(ctx: pr.Context, src: str, target_root: str, leaf: str,
@@ -272,11 +309,35 @@ def harvest_into(ctx: pr.Context, src: str, target_root: str, leaf: str,
             log.raw(line)
 
 
+def harvest_race_into(ctx: pr.Context, result: Any, run_id: str, target_root: str,
+                      log: pr.RunnerLog) -> None:
+    """The run's race folder snapshot, checked and copied by the harvest tool. Raises
+    HandoverError when there is none or a check refuses it."""
+    snap = result.get("raceSnapshot") if isinstance(result, dict) else None
+    if not isinstance(snap, dict) or not snap.get("ran") or not snap.get("path"):
+        raise HandoverError("run %s has no race-folder snapshot (reason=%s)"
+                            % (run_id, (snap or {}).get("reason") if isinstance(snap, dict)
+                               else "no result"))
+    mod = harvest_module(ctx)
+    buf = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(buf):
+            os.makedirs(target_root, exist_ok=True)
+            mod.write_race_folder(mod.check_race_folder(
+                os.path.join(ctx.results_dir, os.path.basename(str(snap["path"]))),
+                campaign.RACE_IN_DIRNAME, False), target_root)
+    except SystemExit as exc:
+        raise HandoverError(str(exc.code if exc.code is not None else exc))
+    finally:
+        for line in buf.getvalue().splitlines():
+            log.raw(line)
+
+
 def settle_stage(ctx: pr.Context, run_dir: str, loaded: Loaded, stage: campaign.Stage,
                  outcome: parallel.LaneOutcome, source: str,
                  log: pr.RunnerLog) -> campaign.StageRecord:
     """The stage's record: its verdict, and for a green stage the harvest of its
-    own snapshot into ``out/``."""
+    own snapshot into ``out/`` (and of its race folder, when a later stage names it)."""
     base = campaign.StageRecord(stage.spec_id, outcome.verdict, outcome.attempts,
                                 tuple(outcome.run_ids), "", "", source, "")
     if outcome.verdict not in campaign.GREEN_VERDICTS:
@@ -303,6 +364,9 @@ def settle_stage(ctx: pr.Context, run_dir: str, loaded: Loaded, stage: campaign.
         shutil.rmtree(out_root, ignore_errors=True)
         os.makedirs(out_root)
         harvest_into(ctx, src, out_root, leaf, stage.harvest, log)
+        if any(s.race_from == stage.spec_id for s in loaded.full.stages()):
+            harvest_race_into(ctx, result, run_id, os.path.join(
+                stage_dir(run_dir, stage), campaign.RACE_OUT_DIRNAME), log)
     except HandoverError as exc:
         log.error("Handover", "stage=%s %s but its handover failed: %s; the chain stops here"
                   % (stage.spec_id, outcome.verdict, exc))
@@ -640,8 +704,9 @@ def format_dry_run(loaded: Loaded, p50: Dict[str, Tuple[float, str]], slots_valu
             st.chain, st.spec_id, st.ref, p50[st.spec_id][0], p50[st.spec_id][1],
             ("%s's save" % prev) if source == campaign.HANDOVER_CHAIN
             else "fixtures/saves/%s (%s)" % (st.template_leaf, st.reason),
-            (" + carryCraft %s" % ", ".join(st.carry_craft)) if st.carry_craft
-            and source == campaign.HANDOVER_CHAIN else ""))
+            ((" + carryCraft %s" % ", ".join(st.carry_craft)) if st.carry_craft
+             and source == campaign.HANDOVER_CHAIN else "")
+            + (" + %s's race folder" % st.race_from if st.race_from else "")))
     sched = campaign.simulate_schedule(loaded.ladder, lambda s: p50[s][0], slots_value)
     for item in sched:
         out.append("schedule %s slot=%d start=%.0fs end=%.0fs"

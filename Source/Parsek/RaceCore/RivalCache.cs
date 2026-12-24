@@ -173,7 +173,7 @@ namespace Parsek
             if (!TryReadCfg(folder, path, RaceCfgText.MaxBytes, RaceCfgText.MaxLines, out node, passedOver))
                 return null;
             if (RaceManifestCodec.TryReadPlayer(node, out player, out reason) && player.PlayerId == playerId)
-                return player.AsNow(RaceText.CleanName(player.DisplayName), player.Look, player.SiteSlot, player.HasShared);
+                return player.AsNow(RaceText.CleanName(player.DisplayName), player.Look, player.SiteSlot, player.HasShared, player.HasFlown);
             passedOver.Add(path + ":" + (reason ?? OwnMirror.ReasonOtherPlayer));
             return null;
         }

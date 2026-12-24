@@ -13,6 +13,7 @@ import contextlib
 import io
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -155,6 +156,60 @@ class LadderParseTests(unittest.TestCase):
     def test_every_problem_is_named_at_once(self):
         self.assertRefused(_ladder(("m", [{"id": "Z"}, {"id": "A", "nope": 1}]), schema=3),
                            "schema must be 1", "no committed spec", "unknown key 'nope'")
+
+
+def _race_specs(**folders):
+    specs = dict(SPECS)
+    for sid, folder in folders.items():
+        spec = json.loads(json.dumps(SPECS[sid]))
+        spec["fixture"]["race"] = {"sharedFolder": folder}
+        specs[sid] = spec
+    return specs
+
+
+class RaceFromTests(unittest.TestCase):
+    """``raceFrom``: whose shared folder a race stage starts from."""
+
+    SPECS = _race_specs(A="fixtures/race/campaign-start", X="handover", B="handover")
+
+    def _parse(self, *chains, specs=None):
+        return C.parse_ladder(_ladder(*chains), specs or self.SPECS)
+
+    def _refused(self, fragment, *chains, specs=None):
+        with self.assertRaises(C.LadderError) as cm:
+            self._parse(*chains, specs=specs)
+        self.assertIn(fragment, str(cm.exception))
+
+    def test_players_fly_in_turn_across_the_chains(self):
+        ladder = self._parse(("a", [{"id": "A"}, {"id": "B", "raceFrom": "X"}]),
+                             ("x", [{"id": "X", "raceFrom": "A"}]))
+        self.assertEqual({"A": "", "B": "X", "X": "A"},
+                         {s.spec_id: s.race_from for s in ladder.stages()})
+        done, order = {}, []
+        while len(order) < 3:
+            (stage,) = C.ready_stages(ladder, done, [])
+            order.append(stage.spec_id)
+            done[stage.spec_id] = _green(stage.spec_id)
+        self.assertEqual(["A", "X", "B"], order)
+
+    def test_the_key_and_the_spec_go_together(self):
+        self._refused("raceFrom", ("a", [{"id": "A"}, {"id": "B"}]))
+        self._refused("raceFrom", ("a", [{"id": "A"}, {"id": "C", "raceFrom": "A"}]))
+
+    def test_a_source_that_leaves_no_folder_is_refused(self):
+        self._refused("'Q'", ("a", [{"id": "A"}, {"id": "B", "raceFrom": "Q"}]))
+        self._refused("C, which has no race folder", ("a", [{"id": "C"}, {"id": "B", "raceFrom": "C"}]))
+
+    def test_two_stages_waiting_for_each_other_are_refused(self):
+        self._refused("form a cycle", ("a", [{"id": "B", "raceFrom": "X"}]),
+                      ("x", [{"id": "X", "raceFrom": "B"}]))
+
+    def test_a_range_that_leaves_the_source_out_is_refused(self):
+        ladder = self._parse(("a", [{"id": "A"}, {"id": "B", "raceFrom": "X"}]),
+                             ("x", [{"id": "X", "raceFrom": "A"}]))
+        with self.assertRaises(C.LadderError) as cm:
+            C.select_range(ladder, "X", "X")
+        self.assertIn("which this range leaves out", str(cm.exception))
 
 
 class CraftReachTests(unittest.TestCase):
@@ -464,9 +519,9 @@ class RunStageFromTests(unittest.TestCase):
         with open(os.path.join(self.stage, C.HANDOVER_FILE), "w") as fh:
             json.dump({"schema": C.HANDOVER_SCHEMA, "forStage": for_stage, "token": token}, fh)
 
-    def refusal(self, ids=("B",), token="tok", path=None):
+    def refusal(self, ids=("B",), token="tok", path=None, decide=run._stage_from_refusal):
         env = {slotrun.RUNNER_TOKEN_ENV: token} if token else {}
-        return run._stage_from_refusal(path or self.in_dir, list(ids), run.Runtime(), env)
+        return decide(path or self.in_dir, list(ids), run.Runtime(), env)
 
     def test_the_runner_handover_is_accepted(self):
         refusal, real = self.refusal()
@@ -486,6 +541,38 @@ class RunStageFromTests(unittest.TestCase):
         shutil.copy2(os.path.join(self.stage, C.HANDOVER_FILE),
                      os.path.join(os.path.dirname(other), C.HANDOVER_FILE))
         self.assertIn("is not inside", self.refusal(path=other)[0])
+
+    def test_a_race_folder_has_its_own_marker_and_is_staged_for_a_handover_lane_alone(self):
+        race = os.path.join(self.stage, C.RACE_IN_DIRNAME)
+        os.makedirs(race)
+
+        def refusal(path=race):
+            return self.refusal(path=path, decide=run._race_from_refusal)[0]
+
+        self.assertIn("no readable %s" % C.RACE_HANDOVER_FILE, refusal())
+        shutil.copy2(os.path.join(self.stage, C.HANDOVER_FILE),
+                     os.path.join(self.stage, C.RACE_HANDOVER_FILE))
+        self.assertIn("holds no race.cfg", refusal())
+        with open(os.path.join(race, "race.cfg"), "w") as fh:
+            fh.write("x = 1\n")
+        self.assertIsNone(refusal())
+        self.assertIn("not a stage's race/ folder", refusal(self.in_dir))
+
+        instance = os.path.join(self.box, "instance")
+        logger = run.HarnessLogger(os.path.join(self.box, "h.log"))
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                for folder, given, ok in (("handover", race, True), ("handover", None, False),
+                                          ("empty", race, False), ("empty", None, True)):
+                    run._CTX.race_from = given
+                    spec = {"fixture": {"race": {"sharedFolder": folder}}}
+                    self.assertEqual(ok, run.stage_race_shared(spec, instance, logger),
+                                     (folder, given))
+                    if ok:
+                        self.assertEqual(given is not None, os.path.isfile(
+                            os.path.join(instance, "rs", "0", "race.cfg")))
+        finally:
+            logger.close()
 
     def test_the_flag_without_slot_is_a_usage_error(self):
         with contextlib.redirect_stderr(io.StringIO()) as err, \
@@ -697,6 +784,34 @@ class RunnerSmokeTests(CampaignBox):
             fixture, "Ships", "VAB"))))
         self.assertEqual(2, self.main("promote", "--name", "c1", "--stage", "S-C"))
         self.assertEqual(2, self.main("run", "--ladder", "line", "--name", "c1"))
+
+    def test_a_race_folder_goes_from_lane_to_lane_across_the_chains(self):
+        # In turn: S-A (main) starts it, S-X (side) gets S-A's, S-B (main) gets S-X's.
+        for sid, folder in (("S-A", "fixtures/race/campaign-start"), ("S-X", "handover"),
+                            ("S-B", "handover")):
+            with open(os.path.join(self.harness, "scenarios", sid + ".toml"), "a") as fh:
+                fh.write('[fixture.race]\nsharedFolder = "%s"\n' % folder)
+        ladder = (LINE.replace('name = "line"', 'name = "race"')
+                  .replace('id = "S-B"\n', 'id = "S-B"\nraceFrom = "S-X"\n')
+                  + '[[chain]]\nname = "side"\n[[chain.stage]]\nid = "S-X"\nraceFrom = "S-A"\n')
+        with open(os.path.join(self.harness, "campaigns", "race.toml"), "w") as fh:
+            fh.write(ladder)
+        code = self.main("run", "--ladder", "race", "--name", "r1", "--slots", "2")
+        self.assertEqual(0, code, "\n".join(self.console))
+        seen = {}
+        for sid in ("S-A", "S-X", "S-B", "S-C"):
+            (rec,) = self.flown(sid)
+            self.assertIsNone(rec["refusal"], rec)
+            seen[sid] = re.findall(r"flownBy = (\S+)", rec["raceStaged"] or "")
+            self.assertEqual(sid in ("S-X", "S-B"), "--race-from" in rec["argv"], rec["argv"])
+        self.assertEqual({"S-A": [], "S-X": ["S-A"], "S-B": ["S-A", "S-X"], "S-C": []}, seen)
+        self.assertIn("STAGE = S-A", self.flown("S-B")[0]["staged"])
+        side = os.path.join(self.run_dir("r1"), "side", "00-S-X")
+        with open(os.path.join(side, C.RACE_HANDOVER_FILE)) as fh:
+            self.assertEqual("S-A", json.load(fh)["fromStage"])
+        # The folder S-B left is nobody's to start from, so it is not harvested.
+        self.assertFalse(os.path.exists(os.path.join(self.run_dir("r1"), "main", "01-S-B",
+                                                     C.RACE_OUT_DIRNAME)))
 
     def test_a_middle_stage_failure_stops_the_chain_and_a_resume_flies_from_it(self):
         os.environ["FAKE_CHILD_VERDICTS"] = json.dumps({"S-B": "PARSEK-FAIL"})

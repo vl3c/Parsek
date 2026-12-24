@@ -40,6 +40,7 @@ Pure: no file I/O, no clock. ``harness/tools/mutation_check.py`` is the shell.
 from __future__ import annotations
 
 import copy
+import re
 from dataclasses import dataclass, field
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
@@ -1343,31 +1344,70 @@ RACE_PLANT_DIR = "Parsek/Recordings/"
 RACE_PLANT_FILE = RACE_PLANT_DIR + FRESH_PREFIX + ".prec.txt"
 
 
-def _race_verdict(expectations: Dict, listing, saves) -> Tuple["object", "object"]:
+def _race_verdict(expectations: Dict, folder_files, saves) -> Tuple["object", "object"]:
     """(raceparse result, hlib verdict) the way run.py judges the row."""
     import hlib  # local: hlib is heavy and only this check needs classify_verdict
     import raceparse
-    res = raceparse.evaluate_race_parse(expectations, listing, (), saves)
+    res = raceparse.evaluate_race_parse(expectations, folder_files, (), saves)
     verdict = hlib.classify_verdict({}, raceparse.verdict_flags(res), {}, 1, "once")
     return res, verdict
 
 
-def mutate_race_leak(expectations: Dict, folder_listing: Sequence[str], saves) -> SaveCheck:
-    """The ``race-leak`` mutator over an archived race run: ``folder_listing`` is the
-    run's ``results/<runId>_race/`` file list and ``saves`` its produced saves as
+def _folder_plants(folder_files: Dict[str, bytes], saves) -> List[Tuple[str, str, Dict[str, bytes]]]:
+    """``(leak class, what was planted, the folder with it)``: private data put into a race
+    folder, each in a place and shape that only the check of its class can see."""
+    import racefolder
+    import raceparse
+    facts = [f for f in map(raceparse.save_facts_of, saves) if f is not None]
+    ours = {f.player for f in facts}
+    # First a player who has a save here: the lists of keys judge the files of no other.
+    records = sorted((p for p in folder_files
+                      if racefolder.classify_file(p)[0] == racefolder.KIND_PLAYER),
+                     key=lambda p: (p.split("/")[1] not in ours, p))
+    if not records:
+        return []
+    record, text = records[0], folder_files[records[0]]
+
+    def with_value(value: str) -> Dict[str, bytes]:
+        # An allowed key, so that the finding cannot be the key's.
+        planted = re.sub(rb"(?m)^(joinedRealTime = )[^\r\n]*", lambda m: m.group(1) + value.encode("utf-8"), text)
+        return dict(folder_files, **{record: planted})
+
+    plants = [
+        (racefolder.LEAK_FILE, "a local.cfg beside the join record",
+         dict(folder_files, **{record.replace("player.cfg", "local.cfg"): b"look = 1\n"})),
+        (racefolder.LEAK_KEY, "an unknown key", dict(folder_files, **{record: text + b"\nplayTime = 4\n"})),
+        (racefolder.LEAK_MONEY, "the player's funds", dict(folder_files, **{record: text + b"\nfunds = 4\n"})),
+        (racefolder.LEAK_PATH, "a Windows path", with_value("C:\\Users\\somebody\\Race")),
+    ]
+    if saves and len(saves[0].label) >= racefolder.MIN_WORD_LENGTH:
+        plants.append((racefolder.LEAK_SAVE_NAME, "the name of a save",
+                       with_value(saves[0].label)))
+    kerbals = sorted({k for f in facts for k in f.kerbals})
+    if kerbals:
+        plants.append((racefolder.LEAK_NAME, "the name of a kerbal", with_value(kerbals[0])))
+    if len(records) > 1:
+        plants.append((racefolder.LEAK_RIVAL, "another player's id", with_value(records[1].split("/")[1])))
+    return plants
+
+
+def mutate_race_leak(expectations: Dict, folder_files: Dict[str, bytes], saves) -> SaveCheck:
+    """The ``race-leak`` mutator over an archived race run: ``folder_files`` is the
+    run's ``results/<runId>_race/`` as path to bytes and ``saves`` its produced saves as
     ``raceparse.RaceSaveInput``. The baseline must be an ARMED scan that reads PASS.
     For each save, the first rival id is appended to a sidecar under
     ``Parsek/Recordings/`` (the first one there, else a fresh one), and the real
     evaluator plus ``hlib.classify_verdict`` must turn the verdict into
-    PARSEK-FAIL(race-isolation). A fault edit (the save's persistent.sfs removed) must
-    never read PASS: INVALID(race-parse) is the only right answer."""
+    PARSEK-FAIL(race-isolation). Each of ``_folder_plants`` must turn it into
+    PARSEK-FAIL(race-folder-leak) under its own leak class. A fault edit (the save's
+    persistent.sfs removed) must never read PASS: INVALID(race-parse) is the only right answer."""
     import mutlib
     import raceparse
     check = SaveCheck()
     if not raceparse.race_gating_armed(expectations):
         check.notes.append("the raceParse leak scan is not armed; no race-leak edits run")
         return check
-    base, base_verdict = _race_verdict(expectations, folder_listing, saves)
+    base, base_verdict = _race_verdict(expectations, folder_files, saves)
     if base.status != raceparse.STATUS_PASS:
         check.notes.append("the archived race run does not read PASS (%s); no race-leak "
                            "edits run" % "; ".join(base.mismatches[:2]))
@@ -1382,7 +1422,7 @@ def mutate_race_leak(expectations: Dict, folder_listing: Sequence[str], saves) -
 
     for index, save in enumerate(saves):
         report = base.saves[index]
-        rivals = raceparse.collect_rival_ids(folder_listing, report.own_player).tagged()
+        rivals = raceparse.collect_rival_ids(folder_files, report.own_player).tagged()
         label = "%s:%s" % (RACE_LEAK_MUTATOR, save.label)
         if not rivals:
             check.gates.append(GateVerdict(label, RACE_BLOCK_LABEL, RACE_LEAK_MUTATOR,
@@ -1394,8 +1434,8 @@ def mutate_race_leak(expectations: Dict, folder_listing: Sequence[str], saves) -
         target = sidecars[0] if sidecars else RACE_PLANT_FILE
         files[target] = files.get(target, b"") + b"\n// " + rival.encode("utf-8") + b"\n"
         planted = list(saves)
-        planted[index] = raceparse.RaceSaveInput(save.label, files, save.problems)
-        res, verdict = _race_verdict(expectations, folder_listing, planted)
+        planted[index] = raceparse.RaceSaveInput(save.label, files, save.problems, save.host_ids)
+        res, verdict = _race_verdict(expectations, folder_files, planted)
         killed = (verdict.verdict == "PARSEK-FAIL"
                   and verdict.subkind == "race-isolation")
         record(label, RACE_LEAK_MUTATOR,
@@ -1403,12 +1443,22 @@ def mutate_race_leak(expectations: Dict, folder_listing: Sequence[str], saves) -
                "a planted rival id read %s %s (scan %s)"
                % (verdict.verdict, verdict.subkind or "-", res.status))
 
+    for leak, what, planted_folder in _folder_plants(folder_files, saves):
+        res, verdict = _race_verdict(expectations, planted_folder, saves)
+        killed = (verdict.verdict == "PARSEK-FAIL" and verdict.subkind == "race-folder-leak"
+                  and any(f.leak == leak for f in res.folder.findings))
+        record("%s:folder:%s" % (RACE_LEAK_MUTATOR, leak), RACE_LEAK_MUTATOR,
+               "planted %s in the race folder" % what, killed,
+               "%s in the race folder read %s %s (scan %s)"
+               % (what, verdict.verdict, verdict.subkind or "-", res.status))
+
     torn = list(saves)
     first = dict(saves[0].files or {}) if saves else {}
     first.pop(raceparse.SAVE_FILE, None)
     if saves:
-        torn[0] = raceparse.RaceSaveInput(saves[0].label, first, saves[0].problems)
-        res, verdict = _race_verdict(expectations, folder_listing, torn)
+        torn[0] = raceparse.RaceSaveInput(saves[0].label, first, saves[0].problems,
+                                           saves[0].host_ids)
+        res, verdict = _race_verdict(expectations, folder_files, torn)
         killed = (verdict.verdict == "INVALID" and verdict.subkind == "race-parse")
         record("%s:no-persistent-sfs" % RACE_LEAK_MUTATOR, KIND_FAULT,
                "removed %s from save %s" % (raceparse.SAVE_FILE, saves[0].label), killed,

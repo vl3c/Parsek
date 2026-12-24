@@ -110,7 +110,7 @@ namespace Parsek.Tests
         private RaceExportSource Source(bool hasTable = true)
         {
             return new RaceExportSource(new OwnMirrorIndex(), PublicPayloadFixtures.GravParameterOf, ParsekRaceBoot.FlownTree,
-                hasTable ? table : null, new[] { RacePartSets.MakingHistory });
+                () => false, hasTable ? table : null, new[] { RacePartSets.MakingHistory });
         }
 
         private static string[] Shared(RaceExportSource source, bool prepared = false)

@@ -1,4 +1,4 @@
-"""Fixture gates for the three `dkn-*` hosts (DKN-1, DKN-2, DKN-3).
+"""Fixture gates for the four `dkn-*` hosts (DKN-1 to DKN-6).
 
 DERIVED by `harness/tools/build_dock_neighbours_fixtures.py` from the committed
 `lab-lko-sandbox` plus donor part texts (`bdock-recorded`, `miner-rover-full`), so a change
@@ -62,6 +62,27 @@ class DockNeighboursFixtureTests(unittest.TestCase):
             self.assertEqual([], self.b.committed_problems(name),
                              "re-run python harness/tools/build_dock_neighbours_fixtures.py")
 
+    def test_only_a_rounding_of_an_orbit_element_may_differ(self):
+        ecc = "0.010354146214026444"
+        built = "\n".join(self.saves[self.b.DRIFT_LKO][0]).encode("ascii")
+        self.assertEqual(1, built.count(ecc.encode()))
+
+        def same(old, new, count=1):
+            changed = built.replace(old.encode(), new.encode(), count)
+            self.assertNotEqual(built, changed)
+            return (self.b.same_bytes_but_rounding(built, changed)
+                    and self.b.same_bytes_but_rounding(changed, built))
+
+        # What the same builder gives on Windows.
+        self.assertTrue(same(ecc, "0.010354146214026591"))
+        self.assertFalse(same(ecc, "0.010354146314026444"))
+        self.assertFalse(same(ecc, "nan"))
+        self.assertFalse(same("ECC = " + ecc, "ECC =  " + ecc))
+        self.assertFalse(same("ECC = " + ecc, "INC = " + ecc))
+        # One off in ten digits, which the tolerance alone would let through.
+        self.assertFalse(same("persistentId = 2710523000", "persistentId = 2710523001"))
+        self.assertFalse(same("\n", "\n\n"))
+
     def test_vessel_sets_ranks_and_the_active_vessel(self):
         b = self.b
         expected = {
@@ -69,6 +90,7 @@ class DockNeighboursFixtureTests(unittest.TestCase):
             b.DRIFT_LKO: ([(b.STATION, "Ship"), (b.TUG, "Probe"), (b.WATCHER, "Probe")],
                           b.WATCHER, "ORBITING"),
             b.DRIFT_DESCENT: ([(b.STATION, "Ship"), (b.TUG, "Probe")], b.TUG, "SUB_ORBITAL"),
+            b.DRIFT_DEPOT: ([(b.DEPOT, "Ship"), (b.TUG, "Probe")], b.TUG, "ORBITING"),
         }
         for name, (vessels, active, sit) in expected.items():
             with self.subTest(fixture=name):
@@ -90,7 +112,9 @@ class DockNeighboursFixtureTests(unittest.TestCase):
                                      (b.DRIFT_LKO, b.STATION, "2710523000"),
                                      (b.DRIFT_LKO, b.TUG, "2710524000"),
                                      (b.DRIFT_DESCENT, b.STATION, "2710523000"),
-                                     (b.DRIFT_DESCENT, b.TUG, "2710524000")):
+                                     (b.DRIFT_DESCENT, b.TUG, "2710524000"),
+                                     (b.DRIFT_DEPOT, b.DEPOT, "2710525000"),
+                                     (b.DRIFT_DEPOT, b.TUG, "2710524000")):
             self.assertEqual(pid, self._key(fixture, vessel, "persistentId"))
 
     def test_the_derelict_outweighs_the_klaw_and_stands_upright(self):
@@ -120,6 +144,19 @@ class DockNeighboursFixtureTests(unittest.TestCase):
             self.assertGreater(pos[2], b.DOCKED_ROOT_M - 0.3)
             self.assertLess(max(abs(pos[0]), abs(pos[1])), 0.01)
             self.assertLess(abs(vel[2]), 0.3)
+
+    def test_the_depot_has_no_command_part_and_the_tug_meets_its_port(self):
+        b = self.b
+        names = [b.akf._value(p[2:], P, "name") for p in self._parts(b.DRIFT_DEPOT, b.DEPOT)]
+        self.assertEqual(["batteryBankMini", "dockingPort3"], names)
+        self.assertEqual("0,%s,0" % b.Z200_TO_PORT,
+                         b.akf._value(self._parts(b.DRIFT_DEPOT, b.DEPOT)[1][2:], P, "position"))
+        pos, vel = self._offset(b.DRIFT_DEPOT, b.DEPOT, b.TUG, 50.0)
+        meet = b.Z200_TO_PORT + b.akf.PORT_TO_PORT + b.akf.OKTO_TO_PORT
+        self.assertLess(pos[2], meet)
+        self.assertGreater(pos[2], meet - 0.3)
+        self.assertLess(max(abs(pos[0]), abs(pos[1])), 0.01)
+        self.assertLess(abs(vel[2]), 0.3)
 
     def test_the_descent_crosses_seventy_kilometres_between_the_undock_and_the_exit(self):
         b = self.b

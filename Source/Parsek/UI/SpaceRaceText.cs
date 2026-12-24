@@ -69,11 +69,6 @@ namespace Parsek
             return RaceText.TypedName(player.DisplayName);
         }
 
-        private static string ShortName(RacePlayerBlock player)
-        {
-            return RaceText.ShortName(player.DisplayName, true);
-        }
-
         /// <summary>One character for each thing said against a date; the hover says it in words.</summary>
         internal static string Marks(ClaimStatus marks)
         {
@@ -132,7 +127,7 @@ namespace Parsek
         private static string Hover(SpaceRaceView view, RaceDateView date, RivalFlightSight sight, string others)
         {
             var text = new StringBuilder();
-            text.Append(ShortName(view.Players[date.Player])).Append(", ").Append(RaceText.DayAndTime(date.When)).Append('.');
+            text.Append(Name(view.Players[date.Player])).Append(", ").Append(RaceText.DayAndTime(date.When)).Append('.');
             if (date.Holds)
                 text.Append(' ').Append(HoldsSentence(view, date));
             ClaimStatus marks = date.Entry.Marks;
@@ -147,8 +142,8 @@ namespace Parsek
                 text.Append(" 0 points: after ").Append(SaveMarkWords(date.Entry.SaveMark.Value)).Append(" on ")
                     .Append(RaceText.Day(RaceDate.Of(date.Entry.SaveMark.Value.UT, view.Calendar))).Append('.');
             if ((marks & ClaimStatus.SeenFirst) != 0)
-                text.Append(" 0 points, no retakes: ").Append(ShortName(view.Players[date.Entry.SeenFirstOf])).Append("'s ")
-                    .Append(RaceText.Day(RaceDate.Of(date.Entry.SeenFirst.Claim.UT, view.Calendar))).Append(" was known by then.");
+                text.Append(" 0 points, no retakes: ").Append(Name(view.Players[date.Entry.SeenFirstOf])).Append("'s ")
+                    .Append(RaceText.Day(RaceDate.Of(date.Entry.SeenFirst.Reached.UT, view.Calendar))).Append(" was known by then.");
             if ((marks & ClaimStatus.NotCheckedHere) != 0)
                 text.Append(" Not checked here: a newer Parsek wrote it.");
             if ((marks & ClaimStatus.CannotWatchHere) != 0)
@@ -156,7 +151,7 @@ namespace Parsek
             // Behind the others, whose length does not change, so that it names as many as there is room for.
             if ((marks & ClaimStatus.UncountedParts) != 0)
                 AppendParts(text, date.Entry);
-            string dayLength = date.When.IsKnown ? "A race day is " + DayLength(view.Calendar) + "." : null;
+            string dayLength = date.When.IsKnown ? "A game day is " + DayLength(view.Calendar) + "." : null;
             string allowedTool = tool != null && (marks & ClaimStatus.ToolMarked) == 0 ? "Flown with " + tool + "." : null;
             string late = (marks & ClaimStatus.AfterTheEnd) != 0 ? "First shared after the end."
                 : (marks & ClaimStatus.ArrivedLate) != 0 ? "Shared before the end, and here only after it." : null;
@@ -189,7 +184,7 @@ namespace Parsek
             foreach (StandingMark part in entry.Uncounted)
             {
                 // A newer Parsek's own reason keeps the flight from scoring as well.
-                if (part.UT > entry.Claim.UT || (part.MarkKind == UncountedPathWalk.WhyChanged) != changed)
+                if (part.UT > entry.Reached.UT || (part.MarkKind == UncountedPathWalk.WhyChanged) != changed)
                     continue;
                 count++;
                 if (named.Count < PartsNamed)
@@ -223,7 +218,7 @@ namespace Parsek
 
         private static string HoldsSentence(SpaceRaceView view, RaceDateView date)
         {
-            List<string> others = date.Row.Holders.FindAll(p => p != date.Player).ConvertAll(p => ShortName(view.Players[p]));
+            List<string> others = date.Row.Holders.FindAll(p => p != date.Player).ConvertAll(p => Name(view.Players[p]));
             return others.Count == 0 ? "First: " + date.Row.Share.ToDisplay() + " points."
                 : "First in the same second as " + RaceText.Listed(others) + ": " + date.Row.Share.ToDisplay() + " points each.";
         }
@@ -297,7 +292,7 @@ namespace Parsek
         /// <summary><c>Ana wins with 14.00 points.</c></summary>
         internal static string Winner(SpaceRaceView view)
         {
-            List<string> names = view.Winners.ConvertAll(ShortName);
+            List<string> names = view.Winners.ConvertAll(Name);
             return names.Count == 0 ? "Nobody holds a first."
                 : names.Count == 1 ? names[0] + " wins with " + view.Winners[0].Points.ToDisplay() + " points."
                 : "Joint winners: " + RaceText.Listed(names) + ", " + view.Winners[0].Points.ToDisplay() + " points each.";
@@ -369,7 +364,7 @@ namespace Parsek
             string shared = player.SharedAt != null ? "Shared " + Ago(utcNow - player.SharedAt.Value) + "."
                 : player.Notes.IsAny ? NoGoodShare : NeverShared;
             string text = player.IsLocal ? "You. " + shared
-                : shared + " Tick to see " + ShortName(player) + "'s flights, from the next scene on.";
+                : shared + " Tick to see " + Name(player) + "'s flights, from the next scene on.";
             RaceDisclosure differs = player.Disclosure;
             List<string> mods = differs.Mods.Extra.Select(m => m + " added").Concat(differs.Mods.Missing.Select(m => m + " missing"))
                 .Concat(differs.Mods.OtherVersion.Select(m => m + " other version")).Take(DifferencesNamed).ToList();
@@ -413,7 +408,7 @@ namespace Parsek
                 case WitnessLog.WordChanged: how = ": a file is not what it was."; break;
                 default: how = "."; break;
             }
-            return " Files in " + ShortName(player) + "'s folder were changed" + how + (player.SharedAt != null ? " The last good share counts." : "");
+            return " Files in " + Name(player) + "'s folder were changed" + how + (player.SharedAt != null ? " The last good share counts." : "");
         }
 
         private static string SaveMarkSentence(RacePlayerBlock player)
@@ -427,7 +422,7 @@ namespace Parsek
             if (player.Notes.DisagreesOnSeq == 0)
                 return null;
             string whose = player.DisagreesOnLocal ? "your"
-                : player.DisagreesOnName != null ? RaceText.ShortName(player.DisagreesOnName, true) + "'s" : "another player's";
+                : player.DisagreesOnName != null ? RaceText.TypedName(player.DisagreesOnName) + "'s" : "another player's";
             return " Saw another version of " + whose + " share " + player.Notes.DisagreesOnSeq.ToString(Ic) + " than you.";
         }
 

@@ -1683,7 +1683,8 @@ namespace Parsek
         internal const string RaceLinkFromSave =
             "ParsekRaceScenario.OnLoad reads the mark from the loaded save's race scenario node "
             + "(RaceLinkCodec.TryRead): identity that never changes after creation; every load takes "
-            + "the loaded save's copy (design 15.7)";
+            + "the loaded save's copy (design 15.7), with the space center that local.cfg, which no load "
+            + "takes back, says the player moved to (RaceSession.MarkNow)";
 
         internal const string RaceSharedMarkFromSave =
             "ParsekRaceScenario.OnLoad reads it from the loaded save's race scenario node "

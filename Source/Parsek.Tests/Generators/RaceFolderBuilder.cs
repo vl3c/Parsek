@@ -125,7 +125,7 @@ namespace Parsek.Tests.Generators
 
         private static string PathOf(RacePlayerBuilder player, string path)
         {
-            return RacePlayerFolders.DirectoryName + "/" + player.Id + "/" + path;
+            return RacePaths.SharedPlayers + "/" + player.Id + "/" + path;
         }
 
         /// <summary>
@@ -285,7 +285,7 @@ namespace Parsek.Tests.Generators
                     ParsekScenario.Instance.BumpSupersedeStateVersion();
                     EffectiveState.ResetCachesForTesting();
                 }
-                Export(new RaceExportSource(memory.Files, PublicPayloadFixtures.GravParameterOf, ParsekRaceBoot.FlownTree, race.Content,
+                Export(new RaceExportSource(memory.Files, PublicPayloadFixtures.GravParameterOf, ParsekRaceBoot.FlownTree, () => false, race.Content,
                     race.Manifest.PartSets), RaceFolderBuilder.Utc(stamp));
             }
             finally

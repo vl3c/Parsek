@@ -164,7 +164,7 @@ namespace Parsek.Tests.Race
         /// <summary>The saves on disk, for the game's own search.</summary>
         private void WriteSaves(Game19 game)
         {
-            string newer = File.ReadAllText(Repo("harness", "lib", "raceoverlay.py"));
+            string newer = File.ReadAllText(Repo("harness", "lib", "raceoverlay.py")).Replace("\r\n", "\n");
             newer = Regex.Match(newer, "NEWER_RACE_NODE: Tuple\\[str, \\.\\.\\.\\] = \\((.*?)\\)\\n", RegexOptions.Singleline).Groups[1].Value
                 .Replace("\" + RACE_SCENARIO_NAME", RaceFormat.ScenarioModuleName + "\"");
             newer = string.Join("\n", Regex.Matches(newer, "\"([^\"]*)\"").Cast<Match>().Select(m => "\t" + m.Groups[1].Value.Replace("\\t", "\t")));
@@ -294,10 +294,12 @@ namespace Parsek.Tests.Race
                     case "Multiplayer Join a game": game.Page = "JoinFolder"; break;
                     case "Multiplayer Continue a game":
                         WriteSaves(game);
-                        game.Scan = new RaceSaveScan(saves);
+                        game.Scan = new RaceSaveScan(saves, folder => folder == SharedPath);
                         while (!game.Scan.Done)
                             game.Scan.ReadNext();
-                        game.Picked = game.Scan.Rows.Find(row => row.Loads);
+                        while (game.Scan.AsksFolders)
+                            game.Scan.AskNextFolder();
+                        game.Picked = RaceSaveListing.FirstToOffer(game.Scan.Rows);
                         game.Page = "Continue";
                         break;
                     case "CreateGame Check":
@@ -542,6 +544,7 @@ namespace Parsek.Tests.Race
         [InlineData("the look is given twice", "slot=1 look=1", "slot=1 look=0")]
         [InlineData("the newer save loads", "loads=False", "loads=True")]
         [InlineData("the newer save can be picked", ".*on=\\[Made by a newer Parsek\\.\\].*", "")]
+        [InlineData("the save without files is picked", "picked=\\[[^\\]\\n]*You play as Rita\\.[^\\]\\n]*\\]", "picked=[fresh-career - Sam / Some of its multiplayer files are missing.]")]
         [InlineData("missing files are not told", "note=\\[Some of its[^\\]]*\\]", "note=[]")]
         [InlineData("the folder is not taken", ".*Folder changed: .*", "")]
         [InlineData("Sync now does nothing", ".*Sync now requested.*", "")]

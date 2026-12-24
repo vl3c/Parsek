@@ -86,8 +86,8 @@ written it refuses a folder that is not a `*_race` folder inside `harness/result
 (symlinks resolved, `..` refused, an absolute path elsewhere refused, no link
 inside the folder) and a name `[fixture.race]` could not stage, and it checks the
 folder against its listing and against the shared-folder grammar `raceparse`
-reads (`race_folder_problems`; the chain facets wait for T-21, see
-`race_chain_facets`). The save half is the ordinary harvest above, with one prune
+reads (`race_folder_problems`), and what every player shared must hold together
+(`race_chain_facets`). The save half is the ordinary harvest above, with one prune
 added for every race save: the rebuildable rival cache `Parsek/Race/rivals/`
 (design 4.4: a cache, never part of the save) is never copied, so no rival
 `.prec.txt` lands where `OptimizerTransferCohesionTests` globs `fixtures/saves/`.
@@ -112,11 +112,14 @@ from typing import Dict, List, NamedTuple, Optional, Sequence, Tuple
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _HARNESS_ROOT = os.path.dirname(_HERE)                       # harness/
 _HARNESS_LIB = os.path.join(_HARNESS_ROOT, "lib")
-if _HARNESS_LIB not in sys.path:
-    sys.path.insert(0, _HARNESS_LIB)
+for _dir in (os.path.join(_HARNESS_ROOT, "provision"), _HARNESS_LIB):
+    if _dir not in sys.path:
+        sys.path.insert(0, _dir)
 
 import hlib  # noqa: E402
+import provlib  # noqa: E402
 import raceparse  # noqa: E402
+import racestructure  # noqa: E402
 
 _FIXTURES_SAVES = os.path.join(_HARNESS_ROOT, "fixtures", "saves")
 # The race harvest: where a run's race folder snapshot may come from, and where the
@@ -856,6 +859,14 @@ def harvest(save_dir: str, target_name: str, title: str, force: bool,
     return 0
 
 
+def _io_path(path: str) -> str:
+    """``path`` for a file-system call: on Windows the extended-length form, since a race
+    folder under a campaign's run directory goes past MAX_PATH (as in run.py)."""
+    if os.name == "nt":
+        return provlib.to_extended_length_path(os.path.abspath(path))
+    return path
+
+
 def _digest(path: str) -> str:
     with open(path, "rb") as fh:
         return hashlib.sha256(fh.read()).hexdigest()
@@ -1097,16 +1108,15 @@ def race_listing_problems(listed: Dict[str, Tuple[int, str]],
     return problems
 
 
-def race_chain_facets(listing: Sequence[str]) -> Tuple[str, str]:
-    """``(status, detail)`` of the per-player standing chain of a race folder.
-
-    The plug point for T-21's structure facets (chain intact, latest complete seq,
-    seq gaps, payload completeness): `raceparse` reads the folder grammar today but
-    no standing, so this answers "unchecked" and the harvest logs it. When T-21
-    lands, this calls its facets over the folder and a broken chain becomes a
-    problem `check_race_folder` refuses."""
-    return ("unchecked", "raceparse has no chain facets yet (multiplayer T-21); "
-                         "%d file(s) not chain-checked" % len(listing))
+def race_chain_facets(folder: str) -> Tuple[List[str], str]:
+    """``(problems, summary)`` of what the players of a race folder shared, from the
+    structure facets of the raceParse row (``racestructure``): a broken chain, a standing
+    the game refuses, a file that is missing or has other bytes than it should is a problem
+    `check_race_folder` refuses. Gaps and a half-arrived newest standing are normal in a
+    shared folder, so the summary says them."""
+    files, problems = raceparse.read_save_tree(folder, skip_race=False)
+    found, summary = racestructure.folder_problems(files)
+    return list(problems) + found, summary
 
 
 def race_folder_problems(listing: Sequence[str]) -> Tuple[List[str], Tuple[str, ...], str]:
@@ -1161,21 +1171,21 @@ def _race_rows(root: str, rels: Sequence[str]) -> Dict[str, Tuple[int, str]]:
 def check_race_folder(folder: str, name: str, force: bool) -> RaceFolderCheck:
     """The --race-folder gate, run BEFORE anything is written. The name, the
     path containment, a link inside the folder and a folder that cannot be listed
-    whole are refused even with --force; a listing mismatch or a grammar problem
-    is refused unless --force (diagnostics only, like every gate of this tool)."""
+    whole are refused even with --force; a listing mismatch, a grammar problem or a
+    broken chain is refused unless --force (diagnostics only, like every gate of this tool)."""
     problem = race_name_problem(name) or race_folder_path_problem(folder, _RESULTS_DIR)
     if problem:
         raise SystemExit("harvest: race folder refused: " + problem)
     real = os.path.realpath(os.path.abspath(folder))
-    links = race_folder_links(real)
+    links = race_folder_links(_io_path(real))
     if links:
         raise SystemExit("harvest: race folder refused: %s holds link(s): %s"
                          % (real, ", ".join(links)))
-    listing, walk_problems = raceparse.walk_folder(real)
+    listing, walk_problems = raceparse.walk_folder(_io_path(real))
     if walk_problems:
         raise SystemExit("harvest: race folder refused: cannot be read whole: %s"
                          % "; ".join(walk_problems))
-    actual = _race_rows(real, listing)
+    actual = _race_rows(_io_path(real), listing)
     problems: List[str] = []
     suffix = hlib.RACE_SNAPSHOT_DIR_SUFFIX
     listing_path = real[:-len(suffix)] + hlib.RACE_LISTING_SUFFIX
@@ -1189,9 +1199,10 @@ def check_race_folder(folder: str, name: str, force: bool) -> RaceFolderCheck:
                         "race snapshot)" % listing_path)
     grammar, skipped, summary = race_folder_problems(listing)
     problems.extend(grammar)
-    chain_status, chain_detail = race_chain_facets(listing)
+    chain, chain_summary = race_chain_facets(_io_path(real))
+    problems.extend(chain)
     log("race folder %s: files=%d %s" % (real, len(actual), summary))
-    log("race folder chain: %s (%s)" % (chain_status, chain_detail))
+    log("race folder chain: %s" % chain_summary)
     for rel in skipped:
         log("race folder: skipping safe-write leftover %s" % rel)
     if problems:
@@ -1205,10 +1216,11 @@ def check_race_folder(folder: str, name: str, force: bool) -> RaceFolderCheck:
                            summary=summary)
 
 
-def write_race_folder(check: RaceFolderCheck) -> str:
-    """Write ``harness/fixtures/race/<name>/``: exactly the checked files, byte for
-    byte, replacing an earlier harvest of the same name. Returns the target."""
-    root = _FIXTURES_RACE
+def write_race_folder(check: RaceFolderCheck, target_root: Optional[str] = None) -> str:
+    """Write ``harness/fixtures/race/<name>/`` (or ``<target_root>/<name>/``, the campaign
+    runner's): exactly the checked files, byte for byte, replacing an earlier harvest of
+    the same name. Returns the target."""
+    root = target_root or _FIXTURES_RACE
     target = os.path.join(root, check.name)
     if os.path.lexists(target):
         if os.path.islink(target) or not _strictly_inside(os.path.realpath(target),
@@ -1216,14 +1228,15 @@ def write_race_folder(check: RaceFolderCheck) -> str:
             raise SystemExit("harvest: race fixture %s is a link or resolves outside %s; "
                              "not replacing it" % (target, root))
         log("removing existing race fixture %s" % target)
-        shutil.rmtree(target)
-    os.makedirs(target)
+        shutil.rmtree(_io_path(target))
+    source, base = _io_path(check.source), _io_path(target)
+    os.makedirs(base)
     for rel in sorted(check.rows):
-        dst = os.path.join(target, *rel.split("/"))
+        dst = os.path.join(base, *rel.split("/"))
         os.makedirs(os.path.dirname(dst), exist_ok=True)
-        shutil.copy2(os.path.join(check.source, *rel.split("/")), dst)
-    written, _problems = raceparse.walk_folder(target)
-    if _race_rows(target, written) != check.rows:
+        shutil.copy2(os.path.join(source, *rel.split("/")), dst)
+    written, _problems = raceparse.walk_folder(base)
+    if _race_rows(base, written) != check.rows:
         raise SystemExit("harvest: the race fixture %s differs from the checked folder "
                          "after the copy" % target)
     log("race folder harvested -> %s (%d file(s), %s)"

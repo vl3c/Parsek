@@ -22,6 +22,8 @@ namespace Parsek
     /// </summary>
     internal static class UncountedParts
     {
+        private const string FlagPart = "flag";
+
         /// <summary>
         /// The name the table has a part under: with dots, as the game writes it, and without the number
         /// that a snapshot may put behind it. The number is cut by the rule of
@@ -40,6 +42,12 @@ namespace Parsek
         }
 
         /// <summary>
+        /// A kerbal (one in a command seat is a part of the ship) or a flag. They count in every race and no
+        /// table lists them: they have no part config, so the content dump leaves them out.
+        /// </summary>
+        private static bool IsBuiltIn(string name) => name == FlagPart || RaceLookTable.IsStockKerbalPart(name);
+
+        /// <summary>
         /// The parts among <paramref name="parts"/> that keep the flight from scoring, each name once and
         /// in the order they come.
         /// </summary>
@@ -54,7 +62,7 @@ namespace Parsek
             {
                 FlownPart part = flown;
                 part.Name = NameOf(flown.Name);
-                if (part.IsClamp || part.Name == null || listed.Contains(part.Name))
+                if (part.IsClamp || part.Name == null || IsBuiltIn(part.Name) || listed.Contains(part.Name))
                     continue;
                 List<FlownPart> list =
                     table.CountedPart(part.Name, partSets) == null ? uncounted

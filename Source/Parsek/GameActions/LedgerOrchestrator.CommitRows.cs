@@ -1004,7 +1004,7 @@ namespace Parsek
         /// This populates the ledger for future full KerbalsModule integration.
         /// </summary>
         internal static List<GameAction> CreateKerbalAssignmentActions(
-            string recordingId, double startUT, double endUT)
+            string recordingId, double startUT, double endUT, IReadOnlyList<GameAction> filedRows = null)
         {
             var rec = RecordingStore.FindRecordingById(recordingId);
             if (rec == null) return new List<GameAction>();
@@ -1012,16 +1012,19 @@ namespace Parsek
             if (NeedsCrewEndStatePopulation(rec))
                 KerbalsModule.PopulateCrewEndStates(rec);
 
-            return BuildKerbalAssignmentActions(rec, recordingId, startUT, endUT);
+            return BuildKerbalAssignmentActions(rec, recordingId, startUT, endUT, filedRows);
         }
 
         /// <summary>
         /// The read-only body of <see cref="CreateKerbalAssignmentActions"/>: reads
         /// <paramref name="rec"/>'s crew and crew end states as they are (the caller
-        /// populates the end states, on the recording or on a copy).
+        /// populates the end states, on the recording or on a copy). <paramref name="filedRows"/>
+        /// are rows already in the ledger: a seat filed under its owner by an older build keeps
+        /// that name (<see cref="KeepFiledSeatOwners"/>).
         /// </summary>
         internal static List<GameAction> BuildKerbalAssignmentActions(
-            Recording rec, string recordingId, double startUT, double endUT)
+            Recording rec, string recordingId, double startUT, double endUT,
+            IReadOnlyList<GameAction> filedRows = null)
         {
             var result = new List<GameAction>();
             if (rec == null) return result;
@@ -1029,6 +1032,7 @@ namespace Parsek
             // Extract crew from vessel snapshot (same source KerbalsModule.ProcessAction uses)
             var crew = ExtractCrewFromRecording(rec);
             if (crew == null || crew.Count == 0) return result;
+            KeepFiledSeatOwners(crew, recordingId, filedRows);
 
             for (int i = 0; i < crew.Count; i++)
             {
@@ -1190,6 +1194,43 @@ namespace Parsek
             public string Name;
             public string Role;
             public KerbalEndState EndState;
+
+            /// <summary>The owner of the seat, when <see cref="Name"/> is the stand-in who sat
+            /// in it; else null.</summary>
+            public string SeatOwner;
+        }
+
+        /// <summary>
+        /// Rows already filed are never renamed: an older build filed a seat under its owner for
+        /// every ending but a death, and the walk reads such a row by the recording's seats
+        /// (<see cref="KerbalsModule.FliersOfRow"/>). A member whose seat the ledger holds under the
+        /// owner, and not under him, keeps the owner's name, so a load finds the row it stored and
+        /// a second commit adds none. Each stored row speaks for one member.
+        /// </summary>
+        private static void KeepFiledSeatOwners(
+            List<CrewInfo> crew, string recordingId, IReadOnlyList<GameAction> filedRows)
+        {
+            if (filedRows == null || !crew.Exists(m => m.SeatOwner != null)) return;
+            var filed = new List<string>();
+            for (int i = 0; i < filedRows.Count; i++)
+                if (filedRows[i] != null && filedRows[i].Type == GameActionType.KerbalAssignment
+                    && string.Equals(filedRows[i].RecordingId, recordingId, StringComparison.Ordinal))
+                    filed.Add(filedRows[i].KerbalName);
+            var unfiled = new List<int>();
+            for (int i = 0; i < crew.Count; i++)
+                if (!filed.Remove(crew[i].Name)) unfiled.Add(i);
+            foreach (int i in unfiled)
+            {
+                CrewInfo member = crew[i];
+                if (member.SeatOwner == null || member.EndState == KerbalEndState.Dead
+                    || !filed.Remove(member.SeatOwner)) continue;
+                ParsekLog.Verbose(Tag,
+                    $"Crew row: '{member.Name}' flew recording '{recordingId}' in the seat of " +
+                    $"'{member.SeatOwner}', whose name the ledger already holds for it - kept, read as his");
+                member.Name = member.SeatOwner;
+                member.Role = KerbalsModule.FindTraitForKerbal(member.Name);
+                crew[i] = member;
+            }
         }
 
         /// <summary>
@@ -1197,7 +1238,8 @@ namespace Parsek
         /// the stand-in reverse map (the slot owner), <paramref name="seatedName"/> the one the
         /// snapshot seated. A death is filed under the kerbal who was seated, so a stand-in's
         /// crash never kills the slot owner he stood in for; every other end state keeps the
-        /// slot owner. Pure.
+        /// slot owner: a flight without a seat record stays as an older build filed it. A seat the
+        /// recording speaks for never asks (<see cref="ExtractCrewFromRecording"/>). Pure.
         /// </summary>
         internal static string ResolveCrewRowName(
             string ownerName, string seatedName, KerbalEndState endState)
@@ -1217,8 +1259,9 @@ namespace Parsek
         /// mirroring the crew extraction logic in KerbalsModule.ProcessAction.
         /// Uses GhostVisualSnapshot (recording-start state) as the primary source
         /// for crew names (same as PopulateCrewEndStates), falls back to VesselSnapshot.
-        /// Stand-in names are reverse-mapped back to original slot owners so
-        /// KerbalAssignment actions use the same identity as CrewEndStates.
+        /// A member is named after the kerbal who sat in the seat when the recording says who
+        /// did (<see cref="KerbalsModule.ReadCrewSeats"/>). A stand-in's name an older build left in
+        /// the snapshot itself is reverse-mapped to the slot owner, the identity CrewEndStates use.
         /// Roles come from KerbalsModule.FindTraitForKerbal (roster, tourist rows, baselines;
         /// a tourist reads "Tourist").
         /// End states come from rec.CrewEndStates if populated.
@@ -1228,46 +1271,22 @@ namespace Parsek
             var result = new List<CrewInfo>();
             if (rec == null) return result;
 
-            // Prefer GhostVisualSnapshot (recording-start crew), fall back to VesselSnapshot
-            var snapshot = rec.GhostVisualSnapshot ?? rec.VesselSnapshot;
-            var names = CrewReservationManager.ExtractCrewFromSnapshot(snapshot);
-            // EVA fallback: snapshot crew extraction returns empty for EVA vessels
-            if (names.Count == 0 && !string.IsNullOrEmpty(rec.EvaCrewName))
-                names.Add(rec.EvaCrewName);
-            if (names.Count == 0) return result;
-
-            // Match PopulateCrewEndStates: later recordings may already contain stand-in
-            // names after a prior commit swapped live vessel crew.
-            var seatedNames = new List<string>(names);
-            KerbalsModule.ReverseMapCrewNames(
-                names,
-                CrewReservationManager.CrewReplacements,
-                null);
-            // The recorder's snapshots already carry the owner in a stand-in's seat
-            // (TryBackupSnapshot reverse-maps them), so who sat there is read from the
-            // seat record the reverse map left in the snapshot.
-            for (int i = 0; i < seatedNames.Count; i++)
+            foreach (KerbalsModule.CrewSeat seat in KerbalsModule.ReadCrewSeats(rec))
             {
-                if (!string.Equals(seatedNames[i], names[i], StringComparison.Ordinal))
-                    continue;
-                string standIn = KerbalsModule.ReadSeatedStandIn(rec.GhostVisualSnapshot, names[i])
-                    ?? KerbalsModule.ReadSeatedStandIn(rec.VesselSnapshot, names[i]);
-                if (!string.IsNullOrEmpty(standIn))
-                    seatedNames[i] = standIn;
-            }
-
-            for (int i = 0; i < names.Count; i++)
-            {
-                string name = names[i];
-
                 KerbalEndState endState = KerbalEndState.Unknown;
                 if (rec.CrewEndStates != null)
-                    rec.CrewEndStates.TryGetValue(name, out endState);
+                    rec.CrewEndStates.TryGetValue(seat.Owner, out endState);
 
-                // A stand-in who died in the seat is the one who died (design section 9.11:
-                // the slot owner keeps his slot and the chain continues). Every other end
-                // state keeps the slot owner's name, so the owner's hold reads as before.
-                name = ResolveCrewRowName(name, seatedNames[i], endState);
+                // The flight holds the kerbal who flew it, however it ended. A seat the recording
+                // says nothing about keeps its owner, except for a death (design section 9.11:
+                // the slot owner keeps his slot and the chain continues).
+                string name = seat.Recorded && endState != KerbalEndState.Dead
+                    ? seat.Flier : ResolveCrewRowName(seat.Owner, seat.Flier, endState);
+                bool standIn = !string.Equals(name, seat.Owner, StringComparison.Ordinal);
+                if (standIn && endState != KerbalEndState.Dead)
+                    ParsekLog.Verbose(Tag,
+                        $"Crew row: '{name}' flew recording '{rec.RecordingId}' in the seat of '{seat.Owner}' " +
+                        $"({endState}) - the row is filed under him");
 
                 // A tourist keeps his row (role "Tourist"): it is the durable record of the
                 // passenger seat, and the kerbal-death count reads the same crew list.
@@ -1277,7 +1296,8 @@ namespace Parsek
                 {
                     Name = name,
                     Role = role,
-                    EndState = endState
+                    EndState = endState,
+                    SeatOwner = standIn ? seat.Owner : null
                 });
             }
 

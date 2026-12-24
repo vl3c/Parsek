@@ -184,10 +184,10 @@ namespace Parsek
                         Player = player,
                         Row = row,
                         Entry = entry,
-                        When = RaceDate.Of(entry.Claim.UT, view.Calendar),
+                        When = RaceDate.Of(entry.Reached.UT, view.Calendar),
                         Holds = entry == cell.Counting && row.Holders.Contains(player),
                     };
-                    if (entry.Claim.RecordingId != null && flights[player].TryGetValue(entry.Claim.RecordingId, out date.Flight))
+                    if (entry.Reached.RecordingId != null && flights[player].TryGetValue(entry.Reached.RecordingId, out date.Flight))
                         date.FlightDay = RaceDate.Of(date.Flight.StartUT, view.Calendar);
                     view.Dates.Add(date);
                     if (entry == (cell.Counting ?? cell.Entries[0]))
@@ -210,7 +210,7 @@ namespace Parsek
                 place[dates[i]] = i;
             dates.Sort((a, b) =>
             {
-                int order = a.Entry.Claim.UT.CompareTo(b.Entry.Claim.UT);
+                int order = a.Entry.Reached.UT.CompareTo(b.Entry.Reached.UT);
                 if (order == 0)
                     order = a.Player.CompareTo(b.Player);
                 return order != 0 ? order : place[a].CompareTo(place[b]);

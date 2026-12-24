@@ -50,8 +50,12 @@ namespace Parsek
         /// Merges all recordings in the tree. For each recording, resolves overlapping
         /// TrackSections by source priority and merges PartEvents with deduplication.
         /// Returns a dictionary mapping recordingId to a clean merged Recording.
+        /// A recording in <paramref name="keepUnchangedIds"/> (one the commit carries as it is
+        /// committed) is skipped before anything touches it, so it gets no checkpoint sections,
+        /// no dirty mark and no entry in the result; with no ids every recording is merged.
         /// </summary>
-        internal static Dictionary<string, Recording> MergeTree(RecordingTree tree)
+        internal static Dictionary<string, Recording> MergeTree(
+            RecordingTree tree, ICollection<string> keepUnchangedIds = null)
         {
             var ic = CultureInfo.InvariantCulture;
             var result = new Dictionary<string, Recording>();
@@ -71,10 +75,17 @@ namespace Parsek
             ParsekLog.Info(Tag,
                 $"MergeTree: starting merge for tree='{tree.TreeName}' recordings={tree.Recordings.Count}");
 
+            int keptUnchanged = 0;
             foreach (var kvp in tree.Recordings)
             {
                 string recId = kvp.Key;
                 Recording srcRec = kvp.Value;
+
+                if (keepUnchangedIds != null && recId != null && keepUnchangedIds.Contains(recId))
+                {
+                    keptUnchanged++;
+                    continue;
+                }
 
                 RecordingStore.EnsureCheckpointSectionsForTopLevelOrbitSegments(
                     srcRec,
@@ -167,7 +178,10 @@ namespace Parsek
             }
 
             ParsekLog.Info(Tag,
-                $"MergeTree: completed merge for tree='{tree.TreeName}' merged={result.Count} recordings");
+                $"MergeTree: completed merge for tree='{tree.TreeName}' merged={result.Count} recordings" +
+                (keptUnchanged > 0
+                    ? $" keptUnchanged={keptUnchanged.ToString(ic)} (committed rows the commit keeps as they are; not merged or marked dirty)"
+                    : ""));
 
             return result;
         }

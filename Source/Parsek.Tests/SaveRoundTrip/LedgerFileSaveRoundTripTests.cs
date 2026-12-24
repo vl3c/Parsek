@@ -176,7 +176,12 @@ namespace Parsek.Tests.SaveRoundTrip
         {
             FieldRoundTrip.UnderCommaCulture(() =>
             {
-                var rt = new FieldRoundTrip(Enumerable.Empty<FieldSpec>());
+                var rt = new FieldRoundTrip(new[]
+                {
+                    new FieldSpec(typeof(KerbalsModule.KerbalSlot)).NotPersisted(
+                        "derived: every crew walk clears and sets it from the rows and the clock",
+                        "OwnerNotOnCrewYet"),
+                });
                 var slots = new Dictionary<string, KerbalsModule.KerbalSlot>();
                 for (int i = 0; i < 2; i++)
                 {
@@ -200,10 +205,11 @@ namespace Parsek.Tests.SaveRoundTrip
         [Fact]
         public void KerbalSlot_FieldSetIsTheOneTheSaveWrites()
         {
-            // SaveSlots writes owner, trait, permanentlyGone and the chain. A new KerbalSlot field
-            // reds here so it is either saved or classified, not silently dropped on load.
+            // SaveSlots writes owner, trait, permanentlyGone and the chain; OwnerNotOnCrewYet is
+            // derived by every crew walk and not saved. A new KerbalSlot field reds here so it is
+            // either saved or classified, not silently dropped on load.
             var fields = FieldRoundTrip.GetFields(typeof(KerbalsModule.KerbalSlot)).Select(FieldRoundTrip.LogicalName);
-            Assert.Equal(new[] { "Chain", "OwnerName", "OwnerPermanentlyGone", "OwnerTrait" },
+            Assert.Equal(new[] { "Chain", "OwnerName", "OwnerNotOnCrewYet", "OwnerPermanentlyGone", "OwnerTrait" },
                 fields.OrderBy(n => n, StringComparer.Ordinal).ToArray());
         }
     }

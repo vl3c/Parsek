@@ -51,6 +51,20 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void OnTheRealTable_StocksKerbalsAndTheFlagCount_AndAModsSuitDoesNot()
+        {
+            RaceContentTable table;
+            Assert.True(RaceContentTables.TryGet("race-content-1", out table));
+            string[] stock = { "kerbalEVA", "kerbalEVAfemale", "kerbalEVASlimSuit", "kerbalEVASlimSuitFemale", "kerbalEVAVintage",
+                "kerbalEVAfemaleVintage", "kerbalEVAFuture", "kerbalEVAfemaleFuture", "flag", "PotatoRoid", "fuelTank" };
+            List<FlownPart> uncounted, changed;
+            UncountedParts.Classify(stock.Concat(new[] { "kerbalEVASomeModSuit" }).Select(n => Part(n)), table, new string[0], new string[0],
+                out uncounted, out changed);
+            Assert.Equal("kerbalEVASomeModSuit", string.Join(",", uncounted.Select(p => p.Name)));
+            Assert.Empty(changed);
+        }
+
+        [Fact]
         public void ALaunchClampIsNeverReported()
         {
             Assert.Equal("|", Classify(MakingHistory, new[] { "rtg" }, Part("mod.clamp", clamp: true), Part("rtg", clamp: true)));

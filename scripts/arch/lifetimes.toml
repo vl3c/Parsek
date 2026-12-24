@@ -410,6 +410,12 @@ default = "save"
 reason = "InstallAfterLoad replaces it from the loaded save on every load kind"
 
 [[type]]
+name = "Parsek.SavedFlightHold"
+reason = "which saved flights use a missing ship, read from the committed timeline"
+[type.fields]
+memo = "process: the claims read for one state of the committed timeline, dropped when the effective recording list is another instance, or RecordingStore.StateVersion, the tree count, the hold count or VesselLaunchIdentity.LinkRowsVersion moved, and after 120 frames, so another save never reads it"
+
+[[type]]
 name = "Parsek.RewindVesselHold"
 default = "save"
 reason = "Replace installs the save's held vessels on every load kind"
@@ -619,6 +625,11 @@ name = "Parsek.SpaceObjectGhostVisual"
 default = "process"
 reason = "generated asteroid / comet ghost meshes keyed on part, prefab URL, seed and state (a pure function of the key), and the comet prefabs already warmed"
 
+[[type]]
+name = "Parsek.ProceduralPartCopy"
+default = "process"
+reason = "hidden copies of procedural parts, each a pure function of its key (part and saved shape fields), capped at MaxCopies, and the pose cache names of those copies"
+
 # --- Scene objects ---------------------------------------------------------------------
 
 [[type]]
@@ -733,6 +744,7 @@ reason = "the looped station dock loop cancel's transition memory (step 6): whic
 byMission = "save: runtime only, never saved; every OnLoad clears it through ResetForLoad, so the first reading after a load seeds it without a message"
 byRouteBacking = "save: runtime only, never saved; the last station reading of each route backing mission (step 7), read by the Logistics gate; every OnLoad clears it through ResetForLoad, so a route is not held on a reading from before the load"
 byRouteBackingOrigin = "save: runtime only, never saved; the last ORIGIN station reading of each route backing mission (a route that starts docked at an orbital station), read by the Logistics gate; every OnLoad clears it through ResetForLoad, so a route is not held on a reading from before the load"
+byRouteBackingNext = "save: runtime only, never saved; the last reading of the station each route backing mission flies on to from its destination, read by the Logistics gate; every OnLoad clears it through ResetForLoad, so a route is not held on a reading from before the load"
 byRoute = "save: runtime only, never saved; each loop route's station hold state for the one-shot paused / resumed messages (ObserveRouteHold); every OnLoad clears it through ResetForLoad, so the first route tick after a load seeds it without a message"
 readingsEpoch = "process: change counter bumped by every clear of the readings (ResetForLoad, ResetForTesting); a route's loop-unit cache keys on it, so it never goes back"
 
@@ -826,6 +838,7 @@ overlapScheduleFrame = "process: the frame overlapScheduleByIndex was filled in"
 lastOverlapSweepGameSeconds = "scene: the game seconds the last overlap sweep spanned, written by every sweep; zeroed by RemoveAllGhostVessels, ResetBetweenTestRuns and ResetForTesting"
 keptHiddenRateKeys = "process: map icons step 10, the composed rate key of each committed index's kept-hidden log line, built once per index; each entry is a pure function of its index, so no load or list shift makes it wrong"
 mapLoopUnits = "scene: the loop units of the latest map lifecycle pass, read by the conic seeds for a member's phasing knob; every lifecycle pass overwrites it before it seeds a conic, cleared by RemoveAllGhostVessels and by ResetForTesting"
+circlingMap = "scene: the map vessels on a route ship's circling orbit by committed index and the segment lists they are drawn from; an entry goes with its map vessel, all of it cleared by ClearFlightMapPresenceState, RemoveAllGhostVessels, ResetBetweenTestRuns and ResetForTesting, the vessels shifted with the committed list"
 placedModePassKeys = "scoped: the key list RunFlightMapPlacedModePass reuses each frame; taken out of the field for the pass and handed back empty in its finally"
 
 [[type]]
@@ -1092,6 +1105,8 @@ frameBlasts = "process: the copies spawned in the current frame, for the FXMonge
 name = "Parsek.GhostPlaybackLogic"
 reason = "the ghost playback rules; only the statics below are tagged, the rest stay in the untagged pin set"
 [type.fields]
+CirclingBodyForTesting = "test-hook: a body's constants in place of the live game's; only ResetForTesting writes it in production"
+CirclingMemberPidForTesting = "test-hook: a loop member's recorded vessel pid; only ResetForTesting writes it in production"
 splashBoxByPartName = "process: prefab drag cube box per part name for the ghost water splash, read once per name (prefab drag cubes never change after the game loads)"
 sceneStationHideLogKeys = "process: composed rate-limit keys of the scene station hide line, one per member index, built once (a log key, no state)"
 
@@ -1283,6 +1298,13 @@ default = "scoped"
 reason = "todo LEDGER-RECOVERY-RECALC-PER-SUBJECT: opened and closed with each RecoveryDispatchScope frame (a Harmony prefix and its Finalizer); the outermost close runs the held recalculation and clears the batch, so between recoveries the depth is 0 and nothing is held; every OnLoad with no recovery scope open resets a batch left open (RecoveryDispatchScope.ResetLeakedLiveRecalcBatch)"
 [type.fields]
 CoalesceRefusalForTesting = "test-hook"
+
+[[type]]
+name = "Parsek.DeferredLiveRecalc"
+default = "process"
+reason = "todo MAX-PROGRESSION-RECALC-STORM: the walk counter and the last finished deferred walk (frame, cutoff, ledger and recordings versions); read only in the frame that wrote them, so nothing outlives a load or a scene change"
+[type.fields]
+FrameForTesting = "test-hook"
 
 [[type]]
 name = "Parsek.VesselPidLookupScope"

@@ -66,7 +66,7 @@ namespace Parsek.InGameTests
             }
             // An index of its own that knows no file yet, so every file is derived; none is written.
             var index = new OwnMirrorIndex();
-            var source = new RaceExportSource(index, ParsekRaceBoot.GravParameterOf, ParsekRaceBoot.FlownTree);
+            var source = new RaceExportSource(index, ParsekRaceBoot.GravParameterOf, ParsekRaceBoot.FlownTree, ParsekRaceBoot.HasOwnVessel);
             var first = new Dictionary<string, string>();
             PublicState state = source.Snapshot(null).Shared;
             if (state == null || state.Recordings.Count == 0)
@@ -99,7 +99,7 @@ namespace Parsek.InGameTests
 
             // Another source knows no name yet, so it derives every file again.
             int same = 0;
-            var other = new RaceExportSource(new OwnMirrorIndex(), ParsekRaceBoot.GravParameterOf, ParsekRaceBoot.FlownTree);
+            var other = new RaceExportSource(new OwnMirrorIndex(), ParsekRaceBoot.GravParameterOf, ParsekRaceBoot.FlownTree, ParsekRaceBoot.HasOwnVessel);
             Func<bool> again = other.Derive(other.Snapshot(null).Shared, file =>
             {
                 InGameAssert.AreEqual(first[file.Id + file.Suffix], file.Hash, "the name the second time: " + file.Id);
@@ -143,6 +143,64 @@ namespace Parsek.InGameTests
                 }
             }
             ParsekLog.Info(Tag, "RescueShipsAreSharedWithoutTheKerbal: the last one is shared as '" + shared + "'");
+        }
+
+        /// <summary>
+        /// The later of two on one site moves (R1-27): the note in <c>local.cfg</c> is all it takes. Here the
+        /// next scene is only asked for its site: a space center on screen cannot follow a move, because
+        /// its camera stays behind.
+        /// </summary>
+        [InGameTest(Category = "RaceExchange", Scene = GameScenes.SPACECENTER,
+            Description = "In a race save a noted move to another space center counts for the game the next "
+                + "scene enters and not for the scene that stands, and is gone again with its note.")]
+        public void AMoveCountsFromTheNextScene()
+        {
+            RaceSession session = RaceTestContext.RequireSession();
+            IRaceFolder folder = RaceFolder.ForCurrentSave();
+            int home = session.Link.SiteSlot, other = home == 3 ? 2 : 3;
+            byte[] before, moved;
+            string reason;
+            ConfigNode node = null;
+            InGameAssert.IsTrue(folder.TryRead(RaceManifestCodec.LocalFileName, RaceCfgText.MaxBytes, out before, out reason)
+                && RaceCfgText.TryParse(before, out node, out reason), "read: " + reason);
+            node.RemoveNodes(RaceManifestCodec.NodeMoved);
+            node.AddNode(RaceManifestCodec.WriteMoved(session.Link.PlayerId, other));
+            InGameAssert.IsTrue(RaceCfgText.TryFormat(node, out moved, out reason), "format: " + reason);
+            SitesDecision due;
+            try
+            {
+                InGameAssert.IsTrue(folder.Replace(RaceManifestCodec.LocalFileName, moved, out reason), "note: " + reason);
+                due = RaceSitesPlan.Decide(ParsekRaceBoot.WantedSites(), NextSites());
+                InGameAssert.AreEqual(other, due.Result.HomeSlot, "the next scene's site");
+                InGameAssert.AreEqual(home, RaceGate.CurrentLink.SiteSlot, "the site of the scene that stands");
+            }
+            finally
+            {
+                InGameAssert.IsTrue(folder.Replace(RaceManifestCodec.LocalFileName, before, out reason), "put back: " + reason);
+            }
+            InGameAssert.AreEqual(home, NextSites().HomeSlot, "the next scene's site without the note");
+            ParsekLog.Info(Tag, "AMoveCountsFromTheNextScene: from=" + home + " to=" + due.Result + " action=" + due.Action
+                + " ownVessel=" + ParsekRaceBoot.HasOwnVessel());
+        }
+
+        [InGameTest(Category = "RaceEditor", Scene = GameScenes.EDITOR,
+            Description = "In the editor, where stock has no live vessels, a craft that stands in the world "
+                + "still counts as the player's own, so a player who has launched keeps his space center.")]
+        public void ACraftInTheWorldCountsInTheEditor()
+        {
+            int saved = HighLogic.CurrentGame?.flightState?.protoVessels?.FindAll(v => v.vesselType == VesselType.Ship).Count ?? 0;
+            if (saved == 0)
+                InGameAssert.Skip("requires a ship left in the world");
+            ParsekLog.Info(Tag, "ACraftInTheWorldCountsInTheEditor: ships=" + saved + " live=" + FlightGlobals.Vessels.Count
+                + " ownVessel=" + ParsekRaceBoot.HasOwnVessel());
+            InGameAssert.IsTrue(ParsekRaceBoot.HasOwnVessel(), "a craft in the world, asked from the editor");
+        }
+
+        private static SitesState NextSites()
+        {
+            RaceLink next = ParsekRaceBoot.DecideFor(ParsekRaceBoot.ReadEnteredGame(GameScenes.EDITOR)).Link;
+            InGameAssert.IsTrue(next != null, "the next scene's race mark");
+            return new SitesState(next.SiteTableId, next.SiteSlot);
         }
 
         private static int CountListed(IRaceFolder folder, string token)

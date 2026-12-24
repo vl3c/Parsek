@@ -856,6 +856,9 @@ namespace Parsek
             loadedRec.SpawnSuppressedByRewind = sourceClone.SpawnSuppressedByRewind;
             loadedRec.SpawnSuppressedByRewindReason = sourceClone.SpawnSuppressedByRewindReason;
             loadedRec.SpawnSuppressedByRewindUT = sourceClone.SpawnSuppressedByRewindUT;
+            // The end snapshot this copy took from the committed copy may have been given to a
+            // later split piece: without the flag the stale _vessel.craft on disk would be kept.
+            loadedRec.VesselSnapshotGivenAway = sourceClone.VesselSnapshotGivenAway;
             loadedRec.SidecarEpoch = sourceClone.SidecarEpoch;
             SidecarVersions.CopyHashes(loadedRec, sourceClone);
             loadedRec.SidecarEpochAdvancePending =
@@ -1120,6 +1123,9 @@ namespace Parsek
             target.SpawnSuppressedByRewind = sourceClone.SpawnSuppressedByRewind;
             target.SpawnSuppressedByRewindReason = sourceClone.SpawnSuppressedByRewindReason;
             target.SpawnSuppressedByRewindUT = sourceClone.SpawnSuppressedByRewindUT;
+            // Mirror DeepClone: a committed copy that gave its end snapshot to a later split
+            // piece says so, or the target's next write would keep the stale _vessel.craft.
+            target.VesselSnapshotGivenAway = sourceClone.VesselSnapshotGivenAway;
             target.FilesDirty = false;
             target.SidecarEpoch = sourceClone.SidecarEpoch;
             SidecarVersions.CopyHashes(target, sourceClone);

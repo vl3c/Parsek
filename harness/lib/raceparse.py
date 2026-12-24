@@ -1,4 +1,4 @@
-"""Pure race evaluator, part 1: the rival-id leak scan and the save-equivalence diff.
+"""Pure race evaluator: the rival-id leak scan, the save-equivalence diff and the raceParse row.
 
 Multiplayer plan task T-05 (``docs/dev/plans/multiplayer/test-and-harness.md``). The
 ``raceParse`` verifier row (T-38, ``evaluate_race_parse`` at the end of this file, called by
@@ -48,7 +48,11 @@ Layout facts consumed here (design 4.1 and 6.1):
     and are ignored;
   - produced save: rival and own-mirror files only under ``Parsek/Race/``.
 
-The I/O shell is two small readers (``list_folder``, ``read_save_tree``); every decision is
+The other direction, whether anything private got into the shared folder, is
+``racefolder.scan_folder``, and whether what was shared holds together is
+``racestructure.evaluate`` (T-21); ``evaluate_race_parse`` joins all three into the one row.
+
+The I/O shell is two small readers (``walk_folder``, ``read_save_tree``); every decision is
 a pure function over the in-memory listing or file map. ASCII only; stdlib only.
 """
 
@@ -57,9 +61,11 @@ from __future__ import annotations
 import fnmatch
 import os
 import re
-from dataclasses import dataclass
-from typing import Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, Union
+from dataclasses import dataclass, replace
+from typing import Dict, FrozenSet, Iterable, List, Mapping, Optional, Sequence, Tuple, Union
 
+import racefolder
+import racestructure
 import resourceq
 import saveparse
 
@@ -70,6 +76,8 @@ import saveparse
 SAVE_FILE = "persistent.sfs"
 PARSEK_DIR = "Parsek/"
 RACE_DIR = "Parsek/Race/"
+# The save's own copy of what it shared (RacePaths.OwnStandings, OwnPayload).
+OWN_MIRROR_DIR = RACE_DIR + racestructure.MIRROR_DIR
 
 PLAYERS_DIR = "players"
 PAYLOAD_DIR = "payload"
@@ -130,7 +138,8 @@ class RivalIds:
     recording_ids: Tuple[str, ...] = ()
     tree_ids: Tuple[str, ...] = ()
     # Paths under a rival's subtree that fit no part of the folder grammar (reported, not
-    # guessed at), and safe-write leftovers the grammar ignores.
+    # guessed at), and what the grammar ignores: safe-write leftovers and the files and copies
+    # of a sync program.
     unrecognised: Tuple[str, ...] = ()
     ignored: Tuple[str, ...] = ()
 
@@ -183,6 +192,11 @@ def collect_rival_ids(folder_listing: Iterable[str],
         parts = [p for p in path.split("/") if p]
         if len(parts) < 2 or parts[0] != PLAYERS_DIR:
             continue
+        beside = racefolder.classify_file(path)[0] in (racefolder.KIND_SYNC,
+                                                       racefolder.KIND_CONFLICT)
+        if beside and not racefolder.PLAYER_ID_RE.match(parts[1]):
+            ignored.append(path)
+            continue
         player = parts[1]
         if own and player == own:
             continue
@@ -191,7 +205,7 @@ def collect_rival_ids(folder_listing: Iterable[str],
         if not rest:
             continue
         name = rest[-1]
-        if _is_safe_write_leftover(name):
+        if beside or _is_safe_write_leftover(name):
             ignored.append(path)
             continue
         if rest[0] != PAYLOAD_DIR:
@@ -409,14 +423,6 @@ def leak_scan_files(files: Mapping[str, bytes],
 # ---------------------------------------------------------------------------
 
 
-class FolderReadError(Exception):
-    """A folder could not be listed whole; ``problems`` names every part that failed."""
-
-    def __init__(self, problems: Sequence[str]):
-        super().__init__("; ".join(problems))
-        self.problems = tuple(problems)
-
-
 def walk_folder(root: str) -> Tuple[List[str], List[str]]:
     """``(files, problems)``: every file under ``root`` as a sorted ``/``-separated
     relative path, and every reason the listing is not whole.
@@ -455,27 +461,19 @@ def walk_folder(root: str) -> Tuple[List[str], List[str]]:
     return sorted(out), problems
 
 
-def list_folder(root: str) -> List[str]:
-    """Every file under ``root`` (see ``walk_folder`` for the link rule). Raises
-    ``FolderReadError`` when the listing is not whole, so a caller never collects ids
-    off part of a folder."""
-    files, problems = walk_folder(root)
-    if problems:
-        raise FolderReadError(problems)
-    return files
-
-
 def read_save_tree(save_dir: str,
                    skip_race: bool = True) -> Tuple[Dict[str, bytes], Tuple[str, ...]]:
-    """``(files, problems)``: the produced save as ``{relative path: bytes}`` and every
-    directory or file that could not be listed or read. ``Parsek/Race/`` files are listed
-    with empty bytes when ``skip_race`` (the scan and the diff never read them, and a
-    rival cache can be large), so their count still shows; only the few small files the
-    witness facet reads (``is_witness_path``) come with their bytes."""
+    """``(files, problems)``: the produced save (or, with ``skip_race`` off, a shared race
+    folder) as ``{relative path: bytes}`` and every directory or file that could not be
+    listed or read. With ``skip_race`` the files of ``Parsek/Race/`` are listed with empty
+    bytes (the scan and the diff never read them, and a rival cache can be large), so their
+    count still shows; the save's own mirror (the structure facets) and the few small files
+    the witness facet reads (``is_witness_path``) come with their bytes."""
     rels, problems = walk_folder(save_dir)
     files: Dict[str, bytes] = {}
     for rel in rels:
-        if skip_race and is_race_path(rel) and not is_witness_path(rel):
+        if (skip_race and is_race_path(rel) and not rel.startswith(OWN_MIRROR_DIR)
+                and not is_witness_path(rel)):
             files[rel] = b""
             continue
         try:
@@ -797,13 +795,14 @@ def save_equivalence(save_a: str, save_b: str,
 # row reports and never moves the verdict. T-21 adds the structure facet keys here.
 RACE_BLOCK = "race"
 GATING_KEY = "gating"
-RACE_BLOCK_KEYS: Tuple[str, ...] = (GATING_KEY,)
+RACE_BLOCK_KEYS: Tuple[str, ...] = (GATING_KEY, racestructure.STRUCTURE_BLOCK)
 
 # The race mark (multiplayer R1-03): one SCENARIO node of this name in the save's
 # persistent.sfs, carrying the save's own player id. Mirrors RaceFormat.ScenarioModuleName
 # and RaceLinkCodec.KeyPlayerId (test_raceparse.RaceMarkSourceSyncTests).
 RACE_MARK_SCENARIO = "ParsekRaceScenario"
 RACE_MARK_PLAYER_KEY = "playerId"
+RACE_MARK_RACE_KEY = "raceId"
 
 # Save-relative directories the HARNESS writes into a produced save (the offline
 # analyzer's analysis/ folder). Never the game's output, so the scan skips them; a
@@ -819,11 +818,18 @@ def race_block_declared(expectations: Optional[Mapping]) -> bool:
 
 
 def race_gating_armed(expectations: Optional[Mapping]) -> bool:
-    """True when ``[expectations.race]`` sets ``gating = true`` (the literal bool)."""
+    """True when ``[expectations.race]`` sets ``gating = true`` (the literal bool). It arms the
+    leak scan; the structure facets have a key of their own (``race_structure_armed``), so that a
+    lane can arm one without the other."""
     if not isinstance(expectations, Mapping):
         return False
     block = expectations.get(RACE_BLOCK)
     return isinstance(block, Mapping) and block.get(GATING_KEY) is True
+
+
+def race_structure_armed(expectations: Optional[Mapping]) -> bool:
+    """True when ``[expectations.race.structure]`` sets ``gating = true``."""
+    return isinstance(expectations, Mapping) and racestructure.armed(expectations.get(RACE_BLOCK))
 
 
 def validate_race_expectations(block) -> List[str]:
@@ -838,16 +844,20 @@ def validate_race_expectations(block) -> List[str]:
     if GATING_KEY in block and not isinstance(block[GATING_KEY], bool):
         errors.append("%s.%s must be true or false (true arms the leak scan), got %r"
                       % (where, GATING_KEY, block[GATING_KEY]))
+    if racestructure.STRUCTURE_BLOCK in block:
+        errors += racestructure.validate(block[racestructure.STRUCTURE_BLOCK],
+                                         "%s.%s" % (where, racestructure.STRUCTURE_BLOCK))
     return errors
 
 
 def own_player_id(save_text: Optional[str]) -> Tuple[Optional[str], str]:
     """``(own player id, problem)`` from a produced save's persistent.sfs text.
 
-    No race mark: ``(None, "")``, a save that is in no race, so every player of the
-    shared folder is a rival to it. One mark with one non-empty ``playerId``: that
-    id. Anything else (no file, a file that does not parse, two marks, a mark with no
-    or two ids) is a problem: the scan cannot tell own ids from rival ids."""
+    No race mark, or a node that names neither a race nor a player:
+    ``(None, "")``, a save that is in no race, so every player of the shared folder is a
+    rival to it. One mark with one non-empty ``playerId``: that
+    id. Anything else (no file, a file that does not parse, two marks, a mark of a race
+    with no id, an empty one or two) is a problem: the scan cannot tell own ids from rival ids."""
     if save_text is None:
         return None, "no %s" % SAVE_FILE
     parsed = saveparse.parse_sfs(save_text)
@@ -860,6 +870,8 @@ def own_player_id(save_text: Optional[str]) -> Tuple[Optional[str], str]:
         return None, ""
     if len(marks) > 1:
         return None, "%d SCENARIO nodes named %s" % (len(marks), RACE_MARK_SCENARIO)
+    if not any(marks[0].values_named(key) for key in (RACE_MARK_PLAYER_KEY, RACE_MARK_RACE_KEY)):
+        return None, ""
     ids = [v for v in marks[0].values_named(RACE_MARK_PLAYER_KEY) if v]
     if len(ids) != 1:
         return None, ("the %s node carries %d non-empty %s values"
@@ -1006,11 +1018,15 @@ def read_witness(files: Mapping[str, bytes],
 @dataclass(frozen=True)
 class RaceSaveInput:
     """One produced save as the shell read it: ``files`` from ``read_save_tree``
-    (None when the save could not be read at all) and every read problem."""
+    (None when the save could not be read at all) and every read problem. ``host_ids``
+    are the recordings and missions of the campaign fixture a race was laid over
+    (``host_flight_ids``): every player who starts from that fixture has them, so in such
+    a race they are nobody's own and no sign of a leak."""
 
     label: str
     files: Optional[Mapping[str, bytes]]
     problems: Tuple[str, ...] = ()
+    host_ids: FrozenSet[str] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -1039,10 +1055,12 @@ class RaceSaveReport:
 
 @dataclass(frozen=True)
 class RaceParseResult:
-    """The row's evaluation. ``status``: FAIL when any save carries a rival id
-    (whatever else failed: a leak found is a leak), else ERROR when the folder or a
-    save could not be read whole or a save's own player is unknown, else VACUOUS when
-    a save had no rival id to look for, else PASS."""
+    """The row's evaluation. ``status``: FAIL when any save carries a rival id or the
+    shared folder holds something private (whatever else failed: a leak found is a
+    leak), else ERROR when the folder or a save could not be read whole or a save's own
+    player is unknown, else VACUOUS when a save had no rival id to look for or the
+    folder holds no race, else PASS. The structure facets have a status of their own
+    (``structure``) and do not change this one."""
 
     status: str
     gating: bool
@@ -1050,15 +1068,25 @@ class RaceParseResult:
     folder_errors: Tuple[str, ...] = ()
     unrecognised: Tuple[str, ...] = ()
     saves: Tuple[RaceSaveReport, ...] = ()
+    # What the shared folder says that it must not (racefolder); None when it was not read.
+    folder: Optional[racefolder.FolderReport] = None
+    # Whether what was shared holds together (racestructure).
+    structure: Optional[racestructure.StructureResult] = None
 
     @property
     def leaked(self) -> bool:
+        """A rival id in a produced save."""
         return any(s.findings for s in self.saves)
+
+    @property
+    def folder_leaked(self) -> bool:
+        """Something private in the shared folder."""
+        return self.folder is not None and self.folder.leaked
 
     @property
     def unevaluable(self) -> bool:
         """No leak found and the scan proved nothing whole (ERROR or VACUOUS)."""
-        return not self.leaked and self.status in (STATUS_ERROR, STATUS_VACUOUS)
+        return self.status in (STATUS_ERROR, STATUS_VACUOUS)
 
     @property
     def mismatches(self) -> List[str]:
@@ -1068,6 +1096,12 @@ class RaceParseResult:
             out.extend("save %s unreadable: %s" % (s.label, e) for e in s.errors)
             if s.status == STATUS_VACUOUS:
                 out.append("save %s: no rival id to scan for" % s.label)
+        if self.folder is not None:
+            out.extend("private in the race folder: %s" % f.describe()
+                       for f in self.folder.findings)
+            out.extend("race folder: %s" % e for e in self.folder.errors)
+            if self.folder.status == STATUS_VACUOUS:
+                out.append("race folder: no race in it")
         return out
 
 
@@ -1084,6 +1118,11 @@ def _scan_one_save(save: RaceSaveInput, folder_listing: Sequence[str]) -> RaceSa
                               errors=tuple(save.problems) + ("own player: " + problem,))
     scanned = {p: d for p, d in files.items() if not is_harness_written_path(p)}
     rivals = collect_rival_ids(folder_listing, own)
+    if save.host_ids:
+        rivals = replace(
+            rivals,
+            recording_ids=tuple(i for i in rivals.recording_ids if i not in save.host_ids),
+            tree_ids=tuple(i for i in rivals.tree_ids if i not in save.host_ids))
     res = leak_scan_files(scanned, rivals, read_errors=save.problems)
     return RaceSaveReport(save.label, res.status, own_player=own,
                           ids_scanned=res.ids_scanned, files_scanned=res.files_scanned,
@@ -1093,43 +1132,114 @@ def _scan_one_save(save: RaceSaveInput, folder_listing: Sequence[str]) -> RaceSa
                           witness=read_witness(files, folder_listing))
 
 
+def save_facts_of(save: RaceSaveInput) -> Optional[racefolder.SaveFacts]:
+    """What this save keeps private; None for one that does not read, which its own
+    report already names."""
+    files = {_norm_path(p): d for p, d in (save.files or {}).items()}
+    sfs = files.get(SAVE_FILE)
+    text = None if sfs is None else sfs.decode("utf-8", errors="replace")
+    own, problem = own_player_id(text)
+    if problem:
+        return None
+    return replace(
+        racefolder.save_facts(save.label, own, saveparse.parse_sfs(text).root, own_mirror(files)),
+        host=frozenset(save.host_ids))
+
+
+def host_flight_ids(spec: Mapping, harness_root: str) -> FrozenSet[str]:
+    """The committed recording and mission ids in the fixture a spec's
+    ``[fixture.raceOverlay]`` is laid over (``RaceSaveInput.host_ids``). A chained lane's
+    fixture is a later save of the same campaign, so it has the first one's too. Empty for a
+    spec without an overlay, whose race began as a new game."""
+    fixture = spec.get("fixture") or {}
+    if "raceOverlay" not in fixture:
+        return frozenset()
+    path = os.path.join(harness_root, str(fixture.get("saveTemplate") or ""), SAVE_FILE)
+    try:
+        with open(path, "r", encoding="utf-8", errors="replace") as fh:
+            root = saveparse.parse_sfs(fh.read()).root
+    except OSError:
+        return frozenset()
+    return racefolder.save_facts("", None, root).committed if root is not None else frozenset()
+
+
+def own_mirror(files: Mapping[str, bytes]) -> Dict[str, bytes]:
+    """The save's own copy of what it shares, by the path below ``Parsek/Race/own/``."""
+    return {p[len(OWN_MIRROR_DIR):]: data for p, data in files.items()
+            if p.startswith(OWN_MIRROR_DIR)}
+
+
+def _structure_of(expectations: Optional[Mapping], folder_files: Optional[Mapping[str, bytes]],
+                  folder_errors: Sequence[str], saves: Sequence[RaceSaveInput],
+                  reports: Sequence[RaceSaveReport] = ()) -> racestructure.StructureResult:
+    mirrors: List[racestructure.MirrorInput] = []
+    unread: List[str] = []
+    for save, report in zip(saves, reports):
+        files = {_norm_path(p): data for p, data in (save.files or {}).items()}
+        if report.own_player is None or save.problems:
+            unread.append(save.label)
+        else:
+            mirrors.append(racestructure.MirrorInput(save.label, report.own_player,
+                                                     own_mirror(files)))
+    block = expectations.get(RACE_BLOCK) if isinstance(expectations, Mapping) else None
+    return racestructure.evaluate(block, folder_files, folder_errors, mirrors, unread)
+
+
 def evaluate_race_parse(expectations: Optional[Mapping],
-                        folder_listing: Optional[Sequence[str]],
+                        folder_files: Optional[Mapping[str, bytes]],
                         folder_errors: Sequence[str],
-                        saves: Sequence[RaceSaveInput]) -> RaceParseResult:
-    """The raceParse row over a race lane's snapshots: ``folder_listing`` is the
-    shared-folder snapshot's file list (None when it could not be listed whole, with
+                        saves: Sequence[RaceSaveInput],
+                        machine_names: Sequence[str] = ()) -> RaceParseResult:
+    """The raceParse row over a race lane's snapshots: ``folder_files`` is the
+    shared-folder snapshot (None when it could not be read whole, with
     ``folder_errors`` saying why); each save is scanned for the ids of every player
     other than its own (``own_player_id``), so two saves of one lane each see the
-    other's player as a rival."""
+    other's player as a rival; and the folder is scanned for what the saves and
+    ``machine_names`` (the PC's account and computer name) say is private. The structure
+    facets read the same snapshot and the saves' own mirrors."""
     gating = race_gating_armed(expectations)
     errors = tuple(folder_errors)
-    if folder_listing is None:
+    if folder_files is None:
         return RaceParseResult(STATUS_ERROR, gating,
-                               folder_errors=errors or ("race folder snapshot not listed",))
+                               folder_errors=errors or ("race folder snapshot not read",),
+                               structure=_structure_of(expectations, None, errors, saves))
+    folder_listing = sorted(folder_files)
     reports = tuple(_scan_one_save(s, folder_listing) for s in saves)
-    unrecognised = tuple(collect_rival_ids(folder_listing, None).unrecognised)
+    folder = racefolder.scan_folder(
+        folder_files, [f for f in map(save_facts_of, saves) if f is not None], machine_names)
+    unrecognised = tuple(folder.shown.get(p, p)
+                         for p in collect_rival_ids(folder_listing, None).unrecognised)
     if not reports:
         errors = errors + ("no produced save to scan",)
-    if any(r.findings for r in reports):
+    statuses = [r.status for r in reports] + [folder.status]
+    if folder.leaked or any(r.findings for r in reports):
         status = STATUS_FAIL
-    elif errors or any(r.status == STATUS_ERROR for r in reports):
+    elif errors or STATUS_ERROR in statuses:
         status = STATUS_ERROR
-    elif any(r.status == STATUS_VACUOUS for r in reports):
+    elif STATUS_VACUOUS in statuses:
         status = STATUS_VACUOUS
     else:
         status = STATUS_PASS
     return RaceParseResult(status, gating, folder_files=len(folder_listing),
-                           folder_errors=errors, unrecognised=unrecognised, saves=reports)
+                           folder_errors=errors, unrecognised=unrecognised, saves=reports,
+                           folder=folder,
+                           structure=_structure_of(expectations, folder_files, errors, saves,
+                                                   reports))
 
 
 # The classify_verdict flags the row raises (hlib.classify_verdict reads them), shared by
 # run.py and the race-leak mutation check so both judge a result the same way.
 FLAG_LEAK = "race_isolation_leak"
+FLAG_FOLDER_LEAK = "race_folder_leak"
 FLAG_UNEVALUABLE = "race_parse_unevaluable"
+FLAG_STRUCTURE = "race_structure_mismatch"
 
 
 def verdict_flags(result: RaceParseResult) -> Dict[str, bool]:
-    """Both flags are False unless the scan is armed: unarmed, the row only reports."""
+    """Every flag is False unless its half is armed: unarmed, the row only reports."""
+    structure = result.structure
     return {FLAG_LEAK: result.gating and result.leaked,
-            FLAG_UNEVALUABLE: result.gating and result.unevaluable}
+            FLAG_FOLDER_LEAK: result.gating and result.folder_leaked,
+            FLAG_UNEVALUABLE: (result.gating and result.unevaluable)
+            or (structure is not None and structure.unevaluable),
+            FLAG_STRUCTURE: structure is not None and structure.failed}

@@ -26,6 +26,10 @@ namespace Parsek.Logistics
     /// existing zero-STOP / malformed-SOURCE rejects stand. Pre-1.0: graceful
     /// default, no migration.
     ///
+    /// Station ladder launches: a sparse <c>LADDER_WAIT</c> child per wait after the first dock
+    /// that the base (<c>of = base</c>) or the announced launch (<c>of = next</c>) changes:
+    /// <c>kind</c>, <c>at</c> (the recorded start of its stretch), <c>steps</c> and <c>step</c>.
+    ///
     /// Adopted endpoint parts (owner ruling 2026-10-07): a sparse
     /// <c>ADOPTED_ENDPOINT_PARTS</c> node of <c>ENDPOINT_PARTS</c> children, each carrying the
     /// endpoint binding it was captured against (<c>rootPartUId</c> /
@@ -40,7 +44,7 @@ namespace Parsek.Logistics
     /// Unknown status strings map to <see cref="RouteStatus.Active"/> with
     /// a warn log so future enum additions stay forward-compatible.
     /// </summary>
-    internal static class RouteCodec
+    internal static partial class RouteCodec
     {
         private const string Tag = "Route";
 
@@ -67,6 +71,10 @@ namespace Parsek.Logistics
         internal const string StoredPartNode = "STOREDPART";
         internal const string StoredResourcesNode = "STORED_RESOURCES";
         internal const string ResourceChildNode = "RESOURCE";
+        internal const string LadderWaitNode = "LADDER_WAIT";
+        internal const string LadderCircleNode = "CIRCLE";
+        private const string LadderWaitOfBase = "base";
+        private const string LadderWaitOfNext = "next";
         internal const string ExcludedIntervalsNode = "EXCLUDED_INTERVALS";
         internal const string ExcludedIntervalValue = "excludedInterval";
         internal const string AdoptedEndpointPartsNode = "ADOPTED_ENDPOINT_PARTS";
@@ -280,6 +288,18 @@ namespace Parsek.Logistics
                 if (route.LadderNextCoastLapSeconds > 0.0)
                     node.AddValue("ladderNextCoastLap", route.LadderNextCoastLapSeconds.ToString("R", ic));
             }
+
+            // LADDER_WAIT: one child node per changed wait after the first dock of those two
+            // launches (none on a run as recorded; an older build ignores them).
+            if (route.HasLadderBase)
+                WriteLadderWaits(node, LadderWaitOfBase, route.LadderBaseWaits);
+            if (route.HasLadderNext)
+                WriteLadderWaits(node, LadderWaitOfNext, route.LadderNextWaits);
+            // CIRCLE: one child node per circling of those two launches.
+            if (route.HasLadderBase)
+                WriteLadderCircling(node, LadderWaitOfBase, route.LadderBaseCircling);
+            if (route.HasLadderNext)
+                WriteLadderCircling(node, LadderWaitOfNext, route.LadderNextCircling);
 
             // EXCLUDED_INTERVALS: one child node carrying repeated excludedInterval
             // values. Empty set writes NO node (keeps the empty-definition save lean).
@@ -509,19 +529,26 @@ namespace Parsek.Logistics
             route.LadderBaseCoastLapSeconds = Route.LadderCoastLapFor(route.LadderBaseLaps, ladderBaseLap);
             TryParseDoubleWithDefault(node.GetValue("ladderNextCoastLap"), inv, ic, 0.0, out double ladderNextLap);
             route.LadderNextCoastLapSeconds = Route.LadderCoastLapFor(route.LadderNextLaps, ladderNextLap);
+            route.LadderBaseCircling = route.LadderBaseRung == 3 ? ReadLadderCircling(node, LadderWaitOfBase) : null;
+            route.LadderNextCircling = route.LadderNextRung == 3 ? ReadLadderCircling(node, LadderWaitOfNext) : null;
             bool noBaseWritten = node.GetValue("ladderBaseCycle") == null && node.GetValue("ladderBaseUT") == null;
             if (noBaseWritten)
                 route.LadderBaseRung = 0;
             if (!noBaseWritten
-                && (!route.HasLadderBase || !Route.IsValidLadderLaps(route.LadderBaseRung, route.LadderBaseLaps)))
+                && (!route.HasLadderBase || !Route.IsValidLadderLaps(route.LadderBaseRung, route.LadderBaseLaps)
+                    || (route.LadderBaseRung == 3 && route.LadderBaseCircling == null)))
             {
                 route.ClearLadderBase();
             }
             else if (!route.HasLadderNext || !Route.IsValidLadderLaps(route.LadderNextRung, route.LadderNextLaps)
+                || (route.LadderNextRung == 3 && route.LadderNextCircling == null)
                 || route.LadderNextCycle <= route.LadderBaseCycle)
             {
                 route.ClearLadderNext();
             }
+
+            route.LadderBaseWaits = route.HasLadderBase ? ReadLadderWaits(node, LadderWaitOfBase) : null;
+            route.LadderNextWaits = route.HasLadderNext ? ReadLadderWaits(node, LadderWaitOfNext) : null;
 
             LoadStringList(node, ExcludedIntervalsNode, ExcludedIntervalValue, route.ExcludedIntervalKeys);
 
