@@ -1,0 +1,92 @@
+using System;
+
+namespace Parsek
+{
+    /// <summary>
+    /// The launches of a unit without a launch list: one step of the unit's cadence apart, a launch
+    /// hold's early departure (<see cref="GhostPlaybackLogic.ComputeLoopInstanceLaunchAdvanceSeconds"/>)
+    /// taken off. Transfer windows between planets are such steps.
+    /// </summary>
+    internal sealed class EvenLaunches : LaunchTimings
+    {
+        private GhostPlaybackLogic.LoopUnit unit;
+
+        // The unit holds its launches and they read the unit, so the unit binds itself once it is complete.
+        internal void Bind(in GhostPlaybackLogic.LoopUnit complete) => unit = complete;
+
+        internal override bool TryGetActive(double ut, out long launch)
+            => GhostPlaybackLogic.TryComputeUnitLoopUT(unit, ut, out _, out launch);
+
+        internal override double LaunchUT(long launch)
+            => launch < 0 ? double.NaN
+                : launch == 0 ? GhostPlaybackLogic.ComputeFirstLoopInstanceStartUT(unit)
+                : unit.PhaseAnchorUT + launch * unit.CadenceSeconds
+                    - GhostPlaybackLogic.ComputeLoopInstanceLaunchAdvanceSeconds(unit, launch, unit.CadenceSeconds);
+
+        /// <summary>
+        /// The step is the one the engine launches on: the overlap cadence when that is shorter than
+        /// the time a launch plays, else the span-clock cadence. Either is already a whole multiple of
+        /// the period the mission is locked to. A step whose cadence is unusable names the anchor, the
+        /// only launch there is. The early departure is the uncapped one the clock draws; the warp lead
+        /// is the warp's own (<c>TimeJumpManager.ApplyJumpLead</c>), so it is not in here. Pure.
+        /// </summary>
+        internal override double NextLaunchUT(double nowUT)
+        {
+            double anchor = unit.PhaseAnchorUT;
+            if (double.IsNaN(anchor) || double.IsInfinity(anchor))
+                return double.NaN;
+            double interval = unit.OverlapCadenceSeconds < GhostPlaybackLogic.PlayedSpanSeconds(unit)
+                ? unit.OverlapCadenceSeconds
+                : unit.CadenceSeconds;
+            if (double.IsNaN(interval) || double.IsInfinity(interval) || interval <= 0.0)
+                return anchor;
+
+            // Before the anchor the next launch is the anchor's own, never a negative one.
+            double n = Math.Ceiling((nowUT - anchor) / interval - 1e-9);
+            if (n < 0.0)
+                n = 0.0;
+            double next = anchor + n * interval;
+            // Rounding must not name a launch that is over.
+            if (next < nowUT - 1e-6)
+                next += interval;
+
+            if (unit.LaunchHoldEngaged)
+            {
+                long launch = (long)Math.Round((next - anchor) / interval);
+                next -= GhostPlaybackLogic.ComputeLoopInstanceLaunchAdvanceSeconds(unit, launch, interval);
+                // It has left already: the one after it.
+                if (next < nowUT - 1e-6)
+                    next = anchor + (launch + 1) * interval
+                        - GhostPlaybackLogic.ComputeLoopInstanceLaunchAdvanceSeconds(unit, launch + 1, interval);
+            }
+            return next;
+        }
+    }
+
+    /// <summary>The launches of a flight between planets that starts at a moon: each at that moon's own
+    /// time near the window (<see cref="Parsek.Reaim.MoonLaunchTiming"/>), not on the even step.</summary>
+    internal sealed class MoonLaunches : LaunchTimings
+    {
+        private readonly Parsek.Reaim.MoonLaunchTiming moon;
+        private readonly double anchorUT;
+        private readonly double cadenceSeconds;
+
+        internal MoonLaunches(Parsek.Reaim.MoonLaunchTiming moon, double anchorUT, double cadenceSeconds)
+        {
+            this.moon = moon;
+            this.anchorUT = anchorUT;
+            this.cadenceSeconds = cadenceSeconds;
+        }
+
+        internal override bool TryGetActive(double ut, out long launch)
+            => moon.TryResolveWindow(ut - anchorUT, out launch);
+
+        internal override double LaunchUT(long launch)
+            => launch < 0 ? double.NaN
+                : anchorUT + (launch * cadenceSeconds + moon.LaunchOffsetSeconds(launch));
+
+        internal override double NextLaunchUT(double nowUT)
+            => double.IsNaN(anchorUT) || double.IsInfinity(anchorUT)
+                ? double.NaN : moon.NextLaunchUT(anchorUT, nowUT);
+    }
+}

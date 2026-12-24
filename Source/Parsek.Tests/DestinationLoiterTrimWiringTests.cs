@@ -1,5 +1,4 @@
 using System;
-using System.IO;
 using Xunit;
 
 namespace Parsek.Tests
@@ -13,16 +12,7 @@ namespace Parsek.Tests
     // Source/Parsek.Tests/bin/Debug/net472/ -> 5 ".." segments to the repo root).
     public class DestinationLoiterTrimWiringTests
     {
-        private static string ReadBuilderSource()
-        {
-            string projectRoot = Path.GetFullPath(Path.Combine(
-                AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
-            string path = Path.Combine(projectRoot, "Source", "Parsek", "Missions", "MissionLoopUnitBuilder.cs");
-            if (!File.Exists(path))
-                path = Path.Combine(projectRoot, "Parsek", "Missions", "MissionLoopUnitBuilder.cs");
-            Assert.True(File.Exists(path), $"MissionLoopUnitBuilder.cs not found at {path}");
-            return SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path));
-        }
+        private static string ReadBuilderSource() => MissionLoopUnitBuilderSourceFiles.ReadStripped();
 
         [Fact]
         public void Builder_WiresDestinationLoiterTrim()
@@ -32,7 +22,7 @@ namespace Parsek.Tests
             Assert.Contains("TrySolveDestinationLoiterTrim(", src);
             Assert.Contains("DestinationLoiterTrim.SolveTrimAndHold(", src);
             Assert.Contains("BuildLaunchSideKeepOneCuts(", src);
-            Assert.Contains("loiterCuts = p4Cuts", src);
+            Assert.Contains("launch.LoiterCuts = p4Cuts", src);
         }
 
         [Fact]
@@ -43,7 +33,7 @@ namespace Parsek.Tests
             // byte-identical-off invariant: None => today's behavior). It goes through the moon-hold
             // wrapper, which hands every non-moon-configuration shape to ComputeArrivalHold with
             // the cuts unchanged (LoneMoonArrivalHoldTests.Builder_* pin the cut identity).
-            Assert.Contains("arrivalHold = ComputeArrivalHoldKeepingMoonLoiterWhole(", src);
+            Assert.Contains("launch.ArrivalHold = ComputeArrivalHoldKeepingMoonLoiterWhole(", src);
             Assert.Contains("return ArrivalHoldPlanner.ComputeArrivalHold(", src);
             // And the full keepRevs=1 cut set is still computed as the fallback loiterCuts.
             Assert.Contains("ReaimLoiterCompressor.ComputeCuts(transferSegments", src);
