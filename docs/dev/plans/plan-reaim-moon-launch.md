@@ -956,6 +956,9 @@ path is chosen first, on whole days, then the launch goes to the hour nearest it
 along it, and the ship flies that path's time. `WindowPathLaunches` reads its offsets from `MoonLaunchTiming` then.
 The loop needs one day of the launch planet between two flights, as the wait did.
 
+A flight that leaves whole turns round the Sun out (todo REAIM-SUN-STAY-CUT) gets the hour too: its windows are moved by what is
+left out before the hour is looked for, and the room it needs is counted from what it plays, not from what was recorded.
+
 Starts that keep whole days and the wait are named in the log (`keeps whole days: reason=`): `launch-station` and `launch-moon`
 (a station or a moon of the launch planet on the way out), `launch-data-after-exit`, `fall-past-span` (a dropped stage still falling
 when the mission ends), and `no-room`: a flight so long that the day of room would make it skip a window. That one is found out

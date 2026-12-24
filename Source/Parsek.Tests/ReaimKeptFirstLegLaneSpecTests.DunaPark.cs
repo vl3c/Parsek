@@ -86,7 +86,7 @@ namespace Parsek.Tests
                     forbidden = DepartureTurnLaneSyncTests.Patterns(spec, "forbidden");
                 Assert.Equal(14, want.Count);
                 foreach (string p in want)
-                    Assert.True(lines.Any(l => Regex.IsMatch(l, p)), "no line for " + p);
+                    Assert.True(lines.Any(l => Regex.IsMatch(l, p)), "no line for " + p + "\n" + string.Join("\n", lines.Where(l => l.Contains("landing place"))));
                 foreach (string p in forbidden)
                     Assert.False(lines.Any(l => Regex.IsMatch(l, p)), "a good run writes " + p);
                 foreach (string b in new[]
