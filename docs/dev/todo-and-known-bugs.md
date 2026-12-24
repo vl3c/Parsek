@@ -239,9 +239,21 @@ stay on the ground of a planet or a moon is not shortened when the ship flies on
 - Left: when the ship is late, a timing-only dock hides it for the rest (28 s on launch 0 of that Mun trip), as on the route. And until the dock the station's own recorded piece is drawn too, as before, so a second Depot flies up to 11 km beside the live one on `depot-route-recorded`.
 - Tests: `ReplayProbeTests.ADockWithAStationOfTheSameFlight_IsMadeAtTheLiveStation`, `RouteDestinationLockTests` (Q6), `MissionLoopAddedLapsLaneTests`. To fly: LSD-13, whose pins are the new numbers.
 
-## LOOP-SHIP-BLINKS-BESIDE-A-STATION: about 3 s after an undock a replayed ship stands km away for a frame or two [FILED 2026-12-24 from the situation tests; computed, not looked at in the game; mission loops and supply routes, low]
+## ~~ROUTE-PAUSED-ROW-SHOWS-RUN-LENGTH~~: a paused route on launch windows shows N times its run length in the Every cell [FILED and FIXED 2026-12-24 (1.0.6); Logistics window, cosmetic]
 
-The recorder writes one 0.04 s piece of the ship's own path about 3.3 s after an undock, between two pieces recorded beside the station (`station-direct-recorded`, `station-trio-recorded`, `station-stay-recorded`). That piece is drawn on the ship's own path, 0.3 to 13 km from the live station, and the next one beside it again. `StationLeaveBlend` only reads over it to find the end of the stretch. Proposed: draw a piece shorter than `LoopStationAnchor.RunGapToleranceSeconds` between two pieces beside the same station beside that station too.
+- Cause: the row read what times the launches only for a route that runs, so a paused one fell back to the plain interval. Its row also took a typed interval, which means nothing on launch windows.
+- Fix: the row of a route that does not run reads the unit it last ran on, or was looked at with when it was paused, loaded or given a new "every N loops" (`RouteOrchestrator.UnitOfItsRow`). It shows `window` / `2nd window`, the window's name and the time between two runs, like an active one, and builds nothing for it.
+- Also: a route tick asks for the loop unit once instead of two or three times (`RouteStaySwitch.SwitchRunning`), and a whole signature is worked out each time. A route that leaves out docked time still asks twice.
+- Tests: `RouteWindowBasisPresentationTests.APausedRoute_NamesTheWindowsItWillRunOn_AndCountsToNone`, `RouteLeadStayTests.PausedRoute_ShowsItsWindowsAfterATick_AndTheGapOfItsNewCadence`, `ATick_AsksForTheUnitOnceAtMost`.
+
+## ~~LOOP-SHIP-BLINKS-BESIDE-A-STATION~~: about 3 s after an undock a replayed ship stands km away for a frame or two [FILED from the situation tests and FIXED 2026-12-24 (1.0.6); mission loops and supply routes, low; not looked at in the game]
+
+- Cause: about 3.3 s after an undock the recorder loses the station for one frame and writes 0.02 to 0.04 s of the ship's own path between two stretches recorded beside that station. The replay drew that piece on the recorded path, 0.3 to 13 km from the live station. The committed fixtures hold 34 such pieces.
+- Fix: `StationLeaveBlend.DrawnSectionAt`. A piece of own path no longer than `LoopStationAnchor.RunGapToleranceSeconds` (1 s) between two stretches beside the same station is drawn by the nearer stretch, held at its end. The flight scene, the map marker and the far watch ask the same function (`GhostPlaybackEngine.DrawnSectionIndex`). A lap flown away from the start station keeps its own path, and with no station to be found the samples around the piece place the ship (`TryGetSamplesAcross`), so it does not vanish.
+- The recorder still writes the piece. It would have to hold the station for a frame it cannot read it, which leaves body-fixed samples inside a station-relative stretch; the replay rule covers old and new flights alike.
+- Not changed: the Space Center view, where an orbiting station is not in sight.
+- Tests: `StationLeaveBlendTests`, `ReplayProbeTests.AFrameOnItsOwnPathBesideAStation_IsDrawnBesideTheStation`.
+
 ## ~~SUN-ORBIT-COAST-STARTS-A-RECORDING~~: a ship that only coasts on a round orbit, a level one or round the Sun starts a recording by itself [FILED and FIXED 2026-12-24 from lane SUN-1 `2026-12-24_0811`, branch `fix-round-orbit-auto-record`; recorder, auto-record after a switch, medium]
 
 Seen: a ship put on a round level Sun orbit of 25,000,000 km. `Post-switch orbit baseline moved to
@@ -563,19 +575,22 @@ Lane LP-3 reads the first line in the game on launch 0 and after ten years.
 
 ---
 
-## ROUTE-DENSER-LAUNCH-LIST-OWES-OLD-LAUNCHES: a running route delivers launches that never flew when its launch list becomes denser [FILED 2026-12-24, read from code, not run; routes with a launch list, low; not built]
+## ~~ROUTE-DENSER-LAUNCH-LIST-OWES-OLD-LAUNCHES~~: a running route delivers launches that never flew when its launch list becomes denser [FILED from code and FIXED 2026-12-24 (1.0.6); routes with a launch list, low; unit tests only]
 
-- What happens: a route's cursor on a launch list is a place in that list, with no note of which list. When the list gets more launches than before (another game version, a station whose orbit changed), the cursor lies behind the launch that is up and the catch-up delivers every place between at once.
-- The other direction is handled (`RouteOrchestrator.LowerCursorsAheadOfSchedule`, LOOP-EXTRA-LAPS-MOVE-A-LATER-LANDING); a route whose station was moved away and back goes over the plain clock and is clamped (`ClampStampedCursorsIntoSchedule`).
-- Fix idea: save the launch time the cursor counts beside it (an additional key, no format step); when the list no longer has that time at that place, set the cursor to the newest launch before it. Belongs with the hand-over of runs under way.
+- Cause: a route's cursor on a launch list is a place in that list, with no note of which list. When a station's orbit changed and the list got more launches, the launch that was up stood at a later place and the catch-up delivered every place between at once. A change of game version was covered already by the hand-over, and a changed "every N loops" by ROUTE-INTERVAL-CHANGE-PAYS-A-RUN-AGAIN.
+- Fix: each tick notes the launch that is up, its time, the last launch that has docked and its own time (`Route.CountedLaunch`, `CountedLaunchUT`, `CountedDock`, `CountedUntilUT`; additional saved keys of the same names, no format step). When the list differs up to that tick, `RouteOrchestrator.MoveCursorsOntoChangedSchedule` moves every cursor by the same number of places (`CaughtUpPlaceOnNewList`), a cursor of -1 (first run, nothing docked yet) too: launches that never flew are not owed, what was owed stays owed, a run in the air docks once, and every launch after that tick is owed, as after a time jump. The same launch moved by less than its flight to the first dock counts as the same one, as a station read anew moves it by seconds. A list with no launch yet leaves the note standing, and one still being searched is read when the search is done.
+- The mirror case, found by a headless flight of a route whose station had moved, was worse: when the new list no longer holds the launches already flown, the cursor stayed on a place the next run has, and that run delivered nothing. The same move lowers it.
+- A save without the keys keeps its cursors as they are, apart from those ahead of the list (`LowerCursorsAheadOfSchedule`).
+- Tests: `RouteStationLadderTests.AListWithMoreLaunches_OwesWhatWasOwed`, `AListWithMoreLaunches_OwesNoneThatNeverFlew`, `AListThatChanges_PaysTheRunInTheAirOnce`, `AListWithNoLaunchForAWhile_LosesNoDock`, `AListThatChangesTwice_LosesNoDock`, `TheCaughtUpPlace_OwesTheRunInTheAirOnce`, `AListThatChangesBeforeTheSeed_MovesBothStopsOrNone`, `TheNotedLaunch_IsDroppedWithTheListItWasReadIn`. No lane: the one host that showed it (the route round Minmus with its station 60 degrees ahead after the first dock) keeps its launch list since PR 3677.
 
 ---
 
-## LOOP-LANDING-WAIT-MAP-LINE-JUMPS: the map line of a way down moves to its place only when the wait before it ends [FILED 2026-12-24, read from code; map and Tracking Station, visual, low; not built]
+## ~~LOOP-LANDING-WAIT-MAP-LINE-JUMPS~~: the map line of a way down moves to its place only when the wait before it ends [FILED 2026-12-24, read from code; FIXED 2026-12-24 (1.0.6), branch `agent/project-thread-43jrfa`, computed, not looked at in the game; map and Tracking Station, visual, low]
 
-- What happens: after changed laps a loop or route ship waits in its last orbit until its landing place is under it. While it waits, map line pieces ahead of it, on the way down, are drawn with the shift the ship has now, so beside the place; when the wait ends they jump onto it. The ship, its orbit and the landing itself are right.
-- Why not built: the shift is read at the replay head for every leg and forward arc (`GhostTrajectoryPolylineRenderer.ResolveLegTurnBackSeconds`, `ResolveLegLoopTurnBack`, `RefreshForwardArcs`), and `TryAnchorLegToConicSeam` ties the first leg to the end of the orbit before it, where the two do not meet until the wait is over.
-- Fix idea: read the shift of a piece that begins in a later `GroundStretch` at that piece's own start (0 there), and leave the seam to the orbit open while the head is before the hold.
+- What happened: after changed laps a loop or route ship waits in its last orbit until its landing place is under it. Until the wait was over, the map line pieces ahead of it, on the way down, were drawn with the shift the ship had then, so beside the place; when the wait ended they jumped onto it.
+- Fix: `GhostPlaybackLogic.ResolvePieceClock` gives the forward pass the instant such a piece is flown at (`LaunchTimings.ExtraSecondsToGroundPiece`: what is left of the wait). The piece's shift, its turn to the seam and the orbits of the way down are read there, so the line stands still in space from the last orbit on.
+- Also fixed: the burn that leaves the last orbit was hung on the place where the recording left that orbit, in and after the wait. As that burn's seam the orbit now turns with the way down (`LoopTurnBack.ForSeamsOf`); the orbit's own line stays as recorded.
+- Tests: `LandingAfterLapsTests.TheLineOfAWayDown_StandsStillFromTheLastOrbitOn`.
 
 ---
 
@@ -644,12 +659,10 @@ Each fix below is on main with unit tests, and no flight log archived 2026-12-10
 
 ---
 
-## SECOND-LEVEL-RUNWAY-NAME-IS-NOT-A-LAUNCH-SITE: a plane standing on a career's second-level runway is not known to stand on a launch site [FILED 2026-12-23 from the measuring flight of RUNWAY-CIRCLE-MISSES-LOWER-LEVEL-START-SPOTS; name measured, effect from code reading, not flown; supply routes, career, low]
+## ~~SECOND-LEVEL-RUNWAY-NAME-IS-NOT-A-LAUNCH-SITE~~: a plane standing on a career's second-level runway is not known to stand on a launch site [FILED 2026-12-23 from the measuring flight of RUNWAY-CIRCLE-MISSES-LOWER-LEVEL-START-SPOTS; name measured; FIXED 2026-12-24 (1.0.6), branch `agent/project-thread-43jrfa`, not flown; supply routes, career, low]
 
-- Measured (`2026-12-23_1141`, stock-minimal): a ship rolled out on the second level of the Runway has `landedAt = KSC_Runway_09`; on the first and third level it is `Runway`.
-- `LaunchSiteRegistry.StockNames` knows only `Runway`, so `FlightRecorder.ResolveLandedAtLaunchSite` answers null there.
-- Expected effect: a plane that reads LANDED instead of PRELAUNCH (wheels, after a revert or a reload) and is recorded from that runway gets no launch site, so a supply route made from the flight does not count as starting at the Space Center. A fresh launch is not affected (`prelaunch` / `fresh-rollout` gates).
-- Next step: confirm it with a wheeled craft on a second-level runway, reload, record; then read the name as `Runway`.
+- Measured (`2026-12-23_1141`, stock-minimal): a ship rolled out on the second level of the Runway has `landedAt = KSC_Runway_09`; on the first and third level it is `Runway`. `LaunchSiteRegistry.StockNames` knows only `Runway`, so a plane that read LANDED there (after a revert or a reload) got no launch site and its flight did not count as starting at the Space Center.
+- Fix: `LaunchSiteRegistry.StockSiteOfLandedAt` reads every `KSC_Runway*` ground tag as `Runway`, the way stock's own `MiniBiome.ConvertTagtoLandedAt` does. Tests: `LaunchSiteFollowupTests`.
 
 ---
 
@@ -761,10 +774,11 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## LOOP-PARTNER-REFLOWN-NOT-FOLLOWED: a looped mission that takes a docked partner along does not show the partner's re-flown part [FILED 2026-12-24 while fixing LOOP-TIMED-FROM-REPLACED-ATTEMPT, read in the code; missions, low]
+## ~~LOOP-PARTNER-REFLOWN-NOT-FOLLOWED~~: a looped mission that takes a docked partner along does not show the partner's re-flown part [FILED 2026-12-24 while fixing LOOP-TIMED-FROM-REPLACED-ATTEMPT, read in the code; FIXED 2026-12-24 (1.0.6), branch `agent/project-thread-43jrfa`, not flown; missions, low]
 
-- What: with a `Docked partner:` row ticked, the partner's recordings join the loop. If a part of the partner's flight before the dock was flown again, the replaced part is left out and the new attempt is not added, so the partner's ghost is missing for that stretch (it was missing before too: playback hides the replaced part).
-- Cause: the partner journey is walked over the partner tree's raw structure, where the new attempt is a root of its own. Fix: walk `MissionCountingFlight.Structure` of the partner tree and keep the raw keys.
+- What: with a `Docked partner:` row ticked, a part of the partner's flight that was flown again was left out of the loop and the new attempt was not added, so the partner's ghost was missing for that stretch.
+- Fix: `MissionCrossTreeDock` walks the partner's flight that counts (`PartnerTreeView` over `MissionCountingFlight`), and where a leg was flown again it goes on with the new attempt. The row in the Missions window reads the same view. The keys a mission stores stay the raw ones, and `MissionStore.ReconcileSelections` keeps the keys of both shapes, so a mission saved before the Re-Fly loses no tick. Tests: `MissionCrossTreeDockTests`, `MissionStoreCrossTreeTests`.
+- The Mission Profile's "Docked / Undocked by another mission" rows read the same flight (`MissionProfileLineBuilder.AddOtherMissionDocks`): the undock of the new attempt, and no dock of a flight that was flown again from before it.
 
 ---
 
@@ -791,16 +805,17 @@ Fix: `LoopStationApproachPlan.SameLeadFraction`: two ramp starts within 1 percen
 
 - Cause as filed: the window sits on the dock's merged recording, and only the recording that ends at the undock was looked at. After an EVA, a boarding or another ship's undock that is a later one with no window.
 - Fix: `Logistics/RouteSplitStay.cs` walks back from the undock over the branch points to the newest open window whose two part sets it parts and completes that one (rules: `dock-undock-recording-structure.md` 6.2.1). What a ship that left during the stay took with it is no delivery. A part the ship took off the station and released later is not the station: the window stays open unless the other half holds the root part the station had at the dock. The origin bind of a run that starts docked reads the same window, so a delivery at a split stop names no false origin. The analysis, the harvest start and the middle-stop drawing read a window whose undock lies past its recording's end.
-- Still refused, each with a log line: a window whose recording is already committed, a window behind a later dock (a third ship docked during the stay), a part that could hold cargo and left unrecorded, and every flight recorded before the fix. The undock of a ship nobody flies is ROUTE-BACKGROUND-UNDOCK-NOT-READ.
+- Still refused, each with a log line: a window whose recording is already committed, a window behind a later dock (a third ship docked during the stay), a part that could hold cargo and left unrecorded, and every flight recorded before the fix. The undock of a ship nobody flies was ROUTE-BACKGROUND-UNDOCK-NOT-READ, fixed after it.
 - For the owner: a landed split stay is played as recorded and not cut to 10 seconds (`split-stay`); no rule covers it.
 
 ---
 
-## ROUTE-BACKGROUND-UNDOCK-NOT-READ: the undock of a docked ship the player is not flying closes no dock and reads as no undock [FILED 2026-12-24 with ROUTE-SPLIT-STAY-WINDOW-NEVER-CLOSED; code read, not seen in a game; OPEN; logistics and missions, low]
+## ~~ROUTE-BACKGROUND-UNDOCK-NOT-READ~~: the undock of a docked ship the player is not flying closes no dock and reads as no undock [FILED 2026-12-24 with ROUTE-SPLIT-STAY-WINDOW-NEVER-CLOSED; code read, not seen in a game; FIXED 2026-12-24 (1.0.6), branch `agent/project-thread-43jrfa`, not flown; logistics and missions, low]
 
-- What: when a docked pair in the background undocks (the player flies a third ship, or a kerbal outside), `BackgroundRecorder` writes a `JointBreak` branch point with the cause `UNDOCK`. It completes no cargo window, split stay or not, and `RouteBackingMission`, `MissionTripReader`, `MissionStayCuts`, `StationOriginLock` and `VesselIdentity` ask for the type `Undock` only.
-- Seen by the player: such a flight is refused as a route ("Cargo gained with no recorded source"). Nothing is given for free.
-- Fix direction: one question "is this branch an undock" that all these readers ask and that accepts both forms (recorded rows keep theirs), then `RouteSplitStay.TryCompleteWindowAtUndock` at the background split. Closing the window alone would offer a route whose other readers miss the undock.
+- What: when a docked pair in the background undocked (a kerbal outside clicks Undock), `BackgroundRecorder` wrote a `JointBreak` branch point with the cause `UNDOCK` and completed no cargo window, so the flight was refused as a route ("Cargo gained with no recorded source").
+- Fix: the background recorder writes what the flown ship's undock writes: type `Undock` with the undocked port, the cargo window closed through `RouteSplitStay.TryCompleteWindowAtUndock`, and the origin of a recording that started docked bound through `RouteSplitStay.TryBindStartDockedOrigin` (shared with the flown ship). Every reader that asks for the type `Undock` therefore sees it, with no second form to accept.
+- A port built onto the ship in the editor still writes `JointBreak` + `UNDOCK` in both recorders: no dock came before it. Flights recorded before the fix keep their rows and stay refused (committed recordings do not change).
+- Tests: `RouteSplitStayTests.UndockOfAShipNobodyFlies_BothStopsAreOnTheRoute`, `BackgroundSplitTests`. Lane: `DKN-7-undock-of-a-pair-nobody-flies`, not flown yet.
 
 ---
 
