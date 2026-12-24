@@ -112,9 +112,14 @@ Owner, 2026-12-24: "we need to add support for Hullcam during Watch / Rewatch; w
 - Left: when the ship is late, a timing-only dock hides it for the rest (28 s on launch 0 of that Mun trip), as on the route. And until the dock the station's own recorded piece is drawn too, as before, so a second Depot flies up to 11 km beside the live one on `depot-route-recorded`.
 - Tests: `ReplayProbeTests.ADockWithAStationOfTheSameFlight_IsMadeAtTheLiveStation`, `RouteDestinationLockTests` (Q6), `MissionLoopAddedLapsLaneTests`. To fly: LSD-13, whose pins are the new numbers.
 
-## LOOP-SHIP-BLINKS-BESIDE-A-STATION: about 3 s after an undock a replayed ship stands km away for a frame or two [FILED 2026-12-24 from the situation tests; computed, not looked at in the game; mission loops and supply routes, low]
+## ~~LOOP-SHIP-BLINKS-BESIDE-A-STATION~~: about 3 s after an undock a replayed ship stands km away for a frame or two [FILED from the situation tests and FIXED 2026-12-24 (1.0.6); mission loops and supply routes, low; not looked at in the game]
 
-The recorder writes one 0.04 s piece of the ship's own path about 3.3 s after an undock, between two pieces recorded beside the station (`station-direct-recorded`, `station-trio-recorded`, `station-stay-recorded`). That piece is drawn on the ship's own path, 0.3 to 13 km from the live station, and the next one beside it again. `StationLeaveBlend` only reads over it to find the end of the stretch. Proposed: draw a piece shorter than `LoopStationAnchor.RunGapToleranceSeconds` between two pieces beside the same station beside that station too.
+- Cause: about 3.3 s after an undock the recorder loses the station for one frame and writes 0.02 to 0.04 s of the ship's own path between two stretches recorded beside that station. The replay drew that piece on the recorded path, 0.3 to 13 km from the live station. The committed fixtures hold 34 such pieces.
+- Fix: `StationLeaveBlend.DrawnSectionAt`. A piece of own path no longer than `LoopStationAnchor.RunGapToleranceSeconds` (1 s) between two stretches beside the same station is drawn by the nearer stretch, held at its end. The flight scene, the map marker and the far watch ask the same function (`GhostPlaybackEngine.DrawnSectionIndex`). A lap flown away from the start station keeps its own path, and with no station to be found the samples around the piece place the ship (`TryGetSamplesAcross`), so it does not vanish.
+- The recorder still writes the piece. It would have to hold the station for a frame it cannot read it, which leaves body-fixed samples inside a station-relative stretch; the replay rule covers old and new flights alike.
+- Not changed: the Space Center view, where an orbiting station is not in sight.
+- Tests: `StationLeaveBlendTests`, `ReplayProbeTests.AFrameOnItsOwnPathBesideAStation_IsDrawnBesideTheStation`.
+
 
 ---
 

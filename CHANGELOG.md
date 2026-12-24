@@ -26,6 +26,8 @@ Not released yet.
   those from Tal to another planet meet that planet. (OPM-MOON-OF-A-MOON-NOT-TIMED)
 - **A looped ship that only passes low over an airless moon no longer waits for its ground** nor
   jumps at a low braking burn. (REAIM-LOW-BURN-DRAWN-OVER-THE-GROUND)
+- **A looped or route ship no longer blinks away for a frame** a few seconds after it undocks from
+  your station. (LOOP-SHIP-BLINKS-BESIDE-A-STATION)
 - **A looped ship that brakes in another planet's air, or very low over one without air, and stays
   in orbit no longer jumps** as it reaches that planet. (REAIM-AEROCAPTURE-ARRIVAL-JUMP)
 - **A looped landing on Moho flies at every window and no longer waits far from the planet.** Its

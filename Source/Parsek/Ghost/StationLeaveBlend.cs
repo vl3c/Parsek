@@ -105,6 +105,62 @@ namespace Parsek
             return -1;
         }
 
+        /// <summary>
+        /// The section that draws <paramref name="ut"/>. The one recorded there, except for a piece of the ship's own
+        /// path no longer than <see cref="LoopStationAnchor.RunGapToleranceSeconds"/> between two stretches beside the
+        /// same station: a few seconds after an undock the recorder loses the station for a frame or two, and on its
+        /// own path the ship would stand kilometres from the live station for that long. The nearer of the two
+        /// stretches draws it, with the offset at its end. The flight scene and every reader of the drawn place ask
+        /// here. -1 when no section is recorded at <paramref name="ut"/>. Pure.
+        /// </summary>
+        internal static int DrawnSectionAt(List<TrackSection> sections, double ut)
+        {
+            int at = TrajectoryMath.FindTrackSectionForUT(sections, ut);
+            if (at <= 0 || at + 1 >= sections.Count || sections[at].referenceFrame != ReferenceFrame.Absolute
+                || sections[at - 1].referenceFrame != ReferenceFrame.Relative
+                || sections[at + 1].referenceFrame != ReferenceFrame.Relative)
+                return at;
+            double from = sections[at - 1].endUT, to = sections[at + 1].startUT;
+            if (!(to - from <= LoopStationAnchor.RunGapToleranceSeconds)
+                || !SameStation(sections[at - 1].anchorRecordingId, sections[at + 1].anchorRecordingId, null))
+                return at;
+            return ut - from <= to - ut ? at - 1 : at + 1;
+        }
+
+        /// <summary>
+        /// The body-fixed samples around <paramref name="ut"/> in such a piece (<see cref="DrawnSectionAt"/>), of the
+        /// piece and the two stretches beside it: where the ship is when the station has no pose, so it does not
+        /// vanish there. False when <paramref name="sectionIndex"/> is not the stretch that draws the piece, or there
+        /// is no sample on one side. Pure.
+        /// </summary>
+        internal static bool TryGetSamplesAcross(
+            List<TrackSection> sections, int sectionIndex, double ut, out TrajectoryPoint before, out TrajectoryPoint after)
+        {
+            before = after = default(TrajectoryPoint);
+            int piece = TrajectoryMath.FindTrackSectionForUT(sections, ut);
+            if (piece < 0 || piece == sectionIndex || DrawnSectionAt(sections, ut) != sectionIndex)
+                return false;
+            bool hasBefore = false, hasAfter = false;
+            for (int k = piece - 1; k <= piece + 1; k++)
+            {
+                List<TrajectoryPoint> samples = DebrisRelativePlaybackPolicy.SurfaceSamples(sections, k);
+                for (int i = 0; samples != null && i < samples.Count; i++)
+                {
+                    if (samples[i].ut <= ut && (!hasBefore || samples[i].ut > before.ut))
+                    {
+                        before = samples[i];
+                        hasBefore = true;
+                    }
+                    if (samples[i].ut >= ut && (!hasAfter || samples[i].ut < after.ut))
+                    {
+                        after = samples[i];
+                        hasAfter = true;
+                    }
+                }
+            }
+            return hasBefore && hasAfter;
+        }
+
         // The station's own recording is cut where something docks with it or leaves it.
         private static bool SameStation(string a, string b, IReadOnlyDictionary<string, Recording> recordings)
         {

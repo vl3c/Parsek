@@ -327,6 +327,52 @@ namespace Parsek.Tests.LoopRules
             Assert.True(worst < 5.0, worst + " m at " + worstAt);
         }
 
+        // catches: LOOP-SHIP-BLINKS-BESIDE-A-STATION, the one or two frames the recorder put on the ship's own path some
+        // seconds after an undock, drawn there while the live station is 0.3 to 13 km off.
+        [Theory]
+        [InlineData("station-direct-recorded")]
+        [InlineData("station-trio-recorded")]
+        [InlineData("station-stay-recorded")]
+        public void AFrameOnItsOwnPathBesideAStation_IsDrawnBesideTheStation(string fixture)
+        {
+            LoopFlight f = LoopFlight.Fixture(world, fixture).AsRoute();
+            var probe = new ReplayProbe(f);
+            double launch = LaunchTable.First(f.Unit, 1)[0].UT;
+            int read = 0;
+            double worst = 0.0;
+            foreach (Recording rec in f.Unit.MemberIndices.Select(i => f.Committed[i]))
+                for (int k = 1; k + 1 < (rec.TrackSections?.Count ?? 0); k++)
+                {
+                    double from = rec.TrackSections[k].startUT, to = rec.TrackSections[k].endUT, mid = 0.5 * (from + to);
+                    if (GhostPlaybackEngine.DrawnSectionIndex(rec, mid, false) == k)
+                        continue;
+                    Assert.True(to - from < 0.05);
+                    double live = double.NaN;
+                    for (double at = launch; double.IsNaN(live) && at < launch + 2.0 * (f.Unit.SpanEndUT - f.Unit.SpanStartUT); at += 5.0)
+                        foreach (ProbeGhost g in probe.Flight(at))
+                            if (f.Committed[g.Member] == rec && Math.Abs(g.ReplayUT - mid) < 5.0)
+                                live = at + mid - g.ReplayUT;
+                    if (double.IsNaN(live))
+                        continue; // this launch flies another part
+                    Vector3d? Off(double at)
+                    {
+                        ProbeGhost ship = probe.Flight(at).FirstOrDefault(g => f.Committed[g.Member] == rec && g.Placed);
+                        if (ship.Beside == 0u)
+                            return null;
+                        return ship.Pos - world.StationPos(ship.Beside, at);
+                    }
+                    Vector3d? before = Off(live - 0.1), there = Off(live), after = Off(live + 0.1);
+                    Assert.True(before.HasValue == there.HasValue && there.HasValue == after.HasValue, fixture + " " + mid);
+                    if (!there.HasValue)
+                        continue;
+                    read++;
+                    worst = Math.Max(worst, (after.Value - there.Value * 2.0 + before.Value).magnitude);
+                }
+            output.WriteLine(read + " read, worst unevenness " + worst + " m");
+            Assert.True(read > 0);
+            Assert.True(worst < 1.0, worst + " m");
+        }
+
         private static int ShipAt(LoopFlight f, double ut)
             => RuleAudit.ShipLine(f).First(l => ut >= l.From - 1e-3 && ut <= l.To + 1e-3).Member;
 
