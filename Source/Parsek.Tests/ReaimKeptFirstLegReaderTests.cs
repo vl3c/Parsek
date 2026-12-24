@@ -87,12 +87,13 @@ namespace Parsek.Tests
                         Assert.True(GhostMapPresence.TryGetVisibleOrbitBoundsForGhostVessel(
                             pid, leg.startUT + shift + 1.0, out double from, out double to));
                         Assert.Equal(leg.startUT, from - shift, 3);
-                        // The ship flies on past the turns left out: the line leads on to the burn, and the next
-                        // piece is put on in the frame the ship gets there.
+                        // The line is the whole orbit on both sides of the turns left out, and the next piece is put
+                        // on in the frame the ship gets there.
                         if (u.Plan.KeptLeg.Cuts.Any(c => c.StartUT == leg.endUT))
                         {
                             splits++;
-                            Assert.Equal(u.Plan.RecordedDepartureUT - u.Plan.KeptLeg.LeftOutSeconds, to - shift, 0);
+                            Assert.True(to - from > u.Plan.KeptLeg.LeftOutSeconds);
+                            Assert.Contains(legs, s => s.startUT == leg.endUT && s.endUT - s.startUT > u.Plan.KeptLeg.LeftOutSeconds);
                             double cutUT = leg.endUT + shift;
                             Assert.False(GhostMapPresence.AnyGhostHeadCrossedAppliedSegmentEdge(cutUT - 100.0, cutUT - 50.0));
                             Assert.True(GhostMapPresence.AnyGhostHeadCrossedAppliedSegmentEdge(cutUT - 0.01, cutUT + 0.01));

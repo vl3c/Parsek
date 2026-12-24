@@ -702,7 +702,15 @@ Fix: the placement drops a seed of an earlier frame first (`ShadowRenderDriver.D
 
 ---
 
-## FLYBY-SEAM-CENSUS-MISSES-JUMPS: some looped trips with a big burn round the Sun, or that start in orbit round the Sun, are still not aimed and jump at each planet [the census part DONE 2026-12-22; trips with one big burn round the Sun BUILT 2026-12-23, orbit and landing, lanes V20M, V20T, V20K, OC-2 and V3S green; OPEN: plan steps 5 to 8; re-aim, map render tracer, medium]
+## REAIM-SUN-STAY-CUT: a looped flight that waited whole turns round the Sun before its big burn waits them again on every launch [BUILT 2026-12-24 (1.0.6), branch `agent/project-thread-ctg775`; flights of LH-1, LH-3, LP-6, FFL-3 and FFL-13 owed; re-aim, loops and routes, medium]
+
+Owner 2026-12-23: round the Sun only the last part of a turn stays. Step 5 of `plans/plan-reaim-two-arc-trips.md`: the whole turns are cut out of the loop clock in the middle of the coast (`Reaim/KeptFirstLeg.cs`), the windows move with them, and the cadence is counted from what is played. The Moho lander launches every 3 windows instead of 18, `duna-park-recorded` every one instead of every second. Also fixed on the way: a route that changed its "every N" counted its docked runs from the recorded distance to the dock, turns left out included (`RouteLoopClock.PlayedSecondsToDock`).
+
+Open: a trip of more than 1.5 turns with no burn on the way (`duna-slow-trip-recorded`, 1.61 turns, not aimed at all; step 6 of that plan), next on the same branch; a wait with a small course correction in it flies up to two part turns; waits round one planet.
+
+---
+
+## FLYBY-SEAM-CENSUS-MISSES-JUMPS: some looped trips with a big burn round the Sun, or that start in orbit round the Sun, are still not aimed and jump at each planet [the census part DONE 2026-12-22; trips with one big burn round the Sun BUILT 2026-12-23, orbit and landing, lanes V20M, V20T, V20K, OC-2 and V3S green; step 5, whole turns left out, BUILT 2026-12-24, see REAIM-SUN-STAY-CUT; OPEN: plan steps 6 to 8; re-aim, map render tracer, medium]
 
 - Built 2026-12-23, step 4, the flight that parks round the Sun first (`duna-park-recorded`): in a loop switched on from 1.0.6 on it flies its orbit round the Sun turned with Kerbin and takes the recorded time to Duna (33 days were left out before). Kerbin's edge 8 m (20,700 to 167,000 km before), the burn joined, Duna's edge one sphere as before (a crew member stands on Duna, so its arrival may not turn), the landing over the recorded ground, the same launches. Routes and older loops fly it too since 2026-12-24, from their next launch; the run an older loop finishes keeps the parking rule and its descent trigger, guarded by AT-1, TP-4, TP-9 and V25M with the seam's `olderClock`; LH-3 flies the new look. Tests: `ReaimKeptFirstLegTests`, `ReaimKeptFirstLegLaneSpecTests`.
 - Left: steps 5 to 8 of `docs/dev/plans/plan-reaim-two-arc-trips.md`.
