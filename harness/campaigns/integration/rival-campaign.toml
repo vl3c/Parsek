@@ -86,7 +86,7 @@ dates = { "Kerbin/SurfaceEVA" = { min = 1 } }
 [[lane]]
 id = "RCI-3-refly-discard"
 from = "RW-5-rewind-refly-discard"
-status = "AUTHORED 2026-12-24, NEVER FLOWN"
+status = "AUTHORED 2026-12-24, LIVE-PROVEN 2026-12-24_0242"
 exchange = [
   { after = "load", shares = true },
   { after = "rw5-h-committed", shares = true },

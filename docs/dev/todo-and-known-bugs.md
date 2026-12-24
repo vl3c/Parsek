@@ -2612,6 +2612,14 @@ good: no rival ever got it, and nothing told the player.
 without it. No reader could have drawn it. The reader still refuses one that arrives. Gate:
 `RaceExportSourceTests.AnEndOrbitNobodyCanSolve_IsLeftOut_AndItsMissionIsShared`.
 
+## ~~RACE-SHARE-GIVEN-UP-IN-FLIGHT: a share whose files a save rewrote waited for the end of the flight~~ [FIXED 2026-12-24, read in RCI-3's green flight `2026-12-24_0242`; race saves only]
+
+A commit in flight starts a share, and the game's own save right after it can write the same recordings
+anew. The files just made then belong to an old content hash, the exchange found them missing, gave up and
+waited for the next change of the timeline. In a flight there is no poll, so a mission committed in flight
+could wait until that flight ended (11 s in RCI-3, where a discard came next). **Fix:** `RaceSyncDriver`
+looks again a second later. Gate: `RaceSyncTickTests.FilesThatAreMissingInAFlight_AreMadeAtTheNextLook`.
+
 ## MP-RACE6-SECOND-FORM: the lane in which two players' saves exchange a flight, RACE-6 [FIRST FORM AND THE MILESTONE BUILT 2026-12-23, LIVE-PROVEN 2026-12-24, branch `mp/t-28-race-6`; multiplayer T-39 and T-19's `sync`; test only, no player-visible change; the rest of the SECOND FORM (T-28) is OPEN]
 
 `RACE-6-two-saves-in-turn` lets the game's own exporter feed its own importer for the first time: Ana

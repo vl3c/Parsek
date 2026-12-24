@@ -2,7 +2,7 @@
 # RW-5-rewind-refly-discard. Do not edit: change those and run the tool again.
 # What the flight and its patterns mean is written in the single-player spec.
 #
-# AUTHORED 2026-12-24, NEVER FLOWN. Exchanges after: load, rw5-h-committed, rw5-discarded, rw5-crossed.
+# AUTHORED 2026-12-24, LIVE-PROVEN 2026-12-24_0242. Exchanges after: load, rw5-h-committed, rw5-discarded, rw5-crossed.
 
 schema = 1
 id = "RCI-3-refly-discard"
@@ -128,7 +128,7 @@ allowedAnomalies = []
 count = { min = 37, max = 37 }
 
 [expectations.rewind]
-gating = false
+gating = true
 
 [expectations.rewind.rewindPoints]
 min = 0
@@ -250,7 +250,7 @@ required = [
   "MISSIONMARK label=rw5-crossed ut=[\\s\\S]*?savegame name=persistent folder=\\S+ saved=true",
   "ground-truth game mode=CAREER pools=funds,science,reputation",
   "result: hardFailures=0 ",
-  "BATCH_COMPLETE v1 total=3 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=LedgerGroundTruth scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=LedgerGroundTruth scene=FLIGHT",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
