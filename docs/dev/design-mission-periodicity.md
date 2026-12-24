@@ -1106,7 +1106,10 @@ Each INCLUDED segment contributes only the phase constraint its own frame impose
    a `VesselOrbital` lock from a parked rover and had its cadence stretched 3.4x
    (PERIODICITY-LANDED-ANCHOR-PHASE-LOCK, 2026-09-03; the situation-list form shipped
    first and was replaced by the orbit test, which subsumes it, when the review
-   pointed out that an aircraft would lock a mission just the same).
+   pointed out that an aircraft would lock a mission just the same). A vessel that stood
+   on the ground at every recorded meeting is not classified at all when the flight has an
+   orbit in it: it asks for `Rotation` of the body it stood on, whether it is still there
+   or not (`TakeOutGroundAnchors`, LOOP-DOCK-AT-A-BASE-UNTIMES-THE-FLIGHT, 2026-12-24).
 
 2. **Inertial orbit segment around body B** -> by itself imposes **no** phase
    constraint (B is always there; an inertial orbit is faithful at any UT). Its only

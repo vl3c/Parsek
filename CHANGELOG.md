@@ -40,6 +40,8 @@ Not released yet.
   on. A ship already on its way finishes as it started. (REAIM-PAD-ALIGNED-WINDOWS-DRIFT)
 - **Loops and routes from a moon to another planet leave with that moon** and meet the station,
   base or moon at the end. (REAIM-MOON-LAUNCH)
+- **Loops and routes that dock at a base on the ground now wait for the launch site and the moon,**
+  as any landing there does, and no longer miss the moon. (LOOP-DOCK-AT-A-BASE-UNTIMES-THE-FLIGHT)
 - **Loops and routes to the Mun, or home from it, launch about once a day,** when the Mun stands
   over the launch site as recorded: the whole path turns to where the Mun is now. (MOON-TURN)
 - **A looped flight to another planet starts with a fresh launch when you switch it on,** never
