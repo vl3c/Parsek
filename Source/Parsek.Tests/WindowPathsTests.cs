@@ -227,7 +227,7 @@ namespace Parsek.Tests
             }
         }
 
-        // catches: a window with no path it can afford that flies half the recorded time to save a few m/s of a price
+        // catches: a window with no path it can afford that flies half the recorded time to come nearer to a price
         // it does not keep to anyway. A long flight that starts again soon after it ends has days, not months, to leave in.
         [Fact]
         public void AWindowWithNoAffordablePath_KeepsNearTheRecordedTime()
