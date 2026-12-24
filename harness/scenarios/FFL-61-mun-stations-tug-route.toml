@@ -3,7 +3,9 @@ id = "FFL-61-mun-stations-tug-route"
 tier = "operator"
 # =====================================================================================
 # A SUPPLY ROUTE BETWEEN TWO STATIONS WHOSE SHIP LETS A TUG GO ON THE WAY AND DOCKS WITH IT AGAIN.
-# AUTHORED 2026-12-24, NEVER FLOWN.
+# AUTHORED 2026-12-24. LIVE-PROVEN the same day: `2026-12-24_2333` PASS (38cfa36a5), 340 s, one attempt. Since main at
+# aa7511aee cuts the flight in 10 rows instead of 12, `count` and the id of the first leg (`ffl61-out`) are new; launch, stops
+# and dock are the same. Those two pins are read from the dry flight and owe one more flight.
 #
 # RULES (docs/dev/route-and-loop-rules.md, section 11, two ships of one mission): the ships of a launch stay together as
 # recorded, and laps are added or left out for all of them at once. A trip between two stations leaves laps out of its coast
@@ -33,11 +35,11 @@ tier = "operator"
 #   3 dwells: 12 s at 1x a stop (the census repeats itself every 10 s), 95 s to the dock (the live approach's stretch).
 #   4 74,000 game s at 1000x (about 80 s wall). 5 no burn, no coast.
 #   6 fail fast: retry "none".                 7 windows: recordings, counters and tank reads exact.
-#   8 tier operator; expected wall about 330 s. 9 flight_efficiency.py owed after the first green flight.
+#   8 tier operator; measured wall 340 s. 9 flight_efficiency.py still owed.
 # =====================================================================================
 description = "A made-up flight (preset forged-mun-two-stations-tug) between two stations round the Mun, run as a supply route: a tug leaves the ship on the way and docks with it again. The first launch leaves two laps out, none of them of the tug's trip: both ships are there half way through it and before their dock, one after it, and the ship docks at the live high station (todo TWO-STATION-LAPS-BESIDE-A-LANDER)."
 instanceProfile = "stock-minimal"
-tags = ["FFL-61", "forged-flight", "logistics", "route", "station", "docking", "tug", "mun", "pending-flight"]
+tags = ["FFL-61", "forged-flight", "logistics", "route", "station", "docking", "tug", "mun", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/pad-runway-pair"

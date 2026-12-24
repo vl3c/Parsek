@@ -139,7 +139,7 @@ Owed: TRJ-1 on `modded-parts`, which now pins the mod: on, a rewatch, back on, a
 - Cause: `RouteCadence.ApplyMultiplier` kept the interval while an earlier run was finishing, and `RouteOrchestrator.SettleHandOver` was to set the new one. Turning a route on starts its loop over, which drops the earlier run, so the settling never came.
 - Fix: a route that is off with no run to finish takes the interval with the press; starting the loop over (`RestartLoopObservation`) sets an interval that still waited. `RouteTimingHandOverTests.FewerTripsAskedForAroundASwitchOffAndOn_TheIntervalIsTheNewOne`; IR-18 green `2026-12-24_1229`.
 
-## ~~TWO-STATION-LAPS-BESIDE-A-LANDER~~: a trip from one station to another changed laps while a tug or a kerbal was away from the ship [FILED from reading the code and FIXED 2026-12-24 (1.0.6); seen in made-up flights (`MotherShipTests`); lane FFL-61 (route) written, not flown yet; loops and routes, low]
+## ~~TWO-STATION-LAPS-BESIDE-A-LANDER~~: a trip from one station to another changed laps while a tug or a kerbal was away from the ship [FILED from reading the code and FIXED 2026-12-24 (1.0.6); seen in made-up flights (`MotherShipTests`); lane FFL-61 (route) green; loops and routes, low]
 
 Seen in computed supply routes round the Mun: a tug lets go of its ship on the way from Station A to Station B, goes to a higher
 orbit and docks again. The launches that left laps out to meet B left out the tug's trip too; a spacewalk was lost the same way.
