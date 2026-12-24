@@ -1804,6 +1804,18 @@ flights of a mission were committed, once a quickload put the mission back to
 `unjudged`); a rescued kerbal's first name in a ship's name; and a kerbal's name
 inside a name the player typed (it goes out as typed).
 
+Two sessions of one save (multiplayer T-27, lane RACE-4): `[expectations.race]
+sameSession = { without = "<name>", with = "<name>", gating = <bool> }` names two
+saves the lane wrote with `SaveGame` into ONE of its race saves, after the same
+session without rivals and with them. They are compared value by value under
+`raceparse.EQUIVALENCE_MASK`; the result is `verifiers.raceParse.sameSession` with a
+status of its own. With its own `gating = true` a difference reds
+`PARSEK-FAIL(race-isolation)` and a pair it cannot read is `INVALID(race-parse)`. This
+half does owe reading runs: a value that differs between any two sessions gets a mask
+entry with its reason, everything else is a finding. Mask kinds: `tolerance` (a number, or
+a comma list number by number), `ignore` (present on both sides) and `skip-node` (a whole
+node, whatever it holds).
+
 Arming the leak scan: `[expectations.race] gating = true` (`[expectations.race]`
 needs `[fixture.race]`, and a race lane that leaves it unarmed validates with a
 warning). Unarmed, the row reports and never moves the verdict. Armed, a rival
@@ -4635,7 +4647,7 @@ added here in the same commit.
 
 `UnityStackScanTests.test_quit_markers_are_the_literals_the_mod_writes` reads `Source/Parsek/TestCommands/ParsekTestCommandAddon.cs` and `Source/Parsek/InGameTests/InGameTestRunner.cs` for the `flushandquit: Application.Quit` / `autorun exit: teardown+export complete` literals `hlib.UNITY_QUIT_MARKERS` matches (reword either and `afterQuit` silently reads 0 on every run).
 
-`ListHandlesSourceSyncTests` reads `Source/Parsek/TestCommands/TestCommandListHandles.cs` (comment-stripped) to keep `hlib.LISTHANDLES_KIND_VALUES` equal to the kinds `ParseKind` accepts and the `expectDigest` key and its two `expect-digest-*` refusal reasons byte-equal.
+`ListHandlesSourceSyncTests` reads `Source/Parsek/TestCommands/TestCommandListHandles.cs` (comment-stripped) to keep `hlib.LISTHANDLES_KIND_VALUES` equal to the kinds `ParseKind` accepts and the `expectDigest` key and its two `expect-digest-*` refusal reasons byte-equal, `TestCommandListHandlesSitesCheck.cs` for the `expectSite` / `tolerance` keys, their refusal reasons and the compared facts, and `Source/Parsek/RaceCore/SiteTable.cs` for the slots `expectSite` takes.
 
 `test_gui_mirror.StockPairingTests.test_the_exempt_kinds_are_members_of_the_csharp_enum` reads `Source/Parsek/UI/StockUiDecorationQuery.cs` so the GUI mirror's pairing exemptions (`STOCK_INFORMATIONAL_KINDS` / `STOCK_BLOCK_ONLY_KINDS`) stay members of `StockUiDecorationKind` (rename one and the mirror would report its every mark as a pairing problem).
 

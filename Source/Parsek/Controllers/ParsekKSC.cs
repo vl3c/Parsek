@@ -2637,7 +2637,7 @@ namespace Parsek
                 return null;
 
             var buildResult = GhostVisualBuilder.BuildTimelineGhostFromSnapshot(
-                rec, $"Parsek_KSC_{index}");
+                rec, $"Parsek_KSC_{index}", RaceLooks.OwnGhosts);
 
             if (buildResult == null)
             {

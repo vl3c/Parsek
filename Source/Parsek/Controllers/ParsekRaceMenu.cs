@@ -23,7 +23,6 @@ namespace Parsek
 
         private MainMenu menu;
         private Callback kept;
-        private Texture[] suitPictures;
 
         internal RaceSetupDialog Dialog { get; private set; }
 
@@ -83,7 +82,7 @@ namespace Parsek
                 Science = menu.scienceSandboxIcon,
                 Career = menu.careerIcon,
                 Multiplayer = menu.scenarioIcon,
-                Suits = suitPictures ?? (suitPictures = RaceSuitPictures.Read()),
+                Suits = RaceSuitPictures.OfThisScene(),
             };
         }
 

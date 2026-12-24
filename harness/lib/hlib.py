@@ -1267,6 +1267,8 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #   RaceCommand action=sync (T-19), outside a flight, TWO-PHASE: answers when the exchange of
     #     this scene has nothing left to do, with the newest own standing and each rival's
     #     (`ownSeq= ownFlights= rivals= rival1=<id>,<seq>,<flights>,<files>/<of>`). Starts nothing.
+    #   RaceCommand action=offline | online (T-19), SINGLE-PHASE, also with no race: every shared
+    #     folder reads as gone to the exchange until `online`, across loads (`changed=`).
     "RaceCommand",
     # ADDITIVE (77 -> 78 implemented, reserved unchanged at 4), multiplayer plan R1-10:
     #   RaceSetup action=create race= name= folder= mode= preset= [look= sites= noRetakes=
@@ -3703,6 +3705,23 @@ LISTHANDLES_SITES_LAUNCH_SITE_LOG_KEYS: Tuple[str, ...] = (
 LISTHANDLES_SITES_TERRAIN_LOG_KEYS: Tuple[str, ...] = ("lat", "lon", "height")
 LISTHANDLES_SITES_SAMPLE_NAMES: Tuple[str, ...] = ("pad", "runwayWest", "runwayEast",
                                                  "siteOnePad", "siteTwoPad", "siteThreePad")
+
+# `ListHandles kind=sites expectSite=<slot> tolerance=<metres>` (multiplayer T-46): the
+# OPTIONAL comparison with the site table's row. It adds one `listhandles sites check
+# index=<i> name=<LISTHANDLES_SITES_CHECK_NAMES> site=.. off=<m> tolerance=.. result=ok|mismatch`
+# per compared fact and `listhandles sites checked site=.. tolerance=.. mismatches=<n>`.
+# The seam REJECTS the args with the three reasons below, after a whole boot;
+# validate_list_handles_expect_site finds them first. Byte-equal to `TestCommandSitesCheck`
+# (pinned by ListHandlesSourceSyncTests).
+LISTHANDLES_EXPECT_SITE_KEY = "expectSite"
+LISTHANDLES_TOLERANCE_KEY = "tolerance"
+LISTHANDLES_EXPECT_SITE_VALUES: Tuple[str, ...] = ("0", "1", "2", "3")
+LISTHANDLES_EXPECT_SITE_KIND_MISMATCH_REASON = "expect-site-kind-mismatch"
+LISTHANDLES_EXPECT_SITE_INVALID_REASON = "expect-site-invalid"
+LISTHANDLES_TOLERANCE_INVALID_REASON = "tolerance-invalid"
+LISTHANDLES_SITES_CHECK_NAMES: Tuple[str, ...] = (
+    "spaceCenter", "recovery", "pad", "runway", "ground",
+)
 
 # `ListHandles kind=rivals` (multiplayer T-20) writes one Info line per rival, `listhandles
 # rival index=<i> player=<short id> <LISTHANDLES_RIVALS_LOG_KEYS>`, and one per rival flight
@@ -6799,10 +6818,10 @@ SETVESSELORBIT_REASONS: Tuple[str, ...] = (
 # RaceCommand: mirrored from TestCommands/TestCommandRaceCommand.cs (RaceCommandSourceSyncTests).
 # `action` is not a closed-arg row (RouteCommand and KscAction own the key too).
 RACECOMMAND_VERB = "RaceCommand"
-RACECOMMAND_ACTIONS: Tuple[str, ...] = ("status", "set-folder", "sync")
+RACECOMMAND_ACTIONS: Tuple[str, ...] = ("status", "set-folder", "sync", "offline", "online")
 # Each action's own args; every one of them is REQUIRED.
 RACECOMMAND_ACTION_KEYS: Dict[str, Tuple[str, ...]] = {"status": (), "set-folder": ("path",),
-                                                 "sync": ()}
+                                                 "sync": (), "offline": (), "online": ()}
 RACECOMMAND_NO_RACE_REASON = "racecommand-no-race"
 # sync: a flight leaves the shared folder alone, so there is nothing to wait for. Its other
 # refusals are RaceSetup's folder-missing and race-frozen (followed by why).
@@ -8795,6 +8814,51 @@ def validate_list_handles_expect_digest(index: int, cmd: str,
             "hex digits; the seam answers REJECTED %s otherwise"
             % (index, LISTHANDLES_EXPECT_DIGEST_KEY, raw,
                LISTHANDLES_EXPECT_DIGEST_INVALID_REASON))
+    return errors
+
+
+def validate_list_handles_expect_site(index: int, cmd: str,
+                                      step_args: Dict) -> List[str]:
+    """Pre-launch check of ``ListHandles kind=sites expectSite= tolerance=``: the two come
+    together, on that verb and family only, a slot of the site table and a distance above 0.
+    ``tolerance`` alone on another verb is not looked at: the key is not ListHandles' own."""
+    errors: List[str] = []
+    keys = (LISTHANDLES_EXPECT_SITE_KEY, LISTHANDLES_TOLERANCE_KEY)
+    for key in step_args:
+        if (isinstance(key, str) and key not in keys
+                and (key.lower() == LISTHANDLES_EXPECT_SITE_KEY.lower()
+                     or cmd == "ListHandles" and key.lower() == LISTHANDLES_TOLERANCE_KEY)):
+            errors.append(
+                "driver.steps[%d].args.%s: the seam args are spelled %s exactly (the C# "
+                "lookup is case-sensitive), so this key would be sent and silently "
+                "ignored" % (index, key, " and ".join(keys)))
+    if cmd != "ListHandles":
+        if LISTHANDLES_EXPECT_SITE_KEY in step_args:
+            errors.append(
+                "driver.steps[%d].args.%s: only the ListHandles verb reads it, but this "
+                "step is %r -- the arg would be silently ignored"
+                % (index, LISTHANDLES_EXPECT_SITE_KEY, cmd))
+        return errors
+    if not any(key in step_args for key in keys):
+        return errors
+    if step_args.get(LISTHANDLES_KIND_KEY) != "sites":
+        errors.append(
+            "driver.steps[%d].args: only kind=sites compares a site; the seam answers "
+            "REJECTED %s on any other family"
+            % (index, LISTHANDLES_EXPECT_SITE_KIND_MISMATCH_REASON))
+    site = step_args.get(LISTHANDLES_EXPECT_SITE_KEY)
+    if site not in LISTHANDLES_EXPECT_SITE_VALUES:
+        errors.append(
+            "driver.steps[%d].args.%s: %r must be one of %s; the seam answers REJECTED %s "
+            "otherwise" % (index, LISTHANDLES_EXPECT_SITE_KEY, site,
+                           ", ".join(LISTHANDLES_EXPECT_SITE_VALUES),
+                           LISTHANDLES_EXPECT_SITE_INVALID_REASON))
+    raw = step_args.get(LISTHANDLES_TOLERANCE_KEY)
+    if not (isinstance(raw, str) and re.match(r"^(?=.*[1-9])[0-9]+(\.[0-9]+)?$", raw)):
+        errors.append(
+            "driver.steps[%d].args.%s: %r must be a distance in metres above 0, such as "
+            "\"3\"; the seam answers REJECTED %s otherwise"
+            % (index, LISTHANDLES_TOLERANCE_KEY, raw, LISTHANDLES_TOLERANCE_INVALID_REASON))
     return errors
 
 
@@ -11183,6 +11247,7 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
                 % (i, LISTHANDLES_KIND_KEY,
                    " or ".join(repr(v) for v in LISTHANDLES_KIND_VALUES)))
         errors.extend(validate_list_handles_expect_digest(i, cmd, step_args))
+        errors.extend(validate_list_handles_expect_site(i, cmd, step_args))
         # GUI census: the two verbs whose required args and per-op arg sets cannot be
         # expressed by the flat closed-value table above. Same purpose as the
         # ListHandles block: catch a spec fault pre-launch instead of after a boot.

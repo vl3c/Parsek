@@ -1551,3 +1551,9 @@ reason = "the screen messages that wait for the next settled scene"
 pending = "process: the queue the poster coroutine empties once a scene has settled; a message that belongs to one save checks that itself when it is about to post (SettledSceneNotice.StillWanted)"
 sceneChangesAhead = "scoped: SceneChangeFollows raises it and its Dispose lowers it"
 startPoster = "process: installed once by ParsekHarmony, the process-lifetime addon that runs the poster coroutine"
+
+[[type]]
+name = "Parsek.RaceMainThreadTransport"
+reason = "the race exchange's file work on the main thread"
+[type.fields]
+HeldOffline = "process: set only by the automation verb RaceCommand action=offline / online; false in every game a player starts"

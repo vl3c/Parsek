@@ -66,8 +66,8 @@ namespace Parsek.Tests
         [Theory]
         [InlineData(0, "default_male_2", "default_female_2", null, null)]
         [InlineData(1, "slim_male_2", "slim_female_2", null, null)]
-        [InlineData(2, "vintage_male_2", "vintage_female_2", "default_male_3", "default_female_3")]
-        [InlineData(3, "future_male_2", "future_female_2", "default_male_0", "default_female_0")]
+        [InlineData(2, "vintage_male_0", "vintage_female_0", "default_male_0", "default_female_0")]
+        [InlineData(3, "future_male_1", "future_female_1", "default_male_3", "default_female_3")]
         public void SuitNames_AreStocksOwn(int look, string male, string female, string maleInstead, string femaleInstead)
         {
             Assert.Equal(male, RaceLookTable.StockSuitFor(look, false));
@@ -76,7 +76,7 @@ namespace Parsek.Tests
             Assert.Equal(femaleInstead, RaceLookTable.ReplacementSuitFor(look, true));
         }
 
-        /// <summary>Only the suit that stands in for the vintage one is dyed, and only on kerbals of that look.</summary>
+        /// <summary>Only the suit that stands in for the future one is dyed, and only on kerbals of that look.</summary>
         [Fact]
         public void OnlyTheBlueStandIn_IsDyed()
         {
@@ -90,7 +90,7 @@ namespace Parsek.Tests
                             if (dye != null)
                                 dyed.Add(look + " " + suit + " " + dye.Value.ToString("X6"));
                         }
-            Assert.Equal(new[] { "2 default_male_3 3FA9F5", "2 default_female_3 3FA9F5" }, dyed);
+            Assert.Equal(new[] { "3 default_male_3 3FA9F5", "3 default_female_3 3FA9F5" }, dyed);
         }
 
         [Fact]

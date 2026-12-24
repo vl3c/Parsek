@@ -815,7 +815,7 @@ the updates below record how each verb arrived.
 > Update (RaceCommand, 2026-12-22): one ADDITIVE verb, `RaceCommand action=status`, taking the
 > table to **77 implemented / 4 reserved**: what Parsek knows of the multiplayer race of the loaded
 > save, and the seats of its shared folder (multiplayer R1-08, R1-09). Full contract below
-> (`#### RaceCommand`). T-12 adds `action=set-folder` and T-19 (2026-12-23) `action=sync`, no verb.
+> (`#### RaceCommand`). T-12 adds `action=set-folder` and T-19 (2026-12-23) `action=sync`, `offline` and `online`, no verb.
 
 > Update (RaceSetup, 2026-12-22): one ADDITIVE verb, `RaceSetup action=create`, taking the table
 > to **78 implemented / 4 reserved**: a multiplayer race made in a shared folder, with the save it
@@ -1959,6 +1959,8 @@ No side effects, so every refusal is `REJECTED` and there is no `ERROR` terminal
 | arg | values | meaning |
 |---|---|---|
 | `kind` | `rewindpoints` \| `committed` \| `active` \| `chains` \| `routes` \| `timeline` \| `sites` \| `rivals` \| `board` | REQUIRED. Which handle family to enumerate. Fail-closed, case-sensitive (the `LoadGame scene=` rule): absent is `REJECTED kind-arg-missing`, anything else is `REJECTED kind-arg-invalid kind=<raw>`. Mirrored in `hlib.VERB_SCOPED_CLOSED_ARGS` so a typo is INVALID(spec-invalid) before a boot. |
+| `expectSite` | `0` to `3` | OPTIONAL, `kind=sites` only, together with `tolerance`: compares the reading with that slot of the race site table (see `kind=sites`). On any other family `REJECTED expect-site-kind-mismatch`; no slot of the table, or missing beside a `tolerance`, `REJECTED expect-site-invalid`. Checked pre-launch by `hlib.validate_list_handles_expect_site`. |
+| `tolerance` | metres above 0 | OPTIONAL, with `expectSite`. Missing beside it, not a finite number or not above 0: `REJECTED tolerance-invalid`. |
 | `expectDigest` | eight lowercase hex digits | OPTIONAL, `kind=chains` only. The digest of an earlier chains capture, normally `${<label>.digest}`; the answer then carries `expected=` and `match=`. On any other family `REJECTED expect-digest-kind-mismatch`; any other shape (including an unsubstituted `${...}`) `REJECTED expect-digest-invalid`. Checked pre-launch by `hlib.validate_list_handles_expect_digest`. |
 
 **Payload grammar.** Every value is `InvariantCulture` and percent-encoded on the wire
@@ -2105,8 +2107,20 @@ The digest exists so the D18 `chain-state-rederived` readback can be compared
   editor=.. lat=.. lon=.. alt=.. src=..` per enumerated spawn point and one `listhandles sites
   terrain index=<j> name=.. lat=.. lon=.. height=..` per sample, mirrored in
   `hlib.LISTHANDLES_SITES_*` (`ListHandlesSourceSyncTests`). `expectDigest=` is refused on it
-  like every non-chains family (T-46 adds a tolerance comparator). First consumer:
-  RACE-0-stock-sites-baseline.
+  like every non-chains family. First consumer: RACE-0-stock-sites-baseline.
+
+  With `expectSite=<slot> tolerance=<m>` (multiplayer T-46; pure `TestCommandSitesCheck`) the read is
+  also compared with that slot's row of `SiteTable`, and the payload gains `expectSite=<slot>
+  tolerance=<m> mismatches=<n>` and, per compared fact, `check<i>=<name> check<i>off=<m or none>
+  check<i>result=<ok|mismatch>`: `spaceCenter` (place and height), `recovery` (place), `pad` and
+  `runway` (the place of the launch points; their height goes with the building's level, and the
+  runway counts from the nearest of the three levels' start spots) and `ground` (the terrain height at
+  the site's pad). `off` is the distance in metres; on the tolerance is `ok`, and a fact that could not
+  be read, or another home world, is `mismatch`. The table's own
+  numbers are rounded and a site is lifted flat, so a right one reads up to 2.4 m off (the pad at
+  site 3): 3 m is the tolerance to use. The answer is OK either way; a lane pins the log:
+  `listhandles sites check index=<i> name=.. site=.. off=.. tolerance=.. result=..` per fact, then
+  `listhandles sites checked site=.. tolerance=.. mismatches=..`. Consumer: SITES-1-four-sites.
 
 - `kind=rivals count=<n> truncated=<b> lane=<no-race|none|on|stopped> rival<i>=<first 8 of the player
   id> rival<i>slot=<site slot> rival<i>look=<look> rival<i>seq=<share number> rival<i>recs=<recordings>
@@ -6367,8 +6381,8 @@ are driver-gate, the arg reasons driver-arg. Pure half `TestCommandSetVesselOrbi
 and the shared folder without a window to look at.
 
 **Grammar.** `cmd=RaceCommand action=status`, `cmd=RaceCommand action=set-folder path=<absolute
-path>`, or `cmd=RaceCommand action=sync`. `action=` required (`missing-arg`), exact and case-sensitive (`unknown-action`); both are
-driver-arg, and so is `missing-arg path`. `offline` and `online` are planned (T-19).
+path>`, `cmd=RaceCommand action=sync`, `action=offline` or `action=online`. `action=` required (`missing-arg`), exact and case-sensitive (`unknown-action`); both are
+driver-arg, and so is `missing-arg path`.
 SINGLE-PHASE but for `sync`, `RequiresGameLoaded`, default 60 s budget. World-mutating tail role, because
 `set-folder` writes; `recording` post-mission role.
 
@@ -6399,6 +6413,14 @@ names>`. The log line is `racecommand sync:` with the same fields. REJECTED: `ra
 `race-frozen <why>` (a Mission Rewatch, or a race that is not active). ERROR: `racecommand-sync-timeout` after 60 s, which is also
 what a folder that is away gives, and `racecommand-no-race` when the race ended meanwhile. In a
 scene in which `set-folder` was used it waits for the next poll, up to a minute.
+
+**`offline` and `online`.** One switch of the exchange's transport (`RaceMainThreadTransport.HeldOffline`),
+for the whole process and across loads: while it is off, every shared folder reads as gone, so the
+exchange does what it does for a folder that is away, and no file of it is touched. A lane may use it
+before a race is joined, so that the new race save never sees a rival. `RaceSetup`, `status` and
+`set-folder` read the folder by themselves and are not held; `sync` runs into its timeout. After
+`online` the exchange looks again with the next scene or the next poll (a minute). OK payload: `action`,
+`changed`.
 
 **`status`.** Read-only. It reads the
 shared folder's `race.cfg` and each `players/<player id>/player.cfg` once, on the main thread, and

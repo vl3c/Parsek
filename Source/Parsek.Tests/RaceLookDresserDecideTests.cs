@@ -26,7 +26,7 @@ namespace Parsek.Tests
                             p => BaseParts.Contains(p) || installed.Split(' ').Any(e => e != "" && p.Contains(e)));
 
                         Assert.Equal(own ? RaceLookTable.EvaPartFor(look, female) : BaseParts[female ? 1 : 0], part);
-                        Assert.Equal(own ? null : RaceLookTable.ReplacementSuitFor(look, female),
+                        Assert.Equal(!own ? RaceLookTable.ReplacementSuitFor(look, female) : look < 2 ? null : RaceLookTable.StockSuitFor(look, female),
                             RaceLookDresser.SuitToPutOn(part, look));
                     }
         }
@@ -41,6 +41,13 @@ namespace Parsek.Tests
             Assert.Null(RaceLookDresser.DecideSubstitute(part, 3, p => true));
             Assert.Null(RaceLookDresser.SuitToPutOn(part, 3));
             Assert.Null(new RaceLookDresser(3).DressMaterials(part, null, null, null, null));
+        }
+
+        [Fact]
+        public void WithoutARace_OwnGhostsAreBuiltAsRecorded()
+        {
+            Assert.Null(RaceLooks.Active);
+            Assert.Null(new RaceOwnSuits().OptionsFor(0, null));
         }
     }
 }

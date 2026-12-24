@@ -276,7 +276,10 @@ craft = []
 # a scan that proves nothing is INVALID(race-parse). [expectations.race.structure]
 # (multiplayer T-21) holds windows over what the players shared, with a gating key of
 # its own (RACE_STRUCTURE_ARMED_SPECS): one that does not hold reds
-# PARSEK-FAIL(race-structure). Contract: harness/README.md
+# PARSEK-FAIL(race-structure).
+# Optional sameSession = { without = "<name>", with = "<name>", gating = <bool> } (T-27)
+# compares two named saves of one race save value by value; with its gating a difference
+# reds PARSEK-FAIL(race-isolation). Contract: harness/README.md
 # "The raceParse row (the gated leak scan)". [expectations.race.board] (multiplayer
 # T-51) gets the raceBoardOracle row: the board against stock's own awards, report-only
 # until gating = true (RACE_BOARD_ARMED_SPECS), then PARSEK-FAIL(race-board).

@@ -1,0 +1,159 @@
+schema = 1
+id = "RACE-4-isolation-whole-save"
+tier = "operator"
+# =====================================================================================
+# THE SAME SESSION WITH AND WITHOUT RIVALS LEAVES THE SAME SAVE
+# (multiplayer T-27; docs/dev/plans/multiplayer/test-and-harness.md; design
+# docs/dev/design-competitive-multiplayer.md 6.4 and 7.7).
+#
+# WHAT IT PROVES. Dan joins Ada's race (`fixtures/race/rival-station`) with the exchange held off
+# (`RaceCommand action=offline`), so his save has never seen a file of hers, and saves. From that one save
+# he plays one session twice, step for step: the Tracking Station, a ship on the runway, warps across every
+# event of hers (station up, probe at the Mun, lander down), back to the Space Center, save.
+#   first    still offline: no rival anywhere, saved as race4-without
+#   second   online and synced: her three flights are there, saved as race4-with
+# `raceParse` compares the two saves value by value (`sameSession`) under raceparse.EQUIVALENCE_MASK, which
+# names what differs between any two sessions, each entry with its reason. What is left over is something a
+# rival did to the player's own game.
+#
+# WHY ONE RACE SAVE AND NOT TWO. Two joins give two player ids, two sites and two rosters; from one save
+# everything but the rivals starts out equal.
+#
+# FIRST READING `2026-12-23_1802`: PASS, 222 s, 91 differences. None was a rival's. Seven were the lane's own:
+# the second session was loaded inside the running game and paid for the first one's ship as well, so it goes
+# through the main menu now. The others are the launched ship's ids and settling, stock's random draws and the
+# clock, each in raceparse.EQUIVALENCE_MASK now with its reason.
+# `2026-12-23_1827` was INVALID (driver stage): `online` came just after the second session's first look into the
+# folder, and `sync` ran out before the next one. It stands before the main menu now.
+# SECOND READING `2026-12-23_1839`: PASS, 242 s, 9 differences, none a rival's: the capture number that runs on in one
+# game, a row's fresh id, and a parked ship put down 14 cm lower. All nine are in the mask, and the comparison is armed.
+# LIVE-PROVEN `2026-12-23_1846`: PASS with the comparison armed, 222 s, no difference left. The first reading's two
+# saves still fail the same check with seven.
+#
+# HOW THE PATTERNS WERE CHECKED BEFORE A FLIGHT. Race4LaneLogTests (xUnit) plays both sessions on a copy of
+# the folder through the game's own join, exchange and import; each kind of defect turns the lane red.
+#
+# PRE-REGISTERED READINGS:
+#   - a rival in the first session: `offline` does not hold. The test tool's fault, not a leak.
+#   - `racecommand-sync-timeout` in the second: `online` did not let the exchange back.
+#   - a finding under SCENARIO:ParsekScenario or a VESSEL more in race4-with: a leak, a product defect.
+#
+# TIME. One boot, one new game, two sessions of a Tracking Station, a launch and 70000 s of warp each: 220 to
+# 245 s.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) reuse - RACE-3 plays the same folder, but only with rivals;
+# (2) explicit UTs; (3)-(5) no burns, 5 s at normal speed after each warp; (6) retry none; (7) recordings
+# {0,0}; (8) operator, as every race lane; (9) flight_efficiency.py is owed.
+# =====================================================================================
+description = "One session played twice from one save, without rivals and with them (multiplayer T-27): the Tracking Station, a ship on the runway and warps across every event of a rival's three flights leave the same save both times."
+instanceProfile = "stock-tree"
+tags = ["race", "RACE-4", "career", "new-game", "tracking-station", "editor", "rivals", "isolation"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/fresh-career"
+injectedRecordings = "none"
+craft              = []
+snapshotSaves      = ["${runSave}-d"]
+
+[fixture.race]
+sharedFolder = "fixtures/race/rival-station"
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",         args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "RaceCommand",      args = { action = "offline" },                                 expect = "OK" },
+  { cmd = "RaceSetup",        args = { action = "join", folder = "${raceShared}", name = "Dan", as = "fresh-career-d" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",       args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "SaveGame",         args = { name = "race4-start" },                               expect = "OK", budget = 120 },
+
+  # ---- the session without rivals ----
+  { cmd = "LoadGame",         args = { save = "fresh-career-d", name = "race4-start", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "ListHandles",      args = { kind = "rivals" },                                    expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race4-alone" },                              expect = "OK" },
+  { cmd = "GoToTrackingStation",                                                             expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",         args = { ut = "1300" },                                        expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",         args = { ut = "1305", maxRate = "1" },                         expect = "OK", budget = 120 },
+  { cmd = "LeaveTrackingStation",                                                            expect = "OK", budget = 120 },
+  { cmd = "GoToEditor",       args = { facility = "SPH", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                                                expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",         args = { ut = "38300" },                                       expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",         args = { ut = "38305", maxRate = "1" },                        expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",         args = { ut = "70500" },                                       expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",         args = { ut = "70505", maxRate = "1" },                        expect = "OK", budget = 120 },
+  { cmd = "ListHandles",      args = { kind = "rivals" },                                    expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                               expect = "OK", budget = 120 },
+  { cmd = "SaveGame",         args = { name = "race4-without" },                             expect = "OK", budget = 120 },
+  { cmd = "MissionMark",      args = { label = "race4-without" },                            expect = "OK" },
+
+  # ---- the same session with them ----
+  # Through the main menu, so that this session starts from the save alone, as the first did: Parsek keeps
+  # its ledger over a load inside the running game, and the first session's ship would be paid for again.
+  # The exchange is let back before that (the command needs a game): the folder is read when a scene starts,
+  # then once a minute, which is as long as `sync` waits.
+  { cmd = "RaceCommand",      args = { action = "online" },                                  expect = "OK" },
+  { cmd = "ExitToMainMenu",                                                                  expect = "OK", budget = 120 },
+  { cmd = "LoadGame",         args = { save = "fresh-career-d", name = "race4-start", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "RaceCommand",      args = { action = "sync" },                                    expect = "OK", budget = 60 },
+  { cmd = "ListHandles",      args = { kind = "rivals" },                                    expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race4-synced" },                             expect = "OK" },
+  { cmd = "GoToTrackingStation",                                                             expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",         args = { ut = "1300" },                                        expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",         args = { ut = "1305", maxRate = "1" },                         expect = "OK", budget = 120 },
+  { cmd = "MissionMark",      args = { label = "race4-station" },                            expect = "OK" },
+  { cmd = "LeaveTrackingStation",                                                            expect = "OK", budget = 120 },
+  { cmd = "GoToEditor",       args = { facility = "SPH", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                                                expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",         args = { ut = "38300" },                                       expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",         args = { ut = "38305", maxRate = "1" },                        expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",         args = { ut = "70500" },                                       expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",         args = { ut = "70505", maxRate = "1" },                        expect = "OK", budget = 120 },
+  { cmd = "ListHandles",      args = { kind = "rivals" },                                    expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                               expect = "OK", budget = 120 },
+  { cmd = "SaveGame",         args = { name = "race4-with" },                                expect = "OK", budget = 120 },
+  { cmd = "MissionMark",      args = { label = "race4-with" },                               expect = "OK" },
+  { cmd = "FlushAndQuit",                                                                    expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["career", "scene-ksc", "scene-ts", "scene-editor", "scene-flight"]
+D19 = ["join", "isolation"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.race]
+gating = true
+sameSession = { without = "race4-without", with = "race4-with", gating = true }
+
+[expectations.logContracts]
+required = [
+  # ---- he has joined and has nothing of hers ----
+  "racecommand offline: changed=true\\s[\\s\\S]*?\\[Race\\] Join: raceId=race_0123456789abcdef0123456789abcdef playerId=p_[0-9a-f]{32} save=fresh-career-d slot=1 look=1 [\\s\\S]*?listhandles kind=rivals count=0 [\\s\\S]*?MISSIONMARK label=race4-alone ut=",
+
+  # ---- the first session: no rival is ever there ----
+  "MISSIONMARK label=race4-alone ut=(?:(?!rival's standing applied|map vessel built)[\\s\\S])*?listhandles kind=rivals count=0 (?:(?!rival's standing applied|map vessel built)[\\s\\S])*?MISSIONMARK label=race4-without ut=",
+
+  # ---- the second: she is there, in the Tracking Station and in the flight ----
+  "MISSIONMARK label=race4-without ut=[\\s\\S]*?racecommand online: changed=true\\s[\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=1 ownFlights=0 rivals=1 rival1=p_1{32},3,3,9/9\\s[\\s\\S]*?MISSIONMARK label=race4-synced ut=",
+  "MISSIONMARK label=race4-synced ut=[\\s\\S]*?\\[RivalLane\\] map vessel built player=p_1{32} rec=ada-station pid=\\d+ [\\s\\S]*?MISSIONMARK label=race4-station ut=",
+  "MISSIONMARK label=race4-station ut=[\\s\\S]*?listhandles kind=rivals count=1 truncated=false lane=on ghosts=[1-3]\\s[\\s\\S]*?listhandles rivalGhost index=\\d rec=ada-lander player=p_111111 body=Mun [\\s\\S]*?MISSIONMARK label=race4-with ut=",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "\\[RivalLane\\] (?:open threw|map vessel not built)",
+  "\\[RaceSync\\] rival's standing withdrawn: ",
+]
+
+[runtime]
+budgetSeconds = 5400
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
