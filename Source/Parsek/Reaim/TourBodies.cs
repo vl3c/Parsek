@@ -24,6 +24,19 @@ namespace Parsek.Reaim
 
         internal double LapSeconds => Orbit.Period;
 
+        /// <summary>True when a flight that meets it at one place of its lap also meets it, turned, at any other: how far
+        /// out and how high it stands changes by less than its own space reaches.</summary>
+        internal bool StandsAlikeAllRound
+        {
+            get
+            {
+                StateAt(Orbit.Epoch, out Vector3d position, out Vector3d velocity);
+                Vector3d pole = Vector3d.Cross(position, velocity).normalized;
+                double tilt = Math.Sqrt(pole.x * pole.x + pole.y * pole.y);
+                return 2.0 * Orbit.SemiMajorAxis * (Orbit.Eccentricity + tilt) < SoiRadius;
+            }
+        }
+
         internal void StateAt(double ut, out Vector3d position, out Vector3d velocity)
             => Orbit.GetStateAtUT(ut, out position, out velocity);
 

@@ -92,6 +92,13 @@ from the length of each piece.
    fit there is refined once more with the edges counted, and then with the other kinds of arc. Where
    the corner coming in is above 90 degrees that point is behind the planet: the arc then ends where it meets
    the sphere and the icon jumps along the edge, as ruled.
+   **A moon of the first planet passed on the way out** (owner 2026-12-24 11:13): the moon says when the ship leaves its last round,
+   level orbit there, and the ground says when it launches. Both are exact, because the ship goes on round that orbit for the part of
+   a lap between them (`TourPlan.LowOrbit`, a `LowOrbitWait` as for stations round a moon, `TourAimer.TryWaitInLowOrbit`): up to
+   it the flight is turned with the ground, from it on with the way out. A plain flight to one planet that passes such a moon is a tour too
+   and has one launch for every window, the best one; not when it ends at a moon whose ground and place have to
+   fit apart (`TourPlan.OneTimeSuitsTheArrival`). One moon that is all its piece has to meet is met exactly like a ground
+   (`TourSearch.IsItsOnlyTie`); its orbit may be stretched, for the turn only asks where it stands seen from the planet.
    A flight with no arc to aim (past the Mun and out round the Sun) goes from one day at which its ground is right to the
    next until its moons fit too.
 4. **Which one flies**: the first launch with a corner of at most 10 degrees and at most 1,000 m/s in all;
@@ -183,8 +190,10 @@ loops of made-up flights held to the rules (`TourReplayTests`: every edge met, t
 5. Stays that give time: to Duna and back, by orbit or landing, to Vall and home, to an orbit of Eve, the ground of Duna and home
 (`TourReplayTests.ThereAndBack_LeavesAtTheFirstWindowAfterItIsHome`, `ForgedMatrixTests`).
 6. Weak passes left out (`MissionTourTests`, `TourReplayTests` with `kerbin-past-duna-jool`), lane `FFL-33`.
-After that: a moon on the way met exactly (its orbit is stretched or tilted, so turning the piece is not enough: Ike is up to 0.36
-of its sphere off); docks and routes; a start round the Sun.
+7. A moon of the first planet passed on the way out (`TourPlanTests.AMoonAtHome_IsMetOutOfARoundLevelOrbit`,
+   `TourReplayTests.PastTheMun_EveryWindowHasALaunchThatMeetsIt`).
+
+After that: a moon met exactly together with a ground or another moon (Ike with a landing is up to 0.36 of its sphere off); docks and routes; a start round the Sun.
 
 ## 5. Measured
 

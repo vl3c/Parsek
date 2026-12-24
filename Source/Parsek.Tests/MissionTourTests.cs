@@ -57,7 +57,8 @@ namespace Parsek.Tests
         [InlineData("jool-tour-recorded", "Kerbin[ground Kerbin] Jool[moon Laythe, moon Vall, moon Tylo]")]
         [InlineData("kerbin-return-recorded", "Jool[] Kerbin[]")]
         [InlineData("minmus-ground-duna-recorded", "Kerbin[ground Minmus, moon Minmus] Duna[]")]
-        [InlineData("eve-gilly-recorded", "Kerbin[ground Kerbin, moon Mun] Eve[moon Gilly]")]
+        // The Mun says when the ship leaves its low orbit, and the ground when it launches into it.
+        [InlineData("eve-gilly-recorded", "Kerbin[moon Mun] Eve[moon Gilly]")]
         public void ARecordedMission_IsReadAsPiecesAndArcs(string fixture, string shape)
         {
             MissionTour tour = Read(LoopFlight.Fixture(world, fixture), out string reason);

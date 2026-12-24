@@ -269,6 +269,7 @@ namespace Parsek.Tests
         [InlineData("FFL-32-kerbin-vall-ground-and-back.toml")]
         [InlineData("FFL-33-kerbin-past-duna-jool.toml")]
         [InlineData("FFL-23-duna-lander-mother-ship.toml")]
+        [InlineData("V8-eve-player-loop.toml")]
         public void ALaneFliesItsRecordedFlight_AndItsPatternsReadTheCodesOwnLines(string lane)
         {
             string spec = DepartureTurnLaneSyncTests.ReadSpec(lane);
@@ -319,7 +320,7 @@ namespace Parsek.Tests
                         missing.Add("nothing forbids " + verdict + " for " + l);
             }
             Assert.True(missing.Count == 0, string.Join("\n", missing) + "\n" + where
-                + string.Join("\n", lines.Where(l => l.Contains("seam-crossing") || l.Contains("follow body") || l.Contains("retarget") || l.Contains("may change only"))));
+                + string.Join("\n", lines.Where(l => l.Contains("seam-crossing") || l.Contains("launch worked out") || l.Contains("follow body") || l.Contains("retarget") || l.Contains("may change only"))));
         }
 
         /// <summary>The made-up flight a lane injects, or null.</summary>

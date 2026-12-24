@@ -164,7 +164,7 @@ namespace Parsek.Tests.LoopRules
                     Assert.InRange(part.Seconds, 0.0, part.LapSeconds);
                     double begins = first[launch].UT + GhostPlaybackLogic.CompressSpanUT(part.AtUT, timing.Cuts) - flight.Unit.SpanStartUT
                         + timing.Inserts.Where(w => w.AtUT < part.AtUT).Sum(w => w.Seconds);
-                    double speed = 2.0 * Math.PI * part.Orbit.semiMajorAxis / part.LapSeconds;
+                    double speed = Math.Sqrt(flight.World.Bodies.GravParameter(part.Orbit.bodyName) / part.Orbit.semiMajorAxis);
                     // A frame before and after both ends, and on the way.
                     foreach (double at in new[] { 0.0, 0.3, 0.7, 1.0 })
                     {

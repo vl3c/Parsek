@@ -38,8 +38,7 @@ moon-to-planet loop tal-orbit-kerbin-orbit: EveryWindow=14
 moon-to-planet loop tekto-ground-kerbin-orbit: EveryWindow=7
 moon-to-planet route minmus-station-bop-station: EveryWindow=4
 past-a-moon loop eve-gilly-recorded: LeavingEdge=9909 EveryWindow=2
-past-a-moon loop eve-orbit-recorded: LeavingEdge=9909 EveryWindow=2
-past-a-moon loop urlum-past-wal-kerbin: LeavingEdge=38140 EveryWindow=13
+past-a-moon loop urlum-past-wal-kerbin: EveryWindow=14
 planet-to-far-moon loop duna-ike-recorded: LeavingEdge=20249
 planet-to-far-moon loop duna-station-ike-recorded: LeavingEdge=19691
 planet-to-far-moon loop ike-station-recorded: LeavingEdge=19578

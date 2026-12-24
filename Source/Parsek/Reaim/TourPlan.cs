@@ -165,8 +165,9 @@ namespace Parsek.Reaim
         internal bool PassesAMoonAtHome { get; private set; }
 
         /// <summary>
-        /// True when one time of arrival puts all that the last piece needs in place: one ground, or one moon, or a moon
-        /// that keeps the same side to its planet and its ground. A landing on any other moon (Gilly) has to be aimed there. Pure.
+        /// True when one time of arrival puts all that the last piece needs in place: one ground, or one moon that is as far out
+        /// and as high at every place of its lap, with its ground too when it keeps the same side to its planet. To any other
+        /// moon (Gilly) the last coast has to be aimed. Pure.
         /// </summary>
         internal bool OneTimeSuitsTheArrival(ITourBodies bodies)
         {
@@ -174,7 +175,7 @@ namespace Parsek.Reaim
             if (ties.TrueForAll(tie => tie.Ground))
                 return true;
             TourBody body = bodies.Find(ties[0].Body);
-            return ties.TrueForAll(tie => tie.Body == body.Name)
+            return ties.TrueForAll(tie => tie.Body == body.Name) && body.StandsAlikeAllRound
                 && (ties.TrueForAll(tie => !tie.Ground) || Math.Abs(body.DaySeconds - body.LapSeconds) < LockedShare * body.LapSeconds);
         }
 

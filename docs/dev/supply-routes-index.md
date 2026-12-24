@@ -240,10 +240,10 @@ questions asked later, when their step starts, are at the end of `plans/plan-one
 | 12-10 (Q4) a looped ship docks and disappears | 12-24 11:17, 12-23 20:44 it is drawn at the station coming and going, and flies on to its end |
 | 12-23 19:15 when two stations never line up only B is timed | 12-24 11:15 the closest launch of 20 years, with the first one in place |
 | 12-22 18:03, 12-23 20:21 when leaving, at the edge of the planet's space for at most 6 hours | 12-24 11:12, 11:15 never when leaving: the wait is worked out before the launch, the rest is a turned way out |
-| 12-23 12:09 a loop past the Mun waits beside Kerbin and jumps once | 12-24 11:13 it leaves up to 3.3 days earlier or later (not built) |
+| 12-23 12:09 a loop past the Mun waits beside Kerbin and jumps once | 12-24 11:13 it leaves up to 3.3 days earlier or later (built for loops) |
 | 12-23 23:21 30 years for Eeloo | 12-24 11:15 30 years for every pair with a window less often than every 20 |
 
-Only until the new part is built: a loop that passes the Mun first waits beside Kerbin and jumps once; a landing that passes a moon keeps today's look (12-19); a trip longer than its window
+Only until the new part is built: a landing that passes a moon keeps today's look (12-19); a trip longer than its window
 launches at every Nth one (12-20 14:56 rules every window).
 
 ### 5.3 Loops and routes: timing and shape
