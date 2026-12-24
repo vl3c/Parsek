@@ -66,6 +66,8 @@ namespace Parsek
         public double BodyRadius;
         public bool BodyHasAtmosphere;
         public double BodyAtmosphereDepth;
+        /// <summary>When it was read; 0 when that is not known.</summary>
+        public double ReadUT;
     }
 
     /// <summary>The numbers of one classification. NaN where a stage did not run.</summary>

@@ -13,8 +13,7 @@ namespace Parsek.Tests
     /// <summary>
     /// Lane LSD-13 (harness/scenarios/LSD-13-mission-loop-added-laps.toml) with no game: the
     /// pad-launched mission of `depot-route-recorded` (launch, parking orbit, dock with its Depot,
-    /// undock) looped, so that its first run flies two laps more than recorded before it docks.
-    /// Every number the lane pins is computed here from the fixture.
+    /// undock) looped, so that it leaves when the Depot passes over the pad. Every number the lane pins is computed here from the fixture.
     /// </summary>
     [Collection("Sequential")]
     public class MissionLoopAddedLapsLaneTests : IDisposable
@@ -51,6 +50,7 @@ namespace Parsek.Tests
             StationLockMemo.ResetForTesting();
             StationLaunchCommitment.ResetForTesting();
             StationLoopCancel.ResetForTesting();
+            StationLadder.GroundLaunchesTurnForTesting = null;
             VesselNameStore.ResetForTesting();
         }
 
@@ -93,58 +93,24 @@ namespace Parsek.Tests
             => Regex.Matches(spec, "^\\s*\\{ cmd = \"WarpToUT\",\\s*args = \\{ ut = \"\\$\\{slp\\.relaunchUt\\+([0-9.]+)\\}\"", RegexOptions.Multiline)
                 .Cast<Match>().Select(m => double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture)).ToList();
 
-        // catches: a drive whose looks fall outside the stretches they are for, a jump that moves
-        // the Depot off the phase the launch is timed to, and pins that are not the fixture's.
-        [Fact]
-        public void LaneLsd13_FirstRunFliesTwoAddedLaps_AndEverySurfaceTurnsByThem()
+        // Every place the lane looks at, off its spec: the ship alone, beside its Depot, docked, and
+        // docked at the Space Center, each with the stretch of recording it must fall in.
+        private void AssertLooks(F.Loaded f, GhostPlaybackLogic.LoopUnitSet units, GhostPlaybackLogic.LoopUnit unit,
+            double launch, IReadOnlyList<double> looks, double turnSeconds)
         {
-            string spec = SpecText();
-            F.Loaded f = F.Load(Fixture, Tree);
-            StationLiveOrbit depot = f.Source.Live[DepotPid];
-            GhostPlaybackLogic.LoopUnitSet units = Build(f);
-            GhostPlaybackLogic.LoopUnit unit = Assert.Single(units.UnitsByOwner.Values);
-            MissionRelaunchSchedule s = unit.RelaunchSchedule;
-
-            // The run: the recorded three laps and two more.
-            Assert.True(s.HasPhasingKnob);
-            Assert.True(s.TryGetLaunchUT(0, out double launch));
-            Assert.True(s.TryGetLaunchTiming(0, out LaunchTimingEntry t));
-            Assert.Equal(44519.10, launch, 2);
-            Assert.Equal(5L, t.KeptRevs);
-            Assert.Equal(2790.94, t.Inserts[0].LapSeconds, 2);
-            Assert.Equal(2.0 * t.Inserts[0].LapSeconds, GhostPlaybackLogic.TotalInsertLength(t.Inserts), 6);
-            Assert.Equal(5581.89, GhostPlaybackLogic.TotalInsertLength(t.Inserts), 2);
-            Assert.Equal(1420.25, unit.SpanStartUT, 2);
-            double lapsOver = t.Inserts[0].AtUT + t.Inserts[0].LapSeconds - unit.SpanStartUT + GhostPlaybackLogic.TotalInsertLength(t.Inserts);
-            Assert.Equal(19167.69, lapsOver, 2);
-            // The dock is one of the mission's own: no station approach hides what follows it.
-            Assert.Null(unit.StationApproach);
-            Assert.Contains(lines, l => l.Contains("no station approach: no Dock branch point with station pid=3620499050"));
-
-            // The jump: whole Depot orbits, landing past the added laps and before the first look.
-            double period = 2.0 * Math.PI * Math.Sqrt(
-                Math.Pow(depot.Elements.semiMajorAxis, 3.0) / StationMeetingPointTests.KerbinMu);
-            double jump = double.Parse(Regex.Match(spec, "deltaSeconds = \"([0-9.]+)\"").Groups[1].Value, CultureInfo.InvariantCulture);
-            Assert.Equal(8.0 * period, jump, 3);
-            List<double> looks = LaunchRelativeWarps(spec);
-            Assert.Equal(new[] { 21375.0, 21500.0, 21645.0, 21680.0 }, looks);
-            Assert.InRange(jump - RecordingStore.RewindToLaunchLeadTimeSeconds, lapsOver + 60.0, looks[0] - 60.0);
-
-            // The looks, and what each surface turns its body-fixed samples by.
             double drawn = 0.0;
             LoopTurnBack turnBack = default(LoopTurnBack);
             void Look(double rel, double stays, string recordingId, ReferenceFrame frame)
             {
                 double shift = SurfaceShift(f, units, unit, recordingId, launch + rel, launch, out drawn, out turnBack);
-                Assert.Equal(GhostPlaybackLogic.TotalInsertLength(t.Inserts), shift, 6);
-                Assert.Equal("5581.9", shift.ToString("F1", CultureInfo.InvariantCulture));
+                Assert.Equal(turnSeconds, shift, 6);
                 double from = drawn;
                 Assert.Contains(f.Committed[F.IndexOf(f, recordingId)].TrackSections, x => x.referenceFrame == frame
                     && x.startUT <= from && from + stays <= x.endUT);
             }
             // The ship alone, closing in; the look has 25 s before the burn's stretch ends.
             Look(looks[0], 25.0, Ship, ReferenceFrame.Absolute);
-            Assert.Equal(17213.36, drawn, 2);
+            Assert.InRange(drawn, 17213.0, 17214.0);
             // Beside its Depot, which is recorded against the ship and takes the ship's turn.
             Look(looks[1], 25.0, Ship, ReferenceFrame.Absolute);
             Look(looks[1], 25.0, Depot, ReferenceFrame.Relative);
@@ -153,14 +119,67 @@ namespace Parsek.Tests
             // Stored against the ship's first piece, the one its name was given at the launch.
             Assert.Equal(ShipLaunch, against.anchorRecordingId);
             Assert.Equal(f.Tree.Recordings[Ship].ChainId, f.Tree.Recordings[ShipLaunch].ChainId);
-            Assert.Equal(GhostPlaybackLogic.TotalInsertLength(t.Inserts), ParsekFlightGhostPositioner.RecordedAnchorTurnSeconds(turnBack,
-                new AnchorPose(
-                Vector3d.zero, Quaternion.identity, 0, ShipLaunch, ShipLaunch, "Kerbin")).Seconds, 6);
+            Assert.Equal(turnSeconds, ParsekFlightGhostPositioner.RecordedAnchorTurnSeconds(turnBack,
+                new AnchorPose(Vector3d.zero, Quaternion.identity, 0, ShipLaunch, ShipLaunch, "Kerbin")).Seconds, 6);
             // Docked, in flight and then at the Space Center.
             Look(looks[2], 25.0, Docked, ReferenceFrame.Absolute);
             Look(looks[3], 25.0, Docked, ReferenceFrame.Absolute);
             Assert.True(ParsekKSC.IsKscDrawEligible(f.Committed[F.IndexOf(f, Docked)]));
-            Assert.Equal(93.2, GhostPlaybackLogic.LoopTurnBackDegrees(GhostPlaybackLogic.TotalInsertLength(t.Inserts), KerbinDay), 1);
+        }
+
+        // catches: a surface that does not turn what was recorded over the ground by the laps a run
+        // added. A loop from the pad to its station adds none any more, so this is the one place its
+        // whole flight is checked with added laps; the launch windows are what a loop that cannot turn
+        // its launch keeps.
+        [Fact]
+        public void ARunThatAddsTwoLaps_TurnsEverySurfaceByThem()
+        {
+            StationLadder.GroundLaunchesTurnForTesting = false;
+            F.Loaded f = F.Load(Fixture, Tree);
+            GhostPlaybackLogic.LoopUnitSet units = Build(f);
+            GhostPlaybackLogic.LoopUnit unit = Assert.Single(units.UnitsByOwner.Values);
+            MissionRelaunchSchedule s = unit.RelaunchSchedule;
+            Assert.True(s.HasPhasingKnob);
+            Assert.True(s.TryGetLaunchUT(0, out double launch));
+            Assert.True(s.TryGetLaunchTiming(0, out LaunchTimingEntry t));
+            Assert.Equal(44519.10, launch, 2);
+            Assert.Equal(5L, t.KeptRevs);
+            Assert.Equal(2790.94, t.Inserts[0].LapSeconds, 2);
+            double added = GhostPlaybackLogic.TotalInsertLength(t.Inserts);
+            Assert.Equal(2.0 * t.Inserts[0].LapSeconds, added, 6);
+            Assert.Equal(93.2, GhostPlaybackLogic.LoopTurnBackDegrees(added, KerbinDay), 1);
+            AssertLooks(f, units, unit, launch, new[] { 21375.0, 21500.0, 21645.0, 21680.0 }, added);
+        }
+
+        // catches: a drive whose looks fall outside the stretches they are for, a jump that moves
+        // the Depot off the phase the launch is timed to, and pins that are not the fixture's.
+        [Fact]
+        public void LaneLsd13_TheLoopLeavesWhenTheDepotPasses_AndNothingOverTheGroundTurns()
+        {
+            string spec = SpecText();
+            F.Loaded f = F.Load(Fixture, Tree);
+            StationLiveOrbit depot = f.Source.Live[DepotPid];
+            GhostPlaybackLogic.LoopUnitSet units = Build(f);
+            GhostPlaybackLogic.LoopUnit unit = Assert.Single(units.UnitsByOwner.Values);
+            MissionRelaunchSchedule s = unit.RelaunchSchedule;
+            Assert.True(s.TurnsWithGround);
+            double launch = s.NextLaunchAfter(SaveUT());
+            Assert.Equal(37087.64, launch, 2);
+            Assert.Contains(string.Format(CultureInfo.InvariantCulture, "relaunchUt={0:F0}", Math.Floor(launch)), spec);
+            Assert.Equal(1420.25, unit.SpanStartUT, 2);
+            // The dock is one of the mission's own: no station approach hides what follows it.
+            Assert.Null(unit.StationApproach);
+            Assert.Contains(lines, l => l.Contains("no station approach: no Dock branch point with station pid=3620499050"));
+
+            // The jump: whole Depot orbits, landing before the first look.
+            double period = 2.0 * Math.PI * Math.Sqrt(
+                Math.Pow(depot.Elements.semiMajorAxis, 3.0) / StationMeetingPointTests.KerbinMu);
+            double jump = double.Parse(Regex.Match(spec, "deltaSeconds = \"([0-9.]+)\"").Groups[1].Value, CultureInfo.InvariantCulture);
+            Assert.Equal(6.0 * period, jump, 2);
+            List<double> looks = LaunchRelativeWarps(spec);
+            Assert.Equal(new[] { 15793.0, 15918.0, 16063.0, 16098.0 }, looks);
+            Assert.InRange(jump, 0.0, looks[0] - 60.0);
+            AssertLooks(f, units, unit, launch, looks, 0.0);
 
             // The jump keeps the launch, with the Depot up to 10 s ahead of or behind its phase.
             foreach (double off in new[] { -10.0, 0.0, 10.0 })
@@ -172,10 +191,7 @@ namespace Parsek.Tests
                 moved.Elements.meanAnomalyAtEpoch -= 2.0 * Math.PI * (jump + off) / period;
                 f.Source.Live[DepotPid] = moved;
                 MissionRelaunchSchedule again = Build(f).UnitsByOwner.Values.Single().RelaunchSchedule;
-                Assert.True(again.TryGetLaunchUT(0, out double sameLaunch));
-                Assert.True(again.TryGetLaunchTiming(0, out LaunchTimingEntry sameTiming));
-                Assert.Equal(launch, sameLaunch, 3);
-                Assert.Equal(GhostPlaybackLogic.TotalInsertLength(t.Inserts), GhostPlaybackLogic.TotalInsertLength(sameTiming.Inserts), 3);
+                Assert.InRange(again.NextLaunchAfter(SaveUT()), launch - 15.0, launch + 15.0);
             }
         }
     }

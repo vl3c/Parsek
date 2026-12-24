@@ -177,8 +177,8 @@ is flown after all, and a landing turns its way in; round one planet the limit i
 
 | | As flown (loops) | Ideal (routes) |
 |---|---|---|
-| **Today** | Waits for a day when the station is back at its recorded place. May add up to 10 laps in the parking orbit. | Launches whenever the station passes over the launch site, with the whole flight turned. No extra fuel. The old windows stay for a second station, a stop on the ground on the way, or a flight that leaves the body. |
-| **Decided** | Same as routes (12-23 21:04). Not built. | Launches whenever the station passes over the launch site, with the whole flight turned. No circling (12-23 17:13 and 17:31), confirmed on the simulator (12-23 19:17, and as example 1 at 19:59). Built. The flown path stays, also a wasteful one: the coast to the station is repeated as recorded (12-23 21:05). |
+| **Today** | Same as routes, also with a stop on the ground on the way (2026-12-24, no lane flown yet). A flight that also meets a second station or leaves the body waits for a day when the station is back at its recorded place, with up to 10 laps added in the parking orbit. | Launches whenever the station passes over the launch site, with the whole flight turned. No extra fuel. The old windows stay for a second station, a stop on the ground on the way, or a flight that leaves the body. |
+| **Decided** | Same as routes (12-23 21:04). Built. | Launches whenever the station passes over the launch site, with the whole flight turned. No circling (12-23 17:13 and 17:31), confirmed on the simulator (12-23 19:17, and as example 1 at 19:59). Built. The flown path stays, also a wasteful one: the coast to the station is repeated as recorded (12-23 21:05). |
 | **Open** | Same question. | A station whose orbit is tilted: how far the ship may be moved sideways. Today it is about 16 km for a low station (2% of the station's speed); not his ruling. |
 
 A flight from the ground to another place on the ground of the same body leaves at once and flies as

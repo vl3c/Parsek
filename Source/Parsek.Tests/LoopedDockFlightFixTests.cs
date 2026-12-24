@@ -44,6 +44,9 @@ namespace Parsek.Tests
             MissionPeriodicity.SuppressLogging = false;
             StationLockMemo.ResetForTesting();
             StationLoopCancel.ResetForTesting();
+            // These cells are about the launch windows and the laps the phasing knob adds, which a
+            // launch from the ground that turns onto the station's pass has no use for.
+            StationLadder.GroundLaunchesTurnForTesting = false;
             StationLaunchCommitment.ResetForTesting();
             VesselNameStore.ResetForTesting();
         }
@@ -51,6 +54,7 @@ namespace Parsek.Tests
         public void Dispose()
         {
             VesselNameStore.EnsureLaunchIdentityLinkRuleInstalled();
+            StationLadder.GroundLaunchesTurnForTesting = null;
             StationLaunchCommitment.ResetForTesting();
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = true;

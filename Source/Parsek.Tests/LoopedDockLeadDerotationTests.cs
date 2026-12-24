@@ -43,6 +43,9 @@ namespace Parsek.Tests
             MissionPeriodicity.SuppressLogging = false;
             StationLockMemo.ResetForTesting();
             StationLoopCancel.ResetForTesting();
+            // These cells are about the launch windows and the laps the phasing knob adds, which a
+            // launch from the ground that turns onto the station's pass has no use for.
+            StationLadder.GroundLaunchesTurnForTesting = false;
             StationLaunchCommitment.ResetForTesting();
             VesselNameStore.ResetForTesting();
         }
@@ -50,6 +53,7 @@ namespace Parsek.Tests
         public void Dispose()
         {
             VesselNameStore.EnsureLaunchIdentityLinkRuleInstalled();
+            StationLadder.GroundLaunchesTurnForTesting = null;
             StationLaunchCommitment.ResetForTesting();
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = true;
@@ -130,7 +134,7 @@ namespace Parsek.Tests
         // route of a foreign-anchored section applies, `absoluteShift` the one an Absolute
         // section's points apply (both the engine's stamped frame shift in production).
         private static Surface Drawn(Recording carrier, double positionUT, double liveUT,
-            double absoluteShift, double foreignShift, out Vector3d bf)
+            double absoluteShift, double foreignShift, double turnSeconds, out Vector3d bf)
         {
             bf = Vector3d.zero;
             int idx = TrajectoryMath.FindTrackSectionForUT(carrier.TrackSections, positionUT);
@@ -149,7 +153,7 @@ namespace Parsek.Tests
                         seg = s.checkpoints[0];
                     if (!TwoBodyOrbit.TryCreateFromSegmentStoredFrame(seg, Kerbin.GravParameter, out TwoBodyOrbit o))
                         return Surface.None;
-                    return InertialToBodyFixedAt(o.GetPositionAtUT(positionUT), liveUT, out bf)
+                    return InertialToBodyFixedAt(StationOverheadTests.TurnedBy(o.GetPositionAtUT(positionUT), turnSeconds), liveUT, out bf)
                         ? Surface.Conic : Surface.None;
                 }
                 case ReferenceFrame.Absolute:
@@ -197,8 +201,11 @@ namespace Parsek.Tests
             TwoBodyOrbit station, double launch, bool derotateForeign, double step)
         {
             LoopStationApproachPlan plan = unit.StationApproach;
-            Assert.True(unit.RelaunchSchedule.TryGetLaunchTiming(0, out LaunchTimingEntry timing));
-            double ext = GhostPlaybackLogic.TotalInsertLength(timing.Inserts);
+            // A turned launch adds no lap, and its recorded orbits turn with the ground.
+            bool turned = unit.RelaunchSchedule.TurnsWithGround;
+            Assert.Equal(!turned, unit.RelaunchSchedule.TryGetLaunchTiming(0, out LaunchTimingEntry timing));
+            double ext = turned ? 0.0 : GhostPlaybackLogic.TotalInsertLength(timing.Inserts);
+            double turnSeconds = turned ? launch - unit.SpanStartUT : 0.0;
             double spanStart = unit.SpanStartUT;
             double Rel(double recorded) => recorded - spanStart + ext;
             double from = Rel(plan.RampStartUT) - 2.0;
@@ -233,7 +240,7 @@ namespace Parsek.Tests
                     break;
                 double shift = frame.BodyFixedShiftSeconds;
                 Surface surface = Drawn(carrier, frame.PositionUT, live, shift,
-                    derotateForeign ? shift : 0.0, out Vector3d ghost);
+                    derotateForeign ? shift : 0.0, turnSeconds, out Vector3d ghost);
                 Assert.True(surface != Surface.None,
                     "no surface at positionUT " + frame.PositionUT.ToString("R", CultureInfo.InvariantCulture));
                 Assert.True(InertialToBodyFixedAt(station.GetPositionAtUT(live), live, out Vector3d st));
@@ -349,6 +356,32 @@ namespace Parsek.Tests
             Assert.True(fixedWalk.HandOverStartDistance < 3000.0, Describe("derotated", fixedWalk));
             Assert.True(fixedWalk.MaxHandOverShadowDistance < 3000.0, Describe("derotated", fixedWalk));
             Assert.True(fixedWalk.MaxSeamJump < 20.0, Describe("derotated", fixedWalk));
+        }
+
+        // The same flight as the game flies it, turned onto the station's pass: nothing recorded over
+        // the ground turns, the lead closes on the live station from the turned orbits, and the
+        // hand-over takes up what the station's own orbit leaves (it is 15 km higher at one end).
+        [Fact]
+        public void Lsd1_TurnedLaunch_LeadsToTheLiveStation()
+        {
+            StationLadder.GroundLaunchesTurnForTesting = null;
+            L.LoadedFixture f = L.Load("bdock-relative-recorded", Lsd1Tree);
+            Assert.True(f != null, "the committed bdock-relative-recorded fixture is missing");
+            GhostPlaybackLogic.LoopUnit unit = BuildUnit(f);
+            Assert.True(unit.RelaunchSchedule.TurnsWithGround);
+            double launch = unit.RelaunchSchedule.NextLaunchAfter(f.SaveUT);
+            Recording carrier = f.Committed.First(r => r.RecordingId == unit.StationApproach.CarrierRecordingId);
+            Assert.True(TwoBodyOrbit.TryCreateFromSegmentStoredFrame(
+                f.Source.Live[PiecePid].Elements, Kerbin.GravParameter, out TwoBodyOrbit station));
+            LeadWalk w = Walk(f, unit, carrier, station, launch, derotateForeign: true, step: 0.2);
+            output.WriteLine("launch=" + launch.ToString("F2", CultureInfo.InvariantCulture) + " shift="
+                + w.ForeignShiftSeconds.ToString("F2", CultureInfo.InvariantCulture) + " leadStart=" + Km(w.LeadStartDistance)
+                + " lateMax=" + Km(w.MaxLateLeadDistance) + " leadEnd=" + Km(w.LeadEndDistance) + " handOverStart="
+                + Km(w.HandOverStartDistance) + " handOverMax=" + Km(w.MaxHandOverShadowDistance) + " seamJump=" + Km(w.SeamJumpAtHandOver));
+            Assert.InRange(w.ForeignShiftSeconds, -25.0, 25.0);
+            Assert.True(w.LeadStartDistance > w.LeadEndDistance);
+            Assert.InRange(w.MaxHandOverShadowDistance, 0.0, 20000.0);
+            Assert.InRange(w.MaxSeamJump, 0.0, 100.0);
         }
 
         private static MockTrajectory ForeignTrajectory()

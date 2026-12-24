@@ -338,7 +338,7 @@ namespace Parsek.Tests
             return orbit.GetPositionAtUT(ut);
         }
 
-        private static Vector3d TurnedBy(Vector3d v, double seconds)
+        internal static Vector3d TurnedBy(Vector3d v, double seconds)
         {
             double a = Tau * seconds / KerbinTurnSeconds;
             return new Vector3d(v.x * Math.Cos(a) - v.y * Math.Sin(a), v.x * Math.Sin(a) + v.y * Math.Cos(a), v.z);

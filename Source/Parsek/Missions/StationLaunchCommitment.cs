@@ -20,6 +20,7 @@ namespace Parsek
         private sealed class Entry
         {
             public double MinSpacingSeconds;
+            public double RecordedStartUT;
             public List<StationCommittedLaunch> Launches;
         }
 
@@ -29,11 +30,16 @@ namespace Parsek
         /// <summary>The mission's committed launches (null when none), when they were resolved
         /// under the same relaunch spacing: a changed spacing (the player's loop period, or a
         /// changed span) re-derives the schedule, since every launch after the first was spaced
-        /// by it. The list is the last published schedule's own, read-only here.</summary>
-        internal static IReadOnlyList<StationCommittedLaunch> For(string missionId, double minSpacingSeconds)
+        /// by it. A loop's chain also names its <paramref name="recordedStartUT"/>: trimmed to another
+        /// start it is another flight, and an old launch would leave the wrong place. The list is the last
+        /// published schedule's own, read-only here.</summary>
+        internal static IReadOnlyList<StationCommittedLaunch> For(
+            string missionId, double minSpacingSeconds, double recordedStartUT = double.NaN)
         {
             if (string.IsNullOrEmpty(missionId)
                 || !byMission.TryGetValue(missionId, out Entry entry))
+                return null;
+            if (!entry.RecordedStartUT.Equals(recordedStartUT))
                 return null;
             if (!entry.MinSpacingSeconds.Equals(minSpacingSeconds))
             {
@@ -56,13 +62,15 @@ namespace Parsek
         /// next build replaces it. A lone station schedule's list is its build prefix: its later
         /// launches follow from the prefix's last one by the spacing alone.</summary>
         internal static void Publish(
-            string missionId, double minSpacingSeconds, List<StationCommittedLaunch> resolvedLaunches)
+            string missionId, double minSpacingSeconds, List<StationCommittedLaunch> resolvedLaunches,
+            double recordedStartUT = double.NaN)
         {
             if (string.IsNullOrEmpty(missionId) || resolvedLaunches == null)
                 return;
             byMission[missionId] = new Entry
             {
                 MinSpacingSeconds = minSpacingSeconds,
+                RecordedStartUT = recordedStartUT,
                 Launches = resolvedLaunches,
             };
         }

@@ -91,10 +91,18 @@ namespace Parsek
             return true;
         }
 
+        /// <summary>What a build may take for now: a route's own clock, or when the destination was read
+        /// for a launch chain that is handed none. NaN when neither is known. It decides only which
+        /// launches have left already and are kept as they flew, never a new one's time.</summary>
+        private static double BuildClockUT(in LaunchPlanRequest request)
+            => !request.Settings.CountsFromItsAnchor ? request.Mission.RouteLadderBuildUT
+                : request.StationLock.ReadUT > 0.0 ? request.StationLock.ReadUT : double.NaN;
+
         /// <summary>
-        /// Times the unit of a supply route from the ground to one station by the station's passes
+        /// Times a flight from the ground to one station by the station's passes
         /// (<see cref="ReadStationOverhead"/>), its chain counted from the route's base like a
-        /// station ladder's. A refusal (one rate-limited line names why) leaves the route its windows.
+        /// station ladder's, or from a loop's own switch-on (<see cref="LaunchSettings.CountsFromItsAnchor"/>).
+        /// A refusal (one rate-limited line names why) leaves the flight its windows.
         /// </summary>
         internal static string TimeByStationOverhead(in LaunchPlanRequest request, LaunchPlan launch)
         {
@@ -105,7 +113,8 @@ namespace Parsek
             ConstraintExtraction extraction = request.Extraction;
             double cadence = request.CadenceSeconds, span = request.Span;
             string refusal, reason;
-            if (mission.RouteLadderBaseDeferred)
+            bool fromAnchor = request.Settings.CountsFromItsAnchor;
+            if (!fromAnchor && mission.RouteLadderBaseDeferred)
             {
                 refusal = LaunchRefusals.BaseDeferred;
                 reason = "base deferred (no usable UT for the route's cursors yet)";
@@ -117,15 +126,16 @@ namespace Parsek
                     request.Bodies as IStationGeometrySource, out PhaseConstraint station, out refusal, out reason);
                 if (overhead != null)
                 {
-                    IReadOnlyList<StationCommittedLaunch> pins = StationLaunchCommitment.For(mission.Id, cadence);
-                    if (pins == null && mission.RouteLadderNextSet)
+                    double startUT = fromAnchor ? extraction.UT0 : double.NaN, buildUT = BuildClockUT(request);
+                    IReadOnlyList<StationCommittedLaunch> pins = StationLaunchCommitment.For(mission.Id, cadence, startUT);
+                    if (pins == null && !fromAnchor && mission.RouteLadderNextSet)
                         pins = new[] { mission.RouteLadderNext };
                     if (StationLadder.TryBuildOverheadSchedule(
                             station, overhead, extraction.UT0, request.ReferenceUT, out MissionRelaunchSchedule sched, cadence,
-                            pins, mission.RouteLadderBase, mission.Id, mission.RouteLadderBuildUT))
+                            pins, fromAnchor ? default : mission.RouteLadderBase, mission.Id, buildUT, fromAnchor))
                     {
-                        if (!double.IsNaN(mission.RouteLadderBuildUT))
-                            StationLaunchCommitment.Publish(mission.Id, cadence, sched.ResolvedStationLaunches);
+                        if (!double.IsNaN(buildUT))
+                            StationLaunchCommitment.Publish(mission.Id, cadence, sched.ResolvedStationLaunches, startUT);
                         launch.PhaseLocked = true;
                         launch.RelaunchSchedule = sched;
                         launch.PhaseAnchorUT = sched.IsPendingNoLaunch ? sched.NoLaunchScannedUntilUT : sched.FirstLaunchUT;
@@ -147,7 +157,8 @@ namespace Parsek
                     reason = "the schedule did not build";
                 }
             }
-            if (!SuppressLogging)
+            // Most loops are no such flight: the launch plan's own line says so.
+            if (!SuppressLogging && !(fromAnchor && refusal == LaunchRefusals.NotGroundToOneStation))
                 ParsekLog.VerboseRateLimited("Mission", "station-overhead-skip|" + mission.Id,
                     $"MissionLoopUnit: mission='{mission.Name}' tree={tree?.Id ?? "?"} keeps its launch windows: {reason}", 10.0);
             return refusal;

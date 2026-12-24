@@ -255,6 +255,8 @@ Not released yet.
 
 ### Missions and Re-Fly
 
+- **A looped mission from the ground to a station leaves when the station passes over the pad,**
+  like a supply route, and no longer waits for days. (LOOPS-FOLLOW-STATIONS)
 - **The Mission Profile counts a burn that runs across two recorded parts of a flight** as one burn.
   (GAP3-1)
 - **Long missions now count years and days** (`T+2y 371d 1:51:18`) in the Mission Log, the

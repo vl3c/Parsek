@@ -336,21 +336,23 @@ namespace Parsek.Tests
             Assert.Equal(new[] { first, second, third }, all.Select(l => Math.Round(l.LaunchUT, 2)));
         }
 
-        // Lane LSD-13's loop, from the pad to its Depot, with the one setting that turns a launch from
-        // the ground: it leaves on the first pass after its anchor and then on every one its run has
-        // time for, flown as recorded. Today it leaves at 44519.10 with two laps added, and stands still for
-        // forty days after its third launch.
+        private static Mission PadLoop(F.Loaded f) => new Mission("m", f.Tree.Id, "Kerbal X #2")
+        {
+            LoopPlayback = true, LoopTimeUnit = LoopTimeUnit.Sec, LoopIntervalSeconds = 10.0, LoopAnchorUT = 36141.11,
+        };
+
+        private static GhostPlaybackLogic.LoopUnit UnitOf(F.Loaded f, Mission mission) => Assert.Single(MissionLoopUnitBuilder.Build(
+            new List<Mission> { mission }, new[] { f.Tree }, f.Committed, 30.0, f.Source).UnitsByOwner.Values);
+
+        private static F.Loaded PadFlight() => F.Load("depot-route-recorded", "c9ef80ee91b34de2b3717a4fb8bd1226");
+
+        // The loop of lane LSD-13, from the pad to its Depot: it leaves on the first pass after its
+        // anchor and then on every one its run has time for, flown as recorded.
         [Fact]
         public void ALoopFromThePad_LeavesOnEveryPassItHasTimeFor()
         {
-            F.Loaded f = F.Load("depot-route-recorded", "c9ef80ee91b34de2b3717a4fb8bd1226");
-            var mission = new Mission("m", f.Tree.Id, "Kerbal X #2")
-            {
-                LoopPlayback = true, LoopTimeUnit = LoopTimeUnit.Sec, LoopIntervalSeconds = 10.0, LoopAnchorUT = 36141.11,
-                RouteLaunchesFromGround = true,
-            };
-            GhostPlaybackLogic.LoopUnit unit = Assert.Single(MissionLoopUnitBuilder.Build(
-                new List<Mission> { mission }, new[] { f.Tree }, f.Committed, 30.0, f.Source).UnitsByOwner.Values);
+            F.Loaded f = PadFlight();
+            GhostPlaybackLogic.LoopUnit unit = UnitOf(f, PadLoop(f));
             MissionRelaunchSchedule s = unit.RelaunchSchedule;
             Assert.True(s.TurnsWithGround);
             double at = 0.0;
@@ -361,6 +363,38 @@ namespace Parsek.Tests
                 Assert.True(s.TryResolveActiveLaunch(at + 1.0, out _, out long cycle));
                 Assert.Equal(0.0, s.LadderExtraSeconds(cycle));
             }
+        }
+
+        // A run that has left is kept as it left when the station's next reading would not have launched
+        // it, and nothing is kept for a loop trimmed to another start: that is another flight.
+        [Fact]
+        public void ARunFromThePad_StaysOnItsLaunch_UnlessTheLoopStartsElsewhere()
+        {
+            F.Loaded f = PadFlight();
+            Mission mission = PadLoop(f);
+            double[] Read(double now, double phaseShift)
+            {
+                F.Loaded g = PadFlight();
+                foreach (uint pid in g.Source.Live.Keys.ToList())
+                {
+                    StationLiveOrbit o = g.Source.Live[pid];
+                    o.ReadUT = now;
+                    o.Elements.meanAnomalyAtEpoch += phaseShift;
+                    g.Source.Live[pid] = o;
+                }
+                LaunchTimings t = UnitOf(g, mission).Launches;
+                t.TryGetActive(now, out long n);
+                return new[] { t.LaunchUT(n), t.NextLaunchUT(now) };
+            }
+            double[] first = Read(38000.0, 0.0), moved = Read(39000.0, 0.2);
+            Assert.InRange(first[0], 37086.0, 37089.0);
+            Assert.Equal(first[0], moved[0]);
+            Assert.NotInRange(moved[1] - first[1], -1.0, 1.0);
+
+            StationLaunchCommitment.Publish("m", 100.0, new List<StationCommittedLaunch>(), 1420.25);
+            Assert.NotNull(StationLaunchCommitment.For("m", 100.0, 1420.25));
+            Assert.Null(StationLaunchCommitment.For("m", 100.0, 1500.0));
+            Assert.Null(StationLaunchCommitment.For("m", 100.0));
         }
 
         // catches: a chain that depends on when it was built or on what it was asked before: a save

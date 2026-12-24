@@ -22,6 +22,15 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## LOOPS-FOLLOW-STATIONS: looped missions leave when their stations are where the flight needs them [FILED 2026-12-24, plan-one-launch-planner.md step 2b; mission loops, high; PARTLY BUILT, no lane flown]
+
+- Rules: `docs/dev/route-and-loop-rules.md`, `ground-to-station`, `station-to-station`, `next-station`. One named setting holds all of it, `LaunchSettings.LoopsFollowStations`.
+- BUILT, ground to a station: a loop is timed by `MissionLoopUnitBuilder.TimeByStationOverhead` like a route, its launches counted from its own switch-on. LSD-13's loop leaves at 37087.64 (was 44519.10 with two laps added), LSD-1's at 9203.52 (was 86587.75), LSD-2's at 20220.17 (was 65039.35). No loop of a committed fixture adds a lap any more.
+- Known limit: the flight arrives where the ground is right, so a station whose orbit is stretched stands up to its own height difference away from the recorded dock (LSD-2: up to 15 km). A recorded station-relative approach takes it up in the hand-over; a timing-only one does not.
+- Owed: flights of LSD-1, LSD-2 and LSD-13 with their new numbers.
+
+---
+
 ## COLLECT-LOGS-IGNORES-THE-RUN-COPY: after a flight that does not pass, the harness collects from the dev KSP install instead of the flown one [FILED 2026-12-23 from MRW-14 `2026-12-23_1659`; test harness, low; OPEN]
 
 `run.py` hands `scripts/collect-logs.py --ksp-dir` a private copy of the run's logs and save. `find_ksp_dir` takes a folder only when it holds `KSP_x64_Data/Managed/Assembly-CSharp.dll`, which that copy does not, so it goes on to the dev install: `ERROR: Save directory not found` when the dev install has no save of that name, and the wrong logs with no error when it has one. `run.py` logs only the exit code. The run's own KSP.log and save are still kept under `harness/results/` and in the results archive. Fix: a folder given with `--ksp-dir` is used as it is, and an absent one is an error.
@@ -50,7 +59,7 @@ When referencing prior item numbers from source comments or plans, consult the r
 - What happens: the launch is timed to the pad, the dock to the station with laps added or left out of the parking orbit (`PhasingKnobInput`). Everything recorded against the ground after those laps is turned with them (`ComputeScheduledBodyFixedShiftSeconds`), a landing included, and `MissionPeriodicity.ExtractConstraints` makes one Rotation constraint per body, from its earliest ground part, so nothing asks for the landing place.
 - Size: the added time over the planet's day. On lane LSD-13's run (5,582 s, two laps) 93 degrees of Kerbin; that recording does not land.
 - Owner ruling 2026-12-23 17:10Z: the start and the end of a flight on the ground stay exact in every replay.
-- Fix: a round station over the equator needs no added laps once a loop is launched when the station passes over the pad, path turned (the routes' rule; for loops open, `docs/dev/route-and-loop-rules.md`): pad, station and landing turn together. For any other station: a wait after the dock, docked or in the last orbit, that brings the landing place back (plan-one-wait-schedule.md, `WaitPlanSolver`).
+- Fix: a round station over the equator needs no added laps once a loop is launched when the station passes over the pad, path turned (the routes' rule; built for loops too 2026-12-24, LOOPS-FOLLOW-STATIONS): pad, station and landing turn together. For any other station: a wait after the dock, docked or in the last orbit, that brings the landing place back (plan-one-wait-schedule.md, `WaitPlanSolver`).
 - Wanted: a recorded flight of the shape (launch, dock, undock, land at home) and its loop.
 
 ---

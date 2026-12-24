@@ -8,17 +8,29 @@ namespace Parsek
     /// </summary>
     internal readonly struct LaunchSettings
     {
-        private LaunchSettings(Mission mission)
+        private LaunchSettings(Mission mission, bool loopsFollowStations)
         {
             bool route = StationLoopCancel.IsRouteBackingMissionId(mission.Id);
+            CountsFromItsAnchor = !route;
+            LoopsFollowStations = loopsFollowStations;
             UsesTripStations = TripTiming.UsesTripStations(mission);
             MayCircle = route;
             OneShipAtATime = mission.IsRouteOwned;
-            TurnsGroundLaunch = StationLadder.GroundLaunchesTurn && mission.RouteLaunchesFromGround;
+            TurnsGroundLaunch = StationLadder.GroundLaunchesTurn
+                && (route ? mission.RouteLaunchesFromGround : loopsFollowStations);
             TimesLoneStation = !route;
             LeavesWithItsMoon = !route;
             FliesTrueWindows = mission.LoopFliesTrueWindows;
         }
+
+        /// <summary>A looped mission leaves its real start station when the next one lines up, and turns
+        /// a launch from the ground to a passing station (docs/dev/route-and-loop-rules.md, 2 to 4).
+        /// Off, a loop is timed as before 1.0.6. No route reads it.</summary>
+        internal readonly bool LoopsFollowStations;
+
+        /// <summary>The launches are numbered from the mission's own switch-on. Off, they count from the
+        /// base its owner saves (<see cref="Mission.RouteLadderBase"/>).</summary>
+        internal readonly bool CountsFromItsAnchor;
 
         /// <summary>The stations of the mission's trip time its launches.</summary>
         internal readonly bool UsesTripStations;
@@ -44,8 +56,9 @@ namespace Parsek
         /// of the launch planet.</summary>
         internal readonly bool FliesTrueWindows;
 
-        /// <summary>The settings of <paramref name="mission"/>; all off for null. Pure.</summary>
-        internal static LaunchSettings For(Mission mission)
-            => mission == null ? default : new LaunchSettings(mission);
+        /// <summary>The settings of <paramref name="mission"/>; all off for null.
+        /// <paramref name="loopsFollowStations"/> is <see cref="LoopsFollowStations"/>. Pure.</summary>
+        internal static LaunchSettings For(Mission mission, bool loopsFollowStations = true)
+            => mission == null ? default : new LaunchSettings(mission, loopsFollowStations);
     }
 }

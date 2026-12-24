@@ -39,6 +39,9 @@ namespace Parsek.Tests
             MissionPeriodicity.SuppressLogging = false;
             StationLockMemo.ResetForTesting();
             StationLoopCancel.ResetForTesting();
+            // These cells are about the launch windows and the laps the phasing knob adds, which a
+            // launch from the ground that turns onto the station's pass has no use for.
+            StationLadder.GroundLaunchesTurnForTesting = false;
             StationLaunchCommitment.ResetForTesting();
             VesselNameStore.ResetForTesting();
         }
@@ -46,6 +49,7 @@ namespace Parsek.Tests
         public void Dispose()
         {
             VesselNameStore.EnsureLaunchIdentityLinkRuleInstalled();
+            StationLadder.GroundLaunchesTurnForTesting = null;
             StationLaunchCommitment.ResetForTesting();
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = true;
@@ -336,5 +340,41 @@ namespace Parsek.Tests
             double atMeeting = StationPhaseAgainstGhost(plan.MeetingUT, launch + Rel(plan.MeetingUT) - leftover);
             Assert.True(Math.Abs(atMeeting) < 0.5, "station phase at the meeting " + atMeeting.ToString("R"));
         }
+
+        // Lanes LSD-1 and LSD-2 as the game flies them: the first launch is the station's first pass
+        // after the save that the ship can meet, no lap is added, and the lanes' warps fall where
+        // their headers say. The seconds are the launch's own (its UT follows the live station).
+        [Theory]
+        [InlineData("bdock-relative-recorded", Lsd1Tree, 9203.52, "LSD-1-looped-dock-live-station.toml")]
+        [InlineData("bdock-recorded", Lsd2Tree, 20220.17, "LSD-2-looped-dock-timing-only.toml")]
+        public void TheLanesFlyTheTurnedLaunch(string leaf, string treeId, double launchUT, string spec)
+        {
+            StationLadder.GroundLaunchesTurnForTesting = null;
+            L.LoadedFixture f = L.Load(leaf, treeId);
+            Assert.True(f != null, "the committed fixture " + leaf + " must be found");
+            GhostPlaybackLogic.LoopUnit unit = BuildUnit(f, treeId);
+            MissionRelaunchSchedule s = unit.RelaunchSchedule;
+            Assert.True(s.TurnsWithGround);
+            double launch = s.NextLaunchAfter(f.SaveUT);
+            unit.Launches.TryGetActive(launch, out long n);
+            s.TryGetStationLeftoverSeconds(n, out double leftover);
+            LoopStationApproachPlan plan = unit.StationApproach;
+            double Rel(double recorded) => recorded - unit.SpanStartUT;
+            output.WriteLine(string.Format(CultureInfo.InvariantCulture,
+                "{0} launch={1:F2} next={2:F2} leftover={3:F2} mode={4} ramp={5:F2} meeting={6:F2} handOverEnd={7:F2} dock={8:F2} end={9:F2}",
+                spec, launch, s.NextLaunchAfter(launch), leftover, plan.Mode, Rel(plan.RampStartUT), Rel(plan.MeetingUT),
+                Rel(plan.HandOverEndUT), Rel(plan.DockUT), Rel(unit.SpanEndUT)));
+            Assert.Equal(launchUT, launch, 2);
+            Assert.False(s.TryGetLaunchTiming(n, out LaunchTimingEntry t) && GhostPlaybackLogic.TotalInsertLength(t.Inserts) > 0.0);
+
+            List<double> warps = Regex.Matches(SpecText(spec), "^\\s*\\{ cmd = \"WarpToUT\", args = \\{ ut = \"\\$\\{slp\\.relaunchUt\\+([0-9.]+)\\}\"",
+                RegexOptions.Multiline).Cast<Match>().Select(m => double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture)).ToList();
+            double first = plan.Mode == StationApproachMode.LiveApproach ? plan.MeetingUT : plan.DockUT;
+            Assert.InRange(Rel(first) - Math.Abs(leftover) - warps[warps.Count - 2], 5.0, 60.0);
+            Assert.InRange(warps[warps.Count - 1] - Rel(unit.SpanEndUT), 5.0, 20.0);
+        }
+
+        private static string SpecText(string spec) => System.IO.File.ReadAllText(System.IO.Path.GetFullPath(
+            System.IO.Path.Combine(FixtureCorpus.HarnessSavesRoot(), "..", "..", "scenarios", spec)));
     }
 }

@@ -55,6 +55,9 @@ namespace Parsek
         public StationOrbitMatchResult Match;
         /// <summary>True when the read ran (the match numbers are meaningful).</summary>
         public bool LiveRead;
+        /// <summary>When the live station was read, 0 when that is not known: the clock of a build that
+        /// is handed none.</summary>
+        public double ReadUT;
         /// <summary>True when the locked constraint was added from the Dock branch point (the
         /// extraction emitted none), or, in route focus (<see cref="RouteFocus"/>), when the
         /// lock met the destination at its dock rather than on an approach run.</summary>
@@ -228,6 +231,7 @@ namespace Parsek
             StationLiveOrbit live = source.ReadStationOrbit(candidate.StationPid, candidate.StationGuid);
             StationOrbitMatchResult match = StationOrbitMatch.Classify(meeting, candidate.StationGuid, live);
             result.LiveRead = true;
+            result.ReadUT = live.ReadUT;
             result.Match = match;
             result.StationName = live.Found ? live.VesselName : null;
             if (match.Class != StationOrbitClass.Match)
