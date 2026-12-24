@@ -69,12 +69,16 @@ function oldGround({ day, due, fits, lap = 0, lo = 0, hi = 0 }) {
 // set on a whole day of the launch planet; the next ones follow at the true windows. The pad has to stand to the turned path as
 // in the flight, so the ship leaves up to a day before W and waits far out from its planet.
 // turn: the path can be turned at the start (a ground start straight to the other planet, on a planet whose day is at most 100,000 s).
+// slow: such a start on a planet with a longer day (Moho) leaves at the hour that suits it best, up to 0.3 of that day beside W, and
+// waits nowhere. The hour is the game's own choice, so W stands for it here.
 // Any other start, and a flight with no room for that day in its window, keeps windows rounded to whole days, which drift; but
 // none that flies only every second window or fewer. lands: a landing that has no room for its wait there does that.
 // year: the launch planet's, target: the day of the planet it goes to, first: when the first launch may be.
-function oldPlanet({ syn, span, due, first = due, day = 0, year = Infinity, turn, target = 0, lands }) {
-  let k = Math.max(1, Math.ceil(span / syn - 1e-9)),
-    exact = k > 1 || (turn && span + day + target <= syn);
+function oldPlanet({ syn, span, due, first = due, day = 0, year = Infinity, turn, slow, target = 0, lands }) {
+  const spread = slow ? 0.6 * day : 0;
+  if (slow) day = 0;
+  let k = Math.max(1, Math.ceil((span + spread + (slow ? target : 0)) / syn - 1e-9)),
+    exact = slow || k > 1 || (turn && span + day + target <= syn);
   const need = span + target + (exact ? day : 0);
   if (lands && need > k * syn) {
     const m = [2, 3, 4].find((m) => m > k && span + target + day <= m * syn);
@@ -129,6 +133,7 @@ function planetTrip(R) {
     day,
     year: k1 ? O[k1].T : Infinity,
     turn: F === l0 && l0.X.g && l0.X.b == k1 && day <= 1e5,
+    slow: F === l0 && l0.X.g && l0.X.b == k1 && day > 1e5,
     // no wait there, no room for one
     target: k2 && !oldTurnsIn(F) ? rot(k2) : 0,
     lands: !!k2 && !oldTurnsIn(F) && !locked(k2) && R.P.every((p) => !up(p.b).includes(k2) || (p.g && p.b == k2)),
@@ -428,7 +433,7 @@ function runsOld(R, N = 12) {
         const u = near(r.L - l.s0, X.o.T);
         // a turned start: the pad stands to the turned path as in the flight
         r.miss0 =
-          !(sun && sun.turn) && (Math.abs(u) / X.o.T) * 360 > 3.01 && l.kind != "hop"
+          !(sun && (sun.turn || sun.slow)) && (Math.abs(u) / X.o.T) * 360 > 3.01 && l.kind != "hop"
             ? ((Math.abs(u) * TAU) / X.o.T) * (X.g ? O[X.b].R : X.o.r)
             : 0;
       }
@@ -560,7 +565,9 @@ function today(R, l, i, text) {
             ? ` The windows are rounded to whole days of ${the(l.c.k1)}, so they drift.`
             : p && p.turn
               ? ` The ship leaves up to one day of ${the(l.c.k1)} early and waits far out from there for the window.`
-              : "";
+              : p && p.slow
+                ? ` The ship leaves at the hour its ground points it the right way, up to 0.3 of a day of ${the(l.c.k1)} beside the window, with no wait.`
+                : "";
       return (l.X.g || l.c.m1 || R.P.some((p) => p.o == l.X.o && fits(p)) ? text : text + " The station it leaves is not timed.") + days;
     }
     return fits(l.Y) ? `The launch also waits until ${l.Y.g ? "this ground" : "this station"} is back at its recorded place.` : none;

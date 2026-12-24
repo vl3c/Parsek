@@ -12,6 +12,9 @@ namespace Parsek
     /// </summary>
     internal sealed class WatchMountedCamera
     {
+        /// <summary>The <see cref="ModuleIndex"/> of a cabin view, which belongs to no module.</summary>
+        internal const int CabinModuleIndex = -1;
+
         /// <summary>The part's persistentId in the snapshot the ghost was built from.</summary>
         internal uint PartPid;
         /// <summary>The camera module's place among the part's modules (one part can carry two).</summary>
@@ -29,10 +32,15 @@ namespace Parsek
         internal Vector3 Up = Vector3.up;
         internal float FovMin = 60f;
         internal float FovMax = 60f;
+        /// <summary>The lens the view opens with; 0 is <see cref="FovMax"/>.</summary>
+        internal float FovStart;
         internal float ZoomStep = 1.25f;
         internal float NearClip = 0.1f;
         /// <summary>The picture filter the camera's mod draws over its view; 0 is none.</summary>
         internal int Filter;
+        /// <summary>The cabin this view looks out of, or null for a camera on the hull. A cabin's
+        /// pose, lens and picture come from <see cref="WatchCabinView"/>.</summary>
+        internal GhostCabinSpec Cabin;
 
         internal bool SameCameraAs(WatchMountedCamera other)
         {
