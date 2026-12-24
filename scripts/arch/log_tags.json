@@ -4246,9 +4246,9 @@
     "WARN": 452
    },
    "modules": {
-    "TestCommands": 1168
+    "TestCommands": 1167
    },
-   "sites": 1168
+   "sites": 1167
   },
   "TestHelper": {
    "helperSites": 1,
@@ -4582,7 +4582,7 @@
  "totals": {
   "forwarders": 81,
   "nonLiteralSites": 237,
-  "sites": 13444,
+  "sites": 13442,
   "tags": 390
  }
 }

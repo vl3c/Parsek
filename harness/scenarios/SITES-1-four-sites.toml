@@ -15,6 +15,8 @@ tier = "operator"
 #   a launch    From the VAB to the pad, and a recovery "At LaunchPad" for the full value: only the
 #               working space center's own pad carries that name, so this is the player's pad.
 #   a revert    At site 1: a load inside a race save moves nothing.
+#   the comparison  `expectSite=` / `tolerance=` (T-46) finds the same without a window written by hand:
+#               every compared fact within 3 m of the site table's row.
 #   the way back  Stock Kerbin stands at each main menu between two saves.
 #
 # THE VALUES. Each window is the stock value of this lane's site 0 turned to the site's longitude and raised
@@ -67,50 +69,50 @@ steps = [
   { cmd = "RaceSetup", args = { action = "create", race = "Four Sites", name = "Ana", folder = "${raceShared}", mode = "CAREER", preset = "Normal", as = "fresh-career-a" }, expect = "OK", budget = 300 },
   { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
-  { cmd = "ListHandles", args = { kind = "sites" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "sites", expectSite = "0", tolerance = "3" }, expect = "OK" },
   { cmd = "GoToEditor", args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
   { cmd = "LaunchFromEditor", label = "pa", expect = "OK", budget = 180 },
-  { cmd = "ListHandles", args = { kind = "sites" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "sites", expectSite = "0", tolerance = "3" }, expect = "OK" },
   { cmd = "Recover", args = { pid = "${pa.pid}" }, expect = "OK", budget = 120 },
-  { cmd = "ListHandles", args = { kind = "sites" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "sites", expectSite = "0", tolerance = "3" }, expect = "OK" },
   { cmd = "MissionMark", args = { label = "sites1-a" }, expect = "OK" },
 
   # ---- Bob: site 1 ----
   { cmd = "RaceSetup", args = { action = "join", folder = "${raceShared}", name = "Bob", as = "fresh-career-b" }, expect = "OK", budget = 300 },
   { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
-  { cmd = "ListHandles", args = { kind = "sites" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "sites", expectSite = "1", tolerance = "3" }, expect = "OK" },
   { cmd = "GoToEditor", args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
   { cmd = "LaunchFromEditor", label = "pb", expect = "OK", budget = 180 },
   { cmd = "MissionMark", args = { label = "sites1-revert" }, expect = "OK" },
   { cmd = "RevertToLaunch", label = "rv", expect = "OK", budget = 180 },
-  { cmd = "ListHandles", args = { kind = "sites" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "sites", expectSite = "1", tolerance = "3" }, expect = "OK" },
   { cmd = "Recover", args = { pid = "${rv.activePid}" }, expect = "OK", budget = 120 },
-  { cmd = "ListHandles", args = { kind = "sites" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "sites", expectSite = "1", tolerance = "3" }, expect = "OK" },
   { cmd = "MissionMark", args = { label = "sites1-b" }, expect = "OK" },
 
   # ---- Cleo: site 2 ----
   { cmd = "RaceSetup", args = { action = "join", folder = "${raceShared}", name = "Cleo", as = "fresh-career-c" }, expect = "OK", budget = 300 },
   { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
-  { cmd = "ListHandles", args = { kind = "sites" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "sites", expectSite = "2", tolerance = "3" }, expect = "OK" },
   { cmd = "GoToEditor", args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
   { cmd = "LaunchFromEditor", label = "pc", expect = "OK", budget = 180 },
-  { cmd = "ListHandles", args = { kind = "sites" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "sites", expectSite = "2", tolerance = "3" }, expect = "OK" },
   { cmd = "Recover", args = { pid = "${pc.pid}" }, expect = "OK", budget = 120 },
-  { cmd = "ListHandles", args = { kind = "sites" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "sites", expectSite = "2", tolerance = "3" }, expect = "OK" },
   { cmd = "MissionMark", args = { label = "sites1-c" }, expect = "OK" },
 
   # ---- Dan: site 3 ----
   { cmd = "RaceSetup", args = { action = "join", folder = "${raceShared}", name = "Dan", as = "fresh-career-d" }, expect = "OK", budget = 300 },
   { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
-  { cmd = "ListHandles", args = { kind = "sites" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "sites", expectSite = "3", tolerance = "3" }, expect = "OK" },
   { cmd = "GoToEditor", args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
   { cmd = "LaunchFromEditor", label = "pd", expect = "OK", budget = 180 },
-  { cmd = "ListHandles", args = { kind = "sites" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "sites", expectSite = "3", tolerance = "3" }, expect = "OK" },
   { cmd = "Recover", args = { pid = "${pd.pid}" }, expect = "OK", budget = 120 },
-  { cmd = "ListHandles", args = { kind = "sites" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "sites", expectSite = "3", tolerance = "3" }, expect = "OK" },
   { cmd = "MissionMark", args = { label = "sites1-d" }, expect = "OK" },
 
   { cmd = "FlushAndQuit", expect = "OK" },
@@ -168,6 +170,9 @@ required = [
   "(?:listhandles sites terrain index=3 name=siteOnePad [^\\n]* height=133\\.(?:7[3-9]|8[0-2])[0-9][\\s\\S]*?){12}",
   "(?:listhandles sites terrain index=4 name=siteTwoPad [^\\n]* height=518\\.(?:7[3-9]|8[0-2])[0-9][\\s\\S]*?){12}",
   "(?:listhandles sites terrain index=5 name=siteThreePad [^\\n]* height=714\\.(?:7[3-9]|8[0-2])[0-9][\\s\\S]*?){12}",
+
+  # ---- the seam's own comparison with the site's row (T-46): three readings per site, none over 3 m ----
+  "(?:listhandles sites checked site=0 tolerance=3\\.000 mismatches=0\\r?\\n[\\s\\S]*?){3}(?:listhandles sites checked site=1 tolerance=3\\.000 mismatches=0\\r?\\n[\\s\\S]*?){3}(?:listhandles sites checked site=2 tolerance=3\\.000 mismatches=0\\r?\\n[\\s\\S]*?){3}(?:listhandles sites checked site=3 tolerance=3\\.000 mismatches=0\\r?\\n[\\s\\S]*?){3}",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
@@ -175,6 +180,7 @@ forbidden = [
   "\\[RaceSites\\] Reconcile: [^\\n]* action=Refuse",
   "\\[RaceSites\\] Loaded game wants other sites: ",
   "listhandles rejected",
+  "listhandles sites check index=[^\\n]* result=mismatch",
   "listhandles sites (?:spaceCenter|recovery|terrain) [^\\n]*=none",
   "listhandles sites terrain index=0 name=pad (?![^\\n]* height=64\\.(?:7[3-9]|8[0-2])[0-9])",
   "listhandles sites terrain index=3 name=siteOnePad (?![^\\n]* height=133\\.(?:7[3-9]|8[0-2])[0-9])",
