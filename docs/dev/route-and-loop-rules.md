@@ -229,6 +229,8 @@ is turned as a whole, or it is an arc round the Sun or a planet that is aimed an
   It may cost as much more than the cheapest path of its window as the recorded flight did, and always 10% of the trip; when it would cost
   more, the path nearest to the flown time that stays within that. On top of that a ship that lands comes up to one
   day of the target later, so that its place is under it, and one that goes on to a moon up to one lap of the moon later. So a flight that was fast on purpose stays fast, and a normal one flies the cheapest path or one close to it.
+  Where the cheapest of these paths comes in on a side the recorded way in cannot be turned to, the ship takes the cheapest that comes in on
+  the right one, within the same time and price (a flight from a small tilted planet to Kerbin; the stock planets hardly need it).
   BUILT 2026-12-24 for loops and routes that start on the ground of a planet or in an orbit round it (section 8 names what does not have it yet).
 - **G8. No rule names a body.** It asks for its day, its lap, its size and what it goes round. Two limits in m/s are also a
   share, and the smaller one counts, because a small moon needs that: aiming (100 m/s, or 10% of the trip) and when a station counts as

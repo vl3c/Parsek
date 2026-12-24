@@ -29,14 +29,15 @@ namespace Parsek.Reaim
 
         /// <summary>In m/s; positive infinity for no path. <paramref name="normal"/> is the unit normal of the launch
         /// body's orbit, on the side it goes round. With <paramref name="mustClose"/> a path that leaves the
-        /// system counts as none, and without <paramref name="mayBend"/> only the flat path counts.</summary>
+        /// system counts as none, and without <paramref name="mayBend"/> only the flat path counts.
+        /// Only paths that come in at the target where <paramref name="side"/> has them count.</summary>
         internal static double MetersPerSecond(ITransferSolver solver, double mu, Vector3d r1, Vector3d launchVel,
             Vector3d r2, Vector3d targetVel, double seconds, Vector3d normal, End launch, End target,
-            bool prograde = true, bool mustClose = false, bool mayBend = true)
+            bool prograde = true, bool mustClose = false, bool mayBend = true, ArrivalSide side = default)
         {
             double cheaper = double.PositiveInfinity;
             if (solver.Solve(mu, r1, r2, seconds, prograde, normal, out Vector3d v1, out Vector3d v2)
-                && !(mustClose && IsOpen(mu, r1, v1)))
+                && !(mustClose && IsOpen(mu, r1, v1)) && side.Meets(v2 - targetVel))
                 cheaper = Ends(v1 - launchVel, v2 - targetVel, launch, target);
 
             double up = Vector3d.Dot(r2, normal), distance = r2.magnitude;
@@ -50,7 +51,8 @@ namespace Parsek.Reaim
             {
                 Vector3d bent = r2 * (Vector3d.Dot(v2, inPlane) / distance) + along * Vector3d.Dot(v2, along);
                 double bend = 2.0 * Math.Sin(0.5 * Math.Abs(lat)) * SpeedTowards(mu, r1, v1, -along);
-                cheaper = Math.Min(cheaper, Ends(v1 - launchVel, bent - targetVel, launch, target) + bend);
+                if (side.Meets(bent - targetVel))
+                    cheaper = Math.Min(cheaper, Ends(v1 - launchVel, bent - targetVel, launch, target) + bend);
             }
             return Finite(cheaper);
         }

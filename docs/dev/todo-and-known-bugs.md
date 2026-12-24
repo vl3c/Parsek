@@ -97,6 +97,15 @@ Only a missing state field of a `ModPartModuleTable` row warns. A missing spin, 
 
 Fix: one check at startup per supported mod that finds its assembly and logs one WARN naming what is gone, optional row members included. It replaces the seven hand-written loaded-assembly scans (`FarWatchTerrainReset`, `StageRecoveryCompat`, `WaterfallCompat`, `GhostVisualBuilder.WaterfallLightFx`, `ScanSatProgress`, `GhostAeroFxRenderer`, `FlightRecorder.StartRecording`), which do not match names alike: KSP overwrites `LoadedAssembly.name` with the KSPAssembly name, so both `name` and `dllName` are to be read. With it: a test that every row with clips has its slots pinned. No new player-facing message.
 
+## ~~LOOP-WINDOW-PATH-ARRIVAL-SIDE~~: a window's path could arrive on a side the recorded way in cannot be turned to [FILED and FIXED 2026-12-24 (1.0.6), computed; found by the Minor Planets flight `edas-ground-kerbin-orbit`]
+
+- What happened: a small planet's orbit is tilted by 11 degrees and its flights reach Kerbin slowly, so some windows come in steeply from above and others from below. The recorded way in turns about the pole only. On launches 3 and 4 the ship stepped from one side of Kerbin's space to the other, and was not drawn for 20 seconds.
+- Fixed: such a window takes the best path that comes in on the right side, within the same 20% and the same price limit (`Reaim/ArrivalSide.cs`, `WindowPaths.Settle`). At the stock planets no pair of planets needed it in 20 launches each, but for one launch from Eve to Jool.
+- OPEN: a window with no such path still steps (one of the first six from Edas).
+- Tests: `WindowPathsTests`.
+
+---
+
 ## ~~LOOP-WINDOWS-FLY-THEIR-OWN-PATH~~: every launch between planets flew the recorded flight time at the average window, whatever that cost [FILED and FIXED 2026-12-24 (1.0.6) for flights that start at a planet, loops and routes; rule G7, owner 2026-12-24 11:04; computed, test flights owed]
 
 - Fixed: each window has its own day and flight time, the cheapest path within 20% of the recorded time (`Reaim/WindowPaths.cs`, `Ghost/WindowPathLaunches.cs`, `docs/parsek-missions-design.md` 7.5 "Each window's own path").
