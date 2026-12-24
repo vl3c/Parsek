@@ -132,7 +132,7 @@ Downloads are CKAN lifetime totals (section 5).
 | Kerbal Konstructs | 0.68M | Launch sites and bases anywhere: a separate thread (owner, 2026-12-16) together with the roadmap's launch-site mods. |
 | Kopernicus | 1.41M | Works already with the stock system (README). |
 | Scatterer, EVE, Parallax, Distant Object | 2.71M / 4.47M / 2.09M / 0.89M | Works already: README and the `steam-mirror` install. |
-| PlanetShine | 0.72M | Expected to work: lighting only, nothing Parsek records. |
+| PlanetShine | 0.72M | Works: tested in game by the owner (2026-12-24, README). |
 | Kopernicus Expansion | 0.39M | Expected to work for its looks; its wormholes are frozen on CKAN, and Kcalbeloh's wormhole is covered by rank 6. |
 | Rational Resources | 0.09M | Nothing to build expected: supply routes move resources by name. |
 | Small total conversions (Beyond Home, Kerbol Origins, Strange New Worlds, New Horizons, Other Worlds) | under 0.06M each | Covered by the kind they belong to (ranks 1, 4 and 6). |
