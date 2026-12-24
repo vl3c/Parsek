@@ -2,7 +2,7 @@
 # CS-6-career-mun-orbit. Do not edit: change those and run the tool again.
 # What the flight and its patterns mean is written in the CS spec.
 #
-# AUTHORED 2026-12-24, NEVER FLOWN. Ana starts from the folder RCB-2-later-mun-flyby left and launches at UT 189600.
+# LIVE-PROVEN 2026-12-24. Ana starts from the folder RCB-2-later-mun-flyby left and launches at UT 189600.
 # Holds after the load: ReachedSpace Bob, Kerbin/Orbit Bob, Mun/Flyby Ana.
 # Holds after the flight: ReachedSpace Bob, Kerbin/Orbit Bob, Mun/Flyby Ana, Mun/Orbit Ana, Mun/ReturnFromOrbit Ana.
 # Flies only through tools/campaign_runner.py --ladder race-mun, which has that folder.
@@ -150,8 +150,8 @@ players = 2
 
 [[expectations.race.structure.player]]
 slot = 0
-latestSeq = { min = 1 }
-latestComplete = { min = 1 }
+latestSeq = { min = 4 }
+latestComplete = { min = 4 }
 behind = 0
 brokenLinks = 0
 gaps = 0
@@ -162,8 +162,8 @@ mirrorDiffs = 0
 
 [[expectations.race.structure.player]]
 slot = 2
-latestSeq = { min = 1 }
-latestComplete = { min = 1 }
+latestSeq = { min = 3 }
+latestComplete = { min = 3 }
 behind = 0
 brokenLinks = 0
 gaps = 0
@@ -205,7 +205,7 @@ required = [
   "Game state: FundsChanged -2932 \\(VesselRollout\\)",
   "ground-truth game mode=CAREER pools=funds,science,reputation",
   "result: hardFailures=0 ",
-  "BATCH_COMPLETE v1 total=3 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=LedgerGroundTruth scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=LedgerGroundTruth scene=FLIGHT",
 ]
 forbidden = [
   "Milestone enriched: 'Orbit' ",

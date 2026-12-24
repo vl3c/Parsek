@@ -2889,7 +2889,9 @@ python tools/campaign_runner.py run --lease --ladder race-mun --name <run>
 - **The board patterns follow from the days**: who holds what at each exchange, and one `Holder
   changed:` line for each row that is not as the player was last told. `gate` says up to which
   exchange they are required.
-- **The leak scan is armed; the structure facets report.** The flights the campaign fixture already
+- **The leak scan is armed.** The structure facets want one standing of a player when they come into the
+  race and one more after each flight, all of them whole; they report until the lane's `armStructure`,
+  which is set after two flights that read without a mismatch. The flights the campaign fixture already
   holds are in both saves and both players share them, so they count as nobody's
   (`raceparse.host_flight_ids`); a rival's own flight still reds.
 - **A lane that has not flown** (`status` holds NEVER FLOWN) requires `passed=[1-9][0-9]*` of its batch

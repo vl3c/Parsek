@@ -2,7 +2,7 @@
 # CS-4b-career-tracking-station, CS-5-career-mun-flyby. Do not edit: change those and run the tool again.
 # What the flight and its patterns mean is written in the CS spec.
 #
-# AUTHORED 2026-12-24, NEVER FLOWN. Bob starts from the folder RCA-2-mun-flyby left and launches at UT 131000.
+# LIVE-PROVEN 2026-12-24. Bob starts from the folder RCA-2-mun-flyby left and launches at UT 131000.
 # Holds after the load: ReachedSpace Bob, Kerbin/Orbit Bob, Mun/Flyby Ana.
 # Holds after the flight: ReachedSpace Bob, Kerbin/Orbit Bob, Mun/Flyby Ana.
 # Flies only through tools/campaign_runner.py --ladder race-mun, which has that folder.
@@ -125,7 +125,7 @@ D19 = ["campaign"]
 allowedAnomalies = []
 
 [expectations.recordings]
-count = { min = 15, max = 20 }
+count = { min = 17, max = 18 }
 
 [expectations.race]
 gating = true
@@ -136,8 +136,8 @@ players = 2
 
 [[expectations.race.structure.player]]
 slot = 0
-latestSeq = { min = 1 }
-latestComplete = { min = 1 }
+latestSeq = { min = 3 }
+latestComplete = { min = 3 }
 behind = 0
 brokenLinks = 0
 gaps = 0
@@ -147,8 +147,8 @@ changedFiles = 0
 
 [[expectations.race.structure.player]]
 slot = 2
-latestSeq = { min = 1 }
-latestComplete = { min = 1 }
+latestSeq = { min = 3 }
+latestComplete = { min = 3 }
 behind = 0
 brokenLinks = 0
 gaps = 0
@@ -181,12 +181,12 @@ required = [
   "Game state: FundsChanged -150000 \\(StructureConstruction\\)",
   "AddEvent: FacilityUpgraded key='SpaceCenter/TrackingStation' tag=''",
   "KSC spending recorded: type=FacilityUpgrade, UT=[0-9.]+, key=SpaceCenter/TrackingStation",
-  "kscaction action=research-node target=generalRocketry applied=true manifestKind=tech-unlock observedAfter=science=[0-9.]+",
+  "kscaction action=research-node target=generalRocketry applied=true manifestKind=tech-unlock observedAfter=science=27\\.5",
   "Game state: ScienceChanged -20\\.0 \\(RnDTechResearch\\)",
   "Game state: TechResearched 'generalRocketry' \\(cost=20\\)",
   "AddEvent: TechResearched key='generalRocketry' tag=''",
   "KSC spending recorded: type=ScienceSpending, UT=[0-9.]+, key=generalRocketry",
-  "kscaction action=research-node target=stability applied=true manifestKind=tech-unlock observedAfter=science=[0-9.]+",
+  "kscaction action=research-node target=stability applied=true manifestKind=tech-unlock observedAfter=science=9\\.5",
   "Game state: ScienceChanged -18\\.0 \\(RnDTechResearch\\)",
   "Game state: TechResearched 'stability' \\(cost=18\\)",
   "AddEvent: TechResearched key='stability' tag=''",
@@ -211,7 +211,7 @@ required = [
   "Game state: FundsChanged -2932 \\(VesselRollout\\)",
   "ground-truth game mode=CAREER pools=funds,science,reputation",
   "result: hardFailures=0 ",
-  "BATCH_COMPLETE v1 total=3 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=LedgerGroundTruth scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=LedgerGroundTruth scene=FLIGHT",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

@@ -30,8 +30,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile modded-planets | 1 |
 | autopilot (mission) lanes | 206 |
 | seam-only lanes | 829 |
-| LIVE-PROVEN date in status row | 911 |
-| no LIVE-PROVEN date | 124 |
+| LIVE-PROVEN date in status row | 918 |
+| no LIVE-PROVEN date | 117 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -159,8 +159,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | RB | 4 | - | 2 | 2 | - | 4 | 3 |
 | RBD | 1 | - | - | 1 | - | - | 1 |
 | RC | 3 | - | 2 | 1 | - | - | 3 |
-| RCA | 5 | - | - | 5 | - | 5 | 2 |
-| RCB | 5 | - | - | 5 | - | 4 | 1 |
+| RCA | 5 | - | - | 5 | - | 5 | 5 |
+| RCB | 5 | - | - | 5 | - | 4 | 5 |
 | RCI | 9 | - | - | 9 | - | - | 9 |
 | RCN | 1 | - | 1 | - | - | - | 1 |
 | RCS | 1 | - | 1 | - | - | - | 1 |
@@ -495,8 +495,8 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 
 | body | lanes | autopilot | live-proven | families |
 |---|---|---|---|---|
-| Kerbin | 726 | 172 | 649 | PP 38, V 32, B 31, QL 30, FW 29, RF 29, RW 29, RACE 24 +144 |
-| Mun | 123 | 23 | 106 | RW 24, V 9, FW 8, RCI 8, B 6, MRW 6, RSQ 6, CS 5, SOI 5 +30 |
+| Kerbin | 726 | 172 | 656 | PP 38, V 32, B 31, QL 30, FW 29, RF 29, RW 29, RACE 24 +144 |
+| Mun | 123 | 23 | 113 | RW 24, V 9, FW 8, RCI 8, B 6, MRW 6, RSQ 6, CS 5, SOI 5 +30 |
 | Minmus | 22 | 8 | 18 | V 9, B 8, MRW 2, AP 1, GA 1, TP 1 |
 | Moho | 3 | 1 | 2 | V 2, B 1 |
 | Eve | 12 | 4 | 6 | V 7, B 4, FAR 1 |
@@ -1142,8 +1142,8 @@ Categories named by `RunTests` steps (`(all)`: a step with no category). 301 lan
 | partParity | 7 |
 | renderComposition | 7 |
 | flightCensus | 6 |
+| race.structure | 6 |
 | recordings.points | 5 |
-| race.structure | 3 |
 | recordings.sampling | 3 |
 | race.sameSession | 1 |
 | soak | 1 |
@@ -2423,19 +2423,19 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 |---|---|---|---|---|---|---|---|
 | RCA-1-first-orbit | operator | cs-career-mc1 | b4_reentry_career | Kerbin | save, warp, scene-change | LedgerGroundTruth | LIVE-PROVEN 2026-12-24 |
 | RCA-2-mun-flyby | operator | cs-career-ts1 | b5_mun_flyby_return | Kerbin, Mun | save, warp, scene-change | LedgerGroundTruth | LIVE-PROVEN 2026-12-24 |
-| RCA-3-mun-orbit | operator | cs-career-mun1 | b11_mun_orbit_return | Kerbin, Mun | save, warp, scene-change | LedgerGroundTruth | AUTHORED 2026-12-24, NEVER FLOWN |
-| RCA-4-mun-science | operator | cs-career-mun3 | b11_mun_science_return | Kerbin, Mun | save, warp, scene-change | LedgerGroundTruth | AUTHORED 2026-12-24, NEVER FLOWN |
-| RCA-5-mun-landing | operator | cs-career-mun4 | b13_mun_landing_return | Kerbin, Mun | save, warp, scene-change | LedgerGroundTruth | AUTHORED 2026-12-24, NEVER FLOWN |
+| RCA-3-mun-orbit | operator | cs-career-mun1 | b11_mun_orbit_return | Kerbin, Mun | save, warp, scene-change | LedgerGroundTruth | LIVE-PROVEN 2026-12-24 |
+| RCA-4-mun-science | operator | cs-career-mun3 | b11_mun_science_return | Kerbin, Mun | save, warp, scene-change | LedgerGroundTruth | LIVE-PROVEN 2026-12-24 |
+| RCA-5-mun-landing | operator | cs-career-mun4 | b13_mun_landing_return | Kerbin, Mun | save, warp, scene-change | LedgerGroundTruth | LIVE-PROVEN 2026-12-24 |
 
 ### RCB (5)
 
 | lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
 |---|---|---|---|---|---|---|---|
 | RCB-1-earlier-orbit | operator | cs-career-mc1 | b4_reentry_career | Kerbin | save, warp, scene-change | LedgerGroundTruth | LIVE-PROVEN 2026-12-24 |
-| RCB-2-later-mun-flyby | operator | cs-career-ts1 | b5_mun_flyby_return | Kerbin, Mun | save, warp, scene-change | LedgerGroundTruth | AUTHORED 2026-12-24, NEVER FLOWN |
-| RCB-3-later-mun-orbit | operator | cs-career-mun1 | b11_mun_orbit_return | Kerbin, Mun | save, warp, scene-change | LedgerGroundTruth | AUTHORED 2026-12-24, NEVER FLOWN |
-| RCB-4-mun-science | operator | cs-career-mun3 | b11_mun_science_return | Kerbin, Mun | save, warp, scene-change | LedgerGroundTruth | AUTHORED 2026-12-24, NEVER FLOWN |
-| RCB-5-last-look | operator | cs-career-mun4 | seam | Kerbin, Mun | save | - | AUTHORED 2026-12-24, NEVER FLOWN |
+| RCB-2-later-mun-flyby | operator | cs-career-ts1 | b5_mun_flyby_return | Kerbin, Mun | save, warp, scene-change | LedgerGroundTruth | LIVE-PROVEN 2026-12-24 |
+| RCB-3-later-mun-orbit | operator | cs-career-mun1 | b11_mun_orbit_return | Kerbin, Mun | save, warp, scene-change | LedgerGroundTruth | LIVE-PROVEN 2026-12-24 |
+| RCB-4-mun-science | operator | cs-career-mun3 | b11_mun_science_return | Kerbin, Mun | save, warp, scene-change | LedgerGroundTruth | LIVE-PROVEN 2026-12-24 |
+| RCB-5-last-look | operator | cs-career-mun4 | seam | Kerbin, Mun | save | - | LIVE-PROVEN 2026-12-24 |
 
 ### RCI (9)
 

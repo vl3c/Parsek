@@ -4,8 +4,8 @@ In progress. The plan is of 2026-11-14, with the owner's answers and the milesto
 2026-11-15; work was paused after the first 47 tasks and resumed on 2026-12-21, when main (1.0.x)
 was merged into the branch (#3396). A full review on 2026-12-22 checked every open task against
 today's code, a second and deeper one the same day and the owner's answers changed more;
-`task-index.md` E.3 lists what. As of 2026-12-24 (`multiplayer` f3c1382f7 and #3636) 223 tasks are merged and
-11 spikes flown; 17 are left, in 16 pull requests, 8 of them deferred, conditional or optional.
+`task-index.md` E.3 lists what. As of 2026-12-24 (`multiplayer` 0a0152c74) 224 tasks are merged and
+11 spikes flown; 16 are left, in 15 pull requests, 8 of them deferred, conditional or optional.
 All of it lands on the branch `multiplayer`, not on main (section 3, rule 10).
 The multiplayer mode ships as version 1.1.0 (owner, 2026-11-14), and 1.1.0 holds
 multiplayer only (owner, 2026-11-15); single-player fixes ship from main as 1.0.x.
@@ -92,7 +92,7 @@ Counts and waves as of 2026-12-24; a wave counts from today (section 5).
 | MS-7 Looks | 7 (7) | - | Kerbals and EVA ghosts wear their player's look; a rival's look shows without Making History; the suit choice is blocked in a race save. | `RaceLooks` on RACE-9; `RaceLooksFlight` on RACE-10; the `GhostVisuals` cells on H15; the zip-listing cell; R5-11's single-player half on RACE-20 (its log contract) |
 | MS-8 End date and no retakes | 10 (10) | - | No retakes, the end date with a final board and joint winners, late standings and the keep rule; a scripted player retakes by rewind and flies a Re-Fly against a rival. | the R6 and R3E-21 tests; T-37; RACE-14 (T-40); RACE-25 to RACE-27 (T-56, stage S4) |
 | MS-9 Sync tuning (S8, last) | 4 (0) | 0 to 2 | The poll numbers are tuned on real sync clients; the copy worker exists only with the owner's yes. | S8a and S8b; R6-10's tests and diagnostics budget; R3E-23's worker tests |
-| MS-10 Two scripted careers to the Mun (capstone) | 3 (1) | 0 | Both scripted players fly their whole careers to the Mun in one race from two sites, and the board oracle agrees at every stage. | RCA-1 to RCA-5 and RCB-1 to RCB-5 on two slots (T-57, stage S5), with the board oracle (T-51) |
+| MS-10 Two scripted careers to the Mun (capstone) | 3 (2) | 0 | Both scripted players fly their whole careers to the Mun in one race from two sites, and the board oracle agrees at every stage. | RCA-1 to RCA-5 and RCB-1 to RCB-5 in turn (T-57, stage S5), flown 2026-12-24, with the board oracle (T-51) |
 | unanchored | 8 | 0 to 4 | P3b-01 to P3b-04, R3W-26 and R5-06 wait for the Watch camera; R2-16 and R5-05 are merged | - |
 
 What each milestone still misses:
@@ -102,7 +102,7 @@ What each milestone still misses:
 - **MS-1e:** the owner's evening with a second person.
 - **MS-5:** the camera half of R4-11, deferred.
 - **MS-9:** S8, which runs last, then R6-10 and R3E-23.
-- **MS-10:** T-57, whose lanes are written and not flown; T-58 is optional.
+- **MS-10:** nothing; T-58 is optional.
 - **MS-1b, MS-1c, MS-2, MS-3, MS-4, MS-6, MS-7, MS-8:** nothing.
 
 The two scripted players (test-and-harness section 4b) are a track through the ladder, not one
@@ -494,7 +494,7 @@ The review of 2026-12-22 and the owner's rulings of that day changed these:
 
 ## 5. What starts first
 
-`task-index.md` puts the 16 pull requests that are left (17 tasks) into 5 waves: a task is in
+`task-index.md` puts the 15 pull requests that are left (16 tasks) into 5 waves: a task is in
 wave 0 when everything it needs is merged, and in wave N when everything it needs is in a lower
 wave. A wave is not a week; it only says what can run side by side. The milestones (section 2) say
 what to take first.
@@ -503,7 +503,6 @@ what to take first.
 
 | Track | Free now | Then | Why |
 |-------|-----|------|-----|
-| Lanes | T-57 | - | it closes MS-10 |
 | Spikes | S10a (the owner's saves), S12 | S10b, S13 | they close MS-1a |
 | Last | S8a, when everything else is in | S8b, R6-10, R3E-23 | the poll numbers (MS-9) |
 
@@ -524,10 +523,8 @@ task that needs the PC, by wave. In short:
   after the second (owed), a representative set of 18 lanes and three more after the third (owed;
   question Q-05, answered 2026-11-14); the full run of every lane happens once, at release time.
 - **The race lanes:** every one tier operator with the tag `race`, flown on a leased copy
-  (`run.py --lease --tag race`). All but those of T-57 and T-58 have flown green.
-  The two scripted careers to the Mun (T-57, MS-10) take
-  about 2.24 hours on two slots to player A's last lane, or about 3.7 hours in turn on one leased
-  copy (T-60). `task-index.md` D.4 has the time per milestone.
+  (`run.py --lease --tag race`). All but those of T-58 have flown green.
+  The two scripted careers to the Mun (T-57, MS-10) take about 3.2 hours in turn on one leased copy. `task-index.md` D.4 has the time per milestone.
 - **Everything else:** one in-game test batch or one short lane per task that says "PC: yes";
   a race-only category runs on its host lane, a cell that needs no race save on an existing
   lane. The cloud runs the unit tests, the architecture suite and the harness Python suites.

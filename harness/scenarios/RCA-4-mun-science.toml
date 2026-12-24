@@ -2,7 +2,7 @@
 # CS-6b-career-astronaut-complex, CS-6c-career-mun-science. Do not edit: change those and run the tool again.
 # What the flight and its patterns mean is written in the CS spec.
 #
-# AUTHORED 2026-12-24, NEVER FLOWN. Ana starts from the folder RCB-3-later-mun-orbit left and launches at UT 270900.
+# LIVE-PROVEN 2026-12-24. Ana starts from the folder RCB-3-later-mun-orbit left and launches at UT 270900.
 # Holds after the load: ReachedSpace Bob, Kerbin/Orbit Bob, Mun/Flyby Ana, Mun/Orbit Ana, Mun/ReturnFromOrbit Ana.
 # Holds after the flight: ReachedSpace Bob, Kerbin/Orbit Bob, Mun/Flyby Ana, Mun/Orbit Ana, Mun/ReturnFromOrbit Ana.
 # Flies only through tools/campaign_runner.py --ladder race-mun, which has that folder.
@@ -174,8 +174,8 @@ players = 2
 
 [[expectations.race.structure.player]]
 slot = 0
-latestSeq = { min = 1 }
-latestComplete = { min = 1 }
+latestSeq = { min = 5 }
+latestComplete = { min = 5 }
 behind = 0
 brokenLinks = 0
 gaps = 0
@@ -186,8 +186,8 @@ mirrorDiffs = 0
 
 [[expectations.race.structure.player]]
 slot = 2
-latestSeq = { min = 1 }
-latestComplete = { min = 1 }
+latestSeq = { min = 4 }
+latestComplete = { min = 4 }
 behind = 0
 brokenLinks = 0
 gaps = 0
@@ -222,7 +222,7 @@ required = [
   "Game state: FundsChanged -75000 \\(StructureConstruction\\)",
   "AddEvent: FacilityUpgraded key='SpaceCenter/AstronautComplex' tag=''",
   "KSC spending recorded: type=FacilityUpgrade, UT=[0-9.]+, key=SpaceCenter/AstronautComplex",
-  "kscaction action=research-node target=advRocketry applied=true manifestKind=tech-unlock observedAfter=science=[0-9.]+",
+  "kscaction action=research-node target=advRocketry applied=true manifestKind=tech-unlock observedAfter=science=5\\.5",
   "Game state: ScienceChanged -45\\.0 \\(RnDTechResearch\\)",
   "Game state: TechResearched 'advRocketry' \\(cost=45\\)",
   "AddEvent: TechResearched key='advRocketry' tag=''",
@@ -263,7 +263,7 @@ required = [
   "Game state: FundsChanged -2932 \\(VesselRollout\\)",
   "ground-truth game mode=CAREER pools=funds,science,reputation",
   "result: hardFailures=0 ",
-  "BATCH_COMPLETE v1 total=3 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=LedgerGroundTruth scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=LedgerGroundTruth scene=FLIGHT",
 ]
 forbidden = [
   "Milestone enriched: '(Spacewalk|Science|Orbit|SurfaceEVA|Landing)' ",

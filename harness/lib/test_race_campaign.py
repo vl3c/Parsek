@@ -93,6 +93,30 @@ class CommittedFilesTests(unittest.TestCase):
         self.assertEqual(("CS Mun Flyby",), ladder.stage(FLYBY).carry_craft)
 
 
+class StructureFacetTests(unittest.TestCase):
+    def test_a_player_has_a_standing_from_the_start_and_one_per_flight(self):
+        lanes = _build()[2]
+
+        def standings(lane_id):
+            block = lanes[lane_id]["expectations"]["race"]["structure"]
+            self.assertTrue(all(p["latestSeq"] == p["latestComplete"] for p in block["player"]))
+            return {p["slot"]: p["latestSeq"]["min"] for p in block["player"]}
+        self.assertEqual({0: 2}, standings(FIRST))
+        self.assertEqual({0: 2, 2: 2}, standings(EARLIER))
+        self.assertEqual({0: 3, 2: 2}, standings(FLYBY))
+        # Bob's last turn has no flight, so it writes nothing new.
+        self.assertEqual({0: 6, 2: 5}, standings("RCB-5-last-look"))
+
+    def test_the_facets_gate_only_where_the_schedule_arms_them(self):
+        table = _table()
+        for row in table["lane"]:
+            row.pop("armStructure", None)
+        table["lane"][1]["armStructure"] = True
+        armed = [lane_id for lane_id, spec in _build(table)[2].items()
+                 if spec["expectations"]["race"]["structure"]["gating"]]
+        self.assertEqual([EARLIER], armed)
+
+
 class FromTheCsSpecsTests(unittest.TestCase):
     """A change of a CS spec is a change of the lane: nothing of it is written down twice."""
 
@@ -104,7 +128,7 @@ class FromTheCsSpecsTests(unittest.TestCase):
         specs[CS4]["expectations"]["recordings"]["count"] = {"min": 9, "max": 9}
         specs[CS5]["driver"]["missionParams"]["ascentTimeoutSeconds"] = 1
         table = _table()
-        table["lane"][1].update(status=UNFLOWN, countSlack=1)
+        table["lane"][1].update(status=UNFLOWN, countSlack=1, armStructure=False)
         after = _build(table, specs)[2]
         for lane_id, count in ((FIRST, {"min": 9, "max": 9}), (EARLIER, {"min": 8, "max": 10})):
             self.assertIn(_patterns(specs[CS4])[2], _patterns(after[lane_id]))
@@ -156,7 +180,9 @@ class FromTheCsSpecsTests(unittest.TestCase):
                             for p in _patterns(spec)))
 
     def test_a_splashdown_is_free_in_a_later_flight_and_the_first_science_too(self):
-        lanes = _build()[2]
+        table = _table()
+        next(l for l in table["lane"] if l["id"] == SCIENCE)["status"] = UNFLOWN
+        lanes = _build(table)[2]
         for lane_id in (ORBIT, SCIENCE, LANDING):
             self.assertFalse(any("Kerbin/Splashdown" in p
                                  for p in _patterns(lanes[lane_id], "forbidden")), lane_id)
@@ -186,7 +212,7 @@ class FromTheCsSpecsTests(unittest.TestCase):
     def test_only_a_lane_that_has_not_flown_leaves_the_batch_split_open(self):
         table = _table()
         for lane in table["lane"][1:3]:
-            lane["status"] = UNFLOWN
+            lane.update(status=UNFLOWN, armStructure=False)
         lanes = _build(table)[2]
         batch = {i: [p for p in _patterns(s) if "BATCH_COMPLETE" in p] for i, s in lanes.items()}
         self.assertEqual([p for p in _patterns(_cs()[CS4]) if "BATCH_COMPLETE" in p], batch[FIRST])
@@ -349,6 +375,8 @@ class ScheduleRefusalTests(unittest.TestCase):
                 ("less than a day from " + FIRST, lane(1, second=361)),
                 ("countSlack is a number", lane(1, status=UNFLOWN, countSlack=-1)),
                 ("goes with the first flight", lane(1, countSlack=1)),
+                ("needs two flights read", lane(1, status=UNFLOWN)),
+                ("armStructure is true or false", lane(3, armStructure="yes")),
                 ("look names an earlier lane", lane(1, look={"lane": FLYBY, "after": 1})),
                 ("a turn without a flight has", lane(9, day=20)),
                 ("a turn without a flight has", lane(9, gate="shared")),
