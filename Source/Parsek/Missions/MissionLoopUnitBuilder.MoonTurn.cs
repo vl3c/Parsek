@@ -58,76 +58,85 @@ namespace Parsek
                 || (stationLock.HaveCandidate && !StationLoopCancel.IsGroundMeeting(stationLock.Candidate));
         }
 
+        /// <summary>How a unit is launched on the steps of a <see cref="MoonTurn"/>.</summary>
+        private readonly struct MoonTurnTiming
+        {
+            internal readonly MissionRelaunchSchedule Schedule;
+            internal readonly double PhaseAnchorUT;
+            internal readonly double CadenceSeconds;
+
+            internal MoonTurnTiming(MissionRelaunchSchedule schedule, double playedSeconds, double spacingSeconds)
+            {
+                Schedule = schedule;
+                PhaseAnchorUT = schedule.IsPendingNoLaunch ? schedule.NoLaunchScannedUntilUT : schedule.FirstLaunchUT;
+                CadenceSeconds = Math.Max(playedSeconds,
+                    double.IsNaN(schedule.MinIntervalSeconds) ? spacingSeconds : schedule.MinIntervalSeconds);
+            }
+        }
+
         /// <summary>
-        /// Times the unit of a mission between a planet and its moon by <see cref="ReadMoonTurn"/>, in
-        /// place of the windows it has: the player's loops count from their own anchor, a supply
-        /// route from its chain's base. False, with one rate-limited line naming why, leaves every
-        /// output untouched and the mission its windows.
+        /// Times a mission between a planet and its moon by <see cref="ReadMoonTurn"/>, in place of the
+        /// windows it has: a player's loop counts its launches from its own anchor, a mission that carries
+        /// a launch chain from the chain's base. One flight at a time: a loop that already flies several at
+        /// once, one at each of its windows (<paramref name="overlapsAtItsWindows"/>), keeps them. False,
+        /// with one rate-limited line naming why, leaves the mission its windows.
         /// </summary>
-        private static bool TryApplyMoonTurn(
+        private static bool TryTimeMoonTurn(
             Mission mission, RecordingTree tree, in ConstraintExtraction extraction, in StationLockResult stationLock,
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows,
             IReadOnlyList<Recording> committed, IReadOnlyList<int> memberIndices,
             IReadOnlyList<GhostPlaybackLogic.LoopCut> dockedCuts, int leadCuts,
             double spanStartUT, double spanEndUT, double referenceUT, IBodyInfo bodyInfo, double cadence,
-            ref MissionRelaunchSchedule relaunchSchedule, ref double phaseAnchorUT,
-            ref double effectiveCadence, ref double effectiveOverlapCadence)
+            bool overlapsAtItsWindows, out MoonTurnTiming timing)
         {
-            // A route that starts docked at a station in orbit reads that station on its own.
-            string reason;
+            timing = default;
+            string reason = null;
             if (StationOriginLock.HasOriginStation(mission))
                 reason = "the flight starts at a station in orbit";
             else if (mission.RouteLadderBaseDeferred)
-                reason = "base deferred (no usable UT for the route's cursors yet)";
-            else
+                reason = "base deferred (no usable UT for the chain's cursors yet)";
+            else if (overlapsAtItsWindows && !mission.RouteCarriesLaunchChain)
+                reason = "several of its flights are under way at once, one from each of its windows";
+            MoonTrip trip = default;
+            MoonTurn moon = reason != null ? null : ReadMoonTurn(
+                extraction, stationLock, memberWindows, committed,
+                CollectLoopRiders(committed, memberIndices, mission.TreeId), bodyInfo, out trip, out reason);
+            if (moon != null)
             {
-                MoonTurn moon = ReadMoonTurn(
-                    extraction, stationLock, memberWindows, committed,
-                    CollectLoopRiders(committed, memberIndices, mission.TreeId), bodyInfo,
-                    out MoonTrip trip, out reason);
-                if (moon != null)
+                MissionRelaunchSchedule.StayCuts stayCuts = dockedCuts == null || dockedCuts.Count == 0
+                    || MissionRelaunchSchedule.StayCuts.Refuse(
+                        dockedCuts, leadCuts, false, trip.LastCrossingUT, spanStartUT, spanEndUT) != null
+                        ? null : new MissionRelaunchSchedule.StayCuts(dockedCuts, leadCuts, spanEndUT - spanStartUT);
+                double spacing = ScheduleSpacing(mission, stayCuts, cadence);
+                // Only a launch chain has a base and launches to keep: a loop's launches all follow from
+                // its anchor.
+                IReadOnlyList<StationCommittedLaunch> pins = null;
+                if (mission.RouteCarriesLaunchChain)
                 {
-                    MissionRelaunchSchedule.StayCuts stayCuts = dockedCuts == null || dockedCuts.Count == 0
-                        || MissionRelaunchSchedule.StayCuts.Refuse(
-                            dockedCuts, leadCuts, false, trip.LastCrossingUT, spanStartUT, spanEndUT) != null
-                            ? null : new MissionRelaunchSchedule.StayCuts(dockedCuts, leadCuts, spanEndUT - spanStartUT);
-                    double played = PlayedSpan(stayCuts, spanEndUT - spanStartUT);
-                    double spacing = ScheduleSpacing(mission, stayCuts, cadence);
-                    // Only a route's chain has a base and launches to keep: a loop's launches all follow
-                    // from its anchor.
-                    IReadOnlyList<StationCommittedLaunch> pins = null;
-                    if (mission.RouteCarriesLaunchChain)
-                    {
-                        pins = StationLaunchCommitment.For(mission.Id, spacing);
-                        if (pins == null && mission.RouteLadderNextSet)
-                            pins = new[] { mission.RouteLadderNext };
-                    }
-                    if (StationLadder.TryBuildMoonSchedule(
-                            moon, extraction.UT0, referenceUT, out MissionRelaunchSchedule sched, spacing, stayCuts,
-                            trip.LastCrossingUT, pins, mission.RouteLadderBase, mission.Id,
-                            mission.RouteCarriesLaunchChain ? mission.RouteLadderBuildUT : double.NaN))
-                    {
-                        if (mission.RouteCarriesLaunchChain && !double.IsNaN(mission.RouteLadderBuildUT))
-                            StationLaunchCommitment.Publish(mission.Id, spacing, sched.ResolvedStationLaunches);
-                        relaunchSchedule = sched;
-                        phaseAnchorUT = sched.IsPendingNoLaunch ? sched.NoLaunchScannedUntilUT : sched.FirstLaunchUT;
-                        effectiveCadence = double.IsNaN(sched.MinIntervalSeconds)
-                            ? Math.Max(played, spacing)
-                            : Math.Max(played, sched.MinIntervalSeconds);
-                        effectiveOverlapCadence = effectiveCadence;
-                        if (!SuppressLogging)
-                        {
-                            var ic = CultureInfo.InvariantCulture;
-                            ParsekLog.InfoRateLimited("Mission", "moon-turn-applied|" + mission.Id + "|" + mission.RouteLadderBase,
-                                $"MissionLoopUnit: mission='{mission.Name}' tree={tree?.Id ?? "?"} turns to {trip.MoonName} " +
-                                $"round {trip.PlanetName}: [{moon}] firstLaunch={sched.FirstLaunchUT.ToString("F2", ic)} " +
-                                $"spacing={sched.MinSpacingSeconds.ToString("F2", ic)}s cadence={effectiveCadence.ToString("F2", ic)}s " +
-                                $"stayCuts={(stayCuts != null ? stayCuts.Cuts.Count : 0).ToString(ic)}", 60.0);
-                        }
-                        return true;
-                    }
-                    reason = "the schedule did not build";
+                    pins = StationLaunchCommitment.For(mission.Id, spacing);
+                    if (pins == null && mission.RouteLadderNextSet)
+                        pins = new[] { mission.RouteLadderNext };
                 }
+                if (StationLadder.TryBuildMoonSchedule(
+                        moon, extraction.UT0, referenceUT, out MissionRelaunchSchedule sched, spacing, stayCuts,
+                        trip.LastCrossingUT, pins, mission.RouteLadderBase, mission.Id,
+                        mission.RouteCarriesLaunchChain ? mission.RouteLadderBuildUT : double.NaN))
+                {
+                    if (mission.RouteCarriesLaunchChain && !double.IsNaN(mission.RouteLadderBuildUT))
+                        StationLaunchCommitment.Publish(mission.Id, spacing, sched.ResolvedStationLaunches);
+                    timing = new MoonTurnTiming(sched, PlayedSpan(stayCuts, spanEndUT - spanStartUT), spacing);
+                    if (!SuppressLogging)
+                    {
+                        var ic = CultureInfo.InvariantCulture;
+                        ParsekLog.InfoRateLimited("Mission", "moon-turn-applied|" + mission.Id + "|" + mission.RouteLadderBase,
+                            $"MissionLoopUnit: mission='{mission.Name}' tree={tree?.Id ?? "?"} turns to {trip.MoonName} " +
+                            $"round {trip.PlanetName}: [{moon}] firstLaunch={sched.FirstLaunchUT.ToString("F2", ic)} " +
+                            $"spacing={sched.MinSpacingSeconds.ToString("F2", ic)}s cadence={timing.CadenceSeconds.ToString("F2", ic)}s " +
+                            $"stayCuts={(stayCuts != null ? stayCuts.Cuts.Count : 0).ToString(ic)}", 60.0);
+                    }
+                    return true;
+                }
+                reason = "the schedule did not build";
             }
             if (!SuppressLogging)
                 ParsekLog.VerboseRateLimited("Mission", "moon-turn-skip|" + mission.Id,

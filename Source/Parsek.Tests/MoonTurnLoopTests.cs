@@ -11,7 +11,7 @@ namespace Parsek.Tests
     /// <summary>
     /// The recorded flights between a planet and its own moon, looped: every launch goes where the moon
     /// is, and every ground they touched stays where it was, in metres (<see cref="MoonTurn"/>,
-    /// <see cref="MissionLoopUnitBuilder"/> TryApplyMoonTurn).
+    /// <see cref="MissionLoopUnitBuilder"/> TryTimeMoonTurn).
     /// </summary>
     [Collection("Sequential")]
     public class MoonTurnLoopTests : IDisposable
@@ -149,7 +149,12 @@ namespace Parsek.Tests
         public void EveryLaunch_IsTheRecordedFlightTurned_AndKeepsItsGround(string fixture, string tree, bool fromTheGround)
         {
             TrajectoryMath.FrameTransform.RotationPeriodForTesting = b => bodies.RotationPeriod(b.bodyName);
-            Loop loop = Load(fixture, tree);
+            // Those that start in orbit fly several at once at Auto, and keep their windows then.
+            Loop loop = Load(fixture, tree, m =>
+            {
+                m.LoopTimeUnit = LoopTimeUnit.Sec;
+                m.LoopIntervalSeconds = fromTheGround ? 0.0 : 5.0e6;
+            });
             MoonTurn moon = loop.Moon;
             Assert.True(moon != null, Why());
             Assert.True(MoonTrip.TryRead(
@@ -225,7 +230,6 @@ namespace Parsek.Tests
                 }
             }
             Assert.True(orbits > 0 && samples > 0 && (ground > 0) == (trip.TouchesPlanet || trip.TouchesMoon), orbits + " " + samples + " " + ground);
-            lines.Add("crossings=" + crossings);
         }
 
         // catches: a flight that meets a station, a tilted moon, a trip to another planet or a hop between
@@ -243,6 +247,19 @@ namespace Parsek.Tests
             Loop loop = Load(fixture, tree);
             Assert.Null(loop.Moon);
             Assert.Contains(lines, l => l.Contains(" is not turned to a moon: ") && l.Contains(why));
+        }
+
+        // catches: a loop that flew several ships at once cut down to one at a time. A flight from orbit to
+        // a moon has a window every lap of the moon, and at Auto one ship leaves in each.
+        [Theory]
+        [InlineData("laythe-orbit-recorded")]
+        [InlineData("tylo-orbit-recorded")]
+        public void ALoopThatFliesSeveralAtOnce_KeepsDoingSo(string fixture)
+        {
+            Loop loop = Load(fixture);
+            Assert.Null(loop.Moon);
+            Assert.True(GhostPlaybackLogic.OverlapsItself(loop.Unit));
+            Assert.Contains(lines, l => l.Contains("several of its flights are under way at once"));
         }
 
         // Without a source of the moons' orbits everything stays as it was.
@@ -389,11 +406,9 @@ namespace Parsek.Tests
         {
             Loop loop = Load("mun-landing-recorded");
             double late = loop.Unit.SpanEndUT + 100000 * loop.Moon.PeriodSeconds;
-            var watch = System.Diagnostics.Stopwatch.StartNew();
             Assert.True(loop.Schedule.TryResolveActiveLaunch(late, out double launchUT, out long cycle));
             Assert.InRange(launchUT, late - 2.0 * loop.Moon.PeriodSeconds, late);
             Assert.True(cycle > StationLadder.MaxLaunchesFromBase);
-            File.AppendAllText("/tmp/probe.txt", "long loop ms=" + watch.ElapsedMilliseconds + " cycle=" + cycle + "\n");
         }
     }
 }
