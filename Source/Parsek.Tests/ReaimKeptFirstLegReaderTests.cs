@@ -91,7 +91,7 @@ namespace Parsek.Tests
                     Assert.Contains(legs, s => s.endUT == burnUT);
                     Assert.Contains(legs, s => s.startUT == burnUT);
 
-                    Assert.True(GhostTrajectoryPolylineRenderer.IsLegSupersededByReaimedConic(
+                    Assert.True(ReaimedLegFilter.IsLegSupersededByReaimedConic(
                         segs, rec.OrbitSegments, "Sun", "Sun", burnStartUT, burnUT));
                     GhostRenderChain chain = ChainAssembler.Build(rec, 0, 0, rec.StartUT, rec.EndUT,
                         orbitSegmentsOverride: segs, reaimAncestorBody: "Sun");

@@ -22,6 +22,9 @@ namespace Parsek
         /// <summary>Where the new coast meets the recorded path on the planet's side: the burn.</summary>
         public readonly double JointUT;
 
+        /// <summary>As far out as this from the planet a coast may dip lower than the recorded one.</summary>
+        public double ClearRadius = double.PositiveInfinity;
+
         /// <summary>The largest burn over one lap of the moon (m/s), for the log.</summary>
         public double DearestBurn;
 
@@ -34,6 +37,8 @@ namespace Parsek
 
         public double StartUT => Arrives ? JointUT : CrossingUT;
         public double EndUT => Arrives ? CrossingUT : JointUT;
+        /// <summary>The ship's speed against the moon at the edge.</summary>
+        public double EdgeSpeed => edgeVelocity.magnitude;
 
         /// <summary>The new coast for one place of the moon.</summary>
         internal struct Aim
@@ -67,7 +72,7 @@ namespace Parsek
         /// The coast that meets the moon standing at <paramref name="moonPosition"/> when the ship passes its
         /// edge, on a path turned by <paramref name="pathTurnRadians"/> whose part at the moon is turned by
         /// <paramref name="moonSideTurnRadians"/>. False when there is none, or when it would dip lower over
-        /// the planet than the recorded one.
+        /// the planet than the recorded one, within <see cref="ClearRadius"/> of it.
         /// </summary>
         internal bool TryAim(
             double pathTurnRadians, double moonSideTurnRadians, Vector3d moonPosition, Vector3d moonVelocity,
@@ -82,7 +87,7 @@ namespace Parsek
                     Vector3d.Cross(jointPosition, jointVelocity), out Vector3d leaving, out Vector3d arriving))
                 return false;
             if (Vector3d.Dot(from, leaving) < 0.0 && Vector3d.Dot(to, arriving) > 0.0
-                && LowPoint(from, leaving) < 0.9 * LowPoint(jointPosition, jointVelocity))
+                && LowPoint(from, leaving) < Math.Min(ClearRadius, 0.9 * LowPoint(jointPosition, jointVelocity)))
                 return false;
             aim.Position = from;
             aim.Velocity = leaving;

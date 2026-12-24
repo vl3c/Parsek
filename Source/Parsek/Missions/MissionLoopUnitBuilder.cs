@@ -902,7 +902,7 @@ namespace Parsek
             plan.DepartureTurnEligible = plan.DepartureTurnDecline == null;
             plan.DepartureTurnInPlace = plan.DepartureTurnEligible && inputs.LaunchOrbitOnly;
             if (schedule.HasValue && schedule.Value.MoonLaunch != null)
-                StampMoonTurn(mission.Name, inputs, committed, schedule.Value, coupled, ref plan);
+                StampMoonTurn(request, inputs, riders, schedule.Value, coupled, ref plan);
             return plan;
         }
 

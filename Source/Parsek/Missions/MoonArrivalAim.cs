@@ -65,7 +65,7 @@ namespace Parsek
 
         private MoonArrivalAim(
             string moonName, in TwoBodyOrbit moon, in OrbitSegment elements, in BodyRotation planet, bool groundTurnsWithMoon,
-            in MoonTrip trip, IReadOnlyList<MoonBends.Piece> pieces, double moonGravParameter, double moonReachMeters,
+            in MoonTrip trip, IReadOnlyList<MoonTrip.Piece> pieces, double moonGravParameter, double moonReachMeters,
             out string reason)
         {
             MoonName = moonName;
@@ -81,7 +81,8 @@ namespace Parsek
             bends = MoonBends.TryRead(trip, pieces, planet.GravParameter,
                 name => string.Equals(name, moonName, StringComparison.Ordinal) ? moonGravParameter : double.NaN,
                 moonReachMeters,
-                MoonBends.BurnLimitFor(elements.inclination, TwoPi * elements.semiMajorAxis / moon.Period), PlaceOnLap, out reason);
+                new MoonBends.Limits(
+                    MoonBends.BurnLimitFor(elements.inclination, TwoPi * elements.semiMajorAxis / moon.Period)), PlaceOnLap, out reason);
         }
 
         /// <summary>
@@ -91,7 +92,7 @@ namespace Parsek
         /// moon's ground, which then turns with the moon's lap. Pure.
         /// </summary>
         internal static MoonArrivalAim TryRead(
-            in MoonTrip trip, IReadOnlyList<MoonBends.Piece> pieces, in StationLiveOrbit moonOrbit, in BodyRotation planet,
+            in MoonTrip trip, IReadOnlyList<MoonTrip.Piece> pieces, in StationLiveOrbit moonOrbit, in BodyRotation planet,
             double moonGravParameter, double moonReachMeters, bool touchesMoon, out string reason)
         {
             if (trip.CrossingUTs == null || trip.CrossingUTs.Length == 0)
@@ -204,7 +205,7 @@ namespace Parsek
                 moon.GetStateAtUT(bends.All[i].CrossingUT + later, out Vector3d position, out Vector3d velocity);
                 if (!bends.All[i].TryAim(pathDeg * Degree, (pathDeg + MoonExtraDegrees(pathDeg)) * Degree,
                         position, velocity, out found[i])
-                    || !MoonBends.Allows(found[i], bends.BurnLimit))
+                    || !bends.Limit.Allow(found[i]))
                     found = null;
             }
             return aims[pathDeg] = found;
