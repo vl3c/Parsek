@@ -36,6 +36,7 @@ namespace Parsek.Tests
 
         public void Dispose()
         {
+            ReaimPlaybackResolver.Shared.ClearOverridesForTesting();
             ReaimPlaybackResolver.Shared.ResetForTesting();
             OptimizerRepeatPassSweepTests.Reset();
             GhostPlaybackLogic.ResetForTesting();
