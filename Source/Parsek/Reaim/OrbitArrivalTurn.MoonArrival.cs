@@ -106,16 +106,9 @@ namespace Parsek.Reaim
             if (!HasRoomForATargetDay(i))
                 return ReasonNoRoom;
 
-            if (m.Touched == null || m.Touched.Contains(target))
-                return ReasonTouchesTarget;
-            if (outerMoon != null && m.Touched.Contains(outerMoon))
-                return ReasonTouchesOuterMoon;
-            if (!Turns(m.RotationPeriodOf(target)) || !Turns(m.RotationPeriodOf(moon))
-                || (outerMoon != null && !Turns(m.RotationPeriodOf(outerMoon))))
-                return ReasonBodyStandsStill;
-            if (m.Touched.Contains(moon)
-                && !(Math.Abs(m.OrbitPeriodOf(moon) / m.RotationPeriodOf(moon) - 1.0) * 180.0 <= MoonGroundDriftDeg))
-                return ReasonMoonSpins;
+            string ground = DeclineOfTheGround(m, target, moon, outerMoon);
+            if (ground != null)
+                return ground;
 
             List<Recording> pieces = LaterLinePieces(tm, i.Members, arr);
             if (LineLeavesDestination(tm, pieces, target, arr, i.ReferenceBodyOf))
@@ -149,6 +142,22 @@ namespace Parsek.Reaim
                 return null;
             string notAimed = m.AimAt == null ? string.Empty : m.AimAt(moon, outerMoon);
             return notAimed == null ? null : ReasonMoonOffTheTurn + (notAimed.Length == 0 ? notAimed : ":" + notAimed);
+        }
+
+        // Why what the flight touched after the arrival, or how the bodies there turn, keeps it from turning; else null.
+        private static string DeclineOfTheGround(in MoonArrivalInputs m, string target, string moon, string outerMoon)
+        {
+            if (m.Touched == null || m.Touched.Contains(target))
+                return ReasonTouchesTarget;
+            if (outerMoon != null && m.Touched.Contains(outerMoon))
+                return ReasonTouchesOuterMoon;
+            if (!Turns(m.RotationPeriodOf(target)) || !Turns(m.RotationPeriodOf(moon))
+                || (outerMoon != null && !Turns(m.RotationPeriodOf(outerMoon))))
+                return ReasonBodyStandsStill;
+            if (m.Touched.Contains(moon)
+                && !(Math.Abs(m.OrbitPeriodOf(moon) / m.RotationPeriodOf(moon) - 1.0) * 180.0 <= MoonGroundDriftDeg))
+                return ReasonMoonSpins;
+            return null;
         }
 
         private static bool Turns(double periodSeconds)
