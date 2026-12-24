@@ -7,15 +7,16 @@ namespace Parsek.Reaim
     /// <summary>
     /// The real station a flight to another planet leaves, for its launch times (<see cref="MoonLaunchTiming"/>):
     /// it is back at the recorded undock once a lap, and a launch a part of a lap later leaves it that part of a lap
-    /// further on, with everything up to the planet's edge turned along. That holds for a round orbit, about the
-    /// planet's pole when it is level and about its own normal when it is tilted. A stretched orbit points one way
-    /// among the stars, and so does one flown against the planet's turn for this purpose: the ship leaves on whole
-    /// laps only, as recorded, and what is left to turn is a bend at the planet's edge. Immutable, pure.
+    /// further on, with everything up to the planet's edge turned along: about the planet's pole when the orbit is
+    /// level and about its own normal when it is tilted (<see cref="Lap"/>). An orbit too stretched for that
+    /// (<see cref="StationLap.MaxMissShare"/>) points one way among the stars: the ship leaves on whole laps
+    /// only, as recorded, and what is left to turn is a bend or a jump at the planet's edge. Immutable, pure.
     /// </summary>
     internal sealed class LaunchStation
     {
-        /// <summary>The furthest the station may stand from where a turn puts it, as a share of its distance from
-        /// the planet's centre: the same 2% a ship may be moved across to a station
+        /// <summary>The furthest the station may stand from where a turn puts it, as a share of its distance from the
+        /// planet's centre, for the turn to go about the pole; and for one that goes round evenly, by the clock, as the
+        /// launches from a station round a moon need it. The same 2% a ship may be moved across to a station
         /// (<c>StationOverhead.MaxCorrectionShare</c>), about 14 km in a low orbit round Kerbin.</summary>
         internal const double MaxMissShare = 0.02;
 
@@ -36,12 +37,14 @@ namespace Parsek.Reaim
         internal bool WholeLapsOnly { get; }
         /// <summary>The normal of a tilted orbit a turn goes about; null for the planet's pole and when
         /// <see cref="WholeLapsOnly"/>.</summary>
-        internal LaunchTurnAxis Axis { get; }
-        /// <summary>The worst miss of the turn as a share of the distance; NaN when none was worked out.</summary>
-        internal double MissShare { get; }
+        internal LaunchTurnAxis Axis => WholeLapsOnly ? null : Lap.Axis;
+        /// <summary>How long the station takes to go round by a turn, and about what.</summary>
+        internal StationLap Lap { get; }
+        /// <summary>The station goes round the pole by the same angle in the same time, to <see cref="MaxMissShare"/>.</summary>
+        internal bool GoesRoundEvenly { get; }
 
         private LaunchStation(uint pid, string guid, string name, double lapSeconds, double undockUT, double lateSeconds,
-            bool wholeLapsOnly, LaunchTurnAxis axis, double missShare)
+            bool wholeLapsOnly, StationLap lap, bool goesRoundEvenly)
         {
             Pid = pid;
             Guid = guid;
@@ -50,8 +53,8 @@ namespace Parsek.Reaim
             UndockUT = undockUT;
             LateSeconds = lateSeconds;
             WholeLapsOnly = wholeLapsOnly;
-            Axis = axis;
-            MissShare = missShare;
+            Lap = lap;
+            GoesRoundEvenly = goesRoundEvenly;
         }
 
         /// <summary>Reads the station from its live orbit; null when that cannot be read. Pure.</summary>
@@ -64,12 +67,12 @@ namespace Parsek.Reaim
             if (!(lapSeconds > 0.0) || double.IsInfinity(lapSeconds) || double.IsNaN(passUT - undockUT)
                 || !TwoBodyOrbit.TryCreateFromSegmentStoredFrame(orbit, planet.GravParameter, out _))
                 return null;
-            double late = passUT - undockUT;
-            double miss = MissShareOfATurn(orbit, planet, lapSeconds, passUT, out LaunchTurnAxis axis);
-            // Against the planet's turn a later launch turns the way out the other way round, which the launch search
-            // does not know.
-            bool wholeLaps = !(miss <= MaxMissShare) || (axis != null && Math.Abs(orbit.inclination) >= 90.0);
-            return new LaunchStation(pid, guid, name, lapSeconds, undockUT, late, wholeLaps, wholeLaps ? null : axis, miss)
+            StationLap lap = StationLap.TryRead(orbit, planet, passUT);
+            if (lap == null)
+                return null;
+            bool wholeLaps = !(lap.MissShare <= StationLap.MaxMissShare);
+            bool evenly = MissShareOfATurn(orbit, planet, lapSeconds, passUT, out LaunchTurnAxis axis) <= MaxMissShare && axis == null;
+            return new LaunchStation(pid, guid, name, lapSeconds, undockUT, passUT - undockUT, wholeLaps, lap, evenly)
                 { AsRecorded = asRecorded };
         }
 
@@ -119,7 +122,7 @@ namespace Parsek.Reaim
             var ic = CultureInfo.InvariantCulture;
             return "station=" + Pid.ToString(ic) + (AsRecorded ? " as recorded" : "") + " late=" + LateSeconds.ToString("F2", ic) + "s "
                 + (WholeLapsOnly ? "whole laps only" : Axis != null ? "turns about its own orbit" : "turns about the pole")
-                + " miss=" + (100.0 * MissShare).ToString("F2", ic) + "%";
+                + " miss=" + (100.0 * Lap.MissShare).ToString("F2", ic) + "%";
         }
     }
 }

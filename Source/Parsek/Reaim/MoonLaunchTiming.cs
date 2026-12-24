@@ -257,7 +257,7 @@ namespace Parsek.Reaim
             if (Station != null && LaunchMoon == null)
                 return MoonLaunchTurns.FromStation(Departure, OffBest, MoonPeriodSeconds, ut => solveAt(ut, false),
                     new MoonGroundSteps(MoonPeriodSeconds, Shift, ut => solveAt(ut, true), Orbits.LateSeconds),
-                    Station.WholeLapsOnly);
+                    Station.WholeLapsOnly, Station.Lap);
             if (Ground != null)
                 return new MoonLaunchTurns(Departure, OffBest, Ground, ut => solveAt(ut, true));
             return new MoonLaunchTurns(Departure, OffBest, MoonPeriodSeconds, ut => solveAt(ut, false),

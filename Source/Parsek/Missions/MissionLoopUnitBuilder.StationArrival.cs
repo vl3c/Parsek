@@ -14,8 +14,9 @@ namespace Parsek
         /// (<see cref="LaunchPlanRequest.TargetStation"/>), and leaves that one as the only station the arrival waits
         /// for: a flight with a second station (its start) names neither or the other in the extraction. A loop whose
         /// station was moved or lost keeps its launches and arrives where the recording has the station
-        /// (<see cref="StationsAsFlown"/>); a supply route is not timed to one that is not where the flight met it, and holds.
-        /// Every other flight is untouched. Changes the request, not the lists it was made with.
+        /// (<see cref="StationsAsFlown"/>); a supply route is not timed to one that is not where the flight met it, and holds
+        /// (<see cref="KeepReading"/>). A flight that also comes down there past a station no turn over the ground follows
+        /// (<see cref="LeavesNoTurnToTheGround"/>) and every other flight are untouched. Changes the request, not the lists it was made with.
         /// </summary>
         private static void TimeToTheStationAtTheTarget(ref LaunchPlanRequest request)
         {
@@ -23,9 +24,18 @@ namespace Parsek
                 || !TryReadStationAtTarget(request, out StationLockResult read)
                 || GoesToAMoonOf(read.Meeting.BodyName, request))
                 return;
-            request.TargetStation = read;
             bool timed = read.Match.Class == StationOrbitClass.Match;
             string planet = read.Meeting.BodyName;
+            KeepReading(request, read);
+            if (timed && LeavesNoTurnToTheGround(request, read, out string why))
+            {
+                if (!SuppressLogging)
+                    ParsekLog.InfoRateLimited("Reaim", "station-arrival|" + request.Mission.Id + "|" + why,
+                        $"MissionLoopUnit: mission='{request.Mission.Name}' docks with station={read.Candidate.StationPid} at {planet} and " +
+                        $"comes down there: the arrival is not turned to it, reason={why}", 60.0);
+                return;
+            }
+            request.TargetStation = read;
             ConstraintExtraction extraction = request.Extraction;
             var kept = extraction.Constraints.FindAll(c => c.Kind != ConstraintKind.VesselOrbital || c.BodyName != planet);
             if (timed)
@@ -51,6 +61,45 @@ namespace Parsek
                     (!timed ? "not where the flight met it, so nothing waits for it"
                         : read.AsRecorded ? "it was moved or is gone: the arrival is timed to where the recording has it"
                         : "the arrival is timed to it"), 60.0);
+        }
+
+        // A supply route knows the station it is locked to from the station lock. Where that names none, because the
+        // flight docks with more than one, this one is what it is rebuilt by and holds for.
+        private static void KeepReading(in LaunchPlanRequest request, in StationLockResult read)
+        {
+            if (request.Settings.ReadsStationsAsFlown || request.StationLock.HaveMeeting)
+                return;
+            StationLockMemo.Remember(request.Mission.Id, read);
+            StationLoopCancel.ObserveRouteBacking(request.Mission, read, request.Committed);
+        }
+
+        // The air and the ground turn about the planet's pole alone, so a flight that goes through both cannot follow a
+        // tilted or stretched station (todo LOOP-TILTED-STATION-THEN-GROUND).
+        private static bool LeavesNoTurnToTheGround(in LaunchPlanRequest request, in StationLockResult read, out string why)
+        {
+            why = null;
+            string planet = read.Meeting.BodyName;
+            IReadOnlyList<Recording> committed = request.Committed;
+            var members = request.MemberIndices.FindAll(m => m >= 0 && m < committed.Count && committed[m] != null).ConvertAll(m => committed[m]);
+            if (!SurfaceCoupledBodiesOf(
+                    members, CollectLoopRiders(committed, request.MemberIndices, request.Tree), request.MemberIndices, committed,
+                    planet).Contains(planet))
+                return false;
+            StationLap lap = LapToTurnTo(request, read, true);
+            if (!(lap?.MissShare <= StationLap.MaxMissShare))
+                why = OrbitArrivalTurn.ReasonStationOffTheTurn;
+            else if (StationAndGround.LapsToTheFirst(read.Match.PeriodSeconds, request.Bodies.RotationPeriod(planet), lap.Direction) == 0)
+                why = OrbitArrivalTurn.ReasonTouchesTarget;
+            return why != null;
+        }
+
+        private static StationLap LapToTurnTo(in LaunchPlanRequest request, in StationLockResult read, bool comesDown)
+        {
+            var geometry = (IStationGeometrySource)request.Bodies;
+            StationLiveOrbit live = geometry.ReadStationOrbit(read.Candidate.StationPid, read.Candidate.StationGuid);
+            TrajectoryMath.BoundaryFrame.BodyRotation? planet = geometry.BodyRotationOf(read.Meeting.BodyName);
+            return live.Found && planet.HasValue
+                ? StationLap.TryRead(live.Elements, planet.Value, read.Match.PassUT, comesDown) : null;
         }
 
         // The reading of the first dock round another planet: the destination a supply route names, else the first dock
@@ -107,19 +156,15 @@ namespace Parsek
             ref ArrivalHoldPlanner.ArrivalHoldResult hold, out ClockOfTheTurn clock)
         {
             StationLockResult read = request.TargetStation;
-            var geometry = (IStationGeometrySource)request.Bodies;
             uint pid = read.Candidate.StationPid;
             string guid = read.Candidate.StationGuid;
-            StationLiveOrbit live = geometry.ReadStationOrbit(pid, guid);
-            TrajectoryMath.BoundaryFrame.BodyRotation? planet = geometry.BodyRotationOf(plan.TargetBody);
             HashSet<string> station = RecordingsOf(pid, guid, request.Committed);
             HashSet<string> touched = SurfaceCoupledBodiesOf(
                 unit.Members, unit.LoopRiders, unit.MemberIndices, request.Committed, plan.TargetBody);
             bool comesDown = touched.Contains(plan.TargetBody);
             unit.IsBesideItsStation = sec => sec.anchorVesselId == pid
                 || (sec.anchorRecordingId != null && station.Contains(sec.anchorRecordingId));
-            StationLap lap = live.Found && planet.HasValue
-                ? StationLap.TryRead(live.Elements, planet.Value, read.Match.PassUT, comesDown) : null;
+            StationLap lap = LapToTurnTo(request, read, comesDown);
             double daySeconds = request.Bodies.RotationPeriod(plan.TargetBody);
             StationAndGround both = comesDown
                 ? StationAndGround.TryMake(

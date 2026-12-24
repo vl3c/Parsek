@@ -181,9 +181,12 @@ namespace Parsek
             }
             else if (betweenPlanets)
                 changed = changed && !SameArrivalStation(last.Unit, unit);
-            if (changed && nowUT > 0.0)
+            // With no ship in the air by either build there is nothing to finish, and a date to launch from would take
+            // the next launch with it: from the ground it goes up to a day before the best time its window is counted by.
+            double untilUT = double.NaN;
+            bool underWay = changed && nowUT > 0.0 && TryGetRunUnderWay(flying, nowUT, out _, out untilUT);
+            if (underWay || (changed && nowUT > 0.0 && TryGetRunUnderWay(unit, nowUT, out _, out _)))
             {
-                bool underWay = TryGetRunUnderWay(flying, nowUT, out _, out double untilUT);
                 // The same run is still being finished: its end, worked out again, is the one the launches are counted from.
                 if (last.Finishing == null || !underWay || Math.Abs(untilUT - last.Finishing.UntilUT) > SameLaunchSeconds)
                 {

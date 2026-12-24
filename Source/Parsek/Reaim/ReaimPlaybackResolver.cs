@@ -1001,6 +1001,11 @@ namespace Parsek.Reaim
             LandingAim.Window landing = landingTurn
                 ? DecideLandingWindow(plan, windowIndex, launchBody, targetBody, arriveDecline == null, shell)
                 : default(LandingAim.Window);
+            // A window that meets its station's planet and cannot arrive later keeps the turn solved for its path, without a
+            // jump, and waits at the edge for the station to stand over it: less than a lap where the flight lands nowhere.
+            bool waitsForTheStation = plan.ArrivalStationPid != 0u && arriveDecline == null;
+            if (waitsForTheStation && landing.TurnsTheWayIn)
+                landing = default(LandingAim.Window);
             string notAimed = null, engagedLine = null;
             double cornerDeg = double.NaN;
             bool aimed = landing.TurnsTheWayIn && TryAimAtTurnedEntry(
@@ -1023,7 +1028,9 @@ namespace Parsek.Reaim
                     progradeWanted, usedCandidateIndex, hasDepartureOverride, centreTiltRepinned,
                     ref arriveDecline, ref shell, ref transferOrbit, ref arrivalTurnDeg, ref soiEntryUT,
                     ref departureTurnDeg, ref engagedLine, ref landing, out arrivesLaterSeconds, out cornerDeg, out notAimed);
-                if (landing.ArrivesLater && !aimed)
+                if (landing.ArrivesLater && !aimed && waitsForTheStation)
+                    landing = default(LandingAim.Window);
+                else if (landing.ArrivesLater && !aimed)
                 {
                     landing.TurnTheWayIn(plan.LandingHold, windowIndex);
                     aimed = TryAimAtTurnedEntry(

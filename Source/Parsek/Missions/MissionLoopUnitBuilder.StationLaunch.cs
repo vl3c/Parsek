@@ -92,7 +92,7 @@ namespace Parsek
             LaunchStation station = null;
             if (why == null && (station = ReadLaunchStation(geometry, start, shape.LaunchMoon)) == null)
                 why = StationLaunchDeclineOrbit;
-            if (why == null && (station.WholeLapsOnly || station.Axis != null))
+            if (why == null && !station.GoesRoundEvenly)
                 why = StationLaunchDeclineNotLevel;
             if (why == null)
                 return station;
