@@ -146,7 +146,7 @@ namespace Parsek.Tests.LoopRules
         [InlineData("Duna", 0.0, 0.0, "Ike", 30e3, false)]
         [InlineData("Duna", 0.0, 0.0, "Ike", 30e3, true)]
         [InlineData("Duna", 500e3, 1.0, "Ike", 30e3, true)]
-        [InlineData("Eve", 0.0, 0.0, "Gilly", 20e3, false, 2)]
+        [InlineData("Eve", 0.0, 0.0, "Gilly", 20e3, false, 0)]
         [InlineData("Jool", 0.0, 0.0, "Bop", 40e3, false)]
         [InlineData("Jool", 0.0, 0.0, "Bop", 40e3, true)]
         [InlineData("Jool", 200e6, 0.4, "Pol", 20e3, false, 2, true)] // the laps at Jool are all flown

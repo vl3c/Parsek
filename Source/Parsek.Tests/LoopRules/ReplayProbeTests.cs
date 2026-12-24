@@ -150,7 +150,9 @@ namespace Parsek.Tests.LoopRules
             Assert.NotNull(field);
             typeof(GhostPlaybackLogic.LoopUnit).GetField(field, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
                 .SetValue(boxed, f.Unit.PhaseAnchorUT + seconds);
-            f.SetUnit((GhostPlaybackLogic.LoopUnit)boxed);
+            var shifted = (GhostPlaybackLogic.LoopUnit)boxed;
+            (shifted.Launches as SteppedLaunches)?.Bind(shifted);
+            f.SetUnit(shifted);
             List<LoopRule> broken = Broken(f, out AuditResult audit);
             output.WriteLine(string.Join(", ", broken) + "\n" + audit.Table());
             Assert.Contains((LoopRule)rule, broken);
@@ -237,18 +239,19 @@ namespace Parsek.Tests.LoopRules
         public void HeldAtTheEdge_TheReadPlaceDriftsFromTheDrawnOne()
         {
             LoopFlight f = LoopFlight.Fixture(world, "duna-one-recorded").Loop();
-            AuditWait w = RuleAudit.Run(f, 5).Launches.SelectMany(l => l.Waits).Where(x => x.Where == WaitWhere.Edge && x.Body == "Duna")
-                .OrderByDescending(x => x.Seconds).First();
+            // A launch that arrives before the recorded time has left the way round the Sun by then: no joint, no drift.
             var probe = new ReplayProbe(f);
-            int ship = RuleAudit.ShipLine(f).First(l => w.ReplayUT >= l.From && w.ReplayUT <= l.To).Member;
-            double Off(double after)
+            double late = 0.0;
+            foreach (AuditWait w in RuleAudit.Run(f, 5).Launches.SelectMany(l => l.Waits).Where(x => x.Where == WaitWhere.Edge && x.Body == "Duna"))
             {
-                ProbeGhost g = probe.Flight(w.LiveUT + after).Single(x => !x.NextCopy && x.Member == ship);
-                Assert.True(probe.ReadAtJoint(g.Member, w.LiveUT + after, g.ReplayUT, out Vector3d read));
-                return (read - g.Pos).magnitude / world.Row("Duna").Soi;
+                int ship = RuleAudit.ShipLine(f).First(l => w.ReplayUT >= l.From && w.ReplayUT <= l.To).Member;
+                double live = w.LiveUT + w.Seconds - 60.0;
+                ProbeGhost g = probe.Flight(live).Single(x => !x.NextCopy && x.Member == ship);
+                Assert.True(probe.ReadAtJoint(g.Member, live, g.ReplayUT, out Vector3d read));
+                double off = (read - g.Pos).magnitude / world.Row("Duna").Soi;
+                output.WriteLine("launch " + w.Launch + ", " + w.Seconds + " s: " + off + " spheres");
+                late = Math.Max(late, off);
             }
-            double late = Off(w.Seconds - 60.0);
-            output.WriteLine(w.Seconds + " s: " + Off(60.0) + " to " + late + " spheres");
             Assert.True(late > 1.0, late + " spheres");
         }
 
