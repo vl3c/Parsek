@@ -32,6 +32,8 @@ Not released yet.
   probe along: the ship arrives when its landing place has come round. (REAIM-LANDING-ARRIVES-LATER)
 - **Loops and routes to moons of other planets arrive when the moon is in place,** not far out from
   the planet. Landings on Gilly and a few other launches still wait. (REAIM-LANDING-ARRIVAL-TURN)
+- **A loop that docks at a base on the ground keeps its launch time,** and a route to a base on
+  another planet comes in over it without a wait or a jump. (LOOP-DOCK-AT-A-BASE-UNTIMES-THE-FLIGHT)
 - **The few looped flights that still jump there now wait beside their planet** and jump once, when
   they leave, not hours before it. (REAIM-UNTURNED-WAIT-LEAVES-PLANET)
 - **Loops and routes between planets launch at the true transfer windows,** from their next launch

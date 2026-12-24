@@ -359,6 +359,9 @@ Supported (extract `VesselOrbital`):
   constraint set already operates in (the LKO-resupply shape: pad Rotation(Kerbin) +
   VesselOrbital(station around Kerbin)).
 
+- A vessel met on the ground is no anchor at all: it is taken out before this classification
+  (`MissionPeriodicity.LeaveOutBases`, 2026-12-24, `docs/parsek-missions-design.md`).
+
 Still rejected (fail closed, reason string preserved):
 - Two or more DISTINCT vessel anchors in one window (multi-rendezvous tours).
 - Cross-parent vessel anchors (station around the destination body): Tier 2.
