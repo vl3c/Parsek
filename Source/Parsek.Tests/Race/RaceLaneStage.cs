@@ -157,6 +157,7 @@ namespace Parsek.Tests.Race
                 Load();
             inFlight = flight;
             onMap.Clear();
+            ghostAltitudes.Clear();
             session = RaceSession.Open(link, RaceFolder.ForSave(SaveDirectory));
             boot.StartSync(session, save, flight, loadedSave);
             if (!flight)
@@ -228,11 +229,18 @@ namespace Parsek.Tests.Race
             if (inFlight)
                 foreach (RivalFlight flight in session.Runtime.Rivals.Flights)
                     if (TryPlace(flight, ut, out string body, out double altitude))
+                    {
+                        // A far ghost on a recorded orbit is placed under warp; any other keeps the place it was first put at.
+                        if (flight.OrbitSegments.Count > 0 || !ghostAltitudes.ContainsKey(flight.RecordingId))
+                            ghostAltitudes[flight.RecordingId] = altitude;
                         reading.Ghosts.Add(new RivalGhostRow
                         {
-                            PlayerId = flight.Header.PlayerId, RecordingId = flight.Header.RecordingId, BodyName = body, Altitude = altitude,
+                            PlayerId = flight.Header.PlayerId, RecordingId = flight.Header.RecordingId, BodyName = body,
+                            Altitude = ghostAltitudes[flight.RecordingId],
+                            IconBodyName = body, IconAltitude = altitude,
                             Verdict = RivalLaneFrame.Token(RivalLaneVerdict.Play),
                         });
+                    }
             List<KeyValuePair<string, string>> payload = TestCommandRivalsReadback.BuildPayload(reading);
             ParsekLog.Info(Seam, string.Format("listhandles kind=rivals count={0} truncated={1}{2}",
                 TestCommandListHandles.CountFromPayload(payload, ListHandlesKind.Rivals), TestCommandListHandles.TruncatedFromPayload(payload),
@@ -257,12 +265,14 @@ namespace Parsek.Tests.Race
             session.Sync.Stop();
             session.Runtime.SceneExit();
             onMap.Clear();
+            ghostAltitudes.Clear();
             session.Runtime.SceneReady(GameScenes.TRACKSTATION, RivalFlightFlattenTests.Body);
             foreach (RivalFlight flight in session.Runtime.Rivals.Flights)
                 TryPlace(flight, ut, out _, out _);
         }
 
         private readonly HashSet<string> onMap = new HashSet<string>();
+        private readonly Dictionary<string, double> ghostAltitudes = new Dictionary<string, double>();
 
         /// <summary>Where the flight's own data puts it, over the stock bodies.</summary>
         private bool TryPlace(RivalFlight flight, double ut, out string body, out double altitude)

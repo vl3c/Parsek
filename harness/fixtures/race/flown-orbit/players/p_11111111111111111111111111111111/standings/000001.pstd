@@ -1,0 +1,275 @@
+STANDING
+{
+	raceFormat = 1
+	seq = 1
+	playerId = p_11111111111111111111111111111111
+	exportedRealTime = 2026-12-24T00:55:31Z
+	frontierUT = 345.179999999976
+	LOOK
+	{
+		displayName = Ana
+		look = 0
+		siteSlot = 0
+	}
+	RECORDINGS
+	{
+		REC
+		{
+			id = 71288de785d2472ea60da273f42ce1c6
+			tree = fc1ad3c0a1984f36bce1cde9ce519d87
+			startUT = 3.6800000000000028
+			endUT = 345.179999999976
+			prec = 0823565c9935d0b9
+			ghost = 8b0cd0f637f1e090
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+	}
+	TREES
+	{
+		TREE
+		{
+			id = fc1ad3c0a1984f36bce1cde9ce519d87
+			hash = 52e2d44c9447699b
+			proof = fceab39d0a3c79b064286f683ba42623f575dc9945fcb4463130f820f099581b
+		}
+	}
+	MILESTONES
+	{
+		M
+		{
+			id = FirstCrewToSurvive
+			ut = 345.33999999997587
+			recordingId = 71288de785d2472ea60da273f42ce1c6
+			since = 1
+		}
+		M
+		{
+			id = FirstLaunch
+			ut = 4.8199999999999852
+			recordingId = 71288de785d2472ea60da273f42ce1c6
+			since = 1
+		}
+		M
+		{
+			id = Kerbin/Landing
+			ut = 342.93999999997806
+			recordingId = 71288de785d2472ea60da273f42ce1c6
+			since = 1
+		}
+		M
+		{
+			id = Kerbin/Science
+			ut = 345.33999999997587
+			recordingId = 71288de785d2472ea60da273f42ce1c6
+			since = 1
+		}
+	}
+	NAMES
+	{
+		VESSEL
+		{
+			id = 71288de785d2472ea60da273f42ce1c6
+			name = Jumping Flea
+		}
+		MISSION
+		{
+			id = fc1ad3c0a1984f36bce1cde9ce519d87
+			name = Jumping Flea
+		}
+	}
+	DISCLOSURE
+	{
+		testTooling = True
+		MOD_LIST
+		{
+			MOD
+			{
+				id = 0Harmony
+				version = 2.2.1.0
+			}
+			MOD
+			{
+				id = ClickThroughBlocker
+				version = 2.1.10.23
+			}
+			MOD
+			{
+				id = Google.Protobuf
+				version = 3.10.1.0
+			}
+			MOD
+			{
+				id = HarmonyKSP
+				version = 2.2.1.0
+			}
+			MOD
+			{
+				id = KRPC
+				version = 0.5.4.0
+			}
+			MOD
+			{
+				id = KRPC.Core
+				version = 0.5.4.0
+			}
+			MOD
+			{
+				id = KRPC.DockingCamera
+				version = 0.5.4.0
+			}
+			MOD
+			{
+				id = KRPC.Drawing
+				version = 0.5.4.0
+			}
+			MOD
+			{
+				id = KRPC.IO.Ports
+				version = 0.0.0.0
+			}
+			MOD
+			{
+				id = KRPC.InfernalRobotics
+				version = 0.5.4.0
+			}
+			MOD
+			{
+				id = KRPC.KerbalAlarmClock
+				version = 0.5.4.0
+			}
+			MOD
+			{
+				id = KRPC.LiDAR
+				version = 0.5.4.0
+			}
+			MOD
+			{
+				id = KRPC.MechJeb
+				version = 0.8.1.0
+			}
+			MOD
+			{
+				id = KRPC.RemoteTech
+				version = 0.5.4.0
+			}
+			MOD
+			{
+				id = KRPC.SpaceCenter
+				version = 0.5.4.0
+			}
+			MOD
+			{
+				id = KRPC.UI
+				version = 0.5.4.0
+			}
+			MOD
+			{
+				id = KSP
+				version = 0.0.0.0
+			}
+			MOD
+			{
+				id = KSPCommunityFixes
+				version = 1.41.0.0
+			}
+			MOD
+			{
+				id = KSPSteamCtrlr
+				version = 0.0.1.35
+			}
+			MOD
+			{
+				id = MechJeb2
+				version = 2.5.1.0
+			}
+			MOD
+			{
+				id = MechJebLib
+				version = 1.0.0.0
+			}
+			MOD
+			{
+				id = MechJebLibBindings
+				version = 1.0.0.0
+			}
+			MOD
+			{
+				id = ModuleManager
+				version = 4.2.3.0
+			}
+			MOD
+			{
+				id = MultipleModulePartAPI
+				version = 1.0.0.0
+			}
+			MOD
+			{
+				id = Parsek
+				version = 1.0.5.0
+			}
+			MOD
+			{
+				id = TestingTools
+				version = 0.5.4.0
+			}
+			MOD
+			{
+				id = ToolbarController
+				version = 0.1.9.14
+			}
+			MOD
+			{
+				id = alglib
+				version = 1.0.0.0
+			}
+		}
+		DIFFICULTY
+		{
+			CanQuickLoad = True
+			CanRestart = True
+			CanLeaveToEditor = True
+			AutoHireCrews = False
+			MissingCrewsRespawn = True
+			RespawnTimer = 7200
+			BypassEntryPurchaseAfterResearch = True
+			AllowStockVessels = False
+			IndestructibleFacilities = False
+			ResourceAbundance = 1
+			ReentryHeatScale = 1
+			EnableCommNet = True
+			AllowOtherLaunchSites = False
+			persistKerbalInventories = False
+			StartingFunds = 25000
+			StartingScience = 0
+			StartingReputation = 0
+			FundsGainMultiplier = 1
+			RepGainMultiplier = 1
+			ScienceGainMultiplier = 1
+			FundsLossMultiplier = 1
+			RepLossMultiplier = 1
+			RepLossDeclined = 1
+			AllowNegativeCurrency = False
+			PressurePartLimits = False
+			GPartLimits = False
+			GKerbalLimits = False
+			KerbalGToleranceMult = 1
+			ResourceTransferObeyCrossfeed = False
+			ActionGroupsAlways = False
+			BuildingImpactDamageMult = 0.05
+			PartUpgradesInSandbox = False
+			PartUpgradesInCareer = True
+			EnableFullSASInSandbox = False
+			EnableKerbalExperience = True
+			ImmediateLevelUp = False
+			requireSignalForControl = False
+			plasmaBlackout = False
+			rangeModifier = 1
+			DSNModifier = 1
+			occlusionMultiplierVac = 0.9
+			occlusionMultiplierAtm = 0.75
+			enableGroundStations = True
+		}
+	}
+}
+// parsek-proof 4417 0c1905c591b4ad30d09f932d9e38b26bdef2a4cf74c4f64b64e3953ed999be76
