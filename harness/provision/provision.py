@@ -64,6 +64,7 @@ import leases  # noqa: E402  (the copy-lease contract: one thread owns one insta
 
 import krpcdocs  # noqa: E402  (run.py hides kRPC's doc XML for a boot; INSTALL undoes a leftover)
 import leaseio  # noqa: E402  (copy-lease file I/O, shared with run.py and tools/ksp_lease.py)
+import outsidelinks  # noqa: E402  (what in a copy leads outside the umbrella, shared with run.py)
 
 # ---------------------------------------------------------------------------
 # Paths + context
@@ -116,10 +117,6 @@ class ProvisionContext:
     # provision then takes only that copy's slot lock (never the machine lock),
     # touches only that copy, and re-pins the lease to the DLL it deployed.
     lease: Optional[Dict] = None
-    # Read-only base that links assets: files hard-linked vs copied over every
-    # dev-sourced mod CLONE placed this run (logged once after the copy loop).
-    base_link_totals: Dict[str, int] = field(default_factory=lambda: {
-        "linked": 0, "linkedBytes": 0, "copied": 0, "copiedBytes": 0})
 
     @property
     def dev_install(self) -> str:
@@ -136,26 +133,16 @@ class ProvisionContext:
 
     @property
     def base_read_only(self) -> bool:
-        """``baseInstallReadOnly``: the base install is never written. Without
-        ``baseInstallLinkAssets`` nothing in it is hard-linked into the instance;
-        with it only files the game never writes are (links_shared_assets,
-        links_base_assets), and no file attribute is ever cleared through a link
-        (_unlink_existing_file)."""
+        """``baseInstallReadOnly``: the base install is never written and shares no
+        file with the instance, so everything taken from it is a real copy, and no
+        file attribute is ever cleared through a link (_unlink_existing_file)."""
         return bool(self.profile.get("baseInstallReadOnly"))
 
     @property
     def links_shared_assets(self) -> bool:
-        """CLONE hard-links the KSP data dir's shared asset files from the base
-        (provlib.profile_links_shared_assets): every dev-install profile, and a
-        read-only base that sets ``baseInstallLinkAssets``."""
+        """CLONE hard-links the KSP data dir's shared asset files from the dev install
+        (provlib.profile_links_shared_assets): every profile but a read-only base's."""
         return provlib.profile_links_shared_assets(self.profile)
-
-    @property
-    def links_base_assets(self) -> bool:
-        """CLONE hard-links the read-only asset files of the copied GameData entries
-        (provlib.profile_links_base_gamedata_assets); False on every dev-install
-        profile, whose dev-sourced mods are copied as always."""
-        return provlib.profile_links_base_gamedata_assets(self.profile)
 
     @property
     def clone_skip_toplevel(self) -> tuple:
@@ -1050,7 +1037,7 @@ def phase_clone(ctx: ProvisionContext):
         kind = (provlib.classify_gamedata_entry(os.path.basename(link), dev)
                 if link.startswith("GameData/") else "junction-stock-tree")
         log(ctx, "Info", "Clone", "junction %s -> %s (%s)" % (link, target, kind))
-    if not _check_stock_payload(ctx, junctions):
+    if not _check_clone_sources(ctx, junctions):
         return junctions, dev_status
 
     # EC-12: optional mods may be absent from the dev GameData. required=false ->
@@ -1109,7 +1096,14 @@ def phase_clone(ctx: ProvisionContext):
     # COMPLETE provision left an instance whose buildID64 already matches AND whose
     # junctions still resolve (VERIFY re-checks buildID/settings/DLLs/junctions in
     # full afterward, so nothing this elides goes unverified).
-    if _clone_surface_skips(ctx, junctions):
+    # A shared file hashes the same as a copy of it, so the hash gates below would
+    # keep one: whatever leads outside the umbrella is placed again.
+    leads_out = _outside_entries(ctx)
+    if leads_out:
+        log(ctx, "Info", "Clone", "placing again, they lead outside the umbrella: %s"
+            % ", ".join(sorted(leads_out)))
+    if not any(e.partition("/")[0] != "GameData" for e in leads_out) \
+            and _clone_surface_skips(ctx, junctions):
         log(ctx, "Info", "Clone",
             "SF9 skip mutable-surface copy + junctions (hash-match; prior complete instance)")
         if not ctx.links_shared_assets:
@@ -1127,16 +1121,8 @@ def phase_clone(ctx: ProvisionContext):
             return junctions, dev_status
     gd_instance = os.path.join(ctx.instance_dir, "GameData")
     os.makedirs(_long(gd_instance), exist_ok=True)
+    _remove_outside_leftovers(ctx, leads_out, copy_mods, junctions)
     prior_dev = (ctx.prior_manifest or {}).get("devSourcedMods", {}) or {}
-    # A copy placed by an older link rule hashes the same as a right one, so the
-    # hash alone would keep a link that must be a copy now.
-    relink = set()
-    if ctx.links_base_assets:
-        shared, _ = _paths_shared_with_base(ctx, "GameData")
-        relink = {rel.split("/")[1] for rel in shared if rel.count("/") >= 1}
-        if relink:
-            log(ctx, "Info", "Clone", "re-placing entries that share a writable file with the base: %s"
-                % ",".join(sorted(relink)))
     skipped_mods = 0
     for name in copy_mods:
         src = os.path.join(ctx.dev_install, "GameData", name)
@@ -1158,7 +1144,8 @@ def phase_clone(ctx: ProvisionContext):
         current = _content_tree_hash(dst, ctx) if os.path.isdir(dst) or os.path.isfile(dst) else None
         source_matches_recorded = recorded_hash is not None and recorded_hash == src_hash
         decision = provlib.decide_idempotent_skip(
-            ctx.prior_complete and source_matches_recorded and name not in relink,
+            ctx.prior_complete and source_matches_recorded
+            and "GameData/%s" % name not in leads_out,
             src_hash, current)
         if decision.skip:
             dev_status[name] = current
@@ -1174,32 +1161,27 @@ def phase_clone(ctx: ProvisionContext):
     if skipped_mods:
         log(ctx, "Info", "Clone",
             "SF9 skipped %d/%d dev-sourced mod copies (hash-match)" % (skipped_mods, len(copy_mods)))
-    if ctx.links_base_assets:
-        t = ctx.base_link_totals
-        log(ctx, "Info", "Clone",
-            "base GameData placed: hard-linked files=%d bytes=%d, copied files=%d bytes=%d"
-            % (t["linked"], t["linkedBytes"], t["copied"], t["copiedBytes"]))
     return junctions, dev_status
 
 
-def _real(path: str) -> str:
-    return os.path.normcase(os.path.normpath(os.path.realpath(path)))
+def _allowed_roots(ctx: ProvisionContext) -> List[str]:
+    """The folders a copy may share files with: the umbrella, and nothing else."""
+    return [ctx.umbrella_root]
 
 
-def _check_stock_payload(ctx: ProvisionContext, junctions: Dict[str, str]) -> bool:
-    """A read-only base only: refuse (EC-16) a junction whose target resolves into
-    the base install, because everything KSP writes below it would land there, and
-    refuse (EC-3) a stock payload of another KSP build than the base's. Runs before
-    the first instance write. Always True for every other profile."""
+def _check_clone_sources(ctx: ProvisionContext, junctions: Dict[str, str]) -> bool:
+    """Before the first instance write, for every profile: refuse (EC-16) a junction
+    target that lies outside the umbrella or itself leads out of it, because
+    everything KSP writes below the junction lands there; and for a read-only base
+    refuse (EC-3) a stock payload of another KSP build than the base's."""
+    for link, target in junctions.items():
+        out = outsidelinks.leads_outside(target, _allowed_roots(ctx))
+        if out:
+            abort(ctx, "Clone", "EC-16", "junction %s -> %s refused: %s"
+                  % (link, target, outsidelinks.describe(out)))
+            return False
     if not ctx.base_read_only:
         return True
-    base = _real(ctx.dev_install)
-    for link, target in junctions.items():
-        if provlib.is_path_within(_real(target), base):
-            abort(ctx, "Clone", "EC-16",
-                  "junction %s would lead into the read-only base install: target=%s base=%s"
-                  % (link, target, ctx.dev_install))
-            return False
     base_id = _dev_buildid64_sha(ctx)
     stock_id_path = os.path.join(ctx.stock_install, "buildID64.txt")
     stock_id = sha256_file(stock_id_path) if os.path.isfile(stock_id_path) else None
@@ -1213,64 +1195,36 @@ def _check_stock_payload(ctx: ProvisionContext, junctions: Dict[str, str]) -> bo
     return True
 
 
-def _paths_shared_with_base(ctx: ProvisionContext, root_rel: str = "") -> Tuple[List[str], int]:
-    """``(violations, linked)`` below ``<instance>/<root_rel>``: every way a write in
-    the instance could reach the read-only base. A violation is a junction (any
-    depth, never descended into) that resolves into the base, or a file that is the
-    SAME file as a base file although the link rules say it must be a copy
-    (provlib.base_gamedata_file_link_decision under GameData, the shared asset files
-    of the KSP data dir, nothing anywhere else). ``linked`` counts the allowed ones."""
-    base = _real(ctx.dev_install)
-    data_dir = _find_ksp_data_dir(ctx.dev_install)
-    bad: List[str] = []
-    linked = 0
+def _outside_entries(ctx: ProvisionContext) -> set:
+    """The instance entries (``GameData/<name>`` or a top-level name) that hold a path
+    leading outside the umbrella. Links are not followed into other installs' entries:
+    CLONE replaces those of the instance alone."""
+    entries = set()
+    for link in outsidelinks.find(ctx.instance_dir, _allowed_roots(ctx), limit=None):
+        rel = os.path.relpath(link.path, ctx.instance_dir).replace(os.sep, "/")
+        if rel.startswith(".."):
+            continue
+        segs = rel.split("/")
+        entries.add("/".join(segs[:2]) if segs[0] == "GameData" else segs[0])
+    return entries
 
-    def allowed(rel: str, path: str) -> bool:
-        head, _, rest = rel.partition("/")
-        if head == "GameData":
-            return (ctx.links_base_assets and provlib.base_gamedata_file_link_decision(
-                rest, _has_readonly_attr(path)) == provlib.BASE_LINK)
-        return (head == data_dir and ctx.links_shared_assets
-                and provlib.ksp_data_file_is_shared_asset(rest)
-                and not _has_readonly_attr(path))
 
-    # (st_dev, st_ino) of every base file, so a link to ANY base file is seen, not
-    # only one to the same relative path.
-    base_ids = set()
-    for r, dirs, names in os.walk(_long(ctx.dev_install)):
-        dirs[:] = [d for d in dirs if not _is_reparse_point(os.path.join(r, d))]
-        for n in names:
-            try:
-                st = os.lstat(os.path.join(r, n))
-            except OSError:
-                continue
-            if st.st_nlink > 1:
-                base_ids.add((st.st_dev, st.st_ino))
-
-    def visit(rel: str, path: str) -> None:
-        nonlocal linked
-        if _is_reparse_point(path):
-            if provlib.is_path_within(_real(path), base):
-                bad.append(rel)
-            return
-        if os.path.isdir(_long(path)):
-            for child in sorted(os.listdir(_long(path))):
-                visit(rel + "/" + child if rel else child, os.path.join(path, child))
-            return
-        try:
-            st = os.lstat(_long(path))
-        except OSError:
-            return
-        if st.st_nlink > 1 and (st.st_dev, st.st_ino) in base_ids:
-            if allowed(rel, path):
-                linked += 1
-            else:
-                bad.append(rel)
-
-    root = os.path.join(ctx.instance_dir, *root_rel.split("/")) if root_rel else ctx.instance_dir
-    if os.path.lexists(_long(root)):
-        visit(root_rel, root)
-    return bad, linked
+def _remove_outside_leftovers(ctx: ProvisionContext, leads_out: set, copy_mods: Sequence[str],
+                              junctions: Dict[str, str]) -> None:
+    """Remove a GameData entry that leads outside the umbrella and that CLONE does not
+    place again (a mod the base install no longer has). Only the instance's name goes;
+    VERIFY refuses the copy when one could not be removed."""
+    placed = {"GameData/%s" % n for n in copy_mods} | set(junctions)
+    for entry in sorted(e for e in leads_out if e.startswith("GameData/") and e not in placed):
+        path = os.path.join(ctx.instance_dir, *entry.split("/"))
+        if _is_link_entry(path):
+            _unlink_reparse_point(path)
+        elif os.path.isdir(path):
+            _scoped_delete_instance_subtree(ctx, path)
+        else:
+            _unlink_existing_file(path)
+        log(ctx, "Info", "Clone", "removed %s: it led outside the umbrella and is not part of "
+            "this install any more (gone=%s)" % (entry, not os.path.lexists(path)))
 
 
 def _clone_surface_skips(ctx: ProvisionContext, junctions: Dict[str, str]) -> bool:
@@ -1370,50 +1324,13 @@ def _copy_and_verify_dev_mod(ctx: ProvisionContext, name: str, src: str, dst: st
     return dst_hash
 
 
-def _has_readonly_attr(path: str) -> bool:
-    """True when ``path`` carries the read-only attribute (Windows) / lacks the
-    owner write bit (POSIX). Unreadable reads as read-only, so it is copied."""
-    import stat as _stat
-    try:
-        return not (os.stat(_long(path)).st_mode & _stat.S_IWUSR)
-    except OSError:
-        return True
-
-
-def _base_link_decision(name: str, rel: str, src_path: str) -> str:
-    """provlib.base_gamedata_file_link_decision for one file of GameData/<name>,
-    with the read-only attribute read from the base file."""
-    rel_path = name if rel in ("", ".") else name + "/" + rel.replace(os.sep, "/")
-    return provlib.base_gamedata_file_link_decision(rel_path, _has_readonly_attr(src_path))
-
-
 def _copy_dev_mod_payload(ctx: ProvisionContext, name: str, src: str, dst: str) -> None:
     """Place one dev-sourced mod (a folder or a loose file) into the instance.
-    Every dev-install profile copies it, as always. A read-only base that links
-    assets (ctx.links_base_assets) hard-links each file
-    provlib.base_gamedata_file_link_decision names and copies the rest."""
-    if not ctx.links_base_assets:
-        if os.path.isdir(src):
-            _copy_dir(ctx, src, dst)
-        else:
-            _copy_one(src, dst)
-        return
+    Always a real copy: the game and its mods write below GameData."""
     if os.path.isdir(src):
-        def link_file(rel_file: str, s_path: str) -> bool:
-            return _base_link_decision(name, rel_file, s_path) == provlib.BASE_LINK
-        _copy_dir(ctx, src, dst, link_file=link_file)
-        return
-    size = _safe_size(src)
-    totals = ctx.base_link_totals
-    if _base_link_decision(name, "", src) == provlib.BASE_LINK:
-        if _link_or_copy(src, dst):
-            totals["linked"] += 1
-            totals["linkedBytes"] += size
-            return
+        _copy_dir(ctx, src, dst)
     else:
         _copy_one(src, dst)
-    totals["copied"] += 1
-    totals["copiedBytes"] += size
 
 
 def _clear_screen_restore_marker(ctx) -> None:
@@ -1972,15 +1889,14 @@ def phase_verify(ctx: ProvisionContext, manifest: Dict) -> bool:
             if not ok_base:
                 _drift("baseGameData.folders", base_rec.get("folders"), current[0])
 
-    if ctx.base_read_only:
-        shared, linked = _paths_shared_with_base(ctx)
-        for rel in shared:
-            log(ctx, "Error", "Verify",
-                "%s leads into the read-only base install (a write there would change it)" % rel)
-            _drift("baseInstall.shared.%s" % rel, None, "shared")
-        if not shared:
-            log(ctx, "Info", "Verify",
-                "no junction into the read-only base; %d read-only asset files hard-linked" % linked)
+    out = outsidelinks.find(ctx.instance_dir, _allowed_roots(ctx))
+    for link in out:
+        log(ctx, "Error", "Verify", "%s %s leads outside the umbrella to %s (a write there "
+            "would change another install)" % (link.kind, link.path, link.target))
+        _drift("outsideLink.%s" % os.path.relpath(link.path, ctx.instance_dir).replace(os.sep, "/"),
+               None, link.target)
+    if not out:
+        log(ctx, "Info", "Verify", "no junction or hard link leads outside the umbrella")
 
     _verify_pinned_mods(ctx, manifest, _drift)
 
@@ -2352,16 +2268,13 @@ def _prune_reparse_dirs(ctx: Optional[ProvisionContext], root: str, dirs: List[s
     dirs[:] = keep
 
 
-def _copy_dir(ctx: ProvisionContext, src: str, dst: str, skip_top=None, link_top_file=None,
-              link_file=None):
+def _copy_dir(ctx: ProvisionContext, src: str, dst: str, skip_top=None, link_top_file=None):
     """Recursive tree copy honoring extended-length paths, optionally skipping
     top-level child names (used to junction StreamingAssets instead of copying
     it), optionally hard-linking the top-level FILES a predicate names instead
     of copying them (the KSP data dir's shared asset files, design CLONE),
-    optionally hard-linking ANY file ``link_file(rel_path, src_path)`` names (a
-    read-only base's GameData asset files), and always skipping reparse-point
-    subdirs (SF6b). Returns (files, bytes) of what was copied; linked files are
-    counted in their own log line."""
+    and always skipping reparse-point subdirs (SF6b). Returns (files, bytes) of what
+    was copied; linked files are counted in their own log line."""
     files = 0
     total = 0
     linked = 0
@@ -2381,12 +2294,6 @@ def _copy_dir(ctx: ProvisionContext, src: str, dst: str, skip_top=None, link_top
                     linked += 1
                     linked_bytes += size
                     continue
-            elif link_file is not None and link_file(n if rel == "." else os.path.join(rel, n),
-                                                     s_path):
-                if _link_or_copy(s_path, os.path.join(target_root, n)):
-                    linked += 1
-                    linked_bytes += size
-                    continue
             else:
                 _copy_one(s_path, os.path.join(target_root, n))
             files += 1
@@ -2394,14 +2301,6 @@ def _copy_dir(ctx: ProvisionContext, src: str, dst: str, skip_top=None, link_top
     if link_top_file is not None:
         log(ctx, "Info", "Clone", "shared asset files hard-linked=%d bytes=%d under %s"
             % (linked, linked_bytes, dst))
-    if link_file is not None:
-        log(ctx, "Verbose", "Clone", "base files hard-linked=%d bytes=%d copied=%d bytes=%d under %s"
-            % (linked, linked_bytes, files, total, dst))
-        totals = ctx.base_link_totals
-        totals["linked"] += linked
-        totals["linkedBytes"] += linked_bytes
-        totals["copied"] += files
-        totals["copiedBytes"] += total
     return files, total
 
 
@@ -2439,36 +2338,11 @@ def _measure_copy_bytes(ctx: ProvisionContext, copy_mods: List[str]) -> int:
             total += _dir_bytes(src, ctx=ctx) if os.path.isdir(src) else _safe_size(src)
     for name in copy_mods:
         src = os.path.join(dev, "GameData", name)
-        if ctx.links_base_assets:
-            total += _dev_mod_copy_link_bytes(name, src)[0]
-        elif os.path.isdir(src):
+        if os.path.isdir(src):
             total += _dir_bytes(src, ctx=ctx)
         elif os.path.isfile(src):
             total += _safe_size(src)
     return total
-
-
-def _dev_mod_copy_link_bytes(name: str, src: str) -> Tuple[int, int]:
-    """``(copied, linked)`` bytes of one dev-sourced mod under the read-only base
-    link decision (read-only walk of the base; reparse dirs skipped as CLONE
-    does)."""
-    if os.path.isfile(src):
-        size = _safe_size(src)
-        linked = _base_link_decision(name, "", src) == provlib.BASE_LINK
-        return (0, size) if linked else (size, 0)
-    copied = linked = 0
-    for r, dirs, names in os.walk(src):
-        _prune_reparse_dirs(None, r, dirs)
-        rel_root = os.path.relpath(r, src)
-        for n in names:
-            p = os.path.join(r, n)
-            size = _safe_size(p)
-            rel = n if rel_root == "." else os.path.join(rel_root, n)
-            if _base_link_decision(name, rel, p) == provlib.BASE_LINK:
-                linked += size
-            else:
-                copied += size
-    return copied, linked
 
 
 def _shared_asset_bytes(ksp_data_dir: str) -> int:
@@ -2510,10 +2384,6 @@ def _relink_shared_assets(ctx: ProvisionContext) -> Dict[str, int]:
             continue
         if not os.path.isfile(_long(dst)):
             counts["missing"] += 1
-            continue
-        if ctx.base_read_only and _has_readonly_attr(src):
-            # Never link a read-only-attribute file of a read-only base (CLONE copies it).
-            log(ctx, "Verbose", "Clone", "shared asset relink skipped for %s: read-only attribute" % n)
             continue
         tmp = dst + ".parsek-link-tmp"
         try:
@@ -2583,20 +2453,12 @@ def _log_dry_run_copy_estimate(ctx: ProvisionContext, copy_mods: Sequence[str]) 
     only walks of the base), the GameData share per entry and the free space."""
     import shutil
     total = _measure_copy_bytes(ctx, list(copy_mods))
-    gd_copy = gd_link = 0
+    gd_copy = 0
     for name in copy_mods:
         src = os.path.join(ctx.dev_install, "GameData", name)
-        if ctx.links_base_assets:
-            c, l = _dev_mod_copy_link_bytes(name, src)
-        else:
-            c, l = (_dir_bytes(src, ctx=None) if os.path.isdir(src) else _safe_size(src)), 0
-        gd_copy += c
-        gd_link += l
-        log(ctx, "Info", "Clone", "dry-run size GameData/%s copy=%d link=%d" % (name, c, l))
-    surface_link = 0
-    if ctx.links_shared_assets:
-        surface_link = _shared_asset_bytes(
-            os.path.join(ctx.dev_install, _find_ksp_data_dir(ctx.dev_install)))
+        size = _dir_bytes(src, ctx=None) if os.path.isdir(src) else _safe_size(src)
+        gd_copy += size
+        log(ctx, "Info", "Clone", "dry-run size GameData/%s copy=%d" % (name, size))
     parent = os.path.dirname(os.path.abspath(ctx.instance_dir)) or ctx.instance_dir
     probe = parent if os.path.isdir(parent) else ctx.umbrella_root
     try:
@@ -2604,10 +2466,8 @@ def _log_dry_run_copy_estimate(ctx: ProvisionContext, copy_mods: Sequence[str]) 
     except OSError:
         free = -1
     log(ctx, "Info", "Clone",
-        "dry-run estimate copy=%d (GameData=%d, surface=%d) hard-link=%d (GameData=%d, "
-        "KSP data shared assets=%d) free=%d margin=%d"
-        % (total, gd_copy, total - gd_copy, gd_link + surface_link, gd_link, surface_link,
-           free, provlib.free_space_margin_bytes(ctx.copy)))
+        "dry-run estimate copy=%d (GameData=%d, surface=%d) free=%d margin=%d"
+        % (total, gd_copy, total - gd_copy, free, provlib.free_space_margin_bytes(ctx.copy)))
 
 
 def _safe_size(path: str) -> int:
@@ -2675,15 +2535,6 @@ def _clone_mutable_surface(ctx: ProvisionContext) -> None:
         link_top_file = None
         log(ctx, "Info", "Clone",
             "read-only base install: shared asset files are copied, never hard-linked")
-    elif ctx.base_read_only:
-        data_dir = os.path.join(dev, ksp_data)
-
-        def link_top_file(n: str) -> bool:
-            # Never link a read-only-attribute file of a read-only base.
-            return (provlib.ksp_data_file_is_shared_asset(n)
-                    and not _has_readonly_attr(os.path.join(data_dir, n)))
-        log(ctx, "Info", "Clone",
-            "read-only base install: shared asset files hard-linked, the base is never written")
     else:
         link_top_file = provlib.ksp_data_file_is_shared_asset
     for name in sorted(os.listdir(dev)):

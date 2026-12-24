@@ -1,11 +1,10 @@
 """External, read-only base installs (profile steam-mirror).
 
 Pure cells pin the base-install keys (absolute ``baseInstall``,
-``baseInstallReadOnly``, ``baseInstallLinkAssets``, ``baseGameDataCopy = "all"``,
-``baseGameDataExclude``, ``cloneSkipTopLevel``) and the per-file link decision;
-shell cells drive the enumeration, the clone (read-only asset files hard-linked,
-everything a mod may write copied, nothing in the base written), the manifest
-record and the VERIFY re-enumeration over a temp base install. Nothing here runs
+``baseInstallReadOnly``, ``baseGameDataCopy = "all"``,
+``baseGameDataExclude``, ``cloneSkipTopLevel``); shell cells drive the
+enumeration, the clone (every file a real copy, nothing shared with the base), the
+refusal of a copy that leads out of the umbrella, the manifest record and the VERIFY re-enumeration over a temp base install. Nothing here runs
 KSP or touches a real install.
 
     python -m unittest discover -s harness/provision
@@ -18,13 +17,15 @@ import tomllib
 import unittest
 from unittest import mock
 
-import provision
+import provision  # first: it puts harness/lib on the path
+import outsidelinks
 import provlib
 import slots
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROFILES_DIR = os.path.join(HERE, "profiles")
-BASE_KEYS = ("baseInstallReadOnly", "baseInstallLinkAssets", "baseGameDataCopy",
+MAKE_JUNCTION = provision._make_junction
+BASE_KEYS = ("baseInstallReadOnly", "baseGameDataCopy",
              "baseGameDataExclude", "cloneSkipTopLevel")
 
 
@@ -111,7 +112,7 @@ class BaseGameDataEnumerationTests(unittest.TestCase):
             "baseInstall": "B:/ksp", "folders": ["Scatterer"],
             "excluded": {"Chatterer": "profile-exclude", "Parsek": "stack-install",
                          "Squad": "stock-junction"},
-            "profileExclude": ["Chatterer"], "linkAssets": False})
+            "profileExclude": ["Chatterer"]})
         self.assertNotIn("devSourcedMods", prof, "the loaded profile is not mutated")
 
     def test_expansion_is_a_no_op_without_the_key(self):
@@ -139,23 +140,15 @@ class BaseInstallValidationTests(unittest.TestCase):
             {"baseGameDataCopy": "all", "baseGameDataExclude": "Parsek"},
             {"cloneSkipTopLevel": [""]},
             {"baseInstallReadOnly": "yes"},
-            {"baseInstallReadOnly": True, "baseInstallLinkAssets": "yes"},
-            {"baseInstallLinkAssets": True},
-            {"baseInstallReadOnly": False, "baseInstallLinkAssets": True},
+            {"baseInstallReadOnly": True, "baseInstallLinkAssets": True},
         ]
         for prof in bad:
             self.assertIsNotNone(provlib.validate_base_install_profile(prof), prof)
 
-    def test_read_only_links_only_with_link_assets(self):
+    def test_a_read_only_base_is_never_linked(self):
         self.assertTrue(provlib.profile_links_shared_assets({}))
         self.assertTrue(provlib.profile_links_shared_assets({"baseInstallReadOnly": False}))
         self.assertFalse(provlib.profile_links_shared_assets({"baseInstallReadOnly": True}))
-        linked = {"baseInstallReadOnly": True, "baseInstallLinkAssets": True}
-        self.assertTrue(provlib.profile_links_shared_assets(linked))
-        self.assertTrue(provlib.profile_links_base_gamedata_assets(linked))
-        for prof in ({}, {"devSourcedMods": ["A"]}, {"baseInstallReadOnly": True},
-                     {"baseInstallLinkAssets": True}):
-            self.assertFalse(provlib.profile_links_base_gamedata_assets(prof), prof)
 
     def test_clone_skip_toplevel_is_extra_and_case_insensitive(self):
         self.assertEqual(provlib.clone_toplevel_disposition("CKAN"), "copy")
@@ -167,77 +160,19 @@ class BaseInstallValidationTests(unittest.TestCase):
         self.assertEqual(provlib.clone_toplevel_disposition("KSP_x64_Data", extra_skip=["KSP_x64_Data"]),
                          "copy-tree-except-junction")
 
-    def test_plan_names_the_read_only_links_and_the_enumeration(self):
+    def test_plan_names_the_read_only_copy_and_the_enumeration(self):
         base = {"baseGameDataCopy": "all", "baseInstall": "B:/ksp", "baseInstallReadOnly": True,
                 "cloneSkipTopLevel": ["CKAN"], "instanceDir": "automation/steam-mirror"}
-        unlinked = [a.detail for a in provlib.build_action_plan(
-            {}, provlib.expand_base_gamedata_profile(base, ["Squad", "Scatterer"], "B:/ksp"))]
-        self.assertTrue(any("never hard-linked" in d for d in unlinked), unlinked)
-        prof = provlib.expand_base_gamedata_profile(
-            dict(base, baseInstallLinkAssets=True), ["Squad", "Scatterer"], "B:/ksp")
-        self.assertIs(prof["baseGameDataResolved"]["linkAssets"], True)
+        prof = provlib.expand_base_gamedata_profile(base, ["Squad", "Scatterer"], "B:/ksp")
         plan = provlib.build_action_plan({}, prof)
         details = [a.detail for a in plan]
-        self.assertFalse(any("never hard-linked" in d for d in details), details)
-        link = [a for a in plan if a.verb == "LINK"]
-        self.assertEqual(len(link), 1, details)
-        self.assertIn(".unity3d", link[0].detail)
-        self.assertIn("nothing in the base is written", link[0].detail)
+        self.assertTrue(any("every file is a real copy, never hard-linked" in d for d in details), details)
+        self.assertFalse([a for a in plan if a.verb == "LINK"], details)
         self.assertTrue(any("cloneSkipTopLevel" in d for d in details), details)
         self.assertTrue(any("copy 1, exclude Squad (stock-junction)" in d for d in details), details)
         self.assertTrue(any("GameData/Scatterer (dev-sourced" in d for d in details), details)
         legacy = [a.detail for a in provlib.build_action_plan({}, {"devSourcedMods": ["A"]})]
         self.assertFalse(any("never hard-linked" in d or "enumerated" in d for d in legacy))
-
-
-class BaseLinkDecisionTests(unittest.TestCase):
-    """Which file of a read-only base is hard-linked: Unity asset bundles only;
-    caches, PluginData, the read-only attribute and every other type (every .cfg) are copies,
-    so nothing the game or a mod writes at runtime shares a file with the base."""
-
-    def test_only_asset_bundles_link(self):
-        for rel in ("TUFX/Shaders/tufx.unity3d", "Parallax_StockTerrainTextures/a.UNITY3D",
-                    "Mod\\Assets\\a.bundle", "Shabby/Shaders/a.shab"):
-            self.assertEqual(provlib.base_gamedata_file_link_decision(rel), provlib.BASE_LINK, rel)
-        # A loose picture, sound, model, plugin or archive is a file a mod or KSP can
-        # save again (the editor writes Parts/@thumbs/*.png).
-        for rel in ("ReStockPlus/Parts/@thumbs/restock-antenna_icon0.png", "Mod/a.dds", "Mod/a.wav",
-                    "Mod/a.mu", "Mod/a.dll", "000_KSPBurst/KSPBurst.zip", "Mod/a.truecolor"):
-            self.assertEqual(provlib.base_gamedata_file_link_decision(rel),
-                             provlib.BASE_LINK_COPY_TYPE, rel)
-
-    def test_caches_are_copied_whatever_their_type(self):
-        for rel in ("KSPCommunityFixes/PluginData/TextureCache/abc",
-                    "KSPCommunityFixes/PluginData/TextureCache/a.png", "Kopernicus/Cache/k.bin",
-                    "ScattererAtmosphereCache/PluginData/a.half", "Mod/x.dllcache",
-                    "Mod/MyCACHE/a.dds"):
-            self.assertEqual(provlib.base_gamedata_file_link_decision(rel),
-                             provlib.BASE_LINK_COPY_CACHE, rel)
-
-    def test_a_folder_the_game_writes_at_runtime_is_copied_whatever_the_type(self):
-        for rel in ("StockVolumetricClouds/Clouds/Textures/PluginData/Kerbin/base/x.dds",
-                    "WaypointManager/PluginData/Icons/a.png", "Mod/plugindata/a.dll",
-                    "Mod/PluginData/a.unity3d", "Mod\\PluginData\\settings.xml"):
-            self.assertEqual(provlib.base_gamedata_file_link_decision(rel),
-                             provlib.BASE_LINK_COPY_RUNTIME_DIR, rel)
-
-    def test_every_other_type_is_copied(self):
-        for rel in ("Squad/Parts/a/part.cfg", "Scatterer/config/Settings.cfg",
-                    "EnvironmentalVisualEnhancements/x.cfg",
-                    "Mod/readme.txt", "Scatterer/shaders/scatterershaders-windows",
-                    "Mod/a.json", "Blackrack_TUFX.cfg", "Mod/x.bin", "Mod/x.sdf", ""):
-            self.assertEqual(provlib.base_gamedata_file_link_decision(rel),
-                             provlib.BASE_LINK_COPY_TYPE, rel)
-
-    def test_a_read_only_attribute_file_is_copied(self):
-        self.assertEqual(provlib.base_gamedata_file_link_decision("Mod/a.unity3d", read_only_attr=True),
-                         provlib.BASE_LINK_COPY_READONLY_ATTR)
-
-    def test_no_writable_text_type_is_in_the_link_list(self):
-        for ext in (".cfg", ".txt", ".xml", ".json", ".bin", ".half", ".dat", ".csv", ".log",
-                    ".version", ".configcache", ".sfs", ".craft",
-                    ".png", ".dds", ".dll"):
-            self.assertNotIn(ext, provlib.BASE_LINK_FILE_EXTENSIONS, ext)
 
 
 class SteamMirrorProfileTests(unittest.TestCase):
@@ -253,8 +188,7 @@ class SteamMirrorProfileTests(unittest.TestCase):
                          "C:/Program Files (x86)/Steam/steamapps/common/Kerbal Space Program")
         self.assertTrue(provlib.is_absolute_install_path(p["baseInstall"]))
         self.assertIs(p["baseInstallReadOnly"], True)
-        self.assertIs(p["baseInstallLinkAssets"], True)
-        self.assertTrue(provlib.profile_links_base_gamedata_assets(p))
+        self.assertFalse(provlib.profile_links_shared_assets(p))
         self.assertEqual(p["baseGameDataCopy"], "all")
         self.assertNotIn("devSourcedMods", p)
         self.assertNotIn("optionalMods", p)
@@ -318,7 +252,6 @@ class BaseInstallShellTests(unittest.TestCase):
         _write(os.path.join(self.base, "saves", "s", "persistent.sfs"))
         os.makedirs(self.um)
         self.profile = {"name": "steam-mirror", "baseInstall": self.base, "baseInstallReadOnly": True,
-                        "baseInstallLinkAssets": True,
                         "instanceDir": "automation/steam-mirror", "baseGameDataCopy": "all",
                         "baseGameDataExclude": ["Parsek", "kRPC"],
                         "cloneSkipTopLevel": ["CKAN", "PartDatabase.cfg"]}
@@ -360,40 +293,17 @@ class BaseInstallShellTests(unittest.TestCase):
     def _base(self, *parts):
         return os.path.join(self.base, *parts)
 
-    def test_clone_surface_links_shared_assets_and_honours_the_skips(self):
+    def test_clone_surface_copies_everything_and_honours_the_skips(self):
         ctx = self._ctx()
         provision._clone_mutable_surface(ctx)
         inst = ctx.instance_dir
-        a_base = self._base("KSP_x64_Data", "sharedassets0.assets")
-        a_inst = os.path.join(inst, "KSP_x64_Data", "sharedassets0.assets")
-        self.assertTrue(os.path.samefile(a_base, a_inst), "shared assets are hard-linked")
-        m_base = self._base("KSP_x64_Data", "Managed", "Assembly-CSharp.dll")
-        m_inst = os.path.join(inst, "KSP_x64_Data", "Managed", "Assembly-CSharp.dll")
-        self.assertFalse(os.path.samefile(m_base, m_inst), "the rest of the surface is copied")
-        self.assertTrue(os.path.isfile(os.path.join(inst, "KSP_x64.exe")))
+        for rel in ("KSP_x64_Data/sharedassets0.assets", "KSP_x64_Data/Managed/Assembly-CSharp.dll",
+                    "KSP_x64.exe"):
+            base = self._base(*rel.split("/"))
+            self.assertFalse(os.path.samefile(base, os.path.join(inst, *rel.split("/"))), rel)
+            self.assertEqual(os.stat(base).st_nlink, 1, rel)
         for skipped in ("CKAN", "PartDatabase.cfg", "saves", "GameData"):
             self.assertFalse(os.path.exists(os.path.join(inst, skipped)), skipped)
-        self.assertTrue(any("shared asset files hard-linked, the base is never written" in l
-                            for l in ctx.log_lines), ctx.log_lines)
-
-    def test_clone_surface_copies_a_read_only_attribute_shared_asset(self):
-        a_base = self._base("KSP_x64_Data", "sharedassets0.assets")
-        os.chmod(a_base, stat.S_IREAD)
-        ctx = self._ctx()
-        provision._clone_mutable_surface(ctx)
-        a_inst = os.path.join(ctx.instance_dir, "KSP_x64_Data", "sharedassets0.assets")
-        self.assertFalse(os.path.samefile(a_base, a_inst))
-        self.assertEqual(os.stat(a_base).st_nlink, 1)
-        self.assertFalse(os.stat(a_base).st_mode & stat.S_IWUSR, "the base attribute is untouched")
-
-    def test_clone_surface_without_link_assets_copies_everything(self):
-        del self.profile["baseInstallLinkAssets"]
-        ctx = self._ctx()
-        provision._clone_mutable_surface(ctx)
-        a_base = self._base("KSP_x64_Data", "sharedassets0.assets")
-        a_inst = os.path.join(ctx.instance_dir, "KSP_x64_Data", "sharedassets0.assets")
-        self.assertFalse(os.path.samefile(a_base, a_inst), "a read-only base is never hard-linked")
-        self.assertEqual(os.stat(a_base).st_nlink, 1)
         self.assertTrue(any("never hard-linked" in l for l in ctx.log_lines))
 
     def _place_mods(self, ctx):
@@ -405,23 +315,42 @@ class BaseInstallShellTests(unittest.TestCase):
                 ctx, name, self._base("GameData", name), os.path.join(gd_inst, name))
         return gd_inst, hashes
 
-    def test_dev_mods_link_assets_and_copy_what_may_be_written(self):
+    def _same_file_names(self, path):
+        """outsidelinks.hard_link_names for any system: every file of the temp tree that
+        is the same file."""
+        st = os.stat(path)
+        out = []
+        for r, _, names in os.walk(self._tmp.name):
+            for n in names:
+                p = os.path.join(r, n)
+                o = os.lstat(p)
+                if (o.st_dev, o.st_ino) == (st.st_dev, st.st_ino):
+                    out.append(os.path.realpath(p))
+        return out
+
+    @staticmethod
+    def _make_link(link, target):
+        """provision._make_junction where mklink does not exist."""
+        if os.name == "nt":
+            return MAKE_JUNCTION(link, target)
+        if os.path.lexists(link):
+            os.unlink(link)
+        os.symlink(target, link, target_is_directory=True)
+        return mock.Mock(returncode=0)
+
+    def _names(self):
+        return mock.patch.object(outsidelinks, "hard_link_names", self._same_file_names)
+
+    def test_dev_mods_are_real_copies(self):
         ctx = self._ctx()
         gd_inst, hashes = self._place_mods(ctx)
         self.assertFalse(ctx.aborted, ctx.log_lines)
         self.assertTrue(all(hashes.values()), hashes)
-        linked = ("Scatterer/Scatterer.unity3d",)
-        copied = ("ModuleManager.4.3.0.dll", "StockVolumetricClouds/Textures/PluginData/k.dds", "Scatterer/config/Settings.cfg", "StockVolumetricClouds/x.cfg",
-                  "KSPCommunityFixes/PluginData/TextureCache/t.png")
-        for rel in linked:
-            self.assertTrue(os.path.samefile(self._base("GameData", *rel.split("/")),
-                                             os.path.join(gd_inst, *rel.split("/"))), rel)
-        for rel in copied:
+        for rel in ("Scatterer/Scatterer.unity3d", "ModuleManager.4.3.0.dll",
+                    "StockVolumetricClouds/Textures/PluginData/k.dds", "Scatterer/config/Settings.cfg"):
             b = self._base("GameData", *rel.split("/"))
             self.assertFalse(os.path.samefile(b, os.path.join(gd_inst, *rel.split("/"))), rel)
             self.assertEqual(os.stat(b).st_nlink, 1, rel)
-        self.assertEqual(ctx.base_link_totals["linked"], 1)
-        self.assertEqual(ctx.base_link_totals["copied"], 5)
 
     def test_a_runtime_write_to_a_copied_file_never_reaches_the_base(self):
         ctx = self._ctx()
@@ -453,7 +382,7 @@ class BaseInstallShellTests(unittest.TestCase):
     def test_clone_refuses_a_junction_into_the_base_before_any_write(self):
         for target in (self._base("GameData", "Squad"), self.base):
             ctx = self._ctx()
-            self.assertFalse(provision._check_stock_payload(ctx, {"GameData/Squad": target}))
+            self.assertFalse(provision._check_clone_sources(ctx, {"GameData/Squad": target}))
             self.assertTrue(ctx.aborted)
             self.assertIn("EC-16", ctx.abort_reason + "\n".join(ctx.log_lines))
         ctx = self._ctx()
@@ -467,10 +396,10 @@ class BaseInstallShellTests(unittest.TestCase):
         _write(self._base("buildID64.txt"), b"1")
         self._stock(build=b"2")
         ctx = self._ctx()
-        self.assertFalse(provision._check_stock_payload(ctx, {}))
+        self.assertFalse(provision._check_clone_sources(ctx, {}))
         self._stock(build=b"1")
         ctx = self._ctx()
-        self.assertTrue(provision._check_stock_payload(ctx, {}), ctx.log_lines)
+        self.assertTrue(provision._check_clone_sources(ctx, {}), ctx.log_lines)
 
     def _link_dir(self, target, link):
         os.makedirs(os.path.dirname(link), exist_ok=True)
@@ -480,64 +409,84 @@ class BaseInstallShellTests(unittest.TestCase):
             os.symlink(target, link, target_is_directory=True)
         self.addCleanup(lambda: os.path.lexists(link) and provision._unlink_reparse_point(link))
 
-    def test_verify_sees_a_junction_and_a_writable_link_into_the_base(self):
+    def test_clone_refuses_a_stock_payload_that_leads_out_of_the_umbrella(self):
+        """Every profile: the junction target is the dev install, but a file or a folder
+        in it is shared with a game elsewhere."""
+        dev = self._stock()
+        self.profile = {"instanceDir": "automation/stock-minimal", "baseInstall": "Kerbal Space Program"}
+        target = os.path.join(dev, "GameData", "Squad")
+        with self._names():
+            self.assertTrue(provision._check_clone_sources(self._ctx(), {"GameData/Squad": target}))
+            os.link(self._base("GameData", "Squad", "a.cfg"), os.path.join(target, "a.cfg"))
+            ctx = self._ctx()
+            self.assertFalse(provision._check_clone_sources(ctx, {"GameData/Squad": target}))
+        self.assertIn("a.cfg", ctx.abort_reason)
+
+    def test_verify_sees_a_junction_and_a_hard_link_out_of_the_umbrella(self):
         ctx = self._ctx()
         gd_inst, _ = self._place_mods(ctx)
-        self.assertEqual(provision._paths_shared_with_base(ctx), ([], 1))
         self._link_dir(os.path.join(self._stock(), "GameData", "Squad"), os.path.join(gd_inst, "Squad"))
-        self.assertEqual(provision._paths_shared_with_base(ctx), ([], 1))
+        with self._names():
+            self.assertTrue(provision.phase_verify(ctx, {"components": {}}), ctx.log_lines)
         self._link_dir(self._base("GameData", "SquadExpansion"), os.path.join(gd_inst, "SquadExpansion"))
-        cfg = os.path.join(gd_inst, "Scatterer", "config", "Settings.cfg")
-        os.remove(cfg)
-        os.link(self._base("GameData", "Scatterer", "config", "Settings.cfg"), cfg)
         # Another name than the base's, and outside GameData: still the base's file.
         os.link(self._base("GameData", "Scatterer", "Scatterer.unity3d"),
                 os.path.join(ctx.instance_dir, "other.dll"))
-        bad, linked = provision._paths_shared_with_base(ctx)
-        self.assertEqual(bad, ["GameData/Scatterer/config/Settings.cfg", "GameData/SquadExpansion",
-                               "other.dll"])
-        self.assertEqual(linked, 1)
-        self.assertFalse(provision.phase_verify(ctx, {"components": {}}))
-        self.assertEqual([d.field for d in ctx.verify_drift],
-                         ["baseInstall.shared." + rel for rel in bad])
-        self.assertEqual(len(provlib.plan_repair(ctx.verify_drift).unrepairable), 3)
+        with self._names():
+            self.assertFalse(provision.phase_verify(ctx, {"components": {}}))
+        self.assertEqual(sorted(d.field for d in ctx.verify_drift),
+                         ["outsideLink.GameData/SquadExpansion", "outsideLink.other.dll"])
+        self.assertEqual(len(provlib.plan_repair(ctx.verify_drift).unrepairable), 2)
 
-    def test_a_reprovision_replaces_a_link_an_older_rule_made(self):
-        self._stock()
+    def test_a_reprovision_replaces_every_link_an_older_rule_made(self):
+        dev = self._stock()
         ctx = self._ctx()
         gd_inst, hashes = self._place_mods(ctx)
-        k = ("StockVolumetricClouds", "Textures", "PluginData", "k.dds")
-        inst = os.path.join(gd_inst, *k)
-        os.remove(inst)
-        os.link(self._base("GameData", *k), inst)
+        provision._clone_mutable_surface(ctx)
+        # In a PluginData folder, which the mod's content hash does not cover.
+        rels = ("GameData/StockVolumetricClouds/Textures/PluginData/k.dds",
+                "KSP_x64_Data/sharedassets0.assets")
+        for rel in rels:
+            inst = os.path.join(ctx.instance_dir, *rel.split("/"))
+            os.remove(inst)
+            os.link(self._base(*rel.split("/")), inst)
+        for name in ("Squad", "SquadExpansion"):
+            self._link_dir(self._base("GameData", name), os.path.join(gd_inst, name))
+        # Entries of an older provision that the base no longer has.
+        os.link(self._base("GameData", "Squad", "a.cfg"), os.path.join(gd_inst, "Old.dll"))
+        os.makedirs(os.path.join(gd_inst, "OldMod"))
+        os.link(self._base("GameData", "Squad", "a.cfg"), os.path.join(gd_inst, "OldMod", "a.cfg"))
         ctx.prior_complete = True
         ctx.prior_manifest = {"devSourcedMods": hashes}
-        with mock.patch.object(provision, "_create_junctions"):
+        with self._names(), mock.patch.object(provision, "_clone_surface_skips", return_value=True), \
+                mock.patch.object(provision, "_precheck_free_space", return_value=True), \
+                mock.patch.object(provision, "_make_junction", self._make_link):
             _, status = provision.phase_clone(ctx)
-        self.assertFalse(ctx.aborted, ctx.log_lines)
+            self.assertFalse(ctx.aborted, ctx.log_lines)
+            self.assertEqual(outsidelinks.find(ctx.instance_dir, [self.um]), [])
         self.assertEqual(status, hashes)
-        self.assertFalse(os.path.samefile(self._base("GameData", *k), inst))
-        self.assertEqual(os.stat(self._base("GameData", *k)).st_nlink, 1)
+        self.assertFalse(os.path.exists(os.path.join(gd_inst, "Old.dll")))
+        self.assertFalse(os.path.exists(os.path.join(gd_inst, "OldMod")))
+        for rel in rels:
+            self.assertEqual(os.stat(self._base(*rel.split("/"))).st_nlink, 1, rel)
+        self.assertEqual(os.path.realpath(os.path.join(gd_inst, "Squad")),
+                         os.path.realpath(os.path.join(dev, "GameData", "Squad")))
+        self.assertTrue(os.path.isfile(self._base("GameData", "Squad", "a.cfg")), "only the link went")
         replaced = [l for l in ctx.log_lines if "copied GameData/" in l]
         self.assertEqual(len(replaced), 1, replaced)
 
     def test_a_recopy_over_a_linked_file_unlinks_first(self):
         ctx = self._ctx()
         gd_inst, _ = self._place_mods(ctx)
-        provision._copy_one(self._base("KSP_x64.exe"), os.path.join(gd_inst, "Scatterer", "Scatterer.unity3d"))
-        with open(self._base("GameData", "Scatterer", "Scatterer.unity3d"), "rb") as fh:
+        base, inst = (os.path.join(d, "Scatterer", "Scatterer.unity3d")
+                      for d in (self._base("GameData"), gd_inst))
+        os.remove(inst)
+        os.link(base, inst)
+        _write(self._base("KSP_x64.exe"), b"other")
+        provision._copy_one(self._base("KSP_x64.exe"), inst)
+        with open(base, "rb") as fh:
             self.assertEqual(fh.read(), b"x")
-        self.assertEqual(os.stat(self._base("GameData", "Scatterer", "Scatterer.unity3d")).st_nlink, 1)
-
-    def test_repair_relinks_through_the_same_rule(self):
-        ctx = self._ctx()
-        gd_inst, _ = self._place_mods(ctx)
-        dll = os.path.join(gd_inst, "Scatterer", "Scatterer.unity3d")
-        os.remove(dll)
-        provision._repair_dev_mods(ctx, ["Scatterer"])
-        self.assertTrue(os.path.samefile(self._base("GameData", "Scatterer", "Scatterer.unity3d"), dll))
-        cfg = os.path.join(gd_inst, "Scatterer", "config", "Settings.cfg")
-        self.assertFalse(os.path.samefile(self._base("GameData", "Scatterer", "config", "Settings.cfg"), cfg))
+        self.assertEqual(os.stat(base).st_nlink, 1)
 
     def test_a_legacy_profile_still_copies_its_dev_mods(self):
         ctx = provision.ProvisionContext(
@@ -569,26 +518,25 @@ class BaseInstallShellTests(unittest.TestCase):
                 provision._unlink_existing_file(b)
             chmod.assert_called_once()
 
-    def test_measured_copy_leaves_out_what_is_linked(self):
+    def test_measured_copy_counts_the_shared_assets(self):
         ctx = self._ctx()
         provision._expand_base_gamedata(ctx)
         mods = ctx.profile["devSourcedMods"]
-        bytes_linked = provision._measure_copy_bytes(ctx, mods)
-        del self.profile["baseInstallLinkAssets"]
-        ctx_copy = self._ctx()
-        provision._expand_base_gamedata(ctx_copy)
-        bytes_copied = provision._measure_copy_bytes(ctx_copy, mods)
-        # 16 shared-asset bytes + the 1-byte linked GameData file.
-        self.assertEqual(bytes_copied - bytes_linked, 17)
+        whole = provision._measure_copy_bytes(ctx, mods)
+        del self.profile["baseInstallReadOnly"]
+        ctx = self._ctx()
+        provision._expand_base_gamedata(ctx)
+        self.assertEqual(whole - provision._measure_copy_bytes(ctx, mods), 16)
 
-    def test_dry_run_clone_logs_the_copy_and_link_estimate(self):
+    def test_dry_run_clone_logs_the_copy_estimate(self):
+        self._stock()
         ctx = self._ctx(dry_run=True)
         provision._expand_base_gamedata(ctx)
         provision.phase_clone(ctx)
-        self.assertTrue(any("dry-run size GameData/Scatterer copy=1 link=1" in l
+        self.assertTrue(any("dry-run size GameData/Scatterer copy=2" in l
                             for l in ctx.log_lines), ctx.log_lines)
-        self.assertTrue(any("dry-run estimate copy=" in l and "hard-link=17 (GameData=1, "
-                            "KSP data shared assets=16)" in l for l in ctx.log_lines), ctx.log_lines)
+        self.assertTrue(any("dry-run estimate copy=" in l and "(GameData=6, " in l
+                            for l in ctx.log_lines), ctx.log_lines)
         self.assertFalse(os.path.exists(ctx.instance_dir), "a dry run writes nothing")
 
     def test_manifest_records_the_enumeration_and_verify_rechecks_it(self):
@@ -601,7 +549,6 @@ class BaseInstallShellTests(unittest.TestCase):
         self.assertEqual(manifest["baseGameData"]["folders"],
                          ["KSPCommunityFixes", "ModuleManager.4.3.0.dll", "Scatterer",
                           "StockVolumetricClouds"])
-        self.assertIs(manifest["baseGameData"]["linkAssets"], True)
         self.assertNotIn("baseGameData", provlib.project_admission(manifest).keys())
 
         ctx.dry_run = False

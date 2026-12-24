@@ -11851,6 +11851,7 @@ def admit_instance(
     actual_manifest: Optional[Dict],
     incomplete_marker: bool = False,
     reference_dll_diff: Optional["provlib.ManifestDiff"] = None,
+    outside_link_diffs: Sequence["provlib.ManifestDiff"] = (),
 ) -> AdmissionDecision:
     """Admit (or refuse) an instance before any KSP launch (design edge 6).
 
@@ -11859,7 +11860,9 @@ def admit_instance(
     is not the one the scenario assumes -> refuse with INVALID(admission), NO
     launch. ``reference_dll_diff`` (decide_reference_dll_drift) joins that diff:
     a secondary instance carrying another build than the reference instance is
-    drift too. Empty diff (and no marker/missing) -> admit. Classifying this
+    drift too, and so is every path that leads out of the umbrella
+    (``outside_link_diffs``, lib/outsidelinks.find): flying such a copy would write
+    into another install. Empty diff (and no marker/missing) -> admit. Classifying this
     INVALID (not PARSEK-FAIL) keeps environment drift out of the Parsek-defect
     bucket.
     """
@@ -11870,6 +11873,7 @@ def admit_instance(
     diff = tuple(provlib.compare_manifest(expected, actual_manifest))
     if reference_dll_diff is not None:
         diff = diff + (reference_dll_diff,)
+    diff = diff + tuple(outside_link_diffs)
     if diff:
         return AdmissionDecision(False, "drift", diff)
     return AdmissionDecision(True, "", tuple())
