@@ -1,0 +1,139 @@
+# =============================================================================
+# EVA-26: F5 WHILE A KERBAL HOLDS A PART, THEN F9.
+#
+# WHAT IT PROVES (todo PROJECT-REVIEW-2026-12-22, FLT-2, fixed in the project review). The
+# recorder writes the part an EVA kerbal holds while placing it, as an open hold that ends when
+# the part is let go. A quicksave taken in between carries the open hold, and stock never saves
+# an open placement: after F9 the kerbal stands there with empty hands and the part back in its
+# inventory slot.
+#   BEFORE: nothing closed the hold, so the ghost carried the part to the recording's end.
+#   FIXED:  the resume closes it at the quicksave's UT (FlightRecorder
+#           .PrepareQuickloadResumeStateIfNeeded): `Held part: released ... reason=quickload-resume`.
+#
+# HOST: EVA-5's. `gloops-airshow` (mk1-capsule on the pad, PRELAUNCH, UT 21.16, no recording)
+# with Jebediah's inventory patched to a parachute and a seismometer.
+#
+# THE FLIGHT: record the pod, Jeb goes out, opens the placement of the seismometer and keeps the
+# part in the hand (`EvaGroundScience action=place then=hold`, new with this lane: the same steps
+# as a place without the confirm key); F5; 8 s of a future that is thrown away, the recorder still
+# running; F9 as a player does it (QL-22's opt-in). Then the part is placed for real: that needs
+# it back in slot 1 and the kerbal's hands free, so it shows the part survived the reload.
+#
+# PLACEMENT, NOT CONSTRUCTION: stock's F5 puts a construction-mode part back in the inventory
+# itself before it saves (EVAConstructionModeEditor on onGameAboutToQuicksave); an open placement
+# has no such handler, so it is the hold that reaches the save (decompiled KSP 1.12.5).
+#
+# READING A RED. No quickload-resume line but a `Quickload resume prep`: the save did not carry
+# the hold as open, or the resume did not close it, which is the defect. A failed SECOND place
+# (`placement-not-accepted`, `place-gate-timeout`) is the kerbal's stand after the load, not the
+# held part.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) EVA-5's host and steps; not added to EVA-5, whose
+# single hold, one replay and exact count are pinned; (2) one explicit-UT wait; (3) the 2 s hold
+# and an 8 s dwell; (4)(5) no burns or coasts; (6) every verb refuses at once; (7) count exact;
+# (8) operator until flown; (9) owed.
+#
+# STATUS: AUTHORED 2026-12-24, NEVER FLOWN. Needs a DLL with `then=hold`.
+# =============================================================================
+schema = 1
+id = "EVA-26-quicksave-with-part-in-hand"
+tier = "operator"
+description = "EVA-26 (todo PROJECT-REVIEW-2026-12-22, FLT-2): Jebediah holds a seismometer he is about to place when the quicksave is written, and the quicksave is loaded with the recorder running. The recording's open hold must end at the quicksave's time, and the part must be back in his inventory, where he then places it for real."
+instanceProfile = "stock-minimal"
+tags = ["EVA-26", "eva", "inventory", "held-part", "quickload", "live-recorder", "ground-science",
+        "breaking-ground", "sandbox", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/gloops-airshow"
+injectedRecordings = "none"
+craft              = []
+
+# EVA-5's patch: the jetpack goes, the 40 L cap holds the parachute and the seismometer.
+[[fixture.crewInventory]]
+kerbal    = "Jebediah Kerman"
+inventory = "evaChute,DeployedSeismicSensor"
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",         args = { save = "${runSave}", name = "persistent" },         expect = "OK", budget = 300 },
+  { cmd = "SetSetting",       args = { name = "autoRecordOnLaunch", value = "false" },     expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "verboseLogging", value = "true" },          expect = "OK" },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "EvaExit",          args = { release = "true" },                                 expect = "OK", budget = 120 },
+  { cmd = "EvaGroundScience", args = { action = "place", part = "DeployedSeismicSensor", faceAway = "true", holdSeconds = "2", then = "hold" }, expect = "OK", budget = 120 },
+  # ---- F5 with the part in the hand ----
+  { cmd = "SaveGame",         args = { name = "quicksave" },                               expect = "OK", budget = 120 },
+  # The future that is thrown away; the hold ended at about UT 26.7 in EVA-5.
+  { cmd = "WarpToUT",         args = { ut = "36", maxRate = "1" },                         expect = "OK", budget = 120 },
+  { cmd = "MissionMark",      args = { label = "eva26-f9" },                               expect = "OK" },
+  # ---- F9, the recorder running ----
+  { cmd = "LoadGame",         args = { save = "${runSave}", name = "quicksave", playerLoad = "true", allowLiveRecorder = "quickload" }, expect = "OK", budget = 300 },
+  { cmd = "RecordingState",                                                                expect = "OK" },
+  { cmd = "RecordingState",                                                                expect = "OK" },
+  { cmd = "RecordingState",                                                                expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "eva26-resumed" },                          expect = "OK" },
+  # ---- the part is in the inventory again: place it for real ----
+  { cmd = "EvaGroundScience", args = { action = "place", part = "DeployedSeismicSensor", faceAway = "true" }, expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  # CommitTree re-takes the committed tree for the still-active kerbal; drop that (QL-22).
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "DiscardTree",                                                                   expect = "OK" },
+  { cmd = "ListHandles",      args = { kind = "committed" }, label = "c1",                 expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "eva26-done-${c1.count}" },                 expect = "OK" },
+  { cmd = "SaveGame",         args = { name = "persistent" },                              expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The pod, its continuation and the kerbal from the EVA split, and the placed seismometer.
+count = { min = 4, max = 4 }
+
+[expectations.logContracts]
+required = [
+  # The host premise: the seismometer is in slot 1.
+  "evagroundscience place start kerbal=Jebediah Kerman part=DeployedSeismicSensor slot=1 inventory=0:evaChute,1:DeployedSeismicSensor",
+  # THE F5 WITH THE PART IN THE HAND: the recorder has the hold open, the seam leaves it open, and
+  # the part is still counted in its slot when the save is written.
+  "Held part: start part='DeployedSeismicSensor' variant='[^'\\r\\n]*' src=inventory kerbal='Jebediah Kerman' [\\s\\S]*?evagroundscience place held part=DeployedSeismicSensor slot=1 heldSeconds=[2-9]\\.[0-9]+ inventory=0:evaChute,1:DeployedSeismicSensor[\\s\\S]*?savegame name=quicksave folder=[^\\r\\n]* saved=true",
+  # THE F9: a player load of the quicksave with the recorder running ...
+  "MISSIONMARK label=eva26-f9 [\\s\\S]*?loadgame start save=\\S+ name=quicksave scene=FLIGHT requestedScene=Unspecified allowLiveRecorder=quickload recorderLive=true playerLoad=true",
+  # ... THE FIX: the resume ends the hold on the recording it resumes, at the cut itself.
+  "MISSIONMARK label=eva26-f9 [\\s\\S]*?Held part: released part='DeployedSeismicSensor' reason=quickload-resume rec='([0-9a-f]+)' ut=([0-9.]+)[\\s\\S]*?Quickload resume prep: activeRec='\\1' cutoffUT=\\2 [\\s\\S]*?MISSIONMARK label=eva26-resumed ",
+  # THE PART SURVIVED: back in slot 1 after the load, and it goes on the ground.
+  "MISSIONMARK label=eva26-resumed [\\s\\S]*?evagroundscience place start kerbal=Jebediah Kerman part=DeployedSeismicSensor slot=1 inventory=0:evaChute,1:DeployedSeismicSensor[\\s\\S]*?evagroundscience place complete part=DeployedSeismicSensor partPid=[0-9]+ ",
+  "MISSIONMARK label=eva26-resumed [\\s\\S]*?Ground part placed: tree member created part='DeployedSeismicSensor' ",
+  "committree committed=true",
+  "MISSIONMARK label=eva26-done-4 ",
+  "savegame name=persistent folder=\\S+ saved=true",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "evagroundscience failed",
+  "evagroundscience refused",
+  "Quickload resume prep skipped",
+  # The kerbal's hands are empty after the load until the second place.
+  "MISSIONMARK label=eva26-f9 [\\s\\S]*Held part: start [\\s\\S]*MISSIONMARK label=eva26-resumed ",
+  # Let go before the F5: nothing would be left open for the resume to close.
+  "Held part: released [\\s\\S]*savegame name=quicksave ",
+  "warptout refused",
+  "reason=recording-active",
+]
+
+[runtime]
+# Two loads 300 each, start 180, exit 120, two places 120 each, the wait 120, the commit and two
+# saves 120 each.
+budgetSeconds = 1800
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

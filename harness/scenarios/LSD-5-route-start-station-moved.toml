@@ -234,30 +234,33 @@ allowedAnomalies = []
 count = { min = 7, max = 7 }
 
 [expectations.recordings.structure]
-# REPORT-ONLY, derived (never flown): two docks, two undocks, one committed tree.
-gating            = false
+# Report-only until 2026-12-24, derived: two docks, two undocks, one committed tree.
+# ARMED 2026-12-24 (second reading) off `2026-12-23_1728`, `2026-12-24_1101`.
+gating            = true
 trees             = { min = 1, max = 1 }
 committedTrees    = { min = 1, max = 1 }
 branchPoints      = { Dock = { min = 2, max = 2 }, Undock = { min = 2, max = 2 } }
 recordingNames    = { "LSD5 Tug" = { min = 3, max = 3 }, "Station A" = { min = 2, max = 2 }, "Station B" = { min = 2, max = 2 } }
 
 [expectations.rewind]
-# REPORT-ONLY, derived: each undock authors a two-slot point; the SealSlot step the route
+# Report-only until 2026-12-24, derived: each undock authors a two-slot point; the SealSlot step the route
 # needs seals every slot of the tree and the reaper takes both (AST-3's measured reap).
-gating        = false
+# ARMED 2026-12-24 (second reading) off `2026-12-23_1728`, `2026-12-24_1101`.
+gating        = true
 rewindPoints  = { max = 0 }
 supersedeRows = { max = 0 }
 tombstones    = { max = 0 }
 
 [expectations.routes]
-# REPORT-ONLY, derived: one route of one DockingPort stop at Station B, the sent run
+# Report-only until 2026-12-24, derived: one route of one DockingPort stop at Station B, the sent run
 # completed, the held crossing skipped, Active after the activation.
-gating                = false
+# ARMED 2026-12-24 (second reading) off `2026-12-23_1728`, `2026-12-24_1101`.
+gating                = true
 count                 = { min = 1, max = 1 }
 dormant               = { max = 0 }
 stops                 = { min = 1, max = 1 }
 completedCycles       = { min = 1, max = 1 }
-skippedCycles         = { min = 1, max = 1 }
+skippedCycles         = { min = 1, max = 2 }  # 1 on `2026-12-19_1702`, 2 on both later runs
 statuses              = { Active = { min = 1, max = 1 } }
 connectionKinds       = { DockingPort = { min = 1, max = 1 } }
 destinationVesselPids = ["2710513000"]

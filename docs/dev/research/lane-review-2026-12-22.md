@@ -148,14 +148,17 @@ rw = `rewind`, rt = `routes`.
 - st+rt (4 lanes): H74, H75, MINE-4, MINE-5b
 - rw+st+rt (1 lanes): AST-3
 
+Second pass, 2026-12-24 (23 blocks of 17 lanes, armed off two matching runs each, named in
+the spec; all green but SPL-1's `2026-12-22_2117`, red on its recording count alone): ASR-8b (rw, st), LSD-5 (rw, st, rt), RDK-2 (three blocks), SPL-1 (two blocks), and one
+block each in AIR-3, BDOCK-1, EVA-19, KSS-2, LSD-6, MINE-16, RDK-0, RDK-1, RS-2, RSQ-5, RVR-23,
+SWL-2 and TSS-1.
+
 Still report-only:
 
 | Lanes | Why |
 |---|---|
-| ASR-8b, DBR-1, EVA-19, LFH-1, LSD-5, MINE-16, PHC-0, RDK-0, RDK-1, RDK-2, RS-2, RSQ-5, RVR-23, SPL-1, SWL-2 | one green reading |
-| AIR-3, ASR-3, ASR-4, ASR-8, KSS-2, TSS-1 (structure only) | the block pins the number of recordings and the last green is older than split rule v4 |
-| BDOCK-1 structure | `foreignAnchors` read 0 on 4 of 6 runs; the last two match |
-| LSD-6 routes | two older runs differ |
+| DBR-1, LFH-1, PHC-0 | one green reading |
+| ASR-3, ASR-4, ASR-8 (structure only) | the block pins the number of recordings and the last green is older than split rule v4 |
 | 35 `renderComposition`, 9 `partParity`, 1 `ghostLifecycle` (RVC-1), 19 `analyzer gating = false` | not reviewed block by block here |
 
 ### 2.3 Wrong expectations no run ever met (corrected)

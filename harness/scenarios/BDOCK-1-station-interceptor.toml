@@ -304,16 +304,17 @@ allowedAnomalies = []
 # `2026-12-13_0828` read 22; this window holds on its last 6 PASS runs.
 count = { min = 21, max = 22 }
 
-# LOOPED STATION DOCK STEP 4 (PRE-REGISTERED 2026-12-11, NOT FLOWN; REPORT-ONLY, no
-# `gating`): the Interceptor's active recorder anchors its final approach to the live
+# LOOPED STATION DOCK STEP 4 (written 2026-12-11, armed below): the Interceptor's active recorder anchors its final approach to the live
 # Station, a vessel outside the Interceptor's tree (the Station tree committed
 # mid-mission), as a station-relative section, and the recording notes the Station in a
 # FOREIGN_ANCHOR node. Before step 4 the approach recorded Absolute and no recording
 # carried the node (todo WATCH-LANE-BDOCK-APPROACH-RECORDED-ABSOLUTE; xUnit
-# `ForeignAnchorReaderTests.BdockRecorded_*` pins that over `bdock-recorded`). Arm only
-# after a reading flight measures the count (one anchor, the Station, is expected; an
-# undock-time re-anchor could add a second entry only for a different pid or launch).
+# `ForeignAnchorReaderTests.BdockRecorded_*` pins that over `bdock-recorded`). One
+# anchor, the Station, is expected; an undock-time re-anchor could add a second entry
+# only for a different pid or launch.
 [expectations.recordings.structure]
+# ARMED 2026-12-24 (second reading) off `2026-12-13_0828`, `2026-12-22_1535`.
+gating = true
 foreignAnchors = { min = 1 }
 
 [expectations.logContracts]

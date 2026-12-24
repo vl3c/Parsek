@@ -77,14 +77,13 @@ class CommittedLaneTests(unittest.TestCase):
                     self.assertEqual(partparity.gating_armed(spec.get("expectations") or {}),
                                      l.armed, name)
 
-    def test_pp12_plans_its_two_labels(self):
+    def test_pp12_plans_its_burst_label(self):
         pp12 = next(l for l in self.lanes if l.lane_id.startswith("PP-12-"))
-        self.assertEqual(("pp12burst", "pp12dust"), pp12.label_names)
+        self.assertEqual(("pp12burst",), pp12.label_names)
         self.assertEqual("stock-minimal", pp12.profile)
         self.assertFalse(pp12.armed)
         self.assertIn("burst effects", pp12.labels[0].regenerates)
-        self.assertIn("launch dust", pp12.labels[1].regenerates)
-        self.assertEqual((2, 4), tuple(lp.steps for lp in pp12.labels))
+        self.assertEqual((2,), tuple(lp.steps for lp in pp12.labels))
 
     def test_every_label_has_one_owner(self):
         seen = {}
