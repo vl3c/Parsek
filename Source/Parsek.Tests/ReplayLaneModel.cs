@@ -23,6 +23,7 @@ namespace Parsek.Tests
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
 
         private readonly string dir, temporary;
+        private readonly SortedSet<int> seen = new SortedSet<int>();
         internal readonly LoopWorld World;
         internal readonly GhostPlaybackLogic.LoopUnit Unit;
         internal readonly bool Built;
@@ -153,16 +154,21 @@ namespace Parsek.Tests
         internal struct Edge { internal Recording Before, After; internal double UT; internal string From, To; }
 
         /// <summary>The changes of body of the vessel that flies on through the most of them, in order.</summary>
-        internal List<Edge> Edges()
+        internal List<Edge> Edges() => MostEdges(out _);
+
+        private List<Edge> MostEdges(out List<int> flownBy)
         {
             var best = new List<Edge>();
+            flownBy = new List<int>();
             foreach (int start in Unit.MemberIndices)
             {
                 var edges = new List<Edge>();
+                var rows = new List<int>();
                 Recording rec = Committed[start], lastRec = null;
                 string body = null;
                 for (int hop = 0; hop < 64 && rec != null; hop++)
                 {
+                    rows.Add(Committed.IndexOf(rec));
                     foreach (OrbitSegment s in rec.OrbitSegments ?? new List<OrbitSegment>())
                     {
                         if (body != null && s.bodyName != body)
@@ -172,8 +178,11 @@ namespace Parsek.Tests
                     }
                     rec = GhostMapPresence.TryResolveNextRecordingOfVessel(rec, out Recording next) ? next : null;
                 }
-                if (edges.Count > best.Count)
+                if (edges.Count > best.Count || (edges.Count == best.Count && !Committed[start].IsDebris && rows.Count > flownBy.Count))
+                {
                     best = edges;
+                    flownBy = rows;
+                }
             }
             return best;
         }
@@ -189,7 +198,7 @@ namespace Parsek.Tests
             return found.Count == 1 ? found[0] : default(SeamCrossingTracker.Crossing);
         }
 
-        private void Observe(SeamCrossingTracker census, Recording rec, long cycle, double live, List<SeamCrossingTracker.Crossing> found)
+        private void Observe(SeamCrossingTracker census, Recording rec, long cycle, double live, List<SeamCrossingTracker.Crossing> found, bool hidden = false)
         {
             Assert.True(GhostPlaybackLogic.TryComputeUnitLoopUT(Unit, live, out double head, out long _));
             IReadOnlyList<OrbitSegment> segs = Drawn(rec, cycle);
@@ -205,8 +214,8 @@ namespace Parsek.Tests
             drawn.epoch += live - head - lead;
             census.Observe(SeamCrossingTracker.OnStandingClock(new SeamCrossingTracker.Sample
             {
-                Pid = 100000, RecId = rec.RecordingId, Cycle = "u" + cycle.ToString(IC), HeadUT = head + lead, Shift = live - head - lead,
-                Conic = drawn, Seed = leg, OnConic = true, Reaimed = Unit.IsReaim, Segments = Unit.DrawsEachLaunch ? segs : GhostPlaybackLogic.AimedOrRecordedSegments(Unit, rec, live), LaunchLegs = Unit.DrawsEachLaunch,
+                Pid = hidden ? 200000 + (uint)Committed.IndexOf(rec) : 100000, RecId = rec.RecordingId, Cycle = "u" + cycle.ToString(IC), HeadUT = head + lead, Shift = live - head - lead,
+                Conic = drawn, Seed = leg, OnConic = !hidden, Reaimed = Unit.IsReaim, Segments = Unit.DrawsEachLaunch ? segs : GhostPlaybackLogic.AimedOrRecordedSegments(Unit, rec, live), LaunchLegs = Unit.DrawsEachLaunch,
             }, Unit, live), found);
         }
 
@@ -215,20 +224,22 @@ namespace Parsek.Tests
         /// <summary>The rows of the vessel <see cref="Edges"/> follows, in flight order.</summary>
         internal List<int> ShipRows()
         {
-            var best = new List<int>();
-            foreach (int start in Unit.MemberIndices)
-            {
-                var rows = new List<int>();
-                Recording rec = Committed[start];
-                for (int hop = 0; hop < 64 && rec != null; hop++)
+            MostEdges(out List<int> rows);
+            return rows;
+        }
+
+        /// <summary>What the flight census says of the loop's ships, all of them too far away to be drawn: the rows whose window
+        /// the loop's clock is in.</summary>
+        internal List<FlightGhostCensusRow> RowsAt(double live)
+        {
+            if (!GhostPlaybackLogic.TryComputeUnitLoopUT(Unit, live, out double head, out long _))
+                return new List<FlightGhostCensusRow>();
+            return Unit.MemberIndices.Where(i => !Committed[i].IsDebris && Committed[i].StartUT <= head && head < Committed[i].EndUT)
+                .Select(i => new FlightGhostCensusRow
                 {
-                    rows.Add(Committed.IndexOf(rec));
-                    rec = GhostMapPresence.TryResolveNextRecordingOfVessel(rec, out Recording next) ? next : null;
-                }
-                if (!Committed[start].IsDebris && rows.Count > best.Count)
-                    best = rows;
-            }
-            return best;
+                    Index = i, RecordingId = Committed[i].RecordingId, ShortId = GhostPlaybackEngine.FormatRecordingIdShort(Committed[i].RecordingId),
+                    State = FlightGhostCensusState.Hidden, Reason = FlightGhostCensus.ReasonDistance, VisibleParts = -1,
+                }).ToList();
         }
 
         /// <summary>The row of that vessel the loop shows at a live instant, -1 for none.</summary>
@@ -274,6 +285,11 @@ namespace Parsek.Tests
                         && !GhostTrajectoryPolylineRenderer.IsSegmentExcludedFromOrbitOwnership(s, Surface)))
                     return found;
                 Observe(census, Committed[row], cycle, live, found);
+                // The map vessel of a later row stays, hidden, from the launch before, and reads as on the new launch while
+                // the loop's clock stands (FFL-23's first flight, 2026-12-24_1223).
+                foreach (int other in seen.Where(r => r != row))
+                    Observe(census, Committed[other], cycle, live, found, hidden: true);
+                seen.Add(row);
             }
             return found;
         }

@@ -96,6 +96,8 @@ required = [
   "Route proof dock window captured: child=[\\w-]+ window=[^ \\r\\n]+ targetPid=2710531000 kind=DockingPort transportParts=[1-9][0-9]* endpointParts=3 ",
   "partaction applied button=transfer pid=1567898946 part='Rockomax16\\.BW' [^\\r\\n]* resource=LiquidFuel moved=60\\.0000 sources=[1-9] destBefore=660\\.0000 destAfter=720\\.0000 destMax=720\\.0000",
   "(?s)MISSIONMARK label=dss1-undock .*?Route proof dock window completed on undock: parent=[\\w-]+ ut=723535[89][0-9]",
+  # The player keeps the ship; it is recorded relative to the station it leaves.
+  "(?s)MISSIONMARK label=dss1-undock .*?undock station half bp=[0-9a-f]+ focused=ship stationPid=([0-9]+) shipPid=1567898946 rule=dock-partner-outside-the-flight .*?RELATIVE mode entered: anchorRecordingId=[0-9a-f]{32} source=Live diagnosticPid=\\1 ",
   "committree committed=true",
 ]
 forbidden = [
