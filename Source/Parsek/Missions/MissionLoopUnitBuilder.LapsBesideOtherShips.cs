@@ -49,9 +49,11 @@ namespace Parsek
             string target, double arrivalUT, double groundUT, out List<GhostPlaybackLogic.LoopCut> cutsBeside)
         {
             cutsBeside = launchSideCuts;
+            // Asked of the parts: the orbit a mother ship waits in goes on past the landing of its lander.
             if (!DestinationLoiterTrim.TrySelectDestinationRun(
-                    loiterRuns, target, arrivalUT, groundUT, out ReaimLoiterCompressor.LoiterRun orbit))
+                    freeLaps, target, arrivalUT, groundUT, out ReaimLoiterCompressor.LoiterRun last))
                 return freeLaps;
+            ReaimLoiterCompressor.LoiterRun orbit = loiterRuns.Find(run => run.StartUT <= last.StartUT && run.EndUT >= last.EndUT);
             var parts = new List<ReaimLoiterCompressor.LoiterRun>();
             foreach (ReaimLoiterCompressor.LoiterRun part in freeLaps)
                 if (part.BodyName == target && part.StartUT >= orbit.StartUT && part.EndUT <= orbit.EndUT)

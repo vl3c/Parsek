@@ -2546,6 +2546,7 @@ namespace Parsek
                 RecordedRevs = phasing.WholeRevs,
                 StaticCuts = staticCuts,
                 SpanSeconds = spanEndUT - spanStartUT,
+                BodyName = phasing.BodyName,
             };
         }
 

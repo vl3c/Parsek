@@ -652,7 +652,8 @@ rule are in `docs/parsek-ghost-trajectory-rendering-design.md` section 7.10.1; t
 section records only how it hangs off the station lock.
 
 - **Plan.** `StationApproachPlanBuilder` builds one plan per station-locked unit at the
-  unit build: `LiveApproach` when the carrier's recording has a run of Relative sections
+  unit build, on the first dock with a foreign locked station, else the first dock with that
+  station in the flight's own tree: `LiveApproach` when the carrier's recording has a run of Relative sections
   anchored to the locked station that reaches the dock (the recorder cuts one approach into
   pieces at a burn; the meeting is the run's first start, `FindApproachRun`; the dock and the
   sections match the station by the lock's own link-aware rule); else `LiveApproach` with a

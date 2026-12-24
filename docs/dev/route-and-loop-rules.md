@@ -376,9 +376,9 @@ is flown after all, and a landing turns its way in; round one planet the limit i
 
 | | As flown (loops) | Ideal (routes) |
 |---|---|---|
-| **Today** | Waits for a day when the station is back at its recorded place. May add up to 10 laps in the parking orbit. | Launches whenever the station passes over the launch site, with the whole flight turned. No extra fuel. The old windows stay for a second station, a stop on the ground on the way, or a flight that leaves the body. |
+| **Today** | Waits for a day when the station is back at its recorded place. May add up to 10 laps in the parking orbit. Docks at the real station, also at one of the same flight (BUILT 2026-12-24). | Launches whenever the station passes over the launch site, with the whole flight turned. No extra fuel. On to a second station: see `next-station`. The old windows stay for a stop on the ground on the way, or a flight that leaves the body. |
 | **Decided** | Same as routes (12-23 21:04). With a ghost station it can leave at any time, turned with its launch ground (12-24 11:16). Not built. | Launches whenever the station passes over the launch site, with the whole flight turned. No circling (12-23 17:13 and 17:31), confirmed on the simulator (12-23 19:17, and as example 1 at 19:59). Built. The flown path stays, also a wasteful one: the coast to the station is repeated as recorded (12-23 21:05). |
-| **Open** | Same. | A tilted station: how far the ship may be moved sideways. Today it is 2% of the station's speed, about 16 km when it is low. Proposed: keep it. Three degrees instead gains little above a tilt of 6 degrees (at 2 degrees and 250 km: every 1.2 hours instead of 2.2). |
+| **Open** | Same. | A tilted station: how far the ship may be moved sideways. Today it is 2% of the station's speed, about 16 km when it is low. Proposed: keep it. Three degrees instead gains little above a tilt of 6 degrees (at 2 degrees and 250 km: every 1.2 hours instead of 2.2). How far the station's way may be turned there: today a tenth of its speed, about 6 degrees, so that it is never met on the other side of its orbit, where it crosses the same point the other way. What that costs depends on where the ship meets the station: nothing up to a tilt of 2 degrees; from 3 degrees on every second launch when they meet over the equator (150 km, 5 degrees: every 7.9 hours instead of 3.9), none up to 10 degrees when they meet farthest north or south, about one in three in between. At 30 degrees one comes every 11.5 hours instead of 6.9. The launches left out at 5 degrees would dock with a step of 29 to 34 m, at 30 degrees 199 m. Proposed: keep it. With 2% here too the ship would turn less at the end, but at 5 degrees a launch comes every 8.6 hours instead of 3. |
 | **Decided** | Same. | A station that hardly moves over the launch site (near 2,863 km), or in a tilted or stretched orbit: straight up, the launch fits every 16 years, once in days, every 1.5 to 128 days. When the flight circled in a low, round orbit on the way, the ship leaves that orbit at the moment that fits, so it can launch every 1.5 to 3.5 hours, or once a day for a tilted station (example 45). Follows from 12-24 10:57. A flight that went straight up keeps its launch. |
 
 A flight from the ground to another place on the ground of the same body leaves at once and flies as
@@ -388,7 +388,7 @@ recorded, confirmed on the simulator (example 2, 12-23 19:59).
 
 | | As flown (loops) | Ideal (routes) |
 |---|---|---|
-| **Today** | A is not timed, so the ship can leave where A is not. It waits for B at its recorded place. When both stations come from other missions, B is not timed either. | Leaves the real A, then circles until B is in place. At most 2% extra speed. |
+| **Today** | A is not timed, so the ship can leave where A is not. It waits for B at its recorded place. When both stations come from other missions, B is not timed either. | Leaves the real A, then circles until B is in place. At most 2% extra speed. In loops and routes the ship flies beside the real A after the undock and is on its own path about 100 seconds later, without a step (BUILT 2026-12-24). |
 | **Decided** | Wait until A and B line up as in the flight, then turn the flown path. The ship leaves the real A and docks at the real B, no circling (12-23 19:15). With a ghost for one of them only the other is timed, with two ghosts it can leave at any time (12-24 11:16). Not built. | Circle until B is in place, up to 2% extra fuel, for every such route (12-23 11:31). Built. |
 | **Decided** | Same. | When they never line up within 20 years (about 1 pair in 2,000, or heights within 5 m of each other): the closest launch of those years, with the real A in place (12-24 11:15, replaces "only B is timed" of 12-23 19:15). |
 | **Decided** | | A gives by the cargo: every kind that was taken there must be there, stored parts too, tank or not. Only the extra fuel of the circling is left out when A has no tank for it (12-24 11:09). Built. |
@@ -398,14 +398,14 @@ recorded, confirmed on the simulator (example 2, 12-23 19:59).
 
 | | As flown (loops) | Ideal (routes) |
 |---|---|---|
-| **Today** | As recorded. | Waits docked, or circles, until the next station is in place. |
+| **Today** | As recorded. | Waits docked, or circles, until the next station is in place: at the first station a run meets, whether it started on the ground or at a station. Later stations are flown to as recorded. So is the next one when the run comes back later to a station it was at. On the way back to A it comes in beside the real A (BUILT 2026-12-24). |
 | **Decided** | Same as routes, without circling (12-23 21:04). Not built. | Waits docked at B until C is in place (12-20 14:43). |
 
 ## 5. `orbit-to-landing`: from an orbit to a landing on the same body
 
 | | As flown (loops) | Ideal (routes) |
 |---|---|---|
-| **Today** | Waits for whole turns of the body, with the station it leaves also back near its recorded place (when the undock is in the replayed part; not flown yet). After added laps it lands beside its place, which is a known bug. | Same. |
+| **Today** | Waits for whole turns of the body, with the station it leaves also back near its recorded place (when the undock is in the replayed part; not flown yet). After added or left out laps it circles once more in its last orbit, less than one lap from a round level orbit, a few laps from a slightly stretched one (2.5 seen) and at most 24 hours from a tilted one, and lands on its place (built 12-24, not flown yet). The wait ends on a pass in the recorded direction, at most 5 degrees off. Without such an orbit or pass, or with a dock in orbit after the landing, it flies only the recorded laps. A depot left in orbit simply flies on. A dropped stage that would come down beside its place is not drawn on that launch. | Same. |
 | **Decided** | Landing stays exactly on its recorded ground (general rule). | Landings stay exact (12-23 17:10 and 19:12). |
 | **Open** | "Within one lap" (12-23 23:15) is true for low orbits. Exactly it is once per beat of the lap and the day: 2.9 laps at 2,000 km over Kerbin, 36 laps (35 days) at 2,800 km. | The same. |
 

@@ -70,6 +70,10 @@ namespace Parsek.Logistics
         /// waits. Null for every other run.</summary>
         public RouteDockedNext NextStation;
 
+        /// <summary>Why the run does not wait at the station it is timed to for the one after it, null
+        /// when it does or flies on to none. For the log.</summary>
+        public string NextUntoldReason;
+
         /// <summary>The stay of those with the most whole laps on rails, or with none the one with
         /// the longest stretch on rails; null when none has a stretch.</summary>
         public RouteDockedStay NextStay;
@@ -190,6 +194,8 @@ namespace Parsek.Logistics
                 }
                 bool waitsForNext = nextStationWaits && !timed && timedStation != 0 && stay.StationPid == timedStation
                     && stay.NextStation != null && stay.NextStation.IsTold;
+                if (nextStationWaits && timedStation != 0 && stay.StationPid == timedStation && stay.NextStation?.Reason != null)
+                    plan.NextUntoldReason = stay.NextStation.Reason;
                 if (waitsForNext)
                 {
                     plan.NextStation = stay.NextStation;
@@ -295,6 +301,7 @@ namespace Parsek.Logistics
             if (plan.NextStation != null)
                 sb.Append(" next=").Append(plan.NextStation.StationPid.ToString(ic))
                     .Append('@').Append(plan.NextStation.DockUT.ToString("0.###", ic))
+                    .Append(plan.NextStation.MoreStopsAfter ? " " + RouteDockedStays.LaterStopsNotTimed : "")
                     .Append(" waitsAt=").Append(plan.NextStay?.WindowId ?? "<none>");
             sb.Append(" kept=").Append(plan.Kept.Count.ToString(ic));
             for (int i = 0; i < plan.Kept.Count && i < RouteDockedStays.MaxLoggedStays; i++)
@@ -306,6 +313,8 @@ namespace Parsek.Logistics
                         .Append(" turned=").Append(plan.Kept[i].Stay.TurnedDegrees.ToString("0.##", ic)).Append("deg");
                 sb.Append(']');
             }
+            if (plan.NextStation == null && plan.NextUntoldReason != null)
+                sb.Append(" next=cannot-tell:").Append(plan.NextUntoldReason);
             return sb.ToString();
         }
     }

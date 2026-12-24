@@ -61,6 +61,7 @@ namespace Parsek.Tests.LoopRules
             ["Duna"] = (stay => S(Pad(), Low("Kerbin", 90e3, 3), Low("Duna", 80e3, 3), Down("Duna", stay), Low("Duna", 80e3, 3)), 3),
             ["Duna, many laps"] = (stay => S(Pad(), Low("Kerbin", 90e3, 30), Low("Duna", 80e3, 40), Down("Duna", stay), Low("Duna", 80e3, 3)), 3),
             ["Duna, a long wait"] = (stay => S(Pad(), Low("Kerbin", 90e3, 3), Low("Duna", 80e3, 400), Down("Duna", stay), Low("Duna", 80e3, 3)), 3),
+            ["Duna, two orbits"] = (stay => S(Pad(), Low("Kerbin", 90e3, 3), Low("Duna", 2000e3, 2), Low("Duna", 80e3, 400), Down("Duna", stay), Low("Duna", 80e3, 3)), 4),
             ["Duna, tilted"] = (stay => S(Pad(), Low("Kerbin", 90e3, 3), Low("Duna", 80e3, 5, 40), Down("Duna", stay), Low("Duna", 80e3, 5, 40)), 3),
             ["Ike from Kerbin"] = (stay => S(Pad(), Low("Ike", 30e3, 3), Down("Ike", stay), Low("Ike", 30e3, 3)), 2),
             ["Laythe"] = (stay => S(Pad(), Low("Laythe", 60e3, 3), Down("Laythe", stay), Low("Laythe", 60e3, 3)), 2),
@@ -98,6 +99,8 @@ namespace Parsek.Tests.LoopRules
         [InlineData("Duna, many laps", Weeks, 0.98)]
         [InlineData("Duna, a long wait", Hour, 0.9)]
         [InlineData("Duna, a long wait", Hour, 0.9965)]
+        [InlineData("Duna, two orbits", Hour, 0.9925)]
+        [InlineData("Duna, two orbits", Hour, 0.5)]
         [InlineData("Duna, tilted", Hour, 0.5)]
         [InlineData("Ike from Kerbin", 28 * Hour, 0.02)]
         [InlineData("Laythe", 28 * Hour, 0.02)]
@@ -208,6 +211,10 @@ namespace Parsek.Tests.LoopRules
                 string said = string.Join(" ", cuts.Select(c => string.Format(IC, "{0:F0}..{1:F0}", c.StartUT, c.EndUT)));
                 string where = string.Format(IC, "{0}, launch {1} (part {2:F0}, dock {3:F0}, left out {4})", trip, la.Cycle, m.ReleaseUT, m.DockUT, said);
                 Assert.All(cuts, c => Assert.True(c.EndUT <= m.LeavesUT + 1e-3 || c.StartUT >= m.BackUT - 1e-3, where + ": a part of the landing is left out"));
+                double laps = (m.LeavesUT - m.ParkStartUT - cuts.Where(c => c.StartUT >= m.ParkStartUT - 1.0 && c.StartUT < m.LeavesUT).Sum(c => c.LengthSeconds)) / m.LapSeconds;
+                // One part is re-timed for the ground, up to ten laps; the other keeps one.
+                if (trip.StartsWith("Duna", StringComparison.Ordinal))
+                    Assert.True(laps < DestinationLoiterTrim.DefaultMaxKeepRevs + 3.001, where + ": " + laps.ToString("F1", IC) + " laps are left before the landing");
                 double from = LiveAt(l, probe, la, m.ReleaseUT + 1.0), to = LiveAt(l, probe, la, m.DockUT - 1.0);
                 double leftOut = cuts.Sum(c => Math.Max(0.0, Math.Min(c.EndUT, m.DockUT - 1.0) - Math.Max(c.StartUT, m.ReleaseUT + 1.0)));
                 Assert.True(to - from >= m.DockUT - m.ReleaseUT - 2.0 - leftOut - 1.0, where + ": only " + (to - from).ToString("F0", IC) + " s are shown");

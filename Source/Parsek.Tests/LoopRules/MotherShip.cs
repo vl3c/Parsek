@@ -18,7 +18,7 @@ namespace Parsek.Tests.LoopRules
         /// <summary>When the two part and meet, and between which times the lander is off the orbit they share.</summary>
         internal struct Meeting
         {
-            internal double ReleaseUT, LeavesUT, BackUT, DockUT;
+            internal double ReleaseUT, LeavesUT, BackUT, DockUT, ParkStartUT, LapSeconds;
             /// <summary>How far one is ahead of the other at the dock, metres along the orbit: the stay on the ground is chosen for
             /// it. Beside it is how far apart they are in all: the lander lifts off due east, not into the plane of its ship.</summary>
             internal double Along, Apart;
@@ -32,6 +32,7 @@ namespace Parsek.Tests.LoopRules
             var m = new Meeting
             {
                 ReleaseUT = park.StartUT + releaseShare * (park.EndUT - park.StartUT), LeavesUT = park.EndUT, BackUT = back.StartUT,
+                ParkStartUT = park.StartUT, LapSeconds = park.Conic.Period,
                 DockUT = 0.5 * (back.StartUT + back.EndUT),
             };
             m.Along = Math.Abs(Ahead(park, back, m.DockUT)) * park.Conic.Pos(m.DockUT).magnitude;
