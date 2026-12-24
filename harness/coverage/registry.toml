@@ -839,7 +839,9 @@ values = ["committed-interaction-claiming", "ghost-conversion-quicksave",
 # has a ship that was really flown, from its climb to its recovery.
 # `isolation` (multiplayer T-27, claimed by RACE-4-isolation-whole-save): one session played from one save
 # without rivals and with them leaves the same save.
+# `holder-change` (multiplayer T-32, claimed by RACE-7-holder-change-folder-update): a rival's newer share
+# arrives while the Space Center is open and takes a first this player held; the board, one message.
 [D19]  # competitive multiplayer race
 values = ["stock-sites", "create", "join", "refusal", "ingame", "setup-ui", "player-sites", "launch-rules",
           "content-check", "refused-load", "two-saves", "quickload-drop", "import",
-          "rival-ghosts", "isolation", "campaign"]
+          "rival-ghosts", "isolation", "campaign", "holder-change"]

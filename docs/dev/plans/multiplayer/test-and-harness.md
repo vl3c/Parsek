@@ -1185,6 +1185,15 @@ after the end date are T-37 (wave 12).
 - **Registers:** catalog, D19 `holder-change`, status.
 - **Size:** S. **Depends on:** T-17, T-19, T-30, T-06, R4-07. **PC:** yes.
 - **Risk:** low.
+- **As built (2026-12-24, not flown):** the lane's own player is Ada, who starts over in the race, because a
+  message is posted only for a first that is or was the player's own (design 7.13): a third player would
+  see the board change and no message. A new save takes nothing back until something is done in it, so
+  Ada holds the row until Bela's newer share comes, and the lane writes no standing.
+  - `RaceCommand action=sync` only waits. A scene looks at the shared folder as it begins and then once a
+    minute, so after the folder step the lane presses "Sync now" (`UiAction op=setup setupFrom=settingsSync`).
+    The dry play found this: without the press the wait ends before Bela's share is seen.
+  - Then a second press with nothing new, and still one message and one `Holder changed:`.
+  - Dry-checked by `Race7LaneLogTests`, on the stage of RACE-2 to RACE-4 (`RaceLaneStage`).
 
 ### T-33 Lane RACE-12-flown-rival-campaign (harvest by T-59)
 
@@ -2289,7 +2298,7 @@ that to run `LedgerGroundTruth` beside a race category; per-site values still co
 | RACE-3-rival-ghosts-flight | T-26 | operator | no (launch) | 150 s | Rival ghosts in flight are no vessel, collider or CommNet node (seam view); a rewind keeps them |
 | RACE-4-isolation-whole-save | T-27 | operator | no (pad) | 300 s | 6.4 whole-save isolation (the one whole-save lane) |
 | RACE-6-two-saves-in-turn | T-39, T-28 | operator | no (launch) | 145 s (without the ghost) | Real exporter to real importer; quickload drops a shared flight |
-| RACE-7-holder-change-folder-update | T-32 | operator | yes | 90 s | Holder change and its message |
+| RACE-7-holder-change-folder-update | T-32 | operator | yes | 58 s | Holder change and its message |
 | RACE-8-export-self-heal-offline | T-25 | operator | yes | 70 s | Offline export, seq continuity, self-heal |
 | RACE-9 / 10 / 11 batch hosts | T-29, T-35, T-36 | operator | yes | 3 x 90 s | The race in-game categories |
 | RACE-12-flown-rival-campaign | T-33 | operator | no (launch) | 200 s | A flown rival folder (RCA-1's) in another player's game: staging, orbit, reentry, recovery |
