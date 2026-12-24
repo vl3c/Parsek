@@ -1,5 +1,5 @@
 schema = 1
-id = "LP-13-tylo-bop-three-launches"
+id = "LP-14-tylo-bop-three-launches"
 # =====================================================================================
 # A LOOPED FLIGHT FROM TYLO TO BOP, WHOSE ORBIT IS TILTED BY 15 DEGREES AND STRETCHED: BOTH EDGES ON THREE LAUNCHES.
 # AUTHORED 2026-12-24, NEVER FLOWN.
@@ -28,7 +28,7 @@ id = "LP-13-tylo-bop-three-launches"
 tier = "operator"
 description = "NOT FLOWN YET. Loops B45's recorded flight from Tylo to Bop (tylo-bop-recorded) for three launches running: the coast away from Tylo and the one to Bop are aimed each time, and neither edge shows a step."
 instanceProfile = "stock-minimal"
-tags = ["LP-13", "player-loop", "loop-playback", "moon-to-moon", "aimed-coast", "seam-census", "tylo", "bop", "jool", "map-render", "pending-flight"]
+tags = ["LP-14", "player-loop", "loop-playback", "moon-to-moon", "aimed-coast", "seam-census", "tylo", "bop", "jool", "map-render", "pending-flight"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/tylo-bop-recorded"

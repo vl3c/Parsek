@@ -129,6 +129,7 @@ namespace Parsek
             if (!TwoBodyOrbit.TryCreate(aim.Position, aim.Velocity, gravParameter, StartUT, out TwoBodyOrbit orbit))
                 return false;
             segment = BallisticExtrapolator.CreateSegmentStoredFrame(orbit, planetName, StartUT, EndUT);
+            segment.isAimedCoast = true;
             return true;
         }
 

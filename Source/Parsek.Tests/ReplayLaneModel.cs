@@ -260,7 +260,7 @@ namespace Parsek.Tests
             if (row >= 0 && Committed[row].OrbitSegments?.Count > 0)
             {
                 GhostPlaybackLogic.TryComputeUnitLoopUT(Unit, live, out double head, out long cycle);
-                // Between two recorded orbits, and along an ellipse that dips below the ground, the map draws
+                // Between two recorded orbits, and along a recorded ellipse that dips below the ground, the map draws
                 // the recorded path instead of an orbit, which the census does not measure (LP-7's first
                 // flight, 2026-12-24_0522).
                 if (!Drawn(Committed[row], cycle).Any(s => s.startUT <= head + 1.0 && head < s.endUT
