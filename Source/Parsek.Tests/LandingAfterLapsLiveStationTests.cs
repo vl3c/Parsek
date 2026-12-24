@@ -1,0 +1,261 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using Xunit;
+using Xunit.Abstractions;
+using L = Parsek.Tests.LoopedDockFlightFixTests;
+using W = Parsek.Tests.LoopedDockLeadDerotationTests;
+using TwoBodyOrbit = Parsek.BallisticExtrapolator.TwoBodyOrbit;
+
+namespace Parsek.Tests
+{
+    /// <summary>
+    /// A landing after changed laps, built whole with a station that is there: the recorded pad flight of
+    /// `bdock-relative-recorded` (parking laps, dock with the live station, undock), flown on in memory
+    /// through one more orbit to a landing, as a supply route and as a loop.
+    /// </summary>
+    [Collection("Sequential")]
+    public class LandingAfterLapsLiveStationTests : IDisposable
+    {
+        private const string Carrier = "be48cb1e00854ae99cb77045cd996d56";
+        private const double Day = 21549.425, LastStart = 8900.0;
+
+        private readonly ITestOutputHelper output;
+        private readonly List<string> lines = new List<string>();
+
+        public LandingAfterLapsLiveStationTests(ITestOutputHelper output)
+        {
+            this.output = output;
+            Reset();
+            VesselNameStore.EnsureLaunchIdentityLinkRuleInstalled();
+            ParsekLog.TestSinkForTesting = line => lines.Add(line);
+            ParsekLog.VerboseOverrideForTesting = true;
+        }
+
+        public void Dispose()
+        {
+            Reset();
+            ParsekLog.SuppressLogging = true;
+        }
+
+        private static void Reset()
+        {
+            ParsekLog.ResetTestOverrides();
+            ParsekLog.ResetRateLimitsForTesting();
+            MissionLoopUnitBuilder.SuppressLogging = false;
+            MissionPeriodicity.SuppressLogging = false;
+            GhostPlaybackLogic.ResetForTesting();
+            StationLockMemo.ResetForTesting();
+            StationLaunchCommitment.ResetForTesting();
+            StationLoopCancel.ResetForTesting();
+            VesselNameStore.ResetForTesting();
+        }
+
+        private sealed class Flight
+        {
+            public L.LoadedFixture F;
+            public Mission Mission;
+            public int Ship, Carrier;
+            public double DockUT, LastEnd, TouchdownUT, EndUT;
+            public GhostPlaybackLogic.LoopUnitSet Units;
+            public GhostPlaybackLogic.LoopUnit Unit;
+            public MissionRelaunchSchedule Schedule => Unit.RelaunchSchedule;
+
+            public void Build()
+            {
+                Units = MissionLoopUnitBuilder.Build(
+                    new List<Mission> { Mission }, new[] { F.Tree }, F.Committed, 30.0, F.Source);
+                Unit = Assert.Single(Units.UnitsByOwner.Values);
+            }
+
+            public double Launch(long k)
+            {
+                Assert.True(Schedule.TryGetLaunchUT(k, out double ut));
+                return ut;
+            }
+
+            // The live time at which launch k reads a recorded instant that lies after its wait.
+            public double LiveAfterWait(long k, double ut)
+            {
+                Assert.True(Schedule.TryGetLaunchTiming(k, out LaunchTimingEntry t));
+                return Launch(k) + t.EffectiveSpanSeconds - (Unit.SpanEndUT - ut);
+            }
+
+            public double Wait(long k)
+            {
+                Assert.True(Schedule.TryGetLaunchTiming(k, out LaunchTimingEntry t));
+                return t.Inserts?.Where(i => i.Holds).Sum(i => i.Seconds) ?? 0.0;
+            }
+
+            public double ShiftAt(double live, double loopUT)
+                => GhostPlaybackLogic.ComputeUnitMemberBodyFixedShiftSeconds(Ship, live, loopUT, Units);
+
+            public double Clock(double live)
+            {
+                Assert.True(GhostPlaybackLogic.TryComputeUnitLoopUT(Unit, live, out double loopUT, out _));
+                return loopUT;
+            }
+        }
+
+        private static Flight Fly(bool route)
+        {
+            L.LoadedFixture f = L.Load("bdock-relative-recorded", L.Lsd1Tree);
+            Assert.True(f != null, "the committed bdock-relative-recorded fixture is missing");
+            Recording ship = f.Tree.Recordings.Values.Single(r => r.RecordingId.StartsWith("7f40e4ac", StringComparison.Ordinal));
+            Recording carrier = f.Tree.Recordings[Carrier];
+            OrbitSegment last = carrier.OrbitSegments[carrier.OrbitSegments.Count - 1];
+            double lap = 2.0 * Math.PI * Math.Sqrt(Math.Pow(last.semiMajorAxis, 3.0) / StationMeetingPointTests.KerbinMu);
+            last.startUT = LastStart;
+            last.endUT = LastStart + 1.6 * lap;
+            ship.OrbitSegments.Add(last);
+            double down = last.endUT + 400.0, touchdown = down + 500.0, end = touchdown + 100.0;
+            foreach (TrackSection s in new[]
+            {
+                Section(SegmentEnvironment.Atmospheric, down, touchdown),
+                Section(SegmentEnvironment.SurfaceStationary, touchdown, end),
+            })
+            {
+                ship.TrackSections.Add(s);
+                ship.Points.AddRange(s.frames);
+            }
+            ship.ExplicitEndUT = end;
+            ship.TerminalStateValue = TerminalState.Landed;
+            double dockUT = f.Tree.BranchPoints.Single(b => b.Type == BranchPointType.Dock).UT;
+            return new Flight
+            {
+                F = f,
+                Ship = f.Committed.IndexOf(ship),
+                Carrier = f.Committed.IndexOf(carrier),
+                DockUT = dockUT, LastEnd = last.endUT, TouchdownUT = touchdown, EndUT = end,
+                Mission = new Mission(route ? "r" + StationLoopCancel.RouteBackingIdSuffix : "m", L.Lsd1Tree, "laps")
+                {
+                    LoopPlayback = true, LoopTimeUnit = LoopTimeUnit.Auto, LoopAnchorUT = f.SaveUT,
+                    KnownTrip = route ? MissionTripTestSupport.Trip(0u, double.NaN, (L.StationPid, dockUT)) : null,
+                },
+            };
+        }
+
+        private static TrackSection Section(SegmentEnvironment kind, double start, double end)
+            => new TrackSection
+            {
+                startUT = start, endUT = end, environment = kind, referenceFrame = ReferenceFrame.Absolute,
+                frames = new List<TrajectoryPoint> { At(start), At(end) }, checkpoints = new List<OrbitSegment>(),
+            };
+
+        private static TrajectoryPoint At(double ut)
+            => new TrajectoryPoint { ut = ut, bodyName = "Kerbin", latitude = 0.1, longitude = -74.0 };
+
+        private string N(double v) => v.ToString("F1", CultureInfo.InvariantCulture);
+
+        // What the approach leaves open at the dock: there the ship is held on the live station, which passed the
+        // recorded dock `leftover` seconds earlier, so the rest is the station's distance from it back then.
+        private static double DockGapMeters(Flight f, long k, out double leftover)
+        {
+            Assert.True(TwoBodyOrbit.TryCreateFromSegmentStoredFrame(
+                f.F.Source.Live[L.PiecePid].Elements, StationMeetingPointTests.KerbinMu, out TwoBodyOrbit station));
+            double plain = f.LiveAfterWait(k, f.DockUT) - f.Wait(k);
+            for (double live = plain - 60.0; live < plain + 60.0; live += 0.05)
+            {
+                LoopStationApproachFrame frame = GhostPlaybackEngine.ResolveStationApproachFrame(
+                    f.Unit, f.Carrier, live, f.Clock(live));
+                if (!(frame.PositionUT >= f.DockUT - 0.05))
+                    continue;
+                Assert.True(frame.IsLiveStretch);
+                Assert.False(frame.LeftoverClamped);
+                Assert.Equal(1.0, frame.Weight);
+                leftover = frame.AppliedLeftoverSeconds;
+                List<TrajectoryPoint> frames = f.F.Committed[f.Carrier].TrackSections.Last().bodyFixedFrames;
+                Assert.True(W.SampleBodyFixed(frames, f.DockUT, live - f.DockUT, 1.0, out Vector3d dock));
+                Assert.True(W.InertialToBodyFixedAt(station.GetPositionAtUT(live - leftover), live, out Vector3d there));
+                return (dock - there).magnitude;
+            }
+            throw new Xunit.Sdk.XunitException("launch " + k + " never reaches its dock");
+        }
+
+        // catches: a wait worked out only on made-up schedules: with a live station the approach has to
+        // close the dock of every launch, and the same launch has to come down on its place.
+        [Fact]
+        public void ARoute_DocksWithTheLiveStation_ThenLandsOnItsPlace()
+        {
+            Flight f = Fly(route: true);
+            f.Build();
+            Assert.True(f.Schedule.IsStationLocked);
+            Assert.True(f.Schedule.HasPhasingKnob);
+            Assert.NotNull(f.Schedule.Landing?.Wait);
+            Assert.Equal(StationApproachMode.LiveApproach, f.Unit.StationApproach.Mode);
+            Assert.InRange(f.LastEnd - f.Schedule.Landing.Wait.HoldUT, 0.0, 0.01);
+            var laps = new HashSet<double>();
+            for (long k = 0; k < 6; k++)
+            {
+                double gap = DockGapMeters(f, k, out double leftover);
+                double live = f.LiveAfterWait(k, f.TouchdownUT);
+                f.Schedule.TryGetLaunchTiming(k, out LaunchTimingEntry t);
+                double before = f.ShiftAt(f.LiveAfterWait(k, LastStart + 100.0) - f.Wait(k), LastStart + 100.0);
+                laps.Add(t.KeptRevs);
+                output.WriteLine("launch " + k + " at " + N(f.Launch(k)) + " laps " + t.KeptRevs + " moved by " + N(before)
+                    + " s, dock gap " + N(gap) + " m after " + N(leftover) + " s, wait " + N(f.Wait(k)) + " s, landing shift "
+                    + f.ShiftAt(live, f.TouchdownUT).ToString("R", CultureInfo.InvariantCulture));
+                Assert.True(gap < 3000.0, "launch " + k + " dock gap " + N(gap) + " m");
+                Assert.Equal(f.TouchdownUT, f.Clock(live), 3);
+                Assert.Equal(0.0, f.ShiftAt(live, f.TouchdownUT), 3);
+                Assert.False(GhostPlaybackLogic.IsUnitMemberHiddenByStationApproach(
+                    f.Unit, f.Ship, live, f.TouchdownUT, new AlwaysLive()));
+                if (k > 0)
+                    Assert.True(f.Launch(k) >= f.LiveAfterWait(k - 1, f.EndUT) - 1e-3);
+            }
+            Assert.True(laps.Count > 1, "the launches change their laps");
+        }
+
+        private sealed class AlwaysLive : IStationApproachLiveQuery
+        {
+            public bool IsStationLive(LoopStationApproachPlan plan, double frameUT) => true;
+        }
+
+        // catches: a loop, whose landing after the dock is not drawn, slowed down or held for it.
+        [Fact]
+        public void ALoop_HidesTheLandingBehindTheStation_AndKeepsItsLaps()
+        {
+            Flight f = Fly(route: false);
+            f.Build();
+            Assert.True(f.Schedule.HasPhasingKnob);
+            for (long k = 0; k < 4; k++)
+            {
+                double live = f.LiveAfterWait(k, f.TouchdownUT);
+                Assert.Equal(f.TouchdownUT, f.Clock(live), 3);
+                Assert.True(GhostPlaybackLogic.IsUnitMemberHiddenByStationApproach(
+                    f.Unit, f.Ship, live, f.TouchdownUT, new AlwaysLive()));
+            }
+        }
+
+        // catches: a rebuild in the middle of a launch that times it anew, before, in or after its wait,
+        // with what the last build left in memory and, as after a load, without it.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void ARebuildWhileALaunchIsInTheAir_KeepsItsTimes(bool afterALoad)
+        {
+            Flight f = Fly(route: true);
+            f.Build();
+            long k = Enumerable.Range(0, 6).First(i => f.Wait(i) > 60.0);
+            double launch = f.Launch(k), wait = f.Wait(k), down = f.LiveAfterWait(k, f.TouchdownUT);
+            double holds = f.LiveAfterWait(k, f.Schedule.Landing.Wait.HoldUT);
+            foreach (double now in new[] { launch + 100.0, holds - wait - 50.0, holds - 0.5 * wait, holds + 50.0, down + 10.0 })
+            {
+                double clock = f.Clock(now);
+                if (afterALoad)
+                {
+                    StationLockMemo.ResetForTesting();
+                    StationLaunchCommitment.ResetForTesting();
+                    StationLoopCancel.ResetForTesting();
+                }
+                f.Build();
+                Assert.True(f.Schedule.TryResolveActiveLaunch(now, out double active, out long cycle));
+                Assert.Equal(launch, active, 6);
+                Assert.Equal(wait, f.Wait(cycle), 6);
+                Assert.Equal(down, f.LiveAfterWait(cycle, f.TouchdownUT), 6);
+                Assert.Equal(clock, f.Clock(now), 6);
+            }
+        }
+    }
+}

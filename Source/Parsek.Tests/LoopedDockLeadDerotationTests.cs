@@ -90,7 +90,7 @@ namespace Parsek.Tests
             => TrajectoryMath.BoundaryFrame.BodyFixedCartesian(lat, lon, alt, Kerbin.Radius);
 
         // A stored-frame (inertial) position as body-fixed Cartesian at the live instant.
-        private static bool InertialToBodyFixedAt(Vector3d rel, double liveUT, out Vector3d bf)
+        internal static bool InertialToBodyFixedAt(Vector3d rel, double liveUT, out Vector3d bf)
         {
             bf = Vector3d.zero;
             if (!TrajectoryMath.BoundaryFrame.TryStoredFrameToBodyFixed(
@@ -103,7 +103,7 @@ namespace Parsek.Tests
         // A body-fixed sample list interpolated at `ut` (the positioner lerps the two bracket
         // samples' world positions), each sample's longitude shifted by `shiftSeconds` as
         // TrajectoryMath.FrameTransform.ShiftLongitudeDegrees does (lon - shift * 360 / T_rot).
-        private static bool SampleBodyFixed(List<TrajectoryPoint> frames, double ut, double shiftSeconds,
+        internal static bool SampleBodyFixed(List<TrajectoryPoint> frames, double ut, double shiftSeconds,
             double clampSeconds, out Vector3d bf)
         {
             bf = Vector3d.zero;
