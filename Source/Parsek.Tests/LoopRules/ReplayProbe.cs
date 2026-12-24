@@ -364,7 +364,7 @@ namespace Parsek.Tests.LoopRules
                 || GhostPlaybackLogic.DrawsFromOwnSamples(unit, rec, live, g.ReplayUT))
                 return false; // laps on, it is drawn from its own body-fixed samples
             Recording anchor = committed.FirstOrDefault(r => r.RecordingId == rec.TrackSections[s].anchorRecordingId);
-            if (anchor == null || units.IsStationAsRecorded(anchor.VesselPersistentId) || !world.TryFindStation(anchor.VesselPersistentId, anchor.RecordedVesselGuid, out uint pid))
+            if (anchor == null || units.StationsAsRecordedFor(rec.RecordingId, recorded)?.Contains(anchor.VesselPersistentId) == true || !world.TryFindStation(anchor.VesselPersistentId, anchor.RecordedVesselGuid, out uint pid))
                 return false;
             if (!ParsekFlightGhostPositioner.TrySelectRelativeOffset(rec.TrackSections[s].frames, g.ReplayUT,
                     out double dx, out double dy, out double dz))

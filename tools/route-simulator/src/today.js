@@ -103,22 +103,33 @@ const oldComesLater = ({ c, Y }) => c.anc == "Sun" && !c.m2 && Y.g && !locked(Y.
 // come round
 const oldMeetsMoon = ({ c, Y }, R) =>
   c.anc == "Sun" && !c.m1 && c.m2 == Y.b && Y.g && locked(Y.b) && R.P.every((p) => p.g);
+// a dock with a station round another planet: the same, until that station has come round, for a flight that neither lands there
+// nor goes to a moon there
+const oldMeetsStation = ({ c, Y }, R) =>
+  c.anc == "Sun" && !c.m2 && !Y.g && Y.b == c.k2 && R.P.every((p) => p.b == c.k2 ? !p.g : !up(p.b).includes(c.k2));
+// a start at a station round the planet it leaves: it undocks less than a lap from the window, when the station stands to the
+// turned path as in the flight
+const oldLeavesStation = (R) => {
+  const l0 = R.legs[0];
+  return R.cr == 0 && !l0.X.g && l0.c.anc == "Sun" && l0.X.b == l0.c.k1;
+};
 // what oldPlanet needs to know of a route whose first trip to another body goes to another planet
 function planetTrip(R) {
   const l0 = R.legs[0],
     F = R.legs[R.cr],
     { k1, k2, syn } = F.c,
     first = R.end0 - l0.s0,
-    day = k1 ? rot(k1) : 0;
+    A = oldLeavesStation(R),
+    day = k1 && !A ? rot(k1) : 0;
   return {
     syn,
     span: first,
     first,
     day,
     year: k1 ? O[k1].T : Infinity,
-    turn: F === l0 && l0.X.g && l0.X.b == k1 && day <= 1e5,
+    turn: A || (F === l0 && l0.X.g && l0.X.b == k1 && day <= 1e5),
     // no wait there, no room for one
-    target: k2 && !oldTurnsIn(F) ? rot(k2) : 0,
+    target: oldMeetsStation(F, R) ? F.Y.o.T : k2 && !oldTurnsIn(F) ? rot(k2) : 0,
     lands: !!k2 && !oldTurnsIn(F) && !locked(k2) && R.P.every((p) => !up(p.b).includes(k2) || (p.g && p.b == k2)),
   };
 }
@@ -265,8 +276,11 @@ function runsOld(R, N = 12) {
       at = parked;
       if (sun) {
         const { L: at, W } = oldPlanet({ ...sun, due });
-        L = at;
-        out = W - L;
+        // the station it leaves goes round to where the turned path starts; the trip still meets the window
+        const T = X.o.T,
+          a = oldLeavesStation(R) ? near(W / sun.year - W / T, 1) * T : 0;
+        L = a ? (W + a < due - 1 ? W + a + T : W + a) : at;
+        out = a ? 0 : W - L;
         // aimed at the planet, then a wait at its edge: for its moon, else for the place on or round it
         hold = c.m2 ? oldMoons(W, c.C2) : c.k2 && !(Y.g && locked(Y.b)) && !oldTurnsIn(F) ? oldHold(W, Y.o.T, Y.g && O[c.k2].T) : 0;
       } else {
@@ -390,7 +404,7 @@ function runsOld(R, N = 12) {
       // down to the launch body after changed laps: round its last orbit until its place is under it again, less than a lap
       const down = X.g && tl && l !== tl && l.kind == "same" && !l.X.g && l.Y.g && l.Y.b == X.b && !!ex;
       if (down) lab(r, mod(ex / X.o.T, 1) / (1 / l.c.Tt - 1 / X.o.T), l.c.Tt);
-      const later = l === F && hold > 1 && (oldComesLater(F) || oldMeetsMoon(F, R));
+      const later = l === F && hold > 1 && (oldComesLater(F) || oldMeetsMoon(F, R) || oldMeetsStation(F, R));
       if (later) sh += hold;
       r.E = l.kind == "cross" ? l.E0 + sh : l.e0 + sh - (l.kind == "hop" ? 0 : l.Y.dn);
       if (l === F && hold > 1 && !later) {
@@ -480,15 +494,15 @@ const GAME = {
   },
   "planet-to-planet": {
     old: "A new path for every launch window. Waits far out from the target until the place there fits.",
-    st: "The launch windows are built. The rest is not.",
+    st: "The launch windows are built, and the arrival at a station or a landing place without a wait. Waiting in a flown orbit is not.",
   },
   "station-to-planet": {
     old: "A new path for every launch window. Waits far out from the target until the place there fits.",
-    st: "Not built.",
+    st: "Built, without circling at either end. After a trip up to the station it is not timed yet.",
   },
   "moon-to-planet": {
-    old: "Shown as if the flight circled the planet first: a new path for every launch window. Without that orbit it is flown as recorded. The game leaves when the moon is back in its place near a window (from Ike, Gilly, Bop and Pol with one small burn on the way out, a big one from Gilly; from Tal, a moon of a moon, with two small ones), then waits far out for the station or arrives when the base has come round.",
-    st: "Built, with the wait far out for a station.",
+    old: "Shown as if the flight circled the planet first: a new path for every launch window. Without that orbit it is flown as recorded. The game leaves when the moon is back in its place near a window (from Ike, Gilly, Bop and Pol with one small burn on the way out, a big one from Gilly; from Tal, a moon of a moon, with two small ones), then arrives when the station or the base there has come round.",
+    st: "Built.",
   },
   "planet-to-far-moon": {
     old: "A new path for every launch window, aimed at the planet. Arrives when the moon is in place, and one small burn on the way meets a moon on a tilted or stretched orbit; where that burn would cost too much, and for a stop at a station, waits far out until the moon is in place. A station round that moon is not timed.",
@@ -540,6 +554,8 @@ function today(R, l, i, text) {
     if (l === F && oldTurnsIn(l)) text = text.replace(/ Waits far out .*$/, " Its recorded way in is turned to the landing place, with no wait.");
     if (l === F && oldComesLater(l)) text = text.replace(/ Waits far out .*$/, " Arrives up to a day of the target later, when the landing place has come round, with no wait.");
     if (l === F && oldMeetsMoon(l, R)) text = text.replace(/ Waits far out .*$/, l.c.C2[1] ? ` Arrives up to one lap of ${the(l.c.C2[1].m)} later, when both moons are in place, with no wait.` : " Arrives up to one lap of the moon later, when the moon is in place, with no wait.");
+    if (l === F && oldMeetsStation(l, R)) text = text.replace(/ Waits far out .*$/, " Arrives up to one lap of the station later, when the real one is in place, with no wait.");
+    if (l === F && oldLeavesStation(R)) return text + " Leaves the station less than one of its laps from the window.";
     if (l === F) {
       const p = l.c.turn && l.c.anc == "Sun" && l.c.k1 ? planetTrip(R) : null,
         days =

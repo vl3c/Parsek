@@ -222,39 +222,15 @@ namespace Parsek.Tests
             }
         }
 
-        // The route's ships within the trace's reach of the live station at an instant: each drawn on its orbit or, where it was
-        // recorded over the ground, turned back with it as the flight scene turns it (LoopTurnBackBodies.IsOrbitOnly).
+        // The Duna route's ships within the trace's reach of its live station at an instant.
         private static IEnumerable<string> ShipsNearTheStation(ReplayLaneModel m, double ut)
         {
             Route route = RouteStore.CommittedRoutes.Single(x => x.Stops[0].Endpoint.VesselPersistentId == DunaStation);
             Assert.True(MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(RouteBackingMission.BuildMission(route, ut), RecordingStore.CommittedTrees.ToList(),
                 m.Committed, 30.0, m.World.Bodies, TransitedBodyRotationMode.Loose, false, out GhostPlaybackLogic.LoopUnit unit));
-            if (!GhostPlaybackLogic.TryComputeUnitLoopUT(unit, ut, out double head, out _))
-                yield break;
-            LoopTurnBackBodies bodies = GhostPlaybackLogic.BuildLoopTurnBackBodies(unit.MemberIndices, m.Committed);
-            TrajectoryMath.BoundaryFrame.BodyRotation duna = ((IStationGeometrySource)m.World.Bodies).BodyRotationOf("Duna").Value;
-            StationLiveOrbit live = ((IStationGeometrySource)m.World.Bodies).ReadStationOrbit(DunaStation, null);
-            Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(live.Elements, live.BodyGravParameter,
-                out BallisticExtrapolator.TwoBodyOrbit orbit));
-            Vector3d station = orbit.GetPositionAtUT(ut);
-            foreach (Recording rec in unit.MemberIndices.Select(i => m.Committed[i]))
-            {
-                TrackSection section = rec.TrackSections.FirstOrDefault(x => x.startUT <= head && head < x.endUT);
-                if (section.referenceFrame != ReferenceFrame.Absolute || section.frames == null)
-                    continue;
-                int at = section.frames.FindLastIndex(x => x.ut <= head);
-                if (at < 0 || at + 1 >= section.frames.Count || section.frames[at].bodyName != "Duna")
-                    continue;
-                TrajectoryPoint a = section.frames[at], b = section.frames[at + 1];
-                double w = (head - a.ut) / (b.ut - a.ut), lat = (a.latitude + w * (b.latitude - a.latitude)) * Math.PI / 180.0,
-                    lon = (a.longitude + w * (b.longitude - a.longitude)
-                        + TrajectoryMath.BoundaryFrame.RotationAngleDegAt(duna, bodies.IsOrbitOnly("Duna") ? head : ut)) * Math.PI / 180.0,
-                    radius = duna.Radius + a.altitude + w * (b.altitude - a.altitude);
-                Vector3d gap = new Vector3d(Math.Cos(lat) * Math.Cos(lon), Math.Cos(lat) * Math.Sin(lon), Math.Sin(lat)) * radius - station;
-                if (gap.magnitude <= GhostNearVesselTrace.MaxDistanceMeters
-                    && GhostNearVesselTrace.TrySplit(gap, station, orbit.GetPositionAtUT(ut + 0.5) - orbit.GetPositionAtUT(ut - 0.5), out double radial, out double along, out double cross))
-                    yield return GhostNearVesselTrace.FormatLine(rec.RecordingId, DunaStation, false, ut, 1, radial, along, cross);
-            }
+            var set = new GhostPlaybackLogic.LoopUnitSet(new Dictionary<int, GhostPlaybackLogic.LoopUnit> { [unit.OwnerIndex] = unit },
+                unit.MemberIndices.ToDictionary(i => i, i => unit.OwnerIndex));
+            return ShipsNear(m.World, new ReplayProbe(m.World, set, m.Committed), m.Committed, DunaStation, ut).ToList();
         }
 
         // A lane makes its route only of a flight nobody can fly again (IR-17's first flight, 2026-12-24_1042): when the save's

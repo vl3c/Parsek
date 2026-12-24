@@ -5,7 +5,7 @@ using Parsek.Reaim;
 namespace Parsek
 {
     // The builder half of a looped flight or a supply route that docks with a real station round another planet
-    // (docs/dev/route-and-loop-rules.md, sections 6 and 9): what is timed to the station, and what the rule
+    // (docs/dev/route-and-loop-rules.md, sections 8 and 9): what is timed to the station, and what the rule
     // (OrbitArrivalTurn.DecideStationArrival) reads of the unit.
     internal static partial class MissionLoopUnitBuilder
     {

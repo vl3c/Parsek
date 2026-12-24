@@ -5,7 +5,7 @@ using Parsek.Reaim;
 namespace Parsek
 {
     // The builder half of a looped flight or a supply route to another planet that leaves a real station
-    // (docs/dev/route-and-loop-rules.md, sections 5 and 6). It is timed the way a start at a moon is
+    // (docs/dev/route-and-loop-rules.md, sections 9 and 10). It is timed the way a start at a moon is
     // (MoonLaunchPlanner), with the station's lap in the moon's place: the ship leaves when the station has gone
     // round as far as the flight has to be turned for its window, so it leaves the real station and passes the
     // planet's edge without a jump.

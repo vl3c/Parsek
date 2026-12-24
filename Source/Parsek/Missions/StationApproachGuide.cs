@@ -8,11 +8,11 @@ namespace Parsek
     /// <summary>
     /// The way in to a station's dock for a recording that has no station beside the ship: one flown before Parsek kept
     /// it, or to a station that was put there at the last moment. The arrival is turned to where the station is, but on
-    /// a slightly stretched orbit the station is some kilometres higher or lower there
-    /// (<see cref="Reaim.StationLap.MaxMissShare"/>), and near a station in its place the ship is drawn relative to it
-    /// (docs/dev/route-and-loop-rules.md section 6). So the ship's place beside the station is worked out from its own
-    /// samples and the station's orbit, over the last quarter of a lap, and the hand-over of a re-anchored approach
-    /// takes it onto the live one.
+    /// a slightly stretched orbit the station is some kilometres higher or lower there (<see
+    /// cref="Reaim.StationLap.MaxMissShare"/>), and near a station in its place the ship is drawn relative to it
+    /// (docs/dev/route-and-loop-rules.md, "Ghosts for loops, real ships for routes"). So the ship's place beside the
+    /// station is worked out from its own samples and the station's orbit, over the last quarter of a lap, and the
+    /// hand-over of a re-anchored approach takes it onto the live one.
     /// </summary>
     internal static class StationApproachGuide
     {
