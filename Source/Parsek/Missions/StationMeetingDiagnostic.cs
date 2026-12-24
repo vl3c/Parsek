@@ -216,6 +216,36 @@ namespace Parsek
             return true;
         }
 
+        /// <summary>
+        /// The first dock with the station (<paramref name="pid"/>, <paramref name="guid"/>) at or after
+        /// <paramref name="fromUT"/>, found by its time as a route's destination is: also one with a
+        /// station of the flight's own tree, which <see cref="FindForeignDocks"/> never returns. Pure.
+        /// </summary>
+        internal static bool TryFindDockWithStation(
+            RecordingTree tree,
+            IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows,
+            IReadOnlyList<Recording> committed, uint pid, string guid, double fromUT,
+            out StationMeetingCandidate dock)
+        {
+            dock = default;
+            if (tree?.BranchPoints == null)
+                return false;
+            bool found = false;
+            foreach (BranchPoint bp in tree.BranchPoints)
+            {
+                if (bp == null || bp.Type != BranchPointType.Dock || bp.UT < fromUT - WindowEpsilonSeconds
+                    || (found && bp.UT >= dock.UT))
+                    continue;
+                var at = new StationLockFocus { StationPid = pid, StationGuid = guid, DockUT = bp.UT };
+                if (!TryFindFocusedStation(tree, memberWindows, committed, at,
+                        out _, out StationMeetingCandidate here, out _, out _))
+                    continue;
+                dock = here;
+                found = true;
+            }
+            return found;
+        }
+
         // The destination dock's carrier: a parent inside a member window covering the dock that
         // is not the station itself (by the focus identity or the dock's own target). A two-parent
         // dock's other parent is the station's own in-tree recording.

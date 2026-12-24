@@ -498,6 +498,32 @@ namespace Parsek.Tests.MapRender
             Assert.Equal(handOver ? "a" : null, found[0].FromRecId);
         }
 
+        // The coast to the moon meets its orbit at 200 and turns a corner of 10 m/s there; the first frame past it is 30 s late.
+        [Theory]
+        [InlineData("Mun", 200.0, 0.0, true)]
+        [InlineData("Mun", 200.0, 0.0, true, 1.5e-8)] // a launch that arrived later: its lead is two clocks apart
+        [InlineData("Mun", 200.0, 0.0, false, 5.0)]
+        [InlineData("Mun", 199.0, 0.0, false)]   // the orbits do not meet in time
+        [InlineData("Mun", 200.0, 5.0, false)]   // the clock stood between the frames
+        [InlineData("Sun", 200.0, 0.0, false)]   // the edge of a planet's own sphere
+        public void AReaimedGhostAtAMoonsEdge_IsReadWhereTheOrbitsMeet(string to, double coastEnds, double stood, bool atEdge, double lead = 0.0)
+        {
+            var legs = new List<OrbitSegment> { Leg(100, coastEnds, "Kerbin", 5e6), Leg(200, 400, to, 5e6 + 1000.0) };
+            geometry.Rates["Kerbin"] = 10.0;
+            Sample before = At(190, legs[0], legs), after = At(230, legs[1], legs, shift: 1000.0 + stood);
+            before.Seed = legs[0];
+            after.Seed = legs[1];
+            before.Reaimed = after.Reaimed = true;
+            before.LeadSeconds = after.LeadSeconds = lead;
+            See(before);
+            See(after);
+
+            Crossing c = Assert.Single(found);
+            Assert.Equal(atEdge, c.AtRecordedSeam);
+            Assert.Equal(atEdge ? 200.0 : 230.0, c.RecordedUT);
+            Assert.Equal(atEdge ? 0.0 : 300.0, c.GapMeters, 6);
+        }
+
         [Fact]
         public void AReaimedOrbit_IsReadAgainstTheOrbitTheMapIsToDraw()
         {
@@ -518,6 +544,37 @@ namespace Parsek.Tests.MapRender
             See(Aimed(RawAt(201, transfer, legs), transfer));
             Assert.False(OneVerdict(SeamCrossingTracker.VerdictClean).AtRecordedSeam);
             Assert.Equal((1201.0, 201.0), Assert.Single(geometry.ReadAt));
+        }
+
+        // The ship changes its speed at the edge (an aimed coast), and the clock jumps 90 s past it.
+        // catches: that step counted as a jump, and a real jump at the edge explained away by it.
+        [Theory]
+        [InlineData(0.0, false, SeamCrossingTracker.VerdictClean)]
+        [InlineData(0.0, true, SeamCrossingTracker.VerdictClean)]
+        [InlineData(3e4, false, SeamCrossingTracker.VerdictJump)]
+        public void AReaimedChangeWithAStepInSpeed_IsReadWhereTheOrbitsMeet(double apart, bool frameBehind, string verdict)
+        {
+            List<OrbitSegment> legs = FlyBy();
+            OrbitSegment outbound = Leg(100, 200, "Kerbin", 5e6), transfer = Leg(200, 450, "Sun", 5e6 + 4e4 + apart);
+            geometry.Rates["Kerbin"] = 400.0;
+            geometry.Rates["Sun"] = 1000.0;
+            Sample a = At(190, outbound, legs), b = At(290, transfer, legs);
+            a.Reaimed = b.Reaimed = true;
+            a.Seed = outbound;
+            b.Seed = transfer;
+            See(a);
+            if (frameBehind)
+            {
+                a = At(289, outbound, legs);
+                a.Reaimed = true;
+                a.Seed = transfer;
+                See(a);
+            }
+            See(b);
+            Crossing c = OneVerdict(verdict);
+            Assert.Equal(verdict == SeamCrossingTracker.VerdictClean, c.AtRecordedSeam);
+            Assert.Equal(c.AtRecordedSeam ? 200.0 : 290.0, c.RecordedUT);
+            Assert.Equal(c.AtRecordedSeam ? 0.0 : apart + 90.0 * 600.0, c.GapMeters, 3);
         }
 
         [Fact]

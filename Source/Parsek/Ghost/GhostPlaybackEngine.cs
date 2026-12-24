@@ -671,9 +671,6 @@ namespace Parsek
             }
 
             bool hasPointData = traj.Points != null && traj.Points.Count > 0;
-            bool hasInterpolatedPoints = traj.Points != null && traj.Points.Count >= 2;
-            bool hasOrbitData = traj.HasOrbitSegments;
-            bool hasSurfaceData = traj.SurfacePos.HasValue;
             if (!HasRenderableGhostData(traj))
             {
                 CountFrameSkip(GhostPlaybackSkipReason.NoRenderableData);
@@ -753,7 +750,7 @@ namespace Parsek
             TryQueueLoopFirstRunSpawn(i, traj, f, ctx, activationStartUT, hasPointData);
 
             if (TryRenderPreStartHold(i, traj, f, ctx, activationStartUT,
-                    hasPointData, hasInterpolatedPoints, hasSurfaceData, hasOrbitData,
+                    hasPointData,
                     ref state, ref ghostActive))
                 return;
 
@@ -790,8 +787,7 @@ namespace Parsek
             {
                 UpdateUnitMemberPlayback(
                     i, traj, f, ctx, trajectories, unit, suppressGhosts, suppressVisualFx,
-                    hasPointData, hasInterpolatedPoints,
-                    hasSurfaceData, hasOrbitData, ref state, ref ghostActive);
+                    hasPointData, ref state, ref ghostActive);
                 return;
             }
 
@@ -837,8 +833,7 @@ namespace Parsek
             // cleanup, which is correct for them.
             if (TryUpdateLoopSyncedDebris(
                     i, traj, f, ctx, trajectories, suppressGhosts, suppressVisualFx,
-                    activationStartUT, hasPointData, hasInterpolatedPoints,
-                    hasSurfaceData, hasOrbitData, ref state, ref ghostActive))
+                    activationStartUT, hasPointData, ref state, ref ghostActive))
                 return;
 
             // Clean up overlap ghosts if recording switched from looping to non-looping.
@@ -925,7 +920,7 @@ namespace Parsek
             if (inRange)
             {
                 if (RenderInRangeGhost(i, traj, f, ctx, suppressVisualFx,
-                        hasPointData, hasInterpolatedPoints, hasSurfaceData, hasOrbitData,
+                        hasPointData,
                         allowEarlyDestroyedDebrisCompletion: true,
                         ref state, ref ghostActive))
                     return;
@@ -942,8 +937,7 @@ namespace Parsek
                 && !earlyDestroyedDebrisCompleted.Contains(i)
                 && IsCoastTakeoverSlot(i, ctx.currentUT))
             {
-                HoldPastEndForCoastTakeover(i, traj, f, ctx, hasPointData, hasInterpolatedPoints,
-                    hasSurfaceData, hasOrbitData, ref state, ref ghostActive);
+                HoldPastEndForCoastTakeover(i, traj, f, ctx, hasPointData, ref state, ref ghostActive);
                 return;
             }
 
@@ -1876,13 +1870,12 @@ namespace Parsek
         /// the recording's end, with no transient FX, and fire no completion this frame.
         /// </summary>
         private void HoldPastEndForCoastTakeover(int i, IPlaybackTrajectory traj, TrajectoryPlaybackFlags f,
-            FrameContext ctx, bool hasPointData, bool hasInterpolatedPoints, bool hasSurfaceData,
-            bool hasOrbitData, ref GhostPlaybackState state, ref bool ghostActive)
+            FrameContext ctx, bool hasPointData, ref GhostPlaybackState state, ref bool ghostActive)
         {
             FrameContext endCtx = ctx;
             endCtx.currentUT = traj.EndUT;
             RenderInRangeGhost(i, traj, f, endCtx, suppressVisualFx: true,
-                hasPointData, hasInterpolatedPoints, hasSurfaceData, hasOrbitData,
+                hasPointData,
                 allowEarlyDestroyedDebrisCompletion: false,
                 ref state, ref ghostActive);
             ParsekLog.VerboseRateLimited("Engine", "coast-takeover-past-end-" + i.ToString(CultureInfo.InvariantCulture),
@@ -1923,14 +1916,14 @@ namespace Parsek
         internal bool UpdateUnitMemberPlaybackForTesting(
             int i, IPlaybackTrajectory traj, TrajectoryPlaybackFlags f, FrameContext ctx,
             IReadOnlyList<IPlaybackTrajectory> trajectories, bool suppressGhosts, bool suppressVisualFx,
-            bool hasPointData, bool hasInterpolatedPoints, bool hasSurfaceData, bool hasOrbitData,
+            bool hasPointData,
             ref GhostPlaybackState state, ref bool ghostActive)
         {
             if (!currentLoopUnits.TryGetUnitForMember(i, out GhostPlaybackLogic.LoopUnit unit))
                 return false;
             UpdateUnitMemberPlayback(
                 i, traj, f, ctx, trajectories, unit, suppressGhosts, suppressVisualFx,
-                hasPointData, hasInterpolatedPoints, hasSurfaceData, hasOrbitData,
+                hasPointData,
                 ref state, ref ghostActive);
             return true;
         }

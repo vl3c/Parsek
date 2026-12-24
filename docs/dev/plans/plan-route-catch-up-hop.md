@@ -219,6 +219,22 @@ query on such a conic goes through `GroundTurnedQueryState`.
 station route. One without (`mode=TimingOnly`) ends beside the station by its miss: up to 13.9 km on the depot route, where
 the old windows left up to about 42 km.
 
+**The heading** (2026-12-24). A pass also needs the station's velocity there to be within `StationOverhead.SlantLimit` = 0.1 of the
+turned one, as a share of its speed. A station tilted by 30 degrees met the ship 161 degrees of turn later in place and in time but
+going the other way, about 2 km/s apart: a step of 199 m in 0.1 s. The limit costs
+no launch up to a tilt of 2 degrees. From 3 degrees on it takes every second one when the meeting is over the equator, none up to
+10 degrees when it is where the station is farthest north or south, and about one in three in between (150 km, 5 degrees; those
+docked with a step of 29 to 34 m).
+
+**On to a second station** (2026-12-24, `StationLegOn` in `StationLadderStay.cs`, `MissionLoopUnitBuilder.ReadGroundLegOn`). The
+meeting with B turns with the planet as well, so B has passes of its own, read by the same `StationOverhead`: each strict station of
+the ladder carries its `Passes`. For a launch `x` seconds after the recorded one, B is `leftover_B(x)` early or late, and the time
+added after A's dock counts from there: `wrap(leftover_B(x) + added, T_B)`. That is the bias of B for this launch
+(`StationLadderStrict.BiasAt`), so the search of section 7 finds the docked laps, coast laps and circling as for a run that starts
+at a station. `LadderResolveOverhead` takes the first pass of A for which such a wait exists. Orbits after the wait stay turned
+by the launch offset only. A run whose first station is not its destination, one with a stop on the ground on the way, and one
+that comes back to A keep what they had. A loop from the ground can hand in the same `StationLegOn`.
+
 Not done: the leftover (up to 5.7 s on the depot route) could be made zero, because every launch instant is valid here. A run
 under way on the old windows is dropped when a save is first loaded with this rule; the next one leaves on the next pass.
 A landing after ADDED laps moves off its ground (LOOP-EXTRA-LAPS-MOVE-A-LATER-LANDING); this track owns that fix.
@@ -256,7 +272,7 @@ What the build must hold:
 2. A changed stay or circling before a landing on Kerbin is a whole step, or whole laps before the deorbit make it up.
 3. Each leg has its own turn: circling at a Mun station changes the angle for the leg down to the base.
 4. The turn is about the planet's axis and only for round, untilted orbits. Other stations and moons wait as in H1.
-5. Minmus is out: turned round Kerbin's axis the path misses it by up to 9,826 km (its area is 2,247), turned about its own
+5. Minmus needs more than the turn (see "Tilted and oval moons" below): turned round Kerbin's axis the path misses it by up to 9,826 km (its area is 2,247), turned about its own
    orbit the launch site is up to 126 km off. It waits for its place (every 50 turns of Kerbin it is 44 km off), then the
    ship circles low until the base is under the descent, because Minmus turns by itself (40,400 s).
 6. Tests measure every ground contact and every fallen stage in metres against the recorded ground.
@@ -276,8 +292,24 @@ kept launches and docked cuts work as for any other; `MissionLoopUnitBuilder.Tim
 `Ghost/LoopPathTurn.cs` says by how much of a body's own turning the path turns there, 1 at every body it touches; no
 trajectory wrapper was needed (the map's ellipse of a stay in orbit gets the same turn as its ghost,
 `GhostTrajectoryPolylineRenderer.TurnStayOrbit`). A flight that touches nothing of its planet can leave at any time when the moon's orbit is
-round; on an oval one (Ike) a whole lap is exact and is kept. Lines: `turns to <moon> round <planet>:` and
-`is not turned to a moon: <reason>`. Not built: circling at a moon's station, a start at a station, tilted moons.
+round. Lines: `turns to <moon> round <planet>:` and
+`is not turned to a moon: <reason>`. Not built: circling at a moon's station, a start at a station.
+
+**Tilted and oval moons (2026-12-24; owner 2026-12-23 20:02Z to 21:52Z, rules file section 16).** The turned path misses such
+a moon, so each coast between planet and moon gets one burn. `Missions/MoonBends.cs` reads the coasts of every ship from the
+recorded orbits and puts the burn (`JointUT`) where its dearest value over one lap of the moon is smallest; `Missions/MoonBend.cs`
+solves the coast between that place and the recorded place on the moon's edge, in the recorded time. Ships that are together at
+the edge or at the burn share one aim. A launch counts when every burn is under `1.5 sin(tilt) v_moon + 100 m/s` and the
+velocity against the moon steps by at most 0.75 of itself at the edge (about 45 degrees). `MoonTurn.Drawing.cs` builds each launch's own coasts, samples and
+orbits (`AimedCoast.cs`), and `Ghost/GhostPlaybackLogic.AimedLaunch.cs` hands them to flight, map, Tracking Station and Space
+Center. Grounds are touched outside those coasts, so they stay exact. Lines: `aimed=[to ship=...` in the schedule and
+`MoonTurn: rec=... is aimed again: ... burn=...`.
+
+| Fixture (built loop) | Launches (first three) | Burn at most |
+|---|---|---|
+| Kerbin to Minmus | 285895 / 571756 / 857616 (were 1077506 / 2154977 / 3232448) | 32 m/s |
+| Duna orbit to Ike | 9181691 / 9202985 / 9224278 (were 9225916 / 9291434) | 46 m/s |
+| Eve orbit to Gilly | 16132112 / 16520699 / 16909286 (were 16152620 / 16541208) | 203 m/s |
 
 Moon to moon of one planet: both ends move; that is a re-aimed window (H1, H4), not a turn. The turning code belongs to
 track S (`MoonLaunchTurns`, `LaunchCutClock.TurnAt`, PR 3551). Agreed with its thread 2026-12-23: this track builds it, after

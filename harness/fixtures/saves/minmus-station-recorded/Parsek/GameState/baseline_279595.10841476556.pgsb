@@ -1,0 +1,63 @@
+ut = 279595.10841476556
+funds = 0
+science = 0
+reputation = 0
+scienceKnown = True
+reputationKnown = True
+TECH_IDS
+{
+}
+FACILITY_LEVELS
+{
+}
+BUILDING_INTACT
+{
+}
+ACTIVE_CONTRACTS
+{
+}
+CREW_ROSTER
+{
+	CREW
+	{
+		name = Jebediah Kerman
+		status = Available
+		trait = Pilot
+	}
+	CREW
+	{
+		name = Bill Kerman
+		status = Assigned
+		trait = Engineer
+	}
+	CREW
+	{
+		name = Bob Kerman
+		status = Assigned
+		trait = Scientist
+	}
+	CREW
+	{
+		name = Valentina Kerman
+		status = Assigned
+		trait = Pilot
+	}
+	CREW
+	{
+		name = Addo Kerman
+		status = Available
+		trait = Engineer
+	}
+	CREW
+	{
+		name = Kimdock Kerman
+		status = Available
+		trait = Scientist
+	}
+	CREW
+	{
+		name = Pasey Kerman
+		status = Available
+		trait = Pilot
+	}
+}

@@ -38,7 +38,8 @@ namespace Parsek
                 reason = "the flight meets a station in orbit";
                 return null;
             }
-            if (!MoonTrip.TryRead(memberWindows, committed, riders, bodyInfo, out trip, out reason))
+            List<MoonTrip.Piece> pieces = DrawnPieces(memberWindows, committed, riders);
+            if (!MoonTrip.TryRead(pieces, GroundOf(pieces, committed), bodyInfo, out trip, out reason))
                 return null;
             refusal = LaunchRefusals.MoonOutOfPlace;
             TrajectoryMath.BoundaryFrame.BodyRotation? planet = geometry.BodyRotationOf(trip.PlanetName);
@@ -47,13 +48,49 @@ namespace Parsek
                 reason = "the planet's turning is not known";
                 return null;
             }
-            MoonTurn turned = MoonTurn.TryBuild(
-                trip, orbits.ReadBodyOrbit(trip.MoonName), planet.Value, bodyInfo.RotationPeriod(trip.MoonName),
-                bodyInfo.SoiRadius(trip.MoonName), out reason);
+            StationLiveOrbit moonOrbit = orbits.ReadBodyOrbit(trip.MoonName);
+            double moonSpin = bodyInfo.RotationPeriod(trip.MoonName), moonReach = bodyInfo.SoiRadius(trip.MoonName);
+            MoonTurn turned = MoonTurn.TryBuild(trip, moonOrbit, planet.Value, moonSpin, moonReach, out reason);
+            if (turned == null || turned.FurthestMissMeters > MoonTurn.SeamlessShareOfReach * moonReach)
+            {
+                // Not on the turned path every time: the ship is aimed at it on the way.
+                TrajectoryMath.BoundaryFrame.BodyRotation? moon = geometry.BodyRotationOf(trip.MoonName);
+                MoonTurn aimed = MoonTurn.TryBuildAimed(
+                    trip, pieces, moonOrbit, planet.Value,
+                    moon?.GravParameter ?? double.NaN, moonSpin, moonReach, out string notAimed);
+                turned = aimed ?? turned;
+                reason = turned != null ? null : reason + "; " + notAimed;
+            }
             if (turned != null)
                 refusal = null;
             return turned;
         }
+
+        /// <summary>The bodies whose ground <paramref name="pieces"/> have to stay over. Pure.</summary>
+        private static HashSet<string> GroundOf(IReadOnlyList<MoonTrip.Piece> pieces, IReadOnlyList<Recording> committed)
+        {
+            var touched = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < pieces.Count; i++)
+                GhostPlaybackLogic.CollectSurfaceCoupledBodies(pieces[i].Recording, touched, committed);
+            return touched;
+        }
+
+        /// <summary>What a loop of <paramref name="memberWindows"/> (committed index to the drawn part of it)
+        /// and <paramref name="riders"/> draws. Pure.</summary>
+        internal static List<MoonTrip.Piece> DrawnPieces(
+            IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows,
+            IReadOnlyList<Recording> committed, IReadOnlyList<Recording> riders)
+        {
+            var pieces = new List<MoonTrip.Piece>();
+            foreach (KeyValuePair<int, GhostPlaybackLogic.LoopUnit.MemberWindow> member in memberWindows)
+                pieces.Add(DrawnPiece(committed[member.Key], member.Value.StartUT, member.Value.EndUT));
+            for (int i = 0; riders != null && i < riders.Count; i++)
+                pieces.Add(DrawnPiece(riders[i], double.NegativeInfinity, double.PositiveInfinity));
+            return pieces;
+        }
+
+        private static MoonTrip.Piece DrawnPiece(Recording rec, double fromUT, double toUT)
+            => new MoonTrip.Piece { Recording = rec, FromUT = fromUT, ToUT = toUT, Bridges = CoastBridgePlayback.Bridges(rec) };
 
         private static bool MeetsStationInOrbit(in ConstraintExtraction extraction, in StationLockResult stationLock)
         {
@@ -104,10 +141,12 @@ namespace Parsek
             else if (moon != null)
             {
                 double spanStartUT = request.SpanStartUT, spanEndUT = request.SpanEndUT;
+                double lastFitUT = moon.Bends != null
+                    ? Math.Max(trip.LastCrossingUT, moon.Bends.LastEndUT) : trip.LastCrossingUT;
                 IReadOnlyList<GhostPlaybackLogic.LoopCut> dockedCuts = request.DockedCuts;
                 MissionRelaunchSchedule.StayCuts stayCuts = !request.LeavesDockedTimeOut
                     || MissionRelaunchSchedule.StayCuts.Refuse(
-                        dockedCuts, request.LeadCuts, false, trip.LastCrossingUT, spanStartUT, spanEndUT) != null
+                        dockedCuts, request.LeadCuts, false, lastFitUT, spanStartUT, spanEndUT) != null
                         ? null : new MissionRelaunchSchedule.StayCuts(dockedCuts, request.LeadCuts, spanEndUT - spanStartUT);
                 double spacing = ScheduleSpacing(mission, stayCuts, request.CadenceSeconds);
                 // Only a launch chain has a base and launches to keep: a loop's launches all follow from
@@ -121,7 +160,7 @@ namespace Parsek
                 }
                 if (StationLadder.TryBuildMoonSchedule(
                         moon, request.Extraction.UT0, request.ReferenceUT, out MissionRelaunchSchedule sched, spacing, stayCuts,
-                        trip.LastCrossingUT, pins, chainGoesOn ? mission.RouteLadderBase : default, mission.Id,
+                        lastFitUT, pins, chainGoesOn ? mission.RouteLadderBase : default, mission.Id,
                         chainGoesOn ? mission.RouteLadderBuildUT : double.NaN))
                 {
                     if (request.Settings.AnnouncesLaunches && chainGoesOn && !double.IsNaN(mission.RouteLadderBuildUT)

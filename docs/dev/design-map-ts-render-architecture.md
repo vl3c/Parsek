@@ -1864,6 +1864,9 @@ fallback) take the same turn (`ResolveMapTailPlanetTurnSeconds`, 2026-12-10, opt
 The map's turn carries the map's own body-fixed shift (`MapBodyFixedShiftSeconds`), which since
 2026-12-22 is the flight positioner's: the replay offset on an orbit-only body, else the phasing
 knob's shift (`LoopTurnBack.KnobShiftSeconds`, the only part a fall's own body takes), never both.
+A Relative section takes its anchor's turn; an anchor that is a station the loop is timed to takes
+the ship's own, named by live pid or by the station's recording in the same tree
+(`FillLoopTurnBackDrawnWith`, todo LOOP-MAP-MARKER-OFF-BESIDE-A-STATION).
 So the conics, the markers, the polyline fill and the flight mesh agree. A surface that takes the
 knob by parameter (the markers' samples) must not add the struct's. Stored segments,
 seeds and every identity comparison stay raw. Orbiting tails are unchanged.

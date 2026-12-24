@@ -93,7 +93,10 @@ namespace Parsek
 
         /// <summary>
         /// Takes back the committed tree of the active vessel when a committed recording
-        /// matches it (copy-on-write clone) and binds a recorder. When the target recording's
+        /// matches it (copy-on-write clone) and binds a recorder. Runs at flight ready and from
+        /// the 1 Hz Update retry, and starts recording with no click and no change to the vessel:
+        /// it reads neither the situation nor packed, so a landed, splashed or coasting vessel
+        /// starts alike (design 5.4 "When recording starts after a switch", row 1). When the target recording's
         /// snapshot does not hold the live vessel's part persistentIds (a Parsek spawn
         /// regenerates them), the flight continues in a new switch-continuation segment under
         /// the target instead of recording into it, because ghost playback resolves part events

@@ -478,7 +478,7 @@ namespace Parsek.Tests
                 engine.UpdateUnitMemberPlaybackForTesting(
                     index, traj, new TrajectoryPlaybackFlags { recordingId = traj.RecordingId, chainEndUT = traj.EndUT },
                     new FrameContext { currentUT = liveUT, warpRate = 1f, protectedIndex = -1, protectedLoopCycleIndex = -1 },
-                    new List<IPlaybackTrajectory> { traj, traj, traj }, false, true, true, true, false, false,
+                    new List<IPlaybackTrajectory> { traj, traj, traj }, false, true, true,
                     ref slot, ref active);
             }
             catch (Exception ex) when (ex is MissingMethodException || ex is System.Security.SecurityException || ex is MethodAccessException)

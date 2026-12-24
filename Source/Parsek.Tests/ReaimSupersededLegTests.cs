@@ -43,9 +43,9 @@ namespace Parsek.Tests
         {
             var recorded = Recorded();
             var reaimed = Reaimed();
-            Assert.True(GhostTrajectoryPolylineRenderer.IsLegSupersededByReaimedConic(
+            Assert.True(ReaimedLegFilter.IsLegSupersededByReaimedConic(
                 reaimed, recorded, "Sun", "Sun", 68378174.93, 68378180.09));
-            Assert.True(GhostTrajectoryPolylineRenderer.IsLegSupersededByReaimedConic(
+            Assert.True(ReaimedLegFilter.IsLegSupersededByReaimedConic(
                 reaimed, recorded, "Sun", "Sun", 68378238.98, 68378311.28));
         }
 
@@ -62,16 +62,16 @@ namespace Parsek.Tests
                 Seg("Sun", 68378275.0, 72258643.30),
                 Seg("Duna", 72258643.30, 72279764.82),
             };
-            Assert.True(GhostTrajectoryPolylineRenderer.IsLegSupersededByReaimedConic(
+            Assert.True(ReaimedLegFilter.IsLegSupersededByReaimedConic(
                 folded, recorded, "Sun", "Sun", 68378238.98, 68378311.28));
-            Assert.True(GhostTrajectoryPolylineRenderer.IsLegSupersededByReaimedConic(
+            Assert.True(ReaimedLegFilter.IsLegSupersededByReaimedConic(
                 folded, recorded, "Sun", "Sun", 68378174.93, 68378180.09));
-            Assert.False(GhostTrajectoryPolylineRenderer.IsLegSupersededByReaimedConic(
+            Assert.False(ReaimedLegFilter.IsLegSupersededByReaimedConic(
                 folded, recorded, "Sun", "Sun", 72258600.0, 72258700.0));
 
             // A gap between the two is not spanned.
             var gap = new List<OrbitSegment>(folded) { [2] = Seg("Sun", 68378280.0, 72258643.30) };
-            Assert.False(GhostTrajectoryPolylineRenderer.IsLegSupersededByReaimedConic(
+            Assert.False(ReaimedLegFilter.IsLegSupersededByReaimedConic(
                 gap, recorded, "Sun", "Sun", 68378238.98, 68378311.28));
         }
 
@@ -81,9 +81,9 @@ namespace Parsek.Tests
             // The resolver hands back the RECORDED list by reference for a faithful member or a
             // declined window: drawing stays exactly as before.
             var recorded = Recorded();
-            Assert.False(GhostTrajectoryPolylineRenderer.IsLegSupersededByReaimedConic(
+            Assert.False(ReaimedLegFilter.IsLegSupersededByReaimedConic(
                 recorded, recorded, "Sun", "Sun", 68378174.93, 68378180.09));
-            Assert.False(GhostTrajectoryPolylineRenderer.IsLegSupersededByReaimedConic(
+            Assert.False(ReaimedLegFilter.IsLegSupersededByReaimedConic(
                 null, recorded, "Sun", "Sun", 68378174.93, 68378180.09));
         }
 
@@ -93,18 +93,18 @@ namespace Parsek.Tests
             var recorded = Recorded();
             var reaimed = Reaimed();
             // The Kerbin ascent / escape and the Duna descent are not the re-aimed body.
-            Assert.False(GhostTrajectoryPolylineRenderer.IsLegSupersededByReaimedConic(
+            Assert.False(ReaimedLegFilter.IsLegSupersededByReaimedConic(
                 reaimed, recorded, "Sun", "Kerbin", 63825858.8, 63826434.9));
-            Assert.False(GhostTrajectoryPolylineRenderer.IsLegSupersededByReaimedConic(
+            Assert.False(ReaimedLegFilter.IsLegSupersededByReaimedConic(
                 reaimed, recorded, "Sun", "Duna", 72353168.6, 72353218.8));
             // A Sun leg that straddles the end of the re-aimed span is not inside it.
-            Assert.False(GhostTrajectoryPolylineRenderer.IsLegSupersededByReaimedConic(
+            Assert.False(ReaimedLegFilter.IsLegSupersededByReaimedConic(
                 reaimed, recorded, "Sun", "Sun", 72258600.0, 72258700.0));
             // No re-aimed body named: nothing to compare against.
-            Assert.False(GhostTrajectoryPolylineRenderer.IsLegSupersededByReaimedConic(
+            Assert.False(ReaimedLegFilter.IsLegSupersededByReaimedConic(
                 reaimed, recorded, null, "Sun", 68378174.93, 68378180.09));
             // A degenerate leg span.
-            Assert.False(GhostTrajectoryPolylineRenderer.IsLegSupersededByReaimedConic(
+            Assert.False(ReaimedLegFilter.IsLegSupersededByReaimedConic(
                 reaimed, recorded, "Sun", "Sun", 68378180.0, 68378170.0));
         }
 
@@ -113,9 +113,8 @@ namespace Parsek.Tests
         {
             var rec = new Recording { RecordingId = "r", OrbitSegments = Recorded() };
             Assert.False(GhostTrajectoryPolylineRenderer.TryResolveReaimedLegFilter(
-                0, rec, 1.0e8, null, out List<OrbitSegment> eff, out string body));
-            Assert.Null(eff);
-            Assert.Null(body);
+                0, rec, 1.0e8, null, out ReaimedLegFilter filter));
+            Assert.False(filter.Any);
         }
     }
 }

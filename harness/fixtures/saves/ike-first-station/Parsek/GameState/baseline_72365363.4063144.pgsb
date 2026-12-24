@@ -1,0 +1,165 @@
+ut = 72365363.4063144
+funds = 0
+science = 0
+reputation = 0
+scienceKnown = True
+reputationKnown = True
+TECH_IDS
+{
+}
+FACILITY_LEVELS
+{
+}
+BUILDING_INTACT
+{
+}
+ACTIVE_CONTRACTS
+{
+}
+CREW_ROSTER
+{
+	CREW
+	{
+		name = Jebediah Kerman
+		status = Available
+		trait = Pilot
+	}
+	CREW
+	{
+		name = Bill Kerman
+		status = Available
+		trait = Engineer
+	}
+	CREW
+	{
+		name = Bob Kerman
+		status = Available
+		trait = Scientist
+	}
+	CREW
+	{
+		name = Valentina Kerman
+		status = Available
+		trait = Pilot
+	}
+	CREW
+	{
+		name = Barton Kerman
+		status = Available
+		trait = Pilot
+	}
+	CREW
+	{
+		name = Lagerpont Kerman
+		status = Available
+		trait = Engineer
+	}
+	CREW
+	{
+		name = Adlo Kerman
+		status = Available
+		trait = Scientist
+	}
+	CREW
+	{
+		name = Ludgee Kerman
+		status = Available
+		trait = Pilot
+	}
+	CREW
+	{
+		name = Hayfal Kerman
+		status = Available
+		trait = Pilot
+	}
+	CREW
+	{
+		name = Samby Kerman
+		status = Available
+		trait = Scientist
+	}
+	CREW
+	{
+		name = Ferlorf Kerman
+		status = Available
+		trait = Engineer
+	}
+	CREW
+	{
+		name = Ergard Kerman
+		status = Available
+		trait = Scientist
+	}
+	CREW
+	{
+		name = Debbrett Kerman
+		status = Available
+		trait = Engineer
+	}
+	CREW
+	{
+		name = Hellorf Kerman
+		status = Available
+		trait = Scientist
+	}
+	CREW
+	{
+		name = Jesly Kerman
+		status = Available
+		trait = Engineer
+	}
+	CREW
+	{
+		name = Beabus Kerman
+		status = Available
+		trait = Engineer
+	}
+	CREW
+	{
+		name = Jancal Kerman
+		status = Available
+		trait = Scientist
+	}
+	CREW
+	{
+		name = Dilfal Kerman
+		status = Available
+		trait = Engineer
+	}
+	CREW
+	{
+		name = Danemone Kerman
+		status = Available
+		trait = Scientist
+	}
+	CREW
+	{
+		name = Elnard Kerman
+		status = Available
+		trait = Pilot
+	}
+	CREW
+	{
+		name = Bartul Kerman
+		status = Available
+		trait = Pilot
+	}
+	CREW
+	{
+		name = Newcan Kerman
+		status = Available
+		trait = Pilot
+	}
+	CREW
+	{
+		name = Franson Kerman
+		status = Assigned
+		trait = Pilot
+	}
+	CREW
+	{
+		name = Grapond Kerman
+		status = Assigned
+		trait = Pilot
+	}
+}

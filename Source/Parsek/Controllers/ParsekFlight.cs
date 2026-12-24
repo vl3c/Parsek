@@ -3976,6 +3976,11 @@ namespace Parsek
             public double Inclination;
             public double LongitudeOfAscendingNode;
             public double ArgumentOfPeriapsis;
+            /// <summary>The body's gravity (m3/s2) and the orbital speed at the reading; 0 when unknown.</summary>
+            public double GravParameter;
+            public double Speed;
+            /// <summary>The length of one physics step at the reading (s).</summary>
+            public double PhysicsStepSeconds;
         }
 
         internal sealed class PostSwitchAutoRecordState

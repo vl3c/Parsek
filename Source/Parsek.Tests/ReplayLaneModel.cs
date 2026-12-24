@@ -47,6 +47,7 @@ namespace Parsek.Tests
             ReaimPlaybackResolver.Shared.ClearOverridesForTesting();
             OptimizerRepeatPassSweepTests.Reset();
             OptimizerRepeatPassSweepTests.LoadFixture(dir);
+            VesselNameStore.Load(FixtureCorpus.ScenarioNode(dir)); // the links from a recorded vessel to the one it is now
             // The game loads the save through the optimizer: a row it cuts plays under a new id.
             CommittedListOptimizer.RunOptimizationPass();
             Committed = RecordingStore.CommittedRecordings.ToList();
@@ -65,10 +66,15 @@ namespace Parsek.Tests
             Mission.LoopAnchorUT = Mission.LoopTrueWindowsFromUT = SwitchOnUT;
             Built = MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(Mission, trees, Committed, 30.0, World.Bodies,
                 TransitedBodyRotationMode.Loose, false, out Unit);
+            // The map asks these which way a launch's whole path is turned.
+            GhostMapPresence.NoteMapLoopUnits(Built ? new GhostPlaybackLogic.LoopUnitSet(
+                new Dictionary<int, GhostPlaybackLogic.LoopUnit> { [Unit.OwnerIndex] = Unit },
+                Unit.MemberIndices.ToDictionary(i => i, i => Unit.OwnerIndex)) : null);
         }
 
         public void Dispose()
         {
+            GhostMapPresence.NoteMapLoopUnits(null);
             ReaimPlaybackResolver.Shared.ResetForTesting();
             OptimizerRepeatPassSweepTests.Reset();
             World.Dispose();
@@ -121,9 +127,15 @@ namespace Parsek.Tests
             return hi;
         }
 
-        /// <summary>The orbits the map draws <paramref name="rec"/> on in launch <paramref name="cycle"/>.</summary>
+        /// <summary>The orbits the map draws <paramref name="rec"/> on in launch <paramref name="cycle"/>, before the
+        /// launch's whole path is turned.</summary>
         internal IReadOnlyList<OrbitSegment> Drawn(Recording rec, long cycle)
         {
+            if (Unit.DrawsEachLaunch)
+                return Unit.PathOf(cycle)?.OrbitsOf(Committed.IndexOf(rec), rec.OrbitSegments) ?? rec.OrbitSegments;
+            if (GhostPlaybackLogic.TryGetAimedLaunch(Unit, double.NaN, cycle, out MoonTurn moon, out double offsetSeconds, out _)
+                && moon.TryGetAimedSegments(rec.RecordingId, rec.OrbitSegments, offsetSeconds, out List<OrbitSegment> aimed, out _))
+                return aimed;
             if (Unit.IsReaim && ReaimPlaybackResolver.Shared.TryResolveWindowSegments(
                     Unit.ResolveReaimMemberKey(rec.RecordingId, rec.OrbitSegments), rec.OrbitSegments,
                     Unit.ReaimPlan.Value, Unit.ReaimSchedule.Value, cycle, out List<OrbitSegment> segs, out _))
@@ -180,12 +192,14 @@ namespace Parsek.Tests
             OrbitSegment leg = segs.Where(s => s.startUT <= head + (lead > 0.0 ? 0.0 : 1.0)).OrderByDescending(s => s.startUT).FirstOrDefault();
             if (leg.bodyName == null)
                 leg = segs[0];
-            OrbitSegment drawn = leg;
+            World.StandAt(live, leg.bodyName);
+            OrbitSegment drawn = GhostPlaybackLogic.TurnMapTailSegment(rec, leg, live - head - lead, World[leg.bodyName], "replay-lane",
+                GhostMapPresence.ResolveMapConicTurnBack(Committed.IndexOf(rec), leg, live - head - lead));
             drawn.epoch += live - head - lead;
             census.Observe(SeamCrossingTracker.OnStandingClock(new SeamCrossingTracker.Sample
             {
                 Pid = 100000, RecId = rec.RecordingId, Cycle = "u" + cycle.ToString(IC), HeadUT = head + lead, Shift = live - head - lead,
-                Conic = drawn, Seed = leg, OnConic = true, Reaimed = Unit.IsReaim, Segments = rec.OrbitSegments,
+                Conic = drawn, Seed = leg, OnConic = true, Reaimed = Unit.IsReaim, Segments = Unit.DrawsEachLaunch ? segs : GhostPlaybackLogic.AimedOrRecordedSegments(Unit, rec, live), LaunchLegs = Unit.DrawsEachLaunch,
             }, Unit, live), found);
         }
 

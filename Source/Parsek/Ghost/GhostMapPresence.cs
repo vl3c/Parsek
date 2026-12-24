@@ -1357,7 +1357,8 @@ namespace Parsek
         /// drawn <paramref name="loopEpochShiftSeconds"/> behind the live clock: the phasing knob's
         /// shift alone, because a conic turns only on the body it ends on the ground of, which is
         /// never orbit-only for its replay set, or on every orbit of a loop that turns whole
-        /// (<see cref="GhostPlaybackLogic.UnitPathTurn"/>). Default for a recorded segment
+        /// (<see cref="GhostPlaybackLogic.UnitPathTurn"/>), or on the way down after changed laps
+        /// (<see cref="GhostPlaybackLogic.UnitConicsTurnFromUT"/>). Default for a recorded segment
         /// of any other loop (never turned) and outside a loop. The turn it gives a conic (the knob less the epoch shift) is one value
         /// for a whole launch, so a drive between two reseeds reads the same one.
         /// </summary>
@@ -1368,12 +1369,18 @@ namespace Parsek
                 return default(LoopTurnBack);
             LoopPathTurn pathTurn = GhostPlaybackLogic.UnitPathTurn(
                 index, RecordingStore.CommittedRecordings, mapLoopUnits);
-            if (pathTurn == null && (!segment.isPredicted || !mapLoopUnits.IsMember(index)))
+            double? conicsTurnFromUT = GhostPlaybackLogic.UnitConicsTurnFromUT(
+                index, RecordingStore.CommittedRecordings, mapLoopUnits);
+            if (pathTurn == null && !(segment.startUT >= conicsTurnFromUT)
+                && (!segment.isPredicted || !mapLoopUnits.IsMember(index)))
                 return default(LoopTurnBack);
+            if (GhostPlaybackLogic.UnitDrawsEachLaunch(index, RecordingStore.CommittedRecordings, mapLoopUnits))
+                return new LoopTurnBack { ConicsTurned = true };
             double liveUT = CurrentUTNow();
             return new LoopTurnBack
             {
                 PathTurn = pathTurn,
+                ConicsTurnFromUT = conicsTurnFromUT,
                 KnobShiftSeconds = GhostPlaybackLogic.ComputeUnitMemberBodyFixedShiftSeconds(
                     index, liveUT, liveUT - loopEpochShiftSeconds, mapLoopUnits),
             };

@@ -7,9 +7,9 @@ using Xunit.Abstractions;
 namespace Parsek.Tests.LoopRules
 {
     /// <summary>
-    /// Open product bugs of loops and routes that no row of the matrix shows, pinned as they are, each under its todo id
-    /// (docs/dev/todo-and-known-bugs.md), and the two misses that are the test's body table and the save's date, not a bug.
-    /// A cell that a fix reds is turned round, not removed.
+    /// Product bugs of loops and routes that no row of the matrix shows, each under its todo id
+    /// (docs/dev/todo-and-known-bugs.md): an open one is pinned as it is, a fixed one the way it is now. And the two misses
+    /// that are the test's body table and the save's date, not a bug. A cell that a fix reds is turned round, not removed.
     /// </summary>
     [Collection("Sequential")]
     public class LoopDefectPinsTests : IDisposable
@@ -58,9 +58,9 @@ namespace Parsek.Tests.LoopRules
         // ------------------------------------------------------------------ LOOP-MAP-MARKER-OFF-BESIDE-A-STATION
 
         // Beside a station that was recorded in the same flight the marker is placed from the section's body-fixed samples,
-        // turned only when MapLockedStations knows the anchor; it knows vessel ids, and the section names a recording.
+        // turned with the station: the section names it by its recording. It was 1,000 to 1,400 km from the ship.
         [Fact]
-        public void BesideAStationOfTheSameFlight_TheMapMarkerStandsFarFromTheShip()
+        public void BesideAStationOfTheSameFlight_TheMapMarkerStandsWithTheShip()
         {
             LoopFlight f = LoopFlight.Fixture(world, "station-direct-recorded").AsRoute();
             AuditRow undock = RuleAudit.Run(f, 1).Rows.First(r => r.Event.Kind == LoopEventKind.Undock);
@@ -76,30 +76,35 @@ namespace Parsek.Tests.LoopRules
             output.WriteLine(beside + " m beside the station, " + later + " m after");
             Assert.Equal(undock.Event.StationPid, near.Beside);
             Assert.Equal(0u, away.Beside);
-            Assert.InRange(beside, 1.0e6, 1.4e6);
+            Assert.True(beside < 1000.0, beside + " m beside the station");
             Assert.True(later < 10.0, later + " m after");
         }
 
         // ------------------------------------------------------------------ ROUTE-RETURN-TO-START-STATION-OLD-PHASE
 
-        // One reading of Station A, taken at the undock, serves the whole trip.
+        // Station A is read twice: at the undock for the way out, and at the dock the way back ends at, because the undock
+        // changed its orbit.
         [Fact]
-        public void TheReturnToStationA_StillUsesThePhaseReadAtTheUndock()
+        public void TheReturnToStationA_UsesThePhaseReadAtItsOwnDock()
         {
             LoopFlight f = LoopFlight.Fixture(world, "station-stay-recorded").AsRoute();
-            Assert.True(f.Unit.RelaunchSchedule.TryGetLadderStartStation(out uint pid, out double bias, out _));
+            Assert.True(f.Unit.Launches.TryGetStartStation(out uint pid, out double bias, out _));
             Assert.Equal(f.Trip().StartStationPid, pid);
             Assert.InRange(bias, -3.2, -3.0);
+            Assert.True(f.Unit.Launches.TryGetStartStation(out pid, out double back, out _, f.Trip().Stops.Last().DockUT));
+            Assert.Equal(f.Trip().StartStationPid, pid);
+            output.WriteLine("read " + bias + " s at the undock, " + back + " s at the way back's dock");
+            Assert.True(Math.Abs(back - bias) > 1.0, back + " s");
         }
 
         // ------------------------------------------------------------------ REAIM-LANDING-ARRIVAL-TURN
 
         // A re-aimed launch hands the engine its orbits and no samples. The launch side borrows the recorded ones
-        // (ReaimedTrajectory.DrawnSourceAt), a turned landing its sections; every other burn at the target has nothing, so the
+        // (ReaimedTrajectory.DrawnSourceAt), a turned landing its sections, a turned arrival its burns; every other burn at the target has nothing, so the
         // ship stands still in the flight scene while its map marker, placed from the recording, goes on.
         [Theory]
-        [InlineData("duna-ike-recorded", 9160152.7, 9160395.4)]
-        [InlineData("jool-bop-recorded", 27786849.0, 27787318.3)]
+        [InlineData("jool-tour-recorded", 28907655.5, 28908277.4)]
+        [InlineData("jool-tour-recorded", 28945545.6, 28946187.0)]
         public void ABurnAtTheTarget_HasNoPlaceInFlight_AndOneOnTheMap(string fixture, double from, double to)
         {
             LoopFlight f = LoopFlight.Fixture(world, fixture).Loop();
@@ -131,9 +136,9 @@ namespace Parsek.Tests.LoopRules
         // ------------------------------------------------------------------ LOOP-DOCK-WITH-OWN-STATION-NOT-LINED-UP
 
         // The dock with a station that is in the same recording has two parents, the ship's row and the station's.
-        // FindForeignDocks takes docks with one, so the loop gets no approach plan; the route finds the dock by its time.
+        // FindForeignDocks takes docks with one, so the loop finds the dock as the route does, by its time.
         [Fact]
-        public void ADockWithAStationOfTheSameFlight_GivesTheRouteAnApproachAndTheLoopNone()
+        public void ADockWithAStationOfTheSameFlight_GivesTheRouteAndTheLoopTheSameApproach()
         {
             LoopFlight loop = LoopFlight.Fixture(world, "interbody-route-recorded", "02382fcd").Loop();
             BranchPoint dock = loop.Tree.BranchPoints.Single(b => b.Type == BranchPointType.Dock);
@@ -141,10 +146,13 @@ namespace Parsek.Tests.LoopRules
             var windows = loop.Unit.MemberIndices.ToDictionary(i => i, i => new GhostPlaybackLogic.LoopUnit.MemberWindow(
                 loop.Unit.MemberStartUT(i, loop.Committed[i].StartUT), loop.Unit.MemberEndUT(i, loop.Committed[i].EndUT)));
             Assert.Empty(StationMeetingDiagnostic.FindForeignDocks(loop.Tree, windows, loop.Committed));
-            Assert.Null(loop.Unit.StationApproach);
+            string looped = loop.Unit.StationApproach?.Describe();
             LoopFlight.ResetProduct();
             LoopFlight route = LoopFlight.Fixture(world, "interbody-route-recorded", "02382fcd").AsRoute();
-            Assert.NotNull(route.Unit.StationApproach);
+            Assert.NotNull(looped);
+            // The loop also hides the station's own piece after the undock; the route ends there.
+            string Approach(string plan) => plan.Substring(0, plan.IndexOf(" hiddenAfterDock=", StringComparison.Ordinal));
+            Assert.Equal(Approach(route.Unit.StationApproach.Describe()), Approach(looped));
         }
 
         // ------------------------------------------------------------------ LOOP-MOON-TOUR-DRIFTS

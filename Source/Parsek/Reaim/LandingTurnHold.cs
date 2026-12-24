@@ -31,6 +31,11 @@ namespace Parsek.Reaim
             /// <see cref="MoonLaunchTiming.DepartureOffsetSeconds"/>); null on a unit of even steps.</summary>
             public Func<long, double> WindowOffsetSeconds;
 
+            /// <summary>On a flight to a moon that does not go round evenly (<c>MoonArrivalAim</c>): how far the
+            /// clock's day has to go on for a turn of the way in, and the turn for a clock. Null where the two
+            /// are one angle.</summary>
+            public Func<double, double> ClockDegreesOf, PathDegreesOf;
+
             internal bool Usable
                 => FirstHoldSeconds > 0.0 && TargetDaySeconds > 0.0 && !double.IsInfinity(TargetDaySeconds)
                     && !double.IsNaN(CadenceSeconds) && !double.IsInfinity(CadenceSeconds);
@@ -58,11 +63,15 @@ namespace Parsek.Reaim
             /// <summary>The turn (<see cref="GroundTurnDegrees"/>) that leaves window <paramref name="window"/>
             /// no wait.</summary>
             internal double GroundTurn(long window)
-                => GroundTurnDegrees(HoldSeconds(window), TargetDaySeconds);
+            {
+                double clockDeg = GroundTurnDegrees(HoldSeconds(window), TargetDaySeconds);
+                return PathDegreesOf == null ? clockDeg : PathDegreesOf(clockDeg);
+            }
 
             /// <summary>The wait of an arrival turned by <paramref name="psiDeg"/>.</summary>
             internal double HoldSeconds(long window, double psiDeg)
-                => TurnedHoldSeconds(HoldSeconds(window), psiDeg, TargetDaySeconds);
+                => TurnedHoldSeconds(
+                    HoldSeconds(window), ClockDegreesOf == null ? psiDeg : ClockDegreesOf(psiDeg), TargetDaySeconds);
         }
 
         /// <summary>The clock's hold of window <paramref name="window"/> without a turn

@@ -49,13 +49,14 @@ namespace Parsek
         /// of at least <see cref="LoopTurnBack.MinSeconds"/>) of a segment that is part of a
         /// predicted path ending on the ground of its own body, or passing a moon that stands over
         /// that ground (<see cref="ResolveTailTurnBody"/>, whose body also gives the shift), or
-        /// of any segment of a loop that turns whole (<see cref="LoopTurnBack.TurnsWithGround"/>).
+        /// of a segment that turns with the ground (<see cref="LoopTurnBack.ConicTurn"/>). 0 on a tour
+        /// (<see cref="LoopTurnBack.ConicsTurned"/>).
         /// </summary>
         internal static double ResolveMapTailPlanetTurnSeconds(
             IPlaybackTrajectory traj, OrbitSegment segment, double replayOffsetSeconds,
             LoopTurnBack turnBack = default(LoopTurnBack))
         {
-            if (!LoopTurnBack.IsUsableOffset(replayOffsetSeconds))
+            if (!LoopTurnBack.IsUsableOffset(replayOffsetSeconds) || turnBack.ConicsTurned)
                 return 0.0;
             // Only the difference playbackUT - currentUT is read: the drawn UT minus the live UT.
             return ResolveTailPlanetTurnSeconds(
@@ -63,7 +64,7 @@ namespace Parsek
                 bodyFixedShiftSeconds: turnBack.TurnsWithGround ? turnBack.KnobShiftSeconds : MapBodyFixedShiftSeconds(
                     // The body it ends on the ground of never takes a launch turn: the shift is all of it.
                     turnBack, ResolveTailTurnBody(traj, segment) ?? segment.bodyName).Seconds,
-                pathTurn: turnBack.PathTurn);
+                pathTurn: turnBack.ConicTurn(segment));
         }
 
         /// <summary>

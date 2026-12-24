@@ -133,8 +133,19 @@ namespace Parsek
             IReadOnlyList<Recording> committed, IBodyInfo bodyInfo, ref ConstraintExtraction ladderExtraction,
             out StationLockResult reading)
         {
+            if (!ReadNextStation(mission, trip, tree, memberWindowByIndex, committed, bodyInfo, out StationLockFocus next, out reading))
+                return false;
+            StationLadder.AppendNextConstraint(ref ladderExtraction, reading, next);
+            return true;
+        }
+
+        private static bool ReadNextStation(
+            Mission mission, MissionTrip trip, RecordingTree tree,
+            Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindowByIndex,
+            IReadOnlyList<Recording> committed, IBodyInfo bodyInfo, out StationLockFocus next, out StationLockResult reading)
+        {
             reading = default;
-            StationLockFocus next = StationNextLock.FocusFor(mission, trip);
+            next = StationNextLock.FocusFor(mission, trip);
             if (!next.IsSet)
                 return false;
             reading = StationNextLock.Read(
@@ -153,8 +164,53 @@ namespace Parsek
                 reading = default;
                 return false;
             }
-            StationLadder.AppendNextConstraint(ref ladderExtraction, reading, next);
             return true;
+        }
+
+        /// <summary>
+        /// The leg a run from the ground flies on from its first station to one more, null for a run that
+        /// ends there. That station's own passes are read like the first one's: where the flight meets it
+        /// turns with the planet too, and the ship waits docked until it is there. One that is gone, off
+        /// its recorded orbit or unread is met by no launch. <paramref name="words"/> is the log's.
+        /// </summary>
+        private static StationLegOn ReadGroundLegOn(
+            in LaunchPlanRequest request, out StationLockResult reading, out string words)
+        {
+            words = "";
+            Mission mission = request.Mission;
+            if (!ReadNextStation(mission, request.Trip, request.Tree, request.MemberWindowByIndex, request.Committed, request.Bodies,
+                    out StationLockFocus next, out reading))
+                return null;
+            var leg = new StationLegOn
+            {
+                Station = StationLadder.NextConstraint(reading, request.Extraction.UT0, next, out bool read),
+                Stay = LadderStayOf(mission, true, request.SpanStartUT, request.SpanEndUT),
+            };
+            string why = reading.State + " (" + reading.Reason + ")";
+            if (read)
+            {
+                var source = (IStationGeometrySource)request.Bodies;
+                TrajectoryMath.BoundaryFrame.BodyRotation? body = source.BodyRotationOf(request.Extraction.LaunchBodyName);
+                leg.Passes = !body.HasValue || !reading.HaveMeeting ? null : StationOverhead.TryBuild(
+                    reading.Meeting, source.ReadStationOrbit(next.StationPid, next.StationGuid), body.Value,
+                    reading.Match.BiasSeconds, MissionPeriodicity.ToleranceSecondsFor(leg.Station, null), reading.LeadSeconds, out why);
+                if (leg.Passes == null)
+                    leg.Station = StationLadder.NextConstraint(default, request.Extraction.UT0, next, out _);
+            }
+            string noCoast = "not asked";
+            CirclingRefusal noCircling = CirclingRefusal.None;
+            if (request.StationLock.HaveMeeting)
+            {
+                leg.Coast = ReadCoastBack(request.Committed, request.MemberIndices, request.Tree, reading, request.StationLock.Meeting,
+                    request.SpanStartUT, request.SpanEndUT, request.Bodies, out noCoast);
+                if (request.Settings.MayCircle && StationLadder.CirclingEnabled)
+                    leg.Circling = ReadCirclingBack(request.Committed, request.MemberIndices, request.Tree, reading,
+                        request.StationLock.Meeting, request.SpanStartUT, request.SpanEndUT, request.Bodies, out noCircling);
+            }
+            words = $" next=[{next.StationPid.ToString(CultureInfo.InvariantCulture)} {leg.Passes?.ToString() ?? "not met: " + why}] " +
+                $"stay=[{(leg.Stay.IsSet ? leg.Stay.ToString() : "none")}] " +
+                $"coastBack=[{leg.Coast?.ToString() ?? "none: " + noCoast}] circlingBack=[{leg.Circling?.ToString() ?? "none: " + noCircling}]";
+            return leg;
         }
 
         // The unit's approaches with the one at the dock the run flies on to after `first`, when

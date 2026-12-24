@@ -1961,11 +1961,19 @@ undocks, 17 recordings in one committed tree, no route. Nobody recorded the ship
 the two docks (the source save is that much later than its last recording). Harvested with
 `--keep-parsek`.
 
+### duna-station-landing-recorded (GAME Mode = SANDBOX, flown and recorded)
+
+Recorded by lane `DSL-1-duna-station-landing-record` on `duna-depot-undocked`. One flight from Kerbin's
+ground to `Depot Station Duna I` (cargo delivered), off it again, one lap round Duna and down to Duna's
+ground. One dock, one undock, one landing, 17 recordings in one committed tree, no route; the save also
+holds the tree's in-flight copy, and nobody recorded the ship for 188 s after the undock, as in
+`duna-station-ike-recorded`. Harvested with `--keep-parsek`.
+
 ### duna-station-ike-recorded (GAME Mode = SANDBOX, flown and recorded)
 
 Recorded by lane `DSI-1-duna-station-ike-orbit-record` on `duna-depot-undocked`. One flight from
-Kerbin's ground to `Depot Station Duna I` (cargo delivered), off it again, and on to a 20.9 km orbit
-round Ike. One dock, one undock, 18 recordings in one committed tree, no route; the save also holds
+Kerbin's ground to `Depot Station Duna I` (cargo delivered), off it again, and on to a 46 x 107 km
+orbit round Ike. One dock, one undock, 18 recordings in one committed tree, no route; the save also holds
 the tree's in-flight copy. Nobody recorded the ship for 188 s after the undock (the source save is
 that much later than its last recording). Harvested with `--keep-parsek`.
 
@@ -1976,12 +1984,43 @@ docking Kerbal X, whose Clamp-O-Tron is free. 12 recordings in one committed tre
 no dock and no route. It is the source of the Minmus depot dock (MDK-1, a station from
 `harness/tools/build_second_station.py`). Harvested with `--keep-parsek`.
 
+### ike-first-station (GAME Mode = SANDBOX, derived from duna-station-ike-recorded)
+
+The host of `DSI-2-ike-station-dock-record`: `duna-station-ike-recorded` (the ship that called at the
+Duna station and went on to Ike, its tree committed and a copy of it still recording) plus one vessel,
+`Ike Station`, built and placed as `duna-second-station`'s is, at UT 72365364.51. This station carries
+two MonoPropellant side tanks more, one with room for 20 units, because the ship is a capsule with no
+fuel tank left. The ship's RCS switch is off (it was on); nothing else of the source changes. Same
+builder, same test.
+
 ### minmus-first-station (GAME Mode = SANDBOX, derived from minmus-dock-ship-recorded)
 
 The host of `MDK-1-minmus-station-dock-record`: `minmus-dock-ship-recorded` (the docking Kerbal X that
 MDK-0 flew from the pad into a 41 km Minmus orbit, its tree committed and a copy of it still recording)
 plus one vessel, `Minmus Station`, built and placed as `duna-second-station`'s is, at UT 279489.17. The
 ship's RCS switch is off (it was on); nothing else of the source changes. Same builder, same test.
+
+### minmus-station-recorded (GAME Mode = SANDBOX, flown and recorded)
+
+Recorded by lane `MDK-1-minmus-station-dock-record` on `minmus-first-station`. One flight from Kerbin's
+ground to a station round Minmus (60 LiquidFuel delivered) and off it again: one dock, one undock, 16
+recordings in one committed tree, no route. The first recorded flight to a station round a tilted moon.
+Harvested with `--keep-parsek`.
+
+### sun-orbit-dres-recorded (GAME Mode = SANDBOX, flown and recorded)
+
+Recorded by lane `SUN-1-sun-orbit-dres-record`: a nuclear ship on a round, level orbit round the Sun
+(25 million km, between Duna and Dres) waits 6.4 million s there, burns, coasts for 17 million s and
+goes into orbit round Dres. 3 recordings in one committed tree; the save also holds the tree's
+in-flight copy. The first recorded flight that starts round the Sun, so it has no planet to leave.
+Harvested with `--keep-parsek`.
+
+### miner-launch-recorded (GAME Mode = SANDBOX, flown and recorded)
+
+Recorded by lane `MINE-17-launched-miner-mining-start-clamp` on `miner-rover-pad`: V's mining rover starts
+as a launch with 40 Ore aboard, mines for half an hour, docks with the Ore depot, hands everything over and
+undocks. 4 recordings in one committed tree; the route the lane made is not in it. Harvested with
+`--keep-parsek`.
 
 ### depot-route-ground-stop-derived (GAME Mode = SANDBOX, derived from depot-route-recorded)
 

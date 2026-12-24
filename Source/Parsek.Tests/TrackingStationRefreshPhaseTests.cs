@@ -557,6 +557,18 @@ namespace Parsek.Tests
             Assert.Equal((2400.0, 2600.0), GhostMapPresence.ghostBodyFrameOrbitBounds[9102u]);
         }
 
+        // catches: a turned or aimed launch left on the recorded orbit it was made on at scene entry, whose
+        // bounds are the same.
+        [UnityEntryFact]
+        public void Segment_OfALoop_ReappliesWithTheSameBounds()
+        {
+            var r = TrackingStationRefreshCharacterizationTests.SegmentRecording("s5");
+            TrackingStationRefreshCharacterizationTests.Ghost(0, 9103u, (2400, 2600));
+            Assert.Null(GhostMapPresence.RefreshTrackingStationSegmentGhost(
+                0, r, 500.0, r.OrbitSegments[0], true, (2400.0, 2600.0), 2000.0, r.OrbitSegments, false));
+            Assert.True(Logged("map orbit applied: rec=0 source=Segment body=Kerbin"));
+        }
+
         [UnityEntryFact]
         public void Segment_NoCoveringWithAFutureSegment_GapBetweenSegments()
         {

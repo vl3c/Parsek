@@ -470,17 +470,49 @@ namespace Parsek
             return merged;
         }
 
+        /// <summary>The longest hole the recorder leaves between the orbits on the two sides of a sphere's edge:
+        /// one physics frame, also at the highest physics warp (seconds).</summary>
+        internal const double EdgeHoleSeconds = 0.1;
+
+        /// <summary>
+        /// <paramref name="segments"/>, sorted by time, without the holes at the spheres' edges: where the body
+        /// changes the recorder ends one orbit a physics frame before it starts the next, and an orbit is drawn on
+        /// up to the next one there. For orbits that no longer lie where they were recorded: a head in the hole is
+        /// drawn at the recorded samples, which are not where a turned or aimed path passes. The list itself when
+        /// it has no such hole; the input is never changed. Pure.
+        /// </summary>
+        internal static System.Collections.Generic.List<OrbitSegment> CloseEdgeHoles(
+            System.Collections.Generic.List<OrbitSegment> segments)
+        {
+            System.Collections.Generic.List<OrbitSegment> closed = segments;
+            for (int i = 1; segments != null && i < segments.Count; i++)
+            {
+                double hole = segments[i].startUT - segments[i - 1].endUT;
+                if (!(hole > 0.0 && hole <= EdgeHoleSeconds)
+                    || string.Equals(segments[i].bodyName, segments[i - 1].bodyName, StringComparison.Ordinal))
+                    continue;
+                if (ReferenceEquals(closed, segments))
+                    closed = new System.Collections.Generic.List<OrbitSegment>(segments);
+                OrbitSegment before = closed[i - 1];
+                before.endUT = segments[i].startUT;
+                closed[i - 1] = before;
+            }
+            return closed;
+        }
+
         /// <summary>
         /// Pure: may <see cref="CoalesceSameOrbitFragments"/> fold <paramref name="next"/> into
         /// <paramref name="current"/>? Only two RECORDED fragments of the same orbit merge: a recorded /
         /// predicted pair keeps its boundary (a predicted tail never folds into a recorded coast), and so
         /// does a predicted / predicted pair, because the finalizer's split at atmosphere entry is the
-        /// boundary between the orbit-owned coast and the leg-owned descent.
+        /// boundary between the orbit-owned coast and the leg-owned descent. The halves of an aimed arc round a
+        /// cut or a wait stay apart too: merged, the ship would be drawn where it stood without the cut.
         /// </summary>
         internal static bool CanCoalesceOrbitFragments(OrbitSegment current, OrbitSegment next)
         {
             return !current.isPredicted
                 && !next.isPredicted
+                && current.aimedClockSeconds == next.aimedClockSeconds
                 && AreOrbitSegmentsEquivalentForMapDisplay(current, next);
         }
 
@@ -633,6 +665,10 @@ namespace Parsek
             return true;
         }
 
+        // A time on one half of an aimed arc, as the other half (the orbit that is drawn) reads it.
+        private static double OnClockOf(in OrbitSegment drawn, in OrbitSegment half, double ut)
+            => ut + (half.aimedClockSeconds - drawn.aimedClockSeconds);
+
         private static void ExpandEquivalentOrbitWindow(
             List<OrbitSegment> segments,
             int seedFirstIndex,
@@ -658,8 +694,8 @@ namespace Parsek
                 lastVisibleIndex++;
             }
 
-            visibleStartUT = segments[firstVisibleIndex].startUT;
-            visibleEndUT = segments[lastVisibleIndex].endUT;
+            visibleStartUT = OnClockOf(segments[seedFirstIndex], segments[firstVisibleIndex], segments[firstVisibleIndex].startUT);
+            visibleEndUT = OnClockOf(segments[seedFirstIndex], segments[lastVisibleIndex], segments[lastVisibleIndex].endUT);
         }
 
         /// <summary>
@@ -756,8 +792,8 @@ namespace Parsek
                 lastVisibleIndex++;
             }
 
-            expandedStartUT = segments[firstVisibleIndex].startUT;
-            expandedEndUT = segments[lastVisibleIndex].endUT;
+            expandedStartUT = OnClockOf(segments[seedIndex], segments[firstVisibleIndex], segments[firstVisibleIndex].startUT);
+            expandedEndUT = OnClockOf(segments[seedIndex], segments[lastVisibleIndex], segments[lastVisibleIndex].endUT);
             fragmentCount = lastVisibleIndex - firstVisibleIndex + 1;
             return true;
         }

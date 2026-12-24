@@ -13,9 +13,9 @@ namespace Parsek
     // turned flight meets it, about once per lap instead of once every few days.
     //
     // The station's own orbit does not turn. Only a round orbit over the equator looks the same
-    // from every angle; on any other the station passes the turned meeting point at some distance
-    // and a little early or late. Both are read per launch, and a launch that asks for too much of
-    // either is left out.
+    // from every angle; on any other the station passes the turned meeting point at some distance,
+    // a little early or late, and in another direction than the ship comes in. All three are read per
+    // launch, and a launch that asks for too much of one is left out.
     //
     // Frame: the stored element frame of StationMeetingPoint (z = the body's axis). Pure, and
     // nothing here reads a supply route: a looped mission asks the same questions.
@@ -30,6 +30,18 @@ namespace Parsek
         private const int PassSteps = 12;
         private const double PassSettledSeconds = 1e-6;
 
+        // A station farther round its orbit than this from the meeting point is first brought there by its
+        // angle: the search along its speed would run to the far side as well. Only the station of a later
+        // leg is, since the launches wait for the first one.
+        private const double FarRadians = 0.5;
+
+        /// <summary>How far the station's way at the pass may differ from the turned one, as a share of its
+        /// speed (about 6 degrees). Half a turn of the planet on, a tilted station can cross the very point of
+        /// the meeting on its way north where the ship comes in southward, and the ship would take on that way
+        /// in one step. From a tilt of about 3 degrees on this also leaves out every second pass over a meeting
+        /// point near the equator (docs/dev/route-and-loop-rules.md section 2).</summary>
+        internal const double SlantLimit = 0.1;
+
         // How many turned places the share of usable launches is read at.
         private const int ShareSamples = 360;
 
@@ -37,6 +49,7 @@ namespace Parsek
 
         private readonly TwoBodyOrbit orbit;
         private readonly Vector3d meeting;
+        private readonly Vector3d meetingVelocity;
         private readonly double meetingUT;
         private readonly double turnRate;
         private readonly double toleranceSeconds;
@@ -55,11 +68,12 @@ namespace Parsek
         public double UsableShare { get; private set; }
 
         private StationOverhead(
-            in TwoBodyOrbit orbit, in StationMeetingPoint meeting, double turnRate, double toleranceSeconds,
+            in TwoBodyOrbit orbit, in StationMeetingPoint meeting, in Vector3d velocity, double turnRate, double toleranceSeconds,
             double lateLimitSeconds)
         {
             this.orbit = orbit;
             this.meeting = meeting.Inertial;
+            meetingVelocity = velocity;
             meetingUT = meeting.UT;
             this.turnRate = turnRate;
             this.toleranceSeconds = toleranceSeconds;
@@ -102,7 +116,7 @@ namespace Parsek
             if (!Finite(period))
                 return Refuse("the station keeps its place over the ground", out reason);
 
-            var overhead = new StationOverhead(orbit, meeting, turnRate, toleranceSeconds,
+            var overhead = new StationOverhead(orbit, meeting, velocity, turnRate, toleranceSeconds,
                 double.IsNaN(lateLimitSeconds) ? toleranceSeconds : lateLimitSeconds)
             {
                 PeriodSeconds = period,
@@ -132,14 +146,20 @@ namespace Parsek
         /// passes. False when the search does not settle. Pure.
         /// </summary>
         public bool TryReadPass(double offsetSeconds, out double leftoverSeconds, out double missMeters)
+            => TryReadPass(offsetSeconds, out leftoverSeconds, out missMeters, out _);
+
+        /// <summary>The same with how far the station's way at the pass is off the turned one
+        /// (<see cref="SlantLimit"/>).</summary>
+        internal bool TryReadPass(double offsetSeconds, out double leftoverSeconds, out double missMeters, out double slant)
         {
             leftoverSeconds = double.NaN;
             missMeters = double.NaN;
+            slant = double.NaN;
             if (!Finite(offsetSeconds))
                 return false;
-            Vector3d target = Turned(offsetSeconds);
+            Vector3d target = Turned(meeting, offsetSeconds);
             double at = meetingUT + offsetSeconds;
-            double ut = at;
+            double ut = NearestPass(target, at);
             for (int i = 0; i < PassSteps; i++)
             {
                 orbit.GetStateAtUT(ut, out Vector3d position, out Vector3d velocity);
@@ -152,6 +172,7 @@ namespace Parsek
                 {
                     leftoverSeconds = at - ut;
                     missMeters = Math.Sqrt(dx * dx + dy * dy + dz * dz);
+                    slant = Length(velocity - Turned(meetingVelocity, offsetSeconds)) / Length(meetingVelocity);
                     return Finite(leftoverSeconds) && Finite(missMeters);
                 }
                 ut += step;
@@ -159,11 +180,35 @@ namespace Parsek
             return false;
         }
 
+        // The time near `at` the station is on the meeting point's side of its orbit, at most half a lap
+        // away; `at` itself while it already is.
+        private double NearestPass(in Vector3d target, double at)
+        {
+            double ut = at;
+            for (int i = 0; i < PassSteps; i++)
+            {
+                orbit.GetStateAtUT(ut, out Vector3d p, out Vector3d v);
+                var h = new Vector3d(p.y * v.z - p.z * v.y, p.z * v.x - p.x * v.z, p.x * v.y - p.y * v.x);
+                double spin = Length(h);
+                if (!(spin > 0.0))
+                    return at;
+                double across = (h.x * (p.y * target.z - p.z * target.y) + h.y * (p.z * target.x - p.x * target.z)
+                    + h.z * (p.x * target.y - p.y * target.x)) / spin;
+                double along = p.x * target.x + p.y * target.y + p.z * target.z;
+                double angle = Math.Atan2(across, along);
+                if (!(Math.Abs(angle) > FarRadians))
+                    return ut;
+                ut += i == 0 ? angle / TwoPi * orbit.Period : angle * (p.x * p.x + p.y * p.y + p.z * p.z) / spin;
+            }
+            return ut;
+        }
+
         /// <summary>The leftover of a launch <paramref name="offsetSeconds"/> after the recorded
-        /// one, not a number when the station passes too far from the meeting point. Whether the
-        /// leftover itself is small enough is the caller's question. Pure.</summary>
+        /// one, not a number when the station passes too far from the meeting point or crosses it another
+        /// way. Whether the leftover itself is small enough is the caller's question. Pure.</summary>
         public double LeftoverOrNaN(double offsetSeconds)
-            => TryReadPass(offsetSeconds, out double leftover, out double miss) && miss <= MissLimitMeters
+            => TryReadPass(offsetSeconds, out double leftover, out double miss, out double slant)
+                && miss <= MissLimitMeters && slant <= SlantLimit
                 ? leftover : double.NaN;
 
         public LoopPathTurn PathTurn => LoopPathTurn.WithGround;
@@ -172,11 +217,11 @@ namespace Parsek
         /// <paramref name="offsetSeconds"/> after the recorded one is turned by. Pure.</summary>
         internal double TurnRadians(double offsetSeconds) => turnRate * offsetSeconds;
 
-        private Vector3d Turned(double offsetSeconds)
+        private Vector3d Turned(in Vector3d recorded, double offsetSeconds)
         {
             double angle = TurnRadians(offsetSeconds) % TwoPi;
             double c = Math.Cos(angle), s = Math.Sin(angle);
-            return new Vector3d(c * meeting.x - s * meeting.y, s * meeting.x + c * meeting.y, meeting.z);
+            return new Vector3d(c * recorded.x - s * recorded.y, s * recorded.x + c * recorded.y, recorded.z);
         }
 
         // The share of the passes in a whole turn of the planet that are good, read at even turns.
