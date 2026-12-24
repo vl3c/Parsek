@@ -4625,6 +4625,9 @@ class RealTreeSmokeTests(unittest.TestCase):
         # and StationLegOn (538 -> 493),
         # and the nine tour types (547 -> 493), and MoonMeeting (548 -> 493).
         # LapsBesideOtherShips goes with the first cut too; RouteIntervalSwitch stays after all four (549 -> 494, 494 -> 458, 458 -> 435, 435 -> 417).
+        # UndockStationHalf stays after all four (550 -> 495, 495 -> 459, 459 -> 436, 436 -> 418).
+        # The launch check's four stay after the first three, two of them after the route cut
+        # (554 -> 499, 499 -> 463, 463 -> 440, 440 -> 420).
         first, second, third = self.model["knots"][0]["cuts"][:3]
         self.assertEqual(first["sink"], "GhostPlaybackLogic")
         self.assertEqual(first["sizeBefore"], 555)
@@ -4677,7 +4680,8 @@ class RealTreeSmokeTests(unittest.TestCase):
         self.assertEqual(fourth["sizeBefore"], 438)
         self.assertEqual(fourth["sizeAfter"], 420)
         self.assertEqual(
-            fourth["droppedReferences"], ["RouteCodec", "RouteDispatchEvaluator", "RouteIds"])
+            fourth["droppedReferences"],
+            ["HeldLaunch", "RouteCodec", "RouteDispatchEvaluator", "RouteIds", "RouteRoomClaims"])
 
     def test_cut_sequence_halves_the_largest_knot(self):
         # It did halve it until 2026-09-25. On 2026-11-01 the greedy cuts leave

@@ -1295,7 +1295,7 @@ namespace Parsek
                 "KSC", signature, cachedLoopUnits, PlaybackRows.All, unioned, routeSelectUT);
             GhostPlaybackLogic.LoopUnitSet previousLoopUnits = currentLoopUnits;
             currentLoopUnits = MissionLoopUnitBuilder.ResolveLiveUnits(
-                "KSC", cachedLoopUnits, currentLoopUnits, routeSelectUT);
+                "KSC", cachedLoopUnits, currentLoopUnits, routeSelectUT, missions: unioned);
             if (ReferenceEquals(previousLoopUnits, currentLoopUnits))
                 return;
             loopPartMaskGeneration++;
