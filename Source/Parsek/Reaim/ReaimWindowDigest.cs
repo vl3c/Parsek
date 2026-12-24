@@ -124,6 +124,8 @@ namespace Parsek.Reaim
                     h = Mix(h, pad.ParkEndUT);
                     h = Mix(h, pad.MoonExitUT);
                     h = Mix(h, pad.MaxExitMissSeconds);
+                    if (pad.NoParkingReason != null)
+                        h = Mix(h, pad.NoParkingReason);
                 }
             }
             return h;

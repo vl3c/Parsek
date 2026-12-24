@@ -193,9 +193,7 @@ namespace Parsek.Tests.LoopRules
         internal const string SecondStation = "ROUTE-GROUND-SECOND-STATION-NOT-TIMED";
         // The station passes over the pad twice a day, once going north and once going south; the flight fits one of them.
         internal const string OtherPass = "ROUTE-GROUND-LAUNCH-ON-THE-OTHER-PASS";
-        // MoonLaunchTiming refuses them by name: launch-from-the-ground-of-a-turning-moon-with-no-parking-orbit, and
-        // moon-orbit-not-round. Both fly as recorded.
-        internal const string MinmusGround = "LOOP-FROM-A-MOON-NOT-TIMED";
+        // Ike's orbit is not round, so no turn carries it along: moon-orbit-not-round, launches on whole orbits.
         internal const string IkeOval = "LOOP-FROM-A-MOON-NOT-TIMED";
         // An orbit round the Sun 30 million km out, on the way to Jool, Sarnus or Urlum: the split rules cut the flight at its
         // burns, and the leg round the Sun is then in more than one row. At 17 and 20 million km, to Duna and Dres, it stays one row.

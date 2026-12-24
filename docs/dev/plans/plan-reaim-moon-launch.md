@@ -609,7 +609,8 @@ Every other committed fixture's unit is unchanged to the bit (the digest over al
 
 **What keeps today's look, bit-identical, with `keeps today's look: reason=` in the log:** a mission
 behind a supply route (section 10), another flight that starts first, a station visit, a launch from the
-ground of Minmus with no whole recorded revolution round it before the exit
+ground of Minmus whose windows do not turn (since 2026-12-24, section 16; before that any such launch) with no whole
+recorded revolution round it before the exit
 (`launch-from-the-ground-of-a-turning-moon-with-no-parking-orbit`), with a drop out of warp inside every
 one that could be repeated (`no-parking-revolution-at-the-moon-flown-on-rails-all-the-way`) or with a member standing on the ground
 or in air between that revolution and the exit (`ground-part-after-the-parking-orbit-at-the-moon`), any part in air, near the ground or on it after the moon exit
@@ -824,3 +825,18 @@ and played the landing, and delivered the cargo, up to days before it. Found by 
 **Measured** (tests, whole orbits and turned launches): a station exact to 0.01 s, one moon exact, a landing place as
 exact as the flight from a planet has it. Laythe and Vall together drift 126 s a launch, inside their tolerance for 9
 launches, the same as from Kerbin.
+
+## 16. From the ground with no parking orbit (2026-12-24)
+
+Section 12 asked every launch from Minmus's ground for a parking orbit to wait in, and section 14 made that wait
+unnecessary: a turned window leaves when the ground and Minmus have turned by the same angle and waits for nothing. The
+orbit is only needed by a window that does not turn. So a flight without a revolution it could repeat (none flown, one
+with a drop out of warp inside, or something on the ground after it) is taken all the same, with
+`MoonPadWait.WithoutParking`, when its launches turn: `MoonArrivalRefusal` settles the launch side on a copy
+(`TurnsWithItsMoon`) and refuses with the old reason when they do not.
+
+- The build line says `parkOrbit=none` in place of the orbit and its laps.
+- A later window that does not solve launches on the moon day nearest its whole moon orbit and waits for nothing: right
+  over its pad, off Minmus by at most half a day of its travel, for that launch only. None of the first 21 windows does.
+- Measured (`minmus-ground-duna-orbit` of `ForgedFlights`, three launches): 0.8 m at Minmus's edge, 3.1 m at Kerbin's,
+  0.9 m at Duna's; it was 293 spheres off at Duna. Lane FFL-7.
