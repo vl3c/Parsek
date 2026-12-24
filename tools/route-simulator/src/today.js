@@ -65,14 +65,53 @@ function oldGround({ day, due, fits, lap = 0, lo = 0, hi = 0 }) {
     }
   return b;
 }
-// to another planet: one launch per window, then a wait far out from the planet until the place there fits
-function oldPlanet({ syn, span, due, day }) {
-  const P = syn * Math.max(1, Math.ceil(span / syn));
-  let j = Math.max(1, Math.ceil(due / P - 1e-9)),
-    L = j * P;
-  if (day) L = Math.round(L / day) * day;
-  if (L < due - 1) L += day || P;
-  return L;
+// to another planet: one launch per window. W: the launch that meets the window as recorded, L: the real one. Only the first W is
+// set on a whole day of the launch planet; the next ones follow at the true windows. The pad has to stand to the turned path as
+// in the flight, so the ship leaves up to a day before W and waits far out from its planet.
+// turn: the path can be turned at the start (a ground start straight to the other planet, on a planet whose day is at most 100,000 s).
+// Any other start, and a flight with no room for that day in its window, keeps windows rounded to whole days, which drift; but
+// none that flies only every second window or fewer. lands: a landing that has no room for its wait there does that.
+// year: the launch planet's, target: the day of the planet it goes to, first: when the first launch may be.
+function oldPlanet({ syn, span, due, first = due, day = 0, year = Infinity, turn, target = 0, lands }) {
+  let k = Math.max(1, Math.ceil(span / syn - 1e-9)),
+    exact = k > 1 || (turn && span + day + target <= syn);
+  const need = span + target + (exact ? day : 0);
+  if (lands && need > k * syn) {
+    const m = [2, 3, 4].find((m) => m > k && span + target + day <= m * syn);
+    if (m) {
+      k = m;
+      exact = true;
+    }
+  }
+  const whole = (t) => (day ? Math.round(t / day) * day : t),
+    P = exact ? k * syn : whole(syn),
+    early = (W) => {
+      const a = !day || !(turn || k > 1) ? 0 : mod(turn ? W - (W / year) * day : W, day);
+      return day - a < 1 ? 0 : a;
+    },
+    j = Math.max(1, Math.ceil((first + 1.5 * day) / syn - 1e-9)) * syn;
+  let W = k > 1 ? j : whole(j);
+  W += Math.max(0, Math.floor((due - W) / P)) * P;
+  while (W - early(W) < due - 1) W += P;
+  return { L: W - early(W), W, exact };
+}
+// what oldPlanet needs to know of a route whose first trip to another body goes to another planet
+function planetTrip(R) {
+  const l0 = R.legs[0],
+    F = R.legs[R.cr],
+    { k1, k2, syn } = F.c,
+    first = R.end0 - l0.s0,
+    day = k1 ? rot(k1) : 0;
+  return {
+    syn,
+    span: first,
+    first,
+    day,
+    year: k1 ? O[k1].T : Infinity,
+    turn: F === l0 && l0.X.g && l0.X.b == k1 && day <= 1e5,
+    target: k2 ? rot(k2) : 0,
+    lands: !!k2 && !locked(k2) && R.P.every((p) => !up(p.b).includes(k2) || (p.g && p.b == k2)),
+  };
 }
 const oldHold = (shift, T, Tb) => mod(-shift + (Tb ? (T * shift) / Tb : 0), T);
 // Between two stations round one body today's game circles as the ideal view does, and circles again on the leg to a
@@ -132,7 +171,8 @@ function runsOld(R, N = 12) {
     anyOrbit = R.legs.some((l) => l.kind != "hop"),
     parked = R.legs.find((l) => l.kind != "hop");
   const circles = R.cr < 0 && l0.kind == "same" && !X.g && !l0.Y.g;
-  const pass = oldTurned(R);
+  const pass = oldTurned(R),
+    sun = F && F.c.turn && F.c.anc == "Sun" ? planetTrip(R) : null;
   for (let i = 0; i < N; i++) {
     if (pass) {
       const sh = Math.ceil((d - l0.s0) / pass - 1e-9) * pass,
@@ -171,16 +211,19 @@ function runsOld(R, N = 12) {
       co = 0,
       cl = null,
       hold = 0,
-      hl = 0;
+      hl = 0,
+      out = 0;
     const due = d - l0.s0;
     if (F) {
       const c = F.c,
         Y = F.Y;
       at = parked;
-      if (c.turn && c.anc == "Sun") {
-        L = oldPlanet({ syn: c.syn, span, due, day: X.g && X.o.T });
+      if (sun) {
+        const { L: at, W } = oldPlanet({ ...sun, due });
+        L = at;
+        out = W - L;
         // aimed at the planet, then a wait at its edge: for its moon, else for the place on or round it
-        hold = c.m2 ? mod(-L, O[c.m2].T) : c.k2 && !(Y.g && locked(Y.b)) ? oldHold(L, Y.o.T, Y.g && O[c.k2].T) : 0;
+        hold = c.m2 ? mod(-W, O[c.m2].T) : c.k2 && !(Y.g && locked(Y.b)) ? oldHold(W, Y.o.T, Y.g && O[c.k2].T) : 0;
       } else {
         // the moon back at its recorded place; between two moons both of them
         const ms = [c.k1, c.k2].filter(Boolean),
@@ -294,6 +337,11 @@ function runsOld(R, N = 12) {
         sh += ex;
       } else if (l === at) lab(r, ex, X.g ? lap : l.c.Tt);
       if (l === cl) lab(r, co, l.c.Tt);
+      if (l === F && out > 1) {
+        r.out = out;
+        r.G += out;
+        sh += out;
+      }
       r.E = l.kind == "cross" ? l.E0 + sh : l.e0 + sh - (l.kind == "hop" ? 0 : l.Y.dn);
       if (l === F && hold > 1) {
         r.nb = hl || 1;
@@ -316,8 +364,9 @@ function runsOld(R, N = 12) {
       if (l === tl) sh += st;
       if (l === l0) {
         const u = near(r.L - l.s0, X.o.T);
+        // a turned start: the pad stands to the turned path as in the flight
         r.miss0 =
-          (Math.abs(u) / X.o.T) * 360 > 3.01 && l.kind != "hop"
+          !(sun && sun.turn) && (Math.abs(u) / X.o.T) * 360 > 3.01 && l.kind != "hop"
             ? ((Math.abs(u) * TAU) / X.o.T) * (X.g ? O[X.b].R : X.o.r)
             : 0;
       }
@@ -378,16 +427,16 @@ const GAME = {
     st: "Not built.",
   },
   "planet-to-planet": {
-    old: "A new path for every launch window, rounded to whole days of the launch site. Waits far out from the target until the place there fits.",
-    st: "Not built.",
+    old: "A new path for every launch window. Waits far out from the target until the place there fits.",
+    st: "The launch windows are built. The rest is not.",
   },
   "station-to-planet": {
     old: "A new path for every launch window. Waits far out from the target until the place there fits.",
     st: "Not built.",
   },
   "moon-to-planet": {
-    old: "A new path for every launch window. The place of the moon it leaves is not timed.",
-    st: "Not built.",
+    old: "Shown as if the flight circled the planet first: a new path for every launch window. Without that orbit it is flown as recorded. The game times the moon only when no station, base or other moon waits at the end.",
+    st: "Built only for a flight with no stop at the other planet, which a route always has.",
   },
   "planet-to-far-moon": {
     old: "A new path for every launch window, aimed at the planet. Waits far out until the moon is back at its recorded place. A station round that moon is not timed.",
@@ -398,7 +447,7 @@ const GAME = {
     st: "Built.",
   },
   "moon-to-far-moon": {
-    old: "A new path for every launch window, aimed at the planet. The moon it leaves is not timed. Waits far out until the other moon is back at its recorded place.",
+    old: "A new path for every launch window, aimed at the planet. The moon it leaves is not timed, because of the stop at the end. Waits far out until the other moon is back at its recorded place.",
     st: "Not built.",
   },
   "to-sun-orbit": {
@@ -435,8 +484,16 @@ function today(R, l, i, text) {
   if (l.kind == "hop")
     return i || R.legs.every((z) => z.kind == "hop") ? text : "As recorded. The launch waits for a later trip.";
   if (F) {
-    if (l === F)
-      return l.X.g || l.c.m1 || R.P.some((p) => p.o == l.X.o && fits(p)) ? text : text + " The station it leaves is not timed.";
+    if (l === F) {
+      const p = l.c.turn && l.c.anc == "Sun" && l.c.k1 ? planetTrip(R) : null,
+        days =
+          p && !oldPlanet({ ...p, due: 0 }).exact
+            ? ` The windows are rounded to whole days of ${the(l.c.k1)}, so they drift.`
+            : p && p.turn
+              ? ` The ship leaves up to one day of ${the(l.c.k1)} early and waits far out from there for the window.`
+              : "";
+      return (l.X.g || l.c.m1 || R.P.some((p) => p.o == l.X.o && fits(p)) ? text : text + " The station it leaves is not timed.") + days;
+    }
     return fits(l.Y) ? `The launch also waits until ${l.Y.g ? "this ground" : "this station"} is back at its recorded place.` : none;
   }
   if (both(l0)) return i < 2 && both(l) ? text : none;

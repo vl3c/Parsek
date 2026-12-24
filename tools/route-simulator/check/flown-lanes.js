@@ -100,8 +100,26 @@ ck("RVR-30 dock", 412.62 + 61.64, 474.26, 0.1);
   console.log("   days", r && r.k, "laps", r && r.p);
   if (r) ck("IR-5 Mun dock", r.L + 6738239.52 + r.p * 7695.1, 96453104.49, 30);
 }
+// Between planets. The slots and docks below were flown on the older clock, which rounded every window to whole Kerbin days. They are
+// all of the first window, and that one is still rounded: W is the same on both clocks. The spacing of the later windows
+// (every) is what the log prints on the clock of today, in V3L2, V3L and V11 (flown green 2026-12-23).
+const planet = (to, span) => ({ syn: 1 / Math.abs(1 / O.Kerbin.T - 1 / O[to].T), span, day: D, year: O.Kerbin.T, turn: true, target: rot(to), first: 1 });
+for (const [id, to, span, every, target] of [
+  ["V3L2", "Duna", 4516143.9, 19645697.25],
+  ["V3L", "Eve", 4568831.37, 14687035.45],
+  // it ends in an orbit without a station, so nothing waits at Moho
+  ["V11", "Moho", 2.884e6, 2918346.38, 0],
+]) {
+  const t = { ...planet(to, span), ...(target == null ? {} : { target }) },
+    a = oldPlanet({ ...t, due: 1 }),
+    b = oldPlanet({ ...t, due: a.W + 1 }),
+    c = oldPlanet({ ...t, due: a.W + 9 * every + 1 });
+  ck(`${id} windows apart`, b.W - a.W, every, 1);
+  ck(`${id} no drift after 10 windows`, c.W - a.W, 10 * every, 10);
+  ck(`${id} leaves early by less than a day`, [a, b, c].every((z) => z.W - z.L >= 0 && z.W - z.L < D) ? 0 : 1, 0, 0);
+}
 {
-  const L = oldPlanet({ syn: 1 / Math.abs(1 / O.Kerbin.T - 1 / O.Duna.T), span: 8527812.44, due: 1, day: D }),
+  const L = oldPlanet({ ...planet("Duna", 8527812.44), due: 1 }).W,
     h = oldHold(L, 4789.43);
   ck("IR-5 Duna slot", L + 63825684.64, 83478760.41, 30);
   ck("IR-5 Duna dock", L + h + 72353218.82, 92009059.01, 45);
@@ -132,7 +150,7 @@ ck("RVR-30 dock", 412.62 + 61.64, 474.26, 0.1);
   }
 }
 {
-  const L = oldPlanet({ syn: 1 / Math.abs(1 / O.Kerbin.T - 1 / O.Duna.T), span: 4516143.9, due: 1, day: D }),
+  const L = oldPlanet({ ...planet("Duna", 4516143.9), due: 1 }).W,
     h = oldHold(L, 65517.859, O.Duna.T);
   ck("V3L2 slot", L + 4653504.3, 24306580.07, 30);
   ck("V3L2 wait at Duna", h, 12252.94, 1500);

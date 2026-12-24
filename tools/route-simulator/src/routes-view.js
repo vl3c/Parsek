@@ -46,6 +46,7 @@ function why2(p) {
   if (p.k == "in") return `aimed so that ${the(l.Y.b)} is in place`;
   if (p.k == "trip" && l.from) return "without a stop there";
   if (p.k == "wait" && X.own) return `until ${Y.g ? `the way to ${nm(Y)} is right` : low(inPlace(l))}`;
+  if (p.k == "off") return "today the ship leaves early and is held far out until the launch window";
   if (p.k == "circ" && r.at)
     return `until ${l.kind == "same" ? nm(Y) : l.c.k2 ? the(l.c.k2) : `the way to ${the(Y.b)} is right`}${l.kind == "same" || l.c.k2 ? " is in the right position" : ""}`;
   if (p.k == "circ")
@@ -95,6 +96,7 @@ function what(p) {
     wait: `${X.g ? "Waits on the ground" : "Waits docked"} at ${nm(X)}`,
     up: `Takes off from ${nm(X)}`,
     circ: r.at ? `Circles ${the(X.b)}` : `Circles ${the(X.b)}, ${r.n} lap${r.n > 1 ? "s" : ""} of ${dur(r.Tp)}`,
+    off: `Waits far out from ${the(l.c.k1 || X.b)}`,
     trip:
       l.kind == "hop"
         ? `Flies to ${nm(Y)}`
@@ -138,6 +140,7 @@ function ship(p, u) {
   if (p.k == "trip" && r.path) return r.path(u);
   if (p.k == "in") return comesIn(l.in, p.b - u, bang(Y.b, p.b), O[l.c.k2].mu);
   if (p.k == "load" || p.k == "wait") return spot(X.o, u);
+  if (p.k == "off") return null;
   if (p.k == "up") {
     const q = Math.sin((f * Math.PI) / 2);
     return pol(grd(X) + (X.o.r - grd(X)) * q, R.ang(X.o, p.a) + X.sw * f * f);
@@ -278,7 +281,7 @@ function draw() {
   });
   // this run's path seen from here
   for (const z of r.ph) {
-    if (frameOf(z) != b || z.k == "load" || z.k == "wait" || (z.r.hold && z.k == "circ2")) continue;
+    if (frameOf(z) != b || z.k == "load" || z.k == "wait" || z.k == "off" || (z.r.hold && z.k == "circ2")) continue;
     const lap = z.k == "circ" ? z.r.Tp : z.k == "circ2" ? z.r.Tb : z.b - z.a,
       N = z.k == "up" || z.k == "down" ? 24 : 90,
       at = [];
@@ -314,7 +317,7 @@ function draw() {
   E(id).innerHTML = s;
 }
 // ---- timelines
-const KN = { circ: "c", circ2: "c", trip: "f", in: "f", past: "f", up: "f", down: "f", load: "l", wait: "w" },
+const KN = { circ: "c", circ2: "c", off: "c", trip: "f", in: "f", past: "f", up: "f", down: "f", load: "l", wait: "w" },
   FI = {
     c: 'fill="var(--ship)" opacity=".32"',
     f: 'fill="var(--ship)"',
@@ -459,7 +462,7 @@ function nums() {
     sum = (r, ...k) => r.ph.reduce((a, p) => a + (k.includes(p.k) ? p.b - p.a : 0), 0),
     // waits at the edge of a planet's space, drawn as no laps
     far = (r) =>
-      r.ph.reduce((a, p) => a + (p.k == "circ2" && p.r.hold ? p.b - p.a : 0), 0),
+      r.ph.reduce((a, p) => a + (p.k == "off" || (p.k == "circ2" && p.r.hold) ? p.b - p.a : 0), 0),
     x = av((r) => r.o.reduce((a, z) => a + z.x, 0)),
     N = RU[mo + "N"] || Q,
     c = cad(N),
@@ -471,7 +474,7 @@ function nums() {
     [c ? dur(c) : "only once", `between deliveries, on average${c && hi > 1.5 * lo ? ` (from ${dur(lo)} to ${dur(hi)})` : ""}`],
     [dur(tot), "for one ship, from start to end"],
     [dur(av((r) => sum(r, "trip", "in", "up", "down"))), "of that is flying"],
-    [dur(av((r) => sum(r, "circ", "circ2") - far(r))), "is circling"],
+    [dur(av((r) => sum(r, "circ", "circ2", "off") - far(r))), "is circling"],
     [dur(av((r) => sum(r, "wait") + far(r))), "is waiting: docked, on the ground or far out"],
     [x >= 0.05 ? nf(x, x < 10 ? 1 : 0) + " m/s" : "none", "extra fuel per run"],
   ]

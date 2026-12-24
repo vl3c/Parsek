@@ -2,7 +2,7 @@
 
 The one list of how a replayed flight is timed and shaped. The owner decides here and on the
 [simulator](https://vl3c.github.io/Parsek/); then the design docs are updated, then the game is built.
-Last changed: 2026-12-23.
+Last changed: 2026-12-24.
 
 How to read it:
 
@@ -222,14 +222,14 @@ For Minmus see `planet-to-tilted-moon`.
 
 | | As flown (loops) | Ideal (routes) |
 |---|---|---|
-| **Today** | A new path for every transfer window. The ship leaves up to 6 hours early (from Kerbin) and waits at the edge of the launch planet's space, then waits at the target's edge for the landing place, the station or the moon. | Same path, but the windows are rounded to whole Kerbin days, so they drift. |
+| **Today** | A new path for every transfer window, at the true windows, so they do not drift. The ship leaves up to 6 hours early (from Kerbin) and waits at the edge of the launch planet's space, then waits at the target's edge for the landing place, the station or the moon. A landing with no room for that wait flies every 2nd to 4th window. The windows are still rounded to whole days of the launch planet, and drift, for a flight that starts from or docks at a station there, that passes or starts at a moon there but is aimed from the planet, that starts at a planet with a very long day (Moho), or that has no room in its window for the waits. One that already runs finishes the run under way as it started, then follows these rules. | Same. |
 | **Decided** | Leaves with no jump (12-22 18:03). The wait is laps in an orbit that was flown, or a new path aimed for the ground. A direct landing that cannot be aimed turns its recorded way in (12-23 21:15). The edge is the last resort, when leaving for at most 6 hours (12-23 20:21 and 20:29, see "Where a wait goes"). A flight to a tilted planet may bend slightly on the way (12-22 18:04). Loops keep to the best windows (12-23 12:09), also those that already run (12-23 21:04). | A new path for every launch window, then circling at the target until the station or the landing place fits: confirmed on the simulator from the ground to a Duna station and a Duna base (examples 7 and 8, 12-23 20:17). The new path is not held to 2% (12-23 19:51). The circling at either end is (12-23 14:00). Exact windows, as loops have, for new routes and for those that already run (12-23 21:04). |
 
 ## 9. `station-to-planet`: from a station to another planet
 
 | | As flown (loops) | Ideal (routes) |
 |---|---|---|
-| **Today** | The path is aimed at the planet. Station A is not timed. | Same. |
+| **Today** | The path is aimed at the planet. Station A is not timed. The windows are rounded to whole days of the launch planet, so they drift. | Same. |
 | **Decided** | Station A is timed too: the ship leaves the real A. Same as routes, without circling (12-23 21:04). Not built. | Circles beside the real A until the window opens. Leaving early and waiting at the edge is out (12-23 20:21). The new path is not held to 2% (12-23 19:51). The circling at either end is (12-23 14:00). |
 | **Open** | How the rest is waited that is shorter than one lap of A. The path solver's design: leave at most one lap early and wait it at the edge. | |
 
@@ -237,7 +237,7 @@ For Minmus see `planet-to-tilted-moon`.
 
 | | As flown (loops) | Ideal (routes) |
 |---|---|---|
-| **Today** | Leaves when the moon is back in place near a window. The path is turned. | The path is aimed, not timed to the moon. |
+| **Today** | Leaves when the moon is back in place near a window. The path is turned. This works only for a flight that docks at no station, does not land at the other planet and visits no other moon. Else the moon is not timed: a flight that first circled the planet is aimed from there, at windows rounded to whole days, which drift; one that left straight from the moon is flown as recorded. | Same. A route always ends at a station or a base, so today its moon is not timed. |
 | **Decided** | From Minmus: leaves when Minmus is back in place, one launch per window (12-22 18:03). | Same as loops (12-23 21:04). Not built. |
 
 ## 11. `planet-to-far-moon`: to a moon of another planet
@@ -257,7 +257,7 @@ For Minmus see `planet-to-tilted-moon`.
 
 | | As flown (loops) | Ideal (routes) |
 |---|---|---|
-| **Today** | A new path aimed from that burn. | The older way of aiming, or as recorded. |
+| **Today** | A new path aimed from that burn. Where that cannot be done, the older way of aiming, or as recorded. | Same. |
 | **Open** | Not discussed yet. | Not discussed yet. |
 
 ## 14. `fits-no-rule`: gravity assists, or the way back in the same recording

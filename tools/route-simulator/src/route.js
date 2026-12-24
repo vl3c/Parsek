@@ -764,7 +764,9 @@ function phases(R, o) {
     if (l.kind == "hop") return add("trip", r.L, r.dock, r);
     const a = r.L + X.up;
     add("up", r.L, a, r);
-    add("circ", a, r.G, r);
+    // out: only today's game leaves before its window and waits far out from the planet
+    add("circ", a, r.G - (r.out || 0), r);
+    add("off", r.G - (r.out || 0), r.G, r);
     const t = l.in ? l.in.t : r.way ? r.way.T + r.E - r.way.at : r.near ? r.near.T : 0;
     add("trip", r.G + (r.after ? r.after.T : 0), r.E - t, r);
     add(r.near ? "past" : "in", r.E - t, r.E + (r.near ? t : 0), r);
