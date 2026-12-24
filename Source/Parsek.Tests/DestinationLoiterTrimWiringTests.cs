@@ -22,7 +22,7 @@ namespace Parsek.Tests
             Assert.Contains("TrySolveDestinationLoiterTrim(", src);
             Assert.Contains("DestinationLoiterTrim.SolveTrimAndHold(", src);
             Assert.Contains("BuildLaunchSideKeepOneCuts(", src);
-            Assert.Contains("loiterCuts = p4Cuts", src);
+            Assert.Contains("launch.LoiterCuts = p4Cuts", src);
         }
 
         [Fact]
@@ -33,7 +33,7 @@ namespace Parsek.Tests
             // byte-identical-off invariant: None => today's behavior). It goes through the moon-hold
             // wrapper, which hands every non-moon-configuration shape to ComputeArrivalHold with
             // the cuts unchanged (LoneMoonArrivalHoldTests.Builder_* pin the cut identity).
-            Assert.Contains("arrivalHold = ComputeArrivalHoldKeepingMoonLoiterWhole(", src);
+            Assert.Contains("launch.ArrivalHold = ComputeArrivalHoldKeepingMoonLoiterWhole(", src);
             Assert.Contains("return ArrivalHoldPlanner.ComputeArrivalHold(", src);
             // And the full keepRevs=1 cut set is still computed as the fallback loiterCuts.
             Assert.Contains("ReaimLoiterCompressor.ComputeCuts(transferSegments", src);

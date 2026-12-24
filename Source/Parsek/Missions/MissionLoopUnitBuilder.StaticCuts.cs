@@ -158,7 +158,7 @@ namespace Parsek
             double played = spanEndUT - spanStartUT - GhostPlaybackLogic.TotalCutLength(cuts);
             string refusal = RefuseRouteStayCuts(
                 cuts, leadCuts, relaunchSchedule, reaimed, phaseLocked, spanStartUT, spanEndUT);
-            if (refusal == null && relaunchSchedule == null && !mission.IsRouteOwned
+            if (refusal == null && relaunchSchedule == null && !LaunchSettings.For(mission).OneShipAtATime
                 && CopiesOverlap(mission, autoLoopIntervalSeconds, phaseLocked ? phasePeriod : double.NaN, played))
                 refusal = StayCutRefusalOverlap;
             double lead = MissionRelaunchSchedule.StayCuts.LeadOf(cuts, leadCuts);

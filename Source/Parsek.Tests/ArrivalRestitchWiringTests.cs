@@ -269,7 +269,7 @@ namespace Parsek.Tests
             Assert.True(engageIdx >= 0 && engageLog > engageIdx);
             Assert.InRange(first, engageIdx, engageLog);
             // The stamped plan is what the unit stores (the resolver reads unit.ReaimPlan).
-            int restore = src.IndexOf("reaimPlan = plan;", first, StringComparison.Ordinal);
+            int restore = src.IndexOf("launch.Reaim = plan;", first, StringComparison.Ordinal);
             Assert.InRange(restore, first, engageLog);
         }
 

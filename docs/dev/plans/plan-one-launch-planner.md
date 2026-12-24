@@ -54,16 +54,20 @@ The rules of each situation, with their dates and what is still open, are in
 
 A route builds a `Mission` (`RouteBackingMission.BuildMission`) that goes through the same
 `MissionLoopUnitBuilder.TryBuildMissionUnit`, the same `LoopUnit`, the same playback and the same
-transfer solver as a loop. The choice of the launch is not shared: it is made in about ten steps
-in a fixed order, several of them behind a route-only or a loop-only check, and it ends in one of
-two results, a `RelaunchSchedule` round one planet or a `ReaimSchedule` between planets. A unit
-carries only one of them.
+transfer solver as a loop. Since step 2a the choice of the launch is one table for both
+(`MissionLoopUnitBuilder.LaunchMethods`, chosen from by `LaunchPlanner`), and what a loop and a route
+do differently is a value of `LaunchSettings`. The settings still differ (step 2b), and the choice
+ends in one of two results, a `RelaunchSchedule` round one planet or a `ReaimSchedule` between
+planets. A unit carries only one of them.
 
 ## 3. Target
 
 1. One description of the trip (`MissionTrip`), read from the recording for any mission.
-2. One planner with one ordered table: the kind of segment, then the method that moves it toward its ideal. Its row names are the
-   ones of the rules file; a row says where the circling setting changes it.
+2. One planner with one ordered table (built, step 2a: `LaunchPlanner.Choose` over
+   `MissionLoopUnitBuilder.LaunchMethods`): each row is a method that times the launches and names the
+   situations of the rules file it serves; the first that applies wins, and one that refuses leaves the
+   plan as it was. What differs between a loop and a route is a named value of `LaunchSettings`, never
+   "is a route" inside a method.
 3. Two calculation methods inside it: round one planet (`Missions/`) and between planets (`Reaim/`).
 4. One result per launch: launch time, waits, cuts, turn and extra fuel. `LaunchTimingEntry` is the
    one to extend. Its fields are the planner's only settings, those of the table "What the planner may
@@ -71,6 +75,19 @@ carries only one of them.
    a small correction burn, circling between stations, waits and stop times.
 
 The replay, the unit builder's member work and the path mathematics are not rewritten.
+
+### 3.1 How to add a row
+
+1. The rule first: its situation in `docs/dev/route-and-loop-rules.md`, decided on the simulator.
+2. Write the method on `MissionLoopUnitBuilder`, in a file of its own:
+   `string Name(in LaunchPlanRequest, LaunchPlan)`. It fills in the plan and returns null, or returns
+   why the flight is not its own, a word of `LaunchRefusals`. Its numbers go in its own log line; the
+   word goes in the `Launch plan:` line.
+3. Add it to `MissionLoopUnitBuilder.LaunchMethods` with its situations, before every row that would
+   take the same flight and time it worse.
+4. Something new to read goes into `LaunchPlanRequest` and into `BuildSignature`. A difference between
+   loops and routes goes into `LaunchSettings`.
+5. In `LaunchPlannerTests`: the order, and one refusal per word.
 
 ## 4. Steps
 
@@ -85,7 +102,8 @@ is theirs.
 | 1a | `MissionTripReader` reads the trip; each loop-unit build writes it as a `Mission trip:` line and says whether it agrees with the route | nothing | MERGED 2026-12-23 (PR 3595) |
 | P | The departure turn of flights that start in an orbit, a two-lane fix of the path solver | no jump when such a loop leaves its planet | MERGED 2026-12-23 (PR 3593) |
 | 1b | The station fields of `Mission.Route*` are replaced by the trip | nothing | BUILT 2026-12-24, no lane flown yet |
-| 2 | The planner and its table; loops get the line-up of two stations | loops leave the real station; the turned ground launch and the turned Mun path for loops too | NEXT |
+| 2a | The planner and its table (3.1), every launch as before; a `Launch plan:` line names the method and what the others refused | nothing | BUILT 2026-12-24, no lane flown yet |
+| 2b | Loops get the line-up of two stations | loops leave the real station; the turned ground launch and the turned Mun path for loops too | NEXT |
 | 3 | True transfer windows for routes (`trueWindowsFromUT`), for every route from its next launch, and routes that start on a moon; loops switched on before 1.0.6 take the new timing too | routes stop drifting off the window | open |
 | 4 | One result per launch between planets too; about 30 files read the two schedules | time between deliveries when a route is created | open |
 | 5 | The design rule in full (4.3) | no standing at the edge of a planet's space, except as the last resort; shorter waits | open |
@@ -252,7 +270,7 @@ not be read. Nothing is saved.
   the route's own rules.
 
 State: built. The stations of a trip time the launches of supply routes; a loop's are only written to
-the `Mission trip:` log line until step 2 widens `TripTiming.UsesTripStations`, the one gate.
+the `Mission trip:` log line until step 2b widens `TripTiming.UsesTripStations`, the one gate.
 
 - The build reads the trip once, near its top, and hands it to everything that needs a station: the
   destination lock, the start station's reading, the return dock, the next station, the departure

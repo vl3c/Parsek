@@ -422,7 +422,7 @@ namespace Parsek.Tests
         {
             bool padDay;
             string D(bool route, double span, double line, string moon, double rot, out bool ground, params PhaseConstraint[] cs)
-                => MoonLaunchPlanner.DecideDecline(route, span, line, moon, "Kerbin", "Duna", 138984.377, rot, cs, out ground, out padDay);
+                => MoonLaunchPlanner.DecideDecline(!route, span, line, moon, "Kerbin", "Duna", 138984.377, rot, cs, out ground, out padDay);
             Assert.Null(D(false, 10, 10, "Mun", 138984.377, out bool g, C(ConstraintKind.Orbital, "Duna"), C(ConstraintKind.Orbital, "Kerbin")));
             Assert.False(g);
             Assert.Null(D(false, 10, 10, "Mun", 138984.377, out g, C(ConstraintKind.Rotation, "Mun")));

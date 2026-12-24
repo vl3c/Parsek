@@ -683,7 +683,7 @@ Owed before it can be switched on:
    lies outside its run). Record A to B to A, docked at B about 5 laps on rails, A and B on ONE orbit some
    degrees apart, model PHC-0, harvested with `harvest_bdock_station.py --keep-parsek`.
 2. DONE 2026-12-23: the stay reader's row `station-return` (`RouteDockedStays.ApplyRow`) and `RouteStayCuts` passing
-   the stay to `MissionLoopUnitBuilder.TryApplyStationLadder` (`plan-one-wait-schedule.md` 4.3).
+   the stay to `MissionLoopUnitBuilder.TimeByBothStations` (`plan-one-wait-schedule.md` 4.3).
 3. DONE 2026-12-23 (`plan-one-wait-schedule.md` 4.2): the spacing and the next launch follow each run's played
    length.
 4. DONE 2026-12-23: the waits of the run under way and of the announced launch are saved with the route

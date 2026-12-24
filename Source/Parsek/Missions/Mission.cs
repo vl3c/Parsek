@@ -102,7 +102,7 @@ namespace Parsek
 
         // Route-owned backing missions only (never saved): the route launches from the ground and
         // docks at one orbiting station, so its launches are counted from the chain base above when
-        // they follow the station's passes (MissionLoopUnitBuilder.TryApplyStationOverhead).
+        // they follow the station's passes (MissionLoopUnitBuilder.TimeByStationOverhead).
         public bool RouteLaunchesFromGround;
 
         // Route-owned backing missions only (RouteBackingMission.BuildMission; never saved):

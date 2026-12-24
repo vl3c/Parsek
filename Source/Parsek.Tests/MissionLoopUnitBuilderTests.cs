@@ -1013,7 +1013,7 @@ namespace Parsek.Tests
             };
         }
 
-        private static GhostPlaybackLogic.LoopUnit BuildFlownDunaDirectUnit(bool forceFaithful)
+        internal static GhostPlaybackLogic.LoopUnit BuildFlownDunaDirectUnit(bool forceFaithful)
         {
             BuildFlownDunaDirectMission(
                 out Mission mission, out RecordingTree tree, out List<Recording> committed);

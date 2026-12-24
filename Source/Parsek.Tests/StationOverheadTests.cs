@@ -229,7 +229,7 @@ namespace Parsek.Tests
 
         // ---- the recorded route ----
 
-        private static MissionRelaunchSchedule Schedule(
+        internal static MissionRelaunchSchedule Schedule(
             out GhostPlaybackLogic.LoopUnit unit, out StationLiveOrbit depot,
             Action<Route> change = null, Func<StationLiveOrbit, StationLiveOrbit> move = null)
             => Schedule(out unit, out depot, out _, out _, change, move);

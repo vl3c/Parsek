@@ -364,14 +364,14 @@ namespace Parsek.Reaim
         /// difference in (<c>MissionLoopUnitBuilder.FindParkingRevolution</c>). Pure.
         /// </summary>
         internal static string DecideDecline(
-            bool isRouteMission, double spanStartUT, double lineStartUT,
+            bool leavesWithItsMoon, double spanStartUT, double lineStartUT,
             string launchMoon, string planet, string target,
             double moonPeriodSeconds, double moonRotationSeconds,
             IReadOnlyList<PhaseConstraint> constraints, out bool groundLaunch, out bool needsPadDay)
         {
             groundLaunch = false;
             needsPadDay = false;
-            if (isRouteMission)
+            if (!leavesWithItsMoon)
                 return DeclineRoute;
             if (spanStartUT < lineStartUT - 1.0)
                 return DeclineEarlierFlight;

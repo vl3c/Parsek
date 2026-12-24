@@ -14,38 +14,41 @@ namespace Parsek
         /// ladder schedule from the route's chain base (<see cref="Mission.RouteLadderBase"/>),
         /// the commitment the last build of this session published or else the route's
         /// announced launch (<see cref="Mission.RouteLadderNext"/>), and the mission id as its
-        /// tag. On success the unit runs that schedule: its first launch is the phase anchor and
-        /// the cadence is the spacing (at least the span). False, with one rate-limited Verbose
-        /// line naming why, leaves every output untouched (the destination lock alone, today's
-        /// shape). A route whose cursors need a base that cannot be derived yet
-        /// (<see cref="Mission.RouteLadderBaseDeferred"/>) is not put on the ladder this build.
-        /// Only a route-focused unit (<paramref name="destinationLocked"/>) whose start station
-        /// was read (<paramref name="originRead"/>) is tried; any other unit returns false at
-        /// once, with no line. <paramref name="laterDockLock"/> is the reading of the dock the run
-        /// flies on to from its destination, when the ladder times one.
+        /// tag. The unit then runs that schedule: its first launch is the phase anchor and the cadence
+        /// is the spacing (at least the span). A refusal (one rate-limited Verbose line names why)
+        /// leaves the flight to the destination lock alone. A route whose cursors need a base that
+        /// cannot be derived yet (<see cref="Mission.RouteLadderBaseDeferred"/>) is not put on the
+        /// ladder this build. A flight with no destination station, or whose start station was not
+        /// read (<see cref="LaunchPlanRequest.OriginRead"/>), is refused with no line.
         /// </summary>
-        private static bool TryApplyStationLadder(
-            bool destinationLocked, bool originRead, Mission mission, MissionTrip trip, RecordingTree tree,
-            ConstraintExtraction extraction,
-            in StationLockResult originLock, in StationLockResult stationLock,
-            Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindowByIndex,
-            IReadOnlyList<Recording> committed, IReadOnlyList<int> memberIndices,
-            double spanStartUT, double spanEndUT, double referenceUT, IBodyInfo bodyInfo,
-            double cadence, double span, TransitedBodyRotationMode transitedBodyRotationMode,
-            ref MissionRelaunchSchedule relaunchSchedule, ref double phaseAnchorUT,
-            ref double effectiveCadence, ref double effectiveOverlapCadence, out StationLockResult laterDockLock)
+        internal static string TimeByBothStations(in LaunchPlanRequest request, LaunchPlan launch)
         {
-            laterDockLock = default;
-            if (!destinationLocked || !originRead)
-                return false;
+            if (!request.HasDestinationStation)
+                return LaunchRefusals.NoDestinationStation;
+            if (!request.OriginRead)
+                return LaunchRefusals.StartsAtNoStation;
+            Mission mission = request.Mission;
+            MissionTrip trip = request.Trip;
+            RecordingTree tree = request.Tree;
+            ConstraintExtraction extraction = request.Extraction;
+            StationLockResult originLock = request.OriginLock, stationLock = request.StationLock;
+            Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindowByIndex = request.MemberWindowByIndex;
+            IReadOnlyList<Recording> committed = request.Committed;
+            IReadOnlyList<int> memberIndices = request.MemberIndices;
+            double spanStartUT = request.SpanStartUT, spanEndUT = request.SpanEndUT, span = request.Span;
+            IBodyInfo bodyInfo = request.Bodies;
+            double cadence = request.CadenceSeconds;
+            bool mayCircle = request.Settings.MayCircle && StationLadder.CirclingEnabled;
             var ic = CultureInfo.InvariantCulture;
-            string reason;
+            string refusal, reason;
             if (mission.RouteLadderBaseDeferred)
             {
+                refusal = LaunchRefusals.BaseDeferred;
                 reason = "base deferred (no usable UT for the route's cursors yet)";
             }
             else
             {
+                refusal = LaunchRefusals.StationsNotTimed;
                 ConstraintExtraction ladderExtraction = extraction;
                 ladderExtraction.Constraints = extraction.Constraints != null
                     ? new List<PhaseConstraint>(extraction.Constraints)
@@ -95,19 +98,19 @@ namespace Parsek
                             spanStartUT, spanEndUT, bodyInfo, out noCoastBack)
                         : null;
                     CirclingRefusal noCircling = CirclingRefusal.None;
-                    CirclingDeparture circling = StationLadder.CirclingEnabled
+                    CirclingDeparture circling = mayCircle
                         ? ReadCirclingDeparture(committed, memberIndices, carrierIndex, tree, extraction,
                             ladderExtraction.Constraints, originLock.Candidate.UT, stationLock, spanStartUT, spanEndUT, bodyInfo, out noCircling)
                         : null;
                     CirclingRefusal noCirclingBack = CirclingRefusal.None;
-                    CirclingDeparture circlingBack = StationLadder.CirclingEnabled && waitsAfterDock && stationLock.HaveMeeting
+                    CirclingDeparture circlingBack = mayCircle && waitsAfterDock && stationLock.HaveMeeting
                         ? ReadCirclingBack(committed, memberIndices, tree, fliesOn ? nextLock : returnLock, stationLock.Meeting,
                             spanStartUT, spanEndUT, bodyInfo, out noCirclingBack)
                         : null;
                     if (MissionPeriodicity.TryBuildRelaunchSchedule(
                             ladderExtraction.Constraints, ladderExtraction.Support, ladderExtraction.UT0,
-                            referenceUT, bodyInfo, out MissionRelaunchSchedule sched, minSpacing,
-                            ladderExtraction.LaunchBodyName, transitedBodyRotationMode, null, pins, false,
+                            request.ReferenceUT, bodyInfo, out MissionRelaunchSchedule sched, minSpacing,
+                            ladderExtraction.LaunchBodyName, request.RotationMode, null, pins, false,
                             mission.RouteLadderBase, mission.Id, coast, mission.RouteLadderBuildUT,
                             stay, coastBack, ladderCircling: circling, ladderCirclingBack: circlingBack)
                         && sched.IsStationLadder)
@@ -116,15 +119,16 @@ namespace Parsek
                         // next build must not take that one for a launch that flew.
                         if (!double.IsNaN(mission.RouteLadderBuildUT))
                             StationLaunchCommitment.Publish(mission.Id, minSpacing, sched.ResolvedStationLaunches);
-                        relaunchSchedule = sched;
-                        laterDockLock = fliesOn ? nextLock : returnStrict ? returnLock : default;
+                        launch.PhaseLocked = true;
+                        launch.RelaunchSchedule = sched;
+                        launch.LaterDockLock = fliesOn ? nextLock : returnStrict ? returnLock : default;
                         // No launch that meets the next station found yet: the unit parks like a
                         // station-locked one with none.
-                        phaseAnchorUT = sched.IsPendingNoLaunch ? sched.NoLaunchScannedUntilUT : sched.FirstLaunchUT;
-                        effectiveCadence = double.IsNaN(sched.MinIntervalSeconds)
+                        launch.PhaseAnchorUT = sched.IsPendingNoLaunch ? sched.NoLaunchScannedUntilUT : sched.FirstLaunchUT;
+                        launch.CadenceSeconds = double.IsNaN(sched.MinIntervalSeconds)
                             ? Math.Max(span, cadence)
                             : Math.Max(span, sched.MinIntervalSeconds);
-                        effectiveOverlapCadence = effectiveCadence;
+                        launch.OverlapCadenceSeconds = launch.CadenceSeconds;
                         if (!SuppressLogging)
                             ParsekLog.InfoRateLimited("Mission", "station-ladder-applied|" + mission.Id + "|" + mission.RouteLadderBase,
                                 $"MissionLoopUnit: mission='{mission.Name}' tree={tree?.Id ?? "?"} station ladder: " +
@@ -132,20 +136,21 @@ namespace Parsek
                                 $"firstCycle={sched.LadderFirstCycle.ToString(ic)} " +
                                 $"firstLaunch={sched.FirstLaunchUT.ToString("F2", ic)} " +
                                 $"spacing={sched.MinSpacingSeconds.ToString("F2", ic)}s " +
-                                $"cadence={effectiveCadence.ToString("F2", ic)}s " +
+                                $"cadence={launch.CadenceSeconds.ToString("F2", ic)}s " +
                                 $"kept={sched.CommittedLaunchesKept.ToString(ic)} " +
                                 $"coast=[{(coast != null ? coast.ToString() : "none")}] " +
-                                (StationLadder.CirclingEnabled ? $"circling=[{circling?.ToString() ?? "none: " + noCircling}] " : "") +
+                                (mayCircle ? $"circling=[{circling?.ToString() ?? "none: " + noCircling}] " : "") +
                                 $"return={(returnStrict ? "strict" : returnLock.State == StationLockState.NotEvaluated ? "none" : returnLock.State + " (" + returnLock.Reason + ")")}" +
                                 (fliesOn ? $" next={nextLock.State} ({nextLock.Reason})" : "") +
                                 (waitsAfterDock
                                     ? $" stay=[{(stay.IsSet ? stay.ToString() : "none")}] " +
                                       $"coastBack=[{(coastBack != null ? coastBack.ToString() : "none: " + noCoastBack)}]" +
-                                      (StationLadder.CirclingEnabled ? $" circlingBack=[{circlingBack?.ToString() ?? "none: " + noCirclingBack}]" : "")
+                                      (mayCircle ? $" circlingBack=[{circlingBack?.ToString() ?? "none: " + noCirclingBack}]" : "")
                                     : ""),
                                 60.0);
-                        return true;
+                        return null;
                     }
+                    refusal = LaunchRefusals.NoSchedule;
                     reason = "the ladder schedule did not build";
                 }
             }
@@ -153,7 +158,7 @@ namespace Parsek
                 ParsekLog.VerboseRateLimited("Mission", "station-ladder-skip|" + mission.Id,
                     $"MissionLoopUnit: mission='{mission.Name}' tree={tree?.Id ?? "?"} no station ladder: {reason}",
                     10.0);
-            return false;
+            return refusal;
         }
 
         /// <summary>

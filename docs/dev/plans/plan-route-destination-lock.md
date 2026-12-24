@@ -633,7 +633,7 @@ For 1.0.6 (rungs 1, 2, 4):
   the scratch by a trim (cleared) and cleared at every reset site (catch-up plan Appendix B, the
   ladder base table); `RouteLadderChain` (pure: `ResolveForBuild`, the base a build starts from,
   and `ComputeRecord`, what a tick records); `RouteBackingMission.CopyLadderChain` (the runtime
-  `Mission.RouteLadderBase` / `RouteLadderNext`); the builder's `TryApplyStationLadder` after the
+  `Mission.RouteLadderBase` / `RouteLadderNext`); the builder's `TimeByBothStations` after the
   origin reading and ahead of the Solve gate (pins from the session's commitment, else the
   route's announced launch; the mission id as tag); `SO:` already carries the origin bias to
   0.1 s (the shared `StationLockMemo.SignatureToken`), and the `LB:` token; the `Route ladder

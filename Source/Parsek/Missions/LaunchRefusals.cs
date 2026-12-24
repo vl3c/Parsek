@@ -1,0 +1,36 @@
+namespace Parsek
+{
+    /// <summary>Why a method of <see cref="MissionLoopUnitBuilder.LaunchMethods"/> is not for a flight: the words of the
+    /// <c>Launch plan:</c> log line. The numbers behind one are in the method's own line.</summary>
+    internal static class LaunchRefusals
+    {
+        // Both stations line up.
+        internal const string NoDestinationStation = "no-destination-station";
+        internal const string StartsAtNoStation = "starts-at-no-station";
+        internal const string StationsNotTimed = "stations-not-timed";
+
+        // Both kinds of launch that count from a route's chain base.
+        internal const string BaseDeferred = "base-deferred";
+        internal const string NoSchedule = "no-schedule";
+
+        // Ground launch turned to the station.
+        internal const string GroundLaunchNotTurned = "ground-launch-not-turned";
+        internal const string NotGroundToOneStation = "not-ground-to-one-station";
+        internal const string StationNotLocked = "station-not-locked";
+        internal const string DockedTimeLeftOut = "docked-time-left-out";
+        internal const string LeavesTheBody = "leaves-the-body";
+        internal const string BodyTurningUnknown = "body-turning-unknown";
+        internal const string NoPassOverTheSite = "no-pass-over-the-site";
+        internal const string RarerThanWaiting = "rarer-than-waiting";
+
+        // Whole periods.
+        internal const string ToAnotherPlanet = "to-another-planet";
+        internal const string StationNotUsable = "station-not-usable";
+        internal const string NoCommonPeriod = "no-common-period";
+
+        // Between planets.
+        internal const string ForcedFaithful = "forced-faithful";
+        internal const string NoPlanetTransfer = "no-planet-transfer";
+        internal const string NoTransferWindows = "no-transfer-windows";
+    }
+}

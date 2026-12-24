@@ -335,10 +335,11 @@ namespace Parsek
             double overlapCadence = GhostPlaybackLogic.ComputeEffectiveLaunchCadence(
                 rawOverlapPeriod, span, GhostPlayback.MaxOverlapMissionInstances);
 
+            LaunchSettings settings = LaunchSettings.For(mission);
             // The trip, read once from the final member windows and handed to everything below that
             // needs a station. A looped mission's is only written to the log, so a build that logs
             // nothing (the Missions window's, every frame) does not read it.
-            MissionTrip readTrip = bodyInfo != null && (TripTiming.UsesTripStations(mission) || !SuppressLogging)
+            MissionTrip readTrip = bodyInfo != null && (settings.UsesTripStations || !SuppressLogging)
                 ? TripTiming.Read(mission, tree, memberWindowByIndex, committed)
                 : null;
             MissionTrip trip = TripTiming.Deciding(mission, readTrip);
@@ -377,73 +378,13 @@ namespace Parsek
             //      solver returns the no-lock sentinel and we keep baseAnchorUT + the raw cadences
             //      EXACTLY as before (byte-identical to the merged #958 looping). Affects ONLY
             //      looping Missions; non-looping ghosts and per-recording auto-loop are untouched.
-            double phaseAnchorUT = baseAnchorUT;
-            double effectiveCadence = cadence;
-            double effectiveOverlapCadence = overlapCadence;
-            bool phaseLocked = false;
-            MissionRelaunchSchedule relaunchSchedule = null;
-            bool scheduleRejectedForOverlap = false;
-            PeriodicitySolution solution = default;
-            ReaimMissionPlan? reaimPlan = null;
-            ReaimWindowPlanner.ReaimWindowSchedule? reaimSchedule = null;
-            IReadOnlyList<GhostPlaybackLogic.LoopCut> loiterCuts = null;
-            ArrivalHoldPlanner.ArrivalHoldResult arrivalHold = ArrivalHoldPlanner.ArrivalHoldResult.None;
-            // The recorded instant a re-timed destination loiter lines the planet up with; NaN without one.
-            double retimedForUT = double.NaN;
-            // Per-loop launch alignment (docs/dev/design-reaim-launch-hold-seam.md, borrow-at-launch /
-            // repay-at-SOI-exit): launch delta_N EARLIER so the in-SOI replay runs at the recorded launch-body
-            // rotation (the launch->escape seam closes), and repay delta_N as a coast hold at the SOI-exit
-            // boundary so everything from the SOI exit onward is UNCHANGED vs baseline. Engaged only inside the
-            // re-aim block (re-aim engaged && !pad.Applied && plan.Supported && a valid SOI-exit boundary);
-            // NaN period + not-engaged here keeps the unit byte-identical for every other shape, so
-            // ComputePerLoopLaunchAdvanceSeconds returns 0 and the span clock is unchanged.
-            bool launchHoldEngaged = false;
-            double launchHoldRotationPeriod = double.NaN;
-            double launchHoldSoiExitUT = double.NaN;
-            // The landing room reserve (W1 landings PR M): today's cadence and phase anchor when the
-            // reserve raised the cadence of a looped landing, NaN on every other unit.
-            double unreservedCadenceSeconds = double.NaN;
-            double unreservedPhaseAnchorUT = double.NaN;
-            // Descent trigger (re-aim looped LANDING, docs/dev/plans/reaim-descent-trigger.md): detach the
-            // deorbit->reentry->landing clip from the loop clock and re-anchor it to the first rotation-aligned
-            // moment after the icon reaches the parking-orbit deorbit point. Engaged only when the destination
-            // loiter trim resolves a landing rotation alignment AND the re-aimed transfer arrives early
-            // (captureShift < 0, the conic-shift gap). Sentinels keep every other unit byte-identical.
-            int[] descentMemberIndices = null;
-            double descentRecordedDeorbitUT = double.NaN;
-            double descentEndUT = double.NaN;
-            double descentRotationPeriod = double.NaN;
-            double descentLoiterPeriod = double.NaN;
-            double descentCaptureShift = double.NaN;
-            // The transfer member's SHIFTED PARKING-conic end (= the destination loiter run end + captureShift =
-            // the deorbit point = the start of the first deorbit-transition segment, in the re-aimed display
-            // frame). The map-presence segment-lookup clamp boundary, in the SAME frame as conicEnd and the
-            // effective-segment lookup effUT, distinct from descentRecordedDeorbitUT (the LAST target-body segment
-            // end / descent re-anchor). NaN keeps every non-descent unit byte-identical.
-            double descentParkingConicEndUT = double.NaN;
-            // The committed index of the member whose OWN segments classified Supported = the DESTINATION transfer
-            // member (the one that loiters at the target and owns descentRun / seamUT). The loiter-gap predicate +
-            // line-hold gate EXACTLY on this member so a ride-along (e.g. a launch-body-orbit probe in a
-            // DIFFERENT/unshifted frame) never fires the clamp. -1 until the supported plan is captured; stays -1
-            // on every non-re-aim / declined unit (keeping the predicate byte-identical-off).
-            int transferMemberIndex = -1;
-            // The renderer's FIRST deorbit-arc polyline leg startUT for the transfer member (UNSHIFTED, same
-            // frame as descentRecordedDeorbitUT). Computed below by calling the SAME leg builder the map
-            // Driver calls, so the C1 icon-ride gate engages exactly when that leg first draws. NaN keeps
-            // every non-descent unit byte-identical.
-            double descentFirstDeorbitLegStartUT = double.NaN;
-            // The transfer member's recording id (the re-aim resolver's memberId), set ONLY when the
-            // descent trigger engages: the S4 arrival re-stitch trigger offset is resolved per cycle by
-            // reading the resolver's cached rotation for (this id, cycle)
-            // (docs/dev/plans/reaim-s4-arrival-restitch.md). Null keeps the offset 0 (byte-identical)
-            // on every non-descent unit.
-            string transferMemberRecordingId = null;
+            LaunchPlan launch = LaunchPlan.AsRecorded(baseAnchorUT, cadence, overlapCadence);
+            LaunchPlanRequest request = default;
             // Station meeting diagnostic (todo LOOPED-DOCK-LIVE-STATION, step 1): what today's
             // extraction did with a station, read-only. "skipped" = no extraction ran.
             string stationConstraintState = "skipped";
             uint emittedStationPid = 0;
             StationLockResult stationLock = default;
-            StationLockResult laterDockLock = default;
             // What the departure turn reads of the extraction (step 7h): the mission's launch body and
             // its constraints. The transfer row of a moon launch names the planet.
             ConstraintExtraction departureExtraction = default;
@@ -546,162 +487,51 @@ namespace Parsek
                 // first play. NextWindow returns the smallest UT0 + k*P >= referenceUT, so clamping
                 // the reference keeps the result a faithful window AND >= spanEndUT.
                 referenceUT = Math.Max(referenceUT, firstPlayEndUT);
-                solution = MissionPeriodicity.Solve(
-                    extraction.Constraints, extraction.Support, extraction.UT0, referenceUT, bodyInfo);
-                // The station ladder (lock plan section 4, step 2b): a supply route between two
-                // orbiting stations whose destination is locked and whose start station reads
-                // Match is timed by both stations, launch by launch. Ahead of the Solve gate:
-                // Solve may collapse two stations on equal laps into one constraint, which the
-                // ladder never does. Any other shape keeps the paths below.
-                phaseLocked = TryApplyStationLadder(
-                    routeFocus.IsSet, originRead, mission, trip, tree, extraction, originLock, stationLock,
-                    memberWindowByIndex, committed, memberIndices, spanStartUT, spanEndUT,
-                    referenceUT, bodyInfo, cadence, span, transitedBodyRotationMode, ref relaunchSchedule,
-                    ref phaseAnchorUT, ref effectiveCadence, ref effectiveOverlapCadence, out laterDockLock)
-                    || TryApplyStationOverhead(
-                        mission, tree, extraction, stationLock, committed, memberIndices,
-                        dockedCuts != null && dockedCuts.Count > 0, referenceUT, bodyInfo, cadence, span,
-                        ref relaunchSchedule, ref phaseAnchorUT, ref effectiveCadence, ref effectiveOverlapCadence);
-                if (!phaseLocked && SolveLocksPhase(solution))
+                request = new LaunchPlanRequest
                 {
-                    phaseAnchorUT = solution.NextWindowUT;
-                    effectiveCadence = QuantizeCadenceToMultipleOfP(cadence, solution.P);
-                    effectiveOverlapCadence = QuantizeCadenceToMultipleOfP(overlapCadence, solution.P);
-                    phaseLocked = true;
-
-                    // 7d. Zero-drift per-window reschedule (docs/dev/plans/zero-drift-reschedule.md):
-                    //     for a DRIFTING multi-constraint incommensurate config, replace the fixed
-                    //     cadence with a NON-UNIFORM schedule so each relaunch is independently within
-                    //     tolerance instead of accumulating drift. The schedule anchors on the TIGHTEST
-                    //     constraint (the pad) for the densest attainable cadence, then THROTTLES down to
-                    //     the player's requested relaunch period (minSpacing) - the player picks how
-                    //     often to launch, never faster than physics allows. TryBuildRelaunchSchedule
-                    //     returns no schedule for single-constraint / tidal-collapse / unsupported
-                    //     configs (they keep the fixed cadence above, byte-identical).
-                    // minSpacing = the throttle = `cadence` (the player's requested relaunch period,
-                    // already raised to at least the span and floored at MinCycleDuration). FLOORING AT
-                    // THE SPAN is the non-overlap guarantee: the schedule places consecutive launches
-                    // >= minSpacing apart, and minSpacing >= span, so EVERY interval is >= span. That
-                    // makes a scheduled unit non-overlapping BY CONSTRUCTION (UnitMemberOverlaps false),
-                    // independent of the MinIntervalSeconds probe - which only sampled the first few
-                    // launches and could otherwise miss a later short gap (review S1). Auto throttles to
-                    // one mission instance per span (faithful windows >= span apart); an explicit period
-                    // launches no more often than that. The realistic faithful gap (days for an
-                    // inter-body mission) is >> span, so this floor only bites a pathological short-gap
-                    // config (where it correctly merges to one-at-a-time single-instance playback).
-                    // A locked station that is the only constraint (an orbit start that meets one
-                    // station) builds the lone-station schedule, timed to the station alone (owner
-                    // ruling Q6), except on a supply route's backing mission (ShouldBuildLoneStationSchedule).
-                    bool loneStation = DecideLoneStationSchedule(mission, tree, stationLock, extraction.Constraints);
-                    // Docked time on the ground is left out of every launch, so the
-                    // throttle and the floor read the played run. The lone-station schedule takes no
-                    // cuts and plays the recorded run, so it is spaced for that one.
-                    MissionRelaunchSchedule.StayCuts stayCuts = loneStation ? null : ResolveScheduleStayCuts(
-                        dockedCuts, leadCuts, extraction, spanStartUT, spanEndUT);
-                    double playedSpan = PlayedSpan(stayCuts, span);
-                    double minSpacing = ScheduleSpacing(mission, stayCuts, cadence);
-                    // M4b phasing-loiter knob (docs/dev/plans/mission-loiter-knob.md): builder-side
-                    // engagement rules 2 and 5 (a phasing run exists on the owner's own segments
-                    // before the rendezvous/SOI guard; the extraction UT0 coincides with the span
-                    // start). Rules 3/4 (anchor placement, shiftable partition) are checked inside
-                    // TryBuildRelaunchSchedule on the same effective constraint list the schedule
-                    // uses. A null input simply builds the schedule exactly as before (fail closed).
-                    PhasingKnobInput knobInput = BuildPhasingKnobInput(
-                        committed, memberIndices, ownerIndex, extraction, spanStartUT, spanEndUT,
-                        bodyInfo, mission.Name);
-                    // A station-locked schedule keeps the launches the last build resolved while
-                    // they are still admissible under this build's reading (StationLaunchCommitment).
-                    if (MissionPeriodicity.TryBuildRelaunchSchedule(
-                            extraction.Constraints, extraction.Support, extraction.UT0, referenceUT,
-                            bodyInfo, out MissionRelaunchSchedule sched, minSpacing,
-                            extraction.LaunchBodyName, transitedBodyRotationMode, knobInput,
-                            StationLaunchCommitment.For(mission.Id, minSpacing), loneStation,
-                            stayCuts: stayCuts))
-                    {
-                        if (sched.IsStationLocked)
-                            StationLaunchCommitment.Publish(mission.Id, minSpacing, sched.ResolvedStationLaunches);
-                        LogLoneStationSchedule(mission, tree, stationLock, extraction.Constraints, sched);
-                        // minSpacing >= span guarantees sched.MinIntervalSeconds >= span; this gate is a
-                        // defensive belt-and-suspenders that always passes for a built schedule.
-                        if (sched.IsPendingNoLaunch)
-                        {
-                            // Station-locked with no admissible launch in the look-ahead window:
-                            // "no launch scheduled yet". The unit parks (the schedule resolves no
-                            // active launch) and the schedule scans on as time moves.
-                            relaunchSchedule = sched;
-                            phaseAnchorUT = sched.NoLaunchScannedUntilUT;
-                            effectiveCadence = Math.Max(span, cadence);
-                            effectiveOverlapCadence = effectiveCadence;
-                            if (!SuppressLogging)
-                                ParsekLog.Info("Mission",
-                                    $"MissionLoopUnit: mission='{mission.Name}' tree={tree.Id} station-locked: " +
-                                    "no launch scheduled yet (no admissible window up to UT " +
-                                    sched.NoLaunchScannedUntilUT.ToString("F0", CultureInfo.InvariantCulture) +
-                                    "); the schedule scans on as time moves");
-                        }
-                        else if (sched.IsStationLocked || sched.MinIntervalSeconds >= playedSpan)
-                        {
-                            relaunchSchedule = sched;
-                            phaseAnchorUT = sched.FirstLaunchUT;             // L_0 (>= the first-play floor)
-                            // A station-locked schedule may hold a single launch (its next one still
-                            // pending), whose probe measured no gap: NaN-safe max.
-                            effectiveCadence = double.IsNaN(sched.MinIntervalSeconds)
-                                ? Math.Max(span, cadence)
-                                : Math.Max(span, sched.MinIntervalSeconds);
-                            effectiveOverlapCadence = effectiveCadence;       // >= span -> never overlaps
-                        }
-                        else
-                        {
-                            scheduleRejectedForOverlap = true;                // (unreachable with the span floor)
-                        }
-                    }
-                }
-
-                // 7e. Re-aim (cross-parent interplanetary): the faithful path reports cross-parent
-                //      targets UnsupportedCrossParent (their faithful celestial geometry recurs on the
-                //      order of ~1000 Kerbin years - useless for logistics), so phaseLocked stays
-                //      false. When that happens, try the re-aim model: classify the recorded SOI chain
-                //      as a single-hop interplanetary transfer and, if eligible, REPLACE the recorded
-                //      heliocentric geometry with a per-window re-aimed transfer that relaunches every
-                //      SYNODIC window (~2 Kerbin years for Kerbin->Duna). The classifier + planner both
-                //      fail closed: a same-parent target, a missing heliocentric leg, a multi-hop chain,
-                //      or degenerate geometry all leave the mission on today's faithful path (the raw
-                //      cadence above), never half-applied. Only the per-window transfer ORIENTATION
-                //      varies between windows; the Hohmann tof (hence the recorded span) is constant.
-                if (!phaseLocked)
-                {
-                    bool keepFirstLeg = KeepsFirstLeg(
-                        mission, structure, committed, bodyInfo, memberIndices, memberWindowByIndex,
-                        transitedBodyRotationMode, forceFaithful, spanStartUT, spanEndUT, referenceUT, extraction,
-                        departureExtraction, span, tree, trip, fallMembers,
-                        phaseAnchorUT, effectiveCadence, effectiveOverlapCadence);
-                    ApplyReaim(
-                        mission, structure, committed, bodyInfo, memberIndices, memberWindowByIndex,
-                        transitedBodyRotationMode, forceFaithful, keepFirstLeg,
-                        spanStartUT, spanEndUT, referenceUT, extraction, span, tree, trip, fallMembers,
-                        ref phaseAnchorUT, ref effectiveCadence, ref effectiveOverlapCadence,
-                        ref relaunchSchedule, ref reaimPlan, ref reaimSchedule, ref loiterCuts,
-                        ref arrivalHold, ref retimedForUT, ref launchHoldEngaged, ref launchHoldRotationPeriod,
-                        ref launchHoldSoiExitUT, ref descentMemberIndices, ref descentRecordedDeorbitUT,
-                        ref descentEndUT, ref descentRotationPeriod, ref descentLoiterPeriod,
-                        ref descentCaptureShift, ref descentParkingConicEndUT, ref transferMemberIndex,
-                        ref descentFirstDeorbitLegStartUT, ref transferMemberRecordingId,
-                        ref unreservedCadenceSeconds, ref unreservedPhaseAnchorUT);
-                }
+                    Mission = mission,
+                    Settings = settings,
+                    Tree = tree,
+                    Structure = structure,
+                    Trip = trip,
+                    Committed = committed,
+                    MemberIndices = memberIndices,
+                    MemberWindowByIndex = memberWindowByIndex,
+                    FallMembers = fallMembers,
+                    SpanStartUT = spanStartUT,
+                    SpanEndUT = spanEndUT,
+                    DockedCuts = dockedCuts,
+                    LeadCuts = leadCuts,
+                    CadenceSeconds = cadence,
+                    OverlapCadenceSeconds = overlapCadence,
+                    ReferenceUT = referenceUT,
+                    Bodies = bodyInfo,
+                    RotationMode = transitedBodyRotationMode,
+                    ForceFaithful = forceFaithful,
+                    Extraction = extraction,
+                    DepartureExtraction = departureExtraction,
+                    Periods = MissionPeriodicity.Solve(
+                        extraction.Constraints, extraction.Support, extraction.UT0, referenceUT, bodyInfo),
+                    StationLock = stationLock,
+                    OriginLock = originLock,
+                    OriginRead = originRead,
+                };
+                // Which way the launches are timed: LaunchMethods, one row per way.
+                launch = LaunchPlanner.Choose(LaunchMethods, request, launch, !SuppressLogging);
             }
 
             // 7e-ii. The docked time left out of the loop, a supply route's or a mission's own: the
             //        timing above is final, so the unit is known to be flat or not. None changes nothing.
             ApplyStayCuts(
-                mission, dockedCuts, leadCuts, autoLoopIntervalSeconds, reaimPlan.HasValue || reaimSchedule.HasValue, spanStartUT, spanEndUT,
-                relaunchSchedule, phaseLocked, solution.P,
-                ref loiterCuts, ref phaseAnchorUT, ref effectiveCadence, ref effectiveOverlapCadence);
+                mission, dockedCuts, leadCuts, autoLoopIntervalSeconds, launch.Reaim.HasValue || launch.ReaimSchedule.HasValue, spanStartUT, spanEndUT,
+                launch.RelaunchSchedule, launch.PhaseLocked, request.Periods.P,
+                ref launch.LoiterCuts, ref launch.PhaseAnchorUT, ref launch.CadenceSeconds, ref launch.OverlapCadenceSeconds);
 
             // M4c arrival-amber transition (set/clear once per change): evaluated on EVERY build,
             // not just inside the re-aim branch, so the amber also CLEARS when re-aim disengages,
             // the station vanishes, or the dual constraint resolves (arrivalHold defaults to None
             // with a null AmberReason on all those paths).
-            LogArrivalAmberTransition(tree.Id, mission.Name, arrivalHold.AmberReason);
+            LogArrivalAmberTransition(tree.Id, mission.Name, launch.ArrivalHold.AmberReason);
 
             // 7f. Loop seam markers (design 7.3): the member windows are FINAL here, which is the
             //     whole reason the computation sits at this point - R2 asks whether a partner is a
@@ -733,10 +563,10 @@ namespace Parsek
             //     member of a station-locked mission is drawn against the live station. Built only
             //     on a station-locked schedule; null keeps every other unit byte-identical.
             LoopStationApproachPlan stationApproach = null;
-            if (relaunchSchedule != null && relaunchSchedule.IsStationLocked)
+            if (launch.RelaunchSchedule != null && launch.RelaunchSchedule.IsStationLocked)
             {
                 stationApproach = StationApproachPlanBuilder.TryBuild(
-                    stationLock, tree, memberWindowByIndex, committed, relaunchSchedule,
+                    stationLock, tree, memberWindowByIndex, committed, launch.RelaunchSchedule,
                     out string approachReason);
                 if (!SuppressLogging)
                 {
@@ -750,18 +580,15 @@ namespace Parsek
                             (approachReason ?? "?"));
                 }
                 stationApproach = AddLaterApproach(
-                    stationApproach, laterDockLock, mission, tree, memberWindowByIndex, committed);
+                    stationApproach, launch.LaterDockLock, mission, tree, memberWindowByIndex, committed);
             }
 
             // 7h. Departure turn (OrbitDepartureTurn): decided after ApplyReaim has settled every
             //     arrival hold, so no hold-room check reads a launch hold this turn would switch on.
-            if (reaimPlan.HasValue)
-                reaimPlan = StampDepartureTurn(
-                    mission, tree, trip, committed, memberIndices, departureExtraction, bodyInfo, reaimPlan.Value,
-                    transferMemberIndex, spanStartUT, spanEndUT, phaseAnchorUT, fallMembers, reaimSchedule,
-                    launchHoldEngaged);
+            if (launch.Reaim.HasValue)
+                launch.Reaim = StampDepartureTurn(request, launch);
             EngageMoonTurn(
-                mission.Name, committed, transferMemberIndex, reaimPlan, ref reaimSchedule, ref phaseAnchorUT);
+                mission.Name, committed, launch.TransferMemberIndex, launch.Reaim, ref launch.ReaimSchedule, ref launch.PhaseAnchorUT);
 
             // 8. Build the unit (carrying the per-member trimmed render windows + the optional
             //    zero-drift schedule; null schedule => the existing uniform-cadence span clock; the
@@ -774,78 +601,78 @@ namespace Parsek
             // build its window's answer on demand (todo REAIM-S4-DELIVERY-OFFSET-COLD-CACHE). The same
             // list the flight render and the map hand the resolver, so they share one entry.
             IReadOnlyList<OrbitSegment> transferMemberSegments =
-                transferMemberRecordingId != null
-                && transferMemberIndex >= 0 && transferMemberIndex < committed.Count
-                && committed[transferMemberIndex] != null
-                && committed[transferMemberIndex].RecordingId == transferMemberRecordingId
-                    ? committed[transferMemberIndex].OrbitSegments
+                launch.TransferMemberRecordingId != null
+                && launch.TransferMemberIndex >= 0 && launch.TransferMemberIndex < committed.Count
+                && committed[launch.TransferMemberIndex] != null
+                && committed[launch.TransferMemberIndex].RecordingId == launch.TransferMemberRecordingId
+                    ? committed[launch.TransferMemberIndex].OrbitSegments
                     : null;
             // Each member's re-aim cache token (eligibility + plan digest), computed once here so every
             // reader of this unit (flight, map, span clock, route clock, render manifest) reads the
             // same token in O(1); a rebuild (the committed set or the missions changed) computes fresh
             // ones (todo REAIM-S4-DELIVERY-OFFSET-COLD-CACHE).
-            reaimPlan = StampLaterPieceDigests(committed, reaimPlan, reaimSchedule);
+            launch.Reaim = StampLaterPieceDigests(committed, launch.Reaim, launch.ReaimSchedule);
             Dictionary<string, Parsek.Reaim.ReaimMemberKey> reaimMemberKeys =
-                BuildReaimMemberKeys(committed, memberArray, reaimPlan, reaimSchedule);
-            Recording laterPieceTransfer = ResolveLaterPieceTransfer(committed, transferMemberIndex, reaimPlan);
+                BuildReaimMemberKeys(committed, memberArray, launch.Reaim, launch.ReaimSchedule);
+            Recording laterPieceTransfer = ResolveLaterPieceTransfer(committed, launch.TransferMemberIndex, launch.Reaim);
             bool unturnedLaunchIsAligned = EngageDepartureTurnClock(
-                reaimPlan, bodyInfo, ref launchHoldEngaged, ref launchHoldRotationPeriod, ref launchHoldSoiExitUT);
+                launch.Reaim, bodyInfo, ref launch.LaunchHold.Engaged, ref launch.LaunchHold.RotationPeriodSeconds, ref launch.LaunchHold.SoiExitUT);
             unit = new GhostPlaybackLogic.LoopUnit(
-                ownerIndex, memberArray, spanStartUT, spanEndUT, effectiveCadence, phaseAnchorUT,
-                effectiveOverlapCadence, memberWindowByIndex, relaunchSchedule, reaimPlan, reaimSchedule,
-                loiterCuts, arrivalHold.HoldSeconds, arrivalHold.HoldAtUT,
-                arrivalHold.AlignPeriodSeconds, arrivalHold.AmberReason,
-                launchHoldRotationPeriod, launchHoldEngaged, launchHoldSoiExitUT,
-                descentMemberIndices, descentRecordedDeorbitUT, descentEndUT,
-                descentRotationPeriod, descentLoiterPeriod, descentCaptureShift,
-                descentParkingConicEndUT, transferMemberIndex, descentFirstDeorbitLegStartUT,
-                arrivalHold.IsJointHold ? arrivalHold.JointSecondaryPeriodSeconds : double.NaN,
-                arrivalHold.IsJointHold ? arrivalHold.JointSecondaryToleranceSeconds : double.NaN,
-                arrivalHold.IsJointHold ? arrivalHold.JointMaxWholeHoldPeriods : 0,
-                transferMemberRecordingId,
+                ownerIndex, memberArray, spanStartUT, spanEndUT, launch.CadenceSeconds, launch.PhaseAnchorUT,
+                launch.OverlapCadenceSeconds, memberWindowByIndex, launch.RelaunchSchedule, launch.Reaim, launch.ReaimSchedule,
+                launch.LoiterCuts, launch.ArrivalHold.HoldSeconds, launch.ArrivalHold.HoldAtUT,
+                launch.ArrivalHold.AlignPeriodSeconds, launch.ArrivalHold.AmberReason,
+                launch.LaunchHold.RotationPeriodSeconds, launch.LaunchHold.Engaged, launch.LaunchHold.SoiExitUT,
+                launch.Descent.MemberIndices, launch.Descent.RecordedDeorbitUT, launch.Descent.EndUT,
+                launch.Descent.RotationPeriodSeconds, launch.Descent.LoiterPeriodSeconds, launch.Descent.CaptureShiftSeconds,
+                launch.Descent.ParkingConicEndUT, launch.TransferMemberIndex, launch.Descent.FirstDeorbitLegStartUT,
+                launch.ArrivalHold.IsJointHold ? launch.ArrivalHold.JointSecondaryPeriodSeconds : double.NaN,
+                launch.ArrivalHold.IsJointHold ? launch.ArrivalHold.JointSecondaryToleranceSeconds : double.NaN,
+                launch.ArrivalHold.IsJointHold ? launch.ArrivalHold.JointMaxWholeHoldPeriods : 0,
+                launch.TransferMemberRecordingId,
                 seamMarkers,
                 renderSpanEndUT,
                 stationApproach,
                 memberHiddenPartPids,
                 transferMemberSegments,
                 reaimMemberKeys,
-                unreservedCadenceSeconds,
-                unreservedPhaseAnchorUT,
+                launch.Unreserved.CadenceSeconds,
+                launch.Unreserved.PhaseAnchorUT,
                 // Only a unit that turns its landing or its launch carries one (every clock reader
                 // forwards it); a null source keeps every hold, launch advance and countdown as it was.
                 arrivalTurnSource: BuildWindowTurnSource(
-                    committed, transferMemberIndex, reaimPlan, reaimSchedule, reaimMemberKeys,
+                    committed, launch.TransferMemberIndex, launch.Reaim, launch.ReaimSchedule, reaimMemberKeys,
                     unturnedLaunchIsAligned),
                 // Only an engaged parking-path descent unit carries one: its trigger and loiter
                 // clamps read each window's applied capture shift (W1 landings PR A3).
                 descentCaptureShiftSource: BuildDescentCaptureShiftSource(
-                    mission.Name, committed, transferMemberIndex, descentMemberIndices,
-                    descentCaptureShift, reaimPlan, reaimSchedule, reaimMemberKeys),
+                    mission.Name, committed, launch.TransferMemberIndex, launch.Descent.MemberIndices,
+                    launch.Descent.CaptureShiftSeconds, launch.Reaim, launch.ReaimSchedule, reaimMemberKeys),
                 // The transfer member every switched-on later piece turns with (W1 step E2).
                 laterPieceTransferRecordingId: laterPieceTransfer?.RecordingId,
                 laterPieceTransferSegments: laterPieceTransfer?.OrbitSegments,
                 launchCutShiftEndUT: ResolveLaunchCutShiftEnd(
-                    mission, committed, memberIndices, reaimPlan, relaunchSchedule, loiterCuts),
-                launchSideTurnOf: LaunchSideTurnOf(reaimPlan, reaimSchedule, bodyInfo),
+                    mission, committed, memberIndices, launch.Reaim, launch.RelaunchSchedule, launch.LoiterCuts),
+                launchSideTurnOf: LaunchSideTurnOf(launch.Reaim, launch.ReaimSchedule, bodyInfo),
                 arrivalOrbitTurnOf: ArrivalOrbitTurnOf(
-                    committed, transferMemberIndex, reaimPlan, reaimSchedule, reaimMemberKeys, bodyInfo),
+                    committed, launch.TransferMemberIndex, launch.Reaim, launch.ReaimSchedule, reaimMemberKeys, bodyInfo),
                 launchOrbitTurnOf: LaunchOrbitTurnOf(
-                    committed, transferMemberIndex, reaimPlan, reaimSchedule, reaimMemberKeys, bodyInfo),
+                    committed, launch.TransferMemberIndex, launch.Reaim, launch.ReaimSchedule, reaimMemberKeys, bodyInfo),
                 launchSideMemberIndices: SelectLaunchSideMembers(
-                    committed, memberIndices, descentMemberIndices, reaimPlan, bodyInfo),
+                    committed, memberIndices, launch.Descent.MemberIndices, launch.Reaim, bodyInfo),
                 arrivalCutShift: ResolveArrivalCutShift(
-                    mission, committed, memberIndices, reaimPlan, loiterCuts, arrivalHold,
-                    descentMemberIndices != null, bodyInfo, retimedForUT));
+                    mission, committed, memberIndices, launch.Reaim, launch.LoiterCuts, launch.ArrivalHold,
+                    launch.Descent.MemberIndices != null, bodyInfo, launch.RetimedForUT));
 
             LogMissionUnitSummary(
                 mission, tree, memberArray, skippedNotCommitted, spanStartUT, spanEndUT, span,
-                effectiveCadence, effectiveOverlapCadence, ownerIndex, relaunchSchedule, phaseAnchorUT,
-                phaseLocked, scheduleRejectedForOverlap, baseAnchorUT, solution, cadence, bodyInfo,
+                launch.CadenceSeconds, launch.OverlapCadenceSeconds, ownerIndex, launch.RelaunchSchedule, launch.PhaseAnchorUT,
+                launch.PhaseLocked, launch.ScheduleRejectedForOverlap, baseAnchorUT, request.Periods, cadence, bodyInfo,
                 foreignMembers, renderSpanEndUT, fallMembers);
 
             LogStationMeeting(
                 mission, tree, memberWindowByIndex, committed, bodyInfo, stationConstraintState,
-                emittedStationPid, phaseLocked, phaseAnchorUT, spanStartUT, relaunchSchedule,
+                emittedStationPid, launch.PhaseLocked, launch.PhaseAnchorUT, spanStartUT, launch.RelaunchSchedule,
                 stationLock, readTrip, trip);
 
             return true;
@@ -944,22 +771,19 @@ namespace Parsek
 
         /// <summary>
         /// The departure turn's unit decision (OrbitDepartureTurn.DecideEligibility, plan
-        /// plan-reaim-departure-restitch.md section 6) stamped on <paramref name="plan"/>, with one
+        /// plan-reaim-departure-restitch.md section 6) stamped on the plan of <paramref name="launch"/>, with one
         /// Info line per build naming the first failing reason. Pure apart from the log.
         /// </summary>
-        private static ReaimMissionPlan StampDepartureTurn(
-            Mission mission, RecordingTree tree, MissionTrip trip, IReadOnlyList<Recording> committed, List<int> memberIndices,
-            in ConstraintExtraction extraction, IBodyInfo bodyInfo, ReaimMissionPlan plan, int transferMemberIndex,
-            double spanStartUT, double spanEndUT, double phaseAnchorUT, int fallMembers,
-            ReaimWindowPlanner.ReaimWindowSchedule? schedule, bool launchHoldEngaged)
+        private static ReaimMissionPlan StampDepartureTurn(in LaunchPlanRequest request, LaunchPlan launch)
         {
-            plan = DecideDepartureTurn(
-                mission, tree, trip, committed, memberIndices, extraction, bodyInfo, plan, transferMemberIndex,
-                spanStartUT, spanEndUT, fallMembers, schedule,
+            Mission mission = request.Mission;
+            bool launchHoldEngaged = launch.LaunchHold.Engaged;
+            ReaimMissionPlan plan = DecideDepartureTurn(
+                request, request.DepartureExtraction, launch.Reaim.Value, launch.TransferMemberIndex, launch.ReaimSchedule,
                 out Parsek.Reaim.OrbitDepartureTurn.EligibilityInputs inputs, out string detail);
             plan.DepartureTurnNoRoomBeforeFirst = plan.DepartureTurnEligible && !TurnsInPlace(plan)
-                && !Parsek.Reaim.OrbitDepartureTurn.FirstCopyHasRoom(phaseAnchorUT, spanEndUT, inputs.LaunchDaySeconds);
-            plan.DepartureTurnLaunchOffsetSeconds = launchHoldEngaged ? phaseAnchorUT - spanStartUT : double.NaN;
+                && !Parsek.Reaim.OrbitDepartureTurn.FirstCopyHasRoom(launch.PhaseAnchorUT, request.SpanEndUT, inputs.LaunchDaySeconds);
+            plan.DepartureTurnLaunchOffsetSeconds = launchHoldEngaged ? launch.PhaseAnchorUT - request.SpanStartUT : double.NaN;
             plan.DepartureTurnHoldUT = double.NaN;
             string noWait = null;
             if ((plan.DepartureTurnEligible && !TurnsInPlace(plan)) || launchHoldEngaged)
@@ -995,17 +819,22 @@ namespace Parsek
         /// settled (<see cref="TryFlyTrueWindows"/>). Pure.
         /// </summary>
         private static ReaimMissionPlan DecideDepartureTurn(
-            Mission mission, RecordingTree tree, MissionTrip trip, IReadOnlyList<Recording> committed, List<int> memberIndices,
-            in ConstraintExtraction extraction, IBodyInfo bodyInfo, ReaimMissionPlan plan, int transferMemberIndex,
-            double spanStartUT, double spanEndUT, int fallMembers, ReaimWindowPlanner.ReaimWindowSchedule? schedule,
+            in LaunchPlanRequest request, in ConstraintExtraction extraction, ReaimMissionPlan plan, int transferMemberIndex,
+            ReaimWindowPlanner.ReaimWindowSchedule? schedule,
             out Parsek.Reaim.OrbitDepartureTurn.EligibilityInputs inputs, out string detail)
         {
+            Mission mission = request.Mission;
+            MissionTrip trip = request.Trip;
+            IReadOnlyList<Recording> committed = request.Committed;
+            List<int> memberIndices = request.MemberIndices;
+            IBodyInfo bodyInfo = request.Bodies;
+            double spanStartUT = request.SpanStartUT, spanEndUT = request.SpanEndUT;
             var members = new List<Recording>(memberIndices.Count);
             for (int m = 0; m < memberIndices.Count; m++)
                 if (memberIndices[m] >= 0 && memberIndices[m] < committed.Count && committed[memberIndices[m]] != null)
                     members.Add(committed[memberIndices[m]]);
             List<Recording> riders = CollectLoopRiders(committed, memberIndices, mission.TreeId);
-            bool falls = fallMembers > 0;
+            bool falls = request.FallMembers > 0;
             for (int r = 0; r < riders.Count && !falls; r++)
                 falls = GhostPlaybackLogic.HasPredictedDataPast(riders[r], spanEndUT + LoopTiming.BoundaryEpsilon);
             bool station = trip != null && trip.StartFocus.IsSet;
@@ -1038,7 +867,7 @@ namespace Parsek
                 Members = members,
                 LoopRiders = riders,
                 MemberIndices = memberIndices,
-                BranchPoints = tree.BranchPoints,
+                BranchPoints = request.Tree.BranchPoints,
                 ReferenceBodyOf = b => bodyInfo.ReferenceBodyName(b),
             };
             plan.DepartureTurnDecline = Parsek.Reaim.OrbitDepartureTurn.DecideEligibility(inputs, out detail);

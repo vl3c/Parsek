@@ -1,0 +1,67 @@
+using System.Collections.Generic;
+
+namespace Parsek
+{
+    /// <summary>
+    /// Everything the choice of a mission's launches reads. The loop-unit build makes it once, and
+    /// every method of <see cref="MissionLoopUnitBuilder.LaunchMethods"/> gets it by <c>in</c>, so none
+    /// can change it for the next one. Whatever is added here has to be in
+    /// <see cref="MissionLoopUnitBuilder.BuildSignature"/>, or a cached unit keeps an old launch.
+    /// </summary>
+    internal struct LaunchPlanRequest
+    {
+        public Mission Mission;
+        public LaunchSettings Settings;
+        public RecordingTree Tree;
+        public MissionStructure Structure;
+        /// <summary>The trip whose stations time the launches; null when none does
+        /// (<see cref="TripTiming.Deciding"/>).</summary>
+        public MissionTrip Trip;
+
+        public IReadOnlyList<Recording> Committed;
+        /// <summary>The unit's members as committed-list indices, by start; the first is the
+        /// owner.</summary>
+        public List<int> MemberIndices;
+        public Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> MemberWindowByIndex;
+        /// <summary>Members with a predicted fall past the span's end.</summary>
+        public int FallMembers;
+
+        public double SpanStartUT;
+        public double SpanEndUT;
+        /// <summary>The docked time left out of the run, and how many of the cuts lie before the
+        /// flight.</summary>
+        public IReadOnlyList<GhostPlaybackLogic.LoopCut> DockedCuts;
+        public int LeadCuts;
+
+        /// <summary>The asked launch-to-launch period, never shorter than the span.</summary>
+        public double CadenceSeconds;
+        /// <summary>The same period as asked, for copies that overlap.</summary>
+        public double OverlapCadenceSeconds;
+        /// <summary>No launch before this: the later of the switch-on and the end of the flight
+        /// itself.</summary>
+        public double ReferenceUT;
+
+        public IBodyInfo Bodies;
+        public TransitedBodyRotationMode RotationMode;
+        public bool ForceFaithful;
+
+        /// <summary>What has to be back in place, with the station lock applied.</summary>
+        public ConstraintExtraction Extraction;
+        /// <summary>The same before the station lock, which the departure turn reads.</summary>
+        public ConstraintExtraction DepartureExtraction;
+        /// <summary>The one period that fits <see cref="Extraction"/>, or none.</summary>
+        public PeriodicitySolution Periods;
+
+        /// <summary>The live reading of the station the flight docks with.</summary>
+        public StationLockResult StationLock;
+        /// <summary>The live reading of the station the flight starts at;
+        /// <see cref="OriginRead"/> is false when it starts at none.</summary>
+        public StationLockResult OriginLock;
+        public bool OriginRead;
+
+        public double Span => SpanEndUT - SpanStartUT;
+        /// <summary>The trip names a station to be timed to.</summary>
+        public bool HasDestinationStation => Trip != null && Trip.DestinationFocus.IsSet;
+        public bool LeavesDockedTimeOut => DockedCuts != null && DockedCuts.Count > 0;
+    }
+}

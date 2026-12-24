@@ -9,10 +9,10 @@ namespace Parsek.Reaim
     //
     // CRITICAL (regression safety): this does NOT modify ExtractConstraints, Solve, or the Support
     // classification. A cross-parent mission MUST keep Support == UnsupportedCrossParent so that
-    // MissionLoopUnitBuilder leaves phaseLocked == false and runs the re-aim path
-    // (MissionLoopUnitBuilder.cs `if (!phaseLocked)`). Flipping Support to Supported would make
+    // LaunchPlanner's whole periods refuse it and the between-planets row, the re-aim path, times it.
+    // Flipping Support to Supported would make
     // MissionPeriodicity.Solve return ShouldPhaseLock == true (it does for ANY Supported config) and
-    // the builder would phase-lock the mission via the periodicity path, SKIPPING the re-aim transfer
+    // the whole periods would take the mission first, SKIPPING the re-aim transfer
     // rendering entirely. So this is a pure, additive DOWNSTREAM selector over the already-computed
     // constraint list; nothing upstream changes.
     //
