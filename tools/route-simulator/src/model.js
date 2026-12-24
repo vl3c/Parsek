@@ -183,7 +183,7 @@ function sameExact(c, due, ph) {
 // laps that fill a wait: w = d + j*T seconds, laps between lo and hi seconds long
 function fit(T, lo, hi, d) {
   d = mod(d, T);
-  if (d < 1 || T - d < 1) return { w: 0, n: 0, Tp: 0 };
+  if (d < 0.1 || T - d < 0.1) return { w: 0, n: 0, Tp: 0 };
   for (let j = 0; j < 4000; j++) {
     const w = d + j * T,
       n = Math.max(1, Math.ceil(w / hi - 1e-9));
@@ -436,10 +436,9 @@ function cheapest(c, W) {
 // Laps beside a station that turns with w (radians a second), until the angle `a` is gone: T, lo and hi are the lap of the station
 // and the shortest and longest lap of the ship.
 const NO = { w: 0, n: 0, Tp: 0 };
-// The side of a body on which the ship leaves it, or comes to it, turns with that body on its way round: the body whose place
-// counts at an end is the moon or planet itself, or, for a ship that starts at the planet of a moon, that moon. The two ends of a trip between
-// stations: before(G) and after(E) are the laps from the start until the path begins at G, and from its end E until the dock.
-// ph: when B stands where the path of window 0 needs it. On its way round the Sun a station is one of the two bodies itself.
+// The two ends of a trip between stations. before(G): the laps from the start until the path begins at G. after(E): the laps from
+// its end until the dock. The side on which the ship leaves a body turns with the way of that body (for a planet and its own moon:
+// with the moon). ph: when B stands where the path of window 0 needs it. On its way round the Sun a station needs no laps.
 function stations(c, ph) {
   const lap = (b, T, la, s, t0) => {
     if (c.turn && b == c.anc) return () => NO;
@@ -458,7 +457,7 @@ function crossGen(c, due, x) {
     const [m, E, G] = q,
       a = x.before(G),
       L = G - x.up - a.w;
-    if (L >= due - 1) return flown(L, G, E, a, x.after(E), x.dn, m);
+    if (L >= due - 0.5) return flown(L, G, E, a, x.after(E), x.dn, m);
   }
   return null;
 }

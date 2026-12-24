@@ -145,8 +145,6 @@ function build(stops, back, wl = waits(stops), at = null) {
   for (const k in ob) ang(ob[k], 0);
   const cr = legs.findIndex((l) => l.kind == "cross");
   const R = { P, legs, ob: Object.values(ob), ang, cr, end0: legs[legs.length - 1].e0 };
-  // the first trip that has to wait for a launch window: a turned one, or one up to Minmus, has none
-  R.wi = legs.findIndex((l) => l.kind == "cross" && !turns(l) && !tilts(l));
   // the same stations, met by a flight that goes up at once
   if (wl) R.best = build(stops, back, 0, Object.fromEntries(R.ob.map((o) => [o.key, o.th])));
   return R;
@@ -292,7 +290,7 @@ function ownTrip(l, due, D) {
         // best looks at most two spans further: too early for this ship
         if (Math.abs(g - E + c.tau) > 0.3 * c.tau || g + 2 * span(w) < a - 1) continue;
         const [G, x] = best((t) => costOf(c, moon(E) - g1(t), E - t), g, span(w));
-        if (G >= a - 1 && x <= c.max) return { L: D ? due : G - X.up, G, E, x };
+        if (G >= a - 0.5 && x <= c.max) return { L: D ? due : G - X.up, G, E, x };
       }
       return null;
     },
@@ -377,7 +375,7 @@ function moonsMoon(l, due, D, A) {
       s = rec ? NO : before(l, G),
       L = G - X.up - s.w,
       E = G + c.tau;
-    if (L < due - 1) continue;
+    if (L < due - 0.5) continue;
     if (rec) {
       // the first ship to come here puts the station where it needs it; else it waits for it
       if (Y.o.th == null) Y.o.th = moon(G) + Math.PI + Y.sd - Y.o.w * (E + Y.dn);
@@ -538,7 +536,7 @@ function byTour(l, due) {
     const t = w.t,
       a = before(l, t[0]),
       L = t[0] - X.up - a.w;
-    if (L < due - 1) continue;
+    if (L < due - 0.5) continue;
     const m = l.v.map((v, k) => arcOf(v.c, t[k], t[k + 1])),
       o = l.v.map((v, k) => ({ ...flown(k ? t[k] : L, t[k], t[k + 1], k ? NO : a, NO, 0, 0), l: v, due, path: m[k].at }));
     W.fly.forEach((f, k) => {
@@ -653,8 +651,9 @@ function tryAt(c, k, g) {
   }
   return b;
 }
-// one leg flown from `due` on
-function fly(l, due) {
+// One leg flown from `due` on. circle: between two stations round one body the ship may leave as soon as it can and circle; or it may only wait
+// docked and turn the whole path. Without it: as today's game does (today.js), which cannot turn the path.
+function fly(l, due, circle) {
   let r;
   const D = on(l, "dep"),
     A = on(l, "arr");
@@ -668,13 +667,15 @@ function fly(l, due) {
       r = (D || A) && round(l, due);
       if (r) return { E: r.dock - l.Y.dn, ...r, l, due };
       r = pass();
-    } else if (D && (A || l.c.pl.length < 2)) r = sameGen(l.x, due - l.s0, l.e0 - l.s0);
-    else if (!D && !A) r = pass();
+    } else if ((!D && !A) || circle === false) r = pass();
+    else if (D && (A || l.c.pl.length < 2)) r = sameGen(l.x, due - l.s0, l.e0 - l.s0);
     else {
       // circles only beside the first station, or only beside the second one
       const pl = l.x.pl.map((p, i) => ((i ? A : D) ? p : { ...p, la: [1, 0] }));
       r = sameGen({ ...l.x, pl, lim: pl[D ? 0 : 1].la }, due - l.s0, l.e0 - l.s0);
     }
+    // the path turned to where the first station is when the second one is right: whichever docks first
+    if (circle && (!r || pass().dock < r.dock + 1)) r = pass();
     if (!r) return null;
     r = { nb: 0, ...r, L: r.L + l.s0, dock: r.dock + l.s0 };
     r.G = r.L + l.X.up + r.n * r.Tp;
@@ -692,33 +693,52 @@ function fly(l, due) {
 const corner = (l, r) => 360 * near(((r.dock - l.e0) * l.Y.o.w) / TAU - (r.E - l.E0) / O[l.Y.b].T, 1);
 const tag = (r, need) => r && (need ? { ...r, need } : r);
 
-function runNew(R, due, minG = -1) {
-  const go = (d) => {
-    let t = d,
-      o = [];
-    for (const l of R.legs) {
-      const r = fly(l, l.i == R.wi ? Math.max(t, minG) : t);
-      if (!r) return null;
-      o = o.concat(r);
-      t = o[o.length - 1].dock + (l.Y.stay || 0);
-    }
-    return o;
-  };
-  let o = go(due);
-  if (!o) return null;
-  if (R.wi > 0) {
-    // the legs before this one are one flight each, so its place in the list is its number
-    const w = o[R.wi].L - (o[R.wi - 1].dock + R.legs[R.wi].X.stay);
-    if (w > 3600)
-      for (const f of [0.995, 0.98, 0.95, 0.9, 0.8, 0.6, 0.3]) {
-        const q = go(due + f * w);
-        if (q && q[R.wi].G <= o[R.wi].G + 1) {
-          o = q;
-          break;
-        }
-      }
+// ---- one ship from start to end, not before `due`. Every trip takes the launch that arrives first. Then, from the last trip back to the
+// first one, each leaves as late as it can for the next one to stay the same: nobody waits docked or on the ground for nothing.
+const stay = (s) => s.stay || 0;
+function runNew(R, due) {
+  const t = [due],
+    f = [];
+  for (const l of R.legs) {
+    const q = sailing(l, t[l.i]);
+    if (!q) return null;
+    f.push(q);
+    t.push(q.dock + stay(l.Y));
   }
-  return pack(R, o);
+  for (let i = f.length - 1, by = f[i].dock; i >= 0; i--) {
+    const l = R.legs[i];
+    f[i] = latest(l, t[i], by, false) || latest(l, t[i], by, true) || f[i];
+    by = f[i].L - stay(l.X);
+  }
+  return pack(R, f.flatMap((q) => q.o));
+}
+// one trip as a whole, also when it is flown in parts
+function sailing(l, due, circle = true) {
+  const r = fly(l, due, circle),
+    o = r && [].concat(r);
+  return o && { o, L: o[0].L, dock: o[o.length - 1].dock };
+}
+// The last flight of a trip that is there by `by`, or null when the first one from `from` on is not. A later start arrives later, so
+// halving the time between the two finds it; only within a lap or so it may arrive sooner, so a few later moments are tried as well.
+// Without circling first: where there is time enough, no fuel is spent on it.
+function latest(l, from, by, circle) {
+  let z = null;
+  const go = (d) => {
+    const q = sailing(l, d, circle);
+    if (!q || q.dock > by + 0.5) return false;
+    z = { ...q, L: Math.max(q.L, d) };
+    return true;
+  };
+  if (!go(from)) return null;
+  for (let s = 1; z.L + s < by; s *= 3)
+    if (go(z.L + s)) {
+      for (let hi = by; hi - z.L > 0.5; ) {
+        const m = (z.L + hi) / 2;
+        if (!go(m)) hi = m;
+      }
+      s = 1 / 3;
+    }
+  return { ...z, L: z.o[0].L };
 }
 function pack(R, o) {
   return { o, L: o[0].L, end: o[o.length - 1].dock, ph: phases(R, o) };
@@ -751,27 +771,33 @@ function phases(R, o) {
   });
   return p;
 }
+// the ship after r for a route that launches at every window: the first one that is not there together with r. Ships that leave a
+// little after r wait for the same window on the way.
+function following(R, r) {
+  const go = (s) => runNew(R, r.L + s),
+    other = (q) => !q || Math.abs(q.end - r.end) > 60;
+  let lo = 1,
+    q = go(lo);
+  if (other(q)) return q;
+  let hi = 60;
+  while (!other((q = go(hi)))) [lo, hi] = [hi, 2 * hi];
+  while (hi - lo > 1) {
+    const m = (lo + hi) / 2,
+      z = go(m);
+    if (other(z)) [hi, q] = [m, z];
+    else lo = m;
+  }
+  return q;
+}
 function runsNew(R0, N = 12) {
   const o = [],
-    R = R0.best || R0;
-  let d = R0.end0,
-    g = -1;
-  for (let i = 0; i < 40 * N && o.length < N; i++) {
-    const r = runNew(R, d, g);
-    if (!r) break;
-    // a ship that leaves later and still comes home with the one before, because both wait for the same later window, replaces it
+    R = R0.best || R0,
+    // a flight between two planets, or two moons, that takes longer than the time between two launch windows: a ship for each of them
+    windows = R.legs.some((l) => l.kind == "cross" && l.c.turn);
+  for (let r = runNew(R, R0.end0); r && o.length < N; r = windows ? following(R, r) : runNew(R, r.end)) {
+    // a ship that leaves later and is there sooner than the one before replaces it
     while (o.length && r.end < o[o.length - 1].end + 60) o.pop();
     o.push(r);
-    d = r.end;
-    g = -1;
-    if (R.wi >= 0 && r.end - r.L > R.legs[R.wi].c.P) {
-      // a ship that waits long for a later window: the ones that leave a little after it wait for the same window, so go on near
-      // the last of them
-      const w = r.ph.reduce((a, p) => (p.k == "wait" && p.i > R.wi ? Math.max(a, p.b - p.a) : a), 0);
-      d = r.L + 1 + (w > 3 * R.legs[R.wi].c.P ? 0.8 * w : 0);
-      // past the 1 s that crossGen allows, or the same launch window comes back
-      g = r.o[R.wi].G + 60;
-    }
   }
   R0.over = o.some((r, i) => i && r.L < o[i - 1].end - 1);
   return o;

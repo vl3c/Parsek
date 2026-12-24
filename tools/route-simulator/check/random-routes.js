@@ -90,6 +90,13 @@ for (let q = 0; q < +(process.argv[2] || 0); q++) {
       // two ships that come home together: no launch of its own for the second
       if (i && r.end - A[i - 1].end < 60) err("together", name, i);
       if (i && !R.over && r.L < A[i - 1].end - 1) err("overlap", name, i);
+      // the latest start: a ship that leaves a little or much later is there later, or needs more fuel. (The page finds
+      // the last start to within one lap of the first stop.)
+      const x = (q) => q.o.reduce((a, z) => a + z.x, 0);
+      for (const s of [30, 600, 7200, 5 * KD]) {
+        const q = r.L + s < r.end && runNew(R.best || R, r.L + s);
+        if (q && q.end < r.end + 0.5 && x(q) < x(r) + 0.01 && q.L > r.L + r.o[0].l.Y.o.T) err("starts too early", name, s);
+      }
       let pd = -1;
       r.o.forEach((z) => {
         nl++;
