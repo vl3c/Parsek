@@ -121,6 +121,14 @@ function planetTrip(R) {
     lands: !!k2 && !oldTurnsIn(F) && !locked(k2) && R.P.every((p) => !up(p.b).includes(k2) || (p.g && p.b == k2)),
   };
 }
+// a moon of a moon: the inner one exactly in place, then whole laps of it until the outer one is within half a lap of it
+const oldMoons = (shift, C2) => {
+  const T = O[C2[0].m].T,
+    To = C2[1] && O[C2[1].m].T,
+    h = mod(-shift, T);
+  for (let n = 0; To && n < 64; n++) if (Math.abs(near(shift + h + n * T, To)) <= T / 2) return h + n * T;
+  return h;
+};
 const oldHold = (shift, T, Tb) => mod(-shift + (Tb ? (T * shift) / Tb : 0), T);
 // Between two stations round one body today's game circles as the ideal view does, and circles again on the leg to a
 // third station. Every place after those two is flown as recorded.
@@ -245,7 +253,7 @@ function runsOld(R, N = 12) {
         L = at;
         out = W - L;
         // aimed at the planet, then a wait at its edge: for its moon, else for the place on or round it
-        hold = c.m2 ? mod(-W, O[c.m2].T) : c.k2 && !(Y.g && locked(Y.b)) && !oldTurnsIn(F) ? oldHold(W, Y.o.T, Y.g && O[c.k2].T) : 0;
+        hold = c.m2 ? oldMoons(W, c.C2) : c.k2 && !(Y.g && locked(Y.b)) && !oldTurnsIn(F) ? oldHold(W, Y.o.T, Y.g && O[c.k2].T) : 0;
       } else {
         // the moon back at its recorded place; between two moons both of them
         const ms = [c.k1, c.k2].filter(Boolean),
