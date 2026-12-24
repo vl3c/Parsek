@@ -8,7 +8,7 @@ Usage:  python scripts/collect-logs.py [label] [--save NAME] [--skip-validation]
 Output: logs/YYYY-MM-DD_HHMM[_label]/
 
 KSP directory resolution (first match wins):
-  1. --ksp-dir argument
+  1. --ksp-dir argument, used as it is (an error when the folder is absent)
   2. KSPDIR environment variable
   3. <repo>/Kerbal Space Program/
   4. <repo>/../Kerbal Space Program/
@@ -31,11 +31,17 @@ ACTIVE_SAVE_RE = re.compile(r"Game State Saved to saves/([^/]+)/")
 
 
 def find_ksp_dir(explicit=None):
-    """Resolve KSP installation directory."""
-    candidates = []
+    """Resolve the KSP directory to collect from, or None.
 
+    An explicit folder is never second-guessed: the harness passes a private copy
+    of a run's logs and save, which holds no Assembly-CSharp.dll, and falling back
+    to another install would collect a different game's files.
+    """
     if explicit:
-        candidates.append(Path(explicit))
+        path = Path(explicit)
+        return path if path.is_dir() else None
+
+    candidates = []
 
     env = os.environ.get("KSPDIR") or os.environ.get("KSPDir")
     if env:
@@ -404,6 +410,9 @@ def main():
 
     # Resolve KSP directory
     ksp_dir = find_ksp_dir(args.ksp_dir)
+    if ksp_dir is None and args.ksp_dir:
+        print(f"ERROR: --ksp-dir is not a directory: {args.ksp_dir}", file=sys.stderr)
+        sys.exit(1)
     if ksp_dir is None or not ksp_dir.is_dir():
         print("ERROR: KSP directory not found.", file=sys.stderr)
         print("Set KSPDIR env var or pass --ksp-dir.", file=sys.stderr)

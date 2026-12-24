@@ -139,6 +139,10 @@ namespace Parsek.Tests
                 ChildRecordingIds = new List<string> { "a", "o" },
             });
             tree.BranchPoints.Add(D.Dock("bp1", "a", "b", D.DockUT, D.StationPid));
+            // As recorded: the trip reader follows these, and cannot tell a depot the flight started
+            // docked to from an own ship, so the route's own stations time it.
+            s.ChildBranchPointId = a.ParentBranchPointId = o.ParentBranchPointId = "u1";
+            a.ChildBranchPointId = b.ParentBranchPointId = "bp1";
             return new OriginFixture
             {
                 Tree = tree,
@@ -157,13 +161,12 @@ namespace Parsek.Tests
             return route;
         }
 
-        // The route's backing mission as BuildMission makes it, over the fixture's tree.
+        // The route's backing mission over the fixture's tree. The destination is left out: the
+        // route's stop has no dock of the tree's, so the lock reads the one dock drawn.
         private static Mission OriginBackingMission(Route route)
         {
             Mission m = LoopMission(RouteBackingMission.MissionIdFor(route));
-            m.RouteOriginStationPid = route.Origin.VesselPersistentId;
-            m.RouteOriginStationGuid = route.Origin.LaunchGuid;
-            m.RouteOriginUndockUT = route.RecordedOriginUndockUT;
+            m.KnownTrip = RouteBackingMission.KnownTripFor(route, true, default, null);
             return m;
         }
 
@@ -185,10 +188,10 @@ namespace Parsek.Tests
             Route route = OriginRoute();
             Assert.True(RouteBackingMission.HasOrbitalOriginStation(route));
             Mission m = RouteBackingMission.BuildMission(route, 1000.0);
-            Assert.Equal(OriginPid, m.RouteOriginStationPid);
-            Assert.Equal(OriginGuid, m.RouteOriginStationGuid);
-            Assert.Equal(OriginUndockUT, m.RouteOriginUndockUT);
-            Assert.True(StationOriginLock.HasOriginStation(m));
+            StationLockFocus start = m.KnownTrip.StartFocus;
+            Assert.Equal(OriginPid, start.StationPid);
+            Assert.Equal(OriginGuid, start.StationGuid);
+            Assert.Equal(OriginUndockUT, start.DockUT);
 
             Route ksc = OriginRoute(); ksc.IsKscOrigin = true;
             Route harvest = OriginRoute(); harvest.IsHarvestOrigin = true;
@@ -198,15 +201,12 @@ namespace Parsek.Tests
             foreach (Route r in new[] { ksc, harvest, surface, launchRooted, noPid })
             {
                 Assert.False(RouteBackingMission.HasOrbitalOriginStation(r));
-                Mission bm = RouteBackingMission.BuildMission(r, 1000.0);
-                Assert.Equal(0u, bm.RouteOriginStationPid);
-                Assert.False(StationOriginLock.HasOriginStation(bm));
+                Assert.False(RouteBackingMission.BuildMission(r, 1000.0).KnownTrip?.StartFocus.IsSet ?? false);
             }
             // A player mission never reads an origin station, whatever it carries.
             Mission player = LoopMission("m1");
-            player.RouteOriginStationPid = OriginPid;
-            player.RouteOriginUndockUT = OriginUndockUT;
-            Assert.False(StationOriginLock.HasOriginStation(player));
+            player.KnownTrip = m.KnownTrip;
+            Assert.Null(TripTiming.Deciding(player, m.KnownTrip));
         }
 
         // --- The hold ---
@@ -369,7 +369,7 @@ namespace Parsek.Tests
             Assert.Contains("SO:" + OriginPid + "=Moved", moved);
 
             var plain = new List<Mission> { LoopMission(RouteBackingMission.MissionIdFor(StationRoute())) };
-            Assert.DoesNotContain("SO:", MissionLoopUnitBuilder.BuildSignature(
+            Assert.Contains("SO:-@", MissionLoopUnitBuilder.BuildSignature(
                 plain, new[] { f.Tree }, f.Committed, 30.0, f.Source));
         }
 
@@ -387,17 +387,17 @@ namespace Parsek.Tests
 
             Route route = OriginRoute();
             Mission m = OriginBackingMission(route);
-            StationLockResult read = StationOriginLock.Read(m, f.Tree, f.Source);
+            StationLockResult read = StationOriginLock.Read(m.KnownTrip, f.Tree, f.Source);
             Assert.Equal(StationLockState.NotMatched, read.State);
             Assert.Equal(StationMeetingOrigin.OriginUndock, read.Candidate.Origin);
             Assert.Equal("u1", read.Candidate.BranchPointId);
             Assert.True(read.HaveMeeting);
             Assert.Equal(OriginName, read.StationName);
 
-            Assert.Equal(StationLockState.NotEvaluated, StationOriginLock.Read(m, f.Tree, null).State);
+            Assert.Equal(StationLockState.NotEvaluated, StationOriginLock.Read(m.KnownTrip, f.Tree, null).State);
 
-            m.RouteOriginUndockUT = OriginUndockUT + 5.0;
-            StationLockResult none = StationOriginLock.Read(m, f.Tree, f.Source);
+            m.KnownTrip.StartUndockUT = OriginUndockUT + 5.0;
+            StationLockResult none = StationOriginLock.Read(m.KnownTrip, f.Tree, f.Source);
             Assert.Equal(StationLockState.NoMeetingPoint, none.State);
             Assert.False(none.LiveRead);
             StationLoopCancel.ObserveRouteBackingOrigin(m, none, f.Committed);

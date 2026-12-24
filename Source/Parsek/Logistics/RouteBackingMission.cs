@@ -1889,27 +1889,10 @@ namespace Parsek.Logistics
                 }
             }
 
-            // A route that starts docked at an orbital station (a Stop start or a mid-tree docked
-            // origin): the loop-unit build reads that station against the orbit it was on at the
-            // recorded undock (StationOriginLock), and the route holds while it is off it.
+            // The stations themselves are the trip's, which the loop-unit build reads from the
+            // recording (TripTiming); the route knows them too, from its cargo (KnownTripFor below).
             bool originStation = HasOrbitalOriginStation(route);
-            if (originStation)
-            {
-                mission.RouteOriginStationPid = route.Origin.VesselPersistentId;
-                mission.RouteOriginStationGuid = route.Origin.LaunchGuid;
-                mission.RouteOriginUndockUT = route.RecordedOriginUndockUT;
-            }
-
-            // A route that ends at an orbital station (todo ROUTES-FINISH-1-0-6 C3): the loop-unit
-            // build counts only that station as the mission's rendezvous and locks the timing to
-            // it, so the route is timed to its destination and holds while it is moved.
             RouteDestinationStation destination = ResolveDestinationStation(route);
-            if (destination.Found)
-            {
-                mission.RouteDestinationStationPid = destination.StationPid;
-                mission.RouteDestinationStationGuid = destination.StationGuid;
-                mission.RouteDestinationDockUT = destination.DockUT;
-            }
 
             // A route between two orbiting stations runs the station ladder (lock plan 4.6): its
             // chain starts at the route's base, or at one derived from its cursors on the first
@@ -1917,7 +1900,6 @@ namespace Parsek.Logistics
             if (originStation && destination.Found)
             {
                 CopyLadderChain(route, mission, currentUT);
-                mission.RouteReturnDockUT = ResolveReturnDockUT(route, destination.StopIndex);
             }
             else if (destination.Found && StationLadder.GroundLaunchesTurn && route.Stops.Count == 1
                 && (route.IsKscOrigin || route.Origin.IsSurface))
@@ -1933,6 +1915,7 @@ namespace Parsek.Logistics
             mission.DockedStayCuts = stayCuts;
             mission.DockedStayLeadCuts = stayCuts != null ? route.StayCutPlan.LeadCuts : 0;
             HandOverWaits(route.StayCutPlan, destination.StationPid, mission);
+            mission.KnownTrip = KnownTripFor(route, originStation, destination, route.StayCutPlan?.NextStation);
 
             mission.LoopPlayback = true;
             // A cut run whose cuts are gone (the source changed) plays the recorded run again; it
@@ -1960,7 +1943,7 @@ namespace Parsek.Logistics
                 $"destinationStation={(destination.Found ? destination.StationPid.ToString(ic) : "none")} " +
                 (destination.Found
                     ? $"destinationStop={destination.StopIndex.ToString(ic)} dockUT={destination.DockUT.ToString("R", ic)} " +
-                      $"returnDockUT={mission.RouteReturnDockUT.ToString("R", ic)} "
+                      $"returnDockUT={mission.KnownTrip.ReturnDockUT.ToString("R", ic)} "
                     : "") +
                 $"loopInterval={mission.LoopIntervalSeconds.ToString("R", ic)} " +
                 $"stayCuts={(stayCuts?.Count ?? 0).ToString(ic)} " +
@@ -2097,23 +2080,42 @@ namespace Parsek.Logistics
         }
 
         /// <summary>
-        /// The recorded dock at which <paramref name="route"/> comes back to its start station
-        /// after the destination stop (a round trip A to B to A, lock plan 5.4): the first later
-        /// stop that is the start station and has a recorded dock UT, NaN when none is. Pure apart
-        /// from the link rows <see cref="VesselLaunchIdentity"/> reads.
+        /// The trip as <paramref name="route"/> knows it from its cargo: its start station when that
+        /// is in orbit (<see cref="HasOrbitalOriginStation"/>), the stops from the destination on, and
+        /// the station the run flies on to (<paramref name="next"/>, null for none), which need not be
+        /// one of the route's stops. Null when the route meets no orbital station. The loop-unit
+        /// build falls back to it (<see cref="TripTiming.Deciding"/>). Pure apart from the link rows
+        /// <see cref="VesselLaunchIdentity"/> reads.
         /// </summary>
-        internal static double ResolveReturnDockUT(Route route, int destinationStopIndex)
+        internal static MissionTrip KnownTripFor(
+            Route route, bool originStation, in RouteDestinationStation destination, RouteDockedNext next)
         {
-            if (route?.Stops == null || destinationStopIndex < 0)
-                return double.NaN;
-            for (int i = destinationStopIndex + 1; i < route.Stops.Count; i++)
+            if (!originStation && !destination.Found)
+                return null;
+            var trip = new MissionTrip();
+            if (originStation)
+            {
+                trip.Start = MissionTripStart.Station;
+                trip.StartStationPid = route.Origin.VesselPersistentId;
+                trip.StartStationGuid = route.Origin.LaunchGuid;
+                trip.StartStation = new MissionTripStation(trip.StartStationPid, trip.StartStationGuid);
+                trip.StartUndockUT = route.RecordedOriginUndockUT;
+            }
+            if (!destination.Found)
+                return trip;
+            trip.AddStop(destination.StationPid, destination.StationGuid, destination.DockUT, onGround: false);
+            for (int i = destination.StopIndex + 1; i < route.Stops.Count; i++)
             {
                 RouteStop stop = route.Stops[i];
-                if (stop != null && !stop.Endpoint.IsSurface && IsFiniteDockUT(stop.RecordedDockUT)
-                    && IsStartStation(route, stop.Endpoint))
-                    return stop.RecordedDockUT;
+                if (stop == null || stop.Endpoint.VesselPersistentId == 0 || !IsFiniteDockUT(stop.RecordedDockUT)
+                    || (next != null && Math.Abs(stop.RecordedDockUT - next.DockUT) <= StopDockMatchToleranceSeconds))
+                    continue;
+                trip.AddStop(stop.Endpoint.VesselPersistentId, stop.Endpoint.LaunchGuid, stop.RecordedDockUT,
+                    stop.Endpoint.IsSurface);
             }
-            return double.NaN;
+            if (next != null)
+                trip.AddStop(next.StationPid, next.StationGuid, next.DockUT, onGround: false); // the run's last dock
+            return trip;
         }
 
         private static bool IsFiniteDockUT(double ut)
@@ -2965,8 +2967,9 @@ namespace Parsek.Logistics
         /// <summary>
         /// Hands a run back to the start station, or on to one other station, to the ladder, which
         /// times each launch's waits (no fixed cut): the docked wait at the destination and, for a
-        /// run on, the station it flies to. A stay there with no whole recorded lap can still wait,
-        /// the clock holding while the docked pair goes round; a way back flies one as recorded.
+        /// run on, the dock at the next station, which every launch waits there for. A stay there with no
+        /// whole recorded lap can still wait, the clock holding while the docked pair goes round; a
+        /// way back flies one as recorded.
         /// Changes nothing for every other plan. Pure.
         /// </summary>
         internal static void HandOverWaits(RouteStayCutPlan plan, uint destinationPid, Mission mission)
@@ -2984,13 +2987,7 @@ namespace Parsek.Logistics
                     LapSeconds = wait.OnRailsLapSeconds,
                     HoldUT = plan.ReturnsToStart || wait.WholeLaps > 0 ? 0.0 : wait.OnRailsHoldUT,
                 };
-            if (!plan.ReturnsToStart)
-                mission.RouteNextStation = new StationLockFocus
-                {
-                    StationPid = plan.NextStation.StationPid,
-                    StationGuid = plan.NextStation.StationGuid,
-                    DockUT = plan.NextStation.DockUT,
-                };
+            mission.RouteNextDockUT = plan.ReturnsToStart ? double.NaN : plan.NextStation.DockUT;
         }
 
         /// <summary>

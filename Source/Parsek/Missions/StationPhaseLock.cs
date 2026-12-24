@@ -95,7 +95,8 @@ namespace Parsek
     /// locked to and the recorded dock with it that is the meeting. With a focus the extraction
     /// counts only that station as the mission's rendezvous and the station lock picks that dock
     /// by its UT, in or out of the tree; <see cref="None"/> keeps today's rules for every other
-    /// mission (<see cref="StationPhaseLock.RouteFocusFor"/>). Pure value.
+    /// mission. A trip hands out its stations in this shape
+    /// (<see cref="MissionTrip.DestinationFocus"/>). Pure value.
     /// </summary>
     internal struct StationLockFocus
     {
@@ -120,24 +121,6 @@ namespace Parsek
     internal static class StationPhaseLock
     {
         internal const string Tag = "MissionPeriodicity";
-
-        /// <summary>The route destination focus a mission names
-        /// (<see cref="Mission.RouteDestinationStationPid"/>, set by the route's
-        /// <c>BuildMission</c>): set only for a route's backing mission with a station and a
-        /// finite dock UT; <see cref="StationLockFocus.None"/> for every other mission. Pure.</summary>
-        internal static StationLockFocus RouteFocusFor(Mission mission)
-        {
-            if (mission == null || mission.RouteDestinationStationPid == 0
-                || !StationLoopCancel.IsRouteBackingMissionId(mission.Id))
-                return StationLockFocus.None;
-            var focus = new StationLockFocus
-            {
-                StationPid = mission.RouteDestinationStationPid,
-                StationGuid = mission.RouteDestinationStationGuid,
-                DockUT = mission.RouteDestinationDockUT,
-            };
-            return focus.IsSet ? focus : StationLockFocus.None;
-        }
 
         private const double LeadGapToleranceSeconds = 1.0;
 
@@ -606,6 +589,13 @@ namespace Parsek
                 Meeting = result.Meeting,
                 PidText = result.Candidate.StationPid.ToString(CultureInfo.InvariantCulture),
             };
+        }
+
+        /// <summary>Drops what is kept under a key, for a station the mission no longer reads.</summary>
+        internal static void Forget(string missionId)
+        {
+            if (!string.IsNullOrEmpty(missionId))
+                byMission.Remove(missionId);
         }
 
         /// <summary>

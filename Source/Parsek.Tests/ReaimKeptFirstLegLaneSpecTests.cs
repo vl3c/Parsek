@@ -53,12 +53,12 @@ namespace Parsek.Tests
             ParsekLog.ResetTestOverrides();
         }
 
-        private sealed class StockGeometry : SeamCrossingTracker.IGeometry
+        internal sealed class StockGeometry : SeamCrossingTracker.IGeometry
         {
             private readonly StockReaimBodies stock;
             internal StockGeometry(StockReaimBodies stock) { this.stock = stock; }
 
-            private Vector3d Place(OrbitSegment s, double ut, double liveUT)
+            internal Vector3d Place(OrbitSegment s, double ut, double liveUT)
             {
                 CelestialBody body = stock[s.bodyName];
                 Vector3d at = new Orbit(s.inclination, s.eccentricity, s.semiMajorAxis, s.longitudeOfAscendingNode,

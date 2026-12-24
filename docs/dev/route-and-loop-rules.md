@@ -117,6 +117,10 @@ change the position of the icon to the acceptable place at SOI entry instead of 
 position" (12-23 21:22). At Moho the jump is 13,600 to 19,300 km, the size of its space. It is not a wait, and it is
 only for a turned way in: a ship that leaves a planet still does not jump (12-22 18:03), except past a moon (section 12).
 
+**Today** (PR of 2026-12-24): built for landings on a planet, in loops and routes. The game also jumps where the path
+to the turned way in would leave the planets' plane steeply, so on the recorded Moho flight 12 of 21 windows jump and
+one of them has a corner below 90 degrees (69). Moons, tilted orbits before the landing and aiming at Duna are not built.
+
 So every window can be flown on its cheapest path. In the estimate above the ship comes from outside in 12 of the 23
 windows and jumps in 11. No fuel is spent to make a corner smaller or to avoid a jump. Decided, 12-23 21:20: the path
 changes there from the Sun's space to the planet's, "there's really no line which continues, so its easy to hide". The
@@ -222,7 +226,7 @@ For Minmus see `planet-to-tilted-moon`.
 
 | | As flown (loops) | Ideal (routes) |
 |---|---|---|
-| **Today** | A new path for every transfer window, at the true windows, so they do not drift. The ship leaves up to 6 hours early (from Kerbin) and waits at the edge of the launch planet's space, then waits at the target's edge for the landing place, the station or the moon. A landing with no room for that wait flies every 2nd to 4th window. The windows are still rounded to whole days of the launch planet, and drift, for a flight that starts from or docks at a station there, that passes or starts at a moon there but is aimed from the planet, that starts at a planet with a very long day (Moho), or that has no room in its window for the waits. One that already runs finishes the run under way as it started, then follows these rules. | Same. |
+| **Today** | A new path for every transfer window, at the true windows, so they do not drift. The ship leaves up to 6 hours early (from Kerbin) and waits at the edge of the launch planet's space, then waits at the target's edge for the landing place, the station or the moon. A landing on Moho, and one on a window where waiting costs more than 100 m/s, turns its recorded way in to its place and does not wait. A landing with no room for that wait flies every 2nd to 4th window. The windows are still rounded to whole days of the launch planet, and drift, for a flight that starts from or docks at a station there, that passes or starts at a moon there but is aimed from the planet, that starts at a planet with a very long day (Moho), or that has no room in its window for the waits. One that already runs finishes the run under way as it started, then follows these rules. | Same. |
 | **Decided** | Leaves with no jump (12-22 18:03). The wait is laps in an orbit that was flown, or a new path aimed for the ground. A direct landing that cannot be aimed turns its recorded way in (12-23 21:15). The edge is the last resort, when leaving for at most 6 hours (12-23 20:21 and 20:29, see "Where a wait goes"). A flight to a tilted planet may bend slightly on the way (12-22 18:04). Loops keep to the best windows (12-23 12:09), also those that already run (12-23 21:04). | A new path for every launch window, then circling at the target until the station or the landing place fits: confirmed on the simulator from the ground to a Duna station and a Duna base (examples 7 and 8, 12-23 20:17). The new path is not held to 2% (12-23 19:51). The circling at either end is (12-23 14:00). Exact windows, as loops have, for new routes and for those that already run (12-23 21:04). |
 
 ## 9. `station-to-planet`: from a station to another planet

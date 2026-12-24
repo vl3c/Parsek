@@ -84,11 +84,11 @@ is theirs.
 | 0 | PR 3584, ground launches of routes leave when the station passes over the launch site | route launches from the ground | MERGED 2026-12-23 |
 | 1a | `MissionTripReader` reads the trip; each loop-unit build writes it as a `Mission trip:` line and says whether it agrees with the route | nothing | MERGED 2026-12-23 (PR 3595) |
 | P | The departure turn of flights that start in an orbit, a two-lane fix of the path solver | no jump when such a loop leaves its planet | MERGED 2026-12-23 (PR 3593) |
-| 1b | The station fields of `Mission.Route*` are replaced by the trip | nothing | NEXT |
-| 2 | The planner and its table; loops get the line-up of two stations | loops leave the real station; the turned ground launch and the turned Mun path for loops too | open |
+| 1b | The station fields of `Mission.Route*` are replaced by the trip | nothing | BUILT 2026-12-24, no lane flown yet |
+| 2 | The planner and its table; loops get the line-up of two stations | loops leave the real station; the turned ground launch and the turned Mun path for loops too | NEXT |
 | 3 | True transfer windows for routes (`trueWindowsFromUT`), for every route from its next launch, and routes that start on a moon; loops switched on before 1.0.6 take the new timing too | routes stop drifting off the window | BUILT 2026-12-24, lanes owed; a route from a moon takes the loops' rule, which still refuses a stop at the end |
 | 4 | One result per launch between planets too; about 30 files read the two schedules | time between deliveries when a route is created | open |
-| 5 | The design rule in full (4.3) | no standing at the edge of a planet's space, except as the last resort; shorter waits | open |
+| 5 | The design rule in full (4.3) | no standing at the edge of a planet's space, except as the last resort; shorter waits | open; a landing on Moho or on a costly window turns its way in (part C, 2026-12-24) |
 | 6 | New arcs round the Sun between kept parts, for slingshot missions | slingshot missions loop and can be routes | open, the largest one |
 | 7 | Copies that overlap, moon tours (4.4) | far planets are served at every window | open |
 | 8 | Proving flights and documents (4.5) | - | runs beside the steps |
@@ -183,9 +183,10 @@ Stops in orbit of a looped mission stay as recorded apart from item 4 (row L5).
 
 - Step 6: slingshot missions (`FLYBY-SEAM-CENSUS-MISSES-JUMPS`), and steps 6 to 8 of
   `plan-reaim-two-arc-trips.md`: transfers of more than 1.5 turns, fast open paths round the Sun,
-  flights that start round the Sun. The last three each need a recording lane first: a slow Duna
-  trip of 1.6 turns, a fast Jool trip in 0.3 of the usual time, a ship on a Sun orbit that burns for
-  Dres. Until step 6 a loop that passes the Mun first waits beside Kerbin and jumps once.
+  flights that start round the Sun. The last three each need a recording lane first, authored
+  2026-12-24 and not flown yet: TOF-1 (Duna in 1.6 turns), TOF-2 (Jool on an open Sun path in 0.39 of
+  the usual time; 0.3 asks for more than the ship holds), SUN-1 (from a Sun orbit to Dres).
+  Until step 6 a loop that passes the Mun first waits beside Kerbin and jumps once.
   A station or ship in an orbit round the Sun, at either end of the trip, is timed like a planet, with a
   new path for every window (example 36). A slingshot past a moon, such as Tylo on arrival at Jool, needs
   that moon in place too, like a slingshot past a planet (example 38). A loop whose planets or moons
@@ -251,12 +252,28 @@ not be read. Nothing is saved.
   station is the next station, and a later dock at the start station is the return dock. These are
   the route's own rules.
 
-State: built, and read only by the `Mission trip:` log line. On all 21 committed flights a route can
-be made from, the trip names the same stations and times as the route, which knows them from its
-cargo, with the snapshots and without them.
+State: built. The stations of a trip time the launches of supply routes; a loop's are only written to
+the `Mission trip:` log line until step 2 widens `TripTiming.UsesTripStations`, the one gate.
 
-A trip with a `Problem` must not decide a launch: step 2 falls back to today's rules for it. The
-problems are an undock whose halves cannot be told apart (two stations in one stack, or a second
+- The build reads the trip once, near its top, and hands it to everything that needs a station: the
+  destination lock, the start station's reading, the return dock, the next station, the departure
+  turn and the log line.
+- A route also hands over the trip it knows from its cargo (`Mission.KnownTrip`, built by
+  `RouteBackingMission.KnownTripFor`). It is used when no trip was read, when the read one has a
+  problem, and when the read one leaves its start station or first docks at its destination at another
+  time than the route knows, or does not have the dock at the station the route flies on to
+  (`MissionTrip.OtherVisitThan`; the log line says `route=used: ...`). So a
+  route stays timed to the station it delivers to. Any other difference (a return dock, a later
+  station) leaves the read trip in charge, and the log line says `route=differs: ...`. Both at Info.
+- The route's trip does give one thing to the read one: the pid and guid of a station at the same
+  undock or dock (`MissionTrip.WithIdentitiesOf`). The reader names a station as it was first met; when
+  an undock gave it a new identity only the route's still finds the live vessel.
+- On all 21 committed flights a route can be made from, and for every trim of them, the read trip
+  gives the same loop unit and station readings as the known one, with the snapshots and without.
+- The build signature holds the known trip and the version of the identity link rows. It does not hold
+  whether a snapshot is loaded.
+
+A trip with a `Problem` does not decide a launch. The problems are an undock whose halves cannot be told apart (two stations in one stack, or a second
 craft leaving with no snapshots), an undock with no recorded dock in a flight not known to begin on
 the ground, a start in a stack with several stations, a dock that names no vessel, a dock with the
 mission's own debris, a vessel recorded twice at once that held different things (a flight and the
@@ -268,6 +285,9 @@ Known limits:
   dock with it does not start at the station: the undock is an undock of an own ship when the flight
   began on the ground, and a problem otherwise.
 - A stop without a Dock branch point (an old recording, or a claw) is no stop.
+- The trip stops at every station the ship docks with, a route's only where cargo moved. A route
+  flight that first visits a third station without cargo keeps the route's own stations, so that first
+  visit is not timed.
 - A dock between two ships the mission itself launched is no stop, also when the player thinks of
   one of them as a station.
 

@@ -1207,19 +1207,17 @@ namespace Parsek.Tests.Logistics
         {
             Route abc = DestinationRoute(StationStop(200u, 300.0, "bbbb"), StationStop(300u, 600.0, "cccc"));
             Mission m = RouteBackingMission.BuildMission(abc, 1000.0);
-            Assert.Equal(200u, m.RouteDestinationStationPid);
-            Assert.Equal("bbbb", m.RouteDestinationStationGuid);
-            Assert.Equal(300.0, m.RouteDestinationDockUT);
-            Assert.True(StationPhaseLock.RouteFocusFor(m).IsSet);
+            StationLockFocus destination = m.KnownTrip.DestinationFocus;
+            Assert.Equal(200u, destination.StationPid);
+            Assert.Equal("bbbb", destination.StationGuid);
+            Assert.Equal(300.0, destination.DockUT);
             Assert.Contains(logLines, l => l.Contains("BuildMission: id=route-dest-backing")
                 && l.Contains("destinationStation=200 destinationStop=0 dockUT=300 "));
 
             Route surface = DestinationRoute(StationStop(300u, 600.0, surface: true));
             surface.Id = "route-surf";
             Mission ms = RouteBackingMission.BuildMission(surface, 1000.0);
-            Assert.Equal(0u, ms.RouteDestinationStationPid);
-            Assert.True(double.IsNaN(ms.RouteDestinationDockUT));
-            Assert.False(StationPhaseLock.RouteFocusFor(ms).IsSet);
+            Assert.False(MissionTripTestSupport.KnownDestination(ms).IsSet);
             Assert.Contains(logLines, l => l.Contains("BuildMission: id=route-surf-backing")
                 && l.Contains("destinationStation=none "));
         }

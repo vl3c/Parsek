@@ -3761,6 +3761,8 @@ function oldPlanet({ syn, span, due, first = due, day = 0, year = Infinity, turn
   while (W - early(W) < due - 1) W += P;
   return { L: W - early(W), W, exact };
 }
+// a landing on a planet that turns once in more than 24 hours (Moho): its recorded way in is turned to its place, with no wait
+const oldTurnsIn = ({ c, Y }) => c.anc == "Sun" && !c.m2 && Y.g && !locked(Y.b) && Y.o.T > 86400;
 // what oldPlanet needs to know of a route whose first trip to another body goes to another planet
 function planetTrip(R) {
   const l0 = R.legs[0],
@@ -3775,8 +3777,9 @@ function planetTrip(R) {
     day,
     year: k1 ? O[k1].T : Infinity,
     turn: F === l0 && l0.X.g && l0.X.b == k1 && day <= 1e5,
-    target: k2 ? rot(k2) : 0,
-    lands: !!k2 && !locked(k2) && R.P.every((p) => !up(p.b).includes(k2) || (p.g && p.b == k2)),
+    // no wait there, no room for one
+    target: k2 && !oldTurnsIn(F) ? rot(k2) : 0,
+    lands: !!k2 && !oldTurnsIn(F) && !locked(k2) && R.P.every((p) => !up(p.b).includes(k2) || (p.g && p.b == k2)),
   };
 }
 const oldHold = (shift, T, Tb) => mod(-shift + (Tb ? (T * shift) / Tb : 0), T);
@@ -3889,7 +3892,7 @@ function runsOld(R, N = 12) {
         L = at;
         out = W - L;
         // aimed at the planet, then a wait at its edge: for its moon, else for the place on or round it
-        hold = c.m2 ? mod(-W, O[c.m2].T) : c.k2 && !(Y.g && locked(Y.b)) ? oldHold(W, Y.o.T, Y.g && O[c.k2].T) : 0;
+        hold = c.m2 ? mod(-W, O[c.m2].T) : c.k2 && !(Y.g && locked(Y.b)) && !oldTurnsIn(F) ? oldHold(W, Y.o.T, Y.g && O[c.k2].T) : 0;
       } else {
         // the moon back at its recorded place; between two moons both of them
         const ms = [c.k1, c.k2].filter(Boolean),
@@ -4019,7 +4022,7 @@ function runsOld(R, N = 12) {
       const T = l.Y.o.T,
         e = near(r.dock - l.e0, T);
       r.off = (Math.abs(e) / T) * 360;
-      const aim = l === F && hold > 1 && !(l.c.m2 && !l.Y.g);
+      const aim = l === F && (hold > 1 || oldTurnsIn(F)) && !(l.c.m2 && !l.Y.g);
       r.miss = lost(l, F, sh)
         ? 1e9
         : l.kind == "hop" || aim
@@ -4150,6 +4153,7 @@ function today(R, l, i, text) {
   if (l.kind == "hop")
     return i || R.legs.every((z) => z.kind == "hop") ? text : "As recorded. The launch waits for a later trip.";
   if (F) {
+    if (l === F && oldTurnsIn(l)) text = text.replace(/ Waits far out .*$/, " Its recorded way in is turned to the landing place, with no wait.");
     if (l === F) {
       const p = l.c.turn && l.c.anc == "Sun" && l.c.k1 ? planetTrip(R) : null,
         days =
