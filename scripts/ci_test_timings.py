@@ -59,6 +59,15 @@ test fails the gate only when it is over the budget again. A test that did not
 pass or did not run in the second measurement still fails: nothing was shown
 for it. A test that is slow by itself is over both times.
 
+The second measurement also learns how fast the machine is, so that the same
+test does not pass on one runner and fail on the next: GitHub's hosted machines
+differ by almost half. It runs REFERENCE_TEST, a fixed amount of work, in the same
+process, and on a machine that needs longer for it than REFERENCE_SECONDS the
+budget of the second measurement grows by the same factor, at most
+MAX_MACHINE_FACTOR, so a test that is really slow fails on every machine. A
+fast machine does not lower the budget, and without a reference time the
+budget stays as it is.
+
 The work is split into pure functions (parse -> aggregate -> render, and
 parse_allowlist -> evaluate_budget -> apply_recheck -> render_budget) so each
 part is tested on its own.
@@ -76,6 +85,10 @@ THRESHOLDS = (10.0, 1.0, 0.1)
 DEFAULT_TOP = 25
 GROWTH_FACTOR = 1.5
 SHARD_WEIGHT_MIN = 0.5
+# Source/Parsek.Tests/TestSpeedReferenceTests.cs, and what it takes on a usual GitHub-hosted runner.
+REFERENCE_TEST = "Parsek.Tests.TestSpeedReferenceTests.AFixedAmountOfWork"
+REFERENCE_SECONDS = 1.6
+MAX_MACHINE_FACTOR = 1.5
 TRX_NS = "{http://microsoft.com/schemas/VisualStudio/TeamTest/2010}"
 
 
@@ -353,12 +366,29 @@ def method_filters(offenders):
     return args
 
 
+def reference_seconds(tests):
+    """The longest time of the passed reference test in `tests`, None without one."""
+    times = [t.seconds for t in tests
+             if budget_key(t.name) == REFERENCE_TEST and t.result.lower() in ("pass", "passed") and t.seconds > 0]
+    return max(times) if times else None
+
+
+def machine_factor(reference):
+    """How much slower than a usual runner the machine is, from 1 to
+    MAX_MACHINE_FACTOR; 1 without a reference time."""
+    if reference is None:
+        return 1.0
+    return min(MAX_MACHINE_FACTOR, max(1.0, reference / REFERENCE_SECONDS))
+
+
 def apply_recheck(result, rechecked):
-    """`result` with every offender that passed within the budget in the second
-    measurement moved to `cleared` [(name, first seconds, second seconds)]. An
+    """`result` with every offender that passed within the budget of this
+    machine (the budget times machine_factor) in the second measurement moved to `cleared` [(name, first seconds, second seconds)]. An
     offender that is over the budget again, did not pass, or is not in
     `rechecked` stays one; `again` holds its second time, None when it has
     none."""
+    reference = reference_seconds(rechecked)
+    limit = result["budget"] * machine_factor(reference)
     second = {}
     for test in rechecked:
         key = budget_key(test.name)
@@ -368,12 +398,13 @@ def apply_recheck(result, rechecked):
     offenders, cleared, again = [], [], {}
     for name, seconds in result["offenders"]:
         time, passed = second.get(name, (None, False))
-        if passed and time <= result["budget"]:
+        if passed and time <= limit:
             cleared.append((name, seconds, time))
         else:
             offenders.append((name, seconds))
             again[name] = time if passed else None
-    return dict(result, offenders=offenders, cleared=cleared, again=again)
+    return dict(result, offenders=offenders, cleared=cleared, again=again,
+                reference=reference, limit=limit)
 
 
 def run_recheck(script, offenders):
@@ -385,7 +416,7 @@ def run_recheck(script, offenders):
         print("Re-running %d tests over the budget on their own." % len(offenders), flush=True)
         try:
             # The exit code is not read: a test that fails here shows in the results.
-            subprocess.run([script] + method_filters(offenders) + ["-xml", out], env=env)
+            subprocess.run([script] + method_filters(offenders + [(REFERENCE_TEST, 0.0)]) + ["-xml", out], env=env)
             return parse_results(out)
         except (OSError, ResultsError) as error:
             print("ci_test_timings: the second measurement gave no results: %s" % error)
@@ -396,6 +427,13 @@ def render_budget(result, allowlist_path):
     budget = format_threshold(result["budget"])
     listed = allowlist_path or "the allowlist"
     lines = []
+    if "limit" in result:
+        if result["reference"] is None:
+            lines.append("Second run: the reference test gave no time, so the budget stays %s." % budget)
+        else:
+            lines.append("Second run: the reference test took %.2f s here and %.2f s on a usual runner, "
+                         "so the budget on this machine is %.1f s."
+                         % (result["reference"], REFERENCE_SECONDS, result["limit"]))
     if result["offenders"]:
         lines.append("FAIL: %d tests ran over the %s budget and are not on %s:"
                      % (len(result["offenders"]), budget, listed))
@@ -410,7 +448,7 @@ def render_budget(result, allowlist_path):
     else:
         lines.append("Budget: no unpinned test over %s." % budget)
     if result.get("cleared"):
-        lines.append("Report: %d tests ran over %s in the suite and within it on their own (a busy box):"
+        lines.append("Report: %d tests ran over %s in the suite and within the budget of this machine on their own:"
                      % (len(result["cleared"]), budget))
         for name, seconds, second in result["cleared"]:
             lines.append("  %9.2f s, then %.2f s  %s" % (seconds, second, name))

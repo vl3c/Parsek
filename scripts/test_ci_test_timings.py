@@ -371,12 +371,42 @@ class MainTests(TempDirTestCase):
             second = self.write("second.xml", slow % (time, result))
             args = os.path.join(self.dir, "args.txt")
             script = self.recheck_script(
-                'echo "$CLOUD_TEST_NO_BUILD $CLOUD_TEST_SHARDS $1 $2 $3" > "%s"\ncp "%s" "$4"\n' % (args, second))
+                'echo "$CLOUD_TEST_NO_BUILD $CLOUD_TEST_SHARDS $1 $2 $3 $4 $5" > "%s"\ncp "%s" "$6"\n' % (args, second))
             code, out = self.run_main([first, "--budget", "10", "--recheck", script])
             self.assertEqual(expected, code, (time, result, out))
             with open(args, encoding="utf-8") as handle:
-                self.assertEqual("1 1 -method A.B.slow -xml", handle.read().strip())
-            self.assertIn("within it on their own" if expected == 0 else "FAIL: 1 tests", out)
+                self.assertEqual("1 1 -method A.B.slow -method %s -xml" % timings.REFERENCE_TEST, handle.read().strip())
+            self.assertIn("within the budget of this machine on their own" if expected == 0 else "FAIL: 1 tests", out)
+
+    def recheck(self, seconds, reference):
+        """The gate's exit code and output for a test at `seconds` in the second run."""
+        row = '<test name="%s" type="A.B" time="%s" result="%s"/>'
+        rows = [row % ("A.B.slow", seconds, "Pass")]
+        if reference is not None:
+            rows.append(row % ((timings.REFERENCE_TEST,) + reference))
+        results = '<assemblies><assembly><collection>%s</collection></assembly></assemblies>'
+        first = self.write("first.xml", results % (row % ("A.B.slow", "61.0", "Pass")))
+        second = self.write("second.xml", results % "".join(rows))
+        return self.run_main([first, "--budget", "10", "--recheck", self.recheck_script('cp "%s" "$6"\n' % second)])
+
+    def test_the_second_budget_grows_with_the_time_of_the_reference_test(self):
+        usual = timings.REFERENCE_SECONDS
+        top = 10 * timings.MAX_MACHINE_FACTOR
+        for seconds, reference, expected in (
+                (10.2, (usual, "Pass"), 1), (10.2, (usual * 1.2, "Pass"), 0), (12.1, (usual * 1.2, "Pass"), 1),
+                (9.9, (usual / 4, "Pass"), 0),
+                (top - 0.1, (usual * 50, "Pass"), 0), (top + 0.1, (usual * 50, "Pass"), 1),
+                (10.2, (usual * 1.2, "Fail"), 1), (10.2, None, 1)):
+            code, out = self.recheck(seconds, reference)
+            self.assertEqual(expected, code, (seconds, reference, out))
+        self.assertIn("the reference test gave no time", out)
+
+    def test_the_reference_test_is_in_the_suite(self):
+        cls, method = timings.REFERENCE_TEST.rsplit(".", 1)
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "Source", "Parsek.Tests",
+                            cls.rsplit(".", 1)[1] + ".cs")
+        with open(path, encoding="utf-8") as handle:
+            self.assertRegex(handle.read(), r"\[Fact\]\s+public void %s\(\)" % method)
 
     def test_recheck_without_results_leaves_the_test_over_the_budget(self):
         first = self.write("r.xml", XUNIT)
