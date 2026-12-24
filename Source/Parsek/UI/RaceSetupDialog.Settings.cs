@@ -91,7 +91,6 @@ namespace Parsek
             };
             if (others.StillArriving)
                 parts.Add(WhiteLabel(Problem("The files of a player are still on their way, so a color here can be taken.")));
-            parts.Add(WhiteLabel(() => changeAnswer));
             parts.Add(BottomRow(Button(CancelText, RaceSetupAct.Cancel), CallButton("Save", () => SavePlayer(newName, newLook))));
             return parts;
         }

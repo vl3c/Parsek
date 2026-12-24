@@ -5,7 +5,8 @@ tier = "operator"
 # A GAME WITH GAMEPLAY MODS (multiplayer R1-28, docs/dev/plans/multiplayer/r1-mode-and-setup.md; design
 # docs/dev/design-competitive-multiplayer.md 7.2 and 7.12). AUTHORED 2026-12-24. First flight 2026-12-24_2200 INVALID
 # (load-failed): held up to the first refusal, then KSPCommunityFixes loaded the save that `raceSave op=single` had
-# edited from memory, with its race (raceoverlay.with_other_timestamp). NOT FLOWN SINCE.
+# edited from memory, with its race (raceoverlay.with_other_timestamp); fixed. LIVE-PROVEN 2026-12-24
+# (`2026-12-24_2212` at 522bb5a88, attempt 1, 100 s).
 #
 # WHAT IT PROVES, on stock-minimal, which has two gameplay mods that keep a player out, CommunityTechTree
 # and ProbesBeforeCrew, and the automation's MechJeb2, whose cases are parts:
@@ -56,7 +57,7 @@ tier = "operator"
 # =====================================================================================
 description = "A multiplayer game with gameplay mods (R1-28): a save of a game without them asks and stays closed on a no; a strict game that leaves them out is refused by their names, and one with a mod that is not here as well; with them ticked the game is made, a craft with a mod's part flies without a mark for it, and a second player joins and has the flight with every part counted."
 instanceProfile = "stock-minimal"
-tags = ["race", "pending-flight", "RACE-29", "gameplay-mods", "content-check", "refusal", "sandbox", "new-game", "two-saves", "editor", "teleport", "board"]
+tags = ["race", "RACE-29", "gameplay-mods", "content-check", "refusal", "sandbox", "new-game", "two-saves", "editor", "teleport", "board"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/fresh-sandbox"

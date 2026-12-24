@@ -163,7 +163,7 @@ namespace Parsek.InGameTests
                 Type(3, Path.Combine(shared, "missing"));
                 yield return Click("Next");
                 InGameAssert.AreEqual(RaceSetupPage.CreateGame, dialog.Page, "Next stays while the folder is missing");
-                InGameAssert.IsTrue(Shows(RaceSetupText.Reasons[RaceSetupReasons.FolderMissing]), "the refusal is in words");
+                CheckInSight(RaceSetupText.Reasons[RaceSetupReasons.FolderMissing]);
                 CheckFits();
                 yield return Shot("r115-create-1-refused");
 
@@ -219,8 +219,13 @@ namespace Parsek.InGameTests
                     yield return Frames(5);
                     yield return ToMultiplayer();
                     yield return Click("Create a game");
+                    Type(3, Path.Combine(shared, "missing"));
+                    yield return Click("Next");
+                    CheckInSight(RaceSetupText.Reasons[RaceSetupReasons.FolderMissing]);
+                    yield return Shot("r115-create-1-refused" + Suffix(scale));
+                    Type(3, empty);
                     yield return Click("Check");
-                    InGameAssert.IsTrue(Shows(RaceSetupText.FolderReady), "the answer stands beside Check");
+                    CheckInSight(RaceSetupText.FolderReady);
                     CheckFits();
                     yield return Shot("r115-create-1" + Suffix(scale));
                     yield return Click("Next");
@@ -234,6 +239,7 @@ namespace Parsek.InGameTests
                         first.toggle.isOn = false;
                         yield return Click("Next");
                         InGameAssert.AreEqual(RaceSetupPage.CreateMods, dialog.Page, "Next stays with a refusal");
+                        CheckInSight(RaceSetupText.Reasons[RaceSetupReasons.ModsNotAllowed]);
                         CheckFits();
                         yield return Shot("r128-create-mods-refused" + Suffix(scale));
                         first.toggle.isOn = true;
@@ -355,7 +361,7 @@ namespace Parsek.InGameTests
                 ticks[0].toggle.isOn = false;
                 yield return Click("Next");
                 InGameAssert.AreEqual(RaceSetupPage.CreateMods, dialog.Page, "Next stays with one mod ticked and one not");
-                InGameAssert.IsTrue(Shows(mixed), "the mod to tick or remove is named");
+                CheckInSight(mixed);
                 CheckFits();
                 yield return Shot("r128-create-mods-mixed");
             }
@@ -373,7 +379,7 @@ namespace Parsek.InGameTests
             InGameAssert.IsFalse(relaxed.toggle.isOn, "one of the two rules");
             yield return Click("Next");
             InGameAssert.AreEqual(RaceSetupPage.CreateMods, dialog.Page, "Next stays while the creator breaks his own rule");
-            InGameAssert.IsTrue(Shows(RaceSetupText.Reasons[RaceSetupReasons.ModsNotAllowed]), "the mod to remove is named");
+            CheckInSight(RaceSetupText.Reasons[RaceSetupReasons.ModsNotAllowed]);
             CheckFits();
             yield return Shot("r128-create-mods-refused");
             ticks.ForEach(t => t.toggle.isOn = true);
@@ -464,6 +470,20 @@ namespace Parsek.InGameTests
         private static bool Shows(string text)
         {
             return Parts(Ours.Dialog.Popup).OfType<DialogGUILabel>().Any(l => l.text != null && l.text.text.Contains(text));
+        }
+
+        /// <summary>The page shows this answer once, and no list has to be scrolled to read it.</summary>
+        private static void CheckInSight(string answer)
+        {
+            List<DialogGUILabel> labels = Parts(Ours.Dialog.Popup).OfType<DialogGUILabel>()
+                .Where(l => l.text != null && l.text.text.Contains(answer)).ToList();
+            InGameAssert.AreEqual(1, labels.Count, "the page answers once: " + answer);
+            ScrollRect list = labels[0].uiItem.GetComponentInParent<ScrollRect>();
+            if (list == null)
+                return;
+            GameObject frame = list.viewport != null ? list.viewport.gameObject : list.gameObject;
+            float over = Corner(labels[0].uiItem, 1).y - Corner(frame, 1).y, under = Corner(frame, 0).y - Corner(labels[0].uiItem, 0).y;
+            InGameAssert.IsTrue(over <= 0f && under <= 0f, "the answer is scrolled out of sight, over=" + over + " under=" + under + ": " + answer);
         }
 
         private static List<DialogGUIToggleButton> Suits()

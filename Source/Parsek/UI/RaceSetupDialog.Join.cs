@@ -56,7 +56,6 @@ namespace Parsek
                 parts.Add(new DialogGUIHorizontalLayout(false, false, 6f, new RectOffset(), TextAnchor.MiddleLeft,
                     join.Players.ConvertAll(NameButton).ToArray()));
             }
-            parts.Add(WhiteLabel(() => joinAnswer));
             DialogGUIButton go = CallButton("Join", () => JoinNow(join.Request(), null));
             go.OptionInteractableCondition = () => join.CanJoin;
             parts.Add(BottomRow(Button("Back", RaceSetupAct.Back), Button(CancelText, RaceSetupAct.Cancel), go));

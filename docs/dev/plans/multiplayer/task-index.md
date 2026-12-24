@@ -1232,7 +1232,7 @@ RACE-29-gameplay-mods (R1-28).
 
 | Id | Title | Wave |
 |---|---|---|
-| R1-28 | The creator picks the gameplay mods of a game | merged #3724 (lanes not flown) |
+| R1-28 | The creator picks the gameplay mods of a game | merged #3724, lanes green with #3727 |
 | R1-21 | The progression settings are held | merged #3534 |
 | R1-22 | The launch warning | merged #3534 |
 | R3E-07 | The tool-use fact on a recording (A3 data) | merged #2661 |

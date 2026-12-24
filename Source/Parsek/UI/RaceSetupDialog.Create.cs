@@ -55,6 +55,7 @@ namespace Parsek
         private List<DialogGUIBase> CreateGamePage()
         {
             StartCreateForm();
+            bool answerBelow = CreateGameHeight > Room();
             var parts = new List<DialogGUIBase>
             {
                 FieldRow("Name of the game:", create.RaceName, null, RaceText.MaxGameNameLength, text => create.RaceName = text),
@@ -70,7 +71,7 @@ namespace Parsek
                 FieldRow("Ends on (your time):", create.End, "never, or 2027-01-31 20:00", 16, text => create.End = text),
             };
             parts.AddRange(FolderParts(create.SharedFolder, text => create.SharedFolder = text, () => create.SharedFolder,
-                () => CheckCreate(), () => createAnswer));
+                () => CheckCreate(), () => answerBelow ? " " : createAnswer));
             if (presetsOnly)
                 parts.Add(PresetRow());
             parts.Add(presetsOnly
@@ -122,7 +123,6 @@ namespace Parsek
             parts.Add(new DialogGUIVerticalLayout(false, true, 4f, new RectOffset(), TextAnchor.UpperLeft,
                 new DialogGUIToggleGroup(OthersToggle(true, RaceSetupText.OthersUnscored), OthersToggle(false, RaceSetupText.OthersRefused))));
             parts.Add(WhiteLabel(RaceSetupText.OthersMeans));
-            parts.Add(WhiteLabel(() => createAnswer));
             parts.Add(BottomRow(Button("Back", RaceSetupAct.Back), Button(CancelText, RaceSetupAct.Cancel), CallButton("Next", LeaveCreateMods)));
             return parts;
         }
@@ -164,7 +164,6 @@ namespace Parsek
                 WhiteLabel("Once your game shows that a rival was first, flying earlier does not take it back. "
                     + "Whoever joins late can win only what nobody has reached yet."),
                 WhiteLabel(RaceSetupText.DaysOf(calendar) + ", as your KSP is set. Only your own name, color and suit can change after you press Create."),
-                WhiteLabel(() => createAnswer),
                 BottomRow(Button("Back", RaceSetupAct.Back), Button(CancelText, RaceSetupAct.Cancel), CallButton("Create", () => CreateNow(null))),
             };
         }
@@ -478,24 +477,35 @@ namespace Parsek
         /// <summary>The height of the screen in the window's own units, which follow KSP's UI Scale.</summary>
         private static float Room() => Screen.height / UIMasterController.Instance.uiScale;
 
+        /// <summary>The height of the first Create page, which has its answer beside Check while it does not scroll.</summary>
+        private const float CreateGameHeight = 460f;
+
         /// <summary>
-        /// The parts as they are when a window of <paramref name="height"/> fits the screen at this UI
-        /// scale; else all but the buttons in a list that scrolls, so they stay within reach.
+        /// The parts with the page's answer above the buttons, as they are when a window of <paramref name="height"/>
+        /// fits the screen at this UI scale; else all but the answer and the buttons in a list that scrolls, so a
+        /// refusal is seen and the buttons are within reach wherever the list stands.
         /// </summary>
-        private static List<DialogGUIBase> ToFit(List<DialogGUIBase> parts, float height)
+        /// <param name="answerInPage">The page shows the answer in a place of its own while it does not scroll.</param>
+        private List<DialogGUIBase> ToFit(List<DialogGUIBase> parts, float height, Func<string> answer, bool answerInPage = false)
         {
-            const float titleAndButtons = 90f;
+            // The answer has room for its longest, a refusal with three mods or differences.
+            const float titleAndButtons = 90f, longestAnswer = 60f;
             float room = Room();
             if (height <= room)
+            {
+                if (!answerInPage)
+                    parts.Insert(parts.Count - 1, WhiteLabel(answer));
                 return parts;
+            }
             DialogGUIBase buttons = parts[parts.Count - 1];
             parts.RemoveAt(parts.Count - 1);
             // First in the layout, as in stock's own lists.
             parts.Insert(0, new DialogGUIContentSizer(ContentSizeFitter.FitMode.Unconstrained, ContentSizeFitter.FitMode.PreferredSize, true));
             return new List<DialogGUIBase>
             {
-                new DialogGUIScrollList(new Vector2(480f, room - titleAndButtons), false, true,
+                new DialogGUIScrollList(new Vector2(480f, room - titleAndButtons - longestAnswer), false, true,
                     new DialogGUIVerticalLayout(10f, 100f, 4f, new RectOffset(6, 24, 4, 4), TextAnchor.UpperLeft, parts.ToArray())),
+                WhiteLabel(answer),
                 buttons,
             };
         }
