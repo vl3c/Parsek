@@ -12,7 +12,8 @@ namespace Parsek
     //
     // Read from the flight's own tree, up to the end of the repeated part or just past the undock, whichever is
     // later: a later Fly adds pieces to the same tree, and those are the player's own pushes. A station without
-    // crew or command part gets no piece after the undock; then the last orbit of the docked pair counts.
+    // crew or command part gets no piece after the undock; then the last orbit of the docked pair counts, where the
+    // undock itself is recorded. Where it is not, the meeting point alone says where the station belongs.
     // Same stored element frame as the meeting point. Pure.
     internal static class StationLeftOrbit
     {
@@ -47,19 +48,22 @@ namespace Parsek
             if (!(until >= from))
                 return;
 
-            HashSet<string> pair = DockedPair(tree, candidate, from, until);
-            foreach (BranchPoint b in tree.BranchPoints)
-                if (b != null && b.Type == BranchPointType.Undock && b.UT >= from - EdgeSeconds
-                    && (string.Equals(b.Id, candidate.BranchPointId, StringComparison.Ordinal)
-                        || (b.ParentRecordingIds != null && b.ParentRecordingIds.Exists(pair.Contains))))
-                    until = Math.Max(until, b.UT + UndockSettleSeconds);
+            Dictionary<string, double> pair = DockedPair(tree, candidate, from, until);
+            foreach (double undockUT in pair.Values)
+                until = Math.Max(until, undockUT + UndockSettleSeconds);
 
             var readings = new List<Reading>();
             foreach (Recording rec in tree.Recordings.Values)
-                if (rec != null && !rec.IsDebris && rec.StartUT < until && rec.EndUT > from
-                    && (pair.Contains(rec.RecordingId) || MissionPeriodicity.IsSameAnchorIdentity(
-                        candidate.StationPid, candidate.StationGuid, rec.VesselPersistentId, rec.RecordedVesselGuid)))
-                    Collect(rec, from, until, meeting.BodyName, readings);
+            {
+                if (rec == null || rec.IsDebris)
+                    continue;
+                double upTo = pair.TryGetValue(rec.RecordingId ?? "", out double undockUT) ? Math.Min(until, undockUT)
+                    : MissionPeriodicity.IsSameAnchorIdentity(
+                        candidate.StationPid, candidate.StationGuid, rec.VesselPersistentId, rec.RecordedVesselGuid) ? until
+                    : double.NegativeInfinity;
+                if (rec.StartUT < upTo && rec.EndUT > from)
+                    Collect(rec, from, upTo, meeting.BodyName, readings);
+            }
             readings.Sort((a, b) => a.UT != b.UT ? b.UT.CompareTo(a.UT) : a.Rank.CompareTo(b.Rank));
 
             BodyRotation? body = bodies(meeting.BodyName);
@@ -73,16 +77,18 @@ namespace Parsek
                 meeting.LeftUT = r.UT;
                 meeting.LeftInertial = place;
                 meeting.LeftVelocity = velocity;
-                meeting.LeftAlone = !pair.Contains(r.Recording.RecordingId);
+                meeting.LeftAlone = !pair.ContainsKey(r.Recording.RecordingId);
                 return;
             }
         }
 
-        // The recordings of the pair docked with the station from the first repeated dock on.
-        private static HashSet<string> DockedPair(
+        // The recordings of the pair docked with the station, from each repeated dock on, with the time of the undock
+        // that ends it. A pair whose undock is not recorded is left out: a station without crew or command part gets
+        // none, and what follows in the pair's recording is then the ship's own flight home.
+        private static Dictionary<string, double> DockedPair(
             RecordingTree tree, in StationMeetingCandidate candidate, double fromUT, double untilUT)
         {
-            var pair = new HashSet<string>(StringComparer.Ordinal);
+            var pair = new Dictionary<string, double>(StringComparer.Ordinal);
             foreach (BranchPoint b in tree.BranchPoints)
             {
                 if (b == null || b.Type != BranchPointType.Dock || b.ChildRecordingIds == null
@@ -97,18 +103,46 @@ namespace Parsek
                             parent.VesselPersistentId, parent.RecordedVesselGuid);
                 if (!ours)
                     continue;
-                foreach (string id in b.ChildRecordingIds)
-                {
-                    if (string.IsNullOrEmpty(id) || !tree.Recordings.TryGetValue(id, out Recording stack) || stack == null)
-                        continue;
-                    pair.Add(id);
-                    // The pieces it was cut into, up to the undock.
-                    foreach (Recording rec in tree.Recordings.Values)
-                        if (rec != null && stack.IsChainRecording && rec.ChainId == stack.ChainId && rec.ChainIndex > stack.ChainIndex)
-                            pair.Add(rec.RecordingId);
-                }
+                var pieces = new HashSet<string>(StringComparer.Ordinal);
+                double undockUT = FollowToUndock(tree, b, pieces);
+                if (!double.IsNaN(undockUT))
+                    foreach (string id in pieces)
+                        pair[id] = pair.TryGetValue(id, out double known) ? Math.Min(known, undockUT) : undockUT;
             }
             return pair;
+        }
+
+        // Goes from a dock through the pieces the docked pair was cut into (chain parts, a kerbal who left or came
+        // back, another ship that docked, something that broke off) to its undock. NaN when none is recorded.
+        private static double FollowToUndock(RecordingTree tree, BranchPoint dock, HashSet<string> pieces)
+        {
+            var next = new Queue<string>(dock.ChildRecordingIds);
+            double undockUT = double.NaN;
+            while (next.Count > 0)
+            {
+                string id = next.Dequeue();
+                if (string.IsNullOrEmpty(id) || !tree.Recordings.TryGetValue(id, out Recording piece) || piece == null || !pieces.Add(id))
+                    continue;
+                foreach (Recording rec in tree.Recordings.Values)
+                    if (rec != null && piece.IsChainRecording && rec.ChainId == piece.ChainId
+                        && rec.ChainBranch == piece.ChainBranch && rec.ChainIndex > piece.ChainIndex)
+                        next.Enqueue(rec.RecordingId);
+                foreach (BranchPoint b in tree.BranchPoints)
+                {
+                    if (b?.ParentRecordingIds == null || !b.ParentRecordingIds.Contains(id) || b.UT < dock.UT)
+                        continue;
+                    if (b.Type == BranchPointType.Undock)
+                        undockUT = double.IsNaN(undockUT) ? b.UT : Math.Min(undockUT, b.UT);
+                    else if (b.ChildRecordingIds != null && (b.Type == BranchPointType.Dock || b.Type == BranchPointType.Board
+                        || b.Type == BranchPointType.EVA || b.Type == BranchPointType.JointBreak))
+                        foreach (string child in b.ChildRecordingIds)
+                            if (tree.Recordings.TryGetValue(child ?? "", out Recording rec) && rec != null && !rec.IsDebris
+                                && string.IsNullOrEmpty(rec.EvaCrewName) && (b.Type == BranchPointType.Dock
+                                    || b.Type == BranchPointType.Board || rec.VesselPersistentId == piece.VesselPersistentId))
+                                next.Enqueue(child);
+                }
+            }
+            return undockUT;
         }
 
         private static void Collect(Recording rec, double from, double until, string bodyName, List<Reading> into)

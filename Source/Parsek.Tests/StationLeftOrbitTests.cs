@@ -59,8 +59,8 @@ namespace Parsek.Tests
             OrbitSegments = new List<OrbitSegment> { Segment(orbit, from, to) },
         };
 
-        // The ship docks, the docked pair burns by so much at 1200, and they part at 1500. A station with a
-        // command part gets a piece of its own from there.
+        // The ship docks, the docked pair burns by so much at 1200, and they part at 1500. The station gets a piece of
+        // its own from there.
         private static RecordingTree Tree(double pairPush, bool stationPiece, out TwoBodyOrbit before, out TwoBodyOrbit after)
         {
             before = Orbit(100000.0, Dock);
@@ -111,7 +111,7 @@ namespace Parsek.Tests
         [Theory]
         [InlineData(5.0, true)]
         [InlineData(60.0, true)]
-        [InlineData(5.0, false)] // no piece of its own: the last orbit of the docked pair
+        [InlineData(5.0, false)] // no piece of its own after the recorded undock: the last orbit of the docked pair
         [InlineData(60.0, false)]
         public void AStationTheFlightItselfPushed_IsInPlace(double push, bool stationPiece)
         {
@@ -128,6 +128,63 @@ namespace Parsek.Tests
             // Without what the recordings say it reads moved.
             meeting.HasLeft = false;
             Assert.Equal(StationOrbitClass.Moved, Judge(meeting, after, 9000.0).Class);
+        }
+
+        // A station with no command part: no undock is recorded, and the pair's recording is the ship's flight home.
+        [Fact]
+        public void AnUndockThatIsNotRecorded_SaysNothingAboutTheStation()
+        {
+            RecordingTree tree = Tree(0.0, false, out TwoBodyOrbit before, out _);
+            tree.BranchPoints.RemoveAll(b => b.Type == BranchPointType.Undock);
+            tree.Recordings.Remove("home");
+            tree.Recordings["pair"] = Piece("pair", Ship, Pushed(before, Undock, 300.0), Dock, End);
+            StationMeetingPoint meeting = Meeting(tree, before, End);
+            Assert.False(meeting.HasLeft);
+            Assert.Equal(StationOrbitClass.Match, Judge(meeting, before, 9000.0).Class);
+        }
+
+        // A kerbal goes out and comes back while the two are docked: the pair goes on in other pieces.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void AWalkOutsideWhileDocked_KeepsThePair(bool stationPiece)
+        {
+            RecordingTree tree = Tree(5.0, stationPiece, out TwoBodyOrbit before, out TwoBodyOrbit after);
+            tree.Recordings["pair"] = Piece("pair", Ship, before, Dock, 1100.0);
+            tree.Recordings["kerbal"] = Piece("kerbal", 9u, before, 1100.0, 1150.0);
+            tree.Recordings["kerbal"].EvaCrewName = "Jebediah Kerman";
+            tree.Recordings["out"] = Piece("out", Ship, before, 1100.0, 1150.0);
+            Recording back = Piece("back", Ship, before, 1150.0, 1200.0);
+            back.ExplicitEndUT = Undock;
+            back.OrbitSegments.Add(Segment(after, 1200.0, Undock));
+            tree.Recordings["back"] = back;
+            tree.BranchPoints.Find(b => b.Type == BranchPointType.Undock).ParentRecordingIds = new List<string> { "back" };
+            tree.BranchPoints.Add(new BranchPoint
+            {
+                Id = "eva", Type = BranchPointType.EVA, UT = 1100.0, ParentRecordingIds = new List<string> { "pair" },
+                ChildRecordingIds = new List<string> { "out", "kerbal" },
+            });
+            tree.BranchPoints.Add(new BranchPoint
+            {
+                Id = "board", Type = BranchPointType.Board, UT = 1150.0, ParentRecordingIds = new List<string> { "out", "kerbal" },
+                ChildRecordingIds = new List<string> { "back" },
+            });
+            StationMeetingPoint meeting = Meeting(tree, before, Dock);
+            Assert.True(meeting.HasLeft);
+            Assert.Equal(StationOrbitClass.Match, Judge(meeting, after, 9000.0).Class);
+        }
+
+        // The kept reading of a mission's station is asked by the whole meeting.
+        [Fact]
+        public void AMeetingLeftOnAnotherOrbit_IsAnotherMeeting()
+        {
+            StationMeetingPoint a = Meeting(Tree(5.0, true, out TwoBodyOrbit before, out _), before, End);
+            StationMeetingPoint b = Meeting(Tree(9.0, true, out before, out _), before, End);
+            Assert.True(StationLockMemo.SameMeeting(a, a));
+            Assert.False(StationLockMemo.SameMeeting(a, b));
+            b = a;
+            b.HasLeft = false;
+            Assert.False(StationLockMemo.SameMeeting(a, b));
         }
 
         [Fact]
