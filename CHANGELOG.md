@@ -16,6 +16,8 @@ Not released yet.
   a flight whose part mod you removed no longer stutters the Space Center. (PAT-4)
 - **A looped flight to another planet no longer jumps where it leaves home.** From the pad it lifts
   off up to a day earlier and waits at that planet's edge. (REAIM-SOI-EDGE-DEPARTURE-JUMP)
+- **A looped ship that docks with your station and undocks again is now shown after the undock,**
+  so the rest of its flight plays. (LOOP-HIDES-ITS-SHIP-AT-THE-FIRST-DOCK)
 - **A looped ship that brakes in another planet's air, or very low over one without air, and stays
   in orbit no longer jumps** as it reaches that planet. (REAIM-AEROCAPTURE-ARRIVAL-JUMP)
 - **A looped landing on Moho flies at every window and no longer waits far from the planet.** Its

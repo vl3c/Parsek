@@ -92,7 +92,7 @@ namespace Parsek
             return BuildForDock(
                 dock, candidate.StationPid,
                 !string.IsNullOrEmpty(candidate.StationGuid) ? candidate.StationGuid : dock.StationGuid,
-                stationLock.LeadSeconds, stationLock.RouteFocus, tree, memberWindows, committed, out reason);
+                stationLock.LeadSeconds, tree, memberWindows, committed, out reason);
         }
 
         /// <summary>
@@ -120,7 +120,7 @@ namespace Parsek
                 return null;
             }
             LoopStationApproachPlan plan = BuildForDock(
-                reading.Dock, reading.Dock.StationPid, reading.Dock.StationGuid, reading.LeadSeconds, true,
+                reading.Dock, reading.Dock.StationPid, reading.Dock.StationGuid, reading.LeadSeconds,
                 tree, memberWindows, committed, out reason);
             if (plan == null)
                 return null;
@@ -135,10 +135,9 @@ namespace Parsek
             return plan;
         }
 
-        // The approach at one dock with one station. `shipFliesOn`: a supply route's, whose ship
-        // is drawn again after its undock.
+        // The approach at one dock with one station.
         private static LoopStationApproachPlan BuildForDock(
-            in StationMeetingCandidate dock, uint stationPid, string stationGuid, double lead, bool shipFliesOn,
+            in StationMeetingCandidate dock, uint stationPid, string stationGuid, double lead,
             RecordingTree tree,
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows,
             IReadOnlyList<Recording> committed, out string reason)
@@ -219,8 +218,7 @@ namespace Parsek
             }
 
             plan.HiddenAfterDockMembers = CollectAfterDockMembers(
-                tree, dock.BranchPointId, memberWindows, committed, carrierIndex,
-                shipFliesOn, plan.StationPid, stationGuid);
+                tree, dock.BranchPointId, memberWindows, committed, carrierIndex, plan.StationPid, stationGuid);
             return plan;
         }
 
@@ -538,18 +536,18 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The members that descend from the dock: the dock's children, every later chain piece of
-        /// each, and the children of each one's own branch point, transitively; the carrier itself
-        /// never. With <paramref name="shipFliesOn"/> (a supply route, whose ship leaves a middle stop
-        /// again) only the docked stretch and the pieces that kept the station's own identity: its
-        /// leg between two docks and a later docked stretch it carries, which would stand beside
-        /// the live station. Sorted committed indices. Pure apart from the installed link rule.
+        /// The members after the dock that would stand beside the live station: the docked stretch
+        /// (the dock's children, their later chain pieces, and what is still docked after a kerbal
+        /// went out or came back or another ship docked), and every later piece that kept the
+        /// station's own identity: its leg between two docks and a later docked stretch it carries.
+        /// The ship is drawn again from its undock on, in loops and supply routes alike. The carrier
+        /// itself never. Sorted committed indices. Pure apart from the installed link rule.
         /// </summary>
         internal static int[] CollectAfterDockMembers(
             RecordingTree tree, string dockBranchPointId,
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows,
             IReadOnlyList<Recording> committed, int carrierIndex,
-            bool shipFliesOn = false, uint stationPid = 0, string stationGuid = null)
+            uint stationPid, string stationGuid = null)
         {
             if (tree?.BranchPoints == null || tree.Recordings == null || string.IsNullOrEmpty(dockBranchPointId))
                 return Array.Empty<int>();
@@ -592,7 +590,7 @@ namespace Parsek
                         for (int c = 0; c < child.ChildRecordingIds.Count; c++)
                         {
                             queue.Enqueue(child.ChildRecordingIds[c]);
-                            if (shipFliesOn)
+                            if (drawn || !StaysDocked(tree, rec, child.Type, child.ChildRecordingIds[c]))
                                 left.Add(child.ChildRecordingIds[c]);
                         }
                 }
@@ -612,6 +610,19 @@ namespace Parsek
             }
             result.Sort();
             return result.ToArray();
+        }
+
+        // Whether a recording after a branch point of the docked pair `rec` is still that pair: a ship
+        // or a kerbal that joined it, or the pair itself beside a kerbal that went out.
+        private static bool StaysDocked(RecordingTree tree, Recording rec, BranchPointType type, string childId)
+        {
+            if (type == BranchPointType.Dock || type == BranchPointType.Board
+                || type == BranchPointType.VesselSwitchContinuation)
+                return true;
+            return type == BranchPointType.EVA && childId != null
+                && tree.Recordings.TryGetValue(childId, out Recording next) && next != null
+                && MissionPeriodicity.IsSameAnchorIdentity(
+                    rec.VesselPersistentId, rec.RecordedVesselGuid, next.VesselPersistentId, next.RecordedVesselGuid);
         }
 
         private static BranchPoint FindBranchPoint(RecordingTree tree, string id)

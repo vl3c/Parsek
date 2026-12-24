@@ -15,13 +15,14 @@ tier = "operator"
 # docking member (the carrier) ahead of / behind its recorded clock by the launch's stored
 # leftover (a smoothstep skew, at most 5 percent of the lead stretch), so it reaches the
 # recorded dock instant when the live station does. It docks and disappears; the merged
-# ship + station recordings after the dock stay undrawn while the live station exists.
+# ship and the station piece stay undrawn while the live station exists, and the ship is drawn
+# again from its undock (2026-12-24).
 #
 # THE HOST is `bdock-recorded`, tree 2 (8c677bba0ec04e558c6ebec4ad8c3c9f, LSD-0's host):
 # root recording 5157d655 (launch UT 391.07) docks at UT 8949.268 (branch point
 # 4fe5e39e, target pid 3620499050); after the dock come f049901e (pid 3620499050, guid
 # 97813bb6..., 8949.27..8950.59), the undock at 857e997a, and its two pieces 37d0dc07
-# (the station piece) and 4af6cfd7. Those three are the after-dock members. The boot
+# (the station piece) and 4af6cfd7 (the ship, drawn). The boot
 # focuses tree 2's committed tip, the docked vessel carrying the station's pid, so the
 # live station is the active vessel and the ghost is drawn next to it.
 #

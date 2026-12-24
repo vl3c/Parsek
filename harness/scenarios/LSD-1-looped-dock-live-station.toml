@@ -12,8 +12,8 @@ tier = "operator"
 # own recorded track at a skewed clock (lead), then blended onto the live station over at
 # least 20 s (hand-over: lerp / slerp from the body-fixed sample to the live station pose
 # applied to the recorded offset), then held on it to the port with the skew returned to
-# zero (final). It docks and disappears; the recordings after the dock stay undrawn while
-# the live station exists.
+# zero (final). It docks and disappears; the docked pair and the station's own piece stay
+# undrawn while the live station exists, and the ship is drawn again from its undock (2026-12-24).
 #
 # THE HOST is `bdock-relative-recorded` (the produced save of a green BDOCK-1 flight on a
 # step-4 build), read from the committed bytes: tree 2 is 55111233ca554938af70def7a82db7a5
@@ -29,7 +29,7 @@ tier = "operator"
 # `section=14..17`; fable review R1, 2026-12-12: it met at the last piece's 8648.61 before).
 # After the dock: 9e845284 (the merged
 # ship, 8851.55..8854.71), the undock db62fb9f and its pieces 7f40e4ac (the chaser) and
-# de0a6f3a (the station); those are the after-dock members.
+# de0a6f3a (the station). Hidden: the merged ship and the station piece; the chaser is drawn.
 #
 # THE RE-KEYED STATION: the fixture's live station no longer has pid 3620499050.
 # BDOCK-1 undocks after the dock, and the station piece came back as pid 3221171894,
@@ -96,7 +96,7 @@ tier = "operator"
 #   8 tier: operator by the calibration discipline until the first green flight.
 #   9 run tools/flight_efficiency.py on the first green flight.
 # =====================================================================================
-description = "Looped station dock step 5 (todo LOOPED-DOCK-LIVE-STATION), live approach: on bdock-relative-recorded (BDOCK-1's step-4 harvest) in flight, loop the chaser's tree 55111233 and fly one cycle through the dock: lead skew, hand-over onto the live station, final on the port, dock under 100 m from the live station, then the recordings after the dock stay undrawn."
+description = "Looped station dock step 5 (todo LOOPED-DOCK-LIVE-STATION), live approach: on bdock-relative-recorded (BDOCK-1's step-4 harvest) in flight, loop the chaser's tree 55111233 and fly one cycle through the dock: lead skew, hand-over onto the live station, final on the port, dock under 100 m from the live station, then the docked pair stays undrawn."
 instanceProfile = "stock-minimal"
 tags = ["LSD1", "missions", "loop", "docking", "station", "flown"]
 
