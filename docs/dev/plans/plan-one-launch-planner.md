@@ -287,7 +287,7 @@ The four questions asked by card on 2026-12-23 are all answered (21:04 to 21:05Z
    flown, which is what is built. No cleaner path is drawn; laps, waits and small burns may change.
 
 Fourteen more cases without a clear rule, each with a proposal and none decided, are in
-`docs/dev/research/route-and-loop-edge-cases-2026-12-23.md` part B2 (comes to main with PR 3594). Ask the
+`docs/dev/research/route-and-loop-edge-cases-2026-12-23.md` part B2. Ask the
 owner about one when its step starts.
 
 Asked when their step starts: the ceiling for a
