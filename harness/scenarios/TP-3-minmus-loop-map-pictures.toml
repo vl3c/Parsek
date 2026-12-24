@@ -1,4 +1,4 @@
-# 2026-12-24 RE-TIMED FOR THE AIMED MOON TURN, RE-FLIGHT OWED (`docs/dev/plans/plan-
+# 2026-12-24 RE-TIMED FOR THE AIMED MOON TURN, GREEN 2026-12-24_0718 (`docs/dev/plans/plan-
 # route-catch-up-hop.md` section 10): a loop from Kerbin to Minmus leaves every 21989.28
 # s it has time for, when the pad stands to Minmus as recorded, with the whole flight
 # turned about Kerbin's axis and one burn of at most 32.4 m/s on the way for the tilt.
@@ -75,7 +75,7 @@ id = "TP-3-minmus-loop-map-pictures"
 #     still owed. The tier is `operator` because the lane is run on request for pictures.
 # =====================================================================================
 tier = "operator"
-description = "RE-TIMED 2026-12-24 FOR THE AIMED MOON TURN, RE-FLIGHT OWED (see the top of this file); what follows is the older clock's. PICTURE LANE, AUTHORED 2026-11-11, FIRST FLOWN GREEN 2026-11-11 (run 2026-11-11_2150; again with the MapCamera hold, run 2026-11-11_2240). V7M's looped Kerbin->Minmus mission (6 deg inclined target) on minmus-orbit-recorded, with the flight map opened: at cycle-1 transfer, cycle-1 Minmus arrival, cycle-1 Minmus park and cycle-2 arrival it frames the map camera top-down and edge-on, photographs each view and dumps the same frame's geometry under one label, 12 views in all. Expectations are only that every view was taken and none was refused."
+description = "RE-TIMED FOR THE AIMED MOON TURN, GREEN 2026-12-24_0718 (see the top of this file); what follows is the older clock's. PICTURE LANE, AUTHORED 2026-11-11, FIRST FLOWN GREEN 2026-11-11 (run 2026-11-11_2150; again with the MapCamera hold, run 2026-11-11_2240). V7M's looped Kerbin->Minmus mission (6 deg inclined target) on minmus-orbit-recorded, with the flight map opened: at cycle-1 transfer, cycle-1 Minmus arrival, cycle-1 Minmus park and cycle-2 arrival it frames the map camera top-down and edge-on, photographs each view and dumps the same frame's geometry under one label, 12 views in all. Expectations are only that every view was taken and none was refused."
 instanceProfile = "stock-minimal"
 tags = ["TP", "TP-3", "map-pictures", "map-geometry", "screenshots", "map-render", "loop-playback", "flown", "minmus", "moon", "phase-lock", "inclined"]
 

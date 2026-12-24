@@ -2,8 +2,8 @@ schema = 1
 id = "LP-8-two-loops-beside-a-mun-route"
 # =====================================================================================
 # TWO LOOPED MISSIONS AND A SUPPLY ROUTE RUN AT ONCE: THE ROUTE DELIVERS TO THE MUN TWICE, AND THE LOOPS ARE
-# DRAWN WHERE THEY BELONG BESIDE IT. AUTHORED 2026-12-24, NOT FLOWN YET. THE FIRST LANE WITH LOOPS AND A
-# ROUTE TOGETHER, AND THE FIRST SECOND DELIVERY TO ANOTHER BODY.
+# DRAWN WHERE THEY BELONG BESIDE IT. AUTHORED 2026-12-24, LIVE-PROVEN `2026-12-24_0754`.
+# THE FIRST LANE WITH LOOPS AND A ROUTE TOGETHER, AND THE FIRST SECOND DELIVERY TO ANOTHER BODY.
 #
 # RULES (docs/dev/route-and-loop-rules.md section 6, a planet and its own moon, for loop A and the route;
 # section 8, planet to planet, for loop B): one launch planner serves loops and routes, and each keeps its own
@@ -41,9 +41,9 @@ id = "LP-8-two-loops-beside-a-mun-route"
 #     seconds at 100000x.                      9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "FLOWN ONCE, RED ON THE MAP CHECK (todo LP-8-ICON-JUMP-AFTER-TS-LOAD). On interbody-route-recorded two missions loop (Kerbin to the Mun, Kerbin to Duna) while the supply route to the Mun station runs: it delivers twice, and in the Tracking Station both loops are drawn, one of them over the edge into the Mun's sphere."
+description = "On interbody-route-recorded two missions loop (Kerbin to the Mun, Kerbin to Duna) while the supply route to the Mun station runs: it delivers twice, and in the Tracking Station both loops are drawn, one of them over the edge into the Mun's sphere."
 instanceProfile = "stock-minimal"
-tags = ["LP-8", "player-loop", "loop-playback", "logistics", "route-delivery", "inter-body", "zero-drift", "re-aim", "seam-census", "tracking-station", "kerbin", "mun", "duna", "map-render", "pending-flight"]
+tags = ["LP-8", "player-loop", "loop-playback", "logistics", "route-delivery", "inter-body", "zero-drift", "re-aim", "seam-census", "tracking-station", "kerbin", "mun", "duna", "map-render", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/interbody-route-recorded"

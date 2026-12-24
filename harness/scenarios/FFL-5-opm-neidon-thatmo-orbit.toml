@@ -2,7 +2,7 @@ schema = 1
 id = "FFL-5-opm-neidon-thatmo-orbit"
 # =====================================================================================
 # OUTER PLANETS: A LOOPED FLIGHT FROM NEIDON TO ITS MOON THATMO, WHICH GOES ROUND BACKWARDS.
-# AUTHORED 2026-12-24, NOT FLOWN YET.
+# AUTHORED 2026-12-24, LIVE-PROVEN `2026-12-24_0802`.
 #
 # RULES (docs/dev/route-and-loop-rules.md section 6): from an orbit of a planet to its own moon the flight leaves
 # at once, turned about the planet to where the moon is now and, as the moon's orbit is tilted, aimed at it by one
@@ -35,9 +35,9 @@ id = "FFL-5-opm-neidon-thatmo-orbit"
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "NOT FLOWN YET. A made-up flight (preset forged-opm-neidon-thatmo-orbit) from Neidon to its retrograde moon Thatmo in the Outer Planets Mod, looped for three launches running: the moon is in place each time."
+description = "A made-up flight (preset forged-opm-neidon-thatmo-orbit) from Neidon to its retrograde moon Thatmo in the Outer Planets Mod, looped for three launches running: the moon is in place each time."
 instanceProfile = "modded-planets"
-tags = ["FFL-5", "forged-flight", "planet-pack", "outer-planets", "modded-planets", "player-loop", "loop-playback", "retrograde-moon", "seam-census", "map-render", "pending-flight"]
+tags = ["FFL-5", "forged-flight", "planet-pack", "outer-planets", "modded-planets", "player-loop", "loop-playback", "retrograde-moon", "seam-census", "map-render", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/gloops-airshow"
