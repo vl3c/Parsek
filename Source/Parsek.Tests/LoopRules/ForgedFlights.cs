@@ -34,6 +34,18 @@ namespace Parsek.Tests.LoopRules
         internal static IEnumerable<string> Names => entries.Select(e => e.Name);
         internal static Entry Get(string name) => entries.Find(e => e.Name == name) ?? throw new ArgumentException("no forged flight " + name);
 
+        /// <summary>The flight as the player loops it, or as the supply route the product offers of it, with its stations live.
+        /// </summary>
+        internal static LoopFlight Play(LoopWorld world, string name, bool route)
+        {
+            ForgedFlight f = Make(world, name);
+            f.AddStationsTo(world);
+            f.PutInStore();
+            HashSet<string> leftOut = f.AsLoopMission().ExcludedIntervalKeys;
+            LoopFlight l = LoopFlight.FromStore(world, name);
+            return route ? l.AsRoute() : l.Loop(m => m.ExcludedIntervalKeys.UnionWith(leftOut));
+        }
+
         /// <summary>Forges it in the world given and names it; its stations are not added to the world.</summary>
         internal static ForgedFlight Make(LoopWorld world, string name)
         {
@@ -53,6 +65,11 @@ namespace Parsek.Tests.LoopRules
             Add("kerbin-ground-station-tilted", "ground-to-station", () => S(Pad(), Stop.Station("A", "Kerbin", 150e3, 30)));
             Add("kerbin-ground-station-polar", "ground-to-station", () => S(Pad(), Stop.Station("A", "Kerbin", 150e3, 90)));
             Add("kerbin-ground-station-stretched", "ground-to-station", () => S(Pad(), Stop.Station("A", "Kerbin", 150e3, double.NaN, 0.4)));
+            // An orbit that turns with the planet, 2,863.33 km up: the station never passes over the pad again.
+            Add("kerbin-ground-synchronous-station", "ground-to-station", () => S(Pad(), Stop.Station("A", "Kerbin", 2863.33e3)));
+            Add("kerbin-ground-station-100-500", "ground-to-station", () => S(Pad(), Stop.Station("A", "Kerbin", 100e3, double.NaN, 200.0 / 900.0)));
+            Add("kerbin-ground-orbit-station-landing", "ground-to-station orbit-to-landing", () => S(Pad(), Low("Kerbin", 90e3, 2),
+                Stop.Station("A", "Kerbin", 150e3), Stop.Ground("Kerbin", -0.0972, -74.5577)));
             Add("mun-ground-station", "ground-to-station", () => S(Down("Mun"), Stop.Station("A", "Mun", 50e3)));
             Add("kerbin-two-stations", "station-to-station", () => S(Stop.Station("A", "Kerbin", 150e3), Stop.Station("B", "Kerbin", 400e3)));
             Add("kerbin-two-stations-down", "station-to-station", () => S(Stop.Station("A", "Kerbin", 400e3), Stop.Station("B", "Kerbin", 120e3)));
@@ -60,8 +77,8 @@ namespace Parsek.Tests.LoopRules
             Add("mun-two-stations", "station-to-station", () => S(Stop.Station("A", "Mun", 40e3), Stop.Station("B", "Mun", 200e3)));
             Add("kerbin-three-stations", "next-station", () => S(Stop.Station("A", "Kerbin", 150e3), Stop.Station("B", "Kerbin", 400e3), Stop.Station("C", "Kerbin", 900e3)));
             Add("kerbin-station-and-back", "next-station", () => S(Stop.Station("A", "Kerbin", 150e3), Stop.Station("B", "Kerbin", 400e3), Stop.Again("A")));
-            Add("kerbin-ground-two-stations", "next-station", () => S(Pad(), Stop.Station("A", "Kerbin", 150e3), Stop.Station("B", "Kerbin", 400e3)));
-            Add("kerbin-station-ground-station", "next-station", () => S(Pad(), Stop.Station("A", "Kerbin", 150e3, 5), Stop.Ground("Kerbin", 0.0, 20.0), Stop.Again("A")));
+            Add("kerbin-ground-two-stations", "next-station ground-to-station", () => S(Pad(), Stop.Station("A", "Kerbin", 150e3), Stop.Station("B", "Kerbin", 400e3)));
+            Add("kerbin-station-ground-station", "next-station ground-to-station long-wait", () => S(Pad(), Stop.Station("A", "Kerbin", 150e3, 5), Stop.Ground("Kerbin", 0.0, 20.0), Stop.Again("A")));
             Add("kerbin-orbit-landing", "orbit-to-landing", () => S(Low("Kerbin", 100e3, 2), Stop.Ground("Kerbin", -0.0972, -74.5577)));
             Add("kerbin-tilted-orbit-landing", "orbit-to-landing", () => S(Stop.Orbit("Kerbin", 100e3, 2, 45), Stop.Ground("Kerbin", 20.0, 50.0)));
             Add("mun-orbit-landing", "orbit-to-landing", () => S(Low("Mun", 30e3, 2), Stop.Ground("Mun", 0.0, 40.0)));
@@ -74,6 +91,7 @@ namespace Parsek.Tests.LoopRules
             Add("kerbin-mun-direct-landing", "planet-to-own-moon", () => S(Pad(), Down("Mun")));
             Add("kerbin-ground-mun-station", "planet-to-own-moon", () => S(Pad(), Stop.Station("M", "Mun", 50e3)));
             Add("kerbin-station-mun-station", "planet-to-own-moon", () => S(Stop.Station("K", "Kerbin", 200e3), Stop.Station("M", "Mun", 50e3)));
+            Add("kerbin-station-low-mun-station", "planet-to-own-moon", () => S(Stop.Station("K", "Kerbin", 200e3), Stop.Station("M", "Mun", 20e3)));
             Add("mun-ground-kerbin-orbit", "planet-to-own-moon", () => S(Down("Mun"), Low("Kerbin", 120e3, 2)));
             Add("mun-station-kerbin-station", "planet-to-own-moon", () => S(Stop.Station("M", "Mun", 50e3), Stop.Station("K", "Kerbin", 200e3)));
             Add("kerbin-mun-and-back", "planet-to-own-moon fits-no-rule", () => S(Pad(), Down("Mun", 21600.0), Down("Kerbin")));
@@ -82,6 +100,7 @@ namespace Parsek.Tests.LoopRules
             Add("kerbin-minmus-landing", "planet-to-tilted-moon planet-to-own-moon", () => S(Pad(), Low("Minmus", 20e3, 2), Down("Minmus")));
             Add("kerbin-ground-minmus-station", "planet-to-tilted-moon", () => S(Pad(), Stop.Station("N", "Minmus", 30e3)));
             Add("minmus-ground-kerbin-orbit", "planet-to-tilted-moon", () => S(Down("Minmus"), Low("Kerbin", 120e3, 2)));
+            Add("minmus-refinery-run-and-back", "planet-to-tilted-moon", () => S(Stop.Base("Minmus", 0.0, 20.0), Stop.Station("K", "Kerbin", 200e3), Down("Minmus")));
             Add("eve-gilly", "planet-to-tilted-moon", () => S(Low("Eve", 150e3, 2), Low("Gilly", 10e3, 2)));
             Add("mun-ground-minmus-orbit", "moon-to-moon planet-to-tilted-moon", () => S(Down("Mun"), Low("Minmus", 20e3, 2)));
             Add("minmus-station-mun-station", "moon-to-moon planet-to-tilted-moon", () => S(Stop.Station("N", "Minmus", 30e3), Stop.Station("M", "Mun", 50e3)));
@@ -102,6 +121,7 @@ namespace Parsek.Tests.LoopRules
             Add("kerbin-jool-orbit", "planet-to-planet", () => S(Pad(), Low("Jool", 1000e3, 2)));
             Add("kerbin-eeloo-orbit", "planet-to-planet", () => S(Pad(), Low("Eeloo", 50e3, 2)));
             Add("duna-ground-kerbin-landing", "planet-to-planet", () => S(Down("Duna"), Down("Kerbin")));
+            Add("moho-ground-kerbin-orbit", "planet-to-planet", () => S(Down("Moho"), Low("Kerbin", 120e3, 2)));
             Add("kerbin-duna-airbrake-station", "planet-to-planet", () => S(Pad(), Stop.AirBrake("Duna", 15e3, 2000e3), Stop.Station("D", "Duna", 100e3)));
             Add("kerbin-station-duna-station", "station-to-planet", () => S(Stop.Station("K", "Kerbin", 200e3), Stop.Station("D", "Duna", 100e3)));
             Add("kerbin-station-duna-direct-landing", "station-to-planet", () => S(Stop.Station("K", "Kerbin", 200e3), Down("Duna")));

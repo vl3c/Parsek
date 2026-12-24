@@ -21,6 +21,10 @@ namespace Parsek.Tests.LoopRules
         internal static Stop Ground(string body, double lat = double.NaN, double lon = double.NaN, double waitSeconds = 60.0)
             => new Stop { Kind = StopKind.Ground, Body = body, Lat = lat, Lon = lon, WaitSeconds = waitSeconds, Altitude = 70.0 };
 
+        /// <summary>A base on the ground the flight starts docked to and takes its cargo on at, as a refinery does.</summary>
+        internal static Stop Base(string body, double lat, double lon)
+            => new Stop { Kind = StopKind.Ground, Name = "Base", Body = body, Lat = lat, Lon = lon, WaitSeconds = 60.0, Altitude = 70.0 };
+
         /// <summary>An orbit the ship flies on the way, at least <paramref name="laps"/> laps of it. NaN tilt: the plane it
         /// comes in on (from the ground: due east).</summary>
         internal static Stop Orbit(string body, double altitude, double laps = 1.0, double inc = double.NaN, double ecc = 0.0)
@@ -132,7 +136,7 @@ namespace Parsek.Tests.LoopRules
         {
             var f = new FlightForge(world, stops);
             f.Fly(notBeforeUT);
-            return ForgeWriter.Write(world, f.sky, f.pieces, f.events, f.stations);
+            return ForgeWriter.Write(world, f.sky, f.pieces, f.events, f.stations, stops[0].Kind == StopKind.Ground && stops[0].Name != null);
         }
 
         private static InvalidOperationException Cannot(string why) => new InvalidOperationException("this flight cannot be forged: " + why);

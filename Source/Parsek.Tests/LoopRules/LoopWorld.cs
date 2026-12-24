@@ -303,6 +303,19 @@ namespace Parsek.Tests.LoopRules
             stations.Add(s);
         }
 
+        /// <summary>The same stations as a save written at <paramref name="ut"/> holds them: each orbit told from that time on.</summary>
+        internal void TellStationsAnewAt(double ut)
+        {
+            foreach (Station s in stations.Where(x => !x.OnSurface))
+            {
+                OrbitSegment o = s.Orbit;
+                double n = Math.Sqrt(this[o.bodyName].gravParameter / Math.Pow(o.semiMajorAxis, 3));
+                o.meanAnomalyAtEpoch = Math.IEEERemainder(o.meanAnomalyAtEpoch + n * (ut - o.epoch), 2.0 * Math.PI);
+                o.epoch = ut;
+                s.Orbit = o;
+            }
+        }
+
         internal void RemoveStation(uint pid) => stations.RemoveAll(x => x.Pid == pid);
         internal bool HasStation(uint pid) => stations.Any(x => x.Pid == pid);
         internal IEnumerable<uint> StationPids => stations.Select(x => x.Pid);

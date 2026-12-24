@@ -33,11 +33,8 @@ namespace Parsek.Tests.LoopRules
         internal static void ResetProduct()
         {
             OptimizerRepeatPassSweepTests.Reset();
-            ReaimPlaybackResolver.Shared.ResetForTesting();
             RouteStore.ResetForTesting();
-            StationLockMemo.ResetForTesting();
-            StationLaunchCommitment.ResetForTesting();
-            StationLoopCancel.ResetForTesting();
+            ForgetBuilds();
             VesselNameStore.ResetForTesting();
             VesselNameStore.EnsureLaunchIdentityLinkRuleInstalled();
             GhostPlaybackLogic.ResetForTesting();
@@ -114,6 +111,49 @@ namespace Parsek.Tests.LoopRules
             RouteStore.AddRoute(Route);
             Mission = RouteBackingMission.BuildMission(Route, NowUT);
             return Build();
+        }
+
+        /// <summary>The same loop or route after the player saved at <paramref name="ut"/>, quit and loaded again: the mission or
+        /// the route as its save node holds it, the runs that are over marked as delivered, the stations' orbits told from then
+        /// on, and nothing left in the product's memory.</summary>
+        internal LoopFlight Reload(double ut)
+        {
+            var again = new LoopFlight { World = World, Name = Name, Tree = Tree, Trees = Trees, Committed = Committed, NowUT = ut };
+            if (Route != null)
+            {
+                foreach (LaunchTable.Launch over in LaunchTable.First(Unit, 1000).TakeWhile(l => l.UT + Unit.SpanEndUT - Unit.SpanStartUT < ut))
+                {
+                    Route.LastObservedLoopCycleIndex = over.Cycle;
+                    foreach (RouteStop stop in Route.Stops)
+                        stop.LastFiredCycleIndex = over.Cycle;
+                }
+                RouteOrchestrator.ReconcileCursorClock(Route, Unit, ut);
+                var node = new ConfigNode("ROUTE");
+                RouteCodec.SerializeInto(Route, node);
+                again.Route = RouteCodec.DeserializeFrom(node);
+                Assert.NotNull(again.Route);
+                RouteStore.ResetForTesting();
+                RouteStore.AddRoute(again.Route);
+            }
+            else
+            {
+                var node = new ConfigNode("MISSION");
+                Mission.Save(node);
+                again.Mission = Mission.Load(node);
+            }
+            ForgetBuilds();
+            World.TellStationsAnewAt(ut);
+            if (again.Route != null)
+                again.Mission = RouteBackingMission.BuildMission(again.Route, ut);
+            return again.Build();
+        }
+
+        private static void ForgetBuilds()
+        {
+            ReaimPlaybackResolver.Shared.ResetForTesting();
+            StationLockMemo.ResetForTesting();
+            StationLaunchCommitment.ResetForTesting();
+            StationLoopCancel.ResetForTesting();
         }
 
         private LoopFlight Build()
