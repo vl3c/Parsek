@@ -677,8 +677,9 @@ namespace Parsek.Tests
             Assert.Equal(new[] { "Breakup", "JointBreak" }, made);
             string background = src("Source/Parsek/Recording/BackgroundRecorder.SplitDetection.cs");
             Assert.Equal(2, CountOf(background, "TryAuthorRewindPointForBackgroundSplit("));
-            Assert.Equal(1, CountOf(background, "var branchType = BranchPointType."));
-            Assert.Contains("var branchType = BranchPointType.JointBreak;", background);
+            Assert.Equal(1, CountOf(background, " branchType = "));
+            Assert.Contains("BranchPointType branchType = BackgroundUndockBranchType(undockedPortPid);", background);
+            Assert.Contains("return undockedPortPid != 0u ? BranchPointType.Undock : BranchPointType.JointBreak;", background);
         }
 
         private static int CountOf(string text, string needle)
