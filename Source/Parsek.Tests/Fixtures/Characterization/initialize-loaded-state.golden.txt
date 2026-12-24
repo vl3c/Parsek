@@ -125,6 +125,7 @@
     vesselPid=4201
   onRailsStates:
     currentOrbitSegment=
+      aimedClockSeconds=0
       angularVelocity=(0,0,0)
       argumentOfPeriapsis=0
       bodyName=null
@@ -279,6 +280,7 @@
     vesselPid=4201
   onRailsStates:
     currentOrbitSegment=
+      aimedClockSeconds=0
       angularVelocity=(0,0,0)
       argumentOfPeriapsis=0
       bodyName=null
@@ -433,6 +435,7 @@
     vesselPid=4201
   onRailsStates:
     currentOrbitSegment=
+      aimedClockSeconds=0
       angularVelocity=(0,0,0)
       argumentOfPeriapsis=0
       bodyName=null
@@ -587,6 +590,7 @@
     vesselPid=4201
   onRailsStates:
     currentOrbitSegment=
+      aimedClockSeconds=0
       angularVelocity=(0,0,0)
       argumentOfPeriapsis=0
       bodyName=null
@@ -741,6 +745,7 @@
     vesselPid=4201
   onRailsStates:
     currentOrbitSegment=
+      aimedClockSeconds=0
       angularVelocity=(0,0,0)
       argumentOfPeriapsis=0
       bodyName=null
@@ -895,6 +900,7 @@
     vesselPid=4201
   onRailsStates:
     currentOrbitSegment=
+      aimedClockSeconds=0
       angularVelocity=(0,0,0)
       argumentOfPeriapsis=0
       bodyName=null
@@ -1049,6 +1055,7 @@
     vesselPid=4201
   onRailsStates:
     currentOrbitSegment=
+      aimedClockSeconds=0
       angularVelocity=(0,0,0)
       argumentOfPeriapsis=0
       bodyName=null
@@ -1204,6 +1211,7 @@
     vesselPid=4201
   onRailsStates:
     currentOrbitSegment=
+      aimedClockSeconds=0
       angularVelocity=(0,0,0)
       argumentOfPeriapsis=0
       bodyName=null
@@ -1362,6 +1370,7 @@
     vesselPid=4201
   onRailsStates:
     currentOrbitSegment=
+      aimedClockSeconds=0
       angularVelocity=(0,0,0)
       argumentOfPeriapsis=0
       bodyName=null
@@ -1521,6 +1530,7 @@
     vesselPid=4201
   onRailsStates:
     currentOrbitSegment=
+      aimedClockSeconds=0
       angularVelocity=(0,0,0)
       argumentOfPeriapsis=0
       bodyName=null
@@ -1680,6 +1690,7 @@
     vesselPid=4201
   onRailsStates:
     currentOrbitSegment=
+      aimedClockSeconds=0
       angularVelocity=(0,0,0)
       argumentOfPeriapsis=0
       bodyName=null
@@ -1839,6 +1850,7 @@
     vesselPid=4201
   onRailsStates:
     currentOrbitSegment=
+      aimedClockSeconds=0
       angularVelocity=(0,0,0)
       argumentOfPeriapsis=0
       bodyName=null
@@ -1994,6 +2006,7 @@
     vesselPid=4201
   onRailsStates:
     currentOrbitSegment=
+      aimedClockSeconds=0
       angularVelocity=(0,0,0)
       argumentOfPeriapsis=0
       bodyName=null
@@ -2153,6 +2166,7 @@
     vesselPid=4201
   onRailsStates:
     currentOrbitSegment=
+      aimedClockSeconds=0
       angularVelocity=(0,0,0)
       argumentOfPeriapsis=0
       bodyName=null
@@ -2308,6 +2322,7 @@
     vesselPid=4201
   onRailsStates:
     currentOrbitSegment=
+      aimedClockSeconds=0
       angularVelocity=(0,0,0)
       argumentOfPeriapsis=0
       bodyName=null
@@ -2467,6 +2482,7 @@
     vesselPid=4201
   onRailsStates:
     currentOrbitSegment=
+      aimedClockSeconds=0
       angularVelocity=(0,0,0)
       argumentOfPeriapsis=0
       bodyName=null
@@ -2626,6 +2642,7 @@
     vesselPid=4201
   onRailsStates:
     currentOrbitSegment=
+      aimedClockSeconds=0
       angularVelocity=(0,0,0)
       argumentOfPeriapsis=0
       bodyName=null
@@ -2784,6 +2801,7 @@
     vesselPid=4201
   onRailsStates:
     currentOrbitSegment=
+      aimedClockSeconds=0
       angularVelocity=(0,0,0)
       argumentOfPeriapsis=0
       bodyName=null
@@ -2938,6 +2956,7 @@
     vesselPid=4201
   onRailsStates:
     currentOrbitSegment=
+      aimedClockSeconds=0
       angularVelocity=(0,0,0)
       argumentOfPeriapsis=0
       bodyName=null

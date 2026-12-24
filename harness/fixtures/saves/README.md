@@ -1993,6 +1993,14 @@ two MonoPropellant side tanks more, one with room for 20 units, because the ship
 fuel tank left. The ship's RCS switch is off (it was on); nothing else of the source changes. Same
 builder, same test.
 
+### ike-station-recorded (GAME Mode = SANDBOX, flown and recorded)
+
+Recorded by lane `DSI-2-ike-station-dock-record` on `ike-first-station`. One flight from Kerbin's ground to
+`Depot Station Duna I` (cargo delivered), on to Ike, a dock with `Ike Station` (20 MonoPropellant delivered)
+and off it again. Two docks, two undocks, 22 recordings in one committed tree, no route, one rewind point
+(the last undock), so a route needs a `SealSlot` first. Nobody recorded the ship for 188 s after the first
+undock, as in `duna-station-ike-recorded`. Harvested with `--keep-parsek`.
+
 ### minmus-first-station (GAME Mode = SANDBOX, derived from minmus-dock-ship-recorded)
 
 The host of `MDK-1-minmus-station-dock-record`: `minmus-dock-ship-recorded` (the docking Kerbal X that
@@ -2006,6 +2014,21 @@ Recorded by lane `MDK-1-minmus-station-dock-record` on `minmus-first-station`. O
 ground to a station round Minmus (60 LiquidFuel delivered) and off it again: one dock, one undock, 16
 recordings in one committed tree, no route. The first recorded flight to a station round a tilted moon.
 Harvested with `--keep-parsek`.
+
+### duna-slow-trip-recorded (GAME Mode = SANDBOX, flown and recorded)
+
+Recorded by lane `TOF-1-slow-duna-trip-record` on `kerbin-park-nerv-duna`: a nuclear ship leaves an orbit
+round Kerbin on a computed burn, goes 1.6 times round the Sun (21 million s) and into orbit round Duna. One
+recording in one committed tree; the save also holds the tree's in-flight copy. The first recorded trip of
+more than one and a half turns, which the re-aim does not fly yet. Harvested with `--keep-parsek`.
+
+### jool-fast-trip-recorded (GAME Mode = SANDBOX, flown and recorded)
+
+Recorded by lane `TOF-2-fast-jool-trip-record` on `kerbin-park-nerv-jool`: a nuclear ship leaves an orbit
+round Kerbin on a computed burn, crosses to Jool in 8.8 million s on a path that never comes back to the
+Sun, and brakes into a long ellipse. One recording in one committed tree; the save also holds the tree's
+in-flight copy. The first recorded open path round the Sun: a loop finds a closed path only for some
+launches and jumps on the others. Harvested with `--keep-parsek`.
 
 ### sun-orbit-dres-recorded (GAME Mode = SANDBOX, flown and recorded)
 

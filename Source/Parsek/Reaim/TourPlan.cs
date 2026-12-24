@@ -70,7 +70,6 @@ namespace Parsek.Reaim
         internal const string ReasonNoCommonParent = "no-common-parent";
         internal const string ReasonNeverLeft = "never-left-its-planet";
         internal const string ReasonStartsRoundTheSun = "starts-round-the-sun";
-        internal const string ReasonNothingToAim = "nothing-to-aim";
         internal const string ReasonEdge = "edge-state";
         internal const string ReasonBody = "body";
         internal const string ReasonTwoGrounds = "two-grounds-in-one-piece";
@@ -93,6 +92,8 @@ namespace Parsek.Reaim
         /// <summary>The recorded orbits round the root after the last piece, one per orbit flown; empty for a
         /// flight that ends in a piece.</summary>
         internal IReadOnlyList<OrbitSegment> FreeEnd { get; private set; }
+        /// <summary>True for a flight from one planet to another and no further, whatever moons it passes there.</summary>
+        internal bool IsDirect { get; private set; }
         /// <summary>True when the flight passes a planet or a moon between its start and its end: only such a
         /// flight has to fit.</summary>
         internal bool PassesOthers { get; private set; }
@@ -100,12 +101,14 @@ namespace Parsek.Reaim
         /// <summary>
         /// Reads the plan from a ship's recorded orbits, as much of them as lies in the span a launch plays: a lap may
         /// only be left out where it is played at all. <paramref name="groundTouches"/> are recorded instants at
-        /// which the ship stood on or flew just over the ground of the named body. Null with the reason when the
-        /// flight has no such shape. Pure.
+        /// which the ship stood on or flew just over the ground of the named body; there and in
+        /// <paramref name="moonsMetByOthers"/> are those of the ships that came with it too, which every launch turns
+        /// and times with it. Null with the reason when the flight has no such shape. Pure.
         /// </summary>
         internal static TourPlan Read(
             IReadOnlyList<OrbitSegment> recorded, IReadOnlyList<KeyValuePair<string, double>> groundTouches,
-            ITourBodies bodies, double spanStartUT, double spanEndUT, out string reason)
+            ITourBodies bodies, double spanStartUT, double spanEndUT, out string reason,
+            IReadOnlyList<KeyValuePair<string, double>> moonsMetByOthers = null)
         {
             var segments = new List<OrbitSegment>();
             for (int i = 0; recorded != null && i < recorded.Count; i++)
@@ -165,7 +168,7 @@ namespace Parsek.Reaim
                             return Refuse(ReasonEdge, out reason);
                     }
                     pieces.Add(piece);
-                    reason = ReadTiesAndCuts(piece, run, groundTouches, bodies);
+                    reason = ReadTiesAndCuts(piece, run, groundTouches, moonsMetByOthers, bodies);
                     if (reason != null)
                         return null;
                 }
@@ -173,13 +176,53 @@ namespace Parsek.Reaim
             }
             if (!pieces[0].HasExit)
                 return Refuse(ReasonNeverLeft, out reason);
-            if (arcs.Count == 0)
-                return Refuse(ReasonNothingToAim, out reason);
             plan.Pieces = pieces;
             plan.Arcs = arcs;
-            plan.PassesOthers = pieces.Count > 2 || plan.FreeEnd.Count > 0 || PassesAMoon(segments, pieces, bodies);
+            plan.IsDirect = pieces.Count == 2 && plan.FreeEnd.Count == 0;
+            plan.PassesOthers = !plan.IsDirect || PassesAMoon(segments, pieces, bodies);
             reason = null;
             return plan;
+        }
+
+        /// <summary>The recorded times piece <paramref name="piece"/> is flown between. A recorded time before the span
+        /// belongs to the first piece, one after it to the last: a dropped stage may outlast the flight.</summary>
+        internal double FromUT(int piece) => Pieces[piece].HasEntry ? Pieces[piece].EntryUT : double.NegativeInfinity;
+
+        internal double UntilUT(int piece) => Pieces[piece].HasExit ? Pieces[piece].ExitUT : double.PositiveInfinity;
+
+        /// <summary>The piece flown at <paramref name="recordedUT"/>, -1 on the way between two planets. Pure.</summary>
+        internal int PieceAt(double recordedUT)
+        {
+            for (int i = 0; i < Pieces.Count; i++)
+                if (recordedUT >= FromUT(i) && recordedUT <= UntilUT(i))
+                    return i;
+            return -1;
+        }
+
+        /// <summary>
+        /// Leaves of the recorded time <paramref name="from"/> to <paramref name="until"/> what a launch draws of a
+        /// recording that is the ship's own up to <paramref name="lineUntilUT"/>. Only the ship flies the arcs; one it left
+        /// stays at that planet, and a stage or a lander at the one it was recorded at first. False when that is nothing.
+        /// Pure.
+        /// </summary>
+        internal bool Clip(double lineUntilUT, ref double from, ref double until)
+        {
+            if (lineUntilUT > from)
+            {
+                if (lineUntilUT < until)
+                    until = PieceAt(lineUntilUT) >= 0 ? Math.Min(until, UntilUT(PieceAt(lineUntilUT))) : lineUntilUT;
+                return true;
+            }
+            for (int i = 0; i < Pieces.Count; i++)
+            {
+                double start = Math.Max(from, FromUT(i)), end = Math.Min(until, UntilUT(i));
+                if (end <= start)
+                    continue;
+                from = start;
+                until = end;
+                return true;
+            }
+            return false;
         }
 
         private static TourPlan Refuse(string why, out string reason)
@@ -276,7 +319,8 @@ namespace Parsek.Reaim
         }
 
         private static string ReadTiesAndCuts(TourPiece piece, List<OrbitSegment> run,
-            IReadOnlyList<KeyValuePair<string, double>> groundTouches, ITourBodies bodies)
+            IReadOnlyList<KeyValuePair<string, double>> groundTouches,
+            IReadOnlyList<KeyValuePair<string, double>> moonsMetByOthers, ITourBodies bodies)
         {
             double from = piece.HasEntry ? piece.EntryUT : double.NegativeInfinity;
             double until = piece.HasExit ? piece.ExitUT : double.PositiveInfinity;
@@ -297,6 +341,9 @@ namespace Parsek.Reaim
             for (int i = 0; i < run.Count; i++)
                 if (run[i].bodyName != piece.Planet && (i == 0 || run[i - 1].bodyName != run[i].bodyName))
                     piece.Ties.Add(new TourTie { Body = run[i].bodyName, RecordedUT = run[i].startUT });
+            for (int i = 0; moonsMetByOthers != null && i < moonsMetByOthers.Count; i++)
+                if (moonsMetByOthers[i].Value >= from && moonsMetByOthers[i].Value <= until)
+                    piece.Ties.Add(new TourTie { Body = moonsMetByOthers[i].Key, RecordedUT = moonsMetByOthers[i].Value });
             piece.Ties.Sort((a, b) => a.RecordedUT.CompareTo(b.RecordedUT));
 
             foreach (GhostPlaybackLogic.LoopCut cut in ReaimLoiterCompressor.ComputeCuts(run, n => bodies.Find(n)?.Mu ?? double.NaN))
@@ -312,6 +359,9 @@ namespace Parsek.Reaim
             bool before = false, after = false;
             foreach (TourTie tie in piece.Ties)
             {
+                // Another ship lands, or comes to a moon, while this one goes round.
+                if (tie.RecordedUT > cut.StartUT && tie.RecordedUT < cut.StartUT + cut.LengthSeconds)
+                    return false;
                 before |= tie.RecordedUT <= cut.StartUT;
                 after |= tie.RecordedUT > cut.StartUT;
             }

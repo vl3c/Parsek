@@ -325,7 +325,7 @@ namespace Parsek.Tests
             bool active = true;
             Assert.True(engine.TryUpdateLoopSyncedDebris(
                 between, all[between], default(TrajectoryPlaybackFlags), ctx, all, false, false,
-                8860.0, true, true, false, false, ref state, ref active));
+                8860.0, true, ref state, ref active));
             Assert.False(engine.ghostStates.ContainsKey(between));
             Assert.Contains(lines, l => l.Contains("dropped stage #" + between) && l.Contains("not drawn"));
         }

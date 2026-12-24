@@ -129,6 +129,8 @@ namespace Parsek.Tests.LoopRules
             Assert.Equal(row.Situation, Situations.Of(f, audit));
             string against = row.Against(broken);
             Assert.True(against == null, row.Key + ": " + against + "\n" + string.Join("\n", broken) + "\n" + audit.Table());
+            string unanswered = OwnerAnswersToday.Against(row.Key, OwnerAnswers.Judge(f, audit));
+            Assert.True(unanswered == null, row.Key + ": " + unanswered + "\n" + audit.Table());
         }
 
         /// <summary>Whether the rules want a supply route of the flight: it takes cargo on at the space center, a station or a base,

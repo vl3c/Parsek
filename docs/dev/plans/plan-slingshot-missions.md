@@ -3,9 +3,9 @@
 Step 6 of `plan-one-launch-planner.md`. The rules are `../route-and-loop-rules.md`, section 14 and
 "Rare alignments"; coverage cases 2 and 4 are read here too. Loops and routes alike.
 
-**Who gets it.** A flight that `ReaimClassifier` refuses today because it has more than one arc round
-the Sun (a slingshot, or the way back in the same recording), an arc of more than one turn, an open
-arc, or a start or an end round the Sun. A flight that is aimed today keeps its path bit for bit.
+**Who gets it.** A flight with more than one arc round the Sun (a slingshot, or the way back in the same recording) or that
+ends round the Sun. Later: an arc of more than one turn, an open arc, a start round the Sun. A flight from one planet to
+another and no further is aimed as before and keeps its path bit for bit.
 "Sun" below is the common parent of the bodies, so a system deeper down works the same way.
 
 ## 1. What is read from the recording: pieces and arcs
@@ -66,6 +66,8 @@ from the length of each piece.
    fit there is refined once more with the edges counted, and then with the other kinds of arc. Where
    the corner coming in is above 90 degrees that point is behind the planet: the arc then ends where it meets
    the sphere and the icon jumps along the edge, as ruled.
+   A flight with no arc to aim (past the Mun and out round the Sun) goes from one day at which its ground is right to the
+   next until its moons fit too.
 4. **Which one flies**: the first launch with a corner of at most 10 degrees and at most 1,000 m/s in all;
    when there is none in the 20 years, the cheapest of them. A flight that passes no other planet or moon
    on the way takes the cheapest launch of every window, whatever its corner. The next search starts
@@ -99,23 +101,58 @@ One answer per launch, on the types that are there (`LaunchTimingEntry` is the o
   and passed in another. In a piece that is tied to the ground the two cancel to whole days, so the climb stands on its
   pad. No body is an exception to it (`LoopTurnBackBodies.DrawnInSpace`), and what was recorded beside another ship goes
   along: lander, stage and ship keep their places to each other.
+- A predicted path that ends on the ground takes its part's turn like every other orbit, and not the turn with the ground
+  that a loop elsewhere gives it (`LoopTurnBack.ConicsTurned`).
+- The two halves of an arc round a cut or a wait are one orbit at two times. The map must not join them
+  (`TrajectoryMath.CanCoalesceOrbitFragments`): it would drive the icon by the first half alone. So each aimed orbit says
+  by how much the live clock is ahead of the recorded one on it (`OrbitSegment.aimedClockSeconds`, never saved). The
+  elements cannot tell: a small bend beside the cut gives the halves other numbers and is joined all the same.
 - What was sampled on an arc (a burn, a correction) is not drawn, and engine events there are left out, the
   shutdowns kept. Another ship or a stage is drawn near the planet it was first recorded at and not on an arc.
+- A launch holds orbits and no samples. Wherever it has no orbit, or a predicted one, a ghost is placed on a view of the
+  same launch that has the recording's samples and sections in it (`ReaimedTrajectory.DrawnSourceAt`), so a climb, a
+  landing and a stay are drawn, a part dropped beside its ship is not taken for one with nothing recorded, and a stage
+  goes over from its last sample to its fall. Every step that places a ghost or asks whether it has something to draw
+  goes through that view or `BorrowedSamplesOf`.
+- The other ships of the mission are part of the piece they fly in: where they land and the moons they come to are waited
+  for as well. One still flying when the ship leaves that planet would be cut short, so such a mission is no tour
+  (`cuts-another-ship-short`) and is timed by the rows after it, as before; only a stay (one orbit, or standing on the
+  ground) may end there.
 - `TourPath` makes a `ReaimedTrajectory` of each recording for a launch and holds that launch's turns; `TourLaunches`
   finds the launches one after the other, in small steps.
 
-To do: `LoopUnit.Tour` holds the launches; `ReaimPlan` and `ReaimSchedule` stay null, so no code for a single
-transfer window runs. Some fifteen places decide by `IsReaim` whether a unit draws its own orbits;
-they ask one new question instead, true for both kinds. A window trajectory of a tour is a
-`ReaimedTrajectory`, so the readers that know that type go on working.
+The unit has no kind of its own. It carries a relaunch schedule that searches (`MissionRelaunchSchedule`, `ISearchedLaunches`),
+whose timing entries hold a path (`LaunchTimingEntry.Path`, `ILaunchPath`); `ReaimPlan` and `ReaimSchedule` stay null, so no
+code for a single transfer window runs. Readers ask one of three questions:
+
+| Question | On `LoopUnit` |
+|---|---|
+| Does each launch draw the mission its own way? | `DrawsEachLaunch`, and `PathOf(launch)` for the trajectories and the orbits |
+| Is the ship on aimed orbits, and round which body? | `FliesAimedOrbits`, `AimedRootBody`: true for a transfer window too |
+| Are the body-fixed samples shifted by the launch's own turns? | `TakesLaunchCut`, `LaunchCutForCycle` |
+
+- **Who takes it**: the row `tour` of `MissionLoopUnitBuilder.LaunchMethods`, before the whole periods, which would time such a
+  flight by its first part alone. It refuses a flight between two planets and no further (`direct`), one that meets a station, a
+  run that finishes on earlier rules and a "faithful" loop; those go on to the rows after it, as before.
+- **The launches found are shared** by every scene and window of the session, by flight, start and interval
+  (`tourLaunches`). They are not saved: after a load they are searched again from the start of the loop, one after the other.
+- **While a launch is worked out** (4 ms in 16, all searches together) nothing is flown and there is no next launch; the
+  tooltip of the mission says that it is being worked out.
+- **An older loop** finishes the run it is on as it was, then flies the first launch of the tour after it (`EarlierRun`).
+- The Space Center draws the recorded orbits turned with their part (`LoopTurnBack.InSpace`): what it shows is the ascent and
+  the way down.
 
 ## 4. Order of work
 
 1. This page. 2. `Reaim/Tour*.cs`: the reader, the search, the launch; pure, with tests on the real
 stock orbits (merged, PR 3614). 3a. The tour read from a whole mission (`MissionTour`) and one launch of it drawn
 (`TourPath`), tested by the game's own placing of made-up flights whose true path is known (`TourPathTests`: within 1 m
-near every planet). 3b. The row in the table of launch methods, the unit and every scene. 4. Lanes.
-After that: docks and routes, a start round the Sun, the Outer Planets bodies in a
+near every planet; merged, PR 3638). 3b. The row in the table of launch methods, the unit and every scene, tested by whole
+loops of made-up flights held to the rules (`TourReplayTests`: every edge met, the ground exact, map and flight scene within
+5 m of each other; `TourShipsTests`: the ships and stages beside it, and the icon as the map's Director drives it). 4. Lanes
+`FFL-9` to `FFL-12`: four of the made-up flights in the game, every edge read by the crossing census.
+After that: laps in an orbit and days on the ground as a choice of each launch, so that a moon on the way is met and there and
+back fits at every window; docks and routes, a start round the Sun, the Outer Planets bodies in a
 test (nothing in the code names a body).
 
 ## 5. Measured

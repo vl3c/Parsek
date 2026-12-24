@@ -380,7 +380,7 @@ namespace Parsek.Tests
             lander.LoopSyncParentIdx = 0;
             Loop loop = Fly(flight, ship, lander);
             Assert.Contains(1, loop.Unit.MemberIndices);
-            Assert.True(GhostPlaybackLogic.AimsItsCoasts(loop.Units, 1));
+            Assert.True(GhostPlaybackLogic.DrawsOwnOrbits(loop.Units, 1));
             Assert.True(loop.Schedule.TryGetLadderLaunch(3, out LadderLaunch launch));
             List<OrbitSegment> effective = GhostMapPresence.ResolveEffectiveMapOrbitSegments(
                 1, lander.RecordingId, lander.OrbitSegments, launch.LaunchUT + 10.0, loop.Units, out _);
@@ -390,7 +390,7 @@ namespace Parsek.Tests
             foreach (bool aimed in new[] { true, false })
             {
                 Parsek.MapRender.PhaseChain chain = Parsek.MapRender.PhaseFactory.BuildPhaseChain(
-                    lander, 1, 0, lander.StartUT, lander.EndUT, orbitSegmentsOverride: effective, overrideIsAimedOnTheWay: aimed);
+                    lander, 1, 0, lander.StartUT, lander.EndUT, orbitSegmentsOverride: effective, overrideIsLaunchPath: aimed);
                 double drawn = chain.Phases.SelectMany(p => p.Emit(new Parsek.MapRender.SampleContext(ut, "Kerbin")))
                     .First(s => s.StartUT <= ut && s.EndUT > ut).Payload.Conic.semiMajorAxis;
                 Assert.Equal(aimed, sma == drawn);

@@ -40,5 +40,9 @@ namespace Parsek
         internal const string ForcedFaithful = "forced-faithful";
         internal const string NoPlanetTransfer = "no-planet-transfer";
         internal const string NoTransferWindows = "no-transfer-windows";
+
+        // A tour. The reader's own words follow it (MissionTour, TourPlan).
+        internal const string MeetsAStation = "meets-a-station";
+        internal const string Direct = "direct";
     }
 }
