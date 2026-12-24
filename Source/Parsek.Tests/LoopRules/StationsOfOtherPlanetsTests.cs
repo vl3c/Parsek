@@ -14,7 +14,7 @@ namespace Parsek.Tests.LoopRules
     /// happens when the player moves or loses such a station.
     /// </summary>
     [Collection("Sequential")]
-    public class StationsOfOtherPlanetsTests : IDisposable
+    public partial class StationsOfOtherPlanetsTests : IDisposable
     {
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
         private readonly ITestOutputHelper output;

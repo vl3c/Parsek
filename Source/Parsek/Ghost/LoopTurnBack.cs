@@ -341,10 +341,10 @@ namespace Parsek
                 Bodies, bodyName);
 
         // Only a sample turned back to its recorded place in space takes the window's turn: a body the
-        // flight stood on has turned under it (LaunchSideTurn).
+        // flight stood on has turned under it (LaunchSideTurn), but for a flight that has left it for a station.
         private BodyFixedTurn WithLaunchSideTurn(double shift, LoopTurnBackBodies drawn, string bodyName)
             => LaunchTurn != null && drawn != null && IsUsableOffset(ReplayOffsetSeconds)
-                && drawn.IsOrbitOnly(bodyName)
+                && (drawn.IsOrbitOnly(bodyName) || LaunchTurn.LeavesTheGroundAtUT.HasValue)
                     ? new BodyFixedTurn(shift + LaunchTurn.ShiftSecondsFor(bodyName), LaunchTurn, DrawnUT, bodyName)
                     : shift;
 

@@ -503,6 +503,11 @@ namespace Parsek
                     StationLoopCancel.ForgetRouteBackingOrigin(mission);
                     StationLockMemo.Forget(StationOriginLock.MemoKey(mission.Id));
                 }
+                if (trip?.Start != MissionTripStart.Ground || !trip.FromFirstStationAboveTheGround().StartFocus.IsSet)
+                {
+                    StationLoopCancel.ForgetRouteBackingFirst(mission);
+                    StationLockMemo.Forget(StationLockMemo.FirstKey(mission.Id));
+                }
                 if (!StationNextLock.FocusFor(mission, trip).IsSet)
                 {
                     StationLoopCancel.ForgetRouteBackingNext(mission);
@@ -1692,11 +1697,13 @@ namespace Parsek
                             else
                                 // The destination, and the start station: a class change rebuilds the
                                 // unit, and the build reads that station again (StationOriginLock). "-"
-                                // while the last build found none. The next station's token names its
+                                // while the last build found none. The station a route goes up to first has one
+                                // only while it has such a station. The next station's token names its
                                 // dock too (AppendRouteNextStation).
                                 sb.Append("SL:").Append(StationLockMemo.SignatureToken(m.Id, stationSource))
                                     .Append("@SO:").Append(StationLockMemo.SignatureToken(
-                                        StationOriginLock.MemoKey(m.Id), stationSource));
+                                        StationOriginLock.MemoKey(m.Id), stationSource))
+                                    .Append(StationLockMemo.FirstSignatureToken(m.Id, stationSource));
                             sb.Append('@');
                             // A route's launch chain base (lock plan 4.6 item 5), with or without a
                             // station: the unit rebuilds when the base is set, cleared or deferred, and

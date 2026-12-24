@@ -10,7 +10,6 @@ namespace Parsek
     internal static partial class MissionLoopUnitBuilder
     {
         internal const string ClimbDeclineStops = "it docks more than once before it leaves the planet";
-        internal const string ClimbDeclineTilted = "the station's orbit is tilted";
         internal const string ClimbDeclinePasses = "the station does not pass over the launch site as recorded: ";
         internal const string ClimbDeclineComesBack = "a part comes down again after the undock: ";
         internal const string ClimbDeclineOneRecording = "the way up and the way on are one recording";
@@ -33,6 +32,11 @@ namespace Parsek
             if (upFirst == null || ReferenceEquals(upFirst, read) || !(upFirst.StartUndockUT < plan.RecordedDepartureUT))
                 return false;
             start = StationOriginLock.Read(upFirst, request.Tree, geometry);
+            if (!request.Settings.ReadsStationsAsFlown)
+            {
+                StationLockMemo.Remember(StationLockMemo.FirstKey(request.Mission.Id), start);
+                StationLoopCancel.ObserveRouteBackingFirst(request.Mission, start, request.Committed);
+            }
             return start.HaveMeeting && start.LiveRead;
         }
 
@@ -54,8 +58,6 @@ namespace Parsek
             double exitUT = plan.RecordedSoiExitUT;
             if (trip.Stops.Exists(s => s.DockUT < exitUT))
                 decline = ClimbDeclineStops;
-            else if (station.Axis != null)
-                decline = ClimbDeclineTilted;
             StationLockResult dock = decline != null ? default(StationLockResult) : StationOriginLock.ReadDock(
                 trip.StartDockFocus, "the dock on the way up did not resolve", request.Tree, request.MemberWindowByIndex,
                 request.Committed, geometry);
@@ -74,7 +76,7 @@ namespace Parsek
                     decline = ClimbDeclinePasses + why;
             }
             double gap = passes?.LongestGapSeconds() ?? double.NaN;
-            if (decline == null && !(gap <= Math.Abs(planet.Value.RotationPeriod)))
+            if (decline == null && double.IsInfinity(gap))
                 decline = ClimbDeclinePasses + "[" + passes + "]";
             if (decline != null)
                 return null;

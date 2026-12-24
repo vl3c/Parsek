@@ -255,8 +255,8 @@ namespace Parsek
                 moonWaitClocks = MoonLaunch != null && MoonLaunch.Pad != null
                     ? new MoonWaitClocks(MoonLaunch, loiterCuts, launchCutShiftEndUT, moonTurnClocks, arrivalCutShift)
                     : null;
-                climbClocks = MoonLaunch?.Climb != null && reaimPlan.HasValue
-                    ? new ClimbClocks(MoonLaunch, loiterCuts, reaimPlan.Value.RecordedSoiExitUT, arrivalCutShift) : null;
+                climbClocks = MoonLaunch?.Climb != null && moonTurnClocks != null && reaimPlan.HasValue
+                    ? new ClimbClocks(MoonLaunch, launchSideTurnOf, loiterCuts, reaimPlan.Value.RecordedSoiExitUT, arrivalCutShift) : null;
                 arrivalTurnClocks = arrivalOrbitTurnOf != null || launchOrbitTurnOf != null
                     ? new ArrivalTurnClocks(arrivalOrbitTurnOf, launchOrbitTurnOf) : null;
                 EarlierRun = earlierRun;

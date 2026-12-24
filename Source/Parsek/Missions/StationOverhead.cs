@@ -261,33 +261,44 @@ namespace Parsek
             return usable ? offset : k * PeriodSeconds - BiasSeconds;
         }
 
+        // The most passes in a row without a usable one: past a tilted station the ground is in place once a day, and
+        // the station then once in so many days.
+        private const int MostPassesWithout = 1200;
+
         /// <summary>The offset of the last pass a launch can be taken on, at or before <paramref name="offsetSeconds"/>;
-        /// NaN when a whole turn of the planet has none. Pure.</summary>
+        /// the last pass of all when <see cref="MostPassesWithout"/> have none. Pure.</summary>
         internal double LastPassBefore(double offsetSeconds)
         {
-            long k = (long)Math.Floor((offsetSeconds + BiasSeconds) / PeriodSeconds) + 1;
-            for (int back = 0; back <= ShareSamples; back++, k--)
+            long first = (long)Math.Floor((offsetSeconds + BiasSeconds) / PeriodSeconds) + 1;
+            for (long k = first; k >= first - MostPassesWithout; k--)
             {
                 double at = ExactPass(k, out bool usable);
                 if (usable && at <= offsetSeconds)
                     return at;
             }
-            return double.NaN;
+            return (first - 1) * PeriodSeconds - BiasSeconds;
         }
 
-        /// <summary>The longest time between two passes a launch can be taken on, over a whole turn of the planet;
-        /// infinite when it has none. Pure.</summary>
+        /// <summary>The longest time between two passes a launch can be taken on; infinite when more than
+        /// <see cref="MostPassesWithout"/> come without one. Pure.</summary>
         internal double LongestGapSeconds()
         {
             double longest = 0.0, last = double.NaN;
-            for (long k = 0; k <= 2 * ShareSamples; k++)
+            long lastPass = 0;
+            for (long k = 0; k <= 3 * MostPassesWithout; k++)
             {
                 double at = ExactPass(k, out bool usable);
+                if (!usable && k - lastPass > MostPassesWithout)
+                    return double.PositiveInfinity;
                 if (!usable)
                     continue;
                 if (!double.IsNaN(last))
                     longest = Math.Max(longest, at - last);
                 last = at;
+                lastPass = k;
+                // Every pass is one: nothing changes from here on.
+                if (k == ShareSamples && UsableShare == 1.0)
+                    break;
             }
             return longest > 0.0 ? longest : double.PositiveInfinity;
         }

@@ -11,21 +11,24 @@ namespace Parsek
     internal static partial class GhostPlaybackLogic
     {
         /// <summary>
-        /// The body-fixed shift clocks of such a loop: the unit's own cuts, and from the wait on the shift that turns a
-        /// sample at the launch planet as far as the departure's orbits, whatever the ground has turned. Built when
-        /// first asked for.
+        /// The body-fixed shift clocks of such a loop: the unit's own cuts, and from the wait on the shift that puts a
+        /// sample at the launch planet back to its recorded place in space, whatever the ground has turned, with the turn
+        /// of the departure's orbits. Built when first asked for.
         /// </summary>
         internal sealed class ClimbClocks
         {
             private readonly Parsek.Reaim.MoonLaunchTiming timing;
+            private readonly Func<Parsek.Reaim.MoonWindowTurn, LaunchSideTurn> turnOf;
             private readonly IReadOnlyList<LoopCut> cuts;
             private readonly double shiftEndUT, cutBeforeTheWait;
             private readonly ArrivalCutShift arrivalCut;
             private readonly Dictionary<long, LaunchCutClock> byCycle = new Dictionary<long, LaunchCutClock>();
 
-            internal ClimbClocks(Parsek.Reaim.MoonLaunchTiming timing, IReadOnlyList<LoopCut> cuts, double shiftEndUT,
+            internal ClimbClocks(Parsek.Reaim.MoonLaunchTiming timing,
+                Func<Parsek.Reaim.MoonWindowTurn, LaunchSideTurn> turnOf, IReadOnlyList<LoopCut> cuts, double shiftEndUT,
                 ArrivalCutShift arrivalCut)
             {
+                this.turnOf = turnOf;
                 this.timing = timing;
                 this.cuts = cuts ?? new LoopCut[0];
                 this.shiftEndUT = shiftEndUT;
@@ -45,11 +48,13 @@ namespace Parsek
                     ends[i] = cuts[i].EndUT;
                     lengths[i] = cuts[i].LengthSeconds;
                 }
-                double day = timing.Climb.DaySeconds;
-                double turned = timing.WindowAt(cycle).TurnDegrees / 360.0 * day;
                 ends[count] = timing.Climb.HoldUT;
-                lengths[count] = -(cutBeforeTheWait + (timing.UndockShiftSeconds(cycle) - turned) % day);
-                return byCycle[cycle] = new LaunchCutClock(ends, lengths, shiftEndUT) { ArrivalCut = arrivalCut };
+                lengths[count] = -(cutBeforeTheWait + timing.UndockShiftSeconds(cycle) % timing.Climb.DaySeconds);
+                return byCycle[cycle] = new LaunchCutClock(ends, lengths, shiftEndUT)
+                {
+                    ArrivalCut = arrivalCut,
+                    Turn = turnOf(timing.Turns.For(cycle)).FromTheWait(timing.Climb.HoldUT),
+                };
             }
         }
 

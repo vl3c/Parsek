@@ -106,6 +106,11 @@ namespace Parsek
         private static readonly Dictionary<string, StationLoopReading> byRouteBackingNext =
             new Dictionary<string, StationLoopReading>(StringComparer.Ordinal);
 
+        // The route backing missions' FIRST station readings: the station a route that starts on the ground goes up to before
+        // it leaves for another planet, keyed by backing mission id. Same rules as byRouteBacking.
+        private static readonly Dictionary<string, StationLoopReading> byRouteBackingFirst =
+            new Dictionary<string, StationLoopReading>(StringComparer.Ordinal);
+
         // Bumped every time the readings are cleared. A route keeps its cached loop unit across
         // an in-session load (only a Cold load reloads the routes), so its loop clock compares
         // this with the one it built under and rebuilds (which reads the station again) instead
@@ -332,6 +337,30 @@ namespace Parsek
                     $"Station route next reading: mission='{mission.Name}' flies on to no station any more; reading dropped");
         }
 
+        /// <summary>Notes one build's reading of the station a route's backing mission goes up to first on its way to
+        /// another planet, by the rules of <see cref="ObserveRouteBackingOrigin"/>, for
+        /// <see cref="TryGetRouteBackingFirstReading"/>.</summary>
+        internal static void ObserveRouteBackingFirst(Mission mission, in StationLockResult result, IReadOnlyList<Recording> committed)
+        {
+            if (mission == null || string.IsNullOrEmpty(mission.Id)
+                || result.State == StationLockState.NotEvaluated
+                || !IsRouteBackingMissionId(mission.Id))
+                return;
+            ObserveRouteReading(byRouteBackingFirst, "Station route first reading", "station-route-first|",
+                mission, result, committed);
+        }
+
+        /// <summary>Drops the FIRST station reading of a route backing mission that no longer goes up to one from the
+        /// ground. Changes and logs nothing for any other mission.</summary>
+        internal static void ForgetRouteBackingFirst(Mission mission)
+        {
+            if (mission == null || string.IsNullOrEmpty(mission.Id) || !IsRouteBackingMissionId(mission.Id))
+                return;
+            if (byRouteBackingFirst.Remove(mission.Id))
+                ParsekLog.Verbose(Tag,
+                    $"Station route first reading: mission='{mission.Name}' goes up to no station first any more; reading dropped");
+        }
+
         private static void ObserveRouteReading(
             Dictionary<string, StationLoopReading> map, string label, string rateKeyPrefix,
             Mission mission, in StationLockResult result, IReadOnlyList<Recording> committed)
@@ -504,6 +533,7 @@ namespace Parsek
             byRouteBacking.Remove(backingMissionId);
             byRouteBackingOrigin.Remove(backingMissionId);
             byRouteBackingNext.Remove(backingMissionId);
+            byRouteBackingFirst.Remove(backingMissionId);
             StationLaunchCommitment.Forget(backingMissionId);
         }
 
@@ -537,17 +567,28 @@ namespace Parsek
                 && byRouteBackingNext.TryGetValue(backingMissionId, out reading);
         }
 
+        /// <summary>The last FIRST station reading of a route's backing mission
+        /// (<see cref="ObserveRouteBackingFirst"/>); false when that mission was not read since the
+        /// last load or its route goes up to no station on its way to another planet.</summary>
+        internal static bool TryGetRouteBackingFirstReading(string backingMissionId, out StationLoopReading reading)
+        {
+            reading = default(StationLoopReading);
+            return !string.IsNullOrEmpty(backingMissionId)
+                && byRouteBackingFirst.TryGetValue(backingMissionId, out reading);
+        }
+
         /// <summary>Clears the transition memory: called by every scenario load, so the first
         /// reading after it seeds instead of posting a message. Bumps
         /// <see cref="ReadingsEpoch"/>, so a route's loop clock reads its station again at its
         /// next resolve.</summary>
         internal static void ResetForLoad()
         {
-            int routes = byRouteBacking.Count + byRouteBackingOrigin.Count + byRouteBackingNext.Count;
+            int routes = byRouteBacking.Count + byRouteBackingOrigin.Count + byRouteBackingNext.Count + byRouteBackingFirst.Count;
             int holds = byRoute.Count;
             byRouteBacking.Clear();
             byRouteBackingOrigin.Clear();
             byRouteBackingNext.Clear();
+            byRouteBackingFirst.Clear();
             byRoute.Clear();
             unchecked { readingsEpoch++; }
             if (routes > 0 || holds > 0)
@@ -561,6 +602,7 @@ namespace Parsek
             byRouteBacking.Clear();
             byRouteBackingOrigin.Clear();
             byRouteBackingNext.Clear();
+            byRouteBackingFirst.Clear();
             byRoute.Clear();
             unchecked { readingsEpoch++; }
         }
