@@ -80,8 +80,14 @@ namespace Parsek
                     if (!trip.Stops[i].OnGround)
                         AddDock(trip.FocusAt(trip.Stops[i].DockUT));
             }
-            else if (StationMeetingDiagnostic.TryFindStation(tree, windows, committed, 0u, out StationMeetingCandidate first))
-                Add(first);
+            else
+            {
+                // A base on the ground is no station to be timed by (StationPhaseLock.Apply picks the same dock).
+                List<StationMeetingCandidate> docks = StationMeetingDiagnostic.FindForeignDocks(tree, windows, committed);
+                int first = docks.FindIndex(d => !StationLoopCancel.IsGroundMeeting(d));
+                if (first >= 0)
+                    Add(docks[first]);
+            }
             for (int i = 0; i < stations.Count; i++)
                 Judge(stations[i]);
         }

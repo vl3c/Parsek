@@ -88,6 +88,9 @@ namespace Parsek
         /// station (the origin's, a middle stop's), logged and ignored instead of making the
         /// state <see cref="StationLockState.MultipleStations"/>.</summary>
         public int IgnoredDockCount;
+        /// <summary>Loops only: docks with bases on the ground left out of the choice, so the one
+        /// station in space is locked.</summary>
+        public int BasesLeftOut;
         /// <summary>Route focus only: true when <see cref="Dock"/> holds the dock the reading
         /// chose by the route's dock UT (lock plan gap 9): the destination's, or on the reading of
         /// a later dock (<see cref="StationOriginLock.ReadDock"/>) that one.</summary>
@@ -153,7 +156,8 @@ namespace Parsek
             IReadOnlyList<Recording> committed,
             IBodyInfo bodyInfo,
             IStationGeometrySource source,
-            StationLockFocus focus = default(StationLockFocus))
+            StationLockFocus focus = default(StationLockFocus),
+            bool leavesOutBases = true)
         {
             var result = new StationLockResult
             {
@@ -204,6 +208,23 @@ namespace Parsek
                     result.State = StationLockState.NoStation;
                     return result;
                 }
+                docks = StationMeetingDiagnostic.FindForeignDocks(tree, timingWindows, committed);
+                // A base on the ground is no station to choose between: the one in space is the lock's.
+                if (leavesOutBases)
+                {
+                    int bases = docks.RemoveAll(d => StationLoopCancel.IsGroundMeeting(d));
+                    if (bases > 0 && docks.Count == 0 && candidate.Origin == StationMeetingOrigin.DockBranchPoint)
+                    {
+                        // Only bases: the candidate stays the read the log names, and it never matches.
+                        docks.Add(candidate);
+                    }
+                    else if (bases > 0)
+                    {
+                        result.BasesLeftOut = bases;
+                        if (candidate.Origin == StationMeetingOrigin.DockBranchPoint)
+                            candidate = docks[0];
+                    }
+                }
                 result.HaveCandidate = true;
                 result.Candidate = candidate;
 
@@ -212,7 +233,6 @@ namespace Parsek
                 // extraction sees no Dock branch point, so rejecting here would turn a mission that
                 // phase-locks today into a free loop whatever the live stations do; its own
                 // relative-section multi-rendezvous rule has already run.
-                docks = StationMeetingDiagnostic.FindForeignDocks(tree, timingWindows, committed);
                 for (int i = 0; i < docks.Count; i++)
                 {
                     if (IsSameStation(candidate.StationPid, candidate.StationGuid, docks[i]))

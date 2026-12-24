@@ -59,7 +59,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.StationToStation, Route, "kerbin-two-stations-tilted").Meets(),
             Row(Situations.StationToStation, Loop, "mun-two-stations").Gap(S5Ground, Dock(67.8), Parts(614)),
             Row(Situations.StationToStation, Route, "mun-two-stations").Meets(),
-            Row(Situations.StationToStation, Loop, "mun-low-two-stations").Meets(),
+            Row(Situations.StationToStation, Loop, "mun-low-two-stations").Gap(S5Ground, Dock(41.4), Parts(609)),
             Row(Situations.StationToStation, Route, "mun-low-two-stations").Meets(),
             Row(Situations.NextStation, Loop, "kerbin-three-stations").Gap(S5Stay, Wait(54100)),
             Row(Situations.NextStation, Route, "kerbin-three-stations").Gap(S5Stay, Wait(7290)),
