@@ -208,6 +208,7 @@ namespace Parsek.Tests
             "eve3-landing-stock",
             "fw24",
             "fw24-switch-link-105",
+            "ike-station-recorded", // the hop to Ike and the dock there
             "ike-first-station", // the hop to Ike again
             "miner-launch-recorded",
             "minmus-dock-ship-recorded",
@@ -222,6 +223,8 @@ namespace Parsek.Tests
             "station-phasing-recorded",
             "station-stay-recorded",
             "sun-orbit-dres-recorded",
+            "duna-slow-trip-recorded",
+            "jool-fast-trip-recorded",
             "station-trio-recorded",
         };
 

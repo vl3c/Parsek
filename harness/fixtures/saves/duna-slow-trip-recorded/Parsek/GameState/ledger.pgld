@@ -1,0 +1,146 @@
+version = 0
+recordingSchemaGeneration = 4
+takeBackFromCseq = 1
+allowNegativeLocked = 0
+GAME_ACTION
+{
+	ut = 38903200.040000007
+	type = 4
+	actionId = act_22d28a43602f41818598318ed357cf43
+	seq = 1
+	cseq = 2
+	insideRepSeed = True
+	milestoneId = RecordsAltitude
+	milestoneFundsAwarded = 0
+	milestoneRepAwarded = 0
+	milestoneSciAwarded = 0
+	milestoneRecordThresholds = 3
+	milestoneRecordBand = 3:0:0:0,4:0:0:0,5:0:0:0
+}
+GAME_ACTION
+{
+	ut = 38903200.040000007
+	type = 4
+	actionId = act_e99ddf436cb346c59f9ebe35123a3b0c
+	seq = 2
+	cseq = 3
+	insideRepSeed = True
+	milestoneId = RecordsAltitude
+	milestoneFundsAwarded = 0
+	milestoneRepAwarded = 0
+	milestoneSciAwarded = 0
+	milestoneRecordThresholds = 0
+}
+GAME_ACTION
+{
+	ut = 38903200.040000007
+	type = 4
+	actionId = act_e3a3eba2ed9141e68aad9c6964c7e8fa
+	seq = 3
+	cseq = 4
+	insideRepSeed = True
+	milestoneId = RecordsSpeed
+	milestoneFundsAwarded = 0
+	milestoneRepAwarded = 0
+	milestoneSciAwarded = 0
+	milestoneRecordThresholds = 2
+	milestoneRecordBand = 3:0:0:0,4:0:0:0
+}
+GAME_ACTION
+{
+	ut = 59962174.116932333
+	type = 4
+	actionId = act_a04d196adacb4a18956d80657705a3a6
+	recordingId = 4ccacd529a8b49e5b6f72299e0dec3bb
+	seq = 1
+	cseq = 5
+	insideRepSeed = True
+	milestoneId = Duna/Flyby
+	milestoneFundsAwarded = 0
+	milestoneRepAwarded = 0
+	milestoneSciAwarded = 0
+	milestoneCompletedAs = manned
+}
+GAME_ACTION
+{
+	ut = 59962174.116932333
+	type = 43
+	actionId = act_c8117d4b2488497c9a82941e854a142a
+	recordingId = 4ccacd529a8b49e5b6f72299e0dec3bb
+	seq = 2
+	cseq = 6
+	milestoneId = Duna/Flyby
+	milestoneKind = manned
+}
+GAME_ACTION
+{
+	ut = 60001619.724465281
+	type = 4
+	actionId = act_192000ed54f645e6b6949a634c16594b
+	recordingId = 4ccacd529a8b49e5b6f72299e0dec3bb
+	seq = 3
+	cseq = 7
+	insideRepSeed = True
+	milestoneId = Duna/Orbit
+	milestoneFundsAwarded = 0
+	milestoneRepAwarded = 0
+	milestoneSciAwarded = 0
+	milestoneCompletedAs = manned
+	milestoneVesselName = Duna Rocket
+	milestoneVesselFlag = 
+	milestoneCrew = Valentina Kerman
+}
+GAME_ACTION
+{
+	ut = 60001619.724465281
+	type = 43
+	actionId = act_f7ff66f7a6c64e3c975781c16542b502
+	recordingId = 4ccacd529a8b49e5b6f72299e0dec3bb
+	seq = 4
+	cseq = 8
+	milestoneId = Duna/Orbit
+	milestoneKind = manned
+}
+GAME_ACTION
+{
+	ut = 38903201.400000229
+	type = 11
+	actionId = act_ee76702aa70a478692dd6d08ee63b6b2
+	recordingId = 4ccacd529a8b49e5b6f72299e0dec3bb
+	seq = 1
+	cseq = 9
+	kerbalName = Valentina Kerman
+	kerbalRole = Pilot
+	startUT = 3.89032E+07
+	endUT = 60001736
+	endState = 0
+	xpGained = 0
+}
+PROGRESS_SEED
+{
+	captured = True
+	node = FirstLaunch
+	node = Jool/Flyby
+	node = Jool/Orbit
+	node = Kerbin/Escape
+	node = Kerbin/Orbit
+	node = ReachedSpace
+	node = Sun/Escape
+	node = Sun/Flyby
+	node = Sun/Orbit
+	RECORD
+	{
+		id = RecordsAltitude
+		paidCount = 2
+	}
+	RECORD
+	{
+		id = RecordsDistance
+		paidCount = 2
+	}
+	RECORD
+	{
+		id = RecordsSpeed
+		paidCount = 2
+	}
+}
