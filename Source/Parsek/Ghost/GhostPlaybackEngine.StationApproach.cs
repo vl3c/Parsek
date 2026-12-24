@@ -100,7 +100,7 @@ namespace Parsek
         private bool stationApproachDrawStationLost;
 
         // One live-station read per frame for the after-dock hide (keyed on the raw frame UT), in
-        // two places so the two stations of one run do not push each other out within a frame.
+        // three places so the stations of one run do not push each other out within a frame.
         private struct StationLiveReading
         {
             internal double UT;
@@ -110,7 +110,10 @@ namespace Parsek
         }
 
         private readonly StationLiveReading[] stationLiveCache =
-            { new StationLiveReading { UT = double.NaN }, new StationLiveReading { UT = double.NaN } };
+        {
+            new StationLiveReading { UT = double.NaN }, new StationLiveReading { UT = double.NaN },
+            new StationLiveReading { UT = double.NaN },
+        };
 
         internal IReadOnlyDictionary<string, StationApproachRuntime> StationApproachRuntimeForTesting
             => stationApproachRuntime;
@@ -127,8 +130,8 @@ namespace Parsek
             stationApproachDrawIndex = -1;
             stationApproachDrawMeasured = false;
             stationApproachDrawStationLost = false;
-            stationLiveCache[0].UT = double.NaN;
-            stationLiveCache[1].UT = double.NaN;
+            for (int i = 0; i < stationLiveCache.Length; i++)
+                stationLiveCache[i].UT = double.NaN;
         }
 
         /// <summary>
@@ -274,6 +277,8 @@ namespace Parsek
             if (!unit.Launches.TryGetActiveStationLeftover(
                     currentUT, plan.IsLaterDock, out long launch, out double leftover))
                 return none;
+            if (plan.IsStartDock)
+                leftover = 0.0;
             launchUT = unit.Launches.LaunchUT(launch);
             GhostPlaybackLogic.LoopApproachTimeline timeline = GhostPlaybackLogic.ResolveLaunchApproachTimeline(
                 unit.Launches, currentUT, unit.SpanStartUT, unit.SpanEndUT, spanLoopUT,
@@ -435,7 +440,7 @@ namespace Parsek
 
         private bool IsStationLiveThisFrame(LoopStationApproachPlan plan, double frameUT)
         {
-            ref StationLiveReading reading = ref stationLiveCache[plan.IsLaterDock ? 1 : 0];
+            ref StationLiveReading reading = ref stationLiveCache[plan.IsStartDock ? 2 : plan.IsLaterDock ? 1 : 0];
             if (reading.UT == frameUT && reading.Pid == plan.StationPid
                 && string.Equals(reading.Guid, plan.StationGuid, StringComparison.Ordinal))
                 return reading.Live;

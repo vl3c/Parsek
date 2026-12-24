@@ -93,7 +93,11 @@ namespace Parsek
             // the watch now (the carrier docked early), and a later row of the vessel that it hides
             // (the merged ship and station while the live station exists) does not go on.
             bool hiddenByStation = IsUnitMemberHiddenByStationApproach(unit, i, ctx.currentUT, spanLoopUT);
-            bool laterRow = GhostPlaybackLogic.HasLaterSameVesselRow(unit, trajectories, i, memberEndUT);
+            // A dock with the live station ends the line also when the ship is drawn again after its
+            // undock, unless the ship stood on the port until then: its next piece takes the watch.
+            bool laterRow = GhostPlaybackLogic.HasLaterSameVesselRow(unit, trajectories, i, memberEndUT)
+                && (!IsWatchedLineEndAtStationDock(unit, i, ctx.currentUT, spanLoopUT)
+                    || GhostPlaybackLogic.DockedHoldLeadsOn(unit, i, ctx.currentUT));
             if (laterRow && unit.StationApproach != null)
             {
                 GhostPlaybackLogic.LoopUnit u = unit;

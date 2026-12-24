@@ -165,9 +165,10 @@ namespace Parsek.Tests
             Assert.Contains("method=turned-to-moon refused=[both-stations: no-destination-station; "
                 + "turned-ground-launch: ground-launch-not-turned]", Line());
             lines.Clear();
+            StationLadder.GroundLaunchesTurnForTesting = true;
             BuildPlanetLoop();
             Assert.Contains("method=between-planets refused=[both-stations: no-destination-station; "
-                + "turned-ground-launch: ground-launch-not-turned; turned-to-moon: not-a-planet-and-its-moon; tour: no-ship-flies-round-the-sun; whole-periods: to-another-planet]", Line());
+                + "turned-ground-launch: not-ground-to-one-station; turned-to-moon: not-a-planet-and-its-moon; tour: no-ship-flies-round-the-sun; whole-periods: to-another-planet]", Line());
             lines.Clear();
             MissionLoopUnitBuilderTests.BuildFlownDunaDirectUnit(forceFaithful: true);
             Assert.Contains("method=none", Line());
@@ -291,7 +292,7 @@ namespace Parsek.Tests
             taken.Settings = LaunchSettings.For(taken.Mission, UnitTiming.From(10.0));
             Assert.Null(method.Apply(taken, LaunchPlan.AsRecorded(1.0, 2.0, 3.0)));
             Refuses(method, RequestOf(BuildMunLoop), "moon-out-of-place", (ref LaunchPlanRequest r) =>
-                ((MoonSystemBodies)r.Bodies).KnowsMoonOrbits = false);
+                r.Bodies = new MoonSystemBodies { KnowsMoonOrbits = false });
         }
 
         [Fact]
@@ -327,13 +328,21 @@ namespace Parsek.Tests
         public void TheSettings_TellALoopFromARoute()
         {
             LaunchPlanRequest loop = RequestOf(BuildPlanetLoop), route = RequestOf(BuildPadRoute);
-            Assert.False(loop.Settings.MayCircle || loop.Settings.OneShipAtATime || loop.Settings.TurnsGroundLaunch);
+            Assert.False(loop.Settings.MayCircle || loop.Settings.OneShipAtATime);
             Assert.True(loop.Settings.TimesLoneStation);
+            Assert.True(loop.Settings.CountsFromItsAnchor && loop.Settings.TurnsGroundLaunch);
+            Assert.False(route.Settings.CountsFromItsAnchor);
+            // The one switch that gives a loop its timing from before 1.0.6; a route's stations time it either way.
+            LaunchSettings before = LaunchSettings.For(loop.Mission, UnitTiming.Earlier());
+            Assert.False(before.TurnsGroundLaunch || before.UsesTripStations || before.LoopsFollowStations);
+            Assert.True(before.TimesLoneStation);
+            LaunchSettings routeBefore = LaunchSettings.For(route.Mission, UnitTiming.Earlier());
+            Assert.True(routeBefore.TurnsGroundLaunch && routeBefore.UsesTripStations);
             Assert.True(route.Settings.MayCircle && route.Settings.OneShipAtATime && route.Settings.TurnsGroundLaunch);
             Assert.False(route.Settings.TimesLoneStation);
             foreach (LaunchPlanRequest r in new[] { loop, route })
             {
-                Assert.Equal(TripTiming.UsesTripStations(r.Mission), r.Settings.UsesTripStations);
+                Assert.True(r.Settings.UsesTripStations);
                 Assert.False(r.Settings.FollowsEarlierRules);
                 Assert.True(r.Settings.ReservesLandingRoom && r.Settings.AnnouncesLaunches);
                 LaunchSettings earlier = LaunchSettings.For(r.Mission, UnitTiming.Earlier().AsTrial());
@@ -343,7 +352,7 @@ namespace Parsek.Tests
             }
             LaunchSettings none = LaunchSettings.For(null);
             Assert.False(none.UsesTripStations || none.MayCircle || none.OneShipAtATime || none.TurnsGroundLaunch
-                || none.TimesLoneStation || none.FollowsEarlierRules || none.ReservesLandingRoom || none.AnnouncesLaunches);
+                || none.TimesLoneStation || none.CountsFromItsAnchor || none.FollowsEarlierRules || none.ReservesLandingRoom || none.AnnouncesLaunches);
         }
 
         // ---- helpers ----

@@ -42,6 +42,15 @@ namespace Parsek
                 && !(unit.HasDescentTrigger && unit.IsDescentMember(memberIndex))
                 && unit.Launches.TryGetActiveStationLeftover(currentUT, plan.IsLaterDock, out _, out _);
 
+        /// <summary>Whether member <paramref name="memberIndex"/>'s docked hold reaches the ship's own next
+        /// piece on the launch active now, so a watch on it goes on past the dock. Pure over the unit.</summary>
+        internal static bool DockedHoldLeadsOn(in LoopUnit unit, int memberIndex, double currentUT)
+        {
+            LoopStationApproachPlan plan = unit.StationApproachOf(memberIndex);
+            return plan != null && plan.DockedHoldNextIndex >= 0
+                && MayStandOnStation(unit, memberIndex, plan, currentUT);
+        }
+
         /// <summary>The ship's last recorded place on the station, in the station's own frame: what the
         /// approach's last frame is drawn with. False when the plan has none (timing only). Pure.</summary>
         internal static bool TryGetDockOffset(
