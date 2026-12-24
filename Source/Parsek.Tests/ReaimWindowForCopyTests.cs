@@ -241,6 +241,7 @@ namespace Parsek.Tests
                 "duna-one-recorded early=21194 short=59735 seconds=0",
                 "duna-park-recorded early=20916 short=270150 seconds=0",
                 "duna-second-station early=21157 short=54632 seconds=0",
+                "duna-two-stations-recorded early=21157 short=54632 seconds=0",
                 "eeloo-orbit-recorded early=20590 short=17134 seconds=0",
                 "eve-gilly-recorded early=21401 short=88558 seconds=0",
                 "eve-orbit-recorded early=21401 short=88558 seconds=0",

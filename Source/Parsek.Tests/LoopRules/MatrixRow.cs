@@ -186,6 +186,9 @@ namespace Parsek.Tests.LoopRules
         internal const string Return = "ROUTE-RETURN-TO-START-STATION-OLD-PHASE";
         // The ruling Q4 of 2026-12-10 ("docks and disappears") is older than the design rule that no part is left out.
         internal const string GoneAtDock = "LOOP-HIDES-ITS-SHIP-AT-THE-FIRST-DOCK";
+        // A ship put in the past and flown on later: 188 s of its orbit lie between two of its recordings, in neither, and a
+        // looped or route ship is hidden there. No bridge spans two recordings.
+        internal const string NobodyRecorded = "LOOP-SHIP-HIDDEN-BETWEEN-TWO-RECORDINGS";
         // Both timed parts of the launch are the first station's; the second one is never waited for.
         internal const string SecondStation = "ROUTE-GROUND-SECOND-STATION-NOT-TIMED";
         // The station passes over the pad twice a day, once going north and once going south; the flight fits one of them.

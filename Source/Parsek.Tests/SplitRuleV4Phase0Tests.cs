@@ -1157,12 +1157,14 @@ namespace Parsek.Tests
                         {
                             prodAfterRuns++;
                             // The cloned fork is the TIP piece alone; the whole line's later
-                            // chain pieces are not on the Re-Fly line, so compare up to its end.
-                            double until = refly.EndUT;
+                            // chain pieces are not on the Re-Fly line, so compare up to its end: a
+                            // maneuver that ends with it is judged by the next piece, which only the
+                            // whole line has.
+                            double until = whole.EndUT > refly.EndUT + 1e-3 ? refly.EndUT - 0.01 : refly.EndUT;
                             string wa = VerdictsFrom(wholeJ, ce, until), pa = VerdictsFrom(prodJ, ce, until);
                             bool ok = SpacedFromTheReFlyCutOnly(wholeJ, prodJ, ce, until);
                             if (wa == pa) prodAfterEqual++;
-                            else if (fixture == "interbody-route-recorded" && ok)
+                            else if (SpacedFixtures.Contains(fixture) && ok)
                             {
                                 prodAfterAccepted++;
                                 accepted.Add(string.Format(Ic, "{0} fence={1} committed end={2}", fixture, F1(w.ut), F1(ce)));
@@ -1188,7 +1190,7 @@ namespace Parsek.Tests
                     snappedOffsets.Count, snappedOffsets[0], snappedOffsets[snappedOffsets.Count / 2], snappedOffsets[snappedOffsets.Count - 1]));
             sb.AppendLine("skips: " + string.Join(", ", skips.Select(s => s.Key + " " + s.Value)));
             sb.AppendLine(string.Format(Ic, "PRODUCTION reading GATE (HEAD organized to the fork's start): fork=same, verdicts from the "
-                + "organized end on equal {0} of {1}; accepted differences {2} (an L1 dropped by spacing from the Re-Fly cut, interbody-route-recorded); "
+                + "organized end on equal {0} of {1}; accepted differences {2} (an L1 dropped by spacing from the Re-Fly cut, " + string.Join(" and ", SpacedFixtures) + "); "
                 + "not accepted {3}", prodAfterEqual, prodAfterRuns, prodAfterAccepted, prodAfterUnaccepted));
             foreach (string a in accepted) sb.AppendLine("  accepted: " + a);
             sb.AppendLine(string.Format(Ic, "sanity line, circular (the prior cuts are the whole line's, handed in): kept cuts at or before "
@@ -1230,11 +1232,14 @@ namespace Parsek.Tests
             Assert.True(prodRuns > 0);
             Assert.Equal(prodRuns, prodBeforeEqual);
             // The gate (revision 5): the fork that repeats the original flight reads the original
-            // verdicts from the organized end on, except the three named spacing differences.
+            // verdicts from the organized end on, except the four spacing differences in the two named fixtures: three in
+            // the first, and the Minmus ship's burn 2 s after the cut at 455.0.
             Assert.Equal(0, prodAfterUnaccepted);
-            Assert.Equal(3, prodAfterAccepted);
+            Assert.Equal(4, prodAfterAccepted);
             Assert.Equal(prodAfterRuns, prodAfterEqual + prodAfterAccepted);
         }
+
+        private static readonly string[] SpacedFixtures = { "interbody-route-recorded", "minmus-dock-ship-recorded" };
 
         /// <summary>The verdicts from <paramref name="ce"/> on differ only where the whole line
         /// keeps an L1 that the Re-Fly line drops by spacing from the Re-Fly cut itself (the

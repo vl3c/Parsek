@@ -65,7 +65,7 @@ Lane LP-3 reads the first line in the game on launch 0 and after ten years.
 - Cause: a stretch recorded beside a station is drawn beside the live one (`Recording/RelativeAnchorResolver.cs:230-257`, `ParsekFlight.TimelinePlayback.cs:604`), and the next stretch on the ship's own recorded path. Where the live station is not exactly where the recording had it, the change of footing is a step. An approach is blended from one to the other (`ParsekFlightGhostPositioner.StationApproach.cs:246`); a departure is not.
 - Mirror: arrivals are right (docks miss by 0 to 0.7 m, no step).
 - Smallest fix: the approach blend run backwards: from the undock to the end of the stretch beside the station the weight goes from the live station to the ship's own path.
-- Rows: `Leaving` in `SituationMatrixTests` (three routes).
+- Rows: `Leaving` in `SituationMatrixTests` (three routes, and `duna-two-stations-recorded`, whose Duna station is not lined up either: 878 km).
 
 ---
 
@@ -130,11 +130,21 @@ What the player sees: the watched ship is gone from the picture during a wait, a
 
 ---
 
+## LOOP-SHIP-HIDDEN-BETWEEN-TWO-RECORDINGS: a looped or route ship is hidden for the time nobody recorded it, between two of its recordings [FILED 2026-12-24 from `duna-two-stations-recorded` (lane DSS-1); computed, not looked at in the game; loops and supply routes, low, a question for the owner; OPEN]
+
+- What the player sees: 45 s after it leaves the first Duna station the ship is gone, and 188 s later it is back on its orbit.
+- Cause: the flight was committed there and taken up again later with Fly or Switch-To. Between the two recordings (UT 72353312.46 to 72353500.04) no recording holds the ship. `CoastBridgePlayback` spans a hole inside one recording, not one between two.
+- The same hole keeps the landing-side trigger off (`Reaim/DescentTrigger.cs`, contiguous=False), so this flight does not wait at Duna's edge as `duna-second-station` does.
+- To decide: draw the orbit it left on across the hole when both sides lie on one orbit, or leave it hidden. "Never leaves a part out" is about flown parts; this one was flown and not recorded.
+- Rows: `NobodyRecorded` in `SituationMatrixTests` (loop and route).
+
+---
+
 ## ROUTE-GROUND-SECOND-STATION-NOT-TIMED: a supply route from the ground to one station and on to a second one misses the second by up to 1,941 km [FILED 2026-12-24 from `kerbin-ground-two-stations`; computed, not looked at in the game; supply routes, high; OPEN]
 
 - What the player sees: the first dock is right, the second is made in empty space.
 - Cause: a launch from the ground has two things to time, the turn of the ground and one station, and both go to the first station. A route that starts at a station waits docked until the next one is in place; this one does not.
-- Rows: `SecondStation` in `ForgedMatrixTests`.
+- Rows: `SecondStation` in `ForgedMatrixTests`, and in `SituationMatrixTests` the first recorded one, `duna-two-stations-recorded` (the second Duna station missed by up to 1,022 km; the first is not timed either, planner step 5.2).
 
 ---
 
@@ -642,6 +652,7 @@ Order of the remaining work (since 2026-12-23, loops and routes together): `docs
 - Recording lanes for three missing flight shapes, AUTHORED 2026-12-22, all green 2026-12-22 and 2026-12-23 (each records a fixture, no route): `RDK-3-origin-redock-record` (T6.1: two docks in a row at the station the route starts from; fixture `bdock-origin-redock-recorded`), `RDK-4-station-flown-redock-record` (T6.6: the station flown back onto the ship; fixture `bdock-station-flown-recorded`) and `STY-0-station-stay-round-trip-record` (T5.0c: five laps docked at the second station inside a round trip; fixture `station-stay-recorded`; three INVALID flights on 2026-12-22 by the mission's own fault, green once reworked). One mission, `station_pair_dock`, with one opt-in third leg each; host `station-pair-rcs-lko` is new for the last two. Fixtures harvested; route lanes RDK-5, LSD-14 and RDK-6 green 2026-12-23 (RDK-6 after the fix of ROUTE-STATION-FLOWN-IN-THE-RECORDING-READS-MOVED).
 - A to B to a different C (R8), BUILT 2026-12-23, flown green the same day (LSD-18; the round trip A to B to A is LSD-14): the ship waits docked at B, with no cap, until C lines up; C has its own reading and holds the route when it is gone or moved. `docs/dev/plans/plan-one-wait-schedule.md` 4.4. The ship closes on live C, and on a round trip on live A at the return dock.
 - T5.0b, the three-station recording lane: green 2026-12-23 on its second flight. `STY-1-three-station-stay-record` loads at Station A, delivers at Station B, stays docked there three laps on rails and flies on to Station C with the rest (STY-0's mission with the new parameter `thirdTargetName`; new host `station-trio-rcs-lko`, Station C 8 km behind on the same orbit). Harvested into `station-trio-recorded`; LSD-18 flies on it.
+- T5.0d and T5.7b, the flights with stations round other bodies, recorded 2026-12-24 (each a fixture, no route): `DSS-1-second-duna-station-dock-record` (`duna-two-stations-recorded`: Kerbin's ground, a Duna station, a second Duna station, the first recorded trip between planets with two docked stops) and `MDK-0-minmus-docking-ship-record` (`minmus-dock-ship-recorded`: a ship with a free docking port in Minmus orbit). Still to fly: the Minmus depot dock itself (MDK-1, not written), DSL-1 (on to Duna's ground) and DSI-1 (on to Ike). Played through the rules headless (`SituationMatrixTests`), the Duna flight as a route delivers at both stations but is timed to neither: its ship docks up to 1,022 km from the live second one (planner step 5.2, ROUTE-GROUND-SECOND-STATION-NOT-TIMED), and is hidden for 188 s between them (LOOP-SHIP-HIDDEN-BETWEEN-TWO-RECORDINGS).
 
 ### B. Built but never proven in a real game (test status 2026-12-19, main 12cd82b)
 
@@ -651,7 +662,7 @@ Green today: rover routes on Kerbin (RVR lanes, with the middle-stop render RVR-
 - B2. A route that holds when its station is moved and resumes when the station is back, start station and destination both.
 - B4. The Trim window itself: Apply (RVR-30) and Create Paused (RVR-26) are pressed and green; GUI-26 owes a re-flight.
 - B6. The route ship docking on screen as the cargo arrives, with the destination loaded (A2).
-- B7. A planet-to-planet route (Duna) flown through real warp to a real delivery, as a gated lane. Its launch windows are gated by an in-game cell only (H34); IR-5's early flights saw the KSC to Duna route fire and deliver, unpinned. The remainder of FIXTURE-MOON-AND-INTERBODY-ROUTE-DISPATCH (a Minmus depot route, a Duna or Ike station route, a career twin of the inter-body fixture) is part of this item. Proposed order (index, "Build order"): after the trajectory solver's W1 landing step, which moves delivery times, and after REAIM-S4-DELIVERY-OFFSET-COLD-CACHE. Lane IR-16 authored 2026-12-24, never flown: two deliveries of the save's Duna route, the first watched from the station; headless (`RouteTimelineLaneTests`) both land whole at whole turns of the station, and the drawn ship is about 21 m from the live station at the dock (5 m as recorded, the rest a steady 0.03 s of the wait round Duna, which has no approach plan to take it up).
+- B7. A planet-to-planet route (Duna) flown through real warp to a real delivery, as a gated lane. Its launch windows are gated by an in-game cell only (H34); IR-5's early flights saw the KSC to Duna route fire and deliver, unpinned. The remainder of FIXTURE-MOON-AND-INTERBODY-ROUTE-DISPATCH (a Minmus depot route, a Duna or Ike station route, a career twin of the inter-body fixture) is part of this item; since 2026-12-24 there is a recorded flight to two Duna stations (`duna-two-stations-recorded`) and a ship with a docking port at Minmus (`minmus-dock-ship-recorded`), the depot dock there is still to fly. Proposed order (index, "Build order"): after the trajectory solver's W1 landing step, which moves delivery times, and after REAIM-S4-DELIVERY-OFFSET-COLD-CACHE. Lane IR-16 authored 2026-12-24, never flown: two deliveries of the save's Duna route, the first watched from the station; headless (`RouteTimelineLaneTests`) both land whole at whole turns of the station, and the drawn ship is about 21 m from the live station at the dock (5 m as recorded, the rest a steady 0.03 s of the wait round Duna, which has no approach plan to take it up).
 - B8. A linked round-trip pair actually dispatching in turn. Lane IR-16 (authored 2026-12-24, never flown) links the Duna and the Mun route of one save and has each fly twice, in turn; headless they do. Owed: a true pair, A to B and B back to A, and "every N loops" live. No fixture holds two flights between the same two stations in opposite directions, so it needs a recording.
 - B9. Routes on the modded installs beyond MC-6, and on the copy of the owner's own game.
 - B10. Rewind, Re-Fly, F9 and a cold load through a running ORBITAL route; every such lane today is a surface route. F9 and cold load: lane LSD-17 green 2026-12-23. Rewind to Launch: lane LSD-20 authored 2026-12-24, never flown; headless (`RouteTimelineLaneTests`) the later deliveries come again once, at the same instants, for a launch in a wait and in a run. Re-Fly and merge: lane LSD-21 authored 2026-12-24, never flown; the same headless cells pass.

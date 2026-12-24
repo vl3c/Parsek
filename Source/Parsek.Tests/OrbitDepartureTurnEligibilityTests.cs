@@ -430,6 +430,7 @@ namespace Parsek.Tests
             "duna-one-recorded 1ccdb192 ELIGIBLE",
             "duna-park-recorded ced78481 ELIGIBLE",
             "duna-second-station 3daf0cff ELIGIBLE", // duna-depot-undocked's flight again
+            "duna-two-stations-recorded 3daf0cff ELIGIBLE", // the same flight, on to a second station
             "duna3-landing-stock 3b58b100 ELIGIBLE",
             "eeloo-orbit-recorded d4ce5c45 ELIGIBLE",
             "eve-gilly-recorded 16af6b5e launch-moon", // 54 minutes inside the Mun's SOI on the way out

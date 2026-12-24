@@ -201,10 +201,12 @@ namespace Parsek.Tests
             "duna-aerocapture-recorded",
             "duna-direct-landing-recorded",
             "duna-long-park-landing-recorded",
+            "duna-two-stations-recorded", // four of its seventeen; the other thirteen are a 1.0 flight's
             "duna3-landing-stock",
             "eve3-landing-stock",
             "fw24",
             "fw24-switch-link-105",
+            "minmus-dock-ship-recorded",
             "minmus-duna-recorded",
             "minmus-ground-duna-recorded",
             "minmus-kpark-duna-recorded",

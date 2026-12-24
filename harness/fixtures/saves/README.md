@@ -1952,6 +1952,22 @@ port stands 8 m in front of the ship's free one and closes at 0.15 m/s, so the t
 about 53 s after the save's UT 72353500. Built by `harness/tools/build_second_station.py` (a new
 target is one row in its `TARGETS`), drift-gated by `harness/lib/test_second_station.py`.
 
+### duna-two-stations-recorded (GAME Mode = SANDBOX, flown and recorded)
+
+Recorded by lane `DSS-1-second-duna-station-dock-record` on `duna-second-station`. One flight from
+Kerbin's ground to `Depot Station Duna I` (257.83 LiquidFuel and 315.13 Oxidizer delivered), off it
+again, and 284 s later a dock with `Duna Station II`, which takes 60 LiquidFuel. Two docks, two
+undocks, 17 recordings in one committed tree, no route. Nobody recorded the ship for 188 s between
+the two docks (the source save is that much later than its last recording). Harvested with
+`--keep-parsek`.
+
+### minmus-dock-ship-recorded (GAME Mode = SANDBOX, flown and recorded)
+
+Recorded by lane `MDK-0-minmus-docking-ship-record`: B12's flight from the pad into Minmus orbit by the
+docking Kerbal X, whose Clamp-O-Tron is free. 12 recordings in one committed tree, one rewind point,
+no dock and no route. It is the source of the Minmus depot dock (MDK-1, a station from
+`harness/tools/build_second_station.py`). Harvested with `--keep-parsek`.
+
 ### depot-route-ground-stop-derived (GAME Mode = SANDBOX, derived from depot-route-recorded)
 
 The host of `LSD-15-route-ground-stop-then-station`: a flight that docks at a depot on the ground and

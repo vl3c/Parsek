@@ -799,7 +799,10 @@ verdicts from the organized end on are equal on 51 (11.7), and the 3 others are 
 one shape in interbody-route-recorded (an L1 under 45 s after the Re-Fly cut, at 6625997.2 at the
 rewind instant and 0.5 s after it, and at 6655243.0 0.5 s after it), which the whole line keeps
 and the Re-Fly line drops by spacing, because there the Re-Fly cut is a real row boundary (HEAD
-ends there). Any other difference fails the gate. The kept cut set at or before the organized end
+ends there). Any other difference fails the gate. (Since 2026-12-24 the sweep reads 94 such runs, 90 equal, and
+a fourth accepted one of the same shape: minmus-dock-ship-recorded, a burn 2 s after the Re-Fly cut
+at 455.0. A maneuver that ends with the fork itself is left out: the piece after it, which only the
+whole line has, decides it.) The kept cut set at or before the organized end
 (108 of 108) is printed as a sanity line only: it is circular, because the prior cuts handed in
 are the whole line's own (review finding 3: with the fence cluster read only from the adjacent
 fence it still printed 108 of 108, while the gate column fell to 34 of 54). That is the weakest true property: THE KEPT CUT SET BEFORE EVERY FENCE IS EQUAL; AFTER
