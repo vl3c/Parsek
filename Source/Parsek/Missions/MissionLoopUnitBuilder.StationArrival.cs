@@ -12,8 +12,9 @@ namespace Parsek
         /// <summary>
         /// Reads the first station a flight to another planet docks with there
         /// (<see cref="LaunchPlanRequest.TargetStation"/>), and leaves that one as the only station the arrival waits
-        /// for: a flight with a second station (its start) names neither or the other in the extraction. A station that is
-        /// not where the flight met it asks for no time: a loop goes on with a ghost of it, and a supply route holds.
+        /// for: a flight with a second station (its start) names neither or the other in the extraction. A loop whose
+        /// station was moved or lost keeps its launches and arrives where the recording has the station
+        /// (<see cref="StationsAsFlown"/>); a supply route is not timed to one that is not where the flight met it, and holds.
         /// Every other flight is untouched. Changes the request, not the lists it was made with.
         /// </summary>
         private static void TimeToTheStationAtTheTarget(ref LaunchPlanRequest request)
@@ -22,7 +23,7 @@ namespace Parsek
                 || !TryReadStationAtTarget(request, out StationLockResult read))
                 return;
             request.TargetStation = read;
-            bool timed = read.Match.Class == StationOrbitClass.Match && !read.AsRecorded;
+            bool timed = read.Match.Class == StationOrbitClass.Match;
             string planet = read.Meeting.BodyName;
             ConstraintExtraction extraction = request.Extraction;
             var kept = extraction.Constraints.FindAll(c => c.Kind != ConstraintKind.VesselOrbital || c.BodyName != planet);
@@ -44,13 +45,15 @@ namespace Parsek
             extraction.Constraints = kept;
             request.Extraction = extraction;
             if (!SuppressLogging)
-                ParsekLog.InfoRateLimited("Reaim", "station-arrival|" + request.Mission.Id + "|" + timed,
+                ParsekLog.InfoRateLimited("Reaim", "station-arrival|" + request.Mission.Id + "|" + timed + read.AsRecorded,
                     $"MissionLoopUnit: mission='{request.Mission.Name}' docks with station={read.Candidate.StationPid} at {planet}: " +
-                    (timed ? "the arrival is timed to it" : "not where the flight met it, so nothing waits for it"), 60.0);
+                    (!timed ? "not where the flight met it, so nothing waits for it"
+                        : read.AsRecorded ? "it was moved or is gone: the arrival is timed to where the recording has it"
+                        : "the arrival is timed to it"), 60.0);
         }
 
-        // The reading of the first dock round another planet: the destination a supply route names, else the first
-        // foreign dock of the flight. Without live orbits there is none.
+        // The reading of the first dock round another planet: the destination a supply route names, else the first dock
+        // of the flight there. Without live orbits there is none.
         private static bool TryReadStationAtTarget(in LaunchPlanRequest request, out StationLockResult read)
         {
             read = request.StationLock;
@@ -58,12 +61,11 @@ namespace Parsek
                 return false;
             if (read.HaveDock && read.HaveMeeting && read.LiveRead && IsAnotherPlanet(read.Meeting.BodyName, request))
                 return true;
-            foreach (StationMeetingCandidate dock in StationMeetingDiagnostic.FindForeignDocks(
-                         request.Tree, request.MemberWindowByIndex, request.Committed))
+            foreach (StationLockFocus dock in StationsAsFlown.DocksOf(
+                         request.ReadTrip ?? request.Trip, request.Tree, request.MemberWindowByIndex, request.Committed))
             {
                 read = StationOriginLock.ReadDock(
-                    new StationLockFocus { StationPid = dock.StationPid, StationGuid = dock.StationGuid, DockUT = dock.UT },
-                    "the dock at the other planet did not resolve", request.Tree, request.MemberWindowByIndex,
+                    dock, "the dock at the other planet did not resolve", request.Tree, request.MemberWindowByIndex,
                     request.Committed, source);
                 if (read.HaveMeeting && IsAnotherPlanet(read.Meeting.BodyName, request))
                     return true;
@@ -84,7 +86,7 @@ namespace Parsek
         /// <summary>True for the hold that waits at the target's edge for its station alone.</summary>
         private static bool IsHeldForTheStation(in LaunchPlanRequest request, in ArrivalHoldPlanner.ArrivalHoldResult hold)
             => hold.Applied && hold.IsStationHold && !hold.IsJointHold && !hold.IsConfigHold
-                && request.TargetStation.HaveMeeting && !request.TargetStation.AsRecorded
+                && request.TargetStation.HaveMeeting
                 && request.TargetStation.Match.Class == StationOrbitClass.Match
                 && hold.AlignAnchorPid == request.TargetStation.Candidate.StationPid;
 
@@ -111,6 +113,7 @@ namespace Parsek
                 LapSeconds = read.Match.PeriodSeconds,
                 MissShare = lap?.MissShare ?? double.NaN,
                 Touched = SurfaceCoupledBodiesOf(unit.Members, unit.LoopRiders, unit.MemberIndices, request.Committed),
+                FlownUntilUT = request.SpanEndUT,
             }, outcome);
             if (decline != null)
             {
@@ -119,6 +122,9 @@ namespace Parsek
             }
             plan.ArrivalStationPid = pid;
             plan.ArrivalLap = lap;
+            plan.ArrivalStationLateSeconds = -read.Match.BiasSeconds;
+            plan.ArrivalStationRecordings = station;
+            plan.ArrivalStationAsRecorded = read.AsRecorded;
             clock.DegreesOf = (arrivalShift, psi) => lap.ClockDegrees(psi);
             clock.PathDegreesOf = lap.PathDegrees;
             return null;

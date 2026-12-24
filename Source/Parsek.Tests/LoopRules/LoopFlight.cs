@@ -169,7 +169,8 @@ namespace Parsek.Tests.LoopRules
             MissionLoopUnitBuilder.ForgetToursForTesting();
         }
 
-        private LoopFlight Build()
+        /// <summary>Builds the unit again, with all the product keeps in a session.</summary>
+        internal LoopFlight Build()
         {
             Units = MissionLoopUnitBuilder.Build(new List<Mission> { Mission }, Trees, Committed, 30.0, World.Bodies);
             Refusal = Units == null || Units.Count != 1 ? "the builder made " + (Units?.Count ?? 0) + " loop units" : null;

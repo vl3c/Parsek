@@ -106,6 +106,17 @@ namespace Parsek.Reaim
         public uint ArrivalStationPid;
         // That station's own orbit, set with ArrivalStationPid.
         internal StationLap ArrivalLap;
+        /// <summary>How long after the recorded dock that station passes its place, within half a lap.</summary>
+        internal double ArrivalStationLateSeconds;
+        // The recordings of that station, and whether it was moved or lost since: the arrival then meets the recorded one.
+        internal HashSet<string> ArrivalStationRecordings;
+        internal bool ArrivalStationAsRecorded;
+
+        /// <summary>A stretch flown beside that station while the real one stands where the window needs it.</summary>
+        internal bool IsBesideTheArrivalStation(TrackSection section)
+            => !ArrivalStationAsRecorded && (section.anchorVesselId == ArrivalStationPid
+                || (section.anchorRecordingId != null && ArrivalStationRecordings.Contains(section.anchorRecordingId)));
+
         // What such an arrival turns about when that orbit is tilted: its normal; null for the target's pole.
         internal LaunchTurnAxis ArrivalAxis => ArrivalLap?.Axis;
 

@@ -83,8 +83,8 @@ namespace Parsek
             {
                 // Between planets the ship leaves one station and docks with another, each timed on its own.
                 AddUndock(read.FromFirstStation());
-                foreach (StationMeetingCandidate dock in StationMeetingDiagnostic.FindForeignDocks(tree, windows, committed))
-                    Add(dock);
+                foreach (StationLockFocus dock in DocksOf(read, tree, windows, committed))
+                    AddDock(dock);
             }
             for (int i = 0; i < stations.Count; i++)
                 Judge(stations[i]);
@@ -128,6 +128,25 @@ namespace Parsek
                     });
             }
             StationLockMemo.RememberFlown(mission?.Id, judged, known);
+        }
+
+        /// <summary>The docks with a station in orbit, in order: the stops of the trip read from the flight, else its docks
+        /// with vessels of other flights.</summary>
+        internal static List<StationLockFocus> DocksOf(
+            MissionTrip read, RecordingTree tree,
+            IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows, IReadOnlyList<Recording> committed)
+        {
+            var docks = new List<StationLockFocus>();
+            if (read != null && read.Stops.Count > 0)
+            {
+                foreach (MissionTripStop stop in read.Stops)
+                    docks.Add(read.FocusAt(stop.DockUT));
+                docks.RemoveAll(d => !d.IsSet);
+            }
+            else
+                foreach (StationMeetingCandidate dock in StationMeetingDiagnostic.FindForeignDocks(tree, windows, committed))
+                    docks.Add(new StationLockFocus { StationPid = dock.StationPid, StationGuid = dock.StationGuid, DockUT = dock.UT });
+            return docks;
         }
 
         /// <summary>The stations the last build of a loop read as recorded; null for none.</summary>

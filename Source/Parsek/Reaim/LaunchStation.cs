@@ -24,6 +24,8 @@ namespace Parsek.Reaim
         internal uint Pid { get; }
         internal string Guid { get; }
         internal string Name { get; }
+        /// <summary>It was moved or lost since: a loop leaves the recorded one, at the same launches.</summary>
+        internal bool AsRecorded { get; private set; }
         /// <summary>One lap of the live station.</summary>
         internal double LapSeconds { get; }
         /// <summary>The recorded undock.</summary>
@@ -56,7 +58,8 @@ namespace Parsek.Reaim
         /// <param name="orbit">The live orbit, stored elements.</param>
         /// <param name="passUT">When the live station passes the recorded place, near <paramref name="undockUT"/>.</param>
         internal static LaunchStation TryRead(uint pid, string guid, string name, in OrbitSegment orbit,
-            in TrajectoryMath.BoundaryFrame.BodyRotation planet, double lapSeconds, double undockUT, double passUT)
+            in TrajectoryMath.BoundaryFrame.BodyRotation planet, double lapSeconds, double undockUT, double passUT,
+            bool asRecorded = false)
         {
             if (!(lapSeconds > 0.0) || double.IsInfinity(lapSeconds) || double.IsNaN(passUT - undockUT)
                 || !TwoBodyOrbit.TryCreateFromSegmentStoredFrame(orbit, planet.GravParameter, out _))
@@ -66,7 +69,8 @@ namespace Parsek.Reaim
             // Against the planet's turn a later launch turns the way out the other way round, which the launch search
             // does not know.
             bool wholeLaps = !(miss <= MaxMissShare) || (axis != null && Math.Abs(orbit.inclination) >= 90.0);
-            return new LaunchStation(pid, guid, name, lapSeconds, undockUT, late, wholeLaps, wholeLaps ? null : axis, miss);
+            return new LaunchStation(pid, guid, name, lapSeconds, undockUT, late, wholeLaps, wholeLaps ? null : axis, miss)
+                { AsRecorded = asRecorded };
         }
 
         /// <summary>How far, at worst over a lap, a station strays from where turning its place puts it, as a share of its
@@ -98,10 +102,22 @@ namespace Parsek.Reaim
             return worst / at.magnitude;
         }
 
+        /// <summary>The time between two launches from a station round a moon at which the station and the moon have
+        /// gone round by the same angle since the recorded one: one lap as the planet sees it. Pure.</summary>
+        internal double TurnStepSeconds(double moonPeriodSeconds) => 1.0 / (1.0 / LapSeconds - 1.0 / moonPeriodSeconds);
+
+        /// <summary>The launches a flight from this station round a moon may stand on, turned with both. Pure.</summary>
+        internal MoonGroundSteps StepsWithItsMoon(
+            double moonPeriodSeconds, Func<long, double> wholeShift, Func<double, MoonTurnAnswer> solvesAt)
+        {
+            double step = TurnStepSeconds(moonPeriodSeconds);
+            return new MoonGroundSteps(step, wholeShift, solvesAt, LateSeconds * step / LapSeconds);
+        }
+
         internal string Describe()
         {
             var ic = CultureInfo.InvariantCulture;
-            return "station=" + Pid.ToString(ic) + " late=" + LateSeconds.ToString("F2", ic) + "s "
+            return "station=" + Pid.ToString(ic) + (AsRecorded ? " as recorded" : "") + " late=" + LateSeconds.ToString("F2", ic) + "s "
                 + (WholeLapsOnly ? "whole laps only" : Axis != null ? "turns about its own orbit" : "turns about the pole")
                 + " miss=" + (100.0 * MissShare).ToString("F2", ic) + "%";
         }

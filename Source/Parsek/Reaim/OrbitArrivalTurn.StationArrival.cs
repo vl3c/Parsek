@@ -30,6 +30,8 @@ namespace Parsek.Reaim
             public double MissShare;
             /// <summary>The bodies whose air or ground the replayed recordings touch.</summary>
             public ICollection<string> Touched;
+            /// <summary>Where the flown part ends: a stage dropped later belongs to a part nothing draws.</summary>
+            public double FlownUntilUT;
         }
 
         /// <summary>
@@ -86,17 +88,18 @@ namespace Parsek.Reaim
                 if (i.Members[k] != null && !ReferenceEquals(i.Members[k], tm)
                     && !TakeCompanion(i.Members[k], i, outcome, out string why))
                     return ReasonMemberAtTarget + (why == null ? string.Empty : ":" + why);
-            return DeclineOfTheRiders(i, outcome);
+            return DeclineOfTheRiders(i, outcome, s.FlownUntilUT);
         }
 
         // A dropped stage with orbits there turns like any other ship, off the clock of the ship it fell from. Null
         // when every one does.
-        private static string DeclineOfTheRiders(in LandingEligibilityInputs i, LandingRiderOutcome outcome)
+        private static string DeclineOfTheRiders(
+            in LandingEligibilityInputs i, LandingRiderOutcome outcome, double flownUntilUT = double.PositiveInfinity)
         {
             for (int r = 0; i.LoopRiders != null && r < i.LoopRiders.Count; r++)
             {
                 Recording rider = i.LoopRiders[r];
-                if (rider == null || ReferenceEquals(rider, i.TransferMember)
+                if (rider == null || rider.StartUT >= flownUntilUT || ReferenceEquals(rider, i.TransferMember)
                     || !HoldsInertialDataAfter(rider, i.TargetBody, i.RecordedArrivalUT, i.ReferenceBodyOf))
                     continue;
                 string why = null;

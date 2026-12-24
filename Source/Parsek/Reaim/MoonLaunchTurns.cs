@@ -200,13 +200,14 @@ namespace Parsek.Reaim
         /// The launch shift from the whole-orbit departure <paramref name="wholeDepartureUT"/>, itself
         /// <paramref name="offBestSeconds"/> from the window's best day, at which the moon has turned as far
         /// as the departure solve then asks. The turn comes back once a moon orbit; the one nearest the best
-        /// day is taken. Pure.
+        /// day is taken. A steeply tilted orbit's exit moves the answer almost as much as it was moved by, to and
+        /// fro, so from the fifth round on the next try is where the last two say the answer meets the question. Pure.
         /// </summary>
         internal static MoonWindowTurn Settle(
             double wholeDepartureUT, double offBestSeconds, double moonPeriodSeconds,
             Func<double, MoonTurnAnswer> solveAt)
         {
-            double shift = 0.0;
+            double shift = 0.0, lastShift = double.NaN, lastOff = double.NaN;
             for (int round = 0; round < MaxRounds; round++)
             {
                 MoonTurnAnswer a = solveAt(wholeDepartureUT + shift);
@@ -217,10 +218,13 @@ namespace Parsek.Reaim
                 // two equally good ones cannot swap for ever.
                 double near = round < 3 ? -offBestSeconds : shift;
                 double next = turned + Math.Round((near - turned) / moonPeriodSeconds) * moonPeriodSeconds;
-                bool settled = Math.Abs(next - shift) < SettledSeconds;
-                shift = next;
-                if (settled)
-                    return new MoonWindowTurn { TurnDegrees = a.PsiDeg, ShiftSeconds = shift };
+                double off = next - shift;
+                if (Math.Abs(off) < SettledSeconds)
+                    return new MoonWindowTurn { TurnDegrees = a.PsiDeg, ShiftSeconds = next };
+                double met = round < 4 ? double.NaN : shift - off * (shift - lastShift) / (off - lastOff);
+                lastShift = shift;
+                lastOff = off;
+                shift = Math.Abs(met - shift) < 0.25 * moonPeriodSeconds ? met : next;
             }
             return new MoonWindowTurn { Decline = MoonWindowTurn.ReasonNotSettled };
         }

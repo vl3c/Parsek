@@ -595,7 +595,7 @@ namespace Parsek
                     index, liveUT, sampleUT, units, trajectories[index], clock);
                 TryGetCirclingOrbit(
                     index, trajectories[index], liveUT, sampleUT, units, out turnBack.Circling, clock);
-                turnBack.ShadowSections = HasCircledAwayFromStation(
+                turnBack.ShadowSections = DrawsFromOwnSamples(
                     index, trajectories[index], liveUT, sampleUT, units);
             }
             return turnBack;

@@ -11,15 +11,16 @@ namespace Parsek
     // planet's edge without a jump.
     internal static partial class MissionLoopUnitBuilder
     {
-        internal const string StationLaunchDeclineAsRecorded = "the station is not where the flight left it: a loop leaves its recorded one";
+        internal const string StationLaunchDeclineMoved = "the station is not where the flight left it";
         internal const string StationLaunchDeclineKeptLeg = "the flight is aimed from its burn round the Sun";
         internal const string StationLaunchDeclineOrbit = "the station's orbit cannot be read";
+        internal const string StationLaunchDeclineNotLevel = "its orbit is tilted or stretched, so turning with the moon does not lead to it";
         internal const string StationLaunchDeclineElsewhere = "the station is not in orbit round the planet the flight leaves";
 
         /// <summary>
         /// The schedule of a re-aim unit whose ship leaves a real station round <paramref name="plan"/>'s own launch
-        /// planet, or null (and nothing changed) when it starts at none, or the station is not where the flight left
-        /// it: a loop then goes on with a ghost of it, which asks for no time, and a supply route waits.
+        /// planet, or null (and nothing changed) when it starts at none, or a supply route's is not where the flight left
+        /// it, which waits. A loop whose station was moved or lost keeps its launches and leaves the recorded one.
         /// <paramref name="cuts"/> are the loiter cuts the schedule counts. One log line whenever the ship starts at a
         /// station.
         /// </summary>
@@ -33,18 +34,14 @@ namespace Parsek
                 return null;
             ReaimWindowPlanner.ReaimWindowSchedule sched = default(ReaimWindowPlanner.ReaimWindowSchedule);
             string decline = plan.KeptLeg != null ? StationLaunchDeclineKeptLeg
-                : start.Match.Class != StationOrbitClass.Match || start.AsRecorded ? StationLaunchDeclineAsRecorded
+                : start.Match.Class != StationOrbitClass.Match ? StationLaunchDeclineMoved
                 : start.Meeting.BodyName != plan.LaunchBody ? StationLaunchDeclineElsewhere
                 : MoonLaunchPlanner.DecideDecline(
                     request.SpanStartUT, request.SpanStartUT, null, plan.LaunchBody, plan.TargetBody, 0.0, 0.0,
                     request.Extraction.Constraints, request.Bodies.ReferenceBodyName, out _, out _);
             if (decline == null)
             {
-                StationLiveOrbit live = geometry.ReadStationOrbit(start.Candidate.StationPid, start.Candidate.StationGuid);
-                TrajectoryMath.BoundaryFrame.BodyRotation? planet = geometry.BodyRotationOf(plan.LaunchBody);
-                LaunchStation station = !live.Found || !planet.HasValue ? null
-                    : LaunchStation.TryRead(start.Candidate.StationPid, start.Candidate.StationGuid, start.StationName, live.Elements, planet.Value,
-                        start.Match.PeriodSeconds, start.Candidate.UT, start.Match.PassUT);
+                LaunchStation station = ReadLaunchStation(geometry, start, plan.LaunchBody);
                 if (station == null)
                     decline = StationLaunchDeclineOrbit;
                 else
@@ -77,6 +74,42 @@ namespace Parsek
                 return sched;
             cuts = null;
             return null;
+        }
+
+        /// <summary>
+        /// The real station round <paramref name="shape"/>'s launch moon that the flight leaves, or null when it starts at
+        /// none, on the ground (<paramref name="fromTheGround"/>) or at a moon of a moon, when the station is not where the
+        /// flight left it, and when its orbit is no round level one: turning with the moon then does not lead to it. The
+        /// ship leaves when both have gone round by the same angle (<see cref="LaunchStation.StepsWithItsMoon"/>).
+        /// </summary>
+        private static LaunchStation ReadStationAtTheMoon(in LaunchPlanRequest request, in MoonLaunchShape shape, bool fromTheGround)
+        {
+            if (fromTheGround || shape.OuterMoon != null || !(request.Bodies is IStationGeometrySource geometry)
+                || !TryReadStartStation(request, geometry, out StationLockResult start))
+                return null;
+            string why = start.Match.Class != StationOrbitClass.Match ? StationLaunchDeclineMoved
+                : start.Meeting.BodyName != shape.LaunchMoon ? StationLaunchDeclineElsewhere : null;
+            LaunchStation station = null;
+            if (why == null && (station = ReadLaunchStation(geometry, start, shape.LaunchMoon)) == null)
+                why = StationLaunchDeclineOrbit;
+            if (why == null && (station.WholeLapsOnly || station.Axis != null))
+                why = StationLaunchDeclineNotLevel;
+            if (why == null)
+                return station;
+            if (!SuppressLogging)
+                ParsekLog.InfoRateLimited("Reaim", "station-launch|" + request.Mission.Id + "|" + why,
+                    $"MissionLoopUnit: mission='{request.Mission.Name}' station={start.Candidate.StationPid} at {shape.LaunchMoon} " +
+                    $"does not time the launch: reason={why}", 60.0);
+            return null;
+        }
+
+        private static LaunchStation ReadLaunchStation(IStationGeometrySource geometry, in StationLockResult start, string body)
+        {
+            StationLiveOrbit live = geometry.ReadStationOrbit(start.Candidate.StationPid, start.Candidate.StationGuid);
+            TrajectoryMath.BoundaryFrame.BodyRotation? round = geometry.BodyRotationOf(body);
+            return !live.Found || !round.HasValue ? null
+                : LaunchStation.TryRead(start.Candidate.StationPid, start.Candidate.StationGuid, start.StationName, live.Elements,
+                    round.Value, start.Match.PeriodSeconds, start.Candidate.UT, start.Match.PassUT, start.AsRecorded);
         }
 
         /// <summary>The recordings of a station a flight is timed to. Pure.</summary>

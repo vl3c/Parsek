@@ -263,7 +263,7 @@ namespace Parsek.Tests.LoopRules
             double live = w.LiveUT + 0.4 * w.Seconds;
             ProbeGhost g = new ReplayProbe(f).Flight(live).First(x => Math.Abs(x.ReplayUT - w.ReplayUT) < 1.0);
             Assert.True(GhostPlaybackLogic.TryGetCirclingOrbit(g.Member, f.Committed[g.Member], live, g.ReplayUT, f.Units, out _));
-            Assert.False(GhostPlaybackLogic.HasCircledAwayFromStation(g.Member, f.Committed[g.Member], live, g.ReplayUT, f.Units));
+            Assert.False(GhostPlaybackLogic.DrawsFromOwnSamples(g.Member, f.Committed[g.Member], live, g.ReplayUT, f.Units));
             string read = Method("ParsekFlightGhostPositioner.Circling.cs", "private LoopCircling ResolveQueryCircling(", "Controllers");
             Assert.Contains("return GhostPlaybackLogic.TryGetCirclingOrbit(", read);
         }

@@ -361,10 +361,10 @@ namespace Parsek.Tests.LoopRules
             Recording rec = committed[g.Member];
             int s = rec.TrackSections == null ? -1 : TrajectoryMath.FindTrackSectionForUT(rec.TrackSections, g.ReplayUT);
             if (s < 0 || rec.TrackSections[s].referenceFrame != ReferenceFrame.Relative
-                || GhostPlaybackLogic.HasCircledAwayFromStation(unit, live, g.ReplayUT))
+                || GhostPlaybackLogic.DrawsFromOwnSamples(unit, rec, live, g.ReplayUT))
                 return false; // laps on, it is drawn from its own body-fixed samples
             Recording anchor = committed.FirstOrDefault(r => r.RecordingId == rec.TrackSections[s].anchorRecordingId);
-            if (anchor == null || !world.TryFindStation(anchor.VesselPersistentId, anchor.RecordedVesselGuid, out uint pid))
+            if (anchor == null || units.IsStationAsRecorded(anchor.VesselPersistentId) || !world.TryFindStation(anchor.VesselPersistentId, anchor.RecordedVesselGuid, out uint pid))
                 return false;
             if (!ParsekFlightGhostPositioner.TrySelectRelativeOffset(rec.TrackSections[s].frames, g.ReplayUT,
                     out double dx, out double dy, out double dz))
