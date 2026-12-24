@@ -59,19 +59,31 @@ namespace Parsek.Reaim
             in TrajectoryMath.BoundaryFrame.BodyRotation planet, double lapSeconds, double undockUT, double passUT)
         {
             if (!(lapSeconds > 0.0) || double.IsInfinity(lapSeconds) || double.IsNaN(passUT - undockUT)
-                || !TwoBodyOrbit.TryCreateFromSegmentStoredFrame(orbit, planet.GravParameter, out TwoBodyOrbit path))
+                || !TwoBodyOrbit.TryCreateFromSegmentStoredFrame(orbit, planet.GravParameter, out _))
                 return null;
             double late = passUT - undockUT;
-            LaunchTurnAxis axis = null;
-            double miss = WorstMissShare(path, passUT, lapSeconds, new Vector3d(0.0, 0.0, 1.0));
-            if (!(miss <= MaxMissShare) && Math.Abs(orbit.inclination) < 90.0)
-            {
-                Vector3d normal = TrajectoryMath.AxisTurn.OrbitNormal(orbit.inclination, orbit.longitudeOfAscendingNode);
-                miss = WorstMissShare(path, passUT, lapSeconds, normal);
-                axis = new LaunchTurnAxis(normal, planet.InitialRotationDeg, 0.0);
-            }
-            bool wholeLaps = !(miss <= MaxMissShare);
+            double miss = MissShareOfATurn(orbit, planet, lapSeconds, passUT, out LaunchTurnAxis axis);
+            // Against the planet's turn a later launch turns the way out the other way round, which the launch search
+            // does not know.
+            bool wholeLaps = !(miss <= MaxMissShare) || (axis != null && Math.Abs(orbit.inclination) >= 90.0);
             return new LaunchStation(pid, guid, name, lapSeconds, undockUT, late, wholeLaps, wholeLaps ? null : axis, miss);
+        }
+
+        /// <summary>How far, at worst over a lap, a station strays from where turning its place puts it, as a share of its
+        /// distance; NaN when its orbit cannot be read. The planet's pole is asked first and leaves
+        /// <paramref name="axis"/> null; an orbit it misses is asked for its own normal. Pure.</summary>
+        internal static double MissShareOfATurn(in OrbitSegment orbit, in TrajectoryMath.BoundaryFrame.BodyRotation planet,
+            double lapSeconds, double atUT, out LaunchTurnAxis axis)
+        {
+            axis = null;
+            if (!TwoBodyOrbit.TryCreateFromSegmentStoredFrame(orbit, planet.GravParameter, out TwoBodyOrbit path))
+                return double.NaN;
+            double miss = WorstMissShare(path, atUT, lapSeconds, new Vector3d(0.0, 0.0, 1.0));
+            if (miss <= MaxMissShare)
+                return miss;
+            Vector3d normal = TrajectoryMath.AxisTurn.OrbitNormal(orbit.inclination, orbit.longitudeOfAscendingNode);
+            axis = new LaunchTurnAxis(normal, planet.InitialRotationDeg, 0.0);
+            return WorstMissShare(path, atUT, lapSeconds, normal);
         }
 
         // How far the station strays from where turning its place at the pass about an axis puts it, at worst over

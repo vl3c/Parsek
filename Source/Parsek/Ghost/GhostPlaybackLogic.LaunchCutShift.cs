@@ -236,7 +236,7 @@ namespace Parsek
             GhostPlaybackState state, LaunchCutClock unstampedCut, double playbackUT)
         {
             LaunchCutClock cut = state != null ? state.launchCut : unstampedCut;
-            if (cut != null)
+            if (cut != null && !cut.ShiftsNothing)
                 return cut.ShiftAt(playbackUT);
             return state != null ? state.bodyFixedShiftSeconds : 0.0;
         }

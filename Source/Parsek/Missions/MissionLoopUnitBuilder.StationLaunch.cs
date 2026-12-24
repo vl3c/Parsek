@@ -79,13 +79,13 @@ namespace Parsek
             return null;
         }
 
-        /// <summary>The recordings of the station a flight is timed to. Pure.</summary>
-        private static HashSet<string> RecordingsOf(LaunchStation station, IReadOnlyList<Recording> committed)
+        /// <summary>The recordings of a station a flight is timed to. Pure.</summary>
+        private static HashSet<string> RecordingsOf(uint pid, string guid, IReadOnlyList<Recording> committed)
         {
             var ids = new HashSet<string>(StringComparer.Ordinal);
-            for (int i = 0; station != null && i < committed.Count; i++)
+            for (int i = 0; pid != 0 && i < committed.Count; i++)
                 if (committed[i] != null && MissionPeriodicity.IsSameAnchorIdentity(
-                        station.Pid, station.Guid, committed[i].VesselPersistentId, committed[i].RecordedVesselGuid))
+                        pid, guid, committed[i].VesselPersistentId, committed[i].RecordedVesselGuid))
                     ids.Add(committed[i].RecordingId);
             return ids;
         }

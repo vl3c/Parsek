@@ -83,6 +83,14 @@ namespace Parsek.Reaim
             // Only a flight that ends at a moon of its target carries it, so every other digest is unchanged.
             if (plan.ArrivalMoon != null)
                 h = Mix(h, plan.ArrivalMoon);
+            if (plan.ArrivalStationPid != 0)
+                h = Mix(h, plan.ArrivalStationPid);
+            if (plan.ArrivalAxis != null)
+            {
+                h = Mix(h, plan.ArrivalAxis.Normal.x);
+                h = Mix(h, plan.ArrivalAxis.Normal.y);
+                h = Mix(h, plan.ArrivalAxis.Normal.z);
+            }
             if (plan.ArrivalOuterMoon != null)
                 h = Mix(h, plan.ArrivalOuterMoon);
             if (plan.MoonAim != null)

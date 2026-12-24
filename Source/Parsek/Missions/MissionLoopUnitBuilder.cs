@@ -553,6 +553,7 @@ namespace Parsek
                     OriginLock = originLock,
                     OriginRead = originRead,
                 };
+                TimeToTheStationAtTheTarget(ref request);
                 // Which way the launches are timed: LaunchMethods, one row per way.
                 launch = LaunchPlanner.Choose(LaunchMethods, request, launch, !SuppressLogging);
             }
@@ -623,6 +624,9 @@ namespace Parsek
                     stationApproach = AddStartStation(
                         stationApproach, request.Trip, request.OriginLock.AsRecorded, mission, tree, memberWindowByIndex, committed);
             }
+
+            else if (launch.Reaim.HasValue)
+                stationApproach = ApproachesBetweenPlanets(request, launch);
 
             // 7h. Departure turn (OrbitDepartureTurn): decided after ApplyReaim has settled every
             //     arrival hold, so no hold-room check reads a launch hold this turn would switch on.
@@ -1059,7 +1063,7 @@ namespace Parsek
             Dictionary<string, Parsek.Reaim.ReaimMemberKey> reaimMemberKeys, IBodyInfo bodyInfo)
         {
             if (!reaimPlan.HasValue
-                || (!reaimPlan.Value.OrbitArrivalTurnEligible && reaimPlan.Value.ArrivalMoon == null))
+                || (!reaimPlan.Value.OrbitArrivalTurnEligible && !reaimPlan.Value.ArrivesOffTheGround))
                 return null;
             var decisionOf = WindowDecisionOf(
                 committed, transferMemberIndex, reaimPlan, reaimSchedule, reaimMemberKeys, out _);
@@ -1078,6 +1082,9 @@ namespace Parsek
                     plan, decision.OrbitArrivalTurnDeg, decision.CaptureShiftSeconds);
                 if (turned.IsNone)
                     return null;
+                if (plan.ArrivalStationPid != 0)
+                    return LaunchSideTurn.AtStation(
+                        decision.OrbitArrivalTurnDeg, plan.RecordedArrivalUT, turned.Planet, day, turned.Axis);
                 LaunchSideTurn turn = LaunchSideTurn.AtArrival(
                     decision.OrbitArrivalTurnDeg, plan.RecordedArrivalUT, turned.Planet, day, turned.Moon, moonDay,
                     turned.MoonExtraDegrees);

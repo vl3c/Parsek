@@ -327,7 +327,7 @@ namespace Parsek
             return units != null
                 && units.TryGetUnitForMember(ResolveKnobClockIndex(index, trajectories, units), out LoopUnit unit)
                 && unit.ReaimPlan.HasValue && unit.ReaimPlan.Value.LandingTurnEligible
-                && unit.ReaimPlan.Value.ArrivalMoon == null // that clock waits for the moon, not for the planet's ground
+                && !unit.ReaimPlan.Value.ArrivesOffTheGround
                 ? unit.ReaimPlan.Value.TargetBody : null;
         }
 

@@ -1,0 +1,141 @@
+using System;
+using System.Collections.Generic;
+using Parsek.Reaim;
+
+namespace Parsek
+{
+    // The builder half of a looped flight or a supply route that docks with a real station round another planet
+    // (docs/dev/route-and-loop-rules.md, sections 6 and 9): what is timed to the station, and what the rule
+    // (OrbitArrivalTurn.DecideStationArrival) reads of the unit.
+    internal static partial class MissionLoopUnitBuilder
+    {
+        /// <summary>
+        /// Reads the first station a flight to another planet docks with there
+        /// (<see cref="LaunchPlanRequest.TargetStation"/>), and leaves that one as the only station the arrival waits
+        /// for: a flight with a second station (its start) names neither or the other in the extraction. A station that is
+        /// not where the flight met it asks for no time: a loop goes on with a ghost of it, and a supply route holds.
+        /// Every other flight is untouched. Changes the request, not the lists it was made with.
+        /// </summary>
+        private static void TimeToTheStationAtTheTarget(ref LaunchPlanRequest request)
+        {
+            if (request.Settings.FollowsEarlierRules || request.ForceFaithful || request.Extraction.Constraints == null
+                || !TryReadStationAtTarget(request, out StationLockResult read))
+                return;
+            request.TargetStation = read;
+            bool timed = read.Match.Class == StationOrbitClass.Match && !read.AsRecorded;
+            string planet = read.Meeting.BodyName;
+            ConstraintExtraction extraction = request.Extraction;
+            var kept = extraction.Constraints.FindAll(c => c.Kind != ConstraintKind.VesselOrbital || c.BodyName != planet);
+            if (timed)
+                kept.Add(new PhaseConstraint
+                {
+                    Kind = ConstraintKind.VesselOrbital,
+                    BodyName = planet,
+                    PeriodSeconds = read.Match.PeriodSeconds,
+                    PhaseOffsetSeconds = read.Candidate.UT - extraction.UT0,
+                    AnchorVesselPid = read.Candidate.StationPid,
+                    LivePhaseBiasSeconds = read.Match.BiasSeconds,
+                    StationLocked = true,
+                    StationToleranceSeconds = MissionPeriodicity.ComputeStationToleranceSeconds(
+                        read.Match.PeriodSeconds, read.LeadSeconds),
+                    StationFinalSeconds = read.FinalSeconds,
+                    StationHasNoLead = read.HasNoLead,
+                });
+            extraction.Constraints = kept;
+            request.Extraction = extraction;
+            if (!SuppressLogging)
+                ParsekLog.InfoRateLimited("Reaim", "station-arrival|" + request.Mission.Id + "|" + timed,
+                    $"MissionLoopUnit: mission='{request.Mission.Name}' docks with station={read.Candidate.StationPid} at {planet}: " +
+                    (timed ? "the arrival is timed to it" : "not where the flight met it, so nothing waits for it"), 60.0);
+        }
+
+        // The reading of the first dock round another planet: the destination a supply route names, else the first
+        // foreign dock of the flight. Without live orbits there is none.
+        private static bool TryReadStationAtTarget(in LaunchPlanRequest request, out StationLockResult read)
+        {
+            read = request.StationLock;
+            if (!(request.Bodies is IStationGeometrySource source))
+                return false;
+            if (read.HaveDock && read.HaveMeeting && read.LiveRead && IsAnotherPlanet(read.Meeting.BodyName, request))
+                return true;
+            foreach (StationMeetingCandidate dock in StationMeetingDiagnostic.FindForeignDocks(
+                         request.Tree, request.MemberWindowByIndex, request.Committed))
+            {
+                read = StationOriginLock.ReadDock(
+                    new StationLockFocus { StationPid = dock.StationPid, StationGuid = dock.StationGuid, DockUT = dock.UT },
+                    "the dock at the other planet did not resolve", request.Tree, request.MemberWindowByIndex,
+                    request.Committed, source);
+                if (read.HaveMeeting && IsAnotherPlanet(read.Meeting.BodyName, request))
+                    return true;
+            }
+            read = default(StationLockResult);
+            return false;
+        }
+
+        // A planet the flight did not start at, nor at a moon of it.
+        private static bool IsAnotherPlanet(string body, in LaunchPlanRequest request)
+        {
+            string start = request.Extraction.LaunchBodyName, sun = request.Bodies.ReferenceBodyName(body);
+            return !string.IsNullOrEmpty(start) && !string.IsNullOrEmpty(sun) && body != start
+                && body != request.Bodies.ReferenceBodyName(start)
+                && OrbitArrivalTurn.IsSystemRoot(sun, request.Bodies.ReferenceBodyName);
+        }
+
+        /// <summary>True for the hold that waits at the target's edge for its station alone.</summary>
+        private static bool IsHeldForTheStation(in LaunchPlanRequest request, in ArrivalHoldPlanner.ArrivalHoldResult hold)
+            => hold.Applied && hold.IsStationHold && !hold.IsJointHold && !hold.IsConfigHold
+                && request.TargetStation.HaveMeeting && !request.TargetStation.AsRecorded
+                && request.TargetStation.Match.Class == StationOrbitClass.Match
+                && hold.AlignAnchorPid == request.TargetStation.Candidate.StationPid;
+
+        private static string DecideStationArrival(
+            in LaunchPlanRequest request, OrbitArrivalTurn.LandingEligibilityInputs unit,
+            OrbitArrivalTurn.LandingRiderOutcome outcome, ref ReaimMissionPlan plan)
+        {
+            StationLockResult read = request.TargetStation;
+            var geometry = (IStationGeometrySource)request.Bodies;
+            uint pid = read.Candidate.StationPid;
+            string guid = read.Candidate.StationGuid;
+            StationLiveOrbit live = geometry.ReadStationOrbit(pid, guid);
+            TrajectoryMath.BoundaryFrame.BodyRotation? planet = geometry.BodyRotationOf(plan.TargetBody);
+            HashSet<string> station = RecordingsOf(pid, guid, request.Committed);
+            unit.IsBesideItsStation = sec => sec.anchorVesselId == pid
+                || (sec.anchorRecordingId != null && station.Contains(sec.anchorRecordingId));
+            LaunchTurnAxis axis = null;
+            double miss = live.Found && planet.HasValue
+                ? LaunchStation.MissShareOfATurn(live.Elements, planet.Value, read.Match.PeriodSeconds, read.Match.PassUT, out axis)
+                : double.NaN;
+            string decline = OrbitArrivalTurn.DecideStationArrival(new OrbitArrivalTurn.StationArrivalInputs
+            {
+                Unit = unit,
+                HoldIsForTheStation = true,
+                LapSeconds = read.Match.PeriodSeconds,
+                MissShare = miss,
+                Touched = SurfaceCoupledBodiesOf(unit.Members, unit.LoopRiders, unit.MemberIndices, request.Committed),
+            }, outcome);
+            if (decline != null)
+            {
+                outcome.TurnedCompanions.Clear();
+                return decline;
+            }
+            plan.ArrivalStationPid = pid;
+            plan.ArrivalAxis = axis;
+            return decline;
+        }
+
+        /// <summary>What a flight between planets is drawn against at the real stations it is timed to: its dock
+        /// round the target, and its stay at the one it starts from. Null for none.</summary>
+        private static LoopStationApproachPlan ApproachesBetweenPlanets(in LaunchPlanRequest request, LaunchPlan launch)
+        {
+            LoopStationApproachPlan approaches = null;
+            if (request.TargetStation.HaveDock && IsHeldForTheStation(request, launch.ArrivalHold))
+                approaches = AddLaterApproach(
+                    null, request.TargetStation, request.Mission, request.Tree, request.MemberWindowByIndex, request.Committed);
+            MissionTrip trip = launch.ReaimSchedule?.MoonLaunch?.Station != null
+                ? request.Trip ?? request.ReadTrip?.FromFirstStation() : null;
+            return trip == null ? approaches
+                : AddStartStation(
+                    approaches, trip, false, request.Mission, request.Tree, request.MemberWindowByIndex, request.Committed);
+        }
+    }
+}

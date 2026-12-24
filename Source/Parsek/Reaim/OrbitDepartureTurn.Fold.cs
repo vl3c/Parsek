@@ -21,7 +21,8 @@ namespace Parsek.Reaim
             one.FoldUT = double.NaN;
             one.DepartDeg = one.Turned ? OrbitArrivalTurn.LatitudeGap(one.V1 - i.LaunchVel, i.ExitVel) : double.NaN;
             one.ArriveDeg = one.Turned && one.ArrivalTurned
-                ? OrbitArrivalTurn.LatitudeGap(one.V2 - i.TargetVel, i.EntryVel)
+                ? OrbitArrivalTurn.LatitudeGap(one.V2 - i.TargetVel, i.ArrivalAxis == Vector3d.zero ? i.EntryVel
+                    : OrbitArrivalTurn.RotateAbout(i.ArrivalAxis, i.EntryVel, one.ArrivePsiDeg))
                 : double.NaN;
             if (!i.ArrivalMayTurn || one.Reason == ReasonExitState || i.Solver == null)
                 return one;
@@ -40,7 +41,7 @@ namespace Parsek.Reaim
             {
                 Mu = i.Mu, R1 = i.LaunchPos, LaunchVelocity = i.LaunchVel, DepartureUT = i.DepartureUT,
                 TofSeconds = i.TofSeconds, Prograde = i.Prograde, TargetPos = i.TargetPos, TargetVel = i.TargetVel,
-                EntryPos = i.EntryPos, EntryVel = i.EntryVel, TargetPositionAtUT = i.TargetPositionAtUT,
+                EntryPos = i.EntryPos, EntryVel = i.EntryVel, ArrivalAxis = i.ArrivalAxis, TargetPositionAtUT = i.TargetPositionAtUT,
                 Solver = i.Solver, ExitVel = i.ExitVel, Fold = i.Fold,
                 TurnDeparture = true, ExitFixed = i.ExitFixed, FixedPsiDeg = i.ArriveFixedPsiDeg, ExitPos = i.ExitPos, LaunchPositionAtUT = i.LaunchPositionAtUT,
             };

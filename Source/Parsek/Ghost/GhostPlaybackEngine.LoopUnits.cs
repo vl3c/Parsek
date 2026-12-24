@@ -578,7 +578,7 @@ namespace Parsek
             {
                 approachFrame.KnobShiftSeconds = bodyFixedShift;
                 bodyFixedShift = approachFrame.BodyFixedShiftSeconds;
-                launchCut = null;
+                launchCut = launchCut?.TurnsAlone;
             }
             if (state != null)
             {

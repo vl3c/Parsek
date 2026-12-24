@@ -1331,6 +1331,8 @@ namespace Parsek
                                 ? DecideMoonArrival(
                                     landingInputs, turnHold, memberIndices, committed, bodyInfo, memberWindowByIndex,
                                     riderOutcome, ref plan, out turnClock)
+                                : IsHeldForTheStation(request, turnHold)
+                                ? DecideStationArrival(request, landingInputs, riderOutcome, ref plan)
                                 : Parsek.Reaim.OrbitArrivalTurn.DecideLandingEligibility(landingInputs, riderOutcome);
                             plan.LaterPieces = SettleLaterPieces(mission.Name, pieceSet, landingDecline == null,
                                 WouldLandingTurnTakePieces(landingInputs, landingDecline, pieceSet, committed));
@@ -1345,7 +1347,7 @@ namespace Parsek
                             plan.LandingTurnDecline = landingDecline;
                             plan.LandingHold = landingDecline == null
                                 ? LandingHoldTerms(launch.ArrivalHold, launch.CadenceSeconds, launch.ReaimSchedule?.MoonLaunch,
-                                    plan.ArrivalMoon != null, turnClock, arrivalShift)
+                                    plan.ArrivesOffTheGround, turnClock, arrivalShift)
                                 : default(Parsek.Reaim.LandingTurnHold.Terms);
                             plan.LandingTurnRiderIds = landingDecline == null && riderOutcome.TurnedRiderIds.Count > 0
                                 ? riderOutcome.TurnedRiderIds.ToArray()
@@ -1366,6 +1368,7 @@ namespace Parsek
                                           (riderOutcome.TurnedRiderIds.Count > 0
                                               ? $" [{string.Join(",", riderOutcome.TurnedRiderIds)}]"
                                               : "") +
+                                          (plan.ArrivalStationPid != 0 ? $" station={plan.ArrivalStationPid}" : "") +
                                           (plan.ArrivalMoon != null ? $" moon={plan.ArrivalMoon}" : "") +
                                           (plan.ArrivalOuterMoon != null ? $" round={plan.ArrivalOuterMoon}" : "") +
                                           AirPassClause(turnInputs.TransferMember, turnMembers, plan) + ")"

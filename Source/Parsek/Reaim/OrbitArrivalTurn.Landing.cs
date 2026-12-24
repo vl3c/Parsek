@@ -160,6 +160,9 @@ namespace Parsek.Reaim
             /// <summary>True for a recording whose samples before the end of a cut parking orbit at the
             /// target the clock shifts back onto their orbit. Null: for none.</summary>
             public Func<Recording, bool> CutIsTakenBackFor;
+            /// <summary>True for a section recorded against the real station the flight docks with, which is
+            /// drawn against that station and not against a recorded orbit. Null: for none.</summary>
+            public Func<TrackSection, bool> IsBesideItsStation;
         }
 
         /// <summary>
@@ -427,14 +430,15 @@ namespace Parsek.Reaim
         // holds only body-fixed data over the section, so the anchor-local fallback is placed on a
         // pose the planet carries.
         private static bool RelativeSectionsAreBodyFixed(Recording rider, double arr,
-            IReadOnlyList<Recording> members, IReadOnlyList<Recording> riders)
+            IReadOnlyList<Recording> members, IReadOnlyList<Recording> riders, Func<TrackSection, bool> placedOtherwise = null)
         {
             if (rider.TrackSections == null)
                 return true;
             for (int t = 0; t < rider.TrackSections.Count; t++)
             {
                 TrackSection sec = rider.TrackSections[t];
-                if (sec.endUT <= arr || sec.referenceFrame != ReferenceFrame.Relative)
+                if (sec.endUT <= arr || sec.referenceFrame != ReferenceFrame.Relative
+                    || placedOtherwise?.Invoke(sec) == true)
                     continue;
                 if (!RelativeSectionIsBodyFixed(sec, rider, members, riders))
                     return false;
