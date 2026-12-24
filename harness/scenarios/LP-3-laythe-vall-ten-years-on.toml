@@ -2,7 +2,8 @@ schema = 1
 id = "LP-3-laythe-vall-ten-years-on"
 # =====================================================================================
 # A LOOPED FLIGHT FROM LAYTHE TO VALL TEN YEARS AFTER IT WAS SWITCHED ON: VALL IS STILL IN PLACE, LAYTHE HAS
-# MOVED OFF BY A QUARTER OF ITS SPHERE. AUTHORED 2026-12-24, NOT FLOWN YET.
+# MOVED OFF BY A QUARTER OF ITS SPHERE. AUTHORED 2026-12-24, LIVE-PROVEN
+# the same day: `2026-12-24_0751` PASS (40b3c160c6).
 #
 # RULES (docs/dev/route-and-loop-rules.md section 7, moon to moon round one planet): the launch waits until
 # both moons are back at their recorded places. Two Laythe orbits are 105,961.8 s and one Vall orbit is
@@ -34,12 +35,12 @@ id = "LP-3-laythe-vall-ten-years-on"
 #     frame it is drawn and counted every 5 s, between two stops under 600 s apart.
 #   4/5 not applicable.                        6 fail fast: retry "none", deterministic.
 #   7 windows: exact recording count.          8 tier: operator; expected wall about 200 s.
-#   9 flight_efficiency.py owed after the first green flight.
+#   9 flight_efficiency.py owed.
 # =====================================================================================
 tier = "operator"
-description = "NOT FLOWN YET. Loops B17's recorded flight from Laythe to Vall (vall-transfer-recorded) and looks at both edges on launch 0 and on the first launch ten Kerbin years later: Vall is in place both times, Laythe drifts by a quarter of its sphere and is read by name."
+description = "Loops B17's recorded flight from Laythe to Vall (vall-transfer-recorded) and looks at both edges on launch 0 and on the first launch ten Kerbin years later: Vall is in place both times, Laythe drifts by a quarter of its sphere and is read by name."
 instanceProfile = "stock-minimal"
-tags = ["LP-3", "player-loop", "loop-playback", "moon-to-moon", "zero-drift", "seam-census", "long-run", "laythe", "vall", "jool", "map-render", "pending-flight"]
+tags = ["LP-3", "player-loop", "loop-playback", "moon-to-moon", "zero-drift", "seam-census", "long-run", "laythe", "vall", "jool", "map-render", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/vall-transfer-recorded"
@@ -122,7 +123,7 @@ forbidden = [
 ]
 
 [expectations.rewind]
-# Reported, not gated, until the first flight.
+# Reported, not gated.
 rewindPoints  = { max = 0 }
 supersedeRows = { max = 0 }
 tombstones    = { max = 0 }

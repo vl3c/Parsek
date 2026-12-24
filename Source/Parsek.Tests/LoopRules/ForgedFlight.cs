@@ -46,7 +46,9 @@ namespace Parsek.Tests.LoopRules
 
         internal void AddStationsTo(LoopWorld world)
         {
-            foreach (ForgedStation s in Stations) world.AddStation(s.Pid, s.LaunchGuid, s.Name, s.Orbit);
+            foreach (ForgedStation s in Stations)
+                if (s.OnGround) world.AddBase(s.Pid, s.LaunchGuid, s.Name, s.Body, s.Lat, s.Lon, s.Alt);
+                else world.AddStation(s.Pid, s.LaunchGuid, s.Name, s.Orbit);
         }
 
         /// <summary>Puts the flight in the <see cref="RecordingStore"/>, beside what is there, as committed.</summary>

@@ -65,6 +65,8 @@ namespace Parsek.Tests
             "duna-one-recorded 1ccdb192 direct trig=False T=65517.859 fence=- cad=19645699 reserved=False landingTurn=moon-pass",
             "duna-park-recorded ced78481 direct trig=False T=65517.859 fence=left-hold cad=39291398 reserved=False landingTurn=debris-unlinked",
             "duna-second-station 3daf0cff direct trig=True T=none fence=kept-no-hold cad=19645699 reserved=False landingTurn=not-landing",
+            // The same flight on to Ike: its wait at Duna follows Ike, as duna-ike-recorded's does.
+            "duna-station-ike-recorded 3daf0cff direct trig=False T=65517.862 fence=- cad=19645699 reserved=False landingTurn=moon-off-the-turn",
             // The same flight, but nobody recorded it between its two docks at Duna (188 s), so what follows the
             // first is no unbroken way in and the trigger stays off.
             "duna-two-stations-recorded 3daf0cff direct trig=False T=none fence=- cad=19645699 reserved=False landingTurn=not-landing",
@@ -344,7 +346,8 @@ namespace Parsek.Tests
             // 144 units since the flown duna-two-stations-recorded and minmus-dock-ship-recorded (a unit each); without
             // them the other 142 read cd8f38fe51231466 unchanged.
             // 145 units since minmus-first-station (the Minmus ship with a station beside it).
-            Assert.Equal("145 units digest=5a61f9c094ac9834", Got(0));
+            // 146 units since the flown duna-station-ike-recorded; without it the other 145 read 5a61f9c094ac9834 unchanged.
+            Assert.Equal("146 units digest=a137199bc36f1358", Got(0));
             // All three on the moon-timed clock (4aa2bd078d20ff5f before it: two refused flights on the
             // bare recorded span and one aimed as a Kerbin launch); the route clock reads that clock too
             // (9c8970cf06b233d2 with the route readings on the even windows).
