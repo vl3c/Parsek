@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using TwoBodyOrbit = Parsek.BallisticExtrapolator.TwoBodyOrbit;
 
 namespace Parsek.Reaim
@@ -35,5 +36,23 @@ namespace Parsek.Reaim
     internal interface ITourBodies
     {
         TourBody Find(string name);
+    }
+
+    /// <summary>Remembers what another answered: a search asks for the same few bodies many thousand times.</summary>
+    internal sealed class TourBodyMemo : ITourBodies
+    {
+        private readonly ITourBodies from;
+        private readonly Dictionary<string, TourBody> known = new Dictionary<string, TourBody>(StringComparer.Ordinal);
+
+        internal TourBodyMemo(ITourBodies from) { this.from = from; }
+
+        public TourBody Find(string name)
+        {
+            if (string.IsNullOrEmpty(name))
+                return null;
+            if (!known.TryGetValue(name, out TourBody body))
+                known[name] = body = from.Find(name);
+            return body;
+        }
     }
 }
