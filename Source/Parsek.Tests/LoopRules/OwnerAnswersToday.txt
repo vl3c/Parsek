@@ -10,7 +10,7 @@ burn-round-the-sun loop kerbin-jool-burn-round-the-sun: LeavingEdge=20563 EveryW
 burn-round-the-sun loop kerbin-past-duna-vant: FlightTime=60
 burn-round-the-sun loop kerbin-return-recorded: EveryWindow=4
 burn-round-the-sun loop kerbin-sarnus-burn-round-the-sun: LeavingEdge=20744 EveryWindow=13
-burn-round-the-sun loop kerbin-vant-burn-round-the-sun: LeavingEdge=18053 EveryWindow=5
+burn-round-the-sun loop kerbin-vant-burn-round-the-sun: LeavingEdge=20637 EveryWindow=3
 burn-round-the-sun loop moho-orbit-recorded: LeavingEdge=19629
 burn-round-the-sun loop moho2-landing-stock: LeavingEdge=18178 EveryWindow=3
 burn-round-the-sun route kerbin-ground-jool-station-eeloo-station: LeavingEdge=21078
