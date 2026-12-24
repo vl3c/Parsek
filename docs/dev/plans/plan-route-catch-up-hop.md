@@ -388,6 +388,10 @@ the moon plays its time there in full, and stays timed to its station.
 
 **Loops.** A loop between a planet's station and one round its moon keeps its trip when `ReadMoonMeeting` can take it (`MissionLoopUnitBuilder.MeetsBothRoundAMoon`);
 any other loop that needs more than its two stations in place is read again without them, as before. A route to a base is timed to the station it starts at.
+A landing on the moon between the two stations changes nothing: from a station round the planet by the Mun's ground to a station
+round the Mun or the planet, or from one round the Mun by its ground to one round the planet.
 
 **Not built.** A station round the planet between two visits to the moon, and one on the way to
-the moon. A base on a moon whose ground turns by itself after the station (Minmus). The recorded dock of the Mun route is up to 1.2 km off: todo MOON-STATION-DOCK-OFF-WITH-AN-OLD-RECORDING.
+the moon. From a station to the moon's ground and back to the same station, and between two stations round
+one moon with a landing in between. A base on a moon whose ground turns by itself after the station (Minmus).
+The recorded dock of the Mun route is up to 1.2 km off: todo MOON-STATION-DOCK-OFF-WITH-AN-OLD-RECORDING.

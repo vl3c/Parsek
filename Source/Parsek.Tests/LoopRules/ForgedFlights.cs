@@ -113,6 +113,10 @@ namespace Parsek.Tests.LoopRules
             Add("mun-station-kerbin-landing", "planet-to-own-moon", () => S(Stop.Station("M", "Mun", 50e3), Down("Kerbin")));
             Add("kerbin-station-mun-station", "planet-to-own-moon", () => S(Stop.Station("K", "Kerbin", 200e3), Stop.Station("M", "Mun", 50e3)));
             Add("kerbin-station-low-mun-station", "planet-to-own-moon", () => S(Stop.Station("K", "Kerbin", 200e3), Stop.Station("M", "Mun", 20e3)));
+            // From a station down to the Mun and on to another station.
+            Add("kerbin-station-mun-ground-mun-station", "planet-to-own-moon", () => S(Stop.Station("K", "Kerbin", 150e3), Down("Mun"), Stop.Station("M", "Mun", 50e3)));
+            Add("kerbin-station-mun-ground-kerbin-station", "planet-to-own-moon", () => S(Stop.Station("K", "Kerbin", 150e3), Down("Mun"), Stop.Station("B", "Kerbin", 400e3)));
+            Add("mun-station-mun-ground-kerbin-station", "planet-to-own-moon", () => S(Stop.Station("M", "Mun", 50e3), Down("Mun"), Stop.Station("B", "Kerbin", 400e3)));
             Add("mun-ground-kerbin-orbit", "planet-to-own-moon", () => S(Down("Mun"), Low("Kerbin", 120e3, 2)));
             Add("mun-station-kerbin-station", "planet-to-own-moon", () => S(Stop.Station("M", "Mun", 50e3), Stop.Station("K", "Kerbin", 200e3)));
             Add("kerbin-mun-and-back", "planet-to-own-moon fits-no-rule", () => S(Pad(), Down("Mun", 21600.0), Down("Kerbin")));
