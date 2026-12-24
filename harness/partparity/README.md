@@ -51,6 +51,10 @@ history: `docs/dev/design-part-ghost-parity.md`. The contracts of the two tools 
 | PP-48 | modded-parts | `pp48` (the same three mods, stowed, every skin) | no |
 | PP-49 | modded-procedural | `pp49` (Procedural Parts, Procedural Fairings, B9 Procedural Wings as placed), `pp49s` (the same parts reshaped, `skins=shaped`) | no |
 | PP-50 | modded-procedural | `pp50fx` (reshaped boosters' plumes), `pp50st` (deployed states, reshaped), `pp50mo` (turning control surfaces, reshaped) | no |
+| PP-66 | modded-usi | `pp66` (USI Exploration Pack, Freight Transport Technologies, Karbonite, Kerbal Foundries, stowed, every skin) | no |
+| PP-67 | modded-usi | `pp67` (PP-66's mods, deployed states) | no |
+| PP-68 | modded-usi | `pp68` (PP-66's mods, motion) | no |
+| PP-69 | modded-usi | `pp69` (PP-66's mods, effects) | no |
 | PP-51 | modded-parts | `pp51` (HullcamVDS Continued, stowed, every skin) | no |
 | PP-52 | modded-parts | `pp52` (HullcamVDS Continued, deployed states) | no |
 | FXC-1 | stock-minimal | screenshots only (reentry, splash) | no |

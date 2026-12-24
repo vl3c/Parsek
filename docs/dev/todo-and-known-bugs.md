@@ -22,6 +22,17 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## USI-FOUNDRIES-PARTS: support the parts of USI Exploration Pack, Freight Transport Technologies, Karbonite and Kerbal Foundries [FILED 2026-12-24 from the owner's pick of the open mods; recording and ghosts, medium]
+
+Owner, 2026-12-24: "start work on these" (his row: "Check, then small builds"); on Kerbal Foundries replaying everything that moves: "its fine if its efficient"; and "use the visual comparison tool to validate looks and animations". The coordinator asks for the KSPWheel part to serve every mod that runs on KSPWheel.
+
+- Install `modded-usi` and the picture lanes PP-66 (stowed), PP-67 (deployed), PP-68 (motion) and PP-69 (effects): authored, never flown.
+- Read from the configs and the decompiled plugins, not seen in game. Already covered: stock modules, Firespitter's animations and propellers, Karbonite's drills and scoops (stock animation groups).
+- Not covered, USITools: `ModuleAirbag` (3 parts), `FloaterModule` (5), `LifeBoat` (1) and `USIAnimation` (1), each a clip behind a saved `isDeployed`.
+- Not covered, KSPWheel (all 26 parts of Kerbal Foundries but the power unit): wheels do not roll or steer, legs and landing gear do not fold, track belts stand still, a wheel sits at the prefab's height and not where its spring held it, a scaled part and a mirrored model replay at the default.
+- Left out: spring bounce, dust, the repulsors' effects, the power unit's smoke, Textures Unlimited recolours.
+- Owed: the builds, their cost in recording size and frame time against stock wheels on a rover with many wheels and tracks, and the flights.
+
 ## ~~HULLCAM-CAMERAS-IN-WATCH~~: V steps through the HullcamVDS Continued cameras of the watched ship [BUILT and FLOWN 2026-12-24 (1.0.6), PR 3676; watch and rewatch, owner request; HUL-1 green `2026-12-24_1258`]
 
 Owner, 2026-12-24: "we need to add support for Hullcam during Watch / Rewatch; we would switch through the cameras using V key". Built: V goes Free, Horizon, each hull camera on the watched ghost, Free, in the near watch, the far watch and a rewatch (`design-far-watch.md` 7.8, `mod-compatibility-notes.md` "HullcamVDS Continued"). `WatchMountedCameraTests` cover the order, the view decision, the zoom and the module reading. HUL-1 presses V through a docking port's NavCam in a rewatch and in a near watch: the picture stood 0.000 m and 0.00 degrees from the camera's place each time, and the mod's own view agrees with it. PP-51 / PP-52 compare the mod's 21 parts with their ghosts (24 of 24 cases pass). Not flown: a camera inside the far watch of a current flight, a zooming camera, and a picture with the planet in it (the port faced the sky).

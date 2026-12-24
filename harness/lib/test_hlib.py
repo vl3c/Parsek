@@ -11494,6 +11494,10 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "PP-33-part-parity-rockets-states.toml": "tier=operator by PURPOSE, NOT debt: PP-29's shape on modded-rockets (todo PART-PACK-SUPPORT): the parts of Tantares, TantaresLV, TantaresSP, TantaresSAF, SpaceY, Tundra Exploration and Kerbal Reusability Expansion in every orbit state case beside their Parsek ghosts in LKO over five resumable PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-23 (run 2026-12-23_0401)",
         "PP-34-part-parity-bluedog-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-28's shape on modded-bluedog with PP-18's one-filter labels (todo PART-PACK-SUPPORT): the parts of Bluedog Design Bureau with special modules by name and every twentieth case of the whole mod, stowed beside their Parsek ghosts in LKO over nine PartParitySweep labels; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-23 (run 2026-12-23_0602)",
         "PP-35-part-parity-bluedog-states.toml": "tier=operator by PURPOSE, NOT debt: PP-29's shape on modded-bluedog (todo PART-PACK-SUPPORT): every sixth orbit state case of Bluedog Design Bureau beside its Parsek ghosts in LKO over three resumable PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-23 (run 2026-12-23_0817)",
+        "PP-66-part-parity-usi-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-30's shape on modded-usi (todo USI-FOUNDRIES-PARTS): the parts of USI Exploration Pack, Freight Transport Technologies, Karbonite and Kerbal Foundries stowed in every skin beside their Parsek ghosts in LKO over resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-24, NEVER FLOWN",
+        "PP-67-part-parity-usi-states.toml": "tier=operator by PURPOSE, NOT debt: PP-31's shape on modded-usi (todo USI-FOUNDRIES-PARTS): the parts of USI Exploration Pack, Freight Transport Technologies, Karbonite and Kerbal Foundries in every orbit state case beside their Parsek ghosts in LKO over resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-24, NEVER FLOWN",
+        "PP-68-part-parity-usi-motion.toml": "tier=operator by PURPOSE, NOT debt: PP-15's shape on modded-usi (todo USI-FOUNDRIES-PARTS): the transforming parts of USI Exploration Pack, Freight Transport Technologies, Karbonite and Kerbal Foundries photographed through their motion beside their Parsek ghosts in LKO over resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-24, NEVER FLOWN",
+        "PP-69-part-parity-usi-fx.toml": "tier=operator by PURPOSE, NOT debt: PP-8's shape on modded-usi (todo USI-FOUNDRIES-PARTS): the visual effects of the parts of USI Exploration Pack, Freight Transport Technologies, Karbonite and Kerbal Foundries beside their Parsek ghosts in LKO over resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-24, NEVER FLOWN",
         "PP-49-part-parity-procedural-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-30's shape on modded-procedural (todo PROCEDURAL-PART-SUPPORT): the parts of Procedural Parts, Procedural Fairings and B9 Procedural Wings as placed and reshaped beside their Parsek ghosts in LKO over two source-filtered PartParitySweep labels; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-23",
         "PP-50-part-parity-procedural-moving.toml": "tier=operator by PURPOSE, NOT debt: PP-49's parts, reshaped, at work (todo PROCEDURAL-PART-SUPPORT): booster plumes, opened fairing shells, a jettisoned heat shield skirt and turning control surfaces beside their Parsek ghosts in LKO over three skins=shaped PartParitySweep labels; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-23",
         "PP-46-part-parity-scansat-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-11's shape on modded-parts (todo SCANSAT-SCANNERS-AND-MAPS): the parts of SCANsat stowed in every skin beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-23 (run 2026-12-23_0134)",
@@ -22614,6 +22618,55 @@ class PartParityPartPackLanesShapeTests(unittest.TestCase):
                                             for p in required))
                 counts = [p for p in required if "state cases:" in p]
                 self.assertEqual(1 if states else 0, len(counts), required)
+
+
+class PartParityUsiLanesShapeTests(unittest.TestCase):
+    """PP-66 to PP-69 (todo USI-FOUNDRIES-PARTS): one lane per kind of sweep over the parts of the
+    USI packs, Karbonite and Kerbal Foundries on modded-usi, report-only."""
+
+    MODS = "UmbraSpaceIndustries,KerbalFoundries"
+    # Lane -> (label, selection, reset arguments beside label and op, run steps, counts line).
+    LANES = {
+        "PP-66-part-parity-usi-stowed.toml": ("pp66", {"skins": "all"}, {}, 2, None),
+        "PP-67-part-parity-usi-states.toml": ("pp67", {"states": "all"}, {}, 2,
+                                              "state cases: states=all contexts=none install=61 (a=1)"),
+        "PP-68-part-parity-usi-motion.toml": ("pp68", {"motion": "all"}, {"motion": "all"}, 2,
+                                              "motion cases: motion=all contexts=none install=61 (a=1)"),
+        "PP-69-part-parity-usi-fx.toml": ("pp69", {"fx": "all"}, {}, 3,
+                                          "fx cases: fx=all contexts=none install=61 (a=1)"),
+    }
+
+    def test_each_lane_sweeps_both_mod_folders_in_resumable_steps(self):
+        for name, (label, selection, reset, runs, counts) in self.LANES.items():
+            with self.subTest(lane=name):
+                spec = load_spec(name)
+                self.assertEqual("modded-usi", spec["instanceProfile"])
+                self.assertEqual("operator", spec["tier"])
+                self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
+                self.assertEqual([label], partparity.sweep_labels(spec))
+                self.assertFalse(partparity.gating_armed(spec["expectations"]))
+                steps = spec["driver"]["steps"]
+                sweeps = [s for s in steps if s["cmd"] == hlib.PARTPARITY_VERB]
+                self.assertEqual(dict(reset, label=label, op="reset"), sweeps[0]["args"])
+                self.assertEqual(runs, len(sweeps[1:]))
+                for step in sweeps[1:]:
+                    args = dict(step["args"])
+                    self.assertEqual(int(args.pop("maxSeconds")) + 60, step["budget"])
+                    self.assertEqual(dict(selection, source=self.MODS, label=label, op="run",
+                                          controls="true"), args)
+                self.assertGreaterEqual(spec["runtime"]["budgetSeconds"],
+                                        sum(int(s.get("budget", 0) or 0) for s in steps))
+                required = spec["expectations"]["logContracts"]["required"]
+                line = ("[Parsek][INFO][PartParity] PartParity step label=%s op=run ok=true "
+                        "label=%s done=true next=78 cases=78 complete=78 crashed=0 "
+                        "setupFaults=0 controls=ok wall=301.4" % (label, label))
+                self.assertEqual(1, sum(bool(re.search(p, line)) for p in required))
+                self.assertEqual(0, sum(bool(re.search(p, line.replace("crashed=0", "crashed=1")))
+                                        for p in required))
+                if counts is not None:
+                    self.assertEqual(1, sum(bool(re.search(p, "[Parsek][INFO][PartParity] " + counts))
+                                            for p in required))
+                self.assertEqual(2 if counts is None else 3, len(required))
 
 
 class PartParityProceduralLanesShapeTests(unittest.TestCase):

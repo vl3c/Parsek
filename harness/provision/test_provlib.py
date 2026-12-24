@@ -270,7 +270,8 @@ class ModdedPartsProfileTests(unittest.TestCase):
 
 class PartPackProfileTests(unittest.TestCase):
     """modded-planes, modded-rockets and modded-bluedog (todo PART-PACK-SUPPORT, lanes PP-30 to
-    PP-35) and modded-procedural (todo PROCEDURAL-PART-SUPPORT, PP-49 and PP-50) are each modded-restock plus EXACTLY their own part packs and the plugins those need,
+    PP-35) and modded-procedural (todo PROCEDURAL-PART-SUPPORT, PP-49 and PP-50) and modded-usi (todo USI-FOUNDRIES-PARTS,
+    PP-66 to PP-69) are each modded-restock plus EXACTLY their own part packs and the plugins those need,
     appended after modded-restock's own optional mods."""
 
     ADDED = {
@@ -284,6 +285,8 @@ class PartPackProfileTests(unittest.TestCase):
         "modded-bluedog": ["bluedogdesignbureau"],
         "modded-procedural": ["proceduralparts", "proceduralfairings", "b9proceduralwings",
                               "routils", "serializationfix"],
+        "modded-usi": ["usiexploration", "freighttransport", "karbonite", "usitools",
+                       "firespitter", "kerbalfoundries", "kspwheel", "texturesunlimited"],
     }
     # GameData entries the packs need beside their own part folders.
     NEEDED = {
@@ -295,6 +298,9 @@ class PartPackProfileTests(unittest.TestCase):
                            "DeployableEngines", "SystemHeat", "Waterfall",
                            "CommunityResourcePack"},
         "modded-procedural": {"ROUtils", "000_SerializationFix"},
+        "modded-usi": {"000_USITools", "Firespitter", "CommunityResourcePack",
+                       "CommunityCategoryKit", "UmbraSpaceIndustries/USICore", "KSPWheel",
+                       "000_TexturesUnlimited"},
     }
 
     def _load(self, name):

@@ -320,8 +320,9 @@ class PinnedModArtifactTests(unittest.TestCase):
         names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
         holders = {n for n in names for o in _load("profiles/" + n).get("optionalMods", [])
                    if o.get("pin") in want}
-        self.assertEqual({"modded-planes.toml", "modded-rockets.toml", "modded-bluedog.toml"},
-                         holders)
+        # modded-usi takes firespitter alone, for the USI packs.
+        self.assertEqual({"modded-planes.toml", "modded-rockets.toml", "modded-bluedog.toml",
+                          "modded-usi.toml"}, holders)
 
     def test_the_procedural_part_pins_carry_ckans_digests(self):
         # Downloaded 2026-12-23, each hashing to CKAN's recorded digest.
@@ -345,6 +346,35 @@ class PinnedModArtifactTests(unittest.TestCase):
         holders = {n for n in names for o in _load("profiles/" + n).get("optionalMods", [])
                    if o.get("pin") in want}
         self.assertEqual({"modded-procedural.toml"}, holders)
+
+    def test_the_usi_and_kerbal_foundries_pins_carry_ckans_digests(self):
+        # Downloaded 2026-12-24, each hashing to CKAN's recorded digest.
+        usi = "UmbraSpaceIndustries/"
+        want = {
+            "usiexploration": ("112.0.1", "438bb531167116a14c74e394f231cae7f8064d0ba26c96c7b62012d91d0e551c",
+                               [usi + "ExpPack", usi + "SrvPack", usi + "SubPack", usi + "FX",
+                                "CommunityResourcePack", "CommunityCategoryKit"]),
+            "freighttransport": ("112.0.1", "a8a202606cf662c580ba1172fae6a1a766498b8b5b1ee180ef34017c887e70d7",
+                                 [usi + "FTT", usi + "Kontainers", usi + "ReactorPack", usi + "USICore"]),
+            "karbonite": ("112.0.1", "42a8013962d95a6d888740477fcddb5d534d80c2204185b89a9ddac22b604030",
+                          [usi + "Karbonite", usi + "KarbonitePlus"]),
+            "usitools": ("112.0.1", "5c2c44fe7a840677982d12a3207c1f63d61501fdb03d3efd73ee31a1a7c87c24",
+                         ["000_USITools"]),
+            "kerbalfoundries": ("2.4.8.18", "9eee70f6e0175af4a3ba62430a2bc87ec30b079216192208b92589818e59debc",
+                                ["KerbalFoundries"]),
+            "kspwheel": ("0.16.14.33", "a43027382a9f4cf0179c2d9c3aac5bf718f8ec585a4a0b3f020113af5f774aeb",
+                         ["KSPWheel"]),
+            "texturesunlimited": ("1.6.4.30", "51d5c2c8207ce9118ddeb712bfca46b956e226ed4e73260d520d5f2332e9a726",
+                                  ["000_TexturesUnlimited"]),
+        }
+        for key, (version, sha, folders) in want.items():
+            pin = self.pins[key]
+            self.assertEqual((version, sha, folders),
+                             (pin["version"], pin["sha256"], pin["gamedataFolders"]), key)
+        names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
+        holders = {n for n in names for o in _load("profiles/" + n).get("optionalMods", [])
+                   if o.get("pin") in want}
+        self.assertEqual({"modded-usi.toml"}, holders)
 
     def test_the_launch_site_pins_carry_ckans_digests(self):
         # Downloaded 2026-12-22, each hashing to CKAN's recorded digest.

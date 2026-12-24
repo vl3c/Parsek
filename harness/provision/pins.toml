@@ -820,3 +820,81 @@ version = "1.0.1"
 downloadUrl = "https://github.com/Phantomical/KSPSerializationFix/releases/download/v1.0.1/KSPSerializationFix.zip"
 sha256 = "8232add723a443545c729b5d48e36806ed90d70576030e29b2f7436dac2c9445"
 gamedataFolders = ["000_SerializationFix"]
+
+# ---------------------------------------------------------------------------
+# Part mods with their own moving pieces, of modded-usi (2026-12-24, todo USI-FOUNDRIES-PARTS).
+# Each zip hashed to the digest CKAN records for it when it was downloaded. None of their files
+# is ever committed here. The three USI zips carry the same CommunityResourcePack, USITools,
+# Firespitter and USI core folders; each folder is installed from one pin only, Firespitter from
+# the pin above. Their ModuleManager stays in the zips.
+# ---------------------------------------------------------------------------
+
+[usiexploration]
+# USI Exploration Pack 112.0.1 (rovers, submarines, rescue gear). Code and configs GPL-3.0,
+# models and textures all rights reserved. Owns CommunityResourcePack 112.0.1 and
+# CommunityCategoryKit for this install. 49764591 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "112.0.1"
+downloadUrl = "https://github.com/UmbraSpaceIndustries/ExplorationPack/releases/download/v112.0.1/ExpPack_112.0.1.zip"
+sha256 = "438bb531167116a14c74e394f231cae7f8064d0ba26c96c7b62012d91d0e551c"
+gamedataFolders = ["UmbraSpaceIndustries/ExpPack", "UmbraSpaceIndustries/SrvPack", "UmbraSpaceIndustries/SubPack", "UmbraSpaceIndustries/FX", "CommunityResourcePack", "CommunityCategoryKit"]
+
+[freighttransport]
+# Freight Transport Technologies 112.0.1. Licence as above. Owns the USI core folders
+# (Kontainers, ReactorPack, USICore), which Karbonite needs too. 63173029 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "112.0.1"
+downloadUrl = "https://github.com/UmbraSpaceIndustries/FTT/releases/download/v112.0.1/FTT_112.0.1.zip"
+sha256 = "a8a202606cf662c580ba1172fae6a1a766498b8b5b1ee180ef34017c887e70d7"
+gamedataFolders = ["UmbraSpaceIndustries/FTT", "UmbraSpaceIndustries/Kontainers", "UmbraSpaceIndustries/ReactorPack", "UmbraSpaceIndustries/USICore"]
+
+[karbonite]
+# Karbonite and Karbonite Plus 112.0.1. Licence as above. 83471304 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "112.0.1"
+downloadUrl = "https://github.com/UmbraSpaceIndustries/Karbonite/releases/download/v112.0.1/Karbonite_112.0.1.zip"
+sha256 = "42a8013962d95a6d888740477fcddb5d534d80c2204185b89a9ddac22b604030"
+gamedataFolders = ["UmbraSpaceIndustries/Karbonite", "UmbraSpaceIndustries/KarbonitePlus"]
+
+[usitools]
+# USITools 112.0.1, the plugin of every USI pack. GPL-3.0. 2636780 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "112.0.1"
+downloadUrl = "https://github.com/UmbraSpaceIndustries/USITools/releases/download/v112.0.1/USITools_112.0.1.zip"
+sha256 = "5c2c44fe7a840677982d12a3207c1f63d61501fdb03d3efd73ee31a1a7c87c24"
+gamedataFolders = ["000_USITools"]
+
+[kerbalfoundries]
+# Kerbal Foundries Continued 2.4.8.18 (shadowmage45): tracks, wheels, legs, landing gear and
+# repulsors. CC-BY-NC-SA-4.0. The KSPWheel and Textures Unlimited copies its zip bundles stay in
+# the zip: both have a pin of their own. 56904537 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "2.4.8.18"
+downloadUrl = "https://github.com/shadowmage45/KerbalFoundries2/releases/download/2.4.8.18/KerbalFoundries-2.4.8.18.zip"
+sha256 = "9eee70f6e0175af4a3ba62430a2bc87ec30b079216192208b92589818e59debc"
+gamedataFolders = ["KerbalFoundries"]
+
+[kspwheel]
+# KSPWheel 0.16.14.33 (shadowmage45), the wheel plugin Kerbal Foundries runs on; the DLL is the
+# one its zip bundles, byte for byte. GPL-3.0. 104426 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.16.14.33"
+downloadUrl = "https://github.com/shadowmage45/KSPWheel/releases/download/0.16.14.33/KSPWheel-0.16.14.33.zip"
+sha256 = "a43027382a9f4cf0179c2d9c3aac5bf718f8ec585a4a0b3f020113af5f774aeb"
+gamedataFolders = ["KSPWheel"]
+
+[texturesunlimited]
+# Textures Unlimited 1.6.4.30 (KSPModStewards), the newest build CKAN lists for KSP 1.12.
+# GPL-3.0. 11117939 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.6.4.30"
+downloadUrl = "https://github.com/KSPModStewards/TexturesUnlimited/releases/download/1.6.4.30/TexturesUnlimited-1.6.4.30.zip"
+sha256 = "51d5c2c8207ce9118ddeb712bfca46b956e226ed4e73260d520d5f2332e9a726"
+gamedataFolders = ["000_TexturesUnlimited"]
