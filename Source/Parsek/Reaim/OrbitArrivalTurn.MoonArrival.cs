@@ -10,8 +10,9 @@ namespace Parsek.Reaim
     /// orbits round the planet and those round the moon alike, and the clock lets psi / 360 of the moon's
     /// orbit go by, so the moon stands where the turned arrival meets it. The ground of a moon that always
     /// shows its planet the same side has turned by psi with it, so a landing comes down on its spot.
-    /// <para>One angle carries a moon that goes round evenly, near the plane of the planet's equator. This
-    /// file says which flights and which moons those are. Stored data and plain numbers only, pure.</para>
+    /// <para>One angle carries a moon that goes round evenly, near the plane of the planet's equator. At any
+    /// other the ships' last coast is aimed at the moon again in every window (<see cref="IMoonAim"/>).
+    /// This file says which flights and which moons those are. Stored data and plain numbers only, pure.</para>
     /// </summary>
     internal static partial class OrbitArrivalTurn
     {
@@ -19,10 +20,14 @@ namespace Parsek.Reaim
         internal const string ReasonNoMoonHold = "no-moon-hold";
         /// <summary>More than one moon of the target was flown to: no one angle carries them all.</summary>
         internal const string ReasonSeveralMoons = "several-moons";
-        /// <summary>The moon's orbit is stretched or tilted: after a turn it stands beside the arrival.</summary>
+        /// <summary>The moon's orbit is stretched or tilted, so after a turn it stands beside the arrival, and
+        /// the ships cannot be aimed at it.</summary>
         internal const string ReasonMoonOffTheTurn = "moon-off-the-turn";
         /// <summary>The flight touches the ground of a moon that does not keep one side to its planet.</summary>
         internal const string ReasonMoonSpins = "moon-spins";
+        /// <summary>The planet or the moon does not turn, so what a turn does to samples over its ground is
+        /// not known.</summary>
+        internal const string ReasonBodyStandsStill = "body-stands-still";
         /// <summary>The flight touches the target's own air or ground, which turns by its day.</summary>
         internal const string ReasonTouchesTarget = "touches-target";
 
@@ -45,6 +50,9 @@ namespace Parsek.Reaim
             /// <summary>How far, at most, the named moon stands from where turning it about the target's pole
             /// puts it, as a share of its sphere of influence; NaN when that cannot be read.</summary>
             public Func<string, double> OffTheTurnOf;
+            /// <summary>For a moon further off than a turn may leave it: aims the ships at it on the way. Null
+            /// when that works, else why it does not.</summary>
+            public Func<string, string> AimAt;
             /// <summary>The bodies whose air or ground the replayed recordings touch.</summary>
             public ICollection<string> Touched;
         }
@@ -92,9 +100,8 @@ namespace Parsek.Reaim
 
             if (m.Touched == null || m.Touched.Contains(target))
                 return ReasonTouchesTarget;
-            double off = m.OffTheTurnOf(moon);
-            if (!(off <= MoonOffTheTurnSoiFraction))
-                return ReasonMoonOffTheTurn;
+            if (!Turns(m.RotationPeriodOf(target)) || !Turns(m.RotationPeriodOf(moon)))
+                return ReasonBodyStandsStill;
             if (m.Touched.Contains(moon)
                 && !(Math.Abs(i.TargetRotationPeriodSeconds / m.RotationPeriodOf(moon) - 1.0) * 180.0 <= MoonGroundDriftDeg))
                 return ReasonMoonSpins;
@@ -126,8 +133,14 @@ namespace Parsek.Reaim
                     outcome.DeclinedRiderId = rider.RecordingId;
                 return why == null ? ReasonDebrisUnlinked : ReasonDebrisAtTarget + ":" + why;
             }
-            return null;
+            if (m.OffTheTurnOf(moon) <= MoonOffTheTurnSoiFraction)
+                return null;
+            string notAimed = m.AimAt == null ? string.Empty : m.AimAt(moon);
+            return notAimed == null ? null : ReasonMoonOffTheTurn + (notAimed.Length == 0 ? notAimed : ":" + notAimed);
         }
+
+        private static bool Turns(double periodSeconds)
+            => periodSeconds != 0.0 && !double.IsNaN(periodSeconds) && !double.IsInfinity(periodSeconds);
 
         // The one moon of the target the unit has data at after the arrival. False with the first two found
         // named for several, and with a null name for none.

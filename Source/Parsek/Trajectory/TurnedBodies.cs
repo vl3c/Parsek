@@ -11,12 +11,15 @@ namespace Parsek
         public string Planet;
         public string Moon;
         public string AllBut;
+        /// <summary>How many degrees further the orbits round the moon are turned than the planet's.</summary>
+        public double MoonExtraDegrees;
 
-        internal TurnedBodies(string planet, string moon)
+        internal TurnedBodies(string planet, string moon, double moonExtraDegrees = 0.0)
         {
             Planet = planet;
             Moon = moon;
             AllBut = null;
+            MoonExtraDegrees = moonExtraDegrees;
         }
 
         internal bool IsNone => string.IsNullOrEmpty(Planet) && AllBut == null;
@@ -26,6 +29,12 @@ namespace Parsek
                 && ((AllBut != null && !string.Equals(bodyName, AllBut, StringComparison.Ordinal))
                     || string.Equals(bodyName, Planet, StringComparison.Ordinal)
                     || string.Equals(bodyName, Moon, StringComparison.Ordinal));
+
+        /// <summary>The turn on <paramref name="bodyName"/> where the planet's orbits are turned by
+        /// <paramref name="turnDeg"/>.</summary>
+        internal double DegreesOn(string bodyName, double turnDeg)
+            => MoonExtraDegrees != 0.0 && string.Equals(bodyName, Moon, StringComparison.Ordinal)
+                ? turnDeg + MoonExtraDegrees : turnDeg;
 
         public static implicit operator TurnedBodies(string body) => new TurnedBodies(body, null);
     }
