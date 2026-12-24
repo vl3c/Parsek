@@ -3,7 +3,7 @@ id = "OPM-2-tekto-stations-supply-route"
 tier = "operator"
 # =====================================================================================
 # OUTER PLANETS: A SUPPLY ROUTE BETWEEN TWO STATIONS ROUND TEKTO, A MOON OF SARNUS, DOCKS AND DELIVERS TWICE.
-# AUTHORED 2026-12-24, NOT YET GREEN. The first supply route flown at a body of the mod (V, 2026-12-24: the README
+# AUTHORED 2026-12-24, LIVE-PROVEN the same day: `2026-12-24_1412` PASS (af8d0677c). The first supply route flown at a body of the mod (V, 2026-12-24: the README
 # says that supply routes work at these planets).
 #
 # RULES (docs/dev/route-and-loop-rules.md): between two stations round one body the ship leaves docked, circles
@@ -39,7 +39,7 @@ tier = "operator"
 # =====================================================================================
 description = "A made-up flight (preset forged-opm-tekto-two-stations) between two stations round Tekto, a moon of Sarnus of the Outer Planets Mod, run as a supply route: the ship is seen leaving the low station, and it docks at the live high station on two launches running, 10 LiquidFuel each time."
 instanceProfile = "modded-planets"
-tags = ["OPM-2", "forged-flight", "planet-pack", "outer-planets", "modded-planets", "logistics", "route", "station", "docking", "pending-flight"]
+tags = ["OPM-2", "forged-flight", "planet-pack", "outer-planets", "modded-planets", "logistics", "route", "station", "docking", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/gloops-airshow"
