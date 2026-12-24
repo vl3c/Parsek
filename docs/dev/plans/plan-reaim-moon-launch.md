@@ -818,6 +818,8 @@ right. A third body on the way (`timed-to-<body>`) is still refused: it needs a 
 
 **What counts more when no wait suits all.** A place over the ground under it: the moon over a landing place on it
 (Gilly, whose day does not fit its month), a station over a landing after the dock. The loop's amber text says so.
+A landing after a dock leaves the landing's own trigger off (`DescentTrigger.DecideDirectPathTrigger`): it knows no dock
+and played the landing, and delivered the cargo, up to days before it. Found by the review of PR 3643.
 
 **Measured** (tests, whole orbits and turned launches): a station exact to 0.01 s, one moon exact, a landing place as
 exact as the flight from a planet has it. Laythe and Vall together drift 126 s a launch, inside their tolerance for 9

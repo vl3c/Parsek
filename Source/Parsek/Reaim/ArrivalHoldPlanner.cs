@@ -49,6 +49,7 @@ namespace Parsek.Reaim
             public bool Applied;
             public bool IsStationHold;          // true when AlignPeriodSeconds is the station period
             public uint AlignAnchorPid;         // the station's anchor vessel pid (logging); 0 for rotation
+            public bool IsStationOnlyFallback;  // the ground under a landing after the dock is left out: no wait suits both
             public string AmberReason;          // D8 fail-closed surface (UI arrival amber); null when none
 
             // JOINT hold (D8 landing+station, the post-M4c SolveArrivalWindow wiring). When
@@ -456,6 +457,7 @@ namespace Parsek.Reaim
                     dockOnly.HoldSeconds = tSta;
                     dockOnly.Applied = true;
                 }
+                dockOnly.IsStationOnlyFallback = true;
                 dockOnly.AmberReason = "landing rotation + station rendezvous at '" + (targetBody ?? "?") +
                     "': the station is in place, the landing site is not: " + reason;
                 return dockOnly;

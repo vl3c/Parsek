@@ -2061,11 +2061,15 @@ namespace Parsek
         /// does not count the hold. The build shift stands for every window: the resolver tries it
         /// first, and a window that falls back faithful (shift 0) needs no hold either, its trigger
         /// firing at the instant the hold would have aligned. A station, joint or moon configuration
-        /// hold is left alone (the trigger does not align those). Pure.
+        /// hold is left alone (the trigger does not align those), but not a station hold that leaves the
+        /// landing after the dock out: the trigger times that landing without counting the hold, which
+        /// would push the dock towards it or past it. Pure.
         /// </summary>
         internal static bool ParkingTriggerDisplacesArrivalHold(
             in ArrivalHoldPlanner.ArrivalHoldResult hold, double captureShiftSeconds, double seamUT)
         {
+            if (hold.Applied && hold.IsStationOnlyFallback)
+                return true;
             if (!hold.Applied || hold.IsStationHold || hold.IsJointHold || hold.IsConfigHold)
                 return false;
             return captureShiftSeconds < 0.0 && seamUT + captureShiftSeconds > hold.HoldAtUT;

@@ -141,6 +141,19 @@ namespace Parsek.Tests
             return liveUT;
         }
 
+        /// <summary><see cref="PlaysAt"/>, and a supply route on the same loop counts it at that moment too.</summary>
+        private static double DeliversAt(GhostPlaybackLogic.LoopUnit u, long k, double recordedUT)
+        {
+            double liveUT = PlaysAt(u, k, recordedUT);
+            foreach (double off in new[] { -30.0, 30.0 })
+            {
+                Assert.True(Parsek.Logistics.RouteLoopClock.TryGetRouteLoopState(u, liveUT + off, out double loopUT, out long cycle, out _));
+                Assert.Equal(k, cycle);
+                Assert.InRange(loopUT - recordedUT - off, -0.01, 0.01);
+            }
+            return liveUT;
+        }
+
         private void LogTheBuild()
         {
             foreach (string l in logLines.Where(l => l.Contains("moon launch") || l.Contains("ARRIVAL HOLD") || l.Contains("landing turn") || l.Contains("loiter")))
@@ -179,7 +192,7 @@ namespace Parsek.Tests
                     double worst = 0.0;
                     for (long k = 0; k < Windows; k++)
                     {
-                        double live = PlaysAt(u, k, dockUT);
+                        double live = DeliversAt(u, k, dockUT);
                         worst = Math.Max(worst, OffItsPlace(live, dockUT, period));
                         // One launch at a time: the docking is over before the next one leaves.
                         Assert.True(live < u.LaunchUTForCycle(k + 1));
@@ -220,7 +233,7 @@ namespace Parsek.Tests
                         double at = b.Chain.Segments.First(s => s.bodyName == visited).startUT, worst = 0.0;
                         // Two moons of Jool come back together a little less exactly every time.
                         for (long k = 0; k < (meets.Moons.Length > 1 ? 9 : Windows); k++)
-                            worst = Math.Max(worst, OffItsPlace(PlaysAt(u, k, at), at, Bodies.OrbitPeriod(visited)));
+                            worst = Math.Max(worst, OffItsPlace(DeliversAt(u, k, at), at, Bodies.OrbitPeriod(visited)));
                         double room = Bodies.SoiRadius(visited) / Bodies.OrbitalVelocity(visited);
                         output.WriteLine(string.Format(IC, "{0} off by {1:F1} s at worst of {2:F1}, cadence {3:F0}", visited, worst, room, u.CadenceSeconds));
                         Assert.True(worst <= room + 0.01, visited + " off its place by " + worst.ToString("F2", IC) + " s");
@@ -269,21 +282,26 @@ namespace Parsek.Tests
         // A dock in orbit and a landing after it: the station is exact, and the ground within the tolerance every
         // such flight has where up to 64 laps of the station reach it. Elsewhere the station still counts.
         [Theory]
-        [InlineData(8000.0, true)]
-        [InlineData(5000.0, false)]
+        [InlineData(8000.0, true, double.NaN)]
+        [InlineData(5000.0, false, double.NaN)]
+        [InlineData(8000.0, true, 1.006)]     // slower than the plain transfer: the landing's own trigger would engage
+        [InlineData(8000.0, true, 1.05)]
+        [InlineData(5000.0, false, 1.05)]
         public void AFlightThatDocksAndThenLands_HasTheStationInPlaceInEveryWindow_AndTheGroundWhereBothFit(
-            double period, bool groundToo)
+            double period, bool groundToo, double flightTime)
         {
             MoonLaunchFixture.Options o = Opt("Mun", MoonLaunchFixture.Start.MoonOrbit, null, "Duna", MoonLaunchFixture.Arrival.Aerocapture);
-            o.AirPasses = 0; o.ParkFirstRevs = 3.0; o.LandInTheEnd = true;
+            o.AirPasses = 0; o.ParkFirstRevs = 3.0; o.LandInTheEnd = true; o.FlightTimeOfHohmann = flightTime;
             Built b = CommitAndBuild(MoonLaunchFixture.BuildChain(o), new Meets { StationAt = "Duna", StationPeriod = period }, out double dockUT);
             LogTheBuild();
             GhostPlaybackLogic.LoopUnit u = b.Unit;
             Assert.NotNull(u.MoonLaunch);
+            Assert.False(u.HasDescentTrigger);
             double day = Bodies.RotationPeriod("Duna"), landing = b.Chain.AirStartUTs.Last() + 5.0;
             for (long k = 0; k < Windows; k++)
             {
-                Assert.True(OffItsPlace(PlaysAt(u, k, dockUT), dockUT, period) < 0.01);
+                Assert.True(OffItsPlace(DeliversAt(u, k, dockUT), dockUT, period) < 0.01);
+                Assert.True(DeliversAt(u, k, landing) > DeliversAt(u, k, dockUT));
                 if (groundToo)
                     Assert.True(OffItsPlace(PlaysAt(u, k, landing), landing, day) <= day * 5.0 / 360.0 + 0.01);
             }

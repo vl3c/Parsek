@@ -926,7 +926,11 @@ namespace Parsek
                                 $"entryToDeorbit={(seamUT - launch.ArrivalHold.HoldAtUT).ToString("R", phic)}s " +
                                 "(the ship waits in its parking orbit, not at the SOI edge)");
                         }
-                        launch.ArrivalHold = ArrivalHoldPlanner.ArrivalHoldResult.None;
+                        launch.ArrivalHold = launch.ArrivalHold.IsStationOnlyFallback
+                            ? ArrivalHoldPlanner.ArrivalHoldResult.NoneWithAmber(
+                                "landing rotation + station rendezvous at '" + plan.TargetBody +
+                                "': no wait suits both, only the landing is timed")
+                            : ArrivalHoldPlanner.ArrivalHoldResult.None;
                     }
 
                     // DIRECT-PATH FENCE (W1 landings PR A, todo REAIM-DIRECT-DESCENT-TRIGGER-EARLY): on

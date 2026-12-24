@@ -608,7 +608,7 @@ namespace Parsek.Reaim
             /// trigger is left off (applied shift 0) and the descent or docking approach plays after the
             /// arrival on the held clock.</summary>
             LeaveForHold,
-            /// <summary>A direct transfer with no hold that aligns this arrival (none, a joint or moon
+            /// <summary>A direct transfer with no hold that aligns this arrival (none, a moon
             /// configuration hold, an orbit-only arrival): the trigger stays engaged on the geometric
             /// shift (today's early play, at the recorded site).</summary>
             KeepNoHold,
@@ -649,8 +649,9 @@ namespace Parsek.Reaim
         /// <list type="bullet">
         /// <item>the hold is applied and is the single-period kind this arrival needs: a rotation hold
         ///   for a landing (<paramref name="arrivalIsLanding"/>), a station hold for a station dock
-        ///   (<paramref name="arrivalIsStationDock"/>), also with a landing after it that no wait
-        ///   suits as well: the early trigger would play that landing before the dock. A joint or moon configuration hold accepts a
+        ///   (<paramref name="arrivalIsStationDock"/>), also with a landing after it, whether the
+        ///   hold suits that landing too (a joint hold) or not: the early trigger knows no dock and would
+        ///   play the landing, and deliver, before it. A moon configuration hold accepts a
         ///   rotation error by design, and an orbit-only arrival has no hold, so those keep today
         ///   (<see cref="DirectPathTriggerFence.KeepNoHold"/>). A dock whose destination parking run is
         ///   2+ revolutions has its loiter cut, and the plain hold refuses a cut after the arrival
@@ -683,7 +684,7 @@ namespace Parsek.Reaim
                 return DirectPathTriggerFence.NotEngaged;
 
             double tAlign = hold.AlignPeriodSeconds;
-            bool alignsThisArrival = hold.Applied && !hold.IsJointHold && !hold.IsConfigHold
+            bool alignsThisArrival = hold.Applied && !hold.IsConfigHold && (!hold.IsJointHold || arrivalIsStationDock)
                 && hold.HoldSeconds > 0.0 && !double.IsInfinity(hold.HoldSeconds)
                 && !double.IsNaN(tAlign) && !double.IsInfinity(tAlign) && tAlign > 0.0
                 && ((arrivalIsLanding && !hold.IsStationHold)
