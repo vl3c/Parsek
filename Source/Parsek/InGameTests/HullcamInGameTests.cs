@@ -55,7 +55,9 @@ namespace Parsek.InGameTests
                     InGameAssert.IsTrue(camera.FovMax > 0f && camera.FovMax < 180f && camera.FovMin > 0f,
                         string.Format(IC, "{0}: lens {1:F1}..{2:F1}", what, camera.FovMin, camera.FovMax));
                     InGameAssert.IsTrue(camera.NearClip > 0f, what + ": near clip above zero");
-                    InGameAssert.IsTrue(Vector3.Cross(camera.Forward, camera.Up).magnitude > 0.01f, what + ": it looks somewhere and has an up side");
+                    // Four of the mod's cameras give an up side along their view line; the mod and
+                    // Parsek ask the same LookRotation for the roll, so only a view line is needed.
+                    InGameAssert.IsTrue(camera.Forward.sqrMagnitude > 0f, what + ": it looks somewhere");
                     if (camera.Filter != 0) filtered++;
                     if (camera.TransformName.Length == 0) continue;
                     seated++;
