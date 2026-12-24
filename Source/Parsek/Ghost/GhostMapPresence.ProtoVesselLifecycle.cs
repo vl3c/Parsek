@@ -1531,7 +1531,7 @@ namespace Parsek
             if (ghostOrbitEpochShift.TryGetValue(vessel.persistentId, out double shiftBefore)
                 && ReplaceSeedOfAnotherClock(
                     vessel.persistentId, MapRenderTrace.CurrentFrameCount(), orb, segment, body,
-                    shiftBefore, loopEpochShiftSeconds, CurrentUTNow()))
+                    shiftBefore, loopEpochShiftSeconds, CurrentUTNow))
                 ParsekLog.VerboseRateLimited(Tag, "seed-of-another-clock|" + vessel.persistentId.ToString(ic),
                     string.Format(ic,
                         "Map orbit and its clock changed together: last frame's seed dropped for {0} body={1} shift={2:F1}->{3:F1}",

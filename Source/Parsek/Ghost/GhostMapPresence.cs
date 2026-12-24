@@ -686,16 +686,16 @@ namespace Parsek
         /// the Director's own drive does from the next frame on. Without a seed that drive reads the recorded epoch
         /// at loop time, and stock's <c>Orbit.UpdateFromUT</c> turns the place by <c>Planetarium.ZupAtT</c> of the
         /// time it is given while the body's frame rotates: the icon stands off its orbit by the body's turn over
-        /// the whole shift. True when a seed was dropped; nothing changes otherwise.
+        /// the whole shift. True when a seed was dropped; nothing changes otherwise, and the live clock is not read.
         /// </summary>
         internal static bool ReplaceSeedOfAnotherClock(
             uint vesselPid, int frame, Orbit orbit, OrbitSegment applied, CelestialBody body,
-            double shiftBefore, double shiftNow, double liveUT)
+            double shiftBefore, double shiftNow, Func<double> liveUT)
         {
             if (!Parsek.MapRender.ShadowRenderDriver.DropStockConicSeedOfAnotherClock(
                     vesselPid, frame, applied, shiftBefore, shiftNow))
                 return false;
-            SeedOrbitOnLiveClock(vesselPid, orbit, applied, body, shiftNow, liveUT, "clock-moved");
+            SeedOrbitOnLiveClock(vesselPid, orbit, applied, body, shiftNow, liveUT(), "clock-moved");
             return true;
         }
 
