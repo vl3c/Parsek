@@ -91,24 +91,17 @@ namespace Parsek.Tests.LoopRules
         [Fact]
         public void Dbg()
         {
-            LoopFlight f = LoopFlight.Fixture(world, "rover-relay-c-recorded").Loop();
-            Recording r = f.Committed[7];
-            output.WriteLine(string.Join(" ", r.TrackSections.Select(s => s.referenceFrame + "/" + s.environment + "[" + s.startUT.ToString("F2") + ".." + s.endUT.ToString("F2") + "]" + s.anchorRecordingId)));
-            var probe = new ReplayProbe(f);
-            foreach (double live in new[] { 599.5, 599.6, 600.6, 601.5, 602, 610.0 })
-                foreach (ProbeGhost g in probe.Flight(live).Where(g => g.Cycle == 0))
+            LoopFlight f = LoopFlight.Fixture(world, "duna-park-recorded").Loop();
+            var p = new ReplayProbe(f);
+            double Lon(Vector3d v) => Math.Atan2(v.y, v.x) * 180 / Math.PI;
+            foreach (double dt in new[] { -30000.0, -1000.0, -800, -700, -600, -500, -400, -300, -200, -170, -100, -50, -10, -1, -0.1, 0, 0.1, 1, 10, 1000 })
+                foreach (ProbeGhost g in p.Flight(2609810964.2 + dt).Where(g => g.Body == "Duna"))
                 {
-                    TrajectoryPoint p = r.Points.OrderBy(x => Math.Abs(x.ut - g.ReplayUT)).First();
-                    output.WriteLine(live + " m" + g.Member + " at " + g.ReplayUT + " miss " + (g.Pos - world.SurfacePos(g.Body, p.latitude, p.longitude, p.altitude, live)).magnitude + " " + g.Reason + " lat " + p.latitude + " " + p.longitude + " " + p.altitude);
+                    p.Recorded(g.Member, g.ReplayUT, out ProbeGhost r);
+                    Vector3d now = g.Pos - world.BodyPos("Duna", 2609810964.2 + dt), was = r.Pos - world.BodyPos("Duna", g.ReplayUT);
+                    TrackSection s = f.Committed[g.Member].TrackSections[TrajectoryMath.FindTrackSectionForUT(f.Committed[g.Member].TrackSections, g.ReplayUT)];
+                    output.WriteLine(dt + " m" + g.Member + " " + g.ReplayUT + " turned by " + (Lon(now) - Lon(was)) + " r " + now.magnitude + " was " + was.magnitude + " " + s.referenceFrame + " " + s.startUT + ".." + s.endUT);
                 }
-            foreach (Recording x in f.Tree.Recordings.Values) output.WriteLine(x.RecordingId + " " + x.VesselName + " " + x.VesselPersistentId + " " + x.StartUT + ".." + x.EndUT + " live " + world.TryFindStation(x.VesselPersistentId, x.RecordedVesselGuid, out _));
-            LoopFlight.ResetProduct(); world.Dispose(); world = LoopWorld.Stock();
-            var lines = new System.Collections.Generic.List<string>();
-            LoopFlight j = LoopFlight.Fixture(world, "jool-laythe-bop-recorded");
-            ParsekLog.TestSinkForTesting = lines.Add; ParsekLog.SuppressLogging = false; ParsekLog.VerboseOverrideForTesting = true;
-            j.Loop();
-            ParsekLog.TestSinkForTesting = null; ParsekLog.SuppressLogging = true;
-            foreach (string l in lines.Where(l => l.Contains("eaim") || l.Contains("ission") || l.Contains("rrival")).Take(60)) output.WriteLine(l.Substring(0, Math.Min(600, l.Length)));
         }
     }
 }

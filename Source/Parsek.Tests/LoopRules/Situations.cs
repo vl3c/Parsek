@@ -20,8 +20,10 @@ namespace Parsek.Tests.LoopRules
         Wait,
         /// <summary>No launch more than 20 years after the one before it, 30 to Eeloo.</summary>
         Rare,
-        /// <summary>Every recorded part is seen, in its order.</summary>
+        /// <summary>Every recorded part is played, in its order.</summary>
         Parts,
+        /// <summary>What is played has a place: neither a recorded part nor an event the ship is not seen at.</summary>
+        Seen,
         /// <summary>No jump anywhere else.</summary>
         Jump,
     }
@@ -52,8 +54,9 @@ namespace Parsek.Tests.LoopRules
         // What the rules call exact, as a player can see it: the replay's own rounding is far below, and a kilometre is what
         // the breaks measured so far are at least.
         internal const double ExactMeters = 5.0;
-        // A step at an edge that no player sees: a thousandth of the sphere, 2.4 km at the Mun.
-        internal const double EdgeStepSpheres = 1e-3;
+        // What the ruled turn of a launch from Minmus's ground leaves at its edge, up to 0.0091 of the sphere (20 km,
+        // plan-reaim-moon-launch.md): a step of that size is no jump.
+        internal const double EdgeStepSpheres = 0.01;
         internal const double ArrivalCornerDeg = 90.0;
         internal const double LeavingEdgeWaitSeconds = 6 * 3600.0;
         internal const double StopSeconds = 10.0;
@@ -102,6 +105,7 @@ namespace Parsek.Tests.LoopRules
         {
             CultureInfo ic = CultureInfo.InvariantCulture;
             var breaks = new List<RuleBreak>();
+            bool past = Of(f, audit) == PastAMoon;
             void Break(LoopRule rule, string what)
             {
                 if (!breaks.Any(b => b.Rule == rule))
@@ -114,10 +118,11 @@ namespace Parsek.Tests.LoopRules
                     : r.Event.Kind == LoopEventKind.End ? LoopRule.Parts
                     : r.Event.Kind == LoopEventKind.Liftoff || r.Event.Kind == LoopEventKind.Landing ? LoopRule.Ground : LoopRule.Dock;
                 if (double.IsNaN(r.MissMeters))
-                    Break(rule, at + " " + r.Reason);
+                    Break(LoopRule.Seen, at + " " + r.Reason);
                 else if (rule == LoopRule.EdgeJump)
                 {
-                    if (r.SphereFraction > EdgeStepSpheres && !(r.Event.Entering && r.CornerDeg > ArrivalCornerDeg))
+                    // "Waits beside Kerbin and jumps once": the one step a flight past a moon is allowed.
+                    if (r.SphereFraction > EdgeStepSpheres && !(past && !r.Event.Entering && f.World.ParentOf(r.Event.Body) == "Sun") && !(r.Event.Entering && r.CornerDeg > ArrivalCornerDeg))
                         Break(rule, string.Format(ic, "{0} steps {1:F0} km, {2:F4} spheres, corner {3:F1} deg", at, r.MissMeters / 1000.0, r.SphereFraction, r.CornerDeg));
                 }
                 else if (r.MissMeters > ExactMeters || rule == LoopRule.Dock && r.ShortSeconds > 0.0)
@@ -127,13 +132,13 @@ namespace Parsek.Tests.LoopRules
             foreach (AuditLaunch l in audit.Launches)
             {
                 if (l.Reason != null)
-                    Break(LoopRule.Parts, string.Format(ic, "launch {0}: {1}", l.Cycle, l.Reason));
+                    Break(LoopRule.Seen, string.Format(ic, "launch {0}: {1}", l.Cycle, l.Reason));
                 if (l.OutOfOrder)
                     Break(LoopRule.Parts, string.Format(ic, "launch {0} goes back in the recording", l.Cycle));
                 foreach (var m in l.Missing.Where(m => m.To - m.From > PartSeconds))
                     Break(LoopRule.Parts, string.Format(ic, "launch {0} leaves out {1:F1} s from {2:F1}", l.Cycle, m.To - m.From, m.From));
                 foreach (var m in l.Unplaced.Where(m => m.To - m.From > PartSeconds))
-                    Break(LoopRule.Parts, string.Format(ic, "launch {0} has no place for {1:F1} s from {2:F1}: {3}", l.Cycle, m.To - m.From, m.From, m.Why));
+                    Break(LoopRule.Seen, string.Format(ic, "launch {0} has no place for {1:F1} s from {2:F1}: {3}", l.Cycle, m.To - m.From, m.From, m.Why));
                 if (l.WorstJumpMeters > JumpMeters)
                     Break(LoopRule.Jump, string.Format(ic, "launch {0} jumps {1:F0} m at {2:F1}", l.Cycle, l.WorstJumpMeters, l.WorstJumpUT));
             }
