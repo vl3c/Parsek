@@ -99,13 +99,14 @@ namespace Parsek.Tests.LoopRules
 
         // ------------------------------------------------------------------ REAIM-LANDING-ARRIVAL-TURN
 
-        // A re-aimed launch hands the engine its orbits and no samples. The launch side borrows the recorded ones
-        // (ReaimedTrajectory.DrawnSourceAt), a turned landing its sections, a turned arrival its burns; every other burn at the target has nothing, so the
-        // ship stands still in the flight scene while its map marker, placed from the recording, goes on.
+        // A re-aimed launch hands the engine its orbits and no samples, so what was flown on samples is named to it: the
+        // launch side, a turned arrival, and since 2026-12-24 an arrival that does not turn.
+        // catches: a ship that stands still in the flight scene through each burn at the target while its map marker,
+        // placed from the recording, goes on, and one placed beside the orbits before and after the burn.
         [Theory]
         [InlineData("jool-tour-recorded", 28907655.5, 28908277.4)]
         [InlineData("jool-tour-recorded", 28945545.6, 28946187.0)]
-        public void ABurnAtTheTarget_HasNoPlaceInFlight_AndOneOnTheMap(string fixture, double from, double to)
+        public void ABurnAtTheTarget_IsDrawnInFlight_AsOnTheMap(string fixture, double from, double to)
         {
             LoopFlight f = LoopFlight.Fixture(world, fixture).Loop();
             var probe = new ReplayProbe(f);
@@ -122,14 +123,22 @@ namespace Parsek.Tests.LoopRules
                 }
                 return hi;
             }
-            foreach ((double ut, bool placed) in new[] { (from - 5.0, true), (from + 5.0, false), (to - 5.0, false), (to + 5.0, true) })
+            // Relative to the body, in the time between two looks: no step where an orbit meets the samples.
+            (string Body, Vector3d Place, double Live) before = default;
+            foreach (double ut in new[] { from - 1.0, from + 1.0, from + 5.0, 0.5 * (from + to), to - 5.0, to - 1.0, to + 1.0 })
             {
                 double live = At(ut);
                 ProbeGhost g = probe.Flight(live).First(x => !x.NextCopy && Math.Abs(x.ReplayUT - ut) < 1.0);
                 bool map = probe.Map(g.Member, live, out ProbeGhost m);
-                output.WriteLine(ut + ": flight " + (g.Reason ?? "placed") + ", map " + (map ? m.Reason ?? "placed" : "hidden"));
-                Assert.True(placed == g.Placed, ut + ": " + g.Reason);
+                Assert.True(g.Placed, ut + ": " + g.Reason);
                 Assert.True(map && m.Placed, ut + ": " + m.Reason);
+                Vector3d place = g.Pos - world.BodyPos(g.Body, live);
+                double step = before.Body == g.Body ? (place - before.Place).magnitude / Math.Max(0.1, live - before.Live) : 0.0;
+                output.WriteLine(FormattableString.Invariant(
+                    $"{ut}: {g.Body} r={place.magnitude:F0} flight to map {(m.Pos - g.Pos).magnitude:F0} m, {step:F0} m/s"));
+                Assert.InRange((m.Pos - g.Pos).magnitude, 0.0, 1000.0);
+                Assert.InRange(step, 0.0, 12000.0);
+                before = (g.Body, place, live);
             }
         }
 

@@ -30,6 +30,9 @@ namespace Parsek
             OuterExtraDegrees = outerExtraDegrees;
         }
 
+        /// <summary>Every body but <paramref name="body"/>.</summary>
+        internal static TurnedBodies Except(string body) => new TurnedBodies { AllBut = body };
+
         internal bool IsNone => string.IsNullOrEmpty(Planet) && AllBut == null;
 
         internal bool Covers(string bodyName)

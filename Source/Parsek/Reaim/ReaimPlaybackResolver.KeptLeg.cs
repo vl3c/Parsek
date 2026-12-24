@@ -110,7 +110,12 @@ namespace Parsek.Reaim
             ParsekLog.Info("Reaim", KeptFirstLeg.FormatLaunchLine(
                 memberId, window, reason, flight.PsiDeg, burnUT, burnTurn, burnDv, thrustTurnDeg));
             if (reason != null)
+            {
+                // The recorded launch is drawn, with nothing of the refused one left on it.
+                thrustTurn = Quaternion.identity;
+                arrivesLaterSeconds = 0.0;
                 return null;
+            }
             if (ShouldSolveLandingTurn(plan))
                 LogLandingWindow(memberId, window, plan, landing, aimed, true, arrivalTurnDeg, cornerDeg, shell, notAimed);
             orbitArrivalTurnDeg = arrivalTurnDeg;
