@@ -128,6 +128,7 @@ function today(R, l, i, text) {
   if (l.kind == "hop")
     return i || R.legs.every((z) => z.kind == "hop") ? text : "As recorded. The launch waits for a later trip.";
   if (F) {
+    if (l === F && oldTurnsIn(l)) text = text.replace(/ Waits far out .*$/, " Its recorded way in is turned to the landing place, with no wait.");
     if (l === F)
       return l.X.g || l.c.m1 || R.P.some((p) => p.o == l.X.o && fits(p)) ? text : text + " The station it leaves is not timed.";
     return fits(l.Y) ? `The launch also waits until ${l.Y.g ? "this ground" : "this station"} is back at its recorded place.` : none;

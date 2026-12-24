@@ -374,6 +374,10 @@ namespace Parsek.Reaim
             /// centre, and none of the arrival gates is asked. Turned then only means solved, with a turn of
             /// 0.</summary>
             public bool ToCentre;
+            /// <summary>The arrival turns by exactly this many degrees, whichever way the leg comes in: a
+            /// landing whose way in is turned to its landing place (<see cref="LandingAim"/>). Null: it turns
+            /// to meet the leg's own arrival bearing.</summary>
+            public double? FixedPsiDeg;
             /// <summary>Gravitational parameter of the common parent (the Sun).</summary>
             public double Mu;
             /// <summary>Launch body centre at departure (parent-relative).</summary>
@@ -597,10 +601,10 @@ namespace Parsek.Reaim
             if (!TryBearing(v2c - i.TargetVel, out double centreBearing, out double centreLat))
                 return Decline(r, ReasonVinfLatitude, "polar centre v-infinity");
             r.CentreVinfLatitudeDeg = centreLat;
-            if (Math.Abs(centreLat) > MaxVinfLatitudeDeg)
+            if (!i.FixedPsiDeg.HasValue && Math.Abs(centreLat) > MaxVinfLatitudeDeg)
                 return Decline(r, ReasonVinfLatitude,
                     "lat=" + centreLat.ToString("F1", CultureInfo.InvariantCulture));
-            double psi = Wrap180(centreBearing - entryVelBearing);
+            double psi = ArrivalPsi(i, centreBearing, entryVelBearing);
             r.FirstPsiDeg = psi;
 
             // 2. Fixed shell passes.
@@ -616,7 +620,7 @@ namespace Parsek.Reaim
                         "pass " + pass.ToString(CultureInfo.InvariantCulture) + " " + passDetail);
                 if (!TryBearing(v2 - i.TargetVel, out double b, out _))
                     return Decline(r, ReasonSolver, "polar shell v-infinity");
-                double next = Wrap180(b - entryVelBearing);
+                double next = ArrivalPsi(i, b, entryVelBearing);
                 r.LastStepDeg = Math.Abs(Wrap180(next - psiBuilt));
                 psi = next;
             }
@@ -676,6 +680,10 @@ namespace Parsek.Reaim
             r.Reason = null;
             return r;
         }
+
+        // The arrival's turn for a leg that comes in on one bearing.
+        private static double ArrivalPsi(in ShellInputs i, double arrivalBearing, double entryVelBearing)
+            => i.ToCentre ? 0.0 : i.FixedPsiDeg ?? Wrap180(arrivalBearing - entryVelBearing);
 
         // The one arc to the target's centre of an arrival that may not turn.
         private static ShellResult SolvedToCentre(ShellResult r, in ShellInputs i, Vector3d v1, Vector3d v2,

@@ -769,6 +769,8 @@ function oldPlanet({ syn, span, due, day }) {
   if (L < due - 1) L += day || P;
   return L;
 }
+// a landing on a planet that turns once in more than 24 hours (Moho): its recorded way in is turned to its place, with no wait
+const oldTurnsIn = ({ c, Y }) => c.anc == "Sun" && !c.m2 && Y.g && Y.o.T > 86400;
 const oldHold = (shift, T, Tb) => mod(-shift + (Tb ? (T * shift) / Tb : 0), T);
 // Between two stations round one body today's game circles as the ideal view does, and circles again on the leg to a
 // third station. Every place after those two is flown as recorded.
@@ -875,7 +877,7 @@ function runsOld(R, N = 12) {
       if (c.turn && c.anc == "Sun") {
         L = oldPlanet({ syn: c.syn, span, due, day: X.g && X.o.T });
         // aimed at the planet, then a wait at its edge: for its moon, else for the place on or round it
-        hold = c.m2 ? mod(-L, O[c.m2].T) : c.k2 && !(Y.g && locked(Y.b)) ? oldHold(L, Y.o.T, Y.g && O[c.k2].T) : 0;
+        hold = c.m2 ? mod(-L, O[c.m2].T) : c.k2 && !(Y.g && locked(Y.b)) && !oldTurnsIn(F) ? oldHold(L, Y.o.T, Y.g && O[c.k2].T) : 0;
       } else {
         // the moon back at its recorded place; between two moons both of them
         const ms = [c.k1, c.k2].filter(Boolean),
@@ -1000,7 +1002,7 @@ function runsOld(R, N = 12) {
       const T = l.Y.o.T,
         e = near(r.dock - l.e0, T);
       r.off = (Math.abs(e) / T) * 360;
-      const aim = l === F && hold > 1 && !(l.c.m2 && !l.Y.g);
+      const aim = l === F && (hold > 1 || oldTurnsIn(F)) && !(l.c.m2 && !l.Y.g);
       r.miss = lost(l, F, sh)
         ? 1e9
         : l.kind == "hop" || aim

@@ -219,13 +219,26 @@ namespace Parsek
         internal static double ApplyArrivalTurnToHold(
             double perLoopHold, ArrivalTurnSource source, long window, double rotationPeriod)
         {
-            if (source == null)
-                return perLoopHold;
-            double s = ComputeArrivalTurnHoldSeconds(source.TurnDegrees(window), rotationPeriod);
+            return source == null
+                ? perLoopHold
+                : TurnedHoldSeconds(perLoopHold, source.TurnDegrees(window), rotationPeriod);
+        }
+
+        /// <summary>A hold this close to 0 or to a whole target day is no hold: a turn that cancels the wait
+        /// (<see cref="Parsek.Reaim.LandingAim"/>) rounds to either side of it, and a hair under a day would
+        /// wait the whole day. Far under one physics frame of planet turn.</summary>
+        internal const double TurnedHoldSnapSeconds = 1e-4;
+
+        /// <summary><c>(W_N + psi / 360 * T_rot) mod T_rot</c> in [0, T_rot), 0 within
+        /// <see cref="TurnedHoldSnapSeconds"/> of either end; <paramref name="perLoopHold"/> bit-equal for no
+        /// turn or a degenerate period. Pure.</summary>
+        internal static double TurnedHoldSeconds(double perLoopHold, double turnDegrees, double rotationPeriod)
+        {
+            double s = ComputeArrivalTurnHoldSeconds(turnDegrees, rotationPeriod);
             if (s == 0.0)
                 return perLoopHold;
-            double inner = (perLoopHold + s) % rotationPeriod;
-            return (inner + rotationPeriod) % rotationPeriod;
+            double inner = ((perLoopHold + s) % rotationPeriod + rotationPeriod) % rotationPeriod;
+            return inner < TurnedHoldSnapSeconds || rotationPeriod - inner < TurnedHoldSnapSeconds ? 0.0 : inner;
         }
     }
 }

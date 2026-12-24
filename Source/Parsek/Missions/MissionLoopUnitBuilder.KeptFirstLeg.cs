@@ -52,7 +52,7 @@ namespace Parsek
             {
                 ApplyReaim(
                     mission, structure, committed, bodyInfo, memberIndices, memberWindowByIndex, rotationMode,
-                    false, true, spanStartUT, spanEndUT, referenceUT, extraction, span, tree, fallMembers,
+                    false, true, true, spanStartUT, spanEndUT, referenceUT, extraction, span, tree, fallMembers,
                     ref phaseAnchorUT, ref effectiveCadence, ref effectiveOverlapCadence, ref relaunch, ref plan,
                     ref schedule, ref cuts, ref hold, ref retimedForUT, ref launchHold, ref holdPeriod, ref holdUT, ref descent,
                     ref deorbitUT, ref descentEnd, ref descentDay, ref descentLoiter, ref descentShift, ref conicEnd,
