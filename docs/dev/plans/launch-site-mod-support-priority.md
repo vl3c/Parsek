@@ -193,6 +193,7 @@ Rules in the design docs: `docs/parsek-flight-recorder-design.md` 13.1 "Which la
 - KerbinSide Remastered is not on the test install: three small test pads (Kerbin, the Mun and Duna) in
   `harness/provision/gamedata/ParsekTestLaunchSites` show the same registration without its models.
 - Opening costs: they are booked, as a Cheat row, because the mod charges them under stock's Cheating
-  reason. The limit after a rewind is todo KK-SITE-OPENING-PAID-TWICE-AFTER-REWIND.
+  reason. An opened site stays open after a rewind and is paid once, at its date (todo
+  KK-SITE-OPENING-PAID-TWICE-AFTER-REWIND, closed).
 - The put-away rule now holds on every body (a ship parked on a Mun pad is put away when its replay
   ends), which is this list's "on every body a site sits on".
