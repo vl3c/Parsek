@@ -28,6 +28,12 @@
         <p class="l" style="margin-top: 14px">Examples</p>
         <div id="rex"></div>
         <ol id="rst"></ol>
+        <details id="rcmp">
+          <summary>Compare all loiter choices</summary>
+          <p class="l" id="rcmpn"></p>
+          <div class="scroll"><table id="rcmpt"></table></div>
+        </details>
+        <p class="lk"><button type="button">Copy a link to this setup</button><span aria-live="polite"></span></p>
       </section>
       <section class="band">
         <div class="ctl">
@@ -35,11 +41,8 @@
             <legend>How the ships are timed</legend>
             <div class="seg" id="rmo"></div>
           </fieldset>
-          <fieldset id="rwyf" hidden>
-            <legend>From a station to another planet</legend>
-            <div class="seg" id="rwy"></div>
-          </fieldset>
         </div>
+        <p class="l" id="rswn"></p>
         <div class="fig" id="rfig"></div>
         <p style="margin-top: 18px; font-size: 19px; font-weight: 600"><span id="rbad"></span></p>
         <div class="stage" style="margin-top: 26px">
@@ -81,51 +84,39 @@
       </section>
       <section class="band sea">
         <h2>The two ways to time a route</h2>
-        <div class="two">
-          <p>
-            <span
-              ><b>Optimized.</b> How Parsek 1.0.6 is meant to time a route. Two stations round one body: the ship
-              circles until the next stop is in place. It may use up to 2% extra fuel for it. A planet and its own
-              moon: the whole path is turned round the planet to where the moon is now, so the ship leaves whenever both
-              ends stand to each other as in the recorded flight. A trip with an end on the ground of the same body is
-              turned in the same way, so every takeoff and landing stays on its recorded ground. This works for the Mun,
-              Laythe, Vall and Tylo. Moons with a tilted or stretched orbit, such as Minmus, have to come back to their
-              recorded place first. From the ground to a station, launch and climb are flown as recorded. Then the ship
-              goes straight up to the station, also when the recorded flight waited in a low orbit before. That new path is
-              planned, not built.</span
-            >
-          </p>
-          <p>
-            <span
-              ><b>Today's game.</b> What the current build of Parsek 1.0.6 does. Between two stations round one body
-              the ship circles as in the optimized view, and again on the way to a third station. From the ground to a
-              station round the same body the whole path is turned with the ground, as in the optimized view, unless the
-              route has a second station, a stop on the ground on the way, or leaves that body. On every other route
-              the first station, or the moon or planet the ship flies to, is timed. Everything after it is flown as
-              recorded, so later stops can be missed. When no launch fits, the game takes the closest one. These rules were compared with recorded test flights of the game. In ten of them all launch and dock times
-              agree within 20 seconds, except the wait before one Duna landing, which is 19 minutes shorter here. In five
-              more, between two stations, the launches the game planned and the number of laps
-              are the same when the check uses the real orbits of the stations.
-              Not compared: a landing on Minmus, and a start from a station to another body. The laps you get for your own stations can still differ: this view draws
-              every station orbit round, and in the game the ship can start to circle at other moments of your recorded flight too. <b>Looped missions</b> do not circle and are not turned with the ground: between two stations they wait until
-              Station B is back at its recorded place, and the ship can leave where Station A is not. They keep the path as it was flown; only supply routes get the optimized one.</span
-            >
-          </p>
-          <p>
-            <span
-              ><b>Stops are short.</b> As in the game, a ship does not stay docked for as long as you did. It leaves
-              after 10 seconds, unless it has to wait for the next stop to be in place. In orbit the game can keep up to
-              one lap of your own docked time, which is not counted here.</span
-            >
-          </p>
-          <p>
-            <span
-              ><b>What is simplified.</b> All paths lie in one plane and all orbits here are round. Latitude moves the
-              takeoff and landing place on the map, but not the tilt of the orbit. Each trip is the cheapest one.
-              Takeoff and landing take a quarter of a low orbit, and every landing starts from a low orbit. Entering and
-              leaving a planet's area is not counted.</span
-            >
-          </p>
+        <p><span>The table above shows both for each trip of your route. In short:</span></p>
+        <div class="two short">
+          <div>
+            <h3>Ideal</h3>
+            <p>Parsek flies the mission that you flew. Every launch, dock, orbit and landing stays.</p>
+            <ul>
+              <li>Parts are turned to fit where things are now.</li>
+              <li>Waits are cut short, or laps are added.</li>
+              <li>The paths between planets are aimed anew.</li>
+              <li>Between two stations round one body the ship may circle for up to 2% extra fuel.</li>
+              <li>Loops follow the same rules, but do not circle for extra fuel.</li>
+            </ul>
+          </div>
+          <div>
+            <h3>Today's game</h3>
+            <p>What the current build of Parsek 1.0.6 does.</p>
+            <ul>
+              <li>It times the first station, or the moon or planet the ship flies to.</li>
+              <li>What comes after that is mostly flown as recorded, so later stops can be missed.</li>
+              <li>When no launch fits, it takes the closest one.</li>
+              <li>Loops do not circle, and the ship can leave where Station A is not.</li>
+            </ul>
+          </div>
+          <div>
+            <h3>What is simplified here</h3>
+            <ul>
+              <li>All orbits are round and lie in one plane.</li>
+              <li>Takeoff and landing take a quarter of a low orbit.</li>
+              <li>Docked stops last 10 seconds, unless the ship has to wait.</li>
+              <li>The time to enter or leave a planet's area is not counted.</li>
+              <li>Today's launch and dock times were checked against 15 test flights. A landing on Minmus was not.</li>
+            </ul>
+          </div>
         </div>
       </section>
     </div>
@@ -144,6 +135,7 @@
         </div>
         <p class="l" style="margin-top: 22px">Examples</p>
         <div id="ex"></div>
+        <p class="lk"><button type="button">Copy a link to this setup</button><span aria-live="polite"></span></p>
       </section>
       <section class="band" id="stagesec">
         <h2 id="ttl"></h2>
@@ -224,8 +216,9 @@
           </p>
           <p>
             <span
-              ><b>Between a planet and its moon.</b> The recorded flight meets the moon at one place in space, so there
-              is one departure per lap of the moon: 6.4 days for the Mun, 50 days for Minmus.</span
+              ><b>Between a planet and its moon.</b> Today the flight meets the moon at one place in space, so there
+              is one departure per lap of the moon: 6.4 days for the Mun, 50 days for Minmus. Ideal turns the flight to
+              where the moon is, so ships leave much more often.</span
             >
           </p>
           <p>
@@ -256,7 +249,7 @@
         <ul class="steps">
           <li>
             <b>Turned paths are not shown here:</b> trips between a planet and its own moon wait in this view until the
-            moon is back in its place. "Whole routes" shows them under "Optimized".
+            moon is back in its place. "Whole routes" shows them under "Ideal".
           </li>
           <li>
             <b>"Before"</b> is how the game timed two stations round one body until it learned to circle. "Fuel Used" is

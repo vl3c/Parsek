@@ -21,7 +21,7 @@ How it was checked: 628 random routes of 2 to 4 stops, some with the way back, t
 3. **Waiting in orbit for a landing place that turns slowly.** After a trip from another planet the page circles until the
    place has turned to one fixed spot: up to 56 days at Moho. A ship in a level, round orbit passes over the place on every lap.
    DECIDED 12-23 23:15 ("okay"): from a level orbit it lands within one lap. The page does this now. Still a proposal: Only a tilted orbit has to wait for the ground to turn, and where that takes
-   longer than a day (Moho), the way in is turned instead, as for a direct landing.
+   longer than 24 hours (only Moho), the way in is turned instead, as for a direct landing.
 4. **Slow moons cost fuel or time.** Between a moon of one planet and a moon of another, both have to be in place. Minmus (50 days round),
    Pol (42) and Bop (25) are seldom right at the window: up to about 420 m/s more than the cheapest path. Mun, Laythe, Vall and Tylo are quick.
    Proposal: accept it, no fuel is counted for a loop. A route shows the time between deliveries, as already ruled.
@@ -45,20 +45,46 @@ How it was checked: 628 random routes of 2 to 4 stops, some with the way back, t
 5. **The recording stops on the way** (left between two planets). Proposal: only its start is put in place, and it ends where it ended.
 6. **A station in a tilted or polar orbit, reached from another planet.** The side the ship comes from changes with every window (35 degrees
    at Jool), the plane of the station does not. Proposal: the way in is turned into the station's plane and the
-   corner is hidden at the edge, as at Moho. From the ground: launch when the plane passes over the launch site, twice a day.
+   corner is hidden at the edge, as at Moho. From the ground: launch when the plane passes over the
+   launch site, once a day: a turned launch keeps its direction, so of the two passes a day only one fits.
 7. **A station in a stretched orbit.** The same: its lowest point stays where it is while the ship comes from another side. Same proposal.
 8. **Two ships that meet on the way round the Sun.** Of one mission: they stay together. A ship of another mission counts as a
    station round the Sun.
 9. **A target that has moved to another planet since.** The rule for a station that is gone should hold: no new flight is invented.
 10. **There and back past a moon without a stop** (KSC, round the Mun, land at KSC). Nothing to add: it fits whenever KSC stands to the Mun as in the
-    recording, about every 6.2 hours, and then the landing fits too.
+    recording, about every 7.1 hours (Minmus: 6.1), and then the landing fits too.
 11. **Past the Mun and Minmus in one flight.** The two stand to each other as before every 7.4 days. KSC then has to fit as
     well: laps before leaving, or up to half a turn earlier or later.
 
+## B2. Found by the review of 12-23 23:35: open questions
+
+Two reviewers checked the page and all rules on the owner's request. These cases have no rule, or two rules that say different
+things. All are proposals.
+
+1. **Station A and Station B never line up within 20 years** (almost equal heights). A loop times only B today, so it leaves where A is
+   not. Proposal: as for rare windows, the closest launch of the 20 years.
+2. **The icon jump.** It is allowed on arrival (12-23 21:22) and forbidden when leaving the launch planet (12-22 18:03). Proposal: keep both, also
+   for slingshots: jump only where a ship comes in.
+3. **Waiting docked or circling, which comes first** for a route. Proposal: wait docked, and circle only when that arrives sooner.
+4. **A station in a tilted orbit round the Mun**, from Kerbin. Its plane fits once per lap of the Mun, about every 6.4 days. Proposal: accept that.
+5. **Less than one lap left to wait** at a station that a loop leaves for another planet. Proposal: aim the new path, no wait at the edge.
+6. **Taking off straight from Moho to another planet**, without an orbit. Moho turns too slowly to aim. Proposal: turn the way out, as for its landing.
+7. **A launch to a level orbit without a station.** Proposal: any time, there is nothing to meet.
+8. **A loop to a station round the Mun.** Without circling, the Mun and the station line up seldom, about every 70 days for a low station. Proposal:
+   turn the last part near the Mun, and hide the corner at the edge of its space.
+9. **A crew transfer beside a station, without docking.** Proposal: it counts as a dock.
+10. **Between two moons when one is tilted** (Mun to Minmus, Tylo to Bop). Proposal: one burn on the way, as in section 16.
+11. **Fuel when a far moon must be in place.** Aiming for a landing place may cost 100 m/s; for a moon there is no limit. Proposal: up to 500 m/s,
+    above that the next window.
+12. **Where the 20 years start.** Proposal: for each trip, from the moment the ship is ready to leave.
+13. **A station in a stretched orbit, from the ground.** Its lowest point has to fit as well as its place. Proposal: launch when the ship meets it
+    anywhere on its orbit, and turn the approach.
+14. **A weak pass** ("Rare alignments", line 5). Proposal: the launch is free, but the ship still has to pass that planet on the way.
+
 ## C. Mistakes of the page, not of the rules
 
-1. Some routes with two rare windows show one launch only (for example Pol, Tylo, Eeloo), because later ships wait for the same window and
-   replace each other.
+1. Some routes with two rare windows show several launches in one long window, then nothing for 30 years (Jool, then Eeloo). The page shows
+   the shortest and the longest time beside the average.
 2. The slingshot tours (examples 39 to 41) fly fixed lists of launches from `tools/route-simulator/check/tours.js`. Their loiter orbits cannot be
    switched, and another body or a freely chosen tour is not possible.
 

@@ -11,8 +11,11 @@ first and kept, situation by situation, in `docs/dev/route-and-loop-rules.md`, t
 
 | Choice in the page | What it is |
 |---|---|
-| Optimized | The decided rules for routes of `docs/dev/route-and-loop-rules.md`, built or not |
+| Ideal | The decided rules for routes of `docs/dev/route-and-loop-rules.md`, built or not |
 | Today's game | The rules of the route scheduler on `main`, checked against flight logs by `check/flown-lanes.js` |
+
+Every setup has its own address: the list of stops, the loiter orbits and, on that tab, the two orbits of "Two stations in detail" are kept after the `#`
+("Copy a link to this setup"). "Compare all loiter choices" works out every combination of the loiter orbit switches for the ideal timing.
 
 ## Changing it
 
@@ -23,14 +26,14 @@ Edit `src/`, then run `python tools/route-simulator/build.py` and commit `index.
 |---|---|
 | `src/model.js` | The bodies, the trips and the 2% circling rule for one pair of places |
 | `src/ground.js` | From the ground to a station of any shape and tilt round the same body |
-| `src/route.js` | Whole routes: the recorded flight, the optimized rules, today's rules |
-| `src/methods.js` | How each trip is timed, today and optimized, under the names of `docs/dev/route-and-loop-rules.md` |
-| `src/routes-view.js` | The "Whole routes" view |
-| `src/stations-view.js` | The "Two stations in detail" view |
+| `src/route.js` | Whole routes: the recorded flight, the ideal rules, today's rules |
+| `src/methods.js` | How each trip is timed, today and ideal, under the names of `docs/dev/route-and-loop-rules.md` |
+| `src/routes-view.js` | The list of stops, the animation and the timelines of a route |
+| `src/stations-view.js` | "Two stations in detail" and the table of every pair of bodies |
 | `src/pairs.json` | The table of all pairs of bodies, written by `node check/pairs.js` |
 | `check/flown-lanes.js` | Today's rules against launch and dock times read from KSP.log of green lanes |
 | `check/ground.js` | Ground launches: where the station really is at every dock |
 | `check/random-routes.js` | `node check/random-routes.js 300`: random routes, every place checked at every launch and dock |
 
-Simplified: round orbits in one plane (the "Two stations in detail" view also has stretched and tilted ones), the cheapest trip between two places, a landing always starts from a low orbit.
+Simplified: round orbits in one plane ("Two stations in detail" also has stretched and tilted ones), the cheapest trip between two places, a landing always starts from a low orbit.
 The font is Overpass (SIL Open Font License 1.1).

@@ -1,10 +1,10 @@
-// ---- how each trip of a route is timed: the situation it is, today's rule and the optimized one, in the words and under the
+// ---- how each trip of a route is timed: the situation it is, today's rule and the ideal one, in the words and under the
 // names of docs/dev/route-and-loop-rules.md. Change both together.
 const HOW = {
   "ground-to-station": {
     old: "Launches when the station passes over the launch site. The whole flight is turned, as recorded with its waiting laps.",
-    plan: "Launches when the station passes over the launch site. Launch and climb as recorded, then straight up to the station.",
-    st: "Built. The straight way up is not built.",
+    plan: "Launches when the station passes over the launch site. Launch, climb and coast to the station as recorded, without the waiting laps.",
+    st: "Built. Leaving out the waiting laps is not built.",
   },
   "station-to-station": {
     old: "Leaves the real station and circles until the next one is in place, with up to 2% extra fuel.",
@@ -28,13 +28,13 @@ const HOW = {
   },
   "planet-to-tilted-moon": {
     old: "Waits until the moon is back at its recorded place.",
-    plan: "Waits for the moon too, and circles until the stations are in place, with up to 2% extra fuel.",
-    st: "Not decided: this moon's orbit is tilted or stretched.",
+    plan: "Launches at once. Changes its plane on the way to the moon, and circles there until the station or the base is in place.",
+    st: "Not built.",
   },
   "moon-to-moon": {
     old: "Waits until both moons are back at their recorded places.",
-    plan: "Turns the whole path when both moons stand to each other as in the flight. Circles until the stations are in place.",
-    st: "Not decided.",
+    plan: "A new path each time both moons are in position, as between planets. Circles until the stations are in place.",
+    st: "Not built.",
   },
   "planet-to-planet": {
     old: "A new path for every launch window, rounded to whole days of the launch site. Waits far out from the target until the place there fits.",
@@ -44,17 +44,17 @@ const HOW = {
   "station-to-planet": {
     old: "A new path for every launch window. Waits far out from the target until the place there fits.",
     plan: "Leaves the real station: circles beside it until the window opens, with up to 2% extra fuel.",
-    st: "Not decided. The other idea: leave up to one lap early and wait far out from the planet, with no extra fuel. Both are on this page, under Optimized.",
+    st: "Not built.",
   },
   "moon-to-planet": {
     old: "A new path for every launch window. The place of the moon it leaves is not timed.",
     plan: "A new path for every launch window, the cheapest one with the moon in place. Circles until the stations are in place.",
-    st: "Not decided.",
+    st: "Not built.",
   },
   "planet-to-far-moon": {
     old: "A new path for every launch window, aimed at the planet. Waits far out until the moon is back at its recorded place. A station round that moon is not timed.",
     plan: "A new path for every launch window, the cheapest one with the moon in place. Circles until the stations are in place.",
-    st: "Not decided.",
+    st: "Not built.",
   },
   "ground-to-ground": {
     old: "Leaves at once, as recorded.",
@@ -62,13 +62,53 @@ const HOW = {
     st: "Built.",
   },
 };
+// The four cases that had no rule until the coverage check of 12-23.
+Object.assign(HOW, {
+  "moon-to-far-moon": {
+    old: "A new path for every launch window, aimed at the planet. The moon it leaves is not timed. Waits far out until the other moon is back at its recorded place.",
+    plan: "Leaves when the first moon is back in place, on a new path aimed so that the second moon is in place on arrival. Circles until the stations are in place.",
+    st: "Not built.",
+  },
+  "to-sun-orbit": {
+    old: "Not worked out.",
+    plan: "The station is timed like a planet: a new path for every launch window.",
+    st: "Not built.",
+  },
+  "own-ship": {
+    old: "Not worked out.",
+    plan: "The two ships of the mission stay together as recorded. Laps are added or left out for both at once.",
+    st: "Not built.",
+  },
+  "past-a-far-moon": {
+    old: "Not worked out.",
+    plan: "Launches when the planet and the moon it passes are both in place. The path near the moon keeps its shape, then the ship circles until the station is in place.",
+    st: "Not built. The picture shows the path past the moon in a simple form.",
+  },
+  "fits-no-rule": {
+    old: "Not aimed: flown as recorded, again and again, with the planets where they happen to be. The ship jumps from one path to the next.",
+    plan: "Keeps every pass as recorded and aims new arcs between them. Flies every launch with corners of at most 10 degrees and speeds within 1,000 m/s, or the best one of 20 years.",
+    st: "Not built.",
+  },
+  "moons-of-jool": {
+    old: "Waits far out from Jool, at most 9.8 days, until the three moons are in place, then flies the recorded path.",
+    plan: "Arrives when the three moons are in place, which is every 9.8 days, so the pass is flown as recorded. Takes the windows that arrive from nearly the same side.",
+    st: "Built, except the choice of the windows and the arrival without a wait. That choice is a proposal.",
+  },
+});
+const TILTED = {
+  back: "Leaves when the station and the moon stand as in the flight. The whole path is turned to where the moon is now, with a change of plane on the way.",
+};
 function situation(l, i) {
   const { X, Y, c } = l;
   if (l.kind == "hop") return "ground-to-ground";
+  if (X.own || Y.own) return "own-ship";
+  if (l.past) return "past-a-far-moon";
+  if (l.tour) return l.tour.M ? "moons-of-jool" : "fits-no-rule";
+  if (c && c.k2 == DOT) return "to-sun-orbit";
   if (l.kind == "same")
     return X.g ? "ground-to-station" : Y.g ? "orbit-to-landing" : i ? "next-station" : "station-to-station";
   if (c.anc == "Sun")
-    return c.m1 ? "moon-to-planet" : c.m2 ? "planet-to-far-moon" : X.g ? "planet-to-planet" : "station-to-planet";
+    return c.m1 && c.m2 ? "moon-to-far-moon" : c.m1 ? "moon-to-planet" : c.m2 ? "planet-to-far-moon" : X.g ? "planet-to-planet" : "station-to-planet";
   if (c.turn) return "moon-to-moon";
   return EVEN[c.k1 || c.k2] ? "planet-to-own-moon" : "planet-to-tilted-moon";
 }
@@ -101,6 +141,14 @@ function today(R, l, i, text) {
     return X.g ? (oldTurned(R) ? text : windows) : "Leaves after whole laps of the first station, and adds laps until this station is in place.";
   return i == ti && both(l) && !X.g ? "Waits docked, then adds laps until the next station is in place." : none;
 }
+// what a loiter orbit switch of a stop changes on the trip there or the trip on
+const SWITCHED = {
+  dep: [" Flown without a loiter orbit before leaving: leaves straight from its start when that is in the right place.", " Flown with a loiter orbit before leaving: sets off at once and circles until it can leave."],
+  arr: [" Flown without a loiter orbit on arrival: goes straight to its target, on a path aimed so that the target is in place.", " Flown with a loiter orbit on arrival: circles its target first."],
+  via: " Flown by a low orbit round the planet: circles there until the moon is in place.",
+};
+const switched = (l) =>
+  ["dep", "arr"].map((k) => (on(l, k) != ends(l)[k][0] ? SWITCHED[k][+on(l, k)] : "")).join("") + (l.via ? SWITCHED.via : "");
 function methods(R) {
   return R.legs.map((l, i) => {
     const id = situation(l, i);
@@ -108,10 +156,11 @@ function methods(R) {
       l,
       id,
       ...HOW[id],
-      old: today(R, l, i, HOW[id].old),
+      ...(tilt(l) && l.c.k1 ? { plan: TILTED.back } : {}),
+      old: HOW[id].old == "Not worked out." || l.tour ? HOW[id].old : today(R, l, i, HOW[id].old),
       ...(id == "ground-to-station" && !oldTurned(R)
-        ? { st: "Built only for a route with one station that stays round this body. The straight way up is not built." }
+        ? { st: "Built only for a route with one station that stays round this body. Leaving out the waiting laps is not built." }
         : {}),
     };
-  });
+  }).map((m) => ({ ...m, plan: m.plan + switched(m.l) }));
 }

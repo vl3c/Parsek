@@ -65,6 +65,7 @@ function path(r1, r2, from, to, pr) {
   return d;
 }
 const COL = {
+  [DOT]: "var(--s2)",
   Sun: "#e8b32c",
   Moho: "#8a6f63",
   Eve: "#8d62c4",
@@ -164,8 +165,8 @@ function whyPad(c) {
       ? "The station stands still over the ground"
       : `The station passes over the launch site every <b>${dur(c.pass)}</b>`;
   if (!c.turned)
-    return `${p}, but ${c.use ? "that is not sooner than the exact window" : "never close enough to where the turned flight meets it"}. So the ship waits for the exact window, as today.`;
-  return `${p}. ${c.use > 0.995 ? "The ship can take every pass" : `The ship can take about ${nf(100 * c.use)} of 100 passes: on the others the station is too far beside the path`}. It may be moved over by at most ${nf(c.far / 1e3, 1)} km on the last quarter lap (2% of the speed of B). Takeoff and climb always stay on their ground. Planned: today's game waits for the exact window.`;
+    return `${p}, but ${c.use ? "that is not sooner than the exact window" : "never close enough to where the turned flight meets it"}. So the ship waits for the exact window.`;
+  return `${p}. ${c.use > 0.995 ? "The ship can take every pass" : `The ship can take about ${nf(100 * c.use)} of 100 passes: on the others the station is too far beside the path`}. It may be moved over by at most ${nf(c.far / 1e3, 1)} km on the last quarter lap (2% of the speed of B). Takeoff and climb always stay on their ground. Today's game does this too.`;
 }
 function drawCross() {
   const c = cur,
@@ -258,7 +259,7 @@ function plan(c, p) {
       else if (ex[0].L > end) note = "First exact window after " + dur(ex[0].L);
     }
     const all = (f) => {
-      const o = chain(f, 6000, end * 1.03);
+      const o = chain(f, MANY, end * 1.03);
       return o;
     };
     return {
@@ -271,7 +272,7 @@ function plan(c, p) {
   }
   end *= 1.03;
   const all = (f, l) => {
-    const o = chain(f, 6000, end);
+    const o = chain(f, MANY, end);
     while (o.length && o.length < l) {
       const r = f(o[o.length - 1].dock);
       if (!r) break;
@@ -325,6 +326,7 @@ function calc() {
   tline();
   runs();
   frame();
+  changed();
 }
 function why() {
   const c = cur;
@@ -519,12 +521,14 @@ function frCross(c, { i, r, s }) {
 let X0 = 150,
   X1 = 1150;
 const TX = (s) => X0 + (X1 - X0) * Math.min(1, s / END);
+const MANY = 6000; // flights worked out one by one; after that they go on in the same way
 function strip(R, y, h, x0, x1, end) {
   const X = (q) => x0 + (x1 - x0) * Math.min(1, q / end);
   let s = `<rect x="${x0}" y="${y}" width="${x1 - x0}" height="${h}" fill="var(--sea)" opacity=".45"/>`,
     n = 0,
     pale = "",
     full = "",
+    last = "",
     off = "";
   const seen = (R || []).filter((r) => r.L < end),
     min = Math.min(2, Math.max(0.6, ((x1 - x0) / Math.max(1, seen.length)) * 0.45)),
@@ -542,7 +546,13 @@ function strip(R, y, h, x0, x1, end) {
     }
     if (g - a > 0.3) pale += box(a, g);
     if (b - e > 0.3) pale += box(e, b);
-    full += box(g, e);
+    const f = box(g, e);
+    if (f != last) full += last = f; // thousands of flights fall on the same pixels
+  }
+  if (R && R.length >= MANY && R[MANY - 1].dock < end) {
+    const d = R[MANY - 1].dock;
+    full += box(X(d), x1);
+    n = Math.round((n * end) / d);
   }
   return {
     s:
@@ -632,17 +642,18 @@ $("tl").onclick = (e) => {
   t = Math.max(0, Math.min(1, (x - X0) / (X1 - X0))) * END;
   frame();
 };
+// the page address follows this part too (set by routes-view.js)
+let changed = () => {};
 let job = 0;
 function lists() {
   const me = ++job,
     box = $("many"),
-    h = A.h,
+    // from the ground the graphs start in a low orbit
+    h = A.g ? O[A.b].lo : A.h,
     b1 = A.b,
     W = Math.max(300, Math.min(560, box.clientWidth > 760 ? (box.clientWidth - 40) / 2 : box.clientWidth));
-  $("manysec").hidden = A.g;
-  if (A.g) return;
   $("manyh").textContent =
-    `From Station A at ${The(b1) == "The Mun" || b1 == "Sun" ? the(b1) : b1}, ${km(h)}, to every other place`;
+    `From ${A.g ? "a low orbit" : "Station A"} at ${The(b1) == "The Mun" || b1 == "Sun" ? the(b1) : b1}, ${km(h)}, to every other place`;
   const lo = O[b1].lo,
     sameH = [O[b1].mid, Math.round(hmax(b1) * 0.9)].filter((x) => Math.abs(x - h) > 1),
     L = [...sameH.slice(0, 2).map((x) => [b1, x]), ...NAMES.filter((n) => n != b1).map((n) => [n, O[n].lo])];
@@ -684,7 +695,7 @@ $("many").onclick = (e) => {
 const top_ = () =>
   $("stagesec").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" });
 function pick(b, h) {
-  use(make(A.b, A.h, b, h));
+  use(make(A.b, A.g ? O[A.b].lo : A.h, b, h));
   top_();
 }
 const ck = (s) => (s < KY ? clk(s) : clk(s).replace(/, [^,]*$/, ""));
@@ -765,7 +776,7 @@ for (const [k, l] of [
   ["Z", "Station B: the ship delivers here"],
 ]) {
   $("p" + k).innerHTML =
-    `<h3><i style="background:var(--${k == "A" ? "a" : "b"})"></i>${l}</h3>${k == "A" ? '<div class="seg" id="gA" style="margin-bottom:10px"></div>' : ""}<div class="chips" role="group" aria-label="${l}">${GR.map((g) => `<span>${g.map((n) => `<button type="button" data-n="${n}"><i style="background:${COL[n]}"></i>${n}</button>`).join("")}</span>`).join("")}</div>${[
+    `<h3><i style="background:var(--${k == "A" ? "a" : "b"})"></i>${l}</h3><div class="chips" role="group" aria-label="${l}">${GR.map((g) => `<span>${g.map((n) => `<button type="button" data-n="${n}"><i style="background:${COL[n]}"></i>${n}</button>`).join("")}</span>`).join("")}</div>${[
       ["h", "Height"],
       ["g", "Highest point"],
       ...(k == "Z"
@@ -779,7 +790,7 @@ for (const [k, l] of [
         ([p, l]) =>
           `<div id="f${p + k}"><label class="l" for="${p + k}"><span>${l}</span>: <output id="o${p + k}"></output></label><input type="range" id="${p + k}" ${p == "i" ? 'min="0" max="180" step="0.1"' : p == "u" ? 'min="0" max="355" step="5"' : 'min="0" max="1000" step="any"'}></div>`,
       )
-      .join("")}`;
+      .join("")}${k == "A" ? '<div class="seg" id="gsA" style="margin-top:14px"></div>' : ""}`;
   const S = () => (k == "A" ? A : Z);
   $("p" + k).onclick = (e) => {
     const b = e.target.closest("button");
@@ -843,7 +854,7 @@ function sync(skip) {
   }
   $("fiZ").querySelector("span").textContent = A.g ? "Tilt against the equator" : "Tilt against the orbit of A";
   seg(
-    "gA",
+    "gsA",
     [
       ["o", "In orbit"],
       ["g", "On the ground, equator"],
@@ -993,7 +1004,14 @@ function tick(n) {
   if (!playing) return;
   const q = segAt(),
     e = q && q.s[2];
-  let x = t + Math.min(0.1, (n - last) / 1000) * speed();
+  // the ship sets the pace: a lap of it takes about 7 seconds, half of that on the way from A to B round one body
+  let v = speed();
+  if (q) {
+    const [k, a, b] = q.s;
+    if (k == "c" || k == "b") v = (b - a) / (7 * Math.max(1, (k == "c" ? q.r.n : q.r.nb) || 1));
+    else if (k == "t" && cur.kind != "cross") v = (b - a) / 3.5;
+  }
+  let x = t + Math.min(0.1, (n - last) / 1000) * v;
   if (cur.kind == "cross" && t < e && x > e) x = e + 1;
   t = x;
   last = n;

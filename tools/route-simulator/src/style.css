@@ -1,23 +1,17 @@
 :root {
-  color-scheme: light dark;
-  --bg: light-dark(#fbfbf2, #0d1c24);
-  --ink: light-dark(#13242e, #eaf2f0);
-  --soft: light-dark(#4c5f69, #a9bcc2);
-  --sea: light-dark(#bfe3ee, #17394a);
-  --line: light-dark(#c9d3cf, #31505e);
-  --ship: light-dark(#c30f72, #f05aa8);
-  --b: light-dark(#b85a12, #d9822e);
-  --a: light-dark(#1f6fb2, #5aa0dc);
-  --seq: light-dark(#2f7fae, #3f9ccb);
-  --pl: light-dark(#3d8fc4, #3f86b3);
-  --air: light-dark(#9fd0e6, #25566e);
-  --jool: light-dark(#7aa63c, #7a9f45);
-}
-:root[data-theme="light"] {
-  color-scheme: light;
-}
-:root[data-theme="dark"] {
   color-scheme: dark;
+  --bg: #0e0f11;
+  --ink: #eeeeec;
+  --soft: #b3b5b8;
+  --sea: #1c1e21;
+  --line: #3c3f44;
+  --ship: #f05aa8;
+  --b: #d9822e;
+  --a: #5aa0dc;
+  --seq: #3f9ccb;
+  --pl: #3f86b3;
+  --air: #33454f;
+  --jool: #7a9f45;
 }
 * {
   box-sizing: border-box;
@@ -82,6 +76,16 @@ svg text {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
   gap: 20px 32px;
+}
+.short ul {
+  margin: 0;
+  padding-left: 20px;
+}
+.short li {
+  margin: 0 0 8px;
+}
+.short p {
+  margin-bottom: 10px;
 }
 .six {
   display: grid;
@@ -213,7 +217,7 @@ caption {
 .bar {
   position: relative;
   height: 26px;
-  background: light-dark(#e9efe6, #152c37);
+  background: #152c37;
 }
 .bar i {
   position: absolute;
@@ -523,7 +527,7 @@ th.l {
 }
 .tw {
   position: relative;
-  margin: 18px 0 0;
+  margin: 18px auto 0;
 }
 .tw svg text {
   font-size: 13px;
@@ -531,9 +535,9 @@ th.l {
 :root {
   --s1: var(--a);
   --s2: var(--b);
-  --s3: light-dark(#008f75, #00a888);
-  --s4: light-dark(#6a4ce2, #9887ef);
-  --s5: light-dark(#8d6a00, #b8921f);
+  --s3: #00a888;
+  --s4: #9887ef;
+  --s5: #b8921f;
 }
 #rst {
   list-style: none;
@@ -548,6 +552,7 @@ th.l {
   padding-top: 10px;
 }
 .sh {
+  min-height: 40px;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -570,6 +575,8 @@ th.l {
   gap: 4px;
 }
 #rst button,
+#rcmp button,
+.lk button,
 #rvw button,
 #rex button {
   font:
@@ -587,6 +594,12 @@ th.l {
 #rex button[aria-pressed="true"] {
   background: var(--ink);
   color: var(--bg);
+}
+.sf select:disabled {
+  opacity: 0.55;
+}
+.sf label[hidden] {
+  display: none;
 }
 #rst #radd {
   background: var(--ink);
@@ -735,4 +748,22 @@ select:focus-visible {
   vertical-align: top;
   white-space: normal;
   min-width: 150px;
+}
+#rcmp {
+  margin-top: 26px;
+}
+#rcmp summary {
+  font-weight: 700;
+  cursor: pointer;
+  padding: 8px 0;
+}
+#rcmp tr.on td {
+  background: color-mix(in srgb, var(--ship) 18%, transparent);
+}
+.lk {
+  margin-top: 14px;
+}
+.lk span {
+  display: inline;
+  margin-left: 12px;
 }

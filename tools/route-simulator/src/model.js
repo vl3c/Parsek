@@ -40,8 +40,12 @@ const NAMES = Object.keys(B),
   },
   O = {};
 NAMES.forEach((n) => (O[n] = o(n)));
-const the = (n) => (n == "Mun" || n == "Sun" ? "the " + n : n),
-  The = (n) => (n == "Mun" || n == "Sun" ? "The " + n : n);
+// A station in an orbit round the Sun, between Kerbin and Duna: a body without a pull of its own, which always shows its
+// dock the same way. It is not in NAMES, so no list of planets offers it.
+const DOT = "Sun station";
+O[DOT] = { n: DOT, par: "Sun", mu: 1e3, R: 1, atm: 0, a: 17.2e9, l0: 1, soi: 1e3, lo: 0, mid: 0, T: TAU * Math.sqrt(17.2e9 ** 3 / B.Sun[1]) };
+const the = (n) => (n == "Mun" || n == "Sun" || n == DOT ? "the " + n : n),
+  The = (n) => (n == "Mun" || n == "Sun" || n == DOT ? "The " + n : n);
 const hmin = (n) => Math.ceil(O[n].atm / 1e3 + (O[n].atm > 2e4 ? 10 : 3)),
   hmax = (n) => {
     const k = NAMES.filter((m) => O[m].par == n).map((m) => O[m].a);
@@ -373,9 +377,10 @@ function lamb(mu, r1, r2, th, dt) {
     [(gd * r2 * c - r1) / g, (gd * r2 * s) / g],
   ];
 }
-function trip(c, G, E) {
-  const th = c.a2 + c.w2 * E - c.a1 - c.w1 * G,
-    m = lamb(c.mu, c.r1, c.r2, th, E - G),
+const trip = (c, G, E) => costOf(c, c.a2 + c.w2 * E - c.a1 - c.w1 * G, E - G);
+// what a path costs more than the recorded one, when it goes `th` round the middle body in dt seconds
+function costOf(c, th, dt) {
+  const m = lamb(c.mu, c.r1, c.r2, th, dt),
     C = Math.cos(th),
     S = Math.sin(th),
     v1 = Math.sqrt(c.mu / c.r1),
@@ -406,16 +411,11 @@ function crossGen(c, due, ph, x) {
     let G = [];
     const done = (g, e, q) => {
       const N = { w: 0, n: 0, Tp: 0 },
-        // x.edge: no laps beside A; the ship leaves at A's last pass before the window and waits at the edge of the planet's space
-        a = !x.TA
-          ? N
-          : x.edge
-            ? { ...N, w: mod(g - x.up - x.s0, x.TA) }
-            : fit(x.TA, c.la[0], c.la[1], g - x.up - x.s0),
+        a = x.TA ? fit(x.TA, c.la[0], c.la[1], g - x.up - x.s0) : N,
         L = g - x.up - a.w;
       if (L < due - 1) return null;
       const b = x.TB ? fit(x.TB, c.lb[0], c.lb[1], x.e0 - x.dn - e) : N;
-      return { L, G: g, E: e, dock: e + b.w + x.dn, n: a.n, Tp: a.Tp, nb: b.n, Tb: b.Tp, x: q, edge: !!x.edge, ok: true };
+      return { L, G: g, E: e, dock: e + b.w + x.dn, n: a.n, Tp: a.Tp, nb: b.n, Tb: b.Tp, x: q, ok: true };
     };
     if (!c.M1 && !c.M2) {
       const r = done(W, W + c.tau, 0);
@@ -553,6 +553,7 @@ const TROT = {
   Bop: 544507.43,
   Pol: 901902.62,
   Eeloo: 19460,
+  [DOT]: O[DOT].T,
 };
 const locked = (b) => !!O[b].par && Math.abs(TROT[b] / O[b].T - 1) < 2e-3,
   rot = (b) => (locked(b) ? O[b].T : TROT[b]),
