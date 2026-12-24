@@ -62,7 +62,7 @@ namespace Parsek
         /// <summary>Since when the shared folder answers without own standings that were in it; null when none is missing.</summary>
         private DateTime? awaitedSince;
 
-        /// <summary>The flights of every standing, and the dates of those that were deleted.</summary>
+        /// <summary>The flights of every standing that went out, and what all said when one was deleted.</summary>
         internal readonly OwnHistory History = new OwnHistory();
 
         internal int Count => byName.Count;
@@ -76,6 +76,21 @@ namespace Parsek
         internal bool NoteCopiedOut(string name)
         {
             return RaceFileNames.TryParse(name, out _, out _) && copiedOut.Add(name);
+        }
+
+        /// <summary>
+        /// Notes the flights of the standings that are out. Those of one that is not are left alone: when its file is
+        /// damaged its flights have to go out again. Not the dates: the number one is known since changes with its standing's.
+        /// </summary>
+        internal void NoteFlights(OwnMirrorState mirror)
+        {
+            foreach (int seq in new List<int>(mirror.FlightsToNote.Keys))
+            {
+                if (!IsCopiedOut(RaceFileNames.Standing(seq)))
+                    continue;
+                mirror.FlightsToNote[seq].ForEach(f => History.Add(f.Key, f.Value));
+                mirror.FlightsToNote.Remove(seq);
+            }
         }
 
         internal bool IsRightAt(string name, string stamp)

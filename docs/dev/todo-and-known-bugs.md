@@ -2781,10 +2781,10 @@ Open, found by the simulator, and there without this change too: seeds 460 and 5
 ~~Seeds 3292 (`look`) and 6574 (`vanished`) of `Meddled`~~ FIXED 2026-12-24 (branch `mp/fix-older-save-look`): the player looked at an
 older save while this PC's own copy of an earlier standing was damaged. That standing alone said that the flights of the older save
 had been out, so the game took the look for playing on: a flight that was taken back was shared again, or a later one left the
-game, until the player loaded the save of today. Now `own/index.cfg` keeps the flights of every standing, no longer only of those that
-were deleted (`RaceSyncDriver.SaveFiles`, `OwnHistory.AddFlights`; the dates stay as they were, because the number a date is known
-since changes when its standing gets another one).
-Test: `RaceSyncCopyOutTests.AnOlderStandingThatDoesNotRead_StillSaysWhatWasOut`. Four more seeds were slips of the simulator's checks, not of
+game, until the player loaded the save of today. Now `own/index.cfg` keeps the flights of every standing that went out, no longer only of
+those that were deleted (`OwnMirrorIndex.NoteFlights`; one that never went out is not noted, because it has to be shared again; the
+dates stay as they were, because the number a date is known since changes when its standing gets another one).
+Tests: `RaceSyncCopyOutTests.AnOlderStandingThatDoesNotRead_StillSaysWhatWasOut` and the two after it. Four more seeds were slips of the simulator's checks, not of
 the game: 1765 of `LostDirectory`, 12694 and 20325 of `Meddled`, 60176 of `TwoPcsOneSeat`.
 
 Not measured: what the write times of the own subfolder's listing cost on KSP's mono in a long race.

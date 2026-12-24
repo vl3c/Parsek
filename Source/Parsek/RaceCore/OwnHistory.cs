@@ -7,8 +7,8 @@ namespace Parsek
     /// <summary>
     /// What all the standings this player ever shared say together: which flights they had, and since which
     /// standing each milestone date is known. The own mirror is read for it. What is deleted there stays in
-    /// <c>own/index.cfg</c> (<see cref="OwnMirrorIndex.History"/>), and so do the flights of every standing, whose
-    /// file may not read later.
+    /// <c>own/index.cfg</c> (<see cref="OwnMirrorIndex.History"/>), and so do the flights of every standing
+    /// that went out, whose file may not read later.
     /// </summary>
     internal sealed class OwnHistory
     {
@@ -32,22 +32,16 @@ namespace Parsek
 
         internal void Add(OwnHistory other)
         {
-            AddFlights(other);
-            foreach (StandingMilestone row in other.dates.Values)
-                Add(row);
-        }
-
-        /// <summary>Without the dates: the number a date is known since changes with its standing's own.</summary>
-        internal void AddFlights(OwnHistory other)
-        {
             foreach (KeyValuePair<string, HashSet<double>> flight in other.Flights)
             {
                 foreach (double end in flight.Value)
                     Add(flight.Key, end);
             }
+            foreach (StandingMilestone row in other.dates.Values)
+                Add(row);
         }
 
-        private void Add(string id, double end)
+        internal void Add(string id, double end)
         {
             HashSet<double> ends;
             if (!Flights.TryGetValue(id, out ends))
