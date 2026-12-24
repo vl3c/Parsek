@@ -40,6 +40,14 @@ The ship's recorded orbits are walked once and give, in order, piece, arc, piece
   On the ground each half turns by an angle of its own, because the ground went on turning: the stay may be any time from 10
   seconds up. In an orbit, which stands in space, both halves turn as one and the stay changes by whole laps, one at least; where the
   halves have a moon to meet, the laps are counted out until it is there.
+- **A round orbit is left at any point of a lap** (owner 2026-12-24 10:57; `TourStay.Round`, stretched by at most
+  `RoundEccentricity` 0.02, tilted as it likes). Such an orbit looks the same after a turn about its own axis, so the half before the
+  stay and the half after it are turned apart by that much, and the ship flies the part of a lap between them
+  (`TourAimer.TurnApart`, `TourAim.FurtherRoundDeg`). The half that has ground or a moon to meet turns about the planet's axis as
+  before, the other about the orbit's axis; with nothing to meet on either side the whole orbit is tipped so that both ways lie in it
+  as recorded. What the tilt leaves is a corner at an edge, inside the 10 degrees. Where both halves have something to meet the laps
+  stay whole. The part of a lap is a wait that circles (`LoopInsert.Circling`) at the start of the stay, on the circle through the place
+  the ship has there, so there is no jump in or out; it is drawn with the turn of the half before (`LoopCircling.InSpace`).
   Left as recorded: a stay during which another ship of the mission is flown, or a part does something (only the longest quiet stretch
   of it is changed), laps with ground to be met on both sides of them, laps round a moon (it would carry the ship to another
   place to leave it from), and a stay before a way out that leads to no planet.
@@ -72,7 +80,7 @@ from the length of each piece.
    grid's rounding, and the best three that differ are made exact until one fits: Dres and back would else miss a launch 16 years earlier. A way worse than a bound is dropped, and the bound is raised only when no launch comes out.
    **Flight times** (rule G7): when the ship stays at every planet between its first and its last (`TourPlan.StaysAtEach`), each arc
    has windows of its own, so window by window arcs within 20% of their flown time are looked at first, then within 30% and 45%, and
-   others only when no window of those years has a launch that fits. With an orbit at the planet the way in and the way out are fixed
+   others only when no window of those years has a launch that fits. With a stretched orbit at the planet the way in and the way out are fixed
    to each other: to an orbit of Duna and back two of five windows take 44% longer, a landing there and back none. A flight that passes a planet without staying takes the first launch that fits, whatever its arcs take.
 2. **What a launch costs**: at each edge the size of the difference between the solved speed and the
    recorded one turned by `psi`, as vectors, summed (what the simulator counts). `psi` of a piece is the angle that shares its misfit

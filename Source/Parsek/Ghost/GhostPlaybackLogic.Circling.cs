@@ -86,6 +86,10 @@ namespace Parsek
                 && !UnitMemberOverlaps(unit)
                 && TryFindCirclingWait(unit, currentUT, double.NegativeInfinity, double.PositiveInfinity, out _);
 
+        /// <summary>True while the unit's clock stands at <paramref name="loopUT"/> and its ship circles.</summary>
+        internal static bool CirclesNow(in LoopUnit unit, double currentUT, double loopUT)
+            => TryFindCirclingWait(unit, currentUT, loopUT, out _);
+
         private static bool TryFindCirclingWait(
             in LoopUnit unit, double currentUT, double loopUT, out LoopInsert insert)
             => TryFindCirclingWait(

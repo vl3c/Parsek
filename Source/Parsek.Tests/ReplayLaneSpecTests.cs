@@ -82,6 +82,7 @@ namespace Parsek.Tests
             private double now;
             private bool watching;
             private int watched = -1;
+            private readonly LoopCirclingLog circling = new LoopCirclingLog("map");
             private bool flightCensus; // the game writes it only while ghostRenderTracing is on
 
             /// <param name="labels">The launches named so far, shared by the loops of one lane.</param>
@@ -109,6 +110,10 @@ namespace Parsek.Tests
                 now = ut;
                 foreach (SeamCrossingTracker.Crossing c in m.ObserveAt(census, now))
                     log.Add("[Parsek][VERBOSE][MapRender] " + SeamCrossingTracker.FormatCrossing(c));
+                if (GhostPlaybackLogic.TryComputeUnitLoopUT(m.Unit, now, out double loopUT, out _))
+                    foreach (int i in m.ShipRows())
+                        circling.Note(m.Committed[i].RecordingId, loopUT >= m.Committed[i].StartUT && loopUT <= m.Committed[i].EndUT
+                            && GhostPlaybackLogic.TryGetCirclingOrbit(m.Unit, m.Committed[i], now, loopUT, out LoopCircling round) ? round : null);
                 if (!flightCensus) return;
                 List<FlightGhostCensusRow> rows = m.RowsAt(now);
                 log.Add("[Parsek][VERBOSE][" + FlightGhostCensus.LogTag + "] "
@@ -211,6 +216,11 @@ namespace Parsek.Tests
                             .Append((m.LiveAt(cycle, e.UT) - at).ToString("F1", IC)).Append(' ').Append(c.Verdict).Append(' ')
                             .Append(c.Ratio.ToString("F4", IC));
                     }
+                    if (m.Unit.Launches.TryGetActiveTiming(at + 1.0, out _, out LaunchTimingEntry timing))
+                        foreach (LoopInsert wait in timing.Inserts ?? new LoopInsert[0])
+                            if (wait.Circling)
+                                o.Append("\n  ").Append(label).Append(" circles at ").Append(wait.AtUT.ToString("F1", IC)).Append(" from +")
+                                    .Append((m.LiveAt(cycle, wait.AtUT - 0.1) - at).ToString("F1", IC)).Append(" for ").Append(wait.Seconds.ToString("F1", IC));
                     // A window that lifts off early is a launch of its own on this clock until the ship leaves the planet.
                     double from = m.Unit.FliesAimedOrbits ? m.Edges()[0].UT : double.NegativeInfinity;
                     foreach (int i in m.ShipRows().Where(r => m.Committed[r].EndUT > from))

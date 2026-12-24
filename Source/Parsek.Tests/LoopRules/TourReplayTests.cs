@@ -138,6 +138,45 @@ namespace Parsek.Tests.LoopRules
             Assert.True(worst < 5.0, "worst " + worst + " m " + where);
         }
 
+        // A round orbit is left at any point of a lap: from where the first half ends the ship goes on round it to where the second
+        // begins, in the flight scene and on the map.
+        [Theory]
+        [InlineData("kerbin-duna-orbit-and-back", 1)]
+        [InlineData("kerbin-eve-orbit-duna-orbit-and-back", 2)]
+        [InlineData("kerbin-eve-orbit-duna-ground-and-back", 1)]
+        public void APartOfALap_JoinsTheTwoHalves(string name, int stays)
+        {
+            LoopFlight flight = Looped(name);
+            var probe = new ReplayProbe(flight);
+            var first = LaunchTable.First(flight.Unit, 3);
+            for (int launch = 0; launch < 3; launch++)
+            {
+                Assert.True(flight.Unit.RelaunchSchedule.TryGetLaunchTiming(launch, out LaunchTimingEntry timing));
+                var parts = timing.Inserts.Where(w => w.Circling).ToList();
+                Assert.Equal(stays, parts.Count);
+                foreach (LoopInsert part in parts)
+                {
+                    Assert.InRange(part.Seconds, 0.0, part.LapSeconds);
+                    double begins = first[launch].UT + GhostPlaybackLogic.CompressSpanUT(part.AtUT, timing.Cuts) - flight.Unit.SpanStartUT
+                        + timing.Inserts.Where(w => w.AtUT < part.AtUT).Sum(w => w.Seconds);
+                    double speed = 2.0 * Math.PI * part.Orbit.semiMajorAxis / part.LapSeconds;
+                    // A frame before and after both ends, and on the way.
+                    foreach (double at in new[] { 0.0, 0.3, 0.7, 1.0 })
+                    {
+                        double live = begins + at * part.Seconds;
+                        ProbeGhost before = Assert.Single(probe.Flight(live - 0.5), g => g.Placed), after = Assert.Single(probe.Flight(live + 0.5), g => g.Placed);
+                        double moved = (after.Pos - flight.World.BodyPos(after.Body, live + 0.5) - before.Pos + flight.World.BodyPos(before.Body, live - 0.5)).magnitude;
+                        output.WriteLine("launch " + launch + " " + part.Orbit.bodyName + " " + at + " of " + part.Seconds + " s: " + moved + " m, "
+                            + speed + " m/s");
+                        Assert.Equal(part.Orbit.bodyName, before.Body);
+                        Assert.InRange(moved, 0.95 * speed, 1.05 * speed);
+                        Assert.True(probe.Map(after.Member, live + 0.5, out ProbeGhost map) && map.Placed, map.Reason);
+                        Assert.InRange((map.Pos - after.Pos).magnitude, 0.0, 5.0);
+                    }
+                }
+            }
+        }
+
         // To Duna and back: the time on the ground is what the way home needs, so the ship leaves at the first window after it is home.
         [Theory]
         [InlineData("kerbin-duna-and-back")]
