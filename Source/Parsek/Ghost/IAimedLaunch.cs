@@ -25,4 +25,23 @@ namespace Parsek
         /// moved too (a burn, an approach), for the map: a read view, or itself.</summary>
         Recording DrawnRecording(Recording recorded, double offsetSeconds);
     }
+
+    /// <summary>The coasts before a dock, aimed for each launch at the place its station has then
+    /// (<see cref="LoopStationApproachPlan.Coast"/>).</summary>
+    internal interface IStationCoast
+    {
+        /// <summary>What the launch flown <paramref name="offsetSeconds"/> after the recorded one is aimed at,
+        /// turned with the planet when <paramref name="turns"/>. <paramref name="leftoverSeconds"/> is its time
+        /// error at the station (positive: the ship is late). Null when it flies the recorded coasts. The same
+        /// object for the same launch.</summary>
+        IStationCoastLaunch ForLaunch(double offsetSeconds, bool turns, double leftoverSeconds);
+    }
+
+    /// <summary>One launch of <see cref="IStationCoast"/>.</summary>
+    internal interface IStationCoastLaunch : IAimedLaunch
+    {
+        /// <summary>Whether the aimed coasts bring the ship to the station on time, so that the approach has no
+        /// time error left to take up.</summary>
+        bool OnTime { get; }
+    }
 }

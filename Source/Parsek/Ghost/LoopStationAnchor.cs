@@ -146,7 +146,7 @@ namespace Parsek
 
         /// <summary>The coasts before the approach, aimed for each launch at the place the station has
         /// then; null when they are flown as recorded.</summary>
-        internal StationApproachCoast Coast;
+        internal IStationCoast Coast;
 
         /// <summary>The unit's approach at the ship's next dock with a live-read station, in
         /// recorded order; null on the last one. A dock ends the recording that flies to it, so

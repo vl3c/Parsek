@@ -17,7 +17,7 @@ namespace Parsek
             aim = null;
             offsetSeconds = double.NaN;
             cycle = copyCycle;
-            StationApproachCoast toStation = StationCoastOf(unit);
+            IStationCoast toStation = StationCoastOf(unit);
             if (!unit.Launches.AimsItsCoasts && toStation == null)
                 return false;
             if (copyCycle == PrimaryCopyCycle && !TryComputeUnitLoopUT(unit, liveUT, out double _, out cycle))
@@ -32,8 +32,8 @@ namespace Parsek
             return aim != null;
         }
 
-        private static StationApproachCoast.Launch StationCoastLaunch(
-            in LoopUnit unit, StationApproachCoast toStation, long cycle, out double offsetSeconds)
+        private static IStationCoastLaunch StationCoastLaunch(
+            in LoopUnit unit, IStationCoast toStation, long cycle, out double offsetSeconds)
         {
             offsetSeconds = double.NaN;
             LoopPathTurn turn = unit.Launches.PathTurn;
@@ -48,13 +48,13 @@ namespace Parsek
         /// <paramref name="plan"/>'s station on time, so that its approach runs on the loop's own clock. Pure.</summary>
         internal static bool CoastArrivesOnTime(in LoopUnit unit, LoopStationApproachPlan plan, long cycle)
         {
-            StationApproachCoast toStation = plan.Coast == null ? null : StationCoastOf(unit);
+            IStationCoast toStation = plan.Coast == null ? null : StationCoastOf(unit);
             return toStation != null && ReferenceEquals(toStation, plan.Coast)
                 && StationCoastLaunch(unit, toStation, cycle, out _)?.OnTime == true;
         }
 
         // The coasts to a real station; a unit aimed at a moon keeps the moon's.
-        private static StationApproachCoast StationCoastOf(in LoopUnit unit)
+        private static IStationCoast StationCoastOf(in LoopUnit unit)
         {
             if (unit.Launches.AimsItsCoasts)
                 return null;

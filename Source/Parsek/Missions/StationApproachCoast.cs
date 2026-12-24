@@ -23,7 +23,7 @@ namespace Parsek
 
     /// <summary>One station approach's coasts, aimed anew for each launch
     /// (<see cref="LoopStationApproachPlan.Coast"/>).</summary>
-    internal sealed class StationApproachCoast
+    internal sealed class StationApproachCoast : IStationCoast
     {
         /// <summary>The most the aimed coasts may change the ship's speed by, all burns and the arrival
         /// together: the small rule for aiming at ground and directions (owner, 2026-12-24 11:15).</summary>
@@ -46,7 +46,7 @@ namespace Parsek
         private const int PathSamples = 48;
         private const int LaunchesKept = 16;
 
-        private struct Coast
+        private struct ShipCoast
         {
             internal double StartUT, EndUT;
             internal TwoBodyOrbit First, Last;
@@ -60,12 +60,12 @@ namespace Parsek
         private readonly TwoBodyOrbit stationThen;
         // The station's recorded place less stationThen's, where the recording gave it no speed of its own.
         private readonly Vector3d thenOffset;
-        private readonly List<Coast> coasts;
-        private readonly Dictionary<long, Launch> launches = new Dictionary<long, Launch>();
+        private readonly List<ShipCoast> coasts;
+        private readonly Dictionary<long, AimedApproach> launches = new Dictionary<long, AimedApproach>();
 
         private StationApproachCoast(
             LoopStationApproachPlan plan, in BodyRotation body, double lowestRadius, in StationMeetingPoint meeting,
-            in TwoBodyOrbit station, in TwoBodyOrbit stationThen, Vector3d thenOffset, List<Coast> coasts)
+            in TwoBodyOrbit station, in TwoBodyOrbit stationThen, Vector3d thenOffset, List<ShipCoast> coasts)
         {
             this.plan = plan;
             this.body = body;
@@ -115,7 +115,7 @@ namespace Parsek
             }
 
             double from = Math.Max(fromUT, LastPartingUT(carrier, plan.MeetingUT, tree));
-            List<Coast> coasts = ReadCoasts(carrier.OrbitSegments, meeting.BodyName, body.GravParameter, from, plan.MeetingUT);
+            List<ShipCoast> coasts = ReadCoasts(carrier.OrbitSegments, meeting.BodyName, body.GravParameter, from, plan.MeetingUT);
             if (coasts.Count == 0)
                 return Refuse("no coast before the approach", out reason);
             return new StationApproachCoast(
@@ -149,12 +149,12 @@ namespace Parsek
             return last;
         }
 
-        private static List<Coast> ReadCoasts(
+        private static List<ShipCoast> ReadCoasts(
             IReadOnlyList<OrbitSegment> segments, string bodyName, double mu, double fromUT, double untilUT)
         {
             var sorted = new List<OrbitSegment>(segments);
             sorted.Sort((a, b) => a.startUT.CompareTo(b.startUT));
-            var coasts = new List<Coast>();
+            var coasts = new List<ShipCoast>();
             foreach (OrbitSegment s in sorted)
             {
                 double start = Math.Max(s.startUT, fromUT), end = Math.Min(s.endUT, untilUT);
@@ -163,7 +163,7 @@ namespace Parsek
                     continue;
                 if (coasts.Count > 0)
                 {
-                    Coast last = coasts[coasts.Count - 1];
+                    ShipCoast last = coasts[coasts.Count - 1];
                     if (start < last.EndUT)
                         start = last.EndUT;
                     if (!(end > start))
@@ -178,29 +178,26 @@ namespace Parsek
                         continue;
                     }
                 }
-                coasts.Add(new Coast { StartUT = start, EndUT = end, First = orbit, Last = orbit });
+                coasts.Add(new ShipCoast { StartUT = start, EndUT = end, First = orbit, Last = orbit });
             }
             return coasts;
         }
 
         // ------------------------------------------------------------------ one launch
 
-        /// <summary>
-        /// What the launch flown <paramref name="offsetSeconds"/> after the recorded one is aimed at, turned
-        /// with the planet when <paramref name="turns"/>. <paramref name="leftoverSeconds"/> is its time error
-        /// at the station (positive: the ship is late). Null when it flies the recorded coasts. The same object
-        /// for the same launch.
-        /// </summary>
-        internal Launch ForLaunch(double offsetSeconds, bool turns, double leftoverSeconds)
+        IStationCoastLaunch IStationCoast.ForLaunch(double offsetSeconds, bool turns, double leftoverSeconds)
+            => ForLaunch(offsetSeconds, turns, leftoverSeconds);
+
+        internal AimedApproach ForLaunch(double offsetSeconds, bool turns, double leftoverSeconds)
         {
             if (double.IsNaN(offsetSeconds) || double.IsNaN(leftoverSeconds))
                 return null;
             long key = BitConverter.DoubleToInt64Bits(offsetSeconds);
-            if (!launches.TryGetValue(key, out Launch launch) || launch.Leftover != leftoverSeconds)
+            if (!launches.TryGetValue(key, out AimedApproach launch) || launch.Leftover != leftoverSeconds)
             {
                 if (launches.Count >= LaunchesKept)
                     launches.Clear();
-                launch = new Launch(this, offsetSeconds, turns && body.Rotates ? 2.0 * Math.PI * (offsetSeconds / body.RotationPeriod % 1.0) : 0.0, leftoverSeconds);
+                launch = new AimedApproach(this, offsetSeconds, turns && body.Rotates ? 2.0 * Math.PI * (offsetSeconds / body.RotationPeriod % 1.0) : 0.0, leftoverSeconds);
                 launch.Solve();
                 launches[key] = launch;
                 launch.Log();
@@ -208,23 +205,21 @@ namespace Parsek
             return launch.Aimed == null ? null : launch;
         }
 
-        internal sealed class Launch : IAimedLaunch
+        internal sealed class AimedApproach : IStationCoastLaunch
         {
             private readonly StationApproachCoast owner;
             private readonly double offset, turn;
             private double passUT;
             internal readonly double Leftover;
             internal List<OrbitSegment> Aimed;
-            /// <summary>Whether the aimed coasts bring the ship to the station on time, so that the approach
-            /// has no time error left to take up.</summary>
-            internal bool OnTime { get; private set; }
+            public bool OnTime { get; private set; }
             private double fromUT;
             private double cost = double.NaN;
             private double gap = double.NaN;
             private List<OrbitSegment> recordedSegments, segments;
             private IPlaybackTrajectory inner, trajectory;
 
-            internal Launch(StationApproachCoast owner, double offset, double turn, double leftover)
+            internal AimedApproach(StationApproachCoast owner, double offset, double turn, double leftover)
             {
                 this.owner = owner;
                 this.offset = offset;
@@ -277,7 +272,7 @@ namespace Parsek
                 gap = Shift(owner.plan.MeetingUT).magnitude;
                 if (!(gap > SmallestGapMeters))
                     return true;
-                List<Coast> all = owner.coasts;
+                List<ShipCoast> all = owner.coasts;
                 for (int first = all.Count - 1; first >= 0 && first >= all.Count - MostCoasts; first--)
                 {
                     for (int k = 0; k < StartsPerCoast; k++)
@@ -304,7 +299,7 @@ namespace Parsek
                 costs = 0.0;
                 for (int i = first; i < owner.coasts.Count; i++)
                 {
-                    Coast coast = owner.coasts[i];
+                    ShipCoast coast = owner.coasts[i];
                     double start = i == first ? startUT : coast.StartUT;
                     coast.First.GetStateAtUT(start, out Vector3d p0, out Vector3d v0);
                     coast.Last.GetStateAtUT(coast.EndUT, out Vector3d p1, out Vector3d v1);
@@ -328,7 +323,7 @@ namespace Parsek
             }
 
             // An aimed coast goes no lower than the recorded one did, or than the air or the ground.
-            private bool StaysUp(in Coast coast, in TwoBodyOrbit orbit, double startUT)
+            private bool StaysUp(in ShipCoast coast, in TwoBodyOrbit orbit, double startUT)
             {
                 double recorded = double.PositiveInfinity, now = double.PositiveInfinity;
                 for (int k = 0; k <= PathSamples; k++)
