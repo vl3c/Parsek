@@ -4634,11 +4634,11 @@ class RealTreeSmokeTests(unittest.TestCase):
         # UndockStationHalf and StationDockedHoldBuilder stay in all four too; StationLeaveInversion goes
         # with the flight controller, whose positioner alone asks it (555 -> 500, 500 -> 463, 463 -> 440,
         # 440 -> 422).
-        self.assertEqual(first["sizeAfter"], 497)
+        self.assertEqual(first["sizeAfter"], 500)
         for dropped in ("LoopUnit", "MissionPeriodicity", "MissionRelaunchSchedule"):
             self.assertIn(dropped, first["droppedReferences"])
         self.assertEqual(second["sink"], "ParsekFlight")
-        self.assertEqual(second["sizeBefore"], 497)
+        self.assertEqual(second["sizeBefore"], 500)
         self.assertEqual(second["sizeAfter"], 463)
         for service in ("ParsekFlightGhostPositioner", "ParsekFlightMapMarkers", "ParsekWindowSet",
                         "ParsekFlightMergeFlow",
