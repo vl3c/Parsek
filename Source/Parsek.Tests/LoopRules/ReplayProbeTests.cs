@@ -267,11 +267,10 @@ namespace Parsek.Tests.LoopRules
             Assert.False(GhostPlaybackLogic.HasCircledAwayFromStation(g.Member, f.Committed[g.Member], live, g.ReplayUT, f.Units));
         }
 
-        // OPEN PRODUCT BUG, pinned as it is. Station A, B and back to A: the undock from A changed A's orbit, so A's phase then
-        // (StartStationPhase.BiasSeconds) is 3 s off at the return. The ship is drawn 6.5 km beside the live A from the start of
-        // its approach until the blend takes over, and docks exactly.
+        // Station A, B and back to A: the undock from A changed A's orbit, so A's phase at the undock (StartStationPhase.BiasSeconds)
+        // is 3 s off at the return. The way back reads A as it was at the return dock.
         [Fact]
-        public void BackAtStationA_TheShipIsDrawnBesideAPlaceTheStationIsNotAt()
+        public void BackAtStationA_TheShipIsDrawnBesideTheStation()
         {
             LoopFlight f = LoopFlight.Fixture(world, "station-stay-recorded").AsRoute();
             AuditRow dock = RuleAudit.Run(f, 1).Rows.Last(r => r.Event.Kind == LoopEventKind.Dock);
@@ -281,7 +280,13 @@ namespace Parsek.Tests.LoopRules
             double live = dock.LiveUT - 170.0;
             ProbeGhost ship = probe.Flight(live).Single();
             double off = (ship.Pos - world.StationPos(dock.Event.StationPid, live)).magnitude;
-            Assert.InRange(off, 5000.0, 8000.0); // recorded there: 110 m
+            output.WriteLine(off + " m from Station A");
+            Assert.InRange(off, 60.0, 200.0); // recorded there: 110 m; read at the undock: 6.5 km
+            Assert.True(f.Unit.Launches.TryGetStartStation(out uint pid, out double undock, out double lap));
+            Assert.True(f.Unit.Launches.TryGetStartStation(out uint again, out double back, out double lapBack, dock.Event.UT));
+            output.WriteLine("bias " + undock + " then " + back + ", lap " + lap + " then " + lapBack);
+            Assert.Equal(pid, again);
+            Assert.InRange(Math.Abs(back - undock), 2.0, 4.0);
         }
 
         // ------------------------------------------------------------------ beside a station

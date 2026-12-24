@@ -45,9 +45,6 @@ namespace Parsek.Tests.LoopRules
             S5Real = "step 5.2", S6 = "step 6", S7 = "step 7";
         // Entries of docs/dev/todo-and-known-bugs.md.
         private const string ArrivalTurn = "REAIM-LANDING-ARRIVAL-TURN";
-        // Back at the station it started from, the ship is drawn beside where that station's phase at the undock puts it, but
-        // the undock itself had changed the station's orbit.
-        private const string Return = Unfiled + "the return to Station A reads its phase at the undock";
 
         private const LoopRule EdgeJump = LoopRule.EdgeJump, EdgeWait = LoopRule.EdgeWait, Wait = LoopRule.Wait, Dock = LoopRule.Dock,
             Seen = LoopRule.Seen, Parts = LoopRule.Parts, Jump = LoopRule.Jump;
@@ -85,7 +82,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.StationToStation, Route, "bdock-origin-redock-recorded").Meets(),
             Row(Situations.StationToStation, Route, "bdock-redock-transfer-recorded").Meets(),
             Row(Situations.StationToStation, Route, "bdock-station-flown-recorded").Meets(),
-            Row(Situations.NextStation, Route, "station-stay-recorded").Gap(S5Stay, Wait).Gap(Return, Jump),
+            Row(Situations.NextStation, Route, "station-stay-recorded").Gap(S5Stay, Wait),
             Row(Situations.NextStation, Route, "station-trio-recorded").Gap(S5Stay, Wait),
             Row(Situations.OrbitToLanding, Loop, "air-circuit-recorded").Meets(),
             Row(Situations.OrbitToLanding, Loop, "kerbin-splashdown-recorded").Meets(),

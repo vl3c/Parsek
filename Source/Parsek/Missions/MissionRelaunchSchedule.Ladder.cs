@@ -62,9 +62,12 @@ namespace Parsek
         /// <summary>
         /// The start station this ladder reads (its pid, its live phase bias and its period, the
         /// build's reading): the live station at <c>u</c> stands where the recording had it at
-        /// <c>u + bias</c>. False on every other schedule. Pure.
+        /// <c>u + bias</c>. A ship that flies back to it (<paramref name="dockUT"/> is the return dock or
+        /// later) reads it at that dock: the undock changed the station's orbit, so its phase then is
+        /// another one. False on every other schedule. Pure.
         /// </summary>
-        internal bool TryGetLadderStartStation(out uint pid, out double biasSeconds, out double periodSeconds)
+        internal bool TryGetLadderStartStation(
+            out uint pid, out double biasSeconds, out double periodSeconds, double dockUT = double.NaN)
         {
             pid = 0u;
             biasSeconds = double.NaN;
@@ -73,8 +76,9 @@ namespace Parsek
                 || double.IsNaN(ladder.OriginBiasSeconds) || double.IsInfinity(ladder.OriginBiasSeconds))
                 return false;
             pid = ladder.OriginPid;
-            biasSeconds = ladder.OriginBiasSeconds;
-            periodSeconds = ladder.OriginPeriodSeconds;
+            bool back = dockUT >= ladder.ReturnUT - 1.0;
+            biasSeconds = back ? ladder.ReturnBiasSeconds : ladder.OriginBiasSeconds;
+            periodSeconds = back ? ladder.ReturnPeriodSeconds : ladder.OriginPeriodSeconds;
             return true;
         }
 

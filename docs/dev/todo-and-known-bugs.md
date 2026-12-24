@@ -30,6 +30,13 @@ When referencing prior item numbers from source comments or plans, consult the r
 - Tests: `StationLeaveBlendTests`, `ReplayProbeTests.LeavingAStation_TheShipComesOntoItsOwnPath` (worst unevenness of the way 0.2 to 1.3 m per 0.1 s).
 - To fly: LSD-12, LSD-14, LSD-18 (they undock); a `gap=` of the size above, then no step.
 
+## ~~ROUTE-RETURN-TO-START-STATION-OLD-PHASE~~: a route ship back at Station A is drawn 6.5 km beside it for 180 s before the dock [FILED from the situation tests and FIXED 2026-12-24 (1.0.6), branch `local/seams`; supply routes, medium; no flight yet]
+
+- Cause: the drawing moves Station A by its phase at the undock (-3.1 s on `station-stay-recorded`). The undock itself had changed A's orbit, so at the return the phase is 0.0004 s.
+- Fix: `StationLadderInput` keeps the return's own reading (`StationOriginLock.ReadReturn`) and `MissionRelaunchSchedule.TryGetLadderStartStation` answers with it for the return dock and later. That is the one place that chooses, for every launch schedule that times a start station.
+- Test: `ReplayProbeTests.BackAtStationA_TheShipIsDrawnBesideTheStation`: 93 m from the station 170 s before the dock, recorded 110 m.
+- To fly: LSD-14 (round trip).
+
 ## LOOP-SHIP-BLINKS-BESIDE-A-STATION: about 3 s after an undock a replayed ship stands km away for a frame or two [FILED 2026-12-24 from the situation tests; computed, not looked at in the game; mission loops and supply routes, low]
 
 The recorder writes one 0.04 s piece of the ship's own path about 3.3 s after an undock, between two pieces recorded beside the station (`station-direct-recorded`, `station-trio-recorded`, `station-stay-recorded`). That piece is drawn on the ship's own path, 0.3 to 13 km from the live station, and the next one beside it again. `StationLeaveBlend` only reads over it to find the end of the stretch. Proposed: draw a piece shorter than `LoopStationAnchor.RunGapToleranceSeconds` between two pieces beside the same station beside that station too.

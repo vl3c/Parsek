@@ -288,7 +288,7 @@ recorded, confirmed on the simulator (example 2, 12-23 19:59).
 
 | | As flown (loops) | Ideal (routes) |
 |---|---|---|
-| **Today** | As recorded. | Waits docked, or circles, until the next station is in place. |
+| **Today** | As recorded. | Waits docked, or circles, until the next station is in place. On the way back to A it comes in beside the real A (branch `local/seams`). |
 | **Decided** | Same as routes, without circling (12-23 21:04). Not built. | Waits docked at B until C is in place (12-20 14:43). |
 
 ## 5. `orbit-to-landing`: from an orbit to a landing on the same body
