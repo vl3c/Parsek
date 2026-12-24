@@ -99,8 +99,13 @@ namespace Parsek.Reaim
         // with LandingTurnEligible; null on a flight that ends at the target itself.
         public string ArrivalMoon;
 
-        /// <summary>The bodies whose orbits a turned arrival turns.</summary>
-        internal TurnedBodies ArrivalBodies => new TurnedBodies(TargetBody, ArrivalMoon);
+        // The ships' last coast is aimed at that moon again in every window; null for a moon a turn alone
+        // leads to.
+        internal IMoonAim MoonAim;
+
+        /// <summary>The bodies whose orbits an arrival turned by <paramref name="psiDeg"/> turns.</summary>
+        internal TurnedBodies ArrivalBodiesAt(double psiDeg)
+            => new TurnedBodies(TargetBody, ArrivalMoon, MoonAim == null ? 0.0 : MoonAim.MoonExtraDegrees(psiDeg));
 
         // The first failing reason when LandingTurnEligible is false after the stamp ran (null
         // when it never ran). Diagnostic only.
@@ -133,6 +138,10 @@ namespace Parsek.Reaim
         // Set on an eligible unit whose moon goes round a tilted orbit: its windows then turn about that
         // orbit's normal, not the planet's pole. Null everywhere else.
         public LaunchTurnAxis MoonTurnAxis;
+
+        // Set on an eligible unit whose moon no turn carries along: its windows turn about the planet's pole and
+        // its ships are aimed on the way from the moon's edge. Null everywhere else.
+        public MoonLaunchAim MoonExitAim;
 
         // With MoonTurnAxis, how far past its recorded place the moon stands for the departure being solved
         // (ReaimPlaybackResolver.SolveMoonTurnAt sets it on its own copy). Never on a unit's plan, so not in

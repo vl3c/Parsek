@@ -63,10 +63,14 @@ namespace Parsek.Tests
             Loop loop = Load(fixture, tree, fromTheGround ? (Action<Mission>)null : OneAtATime);
             MoonTurn moon = loop.Moon;
             Assert.True(moon != null, Why());
-            Assert.True(MoonTrip.TryRead(
+            List<MoonTrip.Piece> pieces = MissionLoopUnitBuilder.DrawnPieces(
                 loop.Unit.MemberIndices.ToDictionary(i => i, i => new GhostPlaybackLogic.LoopUnit.MemberWindow(
                     loop.Unit.MemberStartUT(i, loop.Unit.SpanStartUT), loop.Unit.MemberEndUT(i, loop.Unit.SpanEndUT))),
-                loop.Committed, null, bodies, out MoonTrip trip, out string why), why);
+                loop.Committed, null);
+            var groundMet = new HashSet<string>();
+            foreach (MoonTrip.Piece piece in pieces)
+                GhostPlaybackLogic.CollectSurfaceCoupledBodies(piece.Recording, groundMet, loop.Committed);
+            Assert.True(MoonTrip.TryRead(pieces, groundMet, bodies, out MoonTrip trip, out string why), why);
             Assert.Equal(fromTheGround, trip.TouchesPlanet);
             StationLiveOrbit moonOrbit = bodies.ReadBodyOrbit(trip.MoonName);
             var cache = new LoopTurnBackBodiesCache();

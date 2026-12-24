@@ -1,0 +1,156 @@
+schema = 1
+id = "FFL-17-bop-ground-kerbin-orbit"
+# =====================================================================================
+# A LOOPED FLIGHT FROM THE GROUND OF BOP TO KERBIN: BOP'S ORBIT IS TILTED AND STRETCHED, SO THE SHIP IS AIMED ON ITS
+# WAY OUT. ALL THREE EDGES ON THREE LAUNCHES RUNNING.
+# AUTHORED 2026-12-24, LIVE-PROVEN the same day (2026-12-24_1049, on b921ea396).
+#
+# RULES (docs/dev/route-and-loop-rules.md, sections 10 and 16): the ship leaves its moon where the moon is, one launch
+# per window, and changes its course once on the way to the edge of the planet's space. Bop goes round Jool on an orbit
+# tilted by 15 degrees and stretched (0.24), and swings under Jool by up to 27 degrees, so no turn of the flight carries
+# it along. The way past Jool turns to the side the transfer needs, the climb turns with Bop's ground, and between the
+# two the ship flies a new coast as long as the recorded one (`Reaim/MoonLaunchAim.cs`). Until 2026-12-24 it left on
+# whole laps of Bop and jumped by one sphere at Jool's edge.
+#
+# THE FLIGHT IS MADE UP. `bop-ground-kerbin-orbit` of `ForgedFlights`: the ground of Bop, Kerbin, two laps, 3 rows. The
+# preset `forged-bop-ground-kerbin-orbit` (`LoopRules/ForgedSave.cs`) writes it into `pad-runway-pair` through the
+# product's own writers.
+#
+# WHAT IT PROVES, on launch 0, 1 and 2:
+#   1. Bop's edge has no step: the climb leaves where Bop stands, off its own ground.
+#   2. Jool's edge has none: the new coast ends on the way out as turned, and the transfer starts there.
+#   3. Kerbin is there when the ship reaches it.
+# A RED MEANS: at Bop, the new coast does not start at the ship's place beside the moon; at Jool, it does not end on the
+# turned way out; on `moon exit aimed`, the launch was not aimed at all.
+#
+# STOPS: seconds after the launch each `StartLoopPlayback` warps to (`${sN.relaunchUt}`), so a change of launch
+# times does not move them; only a change inside the flight does. `ReplayLaneSpecTests` injects the same flight,
+# flies these steps dry over the unit the real builder makes of it, runs every log pattern below over the lines the
+# code writes, and prints the new stops when they move.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: no recording has this shape; one boot, three launches.
+#   2 waits: explicit-UT.                      3 dwells: 20 s at 1x over each edge. The count reads both
+#     orbits on the frame the change is drawn on, and this ship changes its speed at the moon's edge: read by a jump
+#     180 s past it, as FFL-7 does, that alone would be up to 1.2 spheres of Gilly.
+#   4/5 not applicable.                        6 fail fast: retry "none", deterministic.
+#   7 windows: exact recording count.          8 tier: operator; expected wall about 380 s.
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+tier = "operator"
+description = "A made-up flight (preset forged-bop-ground-kerbin-orbit) from the ground of Bop, whose orbit is tilted and stretched, to Kerbin, looped for three launches running: the ship is aimed on its way out each time, with no step at the edge of Bop, of Jool or of Kerbin."
+instanceProfile = "stock-minimal"
+tags = ["FFL-17", "forged-flight", "player-loop", "loop-playback", "re-aim", "moon-launch", "seam-census", "bop", "jool", "kerbin", "map-render", "flown"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/pad-runway-pair"
+injectedRecordings = "forged-bop-ground-kerbin-orbit"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "MissionConfig", args = { tree = "4a2afbd84ce6279d7150aac8a0b1c7a6", loop = "true" }, label = "mc", expect = "OK" },
+  # "Warp to...": the first launch.
+  { cmd = "StartLoopPlayback", args = { tree = "4a2afbd84ce6279d7150aac8a0b1c7a6" }, label = "s0", expect = "OK", budget = 300 },
+  # Launch 0: over the edge Bop to Jool at 1x.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+2496}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+2516}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 0: over the edge Jool to Sun at 1x.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+1171571}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+1171591}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 0: over the edge Sun to Kerbin at 1x.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+18962133}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+18962153}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # "Warp to...": the next launch.
+  { cmd = "StartLoopPlayback", args = { tree = "4a2afbd84ce6279d7150aac8a0b1c7a6" }, label = "s1", expect = "OK", budget = 300 },
+  # Launch 1: over the edge Bop to Jool at 1x.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+2496}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+2516}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 1: over the edge Jool to Sun at 1x.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+1171571}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+1171591}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 1: over the edge Sun to Kerbin at 1x.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+18962133}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+18962153}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # "Warp to...": the next launch.
+  { cmd = "StartLoopPlayback", args = { tree = "4a2afbd84ce6279d7150aac8a0b1c7a6" }, label = "s2", expect = "OK", budget = 300 },
+  # Launch 2: over the edge Bop to Jool at 1x.
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+2496}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+2516}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 2: over the edge Jool to Sun at 1x.
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+1171571}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+1171591}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 2: over the edge Sun to Kerbin at 1x.
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+18962133}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+18962153}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D9 = ["fast-forward"]
+D11 = ["reaim-lambert"]
+D14 = ["bop", "jool", "kerbin", "scene-flight", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows of the injected flight: watching a loop records nothing.
+count = { min = 3, max = 3 }
+
+[expectations.logContracts]
+required = [
+  "missionconfig applied: mission='[^']*' tree=4a2afbd84ce6279d7150aac8a0b1c7a6 loop=True [^\\r\\n]*unitBuilt=True ",
+  "SetLoopEnabled: loop ON",
+  "startloopplayback initiated:",
+  "FastForwardToEventUT: jumping to UT=",
+  "ENGAGED re-aim Jool->Kerbin via Sun; ",
+  "moon launch Bop->Jool->Kerbin TIMED to the moon \\(moonExit=[0-9.]+\\): ",
+  "moon turn ELIGIBLE \\(Bop, aimed on the way \\[from ship=\\d+ burnUT=[0-9.]+ edgeUT=[0-9.]+ burn<=[0-9.]+m/s\\]\\): window 0 turn=",
+  "moon exit aimed member=[0-9a-f]{32} window=0 moon=Bop moonSide=[-0-9.]+deg from ship=\\d+ ",
+  "moon exit aimed member=[0-9a-f]{32} window=1 moon=Bop moonSide=[-0-9.]+deg from ship=\\d+ ",
+  "moon exit aimed member=[0-9a-f]{32} window=2 moon=Bop moonSide=[-0-9.]+deg from ship=\\d+ ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Bop to=Jool verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Jool to=Sun verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Sun to=Kerbin verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Bop to=Jool verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Jool to=Sun verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Sun to=Kerbin verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]2 from=Bop to=Jool verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]2 from=Jool to=Sun verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]2 from=Sun to=Kerbin verdict=clean ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "timejump refused reason=",
+  "FORCED FAITHFUL",
+  "moon turn not eligible reason=",
+  "departure turn declined: member=",
+  "from=Bop to=Jool verdict=(jump|unmeasured)",
+  "from=Jool to=Sun verdict=(jump|unmeasured)",
+  "from=Sun to=Kerbin verdict=(jump|unmeasured)",
+  "reaim window fell back faithful",
+]
+
+[expectations.rewind]
+# Reported, not gated, until the first flight.
+rewindPoints  = { max = 0 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

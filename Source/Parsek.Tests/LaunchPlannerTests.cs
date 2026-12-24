@@ -261,7 +261,7 @@ namespace Parsek.Tests
             taken.Settings = LaunchSettings.For(taken.Mission, UnitTiming.From(10.0));
             Assert.Null(method.Apply(taken, LaunchPlan.AsRecorded(1.0, 2.0, 3.0)));
             Refuses(method, RequestOf(BuildMunLoop), "moon-out-of-place", (ref LaunchPlanRequest r) =>
-                ((MoonSystemBodies)r.Bodies).KnowsMoonOrbits = false);
+                r.Bodies = new MoonSystemBodies { KnowsMoonOrbits = false });
         }
 
         [Fact]

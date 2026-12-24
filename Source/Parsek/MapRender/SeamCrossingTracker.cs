@@ -492,7 +492,7 @@ namespace Parsek.MapRender
                     : st.DrawnLeg != st.Leg ? NotMeasured(st, s, change, WhyOldLeg)
                     : s.HeadUT - st.Drawn.HeadUT > MaxReadPastLegSeconds
                         ? NotMeasured(st, s, change, WhyReaimed)
-                    : Measure(st, s, change, s.HeadUT, atSeam: false), output);
+                    : MeasureReaimed(st, s, change), output);
             }
             else
             {
@@ -500,6 +500,34 @@ namespace Parsek.MapRender
             }
             Arrive(st, s, at, readable);
         }
+
+        // Read on the frame the change is drawn on, a step in the ship's speed at the edge (an aimed coast has
+        // one) counts as a gap that grows with the time since: what is no jump at the instant one drawn orbit
+        // hands over to the other is none. A clock that stood between the two frames leaves no such instant.
+        private Crossing MeasureReaimed(GhostTrack st, in Sample s, int change)
+        {
+            if (IsReadAtMoonEdge(st.Drawn, s, st.Legs[change].startUT))
+                return Measure(st, s, change, st.Legs[change].startUT, atSeam: true);
+            Crossing c = Measure(st, s, change, s.HeadUT, atSeam: false);
+            if (c.Verdict != VerdictJump || !st.Drawn.Seed.HasValue || !s.Seed.HasValue
+                || Math.Abs(st.Drawn.Shift - s.Shift) > 1.0
+                || s.ArrivesLater || s.LeadSeconds != 0.0 || st.Drawn.LeadSeconds != 0.0
+                || Math.Abs(st.Drawn.Seed.Value.endUT - s.Seed.Value.startUT) > TrajectoryMath.EdgeHoleSeconds)
+                return c;
+            Crossing there = Measure(st, s, change, s.Seed.Value.startUT, atSeam: true);
+            return there.Verdict == VerdictClean ? there : c;
+        }
+
+        // Between a planet and its moon the drawn coast ends at the recorded instant the moon's leg starts. A coast
+        // aimed at a moon turns a corner of up to some hundred m/s there, so read a minute late on orbits that
+        // meet it would be off by a good part of a small moon's sphere. A clock that stood between the two frames
+        // leaves no such instant. The lead is a difference of two clocks, so on a launch that arrived later it is
+        // never quite 0 again.
+        private bool IsReadAtMoonEdge(in Sample from, in Sample to, double edgeUT)
+            => from.Seed.HasValue && Math.Abs(from.Seed.Value.endUT - edgeUT) <= 1e-3
+                && Math.Abs(from.Shift - to.Shift) <= 1.0
+                && Math.Abs(from.LeadSeconds) <= 1.0 && Math.Abs(to.LeadSeconds) <= 1.0
+                && Usable(geometry.SoiRadius(from.Conic.bodyName)) && Usable(geometry.SoiRadius(to.Conic.bodyName));
 
         // The orbit went on from one built arc to the next around the same body: how far apart are the two
         // DRAWN orbits at the instant one ends and the other starts? Both are read inside their own arc, so

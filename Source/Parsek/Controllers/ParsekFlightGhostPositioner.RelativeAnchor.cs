@@ -256,15 +256,20 @@ namespace Parsek
                 outcome = StationLeaveBlend.TryApply(weight, place, attitude, ref pose.worldPos, ref pose.worldRotation, out gap)
                     ? "handing over to its own path" : "the station is too far from its recorded place, stays beside it";
             if (ParsekLog.IsVerboseEnabled)
-                ParsekLog.VerboseRateLimited(LoopStationAnchor.Tag, "station-leave|" + focusRecording.RecordingId,
-                    "leaving a station: rec=" + ShortRecordingId(focusRecording.RecordingId)
-                        + " ut=" + targetUT.ToString("F2", CultureInfo.InvariantCulture)
-                        + " stretch=" + startUT.ToString("F2", CultureInfo.InvariantCulture)
-                        + ".." + endUT.ToString("F2", CultureInfo.InvariantCulture)
-                        + " liveWeight=" + weight.ToString("F3", CultureInfo.InvariantCulture)
-                        + " gap=" + gap.ToString("F1", CultureInfo.InvariantCulture) + "m: " + outcome,
-                    1.0);
+                LogHandBack(focusRecording.RecordingId, targetUT, startUT, endUT, weight, gap, outcome);
         }
+
+        // Every frame of a hand-over asks; the text is built only for the line that is written.
+        private static void LogHandBack(
+            string recordingId, double targetUT, double startUT, double endUT, double weight, double gap, string outcome)
+            => ParsekLog.VerboseRateLimited(LoopStationAnchor.Tag, "station-leave|" + recordingId,
+                () => "leaving a station: rec=" + ShortRecordingId(recordingId)
+                    + " ut=" + targetUT.ToString("F2", CultureInfo.InvariantCulture)
+                    + " stretch=" + startUT.ToString("F2", CultureInfo.InvariantCulture)
+                    + ".." + endUT.ToString("F2", CultureInfo.InvariantCulture)
+                    + " liveWeight=" + weight.ToString("F3", CultureInfo.InvariantCulture)
+                    + " gap=" + gap.ToString("F1", CultureInfo.InvariantCulture) + "m: " + outcome,
+                1.0);
 
         /// <summary>
         /// The anchor pose that puts a Relative section's ship on its own body-fixed samples: the samples'

@@ -344,13 +344,16 @@ namespace Parsek
         }
 
         /// <summary><see cref="LoopTurnBackBodies.ConicsTurnFromUT"/> of <paramref name="index"/>, or of the
-        /// member it rides as loop-synced debris. Pure.</summary>
+        /// member it rides as loop-synced debris. Null for a stage that stays in orbit when the ship comes
+        /// down (<see cref="LaunchTimings.PlaysOnAfterWait"/>): it goes on round its own orbit. Pure.</summary>
         internal static double? UnitConicsTurnFromUT(
             int index, IReadOnlyList<IPlaybackTrajectory> trajectories, LoopUnitSet units)
         {
             int member = ResolveKnobClockIndex(index, trajectories, units);
-            return units != null && units.TryGetUnitForMember(member, out LoopUnit unit)
-                ? unit.Launches.ConicsTurnFromUT(member) : null;
+            if (units == null || !units.TryGetUnitForMember(member, out LoopUnit unit)
+                || (member != index && unit.Launches.PlaysOnAfterWait(trajectories[index].RecordingId, out _)))
+                return null;
+            return unit.Launches.ConicsTurnFromUT(member);
         }
 
         /// <summary>

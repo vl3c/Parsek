@@ -5,7 +5,7 @@ tier = "operator"
 # SUN-1: A SHIP ON AN ORBIT ROUND THE SUN BURNS FOR DRES AND IS RECORDED FROM THERE
 # (plan-one-launch-planner.md section 4.4 step 6; plan-reaim-two-arc-trips.md section 6).
 #
-# AUTHORED 2026-12-24, NEVER FLOWN.
+# AUTHORED 2026-12-24, LIVE-PROVEN the same day: `2026-12-24_0945` PASS on attempt 1, harvested.
 #
 # WHY. A loop that starts round the Sun has no launch planet, so the re-aim classifier finds no
 # trip in it and no committed recording has the shape. Harvest it as `sun-orbit-dres-recorded`:
@@ -33,9 +33,9 @@ tier = "operator"
 # (3-4) the 60 s park dwell; (5) B19's Dres approach leads; (6) the machine's named give-ups;
 # (7) wide counts until the first green flight; (8) about 15 min of wall expected.
 # =====================================================================================
-description = "SUN-1: a nuclear ship put on a round Sun orbit between Duna and Dres is recorded from there through its burn, the coast and the capture into a Dres orbit. A fixture producer: the first recorded flight that starts round the Sun. NEVER FLOWN."
+description = "SUN-1: a nuclear ship put on a round Sun orbit between Duna and Dres is recorded from there through its burn, the coast and the capture into a Dres orbit. A fixture producer: the first recorded flight that starts round the Sun."
 instanceProfile = "stock-minimal"
-tags = ["orbit-start", "dres", "sun", "mechjeb", "cross-soi", "capture", "commit-in-foreign-soi", "fixture-producer", "pending-flight", "SUN-1"]
+tags = ["orbit-start", "dres", "sun", "mechjeb", "cross-soi", "capture", "commit-in-foreign-soi", "fixture-producer", "flown", "SUN-1"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/jool-park-nerv"
@@ -124,8 +124,8 @@ D14 = ["dres", "warp-rails", "warp-high", "scene-flight", "sandbox"]
 allowedAnomalies = []
 
 [expectations.recordings]
-# B33 to B35 read 3 for the same shape. Pinned after the first flight.
-count = { min = 1, max = 8 }
+# As flown: the wait, the burn and the coast, the orbit round Dres.
+count = { min = 3, max = 3 }
 
 [expectations.logContracts]
 required = [

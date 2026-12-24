@@ -101,13 +101,13 @@ namespace Parsek
 
         /// <summary>Logs what the build judged and notes the meetings for the rebuild signature: a station that leaves its
         /// recorded orbit, comes back or is found again builds the loop once more.</summary>
-        internal static void Remember(Mission mission, IBodyInfo bodyInfo)
+        internal static void Remember(Mission mission, IBodyInfo bodyInfo, bool log)
         {
             var known = bodyInfo as StationsAsFlown;
             var judged = new List<StationLockResult>();
             for (int s = 0; known != null && s < known.stations.Count; s++)
             {
-                if (!MissionLoopUnitBuilder.SuppressLogging)
+                if (log)
                     known.Log(known.stations[s]);
                 for (int m = 0; m < known.stations[s].Meetings.Count; m++)
                     judged.Add(new StationLockResult
@@ -242,6 +242,7 @@ namespace Parsek
                 $"name='{answer.VesselName ?? "?"}' inPlace={(answer.AsRecorded ? "false" : "true")} " +
                 StationLoopCancel.FormatMatch(station.Match, true, station.JudgedBy) +
                 (!answer.AsRecorded ? " -> the loop flies to the real one"
+                    : station.From == "loop" ? " -> it came along with the ship: nothing to wait for"
                     : !answer.Found ? " -> no recorded orbit of it: the loop is not timed by it"
                     : $" -> the loop flies to the recorded one (from={station.From} " +
                         $"sma={answer.Elements.semiMajorAxis.ToString("F1", ic)} " +
@@ -258,13 +259,64 @@ namespace Parsek
 
         private StationLiveOrbit AsRecorded(Station station, out string from)
         {
-            bool found = TryRecordedOrbit(station, out OrbitSegment orbit, out from);
+            OrbitSegment orbit = default(OrbitSegment);
+            from = "loop";
+            bool found = !CameAlong(station) && TryRecordedOrbit(station, out orbit, out from);
             StationLiveOrbit answer = Reading(orbit);
             answer.Found = found;
             answer.AsRecorded = true;
             answer.LaunchGuid = station.Guid;
             answer.VesselName = NameOf(station);
             return answer;
+        }
+
+        // A vessel that parted from the ship on a flight to another body and is replayed up to their meeting there
+        // (the ship a lander comes back to) is drawn on the ship's own clock and turned with it. Its recorded orbit
+        // is then not where the loop has it, and there is nothing to wait for. Round the body the loop starts from
+        // nothing is turned away from that orbit, and it keeps the launches the real one gave.
+        private bool CameAlong(Station station)
+        {
+            Recording first = null;
+            double firstUT = double.PositiveInfinity;
+            foreach (KeyValuePair<int, GhostPlaybackLogic.LoopUnit.MemberWindow> w in windows)
+                if (w.Value.StartUT < firstUT && w.Key >= 0 && w.Key < committed.Count && committed[w.Key]?.Points?.Count > 0)
+                {
+                    first = committed[w.Key];
+                    firstUT = w.Value.StartUT;
+                }
+            if (first == null || station.Meetings.Count == 0 || first.Points[0].bodyName == station.Meetings[0].BodyName)
+                return false;
+            foreach (KeyValuePair<int, GhostPlaybackLogic.LoopUnit.MemberWindow> w in windows)
+            {
+                Recording rec = w.Key >= 0 && w.Key < committed.Count ? committed[w.Key] : null;
+                if (rec == null || rec.IsDebris || !MissionPeriodicity.IsSameAnchorIdentity(
+                        station.Pid, station.Guid, rec.VesselPersistentId, rec.RecordedVesselGuid))
+                    continue;
+                foreach (StationMeetingCandidate c in station.Candidates)
+                    if (c.Carrier != null && w.Value.StartUT < c.UT - 1.0 && w.Value.EndUT > c.UT - 1.0
+                        && Before(rec).Overlaps(Before(c.Carrier)))
+                        return true;
+            }
+            return false;
+        }
+
+        // The recordings a recording goes on from, back to the launch.
+        private HashSet<string> Before(Recording of)
+        {
+            var before = new HashSet<string>(StringComparer.Ordinal);
+            var open = new Stack<Recording>();
+            for (Recording rec = of; rec != null; rec = open.Count > 0 ? open.Pop() : null)
+            {
+                foreach (Recording earlier in tree.Recordings.Values)
+                    if (rec.IsChainRecording && earlier.ChainId == rec.ChainId && earlier.ChainIndex < rec.ChainIndex
+                        && before.Add(earlier.RecordingId))
+                        open.Push(earlier);
+                BranchPoint start = tree.BranchPoints.Find(b => b.Id != null && b.Id == rec.ParentBranchPointId);
+                foreach (string id in start?.ParentRecordingIds ?? new List<string>())
+                    if (tree.Recordings.TryGetValue(id, out Recording parent) && before.Add(id))
+                        open.Push(parent);
+            }
+            return before;
         }
 
         private StationLiveOrbit Reading(in OrbitSegment orbit)

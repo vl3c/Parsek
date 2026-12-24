@@ -32,16 +32,18 @@ Not released yet.
   way in is turned to its landing place, with a bend or a jump far out. (REAIM-LANDING-ARRIVAL-TURN)
 - **Looped landings on Duna, Eve and other planets no longer wait far out,** also with a lander or
   probe along: the ship arrives when its landing place has come round. (REAIM-LANDING-ARRIVES-LATER)
-- **Loops and routes to Laythe, Vall and Tylo no longer wait far out from Jool** and jump to it: the
-  ship arrives when the moon is where the flight left it. (REAIM-LANDING-ARRIVAL-TURN)
+- **Loops and routes to moons of other planets arrive when the moon is in place,** not far out from
+  the planet. Landings on Gilly and a few other launches still wait. (REAIM-LANDING-ARRIVAL-TURN)
 - **Supply routes to a base on another planet no longer wait far out from it** and jump in: the ship
   arrives when the base has come round, like a landing. (ROUTE-ENDING-AT-A-BASE-NOT-AIMED)
 - **The few looped flights that still jump there now wait beside their planet** and jump once, when
   they leave, not hours before it. (REAIM-UNTURNED-WAIT-LEAVES-PLANET)
 - **Loops and routes between planets launch at the true transfer windows,** from their next launch
   on. A ship already on its way finishes as it started. (REAIM-PAD-ALIGNED-WINDOWS-DRIFT)
-- **Loops and routes from a moon to another planet leave with that moon** and meet the station,
-  base or moon at the end. (REAIM-MOON-LAUNCH)
+- **Loops and routes from a moon to another planet leave with that moon,** Ike, Gilly, Bop and Pol
+  included, and meet the station, base or moon at the end. (REAIM-MOON-LAUNCH)
+- **The map icon of a looped ship no longer jumps away for a moment** as it leaves a planet for
+  another one, or a moon on the way home. (LOOP-FROM-A-MOON-NOT-TIMED)
 - **Loops and routes that dock at a base on the ground now wait for the launch site and the moon,**
   as any landing there does, and no longer miss the moon. (LOOP-DOCK-AT-A-BASE-UNTIMES-THE-FLIGHT)
 - **Loops and routes to a moon, or home from it, launch about once a day,** when it stands over the
@@ -745,6 +747,8 @@ Not released yet.
   during time warp, so a reload loses none of it. (BG-SECTIONS-NOT-SAVED-AT-ONSAVE)
 - **Leaving time warp no longer cuts the orbits of ships you are not flying into hundreds of tiny
   pieces**, which bloated recordings. (BG-CHECKPOINT-PER-FRAME-WARP-EVENT)
+- **A ship you only watch coast no longer starts recording by itself** on a round or level orbit, or
+  round the Sun. (SUN-ORBIT-COAST-STARTS-A-RECORDING)
 - **Switching between two nearby ships no longer leaves a backwards time jump in a recording.**
   (POST-SWITCH-BASELINE-SEED-BACKDATED)
 - **A flight that ends in orbit after a last burn no longer keeps the orbit from before that burn**

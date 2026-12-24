@@ -581,6 +581,13 @@ geometry source (`IStationGeometrySource`), after the extraction, with one live 
 
 ### 5.6 Looped docking to another mission's live station: owner decisions (2026-12-10)
 
+**Replaced for loops by the owner on 2026-12-24 (11:08, 11:16 and 11:17Z):** the pause of Q2 (built, 5.8), and
+"docks and disappears" of Q4 (the ship is shown again when it undocks; built). A loop is timed to the real station and docks with it while that one still flies where the
+recording left it; when it was moved or is gone the loop goes on with a ghost of the station, without a wait, a stop or a message. Near the
+station the ship is drawn relative to it coming, docked and going, and then flies on to its end (relative while docked and going: not built). A supply route keeps the hold (5.9): it
+needs the real station, because the cargo has to arrive there. The rule and its cases: "Ghosts for loops, real ships for routes" in
+`route-and-loop-rules.md`. What follows are the decisions of 2026-12-10.
+
 The owner's request of 2026-12-10 (todo LOOPED-DOCK-LIVE-STATION): a looped launch that docks
 with a station launched by another mission launches when the live station and the launch site
 line up as recorded, the way a moon mission waits for its moon. Decided:
@@ -760,6 +767,11 @@ it on (`StationOrbitMatch.Classify`, class Match, the limits of Q5)?
   pass the meetings and is not read. A station with no recorded orbit is put on the orbit
   through its recorded place and velocity at the meeting; with neither, the loop is not timed by
   it and flies on.
+- **A vessel the flight brought along** and parted from on the way to another body (the ship a lander
+  comes back to) is no station once the real one is gone or elsewhere: the loop replays it on the
+  ship's own clock and turns it with the ship, so nothing waits for it and a landing after or before
+  the meeting keeps its aimed way in (`StationsAsFlown.CameAlong`, `LandingCompanionTests`; log
+  `it came along with the ship: nothing to wait for`).
 - **Each station is judged alone**: with A moved and B in place the ship leaves the recorded A
   and docks with the real B. A mission that only meets one station is judged by the one meeting
   the lock times it by (`JudgeBy`), a flight between stations by all of its meetings.

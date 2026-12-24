@@ -547,6 +547,9 @@ namespace Parsek.Reaim
             /// <summary>What the orbits were turned about when that is not the body's pole (a launch piece
             /// from a moon with a tilted orbit), else null.</summary>
             public LaunchTurnAxis Axis;
+            /// <summary>What the orbit it ends in turns beside the window's angle: that of a stage left round
+            /// the moon an aimed launch starts on (<see cref="AimedMoonExit.MoonSideDegrees"/>).</summary>
+            public double TerminalExtraDegrees;
         }
 
         /// <summary>
@@ -574,7 +577,7 @@ namespace Parsek.Reaim
                 for (int s = 0; s < segments.Count; s++)
                     segs.Add(groundTailBody != null && IsGroundTailSegment(segments[s], groundTailBody)
                         ? segments[s] : TurnIfTarget(segments[s], bodies, psiDeg, launchTurnAxis));
-            result.Segments = segs;
+            result.Segments = TrajectoryMath.CloseEdgeHoles(segs);
 
             bool shift = bodyFixedTurnDeg != 0.0;
             if (sections != null && SectionsNeedTurn(sections, bodies, shift))
@@ -606,7 +609,7 @@ namespace Parsek.Reaim
         private static OrbitSegment TurnIfTarget(
             OrbitSegment seg, TurnedBodies bodies, double psiDeg, LaunchTurnAxis launchTurnAxis)
             => bodies.Covers(seg.bodyName)
-                ? ReaimSegmentAssembler.TurnLaunchConic(seg, psiDeg, launchTurnAxis)
+                ? ReaimSegmentAssembler.TurnLaunchConic(seg, bodies.DegreesOn(seg.bodyName, psiDeg), launchTurnAxis)
                 : seg;
 
         private static bool SectionsNeedTurn(List<TrackSection> sections, TurnedBodies bodies, bool shift)

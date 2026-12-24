@@ -123,6 +123,87 @@ namespace Parsek.Tests
             return rec;
         }
 
+        // catches: a stage left in orbit in one row of several orbits turned with the ship's way down, a wait's
+        // turn of the planet (up to half an orbit) off its own path from its next orbit on.
+        [Fact]
+        public void AStageLeftOnSeveralOrbits_IsNotTurnedWithTheShipsWayDown()
+        {
+            var committed = new List<Recording>
+            {
+                Ship(),
+                Left("left", true, Orbit(UndockUT, LastEnd + 200.0, 705000.0), Orbit(LastEnd + 200.0, End, 705000.0)),
+            };
+            ConstraintExtraction x = Extraction();
+            var windows = new Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow>
+                { [0] = new GhostPlaybackLogic.LoopUnit.MemberWindow(committed[0].StartUT, committed[0].EndUT) };
+            MissionRelaunchSchedule s = Schedule(x, Keep(committed, Run(), x, windows));
+            GhostPlaybackLogic.LoopUnitSet units = Set(s, 1, s.FirstLaunchUT);
+            Assert.True(s.Landing.PlaysOn("left"));
+            List<IPlaybackTrajectory> all = committed.Cast<IPlaybackTrajectory>().ToList();
+            Assert.Null(GhostPlaybackLogic.UnitConicsTurnFromUT(1, all, units));
+            LoopTurnBackBodies bodies = GhostPlaybackLogic.ResolveLoopTurnBackBodies(new LoopTurnBackBodiesCache(), 1, all, units);
+            Assert.Null(new LoopTurnBack(1.0, bodies).ConicTurn(committed[1].OrbitSegments[1]));
+            // The ship's own way down still turns.
+            Assert.NotNull(GhostPlaybackLogic.UnitConicsTurnFromUT(0, all, units));
+        }
+
+        // catches: a frame between the end of the wait and the end of the orbit, which draws the ship where the
+        // recording had it, over 1,000 km from where it waited.
+        [Fact]
+        public void WhenTheWaitEnds_NothingIsLeftOfTheLastOrbit()
+        {
+            var committed = new List<Recording> { Ship() };
+            ConstraintExtraction x = Extraction();
+            MissionRelaunchSchedule s = Schedule(x, Keep(committed, Run(), x));
+            GhostPlaybackLogic.LoopUnitSet units = Set(s, 1, s.FirstLaunchUT);
+            double hold = s.Landing.Wait.HoldUT;
+            for (long k = 0; k < 4; k++)
+                foreach (double after in new[] { -0.5, -0.0005, 0.00005, 0.0002, 0.0006, 0.0009, 0.5 })
+                {
+                    double at = Read(units, committed, 0, LiveAtEnd(s, k, hold) + after).LoopUT;
+                    Assert.True(after < 0.0 ? at <= hold : at >= LastEnd, "launch " + k + " " + after + " reads " + (at - hold));
+                }
+        }
+
+        // catches: a hold so close to the orbit's end that the clock's rounding reads past it, which would draw
+        // the ship on its way down for the whole wait.
+        [Theory]
+        [InlineData(1e6)]
+        [InlineData(1e8)]
+        [InlineData(1e9)]
+        [InlineData(3e9)]
+        public void TheWaitStandsOnTheLastOrbit_AlsoLateInAGame(double startUT)
+        {
+            int read = 0;
+            for (int i = 0; i < 400; i++)
+            {
+                double spanStart = startUT + 0.1234567 * i, end = spanStart + 5000.0 + 7.7654321 * i;
+                double hold = end - LandingWait.HoldBeforeEndSeconds;
+                var timing = new LaunchTimingEntry
+                {
+                    Cuts = new List<GhostPlaybackLogic.LoopCut>
+                        { new GhostPlaybackLogic.LoopCut { StartUT = spanStart + 1000.1, LengthSeconds = 1234.567 } },
+                    Inserts = new List<LoopInsert>
+                    {
+                        new LoopInsert { AtUT = spanStart + 900.3, Seconds = 777.77, LapSeconds = 777.77 },
+                        new LoopInsert { AtUT = hold, Seconds = 1800.9, LapSeconds = 1958.0, Holds = true },
+                    },
+                    EffectiveSpanSeconds = 9000.0 + 7.7654321 * i - 1234.567 + 777.77 + 1800.9,
+                };
+                double begins = hold - spanStart - 1234.567 + 777.77;
+                foreach (double into in new[] { 0.01, 1.7, 901.3, 1800.8 })
+                {
+                    GhostPlaybackLogic.SpanLoopFrame f = GhostPlaybackLogic.ComputeLaunchTimingFrame(
+                        timing, begins + into, spanStart, 9000.0 + 7.7654321 * i, 0);
+                    Assert.InRange(f.CoastLeadSeconds, into - 1e-4, into + 1e-4);
+                    // The way down is read from a quarter of the margin after the hold on.
+                    Assert.True(f.LoopUT < hold + 0.25 * LandingWait.HoldBeforeEndSeconds, "off by " + (f.LoopUT - hold));
+                    read++;
+                }
+            }
+            Assert.Equal(1600, read);
+        }
+
         // Where a member or a rider of member 0 is drawn on the first of its orbits.
         private static Vector3d PlaceOf(GhostPlaybackLogic.LoopUnitSet units, List<Recording> committed, int i, double live)
         {

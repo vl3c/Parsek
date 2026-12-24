@@ -704,8 +704,8 @@ namespace Parsek
         /// to 0.1 s for a matching station on rails (a loaded station's bias carries physics
         /// noise, so it is left out), then, for any class but Match, <c>~</c> the miss distance in
         /// whole 100 m (<see cref="RoundMissTo100m"/>; <c>-</c> when it did not propagate). The
-        /// class decides the loop cancel (step 6) and the miss its standing reason, so a change of
-        /// class, or of the miss while not Match, rebuilds the unit; a Match token stays the same
+        /// class decides a route's hold and which station a loop flies to, and the miss the route's
+        /// standing reason, so a change of class, or of the miss while not Match, rebuilds the unit; a Match token stays the same
         /// for as long as the reading stays Match.
         /// </summary>
         internal static string SignatureToken(string missionId, IStationGeometrySource source)

@@ -474,7 +474,7 @@ namespace Parsek
                 if (settings.ReadsStationsAsFlown)
                 {
                     if (!timing.IsTrial)
-                        StationsAsFlown.Remember(mission, bodyInfo);
+                        StationsAsFlown.Remember(mission, bodyInfo, !SuppressLogging);
                 }
                 else
                     StationLockMemo.Remember(mission.Id, stationLock);
@@ -920,7 +920,7 @@ namespace Parsek
             plan.DepartureTurnEligible = plan.DepartureTurnDecline == null;
             plan.DepartureTurnInPlace = plan.DepartureTurnEligible && inputs.LaunchOrbitOnly;
             if (schedule.HasValue && schedule.Value.MoonLaunch != null)
-                StampMoonTurn(mission.Name, inputs, committed, schedule.Value, coupled, ref plan);
+                StampMoonTurn(request, inputs, riders, schedule.Value, coupled, ref plan);
             return plan;
         }
 
@@ -1071,7 +1071,8 @@ namespace Parsek
                 TurnedBodies turned = Parsek.Reaim.ReaimPlaybackResolver.LandingTurnSectionsBodies(
                     plan, decision.OrbitArrivalTurnDeg, decision.CaptureShiftSeconds);
                 return turned.IsNone ? null : LaunchSideTurn.AtArrival(
-                    decision.OrbitArrivalTurnDeg, plan.RecordedArrivalUT, turned.Planet, day, turned.Moon, moonDay);
+                    decision.OrbitArrivalTurnDeg, plan.RecordedArrivalUT, turned.Planet, day, turned.Moon, moonDay,
+                    turned.MoonExtraDegrees);
             };
         }
 

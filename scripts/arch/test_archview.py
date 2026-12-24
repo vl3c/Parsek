@@ -4299,11 +4299,17 @@ class RealTreeSmokeTests(unittest.TestCase):
         # plan step 3: 534.
         # The turned moon flight (MoonTurn and MoonTrip, which the launch table asks) joins: 536.
         # What the launches without a list share (SteppedLaunches) joins: 537.
-        # The hand-over at the end of a stretch beside a station (StationLeaveBlend) joins: 538.
-        # The leg on to the next station (StationLegOn) joins: 539.
-        # The aimed coasts of the moon turn (MoonBends) join: 540.
+        # Its aimed coasts (MoonBends), which read the recordings, join: 538.
+        # MoonTrip.TryRead takes the drawn pieces instead of the unit's member windows, so the moon
+        # trip and its aimed coasts (MoonBends) leave: 536.
+        # The same for a flight that ends at a moon of its target (MoonArrivalAim) takes the pieces too and
+        # stays out. The re-aim plan carries it as IMoonAim; naming the class there would pull in eleven
+        # re-aim types.
+        # The hand-over at the end of a stretch beside a station (StationLeaveBlend) joins: 537.
+        # The leg on to the next station (StationLegOn) joins: 538.
         # The run a station loop is on (LoopRun, which holds a LoopUnit) and its keeper
-        # StationLaunchCommitment join: 542.
+        # StationLaunchCommitment join: 540. The stations of a loop as its flight knows them (StationsAsFlown) and what
+        # StationLockMemo keeps of them (Flown) join: 542.
         # It was [301, 7, 4, 2, 2] on 2026-09-25,
         # [286, 4, 2, 2] on 2026-09-22 and [391, 4, 2] before the 2026-09-14
         # arch PRs shrank the kernel.
@@ -4608,16 +4614,18 @@ class RealTreeSmokeTests(unittest.TestCase):
         # controller and is first; the other three planner types stay after all four
         # (529 -> 493, 493 -> 457, 457 -> 434, 434 -> 416). The three launch types of step 4 go with
         # the first cut too (532 -> 493), and so do EarlierLoopRun and UnitTiming (534 -> 493)
-        # and StationLegOn (539 -> 493), LoopRun and StationLaunchCommitment (542 -> 493).
+        # and StationLegOn (538 -> 493), LoopRun and StationLaunchCommitment (540 -> 493).
+        # StationsAsFlown and Flown stay in all four, with the loop builder that reads them
+        # (542 -> 496, 496 -> 460, 460 -> 437, 437 -> 419).
         first, second, third = self.model["knots"][0]["cuts"][:3]
         self.assertEqual(first["sink"], "GhostPlaybackLogic")
         self.assertEqual(first["sizeBefore"], 542)
-        self.assertEqual(first["sizeAfter"], 493)
+        self.assertEqual(first["sizeAfter"], 496)
         for dropped in ("LoopUnit", "MissionPeriodicity", "MissionRelaunchSchedule"):
             self.assertIn(dropped, first["droppedReferences"])
         self.assertEqual(second["sink"], "ParsekFlight")
-        self.assertEqual(second["sizeBefore"], 493)
-        self.assertEqual(second["sizeAfter"], 457)
+        self.assertEqual(second["sizeBefore"], 496)
+        self.assertEqual(second["sizeAfter"], 460)
         for service in ("ParsekFlightGhostPositioner", "ParsekFlightMapMarkers", "ParsekWindowSet",
                         "ParsekFlightMergeFlow",
                         "ParsekFlightPlaybackHost", "ParsekFlightPostSwitchAutoRecord",
@@ -4651,13 +4659,13 @@ class RealTreeSmokeTests(unittest.TestCase):
         # The Route Trim window (see above) puts the route third (419 -> 399) and the
         # scenario module fourth (399 -> 380).
         self.assertEqual(third["sink"], "ParsekScenario")
-        self.assertEqual(third["sizeBefore"], 457)
-        self.assertEqual(third["sizeAfter"], 434)
+        self.assertEqual(third["sizeBefore"], 460)
+        self.assertEqual(third["sizeAfter"], 437)
         self.assertIn("CommittedListOptimizer", third["droppedReferences"])
         fourth = self.model["knots"][0]["cuts"][3]
         self.assertEqual(fourth["sink"], "Route")
-        self.assertEqual(fourth["sizeBefore"], 434)
-        self.assertEqual(fourth["sizeAfter"], 416)
+        self.assertEqual(fourth["sizeBefore"], 437)
+        self.assertEqual(fourth["sizeAfter"], 419)
         self.assertEqual(
             fourth["droppedReferences"], ["RouteCodec", "RouteDispatchEvaluator", "RouteIds"])
 
