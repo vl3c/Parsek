@@ -341,39 +341,10 @@ D14 = ["ike", "scene-ts", "sandbox"]
 # PLACEMENT IS LOAD-BEARING (hlib.validate_spec rejects a bare allowedAnomalies written
 # after any [expectations.<sub>] header).
 #
-# ONE TOLERATED TOKEN, ADDED 2026-08-18 WITH THE FLIGHT THAT SHOWS IT - the S1.4 rule
-# verbatim ("if one ever fires, red it, file it in docs/dev/todo-and-known-bugs.md and
-# quarantine via [expectedFail] or re-add the token WITH the flight that shows it").
-# The flight is `2026-08-18_2337` and the file entry is
-# MAPRENDER-ICON-OFF-ORBIT-CREATION-FRAME-AFTER-JUMP; the header above carries the
-# measured line verbatim and the FLIGHT-vs-TS timing that shows it fires before the TS
-# load.
-#
-# BARE, NOT BUDGETED - AND THE BUDGET FORM WAS TRIED FIRST, so the next author does
-# not spend the same hour on it. `{ token = "icon-off-orbit", maxCount = 1 }` is the
-# tighter declaration (a bare token tolerates the raise at ANY count; a ceiling of 1
-# tolerates exactly the measured population and reds at two, which is the regression
-# this tolerance must not hide) and hlib's own doctrine argues for ceilings. It is
-# nevertheless WRONG HERE, for two reasons that are both pinned in
-# harness/lib/test_hlib.py:
-#   (1) `MisplacedAllowedAnomaliesRejectionTests.test_no_committed_spec_arms_a_count_budget`
-#       is a HARD WHOLE-SET property: the budget mechanism ships INERT and NO committed
-#       spec may arm one. This lane is not the place to be the first.
-#   (2) That cell's own words say arming one is "an operator decision taken against
-#       measured `anomalySweep.hitCounts` from a GREEN run" - and this lane's reading
-#       run is a PARSEK-FAIL, precisely because of this token. Calibrating a ceiling
-#       off the run that red'd is the wrong order.
-# THE HONEST FOLLOW-UP, in order: the armed re-flight produces the first GREEN
-# `hitCounts` reading for this token; an operator may then arm `maxCount = 1` here as
-# the first budgeted entry in the suite, with that run cited. Until then the tolerance
-# is bare and the ceiling lives in this comment.
-#
-# THE SWEEP STAYS OTHERWISE ARMED: every other Tier-C token still reds, and V14M -
-# same fixture, same tracers, same arrival UT, stepped bracket instead of one jump -
-# keeps `allowedAnomalies = []` and measured `hits=[]`. That pair is the control, and
-# it is what makes this tolerance a statement about the JUMP SHAPE rather than about
-# the fixture.
-allowedAnomalies = ["icon-off-orbit"]
+# NOTHING IS TOLERATED. `icon-off-orbit` was, from 2026-08-18 (the history above): one raise on the frame the
+# ghost was made, after this lane's single long jump. A kept ghost's icon has been on its line from the first
+# frame since the icon work of 2026-12, and `2026-12-24_0721` flew with no raise at all.
+allowedAnomalies = []
 
 [expectations.recordings]
 # THE ARITHMETIC, identical to V14M's - read that spec's block for the full version.
@@ -488,10 +459,8 @@ required  = [
   "seam-endpoint summary evaluated=\\d+ outsideSoi=\\d+",
 ]
 # V6T'S FULL SIX, armed 2026-08-18. Every one measured ZERO on the reading run.
-# NOTE what is NOT here: the `icon-off-orbit` raise this lane DOES produce is handled
-# by `allowedAnomalies` above, which is the anomaly sweep's surface, not logContracts'.
-# Nor is the benign skip-only `seam-endpoint summary evaluated=0 ...
-# skip.no-cross-body-successor=1` forbidden - it is the honest reading of a TS dwell,
+# NOTE what is NOT here: the benign skip-only `seam-endpoint summary evaluated=0 ...
+# skip.no-cross-body-successor=1` - it is the honest reading of a TS dwell,
 # not a defect.
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

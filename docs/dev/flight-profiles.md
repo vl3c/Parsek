@@ -876,7 +876,7 @@ Lanes per family (rows) per timeline operation (columns).
 | EnterMapView | 67 | V 14, LP 10, TP 7, FW 6, FFL 4, MRW 3, GUI 2, LSD 2, RF 2, SLM 2 +15 |
 | AnswerMergeDialog | 58 | RF 18, CI 4, QL 4, RW 4, S 4, RB 2, RFK 2, RFN 2, RFQ 2, AJ 1 +15 |
 | ExitMapView | 52 | FW 20, V 10, MRW 3, GUI 2, LP 2, RF 2, GS 1, H 1, KEY 1, LCO 1 +9 |
-| FarWatch | 49 | FW 33, V 10, LH 2, LP 2, LCO 1, OPM 1 |
+| FarWatch | 48 | FW 33, V 9, LH 2, LP 2, LCO 1, OPM 1 |
 | EnterWatchMode | 46 | FW 12, V 10, GA 2, GGH 2, LH 2, WL 2, WRC 2, AP 1, FAR 1, FXC 1 +11 |
 | Recover | 46 | RW 12, CS 10, L 4, PADX 3, QL 3, CX 2, CI 1, CPR 1, CRP 1, FFC 1 +8 |
 | KscMarkerRecover | 41 | RW 19, RLH 5, RSQ 5, CT 3, WTT 2, CI 1, CPR 1, CRP 1, EVA 1, RS 1 +2 |

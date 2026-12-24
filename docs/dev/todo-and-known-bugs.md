@@ -26,11 +26,11 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 Loop A of LP-8 (tree 400394de, on its way from Kerbin to the Mun) moved 1382 km in one frame at 1x, two frames after the load into the Tracking Station (`icon-teleport`), and was right from then on. V24W reads the same kind on main and tolerates it. For the player it is one frame at the wrong place.
 
-Cause: the Tracking Station made the map vessel of a re-aimed launch on the recorded orbit, not on that launch's own, and the first refresh kept it there because the orbit's start and end times were the same. Now it is made on the launch's own orbit, as the flight map does, and a looped ship's orbit is set again at every refresh (`GhostMapPresence.TrackingStationLifecycle.cs`, cell `TrackingStationRefreshPhaseTests.Segment_OfALoop_ReappliesWithTheSameBounds`). The two line blinks of that flight are the lane's: at 100000x a frame of the Tracking Station is 2000 s, as long as the 2011 s orbit the line was on; the long warp now runs at the Space Center.
+Cause: the Tracking Station made the map vessel of a re-aimed launch on the recorded orbit, not on that launch's own, and the first refresh kept it there because the orbit's start and end times were the same. Now it is made on the launch's own orbit, as the flight map does, and a looped ship's orbit is set again at every refresh (`GhostMapPresence.TrackingStationLifecycle.cs`, cell `TrackingStationRefreshPhaseTests.Segment_OfALoop_ReappliesWithTheSameBounds`).
 
 Seen again by LP-10 (`2026-12-24_0603`, 2 icon-off-orbit and 1 icon-teleport), V14T, V15T and V16T.
 
-Cause (read by the flights thread): in the single frame that creates the ghost's map vessel, its icon is drawn once without the loop's clock shift. The fix is in its own PR. LP-8 and LP-10 allow no anomaly, so both prove it. The two line blinks of LP-8's flight were the lane's: at 100000x a frame of the Tracking Station is 2000 s, as long as the 2011 s orbit the line was on; the long warp now runs at the Space Center.
+A second cause (read by the flights thread): in the single frame that creates the ghost's map vessel, its icon is drawn once without the loop's clock shift. The fix is in its own PR. LP-8 and LP-10 allow no anomaly, so both prove it. The two line blinks of LP-8's flight were the lane's: at 100000x a frame of the Tracking Station is 2000 s, as long as the 2011 s orbit the line was on; the long warp now runs at the Space Center.
 
 ---
 

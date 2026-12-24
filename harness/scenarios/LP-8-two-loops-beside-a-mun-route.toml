@@ -82,7 +82,7 @@ steps = [
   # The Tracking Station: loop A over the edge Kerbin to Mun, loop B on its way round the Sun.
   { cmd = "SaveGame", args = { name = "persistent" }, expect = "OK", budget = 120 },
   { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "trackstation" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+16702703}", maxRate = "5" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+16702760}", maxRate = "5" }, expect = "OK", budget = 300 },
   # On past the next dock the route to Duna would make if it were still on (IR-16: 111640952), at the Space
   # Center: at 100000x the Tracking Station steps 2000 s a frame, as long as the ship's last orbit round
   # Kerbin (2011 s), and its line goes dark for a frame (first flight, `2026-12-24_0512`).
