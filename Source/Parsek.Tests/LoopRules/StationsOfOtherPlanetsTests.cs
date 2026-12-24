@@ -99,6 +99,32 @@ namespace Parsek.Tests.LoopRules
             }
         }
 
+        // As the player loops it, with nothing unticked: the mission then begins with the ship docked at the first station.
+        // catches: from a station round a moon the docked stay read as a flight of its own that starts first, and the
+        // whole loop was flown as recorded, out of place everywhere.
+        [Theory]
+        [InlineData("Kerbin", 200e3)]
+        [InlineData("Mun", 50e3)]
+        [InlineData("Minmus", 30e3)]
+        public void WithTheDockedStayBeforeItLeftIn_TheLoopIsTimedTheSame(string from, double altitude)
+        {
+            LoopFlight without = Fly(false, Station("K", from, altitude, 0.0, 0.0), Station("D", "Duna", 100e3, 0.0, 0.0));
+            double[] docks = Audit(without, 3).Of(LoopEventKind.Dock).Where(r => r.Event.StationPid == LastStation()).Select(r => r.LiveUT).ToArray();
+            LoopFlight whole = LoopFlight.FromStore(world, "whole").Loop();
+            AuditResult audit = Audit(whole, 3);
+            Assert.True(whole.Unit.IsReaim, "is not aimed");
+            Assert.True(whole.Unit.SpanStartUT < without.Unit.SpanStartUT, "the docked stay is not in the loop");
+            AuditRow[] at = audit.Of(LoopEventKind.Dock).Where(r => r.Event.StationPid == LastStation()).ToArray();
+            Assert.Equal(3, at.Length);
+            for (int i = 0; i < 3; i++)
+                Assert.True(Math.Abs(at[i].LiveUT - docks[i]) < 1.0 && at[i].MissMeters < 5.0,
+                    "dock " + i + " at " + at[i].LiveUT.ToString("F1", IC) + " and not " + docks[i].ToString("F1", IC) + ", " + at[i].MissMeters.ToString("F1", IC) + " m off");
+            Assert.InRange(audit.Worst(LoopEventKind.Undock), 0.0, 5.0);
+            Assert.True(audit.WorstEdgeFraction < Situations.EdgeStepSpheres, "jumps at an edge");
+        }
+
+        private uint LastStation() => world.StationPids.Max();
+
         // catches: a loop that waits for a station the player moved or lost, launches at other times because of it, is
         // timed to the place it is at now, or is drawn beside it there.
         [Theory]

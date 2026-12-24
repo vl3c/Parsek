@@ -54,7 +54,7 @@ When referencing prior item numbers from source comments or plans, consult the r
   - a station there on an orbit more than about 2.5% stretched (`station-off-the-turn`), a dock with a landing or an air pass before or after it (`touches-target`);
   - the second station at the other planet, and a station on a tilted or stretched orbit round the moon the flight starts at;
   - a flight that comes up from the ground to a station first and goes on to the other planet: the first station is not timed, because the docked stay that would wait for the window is not built (step 5.6).
-- Owed: flights of FFL-34 to FFL-37 and new ones of IR-16 and IR-18, whose docks moved.
+- Owed: flights of FFL-34 and FFL-35 and new ones of IR-16 and IR-18, whose docks moved.
 
 ---
 

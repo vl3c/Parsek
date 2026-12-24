@@ -103,6 +103,24 @@ namespace Parsek
             return null;
         }
 
+        // The flight begins with the stay at the station it leaves: that recording starts before the ship's own at
+        // lineStartUT, and turns with the moon and the station like everything there. Not a flight of its own, unless it
+        // came from another body.
+        private static bool StartsBesideItsStation(in LaunchPlanRequest request, string moon, double lineStartUT)
+        {
+            if (!(request.Bodies is IStationGeometrySource geometry)
+                || !TryReadStartStation(request, geometry, out StationLockResult start) || start.Meeting.BodyName != moon)
+                return false;
+            foreach (int m in request.MemberIndices)
+            {
+                Recording rec = m >= 0 && m < request.Committed.Count ? request.Committed[m] : null;
+                if (rec != null && (rec.OrbitSegments.Exists(s => s.startUT < lineStartUT && s.bodyName != moon)
+                        || rec.Points.Exists(p => p.ut < lineStartUT && p.bodyName != moon)))
+                    return false;
+            }
+            return true;
+        }
+
         private static LaunchStation ReadLaunchStation(IStationGeometrySource geometry, in StationLockResult start, string body)
         {
             StationLiveOrbit live = geometry.ReadStationOrbit(start.Candidate.StationPid, start.Candidate.StationGuid);
