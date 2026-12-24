@@ -34,13 +34,22 @@ namespace Parsek.Tests
                 p => p.CarrierRecordingId = "other",
                 p => p.DockBranchPointId = "bp2",
                 p => p.SectionIndex = 3,
-                p => p.RampStartUT = 999.0,
+                p => p.RampStartUT = 998.5,
+                p => p.RampStartUT = double.NaN,
                 p => p.MeetingUT = 1101.0,
                 p => p.HandOverEndUT = double.NaN,
                 p => p.DockUT = 1200.5,
                 p => p.SectionStartUT = 1099.0,
                 p => p.SectionEndUT = 1199.0,
             };
+            // The lead is 100 s: a jittered live lap is the same approach, both ways.
+            foreach (double shift in new[] { 0.5, -0.5, 1e-7 })
+            {
+                LoopStationApproachPlan b = EnginePlan();
+                b.RampStartUT += shift;
+                Assert.True(a.IsSameApproach(b) && b.IsSameApproach(a));
+            }
+
             LoopStationApproachPlan later = EnginePlan();
             later.DockUT = 1200.5;
             Assert.Equal("dock 1200 -> 1200.5", a.FirstDifference(later));
@@ -97,6 +106,35 @@ namespace Parsek.Tests
             Assert.True(after.StationLost);
             Assert.Equal(StationApproachStretch.HandOver, after.Stretch);
             Assert.DoesNotContain(ApproachLines(), l => l.Contains("stretch None->"));
+        }
+
+        // catches: a station lost this cycle trusted again because the rebuild read the station's
+        // lap a few hundredths of a second longer (the ramp start is the meeting less one live lap).
+        [UnityEntryFact]
+        public void Engine_RebuildWithAJitteredLead_KeepsTheLostStation()
+        {
+            var positioner = new FakeStationPositioner();
+            GhostPlaybackEngine engine = NewEngine(positioner, UnitSet(BiasedSchedule(), EnginePlan()));
+            var carrier = Traj("carrier", 1000.0, 1200.0);
+            var merged = Traj("merged", 1200.0, 1300.0);
+            var trajs = new List<IPlaybackTrajectory> { carrier, merged };
+
+            Drive(engine, 0, carrier, trajs, 1110.0);
+            GhostPlaybackEngine.StationApproachRuntime before = engine.StationApproachRuntimeForTesting["carrier"];
+            before.StationLost = true;
+            LoopStationApproachPlan jittered = EnginePlan();
+            jittered.RampStartUT += 0.03;
+            logLines.Clear();
+            engine.SetLoopUnits(UnitSet(BiasedSchedule(), jittered));
+            Assert.Contains(ApproachLines(), l => l.Contains("kept 1 station approach runtime(s)"));
+            Drive(engine, 0, carrier, trajs, 1120.0);
+            Assert.Same(before, engine.StationApproachRuntimeForTesting["carrier"]);
+            Assert.True(before.StationLost);
+
+            // The next launch trusts the station again, kept runtime or not.
+            before.LaunchUT -= PadPeriod;
+            Drive(engine, 0, carrier, trajs, 1121.0);
+            Assert.False(before.StationLost);
         }
 
         // catches: a rebuild that changes the approach (here the dock instant) carrying the old

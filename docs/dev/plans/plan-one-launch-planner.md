@@ -121,7 +121,7 @@ Each is a todo entry of that name in `docs/dev/todo-and-known-bugs.md`, which ho
 | `ROUTE-STATION-FLOWN-IN-THE-RECORDING-READS-MOVED` | the ceiling for a station the flight itself pushed; the owner's number is asked when it is built |
 | `ROUTE-COUNTDOWN-IGNORES-EARLY-LAUNCH` | the ladder half; goes with step 4 |
 | `LOOP-TIMED-FROM-REPLACED-ATTEMPT` | after a Re-Fly the loop still reads the replaced attempt |
-| `STATION-APPROACH-RUNTIME-DROPPED-BY-REBUILD` | a rebuild just before a looped dock forgets the approach |
+| ~~`STATION-APPROACH-RUNTIME-DROPPED-BY-REBUILD`~~ | done: a rebuild just before a looped dock keeps the approach |
 | `ROUTE-SPLIT-STAY-WINDOW-NEVER-CLOSED` | a docked stay split by an EVA cannot become a route |
 | `ROUTE-REDOCK-STATION-LEG-DRAWN`, `ROUTE-TRIM-REDOCK-STATION-LINE-CUT` | map lines of a ship that docks twice |
 | `REAIM-LANDING-CONTROLLED-CHILD-TURN`, `REAIM-LATER-PIECE-TURN`, `REAIM-LANDING-ARRIVAL-TURN` | the landing shapes that still jump at the target's edge |

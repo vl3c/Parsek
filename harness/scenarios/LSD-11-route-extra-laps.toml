@@ -187,6 +187,9 @@ forbidden = [
   # No stretch of the approach may start 100 m or more from where the last one drew the ship.
   # The dock line's maxSeamJump alone can miss it: a loop rebuild may restart that counter.
   "\\[StationApproach\\] stretch [^\\r\\n]* seamJump=[0-9]{3,}\\.",
+  # A rebuild keeps the approach while the live station's lap only jitters (todo
+  # STATION-APPROACH-RUNTIME-DROPPED-BY-REBUILD).
+  "unit set replaced: kept [0-9]+ station approach runtime\\(s\\) whose approach is unchanged, dropped [0-9]+ \\(rampStart ",
   "station approach plan: mode=TimingOnly station=2710513000 ",
   "setvesselorbit rejected",
   "routecommand rejected",

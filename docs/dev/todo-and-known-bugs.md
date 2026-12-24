@@ -240,9 +240,13 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## STATION-APPROACH-RUNTIME-DROPPED-BY-REBUILD: a loop rebuild 5 s before a looped dock drops the approach's memory although the approach reads the same [FILED 2026-12-22 from lane LSD-11 `2026-12-22_0045`; low; looped replays; OPEN]
+## ~~STATION-APPROACH-RUNTIME-DROPPED-BY-REBUILD~~: a loop rebuild 5 s before a looped dock drops the approach's memory although the approach reads the same [FILED 2026-12-22 from lane LSD-11 `2026-12-22_0045`, FIXED 2026-12-24 (1.0.6), LSD-11 re-flight owed; low; looped replays]
 
-When the rails warp ended, `unit set replaced: kept 0 station approach runtime(s) whose approach is unchanged, dropped 1`, and the approach started again with `stretch None->Final`; the plan lines before and after print the same values (two decimals). The flight before it kept the memory at the same rebuild. Seen effect: the dock line's `maxSeamJump=` restarts at 0; the ship's place did not move (3.26 m before the dock, 0.67 m at it). A station lost earlier in that cycle would also be trusted again. Next: the drop line now names the first value that differs (`LoopStationApproachPlan.FirstDifference`), so the next LSD-11 flight that drops it says which one; then fix that value or its tolerance.
+The plan lines before and after print the same values and still `dropped 1`: the ship's stretch started again, the dock line's `maxSeamJump=` restarted at 0, and a station lost earlier in that cycle would have been trusted again. The place the ship is drawn never moved.
+
+Cause: `rampStart`. The lead is cut at one lap of the LIVE station (LSD-11: 7916.2 less 1894.1 s), and when the warp ends the station beside the player loads and its physics moves that lap by thousandths to hundredths of a second (3 m of orbit height is 0.012 s), over the 1e-6 s the comparison allowed. Every other value comes from the recording, and the run's launch from the kept launches, to the bit.
+
+Fix: `LoopStationApproachPlan.SameLeadFraction`: two ramp starts within 1 percent of the lead are the same approach. It can move the ship by at most 0.89 percent of the launch's time error while the lead runs and by nothing at the meeting and the dock. A station that really moved has no plan and still drops, and another launch still starts afresh (`StationApproachRuntime.IsCycleOf`). Tests `RouteStationLadderCoastFixtureTests.RebuildBeforeTheDock_WithTheLiveStationsOrbitJittered_IsTheSameApproach` and `StationApproachPlanTests.Engine_RebuildWithAJitteredLead_KeepsTheLostStation`; LSD-11 now forbids a drop named `rampStart`.
 
 ---
 

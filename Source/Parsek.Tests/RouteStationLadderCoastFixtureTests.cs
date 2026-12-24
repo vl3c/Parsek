@@ -330,6 +330,54 @@ namespace Parsek.Tests
             Assert.Equal(dock, dockAfterLoad, 6);
         }
 
+        // catches: a rebuild seconds before the dock taking its own approach for another one (lane
+        // LSD-11 2026-12-22_0045, `dropped 1`). The lead is cut at one lap of the LIVE station, which
+        // physics jitters once the station is loaded, so the ramp start moves by hundredths of a
+        // second between two builds of the same run; everything else is recorded.
+        [Theory]
+        [InlineData(0.0, true)]
+        [InlineData(0.05, true)]
+        [InlineData(-3.0, true)]
+        [InlineData(200.0, true)]
+        [InlineData(5000.0, false)] // really moved: the station no longer passes the meeting point
+        public void RebuildBeforeTheDock_WithTheLiveStationsOrbitJittered_IsTheSameApproach(double higherMeters, bool same)
+        {
+            StationLadder.CirclingEnabledForTesting = null;
+            F.Loaded f = F.Load(Fixture, TreeId);
+            MoveStationB(f, -60.0);
+            Route route = PhasingRoute(f);
+            route.LoopAnchorUT = 13110.0;
+            GhostPlaybackLogic.LoopUnit unit = BuildUnit(f, route, 13110.0, out _);
+            LadderLaunch run = Launch(unit.RelaunchSchedule, 0);
+            RouteOrchestrator.ReconcileCursorClock(route, unit, run.LaunchUT + 10.0);
+            unit = BuildUnit(f, route, run.LaunchUT + 11.0, out _);
+
+            double now = 25757.92 - 5.0;
+            StationLiveOrbit o = f.Source.Live[StationBPid];
+            double n = 2.0 * Math.PI / 1894.12;
+            o.Elements.meanAnomalyAtEpoch += n * (now - o.Elements.epoch);
+            o.Elements.epoch = now;
+            o.Elements.semiMajorAxis += higherMeters;
+            f.Source.Live[StationBPid] = o;
+            GhostPlaybackLogic.LoopUnit again = BuildUnit(f, route, now, out _);
+
+            string difference = unit.StationApproach.FirstDifference(again.StationApproach);
+            if (!same)
+            {
+                Assert.Equal("no plan", difference);
+                return;
+            }
+            Assert.Null(difference);
+            // The runtime also asks for the same launch, to the bit.
+            Assert.Equal(run.LaunchUT, Launch(again.RelaunchSchedule, 0).LaunchUT);
+            Assert.True(again.StationApproach.IsSameApproach(unit.StationApproach));
+            Assert.Equal(higherMeters != 0.0, unit.StationApproach.RampStartUT != again.StationApproach.RampStartUT);
+            // The dock and everything beside the live station come from the recording alone.
+            Assert.Equal(unit.StationApproach.MeetingUT, again.StationApproach.MeetingUT);
+            Assert.Equal(unit.StationApproach.HandOverEndUT, again.StationApproach.HandOverEndUT);
+            Assert.Equal(unit.StationApproach.DockUT, again.StationApproach.DockUT);
+        }
+
         // catches: a stretch flown beside the live destination drawn over the ground it flew over
         // instead of where it was in space. The first LSD-11 flight jumped 1342 km there for the
         // 20 s hand-over: the launch is phased to the stations, so the planet has turned 196
