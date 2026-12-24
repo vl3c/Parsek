@@ -137,7 +137,7 @@ namespace Parsek
         }
 
         // The steps ahead at which every moon can be flown to, the longest run of steps without one, and what
-        // their ships burn on average. At a higher price than the first only the droughts of the one before are
+        // their ships burn on average. At the dearest price only the droughts of the one before are
         // asked again: a run without a launch for longer than MaxTourSilentSeconds.
         private void ReadTourShare(double[] reach, int price)
         {

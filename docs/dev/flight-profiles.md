@@ -1580,7 +1580,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | FFL-17-bop-ground-kerbin-orbit | operator | pad-runway-pair +inj forged-bop... | seam | Kerbin, Jool, Bop | warp, time-jump | - | LIVE-PROVEN 2026-12-24 |
 | FFL-18-gilly-orbit-duna-orbit | operator | pad-runway-pair +inj forged-gil... | seam | Eve, Gilly, Duna | warp, time-jump | - | LIVE-PROVEN 2026-12-24 |
 | FFL-2-forged-low-mun-stations-route | operator | pad-runway-pair +inj forged-mun... | seam | Mun | reload, save, warp | - | AUTHORED 2026-12-24, NEVER FLOWN; turned... |
-| FFL-25-kerbin-mun-minmus-and-home | operator | pad-runway-pair +inj forged-ker... | seam | Kerbin, Mun, Minmus | warp, time-jump | - | AUTHORED 2026-12-24, NEVER FLOWN. |
+| FFL-25-kerbin-mun-minmus-and-home | operator | pad-runway-pair +inj forged-ker... | seam | Kerbin, Mun, Minmus | warp, time-jump | - | NOT YET GREEN: 2026-12-24_1250 RED |
 | FFL-26-tylo-vall-laythe-landing | operator | pad-runway-pair +inj forged-tyl... | seam | Jool, Laythe, Vall, Tylo | warp, time-jump | - | AUTHORED 2026-12-24, NEVER FLOWN. |
 | FFL-3-kerbin-duna-burn-round-the-sun | operator | pad-runway-pair +inj forged-ker... | seam | Kerbin, Duna, Sun | warp, time-jump | - | LIVE-PROVEN 2026-12-24 |
 | FFL-4-opm-polta-priax | operator | gloops-airshow +inj forged-opm-... | seam | - | warp, time-jump | OuterPlanetsReplay | LIVE-PROVEN 2026-12-24 |
@@ -2057,7 +2057,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | LP-1-vall-tylo-three-launches-reload | operator | vall-tylo-recorded | seam | Jool, Vall, Tylo | reload, save, warp, time-jump | - | LIVE-PROVEN 2026-12-24 |
 | LP-10-kerbin-eve-gilly-three-launches | operator | eve-gilly-recorded | seam | Kerbin, Eve, Gilly | reload, save, warp, time-jump | - | LIVE-PROVEN 2026-12-24 |
 | LP-11-kerbin-eeloo-three-launches | operator | eeloo-orbit-recorded | seam | Kerbin, Eeloo | warp, time-jump | - | LIVE-PROVEN 2026-12-24 |
-| LP-13-tylo-bop-three-launches | operator | tylo-bop-recorded | seam | Jool, Tylo, Bop | warp, time-jump | - | AUTHORED 2026-12-24, NEVER FLOWN. |
+| LP-14-tylo-bop-three-launches | operator | tylo-bop-recorded | seam | Jool, Tylo, Bop | warp, time-jump | - | AUTHORED 2026-12-24, NEVER FLOWN. |
 | LP-2-laythe-tylo-warp-over-edges-ts | operator | laythe-tylo-recorded | seam | Jool, Laythe, Tylo | reload, save, warp, time-jump, scene-change | - | LIVE-PROVEN 2026-12-24 |
 | LP-3-laythe-vall-ten-years-on | operator | vall-transfer-recorded | seam | Jool, Laythe, Vall | warp, time-jump | - | LIVE-PROVEN 2026-12-24 |
 | LP-4-kerbin-jool-tylo-three-launches | operator | jool-tylo-recorded | seam | Kerbin, Jool, Tylo | warp, time-jump | - | AUTHORED 2026-12-24, NEVER FLOWN. |
