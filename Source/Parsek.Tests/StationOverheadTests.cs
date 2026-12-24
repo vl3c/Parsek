@@ -346,7 +346,7 @@ namespace Parsek.Tests
                         // The flight ghost's own turn, on an orbit section and past one, and the Space Center's.
                         Assert.Equal(-offset, ParsekFlightGhostPositioner.ResolveCheckpointOrbitTurnSeconds(back, "Kerbin").Seconds, 6);
                         Assert.Equal(-offset, GhostPlaybackLogic.ResolveTailPlanetTurnSeconds(
-                            rec, seg, true, seg.endUT, seg.endUT + offset, 0.0, back.TurnsWithGround), 6);
+                            rec, seg, true, seg.endUT, seg.endUT + offset, 0.0, back.PathTurn), 6);
                         double kscTurn = double.NaN;
                         ParsekKSC.ResolveKscTailTurn(rec, seg, seg.endUT,
                             (string n, BodyFixedTurn shift, out GhostPlaybackLogic.TailPlanetTurn t) =>
@@ -354,7 +354,7 @@ namespace Parsek.Tests
                                 kscTurn = shift.Seconds;
                                 t = default;
                                 return false;
-                            }, -offset, 0.0, back.TurnsWithGround);
+                            }, -offset, 0.0, back.PathTurn);
                         Assert.Equal(-offset, kscTurn, 6);
                         orbits++;
                         if (seg.endUT <= meetUT + 1.0 && seg.endUT > last.endUT)

@@ -60,10 +60,10 @@ namespace Parsek
             // Only the difference playbackUT - currentUT is read: the drawn UT minus the live UT.
             return ResolveTailPlanetTurnSeconds(
                 traj, segment, isReplay: true, playbackUT: -replayOffsetSeconds, currentUT: 0.0,
-                bodyFixedShiftSeconds: MapBodyFixedShiftSeconds(
+                bodyFixedShiftSeconds: turnBack.TurnsWithGround ? turnBack.KnobShiftSeconds : MapBodyFixedShiftSeconds(
                     // The body it ends on the ground of never takes a launch turn: the shift is all of it.
                     turnBack, ResolveTailTurnBody(traj, segment) ?? segment.bodyName).Seconds,
-                turnsWithGround: turnBack.TurnsWithGround);
+                pathTurn: turnBack.PathTurn);
         }
 
         /// <summary>

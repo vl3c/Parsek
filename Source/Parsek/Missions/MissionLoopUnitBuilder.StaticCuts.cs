@@ -100,7 +100,7 @@ namespace Parsek
                 if (schedule.CarriesStayCuts)
                     return null;
                 return MissionRelaunchSchedule.StayCuts.Refuse(
-                    cuts, leadCuts, schedule.IsStationLadder, schedule.LastTimedEventUT, spanStartUT, spanEndUT)
+                    cuts, leadCuts, schedule.RefusesStayCuts, schedule.LastTimedEventUT, spanStartUT, spanEndUT)
                     ?? StayCutRefusalScheduled;
             }
             if (reaimed)

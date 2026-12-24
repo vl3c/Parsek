@@ -1,0 +1,204 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using TwoBodyOrbit = Parsek.BallisticExtrapolator.TwoBodyOrbit;
+
+namespace Parsek
+{
+    /// <summary>Reads where a body is on its own orbit. Apart from <see cref="IBodyInfo"/> so that a
+    /// test's bodies need not know it: without it no flight is turned to a moon.</summary>
+    internal interface IMoonOrbitSource
+    {
+        /// <summary>The body's orbit about its parent, KSP-native elements; not found for the star
+        /// and for an unknown body.</summary>
+        StationLiveOrbit ReadBodyOrbit(string bodyName);
+    }
+
+    // The launches of a flight between a planet and one of its moons, flown whole and turned about the
+    // planet's axis to where the moon is now (rules file section 6, plan-route-catch-up-hop.md section 10).
+    //
+    // From or to the planet's ground the path turns with the planet, as a flight to a station that passes
+    // overhead does (StationOverhead). It fits whenever the moon stands over the launch site as recorded:
+    // a launch d later turns the path by the angle the planet turns in d, and the moon is on that path
+    // when it has gone round by the same angle, whole turns aside. Kerbin and the Mun: every 25,504 s,
+    // each time 66 degrees further on. A flight that touches nothing of the planet has only the moon to
+    // fit: the path turns by the angle the moon has gone round, whenever it leaves.
+    //
+    // Every ground keeps its places: the planet's because the path turns with it, the moon's because
+    // a moon that always shows the planet the same side turns by the same angle as the path.
+    //
+    // Only a moon on a round orbit over the equator is on the turned path every time. On any other the
+    // path misses it, so each launch is asked how far off the moon is whenever the flight is near it;
+    // a moon that is mostly out of reach declines. Nothing here names a body or knows a route. Pure.
+    internal sealed class MoonTurn : ITurnedLaunchGrid
+    {
+        /// <summary>How far from its place on the turned path the moon may be, as a share of the reach
+        /// of its gravity. The path steps by that much where the moon's gravity begins.</summary>
+        internal const double MissShareOfReach = 0.2;
+
+        /// <summary>The smallest share of launches the moon must be in place on: a moon off the
+        /// planet's equator is so twice a lap at best.</summary>
+        internal const double MinUsableShare = 0.25;
+
+        // Two periods this close are one (GhostPlaybackLogic.IsStandingMoon reads the same).
+        private const double SamePeriod = GhostPlaybackLogic.StandingMoonPeriodTolerance;
+
+        private const int ShareSamples = 90;
+
+        // How finely a launch is picked when any time is one: steps to a lap of the moon.
+        private const int AnyTimeSteps = 360;
+        private const double TwoPi = 2.0 * Math.PI;
+
+        private readonly TwoBodyOrbit moon;
+        private readonly double turnRate;
+        private readonly double moonSpeed;
+        private readonly double[] crossingUTs;
+
+        public double PeriodSeconds { get; private set; }
+
+        public double BiasSeconds => 0.0;
+
+        /// <summary>How far from its place on the turned path the moon may be.</summary>
+        public double MissLimitMeters { get; private set; }
+
+        /// <summary>The largest leftover a launch within <see cref="MissLimitMeters"/> has.</summary>
+        public double ToleranceSeconds => MissLimitMeters / moonSpeed;
+
+        /// <summary>The share of all launches the moon is in place on (0 to 1).</summary>
+        public double UsableShare { get; private set; }
+
+        /// <summary>Any time is a launch time: the flight touches nothing of the planet, or the moon
+        /// stands still over its ground.</summary>
+        public bool AnyTime { get; private set; }
+
+        public LoopPathTurn PathTurn { get; private set; }
+
+        private MoonTurn(in TwoBodyOrbit moon, double turnRate, double moonSpeed, double[] crossingUTs)
+        {
+            this.moon = moon;
+            this.turnRate = turnRate;
+            this.moonSpeed = moonSpeed;
+            this.crossingUTs = crossingUTs;
+        }
+
+        /// <summary>
+        /// The launches of the flight <paramref name="trip"/> between <paramref name="planet"/> and the
+        /// moon on <paramref name="moonOrbit"/>, or null with <paramref name="reason"/>.
+        /// <paramref name="moonSpinSeconds"/> is the moon's own day and
+        /// <paramref name="moonReachMeters"/> the reach of its gravity. Pure.
+        /// </summary>
+        internal static MoonTurn TryBuild(
+            in MoonTrip trip, in StationLiveOrbit moonOrbit, in TrajectoryMath.BoundaryFrame.BodyRotation planet,
+            double moonSpinSeconds, double moonReachMeters, out string reason)
+        {
+            if (!moonOrbit.Found || !string.Equals(moonOrbit.Elements.bodyName, planet.BodyName, StringComparison.Ordinal))
+                return Refuse("the moon's orbit is not known", out reason);
+            if (!planet.Rotates || !Finite(planet.RotationPeriod) || planet.RotationPeriod == 0.0)
+                return Refuse("the planet does not turn", out reason);
+            double[] crossings = trip.CrossingUTs;
+            if (crossings == null || crossings.Length == 0 || Array.Exists(crossings, ut => !Finite(ut))
+                || !(moonReachMeters > 0.0) || !Finite(moonReachMeters))
+                return Refuse("the flight's way to the moon is not known", out reason);
+            if (!(moonOrbit.Elements.eccentricity < 1.0)
+                || !TwoBodyOrbit.TryCreateFromSegmentStoredFrame(moonOrbit.Elements, moonOrbit.BodyGravParameter, out TwoBodyOrbit moon)
+                || !(moon.Period > 0.0))
+                return Refuse("the moon's orbit does not propagate", out reason);
+
+            moon.GetStateAtUT(crossings[0], out Vector3d position, out Vector3d velocity);
+            double direction = Math.Sign(position.x * velocity.y - position.y * velocity.x);
+            double moonRate = TwoPi / moon.Period * direction;
+            double planetRate = TwoPi / planet.RotationPeriod, moonSpinRate = TwoPi / moonSpinSeconds;
+            bool sameSide = Math.Abs(moonSpinRate - moonRate) <= SamePeriod * Math.Abs(moonRate);
+            if (!sameSide && (trip.TouchesMoon || !Finite(moonSpinRate)))
+                return Refuse("the moon does not always show the planet the same side", out reason);
+
+            double turnRate = trip.TouchesPlanet ? planetRate : moonRate;
+            double rate = moonRate - turnRate;
+            bool anyTime = Math.Abs(rate) <= SamePeriod * Math.Abs(turnRate);
+            var shares = new Dictionary<string, double>(StringComparer.Ordinal);
+            if (!trip.TouchesPlanet)
+                shares[trip.PlanetName] = turnRate / planetRate;
+            if (!sameSide)
+                shares[trip.MoonName] = turnRate / moonSpinRate;
+            var turn = new MoonTurn(moon, turnRate, TwoPi * moonOrbit.Elements.semiMajorAxis / moon.Period, crossings)
+            {
+                AnyTime = anyTime,
+                PathTurn = shares.Count > 0 ? new LoopPathTurn(shares) : LoopPathTurn.WithGround,
+                PeriodSeconds = anyTime ? moon.Period / AnyTimeSteps : TwoPi / Math.Abs(rate),
+                MissLimitMeters = MissShareOfReach * moonReachMeters,
+            };
+            turn.UsableShare = turn.ReadUsableShare();
+            if (!(turn.UsableShare >= MinUsableShare))
+                return Refuse($"the moon's orbit is too tilted or stretched to turn the flight [{turn}]", out reason);
+            reason = null;
+            return turn;
+        }
+
+        private static MoonTurn Refuse(string why, out string reason)
+        {
+            reason = why;
+            return null;
+        }
+
+        /// <summary>
+        /// Where the moon is on a flight launched <paramref name="offsetSeconds"/> after the recorded
+        /// one, at the worst of the recorded instants near it. The leftover is the distance at the
+        /// moon's own speed: it has no sign, the flight cannot wait for it.
+        /// </summary>
+        public bool TryReadPass(double offsetSeconds, out double leftoverSeconds, out double missMeters)
+        {
+            leftoverSeconds = double.NaN;
+            missMeters = double.NaN;
+            if (!Finite(offsetSeconds))
+                return false;
+            double angle = TurnRadians(offsetSeconds) % TwoPi;
+            double c = Math.Cos(angle), s = Math.Sin(angle);
+            double worst = 0.0;
+            for (int i = 0; i < crossingUTs.Length; i++)
+            {
+                moon.GetStateAtUT(crossingUTs[i], out Vector3d r, out _);
+                moon.GetStateAtUT(crossingUTs[i] + offsetSeconds, out Vector3d now, out _);
+                double dx = c * r.x - s * r.y - now.x, dy = s * r.x + c * r.y - now.y, dz = r.z - now.z;
+                worst = Math.Max(worst, Math.Sqrt(dx * dx + dy * dy + dz * dz));
+            }
+            if (!Finite(worst))
+                return false;
+            missMeters = worst;
+            leftoverSeconds = worst / moonSpeed;
+            return true;
+        }
+
+        public double LeftoverOrNaN(double offsetSeconds)
+            => TryReadPass(offsetSeconds, out double leftover, out double miss) && miss <= MissLimitMeters
+                ? leftover : double.NaN;
+
+        /// <summary>The angle (radians, about the planet's axis) a flight launched
+        /// <paramref name="offsetSeconds"/> after the recorded one is turned by. Pure.</summary>
+        internal double TurnRadians(double offsetSeconds) => turnRate * offsetSeconds;
+
+        // Read at even turns, one whole turn of the path in all.
+        private double ReadUsableShare()
+        {
+            int good = 0;
+            for (int i = 0; i < ShareSamples; i++)
+                if (!double.IsNaN(LeftoverOrNaN(i * PeriodSeconds)))
+                    good++;
+            return good / (double)ShareSamples;
+        }
+
+        /// <summary>The mean wait between two launches.</summary>
+        internal double MeanGapSeconds => PeriodSeconds / UsableShare;
+
+        private static bool Finite(double v) => !double.IsNaN(v) && !double.IsInfinity(v);
+
+        public override string ToString()
+        {
+            var ic = CultureInfo.InvariantCulture;
+            return "every=" + PeriodSeconds.ToString("F2", ic) + "s turn="
+                + (TurnRadians(PeriodSeconds) * 180.0 / Math.PI % 360.0).ToString("F2", ic) + "deg missLimit="
+                + MissLimitMeters.ToString("F0", ic) + "m usable=" + UsableShare.ToString("F3", ic)
+                + (AnyTime ? " anyTime" : "")
+                + " drawn=" + PathTurn;
+        }
+    }
+}

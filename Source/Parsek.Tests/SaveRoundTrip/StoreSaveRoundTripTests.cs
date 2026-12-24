@@ -125,7 +125,7 @@ namespace Parsek.Tests.SaveRoundTrip
                         .NotPersisted("supply route docked wait and way back, set only on a route-owned Mission that is never stored",
                             "RouteGoesBack", "RouteLadderStay", "RouteNextStation")
                         .NotPersisted("supply route station ladder base, copied from the route by BuildMission on a route-owned Mission that is never stored",
-                            "RouteLadderBase", "RouteLadderNext", "RouteLadderNextSet", "RouteLadderBaseDeferred",
+                            "RouteCarriesLaunchChain", "RouteLadderBase", "RouteLadderNext", "RouteLadderNextSet", "RouteLadderBaseDeferred",
                             "RouteLadderBuildUT")
                         .NotPersisted("supply route launched from the ground, set by BuildMission on a route-owned Mission that is never stored",
                             "RouteLaunchesFromGround"),

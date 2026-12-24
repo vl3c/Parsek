@@ -645,6 +645,17 @@ namespace Parsek
                     }
                 }
 
+                // 7d-ii. A flight between a planet and its own moon is launched, and flown turned, whenever
+                //      the two stand to each other as recorded: far more often than the windows above.
+                if (TryApplyMoonTurn(
+                        mission, tree, extraction, stationLock, memberWindowByIndex, committed, memberIndices,
+                        dockedCuts, leadCuts, spanStartUT, spanEndUT, referenceUT, bodyInfo, cadence,
+                        ref relaunchSchedule, ref phaseAnchorUT, ref effectiveCadence, ref effectiveOverlapCadence))
+                {
+                    phaseLocked = true;
+                    scheduleRejectedForOverlap = false;
+                }
+
                 // 7e. Re-aim (cross-parent interplanetary): the faithful path reports cross-parent
                 //      targets UnsupportedCrossParent (their faithful celestial geometry recurs on the
                 //      order of ~1000 Kerbin years - useless for logistics), so phaseLocked stays
@@ -3585,10 +3596,10 @@ namespace Parsek
                             StationLockFocus routeFocus = StationPhaseLock.RouteFocusFor(m);
                             if (routeFocus.IsSet)
                                 sb.Append("RD:").Append(routeFocus.StationPid.ToString(ic)).Append('@');
-                            // A two-station route's ladder chain base (lock plan 4.6 item 5): the
+                            // A route's launch chain base (lock plan 4.6 item 5): the
                             // unit rebuilds when the base is set, cleared or deferred, and every
                             // 4096 cycles, re-based near now.
-                            if (routeFocus.IsSet && (m.RouteLaunchesFromGround || StationOriginLock.HasOriginStation(m)))
+                            if (m.RouteCarriesLaunchChain)
                                 sb.Append("LB:").Append(LadderBaseSignatureToken(m)).Append('@');
                             // A round trip's return dock: a route that starts or stops coming
                             // back to its start station rebuilds.

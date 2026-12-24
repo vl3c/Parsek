@@ -243,7 +243,7 @@ namespace Parsek.Logistics
         {
             MissionRelaunchSchedule schedule = unit.RelaunchSchedule;
             string refusal = MissionRelaunchSchedule.StayCuts.Refuse(
-                route.StayLoopCuts, plan.LeadCuts, schedule.IsStationLadder, schedule.LastTimedEventUT,
+                route.StayLoopCuts, plan.LeadCuts, schedule.RefusesStayCuts, schedule.LastTimedEventUT,
                 unit.SpanStartUT, unit.SpanEndUT);
             if (!string.Equals(state.ProbeKey, key, StringComparison.Ordinal))
             {

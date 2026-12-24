@@ -112,6 +112,8 @@ namespace Parsek
         // seeds the schedule's commitment when no build of this session published one (after a
         // load). RouteLadderBaseDeferred: the route's cursors need a base that cannot be derived
         // yet (no usable UT), so the build keeps the unit off the ladder until it can.
+        // RouteCarriesLaunchChain: these fields are filled in; false on every player's mission.
+        public bool RouteCarriesLaunchChain;
         public StationLadderBase RouteLadderBase;
         public StationCommittedLaunch RouteLadderNext;
         public bool RouteLadderNextSet;

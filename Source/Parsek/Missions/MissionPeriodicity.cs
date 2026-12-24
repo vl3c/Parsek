@@ -3444,7 +3444,7 @@ namespace Parsek
         internal double FirstLaunchUT { get; private set; }
 
         /// <summary>True when the schedule carries a locked station (step 3).</summary>
-        internal bool IsStationLocked => stationLock != null || ladder != null;
+        internal bool IsStationLocked => stationLock != null || (ladder != null && ladder.DestinationPid != 0u);
 
         /// <summary>True when the locked station is the schedule's only constraint and its
         /// anchor (<see cref="MissionPeriodicity.TryBuildLoneStationSchedule"/>): every launch
@@ -4171,7 +4171,7 @@ namespace Parsek
             // A station ladder has an entry only for a launch that changes a wait.
             if (ladder != null)
                 return TryGetLadderLaunch(cycleIndex, out _)
-                    && ladderTimings.TryGetValue(cycleIndex, out entry);
+                    && (ladderTimings.TryGetValue(cycleIndex, out entry) || TryGetStayCutTiming(cycleIndex, out entry));
             // timings is index-aligned with launches BY CONSTRUCTION: ResolveLaunch is the only
             // appender of timings and every true return is immediately followed by the caller's
             // launches.Add (ctor L_0 + ExtendOnce). The long-vs-Count comparison also makes the

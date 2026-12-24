@@ -1925,6 +1925,10 @@ namespace Parsek.Logistics
                 CopyLadderChain(route, mission, currentUT);
                 mission.RouteLaunchesFromGround = true;
             }
+            // A route that ends on the ground may be one to a moon (MoonTurn), whose chain is the
+            // same; on any other route nothing reads it.
+            else if (!originStation && !destination.Found)
+                CopyLadderChain(route, mission, currentUT);
 
             // The docked time the loop leaves out. Handed over only while the route runs the cut
             // run: an unswitched route keeps its recorded timing until RouteStaySwitch moves it.
@@ -1988,6 +1992,7 @@ namespace Parsek.Logistics
                     RouteLadderChain.Format(route.LadderBaseCycle, route.LadderBaseRung, route.LadderBaseLaps, route.LadderBaseUT) +
                     $" is later than ut={currentUT.ToString("R", ic)}; dropped, the build derives one from the cursors",
                     30.0);
+            mission.RouteCarriesLaunchChain = true;
             mission.RouteLadderBase = b;
             mission.RouteLadderBaseDeferred = source == RouteLadderChain.BaseSource.Deferred;
             mission.RouteLadderBuildUT = RouteLadderChain.IsUsableUT(currentUT) ? currentUT : double.NaN;

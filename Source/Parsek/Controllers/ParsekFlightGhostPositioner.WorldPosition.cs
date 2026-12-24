@@ -316,13 +316,15 @@ namespace Parsek
         private GhostPlaybackState GroundTurnedQueryState(int index)
         {
             GhostPlaybackLogic.LoopUnitSet units = host?.cachedLoopUnits;
-            if (units == null || units.OwnerByIndex.Count == 0 || Planetarium.fetch == null
-                || !GhostPlaybackLogic.UnitTurnsWithGround(index, null, units))
+            if (units == null || units.OwnerByIndex.Count == 0 || Planetarium.fetch == null)
+                return null;
+            LoopPathTurn pathTurn = GhostPlaybackLogic.UnitPathTurn(index, null, units);
+            if (pathTurn == null)
                 return null;
             if (groundTurnedQueryState == null)
                 groundTurnedQueryState = new GhostPlaybackState { loopCycleIndex = 0 };
             GhostPlaybackLogic.StampLoopTurnBack(
-                groundTurnedQueryState, LoopTurnBackBodies.GroundTurned, Planetarium.GetUniversalTime());
+                groundTurnedQueryState, pathTurn.StatelessBodies, Planetarium.GetUniversalTime());
             groundTurnedQueryState.playbackIndex = 0;
             return groundTurnedQueryState;
         }
