@@ -8,9 +8,8 @@ using Xunit;
 namespace Parsek.Tests
 {
     /// <summary>
-    /// Looped flights to another planet from the ground of a planet with a long day (<see cref="GroundLaunch"/>, todo
-    /// LOOP-LAUNCH-FROM-A-SLOW-PLANET): the choice of the launch hour, and the made-up flight from Moho through the real
-    /// unit builder. What the player sees of it is in the loop rule matrix.
+    /// Looped flights to another planet from the ground of a planet (<see cref="GroundLaunch"/>): the choice of the launch
+    /// hour where the day is long, and made-up flights through the real unit builder. What the player sees of it is in the loop rule matrix.
     /// </summary>
     [Collection("Sequential")]
     public class GroundLaunchTests : IDisposable
@@ -40,7 +39,7 @@ namespace Parsek.Tests
         }
 
         private static MoonWindowTurn Settle(double offBest, Func<double, MoonTurnAnswer> at, double day = Day)
-            => new GroundLaunch("Moho", day).Settle(Whole, offBest, ut => at(ut - Whole));
+            => new GroundLaunch("Moho", day, true).Settle(Whole, offBest, ut => at(ut - Whole));
 
         // catches: ground that turns backwards taken for ground that turns forwards.
         [Theory]
@@ -49,7 +48,7 @@ namespace Parsek.Tests
         [InlineData(-Day, 0.25, -90.0)]
         [InlineData(Day, 7.1, 36.0)]
         public void TheGround_TurnsOnceADay(double day, double days, double degrees)
-            => Assert.Equal(degrees, new GroundLaunch("Moho", day).TurnDegrees(days * Day), 6);
+            => Assert.Equal(degrees, new GroundLaunch("Moho", day, true).TurnDegrees(days * Day), 6);
 
         // catches: the launch that is merely the first to solve, a launch further from its best day than the cadence
         // keeps room for, and a turn that is not the one of the time flown.
@@ -67,10 +66,10 @@ namespace Parsek.Tests
                     s => new MoonTurnAnswer { BendMetersPerSecond = 500.0 + Math.Abs(s - best - cheapestDays * Day) }, day);
                 Assert.Null(t.Decline);
                 Assert.Equal(best + cheapestDays * Day, t.ShiftSeconds, 3);
-                Assert.Equal(new GroundLaunch("Moho", day).TurnDegrees(t.ShiftSeconds), t.TurnDegrees, 9);
+                Assert.Equal(new GroundLaunch("Moho", day, true).TurnDegrees(t.ShiftSeconds), t.TurnDegrees, 9);
                 t = Settle(offBestDays * Day, s => new MoonTurnAnswer { BendMetersPerSecond = -s }, day);
                 Assert.Equal(best + Limit, t.ShiftSeconds, 3);
-                Assert.Equal(2.0 * Limit, new GroundLaunch("Moho", day).SpreadSeconds, 3);
+                Assert.Equal(2.0 * Limit, new GroundLaunch("Moho", day, true).SpreadSeconds, 3);
             }
         }
 
@@ -151,15 +150,56 @@ namespace Parsek.Tests
             }
         }
 
-        // catches: a flight from a planet whose day is short enough taken off its wait.
+        // catches: a start from the ground left on whole days with its wait at the edge, a launch hour that is not the one
+        // its ground points the climb right at, one more than half a day from the best, and a corner at the edge taken for
+        // unavoidable where the day is short.
         [Theory]
-        [InlineData("eeloo-ground-kerbin-orbit")]
-        [InlineData("duna-ground-kerbin-landing")]
-        public void AShortDay_IsStillWaitedFor(string name)
+        [InlineData("kerbin-duna-orbit", 1.0)]
+        [InlineData("eeloo-ground-kerbin-orbit", 1.0)]
+        [InlineData("eeloo-ground-kerbin-orbit", -1.0)]
+        [InlineData("duna-ground-kerbin-landing", 1.0)]
+        [InlineData("kerbin-duna-burn-round-the-sun", 1.0)] // aimed from its burn round the Sun
+        public void AShortDay_GivesTheHourThatPointsTheClimbRight(string name, double way)
         {
-            LoopFlight f = ForgedFlights.Play(world, name, false);
-            Assert.Null(f.Unit.ReaimSchedule.Value.MoonLaunch);
-            Assert.DoesNotContain(lines, l => l.Contains("ground launch"));
+            LoopWorldBody[] table = LoopWorld.StockTable();
+            string from = name.StartsWith("kerbin") ? "Kerbin" : name.StartsWith("eeloo") ? "Eeloo" : "Duna";
+            table.Single(b => b.Name == from).RotationPeriod *= way;
+            using (LoopWorld turned = LoopWorld.From(table))
+            {
+                LoopFlight f = ForgedFlights.Play(turned, name, false);
+                GhostPlaybackLogic.LoopUnit u = f.Unit;
+                ReaimMissionPlan plan = u.ReaimPlan.Value;
+                MoonLaunchTiming timing = u.MoonLaunch;
+                Assert.False(timing.Ground.LongDay);
+                Assert.False(timing.ExitIsFixed);
+                Assert.True(plan.MoonTurnEligible);
+                Assert.Equal((false, OrbitDepartureTurn.ReasonLaunchTimeTurns), (plan.DepartureTurnEligible, plan.DepartureTurnDecline));
+                double day = Math.Abs(timing.Ground.DaySeconds);
+                // Laps left out on the way move the departure against the launch, which stands on the ground.
+                double leaves = GhostPlaybackLogic.CompressSpanUT(plan.RecordedDepartureUT, LaunchTable.Cuts(u, 0).ToList());
+                for (long k = 0; k < 6; k++)
+                {
+                    MoonWindowTurn t = timing.Turns.For(k);
+                    double departs = u.ReaimSchedule.Value.DepartureUTForWindow(k);
+                    Assert.True(t.Decline == null, "launch " + k + ": " + t.Decline + " " + t.Detail);
+                    Assert.InRange(Math.Abs(OrbitArrivalTurn.Wrap180(
+                        timing.Ground.TurnDegrees(departs - leaves) - t.TurnDegrees)), 0.0, 1e-3);
+                    Assert.InRange(Math.Abs(timing.OffBestSeconds(k)), 0.0, 0.5 * day + 0.02 * day);
+                }
+            }
+        }
+
+        // catches: a launch timed twice, by its hour and by a wait before the edge, and a stage still falling when the
+        // mission ends drawn beside a planet that no longer waits for it.
+        [Theory]
+        [InlineData("moho2-landing-stock", OrbitDepartureTurn.ReasonFallPastSpan)]
+        [InlineData("eve-orbit-recorded", OrbitDepartureTurn.ReasonLaunchMoon)]
+        public void AStartThatCannotTurnWithItsHour_KeepsWholeDays_AndSaysWhy(string fixture, string reason)
+        {
+            LoopFlight f = LoopFlight.Fixture(world, fixture).Loop();
+            Assert.Null(f.Unit.MoonLaunch);
+            Assert.False(f.Unit.ReaimPlan.Value.MoonTurnEligible);
+            Assert.Contains(lines, l => l.Contains("ground launch Kerbin->") && l.Contains("keeps whole days: reason=" + reason));
         }
 
         // catches: a cached window that outlives a change of the planet's day.
@@ -168,17 +208,18 @@ namespace Parsek.Tests
         {
             LoopFlight f = ForgedFlights.Play(world, "moho-ground-kerbin-orbit", false);
             ReaimWindowPlanner.ReaimWindowSchedule s = f.Unit.ReaimSchedule.Value;
-            ulong Digest(string planet, double day)
+            ulong Digest(string planet, double day, bool longDay = true)
             {
                 MoonLaunchTiming t = f.Unit.ReaimSchedule.Value.MoonLaunch;
                 s.MoonLaunch = new MoonLaunchTiming(null, t.Orbits, t.CadenceSeconds, t.FirstWindowBestMinusFlownSeconds,
-                    ground: new GroundLaunch(planet, day));
+                    ground: new GroundLaunch(planet, day, longDay));
                 return f.Committed.Select(r => ReaimMemberKey.Compute("m", r.OrbitSegments, f.Unit.ReaimPlan.Value, s))
                     .First(key => key.Eligible).Digest;
             }
             Assert.Equal(Digest("Moho", Day), Digest("Moho", Day));
             Assert.NotEqual(Digest("Moho", Day), Digest("Moho", -Day));
             Assert.NotEqual(Digest("Moho", Day), Digest("Eve", Day));
+            Assert.NotEqual(Digest("Moho", Day), Digest("Moho", Day, false));
         }
     }
 }

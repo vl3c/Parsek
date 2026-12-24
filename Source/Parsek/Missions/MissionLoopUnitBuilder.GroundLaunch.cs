@@ -5,26 +5,26 @@ using Parsek.Reaim;
 
 namespace Parsek
 {
-    // The builder half of a looped flight to another planet that starts on the ground of one with a long day
-    // (GroundLaunch, todo LOOP-LAUNCH-FROM-A-SLOW-PLANET). Its windows run on the clock of a moon launch
+    // The builder half of a looped flight to another planet that starts on the ground of one
+    // (GroundLaunch, todo REAIM-SOI-EDGE-DEPARTURE-JUMP). Its windows run on the clock of a moon launch
     // (MoonLaunchTiming), with that ground in the place of the moon.
     internal static partial class MissionLoopUnitBuilder
     {
         /// <summary>
         /// The schedule of a flight whose launches are timed to the ground they start on, or null (and nothing
-        /// changed) for every flight that does not start on ground, whose planet's day is short enough to wait for, or
-        /// whose launch cannot turn. <paramref name="cuts"/> are the laps the unit leaves out. Pure apart from the log.
+        /// changed) for every flight that does not start on ground or whose launch cannot turn: such a one launches on
+        /// whole days of its planet. <paramref name="cuts"/> are the laps the unit leaves out. Pure apart from the log.
         /// </summary>
         private static ReaimWindowPlanner.ReaimWindowSchedule? ResolveGroundLaunch(
             in LaunchPlanRequest request, ReaimMissionPlan plan, int transferMemberIndex,
             ReaimWindowPlanner.ReaimWindowSchedule even, IReadOnlyList<GhostPlaybackLogic.LoopCut> cuts, bool roomToWaitAtTarget)
         {
-            if (request.Settings.FollowsEarlierRules || plan.KeptLeg != null)
+            if (request.Settings.FollowsEarlierRules || GroundLaunch.OffForTesting)
                 return null;
-            string waits = DecideDepartureTurn(
+            DecideDepartureTurn(
                 request, request.Extraction, plan, transferMemberIndex, even,
-                out OrbitDepartureTurn.EligibilityInputs inputs, out _).DepartureTurnDecline;
-            if (waits != OrbitDepartureTurn.ReasonLaunchDay || inputs.LaunchOrbitOnly || !(Math.Abs(inputs.LaunchDaySeconds) > 0.0))
+                out OrbitDepartureTurn.EligibilityInputs inputs, out _);
+            if (inputs.LaunchOrbitOnly || !(Math.Abs(inputs.LaunchDaySeconds) > 0.0))
                 return null;
             inputs.LaunchTimeTurns = true;
             string decline = OrbitDepartureTurn.DecideEligibility(inputs, out string detail);
@@ -41,7 +41,7 @@ namespace Parsek
                     request.SpanStartUT, request.SpanEndUT, request.ReferenceUT, moonExitUT: request.SpanStartUT,
                     launchNotBeforeUT: request.ReferenceUT,
                     waitAtTargetSeconds: LongestWaitAtTarget(request, plan.TargetBody, roomToWaitAtTarget),
-                    ground: new GroundLaunch(plan.LaunchBody, inputs.LaunchDaySeconds));
+                    ground: new GroundLaunch(plan.LaunchBody, inputs.LaunchDaySeconds, OrbitDepartureTurn.IsLongDay(inputs)));
                 if (!sched.Valid)
                     decline = MoonLaunchPlanner.DeclineSchedule + sched.Reason;
                 else
@@ -76,6 +76,9 @@ namespace Parsek
                 detail = plan.LaunchPieces.DeclinedPieceId;
             }
             plan.MoonTurnEligible = decline == null;
+            // The one or the other turns the launch side: these launches wait for nothing before the exit.
+            plan.DepartureTurnEligible = false;
+            plan.DepartureTurnDecline = OrbitDepartureTurn.ReasonLaunchTimeTurns;
             if (decline != null && !SuppressLogging)
                 ParsekLog.Info("Reaim", $"MissionLoopUnit: mission='{request.Mission.Name}' ground launch turn not eligible reason={decline}"
                     + (detail != null ? $" at={detail}" : string.Empty)

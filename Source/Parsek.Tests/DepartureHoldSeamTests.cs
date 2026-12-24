@@ -29,10 +29,15 @@ namespace Parsek.Tests
             Reset();
         }
 
-        public void Dispose() => Reset();
+        public void Dispose()
+        {
+            Reset();
+            GroundLaunch.OffForTesting = false;
+        }
 
         private static void Reset()
         {
+            GroundLaunch.OffForTesting = true; // the wait before the edge, which a start whose hour cannot turn it keeps
             OrbitDepartureTurn.SwitchOffForTesting = false;
             ReaimPlaybackResolver.FoldPolicyForTesting = null;
             ReaimPlaybackResolver.Shared.ResetForTesting();
@@ -127,9 +132,11 @@ namespace Parsek.Tests
             }
         }
 
-        private Loop Load(StockReaimBodies stock, string fixture, double anchor, bool turn)
+        // hour: as the game flies it, the launch hour in the place of the wait.
+        private Loop Load(StockReaimBodies stock, string fixture, double anchor, bool turn, bool hour = false)
         {
             Reset();
+            GroundLaunch.OffForTesting = !hour;
             ParsekLog.SuppressLogging = true;
             OrbitDepartureTurn.SwitchOffForTesting = !turn;
             return new Loop { Unit = DepartureTurnLaneSyncTests.Unit(fixture, anchor, out Recording t), Transfer = t, Stock = stock };
@@ -244,7 +251,7 @@ namespace Parsek.Tests
             {
                 foreach (bool turn in new[] { true, false })
                 {
-                    Loop loop = Load(stock, fixture, 0.0, turn);
+                    Loop loop = Load(stock, fixture, 0.0, turn, hour: turn);
                     var tracker = new SeamCrossingTracker(new StockGeometry(stock));
                     var crossings = new List<SeamCrossingTracker.Crossing>();
                     var said = new List<string>();
@@ -303,13 +310,13 @@ namespace Parsek.Tests
             Assert.Contains("fixtures/saves/" + fixture + "\"", spec);
             using (var stock = new StockReaimBodies(230.0))
             {
-                Loop loop = Load(stock, fixture, anchor, turn: true);
-                output.WriteLine("eligible=" + loop.Plan.DepartureTurnEligible + " " + loop.Plan.DepartureTurnDecline);
-                Assert.Equal(turned, loop.Plan.DepartureTurnEligible);
+                Loop loop = Load(stock, fixture, anchor, turn: true, hour: true);
+                output.WriteLine("eligible=" + loop.Plan.MoonTurnEligible + " " + loop.Plan.DepartureTurnDecline);
+                Assert.Equal(turned, loop.Plan.MoonTurnEligible);
                 var launches = new List<double>();
                 for (long w = 0; w < 3; w++)
                 {
-                    double launch = loop.Unit.PhaseAnchorUT + w * loop.Unit.CadenceSeconds - loop.Advance(w);
+                    double launch = LoopRules.LaunchTable.First(loop.Unit, (int)w + 1)[(int)w].UT;
                     launches.Add(launch);
                     output.WriteLine("w" + w + " psiD=" + (loop.Unit.ArrivalTurnSource?.LaunchTurnDegrees(w) ?? 0.0).ToString("F3", IC)
                         + " advance=" + loop.Advance(w).ToString("F3", IC) + " launch=" + launch.ToString("F3", IC));

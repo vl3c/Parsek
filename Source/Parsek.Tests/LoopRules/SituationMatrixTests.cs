@@ -94,7 +94,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.MoonToPlanet, Loop, "minmus-kpark-duna-recorded").Meets(),
             Row(Situations.MoonToPlanet, Loop, "minmus-ground-duna-recorded").Meets(),
             Row(Situations.PlanetToFarMoon, Loop, "duna-ike-recorded").Meets(),
-            Row(Situations.PlanetToFarMoon, Loop, "duna-station-ike-recorded").Gap(S5Waits, EdgeJump(5.58)).Gap(S5Real, EdgeJump(0.98), Seen(35), Jump(8.78e5)).Gap(NobodyRecorded, Parts(188)),
+            Row(Situations.PlanetToFarMoon, Loop, "duna-station-ike-recorded").Gap(S5Waits, EdgeJump(5.58)).Gap(S5Real, EdgeJump(0.98), Seen(35)).Gap(NobodyRecorded, Parts(188)),
             Row(Situations.PlanetToFarMoon, Loop, "ike-station-recorded").Gap(S5Real, Dock(1.01e6), Jump(9.42e5)).Gap(NobodyRecorded, Parts(188)),
             Row(Situations.PlanetToFarMoon, Route, "ike-station-recorded").Gap(S5Real, Dock(1.01e6), Jump(9.79e5)).Gap(S5Stay, Wait(49)).Gap(NobodyRecorded, Parts(188)),
             Row(Situations.PlanetToFarMoon, Loop, "jool-laythe-recorded").Meets(),
@@ -110,8 +110,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.BurnRoundTheSun, Loop, "kerbin-return-recorded").Meets(),
             Row(Situations.BurnRoundTheSun, Loop, "moho2-landing-stock").Gap(S5Laps, Wait(4.68e7)),
             Row(Situations.BurnRoundTheSun, Loop, "duna-park-recorded").Gap(S5Laps, Wait(1.35e7)),
-            Row(Situations.FitsNoRule, Loop, "duna3-landing-stock").Gap(ArrivalTurn, EdgeJump(4.58)).Gap(S6, EdgeJump(4.58)).Gap(S5Waits, EdgeWait(60000))
-                .Gap(S5Laps, Wait(2.65e5)),
+            Row(Situations.FitsNoRule, Loop, "duna3-landing-stock").Gap(ArrivalTurn, EdgeJump(4.58)).Gap(S6, EdgeJump(4.58)).Gap(S5Waits, EdgeWait(60000)),
             Row(Situations.FitsNoRule, Loop, "duna-one-recorded").Gap(ArrivalTurn, EdgeJump(1.12), Seen(15)).Gap(S5Waits, EdgeWait(56700)),
             Row(Situations.FitsNoRule, Loop, "sun-orbit-dres-recorded").Meets(), // starts round the Sun, so it leaves once per Dres year
             Row(Situations.LongWait, Loop, "rover-route-recorded").Gap(S5Laps, Wait(80.8)),

@@ -198,7 +198,7 @@ namespace Parsek.Reaim
         internal double TurnPeriodSeconds => Ground != null ? Ground.DaySeconds : MoonPeriodSeconds;
 
         /// <summary>The launch time alone says where the ship leaves, so what is left is a bend there.</summary>
-        internal bool ExitIsFixed => Pad != null || Ground != null;
+        internal bool ExitIsFixed => Pad != null || (Ground != null && Ground.LongDay);
 
         internal MoonLaunchTiming(
             string launchMoon, MoonOrbits orbits, double cadenceSeconds,
@@ -232,9 +232,9 @@ namespace Parsek.Reaim
             double Shift(long k) => FirstExitShiftSeconds + k * CadenceSeconds + ToWholeOrbits(k);
             if (aim != null)
                 return new MoonLaunchTurns(Departure, OffBest, Shift, aim, ut => solveAt(ut, false));
-            if (Ground != null)
+            if (Ground != null && Ground.LongDay)
                 return new MoonLaunchTurns(Departure, OffBest, Ground, ut => solveAt(ut, true));
-            return new MoonLaunchTurns(Departure, OffBest, MoonPeriodSeconds, ut => solveAt(ut, false),
+            return new MoonLaunchTurns(Departure, OffBest, TurnPeriodSeconds, ut => solveAt(ut, false),
                 Pad == null ? null : new MoonGroundSteps(Pad.TurnStepSeconds(MoonPeriodSeconds), Shift, ut => solveAt(ut, true)));
         }
 

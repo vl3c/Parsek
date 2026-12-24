@@ -87,7 +87,7 @@ namespace Parsek.Tests
             internal CelestialBody Planet => Stock[Plan.TargetBody];
 
             // Live time of the SOI entry of window w: the sphere exit and everything after it, up to here, are on the baseline.
-            internal double Entry(long w) => Unit.PhaseAnchorUT + w * Unit.CadenceSeconds
+            internal double Entry(long w) => (Unit.MoonLaunch != null ? Unit.LaunchUTForCycle(w) : Unit.PhaseAnchorUT + w * Unit.CadenceSeconds)
                 + GhostPlaybackLogic.CompressSpanUT(Arrival, Unit.LoiterCuts) - Unit.SpanStartUT;
 
             // The wait itself, from the unit's own numbers.
