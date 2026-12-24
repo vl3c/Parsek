@@ -119,6 +119,10 @@ namespace Parsek.Reaim
             public LaunchStation StartStation;
             /// <summary>The recordings of <see cref="StartStation"/>, a member or not.</summary>
             public ICollection<string> StartStationRecordings;
+            /// <summary>Set to ask for a launch from the planet's own ground whose launch time is its turn
+            /// (<see cref="GroundLaunch"/>): nothing waits before the exit, so the length of the planet's day and the
+            /// coast to wait on are not asked about.</summary>
+            public bool LaunchTimeTurns;
             public string CommonAncestor;
             public double RecordedSoiExitUT;
             public double RecordedArrivalUT;
@@ -172,9 +176,9 @@ namespace Parsek.Reaim
                 return OrbitArrivalTurn.ReasonNotHeliocentric;
             if (i.DepartedFromHeliocentricPark)
                 return OrbitArrivalTurn.ReasonSolarPark;
-            // The launch time itself carries the turn, so nothing has to wait before the exit.
-            bool timedStart = !string.IsNullOrEmpty(i.LaunchMoon) || i.StartStation != null;
-            if (string.IsNullOrEmpty(i.LaunchMoon) && TouchesLaunchMoon(i, out detail))
+            // The launch time itself may carry the turn: nothing has to wait before the exit then.
+            bool fromMoon = !string.IsNullOrEmpty(i.LaunchMoon), waits = !fromMoon && !i.LaunchTimeTurns && i.StartStation == null;
+            if (!fromMoon && TouchesLaunchMoon(i, out detail))
                 return ReasonLaunchMoon;
             if (MeetsLaunchStation(i, out detail))
                 return ReasonLaunchStation;
@@ -189,7 +193,7 @@ namespace Parsek.Reaim
                 }
             }
             double day = Math.Abs(i.LaunchDaySeconds);
-            if (!timedStart && (!(day > 0.0) || !(day <= LongestLaunchDay(i))))
+            if (waits && (!(day > 0.0) || !(day <= LongestLaunchDay(i))))
                 return ReasonLaunchDay;
             if (!HasExitState(i))
                 return ReasonExitState;
@@ -209,7 +213,7 @@ namespace Parsek.Reaim
                     && !(r.IsDebris && r.StartUT >= arrival) && OrbitArrivalTurn.AnyBodyAfter(
                     r, from, b => string.Equals(b, sun, StringComparison.Ordinal)), out detail))
                 return KeptFirstLeg.ReasonOtherAtSun;
-            if (!timedStart && !i.LaunchOrbitOnly && double.IsNaN(LaunchHoldUT(i, out detail)))
+            if (waits && !i.LaunchOrbitOnly && double.IsNaN(LaunchHoldUT(i, out detail)))
                 return ReasonNoCoastBeforeExit;
             detail = null;
             if (i.Members != null)

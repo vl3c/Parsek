@@ -326,6 +326,11 @@ namespace Parsek
             ReaimWindowPlanner.ReaimWindowSchedule schedule, HashSet<string> surfaceCoupled, ref ReaimMissionPlan plan)
         {
             MoonLaunchTiming timing = schedule.MoonLaunch;
+            if (timing.Ground != null)
+            {
+                StampGroundTurn(request, inputs, schedule, ref plan);
+                return;
+            }
             IReadOnlyList<Recording> committed = request.Committed;
             inputs.LaunchMoon = timing.LaunchMoon;
             inputs.StartStation = timing.Station;
@@ -368,10 +373,7 @@ namespace Parsek
             LaterPieceSet pieces = null;
             if (decline == null)
             {
-                ReaimMissionPlan p = plan;
-                pieces = OrbitDepartureTurn.IdentifyLaunchPieces(inputs, committed,
-                    r => ReaimMemberKey.Compute(r.RecordingId, r.OrbitSegments, p, schedule).Eligible,
-                    id => p.LaterPieces != null && Array.IndexOf(p.LaterPieces.TurnedIds, id) >= 0);
+                pieces = LaunchPiecesOf(committed, inputs, schedule, plan);
                 decline = pieces.Decline;
                 detail = pieces.DeclinedPieceId;
             }
@@ -382,7 +384,7 @@ namespace Parsek
                 plan.LaunchPieces = pieces;
             else if (!SuppressLogging)
                 ParsekLog.Info("Reaim", "MissionLoopUnit: mission='" + request.Mission.Name + "' moon turn not eligible reason="
-                    + decline + (detail != null ? " at=" + detail : string.Empty) + ": leaves " + timing.StartName
+                    + decline + (detail != null ? " at=" + detail : string.Empty) + ": leaves " + timing.StartsAt
                     + (timing.LaunchMoon != null ? " on whole orbits of it" : " on whole laps"));
         }
 
@@ -509,8 +511,10 @@ namespace Parsek
             if (!SuppressLogging)
             {
                 var ic = System.Globalization.CultureInfo.InvariantCulture;
-                ParsekLog.Info("Reaim", "MissionLoopUnit: mission='" + missionName + "' moon turn ELIGIBLE ("
-                    + sched.MoonLaunch.StartName + (plan.MoonTurnAxis != null ? ", about its own orbit" : string.Empty)
+                bool fromGround = sched.MoonLaunch.Ground != null;
+                ParsekLog.Info("Reaim", "MissionLoopUnit: mission='" + missionName + "' "
+                    + (fromGround ? "ground launch turn" : "moon turn") + " ELIGIBLE ("
+                    + sched.MoonLaunch.StartsAt + (plan.MoonTurnAxis != null ? ", about its own orbit" : string.Empty)
                     + (plan.MoonExitAim != null ? ", aimed on the way [" + plan.MoonExitAim + "]" : string.Empty)
                     + (sched.MoonLaunch.LeavesAStationAtItsMoon ? ", from " + sched.MoonLaunch.Station.Describe()
                         : sched.MoonLaunch.Pad == null ? string.Empty : ", from its ground")
@@ -518,7 +522,7 @@ namespace Parsek
                     + (first.Decline == null
                         ? (first.ExitFixed ? "on a whole lap " : string.Empty) + "turn=" + first.TurnDegrees.ToString("F3", ic) + "deg launchShift="
                             + first.ShiftSeconds.ToString("F1", ic) + "s"
-                        : "on a whole orbit reason=" + first.Decline)
+                        : (fromGround ? "on its best day reason=" : "on a whole orbit reason=") + first.Decline)
                     + " offBest=" + sched.MoonLaunch.OffBestSeconds(0).ToString("F1", ic)
                     + "s phaseAnchor=" + sched.PhaseAnchorUT.ToString("R", ic)
                     + " D0=" + sched.FirstDepartureUT.ToString("R", ic)

@@ -861,11 +861,11 @@ for instructions, and the leaks of the headless ones (`*`):
 | Rendering | 219 | 24% | 15% | 9% | 17,555 | 44% | 20% |  |
 | Display | 393 | 23% | 18% | 5% | 34,868 | 48% | 42% |  |
 | UI | 2,460 | 36% | 23% | 13% | 138,217 | 57% | 41% |  |
-| Ghost | 4,936 | 34% | 24% | 11% | 376,220 | 57% | 44% |  |
-| Controllers | 5,482 | 42% | 28% | 14% | 406,202 | 63% | 47% |  |
+| Ghost | 5,016 | 35% | 24% | 11% | 379,284 | 57% | 44% |  |
+| Controllers | 5,505 | 42% | 28% | 14% | 407,583 | 63% | 47% |  |
 | Config | 123 | 37% | 16% | 20% | 4,018 | 66% | 13% |  |
 | Patches | 1,314 | 66% | 48% | 17% | 58,727 | 79% | 64% |  |
-At the pin: 392 leaks in 188 methods, 97 seam calls.
+At the pin: 392 leaks in 188 methods, 101 seam calls.
 The live things leaked to most: `CelestialBody` 82, `Orbit` 67, `UnityEngine.Object` 59, `Vessel` 24, `Contracts.Contract` 13, `KSP.UI.Screens.MissionControl` 10, `ProtoVessel` 10, `VesselNaming` 9, `PatchedConicSolver` 6, `Planetarium` 6.
 
 **What is declared, and why.** The choice reads each module's description
