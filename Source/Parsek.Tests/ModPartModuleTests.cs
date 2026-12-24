@@ -90,8 +90,12 @@ namespace Parsek.Tests
             foreach (ModPartModuleRow row in ModPartModuleTable.Rows)
             {
                 Assert.Null(typeof(Part).Assembly.GetType(row.moduleName));
-                if (row.family != ModPartStateFamily.HeatGlow)
+                bool poses = row.family == ModPartStateFamily.Pose;
+                if (row.family != ModPartStateFamily.HeatGlow && !poses)
                     Assert.False(string.IsNullOrEmpty(row.stateField), row.moduleName);
+                Assert.Equal(poses, row.poses != null && row.poses.Length > 0);
+                Assert.All(row.poses ?? new ModPoseRow[0], p => Assert.True(
+                    p.targetField != null && p.transformField != null && p.rate > 0f, row.moduleName));
                 if (row.family == ModPartStateFamily.Deploy)
                 {
                     Assert.True(row.clipField != null || row.clipName != null, row.moduleName);
@@ -501,6 +505,7 @@ namespace Parsek.Tests
             foreach (var type in new[]
             {
                 PartEventType.ModuleSpinStarted, PartEventType.ModuleSpinStopped, PartEventType.ModuleClipPlayed,
+                PartEventType.ModulePoseSet,
             })
             {
                 Assert.False(GhostingTriggerClassifier.IsGhostingTrigger(type));
@@ -509,6 +514,7 @@ namespace Parsek.Tests
             }
             Assert.Equal("module-spin", GhostPartEventApplyLog.SurfaceToken(GhostPartEventSurface.ModuleSpin));
             Assert.Equal("module-clip", GhostPartEventApplyLog.SurfaceToken(GhostPartEventSurface.ModuleClip));
+            Assert.Equal("module-pose", GhostPartEventApplyLog.SurfaceToken(GhostPartEventSurface.ModulePose));
             Assert.DoesNotContain(logLines, l => l.Contains("unknown PartEventType"));
         }
 
@@ -763,6 +769,11 @@ namespace Parsek.Tests
         [InlineData("ModuleAdjustableLeg", true)]
         [InlineData("DMModuleScienceAnimate", true)]
         [InlineData("DMBathymetry", true)]
+        [InlineData("FSpropellerTweak", true)]
+        [InlineData("FSanimateManually", true)]
+        [InlineData("FSwing", true)]
+        [InlineData("FSairBrake", true)]
+        [InlineData("FSVTOLrotator", true)]
         [InlineData("DMSeismicSensor", false)]
         [InlineData("ModuleAnimateGeneric", false)]
         [InlineData("ModuleActiveRadiator", false)]

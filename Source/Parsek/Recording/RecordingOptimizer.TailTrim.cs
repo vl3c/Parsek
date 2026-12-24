@@ -64,6 +64,8 @@ namespace Parsek
                 // Which nozzles fire: the power events carry the activity.
                 case PartEventType.RCSNozzles:
                     return true;
+                case PartEventType.ModulePoseSet:
+                    return ModPartPoses.IsAutomaticEvent(evt);
                 default:
                     return false;
             }

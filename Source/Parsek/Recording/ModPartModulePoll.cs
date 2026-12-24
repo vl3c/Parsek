@@ -26,6 +26,8 @@ namespace Parsek
         internal string secondClip;
         /// <summary>The module's recorded clips (<see cref="ModPartModuleRow.clips"/>), or null.</summary>
         internal List<ModPartClipEntry> clips;
+        /// <summary>Pose rows: the transforms the module moves (<see cref="ModPartModuleRow.poses"/>).</summary>
+        internal List<ModPartPoseEntry> poses;
         /// <summary>The part's other modules playing this module's deploy clip, each with its state
         /// member; null for none (<see cref="ModPartModuleRow.SharedClipState"/>).</summary>
         internal List<KeyValuePair<PartModule, ModPartMember>> sharers;
@@ -114,6 +116,7 @@ namespace Parsek
         internal Dictionary<ulong, HeatLevel> heatLevels;
         internal HashSet<uint> brokenDeployables;
         internal Dictionary<ulong, float> clipLevels;
+        internal Dictionary<ulong, float> poseTargets;
 
         internal static ModPartStateSets From(PartTrackingSets sets) => new ModPartStateSets
         {
@@ -124,6 +127,7 @@ namespace Parsek
             heatLevels = sets.animateHeatLevels,
             brokenDeployables = sets.brokenDeployables,
             clipLevels = sets.modClipLevels,
+            poseTargets = sets.modPoseTargets,
         };
     }
 
@@ -132,9 +136,9 @@ namespace Parsek
     /// recorder: which modules of a vessel the table covers (cached where the recorders cache
     /// engines, so a vessel without one pays a null check per poll), the poll, and the start seeds.
     /// A row writes into the tracking set its event family already has, so seeds, rails-span
-    /// diffs, promotion and the terminal rules come from that family; only the spin and the held
-    /// clips have containers of their own (<see cref="PartTrackingSets.spinningParts"/>,
-    /// <see cref="PartTrackingSets.modClipLevels"/>).
+    /// diffs, promotion and the terminal rules come from that family; only the spin, the held
+    /// clips and the poses have containers of their own (<see cref="PartTrackingSets.spinningParts"/>,
+    /// <see cref="PartTrackingSets.modClipLevels"/>, <see cref="PartTrackingSets.modPoseTargets"/>).
     /// </summary>
     internal static class ModPartModulePoll
     {
@@ -192,6 +196,11 @@ namespace Parsek
                             "its state is not recorded", 60.0);
                         continue;
                     }
+                    // A module whose config names no transform moves nothing.
+                    if (row.family == ModPartStateFamily.Pose && entry.poses == null) continue;
+                    int firstPose = ModPartPoses.FirstOrdinal(names, m);
+                    for (int i = 0; entry.poses != null && i < entry.poses.Count; i++)
+                        entry.poses[i].ordinal += firstPose;
                     entry.part = p;
                     entry.module = module;
                     entry.moduleIndex = m;
@@ -393,6 +402,11 @@ namespace Parsek
                 failure = "scalar";
                 return null;
             }
+            if (row.family == ModPartStateFamily.Pose)
+            {
+                entry.poses = ModPartPoses.BuildEntries(module, row, out failure);
+                return failure == null || entry.poses != null ? entry : null;
+            }
             entry.state = ModPartMember.Resolve(module, row.stateField);
             if (entry.state == null)
             {
@@ -577,6 +591,22 @@ namespace Parsek
             return result;
         }
 
+        /// <summary>The ordinals of the part's recorded poses; null for none.</summary>
+        internal static List<int> PoseOrdinals(Part p)
+        {
+            if (p == null || !HasTableModule(p)) return null;
+            List<ModPartModuleEntry> entries = null;
+            CollectPart(p, "Recorder", ref entries);
+            List<int> result = null;
+            for (int e = 0; entries != null && e < entries.Count; e++)
+                for (int i = 0; entries[e].poses != null && i < entries[e].poses.Count; i++)
+                {
+                    if (result == null) result = new List<int>();
+                    result.Add(entries[e].poses[i].ordinal);
+                }
+            return result;
+        }
+
         private static List<ModPartModuleEntry> FindDeployEntries(Part p)
         {
             if (p == null || !HasTableModule(p)) return null;
@@ -611,6 +641,10 @@ namespace Parsek
                         sets.spinningParts, ut), e, sink);
                 for (int c = 0; e.clips != null && c < e.clips.Count; c++)
                     Append(PollClip(e.clips[c], e.module, e.part.persistentId, partName, sets, ut), e, sink);
+                for (int n = 0; e.poses != null && n < e.poses.Count; n++)
+                    Append(ModPartPoses.CheckTarget(
+                        e.poses[n], ModPartPoses.ParseTarget(e.poses[n].target.ReadText(e.module)),
+                        e.part.persistentId, partName, sets.poseTargets, ut), e, sink);
             }
         }
 
@@ -778,12 +812,14 @@ namespace Parsek
                         glow, sets.heatLevels, 0.0, e.moduleIndex);
                 PartEvent? spin = e.ReadSpinning() == true
                     ? CheckSpinTransition(p.persistentId, partName, true, sets.spinningParts, 0.0) : null;
-                if (seeded.HasValue || spin.HasValue || heldClips > 0)
+                int poses = ModPartPoses.Seed(e, p.persistentId, sets.poseTargets);
+                if (seeded.HasValue || spin.HasValue || heldClips > 0 || poses > 0)
                     ParsekLog.Verbose(logTag,
                         $"Seeded mod part module: '{partName}' pid={p.persistentId} " +
                         $"midx={e.moduleIndex.ToString(CultureInfo.InvariantCulture)} module={e.row.moduleName} " +
                         $"state={(seeded.HasValue ? seeded.Value.eventType.ToString() : "rest")} spinning={spin.HasValue} " +
-                        $"heldClips={heldClips.ToString(CultureInfo.InvariantCulture)}");
+                        $"heldClips={heldClips.ToString(CultureInfo.InvariantCulture)}" +
+                        (poses > 0 ? $" poses={poses.ToString(CultureInfo.InvariantCulture)}" : ""));
             }
         }
 

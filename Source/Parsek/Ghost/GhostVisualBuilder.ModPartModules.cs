@@ -29,6 +29,8 @@ namespace Parsek
                 || ModPartModuleTable.TryGetEngineClipRow(name, out _)
                 || string.Equals(name, ModPartModuleTable.PropSpinnerModuleName, StringComparison.Ordinal)
                 || string.Equals(name, ModPartModuleTable.FirespitterPropellerModuleName, StringComparison.Ordinal)
+                || string.Equals(name, ModPartModuleTable.FirespitterTweakModuleName, StringComparison.Ordinal)
+                || string.Equals(name, ModPartModuleTable.FirespitterSwivelModuleName, StringComparison.Ordinal)
                 || Array.IndexOf(ModPartModuleTable.FillClipModuleNames, name) >= 0
                 || string.Equals(name, ModPartModuleTable.AdjustableLegModuleName, StringComparison.Ordinal)
                 || string.Equals(name, GhostAttachedMeshes.ModuleName, StringComparison.Ordinal);

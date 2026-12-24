@@ -188,6 +188,7 @@ namespace Parsek
             for (int i = 0; spins != null && i < spins.Count; i++)
                 ResetModSpin(spins[i]);
             ResetModClips(state);
+            ResetModPoses(state);
         }
 
         /// <summary>A walk from the first event (a spawn, a scrub back, a loop cycle) starts over
@@ -196,7 +197,11 @@ namespace Parsek
         {
             ResetModPartMotion(state);
             RestartStowedObjects(state);
-            if (state?.synthesizedMotionInfos != null) RestoreModClips(state.synthesizedMotionInfos);
+            if (state?.synthesizedMotionInfos != null)
+            {
+                RestoreModClips(state.synthesizedMotionInfos);
+                RestoreModPoses(state.synthesizedMotionInfos);
+            }
             List<ModSpinGhostInfo> spins = ModSpinsOf(state);
             for (int i = 0; spins != null && i < spins.Count; i++)
             {
