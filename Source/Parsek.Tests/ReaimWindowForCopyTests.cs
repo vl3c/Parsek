@@ -238,7 +238,7 @@ namespace Parsek.Tests
                 "dres-orbit-recorded early=21135 short=33527 seconds=0",
                 "duna-depot-undocked early=21157 short=54632 seconds=0",
                 "duna-one-recorded early=21194 short=59735 seconds=0",
-                "duna-park-recorded early=20916 short=270150 seconds=0",
+                "duna-park-recorded early=20938 short=270128 seconds=0",
                 "duna-second-station early=21157 short=54632 seconds=0",
                 "duna-station-ike-recorded early=21157 short=54632 seconds=0",
                 "duna-station-landing-recorded early=21097 short=54692 seconds=0",
