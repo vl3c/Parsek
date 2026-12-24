@@ -42,6 +42,8 @@ namespace Parsek.Tests.LoopRules
         [InlineData("kerbin-mun-landing", false)]
         [InlineData("kerbin-ground-minmus-station", true)]
         [InlineData("mun-ground-minmus-orbit", false)]
+        [InlineData("laythe-vall-tylo", false)]
+        [InlineData("kerbin-mun-minmus-landings-and-home", false)]
         [InlineData("kerbin-duna-landing", false)]
         [InlineData("kerbin-ground-duna-station", true)]
         [InlineData("mun-ground-duna-orbit", false)]

@@ -86,7 +86,15 @@ The drone's tick summary (`[CameraDrone] ticks= ... floorClamps=`) prints at mos
 
 **Fix:** the hand-back prints the summary once more, outside the rate limit, with ` at=watch-end`. `FarWatchFix2Tests.HandBack_PrintsTheFinalTickSummaryOutsideTheRateLimit`. Flown: FW-6 red without it on main (`2026-12-24_0350`), green with it (`2026-12-24_0414`, `floorClamps=29`).
 
-## LOOP-MOON-TOUR-DRIFTS: a looped flight between two moons leaves one of them further behind on every launch, and a Mun to Minmus loop can wait 17 years [FILED 2026-12-24 from the headless replays of the recorded flights (`ReplayLaneModel`); computed, not looked at in the game; mission loops and supply routes, medium; plan-one-launch-planner.md step 7 replaces this timing]
+## LOOP-MOON-TOUR-DRIFTS: a looped flight between two moons leaves one of them further behind on every launch, and a Mun to Minmus loop can wait 17 years [FILED 2026-12-24 from the headless replays of the recorded flights (`ReplayLaneModel`); computed, not looked at in the game; mission loops and supply routes, medium; plan-one-launch-planner.md step 7 replaces this timing; BUILT 2026-12-24 for flights without a station or a base that stay at one planet, flights in the game owed]
+
+**Built (2026-12-24), the same for loops and routes.** `MoonTrip` reads every moon of the flight, `MoonTour` tries every pair of them (or the planet's ground and one of them) and takes the pair with the most launches: the ship leaves each time those two stand to each other as recorded, the whole path is turned to where they are, and `MoonBends` aims the coast before each moon that is not exactly there. No drift: each launch is worked out from its own time. A stretch of more than 20 years without a launch (Laythe, Vall and Tylo leave their 1:2:4 after about a hundred years) may use a dearer burn, 200 and then 900 m/s more. Mun to Minmus leaves about every 13 to 14 days, Laythe to Vall every 4 days, Tylo to Bop after 0.1 to 0.3 years, and each computed launch at 0, 10, 60 and 200 years meets every moon.
+
+**Still on the old timing:** a flight that also stops at a station or a base (next, on the timing of a station round a moon); a flight from another planet that then visits several moons (`jool-tour-recorded`, `jool-laythe-bop-recorded`); a flight between a moon and the moon of a moon (Outer Planets' Tal to Polta).
+
+**Found on the way, fixed:** a fast pass of a very small moon can have an orbit whose |a| is under 1 m (Hale, a = -0.12 m). `TrajectoryMath.HasUsableOrbitSegmentElements` refused it, so the ghost was drawn on a straight line between two points. A hyperbola is now judged by its lowest point.
+
+What it was before:
 
 The launch schedule of a flight between two moons takes whole periods of one moon and lets the other slip as long as it stays inside its tolerance, which is about the width of that moon's sphere. How far the ghost then ends beside the moon, in spheres of it:
 

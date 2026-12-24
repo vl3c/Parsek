@@ -109,7 +109,7 @@ is theirs.
 | 4 | One result per launch between planets too (section 7) | time between deliveries when a route is created | PR 1 to 5 and the time between deliveries of PR 6 BUILT 2026-12-24 |
 | 5 | The design rule in full (4.3) | no standing at the edge of a planet's space, except as the last resort; shorter waits | open; a landing on Moho or on a costly window turns its way in, other planet landings arrive later instead of waiting, with the other ships of the mission there, and a flight to one moon of the target arrives when that moon has come round, aimed at it once more on its last coast (part C, 2026-12-24); stations, several moons, a landing on Gilly and the launches that cannot reach the moon still wait there |
 | 6 | New arcs round the Sun between kept parts, for slingshot missions | slingshot missions loop and can be routes | the pieces, the search, the launches and the drawing of one are built (`Reaim/Tour*.cs`, `Missions/MissionTour.cs`, `plan-slingshot-missions.md`), nothing calls them yet; the unit is next, on the table and list of step 4 |
-| 7 | Copies that overlap, moon tours (4.4) | far planets are served at every window | open |
+| 7 | Copies that overlap, moon tours (4.4) | far planets are served at every window | moon tours round one planet without a station BUILT 2026-12-24 (`Missions/MoonTour.cs`); tours with stations, tours after a flight from another planet, and copies that overlap are open |
 | 8 | Proving flights and documents (4.5) | - | runs beside the steps |
 
 Every step that changes a time follows the owner's order: simulator, design docs, game. The bugs of
@@ -149,7 +149,7 @@ Each is a todo entry of that name in `docs/dev/todo-and-known-bugs.md`, which ho
 | `LOOP-MAP-MARKER-OFF-BESIDE-A-STATION` | the marker stands up to 1,400 km off while the ship is beside a station |
 | `ROUTE-RETURN-TO-START-STATION-OLD-PHASE` | back at Station A the ship is 6.5 km off until the blend; step 2 would bring it to loops |
 | `LOOP-DOCK-WITH-OWN-STATION-NOT-LINED-UP` | a loop docks 5 to 32 km off a station of its own recording; goes with step 2 |
-| `LOOP-MOON-TOUR-DRIFTS` | a moon may be a whole sphere off at a launch; steps 2, 5 and 7 |
+| `LOOP-MOON-TOUR-DRIFTS` | a moon may be a whole sphere off at a launch; done 2026-12-24 for tours round one planet without a station, the rest with steps 2, 5 and 7 |
 | `FAR-WATCH-READS-ANOTHER-PLACE-IN-A-WAIT` | the far watch loses the ship during a wait |
 | ~~`FAR-WATCH-LOOPED-DEBRIS-HELD-AT-END`~~ | done: the watch reads a dropped stage's place from its ship's loop clock; lane FW-39 green |
 | ~~`ROUTE-ENDS-BEFORE-ITS-DOCK`~~ | done 2026-12-24: a station may be behind only by the recorded final approach, so the ship is at its port when the run ends |

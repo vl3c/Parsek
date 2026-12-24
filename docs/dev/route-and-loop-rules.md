@@ -313,8 +313,8 @@ For Minmus see `planet-to-tilted-moon`.
 
 | | As flown (loops) | Ideal (routes) |
 |---|---|---|
-| **Today** | Waits until both moons are back at their recorded places. | Same. |
-| **Decided** | A new path is aimed between the two moons, as between planets: a tour such as Laythe to Bop can launch often, and the path between the moons bends a little to meet them (12-23 21:05, replacing the ruling of 11-07). Not built. | The same (12-23 21:05). Circling at either end may cost 2% (12-23 14:00). Not built. |
+| **Today** | Any number of moons of one planet, from its ground, an orbit round it or a moon: launches each time two of them (or the ground and one of them) stand to each other as recorded, with the whole path turned to where they are and one burn on the way to each moon that is not exactly there. One ship at a time (12-24). With a stop at a station or a base it waits until the moons are back at their recorded places. | Same. |
+| **Decided** | A new path is aimed between the two moons, as between planets: a tour such as Laythe to Bop can launch often, and the path between the moons bends a little to meet them (12-23 21:05, replacing the ruling of 11-07). Built 12-24 without stations. | The same (12-23 21:05). Circling at either end may cost 2% (12-23 14:00). Not built. |
 
 ## 8. `planet-to-planet`: from one planet to another
 

@@ -139,6 +139,8 @@ namespace Parsek
 
         private MoonBend.Aim[] AimAll(double offsetSeconds, double pathTurn, double moonSideTurn)
         {
+            if (tour != null)
+                return tour.AimAll(bends, offsetSeconds, pathTurn);
             if (!touchesMoon)
                 moonSideTurn = pathTurn;
             var result = new MoonBend.Aim[bends.All.Count];

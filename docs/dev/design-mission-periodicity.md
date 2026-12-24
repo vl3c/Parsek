@@ -1216,7 +1216,8 @@ A flight between a planet and one of its own moons no longer waits for both cons
 flight is turned about the planet's axis to where the moon is now (`MoonTurn`), so it leaves whenever the launch
 site and the moon stand to each other as recorded, for the Mun every 25,504 s. The joint window below still times
 such a flight when it meets a station in orbit and wherever `TimeByMoonTurn` declines. To a tilted or oval orbit
-the ship makes one burn on the way, so it still meets the moon (`MoonBends`).
+the ship makes one burn on the way, so it still meets the moon (`MoonBends`). A flight that visits several moons of
+one planet is timed by two of them in the same way (`MoonTour`).
 Rules: `docs/parsek-logistics-supply-routes-design.md` 8.6.
 
 ### Worked examples (same recorded Mun-landing tree, different configs)

@@ -97,13 +97,13 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.PlanetToOwnMoon, Route, "kerbin-mun-and-back").Refused("MissingRouteProof"),
             Row(Situations.PlanetToOwnMoon, Loop, "duna-ike").Meets(),
             Row(Situations.PlanetToOwnMoon, Route, "duna-ike").Refused("MissingRouteProof"),
-            Row(Situations.MoonToMoon, Loop, "mun-ground-minmus-orbit").Gap(S7, EdgeJump(0.443)),
+            Row(Situations.MoonToMoon, Loop, "mun-ground-minmus-orbit").Meets(),
             Row(Situations.MoonToMoon, Route, "mun-ground-minmus-orbit").Refused("MissingRouteProof"),
             Row(Situations.MoonToMoon, Loop, "minmus-station-mun-station").Gap(S7, EdgeJump(1), EdgeWait(36300), Seen(15), Jump(4.96e5)),
             Row(Situations.MoonToMoon, Route, "minmus-station-mun-station").Gap(S7, Dock(68.6), EdgeJump(0.996), Rare(110), Parts(23.9), Jump(1.78e5)),
             Row(Situations.MoonToMoon, Loop, "laythe-vall-tylo").Meets(),
             Row(Situations.MoonToMoon, Route, "laythe-vall-tylo").Refused("MissingRouteProof"),
-            Row(Situations.MoonToMoon, Loop, "tylo-pol").Gap(S7, EdgeJump(0.909)),
+            Row(Situations.MoonToMoon, Loop, "tylo-pol").Meets(),
             Row(Situations.MoonToMoon, Route, "tylo-pol").Refused("MissingRouteProof"),
             Row(Situations.MoonToMoon, Loop, "mun-minmus-stations-and-home").Gap(S7, Dock(4.99e5), EdgeJump(41.8), EdgeWait(1.03e5), Seen(15), Jump(1.37e6))
                 .Gap(S5Stay, Wait(45000)),
@@ -231,7 +231,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.PlanetToTiltedMoon, Route, "eve-gilly").Refused("MissingRouteProof"),
         };
 
-        internal static IEnumerable<MatrixRow> AllRows => Rows.Concat(ExampleRows);
+        internal static IEnumerable<MatrixRow> AllRows => Rows.Concat(ExampleRows).Concat(TourRows);
 
         public static IEnumerable<object[]> Keys => AllRows.Select(r => new object[] { r.Key });
 

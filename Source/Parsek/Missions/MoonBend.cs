@@ -25,6 +25,10 @@ namespace Parsek
         /// <summary>As far out as this from the planet a coast may dip lower than the recorded one.</summary>
         public double ClearRadius = double.PositiveInfinity;
 
+        /// <summary>The moon it is aimed at, and what a launch may ask of the ship there.</summary>
+        public string Moon;
+        public MoonBends.Limits Limit;
+
         /// <summary>The largest burn over one lap of the moon (m/s), for the log.</summary>
         public double DearestBurn;
 

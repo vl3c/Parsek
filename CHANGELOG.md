@@ -40,6 +40,8 @@ Not released yet.
   another one, or a moon on the way home. (LOOP-FROM-A-MOON-NOT-TIMED)
 - **Loops and routes to a moon, or home from it, launch about once a day,** when it stands over the
   launch site as recorded. Minmus and other tilted moons take one small burn on the way. (MOON-TURN)
+- **Looped flights that visit several moons of one planet launch often and meet every moon.** Mun to
+  Minmus leaves every 15 days, not after up to 17 years. (LOOP-MOON-TOUR-DRIFTS)
 - **A looped flight to another planet starts with a fresh launch when you switch it on,** never
   with a first ship that is already on its way. (REAIM-LAUNCH-BEFORE-LOOP-ANCHOR)
 - **A looped flight that burns hard on its way round the Sun now meets its target planet,** in orbit

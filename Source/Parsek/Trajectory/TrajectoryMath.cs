@@ -320,13 +320,17 @@ namespace Parsek
         /// Returns true when a stored Kepler segment has enough finite data to construct
         /// and propagate a KSP Orbit. Suborbital ellipses can have semi-major axes below
         /// the body's radius, so validity is intentionally independent of body radius.
+        /// A fast pass of a small moon has a semi-major axis of centimetres and is measured
+        /// by its lowest point instead.
         /// </summary>
         internal static bool HasUsableOrbitSegmentElements(OrbitSegment segment)
         {
             return IsFinite(segment.inclination)
                 && IsFinite(segment.eccentricity)
                 && IsFinite(segment.semiMajorAxis)
-                && System.Math.Abs(segment.semiMajorAxis) >= MinUsableOrbitSemiMajorAxisMeters
+                && (System.Math.Abs(segment.semiMajorAxis) >= MinUsableOrbitSemiMajorAxisMeters
+                    || (segment.semiMajorAxis < 0.0
+                        && segment.semiMajorAxis * (1.0 - segment.eccentricity) >= MinUsableOrbitSemiMajorAxisMeters))
                 && IsFinite(segment.longitudeOfAscendingNode)
                 && IsFinite(segment.argumentOfPeriapsis)
                 && IsFinite(segment.meanAnomalyAtEpoch)

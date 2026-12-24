@@ -48,6 +48,15 @@ namespace Parsek
                 reason = "the planet's turning is not known";
                 return null;
             }
+            if (trip.VisitsSeveralMoons)
+            {
+                MoonTour moons = MoonTour.TryRead(trip, orbits, geometry, bodyInfo, out reason);
+                MoonTurn several = moons == null ? null
+                    : MoonTurn.TryBuildTour(trip, pieces, moons, planet.Value, out reason);
+                if (several != null)
+                    refusal = null;
+                return several;
+            }
             StationLiveOrbit moonOrbit = orbits.ReadBodyOrbit(trip.MoonName);
             double moonSpin = bodyInfo.RotationPeriod(trip.MoonName), moonReach = bodyInfo.SoiRadius(trip.MoonName);
             MoonTurn turned = MoonTurn.TryBuild(trip, moonOrbit, planet.Value, moonSpin, moonReach, out reason);
@@ -105,7 +114,7 @@ namespace Parsek
         /// Times a mission between a planet and its moon by <see cref="ReadMoonTurn"/>, in place of the
         /// windows it has: a player's loop counts its launches from its own anchor, a mission that carries
         /// a launch chain from the chain's base (<see cref="LaunchSettings.KeepsLaunchChain"/>). One flight at
-        /// a time: a loop that already flies several at once, one from each of its windows, keeps them.
+        /// a time: a loop to one moon that already flies several at once, one from each of its windows, keeps them.
         /// One rate-limited line says why a mission keeps its windows. Until a hand-over from an earlier clock
         /// is settled (<see cref="Mission.LoopTrueWindowsFromUT"/>) a chain announces no launch.
         /// </summary>
@@ -133,7 +142,8 @@ namespace Parsek
                     request.Extraction, request.StationLock, request.MemberWindowByIndex, request.Committed,
                     CollectLoopRiders(request.Committed, request.MemberIndices, request.Tree), request.Bodies,
                     out trip, out refusal, out reason);
-            if (moon != null && request.Settings.LaunchesFromEveryWindow && OverlapsAtItsWindows(request, launch))
+            if (moon != null && !trip.VisitsSeveralMoons && request.Settings.LaunchesFromEveryWindow
+                && OverlapsAtItsWindows(request, launch))
             {
                 refusal = LaunchRefusals.SeveralAtOnce;
                 reason = "several of its flights are under way at once, one from each of its windows";
@@ -176,7 +186,7 @@ namespace Parsek
                     {
                         var ic = CultureInfo.InvariantCulture;
                         ParsekLog.InfoRateLimited("Mission", "moon-turn-applied|" + mission.Id + "|" + mission.RouteLadderBase,
-                            $"MissionLoopUnit: mission='{mission.Name}' tree={request.Tree?.Id ?? "?"} turns to {trip.MoonName} " +
+                            $"MissionLoopUnit: mission='{mission.Name}' tree={request.Tree?.Id ?? "?"} turns to {string.Join(" and ", trip.Moons)} " +
                             $"round {trip.PlanetName}: [{moon}] firstLaunch={sched.FirstLaunchUT.ToString("F2", ic)} " +
                             $"spacing={sched.MinSpacingSeconds.ToString("F2", ic)}s cadence={launch.CadenceSeconds.ToString("F2", ic)}s " +
                             $"stayCuts={(stayCuts != null ? stayCuts.Cuts.Count : 0).ToString(ic)}", 60.0);
