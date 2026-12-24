@@ -485,6 +485,60 @@ namespace Parsek.Tests
             return -1;
         }
 
+        // catches: the ship a rewatch's camera is leaving timed out (its real vessel never
+        // comes) or turned real under the camera (design-mission-rewatch.md 14.1 rule 3).
+        [Fact]
+        public void RealPolicy_RewatchLeavingTheShip_NoSpawnNoTimeout_ThenTheTimeoutStartsAfresh()
+        {
+            var rec = MakeRecording("rec-left");
+            int index = AddCommitted(rec);
+            float now = 10f;
+            bool leaving = true;
+            int spawnAttempts = 0;
+            var host = (ParsekFlight)FormatterServices.GetUninitializedObject(typeof(ParsekFlight));
+            typeof(ParsekFlight).GetField("watchMode", BindingFlags.Instance | BindingFlags.NonPublic)
+                .SetValue(host, new WatchModeController(host));
+            var engine = MakeEngine();
+            var policy = new ParsekPlaybackPolicy(engine, host)
+            {
+                CurrentRealTimeOverrideForTesting = () => now,
+                CurrentUTOverrideForTesting = () => 500.0,
+                TimelineInactiveIdsOverrideForTesting = committed =>
+                    new Dictionary<string, TimelineInactiveReason>(),
+                IsSpawnBlockedChainTipOverrideForTesting = r => false,
+                SpawnVesselOrChainTipOverrideForTesting = (recording, i) =>
+                {
+                    spawnAttempts++;
+                    recording.VesselSpawned = true;
+                },
+            };
+            engine.ghostStates[index] = new GhostPlaybackState { vesselName = rec.VesselName };
+            policy.heldGhosts[index] = new HeldGhostInfo
+            {
+                holdStartTime = now, recordingId = rec.RecordingId, vesselName = rec.VesselName,
+            };
+            Func<string, bool> before = RewatchHooks.HoldsRealSpawnOf;
+            try
+            {
+                RewatchHooks.HoldsRealSpawnOf = id => leaving && id == rec.RecordingId;
+                now = 10f + ParsekPlaybackPolicy.HeldGhostTimeoutSeconds + 3f;
+                policy.RetryHeldGhostSpawns();
+                Assert.Equal(0, spawnAttempts);
+                Assert.True(engine.HasGhost(index));
+                Assert.Equal(now, policy.heldGhosts[index].holdStartTime);
+                leaving = false;
+                now += 0.02f;
+                policy.RetryHeldGhostSpawns();
+                Assert.Equal(1, spawnAttempts);
+                Assert.False(policy.heldGhosts.ContainsKey(index));
+                Assert.DoesNotContain(logLines, l => l.Contains("Held ghost timed out"));
+            }
+            finally
+            {
+                RewatchHooks.HoldsRealSpawnOf = before;
+            }
+        }
+
         [Fact]
         public void RealPolicy_BlockedChainTip_HeldPastTimeout_ThenReleasedOnSpawn()
         {
