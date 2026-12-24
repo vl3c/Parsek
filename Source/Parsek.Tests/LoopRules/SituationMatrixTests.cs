@@ -136,7 +136,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.LongWait, Route, "station-trio-recorded").Gap(S5Stay, Wait(1970)),
             Row(Situations.PlanetToTiltedMoon, Loop, "minmus-orbit-recorded").Meets(),
             Row(Situations.PlanetToTiltedMoon, Loop, "minmus-dock-ship-recorded").Meets(),
-            Row(Situations.PlanetToTiltedMoon, Loop, "minmus-station-recorded").Meets(),
+            Row(Situations.PlanetToTiltedMoon, Loop, "minmus-station-recorded").Gap(S5Ground, Parts(39.7)).Gap(LeavesB, Dock(1020)),
             Row(Situations.PlanetToTiltedMoon, Route, "minmus-station-recorded").Meets(),
             Row(Situations.PlanetToTiltedMoon, Loop, "gilly-orbit-recorded").Meets(),
             Row(Situations.PlanetToTiltedMoon, Loop, "bop-orbit-recorded").Meets(),
