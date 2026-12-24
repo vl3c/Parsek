@@ -85,6 +85,8 @@ namespace Parsek.Tests.SaveRoundTrip
                 new FieldSpec(typeof(Parsek.Reaim.ReaimMissionPlan)).Fill("MoonAim", () => null),
                 // The cached loop unit's launches, runtime state as the unit is.
                 new FieldSpec(typeof(GhostPlaybackLogic.LoopUnit)).Fill("Launches", () => new EvenLaunches()),
+                new FieldSpec(typeof(MissionRelaunchSchedule)).Fill("searched", () => null),
+                new FieldSpec(typeof(LaunchTimingEntry)).Fill("Path", () => null),
                 new FieldSpec(typeof(LadderCircling))
                     .Fill("Laps", () => 7L)
                     .NotPersisted("the build finds the orbit again from the recording", "Orbit"),

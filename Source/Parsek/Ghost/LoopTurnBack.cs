@@ -196,6 +196,10 @@ namespace Parsek
         /// <summary>The wait of the launch in its low orbit, which parts the two turns of a
         /// <see cref="PathTurn"/>; the default for every other launch.</summary>
         internal LoopPathTurn.Wait PathWait;
+        /// <summary>True on a launch of a tour (<see cref="LoopTurnBackBodies.DrawnInSpace"/>): its conics are drawn in
+        /// space, turned with their part of the flight (<see cref="InSpace"/>), and never with the ground.</summary>
+        public bool ConicsTurned { get => conicsTurned || (Bodies != null && Bodies.DrawnInSpace); set => conicsTurned = value; }
+        private bool conicsTurned;
         /// <summary><see cref="LoopTurnBackBodies.ConicsTurnFromUT"/> of the placement.</summary>
         public double? ConicsTurnFromUT;
         /// <summary>The bodies whose conics the placement's trajectory hands out already turned (a
@@ -245,6 +249,11 @@ namespace Parsek
             line.DrawnUT = recordedUT;
             return line;
         }
+
+        /// <summary>A recorded orbit as the launch flies it at the drawn time: turned with its part of a tour, as
+        /// recorded on every other placement. Pure.</summary>
+        internal OrbitSegment InSpace(OrbitSegment recorded)
+            => ConicsTurned && LaunchTurn != null ? LaunchTurn.Whole.Turn(recorded) : recorded;
 
         /// <summary>The UT an orbit is read at for a placement drawn at <paramref name="drawnUT"/>. Pure.</summary>
         internal double OrbitUT(double drawnUT) => drawnUT + CoastLeadSeconds;

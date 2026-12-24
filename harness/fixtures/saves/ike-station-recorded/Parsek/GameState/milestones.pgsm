@@ -1,0 +1,53 @@
+version = 1
+MILESTONE
+{
+	id = 100044efae744b60a50b88df5254ced2
+	startUT = 0
+	endUT = 72353500.359999925
+	recordingId = 
+	committed = True
+	lastReplayedIdx = 1
+	GAME_STATE_EVENT
+	{
+		ut = 72353500.039999992
+		type = 18
+		key = Duna/Rendezvous
+		detail = funds=0;rep=0;sci=0
+		recordingId = ebc853b1-5892-4f63-b6ae-6591b36af26c
+		cseq = 1
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 72353500.039999992
+		type = 28
+		key = Duna/Rendezvous
+		detail = kind=manned
+		recordingId = ebc853b1-5892-4f63-b6ae-6591b36af26c
+		cseq = 2
+	}
+}
+MILESTONE
+{
+	id = d1d149d91c16444082ab6162353aceac
+	startUT = 72365363.4063144
+	endUT = 72365364.8263141
+	recordingId = 
+	committed = True
+	lastReplayedIdx = 1
+	GAME_STATE_EVENT
+	{
+		ut = 72365364.526314169
+		type = 18
+		key = Ike/Rendezvous
+		detail = funds=0;rep=0;sci=0
+		cseq = 16
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 72365364.526314169
+		type = 28
+		key = Ike/Rendezvous
+		detail = kind=manned
+		cseq = 17
+	}
+}

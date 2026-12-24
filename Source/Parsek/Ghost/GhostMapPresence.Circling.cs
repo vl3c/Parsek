@@ -153,16 +153,24 @@ namespace Parsek
         /// never 0, and another value for another orbit. A chain key otherwise reads only the recorded
         /// counts, which a wait does not change. Pure.
         /// </summary>
-        internal static ulong CirclingDigest(List<OrbitSegment> effective)
+        internal static ulong CirclingDigest(List<OrbitSegment> effective) => OrbitListDigest(effective, lastOnly: true);
+
+        /// <summary>Names a list of orbits by its values: 0 only for an empty one. Pure.</summary>
+        internal static ulong OrbitListDigest(List<OrbitSegment> effective, bool lastOnly = false)
         {
             if (effective == null || effective.Count == 0)
                 return 0UL;
-            OrbitSegment last = effective[effective.Count - 1];
             ulong hash = 14695981039346656037UL;
-            foreach (double value in new[] { last.startUT, last.endUT, last.semiMajorAxis, last.longitudeOfAscendingNode })
-                hash = (hash ^ (ulong)BitConverter.DoubleToInt64Bits(value)) * 1099511628211UL;
+            for (int i = lastOnly ? effective.Count - 1 : 0; i < effective.Count; i++)
+            {
+                OrbitSegment s = effective[i];
+                hash = Mix(Mix(Mix(Mix(hash, s.startUT), s.endUT), s.semiMajorAxis), s.longitudeOfAscendingNode);
+            }
             return hash | 1UL;
         }
+
+        private static ulong Mix(ulong hash, double value)
+            => (hash ^ (ulong)BitConverter.DoubleToInt64Bits(value)) * 1099511628211UL;
 
         /// <summary>
         /// The seconds a circling member's map vessel runs ahead of its held sample: 0 for every
