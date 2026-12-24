@@ -83,12 +83,19 @@ namespace Parsek
                     continue;
                 }
                 RecordingTree foreign = FindTree(req.CommittedTrees, link.ForeignTreeId);
+                MissionCountingFlight flown = MissionCountingFlight.Of(
+                    foreign, MissionStructureBuilder.BuildForDisplay(foreign), req.SupersedeRelations);
+                if (link.MergedChildRecordingId != null && flown.ReplacedIds.Contains(link.MergedChildRecordingId))
+                {
+                    tally.Unmatched++; // that flight was flown again from before this dock
+                    continue;
+                }
                 string partner = DockingVesselName(foreign, link);
                 string mission = req.TreeMissionName?.Invoke(link.ForeignTreeId);
                 if (string.IsNullOrEmpty(mission)) mission = foreign?.TreeName;
                 AddOtherMissionDock(line, link, false, link.DockUT, partner, mission, ref tally);
                 if (link.ClaimType != BranchPointType.Dock) continue;
-                double undock = OtherMissionUndockUT(foreign, link);
+                double undock = OtherMissionUndockUT(flown, link);
                 if (!double.IsNaN(undock))
                     AddOtherMissionDock(line, link, true, undock, partner, mission, ref tally);
             }
@@ -144,16 +151,18 @@ namespace Parsek
         // The undock that ends the dock: along the partner journey the other tree recorded
         // (MissionCrossTreeDock.ComputePartnerJourneyLegIds, the tab's journey walk), the first
         // recording after the merged stack that carries this vessel's pid and starts at an
-        // Undock branch point. NaN when the stack never undocked there.
-        internal static double OtherMissionUndockUT(RecordingTree foreign, ForeignDockLink link)
+        // Undock branch point. A stretch a merged Re-Fly replaced is read from the new attempt.
+        // NaN when the stack never undocked there.
+        internal static double OtherMissionUndockUT(MissionCountingFlight flown, ForeignDockLink link)
         {
+            RecordingTree foreign = flown?.Tree;
             if (foreign?.Recordings == null || foreign.BranchPoints == null || link == null) return double.NaN;
             List<string> journey;
             bool prev = MissionCrossTreeDock.SuppressLogging;
             MissionCrossTreeDock.SuppressLogging = true;
             try
             {
-                journey = MissionCrossTreeDock.ComputePartnerJourneyLegIds(foreign, link);
+                journey = MissionCrossTreeDock.ComputePartnerJourneyLegIds(flown, link);
             }
             finally
             {
