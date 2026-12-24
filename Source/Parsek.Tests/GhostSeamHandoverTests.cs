@@ -270,8 +270,9 @@ namespace Parsek.Tests
             // (the last into Duna's air), duna-long-park-landing-recorded five, minmus-first-station four
             // (MDK-0's flight from the pad to Minmus), duna-station-ike-recorded three (the hop to Ike);
             // minmus-station-recorded one ending (the ship docked at the Minmus station);
-            // duna-station-landing-recorded three (one lap, the way down, the ground).
-            Assert.True(found == "none=90 predecessor-has-ending=7 time-gap=2 time-overlap=2", found);
+            // duna-station-landing-recorded three (one lap, the way down, the ground);
+            // sun-orbit-dres-recorded two (the burn round the Sun, the edge of Dres).
+            Assert.True(found == "none=92 predecessor-has-ending=7 time-gap=2 time-overlap=2", found);
         }
 
         // ---- the transfer in the engine ----

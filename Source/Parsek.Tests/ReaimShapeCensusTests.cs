@@ -46,6 +46,8 @@ namespace Parsek.Tests
             "minmus-ground-duna-recorded: target 'Sun' is not a direct child of the common ancestor 'Kerbin' (deep/multi-hop, deferred)",
             "moho2-landing-stock: transfer departs from a heliocentric parking orbit or mid-course correction (deferred); staying faithful",
             "mun-duna-recorded: target 'Sun' is not a direct child of the common ancestor 'Kerbin' (deep/multi-hop, deferred)",
+            // It starts round the Sun, so it leaves no planet; its loop goes by Dres's year instead (whole-periods).
+            "sun-orbit-dres-recorded: no heliocentric (common-ancestor) leg recorded - never warped through the coast, or background; staying faithful",
         };
 
         [Fact]
