@@ -1,0 +1,146 @@
+schema = 1
+id = "LP-8-two-loops-beside-a-mun-route"
+# =====================================================================================
+# TWO LOOPED MISSIONS AND A SUPPLY ROUTE RUN AT ONCE: THE ROUTE DELIVERS TO THE MUN TWICE, AND THE LOOPS ARE
+# DRAWN WHERE THEY BELONG BESIDE IT. AUTHORED 2026-12-24, NOT FLOWN YET. THE FIRST LANE WITH LOOPS AND A
+# ROUTE TOGETHER, AND THE FIRST SECOND DELIVERY TO ANOTHER BODY.
+#
+# RULES (docs/dev/route-and-loop-rules.md section 6, a planet and its own moon, for loop A and the route;
+# section 8, planet to planet, for loop B): one launch planner serves loops and routes, and each keeps its own
+# clock. A loop must not move a route's launches, eat its cycle or hide its ship, and the other way round.
+#
+# HOST: IR-5's `interbody-route-recorded` with IR-5's emptied Mun station: 45 recordings, four missions, two
+# routes. Loop A is the flight to an orbit round the Mun (tree 400394de), loop B the Duna depot (54c5efe5).
+# The two route missions (02382fcd, 3daf0cff) are left to their routes.
+#
+# STOPS: loop A's edge Kerbin to Mun is seconds after its first launch (`${mc.phaseAnchorUt}`), on the launch
+# that crosses it first after 103,300,000, when loop B (launch 101,811,709) is round the Sun.
+# `ReplayLaneSpecTests` builds both loops headless, recomputes the stop, and runs the crossing pattern over
+# the lines the census writes. The route's own times are IR-5's (launch 96298494.21, dock 96453104.49); its second
+# launch is at 96578636.74, and the same test holds both docks before the stop at the Mun's edge.
+#
+# WHAT IT PROVES:
+#   1. The route makes two whole deliveries to the Mun station with both loops on (cycle 0 and cycle 1, 281.95
+#      LiquidFuel each): IR-5 flew one, with no loop.
+#   2. In the Tracking Station loop A meets the Mun (`clean` or, today, `phase-locked`), and a ghost is drawn
+#      round the Sun at the same time (loop B).
+# READ, NOT GATED: the third and later runs (the station has room for 780 LiquidFuel, so the third is a part
+# load and the next are held); the route to Duna, which the save holds active for one run: it should launch at
+# 103110287 and dock about 111640000. No lane has seen it deliver (V26T and B32 found it unfired); `lp8-past-
+# duna-dock` lists it.
+#
+# WHAT WILL CHANGE IT: `plan-one-launch-planner.md` steps 2 and 5 (the path to the Mun is turned) move the
+# launches of loop A and of the route, and step 3 (true windows for routes) the route to Duna.
+# A RED MEANS: no `cycle-1 FIRED`, a loop that stops the route or a route that stops after one run;
+# `verdict=jump`, loop A off its own launches with a route running.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: IR-5's drive and station patch.   2 waits: explicit-UT.   3 no dwell but the 88 s over the edge.
+#   4/5 not applicable.                        6 retry "once" for the scene loads.
+#   7 windows: exact recording count.          8 tier: operator; expected wall about 480 s, 250 s of it 25 million
+#     seconds at 100000x.                      9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+tier = "operator"
+description = "NOT FLOWN YET. On interbody-route-recorded two missions loop (Kerbin to the Mun, Kerbin to Duna) while the supply route to the Mun station runs: it delivers twice, and in the Tracking Station both loops are drawn, one of them over the edge into the Mun's sphere."
+instanceProfile = "stock-minimal"
+tags = ["LP-8", "player-loop", "loop-playback", "logistics", "route-delivery", "inter-body", "zero-drift", "re-aim", "seam-census", "tracking-station", "kerbin", "mun", "duna", "map-render", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/interbody-route-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[[fixture.liveState]]
+pid = 4277041026
+partResources = [
+  { part = "Rockomax16.BW", resources = { LiquidFuel = 300, Oxidizer = 366 } },
+  { part = "Rockomax8BW",   resources = { LiquidFuel = 0,   Oxidizer = 0 } },
+]
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # ExitToSpaceCenter refuses with the switch-segment session the load leaves armed (IR-5).
+  { cmd = "SetSetting", args = { name = "autoMerge", value = "true" }, expect = "OK" },
+  # Loop A, Kerbin to an orbit round the Mun, and loop B, the Duna depot.
+  { cmd = "MissionConfig", args = { tree = "400394def77b42d39596a86e325d8d75", loop = "true" }, label = "mc", expect = "OK" },
+  { cmd = "MissionConfig", args = { tree = "54c5efe5ab1942fda6f53ffdfe8d4ce5", loop = "true" }, label = "mb", expect = "OK" },
+  # And the route from the Space Center to the Mun station.
+  { cmd = "RouteCommand", args = { action = "activate", route = "8f644e71b1164df3bb735330127d2ee7" }, expect = "OK", budget = 120 },
+  # The Space Center has the full warp ladder. The route docks from 96453104 on (IR-5).
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "95000000", maxRate = "100000" }, expect = "OK", budget = 540 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+16702263}", maxRate = "100000" }, expect = "OK", budget = 540 },
+  { cmd = "MissionMark", args = { label = "lp8-warped" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "routes" }, expect = "OK" },
+  # The Tracking Station: loop A over the edge Kerbin to Mun, loop B on its way round the Sun.
+  { cmd = "SaveGame", args = { name = "persistent" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "trackstation" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+16702703}", maxRate = "5" }, expect = "OK", budget = 300 },
+  # On past the dock of the route to Duna, which the save holds active (launch 103110287, dock about 111640000).
+  { cmd = "WarpToUT", args = { ut = "112300000", maxRate = "100000" }, expect = "OK", budget = 540 },
+  { cmd = "MissionMark", args = { label = "lp8-past-duna-dock" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "routes" }, expect = "OK" },
+  { cmd = "SaveGame", args = { name = "persistent" }, expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D10 = ["delivery", "resource-cargo"]
+D11 = ["zero-drift-schedule"]
+D14 = ["kerbin", "mun", "warp-rails", "scene-flight", "scene-ksc", "scene-ts", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows the save holds: watching a loop records nothing.
+count = { min = 45, max = 45 }
+
+[expectations.logContracts]
+required = [
+  "missionconfig applied: mission='[^']*' tree=400394def77b42d39596a86e325d8d75 loop=True [^\\r\\n]*unitBuilt=True ",
+  "SetLoopEnabled: loop ON",
+  "missionconfig applied: mission='[^']*' tree=54c5efe5ab1942fda6f53ffdfe8d4ce5 loop=True [^\\r\\n]*unitBuilt=True ",
+  "TryActivate: route=\\S+ now Active ",
+  # Two whole deliveries with the loops on.
+  "LoopRoute: route 8f644e71 cycle=cycle-0 FIRED full cycle \\(dispatch\\+debit\\+delivered\\)",
+  "LoopRoute: route 8f644e71 cycle=cycle-1 FIRED full cycle \\(dispatch\\+debit\\+delivered\\)",
+  "Delivery write: route=8f644e71b1164df3bb735330127d2ee7 dest=Depot pid=4277041026 resource=LiquidFuel requested=281\\.95[0-9]* written=281\\.95[0-9]* tankBefore=[0-9.]+ tankAfter=[0-9.]+ capacity=[0-9.]+ path=unloaded ",
+  # In the Tracking Station: loop A meets the Mun, loop B is round the Sun.
+  "loadgame trackstation route: booting to TRACKSTATION save=",
+  "loadgame complete scene=TRACKSTATION save=.* game-loaded=true expected=TrackingStation",
+  "phase=GhostCreated surface=ProtoIcon pid=\\d+ .*body=Sun scene=TRACKSTATION",
+  "seam-crossing pid=\\d+ recId=58130506[0-9a-f]{24} cycle=[uo][0-9]+ from=Kerbin to=Mun verdict=(?:clean|phase-locked) ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "timejump refused reason=",
+  "FORCED FAITHFUL",
+  "recId=58130506[0-9a-f]{24} [^\\r\\n]*from=Kerbin to=Mun verdict=(jump|unmeasured)",
+  "routecommand rejected",
+  "warptout refused",
+  "route 8f644e71 cycle=cycle-[01] BLOCKED kind=",
+  "Origin debit: route=8f644e71",
+]
+
+[expectations.rewind]
+# Reported, not gated, until the first flight.
+rewindPoints  = { max = 0 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[runtime]
+budgetSeconds = 2400
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

@@ -419,11 +419,8 @@ namespace Parsek.Tests
             F.Loaded f = F.Load();
             int tug = F.IndexOf(f, "7377d37224ef4c5c8e2ccf53568d9649");
             var windows = StationMeetingDiagnosticTests.Windows((tug, f.Committed[tug].StartUT, f.Committed[tug].EndUT));
-            var trip = new Mission
-            {
-                Id = "trip" + StationLoopCancel.RouteBackingIdSuffix,
-                RouteOriginStationPid = F.StationBPid, RouteOriginUndockUT = 640.41, RouteReturnDockUT = SecondDockUT,
-            };
+            MissionTrip trip = MissionTripTestSupport.Trip(
+                F.StationBPid, 640.41, (F.StationAPid, 700.0), (F.StationBPid, SecondDockUT));
             StationLockResult reading = StationOriginLock.ReadReturn(trip, f.Tree, windows, f.Committed, f.Source);
             Assert.True(reading.LeadSeconds > 0.0);
             LoopStationApproachPlan Later(LoopStationApproachPlan previous, out string why)
