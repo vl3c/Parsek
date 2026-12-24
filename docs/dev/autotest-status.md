@@ -4461,6 +4461,8 @@ DOWN TO TWENTY-ONE ON 2026-12-24: `V3M-moho-landing-loop` flew green `2026-12-24
 
 STILL TWENTY-ONE ON 2026-12-24 (PR #3617): `RDK-7`, `LX-3` and `FW-39` authored and live-proven the same day. Committed scenarios 1005 -> 1008, live-proven 808 -> 811.
 
+UP TO TWELVE ON 2026-12-24: `FFL-13` and `FFL-14` authored, never flown. Committed scenarios 1024 -> 1026, live-proven unchanged at 838.
+
 UP TO TWELVE ON 2026-12-24: `DSI-2` authored, never flown. Committed scenarios 1023 -> 1024, live-proven unchanged at 836.
 
 UP TO ELEVEN ON 2026-12-24: `IR-17` authored, never flown. Committed scenarios 1022 -> 1023, live-proven unchanged at 836.
