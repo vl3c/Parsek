@@ -73,9 +73,9 @@ namespace Parsek.TestCommands
                 }
                 case RewatchOp.Probe:
                 {
-                    // V works in every watch: vkey also probes a plain one (its body refuses
-                    // while nothing is watched).
-                    if (!RewatchSession.IsInVisitFlight && args.Check != RewatchProbeCheck.VKey)
+                    // V works in every watch: vkey and look also probe a plain one (their bodies
+                    // refuse while nothing, or no cabin, is watched).
+                    if (!RewatchSession.IsInVisitFlight && args.Check != RewatchProbeCheck.VKey && args.Check != RewatchProbeCheck.Look)
                     {
                         RejectRewatch(TestCommandRewatch.NotWatchingReason, "state=" + RewatchSession.State);
                         return;
@@ -585,6 +585,18 @@ namespace Parsek.TestCommands
                     payload.Add(new KeyValuePair<string, string>("cameraIndex", cameraIndex.ToString(ic)));
                     payload.Add(new KeyValuePair<string, string>("cameraCount", cameraCount.ToString(ic)));
                     payload.Add(new KeyValuePair<string, string>("state", RewatchSession.State.ToString()));
+                    break;
+                }
+                case RewatchProbeCheck.Look:
+                {
+                    if (!flight.TryTurnCabinHeadForSeam(args.Target, out float headPitch, out float headYaw))
+                    {
+                        RejectRewatch(TestCommandRewatch.TargetNotFoundReason, "look=" + args.Target);
+                        return;
+                    }
+                    payload.Add(new KeyValuePair<string, string>("look", args.Target));
+                    payload.Add(new KeyValuePair<string, string>("pitch", headPitch.ToString("F0", ic)));
+                    payload.Add(new KeyValuePair<string, string>("yaw", headYaw.ToString("F0", ic)));
                     break;
                 }
                 case RewatchProbeCheck.PauseExit:

@@ -1,0 +1,195 @@
+schema = 1
+id = "IVA-1-cabin-view-watch-rewatch"
+# =====================================================================================
+# IVA-1: V SHOWS THE CABIN OF THE WATCHED SHIP FROM ITS FIRST CREW SEAT, IN A MISSION REWATCH
+# AND IN A NEAR WATCH, WITH THE REPLAYED SCENERY THROUGH THE WINDOWS AND THE INSTRUMENTS
+# ON THE RECORDING. AUTHORED 2026-12-24 (branch `agent/project-thread-ftfe6j`, todo
+# IVA-VIEW-IN-WATCH, design `docs/dev/design-far-watch.md` 7.9). First flight
+# `2026-12-24_1308` PARSEK-FAIL(expectation), no product defect: every contract of both watches
+# matched, but the comparison with stock's IVA skipped (`the kerbal is not ready`: it ran 0.5 s after
+# the load; it waits now), and no picture had a window or a face in it, so act 1 turns the head.
+# Second flight `2026-12-24_1320` PARSEK-FAIL(results), no product defect: the eye 0.0000 m and
+# 0.000 degrees from stock's, 335 of 340 parts alike; the other five are not seen (two portrait
+# cameras stock shakes, three navball marks switched off in both), and the test leaves such out now.
+# The pictures show stars through the hatch and side windows and the second kerbal, lit.
+# Third flight `2026-12-24_1334` PARSEK-FAIL(expectation), wrong pins only: the head turned to
+# stock's 80 degree stop, the spec asked for the class defaults (30 and 60). The comparison with
+# stock's IVA passed: 331 parts, none different.
+# LIVE-PROVEN on the fourth, `2026-12-24_1345` (PASS, 325 s wall).
+#
+# THE HOST. HUL-1's build without the mod: on `eva2-lko-crewed` (Kerbal X, pid 3620499050,
+# crewed, 93 x 106 km, `Kerbal X Probe` pid 2614652043 16 m beside it) Kerbal X is recorded
+# for 60 s at 1x and committed. Its Mk1-3 pod is the one cabin, so V has one view after Horizon.
+#
+# THE ACTS.
+#   0. The CabinView batch: every loaded interior builds, and the cabin built for the flown ship
+#      stands as stock's own IVA of it does (the eye and every moving part; the lane's oracle).
+#   1. A Mission Rewatch of the flight (the far watch's drone is the active vessel, so nothing on
+#      the instruments can come from stock): V three times: Horizon, the cabin, Free.
+#      In the cabin `Rewatch op=probe check=look` turns the head to its limits, a picture at each.
+#   2. Rewind-to-Launch, the probe focused, a near watch of the ghost 16 m away: the same three
+#      presses with the map opened and closed over the cabin; then into the cabin again, and the
+#      recorded flight ends with it on screen.
+#
+# WHAT IS GATED. Each press's answer, and for each act the picture check three frames after the
+# view comes on: the flight, planet and sky cameras at the eye, the cabin's own camera turned the
+# same way with the same lens, the interior sun turned as the real one, and an orbital speed on
+# the cabin's display. The map suspends the view and gives it back. Whether windows, light and
+# faces LOOK right is judged on the pictures.
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): 1 reuse: GA-1's build, one
+# recording. 2 explicit-UT WarpToUT only. 3 dwells: 60 s recorded, since every press falls inside
+# it. 4/5 no burns, no coasts. 6 retry "none". 7 exact count 1. 8 tier operator (a promotion is a
+# separate call). 9 flight_efficiency.py owed after it. Takes no mouse and no focus.
+# =====================================================================================
+tier = "operator"
+description = "LIVE-PROVEN 2026-12-24 (todo IVA-VIEW-IN-WATCH). On eva2-lko-crewed, Kerbal X is recorded for 60 s and committed; in a Mission Rewatch of it, then in a near watch from the probe beside it, three V presses go Horizon, the Mk1-3 pod's cabin and Free. The CabinView batch checks the cabin against stock's own IVA of the flown ship."
+instanceProfile = "stock-minimal"
+tags = ["IVA-1", "iva", "cabin-view", "watch-mode", "far-watch", "rewatch", "watch-camera",
+        "ingame-batch", "flown", "rewind-to-launch", "kerbin", "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft              = []
+
+# Ast. VPA-167, FLIGHTSTATE index 0 (GA-1's recipe).
+[[fixture.liveState]]
+pid    = 1490391000
+remove = true
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  # LOAD-BEARING: `Watch mounted camera view waits` is Verbose.
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # ---- act 0: every interior, and the cabin against stock's own IVA ----
+  { cmd = "RunTests",   args = { category = "CabinView" }, expect = "OK", budget = 240 },
+  # ---- the flight ----
+  { cmd = "WarpToUT",   args = { ut = "480", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",   args = { ut = "540", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "ca", expect = "OK" },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  # ---- act 1: a Mission Rewatch ----
+  { cmd = "Rewatch",    args = { op = "start", tree = "${ca.rec0tree}" }, label = "rw", expect = "OK", budget = 420 },
+  { cmd = "WarpToUT",   args = { ut = "490", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "iva1-rewatch-start" }, expect = "OK" },
+  { cmd = "Rewatch",    args = { op = "probe", check = "vkey" }, expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",   args = { ut = "494", maxRate = "1" }, expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "iva1-rewatch-horizon" }, expect = "OK" },
+  { cmd = "Rewatch",    args = { op = "probe", check = "vkey" }, expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",   args = { ut = "498", maxRate = "1" }, expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "iva1-rewatch-cabin" }, expect = "OK" },
+  # The head turned as far as it goes: the windows and the other kerbal come into view.
+  { cmd = "Rewatch",    args = { op = "probe", check = "look", target = "up" }, expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",   args = { ut = "500", maxRate = "1" }, expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "iva1-rewatch-cabin-up" }, expect = "OK" },
+  { cmd = "Rewatch",    args = { op = "probe", check = "look", target = "left" }, expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",   args = { ut = "502", maxRate = "1" }, expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "iva1-rewatch-cabin-up-left" }, expect = "OK" },
+  { cmd = "Rewatch",    args = { op = "probe", check = "look", target = "right" }, expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",   args = { ut = "504", maxRate = "1" }, expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "iva1-rewatch-cabin-up-right" }, expect = "OK" },
+  { cmd = "Rewatch",    args = { op = "probe", check = "look", target = "ahead" }, expect = "OK", budget = 60 },
+  { cmd = "Rewatch",    args = { op = "probe", check = "look", target = "left" }, expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",   args = { ut = "506", maxRate = "1" }, expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "iva1-rewatch-cabin-left" }, expect = "OK" },
+  { cmd = "Rewatch",    args = { op = "probe", check = "look", target = "right" }, expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",   args = { ut = "508", maxRate = "1" }, expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "iva1-rewatch-cabin-right" }, expect = "OK" },
+  { cmd = "Rewatch",    args = { op = "probe", check = "vkey" }, expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",   args = { ut = "512", maxRate = "1" }, expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "iva1-rewatch-free" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "iva1-rewatch-done" }, expect = "OK" },
+  { cmd = "Rewatch",    args = { op = "stop" }, expect = "OK", budget = 420 },
+  # ---- act 2: a near watch from the probe beside the ghost ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "${ca.rec0tree}" }, expect = "OK", budget = 300 },
+  { cmd = "SaveGame",   args = { name = "iva1-rewound" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "iva1-rewound", focusPid = "2614652043" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "485", maxRate = "5" }, expect = "OK", budget = 180 },
+  { cmd = "EnterWatchMode", args = { tree = "${ca.rec0tree}" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",   args = { ut = "490", maxRate = "1" }, expect = "OK", budget = 60 },
+  { cmd = "MissionMark", args = { label = "iva1-near-start" }, expect = "OK" },
+  { cmd = "Rewatch",    args = { op = "probe", check = "vkey" }, expect = "OK", budget = 60 },
+  { cmd = "Rewatch",    args = { op = "probe", check = "vkey" }, expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",   args = { ut = "495", maxRate = "1" }, expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "iva1-near-cabin" }, expect = "OK" },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "ExitMapView", expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",   args = { ut = "510", maxRate = "1" }, expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "iva1-near-cabin-after-map" }, expect = "OK" },
+  { cmd = "Rewatch",    args = { op = "probe", check = "vkey" }, expect = "OK", budget = 60 },
+  { cmd = "MissionMark", args = { label = "iva1-near-done" }, expect = "OK" },
+  # ---- into the cabin once more, and the recorded flight ends there (UT 540) ----
+  { cmd = "Rewatch",    args = { op = "probe", check = "vkey" }, expect = "OK", budget = 60 },
+  { cmd = "Rewatch",    args = { op = "probe", check = "vkey" }, expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",   args = { ut = "550", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "iva1-near-after-end" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "iva1-end-done" }, expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 1, max = 1 }
+
+[expectations.logContracts]
+required = [
+  "BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=CabinView scene=FLIGHT",
+  "PASSED: CabinViewInGameTests\\.EveryInteriorBuilds ",
+  "PASSED: CabinViewInGameTests\\.TheCabinStandsAsStocksOwn ",
+  "\\[Rewatch\\] Adopted drone=[0-9]+ member=[0-9a-z_]+",
+  "loadgame focus pid=2614652043 idx=[0-9]+ name='Kerbal X Probe' ",
+  # Rewatch: Horizon, the cabin, Free.
+  "(?s)MISSIONMARK label=iva1-rewatch-start .*?rewatch probe check=VKey modeBefore=Free modeAfter=HorizonLocked camera=none cameraIndex=-1 cameraCount=1 .*?Watch mounted camera chosen: [^\\r\\n]*'IVA, [^\\r\\n]*index=1/1 [^\\r\\n]*filter=0 .*?rewatch probe check=VKey modeBefore=HorizonLocked modeAfter=HorizonLocked camera=IVA,_[A-Za-z_]+ cameraIndex=0 cameraCount=1 .*?Cabin built: interior=Mk1-3 [^\\r\\n]*viewer=.*?Watch mounted camera picture check: [^\\r\\n]*posErrM=0\\.0[0-9]+ turnErrDeg=0\\.0[0-9]* planetsTurnErrDeg=0\\.0[0-9]* skyTurnErrDeg=0\\.0[0-9]* .*?Watch cabin picture check: [^\\r\\n]*cabin=Mk1-3 drawn=True cabinTurnErrDeg=0\\.0[0-9]* lensErrDeg=0\\.0[0-9]* sunTurnErrDeg=0\\.[0-9]+ [^\\r\\n]*Speed='ORB: 2,?[0-9]{3} m/s'.*?Watch mounted camera left: [^\\r\\n]*reason=v-key.*?rewatch probe check=VKey modeBefore=HorizonLocked modeAfter=Free camera=none cameraIndex=-1 cameraCount=1 .*?MISSIONMARK label=iva1-rewatch-done ",
+  # The head stops where stock's does: 80 degrees in the game (its camera prefab, not the class defaults).
+  "rewatch probe check=Look look=left pitch=-80 yaw=-80",
+  "rewatch probe check=Look look=right pitch=0 yaw=80",
+  # Near: the same.
+  "(?s)MISSIONMARK label=iva1-near-start .*?rewatch probe check=VKey modeBefore=Free modeAfter=HorizonLocked camera=none cameraIndex=-1 cameraCount=1 .*?Watch mounted camera chosen: [^\\r\\n]*'IVA, [^\\r\\n]*index=1/1 [^\\r\\n]*filter=0 .*?rewatch probe check=VKey modeBefore=HorizonLocked modeAfter=HorizonLocked camera=IVA,_[A-Za-z_]+ cameraIndex=0 cameraCount=1 .*?Cabin built: interior=Mk1-3 [^\\r\\n]*viewer=.*?Watch mounted camera picture check: [^\\r\\n]*posErrM=0\\.0[0-9]+ turnErrDeg=0\\.0[0-9]* planetsTurnErrDeg=0\\.0[0-9]* skyTurnErrDeg=0\\.0[0-9]* .*?Watch cabin picture check: [^\\r\\n]*cabin=Mk1-3 drawn=True cabinTurnErrDeg=0\\.0[0-9]* lensErrDeg=0\\.0[0-9]* sunTurnErrDeg=0\\.[0-9]+ [^\\r\\n]*Speed='ORB: 2,?[0-9]{3} m/s'.*?Watch mounted camera left: [^\\r\\n]*reason=v-key.*?rewatch probe check=VKey modeBefore=HorizonLocked modeAfter=Free camera=none cameraIndex=-1 cameraCount=1 .*?MISSIONMARK label=iva1-near-done ",
+  # The map takes the picture and gives it back.
+  "(?s)MISSIONMARK label=iva1-near-start .*?Watch mounted camera view waits: [^\\r\\n]*reason=not-flight-view.*?Watch mounted camera view on: .*?MISSIONMARK label=iva1-near-done ",
+  # The flight ends with the cabin on screen: the view goes and the cabin is taken down.
+  "(?s)MISSIONMARK label=iva1-near-done .*?Watch mounted camera view on: .*?Watch mounted camera left: [^\\r\\n]*reason=.*?Cabin taken down: .*?MISSIONMARK label=iva1-end-done ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "Watch cabin view cannot be shown",
+  "\\[GhostCabin\\] No figure prefab",
+  # Every picture is taken from the eye, with the planet, the sky and the cabin turned alike.
+  "Watch mounted camera picture check: [^\\r\\n]*posErrM=(?:0\\.[1-9]|[1-9])",
+  "Watch mounted camera picture check: [^\\r\\n]*[tT]urnErrDeg=(?:0\\.[1-9]|[1-9]|-)",
+  "Watch cabin picture check: [^\\r\\n]*cabinTurnErrDeg=(?:0\\.[1-9]|[1-9])",
+  "\\[Rewatch\\] Entry refused",
+  "\\[Rewatch\\] Aborted phase=",
+  "invokerewindtolaunch (?:refused|failed)",
+  "enterwatchmode rejected",
+  "warptout refused",
+]
+
+[runtime]
+budgetSeconds = 3000
+kspSettings = { DECLUTTER_KSC = false }
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
