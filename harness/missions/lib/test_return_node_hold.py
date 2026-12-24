@@ -190,7 +190,8 @@ class ArmedLaneTests(unittest.TestCase):
         scen = os.path.join(_HARNESS, "scenarios")
         armed = {}
         for name in sorted(os.listdir(scen)):
-            if name.endswith(".toml"):
+            # RCA-k and RCB-k are written from these lanes and carry their parameters.
+            if name.endswith(".toml") and not name.startswith(("RCA-", "RCB-")):
                 with open(os.path.join(scen, name), "rb") as fh:
                     mp = tomllib.load(fh).get("driver", {}).get("missionParams", {})
                 if KEY in mp:
