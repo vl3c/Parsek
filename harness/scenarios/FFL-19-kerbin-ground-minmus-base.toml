@@ -3,7 +3,7 @@ id = "FFL-19-kerbin-ground-minmus-base"
 # =====================================================================================
 # A LOOPED FLIGHT FROM THE PAD TO A BASE ON THE GROUND OF MINMUS, WHICH IT DOCKS WITH AND LEAVES AGAIN: MINMUS IS THERE
 # ON THREE LAUNCHES OF FOUR RUNNING, AND THE OTHER IS WATCHED AT THE BASE.
-# AUTHORED 2026-12-24. NOT FLOWN YET.
+# AUTHORED 2026-12-24, LIVE-PROVEN the same day: `2026-12-24_1404` PASS on its first flight (690a1af4b, 198 s).
 #
 # RULES (docs/dev/route-and-loop-rules.md): a base on the ground turns with its moon and needs no timing of its own; the
 # flight waits for the turn of Kerbin's ground and for Minmus, as it would with no base there. A loop meets the base as
@@ -38,9 +38,9 @@ id = "FFL-19-kerbin-ground-minmus-base"
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "NOT FLOWN YET. A made-up flight (preset forged-kerbin-ground-minmus-base) from the pad to a base on the ground of Minmus, docked there for ten minutes and undocked again, looped for four launches running: the dock at a base leaves the loop timed, Minmus's edge has no step on three of them, and the fourth is drawn through its dock and undock."
+description = "A made-up flight (preset forged-kerbin-ground-minmus-base) from the pad to a base on the ground of Minmus, docked there for ten minutes and undocked again, looped for four launches running: the dock at a base leaves the loop timed, Minmus's edge has no step on three of them, and the fourth is drawn through its dock and undock."
 instanceProfile = "stock-minimal"
-tags = ["FFL-19", "forged-flight", "player-loop", "loop-playback", "ground-launch", "surface-base", "docking", "seam-census", "kerbin", "minmus", "map-render", "pending-flight"]
+tags = ["FFL-19", "forged-flight", "player-loop", "loop-playback", "ground-launch", "surface-base", "docking", "seam-census", "kerbin", "minmus", "map-render", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/pad-runway-pair"

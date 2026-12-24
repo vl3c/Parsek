@@ -3,7 +3,7 @@ id = "FFL-20-forged-minmus-base-route"
 tier = "operator"
 # =====================================================================================
 # A SUPPLY ROUTE FROM THE PAD TO A BASE ON THE GROUND OF MINMUS DELIVERS ON TWO LAUNCHES RUNNING.
-# AUTHORED 2026-12-24. NOT FLOWN YET.
+# AUTHORED 2026-12-24, LIVE-PROVEN the same day: `2026-12-24_1408` PASS on its first flight (690a1af4b, 214 s).
 #
 # RULES (docs/dev/route-and-loop-rules.md): a route leaves when the ground, the moon and the stop stand as recorded. The
 # base turns with Minmus, so it asks for nothing of its own: the route leaves on the launches of FFL-19, the same flight as
@@ -33,9 +33,9 @@ tier = "operator"
 #   6 fail fast: retry "none".                 7 windows: recordings, counters and tank reads exact.
 #   8 tier operator; expected wall about 240 s. 9 flight_efficiency.py owed.
 # =====================================================================================
-description = "NOT FLOWN YET. A made-up flight (preset forged-kerbin-ground-minmus-base) from the pad to a base on the ground of Minmus, run as a supply route: it leaves when Kerbin's ground and Minmus stand as recorded, and leaves 10 LiquidFuel in the unloaded base on two launches running."
+description = "A made-up flight (preset forged-kerbin-ground-minmus-base) from the pad to a base on the ground of Minmus, run as a supply route: it leaves when Kerbin's ground and Minmus stand as recorded, and leaves 10 LiquidFuel in the unloaded base on two launches running."
 instanceProfile = "stock-minimal"
-tags = ["FFL-20", "forged-flight", "logistics", "route", "ground-launch", "surface-base", "minmus", "docking", "pending-flight"]
+tags = ["FFL-20", "forged-flight", "logistics", "route", "ground-launch", "surface-base", "minmus", "docking", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/pad-runway-pair"
