@@ -42,14 +42,14 @@ namespace Parsek.Tests.Race
             };
 
         /// <param name="race">False: stock Kerbin, whose home is site 0 and whose ground is natural elsewhere.</param>
-        internal static void Write(SiteRow home, bool race = true, bool fullyBuilt = false)
+        internal static SitesReading Reading(SiteRow home, bool race = true, bool fullyBuilt = false)
         {
-            double lon = SitePlacementMath.LongitudeEast(Lifted(-74.629685, OriginLongitude, home), home.LongitudeShift);
-            double latitude = Lifted(-0.09175, OriginLatitude, home);
-            var reading = new SitesReading
+            double lon = SitePlacementMath.LongitudeEast(Lifted(TestCommandSitesCheck.StockSpaceCenterLongitude, OriginLongitude, home), home.LongitudeShift);
+            double latitude = Lifted(TestCommandSitesCheck.StockSpaceCenterLatitude, OriginLatitude, home);
+            return new SitesReading
             {
                 BodyName = "Kerbin", SpaceCenterFound = true, SpaceCenterLatitude = latitude, SpaceCenterLongitude = lon,
-                SpaceCenterAltitude = 67.525 + home.HeightAboveStockMeters,
+                SpaceCenterAltitude = TestCommandSitesCheck.StockSpaceCenterAltitude + home.HeightAboveStockMeters,
                 RecoveryFound = true, RecoveryLatitude = latitude, RecoveryLongitude = lon,
                 LaunchSites = new List<LaunchSitePointRow>
                 {
@@ -62,8 +62,16 @@ namespace Parsek.Tests.Race
                     Height = race && i > 2 ? 64.785 + Rows[i - 2].HeightAboveStockMeters : StockGround[i],
                 }).ToList(),
             };
-            foreach (string line in TestCommandSitesReadback.LogLines(
-                TestCommandSitesReadback.BuildPayload(reading), ListHandlesKind.Sites))
+        }
+
+        /// <param name="tolerance">Above 0: the lane's step also compares the reading with the home's row.</param>
+        internal static void Write(SiteRow home, bool race = true, bool fullyBuilt = false, double tolerance = 0.0)
+        {
+            SitesReading reading = Reading(home, race, fullyBuilt);
+            List<KeyValuePair<string, string>> payload = TestCommandSitesReadback.BuildPayload(reading);
+            TestCommandSitesCheck.AddTo(payload, reading, tolerance > 0.0 ? home.Slot : -1, tolerance);
+            foreach (string line in TestCommandSitesReadback.LogLines(payload, ListHandlesKind.Sites)
+                .Concat(TestCommandSitesCheck.LogLines(payload, ListHandlesKind.Sites)))
                 ParsekLog.Info("TestCommands", line);
         }
     }

@@ -60,6 +60,18 @@ namespace Parsek.TestCommands
                 return;
             }
 
+            string siteArg = ArgOrNull(cmd, TestCommandSitesCheck.ExpectSiteArgKey);
+            string toleranceArg = ArgOrNull(cmd, TestCommandSitesCheck.ToleranceArgKey);
+            if (!TestCommandSitesCheck.TryParse(siteArg, toleranceArg, kind,
+                out int expectSite, out double tolerance, out rejectReason))
+            {
+                ParsekLog.Warn(Tag, string.Format(CultureInfo.InvariantCulture,
+                    "listhandles rejected reason={0} kind={1} expectSite={2} tolerance={3}",
+                    rejectReason, kindArg, siteArg, toleranceArg));
+                SetExecResult("REJECTED", null, rejectReason);
+                return;
+            }
+
             List<KeyValuePair<string, string>> payload;
             switch (kind)
             {
@@ -84,8 +96,12 @@ namespace Parsek.TestCommands
                     payload = TestCommandTimelineReadback.BuildPayload(GatherTimelineReadback());
                     break;
                 case ListHandlesKind.Sites:
-                    payload = TestCommandSitesReadback.BuildPayload(GatherSitesReading());
+                {
+                    SitesReading sites = GatherSitesReading();
+                    payload = TestCommandSitesReadback.BuildPayload(sites);
+                    TestCommandSitesCheck.AddTo(payload, sites, expectSite, tolerance);
                     break;
+                }
                 case ListHandlesKind.Rivals:
                     payload = TestCommandRivalsReadback.BuildPayload(GatherRivalsReading());
                     break;
@@ -114,6 +130,7 @@ namespace Parsek.TestCommands
             for (int i = 0; i < timelineLines.Count; i++)
                 ParsekLog.Info(Tag, timelineLines[i]);
             List<string> sitesLines = TestCommandSitesReadback.LogLines(payload, kind);
+            sitesLines.AddRange(TestCommandSitesCheck.LogLines(payload, kind));
             for (int i = 0; i < sitesLines.Count; i++)
                 ParsekLog.Info(Tag, sitesLines[i]);
             List<string> rivalsLines = TestCommandRivalsReadback.LogLines(payload, kind);

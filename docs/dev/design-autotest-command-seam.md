@@ -1959,6 +1959,8 @@ No side effects, so every refusal is `REJECTED` and there is no `ERROR` terminal
 | arg | values | meaning |
 |---|---|---|
 | `kind` | `rewindpoints` \| `committed` \| `active` \| `chains` \| `routes` \| `timeline` \| `sites` \| `rivals` \| `board` | REQUIRED. Which handle family to enumerate. Fail-closed, case-sensitive (the `LoadGame scene=` rule): absent is `REJECTED kind-arg-missing`, anything else is `REJECTED kind-arg-invalid kind=<raw>`. Mirrored in `hlib.VERB_SCOPED_CLOSED_ARGS` so a typo is INVALID(spec-invalid) before a boot. |
+| `expectSite` | `0` to `3` | OPTIONAL, `kind=sites` only, together with `tolerance`: compares the reading with that slot of the race site table (see `kind=sites`). On any other family `REJECTED expect-site-kind-mismatch`; no slot of the table, or missing beside a `tolerance`, `REJECTED expect-site-invalid`. Checked pre-launch by `hlib.validate_list_handles_expect_site`. |
+| `tolerance` | metres above 0 | OPTIONAL, with `expectSite`. Missing beside it, not a finite number or not above 0: `REJECTED tolerance-invalid`. |
 | `expectDigest` | eight lowercase hex digits | OPTIONAL, `kind=chains` only. The digest of an earlier chains capture, normally `${<label>.digest}`; the answer then carries `expected=` and `match=`. On any other family `REJECTED expect-digest-kind-mismatch`; any other shape (including an unsubstituted `${...}`) `REJECTED expect-digest-invalid`. Checked pre-launch by `hlib.validate_list_handles_expect_digest`. |
 
 **Payload grammar.** Every value is `InvariantCulture` and percent-encoded on the wire
@@ -2105,8 +2107,19 @@ The digest exists so the D18 `chain-state-rederived` readback can be compared
   editor=.. lat=.. lon=.. alt=.. src=..` per enumerated spawn point and one `listhandles sites
   terrain index=<j> name=.. lat=.. lon=.. height=..` per sample, mirrored in
   `hlib.LISTHANDLES_SITES_*` (`ListHandlesSourceSyncTests`). `expectDigest=` is refused on it
-  like every non-chains family (T-46 adds a tolerance comparator). First consumer:
-  RACE-0-stock-sites-baseline.
+  like every non-chains family. First consumer: RACE-0-stock-sites-baseline.
+
+  With `expectSite=<slot> tolerance=<m>` (multiplayer T-46; pure `TestCommandSitesCheck`) the read is
+  also compared with that slot's row of `SiteTable`, and the payload gains `expectSite=<slot>
+  tolerance=<m> mismatches=<n>` and, per compared fact, `check<i>=<name> check<i>off=<m or none>
+  check<i>result=<ok|mismatch>`: `spaceCenter` (place and height), `recovery` (place), `pad` and
+  `runway` (the place of the launch points; their height goes with the building's level, and the
+  runway counts from the nearest of the three levels' start spots) and `ground` (the terrain height at
+  the site's pad). `off` is the distance in metres; on the tolerance is `ok`, and a fact that could not
+  be read, or another home world, is `mismatch`. The site is lifted flat, so its points turn up to a
+  metre off the row's: 3 m is a sound tolerance. The answer is OK either way; a lane pins the log:
+  `listhandles sites check index=<i> name=.. site=.. off=.. tolerance=.. result=..` per fact, then
+  `listhandles sites checked site=.. tolerance=.. mismatches=..`. Consumer: SITES-1-four-sites.
 
 - `kind=rivals count=<n> truncated=<b> lane=<no-race|none|on|stopped> rival<i>=<first 8 of the player
   id> rival<i>slot=<site slot> rival<i>look=<look> rival<i>seq=<share number> rival<i>recs=<recordings>
