@@ -569,6 +569,46 @@ namespace Parsek.Tests.LoopRules
             }
         }
 
+        /// <summary>A loop that leaves a moon's ground, docks round the planet and flies on is not timed: it keeps its
+        /// interval, and waits no months until moon, ground and station all stand as recorded.</summary>
+        [Fact]
+        public void ALoopThatFliesOnAfterThePlanetsStation_KeepsItsInterval()
+        {
+            LoopFlight l = ForgedFlights.Play(world, "minmus-refinery-run-and-back", false);
+            Assert.True(l.Refusal == null, l.Refusal);
+            Assert.Equal("plain", LaunchTable.Kind(l.Unit));
+            List<LaunchTable.Launch> launches = LaunchTable.First(l.Unit, 3);
+            Assert.Equal(l.Unit.SpanEndUT, launches[0].UT, 0);
+            Assert.InRange(launches[1].UT - launches[0].UT, 1.0, l.Unit.SpanEndUT - l.Unit.SpanStartUT);
+        }
+
+        /// <summary>The clock such a flight had before it was timed at all, as version 1.0.5 ran it: one ship after the
+        /// other at the interval. A save hands that one over, so the ship on its way home then is flown to its end.</summary>
+        [Theory]
+        [InlineData("Mun", "Kerbin", 200e3, 137344.0, 37121.1)]
+        [InlineData("Ike", "Duna", 100e3, 123977.6, 21826.5)]
+        public void ALoopFromAMoonsGroundHome_TakesOverTheClockItHad(
+            string moonName, string planetName, double altitude, double firstUT, double everySeconds)
+        {
+            ForgedFlight flight = FlightForge.Forge(world, ForgedFlights.FromUT,
+                Stop.Ground(moonName, waitSeconds: 60), Stop.Station("K", planetName, altitude));
+            flight.Name = "moon-ground-planet-station";
+            LoopFlight l = ForgedFlights.Play(world, flight, false);
+            Assert.True(l.Refusal == null, l.Refusal);
+            double span = l.Unit.SpanEndUT - l.Unit.SpanStartUT;
+            l.Mission.LoopIntervalSeconds = span + 600.0;
+            l.Mission.LoopTimeUnit = LoopTimeUnit.Sec;
+            l.Mission.LoopAnchorUT = 1.0;
+            double now = firstUT + 3.5 * everySeconds;
+            l.Mission.LoopTrueWindowsFromUT = now;
+            l.BuildAgain(now);
+            Meeting(l);
+            Assert.NotNull(l.Unit.EarlierRun);
+            Assert.InRange(l.Unit.EarlierRun.Unit.PhaseAnchorUT, firstUT - 1.0, firstUT + 1.0);
+            Assert.InRange(l.Unit.EarlierRun.Unit.CadenceSeconds, everySeconds - 1.0, everySeconds + 1.0);
+            Assert.InRange(l.Unit.EarlierRun.UntilUT - (firstUT + 3.0 * everySeconds), span - 1.0, span + 1.0);
+        }
+
         private sealed class OpenRoute : IRouteRuntimeEnvironment
         {
             public bool TryResolveEndpoint(RouteEndpoint endpoint, out string reason) { reason = ""; return true; }

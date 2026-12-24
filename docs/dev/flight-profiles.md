@@ -1598,8 +1598,8 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | FFL-4-opm-polta-priax | operator | gloops-airshow +inj forged-opm-... | seam | - | warp, time-jump | OuterPlanetsReplay | LIVE-PROVEN 2026-12-24 |
 | FFL-5-opm-neidon-thatmo-orbit | operator | gloops-airshow +inj forged-opm-... | seam | - | warp, time-jump | - | LIVE-PROVEN 2026-12-24 |
 | FFL-6-opm-kerbin-tal-landing | operator | gloops-airshow +inj forged-opm-... | seam | Kerbin | warp, time-jump | - | LIVE-PROVEN 2026-12-24 |
-| FFL-60-forged-kerbin-station-mun-station-route | operator | pad-runway-pair +inj forged-ker... | seam | Kerbin, Mun | reload, save, warp, scene-change | - | AUTHORED 2026-12-24, NEVER FLOWN |
-| FFL-61-forged-mun-station-kerbin-station-route | operator | pad-runway-pair +inj forged-mun... | seam | Kerbin, Mun | reload, save, warp, scene-change | - | AUTHORED 2026-12-24, NEVER FLOWN |
+| FFL-63-forged-kerbin-station-mun-station-route | operator | pad-runway-pair +inj forged-ker... | seam | Kerbin, Mun | reload, save, warp, scene-change | - | AUTHORED 2026-12-24, NEVER FLOWN |
+| FFL-64-forged-mun-station-kerbin-station-route | operator | pad-runway-pair +inj forged-mun... | seam | Kerbin, Mun | reload, save, warp, scene-change | - | AUTHORED 2026-12-24, NEVER FLOWN |
 | FFL-7-minmus-ground-duna-orbit | operator | pad-runway-pair +inj forged-min... | seam | Kerbin, Minmus, Duna | warp, time-jump | - | LIVE-PROVEN 2026-12-24 |
 | FFL-8-minmus-orbit-duna-landing | operator | pad-runway-pair +inj forged-min... | seam | Kerbin, Minmus, Duna | warp, time-jump | - | LIVE-PROVEN 2026-12-24 |
 | FFL-9-kerbin-past-eve-moho | operator | pad-runway-pair +inj forged-ker... | seam | Kerbin, Moho, Eve | warp, time-jump | - | LIVE-PROVEN 2026-12-24 |

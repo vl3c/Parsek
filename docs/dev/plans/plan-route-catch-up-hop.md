@@ -352,6 +352,9 @@ out seen backwards: the same sums with the sign of `D` turned.
   where the icon changes body), and the aimed one after it. `MoonBend` aims the coast for its new length.
 - `MoonLaunch` holds what one launch changes, for the drawing; `LoopPathLaunch` holds how late it is at every recorded instant.
 - `MissionPeriodicity.FliesRoundBody` keeps the constraint of a station round the planet for a flight that starts at the moon.
+- With the station constraint kept, such a flight would fall to the whole periods when `MoonMeeting` refuses it, and wait months until moon, ground and
+  station all stand as recorded: `LeavesAMoonForAStationOfItsPlanet` refuses it there, so it launches at its interval as before. The clock an older
+  save hands over is built with the same refusal, and is the one 1.0.5 ran.
 - `ReadMoonMeeting` refuses a flight that stops at a third station, or that touches the planet's ground before its first station or after its last one.
 
 **Drawing.** `LoopPathTurn.Between(fromUT, before, untilUT, after)` changes the turn where a way goes over, and `PathWait` carries the ship round while the clock stands. A head placed for the time

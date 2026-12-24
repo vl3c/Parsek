@@ -27,9 +27,10 @@ namespace Parsek
                 return request.Periods.Support == Support.UnsupportedCrossParent ? LaunchRefusals.ToAnotherPlanet
                     : request.Periods.Support == Support.UnsupportedRendezvous ? LaunchRefusals.StationNotUsable
                     : LaunchRefusals.NoCommonPeriod;
-            // A route's cargo does not wait the years until a moon it left, that moon's ground and a station of the
-            // planet all stand as recorded.
-            if (request.Mission.IsRouteOwned && LeavesAMoonForAStationOfItsPlanet(request))
+            // Nobody waits the years until a moon the flight left, that moon's ground and a station of the planet all
+            // stand as recorded; before such a flight was timed at all (MoonMeeting) it launched at its interval, and
+            // the clock a save hands over is still that one.
+            if (LeavesAMoonForAStationOfItsPlanet(request))
                 return LaunchRefusals.StationNotUsable;
             Mission mission = request.Mission;
             RecordingTree tree = request.Tree;

@@ -431,6 +431,8 @@ after it, everything is turned with the moon. The wait is less than one lap, cos
 - Without a low orbit only the coast changes, by at most 5% of its time and with a burn within the limit of section 16. It turns the
   path up to 20 degrees to its launch site, or brings it to its station some minutes sooner or later. A launch that neither fits is left out, so from a Mun station to a
   Kerbin station a ship leaves every 6 Kerbin days in the example flown here, not at every lap.
+  A station round the planet on a tilted orbit fits less often still: at 30 degrees and with no low orbit flown, gaps of up to 109 days.
+- A loop or route from a moon's ground that docks round the planet and then flies on is not timed yet: it keeps the interval the player set.
 - The low orbit has to be flown, round and level: no launch gets an orbit that was not flown.
 - A dropped stage still in orbit goes round with the ship during the wait. One that comes down on the planet after the wait would miss its
   place, so it is not drawn on a launch that waits. A ship that was left in orbit goes on alone, without a wait.
