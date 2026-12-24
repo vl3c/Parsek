@@ -1409,8 +1409,11 @@ def _structure_of(expectations: Optional[Mapping], folder_files: Optional[Mappin
         if save.files is None or save.problems or report.errors:
             unread.append(save.label)
         elif report.own_player is not None:  # a save in no race (the lane's host save) has no mirror
-            mirrors.append(racestructure.MirrorInput(save.label, report.own_player,
-                                                     own_mirror(files)))
+            sfs = files.get(SAVE_FILE, b"").decode("utf-8", errors="replace")
+            replaced = saveparse.parse_parsek_scenario(sfs).supersedes
+            mirrors.append(racestructure.MirrorInput(
+                save.label, report.own_player, own_mirror(files),
+                tuple(row.old_recording_id for row in replaced)))
     block = expectations.get(RACE_BLOCK) if isinstance(expectations, Mapping) else None
     return racestructure.evaluate(block, folder_files, folder_errors, mirrors, unread)
 

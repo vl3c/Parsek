@@ -2552,8 +2552,24 @@ Owed:
   gave as many recordings as at the stock site.
 - **Next:** the structure facets are armed after a second reading run.
 - **The later lanes:** RCB-2 to RCB-5 and RCA-3 to RCA-5 (T-57) are rows of the schedule; RCA-2's
-  patterns after its flight are armed there (`gate`). T-56's rewinds and Re-Flys and T-55's
-  variants are flights the CS specs do not have, so the generator needs a step table for them first.
+  patterns after its flight are armed there (`gate`). T-56's rewinds and Re-Flys are
+  flights the CS specs do not have, so the generator needs a step table for them first (T-55's variants
+  took theirs from the RW lanes: MP-RACE-INTEGRATION-LANES).
+
+## MP-RACE-INTEGRATION-LANES: nine single-player lanes flown again inside a race, RCI-1 to RCI-9 [BUILT 2026-12-24, NEVER FLOWN; multiplayer T-55; test only, no player-visible change]
+
+`harness/tools/build_race_campaign.py` writes them from `campaigns/integration/rival-campaign.toml` and
+the RW, SWS and H79 specs: the same steps and pins, with a rival's flights in the game, exchanges with
+the shared folder between the steps, and silence while a Re-Fly runs (`harness/README.md`, "The race
+campaign").
+
+Owed:
+
+- **The nine flights,** each alone with `run.py --lease --id`; RCI-9 on `stock-minimal`, the others on
+  `stock-tree`, about 40 minutes together.
+- **Then:** a green lane's `status` in the table is changed, which writes the single-player spec's own
+  batch split and arms its windows, and its id leaves `INTERIM_PIN_IDS`. The structure facets are armed
+  after two reading runs.
 
 ## MP-RACE6-SECOND-FORM: the lane in which two players' saves exchange a flight, RACE-6 [FIRST FORM AND THE MILESTONE BUILT 2026-12-23, LIVE-PROVEN 2026-12-24, branch `mp/t-28-race-6`; multiplayer T-39 and T-19's `sync`; test only, no player-visible change; the rest of the SECOND FORM (T-28) is OPEN]
 

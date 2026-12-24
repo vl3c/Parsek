@@ -19,7 +19,6 @@ namespace Parsek.Tests.Race
     public abstract class RaceLaneStage : IDisposable
     {
         private const string Seam = "TestCommands";
-        private readonly string spec;
         private readonly string root = Path.Combine(Path.GetTempPath(), "parsek-lane-" + Guid.NewGuid().ToString("N"));
         private readonly ParsekRaceBoot boot = new ParsekRaceBoot();
         private readonly List<string> log = new List<string>();
@@ -27,12 +26,17 @@ namespace Parsek.Tests.Race
         private string save;
         private RaceSession session;
         private bool inFlight;
+        private string career;
+        private readonly List<Recording> flown = new List<Recording>();
+
+        /// <summary>The lane's id; a class that plays several names each before its patterns are read.</summary>
+        protected string Spec;
 
         /// <param name="folder">A folder of <c>harness/fixtures/race/</c>.</param>
         /// <param name="spec">The lane's id.</param>
         protected RaceLaneStage(string folder, string spec)
         {
-            this.spec = spec;
+            Spec = spec;
             Reset();
             ParsekLog.TestSinkForTesting = log.Add;
             ParsekLog.VerboseOverrideForTesting = true;
@@ -128,12 +132,105 @@ namespace Parsek.Tests.Race
                 TestCommandNewGame.BuildCompletePayload(NewGameMode.Career, NewGamePreset.Normal, saveName, "SPACECENTER", 1, 25000, 0, 0)), 11.0));
         }
 
+        /// <summary>
+        /// As staging lays it: a race of <c>fixtures/race-overlay/</c> over a campaign fixture, loaded into the
+        /// Space Center with the flights and the ledger that fixture has.
+        /// </summary>
+        /// <param name="overlay">Name and seat, <c>cs-career/slot0</c>.</param>
+        /// <param name="fixture">A save of <c>harness/fixtures/saves/</c>.</param>
+        protected void Overlay(string overlay, string fixture)
+        {
+            save = fixture;
+            career = Path.Combine(FixtureCorpus.HarnessSavesRoot(), fixture);
+            string from = Race1LaneLogTests.Repo(("harness/fixtures/race-overlay/" + overlay).Split('/'));
+            Copy(Path.Combine(career, "Parsek", "Recordings"), Path.Combine(SaveDirectory, "Parsek", "Recordings"));
+            Copy(Path.Combine(from, "Race"), Path.Combine(SaveDirectory, "Parsek", "Race"));
+            string local = Path.Combine(SaveDirectory, "Parsek", "Race", RaceManifestCodec.LocalFileName);
+            File.WriteAllText(local, File.ReadAllText(local).Replace("${raceShared}", SharedPath));
+            string reason;
+            ConfigNode node = ConfigNode.Parse(File.ReadAllText(Path.Combine(from, "race-scenario.cfg"))).GetNode("SCENARIO");
+            Assert.True(RaceLinkCodec.TryRead(node, out link, out reason), reason);
+            boot.DecideAtRequest(GameScenes.MAINMENU, default(ParsekRaceBoot.GameFacts));
+            Scene(false, true);
+        }
+
+        private static void Copy(string from, string to)
+        {
+            foreach (string file in Directory.GetFiles(from, "*", SearchOption.AllDirectories))
+            {
+                string copy = Path.Combine(to, file.Substring(from.Length + 1));
+                Directory.CreateDirectory(Path.GetDirectoryName(copy));
+                File.Copy(file, copy);
+            }
+        }
+
+        private void LoadCareer()
+        {
+            foreach (ConfigNode node in FixtureCorpus.ScenarioNode(career).GetNodes("RECORDING_TREE"))
+            {
+                RecordingTree tree = RecordingTree.Load(node);
+                RecordingStore.AddCommittedTreeInternal(tree);
+                foreach (Recording rec in tree.Recordings.Values)
+                    Commit(rec);
+            }
+            Assert.True(Ledger.LoadFromNode(FixtureCorpus.LoadTextNode(Path.Combine(career, "Parsek", "GameState", "ledger.pgld"))));
+            foreach (Recording rec in flown)
+                CommitFlown(rec);
+        }
+
+        /// <summary>With the hashes a load gives a recording that has none yet.</summary>
+        private void Commit(Recording rec)
+        {
+            string file = Path.Combine(SaveDirectory, "Parsek", "Recordings", rec.RecordingId);
+            rec.PrecHash = SidecarContentHash.ComputeFile(file + ".prec");
+            if (rec.VesselSnapshotHash == null && File.Exists(file + "_ghost.craft"))
+                rec.GhostSnapshotHash = SidecarContentHash.ComputeFile(file + "_ghost.craft");
+            RecordingStore.AddCommittedInternal(rec);
+        }
+
+        private void CommitFlown(Recording rec)
+        {
+            var tree = new RecordingTree { Id = rec.TreeId, TreeName = rec.VesselName, RootRecordingId = rec.RecordingId };
+            tree.AddOrReplaceRecording(rec);
+            RecordingStore.AddCommittedTreeInternal(tree);
+            Commit(rec);
+        }
+
+        /// <summary><c>CommitTree</c>: a short hop is flown and committed.</summary>
+        protected void CommitHop(double startUT)
+        {
+            string id = "rec_" + flown.Count.ToString("x32");
+            string file = Path.Combine(SaveDirectory, "Parsek", "Recordings", id);
+            var rec = new Recording
+            {
+                RecordingId = id, TreeId = "tree_" + flown.Count.ToString("x32"), VesselName = "Jumping Flea", ExplicitStartUT = startUT,
+                ExplicitEndUT = startUT + 5, MergeState = MergeState.Immutable,
+            };
+            for (int i = 0; i <= 5; i++)
+                rec.Points.Add(new TrajectoryPoint { ut = startUT + i, altitude = 70, bodyName = "Kerbin" });
+            TrajectorySidecarV2.Write(file + ".prec", rec, 1);
+            SnapshotSidecarCodec.Write(file + "_ghost.craft", VesselSnapshotBuilder.FleaRocket("Jumping Flea", "Jebediah Kerman", 7).Build());
+            flown.Add(rec);
+            CommitFlown(rec);
+        }
+
+        /// <summary><c>NewGame</c> of a single-player save, through the main menu; the next <see cref="Scene"/> is the race save's.</summary>
+        protected void OtherSave(string name)
+        {
+            LeaveScene();
+            session = null;
+            boot.DecideAtRequest(GameScenes.MAINMENU, default(ParsekRaceBoot.GameFacts));
+            boot.DecideAtRequest(GameScenes.SPACECENTER, new ParsekRaceBoot.GameFacts { HasGame = true, ActiveGameMode = true, SaveFolder = name });
+        }
+
         private void Load()
         {
             RecordingPaths.SaveRootOverrideForTesting = SaveDirectory;
             RecordingStore.ResetForTesting();
             Ledger.ResetForTesting();
             EffectiveState.ResetCachesForTesting();
+            if (career != null)
+                LoadCareer();
             var mark = new ConfigNode("SCENARIO");
             RaceLinkCodec.Write(mark, link);
             var facts = new ParsekRaceBoot.GameFacts { HasGame = true, RaceNode = mark, ActiveGameMode = true, SaveFolder = save };
@@ -142,17 +239,20 @@ namespace Parsek.Tests.Race
             ParsekRaceBoot.ApplyAfterLoad(ParsekRaceBoot.DecideFor(facts), "SPACECENTER");
         }
 
+        private void LeaveScene()
+        {
+            session.Sync.Stop();
+            session.Runtime.SceneExit();
+            // lastSyncRealTime counts whole seconds, and between two scenes of the game there is more than one.
+            Thread.Sleep(1000 - DateTime.UtcNow.Millisecond);
+        }
+
         /// <summary>A scene of the save begins; the one before it ends.</summary>
         /// <param name="flight">Else the Space Center.</param>
         protected void Scene(bool flight, bool loadedSave = false)
         {
             if (session != null)
-            {
-                session.Sync.Stop();
-                session.Runtime.SceneExit();
-                // lastSyncRealTime counts whole seconds, and between two scenes of the game there is more than one.
-                Thread.Sleep(1000 - DateTime.UtcNow.Millisecond);
-            }
+                LeaveScene();
             if (loadedSave)
                 Load();
             inFlight = flight;
@@ -306,7 +406,7 @@ namespace Parsek.Tests.Race
 
         protected string[] Patterns(string key)
         {
-            return SinglePlayerInertnessTests.Patterns(File.ReadAllText(Race1LaneLogTests.Repo("harness", "scenarios", spec + ".toml")), key);
+            return SinglePlayerInertnessTests.Patterns(File.ReadAllText(Race1LaneLogTests.Repo("harness", "scenarios", Spec + ".toml")), key);
         }
 
         /// <summary>The defect changes what was written, and the lane sees it.</summary>

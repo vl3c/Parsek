@@ -838,7 +838,9 @@ values = ["committed-interaction-claiming", "ghost-conversion-quicksave",
 # another player's game at their dates, are no vessels, and are still there after a rewind.
 # `isolation` (multiplayer T-27, claimed by RACE-4-isolation-whole-save): one session played from one save
 # without rivals and with them leaves the same save.
+# `integration` (multiplayer T-55, claimed by RCI-1 to RCI-9): single-player lanes with rewinds, Re-Flys, loads
+# and a supply route flown again inside a race, their own pins unchanged.
 [D19]  # competitive multiplayer race
 values = ["stock-sites", "create", "join", "refusal", "ingame", "setup-ui", "player-sites", "launch-rules",
           "content-check", "refused-load", "two-saves", "quickload-drop", "import",
-          "rival-ghosts", "isolation", "campaign"]
+          "rival-ghosts", "isolation", "campaign", "integration"]
