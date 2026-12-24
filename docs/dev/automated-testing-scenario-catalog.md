@@ -157,7 +157,8 @@ report; headline values only here.
   RACE-2 (T-24) claims `import`: a shared folder with conflict copies, a half-synced share and one of a
   newer Parsek is taken in as far as it can be trusted.
   RACE-3 (T-26) claims `rival-ghosts`: a rival's shared flights are in another player's game at their
-  dates, are no vessels, and are still there after a rewind.
+  dates, are no vessels, and are still there after a rewind. RACE-12 (T-33) has a ship that was really
+  flown (the folder RCA-1 left), from its climb to its recovery.
   RACE-4 (T-27) claims `isolation`: one session played from one save without rivals and with them leaves
   the same save.
   RCA-1, RCB-1 and RCA-2 (T-50, T-53) claim `campaign`: two careers fly the scripted career's own

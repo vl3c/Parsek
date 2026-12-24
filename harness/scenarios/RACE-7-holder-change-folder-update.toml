@@ -4,7 +4,7 @@ tier = "operator"
 # =====================================================================================
 # A RIVAL TAKES OVER A FIRST THIS PLAYER HOLDS, AND THE GAME SAYS SO ONCE (multiplayer T-32,
 # docs/dev/plans/multiplayer/test-and-harness.md; design docs/dev/design-competitive-multiplayer.md
-# 7.13). AUTHORED 2026-12-24, NEVER FLOWN.
+# 7.13). LIVE-PROVEN ON ITS FIRST FLIGHT, 2026-12-24_0311 (58 s).
 #
 # WHAT IT PROVES, in a running Space Center and with nobody flying:
 #   start over Ada takes their own seat again from the committed folder `holder-gen1`, with an empty

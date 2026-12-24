@@ -11414,6 +11414,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "RACE-15-content-check-launch-warning.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-sandbox` (stock-tree) with the race overlay `sandbox` over it: the Jumping Flea with a MechJeb case takes off and the player is told once that the flight will not score because of that case (multiplayer T-41). AUTHORED 2026-12-23, NEVER FLOWN; owed: its first flight",
         "RACE-2-import-generator-folder.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with a race folder of three rivals and faults: a fourth player joins, has each rival's last good share with all its files, and sees only flights of those in the Tracking Station (multiplayer T-24). LIVE-PROVEN 2026-12-23_1800",
         "RACE-3-rival-ghosts-flight.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with a race folder of one rival: a player joins, flies, has the rival's station, probe and lander at their dates, and has them again after a rewind to his launch (multiplayer T-26). LIVE-PROVEN 2026-12-23_1757",
+        "RACE-12-flown-rival-campaign.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with the race folder RCA-1-first-orbit left: a player joins, launches, and has the rival's really flown ship from its climb to its recovery, over two changes of recording (multiplayer T-33). LIVE-PROVEN 2026-12-24 (`2026-12-24_0232`, first flight)",
         "RACE-4-isolation-whole-save.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with a race folder of one rival: one session played twice from one save, without her and with her, and the two saves compared value by value (multiplayer T-27). LIVE-PROVEN 2026-12-23 (`2026-12-23_1846`, the comparison armed, no difference)",
         "RACE-10-flight-batch.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: a race created, joined as a second player at slot 1, a ship on his pad, then the flight and Tracking Station race categories that need a race save (multiplayer T-35, T-36). LIVE-PROVEN 2026-12-23_1831; owed: a flight with the two RaceFacts cells of R3E-09",
         "RACE-16-refused-load-modded-kerbin.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (modded-compat, for its Kopernicus) with the race overlay `career-no-unscored` over it: the load is refused at the main menu and the race's part of the save is as it was (multiplayer T-42). AUTHORED 2026-12-23, NEVER FLOWN; owed: its first flight",
@@ -11422,7 +11423,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "RACE-21-start-new-window.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `eva2-lko-crewed`: at the main menu the in-game category RaceSetupMenu opens the window behind Start New and the multiplayer pages, takes every way out and photographs each page (multiplayer R1-14, R1-15, R1-17). LIVE-PROVEN 2026-12-23 (`2026-12-23_1011`, 3 of 3 cells, 64 s; the first flight red on the cell's own lock count)",
         "RACE-6-two-saves-in-turn.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: the creator's short pad flight goes through the folder into the save of a second player, and out of the race again after the creator loads her save from before it and plays on (multiplayer T-39, the first form of T-28's lane). AUTHORED 2026-12-23, NEVER FLOWN; owed: its first flight",
         "RACE-14-scoring-marks.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with the committed race folder `scoring-marks`: Dan joins an ended normal race with No retakes, and the final board and the window name what kept each date from scoring (multiplayer T-40). AUTHORED 2026-12-24, NEVER FLOWN; owed: its first flight",
-        "RACE-7-holder-change-folder-update.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with the committed race folder `holder-gen1`: Ada starts over in the race, the folder becomes `holder-gen2` in the running Space Center, and after Sync now the board has Bela on the row Ada held, with one message (multiplayer T-32). AUTHORED 2026-12-24, NEVER FLOWN; owed: its first flight",
+        "RACE-7-holder-change-folder-update.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with the committed race folder `holder-gen1`: Ada starts over in the race, the folder becomes `holder-gen2` in the running Space Center, and after Sync now the board has Bela on the row Ada held, with one message (multiplayer T-32). LIVE-PROVEN on its first flight, 2026-12-24_0311",
         "RCA-1-first-orbit.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0) and a stage of the race campaign, generated by tools/build_race_campaign.py from campaigns/schedules/race-mun.toml (multiplayer T-50): Ana flies CS-4 at site 0 on day 3 and holds the first two rows of the board. AUTHORED 2026-12-23, NEVER FLOWN; owed: its first flight",
         "RCB-1-earlier-orbit.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0) and a stage of the race campaign, generated by tools/build_race_campaign.py from campaigns/schedules/race-mun.toml (multiplayer T-50): Bob flies CS-4 at site 2 on day 2, from the folder RCA-1 left, and takes both rows. AUTHORED 2026-12-23, NEVER FLOWN; owed: its first flight, through tools/campaign_runner.py",
         "RCA-2-mun-flyby.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0) and a stage of the race campaign, generated by tools/build_race_campaign.py from campaigns/schedules/race-mun.toml (multiplayer T-50): Ana finds both rows gone, then does CS-4b's Space Center work and flies CS-5 on day 5. AUTHORED 2026-12-23, NEVER FLOWN; owed: its first flight, through tools/campaign_runner.py",
@@ -33854,6 +33855,7 @@ class RaceSharedFolderSpecTests(unittest.TestCase):
                          "RACE-4-isolation-whole-save.toml", "RACE-10-flight-batch.toml",
                          "RACE-7-holder-change-folder-update.toml",
                          "RACE-14-scoring-marks.toml",
+                         "RACE-12-flown-rival-campaign.toml",
                          "RACE-19-setup-screens.toml",
                          "SITES-1-four-sites.toml", "SITES-2-sites-restore.toml",
                          "SITES-3-launch-rules.toml",
@@ -34118,6 +34120,7 @@ class SnapshotSavesSpecTests(unittest.TestCase):
                             "RACE-4-isolation-whole-save.toml": 1, "RACE-10-flight-batch.toml": 2,
                             "RACE-7-holder-change-folder-update.toml": 1,
                             "RACE-14-scoring-marks.toml": 1,
+                            "RACE-12-flown-rival-campaign.toml": 1,
                             "RACE-19-setup-screens.toml": 2,
                             "SITES-1-four-sites.toml": 4, "SITES-2-sites-restore.toml": 4,
                             "SITES-3-launch-rules.toml": 3}
@@ -34395,13 +34398,16 @@ class RaceParseRowSpecTests(unittest.TestCase):
     # RACE-1 (T-13): authored 2026-12-22, never flown.
     # RACE-9 (T-29): first flown green 2026-12-23; with all twenty cells 2026-12-23_1006.
     # RACE-2 (T-24), RACE-3 (T-26) and RACE-4 (T-27) first flew armed on 2026-12-23; RACE-6 (T-39), authored that day, never flown; RACE-10 (T-35) flew armed that day.
-    # RACE-7 (T-32) and RACE-14 (T-40): authored 2026-12-24, never flown.
+    # RACE-14 (T-40): authored 2026-12-24, never flown.
+    # RACE-7 (T-32): first flown, armed and green, 2026-12-24_0311.
     # RCA-1, RCB-1, RCA-2 (T-50): authored 2026-12-23, never flown.
+    # RACE-12 (T-33): first flown, armed and green, 2026-12-24_0232.
     RACEPARSE_ARMED_SPECS = {"RACE-1-setup-create-join.toml", "RACE-6-two-saves-in-turn.toml",
                              "RACE-2-import-generator-folder.toml", "RACE-3-rival-ghosts-flight.toml",
                              "RACE-4-isolation-whole-save.toml", "RACE-10-flight-batch.toml",
                              "RACE-7-holder-change-folder-update.toml",
                              "RACE-14-scoring-marks.toml",
+                             "RACE-12-flown-rival-campaign.toml",
                              "RACE-9-sc-batch.toml", "RCA-1-first-orbit.toml",
                              "RCA-2-mun-flyby.toml", "RCB-1-earlier-orbit.toml"}
     # A race folder, and the scan report-only: RACE-19 (T-43) spoils its produced save's
