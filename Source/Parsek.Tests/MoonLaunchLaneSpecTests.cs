@@ -170,7 +170,7 @@ namespace Parsek.Tests
                 Assert.Contains(forbidden, p => Regex.IsMatch(Crossing(moonRec, "u1", moon, "Kerbin", "jump"), p));
                 Assert.Contains(forbidden, p => Regex.IsMatch(Crossing(targetRec, "u0", "Sun", "Duna", "jump"), p));
                 Assert.Contains(forbidden, p => Regex.IsMatch(MoonLaunchPlanner.FormatDecision(
-                    "m", moon, "Kerbin", "Duna", moonExitUT, MoonLaunchPlanner.DeclineStation, null), p));
+                    "m", moon, "Kerbin", "Duna", moonExitUT, MoonLaunchPlanner.DeclineAirOrGround, null), p));
                 // So is a launch that does not turn, and the jump it leaves at Kerbin's edge.
                 foreach (string cycle in new[] { "u0", "u1" })
                 {

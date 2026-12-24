@@ -232,7 +232,7 @@ namespace Parsek.Tests
         {
             // The tolerance-edge decline, one lever: tSta=100 / tRot=3617.7 (incommensurate).
             // Under Loose (5 deg -> 50.25s) the lattice's worst miss-run is 36 <= 64 -> engage;
-            // under Tight (0.25 deg -> 2.51s) it is 1627 > 64 -> fail closed with the amber
+            // under Tight (0.25 deg -> 2.51s) it is 1627 > 64 -> the station alone, with the amber
             // naming the tolerance miss. Never a silent partial alignment.
             var dual = new List<PhaseConstraint>
             {
@@ -249,17 +249,27 @@ namespace Parsek.Tests
                 dual, "Duna", 1000.0, TransitedBodyRotationMode.Tight, 350.0, 0.0, null,
                 new HoldFake(3617.7),
                 windowSpacingSeconds: 12345.0, launchBodyName: "Kerbin");
-            Assert.False(tight.Applied);
-            Assert.Equal(0.0, tight.HoldSeconds);
+            AssertStationAlone(tight);
+            Assert.Equal(loose.HoldSeconds, tight.HoldSeconds);
             Assert.Contains("misses tolerance", tight.AmberReason);
         }
 
-        [Fact]
-        public void DualLandingPlusStation_IncommensuratePastBudget_NoneWithAmber()
+        private static void AssertStationAlone(ArrivalHoldPlanner.ArrivalHoldResult r)
         {
-            // The fail-closed fixture: incommensurate periods whose joint lattice never reaches
+            Assert.True(r.Applied);
+            Assert.True(r.IsStationHold);
+            Assert.False(r.IsJointHold);
+            Assert.Equal(100.0, r.AlignPeriodSeconds);
+            Assert.InRange(r.HoldSeconds, 1e-9, 100.0);
+            Assert.Contains("the station is in place, the landing site is not", r.AmberReason);
+        }
+
+        [Fact]
+        public void DualLandingPlusStation_IncommensuratePastBudget_KeepsTheStationWithAmber()
+        {
+            // Incommensurate periods whose joint lattice never reaches
             // the Tight rotation tolerance within the whole-period budget (worst miss-run 1627 vs
-            // budget 64) - no hold, amber names the lattice miss + the budget.
+            // budget 64) - the station alone, amber names the lattice miss + the budget.
             var dual = new List<PhaseConstraint>
             {
                 Rotation("Duna", period: 3617.7), Orbital("Duna"), Station("Duna", period: 100.0),
@@ -268,16 +278,20 @@ namespace Parsek.Tests
                 dual, "Duna", 1000.0, TransitedBodyRotationMode.Tight, 350.0, 0.0, null,
                 new HoldFake(3617.7),
                 windowSpacingSeconds: 12345.0, launchBodyName: "Kerbin");
-            Assert.False(r.Applied);
+            AssertStationAlone(r);
             Assert.Contains("whole station periods", r.AmberReason);
             Assert.Contains("budget", r.AmberReason);
         }
 
-        [Fact]
-        public void DualLandingPlusStation_NoSlackBudget_NoneWithAmber()
+        // The builder-measured loop slack clamps the whole-period budget: under two station periods there is no room
+        // for a joint extension, so the station alone; under one there is no room to wait for the station either.
+        [Theory]
+        [InlineData(150.0, true)]
+        [InlineData(100.0, true)]
+        [InlineData(99.0, false)]
+        [InlineData(-1.0, false)]
+        public void DualLandingPlusStation_NoSlackBudget_KeepsTheStationWhereItFits(double slack, bool station)
         {
-            // The builder-measured loop slack clamps the whole-period budget; a slack smaller
-            // than two station periods leaves no room for any joint extension - amber, honest.
             var dual = new List<PhaseConstraint>
             {
                 Rotation("Duna", period: 360.0), Orbital("Duna"), Station("Duna", period: 100.0),
@@ -285,8 +299,11 @@ namespace Parsek.Tests
             var r = ArrivalHoldPlanner.ComputeArrivalHold(
                 dual, "Duna", 1000.0, TransitedBodyRotationMode.Loose, 350.0, 0.0, null,
                 new HoldFake(360.0),
-                windowSpacingSeconds: 12345.0, launchBodyName: "Kerbin", loopSlackSeconds: 150.0);
-            Assert.False(r.Applied);
+                windowSpacingSeconds: 12345.0, launchBodyName: "Kerbin", loopSlackSeconds: slack);
+            if (station)
+                AssertStationAlone(r);
+            else
+                Assert.False(r.Applied);
             Assert.Contains("loop slack", r.AmberReason);
         }
 

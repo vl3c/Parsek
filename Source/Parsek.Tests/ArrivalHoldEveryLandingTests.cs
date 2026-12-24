@@ -240,7 +240,7 @@ namespace Parsek.Tests
             Assert.Equal(MissionLoopUnitBuilder.WholeLoiterHoldShape.Landing,
                 MissionLoopUnitBuilder.ClassifyWholeLoiterHoldShape(landingOneMoon, TransitedBodyRotationMode.Loose, false));
 
-            // Review F3 exclusions: Drop, 2+ moons, the joint landing+station hold, Unsupported.
+            // Review F3 exclusions: Drop, 2+ moons, Unsupported.
             Assert.Equal(MissionLoopUnitBuilder.WholeLoiterHoldShape.None,
                 MissionLoopUnitBuilder.ClassifyWholeLoiterHoldShape(landing, TransitedBodyRotationMode.Drop, false));
             var twoMoons = landing;
@@ -250,8 +250,10 @@ namespace Parsek.Tests
             var joint = landing;
             joint.HasStation = true;
             joint.IsJointLandingStation = true;
-            Assert.Equal(MissionLoopUnitBuilder.WholeLoiterHoldShape.None,
+            Assert.Equal(MissionLoopUnitBuilder.WholeLoiterHoldShape.StationDockThenLanding,
                 MissionLoopUnitBuilder.ClassifyWholeLoiterHoldShape(joint, TransitedBodyRotationMode.Loose, false));
+            Assert.Equal(MissionLoopUnitBuilder.WholeLoiterHoldShape.None,
+                MissionLoopUnitBuilder.ClassifyWholeLoiterHoldShape(joint, TransitedBodyRotationMode.Loose, true));
             var unsupported = landing;
             unsupported.Supported = false;
             Assert.Equal(MissionLoopUnitBuilder.WholeLoiterHoldShape.None,
