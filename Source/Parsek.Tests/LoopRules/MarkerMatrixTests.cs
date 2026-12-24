@@ -27,10 +27,9 @@ namespace Parsek.Tests.LoopRules
 
         public void Dispose() => LoopFlight.ResetProduct();
 
-        // Beside a live station the ship is drawn from where that station is now, and on an approach the map
-        // moves it by its own rule (ResolveStationApproachMapUT), so those places are left out.
         // catches: a marker on the recorded path of a coast that is aimed again (up to 1.7e8 km off), on a copy
-        // read with another launch's aim, or on a relative stretch that the drawn piece reads over the ground.
+        // read with another launch's aim, on a relative stretch that the drawn piece reads over the ground, or at
+        // the recorded place of a station that is elsewhere now (1,485 km off).
         [Theory]
         [MemberData(nameof(Keys))]
         public void TheMarker_StandsWithTheShip(string key)
@@ -45,7 +44,7 @@ namespace Parsek.Tests.LoopRules
                 var probe = new ReplayProbe(f);
                 LaunchTable.Launch launch = LaunchTable.First(f.Unit, 2).Last();
                 bool overlaps = GhostPlaybackLogic.UnitMemberOverlaps(f.Unit);
-                int both = 0, beside = 0;
+                int both = 0;
                 double worst = 0.0;
                 string where = "";
                 double lo0 = launch.UT + 1e-3;
@@ -54,11 +53,6 @@ namespace Parsek.Tests.LoopRules
                     double live = lo0 = LiveAt(f.Unit, ut, lo0, launch.EndUT - 1e-3);
                     foreach (ProbeGhost g in probe.Flight(live).Where(g => g.Placed))
                     {
-                        if (g.Beside != 0u || g.Approach != StationApproachStretch.None)
-                        {
-                            beside++;
-                            continue;
-                        }
                         ProbeGhost m;
                         if (g.NextCopy || overlaps)
                             m = probe.Marker(g, live);
@@ -75,9 +69,56 @@ namespace Parsek.Tests.LoopRules
                             $"member {g.Member} launch {g.Cycle} live {live:R} replay {g.ReplayUT:R} map {m.ReplayUT:R} {g.Body}/{m.Body}");
                     }
                 }
-                Assert.True(both > 0 || beside > 0, "nothing compared");
+                Assert.True(both > 0, "nothing compared");
                 AssertNoShipStandsStillOrLeaps(world, f, probe, launch);
                 Assert.True(worst < OffMetres, FormattableString.Invariant($"{worst:G6} m off: {where}"));
+            }
+        }
+
+        // station-trio-recorded has 0.02 s recorded over the ground (6533.992 to 6534.012) between two stretches
+        // beside the same station.
+        // catches: a leap to the ship's own path, 13,841 m from the station, and back.
+        [Fact]
+        public void AMomentBetweenTwoStretches_StaysBesideTheStation()
+        {
+            using (LoopWorld world = LoopWorld.Stock())
+            {
+                LoopFlight f = AllRows.Single(r => r.Key == "ground-to-station loop station-trio-recorded").Load(world);
+                var probe = new ReplayProbe(f);
+                LaunchTable.Launch launch = LaunchTable.First(f.Unit, 2).Last();
+                int member = f.Unit.MemberIndices.First(i => StationLeaveBlend.IsBetweenStretches(f.Committed[i].TrackSections, 1)
+                    && f.Committed[i].TrackSections[1].startUT < 6534.0 && f.Committed[i].TrackSections[1].endUT > 6534.0);
+                uint station = f.Committed.First(r => r.RecordingId == f.Committed[member].TrackSections[0].anchorRecordingId).VesselPersistentId;
+                foreach (double ut in new[] { 6533.98, 6534.0, 6534.03 })
+                {
+                    double live = LiveAt(f.Unit, ut, launch.UT + 1e-3, launch.EndUT - 1e-3);
+                    var shown = new List<ProbeGhost>();
+                    probe.Member(member, live, shown);
+                    ProbeGhost g = shown.Single(x => x.Placed);
+                    Assert.Equal(station, g.Beside);
+                    Assert.True((g.Pos - world.StationPos(station, live)).magnitude < 100.0, FormattableString.Invariant($"{ut}: leapt"));
+                }
+            }
+        }
+
+        // The map's line is made anew with every new path, so a path holds while the station flies its orbit.
+        // catches: a key made of the time, which rebuilds the line on every frame.
+        [Fact]
+        public void ThePathBesideAStation_IsKeptFromFrameToFrame()
+        {
+            using (LoopWorld world = LoopWorld.Stock())
+            {
+                LoopFlight f = AllRows.Single(r => r.Key == "ground-to-station loop station-trio-recorded").Load(world);
+                var probe = new ReplayProbe(f);
+                LaunchTable.Launch launch = LaunchTable.First(f.Unit, 2).Last();
+                int member = f.Unit.MemberIndices.First(i => StationLeaveBlend.IsBetweenStretches(f.Committed[i].TrackSections, 1));
+                TrackSection stretch = f.Committed[member].TrackSections[2];
+                double from = LiveAt(f.Unit, stretch.startUT + 1.0, launch.UT + 1e-3, launch.EndUT - 1e-3);
+                var keys = new HashSet<long>();
+                for (int k = 0; k < 200; k++)
+                    keys.Add(probe.DrawnOnTheMap(member, from + 0.3 * k).ViewPathKey);
+                Assert.InRange(keys.Count, 1, 10); // the ship is led to a dock meanwhile, in 0.25 s steps
+                Assert.DoesNotContain(0L, keys);
             }
         }
 

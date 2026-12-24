@@ -213,7 +213,9 @@ namespace Parsek
             if (builtUnits == 0)
                 return GhostPlaybackLogic.LoopUnitSet.Empty;
 
-            return new GhostPlaybackLogic.LoopUnitSet(unitsByOwner, ownerByIndex, ownerByMissionId);
+            var units = new GhostPlaybackLogic.LoopUnitSet(unitsByOwner, ownerByIndex, ownerByMissionId);
+            return bodyInfo is IStationGeometrySource stations
+                ? units.WithBesideStations(new BesideStationPaths(stations, trees, committed)) : units;
         }
 
         /// <summary>

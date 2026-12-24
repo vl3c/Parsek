@@ -17,6 +17,10 @@ namespace Parsek
         /// <summary>Test seam: stands in for the live vessels an anchor recording is bound to.</summary>
         internal Func<Recording, double, (Vector3d pos, Quaternion rot)?> LiveAnchorPoseForTesting;
 
+        /// <summary>Stands in for <see cref="ParsekFlight.VisitsLiveStation"/>: the station and the start of the
+        /// stretch beside it.</summary>
+        internal Func<Recording, double, bool?> VisitsLiveStationForTesting;
+
         bool IStationLeavePositioner.TryGetStationLeaveSection(
             IPlaybackTrajectory traj, double ut, out int sectionIndex, out TrackSection section)
         {
@@ -40,6 +44,18 @@ namespace Parsek
             int own = TrajectoryMath.FindTrackSectionForUT(traj.TrackSections, ut);
             if (own < 0 || traj.TrackSections[own].referenceFrame != ReferenceFrame.Absolute)
                 return false;
+            if (StationLeaveBlend.IsBetweenStretches(traj.TrackSections, own)
+                && TryFindRelativeAnchorFocusTree(traj.RecordingId, out RecordingTree tree)
+                && tree.Recordings.TryGetValue(traj.TrackSections[own - 1].anchorRecordingId, out Recording beside)
+                && IsInTheWorld(traj.RecordingId, beside, ut))
+            {
+                target = new RelativeSectionPlaybackTarget(traj.RecordingId, own - 1, traj.TrackSections[own - 1]);
+                ParsekLog.VerboseRateLimited(LoopStationAnchor.Tag, "station-between|" + traj.RecordingId,
+                    "a moment over the ground between two stretches is drawn beside the live station: rec="
+                        + ShortRecordingId(traj.RecordingId) + " station=" + ShortRecordingId(beside.RecordingId)
+                        + " ut=" + ut.ToString("F2", CultureInfo.InvariantCulture), 5.0);
+                return true;
+            }
             StationLeaveStretch stretch = StationLeaveFor(traj.RecordingId);
             if (stretch == null || !stretch.TryFind(ut, traj.TrackSections[own].frames, out int index)
                 || !IsInTheWorld(traj.RecordingId, stretch.Station, ut))

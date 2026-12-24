@@ -121,6 +121,10 @@ namespace Parsek
         internal Vector3d Place(Vector3d bodyWorld, Vector3d drawnWorld)
             => bodyWorld + to + turn.Rotate(drawnWorld - bodyWorld - from);
 
+        /// <summary>The place that <see cref="Place"/> carries to this one. Pure.</summary>
+        internal Vector3d PlaceBack(Vector3d bodyWorld, Vector3d carriedWorld)
+            => bodyWorld + from + turn.Inverse().Rotate(carriedWorld - bodyWorld - to);
+
         /// <summary>The same for a world attitude. Pure.</summary>
         internal Quaternion Turn(Quaternion drawnWorld)
             => TrajectoryMath.PureMultiply(attitudeTurn, drawnWorld);

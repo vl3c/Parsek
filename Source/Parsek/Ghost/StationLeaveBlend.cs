@@ -117,6 +117,57 @@ namespace Parsek
             return ut >= endUT ? 0.0 : 1.0 - LoopStationAnchor.Smoothstep((ut - startUT) / (endUT - startUT));
         }
 
+        /// <summary>
+        /// Whether section <paramref name="index"/> is a moment recorded over the ground between two stretches
+        /// beside the same station, near enough to be one stretch (<see cref="StretchStartUT"/> reads across it
+        /// too). It is drawn beside that station as they are, held at the offset the first one ends with: on its
+        /// own path the ship would leap away by the whole gap for a frame and back. Pure.
+        /// </summary>
+        internal static bool IsBetweenStretches(IReadOnlyList<TrackSection> sections, int index)
+        {
+            if (sections == null || index < 1 || index + 1 >= sections.Count)
+                return false;
+            TrackSection before = sections[index - 1], after = sections[index + 1];
+            return sections[index].referenceFrame == ReferenceFrame.Absolute
+                && before.referenceFrame == ReferenceFrame.Relative && after.referenceFrame == ReferenceFrame.Relative
+                && !string.IsNullOrEmpty(before.anchorRecordingId)
+                && string.Equals(before.anchorRecordingId, after.anchorRecordingId, System.StringComparison.Ordinal)
+                && before.frames != null && before.frames.Count > 0 && after.frames != null && after.frames.Count > 0
+                && after.frames[0].ut - before.frames[before.frames.Count - 1].ut <= LoopStationAnchor.RunGapToleranceSeconds;
+        }
+
+        /// <summary>Where a stretch recorded beside a live station stands (<see cref="Settle"/>).</summary>
+        internal enum Side { Beside, FarBeside, HandingOver, OwnPath }
+
+        /// <summary>
+        /// Settles the anchor of a stretch recorded beside a live station: <paramref name="position"/> and
+        /// <paramref name="rotation"/> come in as the live station's and go out as what the ship is drawn from.
+        /// It is the anchor of the ship's own path (<paramref name="ownPosition"/>) where the station is too far
+        /// from there: farther than <see cref="MaxGapMeters"/> on a plain replay (<paramref name="visits"/> null),
+        /// out of docking range for a loop or route that does not bring its ship to that very station (false),
+        /// since what comes before and after the stretch is then drawn on the ship's own path. Otherwise the live
+        /// one, going over by <paramref name="liveWeight"/>. The flight scene and the map both ask here. Pure.
+        /// </summary>
+        internal static Side Settle(
+            double liveWeight, bool? visits, Vector3d ownPosition, Quaternion ownRotation,
+            ref Vector3d position, ref Quaternion rotation, out double gapMeters)
+        {
+            gapMeters = (ownPosition - position).magnitude;
+            if (IsOutOfDockingRange(gapMeters) && (visits == false || (visits == null && gapMeters > MaxGapMeters)))
+            {
+                position = ownPosition;
+                rotation = ownRotation;
+                return Side.OwnPath;
+            }
+            if (gapMeters > MaxGapMeters)
+                return Side.FarBeside;
+            return liveWeight < 1.0 && TryApply(liveWeight, ownPosition, ownRotation, ref position, ref rotation, out _)
+                ? Side.HandingOver : Side.Beside;
+        }
+
+        /// <summary>Whether <see cref="Settle"/> asks if the launch brings its ship to the station. Pure.</summary>
+        internal static bool IsOutOfDockingRange(double gapMeters) => gapMeters > LoopStationAnchor.DockingApproachMeters;
+
         /// <summary>Moves <paramref name="position"/> and <paramref name="rotation"/> (the live station)
         /// towards the recorded pose of the ship's own path by <paramref name="liveWeight"/>. False, with both untouched, when the
         /// two are more than <see cref="MaxGapMeters"/> apart. Pure.</summary>
