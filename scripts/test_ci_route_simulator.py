@@ -25,6 +25,7 @@ class RouteSimulatorTests(unittest.TestCase):
             ["examples.js"],
             ["ground.js"],
             ["flown-lanes.js"],
+            ["pairs.js", "--check", "7"],
             ["random-routes.js", "60", "stock", "1"],
             ["random-routes.js", "60", "opm", "1"],
         ):
