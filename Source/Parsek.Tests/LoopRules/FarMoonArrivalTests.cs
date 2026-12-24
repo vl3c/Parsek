@@ -177,20 +177,62 @@ namespace Parsek.Tests.LoopRules
             Assert.True(audit.Of(LoopEventKind.Landing).Count() == 5 && audit.Worst(LoopEventKind.Landing) < 1.0);
         }
 
+        // These arrive up to a lap of the moon later than recorded, and the path of some bends out of its plane that late.
+        // catches: a bend after the recorded arrival, which cannot be drawn there: the launch lost its whole new path and
+        // jumped up to 24 million km at the planet's edge. edgeWaits: the launches that come in from the far side.
+        [Theory]
+        [InlineData("Gilly", 20e3, 15, 1)]
+        [InlineData("Minmus", 30e3, 10, 0)]
+        public void ALaunchThatArrivesLater_BendsBeforeTheRecordedArrival(string moon, double height, int launches, int edgeWaits)
+        {
+            LoopFlight l = Looped("from Duna", Stop.Orbit("Duna", 200e3), Stop.Orbit(moon, height, 2.0), Stop.Ground(moon));
+            AuditResult audit = Launched(l, launches, out List<string> log);
+            Assert.DoesNotContain(log, s => s.Contains("why=no-path") || s.Contains("replace returned empty"));
+            string planet = l.Unit.ReaimPlan.Value.TargetBody;
+            List<AuditRow> apart = audit.Rows.Where(r => r.Event.Kind == LoopEventKind.Edge
+                && (r.Event.Body == planet || r.Event.Body == moon) && r.SphereFraction > 0.01).ToList();
+            Assert.Equal(edgeWaits, apart.Count);
+            Assert.All(apart, r => Assert.InRange(r.SphereFraction, 0.0, 10.0));
+        }
+
         // catches: a launch that gets no new path round the Sun and comes down beside its landing place, up to 134 degrees
         // round the moon: its clock waits for the moon only, and the jump is where the way down starts.
         [Theory]
-        [InlineData("Gilly", 20e3, 15)]
-        [InlineData("Minmus", 30e3, 10)]
-        public void ALaunchWithNoNewPath_ComesDownOnItsPlaceToo(string moon, double height, int launches)
+        [InlineData("Gilly", 20e3)]
+        [InlineData("Minmus", 30e3)]
+        public void ALaunchWithNoNewPath_ComesDownOnItsPlaceToo(string moon, double height)
         {
             LoopFlight l = Looped("from Duna", Stop.Orbit("Duna", 200e3), Stop.Orbit(moon, height, 2.0), Stop.Ground(moon));
-            var log = new List<string>();
-            ParsekLog.TestSinkForTesting = log.Add;
+            ITransferSolver solver = ReaimTransferSynthesizer.TransferSolver;
+            try
+            {
+                ReaimTransferSynthesizer.TransferSolver = new NoPath();
+                Launched(l, 5, out List<string> log);
+                Assert.Contains(log, s => s.Contains("why=no-path"));
+            }
+            finally
+            {
+                ReaimTransferSynthesizer.TransferSolver = solver;
+            }
+        }
+
+        private AuditResult Launched(LoopFlight l, int launches, out List<string> log)
+        {
+            ParsekLog.TestSinkForTesting = (log = new List<string>()).Add;
             AuditResult audit = RuleAudit.Run(l, launches);
             output.WriteLine(audit.Table());
-            Assert.Contains(log, s => s.Contains("why=no-path"));
             Assert.All(audit.Launches, a => Assert.InRange(a.WorstJumpMeters, 0.0, 100.0));
+            return audit;
+        }
+
+        private sealed class NoPath : ITransferSolver
+        {
+            public bool Solve(double mu, Vector3d r1, Vector3d r2, double tofSeconds, bool prograde, Vector3d planeNormal,
+                out Vector3d v1, out Vector3d v2)
+            {
+                v1 = v2 = Vector3d.zero;
+                return false;
+            }
         }
 
         // Minmus turns 27 times on its way round Kerbin.

@@ -157,7 +157,8 @@ namespace Parsek.Reaim
             }
             return SolveDepartureTurn(launchBody, targetBody, departureUT, tofSeconds, prograde,
                 exitPos, exitVel, exitFixed, oneArcTurnsArrival, entryPos, entryVel, centreTiltRepinned,
-                arrivalMayTurn, FoldPolicyOf(plan), out solution, out detail, arriveFixedPsiDeg);
+                arrivalMayTurn, FoldPolicyOf(plan), out solution, out detail, arriveFixedPsiDeg,
+                plan.RecordedArrivalUT - plan.RecordedDepartureUT);
         }
 
         // A recorded leg's body-relative state at one instant, in the synthesizer's .xzy frame.
@@ -207,7 +208,8 @@ namespace Parsek.Reaim
             bool prograde, Vector3d exitPos, Vector3d exitVel, bool exitFixed,
             bool turnArrival, Vector3d entryPos, Vector3d entryVel, bool centreTiltRepinned,
             bool arrivalMayTurn, TransferFoldPolicy fold,
-            out DepartureTurnSolution solution, out string detail, double? arriveFixedPsiDeg = null)
+            out DepartureTurnSolution solution, out string detail, double? arriveFixedPsiDeg = null,
+            double? foldWithinSeconds = null)
         {
             var ic = CultureInfo.InvariantCulture;
             solution = default(DepartureTurnSolution);
@@ -247,13 +249,14 @@ namespace Parsek.Reaim
                     ArrivalMayTurn = arrivalMayTurn,
                     ArriveFixedPsiDeg = arriveFixedPsiDeg,
                     Fold = fold,
+                    FoldWithinSeconds = foldWithinSeconds,
                 };
                 OrbitDepartureTurn.Result r = OrbitDepartureTurn.SolveJoint(inputs);
                 Orbit orbit = null, second = null;
                 if (r.Folded)
                 {
                     string refusal = BuildFold(r.R1, r.V1, r.HingePos, r.HingeVelOut, r.R2, parent, departureUT,
-                        r.FoldUT, arrivalUT, targetBody.sphereOfInfluence, out orbit, out second);
+                        r.FoldUT, arrivalUT, foldWithinSeconds, targetBody.sphereOfInfluence, out orbit, out second);
                     if (refusal != null)
                     {
                         orbit = second = null;

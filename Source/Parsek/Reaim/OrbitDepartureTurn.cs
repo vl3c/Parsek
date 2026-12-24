@@ -74,6 +74,8 @@ namespace Parsek.Reaim
             public double? ArriveFixedPsiDeg;
             /// <summary>Which windows <see cref="SolveJoint"/> may fold (default: none).</summary>
             public TransferFoldPolicy Fold;
+            /// <summary><see cref="OrbitArrivalTurn.ShellInputs.FoldWithinSeconds"/>.</summary>
+            public double? FoldWithinSeconds;
             /// <summary>Launch body centre position at any UT, for the outside-radius gate.</summary>
             public Func<double, Vector3d> LaunchPositionAtUT;
             /// <summary>The same for the target, for the folded leg's entry-radius gate.</summary>
