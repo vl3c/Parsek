@@ -215,8 +215,9 @@ namespace Parsek.Patches
         /// just after a rewind (<see cref="LedgerHeldWindow.StampKscOriginRow"/>).</summary>
         internal static double RowDate(double ut)
         {
-            return GameStateRecorder.ShouldForwardDirectLedgerEvent(GameStateRecorder.ResolveCurrentRecordingTag(), GameStateRecorder.HasClaimingLiveRecorder())
-                ? LedgerHeldWindow.ResolveKscRowUT(ut, LedgerHeldWindow.HeldThroughUT) : ut;
+            // Stock's event comes after this, so it has no stamp to read yet.
+            bool ofNoFlight = string.IsNullOrEmpty(GameStateRecorder.ResolveCurrentRecordingTag()) && !GameStateRecorder.HasClaimingLiveRecorder();
+            return ofNoFlight ? LedgerHeldWindow.ResolveKscRowUT(ut, LedgerHeldWindow.HeldThroughUT) : ut;
         }
     }
 }
