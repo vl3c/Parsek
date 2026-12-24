@@ -82,8 +82,11 @@ namespace Parsek.Tests.Race.Sim
         internal int Taken { get; private set; }
         internal int Exported => written.Count;
 
-        /// <summary>Files that are of no use are deleted in the course of the run.</summary>
-        private readonly bool deletes;
+        /// <summary>
+        /// Files that are of no use are deleted in the course of the run: it lasts for weeks, or the clock of a PC went on by the
+        /// three days that such a file is kept, which a wrong one can do in an evening.
+        /// </summary>
+        private bool deletes;
 
         internal RaceSimChecks(FakeSyncedStore store, Func<RaceSimMachine, string, Standing> rivalAsTaken, bool deletes)
         {
@@ -251,6 +254,9 @@ namespace Parsek.Tests.Race.Sim
         /// <summary>After something this PC did.</summary>
         internal void Look(RaceSimMachine m)
         {
+            if (m.Clock.UtcNow < m.EarliestClock)
+                m.EarliestClock = m.Clock.UtcNow;
+            deletes |= m.Clock.UtcNow - m.EarliestClock >= RaceSync.DeletedAfter;
             LookAtOwn(Of(m));
             LookAtLog(Of(m));
             Look();
@@ -425,7 +431,7 @@ namespace Parsek.Tests.Race.Sim
             foreach (int seq in r.Own.Keys.ToArray())
             {
                 string name = RaceFileNames.Standing(seq), path = RacePaths.SharedStandings(r.Machine.PlayerId) + "/" + name;
-                if (r.Lost.Contains(RacePaths.OwnStanding(seq)) || r.Machine.Files.Files.ContainsKey(RacePaths.OwnStanding(seq)) || deletes)
+                if (r.Lost.Contains(RacePaths.OwnStanding(seq)) || r.Machine.Files.Files.ContainsKey(RacePaths.OwnStanding(seq)) || deletes && !IsSharedSeat(path) && !IsOfUse(path))
                     continue;
                 if (r.Sent.Contains(path) && !r.WasKilled)
                     throw new SimFailure("renumbered", r.Machine.Name + " took back " + name + ", which is out");
@@ -562,7 +568,7 @@ namespace Parsek.Tests.Race.Sim
             // A file that is changed, or stays cut off for days, can take a standing away again.
             if ((taken != null ? taken.Seq : 0) < before && !everTouched && !r.Withdrawn.Contains(rival))
                 throw new SimFailure("back", name + " after " + before.ToString(CultureInfo.InvariantCulture));
-            if (taken == null || taken.Seq > before)
+            if (taken != null && taken.Seq > before)
                 r.Withdrawn.Remove(rival);
             r.TakenOfRival[rival] = taken != null ? taken.Seq : 0;
             string says = MarksOn(r.Machine, rival);

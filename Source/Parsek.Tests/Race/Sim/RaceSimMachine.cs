@@ -231,6 +231,8 @@ namespace Parsek.Tests.Race.Sim
         /// one exception (design 7.5).
         /// </summary>
         internal bool LookIsNews;
+        /// <summary>The earliest that this PC's clock ever said.</summary>
+        internal DateTime EarliestClock = DateTime.MaxValue;
         /// <summary>How many missions the player threw away.</summary>
         internal int Discards;
         /// <summary>What the player did beside flying.</summary>
