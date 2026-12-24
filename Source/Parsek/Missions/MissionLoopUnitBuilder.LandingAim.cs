@@ -10,9 +10,9 @@ namespace Parsek
     {
         // What a window's turned way in has to cancel: the unit's own clock terms, as the span clock reads
         // them from the unit.
-        private static LandingAim.HoldTerms LandingHoldTerms(
+        private static LandingTurnHold.Terms LandingHoldTerms(
             in ArrivalHoldPlanner.ArrivalHoldResult hold, double cadenceSeconds)
-            => new LandingAim.HoldTerms
+            => new LandingTurnHold.Terms
             {
                 FirstHoldSeconds = hold.HoldSeconds,
                 CadenceSeconds = cadenceSeconds,
@@ -23,7 +23,7 @@ namespace Parsek
         // its way in nothing has room to wait, so a window whose build failed still answers the turn that
         // needs no wait: its ghost shows a step where the way down starts, and lands on its spot.
         private static Func<long, double> LandingTurnAnswer(
-            LandingAim.HoldTerms hold, Func<long, ReaimPlaybackResolver.WindowDecision> decisionOf)
+            LandingTurnHold.Terms hold, Func<long, ReaimPlaybackResolver.WindowDecision> decisionOf)
             => window =>
             {
                 ReaimPlaybackResolver.WindowDecision d = decisionOf(window);
@@ -32,7 +32,7 @@ namespace Parsek
 
         /// <summary>
         /// True when every launch of the unit turns its way in to its landing place
-        /// (<see cref="LandingAim.HoldTerms.EveryWindowTurns"/>), so its launches need no room to wait at the
+        /// (<see cref="LandingTurnHold.Terms.EveryWindowTurns"/>), so its launches need no room to wait at the
         /// target and fly every transfer window. Whether the landing may turn is only known once the holds
         /// and the arrival are settled, so the unit is first worked out unseen without that room, on copies of
         /// the values <see cref="ApplyReaim"/> would move. Asked only of a unit that touches the ground of a
@@ -47,7 +47,7 @@ namespace Parsek
             double phaseAnchorUT, double effectiveCadence, double effectiveOverlapCadence)
         {
             if (forceFaithful || extraction.Constraints == null || !extraction.Constraints.Exists(c =>
-                    c.Kind == ConstraintKind.Rotation && c.PeriodSeconds > LandingAim.SlowTargetDaySeconds))
+                    c.Kind == ConstraintKind.Rotation && c.PeriodSeconds > LandingTurnHold.SlowTargetDaySeconds))
                 return false;
             MissionRelaunchSchedule relaunch = null;
             ReaimMissionPlan? plan = null;

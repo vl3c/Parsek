@@ -10,14 +10,14 @@ namespace Parsek.Tests
         private const double Day = 1210000.0; // Moho's
         private const double Cadence = 2909172.4;
 
-        private static LandingAim.HoldTerms Terms(double day, double first = 400000.0)
-            => new LandingAim.HoldTerms { FirstHoldSeconds = first, CadenceSeconds = Cadence, TargetDaySeconds = day };
+        private static LandingTurnHold.Terms Terms(double day, double first = 400000.0)
+            => new LandingTurnHold.Terms { FirstHoldSeconds = first, CadenceSeconds = Cadence, TargetDaySeconds = day };
 
         // catches: a sign or half-turn slip that leaves the clock waiting, or snaps to a whole day's wait.
         [Fact]
         public void TheGroundTurn_LeavesNoWait_InAnyWindow()
         {
-            LandingAim.HoldTerms t = Terms(Day);
+            LandingTurnHold.Terms t = Terms(Day);
             for (long w = 0; w <= 200; w++)
             {
                 double psi = t.GroundTurn(w);
@@ -31,12 +31,12 @@ namespace Parsek.Tests
         [Fact]
         public void ATargetOfNoDay_OrNoHold_TurnsNothing()
         {
-            Assert.False(default(LandingAim.HoldTerms).Usable);
-            Assert.False(default(LandingAim.HoldTerms).EveryWindowTurns);
+            Assert.False(default(LandingTurnHold.Terms).Usable);
+            Assert.False(default(LandingTurnHold.Terms).EveryWindowTurns);
             Assert.False(Terms(double.PositiveInfinity).Usable);
             Assert.False(Terms(Day, 0.0).Usable);
-            Assert.Equal(0.0, LandingAim.GroundTurnDegrees(5.0, 0.0));
-            Assert.Equal(0.0, LandingAim.GroundTurnDegrees(double.NaN, Day));
+            Assert.Equal(0.0, LandingTurnHold.GroundTurnDegrees(5.0, 0.0));
+            Assert.Equal(0.0, LandingTurnHold.GroundTurnDegrees(double.NaN, Day));
             LandingAim.Window none = LandingAim.DecideWindow(default, 3, true, 10.0, default, null, default, default);
             Assert.False(none.TurnsTheWayIn);
             Assert.True(double.IsNaN(none.PsiDeg));
@@ -115,7 +115,7 @@ namespace Parsek.Tests
             OrbitArrivalTurn.ShellInputs i = Inputs(t => true);
             i.TargetPos = new Vector3d(1.0, 0.0, 0.0);
             i.TargetPositionAtUT = ut => new Vector3d(1.0 + targetSpeed * (ut - 100.0), 0.0, 0.0);
-            LandingAim.HoldTerms terms = Terms(day, 30000.0);
+            LandingTurnHold.Terms terms = Terms(day, 30000.0);
             LandingAim.Window w = LandingAim.DecideWindow(terms, 2, met, 12.0, i, ut => Vector3d.zero, default, default);
             Assert.Equal(turns, w.TurnsTheWayIn);
             Assert.Equal(met ? terms.HoldSeconds(2, 12.0) : terms.HoldSeconds(2), w.WaitSeconds);

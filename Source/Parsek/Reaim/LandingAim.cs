@@ -27,7 +27,7 @@ namespace Parsek.Reaim
     /// turned about the target's axis until it ends on its landing place, so nothing waits. The body-fixed
     /// descent replays on its recorded ground whatever the turn; what has to agree is the angle of the
     /// drawn way in and the wait of the clock, <c>W' = (W_N + psi / 360 * day) mod day</c>
-    /// (<see cref="GhostPlaybackLogic.ApplyArrivalTurnToHold"/>). <see cref="GroundTurnDegrees"/> is the
+    /// (<see cref="GhostPlaybackLogic.ApplyArrivalTurnToHold"/>). <see cref="LandingTurnHold.GroundTurnDegrees"/> is the
     /// psi that makes W' zero. Pure.
     /// </summary>
     internal static class LandingAim
@@ -36,54 +36,6 @@ namespace Parsek.Reaim
         /// window above it turns its way in instead. The value of the supply route simulator, not yet the
         /// owner's (open).</summary>
         internal const double MaxAimExtraMetersPerSecond = 100.0;
-
-        /// <summary>A target whose day is longer than this always turns its way in: its landing place can be
-        /// weeks away, so neither a wait nor an aimed arrival is asked for (owner, 2026-12-23, "Moho turns too
-        /// slowly for it"). 24 hours, the longest wait the rules allow.</summary>
-        internal const double SlowTargetDaySeconds = 86400.0;
-
-        /// <summary>The clock terms the turned way in has to cancel, stamped on the plan by the loop unit's
-        /// build: the unit's first arrival hold, its cadence and the target's day. A default value (no day)
-        /// is a unit whose windows wait.</summary>
-        internal struct HoldTerms
-        {
-            public double FirstHoldSeconds;
-            public double CadenceSeconds;
-            public double TargetDaySeconds;
-
-            internal bool Usable
-                => FirstHoldSeconds > 0.0 && TargetDaySeconds > 0.0 && !double.IsInfinity(TargetDaySeconds)
-                    && !double.IsNaN(CadenceSeconds) && !double.IsInfinity(CadenceSeconds);
-
-            /// <summary>Every window turns its way in (<see cref="SlowTargetDaySeconds"/>).</summary>
-            internal bool EveryWindowTurns => Usable && TargetDaySeconds > SlowTargetDaySeconds;
-
-            /// <summary>The unturned arrival's wait at the edge in window <paramref name="window"/>, by the
-            /// clock's own formula.</summary>
-            internal double HoldSeconds(long window)
-                => GhostPlaybackLogic.ComputePerLoopArrivalHoldSeconds(
-                    FirstHoldSeconds, window, CadenceSeconds, TargetDaySeconds);
-
-            /// <summary>The turn (<see cref="GroundTurnDegrees"/>) that leaves window <paramref name="window"/>
-            /// no wait.</summary>
-            internal double GroundTurn(long window)
-                => GroundTurnDegrees(HoldSeconds(window), TargetDaySeconds);
-
-            /// <summary>The wait of an arrival turned by <paramref name="psiDeg"/>.</summary>
-            internal double HoldSeconds(long window, double psiDeg)
-                => GhostPlaybackLogic.TurnedHoldSeconds(HoldSeconds(window), psiDeg, TargetDaySeconds);
-        }
-
-        /// <summary>The turn (degrees, (-180, 180]) that needs no wait in a window whose unturned arrival
-        /// would wait <paramref name="holdSeconds"/>: the target stands that much short of the landing place,
-        /// so the way in turns back by it.</summary>
-        internal static double GroundTurnDegrees(double holdSeconds, double targetDaySeconds)
-        {
-            if (!(targetDaySeconds > 0.0) || double.IsInfinity(targetDaySeconds)
-                || double.IsNaN(holdSeconds) || double.IsInfinity(holdSeconds))
-                return 0.0;
-            return OrbitArrivalTurn.Wrap180(-360.0 * holdSeconds / targetDaySeconds);
-        }
 
         /// <summary>What a trip costs at one end: from (or into) a circular orbit just over the ground of a
         /// body, given the speed relative to it far away. A flight aimed from a burn round the Sun starts at no
@@ -137,7 +89,7 @@ namespace Parsek.Reaim
         }
 
         /// <summary>What <see cref="DecideWindow"/> settled for one window. A default value (NaN turn, no
-        /// <see cref="TurnsTheWayIn"/>) is a unit without <see cref="HoldTerms"/>.</summary>
+        /// <see cref="TurnsTheWayIn"/>) is a unit without <see cref="LandingTurnHold.Terms"/>.</summary>
         internal struct Window
         {
             /// <summary>The way in is turned by <see cref="PsiDeg"/> and nothing waits.</summary>
@@ -157,7 +109,7 @@ namespace Parsek.Reaim
         /// waits at the edge. <paramref name="met"/> is the window's arrival solved to meet its own path
         /// (not turned: it has none).
         /// </summary>
-        internal static Window DecideWindow(in HoldTerms hold, long window, bool met, double metPsiDeg,
+        internal static Window DecideWindow(in LandingTurnHold.Terms hold, long window, bool met, double metPsiDeg,
             in OrbitArrivalTurn.ShellInputs inputs, Func<double, Vector3d> targetVelocityAtUT, End launch, End target)
         {
             var w = new Window { PsiDeg = double.NaN, WaitSeconds = double.NaN, AimCost = double.NaN };

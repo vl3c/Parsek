@@ -3121,7 +3121,7 @@ namespace Parsek
                             plan.LandingTurnDecline = landingDecline;
                             plan.LandingHold = landingDecline == null
                                 ? LandingHoldTerms(arrivalHold, effectiveCadence)
-                                : default(Parsek.Reaim.LandingAim.HoldTerms);
+                                : default(Parsek.Reaim.LandingTurnHold.Terms);
                             plan.LandingTurnRiderIds = landingDecline == null && riderOutcome.TurnedRiderIds.Count > 0
                                 ? riderOutcome.TurnedRiderIds.ToArray()
                                 : null;

@@ -96,7 +96,7 @@ namespace Parsek.Reaim
         }
 
         // A window that got no new path round the Sun, on a unit that leaves its launches no room to wait
-        // (LandingAim.HoldTerms.EveryWindowTurns): the recorded segments with the way in turned to its ground.
+        // (LandingTurnHold.Terms.EveryWindowTurns): the recorded segments with the way in turned to its ground.
         // Null for every other unit, whose clock waits such a window out.
         private static List<OrbitSegment> TurnOnlyTheWayIn(string memberId, IReadOnlyList<OrbitSegment> memberSegments,
             in ReaimMissionPlan plan, long window, ref double arrivalTurnDeg)
