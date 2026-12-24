@@ -54,7 +54,10 @@ namespace Parsek
                 if (paths == null || !paths.WindowBeforeIsOpen())
                     return true;
                 if (BuildOnce(timing.FromTheWindowBefore(paths.Terms.SynodicSeconds), out GhostPlaybackLogic.LoopUnit sooner, out int[] same)
-                    && sooner.PathClock != null && sooner.Launches.LaunchUT(0) < built.Launches.LaunchUT(0))
+                    && sooner.PathClock != null && sooner.Launches.LaunchUT(0) < built.Launches.LaunchUT(0)
+                    // How the parking orbit at the target is cut hangs on the first arrival: an earlier start is not
+                    // worth a landing that no longer comes down on its place.
+                    && (sooner.ReaimPlan.Value.LandingTurnEligible || !built.ReaimPlan.Value.LandingTurnEligible))
                 {
                     built = sooner;
                     members = same;
