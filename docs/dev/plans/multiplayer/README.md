@@ -1,5 +1,10 @@
 # Multiplayer implementation - master plan
 
+**This copy is frozen (state of 2026-11-15). The work is under way since 2026-12-21 on the branch
+`multiplayer`, and the live plan, task list and design are there:
+[plan](https://github.com/vl3c/Parsek/tree/multiplayer/docs/dev/plans/multiplayer),
+[design](https://github.com/vl3c/Parsek/blob/multiplayer/docs/dev/design-competitive-multiplayer.md).**
+
 PLAN (2026-11-14; the owner's answers and the milestone ladder of 2026-11-15 folded in), not
 started. Work starts after
 1.0.2 is released, on the owner's go.
