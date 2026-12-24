@@ -4243,12 +4243,12 @@
     "ERROR": 182,
     "INFO": 483,
     "VERBOSE": 51,
-    "WARN": 451
+    "WARN": 452
    },
    "modules": {
-    "TestCommands": 1167
+    "TestCommands": 1168
    },
-   "sites": 1167
+   "sites": 1168
   },
   "TestHelper": {
    "helperSites": 1,
@@ -4582,7 +4582,7 @@
  "totals": {
   "forwarders": 81,
   "nonLiteralSites": 237,
-  "sites": 13438,
+  "sites": 13439,
   "tags": 390
  }
 }
