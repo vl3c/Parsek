@@ -432,6 +432,7 @@ class MainTests(TempDirTestCase):
         pins = timings.read_allowlist(path)
         for name, seconds in pins.items():
             self.assertGreater(seconds, 0, name)
+            self.assertLessEqual(seconds, timings.MAX_PIN_SECONDS, name + ": split it or make it faster")
 
 
 if __name__ == "__main__":

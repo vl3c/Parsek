@@ -89,6 +89,8 @@ SHARD_WEIGHT_MIN = 0.5
 REFERENCE_TEST = "Parsek.Tests.TestSpeedReferenceTests.AFixedAmountOfWork"
 REFERENCE_SECONDS = 1.6
 MAX_MACHINE_FACTOR = 1.5
+# The longest a pinned test may take: one that cannot be split (owner, 2026-12-24).
+MAX_PIN_SECONDS = 20.0
 TRX_NS = "{http://microsoft.com/schemas/VisualStudio/TeamTest/2010}"
 
 
@@ -444,7 +446,7 @@ def render_budget(result, allowlist_path):
                 note = ("   (second run: did not run or did not pass)" if again[name] is None
                         else "   (second run: %.2f s)" % again[name])
             lines.append("  %9.2f s  %s%s" % (seconds, name, note))
-        lines.append("  Make the test faster, or pin it: add `<display name><TAB><seconds>` to %s." % listed)
+        lines.append("  Split the test or make it faster. One that cannot be split is pinned: add `<display name><TAB><seconds>` to %s." % listed)
     else:
         lines.append("Budget: no unpinned test over %s." % budget)
     if result.get("cleared"):
