@@ -537,7 +537,7 @@ namespace Parsek
         {
             if (!isReplay || Parsek.Reaim.ReaimedTrajectory.IsOfATour(traj))
                 return 0.0;
-            double offset = (playbackUT - currentUT) * (pathTurn != null ? pathTurn.ShareAt(segment.bodyName) : 1.0)
+            double offset = (playbackUT - currentUT) * (pathTurn != null ? pathTurn.ShareAt(segment.bodyName, currentUT - playbackUT) : 1.0)
                 + (double.IsNaN(bodyFixedShiftSeconds) || double.IsInfinity(bodyFixedShiftSeconds)
                     ? 0.0 : bodyFixedShiftSeconds);
             if (double.IsNaN(offset) || double.IsInfinity(offset)

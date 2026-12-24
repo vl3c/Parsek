@@ -755,8 +755,7 @@ namespace Parsek.MapRender
                     traj, idx, instanceKey: 0, wStart, wEnd, faithfulFallback: false, surface: surface,
                     orbitSegmentsOverride: overrideSegs, reaimAncestorBody: reaimAncestor,
                     overrideIsCoastBridge: bridged,
-                    overrideIsLaunchPath: units != null
-                        && units.TryGetUnitForMember(idx, out GhostPlaybackLogic.LoopUnit unit) && unit.FliesAimedOrbits);
+                    overrideIsLaunchPath: GhostPlaybackLogic.DrawsOwnOrbits(units, idx));
 
                 // Phase 2 SHADOW byte-parity assertion (migration plan section 4): assert the factory's
                 // emitted geometry byte-matches the assembler's chain, emitting the factory-parity Tier-C

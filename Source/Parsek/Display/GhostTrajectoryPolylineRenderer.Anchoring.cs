@@ -215,8 +215,8 @@ namespace Parsek.Display
 
         /// <summary>
         /// The re-aimed effective segments of committed member <paramref name="recordingIndex"/> this
-        /// frame and the re-aimed body (the plan's common ancestor). False, with nulls, for a member
-        /// outside a re-aim unit or a window the resolver keeps faithful (the effective list is the
+        /// frame and the re-aimed body (the plan's common ancestor), or a launch's coasts aimed at a moon and
+        /// the planet they are round. False, with nulls, for a member outside such a unit or a window the resolver keeps faithful (the effective list is the
         /// recorded one by reference), so callers skip the superseded-leg test entirely there.
         /// </summary>
         internal static bool TryResolveReaimedLegFilter(
@@ -229,8 +229,19 @@ namespace Parsek.Display
             reaimedBodyName = null;
             if (rec == null || loopUnits == null)
                 return false;
-            if (!loopUnits.TryGetUnitForMember(recordingIndex, out GhostPlaybackLogic.LoopUnit unit)
-                || !unit.FliesAimedOrbits)
+            if (!loopUnits.TryGetUnitForMember(recordingIndex, out GhostPlaybackLogic.LoopUnit unit))
+                return false;
+            // Only the aimed coasts of a launch replace what was recorded, not the orbits beside them.
+            if (GhostPlaybackLogic.TryGetAimedLaunch(
+                    unit, currentUT, copyCycle, out MoonTurn moon, out double offsetSeconds, out _)
+                && moon.TryGetAimedSegments(
+                    rec.RecordingId, rec.OrbitSegments, offsetSeconds, out _, out List<OrbitSegment> coasts))
+            {
+                effective = coasts;
+                reaimedBodyName = coasts[0].bodyName;
+                return true;
+            }
+            if (!unit.FliesAimedOrbits)
                 return false;
             List<OrbitSegment> resolved = GhostMapPresence.ResolveEffectiveMapOrbitSegments(
                 recordingIndex, rec.RecordingId, rec.OrbitSegments, currentUT, loopUnits, out long _, copyCycle);

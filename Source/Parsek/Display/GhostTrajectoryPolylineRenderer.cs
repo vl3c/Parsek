@@ -4073,6 +4073,8 @@ namespace Parsek.Display
                         var memberLandingTurnBodies = default(TurnedBodies);
                         List<OrbitSegment> memberLaunchTurnSegs = null;
                         var memberLaunchTurnBody = default(TurnedBodies);
+                        TryResolveReaimedLegFilter(member.index, member.rec, currentUT, loopUnits,
+                            out memberReaimEffective, out memberReaimBody, runCopyCycle);
                         if (loopUnits != null
                             && loopUnits.TryGetUnitForMember(member.index, out GhostPlaybackLogic.LoopUnit memberUnit)
                             && memberUnit.FliesAimedOrbits)

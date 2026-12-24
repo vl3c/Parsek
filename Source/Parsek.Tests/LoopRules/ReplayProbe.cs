@@ -413,13 +413,13 @@ namespace Parsek.Tests.LoopRules
         }
 
         /// <summary>The trajectory one copy plays: <c>SubstituteReaimTrajectories</c> for the running copy,
-        /// <c>SelectReaimCopyTrajectory</c> for the next one.</summary>
+        /// <c>SelectReaimCopyTrajectory</c> for the next one; a launch aimed at a moon on the way has its own coasts.</summary>
         internal IPlaybackTrajectory Trajectory(int i, double live, long copyCycle = GhostPlaybackLogic.PrimaryCopyCycle)
         {
             if (unit.DrawsEachLaunch)
                 return ParsekFlightPlaybackHost.SelectReaimCopyTrajectory(unit, i, recorded[i], live, copyCycle);
             if (!unit.IsReaim)
-                return recorded[i];
+                return GhostPlaybackLogic.AimedCopyTrajectory(unit, recorded[i], live, copyCycle);
             long window = GhostPlaybackLogic.ResolveReaimWindow(unit, live, copyCycle);
             var key = (i, window);
             if (windowTrajectories.TryGetValue(key, out IPlaybackTrajectory known))

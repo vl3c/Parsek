@@ -571,7 +571,7 @@ namespace Parsek
         internal static bool IsSwitchedOnLaterPiece(
             int committedIndex, IPlaybackTrajectory traj, GhostPlaybackLogic.LoopUnitSet loopUnits)
         {
-            if (traj is Parsek.Reaim.ReaimedPieceTrajectory)
+            if (!Parsek.Reaim.ReaimedPieceTrajectory.TurnedConicBodiesOf(traj).IsNone)
                 return true;
             if (traj == null || string.IsNullOrEmpty(traj.RecordingId) || loopUnits == null)
                 return false;

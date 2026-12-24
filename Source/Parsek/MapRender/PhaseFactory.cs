@@ -83,9 +83,9 @@ namespace Parsek.MapRender
             // but a controlled-decoupled child (IsDebris=false, ParentAnchorRecordingId!=null) DOES render,
             // so guard it explicitly. Its own orbits turned with the window's launch or arrival
             // (Reaim/OrbitDepartureTurn.Pieces.cs, OrbitArrivalTurn.Pieces.cs) are no such list: the flight
-            // draws the ghost on them, so the map must too. Nor is the path a loop's launch flies
-            // (overrideIsLaunchPath): the ship on its arcs is the one that flew there, also when it had come off
-            // another, and the flight draws that path.
+            // draws the ghost on them, so the map must too. Nor is what a loop's launch flies on its own
+            // (overrideIsLaunchPath: the arcs of a tour or a transfer, the coasts to a moon on the way): the ship on
+            // it is the one that flew there, also when it had come off another, and the flight draws that path.
             // A coast-bridged list (the recorded segments plus playback-only conics over unrecorded
             // holes, CoastBridgePlayback) is a faithful member's own geometry, not a re-aim: it
             // differs from traj.OrbitSegments by reference only because it carries the bridges.

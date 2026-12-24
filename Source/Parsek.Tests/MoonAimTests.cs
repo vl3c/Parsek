@@ -1,0 +1,414 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Parsek.Display;
+using Parsek.Logistics;
+using Parsek.Reaim;
+using Parsek.Tests.Generators;
+using Xunit;
+
+namespace Parsek.Tests
+{
+    /// <summary>
+    /// Loops to a moon on a tilted or stretched orbit: the ship is aimed at it on the way
+    /// (<see cref="MoonBends"/>). Recorded flights and made-up round trips, launch by launch, in metres: the
+    /// path holds together, the grounds keep their places, and the burn stays small.
+    /// </summary>
+    [Collection("Sequential")]
+    public class MoonAimTests : MoonLoopTestBase
+    {
+        private MoonSystemBodies at;
+
+        public MoonAimTests() => at = bodies;
+
+        private Loop Fly(MoonFlight flight) => Fly(flight, flight.Build());
+
+        private Loop Fly(MoonFlight flight, Recording ship, params Recording[] others)
+        {
+            var tree = new RecordingTree
+                { Id = "t-" + flight.Id, TreeName = flight.Id, RootRecordingId = ship.RecordingId, ActiveRecordingId = ship.RecordingId };
+            var committed = new List<Recording> { ship };
+            committed.AddRange(others);
+            foreach (Recording rec in committed)
+            {
+                rec.TreeId = tree.Id;
+                tree.AddOrReplaceRecording(rec);
+            }
+            var loop = new Loop
+            {
+                Tree = tree, Committed = committed,
+                Mission = new Mission("m", tree.Id, flight.Id) { LoopPlayback = true },
+            };
+            OneAtATime(loop.Mission);
+            loop.Mission.LoopIntervalSeconds = ship.EndUT - ship.StartUT + 100.0;
+            ParsekLog.TestSinkForTesting = l => lines.Add(l);
+            ParsekLog.VerboseOverrideForTesting = true;
+            Assert.True(MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(
+                loop.Mission, new List<RecordingTree> { tree }, committed, 30.0, at,
+                TransitedBodyRotationMode.Loose, false, out loop.Unit), Why());
+            GhostPlaybackLogic.LoopUnit unit = loop.Unit;
+            loop.Units = new GhostPlaybackLogic.LoopUnitSet(
+                new Dictionary<int, GhostPlaybackLogic.LoopUnit> { [unit.OwnerIndex] = unit },
+                unit.MemberIndices.ToDictionary(i => i, i => unit.OwnerIndex));
+            return loop;
+        }
+
+        // The state a recorded orbit is drawn with on a launch: turned as its body's orbits are.
+        private OrbitSegment Drawn(Loop loop, int member, OrbitSegment seg, double offset, LoopTurnBackBodiesCache cache)
+        {
+            var body = (CelestialBody)System.Runtime.Serialization.FormatterServices.GetUninitializedObject(typeof(CelestialBody));
+            body.bodyName = seg.bodyName;
+            LoopTurnBack back = GhostPlaybackLogic.ResolveSampleLoopTurnBack(
+                member, seg.startUT + offset, seg.startUT, loop.Committed, loop.Units, cache);
+            return GhostPlaybackLogic.TurnMapTailSegment(loop.Committed[member], seg, offset, body, "test", back);
+        }
+
+        private void State(OrbitSegment seg, double ut, out Vector3d position, out Vector3d velocity)
+        {
+            Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(
+                seg, at.GravParameter(seg.bodyName), out BallisticExtrapolator.TwoBodyOrbit orbit));
+            orbit.GetStateAtUT(ut, out position, out velocity);
+        }
+
+        // Where a sample is drawn, from the body's centre, in the frame the orbits are in.
+        private Vector3d Drawn(Loop loop, int member, TrajectoryPoint p, double offset, LoopTurnBackBodiesCache cache)
+        {
+            BodyFixedTurn shift = GhostPlaybackLogic.ResolveSampleLoopTurnBack(
+                member, p.ut + offset, p.ut, loop.Committed, loop.Units, cache).BodyFixedShiftFor(p.bodyName);
+            double spin = Tau / at.RotationPeriod(p.bodyName), lat = p.latitude * Math.PI / 180.0;
+            double lon = p.longitude * Math.PI / 180.0 + spin * (p.ut + offset - shift.Seconds);
+            return (at.Radius(p.bodyName) + p.altitude)
+                * new Vector3d(Math.Cos(lat) * Math.Cos(lon), Math.Cos(lat) * Math.Sin(lon), Math.Sin(lat));
+        }
+
+        // Every launch: what is drawn between the bends is the recorded flight turned; at a burn the path goes
+        // on where it was, and turns by no more than the burn; at the moon's edge the ship is where the
+        // recording had it against the moon; the samples lie on the orbits; every ground touched is under the
+        // flight as recorded.
+        private void AssertEveryLaunchHoldsTogether(Loop loop, int count, double burnLimit)
+        {
+            TrajectoryMath.FrameTransform.RotationPeriodForTesting = b => at.RotationPeriod(b.bodyName);
+            MoonTurn moon = loop.Moon;
+            Assert.True(moon?.Bends != null, Why());
+            var cache = new LoopTurnBackBodiesCache();
+            int burns = 0, edges = 0, moved = 0, grounds = 0;
+            for (long cycle = 0; cycle < count; cycle++)
+            {
+                Assert.True(loop.Schedule.TryGetLadderLaunch(cycle, out LadderLaunch launch));
+                double offset = launch.LaunchUT - loop.Unit.SpanStartUT, live = launch.LaunchUT + 10.0;
+                var trajectories = new List<IPlaybackTrajectory>(loop.Committed);
+                Assert.True(GhostPlaybackLogic.SubstituteAimedLaunch(loop.Unit, live, trajectories) > 0);
+                for (int m = 0; m < loop.Committed.Count; m++)
+                {
+                    Recording rec = loop.Committed[m];
+                    IPlaybackTrajectory drawn = trajectories[m];
+                    List<OrbitSegment> onMap = drawn.OrbitSegments;
+                    // The map draws the same list. A dropped stage has no line there.
+                    if (loop.Unit.MemberIndices.Contains(m))
+                    {
+                        Assert.Same(onMap, GhostMapPresence.ResolveEffectiveMapOrbitSegments(
+                            m, rec.RecordingId, rec.OrbitSegments, live, loop.Units, out long window));
+                        Assert.Equal(ReferenceEquals(drawn, rec) ? -1 : cycle, window);
+                    }
+                    if (ReferenceEquals(drawn, rec))
+                        continue;
+                    Assert.Equal(rec.Points.Count, drawn.Points.Count);
+                    Assert.Equal(rec.TrackSections.Count, drawn.TrackSections.Count);
+                    Assert.True(moon.TryGetAimedSegments(rec.RecordingId, rec.OrbitSegments, offset, out _, out List<OrbitSegment> coasts));
+                    string planet = coasts[0].bodyName;
+                    List<OrbitSegment> turned = onMap.Select(s => Drawn(loop, m, s, offset, cache)).ToList();
+                    List<OrbitSegment> atPlanet = onMap.Where(o => o.bodyName == planet).ToList();
+                    for (int s = 1; s < atPlanet.Count; s++)
+                        Assert.True(atPlanet[s].startUT >= atPlanet[s - 1].endUT);
+                    foreach (MoonBend bend in moon.Bends.All)
+                    {
+                        if (bend.Ship != rec.VesselPersistentId || !coasts.Any(c => c.startUT == bend.StartUT))
+                            continue;
+                        // The burn, where the recorded path is left or met again.
+                        int joint = onMap.FindIndex(o => bend.Arrives ? o.startUT == bend.JointUT : o.endUT == bend.JointUT);
+                        if (joint >= 0)
+                        {
+                            int recordedAt = rec.OrbitSegments.FindIndex(
+                                o => o.startUT <= bend.JointUT && o.endUT >= bend.JointUT && o.bodyName == planet);
+                            State(turned[joint], bend.JointUT, out Vector3d a, out Vector3d va);
+                            State(Drawn(loop, m, rec.OrbitSegments[recordedAt], offset, cache), bend.JointUT,
+                                out Vector3d b, out Vector3d vb);
+                            Assert.InRange((a - b).magnitude, 0.0, 5.0);
+                            Assert.InRange((va - vb).magnitude, 0.0, burnLimit);
+                            burns++;
+                        }
+                        // The moon's edge.
+                        int coast = onMap.FindIndex(o => bend.Arrives ? o.endUT == bend.CrossingUT : o.startUT == bend.CrossingUT);
+                        int beside = coast + (bend.Arrives ? 1 : -1);
+                        if (coast < 0 || beside < 0 || beside >= onMap.Count)
+                            continue;
+                        Assert.NotEqual(planet, onMap[beside].bodyName);
+                        StationLiveOrbit orbit = at.ReadBodyOrbit(onMap[beside].bodyName);
+                        Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(
+                            orbit.Elements, orbit.BodyGravParameter, out BallisticExtrapolator.TwoBodyOrbit moonPath));
+                        State(turned[coast], bend.CrossingUT, out Vector3d fromPlanet, out _);
+                        State(turned[beside], bend.CrossingUT, out Vector3d fromMoon, out _);
+                        double gap = (moonPath.GetPositionAtUT(bend.CrossingUT + offset) + fromMoon - fromPlanet).magnitude;
+                        Assert.True(gap <= 200.0, "launch " + cycle + ": " + gap.ToString("R") + " m apart at the edge");
+                        edges++;
+                    }
+                    for (int i = 0; i < rec.Points.Count; i++)
+                    {
+                        TrajectoryPoint p = drawn.Points[i];
+                        bool onCoast = coasts.Any(c => p.ut > c.startUT && p.ut < c.endUT);
+                        if (!onCoast)
+                            Assert.Equal(rec.Points[i].latitude, p.latitude);
+                        else
+                        {
+                            OrbitSegment coast = turned.First(o => p.ut >= o.startUT && p.ut <= o.endUT);
+                            State(coast, p.ut, out Vector3d want, out _);
+                            Assert.InRange((Drawn(loop, m, p, offset, cache) - want).magnitude, 0.0, 20.0);
+                            moved++;
+                        }
+                    }
+                    foreach (TrackSection section in rec.TrackSections.Where(t => t.environment == SegmentEnvironment.SurfaceStationary
+                        || t.environment == SegmentEnvironment.SurfaceMobile || t.environment == SegmentEnvironment.Atmospheric))
+                        foreach (TrajectoryPoint p in section.frames)
+                        {
+                            double spin = Tau / at.RotationPeriod(p.bodyName), lat = p.latitude * Math.PI / 180.0;
+                            double lon = p.longitude * Math.PI / 180.0 + spin * (p.ut + offset);
+                            Vector3d spot = (at.Radius(p.bodyName) + p.altitude)
+                                * new Vector3d(Math.Cos(lat) * Math.Cos(lon), Math.Cos(lat) * Math.Sin(lon), Math.Sin(lat));
+                            Assert.InRange((Drawn(loop, m, p, offset, cache) - spot).magnitude, 0.0, 1.0);
+                            grounds++;
+                        }
+                }
+            }
+            Assert.True(burns >= count && edges >= count, burns + " " + edges + " " + moved + " " + grounds + " " + Why());
+        }
+
+        // The five recorded flights to moons that no turn alone brings back to their places.
+        [Theory]
+        [InlineData("minmus-orbit-recorded", 33.0)]
+        [InlineData("gilly-orbit-recorded", 210.0)]
+        [InlineData("bop-orbit-recorded", 230.0)]
+        [InlineData("pol-orbit-recorded", 105.0)]
+        [InlineData("ike-orbit-recorded", 50.0)]
+        public void ARecordedFlight_IsAimedAtItsMoonOnEveryLaunch(string fixture, double burnLimit)
+        {
+            Loop loop = Load(fixture, null, OneAtATime);
+            AssertEveryLaunchHoldsTogether(loop, 25, burnLimit);
+        }
+
+        // catches: a loop to Minmus still waiting 50 days for its place in the sky.
+        [Fact]
+        public void ALoopToMinmus_LeavesOnEveryStepItHasTimeFor()
+        {
+            Loop loop = Load("minmus-orbit-recorded");
+            Assert.True(loop.Moon?.Bends != null, Why());
+            double step = loop.Moon.PeriodSeconds, span = loop.Unit.SpanEndUT - loop.Unit.SpanStartUT;
+            Assert.InRange(step, 21980.0, 22000.0);
+            List<double> launches = Launches(loop, 200);
+            for (int i = 1; i < launches.Count; i++)
+                Assert.InRange(launches[i] - launches[i - 1], span, span + step + 1.0);
+        }
+
+        public static IEnumerable<object[]> RoundTrips()
+        {
+            foreach (string moon in new[] { "Minmus", "Gilly", "Bop", "Pol", "Ike",
+                "Hale", "Ovok", "Eeloo", "Tekto", "Priax", "Thatmo", "Nissee" })
+                foreach (bool fromGround in new[] { true, false })
+                    foreach (bool lands in new[] { true, false })
+                        yield return new object[] { moon, fromGround, lands };
+        }
+
+        [Theory]
+        [MemberData(nameof(RoundTrips))]
+        public void ARoundTrip_IsAimedBothWays(string moon, bool fromGround, bool lands)
+        {
+            at = MoonSystemBodies.WithOuterPlanets();
+            Loop loop = Fly(new MoonFlight(at, moon) { FromGround = fromGround, Lands = lands, ComesBack = true, LandsHome = fromGround });
+            AssertEveryLaunchHoldsTogether(loop, 8, loop.Moon?.Bends?.BurnLimit ?? 0.0);
+        }
+
+        // A flight that begins at the moon, on its ground or in low orbit there.
+        [Theory]
+        [MemberData(nameof(RoundTrips))]
+        public void TheWayBackAlone_IsAimed(string moon, bool toGround, bool fromGround)
+        {
+            at = MoonSystemBodies.WithOuterPlanets();
+            var flight = new MoonFlight(at, moon) { Lands = fromGround, ComesBack = true, LandsHome = toGround };
+            Recording ship = flight.Build();
+            Loop loop = Fly(flight, MoonFlight.Part(ship, "back", 77u, flight.DownUT, ship.EndUT));
+            AssertEveryLaunchHoldsTogether(loop, 8, loop.Moon?.Bends?.BurnLimit ?? 0.0);
+        }
+
+        private static Recording Dropped(Recording stage)
+        {
+            stage.IsDebris = true;
+            stage.LoopSyncParentIdx = 0;
+            return stage;
+        }
+
+        // A stage dropped in low orbit stays there; one dropped halfway goes to the moon by itself. Both ships
+        // leave the recorded path only after they have parted, so they part where they did.
+        [Theory]
+        [InlineData("Minmus")]
+        [InlineData("Gilly")]
+        [InlineData("Bop")]
+        [InlineData("Ike")]
+        public void AStageDroppedOnTheWay_IsAimedByItself(string moon)
+        {
+            var flight = new MoonFlight(at, moon) { SampledOnTheWay = false };
+            Recording ship = flight.Build();
+            double parting = 0.5 * (flight.LeaveUT + flight.EdgeUT);
+            Loop loop = Fly(flight, ship,
+                Dropped(MoonFlight.Part(ship, "tank", 11u, flight.LeaveUT - 500.0, flight.LeaveUT - 1.0)),
+                Dropped(MoonFlight.Part(ship, "stage", 12u, parting, ship.EndUT - 3000.0)));
+            AssertEveryLaunchHoldsTogether(loop, 8, loop.Moon?.Bends?.BurnLimit ?? 0.0);
+            Assert.Equal(new[] { 4242u, 12u }, loop.Moon.Bends.All.Select(b => b.Ship).OrderByDescending(p => p));
+            Assert.All(loop.Moon.Bends.All, b => Assert.True(b.StartUT >= parting));
+        }
+
+        // catches: a ship recorded against the one beside it, aimed away from it. Such a flight keeps its windows.
+        [Fact]
+        public void ShipsThatFlyBesideEachOther_AreNotAimed()
+        {
+            var flight = new MoonFlight(at, "Minmus") { SampledOnTheWay = false };
+            Recording ship = flight.Build();
+            Recording beside = MoonFlight.Part(ship, "escort", 12u, flight.LeaveUT + 100.0, ship.EndUT - 3000.0);
+            for (int i = 0; i < beside.TrackSections.Count; i++)
+            {
+                TrackSection section = beside.TrackSections[i];
+                section.referenceFrame = ReferenceFrame.Relative;
+                beside.TrackSections[i] = section;
+            }
+            Loop loop = Fly(flight, ship, Dropped(beside));
+            Assert.Null(loop.Moon);
+            Assert.Contains("cannot be aimed", Why());
+        }
+
+        // catches: one launch's coasts drawn for another. Two copies of one flight are each aimed at where the
+        // moon is for them.
+        [Fact]
+        public void EveryLaunch_HasCoastsOfItsOwn()
+        {
+            Loop loop = Load("minmus-orbit-recorded", null, OneAtATime);
+            int m = loop.Unit.MemberIndices.First(i => loop.Moon.TryGetAimedSegments(
+                loop.Committed[i].RecordingId, loop.Committed[i].OrbitSegments, 0.0, out _, out _));
+            Recording rec = loop.Committed[m];
+            Assert.True(loop.Schedule.TryGetLadderLaunch(4, out LadderLaunch fourth));
+            double live = fourth.LaunchUT + 10.0;
+            List<OrbitSegment> Of(long cycle) => GhostMapPresence.ResolveEffectiveMapOrbitSegments(
+                m, rec.RecordingId, rec.OrbitSegments, live, loop.Units, out _, cycle);
+            Assert.Same(Of(GhostPlaybackLogic.PrimaryCopyCycle), Of(4));
+            Assert.NotSame(Of(4), Of(3));
+            Assert.Same(Of(3), GhostPlaybackLogic.AimedCopyTrajectory(loop.Unit, rec, live, 3).OrbitSegments);
+            // The map vessel of a launch starts on that launch's coast, not on the recorded one.
+            int late = rec.OrbitSegments.FindLastIndex(o => o.bodyName == "Kerbin");
+            OrbitSegment coast = rec.OrbitSegments[late];
+            double onIt = 0.5 * (coast.startUT + coast.endUT);
+            live = fourth.LaunchUT + onIt - loop.Unit.SpanStartUT;
+            Assert.True(GhostMapPresence.TryResolveReaimedCoveringSegment(
+                m, rec.RecordingId, rec.OrbitSegments, live, onIt, loop.Units, coast, out OrbitSegment start));
+            Assert.Contains(start, Of(4));
+            Assert.NotEqual(coast.longitudeOfAscendingNode, start.longitudeOfAscendingNode);
+        }
+
+        // ---- supply routes: one rule for both ----
+
+        // catches: a route told apart from a loop, and cargo dated by another launch than the one drawn.
+        [Theory]
+        [InlineData("minmus-orbit-recorded", "Minmus")]
+        [InlineData("gilly-orbit-recorded", "Gilly")]
+        public void ARouteToATiltedMoon_LeavesWhenTheLoopDoes(string fixture, string moon)
+        {
+            Loop loop = Load(fixture, null, OneAtATime);
+            loop.Mission.LoopIntervalSeconds = 1.0;
+            Rebuild(loop);
+            List<double> asLoop = Launches(loop, 30);
+            Route route = GroundRoute(loop, moon);
+            BuildRoute(loop, route, loop.Unit.SpanEndUT);
+            Assert.True(loop.Moon?.Bends != null, Why());
+            Assert.Equal(asLoop, Launches(loop, 30));
+            Assert.True(loop.Unit.Launches.TryGetEventUT(7, route.RecordedDockUT, out double dock));
+            Assert.Equal(asLoop[7] + route.RecordedDockUT - loop.Unit.SpanStartUT, dock, 3);
+            AssertEveryLaunchHoldsTogether(loop, 8, loop.Moon.Bends.BurnLimit);
+        }
+
+        // catches: a lander that parted from its ship drawn on the recorded coast on the map and on the aimed
+        // one in flight.
+        [Fact]
+        public void ALanderThatParted_IsOnTheMapWhereItFlies()
+        {
+            var flight = new MoonFlight(at, "Minmus") { SampledOnTheWay = false };
+            Recording ship = flight.Build();
+            Recording lander = MoonFlight.Part(
+                ship, "lander", 12u, 0.5 * (flight.LeaveUT + flight.EdgeUT), ship.EndUT - 3000.0);
+            lander.ParentAnchorRecordingId = ship.RecordingId;
+            lander.LoopSyncParentIdx = 0;
+            Loop loop = Fly(flight, ship, lander);
+            Assert.Contains(1, loop.Unit.MemberIndices);
+            Assert.True(GhostPlaybackLogic.DrawsOwnOrbits(loop.Units, 1));
+            Assert.True(loop.Schedule.TryGetLadderLaunch(3, out LadderLaunch launch));
+            List<OrbitSegment> effective = GhostMapPresence.ResolveEffectiveMapOrbitSegments(
+                1, lander.RecordingId, lander.OrbitSegments, launch.LaunchUT + 10.0, loop.Units, out _);
+            Assert.NotSame(lander.OrbitSegments, effective);
+            double ut = flight.EdgeUT - 100.0;
+            double sma = effective.Single(o => o.startUT <= ut && o.endUT > ut).semiMajorAxis;
+            foreach (bool aimed in new[] { true, false })
+            {
+                Parsek.MapRender.PhaseChain chain = Parsek.MapRender.PhaseFactory.BuildPhaseChain(
+                    lander, 1, 0, lander.StartUT, lander.EndUT, orbitSegmentsOverride: effective, overrideIsLaunchPath: aimed);
+                double drawn = chain.Phases.SelectMany(p => p.Emit(new Parsek.MapRender.SampleContext(ut, "Kerbin")))
+                    .First(s => s.StartUT <= ut && s.EndUT > ut).Payload.Conic.semiMajorAxis;
+                Assert.Equal(aimed, sma == drawn);
+            }
+        }
+
+        // catches: a hole in the recording of the low orbit drawn straight through the planet again, for the
+        // launches that are aimed (todo REWATCH-COAST-THROUGH-BODY).
+        [Fact]
+        public void AHoleInTheRecording_KeepsItsOrbit()
+        {
+            var flight = new MoonFlight(at, "Minmus") { FromGround = false, SampledOnTheWay = false };
+            Recording ship = flight.Build();
+            OrbitSegment parking = ship.OrbitSegments[0];
+            TrackSection before = SampledOrbit(parking, parking.startUT), after = SampledOrbit(parking, parking.endUT - 60.0);
+            ship.OrbitSegments.RemoveAt(0);
+            ship.TrackSections[0] = after;
+            ship.TrackSections.Insert(0, before);
+            ship.Points.InsertRange(0, before.frames.Concat(after.frames));
+            Assert.Single(CoastBridgePlayback.Bridges(ship, n => new UnrecordedCoastBridge.BridgeBody
+                { Rotation = at.BodyRotationOf(n).Value, InverseRotThresholdAltitude = 1.0e5 }));
+            Loop loop = Fly(flight, ship);
+            Assert.True(loop.Schedule.TryGetLadderLaunch(3, out LadderLaunch launch));
+            double live = launch.LaunchUT + 10.0, ut = 0.5 * (before.endUT + after.startUT);
+            var list = new List<IPlaybackTrajectory>(loop.Committed);
+            Assert.Equal(1, GhostPlaybackLogic.SubstituteAimedLaunch(loop.Unit, live, list));
+            Assert.True(CoastBridgePlayback.TryGetBridgeAtUT(list[0], ut, out OrbitSegment bridge, out _));
+            Assert.Contains(GhostMapPresence.ResolveEffectiveMapOrbitSegments(
+                0, ship.RecordingId, ship.OrbitSegments, live, loop.Units, out _), o => o.startUT <= ut && o.endUT > ut);
+            State(bridge, ut, out Vector3d drawn, out _);
+            State(parking, ut, out Vector3d flown, out _);
+            Assert.InRange((drawn - flown).magnitude, 0.0, 5000.0);
+        }
+
+        // A minute of the orbit at normal speed.
+        private TrackSection SampledOrbit(OrbitSegment orbit, double fromUT)
+        {
+            var frames = new List<TrajectoryPoint>();
+            for (int i = 0; i <= 240; i++)
+            {
+                double ut = fromUT + 0.25 * i;
+                State(orbit, ut, out Vector3d position, out Vector3d velocity);
+                Assert.True(TrajectoryMath.BoundaryFrame.TryStoredFrameToBodyFixed(
+                    position, at.BodyRotationOf(orbit.bodyName).Value, ut, out double lat, out double lon, out double alt));
+                frames.Add(new TrajectoryPoint { ut = ut, latitude = lat, longitude = lon, altitude = alt, bodyName = orbit.bodyName,
+                    rotation = UnityEngine.Quaternion.identity, recordedGroundClearance = double.NaN,
+                    velocity = new UnityEngine.Vector3((float)velocity.x, (float)velocity.z, (float)velocity.y) });
+            }
+            return new TrackSection
+            {
+                startUT = fromUT, endUT = fromUT + 60.0, referenceFrame = ReferenceFrame.Absolute, source = TrackSectionSource.Background,
+                environment = SegmentEnvironment.ExoBallistic, frames = frames, checkpoints = new List<OrbitSegment>(),
+                minAltitude = float.NaN, maxAltitude = float.NaN,
+            };
+        }
+    }
+}

@@ -30,8 +30,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile modded-discovery | 1 |
 | autopilot (mission) lanes | 202 |
 | seam-only lanes | 823 |
-| LIVE-PROVEN date in status row | 896 |
-| no LIVE-PROVEN date | 129 |
+| LIVE-PROVEN date in status row | 898 |
+| no LIVE-PROVEN date | 127 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -85,7 +85,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | EX | 2 | - | 2 | - | - | - | 2 |
 | FAR | 6 | - | - | 6 | - | - | 6 |
 | FFC | 1 | - | - | 1 | - | - | 1 |
-| FFL | 12 | - | - | 12 | - | - | 6 |
+| FFL | 12 | - | - | 12 | - | - | 7 |
 | FGV | 1 | - | - | 1 | - | - | 1 |
 | FLG | 2 | - | 2 | - | - | - | 2 |
 | FLY | 7 | - | 6 | 1 | - | - | 7 |
@@ -123,7 +123,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | LFH | 1 | - | - | 1 | - | - | 1 |
 | LGT | 2 | - | 2 | - | - | - | 2 |
 | LH | 3 | - | - | 3 | - | - | 3 |
-| LP | 11 | - | - | 11 | - | - | 9 |
+| LP | 11 | - | - | 11 | - | - | 10 |
 | LS | 3 | - | 3 | - | - | - | 3 |
 | LSD | 21 | - | - | 21 | - | 1 | 21 |
 | LT | 5 | - | 5 | - | - | - | 4 |
@@ -517,13 +517,13 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 
 | body | lanes | autopilot | live-proven | families |
 |---|---|---|---|---|
-| Kerbin | 709 | 165 | 632 | PP 38, V 33, B 31, FW 30, QL 30, RF 29, RW 29, EVA 23 +143 |
-| Mun | 109 | 16 | 97 | RW 24, V 9, FW 8, B 6, MRW 6, RSQ 6, CS 5, SOI 5, CT 4 +28 |
+| Kerbin | 709 | 165 | 633 | PP 38, V 33, B 31, FW 30, QL 30, RF 29, RW 29, EVA 23 +143 |
+| Mun | 109 | 16 | 98 | RW 24, V 9, FW 8, B 6, MRW 6, RSQ 6, CS 5, SOI 5, CT 4 +28 |
 | Minmus | 26 | 9 | 21 | V 9, B 8, FFL 2, MDK 2, MRW 2, AP 1, GA 1, TP 1 |
 | Moho | 6 | 1 | 4 | V 3, B 1, FFL 1, LP 1 |
 | Eve | 15 | 4 | 7 | V 7, B 4, FFL 2, FAR 1, LP 1 |
 | Gilly | 7 | 2 | 5 | V 3, B 2, FAR 1, LP 1 |
-| Duna | 62 | 20 | 47 | V 20, B 11, FFL 5, FAR 4, TP 3, LH 2, LP 2, AT 1, CN 1 +13 |
+| Duna | 62 | 20 | 48 | V 20, B 11, FFL 5, FAR 4, TP 3, LH 2, LP 2, AT 1, CN 1 +13 |
 | Ike | 16 | 4 | 15 | FAR 3, V 3, B 2, CHEAT 1, DSI 1, DUP 1, FFL 1, FLY 1 +3 |
 | Dres | 10 | 7 | 4 | B 5, FORGE 1, LCO 1, LH 1, SUN 1, V 1 |
 | Jool | 55 | 20 | 46 | V 24, B 18, LP 5, SPW 2, FAR 1, OC 1, S 1, SUN 1, TOF 1 +1 |
@@ -534,7 +534,7 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 | Pol | 4 | 2 | 4 | B 2, V 2 |
 | Eeloo | 5 | 1 | 2 | V 2, B 1, LP 1, OPM 1 |
 | Sun | 16 | 1 | 10 | TP 6, V 5, FFL 2, ASR 1, SUN 1, WL 1 |
-| (none derived) | 196 | 9 | 170 | H 62, RVR 26, IR 9, CS 8, S 8, GUI 7, VN 7, L 5, CN 4 +41 |
+| (none derived) | 196 | 9 | 171 | H 62, RVR 26, IR 9, CS 8, S 8, GUI 7, VN 7, L 5, CN 4 +41 |
 
 ## Lanes per timeline operation
 
@@ -1569,7 +1569,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | FFL-2-forged-low-mun-stations-route | operator | pad-runway-pair +inj forged-mun... | seam | Mun | reload, save, warp | - | AUTHORED 2026-12-24, NEVER FLOWN; turned... |
 | FFL-3-kerbin-duna-burn-round-the-sun | operator | pad-runway-pair +inj forged-ker... | seam | Kerbin, Duna, Sun | warp, time-jump | - | LIVE-PROVEN 2026-12-24 |
 | FFL-4-opm-polta-priax | operator | gloops-airshow +inj forged-opm-... | seam | - | warp, time-jump | OuterPlanetsReplay | LIVE-PROVEN 2026-12-24 |
-| FFL-5-opm-neidon-thatmo-orbit | operator | gloops-airshow +inj forged-opm-... | seam | - | warp, time-jump | - | AUTHORED 2026-12-24, NEVER FLOWN. |
+| FFL-5-opm-neidon-thatmo-orbit | operator | gloops-airshow +inj forged-opm-... | seam | - | warp, time-jump | - | LIVE-PROVEN 2026-12-24 |
 | FFL-6-opm-kerbin-tal-landing | operator | gloops-airshow +inj forged-opm-... | seam | Kerbin | warp, time-jump | - | LIVE-PROVEN 2026-12-24 |
 | FFL-7-minmus-ground-duna-orbit | operator | pad-runway-pair +inj forged-min... | seam | Kerbin, Minmus, Duna | warp, time-jump | - | LIVE-PROVEN 2026-12-24 |
 | FFL-8-minmus-orbit-duna-landing | operator | pad-runway-pair +inj forged-min... | seam | Kerbin, Minmus, Duna | warp, time-jump | - | LIVE-PROVEN 2026-12-24 |
@@ -2046,7 +2046,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | LP-5-kerbin-jool-bop-three-launches-reload | operator | jool-bop-recorded | seam | Kerbin, Jool, Bop | reload, save, warp, time-jump | - | LIVE-PROVEN 2026-12-24 |
 | LP-6-moho-landing-two-launches | operator | moho2-landing-stock | seam | Kerbin, Moho | warp, time-jump, scene-change | - | LIVE-PROVEN 2026-12-24 |
 | LP-7-mun-landing-v4-three-launches | operator | mun-landing-recorded-v4 | seam | Kerbin, Mun | warp, time-jump, scene-change | - | LIVE-PROVEN 2026-12-24 |
-| LP-8-two-loops-beside-a-mun-route | operator | interbody-route-recorded | seam | Kerbin, Mun, Duna | reload, save, warp, scene-change | - | AUTHORED 2026-12-24, FLOWN ONCE, RE-FLIGH... |
+| LP-8-two-loops-beside-a-mun-route | operator | interbody-route-recorded | seam | Kerbin, Mun, Duna | reload, save, warp, scene-change | - | LIVE-PROVEN 2026-12-24 |
 | LP-9-kerbin-duna-ike-three-launches | operator | duna-ike-recorded | seam | Kerbin, Duna, Ike | reload, save, warp, time-jump, scene-change | - | LIVE-PROVEN 2026-12-24 |
 
 ### LS (3)
@@ -2994,8 +2994,8 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | V13A-jool-loop-arrival | operator | jool-orbit-recorded | seam | Jool | warp, time-jump | - | FLOWN GREEN 2026-12-23: 2026-12-23_0039 PASS |
 | V14M-ike-player-loop | operator | ike-orbit-recorded | seam | Duna, Ike | time-jump | - | LIVE-PROVEN 2026-08-18 |
 | V14T-ike-ts-arrival | operator | ike-orbit-recorded | seam | Duna, Ike | reload, save, time-jump, scene-change | - | LIVE-PROVEN 2026-08-18 |
-| V15M-gilly-player-loop | operator | gilly-orbit-recorded | seam | Eve, Gilly | warp, time-jump | - | RE-FLOWN GREEN 2026-12-23_0803 PASS (75 s... |
-| V15T-gilly-ts-arrival | nightly | gilly-orbit-recorded | seam | Eve, Gilly | reload, save, time-jump, scene-change | - | 2026-09-25 (coverage wave 1b): D11 defaul... |
+| V15M-gilly-player-loop | operator | gilly-orbit-recorded | seam | Eve, Gilly | warp, time-jump | - | RE-FLOWN GREEN ON THE AIMED MOON TURN: 20... |
+| V15T-gilly-ts-arrival | nightly | gilly-orbit-recorded | seam | Eve, Gilly | reload, save, time-jump, scene-change | - | RE-FLOWN GREEN ON THE AIMED MOON TURN: 20... |
 | V16M-laythe-player-loop | operator | laythe-orbit-recorded | seam | Jool, Laythe | warp, time-jump | - | LIVE-PROVEN 2026-08-19 |
 | V16T-laythe-ts-arrival | operator | laythe-orbit-recorded | seam | Jool, Laythe | reload, save, time-jump, scene-change | - | LIVE-PROVEN 2026-08-19 |
 | V17M-laythe-vall-player-loop | operator | vall-transfer-recorded | seam | Jool, Laythe, Vall | warp, time-jump | - | LIVE-PROVEN 2026-08-20 |
@@ -3051,8 +3051,8 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | V50M-mun-duna-player-loop | operator | mun-duna-recorded | seam | Kerbin, Mun, Duna | warp, time-jump | - | LIVE-PROVEN 2026-12-23 |
 | V6M-mun-player-loop | nightly | mun-orbit-recorded | seam | Mun | time-jump | - | PINS RE-TIMED AND RE-FLOWN GREEN 2026-12-... |
 | V6T-mun-ts-arrival | operator | mun-orbit-recorded | seam | Mun | reload, save, time-jump, scene-change | - | PINS RE-TIMED AND RE-FLOWN GREEN 2026-12-... |
-| V7M-minmus-player-loop | operator | minmus-orbit-recorded | seam | Minmus | time-jump | - | RE-FLOWN GREEN 2026-12-23: 2026-12-23_175... |
-| V7T-minmus-ts-arrival | operator | minmus-orbit-recorded | seam | Minmus | reload, save, time-jump, scene-change | - | 2026-09-27: FLOWN GREEN (2026-09-27_1230,... |
+| V7M-minmus-player-loop | operator | minmus-orbit-recorded | seam | Minmus | time-jump | - | RE-FLOWN GREEN ON THE AIMED MOON TURN: 20... |
+| V7T-minmus-ts-arrival | operator | minmus-orbit-recorded | seam | Minmus | reload, save, time-jump, scene-change | - | RE-FLOWN GREEN ON THE AIMED MOON TURN: 20... |
 | V7W-minmus-physics-warp | nightly | minmus-orbit-recorded | seam | Minmus | warp, physics-warp, time-jump | - | LIVE-PROVEN 2026-09-26 |
 | V8-eve-player-loop | nightly | eve-orbit-recorded | seam | Eve | time-jump | - | FLOWN GREEN 2026-12-23 WITH THE WAIT BESI... |
 | V8F-eve-loop-faithful | nightly | eve-orbit-recorded | seam | Eve | warp, time-jump | - | RE-PINNED AND RE-FLOWN GREEN 2026-12-23:... |

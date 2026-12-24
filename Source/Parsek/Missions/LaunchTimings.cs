@@ -139,6 +139,19 @@ namespace Parsek
         /// <summary>How the path of every launch is turned; null when each is flown as recorded.</summary>
         internal virtual LoopPathTurn PathTurn => null;
 
+        /// <summary>True when every launch's ships are aimed again at the planet's moon on the way, so
+        /// each launch has orbits of its own.</summary>
+        internal virtual bool AimsItsCoasts => false;
+
+        /// <summary>What aims the ships of launch <paramref name="launch"/> again, and how long after the
+        /// recorded one it leaves. False when it is flown as recorded.</summary>
+        internal virtual bool TryGetAimedLaunch(long launch, out MoonTurn moon, out double offsetSeconds)
+        {
+            moon = null;
+            offsetSeconds = double.NaN;
+            return false;
+        }
+
         /// <summary>The time from one launch to the next, on the average and at the longest. A list says it
         /// of the launches it resolved when it was made and resolves none for the question; steps name
         /// their step. False while a list knows fewer than two launches.</summary>
@@ -277,6 +290,9 @@ namespace Parsek
         }
 
         internal override LoopPathTurn PathTurn => schedule.PathTurn;
+        internal override bool AimsItsCoasts => schedule.AimsItsCoasts;
+        internal override bool TryGetAimedLaunch(long launch, out MoonTurn moon, out double offsetSeconds)
+            => schedule.TryGetAimedLaunch(launch, out moon, out offsetSeconds);
         internal override double MinIntervalSeconds => schedule.MinIntervalSeconds;
         internal override double MaxIntervalSeconds => schedule.MaxIntervalSeconds;
         internal override bool AllWithinTolerance => schedule.AllLaunchesWithinTolerance;

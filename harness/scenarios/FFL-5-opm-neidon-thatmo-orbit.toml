@@ -2,11 +2,12 @@ schema = 1
 id = "FFL-5-opm-neidon-thatmo-orbit"
 # =====================================================================================
 # OUTER PLANETS: A LOOPED FLIGHT FROM NEIDON TO ITS MOON THATMO, WHICH GOES ROUND BACKWARDS.
-# AUTHORED 2026-12-24, NOT FLOWN YET.
+# AUTHORED 2026-12-24, LIVE-PROVEN `2026-12-24_0802`.
 #
-# RULES (docs/dev/route-and-loop-rules.md): a planet to its own moon: the launch waits until the moon is back at
-# its recorded place. Thatmo's orbit is tilted by 161 degrees, so it goes the other way round; no stock moon
-# does, and no lane has looked at one.
+# RULES (docs/dev/route-and-loop-rules.md section 6): from an orbit of a planet to its own moon the flight leaves
+# at once, turned about the planet to where the moon is now and, as the moon's orbit is tilted, aimed at it by one
+# burn on the way. Thatmo's orbit is tilted by 161 degrees, so it goes the other way round; no stock moon does,
+# and no lane has looked at one.
 #
 # THE FLIGHT IS MADE UP. `neidon-thatmo-orbit` of `OuterPlanetsFlights`: from an orbit of Neidon to one of
 # Thatmo, 1 row.
@@ -19,10 +20,9 @@ id = "FFL-5-opm-neidon-thatmo-orbit"
 # the real crossing census, runs every log pattern below over the lines the code writes, and prints the new
 # stops when they move.
 #
-# WHAT IT PROVES, on launch 0, 1 and 2 (306,442.7 s apart, one turn of Thatmo):
+# WHAT IT PROVES, on launch 0, 1 and 2 (69,800.8 s apart, the flight's own length; a turn of Thatmo is 306,442.7 s):
 #   Thatmo is there when the ship reaches it, so its period and direction are read right.
 #
-# WHAT WILL CHANGE IT: `plan-one-launch-planner.md` step 7. The stops stay, the crossing must stay clean.
 # A RED MEANS: FFL-4's `body:` lines for Neidon and Thatmo come first. With those green, a jump is a moon
 # timed the wrong way round.
 #
@@ -35,9 +35,9 @@ id = "FFL-5-opm-neidon-thatmo-orbit"
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "NOT FLOWN YET. A made-up flight (preset forged-opm-neidon-thatmo-orbit) from Neidon to its retrograde moon Thatmo in the Outer Planets Mod, looped for three launches running: the moon is in place each time."
+description = "A made-up flight (preset forged-opm-neidon-thatmo-orbit) from Neidon to its retrograde moon Thatmo in the Outer Planets Mod, looped for three launches running: the moon is in place each time."
 instanceProfile = "modded-planets"
-tags = ["FFL-5", "forged-flight", "planet-pack", "outer-planets", "modded-planets", "player-loop", "loop-playback", "retrograde-moon", "seam-census", "map-render", "pending-flight"]
+tags = ["FFL-5", "forged-flight", "planet-pack", "outer-planets", "modded-planets", "player-loop", "loop-playback", "retrograde-moon", "seam-census", "map-render", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/gloops-airshow"
@@ -97,7 +97,8 @@ required = [
   "SetLoopEnabled: loop ON",
   "startloopplayback initiated:",
   "FastForwardToEventUT: jumping to UT=",
-  "PhaseLock APPLIED: mission='[^']*' tree=0fcf5660dfbbc130b20eb9266ce50fc9 [^\\r\\n]* method=single-orbital [^\\r\\n]* zeroDrift=no",
+  "PhaseLock APPLIED: mission='[^']*' tree=0fcf5660dfbbc130b20eb9266ce50fc9 [^\\r\\n]* method=single-orbital [^\\r\\n]* zeroDrift=yes",
+  "launched [0-9.]+s after the recorded flight is aimed again: to the moon [^\\r\\n]*burn=[0-9.]+m/s",
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Neidon to=Thatmo verdict=clean ",
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Neidon to=Thatmo verdict=clean ",
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]2 from=Neidon to=Thatmo verdict=clean ",
