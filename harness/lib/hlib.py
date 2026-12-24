@@ -16037,6 +16037,8 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "tree-handle-ambiguous": "driver-arg",
     "index-arg-invalid": "driver-arg",
     "index-out-of-range": "driver-arg",
+    # EnterWatchMode / FarWatch `rec=`: no playback row has that id.
+    "rec-unknown": "driver-arg",
     "loop-arg-invalid": "driver-arg",
     "interval-arg-invalid": "driver-arg",
     # MissionConfig `unit=` (GS-12): present and not exactly `sec` / `auto`.

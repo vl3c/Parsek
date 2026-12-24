@@ -202,7 +202,7 @@ namespace Parsek
             // index; markers must be looked up by the same index space. Converting
             // would mis-align the index -> recording mapping.
             // TODO(phase 6+): migrate ghostStates to recording-id keyed storage.
-            var committed = RecordingStore.CommittedRecordings;
+            var committed = PlaybackRows.All;
             if (committed == null)
             {
                 LogMapMarkerSummary(summary);
@@ -777,6 +777,8 @@ namespace Parsek
                         // the leg's disappear is the polyline ownership flip, already a PolylineLegChange
                         // EVENT; emitting a Skipped here would burst over every inactive recording.
                         continue;
+                    if (GhostPlaybackLogic.IsIdleShipRow(rec, ri, committed, flight.Engine.CurrentLoopUnits))
+                        continue; // a ship that is not under way has no marker
                     // Review MINOR-1: if this chain already drew a LABELED marker via the pid-keyed
                     // walk (warp handoff: a sibling member still holds a live ghost state), skip -
                     // never two labeled markers for one chain. A chain whose live sibling showed only

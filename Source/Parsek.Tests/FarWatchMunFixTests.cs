@@ -195,7 +195,7 @@ namespace Parsek.Tests
             Assert.Contains("LogPastEndHoldSummary(\"watch-end\");", Body(main, "private void BeginHandoverBack()"));
             Assert.Contains("endOrbitPlacedRecordingId = null;", Body(main, "private void ResetPerWatchState()"));
             string host = Read("Controllers/ParsekFlightPlaybackHost.cs");
-            Assert.Contains("UpdateHeldOrbitGhosts(committed, currentUT);", host);
+            Assert.Contains("UpdateHeldOrbitGhosts(PlaybackRows.All, currentUT);", host);
             string update = Body(host, "private void UpdateHeldOrbitGhosts(");
             Assert.Contains("ParsekPlaybackPolicy.DecideHeldGhostEndOrbit(", update);
             Assert.Contains("host.Positioner.TryPositionContinuationCoast(", update);
