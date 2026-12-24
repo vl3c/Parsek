@@ -92,6 +92,7 @@ FlightGlobalsBodyInfo                   core
 FlightGlobalsProvider                   core
 FlightGlobalsVesselSet                  core
 FlightRecorder                          core
+Flown                                   core
 ForeignInventoryTransfer                core
 FrameContext                            core
 FreeTechUnlockCapturePatch              core
@@ -194,6 +195,7 @@ LogisticsRoutePresentation              core
 LogisticsSortPresentation               cut 4
 LogisticsWindowUI                       core
 LoopRouteRun                            cut 4
+LoopRun                                 cut 1
 LoopSeamMarkerBuilder                   core
 LoopSeamMarkerRuntime                   cut 1
 LoopUnit                                cut 1
@@ -476,9 +478,10 @@ StationApproachPlanBuilder              core
 StationLadder                           cut 1
 StationLadderCoast                      cut 1
 StationLadderInput                      cut 1
+StationLaunchCommitment                 cut 1
 StationLeaveBlend                       cut 1
 StationLegOn                            cut 1
-StationLockMemo                         cut 1
+StationLockMemo                         core
 StationLoopCancel                       core
 StationMeetingDiagnostic                core
 StationNextLock                         core
@@ -486,6 +489,7 @@ StationOrbitMatch                       cut 1
 StationOriginLock                       core
 StationOverhead                         cut 1
 StationPhaseLock                        core
+StationsAsFlown                         core
 StatusCell                              cut 2
 StayCuts                                cut 1
 SteppedLaunches                         cut 1
