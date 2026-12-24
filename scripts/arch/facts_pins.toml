@@ -73,7 +73,7 @@ keys = [
 ]
 
 [uncalledInAssembly]
-bound = 425
+bound = 427
 keys = [
     "Parsek.BackgroundRecorder::GetOnRailsHasOpenSegment(uint32)",
     "Parsek.BackgroundRecorder::GetOnRailsIsLanded(uint32)",
@@ -295,12 +295,14 @@ keys = [
     "Parsek.MissionRelaunchSchedule::get_LadderProbeCount()",
     "Parsek.MissionRelaunchSchedule::get_LadderResolvedCount()",
     "Parsek.MissionStructureListBuilder::SubjectSituationText(string)",
-    "Parsek.MissionTour::GroundOf(System.Collections.Generic.List`1<int32>,System.Collections.Generic.IReadOnlyList`1<Parsek.Recording>,System.Collections.Generic.IReadOnlyDictionary`2<int32,Parsek.GhostPlaybackLogic/LoopUnit/MemberWindow>)",
+    "Parsek.MissionTour::GroundOf(System.Collections.Generic.List`1<Parsek.MissionTour/Leg>,System.Collections.Generic.IReadOnlyList`1<Parsek.Recording>,System.Collections.Generic.IReadOnlyDictionary`2<int32,Parsek.GhostPlaybackLogic/LoopUnit/MemberWindow>)",
     "Parsek.MissionTour::LastRoundTheRootUT(System.Collections.Generic.List`1<Parsek.OrbitSegment>,Parsek.Reaim.ITourBodies)",
-    "Parsek.MissionTour::LineOf(Parsek.MissionThroughLine,System.Collections.Generic.IReadOnlyList`1<Parsek.Recording>,System.Collections.Generic.IReadOnlyDictionary`2<int32,Parsek.GhostPlaybackLogic/LoopUnit/MemberWindow>)",
-    "Parsek.MissionTour::OrbitsOf(System.Collections.Generic.List`1<int32>,System.Collections.Generic.IReadOnlyList`1<Parsek.Recording>,System.Collections.Generic.IReadOnlyDictionary`2<int32,Parsek.GhostPlaybackLogic/LoopUnit/MemberWindow>)",
+    "Parsek.MissionTour::LegsOf(Parsek.MissionThroughLine,System.Collections.Generic.IReadOnlyList`1<Parsek.Recording>,System.Collections.Generic.IReadOnlyDictionary`2<int32,Parsek.GhostPlaybackLogic/LoopUnit/MemberWindow>,float64)",
+    "Parsek.MissionTour::LineUntilUT(int32)",
+    "Parsek.MissionTour::OrbitsOf(System.Collections.Generic.List`1<Parsek.MissionTour/Leg>,System.Collections.Generic.IReadOnlyList`1<Parsek.Recording>,System.Collections.Generic.IReadOnlyDictionary`2<int32,Parsek.GhostPlaybackLogic/LoopUnit/MemberWindow>)",
     "Parsek.MissionTour::Read(Parsek.MissionThroughLineView,System.Collections.Generic.IReadOnlyList`1<Parsek.Recording>,System.Collections.Generic.IReadOnlyDictionary`2<int32,Parsek.GhostPlaybackLogic/LoopUnit/MemberWindow>,Parsek.Reaim.ITourBodies,float64,float64,string&)",
     "Parsek.MissionTour::WayOf(Parsek.MissionThroughLine,Parsek.MissionThroughLineView,System.Collections.Generic.IReadOnlyList`1<Parsek.Recording>,System.Collections.Generic.IReadOnlyDictionary`2<int32,Parsek.GhostPlaybackLogic/LoopUnit/MemberWindow>)",
+    "Parsek.MissionTour::Without(System.Collections.Generic.List`1<Parsek.MissionTour/Leg>,System.Collections.Generic.List`1<Parsek.MissionTour/Leg>)",
     "Parsek.OrbitSeedResolver::TryFindLatestCoastTrajectoryFrame(Parsek.IPlaybackTrajectory,string,Parsek.TrajectoryPoint&)",
     "Parsek.PannotationsSidecarBinary::TryRead(string,Parsek.PannotationsSidecarProbe,System.Collections.Generic.List`1<System.Collections.Generic.KeyValuePair`2<int32,Parsek.Rendering.SmoothingSpline>>&,System.Collections.Generic.List`1<System.Collections.Generic.KeyValuePair`2<int32,Parsek.Rendering.AnchorCandidate[]>>&,string&)",
     "Parsek.ParachuteDescentLiveReader::AccumulateChuteDrag(Parsek.ParachuteCanopyState,float64,float64,float64&,float64&)",
@@ -362,7 +364,7 @@ keys = [
     "Parsek.Reaim.TourPath::ClipToAPiece(float64&,float64&)",
     "Parsek.Reaim.TourPath::EventsOf(System.Collections.Generic.IReadOnlyList`1<Parsek.PartEvent>)",
     "Parsek.Reaim.TourPath::IsNearAPlanet(float64)",
-    "Parsek.Reaim.TourPath::Of(Parsek.IPlaybackTrajectory,bool)",
+    "Parsek.Reaim.TourPath::Of(Parsek.IPlaybackTrajectory,float64)",
     "Parsek.Reaim.TourPath::PieceAt(float64)",
     "Parsek.Reaim.TourPath::TryGetTurnAt(float64,Parsek.TrajectoryMath/AxisTurn&)",
     "Parsek.Reaim.TourPlan::CommonParent(System.Collections.Generic.List`1<Parsek.OrbitSegment>,Parsek.Reaim.ITourBodies)",
