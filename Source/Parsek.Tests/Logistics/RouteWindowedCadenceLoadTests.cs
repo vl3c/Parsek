@@ -175,9 +175,8 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(new[] { DockUT, DockUT + 2 * Synodic }, DeliveredUTs());
         }
 
-        // The case where the reset stands: the clock changed after the save (a cadence change is
-        // a rebase, design 19.4), so the next crossing delivers and re-anchors, as it would on
-        // the live path.
+        // N changed after the save: the window delivered before it stays delivered, and the next
+        // crossing delivers and re-anchors, as it would on the live path.
         [Fact]
         public void CadenceChangedAfterTheSave_TheNextCrossingReanchors()
         {
@@ -190,7 +189,12 @@ namespace Parsek.Tests.Logistics
             RouteLoadReconcile.ReconcileAtGoBackRewind(1990.0, new[] { at2000 }, 2000.0);
 
             Assert.Equal(-1L, Live().WindowAnchorCycleIndex);
-            Assert.Contains(logLines, l => l.Contains("clock definition changed after the save"));
+            Assert.Equal(at2000.LastObservedLoopCycleIndex, Live().LastObservedLoopCycleIndex);
+            Assert.True(Live().LastObservedLoopCycleIndex >= 0);
+            double[] before = DeliveredUTs();
+            RouteOrchestrator.Tick(2000.0, env);
+            Assert.Equal(before, DeliveredUTs());
+            Assert.Equal(900.0, Live().DispatchInterval);
         }
     }
 }

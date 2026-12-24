@@ -52,15 +52,11 @@ Owner, 2026-12-24: "we need to add support for Hullcam during Watch / Rewatch; w
 
 `MultiOrigin_OneSourceShort_HoldsNamingSource` failed (34 of 35 tests of the lane passed): the hold named `LiquidFuel` (destination full), not the empty depot. The station of the test has no room, and since PR 3557 (owner ruling 2026-12-23) a run whose cargo fits nowhere is held as "destination full" and no depot is asked. The rule is right; the test now makes room first, as its sibling tests do. Green `2026-12-24_1132`.
 
-## ROUTE-INTERVAL-KEPT-AFTER-HAND-OVER: "every N loops" set on a route whose old run is still finishing never reaches the route's stored interval [FILED 2026-12-24 from lane IR-18 `2026-12-24_1023` at `3801b513f`; supply routes, low; OPEN]
+## ~~ROUTE-INTERVAL-KEPT-AFTER-HAND-OVER~~: "every N loops" set on a route whose old run is still finishing never reached the route's stored interval [FILED 2026-12-24 from lane IR-18 `2026-12-24_1023` at `3801b513f`, FIXED 2026-12-24 with ROUTE-INTERVAL-CHANGE-PAYS-A-RUN-AGAIN; supply routes, low]
 
-- Seen: `interbody-route-recorded`, the Duna route, whose run under way still finishes on the timing it was started with. Route off, every 2nd loop, on. `routecommand complete action=set-cadence ... cadence=2 intervalBefore=8527534.18 intervalSeconds=8527534.18`, and the save at the end of the lane still has `cadenceMultiplier = 2` with `dispatchInterval = 8527534.18` (17055068.36 wanted).
-- Deliveries are right all the same: docks at 111640952.05 and 150933474.74, the window at 131287213.40 let go. Between planets the windows are counted by N, not by the interval.
-- Cause: `RouteCadence.ApplyMultiplier` keeps the interval while an earlier run is finishing, and `RouteOrchestrator.SettleHandOver` is to set the new one. Turning the route on (`TryActivate`) moves the loop anchor from -1 to now; five seconds later the route already reads today's clock, and the settling line ("earlier clock done at") is never logged.
-- Fix idea: set the interval where turning a route on drops the earlier run, or when a route has no earlier run and its interval is not N runs. Not checked: a route whose interval is its clock (from a moon), which would launch too often.
-- The lane is red on this line alone. Its pin is the value wanted.
-
----
+- Seen: `interbody-route-recorded`, the Duna route, whose run under way still finishes on the timing it was started with. Route off, every 2nd loop, on. `routecommand complete action=set-cadence ... cadence=2 intervalBefore=8527534.18 intervalSeconds=8527534.18`, and the save at the end of the lane still had `cadenceMultiplier = 2` with `dispatchInterval = 8527534.18` (17055068.36 wanted). The deliveries were right all the same: between planets the windows are counted by N, not by the interval.
+- Cause: `RouteCadence.ApplyMultiplier` kept the interval while an earlier run was finishing, and `RouteOrchestrator.SettleHandOver` was to set the new one. Turning a route on starts its loop over, which drops the earlier run, so the settling never came.
+- Fix: a route that is off with no run to finish takes the interval with the press; starting the loop over (`RestartLoopObservation`) sets an interval that still waited. `RouteTimingHandOverTests.FewerTripsAskedForAroundASwitchOffAndOn_TheIntervalIsTheNewOne`; IR-18 green `2026-12-24_1229`.
 
 ## ~~ROUTE-GROUND-SECOND-STATION-NOT-TIMED~~: a supply route from the ground to station A and on to station B docks at B up to 1,941 km from it [FILED and FIXED 2026-12-24, found by the forged flight matrix; supply routes, high; no flight yet]
 
@@ -153,13 +149,13 @@ Smaller pushes of engines, RCS and staging have their own triggers. The values a
 it fires (`Post-switch orbit change: pid= from=(...) to=(...)`). `PostSwitchPassiveChangeTests`;
 SUN-1 requires `startrecording ... already=false`.
 
-## ROUTE-INTERVAL-CHANGE-PAYS-A-RUN-AGAIN: changing "every N loops" on a running supply route to a moon delivers its last run a second time, at once [FILED 2026-12-24 from the dry run of lane IR-18; computed with the production tick, not looked at in the game; routes, high]
+## ~~ROUTE-INTERVAL-CHANGE-PAYS-A-RUN-AGAIN~~: changing "every N loops" on a running supply route to a moon delivered its last run a second time, at once [FILED 2026-12-24 from the dry run of lane IR-18, FIXED 2026-12-24; computed with the production tick; routes, high]
 
-Every press of + or - in the Logistics window's Every cell delivers one full run within a tick, dated at the last dock, with no ship at the station: 1 to 2 and back pays twice, on a route from the Space Center out of nothing. `RouteCadence.ApplyMultiplier` sets the cursors to -1 and marks the seed pending, so the newest dock, already delivered, is owed again under a new cycle id that the duplicate check cannot see. A route on transfer windows (Duna) does not: it re-baselines to the current dock cycle, for exactly this reason (its comment, "M5 D3 / review C4"); a route on a station ladder keeps its cursors. Left are the routes on the zero-drift launch list (to a moon) and the flat clock (`RouteCadenceTests`). The M5 plan accepted "one immediate fire" there; the owner's later rule is that cargo arrives when the ship that is drawn docks.
+Every press of + or - in the Logistics window's Every cell delivered one full run within a tick, dated at the last dock, with no ship at the station: 1 to 2 and back paid twice, on a route from the Space Center out of nothing. `RouteCadence.ApplyMultiplier` set the cursors to -1 and marked the seed pending, so the newest dock, already delivered, was owed again under a new cycle id that the duplicate check cannot see. It also moved the ship that was in the air. Hit were the routes on the zero-drift launch list (to a moon) and on the flat clock; transfer windows and a station ladder keep their cursors. The same double pay came from going back to a save from before such a press: the store kept the player's N and reset the cursors.
 
-Pinned as it is in `RouteTimelineLaneTests.ChangingEveryNLoopsOnARunningRoute_DeliversOnceMorePerPress`.
+**Fixed:** `RouteIntervalSwitch` starts the loop over at the launch of the run under way (or flown last) with the new interval, and counts the cursors from there: that ship flies on, its dock is paid once, the next launch keeps the new distance. While that cannot be done (an earlier timing is finishing, a window is owed, a ship in the air would move, no loop unit) the route keeps its old interval beside the new N, also in its save, and asks again at the end of every tick (`Route interval: ... keeps ... for now (reason)`). After a rewind over the press the route takes the save's interval and cursors, and the next tick moves it (`RouteLoadReconcile.TakesTheSavesInterval`).
 
-**To fix:** the consumed dock stays consumed over the change: the cursors move to the newest dock of the new clock at or before now. **To prove:** the pin turned round, then a step in IR-18 that changes N on the running Mun route.
+Tests: `RouteTimelineLaneTests.ChangingEveryNLoopsOnARunningRoute_DeliversNothing` (the old pin turned round) and `...WithAShipOnItsWayToTheMun_ItDocksWhenItWasDue`, `RouteStaySwitchTests` (Interval), `RouteRewindLoopPositionTests`. In game: IR-18 changes N there and back on its running Mun route, green `2026-12-24_1229`.
 
 ---
 
