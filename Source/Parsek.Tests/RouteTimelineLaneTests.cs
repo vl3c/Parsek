@@ -128,6 +128,8 @@ namespace Parsek.Tests
         [InlineData("LSD-20-route-orbital-rewind-to-launch.toml", true)]
         [InlineData("LSD-21-route-orbital-refly-merge.toml", false)]
         [InlineData("LSD-21-route-orbital-refly-merge.toml", true)]
+        [InlineData("LSD-22-route-orbital-later-runs-long-warp.toml", false)]
+        [InlineData("LSD-22-route-orbital-later-runs-long-warp.toml", true)]
         public void ALaneFliesItsSteps_AndItsPatternsReadTheCodesOwnLines(string lane, bool late)
         {
             string spec = DepartureTurnLaneSyncTests.ReadSpec(lane);
