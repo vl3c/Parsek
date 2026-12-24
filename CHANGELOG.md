@@ -283,6 +283,8 @@ Not released yet.
 
 - **After a Re-Fly a looped mission, the Missions tab and the Mission Log use the new flight only,**
   not the lost one: no long wait, no second launch. (LOOP-TIMED-FROM-REPLACED-ATTEMPT)
+- **A looped mission that takes a docked partner along now shows the partner's re-flown part,**
+  not an empty stretch. (LOOP-PARTNER-REFLOWN-NOT-FOLLOWED)
 - **The Mission Profile counts a burn that runs across two recorded parts of a flight** as one burn.
   (GAP3-1)
 - **Long missions now count years and days** (`T+2y 371d 1:51:18`) in the Mission Log, the
@@ -610,6 +612,10 @@ Not released yet.
   Delete an affected route and create it again. (ROUTE-LONG-LAST-STAY-CUTS-HOP)
 - **An EVA while docked at a stop, or another ship leaving it, no longer drops that stop:** cargo
   taken there was free. An older such flight is refused. (ROUTE-SPLIT-STAY-WINDOW-NEVER-CLOSED)
+- **Undocking a ship from outside, as a kerbal beside it, now counts as the end of its dock,** so
+  the flight can become a supply route. (ROUTE-BACKGROUND-UNDOCK-NOT-READ)
+- **A plane on the second-level Runway now counts as starting at the Space Center** after a reload
+  too. (SECOND-LEVEL-RUNWAY-NAME-IS-NOT-A-LAUNCH-SITE)
 - **A flight that drops cargo at two bases in turn is no longer refused as over-delivered.**
   (ROUTE-TWO-DROPS-REFUSED)
 - **The countdown of a supply route to another planet now ends when its ship really lifts off,**

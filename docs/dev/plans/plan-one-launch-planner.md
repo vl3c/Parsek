@@ -145,7 +145,7 @@ Each is a todo entry of that name in `docs/dev/todo-and-known-bugs.md`, which ho
 | ~~`LOOP-TIMED-FROM-REPLACED-ATTEMPT`~~ | fixed 2026-12-24: after a Re-Fly the loop, the tab and the Log read the attempt that counts; lane LX-3 green |
 | ~~`STATION-APPROACH-RUNTIME-DROPPED-BY-REBUILD`~~ | done: a rebuild just before a looped dock keeps the approach |
 | ~~`ROUTE-SPLIT-STAY-WINDOW-NEVER-CLOSED`~~ | fixed 2026-12-24: the undock closes the dock's window on the earlier recording; lane RDK-7 green |
-| `ROUTE-BACKGROUND-UNDOCK-NOT-READ` | an undock of a ship nobody flies closes no dock, so that flight is refused as a route |
+| ~~`ROUTE-BACKGROUND-UNDOCK-NOT-READ`~~ | fixed 2026-12-24: the undock of a ship nobody flies closes its dock like the flown ship's |
 | ~~`ROUTE-REDOCK-STATION-LEG-DRAWN`~~, ~~`ROUTE-TRIM-REDOCK-STATION-LINE-CUT`~~ | a ship that docks twice at a station on its way; fixed 2026-12-24; no fixture has the shape, its recording lane is described in the todo |
 | `REAIM-LATER-PIECE-TURN`, `REAIM-LANDING-ARRIVAL-TURN` | the arrival shapes that still jump at the target's edge: past a moon, at a station, on a moon, several ships that all stay in orbit |
 | `LOOP-MOON-TOUR-DRIFTS` | a moon may be a whole sphere off at a launch; steps 2, 5 and 7 |

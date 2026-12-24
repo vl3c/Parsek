@@ -513,6 +513,123 @@ namespace Parsek.Tests
             Assert.Equal(100.0, unit.SpanEndUT);
         }
 
+        // ---- the partner's flight was flown again (todo LOOP-PARTNER-REFLOWN-NOT-FOLLOWED) ----
+
+        private static readonly Func<string, string, RecordingSupersedeRelation> Replaced =
+            (from, to) => new RecordingSupersedeRelation
+            {
+                RelationId = "rsr_" + from, OldRecordingId = from, NewRecordingId = to, UT = 1000.0,
+            };
+
+        // B's half after the undock, flown again from the undock and 40 s longer. As a merge leaves
+        // it: the new attempt names the undock but is not in its child list.
+        private static RecordingTree ReflownPartnerHalf()
+        {
+            var ta = CrossTreeDockFixture.ControllerTree();
+            var fork = CrossTreeDockFixture.Rec("B1new", CrossTreeDockFixture.PidB, CrossTreeDockFixture.GuidB,
+                "CB3", 0, CrossTreeDockFixture.UndockUT, 420, parentBp: "undockbp");
+            fork.TreeId = "ta";
+            ta.Recordings[fork.RecordingId] = fork;
+            return ta;
+        }
+
+        // The docked stack, cut at 250 by the rewind of a Re-Fly; the new attempt never undocks.
+        private static RecordingTree ReflownStackTail()
+        {
+            var ta = CrossTreeDockFixture.ControllerTree();
+            ta.Recordings["AB"].ExplicitEndUT = 250;
+            ta.Recordings["AB"].ChildBranchPointId = null;
+            foreach (var rec in new[]
+            {
+                CrossTreeDockFixture.Rec("ABtail", CrossTreeDockFixture.PidA, CrossTreeDockFixture.GuidA,
+                    "CAB", 1, 250, CrossTreeDockFixture.UndockUT, pods: 1, childBp: "undockbp"),
+                CrossTreeDockFixture.Rec("ABnew", CrossTreeDockFixture.PidA, CrossTreeDockFixture.GuidA,
+                    "CAB2", 0, 250, 500, pods: 1),
+            })
+            {
+                rec.TreeId = "ta";
+                ta.Recordings[rec.RecordingId] = rec;
+            }
+            ta.BranchPoints[1].ParentRecordingIds = new List<string> { "ABtail" };
+            return ta;
+        }
+
+        private static string[] LoopMembers(RecordingTree ta, Mission mission, out double spanEndUT,
+            params RecordingSupersedeRelation[] rows)
+        {
+            var tb = CrossTreeDockFixture.PartnerTree();
+            var committed = CrossTreeDockFixture.Committed(tb, ta);
+            var unit = MissionLoopUnitBuilder.Build(new List<Mission> { mission },
+                new List<RecordingTree> { tb, ta }, committed, 600.0, supersedes: rows).UnitsByOwner.Values.Single();
+            spanEndUT = unit.SpanEndUT;
+            return unit.MemberIndices.Select(i => committed[i].RecordingId)
+                .OrderBy(id => id, StringComparer.Ordinal).ToArray();
+        }
+
+        [Fact]
+        public void LoopUnit_PartnerHalfFlownAgain_TakesTheNewAttempt()
+        {
+            string[] members = LoopMembers(ReflownPartnerHalf(), LinkedLoopingMission(), out double end,
+                Replaced("B1", "B1new"));
+
+            Assert.Equal(new[] { "AB", "B0", "B1new" }, members);
+            Assert.Equal(420.0, end);
+        }
+
+        [Fact]
+        public void LoopUnit_PartnerHalfFlownAgain_ItsOwnTickLeavesItOut()
+        {
+            Mission mission = LinkedLoopingMission();
+            mission.ExcludedIntervalKeys.Add("B1new");
+
+            string[] members = LoopMembers(ReflownPartnerHalf(), mission, out double end, Replaced("B1", "B1new"));
+
+            Assert.Equal(new[] { "AB", "B0" }, members);
+            Assert.Equal(CrossTreeDockFixture.UndockUT, end);
+        }
+
+        [Fact]
+        public void LoopUnit_StackFlownAgainFromMidStay_KeepsTheHeadAndTakesTheNewTail()
+        {
+            string[] members = LoopMembers(ReflownStackTail(), LinkedLoopingMission(), out double end,
+                Replaced("ABtail", "ABnew"), Replaced("A1", "ABnew"), Replaced("B1", "ABnew"));
+
+            Assert.Equal(new[] { "AB", "ABnew", "B0" }, members);
+            Assert.Equal(500.0, end);
+        }
+
+        [Fact]
+        public void LoopUnit_OtherHalfFlownAgain_ChangesNothing()
+        {
+            var ta = CrossTreeDockFixture.ControllerTree();
+            var fork = CrossTreeDockFixture.Rec("A1new", CrossTreeDockFixture.PidA, CrossTreeDockFixture.GuidA,
+                "CA3", 0, CrossTreeDockFixture.UndockUT, 900, pods: 1, parentBp: "undockbp");
+            fork.TreeId = "ta";
+            ta.Recordings[fork.RecordingId] = fork;
+
+            string[] members = LoopMembers(ta, LinkedLoopingMission(), out double end, Replaced("A1", "A1new"));
+
+            Assert.Equal(new[] { "AB", "B0", "B1" }, members);
+            Assert.Equal(380.0, end);
+        }
+
+        // The merged stack itself was replaced (A flown again from before the dock): that dock is
+        // no longer part of the partner's flight.
+        [Fact]
+        public void LoopUnit_DockItselfReplaced_TakesNothingAlong()
+        {
+            var ta = CrossTreeDockFixture.ControllerTree();
+            var fork = CrossTreeDockFixture.Rec("A0new", CrossTreeDockFixture.PidA, CrossTreeDockFixture.GuidA,
+                "CA4", 0, 50, 700, pods: 1);
+            fork.TreeId = "ta";
+            ta.Recordings[fork.RecordingId] = fork;
+
+            string[] members = LoopMembers(ta, LinkedLoopingMission(), out double _,
+                Replaced("A0", "A0new"), Replaced("AB", "A0new"), Replaced("A1", "A0new"), Replaced("B1", "A0new"));
+
+            Assert.Equal(new[] { "B0" }, members);
+        }
+
         private sealed class InertBodyInfo : IBodyInfo
         {
             public double RotationPeriod(string bodyName) => double.NaN;
