@@ -4294,12 +4294,15 @@ class RealTreeSmokeTests(unittest.TestCase):
         # stands on the loop unit builder, so the planner asks it nothing.
         # The launches of a unit (LaunchTimings, step 4) and its two adapters that read the relaunch
         # schedule (ListedLaunches) and the ghost playback logic (EvenLaunches) join: 532.
+        # The run a loop finishes on the clock it was started with (EarlierLoopRun, which holds a
+        # LoopUnit and which the unit carries) and the rules one build is timed by (UnitTiming) join,
+        # plan step 3: 534.
         # It was [301, 7, 4, 2, 2] on 2026-09-25,
         # [286, 4, 2, 2] on 2026-09-22 and [391, 4, 2] before the 2026-09-14
         # arch PRs shrank the kernel.
         # It is a canary: when it reds, re-derive it and the README numbers
         # from a fresh run in the same commit as whatever moved them.
-        self.assertEqual([knot["size"] for knot in self.model["knots"]], [532, 9, 4, 3, 2])
+        self.assertEqual([knot["size"] for knot in self.model["knots"]], [534, 9, 4, 3, 2])
 
     def test_phase_two_catch_all_count(self):
         # Phase 2's revised placement policy (R1 name families first, then
@@ -4597,10 +4600,10 @@ class RealTreeSmokeTests(unittest.TestCase):
         # LaunchPlan goes with the ghost playback cut, which so drops as many types as the flight
         # controller and is first; the other three planner types stay after all four
         # (529 -> 493, 493 -> 457, 457 -> 434, 434 -> 416). The three launch types of step 4 go with
-        # the first cut too (532 -> 493).
+        # the first cut too (532 -> 493), and so do EarlierLoopRun and UnitTiming (534 -> 493).
         first, second, third = self.model["knots"][0]["cuts"][:3]
         self.assertEqual(first["sink"], "GhostPlaybackLogic")
-        self.assertEqual(first["sizeBefore"], 532)
+        self.assertEqual(first["sizeBefore"], 534)
         self.assertEqual(first["sizeAfter"], 493)
         for dropped in ("LoopUnit", "MissionPeriodicity", "MissionRelaunchSchedule"):
             self.assertIn(dropped, first["droppedReferences"])

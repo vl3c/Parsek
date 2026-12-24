@@ -83,7 +83,7 @@ namespace Parsek
                     StationLaunchCommitment.For(mission.Id, minSpacing), loneStation,
                     stayCuts: stayCuts))
             {
-                if (sched.IsStationLocked)
+                if (sched.IsStationLocked && request.Settings.AnnouncesLaunches)
                     StationLaunchCommitment.Publish(mission.Id, minSpacing, sched.ResolvedStationLaunches);
                 LogLoneStationSchedule(mission, tree, stationLock, extraction.Constraints, sched);
                 // minSpacing >= span guarantees sched.MinIntervalSeconds >= span; this gate is a

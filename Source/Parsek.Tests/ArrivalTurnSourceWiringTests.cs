@@ -352,8 +352,8 @@ namespace Parsek.Tests
             Assert.True(RouteLoopClock.CarriesHoldArgs(
                 new GhostPlaybackLogic.LoopUnit(0, new[] { 0 }, 0, 10, 20, 0, 20, null, null, null, null,
                     arrivalTurnSource: a)));
-            Assert.EndsWith(" arrivalTurnSource=xfer#0000000000001234", RouteLoopClock.DescribeHoldArgs(Unit(W0, a)));
-            Assert.EndsWith(" arrivalTurnSource=none", RouteLoopClock.DescribeHoldArgs(Unit(W0, null)));
+            Assert.EndsWith(" arrivalTurnSource=xfer#0000000000001234 moonLaunch=none", RouteLoopClock.DescribeHoldArgs(Unit(W0, a)));
+            Assert.EndsWith(" arrivalTurnSource=none moonLaunch=none", RouteLoopClock.DescribeHoldArgs(Unit(W0, null)));
         }
 
         // ---- the source gate: every production call of a clock function forwards the source ----

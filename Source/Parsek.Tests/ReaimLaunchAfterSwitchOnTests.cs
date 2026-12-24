@@ -13,7 +13,8 @@ namespace Parsek.Tests
     /// <summary>
     /// The first copy of a re-aimed loop lifts off after the loop was switched on (todo
     /// REAIM-LAUNCH-BEFORE-LOOP-ANCHOR), over every re-aimed unit the committed fixtures build, through
-    /// the real builder and the resolver's real windows. A loop saved before the rule keeps its launches.
+    /// the real builder and the resolver's real windows; the run a loop from before the rule finishes is
+    /// still timed as it was started.
     /// </summary>
     [Collection("Sequential")]
     public class ReaimLaunchAfterSwitchOnTests : IDisposable
@@ -47,11 +48,15 @@ namespace Parsek.Tests
             var mission = new Mission("m-" + tree.Id, tree.Id, "m")
             {
                 LoopPlayback = true, LoopTimeUnit = LoopTimeUnit.Auto, LoopIntervalSeconds = 0.0,
-                LoopAnchorUT = anchorUT, LoopTrueWindowsFromUT = switchedOnNow ? anchorUT : double.NaN,
+                LoopAnchorUT = anchorUT, LoopTrueWindowsFromUT = anchorUT,
             };
-            return MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(mission, trees, committed, 30.0,
-                new OrbitArrivalTurnFixtureTests.RotatingStockBodies(gameYears: true), TransitedBodyRotationMode.Loose,
-                false, out unit) && unit.IsReaim;
+            var bodies = new OrbitArrivalTurnFixtureTests.RotatingStockBodies(gameYears: true);
+            return (switchedOnNow
+                ? MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(
+                    mission, trees, committed, 30.0, bodies, TransitedBodyRotationMode.Loose, false, out unit)
+                : MissionLoopUnitBuilder.TryBuildEarlierLoopUnitForTesting(
+                    mission, trees, committed, 30.0, bodies, TransitedBodyRotationMode.Loose, false, out unit))
+                && unit.IsReaim;
         }
 
         // Anchors over two cycles, and close around the launches themselves, where the gap is.
@@ -146,7 +151,9 @@ namespace Parsek.Tests
                         // The committed solar-park loop has a descent trigger, built on the geometric time.
                         Assert.False(old.ReaimPlan.Value.ParkingKeepsRecordedFlightTime, fx);
                         Assert.True(TryUnit(tree, trees, committed, anchor, true, out GhostPlaybackLogic.LoopUnit now));
-                        Assert.True(Math.Abs(now.PhaseAnchorUT - old.PhaseAnchorUT) < 0.01, fx + " "
+                        // A flight from a moon goes to one of that moon's orbits instead of the planet's window.
+                        double off = now.MoonLaunch != null ? 1.5 * now.MoonLaunch.MoonPeriodSeconds : 0.01;
+                        Assert.True(Math.Abs(now.PhaseAnchorUT - old.PhaseAnchorUT) < off, fx + " "
                             + old.PhaseAnchorUT.ToString("R", IC) + " -> " + now.PhaseAnchorUT.ToString("R", IC));
                     }
             }

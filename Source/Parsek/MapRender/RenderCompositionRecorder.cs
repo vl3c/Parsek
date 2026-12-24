@@ -874,12 +874,19 @@ namespace Parsek.MapRender
 
         internal static void NotePlan(
             string host, string signature, GhostPlaybackLogic.LoopUnitSet units,
-            IReadOnlyList<Recording> committed, IReadOnlyList<Mission> missions)
+            IReadOnlyList<Recording> committed, IReadOnlyList<Mission> missions, double nowUT)
         {
             if (!IsEnabled)
                 return;
             if (string.IsNullOrEmpty(host) || units == null)
                 return;
+            // A run finished on the clock it was started with is a plan of its own, up to its end.
+            int finishing = units.CountFinishingEarlierRun(nowUT);
+            if (finishing > 0)
+            {
+                units = units.TimedAt(nowUT);
+                signature += "|earlier:" + finishing.ToString(CultureInfo.InvariantCulture);
+            }
 
             // Invalidate the owner-index memo whenever this host's unit-set INSTANCE changes, not just
             // when its signature does: the memo is derived from OwnerByIndex, so a rebuilt set with an

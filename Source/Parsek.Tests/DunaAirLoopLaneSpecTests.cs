@@ -51,7 +51,7 @@ namespace Parsek.Tests
                 .Cast<Match>().Select(m => (double.Parse(m.Groups[1].Value, IC), int.Parse(m.Groups[2].Value, IC))).ToList();
             using (new StockReaimBodies())
             {
-                unit = DepartureTurnLaneSyncTests.Unit(fixture, 0.0, out transfer, trueWindows: true);
+                unit = DepartureTurnLaneSyncTests.Unit(fixture, 0.0, out transfer);
                 Assert.Equal(want.Length + 3, stops.Count);
                 Assert.Equal(stops.Select(s => s.Ut).OrderBy(x => x), stops.Select(s => s.Ut));
                 Assert.InRange(stops[0].Ut, unit.ReaimSchedule.Value.DepartureUTForWindow(0) + 100000.0, stops[1].Ut);
