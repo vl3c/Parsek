@@ -831,6 +831,7 @@ namespace Parsek
                 ghostBodyFrameOrbitBounds.Remove(pid);
                 ghostOrbitLoopShiftedPids.Remove(pid);
                 ghostOrbitEpochShift.Remove(pid);
+                ghostOrbitLiveClockEpoch.Remove(pid);
             }
 
             lifecycleCreatedThisTick++;
@@ -891,6 +892,7 @@ namespace Parsek
                 ghostLastAppliedOrbitElements.Remove(ghostPid);
                 ghostOrbitLoopShiftedPids.Remove(ghostPid);
                 ghostOrbitEpochShift.Remove(ghostPid);
+                ghostOrbitLiveClockEpoch.Remove(ghostPid);
                 ghostIconDrivePropagation.Remove(ghostPid);
                 vesselPidToRecordingIndex.Remove(ghostPid);
                 vesselPidToRecordingId.Remove(ghostPid);

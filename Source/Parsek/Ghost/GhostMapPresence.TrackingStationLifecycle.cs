@@ -353,7 +353,7 @@ namespace Parsek
                     {
                         if (IsLoopSampleSegmentSource(source)
                             && WidenCoastHoldBounds(i, segment, currentUT, effUT, loopUnits))
-                            ForceImmediateIconDrive(v, "create-in-coast-hold");
+                            ForceImmediateIconDrive(v, segment, tsLoopEpochShift, "create-in-coast-hold");
                         lifecycleCreated++;
                         if (IsStateVectorGhostSource(source))
                             trackingStationStateVectorOrbitTrajectories[i] = rec;
@@ -2005,7 +2005,7 @@ namespace Parsek
                     {
                         if (IsLoopSampleSegmentSource(source)
                             && WidenCoastHoldBounds(i, segment, currentUT, effUT, loopUnits))
-                            ForceImmediateIconDrive(v, "create-in-coast-hold");
+                            ForceImmediateIconDrive(v, segment, tsLoopEpochShift, "create-in-coast-hold");
                         created++;
                         if (IsStateVectorGhostSource(source))
                         {

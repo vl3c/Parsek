@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Parsek.MapRender;
 using UnityEngine;
 
 namespace Parsek.InGameTests
@@ -17,20 +18,17 @@ namespace Parsek.InGameTests
     // warp the proto is destroyed+recreated every frame, so that one-frame-wrong creation placement is
     // EVERY frame (the icon-off-orbit / icon-teleport anomaly family).
     //
-    // THE FIX it guards (build-time epoch bake): BuildAndLoadGhostProtoVessel authors the proto's orbit
-    // node with epoch = segment.epoch + loopShift, so ProtoVessel.Load's own live-clock propagation
-    // places the icon on the recorded phase at creation, with no settle pass. Before the fix the icon
-    // sat at the raw-epoch-at-live phase (the full phase offset off the line); after it the icon is on
-    // the recorded phase (angle to the recorded phase ~0).
+    // What it guards: the build-time epoch bake (BuildAndLoadGhostProtoVessel authors the proto's orbit
+    // node with epoch = segment.epoch + loopShift) and the first icon drive after it
+    // (GhostMapPresence.ForceImmediateIconDrive), which puts the segment on the orbit with the shift in
+    // its epoch and drives it at the live clock.
     //
-    // WHY this asserts creation-frame placement directly (not "the icon does not move after creation"):
-    // the steady-state per-frame drive that keeps a ghost on its line in real flight is the Director
-    // drive (StockConicTreatment.SeedAndDriveLive), which needs a fresh ShadowRenderDriver seed written
-    // by the flight loop's RunFrame. This isolated in-game test does not run that loop, so the Director
-    // never engages and the legacy fallback drive drifts the synthetic ghost on later frames - a test-
-    // context artifact, NOT real flight. So we read ONLY the creation frame (pv.Load's placement, which
-    // is exactly what the bake controls) and compare it against the recorded phase. End-to-end steady-
-    // state is validated separately by the warp playtest (icon-off-orbit anomaly counts).
+    // The second half places the SAME vessel again on another leg, with the Director's seed of the last
+    // frame still there, as the start of a loop's next launch does (todo
+    // GHOST-ICON-WRONG-CLOCK-WHEN-PLACED-AGAIN).
+    //
+    // Only the frame of the placement is read: this isolated test does not run the flight loop's
+    // RunFrame, so no Director seed follows it.
     //
     // NOTE: this is an in-game test (runs inside KSP via Ctrl+Shift+T / Settings > Diagnostics); it
     // cannot run in the headless xUnit suite. Run it in the Flight scene on the launch pad.
@@ -124,9 +122,7 @@ namespace Parsek.InGameTests
 
                 // The icon's actual rendered position at creation, body-relative in Y-up WORLD axes -
                 // the SAME frame the MapRenderProbe icon-off-orbit check uses (GetWorldPos3D -
-                // body.position). This is pv.Load's placement, which is exactly what the build-time bake
-                // controls (the create-call's later raw re-seed + Update-phase drive do not refresh the
-                // packed CoMD this frame).
+                // body.position).
                 Vector3d iconBodyRel = ghost.GetWorldPos3D() - kerbin.position;
                 if (iconBodyRel.magnitude < 1.0)
                 {
@@ -134,14 +130,10 @@ namespace Parsek.InGameTests
                     return;
                 }
 
-                // After the create call the ghost's live orbit carries the RAW recorded epoch (ApplyOrbit
-                // ToVessel re-seeds raw), so its orbit at effUT IS the recorded phase and its orbit at
-                // liveUT IS the buggy raw-epoch-at-live phase. Both in the probe's Y-up world frame.
-                Orbit orb = ghost.orbitDriver.orbit;
-                Vector3d recordedRel = orb.getRelativePositionAtUT(effUT);
-                recordedRel.Swizzle();
-                Vector3d liveRawRel = orb.getRelativePositionAtUT(liveUT);
-                liveRawRel.Swizzle();
+                // The recorded phase now, and the phase the raw recorded epoch has at the live clock (the
+                // bug), both from the segment itself, in the probe's Y-up world frame.
+                Vector3d recordedRel = PlaceOnSegment(seg, kerbin, effUT);
+                Vector3d liveRawRel = PlaceOnSegment(seg, kerbin, liveUT);
 
                 double separationDeg = Vector3d.Angle(recordedRel, liveRawRel);
                 if (separationDeg < MinPhaseSeparationDeg)
@@ -163,30 +155,6 @@ namespace Parsek.InGameTests
                         pid, LoopShiftSeconds, angleToRecordedDeg, angleToRawDeg, separationDeg,
                         MaxOffOrbitDeg, registeredShift));
 
-                // Isolated-context guard: in an isolated in-game test the live ShadowRenderDriver never
-                // seeds, so the in-create icon-drive Prefix takes its LEGACY path and re-snaps the packed
-                // CoMD off the proto-baked recorded phase onto the loop-shifted DRIVE phase (commit
-                // 230a9c346 added the Prefix CoMD write; 159145c62 documents this loop-shift offset as the
-                // CORRECT placement, NOT an off-orbit). The drive phase is far from BOTH the recorded phase
-                // AND the raw-epoch-at-live phase, so skip ONLY when the icon is off BOTH. This preserves
-                // regression detection: the ORIGINAL raw-epoch bug this test guards lands the icon AT the
-                // raw-epoch-at-live phase (angleToRaw ~ 0), which fails the second condition and so still
-                // hits the IsLessThan failure below instead of being masked by the skip. The proto-bake is
-                // also proven by registeredShift (asserted above) +
-                // RuntimeTests.DirectorDriveEpochBakePlacesIconOnRecordedPhase; end-to-end recorded-phase
-                // placement is covered by the warp playtest.
-                if (angleToRecordedDeg >= MaxOffOrbitDeg && angleToRawDeg >= MaxOffOrbitDeg)
-                {
-                    InGameAssert.Skip(string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                        "Isolated create: the in-create icon-drive Prefix re-snapped the packed CoMD onto " +
-                        "the loop-shifted drive phase ({0:F1} deg off recorded, {1:F1} deg off raw-at-live — " +
-                        "off BOTH); expected in isolation post-230a9c346 (159145c62 documents this as " +
-                        "correct). A raw-epoch regression would sit AT raw-at-live (~0 deg) and still fail. " +
-                        "Bake proven by registeredShift + DirectorDriveEpochBakePlacesIconOnRecordedPhase.",
-                        angleToRecordedDeg, angleToRawDeg));
-                    return;
-                }
-
                 InGameAssert.IsLessThan(angleToRecordedDeg, MaxOffOrbitDeg,
                     string.Format(System.Globalization.CultureInfo.InvariantCulture,
                         "Freshly-created loop ghost icon must sit on its RECORDED orbit phase at creation, " +
@@ -197,9 +165,32 @@ namespace Parsek.InGameTests
                         "phase. An icon near the raw-epoch-at-live phase means the bake regressed or was " +
                         "undone before the icon resolved.",
                         angleToRecordedDeg, angleToRawDeg, separationDeg));
+
+                // The next launch: the kept vessel is placed again, on a leg turned by 90 degrees, while
+                // the Director's seed is still the last frame's.
+                OrbitSegment next = seg;
+                next.longitudeOfAscendingNode = 90.0;
+                ShadowRenderDriver.SetStockConicSeedForTesting(pid, Time.frameCount - 1, seg, KerbinBodyName);
+                Vessel again = GhostMapPresence.CreateGhostVesselFromSource(
+                    recordingIndex, rec, GhostMapPresence.TrackingStationGhostSource.Segment,
+                    next, default(TrajectoryPoint), effUT, loopEpochShiftSeconds: LoopShiftSeconds);
+                InGameAssert.IsTrue(again != null && again.persistentId == pid,
+                    "The second placement must keep the map vessel");
+                double againOffDeg = Vector3d.Angle(
+                    again.GetWorldPos3D() - kerbin.position, PlaceOnSegment(next, kerbin, effUT));
+                ParsekLog.Info("TestRunner",
+                    string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                        "LoopGhostPlacedAgain: pid={0} shift={1:F0}s angleToRecorded={2:F2}deg",
+                        pid, LoopShiftSeconds, againOffDeg));
+                InGameAssert.IsLessThan(againOffDeg, MaxOffOrbitDeg,
+                    string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                        "A kept loop ghost placed again must sit on its new leg at the recorded phase; it is " +
+                        "{0:F1} deg off. The first drive read the orbit on the wrong clock or drew the last " +
+                        "frame's leg.", againOffDeg));
             }
             finally
             {
+                ShadowRenderDriver.Reset();
                 if (pid != 0u)
                     GhostMapPresence.RemoveAllGhostVessels("loop-ghost-creation-frame-test-cleanup");
                 RecordingStore.ClearCommittedInternal();
@@ -210,6 +201,17 @@ namespace Parsek.InGameTests
                     RecordingStore.AddCommittedTreeInternal(prevTrees[i]);
                 GhostMapPresence.CurrentUTNow = prevUTNow;
             }
+        }
+
+        // Where the segment has the ship at a recorded UT, body-relative in Y-up world axes, under the
+        // sky as it stands now (stock's getRelativePositionAtUT reads the current Planetarium.Zup).
+        private static Vector3d PlaceOnSegment(OrbitSegment s, CelestialBody body, double recordedUT)
+        {
+            Vector3d rel = new Orbit(s.inclination, s.eccentricity, s.semiMajorAxis,
+                s.longitudeOfAscendingNode, s.argumentOfPeriapsis, s.meanAnomalyAtEpoch, s.epoch, body)
+                .getRelativePositionAtUT(recordedUT);
+            rel.Swizzle();
+            return rel;
         }
 
         private static OrbitSegment BuildSegment(double effUT)
