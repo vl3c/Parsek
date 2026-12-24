@@ -1656,6 +1656,10 @@ namespace Parsek
                                 // last build found none.
                                 sb.Append("SO:").Append(StationLockMemo.SignatureToken(
                                     StationOriginLock.MemoKey(m.Id), stationSource)).Append('@');
+                                // A later one round another moon, which the mission does not name.
+                                if (double.IsNaN(m.RouteNextDockUT))
+                                    sb.Append("SN:").Append(StationLockMemo.SignatureToken(
+                                        StationNextLock.MemoKey(m.Id), stationSource)).Append('@');
                             }
                             // A route's launch chain base (lock plan 4.6 item 5), with or without a
                             // station: the unit rebuilds when the base is set, cleared or deferred, and

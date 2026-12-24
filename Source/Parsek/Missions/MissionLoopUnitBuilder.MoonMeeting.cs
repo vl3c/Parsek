@@ -10,12 +10,15 @@ namespace Parsek
     {
         /// <summary>
         /// The launches such a mission can be taken on, or null with <paramref name="refusal"/> and its
-        /// <paramref name="reason"/> in words. Pure apart from the reads of the bodies and the station.
+        /// <paramref name="reason"/> in words. A flight to several moons whose stations time it meets every one of
+        /// them; <paramref name="next"/> is the reading of the one it flies on to. Pure apart from the reads of the bodies and the station.
         /// </summary>
         internal static MoonMeeting ReadMoonMeeting(
-            in LaunchPlanRequest request, out MoonTrip trip, out PhaseConstraint station, out string refusal, out string reason)
+            in LaunchPlanRequest request, out MoonTrip trip, out PhaseConstraint station, out StationLockResult next, out string refusal,
+            out string reason)
         {
             trip = default;
+            next = default;
             station = default;
             StationLockResult stationLock = request.StationLock;
             refusal = LaunchRefusals.NoDestinationStation;
@@ -33,7 +36,8 @@ namespace Parsek
             List<MoonTrip.Piece> pieces = DrawnPieces(request.MemberWindowByIndex, request.Committed, riders);
             if (!MoonTrip.TryRead(pieces, GroundOf(pieces, request.Committed), request.Bodies, out trip, out reason))
                 return null;
-            if (!string.Equals(stationLock.Meeting.BodyName, trip.MoonName, StringComparison.Ordinal))
+            bool several = trip.VisitsSeveralMoons && request.Settings.UsesTripStations;
+            if (!several && !string.Equals(stationLock.Meeting.BodyName, trip.MoonName, StringComparison.Ordinal))
             {
                 reason = "the station is not round the moon";
                 return null;
@@ -59,10 +63,20 @@ namespace Parsek
             }
             MoonTrip turned = trip;
             turned.TouchesPlanet = false;
-            MoonTurn moon = TurnToMoon(turned, pieces, request.Bodies, out refusal, out reason);
+            List<MoonTour.StationStop> stops = null;
+            if (several && !ReadTourStations(request, out stops, out next, out refusal, out reason))
+                return null;
+            MoonTurn moon = TurnToMoon(turned, pieces, request.Bodies, out refusal, out reason, stops);
             if (moon == null)
                 return null;
             refusal = LaunchRefusals.StationOutOfReach;
+            if (several)
+            {
+                MoonMeeting all = MoonMeeting.TryBuild(moon, moon, lowOrbit, planet.Value.RotationPeriod, out reason, companions);
+                if (all != null)
+                    refusal = null;
+                return all;
+            }
             // The meeting point goes round the moon as fast as the moon goes round its planet.
             var withTheMoon = new TrajectoryMath.BoundaryFrame.BodyRotation
             {
@@ -182,7 +196,8 @@ namespace Parsek
             if (chainGoesOn && mission.RouteLadderBaseDeferred)
                 return LaunchRefusals.BaseDeferred;
             MoonMeeting meeting = ReadMoonMeeting(
-                request, out MoonTrip trip, out PhaseConstraint station, out string refusal, out string reason);
+                request, out MoonTrip trip, out PhaseConstraint station, out StationLockResult next, out string refusal,
+                out string reason);
             // Time left out while docked would let the moon go on under what is flown afterwards.
             if (meeting != null && request.LeavesDockedTimeOut)
             {
@@ -215,11 +230,13 @@ namespace Parsek
                 if (StationLadder.TryBuildOverheadSchedule(
                         station, meeting, request.Extraction.UT0, request.ReferenceUT, out MissionRelaunchSchedule sched, spacing,
                         pins, chainGoesOn ? mission.RouteLadderBase : default, mission.Id,
-                        nowUT, spanSeconds: request.Span, isLoop: isLoop))
+                        nowUT, spanSeconds: request.Span, isLoop: isLoop,
+                        meetsLaterToo: next.HaveCandidate))
                 {
                     if (request.Settings.AnnouncesLaunches && !double.IsNaN(nowUT)
                         && (isLoop || double.IsNaN(mission.LoopTrueWindowsFromUT)))
                         StationLaunchCommitment.Publish(mission.Id, spacing, sched.ResolvedStationLaunches, chain);
+                    launch.LaterDockLock = next;
                     launch.PhaseLocked = true;
                     launch.RelaunchSchedule = sched;
                     launch.PhaseAnchorUT = sched.IsPendingNoLaunch ? sched.NoLaunchScannedUntilUT : sched.FirstLaunchUT;
@@ -229,7 +246,7 @@ namespace Parsek
                     {
                         var ic = CultureInfo.InvariantCulture;
                         ParsekLog.InfoRateLimited("Mission", "moon-meeting-applied|" + mission.Id + "|" + mission.RouteLadderBase,
-                            $"MissionLoopUnit: mission='{mission.Name}' tree={request.Tree?.Id ?? "?"} meets its station round {trip.MoonName}: " +
+                            $"MissionLoopUnit: mission='{mission.Name}' tree={request.Tree?.Id ?? "?"} meets its station round {string.Join(" and ", trip.Moons ?? new[] { trip.MoonName })}: " +
                             $"[{meeting}] firstLaunch={sched.FirstLaunchUT.ToString("F2", ic)} " +
                             $"spacing={sched.MinSpacingSeconds.ToString("F2", ic)}s cadence={launch.CadenceSeconds.ToString("F2", ic)}s", 60.0);
                     }

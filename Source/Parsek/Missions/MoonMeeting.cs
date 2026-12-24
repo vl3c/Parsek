@@ -16,6 +16,9 @@ namespace Parsek
     // meeting point as it would on a flight over a planet that turns as slowly as the moon goes round
     // (StationOverhead), once per lap of the station. What the wait has to be follows from it.
     //
+    // A flight to several moons is met at all of its stations by the one arrival: there the moons' own steps
+    // (MoonTour.StationClock) stand for the passes of the one station.
+    //
     // A flight that leaves nothing on the planet's ground needs no wait: it leaves when it has to arrive.
     // Nothing here names a body or knows a route. Pure.
     internal sealed class MoonMeeting : ITurnedLaunchGrid
@@ -39,7 +42,8 @@ namespace Parsek
         }
 
         private readonly MoonTurn moon;
-        private readonly StationOverhead station;
+        // What the arrivals are timed to: the station's passes, or the moon's own steps on a flight to several.
+        private readonly ITurnedLaunchGrid station;
         // Null for a flight that touches nothing of the planet.
         private readonly LowOrbitWait lowOrbit;
         private readonly double groundRate;
@@ -57,7 +61,7 @@ namespace Parsek
         /// <summary>The share of the station's passes a launch can be taken on, of those asked (0 to 1).</summary>
         internal double UsableShare { get; private set; }
 
-        private MoonMeeting(MoonTurn moon, StationOverhead station, LowOrbitWait lowOrbit, double groundRate)
+        private MoonMeeting(MoonTurn moon, ITurnedLaunchGrid station, LowOrbitWait lowOrbit, double groundRate)
         {
             this.moon = moon;
             this.station = station;
@@ -68,16 +72,16 @@ namespace Parsek
 
         /// <summary>
         /// The launches that meet <paramref name="station"/> with the path turned to <paramref name="moon"/>,
-        /// whose launches must be any time. <paramref name="lowOrbit"/> is where the ship waits, null when
+        /// whose launches must be any time, or are <paramref name="station"/> itself. <paramref name="lowOrbit"/> is where the ship waits, null when
         /// the flight touches nothing of the planet, which turns in <paramref name="planetDaySeconds"/>.
         /// Null with <paramref name="reason"/> when no pass within reach can be flown. Pure.
         /// </summary>
         internal static MoonMeeting TryBuild(
-            MoonTurn moon, StationOverhead station, LowOrbitWait lowOrbit, double planetDaySeconds, out string reason,
+            MoonTurn moon, ITurnedLaunchGrid station, LowOrbitWait lowOrbit, double planetDaySeconds, out string reason,
             LowOrbitCompanions companions = null)
         {
             reason = null;
-            if (moon == null || station == null || !moon.AnyTime)
+            if (moon == null || station == null || (!moon.AnyTime && !ReferenceEquals(moon, station)))
                 reason = "the flight cannot follow its moon at any time";
             else if (lowOrbit != null && moon.Bends != null && !(moon.Bends.FirstStartUT >= lowOrbit.LeaveUT))
                 reason = "the ship is aimed at the moon before it leaves the low orbit";
@@ -88,7 +92,8 @@ namespace Parsek
                 Companions = companions ?? LowOrbitCompanions.None,
             };
             int good = 0, asked = 0;
-            while (asked < StepsProbed && (asked < StepsWanted || good == 0))
+            long probed = moon.StepsPerSearch ?? StepsProbed;
+            while (asked < probed && (asked < StepsWanted || good == 0))
                 if (meeting.TryReadLaunch(asked++, out _))
                     good++;
             meeting.UsableShare = good / (double)asked;
@@ -150,7 +155,7 @@ namespace Parsek
         public override string ToString()
         {
             var ic = CultureInfo.InvariantCulture;
-            return "station=[" + station + "] moon=[" + moon + "] low orbit=[" + (lowOrbit == null ? "none needed" : lowOrbit + ", " + Companions)
+            return "station=[" + (ReferenceEquals(moon, station) ? "every one" : station.ToString()) + "] moon=[" + moon + "] low orbit=[" + (lowOrbit == null ? "none needed" : lowOrbit + ", " + Companions)
                 + "] flown=" + UsableShare.ToString("F3", ic);
         }
     }

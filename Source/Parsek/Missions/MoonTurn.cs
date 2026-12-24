@@ -78,7 +78,9 @@ namespace Parsek
 
         public double PeriodSeconds { get; private set; }
 
-        public double BiasSeconds => 0.0;
+        /// <summary>A launch leaves so much sooner than a whole step after the recorded one: a station the
+        /// steps are read from may have got ahead since (<see cref="MoonTour.StationClock"/>).</summary>
+        public double BiasSeconds { get; private set; }
 
         /// <summary>How far from its place on the turned path the moon may be.</summary>
         public double MissLimitMeters { get; private set; }

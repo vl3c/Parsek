@@ -639,7 +639,7 @@ namespace Parsek
             out MissionRelaunchSchedule schedule, double minSpacingSeconds,
             IReadOnlyList<StationCommittedLaunch> committedLaunches, StationLadderBase ladderBase,
             string tag, double buildUT = double.NaN, StationLegOn next = null, double spanSeconds = double.NaN,
-            bool isLoop = false)
+            bool isLoop = false, bool meetsLaterToo = false)
         {
             schedule = null;
             if (overhead == null || !IsValidLadderStation(station)
@@ -668,6 +668,12 @@ namespace Parsek
                 input.Strict = new[] { input.Strict[0], ToStrict(next.Station, ut0, next.Passes) };
                 ApplyLegOn(input, next);
             }
+            else if (meetsLaterToo)
+            {
+                StationLadderStrict later = input.Strict[0];
+                later.Role = StationRole.Next;
+                input.Strict = new[] { input.Strict[0], later };
+            }
             var candidate = new MissionRelaunchSchedule(
                 input, floorUT, minSpacingSeconds, ladderBase, committedLaunches, buildUT);
             if (double.IsNaN(candidate.FirstLaunchUT) && !candidate.IsPendingNoLaunch)
@@ -691,13 +697,14 @@ namespace Parsek
         /// <summary>
         /// The schedule of a flight between a planet and its moon: every launch on a step of
         /// <paramref name="moon"/>, spaced and numbered like every other chain, each leaving out
-        /// <paramref name="stayCuts"/>. False when the input is degenerate. Pure apart from one Verbose line.
+        /// <paramref name="stayCuts"/>. <paramref name="destinationPid"/> and <paramref name="laterDock"/>: the
+        /// station it docks with and whether it docks again later, on a flight timed to them. False when the input is degenerate. Pure apart from one Verbose line.
         /// </summary>
         internal static bool TryBuildMoonSchedule(
             MoonTurn moon, double ut0, double floorUT, out MissionRelaunchSchedule schedule, double minSpacingSeconds,
             MissionRelaunchSchedule.StayCuts stayCuts, double lastTimedEventUT,
             IReadOnlyList<StationCommittedLaunch> committedLaunches, StationLadderBase ladderBase,
-            string tag, double buildUT = double.NaN)
+            string tag, double buildUT = double.NaN, uint destinationPid = 0u, StationRole? laterDock = null)
         {
             schedule = null;
             double startUT = MissionRelaunchSchedule.StayCuts.StartLater(ut0, stayCuts);
@@ -709,6 +716,7 @@ namespace Parsek
                 UT0 = startUT,
                 OriginPeriodSeconds = moon.PeriodSeconds,
                 OriginBiasSeconds = moon.BiasSeconds,
+                DestinationPid = destinationPid,
                 DestinationPeriodSeconds = moon.PeriodSeconds,
                 Strict = new[]
                 {
@@ -723,6 +731,13 @@ namespace Parsek
                 Rule = LaunchRule,
                 Tag = string.IsNullOrEmpty(tag) ? "?" : tag,
             };
+            // One turn brings every station of the flight into its place, the later one too.
+            if (laterDock.HasValue)
+            {
+                StationLadderStrict later = input.Strict[0];
+                later.Role = laterDock.Value;
+                input.Strict = new[] { input.Strict[0], later };
+            }
             var candidate = new MissionRelaunchSchedule(
                 input, floorUT, minSpacingSeconds, ladderBase, committedLaunches, buildUT, stayCuts)
             {

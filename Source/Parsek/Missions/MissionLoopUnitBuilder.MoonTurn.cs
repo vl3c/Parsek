@@ -10,42 +10,165 @@ namespace Parsek
     {
         /// <summary>
         /// The launches a mission between a planet and its moon can be taken on, or null with
-        /// <paramref name="refusal"/> and its <paramref name="reason"/> in words. It may meet no station in orbit: turning the flight would carry
-        /// the meeting away from where the station passes. A base on the ground turns along. Pure apart
+        /// <paramref name="refusal"/> and its <paramref name="reason"/> in words. A flight to one moon may meet no station in orbit:
+        /// turning the flight would carry the meeting away from where the station passes. A base on the ground turns
+        /// along, and a flight to several moons is timed to its stations (<see cref="ReadTourStations"/>).
+        /// <paramref name="next"/>: the reading of the station it flies on to, when that is one. Pure apart
         /// from the reads of the bodies.
         /// </summary>
-        internal static MoonTurn ReadMoonTurn(
-            in ConstraintExtraction extraction, in StationLockResult stationLock,
-            IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows,
-            IReadOnlyList<Recording> committed, IReadOnlyList<Recording> riders, IBodyInfo bodyInfo,
-            out MoonTrip trip, out string refusal, out string reason)
+        private static MoonTurn ReadMoonTurn(
+            in LaunchPlanRequest request, out MoonTrip trip, out StationLockResult next, out string refusal, out string reason)
         {
             trip = default;
+            next = default;
+            ConstraintExtraction extraction = request.Extraction;
+            IBodyInfo bodyInfo = request.Bodies;
             refusal = LaunchRefusals.NotAPlanetAndItsMoon;
             if (!(bodyInfo is IMoonOrbitSource) || !(bodyInfo is IStationGeometrySource))
             {
                 reason = "the moons' orbits are not known";
                 return null;
             }
-            if (extraction.Support != Support.Supported)
+            List<MoonTrip.Piece> pieces = DrawnPieces(
+                request.MemberWindowByIndex, request.Committed, CollectLoopRiders(request.Committed, request.MemberIndices, request.Tree));
+            bool isRead = MoonTrip.TryRead(pieces, GroundOf(pieces, request.Committed), bodyInfo, out trip, out reason);
+            // What several vessels ask of the others' timing a flight to several moons answers by itself. The
+            // planets of a star are no such moons: a flight between those is timed by its transfer windows.
+            bool several = isRead && trip.VisitsSeveralMoons && !string.IsNullOrEmpty(bodyInfo.ReferenceBodyName(trip.PlanetName));
+            if (extraction.Support != Support.Supported && !(several && extraction.Support == Support.UnsupportedRendezvous))
             {
                 reason = "the flight cannot be timed (" + extraction.Support + ")";
                 return null;
             }
-            if (MeetsStationInOrbit(extraction, stationLock))
+            if (!several && request.Trip?.StartFocus.IsSet == true)
+            {
+                refusal = LaunchRefusals.StartsAtStation;
+                reason = "the flight starts at a station in orbit";
+                return null;
+            }
+            if (!several && MeetsStationInOrbit(extraction, request.StationLock))
             {
                 refusal = LaunchRefusals.MeetsStationInOrbit;
                 reason = "the flight meets a station in orbit";
                 return null;
             }
-            List<MoonTrip.Piece> pieces = DrawnPieces(memberWindows, committed, riders);
-            return MoonTrip.TryRead(pieces, GroundOf(pieces, committed), bodyInfo, out trip, out reason)
-                ? TurnToMoon(trip, pieces, bodyInfo, out refusal, out reason) : null;
+            if (!isRead)
+                return null;
+            List<MoonTour.StationStop> stops = null;
+            if (several && request.Settings.UsesTripStations
+                && !ReadTourStations(request, out stops, out next, out refusal, out reason))
+                return null;
+            return TurnToMoon(trip, pieces, bodyInfo, out refusal, out reason, stops);
         }
+
+        // Every meeting with a station in orbit of a flight whose stations time its launches. A flight timed
+        // without them (LaunchSettings.UsesTripStations) follows the moons alone. False with the reason when one
+        // of them is not where the recording left it, or is a dock the trip does not name.
+        private static bool ReadTourStations(
+            in LaunchPlanRequest request, out List<MoonTour.StationStop> stops, out StationLockResult next,
+            out string refusal, out string reason)
+        {
+            stops = new List<MoonTour.StationStop>();
+            var stations = new List<StationLockFocus>();
+            next = default;
+            refusal = LaunchRefusals.StationNotLocked;
+            var geometry = (IStationGeometrySource)request.Bodies;
+            MissionTrip trip = request.Trip;
+            if (trip == null)
+            {
+                refusal = LaunchRefusals.MeetsStationInOrbit;
+                reason = "the flight meets a station in orbit its trip does not name";
+                return !MeetsStationInOrbit(request.Extraction, request.StationLock);
+            }
+            reason = "the station the flight starts at is not in its place";
+            if (trip.StartFocus.IsSet && !AddTourStop(stops, stations, request.OriginLock, trip.StartFocus, 0.0, geometry))
+                return false;
+            if (trip.DestinationFocus.IsSet)
+            {
+                reason = "the station the flight docks with is not in its place";
+                // Only a ship whose approach was recorded beside the station moves across to it.
+                LoopStationApproachPlan approach = StationApproachPlanBuilder.Read(
+                    request.StationLock, request.Tree, request.MemberWindowByIndex, request.Committed, out _);
+                if (request.StationLock.State != StationLockState.Locked
+                    || !AddTourStop(stops, stations, request.StationLock, trip.DestinationFocus,
+                        approach?.Mode == StationApproachMode.LiveApproach ? request.StationLock.LeadSeconds : 0.0, geometry))
+                    return false;
+            }
+            reason = "the station the flight goes on to is not in its place";
+            StationLockFocus on = StationNextLock.FocusFor(request.Mission, trip);
+            // A route is told its next station only round the body of the one before.
+            int later = trip.NextStationIndex;
+            if (!on.IsSet && !trip.ReturnFocus.IsSet && later >= 0)
+                on = trip.FocusAt(trip.Stops[later].DockUT);
+            if (ReadLaterStation(request.Mission, on, request.Tree, request.MemberWindowByIndex, request.Committed, request.Bodies, out next))
+            {
+                if (!AddTourStop(stops, stations, next, on, next.LeadSeconds, geometry))
+                    return false;
+            }
+            else if (trip.ReturnFocus.IsSet)
+            {
+                next = StationOriginLock.ReadReturn(
+                    trip, request.Tree, MissionMemberWindows.ComputeTimingMemberWindows(request.MemberWindowByIndex, request.Committed),
+                    request.Committed, geometry);
+                if (!AddTourStop(stops, stations, next, trip.ReturnFocus, next.LeadSeconds, geometry))
+                    return false;
+            }
+            for (int i = 0; i < trip.Stops.Count; i++)
+            {
+                bool timed = trip.Stops[i].OnGround;
+                for (int j = 0; j < stations.Count && !timed; j++)
+                    timed = trip.Stops[i].Station.Is(stations[j].StationPid, stations[j].StationGuid);
+                if (!timed)
+                {
+                    refusal = LaunchRefusals.StationsNotTimed;
+                    reason = "the flight stops at a station that does not time it";
+                    return false;
+                }
+            }
+            reason = null;
+            return true;
+        }
+
+        private static bool AddTourStop(
+            List<MoonTour.StationStop> stops, List<StationLockFocus> stations, in StationLockResult reading, in StationLockFocus focus, double leadSeconds,
+            IStationGeometrySource geometry)
+        {
+            if (!reading.HaveMeeting || !reading.LiveRead || reading.Match.Class != StationOrbitClass.Match)
+                return false;
+            TrajectoryMath.BoundaryFrame.BodyRotation? moon = geometry.BodyRotationOf(reading.Meeting.BodyName);
+            if (!moon.HasValue)
+                return false;
+            StationLockFocus own = focus;
+            int station = stations.FindIndex(
+                s => MissionPeriodicity.IsSameAnchorIdentity(s.StationPid, s.StationGuid, own.StationPid, own.StationGuid));
+            if (station < 0)
+            {
+                station = stations.Count;
+                stations.Add(focus);
+            }
+            stops.Add(TourStop(
+                station, reading.Meeting, geometry.ReadStationOrbit(focus.StationPid, focus.StationGuid), moon.Value,
+                leadSeconds, reading.ToleranceSeconds > 0.0 ? reading.ToleranceSeconds : 1.0));
+            return true;
+        }
+
+        /// <summary>A meeting with the station <paramref name="live"/> round <paramref name="moon"/>, before which
+        /// the ship has <paramref name="leadSeconds"/> to move across to it. Pure.</summary>
+        internal static MoonTour.StationStop TourStop(
+            int station, StationMeetingPoint meeting, StationLiveOrbit live, TrajectoryMath.BoundaryFrame.BodyRotation moon,
+            double leadSeconds, double toleranceSeconds)
+            => new MoonTour.StationStop
+            {
+                Moon = meeting.BodyName, Station = station, Meeting = meeting, Live = live, ToleranceSeconds = toleranceSeconds,
+                // The clock keeps the station on time, so only how far off and how aslant it passes is asked.
+                PassesOn = turn => StationOverhead.TryBuild(
+                    meeting, live, moon, 0.0, toleranceSeconds, leadSeconds, out _, turnRadians: turn),
+            };
 
         // The launches on which the moon of `trip` is on the turned path, or can be aimed at.
         private static MoonTurn TurnToMoon(
-            in MoonTrip trip, List<MoonTrip.Piece> pieces, IBodyInfo bodyInfo, out string refusal, out string reason)
+            in MoonTrip trip, List<MoonTrip.Piece> pieces, IBodyInfo bodyInfo, out string refusal, out string reason,
+            IReadOnlyList<MoonTour.StationStop> stops = null)
         {
             var orbits = (IMoonOrbitSource)bodyInfo;
             var geometry = (IStationGeometrySource)bodyInfo;
@@ -59,6 +182,11 @@ namespace Parsek
             if (trip.VisitsSeveralMoons)
             {
                 MoonTour moons = MoonTour.TryRead(trip, orbits, geometry, bodyInfo, out reason);
+                if (moons != null && stops != null && !moons.TryTimeTo(stops, out reason))
+                {
+                    refusal = LaunchRefusals.StationOutOfReach;
+                    return null;
+                }
                 MoonTurn several = moons == null ? null
                     : MoonTurn.TryBuildTour(trip, pieces, moons, planet.Value, out reason);
                 if (several != null)
@@ -132,24 +260,17 @@ namespace Parsek
             bool chainGoesOn = request.Settings.KeepsLaunchChain;
             string refusal = null, reason = null;
             MoonTrip trip = default;
+            StationLockResult next = default;
             MoonTurn moon = null;
             if (request.Settings.FollowsEarlierRules)
                 return LaunchRefusals.TimedAsBefore;
-            if (request.Trip?.StartFocus.IsSet == true)
-            {
-                refusal = LaunchRefusals.StartsAtStation;
-                reason = "the flight starts at a station in orbit";
-            }
-            else if (chainGoesOn && mission.RouteLadderBaseDeferred)
+            if (chainGoesOn && mission.RouteLadderBaseDeferred)
             {
                 refusal = LaunchRefusals.BaseDeferred;
                 reason = "base deferred (no usable UT for the chain's cursors yet)";
             }
             else
-                moon = ReadMoonTurn(
-                    request.Extraction, request.StationLock, request.MemberWindowByIndex, request.Committed,
-                    CollectLoopRiders(request.Committed, request.MemberIndices, request.Tree), request.Bodies,
-                    out trip, out refusal, out reason);
+                moon = ReadMoonTurn(request, out trip, out next, out refusal, out reason);
             if (moon != null && !trip.VisitsSeveralMoons && request.Settings.LaunchesFromEveryWindow
                 && OverlapsAtItsWindows(request, launch))
             {
@@ -163,6 +284,8 @@ namespace Parsek
                     ? Math.Max(trip.LastCrossingUT, moon.Bends.LastEndUT) : trip.LastCrossingUT;
                 IReadOnlyList<GhostPlaybackLogic.LoopCut> dockedCuts = request.DockedCuts;
                 MissionRelaunchSchedule.StayCuts stayCuts = !request.LeavesDockedTimeOut
+                    // The stations after a docked stay are timed to its whole length.
+                    || moon.MeetsStations
                     || MissionRelaunchSchedule.StayCuts.Refuse(
                         dockedCuts, request.LeadCuts, false, lastFitUT, spanStartUT, spanEndUT) != null
                         ? null : new MissionRelaunchSchedule.StayCuts(dockedCuts, request.LeadCuts, spanEndUT - spanStartUT);
@@ -179,11 +302,15 @@ namespace Parsek
                 if (StationLadder.TryBuildMoonSchedule(
                         moon, request.Extraction.UT0, request.ReferenceUT, out MissionRelaunchSchedule sched, spacing, stayCuts,
                         lastFitUT, pins, chainGoesOn ? mission.RouteLadderBase : default, mission.Id,
-                        chainGoesOn ? mission.RouteLadderBuildUT : double.NaN))
+                        chainGoesOn ? mission.RouteLadderBuildUT : double.NaN,
+                        moon.MeetsStations ? request.StationLock.Candidate.StationPid : 0u,
+                        !next.HaveCandidate ? default(StationRole?) : request.Trip.ReturnFocus.IsSet && double.IsNaN(mission.RouteNextDockUT)
+                            ? StationRole.Return : StationRole.Next))
                 {
                     if (request.Settings.AnnouncesLaunches && chainGoesOn && !double.IsNaN(mission.RouteLadderBuildUT)
                         && double.IsNaN(mission.LoopTrueWindowsFromUT))
                         StationLaunchCommitment.Publish(mission.Id, spacing, sched.ResolvedStationLaunches);
+                    launch.LaterDockLock = next;
                     launch.PhaseLocked = true;
                     launch.RelaunchSchedule = sched;
                     launch.PhaseAnchorUT = sched.IsPendingNoLaunch ? sched.NoLaunchScannedUntilUT : sched.FirstLaunchUT;

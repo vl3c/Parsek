@@ -1,0 +1,162 @@
+using System;
+using System.Collections.Generic;
+using TwoBodyOrbit = Parsek.BallisticExtrapolator.TwoBodyOrbit;
+
+namespace Parsek
+{
+    // The stations a flight to several moons is timed to (rules file section 7). The part of the flight at such a
+    // moon turns to where its station is on that launch, as the part at a moon it lands on turns with the ground:
+    // the ship leaves the station and meets it at the recorded places of a turned path, and the coasts between
+    // the moons take up the angle to the rest. A launch where that angle is too wide, or where a tilted station
+    // is not on the turned path, is left out.
+    internal sealed partial class MoonTour
+    {
+        /// <summary>One recorded meeting with a station round a moon of the flight, and the live station.</summary>
+        internal struct StationStop
+        {
+            public string Moon;
+            /// <summary>Which station of the flight it is: meetings with one station share the number.</summary>
+            public int Station;
+            public StationMeetingPoint Meeting;
+            public StationLiveOrbit Live;
+            public double ToleranceSeconds;
+            /// <summary>How the station passes the meeting on a path turned by a given angle after an offset; null
+            /// when that cannot be read. The builder makes it (<see cref="StationOverhead"/>), which keeps this
+            /// class apart from the station's timing rules.</summary>
+            public Func<Func<double, double>, ITurnedLaunchGrid> PassesOn;
+        }
+
+        /// <summary>How far the part of the flight at one moon is turned, by the lap of its station.</summary>
+        internal sealed class StationClock
+        {
+            private readonly TwoBodyOrbit orbit;
+            private readonly Vector3d meeting;
+            private readonly double meetingUT;
+            private readonly double groundRate;
+            private readonly double side;
+            private readonly List<ITurnedLaunchGrid> passes = new List<ITurnedLaunchGrid>();
+            private readonly List<double> tolerances = new List<double>();
+
+            /// <summary>How fast the station goes round (radians a second, signed).</summary>
+            internal readonly double Rate;
+
+            private StationClock(in TwoBodyOrbit orbit, in StationMeetingPoint meeting, double groundRate)
+            {
+                this.orbit = orbit;
+                this.meeting = meeting.Inertial;
+                this.groundRate = groundRate;
+                meetingUT = meeting.UT;
+                orbit.GetStateAtUT(meetingUT, out Vector3d position, out Vector3d velocity);
+                side = position.x * velocity.y - position.y * velocity.x < 0.0 ? -1.0 : 1.0;
+                Rate = side * TwoPi / orbit.Period;
+            }
+
+            /// <summary>The clock of <paramref name="stop"/> round a moon whose ground turns by
+            /// <paramref name="groundRate"/>, or null with <paramref name="reason"/>. Pure.</summary>
+            internal static StationClock TryRead(in StationStop stop, double groundRate, out string reason)
+            {
+                reason = "the orbit of the station round " + stop.Moon + " does not propagate";
+                if (!stop.Live.Found || stop.Live.OnSurface || !(stop.Live.Elements.eccentricity < 1.0)
+                    || !TwoBodyOrbit.TryCreateFromSegmentStoredFrame(stop.Live.Elements, stop.Live.BodyGravParameter, out TwoBodyOrbit orbit)
+                    || !(orbit.Period > 0.0) || !(stop.Meeting.Inertial.x != 0.0 || stop.Meeting.Inertial.y != 0.0))
+                    return null;
+                var clock = new StationClock(orbit, stop.Meeting, groundRate);
+                if (!clock.TryAdd(stop))
+                    return null;
+                reason = null;
+                return clock;
+            }
+
+            /// <summary>Another meeting with the same station: the one turn has to fit it too. Pure.</summary>
+            internal bool TryAdd(in StationStop stop)
+            {
+                ITurnedLaunchGrid pass = stop.PassesOn(TurnAt);
+                if (pass == null)
+                    return false;
+                passes.Add(pass);
+                tolerances.Add(stop.ToleranceSeconds);
+                return true;
+            }
+
+            /// <summary>The turn (radians, about the moon's axis) that brings the recorded meeting point abeam of
+            /// the station on a flight launched <paramref name="offsetSeconds"/> after the recorded one; of all
+            /// whole turns the one nearest to the ground's. Pure.</summary>
+            internal double TurnAt(double offsetSeconds)
+            {
+                orbit.GetStateAtUT(meetingUT + offsetSeconds, out Vector3d s, out Vector3d v);
+                double reach = Math.Sqrt((meeting.x * meeting.x + meeting.y * meeting.y) * (v.x * v.x + v.y * v.y));
+                double ahead = (s.x * v.x + s.y * v.y + s.z * v.z - meeting.z * v.z) / reach;
+                double turned = Math.Atan2(v.y, v.x) - side * Math.Acos(Math.Max(-1.0, Math.Min(1.0, ahead)))
+                    - Math.Atan2(meeting.y, meeting.x);
+                double ground = groundRate * offsetSeconds;
+                return ground + Near(turned - ground);
+            }
+
+            /// <summary>Whether the station is at every one of its recorded meetings then. Pure.</summary>
+            internal bool IsMet(double offsetSeconds)
+            {
+                for (int i = 0; i < passes.Count; i++)
+                    if (!(Math.Abs(passes[i].LeftoverOrNaN(offsetSeconds)) <= tolerances[i]))
+                        return false;
+                return true;
+            }
+        }
+
+        /// <summary>True when a station times some of its moons.</summary>
+        internal bool MeetsStations { get; private set; }
+
+        /// <summary>Has the part of the flight at each moon of <paramref name="stops"/> turn with its station.
+        /// False with <paramref name="reason"/> when one turn cannot fit all a moon asks for. Pure.</summary>
+        internal bool TryTimeTo(IReadOnlyList<StationStop> stops, out string reason)
+        {
+            reason = null;
+            for (int i = 0; i < stops.Count; i++)
+            {
+                StationStop stop = stops[i];
+                VisitedMoon moon = Find(stop.Moon);
+                if (moon == null)
+                    reason = "the station round " + stop.Moon + " is not at a moon of the flight";
+                else if (moon.Touched)
+                    reason = "the flight meets a station round " + stop.Moon + " and stays over its ground";
+                if (reason != null)
+                    return false;
+                if (moon.Clock == null)
+                {
+                    moon.Clock = StationClock.TryRead(stop, moon.SpinRate, out reason);
+                    if (moon.Clock == null)
+                        return false;
+                    moon.Station = stop.Station;
+                }
+                else if (moon.Station != stop.Station)
+                {
+                    reason = "the flight meets two stations round " + stop.Moon;
+                    return false;
+                }
+                else if (!moon.Clock.TryAdd(stop))
+                {
+                    reason = "a later meeting with the station round " + stop.Moon + " cannot be read";
+                    return false;
+                }
+            }
+            MeetsStations = stops.Count > 0;
+            return true;
+        }
+
+        // Past the widest angle an edge may have the coast itself could only take back a little.
+        private const double EdgeRoom = 1.2;
+
+        /// <summary>Whether every station is in its place on a flight launched <paramref name="offsetSeconds"/>
+        /// after the recorded one, on a path turned by <paramref name="pathTurn"/>, and the coasts may make up
+        /// for the angles. Pure.</summary>
+        internal bool StationsAreMet(double offsetSeconds, double pathTurn, int price)
+        {
+            double widest = EdgeRoom * (price == Prices - 1 ? DearestEdgeStep : MoonBend.MaxEdgeStep);
+            for (int i = 0; i < Moons.Count; i++)
+                if (Moons[i].Clock != null
+                    && (2.0 * Math.Abs(Math.Sin((Moons[i].Clock.TurnAt(offsetSeconds) - pathTurn) / 2.0)) > widest
+                        || !Moons[i].Clock.IsMet(offsetSeconds)))
+                    return false;
+            return true;
+        }
+    }
+}

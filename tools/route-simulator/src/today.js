@@ -484,7 +484,7 @@ const GAME = {
   "moon-to-moon": {
     old: "Waits until both moons are back at their recorded places.",
     turned: "Launches each time the two moons stand to each other as recorded. The whole flight is turned to where one of them is now, with one burn on the way where the other one goes round tilted or stretched.",
-    st: "Built for a route from the ground to the ground, without a station.",
+    st: "Built. With a stop at a station the game launches when that station fits too, more often than shown here.",
   },
   "planet-to-planet": {
     old: "A new path for every launch window. Waits far out from the target until the place there fits.",

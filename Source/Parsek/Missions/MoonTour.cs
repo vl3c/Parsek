@@ -11,7 +11,7 @@ namespace Parsek
     /// over that moon's ground, and the coasts between are aimed at where the moons are (owner ruling
     /// 2026-12-23, rules file section 7). Nothing here names a body. Pure.
     /// </summary>
-    internal sealed class MoonTour
+    internal sealed partial class MoonTour
     {
         /// <summary>One moon of the flight.</summary>
         internal sealed class VisitedMoon
@@ -28,6 +28,10 @@ namespace Parsek
             public MoonBend.Limits Limit;
             /// <summary>The flight stays over its ground.</summary>
             public bool Touched;
+            /// <summary>What turns the flight's part at it when a station there times the launches, and that
+            /// station's number (<see cref="StationStop.Station"/>); null without one.</summary>
+            public StationClock Clock;
+            public int Station;
             /// <summary>When ships pass its edge, and where it stood then.</summary>
             public double[] CrossingUTs;
             public Vector3d[] Recorded;
@@ -43,6 +47,11 @@ namespace Parsek
                 Orbit.GetStateAtUT(recordedUT + laterSeconds, out position, out velocity);
                 return Math.Atan2(position.y, position.x) - Math.Atan2(recordedPosition.y, recordedPosition.x);
             }
+
+            /// <summary>How far the part of the flight at it is turned, on a path turned by
+            /// <paramref name="pathTurn"/>.</summary>
+            internal double SideTurn(double offsetSeconds, double pathTurn)
+                => Clock != null ? Clock.TurnAt(offsetSeconds) % TwoPi : Touched ? SpinRate * offsetSeconds % TwoPi : pathTurn;
 
             internal void PlaceOnLap(
                 double crossingUT, double shareOfLap, out Vector3d position, out Vector3d velocity, out double turnRadians)
@@ -84,7 +93,7 @@ namespace Parsek
             OnPath = onPath;
         }
 
-        internal MoonTour With(HashSet<string> onPath) => new MoonTour(Moons, onPath);
+        internal MoonTour With(HashSet<string> onPath) => new MoonTour(Moons, onPath) { MeetsStations = MeetsStations };
 
         /// <summary>The moons of <paramref name="trip"/>, or null with <paramref name="reason"/>. Pure apart from
         /// the reads of the bodies.</summary>
@@ -215,7 +224,7 @@ namespace Parsek
         {
             VisitedMoon moon = Find(bend.Moon);
             moon.Orbit.GetStateAtUT(bend.CrossingUT + offsetSeconds, out Vector3d position, out Vector3d velocity);
-            return bend.TryAim(pathTurn, moon.Touched ? moon.SpinRate * offsetSeconds % TwoPi : pathTurn,
+            return bend.TryAim(pathTurn, moon.SideTurn(offsetSeconds, pathTurn),
                     position, velocity, out aim)
                 && Allows(bend.Limit, price, aim);
         }
@@ -254,8 +263,10 @@ namespace Parsek
                     moon.PlaceOnLap(bend.CrossingUT, cell / (double)ReachCells, out Vector3d at, out Vector3d moving, out double turn);
                     foreach (int side in new[] { -1, 1 })
                     {
-                        bool Meets(double by) => bend.TryAim(turn + side * by, turn, at, moving, out MoonBend.Aim aim)
+                        bool MeetsTurned(double by, double sideTurn) => bend.TryAim(turn + side * by, sideTurn, at, moving, out MoonBend.Aim aim)
                             && Allows(bend.Limit, price, aim);
+                        // A station's part may stand like the moon, like the path or between them.
+                        bool Meets(double by) => MeetsTurned(by, turn) || (moon.Clock != null && MeetsTurned(by, turn + side * by));
                         double off = 0.0;
                         while (off < FurthestReach && Meets(off + ReachStep))
                             off += ReachStep;
@@ -282,7 +293,7 @@ namespace Parsek
         {
             var parts = new string[Moons.Count];
             for (int i = 0; i < parts.Length; i++)
-                parts[i] = Moons[i].Name + (Moons[i].Touched ? "(ground)" : "")
+                parts[i] = Moons[i].Name + (Moons[i].Touched ? "(ground)" : Moons[i].Clock != null ? "(station)" : "")
                     + (OnPath.Contains(Moons[i].Name) ? "" : " burn<=" + Moons[i].Limit.BurnMetersPerSecond.ToString("F0", CultureInfo.InvariantCulture));
             return string.Join(">", parts) + (Droughts.Count > 0 ? " droughts=" + Droughts.Count.ToString(CultureInfo.InvariantCulture) : "");
         }

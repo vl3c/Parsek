@@ -49,7 +49,7 @@ Not released yet.
 - **Loops and routes to a moon, or home from it, launch about once a day,** when it stands over the
   launch site or their station there fits; to Minmus with one small burn on the way. (MOON-TURN)
 - **Looped flights that visit several moons meet every moon,** also after a flight from another
-  planet. Mun to Minmus leaves every 15 days, not after up to 17 years. (LOOP-MOON-TOUR-DRIFTS)
+  planet; routes meet their stations too. Mun to Minmus: every 15 days. (LOOP-MOON-TOUR-DRIFTS)
 - **A looped flight to another planet starts with a fresh launch when you switch it on,** never
   with a first ship that is already on its way. (REAIM-LAUNCH-BEFORE-LOOP-ANCHOR)
 - **Looped flights with gravity assists, there and back, or ending round the Sun now meet every
