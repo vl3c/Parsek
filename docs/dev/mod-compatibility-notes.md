@@ -510,6 +510,21 @@ Todo HULLCAM-CAMERAS-IN-WATCH, HullcamVDS Continued 0.2.2.6 (commit 92696bb3), r
 
 **Status:** xUnit-proven (`WatchMountedCameraTests`), in-game cells `HullcamCameras` (2, FLIGHT, skip without the mod); lanes HUL-1, PP-51 and PP-52 on the `modded-parts` install, green 2026-12-24.
 
+## Trajectories - off in Watch and Rewatch
+Todo TRAJECTORIES-OFF-IN-WATCH, Trajectories 2.4.5.6 (linuxgurugamer), read 2026-12-24 from its source (GPLv3: nothing of it is copied).
+
+**Why.** The mod predicts `FlightGlobals.ActiveVessel`. In a near watch that is the player's own unattended ship, in a far watch and a Mission Rewatch the camera drone, never the ghost on screen. The owner wants it off for the watch.
+
+**What Parsek does.** `Trajectories.Trajectories.Update()` attaches to the active vessel, reads the mod's keys with no input lock group (Left Alt + T the line, Right Alt + T the window by default), computes and draws. `TrajectoriesWatchPatch` skips it while `HoldsFlightCameraForWatch` or a rewatch is running. On every skipped step `TrajectoriesWatchOff` runs the mod's own `MapOverlay.Update` and `FlightOverlay.Update` once with `Settings.DisplayTrajectories` off, which takes the lines and crosses down, puts the setting back, and calls `MainGUI.Hide` and `NavBallOverlay.SetDisplayEnabled(false)`. It repeats because a rewatch loads a scene, where the mod spawns its window shown. The toolbar button (`AppLauncherButton.toolbarControl`) is disabled through ToolbarControl's `Enabled`, stock's greyed state, which also refuses the click. The two input locks the window can hold (`TrajectoriesGUILockout`, `TrajectoriesKeyboardLockout`) are released once.
+
+**What is never written.** The mod saves its settings when its window is destroyed, which a scene change in a watch does, so no choice of the player's may be off at that moment. The setting above is off only inside one call. After the watch the next step shows the line and the window again as they were.
+
+**When the mod changes.** Every member is found by name once; one that is gone is named in one warning and costs only what it served. `Update` itself gone: a warning, and the mod stays on in a watch.
+
+**Log** (tag `Trajectories`): `Trajectories found: version=`, `Trajectories off for the watch: line= inFlight= window=` (the player's choices), `Trajectories back after the watch: ...`.
+
+**Status:** xUnit-proven (`TrajectoriesWatchOffTests`), in-game cells `TrajectoriesTurnOn` and `TrajectoriesWatch` (1 each, FLIGHT, skip without the mod); lane TRJ-1 on the `modded-parts` install, not yet flown.
+
 ## StageRecovery - recovered stages end Recovered
 StageRecovery (linuxgurugamer, assembly `StageRecovery`) listens on `onVesselWillDestroy`. When KSP deletes an unloaded stage in the home body's atmosphere (or StageRecovery pre-recovers a crewed one and then calls `Vessel.Die`), it pays the stage's value with `Funding.AddFunds(..., TransactionReasons.VesselRecovery)`, returns its crew to the roster and fires `onVesselRecovered(protoVessel, false)`, all before the vessel is gone.
 
