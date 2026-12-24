@@ -233,7 +233,8 @@ class ModdedPartsProfileTests(unittest.TestCase):
              "nearfuturespacecraft", "nearfutureconstruction", "nearfuturelaunchvehicles",
              "nearfutureaeronautics", "nearfutureexploration", "dmagicorbitalscience",
              "kerbalplanetarybasesystems", "ksptextureloader", "scansat", "kas", "stationscience",
-             "infernalroboticsnext", "irconnectionsystem", "dockingfunctions"]
+             "infernalroboticsnext", "irconnectionsystem", "dockingfunctions",
+             "hullcamvds"]
 
     def _load(self, name):
         with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
