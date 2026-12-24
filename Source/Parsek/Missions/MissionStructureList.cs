@@ -23,7 +23,8 @@ namespace Parsek
         Terminal   = 6,
         PartAction = 7,  // a part the player worked: deployed, retracted, lit, started, stopped
         Science    = 8,  // an experiment run, or science transmitted / recovered
-        Flag       = 9   // a kerbal planted a flag
+        Flag       = 9,  // a kerbal planted a flag
+        FlownAgain = 10  // a merged Re-Fly's new attempt starts here
     }
 
     /// <summary>One row of a Log: a single event with its time, location and vessel.</summary>
@@ -307,6 +308,10 @@ namespace Parsek
         /// Undock row then names THIS mission's ship in its Vessel column and the other side
         /// in its label, whichever side KSP kept the combined vessel's identity on. Null keeps
         /// the structural attribution (the branch point's first parent).
+        /// <paramref name="counting"/> (optional) is the counting flight of
+        /// <paramref name="tree"/>: the Log then tells the flight that counts, with one
+        /// <see cref="MissionCountingFlight.FlownAgainText"/> row where a merged Re-Fly starts.
+        /// The include filter still reads <paramref name="structure"/>, whose keys the mission stores.
         /// </summary>
         internal static List<StructureStep> Build(
             RecordingTree tree,
@@ -316,7 +321,8 @@ namespace Parsek
             ICollection<string> excludedIntervalKeys = null,
             IReadOnlyDictionary<string, string> vesselNames = null,
             ICollection<string> partnerLegIds = null,
-            StructureLogDetail detail = null)
+            StructureLogDetail detail = null,
+            MissionCountingFlight counting = null)
         {
             var steps = new List<StructureStep>();
             if (tree == null || structure == null || structure.LegsById.Count == 0)
@@ -327,11 +333,12 @@ namespace Parsek
                 return steps;
             }
 
-            var ctx = new BuildContext(tree, structure, partTitleResolver, mergePartnerResolver,
-                vesselNames, partnerLegIds);
+            var ctx = new BuildContext(counting?.Tree ?? tree, counting?.Structure ?? structure,
+                partTitleResolver, mergePartnerResolver, vesselNames, partnerLegIds, counting);
 
-            // 1. Launch: one per root leg.
+            // 1. Launch: one per root leg; then one row per merged Re-Fly.
             AddLaunchSteps(steps, ctx);
+            AddFlownAgainSteps(steps, ctx);
 
             // 2. The part events that can still mean something to a reader: seeds,
             //    debris breakup and dock coupling events are dropped here.
@@ -501,6 +508,7 @@ namespace Parsek
         {
             internal readonly RecordingTree Tree;
             internal readonly MissionStructure Structure;
+            internal readonly MissionCountingFlight Counting;
             private readonly Func<string, string> partTitleResolver;
             internal readonly Func<BranchPoint, string, string> MergePartnerResolver;
             private readonly IReadOnlyDictionary<string, string> vesselNames;
@@ -546,9 +554,11 @@ namespace Parsek
                 Func<string, string> partTitleResolver,
                 Func<BranchPoint, string, string> mergePartnerResolver,
                 IReadOnlyDictionary<string, string> vesselNames,
-                ICollection<string> partnerLegIds)
+                ICollection<string> partnerLegIds,
+                MissionCountingFlight counting = null)
             {
                 Tree = tree;
+                Counting = counting;
                 Structure = structure;
                 this.partTitleResolver = partTitleResolver;
                 MergePartnerResolver = mergePartnerResolver;
@@ -628,6 +638,10 @@ namespace Parsek
                         }
                     }
                 }
+                if (Counting != null)
+                    foreach (MissionReflight r in Counting.Reflights)
+                        if (r.KeptBeforeId != null)
+                            AddPredecessors(r.ForkHeadId, new List<string> { r.KeptBeforeId });
                 if (Tree.Recordings == null) return;
                 // Chain segments: a segment continues the previous segment of its chain.
                 var byChain = new Dictionary<string, Dictionary<int, string>>(StringComparer.Ordinal);
@@ -716,7 +730,8 @@ namespace Parsek
             {
                 MissionLeg leg = ctx.Leg(rootId);
                 if (leg == null) continue;
-                Recording rec = ctx.Rec(rootId);
+                Recording replaced = ctx.Counting?.ReplacedLaunchOf(rootId);
+                Recording rec = replaced ?? ctx.Rec(rootId);
                 // Location biome slot = the launch-site name when launched from a site, else
                 // the start biome; a leg that began in orbit reads "<body> orbit".
                 string location = StructureLocationFormatter.Missing;
@@ -731,12 +746,30 @@ namespace Parsek
                 }
                 steps.Add(new StructureStep
                 {
-                    UT = leg.StartUT,
+                    UT = replaced != null ? replaced.StartUT : leg.StartUT,
                     Kind = StructureStepKind.Launch,
                     Label = !string.IsNullOrEmpty(leg.EvaCrewName) ? "EVA " + leg.EvaCrewName : "Launch",
                     Location = location,
                     VesselName = ctx.VesselOf(rootId),
                     RecordingId = rootId
+                });
+            }
+        }
+
+        private static void AddFlownAgainSteps(List<StructureStep> steps, BuildContext ctx)
+        {
+            if (ctx.Counting == null) return;
+            foreach (MissionReflight r in ctx.Counting.Reflights)
+            {
+                if (ctx.Leg(r.ForkHeadId) == null) continue;
+                steps.Add(new StructureStep
+                {
+                    UT = r.UT,
+                    Kind = StructureStepKind.FlownAgain,
+                    Label = MissionCountingFlight.FlownAgainText,
+                    Location = StructureLocationFormatter.AtRecording(ctx.Rec(r.ForkHeadId), r.UT),
+                    VesselName = ctx.VesselOf(r.ForkHeadId),
+                    RecordingId = r.ForkHeadId
                 });
             }
         }
@@ -1647,10 +1680,11 @@ namespace Parsek
         {
             switch (kind)
             {
-                case StructureStepKind.Flag: return 6;
-                case StructureStepKind.PartAction: return 7;
-                case StructureStepKind.Science: return 8;
-                case StructureStepKind.Terminal: return 9;
+                case StructureStepKind.FlownAgain: return 6;
+                case StructureStepKind.Flag: return 7;
+                case StructureStepKind.PartAction: return 8;
+                case StructureStepKind.Science: return 9;
+                case StructureStepKind.Terminal: return 10;
                 default: return (int)kind;
             }
         }

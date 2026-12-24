@@ -319,5 +319,26 @@ namespace Parsek.Tests
             Assert.True(window < IndexOrFail(sample, "ghostDevSamples++;"));
             Assert.Contains("ghostDevJumpSkips++;", sample);
         }
+
+        /// <summary>
+        /// The tick summary is rate limited, so a watch that ends within 5 s of the last one lost its
+        /// final counts (FW-6 `2026-12-24_0317`: the landing fell after the last line). The hand-back
+        /// prints them once, on a plain Verbose line, in the shape the lanes read.
+        /// </summary>
+        [Fact]
+        public void HandBack_PrintsTheFinalTickSummaryOutsideTheRateLimit()
+        {
+            string src = Read("Source", "Parsek", "Controllers", "FarWatchController.cs");
+            string body = MethodBody(src, "private void BeginHandoverBack()");
+            int print = IndexOrFail(body,
+                "ParsekLog.Verbose(DroneTag, FormatTickLine() + FarWatchTransitions.TickSummaryAtWatchEnd);");
+            Assert.True(print < IndexOrFail(body, "followGhost = false;"));
+            string line = FarWatchTransitions.FormatTickSummary(552, 552, 3, 31, 76.8, 552, 74.4, 640, 5)
+                + FarWatchTransitions.FormatFollowJumpSuffix(0, 0)
+                + FarWatchTransitions.FormatRecentreSuffix(6)
+                + FarWatchTransitions.TickSummaryAtWatchEnd;
+            Assert.Matches(@"^ticks=[0-9]+ writes=[0-9]+ skips=[0-9]+ floorClamps=[1-9][0-9]* ", line);
+            Assert.Matches(@"ticks=[0-9]+ writes=[0-9]+ [^\n]* recentres=[1-9][0-9]* at=watch-end$", line);
+        }
     }
 }

@@ -4285,6 +4285,10 @@ class RealTreeSmokeTests(unittest.TestCase):
         # station types and MissionTripReader, plan-one-launch-planner.md step 1) joins: 521.
         # Which trip times a mission (TripTiming, step 1b), which reads the mission and the trip
         # reader and which the loop unit builder asks, joins: 522.
+        # The flight that counts after a merged Re-Fly (MissionCountingFlight and
+        # MissionCountingRows, LOOP-TIMED-FROM-REPLACED-ATTEMPT) joins: 524.
+        # RouteSplitStay (ROUTE-SPLIT-STAY-WINDOW-NEVER-CLOSED), which reads the tree the split
+        # brancher and the analysis hand it, joins: 525.
         # The launch planner (step 2a): what it reads (LaunchPlanRequest, LaunchSettings), what it
         # gives (LaunchPlan) and the choice itself (LaunchPlanner) join: 526. The table of methods
         # stands on the loop unit builder, so the planner asks it nothing.
