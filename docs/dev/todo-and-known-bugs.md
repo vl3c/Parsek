@@ -22,9 +22,11 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
-## COLLECT-LOGS-IGNORES-THE-RUN-COPY: after a flight that does not pass, the harness collects from the dev KSP install instead of the flown one [FILED 2026-12-23 from MRW-14 `2026-12-23_1659`; test harness, low; OPEN]
+## ~~COLLECT-LOGS-IGNORES-THE-RUN-COPY~~: after a flight that does not pass, the harness collects from the dev KSP install instead of the flown one [FILED 2026-12-23 from MRW-14 `2026-12-23_1659`; FIXED 2026-12-24, branch `collect-logs-run-copy`; test harness, low]
 
-`run.py` hands `scripts/collect-logs.py --ksp-dir` a private copy of the run's logs and save. `find_ksp_dir` takes a folder only when it holds `KSP_x64_Data/Managed/Assembly-CSharp.dll`, which that copy does not, so it goes on to the dev install: `ERROR: Save directory not found` when the dev install has no save of that name, and the wrong logs with no error when it has one. `run.py` logs only the exit code. The run's own KSP.log and save are still kept under `harness/results/` and in the results archive. Fix: a folder given with `--ksp-dir` is used as it is, and an absent one is an error.
+- Cause: `run.py` hands `scripts/collect-logs.py --ksp-dir` a private copy of the run's logs and save. `find_ksp_dir` took a folder only when it holds `KSP_x64_Data/Managed/Assembly-CSharp.dll`, which that copy does not, so it went on to `KSPDIR` or the dev install: `ERROR: Save directory not found` when that has no save of the name (RACE-8 `2026-12-24_0207`, RCI-4 `2026-12-24_0217`, RDK-7 `2026-12-24_0216`), and the wrong logs with no error when it has one.
+- Fix: a folder given with `--ksp-dir` is used as it is and an absent one is an error; `run.py` logs the script's last error line, not only its exit code. Tests: `CollectLogsReadsTheRunCopyTests` runs the real script on a copy beside a decoy install.
+- A bundle of a red pipelined run made before the fix may hold the dev install's log: read that run's own `KSP.log` from the results archive.
 
 ---
 
