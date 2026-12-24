@@ -41,7 +41,7 @@ id = "LP-8-two-loops-beside-a-mun-route"
 #     seconds at 100000x.                      9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "NOT FLOWN YET. On interbody-route-recorded two missions loop (Kerbin to the Mun, Kerbin to Duna) while the supply route to the Mun station runs: it delivers twice, and in the Tracking Station both loops are drawn, one of them over the edge into the Mun's sphere."
+description = "FLOWN ONCE, RED ON THE MAP CHECK (todo LP-8-ICON-JUMP-AFTER-TS-LOAD). On interbody-route-recorded two missions loop (Kerbin to the Mun, Kerbin to Duna) while the supply route to the Mun station runs: it delivers twice, and in the Tracking Station both loops are drawn, one of them over the edge into the Mun's sphere."
 instanceProfile = "stock-minimal"
 tags = ["LP-8", "player-loop", "loop-playback", "logistics", "route-delivery", "inter-body", "zero-drift", "re-aim", "seam-census", "tracking-station", "kerbin", "mun", "duna", "map-render", "pending-flight"]
 
@@ -83,7 +83,11 @@ steps = [
   { cmd = "SaveGame", args = { name = "persistent" }, expect = "OK", budget = 120 },
   { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "trackstation" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+16702703}", maxRate = "5" }, expect = "OK", budget = 300 },
-  # On past the next dock the route to Duna would make if it were still on (IR-16: 111640952).
+  # On past the next dock the route to Duna would make if it were still on (IR-16: 111640952), at the Space
+  # Center: at 100000x the Tracking Station steps 2000 s a frame, as long as the ship's last orbit round
+  # Kerbin (2011 s), and its line goes dark for a frame (first flight, `2026-12-24_0512`).
+  { cmd = "SaveGame", args = { name = "persistent" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "112300000", maxRate = "100000" }, expect = "OK", budget = 540 },
   { cmd = "MissionMark", args = { label = "lp8-past-duna-dock" }, expect = "OK" },
   { cmd = "ListHandles", args = { kind = "routes" }, expect = "OK" },

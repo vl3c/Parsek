@@ -3410,8 +3410,8 @@ inventory = "clear"                  # and empty both containers
   the free slots (RVR-22). See the section below; it is a separate key, composable
   with `inventory`.
 * `situation = "LANDED"` - rewrite a PRELAUNCH vessel's own `sit` to LANDED and
-  nothing else, so `DriveVessel` (which drives only a LANDED or SPLASHED vessel) can
-  drive a rover a rollout left PRELAUNCH. "LANDED" is the only value and PRELAUNCH
+  nothing else, so a rover a rollout left PRELAUNCH counts as landed from the start
+  (`DriveVessel` drives a PRELAUNCH one too since 2026-12-24). "LANDED" is the only value and PRELAUNCH
   with `landed = True` the only accepted source; anything else is refused at staging.
   The note gains `situation=PRELAUNCH->LANDED`. Exclusive with `remove = true`. TSS-1
   uses it on `pad-runway-pair`'s runway rover.

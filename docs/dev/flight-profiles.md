@@ -2032,8 +2032,8 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | LP-4-kerbin-jool-tylo-three-launches | operator | jool-tylo-recorded | seam | Kerbin, Jool, Tylo | warp, time-jump | - | AUTHORED 2026-12-24, NEVER FLOWN. |
 | LP-5-kerbin-jool-bop-three-launches-reload | operator | jool-bop-recorded | seam | Kerbin, Jool, Bop | reload, save, warp, time-jump | - | AUTHORED 2026-12-24, NEVER FLOWN. |
 | LP-6-moho-landing-two-launches | operator | moho2-landing-stock | seam | Kerbin, Moho | warp, time-jump, scene-change | - | AUTHORED 2026-12-24, NEVER FLOWN. |
-| LP-7-mun-landing-v4-three-launches | operator | mun-landing-recorded-v4 | seam | Kerbin, Mun | warp, time-jump, scene-change | - | AUTHORED 2026-12-24, NEVER FLOWN. |
-| LP-8-two-loops-beside-a-mun-route | operator | interbody-route-recorded | seam | Kerbin, Mun, Duna | reload, save, warp, scene-change | - | AUTHORED 2026-12-24, NEVER FLOWN. |
+| LP-7-mun-landing-v4-three-launches | operator | mun-landing-recorded-v4 | seam | Kerbin, Mun | warp, time-jump, scene-change | - | AUTHORED 2026-12-24, FLOWN ONCE, RE-FLIGH... |
+| LP-8-two-loops-beside-a-mun-route | operator | interbody-route-recorded | seam | Kerbin, Mun, Duna | reload, save, warp, scene-change | - | AUTHORED 2026-12-24, FLOWN ONCE, RE-FLIGH... |
 | LP-9-kerbin-duna-ike-three-launches | operator | duna-ike-recorded | seam | Kerbin, Duna, Ike | reload, save, warp, time-jump, scene-change | - | AUTHORED 2026-12-24, NEVER FLOWN. |
 
 ### LS (3)

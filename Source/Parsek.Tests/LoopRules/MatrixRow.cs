@@ -170,7 +170,7 @@ namespace Parsek.Tests.LoopRules
     internal static class Owner
     {
         // Steps of docs/dev/plans/plan-one-launch-planner.md; 5.x is line x of its section 4.3.
-        internal const string S2 = "step 2", S3 = "step 3", S5Waits = "step 5.1", S5Real = "step 5.2", S5Moon = "step 5.3", S5Laps = "step 5.4",
+        internal const string S2 = "step 2", S5Waits = "step 5.1", S5Real = "step 5.2", S5Moon = "step 5.3", S5Laps = "step 5.4",
             S5FromMoon = "step 5.5", S5Stay = "step 5.6", S5Ground = "step 5.7", S5MoonToMoon = "step 5.9", S5Landing = "step 5.12", S6 = "step 6", S7 = "step 7";
 
         // Entries of docs/dev/todo-and-known-bugs.md.
