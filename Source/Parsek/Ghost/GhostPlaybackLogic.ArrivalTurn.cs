@@ -197,15 +197,6 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The extra arrival wait for a turn of <paramref name="turnDegrees"/>:
-        /// <c>psi / 360 * T_rot</c> seconds (signed). 0 for a zero turn or a degenerate period. Pure.
-        /// </summary>
-        internal static double ComputeArrivalTurnHoldSeconds(double turnDegrees, double rotationPeriod)
-        {
-            return Parsek.Reaim.LandingTurnHold.TurnSeconds(turnDegrees, rotationPeriod);
-        }
-
-        /// <summary>
         /// The per-window arrival hold with the window's arrival turn:
         /// <c>W'_N = (W_N + S_N) mod T_rot</c>, <c>S_N = psi_N / 360 * T_rot</c>, in [0, T_rot).
         /// Returns <paramref name="perLoopHold"/> bit-equal when there is no source, the source

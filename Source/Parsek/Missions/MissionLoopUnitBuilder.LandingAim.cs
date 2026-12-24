@@ -19,6 +19,16 @@ namespace Parsek
                 TargetDaySeconds = hold.AlignPeriodSeconds,
             };
 
+        // Whether a hold at the target fits the cadence: room for the longest wait, or, where every launch
+        // turns its way in to the ground and none waits, for the flight alone. Every room question about a
+        // landing's hold goes through here, so a cadence that kept no room is never asked for it.
+        private static bool LandingFits(
+            double compressedSpanSeconds, double alignPeriodSeconds, double launchHoldPeriodSeconds,
+            double cadenceSeconds, bool roomToWaitAtTarget)
+            => WholeAlignPeriodFits(
+                compressedSpanSeconds, roomToWaitAtTarget ? alignPeriodSeconds : LandingTurnHold.HoldSnapSeconds,
+                launchHoldPeriodSeconds, cadenceSeconds);
+
         // The clock's answer for a landing turn: the turn the window was drawn with. Where every launch turns
         // its way in nothing has room to wait, so a window whose build failed still answers the turn that
         // needs no wait: its ghost shows a step where the way down starts, and lands on its spot.

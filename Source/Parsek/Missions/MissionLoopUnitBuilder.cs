@@ -2617,7 +2617,7 @@ namespace Parsek
                             loiterCuts, launchSideCuts, transitedBodyRotationMode, phaseAnchorUT, spanStartUT,
                             spanEndUT, bodyInfo, effectiveCadence, span,
                             launchHoldEngaged ? launchHoldRotationPeriod : double.NaN,
-                            descDirectPath, descentDecision.Engage,
+                            descDirectPath, descentDecision.Engage, roomToWaitAtTarget,
                             out ArrivalHoldPlanner.ArrivalHoldResult wholeHold,
                             out IReadOnlyList<GhostPlaybackLogic.LoopCut> wholeCuts))
                     {
@@ -2630,7 +2630,7 @@ namespace Parsek
                             mission.Name, destTrim, committed, memberIndices, memberWindowByIndex, extraction, plan,
                             loiterRuns, launchSideCuts, phaseAnchorUT, spanStartUT, span, transitedBodyRotationMode,
                             bodyInfo, effectiveCadence, launchHoldEngaged ? launchHoldRotationPeriod : double.NaN,
-                            parkingTriggerTimesArrival);
+                            parkingTriggerTimesArrival, roomToWaitAtTarget);
                         retimedForUT = destTrim.ServedUT;
                         // Reassigning loiterCuts here is consistent with the cutBeforeDeparture
                         // phase-anchor shift already computed from the full `cuts`: every cut that
@@ -4069,8 +4069,8 @@ namespace Parsek
         /// applies only to the shapes <see cref="ClassifyWholeLoiterHoldShape"/> names, and only
         /// when its hold has room for a whole align period (<see cref="WholeAlignPeriodFits"/>):
         /// a hold the clock would clamp lands off the recorded spot, so a unit with no room keeps
-        /// today's answer and cuts (asked only when <paramref name="roomToWaitAtTarget"/>: a landing
-        /// that turns its way in to the ground on every launch never waits). Every other unit returns <paramref name="hold"/> and
+        /// today's answer and cuts (without <paramref name="roomToWaitAtTarget"/> the flight alone has
+        /// to fit, <see cref="LandingFits"/>). Every other unit returns <paramref name="hold"/> and
         /// <paramref name="loiterCuts"/> unchanged. One Info line when the retry engages or is
         /// refused for room. Pure apart from the log.
         /// </summary>
@@ -4123,8 +4123,8 @@ namespace Parsek
                         "(today's cuts kept, no arrival hold)");
                 return hold;
             }
-            if (roomToWaitAtTarget && !WholeAlignPeriodFits(compressedWhole, retry.AlignPeriodSeconds,
-                    launchHoldPeriodSeconds, effectiveCadence))
+            if (!LandingFits(compressedWhole, retry.AlignPeriodSeconds,
+                    launchHoldPeriodSeconds, effectiveCadence, roomToWaitAtTarget))
             {
                 if (!SuppressLogging)
                     ParsekLog.Info("Reaim",
