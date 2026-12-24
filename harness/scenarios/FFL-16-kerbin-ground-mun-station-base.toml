@@ -3,7 +3,7 @@ id = "FFL-16-kerbin-ground-mun-station-base"
 # =====================================================================================
 # A LOOPED FLIGHT FROM THE PAD TO A STATION ROUND THE MUN AND THEN TO A BASE ON ITS GROUND: TIMED TO THE STATION, AND THE
 # MUN IS THERE ON FOUR LAUNCHES RUNNING.
-# AUTHORED 2026-12-24, never flown.
+# AUTHORED 2026-12-24, LIVE-PROVEN the same day: `2026-12-24_2227` PASS on its first flight (747bb0dbe2, 145 s).
 #
 # RULES (docs/dev/route-and-loop-rules.md): the flight leaves when the ground of Kerbin, the Mun and the station line up,
 # with a wait of part of a lap or a few laps in its low orbit; a base on the ground turns with its moon and needs no
@@ -35,13 +35,13 @@ id = "FFL-16-kerbin-ground-mun-station-base"
 #   2 waits: explicit-UT.                      3 dwells: 12 s at 1x a stop: a crossing is read on the
 #     frame it is drawn and counted every 5 s, between two stops under 600 s apart.
 #   4/5 not applicable.                        6 fail fast: retry "none", deterministic.
-#   7 windows: exact recording count.          8 tier: operator; expected wall about 250 s.
+#   7 windows: exact recording count.          8 tier: operator; measured wall 145 s.
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
 description = "A made-up flight (preset forged-kerbin-ground-mun-station-base) from the pad to a station round the Mun and then a base on its ground, looped for four launches running: the loop is timed to the station, the dock at the base leaves that timing alone, and the Mun's edge has no step on any launch."
 instanceProfile = "stock-minimal"
-tags = ["FFL-16", "forged-flight", "player-loop", "loop-playback", "ground-launch", "surface-base", "station", "low-orbit", "docking", "seam-census", "kerbin", "mun", "map-render", "pending-flight"]
+tags = ["FFL-16", "forged-flight", "player-loop", "loop-playback", "ground-launch", "surface-base", "station", "low-orbit", "docking", "seam-census", "kerbin", "mun", "map-render", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/pad-runway-pair"
@@ -127,7 +127,7 @@ forbidden = [
 ]
 
 [expectations.rewind]
-# Reported, not gated, until the first flight.
+# Reported, not gated.
 rewindPoints  = { max = 0 }
 supersedeRows = { max = 0 }
 tombstones    = { max = 0 }
