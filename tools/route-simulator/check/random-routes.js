@@ -38,7 +38,9 @@ let bad = 0,
 // flight: the innermost one exactly, the next one as near as half a lap of it lets it
 const stand = (m, t) => TAU * t * (1 / O[m].T - 1 / O[O[m].par].T),
   // T: the lap of a station that decides the moment before the moons do, in a loop
-  moonsOff = (C, t, t0, T = 0) => C.some(({ m }, i) => Math.abs(near(stand(m, t) - stand(m, t0), TAU)) > 2e-3 + Math.abs(stand(m, 0.5 * (i ? C[i - 1].T : T))));
+  // (half a lap of each one inside it, together)
+  moonsOff = (C, t, t0, T = 0) =>
+    C.some(({ m }, i) => Math.abs(near(stand(m, t) - stand(m, t0), TAU)) > 2e-3 + Math.abs(stand(m, 0.5 * C.slice(0, i).reduce((a, q) => a + q.T, T))));
 const lap = (l, s) => (loops() || !on(l, s == l.X ? "dep" : "arr") ? (clock(l, s)[0] || { T: 0 }).T : 0);
 // The windows of a route, worked out from the laps of the bodies alone: how often the two that a trip joins stand the same way to each other, and
 // how often a moon at one of its ends comes by; [] for a trip that has none

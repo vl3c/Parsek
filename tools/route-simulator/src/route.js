@@ -335,7 +335,13 @@ function ownTrip(l, due, D, A, any) {
     };
   if (!C.length) {
     const G = X.g && D ? a + part(facing(l, X, a) - place(l, X, a)) / (TAU / (4 * X.o.quarter) - TAU / m.T) : a;
-    return out(G, G + c.tau, 0);
+    const r = out(G, G + c.tau, 0);
+    if (!A || !Y.g || clockless(l, Y)) return r;
+    // It may leave at any time and circles until its landing place comes round. A start from which no circling is left may land sooner.
+    const d = Y.o.w - TAU / m.T,
+      wait = d > 0 ? until(place(l, Y, G + c.tau) - facing(l, Y, G + c.tau), d) + 1 : 0,
+      q = wait && out(G + wait, G + wait + c.tau, 0);
+    return q && q.dock < r.dock - 1 ? q : r;
   }
   const { p, T } = outer(C),
     aims = !rec && X.o.no ? ((l.aims = l.aims || {})[[D, A]] = l.aims[[D, A]] || new Map()) : new Map(), // the same for every ship
