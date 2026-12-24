@@ -69,6 +69,8 @@ namespace Parsek
         internal StandingGame Game;
         /// <summary>Dated marks on the whole save (<c>SAVE_MARK</c> in <c>DISCLOSURE</c>).</summary>
         internal readonly List<StandingMark> SaveMarks = new List<StandingMark>();
+        /// <summary>The milestones that the player's debug menu completed (<c>DEBUG_COMPLETION</c> in <c>DISCLOSURE</c>).</summary>
+        internal readonly List<StandingDebugCompletion> DebugCompletions = new List<StandingDebugCompletion>();
         /// <summary>
         /// The highest standing of each rival that was in effect on the writer's PC before this one was written, by
         /// player id. What a player had seen decides what he can still be first at (design 7.11).

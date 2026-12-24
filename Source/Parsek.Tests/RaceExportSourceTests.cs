@@ -1640,6 +1640,44 @@ namespace Parsek.Tests
             Assert.NotEqual(flown, source.ChangeToken());
         }
 
+        /// <summary>The kept marks and the ledger's: money that a rewind brings back later brings its mark back with it.</summary>
+        [Fact]
+        public void TheMarksOfTheSave_AreTheKeptOnes_AndTheFirstCheatOfEachCurrency()
+        {
+            RaceExportSource source = Source();
+            AddTree("t1", Rec("a"));
+            Action<GameActionType, double, string> row = (type, ut, reason) =>
+                Ledger.AddAction(new GameAction { Type = type, UT = ut, IncomeReason = reason });
+            try
+            {
+                FactCapture.ArmForLoadedSave(true, "race");
+                ulong before = source.ChangeToken();
+                FactCapture.NoteSaveMark(FactCapture.DebugProgression, "max-tech", 40);
+                Assert.NotEqual(before, source.ChangeToken());
+                ulong marked = source.ChangeToken();
+                Assert.True(FactCapture.NoteDebugCompletion("Mun/Orbit", 40));
+                Assert.NotEqual(marked, source.ChangeToken());
+                row(GameActionType.FundsEarning, 60, LiveOnlyIncome.CheatReason);
+                row(GameActionType.FundsSpending, 50.5, LiveOnlyIncome.CheatReason);
+                row(GameActionType.ScienceLabEarning, 45, LiveOnlyIncome.CheatReason);
+                row(GameActionType.ContractComplete, 41, LiveOnlyIncome.CheatReason);
+                row(GameActionType.KerbalHire, 1, LiveOnlyIncome.CheatReason);
+                row(GameActionType.ReputationEarning, 2, "Mission");
+                row(GameActionType.ReputationEarning, 3, null);
+                EffectiveState.ResetCachesForTesting();
+                PublicState state = source.Snapshot(null).Shared;
+                Assert.Equal(new[] { "max-tech@40", "contract@41", "science@45", "funds@50.5" },
+                    state.SaveMarks.Select(m => m.Detail + "@" + m.UT.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+                Assert.All(state.SaveMarks, m => Assert.Equal(FactCapture.DebugProgression, m.MarkKind));
+                Assert.Equal(new[] { new StandingDebugCompletion { MilestoneId = "Mun/Orbit", UT = 40 } }, state.DebugCompletions);
+            }
+            finally
+            {
+                FactCapture.ArmForLoadedSave(false, "test");
+                FactCapture.ResetForTesting();
+            }
+        }
+
         /// <summary>Asked beside the token, which must not move when a look at an older save is saved.</summary>
         [Fact]
         public void AFlightWhoseFilesAreNotSaved_IsSaidAnew_AndMovesNoToken()

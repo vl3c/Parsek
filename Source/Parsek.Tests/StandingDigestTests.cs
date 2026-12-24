@@ -138,7 +138,7 @@ namespace Parsek.Tests
         {
             Func<Type, string> fields = type => string.Join(" ", type
                 .GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic).Select(f => f.Name));
-            Assert.Equal("Recordings Trees NotReadyTrees Milestones Leftovers Flags FrontierUT", fields(typeof(PublicState)));
+            Assert.Equal("Recordings Trees NotReadyTrees Milestones Leftovers Flags SaveMarks DebugCompletions FrontierUT", fields(typeof(PublicState)));
             Assert.Equal("Id TreeId StartUT EndUT VesselName ParentAnchored PrecHash PrecName GhostHash GhostFromVessel GhostName Format Generation Tools Uncounted", fields(typeof(PublicRecording)));
             Assert.Equal("MilestoneId UT RecordingId NeverShown", fields(typeof(PublicMilestone)));
             Assert.Equal("Id Name Bytes Name64 Proof", fields(typeof(PublicTree)));

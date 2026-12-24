@@ -30,8 +30,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile modded-planets | 1 |
 | autopilot (mission) lanes | 198 |
 | seam-only lanes | 821 |
-| LIVE-PROVEN date in status row | 898 |
-| no LIVE-PROVEN date | 121 |
+| LIVE-PROVEN date in status row | 899 |
+| no LIVE-PROVEN date | 120 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -161,7 +161,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | RC | 3 | - | 2 | 1 | - | - | 3 |
 | RCA | 2 | - | - | 2 | - | 2 | 2 |
 | RCB | 1 | - | - | 1 | - | 1 | 1 |
-| RCI | 9 | - | - | 9 | - | - | 5 |
+| RCI | 9 | - | - | 9 | - | - | 6 |
 | RCN | 1 | - | 1 | - | - | - | 1 |
 | RCS | 1 | - | 1 | - | - | - | 1 |
 | RDK | 7 | - | - | 7 | - | 4 | 7 |
@@ -495,8 +495,8 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 
 | body | lanes | autopilot | live-proven | families |
 |---|---|---|---|---|
-| Kerbin | 710 | 164 | 636 | PP 38, V 32, B 31, QL 30, FW 29, RF 29, RW 29, EVA 23 +144 |
-| Mun | 115 | 17 | 101 | RW 24, V 9, FW 8, RCI 8, B 6, MRW 6, RSQ 6, CS 5, SOI 5 +28 |
+| Kerbin | 710 | 164 | 637 | PP 38, V 32, B 31, QL 30, FW 29, RF 29, RW 29, EVA 23 +144 |
+| Mun | 115 | 17 | 102 | RW 24, V 9, FW 8, RCI 8, B 6, MRW 6, RSQ 6, CS 5, SOI 5 +28 |
 | Minmus | 22 | 8 | 18 | V 9, B 8, MRW 2, AP 1, GA 1, TP 1 |
 | Moho | 3 | 1 | 2 | V 2, B 1 |
 | Eve | 12 | 4 | 6 | V 7, B 4, FAR 1 |
@@ -1133,7 +1133,7 @@ Categories named by `RunTests` steps (`(all)`: a step with no category). 294 lan
 | gating table | lanes |
 |---|---|
 | recordings.structure | 217 |
-| rewind | 176 |
+| rewind | 177 |
 | routes | 36 |
 | careerCompare | 29 |
 | race | 19 |
@@ -2427,7 +2427,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | RCI-1-earlier-milestone | operator | cs-career-mun4 | seam | Kerbin, Mun | rewind-to-launch, save, warp, scene-change | LedgerGroundTruth | LIVE-PROVEN 2026-12-24 |
 | RCI-2-save-reload | operator | cs-career-mun4 | seam | Kerbin, Mun | rewind-to-launch, reload, save, warp +1 | LedgerGroundTruth | LIVE-PROVEN 2026-12-24 |
 | RCI-3-refly-discard | operator | cs-career-mun4 | seam | Kerbin, Mun | rewind-to-launch, re-fly, revert, save +2 | LedgerGroundTruth | FLOWN 2026-12-24_0220 PARSEK-FAIL, A REAL... |
-| RCI-4-refly-merge | operator | cs-career-mun4 | seam | Kerbin, Mun | rewind-to-launch, re-fly, revert, reload +3 | LedgerGroundTruth | FLOWN 2026-12-24_0217 PARSEK-FAIL, A REAL... |
+| RCI-4-refly-merge | operator | cs-career-mun4 | seam | Kerbin, Mun | rewind-to-launch, re-fly, revert, reload +3 | LedgerGroundTruth | LIVE-PROVEN 2026-12-24 |
 | RCI-5-refly-debris-recovery | operator | cs-career-mun4 | seam | Kerbin, Mun | rewind-to-launch, re-fly, save, warp +1 | LedgerGroundTruth | AUTHORED 2026-12-24, NEVER FLOWN |
 | RCI-6-refly-recover-pressed | operator | cs-career-mun4 | seam | Kerbin, Mun | rewind-to-launch, re-fly, save, warp +1 | LedgerGroundTruth | AUTHORED 2026-12-24, NEVER FLOWN |
 | RCI-7-warp-across-future | operator | cs-career-mun4 | seam | Kerbin, Mun | rewind-to-launch, save, warp, scene-change | LedgerGroundTruth | LIVE-PROVEN 2026-12-24 |

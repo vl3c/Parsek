@@ -380,10 +380,28 @@ namespace Parsek.Tests
                 Assert.Equal("tree,parts", ParsekRaceBoot.ContentDiffers());
 
                 // A scene later the session is kept, and the physics settings are asked for again.
+                double atRace = world.Physics["KerbalCrewMass"][0];
                 world.Physics["KerbalCrewMass"][0] = 2;
                 AfterLoad(race);
                 Assert.Equal("tree physics rtg", Differs());
                 Assert.Equal("tree,physics,parts", ParsekRaceBoot.ContentDiffers());
+
+                // Within a scene a flight asks. The whole is read at the first look and when a setting moved.
+                var settings = new double[] { 1, 2 };
+                ParsekRaceBoot.ReadSettingsForTesting = () => settings;
+                world.Physics["KerbalCrewMass"][0] = atRace;
+                FactCapture.InstallContentLook(null);
+                FactCapture.LookAtContentAgain();
+                Assert.Equal("tree physics rtg", Differs());
+                FactCapture.InstallContentLook(ParsekRaceBoot.LookAtContentAgain);
+                FactCapture.LookAtContentAgain();
+                Assert.Equal("tree rtg", Differs());
+                world.Physics["KerbalCrewMass"][0] = 2;
+                FactCapture.LookAtContentAgain();
+                Assert.Equal("tree rtg", Differs());
+                settings = new double[] { 1, 3 };
+                FactCapture.LookAtContentAgain();
+                Assert.Equal("tree physics rtg", Differs());
 
                 ParsekScenario.ResetSaveScopedSessionState("save-file");
                 Assert.Equal("", Differs());
@@ -396,6 +414,8 @@ namespace Parsek.Tests
                 ParsekSettings.CurrentOverrideForTesting = null;
                 HighLogic.fetch = null;
                 ContentProbe.ResetForTesting();
+                FactCapture.InstallContentLook(null);
+                ParsekRaceBoot.ReadSettingsForTesting = null;
                 RaceContentTables.ExtraForTesting = null;
             }
         }
@@ -477,6 +497,43 @@ namespace Parsek.Tests
             AfterLoad(Facts(race: true));
             Assert.Equal(Research + "/start@12.5", Marks());
             Assert.Equal("start@12.5", MarksIn(scenario));
+        }
+
+        /// <summary>Through the race scenario node and back, whichever half forgets it first.</summary>
+        [Fact]
+        public void WhatADebugButtonCompleted_IsSaved_AndKnownAfterTheLoad()
+        {
+            var scenario = new ParsekRaceScenario();
+            scenario.OnAwake();
+            scenario.OnLoad(RaceLinkCodecTests.BuildLinkNode());
+            AfterLoad(Facts(race: true));
+            Assert.True(FactCapture.NoteDebugCompletion("Mun/Orbit", 0.1 + 0.2));
+            Assert.False(FactCapture.NoteDebugCompletion("Mun/Orbit", 0.1 + 0.2));
+            Assert.False(FactCapture.NoteDebugCompletion("", 5));
+            Assert.False(FactCapture.NoteDebugCompletion("Mun/Orbit", double.NaN));
+            var saved = new ConfigNode("SCENARIO");
+            scenario.OnSave(saved);
+
+            ParsekScenario.ResetSaveScopedSessionState("save-file");
+            Assert.Empty(FactCapture.DebugCompletions());
+            Assert.False(FactCapture.NoteDebugCompletion("Mun/Flyby", 5));
+            var loaded = new ParsekRaceScenario();
+            loaded.OnAwake();
+            loaded.OnLoad(saved);
+            AfterLoad(Facts(race: true));
+            DebugCompletion kept = Assert.Single(FactCapture.DebugCompletions());
+            Assert.Equal("Mun/Orbit", kept.MilestoneId);
+            Assert.Equal(0.1 + 0.2, kept.UT);
+        }
+
+        [Fact]
+        public void TheListOfDebugCompletions_HasAnEnd()
+        {
+            FactCapture.ArmForLoadedSave(true, "race");
+            for (int i = 0; i < FactCapture.MaxDebugCompletions; i++)
+                Assert.True(FactCapture.NoteDebugCompletion("Mun/Orbit", i));
+            Assert.False(FactCapture.NoteDebugCompletion("Mun/Orbit", -1));
+            Assert.Equal(FactCapture.MaxDebugCompletions, FactCapture.DebugCompletions().Count);
         }
 
         [Fact]

@@ -182,7 +182,8 @@ namespace Parsek
                     notReady.Add(new PublicTreeNotReady { TreeId = waiting.Id, Reason = ReasonNotMerged, CanPass = true });
             }
             return new PublicStateResult { Shared = new PublicState(recordings, trees, notReady, Milestones(),
-                Leftovers(recordings), Flags(reading.Visible, recordings, awaitingMerge.Count > 0)) };
+                Leftovers(recordings), Flags(reading.Visible, recordings, awaitingMerge.Count > 0),
+                SaveMarks(EffectiveState.ComputeELS()), DebugCompletions()) };
         }
 
         public bool HasPendingFlight()
@@ -225,7 +226,8 @@ namespace Parsek
                 tokenActions = actions;
                 token = EffectiveState.ContentToken(flights, actions);
             }
-            return token;
+            // No flight and no row says that a debug button was pressed. Nothing takes one back while a save is played.
+            return unchecked(token + (ulong)KeptFacts * 1099511628211);
         }
 
         public Func<bool> Derive(PublicState state, Func<PublicFile, string> keep)

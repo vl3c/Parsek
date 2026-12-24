@@ -79,7 +79,8 @@ namespace Parsek
             }
 
             Standing next = Compose(state, inputs.Look, inputs.Game);
-            next.SaveMarks.AddRange(inputs.SaveMarks);
+            next.SaveMarks.AddRange(state.SaveMarks);
+            next.DebugCompletions.AddRange(state.DebugCompletions);
             AddCarried(next, carried, latest);
             next.Milestones.AddRange(milestones.Rows);
             next.Seq = seq;
@@ -278,7 +279,7 @@ namespace Parsek
             bool other = latest != null && (!SameLook(latest.Look, inputs.Look)
                 || TextOf(latest.Game.Mods) != TextOf(inputs.Game.Mods) || TextOf(latest.Game.Difficulty) != TextOf(inputs.Game.Difficulty)
                 || latest.Game.TestTooling != inputs.Game.TestTooling || latest.Game.ContentDiffers != inputs.Game.ContentDiffers
-                || !latest.SaveMarks.SequenceEqual(inputs.SaveMarks));
+                || !latest.SaveMarks.SequenceEqual(state.SaveMarks) || !latest.DebugCompletions.SequenceEqual(state.DebugCompletions));
             foreach (PublicRecording rec in state.Recordings)
             {
                 StandingRecording was;
