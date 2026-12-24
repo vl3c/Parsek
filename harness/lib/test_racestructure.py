@@ -82,6 +82,8 @@ class CleanFolderTests(_Base):
             "campaign-rival": [(0, 0, 0, 0, 0, 0, 0, 0), (2, 3, 3, 3, 2, 0, 0, 0)],
             "campaign-start": [(0, 0, 0, 0, 0, 0, 0, 0), (2, 0, 0, 0, 0, 0, 0, 0)],
             "enddate-between": [(0, 1, 1, 1, 0, 0, 0, 0), (1, 2, 2, 2, 1, 0, 0, 0)],
+            # Flown in a game (RCA-1): Ana shared three times, Bob has joined.
+            "flown-orbit": [(0, 3, 3, 3, 2, 0, 0, 0), (2, 0, 0, 0, 0, 0, 0, 0)],
             "holder-gen1": [(0, 1, 1, 1, 0, 0, 0, 0), (1, 1, 1, 1, 0, 0, 0, 0)],
             "holder-gen2": [(0, 1, 1, 1, 0, 0, 0, 0), (1, 2, 2, 2, 1, 0, 0, 0)],
             "noretakes-seen-first": [(0, 1, 1, 1, 0, 0, 0, 0), (1, 2, 2, 2, 1, 0, 0, 0)],

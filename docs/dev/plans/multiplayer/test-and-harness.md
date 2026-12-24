@@ -1198,6 +1198,11 @@ the B2 shape (B2 has 1 PASS in 11 index rows and needs a pad craft a created rac
   `harness/fixtures/race/flown-<name>/`. In a test game its flights score, so the fixture
   serves import, ghosts and the board. When T-53 has landed, its RCA-1 is this flight and
   this lane is a spec on the same generator output.
+- **Built (2026-12-24):** the folder is RCA-1's (`flown-orbit`, run `2026-12-24_0054`), so no flight of
+  its own was needed, and the lane is the other half: a third player joins that race and has Ana's
+  ship in his own game from its climb to its recovery, seam-only. The structure facets
+  are declared and report-only. `Race12LaneLogTests` holds the lane's patterns to the game's own join,
+  import and flight data. Green on its first flight, `2026-12-24_0232` (200 s).
 - **Proof:** the lane; T-59's cells.
 - **Registers:** catalog, fixtures README, status.
 - **Size:** S. **Depends on:** R1-10, T-21, R3E-16, T-59. **PC:** yes.
@@ -2304,7 +2309,7 @@ that to run `LedgerGroundTruth` beside a race category; per-site values still co
 | RACE-7-holder-change-folder-update | T-32 | operator | yes | 90 s | Holder change and its message |
 | RACE-8-export-self-heal-offline | T-25 | operator | yes | 70 s | Offline export, seq continuity, self-heal |
 | RACE-9 / 10 / 11 batch hosts | T-29, T-35, T-36 | operator | yes | 3 x 90 s | The race in-game categories |
-| RACE-12-flown-rival-campaign | T-33 | operator | no (kRPC) | 400 s | A flown rival folder fixture |
+| RACE-12-flown-rival-campaign | T-33 | operator | no (launch) | 200 s | A flown rival folder (RCA-1's) in another player's game: staging, orbit, reentry, recovery |
 | RACE-13-paired-copies | T-34 | operator (two slots) | yes | unestimated | Two live writers on one folder |
 | RACE-14-scoring-marks | T-40 | operator | yes | unestimated | Every board mark and the header marks |
 | RACE-15-content-check-launch-warning | T-41 | operator (stock-tree) | no (launch) | about 60 s | The launch warning |

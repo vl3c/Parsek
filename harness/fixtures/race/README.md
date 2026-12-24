@@ -10,6 +10,7 @@ shared folder").
 | `campaign-rival` | `campaign-start` with three flights of Bob: a station in orbit, a lander on the Mun with a flag, and a hop on day 9 that is in the air while the integration lanes `RCI-1` to `RCI-8` fly | `RaceFixtureFolders.CampaignRival` |
 | `campaign-start` | The race campaign before anybody flew: Ana and Bob have joined; `RCA-1-first-orbit` starts here | `RaceFixtureFolders.CampaignStart` |
 | `enddate-between` | `holder-gen2`, with the end of the race between Bela's two standings | `RaceFixtureFolders.EndDateBetween` |
+| `flown-orbit` | The race campaign after its first turn: Ana has flown to orbit and landed, two missions of seven flights, and holds the first flight to space and the first orbit; Bob has joined and shared nothing | KSP, in the lane `RCA-1-first-orbit` (run `2026-12-24_0054`), by `harness/tools/harvest_bdock_station.py --race-folder` |
 | `holder-gen1` | Ada holds the first Kerbin orbit; Bela has reached space | `RaceFixtureFolders.Holder(false)` |
 | `holder-gen2` | The same race later: Bela has shared an earlier orbit | `RaceFixtureFolders.Holder(true)` |
 | `noretakes-seen-first` | `holder-gen2` with "No retakes": Bela's game had Ada's orbit when Bela shared the earlier one | `RaceFixtureFolders.NoRetakesSeenFirst` |
@@ -25,6 +26,8 @@ shared folder").
   and the look 1.
 - Every race is a test game. Its content facts are the ones of the test library, not those of an
   install.
+- `flown-orbit` is not built: it is what a game wrote in a flight, and stays as it was harvested. The
+  tests hold only its recordings to the hashes of `TrajectoryCodecIdentity/manifest.tsv`.
 - Never edit a file here by hand. The builders are in
   `Source/Parsek.Tests/Generators/RaceFixtureFolders.cs`, and
   `RaceFolderBuilderTests.ACommittedFolder_IsWhatTheWritersMakeToday` reds when a file is not what
