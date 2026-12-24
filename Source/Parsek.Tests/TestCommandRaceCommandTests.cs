@@ -102,6 +102,17 @@ namespace Parsek.Tests
             Assert.Equal(done, TestCommandRaceCommand.IsSyncDone(before, now, seconds, works));
         }
 
+        /// <summary>The poll that was asked for has begun, and nothing is at work any more. Offline it ends too.</summary>
+        [Theory]
+        [InlineData(true, 9, false, false)]
+        [InlineData(false, 9, true, false)]
+        [InlineData(false, 1.4, false, false)]
+        [InlineData(false, 1.5, false, true)]
+        public void SyncNow_IsDoneWhenItsPollIsOver(bool waits, double seconds, bool works, bool done)
+        {
+            Assert.Equal(done, TestCommandRaceCommand.IsRequestedSyncDone(waits, seconds, works));
+        }
+
         [Fact]
         public void Sync_SaysWhereEveryPlayerStands()
         {
@@ -117,6 +128,8 @@ namespace Parsek.Tests
                     })));
             Assert.EndsWith(" ownSeq=0 ownFlights=0 rivals=0", TestCommandRaceCommand.FormatLine(
                 TestCommandRaceCommand.BuildSyncPayload("t", null, new List<RivalStandingVerdict>())));
+            Assert.StartsWith("racecommand sync: lastSync=none ", TestCommandRaceCommand.FormatLine(
+                TestCommandRaceCommand.BuildSyncPayload(null, null, new List<RivalStandingVerdict>())));
         }
 
         private const string Marked = "racecommand status: mark=true active=true reason=race raceId=" + RaceId

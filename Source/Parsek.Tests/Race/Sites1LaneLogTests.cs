@@ -105,11 +105,12 @@ namespace Parsek.Tests.Race
             MatchCollection places = Regex.Matches(text, line);
             Assert.True(places.Count > 0, defect + ": nothing to change");
             // Once is enough, wherever it happens.
+            // The forbidden patterns first: a required one that asks for twelve readings is slow to say no.
             foreach (Match m in places)
             {
                 string changed = text.Substring(0, m.Index) + Regex.Replace(m.Value, line, instead)
                     + text.Substring(m.Index + m.Length);
-                Assert.True(required.Any(p => !Regex.IsMatch(changed, p)) || forbidden.Any(p => Regex.IsMatch(changed, p)),
+                Assert.True(forbidden.Any(p => Regex.IsMatch(changed, p)) || required.Any(p => !Regex.IsMatch(changed, p)),
                     defect + " passes the lane at " + m.Index);
             }
         }
