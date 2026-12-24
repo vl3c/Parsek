@@ -164,8 +164,8 @@ forbidden = [
   "listhandles rivalGhost [^\\n]*(?:vessel=true|colliders=[1-9]|commNet=true)",
   "listhandles kind=rivals [^\\n]*lane=stopped",
   "\\[RivalLane\\] (?:open threw|map vessel not built)",
-  # Nothing of hers is refused, damaged or taken back.
-  "\\[RaceSync\\] rival: player=\\S+ outcome=(?!Applied )",
+  # Nothing of hers is refused, damaged or taken back (KeptPrevious seq=0: her share is not in yet).
+  "\\[RaceSync\\] rival: player=\\S+ outcome=(?!Applied |KeptPrevious seq=0 )",
   "\\[RaceSync\\] rival's standing withdrawn: ",
 ]
 

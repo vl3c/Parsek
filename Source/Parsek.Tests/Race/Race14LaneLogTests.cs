@@ -93,6 +93,16 @@ namespace Parsek.Tests.Race
                 new[] { "RaceSync", Posted + "The race is over: Ada wins", "race14-window" });
         }
 
+        /// <summary>On a busy PC the first pass ends before Cora's share is in, and says so.</summary>
+        [Fact]
+        public void ARivalWhoseShareIsNotInYet_IsNoDefect()
+        {
+            const string first = "[Parsek][INFO][RaceSync] rival's history is incomplete: player=" + Cora;
+            Assert.Contains(first, Played);
+            string line = "[Parsek][INFO][RaceSync] " + string.Format(Outcome, Cora, RivalStandingOutcome.KeptPrevious, 0, 0) + "\n";
+            Assert.Empty(Reds(Played.Replace(first, line + first)));
+        }
+
         /// <summary>The words of the lines that are typed here, in the source of what writes them.</summary>
         [Theory]
         [InlineData("RaceSyncDriver.cs", Posted)]
