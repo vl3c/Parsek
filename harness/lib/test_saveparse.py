@@ -915,6 +915,9 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         # (the miner without drills, ports facing) 1.5 m ahead of it
         # (harness/tools/build_miner_rover_depot.py, the MINE-5b host). Inherits the node.
         "miner-rover-depot": True,
+        # `miner-rover-depot` with the miner PRELAUNCH and 20 Ore in each of its tanks
+        # (harness/tools/build_miner_rover_pad.py, the MINE-17 host). Inherits the node.
+        "miner-rover-pad": True,
         # `miner-rover-depot` with a second port on the miner's rear, the depot's Ore full,
         # ballast in the miner's fuel tank and an empty Ore Silo 4 m behind it, ports
         # facing (harness/tools/build_miner_rover_relay.py, the MINE-4 host). Inherits the node.

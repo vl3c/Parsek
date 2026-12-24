@@ -896,6 +896,16 @@ uids verbatim (asserted disjoint from the rover's), `lct` / `lastUT` / ORBIT `EP
 (`--check`) and `harness/lib/test_miner_rover_landed.py`. The first fixture with a drill, an
 ISRU, ore storage and Ore capacity (MINING-ISRU-UNTESTED-END-TO-END).
 
+## miner-rover-pad (GAME Mode = SANDBOX, 3 VESSELS, 0 recordings, derived from miner-rover-depot)
+
+`miner-rover-depot` with its miner standing as a launch: `sit = PRELAUNCH`, `launchedFrom =
+LaunchPad`, 20 Ore in each of its two RadialOreTanks. The depot, the probe, every identity and the
+miner's place (about 1.9 km from the pad, where the drills are proven) are the base's. A recording
+started on it has the space center as its origin (launch site Launch Pad), so its route can be
+trimmed to a mining start whose delivery is smaller than the flown one. Host of
+`MINE-17-launched-miner-mining-start-clamp`. Built and drift-gated by
+`harness/tools/build_miner_rover_pad.py` (`--check`) and `harness/lib/test_miner_rover_pad.py`.
+
 ## miner-rover-watched (GAME Mode = SANDBOX, 2 VESSELS, 0 recordings, derived from miner-rover-landed)
 
 `miner-rover-landed` with its index-1 `Observer Probe` swapped for `Miner Watcher`, a crewless
