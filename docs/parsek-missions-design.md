@@ -381,7 +381,7 @@ A cheap `BuildSignature` gates the allocating `Build` so it only runs on input c
 
 ### 7.3a Where the timing rules are written (owner, 2026-12-23)
 
-A loop replays the mission that was flown: launch, landing, docks, orbits, slingshots and air braking stay in order, and Parsek adjusts each part toward the ideal (turns it, trims or adds waits, small corrections). Loops and supply routes follow the same rules except where the rules file says otherwise. The rule of each situation, with what is built and what is only decided, is in `docs/dev/route-and-loop-rules.md`; the steps are in `docs/dev/plans/plan-one-launch-planner.md`. Sections 7.4 and 7.5 describe what the game does today.
+A loop replays the mission that was flown: launch, landing, docks, orbits, slingshots and air braking stay in order, and Parsek adjusts each part toward the ideal (turns it, trims or adds waits, small corrections). Loops and supply routes follow the same rules for ground, moons and planets. At stations they differ (owner, 2026-12-24): a loop docks with the real station while that one is where the recording left it, and else goes on with a ghost of it, without a wait or a stop; a route sends a ghost to real vessels, so that the player can use the cargo, and holds while the real station is not in place ("Ghosts for loops, real ships for routes" in the rules file; the loop half is not built, 7.4 describes the stop that is built). The rule of each situation, with what is built and what is only decided, is in `docs/dev/route-and-loop-rules.md`; the steps are in `docs/dev/plans/plan-one-launch-planner.md`. Sections 7.4 and 7.5 describe what the game does today.
 
 ### 7.4 Phase-locking to a launch window (same-parent periodicity)
 

@@ -110,12 +110,12 @@ for (let q = 0; q < +(process.argv[2] || 0); q++) {
       // two ships that come home together: no launch of its own for the second
       if (i && r.end - A[i - 1].end < 60) err("together", name, i);
       if (i) {
-        // A route has one ship under way, unless its flight takes longer than the time between two windows: then one leaves at every window, or at
+        // A route has one ship under way, unless it goes to another planet and takes longer than the time between two windows: then one leaves at every window, or at
         // every nth with 20 ships under way. Looked at for one trip between two planets: a moon at an
         // end, or a trip before it, makes some ships be there sooner than one that left a window earlier, which is then left out.
         const p = A[i - 1],
           gap = r.L - p.L;
-        if (mode == "route" && r.L < p.end - 1 && !(p.end - p.L > wide && wide)) err("overlap", name, [i, (p.end - p.L) / KY, wide / KY]);
+        if (mode == "route" && r.L < p.end - 1 && !(R.legs.some((l) => l.c && l.c.anc == "Sun") && p.end - p.L > wide && wide)) err("overlap", name, [i, (p.end - p.L) / KY, wide / KY]);
         if (mode == "route" && R.legs.length == 1 && R.P.every((q) => O[q.b].par == "Sun") && wide && p.end - p.L > 1.5 * wide && gap > (R.nth + 2.1) * wide) err("window left out", name, [i, gap / wide, R.nth]);
         // one launch for each rare window, for a loop too
         W.forEach(([w], j) => {
