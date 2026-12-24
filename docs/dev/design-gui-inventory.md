@@ -3,6 +3,14 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2026-12-24, the time between two runs (owner, design rule 4 of
+`docs/dev/route-and-loop-rules.md`, todo ROUTE-TIME-BETWEEN-RUNS): wording only, in texts that were
+there. The summary line of the Route Trim window (3.7c), create and trim form, ends with
+`Runs about every 2y 57d.`, or `Runs about every 1d 20h, at times only after 9d 23h.` when the longest
+gap is over 1.5 times the usual one, or `No launch that meets its station was found yet.` The Every
+hover of a running route on launch windows (both modes) says the same after the window's name. No new
+control, window or column.
+
 SURFACE CHANGE 2026-12-23, looped replays (owner, todo LOOP-REPLAY-OFFERS-WARP-TO-SPAWN): the
 Tracking Station ghost popup's `Warp to Spawn` is greyed on a looped mission's, supply route's or
 looped recording's replay, and its line reads `Recording: looped replay`; Real Spawn Control does not
@@ -1822,7 +1830,7 @@ docking at <stop>`). A create form starts with every leg ticked (a flight that
 qualifies only in part: with that part ticked); a trim form with the route's
 current trim. Under the rows: `Now: ...`
 (trim form), then `After trim: ...` / `Route: ...` (origin -> destination, what it picks up and
-delivers where, one run's time without the docked time it leaves out, and the docked time it keeps inside its real span) or the selection's refusal, then at most one amber warning (a
+delivers where, one run's time without the docked time it leaves out, the docked time it keeps inside its real span, and the time between two runs, `Runs about every 2y 57d.`) or the selection's refusal, then at most one amber warning (a
 delivery the trim drops, said by the cut that drops it; else `The route keeps the recorded wait at <stop> (<time>).`), then a muted hint, the hover strip
 (the other windows' `TooltipEchoBox`, one line, always drawn, empty while nothing is hovered) and
 the buttons. An invalid selection, or (trim form) one equal to the current trim, greys the

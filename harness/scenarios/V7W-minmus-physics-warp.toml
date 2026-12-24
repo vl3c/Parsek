@@ -1,3 +1,12 @@
+# 2026-12-24 RE-TIMED FOR THE AIMED MOON TURN, GREEN 2026-12-24_0717 (`docs/dev/plans/plan-
+# route-catch-up-hop.md` section 10): a loop from Kerbin to Minmus leaves every 21989.28
+# s it has time for, when the pad stands to Minmus as recorded, with the whole flight
+# turned about Kerbin's axis and one burn of at most 32.4 m/s on the way for the tilt.
+# PREDICTED with the real builder: launches 285895.030 / 571755.620 / 857616.210 (were
+# 1077505.699 / 2154976.958 / 3232448.217). Every jump keeps its number of seconds after
+# its own launch and is written `${slp.relaunchUt+N}`. Absolute UTs and the schedule
+# arithmetic further down are the older clock's and are history.
+#
 # V7W-minmus-physics-warp - ghosts replayed under PHYSICS warp (D14 `warp-phys`).
 #
 # WHAT IT PROVES. Every render manifest measured before this lane counted `warpPhys = 0`:
@@ -31,7 +40,7 @@
 schema = 1
 id = "V7W-minmus-physics-warp"
 tier = "nightly"
-description = "Ghosts replayed under PHYSICS warp (D14 warp-phys): the V7M Minmus loop subject, cycle 1, with two `WarpToUT ladder=phys` spans - one across the Kerbin->Minmus SOI seam and one inside watch mode at the park epoch - so the render manifest's dwell histogram counts physics-warp frames (warpBuckets = [warpPhys]) and a seam is traversed while physics-warped."
+description = "RE-TIMED FOR THE AIMED MOON TURN, GREEN 2026-12-24_0717 (see the top of this file); what follows is the older clock's. Ghosts replayed under PHYSICS warp (D14 warp-phys): the V7M Minmus loop subject, cycle 1, with two `WarpToUT ladder=phys` spans - one across the Kerbin->Minmus SOI seam and one inside watch mode at the park epoch - so the render manifest's dwell histogram counts physics-warp frames (warpBuckets = [warpPhys]) and a seam is traversed while physics-warped."
 instanceProfile = "stock-minimal"
 tags = ["V7W", "player-loop", "watch-mode", "loop-playback", "physics-warp", "render-composition", "minmus", "moon"]
 
@@ -52,19 +61,19 @@ steps = [
   { cmd = "SetSetting", args = { name = "mapRenderTracing",   value = "true" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" }, expect = "OK" },
   { cmd = "MissionConfig", args = { tree = "aa435745816e46b381cadb4fdcef7038", loop = "true" }, expect = "OK" },
-  { cmd = "StartLoopPlayback", args = { tree = "aa435745816e46b381cadb4fdcef7038" }, expect = "OK", budget = 300 },
+  { cmd = "StartLoopPlayback", args = { tree = "aa435745816e46b381cadb4fdcef7038" }, label = "slp", expect = "OK", budget = 300 },
   # Cycle-1 approach: the same two forward jumps V7M takes (-177.6 / -57.6 s).
-  { cmd = "TimeJump", args = { ut = "1345035" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "1345155" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${slp.relaunchUt+267530}" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${slp.relaunchUt+267650}" }, expect = "OK", budget = 300 },
   # PHYSICS-WARP SPAN 1: 80 game-seconds across the SOI seam (1,345,212.6) on the
   # physics ladder, ~20-25 real seconds at 4x.
-  { cmd = "WarpToUT", args = { ut = "1345235", ladder = "phys" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+267730}", ladder = "phys" }, expect = "OK", budget = 300 },
   # V7M's post-seam jump and its cycle-1 park epoch.
-  { cmd = "TimeJump", args = { ut = "1345355" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "1354406" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${slp.relaunchUt+267850}" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${slp.relaunchUt+276901}" }, expect = "OK", budget = 300 },
   { cmd = "EnterWatchMode",                                                  expect = "OK" },
   # PHYSICS-WARP SPAN 2: 60 game-seconds with the camera on the watched ghost.
-  { cmd = "WarpToUT", args = { ut = "1354466", ladder = "phys" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+276961}", ladder = "phys" }, expect = "OK", budget = 300 },
   { cmd = "ExportRenderManifest",                                            expect = "OK", budget = 120 },
   { cmd = "FlushAndQuit",                                                    expect = "OK" },
 ]
@@ -81,6 +90,9 @@ count = { min = 9, max = 9 }
 [expectations.logContracts]
 required = [
   "missionconfig applied:",
+  # 2026-12-24 (moon turn): turned to where the moon is, with one burn on the way.
+  "turns to Minmus round Kerbin: \\[every=21989\\.28s [^\\r\\n]*aimed=\\[to ",
+  "launched [0-9.]+s after the recorded flight is aimed again: to the moon [^\\r\\n]*burn=[0-9.]+m/s",
   "startloopplayback initiated:",
   "PhaseLock APPLIED: mission=",
   "enterwatchmode complete: index=",
@@ -88,14 +100,14 @@ required = [
   # the LOW ladder (its `rate=` is the lerp's first frame, so it is not pinned), a
   # sustained 4x progress sample on physics rung 3, and the OK terminal whose maxRate is
   # the physics top rung. Reading `2026-09-25_2154` printed all of them.
-  "warptout start ut=1345235 .*ladder=phys",
-  "warptout rate requested=3 applied=3 rate=\\S+ mode=LOW ceilingIndex=3 clamped=false remaining=\\S+ ut=1345235",
-  "warptout progress ut=1345235 .*rate=4 rateIndex=3",
-  "warptout complete reachedUT=\\S+ ut=1345235 .*maxRate=4 ladder=phys",
-  "warptout start ut=1354466 .*ladder=phys",
-  "warptout rate requested=3 applied=3 rate=\\S+ mode=LOW ceilingIndex=3 clamped=false remaining=\\S+ ut=1354466",
-  "warptout progress ut=1354466 .*rate=4 rateIndex=3",
-  "warptout complete reachedUT=\\S+ ut=1354466 .*maxRate=4 ladder=phys",
+  "warptout start ut=55362[45]\\S* .*ladder=phys",
+  "warptout rate requested=3 applied=3 rate=\\S+ mode=LOW ceilingIndex=3 clamped=false remaining=\\S+ ut=55362[45]\\S*",
+  "warptout progress ut=55362[45]\\S* .*rate=4 rateIndex=3",
+  "warptout complete reachedUT=\\S+ ut=55362[45]\\S* .*maxRate=4 ladder=phys",
+  "warptout start ut=56285[56]\\S* .*ladder=phys",
+  "warptout rate requested=3 applied=3 rate=\\S+ mode=LOW ceilingIndex=3 clamped=false remaining=\\S+ ut=56285[56]\\S*",
+  "warptout progress ut=56285[56]\\S* .*rate=4 rateIndex=3",
+  "warptout complete reachedUT=\\S+ ut=56285[56]\\S* .*maxRate=4 ladder=phys",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

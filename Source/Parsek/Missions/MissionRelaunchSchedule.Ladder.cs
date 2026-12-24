@@ -131,6 +131,7 @@ namespace Parsek
                 if (interval < minInterval) minInterval = interval;
                 if (interval > maxInterval) maxInterval = interval;
             }
+            GapsMeasured = !double.IsPositiveInfinity(minInterval);
             MinIntervalSeconds = double.IsPositiveInfinity(minInterval) ? anchorPeriod : minInterval;
             MaxIntervalSeconds = double.IsNegativeInfinity(maxInterval) ? anchorPeriod : maxInterval;
             AverageIntervalSeconds = ladderLaunches.Count >= 2
@@ -338,6 +339,21 @@ namespace Parsek
         /// turned (<see cref="ITurnedLaunchGrid"/>), so its orbits are drawn turned too; null when the
         /// launches do not turn.</summary>
         internal LoopPathTurn PathTurn => ladder?.Overhead?.PathTurn;
+
+        /// <summary>True when every launch's ships are aimed again at the planet's moon on the way.</summary>
+        internal bool AimsItsCoasts => (ladder?.Overhead as MoonTurn)?.Bends != null;
+
+        /// <summary>What aims the ships of launch <paramref name="cycle"/> again, and how long after the
+        /// recorded one it leaves. False when it is flown as recorded.</summary>
+        internal bool TryGetAimedLaunch(long cycle, out MoonTurn moon, out double offsetSeconds)
+        {
+            moon = AimsItsCoasts ? (MoonTurn)ladder.Overhead : null;
+            offsetSeconds = double.NaN;
+            if (moon == null || !TryGetLadderLaunch(cycle, out LadderLaunch launch))
+                return false;
+            offsetSeconds = launch.LaunchUT - ladder.OriginGridUT0;
+            return true;
+        }
 
         // Searches on for a parked chain once the clock is where its last search ended: one
         // stretch per call, so no frame pays for more than one search.

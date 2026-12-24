@@ -57,8 +57,8 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.StationToStation, Route, "bdock-station-flown-recorded").Meets(),
             Row(Situations.OrbitToLanding, Loop, "air-circuit-recorded").Meets(),
             Row(Situations.OrbitToLanding, Loop, "kerbin-splashdown-recorded").Meets(),
-            Row(Situations.PlanetToOwnMoon, Loop, "mun-landing-recorded").Gap(S5Moon, EdgeJump(0.0192), Jump(9390)),
-            Row(Situations.PlanetToOwnMoon, Loop, "mun-orbit-recorded").Gap(S5Moon, EdgeJump(0.969)),
+            Row(Situations.PlanetToOwnMoon, Loop, "mun-landing-recorded").Meets(),
+            Row(Situations.PlanetToOwnMoon, Loop, "mun-orbit-recorded").Meets(),
             Row(Situations.PlanetToOwnMoon, Loop, "interbody-route-recorded", "02382fcd").Gap(S2, Dock(12200)).Gap(S5Moon, EdgeJump(0.927)).Gap(S5Laps, Wait(1.23e5))
                 .Gap(Leaving, Jump(7740)),
             Row(Situations.PlanetToOwnMoon, Route, "interbody-route-recorded", "02382fcd").Gap(S5Moon, Dock(86.3), EdgeJump(0.927), Parts(28.4)).Gap(S5Laps, Wait(1.23e5)),
@@ -113,8 +113,8 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.LongWait, Loop, "rover-route-recorded").Gap(S5Laps, Wait(80.8)),
             Row(Situations.LongWait, Route, "station-stay-recorded").Gap(S5Stay, Wait(1970)).Gap(Return, Jump(6540)).Gap(Leaving, Jump(6540)),
             Row(Situations.LongWait, Route, "station-trio-recorded").Gap(S5Stay, Wait(1970)).Gap(Leaving, Jump(10900)),
-            Row(Situations.PlanetToTiltedMoon, Loop, "minmus-orbit-recorded").Gap(S5Moon, EdgeJump(0.098)),
-            Row(Situations.PlanetToTiltedMoon, Loop, "minmus-dock-ship-recorded").Gap(S5Moon, EdgeJump(0.098)),
+            Row(Situations.PlanetToTiltedMoon, Loop, "minmus-orbit-recorded").Meets(),
+            Row(Situations.PlanetToTiltedMoon, Loop, "minmus-dock-ship-recorded").Meets(),
             // The jump: 0.6 s flown off rails half way are drawn over the ground, on a launch that is no whole number of days on.
             Row(Situations.PlanetToTiltedMoon, Loop, "minmus-station-recorded").Gap(S5Moon, EdgeJump(0.229), Jump(1.39e7)).Gap(GoneAtDock, Parts(54.9), Seen(10)),
             Row(Situations.PlanetToTiltedMoon, Route, "minmus-station-recorded").Gap(S5Moon, EdgeJump(0.229), Jump(1.39e7)),
