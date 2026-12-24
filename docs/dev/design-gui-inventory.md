@@ -9,6 +9,10 @@ box's mode label reads the name of the ship's camera on screen (`[NavCam]`) in p
 `[Horizon]`, and a V press that picks one posts `Camera: NavCam (2 of 4)` where the two modes post
 theirs. No new window, dialog, overlay or control.
 
+SURFACE CHANGE 2026-12-24, a paused route's Every cell (todo ROUTE-PAUSED-ROW-SHOWS-RUN-LENGTH): on
+launch windows it reads as an active one does: `window` / `2nd window` in Basic, the greyed interval
+field with the window's name in Advanced, and the same hovers. No new control or text.
+
 SURFACE CHANGE 2026-12-24, the time between two runs (owner, design rule 4 of
 `docs/dev/route-and-loop-rules.md`, todo ROUTE-TIME-BETWEEN-RUNS): wording only, in texts that were
 there. The summary line of the Route Trim window (3.7c), create and trim form, ends with

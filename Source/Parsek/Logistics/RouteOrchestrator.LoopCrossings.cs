@@ -797,7 +797,7 @@ namespace Parsek.Logistics
             if (ladder != null)
             {
                 RecordLadderBase(route, ladder, currentUT);
-                if (route.HasBackingClock)
+                if (route.HasBackingClock || route.HasCountedLaunch)
                     route.ClearBackingClock();
                 return false;
             }
@@ -847,8 +847,15 @@ namespace Parsek.Logistics
                 if (!IsStampableClock(unit))
                 {
                     if (listed && !ReleaseCursorsParkedAtOldLaunchCap(route, unit, currentUT))
+                    {
+                        RaiseCursorsOntoDenserSchedule(route, unit, currentUT);
                         LowerCursorsAheadOfSchedule(route, unit, currentUT);
-                    StampCursorClock(route, unit);
+                    }
+                    // A list whose search has not come this far yet is read when it has.
+                    if (!listed || !unit.Launches.IsBeingWorkedOut(currentUT))
+                        StampCursorClock(route, unit);
+                    if (listed)
+                        NoteCountedLaunch(route, unit, currentUT);
                     return false;
                 }
                 ClampUnstampedCursorsToLoadClock(route, unit, currentUT);
@@ -947,6 +954,86 @@ namespace Parsek.Logistics
             else
                 ParsekLog.Verbose(Tag, line);
             return moved > 0;
+        }
+
+        // What the cursors were read against at this tick (Route.CountedLaunch).
+        private static void NoteCountedLaunch(Route route, GhostPlaybackLogic.LoopUnit unit, double currentUT)
+        {
+            if (double.IsNaN(currentUT) || double.IsInfinity(currentUT) || currentUT <= 0.0
+                || unit.Launches.IsBeingWorkedOut(currentUT))
+                return;
+            bool launched = unit.Launches.TryGetActive(currentUT, out long up);
+            route.CountedLaunch = launched ? up : -1L;
+            route.CountedLaunchUT = launched ? unit.Launches.LaunchUT(up) : double.NaN;
+            route.CountedDock = NewestPassedCycleDockIndex(route, unit, currentUT, out _);
+            route.CountedUntilUT = currentUT;
+        }
+
+        /// <summary>
+        /// The mirror of <see cref="LowerCursorsAheadOfSchedule"/>, for a list with more launches than the one the
+        /// cursors were last read against (<see cref="Route.CountedLaunch"/>). Up to that tick
+        /// (<see cref="Route.CountedUntilUT"/>) only the launches of the old list flew, so every cursor moves up
+        /// by the places that list lacked: what the route owed it owes on, none of the launches between is owed,
+        /// and every launch after that tick is. A cursor of -1 counts too, it owes from the first place on. When
+        /// the launch noted is still the one up, the places are counted from it; the nearest one in time is taken as
+        /// the same, because a station read anew moves it by seconds. When another one is up instead, they are
+        /// counted from the last dock passed by that tick (<see cref="Route.CountedDock"/>), so its own docks
+        /// ahead are owed. Returns true when a cursor moved.
+        /// </summary>
+        internal static bool RaiseCursorsOntoDenserSchedule(
+            Route route, GhostPlaybackLogic.LoopUnit unit, double currentUT)
+        {
+            LaunchTimings launches = unit.Launches;
+            long counted = route.CountedLaunch;
+            double countedUT = route.CountedLaunchUT;
+            if (!route.HasCountedLaunch || double.IsNaN(currentUT)
+                || (counted >= 0 && launches.LaunchUT(counted).Equals(countedUT))
+                || launches.IsBeingWorkedOut(currentUT)
+                || !launches.TryGetActive(currentUT, out long up))
+                return false;
+            double untilUT = Math.Min(route.CountedUntilUT, currentUT);
+            long same = counted >= 0 ? NearestLaunch(launches, countedUT, up) : -1L;
+            if (!launches.TryGetActive(untilUT, out long at))
+                at = -1L;
+            at = Math.Max(at, same);
+            long places = at == same ? at - counted
+                : NewestPassedCycleDockIndex(route, unit, untilUT, out _) - route.CountedDock;
+            if (places <= 0)
+                return false;
+
+            long prevObserved = route.LastObservedLoopCycleIndex;
+            int moved = 0;
+            long Raise(long cursor)
+            {
+                if (cursor < 0 && route.CursorSeedPending)
+                    return cursor;
+                moved++;
+                return cursor + places;
+            }
+            route.LastObservedLoopCycleIndex = Raise(prevObserved);
+            int stopCount = route.Stops?.Count ?? 0;
+            for (int i = 0; i < stopCount; i++)
+                if (route.Stops[i] != null)
+                    route.Stops[i].LastFiredCycleIndex = Raise(route.Stops[i].LastFiredCycleIndex);
+            if (moved == 0)
+                return false;
+            route.WindowAnchorCycleIndex = -1;
+            ParsekLog.Info(Tag,
+                $"Route cursor clock: route {ShortIdForLog(route)} its launch list has more launches than before: " +
+                $"at ut={untilUT.ToString("R", IC)} launch {counted.ToString(IC)} was up (left at " +
+                $"{countedUT.ToString("R", IC)}) and is {at.ToString(IC)} now, " +
+                $"lastObserved {prevObserved.ToString(IC)}->{route.LastObservedLoopCycleIndex.ToString(IC)} " +
+                $"stops={stopCount.ToString(IC)} cursorsRaised={moved.ToString(IC)} (the launches between never flew)");
+            return true;
+        }
+
+        // The launch nearest to ut among those up to `up`: one still ahead is not asked for, that would settle
+        // it early. -1 when none had left.
+        private static long NearestLaunch(LaunchTimings launches, double ut, long up)
+        {
+            if (!launches.TryGetActive(ut, out long at))
+                return 0L;
+            return at < up && launches.LaunchUT(at + 1) - ut < ut - launches.LaunchUT(at) ? at + 1 : at;
         }
 
         /// <summary>

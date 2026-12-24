@@ -108,6 +108,13 @@ Owner, 2026-12-24: "we need to add support for Hullcam during Watch / Rewatch; w
 - Left: when the ship is late, a timing-only dock hides it for the rest (28 s on launch 0 of that Mun trip), as on the route. And until the dock the station's own recorded piece is drawn too, as before, so a second Depot flies up to 11 km beside the live one on `depot-route-recorded`.
 - Tests: `ReplayProbeTests.ADockWithAStationOfTheSameFlight_IsMadeAtTheLiveStation`, `RouteDestinationLockTests` (Q6), `MissionLoopAddedLapsLaneTests`. To fly: LSD-13, whose pins are the new numbers.
 
+## ~~ROUTE-PAUSED-ROW-SHOWS-RUN-LENGTH~~: a paused route on launch windows shows N times its run length in the Every cell [FILED and FIXED 2026-12-24 (1.0.6); Logistics window, cosmetic]
+
+- Cause: the row read what times the launches only for a route that runs, so a paused one fell back to the plain interval. Its row also took a typed interval, which means nothing on launch windows.
+- Fix: the row of a route that does not run reads the unit it last ran on, or was looked at with when it was paused, loaded or given a new "every N loops" (`RouteOrchestrator.UnitOfItsRow`). It shows `window` / `2nd window`, the window's name and the time between two runs, like an active one, and builds nothing for it.
+- Also: a route tick asks for the loop unit once instead of two or three times (`RouteStaySwitch.SwitchRunning`), and a whole signature is worked out each time. A route that leaves out docked time still asks twice.
+- Tests: `RouteWindowBasisPresentationTests.APausedRoute_NamesTheWindowsItWillRunOn_AndCountsToNone`, `RouteLeadStayTests.PausedRoute_ShowsItsWindowsAfterATick_AndTheGapOfItsNewCadence`, `ATick_AsksForTheUnitOnceAtMost`.
+
 ## ~~LOOP-SHIP-BLINKS-BESIDE-A-STATION~~: about 3 s after an undock a replayed ship stands km away for a frame or two [FILED from the situation tests and FIXED 2026-12-24 (1.0.6); mission loops and supply routes, low; not looked at in the game]
 
 - Cause: about 3.3 s after an undock the recorder loses the station for one frame and writes 0.02 to 0.04 s of the ship's own path between two stretches recorded beside that station. The replay drew that piece on the recorded path, 0.3 to 13 km from the live station. The committed fixtures hold 34 such pieces.
@@ -397,11 +404,12 @@ Where a ghost has no orbit icon (a small burn or the few samples on the way betw
 
 ---
 
-## ROUTE-DENSER-LAUNCH-LIST-OWES-OLD-LAUNCHES: a running route delivers launches that never flew when its launch list becomes denser [FILED 2026-12-24, read from code, not run; routes with a launch list, low; not built]
+## ~~ROUTE-DENSER-LAUNCH-LIST-OWES-OLD-LAUNCHES~~: a running route delivers launches that never flew when its launch list becomes denser [FILED from code and FIXED 2026-12-24 (1.0.6); routes with a launch list, low; not flown]
 
-- What happens: a route's cursor on a launch list is a place in that list, with no note of which list. When the list gets more launches than before (another game version, a station whose orbit changed), the cursor lies behind the launch that is up and the catch-up delivers every place between at once.
-- The other direction is handled (`RouteOrchestrator.LowerCursorsAheadOfSchedule`, LOOP-EXTRA-LAPS-MOVE-A-LATER-LANDING); a route whose station was moved away and back goes over the plain clock and is clamped (`ClampStampedCursorsIntoSchedule`).
-- Fix idea: save the launch time the cursor counts beside it (an additional key, no format step); when the list no longer has that time at that place, set the cursor to the newest launch before it. Belongs with the hand-over of runs under way.
+- Cause: a route's cursor on a launch list is a place in that list, with no note of which list. When a station's orbit changed and the list got more launches, the launch that was up stood at a later place and the catch-up delivered every place between at once. A change of game version was covered already by the hand-over, and a changed "every N loops" by ROUTE-INTERVAL-CHANGE-PAYS-A-RUN-AGAIN.
+- Fix: each tick notes the launch that is up, its time, the last launch that has docked and its own time (`Route.CountedLaunch`, `CountedLaunchUT`, `CountedDock`, `CountedUntilUT`; additional saved keys of the same names, no format step). When the list has more launches up to that tick than the old one had, `RouteOrchestrator.RaiseCursorsOntoDenserSchedule` moves every cursor up by as many places, a cursor of -1 (first run, nothing docked yet) too: the launches between are not owed, what was owed stays owed, and so does every launch after that tick, as after a time jump. The nearest launch in time counts as the same one, as a station read anew moves it by seconds.
+- A save without the keys keeps its cursors as they are. The other direction stays with `LowerCursorsAheadOfSchedule`.
+- Tests: `RouteStationLadderTests.AListWithMoreLaunches_OwesWhatWasOwed`, `AListWithMoreLaunches_OwesNoneThatNeverFlew`, `TheNotedLaunch_IsDroppedWithTheListItWasReadIn`.
 
 ---
 
