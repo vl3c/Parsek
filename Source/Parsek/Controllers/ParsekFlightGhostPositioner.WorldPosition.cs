@@ -377,7 +377,8 @@ namespace Parsek
                 return false;
             List<TrackSection> sections = reaimed.Inner.TrackSections;
             if (!ParsekFlight.TryGetAbsoluteSectionPlaybackFramesForPlayback(
-                    sections, sectionIdx, out List<TrajectoryPoint> frames, out _))
+                    sections, sectionIdx, out List<TrajectoryPoint> frames, out _)
+                || !JoinsItsOrbits(reaimed, frames[0].bodyName, WorldPositionLoopTurnBack(state, playbackUT), knobShift))
                 return false;
             int sectionCachedIndex = 0;
             if (!TryResolvePointWorldPosition(

@@ -56,14 +56,17 @@ namespace Parsek
         internal readonly double LapSeconds;
         internal readonly double MaxGapMeters;
 
-        /// <summary>The longest wait looked for, <see cref="TurnsLookedThrough"/>.</summary>
-        internal double LongestSeconds => LongestFor(turnRate);
+        /// <summary>The longest wait looked for: <see cref="TurnsLookedThrough"/>, or less beside another ship
+        /// (<see cref="NoLongerThan"/>).</summary>
+        internal readonly double LongestSeconds;
 
         private static double LongestFor(double turnRate) => TurnsLookedThrough * TwoPi / Math.Abs(turnRate);
 
         private LandingWait(
-            in TwoBodyOrbit orbit, double holdUT, Vector3d place, Vector3d course, double turnRate, double shipRate)
+            in TwoBodyOrbit orbit, double holdUT, Vector3d place, Vector3d course, double turnRate, double shipRate,
+            double longestSeconds)
         {
+            LongestSeconds = longestSeconds;
             this.orbit = orbit;
             this.place = place;
             this.course = course;
@@ -101,8 +104,26 @@ namespace Parsek
                 reason = "the last orbit keeps its place over the ground";
                 return null;
             }
-            return new LandingWait(orbit, holdUT, position, velocity, turnRate, shipRate);
+            return new LandingWait(orbit, holdUT, position, velocity, turnRate, shipRate, LongestFor(turnRate));
         }
+
+        /// <summary>This wait, with passes later than <paramref name="seconds"/> not looked at. Pure.</summary>
+        internal LandingWait NoLongerThan(double seconds)
+            => new LandingWait(orbit, HoldUT, place, course, turnRate, shipRate, Math.Min(seconds, LongestSeconds));
+
+        /// <summary>How long a launch may have to wait: the longest first pass over changed laps that leave the ground
+        /// anywhere round the body, and one pass more for those between the ones tried. Pure.</summary>
+        internal double LongestNeeded()
+        {
+            const int tried = 24;
+            double longest = 0.0;
+            for (int i = 1; i < tried; i++)
+                if (TryRead(TwoPi / Math.Abs(turnRate) * i / tried, out double wait, out _))
+                    longest = Math.Max(longest, wait);
+            return Math.Min(LongestSeconds, longest + BetweenPasses);
+        }
+
+        internal double BetweenPasses => TwoPi / Math.Abs(shipRate - turnRate);
 
         /// <summary>
         /// How long a ship that is <paramref name="shiftSeconds"/> later than recorded (negative = earlier)
@@ -125,7 +146,7 @@ namespace Parsek
                 return true;
             }
             double rate = shipRate - turnRate;
-            double between = TwoPi / Math.Abs(rate);
+            double between = BetweenPasses;
             double first = turned / rate;
             if (first < 0.0)
                 first += between;

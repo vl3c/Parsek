@@ -105,7 +105,7 @@ namespace Parsek
                     && stage.StartUT < landing.Wait.HoldUT && stage.EndUT > landing.Wait.HoldUT + 1.0;
                 bool comesDown = !double.IsNaN(stage.ContactUT);
                 bool playsOn = besideTheWait && !comesDown
-                    && GoesOnAlone(rows, landing.Wait.HoldUT, landing.Wait.LongestSeconds, landing.Wait.MaxGapMeters, tree, committed, bodyInfo);
+                    && GoesOnAlone(rows, landing.Wait.HoldUT, landing.Wait.LongestNeeded(), landing.Wait.MaxGapMeters, tree, committed, bodyInfo);
                 foreach (int i in rows)
                     if (playsOn)
                         landing.AddPlaysOn(committed[i].RecordingId);
@@ -329,21 +329,15 @@ namespace Parsek
                     AddRow(others, rec, m);
             }
             // Another ship would jump back by the wait when the clock goes on, unless it can play on.
+            wait = NoLongerThanBeside(wait, others.Values, windows, run, hidden, tree, committed, bodyInfo);
             var beside = new HashSet<int>();
             foreach (List<int> rows in others.Values)
             {
                 // One the live station stands for goes on alone when it can, and forbids nothing when not.
-                bool before = false, after = false, drawnBeside = false;
-                foreach (int m in rows)
-                {
-                    before |= windows[m].StartUT < wait.HoldUT - 1.0;
-                    after |= windows[m].EndUT > wait.HoldUT + 1.0;
-                    drawnBeside |= !hidden.Contains(m);
-                }
-                if (!before || !after)
+                if (!IsThereAt(wait.HoldUT, rows, windows, hidden, out bool drawnBeside))
                     continue;
                 bool stands = StandsOnTheGround(rows, run.RunStartUT, committed);
-                bool goesOn = stands || GoesOnAlone(rows, wait.HoldUT, wait.LongestSeconds, wait.MaxGapMeters, tree, committed, bodyInfo);
+                bool goesOn = stands || GoesOnAlone(rows, wait.HoldUT, wait.LongestNeeded(), wait.MaxGapMeters, tree, committed, bodyInfo);
                 if (!goesOn && drawnBeside)
                     return "another ship of the mission flies on beside it";
                 if (!goesOn)
@@ -371,6 +365,44 @@ namespace Parsek
             }
             landing.Wait = wait;
             return null;
+        }
+
+        // Whether the vessel of these rows flies on both sides of `ut`, and whether any of it is drawn.
+        private static bool IsThereAt(
+            double ut, List<int> rows, Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows,
+            HashSet<int> hidden, out bool drawn)
+        {
+            bool before = false, after = false;
+            drawn = false;
+            foreach (int m in rows)
+            {
+                before |= windows[m].StartUT < ut - 1.0;
+                after |= windows[m].EndUT > ut + 1.0;
+                drawn |= !hidden.Contains(m);
+            }
+            return before && after;
+        }
+
+        // The wait as long as launches need it, and beside another ship no longer than that one goes on round the orbit
+        // it was recorded on: its pieces differ a little, and that adds up with every lap. A wait of less than one
+        // pass is none, and the caller then refuses.
+        private static LandingWait NoLongerThanBeside(
+            LandingWait wait, IEnumerable<List<int>> others,
+            Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows, PhasingKnobInput run, HashSet<int> hidden,
+            RecordingTree tree, IReadOnlyList<Recording> committed, IBodyInfo bodyInfo)
+        {
+            foreach (List<int> rows in others)
+            {
+                if (!IsThereAt(wait.HoldUT, rows, windows, hidden, out bool drawn) || !drawn
+                    || StandsOnTheGround(rows, run.RunStartUT, committed))
+                    continue;
+                double longest = wait.LongestNeeded();
+                while (longest > wait.BetweenPasses
+                    && !GoesOnAlone(rows, wait.HoldUT, longest, wait.MaxGapMeters, tree, committed, bodyInfo))
+                    longest *= 0.5;
+                wait = wait.NoLongerThan(Math.Max(longest, wait.BetweenPasses));
+            }
+            return wait;
         }
 
         // True when a drawn piece of the ship is off the ground at `ut`.

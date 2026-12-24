@@ -53,7 +53,9 @@ namespace Parsek.Reaim
     // own the same way (todo REAIM-MAP-LEG-TURN-LEFTOVERS): nothing waits there, so those samples take the
     // window's turn from the loop turn-back (LaunchCutClock.ArrivalTurn). A flight aimed from its burn round
     // the Sun (KeptFirstLeg) names its own although its arrival did not turn: it never re-times the capture.
-    // No other window (declined, faithful, a re-timed capture) names any.
+    // Every other window whose arrival did not turn names those of every body but the one its path round the Sun
+    // goes round, and is placed on them where the ground stands as recorded or the flight only goes round the body
+    // (SamplesJoinRecordedOrbits). A window with a re-timed capture or a re-stitched arrival names none.
     //
     // ATTITUDE: such a window also names its recorded attitude (AttitudeWindowOf). The coast attitude plan
     // reads which end leads, and how the ship is held through the samples the window does not draw (the
@@ -77,6 +79,9 @@ namespace Parsek.Reaim
         /// <summary>The bodies of a landing-turned window whose recorded post-arrival Absolute sections the
         /// window names; none on every other window.</summary>
         internal readonly TurnedBodies LandingTurnBodies;
+        /// <summary>True for a window whose arrival did not turn: the samples it names are drawn only where they
+        /// stand on the recorded orbits (<see cref="LoopTurnBack.StandsWhereItWasInSpace"/>).</summary>
+        internal bool SamplesJoinRecordedOrbits => LandingTurnBodies.AllBut != null;
         // The recorded SOI arrival they start from.
         private readonly double landingTurnArrivalUT;
         // The recorded SOI exit when the wrapped recording has data before it (NaN otherwise), and

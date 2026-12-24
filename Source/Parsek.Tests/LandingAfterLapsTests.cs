@@ -49,7 +49,8 @@ namespace Parsek.Tests
         {
             private readonly OrbitArrivalTurnFixtureTests.RotatingStockBodies stock =
                 new OrbitArrivalTurnFixtureTests.RotatingStockBodies(true);
-            public double RotationPeriod(string b) => b == "Kerbin" ? Day : stock.RotationPeriod(b);
+            internal double KerbinDay = Day;
+            public double RotationPeriod(string b) => b == "Kerbin" ? KerbinDay : stock.RotationPeriod(b);
             public double OrbitPeriod(string b) => stock.OrbitPeriod(b);
             public string ReferenceBodyName(string b) => stock.ReferenceBodyName(b);
             public double SoiRadius(string b) => stock.SoiRadius(b);
@@ -132,12 +133,12 @@ namespace Parsek.Tests
 
         private static PhasingKnobInput Keep(
             List<Recording> committed, PhasingKnobInput run, ConstraintExtraction extraction,
-            Dictionary<int, MemberWindow> windows = null, RecordingTree tree = null)
+            Dictionary<int, MemberWindow> windows = null, RecordingTree tree = null, double day = Day)
             => MissionLoopUnitBuilder.KeepLandingInPlace(
                 run, new Mission("m", "t", "laps"), tree ?? new RecordingTree { Id = "t" }, extraction, default(StationLockResult),
                 windows ?? Enumerable.Range(0, committed.Count).ToDictionary(
                     i => i, i => new MemberWindow(committed[i].StartUT, committed[i].EndUT)),
-                committed, new Bodies());
+                committed, new Bodies { KerbinDay = day });
 
         private static MissionRelaunchSchedule Schedule(ConstraintExtraction x, PhasingKnobInput run)
         {

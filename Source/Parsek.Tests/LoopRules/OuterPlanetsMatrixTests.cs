@@ -99,7 +99,7 @@ namespace Parsek.Tests.LoopRules
             // An arc of 2.2 times the flown length is taken: rule G7, the flight time near the recorded one, is only proposed.
             Row(Situations.FitsNoRule, Loop, "kerbin-past-jool-sarnus").Gap(S6, Wait(1.65e8)).Gap(S7, Rare(25.2)),
             Row(Situations.FitsNoRule, Route, "kerbin-past-jool-sarnus").Refused("MissingRouteProof"),
-            Row(Situations.FitsNoRule, Loop, "kerbin-past-tekto-slate").Gap(S6, EdgeJump(22.5)).Gap(ArrivalTurn, Seen(5)),
+            Row(Situations.FitsNoRule, Loop, "kerbin-past-tekto-slate").Gap(S6, EdgeJump(22.5)),
             Row(Situations.FitsNoRule, Route, "kerbin-past-tekto-slate").Refused("MissingRouteProof"),
             Row(Situations.FitsNoRule, Loop, "kerbin-sarnus-moon-and-back").Gap(S6, EdgeJump(0.75)),
             Row(Situations.FitsNoRule, Route, "kerbin-sarnus-moon-and-back").Refused("MissingRouteProof"),

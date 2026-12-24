@@ -175,7 +175,8 @@ namespace Parsek
                 return false;
             List<TrackSection> sections = reaimed.Inner.TrackSections;
             if (!ParsekFlight.TryGetAbsoluteSectionPlaybackFramesForPlayback(
-                    sections, sectionIdx, out List<TrajectoryPoint> frames, out string frameSource))
+                    sections, sectionIdx, out List<TrajectoryPoint> frames, out string frameSource)
+                || !JoinsItsOrbits(reaimed, frames[0].bodyName, activeLoopTurnBack, activeLoopTurnBack.KnobShiftSeconds))
                 return false;
 
             int playbackIdx = state.playbackIndex;
@@ -218,6 +219,27 @@ namespace Parsek
                 $"body={frames[0].bodyName} frames={frames.Count} source={frameSource} shift={turn.Seconds:F1}s",
                 5.0);
             return true;
+        }
+
+        /// <summary>
+        /// False for a sample of a window with an unturned arrival over ground that does not stand as it did in the
+        /// recording: the ship would leave its orbit at the start of every burn and come back at the end.
+        /// </summary>
+        private static bool JoinsItsOrbits(
+            Parsek.Reaim.ReaimedTrajectory window, string bodyName, LoopTurnBack turnBack, double knobShiftSeconds)
+        {
+            if (!window.SamplesJoinRecordedOrbits)
+                return true;
+            CelestialBody body = FindBodyByNameOrNull(ParsekFlight.PlaybackBodies(), bodyName);
+            double period = body == null ? double.NaN : body.rotates ? body.rotationPeriod : double.PositiveInfinity;
+            if (turnBack.StandsWhereItWasInSpace(bodyName, period, knobShiftSeconds))
+                return true;
+            ParsekLog.VerboseRateLimited("Playback", $"landing-turn-section-off|{window.RecordingId}",
+                CultureInfo.InvariantCulture,
+                $"Re-aim ghost not placed on its recorded section: the ground of {bodyName} does not stand as recorded " +
+                $"rec={ShortRecordingId(window.RecordingId)} offset={turnBack.ReplayOffsetSeconds:F1}s shift={knobShiftSeconds:F1}s",
+                5.0);
+            return false;
         }
 
         /// <summary>

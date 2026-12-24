@@ -199,14 +199,18 @@ namespace Parsek.Reaim
         }
 
         // A window whose arrival did not turn draws the recorded orbits there on the recorded clock, at the target
-        // and at every moon of it. So its samples stand on them too: over the ground where the flight touches it, else
-        // turned back by the loop. Without them the ship would stand still through each burn. A capture moved in time
-        // has its samples elsewhere.
+        // and at every moon of it. So it names the samples between them, or the ship would stand still through each
+        // burn; the positioner draws them where they join those orbits. A flight aimed from its burn has the ground
+        // lined up by its hold. A capture moved in time or an arrival turned to its site has its samples elsewhere.
         private static TurnedBodies SampledArrivalBodies(in ReaimMissionPlan plan, in CacheEntry window)
         {
             TurnedBodies turned = LandingTurnSectionsBodies(plan, window.OrbitArrivalTurnDeg, window.CaptureShiftSeconds);
-            return turned.IsNone && window.CaptureShiftSeconds == 0.0 && !string.IsNullOrEmpty(plan.CommonAncestor)
-                ? TurnedBodies.Except(plan.CommonAncestor) : turned;
+            if (!turned.IsNone)
+                return turned;
+            if (plan.KeptLeg != null)
+                return plan.TargetBody;
+            return window.CaptureShiftSeconds == 0.0 && window.ArrivalRestitchRotationDeg == 0.0
+                && !string.IsNullOrEmpty(plan.CommonAncestor) ? TurnedBodies.Except(plan.CommonAncestor) : turned;
         }
 
         /// <summary>

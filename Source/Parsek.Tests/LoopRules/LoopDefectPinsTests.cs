@@ -164,6 +164,24 @@ namespace Parsek.Tests.LoopRules
             Assert.Equal(Approach(route.Unit.StationApproach.Describe()), Approach(looped));
         }
 
+        // A flight that lands on a planet whose ground is not lined up: its samples go with the ground and its orbits do
+        // not. catches: the ship leaving its orbit at the start of every burn and coming back at the end, 44,374 km away
+        // at the capture of the third launch.
+        [Theory]
+        [InlineData(0.0, true)]    // the ground as recorded
+        [InlineData(65517.859, true)]     // one turn of Duna later
+        [InlineData(65717.859, true)]     // 1.1 degrees on
+        [InlineData(66000.0, false)]
+        [InlineData(32000.0, false)]
+        public void SamplesOverTheGround_AreDrawnOnlyWhereTheyJoinTheOrbits(double offset, bool joins)
+        {
+            var landed = new LoopTurnBackBodies(new HashSet<string> { "Duna" }, null, null);
+            Assert.Equal(joins, new LoopTurnBack(offset, landed).StandsWhereItWasInSpace("Duna", 65517.859, 0.0));
+            // The wait the clock made is the ground's too, and a body the flight only goes round has none.
+            Assert.True(new LoopTurnBack(offset, landed).StandsWhereItWasInSpace("Duna", 65517.859, offset));
+            Assert.True(new LoopTurnBack(offset, landed).StandsWhereItWasInSpace("Ike", 65517.862, 0.0));
+        }
+
         // ------------------------------------------------------------------ LOOP-MOON-TOUR-DRIFTS
 
         // How far a moon may stand from its recorded place at a launch: one whole radius of its sphere.
