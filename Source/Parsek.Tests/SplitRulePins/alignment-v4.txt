@@ -200,6 +200,10 @@ line 3daf0cff159d413794c626137cd81002/d23e453bc982482b850ce717ba83bffd rows=4 sp
   edge 72314305.6 Transfer > Orbit miss
   edge 72353218.8 Orbit > Docked row
   edge 72353267.2 Docked > Orbit row
+# harness/fixtures/saves/jool-fast-trip-recorded edges=2 on-row=0
+line 2187e593139243d981592dee9b711aca/cc584862acbe43828dc002d1dcd68a8c rows=1 span=[34531552.8,43762936.1]
+  edge 34532929.5 Orbit > Transfer miss
+  edge 43762875.0 Transfer > Orbit miss
 # harness/fixtures/saves/miner-launch-recorded edges=2 on-row=2
 line e7f855565a644118b4ba71f36f23bf99/1c5d890385d340dcb44bbb7c51ddc40e rows=1 span=[1840.1,1849.9]
 line e7f855565a644118b4ba71f36f23bf99/30f79907f66749e48e5c3d50505996bf rows=3 span=[31.6,1850.0]

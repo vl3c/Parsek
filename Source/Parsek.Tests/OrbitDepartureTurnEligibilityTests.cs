@@ -459,6 +459,7 @@ namespace Parsek.Tests
             "interbody-route-recorded 54c5efe5 ELIGIBLE",
             "interbody-route-recorded 3daf0cff ELIGIBLE", // docks at its depot at Duna, not at Kerbin
             "jool-bop-recorded 6ec68e87 ELIGIBLE",
+            "jool-fast-trip-recorded 2187e593 ELIGIBLE", // starts in orbit: turns where it stands
             "jool-laythe-bop-recorded 6ec68e87 ELIGIBLE",
             "jool-laythe-recorded 6ec68e87 ELIGIBLE",
             "jool-orbit-recorded 6ec68e87 ELIGIBLE",

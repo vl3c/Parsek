@@ -30,8 +30,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile modded-discovery | 1 |
 | autopilot (mission) lanes | 202 |
 | seam-only lanes | 827 |
-| LIVE-PROVEN date in status row | 911 |
-| no LIVE-PROVEN date | 118 |
+| LIVE-PROVEN date in status row | 913 |
+| no LIVE-PROVEN date | 116 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -85,7 +85,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | EX | 2 | - | 2 | - | - | - | 2 |
 | FAR | 6 | - | - | 6 | - | - | 6 |
 | FFC | 1 | - | - | 1 | - | - | 1 |
-| FFL | 12 | - | - | 12 | - | - | 11 |
+| FFL | 12 | - | - | 12 | - | - | 12 |
 | FGV | 1 | - | - | 1 | - | - | 1 |
 | FLG | 2 | - | 2 | - | - | - | 2 |
 | FLY | 7 | - | 6 | 1 | - | - | 7 |
@@ -123,7 +123,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | LFH | 1 | - | - | 1 | - | - | 1 |
 | LGT | 2 | - | 2 | - | - | - | 2 |
 | LH | 3 | - | - | 3 | - | - | 3 |
-| LP | 12 | - | - | 12 | - | - | 11 |
+| LP | 12 | - | - | 12 | - | - | 12 |
 | LS | 3 | - | 3 | - | - | - | 3 |
 | LSD | 21 | - | - | 21 | - | 1 | 21 |
 | LT | 5 | - | 5 | - | - | - | 4 |
@@ -520,8 +520,8 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 
 | body | lanes | autopilot | live-proven | families |
 |---|---|---|---|---|
-| Kerbin | 710 | 165 | 640 | PP 38, V 33, B 31, FW 30, QL 30, RF 29, RW 29, EVA 23 +143 |
-| Mun | 110 | 16 | 98 | RW 24, V 9, FW 8, B 6, MRW 6, RSQ 6, CS 5, SOI 5, CT 4 +28 |
+| Kerbin | 710 | 165 | 641 | PP 38, V 33, B 31, FW 30, QL 30, RF 29, RW 29, EVA 23 +143 |
+| Mun | 110 | 16 | 99 | RW 24, V 9, FW 8, B 6, MRW 6, RSQ 6, CS 5, SOI 5, CT 4 +28 |
 | Minmus | 27 | 9 | 23 | V 9, B 8, FFL 2, MDK 2, MRW 2, AP 1, GA 1, IR 1, TP 1 |
 | Moho | 5 | 1 | 4 | V 3, B 1, LP 1 |
 | Eve | 14 | 4 | 8 | V 7, B 4, FAR 1, FFL 1, LP 1 |
@@ -529,10 +529,10 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 | Duna | 62 | 20 | 51 | V 20, B 11, FAR 4, FFL 4, TP 3, IR 2, LH 2, LP 2, AT 1 +13 |
 | Ike | 16 | 4 | 16 | FAR 3, V 3, B 2, DSI 2, CHEAT 1, DUP 1, FLY 1, FW 1, LP 1 +1 |
 | Dres | 11 | 7 | 6 | B 5, FORGE 1, LCO 1, LH 1, LP 1, SUN 1, V 1 |
-| Jool | 57 | 20 | 50 | V 24, B 18, LP 5, FFL 2, SPW 2, FAR 1, OC 1, S 1, SUN 1 +2 |
+| Jool | 57 | 20 | 51 | V 24, B 18, LP 5, FFL 2, SPW 2, FAR 1, OC 1, S 1, SUN 1 +2 |
 | Laythe | 31 | 16 | 31 | B 14, V 10, LP 2, FAR 1, LAY 1, SPW 1, SUN 1, TP 1 |
 | Vall | 13 | 5 | 13 | B 5, V 5, LP 2, TP 1 |
-| Tylo | 16 | 6 | 15 | B 6, V 6, LP 3, SPW 1 |
+| Tylo | 16 | 6 | 16 | B 6, V 6, LP 3, SPW 1 |
 | Bop | 10 | 4 | 10 | B 4, V 4, FFL 1, LP 1 |
 | Pol | 4 | 2 | 4 | B 2, V 2 |
 | Eeloo | 5 | 1 | 2 | V 2, B 1, LP 1, OPM 1 |
@@ -1571,7 +1571,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | FFL-14-opm-tal-kerbin-orbit | operator | gloops-airshow +inj forged-opm-... | seam | Kerbin | warp, time-jump | - | LIVE-PROVEN 2026-12-24 |
 | FFL-17-bop-ground-kerbin-orbit | operator | pad-runway-pair +inj forged-bop... | seam | Kerbin, Jool, Bop | warp, time-jump | - | LIVE-PROVEN 2026-12-24 |
 | FFL-18-gilly-orbit-duna-orbit | operator | pad-runway-pair +inj forged-gil... | seam | Eve, Gilly, Duna | warp, time-jump | - | LIVE-PROVEN 2026-12-24 |
-| FFL-2-forged-low-mun-stations-route | operator | pad-runway-pair +inj forged-mun... | seam | Mun | reload, save, warp | - | AUTHORED 2026-12-24, NEVER FLOWN; turned... |
+| FFL-2-forged-low-mun-stations-route | operator | pad-runway-pair +inj forged-mun... | seam | Mun | reload, save, warp | - | LIVE-PROVEN 2026-12-24 |
 | FFL-3-kerbin-duna-burn-round-the-sun | operator | pad-runway-pair +inj forged-ker... | seam | Kerbin, Duna, Sun | warp, time-jump | - | LIVE-PROVEN 2026-12-24 |
 | FFL-4-opm-polta-priax | operator | gloops-airshow +inj forged-opm-... | seam | - | warp, time-jump | OuterPlanetsReplay | LIVE-PROVEN 2026-12-24 |
 | FFL-5-opm-neidon-thatmo-orbit | operator | gloops-airshow +inj forged-opm-... | seam | - | warp, time-jump | - | LIVE-PROVEN 2026-12-24 |
@@ -2049,7 +2049,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | LP-12-sun-orbit-dres-three-launches | operator | sun-orbit-dres-recorded | seam | Dres, Sun | warp, time-jump | - | LIVE-PROVEN 2026-12-24 |
 | LP-2-laythe-tylo-warp-over-edges-ts | operator | laythe-tylo-recorded | seam | Jool, Laythe, Tylo | reload, save, warp, time-jump, scene-change | - | LIVE-PROVEN 2026-12-24 |
 | LP-3-laythe-vall-ten-years-on | operator | vall-transfer-recorded | seam | Jool, Laythe, Vall | warp, time-jump | - | LIVE-PROVEN 2026-12-24 |
-| LP-4-kerbin-jool-tylo-three-launches | operator | jool-tylo-recorded | seam | Kerbin, Jool, Tylo | warp, time-jump | - | AUTHORED 2026-12-24, NEVER FLOWN. |
+| LP-4-kerbin-jool-tylo-three-launches | operator | jool-tylo-recorded | seam | Kerbin, Jool, Tylo | warp, time-jump | - | LIVE-PROVEN 2026-12-24 |
 | LP-5-kerbin-jool-bop-three-launches-reload | operator | jool-bop-recorded | seam | Kerbin, Jool, Bop | reload, save, warp, time-jump | - | LIVE-PROVEN 2026-12-24 |
 | LP-6-moho-landing-two-launches | operator | moho2-landing-stock | seam | Kerbin, Moho | warp, time-jump, scene-change | - | LIVE-PROVEN 2026-12-24 |
 | LP-7-mun-landing-v4-three-launches | operator | mun-landing-recorded-v4 | seam | Kerbin, Mun | warp, time-jump, scene-change | - | LIVE-PROVEN 2026-12-24 |

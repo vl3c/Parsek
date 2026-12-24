@@ -224,6 +224,7 @@ namespace Parsek.Tests
             "station-stay-recorded",
             "sun-orbit-dres-recorded",
             "duna-slow-trip-recorded",
+            "jool-fast-trip-recorded",
             "station-trio-recorded",
         };
 

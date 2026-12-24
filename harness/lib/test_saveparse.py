@@ -2527,6 +2527,19 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         # no second tree, no provisional, no orphan sixth recording, and zero
         # activeTree/ReFlySession/SwitchSegment residue. Nothing was trimmed to
         # make that true.
+        # PROVENANCE: jool-fast-trip-recorded <- TOF-2-fast-jool-trip-record, run
+        # 2026-12-24_1117 attempt 1. Kerbin orbit, an open path round the Sun, a long ellipse
+        # round Jool, in one recording. The save also holds the tree's in-flight copy.
+        "jool-fast-trip-recorded": {
+            "trees": 1, "committedTrees": 1, "recordings": 1,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 0,
+            "rewind_retirements": 0,
+            "terminalStates": {"Orbiting": 1},
+            "branchPoints": {},
+            "minAuthoritativeSidecars": 3,
+            "recordingIds": ["cc584862acbe43828dc002d1dcd68a8c"],
+            "schemaGeneration": 4,
+        },
         # PROVENANCE: duna-slow-trip-recorded <- TOF-1-slow-duna-trip-record, run
         # 2026-12-24_1051 attempt 1. Kerbin orbit, 1.6 turns round the Sun, Duna orbit, in one
         # recording. The save also holds the tree's in-flight copy.

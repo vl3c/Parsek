@@ -37,7 +37,7 @@ tier = "operator"
 # =====================================================================================
 description = "NOT FLOWN YET. A made-up flight (preset forged-mun-low-two-stations) from a station 20 km over the Mun to one 200 km up, run as a supply route: it leaves within the hour, the ship is seen leaving the low station, and it docks at the live high station on two launches running, 10 LiquidFuel each time (todo ROUTE-LOW-STATION-READS-AS-GROUND, fixed 2026-12-24)."
 instanceProfile = "stock-minimal"
-tags = ["FFL-2", "forged-flight", "logistics", "route", "low-orbit", "station", "docking", "mun", "pending-flight"]
+tags = ["FFL-2", "forged-flight", "logistics", "route", "low-orbit", "station", "docking", "mun", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/pad-runway-pair"

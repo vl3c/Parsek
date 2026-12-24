@@ -2022,6 +2022,14 @@ round Kerbin on a computed burn, goes 1.6 times round the Sun (21 million s) and
 recording in one committed tree; the save also holds the tree's in-flight copy. The first recorded trip of
 more than one and a half turns, which the re-aim does not fly yet. Harvested with `--keep-parsek`.
 
+### jool-fast-trip-recorded (GAME Mode = SANDBOX, flown and recorded)
+
+Recorded by lane `TOF-2-fast-jool-trip-record` on `kerbin-park-nerv-jool`: a nuclear ship leaves an orbit
+round Kerbin on a computed burn, crosses to Jool in 8.8 million s on a path that never comes back to the
+Sun, and brakes into a long ellipse. One recording in one committed tree; the save also holds the tree's
+in-flight copy. The first recorded open path round the Sun: a loop finds a closed path only for some
+launches and jumps on the others. Harvested with `--keep-parsek`.
+
 ### sun-orbit-dres-recorded (GAME Mode = SANDBOX, flown and recorded)
 
 Recorded by lane `SUN-1-sun-orbit-dres-record`: a nuclear ship on a round, level orbit round the Sun
