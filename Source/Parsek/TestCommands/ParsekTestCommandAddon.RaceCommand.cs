@@ -7,10 +7,14 @@ namespace Parsek.TestCommands
     /// <see cref="TestCommandRaceCommand"/>. <c>status</c> reads the race's shared
     /// folder once, inside the call, and writes nothing; <c>set-folder</c> writes this PC's
     /// <c>local.cfg</c>; <c>sync</c> is polled until the exchange is done, gives it its frames while
-    /// it waits, as the race's host does, and reads the save's own race directory.
+    /// it waits, as the race's host does, and reads the save's own race directory. <c>offline</c> and
+    /// <c>online</c> set one switch of the transport and touch no file.
     /// </summary>
     public partial class ParsekTestCommandAddon
     {
+        /// <summary>The <c>sync</c> that is waited for asked for a poll of its own.</summary>
+        private bool raceSyncNow;
+
         private void RaceCommandImpl(ParsedCommand cmd)
         {
             string action = ArgOrNull(cmd, TestCommandRaceCommand.ActionKey);
@@ -28,7 +32,12 @@ namespace Parsek.TestCommands
             }
             if (action == TestCommandRaceCommand.ActionSync)
             {
-                BeginRaceSync();
+                BeginRaceSync(ArgOrNull(cmd, TestCommandRaceCommand.NowKey));
+                return;
+            }
+            if (action == TestCommandRaceCommand.ActionOffline || action == TestCommandRaceCommand.ActionOnline)
+            {
+                CutRaceFolderOff(action);
                 return;
             }
             RaceRuntime race = RaceRuntime.Current;
@@ -59,20 +68,42 @@ namespace Parsek.TestCommands
             SetExecResult("OK", payload, null);
         }
 
-        private void BeginRaceSync()
+        private void CutRaceFolderOff(string action)
+        {
+            RaceSession session = RaceSession.Current;
+            var transport = session?.Sync.Transport as RaceMainThreadTransport;
+            if (transport == null)
+            {
+                string reason = session == null ? TestCommandRaceCommand.NoRaceReason : RaceSetupReasons.FolderMissing;
+                ParsekLog.Warn(Tag, $"racecommand {action} rejected reason={reason}");
+                SetExecResult("REJECTED", null, reason);
+                return;
+            }
+            bool cut = action == TestCommandRaceCommand.ActionOffline;
+            List<KeyValuePair<string, string>> payload = TestCommandRaceCommand.BuildCutOffPayload(action, transport.IsCutOff != cut);
+            transport.IsCutOff = cut;
+            ParsekLog.Info(Tag, TestCommandRaceCommand.FormatLine(payload));
+            SetExecResult("OK", payload, null);
+        }
+
+        private void BeginRaceSync(string nowArg)
         {
             RaceSession session = RaceSession.Current;
             string frozen;
             if (RaceFreeze.WritesAllowed(out frozen))
                 frozen = null;
-            string reason = TestCommandRaceCommand.DecideSyncStart(session != null, session != null && session.HasFolder,
-                HighLogic.LoadedScene == GameScenes.FLIGHT, frozen);
+            string reason = nowArg != null && nowArg != TestCommandRaceCommand.NowTrue ? TestCommandRaceCommand.NowInvalidReason
+                : TestCommandRaceCommand.DecideSyncStart(session != null, session != null && session.HasFolder,
+                    HighLogic.LoadedScene == GameScenes.FLIGHT, frozen);
             if (reason != null)
             {
                 ParsekLog.Warn(Tag, "racecommand sync rejected reason=" + reason);
                 SetExecResult("REJECTED", null, reason);
                 return;
             }
+            raceSyncNow = nowArg != null;
+            if (raceSyncNow)
+                session.Sync.RequestSyncNow();
             SetExecResult(PendingVerdict, null, null);
         }
 
@@ -81,9 +112,11 @@ namespace Parsek.TestCommands
             string id = completionId, verb = completionVerb;
             long seq = completionSeq;
             RaceSession session = RaceSession.Current;
+            double seconds = now - completionStartedAt;
+            bool works = session != null && session.Sync.Step();
             string lastSync = session?.Runtime.ReadLastSync();
-            if (session != null && TestCommandRaceCommand.IsSyncDone(session.Local?.LastSyncRealTime, lastSync,
-                    now - completionStartedAt, session.Sync.Step()))
+            if (session != null && (raceSyncNow ? TestCommandRaceCommand.IsRequestedSyncDone(session.Sync.IsSyncRequested, seconds, works)
+                    : TestCommandRaceCommand.IsSyncDone(session.Local?.LastSyncRealTime, lastSync, seconds, works)))
             {
                 List<KeyValuePair<string, string>> payload = TestCommandRaceCommand.BuildSyncPayload(lastSync,
                     session.Runtime.ReadOwnStanding(), session.Runtime.ReadRivals());

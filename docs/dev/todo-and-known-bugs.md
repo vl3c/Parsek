@@ -2592,7 +2592,18 @@ date carries the teleport's mark, so nobody holds the row and it gives no points
 - The structure facets of the race evaluator (T-21): declared, report-only; to be armed after two reading runs (one read,
   `2026-12-24_0014`). The host
   save, which is in no race, no longer counts as a save that could not be read (`raceparse._structure_of`).
-- `RaceCommand action=offline|online` (T-19's other half) is not built: RACE-8 (T-25) needs it, RACE-6 does not.
+
+## MP-RACE8: the lane of a shared folder that is away and of damaged files in it, RACE-8, and the exchange check in the game [BUILT 2026-12-24, branch `mp/r3e-24-exchange-check`, NEVER FLOWN; multiplayer T-25, T-19 and R3E-24; test only, no player-visible change]
+
+`RACE-8-export-self-heal-offline`: a flight committed while the folder is cut off is shared into the player's own mirror
+and copied out when the folder is back; a changed share, a changed join record and the flight's deleted files are put
+back after two polls, with one message. `RaceExchange.WhatIsSharedIsWholeForItsReader` shares the save's flights into a
+temporary folder and reads them as another player's game does. `Race8LaneLogTests` plays the lane with a save and a
+folder on the disk. Contracts: `docs/dev/design-autotest-command-seam.md` (`#### RaceCommand`), `harness/README.md`
+(`raceFolder`).
+
+Owed: the first flight of RACE-8, then its batch pinned whole; RACE-9 with its twenty-second cell; the structure facets
+after two reading runs (T-21).
 
 ## MP-RACE6-FINDINGS: a message in flight about flights that have not left yet, and a saved flight that waits [FIXED 2026-12-23, branch `mp/r3e-20-heal`, #3581; found with RACE-6; multiplayer R3E-17, R3E-22; race saves only]
 
@@ -2708,7 +2719,7 @@ Not measured: what the write times of the own subfolder's listing cost on KSP's 
 Sync now (`RaceSyncDriver.EndPauses`) ends the stop, and in a copy says that this is the save to go on with: `local.cfg` gets its
 name. The line in Settings says both pauses (`RaceSettingsText.Waits`).
 
-Owed: R1-26 (the Continue page's note for a copy); T-25 (the lane); T-37.
+Owed: R1-26 (the Continue page's note for a copy); the first flight of its lane (MP-RACE8); T-37.
 
 Gates: `RaceSyncHealTests`, `RaceMainThreadTransportTests.ThePort_SaysWhetherAFileIsRight_AndWritesOverOneOnlyWhenTold`,
 `RaceSyncLoopbackTests.ATakenOrChangedFile_IsPutBackByItsPlayersGame_AndTheMarkGoes`, `RaceSyncSimulatorTests` (all shapes; what people changed

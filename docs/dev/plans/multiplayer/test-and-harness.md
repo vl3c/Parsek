@@ -859,7 +859,11 @@ Dropped: replaced by R1-06 (OV-11).
   at work and at least 1.5 s have passed (the host looks once a second for what the player did). It
   answers `lastSync=`, `ownSeq=`, `ownFlights=`, `rivals=` and per rival `rival<i>=<id>,<seq>,<flights>,<files
   here>/<files named>`; reasons and refusals are in the log's own `[RaceSync]` lines. Refused in a flight
-  (`racecommand-in-flight`), where the folder is not touched. `offline|online` is not built.
+  (`racecommand-in-flight`), where the folder is not touched.
+- **As built, the rest (2026-12-24, branch `mp/r3e-24-exchange-check`):** `offline` and `online` set one switch of the
+  main-thread transport, which then answers every request as if the folder were not there; it lasts over the
+  scenes of the save. `sync now=true` asks for a poll, as Sync now does, and answers when it is over, offline too:
+  without it a lane would wait up to a minute for the next poll of its scene.
 
 ### T-20 `ListHandles kind=rivals`
 
@@ -974,6 +978,15 @@ Dropped: replaced by R3W-29 (OV-20).
 - **Registers:** catalog, D19 `export`, status.
 - **Size:** S. **Depends on:** T-19, T-21, T-06, R3E-20. **PC:** yes.
 - **Risk:** low.
+- **As built (2026-12-24, branch `mp/r3e-24-exchange-check`, never flown),** where it differs from the above:
+  - The export while offline is a flight, RACE-6's (a Flea recorded on the pad, put into orbit by the teleport and
+    committed), so that files go out and not a standing alone. So it is `no (launch)`, 130 to 160 s.
+  - The damage is three steps: the first share and the join record changed, the flight's files deleted. T-06's step
+    could not name the player's folder, whose id is new in every run: a segment of its `path` may now be
+    `${<label>.<field>}`. One poll does nothing with it, the second, 45 s later, puts it back (R3E-20).
+  - Last it runs `RaceExchange`, whose cells have a flight here and none on RACE-9.
+  - The chain and the numbers are read from the log lines and by T-21's structure facets, which report only until
+    their reading runs. `Race8LaneLogTests` plays the lane on real files; 19 kinds of defect turn it red.
 
 ### T-26 Lane RACE-3-rival-ghosts-flight
 
@@ -2176,7 +2189,7 @@ T-12, T-19) and of every log literal a race lane pins as present or absent,
 | RaceSitesTrackingStation | TRACKSTATION | RACE-11 | R2 |
 | RaceSitesStock | SPACECENTER, single-player save after a race save | SITES-2 | R2-13 |
 | RaceSitesEditor | EDITOR | SITES-3 | R2-14 |
-| RaceExchange | SPACECENTER | RACE-9 | R3E-24 |
+| RaceExchange | SPACECENTER | RACE-9; RACE-8 (over a flight) | R3E-24 |
 | RaceFacts | FLIGHT | RACE-10; RACE-20 (single-player save) | R3E-08, R3E-13, R3E-09 |
 | RaceFactsTrackingStation | TRACKSTATION | RACE-11; RACE-20 (single-player save) | R3E-13 |
 | RaceRivalLane | FLIGHT | RACE-10 | R3W |
@@ -2222,7 +2235,7 @@ that to run `LedgerGroundTruth` beside a race category; per-site values still co
 | RACE-4-isolation-whole-save | T-27 | operator | no (pad) | 300 s | 6.4 whole-save isolation (the one whole-save lane) |
 | RACE-6-two-saves-in-turn | T-39, T-28 | operator | no (launch) | 145 s (without the ghost) | Real exporter to real importer; quickload drops a shared flight |
 | RACE-7-holder-change-folder-update | T-32 | operator | yes | 90 s | Holder change and its message |
-| RACE-8-export-self-heal-offline | T-25 | operator | yes | 70 s | Offline export, seq continuity, self-heal |
+| RACE-8-export-self-heal-offline | T-25 | operator (stock-tree) | no (launch) | about 150 s | Offline export, seq continuity, self-heal |
 | RACE-9 / 10 / 11 batch hosts | T-29, T-35, T-36 | operator | yes | 3 x 90 s | The race in-game categories |
 | RACE-12-flown-rival-campaign | T-33 | operator | no (kRPC) | 400 s | A flown rival folder fixture |
 | RACE-13-paired-copies | T-34 | operator (two slots) | yes | unestimated | Two live writers on one folder |

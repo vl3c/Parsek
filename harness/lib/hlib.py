@@ -1266,7 +1266,11 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     folder named again, as in Settings. SINGLE-PHASE; writes the save's own local.cfg.
     #   RaceCommand action=sync (T-19), outside a flight, TWO-PHASE: answers when the exchange of
     #     this scene has nothing left to do, with the newest own standing and each rival's
-    #     (`ownSeq= ownFlights= rivals= rival1=<id>,<seq>,<flights>,<files>/<of>`). Starts nothing.
+    #     (`ownSeq= ownFlights= rivals= rival1=<id>,<seq>,<flights>,<files>/<of>`). Starts nothing;
+    #     with now=true it first asks for a poll, and it answers offline too.
+    #   RaceCommand action=offline|online (T-19), any scene of a running race, SINGLE-PHASE: the
+    #     shared folder counts as away for the exchange until `online`, a load of another save or
+    #     another folder. No file is touched.
     "RaceCommand",
     # ADDITIVE (77 -> 78 implemented, reserved unchanged at 4), multiplayer plan R1-10:
     #   RaceSetup action=create race= name= folder= mode= preset= [look= sites= noRetakes=
@@ -6799,10 +6803,14 @@ SETVESSELORBIT_REASONS: Tuple[str, ...] = (
 # RaceCommand: mirrored from TestCommands/TestCommandRaceCommand.cs (RaceCommandSourceSyncTests).
 # `action` is not a closed-arg row (RouteCommand and KscAction own the key too).
 RACECOMMAND_VERB = "RaceCommand"
-RACECOMMAND_ACTIONS: Tuple[str, ...] = ("status", "set-folder", "sync")
+RACECOMMAND_ACTIONS: Tuple[str, ...] = ("status", "set-folder", "sync", "offline", "online")
 # Each action's own args; every one of them is REQUIRED.
 RACECOMMAND_ACTION_KEYS: Dict[str, Tuple[str, ...]] = {"status": (), "set-folder": ("path",),
-                                                 "sync": ()}
+                                                 "sync": (), "offline": (), "online": ()}
+# sync's one optional arg: it asks for a poll first, as Sync now in Settings does. Lowercase only.
+RACECOMMAND_NOW_KEY = "now"
+RACECOMMAND_NOW_VALUE = "true"
+RACECOMMAND_NOW_INVALID_REASON = "racecommand-now-arg-invalid"
 RACECOMMAND_NO_RACE_REASON = "racecommand-no-race"
 # sync: a flight leaves the shared folder alone, so there is nothing to wait for. Its other
 # refusals are RaceSetup's folder-missing and race-frozen (followed by why).
@@ -6837,7 +6845,12 @@ def validate_race_command_step(index: int, step_args: Dict) -> List[str]:
             errors.append("driver.steps[%d].args.%s: %s action=%s REQUIRES it; the seam answers "
                           "REJECTED missing-arg" % (index, key, RACECOMMAND_VERB, action))
     for key in sorted(step_args):
-        if key != "action" and key not in own:
+        if key == RACECOMMAND_NOW_KEY and action == "sync":
+            if step_args[key] != RACECOMMAND_NOW_VALUE:
+                errors.append("driver.steps[%d].args.%s: %r must be %r; the seam answers REJECTED %s"
+                              % (index, key, step_args[key], RACECOMMAND_NOW_VALUE,
+                                 RACECOMMAND_NOW_INVALID_REASON))
+        elif key != "action" and key not in own:
             errors.append("driver.steps[%d].args.%s: %s does not read it"
                           % (index, key, RACECOMMAND_VERB))
     return errors
@@ -11009,7 +11022,7 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
                 i, steps, race_declared, race_fixtures, pair_declared,
                 (spec.get("runtime") or {}).get("budgetSeconds")
                 if isinstance(spec.get("runtime"), dict) else None,
-                spec, run_save_name))
+                spec, run_save_name, step_labels))
             continue
         # A mission-kind step (design M-B1) is a HARNESS-SIDE handoff, NOT a seam
         # command: it writes nothing to the channel, so it is EXEMPT from the
@@ -12293,8 +12306,10 @@ def format_race_listing(run_id: str, rows: Sequence[Tuple[str, int, str]]) -> st
 #
 # `<rel>` is relative to the shared folder: forward slashes, no empty, `.` or `..`
 # segment, nothing absolute, no drive or stream colon, no backslash, no Windows
-# device name, each segment a plain name (race_folder_path_problem). The args are
-# literal: no `${...}` token is substituted in them. validate_spec refuses a bad
+# device name, each segment a plain name (race_folder_path_problem). A whole segment
+# may be a `${<label>.<field>}` of an earlier seam step (a player id is new in every
+# run: `players/${me.playerId}/payload`); the checks above are made again with what
+# it stands for. No other arg takes a token. validate_spec refuses a bad
 # step before any boot; run.py re-checks the same args at run time and then refuses
 # any target or fixture entry whose path on disk passes through a link or junction
 # or resolves outside its folder. A refused or failed step is the HARNESS's fault:
@@ -12435,10 +12450,13 @@ def race_folder_path_parts(path: str) -> Tuple[str, ...]:
 
 
 def race_folder_args_problems(where: str, args: Any, race_declared: bool,
-                              race_fixtures: Optional[Iterable[str]] = None) -> List[str]:
+                              race_fixtures: Optional[Iterable[str]] = None,
+                              ref_fault: Optional[Callable[[str], str]] = None) -> List[str]:
     """Errors for one raceFolder step's ``args``. validate_spec calls it before any
     boot and run.py again before it touches the folder. ``race_fixtures`` as in
-    validate_race_fixture (None defers the existence check to run time)."""
+    validate_race_fixture (None defers the existence check to run time).
+    ``ref_fault`` says what is wrong with a ``<label>`` that ``path`` names; without it
+    (at run time, when every token is replaced) no token is allowed."""
     errors: List[str] = []
     if not race_declared:
         errors.append("%s: a %s step needs a [fixture.%s] block, which stages the folder "
@@ -12455,9 +12473,10 @@ def race_folder_args_problems(where: str, args: Any, race_declared: bool,
         if key in args and not isinstance(value, str):
             errors.append("%s.args.%s: must be a string, got %s"
                           % (where, key, type(value).__name__))
-        elif isinstance(value, str) and "${" in value:
-            errors.append("%s.args.%s: %r carries a ${...} token; raceFolder args are "
-                          "literal (the target is always under %s)"
+        elif isinstance(value, str) and "${" in value and (
+                key != RACE_FOLDER_PATH_KEY or ref_fault is None):
+            errors.append("%s.args.%s: %r carries a ${...} token; only a path may, and only "
+                          "until the step runs (the target is always under %s)"
                           % (where, key, value, RACE_SHARED_TOKEN))
     op = args.get(RACE_FOLDER_OP_KEY)
     if op not in RACE_FOLDER_OPS:
@@ -12483,7 +12502,19 @@ def race_folder_args_problems(where: str, args: Any, race_declared: bool,
         errors.append("%s.args.%s: op=%s reads no fixture; drop the key"
                       % (where, RACE_FOLDER_FROM_KEY, op))
     if RACE_FOLDER_PATH_KEY in args:
-        problem = race_folder_path_problem(args.get(RACE_FOLDER_PATH_KEY))
+        path = args.get(RACE_FOLDER_PATH_KEY)
+        if ref_fault is not None and isinstance(path, str):
+            for part in path.split("/"):
+                refs = find_handle_refs(part)
+                if "${" in part and (len(refs) != 1 or refs[0][0] != part):
+                    errors.append("%s.args.%s: %r: a segment is a plain name or one whole "
+                                  "${<label>.<field>}" % (where, RACE_FOLDER_PATH_KEY, part))
+                for _token, ref, _field in refs:
+                    fault = ref_fault(ref)
+                    if fault:
+                        errors.append("%s.args.%s: %s" % (where, RACE_FOLDER_PATH_KEY, fault))
+            path = HANDLE_REF_RE.sub("x", path)
+        problem = race_folder_path_problem(path)
         if problem is not None:
             errors.append("%s.args.%s: %r %s; it must name an entry inside the race "
                           "shared folder" % (where, RACE_FOLDER_PATH_KEY,
@@ -12541,12 +12572,14 @@ def validate_harness_step(index: int, steps: Sequence[Any], race_declared: bool,
                           pair_declared: bool = False,
                           budget_seconds: Any = None,
                           spec: Optional[Dict] = None,
-                          run_save_name: Optional[str] = None) -> List[str]:
+                          run_save_name: Optional[str] = None,
+                          step_labels: Optional[Dict[str, int]] = None) -> List[str]:
     """Errors for the harness step ``steps[index]``: its kind, its step-level keys,
     its place (after the boot, before a later seam step, not after the quit) and
     its kind's args. ``pair_declared`` / ``budget_seconds`` are what a ``barrier``
     step is checked against (the spec's ``[pair]`` block, ``runtime.budgetSeconds``),
-    ``spec`` / ``run_save_name`` what a ``raceSave`` step's save is."""
+    ``spec`` / ``run_save_name`` what a ``raceSave`` step's save is, ``step_labels`` what a
+    ``raceFolder`` step's path may name."""
     where = "driver.steps[%d]" % index
     step = steps[index]
     errors: List[str] = []
@@ -12567,8 +12600,9 @@ def validate_harness_step(index: int, steps: Sequence[Any], race_declared: bool,
         errors.append("%s: no seam step follows this harness step; it must sit between "
                       "two seam steps" % where)
     if kind == RACE_FOLDER_STEP:
-        errors.extend(race_folder_args_problems(where, step.get("args"), race_declared,
-                                                race_fixtures))
+        errors.extend(race_folder_args_problems(
+            where, step.get("args"), race_declared, race_fixtures,
+            lambda ref: handle_ref_fault(ref, index, steps, step_labels or {})))
     elif kind == BARRIER_STEP:
         earlier_names = [barrier_name(s) for s in earlier
                          if harness_step_kind(s) == BARRIER_STEP]
@@ -17208,6 +17242,7 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     # RaceCommand action=set-folder and action=sync; their other refusals are RaceSetup's, below.
     "racecommand-no-race": "driver-gate",
     "racecommand-in-flight": "driver-gate",
+    "racecommand-now-arg-invalid": "driver-arg",
     "other-race": "driver-gate",
     "own-files-unreadable": "driver-gate",
     "local-format-newer": "driver-gate",

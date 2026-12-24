@@ -1,0 +1,265 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using Parsek.TestCommands;
+using Parsek.Tests.Generators;
+using Xunit;
+
+namespace Parsek.Tests.Race
+{
+    /// <summary>
+    /// Plays the steps of a lane whose saves share, on real files, before it flies: the setup, the host's exchange
+    /// (<see cref="ParsekRaceBoot"/>, <see cref="RaceSyncDriver"/>, the transport and the import) and the read of the
+    /// own flights are the game's own code. Only stock and the recorder are played by hand.
+    /// </summary>
+    public abstract class RaceLaneRig : IDisposable
+    {
+        private protected readonly List<string> log = new List<string>();
+        private protected readonly List<string> messages = new List<string>();
+        private protected readonly ParsekRaceBoot boot = new ParsekRaceBoot { OwnVesselForTesting = () => false };
+        private protected readonly string root = Path.Combine(Path.GetTempPath(), "parsek-race-lane-" + Guid.NewGuid().ToString("N"));
+        private protected RaceSession session;
+        private protected string save;
+
+        private protected const string Seam = "TestCommands";
+        private protected const double TeleportUT = 40, OrbitUT = 41.25;
+
+        protected RaceLaneRig()
+        {
+            Reset();
+            ParsekLog.TestSinkForTesting = log.Add;
+            ParsekLog.ScreenMessageSinkForTesting = (text, seconds) => messages.Add(text);
+            ParsekGameModeGate.ModeOverrideForTesting = Game.Modes.CAREER;
+            RaceSites.WorldForTesting = new FakeRaceSitesWorld();
+            Directory.CreateDirectory(SharedPath);
+        }
+
+        public void Dispose()
+        {
+            RaceSites.Reconcile(SitesState.Stock, "test");
+            RaceSites.WorldForTesting = null;
+            Reset();
+            ParsekLog.SuppressLogging = true;
+            Directory.Delete(root, true);
+        }
+
+        private protected static void Reset()
+        {
+            RaceGate.Clear(out _);
+            RaceFreeze.ResetForTesting();
+            ParsekGameModeGate.ResetForTesting();
+            RecordingPaths.SaveRootOverrideForTesting = null;
+            RecordingStore.ResetForTesting();
+            Ledger.ResetForTesting();
+            ParsekScenario.ResetInstanceForTesting();
+            EffectiveState.ResetCachesForTesting();
+            ParsekLog.ResetTestOverrides();
+        }
+
+        // ------------------------------------------------------------------ the two saves
+
+        private protected string SharedPath => Path.Combine(root, "shared");
+
+        private protected string SaveDirectory(string name)
+        {
+            return Path.Combine(root, "saves", name);
+        }
+
+        /// <summary>A new save with its race directory on the disk.</summary>
+        private protected sealed class DiskSave : IRaceNewSave
+        {
+            internal string Directory;
+            internal Action BeforeStart;
+
+            public bool Exists => false;
+            public IRaceFolder RaceFolder => Parsek.RaceFolder.ForSave(Directory);
+
+            public bool Create(out string detail)
+            {
+                detail = null;
+                System.IO.Directory.CreateDirectory(Path.Combine(Directory, "Parsek", "Recordings"));
+                return true;
+            }
+
+            public bool Mark(RaceLink link, out string detail)
+            {
+                detail = null;
+                return true;
+            }
+
+            public bool Start(bool unscoredAccepted)
+            {
+                BeforeStart();
+                return true;
+            }
+
+            public bool Discard() => true;
+        }
+
+        private protected readonly Dictionary<string, RaceLink> links = new Dictionary<string, RaceLink>();
+
+        private protected void Setup(RaceSavePlan plan)
+        {
+            boot.DecideAtRequest(GameScenes.MAINMENU, default(ParsekRaceBoot.GameFacts));
+            links[plan.SaveName] = plan.Link;
+            string reason;
+            var made = new DiskSave { Directory = SaveDirectory(plan.SaveName), BeforeStart = () => Load(plan.SaveName) };
+            Assert.True(ParsekRaceSetup.Run(plan, made, RaceSharedFolder.Open(SharedPath), out reason), reason);
+            Begin(false, true);
+            ParsekLog.Info(Seam, TestCommandNewGame.FormatCompleteLine(TestCommandRaceSetup.BuildCompletePayload(plan,
+                TestCommandNewGame.BuildCompletePayload(NewGameMode.Career, NewGamePreset.Easy, plan.SaveName, "SPACECENTER", 1, 250000, 0, 0)), 11.0));
+        }
+
+        private protected static RaceInstall Install()
+        {
+            RaceInstall install = RaceCreatePlanTests.Install();
+            install.UtcNow = DateTime.UtcNow;
+            return install;
+        }
+
+        /// <summary>A save is loaded, with the flights it holds.</summary>
+        private protected void Load(string name, params Recording[] flights)
+        {
+            save = name;
+            RecordingPaths.SaveRootOverrideForTesting = SaveDirectory(name);
+            RecordingStore.ResetForTesting();
+            Ledger.ResetForTesting();
+            EffectiveState.ResetCachesForTesting();
+            foreach (Recording rec in flights)
+                Commit(rec);
+            var mark = new ConfigNode("SCENARIO");
+            RaceLinkCodec.Write(mark, links[name]);
+            var facts = new ParsekRaceBoot.GameFacts { HasGame = true, RaceNode = mark, ActiveGameMode = true, SaveFolder = name };
+            Assert.Null(ParsekRaceBoot.RefuseStart(facts, "SPACECENTER"));
+            boot.DecideAtRequest(GameScenes.SPACECENTER, facts);
+            ParsekRaceBoot.ApplyAfterLoad(ParsekRaceBoot.DecideFor(facts), "SPACECENTER");
+        }
+
+        /// <summary>A scene of the loaded save begins; the one before it ends.</summary>
+        private protected void Begin(bool inFlight = false, bool loadedSave = false)
+        {
+            session?.Sync.Stop();
+            // lastSyncRealTime counts whole seconds, and between two scenes of the game there is more than one.
+            if (session != null)
+                Thread.Sleep(1000 - DateTime.UtcNow.Millisecond);
+            session = RaceSession.Open(links[save], RaceFolder.ForSave(SaveDirectory(save)));
+            boot.StartSync(session, save, inFlight, loadedSave);
+        }
+
+        private protected void LoadGame(string name, params Recording[] flights)
+        {
+            Load(name, flights);
+            Begin(false, true);
+        }
+
+        // ------------------------------------------------------------------ the lane's steps
+
+        private protected void Label(string label)
+        {
+            ParsekLog.Info(Seam, TestCommandMissionMark.FormatMarkMessage(label, 12.5));
+        }
+
+        /// <summary><c>RaceCommand action=sync</c>, as its applier polls it.</summary>
+        /// <param name="afterADoing">The verb's shortest time is waited out only where it matters.</param>
+        private protected void Sync(bool afterADoing = false)
+        {
+            Assert.Null(TestCommandRaceCommand.DecideSyncStart(true, session.HasFolder, false, null));
+            DateTime began = DateTime.UtcNow;
+            string lastSync;
+            do
+            {
+                Thread.Sleep(5);
+                lastSync = session.Runtime.ReadLastSync();
+                Assert.True((DateTime.UtcNow - began).TotalSeconds < 20, "the exchange does not end:\n" + string.Join("\n", log));
+            }
+            while (!TestCommandRaceCommand.IsSyncDone(session.Local.LastSyncRealTime, lastSync,
+                (DateTime.UtcNow - began).TotalSeconds + (afterADoing ? 0 : TestCommandRaceCommand.SyncMinSeconds), session.Sync.Step()));
+            LogSync(lastSync);
+        }
+
+        /// <summary><c>RaceCommand action=sync now=true</c>.</summary>
+        private protected void SyncNow()
+        {
+            session.Sync.RequestSyncNow();
+            DateTime began = DateTime.UtcNow;
+            while (!TestCommandRaceCommand.IsRequestedSyncDone(session.Sync.IsSyncRequested, TestCommandRaceCommand.SyncMinSeconds, session.Sync.Step()))
+            {
+                Thread.Sleep(5);
+                Assert.True((DateTime.UtcNow - began).TotalSeconds < 20, "the exchange does not end:\n" + string.Join("\n", log));
+            }
+            LogSync(session.Runtime.ReadLastSync());
+        }
+
+        private void LogSync(string lastSync)
+        {
+            ParsekLog.Info(Seam, TestCommandRaceCommand.FormatLine(TestCommandRaceCommand.BuildSyncPayload(lastSync,
+                session.Runtime.ReadOwnStanding(), session.Runtime.ReadRivals())));
+        }
+
+        private protected void ListHandles(ListHandlesKind kind)
+        {
+            List<KeyValuePair<string, string>> payload = kind == ListHandlesKind.Board
+                ? TestCommandBoardReadback.BuildPayload(session.Runtime.Board, session.Manifest)
+                : TestCommandListHandles.BuildCommittedPayload(RecordingStore.CommittedRecordings.Select(r =>
+                    (IReadOnlyList<CommittedRow>)new[] { new CommittedRow { RecordingId = r.RecordingId } }).ToList());
+            ParsekLog.Info(Seam, string.Format("listhandles kind={0} count={1} truncated={2}{3}", TestCommandListHandles.KindToken(kind),
+                TestCommandListHandles.CountFromPayload(payload, kind), TestCommandListHandles.TruncatedFromPayload(payload),
+                kind == ListHandlesKind.Board ? TestCommandBoardReadback.SummaryTail(payload) : TestCommandListHandles.ChainsLogTail(payload, kind)));
+            foreach (string line in TestCommandBoardReadback.LogLines(payload, kind))
+                ParsekLog.Info(Seam, line);
+        }
+
+        /// <summary>The recorder's flight, with the files its commit writes: at 40 a teleport takes it into orbit.</summary>
+        private protected Recording Fly()
+        {
+            string folder = Path.Combine(SaveDirectory(save), "Parsek", "Recordings");
+            const string id = "rec_0123456789abcdef0123456789abcdef";
+            var rec = new Recording
+            {
+                RecordingId = id, TreeId = "tree_0123456789abcdef0123456789abcdef", VesselName = "Jumping Flea", ExplicitStartUT = 20, ExplicitEndUT = 120,
+                MergeState = MergeState.Immutable,
+                // The seam marks the flight from its start.
+                ToolUses = new List<ToolUse> { new ToolUse { Kind = ToolKind.TestTooling, FirstUT = 20 }, new ToolUse { Kind = ToolKind.CheatTeleport, FirstUT = TeleportUT } },
+            };
+            for (int ut = 20; ut <= 120; ut += 10)
+                rec.Points.Add(new TrajectoryPoint { ut = ut, altitude = 70, bodyName = "Kerbin" });
+            TrajectorySidecarV2.Write(Path.Combine(folder, id + ".prec"), rec, 1);
+            SnapshotSidecarCodec.Write(Path.Combine(folder, id + "_ghost.craft"), VesselSnapshotBuilder.FleaRocket("Jumping Flea", "Jebediah Kerman", 7).Build());
+            rec.PrecHash = SidecarContentHash.ComputeFile(Path.Combine(folder, id + ".prec"));
+            rec.GhostSnapshotHash = SidecarContentHash.ComputeFile(Path.Combine(folder, id + "_ghost.craft"));
+            return rec;
+        }
+
+        private protected static void Commit(Recording rec)
+        {
+            var tree = new RecordingTree { Id = rec.TreeId, TreeName = "Jumping Flea", RootRecordingId = rec.RecordingId };
+            tree.AddOrReplaceRecording(rec);
+            RecordingStore.AddCommittedInternal(rec);
+            RecordingStore.AddCommittedTreeInternal(tree);
+        }
+
+        /// <summary>What stock pays in that flight, as its commit books it.</summary>
+        private protected static void BookMilestones(string recordingId, params string[] ids)
+        {
+            foreach (string id in ids)
+                Ledger.AddAction(new GameAction { Type = GameActionType.MilestoneAchievement, MilestoneId = id, UT = OrbitUT, RecordingId = recordingId });
+        }
+
+        private protected static void Book(GameActionType type)
+        {
+            Ledger.AddAction(new GameAction { Type = type, UT = 5, FacilityId = "SpaceCenter/TrackingStation", ToLevel = 2 });
+        }
+
+        private protected void FramesFor(double seconds)
+        {
+            DateTime until = DateTime.UtcNow.AddSeconds(seconds);
+            while (DateTime.UtcNow < until)
+            {
+                session.Sync.Step();
+                Thread.Sleep(5);
+            }
+        }
+    }
+}

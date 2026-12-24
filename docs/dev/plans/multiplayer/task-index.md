@@ -279,7 +279,7 @@ went.
 | R3E-21 | Keep and prune | M | R3E-11, R3E-18 | - | - | - | no | - | merged #3568 |
 | R3E-22 | "N shared flights left the game" | S | R3E-04, R3E-27 | - | - | - | no | R3E-18 | merged #3525 |
 | R3E-23 | The copy worker (only with the owner's yes) | M | R3E-16 | S8a, S8b | - | r3e Q2 (yes) | in-game | - | 4 |
-| R3E-24 | In-game exchange check | S | R3E-18, R3E-20 | - | - | - | in-game | - | 1 |
+| R3E-24 | In-game exchange check | S | R3E-18, R3E-20 | - | - | - | in-game | - | 1 (in review, branch `mp/r3e-24-exchange-check`) |
 | R3E-25 | Uncounted parts, save marks and `contentDi... | M | R3E-03, R3E-04, R3E-08, R3E-09, R3E-10, R3E-15, R3E-18, R3E-19, R1-20, R1-22 | - | - | - | no | - | merged #3582, #3599 |
 | R3E-26 | The derived public trajectory | M | R3E-02 | - | - | - | no | - | merged #3491 |
 | R3E-27 | A flight that cannot be read stays as it was last shared | S-M | R3E-04 | - | - | - | no | - | merged #3525 |
@@ -397,13 +397,13 @@ went.
 | T-16 | Generator `RaceFolderBuilder` | M | R3E-04, R1-10 | - | - | - | no | - | merged #3502 |
 | T-17 | Committed shared-folder fixtures | S | T-16 | - | - | - | no | - | merged #3552 |
 | T-18 | Two-machine simulator bound to the ports | M | T-02, R3E-04, R3E-16 | - | R3E-20 (self-heal case) | - | no | - | merged #3525 |
-| T-19 | `RaceCommand action=sync` | S | T-12, R3E-17, R3E-18 | - | - | - | no (rides a lane) | - | 0 (`sync` in review, branch `mp/lead-land-2026-12-23`; `offline` and `online` left) |
+| T-19 | `RaceCommand action=sync` | S | T-12, R3E-17, R3E-18 | - | - | - | no (rides a lane) | - | 0 (`sync` merged; `offline` and `online` in review, branch `mp/r3e-24-exchange-check`) |
 | T-20 | `ListHandles kind=rivals` | S | R3W-05, R3W-09 | - | - | - | no (rides a lane) | R3W-09 | merged #3533 |
 | T-21 | Race evaluator, part 2: structure facets an... | M | T-05, T-03, R3E-04, T-38 | - | R3E-19 (adds the witness-log facet) | - | no | - | 0 (in review, branch `mp/lead-land-2026-12-23`) |
 | T-22 | Race grep gate: rival store names only in a... | - | dropped: work moved to R3W-27 | - | - | - | - | - | - |
 | T-23 | Isolation byte-identity test (6.4) | - | dropped: work moved to R3W-29 | - | - | - | - | - | - |
 | T-24 | Lane RACE-2-import-generator-folder | S | T-17, T-19, T-20, T-21 | - | R3W-20 (adds the Tracking Station step) | - | flight | - | 1 |
-| T-25 | Lane RACE-8-export-self-heal-offline | S | T-19, T-21, T-06, R3E-20 | - | - | - | flight | - | 1 |
+| T-25 | Lane RACE-8-export-self-heal-offline | S | T-19, T-21, T-06, R3E-20 | - | - | - | flight | - | 1 (in review, branch `mp/r3e-24-exchange-check`; not flown) |
 | T-26 | Lane RACE-3-rival-ghosts-flight | M | T-17, T-19, T-20 | - | - | - | flight | - | 1 |
 | T-27 | Lane RACE-4-isolation-whole-save | M | T-04, T-05, T-17, T-19 | - | R3W-18, R3W-24 (content) | T Q2 (answered: a) | flight | - | 1 |
 | T-28 | Lane RACE-6-two-saves-in-turn | M | R1-10, R1-11, T-19, T-20, T-21, R3E-16, T-39 | - | R4-04 (row assertion) | T Q1 (assumed a) | flight | - | 1 (board row in review, branch `mp/lead-land-2026-12-23`; the rest left) |
@@ -618,7 +618,7 @@ tasks in order. "The join" is the branch `mp/lead-land-2026-12-23`.
 
 | Track | Built, to merge first | Free now | Then | PC (a leased copy) |
 |---|---|---|---|---|
-| Sharing | - | R3E-20 | R3E-24 | no |
+| Sharing | R3E-24 with T-25 and the rest of T-19 | - | - | RACE-8, RACE-9 |
 | Facts and rules | R3E-09 with the debug completions of R6-01 and R6-05 | - | R6-11 | R3E-09 one batch |
 | Lanes and test tooling | T-21, T-39, T-41, T-42, T-48, `sync` of T-19 (the join) | T-35, T-36 (their other halves), T-46 | T-53's flights (T-50 is built), T-24, T-26, T-27, T-32, T-33, the rest of T-28 | a flight each; RACE-6, RACE-1 and RACE-9 |
 | Space centers | R1-27 (the join) | - | - | RACE-16, RACE-17 |
@@ -674,7 +674,7 @@ single-player half on RACE-20 (T-44).
 
 | Wave | Tasks |
 |---|---|
-| owed by merged tasks | RACE-9 with its 21 cells (R1-27's is the last; its split is interim); H15 with R5-09's |
+| owed by merged tasks | RACE-9 with its 22 cells (R3E-24's is the last; its split is interim); H15 with R5-09's |
 | 0 | R1-19, R1-26, R1-27, R4-11 (camera half) |
 | 1 | R3E-09 |
 | 2 | R3E-24 |
@@ -1076,7 +1076,7 @@ to S2), flown under a lease (T-60); the generated-spec byte gate (T-50); R3E-30'
 | T-20 | `ListHandles kind=rivals` | merged #3533 |
 | T-54 | Paired lanes in the parallel runner | merged #2685 |
 | T-60 | Campaign ladders under a copy lease | merged #3402 |
-| T-19 | `RaceCommand action=sync` | 0 (`sync` in review, branch `mp/lead-land-2026-12-23`; `offline` and `online` left) |
+| T-19 | `RaceCommand action=sync` | 0 (`sync` merged; `offline` and `online` in review, branch `mp/r3e-24-exchange-check`) |
 | T-21 | Race evaluator, part 2: structure facets an... | 0 (in review, branch `mp/lead-land-2026-12-23`) |
 | T-35 | Lane RACE-10-flight-batch (the FLIGHT host) | 0 (rival half merged #3578) |
 | T-39 | Lane RACE-6, first form: two saves exchange through the seam only | 0 (in review, branch `mp/lead-land-2026-12-23`; not flown) |
@@ -1162,7 +1162,7 @@ foreign edit of the own subfolder heals.
 
 Exit proof: `RaceSyncWitnessTests` and `RaceSyncLoopbackTests` (R3E-19) with T-21's witness facet;
 `RaceSyncRebuildTests` (R3E-29); R3E-20's heal tests; R3E-24's in-game `RaceExchange` cell on
-RACE-9; lane RACE-8-export-self-heal-offline (T-25); the integration lanes RCI-1 to RCI-9 (T-55),
+RACE-9 and RACE-8; lane RACE-8-export-self-heal-offline (T-25); the integration lanes RCI-1 to RCI-9 (T-55),
 flown after MS-2; lane RACE-13-paired-copies when T-34 is taken (optional, needs the whole
 machine).
 
@@ -1172,8 +1172,8 @@ machine).
 | R3E-29 | The own shared history comes back from the folder | merged #3568 |
 | R3E-20 | Self-heal of the own subfolder | 0 |
 | T-34 | Lane RACE-13-paired-copies (optional; a spec on T-54) | 1 |
-| R3E-24 | In-game exchange check | 1 |
-| T-25 | Lane RACE-8-export-self-heal-offline | 1 |
+| R3E-24 | In-game exchange check | 1 (in review, branch `mp/r3e-24-exchange-check`) |
+| T-25 | Lane RACE-8-export-self-heal-offline | 1 (in review, branch `mp/r3e-24-exchange-check`; not flown) |
 | T-55 | Race integration variants (lanes RCI-1 to RCI-9) | 2 |
 
 ### F.8 MS-4 The rival world beyond flight (30 tasks, 28 merged; left: waves 1 to 1)

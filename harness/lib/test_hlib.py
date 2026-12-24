@@ -5265,7 +5265,10 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # The race campaign (multiplayer T-50) ENTERED on 2026-12-23: the CS lanes' own
     # LedgerGroundTruth batch, whose split the generator regexes while the schedule calls a
     # lane never flown. Each leaves with that word.
+    # RACE-8-export-self-heal-offline ENTERED on 2026-12-24 (multiplayer T-25: RaceExchange over a
+    # flight, `total=5` literal with the split regexed). Not an H-series id.
     INTERIM_PIN_IDS: set = {
+        "RACE-8-export-self-heal-offline",
         "RCA-1-first-orbit",
         "RCA-2-mun-flyby",
         "RCB-1-earlier-orbit",
@@ -8247,7 +8250,7 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
         "RACE-9-sc-batch": ("SPACECENTER", {
             "RaceMode": 9,
             "RaceSites": 4,
-            "RaceExchange": 4,
+            "RaceExchange": 5,
             "SpaceRace": 2,
             "RaceLooks": 2,
         }),
@@ -8290,9 +8293,10 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
     # LEFT the same day on its green flight, pinned whole.
     # RACE-9 ENTERED 2026-12-23 (multiplayer T-29), every constituent, and LEFT the same day on its
     # green flight with twenty cells (2026-12-23_1006). It came BACK for R1-27's fourth RaceExchange
-    # cell and LEFT on the green flight with all twenty-one (2026-12-23_1931), pinned whole.
+    # cell and LEFT on the green flight with all twenty-one (2026-12-23_1931), pinned whole. It is
+    # BACK for R3E-24's fifth RaceExchange cell (2026-12-24), not flown yet.
     # RACE-23 ENTERED 2026-12-23 (multiplayer T-35) and LEFT the same day on its green flight (`_1743`).
-    INTERIM_PIN_IDS: set = set()
+    INTERIM_PIN_IDS: set = {"RACE-9-sc-batch"}
 
     # PER-CONSTITUENT NARROWING of INTERIM_PIN_IDS. A member listed here has only
     # the named constituents interim, and every OTHER constituent must stay pinned
@@ -8305,7 +8309,7 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
     # used by LT-2's `SceneAndPatch`, appended 2026-09-10 (claim-gap wave A1-4) and
     # converted to measured by reading run 2026-09-10_1734; used again by the
     # 2026-11-16 audit B11 appends to LT-5 and AH-1, measured the same day.
-    INTERIM_CONSTITUENTS: dict = {}
+    INTERIM_CONSTITUENTS: dict = {"RACE-9-sc-batch": {"RaceExchange"}}
 
     def _constituent_is_interim(self, sid, category):
         if sid not in self.INTERIM_PIN_IDS:
@@ -11404,7 +11408,8 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "RACE-24-rival-cells-orbit.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `bdock-recorded`: RaceRivalLane with the player in orbit, then RaceRivalLaneTrackingStation in the Tracking Station (multiplayer T-35, T-36). Flown twice on 2026-12-23, no cell failed, the lane's own pin corrected; owed: a green flight",
         "RACE-22-content-dump.toml": "tier=operator by PURPOSE, NOT debt: a dev tool run as a lane (multiplayer R1-19): at the main menu of stock-tree the in-game category RaceDev writes race-content-dump.cfg, the input of scripts/race/build_content_table.py; flown when a race content table is made, once each on stock, with ReStock and with ReStock+. LIVE-PROVEN 2026-12-23: those three flights made race-content-1",
         "RACE-1-setup-create-join.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: a race created, joined by three players, refused for five reasons, B starting over, then the career save and the creator's race save loaded again (multiplayer T-13, with R1-23 and T-12). LIVE-PROVEN 2026-12-23 (`2026-12-23_1147`, 90 s); red since on six old patterns (`2026-12-23_1936`), corrected; owed: that flight again",
-        "RACE-9-sc-batch.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: a race created, joined as a second player at slot 1, then the Space Center race categories as one batch in that race save (multiplayer T-29). LIVE-PROVEN 2026-12-23 with all twenty-one cells (`2026-12-23_1931`, 20 passed, 1 skipped, 95 s)",
+        "RACE-8-export-self-heal-offline.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: a short pad flight is shared while the folder is cut off, goes out when it is back, and is put back after run.py damages it there; then the exchange cells over that flight (multiplayer T-25). AUTHORED 2026-12-24, NEVER FLOWN; owed: its first flight",
+        "RACE-9-sc-batch.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: a race created, joined as a second player at slot 1, then the Space Center race categories as one batch in that race save (multiplayer T-29). LIVE-PROVEN 2026-12-23 with all twenty-one cells (`2026-12-23_1931`, 20 passed, 1 skipped, 95 s); its twenty-second (R3E-24) owes a flight",
         "RACE-15-content-check-launch-warning.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-sandbox` (stock-tree) with the race overlay `sandbox` over it: the Jumping Flea with a MechJeb case takes off and the player is told once that the flight will not score because of that case (multiplayer T-41). AUTHORED 2026-12-23, NEVER FLOWN; owed: its first flight",
         "RACE-16-refused-load-modded-kerbin.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (modded-compat, for its Kopernicus) with the race overlay `career-no-unscored` over it: the load is refused at the main menu and the race's part of the save is as it was (multiplayer T-42). AUTHORED 2026-12-23, NEVER FLOWN; owed: its first flight",
         "RACE-17-unscored-off-at-load.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-minimal, for its tech tree) with the race overlay `career-no-unscored` over it: the load is refused at the main menu without a question (multiplayer T-42). AUTHORED 2026-12-23, NEVER FLOWN; owed: its first flight",
@@ -20864,7 +20869,8 @@ class RaceCommandSourceSyncTests(unittest.TestCase):
             self.assertEqual("driver-arg", hlib.classify_seam_refusal_subkind(consts[name]))
         self.assertEqual(set(hlib.RACECOMMAND_ACTIONS), set(hlib.RACECOMMAND_ACTION_KEYS))
         self.assertEqual({v for k, v in consts.items() if k.endswith("Key") and k != "ActionKey"},
-                         {k for keys in hlib.RACECOMMAND_ACTION_KEYS.values() for k in keys})
+                         {k for keys in hlib.RACECOMMAND_ACTION_KEYS.values() for k in keys}
+                         | {hlib.RACECOMMAND_NOW_KEY})
         self.assertEqual(consts["PathKey"], hlib.RACE_FOLDER_ARG_BY_VERB["RaceCommand"])
         self.assertEqual(consts["NoRaceReason"], hlib.RACECOMMAND_NO_RACE_REASON)
 
@@ -20893,6 +20899,10 @@ class RaceCommandSourceSyncTests(unittest.TestCase):
         # An ERROR names no refusal: the verb waited in vain.
         self.assertEqual(hlib.RACECOMMAND_SYNC_TIMEOUT_REASON, consts["SyncTimeoutReason"])
         self.assertEqual("", hlib.classify_seam_refusal_subkind(consts["SyncTimeoutReason"]))
+        self.assertEqual((hlib.RACECOMMAND_NOW_KEY, hlib.RACECOMMAND_NOW_VALUE),
+                         (consts["NowKey"], consts["NowTrue"]))
+        self.assertEqual(hlib.RACECOMMAND_NOW_INVALID_REASON, consts["NowInvalidReason"])
+        self.assertEqual("driver-arg", hlib.classify_seam_refusal_subkind(consts["NowInvalidReason"]))
 
     def test_the_role_is_the_changing_actions(self):
         self.assertEqual(hlib.TAIL_ROLE_WORLD_MUTATING, hlib.SEAM_VERB_TAIL_ROLE["RaceCommand"])
@@ -20902,6 +20912,12 @@ class RaceCommandSourceSyncTests(unittest.TestCase):
         check = hlib.validate_race_command_step
         self.assertEqual([], check(3, {"action": "status"}))
         self.assertEqual([], check(3, {"action": "sync"}))
+        self.assertEqual([], check(3, {"action": "sync", "now": "true"}))
+        self.assertIn("racecommand-now-arg-invalid", check(3, {"action": "sync", "now": True})[0])
+        for action in ("offline", "online"):
+            self.assertEqual([], check(3, {"action": action}))
+            self.assertIn("args.now: RaceCommand does not read it",
+                          check(3, {"action": action, "now": "true"})[0])
         self.assertIn("args.path", check(3, {"action": "sync", "path": "${raceShared}"})[0])
         self.assertIn("missing-arg", check(3, {})[0])
         self.assertIn("unknown-action", check(3, {"action": "Status"})[0])
@@ -33757,7 +33773,7 @@ class RaceSharedFolderSpecTests(unittest.TestCase):
                          "RACE-15-content-check-launch-warning.toml",
                          "RACE-16-refused-load-modded-kerbin.toml",
                          "RACE-17-unscored-off-at-load.toml",
-                         "RACE-6-two-saves-in-turn.toml",
+                         "RACE-6-two-saves-in-turn.toml", "RACE-8-export-self-heal-offline.toml",
                          "RACE-19-setup-screens.toml",
                          "SITES-1-four-sites.toml", "SITES-2-sites-restore.toml",
                          "SITES-3-launch-rules.toml",
@@ -34017,7 +34033,7 @@ class SnapshotSavesSpecTests(unittest.TestCase):
 
     # The committed specs that name second saves, with how many.
     SNAPSHOT_SAVES_SPECS = {"RACE-1-setup-create-join.toml": 5, "RACE-9-sc-batch.toml": 2,
-                            "RACE-6-two-saves-in-turn.toml": 2,
+                            "RACE-6-two-saves-in-turn.toml": 2, "RACE-8-export-self-heal-offline.toml": 1,
                             "RACE-19-setup-screens.toml": 2,
                             "SITES-1-four-sites.toml": 4, "SITES-2-sites-restore.toml": 4,
                             "SITES-3-launch-rules.toml": 3}
@@ -34179,8 +34195,11 @@ class RaceFolderHarnessStepSpecTests(unittest.TestCase):
             (self._step(op="delete"), "required for op=delete"),
             (self._step(op="edit", path="a", **{"from": "fixtures/race/holder-gen2"}),
              "reads no fixture"),
-            (self._step(op="delete", path="${raceShared}/a"), "${...} token"),
-            (self._step(op="delete", path="${s0.dir}"), "${...} token"),
+            (self._step(op="delete", path="${raceShared}/a"), "one whole ${<label>.<field>}"),
+            (self._step(op="delete", path="${s0.dir}"), "names no step label"),
+            (self._step(op="delete", path="a${0001.dir}"), "one whole ${<label>.<field>}"),
+            (self._step(op="delete", path="a/${0001.dir}/../b"), "'..' segment"),
+            (self._step(op="replace", **{"from": "${0001.dir}"}), "${...} token"),
             (self._step(op="delete", path="a", Path="b"), "unknown key"),
             (self._step(op="delete", path="a", isolated="true"), "unknown key"),
             (self._step(op=1, path="a"), "must be a string"),
@@ -34191,6 +34210,16 @@ class RaceFolderHarnessStepSpecTests(unittest.TestCase):
             with self.subTest(step=step):
                 errs = self._new_errors(self._spec([step]))
                 self.assertTrue(any(needle in e for e in errs), errs)
+
+    def test_a_path_segment_may_be_what_an_earlier_step_answered(self):
+        me = {"cmd": "RaceCommand", "args": {"action": "status"}, "expect": "OK", "label": "me"}
+        edit = self._step(op="edit", path="players/${me.playerId}/standings/000002.cfg")
+        self.assertEqual([], self._new_errors(self._spec([me, edit])))
+        errs = self._new_errors(self._spec([edit, me]))
+        self.assertTrue(any("not EARLIER" in e for e in errs), errs)
+        # At run time every token has been replaced; one that is left is refused.
+        self.assertIn("${...} token",
+                      hlib.race_folder_args_problems("s", edit["args"], True, self.FIXTURES)[0])
 
     def test_the_step_needs_the_race_block(self):
         errs = self._errors(self._spec([self._step(op="delete", path="a")], race=False))
@@ -34265,8 +34294,9 @@ class RaceFolderHarnessStepSpecTests(unittest.TestCase):
     RACE_SAVE_STEP_SPECS = {"RACE-19-setup-screens.toml", "RACE-16-refused-load-modded-kerbin.toml",
                             "RACE-17-unscored-off-at-load.toml"}
     # The single lanes that change their own folder between two steps: SITES-3 (multiplayer R2-14)
-    # takes its first race out of it before it creates the second.
-    OWN_FOLDER_STEP_SPECS = {"SITES-3-launch-rules.toml"}
+    # takes its first race out of it before it creates the second. RACE-8 (T-25) damages its
+    # player's files in it, which her game must put back.
+    OWN_FOLDER_STEP_SPECS = {"SITES-3-launch-rules.toml", "RACE-8-export-self-heal-offline.toml"}
 
     def test_no_committed_spec_uses_a_harness_step(self):
         users = set()
@@ -34295,7 +34325,9 @@ class RaceParseRowSpecTests(unittest.TestCase):
     # RACE-9 (T-29): first flown green 2026-12-23; with all twenty cells 2026-12-23_1006.
     # RACE-6 (T-39): authored 2026-12-23, never flown.
     # RCA-1, RCB-1, RCA-2 (T-50): authored 2026-12-23, never flown.
+    # RACE-8 (T-25): authored 2026-12-24, never flown.
     RACEPARSE_ARMED_SPECS = {"RACE-1-setup-create-join.toml", "RACE-6-two-saves-in-turn.toml",
+                             "RACE-8-export-self-heal-offline.toml",
                              "RACE-9-sc-batch.toml", "RCA-1-first-orbit.toml",
                              "RCA-2-mun-flyby.toml", "RCB-1-earlier-orbit.toml"}
     # A race folder, and the scan report-only: RACE-19 (T-43) spoils its produced save's

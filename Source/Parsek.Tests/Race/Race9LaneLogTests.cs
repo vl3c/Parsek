@@ -130,6 +130,8 @@ namespace Parsek.Tests.Race
             SitesDecision due = RaceSitesPlan.Decide(new SitesState(link.SiteTableId, link.SiteSlot), new SitesState(link.SiteTableId, 3));
             Line(file, tag, "AMoveCountsFromTheNextScene: from=", link.SiteSlot.ToString(), " to=", due.Result.ToString(), " action=",
                 due.Action.ToString(), " ownVessel=", false.ToString());
+            // Bob has flown nothing, so an empty standing goes out.
+            Line(file, tag, "WhatIsSharedIsWholeForItsReader: seq=", "1", " flights=", "0", " files=", "0", " ghosts=", "0");
         }
 
         private static void SpaceRace()
@@ -156,10 +158,10 @@ namespace Parsek.Tests.Race
             Batch("RaceMode", 9, () => RaceMode(bob.Plan.Link));
             Batch("RaceSites", 4, () => Sites(bob.Plan.Link));
             // SharedFilesAreDerivedInSteps has no committed flight here.
-            Batch("RaceExchange", 4, () => RaceExchange(bob.Plan.Link), skipped: 1);
+            Batch("RaceExchange", 5, () => RaceExchange(bob.Plan.Link), skipped: 1);
             Batch("SpaceRace", 2, SpaceRace);
             Batch("RaceLooks", 2, () => Looks(bob.Plan.Link));
-            Tally("multi:5", 21, 1);
+            Tally("multi:5", 22, 1);
             lane.Status(bob);
             lane.Label("race9-done");
             return string.Join("\n", lane.log) + "\n";
@@ -183,7 +185,7 @@ namespace Parsek.Tests.Race
             string text = Fly();
             Assert.Contains("category = \"" + Categories + "\"", Spec());
             string[] required = Patterns("required");
-            Assert.Equal(30, required.Length);
+            Assert.Equal(31, required.Length);
             Assert.All(required, p => Assert.Matches(p, text));
             Assert.All(Patterns("forbidden"), p => Assert.DoesNotMatch(p, text));
         }
@@ -194,7 +196,7 @@ namespace Parsek.Tests.Race
         [InlineData("not a test game", "testGame=true name=Bob", "testGame=false name=Bob")]
         [InlineData("the shared folder is out of reach", "folder=ok", "folder=unreachable")]
         [InlineData("a failed cell", "passed=9 failed=0", "passed=8 failed=1")]
-        [InlineData("a category that runs nothing", "total=4 passed=3 failed=0 skipped=1", "total=4 passed=0 failed=0 skipped=4")]
+        [InlineData("a category that runs nothing", "total=5 passed=4 failed=0 skipped=1", "total=5 passed=0 failed=0 skipped=5")]
         [InlineData("a cell nobody pinned", "total=9 passed=9", "total=10 passed=10")]
         [InlineData("a category left out", "multi=5", "multi=4")]
         [InlineData("no live module", ".*live module instantiated.*", "")]
@@ -205,6 +207,7 @@ namespace Parsek.Tests.Race
         [InlineData("no mark in the entered game", "own mark=True", "own mark=False")]
         [InlineData("skipped: the local folder", ".*LocalFolderAndShortIds.*", "")]
         [InlineData("skipped: the move", ".*AMoveCountsFromTheNextScene.*", "")]
+        [InlineData("skipped: the exchange into another folder", ".*WhatIsSharedIsWholeForItsReader.*", "")]
         [InlineData("a move that needs no new sites", "action=RestoreThenApply ownVessel", "action=Nothing ownVessel")]
         [InlineData("a craft of his in a new save", "ownVessel=False", "ownVessel=True")]
         [InlineData("skipped: the settings pages", ".*SettingsPagesOpenAndClose.*", "")]

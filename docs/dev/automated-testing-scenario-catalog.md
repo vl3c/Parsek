@@ -151,6 +151,8 @@ report; headline values only here.
   RACE-6 (T-39) claims `two-saves` (a flight committed in one save reaches another through the
   shared folder, and the orbit stock paid in it reaches the other board) and `quickload-drop` (both leave
   the race when their player loads a save from before the flight and plays on).
+  RACE-8 (T-25) claims `export`: what a player shares while the shared folder is away goes out later
+  under its own number, and his files in the folder are put back when somebody changed or deleted them.
   RCA-1, RCB-1 and RCA-2 (T-50, T-53) claim `campaign`: two careers fly the scripted career's own
   flights in one race, in turn, and a first changes hands to the earlier day.
 

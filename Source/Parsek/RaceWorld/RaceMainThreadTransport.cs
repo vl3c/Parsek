@@ -82,6 +82,12 @@ namespace Parsek
         private int poll;
         private double onlineMs;
 
+        /// <summary>
+        /// The shared folder counts as away, whatever is on the disk. Set by the automation only, and it lasts as long
+        /// as the transport: over the scenes of one save.
+        /// </summary>
+        internal bool IsCutOff;
+
         internal RaceMainThreadTransport(string sharedRoot, RaceFolder local, RaceFileCalls files, Func<double> nowMs)
         {
             this.sharedRoot = sharedRoot;
@@ -233,7 +239,7 @@ namespace Parsek
             {
                 // Asked each time, before anything is made: a folder that went away (an unplugged drive) must
                 // not come back as an empty one, and everything else that waits for it would fail one by one.
-                if (!Directory.Exists(sharedRoot))
+                if (IsCutOff || !Directory.Exists(sharedRoot))
                     FailAll(RaceReadReasons.Offline);
                 else if (job.IsListing)
                     List(job);

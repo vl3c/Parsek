@@ -22,10 +22,12 @@ tier = "operator"
 #                 in the running game.
 #   RaceSites     4 cells. The ground of sites 1 to 3, the space center at Bob's site, the copies at
 #                 the three others, and the colour of the grass under the buildings of all four.
-#   RaceExchange  4 cells. The local race folder on the real disk; stock's rescue ships are shared
+#   RaceExchange  5 cells. The local race folder on the real disk; stock's rescue ships are shared
 #                 without the kerbal's name; a noted move to another space center counts for the game
-#                 the next scene enters and not for this one (R1-27); a flight's shared files, which
-#                 needs a committed flight: this save has none, so that cell SKIPS here.
+#                 the next scene enters and not for this one (R1-27); what the save shares into a
+#                 temporary folder reads as another player's game reads it (R3E-24; no flight here, so
+#                 an empty share: RACE-8 runs it over one); a flight's shared files, which needs a
+#                 committed flight: this save has none, so that cell SKIPS here and runs in RACE-8.
 #   SpaceRace     2 cells. Every milestone the race scores is one of stock's; the Space Race window
 #                 opens, draws the running race and each sample board, and closes without a lock.
 #   RaceLooks     2 cells. The crew wears each of the four looks, and Bob's before that; stock's suit
@@ -33,6 +35,7 @@ tier = "operator"
 #
 # MEASURED (`2026-12-23_1931`): 9 / 4 / 3 / 2 / 2 passed and 1 skipped (`SharedFilesAreDerivedInSteps`),
 # multi:5 total 21 passed 20, every line pinned whole; each of the 20 cells' own line is required too.
+# The fifth RaceExchange cell (R3E-24, 2026-12-24) has not flown: total 5 and 22, the split open until then.
 #
 # A CATEGORY OR CELL ADDED LATER, in the pull request that brings it: its name in the RunTests list
 # and in the `runtests start` line, its own BATCH_COMPLETE line, the aggregate's count and total,
@@ -111,14 +114,14 @@ required = [
   # ---- where the cells run: the race Ana made, in Bob's save at slot 1, a test game ----
   "\\[Race\\] Create: raceId=(race_[0-9a-f]{32}) [\\s\\S]*?\\[Race\\] Join: raceId=\\1 playerId=(p_[0-9a-f]{32}) save=fresh-career-b slot=1 [\\s\\S]*?Gate: race save raceId=\\1 playerId=\\2 slot=1 scene=SPACECENTER mark=True active=True reason=race[\\s\\S]*?racecommand status: mark=true active=true reason=race raceId=\\1 playerId=\\2 slot=1 session=true race=Mun or Bust testGame=true name=Bob look=1 lastSync=none folder=ok seats=2 [\\s\\S]*?MISSIONMARK label=race9-race ut=",
 
-  # ---- the batch: as flown, but for the two lines a new cell counts in ----
+  # ---- the batch: as flown, but for the two lines the fifth RaceExchange cell counts in ----
   "runtests start category=RaceMode,RaceSites,RaceExchange,SpaceRace,RaceLooks isolated=false strict=false multi=5",
   "BATCH_COMPLETE v1 total=9 passed=9 failed=0 skipped=0 category=RaceMode scene=SPACECENTER",
   "BATCH_COMPLETE v1 total=4 passed=4 failed=0 skipped=0 category=RaceSites scene=SPACECENTER",
-  "BATCH_COMPLETE v1 total=4 passed=3 failed=0 skipped=1 category=RaceExchange scene=SPACECENTER",
+  "BATCH_COMPLETE v1 total=5 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=RaceExchange scene=SPACECENTER",
   "BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=SpaceRace scene=SPACECENTER",
   "BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=RaceLooks scene=SPACECENTER",
-  "BATCH_COMPLETE v1 total=21 passed=20 failed=0 skipped=1 category=multi:5 scene=SPACECENTER",
+  "BATCH_COMPLETE v1 total=22 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=multi:5 scene=SPACECENTER",
 
   # ---- RaceMode: each cell writes its line after its last check, so a skipped one has none ----
   "\\[Race\\] Join: raceId=(race_[0-9a-f]{32}) [\\s\\S]*?MarkSurvivesSaveLoad: live module instantiated and verbatim, raceId=\\1",
@@ -142,6 +145,7 @@ required = [
   "LocalFolderAndShortIds: short ids \\S+, \\S+, \\S+",
   "RescueShipsAreSharedWithoutTheKerbal: the last one is shared as '",
   "AMoveCountsFromTheNextScene: from=1 to=kerbin-equator-1/3 action=RestoreThenApply ownVessel=False",
+  "WhatIsSharedIsWholeForItsReader: seq=1 flights=0 files=0 ghosts=0",
 
   # ---- SpaceRace ----
   "LadderMembersExistInStock: rows=[1-9][0-9]* found=[1-9][0-9]* wrong=0 absentBodies=0",

@@ -815,7 +815,8 @@ the updates below record how each verb arrived.
 > Update (RaceCommand, 2026-12-22): one ADDITIVE verb, `RaceCommand action=status`, taking the
 > table to **77 implemented / 4 reserved**: what Parsek knows of the multiplayer race of the loaded
 > save, and the seats of its shared folder (multiplayer R1-08, R1-09). Full contract below
-> (`#### RaceCommand`). T-12 adds `action=set-folder` and T-19 (2026-12-23) `action=sync`, no verb.
+> (`#### RaceCommand`). T-12 adds `action=set-folder` and T-19 `action=sync`
+> (2026-12-23), `sync now=true`, `action=offline` and `action=online` (2026-12-24), no verb.
 
 > Update (RaceSetup, 2026-12-22): one ADDITIVE verb, `RaceSetup action=create`, taking the table
 > to **78 implemented / 4 reserved**: a multiplayer race made in a shared folder, with the save it
@@ -6367,8 +6368,9 @@ are driver-gate, the arg reasons driver-arg. Pure half `TestCommandSetVesselOrbi
 and the shared folder without a window to look at.
 
 **Grammar.** `cmd=RaceCommand action=status`, `cmd=RaceCommand action=set-folder path=<absolute
-path>`, or `cmd=RaceCommand action=sync`. `action=` required (`missing-arg`), exact and case-sensitive (`unknown-action`); both are
-driver-arg, and so is `missing-arg path`. `offline` and `online` are planned (T-19).
+path>`, `cmd=RaceCommand action=sync [now=true]`, or `cmd=RaceCommand action=offline|online`. `action=` required
+(`missing-arg`), exact and case-sensitive (`unknown-action`); both are driver-arg, and so are `missing-arg path` and
+`racecommand-now-arg-invalid` (`now=` with another value than `true`).
 SINGLE-PHASE but for `sync`, `RequiresGameLoaded`, default 60 s budget. World-mutating tail role, because
 `set-folder` writes; `recording` post-mission role.
 
@@ -6399,6 +6401,18 @@ names>`. The log line is `racecommand sync:` with the same fields. REJECTED: `ra
 `race-frozen <why>` (a Mission Rewatch, or a race that is not active). ERROR: `racecommand-sync-timeout` after 60 s, which is also
 what a folder that is away gives, and `racecommand-no-race` when the race ended meanwhile. In a
 scene in which `set-folder` was used it waits for the next poll, up to a minute.
+
+**`sync now=true`.** Asks for a poll first, as Sync now in Settings does (`RaceSyncDriver.RequestSyncNow`, log line
+`Sync now requested`), and answers when that poll has begun and is over and 1.5 s have passed. Whether the poll reached
+the folder does not matter, so it answers OK offline too: `lastSync` then keeps the stamp of the last poll that did, or
+is `none`. The payload, the log line and the refusals are those of `sync`.
+
+**`offline` and `online`.** One switch in the exchange's transport (`RaceMainThreadTransport.IsCutOff`): while it is on,
+every request to the shared folder is answered as if the folder were not there. No file is touched. It lasts as long as
+the transport, over the scenes of one save; a load of another save and a new shared folder begin with a new transport,
+which is online. OK payload: `action` and `changed` (false when the folder was cut off, or was not, already); log line
+`racecommand offline:` or `racecommand online:`. REJECTED: `racecommand-no-race`, and `folder-missing` when the scene's
+exchange has no shared folder.
 
 **`status`.** Read-only. It reads the
 shared folder's `race.cfg` and each `players/<player id>/player.cfg` once, on the main thread, and

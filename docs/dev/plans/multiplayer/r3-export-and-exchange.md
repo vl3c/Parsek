@@ -2138,6 +2138,12 @@ Lands in R3E-18's pull request.
 - **Registers:** the category (SPACECENTER only) is hosted by T-29's RACE-9 (OV-09); a later
   test in it re-pins that spec's `total=` in the same pull request.
 - **Size:** S. **Depends on:** R3E-18, R3E-20. **PC:** yes. **Risk:** low.
+- **As built (2026-12-24, branch `mp/r3e-24-exchange-check`, never flown):** the cell is
+  `WhatIsSharedIsWholeForItsReader`. The save's own exchange runs into two temporary folders, a shared one and an own
+  mirror, with this player's race and join record and the settings of someone who has shared nothing yet. What is in the
+  shared one is then judged by its bytes alone: the standing reads and holds as many flights as the player shares, every
+  file has the proof the standing or its tree file gives it, and every flight has a ghost with parts. The folders go
+  again. RACE-9's save has no flight, so there an empty standing is shared; RACE-8 (T-25) runs the category over one.
 
 ### R3E-25 Uncounted parts, save marks and `contentDiffers` in the standing
 

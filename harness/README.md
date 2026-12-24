@@ -3924,8 +3924,11 @@ itself and never writes to the command channel (multiplayer T-06):
   file or folder.
 - `path` is relative to `${raceShared}`: forward slashes, plain segments, no
   empty, `.` or `..` segment, nothing absolute, no colon or backslash, no
-  Windows device name (`hlib.race_folder_path_problem`). The args are literal
-  (a `${...}` token is refused). The step takes only `harness` and `args`, needs
+  Windows device name (`hlib.race_folder_path_problem`). A whole segment of
+  `path` may be `${<label>.<field>}` of an earlier seam step, because a player's
+  id is new in every run: `path = "players/${me.playerId}/payload"` after a
+  `RaceCommand action=status` step labelled `me`. run.py puts the value in and
+  checks the path again. No other arg takes a token. The step takes only `harness` and `args`, needs
   the `[fixture.race]` block, and must sit after the boot and before a later
   seam step (never after `FlushAndQuit`); validate_spec refuses anything else
   before a boot.
