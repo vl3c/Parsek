@@ -26,7 +26,7 @@ namespace Parsek
         private const long LoopEraSpacings = 4096, LoopEraSpacingsFromTheGround = 256;
         // About a low orbit's lap: keeps an era of very short runs from holding a handful of laps.
         private const double LoopEraLeastSpacingSeconds = 2000.0;
-        // Two eras are at most one search of the closest launch: one dropped at an era's end is made up for in the
+        // For the closest launches two eras are at most one search: one dropped at an era's end is made up for in the
         // next era (LoopStartsAfresh). An interval of years still gets eras of several flights.
         private const double LoopEraMostSeconds = 0.5 * StationLadder.LoopLongestWaitSeconds;
         private const long LoopEraLeastSpacings = 16;
@@ -59,8 +59,8 @@ namespace Parsek
                     spacing = Math.Max(spacing, ladder.Later[i].LapSeconds);
                     least = Math.Max(least, 2.0 * StationLadder.MaxExtraDockedLaps * ladder.Later[i].LapSeconds);
                 }
-                return Math.Max(least, Math.Min(LoopEraMostSeconds,
-                    (ladder.Overhead == null ? LoopEraSpacings : LoopEraSpacingsFromTheGround) * spacing));
+                double era = (ladder.Overhead == null ? LoopEraSpacings : LoopEraSpacingsFromTheGround) * spacing;
+                return ladder.LoopTakesClosest ? Math.Max(least, Math.Min(LoopEraMostSeconds, era)) : era;
             }
         }
 
@@ -166,6 +166,9 @@ namespace Parsek
                 nextEra = Math.Max(nextEra, LoopEraAt(launch.LaunchUT));
                 return overUT <= LoopEraStartUT(era + 1);
             }
+            // One in the air stays, whatever the new reading makes of the eras after it.
+            if (launch.Source == LadderLaunchSource.Commitment && launch.LaunchUT <= ladderBuildUT)
+                return true;
             for (; LoopEraStartUT(nextEra) < overUT; nextEra++)
                 if (LoopStartsAfresh(nextEra))
                     return false;
