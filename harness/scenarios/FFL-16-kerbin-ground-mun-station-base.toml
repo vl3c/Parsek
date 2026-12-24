@@ -20,8 +20,8 @@ id = "FFL-16-kerbin-ground-mun-station-base"
 # WHAT IT PROVES, on launches 31,500, 109,221 and 31,501 s apart, the wait in low orbit another one each time:
 #   1. The game takes the second dock as one at a base (`met on the ground`), and the loop is timed to the station.
 #   2. The Mun's edge has no step on any of the four launches.
-# NOT LOOKED AT: the way from the station down to the base. A loop's ship is gone at its first dock today (row
-# `kerbin-ground-mun-station-base` of `ForgedMatrixTests`, `GoneAtDock`); the change that lets it fly on adds a stop there.
+# NOT LOOKED AT: the way from the station down to the base. The ship flies on there after its undock (row
+# `kerbin-ground-mun-station-base` of `ForgedMatrixTests` holds both docks and the landing without the game).
 # A RED MEANS: on `met on the ground`, the base reads as a station; on `meets its station`, the loop lost its timing; at
 # the edge, the Mun is not where the path needs it.
 #

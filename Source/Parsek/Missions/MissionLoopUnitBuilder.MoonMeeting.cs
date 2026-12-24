@@ -205,7 +205,7 @@ namespace Parsek
                     // left, only the launches still to come are found again.
                     nowUT = clock.NowUT;
                     chain = StationLaunchCommitment.LoopChain(request.Extraction.UT0, request.ReferenceUT);
-                    pins = StationLaunchCommitment.For(mission.Id, spacing, chain);
+                    pins = StationLaunchCommitment.For(mission.Id, spacing, chain: chain);
                 }
                 if (StationLadder.TryBuildOverheadSchedule(
                         station, meeting, request.Extraction.UT0, request.ReferenceUT, out MissionRelaunchSchedule sched, spacing,
@@ -214,7 +214,7 @@ namespace Parsek
                 {
                     if (request.Settings.AnnouncesLaunches && !double.IsNaN(nowUT)
                         && (isLoop || double.IsNaN(mission.LoopTrueWindowsFromUT)))
-                        StationLaunchCommitment.Publish(mission.Id, spacing, sched.ResolvedStationLaunches, chain);
+                        StationLaunchCommitment.Publish(mission.Id, spacing, sched.ResolvedStationLaunches, chain: chain);
                     launch.PhaseLocked = true;
                     launch.RelaunchSchedule = sched;
                     launch.PhaseAnchorUT = sched.IsPendingNoLaunch ? sched.NoLaunchScannedUntilUT : sched.FirstLaunchUT;

@@ -78,6 +78,7 @@ namespace Parsek
             PhasingKnobInput knobInput = BuildPhasingKnobInput(
                 request.Committed, memberIndices, memberIndices[0], extraction, spanStartUT, spanEndUT,
                 bodyInfo, mission.Name, orbits => LapsEveryShipLetsChange(knobRequest, memberIndices[0], orbits));
+            bool changesLaps = knobInput != null;
             if (!request.Settings.FollowsEarlierRules)
                 knobInput = KeepLandingInPlace(
                     knobInput, mission, tree, extraction, stationLock, request.MemberWindowByIndex,
@@ -88,9 +89,10 @@ namespace Parsek
                     extraction.Constraints, extraction.Support, extraction.UT0, request.ReferenceUT,
                     bodyInfo, out MissionRelaunchSchedule sched, minSpacing,
                     extraction.LaunchBodyName, request.RotationMode, knobInput,
-                    StationLaunchCommitment.For(mission.Id, minSpacing), loneStation,
+                    StationLaunchCommitment.For(LaunchesKeyOf(mission, request.Settings.FollowsEarlierRules), minSpacing), loneStation,
                     stayCuts: stayCuts))
             {
+                sched.KeepsLapsForItsLanding = changesLaps && knobInput == null;
                 if (sched.IsStationLocked && request.Settings.AnnouncesLaunches)
                     StationLaunchCommitment.Publish(mission.Id, minSpacing, sched.ResolvedStationLaunches);
                 LogLoneStationSchedule(mission, tree, stationLock, extraction.Constraints, sched);
