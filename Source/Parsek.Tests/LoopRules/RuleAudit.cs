@@ -554,12 +554,43 @@ namespace Parsek.Tests.LoopRules
                     track.RemoveRange(1, track.Count - 1);
                     Follow();
                 }
+                LookBetween(cycle, track);
                 return track;
 
                 void Follow()
                 {
                     foreach (double live in grid)
                         Refine(cycle, track, track[track.Count - 1], At(cycle, live));
+                }
+            }
+
+            // A recording shorter than the grid that comes after a hidden docked stretch falls between two instants that both
+            // show nothing: it is looked for where the unit's clock reads its middle.
+            private void LookBetween(long cycle, List<Shown> track)
+            {
+                foreach ((int m, double from, double to) in line.Where(l => !stations.Contains(f.Committed[l.Member].VesselPersistentId)))
+                {
+                    double mid = 0.5 * (from + to);
+                    if (track.Any(s => s.Any && s.Member == m) || !track.Any(s => s.Any && s.ReplayUT < mid))
+                        continue;
+                    double live = track.Last(s => s.Any && s.ReplayUT < mid).Live, late = track[track.Count - 1].Live;
+                    for (int k = 0; k < 60; k++)
+                    {
+                        double at = 0.5 * (live + late);
+                        if (GhostPlaybackLogic.TryComputeUnitLoopUT(f.Unit, at, out double head, out long c) && c == cycle && head < mid)
+                            live = at;
+                        else
+                            late = at;
+                    }
+                    int n = track.FindIndex(s => s.Live > live);
+                    Shown seen = At(cycle, live);
+                    if (n < 1 || !seen.Any || track[n - 1].Live >= live)
+                        continue;
+                    var between = new List<Shown> { track[n - 1] };
+                    Refine(cycle, between, track[n - 1], seen);
+                    Refine(cycle, between, between[between.Count - 1], track[n]);
+                    track.RemoveRange(n - 1, 2);
+                    track.InsertRange(n - 1, between);
                 }
             }
 

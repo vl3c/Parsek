@@ -208,14 +208,18 @@ namespace Parsek
                         // between launches). Route it through parentPaused so it reuses the existing
                         // hide-and-skip path, exactly as the parent member is hidden by HiddenInterCycleTail.
                         if (!TryComputeRiderSpanClock(
-                                parentUnit, ctx.currentUT, debrisHasFall, out parentLoopUT, out parentCycle,
-                                out bool parentInInterCycleTail, out bool debrisFallPlays))
+                                parentUnit, i, traj, ctx.currentUT, debrisHasFall, out parentLoopUT,
+                                out parentCycle, out bool parentInInterCycleTail, out bool debrisFallPlays,
+                                out bool stageLeftOut))
                         {
-                            GhostRenderTrace.EmitGuardSkip(
-                                traj, i, ctx.currentUT, "parent-unit-span-clock-unresolved");
-                            if (ghostActive)
-                                DestroyGhost(i, traj, f, reason: "parent unit span clock unresolved");
-                            CountFrameSkip(GhostPlaybackSkipReason.LoopSyncFailed);
+                            GhostRenderTrace.EmitGuardSkip(traj, i, ctx.currentUT, stageLeftOut
+                                ? "dropped-stage-beside-its-place" : "parent-unit-span-clock-unresolved");
+                            if (ghostActive || (stageLeftOut && state != null))
+                                DestroyGhost(i, traj, f, reason: stageLeftOut
+                                    ? "dropped stage would come down beside its place"
+                                    : "parent unit span clock unresolved");
+                            CountFrameSkip(stageLeftOut
+                                ? GhostPlaybackSkipReason.MissionLoopUnitInactive : GhostPlaybackSkipReason.LoopSyncFailed);
                             return true;
                         }
                         // Parked between launches -> hide the debris. Non-uniform unit: its fall plays
