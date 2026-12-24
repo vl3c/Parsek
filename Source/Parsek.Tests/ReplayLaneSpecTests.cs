@@ -209,6 +209,7 @@ namespace Parsek.Tests
         [InlineData("LP-5-kerbin-jool-bop-three-launches-reload.toml")]
         [InlineData("LP-6-moho-landing-two-launches.toml")]
         [InlineData("LP-7-mun-landing-v4-three-launches.toml")]
+        [InlineData("LP-8-two-loops-beside-a-mun-route.toml")]
         [InlineData("LP-9-kerbin-duna-ike-three-launches.toml")]
         [InlineData("LP-10-kerbin-eve-gilly-three-launches.toml")]
         [InlineData("LP-11-kerbin-eeloo-three-launches.toml")]
@@ -258,6 +259,33 @@ namespace Parsek.Tests
             }
             Assert.True(missing.Count == 0, string.Join("\n", missing) + "\n" + where
                 + string.Join("\n", lines.Where(l => l.Contains("seam-crossing") || l.Contains("follow body") || l.Contains("retarget"))));
+        }
+
+        // LP-8's route: IR-5 flew its first launch at 96298494.21 and docked at 96453104.49.
+        [Fact]
+        public void TheMunRouteOfLp8DeliversTwiceBeforeTheLoopIsLookedAt()
+        {
+            using (var m = new ReplayLaneModel("interbody-route-recorded", "400394def77b42d39596a86e325d8d75"))
+            {
+                GhostPlaybackLogic.LoopUnit route = m.RouteUnit("8f644e71b1164df3bb735330127d2ee7", m.SwitchOnUT, out Parsek.Logistics.Route r);
+                Assert.True(route.RelaunchSchedule.TryGetLaunchUT(0, out double first));
+                Assert.True(route.RelaunchSchedule.TryGetLaunchUT(1, out double second));
+                double Dock(double launch)
+                {
+                    double lo = launch, hi = launch + 1e6;
+                    for (int i = 0; i < 60; i++)
+                    {
+                        double mid = 0.5 * (lo + hi);
+                        if (GhostPlaybackLogic.TryComputeUnitLoopUT(route, mid, out double head, out _) && head < r.RecordedDockUT) lo = mid;
+                        else hi = mid;
+                    }
+                    return hi;
+                }
+                Assert.True(Math.Abs(first - 96298494.21) < 0.01 && Math.Abs(Dock(first) - 96453104.49) < 0.5
+                    && second > 96453104.49 && Dock(second) < 103000000.0,
+                    "launches " + first.ToString("F2", IC) + " " + second.ToString("F2", IC) + ", docks " + Dock(first).ToString("F2", IC)
+                    + " " + Dock(second).ToString("F2", IC));
+            }
         }
 
         private static readonly string[] BadLines =
