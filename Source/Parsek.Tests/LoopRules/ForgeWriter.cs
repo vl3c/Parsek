@@ -14,19 +14,26 @@ namespace Parsek.Tests.LoopRules
     /// Writes a forged flight the way the recorder and the commit write a real one (shapes read off the committed fixtures
     /// mun-landing-recorded, station-phasing-recorded and duna-direct-recorded): coasts as orbital checkpoints, everything
     /// under power or in air as body-fixed samples, the way to and from a station as samples relative to it, one row between
-    /// two docks or undocks, the docked pair as a row with the station's own pid and launch. The rows are then cut by the
-    /// product's commit pass.
+    /// two docks or undocks, the docked pair as a row with the station's own pid and launch. At a base on the ground (read off
+    /// rover-route-recorded) everything that stands or drives is body-fixed samples, the endpoint of the transfer is a landed one
+    /// on the surface, and only the way down to it and up from it is relative to it, as in flight near any vessel. The rows are
+    /// then cut by the product's commit pass.
     /// </summary>
     internal sealed class ForgeWriter
     {
         internal const uint ShipPid = 2710511000u, BasePid = 2710519000u;
         private const double BurnHalfSeconds = 10.0, BesideSeconds = 10.0, EdgeSeconds = 0.02;
+        // The recorder's own ranges round another vessel, going in and coming out.
+        private const double NearBaseMeters = DistanceThresholds.RelativeFrame.EntryMeters, AwayFromBaseMeters = DistanceThresholds.RelativeFrame.ExitMeters;
+        // LANDED and ORBITING of Vessel.Situations.
+        private const int Landed = 1, InOrbit = 32;
 
         private readonly LoopWorld world;
         private readonly ForgeSky sky;
         private readonly string id;
         private readonly RecordingTree tree;
         private readonly List<Recording> rows = new List<Recording>();
+        private string besideRow; // the station's own row after the last undock
 
         private ForgeWriter(LoopWorld world, ForgeSky sky, string id)
         {
@@ -43,7 +50,8 @@ namespace Parsek.Tests.LoopRules
             w.Rows(pieces, stations);
             if (fromBase)
                 w.rows[0].RouteOriginProof = LoadedAt(BasePid, Id(key, 2000), "Base", pieces[0].Body, pieces[0].Lat, pieces[0].Lon, true);
-            foreach (ForgedStation s in stations) s.Orbit = s.Conic.ToSegment(s.Body, pieces[0].StartUT, pieces[pieces.Count - 1].EndUT);
+            foreach (ForgedStation s in stations)
+                s.Orbit = s.OnGround ? new OrbitSegment { bodyName = s.Body } : s.Conic.ToSegment(s.Body, pieces[0].StartUT, pieces[pieces.Count - 1].EndUT);
             return new ForgedFlight(w.tree, w.Commit(), stations, events, pieces, sky);
         }
 
@@ -59,12 +67,11 @@ namespace Parsek.Tests.LoopRules
             tree.RootRecordingId = ship.RecordingId;
             if (pieces[0].Kind == PieceKind.Ground)
             {
-                bool home = world.ParentOf(pieces[0].Body) == world.Root && pieces[0].Body == "Kerbin";
+                bool home = world.ParentOf(pieces[0].Body) == world.Root && pieces[0].Body == "Kerbin" && !StartsAtStation(pieces);
                 ship.StartSituation = home ? "Prelaunch" : "Landed";
                 if (home) ship.LaunchSiteName = "Launch Pad";
             }
 
-            Recording beside = null; // the station's own row after the last undock
             int undocks = 0;
             for (int i = 0; i < pieces.Count; i++)
             {
@@ -78,13 +85,15 @@ namespace Parsek.Tests.LoopRules
                     dock.TargetVesselPersistentId = st.Pid;
                     dock.TargetVesselGuid = st.LaunchGuid;
                     Recording stack = Row(st.Name, st.Pid, st.LaunchGuid, p);
+                    if (st.OnGround) stack.StartSituation = "Landed";
                     Join(dock, ship, stack);
                     ship.TerminalStateValue = TerminalState.Docked;
                     ship.EndpointPhase = RecordingEndpointPhase.TrajectoryPoint;
                     ship.EndpointBodyName = p.Body;
                     stack.TransferTargetVesselPid = st.Pid;
                     stack.TransferKind = RouteConnectionKind.DockingPort;
-                    Station(stack, st, p.StartUT, p.EndUT);
+                    if (st.OnGround) Samples(stack, p.Body, p.StartUT, p.EndUT, st.At, false, surface: true, of: st);
+                    else Station(stack, st, p.StartUT, p.EndUT);
                     stack.EndpointPhase = RecordingEndpointPhase.TrajectoryPoint;
                     stack.EndpointBodyName = p.Body;
                     stack.RouteConnectionWindows = new List<RouteConnectionWindow> { Transfer(st, p, undocks == 0 && StartsAtStation(pieces)) };
@@ -93,38 +102,58 @@ namespace Parsek.Tests.LoopRules
                     BranchPoint undock = Branch(BranchPointType.Undock, p.EndUT);
                     undock.SplitCause = "UNDOCK";
                     undocks++;
-                    beside = Row(st.Name, st.Pid, st.LaunchGuid, p);
+                    Recording beside = Row(st.Name, st.Pid, st.LaunchGuid, p);
                     Join(undock, stack, beside);
-                    double left = Math.Min(p.EndUT + BesideSeconds, pieces[pieces.Count - 1].EndUT);
-                    Samples(beside, p.Body, p.EndUT, left, st.Conic.Pos, true, station: true);
-                    EndInOrbit(beside, p);
+                    double left = st.OnGround ? Away(pieces, i) : Math.Min(p.EndUT + BesideSeconds, pieces[pieces.Count - 1].EndUT);
+                    Samples(beside, p.Body, p.EndUT, left, st.At, !st.OnGround, surface: st.OnGround, of: st);
+                    if (st.OnGround) EndOnGround(beside, p, left, st);
+                    else EndInOrbit(beside, p);
                     // Stock gives the ship that leaves a new pid and a new launch id.
                     ship = Row(tree.TreeName, ShipPid + (uint)undocks, Id(id, 1000 + undocks), p);
                     Join(undock, null, ship);
+                    besideRow = beside.RecordingId;
+                    if (st.OnGround) beside.StartSituation = ship.StartSituation = "Landed";
                     // The next piece starts on the station's own orbit; the first seconds of it are recorded beside the station.
                     if (i + 1 < pieces.Count && pieces[i + 1].Kind == PieceKind.Coast && left < pieces[i + 1].EndUT - 1.0)
-                        Beside(ship, beside.RecordingId, 0u, st, p.EndUT, left, st.Conic.Pos);
+                        Beside(ship, besideRow, 0u, st, p.EndUT, left, st.At);
                     continue;
                 }
                 Write(ship, pieces, i);
             }
 
             Piece last = pieces[pieces.Count - 1];
-            if (last.Kind == PieceKind.Ground)
-            {
-                ship.TerminalStateValue = TerminalState.Landed;
-                ship.EndpointPhase = RecordingEndpointPhase.TerminalPosition;
-                ship.EndpointBodyName = last.Body;
-                ship.TerminalPosition = new SurfacePosition
-                {
-                    body = last.Body, latitude = last.Lat, longitude = last.Lon, altitude = last.Alt,
-                    rotation = Point(last.Body, last.EndUT, AtRest(last)).rotation, situation = SurfaceSituation.Landed,
-                };
-            }
+            if (last.Kind == PieceKind.Ground) EndOnGround(ship, last, last.EndUT);
             else EndInOrbit(ship, last);
         }
 
-        private static bool StartsAtStation(List<Piece> pieces) => pieces.TakeWhile(p => p.Kind != PieceKind.Docked).All(p => p.Kind == PieceKind.Approach || p.Kind == PieceKind.Coast);
+        // Its first dock is its start: nothing but the way to the port is before it.
+        private static bool StartsAtStation(List<Piece> pieces)
+        {
+            Piece[] before = pieces.TakeWhile(p => p.Kind != PieceKind.Docked).ToArray();
+            return before.Length < pieces.Count && before.All(p => p.Kind == PieceKind.Approach || p.Kind == PieceKind.Coast || p.Kind == PieceKind.Ground || p.Kind == PieceKind.Drive);
+        }
+
+        private static double Off(ForgedStation st, Func<double, Vector3d> path, double ut) => (path(ut) - st.At(ut)).magnitude;
+
+        /// <summary>When a ship that comes down to a base or climbs from it passes this far from it.</summary>
+        private static double Passes(Piece p, double metres, bool leaving)
+        {
+            double lo = p.StartUT, hi = p.EndUT;
+            if (Off(p.Station, p.Path, leaving ? hi : lo) <= metres) return leaving ? hi : lo;
+            for (int i = 0; i < 60; i++)
+            {
+                double mid = 0.5 * (lo + hi);
+                if (Off(p.Station, p.Path, mid) > metres == leaving) hi = mid; else lo = mid;
+            }
+            return hi;
+        }
+
+        // The base is recorded until the ship that undocked from it is away, or to the end of the flight.
+        private static double Away(List<Piece> pieces, int docked)
+        {
+            Piece climb = pieces.Skip(docked + 1).TakeWhile(p => p.Kind == PieceKind.Ground || p.Kind == PieceKind.Climb).FirstOrDefault(p => p.Kind == PieceKind.Climb);
+            return climb == null ? pieces[pieces.Count - 1].EndUT : Passes(climb, AwayFromBaseMeters, true);
+        }
 
         private Recording Row(string name, uint pid, string guid, Piece at)
         {
@@ -155,6 +184,18 @@ namespace Parsek.Tests.LoopRules
             child.ParentBranchPointId = b.Id;
         }
 
+        private void EndOnGround(Recording r, Piece p, double ut, ForgedStation of = null)
+        {
+            r.TerminalStateValue = TerminalState.Landed;
+            r.EndpointPhase = RecordingEndpointPhase.TerminalPosition;
+            r.EndpointBodyName = p.Body;
+            r.TerminalPosition = new SurfacePosition
+            {
+                body = p.Body, latitude = p.Lat, longitude = p.Lon, altitude = p.Alt,
+                rotation = Point(p.Body, ut, AtRest(p), of).rotation, situation = SurfaceSituation.Landed,
+            };
+        }
+
         private void EndInOrbit(Recording r, Piece p)
         {
             OrbitSegment o = p.Conic.ToSegment(p.Body, p.EndUT, p.EndUT + 1.0);
@@ -177,7 +218,7 @@ namespace Parsek.Tests.LoopRules
             Dictionary<string, ResourceAmount> Fuel(double amount, double max) => new Dictionary<string, ResourceAmount>
             { ["LiquidFuel"] = new ResourceAmount { amount = amount, maxAmount = max } };
             double moved = takesOn ? 100.0 : -10.0, ship = takesOn ? 0.0 : 60.0;
-            TrajectoryPoint at = Point(p.Body, p.StartUT, st.Conic.Pos);
+            TrajectoryPoint at = Point(p.Body, p.StartUT, st.At);
             return new RouteConnectionWindow
             {
                 WindowId = "dock-" + p.StartUT.ToString("R", CultureInfo.InvariantCulture) + "-target-" + st.Pid,
@@ -186,20 +227,20 @@ namespace Parsek.Tests.LoopRules
                 TransportPartPersistentIds = new List<uint> { ShipPid + 100u }, EndpointPartPersistentIds = new List<uint> { st.Pid + 100u },
                 DockTransportResources = Fuel(ship, 100.0), UndockTransportResources = Fuel(ship + moved, 100.0),
                 DockEndpointResources = Fuel(500.0, 1000.0), UndockEndpointResources = Fuel(500.0 - moved, 1000.0),
-                EndpointAtDock = Endpoint(st, at), TransferEndpointSituation = 32,
+                EndpointAtDock = Endpoint(st, at), TransferEndpointSituation = st.OnGround ? Landed : InOrbit,
             };
         }
 
         private static RouteEndpoint Endpoint(ForgedStation st, TrajectoryPoint at) => new RouteEndpoint
         {
             VesselPersistentId = st.Pid, RootPartUId = st.Pid + 1u, LaunchGuid = st.LaunchGuid, BodyName = st.Body,
-            Latitude = at.latitude, Longitude = at.longitude, Altitude = at.altitude,
+            Latitude = at.latitude, Longitude = at.longitude, Altitude = at.altitude, IsSurface = st.OnGround,
         };
 
         private RouteOriginProof Loaded(ForgedStation st, Piece p)
         {
-            TrajectoryPoint at = Point(p.Body, p.StartUT, st.Conic.Pos);
-            return LoadedAt(st.Pid, st.LaunchGuid, st.Name, st.Body, at.latitude, at.longitude, false);
+            TrajectoryPoint at = Point(p.Body, p.StartUT, st.At);
+            return LoadedAt(st.Pid, st.LaunchGuid, st.Name, st.Body, at.latitude, at.longitude, st.OnGround);
         }
 
         private static RouteOriginProof LoadedAt(uint pid, string guid, string name, string body, double lat, double lon, bool onGround)
@@ -249,14 +290,28 @@ namespace Parsek.Tests.LoopRules
                     ForeignAnchorList.AddOrKeep(ref r.ForeignAnchors, p.Station.Pid, p.Station.LaunchGuid, p.Station.Name, p.StartUT);
                     Beside(r, null, p.Station.Pid, p.Station, from, to, p.Path);
                     return;
+                case PieceKind.Drive:
+                    Samples(r, p.Body, from, to, p.Path, false, surface: true);
+                    return;
+                case PieceKind.Descent when p.Station != null:
+                    double near = Passes(p, NearBaseMeters, false);
+                    Samples(r, p.Body, from, near, p.Path, true);
+                    ForeignAnchorList.AddOrKeep(ref r.ForeignAnchors, p.Station.Pid, p.Station.LaunchGuid, p.Station.Name, near);
+                    Beside(r, null, p.Station.Pid, p.Station, near, to, p.Path);
+                    return;
+                case PieceKind.Climb when p.Station != null:
+                    double away = Passes(p, AwayFromBaseMeters, true);
+                    Beside(r, besideRow, 0u, p.Station, from, away, p.Path);
+                    Samples(r, p.Body, away, to, p.Path, true);
+                    return;
                 default:
                     Samples(r, p.Body, from, to, p.Path, p.Kind != PieceKind.Air);
                     return;
             }
         }
 
-        private SegmentEnvironment Environment(string body, double altitude, bool thrust, bool surface)
-            => EnvironmentDetector.Classify(sky.Air(body) > 0.0, altitude, sky.Air(body), surface ? 1 : 8, surface ? 0.0 : 100.0, thrust,
+        private SegmentEnvironment Environment(string body, double altitude, bool thrust, bool surface, double groundSpeed = 0.0)
+            => EnvironmentDetector.Classify(sky.Air(body) > 0.0, altitude, sky.Air(body), surface ? Landed : 8, surface ? groundSpeed : 100.0, thrust,
                 sky.Air(body) > 0.0 ? 0.0 : FlightRecorder.ComputeApproachAltitude(world[body]));
 
         private void Coast(Recording r, Piece p, double from, double to)
@@ -273,23 +328,26 @@ namespace Parsek.Tests.LoopRules
         private void Station(Recording stack, ForgedStation st, double from, double to)
         {
             double samples = Math.Min(from + BesideSeconds, to);
-            Samples(stack, st.Body, from, samples, st.Conic.Pos, false, station: true);
+            Samples(stack, st.Body, from, samples, st.At, false, of: st);
             if (to - samples > 2.0) Coast(stack, new Piece { Body = st.Body, Conic = st.Conic }, samples, to);
         }
 
         // Body-fixed samples, cut where the recorder's own reading of the surroundings changes.
         private void Samples(Recording r, string body, double from, double to, Func<double, Vector3d> path, bool thrust,
-            bool surface = false, bool station = false)
+            bool surface = false, ForgedStation of = null)
         {
             if (!(to > from)) return;
             int count = Math.Max(2, Math.Min(150, (int)Math.Ceiling((to - from) / (surface ? 20.0 : 2.0)) + 1));
-            if (surface) count = Math.Min(count, 6);
+            // Standing or driving is one thing for a whole stretch.
+            double middle = 0.5 * (from + to), speed = !surface ? 0.0
+                : (sky.ToGround(body, path(middle + 0.05), middle + 0.05) - sky.ToGround(body, path(middle - 0.05), middle - 0.05)).magnitude / 0.1;
+            if (surface) count = speed > 0.1 ? 16 : Math.Min(count, 6);
             TrackSection s = default(TrackSection);
             for (int i = 0; i < count; i++)
             {
                 double ut = i == count - 1 ? to : from + (to - from) * i / (count - 1);
-                TrajectoryPoint pt = Point(body, ut, path, station);
-                SegmentEnvironment env = Environment(body, pt.altitude, thrust, surface);
+                TrajectoryPoint pt = Point(body, ut, path, of);
+                SegmentEnvironment env = Environment(body, pt.altitude, thrust, surface, speed);
                 if (i > 0 && env != s.environment && i < count - 1)
                 {
                     s.frames.Add(pt);
@@ -298,7 +356,7 @@ namespace Parsek.Tests.LoopRules
                     s = Open(env, ut);
                     s.frames.Add(pt);
                     ut = i == count - 1 ? to : from + (to - from) * i / (count - 1);
-                    pt = Point(body, ut, path, station);
+                    pt = Point(body, ut, path, of);
                 }
                 if (s.frames == null) s = Open(env, ut);
                 s.frames.Add(pt);
@@ -326,7 +384,7 @@ namespace Parsek.Tests.LoopRules
         private void Beside(Recording r, string anchorRow, uint anchorPid, ForgedStation st, double from, double to, Func<double, Vector3d> path)
         {
             int count = Math.Max(3, Math.Min(150, (int)Math.Ceiling(to - from) + 1));
-            TrackSection s = Open(SegmentEnvironment.ExoBallistic, from);
+            TrackSection s = Open(st.OnGround ? Environment(st.Body, st.Alt, true, false) : SegmentEnvironment.ExoBallistic, from);
             s.referenceFrame = ReferenceFrame.Relative;
             s.anchorVesselId = anchorPid;
             s.anchorRecordingId = anchorRow;
@@ -336,9 +394,10 @@ namespace Parsek.Tests.LoopRules
                 double ut = i == count - 1 ? to : from + (to - from) * i / (count - 1);
                 TrajectoryPoint pt = Point(st.Body, ut, path);
                 s.bodyFixedFrames.Add(pt);
-                Vector3d off = TrajectoryMath.ComputeRelativeLocalOffset(Swizzle(path(ut)), Swizzle(st.Conic.Pos(ut)), StationAttitude);
+                Quaternion axes = Attitude(st, ut);
+                Vector3d off = TrajectoryMath.ComputeRelativeLocalOffset(Swizzle(path(ut)), Swizzle(st.At(ut)), axes);
                 pt.latitude = off.x; pt.longitude = off.y; pt.altitude = off.z;
-                pt.rotation = TrajectoryMath.ComputeRelativeLocalRotation(TrajectoryMath.PureMultiply(BodyAttitude(st.Body, ut), pt.rotation), StationAttitude);
+                pt.rotation = TrajectoryMath.ComputeRelativeLocalRotation(TrajectoryMath.PureMultiply(BodyAttitude(st.Body, ut), pt.rotation), axes);
                 s.frames.Add(pt);
             }
             Close(r, s, to);
@@ -348,6 +407,9 @@ namespace Parsek.Tests.LoopRules
 
         /// <summary>The stations keep still against the stars, with the axes of the stored frame.</summary>
         internal static readonly Quaternion StationAttitude = new Quaternion(0f, 0f, 0f, 1f);
+
+        /// <summary>A base turns with its ground, with the axes of the ground.</summary>
+        private Quaternion Attitude(ForgedStation st, double ut) => st.OnGround ? BodyAttitude(st.Body, ut) : StationAttitude;
 
         private static Vector3d Swizzle(Vector3d v) => new Vector3d(v.x, v.z, v.y);
 
@@ -361,11 +423,11 @@ namespace Parsek.Tests.LoopRules
         private Func<double, Vector3d> AtRest(Piece p)
             => ut => sky.ToSky(p.Body, ForgeSky.Dir(p.Lat, p.Lon), ut) * (sky.Radius(p.Body) + p.Alt);
 
-        private TrajectoryPoint Point(string body, double ut, Func<double, Vector3d> path, bool station = false)
+        private TrajectoryPoint Point(string body, double ut, Func<double, Vector3d> path, ForgedStation of = null)
         {
             Vector3d r = path(ut), v = (path(ut + 0.05) - path(ut - 0.05)) / 0.1, g = sky.ToGround(body, r, ut);
-            Quaternion attitude = StationAttitude;
-            if (!station)
+            Quaternion attitude = of != null ? Attitude(of, ut) : StationAttitude;
+            if (of == null)
             {
                 Vector3d ahead = v - sky.SpinVelocity(body, r), north = new Vector3d(0.0, 0.0, 1.0);
                 attitude = TrajectoryMath.PureLookRotation((Vector3)Swizzle(ahead.magnitude > 1.0 ? ahead : north), (Vector3)Swizzle(r.normalized));
