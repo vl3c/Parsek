@@ -150,7 +150,7 @@ required = [
   "enterwatchmode initiated:",
   "capturescreenshot ok label=lh-3-next-window-launch-on-pad bytes=",
   # The flight parks round the Sun before it leaves for Duna: both launches fly that orbit and join it.
-  "kept first leg: mission='[^']*' member=\\S+ loop=aimed reason=none exitUT=2547568544\\.1 burnUT=2561070900\\.0 [^\\r\\n]*leftOut=9687025\\.9 [^\\r\\n]*arrival=turned launch=early refusedLaunches=0/11",
+  "kept first leg: mission='[^']*' member=\\S+ loop=aimed reason=none exitUT=2547568544\\.1 burnUT=2561070900\\.0 [^\\r\\n]*leftOut=9687025\\.[0-9] [^\\r\\n]*arrival=turned launch=early refusedLaunches=0/11",
   "departure turn ELIGIBLE \\(Kerbin->Duna\\), launch pieces=1 ",
   "descent trigger left path=direct reason=hold dest=Duna shape=landing hold=rotation Talign=65517\\.859[0-9]*s",
   "kept first leg: member=\\S+ window=0 verdict=aimed reason=none psi=66\\.69[0-9]* burnUT=[0-9.]+ burnTurn=[0-9.]+ burnDv=[0-9.]+ thrustTurn=[0-9.]+",

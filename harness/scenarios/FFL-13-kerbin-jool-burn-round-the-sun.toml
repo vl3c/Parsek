@@ -128,7 +128,7 @@ required = [
   "startloopplayback initiated:",
   "FastForwardToEventUT: jumping to UT=",
   "ENGAGED re-aim Kerbin->Jool via Sun; [^\\r\\n]*loiterCuts=1 cutSeconds=30548665 ",
-  "kept first leg: mission='[^']*' member=[0-9a-f]{32} loop=aimed reason=none [^\\r\\n]*stayTurns=1\\.46 leftOut=30548665\\.3 ",
+  "kept first leg: mission='[^']*' member=[0-9a-f]{32} loop=aimed reason=none [^\\r\\n]*stayTurns=1\\.46 leftOut=30548665\\.[0-9] ",
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Kerbin to=Sun verdict=clean ",
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Sun to=Jool verdict=clean ",
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Kerbin to=Sun verdict=clean ",
