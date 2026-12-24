@@ -1,0 +1,187 @@
+using System;
+using System.Collections.Generic;
+using TwoBodyOrbit = Parsek.BallisticExtrapolator.TwoBodyOrbit;
+
+namespace Parsek
+{
+    // A moon on a tilted or stretched orbit is not on the turned path when the ship gets there, and one
+    // that turns by itself does not stand under it as recorded. The ship then changes its course once on
+    // the way (owner ruling 2026-12-23, rules file section 16): the coast to the moon, and the one back, is
+    // aimed again for every launch (MoonBends), and all the rest is flown turned as before.
+    //
+    // The path at the planet turns with the planet's ground when the flight touches it, else it follows the
+    // moon. The part at the moon turns with the moon's ground when the flight touches it, else with the rest:
+    // where the two differ the ship passes the moon's edge at an angle, and a launch where that angle is
+    // too wide is left out.
+    internal sealed partial class MoonTurn
+    {
+        // One lap of the moon in degrees: where in it the ships can be aimed.
+        private const int AimCells = 360;
+        // A flight that leaves less often than once in three of Kerbin's years has no launches worth a clock.
+        private const double MaxSilentSeconds = 2.8e7;
+
+        private MoonBends bends;
+        private double moonSideRate;
+        private bool touchesMoon;
+        // The path follows the moon itself, which runs ahead of its mean and behind it.
+        private bool followsMoon;
+        private double recordedAzimuth;
+        // The answers of the launches asked about last: the schedule asks, then every scene that draws them.
+        private readonly Dictionary<double, MoonBend.Aim[]> aims = new Dictionary<double, MoonBend.Aim[]>();
+        private const int AimsKept = 256;
+
+        /// <summary>The coasts that are aimed for each launch; null when the whole flight is only turned.</summary>
+        internal MoonBends Bends => bends;
+
+        /// <summary>
+        /// The launches of <paramref name="trip"/> with its ships aimed at the moon on the way, for a moon that
+        /// <see cref="TryBuild"/> refused; or null with <paramref name="reason"/>.
+        /// <paramref name="pieces"/> is every recording the flight draws. Pure.
+        /// </summary>
+        internal static MoonTurn TryBuildAimed(
+            in MoonTrip trip, IReadOnlyList<MoonTrip.Piece> pieces, in StationLiveOrbit moonOrbit,
+            in TrajectoryMath.BoundaryFrame.BodyRotation planet, double moonGravParameter,
+            double moonSpinSeconds, double moonReachMeters, out string reason)
+        {
+            if (!moonOrbit.Found || !(moonOrbit.Elements.eccentricity < 1.0)
+                || !TwoBodyOrbit.TryCreateFromSegmentStoredFrame(moonOrbit.Elements, moonOrbit.BodyGravParameter, out TwoBodyOrbit moon)
+                || !(moon.Period > 0.0) || trip.CrossingUTs == null || trip.CrossingUTs.Length == 0)
+                return Refuse("the moon's orbit does not propagate", out reason);
+            if (!planet.Rotates || !Finite(planet.RotationPeriod) || planet.RotationPeriod == 0.0
+                || !Finite(moonSpinSeconds) || moonSpinSeconds == 0.0)
+                return Refuse("the planet or the moon does not turn", out reason);
+
+            moon.GetStateAtUT(trip.CrossingUTs[0], out Vector3d position, out Vector3d velocity);
+            double moonRate = TwoPi / moon.Period * Math.Sign(position.x * velocity.y - position.y * velocity.x);
+            double planetRate = TwoPi / planet.RotationPeriod, moonSpinRate = TwoPi / moonSpinSeconds;
+            double moonSpeed = TwoPi * moonOrbit.Elements.semiMajorAxis / moon.Period;
+            double turnRate = trip.TouchesPlanet ? planetRate : trip.TouchesMoon ? moonSpinRate : moonRate;
+            double rate = moonRate - turnRate;
+            bool anyTime = Math.Abs(rate) <= SamePeriod * Math.Abs(turnRate);
+            // The bends make up for a moon that has wandered off, so only the years count here.
+            if (!anyTime && TwoPi / Math.Abs(rate) > HoldsForSeconds / ShareSamples)
+                return Refuse("the moon hangs almost still over the ground", out reason);
+
+            var shares = new Dictionary<string, double>(StringComparer.Ordinal);
+            if (!trip.TouchesPlanet)
+                shares[trip.PlanetName] = turnRate / planetRate;
+            if (!trip.TouchesMoon)
+                shares[trip.MoonName] = turnRate / moonSpinRate;
+            var turn = new MoonTurn(moon, turnRate, moonRate, moonSpeed, trip.CrossingUTs)
+            {
+                AnyTime = anyTime,
+                planetBody = planet,
+                followsMoon = !trip.TouchesPlanet,
+                touchesMoon = trip.TouchesMoon,
+                moonSideRate = trip.TouchesMoon ? moonSpinRate : turnRate,
+                recordedAzimuth = Math.Atan2(position.y, position.x),
+                PeriodSeconds = anyTime ? moon.Period / AnyTimeSteps : TwoPi / Math.Abs(rate),
+                MissLimitMeters = MissShareOfReach * moonReachMeters,
+            };
+            string moonName = trip.MoonName;
+            turn.PathTurn = shares.Count == 0 ? LoopPathTurn.WithGround
+                : new LoopPathTurn(shares, turn.followsMoon ? turn.OverMeanTurn : (Func<double, double>)null);
+            turn.bends = MoonBends.TryRead(trip, pieces, moonOrbit.BodyGravParameter,
+                name => string.Equals(name, moonName, StringComparison.Ordinal) ? moonGravParameter : double.NaN,
+                moonReachMeters, new MoonBends.Limits(MoonBends.BurnLimitFor(moonOrbit.Elements.inclination, moonSpeed)),
+                turn.PlaceOnLap, out reason);
+            if (turn.bends == null)
+                return null;
+            turn.UsableShare = turn.ReadAimedShare();
+            // The windows it would wait for instead need the moon, and its ground, back in their very places:
+            // these come more often. Where any time is a launch time a whole lap of the moon always fits.
+            if (!anyTime && (turn.UsableShare <= 0.0 || turn.SilentSteps * turn.PeriodSeconds > MaxSilentSeconds))
+                return Refuse($"the ships can be aimed at the moon too seldom [{turn}]", out reason);
+            return turn;
+        }
+
+        // The moon a share of its lap after a recorded instant, and the turn of the path of a launch that
+        // finds it there: on a step the path has turned as far as the moon has gone round.
+        private void PlaceOnLap(
+            double crossingUT, double shareOfLap, out Vector3d position, out Vector3d velocity, out double turnRadians)
+        {
+            double later = shareOfLap * moon.Period;
+            moon.GetStateAtUT(crossingUT + later, out position, out velocity);
+            turnRadians = moonRate * later + (followsMoon ? AheadOfItsMean(later) : 0.0);
+        }
+
+        // How far the moon has come round further than its mean rate gives, at the first crossing (radians).
+        private double AheadOfItsMean(double offsetSeconds)
+        {
+            moon.GetStateAtUT(crossingUTs[0] + offsetSeconds, out Vector3d now, out _);
+            double ahead = (Math.Atan2(now.y, now.x) - recordedAzimuth - moonRate * offsetSeconds) % TwoPi;
+            return ahead > Math.PI ? ahead - TwoPi : ahead < -Math.PI ? ahead + TwoPi : ahead;
+        }
+
+        private double OverMeanTurn(double offsetSeconds)
+            => Math.Abs(offsetSeconds) < 1.0 ? 1.0 : TurnRadians(offsetSeconds) / (turnRate * offsetSeconds);
+
+        /// <summary>
+        /// The coasts of a flight launched <paramref name="offsetSeconds"/> after the recorded one, in the
+        /// order of <see cref="MoonBends.All"/>. False when one of them asks too much of its ship.
+        /// </summary>
+        internal bool TryAim(double offsetSeconds, out MoonBend.Aim[] aimed)
+        {
+            aimed = null;
+            if (bends == null || !Finite(offsetSeconds))
+                return false;
+            // The schedule and the drawing name one launch by times that differ in the last digits.
+            offsetSeconds = Math.Round(offsetSeconds, 3);
+            if (!aims.TryGetValue(offsetSeconds, out aimed))
+            {
+                if (aims.Count >= AimsKept)
+                    aims.Clear();
+                aims[offsetSeconds] = aimed = AimAll(
+                    offsetSeconds, TurnRadians(offsetSeconds) % TwoPi, moonSideRate * offsetSeconds % TwoPi);
+            }
+            return aimed != null;
+        }
+
+        private MoonBend.Aim[] AimAll(double offsetSeconds, double pathTurn, double moonSideTurn)
+        {
+            if (!touchesMoon)
+                moonSideTurn = pathTurn;
+            var result = new MoonBend.Aim[bends.All.Count];
+            for (int i = 0; i < result.Length; i++)
+            {
+                moon.GetStateAtUT(bends.All[i].CrossingUT + offsetSeconds, out Vector3d position, out Vector3d velocity);
+                if (!bends.All[i].TryAim(pathTurn, moonSideTurn, position, velocity, out result[i])
+                    || !bends.Limit.Allow(result[i]))
+                    return null;
+            }
+            return result;
+        }
+
+        // The lap is read once with the part at the moon turned like the rest. A launch where the two differ
+        // by an angle bends the path at the moon's edge by up to its chord more.
+        private double ReadAimedShare()
+        {
+            var edgeSteps = new double[AimCells];
+            var ahead = new double[AimCells];
+            for (int i = 0; i < AimCells; i++)
+            {
+                double share = (i + 0.5) / AimCells;
+                ahead[i] = followsMoon ? AheadOfItsMean(share * moon.Period) : 0.0;
+                for (int b = 0; b < bends.All.Count && !double.IsInfinity(edgeSteps[i]); b++)
+                {
+                    PlaceOnLap(bends.All[b].CrossingUT, share, out Vector3d position, out Vector3d velocity, out double turn);
+                    edgeSteps[i] = bends.All[b].TryAim(turn, turn, position, velocity, out MoonBend.Aim aim)
+                        && bends.Limit.Allow(aim) ? Math.Max(edgeSteps[i], aim.EdgeStep) : double.PositiveInfinity;
+                }
+            }
+            bool Allowed(int cell, double apart) => edgeSteps[cell]
+                + (touchesMoon ? 2.0 * Math.Abs(Math.Sin((apart - ahead[cell]) / 2.0)) : 0.0) <= bends.Limit.EdgeStep;
+            if (AnyTime)
+            {
+                int good = 0;
+                for (int i = 0; i < AimCells; i++)
+                    if (Allowed(i, 0.0))
+                        good++;
+                return good / (double)AimCells;
+            }
+            double perStep = (moonSideRate - turnRate) * PeriodSeconds;
+            return ReadStepsAhead((step, laps) =>
+                Allowed((int)((laps - Math.Floor(laps)) * AimCells) % AimCells, step * perStep));
+        }
+    }
+}

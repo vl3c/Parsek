@@ -118,6 +118,7 @@
     vesselPid=4301
   onRailsStates:
     currentOrbitSegment=
+      aimedClockSeconds=0
       angularVelocity=(0,0,0)
       argumentOfPeriapsis=0
       bodyName=null
@@ -649,6 +650,7 @@
     vesselPid=4301
   onRailsStates:
     currentOrbitSegment=
+      aimedClockSeconds=0
       angularVelocity=(0,0,0)
       argumentOfPeriapsis=0
       bodyName=null
@@ -797,6 +799,7 @@
     vesselPid=4301
   onRailsStates:
     currentOrbitSegment=
+      aimedClockSeconds=0
       angularVelocity=(0,0,0)
       argumentOfPeriapsis=0
       bodyName=null

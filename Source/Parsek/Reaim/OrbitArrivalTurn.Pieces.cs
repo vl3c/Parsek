@@ -158,7 +158,8 @@ namespace Parsek.Reaim
         internal const bool LandingPieceSwitch = true;
 
         /// <summary>A ship parked at the target and flown again (owner ruling Q5: built, off
-        /// until a recorded flight needs it).</summary>
+        /// until a recorded flight needs it). Recordings of orbits alone turn without it
+        /// (<see cref="IsPieceSwitchOn(LaterPieceSet)"/>).</summary>
         internal const bool ParkedReflyPieceSwitch = false;
 
         /// <summary>Test-only: turns the landing piece switch on.</summary>
@@ -183,6 +184,25 @@ namespace Parsek.Reaim
                 default: return false;
             }
         }
+
+        /// <summary>
+        /// The switch of an arrival set. A ship that stays in orbit and whose later recordings hold orbits alone turns
+        /// whatever <see cref="ParkedReflyPieceSwitch"/> says: that switch waits for a recorded flight to show how turned
+        /// samples look, and there are none. The last orbit of a flight that burned round the Sun is such a recording.
+        /// Pure.
+        /// </summary>
+        internal static bool IsPieceSwitchOn(LaterPieceSet set)
+            => set != null && (IsPieceSwitchOn(set.Use)
+                || (set.Use == LaterPieceUse.ParkedRefly && set.Accepted
+                    && Array.TrueForAll(set.TurnedRecordings, HoldsOrbitsAlone)));
+
+        /// <summary>True when <paramref name="r"/> has no sample of its own: every section is an orbit on rails. Pure.</summary>
+        internal static bool HoldsOrbitsAlone(Recording r)
+            => r != null && r.OrbitSegments != null && r.OrbitSegments.Count > 0
+                && (r.Points == null || r.Points.Count == 0)
+                && (r.TrackSections == null
+                    || r.TrackSections.TrueForAll(s => s.referenceFrame == ReferenceFrame.OrbitalCheckpoint
+                        && (s.frames == null || s.frames.Count == 0)));
 
         internal static string PieceUseToken(LaterPieceUse use)
             => use == LaterPieceUse.Landing ? "landing" : use == LaterPieceUse.ParkedRefly ? "parked-refly"
@@ -525,6 +545,9 @@ namespace Parsek.Reaim
             /// <summary>What the orbits were turned about when that is not the body's pole (a launch piece
             /// from a moon with a tilted orbit), else null.</summary>
             public LaunchTurnAxis Axis;
+            /// <summary>What the orbit it ends in turns beside the window's angle: that of a stage left round
+            /// the moon an aimed launch starts on (<see cref="AimedMoonExit.MoonSideDegrees"/>).</summary>
+            public double TerminalExtraDegrees;
         }
 
         /// <summary>
@@ -552,7 +575,7 @@ namespace Parsek.Reaim
                 for (int s = 0; s < segments.Count; s++)
                     segs.Add(groundTailBody != null && IsGroundTailSegment(segments[s], groundTailBody)
                         ? segments[s] : TurnIfTarget(segments[s], bodies, psiDeg, launchTurnAxis));
-            result.Segments = segs;
+            result.Segments = TrajectoryMath.CloseEdgeHoles(segs);
 
             bool shift = bodyFixedTurnDeg != 0.0;
             if (sections != null && SectionsNeedTurn(sections, bodies, shift))
@@ -584,7 +607,7 @@ namespace Parsek.Reaim
         private static OrbitSegment TurnIfTarget(
             OrbitSegment seg, TurnedBodies bodies, double psiDeg, LaunchTurnAxis launchTurnAxis)
             => bodies.Covers(seg.bodyName)
-                ? ReaimSegmentAssembler.TurnLaunchConic(seg, psiDeg, launchTurnAxis)
+                ? ReaimSegmentAssembler.TurnLaunchConic(seg, bodies.DegreesOn(seg.bodyName, psiDeg), launchTurnAxis)
                 : seg;
 
         private static bool SectionsNeedTurn(List<TrackSection> sections, TurnedBodies bodies, bool shift)

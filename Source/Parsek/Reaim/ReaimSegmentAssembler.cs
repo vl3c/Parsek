@@ -347,7 +347,7 @@ namespace Parsek.Reaim
             {
                 bool arrives = IsArrivalChain(s, target, recordedArrivalUT);
                 any |= arrives;
-                turned.Add(arrives ? RotateLanForParkRephase(s, turnDeg) : s);
+                turned.Add(arrives ? RotateLanForParkRephase(s, target.DegreesOn(s.bodyName, turnDeg)) : s);
             }
             return any ? turned : null;
         }
@@ -508,7 +508,8 @@ namespace Parsek.Reaim
                     {
                         OrbitSegment adjusted = s;
                         if (arrivalRestitchRotationDeg != 0.0)
-                            adjusted = RotateLanForParkRephase(adjusted, arrivalRestitchRotationDeg);
+                            adjusted = RotateLanForParkRephase(
+                                adjusted, targetBody.DegreesOn(s.bodyName, arrivalRestitchRotationDeg));
                         if (captureRetimeShiftSeconds != 0.0)
                             adjusted = ShiftInTime(adjusted, captureRetimeShiftSeconds);
                         result.Add(adjusted);

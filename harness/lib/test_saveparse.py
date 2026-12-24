@@ -2409,6 +2409,43 @@ class CommittedFixtureSweepTests(unittest.TestCase):
                              "2d72b9e23ed142a0b10040d6911bd9d2"],
             "schemaGeneration": 4,
         },
+        # PROVENANCE: minmus-station-recorded <- MDK-1-minmus-station-dock-record, run
+        # 2026-12-24_0816, --keep-parsek. minmus-dock-ship-recorded's twelve rows and, appended to
+        # their chain, the hop to the first Minmus station (3b27ef85), the docked pair (c653838f),
+        # the ship and the station after the undock.
+        "minmus-station-recorded": {
+            "trees": 1, "committedTrees": 1, "recordings": 16,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 2,
+            "rewind_retirements": 0,
+            "terminalStates": {"Orbiting": 4, "Destroyed": 6, "Docked": 1},
+            "branchPoints": {"JointBreak": 5, "Dock": 1, "Undock": 1},
+            "minAuthoritativeSidecars": 60,
+            "recordingIds": ["bc57d9b49c9d4f88b03541459637ec36",
+                             "2188178f190144c88408815019d31e8e",
+                             "3b27ef8562af474a91b7ef10189b6020",
+                             "c653838fe3d54cc9b869faee8537abca",
+                             "9d4b821e14a5466693592755be930c9b",
+                             "1fee0e5d85dd4461ad0d2ea1b980f16f"],
+            "routes": NO_ROUTES_FACET,
+            "schemaGeneration": 4,
+        },
+        # --- A MINER THAT STARTS AS A LAUNCH WITH ORE ABOARD ---------------
+        # PROVENANCE: miner-launch-recorded <- MINE-17-launched-miner-mining-start-clamp, run
+        # 2026-12-24_0808, --keep-parsek; the lane's own route is not in it.
+        "miner-launch-recorded": {
+            "trees": 1, "committedTrees": 1, "recordings": 4,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 1,
+            "rewind_retirements": 0,
+            "terminalStates": {"Docked": 1, "Landed": 2},
+            "branchPoints": {"Dock": 1, "Undock": 1},
+            "minAuthoritativeSidecars": 14,
+            "recordingIds": ["30f79907f66749e48e5c3d50505996bf",
+                             "7e397ba4aa0a4897b6098aefbea7bec2",
+                             "7ed44dc524b34656b3c60fb5cd998a91",
+                             "1c5d890385d340dcb44bbb7c51ddc40e"],
+            "routes": dict(NO_ROUTES_FACET, promptedCandidates=1),
+            "schemaGeneration": 4,
+        },
         # --- THE EVE (INWARD-TRANSFER) LOOP-VALIDATION FIXTURE ------------
         # PROVENANCE: eve-orbit-recorded <- B16-eve-orbit, run
         # 2026-08-11_0718, PASS attempt 1, wall 1843 s / mission 1769 s
@@ -2490,6 +2527,21 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         # no second tree, no provisional, no orphan sixth recording, and zero
         # activeTree/ReFlySession/SwitchSegment residue. Nothing was trimmed to
         # make that true.
+        # PROVENANCE: sun-orbit-dres-recorded <- SUN-1-sun-orbit-dres-record, run
+        # 2026-12-24_0945 attempt 1. The wait round the Sun, the burn and the coast, the orbit
+        # round Dres. The save also holds the tree's in-flight copy.
+        "sun-orbit-dres-recorded": {
+            "trees": 1, "committedTrees": 1, "recordings": 3,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 0,
+            "rewind_retirements": 0,
+            "terminalStates": {"Orbiting": 1},
+            "branchPoints": {},
+            "minAuthoritativeSidecars": 7,
+            "recordingIds": ["d26ffce9d46c43e88d8d721d2e4485af",
+                             "4b06ec96ba224613b04c2016850847a1",
+                             "6c8bfbfae2f74be8b2c63cf008c895d5"],
+            "schemaGeneration": 4,
+        },
         "dres-orbit-recorded": {
             "trees": 1, "committedTrees": 1, "recordings": 5,
             "supersedes": 0, "tombstones": 0, "rewind_points": 0,
@@ -4205,6 +4257,26 @@ class CommittedFixtureSweepTests(unittest.TestCase):
                              "33986f2b80f941b2927af5d86db3abfe"],
             "schemaGeneration": 4,
         },
+        # PROVENANCE: duna-station-landing-recorded <- DSL-1-duna-station-landing-record, run
+        # 2026-12-24_0827. The committed tree plus its in-flight copy, as DSI-1's save.
+        "duna-station-landing-recorded": {
+            "trees": 1, "committedTrees": 1, "recordings": 17,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 0,
+            "rewind_retirements": 0,
+            "terminalStates": {"Destroyed": 6, "Docked": 2, "Landed": 1, "Orbiting": 3},
+            "branchPoints": {"Dock": 1, "JointBreak": 5, "Launch": 1, "Undock": 1,
+                             "VesselSwitchContinuation": 1},
+            "minAuthoritativeSidecars": 65,
+            "recordingIds": ["d23e453bc982482b850ce717ba83bffd",
+                             "caa6190c37f74e928bfcdc8652ef3910",
+                             "1331a21bddfb49418be6ebec99dabf98",
+                             "6ab6ebb2-4bbc-4bb3-b7bd-920be3e69af3",
+                             "68bd8c6386184823966de19ef7e415e7",
+                             "b6e30ff8b2b546369dd60ed0c86882ca",
+                             "8682f408b90a4f7a872ec7a004049301"],
+            "routes": dict(NO_ROUTES_FACET, promptedCandidates=1),
+            "schemaGeneration": 4,
+        },
         # PROVENANCE: duna-station-ike-recorded <- DSI-1-duna-station-ike-orbit-record, run
         # 2026-12-24_0623 attempt 2. The committed tree plus its in-flight copy (the save was
         # written while the ship was still being recorded), which counts as one tree.
@@ -4222,6 +4294,22 @@ class CommittedFixtureSweepTests(unittest.TestCase):
                              "ebc853b1-5892-4f63-b6ae-6591b36af26c",
                              "46761e7ad82148e5a47cd1288e508fd1",
                              "a74a99c908744cc9aaef3b7933cfbc2c",
+                             "e20bd4f72c2743118d5508dbc2061140"],
+            "routes": dict(NO_ROUTES_FACET, promptedCandidates=1),
+            "schemaGeneration": 4,
+        },
+        # DSI-2's host: the save above with an Ike station on the ship's free port
+        # (tools/build_second_station.py, gated by lib/test_second_station.py).
+        "ike-first-station": {
+            "trees": 1, "committedTrees": 1, "recordings": 18,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 0,
+            "rewind_retirements": 0,
+            "terminalStates": {"Destroyed": 6, "Docked": 2, "Orbiting": 5},
+            "branchPoints": {"Dock": 1, "JointBreak": 6, "Launch": 1, "Undock": 1,
+                             "VesselSwitchContinuation": 1},
+            "minAuthoritativeSidecars": 69,
+            "recordingIds": ["d23e453bc982482b850ce717ba83bffd",
+                             "caa6190c37f74e928bfcdc8652ef3910",
                              "e20bd4f72c2743118d5508dbc2061140"],
             "routes": dict(NO_ROUTES_FACET, promptedCandidates=1),
             "schemaGeneration": 4,

@@ -1,0 +1,71 @@
+version = 1
+MILESTONE
+{
+	id = e4fa7f93fcff4e92bb21d57e4b0c30ae
+	startUT = 0
+	endUT = 38716959.960009828
+	recordingId = 
+	committed = True
+	lastReplayedIdx = 1
+	GAME_STATE_EVENT
+	{
+		ut = 38716900.080000013
+		type = 18
+		key = Jool/Escape
+		detail = funds=0;rep=0;sci=0
+		cseq = 2
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 38716900.080000013
+		type = 28
+		key = Jool/Escape
+		detail = kind=manned
+		cseq = 3
+	}
+}
+MILESTONE
+{
+	id = 66330833bf3c41e7b34b15df9efecb2f
+	startUT = 38716959.960009828
+	endUT = 62081306.877823137
+	recordingId = afb851098bf94496bc63976a1908d185
+	committed = True
+	lastReplayedIdx = 3
+	GAME_STATE_EVENT
+	{
+		ut = 62051881.174852051
+		type = 18
+		key = Dres/Flyby
+		detail = funds=0;rep=0;sci=0
+		recordingId = d26ffce9d46c43e88d8d721d2e4485af
+		cseq = 4
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 62051881.174852051
+		type = 28
+		key = Dres/Flyby
+		detail = kind=manned
+		recordingId = d26ffce9d46c43e88d8d721d2e4485af
+		cseq = 5
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 62081222.06951952
+		type = 18
+		key = Dres/Orbit
+		detail = funds=0;rep=0;sci=0
+		recordingId = d26ffce9d46c43e88d8d721d2e4485af
+		cseq = 6
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 62081222.06951952
+		type = 28
+		key = Dres/Orbit
+		detail = kind=manned
+		recordingId = d26ffce9d46c43e88d8d721d2e4485af
+		cseq = 7
+	}
+}

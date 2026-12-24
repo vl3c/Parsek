@@ -4,7 +4,7 @@ In progress. The plan is of 2026-11-14, with the owner's answers and the milesto
 2026-11-15; work was paused after the first 47 tasks and resumed on 2026-12-21, when main (1.0.x)
 was merged into the branch (#3396). A full review on 2026-12-22 checked every open task against
 today's code, a second and deeper one the same day and the owner's answers changed more;
-`task-index.md` E.3 lists what. As of 2026-12-24 (`multiplayer` 0a0152c74) 224 tasks are merged and
+`task-index.md` E.3 lists what. As of 2026-12-24 (`multiplayer` 06282ec5b) 224 tasks are merged and
 11 spikes flown; 16 are left, in 15 pull requests, 8 of them deferred, conditional or optional.
 All of it lands on the branch `multiplayer`, not on main (section 3, rule 10).
 The multiplayer mode ships as version 1.1.0 (owner, 2026-11-14), and 1.1.0 holds
@@ -98,7 +98,6 @@ Counts and waves as of 2026-12-24; a wave counts from today (section 5).
 What each milestone still misses:
 
 - **MS-1a:** the spikes S10a (the owner's saves), S10b and S12, the close-out S13.
-- **MS-1d:** no task. Owed flight: LT-1, the last of the 24 lanes of P2b.
 - **MS-1e:** the owner's evening with a second person.
 - **MS-5:** the camera half of R4-11, deferred.
 - **MS-9:** S8, which runs last, then R6-10 and R3E-23.

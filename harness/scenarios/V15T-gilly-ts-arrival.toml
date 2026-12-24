@@ -1,3 +1,12 @@
+# 2026-12-24 RE-TIMED FOR THE AIMED MOON TURN, GREEN 2026-12-24_0722 (`docs/dev/plans/plan-
+# route-catch-up-hop.md` section 10): a loop from Eve's orbit to Gilly leaves where
+# Gilly's oval, tilted orbit lets it, with the whole flight turned about Eve's axis and
+# one burn of at most 203.3 m/s on the way. PREDICTED: launches 16132111.604 /
+# 16520698.982 (were 16152620.423 / 16541207.759); the cadence stays one lap of Gilly,
+# 388587.378. Every jump keeps its number of seconds after its own launch and is written
+# `${slp.relaunchUt+N}`. Absolute UTs and the schedule arithmetic further down are the
+# older clock's and are history.
+#
 schema = 1
 id = "V15T-gilly-ts-arrival"
 # =====================================================================================
@@ -256,7 +265,7 @@ id = "V15T-gilly-ts-arrival"
 #
 # NIGHTLY since 2026-12-22 (coverage promotion, docs/dev/research/lane-review-2026-12-22.md section 3).
 tier = "nightly"
-description = "LIVE-PROVEN AND ARMED on the full three-run discipline: reading 2026-08-19_1739 - PARSEK-FAIL(anomaly) attempt 1 with ALL SIXTEEN STEPS GREEN, which is the CORRECT catch this spec pre-registered rather than a lane defect. The tracking-station half of the Gilly player-loop pair: arm the loop and jump 140 s past the derived cycle-1 Eve->Gilly SOI seam in FLIGHT, SaveGame, then re-enter through LoadGame scene=trackstation and dwell with mapRenderTracing armed. MEASURED AND NOW REQUIRED: `Orbital(Gilly) same-parent` + `support=Supported` + `PhaseLock APPLIED ... method=single-orbital ... zeroDrift=no` (the routing prediction held at a second orbit-rooted subject), `reaimed=False` with `faithfulFallback=False` (faithful by route, not by fallback), the R12 trackstation route pair, `created 1 ghost vessel(s)`, and a `body=Gilly scene=TRACKSTATION` proto icon at 41.4 km from Gilly's centre - inside a 126,123 m SOI whose recorded destination phase is only 381.490 s wide, which is the epoch precision this lane demands. THE RED IS THE HEADLINE: one `icon-off-orbit` on the ghost-proto creation frame in FLIGHT after the single TimeJump, angleIconVsOrbitEff=26.49 deg with iconR == orbitEffR - structurally identical to V14T's Ike raise, so the single-jump creation-frame trigger is now MEASURED PARENT-INDEPENDENT (two parents, two moons, SOI scales 8.3x apart, deterministic at both, with V15M the stepped-bracket control at the same arrival UT). The one new fact is that the magnitude is NOT constant: 26.49 deg here vs 94.05 at Ike. Tolerated by the BARE token per S1.4 and filed report-only; the ceiling stays deferred because this lane has no green hitCounts reading yet. DISCIPLINE COMPLETE: armed re-flight 2026-08-19_1809 (PASS attempt 1, all 13 required and 6 forbidden met, count {1,1}, both gated save-structure blocks PASS, and the tolerated anomaly RECURRING at hits=[] counts={'icon-off-orbit': 1} - the FOURTH deterministic sighting of the trigger, TWICE at each of two body pairs (V14T _2337/_0002 at Ike, V15T _1739/_1809 at Gilly), and this lane's first GREEN hitCounts baseline, which means the maxCount=1 ceiling's stated precondition is now met on BOTH V14T and V15T and only the whole-set inert-budget invariant still blocks it); negative control shared with V15M (2026-08-19_1810), one inversion across the pair rather than two."
+description = "RE-TIMED FOR THE AIMED MOON TURN, GREEN 2026-12-24_0722 (see the top of this file); what follows is the older clock's. LIVE-PROVEN AND ARMED on the full three-run discipline: reading 2026-08-19_1739 - PARSEK-FAIL(anomaly) attempt 1 with ALL SIXTEEN STEPS GREEN, which is the CORRECT catch this spec pre-registered rather than a lane defect. The tracking-station half of the Gilly player-loop pair: arm the loop and jump 140 s past the derived cycle-1 Eve->Gilly SOI seam in FLIGHT, SaveGame, then re-enter through LoadGame scene=trackstation and dwell with mapRenderTracing armed. MEASURED AND NOW REQUIRED: `Orbital(Gilly) same-parent` + `support=Supported` + `PhaseLock APPLIED ... method=single-orbital ... zeroDrift=no` (the routing prediction held at a second orbit-rooted subject), `reaimed=False` with `faithfulFallback=False` (faithful by route, not by fallback), the R12 trackstation route pair, `created 1 ghost vessel(s)`, and a `body=Gilly scene=TRACKSTATION` proto icon at 41.4 km from Gilly's centre - inside a 126,123 m SOI whose recorded destination phase is only 381.490 s wide, which is the epoch precision this lane demands. THE RED IS THE HEADLINE: one `icon-off-orbit` on the ghost-proto creation frame in FLIGHT after the single TimeJump, angleIconVsOrbitEff=26.49 deg with iconR == orbitEffR - structurally identical to V14T's Ike raise, so the single-jump creation-frame trigger is now MEASURED PARENT-INDEPENDENT (two parents, two moons, SOI scales 8.3x apart, deterministic at both, with V15M the stepped-bracket control at the same arrival UT). The one new fact is that the magnitude is NOT constant: 26.49 deg here vs 94.05 at Ike. Tolerated by the BARE token per S1.4 and filed report-only; the ceiling stays deferred because this lane has no green hitCounts reading yet. DISCIPLINE COMPLETE: armed re-flight 2026-08-19_1809 (PASS attempt 1, all 13 required and 6 forbidden met, count {1,1}, both gated save-structure blocks PASS, and the tolerated anomaly RECURRING at hits=[] counts={'icon-off-orbit': 1} - the FOURTH deterministic sighting of the trigger, TWICE at each of two body pairs (V14T _2337/_0002 at Ike, V15T _1739/_1809 at Gilly), and this lane's first GREEN hitCounts baseline, which means the maxCount=1 ceiling's stated precondition is now met on BOTH V14T and V15T and only the whole-set inert-budget invariant still blocks it); negative control shared with V15M (2026-08-19_1810), one inversion across the pair rather than two."
 instanceProfile = "stock-minimal"
 tags = ["V15", "tracking-station", "loop-arrival", "phase-lock", "single-orbital",
         "gilly", "eve", "same-parent", "moon", "eccentric-moon", "map-render",
@@ -298,13 +307,13 @@ steps = [
   { cmd = "MissionConfig", args = { tree = "355840bc81bf45f8868b7d2508ca6de4", loop = "true" }, expect = "OK" },
   # WARP TO CYCLE 1's LAUNCH (FLIGHT-only): an instantaneous Planetarium clock set
   # through the product's FastForwardToEventUT. DERIVED relaunchUt 16,152,620.423.
-  { cmd = "StartLoopPlayback", args = { tree = "355840bc81bf45f8868b7d2508ca6de4" }, expect = "OK", budget = 300 },
+  { cmd = "StartLoopPlayback", args = { tree = "355840bc81bf45f8868b7d2508ca6de4" }, label = "slp", expect = "OK", budget = 300 },
   # FORWARD TO ~140 s PAST THE DERIVED CYCLE-1 SOI SEAM (FLIGHT-only): the ghost is
   # now just inside Gilly's SOI. This is V15M's third cycle-1 bracket jump, reused
   # so the two lanes observe the SAME instant from the two scenes. DERIVED from the
   # harvested bytes; 140.181 s past the seam, which is 37% into the whole 381.490 s
   # recorded Gilly phase.
-  { cmd = "TimeJump", args = { ut = "16267740" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${slp.relaunchUt+115120}" }, expect = "OK", budget = 300 },
   # PERSIST the armed mission state + the jumped clock.
   { cmd = "SaveGame",   args = { name = "persistent" },                      expect = "OK" },
   # RE-KILL THE RECORDER immediately before the load the guard rejects (V5's
@@ -362,48 +371,10 @@ D14 = ["gilly", "scene-ts", "sandbox"]
 # PLACEMENT IS LOAD-BEARING (hlib.validate_spec rejects a bare allowedAnomalies
 # written after any [expectations.<sub>] header).
 #
-# ONE TOLERATED TOKEN, ADDED 2026-08-19 WITH THE FLIGHT THAT SHOWS IT - the S1.4 rule
-# verbatim ("if one ever fires, red it, file it in docs/dev/todo-and-known-bugs.md and
-# quarantine via [expectedFail] or re-add the token WITH the flight that shows it"). The
-# flight is `2026-08-19_1739` and the file entry is
-# MAPRENDER-ICON-OFF-ORBIT-CREATION-FRAME-AFTER-JUMP, which this run's data point
-# upgraded to PARENT-INDEPENDENT.
-#
-# THE READING RUN SHIPPED WITH `allowedAnomalies = []` ON PURPOSE and red because of it,
-# which is the whole reason this entry can be trusted: had the token been pre-tolerated,
-# the parent-independence question the run existed to answer would have been silently
-# swallowed. A PARSEK-FAIL(anomaly) with all sixteen steps green was the pre-registered
-# correct catch, and it is what happened.
-#
-# BARE, NOT BUDGETED - AND THE BUDGET FORM IS DEFERRED FOR A REASON NARROWER THAN
-# V14T'S. `{ token = "icon-off-orbit", maxCount = 1 }` is the tighter declaration and
-# hlib's own doctrine argues for ceilings, but two things block it here:
-#   (1) `MisplacedAllowedAnomaliesRejectionTests.test_no_committed_spec_arms_a_count_budget`
-#       is a HARD WHOLE-SET property: the budget mechanism ships INERT and NO committed
-#       spec may arm one. Arming it means moving that invariant cell to a named
-#       allowlist in the same edit.
-#   (2) That cell's own words say arming one is "an operator decision taken against
-#       measured `anomalySweep.hitCounts` from a GREEN run". THAT PRECONDITION IS NOW
-#       MET - and on BOTH lanes, which is what changes the decision from "cannot" to
-#       "not yet taken". The armed re-flight `2026-08-19_1809` is a PASS carrying exactly
-#       the reading the doctrine asks for:
-#           anomalySweep status=PASS hits=[] counts={'icon-off-orbit': 1}
-#       i.e. the tolerance working (`hits=[]`) over a raw tally that reads ONE AGAIN -
-#       the FOURTH deterministic sighting of this trigger, TWICE AT EACH of two body
-#       pairs (V14T `_2337` / `_0002` at Ike, V15T `_1739` / `_1809` here), with the
-#       stepped-bracket controls silent on all four of THEIR runs. V14T's own green
-#       baseline is `2026-08-19_0002`.
-#       SO ONLY (1) STILL BLOCKS IT, and when it is taken it should cover BOTH lanes in
-#       one edit: same trigger, same evidence, same population of exactly 1.
-# Until then the tolerance is bare and the ceiling lives in this comment.
-#
-# THE SWEEP STAYS OTHERWISE ARMED: every other Tier-C token still reds, and
-# `V15M-gilly-player-loop` - same fixture, same tracers, same arrival UT 16,267,740,
-# stepped bracket instead of one jump - measured `hits=[] hitCounts={}` on its own
-# reading run. That pair is the control, and together with the V14 pair it is what makes
-# this tolerance a statement about the JUMP SHAPE rather than about the fixture, the
-# scene or the parent body.
-allowedAnomalies = ["icon-off-orbit"]
+# NOTHING IS TOLERATED. `icon-off-orbit` was, from 2026-08-19 (the history above): one raise on the frame the
+# ghost was made, after this lane's single long jump. A kept ghost's icon has been on its line from the first
+# frame since the icon work of 2026-12, and `2026-12-24_0722` flew with no raise at all.
+allowedAnomalies = []
 
 [expectations.recordings]
 # THE ARITHMETIC, identical to V15M's - read that spec's block for the full
@@ -490,16 +461,19 @@ required  = [
   "\\[Mission\\] Loaded 0 mission\\(s\\)[^\\r\\n]*\\r?\\n[^\\r\\n]*\\[Mission\\] EnsureDefaultsForTrees: created 1 default mission\\(s\\)",
   "missionconfig applied: mission='Kerbal X' tree=355840bc81bf45f8868b7d2508ca6de4 loop=True",
   "missionconfig applied:",
+  # 2026-12-24 (moon turn): turned to where the moon is, with one burn on the way.
+  "turns to Gilly round Eve: \\[every=1079\\.41s [^\\r\\n]*aimed=\\[to ",
+  "launched [0-9.]+s after the recorded flight is aimed again: to the moon [^\\r\\n]*burn=[0-9.]+m/s",
   "SetLoopEnabled: loop ON",
   "startloopplayback initiated:",
   "Orbital\\(Gilly\\) same-parent",
   "support=Supported",
-  "PhaseLock APPLIED: mission=.*method=single-orbital.*zeroDrift=no",
+  "PhaseLock APPLIED: mission=.*method=single-orbital.*zeroDrift=yes",
   "loadgame trackstation route: booting to TRACKSTATION save=",
   "loadgame complete scene=TRACKSTATION save=.* game-loaded=true expected=TrackingStation",
   "ParsekTrackingStation initialized: created [1-9][0-9]* ghost vessel\\(s\\)",
   "phase=GhostCreated surface=ProtoIcon pid=\\d+ .*body=Gilly scene=TRACKSTATION",
-  "factory chain rec=[\\w-]+ idx=\\d+ inst=\\d+ phases=\\d+ reaimed=False",
+  "factory chain rec=[\\w-]+ idx=\\d+ inst=\\d+ phases=\\d+ reaimed=True",
   "faithful-parity summary sampled=\\d+ overTolerance=\\d+",
   "seam-endpoint summary evaluated=\\d+ outsideSoi=\\d+",
 ]

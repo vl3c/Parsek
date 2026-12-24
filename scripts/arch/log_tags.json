@@ -1104,14 +1104,14 @@
    "levels": {
     "ERROR": 1,
     "INFO": 17,
-    "VERBOSE": 98,
+    "VERBOSE": 99,
     "WARN": 9
    },
    "modules": {
     "Controllers": 3,
-    "Ghost": 122
+    "Ghost": 123
    },
-   "sites": 125
+   "sites": 126
   },
   "EngineFx": {
    "levels": {
@@ -1352,16 +1352,16 @@
    "levels": {
     "ERROR": 3,
     "INFO": 266,
-    "VERBOSE": 214,
+    "VERBOSE": 215,
     "WARN": 128
    },
    "modules": {
-    "Controllers": 579,
+    "Controllers": 580,
     "Ghost": 8,
     "Logistics": 22,
     "Recording": 2
    },
-   "sites": 611
+   "sites": 612
   },
   "FlightCutShort": {
    "levels": {
@@ -2477,17 +2477,17 @@
   },
   "Mission": {
    "levels": {
-    "INFO": 44,
-    "VERBOSE": 63,
+    "INFO": 46,
+    "VERBOSE": 64,
     "WARN": 15
    },
    "modules": {
     "Controllers": 3,
     "Ghost": 1,
-    "Missions": 74,
+    "Missions": 77,
     "UI": 44
    },
-   "sites": 122
+   "sites": 125
   },
   "MissionLoopFirstRun": {
    "levels": {
@@ -2500,16 +2500,16 @@
   },
   "MissionPeriodicity": {
    "levels": {
-    "INFO": 18,
+    "INFO": 20,
     "VERBOSE": 36,
     "WARN": 8
    },
    "modules": {
     "Ghost": 1,
-    "Missions": 60,
+    "Missions": 62,
     "UI": 1
    },
-   "sites": 62
+   "sites": 64
   },
   "MissionRewatchTest": {
    "levels": {
@@ -3106,7 +3106,7 @@
   },
   "Reaim": {
    "levels": {
-    "INFO": 52,
+    "INFO": 55,
     "VERBOSE": 21,
     "WARN": 3
    },
@@ -3114,10 +3114,10 @@
     "Controllers": 4,
     "Ghost": 9,
     "InGameTests": 3,
-    "Missions": 40,
-    "Reaim": 20
+    "Missions": 41,
+    "Reaim": 22
    },
-   "sites": 76
+   "sites": 79
   },
   "ReaimArrival": {
    "levels": {
@@ -3632,16 +3632,16 @@
    "helperSites": 1,
    "levels": {
     "ERROR": 3,
-    "INFO": 179,
+    "INFO": 180,
     "VERBOSE": 190,
     "WARN": 78
    },
    "modules": {
     "Controllers": 4,
     "InGameTests": 1,
-    "Logistics": 445
+    "Logistics": 446
    },
-   "sites": 450
+   "sites": 451
   },
   "RouteEventLog": {
    "levels": {
@@ -3988,14 +3988,14 @@
   "StationApproach": {
    "levels": {
     "INFO": 6,
-    "VERBOSE": 5
+    "VERBOSE": 6
    },
    "modules": {
-    "Controllers": 1,
+    "Controllers": 2,
     "Ghost": 6,
     "Missions": 4
    },
-   "sites": 11
+   "sites": 12
   },
   "StockPoolReference": {
    "levels": {
@@ -4583,7 +4583,7 @@
  "totals": {
   "forwarders": 81,
   "nonLiteralSites": 237,
-  "sites": 13481,
+  "sites": 13493,
   "tags": 390
  }
 }

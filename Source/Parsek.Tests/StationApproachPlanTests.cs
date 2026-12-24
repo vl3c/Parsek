@@ -510,7 +510,7 @@ namespace Parsek.Tests
             {
                 engine.UpdateUnitMemberPlaybackForTesting(
                     i, traj, new TrajectoryPlaybackFlags { recordingId = traj.RecordingId, chainEndUT = traj.EndUT },
-                    ctx, trajs, false, true, hasPoints, hasPoints && traj.Points.Count > 1, false, false,
+                    ctx, trajs, false, true, hasPoints,
                     ref state, ref ghostActive);
             }
             catch (Exception ex) when (IsHeadlessUnityRefusal(ex))
@@ -662,7 +662,7 @@ namespace Parsek.Tests
             Assert.False(engine.UpdateUnitMemberPlaybackForTesting(
                 0, carrier, new TrajectoryPlaybackFlags { recordingId = "carrier", chainEndUT = carrier.EndUT },
                 new FrameContext { currentUT = PadPeriod + 60.0, warpRate = 1f, protectedIndex = -1, protectedLoopCycleIndex = -1 },
-                trajs, false, true, false, false, false, false, ref state, ref active));
+                trajs, false, true, false, ref state, ref active));
 
             // The resume: a fresh unit starts its approach from the beginning.
             engine.SetLoopUnits(UnitSet(BiasedSchedule(), EnginePlan()));

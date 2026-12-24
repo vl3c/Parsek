@@ -34,6 +34,7 @@ namespace Parsek.Tests
             { "GhostMapPresence.TryDecideTerminalFallbackGate", "not run: own map presence; rivals have their own" },
             { "GhostMapPresence.TryHoldPlacedForTerminalRealSpawn", "not run: own map presence; rivals have their own" },
             { "GhostPlaybackLogic.ApplyFlagPickUps", "keeps out: a pick-up removes real flags and is saved" },
+            { "GhostPlaybackLogic.IsLockedStation", "not run: a rival's flight is never part of a loop" },
             { "GhostPlaybackLogic.ResolveNozzleGlowHistoryRecording", "accepted loss: an engine already hot when a later piece of a flight starts begins cold" },
             { "GhostPlaybackLogic.ResolveTimelineEndFlagWalkUT", "keeps out: only the flag walk's end, and a rival has no flag events" },
             { "GroundPartPlacement.IsCommittedPlacedPartMember", "accepted loss: a placed ground part appears at its first sample, not at its placement" },

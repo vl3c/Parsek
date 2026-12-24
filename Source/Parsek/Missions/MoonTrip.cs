@@ -19,10 +19,29 @@ namespace Parsek
         /// <summary>The recorded instants at which a ship passes between the planet's space and the
         /// moon's, sorted. At each the moon has to be on the turned path.</summary>
         public double[] CrossingUTs;
+        /// <summary>The same instants, ship by ship.</summary>
+        public Crossing[] ShipCrossings;
 
         /// <summary>The last of <see cref="CrossingUTs"/>: time may be left out of the flight only
         /// after it, when no turn has to fit the moon any more.</summary>
         public double LastCrossingUT => CrossingUTs[CrossingUTs.Length - 1];
+
+        /// <summary>A ship passes the edge of the moon's space.</summary>
+        internal struct Crossing
+        {
+            public uint Ship;
+            public double UT;
+        }
+
+        /// <summary>A recording the flight draws, and the part of it that is drawn.</summary>
+        internal struct Piece
+        {
+            public Recording Recording;
+            public double FromUT;
+            public double ToUT;
+            /// <summary>The conics drawn over its unrecorded holes; null for none.</summary>
+            public List<OrbitSegment> Bridges;
+        }
 
         // A stretch of one ship round one body.
         private struct Stretch
@@ -38,31 +57,22 @@ namespace Parsek
         private const double JoinSeconds = 1.0;
 
         /// <summary>
-        /// Reads the flight drawn by <paramref name="memberWindows"/> (committed index to the drawn
-        /// part of it) and <paramref name="riders"/>. False with <paramref name="reason"/> when it is
-        /// not one between a planet and its moon.
+        /// Reads the flight the loop draws as <paramref name="pieces"/>, which has to stay over the ground of
+        /// <paramref name="touched"/>. False with <paramref name="reason"/> when it is not one between a planet
+        /// and its moon.
         /// </summary>
         internal static bool TryRead(
-            IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows,
-            IReadOnlyList<Recording> committed, IReadOnlyList<Recording> riders, IBodyInfo bodyInfo,
+            IReadOnlyList<Piece> pieces, HashSet<string> touched, IBodyInfo bodyInfo,
             out MoonTrip trip, out string reason)
         {
             trip = default;
             var stretches = new List<Stretch>();
-            var crossings = new List<double>();
-            var touched = new HashSet<string>(StringComparer.Ordinal);
+            var crossings = new List<Crossing>();
             bool coasts = false;
-            foreach (KeyValuePair<int, GhostPlaybackLogic.LoopUnit.MemberWindow> member in memberWindows)
+            for (int i = 0; i < pieces.Count; i++)
             {
-                Recording rec = committed[member.Key];
-                AddStretches(rec, member.Value.StartUT, member.Value.EndUT, stretches, crossings);
-                coasts |= rec?.OrbitSegments?.Count > 0;
-                GhostPlaybackLogic.CollectSurfaceCoupledBodies(rec, touched, committed);
-            }
-            for (int i = 0; riders != null && i < riders.Count; i++)
-            {
-                AddStretches(riders[i], double.NegativeInfinity, double.PositiveInfinity, stretches, crossings);
-                GhostPlaybackLogic.CollectSurfaceCoupledBodies(riders[i], touched, committed);
+                AddStretches(pieces[i].Recording, pieces[i].FromUT, pieces[i].ToUT, stretches, crossings);
+                coasts |= pieces[i].Recording?.OrbitSegments?.Count > 0;
             }
 
             var bodies = new HashSet<string>(touched, StringComparer.Ordinal);
@@ -97,9 +107,33 @@ namespace Parsek
             trip.PlanetName = two[1 - moon];
             trip.TouchesPlanet = touched.Contains(trip.PlanetName);
             trip.TouchesMoon = touched.Contains(trip.MoonName);
-            trip.CrossingUTs = Sorted(crossings);
+            crossings.Sort((a, b) => a.UT.CompareTo(b.UT));
+            trip.ShipCrossings = crossings.ToArray();
+            trip.CrossingUTs = Distinct(crossings);
             reason = null;
             return true;
+        }
+
+        /// <summary>
+        /// The part of a longer flight that <paramref name="pieces"/> draw near <paramref name="planet"/> up to
+        /// <paramref name="untilUT"/>, read as a trip to or from <paramref name="moon"/> of it: when each ship
+        /// passes between the two. Nothing else of
+        /// the answer is set but the names, and no crossing when no ship does. Pure.
+        /// </summary>
+        internal static MoonTrip ReadNear(
+            IReadOnlyList<Piece> pieces, string planet, string moon, double untilUT = double.PositiveInfinity)
+        {
+            var stretches = new List<Stretch>();
+            var crossings = new List<Crossing>();
+            foreach (Piece piece in pieces)
+                AddStretches(piece.Recording, piece.FromUT, Math.Min(piece.ToUT, untilUT), stretches, crossings, body =>
+                    string.Equals(body, planet, StringComparison.Ordinal) || string.Equals(body, moon, StringComparison.Ordinal));
+            AddCrossingsBetweenRecordings(stretches, crossings);
+            crossings.Sort((a, b) => a.UT.CompareTo(b.UT));
+            return new MoonTrip
+            {
+                PlanetName = planet, MoonName = moon, ShipCrossings = crossings.ToArray(), CrossingUTs = Distinct(crossings),
+            };
         }
 
         private static bool IsParent(string planet, string moon, IBodyInfo bodyInfo)
@@ -107,7 +141,8 @@ namespace Parsek
 
         // The recording's stretches, in order; a change of body inside it is a crossing.
         private static void AddStretches(
-            Recording rec, double fromUT, double toUT, List<Stretch> into, List<double> crossings)
+            Recording rec, double fromUT, double toUT, List<Stretch> into, List<Crossing> crossings,
+            Predicate<string> near = null)
         {
             if (rec == null)
                 return;
@@ -125,6 +160,8 @@ namespace Parsek
             if (rec.TrackSections == null || rec.TrackSections.Count == 0)
                 for (int i = 0; rec.Points != null && i < rec.Points.Count; i++)
                     Add(own, rec.Points[i].bodyName, rec.Points[i].ut, rec.Points[i].ut, fromUT, toUT);
+            if (near != null)
+                own.RemoveAll(s => !near(s.Body));
             own.Sort((a, b) => a.StartUT.CompareTo(b.StartUT));
             int first = into.Count;
             for (int i = 0; i < own.Count; i++)
@@ -140,7 +177,7 @@ namespace Parsek
                     continue;
                 }
                 if (last >= first)
-                    crossings.Add(next.StartUT);
+                    crossings.Add(new Crossing { Ship = next.Ship, UT = next.StartUT });
                 into.Add(next);
             }
         }
@@ -170,7 +207,7 @@ namespace Parsek
         // A recording can also begin on the far side: a flight is cut in pieces where it changes
         // bodies. Its first stretch is a crossing when its ship was at the other body before, and,
         // for a ship new to the flight, unless some other ship was there for it to part from.
-        private static void AddCrossingsBetweenRecordings(List<Stretch> stretches, List<double> crossings)
+        private static void AddCrossingsBetweenRecordings(List<Stretch> stretches, List<Crossing> crossings)
         {
             double firstUT = double.PositiveInfinity;
             for (int i = 0; i < stretches.Count; i++)
@@ -195,17 +232,16 @@ namespace Parsek
                 if (before >= 0
                     ? !string.Equals(stretches[before].Body, at.Body, StringComparison.Ordinal)
                     : !joins)
-                    crossings.Add(at.StartUT);
+                    crossings.Add(new Crossing { Ship = at.Ship, UT = at.StartUT });
             }
         }
 
-        private static double[] Sorted(List<double> crossings)
+        private static double[] Distinct(List<Crossing> sorted)
         {
-            crossings.Sort();
             var distinct = new List<double>();
-            for (int i = 0; i < crossings.Count; i++)
-                if (distinct.Count == 0 || crossings[i] - distinct[distinct.Count - 1] > JoinSeconds)
-                    distinct.Add(crossings[i]);
+            for (int i = 0; i < sorted.Count; i++)
+                if (distinct.Count == 0 || sorted[i].UT - distinct[distinct.Count - 1] > JoinSeconds)
+                    distinct.Add(sorted[i].UT);
             return distinct.ToArray();
         }
     }

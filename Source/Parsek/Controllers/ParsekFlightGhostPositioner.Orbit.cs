@@ -264,7 +264,7 @@ namespace Parsek
             return GhostPlaybackLogic.ResolveTailPlanetTurnSeconds(
                 traj, seg, isReplay: true, playbackUT: ut, currentUT: Planetarium.GetUniversalTime(),
                 bodyFixedShiftSeconds: state.bodyFixedShiftSeconds,
-                pathTurn: state.loopTurnBackBodies?.PathTurn);
+                pathTurn: new LoopTurnBack(0.0, state.loopTurnBackBodies).ConicTurn(seg));
         }
 
         /// <summary>
@@ -498,7 +498,7 @@ namespace Parsek
             // continuation coast and the orbit-only placement included, so none can miss it.
             // A loop that turns whole (LoopTurnBackBodies.TurnsWithGround) turns every orbit it is
             // placed on, by the value its tail and its checkpoint sections take.
-            if (planetTurnSeconds == 0.0 && activeLoopTurnBack.TurnsWithGround)
+            if (planetTurnSeconds == 0.0 && activeLoopTurnBack.ConicTurn(segment) != null)
                 planetTurnSeconds = ResolveCheckpointOrbitTurnSeconds(activeLoopTurnBack, segment.bodyName).Seconds;
             bool riderTurn = false;
             if (planetTurnSeconds == 0.0)
@@ -1064,7 +1064,7 @@ namespace Parsek
                 if (!GhostPlaybackEngine.TryFindPredictedOrbitTailSlide(
                         traj, targetUT, out OrbitSegment slideSegment, out _, out double slideLastPointUT))
                     return false;
-                CelestialBody slideBody = FindBodyByNameOrNull(FlightGlobals.Bodies, slideSegment.bodyName);
+                CelestialBody slideBody = FindBodyByNameOrNull(ParsekFlight.PlaybackBodies(), slideSegment.bodyName);
                 // The slide ends on the turned tail start and leaves the shifted last point, as
                 // PositionGhostOnPredictedTailSlide draws it (review C2).
                 return GhostPlaybackLogic.TryGetTailSlideWorldPosition(
@@ -1179,48 +1179,48 @@ namespace Parsek
             if (segments == null || segments.Count == 0)
                 return false;
 
-            for (int i = 0; i < segments.Count; i++)
+            // Of two orbits that meet at an instant the later one, as the draw picks it: a wait at the
+            // edge of a sphere stands on that instant, and the earlier orbit is another body's.
+            int i = TrajectoryMath.FindOrbitSegmentIndex(segments, targetUT);
+            if (i < 0)
+                i = TrajectoryMath.FindFirstOrbitSegmentIndexClosed(segments, targetUT);
+            if (i < 0)
+                return false;
+
+            OrbitSegment seg = segments[i];
+            CelestialBody body = FindBodyByNameOrNull(ParsekFlight.PlaybackBodies(), seg.bodyName);
+            if (body == null)
+                return false;
+
+            if (!TrajectoryMath.HasUsableOrbitSegmentElements(seg))
+                return false;
+
+            int cacheKey = orbitCacheBase + i;
+            if (!TryGetOrBuildCachedOrbit(seg, body, cacheKey, out Orbit orbit, out _))
+                return false;
+
+            try
             {
-                OrbitSegment seg = segments[i];
-                if (targetUT < seg.startUT || targetUT > seg.endUT)
-                    continue;
-
-                CelestialBody body = FindBodyByNameOrNull(ParsekFlight.PlaybackBodies(), seg.bodyName);
-                if (body == null)
+                worldPos = ResolveQueryTailTurn(traj, seg, riderState, body, targetUT)
+                    .Apply(body.position, orbit.getPositionAtUT(targetUT + coastLeadSeconds));
+                if (!ParsekFlight.IsFiniteVector3d(worldPos))
                     return false;
 
-                if (!TrajectoryMath.HasUsableOrbitSegmentElements(seg))
-                    return false;
-
-                int cacheKey = orbitCacheBase + i;
-                if (!TryGetOrBuildCachedOrbit(seg, body, cacheKey, out Orbit orbit, out _))
-                    return false;
-
-                try
+                if (body.GetAltitude(worldPos) < 0)
                 {
-                    worldPos = ResolveQueryTailTurn(traj, seg, riderState, body, targetUT)
-                        .Apply(body.position, orbit.getPositionAtUT(targetUT + coastLeadSeconds));
+                    double lat = body.GetLatitude(worldPos);
+                    double lon = body.GetLongitude(worldPos);
+                    worldPos = body.GetWorldSurfacePosition(lat, lon, 0);
                     if (!ParsekFlight.IsFiniteVector3d(worldPos))
                         return false;
-
-                    if (body.GetAltitude(worldPos) < 0)
-                    {
-                        double lat = body.GetLatitude(worldPos);
-                        double lon = body.GetLongitude(worldPos);
-                        worldPos = body.GetWorldSurfacePosition(lat, lon, 0);
-                        if (!ParsekFlight.IsFiniteVector3d(worldPos))
-                            return false;
-                    }
                 }
-                catch
-                {
-                    return false;
-                }
-
-                return true;
+            }
+            catch
+            {
+                return false;
             }
 
-            return false;
+            return true;
         }
     }
 }

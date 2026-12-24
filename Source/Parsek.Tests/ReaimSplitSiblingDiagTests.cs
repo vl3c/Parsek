@@ -88,7 +88,7 @@ namespace Parsek.Tests
         // `CopySplitIdentityFields` stamps on both halves (same ChainId, same RecordedVesselGuid,
         // chain re-indexed by StartUT) plus its own orbit segments.
         private static Recording ChainLeg(string id, int chainIndex, double start, double end,
-            OrbitSegment[] segs, string chainId = "chain-A", string guid = "guid-A")
+            OrbitSegment[] segs, string chainId = "chain-A", string guid = "guid-A", int branch = 0)
         {
             var rec = new Recording
             {
@@ -97,7 +97,7 @@ namespace Parsek.Tests
                 VesselPersistentId = 4242u,
                 ChainId = chainId,
                 ChainIndex = chainIndex,
-                ChainBranch = 0,
+                ChainBranch = branch,
                 IsDebris = false,
                 ExplicitStartUT = start,
                 ExplicitEndUT = end,
@@ -148,9 +148,9 @@ namespace Parsek.Tests
 
         // THE SPLIT: one Kerbin->Sun->Duna transfer cut twice, at Kerbin's edge and round the Sun.
         // Leg 0 holds the launch-body parking, legs 1 and 2 share the heliocentric coast, leg 2
-        // holds the arrival. A transfer whose heliocentric leg is whole in one row is read across
-        // its cuts and re-aimed (LOOP-CUT-TRANSFER-NEVER-AIMED, CutTransferTests); this one is
-        // not, so the diagnostic still has something to say.
+        // holds the arrival. Rows of one branch are read across their cuts and re-aimed
+        // (LOOP-CUT-TRANSFER-NEVER-AIMED, CutTransferTests); leg 2 sits in another branch of the
+        // chain, so it is not, and the diagnostic still has something to say.
         private static Recording[] SplitTransferChain() => new[]
         {
             ChainLeg("leg-park", 0, 100.0, 200.0, new[] { Seg("Kerbin", 100.0, 200.0) }),
@@ -159,7 +159,7 @@ namespace Parsek.Tests
             {
                 Seg("Sun", 250.0, 300.0, 2.5e10),
                 Seg("Duna", 300.0, 400.0)
-            })
+            }, branch: 1)
         };
 
         // THE CONTROL: the same chain group with NO heliocentric leg ANYWHERE - the

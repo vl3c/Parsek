@@ -315,7 +315,7 @@ namespace Parsek.Tests
             "FXModuleAnimateRCS animStates\nFXModuleAnimateThrottle animState\nFXModuleThrottleEffects state\n"
             + "FlagDecal flagDisplayed isMirrored\nKerbalEVA state thrustPercentage\nModuleAblator nominalAmountRecip\n"
             + "ModuleAeroSurface aeroDeployAngle deploy deployAngle\nModuleAnchoredDecoupler isDecoupled\n"
-            + "ModuleAnimateGeneric animSwitch animTime deployPercent\nModuleColorChanger animState\n"
+            + "ModuleAnimateGeneric animSwitch animTime deployPercent\nModuleAnimationGroup isDeployed\nModuleColorChanger animState\n"
             + "ModuleControlSurface deploy deployAngle\nModuleDecouple isDecoupled\nModuleDeployableAntenna deployState\n"
             + "ModuleDeployableSolarPanel deployState\nModuleDockingNode inverted state targetAngle\nModuleDynamicNodes NodeSetIdx\n"
             + "ModuleEngines independentThrottle thrustPercentage\nModuleEnginesFX independentThrottle thrustPercentage\n"

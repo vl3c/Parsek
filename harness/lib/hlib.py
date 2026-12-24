@@ -1503,7 +1503,7 @@ ANOMALY_REASONS_RAISED_UNGATED: Tuple[Tuple[str, str], ...] = (
     # (todo SEAM-ENDPOINT-LENS-READS-A-LEG-LEFT-BY-A-BURN).
     # The factory-parity guard moved 849 -> 851 on 2026-12-22: the re-aim window's plan
     # digest in the chain key (todo REAIM-MAP-LEG-TURN-LEFTOVERS) landed above it.
-    ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:886"),
+    ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:893"),
     ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:3042"),
 )
 

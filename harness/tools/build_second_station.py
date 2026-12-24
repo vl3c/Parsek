@@ -17,18 +17,23 @@ THE STATION. An empty-enough X200-16 tank as root, a Clamp-O-Tron on top (Ready)
 under it, 3 parts, crewless, type Probe: the ship is a Ship, so stock keeps the ship as the
 joined vessel and the undock splits the station off (`Vessel.GetDominantVessel` ranks the type
 first). Its tank has room for `ROOM_LF` units of LiquidFuel, which is what the delivery fills.
+A ship with no fuel tank of its own (the capsule at Ike) hands over MonoPropellant instead: its
+station carries two side tanks more, set as on the ship MDK-0 flew. The first takes `ROOM_MONO`;
+the second is empty, because a transfer draws on every other tank of the joined vessel (the 30
+units on one side move the centre of mass 1 cm off the axis).
 
 THE DRIFT. The two ports face each other on one axis, faces `GAP_M` apart, closing at `SPEED`:
 the numbers of `dkn-drift-dock-lko`, whose ports closed by themselves (DKN-2, 2026-12-22), with
 the ports about 53 s after the save's UT. The station's orbit is the ship's state vector with
 that offset and speed added, both taken at the centres of mass, which is what a saved ORBIT
-describes. The body's uneven pull moves the ports under 0.05 m sideways before they meet, whether
+describes. The body's uneven pull moves the ports under 0.06 m sideways before they meet, whether
 or not stock turns the world with the body low down (flown in the test): inside the port's 0.5 m.
 
 THE SHIP'S ATTITUDE. A saved `rot` is relative to the turning body, x and z in its equator and
-y its axis; the body's angle at a UT is `initial + 360 UT / period`. The four bodies' numbers were read back
+y its axis; the body's angle at a UT is `initial + 360 UT / period`. The five bodies' numbers were read back
 from committed saves, where a vessel's `lat` / `lon` and its ORBIT give that angle within
-0.001 degree (minmus-orbit-recorded, duna-direct-recorded, bdock-recorded, mun-park-kerbalx).
+0.001 degree (minmus-orbit-recorded, duna-direct-recorded, bdock-recorded, mun-park-kerbalx,
+duna-station-ike-recorded).
 `bdock-recorded` and `bdock-relative-recorded`, two pairs that had just undocked, check the whole
 chain: the computed port axes point at the other ship within 1.7 degrees
 (`harness/lib/test_second_station.py`).
@@ -63,28 +68,39 @@ Vec = Tuple[float, float, float]
 GAP_M = 8.0
 SPEED = 0.15
 ROOM_LF = 60.0
+ROOM_MONO = 20.0
 
 D_TANK = ("bdock-recorded", "Rockomax16.BW")
 D_PORT = ("bdock-recorded", "dockingPort2")
+D_SIDE = ("bdock-recorded", "rcsTankRadialLong")
 PORT_NAME = "dockingPort2"
 # Two joined Clamp-O-Trons stand 0.563 m apart, root to root (bdock-second-dock-recorded).
 PORT_TO_FACE = 0.2817
 TANK_HALF = 0.9375
 OKTO_HALF = 0.1875
 TANK_LF = 720.0
+SIDE_MONO = 50.0
 
 # By ORBIT REF: gravitational parameter (mlib's body table), initial rotation, sidereal period.
 BODIES = {"1": (3.5316e12, 90.0, 21549.425), "2": (6.5138398e10, 230.0, 138984.38),
-          "3": (1.7658e9, 230.0, 40400.0), "6": (3.0136321e11, 90.0, 65517.859375)}
+          "3": (1.7658e9, 230.0, 40400.0), "6": (3.0136321e11, 90.0, 65517.859375),
+          "7": (1.8568369e10, 0.0, 65517.862134808)}
 
 
 class Target(object):
-    def __init__(self, source: str, ship_pid: str, station: str, station_pid: int, slot: int):
+    def __init__(self, source: str, ship_pid: str, station: str, station_pid: int, slot: int,
+                 mono: bool = False):
         self.source = source
         self.ship_pid = ship_pid
         self.station = station
         self.station_pid = station_pid
         self.slot = slot
+        self.mono = mono
+
+    @property
+    def tank(self) -> int:
+        """Index of the part the delivery fills."""
+        return 3 if self.mono else 0
 
 
 TARGETS: Dict[str, Target] = {
@@ -94,6 +110,9 @@ TARGETS: Dict[str, Target] = {
     # MDK-1: pad -> Minmus orbit -> this station, the first one there.
     "minmus-first-station": Target("minmus-dock-ship-recorded", "3620499050", "Minmus Station",
                                    2710532000, 32),
+    # DSI-2: pad -> the owner's Duna station -> Ike orbit -> this station, in one tree.
+    "ike-first-station": Target("duna-station-ike-recorded", "1567898946", "Ike Station",
+                                2710533000, 33, mono=True),
 }
 
 
@@ -185,12 +204,19 @@ class Ship(object):
         self.face = body_to_orbit_frame(self.ref, ut, qrot(self.rot, face))
 
 
-def station_parts() -> List[PartSpec]:
-    return [PartSpec(D_TANK, 0, "0,0,0", akf.IDENT, att=(("top", 1), ("bottom", 2))),
+def station_parts(mono: bool) -> List[PartSpec]:
+    parts = [PartSpec(D_TANK, 0, "0,0,0", akf.IDENT, att=(("top", 1), ("bottom", 2))),
             PartSpec(D_PORT, 0, akf._pos(0, TANK_HALF + PORT_TO_FACE, 0), akf.IDENT,
                      att=(("bottom", 0), ("top", -1)), dock_state="Ready"),
             PartSpec(akf.D_OKTO, 0, akf._pos(0, -(TANK_HALF + OKTO_HALF), 0), akf.IDENT,
                      att=(("top", 0), ("bottom", -1)))]
+    if mono:
+        # The places two of the four hold on the ship of `minmus-dock-ship-recorded`.
+        parts += [PartSpec(D_SIDE, 0, "-0.65047812,0.03417397,-0.65047812",
+                           "0,0.382683456,0,0.923879564", srf_parent=0, sym=(4,)),
+                  PartSpec(D_SIDE, 0, "0.65047812,0.03417397,0.65047812",
+                           "0,-0.923879564,0,0.382683456", srf_parent=0, sym=(3,))]
+    return parts
 
 
 def _set(block: List[str], indent: str, key: str, new: str) -> None:
@@ -199,16 +225,24 @@ def _set(block: List[str], indent: str, key: str, new: str) -> None:
     block[hits[0]] = indent + key + " = " + new
 
 
-def _fill_tank(vessel: List[str]) -> float:
-    """LiquidFuel to `ROOM_LF` under full; returns the vessel's resource mass."""
-    mass = 0.0
+def _fill_tanks(vessel: List[str], mono: bool) -> float:
+    """Room for the delivery in the tank that takes it; returns the vessel's resource mass."""
+    mass, sides = 0.0, 0
     for i, l in enumerate(vessel):
         if l == _P + "\tname = LiquidFuel":
             assert vessel[i + 2] == _P + "\tmaxAmount = %d" % TANK_LF, vessel[i + 2]
-            vessel[i + 1] = _P + "\tamount = %d" % (TANK_LF - ROOM_LF)
-            mass += (TANK_LF - ROOM_LF) * 0.005
+            amount, unit = TANK_LF - (0.0 if mono else ROOM_LF), 0.005
         elif l == _P + "\tname = Oxidizer":
-            mass += float(vessel[i + 1].split(" = ")[1]) * 0.005
+            amount, unit = float(vessel[i + 1].split(" = ")[1]), 0.005
+        elif l == _P + "\tname = MonoPropellant":
+            assert vessel[i + 2] == _P + "\tmaxAmount = %d" % SIDE_MONO, vessel[i + 2]
+            amount, unit = 0.0 if sides else SIDE_MONO - ROOM_MONO, 0.004
+            sides += 1
+        else:
+            continue
+        vessel[i + 1] = _P + "\tamount = %g" % amount
+        mass += amount * unit
+    assert sides == (2 if mono else 0), sides
     return mass
 
 
@@ -223,8 +257,9 @@ def _turn_y_onto(v: Vec) -> Tuple[float, float, float, float]:
 def build_station(target: Target, ship: Ship, ut: float, used: set) -> List[str]:
     akf.VESSEL_PIDS[target.station] = target.station_pid
     labx = akf._labx(akf._lines(akf.BASE_NAME))
-    out = akf.build_ship(labx, target.station, "Probe", target.slot, station_parts(), 0.0, used)
-    fuel = _fill_tank(out)
+    out = akf.build_ship(labx, target.station, "Probe", target.slot, station_parts(target.mono),
+                         0.0, used)
+    fuel = _fill_tanks(out, target.mono)
     parts = [out[s:e] for s, e in akf.part_ranges(out)]
     dry = [float(akf._value(p, _P, "mass")) for p in parts]
     ys = [float(akf._value(p, _P, "position").split(",")[1]) for p in parts]
@@ -336,7 +371,7 @@ def main(argv: List[str]) -> int:
             os.makedirs(os.path.dirname(path), exist_ok=True)
             with open(path, "wb") as fh:
                 fh.write(data)
-        print("wrote %s (tank part %s)" % (root, akf.part_ids(TARGETS[name].slot, 0)[2]))
+        print("wrote %s (tank part %s)" % (root, akf.part_ids(TARGETS[name].slot, TARGETS[name].tank)[2]))
     return 0
 
 

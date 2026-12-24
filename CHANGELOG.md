@@ -39,6 +39,8 @@ Not released yet.
 
 ### Ghosts
 
+- **A looped or route ship that flies more or fewer laps than recorded now lands on its place,**
+  after a wait in orbit; a stage that cannot is not drawn. (LOOP-EXTRA-LAPS-MOVE-A-LATER-LANDING)
 - **Looping one piece of a flight no longer shows a second ghost of the ship** beside the real one
   while that ship still flies on. (SCENE-GHOST-RULE-ONE-PLACE)
 - **One broken recording no longer stops the other ghosts and their ships from appearing,** and
@@ -47,8 +49,8 @@ Not released yet.
   off up to a day earlier and waits at that planet's edge. (REAIM-SOI-EDGE-DEPARTURE-JUMP)
 - **Looped flights from the ground of Eeloo, Moho or Plock straight to another planet now meet it.**
   From Moho the ship still jumps as it leaves. (LOOP-CUT-TRANSFER-NEVER-AIMED)
-- **A looped flight to a moon of a moon, such as Tal of the Outer Planets Mod, now meets it.** It
-  waits at the planet's edge until both moons are in place. (OPM-MOON-OF-A-MOON-NOT-TIMED)
+- **Looped flights to a moon of a moon, such as Tal of the Outer Planets Mod, now meet it,** and
+  those from Tal to another planet meet that planet. (OPM-MOON-OF-A-MOON-NOT-TIMED)
 - **A looped ship that only passes low over an airless moon no longer waits for its ground** nor
   jumps at a low braking burn. (REAIM-LOW-BURN-DRAWN-OVER-THE-GROUND)
 - **A looped ship that brakes in another planet's air, or very low over one without air, and stays
@@ -57,26 +59,32 @@ Not released yet.
   way in is turned to its landing place, with a bend or a jump far out. (REAIM-LANDING-ARRIVAL-TURN)
 - **Looped landings on Duna, Eve and other planets no longer wait far out,** also with a lander or
   probe along: the ship arrives when its landing place has come round. (REAIM-LANDING-ARRIVES-LATER)
-- **Loops and routes to Laythe, Vall and Tylo no longer wait far out from Jool** and jump to it: the
-  ship arrives when the moon is where the flight left it. (REAIM-LANDING-ARRIVAL-TURN)
+- **Loops and routes to moons of other planets arrive when the moon is in place,** not far out from
+  the planet. Landings on Gilly and a few other launches still wait. (REAIM-LANDING-ARRIVAL-TURN)
 - **The few looped flights that still jump there now wait beside their planet** and jump once, when
   they leave, not hours before it. (REAIM-UNTURNED-WAIT-LEAVES-PLANET)
 - **Loops and routes between planets launch at the true transfer windows,** from their next launch
   on. A ship already on its way finishes as it started. (REAIM-PAD-ALIGNED-WINDOWS-DRIFT)
-- **Loops and routes from a moon to another planet leave with that moon** and meet the station,
-  base or moon at the end. (REAIM-MOON-LAUNCH)
-- **Loops and routes to the Mun, or home from it, launch about once a day,** when the Mun stands
-  over the launch site as recorded: the whole path turns to where the Mun is now. (MOON-TURN)
+- **Loops and routes from a moon to another planet leave with that moon,** Ike, Gilly, Bop and Pol
+  included, and meet the station, base or moon at the end. (REAIM-MOON-LAUNCH)
+- **The map icon of a looped ship no longer jumps away for a moment** as it leaves a planet for
+  another one, or a moon on the way home. (LOOP-FROM-A-MOON-NOT-TIMED)
+- **Loops and routes to a moon, or home from it, launch about once a day,** when it stands over the
+  launch site as recorded. Minmus and other tilted moons take one small burn on the way. (MOON-TURN)
 - **A looped flight to another planet starts with a fresh launch when you switch it on,** never
   with a first ship that is already on its way. (REAIM-LAUNCH-BEFORE-LOOP-ANCHOR)
+- **Looped flights with gravity assists, there and back, or ending round the Sun now meet every
+  planet they pass.** Launches can be years apart. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
 - **A looped flight that burns hard on its way round the Sun now meets its target planet,** in orbit
-  or landing there. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
+  or landing there, also when it burns far out on the way to Jool. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
 - **A looped ship on its way to another planet now coasts the way round it was flown,** so it is
   already turned when its next burn starts. (GHOST-ATTITUDE-FOLLOW-RECORDING)
 - **A looped landing that first waits in orbit around the Sun keeps its ship in view** all the way
   down on the missions where it vanished before landing. (REAIM-PARKING-APPROACH-GAPS)
 - **A looped landing no longer waits in open space and jumps to its planet** on the few missions
   where it did: it waits at the edge of that planet's space. (REAIM-ARRIVAL-WAIT-READS-AS-JUMP)
+- **A probe or lander that left its carrier no longer vanishes on its way to another planet** when
+  the flight is looped. (LOOP-PROBE-OFF-A-CARRIER-VANISHES)
 - **A looped flight to another planet now keeps its ship in view above the air and in the burns**
   that follow, on every run. (REAIM-LOOP-CLIMB-NOT-IN-WINDOW)
 - **A probe left at Kerbin no longer vanishes while its looped lander goes down on another planet;**
@@ -346,6 +354,16 @@ Not released yet.
   park around the Sun; a docking after a long orbit waits too. (REAIM-LANDING-HOLD-EVERY-LANDING)
 - **A looped landing with no time to wait for its spot in every window now flies every second one**
   and lands on the spot each time; its supply routes deliver then. (REAIM-LANDING-HOLD-NO-ROOM)
+- **A looped ship or route ship that leaves a station no longer jumps** a few km, a minute and a
+  half after the undock. (LOOP-LEAVING-A-STATION-ENDS-IN-A-STEP)
+- **A route that flies back to its first station now comes in beside it,** not 6 km off until just
+  before the dock. (ROUTE-RETURN-TO-START-STATION-OLD-PHASE)
+- **The map icon of a looped ship beside a station now stays with the ship,** no longer up to
+  1,400 km away. (LOOP-MAP-MARKER-OFF-BESIDE-A-STATION)
+- **Watching a looped ship from afar now follows it through its waits,** at a planet's edge and
+  while it circles toward a station. (FAR-WATCH-READS-ANOTHER-PLACE-IN-A-WAIT)
+- **A loop that docks with a station from its own flight now docks at the real one,** not 5 to 32 km
+  beside it. (LOOP-DOCK-WITH-OWN-STATION-NOT-LINED-UP)
 - **A looped mission that starts in orbit and docks with one station now launches on a schedule of
   that station's passes,** meeting the station where it is on every run.
 - **Some looped landings flown straight to another planet no longer jump where they arrive,**
@@ -574,8 +592,8 @@ Not released yet.
   often within the hour, not once every few days. (ROUTE-GROUND-LAUNCH-WAITS-DAYS)
 - **A route that flies from one station to another and back picks its wait there for each trip,** so
   both docks line up when they can, not repeating yours. (ROUTE-DOCKED-TIME-IN-RUN)
-- **A supply route on to a third station waits docked at the second one** until the third lines up,
-  and its ship docks at each real station. (ROUTES-FINISH-1-0-6)
+- **A supply route on to another station waits docked at the one before it** until that lines up,
+  from the ground too. Its first two docks are at the real stations. (ROUTES-FINISH-1-0-6)
 - **A route's ship is drawn again after it leaves a station on the way,** not hidden for the rest of
   its trip. (ROUTE-SHIP-HIDDEN-AFTER-MIDDLE-STATION)
 - **Changing how often a route between orbiting stations runs no longer delivers at once:** the
@@ -752,6 +770,8 @@ Not released yet.
   during time warp, so a reload loses none of it. (BG-SECTIONS-NOT-SAVED-AT-ONSAVE)
 - **Leaving time warp no longer cuts the orbits of ships you are not flying into hundreds of tiny
   pieces**, which bloated recordings. (BG-CHECKPOINT-PER-FRAME-WARP-EVENT)
+- **A ship you only watch coast no longer starts recording by itself** on a round or level orbit, or
+  round the Sun. (SUN-ORBIT-COAST-STARTS-A-RECORDING)
 - **Switching between two nearby ships no longer leaves a backwards time jump in a recording.**
   (POST-SWITCH-BASELINE-SEED-BACKDATED)
 - **A flight that ends in orbit after a last burn no longer keeps the orbit from before that burn**

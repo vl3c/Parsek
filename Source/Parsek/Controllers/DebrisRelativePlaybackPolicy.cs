@@ -31,6 +31,12 @@ namespace Parsek
         internal const string CoveredByCoastBridgeReason = "covered-by-coast-bridge";
 
         /// <summary>
+        /// A launch flies its own orbit there and hands out no sections (<c>Reaim.ReaimedTrajectory</c>).
+        /// Set by <see cref="GhostPlaybackEngine"/>.
+        /// </summary>
+        internal const string CoveredByLaunchOrbitReason = "covered-by-launch-orbit";
+
+        /// <summary>
         /// No section holds the UT, but it sits on a seam between two authored surfaces: at or
         /// just past a section's end (within <see cref="DebrisRelativeCoveragePrimitives.UtEpsilon"/>,
         /// the same tolerance the orbit-tail dispatch waits before it takes over), or inside a gap

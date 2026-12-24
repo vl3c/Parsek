@@ -116,9 +116,7 @@ DESCENT_AP_M = 100000.0
 DESCENT_LEAD_S = 125.0
 
 UPRIGHT = "0,0,0,1"
-
-_ELEMENT_LINE = re.compile(
-    _P.encode() + rb"(SMA|ECC|INC|LPE|LAN|MNA) = (-?[0-9]+(?:\.[0-9]+)?(?:e[+-]?[0-9]+)?)")
+ORBIT_ELEMENTS = ("SMA", "ECC", "INC", "LPE", "LAN", "MNA")
 # X200-16 height 1.875 m; the OKTO's half height is the port offset less the port's own.
 TANK_TO_OKTO = 1.125
 # The Jr port's root sits on the node it is attached to; the Z-200 is 0.2 m tall.
@@ -257,7 +255,7 @@ def place(ship: List[str], el: Dict[str, float], sit: str) -> List[str]:
     at = out.index(_VK + "ORBIT")
     for i in range(at, akf._block_end(out, at)):
         key = out[i].strip("\t").split(" = ", 1)[0]
-        if key in ("SMA", "ECC", "INC", "LPE", "LAN", "MNA"):
+        if key in ORBIT_ELEMENTS:
             out[i] = _P + key + " = " + repr(el[key])
     return out
 
@@ -339,21 +337,22 @@ def out_dir(name: str) -> str:
     return os.path.join(akf.SAVES, name)
 
 
-def same_bytes_but_rounding(built: bytes, committed: bytes) -> bool:
-    """Byte for byte, except the orbit elements that come out of sines and cosines: Windows
-    and Linux round those differently in the last digits, and a fixture is built on one."""
-    if built == committed:
-        return True
-    ours, theirs = built.split(b"\n"), committed.split(b"\n")
-    return len(ours) == len(theirs) and all(
-        a == b or _same_element(a, b) for a, b in zip(ours, theirs))
-
-
-def _same_element(built: bytes, committed: bytes) -> bool:
-    a, b = _ELEMENT_LINE.fullmatch(built), _ELEMENT_LINE.fullmatch(committed)
-    return bool(a and b and a.group(1) == b.group(1)
-                and math.isclose(float(a.group(2)), float(b.group(2)),
-                                 rel_tol=1e-9, abs_tol=1e-12))
+def same_but_for_rounding(committed: bytes, built: bytes) -> bool:
+    """Equal bytes, or equal but for the last digits of an orbit element: the
+    sin / cos / atan2 of Windows and of Linux differ in the last bit."""
+    old, new = committed.split(b"\n"), built.split(b"\n")
+    if len(old) != len(new):
+        return False
+    for a, b in zip(old, new):
+        if a == b:
+            continue
+        ka, _, va = a.partition(b" = ")
+        kb, _, vb = b.partition(b" = ")
+        if ka != kb or ka.strip().decode("utf-8") not in ORBIT_ELEMENTS:
+            return False
+        if not math.isclose(float(va), float(vb), rel_tol=1e-12):
+            return False
+    return True
 
 
 def committed_problems(name: str) -> List[str]:
@@ -364,7 +363,7 @@ def committed_problems(name: str) -> List[str]:
         path = os.path.join(root, rel)
         if not os.path.isfile(path):
             problems.append("%s/%s missing" % (name, rel))
-        elif not same_bytes_but_rounding(data, akf._read_bytes(path)):
+        elif not same_but_for_rounding(akf._read_bytes(path), data):
             problems.append("%s/%s differs from the builder" % (name, rel))
     for dirpath, _dirs, names in os.walk(root):
         for n in names:

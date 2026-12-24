@@ -640,7 +640,7 @@ namespace Parsek
                 launch.Reaim, bodyInfo, ref launch.LaunchHold.Engaged, ref launch.LaunchHold.RotationPeriodSeconds, ref launch.LaunchHold.SoiExitUT);
             unit = new GhostPlaybackLogic.LoopUnit(
                 ownerIndex, memberArray, spanStartUT, spanEndUT, launch.CadenceSeconds, launch.PhaseAnchorUT,
-                launch.OverlapCadenceSeconds, memberWindowByIndex, launch.RelaunchSchedule, launch.Reaim, launch.ReaimSchedule,
+                launch.OverlapCadenceSeconds, launch.MemberWindows ?? memberWindowByIndex, launch.RelaunchSchedule, launch.Reaim, launch.ReaimSchedule,
                 launch.LoiterCuts, launch.ArrivalHold.HoldSeconds, launch.ArrivalHold.HoldAtUT,
                 launch.ArrivalHold.AlignPeriodSeconds, launch.ArrivalHold.AmberReason,
                 launch.LaunchHold.RotationPeriodSeconds, launch.LaunchHold.Engaged, launch.LaunchHold.SoiExitUT,
@@ -873,6 +873,7 @@ namespace Parsek
                 HasLaunchStation = station,
                 LaunchOrbitOnly = !coupled.Contains(plan.LaunchBody ?? ""),
                 KeepsFirstLeg = plan.KeptLeg != null,
+                FlightRows = plan.FlightRows,
                 FallsPastSpan = falls,
                 TransferMember = transferMemberIndex >= 0 && transferMemberIndex < committed.Count
                     ? committed[transferMemberIndex] : null,
@@ -901,7 +902,7 @@ namespace Parsek
             plan.DepartureTurnEligible = plan.DepartureTurnDecline == null;
             plan.DepartureTurnInPlace = plan.DepartureTurnEligible && inputs.LaunchOrbitOnly;
             if (schedule.HasValue && schedule.Value.MoonLaunch != null)
-                StampMoonTurn(mission.Name, inputs, committed, schedule.Value, coupled, ref plan);
+                StampMoonTurn(request, inputs, riders, schedule.Value, coupled, ref plan);
             return plan;
         }
 
@@ -1052,7 +1053,8 @@ namespace Parsek
                 TurnedBodies turned = Parsek.Reaim.ReaimPlaybackResolver.LandingTurnSectionsBodies(
                     plan, decision.OrbitArrivalTurnDeg, decision.CaptureShiftSeconds);
                 return turned.IsNone ? null : LaunchSideTurn.AtArrival(
-                    decision.OrbitArrivalTurnDeg, plan.RecordedArrivalUT, turned.Planet, day, turned.Moon, moonDay);
+                    decision.OrbitArrivalTurnDeg, plan.RecordedArrivalUT, turned.Planet, day, turned.Moon, moonDay,
+                    turned.MoonExtraDegrees);
             };
         }
 
@@ -2537,6 +2539,7 @@ namespace Parsek
                 RecordedRevs = phasing.WholeRevs,
                 StaticCuts = staticCuts,
                 SpanSeconds = spanEndUT - spanStartUT,
+                BodyName = phasing.BodyName,
             };
         }
 

@@ -15,6 +15,8 @@ namespace Parsek
 
         internal static bool HasRenderableGhostData(IPlaybackTrajectory traj)
         {
+            // A launch that is aimed anew may be drawn from its recording alone: a climb, a landing.
+            traj = Reaim.ReaimedTrajectory.BorrowedSamplesOf(traj) ?? traj;
             return traj != null
                 && ((traj.Points != null && traj.Points.Count > 0)
                     || traj.HasOrbitSegments
@@ -301,8 +303,7 @@ namespace Parsek
         /// </summary>
         private bool RenderInRangeGhost(int i, IPlaybackTrajectory traj, TrajectoryPlaybackFlags f,
             FrameContext ctx, bool suppressVisualFx,
-            bool hasPointData, bool hasInterpolatedPoints, bool hasSurfaceData, bool hasOrbitData,
-            bool allowEarlyDestroyedDebrisCompletion,
+            bool hasPointData, bool allowEarlyDestroyedDebrisCompletion,
             ref GhostPlaybackState state, ref bool ghostActive)
         {
             if (allowEarlyDestroyedDebrisCompletion && earlyDestroyedDebrisCompleted.Contains(i))
@@ -310,7 +311,8 @@ namespace Parsek
 
             double initialCoveragePlaybackUT = ResolveVisiblePlaybackUT(traj, state, ctx.currentUT);
             if (TryHandleParentAnchoredDebrisCoverageRetired(
-                    i, traj, state, initialCoveragePlaybackUT, ctx.currentUT,
+                    i, Reaim.ReaimedTrajectory.DrawnSourceAt(traj, initialCoveragePlaybackUT),
+                    state, initialCoveragePlaybackUT, ctx.currentUT,
                     ctx.warpRate, "GhostPlaybackEngine.RenderInRangeGhost.pre-spawn",
                     ShouldExitWatchForCoverageRetiredState(i, state, ctx),
                     out ghostActive))
@@ -404,64 +406,7 @@ namespace Parsek
             // relative positioner sets it back to true if the recorded anchor
             // is unresolvable.
             state.anchorRetiredThisFrame = false;
-            bool usedBodyFixedPrimary = false;
-
-            // Position the ghost. A parent-anchored recording is only valid
-            // while its authored surface covers the playback UT: a track section
-            // whose frames do, or, past the last section, its own predicted tail.
-            // Outside that coverage, hide instead of falling through to flat
-            // points, surface, or a recorded orbit. The ShadowPositioned route has
-            // already positioned the ghost via the bodyFixedFrames lerp, so the
-            // normal positioning chain is also skipped for that frame.
-            if (!TryRetireParentAnchoredDebrisOutsideRecordedRelativeCoverage(
-                    i, traj, state, visiblePlaybackUT, "GhostPlaybackEngine.RenderInRangeGhost"))
-            {
-                bool authoredGapHasShadow =
-                    AuthoredFrameGapHasShadowCoverage(traj, visiblePlaybackUT, catalog);
-                bool orbitTailPlayback =
-                    !authoredGapHasShadow
-                    && !IsStationApproachDrawAt(i, traj, visiblePlaybackUT)
-                    && ShouldUseOrbitTailPlayback(traj, visiblePlaybackUT);
-
-                if (hasInterpolatedPoints)
-                {
-                    if (orbitTailPlayback)
-                    {
-                        positioner.PositionFromOrbit(i, traj, state, visiblePlaybackUT);
-                    }
-                    else if (!TryPositionRelativeSectionAtPlaybackUT(
-                                 i, traj, state, visiblePlaybackUT, suppressVisualFx,
-                                 out usedBodyFixedPrimary))
-                    {
-                        positioner.InterpolateAndPosition(i, traj, state, visiblePlaybackUT, suppressVisualFx);
-                    }
-                }
-                else if (hasPointData)
-                {
-                    // Relative single-point sections store metre offsets in
-                    // latitude/longitude/altitude fields; never fall through to
-                    // PositionAtPoint for them.
-                    if (orbitTailPlayback)
-                    {
-                        positioner.PositionFromOrbit(i, traj, state, visiblePlaybackUT);
-                    }
-                    else if (!TryPositionRelativeSectionAtPlaybackUT(
-                                 i, traj, state, visiblePlaybackUT, suppressVisualFx,
-                                 out usedBodyFixedPrimary))
-                    {
-                        positioner.PositionAtPoint(i, traj, state, traj.Points[0]);
-                    }
-                }
-                else if (hasSurfaceData)
-                {
-                    positioner.PositionAtSurface(i, traj, state);
-                }
-                else if (hasOrbitData)
-                {
-                    positioner.PositionFromOrbit(i, traj, state, visiblePlaybackUT);
-                }
-                CarryRoundCirclingOrbit(i, traj, state, visiblePlaybackUT);
-            }
+            PositionInRangeGhost(i, traj, state, visiblePlaybackUT, suppressVisualFx, out bool usedBodyFixedPrimary);
 
             // Bug #613 (PR #594 P1): when the relative positioner retired the
             // ghost (anchor unresolvable post-rewind), call ApplyFrameVisuals
@@ -528,6 +473,76 @@ namespace Parsek
                     $"early-completion suppressed: anchor retired ghost #{i} \"{traj.VesselName}\"");
 
             return true;
+        }
+
+        /// <summary>Puts an in-range ghost at <paramref name="playbackUT"/>, on what it is drawn from there: a launch
+        /// that is aimed anew may borrow its recording's samples (<see cref="Reaim.ReaimedTrajectory.DrawnSourceAt"/>).</summary>
+        internal void PositionInRangeGhost(int i, IPlaybackTrajectory window, GhostPlaybackState state,
+            double playbackUT, bool suppressVisualFx, out bool usedBodyFixedPrimary)
+        {
+            usedBodyFixedPrimary = false;
+            IPlaybackTrajectory traj = Reaim.ReaimedTrajectory.DrawnSourceAt(window, playbackUT);
+            bool hasPointData = traj.Points != null && traj.Points.Count > 0;
+            bool hasInterpolatedPoints = traj.Points != null && traj.Points.Count >= 2;
+
+            // Position the ghost. A parent-anchored recording is only valid
+            // while its authored surface covers the playback UT: a track section
+            // whose frames do, or, past the last section, its own predicted tail.
+            // Outside that coverage, hide instead of falling through to flat
+            // points, surface, or a recorded orbit. The ShadowPositioned route has
+            // already positioned the ghost via the bodyFixedFrames lerp, so the
+            // normal positioning chain is also skipped for that frame.
+            if (!TryRetireParentAnchoredDebrisOutsideRecordedRelativeCoverage(
+                    i, traj, state, playbackUT, "GhostPlaybackEngine.RenderInRangeGhost"))
+            {
+                bool authoredGapHasShadow =
+                    AuthoredFrameGapHasShadowCoverage(traj, playbackUT, catalog);
+                bool orbitTailPlayback =
+                    !authoredGapHasShadow
+                    && !IsStationApproachDrawAt(i, traj, playbackUT)
+                    && ShouldUseOrbitTailPlayback(traj, playbackUT);
+
+                if (hasInterpolatedPoints)
+                {
+                    if (orbitTailPlayback)
+                    {
+                        positioner.PositionFromOrbit(i, traj, state, playbackUT);
+                    }
+                    else if (!TryPositionRelativeSectionAtPlaybackUT(
+                                 i, traj, state, playbackUT, suppressVisualFx,
+                                 out usedBodyFixedPrimary))
+                    {
+                        positioner.InterpolateAndPosition(i, traj, state, playbackUT, suppressVisualFx);
+                    }
+                }
+                else if (hasPointData)
+                {
+                    // Relative single-point sections store metre offsets in
+                    // latitude/longitude/altitude fields; never fall through to
+                    // PositionAtPoint for them.
+                    if (orbitTailPlayback)
+                    {
+                        positioner.PositionFromOrbit(i, traj, state, playbackUT);
+                    }
+                    else if (!TryPositionRelativeSectionAtPlaybackUT(
+                                 i, traj, state, playbackUT, suppressVisualFx,
+                                 out usedBodyFixedPrimary))
+                    {
+                        positioner.PositionAtPoint(i, traj, state, traj.Points[0]);
+                    }
+                }
+                else if (traj.SurfacePos.HasValue)
+                {
+                    positioner.PositionAtSurface(i, traj, state);
+                }
+                else if (traj.HasOrbitSegments)
+                {
+                    positioner.PositionFromOrbit(i, traj, state, playbackUT);
+                }
+                CarryRoundCirclingOrbit(i, traj, state, playbackUT);
+            }
+            if (!ReferenceEquals(traj, window))
+                GhostPlaybackLogic.LogRecordedLaunchDraw(traj, state, playbackUT);
         }
 
         /// <summary>

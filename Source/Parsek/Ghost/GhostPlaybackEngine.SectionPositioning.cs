@@ -85,7 +85,8 @@ namespace Parsek
         /// diagnostic renamed <see cref="DebrisRelativePlaybackPolicy.CoveredByPredictedTailReason"/>)
         /// only when no section covers the UT and <see cref="IsInAcceptedPredictedTail"/> does.
         /// A coast bridge over an unrecorded hole between two sections answers the same way: the
-        /// positioner draws the ghost on it there, and the map draws its orbit.
+        /// positioner draws the ghost on it there, and the map draws its orbit. So does an orbit of
+        /// a launch that is aimed anew: what flies it may have come off a carrier.
         /// </summary>
         private static bool TryCoverSectionMiss(
             IPlaybackTrajectory traj,
@@ -94,6 +95,11 @@ namespace Parsek
         {
             if (!DebrisRelativePlaybackPolicy.IsSectionMissAPredictedTailMayCover(diagnostic))
                 return false;
+            if (traj is Reaim.ReaimedTrajectory && TrajectoryMath.FindOrbitSegmentIndex(traj.OrbitSegments, playbackUT) >= 0)
+            {
+                diagnostic.Reason = DebrisRelativePlaybackPolicy.CoveredByLaunchOrbitReason;
+                return true;
+            }
             if (IsInAcceptedPredictedTail(traj, playbackUT))
             {
                 diagnostic.Reason = DebrisRelativePlaybackPolicy.CoveredByPredictedTailReason;

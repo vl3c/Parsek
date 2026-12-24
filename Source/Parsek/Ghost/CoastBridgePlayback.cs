@@ -10,8 +10,9 @@ namespace Parsek
     /// its unrecorded coast holes, built once per content and held in the recording's
     /// non-serialized <c>Recording.CoastBridgeCache</c> (never in <c>OrbitSegments</c> or a
     /// section, so nothing is ever written). A trajectory that is not a <see cref="Recording"/>
-    /// (a re-aimed or synthetic one) gets no bridge. A rival's flight (<c>RivalFlight</c>) carries
-    /// its bridges in its own <c>OrbitSegments</c> already, put there when its payload is attached.
+    /// (a re-aimed or synthetic one) gets no bridge, except the ones a launch aimed at a moon on the way
+    /// brings along (<c>ReaimedPieceTrajectory.CoastBridges</c>). A rival's flight (<c>RivalFlight</c>)
+    /// carries its bridges in its own <c>OrbitSegments</c> already, put there when its payload is attached.
     ///
     /// <para>
     /// The readers: the flight positioner places a ghost in a hole from the bridge conic
@@ -70,6 +71,8 @@ namespace Parsek
         internal static List<OrbitSegment> Bridges(
             IPlaybackTrajectory traj, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies)
         {
+            if (traj is Reaim.ReaimedPieceTrajectory piece)
+                return piece.CoastBridges;
             UnrecordedCoastBridgeCache cache = Resolve(traj as Recording, bodies);
             return cache != null && cache.Bridges != null && cache.Bridges.Count > 0 ? cache.Bridges : null;
         }
