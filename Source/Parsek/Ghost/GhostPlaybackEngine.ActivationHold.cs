@@ -323,6 +323,7 @@ namespace Parsek
             reason = null;
             if (state == null)
                 return false;
+            traj = Reaim.ReaimedTrajectory.DrawnSourceAt(traj, playbackUT);
 
             bool withinDebrisSeedBridge = ShouldHoldInitialDebrisSeedBridgeActivationHidden(
                 traj, state, playbackUT);

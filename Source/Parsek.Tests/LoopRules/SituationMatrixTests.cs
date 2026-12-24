@@ -73,6 +73,8 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.MoonToMoon, Loop, "vall-transfer-recorded").Meets(),
             Row(Situations.PlanetToPlanet, Loop, "duna-direct-recorded").Meets(),
             Row(Situations.PlanetToPlanet, Loop, "dres-orbit-recorded").Meets(),
+            Row(Situations.PlanetToPlanet, Loop, "duna-slow-trip-recorded").Gap(S6, EdgeJump(322)).Gap(S5Laps, Wait(2.1e7)), // 1.6 turns round the Sun
+            Row(Situations.PlanetToPlanet, Loop, "jool-fast-trip-recorded").Gap(S6, EdgeJump(255), Seen(100)), // an open path round the Sun
             Row(Situations.PlanetToPlanet, Loop, "eeloo-orbit-recorded").Meets(),
             Row(Situations.PlanetToPlanet, Loop, "jool-orbit-recorded").Meets(),
             Row(Situations.PlanetToPlanet, Loop, "duna-direct-landing-recorded").Meets(),
@@ -93,6 +95,8 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.MoonToPlanet, Loop, "minmus-ground-duna-recorded").Meets(),
             Row(Situations.PlanetToFarMoon, Loop, "duna-ike-recorded").Meets(),
             Row(Situations.PlanetToFarMoon, Loop, "duna-station-ike-recorded").Gap(S5Waits, EdgeJump(5.58)).Gap(S5Real, EdgeJump(0.98), Seen(35), Jump(8.78e5)).Gap(NobodyRecorded, Parts(188)),
+            Row(Situations.PlanetToFarMoon, Loop, "ike-station-recorded").Gap(S5Real, Dock(1.01e6), Jump(9.42e5)).Gap(NobodyRecorded, Parts(188)),
+            Row(Situations.PlanetToFarMoon, Route, "ike-station-recorded").Gap(S5Real, Dock(1.01e6), Jump(9.79e5)).Gap(S5Stay, Wait(49)).Gap(NobodyRecorded, Parts(188)),
             Row(Situations.PlanetToFarMoon, Loop, "jool-laythe-recorded").Meets(),
             Row(Situations.PlanetToFarMoon, Loop, "jool-vall-recorded").Meets(),
             Row(Situations.PlanetToFarMoon, Loop, "jool-tylo-recorded").Meets(),

@@ -49,6 +49,9 @@ namespace Parsek
             return false;
         }
 
+        /// <summary>True while the next launch is not known only because its search is still under way.</summary>
+        internal virtual bool IsBeingWorkedOut(double nowUT) => false;
+
         /// <summary>The waits and cuts of the launch up at <paramref name="ut"/>. False when every
         /// launch of the unit flies the same ones (they are on the unit then), or this one flies as
         /// recorded. Costs nothing on a unit without a list.</summary>
@@ -227,6 +230,8 @@ namespace Parsek
             return schedule.TryResolveActiveLaunch(ut, out _, out launch)
                 && schedule.TryGetLaunchTiming(launch, out timing);
         }
+
+        internal override bool IsBeingWorkedOut(double nowUT) => schedule.IsWorkingOutAfter(nowUT);
 
         internal override double EndUT(long launch)
         {
