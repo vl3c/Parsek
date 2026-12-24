@@ -503,6 +503,7 @@ namespace Parsek.Tests.MapRender
         [InlineData("Mun", 200.0, 0.0, true)]
         [InlineData("Mun", 200.0, 0.0, true, 1.5e-8)] // a launch that arrived later: its lead is two clocks apart
         [InlineData("Mun", 200.0, 0.0, false, 5.0)]
+        [InlineData("Mun", 199.98, 0.0, true)]   // the one frame a recorder leaves out where the body changes
         [InlineData("Mun", 199.0, 0.0, false)]   // the orbits do not meet in time
         [InlineData("Mun", 200.0, 5.0, false)]   // the clock stood between the frames
         [InlineData("Sun", 200.0, 0.0, false)]   // the edge of a planet's own sphere

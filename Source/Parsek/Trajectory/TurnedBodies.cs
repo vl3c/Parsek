@@ -3,34 +3,48 @@ using System;
 namespace Parsek
 {
     /// <summary>The bodies whose recorded orbits a turned window turns at one end of the flight: a planet
-    /// and, on a flight that starts at one of its moons or ends at one, that moon. A default value turns
-    /// nothing. A body's name alone reads as that body and no moon.</summary>
+    /// and, on a flight that starts at one of its moons or ends at one, that moon. A launch of a tour turns those
+    /// of every body but the one its arcs go round (<see cref="AllBut"/>). A default value turns nothing. A
+    /// body's name alone reads as that body and no moon.</summary>
     internal struct TurnedBodies
     {
         public string Planet;
         public string Moon;
+        public string AllBut;
         /// <summary>How many degrees further the orbits round the moon are turned than the planet's.</summary>
         public double MoonExtraDegrees;
+        /// <summary>The moon <see cref="Moon"/> goes round, on a flight that starts or ends at a moon of a moon;
+        /// else null.</summary>
+        public string OuterMoon;
+        /// <summary>The same as <see cref="MoonExtraDegrees"/>, round <see cref="OuterMoon"/>.</summary>
+        public double OuterExtraDegrees;
 
-        internal TurnedBodies(string planet, string moon, double moonExtraDegrees = 0.0)
+        internal TurnedBodies(
+            string planet, string moon, double moonExtraDegrees = 0.0, string outerMoon = null, double outerExtraDegrees = 0.0)
         {
             Planet = planet;
             Moon = moon;
+            AllBut = null;
             MoonExtraDegrees = moonExtraDegrees;
+            OuterMoon = outerMoon;
+            OuterExtraDegrees = outerExtraDegrees;
         }
 
-        internal bool IsNone => string.IsNullOrEmpty(Planet);
+        internal bool IsNone => string.IsNullOrEmpty(Planet) && AllBut == null;
 
         internal bool Covers(string bodyName)
             => !string.IsNullOrEmpty(bodyName)
-                && (string.Equals(bodyName, Planet, StringComparison.Ordinal)
-                    || string.Equals(bodyName, Moon, StringComparison.Ordinal));
+                && ((AllBut != null && !string.Equals(bodyName, AllBut, StringComparison.Ordinal))
+                    || string.Equals(bodyName, Planet, StringComparison.Ordinal)
+                    || string.Equals(bodyName, Moon, StringComparison.Ordinal)
+                    || string.Equals(bodyName, OuterMoon, StringComparison.Ordinal));
 
         /// <summary>The turn on <paramref name="bodyName"/> where the planet's orbits are turned by
         /// <paramref name="turnDeg"/>.</summary>
         internal double DegreesOn(string bodyName, double turnDeg)
-            => MoonExtraDegrees != 0.0 && string.Equals(bodyName, Moon, StringComparison.Ordinal)
-                ? turnDeg + MoonExtraDegrees : turnDeg;
+            => string.Equals(bodyName, Moon, StringComparison.Ordinal) ? turnDeg + MoonExtraDegrees
+                : OuterMoon != null && string.Equals(bodyName, OuterMoon, StringComparison.Ordinal)
+                    ? turnDeg + OuterExtraDegrees : turnDeg;
 
         public static implicit operator TurnedBodies(string body) => new TurnedBodies(body, null);
     }

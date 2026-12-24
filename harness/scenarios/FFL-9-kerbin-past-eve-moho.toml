@@ -1,0 +1,156 @@
+schema = 1
+id = "FFL-9-kerbin-past-eve-moho"
+# =====================================================================================
+# A LOOPED FLIGHT PAST EVE TO MOHO: ALL FOUR EDGES ON TWO LAUNCHES RUNNING.
+# AUTHORED 2026-12-24, LIVE-PROVEN the same day: `2026-12-24_1010` PASS (0d6218323).
+#
+# RULES (docs/dev/route-and-loop-rules.md, section 14; docs/dev/plans/plan-slingshot-missions.md): every part near a
+# planet keeps its shape and is only turned; the arcs round the Sun between the parts are aimed anew for each launch.
+#
+# THE FLIGHT IS MADE UP: `kerbin-past-eve-moho` of `ForgedFlights`, from the pad past Eve to an orbit of Moho, 2 rows.
+# The preset `forged-kerbin-past-eve-moho` (`LoopRules/ForgedSave.cs`) writes it into `pad-runway-pair` through the product's own
+# writers: tree, sidecars, mission entry (loop off), the clock 100 s past its end.
+#
+# STOPS: seconds after the launch each `StartLoopPlayback` warps to (`${sN.relaunchUt}`), so a change of
+# launch times does not move them. Each launch flies its arcs in its own time, so a search that finds other launches
+# does. `ReplayLaneSpecTests` injects the same flight, flies these steps dry over the unit the real builder makes of
+# it, puts the drawn orbits past the real crossing census, runs every log pattern below over the lines the code
+# writes, and prints the new stops when they move.
+#
+# WHAT IT PROVES, on launch 0 and 1 (the first 7.2 years after the loop is switched on, the next 29,224,926 s (3.2 years) later):
+#   1. the search runs in slices while the game is played, and "Warp to..." waits for the launch;
+#   2. no edge has a step: each arc ends where the next part begins, on the map as the census measures it.
+# A RED MEANS: at an edge, a part or an arc is drawn turned wrongly or at another time than the clock's; on the
+# `launch worked out` line, the search found no clean launch.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: no recording has this shape; one boot, two launches.
+#   2 waits: explicit-UT.                      3 dwells: 12 s at 1x a stop: a crossing is read on the
+#     frame it is drawn and counted every 5 s.
+#   4/5 not applicable.                        6 fail fast: retry "none", deterministic.
+#   7 windows: exact recording count.          8 tier: operator; expected wall about 324 s.
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+tier = "operator"
+description = "A made-up flight (preset forged-kerbin-past-eve-moho) from the pad past Eve to an orbit of Moho, looped for two launches running with its arcs round the Sun aimed anew: no step at any edge."
+instanceProfile = "stock-minimal"
+tags = ["FFL-9", "forged-flight", "player-loop", "loop-playback", "tour", "seam-census", "kerbin", "eve", "moho", "map-render", "flown"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/pad-runway-pair"
+injectedRecordings = "forged-kerbin-past-eve-moho"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "MissionConfig", args = { tree = "a3cceaebe8d2e7929b00254b37c71544", loop = "true" }, label = "mc", expect = "OK" },
+  # "Warp to...": the first launch, from the pad.
+  { cmd = "StartLoopPlayback", args = { tree = "a3cceaebe8d2e7929b00254b37c71544" }, label = "s0", expect = "OK", budget = 300 },
+  # Launch 0: 60 s before the edge Kerbin to Sun, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+76360}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+76372}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+76600}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+76612}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 0: 60 s before the edge Sun to Eve, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+4343552}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+4343564}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+4343792}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+4343804}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 0: 60 s before the edge Eve to Sun, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+4437498}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+4437510}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+4437738}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+4437750}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 0: 60 s before the edge Sun to Moho, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+6447881}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+6447893}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+6448121}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+6448133}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # "Warp to...": the next launch.
+  { cmd = "StartLoopPlayback", args = { tree = "a3cceaebe8d2e7929b00254b37c71544" }, label = "s1", expect = "OK", budget = 300 },
+  # Launch 1: 60 s before the edge Kerbin to Sun, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+76360}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+76372}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+76600}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+76612}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 1: 60 s before the edge Sun to Eve, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+4057804}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+4057816}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+4058044}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+4058056}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 1: 60 s before the edge Eve to Sun, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+4151750}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+4151762}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+4151990}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+4152002}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 1: 60 s before the edge Sun to Moho, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+6213800}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+6213812}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+6214040}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+6214052}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D9 = ["fast-forward"]
+D11 = ["reaim-lambert"]
+D14 = ["kerbin", "eve", "moho", "scene-flight", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows of the injected flight: watching a loop records nothing.
+count = { min = 2, max = 2 }
+
+[expectations.logContracts]
+required = [
+  "missionconfig applied: mission='[^']*' tree=a3cceaebe8d2e7929b00254b37c71544 loop=True [^\\r\\n]*unitBuilt=True ",
+  "SetLoopEnabled: loop ON",
+  "startloopplayback initiated:",
+  "FastForwardToEventUT: jumping to UT=",
+  "MissionLoopUnit: mission='[^']*' tree=a3cceaebe8d2e7929b00254b37c71544 tour=Kerbin\\*2-Eve-Moho recordings=2 of 2 ",
+  "Launch plan: mission='[^']*' method=tour ",
+  "launch worked out: mission=\\S+ launch=0 at=[0-9.]+ plays=[0-9]+ clean=1 way=Kerbin-Eve-Moho ",
+  "launch worked out: mission=\\S+ launch=1 at=[0-9.]+ plays=[0-9]+ clean=1 way=Kerbin-Eve-Moho ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Kerbin to=Sun verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Sun to=Eve verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Eve to=Sun verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Sun to=Moho verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Kerbin to=Sun verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Sun to=Eve verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Eve to=Sun verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Sun to=Moho verdict=clean ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "timejump refused reason=",
+  "FORCED FAITHFUL",
+  "from=Kerbin to=Sun verdict=(jump|unmeasured)",
+  "from=Sun to=Eve verdict=(jump|unmeasured)",
+  "from=Eve to=Sun verdict=(jump|unmeasured)",
+  "from=Sun to=Moho verdict=(jump|unmeasured)",
+]
+
+[expectations.rewind]
+# Reported, not gated, until the first flight.
+rewindPoints  = { max = 0 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

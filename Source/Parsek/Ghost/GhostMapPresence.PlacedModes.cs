@@ -191,7 +191,7 @@ namespace Parsek
                     out OrbitSegment segment, out TrajectoryPoint point, out string skipReason, loopUnits);
                 if (source == TrackingStationGhostSource.Segment
                     && !TryResolveReaimedCoveringSegment(
-                        idx, traj.RecordingId, traj.OrbitSegments, currentUT, effUT, loopUnits,
+                        idx, traj.RecordingId, Parsek.Reaim.ReaimedTrajectory.UnwrapRecorded(traj).OrbitSegments, currentUT, effUT, loopUnits,
                         segment, out segment))
                 {
                     kept++;

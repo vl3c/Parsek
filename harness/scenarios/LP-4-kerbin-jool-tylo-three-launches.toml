@@ -9,7 +9,7 @@ id = "LP-4-kerbin-jool-tylo-three-launches"
 # the flight as before, taken off `ReplayLaneSpecTests`, which is green on these stops.
 # =====================================================================================
 # A LOOPED FLIGHT FROM KERBIN THROUGH JOOL TO TYLO FINDS THE MOON IN PLACE ON THREE LAUNCHES RUNNING.
-# AUTHORED 2026-12-24, NOT FLOWN YET.
+# AUTHORED 2026-12-24, LIVE-PROVEN the same day: `2026-12-24_1157` PASS on its first flight.
 #
 # RULES (docs/dev/route-and-loop-rules.md section 11, a moon of another planet): the ship arrives when the
 # moon stands where it stood: up to one lap of Tylo later than its window, a different time on every launch,
@@ -41,9 +41,9 @@ id = "LP-4-kerbin-jool-tylo-three-launches"
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "RE-TIMED 2026-12-24 for the windows' own paths, RE-FLIGHT OWED (see the top of this file). NOT FLOWN YET. Loops B35's recorded flight from Kerbin through Jool to Tylo (jool-tylo-recorded) for three launches running and stops at the edges of Kerbin, Jool and Tylo: none shows a step."
+description = "RE-TIMED 2026-12-24 for the windows' own paths, RE-FLIGHT OWED (see the top of this file). Loops B35's recorded flight from Kerbin through Jool to Tylo (jool-tylo-recorded) for three launches running and stops at the edges of Kerbin, Jool and Tylo: none shows a step."
 instanceProfile = "stock-minimal"
-tags = ["LP-4", "player-loop", "loop-playback", "re-aim", "arrival-hold", "seam-census", "kerbin", "jool", "tylo", "map-render", "pending-flight"]
+tags = ["LP-4", "player-loop", "loop-playback", "re-aim", "arrival-hold", "seam-census", "kerbin", "jool", "tylo", "map-render", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/jool-tylo-recorded"
@@ -158,7 +158,7 @@ forbidden = [
 ]
 
 [expectations.rewind]
-# Reported, not gated, until the first flight.
+# Reported, not gated.
 rewindPoints  = { max = 0 }
 supersedeRows = { max = 0 }
 tombstones    = { max = 0 }

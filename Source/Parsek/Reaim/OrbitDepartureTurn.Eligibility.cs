@@ -110,6 +110,9 @@ namespace Parsek.Reaim
             /// ship starts at turns with its launch time and nothing waits before the exit, so the launch
             /// moon, the planet's day and the coast to wait on are not asked about.</summary>
             public string LaunchMoon;
+            /// <summary>The moon <see cref="LaunchMoon"/> goes round, on a flight that starts at a moon of a moon;
+            /// else null.</summary>
+            public string LaunchOuterMoon;
             public string CommonAncestor;
             public double RecordedSoiExitUT;
             public double RecordedArrivalUT;

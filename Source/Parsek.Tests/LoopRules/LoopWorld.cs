@@ -457,6 +457,7 @@ namespace Parsek.Tests.LoopRules
             private static bool None(CelestialBody b) => ReferenceEquals(b, null);
             private Orbit O(string n) => w.Has(n) && w.ParentOf(n) != null ? w.bodies[n].orbitDriver.orbit : null;
 
+            public string HomeName => "Kerbin";
             public StationLiveOrbit ReadBodyOrbit(string n) => O(n) == null ? default(StationLiveOrbit) : FlightGlobalsBodyInfo.ReadBodyOrbitCore(B(n));
             public TourBody Find(string n) => None(B(n)) ? null : FlightGlobalsBodyInfo.ReadTourBodyCore(B(n));
 

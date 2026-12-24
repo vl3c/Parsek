@@ -10,6 +10,8 @@ Not released yet.
 
 ### Ghosts
 
+- **With HullcamVDS Continued, V also steps through the cameras on the ship you watch,** in a
+  Watch and in a Mission Rewatch. (HULLCAM-CAMERAS-IN-WATCH)
 - **A looped or route ship that flies more or fewer laps than recorded now lands on its place,**
   after a wait in orbit; a stage that cannot is not drawn. (LOOP-EXTRA-LAPS-MOVE-A-LATER-LANDING)
 - **Looping one piece of a flight no longer shows a second ghost of the ship** beside the real one
@@ -20,8 +22,8 @@ Not released yet.
   off up to a day earlier and waits at that planet's edge. (REAIM-SOI-EDGE-DEPARTURE-JUMP)
 - **Looped flights from the ground of Eeloo, Moho or Plock straight to another planet now meet it.**
   From Moho the ship still jumps as it leaves. (LOOP-CUT-TRANSFER-NEVER-AIMED)
-- **Looped flights to a moon of a moon, such as Tal of the Outer Planets Mod, now meet it,** and
-  those from Tal to another planet meet that planet. (OPM-MOON-OF-A-MOON-NOT-TIMED)
+- **Looped flights to and from a moon of a moon, such as Tal of the Outer Planets Mod,** now meet
+  what they fly to and do not jump on the way. (OPM-MOON-OF-A-MOON-NOT-TIMED)
 - **A looped ship that only passes low over an airless moon no longer waits for its ground** nor
   jumps at a low braking burn. (REAIM-LOW-BURN-DRAWN-OVER-THE-GROUND)
 - **A looped ship that brakes in another planet's air, or very low over one without air, and stays
@@ -44,6 +46,8 @@ Not released yet.
   launch site as recorded. Minmus and other tilted moons take one small burn on the way. (MOON-TURN)
 - **A looped flight to another planet starts with a fresh launch when you switch it on,** never
   with a first ship that is already on its way. (REAIM-LAUNCH-BEFORE-LOOP-ANCHOR)
+- **Looped flights with gravity assists, there and back, or ending round the Sun now meet every
+  planet they pass.** Launches can be years apart. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
 - **A looped flight that burns hard on its way round the Sun now meets its target planet,** in orbit
   or landing there, also when it burns far out on the way to Jool. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
 - **A looped ship on its way to another planet now coasts the way round it was flown,** so it is
@@ -52,6 +56,8 @@ Not released yet.
   down on the missions where it vanished before landing. (REAIM-PARKING-APPROACH-GAPS)
 - **A looped landing no longer waits in open space and jumps to its planet** on the few missions
   where it did: it waits at the edge of that planet's space. (REAIM-ARRIVAL-WAIT-READS-AS-JUMP)
+- **A probe or lander that left its carrier no longer vanishes on its way to another planet** when
+  the flight is looped. (LOOP-PROBE-OFF-A-CARRIER-VANISHES)
 - **A looped flight to another planet now keeps its ship in view above the air and in the burns**
   that follow, on every run. (REAIM-LOOP-CLIMB-NOT-IN-WINDOW)
 - **A probe left at Kerbin no longer vanishes while its looped lander goes down on another planet;**
@@ -232,6 +238,8 @@ Not released yet.
 
 ### Mission Rewatch
 
+- **A rewatch no longer ends when you warp over an undock** while another ship of the mission
+  still flies: the camera goes on with that ship. (REWATCH-ENDS-AT-A-WARPED-UNDOCK)
 - **Switching to another ship while you watch shows it the right way up at once,** with no camera
   turn after the switch. (REWATCH-SHIP-SWITCH-CAMERA-TURNS)
 - **After a crash in a rewatch, your save opens only once it is really put back;** a message says
@@ -563,8 +571,8 @@ Not released yet.
   from the ground too. Its first two docks are at the real stations. (ROUTES-FINISH-1-0-6)
 - **A route's ship is drawn again after it leaves a station on the way,** not hidden for the rest of
   its trip. (ROUTE-SHIP-HIDDEN-AFTER-MIDDLE-STATION)
-- **Changing how often a route between orbiting stations runs no longer delivers at once:** the
-  ship under way flies on, and the next one leaves after the change. (ROUTES-FINISH-1-0-6)
+- **Changing how often a supply route flies no longer delivers its last cargo again:** the ship on
+  its way flies on, the next one keeps the new distance. (ROUTE-INTERVAL-CHANGE-PAYS-A-RUN-AGAIN)
 - **After a rewind, a supply route waits for a station a saved flight still uses,** and says until
   when. (X1-G1)
 - **A supply route whose base or station is gone reads Broken in red,** and says what you can do.

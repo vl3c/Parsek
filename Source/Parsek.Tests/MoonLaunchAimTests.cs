@@ -18,9 +18,10 @@ namespace Parsek.Tests
     public class MoonLaunchAimTests : IDisposable
     {
         private const string FromBop = "bop-ground-kerbin-orbit", FromPol = "pol-orbit-kerbin-orbit",
-            FromIke = "ike-ground-kerbin-orbit", FromGilly = "gilly-orbit-duna-orbit";
+            FromIke = "ike-ground-kerbin-orbit", FromGilly = "gilly-orbit-duna-orbit",
+            FromTal = "tal-ground-kerbin-orbit", FromLowTal = "tal-orbit-kerbin-orbit";
         private readonly List<string> lines = new List<string>();
-        private readonly LoopWorld world = LoopWorld.Stock();
+        private LoopWorld world = LoopWorld.Stock();
 
         public MoonLaunchAimTests()
         {
@@ -43,9 +44,20 @@ namespace Parsek.Tests
         }
 
         private LoopFlight Play(string name) => ForgedFlights.Play(world, name, false);
-        private static MoonLaunchAim AimOf(LoopFlight f)
+
+        // The flight, in the system it is flown in.
+        private ForgedFlight Make(string name)
         {
-            Assert.True(f.Unit.ReaimPlan.Value.MoonTurnEligible);
+            if (!OuterPlanetsFlights.All.Any(e => e.Name == name))
+                return ForgedFlights.Make(world, name);
+            world.Dispose();
+            world = OuterPlanetsTable.World();
+            return OuterPlanetsFlights.Make(world, name);
+        }
+
+        private MoonLaunchAim AimOf(LoopFlight f)
+        {
+            Assert.True(f.Unit.ReaimPlan.Value.MoonTurnEligible, lines.LastOrDefault(l => l.Contains("moon turn not eligible")));
             Assert.Null(f.Unit.ReaimPlan.Value.MoonTurnAxis);
             Assert.NotNull(f.Unit.ReaimPlan.Value.MoonExitAim);
             return f.Unit.ReaimPlan.Value.MoonExitAim;
@@ -84,14 +96,14 @@ namespace Parsek.Tests
                 Assert.InRange(a.EdgeStep, 0.0, aim.Bends.Limit.EdgeStep);
                 // How much later than recorded everything past the moon is flown; whole laps left out before it do not count.
                 double launchShift = f.Unit.ReaimSchedule.Value.DepartureUTForWindow(k) - f.Unit.ReaimPlan.Value.RecordedDepartureUT;
-                double moonSide = turn.TurnDegrees + turn.Exit.MoonSideDegrees;
+                double moonSide = turn.TurnDegrees + turn.Exit.ExtraDegreesOn(moon);
                 if (fromGround)
                 {
                     Assert.Equal(f.Unit.LaunchUTForCycle(k) - f.Unit.SpanStartUT, launchShift, 3);
                     Assert.Equal(0.0, OrbitArrivalTurn.Wrap180(moonSide - launchShift / day * 360.0), 4);
                 }
                 else
-                    Assert.Equal(0.0, turn.Exit.MoonSideDegrees);
+                    Assert.Equal(0.0, turn.Exit.ExtraDegreesOn(moon));
 
                 IReadOnlyList<OrbitSegment> drawn = turn.Exit.Segments(ship.RecordingId, ship.OrbitSegments);
                 OrbitSegment coast = drawn.First(s => s.bodyName == planet), climb = drawn.Last(s => s.bodyName == moon);
@@ -118,10 +130,12 @@ namespace Parsek.Tests
         [InlineData(FromGilly)]
         [InlineData(FromBop)]
         [InlineData(FromPol)]
+        [InlineData(FromTal)]
         [InlineData("minmus-ground-duna-orbit")]
         public void AtEverySpheresEdge_OneOrbitIsDrawnUpToTheNext(string flight)
         {
-            LoopFlight f = Play(flight);
+            ForgedFlight made = Make(flight);
+            LoopFlight f = PlayWith(world, made);
             int recordedHoles = 0;
             for (long k = 0; k < 3; k++)
                 foreach (int m in f.Unit.MemberIndices)
@@ -238,7 +252,7 @@ namespace Parsek.Tests
         {
             LoopFlight f = Play(FromBop);
             AimedMoonExit exit = null;
-            for (long k = 0; exit == null || Math.Abs(exit.MoonSideDegrees) < 1.0; k++)
+            for (long k = 0; exit == null || Math.Abs(exit.ExtraDegreesOn("Bop")) < 1.0; k++)
                 exit = f.Unit.MoonLaunch.Turns.For(k).Exit;
             Recording ship = f.Committed.First(r => r.OrbitSegments.Any(s => s.bodyName == "Jool"));
             string Bits(IEnumerable<OrbitSegment> list) => string.Join("|", list.Select(s =>
@@ -356,6 +370,110 @@ namespace Parsek.Tests
             return l;
         }
 
+        // catches: a start at a moon of a moon that leaves with one of the two beside its place, a launch that is not
+        // the cheapest of those where both suit (they come round every 51,361 s, in a time shorter than a step of
+        // the search), launches closer together than the wait at the other end counts on, and samples round either
+        // moon turned like those round the planet.
+        [Theory]
+        [InlineData(FromTal)]
+        [InlineData(FromLowTal)]
+        public void AStartAtAMoonOfAMoon_IsAimedPastBoth(string name)
+        {
+            ForgedFlight f = Make(name);
+            LoopFlight l = PlayWith(world, f);
+            MoonLaunchAim aim = AimOf(l);
+            Assert.Equal("Wal", aim.MoonName);
+            Assert.Equal("Tal", aim.Inner.MoonName);
+            Assert.Null(aim.Inner.Inner);
+            ReaimMissionPlan plan = l.Unit.ReaimPlan.Value;
+            TurnedBodies bodies = plan.LaunchBodies(l.Unit.MoonLaunch.LaunchMoon);
+            Assert.True(bodies.Covers("Urlum") && bodies.Covers("Wal") && bodies.Covers("Tal") && !bodies.Covers("Kerbin"));
+            double walLap = world.Bodies.OrbitPeriod("Wal"), talLap = world.Bodies.OrbitPeriod("Tal"), most = 0.0;
+            // Laps round Tal left out before the ship leaves it: the launch is that much later.
+            double left = GhostPlaybackLogic.TotalCutLength((l.Unit.LoiterCuts ?? new GhostPlaybackLogic.LoopCut[0]).Where(c => c.EndUT < l.Unit.MoonLaunch.MoonExitUT).ToList());
+            double closest = l.Unit.CadenceSeconds - l.Unit.MoonLaunch.SpreadSeconds;
+            for (long k = 0; k < 40; k++)
+            {
+                MoonWindowTurn turn = l.Unit.MoonLaunch.Turns.For(k);
+                Assert.Null(turn.Decline);
+                Assert.InRange(turn.Exit.AimOf(0).BurnMetersPerSecond, 0.0, 30.0);
+                Assert.InRange(turn.Exit.Inner.AimOf(0).BurnMetersPerSecond, 0.0, 15.0);
+                double round = OrbitArrivalTurn.Wrap180(turn.TurnDegrees + turn.Exit.ExtraDegreesOn("Wal")), later = l.Unit.LaunchUTForCycle(k) - l.Unit.SpanStartUT - left;
+                Assert.Equal(0.0, OrbitArrivalTurn.Wrap180(later / talLap % 1.0 * 360.0 - round), 3);
+                Assert.InRange(OrbitArrivalTurn.Wrap180(later / walLap % 1.0 * 360.0 - turn.TurnDegrees), -13.0, 13.0);
+                Assert.Equal(round, OrbitArrivalTurn.Wrap180(turn.TurnDegrees + turn.Exit.ExtraDegreesOn("Tal")), 6);
+                Assert.Equal(0.0, turn.Exit.ExtraDegreesOn("Urlum"));
+                LaunchSideTurn samples = l.Unit.LaunchCutForCycle(k).Turn;
+                Assert.Equal(-(turn.TurnDegrees + turn.Exit.ExtraDegreesOn("Wal")) / 360.0 * world.Bodies.RotationPeriod("Wal"), samples.ShiftSecondsFor("Wal"), 6);
+                Assert.Equal(-turn.TurnDegrees / 360.0 * world.Bodies.RotationPeriod("Urlum"), samples.ShiftSecondsFor("Urlum"), 6);
+                Assert.InRange(l.Unit.LaunchUTForCycle(k + 1) - l.Unit.LaunchUTForCycle(k), closest, double.PositiveInfinity);
+                most = Math.Max(most, Math.Abs(turn.Exit.ExtraDegreesOn("Wal")));
+            }
+            Assert.True(most > 0.5);
+        }
+
+        // A second ship stays in orbit round Tal and leaves one lap of Tal later, long after the first has left Wal:
+        // Tal is back where it was then, so it flies the same way out to Wal.
+        // catches: only the ships that leave before the first one is out of Wal's space aimed, and the others turned
+        // with Wal but drawn beside Tal when they leave it.
+        [Fact]
+        public void AShipThatLeavesTheInnerMoonLater_IsAimedToo()
+        {
+            ForgedFlight f = Make(FromLowTal);
+            double lap = 2.0 * Math.PI / Math.Sqrt(world.Bodies.GravParameter("Wal") / Math.Pow(((IMoonOrbitSource)world.Bodies).ReadBodyOrbit("Tal").Elements.semiMajorAxis, 3.0));
+            Recording first = f.Tree.Recordings.Values.OrderBy(r => r.StartUT).First(r => r.OrbitSegments.Any(s => s.bodyName == "Wal"));
+            OrbitSegment low = first.OrbitSegments.First(s => s.bodyName == "Tal"), wal = first.OrbitSegments.First(s => s.bodyName == "Wal");
+            double split = low.startUT + 0.5 * (low.endUT - low.startUT);
+            List<Recording> mates = LandingCompanionTests.LetGo(f, split);
+            foreach (Recording m in mates.Skip(1).ToList())
+                LandingCompanionTests.Drop(f, m);
+            Recording mate = mates[0];
+            BranchPoint parting = f.Tree.BranchPoints.Last();
+            parting.Type = BranchPointType.JointBreak;
+            mate.ParentAnchorRecordingId = parting.ParentRecordingIds[0];
+            LandingCompanionTests.Until(mate, wal.startUT + 0.6 * (wal.endUT - wal.startUT));
+            OrbitSegment Later(OrbitSegment s)
+            {
+                s.startUT = s.startUT <= split ? split : s.startUT + lap;
+                s.endUT += lap;
+                s.epoch += lap;
+                return s;
+            }
+            mate.OrbitSegments = mate.OrbitSegments.Select(Later).ToList();
+            mate.TrackSections = mate.TrackSections.Where(s => s.checkpoints != null && s.checkpoints.Count > 0).Select(s =>
+            {
+                s.startUT = s.startUT <= split ? split : s.startUT + lap;
+                s.endUT += lap;
+                s.checkpoints = s.checkpoints.Select(Later).ToList();
+                return s;
+            }).ToList();
+            mate.Points = new List<TrajectoryPoint>();
+            mate.ExplicitEndUT += lap;
+            mate.TerminalStateValue = TerminalState.SubOrbital;
+            mate.EndpointBodyName = "Wal";
+            mate.TerminalPosition = null;
+            mate.TerminalOrbitBody = null;
+
+            LoopFlight l = PlayWith(world, f);
+            MoonLaunchAim aim = AimOf(l);
+            Assert.Equal(2, aim.Inner.Bends.All.Count);
+            Assert.Single(aim.Bends.All);
+            double crossing = mate.OrbitSegments.First(s => s.bodyName == "Wal").startUT;
+            Assert.True(crossing > l.Unit.MoonLaunch.MoonExitUT);
+            StationLiveOrbit tal = ((IMoonOrbitSource)world.Bodies).ReadBodyOrbit("Tal");
+            for (long k = 0; k < 20; k++)
+            {
+                MoonWindowTurn turn = l.Unit.MoonLaunch.Turns.For(k);
+                Assert.Null(turn.Decline);
+                double shift = l.Unit.ReaimSchedule.Value.DepartureUTForWindow(k) - l.Unit.ReaimPlan.Value.RecordedDepartureUT;
+                IReadOnlyList<OrbitSegment> drawn = turn.Exit.Segments(mate.RecordingId, mate.OrbitSegments);
+                State(drawn.First(s => s.bodyName == "Wal"), tal.BodyGravParameter, crossing, out Vector3d fromWal, out _);
+                State(drawn.Last(s => s.bodyName == "Tal"), world.Bodies.GravParameter("Tal"), crossing, out Vector3d fromTal, out _);
+                State(tal.Elements, tal.BodyGravParameter, crossing + shift, out Vector3d talAt, out _);
+                Assert.InRange((MoonBend.Turn(fromWal - fromTal, turn.TurnDegrees * Math.PI / 180.0) - talAt).magnitude, 0.0, 100.0);
+            }
+        }
+
         // A stage dropped at the moon rides along: its orbit there turns with the moon's ground, and so does the
         // orbit it is left in, but a predicted fall to that ground is turned by whoever draws it.
         // catches: a stage that comes down beside the place it fell on (up to 60 degrees off at Gilly), and one
@@ -365,9 +483,13 @@ namespace Parsek.Tests
         [InlineData("gilly-ground-kerbin-orbit", "Gilly", true)]
         [InlineData(FromBop, "Bop", true)]
         [InlineData(FromBop, "Bop", false)]
+        [InlineData(FromTal, "Tal", true)]
+        [InlineData(FromTal, "Tal", false)]
+        [InlineData(FromTal, "Wal", false)]
+        [InlineData(FromLowTal, "Wal", false)]
         public void AStageDroppedAtTheMoon_TurnsWithItsGroundOnce(string name, string moon, bool falls)
         {
-            ForgedFlight f = ForgedFlights.Make(world, name);
+            ForgedFlight f = Make(name);
             Recording ship = f.Tree.Recordings.Values.Where(r => r.OrbitSegments.Any(s => s.bodyName == moon)).OrderBy(r => r.StartUT).First();
             OrbitSegment at = ship.OrbitSegments.First(s => s.bodyName == moon);
             double mid = at.startUT + 0.3 * (at.endUT - at.startUT), end = at.startUT + 0.6 * (at.endUT - at.startUT);
@@ -412,7 +534,7 @@ namespace Parsek.Tests
                     l.Unit.ResolveReaimMemberKey(l.Unit.LaterPieceTransferRecordingId, l.Unit.LaterPieceTransferSegments),
                     l.Unit.LaterPieceTransferSegments, stage, l.Unit.ReaimPlan.Value, l.Unit.ReaimSchedule.Value, k, out _);
                 MoonWindowTurn turn = l.Unit.MoonLaunch.Turns.For(k);
-                double ground = turn.TurnDegrees + turn.Exit.MoonSideDegrees;
+                double ground = turn.TurnDegrees + turn.Exit.ExtraDegreesOn(moon);
                 double By(double lan) => OrbitArrivalTurn.Wrap180(lan - orbit.longitudeOfAscendingNode - ground);
                 Assert.Equal(0.0, By(drawn.OrbitSegments[0].longitudeOfAscendingNode), 6);
                 if (falls)
@@ -425,7 +547,7 @@ namespace Parsek.Tests
                     Assert.Equal(0.0, By(drawn.OrbitSegments[1].longitudeOfAscendingNode), 6);
                     Assert.Equal(0.0, By(drawn.TerminalOrbitLAN), 6);
                 }
-                most = Math.Max(most, Math.Abs(turn.Exit.MoonSideDegrees));
+                most = Math.Max(most, Math.Abs(turn.Exit.ExtraDegreesOn(moon)));
             }
             Assert.True(most > 0.1);
         }
@@ -437,9 +559,11 @@ namespace Parsek.Tests
         [InlineData(FromBop, "Jool")]
         [InlineData(FromPol, "Jool")]
         [InlineData(FromGilly, "Eve")]
+        [InlineData(FromTal, "Wal")]
+        [InlineData(FromTal, "Urlum")]
         public void SamplesOnTheAimedCoast_AreNotDrawnOnTheMap(string name, string planet)
         {
-            ForgedFlight f = ForgedFlights.Make(world, name);
+            ForgedFlight f = Make(name);
             Recording ship = f.Tree.Recordings.Values.First(r => r.OrbitSegments.Any(s => s.bodyName == planet));
             int si = ship.OrbitSegments.FindIndex(s => s.bodyName == planet);
             OrbitSegment coast = ship.OrbitSegments[si], before = coast, after = coast;
@@ -474,7 +598,8 @@ namespace Parsek.Tests
             ship.Points = ship.Points.Concat(samples).OrderBy(p => p.ut).ToList();
 
             LoopFlight l = PlayWith(world, f);
-            MoonBend bend = Assert.Single(AimOf(l).Bends.All);
+            MoonLaunchAim aim = AimOf(l);
+            MoonBend bend = Assert.Single((planet == "Wal" ? aim.Inner : aim).Bends.All);
             Assert.InRange(bend.EndUT, to, double.PositiveInfinity);
             int index = l.Committed.FindIndex(r => r.RecordingId == ship.RecordingId);
             Recording drawn = l.Committed[index];
@@ -505,7 +630,7 @@ namespace Parsek.Tests
         [InlineData(FromBop, "Bop", "Jool")]
         public void AShipLetGoAtTheMoon_IsOnTheMapWhereItFlies(string name, string moon, string planet)
         {
-            ForgedFlight f = ForgedFlights.Make(world, name);
+            ForgedFlight f = Make(name);
             List<OrbitSegment> all = f.Tree.Recordings.Values.SelectMany(r => r.OrbitSegments).OrderBy(s => s.startUT).ToList();
             OrbitSegment atMoon = all.Last(s => s.bodyName == moon), way = all.First(s => s.bodyName == planet && s.startUT >= atMoon.endUT - 5.0);
             double end = way.startUT + 0.6 * (way.endUT - way.startUT);
@@ -537,12 +662,12 @@ namespace Parsek.Tests
             List<OrbitSegment> effective = GhostMapPresence.ResolveEffectiveMapOrbitSegments(index, mate.RecordingId, recorded,
                 l.Unit.LaunchUTForCycle(1) + (way.startUT + 100.0 - l.Unit.SpanStartUT), l.Units, out _);
             Assert.NotSame(recorded, effective);
-            Assert.True(GhostPlaybackLogic.AimsItsCoasts(l.Units, index));
+            Assert.True(GhostPlaybackLogic.DrawsOwnOrbits(l.Units, index));
             bool Refused(List<OrbitSegment> list)
             {
                 lines.Clear();
                 Parsek.MapRender.PhaseFactory.BuildPhaseChain(l.Committed[index], index, 0, mate.StartUT, mate.EndUT,
-                    orbitSegmentsOverride: list, reaimAncestorBody: l.Unit.ReaimPlan.Value.CommonAncestor, overrideIsAimedOnTheWay: true);
+                    orbitSegmentsOverride: list, reaimAncestorBody: l.Unit.ReaimPlan.Value.CommonAncestor, overrideIsLaunchPath: true);
                 return lines.Exists(s => s.Contains("handed a re-aimed segment override"));
             }
             Assert.False(Refused(effective));

@@ -1,0 +1,121 @@
+version = 0
+recordingSchemaGeneration = 4
+takeBackFromCseq = 1
+allowNegativeLocked = 0
+GAME_ACTION
+{
+	ut = 34531551.540000007
+	type = 4
+	actionId = act_57c8e22533b8459984e86c4a6004948f
+	seq = 1
+	cseq = 2
+	insideRepSeed = True
+	milestoneId = RecordsAltitude
+	milestoneFundsAwarded = 0
+	milestoneRepAwarded = 0
+	milestoneSciAwarded = 0
+	milestoneRecordThresholds = 3
+	milestoneRecordBand = 3:0:0:0,4:0:0:0,5:0:0:0
+}
+GAME_ACTION
+{
+	ut = 34531551.540000007
+	type = 4
+	actionId = act_049f8a3b4d194c4fb25614a4625c67bc
+	seq = 2
+	cseq = 3
+	insideRepSeed = True
+	milestoneId = RecordsAltitude
+	milestoneFundsAwarded = 0
+	milestoneRepAwarded = 0
+	milestoneSciAwarded = 0
+	milestoneRecordThresholds = 0
+}
+GAME_ACTION
+{
+	ut = 34531551.540000007
+	type = 4
+	actionId = act_b93a233b57684eb6b924ea4c99a1e13d
+	seq = 3
+	cseq = 4
+	insideRepSeed = True
+	milestoneId = RecordsSpeed
+	milestoneFundsAwarded = 0
+	milestoneRepAwarded = 0
+	milestoneSciAwarded = 0
+	milestoneRecordThresholds = 2
+	milestoneRecordBand = 3:0:0:0,4:0:0:0
+}
+GAME_ACTION
+{
+	ut = 34533192.540050656
+	type = 4
+	actionId = act_efc8ebf4ddb14c269480486727452805
+	recordingId = cc584862acbe43828dc002d1dcd68a8c
+	seq = 1
+	cseq = 5
+	insideRepSeed = True
+	milestoneId = RecordsSpeed
+	milestoneFundsAwarded = 0
+	milestoneRepAwarded = 0
+	milestoneSciAwarded = 0
+	milestoneRecordBand = 5:0:0:0
+}
+GAME_ACTION
+{
+	ut = 34533192.540050656
+	type = 4
+	actionId = act_3f210277626b4008a0d0600c473c19a2
+	recordingId = cc584862acbe43828dc002d1dcd68a8c
+	seq = 2
+	cseq = 6
+	insideRepSeed = True
+	milestoneId = RecordsSpeed
+	milestoneFundsAwarded = 0
+	milestoneRepAwarded = 0
+	milestoneSciAwarded = 0
+	milestoneRecordThresholds = 0
+}
+GAME_ACTION
+{
+	ut = 34531552.760000207
+	type = 11
+	actionId = act_905a6b0b531b46538156a0771e7585e4
+	recordingId = cc584862acbe43828dc002d1dcd68a8c
+	seq = 1
+	cseq = 7
+	kerbalName = Valentina Kerman
+	kerbalRole = Pilot
+	startUT = 3.453155E+07
+	endUT = 43762936
+	endState = 0
+	xpGained = 0
+}
+PROGRESS_SEED
+{
+	captured = True
+	node = FirstLaunch
+	node = Jool/Flyby
+	node = Jool/Orbit
+	node = Kerbin/Escape
+	node = Kerbin/Orbit
+	node = ReachedSpace
+	node = Sun/Escape
+	node = Sun/Flyby
+	node = Sun/Orbit
+	RECORD
+	{
+		id = RecordsAltitude
+		paidCount = 2
+	}
+	RECORD
+	{
+		id = RecordsDistance
+		paidCount = 2
+	}
+	RECORD
+	{
+		id = RecordsSpeed
+		paidCount = 2
+	}
+}

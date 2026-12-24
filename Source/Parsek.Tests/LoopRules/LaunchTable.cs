@@ -45,8 +45,10 @@ namespace Parsek.Tests.LoopRules
         private static List<Launch> Scheduled(GhostPlaybackLogic.LoopUnit unit, int count, double afterUT)
         {
             var at = new List<Launch>();
-            double ut = Math.Max(unit.RelaunchSchedule.FirstLaunchUT,
-                double.IsNegativeInfinity(afterUT) ? afterUT : unit.RelaunchSchedule.NextLaunchAfter(afterUT));
+            double ut = double.IsNegativeInfinity(afterUT) ? unit.RelaunchSchedule.FirstLaunchUT
+                : Math.Max(unit.RelaunchSchedule.FirstLaunchUT, unit.RelaunchSchedule.NextLaunchAfter(afterUT));
+            if (double.IsNaN(ut)) // a searched schedule knows no launch before it is asked for one
+                ut = unit.RelaunchSchedule.NextLaunchAfter(Math.Max(afterUT, unit.PhaseAnchorUT));
             while (at.Count <= count && !double.IsNaN(ut) && !double.IsInfinity(ut)
                 && unit.RelaunchSchedule.TryResolveActiveLaunch(ut + 1e-3, out double launchUT, out long cycle))
             {
