@@ -38,8 +38,10 @@ namespace Parsek.Tests
 
         private static void ResetAll()
         {
+            ParsekTimeFormat.ResetForTesting();
             RecordingStore.ResetForTesting();
             RouteStore.ResetForTesting();
+            RouteOrchestrator.LoopUnitBodyInfoForTesting = null;
             StationLockMemo.ResetForTesting();
             StationLaunchCommitment.ResetForTesting();
             StationLoopCancel.ResetForTesting();
@@ -47,49 +49,39 @@ namespace Parsek.Tests
             MissionLoopUnitBuilder.SuppressLogging = false;
         }
 
+        // Every committed flight a supply route can be made from, with and without its snapshots.
+        public static IEnumerable<object[]> RouteFlights() =>
+            from flight in new[]
+            {
+                ("bdock-origin-redock-recorded", "0e655dc8"),
+                ("bdock-recorded", "8c677bba"),
+                ("bdock-recorded-career", "8c677bba"),
+                ("bdock-redock-transfer-recorded", "78573ea3"),
+                ("bdock-relative-recorded", "55111233"),
+                ("bdock-second-dock-recorded", "8c677bba"),
+                ("bdock-station-flown-recorded", "b2e446d0"),
+                ("depot-route-ground-stop-derived", "c9ef80ee"),
+                ("depot-route-recorded", "c9ef80ee"),
+                ("depot-route-recorded-career", "c9ef80ee"),
+                ("duna-station-ike-recorded", "3daf0cff"),
+                ("duna-two-stations-recorded", "3daf0cff"),
+                ("interbody-route-recorded", "02382fcd"),
+                ("interbody-route-recorded", "3daf0cff"),
+                ("rover-relay-c-recorded", "88c012a6"),
+                ("rover-relay-c-recorded-career", "88c012a6"),
+                ("rover-relay-recorded", "87fba47a"),
+                ("rover-route-recorded", "73e50f1e"),
+                ("rover-route-recorded-career", "73e50f1e"),
+                ("station-direct-recorded", "52781a54"),
+                ("station-phasing-recorded", "d06a8384"),
+                ("station-stay-recorded", "fc76ecde"),
+                ("station-trio-recorded", "5dbf9479"),
+            }
+            from snapshots in new[] { false, true }
+            select new object[] { flight.Item1, flight.Item2, snapshots };
+
         [Theory]
-        [InlineData("bdock-origin-redock-recorded", "0e655dc8", false)]
-        [InlineData("bdock-origin-redock-recorded", "0e655dc8", true)]
-        [InlineData("bdock-recorded", "8c677bba", false)]
-        [InlineData("bdock-recorded", "8c677bba", true)]
-        [InlineData("bdock-recorded-career", "8c677bba", false)]
-        [InlineData("bdock-recorded-career", "8c677bba", true)]
-        [InlineData("bdock-redock-transfer-recorded", "78573ea3", false)]
-        [InlineData("bdock-redock-transfer-recorded", "78573ea3", true)]
-        [InlineData("bdock-relative-recorded", "55111233", false)]
-        [InlineData("bdock-relative-recorded", "55111233", true)]
-        [InlineData("bdock-second-dock-recorded", "8c677bba", false)]
-        [InlineData("bdock-second-dock-recorded", "8c677bba", true)]
-        [InlineData("bdock-station-flown-recorded", "b2e446d0", false)]
-        [InlineData("bdock-station-flown-recorded", "b2e446d0", true)]
-        [InlineData("depot-route-ground-stop-derived", "c9ef80ee", false)]
-        [InlineData("depot-route-ground-stop-derived", "c9ef80ee", true)]
-        [InlineData("depot-route-recorded", "c9ef80ee", false)]
-        [InlineData("depot-route-recorded", "c9ef80ee", true)]
-        [InlineData("depot-route-recorded-career", "c9ef80ee", false)]
-        [InlineData("depot-route-recorded-career", "c9ef80ee", true)]
-        [InlineData("interbody-route-recorded", "02382fcd", false)]
-        [InlineData("interbody-route-recorded", "02382fcd", true)]
-        [InlineData("interbody-route-recorded", "3daf0cff", false)]
-        [InlineData("interbody-route-recorded", "3daf0cff", true)]
-        [InlineData("rover-relay-c-recorded", "88c012a6", false)]
-        [InlineData("rover-relay-c-recorded", "88c012a6", true)]
-        [InlineData("rover-relay-c-recorded-career", "88c012a6", false)]
-        [InlineData("rover-relay-c-recorded-career", "88c012a6", true)]
-        [InlineData("rover-relay-recorded", "87fba47a", false)]
-        [InlineData("rover-relay-recorded", "87fba47a", true)]
-        [InlineData("rover-route-recorded", "73e50f1e", false)]
-        [InlineData("rover-route-recorded", "73e50f1e", true)]
-        [InlineData("rover-route-recorded-career", "73e50f1e", false)]
-        [InlineData("rover-route-recorded-career", "73e50f1e", true)]
-        [InlineData("station-direct-recorded", "52781a54", false)]
-        [InlineData("station-direct-recorded", "52781a54", true)]
-        [InlineData("station-phasing-recorded", "d06a8384", false)]
-        [InlineData("station-phasing-recorded", "d06a8384", true)]
-        [InlineData("station-stay-recorded", "fc76ecde", false)]
-        [InlineData("station-stay-recorded", "fc76ecde", true)]
-        [InlineData("station-trio-recorded", "5dbf9479", false)]
-        [InlineData("station-trio-recorded", "5dbf9479", true)]
+        [MemberData(nameof(RouteFlights))]
         public void RouteFlight_TripNamesTheRoutesStations(string fixture, string treePrefix, bool snapshots)
         {
             F.Loaded f = Load(fixture, treePrefix, snapshots);
@@ -108,6 +100,141 @@ namespace Parsek.Tests
             output.WriteLine(line);
             Assert.Contains("problem=none", line);
             Assert.EndsWith("route=same", line);
+        }
+
+        // catches: a launch timed to another station when the stations come from the recording and not
+        // from the cargo. Every trim of every route flight builds the same loop unit and the same
+        // station readings from the trip it reads as from the one the route knows, which times it once
+        // the recording cannot be read.
+        [Theory]
+        [MemberData(nameof(RouteFlights))]
+        public void EveryTrimOfARoute_IsTimedTheSameByTheReadTripAndTheKnownOne(string fixture, string treePrefix, bool snapshots)
+        {
+            RecordingTree whole = Load(fixture, treePrefix, false).Tree;
+            List<string> windows = RouteTrimService.CargoWindowIds(whole, RouteAnalysisEngine.AnalyzeTree(whole, RouteAnalysisLogMode.Quiet));
+            int built = 0;
+            for (int start = 0; start <= windows.Count; start++)
+                for (int end = start + 1; end <= windows.Count; end++)
+                {
+                    var trim = new RouteTrimChoice
+                    {
+                        Start = start == 0 ? new RouteStartChoice()
+                            : new RouteStartChoice { Kind = RouteStartKind.Stop, WindowId = windows[start - 1] },
+                        EndWindowId = end < windows.Count ? windows[end - 1] : null,
+                    };
+                    string read = TimedBy(fixture, treePrefix, snapshots, trim, true, out string readLine);
+                    if (read == null)
+                        continue;
+                    built++;
+                    output.WriteLine($"start={start} end={end} {readLine}");
+                    Assert.EndsWith("route=same", readLine);
+                    Assert.Equal(TimedBy(fixture, treePrefix, snapshots, trim, false, out string knownLine), read);
+                    Assert.EndsWith(MissionTripReader.ProblemDockPartner + " route=used", knownLine);
+                }
+            Assert.True(built > 0);
+        }
+
+        // catches: the time between runs told before the route exists that is not the one the created
+        // route flies, and a look at it that leaves something behind for the next build.
+        [Theory]
+        [MemberData(nameof(RouteFlights))]
+        public void TheTimeBetweenRunsInTheCreateWindow_IsTheCreatedRoutes(string fixture, string treePrefix, bool snapshots)
+        {
+            F.Loaded f = Load(fixture, treePrefix, snapshots);
+            RecordingStore.AddCommittedTreeForTesting(f.Tree);
+            f.Committed.ForEach(RecordingStore.AddCommittedInternal);
+            RouteOrchestrator.LoopUnitBodyInfoForTesting = f.Source;
+            double now = f.Committed.Max(r => r.EndUT) + 100.0;
+            RouteTrimPreview preview = RouteTrimService.Preview(f.Tree, null);
+            Assert.True(preview.Eligible, preview.Sentence);
+            Route scratch = preview.Scratch;
+            var before = (scratch.RunLengthSeconds, scratch.DispatchInterval, scratch.LoopAnchorUT);
+            string scratchMission = RouteBackingMission.MissionIdFor(scratch);
+
+            RouteTrimService.FillRunGaps(preview, now);
+
+            string line = lines.Last(l => l.Contains("Trim run gaps: "));
+            output.WriteLine(RouteTrimPresentation.SummaryLine("Route", preview, null) + " | " + line);
+            Assert.Equal(before, (scratch.RunLengthSeconds, scratch.DispatchInterval, scratch.LoopAnchorUT));
+            Assert.Null(StationLaunchCommitment.LaunchesForTesting(scratchMission));
+            Assert.False(StationLoopCancel.TryGetRouteBackingReading(scratchMission, out _)
+                || StationLoopCancel.TryGetRouteBackingOriginReading(scratchMission, out _)
+                || StationLoopCancel.TryGetRouteBackingNextReading(scratchMission, out _));
+
+            // The route itself, switched on at that moment, on the run length it settles on.
+            Route route = RouteBuilder.BuildRoute(RouteAnalysisEngine.AnalyzeTree(f.Tree), f.Tree,
+                new RouteBuilder.RouteCreationInputs { Name = "Trip", DispatchIntervalSeconds = 1.0 },
+                Game.Modes.SANDBOX, () => "route-trip", RouteStatus.Active, allowIntervalBelowTransit: true).Route;
+            if (preview.TransitSeconds < route.TransitDuration)
+                route.RunLengthSeconds = preview.TransitSeconds;
+            route.DispatchInterval = RouteCadence.DeriveDispatchInterval(route.CadenceMultiplier, route.RunSeconds);
+            route.LoopAnchorUT = now;
+            RouteStore.AddRoute(route);
+            LaunchTimings launches = RouteOrchestrator.ResolveLoopUnit(route, now).Value.Launches;
+            double first = launches.NextLaunchUT(now - 1.0), at = first, longest = 0.0;
+            Assert.False(double.IsNaN(first));
+            for (int i = 0; i < 8; i++)
+            {
+                double next = launches.NextLaunchUT(at + 1.0);
+                longest = Math.Max(longest, next - at);
+                at = next;
+            }
+            Assert.False(preview.NoLaunchFound);
+            Assert.InRange(preview.RunGapSeconds, (at - first) / 8.0 - 1.0, (at - first) / 8.0 + 1.0);
+            Assert.InRange(preview.LongestRunGapSeconds, longest - 1.0, longest + 1.0);
+        }
+
+        // A flight between planets, over the stock planets the save itself does not name.
+        [Fact]
+        public void TheTimeBetweenRunsOfATransferRoute_IsItsWindow()
+        {
+            F.Loaded f = Load("interbody-route-recorded", "3daf0cff", false);
+            RecordingStore.AddCommittedTreeForTesting(f.Tree);
+            f.Committed.ForEach(RecordingStore.AddCommittedInternal);
+            RouteOrchestrator.LoopUnitBodyInfoForTesting = new OrbitArrivalTurnFixtureTests.RotatingStockBodies();
+            RouteTrimPreview preview = RouteTrimService.Preview(f.Tree, null);
+
+            RouteTrimService.FillRunGaps(preview, f.Committed.Max(r => r.EndUT) + 100.0);
+
+            ParsekTimeFormat.KerbinTimeOverrideForTesting = true;
+            Assert.Contains("basis=ReaimWindows", lines.Last(l => l.Contains("Trim run gaps: ")));
+            Assert.InRange(preview.RunGapSeconds, 19.6e6, 19.7e6); // the Kerbin to Duna synodic period
+            Assert.EndsWith(" Runs about every 2y 57d.", RouteTrimPresentation.SummaryLine("Route", preview, null));
+        }
+
+        // The loop unit and the station readings of the route a trim makes, null when it makes none.
+        private string TimedBy(
+            string fixture, string treePrefix, bool snapshots, RouteTrimChoice trim, bool readable, out string line)
+        {
+            ResetAll();
+            VesselNameStore.EnsureLaunchIdentityLinkRuleInstalled();
+            ParsekLog.ResetRateLimitsForTesting();
+            lines.Clear();
+            line = null;
+            F.Loaded f = Load(fixture, treePrefix, snapshots);
+            RouteAnalysisResult analysis = RouteAnalysisEngine.AnalyzeTree(f.Tree, RouteAnalysisLogMode.Quiet, trim);
+            if (!analysis.IsEligible)
+                return null;
+            Route route = RouteBuilder.BuildRoute(analysis, f.Tree,
+                new RouteBuilder.RouteCreationInputs { Name = "Trip", DispatchIntervalSeconds = 1.0 },
+                Game.Modes.SANDBOX, () => "route-trip", RouteStatus.Paused, allowIntervalBelowTransit: true).Route;
+            if (route == null)
+                return null;
+            RecordingStore.AddCommittedTreeForTesting(f.Tree);
+            RouteOrchestrator.LoopUnitBodyInfoForTesting = f.Source;
+            RouteStore.AddRoute(route);
+            Mission mission = RouteBackingMission.BuildMission(route, f.Committed.Max(r => r.EndUT));
+            if (!readable)
+                MissionTripTestSupport.MakeUnreadable(f.Tree);
+
+            GhostPlaybackLogic.LoopUnitSet set = MissionLoopUnitBuilder.Build(
+                new List<Mission> { mission }, new[] { f.Tree }, f.Committed, 30.0, f.Source);
+
+            line = lines.Last(l => l.Contains("Mission trip: "));
+            StationLoopCancel.TryGetRouteBackingOriginReading(mission.Id, out StationLoopReading origin);
+            StationLoopCancel.TryGetRouteBackingReading(mission.Id, out StationLoopReading destination);
+            StationLoopCancel.TryGetRouteBackingNextReading(mission.Id, out StationLoopReading next);
+            return MissionTripTestSupport.Describe(new object[] { set.UnitsByOwner.Values.ToList(), origin, destination, next });
         }
 
         [Theory]
@@ -172,6 +299,7 @@ namespace Parsek.Tests
         {
             string saveDir = Path.Combine(FixtureCorpus.HarnessSavesRoot(), fixture);
             string id = FixtureCorpus.ScenarioNode(saveDir).GetNodes("RECORDING_TREE").Select(n => n.GetValue("id"))
+                .Distinct() // a tree still being recorded is saved a second time, as its in-flight copy
                 .Single(i => i.StartsWith(treePrefix, StringComparison.Ordinal));
             F.Loaded f = F.Load(fixture, id);
             if (snapshots)

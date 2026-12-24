@@ -37,13 +37,15 @@ namespace Parsek
         internal static double ComputeUnitCoastLeadSeconds(
             in LoopUnit unit, double currentUT, double loopUT)
         {
+            if (StandsForAimedArrival(unit, loopUT))
+            {
+                SpanLoopFrame arriving = ComputeUnitLoopFrame(unit, currentUT);
+                return arriving.Resolved && Math.Abs(arriving.LoopUT - loopUT) <= CoastLeadAgreeSeconds
+                    ? arriving.CoastLeadSeconds : 0.0;
+            }
             if (!TryGetActiveCoastHolds(unit, currentUT, out _))
                 return 0.0;
-            double span = unit.SpanEndUT - unit.SpanStartUT;
-            if (!(span > 0.0))
-                return 0.0;
-            SpanLoopFrame frame = ComputeScheduledSpanLoopFrame(
-                currentUT, unit.PhaseAnchorUT, unit.SpanStartUT, span, unit.RelaunchSchedule, null, 0.0);
+            SpanLoopFrame frame = ComputeUnitLoopFrame(unit, currentUT);
             return frame.Resolved && Math.Abs(frame.LoopUT - loopUT) <= CoastLeadAgreeSeconds
                 ? frame.CoastLeadSeconds : 0.0;
         }
@@ -65,9 +67,7 @@ namespace Parsek
                 || UnitMemberOverlaps(unit)
                 || !TryGetActiveCoastHolds(unit, currentUT, out _))
                 return false;
-            SpanLoopFrame span = ComputeScheduledSpanLoopFrame(
-                currentUT, unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT - unit.SpanStartUT,
-                unit.RelaunchSchedule, null, 0.0);
+            SpanLoopFrame span = ComputeUnitLoopFrame(unit, currentUT);
             if (!span.Resolved)
                 return false;
             double drawnUT;
@@ -129,7 +129,10 @@ namespace Parsek
         /// circling orbit (<see cref="TryGetCirclingOrbit(int, IPlaybackTrajectory, double, double, LoopUnitSet, out LoopCircling, CoastLeadClock)"/>). Pure.</summary>
         internal static bool MemberTakesCoastLead(
             in LoopUnit unit, double currentUT, double loopUT, IPlaybackTrajectory traj, double leadSeconds)
-            => leadSeconds != 0.0 && MemberFliesOrbitAt(traj, loopUT)
+            => leadSeconds != 0.0
+                && (StandsForAimedArrival(unit, loopUT)
+                    ? traj.RecordingId == unit.ArrivalTurnSource.MemberId
+                    : MemberFliesOrbitAt(traj, loopUT))
                 && !(TryFindCirclingWait(unit, currentUT, loopUT, out LoopInsert circling)
                     && RidesCirclingOrbit(traj, circling));
 
@@ -179,10 +182,7 @@ namespace Parsek
             in LoopUnit unit, double currentUT, out IReadOnlyList<LoopInsert> inserts)
         {
             inserts = null;
-            MissionRelaunchSchedule schedule = unit.RelaunchSchedule;
-            if (schedule == null
-                || !schedule.TryResolveActiveLaunch(currentUT, out _, out long cycleIndex)
-                || !schedule.TryGetLaunchTiming(cycleIndex, out LaunchTimingEntry timing)
+            if (!unit.Launches.TryGetActiveTiming(currentUT, out _, out LaunchTimingEntry timing)
                 || !AnyInsertHolds(timing.Inserts))
                 return false;
             inserts = timing.Inserts;
@@ -212,16 +212,25 @@ namespace Parsek
         /// to the live clock by the map's epoch shift (live - loop time - lead, one value up to
         /// the hold's end and one hold longer after it); they come back as the two live instants
         /// the coast starts and ends at, the same before, in and after a hold (a repeated lap or a cut in
-        /// the same segment shifts both, never past the present). False (bounds
+        /// the same segment shifts both, never past the present). The wait of a later arrival counts for the
+        /// recording <paramref name="recordingId"/> only when it is the ship that arrives: whatever stays
+        /// behind stands with the clock (<see cref="MemberTakesCoastLead"/>), and a wait shorter than its lap
+        /// would end the arc beside its icon. False (bounds
         /// untouched) for every other launch, member or segment. Pure.
         /// </summary>
         internal static bool TryWidenCoastHoldBounds(
             int committedIndex, in OrbitSegment segment, double currentUT, double loopUT,
-            LoopUnitSet units, ref double startUT, ref double endUT)
+            LoopUnitSet units, ref double startUT, ref double endUT, string recordingId)
         {
             if (units == null || !units.TryGetUnitForMember(committedIndex, out LoopUnit unit)
-                || !TryGetActiveCoastHolds(unit, currentUT, out IReadOnlyList<LoopInsert> inserts)
                 || !IsClosedRecordedOrbit(segment))
+                return false;
+            if (unit.ArrivalTurnSource != null && recordingId == unit.ArrivalTurnSource.MemberId && unit.ArrivalHoldAtUT - AimedArrivalStandSeconds <= segment.endUT
+                && unit.ArrivalHoldAtUT - AimedArrivalStandSeconds >= segment.startUT
+                && TryGetAimedArrivalHold(unit, currentUT, out LoopInsert arrival))
+                return WidenBoundsByHolds(
+                    new[] { arrival }, segment.startUT, segment.endUT, loopUT, ref startUT, ref endUT);
+            if (!TryGetActiveCoastHolds(unit, currentUT, out IReadOnlyList<LoopInsert> inserts))
                 return false;
             return WidenBoundsByHolds(inserts, segment.startUT, segment.endUT, loopUT, ref startUT, ref endUT);
         }

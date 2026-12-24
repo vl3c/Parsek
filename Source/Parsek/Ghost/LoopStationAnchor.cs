@@ -92,7 +92,8 @@ namespace Parsek
         internal int CarrierIndex = -1;
         internal string CarrierRecordingId;
         /// <summary>Where the lead skew starts ramping (recorded UT): the meeting instant less the
-        /// lead stretch, never before the carrier's own window.</summary>
+        /// lead stretch, never before the carrier's own window. The meeting instant itself when
+        /// that window starts on the approach run: no skew, the hand-over takes the whole error.</summary>
         internal double RampStartUT = double.NaN;
         /// <summary>The meeting instant E: the start of the first foreign section of the approach
         /// run (live approach) or the dock (timing only). The skew is complete here.</summary>
@@ -175,7 +176,9 @@ namespace Parsek
         /// mode, dock branch point, section and recorded instants. A unit rebuild that keeps the
         /// approach keeps the carrier's stretch runtime (its stretch, the dock line, a station
         /// lost this cycle, the seam witness); committed indices are not compared (an insert below
-        /// the carrier shifts them and moves nothing). Pure.
+        /// the carrier shifts them and moves nothing). Every instant is read from the recording
+        /// except the ramp start, the meeting less at most one lap of the LIVE station, which gets
+        /// <see cref="SameLeadFraction"/>. Pure.
         /// </summary>
         internal bool IsSameApproach(LoopStationApproachPlan other)
         {
@@ -199,7 +202,7 @@ namespace Parsek
                 ?? Differ("section", SectionIndex == other.SectionIndex, SectionIndex, other.SectionIndex)
                 ?? Differ("runLastSection", RunLastSectionIndex == other.RunLastSectionIndex,
                     RunLastSectionIndex, other.RunLastSectionIndex)
-                ?? DifferInstant("rampStart", RampStartUT, other.RampStartUT)
+                ?? (SameLead(this, other) ? null : DifferInstant("rampStart", RampStartUT, other.RampStartUT))
                 ?? DifferInstant("meeting", MeetingUT, other.MeetingUT)
                 ?? DifferInstant("handOverEnd", HandOverEndUT, other.HandOverEndUT)
                 ?? DifferInstant("dock", DockUT, other.DockUT)
@@ -224,6 +227,25 @@ namespace Parsek
                     + " -> " + after.ToString("R", CultureInfo.InvariantCulture);
 
         private const double SameInstantSeconds = 1e-6;
+
+        /// <summary>
+        /// How much of the lead stretch two builds of one approach may disagree about. A station
+        /// that still matches passes the meeting point within 2 m/s of its recorded velocity
+        /// (<c>StationOrbitMatch</c>), so one lap of it changes by at most 3 dv / v of itself (0.27
+        /// percent in low Kerbin orbit, 1 percent at 600 m/s); a loaded station's physics moves it
+        /// by hundredths of a second. The lead's smoothstep then moves by at most 0.89 of this
+        /// fraction of the launch's leftover while the lead runs (under 0.15 s in low Kerbin orbit)
+        /// and by nothing from the meeting instant on: 0 m at the dock.
+        /// </summary>
+        internal const double SameLeadFraction = 0.01;
+
+        private static bool SameLead(LoopStationApproachPlan a, LoopStationApproachPlan b)
+        {
+            if (SameInstant(a.RampStartUT, b.RampStartUT))
+                return true;
+            double lead = Math.Min(a.MeetingUT - a.RampStartUT, b.MeetingUT - b.RampStartUT);
+            return lead > 0.0 && Math.Abs(a.RampStartUT - b.RampStartUT) <= SameLeadFraction * lead;
+        }
 
         private static bool SameInstant(double a, double b)
         {
@@ -623,7 +645,12 @@ namespace Parsek
             frame.ReanchoredFrames = plan.ReanchoredFrames;
 
             double lead = e - a;
-            double l = ClampLeftoverToRate(leftoverSeconds, lead, out bool clamped);
+            double l = 0.0;
+            bool clamped = false;
+            if (lead == 0.0 && plan.Mode == StationApproachMode.LiveApproach)
+                clamped = Math.Abs(leftoverSeconds) > 0.0;
+            else
+                l = ClampLeftoverToRate(leftoverSeconds, lead, out clamped);
             if (double.IsNaN(l))
                 return frame;
             frame.AppliedLeftoverSeconds = l;

@@ -390,7 +390,7 @@ namespace Parsek.Tests
             Vector3d want = Of(ReaimSegmentAssembler.TurnLaunchConic(seg, theta, unit.ReaimPlan.Value.MoonTurnAxis));
             Assert.InRange((want - About(MoonOrbitNormal(), theta, Of(seg).xzy).xzy).magnitude, 0.0, 0.1);
             Assert.InRange((turn.Apply(body.position, Of(seg)) - want).magnitude, 0.0, 0.1);
-            turnBack.TurnedConicBody = bodyName;
+            turnBack.TurnedConicBodies = bodyName;
             Assert.True(ParsekFlightGhostPositioner.ResolveCheckpointOrbitTurnSeconds(turnBack, bodyName).IsNone);
         }
 

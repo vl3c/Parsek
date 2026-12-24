@@ -171,7 +171,7 @@ Both readings exist today and are taken once per unit build from the stations' l
 elements, never sampled per frame `[read]`:
 
 - Start station S: `StationOriginLock.Read` (`Missions/StationOriginLock.cs:56-120`) at the tree's
-  Undock branch point within 1 s of `RouteOriginUndockUT`.
+  Undock branch point within 1 s of the trip's start undock (`MissionTrip.StartFocus`).
 - Destination D: `StationPhaseLock.Apply` with the route focus (1a): the Dock branch point by the
   stop's dock UT, in this tree or another (1a `StationMeetingDiagnostic.TryFindFocusedStation`).
 
@@ -194,6 +194,12 @@ the route (existing `RouteStationOrbitGate`, origin first); the ladder runs only
   `:1494`; about 16 s, 37 km of orbit, at 100 km over Kerbin `[fable]`). What is left of the error
   is closed by the existing approach skew (5% clock stretch, `MaxApproachSkewRate`, `:771`) and,
   on a `LiveApproach` plan, the live approach.
+- Since 2026-12-24 the tolerance has two sides. A station ahead of its recorded place makes the ship
+  wait at the port; one behind it makes the ship reach the port that much after the run says it
+  docks. So D may be behind only by the time of the recorded final approach, the last 200 m
+  (`MissionPeriodicity.LateLimitSecondsFor`, at least 1 s), and a docking recording that starts on
+  that approach takes no error at all (`PhaseConstraint.StationHasNoLead`). An announced launch
+  keeps the whole tolerance (todo ROUTE-ENDS-BEFORE-ITS-DOCK).
 
 ### 4.3 The rungs, per run
 
@@ -485,11 +491,12 @@ window days wide, so the solver thread can add it as one more small wait after i
 
 ## 7. Step 1a (PR #3323): what stays, changes, is dropped
 
-Stays: the three runtime `Mission.RouteDestination*` fields; `ResolveDestinationStation` (dock UT
+Stays: the three runtime `Mission.RouteDestination*` fields (since 2026-12-24 `Mission.KnownTrip` and
+the trip the build reads, `plan-one-launch-planner.md` section 5); `ResolveDestinationStation` (dock UT
 from the stop); the extraction focus (only D's anchors count, others and unresolved anchors skipped
 and counted, cross-parent left unfocused); `StationPhaseLock` focus with the dock found by UT among
 all the tree's docks and the phase offset at the dock; `RouteStationOrbitGate.FindHeldStop`; the
-`Route destination lock:` Info line; the `RD:` signature token; its CHANGELOG line (pauses while
+`Route destination lock:` Info line; the `RD:` signature token (now in `KT:`); its CHANGELOG line (pauses while
 the destination is moved), rewritten when the timing lands; the cells beside step 0's; LSD-6's
 hold half. All of it is rung 4's lock and the hold every rung needs.
 
@@ -632,7 +639,7 @@ For 1.0.6 (rungs 1, 2, 4):
   the scratch by a trim (cleared) and cleared at every reset site (catch-up plan Appendix B, the
   ladder base table); `RouteLadderChain` (pure: `ResolveForBuild`, the base a build starts from,
   and `ComputeRecord`, what a tick records); `RouteBackingMission.CopyLadderChain` (the runtime
-  `Mission.RouteLadderBase` / `RouteLadderNext`); the builder's `TryApplyStationLadder` after the
+  `Mission.RouteLadderBase` / `RouteLadderNext`); the builder's `TimeByBothStations` after the
   origin reading and ahead of the Solve gate (pins from the session's commitment, else the
   route's announced launch; the mission id as tag); `SO:` already carries the origin bias to
   0.1 s (the shared `StationLockMemo.SignatureToken`), and the `LB:` token; the `Route ladder

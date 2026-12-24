@@ -209,13 +209,13 @@ namespace Parsek
             TrackSection section = sections[sectionIdx];
             // Per frame while the window is between its conics: the key and the message are built
             // only when the line emits.
-            BodyFixedTurn turn = activeLoopTurnBack.BodyFixedShiftFor(reaimed.LandingTurnBody);
+            BodyFixedTurn turn = activeLoopTurnBack.BodyFixedShiftFor(frames[0].bodyName);
             bool orbitTurn = activeLoopTurnBack.LaunchTurn != null && activeLoopTurnBack.LaunchTurn.IsArrival;
             ParsekLog.VerboseRateLimited("Playback", $"landing-turn-section|{traj.RecordingId}",
                 CultureInfo.InvariantCulture,
                 $"{(orbitTurn ? "Orbit" : "Landing")}-turned re-aim ghost placed on its recorded section: rec={ParsekFlightPlaybackLane.ShortRecordingId(traj.RecordingId)} " +
                 $"ut={ut:F2} section={sectionIdx} [{section.startUT:F2},{section.endUT:F2}] " +
-                $"body={reaimed.LandingTurnBody} frames={frames.Count} source={frameSource} shift={turn.Seconds:F1}s",
+                $"body={frames[0].bodyName} frames={frames.Count} source={frameSource} shift={turn.Seconds:F1}s",
                 5.0);
             return true;
         }
@@ -264,7 +264,7 @@ namespace Parsek
             return GhostPlaybackLogic.ResolveTailPlanetTurnSeconds(
                 traj, seg, isReplay: true, playbackUT: ut, currentUT: Planetarium.GetUniversalTime(),
                 bodyFixedShiftSeconds: state.bodyFixedShiftSeconds,
-                turnsWithGround: state.loopTurnBackBodies != null && state.loopTurnBackBodies.TurnsWithGround);
+                pathTurn: state.loopTurnBackBodies?.PathTurn);
         }
 
         /// <summary>

@@ -16,7 +16,7 @@ namespace Parsek
         /// <summary>The player hid this rival.</summary>
         Hidden,
         /// <summary>The clock is outside the time the flight can matter.</summary>
-        Window,
+        OutsideWindow,
         /// <summary>The clock is where the flight matters and its payload is not attached.</summary>
         Pending,
         /// <summary>The flight has no trustworthy place at this moment.</summary>
@@ -137,9 +137,9 @@ namespace Parsek
             if (!isShown(flight.Header.PlayerId))
                 return RivalLaneVerdict.Hidden;
             if (ut < flight.StartUT - leadSeconds)
-                return RivalLaneVerdict.Window;
+                return RivalLaneVerdict.OutsideWindow;
             if (!flight.HasPayload)
-                return ut > flight.EndUT ? RivalLaneVerdict.Window
+                return ut > flight.EndUT ? RivalLaneVerdict.OutsideWindow
                     : flight.IsLeftoverAt(ut) && (isNear == null || !isNear(flight)) ? RivalLaneVerdict.Far
                     : RivalLaneVerdict.Pending;
             // An opened flight past its end stays with the engine: a skip there destroys the ghost
@@ -155,7 +155,7 @@ namespace Parsek
                 case RivalLaneVerdict.Play: return "play";
                 case RivalLaneVerdict.Unplayable: return "unplayable";
                 case RivalLaneVerdict.Hidden: return "hidden";
-                case RivalLaneVerdict.Window: return "window";
+                case RivalLaneVerdict.OutsideWindow: return "window";
                 case RivalLaneVerdict.Pending: return "pending";
                 case RivalLaneVerdict.NotDrawn: return "not-drawn";
                 case RivalLaneVerdict.Far: return "far";

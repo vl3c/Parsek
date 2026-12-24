@@ -1343,8 +1343,8 @@ class CommittedFillTests(unittest.TestCase):
 
 
 class SituationKeyTests(unittest.TestCase):
-    """`situation = "LANDED"`: ends a rollout's PRELAUNCH so `DriveVessel` (which
-    drives only a LANDED or SPLASHED vessel) can drive it. Run on the committed
+    """`situation = "LANDED"`: ends a rollout's PRELAUNCH, so the rover counts as
+    landed from the start. Run on the committed
     `pad-runway-pair` bytes TSS-1 stages, where `rover fuel 0` is PRELAUNCH on
     the runway with `landed = True`."""
 
@@ -1482,6 +1482,10 @@ class CommittedSpecUsageTests(unittest.TestCase):
         # IR-5 lowers the Mun station's two LF/Ox tanks with `partResources`.
         "interbody-route-recorded": (
             4277041026,   # `Depot`, the Mun station
+        ),
+        # DSL-1 fills the ship's tank so it can land after its docked delivery.
+        "duna-depot-undocked": (
+            1567898946,   # the undocked ship, the active vessel
         ),
         # LSD-19 empties the Depot far enough for the route's whole cargo.
         "depot-route-recorded": (

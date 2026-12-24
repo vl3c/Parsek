@@ -4163,6 +4163,26 @@ A session never commits an output (the source is only on the operator's PC).
 Committing one means adding its name to `test_saveparse`'s pinned fixture set and
 an entry to `fixtures/saves/README.md` in the same commit.
 
+### Flights nobody recorded (`injectedRecordings = "forged-NAME"`)
+
+A preset of this family writes a computed flight into the host save, so a shape no save holds can be looped, run as a
+route and looked at. `forged-NAME` is the flight NAME of `Source/Parsek.Tests/LoopRules/ForgedFlights.cs` (stock
+bodies); `forged-opm-NAME` one of `OuterPlanetsFlights.cs`, for `instanceProfile = "modded-planets"` only. A new entry
+in either list is a preset by its name alone: no table here, in `hlib` or in `inject-recordings.ps1` names flights.
+
+- What the save gets: the tree, its sidecars and its mission entry (loop off), written by the product; the clock 100 s
+  past the flight's end; and each station the flight docks at as a live vessel, `Forged Station A` (pid 2710512000) and
+  `B` (2710513000), with a tank of 660 of 720 LiquidFuel, on the recorded orbit. The host's own vessels stay. A station
+  at a body of the planet pack is refused (`ForgedSave`).
+- Ids are made from the flight's own definition, so a spec names its tree outright: `tree = "<id>"`. `ForgedSaveTests`
+  prints the right one when a changed definition moves it, and reads every injected save back.
+- The tree reads sealed: `RouteCommand action=create` needs no `SealSlot`.
+- Host: a sandbox save with a craft on the pad and no recordings (`pad-runway-pair`; `gloops-airshow` on
+  `modded-planets`). The committed lanes are FFL-1 to FFL-8, and their steps are flown headless by `ReplayLaneSpecTests`
+  (loops) and `RouteTimelineLaneTests` (routes): add a new one to the list there.
+- A flight round the Outer Planets is computed from `OuterPlanetsTable`. FFL-4 holds that table to the running game;
+  a lane that flies to a body FFL-4 does not read adds the body's line (a test says which are missing).
+
 ### Per-spec live endpoint state (`[[fixture.liveState]]`)
 
 One fixture, many endpoint states. A SUPPLY ROUTE replays a recorded run against
@@ -4223,8 +4243,8 @@ inventory = "clear"                  # and empty both containers
   the free slots (RVR-22). See the section below; it is a separate key, composable
   with `inventory`.
 * `situation = "LANDED"` - rewrite a PRELAUNCH vessel's own `sit` to LANDED and
-  nothing else, so `DriveVessel` (which drives only a LANDED or SPLASHED vessel) can
-  drive a rover a rollout left PRELAUNCH. "LANDED" is the only value and PRELAUNCH
+  nothing else, so a rover a rollout left PRELAUNCH counts as landed from the start
+  (`DriveVessel` drives a PRELAUNCH one too since 2026-12-24). "LANDED" is the only value and PRELAUNCH
   with `landed = True` the only accepted source; anything else is refused at staging.
   The note gains `situation=PRELAUNCH->LANDED`. Exclusive with `remove = true`. TSS-1
   uses it on `pad-runway-pair`'s runway rover.

@@ -987,6 +987,8 @@ namespace Parsek.Tests.Logistics
                 case nameof(Route.CursorSeedPending):
                 case nameof(Route.BackingCadenceSeconds):
                 case nameof(Route.BackingPhaseAnchorUT):
+                case nameof(Route.BackingLaunches):
+                case nameof(Route.TrueWindowsFromUT):
                 case nameof(Route.HasBackingClock):
                 case nameof(Route.LadderBaseCycle):
                 case nameof(Route.LadderBaseUT):
@@ -1003,6 +1005,8 @@ namespace Parsek.Tests.Logistics
                 case nameof(Route.LadderNextWaits):
                 case nameof(Route.LadderNextCircling):
                 case nameof(Route.HasLadderBase):
+                case nameof(Route.CountsLaunchChain):
+                case nameof(Route.ForgotLaunchChain):
                 case nameof(Route.HasLadderNext):
                 case nameof(Route.IsLoopRoute):
                     return RouteTrimFieldClass.Definition;

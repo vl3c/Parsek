@@ -44,6 +44,8 @@ namespace Parsek
 
             private readonly Func<long, double> launchTurnDegreesForWindow;
 
+            private readonly Func<long, double> arrivesLaterSecondsForWindow;
+
             private readonly HashSet<string> turnedRiderIds;
 
             internal ArrivalTurnSource(
@@ -54,8 +56,10 @@ namespace Parsek
                 string targetBody = null,
                 IReadOnlyList<string> turnedRiderIds = null,
                 Func<long, double> launchTurnDegreesForWindow = null,
-                bool unturnedLaunchIsAligned = false)
+                bool unturnedLaunchIsAligned = false,
+                Func<long, double> arrivesLaterSecondsForWindow = null)
             {
+                this.arrivesLaterSecondsForWindow = arrivesLaterSecondsForWindow;
                 this.launchTurnDegreesForWindow = launchTurnDegreesForWindow;
                 UnturnedLaunchIsAligned = unturnedLaunchIsAligned;
                 MemberId = memberId;
@@ -121,6 +125,11 @@ namespace Parsek
             /// planet's own spin. 0 on the same terms as <see cref="TurnDegrees"/>.
             /// </summary>
             internal double LaunchTurnDegrees(long window) => Answer(launchTurnDegreesForWindow, window);
+
+            /// <summary>How much later than the loop clock's own arrival window <paramref name="window"/>'s
+            /// path round the Sun reaches the target, so that the ship flies through the arrival hold instead
+            /// of standing at the edge: that hold's length, or 0 where the ship waits.</summary>
+            internal double ArrivesLaterSeconds(long window) => Answer(arrivesLaterSecondsForWindow, window);
 
             private static double Answer(Func<long, double> degreesForWindow, long window)
             {
@@ -197,19 +206,6 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The extra arrival wait for a turn of <paramref name="turnDegrees"/>:
-        /// <c>psi / 360 * T_rot</c> seconds (signed). 0 for a zero turn or a degenerate period. Pure.
-        /// </summary>
-        internal static double ComputeArrivalTurnHoldSeconds(double turnDegrees, double rotationPeriod)
-        {
-            if (turnDegrees == 0.0 || double.IsNaN(turnDegrees) || double.IsInfinity(turnDegrees))
-                return 0.0;
-            if (double.IsNaN(rotationPeriod) || double.IsInfinity(rotationPeriod) || rotationPeriod <= 0.0)
-                return 0.0;
-            return turnDegrees / 360.0 * rotationPeriod;
-        }
-
-        /// <summary>
         /// The per-window arrival hold with the window's arrival turn:
         /// <c>W'_N = (W_N + S_N) mod T_rot</c>, <c>S_N = psi_N / 360 * T_rot</c>, in [0, T_rot).
         /// Returns <paramref name="perLoopHold"/> bit-equal when there is no source, the source
@@ -219,13 +215,9 @@ namespace Parsek
         internal static double ApplyArrivalTurnToHold(
             double perLoopHold, ArrivalTurnSource source, long window, double rotationPeriod)
         {
-            if (source == null)
-                return perLoopHold;
-            double s = ComputeArrivalTurnHoldSeconds(source.TurnDegrees(window), rotationPeriod);
-            if (s == 0.0)
-                return perLoopHold;
-            double inner = (perLoopHold + s) % rotationPeriod;
-            return (inner + rotationPeriod) % rotationPeriod;
+            return source == null
+                ? perLoopHold
+                : Parsek.Reaim.LandingTurnHold.TurnedHoldSeconds(perLoopHold, source.TurnDegrees(window), rotationPeriod);
         }
     }
 }

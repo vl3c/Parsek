@@ -1,5 +1,11 @@
 schema = 1
 id = "GS-13-mun-v3-chain-loop-replay"
+# 2026-12-24 RE-TIMED FOR THE MOON TURN, RE-FLIGHT OWED
+# (`docs/dev/plans/plan-route-catch-up-hop.md` section 10): a loop between Kerbin and the
+# Mun now has one launch every 25503.765 s, when the pad stands under the Mun again, and
+# the whole flight is drawn turned about Kerbin's axis. The relaunch pinned below moves
+# from 280178.5 to 25539.7 and the cadence from 280142.5 to 25503.76; each warp keeps its
+# old number of seconds after the launch and is written `${slp.relaunchUt+N}`.
 # =====================================================================================
 # GS-13: A GHOST REPLAYS STRAIGHT THROUGH THE FOUR SPLIT-RULE-VERSION-3 CUTS.
 #
@@ -35,19 +41,14 @@ id = "GS-13-mun-v3-chain-loop-replay"
 # the recorded clock shifted by a constant: loopUT == recorded UT, which is what lets the
 # hand-off lines below pin the cut UTs themselves.
 #
-# THE RELAUNCH UT IS PREDICTED, NOT MEASURED (never flown). V6M's archived log
-# (2026-11-16_2323) reads `ExtractConstraints ... ut0=34.42 ... Rotation(Kerbin)
-# P=21549.425 off=0; Orbital(Mun) same-parent P=138984.377` and `PhaseLock APPLIED ...
-# firstLaunch=280176.947 minInterval=280142.527`: the first window is exactly 13 Kerbin
-# sidereal days after the span start (13 x 21549.4252 = 280142.527), the first k whose Mun
-# phase residual is inside tolerance, and both conditions depend only on (L - ut0). This
-# fixture's ut0 is 35.980 and its load UT 21652.8 is again below the window, so
-#   L1 = 35.980 + 280142.527 = 280178.507, and a cut at recorded UT c plays at c + 280142.527:
-#   cut 1 280355.607   cut 2 280443.301   cut 3 282015.321   cut 4 301735.648
-# The prediction is pinned (`relaunchUt=28017[0-9]\.`, `cadence=280142\.5`,
-# `spanDur=21616\.8`), so a wrong one reds on those lines first, and a relaunch past
-# 280340 refuses the first WarpToUT as `backward-warp` (forbidden below). The first
-# flight re-pins the UTs off `startloopplayback initiated: ... relaunchUt=`.
+# THE RELAUNCH UT IS PREDICTED (2026-12-24, the real `MissionLoopUnitBuilder` over this
+# fixture's tree). The moon turn puts one launch every 25503.765 s from the span start
+# (ut0 35.980): the pad under the Mun again, 66.06 deg of Kerbin's turn later. The load UT
+# 21652.8 is below the first of them, so
+#   L1 = 35.980 + 25503.765 = 25539.745, and a cut at recorded UT c plays at c + 25503.765:
+#   cut 1 25716.845   cut 2 25804.539   cut 3 27376.559   cut 4 47096.886
+# The prediction is pinned (`relaunchUt=2553[0-9]\.`, `cadence=25503\.7`,
+# `spanDur=21616\.8`), so a wrong one reds on those lines first.
 #
 # THE STEPS. Kill the resumed in-flight copy (the save holds an `isActive = True` copy of
 # the same tree; V31M / FAR-6's StopRecording + DiscardTree), tracers on, map open (the
@@ -57,8 +58,8 @@ id = "GS-13-mun-v3-chain-loop-replay"
 # frames. Between cut 3 and cut 4 the ladder warps the whole Kerbin->Mun transfer and the
 # Mun SOI entry with the map open (the active vessel parks at ~139 km over the Mun, so
 # stock allows 10000x). Live UT targets:
-#   L1 280178.5 -> 280340 -> 280366 (1x, cut 1) -> 280428 -> 280454 (1x, cut 2)
-#   -> 282000 -> 282026 (1x, cut 3) -> 301720 -> 301746 (1x, cut 4) -> map closed -> quit.
+#   L1 25539.7 -> 25701 -> 25727 (1x, cut 1) -> 25789 -> 25815 (1x, cut 2)
+#   -> 27361 -> 27387 (1x, cut 3) -> 47081 -> 47107 (1x, cut 4) -> map closed -> quit.
 #
 # THE CONTINUITY CONTRACT, one positive line per cut. GhostPlaybackEngine.LoopUnits.cs
 # (LogUnitTransitionIfChanged, the VerboseRateLimited at line 1373) logs
@@ -82,13 +83,13 @@ id = "GS-13-mun-v3-chain-loop-replay"
 # outside-SOI counts. The seam lens judges this faithful replay against the Mun's
 # PhaseLock residual, not the re-aim default: a phase-locked same-parent moon cadence
 # leaves the Mun a bounded phase residual by design (MissionPeriodicity.ToleranceSecondsFor:
-# SOI / Mun speed, about 4478 s; docs/dev/done/plans/zero-drift-reschedule.md). At this
-# cadence (loopShift 280142.5 s = two Mun periods + 2173.8 s, 5.63 deg, about 1179 km)
-# the Kerbin->Mun seam reads ratio 1.0526 (both pre-fix flights, 2026-11-22_0456 and
+# SOI / Mun speed, about 4478 s; docs/dev/done/plans/zero-drift-reschedule.md). At the
+# cadence before 2026-12-24 (loopShift 280142.5 s = two Mun periods + 2173.8 s, 5.63 deg,
+# about 1179 km) the Kerbin->Mun seam reads ratio 1.0526 (both pre-fix flights, 2026-11-22_0456 and
 # _0509, read it to four decimals), which raised against 1.005. With the faithful-seed
-# tolerance 1.005 + residual x speed / SOI (about 1.4904) the same reading passes. NOT
-# REQUIRED SINCE 2026-12-23 (todo SEAM-ENDPOINT-LENS-READS-A-LEG-LEFT-BY-A-BURN): that
-# reading was taken at recorded UT 1988 to 4900, two corrections before the Mun. On the
+# tolerance 1.005 + residual x speed / SOI (about 1.4904) the same reading passed; with the
+# moon turn the path is turned onto the Mun and the residual is 0. NOT REQUIRED SINCE
+# 2026-12-23 (todo SEAM-ENDPOINT-LENS-READS-A-LEG-LEFT-BY-A-BURN): that reading was taken at recorded UT 1988 to 4900, two corrections before the Mun. On the
 # last leg (7974.6 to 16427.3) the icon is placed on the recorded path, so this lane never
 # measures the leg that enters the Mun. Todo SEAM-ENDPOINT-LENS-FORBID-ON-PHASE-LOCKED-MOON-LOOPS.
 #
@@ -118,7 +119,7 @@ id = "GS-13-mun-v3-chain-loop-replay"
 tier = "nightly"
 instanceProfile = "stock-minimal"
 tags = ["GS13", "loop-playback", "chain-handoff", "split-rule-v3", "map-render", "mun", "phase-lock", "recorded-fixture", "pending-flight"]
-description = "AUTHORED 2026-11-21; LIVE-PROVEN 2026-11-22 (run 2026-11-22_0509). The live check of ghost replay across split rule version 3's cuts: on mun-orbit-recorded-v3 (B11's 2026-11-21 product, a Kerbal X chain cut at 213.08 / 300.77 / 1872.79 / 21593.12 recorded UT into ascent, circularization, orbit, transfer and Mun orbit pieces) the mission loop replays cycle 0 from its predicted relaunch 280178.5, and each cut is crossed at 1x. Each cut must print the engine's chain-loop unit hand-off `camera-live member #A->#B at loopUT=<cut>`, which only prints when both pieces are live (no gap frame), with the map tracer on and icon-jump / line-blink forbidden (the seam-endpoint summary forbids outside-SOI readings, and the Kerbin->Mun seam must read through the faithful-seed PhaseLock allowance)."
+description = "AUTHORED 2026-11-21; LIVE-PROVEN 2026-11-22 (run 2026-11-22_0509). The live check of ghost replay across split rule version 3's cuts: on mun-orbit-recorded-v3 (B11's 2026-11-21 product, a Kerbal X chain cut at 213.08 / 300.77 / 1872.79 / 21593.12 recorded UT into ascent, circularization, orbit, transfer and Mun orbit pieces) the mission loop replays cycle 0 from its predicted relaunch 25539.7, and each cut is crossed at 1x. Each cut must print the engine's chain-loop unit hand-off `camera-live member #A->#B at loopUT=<cut>`, which only prints when both pieces are live (no gap frame), with the map tracer on and icon-jump / line-blink forbidden (the seam-endpoint summary forbids outside-SOI readings, and the Kerbin->Mun seam must read through the faithful-seed PhaseLock allowance)."
 
 [fixture]
 saveTemplate       = "fixtures/saves/mun-orbit-recorded-v3"
@@ -137,20 +138,20 @@ steps = [
   { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },       expect = "OK" },
   { cmd = "EnterMapView",                                                             expect = "OK", budget = 60 },
   { cmd = "MissionConfig",     args = { tree = "5a01c21e67be41d58226c5076109f66c", loop = "true" }, expect = "OK" },
-  { cmd = "StartLoopPlayback", args = { tree = "5a01c21e67be41d58226c5076109f66c" }, expect = "OK", budget = 300 },
-  # cut 1 (recorded 213.080, ascent -> circularization) plays at 280355.607
-  { cmd = "WarpToUT", args = { ut = "280340" },                                       expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "280366", maxRate = "1" },                        expect = "OK", budget = 120 },
-  # cut 2 (recorded 300.774, circularization -> orbit) plays at 280443.301
-  { cmd = "WarpToUT", args = { ut = "280428" },                                       expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "280454", maxRate = "1" },                        expect = "OK", budget = 120 },
-  # cut 3 (recorded 1872.794, orbit -> transfer) plays at 282015.321
-  { cmd = "WarpToUT", args = { ut = "282000" },                                       expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "282026", maxRate = "1" },                        expect = "OK", budget = 120 },
-  # cut 4 (recorded 21593.121, transfer -> Mun orbit) plays at 301735.648; the warp to it
+  { cmd = "StartLoopPlayback", args = { tree = "5a01c21e67be41d58226c5076109f66c" }, label = "slp", expect = "OK", budget = 300 },
+  # cut 1 (recorded 213.080, ascent -> circularization) plays at launch + 177.1
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+161.5}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+187.5}", maxRate = "1" }, expect = "OK", budget = 120 },
+  # cut 2 (recorded 300.774, circularization -> orbit) plays at launch + 264.8
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+249.5}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+275.5}", maxRate = "1" }, expect = "OK", budget = 120 },
+  # cut 3 (recorded 1872.794, orbit -> transfer) plays at launch + 1836.8
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+1821.5}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+1847.5}", maxRate = "1" }, expect = "OK", budget = 120 },
+  # cut 4 (recorded 21593.121, transfer -> Mun orbit) plays at launch + 21557.1; the warp to it
   # carries the whole Kerbin->Mun coast and the Mun SOI entry with the map open
-  { cmd = "WarpToUT", args = { ut = "301720" },                                       expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "301746", maxRate = "1" },                        expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+21541.5}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+21567.5}", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "ExitMapView",                                                              expect = "OK", budget = 60 },
   { cmd = "FlushAndQuit",                                                             expect = "OK" },
 ]
@@ -173,9 +174,9 @@ required  = [
   "entermapview ok mapOpen=true",
   "SetLoopEnabled: loop ON for 'Kerbal X' \\(tree=5a01c21e67be41d58226c5076109f66c\\)",
   "missionconfig applied: mission='Kerbal X' tree=5a01c21e67be41d58226c5076109f66c loop=True [^\\r\\n]*unitBuilt=True ",
-  "MissionLoopUnit: mission='Kerbal X' tree=5a01c21e67be41d58226c5076109f66c members=5 [^\\r\\n]*spanDur=21616\\.8[0-9]* unit=Sec cadence=280142\\.5[0-9]* [^\\r\\n]*overlaps=no ",
-  "PhaseLock APPLIED: mission='Kerbal X' tree=5a01c21e67be41d58226c5076109f66c [^\\r\\n]*zeroDrift=yes firstLaunch=28017[0-9]\\.[0-9]+ [^\\r\\n]*scheduleWithinTol=yes",
-  "startloopplayback initiated: mission='Kerbal X' tree=5a01c21e67be41d58226c5076109f66c relaunchUt=28017[0-9]\\.",
+  "MissionLoopUnit: mission='Kerbal X' tree=5a01c21e67be41d58226c5076109f66c members=5 [^\\r\\n]*spanDur=21616\\.8[0-9]* unit=Sec cadence=25503\\.7[0-9]* [^\\r\\n]*overlaps=no ",
+  "PhaseLock APPLIED: mission='Kerbal X' tree=5a01c21e67be41d58226c5076109f66c [^\\r\\n]*zeroDrift=yes firstLaunch=2553[0-9]\\.[0-9]+ [^\\r\\n]*scheduleWithinTol=yes",
+  "startloopplayback initiated: mission='Kerbal X' tree=5a01c21e67be41d58226c5076109f66c relaunchUt=2553[0-9]\\.",
   "startloopplayback complete: mission='Kerbal X' tree=5a01c21e67be41d58226c5076109f66c ",
   "factory chain rec=[\\w-]+ idx=\\d+ inst=\\d+ phases=\\d+ reaimed=False",
   "Chain-loop unit owner=[0-9]+ first evaluation: camera-live member #[0-9]+ at loopUT=",

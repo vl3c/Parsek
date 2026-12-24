@@ -21,7 +21,7 @@ namespace Parsek.Tests
     /// ghost, the map icon and the lines read them.
     /// </summary>
     [Collection("Sequential")]
-    public class ReaimResolverStockOrbitTests : IDisposable
+    public partial class ReaimResolverStockOrbitTests : IDisposable
     {
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
         private readonly ITestOutputHelper output;
@@ -97,9 +97,12 @@ namespace Parsek.Tests
         }
 
         private Subject Load(string fixture, IBodyInfo bodies = null)
+            => Load(OrbitArrivalTurnFixtureTests.BuildUnit(fixture,
+                committed => CommittedListOptimizer.PopulateLoopSyncParentIndices(committed), bodies, optimized: true));
+
+        private Subject Load(OrbitArrivalTurnFixtureTests.LoadedUnit unit)
         {
-            var s = new Subject { Unit = OrbitArrivalTurnFixtureTests.BuildUnit(fixture,
-                committed => CommittedListOptimizer.PopulateLoopSyncParentIndices(committed), bodies, optimized: true) };
+            var s = new Subject { Unit = unit };
             s.Launch = StockBody(s.Plan.LaunchBody);
             s.Target = StockBody(s.Plan.TargetBody);
             s.Member = s.Unit.Committed[s.Unit.TransferMemberIndex];
@@ -160,7 +163,7 @@ namespace Parsek.Tests
         [Theory]
         [InlineData("duna-direct-recorded", 0, 0, 21)]
         [InlineData("eve-orbit-recorded", 17, 20, 19)]
-        [InlineData("eve3-landing-stock", 0, 20, 20)]
+        [InlineData("eve3-landing-stock", 0, 21, 20)]
         [InlineData("moho-orbit-recorded", 8, 20, 20)]
         [InlineData("eeloo-orbit-recorded", 0, 15, 11)]
         [InlineData("jool-orbit-recorded", 7, 19, 21)]
@@ -221,10 +224,11 @@ namespace Parsek.Tests
                     AssertReadersSeeBothArcs(s, segs, sunIndex, fold);
                 }
 
-                // The leg ends where the turned recorded arrival starts.
+                // The leg ends where the turned recorded arrival starts, a landing's as its place comes round.
+                double later = lines.Any(l => l.Contains(" later=")) ? double.Parse(Token(lines, "landing place:", "later"), IC) : 0.0;
                 OrbitSegment arrival = segs.First(x => x.bodyName == p.TargetBody && x.startUT >= p.RecordedArrivalUT - 1.0);
-                Vector3d end = Read(last, sun, p.RecordedArrivalUT, out _);
-                Vector3d start = s.Target.orbit.getRelativePositionAtUT(arrivalUT).xzy
+                Vector3d end = Read(last, sun, p.RecordedArrivalUT + later, out _);
+                Vector3d start = s.Target.orbit.getRelativePositionAtUT(arrivalUT + later).xzy
                     + Read(arrival, s.Target, p.RecordedArrivalUT, out _);
                 worstEnd = Math.Max(worstEnd, (end - start).magnitude);
             }

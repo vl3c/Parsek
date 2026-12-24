@@ -1304,15 +1304,15 @@ namespace Parsek
                     // the reference conic match where the icon physically is, by construction, while still
                     // flagging a REAL off-orbit (icon NOT at its driven phase). A stale / absent record (a
                     // frame the icon-drive did not run, e.g. stock re-took the drive at a stale-segment
-                    // transition) falls back to the legacy derivation: the director epoch-bake resolves
-                    // the icon at the live clock (shift 0), the legacy raw-epoch path at effUT = currentUT
-                    // - shift. recorded-phase correctness is proven by the in-game epoch-bake test.
+                    // transition) falls back to the clock the orbit is on: live (shift 0) with the loop
+                    // shift in its epoch, effUT = currentUT - shift with the recorded epoch.
                     bool hasDrivenUT = GhostMapPresence.TryGetFreshIconDrivePropagateUT(
                         pid, Time.frameCount,
                         Parsek.MapRender.ShadowRenderDriver.SeedFreshnessFrames, out double drivenUT);
                     double offEffUT = MapRenderTrace.ResolveIconReferenceUT(
                         hasDrivenUT, drivenUT, currentUT,
-                        Parsek.MapRender.ShadowRenderDriver.IsDirectorDriveActive(pid, Time.frameCount),
+                        Parsek.MapRender.ShadowRenderDriver.IsDirectorDriveActive(pid, Time.frameCount)
+                            || GhostMapPresence.IsOrbitOnLiveClock(pid, offOrbit.epoch),
                         GhostMapPresence.GetGhostOrbitEpochShift(pid));
                     double offShift = currentUT - offEffUT;
                     Vector3d orbitRelEff = OrbitRelativePositionYup(offOrbit, offEffUT);
@@ -2127,16 +2127,16 @@ namespace Parsek
 
             // CREATION / REBIND TRANSIENT GATE: only measure when the live orbit ACTUALLY carries the
             // director epoch-bake convention (epoch == seg.epoch + loopShift) the currentUT sampling below
-            // assumes. A fresh seed does NOT guarantee the orbit was driven from it yet: on the ghost's
-            // CREATION frame (and an ApplyOrbitToVessel rebind window) the orbit still carries the RAW
+            // assumes. A fresh seed does NOT guarantee the orbit was driven from it yet: in an
+            // ApplyOrbitToVessel rebind window the orbit still carries the RAW
             // seg.epoch until the next icon-drive FixedUpdate bakes it, so sampling it at currentUT against
             // the +loopShift-baked reference reads a phase offset of n*loopShift - a huge FALSE drift on
             // identical elements (the live 777km/2709km creation-frame emits; a loop member's shift can be
             // years). Direct STATE inspection (the orbit's own epoch) is warp-immune, unlike a drive-truth
             // frame-freshness window. Raw-epoch frames skip quietly (known 1-frame transient, measured next
             // frame once baked); an epoch matching NEITHER convention is logged distinctly (unexplained -
-            // worth eyes, but not a geometry measurement). Production-only: the in-game synth fixtures drive
-            // RAW-epoch ghosts directly and pass their own icon clock, so they bypass this gate by design.
+            // worth eyes, but not a geometry measurement). Production-only: the in-game synth fixtures call
+            // the core directly and pass their own icon clock, so they bypass this gate by design.
             if (!IsSynthEpochConventionBaked(
                     renderedOrbit.epoch, intendedSeg.epoch, loopShift, out bool isRawConvention))
             {
@@ -2281,10 +2281,10 @@ namespace Parsek
             // actually sits on). In PRODUCTION the synth lens runs only under the director epoch-bake path (it
             // requires TryGetFreshStockConicSeed, which implies IsDirectorDriveActive: the conic is propagated at
             // the live clock), so the caller passes effUT == currentUT and both arcs cover the same span - a
-            // faithful draw reads ~0. The in-game synth fixture instead drives a RAW-epoch ghost directly
-            // (bypassing the production epoch-bake gate), so it passes effUT == currentUT - loopShift to land the
-            // rendered raw orbit on the same recorded phase as the +loopShift-baked reference. A wrong loopShift
-            // moves only the reference, so the phase-match stays load-bearing in both cases.
+            // faithful draw reads ~0. A caller holding an orbit on the RAW recorded epoch passes
+            // effUT == currentUT - loopShift, which lands it on the same recorded phase as the
+            // +loopShift-baked reference. A wrong loopShift moves only the reference, so the phase-match stays
+            // load-bearing in both cases.
             double[] referenceUTs = Parsek.MapRender.RenderGeometrySampler.BuildSampleUTs(
                 currentUT, halfSpan, ParityOrbitSampleCount);
             double[] renderedUTs = Parsek.MapRender.RenderGeometrySampler.BuildSampleUTs(
@@ -2541,6 +2541,9 @@ namespace Parsek
             // to the live mapping instead of skipping.
             double seamUT = ResolveSeamUTOnRenderedClock(
                 renderedOrbit.epoch, covering.epoch, shift, recordedSeamUT, out string clockConvention);
+            // A re-aimed leg that is solved to arrive later is flown on, on the same clock, for that long.
+            if (loopUnit.HasValue)
+                seamUT += GhostPlaybackLogic.ArrivesLaterSecondsAt(loopUnit.Value, currentUT, recordedSeamUT);
 
             string seedKind = ResolveSeamSeedKind(
                 intendedSeed, covering, legs, seedMayBeReaimed);

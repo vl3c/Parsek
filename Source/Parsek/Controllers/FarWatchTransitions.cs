@@ -432,6 +432,9 @@ namespace Parsek
                     FormatGhostDeviation(ghostDeviationMeters, ghostDevSamples), ghostDevSamples, ghostDevSkips);
         }
 
+        /// <summary>Marks the one tick summary printed at the start of the hand-back, outside the rate limit.</summary>
+        internal const string TickSummaryAtWatchEnd = " at=watch-end";
+
         /// <summary>The ship's recording at a hand-over (7.4), report-only.</summary>
         internal static string FormatShipRecordingLine(string moment, string recordingId, string tracked, uint shipPid)
         {

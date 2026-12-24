@@ -2620,6 +2620,7 @@ namespace Parsek
             // a stale Active status.
             ctx.Phase = "routes";
             RouteStore.LoadRoutesFrom(node);
+            RouteLoadReconcile.CountTodaysTimingFrom(RouteStore.CommittedRoutes, coldLoadedSaveUT);
             RouteLoadReconcile.ReconcileColdLoadAfterDiscard(node, coldLoadedSaveUT);
             RouteStore.RevalidateSources("OnLoad");
             // The last save-scoped store has loaded: a throw from here on no longer holds the

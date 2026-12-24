@@ -59,6 +59,14 @@ namespace Parsek.Reaim
             h = Mix(h, plan.DepartureTurnLaunchOffsetSeconds);
             h = Mix(h, plan.DepartureTurnHoldUT);
 
+            // Only a landing whose windows may turn their way in carries these.
+            if (plan.LandingHold.Usable)
+            {
+                h = Mix(h, plan.LandingHold.FirstHoldSeconds);
+                h = Mix(h, plan.LandingHold.CadenceSeconds);
+                h = Mix(h, plan.LandingHold.TargetDaySeconds);
+            }
+
             // Only a flight aimed from a burn round the Sun carries these, so every other digest is unchanged.
             if (plan.KeptLeg != null)
             {
@@ -71,6 +79,10 @@ namespace Parsek.Reaim
             }
             else if (plan.DepartureTurnInPlace)
                 h = Mix(h, plan.DepartureTurnInPlace);
+
+            // Only a flight that ends at a moon of its target carries it, so every other digest is unchanged.
+            if (plan.ArrivalMoon != null)
+                h = Mix(h, plan.ArrivalMoon);
 
             h = Mix(h, schedule.Valid);
             h = Mix(h, schedule.Reason);
@@ -116,6 +128,8 @@ namespace Parsek.Reaim
                     h = Mix(h, pad.ParkEndUT);
                     h = Mix(h, pad.MoonExitUT);
                     h = Mix(h, pad.MaxExitMissSeconds);
+                    if (pad.NoParkingReason != null)
+                        h = Mix(h, pad.NoParkingReason);
                 }
             }
             return h;

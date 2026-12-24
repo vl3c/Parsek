@@ -47,7 +47,7 @@ namespace Parsek.Tests
         private static WaitMeeting Meet(int after, double period, double tolerance, double bias = 0.0, WaitRole role = WaitRole.Next,
             WaitObject kind = WaitObject.Station) => new WaitMeeting
         {
-            Kind = kind, Role = role, PeriodSeconds = period, BiasSeconds = bias, ToleranceSeconds = tolerance, Strict = true, AfterPlace = after,
+            Kind = kind, Role = role, PeriodSeconds = period, BiasSeconds = bias, ToleranceSeconds = tolerance, LateLimitSeconds = tolerance, Strict = true, AfterPlace = after,
         };
 
         private static WaitPlanInput Plan(double ut0, WaitPlace[] places, WaitMeeting[] meetings, double cap = 43200.0, bool fallback = false)

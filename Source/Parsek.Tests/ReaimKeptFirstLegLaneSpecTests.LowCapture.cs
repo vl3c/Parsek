@@ -29,11 +29,17 @@ namespace Parsek.Tests
             var mission = new Mission("m-low", tree.Id, LowCaptureOrbitFixture.VesselName)
             {
                 LoopPlayback = true, LoopTimeUnit = LoopTimeUnit.Auto, LoopIntervalSeconds = 0.0,
-                LoopAnchorUT = switchOnUT, LoopTrueWindowsFromUT = olderClock ? double.NaN : switchOnUT,
+                LoopAnchorUT = switchOnUT, LoopTrueWindowsFromUT = switchOnUT,
             };
-            Assert.True(MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(mission, new List<RecordingTree> { tree },
-                new List<Recording> { rec }, 30.0, new OrbitArrivalTurnFixtureTests.RotatingStockBodies(gameYears: true),
-                TransitedBodyRotationMode.Loose, false, out GhostPlaybackLogic.LoopUnit unit));
+            var trees = new List<RecordingTree> { tree };
+            var committed = new List<Recording> { rec };
+            var bodies = new OrbitArrivalTurnFixtureTests.RotatingStockBodies(gameYears: true);
+            GhostPlaybackLogic.LoopUnit unit;
+            Assert.True(olderClock
+                ? MissionLoopUnitBuilder.TryBuildEarlierLoopUnitForTesting(
+                    mission, trees, committed, 30.0, bodies, TransitedBodyRotationMode.Loose, false, out unit)
+                : MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(
+                    mission, trees, committed, 30.0, bodies, TransitedBodyRotationMode.Loose, false, out unit));
             Assert.True(unit.IsReaim);
             return unit;
         }
@@ -52,7 +58,7 @@ namespace Parsek.Tests
             Assert.All(samples, p => Assert.True(double.IsNaN(p.recordedGroundClearance), $"sample at {p.ut.ToString("R", IC)}"));
         }
 
-        // A loop from before the true windows, or a supply route, keeps its early launches, so it waits beside Kerbin:
+        // A run started on the older clock keeps its early launch, so it waits beside Kerbin:
         // on Kerbin's leg, before the exit. A wait at the exit itself is drawn on the Sun leg, far off the ship's path.
         [Fact]
         public void LowCapture_OnTheOlderClock_WaitsOnKerbinsLeg_BeforeTheExit()
@@ -62,14 +68,14 @@ namespace Parsek.Tests
             {
                 GhostPlaybackLogic.LoopUnit unit = LowCaptureUnit(chain, chain.EndUT + 2000.0, out _, olderClock: true);
                 double exitUT = unit.ReaimPlan.Value.RecordedSoiExitUT;
-                Assert.True(unit.ReaimPlan.Value.DepartureTurnInPlace);
+                Assert.False(unit.ReaimPlan.Value.DepartureTurnEligible);
                 Assert.True(unit.LaunchHoldEngaged);
                 Assert.Equal(exitUT - OrbitDepartureTurn.LaunchHoldLeadSeconds, unit.RecordedSoiExitUT, 6);
             }
         }
 
         // Beside Kerbin and round the Sun on either side of Kerbin's edge (the flight starts in orbit, so it turns
-        // where it stands), beside Dres before and after the wait at its edge, then beside the ship through the low capture burn and
+        // where it stands), on both sides of Dres's edge, then beside the ship through the low capture burn and
         // through the burn that raises its low point 6.5 turns later; and the edge again on the next launch.
         [Fact]
         public void LCO1_StopsAtDresEdge_AndFliesBesideBothBurns()
@@ -99,8 +105,8 @@ namespace Parsek.Tests
                 {
                     Stop(w, exit, -60.0, -48.0, "Kerbin");
                     Stop(w, exit, 60.0, 72.0, "Sun");
-                    Stop(w, edge - 1.0, -59.0, -47.0, "Sun");
-                    Stop(w, edge - 1.0, 181.0, 193.0, "Dres");
+                    Stop(w, edge, -60.0, -48.0, "Sun");
+                    Stop(w, edge, 180.0, 192.0, "Dres");
                     if (w != 0) continue;
                     foreach (double burn in burns)
                         Stop(w, burn, -100.0, 40.0, null);
@@ -113,7 +119,7 @@ namespace Parsek.Tests
                 Assert.Contains("{ cmd = \"TimeJump\", args = { ut = \"" + jumpPast.ToString("F0", IC) + "\" }", spec);
                 Assert.Contains("injectedRecordings = \"low-capture-orbit\"", spec);
                 Assert.Equal(2, Regex.Matches(spec, Regex.Escape("{ cmd = \"FarWatch\", args = { op = \"start\", tree = \"" + LowCaptureOrbitFixture.TreeId + "\", mode = \"follow\" }")).Count);
-                Check(spec, 9,
+                Check(spec, 11,
                     "seam-crossing pid=1 recId=x cycle=u1 from=Kerbin to=Sun verdict=jump ratio=1.0",
                     "departure turn declined: member=x",
                     "seam-crossing pid=1 recId=x cycle=u1 from=Sun to=Dres verdict=jump ratio=1.0",

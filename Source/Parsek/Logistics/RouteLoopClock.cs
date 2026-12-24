@@ -273,17 +273,14 @@ namespace Parsek.Logistics
         /// </summary>
         internal static CycleIndexKind DeriveCycleIndexKind(GhostPlaybackLogic.LoopUnit unit)
         {
-            return unit.RelaunchSchedule != null ? CycleIndexKind.Scheduled : CycleIndexKind.Flat;
+            return unit.Launches.IsListed ? CycleIndexKind.Scheduled : CycleIndexKind.Flat;
         }
 
         /// <summary>
         /// Resolves the route's loop-clock state at <paramref name="currentUT"/>
         /// from its backing-mission <paramref name="unit"/>. Pass-through to
-        /// <see cref="GhostPlaybackLogic.TryComputeSpanLoopUT"/> threading EVERY
-        /// optional argument the unit carries - the relaunch schedule, the loiter
-        /// cuts AND the ten hold / launch-alignment arguments (the arrival turn source
-        /// among them) the RENDER side passes from the same
-        /// <see cref="GhostPlaybackLogic.LoopUnit"/>.
+        /// <see cref="GhostPlaybackLogic.TryComputeUnitLoopUT(in GhostPlaybackLogic.LoopUnit, double, out double, out long, out bool)"/>,
+        /// the clock the RENDER side draws the same <see cref="GhostPlaybackLogic.LoopUnit"/> on.
         ///
         /// <para>ONE UNIT, ONE CLOCK, and that is the contract this method exists to
         /// hold. The span clock FREEZES <paramref name="loopUT"/> for the duration of
@@ -298,20 +295,10 @@ namespace Parsek.Logistics
         /// the change is live only on the hold-carrying / launch-aligned population
         /// the re-aim work produces.</para>
         ///
-        /// <para>A NEW OPTIONAL ARGUMENT ON THE SPAN CLOCK IS A CHANGE HERE TOO, and the
-        /// gate that says so is a REFLECTION cell, not the equality cells. There is no
-        /// shared forwarding helper: the span clock's optional surface is hand-copied at
-        /// four call sites (<c>GhostPlaybackEngine</c> twice, <c>ReaimPlaybackResolver</c>
-        /// with a deliberate <c>schedule: null</c>, and this method), and the wiring
-        /// suite's own render call is a fifth hand-written replica - so a 13th optional
-        /// left at its default HERE would default identically THERE and every equality
-        /// would still pass. <c>RouteLoopClockHoldArgWiringTests</c>'
-        /// <c>SpanClockOptionalArguments_AreExactlyTheForwardedSet</c> pins
-        /// <see cref="GhostPlaybackLogic.TryComputeSpanLoopUT"/>'s optional-parameter names
-        /// against <see cref="DescribeHoldArgs"/>' token set plus the schedule and the
-        /// cuts, so adding one reds the suite and lands the author on this comment. The
-        /// equality cells then say whether the forwarding is CORRECT; the reflection cell
-        /// says whether it is COMPLETE.</para>
+        /// <para>The settings are read off the unit in one place,
+        /// <see cref="GhostPlaybackLogic.ComputeUnitLoopFrame"/>, which the render side asks too, so a new
+        /// setting of the clock reaches both. <c>RouteLoopClockHoldArgWiringTests</c> pins that the
+        /// settings <see cref="DescribeHoldArgs"/> names are the ones the clock takes.</para>
         ///
         /// <para>Returns false on the same early-return conditions as the inner clock
         /// (degenerate span, <paramref name="currentUT"/> before the first loop copy's launch,
@@ -337,33 +324,8 @@ namespace Parsek.Logistics
             out long cycleIndex,
             out bool isInInterCycleTail)
         {
-            // THE WHOLE OPTIONAL SURFACE, not a subset. Phase 6 threaded the relaunch
-            // schedule + the loiter cuts; the nine hold / launch-alignment arguments
-            // below kept their defaults and made this a second clock on any unit that
-            // carried one. All twelve (the arrival turn source too) now come from the
-            // unit, so this is the same call
-            // the render side makes. Consumed read-only.
-            bool ok = GhostPlaybackLogic.TryComputeSpanLoopUT(
-                currentUT,
-                unit.PhaseAnchorUT,
-                unit.SpanStartUT,
-                unit.SpanEndUT,
-                unit.CadenceSeconds,
-                out loopUT,
-                out cycleIndex,
-                out isInInterCycleTail,
-                schedule: unit.RelaunchSchedule,
-                loiterCuts: unit.LoiterCuts,
-                arrivalHoldSeconds: unit.ArrivalHoldSeconds,
-                arrivalHoldAtUT: unit.ArrivalHoldAtUT,
-                arrivalHoldAlignPeriod: unit.ArrivalAlignPeriodSeconds,
-                launchBodyRotationPeriod: unit.LaunchBodyRotationPeriodSeconds,
-                launchHoldEngaged: unit.LaunchHoldEngaged,
-                soiExitAtUT: unit.RecordedSoiExitUT,
-                arrivalJointSecondaryPeriod: unit.ArrivalJointSecondaryPeriodSeconds,
-                arrivalJointSecondaryTolerance: unit.ArrivalJointSecondaryToleranceSeconds,
-                arrivalJointMaxWholeHoldPeriods: unit.ArrivalJointMaxWholeHoldPeriods,
-                arrivalTurnSource: unit.ArrivalTurnSource);
+            bool ok = GhostPlaybackLogic.TryComputeUnitLoopUT(
+                unit, currentUT, out loopUT, out cycleIndex, out isInInterCycleTail);
             // The parked tail is the span end put back through the cuts, whose rounding can land
             // just short of it; a dock that IS the span end (a route's last one) would then not
             // count until the next launch.
@@ -420,7 +382,7 @@ namespace Parsek.Logistics
             double captureShift = GhostPlaybackLogic.ResolveDescentCaptureShiftSeconds(unit, cycleIndex);
             Parsek.Reaim.DescentTrigger.DescentHeadPhase phase =
                 Parsek.Reaim.DescentTrigger.ComputeDescentMemberHead(
-                    currentUT, cycleIndex, unit.PhaseAnchorUT, unit.CadenceSeconds, unit.SpanStartUT,
+                    currentUT, cycleIndex, unit.PhaseAnchorForCycle(cycleIndex), unit.CadenceSeconds, unit.SpanStartUT,
                     unit.RecordedDeorbitUT, unit.DescentEndUT, unit.DestinationBodyRotationPeriodSeconds,
                     unit.LoiterPeriodSeconds, captureShift, unit.LoiterCuts,
                     out _, siteAlignOffsetSeconds);
@@ -428,7 +390,7 @@ namespace Parsek.Logistics
                 return rawLoopUT;
 
             Parsek.Reaim.DescentTrigger.ComputeDescentTiming(
-                cycleIndex, unit.PhaseAnchorUT, unit.CadenceSeconds, unit.SpanStartUT,
+                cycleIndex, unit.PhaseAnchorForCycle(cycleIndex), unit.CadenceSeconds, unit.SpanStartUT,
                 unit.RecordedDeorbitUT, unit.DestinationBodyRotationPeriodSeconds,
                 captureShift, unit.LoiterCuts,
                 out double conicEnd, out _, out double triggerUT, siteAlignOffsetSeconds);
@@ -463,11 +425,12 @@ namespace Parsek.Logistics
                 || !double.IsNaN(unit.ArrivalJointSecondaryPeriodSeconds)
                 || !double.IsNaN(unit.ArrivalJointSecondaryToleranceSeconds)
                 || unit.ArrivalJointMaxWholeHoldPeriods != 0
-                || unit.ArrivalTurnSource != null;
+                || unit.ArrivalTurnSource != null
+                || unit.MoonLaunch != null;
         }
 
         /// <summary>
-        /// The ten hold / launch-alignment arguments <see cref="TryGetRouteLoopState"/>
+        /// The hold / launch-alignment arguments <see cref="TryGetRouteLoopState"/>
         /// forwards, in the order the span clock declares them. The arrival turn source is
         /// described by its text token (member id and plan digest), never by reference, so a
         /// rebuilt unit with the same source reads as no change. Pure and
@@ -486,7 +449,8 @@ namespace Parsek.Logistics
                 + " arrivalJointSecondaryTolerance=" + unit.ArrivalJointSecondaryToleranceSeconds.ToString("R", IC)
                 + " arrivalJointMaxWholeHoldPeriods="
                 + unit.ArrivalJointMaxWholeHoldPeriods.ToString(IC)
-                + " arrivalTurnSource=" + (unit.ArrivalTurnSource?.Token ?? "none");
+                + " arrivalTurnSource=" + (unit.ArrivalTurnSource?.Token ?? "none")
+                + " moonLaunch=" + (unit.MoonLaunch != null ? unit.MoonLaunch.LaunchMoon : "none");
         }
 
         /// <summary>
@@ -847,7 +811,7 @@ namespace Parsek.Logistics
         /// </summary>
         internal static bool IsClosedFormDockInstantUnit(GhostPlaybackLogic.LoopUnit unit)
         {
-            return unit.RelaunchSchedule == null
+            return !unit.Launches.IsListed
                 && HasNoOrStaticCuts(unit)
                 && !unit.HasDescentTrigger
                 && !CarriesHoldArgs(unit);
@@ -870,40 +834,6 @@ namespace Parsek.Logistics
                 || GhostPlaybackLogic.TotalCutLength(unit.LoiterCuts) >= unit.SpanEndUT - unit.SpanStartUT)
                 return recorded;
             return GhostPlaybackLogic.CompressSpanUT(recordedDockUT, unit.LoiterCuts) - unit.SpanStartUT;
-        }
-
-        /// <summary>
-        /// True when a window's instant has the station ladder's direct form (lock plan 4.6
-        /// item 6): a ladder schedule with no loiter cut, no hold or launch-alignment argument
-        /// and no descent trigger. Pure.
-        /// </summary>
-        internal static bool IsLadderDockInstantUnit(GhostPlaybackLogic.LoopUnit unit)
-        {
-            return unit.RelaunchSchedule != null
-                && unit.RelaunchSchedule.IsStationLadder
-                && (unit.LoiterCuts == null || unit.LoiterCuts.Count == 0)
-                && !unit.HasDescentTrigger
-                && !CarriesHoldArgs(unit);
-        }
-
-        /// <summary>
-        /// The direct instant of cycle <paramref name="cycle"/>'s dock on a station ladder unit:
-        /// the cycle's ladder launch plus <c>recordedDockUT - SpanStartUT</c> (the scheduled span
-        /// clock runs one game second per second from a launch), plus the launch's extra laps of
-        /// the coast for a dock after it (rung 2). False when the chain has no launch for the
-        /// cycle. Pure.
-        /// </summary>
-        internal static bool TryComputeLadderDockInstant(
-            GhostPlaybackLogic.LoopUnit unit, double recordedDockUT, long cycle, out double instant)
-        {
-            instant = double.NaN;
-            MissionRelaunchSchedule schedule = unit.RelaunchSchedule;
-            if (schedule == null || !schedule.IsStationLadder
-                || !schedule.TryGetLadderLaunch(cycle, out LadderLaunch launch))
-                return false;
-            instant = launch.LaunchUT + (recordedDockUT - unit.SpanStartUT)
-                + schedule.LadderEventShiftSeconds(launch, recordedDockUT);
-            return !double.IsNaN(instant) && !double.IsInfinity(instant);
         }
 
         /// <summary>
@@ -994,8 +924,8 @@ namespace Parsek.Logistics
                 return true;
             }
 
-            if (IsLadderDockInstantUnit(unit)
-                && TryComputeLadderDockInstant(unit, recordedDockUT, cycle, out double ladderInstant))
+            // A station ladder knows when a launch reaches a recorded time.
+            if (unit.Launches.TryGetEventUT(cycle, recordedDockUT, out double ladderInstant))
             {
                 if (ladderInstant > hiUT)
                 {
@@ -1100,7 +1030,7 @@ namespace Parsek.Logistics
         /// </summary>
         internal static RouteWindowBasis DeriveWindowBasis(GhostPlaybackLogic.LoopUnit unit)
         {
-            if (unit.RelaunchSchedule != null)
+            if (unit.Launches.IsListed)
                 return RouteWindowBasis.ZeroDriftSchedule;
             if (unit.ReaimPlan.HasValue && unit.ReaimPlan.Value.Supported
                 && unit.ReaimSchedule.HasValue && unit.ReaimSchedule.Value.Valid)
@@ -1241,6 +1171,26 @@ namespace Parsek.Logistics
             if (converted > long.MaxValue / 2)
                 return cursor;
             return (long)converted;
+        }
+
+        /// <summary>
+        /// The oldest value a converted cursor may keep, so that a clock with a shorter cadence does
+        /// not owe the launches it would have flown since the last delivery: they never flew. The
+        /// route owes what the old clock owed at <paramref name="ut"/> (the docks passed since
+        /// <paramref name="oldCursor"/>), and always the current window, which stands for the run
+        /// that was on its way. <paramref name="newestPassed"/> is the newest cycle of
+        /// <paramref name="unit"/> whose dock has passed. Pure.
+        /// </summary>
+        internal static long OldestCursorAfterClockChange(
+            long oldCursor, double fromCadence, double fromAnchor,
+            GhostPlaybackLogic.LoopUnit unit, double recordedDockUT, long newestPassed, double ut)
+        {
+            double oldNewest = Math.Floor(
+                (ut - PlayedSecondsToDock(unit, recordedDockUT) - fromAnchor) / fromCadence);
+            double owed = oldNewest - oldCursor;
+            return !(owed > 1.0) ? newestPassed - 1L
+                : owed > newestPassed ? -1L
+                : newestPassed - (long)owed;
         }
 
         /// <summary>True when two loop cadences are the same clock step (within 1 s, the

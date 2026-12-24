@@ -45,16 +45,32 @@ Not released yet.
   a flight whose part mod you removed no longer stutters the Space Center. (PAT-4)
 - **A looped flight to another planet no longer jumps where it leaves home.** From the pad it lifts
   off up to a day earlier and waits at that planet's edge. (REAIM-SOI-EDGE-DEPARTURE-JUMP)
+- **Looped flights from the ground of Eeloo, Moho or Plock straight to another planet now meet it.**
+  From Moho the ship still jumps as it leaves. (LOOP-CUT-TRANSFER-NEVER-AIMED)
+- **A looped flight to a moon of a moon, such as Tal of the Outer Planets Mod, now meets it.** It
+  waits at the planet's edge until both moons are in place. (OPM-MOON-OF-A-MOON-NOT-TIMED)
+- **A looped ship that only passes low over an airless moon no longer waits for its ground** nor
+  jumps at a low braking burn. (REAIM-LOW-BURN-DRAWN-OVER-THE-GROUND)
 - **A looped ship that brakes in another planet's air, or very low over one without air, and stays
   in orbit no longer jumps** as it reaches that planet. (REAIM-AEROCAPTURE-ARRIVAL-JUMP)
+- **A looped landing on Moho flies at every window and no longer waits far from the planet.** Its
+  way in is turned to its landing place, with a bend or a jump far out. (REAIM-LANDING-ARRIVAL-TURN)
+- **Looped landings on Duna, Eve and other planets no longer wait far out,** also with a lander or
+  probe along: the ship arrives when its landing place has come round. (REAIM-LANDING-ARRIVES-LATER)
+- **Loops and routes to Laythe, Vall and Tylo no longer wait far out from Jool** and jump to it: the
+  ship arrives when the moon is where the flight left it. (REAIM-LANDING-ARRIVAL-TURN)
 - **The few looped flights that still jump there now wait beside their planet** and jump once, when
   they leave, not hours before it. (REAIM-UNTURNED-WAIT-LEAVES-PLANET)
-- **A loop to Moho, Eve or Duna that you switch on now keeps to the true transfer windows.** Older
-  loops do after you switch them off and on; routes do not. (REAIM-PAD-ALIGNED-WINDOWS-DRIFT)
-- **A looped flight to another planet that you switch on now starts with a fresh launch,** never
+- **Loops and routes between planets launch at the true transfer windows,** from their next launch
+  on. A ship already on its way finishes as it started. (REAIM-PAD-ALIGNED-WINDOWS-DRIFT)
+- **Loops and routes from a moon to another planet leave with that moon** and meet the station,
+  base or moon at the end. (REAIM-MOON-LAUNCH)
+- **Loops and routes to the Mun, or home from it, launch about once a day,** when the Mun stands
+  over the launch site as recorded: the whole path turns to where the Mun is now. (MOON-TURN)
+- **A looped flight to another planet starts with a fresh launch when you switch it on,** never
   with a first ship that is already on its way. (REAIM-LAUNCH-BEFORE-LOOP-ANCHOR)
 - **A looped flight that burns hard on its way round the Sun now meets its target planet,** in orbit
-  or landing there. Switch the loop off and on to get this. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
+  or landing there. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
 - **A looped ship on its way to another planet now coasts the way round it was flown,** so it is
   already turned when its next burn starts. (GHOST-ATTITUDE-FOLLOW-RECORDING)
 - **A looped landing that first waits in orbit around the Sun keeps its ship in view** all the way
@@ -197,6 +213,8 @@ Not released yet.
   a crash or with a wait. (LOOPED-RECORDING-GHOST-INVISIBLE-AFTER-A-HIDDEN-END)
 - **A looping ghost starts each run with the lights it was recorded with and a clean heat shield.**
   (LOOP-RESET-KEEPS-OLD-COLOURS)
+- **Watching a looped flight's dropped stage from its own W button now follows it down,** instead of
+  standing at the end of its path. (FAR-WATCH-LOOPED-DEBRIS-HELD-AT-END)
 - **A distant ghost ship drops its stages when they separate,** not only when you come close.
   (FAR-GHOST-KEEPS-DROPPED-STAGES)
 - **Watching a looping mission goes on to its next launch** when that comes within seconds of the
@@ -282,6 +300,8 @@ Not released yet.
 
 ### Missions and Re-Fly
 
+- **After a Re-Fly a looped mission, the Missions tab and the Mission Log use the new flight only,**
+  not the lost one: no long wait, no second launch. (LOOP-TIMED-FROM-REPLACED-ATTEMPT)
 - **The Mission Profile counts a burn that runs across two recorded parts of a flight** as one burn.
   (GAP3-1)
 - **Long missions now count years and days** (`T+2y 371d 1:51:18`) in the Mission Log, the
@@ -532,8 +552,12 @@ Not released yet.
 - **A supply run now fills a station until it is full, even when only part of the cargo fits,** and
   its depot pays at each stop only for what that stop takes. (S7-G1)
 - **Pausing a supply route between two stops now lets the run finish first.** (S7-G1)
-- **Supply routes and looped missions wait about 10s per dock at a ground stop,** not as long as
-  you did. A mission's loop period must fit the shorter run. (ROUTE-DOCKED-TIME-IN-RUN)
+- **A supply route to or from a station very low over an airless moon now docks with it,** and no
+  longer leaves months later to stop beside it. (ROUTE-LOW-STATION-READS-AS-GROUND)
+- **A supply route's ship no longer vanishes up to a minute before it reaches its station.**
+  (ROUTE-ENDS-BEFORE-ITS-DOCK)
+- **Supply routes and looped missions wait about 10s at a ground stop, however often you docked,**
+  not as long as you did. A loop period must fit the shorter run. (ROUTE-DOCKED-TIME-IN-RUN)
 - **Time warp and Parsek's time jumps now run every supply route trip that came due,** in order,
   each delivering or held at its own time; a long warp is one Route History row per stop.
 - **A depot route with several stops now takes from the depot what every stop gets from it.** A
@@ -580,6 +604,8 @@ Not released yet.
   a trimmed route can no longer run without ever delivering. (ROUTES-FINISH-1-0-6)
 - **A route's ghost no longer draws the depot at a dock where nothing was moved** before the
   route's first stop. (ROUTE-SECOND-VISIT-DESTINATION-STATION-GHOST)
+- **A route that docks twice at a station no longer draws a second station there in between,** and
+  such a flight from a depot can now become a route. (ROUTE-REDOCK-STATION-LEG-DRAWN)
 - **Supply route windows name every depot and stop by its vessel** when Parsek knows it, not by a
   number or by the planet it stands on. (ROUTES-FINISH-1-0-6)
 - **Trimming a route clears its old hold,** so it no longer names a depot the route stopped visiting.
@@ -591,12 +617,16 @@ Not released yet.
   not lost between two stops. (ROUTE-SEND-CANCELLED-MID-RUN)
 - **A route with several stops no longer skips its last stop after a long stay docked there.**
   Delete an affected route and create it again. (ROUTE-LONG-LAST-STAY-CUTS-HOP)
-- **An EVA while docked at an earlier stop, or a module left there, no longer makes cargo free:**
-  the flight is refused until Parsek can record such a stop whole. (ROUTE-SPLIT-STAY-FREE-CARGO)
+- **An EVA while docked at a stop, or another ship leaving it, no longer drops that stop:** cargo
+  taken there was free. An older such flight is refused. (ROUTE-SPLIT-STAY-WINDOW-NEVER-CLOSED)
 - **A flight that drops cargo at two bases in turn is no longer refused as over-delivered.**
   (ROUTE-TWO-DROPS-REFUSED)
 - **The countdown of a supply route to another planet now ends when its ship really lifts off,**
   up to about 6 hours before the launch window. (ROUTE-REAIM-COUNTDOWN-LATE)
+- **Create Route and Trim now show how often the route will run,** for example "Runs about every
+  2y 57d", and say when it sometimes waits much longer. (ROUTE-TIME-BETWEEN-RUNS)
+- **The arrival date of a supply run now counts the laps it adds or leaves out on the way** to meet
+  its launch window. (ROUTE-ARRIVAL-LEFT-OUT-LAPS)
 - **When a route is changed while its ship is drawn docked at a middle stop,** station parts hidden
   for the old route show again if the new one draws them. (ROUTES-FINISH-1-0-6)
 - **The camera no longer stays locked after you rewind with the mouse over the Logistics window.**

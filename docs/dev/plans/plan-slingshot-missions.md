@@ -1,0 +1,145 @@
+# Slingshot missions: the design
+
+Step 6 of `plan-one-launch-planner.md`. The rules are `../route-and-loop-rules.md`, section 14 and
+"Rare alignments"; coverage cases 2 and 4 are read here too. Loops and routes alike.
+
+**Who gets it.** A flight that `ReaimClassifier` refuses today because it has more than one arc round
+the Sun (a slingshot, or the way back in the same recording), an arc of more than one turn, an open
+arc, or a start or an end round the Sun. A flight that is aimed today keeps its path bit for bit.
+"Sun" below is the common parent of the bodies, so a system deeper down works the same way.
+
+## 1. What is read from the recording: pieces and arcs
+
+The ship's recorded orbits are walked once and give, in order, piece, arc, piece, arc, ...
+
+- **Piece**: all that happened inside the sphere of one child of the Sun, its moons included. Held:
+  the planet, the recorded entry and exit times, and place and velocity against the planet at both.
+  Everything in a piece is replayed at its recorded pace and shape. A launch turns the whole piece
+  about the planet's pole by one angle, `psi`, which is free. A pass that touches no ground and no moon may be
+  tipped over as well: nothing ties it to the pole. That matters, because Eve's orbit is tilted by 2
+  degrees: with turns about the pole alone Eve then Duna fits about every 19 years, with tipped passes
+  every 6 to 19.
+- **Arc**: what was flown round the Sun between two pieces. Only its length is kept as a hint. Whole
+  turns are left out ("only the last part of a turn", section 15), so an arc of 1.6 turns is aimed
+  as one of 0.6. Burns on it are not repeated: the arc is one aimed path, as rule 2 says. It may bend once on
+  its way ("may bend slightly", section 8; `BrokenPlaneTransfer`), because one flat arc between two tilted
+  orbits stands almost upright when they are half a lap apart. The bend counts as a corner and as speed
+  that does not fit, like an edge. It is up to about 6 degrees on the way to Moho, else 0 to 4.
+- **What ties a piece to a time**: the ground it takes off from or lands on (the planet's, or a moon's
+  own), the moons it goes to or passes, later the stations it docks with. Turned by `psi`, each has to stand
+  `psi` further round than it did. For ground that is `t = tRecorded + psi / 360 * day`, whole days
+  free, the day negative on a body that spins backwards. A moon is read at its real place at `t`, because
+  some moon orbits are stretched or tilted. The ground is exact or the launch is not offered; what a moon
+  is off counts as a corner. A piece with nothing of the kind (a slingshot, air braking, an orbit)
+  takes any time.
+- **Laps**: a stay in an orbit may lose whole laps of it, down to one ("one lap for every wait"), so a piece
+  has a list of cuts and its length is its recorded one less those. Not cut: a stay between two ties,
+  which would no longer both be met.
+- **Free ends**: after the last piece an arc that leads nowhere is flown on from the turned exit and
+  needs nothing in place. A start round the Sun is a piece without a planet: its orbit moves on as
+  it is, and the burn that leaves it takes the place of the speed against the planet.
+
+The ship may have come with another: a stage that flies home from Duna has the flight there before it, and the one it left
+stays in its piece, though its recording goes on. Refused, with one log line, and played as today: two ships of the mission that are on the arcs
+at once (coverage case 3, line 9), a dock in a piece (needs the station tie, which routes need: next after the
+loops fly), a piece whose edges cannot be read, a cross-tree partner, "faithful" loops.
+
+## 2. The search, once per launch
+
+Unknown: the exit time of the first piece and the length of each arc. All other times follow
+from the length of each piece.
+
+1. **Grid.** Exit times over the next 20 years (30 when the trip goes to a planet as slow as Eeloo, by the length of its
+   lap and not by its name), and arc lengths around the
+   recorded one. For each pair two Lambert solves between the planets on their real orbits: a flat arc, and one
+   with both orbits laid into one plane plus what the bend between the planes costs. Arcs are
+   taken in flight order: only a start whose first arc fits its two ends within a bound is
+   carried on to the next arc, which keeps the number of solves near that of the first arc. The
+   bound is raised only when no launch comes out.
+2. **What a launch costs**: at each edge the size of the difference between the solved speed and the
+   recorded one turned by `psi`, as vectors, summed (what the simulator counts). `psi` of a piece is the angle that shares its misfit
+   between the way in and the way out. The corner is the largest angle between those speeds.
+3. **Made exact.** Times are refined from the best grid point with every tied piece held at a
+   time that fits its `psi`. The arcs are then solved again from edge to edge, between the turned
+   recorded exit and entry points, so the drawn path has no gap: what is left is only a corner. An arc of
+   nearly half a lap flies in quite another plane from edge to edge than from middle to middle, so a launch that does not
+   fit there is refined once more with the edges counted, and then with the other kinds of arc. Where
+   the corner coming in is above 90 degrees that point is behind the planet: the arc then ends where it meets
+   the sphere and the icon jumps along the edge, as ruled.
+4. **Which one flies**: the first launch with a corner of at most 10 degrees and at most 1,000 m/s in all;
+   when there is none in the 20 years, the cheapest of them. A flight that passes no other planet or moon
+   on the way takes the cheapest launch of every window, whatever its corner. The next search starts
+   when the copy before has ended (copies that overlap are step 7), or later when the player or the route
+   set a longer interval.
+
+The search starts at the time the loop was switched on, so a rebuild finds the same launches. The answer
+is kept per recording, trim and start. The next launch is searched when the last known one has started, in
+slices of a few milliseconds a frame; until it is found the loop says that it has no next launch
+yet, as a loop to a station does. The schedule's eager look at 8 launches is off here. Cost: section 5.
+
+## 3. What a unit carries
+
+One answer per launch, on the types that are there (`LaunchTimingEntry` is the one the plan extends):
+
+- `MissionRelaunchSchedule` in a mode with a list of launches in place of a period. The clocks, the KSC,
+  the map, the routes and the countdown read launches from it.
+- Per launch a `LaunchTimingEntry`. An arc shorter than recorded is a **cut** in it, a longer one is a
+  **wait that holds** (`LoopInsert.Holds`): the clock stands and the ship flies on along its orbit (the
+  coast lead). Both sit inside a stretch the ship coasted, so no recorded event is skipped or
+  doubled. A wait keeps 2 seconds off the bend of its arc; an arc more than twice as long as recorded may need
+  two waits for that, one on each side. So the clock always shows a recorded time, and each piece runs at its recorded pace. The coast
+  lead has to learn two things: a hold of a tour is no whole lap, and it is asked against the tour's own
+  orbits in every scene, open ones too.
+- Per launch the drawn orbits: the pieces turned by their `psi`, the solved arcs split at the cut or the wait
+  and shifted in time so that the ship is at one place on both sides of it. The first half ends just after
+  the instant the clock stands at, because the lookup is half open and would else read the second half.
+- Per launch and piece one turn for the ground-fixed samples (burns, air braking, a climb): a sample is put back where
+  it stood in space, turned as its piece is (`LaunchSideTurn.OfPiece`), and the replay offset does the rest. It goes by
+  the recorded time of the sample and not by the body, because the same body may be flown from the ground in one piece
+  and passed in another. In a piece that is tied to the ground the two cancel to whole days, so the climb stands on its
+  pad. No body is an exception to it (`LoopTurnBackBodies.DrawnInSpace`), and what was recorded beside another ship goes
+  along: lander, stage and ship keep their places to each other.
+- What was sampled on an arc (a burn, a correction) is not drawn, and engine events there are left out, the
+  shutdowns kept. Another ship or a stage is drawn near the planet it was first recorded at and not on an arc.
+- `TourPath` makes a `ReaimedTrajectory` of each recording for a launch and holds that launch's turns; `TourLaunches`
+  finds the launches one after the other, in small steps.
+
+To do: `LoopUnit.Tour` holds the launches; `ReaimPlan` and `ReaimSchedule` stay null, so no code for a single
+transfer window runs. Some fifteen places decide by `IsReaim` whether a unit draws its own orbits;
+they ask one new question instead, true for both kinds. A window trajectory of a tour is a
+`ReaimedTrajectory`, so the readers that know that type go on working.
+
+## 4. Order of work
+
+1. This page. 2. `Reaim/Tour*.cs`: the reader, the search, the launch; pure, with tests on the real
+stock orbits (merged, PR 3614). 3a. The tour read from a whole mission (`MissionTour`) and one launch of it drawn
+(`TourPath`), tested by the game's own placing of made-up flights whose true path is known (`TourPathTests`: within 1 m
+near every planet). 3b. The row in the table of launch methods, the unit and every scene. 4. Lanes.
+After that: docks and routes, a start round the Sun, the Outer Planets bodies in a
+test (nothing in the code names a body).
+
+## 5. Measured
+
+`TourSearchTests` and a probe on the stock orbits, mono, one core of the cloud machine. Recorded flights are made for
+the test on real conics (`TourForge`); flown at their recorded times they fit to 0 m/s and 0 degrees.
+
+| Recorded flight | Clean launches found | One search |
+|---|---|---|
+| Kerbin, Duna | every window (2.1 years) | 0.1 s |
+| Kerbin, Moho | every window, 1 to 11 degrees of corner | 0.1 s |
+| Kerbin, Jool | every window | 0.05 s |
+| Kerbin, Eve, Duna | every 5 to 17 years; about 6 on flat round orbits, as the rules count | 1 to 3 s |
+| Kerbin, Eve, Jool | every 3 to 16 years | 0.1 to 5 s |
+| Kerbin, Duna, Jool | seldom: two in 50 years, else the best of 20 | 0.1 to 3 s |
+| Kerbin, Eve, Eeloo | every 14 to 35 years | 1 to 4 s |
+| Kerbin, Eve, Kerbin, Jool | every 11 to 24 years | 3 to 11 s |
+| Kerbin, Duna, Kerbin, the ship flying past Duna | every 2 to 9 years | 0.1 to 0.9 s |
+| Kerbin, Jool, a planet like Sarnus | every 11 to 30 years | 0.3 to 3 s |
+
+The search runs in steps (`TourSearch.Step`) of about 1 ms, seldom over 10, so a frame does a few of them; the very first
+step of a search with four planets takes 60 to 100 ms, once per launch.
+
+Asked again shortly before the recorded time (3 and 40 days), 2 of 2,094 searches past other planets passed the recorded
+launch by for a later one that fits as well. On the loop's own clock none of 2,472 launches to Dres, Jool and Eeloo jumps
+by more than 40 m, at the edges, the bends, the cuts and the waits (`TourSearchTests.LargestJump`), and none leaves before
+the time it was asked for.

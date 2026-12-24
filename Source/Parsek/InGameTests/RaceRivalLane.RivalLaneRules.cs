@@ -96,10 +96,10 @@ namespace Parsek.InGameTests
             }
 
             double recorded = own.Points[0].ut;
-            Expect(flight.StartUT - lead - 1.0, RivalLaneVerdict.Window, "Long before the flight");
+            Expect(flight.StartUT - lead - 1.0, RivalLaneVerdict.OutsideWindow, "Long before the flight");
             Expect(flight.StartUT - lead + 1.0, RivalLaneVerdict.Pending, "Just before the flight, not opened");
             Expect(recorded, RivalLaneVerdict.Pending, "During the flight, not opened");
-            Expect(flight.EndUT + 1.0, RivalLaneVerdict.Window, "After the flight, never opened");
+            Expect(flight.EndUT + 1.0, RivalLaneVerdict.OutsideWindow, "After the flight, never opened");
 
             InGameAssert.IsTrue(flight.AttachPayload(PayloadCopyOf(own), CoastBridgePlayback.LiveBodies, out string reason),
                 "The payload must attach, got " + reason);

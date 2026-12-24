@@ -177,7 +177,7 @@ namespace Parsek
             };
             AddLaterPlaces(ladder, places);
             WaitMeeting launch = ToMeeting(ladder.Strict[0], 0, firstLegSeconds);
-            launch.ToleranceSeconds = launch.PeriodSeconds;
+            launch.ToleranceSeconds = launch.LateLimitSeconds = launch.PeriodSeconds;
             var meetings = new List<WaitMeeting> { launch };
             for (int j = 0; j < ladder.Strict.Length; j++)
                 if (ladder.Strict[j].LaterPlaces > 0)
@@ -213,6 +213,7 @@ namespace Parsek
                     : s.Role == StationRole.Next ? WaitRole.Next : WaitRole.Destination,
                 Pid = s.StationPid, UT = s.DockUT, PeriodSeconds = s.PeriodSeconds,
                 BiasSeconds = s.BiasSeconds + shiftSeconds, ToleranceSeconds = s.ToleranceSeconds,
+                LateLimitSeconds = s.LateLimitSeconds,
                 Strict = true, AfterPlace = afterPlace,
             };
         }

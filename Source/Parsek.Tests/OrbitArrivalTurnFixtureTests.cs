@@ -158,8 +158,25 @@ namespace Parsek.Tests
         /// bodies (a test that needs a live station passes one that answers its vessel orbit).</summary>
         // optimized: through the save's own optimizer pass, as the game loads it. A flight it cuts plays its
         // transfer from a new row with a new id, which a pin on the stored id would never match.
+        // keptLeg: aimed from its burn round the Sun where it flew one, as the game does; off, the shapes such a
+        // flight has when that is refused (its landing timed on its own, a faithful Moho loop) are what is tested.
         internal static LoadedUnit BuildUnit(string fixture, Action<List<Recording>> mutate = null,
-            IBodyInfo bodies = null, bool optimized = false, bool trueWindows = false)
+            IBodyInfo bodies = null, bool optimized = false, bool keptLeg = false)
+        {
+            bool offBefore = KeptFirstLeg.OffForTesting;
+            KeptFirstLeg.OffForTesting = !keptLeg;
+            try
+            {
+                return BuildUnitNow(fixture, mutate, bodies, optimized);
+            }
+            finally
+            {
+                KeptFirstLeg.OffForTesting = offBefore;
+            }
+        }
+
+        private static LoadedUnit BuildUnitNow(
+            string fixture, Action<List<Recording>> mutate, IBodyInfo bodies, bool optimized)
         {
             OptimizerRepeatPassSweepTests.Reset();
             OptimizerRepeatPassSweepTests.LoadFixture(Path.Combine(FixtureCorpus.HarnessSavesRoot(), fixture));
@@ -177,8 +194,7 @@ namespace Parsek.Tests
                     LoopTimeUnit = LoopTimeUnit.Auto,
                     LoopIntervalSeconds = 0.0,
                 };
-                if (trueWindows) // switched on by this build, not held by an older save
-                    mission.LoopTrueWindowsFromUT = mission.LoopAnchorUT = 1.0;
+                mission.LoopTrueWindowsFromUT = mission.LoopAnchorUT = 1.0;
                 if (!MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(
                         mission, trees, committed, 30.0, bodies ?? new RotatingStockBodies(),
                         TransitedBodyRotationMode.Loose, false, out GhostPlaybackLogic.LoopUnit unit))

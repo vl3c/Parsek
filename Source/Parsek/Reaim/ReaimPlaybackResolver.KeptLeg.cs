@@ -32,8 +32,10 @@ namespace Parsek.Reaim
             string memberId, IReadOnlyList<OrbitSegment> memberSegments, ReaimMissionPlan plan,
             ReaimWindowPlanner.ReaimWindowSchedule schedule, long window,
             CelestialBody launchBody, CelestialBody targetBody,
-            out double orbitArrivalTurnDeg, out double departureTurnDeg, out Quaternion thrustTurn)
+            out double orbitArrivalTurnDeg, out double departureTurnDeg, out Quaternion thrustTurn,
+            out double arrivesLaterSeconds)
         {
+            arrivesLaterSeconds = 0.0;
             thrustTurn = Quaternion.identity;
             orbitArrivalTurnDeg = 0.0;
             departureTurnDeg = 0.0;
@@ -43,6 +45,10 @@ namespace Parsek.Reaim
             string detail = null;
             List<OrbitSegment> assembled = null;
             var flight = new KeptLegFlight { PsiDeg = double.NaN };
+            double arrivalTurnDeg = double.NaN, cornerDeg = double.NaN;
+            LandingAim.Window landing = default(LandingAim.Window);
+            bool aimed = false;
+            string notAimed = null;
 
             string reason = OrbitDepartureTurn.DeclineWindowBeforeSolve(plan, window);
             if (reason == null && !TryFlyKeptLeg(plan, launchBody, burnUT, out flight, out detail))
@@ -51,6 +57,27 @@ namespace Parsek.Reaim
             {
                 reason = SolveFromBurn(memberSegments, plan, schedule.TofSeconds, launchBody, targetBody, burnUT, flight, out shell);
                 detail = shell.Detail;
+                arrivalTurnDeg = shell.Shell.PsiDeg;
+                if (reason == null && ShouldSolveLandingTurn(plan))
+                {
+                    landing = DecideLandingWindow(plan, window, null, targetBody, true, shell);
+                    string notLater = null;
+                    if (landing.ArrivesLater)
+                    {
+                        aimed = TryArriveLaterFromBurn(memberSegments, plan, window, schedule.TofSeconds, launchBody,
+                            targetBody, burnUT, flight, ref shell, ref landing, ref arrivalTurnDeg,
+                            out arrivesLaterSeconds, out cornerDeg, out notLater);
+                        if (!aimed)
+                            landing.TurnTheWayIn(plan.LandingHold, window);
+                    }
+                    if (landing.TurnsTheWayIn)
+                    {
+                        arrivalTurnDeg = landing.PsiDeg;
+                        aimed = TryAimFromBurn(memberSegments, plan, schedule.TofSeconds, launchBody, targetBody,
+                            burnUT, flight, landing.PsiDeg, ref shell, out cornerDeg, out notAimed);
+                    }
+                    notAimed = notLater ?? notAimed;
+                }
                 if (shell.Shell.Turned)
                 {
                     burnTurn = KeptFirstLeg.BendDegrees(flight.BurnVel, shell.Shell.V1);
@@ -64,7 +91,7 @@ namespace Parsek.Reaim
                 reason = KeptFirstLeg.ReasonBurnTurn;
             if (reason == null)
             {
-                assembled = AssembleKeptLeg(memberSegments, plan, burnUT, flight, shell);
+                assembled = AssembleKeptLeg(memberSegments, plan, burnUT, flight, shell, arrivalTurnDeg);
                 if (assembled == null || assembled.Count == 0)
                     reason = KeptFirstLeg.ReasonAssemble;
             }
@@ -77,7 +104,9 @@ namespace Parsek.Reaim
                 memberId, window, reason, flight.PsiDeg, burnUT, burnTurn, burnDv, thrustTurnDeg));
             if (reason != null)
                 return null;
-            orbitArrivalTurnDeg = shell.Shell.PsiDeg;
+            if (ShouldSolveLandingTurn(plan))
+                LogLandingWindow(memberId, window, plan, landing, aimed, true, arrivalTurnDeg, cornerDeg, shell, notAimed);
+            orbitArrivalTurnDeg = arrivalTurnDeg;
             departureTurnDeg = flight.PsiDeg;
             return assembled;
         }
@@ -97,7 +126,7 @@ namespace Parsek.Reaim
             int refused = 0;
             using (ParsekLog.SuppressScope())
                 for (long w = 0; w < launches; w++)
-                    if (BuildKeptLegWindow(null, memberSegments, plan, schedule, w, launchBody, targetBody, out _, out _, out _) == null)
+                    if (BuildKeptLegWindow(null, memberSegments, plan, schedule, w, launchBody, targetBody, out _, out _, out _, out _) == null)
                         refused++;
             return refused;
         }
@@ -197,7 +226,8 @@ namespace Parsek.Reaim
         // the target's centre when the arrival may not turn, the step of one sphere any such flight has.
         private static string SolveFromBurn(
             IReadOnlyList<OrbitSegment> memberSegments, in ReaimMissionPlan plan, double tofSeconds,
-            CelestialBody launchBody, CelestialBody targetBody, double burnUT, in KeptLegFlight flight, out LiveShell shell)
+            CelestialBody launchBody, CelestialBody targetBody, double burnUT, in KeptLegFlight flight, out LiveShell shell,
+            double? fixedPsiDeg = null)
         {
             shell = default(LiveShell);
             if (!TryRecordedState(plan.ArrivalLeg, plan.TargetBody, targetBody, plan.RecordedArrivalUT,
@@ -210,14 +240,14 @@ namespace Parsek.Reaim
                 memberSegments, plan.CommonAncestor, plan.RecordedDepartureUT, plan.RecordedArrivalUT));
             return SolveShellLive(launchBody, targetBody, burnUT, tofSeconds, prograde, entryPos, entryVel,
                 Vector3d.zero, false, FoldPolicyOf(plan), out shell, (flight.BurnPos, flight.BurnVel),
-                toCentre: !MayTurnArrival(plan));
+                toCentre: !MayTurnArrival(plan), fixedPsiDeg: fixedPsiDeg);
         }
 
         // The window's list in recorded time: the launch side turned by psi, the first leg, the solved arc
         // (or two), the arrival turned to meet it, or as recorded when it may not turn.
         private static List<OrbitSegment> AssembleKeptLeg(
             IReadOnlyList<OrbitSegment> memberSegments, in ReaimMissionPlan plan, double liveBurnUT,
-            in KeptLegFlight flight, in LiveShell shell)
+            in KeptLegFlight flight, in LiveShell shell, double arrivalTurnDeg)
         {
             double shift = plan.KeptLeg.BurnUT - liveBurnUT;
             var kept = new List<OrbitSegment>(flight.Orbits.Length);
@@ -236,7 +266,7 @@ namespace Parsek.Reaim
                 memberSegments,
                 AsRecorded(ReaimSegmentAssembler.ShiftInTime(
                     ReaimOrbitSegmentConverter.ToSegment(shell.First, plan.CommonAncestor), shift), plan.HeliocentricLeg),
-                plan, double.NaN, double.NaN, 0.0, 0.0, false, MayTurnArrival(plan), shell.Shell.PsiDeg, 0.0, flight.PsiDeg,
+                plan, double.NaN, double.NaN, 0.0, 0.0, false, MayTurnArrival(plan), arrivalTurnDeg, 0.0, flight.PsiDeg,
                 secondArc, shell.Shell.FoldUT + shift,
                 keptFirstLeg: kept);
         }

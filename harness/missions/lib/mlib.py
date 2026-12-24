@@ -1702,8 +1702,8 @@ CAPTURE_PERIAPSIS_WARP_LEAD_SECONDS = 900.0
 # lights the engine, not comfortably before it. TRANSFER-BURN survived the same
 # mechanism only by luck: in LKO the craft DID settle after ~55 s at 1x
 # (ut 1265 -> 1321) and MechJeb re-warped, so the static run never reached the
-# bound. (TRANSFER-BURN also deliberately ignores the no-start signal, so the
-# flyby family is untouched by everything below.)
+# bound. (TRANSFER-BURN reads the no-start signal through the same node
+# clock since DSI-1 flight 1, 2026-12-24.)
 #
 # DOCUMENTATION CONSTANT: nothing in the code reads this number, and that is
 # deliberate. The disambiguation does NOT rest on any numeric relation between
@@ -5701,6 +5701,20 @@ class B5Params:
                                            # B7: (20_000_000, 500_000). () = altitude
                                            # mode (B5/B6). Spec key
                                            # correctionTriggerTimeToSoiSeconds.
+    planned_node_ut: float = 0.0           # > 0 (startInOrbit lanes only): the
+                                           # ejection is this node, computed when
+                                           # the spec was written, not MechJeb's
+                                           # window plan: MechJeb plans the usual
+                                           # half-turn trip and nothing slower or
+                                           # faster. Spec keys plannedNodeUt and
+                                           # plannedNodeProgradeMps.
+    planned_node_dv: float = 0.0
+    correction_hold_ut: float = 0.0        # > 0: no correction round for a trip
+                                           # WITHOUT an encounter before this UT.
+                                           # Stock and MechJeb look one turn ahead,
+                                           # so a trip of more than a turn reads "no
+                                           # encounter" until its last turn. Spec key
+                                           # correctionHoldUt.
     # --- PARENT-RELAY transfer (mission b26_laythe_vall). The THIRD flag-gated
     # branch in this machine, and it keeps the same contract as PAD-ALIGN and
     # ORBIT-START: with parent_relay_transfer False the B5_ESCAPE phase is
@@ -5917,6 +5931,15 @@ class B5Params:
                                            # accepted kRPC situations for the
                                            # entry frame (spec key
                                            # startInOrbitSituations).
+    start_in_park: bool = False            # True (startInOrbit lanes whose
+                                           # homeBodyName IS targetBodyName):
+                                           # the vessel already stands in the
+                                           # park this lane would have captured
+                                           # into, so the gate hands over to
+                                           # PARK, not to ORBIT and a transfer,
+                                           # and only the dwell and the landing
+                                           # (or commit) tail are flown (spec
+                                           # key startInPark; DSL-1).
     start_in_orbit_debounce: int = 3       # consecutive IN-GATE frames before
                                            # the machine enters ORBIT (spec key
                                            # startInOrbitDebounceFrames).
@@ -6495,6 +6518,29 @@ def b5_params_from_dict(params: Dict) -> B5Params:
             "alone is INERT and the mission would silently degrade to the "
             "flyby machine and its flyby assertion rows")
     aero = _b5_aero_params_from_dict(params)
+    if bool(params.get("startInPark", False)):
+        if not (bool(params.get("startInOrbit", False))
+                and bool(params.get("captureEnabled", False))):
+            raise ValueError("startInPark requires startInOrbit (its gate) and "
+                             "captureEnabled (the park it hands over to)")
+        home = str(params.get("homeBodyName", "Kerbin"))
+        target = str(params.get("targetBodyName", "Mun"))
+        if home != target:
+            raise ValueError("startInPark starts in the target's own park, but "
+                             "homeBodyName %r is not targetBodyName %r" % (home, target))
+        # A vessel the start gate accepts and the park gate refuses would sit in
+        # PARK until its budget runs out.
+        for gate_key, park_key, ok in (
+                ("startInOrbitMinPeriapsisMeters", "parkMinPeriapsisMeters",
+                 lambda g, p: g >= p),
+                ("startInOrbitMaxApoapsisMeters", "parkMaxApoapsisMeters",
+                 lambda g, p: 0.0 < g <= p),
+                ("startInOrbitMaxEccentricity", "parkMaxEccentricity",
+                 lambda g, p: g <= p)):
+            if gate_key not in params or park_key not in params or not ok(
+                    float(params[gate_key]), float(params[park_key])):
+                raise ValueError("startInPark: %s must be stated and inside %s"
+                                 % (gate_key, park_key))
     if bool(params.get("padAlignEjection", False)) \
             and not bool(params.get("interplanetaryTransfer", False)):
         raise ValueError(
@@ -6510,6 +6556,20 @@ def b5_params_from_dict(params: Dict) -> B5Params:
             "startInOrbit enters at the ORBIT waypoint and never launches at "
             "all -- a spec asking for both is asking the machine to align a pad "
             "it will not use")
+    _node_ut = float(params.get("plannedNodeUt", 0.0))
+    _node_dv = float(params.get("plannedNodeProgradeMps", 0.0))
+    if (_node_ut > 0.0) != (_node_dv > 0.0):
+        raise ValueError("plannedNodeUt and plannedNodeProgradeMps go together")
+    if _node_ut > 0.0 and not (bool(params.get("startInOrbit", False))
+                               and bool(params.get("interplanetaryTransfer", False))
+                               and not bool(params.get("parentRelayTransfer", False))):
+        raise ValueError(
+            "plannedNodeUt is an ejection from the exact orbit the save starts in: it "
+            "needs startInOrbit and interplanetaryTransfer, and no parentRelayTransfer")
+    if (float(params.get("correctionHoldUt", 0.0)) > 0.0
+            and not params.get("correctionTriggerTimeToSoiSeconds")):
+        raise ValueError("correctionHoldUt holds the no-encounter round of the "
+                         "time-to-SOI mode: state correctionTriggerTimeToSoiSeconds")
     if bool(params.get("relayParkAtParent", False)) \
             and not bool(params.get("parentRelayTransfer", False)):
         raise ValueError(
@@ -6817,6 +6877,10 @@ def b5_params_from_dict(params: Dict) -> B5Params:
             params.get("startInOrbitMaxEccentricity", 1.0)),
         start_in_orbit_situations=tuple(
             str(s) for s in params.get("startInOrbitSituations", ("ORBITING",))),
+        start_in_park=bool(params.get("startInPark", False)),
+        planned_node_ut=_node_ut,
+        planned_node_dv=_node_dv,
+        correction_hold_ut=float(params.get("correctionHoldUt", 0.0)),
         start_in_orbit_debounce=int(params.get("startInOrbitDebounceFrames", 3)),
         start_in_orbit_settle_seconds=float(
             params.get("startInOrbitSettleSeconds", 120.0)),
@@ -13645,13 +13709,23 @@ def _b5_start_in_orbit_step(state: B5State, snapshot: TelemetrySnapshot,
         if streak < max(params.start_in_orbit_debounce, 1):
             return replace(state, peak_apoapsis=peak), []
         entered = _b5_enter(replace(state, start_in_orbit_streak=0),
-                            B5_ORBIT, snapshot.ut, peak)
-        return replace(
+                            B5_PARK if params.start_in_park else B5_ORBIT,
+                            snapshot.ut, peak)
+        entered = replace(
             entered,
             launch_ut=(float(snapshot.ut) if _is_finite(snapshot.ut) else None),
             start_in_orbit_entry_apoapsis=float(snapshot.apoapsis),
             start_in_orbit_entry_periapsis=float(snapshot.periapsis),
-            start_in_orbit_entry_eccentricity=float(snapshot.eccentricity)), []
+            start_in_orbit_entry_eccentricity=float(snapshot.eccentricity))
+        if params.start_in_park:
+            # The capture burn's own hand-over: same stamps, same entry actions.
+            return replace(
+                entered, warp_cmd=0, warp_to_cmd=None, park_stable_streak=0,
+                capture_apoapsis=float(snapshot.apoapsis),
+                capture_periapsis=float(snapshot.periapsis),
+                capture_eccentricity=float(snapshot.eccentricity)
+            ), _b5_park_entry_actions()
+        return entered, []
 
     # NOT in gate. The streak resets (the debounce must be re-earned in full),
     # and a REAL out-of-gate reading latches `seen_finite` so the give-up below
@@ -14790,6 +14864,9 @@ def _b5_transfer_plan_action(params: B5Params) -> Action:
     the strictly better answer rather than a known refusal."""
     if params.parent_relay_transfer:
         return Action(ACTION_MJ_PLAN_TRANSFER)
+    if params.planned_node_ut > 0.0:
+        return Action(ACTION_ADD_MANEUVER_NODE, value=params.planned_node_dv,
+                      node_ut=params.planned_node_ut, text="Transfer")
     if params.interplanetary_transfer:
         if params.pad_align_ejection:
             return Action(ACTION_MJ_PLAN_INTERPLANETARY_TRANSFER, 0.0)
@@ -17591,10 +17668,7 @@ def b5_decide(state: B5State, snapshot: TelemetrySnapshot) -> Tuple[B5State, Lis
         # (first live B5 flight 2026-07-21). Stray leftover nodes (that unwanted
         # capture burn) are aborted+cleared at the exit so the executor never
         # flies them and the coast hops are not suppressed by node_count > 0.
-        # TRANSFER-BURN uses only the after-burn wedge signal: a no-start TLI
-        # has produced no transfer, and the phase budget owns that outcome
-        # (six live flights: the TLI executor always started).
-        state, stuck, _nostart, burned = _b5_track_burn_stagnation(state, snapshot)
+        state, stuck, nostart, burned = _b5_track_burn_stagnation(state, snapshot)
         consumed = snapshot.node_count < max(state.planned_node_count, 1)
         # Burn-done evidence: the B5/B6 apoapsis floor, or the B7 hyperbolic
         # ejection gate when ejection_ecc_floor > 0 (an escape burn drives the
@@ -17637,6 +17711,22 @@ def b5_decide(state: B5State, snapshot: TelemetrySnapshot) -> Tuple[B5State, Lis
                 % (b5_burn_done_evidence_text(state.params, state.relay_stage),
                    _obs_fmt(snapshot.apoapsis), _obs_fmt(snapshot.eccentricity),
                    snapshot.node_count, _obs_fmt(snapshot.liquid_fuel)),
+                peak), []
+        if nostart and classify_capture_nostart(
+                snapshot.node_ut, snapshot.ut, snapshot.node_count,
+                MAX_CAPTURE_REPLANS) == CAPTURE_NOSTART_FLAKE:
+            # The burn never began and its time is past (DSI-1 flight 1: a ship
+            # that could not turn sat 2280 s behind its node, and the phase
+            # budget is 40,000 s at 1x). A frame before the node is MechJeb's
+            # own hold at 1x, as in CAPTURE-BURN; there is no second plan here.
+            return _b5_named_flake(
+                state,
+                "phase %s: transfer-executor-no-start (orbit unchanged and "
+                "static at 1x for %.0f s with the burn's time past, nodes=%d "
+                "nodeUt=%s ut=%s apErr=%s)"
+                % (B5_TRANSFER_BURN, state.params.burn_nostart_seconds,
+                   snapshot.node_count, _obs_fmt(snapshot.node_ut),
+                   _obs_fmt(snapshot.ut), _obs_fmt(snapshot.ap_error)),
                 peak), []
         stayed = _b5_stay_or_flake(state, snapshot, peak)
         if stayed.done:
@@ -18049,7 +18139,11 @@ def b5_decide(state: B5State, snapshot: TelemetrySnapshot) -> Tuple[B5State, Lis
                         and rounds_pending
                         and snapshot.body in _b5_correction_via_bodies(state.params)
                         and snapshot.node_count == 0
-                        and not _is_finite(snapshot.time_to_soi))
+                        and not _is_finite(snapshot.time_to_soi)
+                        # Always true unless correctionHoldUt is armed; an unread
+                        # clock holds.
+                        and (state.params.correction_hold_ut <= 0.0
+                             or snapshot.ut >= state.params.correction_hold_ut))
         if no_encounter:
             streak = stayed.no_encounter_streak + 1
             if streak >= NO_ENCOUNTER_DEBOUNCE_FRAMES:
@@ -25466,7 +25560,7 @@ def evaluate_b5_assertions(frames, params: B5Params,
         entry_ap = getattr(state, "start_in_orbit_entry_apoapsis", None)
         entry_pe = getattr(state, "start_in_orbit_entry_periapsis", None)
         entry_ecc = getattr(state, "start_in_orbit_entry_eccentricity", None)
-        start_met = (B5_ORBIT in phases
+        start_met = ((B5_PARK if params.start_in_park else B5_ORBIT) in phases
                      and entry_ap is not None and entry_pe is not None
                      and entry_ecc is not None
                      and 0.0 < entry_ap
@@ -25476,7 +25570,8 @@ def evaluate_b5_assertions(frames, params: B5Params,
                      and entry_ecc <= params.start_in_orbit_max_eccentricity)
         start_rows = [AssertionOutcome(
             "startedInHomeOrbit", start_met, entry_ecc,
-            {"required": B5_ORBIT, "body": params.home_body,
+            {"required": B5_PARK if params.start_in_park else B5_ORBIT,
+             "body": params.home_body,
              "apoapsis": entry_ap, "periapsis": entry_pe,
              "maxApoapsis": params.start_in_orbit_max_apoapsis,
              "minPeriapsis": params.start_in_orbit_min_periapsis,
@@ -25753,8 +25848,10 @@ def evaluate_b5_assertions(frames, params: B5Params,
                  "slidingMinSpeed": LANDED_SURFACE_SLIDING_MIN_MPS,
                  "windowSeconds": LANDED_SURFACE_CLASS_WINDOW_SECONDS}))
 
-        return [orbit, soi, flyby, captured, parked, on_body, settled,
-                committed] + mark_rows + start_rows + relay_rows + pad_rows
+        # startInPark flies no transfer: nothing reaches ORBIT or TARGET-FLYBY.
+        transfer_rows = [] if params.start_in_park else [orbit, soi, flyby]
+        return transfer_rows + [captured, parked, on_body, settled,
+                                committed] + mark_rows + start_rows + relay_rows + pad_rows
 
     if params.capture_enabled:
         cap_ap = getattr(state, "capture_apoapsis", None)
@@ -25807,7 +25904,8 @@ def evaluate_b5_assertions(frames, params: B5Params,
                  "maxThrottleInAir": thr,
                  "partsAtExit": getattr(state, "aero_exit_parts", 0),
                  "trimBurn": B5_AERO_TRIM in phases}))
-        return ([orbit, soi, flyby, captured, parked, committed] + aero_rows
+        transfer_rows = [] if params.start_in_park else [orbit, soi, flyby]
+        return (transfer_rows + [captured, parked, committed] + aero_rows
                 + start_rows + relay_rows + pad_rows)
 
     return_body = _b5_return_body(params)

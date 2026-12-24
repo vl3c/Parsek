@@ -768,6 +768,7 @@ C:TakeLoadDroppedRecordingIds
 A:ctx.Phase
 S:"routes"
 C:RouteStore.LoadRoutesFrom
+C:RouteLoadReconcile.CountTodaysTimingFrom
 C:RouteLoadReconcile.ReconcileColdLoadAfterDiscard
 C:RouteStore.RevalidateSources
 S:"OnLoad"

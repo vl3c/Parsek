@@ -29,7 +29,6 @@ namespace Parsek.Reaim
         internal const int LaunchesAskedAtBuild = 11;
 
         // Whole loop, known when it is built.
-        internal const string ReasonNotAsked = "not-asked";
         internal const string ReasonBurnLate = "burn-late";
         internal const string ReasonLaunchMoon = "launch-moon";
         internal const string ReasonOtherAtSun = "other-recording-round-the-sun";

@@ -1,0 +1,197 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Parsek.Logistics;
+using Parsek.Reaim;
+using Xunit;
+
+namespace Parsek.Tests.LoopRules
+{
+    /// <summary>
+    /// One flight in a <see cref="LoopWorld"/>, and the loop unit the product builds for it: as a looped mission
+    /// (<see cref="Loop"/>) or as a supply route (<see cref="AsRoute"/>). Both go through
+    /// <c>MissionLoopUnitBuilder.Build</c>, the one entry both take in the game. The flight is a committed fixture
+    /// (<see cref="Fixture"/>) or any made-up one already in the store (<see cref="FromStore"/>).
+    /// </summary>
+    internal sealed class LoopFlight
+    {
+        internal LoopWorld World;
+        internal string Name;
+        internal RecordingTree Tree;
+        internal List<RecordingTree> Trees;
+        internal List<Recording> Committed;
+        internal GhostPlaybackLogic.LoopUnitSet Units;
+        internal GhostPlaybackLogic.LoopUnit Unit;
+        internal Mission Mission;
+        internal Route Route;
+        /// <summary>Why the product made no loop or route of it; null when <see cref="Unit"/> stands.</summary>
+        internal string Refusal;
+        /// <summary>The live clock the loop is switched on at: the recording's own end.</summary>
+        internal double NowUT;
+
+        internal static void ResetProduct()
+        {
+            ResetStores();
+            ParsekLog.ResetTestOverrides();
+            ParsekLog.SuppressLogging = true;
+        }
+
+        /// <summary>Empties everything a flight leaves in the product, and leaves a test's log capture as it is.</summary>
+        internal static void ResetStores()
+        {
+            ReaimPlaybackResolver.Shared.ClearOverridesForTesting();
+            OptimizerRepeatPassSweepTests.Reset();
+            RouteStore.ResetForTesting();
+            ForgetBuilds();
+            VesselNameStore.ResetForTesting();
+            VesselNameStore.EnsureLaunchIdentityLinkRuleInstalled();
+            GhostPlaybackLogic.ResetForTesting();
+            GhostMapPresence.NoteMapLoopUnits(null); // a probe notes its own
+        }
+
+        /// <summary>A committed fixture's tree (the one whose id starts with <paramref name="treePrefix"/>, else the
+        /// one with the longest flight) with the save's own vessels live beside it.</summary>
+        internal static LoopFlight Fixture(LoopWorld world, string fixture, string treePrefix = null)
+        {
+            string dir = Path.Combine(FixtureCorpus.HarnessSavesRoot(), fixture);
+            Assert.True(Directory.Exists(dir), "fixture missing: " + fixture);
+            OptimizerRepeatPassSweepTests.LoadFixture(dir);
+            VesselNameStore.Load(FixtureCorpus.ScenarioNode(dir));
+            world.AddStationsFromSave(FixtureCorpus.LoadTextNode(Path.Combine(dir, "persistent.sfs")));
+            return FromStore(world, fixture, treePrefix);
+        }
+
+        /// <summary>The flight of a tree that is in the <c>RecordingStore</c> already.</summary>
+        internal static LoopFlight FromStore(LoopWorld world, string name, string treePrefix = null)
+        {
+            List<RecordingTree> trees = RecordingStore.CommittedTrees.ToList();
+            RecordingTree tree = treePrefix != null
+                ? trees.Single(t => t.Id.StartsWith(treePrefix, StringComparison.Ordinal))
+                : trees.OrderByDescending(t => t.Recordings.Values.Max(r => r.EndUT) - t.Recordings.Values.Min(r => r.StartUT)).First();
+            List<Recording> committed = RecordingStore.CommittedRecordings.ToList();
+            CommittedListOptimizer.PopulateLoopSyncParentIndices(committed);
+            foreach (Recording r in committed)
+                CoastBridgePlayback.Bridges(r, world.BridgeBodyOf);
+            return new LoopFlight
+            {
+                World = world, Name = name, Trees = trees, Tree = tree, Committed = committed,
+                NowUT = tree.Recordings.Values.Max(r => r.EndUT),
+            };
+        }
+
+        /// <summary>Loops it as the player does today: switched on now, as often as it can, on true transfer windows
+        /// (<c>MissionStore.SetLoopEnabled</c> stamps those on every loop it switches on).</summary>
+        internal LoopFlight Loop(Action<Mission> change = null)
+        {
+            Mission = new Mission("m-" + Tree.Id, Tree.Id, Name)
+            {
+                LoopPlayback = true, LoopTimeUnit = LoopTimeUnit.Auto, LoopIntervalSeconds = 0.0,
+                LoopAnchorUT = NowUT, LoopTrueWindowsFromUT = NowUT,
+            };
+            change?.Invoke(Mission);
+            return Build();
+        }
+
+        /// <summary>Makes the supply route the route window would offer (<c>RouteCreationService.CreatePausedFromCandidate</c>),
+        /// switches it on now, and takes its backing mission. As often as it can: the interval is one run.</summary>
+        internal LoopFlight AsRoute()
+        {
+            RouteAnalysisResult analysis = RouteAnalysisEngine.AnalyzeTree(Tree);
+            if (!analysis.IsEligible)
+            {
+                Refusal = "no route: " + analysis.Status + " " + analysis.RejectDetail;
+                return this;
+            }
+            Route = RouteBuilder.BuildRoute(analysis, Tree,
+                new RouteBuilder.RouteCreationInputs { Name = Name, DispatchIntervalSeconds = 1.0 },
+                Game.Modes.SANDBOX, () => "route-" + Name, RouteStatus.Paused, allowIntervalBelowTransit: true).Route;
+            if (Route == null)
+            {
+                Refusal = "no route built";
+                return this;
+            }
+            RouteStore.AddRoute(Route);
+            // The last step of the creation: a run that leaves out the docked waits it may.
+            IBodyInfo prior = RouteOrchestrator.LoopUnitBodyInfoForTesting;
+            RouteOrchestrator.LoopUnitBodyInfoForTesting = World.Bodies;
+            try { RouteStaySwitch.SwitchIdle(Route, NowUT, "create"); }
+            finally { RouteOrchestrator.LoopUnitBodyInfoForTesting = prior; }
+            Route.DispatchInterval = Route.RunSeconds;
+            Route.LoopAnchorUT = NowUT;
+            Route.Status = RouteStatus.Active;
+            Mission = RouteBackingMission.BuildMission(Route, NowUT);
+            return Build();
+        }
+
+        /// <summary>The same loop or route after the player saved at <paramref name="ut"/>, quit and loaded again: the mission or
+        /// the route as its save node holds it, the runs that are over marked as delivered, the stations' orbits told from then
+        /// on, and nothing left in the product's memory.</summary>
+        internal LoopFlight Reload(double ut)
+        {
+            var again = new LoopFlight { World = World, Name = Name, Tree = Tree, Trees = Trees, Committed = Committed, NowUT = ut };
+            if (Route != null)
+            {
+                foreach (LaunchTable.Launch over in LaunchTable.First(Unit, 1000).TakeWhile(l => l.UT + Unit.SpanEndUT - Unit.SpanStartUT < ut))
+                {
+                    Route.LastObservedLoopCycleIndex = over.Cycle;
+                    foreach (RouteStop stop in Route.Stops)
+                        stop.LastFiredCycleIndex = over.Cycle;
+                }
+                RouteOrchestrator.ReconcileCursorClock(Route, Unit, ut);
+                var node = new ConfigNode("ROUTE");
+                RouteCodec.SerializeInto(Route, node);
+                again.Route = RouteCodec.DeserializeFrom(node);
+                Assert.NotNull(again.Route);
+                RouteStore.ResetForTesting();
+                RouteStore.AddRoute(again.Route);
+            }
+            else
+            {
+                var node = new ConfigNode("MISSION");
+                Mission.Save(node);
+                again.Mission = Mission.Load(node);
+            }
+            ForgetBuilds();
+            World.TellStationsAnewAt(ut);
+            if (again.Route != null)
+                again.Mission = RouteBackingMission.BuildMission(again.Route, ut);
+            return again.Build();
+        }
+
+        private static void ForgetBuilds()
+        {
+            ReaimPlaybackResolver.Shared.ResetForTesting();
+            StationLockMemo.ResetForTesting();
+            StationLaunchCommitment.ResetForTesting();
+            StationLoopCancel.ResetForTesting();
+        }
+
+        private LoopFlight Build()
+        {
+            Units = MissionLoopUnitBuilder.Build(new List<Mission> { Mission }, Trees, Committed, 30.0, World.Bodies);
+            Refusal = Units == null || Units.Count != 1 ? "the builder made " + (Units?.Count ?? 0) + " loop units" : null;
+            if (Refusal == null)
+                Unit = Units.UnitsByOwner.Values.Single();
+            return this;
+        }
+
+        /// <summary>Plays another unit than the product's, to see what a wrong one looks like.</summary>
+        internal void SetUnit(GhostPlaybackLogic.LoopUnit unit)
+        {
+            Unit = unit;
+            Units = new GhostPlaybackLogic.LoopUnitSet(
+                new Dictionary<int, GhostPlaybackLogic.LoopUnit> { { unit.OwnerIndex, unit } },
+                unit.MemberIndices.ToDictionary(i => i, i => unit.OwnerIndex));
+        }
+
+        internal MissionTrip Trip()
+        {
+            var windows = new Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow>();
+            foreach (int i in Unit.MemberIndices)
+                windows[i] = new GhostPlaybackLogic.LoopUnit.MemberWindow(
+                    Unit.MemberStartUT(i, Committed[i].StartUT), Unit.MemberEndUT(i, Committed[i].EndUT));
+            return MissionTripReader.Read(Tree, windows, Committed);
+        }
+    }
+}

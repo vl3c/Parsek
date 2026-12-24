@@ -301,7 +301,7 @@ so no plain orbit arrival; an end in orbit, so no landing.
 | Burned up, docked, or left the planet again after the pass | `not-landing`, today's look |
 | Landed, then lifted off to orbit | `not-landing`, today's look; not covered here |
 | Low pass over an airless planet (no air section) | as an air pass since 2026-12-23, for a flight that ends in orbit (todo REAIM-AIRLESS-LOW-CAPTURE-ORBIT-JUMP); a flight that lands after it is timed for the landing |
-| Straight from the Mun or Minmus with no Kerbin parking orbit | not aimed at all, as a landing there is not (`surface-part-at-<target>`, section 12) |
+| Straight from the Mun or Minmus with no Kerbin parking orbit | aimed and timed to the moon, as a landing there is (section 15) |
 
 **The parking orbit beside a pass.** The re-timer (`DestinationLoiterTrim`) lines the clock up on the first
 part flown over the target's ground, which here is the pass, and then cut whole revolutions AFTER it. From
@@ -413,7 +413,10 @@ lines of a headless replay, windows 0 and 1.
   changes from the span to the windows. `RouteOrchestrator.ReconcileCursorClock` carries cursors over
   only for the landing reserve. It needs the same service for this change, or the step must keep an
   EXISTING route on its old clock and aim only new ones. DECIDED (owner, 2026-12-23 21:04): a route
-  that already runs takes the new timing from its next launch, so it needs the service.
+  that already runs takes the new timing from its next launch, so it needs the service. BUILT
+  2026-12-24: `RouteLoopClock` forwards the moon launch, and the hand-over (missions design 7.5a)
+  finishes the run under way first. `DecideDecline` is the same for loops and routes; it refuses a
+  station or a landing at the end, which every route has, so step 4 for those is what is left.
 - Deliveries then come once per window, not once per recorded span. Uneven intervals must read well
   in the route's period text.
 
@@ -606,7 +609,8 @@ Every other committed fixture's unit is unchanged to the bit (the digest over al
 
 **What keeps today's look, bit-identical, with `keeps today's look: reason=` in the log:** a mission
 behind a supply route (section 10), another flight that starts first, a station visit, a launch from the
-ground of Minmus with no whole recorded revolution round it before the exit
+ground of Minmus whose windows do not turn (since 2026-12-24, section 16; before that any such launch) with no whole
+recorded revolution round it before the exit
 (`launch-from-the-ground-of-a-turning-moon-with-no-parking-orbit`), with a drop out of warp inside every
 one that could be repeated (`no-parking-revolution-at-the-moon-flown-on-rails-all-the-way`) or with a member standing on the ground
 or in air between that revolution and the exit (`ground-part-after-the-parking-orbit-at-the-moon`), any part in air, near the ground or on it after the moon exit
@@ -790,3 +794,51 @@ The samples beside an orbit lie as near the drawn one as they did to the recorde
 **The wait of section 12 stays as the fallback:** a window that solves on neither step, and a unit whose turn is
 declined (`touches-ground-a-tilted-turn-would-move Kerbin`, `moon-exit-orbit-not-recorded`, `launch-data-after-exit`),
 still launches on a whole Minmus day and waits. On the recorded flight no window needs it.
+
+## 15. Flights that end at a station, on the ground or at a moon of the target (2026-12-24)
+
+Built for loops and supply routes alike. No recorded flight of these shapes is committed yet; the tests fly the
+synthetic flights of `MoonLaunchFixture` for 20 windows each (`ReaimMoonLaunchTests.Arrivals.cs`).
+
+**The rule.** The launch belongs to the moon the ship leaves; the wait at the target belongs to what it meets there.
+Both are the existing pieces: `MoonLaunchTiming` answers when window j leaves, and `ArrivalHoldPlanner` (or the later
+arrival of `LandingTurnHold`) how long it waits. What was missing is that they did not know of each other:
+
+- **Every window arrives by its own time.** A moon launch leaves up to half a moon orbit from its even step, so the
+  wait is worked out from that window's arrival (`HoldArrivingLater`, the moon's `DepartureOffsetSeconds` and the
+  first wait round the moon), not from the cadence.
+- **Room.** The cadence keeps room for one period of each thing the ship may wait for (`LongestWaitAtTarget`) on top of
+  the span and the spread of the launches (`SpreadSeconds`). In the tests it costs no window.
+- **Which row the trip is read from.** A tour of two moons of Jool that began at the Mun was read as a trip from Laythe
+  to Vall. A plan that starts at another body than the planet of the moon gives way to the row that starts at the moon.
+
+**When the moon's times are not taken.** `MoonArrivalRefusal` works the unit out unseen with and without them. They are
+refused only when something would be out of place that is in place without them (`nothing-times-its-arrival`,
+`air-or-ground-part-after-the-moon`); a part nothing can time either way is no reason, because the moon at least is then
+right. A third body on the way (`timed-to-<body>`) is still refused: it needs a tour of its own.
+
+**What counts more when no wait suits all.** A place over the ground under it: the moon over a landing place on it
+(Gilly, whose day does not fit its month), a station over a landing after the dock. The loop's amber text says so.
+A landing after a dock leaves the landing's own trigger off (`DescentTrigger.DecideDirectPathTrigger`): it knows no dock
+and played the landing, and delivered the cargo, up to days before it. Found by the review of PR 3643.
+
+**Measured** (tests, whole orbits and turned launches): a station exact to 0.01 s, one moon exact, a landing place as
+exact as the flight from a planet has it. Laythe and Vall together drift 126 s a launch, inside their tolerance for 9
+launches, the same as from Kerbin.
+
+## 16. From the ground with no parking orbit (2026-12-24)
+
+Section 12 asked every launch from Minmus's ground for a parking orbit to wait in, and section 14 made that wait
+unnecessary: a turned window leaves when the ground and Minmus have turned by the same angle and waits for nothing. The
+orbit is only needed by a window that does not turn. So a flight without a revolution it could repeat (none flown, one
+with a drop out of warp inside, or something on the ground after it) is taken all the same, with
+`MoonPadWait.WithoutParking`, when its launches turn: `MoonArrivalRefusal` settles the launch side on a copy
+(`TurnsWithItsMoon`) and refuses with the old reason when they do not.
+
+- The build line says `parkOrbit=none` in place of the orbit and its laps.
+- A later window that does not solve launches on the moon day nearest its whole moon orbit and waits for nothing: right
+  over its pad, off Minmus by at most half a day of its travel, for that launch only. None of the first 21 windows of
+  `minmus-ground-duna-orbit` does; of 150 windows, 2 to 5 do on trips to Moho, to the ground of Duna and to Laythe and
+  Vall (review of PR 3653).
+- Measured (`minmus-ground-duna-orbit` of `ForgedFlights`, three launches): 0.8 m at Minmus's edge, 3.1 m at Kerbin's,
+  0.9 m at Duna's; it was 293 spheres off at Duna. Lane FFL-7.

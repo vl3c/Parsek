@@ -99,6 +99,10 @@ version did not move:
   ``descent-phase`` event's triggerUT and residual: a window whose arrival chain
   was turned by theta lands on the recorded site theta / 360 of a target day later.
   The plan does not carry it. Absent = 0. Not part of the writer's debounce key.
+- ``CLOCK_EVENT.detailG`` - what a ``descent-phase`` event's window adds to the even
+  step ``phaseAnchorUT + cycle * cadence`` (seconds): a launch from a moon goes when
+  that moon is in place, not on the even step. Written for such units only. Absent
+  (older manifests, every other unit) = 0. Not part of the writer's debounce key.
 - ``DWELL.openLoopUT`` / ``DWELL.closeLoopUT`` (decision 4) - the dwell's own
   interval on the RECORDED clock, which is the only clock a loiter cut lives on, so
   RC-CUT's containment clause becomes evaluable.
@@ -1011,6 +1015,9 @@ class ClockEvent:
     # The OPTIONAL sixth numeric slot. `descent-phase` carries the S4 site-align offset
     # (seconds) in its triggerUT. NaN = absent, which RC-DESCENT reads as 0.
     detail_f: float = NAN
+    # The OPTIONAL seventh numeric slot. `descent-phase` carries what the window's launch
+    # adds to the even step (a moon launch). NaN = absent, which RC-DESCENT reads as 0.
+    detail_g: float = NAN
 
 
 @dataclass(frozen=True)
@@ -1396,7 +1403,8 @@ def parse_render_manifest(text: Optional[str]) -> ManifestSnapshot:
                     detail_c=_num(child, "detailC"), detail_s=_text(child, "detailS"),
                     detail_d=_num(child, "detailD"),
                     detail_e=_num(child, "detailE"),
-                    detail_f=_num(child, "detailF")))
+                    detail_f=_num(child, "detailF"),
+                    detail_g=_num(child, "detailG")))
             elif name == "LINE_BRANCH":
                 line_branches.append(LineBranch(
                     pid=_int(child, "pid"), rec_id=_text(child, "recId"),
@@ -3216,8 +3224,10 @@ def _rule_descent(ctx: _Ctx) -> None:
         if not all(_finite(v) for v in needed) or t_rot <= 0.0:
             ctx.uneval(UNEVAL_DESCENT_PRIMITIVES_ABSENT)
             continue
+        window_anchor_ut = unit.phase_anchor_ut + (
+            e.detail_g if _finite(e.detail_g) else 0.0)
         _conic, entry_ut, trigger_ut = compute_descent_timing(
-            int(e.cycle_index), unit.phase_anchor_ut, unit.cadence_seconds,
+            int(e.cycle_index), window_anchor_ut, unit.cadence_seconds,
             unit.span_start_ut, unit.recorded_deorbit_ut, t_rot,
             capture_shift, unit.loiter_cuts,
             site_align_offset=e.detail_f if _finite(e.detail_f) else 0.0)

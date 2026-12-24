@@ -4356,6 +4356,22 @@ class RealTreeSmokeTests(unittest.TestCase):
         # input carries, joins: 516.
         # The trip a loop-unit build reads from the recording (MissionTrip, its start, stop and
         # station types and MissionTripReader, plan-one-launch-planner.md step 1) joins: 521.
+        # Which trip times a mission (TripTiming, step 1b), which reads the mission and the trip
+        # reader and which the loop unit builder asks, joins: 522.
+        # The flight that counts after a merged Re-Fly (MissionCountingFlight and
+        # MissionCountingRows, LOOP-TIMED-FROM-REPLACED-ATTEMPT) joins: 524.
+        # RouteSplitStay (ROUTE-SPLIT-STAY-WINDOW-NEVER-CLOSED), which reads the tree the split
+        # brancher and the analysis hand it, joins: 525.
+        # The launch planner (step 2a): what it reads (LaunchPlanRequest, LaunchSettings), what it
+        # gives (LaunchPlan) and the choice itself (LaunchPlanner) join: 529. The table of methods
+        # stands on the loop unit builder, so the planner asks it nothing.
+        # The launches of a unit (LaunchTimings, step 4) and its two adapters that read the relaunch
+        # schedule (ListedLaunches) and the ghost playback logic (EvenLaunches) join: 532.
+        # The run a loop finishes on the clock it was started with (EarlierLoopRun, which holds a
+        # LoopUnit and which the unit carries) and the rules one build is timed by (UnitTiming) join,
+        # plan step 3: 534.
+        # The turned moon flight (MoonTurn and MoonTrip, which the launch table asks) joins: 536.
+        # What the launches without a list share (SteppedLaunches) joins: 537.
         # It was [301, 7, 4, 2, 2] on 2026-09-25,
         # [286, 4, 2, 2] on 2026-09-22 and [391, 4, 2] before the 2026-09-14
         # arch PRs shrank the kernel.
@@ -4389,7 +4405,10 @@ class RealTreeSmokeTests(unittest.TestCase):
         # left on, and CheatSwitchMemory puts its heat switch back for the scenario module, so both join: 548.
         # The setup dialog's suit pictures, which name the dresser, and the own ghosts' suits, the dresser of the
         # crew with the engine's source of it, join: 551.
-        self.assertEqual([knot["size"] for knot in self.model["knots"]], [551, 9, 4, 3, 2])
+        # Main at ac16f4adc: TripTiming, the counting flight's two, RouteSplitStay, the launch planner's four, the
+        # launch timings' three, EarlierLoopRun, UnitTiming, the turned moon flight's two and SteppedLaunches
+        # (see above) join: 567.
+        self.assertEqual([knot["size"] for knot in self.model["knots"]], [567, 9, 4, 3, 2])
 
     def test_phase_two_catch_all_count(self):
         # Phase 2's revised placement policy (R1 name families first, then
@@ -4685,6 +4704,21 @@ class RealTreeSmokeTests(unittest.TestCase):
         # (507 -> 471, 471 -> 441, 441 -> 418, 418 -> 396).
         # SavedFlightHold and RouteLostEnd do too (509 -> 473, 473 -> 443, 443 -> 420, 420 -> 398).
         # CirclingDeparture goes with the ghost playback cut (510 -> 474, 474 -> 443).
+        # The run cargo types stay in the knot after the route cut, which so drops fewer types
+        # (513 -> 477, 477 -> 446, 446 -> 423, 423 -> 405).
+        # PostWalkActionReconciler.PassAnswers sits on the uncut side of all four
+        # (514 -> 478, 478 -> 447, 447 -> 424, 424 -> 406), and so does RouteCirclingFuel
+        # (515 -> 479, 479 -> 448, 448 -> 425, 425 -> 407).
+        # StationOverhead (see above) goes with the ghost playback cut (516 -> 480, 480 -> 448).
+        # The five trip types stay after the first cut; the playback cut takes three of them
+        # (521 -> 485, 485 -> 450, 450 -> 427, 427 -> 409).
+        # TripTiming sits on the uncut side of all four (522 -> 486, 486 -> 451, 451 -> 428, 428 -> 410).
+        # The two counting flight types and RouteSplitStay stay in all four (525 -> 489, 489 -> 454,
+        # 454 -> 431, 431 -> 413).
+        # LaunchPlan goes with the ghost playback cut, which so drops as many types as the flight
+        # controller and is first; the other three planner types stay after all four
+        # (529 -> 493, 493 -> 457, 457 -> 434, 434 -> 416). The three launch types of step 4 go with
+        # the first cut too (532 -> 493), and so do EarlierLoopRun and UnitTiming (534 -> 493).
         # On the multiplayer line:
         # The edge census's tracker sits on the uncut side of all four (501 -> 465, 465 -> 436,
         # 436 -> 413).
@@ -4719,22 +4753,23 @@ class RealTreeSmokeTests(unittest.TestCase):
         # playback cut (546 -> 505, 505 -> 470, 470 -> 449, 449 -> 431).
         # The debug menu's two (R3E-09): 548 -> 507, 507 -> 472, 472 -> 450, 450 -> 432.
         # The suit pictures and the own ghosts' suits: 551 -> 509, 509 -> 474, 474 -> 452, 452 -> 434.
+        # Main at ac16f4adc: sixteen more, and as on main LaunchPlan puts the ghost playback cut first
+        # (567 -> 523, 523 -> 481, 481 -> 459, 459 -> 441).
         first, second, third = self.model["knots"][0]["cuts"][:3]
-        self.assertEqual(first["sink"], "ParsekFlight")
-        # Both lines together (2026-12-22), without the lane: 499 -> 462, 462 -> 432, 432 -> 410, 410 -> 391.
-        self.assertEqual(first["sizeBefore"], 551)
-        self.assertEqual(first["sizeAfter"], 509)
+        self.assertEqual(first["sink"], "GhostPlaybackLogic")
+        self.assertEqual(first["sizeBefore"], 567)
+        self.assertEqual(first["sizeAfter"], 523)
+        for dropped in ("LoopUnit", "MissionPeriodicity", "MissionRelaunchSchedule"):
+            self.assertIn(dropped, first["droppedReferences"])
+        self.assertEqual(second["sink"], "ParsekFlight")
+        self.assertEqual(second["sizeBefore"], 523)
+        self.assertEqual(second["sizeAfter"], 481)
         for service in ("ParsekFlightGhostPositioner", "ParsekFlightMapMarkers", "ParsekWindowSet",
                         "ParsekFlightMergeFlow",
                         "ParsekFlightPlaybackHost", "ParsekFlightPostSwitchAutoRecord",
                         "ParsekFlightSpawnHost", "ParsekFlightSplitBrancher",
                         "ParsekFlightSurfaceCapture", "ParsekFlightSwitchContinuation"):
-            self.assertIn(service, first["droppedReferences"])
-        self.assertEqual(second["sink"], "GhostPlaybackLogic")
-        self.assertEqual(second["sizeBefore"], 509)
-        self.assertEqual(second["sizeAfter"], 474)
-        for dropped in ("LoopUnit", "MissionPeriodicity", "MissionRelaunchSchedule"):
-            self.assertIn(dropped, second["droppedReferences"])
+            self.assertIn(service, second["droppedReferences"])
         # File-placement PR 4 (2026-11-07) deleted OrbitReseed -> GhostMapPresence;
         # that made the launch-identity cut (dropping its RecordingSidecarStore and
         # VesselNameStore references) beat the flight controller for second
@@ -4762,13 +4797,13 @@ class RealTreeSmokeTests(unittest.TestCase):
         # The Route Trim window (see above) puts the route third (419 -> 399) and the
         # scenario module fourth (399 -> 380).
         self.assertEqual(third["sink"], "ParsekScenario")
-        self.assertEqual(third["sizeBefore"], 474)
-        self.assertEqual(third["sizeAfter"], 452)
+        self.assertEqual(third["sizeBefore"], 481)
+        self.assertEqual(third["sizeAfter"], 459)
         self.assertIn("CommittedListOptimizer", third["droppedReferences"])
         fourth = self.model["knots"][0]["cuts"][3]
         self.assertEqual(fourth["sink"], "Route")
-        self.assertEqual(fourth["sizeBefore"], 452)
-        self.assertEqual(fourth["sizeAfter"], 434)
+        self.assertEqual(fourth["sizeBefore"], 459)
+        self.assertEqual(fourth["sizeAfter"], 441)
         self.assertEqual(
             fourth["droppedReferences"], ["RouteCodec", "RouteDispatchEvaluator", "RouteIds"])
 

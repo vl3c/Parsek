@@ -1549,6 +1549,23 @@ namespace Parsek
         }
 
         /// <summary>
+        /// True when this recording's ship took cargo from the ground between two instants: a drill
+        /// or converter that filled a tank, or one that never
+        /// stopped (what it made is unknown).
+        /// </summary>
+        internal bool MinedBetween(double fromUT, double toUT)
+        {
+            for (int i = 0; RouteHarvestWindows != null && i < RouteHarvestWindows.Count; i++)
+            {
+                RouteHarvestWindow w = RouteHarvestWindows[i];
+                if (w != null && w.StartUT < toUT && (w.IsOpen
+                    || (w.EndUT > fromUT && w.GainedCargo)))
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>
         /// Split step: partitions <see cref="RouteHarvestWindows"/> between this recording
         /// (the earlier half) and <paramref name="second"/> (the later half of a cut at
         /// <paramref name="splitUT"/>) by each window's <see cref="RouteHarvestWindow.StartUT"/>:
@@ -2083,6 +2100,7 @@ namespace Parsek
         bool IPlaybackTrajectory.PlaybackEnabled => GhostVisible;
         bool IPlaybackTrajectory.IsDebris => IsDebris;
         string IPlaybackTrajectory.ParentAnchorRecordingId => ParentAnchorRecordingId;
+        string IPlaybackTrajectory.StartSituation => StartSituation;
         string IPlaybackTrajectory.TerminalOrbitBody => TerminalOrbitBody;
         double IPlaybackTrajectory.TerminalOrbitSemiMajorAxis => TerminalOrbitSemiMajorAxis;
         double IPlaybackTrajectory.TerminalOrbitEccentricity => TerminalOrbitEccentricity;

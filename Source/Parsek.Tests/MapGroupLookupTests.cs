@@ -1474,8 +1474,8 @@ namespace Parsek.Tests
                 bad.Add("the arc Prefix must leave every stock draw to stock, on the plan");
             if (Count(planBody, "ParsekLog.") != 0)
                 bad.Add("the arc plan (PlanArcClip) must log nothing: the placement pass asks it every frame");
-            if (Count(planAfter, "arcDirectorDrive ? p.Plan.FromUT : GhostMapPresence.MapLiveUTToEffUT(p.Plan.FromUT, arcShift);") != 1
-                || Count(planAfter, "arcDirectorDrive ? p.Plan.ToUT : GhostMapPresence.MapLiveUTToEffUT(p.Plan.ToUT, arcShift);") != 1
+            if (Count(planAfter, "arcLiveClock ? p.Plan.FromUT : GhostMapPresence.MapLiveUTToEffUT(p.Plan.FromUT, arcShift);") != 1
+                || Count(planAfter, "arcLiveClock ? p.Plan.ToUT : GhostMapPresence.MapLiveUTToEffUT(p.Plan.ToUT, arcShift);") != 1
                 || Count(afterPlan, "double startUTRaw = clip.FromRaw;") != 1
                 || Count(afterPlan, "double endUTRaw = clip.ToRaw;") != 1
                 || Count(afterPlan, "OrbitArcSampler.SampleSegmentArc(orbit, startUTRaw, endUTRaw, orbitPoints);") != 1)
@@ -2235,8 +2235,8 @@ namespace Parsek.Tests
 
             // 29b. (reviewer mA, Prefix side) the bounds sampled instead of the plan's window.
             AssertReds(real, ArcPatchFile, patch.Replace(
-                "arcDirectorDrive ? p.Plan.FromUT : GhostMapPresence.MapLiveUTToEffUT(p.Plan.FromUT, arcShift);",
-                "arcDirectorDrive ? startUT : GhostMapPresence.MapLiveUTToEffUT(startUT, arcShift);"),
+                "arcLiveClock ? p.Plan.FromUT : GhostMapPresence.MapLiveUTToEffUT(p.Plan.FromUT, arcShift);",
+                "arcLiveClock ? startUT : GhostMapPresence.MapLiveUTToEffUT(startUT, arcShift);"),
                 "reads the bounds after its plan");
 
             // 29c. (reviewer mE) the dump tap recording the stored segment, not the drawn window.

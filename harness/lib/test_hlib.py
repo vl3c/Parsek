@@ -5279,7 +5279,11 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # flight, `total=5` literal with the split regexed). Not an H-series id. LEFT the same day (`_0207`), pinned whole.
     # The later campaign lanes (multiplayer T-57) ENTERED on 2026-12-24 as RCA-1 did, and LEFT the same day,
     # pinned whole (campaign `mun-1`); RCB-5 has no batch.
+    # FFL-4-opm-polta-priax ENTERED on 2026-12-24 (the OuterPlanetsReplay category in FLIGHT, `total=2`
+    # literal with the split regexed; 1 / 1 predicted: without the `outer-planets` preset its second
+    # cell skips). Not an H-series id. It leaves on its first green flight.
     INTERIM_PIN_IDS: set = {
+        "FFL-4-opm-polta-priax",
         "FGV-1-fairing-ghost-visual",
         "RW-28-cheat-rows-kept-on-rewind",
     }
@@ -11397,6 +11401,34 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "PAIR-1b-shared-folder-handshake.toml": "tier=operator by MECHANISM, NOT debt: half B of the pair PAIR-1 (see PAIR-1a). AUTHORED 2026-11-17, NEVER FLOWN; owed: its first paired flight (with PAIR-1a), then the ordinary promotion call",
         "RACE-13a-paired-copies.toml": "tier=operator by MECHANISM, NOT debt: half A of the pair RACE-13 (multiplayer T-34), which needs two stock-tree install copies started together by the parallel runner with no copy lease live: two games fly and share on one race folder at the same time. LIVE-PROVEN on its first flight, 2026-12-24_0555",
         "RACE-13b-paired-copies.toml": "tier=operator by MECHANISM, NOT debt: half B of the pair RACE-13 (see RACE-13a). LIVE-PROVEN on its first flight, 2026-12-24_0555",
+        # FLIGHTS NOBODY RECORDED (presets `forged-*`), 2026-12-24.
+        "FFL-1-forged-synchronous-station-route.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day `2026-12-24_0612`, tag `flown`), NOT debt; a made-up flight from the pad to a station in a synchronous orbit of Kerbin, run as a supply route: the drawn ship at the live station and 10 LiquidFuel on two launches; its steps and lines are checked headless (RouteTimelineLaneTests); owed: the ordinary promotion call",
+        "FFL-2-forged-low-mun-stations-route.toml": "tier=operator by the calibration discipline (authored 2026-12-24, never flown, tag `pending-flight`), NOT debt; a made-up route between two Mun stations, the first 20 km up (todo ROUTE-LOW-STATION-READS-AS-GROUND, fixed): the ship leaves the low station and docks at the live high one on two launches; its steps and lines are checked headless (RouteTimelineLaneTests); owed: the first flight, then the ordinary promotion call",
+        "FFL-3-kerbin-duna-burn-round-the-sun.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day `2026-12-24_0747`, tag `flown`), NOT debt; loops a made-up trip to Duna with a second burn round the Sun for three launches, both edges each time; its stops and lines are checked headless (ReplayLaneSpecTests); owed: the ordinary promotion call",
+        "FFL-4-opm-polta-priax.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day `2026-12-24_0723`, tag `flown`), NOT debt; on modded-planets: holds seven bodies of the install to the table the made-up flights are computed with, then loops a flight between two moons of Urlum for three launches; its stops and lines are checked headless (ReplayLaneSpecTests); owed: the ordinary promotion call",
+        "FFL-5-opm-neidon-thatmo-orbit.toml": "tier=operator by the calibration discipline (authored 2026-12-24, never flown, tag `pending-flight`), NOT debt; on modded-planets: loops a made-up flight from Neidon to its retrograde moon Thatmo for three launches; its stops and lines are checked headless (ReplayLaneSpecTests); owed: the first flight, then the ordinary promotion call",
+        "FFL-6-opm-kerbin-tal-landing.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day `2026-12-24_0733`, tag `flown`), NOT debt; a reading lane for todo OPM-MOON-OF-A-MOON-NOT-TIMED on modded-planets: loops a made-up landing on a moon of a moon for three launches and meets it; its stops and lines are checked headless (ReplayLaneSpecTests); owed: the ordinary promotion call",
+        "FFL-7-minmus-ground-duna-orbit.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day at 6e5d7b508, tag `flown`), NOT debt; loops a made-up flight from the ground of Minmus straight to Duna, with no orbit there to wait in, for three launches, all three edges each time (todo LOOP-FROM-A-MOON-NOT-TIMED); its stops and lines are checked headless (ReplayLaneSpecTests); owed: the ordinary promotion call",
+        "FFL-8-minmus-orbit-duna-landing.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day at 6e5d7b508, tag `flown`), NOT debt; loops a made-up flight from an orbit round Minmus to a landing on Duna for three launches: two edges and the landing place each time; its stops and lines are checked headless (ReplayLaneSpecTests); owed: the ordinary promotion call",
+        "IR-16-duna-route-two-deliveries-watched.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day `2026-12-24_0753`, tag `flown`), NOT debt; todo ROUTES-FINISH-1-0-6 B7 (plan T5.7a) on interbody-route-recorded: two deliveries of the save's Duna route on its transfer windows, the first watched from the station with the drawn ship at the live one, exact tank totals, and the save's Mun route linked to it, flying once after each run (B8); its steps and lines are checked headless (RouteTimelineLaneTests); owed: the ordinary promotion call",
+        "LSD-22-route-orbital-later-runs-long-warp.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day `2026-12-24_0526`, tag `flown`), NOT debt; todo ROUTES-FINISH-1-0-6 C3 (plan-one-launch-planner 4.5) on bdock-redock-transfer-recorded: runs 3 and 4 of a route between two orbiting stations circle two laps each after the destination was moved, both under one 1000x warp, with exact Ore and propellant totals; its steps and lines are checked headless (RouteTimelineLaneTests); owed: the ordinary promotion call",
+        "LSD-21-route-orbital-refly-merge.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day `2026-12-24_0744`, tag `flown`), NOT debt; todo ROUTES-FINISH-1-0-6 B10 (plan T5.10) on bdock-redock-transfer-recorded: a Re-Fly from a separation on the pad while a route between two orbiting stations has its ship under way, merged; the delivery taken back is made once more, the next run is on schedule; its steps and lines are checked headless (RouteTimelineLaneTests); owed: the ordinary promotion call",
+        # ONE ORBITAL ROUTE OVER A REWIND, A RE-FLY AND LONG WARPS, 2026-12-24.
+        "LSD-20-route-orbital-rewind-to-launch.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day `2026-12-24_0741`, tag `flown`), NOT debt; todo ROUTES-FINISH-1-0-6 B10 (plan T5.10) on bdock-redock-transfer-recorded: Rewind to Launch through a running route between two orbiting stations, the two later deliveries made again once each; its steps and lines are checked headless (RouteTimelineLaneTests); owed: the ordinary promotion call",
+        # TWO LOOPS AND A ROUTE AT ONCE, 2026-12-24.
+        "LP-8-two-loops-beside-a-mun-route.toml": "tier=operator by the calibration discipline (authored 2026-12-24, never flown, tag `pending-flight`), NOT debt; loops two missions of `interbody-route-recorded` while its Mun route runs; its stops and lines are checked headless (ReplayLaneSpecTests); owed: the first flight, then the ordinary promotion call",
+        # REPLAYS OF RECORDED FLIGHTS, second batch, 2026-12-24: moons of Duna and Eve, and Eeloo, on three launches.
+        "LP-9-kerbin-duna-ike-three-launches.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day `2026-12-24_0642`, tag `flown`), NOT debt; loops DD1's `duna-ike-recorded` for three launches, Kerbin's edge and Ike's each time, the third in the Tracking Station; its stops and lines are checked headless (ReplayLaneSpecTests); owed: the ordinary promotion call",
+        "LP-10-kerbin-eve-gilly-three-launches.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day `2026-12-24_0705`, tag `flown`), NOT debt; loops `eve-gilly-recorded` for three launches, Gilly's edge each time, with a save and an F9 before the third; its stops and lines are checked headless (ReplayLaneSpecTests); owed: the ordinary promotion call",
+        "LP-11-kerbin-eeloo-three-launches.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day `2026-12-24_0646`, tag `flown`), NOT debt; loops `eeloo-orbit-recorded` for three launches, Kerbin's edge and Eeloo's each time; its stops and lines are checked headless (ReplayLaneSpecTests); owed: the ordinary promotion call",
+        # REPLAYS OF RECORDED FLIGHTS, 2026-12-24: loops at their edges, late launches and landings.
+        "LP-1-vall-tylo-three-launches-reload.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day `2026-12-24_0525`, tag `flown`), NOT debt; loops B43's `vall-tylo-recorded` for three launches, both edges each time, with a save and an F9 between the edges of launch 0; its stops and lines are checked headless (ReplayLaneSpecTests); owed: the ordinary promotion call",
+        "LP-2-laythe-tylo-warp-over-edges-ts.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day `2026-12-24_0618`, tag `flown`), NOT debt; loops B44's `laythe-tylo-recorded`: launch 0 over both edges under rails warp, launch 1 over Tylo's in the Tracking Station; its stops and lines are checked headless (ReplayLaneSpecTests); owed: the ordinary promotion call",
+        "LP-3-laythe-vall-ten-years-on.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day `2026-12-24_0751`, tag `flown`), NOT debt; loops B17's `vall-transfer-recorded` and reads both edges on launch 0 and on launch 869, ten Kerbin years later; its stops and lines are checked headless (ReplayLaneSpecTests); owed: the ordinary promotion call",
+        "LP-4-kerbin-jool-tylo-three-launches.toml": "tier=operator by the calibration discipline (authored 2026-12-24, never flown, tag `pending-flight`), NOT debt; loops B35's `jool-tylo-recorded` for three launches, Kerbin's edge and Tylo's each time; its stops and lines are checked headless (ReplayLaneSpecTests); owed: the first flight, then the ordinary promotion call",
+        "LP-5-kerbin-jool-bop-three-launches-reload.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day `2026-12-24_0605`, tag `flown`), NOT debt; loops B36's `jool-bop-recorded` for three launches, Kerbin's edge and Bop's each time, with a save and an F9 on the way of launch 1; its stops and lines are checked headless (ReplayLaneSpecTests); owed: the ordinary promotion call",
+        "LP-6-moho-landing-two-launches.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day `2026-12-24_0511`, tag `flown`), NOT debt; the first lane on `moho2-landing-stock`: loops the owner's Moho landing, Kerbin's edge and a far watch down to the ground on two launches; its stops and lines are checked headless (ReplayLaneSpecTests); owed: the ordinary promotion call",
+        "LP-7-mun-landing-v4-three-launches.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day `2026-12-24_0559`, tag `flown`), NOT debt; the first loop of a landing committed under split rule 4 (`mun-landing-recorded-v4`): the Mun's edge on three launches, a far watch down to the ground on launches 0 and 2; its stops and lines are checked headless (ReplayLaneSpecTests); owed: the ordinary promotion call",
         # THE REWIND / FAST-FORWARD CAREER CYCLES, 2026-11-30 (V's go, rewind-ff-state-checks).
         "RFF-1-c1-one-cycle.toml": "tier=operator by MECHANISM, NOT debt: its host is the operator-local fixture `parsek-c1` (V's career, staged from a copy, never committed), so a cadence tier would red everywhere as INVALID(staging). One career-start rewind and fast-forward compared save to save (careerCompare) plus the Tracking Station ghost count before and after. LIVE-PROVEN 2026-11-30",
         "RFF-2-c1-three-cycles.toml": "tier=operator by MECHANISM, NOT debt: RFF-1's operator-local host and cycle, three times in a row, each save compared with the one reference. LIVE-PROVEN 2026-11-30",
@@ -11815,6 +11847,9 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "LSD-18-route-three-stations-docked-wait.toml": "tier=operator by the calibration discipline (live-proven 2026-12-23 `2026-12-23_1016`), NOT debt; todo ROUTES-FINISH-1-0-6 T2.6 on station-trio-recorded: a route A to B to C waits docked at B and docks at live C on both runs",
         "RDK-5-origin-redock-route.toml": "tier=operator by the calibration discipline (live-proven 2026-12-23 `2026-12-23_1025`), NOT debt; todo ROUTES-FINISH-1-0-6 T6.1 on bdock-origin-redock-recorded: two docks in a row at the start station are one visit, one Send moves 75 Ore",
         "RDK-6-station-flown-redock-route.toml": "tier=operator by the calibration discipline (live-proven 2026-12-23 `2026-12-23_1116`), NOT debt; todo ROUTES-FINISH-1-0-6 T6.6 on bdock-station-flown-recorded: a dock flown by the station joins that station's stop, one Send moves the net 15 Ore",
+        "RDK-7-split-stay-eva-undock.toml": "tier=operator by the calibration discipline (authored 2026-12-24, never flown, tag `pending-flight`), NOT debt; todo ROUTE-SPLIT-STAY-WINDOW-NEVER-CLOSED on bdock-second-dock-recorded: a kerbal goes out and comes back while docked, 50 LiquidFuel move, and the undock closes the dock's window three recordings back; owed: the first flight, then the ordinary promotion call",
+        "LX-3-loop-after-merged-refly.toml": "tier=operator by the calibration discipline (authored 2026-12-24, never flown, tag `pending-flight`), NOT debt; todo LOOP-TIMED-FROM-REPLACED-ATTEMPT on refly-split-crewed-merged: a mission with a merged Re-Fly is looped, its clock and its ghosts are the new attempt's and the Log shows one Launch and one Flown again row; owed: the first flight, then the ordinary promotion call",
+        "FW-39-far-watch-looped-dropped-stage.toml": "tier=operator by the calibration discipline (authored 2026-12-24, never flown, tag `pending-flight`), NOT debt; todo FAR-WATCH-LOOPED-DEBRIS-HELD-AT-END on bdock-relative-recorded: a far watch follows the booster a looped launch drops, on the loop's clock, for 32 s; owed: the first flight, then the ordinary promotion call",
         "LSD-17-route-orbital-f9-and-cold-load.toml": "tier=operator by the calibration discipline (live-proven 2026-12-23), NOT debt; todo ROUTES-FINISH-1-0-6 B10 (plan-routes-1-0-6 T5.10) on bdock-redock-transfer-recorded: a route between two orbiting stations loaded with F9 and through the main menu in the middle of a run, each delivery once",
         "RVR-30-route-window-trim-goto-watch.toml": "tier=operator by the calibration discipline (authored 2026-12-23, green the same day, tag `flown`), NOT debt; todo ROUTES-FINISH-1-0-6 B4 and B5 (plan-routes-1-0-6 T5.4, T5.5) on rover-relay-c-recorded: the Trim window's Apply, then the route row's Go to and Watch",
         "RVR-29-route-ended-at-earlier-stop.toml": "tier=operator by the calibration discipline (live-proven 2026-12-23), NOT debt; todo ROUTES-FINISH-1-0-6 B3 (plan-routes-1-0-6 T5.3) on depot-route-ground-stop-derived: a two-stop route trimmed at its end only runs twice to its first stop, nothing at the dropped one",
@@ -11888,10 +11923,20 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "B49-minmus-duna-transfer.toml": "tier=operator by the calibration discipline (derived windows, first run is a calibration reading), NOT debt; the moon-launch shape (2026-12-22, todo REAIM-MOON-LAUNCH, plan-reaim-moon-launch.md step 1): the new moon-Kerbin-planet machine from `minmus-park-kerbalx`, Minmus -> low Kerbin periapsis burn -> Duna orbit in one recording, to harvest `minmus-duna-recorded` for its loop lane; LIVE-PROVEN 2026-12-22 (`2026-12-22_1806`, PASS attempt 1) and harvested; owed: the ordinary promotion call",
         "B49G-minmus-ground-duna-transfer.toml": "tier=operator by the calibration discipline (derived windows, first run is a calibration reading), NOT debt; the moon-launch shape from the ground (2026-12-23, todo REAIM-MOON-LAUNCH, plan-reaim-moon-launch.md section 11): the moon-ground-Kerbin-planet machine from `minmus-park-kerbalx`, a landing on Minmus with nothing recorded, then one recording from its ground to Duna orbit, to harvest `minmus-ground-duna-recorded` for its loop lane V49G; LIVE-PROVEN 2026-12-23 (`2026-12-23_0726`, attempt 2; attempt 1 `_0712` tipped over landing) and harvested; owed: the ordinary promotion call",
         "B49K-minmus-kerbin-park-duna-transfer.toml": "tier=operator by the calibration discipline (derived windows, first run is a calibration reading), NOT debt; the moon-launch shape (2026-12-22, todo REAIM-MOON-LAUNCH, plan-reaim-moon-launch.md step 1): B49 with a kept 150 x 8,000 km Kerbin parking orbit of three revolutions before the escape burn, to harvest `minmus-kpark-duna-recorded` for its loop lane; LIVE-PROVEN 2026-12-22 (`2026-12-22_1828`, PASS attempt 1) and harvested; owed: the ordinary promotion call",
+        "MINE-17-launched-miner-mining-start-clamp.toml": "tier=operator by the calibration discipline (authored 2026-12-24, first flight owed), NOT debt; plan-routes-1-0-6 T5.0e / T5.11: MINE-5b's flight started as a launch with ore aboard, its route trimmed to the mining site delivers the mined part alone; harvest `miner-launch-recorded`",
+        "MDK-0-minmus-docking-ship-record.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day `2026-12-24_0250`, tag `flown`), NOT debt; plan-routes-1-0-6 T5.7b: B12's flight by a ship with a docking port, harvested as `minmus-dock-ship-recorded` for the Minmus depot dock",
+        "DSS-1-second-duna-station-dock-record.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day `2026-12-24_0416`, tag `flown`), NOT debt; plan-routes-1-0-6 T5.0d: the recorded Duna station flight docks with a second Duna station by drift; harvest `duna-two-stations-recorded`",
+        "SUN-1-sun-orbit-dres-record.toml": "tier=operator by the calibration discipline (authored 2026-12-24, first flight owed), NOT debt; plan-one-launch-planner 4.4 step 6: the first recorded flight that starts round the Sun; harvest `sun-orbit-dres-recorded`",
+        "TOF-1-slow-duna-trip-record.toml": "tier=operator by the calibration discipline (authored 2026-12-24, first flight owed), NOT debt; plan-one-launch-planner 4.4 step 6: the first recorded trip of more than one and a half turns round the Sun; harvest `duna-slow-trip-recorded`",
+        "TOF-2-fast-jool-trip-record.toml": "tier=operator by the calibration discipline (authored 2026-12-24, first flight owed), NOT debt; plan-one-launch-planner 4.4 step 6: the first recorded open Sun path; harvest `jool-fast-trip-recorded`",
+        "MDK-1-minmus-station-dock-record.toml": "tier=operator by the calibration discipline (authored 2026-12-24, first flight owed), NOT debt; plan-routes-1-0-6 T5.7b: MDK-0's ship docks with the first Minmus station by drift; harvest `minmus-station-recorded`",
+        "DSL-1-duna-station-landing-record.toml": "tier=operator by the calibration discipline (authored 2026-12-24, first flight owed), NOT debt; plan-routes-1-0-6 T5.0d: the owner's recorded Kerbin -> Duna station delivery taken up again after its undock and landed on Duna, to harvest `duna-station-landing-recorded`; its patterns, fuel and machine are checked headless (missions/lib/test_b51_park_landing.py)",
+        "DSI-1-duna-station-ike-orbit-record.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day `2026-12-24_0623`, tag `flown`), NOT debt; plan-routes-1-0-6 T5.0d: the same flight carried on to an Ike orbit with B36's machine, to harvest `duna-station-ike-recorded`",
         "B50-mun-duna-transfer.toml": "tier=operator by the calibration discipline (derived windows, first run is a calibration reading), NOT debt; the moon-launch shape (2026-12-22, todo REAIM-MOON-LAUNCH, plan-reaim-moon-launch.md step 1): B49 from `mun-park-kerbalx`, Mun -> low Kerbin periapsis burn -> Duna orbit, to harvest `mun-duna-recorded` for its loop lane; LIVE-PROVEN 2026-12-22 (`2026-12-22_1904`, PASS attempt 1) and harvested; owed: the ordinary promotion call",
         "V49G-minmus-ground-duna-player-loop.toml": "tier=operator by the calibration discipline (tag `flown`), NOT debt; track S step S5 (todo REAIM-MOON-LAUNCH, plan-reaim-moon-launch.md sections 11 and 14): loops B49G's `minmus-ground-duna-recorded`, one flight from the ground of Minmus, watches it on the ground, over the burn out of Minmus orbit and through the capture burn at Duna, and reads the crossing census on launches 0 and 1; LIVE-PROVEN 2026-12-23 (`2026-12-23_1207`, its third flight); its stops and log patterns are checked headless (MoonLaunchLaneSpecTests); owed: the ordinary promotion call",
         "V3A-duna-aerocapture-loop.toml": "tier=operator by the calibration discipline (LIVE-PROVEN 2026-12-23, `2026-12-23_1609`), NOT debt; todo REAIM-AEROCAPTURE-ARRIVAL-JUMP, plan-reaim-moon-launch.md section 9: loops B17A's `duna-aerocapture-recorded`, V3L2's shape, a far watch through the pass in Duna's air and the parking burn; its stops and lines are checked headless (DunaAirLoopLaneSpecTests); owed: the ordinary promotion call",
         "LCO-1-dres-low-capture-orbit-loop.toml": "tier=operator by the calibration discipline (authored 2026-12-23, first flight owed), NOT debt; todo REAIM-AIRLESS-LOW-CAPTURE-ORBIT-JUMP, plan-reaim-moon-launch.md section 9.",
+        "V3M-moho-landing-loop.toml": "tier=operator by the calibration discipline (authored 2026-12-24, never flown, tag `pending-flight`), NOT debt; todo REAIM-LANDING-ARRIVAL-TURN: loops preset `moho-direct-landing`, a flight that lands straight on Moho, over one launch that crosses Moho's edge clean and one that steps over it; its stops and lines are checked headless (MohoLandingLaneTests); owed: the first flight",
         "V3P-duna-long-park-landing-loop.toml": "tier=operator by the calibration discipline (LIVE-PROVEN 2026-12-23, `2026-12-23_1558`), NOT debt; todo REAIM-LANDING-CAPTURE-BURN-STEP, plan-reaim-moon-launch.md section 9: loops B17P's `duna-long-park-landing-recorded`, V3L2's shape, a far watch through the capture burn and the cut parking orbit and another down to the ground; its stops and lines are checked headless (DunaAirLoopLaneSpecTests); owed: the ordinary promotion call",
         "V3S-duna-sun-burn-landing-loop.toml": "tier=operator by the calibration discipline (LIVE-PROVEN 2026-12-23, `2026-12-23_1710`), NOT debt; todo FLYBY-SEAM-CENSUS-MISSES-JUMPS, plan-reaim-two-arc-trips.md section 8 step 4: loops `duna3-landing-stock`, V20M's stops on two launches plus far watches through the burn round the Sun, the capture burn and the landing; its stops and lines are checked headless (ReaimKeptFirstLegLaneSpecTests); owed: the ordinary promotion call",
         "V49M-minmus-duna-player-loop.toml": "tier=operator by the calibration discipline (authored 2026-12-22, first flight `2026-12-22_2056` PARSEK-FAIL and fixed since, tag `pending-flight`), NOT debt; track S step S5 (todo REAIM-MOON-LAUNCH, plan-reaim-moon-launch.md section 11): loops B49's `minmus-duna-recorded`, one recording straight from Minmus, and reads the crossing census at the Minmus and Kerbin exits of launches 0 and 1 and at Duna's edge; its stops and log patterns are checked headless (MoonLaunchLaneSpecTests); green 2026-12-23 before the launches turned; owed: the re-flight of the turned launches, then the ordinary promotion call",
@@ -16752,8 +16797,8 @@ class AnomalyGroundTruthEnumerationTests(unittest.TestCase):
         # the contract - the membership is.
         self.assertEqual(
             [("unaccounted-drawn-recording", "Source/Parsek/MapRender/MapRenderProbe.cs:590"),
-             ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:864"),
-             ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:3039")],
+             ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:886"),
+             ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:3042")],
             list(hlib.ANOMALY_REASONS_RAISED_UNGATED),
             "the report-only instrument list changed - that is a calibration "
             "decision (defect signal vs instrument), not a bookkeeping edit")
@@ -28644,13 +28689,14 @@ FLOWN_SCENE_SKIP_LINE_2026_11_16 = (
 # DERIVED, NOT YET FLOWN: main added the probe-lens cell on 2026-12-04 (one FLIGHT pass;
 # main's own flight read 26 / 15 / 11), and R3W-33 added ForeignPoseIsDrawn on 2026-12-22
 # (one more FLIGHT pass), and R3W-18 StyledGhostMapVesselKeepsColor on 2026-12-23 (one more),
-# so all the additions together read 30 / 18 / 12.
+# so all the additions together read 30 / 18 / 12. Main's creation-frame cell passes since 2026-12-24
+# instead of skipping (todo GHOST-ICON-WRONG-CLOCK-WHEN-PLACED-AGAIN): 30 / 19 / 11.
 # Replace this with the line of the first flight that carries them all.
 MEASURED_BATCH_LINE = (
-    "[Parsek][INFO][TestRunner] BATCH_COMPLETE v1 total=30 passed=18 failed=0"
-    " skipped=12 category=GhostMap scene=FLIGHT")
-# The runner's own accounting for 10 of the 12 skips (the other 2 are documented
-# self-skips from the loop-icon warp cluster; see the spec header).
+    "[Parsek][INFO][TestRunner] BATCH_COMPLETE v1 total=30 passed=19 failed=0"
+    " skipped=11 category=GhostMap scene=FLIGHT")
+# The runner's own accounting for 10 of the 11 skips (the other one is a documented
+# self-skip from the loop-icon warp cluster; see the spec header).
 MEASURED_SCENE_SKIP_LINE = FLOWN_SCENE_SKIP_LINE_2026_11_16
 
 
@@ -28705,16 +28751,18 @@ class RenderParityScenarioTests(unittest.TestCase):
                  "category=GhostMap scene=FLIGHT", "an all-skip batch"),
                 ("BATCH_COMPLETE v1 total=30 passed=17 failed=0 skipped=13 "
                  "category=GhostMap scene=FLIGHT", "a test that flipped to Skip"),
-                ("BATCH_COMPLETE v1 total=31 passed=19 failed=0 skipped=12 "
+                ("BATCH_COMPLETE v1 total=31 passed=20 failed=0 skipped=11 "
                  "category=GhostMap scene=FLIGHT", "a newly added GhostMap test"),
+                ("BATCH_COMPLETE v1 total=30 passed=18 failed=0 skipped=12 "
+                 "category=GhostMap scene=FLIGHT", "the creation-frame cell skipping again"),
                 ("BATCH_COMPLETE v1 total=25 passed=14 failed=0 skipped=11 "
                  "category=GhostMap scene=FLIGHT",
                  "the primitive cells and the probe-lens cell removed"),
-                ("BATCH_COMPLETE v1 total=29 passed=17 failed=0 skipped=12 "
+                ("BATCH_COMPLETE v1 total=29 passed=18 failed=0 skipped=11 "
                  "category=GhostMap scene=FLIGHT", "one FLIGHT cell dropped"),
-                ("BATCH_COMPLETE v1 total=27 passed=16 failed=0 skipped=11 "
+                ("BATCH_COMPLETE v1 total=27 passed=17 failed=0 skipped=10 "
                  "category=GhostMap scene=FLIGHT", "the primitive cells dropped"),
-                ("BATCH_COMPLETE v1 total=30 passed=18 failed=0 skipped=12 "
+                ("BATCH_COMPLETE v1 total=30 passed=19 failed=0 skipped=11 "
                  "category=GhostMap scene=TRACKSTATION", "a FLIGHT/TS host change")):
             self.assertIsNone(re.search(pat, bad), "%s must NOT match" % (why,))
 
@@ -28781,11 +28829,11 @@ class RenderParityScenarioTests(unittest.TestCase):
         self.assertIn("tol=1927m", MEASURED_LOOP_SHIFT_LINE)
 
     def test_the_skipped_count_is_fully_accounted_for(self):
-        # 12 skips = 10 scene-eligibility (TRACKSTATION tests filtered out of a
-        # FLIGHT batch) + 2 documented loop-icon self-skips (11 = 9 + 2 on the
+        # 11 skips = 10 scene-eligibility (TRACKSTATION tests filtered out of a
+        # FLIGHT batch) + 1 documented loop-icon self-skip (11 = 9 + 2 on the
         # 25-cell flights). If a future flight moves `skipped`, the pinned tally reds
         # and this accounting is the thing that has to be re-derived alongside it.
-        self.assertIn("skipped=12", MEASURED_BATCH_LINE)
+        self.assertIn("skipped=11", MEASURED_BATCH_LINE)
         self.assertIn("skipped=10", MEASURED_SCENE_SKIP_LINE)
         self.assertIn("byRequiredScene=TRACKSTATION:10", MEASURED_SCENE_SKIP_LINE)
         self.assertIn("skipped=11", FLOWN_BATCH_LINE_2026_07_26)
@@ -28795,7 +28843,7 @@ class RenderParityScenarioTests(unittest.TestCase):
         for name in ("StateVectorReseed_CalculatePhysicsStatsResnapsIconOntoConic",
                      "FreshLoopGhostIcon_OnRecordedPhaseAtCreation"):
             self.assertIn(name, header,
-                          "the spec header must NAME the non-scene skip %s" % (name,))
+                          "the spec header must NAME the loop-icon cell %s" % (name,))
 
     def test_forbidden_over_tolerance_catches_a_rate_limited_drift(self):
         # MapRenderProbe increments faithfulParityOverCount BEFORE the per-pid rate

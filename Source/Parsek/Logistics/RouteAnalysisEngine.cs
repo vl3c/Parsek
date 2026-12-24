@@ -457,7 +457,7 @@ namespace Parsek.Logistics
                 for (int i = 0; i < rec.RouteConnectionWindows.Count; i++)
                 {
                     RouteConnectionWindow candidate = rec.RouteConnectionWindows[i];
-                    if (candidate == null || !candidate.IsComplete)
+                    if (!RouteSplitStay.IsClosedOnPath(tree, sourcePathIds, rec, candidate))
                         continue;
                     windows.Add(new WindowOnRecording { Source = rec, Window = candidate });
                 }
@@ -489,9 +489,10 @@ namespace Parsek.Logistics
 
         /// <summary>
         /// Refuses a flight that left an earlier dock without the undock being recorded on
-        /// that dock's window. A window is completed only on the recording that ends at the
-        /// undock, so a stay another event split (an EVA, another ship leaving the same
-        /// station) leaves it open, and the stop would silently drop out of the route: cargo
+        /// that dock's window. Capture leaves a window open when it cannot tell what the stay
+        /// moved (<see cref="RouteSplitStay"/>: another ship docked during the stay, the dock was
+        /// already committed) and flights recorded before it looked past the recording that ends
+        /// at the undock hold open ones too. The stop would silently drop out of the route: cargo
         /// taken on there would read as aboard from the start and cost nothing. Reads
         /// <see cref="RouteAnalysisStatus.UntrackedCargoGain"/> with its own detail.
         /// <para>An open window stays legal when no completed dock of the loop follows it (the
@@ -517,7 +518,8 @@ namespace Parsek.Logistics
                 for (int i = 0; i < rec.RouteConnectionWindows.Count; i++)
                 {
                     RouteConnectionWindow open = rec.RouteConnectionWindows[i];
-                    if (open == null || open.IsComplete || open.DockUT < loopStartUT)
+                    if (open == null || open.DockUT < loopStartUT
+                        || RouteSplitStay.IsClosedOnPath(tree, sourcePathIds, rec, open))
                         continue;
                     if (double.IsNaN(open.DockUT))
                     {

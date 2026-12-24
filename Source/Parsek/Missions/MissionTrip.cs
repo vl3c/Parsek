@@ -125,35 +125,193 @@ namespace Parsek
             return -1;
         }
 
-        /// <summary>
-        /// How this trip differs from the stations a supply route filled in on its backing mission,
-        /// null when they agree. A route knows its stops from the cargo it moved, a trip from the
-        /// recorded docks alone. The next station is compared only when the route names one.
-        /// </summary>
-        internal string DifferenceFromRoute(Mission mission)
+        /// <summary>The start station and, as the focus's time, the recorded undock from it; unset
+        /// for a trip that starts elsewhere, on the ground or never undocks.</summary>
+        internal StationLockFocus StartFocus => StartStation == null || StartOnGround
+            ? StationLockFocus.None : FocusOf(StartStationPid, StartStationGuid, StartUndockUT);
+
+        /// <summary>The station the launch is timed to and the first dock with it.</summary>
+        internal StationLockFocus DestinationFocus => FocusOfStop(DestinationIndex);
+
+        /// <summary>The start station again at the return dock; unset when the trip has none.</summary>
+        internal StationLockFocus ReturnFocus => StartFocus.IsSet
+            ? FocusOf(StartStationPid, StartStationGuid, ReturnDockUT) : StationLockFocus.None;
+
+        /// <summary>The station in space whose stop begins with the dock at
+        /// <paramref name="dockUT"/>; unset without one.</summary>
+        internal StationLockFocus FocusAt(double dockUT)
         {
-            var ic = CultureInfo.InvariantCulture;
-            bool routeStart = StationOriginLock.HasOriginStation(mission);
-            bool tripStart = StartStation != null && !StartOnGround;
-            if (routeStart != tripStart
-                || (routeStart && (!StartStation.Is(mission.RouteOriginStationPid, mission.RouteOriginStationGuid)
-                    || !SameUT(StartUndockUT, mission.RouteOriginUndockUT))))
-                return $"start route={mission.RouteOriginStationPid.ToString(ic)}@{mission.RouteOriginUndockUT.ToString("F2", ic)}";
-            StationLockFocus focus = StationPhaseLock.RouteFocusFor(mission);
-            MissionTripStop destination = DestinationIndex >= 0 ? Stops[DestinationIndex] : null;
-            if (focus.IsSet != (destination != null) || (focus.IsSet && !SameStop(destination, focus)))
-                return $"destination route={focus.StationPid.ToString(ic)}@{focus.DockUT.ToString("F2", ic)}";
-            if (!SameUT(ReturnDockUT, mission.RouteReturnDockUT))
-                return $"return dock route={mission.RouteReturnDockUT.ToString("F2", ic)}";
-            StationLockFocus next = mission.RouteNextStation;
-            if (next.IsSet && (NextStationIndex < 0 || !SameStop(Stops[NextStationIndex], next)))
-                return $"next station route={next.StationPid.ToString(ic)}@{next.DockUT.ToString("F2", ic)}";
+            for (int i = 0; i < Stops.Count; i++)
+                if (!Stops[i].OnGround && Math.Abs(Stops[i].DockUT - dockUT) <= StationOriginLock.UndockMatchSeconds)
+                    return FocusOfStop(i);
+            return StationLockFocus.None;
+        }
+
+        private StationLockFocus FocusOfStop(int index)
+        {
+            return index < 0 ? StationLockFocus.None
+                : FocusOf(Stops[index].StationPid, Stops[index].StationGuid, Stops[index].DockUT);
+        }
+
+        private static StationLockFocus FocusOf(uint pid, string guid, double ut)
+        {
+            var focus = new StationLockFocus { StationPid = pid, StationGuid = guid, DockUT = ut };
+            return focus.IsSet ? focus : StationLockFocus.None;
+        }
+
+        /// <summary>Adds a stop of a trip that is known without a recording to read: a dock with a
+        /// vessel the trip already names is a stop at that station.</summary>
+        internal void AddStop(uint pid, string guid, double dockUT, bool onGround)
+        {
+            MissionTripStation station = StartStation != null && StartStation.Is(pid, guid) ? StartStation : null;
+            for (int i = 0; station == null && i < Stops.Count; i++)
+                if (Stops[i].Station.Is(pid, guid))
+                    station = Stops[i].Station;
+            Stops.Add(new MissionTripStop
+            {
+                Station = station ?? new MissionTripStation(pid, guid),
+                StationPid = pid,
+                StationGuid = guid,
+                DockUT = dockUT,
+                OnGround = onGround,
+            });
+        }
+
+        /// <summary>
+        /// This trip with each station under the pid and guid that <paramref name="known"/> has for
+        /// it, itself when they are the same: the reader names a station as it was first met, a
+        /// route as it was at its own dock, and after an undock gave the station a new identity
+        /// only the route's still finds the live vessel. A start station is matched by its
+        /// undock or by who it is; a stop only by its dock, since the identity of another visit may not
+        /// be the one this dock recorded. Nothing else of <paramref name="known"/> is taken over.
+        /// </summary>
+        internal MissionTrip WithIdentitiesOf(MissionTrip known)
+        {
+            if (known == null || SameIdentities(known))
+                return this;
+            var trip = new MissionTrip
+            {
+                Start = Start,
+                StartStation = StartStation,
+                StartStationPid = StartStationPid,
+                StartStationGuid = StartStationGuid,
+                StartOnGround = StartOnGround,
+                StartUndockUT = StartUndockUT,
+                Problem = Problem,
+            };
+            if (IsStartOf(known))
+            {
+                trip.StartStationPid = known.StartStationPid;
+                trip.StartStationGuid = known.StartStationGuid;
+            }
+            foreach (MissionTripStop stop in Stops)
+            {
+                MissionTripStop at = known.StopAt(stop.DockUT) ?? stop;
+                trip.Stops.Add(new MissionTripStop
+                {
+                    Station = stop.Station,
+                    StationPid = at.StationPid,
+                    StationGuid = at.StationGuid,
+                    DockUT = stop.DockUT,
+                    UndockUT = stop.UndockUT,
+                    Docks = stop.Docks,
+                    OnGround = stop.OnGround,
+                });
+            }
+            return trip;
+        }
+
+        private bool SameIdentities(MissionTrip known)
+        {
+            if (IsStartOf(known) && !SameIdentity(
+                    StartStationPid, StartStationGuid, known.StartStationPid, known.StartStationGuid))
+                return false;
+            foreach (MissionTripStop stop in Stops)
+            {
+                MissionTripStop at = known.StopAt(stop.DockUT);
+                if (at != null && !SameIdentity(stop.StationPid, stop.StationGuid, at.StationPid, at.StationGuid))
+                    return false;
+            }
+            return true;
+        }
+
+        private static bool SameIdentity(uint pid, string guid, uint otherPid, string otherGuid)
+        {
+            return pid == otherPid && string.Equals(guid, otherGuid, StringComparison.Ordinal);
+        }
+
+        private bool IsStartOf(MissionTrip known)
+        {
+            return StartStation != null && known.StartStation != null
+                && ((!double.IsNaN(StartUndockUT) && SameUT(StartUndockUT, known.StartUndockUT))
+                    || StartStation.Is(known.StartStationPid, known.StartStationGuid));
+        }
+
+        internal MissionTripStop StopAt(double dockUT)
+        {
+            foreach (MissionTripStop stop in Stops)
+                if (SameUT(stop.DockUT, dockUT))
+                    return stop;
             return null;
         }
 
-        private static bool SameStop(MissionTripStop stop, in StationLockFocus focus)
+        /// <summary>
+        /// The visit that times a launch and is not the same in <paramref name="known"/> (null for a
+        /// route that knows none): the undock from the start station or the first dock at the
+        /// destination, or the dock at <paramref name="nextDockUT"/> when the launches wait for that
+        /// station too (NaN: they do not). Compared by when it was, since a station may have a new
+        /// identity. Null when both agree.
+        /// </summary>
+        internal string OtherVisitThan(MissionTrip known, double nextDockUT)
         {
-            return stop.Station.Is(focus.StationPid, focus.StationGuid) && SameUT(stop.DockUT, focus.DockUT);
+            StationLockFocus start = known?.StartFocus ?? StationLockFocus.None;
+            if (!SameVisit(StartFocus, start))
+                return "start " + Describe(start);
+            StationLockFocus destination = known?.DestinationFocus ?? StationLockFocus.None;
+            if (!SameVisit(DestinationFocus, destination))
+                return "destination " + Describe(destination);
+            StationLockFocus next = known?.FocusAt(nextDockUT) ?? StationLockFocus.None;
+            return SameVisit(FocusAt(nextDockUT), next) ? null : "next station " + Describe(next);
+        }
+
+        private static bool SameVisit(in StationLockFocus a, in StationLockFocus b)
+        {
+            return a.IsSet == b.IsSet && (!a.IsSet || SameUT(a.DockUT, b.DockUT));
+        }
+
+        /// <summary>
+        /// How this trip differs from the stations a supply route knows (<paramref name="known"/>,
+        /// null for none), null when they agree. A route knows its stops from the cargo it moved, a
+        /// trip from the recorded docks alone. The next station is compared only when the route
+        /// waits for it (<paramref name="nextDockUT"/>, NaN for none).
+        /// </summary>
+        internal string DifferenceFrom(MissionTrip known, double nextDockUT)
+        {
+            known = known ?? new MissionTrip();
+            if (Differ(StartStation, StartFocus, known.StartFocus))
+                return "start " + Describe(known.StartFocus);
+            int d = DestinationIndex;
+            if (Differ(d >= 0 ? Stops[d].Station : null, DestinationFocus, known.DestinationFocus))
+                return "destination " + Describe(known.DestinationFocus);
+            if (!SameUT(ReturnDockUT, known.ReturnDockUT))
+                return $"return dock route={known.ReturnDockUT.ToString("F2", CultureInfo.InvariantCulture)}";
+            StationLockFocus next = known.FocusAt(nextDockUT);
+            if (Differ(StopAt(nextDockUT)?.Station, FocusAt(nextDockUT), next))
+                return "next station " + Describe(next);
+            return null;
+        }
+
+        private static bool Differ(MissionTripStation station, in StationLockFocus mine, in StationLockFocus known)
+        {
+            return mine.IsSet != known.IsSet || (mine.IsSet
+                && !(station.Is(known.StationPid, known.StationGuid) && SameUT(mine.DockUT, known.DockUT)));
+        }
+
+        private static string Describe(in StationLockFocus known)
+        {
+            return known.IsSet
+                ? $"route={known.StationPid.ToString(CultureInfo.InvariantCulture)}@{known.DockUT.ToString("F2", CultureInfo.InvariantCulture)}"
+                : "route=none";
         }
 
         private static bool SameUT(double a, double b)
@@ -161,14 +319,17 @@ namespace Parsek
             return (double.IsNaN(a) && double.IsNaN(b)) || Math.Abs(a - b) <= StationOriginLock.UndockMatchSeconds;
         }
 
-        /// <summary>The one line a loop-unit build writes about its trip.</summary>
-        internal static string FormatLine(Mission mission, MissionTrip trip)
+        /// <summary>Appends every value a launch can be timed by, for a change-detection signature
+        /// that is built each frame.</summary>
+        internal void AppendDigest(StringBuilder sb)
         {
-            string line = $"Mission trip: mission='{mission.Name}' tree={mission.TreeId} " + (trip?.ToString() ?? "none");
-            if (trip == null || !StationLoopCancel.IsRouteBackingMissionId(mission.Id))
-                return line;
-            string difference = trip.DifferenceFromRoute(mission);
-            return line + (difference == null ? " route=same" : " route=differs: " + difference);
+            var ic = CultureInfo.InvariantCulture;
+            if (StartStation != null)
+                sb.Append(StartOnGround ? "g" : "s").Append(StartStationPid.ToString(ic)).Append('/')
+                    .Append(StartStationGuid).Append('/').Append(StartUndockUT.ToString("R", ic));
+            foreach (MissionTripStop stop in Stops)
+                sb.Append(stop.OnGround ? ",g" : ",s").Append(stop.StationPid.ToString(ic)).Append('/')
+                    .Append(stop.StationGuid).Append('/').Append(stop.DockUT.ToString("R", ic));
         }
 
         public override string ToString()

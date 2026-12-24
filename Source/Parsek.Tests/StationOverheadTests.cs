@@ -229,7 +229,7 @@ namespace Parsek.Tests
 
         // ---- the recorded route ----
 
-        private static MissionRelaunchSchedule Schedule(
+        internal static MissionRelaunchSchedule Schedule(
             out GhostPlaybackLogic.LoopUnit unit, out StationLiveOrbit depot,
             Action<Route> change = null, Func<StationLiveOrbit, StationLiveOrbit> move = null)
             => Schedule(out unit, out depot, out _, out _, change, move);
@@ -311,7 +311,7 @@ namespace Parsek.Tests
             TrajectoryMath.FrameTransform.RotationPeriodForTesting = b => KerbinTurnSeconds;
             MissionRelaunchSchedule s = Schedule(out GhostPlaybackLogic.LoopUnit unit, out StationLiveOrbit depot,
                 out GhostPlaybackLogic.LoopUnitSet set, out IReadOnlyList<Recording> committed);
-            Assert.True(s.TurnsWithGround);
+            Assert.NotNull(s.PathTurn);
             double mu = depot.BodyGravParameter;
             var body = (CelestialBody)System.Runtime.Serialization.FormatterServices
                 .GetUninitializedObject(typeof(CelestialBody));
@@ -346,7 +346,7 @@ namespace Parsek.Tests
                         // The flight ghost's own turn, on an orbit section and past one, and the Space Center's.
                         Assert.Equal(-offset, ParsekFlightGhostPositioner.ResolveCheckpointOrbitTurnSeconds(back, "Kerbin").Seconds, 6);
                         Assert.Equal(-offset, GhostPlaybackLogic.ResolveTailPlanetTurnSeconds(
-                            rec, seg, true, seg.endUT, seg.endUT + offset, 0.0, back.TurnsWithGround), 6);
+                            rec, seg, true, seg.endUT, seg.endUT + offset, 0.0, back.PathTurn), 6);
                         double kscTurn = double.NaN;
                         ParsekKSC.ResolveKscTailTurn(rec, seg, seg.endUT,
                             (string n, BodyFixedTurn shift, out GhostPlaybackLogic.TailPlanetTurn t) =>
@@ -354,7 +354,7 @@ namespace Parsek.Tests
                                 kscTurn = shift.Seconds;
                                 t = default;
                                 return false;
-                            }, -offset, 0.0, back.TurnsWithGround);
+                            }, -offset, 0.0, back.PathTurn);
                         Assert.Equal(-offset, kscTurn, 6);
                         orbits++;
                         if (seg.endUT <= meetUT + 1.0 && seg.endUT > last.endUT)

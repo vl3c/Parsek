@@ -10,6 +10,7 @@ namespace Parsek.Tests.Generators
     {
         private readonly List<RecordingBuilder> v3Builders = new List<RecordingBuilder>();
         private readonly List<ConfigNode> trees = new List<ConfigNode>();
+        private readonly List<(string name, ConfigNode node)> scenarioNodes = new List<(string, ConfigNode)>();
         private readonly List<(string name, ulong vesselPid, double markUT)> rescuePlacedKerbals
             = new List<(string name, ulong vesselPid, double markUT)>();
         private readonly List<(string original, string replacement)> crewReplacements
@@ -371,6 +372,13 @@ namespace Parsek.Tests.Generators
             return this;
         }
 
+        /// <summary>Adds a node the product wrote for the scenario itself, such as a mission entry.</summary>
+        public ScenarioWriter AddScenarioNode(string name, ConfigNode node)
+        {
+            scenarioNodes.Add((name, node));
+            return this;
+        }
+
         public ScenarioWriter WithV3Format(bool v3 = true)
         {
             useV3Format = v3;
@@ -476,6 +484,8 @@ namespace Parsek.Tests.Generators
 
             foreach (var tree in trees)
                 node.AddNode("RECORDING_TREE", tree);
+            foreach (var (name, scenarioNode) in scenarioNodes)
+                node.AddNode(name, scenarioNode);
 
             if (crewReplacements.Count > 0)
             {

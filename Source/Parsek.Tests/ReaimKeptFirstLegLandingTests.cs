@@ -60,7 +60,7 @@ namespace Parsek.Tests
 
         // The drawn list of one launch against the live planets: recorded time + shift is live time.
         private static void Measure(StockReaimBodies stock, List<OrbitSegment> drawn, in ReaimMissionPlan plan,
-            double shift, ref Gaps g)
+            double shift, ref Gaps g, double later = 0.0)
         {
             CelestialBody sun = stock["Sun"], launch = stock[plan.LaunchBody], target = stock[plan.TargetBody];
             double exitUT = plan.KeptLeg.ExitUT, entryUT = plan.RecordedArrivalUT;
@@ -72,7 +72,7 @@ namespace Parsek.Tests
                 - launch.orbit.getRelativePositionAtUT(exitUT + shift) - At(escape, launch, exitUT)).magnitude);
             for (int i = 1; i < legs.Count; i++)
                 g.Joins = Math.Max(g.Joins, (At(legs[i - 1], sun, legs[i].startUT) - At(legs[i], sun, legs[i].startUT)).magnitude);
-            Vector3d end = At(legs.Last(), sun, entryUT) - target.orbit.getRelativePositionAtUT(entryUT + shift);
+            Vector3d end = At(legs.Last(), sun, entryUT + later) - target.orbit.getRelativePositionAtUT(entryUT + later + shift);
             double step = (end - At(arrive, target, entryUT)).magnitude;
             g.TargetEdge = Math.Max(g.TargetEdge, step);
             g.LeastTargetEdge = g.LeastTargetEdge == 0.0 ? step : Math.Min(g.LeastTargetEdge, step);
@@ -99,8 +99,8 @@ namespace Parsek.Tests
                 mids.Add(plane.Contains("legs=two") ? ReaimKeptFirstLegTests.Field(plane, "mid") : 0.0);
                 arrives.Add(ReaimKeptFirstLegTests.Field(plane, "arrive"));
                 double shift = u.Schedule.DepartureUTForWindow(w) - plan.RecordedDepartureUT;
-                Measure(stock, drawn, plan, shift, ref g);
-                foreach (double ut in new[] { plan.KeptLeg.ExitUT + 1.0, plan.KeptLeg.BurnUT + 1.0, plan.RecordedArrivalUT - 1.0 })
+                Measure(stock, drawn, plan, shift, ref g, u.Unit.ArrivalTurnSource?.ArrivesLaterSeconds(w) ?? 0.0);
+                foreach (double ut in new[] { plan.KeptLeg.ExitUT + 1.0, plan.KeptLeg.BurnUT + 1.0, plan.RecordedArrivalUT - 2.0 })
                 {
                     Assert.True(GhostPlaybackLogic.TryComputeUnitLoopUT(u.Unit, ut + shift, out double at, out long cycle));
                     Assert.Equal(w, cycle); Assert.InRange(at - ut, -0.05, 0.05);
@@ -140,7 +140,6 @@ namespace Parsek.Tests
         // catches: a landing left flying into empty space; a jump at the launch planet, at the burn or at a kept orbit's end.
         [Theory]
         [InlineData(Duna3, "moon-pass", 2, 4.9, 1126.0, 3.1)]
-        [InlineData(Moho2, "debris-leaves-target", 18, 13.2, 3441.0, 10.3)] // it waits 5.4 turns, flown whole
         public void ALandingWhoseArrivalKeepsItsPlace_IsAimedFromTheBurn(
             string fixture, string why, int windows, double mostBurnTurn, double mostDv, double mostArrive)
         {
@@ -215,12 +214,49 @@ namespace Parsek.Tests
         }
 
         [Theory]
-        [InlineData(Duna3)]
-        [InlineData(Moho2)]
-        public void TheLanding_ComesDownOverTheRecordedGround(string fixture)
+        [InlineData(Duna3, false)]
+        [InlineData(Moho2, true)]
+        public void TheLanding_ComesDownOverTheRecordedGround(string fixture, bool turns)
         {
             using (var stock = new StockReaimBodies())
-                LandsOverTheRecordedGround(stock, ReaimKeptFirstLegTests.Load(fixture), Lander[fixture], w => 0.0);
+            {
+                Loaded u = ReaimKeptFirstLegTests.Load(fixture);
+                Assert.Equal(turns, u.Plan.LandingTurnEligible);
+                LandsOverTheRecordedGround(stock, u, Lander[fixture], w =>
+                {
+                    Assert.True(ReaimKeptFirstLegTests.Ask(u, w, out _, out ReaimPlaybackResolver.WindowDecision d));
+                    Assert.Equal(turns, d.OrbitArrivalTurnDeg != 0.0);
+                    return d.OrbitArrivalTurnDeg;
+                });
+            }
+        }
+
+        // moho2 dropped a stage at Moho that flew off round the Sun again. The landing turns with it and waits
+        // nowhere at Moho's edge, where it stood for up to eight days. The trip waits 5.4 turns round the Sun, flown whole.
+        // catches: a stage that leaves again, back to holding the whole landing at the edge.
+        [Fact]
+        public void ALandingWhoseStageFliesOffAgain_TurnsAndWaitsNowhere()
+        {
+            using (var stock = new StockReaimBodies())
+            {
+                Listen();
+                Loaded u = ReaimKeptFirstLegTests.Load(Moho2);
+                string built = Assert.Single(lines, l => l.Contains("kept first leg: mission='" + Moho2 + "' "));
+                Assert.EndsWith(" arrival=turned launch=early refusedLaunches=0/11", built);
+                Assert.Equal(18, (int)Math.Round(u.Schedule.CadenceSeconds / u.Schedule.SynodicPeriodSeconds));
+                Gaps g = MeasureAimed(stock, u, out List<double> burns, out List<double> dvs, out _, out List<double> arrives);
+                output.WriteLine(Say(g) + string.Format(IC, " burn {0:F1} dv {1:F0} arrive {2:F1}", burns.Max(), dvs.Max(), arrives.Max()));
+                Assert.True(g.LaunchEdge < 1000.0); Assert.True(g.Joins < 1000.0);
+                Assert.InRange(g.TargetEdge / stock["Moho"].sphereOfInfluence, 0.0, 2.01);
+                for (long w = 0; w <= Windows; w++)
+                {
+                    Assert.True(ReaimKeptFirstLegTests.Ask(u, w, out _, out _));
+                    double before = u.Unit.ArrivalHoldAtUT - 60.0, after = u.Unit.ArrivalHoldAtUT + 60.0, from = u.Unit.LaunchUTForCycle(w) + 1.0;
+                    Assert.True(GhostPlaybackLogic.TryResolveLiveUTAtLoopUT(u.Unit, from, before, out double a));
+                    Assert.True(GhostPlaybackLogic.TryResolveLiveUTAtLoopUT(u.Unit, from, after, out double b));
+                    Assert.Equal(after - before, b - a, 3);
+                }
+            }
         }
 
         // The stage moho2 drops at Moho flies on for 42 minutes after the ship has landed. The wait before the next

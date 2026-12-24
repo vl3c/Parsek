@@ -608,7 +608,7 @@ namespace Parsek.Reaim
             /// trigger is left off (applied shift 0) and the descent or docking approach plays after the
             /// arrival on the held clock.</summary>
             LeaveForHold,
-            /// <summary>A direct transfer with no hold that aligns this arrival (none, a joint or moon
+            /// <summary>A direct transfer with no hold that aligns this arrival (none, a moon
             /// configuration hold, an orbit-only arrival): the trigger stays engaged on the geometric
             /// shift (today's early play, at the recorded site).</summary>
             KeepNoHold,
@@ -649,7 +649,9 @@ namespace Parsek.Reaim
         /// <list type="bullet">
         /// <item>the hold is applied and is the single-period kind this arrival needs: a rotation hold
         ///   for a landing (<paramref name="arrivalIsLanding"/>), a station hold for a station dock
-        ///   (<paramref name="arrivalIsStationDock"/>). A joint or moon configuration hold accepts a
+        ///   (<paramref name="arrivalIsStationDock"/>), also with a landing after it, whether the
+        ///   hold suits that landing too (a joint hold) or not: the early trigger knows no dock and would
+        ///   play the landing, and deliver, before it. A moon configuration hold accepts a
         ///   rotation error by design, and an orbit-only arrival has no hold, so those keep today
         ///   (<see cref="DirectPathTriggerFence.KeepNoHold"/>). A dock whose destination parking run is
         ///   2+ revolutions has its loiter cut, and the plain hold refuses a cut after the arrival
@@ -673,7 +675,8 @@ namespace Parsek.Reaim
             bool arrivalIsStationDock,
             double compressedSpanSeconds,
             double launchHoldPeriodSeconds,
-            double cadenceSeconds)
+            double cadenceSeconds,
+            bool holdNeedsRoom = true)
         {
             if (!departsFromLaunchBodyCenter)
                 return DirectPathTriggerFence.ParkingPath;
@@ -681,13 +684,17 @@ namespace Parsek.Reaim
                 return DirectPathTriggerFence.NotEngaged;
 
             double tAlign = hold.AlignPeriodSeconds;
-            bool alignsThisArrival = hold.Applied && !hold.IsJointHold && !hold.IsConfigHold
+            bool alignsThisArrival = hold.Applied && !hold.IsConfigHold && (!hold.IsJointHold || arrivalIsStationDock)
                 && hold.HoldSeconds > 0.0 && !double.IsInfinity(hold.HoldSeconds)
                 && !double.IsNaN(tAlign) && !double.IsInfinity(tAlign) && tAlign > 0.0
                 && ((arrivalIsLanding && !hold.IsStationHold)
-                    || (arrivalIsStationDock && !arrivalIsLanding && hold.IsStationHold));
+                    || (arrivalIsStationDock && hold.IsStationHold));
             if (!alignsThisArrival)
                 return DirectPathTriggerFence.KeepNoHold;
+
+            // A landing whose every launch turns its way in to the ground (LandingAim) never waits.
+            if (!holdNeedsRoom)
+                return DirectPathTriggerFence.LeaveForHold;
 
             double tLaunch = double.IsNaN(launchHoldPeriodSeconds) || double.IsInfinity(launchHoldPeriodSeconds)
                 || launchHoldPeriodSeconds <= 0.0
@@ -782,7 +789,7 @@ namespace Parsek.Reaim
             string unitKey, int member, long cycle, DescentTrigger.DescentHeadPhase phase,
             double currentUT, double entryUT, double triggerUT, double recordedDeorbitUT, double descentEndUT,
             double cadenceSeconds, double rotationPeriod, double captureShiftSeconds = double.NaN,
-            double siteAlignOffsetSeconds = 0.0)
+            double siteAlignOffsetSeconds = 0.0, double windowOffsetSeconds = double.NaN)
         {
             if (string.IsNullOrEmpty(unitKey))
                 return;
@@ -833,10 +840,11 @@ namespace Parsek.Reaim
             // the window's applied shift, not the plan unit's build value, so the verifier's leg-2
             // recompute reads it from the event (detailE) instead of from the plan.
             // siteAlignOffsetSeconds rides the same way (detailF): it is the window's resolver answer,
-            // which the plan does not carry.
+            // which the plan does not carry. So does windowOffsetSeconds (detailG), what this window's
+            // launch adds to the even step; NaN, and no key, on a unit that launches on even steps.
             Parsek.MapRender.RenderCompositionRecorder.NoteDescentPhaseEvent(
                 member, cycle, currentUT, phase.ToString(), triggerUT, entryUT, rotResidualDeg, headUT,
-                captureShiftSeconds, siteAlignOffsetSeconds);
+                captureShiftSeconds, siteAlignOffsetSeconds, windowOffsetSeconds);
             switch (ev)
             {
                 case DescentTrigger.DescentRenderEvent.WindowOpened:

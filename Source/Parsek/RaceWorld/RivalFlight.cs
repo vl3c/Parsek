@@ -400,6 +400,10 @@ namespace Parsek
         public double LoopStartUT => 0.0;
         public double LoopEndUT => 0.0;
 
+        // Null, "not known": only the loop schedule asks how a flight began (ReadGroundEnds), and a
+        // rival never loops.
+        public string StartSituation => null;
+
         // -1: a position in the player's own recording list, which a rival is never in.
         public int LoopSyncParentIdx => -1;
     }

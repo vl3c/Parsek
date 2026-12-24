@@ -395,6 +395,14 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # the flight's start. No RP. Consumer:
                                         # LCO-1-dres-low-capture-orbit-loop.
                                         "low-capture-orbit",
+                                        # moho-direct-landing: ONE committed recording,
+                                        # the real flight of `moho-orbit-recorded` up to
+                                        # its last coast at Moho, then a computed descent
+                                        # to the ground the Moho 2 lander stands on.
+                                        # `--filter InjectMohoDirectLanding`; the injector
+                                        # refuses a target save past the flight's start.
+                                        # No RP. Consumer: V3M-moho-landing-loop.
+                                        "moho-direct-landing",
                                         # rewind-readback: a crewless two-slot
                                         # rewindable tree (both slots
                                         # Destroyed, slot 1 an open Unfinished
@@ -659,6 +667,17 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # No RP. Consumer:
                                         # OPM-1-outer-planets-replays.
                                         "outer-planets")
+
+# The one preset FAMILY: `forged-<flight>` plays a flight of the test project's `ForgedFlights` list and
+# `forged-opm-<flight>` one of `OuterPlanetsFlights` (Outer Planets Mod, `modded-planets` only), both written into the
+# host save by the xUnit fact `InjectForgedFlight` (Source/Parsek.Tests/LoopRules/ForgedSave.cs). A new flight in
+# either list needs no preset here. test_injection_preset_sync.py holds every committed spec's name to the lists.
+FORGED_PRESET_RE = re.compile(r"^forged-[a-z0-9]+(?:-[a-z0-9]+)*$")
+
+
+def is_forged_preset(name: Any) -> bool:
+    return isinstance(name, str) and bool(FORGED_PRESET_RE.match(name))
+
 
 # Retry policies (design [retry].policy).
 RETRY_POLICIES: Tuple[str, ...] = ("once", "none")
@@ -1484,8 +1503,8 @@ ANOMALY_REASONS_RAISED_UNGATED: Tuple[Tuple[str, str], ...] = (
     # (todo SEAM-ENDPOINT-LENS-READS-A-LEG-LEFT-BY-A-BURN).
     # The factory-parity guard moved 849 -> 851 on 2026-12-22: the re-aim window's plan
     # digest in the chain key (todo REAIM-MAP-LEG-TURN-LEFTOVERS) landed above it.
-    ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:864"),
-    ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:3039"),
+    ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:886"),
+    ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:3042"),
 )
 
 # RETIRED tokens: gated once, raised by nothing, REMOVED from ANOMALY_TOKENS
@@ -10924,8 +10943,8 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
             "fixture.saveTemplate: runSaveName %r not filename-safe "
             "(alphanumerics, dash, underscore, space only)" % (run_save_name,))
     inj = fixture.get("injectedRecordings")
-    if inj not in INJECTED_RECORDINGS:
-        errors.append("fixture.injectedRecordings: %r not in %s" % (inj, list(INJECTED_RECORDINGS)))
+    if inj not in INJECTED_RECORDINGS and not is_forged_preset(inj):
+        errors.append("fixture.injectedRecordings: %r not in %s and not forged-<flight>" % (inj, list(INJECTED_RECORDINGS)))
     # `[[fixture.liveState]]` - the per-spec LIVE ENDPOINT STATE the stage step
     # patches into the staged copy of the template (savepatch.py). Validated HERE
     # rather than at staging time for the reason every other fixture key is: a

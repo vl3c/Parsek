@@ -428,14 +428,8 @@ namespace Parsek
             double memberStartUT = unit.MemberStartUT(recIdx, rec.StartUT);
             double memberEndUT = unit.MemberEndUT(recIdx, rec.EndUT);
             GhostPlaybackLogic.BoundaryOverlapSecondaryDecision decision =
-                GhostPlaybackLogic.DecideBoundaryOverlapSecondaryRender(
-                    currentUT, unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT, unit.CadenceSeconds,
-                    memberStartUT, memberEndUT, out double secondaryUT, out long secondaryCycle,
-                    unit.RelaunchSchedule, unit.LoiterCuts,
-                    unit.ArrivalHoldSeconds, unit.ArrivalHoldAtUT, unit.ArrivalAlignPeriodSeconds,
-                    unit.LaunchBodyRotationPeriodSeconds, unit.LaunchHoldEngaged, unit.RecordedSoiExitUT,
-                    unit.ArrivalJointSecondaryPeriodSeconds, unit.ArrivalJointSecondaryToleranceSeconds,
-                    unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource);
+                GhostPlaybackLogic.DecideUnitSecondaryRenderAt(
+                    unit, currentUT, memberStartUT, memberEndUT, out double secondaryUT, out long secondaryCycle);
 
             if (decision != GhostPlaybackLogic.BoundaryOverlapSecondaryDecision.Render)
             {
@@ -831,6 +825,7 @@ namespace Parsek
                 ghostBodyFrameOrbitBounds.Remove(pid);
                 ghostOrbitLoopShiftedPids.Remove(pid);
                 ghostOrbitEpochShift.Remove(pid);
+                ghostOrbitLiveClockEpoch.Remove(pid);
             }
 
             lifecycleCreatedThisTick++;
@@ -891,6 +886,7 @@ namespace Parsek
                 ghostLastAppliedOrbitElements.Remove(ghostPid);
                 ghostOrbitLoopShiftedPids.Remove(ghostPid);
                 ghostOrbitEpochShift.Remove(ghostPid);
+                ghostOrbitLiveClockEpoch.Remove(ghostPid);
                 ghostIconDrivePropagation.Remove(ghostPid);
                 vesselPidToRecordingIndex.Remove(ghostPid);
                 vesselPidToRecordingId.Remove(ghostPid);

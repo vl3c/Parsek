@@ -63,6 +63,11 @@ namespace Parsek
         /// station period and at the docking member's own window,
         /// <see cref="StationPhaseLock.ClipLeadToCarrierWindow"/>); NaN when none was found.</summary>
         public double LeadSeconds;
+        /// <summary>How long before the dock the docking ship came close to the station
+        /// (<see cref="StationApproachPlanBuilder.ReadFinalSeconds"/>); 0 when not read.</summary>
+        public double FinalSeconds;
+        /// <summary>The docking ship's recording starts on its approach run (the same read).</summary>
+        public bool HasNoLead;
         /// <summary>The admissible tolerance of the locked constraint; NaN unless Locked.</summary>
         public double ToleranceSeconds;
         /// <summary>The locked bias (seconds); NaN unless Locked.</summary>
@@ -95,7 +100,8 @@ namespace Parsek
     /// locked to and the recorded dock with it that is the meeting. With a focus the extraction
     /// counts only that station as the mission's rendezvous and the station lock picks that dock
     /// by its UT, in or out of the tree; <see cref="None"/> keeps today's rules for every other
-    /// mission (<see cref="StationPhaseLock.RouteFocusFor"/>). Pure value.
+    /// mission. A trip hands out its stations in this shape
+    /// (<see cref="MissionTrip.DestinationFocus"/>). Pure value.
     /// </summary>
     internal struct StationLockFocus
     {
@@ -120,24 +126,6 @@ namespace Parsek
     internal static class StationPhaseLock
     {
         internal const string Tag = "MissionPeriodicity";
-
-        /// <summary>The route destination focus a mission names
-        /// (<see cref="Mission.RouteDestinationStationPid"/>, set by the route's
-        /// <c>BuildMission</c>): set only for a route's backing mission with a station and a
-        /// finite dock UT; <see cref="StationLockFocus.None"/> for every other mission. Pure.</summary>
-        internal static StationLockFocus RouteFocusFor(Mission mission)
-        {
-            if (mission == null || mission.RouteDestinationStationPid == 0
-                || !StationLoopCancel.IsRouteBackingMissionId(mission.Id))
-                return StationLockFocus.None;
-            var focus = new StationLockFocus
-            {
-                StationPid = mission.RouteDestinationStationPid,
-                StationGuid = mission.RouteDestinationStationGuid,
-                DockUT = mission.RouteDestinationDockUT,
-            };
-            return focus.IsSet ? focus : StationLockFocus.None;
-        }
 
         private const double LeadGapToleranceSeconds = 1.0;
 
@@ -263,6 +251,10 @@ namespace Parsek
                     meeting.BodyName, meeting.UT, period),
                 meeting.UT, candidate, docks, timingWindows, committed);
             double tolerance = MissionPeriodicity.ComputeStationToleranceSeconds(period, result.LeadSeconds);
+            int dockIndex = docks.FindIndex(d => IsSameStation(candidate.StationPid, candidate.StationGuid, d));
+            if (dockIndex >= 0)
+                result.FinalSeconds = StationApproachPlanBuilder.ReadFinalSeconds(
+                    docks[dockIndex], timingWindows, committed, out result.HasNoLead);
 
             if (emittedIdx >= 0)
             {
@@ -277,6 +269,8 @@ namespace Parsek
                 c.LivePhaseBiasSeconds = match.BiasSeconds;
                 c.StationLocked = true;
                 c.StationToleranceSeconds = tolerance;
+                c.StationFinalSeconds = result.FinalSeconds;
+                c.StationHasNoLead = result.HasNoLead;
                 extraction.Constraints[emittedIdx] = c;
                 // In route focus the lock's source is where it met the station: the dock when the
                 // carrier has no foreign-anchored approach run to it.
@@ -317,6 +311,8 @@ namespace Parsek
                     LivePhaseBiasSeconds = match.BiasSeconds,
                     StationLocked = true,
                     StationToleranceSeconds = tolerance,
+                    StationFinalSeconds = result.FinalSeconds,
+                    StationHasNoLead = result.HasNoLead,
                 });
                 result.DockSourced = true;
             }
@@ -525,7 +521,9 @@ namespace Parsek
                     ? (result.DockSourced ? "dock" : "relative")
                     : "-") +
                 " lead=" + Num(result.LeadSeconds, "F1", ic) + "s" +
-                " tolerance=" + Num(result.ToleranceSeconds, "F2", ic) + "s";
+                " tolerance=" + Num(result.ToleranceSeconds, "F2", ic) + "s" +
+                " final=" + Num(result.FinalSeconds, "F1", ic) + "s" +
+                (result.HasNoLead ? " no-lead" : "");
         }
 
         private static string Num(double v, string format, CultureInfo ic)
@@ -606,6 +604,13 @@ namespace Parsek
                 Meeting = result.Meeting,
                 PidText = result.Candidate.StationPid.ToString(CultureInfo.InvariantCulture),
             };
+        }
+
+        /// <summary>Drops what is kept under a key, for a station the mission no longer reads.</summary>
+        internal static void Forget(string missionId)
+        {
+            if (!string.IsNullOrEmpty(missionId))
+                byMission.Remove(missionId);
         }
 
         /// <summary>

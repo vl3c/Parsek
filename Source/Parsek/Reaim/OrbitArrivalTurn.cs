@@ -275,14 +275,23 @@ namespace Parsek.Reaim
             return string.IsNullOrEmpty(parent) || string.Equals(parent, body, StringComparison.Ordinal);
         }
 
+        // Deeper than any planet pack's body graph; ends the walk on one with a loop in it.
+        private const int MaxBodyDepth = 32;
+
+        /// <summary>True for <paramref name="target"/> itself and every body that goes round it, moons of its
+        /// moons too. Pure.</summary>
         internal static bool InDestinationSystem(string body, string target, Func<string, string> referenceBodyOf)
         {
-            if (string.IsNullOrEmpty(body))
-                return false;
-            if (string.Equals(body, target, StringComparison.Ordinal))
-                return true;
-            string parent = referenceBodyOf != null ? referenceBodyOf(body) : null;
-            return string.Equals(parent, target, StringComparison.Ordinal);
+            for (int depth = 0; !string.IsNullOrEmpty(body) && depth < MaxBodyDepth; depth++)
+            {
+                if (string.Equals(body, target, StringComparison.Ordinal))
+                    return true;
+                string parent = referenceBodyOf?.Invoke(body);
+                if (string.Equals(parent, body, StringComparison.Ordinal))
+                    return false;
+                body = parent;
+            }
+            return false;
         }
 
         /// <summary>True when <paramref name="rec"/> holds any data on the target or one of its
@@ -374,6 +383,10 @@ namespace Parsek.Reaim
             /// centre, and none of the arrival gates is asked. Turned then only means solved, with a turn of
             /// 0.</summary>
             public bool ToCentre;
+            /// <summary>The arrival turns by exactly this many degrees, whichever way the leg comes in: a
+            /// landing whose way in is turned to its landing place (<see cref="LandingAim"/>). Null: it turns
+            /// to meet the leg's own arrival bearing.</summary>
+            public double? FixedPsiDeg;
             /// <summary>Gravitational parameter of the common parent (the Sun).</summary>
             public double Mu;
             /// <summary>Launch body centre at departure (parent-relative).</summary>
@@ -597,10 +610,10 @@ namespace Parsek.Reaim
             if (!TryBearing(v2c - i.TargetVel, out double centreBearing, out double centreLat))
                 return Decline(r, ReasonVinfLatitude, "polar centre v-infinity");
             r.CentreVinfLatitudeDeg = centreLat;
-            if (Math.Abs(centreLat) > MaxVinfLatitudeDeg)
+            if (!i.FixedPsiDeg.HasValue && Math.Abs(centreLat) > MaxVinfLatitudeDeg)
                 return Decline(r, ReasonVinfLatitude,
                     "lat=" + centreLat.ToString("F1", CultureInfo.InvariantCulture));
-            double psi = Wrap180(centreBearing - entryVelBearing);
+            double psi = ArrivalPsi(i, centreBearing, entryVelBearing);
             r.FirstPsiDeg = psi;
 
             // 2. Fixed shell passes.
@@ -616,7 +629,7 @@ namespace Parsek.Reaim
                         "pass " + pass.ToString(CultureInfo.InvariantCulture) + " " + passDetail);
                 if (!TryBearing(v2 - i.TargetVel, out double b, out _))
                     return Decline(r, ReasonSolver, "polar shell v-infinity");
-                double next = Wrap180(b - entryVelBearing);
+                double next = ArrivalPsi(i, b, entryVelBearing);
                 r.LastStepDeg = Math.Abs(Wrap180(next - psiBuilt));
                 psi = next;
             }
@@ -677,6 +690,10 @@ namespace Parsek.Reaim
             return r;
         }
 
+        // The arrival's turn for a leg that comes in on one bearing.
+        private static double ArrivalPsi(in ShellInputs i, double arrivalBearing, double entryVelBearing)
+            => i.ToCentre ? 0.0 : i.FixedPsiDeg ?? Wrap180(arrivalBearing - entryVelBearing);
+
         // The one arc to the target's centre of an arrival that may not turn.
         private static ShellResult SolvedToCentre(ShellResult r, in ShellInputs i, Vector3d v1, Vector3d v2,
             in BallisticExtrapolator.TwoBodyOrbit conic)
@@ -702,14 +719,13 @@ namespace Parsek.Reaim
         }
 
         /// <summary>A recording's terminal-orbit LAN turned by <paramref name="turnDeg"/> when it
-        /// ends in orbit about <paramref name="targetBody"/>, wrapped like
+        /// ends in orbit about one of <paramref name="turned"/>, wrapped like
         /// <see cref="ReaimSegmentAssembler.RotateLanForParkRephase"/> into [0, 360); unchanged
         /// otherwise. Pure.</summary>
-        internal static double TurnTerminalLan(double lanDeg, string terminalOrbitBody, string targetBody, double turnDeg)
+        internal static double TurnTerminalLan(double lanDeg, string terminalOrbitBody, TurnedBodies turned, double turnDeg)
         {
             if (turnDeg == 0.0 || double.IsNaN(turnDeg) || double.IsNaN(lanDeg)
-                || string.IsNullOrEmpty(targetBody)
-                || !string.Equals(terminalOrbitBody, targetBody, StringComparison.Ordinal))
+                || !turned.Covers(terminalOrbitBody))
                 return lanDeg;
             double lan = (lanDeg + turnDeg) % 360.0;
             if (lan < 0.0)

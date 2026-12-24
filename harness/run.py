@@ -203,6 +203,8 @@ RP_SIDECAR_BY_PRESET = {
     "standalone-loop-ends": None,
     # LCO-1's flight to Dres that brakes low and stays in orbit: one committed tree, no RP.
     "low-capture-orbit": None,
+    # V3M's flight that lands straight on Moho: one committed tree, no RP.
+    "moho-direct-landing": None,
     # RB-1 / RB-3's resurrection RP: the two-slot tree under rp_rb_root, whose
     # quicksave re-admits the host's own Jumping Flea.
     "rewind-readback": "rp_rb_root",
@@ -248,6 +250,8 @@ RP_SIDECAR_BY_PRESET = {
     "outer-planets": None,
 }
 INJECTION_PRESETS = tuple(RP_SIDECAR_BY_PRESET)
+# The tree of every `forged-<flight>` preset (ForgeWriter names it), in the save as the product writes it.
+FORGED_TREE_TOKEN = "treeName = Forged ship"
 
 # Presets whose subject is METADATA-ONLY: a RECORDING_TREE authored as a ConfigNode, whose
 # recordings carry no trajectory and so get no sidecar at all (they load as the #422
@@ -2214,6 +2218,15 @@ def _inject_postcondition_missing(save_dir: str, preset: str) -> List[str]:
         has_recordings = False
     if not has_recordings:
         missing.append("non-empty Parsek/Recordings/")
+    if hlib.is_forged_preset(preset):
+        # The sidecars are written before the save, so they do not prove that the save holds the flight.
+        try:
+            with open(os.path.join(save_dir, "persistent.sfs"), "r", encoding="utf-8", errors="replace") as fh:
+                has_flight = FORGED_TREE_TOKEN in fh.read()
+        except OSError:
+            has_flight = False
+        if not has_flight:
+            missing.append("persistent.sfs carrying %s" % FORGED_TREE_TOKEN)
     rp_id = RP_SIDECAR_BY_PRESET.get(preset)
     if rp_id:
         # The point quicksave is stored plain (<rpId>.sfs) or compressed
@@ -3003,7 +3016,7 @@ def stage_fixture(spec: Dict, instance_dir: str, runtime: Runtime,
     # NOT in RETRYABLE_INVALID_SUBKINDS on purpose - the miss is deterministic (same
     # worktree, same result), so a retry burns the `once` budget to learn nothing.
     inj = fixture.get("injectedRecordings", "none")
-    if inj in INJECTION_PRESETS:
+    if inj in INJECTION_PRESETS or hlib.is_forged_preset(inj):
         res = runtime.run_inject(instance_dir, run_save_name, INJECT_TIMEOUT_SECONDS, preset=inj)
         if not res.ok:
             logger.warn("Stage", "inject-recordings failed preset=%s exit=%s"
@@ -8717,7 +8730,8 @@ def _finish_result(spec, profile, attempt, started, start_wall, runtime, verdict
             collect = {"ran": True, "path": _extract_collect_path(res.stdout)}
             logger.info("Collect", "collect-logs label=%s -> %s" % (scenario_id, collect["path"]))
         else:
-            logger.error("Collect", "collect-logs failed: exit=%s; snapshot degraded" % res.exit_code)
+            logger.error("Collect", "collect-logs failed: exit=%s timedOut=%s; snapshot degraded: %s"
+                         % (res.exit_code, res.timed_out, _last_line(res.stderr) or "(no stderr)"))
 
     result = {
         "schema": hlib.SCHEMA_VERSION,
@@ -8807,6 +8821,12 @@ def _add_snapshot_saves_field(result: Dict, spec: Dict) -> None:
     declared = hlib.spec_snapshot_saves(spec, run_save_name)
     if declared:
         result["snapshotSaves"] = [dict(_EMPTY_SNAPSHOT, save=name) for name, _ in declared]
+
+
+def _last_line(text: str) -> str:
+    """The last non-blank line of a tool's output, or an empty string."""
+    lines = [line.strip() for line in (text or "").splitlines() if line.strip()]
+    return lines[-1] if lines else ""
 
 
 def _extract_collect_path(stdout: str) -> Optional[str]:
