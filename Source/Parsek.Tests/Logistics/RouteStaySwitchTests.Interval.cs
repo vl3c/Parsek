@@ -85,13 +85,15 @@ namespace Parsek.Tests.Logistics
 
         // catches: any order of presses, at any moment and tick length, that loses or repeats a dock.
         [Theory]
-        [InlineData(1.0)]
-        [InlineData(37.0)]
-        [InlineData(700.0)]
-        public void ManyPresses_EveryLaunchIsPaidOnce(double step)
+        [InlineData(1.0, 0)]
+        [InlineData(1.0, 4)]
+        [InlineData(1.0, 8)]
+        [InlineData(37.0, 0, 12)]
+        [InlineData(700.0, 0, 12)]
+        public void ManyPresses_EveryLaunchIsPaidOnce(double step, int firstSeed, int seeds = 4)
         {
             var bad = new List<string>();
-            for (int seed = 0; seed < 12; seed++)
+            for (int seed = firstSeed; seed < firstSeed + seeds; seed++)
             {
                 RouteStore.ResetForTesting();
                 RouteEventLog.ResetForTesting();
