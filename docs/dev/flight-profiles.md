@@ -1143,8 +1143,8 @@ Categories named by `RunTests` steps (`(all)`: a step with no category). 301 lan
 | renderComposition | 7 |
 | flightCensus | 6 |
 | recordings.points | 5 |
+| race.structure | 3 |
 | recordings.sampling | 3 |
-| race.structure | 2 |
 | race.sameSession | 1 |
 | soak | 1 |
 

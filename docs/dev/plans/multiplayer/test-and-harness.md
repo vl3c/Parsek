@@ -992,8 +992,8 @@ Dropped: replaced by R3W-29 (OV-20).
     `${<label>.<field>}`. One poll does nothing with it, the second, 45 s later, puts it back (R3E-20).
   - Last it runs `RaceExchange`, whose cells have a flight here and none on RACE-9.
   - One player is alone in the race, so the leak scan has nothing to look for and only reports.
-  - The chain and the numbers are read from the log lines and by T-21's structure facets, which report only until
-    their reading runs. `Race8LaneLogTests` plays the lane on real files; 19 kinds of defect turn it red.
+  - The chain and the numbers are read from the log lines and by T-21's structure facets, which gate since
+    2026-12-24, after two clean readings. `Race8LaneLogTests` plays the lane on real files; 19 kinds of defect turn it red.
 
 ### T-26 Lane RACE-3-rival-ghosts-flight
 
