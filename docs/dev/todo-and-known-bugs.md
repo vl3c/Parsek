@@ -131,7 +131,7 @@ SUN-1 requires `startrecording ... already=false`.
 
 Every press of + or - in the Logistics window's Every cell delivers one full run within a tick, dated at the last dock, with no ship at the station: 1 to 2 and back pays twice, on a route from the Space Center out of nothing. `RouteCadence.ApplyMultiplier` sets the cursors to -1 and marks the seed pending, so the newest dock, already delivered, is owed again under a new cycle id that the duplicate check cannot see. A route on transfer windows (Duna) does not: it re-baselines to the current dock cycle, for exactly this reason (its comment, "M5 D3 / review C4"); a route on a station ladder keeps its cursors. Left are the routes on the zero-drift launch list (to a moon) and the flat clock (`RouteCadenceTests`). The M5 plan accepted "one immediate fire" there; the owner's later rule is that cargo arrives when the ship that is drawn docks.
 
-Pinned as it is in `RouteTimelineLaneTests.ChangingEveryNLoopsOnARunningRoute_DeliversOnceMorePerPress`.
+Since the routes to a station round a moon are timed to that station (2026-12-24, todo MOON-TURN), the Mun route is on a station ladder too and keeps its cursors: `RouteTimelineLaneTests.ChangingEveryNLoopsOnARunningRoute_DeliversOnceMorePerPress` reads no extra run. The fault is left on the flat clock.
 
 **To fix:** the consumed dock stays consumed over the change: the cursors move to the newest dock of the new clock at or before now. **To prove:** the pin turned round, then a step in IR-18 that changes N on the running Mun route.
 

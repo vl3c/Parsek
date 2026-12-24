@@ -1390,6 +1390,7 @@ namespace Parsek
                 ConicsTurnFromUT = conicsTurnFromUT,
                 KnobShiftSeconds = GhostPlaybackLogic.ComputeUnitMemberBodyFixedShiftSeconds(
                     index, liveUT, liveUT - loopEpochShiftSeconds, mapLoopUnits),
+                PathWait = GhostPlaybackLogic.UnitPathWait(index, liveUT, liveUT - loopEpochShiftSeconds, mapLoopUnits),
             };
         }
 

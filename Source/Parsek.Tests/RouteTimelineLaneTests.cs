@@ -312,20 +312,20 @@ namespace Parsek.Tests
                 "MISSIONMARK|FIRED|listhandles|expect res|ladder base|go-back|rewind|Delivery write"))));
         }
 
-        // todo ROUTE-INTERVAL-CHANGE-PAYS-A-RUN-AGAIN, pinned as it is: each press of "every N loops" on the running Mun route
-        // delivers one run more within a tick, with no ship at the station. The Duna route does not. The fix turns this round:
-        // `extra` is 0 on every row.
+        // Pressing "every N loops" on a running route delivers nothing at once: not on the Mun route, whose launches are
+        // timed to its station (a station ladder keeps its cursors), and not on the Duna route. A route on the flat clock
+        // still pays its last run again: todo ROUTE-INTERVAL-CHANGE-PAYS-A-RUN-AGAIN.
         [Theory]
-        [InlineData("Mun", new[] { 2 }, 1)]
-        [InlineData("Mun", new[] { 8 }, 1)]
-        [InlineData("Mun", new[] { 2, 1 }, 2)]
+        [InlineData("Mun", new[] { 2 }, 0)]
+        [InlineData("Mun", new[] { 8 }, 0)]
+        [InlineData("Mun", new[] { 2, 1 }, 0)]
         [InlineData("Duna", new[] { 2 }, 0)]
         [InlineData("Duna", new[] { 2, 1, 2, 1 }, 0)]
         public void ChangingEveryNLoopsOnARunningRoute_DeliversOnceMorePerPress(string where, int[] presses, int extra)
         {
-            // Hours after the first dock, with days to go to the next one.
+            // Hours after the first dock, with a day and more to go to the next one.
             uint pid = where == "Mun" ? MunStation : DunaStation;
-            double at = where == "Mun" ? 96480000.0 : 111660000.0;
+            double at = where == "Mun" ? 87780000.0 : 111660000.0;
             string id = where == "Mun" ? "8f644e71b1164df3bb735330127d2ee7" : "71a983a16dc04d78bc2a2b90f1d184b0";
             ReplayLaneSpecTests.Step Do(string cmd, params string[] args)
             {

@@ -163,7 +163,7 @@ namespace Parsek
                     ? traj.RecordingId == unit.ArrivalTurnSource.MemberId
                     : MemberFliesOrbitAt(traj, loopUT))
                 && !(TryFindCirclingWait(unit, currentUT, loopUT, out LoopInsert circling)
-                    && RidesCirclingOrbit(traj, circling));
+                    && RidesCirclingOrbit(unit, traj, circling));
 
         /// <summary>
         /// True when a recording stands on a recorded closed orbit at <paramref name="ut"/>: an

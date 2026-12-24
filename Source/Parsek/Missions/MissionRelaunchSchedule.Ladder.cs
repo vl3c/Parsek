@@ -284,6 +284,8 @@ namespace Parsek
         private bool LadderResolveOrPark(long cycle, double due, double searchFrom, double afterUT)
         {
             ladderSearchFromUT = double.NaN;
+            if (LadderMeeting != null)
+                return LadderResolveMeeting(cycle, due, searchFrom, afterUT);
             if (ladder.Overhead != null)
                 return LadderResolveOverhead(cycle, due, searchFrom, afterUT);
             double earliest = LadderEarliest(searchFrom);
@@ -368,17 +370,17 @@ namespace Parsek
         internal LoopPathTurn PathTurn => ladder?.Overhead?.PathTurn;
 
         /// <summary>True when every launch's ships are aimed again at the planet's moon on the way.</summary>
-        internal bool AimsItsCoasts => (ladder?.Overhead as MoonTurn)?.Bends != null;
+        internal bool AimsItsCoasts => LadderMoon?.Bends != null;
 
         /// <summary>What aims the ships of launch <paramref name="cycle"/> again, and how long after the
         /// recorded one it leaves. False when it is flown as recorded.</summary>
         internal bool TryGetAimedLaunch(long cycle, out MoonTurn moon, out double offsetSeconds)
         {
-            moon = AimsItsCoasts ? (MoonTurn)ladder.Overhead : null;
+            moon = AimsItsCoasts ? LadderMoon : null;
             offsetSeconds = double.NaN;
             if (moon == null || !TryGetLadderLaunch(cycle, out LadderLaunch launch))
                 return false;
-            offsetSeconds = launch.LaunchUT - ladder.OriginGridUT0;
+            offsetSeconds = LadderMeeting != null ? LadderArrivesAfter(launch) : launch.LaunchUT - ladder.OriginGridUT0;
             return true;
         }
 
@@ -663,7 +665,9 @@ namespace Parsek
             long cycle, double launchUT, double due, byte rung, long laps, IReadOnlyList<LadderWait> savedLater,
             LadderCircling savedCircling, LadderLaunchSource source)
         {
-            LadderCircling circling = LadderRestoreCircling(ladder.Circling, savedCircling, out string noCircling);
+            LadderCircling circling = LadderMeeting != null
+                ? LadderRestoreWait(launchUT, savedCircling, out string noCircling)
+                : LadderRestoreCircling(ladder.Circling, savedCircling, out noCircling);
             if (noCircling != null)
             {
                 rung = 1;
@@ -732,6 +736,8 @@ namespace Parsek
         private double ErrorAtUT(
             double launchUT, double firstLegSeconds, long[] later, in StationLadderStrict s, LadderCircling back = null)
         {
+            if (LadderMeeting != null)
+                return LadderMeeting.LeftoverOrNaN(launchUT - ladder.UT0 + firstLegSeconds);
             if (ladder.Overhead != null)
             {
                 double leftover = double.NaN;
@@ -824,6 +830,8 @@ namespace Parsek
             if (!StationLadder.IsLaunchRung(pin.Rung))
                 return "rung " + pin.Rung.ToString(ic) + " is not built";
             long laps = pin.ShiftRevs;
+            if (LadderMeeting != null)
+                return LadderEvaluateMeetingPin(pin, cycle, due, afterUT, out kept);
             if (ladder.Overhead != null && pin.Rung != 1)
                 return "rung " + pin.Rung.ToString(ic) + " of a run that did not start on the ground";
             if ((pin.Rung == 2) != (laps != 0))

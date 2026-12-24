@@ -536,7 +536,7 @@ namespace Parsek
             return true;
         }
 
-        private static StationLadderStrict ToStrict(PhaseConstraint c, double ut0, StationOverhead passes = null)
+        private static StationLadderStrict ToStrict(PhaseConstraint c, double ut0, ITurnedLaunchGrid passes = null)
         {
             // With no lead stretch the ship cannot take up an error, and a ladder always has a
             // launch without one (the destination's own grid at the latest).
@@ -626,14 +626,16 @@ namespace Parsek
         /// <summary>
         /// The schedule of a flight from the ground to <paramref name="station"/>: every launch on a
         /// pass of <paramref name="overhead"/>, spaced and numbered like every other chain;
-        /// <paramref name="next"/> is the leg on to one more station, null for none. False
+        /// <paramref name="next"/> is the leg on to one more station, null for none, and
+        /// <paramref name="spanSeconds"/> the recorded run's length, asked for only when a launch can wait
+        /// before its dock (<see cref="MoonMeeting"/>). False
         /// when the input is degenerate. Pure apart from one Verbose line.
         /// </summary>
         internal static bool TryBuildOverheadSchedule(
-            in PhaseConstraint station, StationOverhead overhead, double ut0, double floorUT,
+            in PhaseConstraint station, ITurnedLaunchGrid overhead, double ut0, double floorUT,
             out MissionRelaunchSchedule schedule, double minSpacingSeconds,
             IReadOnlyList<StationCommittedLaunch> committedLaunches, StationLadderBase ladderBase,
-            string tag, double buildUT = double.NaN, StationLegOn next = null)
+            string tag, double buildUT = double.NaN, StationLegOn next = null, double spanSeconds = double.NaN)
         {
             schedule = null;
             if (overhead == null || !IsValidLadderStation(station)
@@ -651,6 +653,7 @@ namespace Parsek
                 DestinationBiasSeconds = station.LivePhaseBiasSeconds,
                 Strict = new[] { ToStrict(destination, ut0, overhead) },
                 Overhead = overhead,
+                SpanSeconds = spanSeconds,
                 CapSeconds = WaitCapSeconds,
                 Rule = LaunchRule,
                 Tag = string.IsNullOrEmpty(tag) ? "?" : tag,

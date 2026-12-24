@@ -1,0 +1,335 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using Xunit;
+using Xunit.Abstractions;
+
+namespace Parsek.Tests.LoopRules
+{
+    /// <summary>
+    /// Flights to a station round the planet's own moon (<see cref="MoonMeeting"/>): what the two matrices do not
+    /// say of them, which hold the docks, the ground and the edges to the metre. When they launch and how long
+    /// they wait, that the map shows them where the flight scene does, and what becomes of a ship or a stage left
+    /// in the low orbit they wait in.
+    /// </summary>
+    [Collection("Sequential")]
+    public class MoonStationTests : IDisposable
+    {
+        private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
+
+        private readonly ITestOutputHelper output;
+        private readonly LoopWorld world;
+
+        public MoonStationTests(ITestOutputHelper output)
+        {
+            this.output = output;
+            LoopFlight.ResetProduct();
+            world = LoopWorld.Stock();
+        }
+
+        public void Dispose()
+        {
+            world.Dispose();
+            LoopFlight.ResetProduct();
+            ParsekLog.ResetTestOverrides();
+        }
+
+        private LoopFlight Play(string name, bool route)
+        {
+            LoopFlight l = name.EndsWith("-recorded", StringComparison.Ordinal)
+                ? LoopFlight.Fixture(world, name, name.StartsWith("interbody", StringComparison.Ordinal) ? "02382fcd" : null) : null;
+            l = l == null ? ForgedFlights.Play(world, name, route) : route ? l.AsRoute() : l.Loop();
+            Assert.True(l.Refusal == null, l.Refusal);
+            return l;
+        }
+
+        private static MoonMeeting Meeting(LoopFlight l)
+        {
+            var meeting = l.Unit.RelaunchSchedule?.LadderGrid as MoonMeeting;
+            Assert.True(meeting != null, "not timed to the station: " + l.Unit.RelaunchSchedule?.LadderGrid);
+            return meeting;
+        }
+
+        private static LadderLaunch LaunchOf(LoopFlight l, long cycle)
+        {
+            Assert.True(l.Unit.RelaunchSchedule.TryGetLadderLaunch(cycle, out LadderLaunch launch));
+            return launch;
+        }
+
+        // ------------------------------------------------------------------ when
+
+        /// <summary>Each launch is timed to the station to a fraction of a second, one ship at a time, and what is left
+        /// over waits less than one lap in the low orbit. Never is a launch more than a few of the moon's months after the last.</summary>
+        [Theory]
+        [InlineData("interbody-route-recorded", 13.0)]
+        [InlineData("minmus-station-recorded", 50.0)]
+        [InlineData("kerbin-ground-mun-station", 7.0)]
+        [InlineData("kerbin-ground-minmus-station", 50.0)]
+        public void EveryLaunch_WaitsLessThanALap_AndIsOnTime(string name, double longestDays)
+        {
+            foreach (bool route in new[] { false, true })
+            {
+                LoopFlight l = Play(name, route);
+                MoonMeeting meeting = Meeting(l);
+                double span = l.Unit.SpanEndUT - l.Unit.SpanStartUT, last = double.NaN, longest = 0.0;
+                for (long c = 0; c < 12; c++)
+                {
+                    LadderLaunch at = LaunchOf(l, c);
+                    Assert.InRange(at.DestinationErrorSeconds, -1e-3, 1e-3);
+                    double wait = at.Circling?.Seconds ?? 0.0;
+                    // Against the ground, which goes on turning under the orbit, a lap takes a little longer.
+                    Assert.InRange(wait, 0.0, 1.2 * 2.0 * Math.PI / Math.Abs(meeting.LowOrbit.Rate));
+                    Assert.Equal(0.0, at.Circling?.DeltaV ?? 0.0);
+                    if (c > 0)
+                        Assert.True(at.LaunchUT - last >= span + wait - 1.0, "two at once: " + (at.LaunchUT - last).ToString("R", IC));
+                    longest = c > 0 ? Math.Max(longest, at.LaunchUT - last) : longest;
+                    last = at.LaunchUT;
+                }
+                output.WriteLine(string.Format(IC, "{0} route={1} longest gap {2:F1} days", name, route, longest / 21600.0));
+                Assert.InRange(longest / 21600.0, 0.0, longestDays);
+                LoopFlight.ResetProduct();
+            }
+        }
+
+        // ------------------------------------------------------------------ the map
+
+        /// <summary>The marker of the ship on the map stands where the ship is drawn in flight: before the wait, in it
+        /// and after it.</summary>
+        [Theory]
+        [InlineData("minmus-station-recorded", false)]
+        [InlineData("interbody-route-recorded", true)]
+        [InlineData("kerbin-ground-mun-station", false)]
+        [InlineData("kerbin-ground-minmus-station", true)]
+        public void TheMap_ShowsTheShipWhereItFlies(string name, bool route)
+        {
+            LoopFlight l = Play(name, route);
+            MoonMeeting meeting = Meeting(l);
+            var probe = new ReplayProbe(l);
+            double leave = meeting.LowOrbit.LeaveUT, start = l.Unit.SpanStartUT;
+            int inWait = 0, before = 0, after = 0;
+            for (long c = 0; c < 2; c++)
+            {
+                LadderLaunch at = LaunchOf(l, c);
+                double begins = at.LaunchUT + leave - start, wait = at.Circling.Seconds, ends = at.LaunchUT + l.Unit.SpanEndUT - start + wait;
+                // Up to the station's own neighbourhood, where the flight scene draws the ship on the live station.
+                double until = begins + wait + 0.9 * (ends - begins - wait);
+                IEnumerable<double> times = Enumerable.Range(1, 40).Select(k => at.LaunchUT + (begins - at.LaunchUT) * k / 41.0)
+                    .Concat(Enumerable.Range(0, 41).Select(k => begins + 0.5 + (wait - 1.0) * k / 40.0))
+                    .Concat(Enumerable.Range(1, 60).Select(k => begins + wait + (until - begins - wait) * k / 60.0));
+                foreach (double live in times)
+                {
+                    List<ProbeGhost> flown = probe.Flight(live).Where(g => g.Placed && g.Cycle == c
+                        && l.Committed[g.Member].VesselPersistentId == meeting.LowOrbit.Ship).ToList();
+                    Assert.True(flown.Count > 0, "no ship at " + (live - at.LaunchUT).ToString("R", IC));
+                    foreach (ProbeGhost g in flown)
+                    {
+                        if (!probe.Map(g.Member, live, out ProbeGhost m) || !m.Placed || m.Body != g.Body)
+                            continue;
+                        double off = (m.Pos - g.Pos).magnitude;
+                        Assert.True(off < 10.0, string.Format(IC, "{0:F1} m off, {1:F1} s after the launch, {2:F1} s after the wait began, at {3}",
+                            off, live - at.LaunchUT, live - begins, g.Body));
+                        if (live < begins) before++;
+                        else if (live < begins + wait) inWait++;
+                        else after++;
+                    }
+                }
+            }
+            output.WriteLine(before + " " + inWait + " " + after);
+            Assert.True(before > 20 && inWait > 70 && after > 40, before + " " + inWait + " " + after);
+        }
+
+        /// <summary>A line on the map stays put through a launch: what was flown before the wait keeps its turn while the ship is
+        /// past it, and what comes after it is drawn at its own while the ship is still on its way there.</summary>
+        [Theory]
+        [InlineData("minmus-station-recorded")]
+        [InlineData("kerbin-ground-mun-station")]
+        public void EveryLine_KeepsItsPlaceWhileTheShipFliesOn(string name)
+        {
+            LoopFlight l = Play(name, false);
+            MoonMeeting meeting = Meeting(l);
+            LadderLaunch at = LaunchOf(l, 0);
+            double leave = meeting.LowOrbit.LeaveUT, start = l.Unit.SpanStartUT, wait = at.Circling.Seconds;
+            double begins = at.LaunchUT + leave - start;
+            var cache = new LoopTurnBackBodiesCache();
+            int early = 0, late = 0;
+            foreach (int m in l.Unit.MemberIndices.Where(i => l.Committed[i].VesselPersistentId == meeting.LowOrbit.Ship))
+                foreach (OrbitSegment seg in l.Committed[m].OrbitSegments)
+                {
+                    var turns = new List<double>();
+                    // The head well before the wait, twice in it, just after it and near the end.
+                    foreach ((double live, double head) in new[]
+                    {
+                        (begins - 60.0, leave - 60.0), (begins + 0.3 * wait, leave), (begins + 0.9 * wait, leave),
+                        (begins + wait + 60.0, leave + 60.0), (begins + wait + 5000.0, leave + 5000.0),
+                    })
+                    {
+                        LoopTurnBack back = GhostPlaybackLogic.ResolveSampleLoopTurnBack(m, live, head, l.Committed, l.Units, cache);
+                        turns.Add(GhostPlaybackLogic.ResolveMapTailPlanetTurnSeconds(l.Committed[m], seg, live - head, back));
+                        BodyFixedTurn leg = back.For(seg.startUT).BodyFixedShiftFor(seg.bodyName);
+                        // The samples beside an orbit turn with it: seconds of the body's ground.
+                        double later = back.For(seg.startUT).ReplayOffsetSeconds;
+                        Assert.InRange(leg.Seconds - later - turns.Last(), -1e-3, 1e-3);
+                    }
+                    double expected = seg.startUT <= leave ? at.LaunchUT - start : at.LaunchUT - start + wait;
+                    double share = seg.startUT <= leave ? 1.0 : meeting.PathTurn.ShareAt(seg.bodyName, expected);
+                    Assert.All(turns, t => Assert.InRange(t + expected * share, -1e-3, 1e-3));
+                    if (seg.startUT <= leave) early++;
+                    else late++;
+                }
+            Assert.True(early > 0 && late > 0, early + " " + late);
+        }
+
+        // ------------------------------------------------------------------ what is left behind
+
+        // A second ship let go in the low orbit, which stays on it.
+        private LoopFlight WithAMate(Action<ForgedFlight, List<Recording>> change = null)
+        {
+            ForgedFlight f = ForgedFlights.Make(world, "kerbin-ground-mun-station");
+            FlightForge.Piece park = f.Pieces.First(p => p.Kind == FlightForge.PieceKind.Coast && p.Body == "Kerbin");
+            List<Recording> mate = LandingCompanionTests.LetGo(f, park.StartUT + 0.5 * (park.EndUT - park.StartUT));
+            LandingCompanionTests.StayInOrbit(f, mate, park.EndUT - 60.0);
+            change?.Invoke(f, mate);
+            return ForgedFlights.Play(world, f, false);
+        }
+
+        /// <summary>A ship left in the low orbit goes on round it, at its own speed and in the plane it was left in, before
+        /// the wait, through it and after it.</summary>
+        [Fact]
+        public void AShipLeftInTheLowOrbit_GoesOnRoundIt()
+        {
+            LoopFlight l = WithAMate();
+            MoonMeeting meeting = Meeting(l);
+            Assert.True(l.Unit.MemberIndices.Any(i => l.Committed[i].VesselName == "Mate"));
+            var probe = new ReplayProbe(l);
+            int mate = l.Unit.MemberIndices.Last(i => l.Committed[i].VesselName == "Mate");
+            OrbitSegment orbit = l.Committed[mate].OrbitSegments.Last();
+            double leave = meeting.LowOrbit.LeaveUT, start = l.Unit.SpanStartUT;
+            for (long c = 0; c < 3; c++)
+            {
+                LadderLaunch at = LaunchOf(l, c);
+                double later = at.LaunchUT - start, begins = leave + later, wait = at.Circling.Seconds;
+                Assert.True(wait > 100.0);
+                double turn = 2.0 * Math.PI / world.Bodies.RotationPeriod("Kerbin") * later;
+                foreach (double live in new[] { begins - 20.0, begins + 1.0, begins + 0.5 * wait, begins + wait - 1.0, begins + wait + 1.0, begins + wait + 4000.0 })
+                {
+                    var shown = new List<ProbeGhost>();
+                    probe.Member(mate, live, shown);
+                    ProbeGhost g = Assert.Single(shown);
+                    Assert.True(g.Placed, g.Reason);
+                    world.StandAt(live, "Kerbin");
+                    Vector3d p = world.OrbitPos(orbit, live - later);
+                    var there = new Vector3d(p.x * Math.Cos(turn) - p.y * Math.Sin(turn), p.x * Math.Sin(turn) + p.y * Math.Cos(turn), p.z);
+                    double off = (g.Pos - world.BodyPos("Kerbin", live) - there).magnitude;
+                    Assert.True(off < 1.0, string.Format(IC, "launch {0}: {1:F1} m off {2:F1} s after the wait began", c, off, live - begins));
+                    Assert.True(probe.Map(mate, live, out ProbeGhost m), "not on the map");
+                    off = (m.Pos - g.Pos).magnitude;
+                    Assert.True(off < 1.0, string.Format(IC, "launch {0}: {1:F1} m off on the map {2:F1} s after the wait began", c, off, live - begins));
+                }
+            }
+        }
+
+        /// <summary>One that changes its orbit later has nowhere to be while the clock stands: the flight then keeps the launches it
+        /// had before.</summary>
+        [Fact]
+        public void AShipThatDoesMoreThere_KeepsTheFlightFromWaiting()
+        {
+            LoopFlight l = WithAMate(GoesHigherLater);
+            Assert.False(l.Unit.RelaunchSchedule?.LadderGrid is MoonMeeting);
+        }
+
+        private static void GoesHigherLater(ForgedFlight f, List<Recording> mate)
+        {
+
+            Recording last = mate.Last(r => f.Tree.Recordings.ContainsKey(r.RecordingId));
+            OrbitSegment on = last.OrbitSegments.Last(), higher = on;
+            double burn = 0.5 * (on.startUT + on.endUT);
+            on.endUT = higher.startUT = burn;
+            higher.semiMajorAxis *= 1.2;
+            last.OrbitSegments[last.OrbitSegments.Count - 1] = on;
+            last.OrbitSegments.Add(higher);
+            last.TrackSections.Last().checkpoints.Clear();
+            last.TrackSections.Last().checkpoints.AddRange(new[] { on, higher });
+        }
+
+        /// <summary>A stage dropped on the way up that comes down after the ship left the low orbit would come down beside its place: a
+        /// launch that waits leaves it out. One that is down before that is drawn, on its place.</summary>
+        [Theory]
+        [InlineData(300.0, true)]
+        [InlineData(-300.0, false)]
+        public void AStageThatComesDownAfterTheWait_IsLeftOut(double afterTheWait, bool leftOut)
+        {
+            ForgedFlight f = ForgedFlights.Make(world, "kerbin-ground-mun-station");
+            Recording ship = LandingCompanionTests.ShipRows(f)[0];
+            FlightForge.Piece park = f.Pieces.First(p => p.Kind == FlightForge.PieceKind.Coast && p.Body == "Kerbin");
+            double drop = ship.StartUT + 120.0, down = park.EndUT + afterTheWait;
+            var stage = new Recording
+            {
+                RecordingId = "stage", TreeId = ship.TreeId, VesselName = "Stage", VesselPersistentId = 991u, RecordedVesselGuid = "stage-launch",
+                IsDebris = true, ParentAnchorRecordingId = ship.RecordingId, ExplicitStartUT = drop, ExplicitEndUT = down, TerminalStateValue = TerminalState.Destroyed,
+                EndpointBodyName = "Kerbin",
+            };
+            for (double ut = drop; ut <= down; ut += (down - drop) / 20.0)
+                stage.Points.Add(new TrajectoryPoint { ut = ut, bodyName = "Kerbin", latitude = 0.0, longitude = 10.0 * (ut - drop) / (down - drop), altitude = 1000.0, rotation = UnityEngine.Quaternion.identity });
+            f.Tree.AddOrReplaceRecording(stage);
+            f.Committed.Add(stage);
+            LoopFlight l = ForgedFlights.Play(world, f, false);
+            Meeting(l);
+            int index = l.Committed.FindIndex(r => r.RecordingId == "stage");
+            Assert.True(l.Unit.MemberIndices.Contains(l.Committed[index].LoopSyncParentIdx), "the stage rides no member");
+            Assert.True(LaunchOf(l, 0).Circling != null);
+            Assert.Equal(leftOut, l.Unit.Launches.LeavesOutDroppedStage(index, 0));
+        }
+
+        // ------------------------------------------------------------------ what it is not for
+
+        private sealed class ChangedWorld : LaunchPlannerTests.ChangedStations, IMoonOrbitSource
+        {
+            private readonly IMoonOrbitSource moons;
+            public ChangedWorld(IBodyInfo of) : base(of) { moons = (IMoonOrbitSource)of; }
+            public StationLiveOrbit ReadBodyOrbit(string body) => moons.ReadBodyOrbit(body);
+        }
+
+        /// <summary>One change to a flight it takes, and the word it leaves in the log for each.</summary>
+        [Fact]
+        public void WhatItIsNotFor_IsLeftToTheNextMethod()
+        {
+            LaunchMethod method = MissionLoopUnitBuilder.LaunchMethods.Single(m => m.Name == "moon-station");
+            LaunchPlanRequest Of(Action build) => LaunchPlannerTests.RequestOf(build);
+            LaunchPlanRequest taken = Of(() => ForgedFlights.Play(world, "kerbin-ground-mun-station", false));
+            void Refuses(string token, LaunchPlannerTests.Change change) => LaunchPlannerTests.Refuses(method, taken, token, change);
+            LaunchPlan plan = LaunchPlan.AsRecorded(1.0, 2.0, 3.0);
+            Assert.Null(method.Apply(taken, plan));
+            Assert.True(plan.PhaseLocked && plan.RelaunchSchedule.LadderGrid is MoonMeeting && plan.CadenceSeconds >= taken.Span);
+            Refuses("timed-as-before", (ref LaunchPlanRequest r) => r.Settings = LaunchSettings.For(r.Mission, UnitTiming.Earlier()));
+            Refuses("no-destination-station", (ref LaunchPlanRequest r) => r.Extraction.Constraints = new List<PhaseConstraint>());
+            Refuses("station-not-locked", (ref LaunchPlanRequest r) => r.StationLock.State = StationLockState.NotMatched);
+            Refuses("not-a-planet-and-its-moon", (ref LaunchPlanRequest r) => r.StationLock.Meeting.BodyName = "Kerbin");
+            Refuses("station-out-of-reach", (ref LaunchPlanRequest r) =>
+                r.Bodies = new ChangedWorld(r.Bodies) { Orbit = o => { o.Elements.inclination = 60.0; return o; } });
+            Refuses("docked-time-left-out", (ref LaunchPlanRequest r) => r.DockedCuts = new List<GhostPlaybackLogic.LoopCut> { default });
+            Refuses("no-schedule", (ref LaunchPlanRequest r) => r.ReferenceUT = double.NaN);
+            taken.Mission.RouteCarriesLaunchChain = true;
+            taken.Mission.RouteLadderBaseDeferred = true;
+            Refuses("base-deferred", (ref LaunchPlanRequest r) => r.Settings = LaunchSettings.For(r.Mission));
+            LoopFlight.ResetProduct();
+            taken = Of(() => WithAMate(GoesHigherLater));
+            Refuses("comes-back-to-the-planet", (ref LaunchPlanRequest r) => { });
+            LoopFlight.ResetProduct();
+            taken = Of(() => ForgedFlights.Play(world, "kerbin-ground-mun-station", false));
+            Refuses("no-low-orbit-to-wait-in", (ref LaunchPlanRequest r) =>
+            {
+                foreach (Recording rec in r.Committed)
+                    for (int i = 0; i < rec.OrbitSegments.Count; i++)
+                    {
+                        OrbitSegment tilted = rec.OrbitSegments[i];
+                        tilted.inclination += tilted.bodyName == "Kerbin" ? 5.0 : 0.0;
+                        rec.OrbitSegments[i] = tilted;
+                    }
+            });
+            LoopFlight.ResetProduct();
+            taken = Of(() => ForgedFlights.Play(world, "kerbin-station-mun-station", true));
+            Refuses("starts-at-a-station", (ref LaunchPlanRequest r) => { });
+        }
+    }
+}

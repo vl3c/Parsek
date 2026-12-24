@@ -490,8 +490,13 @@ namespace Parsek.Tests.LoopRules
                 return true;
             }
             int cached = -1;
-            if (ParsekFlightMapMarkers.TryResolveOverlapInstanceHead(marker, committed, i, ut, live, units, mapTurnBodies,
-                    ref cached, out GhostMapPlacementResolver.GhostMapPlacement at))
+            // The one ship of a loop, as its plain marker is placed; the copies of an overlapping one have their own.
+            bool copies = units.TryGetUnitForMember(i, out GhostPlaybackLogic.LoopUnit unit) && GhostPlaybackLogic.UnitMemberOverlaps(unit);
+            if (copies
+                ? ParsekFlightMapMarkers.TryResolveOverlapInstanceHead(marker, committed, i, ut, live, units, mapTurnBodies,
+                    ref cached, out GhostMapPlacementResolver.GhostMapPlacement at)
+                : marker.TryResolve(rec, i, ut, GhostPlaybackLogic.ComputeUnitMemberBodyFixedShiftSeconds(i, live, ut, units),
+                    ref cached, out at, GhostPlaybackLogic.ResolveSampleLoopTurnBack(i, live, ut, committed, units, mapTurnBodies)))
                 g.Pos = at.WorldPos.xzy + world.BodyPos(g.Body, live);
             else
                 g.Reason = "marker " + at.Refusal;
