@@ -2568,6 +2568,11 @@ Owed:
 
 - **The flights of RCI-3 to RCI-6** on the build with RACE-PAD-PROBE-NEVER-SHARED fixed (`stock-tree`),
   each alone with `run.py --lease --id`. RCI-1, RCI-2, RCI-7, RCI-8 and RCI-9 are green.
+- **A merged Re-Fly that cuts a flight is not read by any structure facet.** The merge keeps the old id
+  for the part before the rewind and gives the replaced rest a new id, which no share ever held, so
+  `supersededShared` (the replaced ids) reads 0 there whatever the exporter does. RCI-4's `2026-12-24_0239`
+  did it right: the kept flight went from 185796.93 to 185786.73 in the next standing, beside the Re-Fly.
+  A facet that holds each shared flight's end time against the save's own recording would see it.
 - **Then:** a green lane's `status` in the table is changed, which writes the single-player spec's own
   batch split and arms its windows, and its id leaves `INTERIM_PIN_IDS`. The structure facets are armed
   after two reading runs.
