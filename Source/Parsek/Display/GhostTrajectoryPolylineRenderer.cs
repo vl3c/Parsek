@@ -1577,10 +1577,10 @@ namespace Parsek.Display
             private BodyFixedTurn ResolveLegTurnBackSeconds(
                 int recordingIndex, string recordingId, string bodyName, CelestialBody body,
                 double currentUT, double headUT, IReadOnlyList<Recording> committed,
-                GhostPlaybackLogic.LoopUnitSet loopUnits)
+                GhostPlaybackLogic.LoopUnitSet loopUnits, double legUT)
             {
-                LoopTurnBack turnBack = GhostPlaybackLogic.ResolveSampleLoopTurnBack(
-                    recordingIndex, currentUT, headUT, committed, loopUnits, loopTurnBackCache);
+                LoopTurnBack turnBack = ResolveLegLoopTurnBack(
+                    recordingIndex, currentUT, headUT, committed, loopUnits, legUT);
                 BodyFixedTurn turn = GhostPlaybackLogic.MapBodyFixedShiftSeconds(turnBack, bodyName);
                 if (!turn.IsNone)
                     GhostPlaybackLogic.LogLoopTurnBackApplied(turnBack.Bodies, "polyline", recordingId,
@@ -1590,14 +1590,18 @@ namespace Parsek.Display
                 return turn;
             }
 
+            // A leg lies on one side of a wait in orbit; its middle says which.
+            private static double FlownAt(in LegPolyline leg) => 0.5 * (leg.startUT + leg.endUT);
+
             /// <summary>The loop turn-back of the replay head at <paramref name="headUT"/>
-            /// (default for a non-loop head), for the leg's Relative-shadow samples.</summary>
+            /// (default for a non-loop head), for the leg's Relative-shadow samples.
+            /// <paramref name="legUT"/>: when the leg was flown, NaN for the head itself.</summary>
             private LoopTurnBack ResolveLegLoopTurnBack(
                 int recordingIndex, double currentUT, double headUT, IReadOnlyList<Recording> committed,
-                GhostPlaybackLogic.LoopUnitSet loopUnits)
+                GhostPlaybackLogic.LoopUnitSet loopUnits, double legUT = double.NaN)
             {
                 return GhostPlaybackLogic.ResolveSampleLoopTurnBack(
-                    recordingIndex, currentUT, headUT, committed, loopUnits, loopTurnBackCache);
+                    recordingIndex, currentUT, headUT, committed, loopUnits, loopTurnBackCache).For(legUT);
             }
 
             /// <summary>READ-ONLY view of the walk-completed stamp for
@@ -2419,9 +2423,9 @@ namespace Parsek.Display
                             clipHeadUT = headUT,
                             turnBackSeconds = ResolveLegTurnBackSeconds(
                                 recordingIndex, rec.RecordingId, leg.bodyName, body,
-                                currentUT, headUT, committed, loopUnits),
+                                currentUT, headUT, committed, loopUnits, FlownAt(leg)),
                             turnBack = ResolveLegLoopTurnBack(
-                                recordingIndex, currentUT, headUT, committed, loopUnits),
+                                recordingIndex, currentUT, headUT, committed, loopUnits, FlownAt(leg)),
                             anchorSegments = SelectLegAnchorSegments(
                                 landingTurnAnchorSegs, landingTurnBodies, launchTurnAnchorSegs, launchTurnBody, leg.bodyName),
                             // Phase 5b tangent-seam wiring: evaluate the orbit<->landing G1 seam after
@@ -2497,9 +2501,9 @@ namespace Parsek.Display
                                 requireConicAnchor = false,
                                 turnBackSeconds = ResolveLegTurnBackSeconds(
                                     recordingIndex, rec.RecordingId, secLeg.bodyName, secBody,
-                                    currentUT, secondaryHeadUT, committed, loopUnits),
+                                    currentUT, secondaryHeadUT, committed, loopUnits, FlownAt(secLeg)),
                                 turnBack = ResolveLegLoopTurnBack(
-                                    recordingIndex, currentUT, secondaryHeadUT, committed, loopUnits),
+                                    recordingIndex, currentUT, secondaryHeadUT, committed, loopUnits, FlownAt(secLeg)),
                                 anchorSegments = SelectLegAnchorSegments(
                                     secLaunchTurnSegs, secLaunchTurnBody, secLeg.bodyName),
                             });
@@ -4144,9 +4148,9 @@ namespace Parsek.Display
                                 clipToUT = fwdClip.To,
                                 turnBackSeconds = ResolveLegTurnBackSeconds(
                                     member.index, member.rec.RecordingId, leg.bodyName, legBody,
-                                    currentUT, headUT, committed, loopUnits),
+                                    currentUT, headUT, committed, loopUnits, FlownAt(leg)),
                                 turnBack = ResolveLegLoopTurnBack(
-                                    member.index, currentUT, headUT, committed, loopUnits),
+                                    member.index, currentUT, headUT, committed, loopUnits, FlownAt(leg)),
                                 anchorSegments = legAnchorSegs,
                             });
                             frameForwardLegs++;

@@ -410,6 +410,27 @@ namespace Parsek.Tests.MapRender
             Assert.Equal(SeamCrossingTracker.VerdictClean, Assert.Single(found).Verdict);
         }
 
+        // catches: the map vessel of the flight's last recording is kept, hidden, into the next launch and reads as on it;
+        // it took the flight over, and the changes on the way were counted at the dock, unmeasured.
+        [Fact]
+        public void AHiddenMapVesselOfTheLaunchBefore_TakesNoFlightOver()
+        {
+            geometry.Next.Add("a>b");
+            List<OrbitSegment> legs = FlyBy();
+            var last = new List<OrbitSegment> { Leg(600, 700, "Dres", 5e6) };
+            See(At(650, last[0], last, pid: 2, rec: "b", cycle: "u0"));
+            See(At(110, legs[0], legs, pid: 1, rec: "a", cycle: "u1", shift: 3000));
+            Sample hidden = At(110, last[0], last, pid: 2, rec: "b", cycle: "u1", shift: 3000);
+            hidden.OnConic = false;
+            See(hidden);
+            Fly(legs, Steps(190, 590, 5), null, "u1", 3000);
+            Assert.Equal(new[] { "Kerbin>Sun", "Sun>Dres" }, found.Select(c => c.FromBody + ">" + c.ToBody));
+            Assert.All(found, c => Assert.Equal(SeamCrossingTracker.VerdictClean, c.Verdict));
+
+            See(At(610, last[0], last, pid: 2, rec: "b", cycle: "u1", shift: 3000));
+            Assert.Equal(2, tracker.Crossings);
+        }
+
         [Fact]
         public void TheSameFlightOnANewMapVessel_KeepsItsPlace()
         {

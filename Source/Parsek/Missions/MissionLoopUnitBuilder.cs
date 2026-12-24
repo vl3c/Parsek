@@ -2288,6 +2288,11 @@ namespace Parsek
                 mode, DestinationLoiterTrim.DefaultMaxKeepRevs, bodyInfo);
         }
 
+        // The recorded start of the first part over the target's ground; NaN when it has none.
+        private static double FirstGroundUT(ConstraintExtraction extraction, string targetBody, double spanStartUT)
+            => TryFindTargetRotationConstraint(extraction.Constraints, targetBody, out PhaseConstraint rotation)
+                ? spanStartUT + rotation.PhaseOffsetSeconds : double.NaN;
+
         // The Rotation constraint on the target body (the landing rotation), or false. Mirrors the
         // DestRotation selection DestinationConstraintExtractor performs.
         private static bool TryFindTargetRotationConstraint(
@@ -2434,7 +2439,8 @@ namespace Parsek
             double spanStartUT,
             double spanEndUT,
             IBodyInfo bodyInfo,
-            string missionName)
+            string missionName,
+            Func<List<OrbitSegment>, List<ReaimLoiterCompressor.LoiterRun>> lapsThatMayChange = null)
         {
             var ic = CultureInfo.InvariantCulture;
             if (bodyInfo == null || committed == null
@@ -2462,8 +2468,9 @@ namespace Parsek
             if (segs.Count == 0)
                 return null; // no loiter source on the self line: quietly no knob (common case)
 
-            List<ReaimLoiterCompressor.LoiterRun> runs =
-                ReaimLoiterCompressor.DetectRuns(segs, bodyInfo.GravParameter);
+            List<ReaimLoiterCompressor.LoiterRun> runs = lapsThatMayChange != null
+                ? lapsThatMayChange(segs)
+                : ReaimLoiterCompressor.DetectRuns(segs, bodyInfo.GravParameter);
             if (runs.Count == 0)
                 return null; // no closed-orbit loiter at all: quietly no knob
 
