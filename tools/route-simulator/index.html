@@ -6,7 +6,7 @@
     <title>Supply route simulator</title>
     <meta
       name="description"
-      content="Builds supply routes in the stock Kerbal system and shows every flight phase, every wait and the time between deliveries."
+      content="Builds supply routes in the stock Kerbal system, or with Outer Planets Mod, and shows every flight phase, every wait and the time between deliveries."
     />
     <style>
       /* Overpass, (c) Red Hat, SIL Open Font License 1.1, https://openfontlicense.org */
@@ -552,6 +552,9 @@ th.l {
   --s4: #9887ef;
   --s5: #b8921f;
 }
+.top {
+  margin-bottom: 0;
+}
 #rst {
   list-style: none;
   padding: 0;
@@ -786,7 +789,16 @@ select:focus-visible {
   <body>
     <section class="band sea" style="padding-bottom: 0">
       <h1>Supply route simulator</h1>
-      <div class="seg" id="tabs" role="group" aria-label="What to show"></div>
+      <div class="ctl top">
+        <fieldset>
+          <legend>What to show</legend>
+          <div class="seg" id="tabs"></div>
+        </fieldset>
+        <fieldset>
+          <legend>Planets</legend>
+          <div class="seg" id="sys"></div>
+        </fieldset>
+      </div>
     </section>
     <div id="vR">
       <section class="band sea">
@@ -882,6 +894,10 @@ select:focus-visible {
             <h3>What is simplified here</h3>
             <ul>
               <li>All orbits are round and lie in one plane.</li>
+              <li>
+                With Outer Planets Mod: Thatmo flies backwards round Neidon. Here it is drawn forwards, and its ground
+                turns the other way. The real orbits of Nissee and Plock are far from round.
+              </li>
               <li>Takeoff and landing take a quarter of a low orbit.</li>
               <li>Docked stops last 10 seconds, unless the ship has to wait.</li>
               <li>The time to enter or leave a planet's area is not counted.</li>
@@ -1040,7 +1056,7 @@ select:focus-visible {
           </li>
           <li>
             <b>Simplified:</b> between bodies all orbits are round and lie in one plane, and each trip is the cheapest
-            one between them. Moho, Dres and Eeloo have stretched and tilted orbits, so their real numbers will differ.
+            one between them. Moho, Dres and Eeloo, and with the mod Nissee and Plock, have stretched and tilted orbits, so their real numbers will differ.
             The time a ship needs to leave or enter a planet's area is not counted.
           </li>
           <li>
@@ -1056,65 +1072,159 @@ select:focus-visible {
       </section>
     </div>
     <script>
-      const TAU = 2 * Math.PI,
+      const BODIES = {
+  "note": "Radius, orbit and turning of every body. Angles in degrees, M0 in radians at the time `epoch`. rot: seconds per turn, null when stock ties it to the orbit (tidallyLocked). low, mid: the heights of the low and the middle orbit the page offers, km. g: surface gravity in g, where the mod gives that instead of gm. top: the highest ground of a body without air, m; where it is not known, the low orbit is the lowest that the page offers. start: the place on the round orbit at time 0 that the page has always used, degrees; without it that is lan + arg + M0. gas: no ground. the: the name takes \"the\". col: its colour on the page.",
+  "stock": {
+    "Sun": {"par": null, "gm": 1.1723328e18, "R": 2.616e8, "air": 6e5, "soi": 1e13, "rot": 432000, "low": 1e6, "mid": 2.5e6, "the": 1, "col": "#e8b32c"},
+    "Moho": {"par": "Sun", "gm": 1.6860938e11, "R": 2.5e5, "air": 0, "a": 5263138304, "e": 0.2, "inc": 7, "lan": 70, "arg": 15, "M0": 3.14, "soi": 9646663, "rot": 1210000, "low": 30, "mid": 200, "top": 7e3, "start": 265, "col": "#8a6f63"},
+    "Eve": {"par": "Sun", "gm": 8.1717302e12, "R": 7e5, "air": 9e4, "a": 9832684544, "e": 0.01, "inc": 2.1, "lan": 15, "arg": 0, "M0": 3.14, "soi": 85109365, "rot": 80500, "low": 110, "mid": 500, "start": 195, "col": "#8d62c4"},
+    "Gilly": {"par": "Eve", "gm": 8289449.8, "R": 1.3e4, "air": 0, "a": 31.5e6, "e": 0.55, "inc": 12, "lan": 80, "arg": 10, "M0": 0.9, "soi": 126123, "rot": 28255, "low": 10, "mid": 30, "top": 7e3, "start": 141.6, "col": "#a08b74"},
+    "Kerbin": {"par": "Sun", "gm": 3.5316e12, "R": 6e5, "air": 7e4, "a": 13599840256, "e": 0, "inc": 0, "lan": 0, "arg": 0, "M0": 3.14, "soi": 84159286, "rot": 21549.425, "low": 100, "mid": 500, "start": 180, "col": "#3f86c9"},
+    "Mun": {"par": "Kerbin", "gm": 6.5138398e10, "R": 2e5, "air": 0, "a": 12e6, "e": 0, "inc": 0, "lan": 0, "arg": 0, "M0": 1.7, "soi": 2429559, "rot": null, "low": 20, "mid": 200, "top": 8e3, "start": 97.4, "the": 1, "col": "#8f9298"},
+    "Minmus": {"par": "Kerbin", "gm": 1.7658e9, "R": 6e4, "air": 0, "a": 47e6, "e": 0, "inc": 6, "lan": 78, "arg": 38, "M0": 0.9, "soi": 2247428, "rot": 40400, "low": 15, "mid": 60, "top": 6e3, "start": 167.6, "col": "#7cc4ad"},
+    "Duna": {"par": "Sun", "gm": 3.0136321e11, "R": 3.2e5, "air": 5e4, "a": 20726155264, "e": 0.051, "inc": 0.06, "lan": 135.5, "arg": 0, "M0": 3.14, "soi": 47921949, "rot": 65517.859, "low": 60, "mid": 300, "start": 315.5, "col": "#c4552f"},
+    "Ike": {"par": "Duna", "gm": 1.8568369e10, "R": 1.3e5, "air": 0, "a": 3.2e6, "e": 0.03, "inc": 0.2, "lan": 0, "arg": 0, "M0": 1.7, "soi": 1049599, "rot": null, "low": 20, "mid": 100, "top": 1.3e4, "start": 97.4, "col": "#7d7f86"},
+    "Dres": {"par": "Sun", "gm": 2.1484489e10, "R": 1.38e5, "air": 0, "a": 40839348203, "e": 0.145, "inc": 5, "lan": 280, "arg": 90, "M0": 3.14, "soi": 32832840, "rot": 34800, "low": 20, "mid": 150, "top": 6e3, "start": 190, "col": "#a79f97"},
+    "Jool": {"par": "Sun", "gm": 2.82528e14, "R": 6e6, "air": 2e5, "a": 68773560320, "e": 0.05, "inc": 1.304, "lan": 52, "arg": 0, "M0": 0.1, "soi": 2455985200, "rot": 36000, "low": 250, "mid": 3000, "gas": 1, "start": 57.7, "col": "#6fa83c"},
+    "Laythe": {"par": "Jool", "gm": 1.962e12, "R": 5e5, "air": 5e4, "a": 27184000, "e": 0, "inc": 0, "lan": 0, "arg": 0, "M0": 3.14, "soi": 3723646, "rot": null, "low": 70, "mid": 400, "start": 180, "col": "#4d76b8"},
+    "Vall": {"par": "Jool", "gm": 2.074815e11, "R": 3e5, "air": 0, "a": 43152000, "e": 0, "inc": 0, "lan": 0, "arg": 0, "M0": 0.9, "soi": 2406401, "rot": null, "low": 20, "mid": 250, "top": 8e3, "start": 51.6, "col": "#8fb3c4"},
+    "Tylo": {"par": "Jool", "gm": 2.82528e12, "R": 6e5, "air": 0, "a": 68500000, "e": 0, "inc": 0.025, "lan": 0, "arg": 0, "M0": 3.14, "soi": 10856518, "rot": null, "low": 25, "mid": 500, "top": 1.3e4, "start": 180, "col": "#b3aa9a"},
+    "Bop": {"par": "Jool", "gm": 2.4868349e9, "R": 6.5e4, "air": 0, "a": 128500000, "e": 0.235, "inc": 15, "lan": 10, "arg": 25, "M0": 0.9, "soi": 1221061, "rot": null, "low": 30, "mid": 70, "top": 2.2e4, "start": 86.6, "col": "#8a705c"},
+    "Pol": {"par": "Jool", "gm": 7.2170208e8, "R": 4.4e4, "air": 0, "a": 179890000, "e": 0.171, "inc": 4.25, "lan": 2, "arg": 15, "M0": 0.9, "soi": 1042139, "rot": null, "low": 10, "mid": 40, "top": 5e3, "start": 68.6, "col": "#c2b06a"},
+    "Eeloo": {"par": "Sun", "gm": 7.4410815e10, "R": 2.1e5, "air": 0, "a": 90118820000, "e": 0.26, "inc": 6.15, "lan": 50, "arg": 260, "M0": 3.14, "soi": 119082940, "rot": 19460, "low": 15, "mid": 200, "top": 4e3, "start": 130, "col": "#a9b4bd"}
+  },
+  "opm": {
+    "Sarnus": {"par": "Sun", "g": 0.298, "R": 5.3e6, "air": 5.8e5, "a": 125798522368, "e": 0.0534, "inc": 2.02, "lan": 184, "arg": 0, "M0": 2.88114666938782, "epoch": 359.28, "rot": 28500, "low": 650, "mid": 2000, "gas": 1, "col": "#d9b36c"},
+    "Hale": {"par": "Sarnus", "g": 0.0023, "R": 6000, "air": 0, "a": 10488231, "e": 0, "inc": 1, "lan": 55, "arg": 0, "M0": 0, "soi": 41000, "rot": null, "low": 5, "mid": 10, "col": "#a8a196"},
+    "Ovok": {"par": "Sarnus", "g": 0.002, "R": 26000, "air": 0, "a": 12169413, "e": 0.01, "inc": 1.5, "lan": 55, "arg": 0, "M0": 1.72, "epoch": 751.7, "soi": 94000, "rot": null, "low": 8, "mid": 18, "col": "#b9c3c9"},
+    "Eeloo": {"par": "Sarnus", "gm": 7.4410815e10, "R": 2.1e5, "air": 0, "a": 19105978, "e": 0.0034, "inc": 2.3, "lan": 55, "arg": 260, "M0": 3.14, "rot": null, "low": 15, "mid": 150, "top": 4e3, "col": "#a9b4bd"},
+    "Slate": {"par": "Sarnus", "g": 0.692, "R": 540000, "air": 0, "a": 42592946, "e": 0.04, "inc": 2.3, "lan": 55, "arg": 0, "M0": 1.1, "epoch": 1343.91, "rot": null, "low": 25, "mid": 400, "col": "#5f6c78"},
+    "Tekto": {"par": "Sarnus", "g": 0.2503, "R": 280000, "air": 95000, "a": 97355304, "e": 0.028, "inc": 9.4, "lan": 55, "arg": 0, "M0": 2.1, "epoch": 1275.12, "rot": null, "low": 110, "mid": 300, "col": "#c98f3c"},
+    "Urlum": {"par": "Sun", "g": 0.257, "R": 2177000, "air": 3.25e5, "a": 254317012787, "e": 0.045214674, "inc": 0.64, "lan": 61, "arg": 0, "M0": 5.59607362747192, "epoch": 422.54, "rot": 41000, "low": 380, "mid": 1200, "gas": 1, "col": "#6fb9b4"},
+    "Polta": {"par": "Urlum", "g": 0.19, "R": 220000, "air": 0, "a": 11727895, "e": 0.0015, "inc": 2.45, "lan": 40, "arg": 60, "M0": 1.5209, "epoch": 878.1399, "rot": null, "low": 20, "mid": 150, "col": "#9a8f86"},
+    "Priax": {"par": "Urlum", "g": 0.063, "R": 74000, "air": 0, "a": 11727895, "e": 0.0015, "inc": 2.5, "lan": 40, "arg": 0, "M0": 1.5209, "epoch": 878.1399, "rot": null, "low": 15, "mid": 60, "col": "#7f8f86"},
+    "Wal": {"par": "Urlum", "g": 0.37, "R": 370000, "air": 0, "a": 67553668, "e": 0.023, "inc": 1.9, "lan": 40, "arg": 0, "M0": 2.9615, "epoch": 1078.179, "rot": null, "low": 30, "mid": 400, "col": "#8b6b5a"},
+    "Tal": {"par": "Wal", "g": 0.045, "R": 22000, "air": 0, "a": 3109163, "e": 0, "inc": 1.9, "lan": 40, "arg": 0, "M0": 0, "epoch": 1179.579, "rot": null, "low": 8, "mid": 20, "col": "#b58d5f"},
+    "Neidon": {"par": "Sun", "g": 0.314, "R": 2145000, "air": 2.6e5, "a": 409355191706, "e": 0.0127567, "inc": 1.27, "lan": 259, "arg": 0, "M0": 2.27167344093323, "epoch": 99.68, "rot": 40250, "low": 310, "mid": 1200, "gas": 1, "col": "#4c64c9"},
+    "Thatmo": {"par": "Neidon", "g": 0.232, "R": 286000, "air": 35000, "a": 32300895, "e": 0.00043, "inc": 161.1, "lan": 66, "arg": 0, "M0": 2.04731106758118, "epoch": 1953406.32967385, "rot": null, "low": 45, "mid": 250, "col": "#9db4c9"},
+    "Nissee": {"par": "Neidon", "g": 0.045, "R": 30000, "air": 0, "a": 487743514, "e": 0.72, "inc": 29.56, "lan": 66, "arg": 0, "M0": 2.04731106758118, "epoch": 1953406.32967385, "rot": 27924.8723, "low": 10, "mid": 40, "col": "#b98a78"},
+    "Plock": {"par": "Sun", "g": 0.148, "R": 189000, "air": 0, "a": 535833706086, "e": 0.26, "inc": 6.15, "lan": 260, "arg": 50, "M0": 0, "epoch": 213, "rot": 106309.606989054, "low": 20, "mid": 150, "col": "#a98f7a"},
+    "Karen": {"par": "Plock", "g": 0.066, "R": 85050, "air": 0, "a": 2457800, "e": 0, "inc": 0, "lan": 260, "arg": 50, "M0": 0, "epoch": 213, "rot": null, "low": 15, "mid": 60, "col": "#8d8d95"}
+  }
+};
+// ---- the planet systems, from bodies.json. The page draws every orbit round, in one plane and running forwards; what the
+// rules need to know of the real orbit (tilted, stretched, backwards) is worked out here, once, as a property of the body. No
+// rule names a body.
+const TAU = 2 * Math.PI,
+  RAD = Math.PI / 180,
   KD = 21600,
   KY = 426 * KD;
-// name: [parent, gm, radius m, air m, orbit radius m, longitude at start (deg), sphere of influence m, low height km, middle height km]
-const B = {
-  Sun: [null, 1.1723328e18, 2.616e8, 6e5, 0, 0, 1e13, 1e6, 2.5e6],
-  Moho: ["Sun", 1.6860938e11, 2.5e5, 7e3, 5263138304, 265, 9646663, 30, 200],
-  Eve: ["Sun", 8.1717302e12, 7e5, 9e4, 9832684544, 195, 85109365, 110, 500],
-  Gilly: ["Eve", 8289449.8, 1.3e4, 7e3, 31.5e6, 141.6, 126123, 10, 30],
-  Kerbin: ["Sun", 3.5316e12, 6e5, 7e4, 13599840256, 180, 84159286, 100, 500],
-  Mun: ["Kerbin", 6.5138398e10, 2e5, 8e3, 12e6, 97.4, 2429559, 20, 200],
-  Minmus: ["Kerbin", 1.7658e9, 6e4, 6e3, 47e6, 167.6, 2247428, 15, 60],
-  Duna: ["Sun", 3.0136321e11, 3.2e5, 5e4, 20726155264, 315.5, 47921949, 60, 300],
-  Ike: ["Duna", 1.8568369e10, 1.3e5, 1.3e4, 3.2e6, 97.4, 1049599, 20, 100],
-  Dres: ["Sun", 2.1484489e10, 1.38e5, 6e3, 40839348203, 190, 32832840, 20, 150],
-  Jool: ["Sun", 2.82528e14, 6e6, 2e5, 68773560320, 57.7, 2455985200, 250, 3000],
-  Laythe: ["Jool", 1.962e12, 5e5, 5e4, 27184000, 180, 3723646, 70, 400],
-  Vall: ["Jool", 2.074815e11, 3e5, 8e3, 43152000, 51.6, 2406401, 20, 250],
-  Tylo: ["Jool", 2.82528e12, 6e5, 1.3e4, 68500000, 180, 10856518, 25, 500],
-  Bop: ["Jool", 2.4868349e9, 6.5e4, 2.2e4, 128500000, 86.6, 1221061, 30, 70],
-  Pol: ["Jool", 7.2170208e8, 4.4e4, 5e3, 179890000, 68.6, 1042139, 10, 40],
-  Eeloo: ["Sun", 7.4410815e10, 2.1e5, 4e3, 90118820000, 130, 119082940, 15, 200],
-};
-const NAMES = Object.keys(B),
-  o = (n) => {
-    const b = B[n];
-    return {
-      n,
-      par: b[0],
-      mu: b[1],
-      R: b[2],
-      atm: b[3],
-      a: b[4],
-      l0: (b[5] * TAU) / 360,
-      soi: b[6],
-      lo: b[7],
-      mid: b[8],
-      T: b[0] ? TAU * Math.sqrt(b[4] ** 3 / B[b[0]][1]) : 0,
-    };
-  },
-  O = {};
-NAMES.forEach((n) => (O[n] = o(n)));
-// A station in an orbit round the Sun, between Kerbin and Duna: a body without a pull of its own, which always shows its
-// dock the same way. It is not in NAMES, so no list of planets offers it.
-const DOT = "Sun station";
-O[DOT] = { n: DOT, par: "Sun", mu: 1e3, R: 1, atm: 0, a: 17.2e9, l0: 1, soi: 1e3, lo: 0, mid: 0, T: TAU * Math.sqrt(17.2e9 ** 3 / B.Sun[1]) };
-const the = (n) => (n == "Mun" || n == "Sun" || n == DOT ? "the " + n : n),
-  The = (n) => (n == "Mun" || n == "Sun" || n == DOT ? "The " + n : n);
-const hmin = (n) => Math.ceil(O[n].atm / 1e3 + (O[n].atm > 2e4 ? 10 : 3)),
-  hmax = (n) => {
-    const k = NAMES.filter((m) => O[m].par == n).map((m) => O[m].a);
-    return Math.floor(Math.min(n == "Sun" ? 1e13 : 0.5 * O[n].soi, ...k.map((a) => 0.8 * a)) / 1e3 - O[n].R / 1e3);
-  };
-const per = (mu, a) => TAU * Math.sqrt((a * a * a) / mu),
+const per = (mu, a) => TAU * Math.sqrt((a * a * a) / mu), // seconds for one lap
   mod = (x, m) => ((x % m) + m) % m,
   near = (x, m) => {
     const e = mod(x, m);
     return e > m / 2 ? e - m : e;
   };
+const O = {}, // name: { n, par, mu, R, atm, a, T, l0, ... }
+  NAMES = [], // the planets outwards from the Sun, each followed by its moons
+  GR = []; // the same, one list for each planet
+let SYS = "";
+const STOCK = "stock",
+  SYSTEMS = { [STOCK]: "Stock", opm: "With Outer Planets Mod" }; // the keys are those of bodies.json and of the page address
+// A station in an orbit round the Sun, between Kerbin and Duna: a body without a pull of its own, which always shows its
+// dock the same way. It is not in NAMES, so no list of planets offers it.
+const DOT = "Sun station",
+  DOT_AT = { par: "Sun", gm: 1e3, R: 1, air: 0, top: 0, a: 17.2e9, e: 0, inc: 0, lan: 0, start: 180 / Math.PI, soi: 1e3, rot: null, low: 0, mid: 0, the: 1, col: "var(--s2)" };
+function useSystem(name) {
+  if (name == SYS) return;
+  const D = { ...BODIES.stock, ...(name == STOCK ? {} : BODIES[name]), [DOT]: DOT_AT },
+    mu = (b) => b.gm || b.g * 9.80665 * b.R ** 2; // the game's own number for 1 g
+  for (const n in O) delete O[n];
+  for (const [n, b] of Object.entries(D)) {
+    const p = b.par && mu(D[b.par]),
+      T = p ? TAU * Math.sqrt(b.a ** 3 / p) : 0;
+    O[n] = {
+      n,
+      par: b.par,
+      mu: mu(b),
+      R: b.R,
+      air: b.air > 0,
+      atm: b.air || b.top || 0, // the height of the air, or of the highest ground
+      min: b.air || b.top != null ? Math.ceil((b.air || b.top) / 1e3 + ((b.air || b.top) > 2e4 ? 10 : 3)) : b.low,
+      a: b.a || 0,
+      T,
+      l0: ((b.start != null ? b.start : p ? mod(b.lan + b.arg + (b.M0 - (TAU * (b.epoch || 0)) / T) / RAD, 360) : 0) * TAU) / 360,
+      soi: b.soi || b.a * (mu(b) / p) ** 0.4,
+      lo: b.low,
+      mid: b.mid,
+      the: !!b.the,
+      ground: !!b.par && !b.gas,
+      col: b.col,
+      ...turning(b, T),
+      steep: null,
+    };
+  }
+  for (const n in O) O[n].steep = steepOf(D[n], O[n]);
+  // outwards, every body followed by all that goes round it
+  const from = (n) => [n, ...Object.keys(O).filter((m) => O[m].par == n && m != DOT).sort((x, y) => O[x].a - O[y].a).flatMap(from)],
+    root = Object.keys(O).find((n) => !O[n].par);
+  NAMES.splice(0, Infinity, ...from(root));
+  GR.splice(0, Infinity, [root], ...NAMES.filter((n) => O[n].par == root).map(from));
+  SYS = name;
+}
+// How the ground turns, seen in the plane of the body's orbit. T0: seconds for one turn. w: radians per second; less than 0 where the body
+// runs round its planet backwards (Thatmo): the page draws every orbit forwards, so its ground turns the other way.
+// same: it always shows its planet the same side. The game's `tidallyLocked` only makes one turn last as long as one lap
+// (CelestialBody.CBUpdate: rotationPeriod = orbit.period, always turning eastwards), so a body that runs backwards does not
+// keep one side to its planet: the planet rises twice in every lap.
+function turning(b, T) {
+  const back = b.inc > 90,
+    r = b.rot || T,
+    same = !!b.par && !back && Math.abs(r / T - 1) < SAME;
+  return { same, T0: same ? T : r, w: (back ? -TAU : TAU) / (same ? T : r) };
+}
+// ---- the limits between one kind of body and another, all in one place
+// a turn that is this near to the lap is the same: over one lap the ground moves by less than a degree
+const SAME = 2e-3,
+  // two bodies whose laps differ by less than this never move against each other in the time that a route is flown (Polta and
+  // Priax share one orbit): no window comes or goes between them, it is always there
+  STILL = 1e-6,
+  // the ground of a planet that turns this nearly with its moon always has the moon at the same place in its sky: waiting for a
+  // better one makes no sense (Duna and Ike; Plock and Karen, which move 5 degrees a year)
+  CREEP = 1e-3,
+  // the longest a route waits for its start to come back under the way to a moon before it circles instead
+  LONG = KY,
+  // a planet with a lap of more years than this is far out: a trip there may wait longer for a rare window (see rare, route.js)
+  FAR_OUT = 15;
+// A flight that is turned as a whole round the axis of the planet, to where its moon is now, keeps its height above the
+// planet's equator and its distance from the planet. A tilted or stretched orbit moves the moon away from there. Where that
+// can be more than the size of the moon's space, the turned flight can miss it: the moon is steep, and the ship has to change
+// its plane on the way. Stock: Minmus, Gilly, Bop and Pol are, and the Mun, Ike, Laythe, Vall and Tylo are not.
+function steepOf(b, o) {
+  if (!o.par || !O[o.par].par) return null;
+  const inc = (b.inc > 90 ? 180 - b.inc : b.inc) * RAD;
+  return 2 * o.a * (Math.sin(inc) + (b.e || 0)) > o.soi ? { inc, lan: b.lan * RAD } : null;
+}
+const locked = (b) => O[b].same,
+  rot = (b) => O[b].T0, // seconds for one turn of the ground
+  hasGround = (b) => O[b].ground,
+  the = (n) => (O[n].the ? "the " + n : n),
+  The = (n) => (O[n].the ? "The " + n : n);
+// the lowest and the highest orbit that the page offers, km
+const hmin = (n) => O[n].min,
+  hmax = (n) => {
+    const k = NAMES.filter((m) => O[m].par == n).map((m) => O[m].a);
+    return Math.floor(Math.min(O[n].par ? 0.5 * O[n].soi : 1e13, ...k.map((a) => 0.8 * a)) / 1e3 - O[n].R / 1e3);
+  };
+// n and all it goes round, outwards
+const up = (n) => {
+  const l = [n];
+  while (O[n].par) l.push((n = O[n].par));
+  return l;
+};
+useSystem(STOCK);
+
+// ---- one trip between two places, and the next launch that fits. The bodies: bodies.js
 const TOL = 1 / 120,
   LIM = 0.02;
 // ---- both stations round one body. A, Bo: [lowest, highest] km. The ship leaves A at A's lowest point D and meets B at M,
@@ -1194,10 +1304,9 @@ function places(c) {
 }
 // la: the laps a place allows, each burn changing the speed by half the limit, on an orbit that stays out of the air. As in
 // the game, a body without air has no lower limit but its ground.
-const AIR = ["Sun", "Eve", "Kerbin", "Duna", "Jool", "Laythe"];
 function reach(c, p) {
   const f = (v) => per(c.mu, 1 / (2 / p.r - (v * v) / c.mu)),
-    low = Math.sqrt(c.mu * (2 / p.r - 2 / (p.r + c.R + (AIR.includes(c.body) ? c.atm : 0))));
+    low = Math.sqrt(c.mu * (2 / p.r - 2 / (p.r + c.R + (O[c.body].air ? c.atm : 0))));
   p.la = [f(Math.max(p.lo - c.max / 2, Math.min(low, p.lo))), f(p.hi + c.max / 2)];
   return p;
 }
@@ -1297,11 +1406,6 @@ function sameExact(c, due, ph) {
   return null;
 }
 // ---- stations round two bodies
-const up = (n) => {
-  const l = [n];
-  while (O[n].par) l.push((n = O[n].par));
-  return l;
-};
 // laps that fill a wait: w = d + j*T seconds, laps between lo and hi seconds long
 function fit(T, lo, hi, d) {
   d = mod(d, T);
@@ -1316,14 +1420,36 @@ function fit(T, lo, hi, d) {
 // burn at height r to leave (or reach) the frame of `anc` with speed v there
 function burn(b, r, v, anc) {
   if (b == anc) return v;
-  const q = O[b],
-    c = Math.sqrt(q.mu / r);
-  if (q.par != anc) {
-    const p = O[q.par];
-    v = Math.abs(Math.sqrt(v * v + (2 * p.mu) / q.a) - Math.sqrt(p.mu / q.a));
-  }
-  return Math.sqrt(v * v + (2 * q.mu) / r) - c;
+  const { mu } = O[b];
+  v = edge(b, v, anc);
+  return Math.sqrt(v * v + (2 * mu) / r) - Math.sqrt(mu / r);
 }
+// the speed against b at the edge of its space, for a ship that has the speed v against the outermost of the bodies between b
+// and anc: from there down to b, moon by moon
+function edge(b, v, anc) {
+  const { par, a } = O[b];
+  if (par == anc) return v;
+  const u = edge(par, v, anc),
+    { mu } = O[par];
+  return Math.abs(Math.sqrt(u * u + (2 * mu) / a) - Math.sqrt(mu / a));
+}
+// ---- moons that have to be in place at one end of a trip. The path between two planets is aimed at the planet. When the ship
+// starts at its moon, or at a moon of that moon, all of these have to stand to it as in the recorded flight: one clock for
+// each, innermost first. T: how often a moon stands so to the way its own planet moves; p: the first time.
+const clocks = (list, at) =>
+    list.map((m) => {
+      const T = 1 / Math.abs(1 / O[m].T - 1 / O[O[m].par].T);
+      return { m, T, p: mod((at - O[m].l0) / (TAU / O[m].T), T) };
+    }),
+  outer = (C) => C[C.length - 1],
+  // the recorded flight was at the moon at t: from now on in place means as then
+  asThen = (C, t) => C.length > 1 && C.forEach((q) => (q.p = mod(t, q.T))),
+  // t: a moment when the outermost one is in place. The nearest moment when all are: the innermost one exactly, and every one
+  // further out as near as that lets it, half a lap of the one inside it at most.
+  settle = (C, t) => {
+    for (let i = C.length - 2; i >= 0; i--) t += near(C[i].p - t, C[i].T);
+    return t;
+  };
 function cross(b1, h1, b2, h2) {
   const u1 = up(b1),
     u2 = up(b2),
@@ -1331,7 +1457,9 @@ function cross(b1, h1, b2, h2) {
     k1 = u1[u1.indexOf(anc) - 1] || null,
     k2 = u2[u2.indexOf(anc) - 1] || null,
     g = O[anc];
-  const rA = O[b1].R + h1 * 1e3,
+  const C1 = clocks(u1.slice(0, Math.max(0, u1.indexOf(k1))), 2),
+    C2 = clocks(u2.slice(0, Math.max(0, u2.indexOf(k2))), 4),
+    rA = O[b1].R + h1 * 1e3,
     rB = O[b2].R + h2 * 1e3,
     r1 = k1 ? O[k1].a : rA,
     r2 = k2 ? O[k2].a : rB,
@@ -1345,8 +1473,12 @@ function cross(b1, h1, b2, h2) {
     h2,
     k1,
     k2,
-    m1: k1 && k1 != b1 ? b1 : null,
-    m2: k2 && k2 != b2 ? b2 : null,
+    m1: C1.length ? b1 : null,
+    m2: C2.length ? b2 : null,
+    C1,
+    C2,
+    M1: C1.length ? outer(C1).T : 0,
+    M2: C2.length ? outer(C2).T : 0,
     rA,
     rB,
     r1,
@@ -1360,14 +1492,11 @@ function cross(b1, h1, b2, h2) {
     T1: per(g.mu, r1),
     T2: per(g.mu, r2),
   };
-  c.turn = anc == "Sun" || (k1 && k2); // the whole flight is turned to follow the bodies
+  c.turn = !O[anc].par || (k1 && k2); // the whole flight is turned to follow the bodies
   c.syn = 1 / Math.abs(1 / c.T1 - 1 / c.T2);
   const el = (b, r) => per(O[b].mu, (r + 0.8 * O[b].soi) / 2);
   c.la = k1 ? [c.TA, el(b1, rA)] : [Math.min(c.T1, c.Tt), Math.max(c.T1, c.Tt)];
   c.lb = k2 ? [c.TB, el(b2, rB)] : [Math.min(c.T2, c.Tt), Math.max(c.T2, c.Tt)];
-  const rel = (m) => 1 / Math.abs(1 / O[m].T - 1 / O[O[m].par].T);
-  c.M1 = c.m1 ? rel(b1) : 0;
-  c.M2 = c.m2 ? rel(b2) : 0;
   const v = (r) => Math.sqrt(g.mu * (2 / r - 1 / at)),
     vi1 = Math.abs(v(r1) - Math.sqrt(g.mu / r1)),
     vi2 = Math.abs(v(r2) - Math.sqrt(g.mu / r2));
@@ -1378,7 +1507,21 @@ function cross(b1, h1, b2, h2) {
   c.w2 = TAU / c.T2;
   c.a1 = k1 ? O[k1].l0 : 0;
   c.a2 = k2 ? O[k2].l0 : 2;
-  if (c.turn) {
+  if (c.turn && Math.abs(c.T1 / c.T2 - 1) < STILL) {
+    // two bodies on one orbit never move against each other: the ship can leave at any time, always on the same path, which is
+    // the cheapest one between two places that far apart
+    c.still = true;
+    c.dv = 0;
+    c.tau = c.T1 * TOL;
+    for (let f = 0.1, b = Infinity; f < 1.9; f += 0.005) {
+      const x = trip(c, 0, f * c.T1);
+      if (x < b) [b, c.tau] = [x, f * c.T1];
+    }
+    c.dv = trip(c, 0, c.tau);
+    c.max = LIM * c.dv;
+    c.syn = c.TA;
+    c.W0 = 0;
+  } else if (c.turn) {
     const need = Math.PI - c.w2 * c.tau,
       now = c.a2 - c.a1,
       dw = c.w2 - c.w1;
@@ -1387,8 +1530,9 @@ function cross(b1, h1, b2, h2) {
     c.W0 = mod((1.1 - c.a2) / c.w2, c.T2) - c.tau; // moon back at its recorded place on arrival
   else c.W0 = mod((1.1 - c.a1) / c.w1, c.T1);
   c.P = c.turn ? c.syn : k2 ? c.T2 : c.T1;
-  c.p1 = c.m1 ? mod((2 - O[b1].l0) / (TAU / O[b1].T), c.M1) : 0;
-  c.p2 = c.m2 ? mod((4 - O[b2].l0) / (TAU / O[b2].T), c.M2) : 0;
+  // where the ship leaves or reaches an orbit round anc, when the moon at the other end has moons to wait for
+  if (!c.turn && c.m2) c.a1 = 1.1 - Math.PI;
+  if (!c.turn && c.m1) c.a2 = 1.1 - Math.PI;
   return c;
 }
 // flight time -> speeds, two points in one plane (universal variables)
@@ -1460,91 +1604,103 @@ function best(f, x0, w) {
     }
   return [b, fb];
 }
+// the cheapest path of window j that has the moons in place: [extra m/s, arrives, leaves], or nothing when none fits. A new path to
+// another planet is outside the 2% limit. It is the same whoever asks, so it is worked out once.
+function pathOf(c, j) {
+  if (!c.done) c.done = new Map();
+  if (!c.done.has(j)) c.done.set(j, cheapest(c, c.W0 + j * c.P));
+  return c.done.get(j);
+}
+function cheapest(c, W) {
+  if (!c.M1 && !c.M2) return [0, W + c.tau, W];
+  const w = c.syn * 0.2,
+    Gs = [],
+    Es = [],
+    all = [],
+    N = 24,
+    F = W + c.tau,
+    // a moon that is in place less often than a window comes (from a low orbit round the Sun; or a moon that takes a year): then
+    // it decides, and the path starts from the moment when the two ends lie opposite each other
+    slow1 = c.M1 > c.P,
+    slow2 = c.M2 > c.P;
+  if (slow1) Gs.push(settle(c.C1, W - c.P / 2 + mod(outer(c.C1).p - W + c.P / 2, c.M1)));
+  else if (c.M1) {
+    const s = Math.max(c.M1, (2 * w) / N),
+      { p } = outer(c.C1),
+      g0 = W + near(p - W, c.M1);
+    for (let g = W - w + mod(p - (W - w), c.M1); g < W + w; g += Math.max(1, Math.round(s / c.M1)) * c.M1)
+      Gs.push(settle(c.C1, g));
+    for (let i = -3; i <= 3; i++) Gs.push(settle(c.C1, g0 + i * c.M1));
+  }
+  if (c.M2) {
+    const e0 = F + near(outer(c.C2).p - F, c.M2);
+    for (let i = -12; i <= 12; i++) {
+      const e = settle(c.C2, e0 + i * c.M2);
+      if (Math.abs(e - F) < (slow2 ? 0.51 * c.P : 0.35 * c.tau)) Es.push(e);
+    }
+  }
+  const add = (g, e, x) => {
+    x = Math.round(x * 100) / 100;
+    if (x < 1e6) all.push([x, e, g]);
+  };
+  if (c.M1 && c.M2) {
+    for (const g of new Set(Gs)) for (const e of Es) add(g, e, trip(c, g, e));
+  } else if (c.M1)
+    for (const g of new Set(Gs)) {
+      const e0 = g + c.tau + (slow1 ? near(c.a1 + c.w1 * g + Math.PI - c.a2 - c.w2 * (g + c.tau), TAU) / c.w2 : 0),
+        [e, x] = best((e) => (e > g + 0.3 * c.tau ? trip(c, g, e) : 1e9), e0, slow1 ? Math.min(0.2 * c.tau, 0.1 * c.T2) : 0.2 * c.tau);
+      add(g, e, x);
+    }
+  else
+    for (const e of Es) {
+      const g0 = slow2 ? W + near((c.a2 + c.w2 * e - Math.PI - c.a1) / c.w1 - W, c.T1) : e - c.tau,
+        [g, x] = best((g) => (e > g + 0.3 * c.tau ? trip(c, g, e) : 1e9), g0, slow2 ? Math.min(0.2 * c.tau, 0.1 * c.T1) : 0.2 * c.tau);
+      add(g, e, x);
+    }
+  return all.sort((a, b) => a[0] - b[0] || a[1] - b[1])[0];
+}
 // x: the start and end places when they are not two stations (see route.js)
 function crossGen(c, due, ph, x) {
   x = x || { TA: c.TA, TB: c.TB, s0: 0, e0: ph, up: 0, dn: 0 };
+  const none = { w: 0, n: 0, Tp: 0 };
   let j = Math.max(0, Math.floor((due - c.W0) / c.P));
   for (let z = 0; z < 400; z++, j++) {
-    const W = c.W0 + j * c.P;
-    let G = [];
-    const done = (g, e, q) => {
-      const N = { w: 0, n: 0, Tp: 0 },
-        a = x.TA ? fit(x.TA, c.la[0], c.la[1], g - x.up - x.s0) : N,
-        L = g - x.up - a.w;
-      if (L < due - 1) return null;
-      const b = x.TB ? fit(x.TB, c.lb[0], c.lb[1], x.e0 - x.dn - e) : N;
-      return { L, G: g, E: e, dock: e + b.w + x.dn, n: a.n, Tp: a.Tp, nb: b.n, Tb: b.Tp, x: q, ok: true };
-    };
-    if (!c.M1 && !c.M2) {
-      const r = done(W, W + c.tau, 0);
-      if (r) return r;
-      continue;
-    }
-    const w = c.syn * 0.2,
-      Gs = [],
-      Es = [],
-      all = [],
-      N = 24;
-    if (c.M1) {
-      const s = Math.max(c.M1, (2 * w) / N);
-      for (let g = W - w + mod(c.p1 - (W - w), c.M1); g < W + w; g += Math.max(1, Math.round(s / c.M1)) * c.M1)
-        Gs.push(g);
-      const g0 = W + near(c.p1 - W, c.M1);
-      for (let i = -3; i <= 3; i++) Gs.push(g0 + i * c.M1);
-    }
-    const F = W + c.tau;
-    if (c.M2) {
-      const e0 = F + near(c.p2 - F, c.M2);
-      for (let i = -12; i <= 12; i++) {
-        const e = e0 + i * c.M2;
-        if (Math.abs(e - F) < 0.35 * c.tau) Es.push(e);
-      }
-    }
-    const add = (g, e, x) => {
-      x = Math.round(x * 100) / 100;
-      if (x < 1e6) all.push([x, e, g]);
-    };
-    if (c.M1 && c.M2) {
-      for (const g of new Set(Gs)) for (const e of Es) add(g, e, trip(c, g, e));
-    } else if (c.M1)
-      for (const g of new Set(Gs)) {
-        const [e, x] = best((e) => (e > g + 0.3 * c.tau ? trip(c, g, e) : 1e9), g + c.tau, 0.2 * c.tau);
-        add(g, e, x);
-      }
-    else
-      for (const e of Es) {
-        const [g, x] = best((g) => (e > g + 0.3 * c.tau ? trip(c, g, e) : 1e9), e - c.tau, 0.2 * c.tau);
-        add(g, e, x);
-      }
-    // the cheapest path of this window that has the moons in place: a new path to another planet is outside the 2% limit
-    const q = all.sort((a, b) => a[0] - b[0] || a[1] - b[1])[0],
-      r = q && done(q[2], q[1], q[0]);
-    if (r) return r;
+    const q = pathOf(c, j);
+    if (!q) continue;
+    const [m, E, G] = q,
+      a = x.TA ? fit(x.TA, c.la[0], c.la[1], G - x.up - x.s0) : none,
+      L = G - x.up - a.w;
+    if (L < due - 1) continue;
+    const b = x.TB ? fit(x.TB, c.lb[0], c.lb[1], x.e0 - x.dn - E) : none;
+    return { L, G, E, dock: E + b.w + x.dn, n: a.n, Tp: a.Tp, nb: b.n, Tb: b.Tp, x: m, ok: true };
   }
   return null;
 }
 function crossExact(c, due, ph, maxw = 400) {
-  const tP = c.P * TOL;
+  const tP = c.P * TOL,
+    p1 = c.m1 && outer(c.C1).p,
+    p2 = c.m2 && outer(c.C2).p,
+    inner = (C, t) => C.slice(0, -1).every((q) => Math.abs(near(t - q.p, q.T)) <= q.T * TOL);
   let j = Math.max(0, Math.floor((due - c.W0 - tP) / c.P));
   for (let z = 0; z < maxw; z++, j++) {
     const W = c.W0 + j * c.P,
       a = Math.max(W - tP, due),
       e = W + tP;
     const step = c.m1 ? c.M1 : 1e99;
-    for (let g0 = c.m1 ? a - 2 * c.M1 * TOL + mod(c.p1 - (a - 2 * c.M1 * TOL), c.M1) : 0; g0 < e + c.P; g0 += step) {
+    for (let g0 = c.m1 ? a - 2 * c.M1 * TOL + mod(p1 - (a - 2 * c.M1 * TOL), c.M1) : 0; g0 < e + c.P; g0 += step) {
       const lo = c.m1 ? Math.max(a, g0 - c.M1 * TOL) : a,
         hi = c.m1 ? Math.min(e, g0 + c.M1 * TOL) : e;
       if (c.m1 && g0 - c.M1 * TOL > e) break;
       for (let k = Math.ceil(lo / c.TA); k * c.TA <= hi; k++) {
         const G = k * c.TA,
           E = G + c.tau;
-        if (c.m2 && Math.abs(near(E - c.p2, c.M2)) > c.M2 * TOL) {
-          const s = mod(c.p2 - c.M2 * TOL - E, c.M2);
+        if (c.m2 && Math.abs(near(E - p2, c.M2)) > c.M2 * TOL) {
+          const s = mod(p2 - c.M2 * TOL - E, c.M2);
           if (s > c.TA) k += Math.floor(s / c.TA) - 1;
           continue;
         }
         const x = near(E - ph, c.TB);
-        if (Math.abs(x) <= c.TB * TOL) return { L: G, G, E: E - x, dock: E - x, n: 0, nb: 0, x: 0, ok: true };
+        if (Math.abs(x) <= c.TB * TOL && inner(c.C1, G) && inner(c.C2, E)) return { L: G, G, E: E - x, dock: E - x, n: 0, nb: 0, x: 0, ok: true };
       }
       if (!c.m1) break;
     }
@@ -1592,30 +1748,6 @@ function mean(c, f, N = 8) {
   const R = chain((d) => f(c, d, c.kind == "same" ? c.tau + 0.37 * c.TB : 0.37 * c.TB), N);
   return R.length < 2 ? Infinity : (R[R.length - 1].dock - R[0].dock) / (R.length - 1);
 }
-// ---- the ground: seconds per turn of each body
-const TROT = {
-  Sun: 432000,
-  Moho: 1210000,
-  Eve: 80500,
-  Gilly: 28255,
-  Kerbin: 21549.425,
-  Mun: 138984.4,
-  Minmus: 40400,
-  Duna: 65517.859,
-  Ike: 65517.862,
-  Dres: 34800,
-  Jool: 36000,
-  Laythe: 52980.88,
-  Vall: 105962.09,
-  Tylo: 211926.36,
-  Bop: 544507.43,
-  Pol: 901902.62,
-  Eeloo: 19460,
-  [DOT]: O[DOT].T,
-};
-const locked = (b) => !!O[b].par && Math.abs(TROT[b] / O[b].T - 1) < 2e-3,
-  rot = (b) => (locked(b) ? O[b].T : TROT[b]),
-  hasGround = (b) => b != "Sun" && b != "Jool";
 
 // ---- from the ground to a station round the same body. The launch site lies on the equator and the recorded flight set off
 // in the station's own plane. The whole recorded flight is turned with the body, so takeoff, climb and fallen stages stay
@@ -1625,9 +1757,8 @@ function pad(body, Bo, tilt = 0, turn = 0) {
   const lo = O[body].lo,
     s = same(body, [lo, lo], Bo, 0, turn),
     up = s.TA / 4,
-    c = { ...s, kind: "pad", TA: rot(body), up, tau: up + s.tau, tilt: (tilt * Math.PI) / 180, tiltD: tilt, h1: 0 };
+    c = { ...s, kind: "pad", TA: rot(body), wr: O[body].w, up, tau: up + s.tau, tilt: (tilt * Math.PI) / 180, tiltD: tilt, h1: 0 };
   c.back = tilt > 90;
-  c.wr = TAU / c.TA;
   c.pass = TAU / Math.abs(((c.back ? -1 : 1) * TAU) / c.TB - c.wr);
   c.tol = c.TB * TOL;
   c.far = Math.max(500, (LIM * Math.sqrt(c.mu / c.aB) * (c.TB / 4)) / 1.5);
@@ -1698,10 +1829,9 @@ function posPad(c, s) {
   return [r * Math.cos(a), r * Math.sin(a)];
 }
 
-const PAIRS = {"g":[[842162,1080161,1726415,2085736,2378473,2493223,2711143,3872079,4135968,9383420,19550961,20678866,20483286,21636896,23414640,21732519,28883162],[1126832,5646,3642083,3662302,2918264,2916334,4880398,5081843,5085729,11616129,22636828,22640132,22640122,24656962,33205993,27898719,31464654],[1704694,3642015,5137,388221,14687051,14691752,14777008,8404299,8403492,12832094,23925039,23936060,23947985,23925341,25239195,28606353,35217392],[3178243,3638489,388653,25945,14693361,14691752,14777008,8391192,8388908,12864101,27534627,23912252,23865584,26237797,26334092,26382360,35700585],[2398129,2918550,14686903,14695727,7286,138873,1077291,19645482,19649717,22785656,30272644,30279286,30276721,30272692,30286952,30223803,39106976],[2484808,2918298,14687794,14695727,139027,10380,319400,19645780,19649717,22777879,30329754,30332264,30312233,30319894,30286952,30223803,39084031],[6789883,7458096,14674085,14695727,1077188,318956,8978,19653227,19656861,22738692,35136048,30414627,30559989,30838698,31016610,31032201,38419470],[3871678,5081893,8404190,8437673,19645685,19646301,19657748,8692,65480,27120653,41495983,41493288,41485111,41480346,41477363,41443879,38923969],[3871678,5081642,8404012,8437673,19645032,19646301,19657748,65538,8477,27124841,41467429,41469695,41473181,41456746,41477363,41443879,38902663],[9361370,11616260,12831946,13536985,22785870,22782235,22775647,27120637,27117735,9570,88298619,88298981,88296836,88293009,88306643,88244907,68917464],[19560641,22636770,23925371,27213526,30272666,30277146,35925970,41496005,41491534,88298193,23550,52978,105983,211790,544374,901663,313984713],[19445069,22636518,23926083,23921683,30272883,30277146,30232058,41495707,41491534,88299091,53216,7660,105983,70597,175856,225008,313982255],[21323122,22637022,23924480,23921683,30272666,30277146,30232058,41496898,41491534,88298193,105783,105956,7502,211996,263169,240009,313983074],[19069458,22889177,23925371,23921683,30274624,30277146,30232058,41494515,41491534,88299689,211565,70781,211688,6708,346792,277184,313986079],[21265335,22384363,23926617,26564799,30270490,30277146,30232058,41497494,41498975,88296997,544488,176093,263015,347033,15277,1373854,313972421],[22132129,24146173,23924124,26564799,30269837,30277146,30232058,41499579,41498975,88303877,902072,225211,239988,277051,1374052,9490,314006838],[28864226,31464714,35217127,36532520,39106653,39104616,44602309,38923953,38919352,68917538,313984825,313982198,313989191,314004352,313999262,313961924,10078]],"e":[[15082353,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null],[9668688,145712,5627217,234414856,9286157,452608411,461098809,21251233,481848800,18585295,30457424,557689386,542873292,480311482,453557926,700915817,38001806],[10803400,6620220,98762,8124959,37389216,372531629,432591837,8409580,333108343,12834324,23928520,447510355,396400871,306140494,390960544,297981311,37887831],[null,609212756,25893850,330802,1384565381,null,null,1037532543,null,1482086338,1689456518,null,null,null,null,null,1322243809],[10046925,7166392,42724226,441936590,116420,6557594,5485074,19642340,367922898,48678895,31196546,494446299,525651391,435736088,406386772,1265038373,39110055],[null,619753046,461960404,32928427322,12837134,181745,8979484,212532563,24596411347,523037597,570580908,null,null,null,null,null,577713544],[542959486,584996531,644894842,16170406539,8815316,14230869,189857,564367338,null,669074284,654988875,null,21387690239,null,null,null,1316299853],[17304351,16628560,9928292,494319426,19646971,396482840,457217155,133086,9184411,39462363,41489022,588501222,456436227,422512004,303682540,554529475,67230819],[259778030,394301383,577593148,null,532214147,25769824388,18741999624,10018230,178013,322986373,609232915,33947208194,17021647717,22721625503,19818521633,null,592719480],[47870644,20274514,13420485,351128877,53871852,587245439,500253736,41888011,599086837,199964,88285168,481565405,650176942,369210498,786649070,537905735,68914981],[104629863,35396052,29363610,1689456521,30268927,1170539233,1082478136,52819028,1218465827,88316495,448672,20450614,20036452,19458750,20493624,27549260,313933262],[228289784,448209154,550282698,2969730258,616460486,null,null,154671638,23988788736,280907218,7003068,109328,5182369,5034780,7773987,7649919,741958655],[279280885,518795361,482317204,null,554087687,7164568583,null,567732097,32055680982,569920813,9103085,8265007,119178,8515386,7295722,7935403,1169984942],[418708569,312800809,417608362,8726785298,335754943,null,null,471566061,22111682662,393361492,5683588,8483315,5818419,85468,10850848,4407135,399288041],[null,723553298,759081416,null,899006137,null,null,248996989,12376242795,979318112,14058171,10692546,14412344,17127656,228397,10618425,1056295303],[313865948,570242061,360505898,null,1275127719,null,null,1169432531,44068825161,618046590,19760874,10223815,16744070,5565879,9618963,198773,1199039415],[157039353,38001806,38955851,625372017,41772398,498611799,1246086664,70786423,686490819,68850614,314008129,1227234599,998981506,770776237,742362934,913380896,143478]]};
+const PAIRS = {"stock":{"g":[[842162,1080161,1726415,1761796,2378473,2493223,2575671,3872079,4135968,9383420,19550961,20678866,20483286,21636896,19704863,20014306,28883162],[1126832,5646,3642083,3662302,2918264,2916334,4880398,5081843,5085729,11616129,22636828,22640132,22640122,24656962,33205993,27898719,31464654],[1704694,3642015,5137,388221,14687051,14691752,14777008,8404299,8403492,12832094,23925039,23936060,23947985,23925341,25239195,28606353,35217392],[1762480,3638489,388653,25945,14693361,14691752,14777008,8391192,8388908,12864101,27534627,23912252,23865584,26237797,26334092,26382360,35700585],[2398129,2918550,14686903,14695727,7286,138873,1077291,19645482,19649717,22785656,30272644,30279286,30276721,30272692,30286952,30223803,39106976],[2484808,2918298,14687794,14695727,139027,10380,319400,19645780,19649717,22777879,30329754,30332264,30312233,30319894,30286952,30223803,39084031],[2455915,7458096,14674085,14695727,1077188,318956,8978,19653227,19656861,22738692,35136048,30414627,30559989,30838698,31016610,31032201,38419470],[3871678,5081893,8404190,8437673,19645685,19646301,19657748,8692,65480,27120653,41495983,41493288,41485111,41480346,41477363,41443879,38923969],[3871678,5081642,8404012,8437673,19645032,19646301,19657748,65538,8477,27124841,41467429,41469695,41473181,41456746,41477363,41443879,38902663],[9361370,11616260,12831946,13536985,22785870,22782235,22775647,27120637,27117735,9570,88298619,88298981,88296836,88293009,88306643,88244907,68917464],[19560641,22636770,23925371,27213526,30272666,30277146,35925970,41496005,41491534,88298193,23550,52978,105983,211790,544374,901663,313984713],[19445069,22636518,23926083,23921683,30272883,30277146,30232058,41495707,41491534,88299091,53216,7660,105983,70597,175856,225008,313982255],[21323122,22637022,23924480,23921683,30272666,30277146,30232058,41496898,41491534,88298193,105783,105956,7502,211996,263169,240009,313983074],[19069458,22889177,23925371,23921683,30274624,30277146,30232058,41494515,41491534,88299689,211565,70781,211688,6708,346792,277184,313986079],[19705107,22384363,23926617,26564799,30270490,30277146,30232058,41497494,41498975,88296997,544488,176093,263015,347033,15277,1373854,313972421],[20022931,24146173,23924124,26564799,30269837,30277146,30232058,41499579,41498975,88303877,902072,225211,239988,277051,1374052,9490,314006838],[28864226,31464714,35217127,36532520,39106653,39104616,44602309,38923953,38919352,68917538,313984825,313982198,313989191,314004352,313999262,313961924,10078]],"e":[[15082353,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null],[9668688,145712,5627217,234414856,9286157,452608411,461098809,21251233,481848800,18585295,30457424,557689386,542873292,480311482,453557926,700915817,38001806],[10803400,6620220,98762,8124959,37389216,372531629,432591837,8409580,333108343,12834324,23928520,447510355,396400871,306140494,390960544,297981311,37887831],[null,609212756,25893850,330802,1384565381,null,null,1037532543,null,1482086338,1689456518,null,null,null,null,null,1322243809],[10046925,7166392,42724226,441936590,116420,6557594,5485074,19642340,367922898,48678895,31196546,494446299,525651391,435736088,406386772,1265038373,39110055],[null,619753046,461960404,32928427322,12837134,181745,8979484,212532563,24596411347,523037597,570580908,null,null,null,null,null,577713544],[542959486,584996531,644894842,16170406539,8815316,14230869,189857,564367338,null,669074284,654988875,null,21387690239,null,null,null,1316299853],[17304351,16628560,9928292,494319426,19646971,396482840,457217155,133086,9184411,39462363,41489022,588501222,456436227,422512004,303682540,554529475,67230819],[259778030,394301383,577593148,null,532214147,25769824388,18741999624,10018230,178013,322986373,609232915,33947208194,17021647717,22721625503,19818521633,null,592719480],[47870644,20274514,13420485,351128877,53871852,587245439,500253736,41888011,599086837,199964,88285168,481565405,650176942,369210498,786649070,537905735,68914981],[104629863,35396052,29363610,1689456521,30268927,1170539233,1082478136,52819028,1218465827,88316495,448672,20450614,20036452,19458750,20493624,27549260,313933262],[228289784,448209154,550282698,2969730258,616460486,null,null,154671638,23988788736,280907218,7003068,109328,5182369,5034780,7773987,7649919,741958655],[279280885,518795361,482317204,null,554087687,7164568583,null,567732097,32055680982,569920813,9103085,8265007,119178,8515386,7295722,7935403,1169984942],[418708569,312800809,417608362,8726785298,335754943,null,null,471566061,22111682662,393361492,5683588,8483315,5818419,85468,10850848,4407135,399288041],[null,723553298,759081416,null,899006137,null,null,248996989,12376242795,979318112,14058171,10692546,14412344,17127656,228397,10618425,1056295303],[313865948,570242061,360505898,null,1275127719,null,null,1169432531,44068825161,618046590,19760874,10223815,16744070,5565879,9618963,198773,1199039415],[157039353,38001806,38955851,625372017,41772398,498611799,1246086664,70786423,686490819,68850614,314008129,1227234599,998981506,770776237,742362934,913380896,143478]]},"opm":{"g":[[842162,1080161,1726415,1761796,2378473,2493223,2575671,3872079,4135968,9383420,19550961,20678866,20483286,21636896,19704863,20014306,46969697,47230431,46941985,46709145,52237158,47344751,133070382,133301667,133504626,133423348,133425343,270428072,270439095,272944797,404318952,407266378],[1126832,5646,3642083,3662302,2918264,2916334,4880398,5081843,5085729,11616129,22636828,22640132,22640122,24656962,33205993,27898719,49167208,49159298,49166900,49174277,50886773,55878574,137787321,133821003,133342416,142969589,148924950,275154663,278135971,283053833,410314023,411791377],[1704694,3642015,5137,388221,14687051,14691752,14777008,8404299,8403492,12832094,23925039,23936060,23947985,23925341,25239195,28606353,52059199,52046342,52060132,52064151,52086881,54617318,142533994,142486799,142567676,145664689,145666617,283956467,286479415,291141173,414062700,414118778],[1762480,3638489,388653,25945,14693361,14691752,14777008,8391192,8388908,12864101,27534627,23912252,23865584,26237797,26334092,26382360,64008514,52058856,52060132,53834130,54123313,53058773,153008556,142340292,142340773,146226262,146340027,306233158,280792202,291141173,437269870,419104542],[2398129,2918550,14686903,14695727,7286,138873,1077291,19645482,19649717,22785656,30272644,30279286,30276721,30272692,30286952,30223803,57257179,57242128,57260015,57283950,57209998,57288668,149100211,149099306,149074881,149146392,153302241,287048550,287024283,291140893,425081690,425082552],[2484808,2918298,14687794,14695727,139027,10380,319400,19645780,19649717,22777879,30329754,30332264,30312233,30319894,30286952,30223803,57413745,57258216,57257611,57271112,57403061,57362700,146754544,149099306,149099101,146788086,146790788,288471164,287875793,291140893,418964456,425082875],[2455915,7458096,14674085,14695727,1077188,318956,8978,19653227,19656861,22738692,35136048,30414627,30559989,30838698,31016610,31032201,60388492,57258216,57257611,57258274,57252784,58846826,150358117,149294194,149293817,147237394,147127617,305257162,287058491,291140893,439894471,425366374],[3871678,5081893,8404190,8437673,19645685,19646301,19657748,8692,65480,27120653,41495983,41493288,41485111,41480346,41477363,41443879,74225541,74211332,74220335,74205550,74164949,74207862,159550821,159590430,159590810,159591250,159591044,297754546,297752141,299228234,436203214,436164828],[3871678,5081642,8404012,8437673,19645032,19646301,19657748,65538,8477,27124841,41467429,41469695,41473181,41456746,41477363,41443879,74273629,74268537,74269618,74269739,74272230,74207862,159524391,159541776,159542052,159590999,159591293,297855142,297854458,299228234,435979395,436200669],[9361370,11616260,12831946,13536985,22785870,22782235,22775647,27120637,27117735,9570,88298619,88298981,88296836,88293009,88306643,88244907,117524892,117525930,117532259,117522508,117527968,117545588,204747870,204719591,204792607,204851634,204852011,346159119,346213644,351795386,489224611,489343415],[19560641,22636770,23925371,27213526,30272666,30277146,35925970,41496005,41491534,88298193,23550,52978,105983,211790,544374,901663,175671140,175670818,175669739,175669049,175659651,175724965,243576102,243576546,243576749,243598423,243595319,449606896,449607881,636870634,548529642,548535207],[19445069,22636518,23926083,23921683,30272883,30277146,30232058,41495707,41491534,88299091,53216,7660,105983,70597,175856,225008,175670022,175670818,175669739,175669049,175659651,175724965,243576102,243576546,243576430,243598423,243595319,449576218,449607881,412449879,548529642,548534884],[21323122,22637022,23924480,23921683,30272666,30277146,30232058,41496898,41491534,88298193,105783,105956,7502,211996,263169,240009,175663312,175670818,175673345,175675331,175659651,175724965,243599228,243576546,243576749,243598423,243595319,449575504,449573981,412449879,548437068,548499688],[19069458,22889177,23925371,23921683,30274624,30277146,30232058,41494515,41491534,88299689,211565,70781,211688,6708,346792,277184,175665548,175676180,175679355,175681887,175659651,175724965,243572798,243552219,243560177,243598423,243595319,449605469,449573981,412449879,548582081,548582349],[19705107,22384363,23926617,26564799,30270490,30277146,30232058,41497494,41498975,88296997,544488,176093,263015,347033,15277,1373854,175708045,175694057,175702193,175707563,175723724,175724965,243573624,243576546,243592683,243598423,243486849,399394446,399443666,412449879,548301136,548345992],[20022931,24146173,23924124,26564799,30269837,30277146,30232058,41499579,41498975,88303877,902072,225211,239988,277051,1374052,9490,175689033,175670818,175669739,175662494,175680938,175650545,243738812,243657726,243657694,243710687,243709499,400032982,399818108,412449879,547845588,548263332],[47009104,49167458,52059513,52063049,57256546,57261419,62497899,74225466,74221518,117525023,175671154,175667518,175674506,175689603,175640136,175681090,37994,58098,58898,57907,192852,666287,397055444,397057403,397057434,397012619,397125919,624176134,624179190,624739903,584310524,584310274],[48280401,49166954,52060047,55261854,57256546,57261419,53008046,74224572,74221518,117523826,175670505,175667518,175674506,175689603,175640136,175681090,59271,28224,117797,44249,80513,170932,397056269,397057403,397057434,397012619,397125919,624176134,624179190,624739903,584308473,584310274],[45188838,49167458,52059335,55261854,57256763,57261419,53008046,74225466,74221518,117525621,175673101,175667518,175674506,175689603,175640136,175681090,59271,117091,33622,60092,88733,184886,397055444,397057403,397057434,397012619,397125919,624176134,624179190,624739903,584309352,584310274],[52412117,49167710,52059691,55261854,57256546,57261419,53008046,74226359,74221518,117522032,175670505,175667518,175674506,175689603,175640136,175681090,58153,39328,60100,7186,82831,190312,397056269,397057403,397057434,397012619,397125919,624178274,624179190,624739903,584310524,584310274],[47442501,48918829,52058266,55261854,57256328,57261419,53008046,74225764,74221518,117524724,175673101,175673524,175674506,175689603,175640136,175681090,192352,80444,81736,83036,6332,271321,397062051,397057403,397057434,397012619,397125919,624221081,624179190,624739903,584317262,584322221],[47413608,50160460,52705427,55261854,57256328,57261419,53008046,74228147,74221518,117527416,175678942,175685106,175686159,175666002,175640136,175681090,665404,170720,185109,190382,271257,11950,397086829,397081730,397081654,397124884,397125919,624129760,624042973,624739903,584314332,584310274],[133110598,137786974,142533501,139359473,149100384,145991696,165666695,159550612,159549967,204748142,243576445,243576332,243582665,243572746,243572926,243608746,397056097,397055251,397055416,397056000,397061460,397087683,22564,72980,72979,1009378,1010240,1458394840,1458382161,1459748416,1105829243,1105824966],[143598800,132847406,142535104,142558278,149102342,149096299,154278871,159551804,159549967,204747843,243576445,243576332,243582665,243572746,243572926,243608746,397057215,397055251,397055416,397056000,397061460,397087683,72683,7848,89869,236056,296866,1458400547,1458382161,1459748416,1105831001,1105824966],[143512120,135564685,142535282,142558278,149099732,149096299,154278871,159550017,159549967,204747843,243576445,243576332,243582665,243572746,243572926,243608746,397057215,397055251,397055416,397056000,397039962,397087683,72683,65327,9420,253848,296866,1458400547,1458382469,1459748416,1105831001,1105824966],[133457315,138284735,147585451,139359473,151180352,145991696,154278871,159549421,159549967,204751731,243568008,243576332,243582665,243572746,243572926,243608746,397054979,397055251,397059022,397056000,397061460,397087683,1009298,236161,244749,6024,48899,1458381284,1458382161,1459748416,1105845063,1105824966],[133457315,142472876,146974788,138107693,151180134,148061243,154278871,159552400,159549967,204751731,243579041,243582337,243570735,243572746,243572926,243608746,397059452,397063295,397065032,397062555,397061460,397087683,972956,358615,349596,48865,10690,1458445494,1458416369,1459748416,1105798190,1105824966],[270439591,275154782,283956770,279552901,287048139,284990344,312760441,297754149,297755173,346159321,449607205,449605714,449604917,449605638,399691024,412113383,624175830,624176231,624175869,624171619,624165152,624164036,1458394856,1458400387,1458400170,1458445626,1458331205,22694,306334,17980867,4574280612,4574280616],[270439591,282063225,294671512,279552901,287043570,287044366,292153708,297752064,297755173,346167398,449607854,449605714,449604917,449605638,449621760,412113383,624180303,624176231,624175869,624171619,624165152,624164036,1458402289,1458400387,1458400170,1458445626,1458331205,306783,7621,3741285,4574272702,4574280616],[272953292,289207953,290898573,278301122,291163908,281901548,284968582,299697040,297747732,351660627,399671328,399672163,399669747,399678301,399691024,399680219,624217208,624207515,624211929,624210132,624229225,624238455,1458736795,1458586801,1458505654,1458670405,1458781965,17981023,3741036,8434,4573748309,4574280616],[404301410,410313902,414062823,415945317,425081835,418924642,438433940,436203154,436201167,489224692,548529513,548529716,548532232,548540090,548510493,548574587,584310859,584310891,584310100,584310763,584317307,584314723,1105829458,1105830902,1105831000,1105907539,1105792594,4574280662,4574272596,4575360591,7867,106231],[389941530,437417418,414059618,419097604,425082705,425086710,428130573,436203750,436201167,489224991,548528215,548529716,548532232,548540090,548510493,548574587,584309741,584310891,584310100,584310763,584317307,584314723,1105825328,1105830902,1105831000,1105907539,1105792594,4574280662,4574272596,4575360591,106343,10709]],"e":[[15082353,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,256917533,null,null,null,null,null,742278654,null,null,null,null,null,null,null,null,null],[9668688,145712,5627217,234414856,9286157,452608411,461098809,21251233,481848800,18585295,30457424,557689386,542873292,480311482,453557926,700915817,49167208,501426889,382570028,900249753,354735051,618449450,148294695,460637138,764696930,1395246660,null,278783582,781084764,833732425,416764296,1135169564],[10803400,6620220,98762,8124959,37389216,372531629,432591837,8409580,333108343,12834324,23928520,447510355,396400871,306140494,390960544,297981311,53639699,379669119,324978587,440134999,369677310,493254088,144605675,886295614,511568213,258116947,null,356748888,700084128,1053734413,415097957,745112207],[null,609212756,25893850,330802,1384565381,null,null,1037532543,null,1482086338,1689456518,null,null,null,null,null,1816829664,null,null,null,null,null,1588597276,null,null,null,null,2105409991,null,null,2090427152,null],[10046925,7166392,42724226,441936590,116420,6557594,5485074,19642340,367922898,48678895,31196546,494446299,525651391,435736088,406386772,1265038373,61596488,722650678,641107997,473659340,694019818,481475300,153343362,570140244,603180459,587081083,null,287891521,548002181,569053306,425088321,751037850],[null,619753046,461960404,32928427322,12837134,181745,8979484,212532563,24596411347,523037597,570580908,null,null,null,null,null,955133058,null,null,null,null,null,894607350,null,20492072102,null,null,1334220434,null,null,588066205,4278617426],[542959486,584996531,644894842,16170406539,8815316,14230869,189857,564367338,null,669074284,654988875,null,21387690239,null,null,null,537855490,null,null,null,null,7945904103,754818553,null,11350272676,15567045883,null,989082518,15185764143,null,1060183543,5267298388],[17304351,16628560,9928292,494319426,19646971,396482840,457217155,133086,9184411,39462363,41489022,588501222,456436227,422512004,303682540,554529475,101215732,1246641363,554999155,462205430,519572059,740550273,159550971,825141102,581804364,751010395,null,297752470,796131305,552509643,436203560,1378410466],[259778030,394301383,577593148,null,532214147,25769824388,18741999624,10018230,178013,322986373,609232915,33947208194,17021647717,22721625503,19818521633,null,956511039,24401575655,19911134243,16459460901,15074519096,null,644645310,null,9998446914,null,null,942622285,14747461039,null,1413314635,null],[47870644,20274514,13420485,351128877,53871852,587245439,500253736,41888011,599086837,199964,88285168,481565405,650176942,369210498,786649070,537905735,117517267,763944751,571551777,972290804,683795332,822697025,204749072,707333001,232648790,214009164,33178449273,346178706,953061590,971022060,489213133,1320903727],[104629863,35396052,29363610,1689456521,30268927,1170539233,1082478136,52819028,1218465827,88316495,448672,20450614,20036452,19458750,20493624,27549260,175655992,1309659691,1245572260,1293594956,1357348415,1070053781,376441576,1350723404,1859988042,1372825357,null,449633164,1195534487,2994103782,548500719,1635610049],[228289784,448209154,550282698,2969730258,616460486,null,null,154671638,23988788736,280907218,7003068,109328,5182369,5034780,7773987,7649919,479208944,40037125273,26079331949,24418301632,26478518588,16017957279,686512548,19430776966,25520158450,23914819932,null,868487999,39667502559,21918298824,1117070134,17971826481],[279280885,518795361,482317204,null,554087687,7164568583,null,567732097,32055680982,569920813,9103085,8265007,119178,8515386,7295722,7935403,479057970,47878653109,44061646625,24737899498,35166313037,29704371414,586863048,17094783685,36934934747,28022360194,null,1226240318,25678610558,29009886235,3171515915,47213366023],[418708569,312800809,417608362,8726785298,335754943,null,null,471566061,22111682662,393361492,5683588,8483315,5818419,85468,10850848,4407135,319441824,18333708704,23013019469,20841116211,19882674567,22373981526,642223356,25564384638,18268071185,32672415108,null,807262900,28172024152,24626213584,768015963,30827347244],[null,723553298,759081416,null,899006137,null,null,248996989,12376242795,979318112,14058171,10692546,14412344,17127656,228397,10618425,798342415,48453662810,50912880195,29576630070,49571312213,31365188058,974341275,32927090348,39271233561,39725190263,null,1328331183,55056506839,59869151807,917467306,40730781424],[313865948,570242061,360505898,null,1275127719,null,null,1169432531,44068825161,618046590,19760874,10223815,16744070,5565879,9618963,198773,670810537,30423018645,28283306033,24993181869,29113734444,36443692411,1406129643,24258026847,28841720753,25531335200,null,1307877869,47116787150,24626224820,1426310738,51043152064],[258950636,49167206,87289523,2066606580,77214523,2671968504,4198805437,107979371,2390404693,117475177,175715461,4247956171,2459394335,2236035127,2459365969,2012101302,1035791,22459951,35801892,32548170,19066646,41119835,397080897,1876478131,2815623495,2382504636,116662402530,624121134,2751992062,3376247700,584259416,2284258973],[null,1541865541,2222264864,null,2286780179,null,null,1938292598,null,1859023860,2188151511,42051117821,155916365336,100851565643,104141469450,83443868462,28647550,527270,33434703,13945959,8251533,null,2201797726,111572448663,100346307428,110561874459,null,2042485071,123189748603,112067769855,1992063531,95136126073],[null,null,2812265974,null,2053434819,null,null,3141072186,null,3199846735,2635152618,104963394403,null,null,194324638092,111112575100,35801889,36723395,650076,38975518,22237882,null,1876966618,70676146253,136117918960,121607329626,null,2326515218,58325757397,135332543222,2841888785,null],[null,620890526,709899241,null,672325179,null,10506557190,629232225,11170936258,849410235,638790331,31748704482,54186614614,23460087300,45418977202,23907363230,10619421,9135508,6907826,151972,6758325,9237637,578076706,30897924974,31764371259,50390040969,761157018042,1276606289,24286494962,21221859473,584664735,31526330317],[377007919,334215895,496931129,null,412942763,null,null,641038249,null,464749112,431234779,18286041690,29033674741,35070381763,20745354347,25584182929,8271547,6001119,6513458,6758325,103987,10579725,396983587,28407876908,19202702360,23173274268,783918480275,737671200,24002755463,16710822101,902858795,23505333384],[690357731,964044058,955482224,null,721787681,null,4800001446,1093125516,8220509706,860037955,766657248,37481931860,36539623470,47894311797,28634681699,33329646064,12111777,1311968,9713638,11417258,null,194400,1046678239,39164060494,60893847437,123195268227,null,1730458069,47267057904,44685182707,982623033,46452555485],[743614315,189507791,150306457,1777267113,176206638,1891715942,782771044,259468077,1703483328,204763261,409654244,1428259034,1671886418,2225552340,1992919706,4472872537,397080903,1480162107,1552180790,1840927883,1768976107,2165668438,433849,23929638,26704344,28446475,1476675820,1458390883,2387725970,3713710819,1105812038,2311258030],[748389560,591755458,793528181,null,335480093,null,null,738109515,6594822466,553736447,575710155,31576260716,36248646023,33602458646,32927090346,24258026847,613662751,34760544022,39741702427,29201637449,53168874986,35951895212,8463325,144693,633341,7606353,null,1458679830,31819511224,20283919695,1407350378,23726031746],[null,704896689,673794944,null,871737240,null,null,757460836,null,232608898,819319107,41828636584,24014351508,35728261723,43434168214,38407495865,505600118,54468873101,39741702427,39813425582,19708156451,35915648691,8277488,633341,164262,5195012,null,1456774535,43220864340,85516046414,1106450578,15884485893],[740653427,994609478,462845906,null,656549250,null,null,517335305,20057346997,353681552,686412679,32096637450,22453413650,42337969180,15146011340,23970136215,1046803572,21729509662,28082455884,46996755024,37431360457,23426427063,7066511,7305783,3506189,131423,null,1459661080,32483399737,21612258370,1206230060,18194806334],[null,null,null,null,6308790227,null,null,20058063881,null,20051336025,19320081346,null,null,null,null,null,28660439711,288257759998,null,473291452788,592209414669,251331884623,421657922,null,45967913,4007692,132210,30095657572,716074140522,null,23322777874,1523830223513],[null,319533767,358819379,1725945829,323245706,1987443423,2142329157,342345937,1719638053,350612719,449627324,1338733834,1665599248,1777905391,1410037034,1021889308,624188843,1702523081,2298238763,1730549133,850754285,3319206937,1458352358,1459323686,1856237278,2252573561,84056697557,426129,17300005,60501275,4574247907,4576280458],[null,951138947,1060449462,null,679325132,null,10037409874,471320620,16544104435,1294702522,551847476,29101875092,35140904673,30358599555,27518027737,27068468907,1078115585,36542633483,17817021536,51324257558,36031746257,34018039793,1459211935,39376016763,57806520535,34867558544,null,13901529,145486,8728926,4574718423,53649512127],[null,512789121,972680989,null,569039778,27658473961,11689351588,1616159340,23855339477,939597790,1215853418,31370441395,32473777906,36735043135,35590320983,28550026240,2638446784,33960928961,17845605813,33989049357,31691356494,26839561759,1459027450,41232851489,45209567599,31421710674,266885279843,29428745,8728925,144914,5822824360,41583540873],[null,421201476,420256130,1283441094,427595260,640984457,894687932,436203317,1067489357,489213134,548535236,1126905417,3151545973,1077206712,817748707,728123296,584314315,903060131,823588090,584664734,956488932,823062674,1105845826,1407350379,1207290460,1307124588,36090786494,4574284100,4574718425,6238024190,157952,10652155],[null,1015806301,1342218606,null,778761564,null,null,1145242100,29580419297,1485410193,927540372,29989619326,62263111124,42136925378,37788748093,53855662419,982765880,28498612135,83715845663,59227534000,32270118172,36864513711,1709472664,32470535933,41920779958,34983980700,null,4574144005,41589118585,37009628823,7694354,184928]]}};
 // ---- state
-const $ = (i) => document.getElementById(i),
-  MX = PAIRS;
+const $ = (i) => document.getElementById(i);
 let A = { b: "Kerbin", g: false, h: 100, hi: 100 },
   Z = { b: "Mun", h: 20, hi: 20, tilt: 0, turn: 0 },
   cur,
@@ -1733,6 +1863,7 @@ function dur(s) {
   return s < KY ? nf(s / KD, s < 100 * KD ? 1 : 0) + " days" : nf(s / KY, 1) + " years";
 }
 const km = (h) => (h >= 1e6 ? nf(h / 1e6, h < 1e7 ? 1 : 0) + " million km" : nf(h) + " km");
+const list = (a) => (a.length > 1 ? a.slice(0, -1).join(", ") + " and " : "") + a[a.length - 1];
 // ---- drawing helpers
 function kep(M, e) {
   let E = M;
@@ -1765,26 +1896,6 @@ function path(r1, r2, from, to, pr) {
   }
   return d;
 }
-const COL = {
-  [DOT]: "var(--s2)",
-  Sun: "#e8b32c",
-  Moho: "#8a6f63",
-  Eve: "#8d62c4",
-  Gilly: "#a08b74",
-  Kerbin: "#3f86c9",
-  Mun: "#8f9298",
-  Minmus: "#7cc4ad",
-  Duna: "#c4552f",
-  Ike: "#7d7f86",
-  Dres: "#a79f97",
-  Jool: "#6fa83c",
-  Laythe: "#4d76b8",
-  Vall: "#8fb3c4",
-  Tylo: "#b3aa9a",
-  Bop: "#8a705c",
-  Pol: "#c2b06a",
-  Eeloo: "#a9b4bd",
-};
 const dot = (id, col, l, r = 8) =>
   `<g id="${id}"><circle r="${r}" fill="${col}" stroke="var(--bg)" stroke-width="2"/><text y="${-r - 5}" text-anchor="middle" class="tg">${l}</text></g>`;
 let V, PL, PR, LA, LB;
@@ -1830,7 +1941,7 @@ function drawSame() {
   };
   const D = V.pr([c.rD, 0]),
     M = V.pr([-c.rM, 0]);
-  let s = `<circle cx="${cx}" cy="${cy}" r="${Math.max(4, k * c.R)}" fill="${COL[c.body]}"/><path d="${ring((u) => V.pr(posB(c, c.TB * u), c.tilt))}" class="ob"/><path d="${path(c.rD, 2 * c.aA - c.rD, 0, TAU, (p) => V.pr(p))}" class="oa"/><path d="${path(c.rD, c.rM, 0, Math.PI, (p) => V.pr(p))}" class="plan"/><path id="cir" class="cir"/>`;
+  let s = `<circle cx="${cx}" cy="${cy}" r="${Math.max(4, k * c.R)}" fill="${O[c.body].col}"/><path d="${ring((u) => V.pr(posB(c, c.TB * u), c.tilt))}" class="ob"/><path d="${path(c.rD, 2 * c.aA - c.rD, 0, TAU, (p) => V.pr(p))}" class="oa"/><path d="${path(c.rD, c.rM, 0, Math.PI, (p) => V.pr(p))}" class="plan"/><path id="cir" class="cir"/>`;
   s += `<g stroke="var(--ink)" stroke-width="2"><path d="M${D[0] - 7} ${D[1]}h14M${M[0] - 7} ${M[1]}h14"/></g><text x="${D[0] + 10}" y="${D[1] + 17}" class="pt">D</text><text x="${M[0] - 10}" y="${M[1] + 17}" text-anchor="end" class="pt">M</text>`;
   if (Math.abs(c.rD - c.rM) * k < 14 && !til)
     s += `<text x="280" y="514" text-anchor="middle">At true scale both orbits fall on almost one line</text>`;
@@ -1851,7 +1962,7 @@ function drawPad() {
     k = 236 / R;
   V = { k, p3: ([x, y, z]) => [W / 2 + k * x, H / 2 - k * (y * Math.sin(SEE) + z * Math.cos(SEE))] };
   if (!c.tiltD) V.p3 = ([x, y]) => [W / 2 + k * x, H / 2 - k * y];
-  let s = `<circle cx="${W / 2}" cy="${H / 2}" r="${k * c.R}" fill="${COL[c.body]}"/><path d="${ring((u) => V.p3(in3(c, posB(c, c.TB * u))))}" class="ob"/><path id="plan" class="plan"/><path id="cir" class="cir" style="stroke-width:4"/>`;
+  let s = `<circle cx="${W / 2}" cy="${H / 2}" r="${k * c.R}" fill="${O[c.body].col}"/><path d="${ring((u) => V.p3(in3(c, posB(c, c.TB * u))))}" class="ob"/><path id="plan" class="plan"/><path id="cir" class="cir" style="stroke-width:4"/>`;
   s +=
     dot("ga", "var(--a)", "Launch site") +
     dot("gb", "var(--b)", "B") +
@@ -1877,11 +1988,11 @@ function drawCross() {
     cx = 280,
     cy = H / 2 + 4;
   V = { k, cx, cy };
-  let s = `<text x="4" y="18" class="hd">The trip, around ${the(c.anc)}</text><circle cx="${cx}" cy="${cy}" r="${Math.max(c.anc == "Sun" ? 6 : 4, k * O[c.anc].R)}" fill="${COL[c.anc]}"/>`;
+  let s = `<text x="4" y="18" class="hd">The trip, around ${the(c.anc)}</text><circle cx="${cx}" cy="${cy}" r="${Math.max(O[c.anc].par ? 4 : 6, k * O[c.anc].R)}" fill="${O[c.anc].col}"/>`;
   s += `<circle cx="${cx}" cy="${cy}" r="${k * c.r1}" fill="none" stroke="${c.k1 ? "var(--soft)" : "var(--a)"}" stroke-width="1.5"/><circle cx="${cx}" cy="${cy}" r="${k * c.r2}" fill="none" stroke="${c.k2 ? "var(--soft)" : "var(--b)"}" stroke-width="1.5"/><path id="arc" class="plan"/><path id="done" class="cir" style="stroke-width:4"/>`;
   s +=
-    dot("g1", c.k1 ? COL[c.k1] : "var(--a)", c.k1 || "A", c.k1 || k * c.r1 > 30 ? 7 : 4.5) +
-    dot("g2", c.k2 ? COL[c.k2] : "var(--b)", c.k2 || "B", c.k2 || k * c.r2 > 30 ? 7 : 4.5) +
+    dot("g1", c.k1 ? O[c.k1].col : "var(--a)", c.k1 || "A", c.k1 || k * c.r1 > 30 ? 7 : 4.5) +
+    dot("g2", c.k2 ? O[c.k2].col : "var(--b)", c.k2 || "B", c.k2 || k * c.r2 > 30 ? 7 : 4.5) +
     dot("gt", "var(--ship)", "Ship", 6);
   const pane = (x, b, l, g) =>
     `<g transform="translate(${x} 346)"><rect width="272" height="250" fill="var(--sea)" opacity=".35"/><text x="8" y="18" class="hd">${l}, around ${the(b)}</text><g id="${g}"></g></g>`;
@@ -1904,7 +2015,7 @@ function pane(g, b, r, T, Tp, st, ship, col, l, hold) {
     cx = Tp && r2 > r ? 136 + ((r2 - r) / 2) * k : Tp && r2 < r ? 136 - ((r - r2) / 2) * k * 0 : 136,
     cy = 136,
     pr = (p) => [cx + k * p[0], cy - k * p[1]];
-  let s = `<circle cx="${cx}" cy="${cy}" r="${Math.max(3, k * q.R)}" fill="${COL[b]}"/><circle cx="${cx}" cy="${cy}" r="${k * r}" fill="none" stroke="${col}" stroke-width="2"/>`;
+  let s = `<circle cx="${cx}" cy="${cy}" r="${Math.max(3, k * q.R)}" fill="${O[b].col}"/><circle cx="${cx}" cy="${cy}" r="${k * r}" fill="none" stroke="${col}" stroke-width="2"/>`;
   if (Tp) s += `<path d="${path(r, r2, 0, TAU, pr)}" class="cir"/>`;
   const P = (p, cl, n, rr) =>
     `<g transform="translate(${p[0].toFixed(1)} ${p[1].toFixed(1)})"><circle r="${rr}" fill="${cl}" stroke="var(--bg)" stroke-width="2"/><text y="${n == "Ship" ? 19 : -12}" text-anchor="middle" class="tg">${n}</text></g>`;
@@ -2036,14 +2147,17 @@ function why() {
   else if (c.kind == "same")
     s = `The ship circles until B is in place: after leaving A or, where it meets B fast, near the height of B. Extra fuel limit: ${nf(c.max, c.max < 10 ? 1 : 0)} m/s, 2% of the speed of A.`;
   else {
-    const w = c.turn
+    const all = (C) => `${list(C.map((q) => the(q.m)))} ${C.length > 1 ? "are in their places" : "is in its place"}`,
+      w = c.still
+      ? `${The(c.k1)} and ${the(c.k2)} share one orbit and never move against each other, so the ship can leave at any time.`
+      : c.turn
       ? `${c.k1 ? The(c.k1) : "A"} and ${c.k2 ? the(c.k2) : "B"} are in the right position to each other once every <b>${dur(c.syn)}</b>.`
       : `${The(c.k1 || c.k2)} is back at its recorded place once every <b>${dur(c.P)}</b>.`;
     s =
       w +
       ` The trip takes ${dur(c.tau)}.` +
       (c.m1 || c.m2
-        ? ` The ship also has to ${[c.m1 && "leave when " + the(c.m1) + " is in its place", c.m2 && "arrive when " + the(c.m2) + " is in its place"].filter(Boolean).join(" and ")}. For that it may leave a little early or late, on the cheapest new path of that window. The extra fuel is counted against the ${nf(c.dv)} m/s of the best trip.`
+        ? ` The ship also has to ${[c.m1 && "leave when " + all(c.C1), c.m2 && "arrive when " + all(c.C2)].filter(Boolean).join(" and ")}. For that it may leave a little early or late, on the cheapest new path of that window. The extra fuel is counted against the ${nf(c.dv)} m/s of the best trip.`
         : " No extra fuel is needed.");
   }
   $("why").innerHTML = s;
@@ -2354,7 +2468,7 @@ function lists() {
     b1 = A.b,
     W = Math.max(300, Math.min(560, box.clientWidth > 760 ? (box.clientWidth - 40) / 2 : box.clientWidth));
   $("manyh").textContent =
-    `From ${A.g ? "a low orbit" : "Station A"} at ${The(b1) == "The Mun" || b1 == "Sun" ? the(b1) : b1}, ${km(h)}, to every other place`;
+    `From ${A.g ? "a low orbit" : "Station A"} at ${the(b1)}, ${km(h)}, to every other place`;
   const lo = O[b1].lo,
     sameH = [O[b1].mid, Math.round(hmax(b1) * 0.9)].filter((x) => Math.abs(x - h) > 1),
     L = [...sameH.slice(0, 2).map((x) => [b1, x]), ...NAMES.filter((n) => n != b1).map((n) => [n, O[n].lo])];
@@ -2426,7 +2540,7 @@ function sh(s) {
       : nf(s / KY, s < 10 * KY ? 1 : 0) + " y";
 }
 function matrix() {
-  const G = MX[mk];
+  const G = PAIRS[SYS][mk];
   let h = `<thead><tr><th class="l">From \\ to</th>${NAMES.map((n) => `<th>${n}</th>`).join("")}</tr></thead><tbody>`;
   NAMES.forEach((a, i) => {
     h +=
@@ -2448,16 +2562,6 @@ $("mx").onclick = (e) => {
   top_();
 };
 // ---- choosing
-const GR = [
-  ["Sun"],
-  ["Moho"],
-  ["Eve", "Gilly"],
-  ["Kerbin", "Mun", "Minmus"],
-  ["Duna", "Ike"],
-  ["Dres"],
-  ["Jool", "Laythe", "Vall", "Tylo", "Bop", "Pol"],
-  ["Eeloo"],
-];
 const s2h = (b, v) => {
     const a = hmin(b),
       z = hmax(b),
@@ -2472,12 +2576,30 @@ const s2h = (b, v) => {
       R = (O[b].R / 1e3) * 0.25;
     return (1000 * Math.log((h + R) / (a + R))) / Math.log((z + R) / (a + R));
   };
+// two stations on one orbit are one place: B goes to another height
+const apart = () => {
+  if (!A.g && A.b == Z.b && A.h == Z.h && A.hi == Z.hi) Z.h = Z.hi = A.h == O[A.b].mid ? O[A.b].lo : O[A.b].mid;
+};
+// everything on this part of the page that lists the bodies, at the start and after a change of the planet system
+function newBodies() {
+  document.querySelectorAll(".chips").forEach(
+    (e) =>
+      (e.innerHTML = GR.map(
+        (g) => `<span>${g.map((n) => `<button type="button" data-n="${n}"><i style="background:${O[n].col}"></i>${n}</button>`).join("")}</span>`,
+      ).join("")),
+  );
+  matrix();
+  if (![A, Z].every((s) => O[s.b])) return use(EX[0]());
+  for (const s of [A, Z]) for (const k of ["h", "hi"]) s[k] = Math.min(hmax(s.b), Math.max(hmin(s.b), s[k]));
+  apart();
+  use(now2());
+}
 for (const [k, l] of [
   ["A", "Station A: the ship starts here"],
   ["Z", "Station B: the ship delivers here"],
 ]) {
   $("p" + k).innerHTML =
-    `<h3><i style="background:var(--${k == "A" ? "a" : "b"})"></i>${l}</h3><div class="chips" role="group" aria-label="${l}">${GR.map((g) => `<span>${g.map((n) => `<button type="button" data-n="${n}"><i style="background:${COL[n]}"></i>${n}</button>`).join("")}</span>`).join("")}</div>${[
+    `<h3><i style="background:var(--${k == "A" ? "a" : "b"})"></i>${l}</h3><div class="chips" role="group" aria-label="${l}"></div>${[
       ["h", "Height"],
       ["g", "Highest point"],
       ...(k == "Z"
@@ -2504,7 +2626,7 @@ for (const [k, l] of [
       A.g = hasGround(n);
       if (A.g && A.b != Z.b) Object.assign(k == "A" ? Z : A, { b: n, h: O[n].lo, hi: O[n].lo });
     }
-    if (!A.g && A.b == Z.b && A.h == Z.h) Z.h = Z.hi = O[n].mid;
+    apart();
     use(now2());
   };
   for (const p of k == "Z" ? ["h", "g", "i", "u"] : ["h", "g"])
@@ -2564,7 +2686,7 @@ function sync(skip) {
     (v) => {
       A.g = v == "g" && hasGround(A.b);
       if (A.g && Z.b != A.b) Object.assign(Z, { b: A.b, h: O[A.b].lo, hi: O[A.b].lo });
-      if (!A.g && A.b == Z.b && A.h == Z.h) Z.h = Z.hi = O[A.b].mid;
+      apart();
       use(now2());
     },
   );
@@ -2723,7 +2845,7 @@ function tick(n) {
   frame();
   if (playing) requestAnimationFrame(tick);
 }
-matrix();
+newBodies();
 use(EX[0]());
 let rw = innerWidth;
 addEventListener("resize", () => {
@@ -2737,12 +2859,18 @@ t = RN[0].G + 0.45 * (RN[0].E - RN[0].G);
 frame();
 
 (() => {
-const TOURS = {"eve-duna":{"q":["Kerbin","Eve","Duna"],"rec":[644109300,648432000,654005475],"fly":[[1801.374,1801.375,1.181569]],"L":[{"t":[703075781,707262806,712754606],"c":0.1,"p":77},{"t":[761899753,766096819,771506606],"c":0.2,"p":176},{"t":[820721025,824924756,830215406],"c":0.4,"p":272},{"t":[879552000,883761806,889026469],"c":0.6,"p":380},{"t":[938385591,942599531,947856853],"c":0.8,"p":488},{"t":[997220363,1001436413,1006687322],"c":1,"p":595},{"t":[1056056147,1060272450,1065517200],"c":1.2,"p":702},{"t":[1114892944,1119107813,1124346741],"c":1.4,"p":809},{"t":[1173730838,1177942669,1183176366],"c":1.6,"p":916},{"t":[1213724925,1219792500,1225317206],"c":0,"p":984},{"t":[1272636056,1278630900,1284175688],"c":0,"p":937},{"t":[1331561700,1337476472,1343104538],"c":0,"p":882},{"t":[1390472831,1396313184,1401944288],"c":0,"p":833},{"t":[1449383878,1455148884,1460774250],"c":0,"p":783},{"t":[1508298216,1513985259,1519610878],"c":0,"p":731},{"t":[1567217278,1572822900,1578459066],"c":0,"p":677}]},"eve-duna-jool":{"q":["Kerbin","Eve","Duna","Jool"],"rec":[786314250,791043553,793511857,809397731],"fly":[[3729.159,4001.966,-0.8752172],[6078.954,6079.027,0.02940588]],"L":[{"t":[826425956,833186588,835599429,857820459],"c":0.4,"p":1253},{"t":[866930006,875343713,877690177,904936894],"c":2.7,"p":1924},{"t":[1041390169,1042457681,1045263316,1083082556],"c":13.5,"p":3827},{"t":[1139830734,1143970425,1146478592,1165082991],"c":0.1,"p":578},{"t":[1179815119,1186136409,1188569360,1213083422],"c":0.2,"p":1029},{"t":[1220172947,1228244934,1230594417,1259664666],"c":0.2,"p":1387},{"t":[1282046147,1288650938,1300475613,1321944975],"c":5.3,"p":5692},{"t":[1434474309,1438062863,1440652361,1478892094],"c":3.1,"p":3305},{"t":[1533221916,1539083025,1541539293,1568194003],"c":0,"p":772},{"t":[1573525069,1581200831,1583564360,1614557391],"c":0.1,"p":1336}]},"jool-moons":{"q":["Kerbin","Jool"],"M":["Tylo","Vall","Laythe"],"way":{"e":1.117357,"a":91600660,"s":1,"r":10750000},"rec":[104852507,129029407,129046422],"fly":[],"L":[{"t":[205765357,229904362,229921377],"c":8.7,"p":267,"w":6817.629},{"t":[316778387,341163709,341180723],"c":15.8,"p":482,"w":10116.25},{"t":[417691424,442038851,442055866],"c":5.8,"p":177,"w":13106.99},{"t":[518582033,542702091,542719105],"c":3.9,"p":121,"w":16091.46},{"t":[619495070,643577233,643594248],"c":13.9,"p":427,"w":19082.2},{"t":[730511605,755048506,755065521],"c":10.2,"p":311,"w":22387.11},{"t":[831399881,855500991,855518006],"c":2.9,"p":89,"w":25365.35},{"t":[942414903,966762330,966779344],"c":13.4,"p":409,"w":28664.11},{"t":[1043307293,1067427351,1067444365],"c":3.7,"p":114,"w":31648.71}]}};
+const TOURS = {"eve-duna":{"q":["Kerbin","Eve","Duna"],"rec":[644109300,648432000,654005475],"fly":[[1801.374,1801.375,1.181569]],"L":[{"t":[703075781,707262806,712754606],"c":0.1,"p":77},{"t":[761899753,766096819,771506606],"c":0.2,"p":176},{"t":[820721025,824924756,830215406],"c":0.4,"p":272},{"t":[879552000,883761806,889026469],"c":0.6,"p":380},{"t":[938385591,942599531,947856853],"c":0.8,"p":488},{"t":[997220363,1001436413,1006687322],"c":1,"p":595},{"t":[1056056147,1060272450,1065517200],"c":1.2,"p":702},{"t":[1114892944,1119107813,1124346741],"c":1.4,"p":809},{"t":[1173730838,1177942669,1183176366],"c":1.6,"p":916},{"t":[1213724925,1219792500,1225317206],"c":0,"p":984},{"t":[1272636056,1278630900,1284175688],"c":0,"p":937},{"t":[1331561700,1337476472,1343104538],"c":0,"p":882},{"t":[1390472831,1396313184,1401944288],"c":0,"p":833},{"t":[1449383878,1455148884,1460774250],"c":0,"p":783},{"t":[1508298216,1513985259,1519610878],"c":0,"p":731},{"t":[1567217278,1572822900,1578459066],"c":0,"p":677}]},"eve-duna-jool":{"q":["Kerbin","Eve","Duna","Jool"],"by":["Ike"],"rec":[786314250,791043553,793511857,809397731],"fly":[[3729.159,4001.966,-0.8752172],[6078.954,6079.027,0.02940588]],"L":[{"t":[826425956,833186588,835599429,857820459],"c":0.4,"p":1253},{"t":[866930006,875343713,877690177,904936894],"c":2.7,"p":1924},{"t":[1041390169,1042457681,1045263316,1083082556],"c":13.5,"p":3827},{"t":[1139830734,1143970425,1146478592,1165082991],"c":0.1,"p":578},{"t":[1179815119,1186136409,1188569360,1213083422],"c":0.2,"p":1029},{"t":[1220172947,1228244934,1230594417,1259664666],"c":0.2,"p":1387},{"t":[1282046147,1288650938,1300475613,1321944975],"c":5.3,"p":5692},{"t":[1434474309,1438062863,1440652361,1478892094],"c":3.1,"p":3305},{"t":[1533221916,1539083025,1541539293,1568194003],"c":0,"p":772},{"t":[1573525069,1581200831,1583564360,1614557391],"c":0.1,"p":1336}]},"jool-moons":{"q":["Kerbin","Jool"],"M":["Tylo","Vall","Laythe"],"way":{"e":1.117357,"a":91600660,"s":1,"r":10750000},"rec":[104852507,129029407,129046422],"fly":[],"L":[{"t":[205765357,229904362,229921377],"c":8.7,"p":267,"w":6817.629},{"t":[316778387,341163709,341180723],"c":15.8,"p":482,"w":10116.25},{"t":[417691424,442038851,442055866],"c":5.8,"p":177,"w":13106.99},{"t":[518582033,542702091,542719105],"c":3.9,"p":121,"w":16091.46},{"t":[619495070,643577233,643594248],"c":13.9,"p":427,"w":19082.2},{"t":[730511605,755048506,755065521],"c":10.2,"p":311,"w":22387.11},{"t":[831399881,855500991,855518006],"c":2.9,"p":89,"w":25365.35},{"t":[942414903,966762330,966779344],"c":13.4,"p":409,"w":28664.11},{"t":[1043307293,1067427351,1067444365],"c":3.7,"p":114,"w":31648.71}]}};
 // ---- whole routes: takeoff, stops, landing. One recorded flight, then the runs that repeat it.
-const RAD = Math.PI / 180;
 // stop: {b, g: on the ground, h km, lat, lon, stay s}
 // wl, only at the start: the laps this recording waited in a low orbit before it flew up to a station round the same body.
 const keyOf = (s) => (s.g ? `${s.b} g ${s.lat} ${s.lon}` : `${s.b} o ${s.h}`);
+// the part of a lap that is left to go; what is a hair short of a whole lap is there already
+const part = (f) => {
+  const a = mod(f, TAU);
+  return TAU - a < 1e-6 ? 0 : a;
+};
+// seconds until an angle that is f now, and changes by d a second, is 0
+const until = (f, d) => mod(d > 0 ? -f : f, TAU) / Math.abs(d);
 const waits = (S) => (S[0].g && S[1] && !S[1].g && S[1].b == S[0].b ? S[0].wl || 0 : 0);
 // at: the places of the stations at time 0, when another recording has set them already
 function build(stops, back, wl = waits(stops), at = null) {
@@ -2760,7 +2888,8 @@ function build(stops, back, wl = waits(stops), at = null) {
           g: s.g,
           h,
           r,
-          T: s.g ? rot(s.b) : per(q.mu, r),
+          T: s.g ? rot(s.b) : per(q.mu, r), // seconds for one lap
+          w: s.g ? q.w : TAU / per(q.mu, r), // radians per second, less than 0 for ground that turns backwards
           lat: s.g ? s.lat : 0,
           no: i + 1,
           th: s.g ? s.lon * RAD : null,
@@ -2776,7 +2905,7 @@ function build(stops, back, wl = waits(stops), at = null) {
         sd: s.g ? Math.PI / 2 : 0,
       };
     });
-  const ang = (o, t) => (o.th == null ? (o.th = ((o.no * 137.5) % 360) * RAD) : o.th) + (TAU * t) / o.T,
+  const ang = (o, t) => (o.th == null ? (o.th = ((o.no * 137.5) % 360) * RAD) : o.th) + o.w * t,
     legs = [];
   if (at) for (const k in ob) ob[k].th = at[k];
   let t = 0;
@@ -2805,14 +2934,14 @@ function build(stops, back, wl = waits(stops), at = null) {
         l.off = X.up + c.tau + Y.dn;
         l.w = i ? 0 : wl * X.o.quarter * 4;
         const C = X.sw + Math.PI + Y.sd,
-          wx = TAU / X.o.T,
-          wy = TAU / Y.o.T;
+          wx = X.o.w,
+          wy = Y.o.w;
         l.s0 = t;
         if (Y.o.th == null) Y.o.th = ang(X.o, t) + C - wy * (t + l.off + l.w);
         else if (Math.abs(wx - wy) > 1e-9) {
           const f = ang(X.o, t) + C - ang(Y.o, t + l.off),
             d = wx - wy;
-          l.s0 = t + mod(d > 0 ? -f : f, TAU) / Math.abs(d);
+          l.s0 = t + until(f, d);
         }
         l.e0 = l.s0 + l.off + l.w;
         l.x = { ...c, TA: X.o.T, TB: Y.o.T, tau: l.off };
@@ -2823,39 +2952,51 @@ function build(stops, back, wl = waits(stops), at = null) {
       l.c = c;
       if (Y.past) l.past = Y.past;
       if (Y.tour) l.tour = TOURS[Y.tour];
-      if (!c.turn) {
+      if (deep(l)) {
+        const r = moonsMoon(l, t);
+        if (!r) return null;
+        l.s0 = r.L;
+        l.e0 = r.dock;
+        l.G0 = r.G;
+        l.E0 = r.E;
+      } else if (!c.turn) {
         let g = t + X.up;
         const e = g + c.tau;
         if (!c.k1) {
           const f = ang(X.o, t) + X.sw + Math.PI - c.a2 - c.w2 * e,
             q = (X.o.quarter * 2) / Math.PI;
-          if (X.g && Math.abs(X.o.T / O[c.k2].T - 1) < 1e-5) {
+          if (X.g && Math.abs(X.o.w / c.w2 - 1) < CREEP) {
             const w = mod(-f, TAU) / (1 - c.w2 * q);
             X.sw += w;
             X.up += w * q;
             g += w * q;
-          } else g += mod(-f, TAU) / (TAU / X.o.T - c.w2);
-        } else if (Y.o.th == null) Y.o.th = c.a1 + c.w1 * g + Math.PI + Y.sd - (TAU * (e + Y.dn)) / Y.o.T;
+          } else g += until(f, X.o.w - c.w2);
+        } else if (Y.o.th == null) Y.o.th = c.a1 + c.w1 * g + Math.PI + Y.sd - Y.o.w * (e + Y.dn);
         else {
           const f = ang(Y.o, e + Y.dn) - Y.sd - c.a1 - c.w1 * g - Math.PI,
             q = (Y.o.quarter * 2) / Math.PI;
-          if (Y.g && Math.abs(Y.o.T / O[c.k1].T - 1) < 1e-5) {
-            const w = mod(f, TAU) / (1 - (TAU / Y.o.T) * q);
+          if (Y.g && Math.abs(Y.o.w / c.w1 - 1) < CREEP) {
+            const w = mod(f, TAU) / (1 - Y.o.w * q);
             Y.sd += w;
             Y.dn += w * q;
-          } else g += mod(-f, TAU) / (TAU / Y.o.T - c.w1);
+          } else g += until(f, Y.o.w - c.w1);
         }
         c.W0 = g;
       }
-      const r = crossGen(c, t, 0, { up: X.up, dn: Y.dn, s0: 0, e0: 0 });
-      if (!r) return null;
-      l.s0 = r.L;
-      l.e0 = r.dock;
-      l.G0 = r.G;
-      l.E0 = r.E;
+      if (!deep(l)) {
+        const r = crossGen(c, t, 0, { up: X.up, dn: Y.dn, s0: 0, e0: 0 });
+        if (!r) return null;
+        l.s0 = r.L;
+        l.e0 = r.dock;
+        l.G0 = r.G;
+        l.E0 = r.E;
+      }
+      asThen(c.C1, l.G0);
+      asThen(c.C2, l.E0);
+      c.done = null; // the moons are timed by this flight from here on
       l.x = {
-        TA: X.g && locked(X.b) ? 0 : X.o.T,
-        TB: Y.g && locked(Y.b) ? 0 : Y.o.T,
+        TA: faces(l, X) ? 0 : X.o.T,
+        TB: faces(l, Y) ? 0 : Y.o.T,
         s0: l.s0,
         e0: l.e0,
         up: X.up,
@@ -2880,21 +3021,18 @@ function build(stops, back, wl = waits(stops), at = null) {
   return R;
 }
 // Which legs are flown on a turned path: the whole leg is turned round the axis of its planet to where the moon, or the
-// ground, is now. A trip between a planet and its own moon, when that moon's orbit is round and not tilted; and a trip
-// round one body with an end on the ground. Two stations round one body circle instead (the 2% rule).
-const EVEN = { Mun: 1, Ike: 1, Laythe: 1, Vall: 1, Tylo: 1 };
-const turns = (l) =>
-  l.kind == "same" ? !!(l.X.g || l.Y.g) : l.kind == "cross" && !l.c.turn && !!(EVEN[l.c.k1 || l.c.k2] || TILT[l.c.k1]);
-// Moons on a tilted orbit. The ship moves into the moon's plane on the way, or out of it on the way back. The page draws
-// every orbit round, also the stretched ones of Gilly, Bop and Pol.
-const TILT = {
-  Minmus: { inc: 6 * RAD, lan: 78 * RAD },
-  Gilly: { inc: 12 * RAD, lan: 80 * RAD },
-  Bop: { inc: 15 * RAD, lan: 10 * RAD },
-  Pol: { inc: 4.25 * RAD, lan: 2 * RAD },
-};
-const tilt = (l) => (l.kind == "cross" && !l.c.turn && TILT[l.c.k1 || l.c.k2]) || null,
-  tilts = (l) => !!tilt(l) && !l.c.k1;
+// ground, is now. A trip between a planet and its own moon, when that moon is not steep (bodies.js) or the ship comes from it;
+// and a trip round one body with an end on the ground. Two stations round one body circle instead (the 2% rule).
+// To a steep moon (tilts) the ship moves into the moon's plane on the way, and the page takes the fuel for that from the real tilt.
+// the ground at this end (l.X or l.Y) always stands the same way to the path: its body shows one side to the planet that the
+// path comes from or goes to. The same ground seen from that body's own moon turns like any other.
+const faces = (l, s) => !!(s.g && locked(s.b) && (s == l.X ? l.c.k1 : l.c.k2));
+const own = (l) => l.kind == "cross" && !l.c.turn, // between a planet and what goes round it: no launch window
+  tilt = (l) => (own(l) && O[l.c.k1 || l.c.k2].steep) || null,
+  tilts = (l) => !!tilt(l) && !l.c.k1,
+  turns = (l) => (l.kind == "same" ? !!(l.X.g || l.Y.g) : own(l) && !tilts(l)),
+  // between a planet and a moon of its moon, or further down
+  deep = (l) => own(l) && !!(l.c.m1 || l.c.m2);
 // what the change of plane costs at its cheapest place on the way. th: how far the moon is then from the line where the two
 // planes cross
 function wayTilt(l, th) {
@@ -2917,7 +3055,7 @@ function wayTilt(l, th) {
 // landing there can do without: its recorded way in is turned to its place (bend, in fly).
 function ends(l) {
   const { X, Y, c } = l,
-    fix = (s) => s.g && locked(s.b);
+    fix = (s) => faces(l, s);
   if (l.kind == "hop") return { dep: [false, false], arr: [false, false] };
   // the slingshots are drawn with both orbits only
   if (l.past || l.tour) return { dep: [true, false], arr: [true, false] };
@@ -2928,8 +3066,7 @@ function ends(l) {
     const p = c.pl.length > 1;
     return { dep: [true, true], arr: [p, p] };
   }
-  if (!c.turn && (turns(l) || tilts(l))) return { dep: [tilts(l), true], arr: [!fix(Y), true] };
-  if (!c.turn) return { dep: [!fix(X), false], arr: [!fix(Y), false] };
+  if (own(l) && !deep(l)) return { dep: [tilts(l), true], arr: [!fix(Y), true] };
   return { dep: [!fix(X), !fix(X) && !c.m1], arr: [!fix(Y), !fix(Y) && (!c.m2 || Y.g)] };
 }
 const on = (l, k) => {
@@ -2948,7 +3085,13 @@ function setEnds(R, S) {
         l.via = i == q.legs.length - 1 && !!to.via && canVia(l);
       });
 }
-const canVia = (l) => l.kind == "cross" && !l.past && !l.tour && l.c.anc == "Sun" && !!l.c.m2;
+const canVia = (l) => l.kind == "cross" && !l.past && !l.tour && l.c.turn && !O[l.c.anc].par && !!l.c.m2;
+// a low orbit round b on the way, which nobody asked to stop at: a place without a number
+const lowOrbit = (b) => {
+  const r = O[b].R + O[b].lo * 1e3,
+    T = per(O[b].mu, r);
+  return { b, h: O[b].lo, stay: 0, up: 0, dn: 0, sw: 0, sd: 0, o: { b, h: O[b].lo, r, T, w: TAU / T, th: 0, no: 0 } };
+};
 // a ship in the low orbit of X from `a` on, first at the angle f0
 function park(b, r, a, f0) {
   const T = per(O[b].mu, r);
@@ -2957,25 +3100,57 @@ function park(b, r, a, f0) {
 // The most that aiming a path between two planets, or two moons, may cost more than the path with the orbits (m/s). Above it
 // the orbit is flown after all.
 const AIM = 100;
-// A trip between a planet and its own moon. Without a departure orbit it is a turned leg: it leaves when its start stands to
-// the moon as in the flight. With one it leaves at once and circles until it does. The way up to a tilted moon moves into the
-// moon's plane on the way, so the moon can be met anywhere on its orbit, and the way back does the same.
-function ownMoon(l, due, D, A) {
+// ---- between a planet and what goes round it: no launch window, the whole path is turned to where the moon is.
+// The parts that every such trip is made of. D: the ship circles before it leaves, from `due` on.
+function ownTrip(l, due, D) {
   const { X, Y, c } = l,
-    m = c.k1 || c.k2,
-    Tm = O[m].T,
-    moon = (t) => O[m].l0 + (TAU * t) / Tm,
-    f0 = l.ang(X.o, due) + X.sw,
+    m = O[c.k1 || c.k2],
+    wm = TAU / m.T,
+    moon = (t) => m.l0 + wm * t,
     a = due + X.up,
-    q = 1 / X.o.T - 1 / Tm,
-    S = Math.abs(q) * Tm < 1e-5 ? 0 : 1 / Math.abs(q),
+    f0 = l.ang(X.o, due) + X.sw,
     p = D ? park(X.b, X.o.r, a, f0) : null,
-    fix = Y.g && locked(Y.b);
-  const L = D ? due : S ? l.s0 + Math.ceil((due - l.s0) / S - 1e-9) * S : due,
-    lap = D ? TAU / (p.w - TAU / Tm) : 0,
-    G = D ? a + (mod(l.ang(X.o, l.s0) + X.sw - moon(l.G0) - f0 + moon(a), TAU) / TAU) * lap : L + X.up,
-    out = (r) => ({
-      L: due,
+    span = (w) => Math.min(0.1 * c.tau, 0.6 / Math.abs(w)),
+    N = 2000;
+  return {
+    moon,
+    wm,
+    a,
+    f0,
+    p,
+    // Straight to the target: a path a little faster or slower than the flown one, so that the target is there on arrival. To
+    // the moon: arrive(z) are the moments when the target is in place there.
+    toMoon(arrive) {
+      const g1 = D ? p.at : (t) => l.ang(X.o, t - X.up) + X.sw,
+        w = D ? p.w : X.o.w;
+      for (let z = 0; z < N; z++) {
+        const E = arrive(z),
+          g = E - c.tau + near(moon(E) - Math.PI - g1(E - c.tau), TAU) / w;
+        // best looks at most two spans further: too early for this ship
+        if (Math.abs(g - E + c.tau) > 0.3 * c.tau || g + 2 * span(w) < a - 1) continue;
+        const [G, x] = best((t) => costOf(c, moon(E) - g1(t), E - t), g, span(w));
+        if (G >= a - 1 && x <= c.max) return { L: D ? due : G - X.up, G, E, x };
+      }
+      return null;
+    },
+    // from the moon: leave(z) are the moments when the ship can set off
+    fromMoon(leave) {
+      const g2 = (t) => l.ang(Y.o, t + Y.dn) - Y.sd,
+        w = Y.o.w;
+      for (let z = 0; z < N; z++) {
+        const g = leave(z),
+          e = g + c.tau + near(moon(g) + Math.PI - g2(g + c.tau), TAU) / w;
+        if (Math.abs(e - g - c.tau) > 0.3 * c.tau) continue;
+        const [E, x] = best((t) => costOf(c, g2(t) - moon(g), t - g), e, span(w));
+        if (x <= c.max) return { L: D ? due : g - X.up, G: g, E, x };
+      }
+      return null;
+    },
+    // the laps at the target until its place stands to the turned path as in the recorded flight; t: when the path was turned
+    // to where the moon was, t0: the same moment of the recorded flight
+    home: (E, t, t0) => fit(Y.o.T, c.lb[0], c.lb[1], l.e0 + (wm * (t - t0)) / Y.o.w - Y.dn - E),
+    // the flight in the form that fly gives back, with the fuel for the change of plane
+    out: (r) => ({
       n: 0,
       Tp: D ? p.T : 0,
       nb: 0,
@@ -2983,39 +3158,79 @@ function ownMoon(l, due, D, A) {
       ...(D ? { at: p.at } : {}),
       ...r,
       x: (r.x || 0) + (tilt(l) ? wayTilt(l, moon(c.k2 ? r.E : r.G) - tilt(l).lan) : 0),
-    });
-  if (A || fix) {
+    }),
+  };
+}
+// A trip between a planet and its own moon. Without a departure orbit it is a turned leg: it leaves when its start stands to
+// the moon as in the flight. With one it leaves at once and circles until it does. The way up to a tilted moon moves into the
+// moon's plane on the way, so the moon can be met anywhere on its orbit, and the way back does the same.
+function ownMoon(l, due, D, A) {
+  const { X, Y, c } = l,
+    { moon, wm, a, f0, p, toMoon, fromMoon, home, out } = ownTrip(l, due, D),
+    q = Math.abs(X.o.w - wm),
+    S = q / wm < 1e-5 ? 0 : TAU / q;
+  // its start hardly ever comes back under the way to the moon: it circles instead
+  if (!D && S > LONG) return tag(ownMoon(l, due, true, A), "dep");
+  const lap = D ? TAU / (p.w - wm) : 0,
+    L = D ? due : S ? l.s0 + Math.ceil((due - l.s0) / S - 1e-9) * S : due,
+    G = D ? a + (part(l.ang(X.o, l.s0) + X.sw - moon(l.G0) - f0 + moon(a)) / TAU) * lap : L + X.up;
+  if (A || faces(l, Y)) {
     const E = G + c.tau,
       T = per(O[Y.b].mu, Y.o.r),
-      b = !fix
-        ? fit(Y.o.T, c.lb[0], c.lb[1], l.e0 + (Y.o.T * (G - l.G0)) / Tm - Y.dn - E)
-        : A
-          ? { w: T, n: 1, Tp: T }
-          : { w: 0, n: 0, Tp: 0 };
+      b = !faces(l, Y) ? home(E, G, l.G0) : A ? { w: T, n: 1, Tp: T } : { w: 0, n: 0, Tp: 0 };
     return out({ L, G, E, dock: E + b.w + Y.dn, nb: b.n, Tb: b.Tp });
   }
-  // straight to the target: a path a little faster or slower than the flown one, so that the target is there on arrival
+  let r;
   if (c.k2) {
-    const S2 = Y.o.T / (1 - Y.o.T / Tm),
-      g1 = D ? p.at : (t) => l.ang(X.o, t - X.up) + X.sw,
-      w = D ? p.w : TAU / X.o.T;
-    for (let k = Math.ceil((a + 0.7 * c.tau - l.E0) / S2), z = 0; z < 2000; z++, k++) {
-      const E = l.E0 + k * S2,
-        g = E - c.tau + near(moon(E) - Math.PI - g1(E - c.tau), TAU) / w;
-      if (Math.abs(g - E + c.tau) > 0.3 * c.tau) continue;
-      const [G, x] = best((t) => costOf(c, moon(E) - g1(t), E - t), g, Math.min(0.1 * c.tau, 0.6 / w));
-      if (G >= a - 1 && x <= c.max) return out({ L: D ? due : G - X.up, G, E, dock: E + Y.dn, x, aim: true });
+    const S2 = TAU / Math.abs(Y.o.w - wm),
+      k = Math.ceil((a + 0.7 * c.tau - l.E0) / S2);
+    r = toMoon((z) => l.E0 + (k + z) * S2);
+  } else r = fromMoon((z) => G + z * (D ? lap : S || 600));
+  return r && out({ ...r, dock: r.E + Y.dn, aim: true });
+}
+// A trip between a planet and a moon of its moon, or further down (deep): the path is turned to the outer moon as above, and it
+// leaves, or arrives, when the inner one is in place there. At that end the ship circles until its station comes round, or it
+// lands. Without D and A it is the recorded flight itself (build).
+function moonsMoon(l, due, D, A) {
+  const { X, Y, c } = l,
+    rec = l.x == null,
+    { moon, wm, a, toMoon, fromMoon, home, out } = ownTrip(l, due, D && !!c.m2),
+    C = c.m1 ? c.C1 : c.C2,
+    { p, T } = outer(C),
+    // the moments from t on when the inner moons are in place
+    inPlace = (t) => {
+      const k = Math.floor((t - p) / T);
+      return (z) => settle(C, p + (k + z) * T);
+    };
+  if (c.m2) {
+    const r = toMoon(inPlace(a + 0.7 * c.tau));
+    if (!r) return null;
+    if (rec || !A || faces(l, Y)) {
+      const o = { ...r, dock: r.E + Y.dn, aim: true };
+      return out(rec || faces(l, Y) ? o : { ...o, bend: corner(l, o) });
     }
-  } else {
-    const g2 = (t) => l.ang(Y.o, t + Y.dn) - Y.sd,
-      w = TAU / Y.o.T;
-    for (let z = 0; z < 2000; z++) {
-      const g = G + z * (D ? lap : S || 600),
-        e = g + c.tau + near(moon(g) + Math.PI - g2(g + c.tau), TAU) / w;
-      if (Math.abs(e - g - c.tau) > 0.3 * c.tau) continue;
-      const [E, x] = best((t) => costOf(c, g2(t) - moon(g), t - g), e, Math.min(0.1 * c.tau, 0.6 / w));
-      if (x <= c.max) return out({ L: D ? due : g - X.up, G: g, E, dock: E + Y.dn, x, aim: true });
+    const b = home(r.E, r.E, l.E0);
+    return out({ ...r, dock: r.E + b.w + Y.dn, nb: b.n, Tb: b.Tp, aim: true });
+  }
+  const leave = inPlace(a);
+  for (let z = 0; z < 400; z++) {
+    const G = leave(z),
+      s = rec || faces(l, X) ? { w: 0, n: 0, Tp: 0 } : fit(X.o.T, c.la[0], c.la[1], G - X.up - l.s0 - (wm * (G - l.G0)) / X.o.w),
+      L = G - X.up - s.w,
+      E = G + c.tau;
+    if (L < due - 1) continue;
+    if (rec) {
+      // the first ship to come here puts the station where it needs it; else it waits for it
+      if (Y.o.th == null) Y.o.th = moon(G) + Math.PI + Y.sd - Y.o.w * (E + Y.dn);
+      return { L, G, E, dock: E + until(l.ang(Y.o, E + Y.dn) - Y.sd - moon(G) - Math.PI, Y.o.w) + Y.dn };
     }
+    const o = { L, G, n: s.n, Tp: s.Tp };
+    if (A) {
+      const b = home(E, G, l.G0);
+      return out({ ...o, E, dock: E + b.w + Y.dn, nb: b.n, Tb: b.Tp });
+    }
+    const r = fromMoon((i) => (i ? NaN : G));
+    if (r) return out({ ...r, ...o, dock: r.E + Y.dn, aim: true });
   }
   return null;
 }
@@ -3027,14 +3242,14 @@ function round(l, due) {
     a = due + X.up;
   if (X.g) {
     const p = park(X.b, X.o.r, a, f0),
-      d = p.w - TAU / Y.o.T,
+      d = p.w - Y.o.w,
       w = mod((l.ang(Y.o, a + c.tau) - Math.PI - f0) * Math.sign(d), TAU) / Math.abs(d);
     if (!(w < 100 * KD)) return null;
     return { L: due, G: a + w, dock: a + w + c.tau, n: 0, Tp: p.T, nb: 0, x: 0, at: p.at, ok: true };
   }
   const E = a + c.tau,
     p = park(Y.b, Y.o.r, E, f0 + Math.PI),
-    e = E + mod(l.ang(Y.o, E + Y.dn) - Y.sd - f0 - Math.PI, TAU) / (p.w - TAU / Y.o.T);
+    e = E + mod(l.ang(Y.o, E + Y.dn) - Y.sd - f0 - Math.PI, TAU) / (p.w - Y.o.w);
   return { L: due, G: a, E, dock: e + Y.dn, n: 0, Tp: 0, nb: 1, Tb: p.T, x: 0, at2: p.at, ok: true };
 }
 // A trip between two planets, or two moons, without an orbit at one end or both: the new path of each window leaves, or
@@ -3045,20 +3260,20 @@ function aimed(l, due, D, A, lim) {
     d2 = !A && x.TB,
     // the ship leaves and arrives on another side of the planet in every window: that side turns with the planet round `anc`, so
     // a place on the ground, or a station, is right when it stands to that side as in the recorded flight
-    day = (T, b) => 1 / (1 / T - 1 / O[b].T),
-    S1 = d1 && day(x.TA, X.b),
-    S2 = d2 && day(x.TB, Y.b),
+    day = (s) => TAU / (s.o.w - TAU / O[s.b].T),
+    S1 = d1 && day(X),
+    S2 = d2 && day(Y),
     list = (t, T, n) => Array.from({ length: 2 * n + 1 }, (_, i) => t + (i - n) * T);
   for (let j = Math.max(0, Math.floor((due - c.W0) / c.P)), z = 0; z < 400; z++, j++) {
     const W = c.W0 + j * c.P,
       F = W + c.tau,
       Gs = d1
-        ? list(W + near(l.G0 + (S1 * (x.s0 + x.up - l.G0)) / x.TA - W, S1), Math.abs(S1), 1)
+        ? list(W + near(l.G0 + (S1 * X.o.w * (x.s0 + x.up - l.G0)) / TAU - W, Math.abs(S1)), Math.abs(S1), 1)
         : c.M1
-          ? list(W + near(c.p1 - W, c.M1), c.M1, 3)
+          ? list(W + near(outer(c.C1).p - W, c.M1), c.M1, 3).map((t) => settle(c.C1, t))
           : null,
       Es = (
-        d2 ? list(F + near(l.E0 + (S2 * (x.e0 - x.dn - l.E0)) / x.TB - F, S2), Math.abs(S2), 2) : c.M2 ? list(F + near(c.p2 - F, c.M2), c.M2, 12) : []
+        d2 ? list(F + near(l.E0 + (S2 * Y.o.w * (x.e0 - x.dn - l.E0)) / TAU - F, Math.abs(S2)), Math.abs(S2), 2) : c.M2 ? list(F + near(outer(c.C2).p - F, c.M2), c.M2, 12).map((t) => settle(c.C2, t)) : []
       ).filter((e) => Math.abs(e - F) < 0.35 * c.tau);
     let b = null;
     const add = (g, e, q) => {
@@ -3091,19 +3306,25 @@ function aimed(l, due, D, A, lim) {
 function byPlanet(l, due) {
   if (!l.v) {
     const { X, Y, c, i, ang } = l,
-      p = O[c.k2],
-      r = p.R + p.lo * 1e3,
-      V = { b: c.k2, h: p.lo, stay: 0, up: 0, dn: 0, sw: 0, sd: 0, o: { b: c.k2, h: p.lo, r, T: per(p.mu, r), th: 0, no: 0 } };
+      V = lowOrbit(c.k2);
     l.v = [
       { i, ang, X, Y: V, kind: "cross", c: cross(X.b, X.o.h, V.b, V.h), x: { ...l.x, TB: 0, e0: 0, dn: 0 }, s0: l.s0, G0: l.G0 },
       { i, ang, X: V, Y, kind: "cross", c: cross(V.b, V.h, Y.b, Y.o.h) },
     ];
+    // the same moons in place as on the whole trip
+    l.v[0].c.C1 = c.C1;
+    l.v[1].c.C2 = c.C2.slice(0, l.v[1].c.C2.length);
   }
   const [u, v] = l.v,
     D = on(l, "dep"),
     A = on(l, "arr"),
     r = (!D && aimed(u, due, D, true, AIM)) || crossGen(u.c, due, 0, u.x);
   if (!r) return null;
+  if (deep(v)) {
+    Object.assign(v, { s0: 0, G0: 0, e0: l.e0, E0: l.E0, x: {} });
+    const o = moonsMoon(v, r.dock, true, A);
+    return o && [{ ...r, l: u, due }, { ...level(v, o), l: v, due: r.dock }];
+  }
   const c = v.c,
     Y = v.Y,
     m = O[c.k2],
@@ -3111,9 +3332,9 @@ function byPlanet(l, due) {
     p = park(v.X.b, v.X.o.r, a, 0),
     G = a + mod(m.l0 + (TAU * (a + c.tau)) / m.T - Math.PI, TAU) / (p.w - TAU / m.T),
     E = G + c.tau,
-    b = A && !(Y.g && locked(Y.b)) ? fit(Y.o.T, c.lb[0], c.lb[1], l.e0 - Y.dn - E) : { w: 0, n: 0, Tp: 0 };
+    b = A && !faces(v, Y) ? fit(Y.o.T, c.lb[0], c.lb[1], l.e0 - Y.dn - E) : { w: 0, n: 0, Tp: 0 };
   const o = { L: a, G, E, dock: E + b.w + Y.dn, n: 0, Tp: p.T, nb: b.n, Tb: b.Tp, x: 0, at: p.at, ok: true, l: v, due: a };
-  if (Y.g && !A && !locked(Y.b)) o.bend = corner(l, o);
+  if (Y.g && !A && !faces(v, Y)) o.bend = corner(l, o);
   return [{ ...r, l: u, due }, { ...level({ ...v, e0: l.e0, E0: l.E0 }, o), l: v }];
 }
 // To a station round a planet by a slingshot past one of its moons (l.past): the moon has to be in place on arrival, so this
@@ -3124,14 +3345,14 @@ function bySling(l, due) {
     p = O[m.par];
   if (!l.v) {
     const { X, Y, i, ang } = l,
-      V = { b: m.n, h: m.lo, stay: 0, up: 0, dn: 0, sw: 0, sd: 0, o: { b: m.n, h: m.lo, r: m.R + m.lo * 1e3, T: 1, th: 0, no: 0 } },
+      V = lowOrbit(m.n),
       c = cross(X.b, X.o.h, V.b, V.h),
       at = (c.r1 + c.r2) / 2,
       vi = Math.abs(Math.sqrt(c.mu * (2 / c.r2 - 1 / at)) - Math.sqrt(c.mu / c.r2)),
       e = 1 + (m.a * vi * vi) / p.mu,
       nu = Math.acos(-1 / e);
     // the planet catches up with the ship, so the ship comes in from the planet's front: this fixes where the moon has to be
-    c.p2 = mod((Math.PI / 2 + nu - m.l0 + p.l0) / (TAU / m.T - TAU / p.T), c.M2);
+    outer(c.C2).p = mod((Math.PI / 2 + nu - m.l0 + p.l0) / (TAU / m.T - TAU / p.T), c.M2);
     // the way in from four times the moon's distance
     const a = m.a / (e - 1),
       F = Math.acosh((4 * m.a + a) / (a * e));
@@ -3161,7 +3382,7 @@ function byTour(l, due) {
     q = W.q,
     n = q.length - 1;
   if (!l.v) {
-    const V = q.slice(1, -1).map((b) => ({ b, h: O[b].lo, stay: 0, up: 0, dn: 0, sw: 0, sd: 0, o: { b, h: O[b].lo, r: O[b].R + O[b].lo * 1e3, T: 1, th: 0, no: 0 } })),
+    const V = q.slice(1, -1).map(lowOrbit),
       S = [X, ...V, Y];
     l.v = q.slice(1).map((b, k) => ({ i, ang, X: S[k], Y: S[k + 1], kind: "cross", c: cross(S[k].b, S[k].h, S[k + 1].b, S[k + 1].h), from: k ? q[k] : null, tour: W }));
   }
@@ -3173,12 +3394,12 @@ function byTour(l, due) {
     const m = l.v.map((v, k) => arcOf(v.c, t[k], t[k + 1])),
       o = l.v.map((v, k) => ({ L: k ? t[k] : L, G: t[k], E: t[k + 1], dock: t[k + 1], n: k ? 0 : a.n, Tp: k ? 0 : a.Tp, nb: 0, x: 0, ok: true, l: v, due, path: m[k].at }));
     W.fly.forEach((f, k) => {
-      o[k].near = passBy(q[k + 1], f, m[k].in, m[k + 1].out);
+      o[k].near = passBy(q[k + 1], f, m[k].in, m[k + 1].out, W.by);
       o[k + 1].after = o[k].near;
     });
     const z = o[n - 1];
     if (W.way) {
-      const p = O.Jool;
+      const p = O[q[n]];
       z.way = { ...W.way, w: w.w, mu: p.mu, at: z.E, T: hyp(W.way, p.mu, 1.6 * O[W.M[0]].a) };
       z.E = t[2];
     }
@@ -3221,12 +3442,13 @@ function arcOf(c, G, E) {
     in: [Math.hypot(q[0] + v2 * Math.sin(B), q[1] - v2 * Math.cos(B)), Math.atan2(q[1] - v2 * Math.cos(B), q[0] + v2 * Math.sin(B)) + A],
   };
 }
-// the pass by a planet. f: the recorded speeds in and out, and by how much the planet turned the ship
-function passBy(b, f, i, o) {
+// the pass by a planet. f: the recorded speeds in and out, and by how much the planet turned the ship. by: its moons that the
+// flight passes too, which have to be in the picture
+function passBy(b, f, i, o, by = []) {
   const a = O[b].mu / ((f[0] + f[1]) / 2) ** 2,
     e = 1 / Math.sin(Math.abs(f[2]) / 2),
     s = Math.sign(f[2]),
-    far = Math.max(8 * a * (e - 1), ...NAMES.filter((n) => O[n].par == b && O[n].a < O[b].soi / 2 && b == "Duna").map((n) => 2.4 * O[n].a)),
+    far = Math.max(8 * a * (e - 1), ...by.filter((n) => O[n].par == b).map((n) => 2.4 * O[n].a)),
     w = { e, a, s, mu: O[b].mu, far };
   return { ...w, w: i[1] + near(o[1] - i[1], TAU) / 2 - (s * Math.PI) / 2, T: hyp(w, w.mu, far) };
 }
@@ -3257,34 +3479,47 @@ function comesIn({ e, a, t }, s, g, M) {
 // the moon or planet the way in is timed by, as in the recorded flight. Bodies that always show one side need no wait.
 function level(l, r) {
   const Y = l.Y;
-  if (l.kind != "cross" || !Y.g || locked(Y.b) || r.bend || !(r.dock - Y.dn - r.E > 1)) return r;
+  if (l.kind != "cross" || !Y.g || faces(l, Y) || r.bend || !(r.dock - Y.dn - r.E > 1)) return r;
   const m = O[l.c.anc == Y.b ? l.c.k1 : Y.b],
     p0 = park(Y.b, Y.o.r, 0, 0),
     f = l.ang(Y.o, l.e0) - Y.sd - p0.w * (l.e0 - Y.dn - l.E0) + (TAU * (r.E - l.E0)) / m.T,
     p = park(Y.b, Y.o.r, r.E, f),
-    w = mod(l.ang(Y.o, r.E + Y.dn) - Y.sd - f, TAU) / (p.w - TAU / Y.o.T);
+    w = mod(l.ang(Y.o, r.E + Y.dn) - Y.sd - f, TAU) / (p.w - Y.o.w);
   return { ...r, dock: r.E + w + Y.dn, nb: 1, Tb: p.T, at2: p.at };
 }
-// Two planets whose launch window comes less than once in 20 years, or in 30 for Eeloo (only Jool and Eeloo: 34 years): a ship
-// that would wait longer takes the cheapest path of those years.
+// Two planets whose launch window comes less than once in 20 years, or in 30 where one of them is far out (stock: only Jool and
+// Eeloo, 34 years): a ship that would wait longer takes the cheapest path of those years.
 function rare(l, due) {
   const { c, x } = l,
-    max = (c.k1 == "Eeloo" || c.k2 == "Eeloo" ? 30 : 20) * KY;
+    max = ([c.k1, c.k2].some((k) => k && O[k].T > FAR_OUT * KY) ? 30 : 20) * KY;
   if (c.m1 || c.m2 || !(c.P > max)) return null;
   const w = crossGen(c, due, 0, x);
   if (w && w.G - due <= max) return null;
+  // a try every half year or so, counted from the window, so that ships that wait together leave together
+  const step = c.P / 80,
+    k0 = Math.ceil((due + 10 * KD - c.W0) / step);
   let b = null;
-  // every half year or so counted from the window, so that ships that wait together leave together
-  const step = c.P / 80;
-  for (let g = c.W0 + Math.ceil((due + 10 * KD - c.W0) / step) * step; g <= due + max; g += step)
-    for (let f = 0.35; f <= 2; f += 0.03) {
-      const q = trip(c, g, g + f * c.tau);
-      if (!b || q < b.q) b = { q, g, e: g + f * c.tau };
-    }
+  for (let k = k0; c.W0 + k * step <= due + max; k++) {
+    const q = tryAt(c, k, c.W0 + k * step);
+    if (!b || q.q < b.q) b = q;
+  }
   const N = { w: 0, n: 0, Tp: 0 },
     a = x.TA ? fit(x.TA, c.la[0], c.la[1], b.g - x.up - x.s0) : N,
     e = x.TB ? fit(x.TB, c.lb[0], c.lb[1], x.e0 - x.dn - b.e) : N;
   return { L: b.g - x.up - a.w, G: b.g, E: b.e, dock: b.e + e.w + x.dn, n: a.n, Tp: a.Tp, nb: e.n, Tb: e.Tp, x: b.q, ok: true, rare: true };
+}
+// the cheapest path that leaves at g, the k-th try: the same for every ship, so it is worked out once
+function tryAt(c, k, g) {
+  if (!c.tries) c.tries = new Map();
+  let b = c.tries.get(k);
+  if (!b) {
+    for (let f = 0.35; f <= 2; f += 0.03) {
+      const q = trip(c, g, g + f * c.tau);
+      if (!b || q < b.q) b = { q, g, e: g + f * c.tau };
+    }
+    c.tries.set(k, b);
+  }
+  return b;
 }
 // one leg flown from `due` on
 function fly(l, due) {
@@ -3293,8 +3528,8 @@ function fly(l, due) {
     A = on(l, "arr");
   if (l.kind == "hop") r = { L: due, G: due, E: due + l.dur, dock: due + l.dur, n: 0, nb: 0, x: 0 };
   else if (l.kind == "same") {
-    const q = Math.abs(1 / l.X.o.T - 1 / l.Y.o.T),
-      S = q * l.X.o.T < 1e-7 ? 0 : 1 / q,
+    const q = Math.abs(l.X.o.w - l.Y.o.w),
+      S = q / Math.abs(l.X.o.w) < 1e-7 ? 0 : TAU / q,
       L = l.s0 + Math.ceil((due - l.s0) / (S || 1) - 1e-9) * S,
       pass = () => ({ L: (S ? L : due) - l.s0, dock: (S ? L : due) - l.s0 + l.off, n: 0, Tp: 0, x: 0, ok: true });
     if (turns(l)) {
@@ -3312,9 +3547,8 @@ function fly(l, due) {
     r = { nb: 0, ...r, L: r.L + l.s0, dock: r.dock + l.s0 };
     r.G = r.L + l.X.up + r.n * r.Tp;
     r.E = r.nb ? r.G + l.c.tau : r.dock - l.Y.dn;
-  } else if (!l.c.turn && (turns(l) || tilts(l))) {
-    r = ownMoon(l, due, D, A);
-    if (!r) r = { ...ownMoon(l, due, D, true), need: "arr" };
+  } else if (own(l)) {
+    r = (deep(l) ? moonsMoon : ownMoon)(l, due, D, A) || tag((deep(l) ? moonsMoon : ownMoon)(l, due, D, true), "arr");
   } else if (l.via) return byPlanet(l, due);
   else if (l.past) return bySling(l, due);
   else if (l.tour) return byTour(l, due);
@@ -3341,7 +3575,7 @@ function fly(l, due) {
 }
 // how far the recorded way in is turned for a landing (degrees), measured from the side the ship comes from, which turns with
 // the planet
-const corner = (l, r) => 360 * near((r.dock - l.e0) / l.Y.o.T - (r.E - l.E0) / O[l.Y.b].T, 1);
+const corner = (l, r) => 360 * near(((r.dock - l.e0) * l.Y.o.w) / TAU - (r.E - l.E0) / O[l.Y.b].T, 1);
 const tag = (r, need) => r && (need ? { ...r, need } : r);
 function runNew(R, due, minG = -1) {
   const go = (d) => {
@@ -3427,16 +3661,11 @@ function runsNew(R0, N = 12) {
   R0.over = o.some((r, i) => i && r.L < o[i - 1].end - 1);
   return o;
 }
-// a long trip that today's game does not aim: its target is somewhere else when the ship gets there
-function lost(l, F, sh) {
-  const c = l.c;
-  if (l.kind != "cross") return false;
-  if (l !== F && (c.m1 || c.m2)) return true;
-  if (c.turn) return l !== F && !(F.c.turn && [c.k1, c.k2].sort().join() == [F.c.k1, F.c.k2].sort().join());
-  const m = c.k1 || c.k2;
-  return Math.abs(near(sh, O[m].T)) > O[m].soi / ((TAU * O[m].a) / O[m].T);
-}
-// ---- what the game does today: checked against real flights in lanes.js
+
+// ---- Today's game: how the route scheduler on `main` times a route. This file is all of it: the launches (runsOld), the words
+// about them (GAME, today) and the routes that are not worked out (notToday). A PR that changes the timing in the game changes
+// this file, and what check/flown-lanes.js read from the flights. The ideal rules are in route.js, which reads nothing from here.
+// ---- the launches, checked against real flights by check/flown-lanes.js
 // from a station: whole laps of A, then laps of the trip (B in place), then a shorter or longer stay and laps on the way to C
 function oldLadder({ TA, TB, tolB, lap, due, b0 = 0, nx }) {
   const k0 = Math.ceil(due / TA - 1e-9);
@@ -3772,121 +4001,88 @@ function runsOld(R, N = 12) {
   }
   return o;
 }
-
-// ---- how each trip of a route is timed: the situation it is, today's rule and the ideal one, in the words and under the
-// names of docs/dev/route-and-loop-rules.md. Change both together.
-const HOW = {
+// a long trip that today's game does not aim: its target is somewhere else when the ship gets there
+function lost(l, F, sh) {
+  const c = l.c;
+  if (l.kind != "cross") return false;
+  if (l !== F && (c.m1 || c.m2)) return true;
+  if (c.turn) return l !== F && !(F.c.turn && [c.k1, c.k2].sort().join() == [F.c.k1, F.c.k2].sort().join());
+  const m = c.k1 || c.k2;
+  return Math.abs(near(sh, O[m].T)) > O[m].soi / ((TAU * O[m].a) / O[m].T);
+}
+// ---- the same in words, under the names of docs/dev/route-and-loop-rules.md. old: what today's game does; left out where that is
+// not worked out. st: how much of the ideal rule is built.
+const GAME = {
   "ground-to-station": {
     old: "Launches when the station passes over the launch site. The whole flight is turned, as recorded with its waiting laps.",
-    plan: "Launches when the station passes over the launch site. Launch, climb and coast to the station as recorded, without the waiting laps.",
     st: "Built. Leaving out the waiting laps is not built.",
   },
   "station-to-station": {
     old: "Leaves the real station and circles until the next one is in place, with up to 2% extra fuel.",
-    plan: "Leaves the real station and circles until the next one is in place, with up to 2% extra fuel.",
     st: "Built for the first two trips of a route round one body.",
   },
   "next-station": {
     old: "Waits docked, then circles until the next station is in place, with up to 2% extra fuel.",
-    plan: "Waits docked, then circles until the next station is in place, with up to 2% extra fuel.",
     st: "Built for the first two trips of a route round one body.",
   },
   "orbit-to-landing": {
     old: "Waits until the station and the ground below are both back near their recorded places. Read from the code, not flown.",
-    plan: "Leaves when the ship and the landing place are the right distance apart. The path is turned with the ground.",
     st: "Not built.",
   },
   "planet-to-own-moon": {
     old: "Waits until the moon is back at its recorded place.",
-    plan: "Turns the whole path to where the moon is now.",
     st: "Not built.",
   },
   "planet-to-tilted-moon": {
     old: "Waits until the moon is back at its recorded place.",
-    plan: "Launches at once. Changes its plane on the way to the moon, and circles there until the station or the base is in place.",
     st: "Not built.",
   },
   "moon-to-moon": {
     old: "Waits until both moons are back at their recorded places.",
-    plan: "A new path each time both moons are in position, as between planets. Circles until the stations are in place.",
     st: "Not built.",
   },
   "planet-to-planet": {
     old: "A new path for every launch window, rounded to whole days of the launch site. Waits far out from the target until the place there fits.",
-    plan: "A new path for every launch window. Circles at the target until the place there fits, with up to 2% extra fuel.",
     st: "Not built.",
   },
   "station-to-planet": {
     old: "A new path for every launch window. Waits far out from the target until the place there fits.",
-    plan: "Leaves the real station: circles beside it until the window opens, with up to 2% extra fuel.",
     st: "Not built.",
   },
   "moon-to-planet": {
     old: "A new path for every launch window. The place of the moon it leaves is not timed.",
-    plan: "A new path for every launch window, the cheapest one with the moon in place. Circles until the stations are in place.",
     st: "Not built.",
   },
   "planet-to-far-moon": {
     old: "A new path for every launch window, aimed at the planet. Waits far out until the moon is back at its recorded place. A station round that moon is not timed.",
-    plan: "A new path for every launch window, the cheapest one with the moon in place. Circles until the stations are in place.",
     st: "Not built.",
   },
   "ground-to-ground": {
     old: "Leaves at once, as recorded.",
-    plan: "Leaves at once, as recorded.",
     st: "Built.",
   },
-};
-// The four cases that had no rule until the coverage check of 12-23.
-Object.assign(HOW, {
   "moon-to-far-moon": {
     old: "A new path for every launch window, aimed at the planet. The moon it leaves is not timed. Waits far out until the other moon is back at its recorded place.",
-    plan: "Leaves when the first moon is back in place, on a new path aimed so that the second moon is in place on arrival. Circles until the stations are in place.",
     st: "Not built.",
   },
   "to-sun-orbit": {
-    old: "Not worked out.",
-    plan: "The station is timed like a planet: a new path for every launch window.",
     st: "Not built.",
   },
   "own-ship": {
-    old: "Not worked out.",
-    plan: "The two ships of the mission stay together as recorded. Laps are added or left out for both at once.",
     st: "Not built.",
   },
   "past-a-far-moon": {
-    old: "Not worked out.",
-    plan: "Launches when the planet and the moon it passes are both in place. The path near the moon keeps its shape, then the ship circles until the station is in place.",
     st: "Not built. The picture shows the path past the moon in a simple form.",
   },
   "fits-no-rule": {
     old: "Not aimed: flown as recorded, again and again, with the planets where they happen to be. The ship jumps from one path to the next.",
-    plan: "Keeps every pass as recorded and aims new arcs between them. Flies every launch with corners of at most 10 degrees and speeds within 1,000 m/s, or the best one of 20 years.",
     st: "Not built.",
   },
   "moons-of-jool": {
     old: "Waits far out from Jool, at most 9.8 days, until the three moons are in place, then flies the recorded path.",
-    plan: "Arrives when the three moons are in place, which is every 9.8 days, so the pass is flown as recorded. Takes the windows that arrive from nearly the same side.",
     st: "Built, except the choice of the windows and the arrival without a wait. That choice is a proposal.",
   },
-});
-const TILTED = {
-  back: "Leaves when the station and the moon stand as in the flight. The whole path is turned to where the moon is now, with a change of plane on the way.",
 };
-function situation(l, i) {
-  const { X, Y, c } = l;
-  if (l.kind == "hop") return "ground-to-ground";
-  if (X.own || Y.own) return "own-ship";
-  if (l.past) return "past-a-far-moon";
-  if (l.tour) return l.tour.M ? "moons-of-jool" : "fits-no-rule";
-  if (c && c.k2 == DOT) return "to-sun-orbit";
-  if (l.kind == "same")
-    return X.g ? "ground-to-station" : Y.g ? "orbit-to-landing" : i ? "next-station" : "station-to-station";
-  if (c.anc == "Sun")
-    return c.m1 && c.m2 ? "moon-to-far-moon" : c.m1 ? "moon-to-planet" : c.m2 ? "planet-to-far-moon" : X.g ? "planet-to-planet" : "station-to-planet";
-  if (c.turn) return "moon-to-moon";
-  return EVEN[c.k1 || c.k2] ? "planet-to-own-moon" : "planet-to-tilted-moon";
-}
 // Today's game times only a part of a route: the trip to the first other body, else the first station, or the first two trips
 // between stations. The rest is flown as recorded. This says for one trip what runsOld does.
 function today(R, l, i, text) {
@@ -3916,6 +4112,78 @@ function today(R, l, i, text) {
     return X.g ? (oldTurned(R) ? text : windows) : "Leaves after whole laps of the first station, and adds laps until this station is in place.";
   return i == ti && both(l) && !X.g ? "Waits docked, then adds laps until the next station is in place." : none;
 }
+// what the table of the page says about trip i: today's rule, and how much of the ideal one is built
+function game(R, l, i, id) {
+  const { old = "Not worked out.", st } = GAME[id];
+  return {
+    old: !GAME[id].old || l.tour ? old : today(R, l, i, old),
+    st:
+      id == "ground-to-station" && !oldTurned(R)
+        ? "Built only for a route with one station that stays round this body. Leaving out the waiting laps is not built."
+        : st,
+  };
+}
+// routes that this view does not work out
+const notToday = (R) => R.P.some((p) => p.own || p.past || p.tour || p.b == DOT);
+
+// ---- how each trip of a route is timed: the situation it is and the ideal rule, in the words and under the names of
+// docs/dev/route-and-loop-rules.md. Change both together. Today's rule: today.js.
+const HOW = {
+  "ground-to-station":
+    "Launches when the station passes over the launch site. Launch, climb and coast to the station as recorded, without the waiting laps.",
+  "station-to-station":
+    "Leaves the real station and circles until the next one is in place, with up to 2% extra fuel.",
+  "next-station":
+    "Waits docked, then circles until the next station is in place, with up to 2% extra fuel.",
+  "orbit-to-landing":
+    "Leaves when the ship and the landing place are the right distance apart. The path is turned with the ground.",
+  "planet-to-own-moon":
+    "Turns the whole path to where the moon is now.",
+  "planet-to-tilted-moon":
+    "Launches at once. Changes its plane on the way to the moon, and circles there until the station or the base is in place.",
+  "moon-to-moon":
+    "A new path each time both moons are in position, as between planets. Circles until the stations are in place.",
+  "planet-to-planet":
+    "A new path for every launch window. Circles at the target until the place there fits, with up to 2% extra fuel.",
+  "station-to-planet":
+    "Leaves the real station: circles beside it until the window opens, with up to 2% extra fuel.",
+  "moon-to-planet":
+    "A new path for every launch window, the cheapest one with the moon in place. Circles until the stations are in place.",
+  "planet-to-far-moon":
+    "A new path for every launch window, the cheapest one with the moon in place. Circles until the stations are in place.",
+  "ground-to-ground":
+    "Leaves at once, as recorded.",
+  // the cases that had no rule until the coverage check of 12-23
+  "moon-to-far-moon":
+    "Leaves when the first moon is back in place, on a new path aimed so that the second moon is in place on arrival. Circles until the stations are in place.",
+  "to-sun-orbit":
+    "The station is timed like a planet: a new path for every launch window.",
+  "own-ship":
+    "The two ships of the mission stay together as recorded. Laps are added or left out for both at once.",
+  "past-a-far-moon":
+    "Launches when the planet and the moon it passes are both in place. The path near the moon keeps its shape, then the ship circles until the station is in place.",
+  "fits-no-rule":
+    "Keeps every pass as recorded and aims new arcs between them. Flies every launch with corners of at most 10 degrees and speeds within 1,000 m/s, or the best one of 20 years.",
+  "moons-of-jool":
+    "Arrives when the three moons are in place, which is every 9.8 days, so the pass is flown as recorded. Takes the windows that arrive from nearly the same side.",
+};
+const TILTED = {
+  back: "Leaves when the station and the moon stand as in the flight. The whole path is turned to where the moon is now, with a change of plane on the way.",
+};
+function situation(l, i) {
+  const { X, Y, c } = l;
+  if (l.kind == "hop") return "ground-to-ground";
+  if (X.own || Y.own) return "own-ship";
+  if (l.past) return "past-a-far-moon";
+  if (l.tour) return l.tour.M ? "moons-of-jool" : "fits-no-rule";
+  if (c && c.k2 == DOT) return "to-sun-orbit";
+  if (l.kind == "same")
+    return X.g ? "ground-to-station" : Y.g ? "orbit-to-landing" : i ? "next-station" : "station-to-station";
+  if (!O[c.anc].par)
+    return c.m1 && c.m2 ? "moon-to-far-moon" : c.m1 ? "moon-to-planet" : c.m2 ? "planet-to-far-moon" : X.g ? "planet-to-planet" : "station-to-planet";
+  if (c.turn) return "moon-to-moon";
+  return tilt(l) ? "planet-to-tilted-moon" : "planet-to-own-moon";
+}
 // what a loiter orbit switch of a stop changes on the trip there or the trip on
 const SWITCHED = {
   dep: [" Flown without a loiter orbit before leaving: leaves straight from its start when that is in the right place.", " Flown with a loiter orbit before leaving: sets off at once and circles until it can leave."],
@@ -3930,42 +4198,15 @@ function methods(R) {
     return {
       l,
       id,
-      ...HOW[id],
-      ...(tilt(l) && l.c.k1 ? { plan: TILTED.back } : {}),
-      old: HOW[id].old == "Not worked out." || l.tour ? HOW[id].old : today(R, l, i, HOW[id].old),
-      ...(id == "ground-to-station" && !oldTurned(R)
-        ? { st: "Built only for a route with one station that stays round this body. Leaving out the waiting laps is not built." }
-        : {}),
+      plan: (tilt(l) && l.c.k1 ? TILTED.back : HOW[id]) + switched(l),
+      ...game(R, l, i, id),
     };
-  }).map((m) => ({ ...m, plan: m.plan + switched(m.l) }));
+  });
 }
 
-// ---- whole routes: the page part
-const E = (i) => document.getElementById(i),
-  MO = [
-    ["plan", "Ideal"],
-    ["old", "Today's game"],
-  ];
-let ST = [],
-  BK = false,
-  mo = "plan",
-  R,
-  RU = {},
-  T = 0,
-  END = 1,
-  T0 = 0,
-  go = false,
-  lt = 0,
-  vw = "auto",
-  DR = null;
-const sc = (i) => (i < 5 ? `var(--s${i + 1})` : "var(--soft)"),
-  K = () => RU[mo] || [],
-  nl = (s) =>
-    s.g
-      ? `${s.b == "Kerbin" && Math.abs(s.lat + 0.1) < 0.3 && Math.abs(s.lon + 74.6) < 0.6 ? "Kerbin, Space Center" : The(s.b) + ", ground"}`
-      : `${The(s.b)}, ${km(s.h)}`;
-const nm = (p) => (p.own ? "the mother ship" : p.o.no ? "stop " + p.o.no : "a low orbit round " + the(p.b)),
-  KSC = { b: "Kerbin", g: 1, lat: -0.1, lon: -74.6 },
+// ---- the examples of the page, by their numbers, and the short ways to write a stop. No page parts here: check/examples.js
+// reads this file too.
+const KSC = { b: "Kerbin", g: 1, lat: -0.1, lon: -74.6 },
   OR = (b, h, stay = 10) => ({ b, h, stay, lat: 0, lon: 0 }),
   GD = (b, lat, lon, stay = 10) => ({ b, g: 1, lat, lon, h: O[b].lo, stay });
 const ksc = () => ({ ...KSC, h: 100, stay: 10 }),
@@ -4032,8 +4273,32 @@ const ksc = () => ({ ...KSC, h: 100, stay: 10 }),
     ["KSC to Moho base", () => [ksc(), GD("Moho", 5, 40)]],
     ["Minmus station to Bop station", () => [NS(), OR("Bop", 30)]],
   ];
-// examples that today's game view does not work out
-const only = () => R.P.some((p) => p.own || p.past || p.tour || p.b == DOT);
+
+// ---- whole routes: the page part
+const E = (i) => document.getElementById(i),
+  MO = [
+    ["plan", "Ideal"],
+    ["old", "Today's game"],
+  ];
+let ST = [],
+  BK = false,
+  mo = "plan",
+  R,
+  RU = {},
+  T = 0,
+  END = 1,
+  T0 = 0,
+  go = false,
+  lt = 0,
+  vw = "auto",
+  DR = null;
+const sc = (i) => (i < 5 ? `var(--s${i + 1})` : "var(--soft)"),
+  K = () => RU[mo] || [],
+  nl = (s) =>
+    s.g
+      ? `${s.b == "Kerbin" && Math.abs(s.lat + 0.1) < 0.3 && Math.abs(s.lon + 74.6) < 0.6 ? "Kerbin, Space Center" : The(s.b) + ", ground"}`
+      : `${The(s.b)}, ${km(s.h)}`;
+const nm = (p) => (p.own ? "the mother ship" : p.o.no ? "stop " + p.o.no : "a low orbit round " + the(p.b));
 // ---- why a wait happens
 const inPlace = (l) => {
     const c = l.c;
@@ -4044,7 +4309,6 @@ const inPlace = (l) => {
         ? `${cap(nm(c.k1 ? l.Y : l.X))} and ${the(c.k1 || c.k2)} fit together`
         : `${the(c.k1 || c.k2)} is back at its recorded place`;
   },
-  list = (a) => a.slice(0, -1).join(", ") + " and " + a[a.length - 1],
   cap = (s) => s[0].toUpperCase() + s.slice(1),
   low = (s) => (/^(The|Stop|A) /.test(s) ? s[0].toLowerCase() + s.slice(1) : s);
 function why2(p) {
@@ -4067,7 +4331,7 @@ function why2(p) {
   if (p.k == "circ2")
     return r.hold
       ? `today the ship is held far out until ${l.c.m2 ? the(l.c.m2) + " is back at its recorded place" : Y.g ? "the landing site is under it" : nm(Y) + " comes round"}`
-      : Y.g && locked(Y.b)
+      : l.c && faces(l, Y)
         ? "once round before the landing"
       : Y.g
         ? r.at2 ? "until the landing site is under the ship" : "until the landing site has turned under the ship"
@@ -4096,7 +4360,7 @@ function what(p) {
     X = l.X,
     Y = l.Y,
     r = p.r;
-  if (p.k == "in" && r.way) return `Flies round Jool to ${the(Y.b)}`;
+  if (p.k == "in" && r.way) return `Flies round ${the(l.c.k2)} to ${the(Y.b)}`;
   if (p.k == "in") return `Falls towards ${the(l.c.k2)} and passes ${the(Y.b)}`;
   if (p.k == "trip" && l.tour) return `Flies ${l.from ? "on " : ""}from ${the(X.b)} to ${the(l.c.k2)}`;
   if (p.k == "trip" && l.from) return `Flies on from ${the(l.from)} to a low orbit round ${the(Y.b)}`;
@@ -4221,9 +4485,9 @@ const inside = (b, f) => {
 const bodiesIn = () => {
   const s = new Set();
   R.P.forEach((p) => s.add(p.b));
-  R.legs.forEach((l) => l.kind == "cross" && s.add(l.c.anc) && [l.c.k1, l.c.k2].forEach((k) => k && s.add(k)));
+  R.legs.forEach((l) => l.kind == "cross" && s.add(l.c.anc) && [l.c.k1, l.c.k2, ...[...l.c.C1, ...l.c.C2].map((q) => q.m)].forEach((k) => k && s.add(k)));
   R.P.forEach((p) => p.past && s.add(p.past));
-  R.legs.forEach((l) => l.tour && [...l.tour.q, ...(l.tour.M || []), ...(l.tour.q.includes("Duna") && l.tour.q.length > 3 ? ["Ike"] : [])].forEach((b) => s.add(b)));
+  R.legs.forEach((l) => l.tour && [...l.tour.q, ...(l.tour.M || []), ...(l.tour.by || [])].forEach((b) => s.add(b)));
   return [...NAMES, DOT].filter((n) => s.has(n));
 };
 function draw() {
@@ -4259,7 +4523,7 @@ function draw() {
     cy = H / 2,
     pr = (v) => [cx + k * v[0], cy - k * v[1]],
     far = 290 / k;
-  let s = `<text x="4" y="18" class="hd">Around ${the(b)}</text><circle cx="${cx}" cy="${cy}" r="${Math.max(b == "Sun" ? 6 : 4, k * O[b].R)}" fill="${COL[b]}"/>`,
+  let s = `<text x="4" y="18" class="hd">Around ${the(b)}</text><circle cx="${cx}" cy="${cy}" r="${Math.max(O[b].par ? 4 : 6, k * O[b].R)}" fill="${O[b].col}"/>`,
     top = "";
   const D = (pts) =>
     pts
@@ -4276,7 +4540,7 @@ function draw() {
   for (const n of bodiesIn())
     if (O[n].par == b && O[n].a < far * 1.02) {
       s += `<circle cx="${cx}" cy="${cy}" r="${k * O[n].a}" fill="none" stroke="var(--soft)" stroke-width="1.3" opacity=".7"/>`;
-      top += mark(pol(O[n].a, bang(n, T)), COL[n], n, k * O[n].a > 30 ? 7 : 4.5, -13);
+      top += mark(pol(O[n].a, bang(n, T)), O[n].col, n, k * O[n].a > 30 ? 7 : 4.5, -13);
     }
   R.ob.forEach((o, j) => {
     if (o.b != b) return;
@@ -4389,9 +4653,9 @@ function lines() {
     const b = bars(Q, y, 36, X, END, m == "old");
     s +=
       b.s +
-      `<text x="0" y="${sm ? y - 5 : y + 24}" style="font-size:${sm ? 14 : 15.5}px;font-weight:800">${n}</text><text x="${W}" y="${sm ? y - 5 : y + 24}" text-anchor="end" style="font-size:15px;font-weight:800">${c ? "every " + sh(c) : Q.length ? "once" : only() ? "" : "never"}</text>`;
+      `<text x="0" y="${sm ? y - 5 : y + 24}" style="font-size:${sm ? 14 : 15.5}px;font-weight:800">${n}</text><text x="${W}" y="${sm ? y - 5 : y + 24}" text-anchor="end" style="font-size:15px;font-weight:800">${c ? "every " + sh(c) : Q.length ? "once" : notToday(R) ? "" : "never"}</text>`;
     if (!Q.length)
-      s += `<text x="${x0 + 10}" y="${y + 23}">${m == "old" && only() ? "Not worked out for this example" : "No fitting launch in 4,096 days"}</text>`;
+      s += `<text x="${x0 + 10}" y="${y + 23}">${m == "old" && notToday(R) ? "Not worked out for this example" : "No fitting launch in 4,096 days"}</text>`;
     else if (Q[0].L > END)
       s += `<text x="${x0 + 10}" y="${y + 23}">First launch on ${ck(Q[0].L - T0).split(",")[0]}, after the end of this chart</text>`;
     y += rowsH;
@@ -4461,7 +4725,7 @@ function nums() {
   if (!Q.length) {
     f.innerHTML = "";
     E("rbad").textContent =
-      mo == "old" && only()
+      mo == "old" && notToday(R)
         ? "Today's game is not worked out for this example. Look at Ideal."
         : mo == "old" ? "Today no launch day fits: every place has to be right by itself." : "No launch found.";
     return;
@@ -4528,7 +4792,7 @@ function solve() {
     R.over = false;
     setEnds(R, ST);
     const n = runsNew(R, 6),
-      o = only() ? [] : runsOld(R, 6),
+      o = notToday(R) ? [] : runsOld(R, 6),
       L = (q) => (q.length ? q[Math.min(4, q.length - 1)].end : 0);
     T0 = R.end0;
     const base = L(n);
@@ -4809,8 +5073,8 @@ function edit() {
         sw = (n, t) =>
           `<label>${t}<select data-sw ${d(n)}><option value="1">Loiter orbit</option><option value="0">No loiter orbit</option></select></label>`;
       return `<li><div class="sh"><i style="background:${sc(R && R.P[i] ? R.P[i].o.no - 1 : i)}">${R && R.P[i] ? R.P[i].o.no : i + 1}</i><b>${i ? (last ? "Ends here" : "Stop") : "Starts here"}</b><span class="mv">${i ? `<button type="button" ${d("up")} aria-label="Move place ${i + 1} up">Up</button>` : ""}${ST.length > 2 ? `<button type="button" ${d("del")} aria-label="Remove place ${i + 1}">Remove</button>` : ""}</span></div>
-<div class="sf"><label>Body<select ${d("b")}>${GR.map((g) => g.map((n, z) => `<option value="${n}" ${n == s.b ? "selected" : ""}>${z ? "\u00a0\u00a0" : ""}${n}</option>`).join("")).join("")}${s.b == DOT ? `<option selected>${DOT}</option>` : ""}</select></label><label>Place<select ${d("g")}>${s.b == DOT ? "" : '<option value="0">Orbit</option>'}${hasGround(s.b) ? `<option value="1" ${s.g ? "selected" : ""}>${s.b == DOT ? "Docked" : "Ground"}</option>` : ""}</select></label></div>
-<div class="sf">${i || BK ? sw("arr", "On arrival") + sw("via", `On the way, round ${the(O[s.b].par)}`) : ""}${last ? "" : sw("dep", "Before leaving")}</div>
+<div class="sf"><label>Body<select ${d("b")}>${GR.map((g) => g.map((n) => `<option value="${n}" ${n == s.b ? "selected" : ""}>${"\u00a0\u00a0".repeat(Math.max(0, up(n).length - 2))}${n}</option>`).join("")).join("")}${s.b == DOT ? `<option selected>${DOT}</option>` : ""}</select></label><label>Place<select ${d("g")}>${s.b == DOT ? "" : '<option value="0">Orbit</option>'}${hasGround(s.b) ? `<option value="1" ${s.g ? "selected" : ""}>${s.b == DOT ? "Docked" : "Ground"}</option>` : ""}</select></label></div>
+<div class="sf">${i || BK ? sw("arr", "On arrival") + sw("via", `On the way, round ${the(up(s.b).slice(-2)[0])}`) : ""}${last ? "" : sw("dep", "Before leaving")}</div>
 ${s.b == DOT ? "" : s.g ? `<label class="l">Latitude: <output id="rla${i}">${lat(s.lat)}</output><input type="range" min="-85" max="85" step="1" value="${s.lat}" ${d("lat")}></label><label class="l">Longitude: <output id="rlo${i}">${lon(s.lon)}</output><input type="range" min="-180" max="180" step="1" value="${s.lon}" ${d("lon")}></label>${i || !rising() ? "" : `<label class="l">Your recorded flight waited in a low orbit: <output id="rwl0">${laps(s.wl)}</output><input type="range" min="0" max="10" step="1" value="${s.wl || 0}" ${d("wl")}></label>`}` : `<label class="l">Height: <output id="rh${i}">${km(s.h)}</output><input type="range" min="0" max="1000" step="any" value="${h2s(s.b, s.h)}" ${d("h")}></label>`}</li>`;
     }).join("") + `<li class="ad"><button type="button" id="radd">Add a stop</button></li>`;
   if (R) orbits();
@@ -4841,6 +5105,7 @@ const spot0 = (s) => {
   s.lon = k ? KSC.lon : 0;
 };
 // slingshots and mother ships belong to the examples: another list of stops is an ordinary route
+const special = (s) => s.past || s.tour || s.own || s.b == DOT;
 const plain = () => ST.forEach((z) => ((z.past = z.tour = z.own = null), z.b == DOT && Object.assign(z, OR("Kerbin", 100))));
 E("rst").onchange = (e) => {
   const q = e.target,
@@ -5022,7 +5287,7 @@ function toLink() {
   ).join(";");
   const two = [A.g ? [A.b, "g"] : [A.b, "o", num(A.h), num(A.hi)], [Z.b, "o", num(Z.h), num(Z.hi), num(Z.tilt), num(Z.turn)]].map((z) => z.join(",")).join(";");
   try {
-    history.replaceState(null, "", "#stops=" + encodeURIComponent(s).replace(/%2C/g, ",").replace(/%3B/g, ";") + (mo == "old" ? "&today" : "") + (tab == "s" ? "&two=" + two : ""));
+    history.replaceState(null, "", "#stops=" + encodeURIComponent(s).replace(/%2C/g, ",").replace(/%3B/g, ";") + (SYS == STOCK ? "" : "&" + SYS) + (mo == "old" ? "&today" : "") + (tab == "s" ? "&two=" + two : ""));
   } catch (e) {} // a page inside another one may not change its address
 }
 function fromLink() {
@@ -5033,9 +5298,17 @@ function fromLink() {
     return false;
   }
   if (!(m = /^#stops=([^&]+)/.exec(h))) return false;
+  const was = SYS;
+  system(Object.keys(SYSTEMS).find((k) => new RegExp(`&${k}(&|$)`).test(h)) || STOCK);
+  if (setup(m[1], h)) return true;
+  system(was);
+  return false;
+}
+// a setup from the address: the stops, then the marks for the planets and for today's game, then the two stations
+function setup(stops, h) {
   const lim = (v, a, b) => Math.min(b, Math.max(a, +v || 0)),
     bit = (v) => (v == "1" ? true : v == "0" ? false : null);
-  const S = m[1].split(";").slice(0, 8).map((t) => {
+  const S = stops.split(";").slice(0, 8).map((t) => {
     const [b, g, p, q, dep, arr, via, wl, past, tour, own] = t.split(",");
     if (!NAMES.includes(b) && b != DOT) return null;
     const s = g == "g" && hasGround(b) ? GD(b, lim(p, -85, 85), lim(q, -180, 180)) : OR(b, b == DOT ? +p || 0 : lim(p, hmin(b), hmax(b)));
@@ -5052,7 +5325,7 @@ function fromLink() {
   BK = false;
   vw = "auto";
   mo = /&today(&|$)/.test(h) ? "old" : "plan";
-  if (!ST.some((s) => s.past || s.tour || s.own || s.b == DOT)) fixS();
+  if (!ST.some(special)) fixS();
   solve();
   if (!R) {
     ST = old;
@@ -5073,7 +5346,7 @@ function fromLink() {
     };
     A = a[1] == "g" ? { b: a[0], g: true, h: O[a[0]].lo, hi: O[a[0]].lo } : { ...at(a), g: false };
     Z = { ...at(z), tilt: lim(z[4], 0, 180), turn: lim(z[5], 0, 355) };
-    if (!A.g && A.b == Z.b && A.h == Z.h && Z.hi == A.hi) Z.h = Z.hi = A.h == O[A.b].mid ? O[A.b].lo : O[A.b].mid;
+    apart();
     tab = "s";
   } else tab = "r";
   tabs();
@@ -5120,6 +5393,27 @@ const tabs = () =>
     tab,
     view,
   );
+// ---- the planet system: everything on the page that names or lists bodies follows it
+function system(name) {
+  if (name == SYS) return;
+  useSystem(name);
+  newBodies();
+  systems();
+}
+const systems = () =>
+  seg("sys", Object.entries(SYSTEMS), SYS, (v) => {
+    system(v);
+    // the route stays where all of its places exist there too
+    if (!ST.every((s) => O[s.b])) load(1);
+    else {
+      for (const s of ST) if (s.b != DOT) s.h = Math.min(hmax(s.b), Math.max(hmin(s.b), s.h || O[s.b].lo));
+      if (!ST.some(special)) fixS();
+      solve();
+      edit();
+    }
+    toLink();
+  });
+systems();
 tabs();
 changed = () => {
   if (toLink.on && tab == "s") toLink();

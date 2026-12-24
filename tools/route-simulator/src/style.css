@@ -539,6 +539,9 @@ th.l {
   --s4: #9887ef;
   --s5: #b8921f;
 }
+.top {
+  margin-bottom: 0;
+}
 #rst {
   list-style: none;
   padding: 0;

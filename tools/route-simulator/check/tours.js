@@ -7,7 +7,7 @@ const fs = require("fs"),
   path = require("path"),
   { execFile } = require("child_process");
 const SRC = path.join(__dirname, "..", "src");
-eval(fs.readFileSync(path.join(SRC, "model.js"), "utf8").replace(/^(const|let) /gm, "var "));
+eval(require("./rules.js")("model.js"));
 const D = 21600,
   YR = O.Kerbin.T,
   CLEAN = 10, // degrees
@@ -196,7 +196,7 @@ function planets(q, S, moon) {
       const f = look(q, t).fly;
       return { t, p: price(q, t, rec), c: Math.max(...f.map((x, i) => deg(Math.abs(wrap(x[2] - rec.fly[i][2])) / 2))) };
     });
-  return { q, rec: r0, fly: rec.fly.map((f) => f.slice(0, 3)), dep: rec.dep, arr: rec.arr, L: pick(L, r0[0]), all: L };
+  return { q, by: moon && [moon.b], rec: r0, fly: rec.fly.map((f) => f.slice(0, 3)), dep: rec.dep, arr: rec.arr, L: pick(L, r0[0]), all: L };
 }
 // the path near a planet: e, a, the angle w of its lowest point and the side s it goes round. The recorded shape, turned so that
 // what does not fit is shared by the way in and the way out.
@@ -286,6 +286,7 @@ if (process.argv[2] == "--one") {
   process.stdout.write(
     JSON.stringify({
       q: r.q,
+      ...(r.by ? { by: r.by } : {}),
       ...(r.M ? { M: r.M, way: { e: n(r.way.e), a: n(r.way.a), s: r.way.s, r: r.way.r } } : {}),
       rec: r.rec.map(Math.round),
       fly: r.fly.map((f) => f.map(n)),
