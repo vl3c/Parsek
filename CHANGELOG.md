@@ -168,6 +168,8 @@ Not released yet.
   a crash or with a wait. (LOOPED-RECORDING-GHOST-INVISIBLE-AFTER-A-HIDDEN-END)
 - **A looping ghost starts each run with the lights it was recorded with and a clean heat shield.**
   (LOOP-RESET-KEEPS-OLD-COLOURS)
+- **Watching a looped flight's dropped stage from its own W button now follows it down,** instead of
+  standing at the end of its path. (FAR-WATCH-LOOPED-DEBRIS-HELD-AT-END)
 - **A distant ghost ship drops its stages when they separate,** not only when you come close.
   (FAR-GHOST-KEEPS-DROPPED-STAGES)
 - **Watching a looping mission goes on to its next launch** when that comes within seconds of the

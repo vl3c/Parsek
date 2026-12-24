@@ -5138,8 +5138,22 @@ namespace Parsek
                 return spanLoopUT;
             }
 
-            if (rec == null || !host.ShouldLoopPlaybackForWatch(rec))
+            if (rec == null)
                 return fallbackUT;
+            if (!host.ShouldLoopPlaybackForWatch(rec))
+            {
+                // A dropped stage that rides its looping parent is no member and has no loop of its
+                // own: the engine draws it on the parent's clock.
+                if (recordingIndex < 0 || !host.TryResolveLoopRiderPlaybackUTForWatch(
+                        recordingIndex, fallbackUT,
+                        currentState != null ? currentState.loopCycleIndex : -1, out double riderUT))
+                    return fallbackUT;
+                ParsekLog.VerboseRateLimited("CameraFollow", "watch-ut-rider-clock-" + recordingIndex,
+                    $"Watch UT resolved via looping parent's clock: rec #{recordingIndex} parent #{rec.LoopSyncParentIdx} rawUT="
+                        + fallbackUT.ToString("F2", CultureInfo.InvariantCulture)
+                        + " loopUT=" + riderUT.ToString("F2", CultureInfo.InvariantCulture), 5.0);
+                return riderUT;
+            }
 
             // `recordingIndex`, NOT the `watchedRecordingIndex` FIELD. `recIdx` is a DATA KEY
             // in both helpers, not a "which ghost am I watching" flag: TryGetLoopSchedule

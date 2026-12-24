@@ -28,12 +28,12 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
-## FAR-WATCH-LOOPED-DEBRIS-HELD-AT-END: a far watch of a looped mission's dropped stage stands at the end of its path at once [FILED 2026-12-23 from lane V3S `2026-12-23_1551`; far watch, low]
+## ~~FAR-WATCH-LOOPED-DEBRIS-HELD-AT-END~~: a far watch of a looped mission's dropped stage stands at the end of its path at once [FILED 2026-12-23 from lane V3S `2026-12-23_1551`, FIXED 2026-12-24 (1.0.6), a watch lane on a dropped stage owed; far watch, low]
 
 - Seen: the lane's watch took the dropped stage #3 of the loop; the follow read its clock as the game's (`playbackUT=169166328.84 endUT=66368967.29`) and held it at its end from the first tick, while the ghost flew on.
-- Likely: dropped stages ride along their parent's loop clock and are no loop-unit members themselves, and the far watch's clock (`ResolveGhostPlaybackUTForFarWatch`) falls back to the game's. Not traced further.
-- Reach: a mission's and a route's Watch button never pick a dropped stage; the W button of its own row in the Recordings tab may. The lanes' `FarWatch tree=` pick takes a ship first since 2026-12-23.
-- Next: ask the playback clock of the parent for a dropped stage, with a test on `duna3-landing-stock`.
+- Cause: `WatchModeController.ResolveWatchPlaybackUT` knew a mission member's clock and a recording's own loop. A dropped stage has neither: the engine draws it on its parent's clock (`TryUpdateLoopSyncedDebris`). The near watch's entry sync and the W list's body test read the same wrong clock.
+- Fix: `GhostPlaybackEngine.TryResolveLoopRiderPlaybackUT` (`GhostPlaybackEngine.LoopRiderClock.cs`), built from the helpers the renderer now shares (shown part of the parent, copies per launch, span clock, fall after the mission's end); the ghost census asks it too and lost its own copy of the rule. Tests `FarWatchLoopedDebrisClockTests` compare it with the UT the renderer draws, on `duna3-landing-stock` too.
+- Reach: the W button of the stage's own row in the Recordings tab. The lanes' `FarWatch tree=` pick takes a ship first since 2026-12-23, so no lane watches one yet.
 
 ---
 

@@ -169,41 +169,8 @@ namespace Parsek
             if (span > 0 && (unit.OverlapCadenceSeconds < span
                     || GhostPlaybackLogic.MemberFallUsesOverlapSchedule(unit, memberEndUT)))
             {
-                double memberScheduleStartUT = unit.PhaseAnchorUT + (memberStartUT - unit.SpanStartUT);
-                double memberDuration = memberEndUT - memberStartUT;
-                if (memberDuration > 0 && copyCycle >= 0)
-                {
-                    double phase = currentUT - (memberScheduleStartUT + copyCycle
-                        * GhostPlaybackLogic.MemberOverlapCycleSeconds(unit, memberDuration, memberHasFall));
-                    if (phase >= 0 && phase <= memberDuration)
-                    {
-                        loopUT = memberStartUT + phase;
-                        return true;
-                    }
-                }
-                if (memberDuration > 0
-                    && GhostPlaybackLogic.TryComputeNewestOverlapPlaybackUT(
-                        currentUT,
-                        unit.OverlapCadenceSeconds < span
-                            ? unit.OverlapCadenceSeconds
-                            : GhostPlaybackLogic.UnitLaunchCadenceSeconds(unit),
-                        memberDuration,
-                        memberStartUT,
-                        memberScheduleStartUT,
-                        out double overlapMemberUT,
-                        out long newestCycle,
-                        memberHasFall)
-                    // The newest copy that has ended is not drawn until the next launch: read on the
-                    // spacing the engine draws this member's copies with.
-                    && !GhostPlaybackLogic.HasOverlapCopyEnded(
-                        currentUT, newestCycle, memberScheduleStartUT,
-                        GhostPlaybackLogic.MemberOverlapCycleSeconds(unit, memberDuration, memberHasFall),
-                        memberDuration))
-                {
-                    loopUT = overlapMemberUT;
-                    return true;
-                }
-                return false;
+                return TryResolveOverlapCopyUT(
+                    unit, currentUT, memberStartUT, memberEndUT, memberHasFall, copyCycle, ref loopUT);
             }
 
             // Forward the per-loop launch-alignment inputs so the watch clock is byte-identical to the
