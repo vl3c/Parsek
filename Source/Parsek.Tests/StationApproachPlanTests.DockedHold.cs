@@ -178,7 +178,7 @@ namespace Parsek.Tests
                     ReanchoredFrames = new List<TrajectoryPoint> { Offset(dockUT - 10.0, 50.0, 0.0), Offset(dockUT, 2.0, 0.0) },
                 };
                 plan.HiddenAfterDockMembers = StationApproachPlanBuilder.CollectAfterDockMembers(
-                    tree, dock, windows, committed, plan.CarrierIndex, shipFliesOn: true, stationPid: 2);
+                    tree, dock, windows, committed, plan.CarrierIndex, stationPid: 2);
                 StationDockedHoldBuilder.SetHold(plan, tree, windows, committed);
                 Assert.Equal(undockUT, plan.DockedHoldEndUT);
                 Assert.Equal(next, committed[plan.DockedHoldNextIndex].RecordingId);

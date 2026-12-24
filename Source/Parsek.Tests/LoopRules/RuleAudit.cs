@@ -897,8 +897,10 @@ namespace Parsek.Tests.LoopRules
             // Every uneven step of the track and every joint of the recording, looked at with its own speed before and after.
             private void WorstJump(List<LoopEvent> events, AuditLaunch launch, List<Shown> track)
             {
-                List<(Shown A, Shown B)> steps = Enumerable.Range(1, track.Count - 1).Select(n => (A: track[n - 1], B: track[n]))
-                    .Where(s => s.A.Any && s.B.Any && !Even(s.A, s.B)).ToList();
+                // Over a tick with no ship too: a piece is first drawn at its first own sample.
+                List<Shown> drawn = track.Where(s => s.Any).ToList();
+                List<(Shown A, Shown B)> steps = Enumerable.Range(1, Math.Max(0, drawn.Count - 1)).Select(n => (A: drawn[n - 1], B: drawn[n]))
+                    .Where(s => !Even(s.A, s.B)).ToList();
                 // Where samples over the ground meet an orbit the clock runs on evenly and the place may not.
                 foreach ((int m, double from, double to) in line)
                     foreach (double ut in Joints(f.Committed[m], from, to))

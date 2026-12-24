@@ -35,17 +35,30 @@ namespace Parsek
             if (sections == null || sectionIndex < 0 || sectionIndex >= sections.Count
                 || sections[sectionIndex].referenceFrame != ReferenceFrame.Relative)
                 return false;
-            int last = sectionIndex, first = sectionIndex;
+            int last = sectionIndex;
             for (int next = last; next >= 0; next = NextBeside(sections, last, 1, recordings))
                 last = next;
             if (last + 1 >= sections.Count || sections[last + 1].referenceFrame == ReferenceFrame.Relative)
                 return false;
-            for (int before = first; before >= 0; before = NextBeside(sections, first, -1, recordings))
-                first = before;
+            int first = FirstBeside(sections, sectionIndex, recordings);
             endUT = sections[last].endUT;
             startUT = Math.Max(sections[first].startUT,
                 Math.Min(LastInstantClose(sections, first, last), endUT - LoopStationAnchor.MinHandOverSeconds));
             return endUT > startUT;
+        }
+
+        /// <summary>When the stretch beside one station that Relative section <paramref name="sectionIndex"/>
+        /// belongs to begins. Pure.</summary>
+        internal static double StretchStartUT(
+            IReadOnlyList<TrackSection> sections, int sectionIndex, IReadOnlyDictionary<string, Recording> recordings)
+            => sections[FirstBeside(sections, sectionIndex, recordings)].startUT;
+
+        private static int FirstBeside(
+            IReadOnlyList<TrackSection> sections, int first, IReadOnlyDictionary<string, Recording> recordings)
+        {
+            for (int before = first; before >= 0; before = NextBeside(sections, first, -1, recordings))
+                first = before;
+            return first;
         }
 
         /// <summary>How far the anchor stands on the live station at <paramref name="ut"/>: 1 up to

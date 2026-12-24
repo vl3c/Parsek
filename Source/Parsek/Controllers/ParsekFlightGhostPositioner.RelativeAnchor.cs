@@ -213,7 +213,12 @@ namespace Parsek
             TurnRecordedAnchorPoseBack(turnBack, anchorPose, recordingId,
                 ref pose.worldPos, ref pose.worldRotation);
             if (anchorPose.IsLiveVessel)
-                HandBackToOwnPath(focusTree, recordingId, focusSections, focusIndex, targetUT, turnBack, ref pose);
+            {
+                Recording station = null;
+                focusTree.Recordings?.TryGetValue(anchorRecordingId, out station);
+                SettleBesideLiveStation(focusTree.Recordings, recordingId, station, focusSections, focusIndex,
+                    targetUT, turnBack, ref pose.worldPos, ref pose.worldRotation);
+            }
             pose.fromRecordedTrajectory = true;
             GhostRenderTrace.EmitRelativeResolver(
                 recordingId,
@@ -234,36 +239,61 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The end of a stretch drawn beside a live station (<see cref="StationLeaveBlend"/>): moves the
-        /// anchor from the live station to where the ship's own body-fixed samples put it, so the ship is on
-        /// its own path when the stretch ends. Every place that draws or reads the ship asks for the anchor
-        /// here, so all of them see the one hand-over. Keeps the live pose without such samples or when they
-        /// lie too far off.
+        /// Settles where a stretch recorded beside a live station (<paramref name="station"/>) stands: beside it, up to
+        /// the end of the stretch, where the anchor goes over (<see cref="StationLeaveBlend"/>) to where the ship's
+        /// own body-fixed samples put it, so the ship is on its own path when the stretch ends. A station farther
+        /// than <see cref="StationLeaveBlend.MaxGapMeters"/> from there takes no part: the whole stretch is drawn
+        /// on the ship's own samples, as what comes before and after it is, unless a loop or route has the ship at
+        /// that very station (<see cref="GhostPlaybackLogic.LoopUnitSet.VisitsLiveStation"/>).
+        /// Every place that draws or reads the ship asks for the anchor here, so all of them agree. Keeps the
+        /// live pose without such samples. False when the ship is on its own path instead of beside the station.
         /// </summary>
-        private void HandBackToOwnPath(
-            RecordingTree focusTree, string recordingId, List<TrackSection> sections, int sectionIndex, double targetUT,
-            LoopTurnBack turnBack, ref ParsekFlight.RelativeAnchorPose pose)
+        internal bool SettleBesideLiveStation(
+            IReadOnlyDictionary<string, Recording> recordings, string recordingId, Recording station,
+            List<TrackSection> sections, int sectionIndex, double targetUT, LoopTurnBack turnBack,
+            ref Vector3d worldPos, ref Quaternion worldRotation)
         {
-            if (!StationLeaveBlend.TryFindHandOver(sections, sectionIndex, focusTree.Recordings,
-                    out double startUT, out double endUT))
-                return;
-            double weight = StationLeaveBlend.LiveWeight(targetUT, startUT, endUT);
-            if (weight >= 1.0)
-                return;
+            if (sections == null || sectionIndex < 0 || sectionIndex >= sections.Count)
+                return true;
+            double weight = StationLeaveBlend.TryFindHandOver(sections, sectionIndex, recordings,
+                    out double startUT, out double endUT)
+                ? StationLeaveBlend.LiveWeight(targetUT, startUT, endUT) : 1.0;
             double gap = double.NaN;
-            string outcome = "no samples of its own path, stays on the live station";
-            if (TryResolveOwnPathAnchor(sections[sectionIndex], targetUT, turnBack,
+            bool beside = true;
+            string outcome;
+            if (!TryResolveOwnPathAnchor(sections[sectionIndex], targetUT, turnBack,
                     out Vector3d place, out Quaternion attitude))
-                outcome = StationLeaveBlend.TryApply(weight, place, attitude, ref pose.worldPos, ref pose.worldRotation, out gap)
-                    ? "handing over to its own path" : "the station is too far from its recorded place, stays beside it";
+            {
+                if (weight >= 1.0)
+                    return true;
+                outcome = "no samples of its own path, stays on the live station";
+            }
+            else if ((gap = (place - worldPos).magnitude) > StationLeaveBlend.MaxGapMeters)
+            {
+                if (ParsekFlight.VisitsLiveStation(host?.cachedLoopUnits, recordingId, station,
+                        StationLeaveBlend.StretchStartUT(sections, sectionIndex, recordings)))
+                    outcome = "the station is far from its recorded place and the ship is at it on this launch, stays beside it";
+                else
+                {
+                    outcome = "the station is too far from its recorded place, the ship stays on its own path";
+                    worldPos = place;
+                    worldRotation = attitude;
+                    beside = false;
+                }
+            }
+            else if (weight < 1.0 && StationLeaveBlend.TryApply(weight, place, attitude, ref worldPos, ref worldRotation, out gap))
+                outcome = "handing over to its own path";
+            else
+                return true;
             if (ParsekLog.IsVerboseEnabled)
                 LogHandBack(recordingId, targetUT, startUT, endUT, weight, gap, outcome);
+            return beside;
         }
 
         // Every frame of a hand-over asks; the text is built only for the line that is written.
         private static void LogHandBack(
             string recordingId, double targetUT, double startUT, double endUT, double weight, double gap, string outcome)
-            => ParsekLog.VerboseRateLimited(LoopStationAnchor.Tag, "station-leave|" + recordingId,
+            => ParsekLog.VerboseRateLimited(LoopStationAnchor.Tag, "station-leave|" + recordingId + "|" + outcome,
                 () => "leaving a station: rec=" + ShortRecordingId(recordingId)
                     + " ut=" + targetUT.ToString("F2", CultureInfo.InvariantCulture)
                     + " stretch=" + startUT.ToString("F2", CultureInfo.InvariantCulture)

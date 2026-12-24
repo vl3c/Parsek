@@ -42,7 +42,7 @@ namespace Parsek
                 return false;
             StationLeaveStretch stretch = StationLeaveFor(traj.RecordingId);
             if (stretch == null || !stretch.TryFind(ut, traj.TrackSections[own].frames, out int index)
-                || !IsInTheWorld(stretch.Station, ut))
+                || !IsInTheWorld(traj.RecordingId, stretch.Station, ut))
                 return false;
             target = new RelativeSectionPlaybackTarget(
                 traj.RecordingId, stretch.OwnCount + index, stretch.Sections[index]);
@@ -51,11 +51,12 @@ namespace Parsek
             return true;
         }
 
-        // What the live bind of the resolver asks first (TryResolveLiveLaunchMatchedAnchorPoseForResolver).
-        private bool IsInTheWorld(Recording station, double ut)
+        // What the live bind of the resolver asks first (ParsekFlight.LiveLaunchMatchedAnchorFor).
+        private bool IsInTheWorld(string shipRecordingId, Recording station, double ut)
             => LiveAnchorPoseForTesting != null
                 ? LiveAnchorPoseForTesting(station, ut).HasValue
-                : ParsekFlight.Instance != null && GhostPlaybackLogic.RealVesselExistsForRecording(station);
+                : ParsekFlight.Instance != null && !ParsekFlight.IsReadAsRecorded(shipRecordingId, station)
+                    && GhostPlaybackLogic.RealVesselExistsForRecording(station);
 
         private static readonly Func<(string id, StationLeaveStretch stretch, double ut), string> FormatStationLeaveUse =
             s => "station leave drawn beside the live station: rec=" + ShortRecordingId(s.id)

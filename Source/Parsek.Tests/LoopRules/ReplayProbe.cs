@@ -380,7 +380,7 @@ namespace Parsek.Tests.LoopRules
             List<TrackSection> sections = rec.TrackSections;
             int s = sections == null ? -1 : TrajectoryMath.FindTrackSectionForUT(sections, g.ReplayUT);
             // Recorded the wrong way round, it is drawn from the turned sections the positioner makes.
-            positioner.LiveAnchorPoseForTesting = (r, ut) => world.TryFindStation(r.VesselPersistentId, r.RecordedVesselGuid, out _)
+            positioner.LiveAnchorPoseForTesting = (r, ut) => InPlace(r) && world.TryFindStation(r.VesselPersistentId, r.RecordedVesselGuid, out _)
                 ? (Vector3d.zero, Quaternion.identity) : ((Vector3d, Quaternion)?)null;
             if (positioner.TryGetStationLeaveTarget(rec, g.ReplayUT, out RelativeSectionPlaybackTarget leaving))
             {
@@ -392,7 +392,7 @@ namespace Parsek.Tests.LoopRules
                 || GhostPlaybackLogic.HasCircledAwayFromStation(unit, live, g.ReplayUT))
                 return false; // laps on, it is drawn from its own body-fixed samples
             Recording anchor = committed.FirstOrDefault(r => r.RecordingId == sections[s].anchorRecordingId);
-            if (anchor == null || !world.TryFindStation(anchor.VesselPersistentId, anchor.RecordedVesselGuid, out uint pid))
+            if (anchor == null || !InPlace(anchor) || !world.TryFindStation(anchor.VesselPersistentId, anchor.RecordedVesselGuid, out uint pid))
                 return false;
             if (!ParsekFlightGhostPositioner.TrySelectRelativeOffset(sections[s].frames, g.ReplayUT,
                     out double dx, out double dy, out double dz))
@@ -405,18 +405,16 @@ namespace Parsek.Tests.LoopRules
             Vector3d station = (world.StationPos(pid, live + lead) - world.BodyPos(g.Body, live + lead)).xzy;
             Quaternion attitude = AttitudeOf(pid, live + lead);
             g.Beside = pid;
-            if (StationLeaveBlend.TryFindHandOver(sections, s, committed.GroupBy(r => r.RecordingId).ToDictionary(r => r.Key, r => r.First()),
-                    out double from, out double to))
-            {
-                double weight = StationLeaveBlend.LiveWeight(g.ReplayUT, from, to);
-                LoopTurnBack turnBack = ParsekFlightGhostPositioner.WorldPositionLoopTurnBack(state, g.ReplayUT);
-                if (weight < 1.0 && positioner.TryResolveOwnPathAnchor(sections[s], g.ReplayUT, turnBack,
-                        out Vector3d ownPlace, out Quaternion ownAttitude))
-                    StationLeaveBlend.TryApply(weight, ownPlace, ownAttitude, ref station, ref attitude, out _);
-            }
+            if (!positioner.SettleBesideLiveStation(committed.GroupBy(r => r.RecordingId).ToDictionary(r => r.Key, r => r.First()),
+                rec.RecordingId, anchor, sections, s, g.ReplayUT,
+                ParsekFlightGhostPositioner.WorldPositionLoopTurnBack(state, g.ReplayUT), ref station, ref attitude))
+                g.Beside = 0;
             g.Pos = (station + (Vector3d)(attitude * new Vector3((float)dx, (float)dy, (float)dz))).xzy + origin;
             return true;
         }
+
+        // ParsekFlight.IsReadAsRecorded: a station the loop flies to as recorded is no live one for it.
+        private bool InPlace(Recording station) => unit.StationsAsRecorded?.Contains(station.VesselPersistentId) != true;
 
         // A base turns with its ground.
         private Quaternion AttitudeOf(uint station, double live)

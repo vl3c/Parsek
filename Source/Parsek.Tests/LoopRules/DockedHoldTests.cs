@@ -76,11 +76,6 @@ namespace Parsek.Tests.LoopRules
             {
                 List<ProbeGhost> drawn = Drawn(probe, plan, live);
                 bool over = live > dock + 1.0 && !drawn.Any(g => g.Held);
-                if (over && !route)
-                {
-                    Assert.Empty(drawn); // a loop hides its ship again from the undock on
-                    break;
-                }
                 ProbeGhost ship = Assert.Single(drawn);
                 Assert.Equal(station, ship.Beside);
                 double away = (ship.Pos - world.StationPos(station, live)).magnitude;

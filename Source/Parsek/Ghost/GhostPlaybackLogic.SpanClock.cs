@@ -1035,6 +1035,36 @@ namespace Parsek
                 return null;
             }
 
+            /// <summary>Whether the loop or route that draws recording <paramref name="recordingId"/> of
+            /// <paramref name="committed"/> has its ship at the live vessel <paramref name="stationPid"/> /
+            /// <paramref name="stationGuid"/> on the launch active at <paramref name="currentUT"/>, however far that one is from
+            /// its recorded place: it brings the ship there (the approach, the docked time and the way out all belong beside
+            /// it then), or it starts with the stretch beside it that began at <paramref name="stretchStartUT"/>, so that
+            /// nothing of the flight is drawn elsewhere before. Pure apart from the installed link rule.</summary>
+            internal bool VisitsLiveStation(
+                string recordingId, uint stationPid, string stationGuid, double stretchStartUT, double currentUT,
+                IReadOnlyList<IPlaybackTrajectory> committed)
+            {
+                if (string.IsNullOrEmpty(recordingId) || committed == null)
+                    return false;
+                foreach (LoopUnit owned in unitsByOwner.Values)
+                {
+                    LoopUnit unit = owned.At(currentUT);
+                    if (!Array.Exists(unit.MemberIndices, i => i >= 0 && i < committed.Count && committed[i]?.RecordingId == recordingId))
+                        continue;
+                    if (unit.SpanStartUT >= stretchStartUT - LoopStationAnchor.RunGapToleranceSeconds)
+                        return true;
+                    if (UnitMemberOverlaps(unit))
+                        continue;
+                    for (LoopStationApproachPlan plan = unit.StationApproach; plan != null; plan = plan.Next)
+                        if (!plan.AsRecorded
+                            && MissionPeriodicity.IsSameAnchorIdentity(plan.StationPid, plan.StationGuid, stationPid, stationGuid)
+                            && LaunchMeetsStation(unit, plan, currentUT))
+                            return true;
+                }
+                return false;
+            }
+
             /// <summary>True if the given committed index is a member of any unit.</summary>
             internal bool IsMember(int index)
             {
