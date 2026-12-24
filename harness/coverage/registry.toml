@@ -835,7 +835,8 @@ values = ["committed-interaction-claiming", "ghost-conversion-quicksave",
 # `import` (multiplayer T-24, claimed by RACE-2-import-generator-folder): a shared folder with conflict
 # copies, a half-synced share and one of a newer Parsek is taken in as far as it can be trusted.
 # `rival-ghosts` (multiplayer T-26, claimed by RACE-3-rival-ghosts-flight): a rival's shared flights fly in
-# another player's game at their dates, are no vessels, and are still there after a rewind.
+# another player's game at their dates, are no vessels, and are still there after a rewind. RACE-12 (T-33)
+# has a ship that was really flown, from its climb to its recovery.
 # `isolation` (multiplayer T-27, claimed by RACE-4-isolation-whole-save): one session played from one save
 # without rivals and with them leaves the same save.
 # `holder-change` (multiplayer T-32, claimed by RACE-7-holder-change-folder-update): a rival's newer share

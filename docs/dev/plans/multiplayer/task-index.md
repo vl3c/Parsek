@@ -410,8 +410,8 @@ went.
 | T-29 | In-game race context helper and the Space Center host lane RACE-9 | M | T-03, R1-10, R1-11 | - | T-17, T-19, R2-03, R2-05, R5-11, R3W-05 and the first test of each other Space Center category (each joins RACE-9 in its own PR) | - | flight | - | merged #3517 |
 | T-30 | `ListHandles kind=board` | S | R4-04, R1-23 | - | T-40 (extends it to every mark) | - | no (rides a lane) | R4-04 | merged #3536 |
 | T-31 | "Same files, same board" (early half; T-37 is the late half) | M | T-16, T-18, R4-04 | - | each scoring task extends its generator | - | no | - | merged #3568 |
-| T-32 | Lane RACE-7-holder-change-folder-update | S | T-17, T-19, T-30, T-06, R4-07 | - | - | - | flight | - | 0 (in review, branch `mp/t-32-holder-change-lane`; not flown) |
-| T-33 | Lane RACE-12-flown-rival-campaign (harvest by T-59) | S | R1-10, T-21, R3E-16, T-59 | - | - | - | flight | - | 1 |
+| T-32 | Lane RACE-7-holder-change-folder-update | S | T-17, T-19, T-30, T-06, R4-07 | - | - | - | flight | - | merged #3622 |
+| T-33 | Lane RACE-12-flown-rival-campaign (harvest by T-59) | S | R1-10, T-21, R3E-16, T-59 | - | - | - | flight | - | merged #3621 |
 | T-34 | Lane RACE-13-paired-copies (optional; a spec on T-54) | S | T-54, T-21, T-30 | - | - | T Q3 (assumed a); optional | flight (whole machine) | - | 1 |
 | T-35 | Lane RACE-10-flight-batch (the FLIGHT host) | S | T-29 | - | R3W-09 (moves it onto the staged race), R3W-30 and the first test of each other FLIGHT category | - | flight | - | merged #3607 |
 | T-36 | Lane RACE-11-ts-batch (the TRACKSTATION host) | S | T-29 | - | R3W-20 (moves it onto the staged race), R3W-30 | - | flight | - | merged #3607 |
@@ -1217,7 +1217,7 @@ RACE-12-flown-rival-campaign over the folder T-59 harvests (T-33).
 | T-47 | Rival fixture content for hosted cells | merged #3578 |
 | R3W-12 | Launch areas kept clear | merged #3567 |
 | T-27 | Lane RACE-4-isolation-whole-save | merged #3607 |
-| T-33 | Lane RACE-12-flown-rival-campaign (harvest by T-59) | 1 |
+| T-33 | Lane RACE-12-flown-rival-campaign (harvest by T-59) | merged #3621 |
 | R3W-23 | Rival flag records | merged #3567 |
 | R3W-24 | Plaque replicas in flight | merged #3567 |
 | R3W-29 | Headless byte-identity test | merged #3567 |
@@ -1243,7 +1243,7 @@ Exit proof: lane RACE-7-holder-change-folder-update (T-32); R4-13's `SpaceRace` 
 | R4-12 | Gallery mock states and the census | merged #3536 |
 | R4-13 | In-game checks: the ladder against stock, t... | merged #3536 |
 | R4-11 | Click to watch | 0 (hover half merged #3536; camera half deferred) |
-| T-32 | Lane RACE-7-holder-change-folder-update | in review; not flown |
+| T-32 | Lane RACE-7-holder-change-folder-update | merged #3622 |
 
 ### F.10 MS-6 Scoring rules (13 tasks, 6 merged; left: waves 0 to 3)
 

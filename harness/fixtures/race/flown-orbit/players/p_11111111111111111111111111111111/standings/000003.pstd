@@ -1,0 +1,411 @@
+STANDING
+{
+	raceFormat = 1
+	seq = 3
+	playerId = p_11111111111111111111111111111111
+	exportedRealTime = 2026-12-24T01:10:01Z
+	prevSeq = 2
+	prevHash = 4c09f8b3b5231d952971a67cbc5de4c1de3dfac4012c441e581c7d9452a3262e
+	frontierUT = 44832.177828905718
+	LOOK
+	{
+		displayName = Ana
+		look = 0
+		siteSlot = 0
+	}
+	RECORDINGS
+	{
+		REC
+		{
+			id = 18e6419a0c524734b5b1222984a08f52
+			tree = 5df8cd92758f4a48bd8b458bd4547716
+			startUT = 43609.317177725738
+			endUT = 43663.60313667103
+			prec = c80ef926120f236c
+			ghost = a2289007fd0a18ef
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = 1d541a9d3d3b4f219d793c4f060c1f01
+			tree = 5df8cd92758f4a48bd8b458bd4547716
+			startUT = 43896.890920674094
+			endUT = 44832.177828905718
+			prec = ccb42fea57ce4009
+			ghost = f4d5b437eb420c37
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = 4167efbc10ad4d7e9fc23674393635fd
+			tree = 5df8cd92758f4a48bd8b458bd4547716
+			startUT = 43742.017069075147
+			endUT = 44208.722062030276
+			prec = 7bd247b1dfdb3d83
+			ghost = 3deaaf05da5b4363
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = 71288de785d2472ea60da273f42ce1c6
+			tree = fc1ad3c0a1984f36bce1cde9ce519d87
+			startUT = 3.6800000000000028
+			endUT = 345.179999999976
+			prec = 0823565c9935d0b9
+			ghost = 8b0cd0f637f1e090
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = c38e2052fffb4d009de7004b66b228a5
+			tree = 5df8cd92758f4a48bd8b458bd4547716
+			startUT = 44208.722062030276
+			endUT = 44716.895805852553
+			prec = 44db76e68e5fe65e
+			ghost = 3deaaf05da5b4363
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = dc4c3950030e4d019d1587c1079fa457
+			tree = 5df8cd92758f4a48bd8b458bd4547716
+			startUT = 43561.737177733354
+			endUT = 43742.017069075147
+			prec = 21cda06edc444592
+			ghost = 3deaaf05da5b4363
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+			TOOL
+			{
+				kind = TestTooling
+				detail = command-seam
+				ut = 43561.737177733354
+			}
+		}
+		REC
+		{
+			id = e907f522a42b40308cb0ae28bacf481a
+			tree = 5df8cd92758f4a48bd8b458bd4547716
+			startUT = 43585.517177729547
+			endUT = 43601.537177726983
+			prec = 4e73d6138d62fc5f
+			ghost = 8e4b9750573b6f8d
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+	}
+	TREES
+	{
+		TREE
+		{
+			id = 5df8cd92758f4a48bd8b458bd4547716
+			hash = 81baa7849860dbcd
+			proof = 9e6d492f1fda6495c300c59c1fbe1d1d46d8b9d66d4ea6d353a99da9aacb4480
+		}
+		TREE
+		{
+			id = fc1ad3c0a1984f36bce1cde9ce519d87
+			hash = 52e2d44c9447699b
+			proof = fceab39d0a3c79b064286f683ba42623f575dc9945fcb4463130f820f099581b
+		}
+	}
+	MILESTONES
+	{
+		M
+		{
+			id = FirstCrewToSurvive
+			ut = 345.33999999997587
+			recordingId = 71288de785d2472ea60da273f42ce1c6
+			since = 1
+		}
+		M
+		{
+			id = FirstLaunch
+			ut = 4.8199999999999852
+			recordingId = 71288de785d2472ea60da273f42ce1c6
+			since = 1
+		}
+		M
+		{
+			id = Kerbin/Landing
+			ut = 342.93999999997806
+			recordingId = 71288de785d2472ea60da273f42ce1c6
+			since = 1
+		}
+		M
+		{
+			id = Kerbin/Orbit
+			ut = 43820.430920686333
+			recordingId = 4167efbc10ad4d7e9fc23674393635fd
+			since = 2
+		}
+		M
+		{
+			id = Kerbin/ReturnFromOrbit
+			ut = 44714.515805852934
+			recordingId = c38e2052fffb4d009de7004b66b228a5
+			since = 2
+		}
+		M
+		{
+			id = Kerbin/Science
+			ut = 345.33999999997587
+			recordingId = 71288de785d2472ea60da273f42ce1c6
+			since = 1
+		}
+		M
+		{
+			id = ReachedSpace
+			ut = 43742.017069075147
+			recordingId = 4167efbc10ad4d7e9fc23674393635fd
+			since = 2
+		}
+	}
+	NAMES
+	{
+		VESSEL
+		{
+			id = 18e6419a0c524734b5b1222984a08f52
+			name = CS Orbiter Debris
+		}
+		VESSEL
+		{
+			id = 1d541a9d3d3b4f219d793c4f060c1f01
+			name = CS Orbiter Debris
+		}
+		VESSEL
+		{
+			id = 4167efbc10ad4d7e9fc23674393635fd
+			name = CS Orbiter
+		}
+		VESSEL
+		{
+			id = 71288de785d2472ea60da273f42ce1c6
+			name = Jumping Flea
+		}
+		VESSEL
+		{
+			id = c38e2052fffb4d009de7004b66b228a5
+			name = CS Orbiter
+		}
+		VESSEL
+		{
+			id = dc4c3950030e4d019d1587c1079fa457
+			name = CS Orbiter
+		}
+		VESSEL
+		{
+			id = e907f522a42b40308cb0ae28bacf481a
+			name = CS Orbiter Debris
+		}
+		MISSION
+		{
+			id = 5df8cd92758f4a48bd8b458bd4547716
+			name = CS Orbiter
+		}
+		MISSION
+		{
+			id = fc1ad3c0a1984f36bce1cde9ce519d87
+			name = Jumping Flea
+		}
+	}
+	DISCLOSURE
+	{
+		testTooling = True
+		MOD_LIST
+		{
+			MOD
+			{
+				id = 0Harmony
+				version = 2.2.1.0
+			}
+			MOD
+			{
+				id = ClickThroughBlocker
+				version = 2.1.10.23
+			}
+			MOD
+			{
+				id = Google.Protobuf
+				version = 3.10.1.0
+			}
+			MOD
+			{
+				id = HarmonyKSP
+				version = 2.2.1.0
+			}
+			MOD
+			{
+				id = KRPC
+				version = 0.5.4.0
+			}
+			MOD
+			{
+				id = KRPC.Core
+				version = 0.5.4.0
+			}
+			MOD
+			{
+				id = KRPC.DockingCamera
+				version = 0.5.4.0
+			}
+			MOD
+			{
+				id = KRPC.Drawing
+				version = 0.5.4.0
+			}
+			MOD
+			{
+				id = KRPC.IO.Ports
+				version = 0.0.0.0
+			}
+			MOD
+			{
+				id = KRPC.InfernalRobotics
+				version = 0.5.4.0
+			}
+			MOD
+			{
+				id = KRPC.KerbalAlarmClock
+				version = 0.5.4.0
+			}
+			MOD
+			{
+				id = KRPC.LiDAR
+				version = 0.5.4.0
+			}
+			MOD
+			{
+				id = KRPC.MechJeb
+				version = 0.8.1.0
+			}
+			MOD
+			{
+				id = KRPC.RemoteTech
+				version = 0.5.4.0
+			}
+			MOD
+			{
+				id = KRPC.SpaceCenter
+				version = 0.5.4.0
+			}
+			MOD
+			{
+				id = KRPC.UI
+				version = 0.5.4.0
+			}
+			MOD
+			{
+				id = KSP
+				version = 0.0.0.0
+			}
+			MOD
+			{
+				id = KSPCommunityFixes
+				version = 1.41.0.0
+			}
+			MOD
+			{
+				id = KSPSteamCtrlr
+				version = 0.0.1.35
+			}
+			MOD
+			{
+				id = MechJeb2
+				version = 2.5.1.0
+			}
+			MOD
+			{
+				id = MechJebLib
+				version = 1.0.0.0
+			}
+			MOD
+			{
+				id = MechJebLibBindings
+				version = 1.0.0.0
+			}
+			MOD
+			{
+				id = ModuleManager
+				version = 4.2.3.0
+			}
+			MOD
+			{
+				id = MultipleModulePartAPI
+				version = 1.0.0.0
+			}
+			MOD
+			{
+				id = Parsek
+				version = 1.0.5.0
+			}
+			MOD
+			{
+				id = TestingTools
+				version = 0.5.4.0
+			}
+			MOD
+			{
+				id = ToolbarController
+				version = 0.1.9.14
+			}
+			MOD
+			{
+				id = alglib
+				version = 1.0.0.0
+			}
+		}
+		DIFFICULTY
+		{
+			CanQuickLoad = True
+			CanRestart = True
+			CanLeaveToEditor = True
+			AutoHireCrews = False
+			MissingCrewsRespawn = True
+			RespawnTimer = 7200
+			BypassEntryPurchaseAfterResearch = True
+			AllowStockVessels = False
+			IndestructibleFacilities = False
+			ResourceAbundance = 1
+			ReentryHeatScale = 1
+			EnableCommNet = True
+			AllowOtherLaunchSites = False
+			persistKerbalInventories = False
+			StartingFunds = 25000
+			StartingScience = 0
+			StartingReputation = 0
+			FundsGainMultiplier = 1
+			RepGainMultiplier = 1
+			ScienceGainMultiplier = 1
+			FundsLossMultiplier = 1
+			RepLossMultiplier = 1
+			RepLossDeclined = 1
+			AllowNegativeCurrency = False
+			PressurePartLimits = False
+			GPartLimits = False
+			GKerbalLimits = False
+			KerbalGToleranceMult = 1
+			ResourceTransferObeyCrossfeed = False
+			ActionGroupsAlways = False
+			BuildingImpactDamageMult = 0.05
+			PartUpgradesInSandbox = False
+			PartUpgradesInCareer = True
+			EnableFullSASInSandbox = False
+			EnableKerbalExperience = True
+			ImmediateLevelUp = False
+			requireSignalForControl = False
+			plasmaBlackout = False
+			rangeModifier = 1
+			DSNModifier = 1
+			occlusionMultiplierVac = 0.9
+			occlusionMultiplierAtm = 0.75
+			enableGroundStations = True
+		}
+	}
+}
+// parsek-proof 7384 9807907da7bfc8ab3bfb1547f45e77849ca85232c0bed9cfc0422e0761abbb60
