@@ -68,6 +68,15 @@ namespace Parsek.Tests
                 Assert.Equal("REJECTED", TestCommandRaceCommand.SetFolderVerdict(refused));
         }
 
+        [Fact]
+        public void Offline_SaysWhetherItChangedAnything()
+        {
+            Assert.Equal("racecommand offline: changed=true",
+                TestCommandRaceCommand.FormatLine(TestCommandRaceCommand.BuildHoldPayload("offline", true)));
+            Assert.Equal("racecommand online: changed=false",
+                TestCommandRaceCommand.FormatLine(TestCommandRaceCommand.BuildHoldPayload("online", false)));
+        }
+
         [Theory]
         [InlineData(false, false, false, null, "racecommand-no-race")]
         [InlineData(true, false, true, null, "folder-missing")]
@@ -102,13 +111,6 @@ namespace Parsek.Tests
         public void SyncNow_IsDoneWhenItsPollIsOver(bool waits, double seconds, bool works, bool done)
         {
             Assert.Equal(done, TestCommandRaceCommand.IsRequestedSyncDone(waits, seconds, works));
-        }
-
-        [Fact]
-        public void OfflineAndOnline_SayWhetherTheyChangedAnything()
-        {
-            Assert.Equal("racecommand offline: changed=true", TestCommandRaceCommand.FormatLine(TestCommandRaceCommand.BuildCutOffPayload("offline", true)));
-            Assert.Equal("racecommand online: changed=false", TestCommandRaceCommand.FormatLine(TestCommandRaceCommand.BuildCutOffPayload("online", false)));
         }
 
         [Fact]

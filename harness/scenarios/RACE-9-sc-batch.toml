@@ -33,9 +33,8 @@ tier = "operator"
 #   RaceLooks     2 cells. The crew wears each of the four looks, and Bob's before that; stock's suit
 #                 window offers no other suit under a race mark and every suit without one.
 #
-# MEASURED (`2026-12-23_1931`): 9 / 4 / 3 / 2 / 2 passed and 1 skipped (`SharedFilesAreDerivedInSteps`),
-# multi:5 total 21 passed 20, every line pinned whole; each of the 20 cells' own line is required too.
-# The fifth RaceExchange cell (R3E-24, 2026-12-24) has not flown: total 5 and 22, the split open until then.
+# MEASURED (`2026-12-24_0209`): 9 / 4 / 4 / 2 / 2 passed and 1 skipped (`SharedFilesAreDerivedInSteps`),
+# multi:5 total 22 passed 21, every line pinned whole; each of the 21 cells' own line is required too.
 #
 # A CATEGORY OR CELL ADDED LATER, in the pull request that brings it: its name in the RunTests list
 # and in the `runtests start` line, its own BATCH_COMPLETE line, the aggregate's count and total,
@@ -44,7 +43,7 @@ tier = "operator"
 #
 # WHAT IT DOES NOT SHOW. `[TestBatch] kept Parsek/Race/` never prints here: a Space Center batch
 # puts back persistent.sfs alone (mode=DiskOnly) and leaves the Parsek folder where it is. The
-# FLIGHT and Tracking Station hosts (RACE-10, RACE-11) print it.
+# FLIGHT and Tracking Station host (RACE-10) prints it.
 #
 # HOW THE PATTERNS WERE CHECKED BEFORE A FLIGHT. Race9LaneLogTests (xUnit) plays the setup, the
 # gate, the freeze and the tallies through the code that writes their lines, takes the cells' own
@@ -114,14 +113,14 @@ required = [
   # ---- where the cells run: the race Ana made, in Bob's save at slot 1, a test game ----
   "\\[Race\\] Create: raceId=(race_[0-9a-f]{32}) [\\s\\S]*?\\[Race\\] Join: raceId=\\1 playerId=(p_[0-9a-f]{32}) save=fresh-career-b slot=1 [\\s\\S]*?Gate: race save raceId=\\1 playerId=\\2 slot=1 scene=SPACECENTER mark=True active=True reason=race[\\s\\S]*?racecommand status: mark=true active=true reason=race raceId=\\1 playerId=\\2 slot=1 session=true race=Mun or Bust testGame=true name=Bob look=1 lastSync=none folder=ok seats=2 [\\s\\S]*?MISSIONMARK label=race9-race ut=",
 
-  # ---- the batch: as flown, but for the two lines the fifth RaceExchange cell counts in ----
+  # ---- the batch, as flown ----
   "runtests start category=RaceMode,RaceSites,RaceExchange,SpaceRace,RaceLooks isolated=false strict=false multi=5",
   "BATCH_COMPLETE v1 total=9 passed=9 failed=0 skipped=0 category=RaceMode scene=SPACECENTER",
   "BATCH_COMPLETE v1 total=4 passed=4 failed=0 skipped=0 category=RaceSites scene=SPACECENTER",
-  "BATCH_COMPLETE v1 total=5 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=RaceExchange scene=SPACECENTER",
+  "BATCH_COMPLETE v1 total=5 passed=4 failed=0 skipped=1 category=RaceExchange scene=SPACECENTER",
   "BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=SpaceRace scene=SPACECENTER",
   "BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=RaceLooks scene=SPACECENTER",
-  "BATCH_COMPLETE v1 total=22 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=multi:5 scene=SPACECENTER",
+  "BATCH_COMPLETE v1 total=22 passed=21 failed=0 skipped=1 category=multi:5 scene=SPACECENTER",
 
   # ---- RaceMode: each cell writes its line after its last check, so a skipped one has none ----
   "\\[Race\\] Join: raceId=(race_[0-9a-f]{32}) [\\s\\S]*?MarkSurvivesSaveLoad: live module instantiated and verbatim, raceId=\\1",

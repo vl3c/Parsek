@@ -151,6 +151,12 @@ report; headline values only here.
   RACE-6 (T-39) claims `two-saves` (a flight committed in one save reaches another through the
   shared folder, and the orbit stock paid in it reaches the other board) and `quickload-drop` (both leave
   the race when their player loads a save from before the flight and plays on).
+  RACE-2 (T-24) claims `import`: a shared folder with conflict copies, a half-synced share and one of a
+  newer Parsek is taken in as far as it can be trusted.
+  RACE-3 (T-26) claims `rival-ghosts`: a rival's shared flights are in another player's game at their
+  dates, are no vessels, and are still there after a rewind.
+  RACE-4 (T-27) claims `isolation`: one session played from one save without rivals and with them leaves
+  the same save.
   RACE-8 (T-25) claims `export`: what a player shares while the shared folder is away goes out later
   under its own number, and his files in the folder are put back when somebody changed or deleted them.
   RCA-1, RCB-1 and RCA-2 (T-50, T-53) claim `campaign`: two careers fly the scripted career's own

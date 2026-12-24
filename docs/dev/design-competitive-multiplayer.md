@@ -1329,8 +1329,10 @@ must know stands on the page.
 - house rules: "no retakes" (7.11), off unless the creator turns it on;
 - their own display name, of at most 8 characters (owner, 2026-12-23), and their look: "your color and suit", a row of four pictures of the
   suits, each with its player color and name, and the player clicks one (owner, 2026-12-22). The
-  pictures are the ones stock's crew list shows. The vintage and the future suit's come with their
-  expansion; without it the color fills the picture's place and the suit can be picked all the same;
+  pictures are photographs of a kerbal in the very suit the race puts on him, taken in the main menu
+  the way stock's suit window takes its own (owner, 2026-12-23: the crew list's icons were "a bit
+  squashed and unclear"). Without the vintage or the future suit's expansion the picture shows the
+  suit worn in its place;
 - the race's calendar: the creator's own (Kerbin or Earth days, or a planet pack's),
   shown in the dialog and written into the manifest, with no field of its own; it only sets
   how dates are displayed (6.6).
@@ -1869,8 +1871,8 @@ stock suits (owner preference: stock first):
 |------|------|-------|
 | 0 | Base suit | nothing |
 | 1 | Slim suit | nothing |
-| 2 | Vintage suit | Making History |
-| 3 | Future suit | Breaking Ground |
+| 2 | Vintage suit, stock's orange one | Making History |
+| 3 | Future suit, stock's blue and grey one | Breaking Ground |
 
 The slim suit's EVA parts exist by name in the base game; which install folder ships them is
 checked by spike S3 on a copy of the game without the expansions. The race rules name the
@@ -1879,15 +1881,23 @@ headless race core.
 
 Each look's UI color is fixed by the mod to match the suit's dominant color, but for the white base
 suit, whose color is a light purple (owner, 2026-12-23: white icons are too close to the player's own grey
-ones); green for the slim suit (a dark olive gray, too dark for a line on the map), blue for the
-vintage suit, orange for the future suit (spike S3, 2026-12-23). The color is used for that player's ghost labels and map icons, the icon
+ones); green for the slim suit (a dark olive gray, too dark for a line on the map), orange for the
+vintage suit, blue for the future suit (owner, 2026-12-23; the other way round before). The color is used for that player's ghost labels and map icons, the icon
 of their row in the Tracking Station's list (owner, 2026-12-23: every rival icon in map view and in the Tracking Station
 has a tinge of its player's color, and the player's own icons stay grey as in singleplayer), orbit
 lines, and their column and cells in the Space Race window. The color belongs to the look
 and is not chosen separately, so four players always have four different colors.
 
+Stock has each expansion suit in three colors, and its kerbal parts come in a light blue vintage and an
+orange future suit, the reverse of the players' colors. So the race puts the orange vintage suit
+(`vintage_<gender>_0`) and the blue future one (`future_<gender>_1`) on its kerbals, own and rival
+alike (owner, 2026-12-23: "future suit has a lot of blue, vintage should be orange"). The glowing lines
+of the future suit are the kerbal's suit light, which stays the player's choice (orange in stock).
+The kerbals of the player's own ghosts wear his look as well, so nobody changes color when a ghost becomes
+the real kerbal.
+
 **Where a DLC is missing.** The base game itself brings the base suit in four colors. A machine
-that lacks the DLC shows the blue one where the vintage look would show and the orange one where
+that lacks the DLC shows the orange one where the vintage look would show and the blue one where
 the future look would show: on the player's own kerbals if they picked it, and on a rival's ghost
 kerbals. A look is therefore always available and always distinct, with or without DLC.
 
@@ -2195,8 +2205,11 @@ Rival ghosts play at the game dates they were recorded, against the local player
   model is a copy of the stock `flag` part's own, posed as stock's planting animation leaves it (spike
   S7; as built, R3W-24).
   - It is drawn within 2.5 km of the player's vessel. A left or right click on it from up to 50 m opens the
-    stock plaque dialog, with the rival's name for the place, the text without formatting tags, and a last
-    line that says which kerbal of which player planted it. The controls answer again when it is closed.
+    stock plaque dialog, with the rival's name for the place, the text without formatting tags, and then
+    three lines of their own: which kerbal planted it, which player it belongs to, and the exact date (owner
+    2026-12-23): `Planted by Jebediah Kerman`, `Player: Ana`, `Day 31, 2:14:05`. The date is the race's (7.13), so
+    it is the same for every reader. The date that Parsek writes behind a plaque's text in the planter's own game
+    is taken off when the flag is shared. The controls answer again when it is closed.
   - The Parsek popup that was allowed in case the stock dialog could not show the text is not needed.
   - It stands at the height it was planted at, so with other terrain detail settings than the rival's it can be a
     little too high or too low.
@@ -2246,6 +2259,9 @@ Rival ghosts play at the game dates they were recorded, against the local player
   2026-11-15): that scene
   has its own playback code, separate from the flight scene's engine (15.6), and the sites
   are a quarter of the planet apart.
+- **One broken flight costs only itself.** A rival's flight whose files or place cannot be worked out is missing
+  from the view, the map or the list for a while, and tried again; every other rival's flight goes on, and so
+  does the player's own.
 - **Watching.** The Watch camera does not follow a rival ghost in the first build (owner
   answer, 13.A). The camera code identifies what it follows by its position in the player's
   own list, and the groundwork that changes that (prerefactor P3b) is deferred. A rival
@@ -3557,7 +3573,7 @@ running game.
 | The shared launch sites | All stock alternate launch sites belong to Making History; a game without it has none (`LaunchSiteExclusionZones` already checks for the expansion) | None; it is a race setting (7.3) |
 | The race mark survives an older build | Stock holds each scenario node as data and writes it back; a node whose module type is not installed is kept the same way (decompiled, 2026-12-22: `Game(ConfigNode)`, `ProtoScenarioModule(ConfigNode)`; 6.2) | None by a spike; an in-game test saves and reloads the mark |
 | Four stock looks | `ProtoCrewMember.KerbalSuit` has Default, Vintage, Future, Slim; Vintage and Future belong to the DLCs; per kerbal the suit, the combo id and the light color are saved | S3: confirm each look in game and pick the four UI colors. The suit picker's one opener and its suit, helmet and light controls are known by decompile; the task that blocks the picker (plan, looks phase) re-checks them and proves the block in game (7.4) |
-| Stock-like replacements | Mods add suit sets with `SUITCOMBOS` config nodes (suit type, gender, textures, sprite); stock supports this since 1.10 | Not needed (S3, 2026-12-23): the base game brings the base suit in blue and orange too, and those stand in for the vintage and the future suit (7.4). A machine without the DLC loads a DLC suit as the base suit and writes it back so |
+| Stock-like replacements | Mods add suit sets with `SUITCOMBOS` config nodes (suit type, gender, textures, sprite); stock supports this since 1.10 | Not needed (S3, 2026-12-23): the base game brings the base suit in orange and blue too, and those stand in for the vintage and the future suit (7.4). A machine without the DLC loads a DLC suit as the base suit and writes it back so |
 | Look on ghost kerbals | Parsek builds EVA ghosts from the stock EVA part model | S3: apply a suit texture to the ghost |
 | Start New asks first | Stock's Start New button is `MainMenu.newGameBtn`, a public `TextProButton3D`; stock sets its public `onTap` once, to its private `NewGame`, which opens the window that picks the game type (decompiled, 2026-12-22). No entry is added to the menu | PROVEN 2026-12-22 (S6): the window opens in place of stock's, takes arrow keys and Enter, Singleplayer leads to stock's own window unchanged, and the menu sleeps behind it and wakes on every way out; the pages fit at UI scale 1.5 and 2 |
 | A Parsek window that looks like stock | Stock's own UI skin, `HighLogic.UISkin`, is a list of styles, each a sprite with borders, text colors and sizes per state; Parsek's windows draw with `HighLogic.Skin`, an older and plainer skin (decompiled, 2026-12-22) | PROVEN 2026-12-22 (S6): the skin is copied in 6 to 10 ms and takes 0.19 MB; the on/off switch comes out too big and looks off when it is on, to be fixed by the window's task |
@@ -3669,7 +3685,7 @@ also put to the owner, and the design follows it until the owner answers (13.C).
 | Setup lives in Controllers (`ParsekRaceSetup`) behind an interface the UI declares; the UI does not create a save through the `RaceWorld` facade | 7.2, 15.4 |
 | The race world is reconciled at every scene load request against the loaded game's mark, not only on the way to the main menu | 7.1, 15.7 |
 | The whole-save isolation lane compares the two saves under a canonical comparison in which only listed time values may differ, each with a written reason; byte identity is proven headless (question Q-13) | 6.4, 11 |
-| Where a DLC is missing, the vintage and the future look are stock's own blue and orange base suits, the blue one dyed in the player's color; Parsek ships no suit and adds none to the stock suit picker (answers Q-20, makes Q-19 moot; shown to the owner with the pictures of spike S3) | 7.4 |
+| Where a DLC is missing, the vintage and the future look are stock's own orange and blue base suits, the blue one dyed in the player's color; Parsek ships no suit and adds none to the stock suit picker (answers Q-20, makes Q-19 moot; shown to the owner with the pictures of spike S3) | 7.4 |
 | The first board of a session is compared with what the player was last told, so a first lost while the game was closed is announced once, at the next Space Center or Tracking Station; the load itself posts nothing (which changes are announced is the owner's, Q-14 and Q-16, 13.A) | 7.8 |
 | What the race content table compares: the tree nodes (id, cost, parents, any-or-all, hidden when empty), each counted part's node and, in Career with the entry purchase bypass off, its entry cost, the part upgrades a part names, the experiment values and the body science multipliers, and each counted part's gameplay values; an extra branch with no counted part and a counted part this install lacks are not differences | 7.2 |
 | The gameplay values are a fixed list (mass, cost, crew, resource capacities, engine, wing, parachute and heat shield values, torque, antenna power, generator and converter rates, heat limits, crash tolerance, drag fields, the same values in upgrades, module types); cosmetic fields never count; a variant that changes values has its own fingerprint; one more module of a kind the part has is a change, a module of a new kind is only named | 7.2 |

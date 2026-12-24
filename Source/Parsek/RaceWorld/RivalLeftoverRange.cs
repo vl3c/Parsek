@@ -30,8 +30,17 @@ namespace Parsek
             nextTick = realSeconds + TickSeconds;
             near.Clear();
             for (int i = 0; i < flights.Count; i++)
-                if (!flights[i].HasPayload && flights[i].Playable && flights[i].IsLeftoverAt(ut) && distanceOf(flights[i], ut) <= OpenMeters)
-                    near.Add(flights[i]);
+                try
+                {
+                    if (!flights[i].HasPayload && flights[i].Playable && flights[i].IsLeftoverAt(ut) && distanceOf(flights[i], ut) <= OpenMeters)
+                        near.Add(flights[i]);
+                }
+                catch (Exception ex)
+                {
+                    // Far away then; the others go on.
+                    ParsekLog.WarnRateLimited(RivalFlight.LogTag, "range-failed-" + flights[i].RecordingId, "distance threw player="
+                        + flights[i].Header.PlayerId + " rec=" + flights[i].Header.RecordingId + " " + ParsekLog.DescribeException(ex), 60.0);
+                }
         }
     }
 }

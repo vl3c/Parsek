@@ -1268,9 +1268,8 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     this scene has nothing left to do, with the newest own standing and each rival's
     #     (`ownSeq= ownFlights= rivals= rival1=<id>,<seq>,<flights>,<files>/<of>`). Starts nothing;
     #     with now=true it first asks for a poll, and it answers offline too.
-    #   RaceCommand action=offline|online (T-19), any scene of a running race, SINGLE-PHASE: the
-    #     shared folder counts as away for the exchange until `online`, a load of another save or
-    #     another folder. No file is touched.
+    #   RaceCommand action=offline | online (T-19), SINGLE-PHASE, also with no race: every shared
+    #     folder reads as gone to the exchange until `online`, across loads (`changed=`).
     "RaceCommand",
     # ADDITIVE (77 -> 78 implemented, reserved unchanged at 4), multiplayer plan R1-10:
     #   RaceSetup action=create race= name= folder= mode= preset= [look= sites= noRetakes=

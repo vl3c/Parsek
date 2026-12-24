@@ -24,12 +24,10 @@ namespace Parsek.Tests.Race
 
         private string Players => Path.Combine(SharedPath, "players", session.Link.PlayerId);
 
-        private RaceMainThreadTransport Transport => Assert.IsType<RaceMainThreadTransport>(session.Sync.Transport);
-
         private void CutOff(string action, bool cut)
         {
-            ParsekLog.Info(Seam, TestCommandRaceCommand.FormatLine(TestCommandRaceCommand.BuildCutOffPayload(action, Transport.IsCutOff != cut)));
-            Transport.IsCutOff = cut;
+            ParsekLog.Info(Seam, TestCommandRaceCommand.FormatLine(TestCommandRaceCommand.BuildHoldPayload(action, RaceMainThreadTransport.HeldOffline != cut)));
+            RaceMainThreadTransport.HeldOffline = cut;
         }
 
         private void PlayToTheFlight()

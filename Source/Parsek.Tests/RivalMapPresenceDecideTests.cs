@@ -53,12 +53,15 @@ namespace Parsek.Tests
             internal readonly List<string> Calls = new List<string>();
             internal readonly Dictionary<uint, PlaybackTrajectoryStyle> Styles = new Dictionary<uint, PlaybackTrajectoryStyle>();
             internal bool Refuse;
+            /// <summary>"what rec" of a call that throws.</summary>
+            internal string Throws;
             private uint next = 100;
 
             public bool TryCreate(RivalFlight flight, RivalMapPlace place, double ut, PlaybackTrajectoryStyle style, out uint pid)
             {
                 pid = 0;
                 Calls.Add("create " + flight.Header.RecordingId + " " + place.PlaceKind);
+                Fail("create", flight.Header.RecordingId);
                 if (Refuse)
                     return false;
                 pid = next++;
@@ -66,15 +69,31 @@ namespace Parsek.Tests
                 return true;
             }
 
+            private void Fail(string what, string rec)
+            {
+                if (Throws == what + " " + rec)
+                    throw new InvalidOperationException("broken " + what);
+            }
+
             public bool IsAlive(uint pid) => Live.ContainsKey(pid);
 
-            public void SetOrbit(uint pid, OrbitSegment segment) => Calls.Add("orbit " + Live[pid] + " " + segment.startUT);
+            public void SetOrbit(uint pid, OrbitSegment segment)
+            {
+                Calls.Add("orbit " + Live[pid] + " " + segment.startUT);
+                Fail("orbit", Live[pid]);
+            }
 
-            public void ApplyStyle(uint pid, PlaybackTrajectoryStyle style) => Styles[pid] = style;
+            public void ApplyStyle(uint pid, PlaybackTrajectoryStyle style)
+            {
+                Fail("style", Live[pid]);
+                Styles[pid] = style;
+            }
 
             public void Remove(uint pid, string reason, bool sceneEnds)
             {
                 Calls.Add("remove " + pid + " " + reason + (sceneEnds ? " scene ends" : ""));
+                if (Live.TryGetValue(pid, out string rec))
+                    Fail("remove", rec);
                 Live.Remove(pid);
             }
         }
@@ -282,6 +301,77 @@ namespace Parsek.Tests
             Tick(map, 250);
             Assert.Equal(new[] { "create rec1 Orbit" }, Called());
             Assert.Single(logLines, l => l.Contains("map vessel not built player=ana rec=rec1"));
+        }
+
+        /// <summary>One flight that throws: the ones after it keep their vessels, and it is tried again after its pause.</summary>
+        [Theory]
+        [InlineData("create", "create bad Sample", null)]
+        [InlineData("style", "create bad Sample", "remove 100 failed")]
+        public void AFlightThatThrows_IsPaused_AndTheOthersGoOn(string where, string first, string removal)
+        {
+            RivalFlight bad = Mission("bad");
+            RivalFlight good = Mission("good", "bela");
+            RivalMapPresence map = NewMap(bad, good);
+            vessels.Throws = where + " bad";
+            Tick(map, 110);
+            Assert.Equal(new[] { first, "create good Sample" }, Called());
+            Assert.NotEqual(0u, map.PidOf(good));
+            Assert.Single(logLines, l => l.Contains("[RivalLane] map tick threw player=ana rec=bad") && l.Contains("broken " + where));
+
+            for (double until = clock + RivalMapPresence.PauseSeconds - 2 * RivalMapPresence.TickSeconds; clock <= until;)
+                Tick(map, 110);
+            Assert.Equal(removal == null ? new string[0] : new[] { removal }, Called());
+            Assert.Equal(0u, map.PidOf(bad));
+            Assert.Equal(1, map.Count);
+
+            vessels.Throws = null;
+            Tick(map, 110);
+            Tick(map, 110);
+            Assert.Equal(new[] { "create bad Sample" }, Called());
+            Assert.Equal(2, map.Count);
+        }
+
+        [Fact]
+        public void AnOrbitThatThrows_TakesOnlyItsFlightOffTheMap()
+        {
+            RivalFlight bad = Mission("bad");
+            RivalFlight good = Mission("good", "bela");
+            RivalMapPresence map = NewMap(bad, good);
+            Tick(map, 110);
+            Called();
+            vessels.Throws = "orbit bad";
+            Tick(map, 250);
+            Tick(map, 250);
+            Assert.Equal(new[] { "orbit bad 200", "orbit good 200", "remove 100 failed" }, Called());
+            Assert.Equal(1, map.Count);
+        }
+
+        [Fact]
+        public void ARemovalThatThrows_LeavesNoOtherVesselBehind()
+        {
+            RivalFlight bad = Mission("bad");
+            RivalMapPresence map = NewMap(bad, Mission("good", "bela"));
+            Tick(map, 110);
+            Called();
+            vessels.Throws = "remove bad";
+            map.Dispose();
+            Assert.Equal(new[] { "remove 100 disposed", "remove 101 disposed" }, Called());
+            Assert.Equal(0, map.Count);
+        }
+
+        [Fact]
+        public void APoseThatThrows_IsNowhere_AndTheTickTakesItsVesselAway()
+        {
+            RivalFlight bad = Mission("bad");
+            RivalMapPresence map = NewMap(bad, Mission("good", "bela"));
+            Tick(map, 110);
+            Called();
+            GhostMapVessels.FindBodyByNameForTesting = _ => throw new InvalidOperationException("broken body");
+            Assert.True(map.TryGetPose(new GhostMapVesselOwner("ana", bad.RecordingId), 110, out ForeignGhostPose pose));
+            Assert.Equal(GhostIconPoseKind.BeforeStart, pose.Kind);
+            Tick(map, 110);
+            Assert.Equal(new[] { "remove 100 failed" }, Called());
+            Assert.Single(logLines, l => l.Contains("map pose threw player=ana rec=bad"));
         }
 
         [Fact]

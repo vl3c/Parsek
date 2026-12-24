@@ -105,9 +105,6 @@ namespace Parsek
         /// <summary><see cref="RequestSyncNow"/> was called and its poll has not begun.</summary>
         internal bool IsSyncRequested => requested;
 
-        /// <summary>To the shared folder; null when none is named, and before the scene's exchange began.</summary>
-        internal IRaceTransport Transport => ports?.Transport;
-
         internal RaceSyncDriver(IRaceFolder folder)
         {
             this.folder = folder;

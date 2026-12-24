@@ -860,10 +860,11 @@ Dropped: replaced by R1-06 (OV-11).
   answers `lastSync=`, `ownSeq=`, `ownFlights=`, `rivals=` and per rival `rival<i>=<id>,<seq>,<flights>,<files
   here>/<files named>`; reasons and refusals are in the log's own `[RaceSync]` lines. Refused in a flight
   (`racecommand-in-flight`), where the folder is not touched.
-- **As built, the rest (2026-12-24, branch `mp/r3e-24-exchange-check`):** `offline` and `online` set one switch of the
-  main-thread transport, which then answers every request as if the folder were not there; it lasts over the
-  scenes of the save. `sync now=true` asks for a poll, as Sync now does, and answers when it is over, offline too:
-  without it a lane would wait up to a minute for the next poll of its scene.
+- **As built, `offline|online` (2026-12-23, branch `mp/t-26-rival-lanes`):** a switch on the transport,
+  `RaceMainThreadTransport.HeldOffline`, for the process and across loads, also before a race is joined, so that RACE-4
+  can make a race save that has never seen its rivals.
+- **As built, `sync now=true` (2026-12-24, branch `mp/r3e-24-exchange-check`):** it asks for a poll, as Sync now does, and
+  answers when that is over, offline too: without it a lane would wait up to a minute for the next poll of its scene.
 
 ### T-20 `ListHandles kind=rivals`
 
@@ -964,6 +965,9 @@ Dropped: replaced by R3W-29 (OV-20).
 - **Registers:** catalog, D19 `import`, `refusal`, status.
 - **Size:** S. **Depends on:** T-17, T-19, T-20, T-21; soft: R3W-20 (the Tracking Station
   step). **PC:** yes.
+- **As built (2026-12-23, branch `mp/t-26-rival-lanes`):** a join of the staged folder as the fourth player, so no
+  overlay is needed; the Tracking Station is reached by `GoToTrackingStation`, at 1305 s. `Race2LaneLogTests` runs the
+  same steps on a copy of the folder and turns red for 9 kinds of defect.
 - **Risk:** low.
 
 ### T-25 Lane RACE-8-export-self-heal-offline
@@ -1003,6 +1007,10 @@ Dropped: replaced by R3W-29 (OV-20).
 - **Proof:** lane; leak scan.
 - **Registers:** catalog, D19 `rival-ghosts`, status.
 - **Size:** M. **Depends on:** T-17, T-19, T-20. **PC:** yes.
+- **As built (2026-12-23, branch `mp/t-26-rival-lanes`):** a join of the staged folder, no overlay. The dates are 1305,
+  38305, 45005 and 70505 s, each at least 100 s after its event. The flag is left out: no flight of the folder plants
+  one, and RACE-23's cells hold it. The second launch is from the VAB, since the rewind leaves the first ship on the
+  runway. `Race3LaneLogTests` runs the same steps on a copy of the folder and turns red for 13 kinds of defect.
 - **Risk:** medium; the warp lands near, not on, each UT, so the waits target after-event
   UTs with margin.
 
@@ -1025,6 +1033,16 @@ Dropped: replaced by R3W-29 (OV-20).
 - **Risk:** high; anything nondeterministic in a stock save (a vessel that moves under
   physics, a contract offer drawn at random) shows as a diff that is not a leak. The first
   flights are reading runs; each new mask entry needs a written reason.
+- **As built (2026-12-23, branch `mp/t-26-rival-lanes`):** one race save and not two: he joins with the exchange held
+  off (T-19's `offline`), saves, and plays the session twice from that save, the second time `online`. Two joins would
+  differ in player id, site and roster before any rival is there. The comparison is a key of the `raceParse` row,
+  `sameSession`; it knows a list of numbers and a node to skip, and asteroids and
+  applicants no longer shift the vessels and kerbals beside them. The pad is the runway, and the ship stays on it.
+  The first reading (2026-12-23) had 91 differences and none was a rival's. Both sessions start from the main menu since,
+  because Parsek keeps its ledger over a load inside the running game. The mask names the launched ship's ids and
+  settling, stock's random draws and time stamps, each with its reason. The second reading had 9 more of the same kind,
+  and the comparison is armed since: a difference that the mask does not name turns the lane red. LIVE-PROVEN that way
+  the same day (`2026-12-23_1846`).
 
 ### T-28 Lane RACE-6-two-saves-in-turn
 
@@ -1243,8 +1261,11 @@ so it is flown last, and only in such a window (2026-12-22).
     boot, so it takes `batchVacuityOptOut` as RACE-20 does. A boot's tally keeps every cell it has run, so
     the second line reads 21, not 1.
   - Each cell writes one line after its last check and the lanes require those lines, so between them no
-    cell can be skipped unseen. RACE-23 flew green on 2026-12-23; RACE-24 still owes a green flight.
-  - Still open: RACE-10 for `RaceSitesFlight`, `RaceFacts`, `SpaceRaceFlight` and `RaceLooksFlight`.
+    cell can be skipped unseen. Both flew green on 2026-12-23.
+- **As built, the race-save half (2026-12-23, branch `mp/t-26-rival-lanes`):** RACE-10-flight-batch, as planned: it creates
+  and joins its own race and runs `SpaceRaceFlight`, `RaceFacts` and `RaceSitesFlight` on the player's own pad, then goes on
+  to the Tracking Station (T-36). A step per category, since a lane with batches in two scenes may name only one category a
+  step. `RaceLooksFlight` has no cell yet. Green on 2026-12-23, 13 of 13 cells.
 
 ### T-36 Lane RACE-11-ts-batch (the TRACKSTATION host)
 
@@ -1263,8 +1284,10 @@ so it is flown last, and only in such a window (2026-12-22).
   categories join when they land). **PC:** yes.
 - **Risk:** low; a short batch in one scene.
 - **As built, the rival half (2026-12-23):** `RaceRivalLaneTrackingStation` runs at the end of RACE-24
-  (T-35's as-built note). Still open: RACE-11 for `RaceSitesTrackingStation`,
-  `RaceFactsTrackingStation` and `RaceRivalIsolationTrackingStation`.
+  (T-35's as-built note).
+- **As built, the race-save half (2026-12-23):** no lane RACE-11. `RaceSitesTrackingStation` and
+  `RaceFactsTrackingStation` run at the end of RACE-10, on the ship it left on the pad, which saves a boot and a race.
+  `RaceRivalIsolationTrackingStation` has no cell yet.
 
 ### T-37 The changed-file scenario and the keep rule after the end date (late half of T-31)
 
@@ -1282,6 +1305,22 @@ so it is flown last, and only in such a window (2026-12-22).
 - **Registers:** none.
 - **Size:** S. **Depends on:** T-31, R3E-19, R3E-20, R6-03. **PC:** no.
 - **Risk:** low.
+- **As built** (branch `mp/t-37-late-changes`), where the text above is wrong or says less:
+  - **Three players, not two.** Ana owns the folder, Ben saw the real standing, Cy comes late. The receipt that Cy's game
+    disagrees with has to be a third player's, and it is also what lets Cy's game take the real standing when it is back.
+  - **Builder files, the real exchange.** The standings come from `RaceFolderBuilder`, and the player's own game
+    (`RaceSimMachine`) sends them and puts them back. Such a save has none of the flights, so its game prunes nothing: the
+    test deletes by `KeepRule` itself, and when a game deletes stays with `RaceSyncPruneTests`.
+  - **Every player shares before the first look.** A game that has shared nothing shares an empty standing 1 at its first look.
+  - **The mutations** are planted in the files of Ben's PC between two looks (`witness.cfg`, the kept standings), not in
+    production code: one forgets what was seen, one gives every refusal a file proof that no file has.
+  - **The bad file** is drawn: a trajectory, a ghost or a tree file of the newest flight; the same with one or two more
+    shares while it is bad; or an older standing itself.
+  - **After the end:** 23 shares, of which only the first reaches anything. A standing in which a date first was is kept,
+    so a player who reaches something in each keeps them all. The last share before the end reaches nothing and its flight goes on
+    afterwards: otherwise other clauses of `KeepRule` keep it and its files too, and nothing is proven.
+  - **Found, not fixed:** without anybody's receipt, a game whose first look finds an edited last standing before the end
+    keeps another final board than the others (todo MP-WITNESS, known limits).
 
 ### T-38 `raceParse` verifier row with the gated leak scan (early half of T-21)
 

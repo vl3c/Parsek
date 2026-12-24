@@ -4831,15 +4831,18 @@ def _machine_names() -> Tuple[str, ...]:
 
 def _race_parse_row(rp: "raceparse.RaceParseResult", drive: DriveResult) -> Dict:
     snap = drive.race_snapshot or {}
-    return {"status": rp.status, "reason": "", "gating": rp.gating, "leaked": rp.leaked,
-            "folderLeaked": rp.folder_leaked,
-            "folder": rp.folder.to_dict(raceparse.ROW_FINDINGS_CAP) if rp.folder else None,
-            "unevaluable": rp.unevaluable, "raceSnapshot": snap.get("path"),
-            "folderFiles": rp.folder_files, "folderErrors": list(rp.folder_errors),
-            "unrecognised": list(rp.unrecognised[:raceparse.ROW_FINDINGS_CAP]),
-            "saves": [r.to_dict() for r in rp.saves],
-            "mismatches": rp.mismatches[:raceparse.ROW_FINDINGS_CAP],
-            "structure": rp.structure.to_dict()}
+    row = {"status": rp.status, "reason": "", "gating": rp.gating, "leaked": rp.leaked,
+           "folderLeaked": rp.folder_leaked,
+           "folder": rp.folder.to_dict(raceparse.ROW_FINDINGS_CAP) if rp.folder else None,
+           "unevaluable": rp.unevaluable, "raceSnapshot": snap.get("path"),
+           "folderFiles": rp.folder_files, "folderErrors": list(rp.folder_errors),
+           "unrecognised": list(rp.unrecognised[:raceparse.ROW_FINDINGS_CAP]),
+           "saves": [r.to_dict() for r in rp.saves],
+           "mismatches": rp.mismatches[:raceparse.ROW_FINDINGS_CAP],
+           "structure": rp.structure.to_dict()}
+    if rp.same_session is not None:
+        row["sameSession"] = rp.same_session.to_dict()
+    return row
 
 
 def _run_race_parse(spec: Dict, save_dir: str, run_save_name: str, instance_dir: str,
@@ -4906,6 +4909,13 @@ def _run_race_parse(spec: Dict, save_dir: str, run_save_name: str, instance_dir:
                        if rp.folder_leaked
                        else "proved nothing -> INVALID(%s)" % hlib.RACE_PARSE_INVALID_SUBKIND,
                        mismatches[:raceparse.ROW_FINDINGS_CAP]))
+    pair = rp.same_session
+    if pair is not None:
+        log = logger.warn if rp.same_session_mismatches else logger.info
+        log("Verify", "raceParse same session status=%s gating=%s save=%s findings=%d masked=%d: %s"
+            % (pair.result.status, pair.gating, pair.save or "-", len(pair.result.findings),
+               len(pair.result.masked),
+               rp.same_session_mismatches[:raceparse.ROW_FINDINGS_CAP]))
     structure = rp.structure
     logger.info("Verify", "verify raceStructure status=%s gating=%s declared=%s players=%s"
                 % (structure.status, structure.gating, structure.declared,
@@ -9242,6 +9252,12 @@ def print_dry_run_plan(selected: Sequence[Dict], instance_root_fn, logger: Harne
                                    hlib.RACE_PARSE_INVALID_SUBKIND))
             else:
                 verify_line += ", raceParse(report-only leak scan)"
+            pair = (exp.get(raceparse.RACE_BLOCK) or {}).get(raceparse.SAME_SESSION_KEY)
+            if pair:
+                verify_line += ", sameSession(%s against %s, %s)" % (
+                    pair.get(raceparse.SAME_SESSION_WITH_KEY),
+                    pair.get(raceparse.SAME_SESSION_WITHOUT_KEY),
+                    "armed" if pair.get(raceparse.GATING_KEY) else "report-only")
             if raceparse.race_structure_armed(exp):
                 verify_line += (", raceStructure(armed: a window that does not hold -> "
                                 "PARSEK-FAIL(%s))" % hlib.RACE_STRUCTURE_SUBKIND)

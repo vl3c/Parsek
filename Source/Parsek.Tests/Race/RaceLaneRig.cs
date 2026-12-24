@@ -38,6 +38,7 @@ namespace Parsek.Tests.Race
 
         public void Dispose()
         {
+            RaceMainThreadTransport.HeldOffline = false;
             RaceSites.Reconcile(SitesState.Stock, "test");
             RaceSites.WorldForTesting = null;
             Reset();

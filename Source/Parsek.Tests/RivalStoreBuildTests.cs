@@ -53,7 +53,7 @@ namespace Parsek.Tests
 
         private RivalStore Build()
         {
-            return RivalStore.Build(Verdicts(), folder, RivalFlightFlattenTests.Body);
+            return RivalStore.Build(Verdicts(), folder, RivalFlightFlattenTests.Body, GameCalendar.StockKerbin);
         }
 
         private static string[] Names(RivalStore store)
@@ -141,7 +141,7 @@ namespace Parsek.Tests
             List<RivalStandingVerdict> verdicts = Verdicts();
             verdicts[0].Shared.Trees.RemoveAll(t => t.Id == Of("late").Id);
 
-            RivalStore store = RivalStore.Build(verdicts, folder, RivalFlightFlattenTests.Body);
+            RivalStore store = RivalStore.Build(verdicts, folder, RivalFlightFlattenTests.Body, GameCalendar.StockKerbin);
 
             Assert.Empty(store.Flights);
             Assert.EndsWith(" keptOut[no-tree]=1 keptOut[tree-on-its-way]=2", BuiltLine());
@@ -240,7 +240,7 @@ namespace Parsek.Tests
 
             Assert.Equal(new[] { "other", "walk", "walk" }, store.Flags.Select(f => f.RecordingId));
             Assert.All(store.Flags, f => Assert.Equal(cy.Id, f.PlayerId));
-            Assert.Equal("Hi\n\nPlanted by Jeb (Cy)", store.Flags[0].PlaqueText);
+            Assert.Equal("Hi\n\nPlanted by Jeb\nPlayer: Cy\nDay 1, 0:00:15", store.Flags[0].PlaqueText);
             Assert.EndsWith(" flags=3 notPlanted[launch-area]=1", BuiltLine());
         }
 
@@ -451,7 +451,7 @@ namespace Parsek.Tests
             var folder = new RaceFolder(temp);
             new RivalCacheBuilder(ana).WriteTo(folder);
 
-            RivalStore store = RivalStore.Build(RivalCache.ReadVerdicts(folder), folder, RivalFlightFlattenTests.Body);
+            RivalStore store = RivalStore.Build(RivalCache.ReadVerdicts(folder), folder, RivalFlightFlattenTests.Body, GameCalendar.StockKerbin);
 
             RivalFlight flight = Assert.Single(store.Flights);
             Assert.Equal("Hopper", flight.Header.VesselName);

@@ -10,12 +10,11 @@ namespace Parsek.TestCommands
     /// one verb with an <c>action=</c> argument, <c>RouteCommand</c>'s shape.
     /// <c>status</c> only reads: the race gate's answers and the race mark, and in a running race the
     /// session, the shared folder's state and its seats. <c>set-folder path=</c> (T-12) names the
-    /// folder again, through <see cref="RacePlayerSettings"/>. <c>offline</c> and <c>online</c> (T-19)
-    /// take the shared folder away from the exchange and give it back
-    /// (<see cref="RaceMainThreadTransport.IsCutOff"/>). These are single-phase. <c>sync</c>
+    /// folder again, through <see cref="RacePlayerSettings"/>. Both are single-phase. <c>sync</c>
     /// (T-19) is two-phase: it waits until the exchange of the scene has nothing left to do and says
     /// where every player stands. It starts nothing itself; <c>sync now=true</c> first asks for a poll,
-    /// as Sync now in Settings does.
+    /// as Sync now in Settings does. <c>offline</c> and <c>online</c> (T-19, single-phase) hold the
+    /// exchange off every shared folder and let it back, also before a race is joined; no file is touched.
     /// </summary>
     internal static class TestCommandRaceCommand
     {
@@ -142,6 +141,16 @@ namespace Parsek.TestCommands
             };
         }
 
+        /// <summary>The OK payload of <c>action=offline</c> and <c>action=online</c>.</summary>
+        internal static List<KeyValuePair<string, string>> BuildHoldPayload(string action, bool changed)
+        {
+            return new List<KeyValuePair<string, string>>
+            {
+                new KeyValuePair<string, string>("action", action),
+                new KeyValuePair<string, string>("changed", Bool(changed)),
+            };
+        }
+
         /// <summary>Null, or why there is no exchange to wait for.</summary>
         /// <param name="frozen">Why no race file may be written now; null when it may.</param>
         internal static string DecideSyncStart(bool hasSession, bool hasFolder, bool inFlight, string frozen)
@@ -170,16 +179,6 @@ namespace Parsek.TestCommands
         internal static bool IsRequestedSyncDone(bool waits, double seconds, bool works)
         {
             return !waits && seconds >= SyncMinSeconds && !works;
-        }
-
-        /// <summary>The OK payload of <c>action=offline</c> and <c>action=online</c>.</summary>
-        internal static List<KeyValuePair<string, string>> BuildCutOffPayload(string action, bool changed)
-        {
-            return new List<KeyValuePair<string, string>>
-            {
-                new KeyValuePair<string, string>("action", action),
-                new KeyValuePair<string, string>("changed", Bool(changed)),
-            };
         }
 
         /// <summary>The OK payload of <c>action=sync</c>: the newest own standing, and the one in effect of each rival.</summary>

@@ -831,9 +831,16 @@ values = ["committed-interaction-claiming", "ghost-conversion-quicksave",
 # one race exchange a flight through the shared folder, and the flight leaves the race when its player
 # loads a save from before it and plays on. `campaign` (multiplayer T-50 and T-53, claimed by RCA-1-first-orbit,
 # RCB-1-earlier-orbit and RCA-2-mun-flyby): two careers fly the scripted career's own flights in one race, in
-# turn, and a first changes hands because the later turn flew it on an earlier day. `export` (multiplayer T-25,
-# claimed by RACE-8-export-self-heal-offline): what a player shares while the shared folder is away goes out
-# later, and his own files in it are put back when somebody changed or deleted them.
+# turn, and a first changes hands because the later turn flew it on an earlier day.
+# `import` (multiplayer T-24, claimed by RACE-2-import-generator-folder): a shared folder with conflict
+# copies, a half-synced share and one of a newer Parsek is taken in as far as it can be trusted.
+# `rival-ghosts` (multiplayer T-26, claimed by RACE-3-rival-ghosts-flight): a rival's shared flights fly in
+# another player's game at their dates, are no vessels, and are still there after a rewind.
+# `isolation` (multiplayer T-27, claimed by RACE-4-isolation-whole-save): one session played from one save
+# without rivals and with them leaves the same save. `export` (multiplayer T-25, claimed by
+# RACE-8-export-self-heal-offline): what a player shares while the shared folder is away goes out later, and
+# his own files in it are put back when somebody changed or deleted them.
 [D19]  # competitive multiplayer race
 values = ["stock-sites", "create", "join", "refusal", "ingame", "setup-ui", "player-sites", "launch-rules",
-          "content-check", "refused-load", "two-saves", "quickload-drop", "campaign", "export"]
+          "content-check", "refused-load", "two-saves", "quickload-drop", "import",
+          "rival-ghosts", "isolation", "campaign", "export"]

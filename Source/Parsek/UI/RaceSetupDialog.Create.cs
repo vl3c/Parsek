@@ -239,11 +239,11 @@ namespace Parsek
                 string owner = whoHas(look);
                 RaceLook row = RaceLookTable.LookAt(look);
                 var color = new Color32((byte)(row.UiRgb >> 16), (byte)(row.UiRgb >> 8), (byte)row.UiRgb, 255);
-                var size = new Vector2(64f, 64f);
+                var size = new Vector2(RaceSuitPictures.ShownWidth, RaceSuitPictures.ShownHeight);
                 DialogGUIImage picture = art.Suits[look] != null
                     ? new DialogGUIImage(size, Vector2.zero, Color.white, art.Suits[look])
                     : new DialogGUIImage(size, Vector2.zero, color, Texture2D.whiteTexture);
-                var bar = new DialogGUIImage(new Vector2(88f, 10f), Vector2.zero, color, Texture2D.whiteTexture);
+                var bar = new DialogGUIImage(new Vector2(RaceSuitPictures.ShownWidth, 10f), Vector2.zero, color, Texture2D.whiteTexture);
                 playerColors.Add(bar);
                 if (art.Suits[look] == null)
                     playerColors.Add(picture);
@@ -251,7 +251,7 @@ namespace Parsek
                 {
                     if (on && owner == null)
                         pick(look);
-                }, 104f, 126f)
+                }, 104f, 178f)
                 {
                     guiStyle = art.Skin.customStyles[RowButton],
                     OptionInteractableCondition = () => owner == null,
@@ -301,9 +301,21 @@ namespace Parsek
             return new DialogGUILabel(text, art.Skin.customStyles[WhiteText], true);
         }
 
-        private static DialogGUIBase Row(string label, DialogGUIBase control)
+        private DialogGUIBase Row(string label, DialogGUIBase control)
         {
-            return new DialogGUIHorizontalLayout(new DialogGUILabel(label, true), new DialogGUIFlexibleSpace(), control);
+            return new DialogGUIHorizontalLayout(RowLabel(label), new DialogGUIFlexibleSpace(), control);
+        }
+
+        /// <summary>
+        /// The label left of an input box or of a list of choices. Stock makes a label as tall as its text
+        /// and puts it at the top of the row (decompiled KSP 1.12.5, <c>DialogGUILabel</c>); one as tall as
+        /// a control, with its text in the middle, stands level with the box or the first choice.
+        /// </summary>
+        private DialogGUILabel RowLabel(string text)
+        {
+            var label = new DialogGUILabel(text, true) { size = new Vector2(-1f, ControlHeight) };
+            rowLabels.Add(label);
+            return label;
         }
 
         /// <summary>
@@ -342,11 +354,29 @@ namespace Parsek
             foreach (KeyValuePair<DialogGUITextInput, Action<string>> field in fields)
             {
                 TMP_InputField input = field.Key.uiItem.GetComponent<TMP_InputField>();
+                CenterText(input);
                 // Names show as they are typed, and Escape closes the page without taking them back.
                 input.richText = false;
                 input.restoreOriginalTextOnEscape = false;
                 input.onValueChanged.AddListener(typed => ForgetAnswers());
             }
+        }
+
+        /// <summary>
+        /// In stock's box the text, and the hint in its place, stand a unit above the middle: the area
+        /// that holds them is not centered (measured in KSP 1.12.5, prefab <c>UITextInputPrefab</c>).
+        /// </summary>
+        private static void CenterText(TMP_InputField input)
+        {
+            input.textComponent.alignment = TextAlignmentOptions.Left;
+            if (input.placeholder is TMP_Text hint)
+                hint.alignment = TextAlignmentOptions.Left;
+            RectTransform area = input.textViewport;
+            if (area == null || !Mathf.Approximately(area.anchorMin.y + area.anchorMax.y, 1f))
+                return;
+            var off = new Vector2(0f, (area.offsetMin.y + area.offsetMax.y) / 2f);
+            area.offsetMin -= off;
+            area.offsetMax -= off;
         }
 
         /// <summary>

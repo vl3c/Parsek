@@ -858,15 +858,17 @@ either (vintage: orange sleeves, future: white-gray; seen 2026-12-23), so this i
 ## MP-RIVAL-DRESSER: a rival's ghost kerbals wear the rival's suit, `RaceLookDresser` [MERGED 2026-12-23 (PR 3492); multiplayer R5-08 and R5-12, design 7.4; no player-visible change, nothing calls it in play until R5-09]
 
 - **Colors (S3a).** Light purple (0xE0B0FF) for the white base suit (owner, 2026-12-23; white before), green (0x4FA83A) for the slim suit, whose cloth is a dark
-  olive gray, blue for the vintage one, orange for the future one. Read off the suits and stock's own
-  picker, kept apart in hue. Light purple is close to the blue for a red-blind player, so a rival's
+  olive gray, orange for the vintage one, blue for the future one (owner, 2026-12-23; swapped that evening). Kept apart
+  in hue. Light purple is close to the blue for a red-blind player, so a rival's
   name stands beside the color.
-- **Without an expansion** the vintage look is stock's blue base suit and the future look stock's orange
-  one (`default_<gender>_3`, `_0`). Seen on the PC on 2026-12-23 on a copy without the expansions: stock
+- **The suits match since the same evening:** stock's kerbal parts come in a light blue vintage and an orange
+  future suit; the race puts on stock's orange vintage (`vintage_<gender>_0`) and blue future one
+  (`future_<gender>_1`), on ghosts and on the player's own kerbals.
+- **Without an expansion** the vintage look is stock's orange base suit and the future look stock's blue
+  one (`default_<gender>_0`, `_3`). Seen on the PC on 2026-12-23 on a copy without the expansions: stock
   lists both and the base game holds their textures. No art is made, nothing ships.
 - **The blue one is dyed** in the player's blue since 2026-12-23 (branch `mp/r5-12-blue-suit`): stock's own is
-  mostly white from the front. The vintage suit itself, where Making History is installed, stays as stock
-  made it. The owner can still choose the undyed one (card of 2026-12-23): `ReplacementIsDyed` in
+  mostly white from the front. The future suit itself, where Breaking Ground is installed, is not dyed. The owner can still choose the undyed one (card of 2026-12-23): `ReplacementIsDyed` in
   `RaceLookTable` turns it off.
 - **The dresser** builds any recorded kerbal as the look's own part where it is installed, else as the
   base part with that suit's main texture and bump map on a copy that goes with the ghost.
@@ -1212,7 +1214,13 @@ has at most 8 characters (same ruling; design 7.2): MP-PLAYER-NAME-LENGTH.
 
 Decided in it:
 
-- **A fault in a rival's files stops the rivals for the scene**, never the player's own flight.
+- **A fault in one rival's flight costs that flight only** (2026-12-23, branch `mp/t-26-rival-lanes`, the rivals' half of
+  GPE2-5): on the map it is off for 10 s and then tried again, its files are not opened, its flag is left out for the scene;
+  a map vessel whose build fails half way is taken down again, so no save can write it as a ship of the player's (that
+  half is shared with the own ghosts and open on main). In the flight scene the pause is the engine's own (main's PR 3553;
+  `RivalPlaybackPolicyTests.AFlightThatThrows_LeavesTheOtherRivalsTheirFrame`); a fault outside the flights (name labels,
+  the late placement, the teardown) still stops the rivals for the scene. Never the player's own flight. Log: `map tick threw player=P rec=R, off the map for 10 s: ...`, `flag threw player=P rec=R`,
+  `distance threw player=P rec=R` (warnings).
 - **Two engines, two log memories**: `ParsekLog.EnterLane`. Every line of the rival engine ends in
   ` | lane=rival`.
 - **Nothing of a rival is watched, spawned or counted** in the player's diagnostics.
@@ -1263,7 +1271,8 @@ Known limits, each minor:
 
 What: a flag of a rival's shared file is drawn within 2.5 km of the active vessel, from the date it was planted until the
 date it was taken away. It is a copy of the stock flag's model with no vessel, no collider and nothing in the save. A left
-or right click within 50 m opens stock's own plaque dialog. `RivalFlag` reads it and cleans its texts, `RivalStore.Flags`
+or right click within 50 m opens stock's own plaque dialog, which ends with who planted it, for which player and on what
+day and time (owner 2026-12-23). `RivalFlag` reads it and cleans its texts, `RivalStore.Flags`
 holds it, `RivalFlags` draws it and reads the pointer.
 
 Log: `[RivalStore] built ... flags=N notPlanted[no-body|no-place|launch-area|too-many]=N`, `[RivalFlight] flag up` and
@@ -1668,9 +1677,9 @@ folder and the seat, or start over in a player's seat. The checks, the create an
 
 Decided in it:
 
-- **The suit row says "Your color and suit" and shows four pictures** (owner, 2026-12-22), the ones
-  stock's crew list has. The vintage and the future one are in their expansion's bundle: without it
-  the player color fills the tile, and the suit can still be picked.
+- **The suit row says "Your color and suit" and shows four pictures** (owner, 2026-12-22): photographs
+  of a kerbal in the race's suits, taken in the main menu as stock's suit window takes its own (owner,
+  2026-12-23, over the crew list's icons). Without an expansion the picture shows the suit worn instead.
 - **Next on the first page runs every check of the create,** so the second page has nothing that can
   be wrong but a folder that changed meanwhile.
 - **Stock's difficulty panel stands in the page's place,** and the settings that count are the ones it
@@ -1686,11 +1695,17 @@ Decided in it:
 - **The colors come from `RaceLookTable` alone,** each with a dark edge: light purple and green show on
   a light tile as on a dark one.
 - **A page higher than the screen scrolls, its buttons do not.**
+- **A label stands level with its input box or its first choice, and the text in a box or beside a choice
+  is in the middle of it** (owner, 2026-12-23: "make sure input boxes and text align properly"). Stock puts a
+  label at the top of its row and the text of a box one unit above the middle. `RaceSetupMenuTests.CheckRows`
+  measures every such row of every page at UI scale 1, 1.5 and 2 (RACE-21, and RACE-9 for the two pages in
+  the game); at most 1 unit, 0.00 as flown.
 
 - **"Allow play without scoring" is on the second Create page,** ticked at first, and the Join page says
   what the creator picked. So far it is only written down: the check it governs is R1-20's.
 
-Left: the tree and part check (R1-20). Owed on
+Left, small: in a 1280x720 window at UI scale 2, stock's top bar in the game covers the title of "Your Name, Color
+and Suit" (its fields and buttons are free). Left: the tree and part check (R1-20). Owed on
 the PC: RACE-21, once also on an install without expansions (the color blocks), and stock's panel at
 UI scale 1.5 and 2 stays stock's own fault.
 
@@ -2592,6 +2607,8 @@ date carries the teleport's mark, so nobody holds the row and it gives no points
 - The structure facets of the race evaluator (T-21): declared, report-only; to be armed after two reading runs (one read,
   `2026-12-24_0014`). The host
   save, which is in no race, no longer counts as a save that could not be read (`raceparse._structure_of`).
+- ~~`RaceCommand action=offline|online` (T-19's other half) is not built~~ Built 2026-12-23 on
+  `mp/t-26-rival-lanes`; RACE-8 (T-25) and RACE-4 (T-27) use it.
 
 ## MP-RACE8: the lane of a shared folder that is away and of damaged files in it, RACE-8, and the exchange check in the game [BUILT 2026-12-24, branch `mp/r3e-24-exchange-check`, FLOWN ONCE, NOT YET GREEN; multiplayer T-25, T-19 and R3E-24; test only, no player-visible change]
 
@@ -2603,7 +2620,7 @@ folder on the disk. Contracts: `docs/dev/design-autotest-command-seam.md` (`####
 (`raceFolder`).
 
 First flight `2026-12-24_0207`: every pattern matched, INVALID on the armed leak scan, which has no rival to look for in a
-race of one player and only reports now. Owed: a green flight of RACE-8; RACE-9 with its twenty-second cell; the structure
+race of one player and only reports now. RACE-9 is green with its twenty-second cell (`2026-12-24_0209`). Owed: a green flight of RACE-8; the structure
 facets after a second reading run (T-21).
 
 ## MP-RACE6-FINDINGS: a message in flight about flights that have not left yet, and a saved flight that waits [FIXED 2026-12-23, branch `mp/r3e-20-heal`, #3581; found with RACE-6; multiplayer R3E-17, R3E-22; race saves only]
@@ -2720,7 +2737,7 @@ Not measured: what the write times of the own subfolder's listing cost on KSP's 
 Sync now (`RaceSyncDriver.EndPauses`) ends the stop, and in a copy says that this is the save to go on with: `local.cfg` gets its
 name. The line in Settings says both pauses (`RaceSettingsText.Waits`).
 
-Owed: R1-26 (the Continue page's note for a copy); a green flight of its lane (MP-RACE8); T-37.
+Owed: R1-26 (the Continue page's note for a copy); a green flight of its lane (MP-RACE8); ~~T-37~~ (`TwoMachineChangedFileTests`).
 
 Gates: `RaceSyncHealTests`, `RaceMainThreadTransportTests.ThePort_SaysWhetherAFileIsRight_AndWritesOverOneOnlyWhenTold`,
 `RaceSyncLoopbackTests.ATakenOrChangedFile_IsPutBackByItsPlayersGame_AndTheMarkGoes`, `RaceSyncSimulatorTests` (all shapes; what people changed
@@ -2756,9 +2773,12 @@ file keeps it, unmarked, until the writer has shared once or twice more: nobody 
 minutes, under the file's own name, marks its player until the rest is there.
 In a race with an end date, a game that took an edited standing as its first sight of that number keeps the marks `two-versions` and
 `chain` after the repair, beside the right newest standing: the walk goes on to the last standing before the end and finds the pair again.
+That last one is then the edited one, so the final board of that game stays another one than everybody else's (found by T-37). It takes a
+game whose first look falls between the edit and the repair, and nobody's receipt for that number: with one, the real standing is taken and
+no mark is left, with an end date too (`TwoMachineChangedFileTests`, both cases).
 
 Owed: ~~R3E-20 (the writer's game puts the file back)~~ (MP-SELF-HEAL; its `RequestProof` can spare the copies); R3E-21 (nothing is pruned from
-`rivals/`); T-37 (the changed-file scenario on the simulator); T-21 (windows to
+`rivals/`); ~~T-37 (the changed-file scenario on the simulator)~~ (`TwoMachineChangedFileTests`); T-21 (windows to
 arm the `witness` facet of `raceparse.py`, report-only today).
 
 Gates: `RaceSyncWitnessTests`, `RaceSyncLoopbackTests`, `RaceSyncImportTests` (all faults, each read twice from the cache alone),
