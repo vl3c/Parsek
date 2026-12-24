@@ -18,7 +18,7 @@ namespace Parsek.InGameTests
 
         private static readonly string[] ClipModules = { "ModuleAirbag", "FloaterModule", "LifeBoat", "USIAnimation" };
 
-        private static readonly string[] WheelModules = { KspWheelSpec.BaseModuleName };
+        private static readonly string[] WheelModules = { KspWheelModule.BaseModuleName };
 
         [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
             Description = "Every USI airbag, float, life boat and landing frame moves its part on its own event")]
@@ -27,12 +27,12 @@ namespace Parsek.InGameTests
         [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
             Description = "Every KSPWheel leg and landing gear folds out on its event, over its own time, and stands")]
         public void EveryFoldingWheelFoldsOut()
-            => OnEveryPart("wheel folds", new[] { KspWheelSpec.DeploymentModuleName, KspWheelSpec.GearModuleName }, prefab =>
+            => OnEveryPart("wheel folds", new[] { KspWheelModule.DeploymentModuleName, KspWheelModule.GearModuleName }, prefab =>
             {
                 double t0 = Planetarium.GetUniversalTime();
-                Recording rec = Fixture(prefab, t0, (KspWheelSpec.BaseModuleName, KspWheelSpec.StateField, "RETRACTED"));
+                Recording rec = Fixture(prefab, t0, (KspWheelModule.BaseModuleName, KspWheelModule.StateField, "RETRACTED"));
                 AddEvent(rec, t0 + 100.0, PartEventType.DeployableExtended, midx: ModPartModulePoll.ModuleNames(prefab)
-                    .IndexOf(KspWheelSpec.BaseModuleName));
+                    .IndexOf(KspWheelModule.BaseModuleName));
                 string problem = null;
                 WithGhost(rec, state =>
                 {
@@ -136,7 +136,7 @@ namespace Parsek.InGameTests
                 (double micros, int pieces) = MeasureRover(ap.partPrefab, ksp);
                 if (pieces > 0) (ksp ? wheels : stock).Add((ap.name, micros, pieces));
             }
-            if (wheels.Count == 0) InGameAssert.Skip("no loaded part carries " + KspWheelSpec.BaseModuleName);
+            if (wheels.Count == 0) InGameAssert.Skip("no loaded part carries " + KspWheelModule.BaseModuleName);
             Report("KSPWheel", wheels);
             Report("stock", stock);
             foreach (var (name, micros, _) in wheels)

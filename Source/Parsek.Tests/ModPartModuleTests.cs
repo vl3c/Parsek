@@ -97,7 +97,7 @@ namespace Parsek.Tests
                 {
                     // A KSPWheel leg's clip is another module's: KspWheelSpec reads it.
                     Assert.True(row.clipField != null || row.clipName != null
-                        || row.moduleName == KspWheelSpec.BaseModuleName, row.moduleName);
+                        || row.moduleName == KspWheelModule.BaseModuleName, row.moduleName);
                     Assert.True(row.deployedTime == 0f || row.deployedTime == 1f, row.moduleName);
                     Assert.Equal(1f, row.deployedTime + row.StowedTime);
                 }

@@ -20,7 +20,7 @@ namespace Parsek
             float stowed = spec.foldInverted ? 1f : 0f;
             DeployableGhostInfo info = spec.gear != null ? null : ResolveSampledStatesToDeployableInfo(
                 prefab, SampleModPartClipStates(prefab, spec.foldClip, stowed, 1f - stowed),
-                modelNode, persistentId, partName, KspWheelSpec.DeploymentModuleName, logUnresolved: false);
+                modelNode, persistentId, partName, KspWheelModule.DeploymentModuleName, logUnresolved: false);
             if (info == null)
                 info = new DeployableGhostInfo
                 {
@@ -256,8 +256,8 @@ namespace Parsek
                 synthesizedMotionInfos?.kspWheels?.parts.Find(p => p.partPersistentId == persistentId);
             if (part == null) return;
             part.constraints = constraints;
-            string saved = GhostPartScale.FindModule(partNode, KspWheelSpec.BaseModuleName)?.GetValue(KspWheelSpec.StateField);
-            part.deployed = !part.folds || !KspWheelSpec.IsFoldedState(saved);
+            string saved = GhostPartScale.FindModule(partNode, KspWheelModule.BaseModuleName)?.GetValue(KspWheelModule.StateField);
+            part.deployed = !part.folds || !KspWheelModule.IsFoldedState(saved);
             part.deployFraction = part.deployed ? 1f : 0f;
             GhostPlaybackLogic.PoseKspWheelPartOnce(part);
         }

@@ -511,18 +511,15 @@ namespace Parsek
                 moduleName = "USIAnimation", family = ModPartStateFamily.Deploy, stateField = "isDeployed",
                 clipField = "deployAnimationName", clipName = "Deploy", layerField = "PrimaryLayer",
                 startMarked = true, ownClip = true,
-                clips = new[]
-                {
-                    new ModClipRow { kind = ModClipKind.DeployLoop, clipField = "secondaryAnimationName" },
-                },
             },
             // KSPWheel (Kerbal Foundries and other wheel packs). A leg's state is its base module's; the
             // clip, its speed and the sliders are other modules' (KspWheelSpec), so the row names no clip.
             new ModPartModuleRow
             {
-                moduleName = KspWheelSpec.BaseModuleName, family = ModPartStateFamily.Deploy,
-                stateField = KspWheelSpec.StateField, onValue = "DEPLOYED|DEPLOYING", offValue = "RETRACTED|RETRACTING",
-                startMarked = true, ownClip = true, requiresModule = KspWheelSpec.DeploymentModuleName + "|" + KspWheelSpec.GearModuleName,
+                moduleName = KspWheelModule.BaseModuleName, family = ModPartStateFamily.Deploy,
+                stateField = KspWheelModule.StateField, onValue = "DEPLOYED|DEPLOYING", offValue = "RETRACTED|RETRACTING",
+                startMarked = true, ownClip = true,
+                requiresModule = KspWheelModule.DeploymentModuleName + "|" + KspWheelModule.GearModuleName,
             },
         };
 

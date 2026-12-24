@@ -352,7 +352,7 @@ namespace Parsek.Tests
         [Fact]
         public void ALegIsRecordedByItsBaseModule_AndOnlyWhenThePartFolds()
         {
-            ModPartModuleRow row = ModPartModuleTable.RowsOf(KspWheelSpec.BaseModuleName).Single();
+            ModPartModuleRow row = ModPartModuleTable.RowsOf(KspWheelModule.BaseModuleName).Single();
             Assert.True(row.AppliesTo(new[] { "KSPWheelBase", "KSPWheelAdjustableGear" }));
             Assert.False(row.AppliesTo(new[] { "KSPWheelBase", "KSPWheelTracks" }));
             Assert.True(ModPartModuleTable.TryGetOwningRow(

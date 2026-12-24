@@ -285,7 +285,7 @@ namespace Parsek
         {
             ConfigNode tweak = FindModule(snapshotPart, GhostPartScaleFields.ModuleName);
             ConfigNode infernal = FindModule(snapshotPart, InfernalRoboticsServo.SizeModuleName);
-            ConfigNode wheel = FindModule(snapshotPart, KspWheelSpec.BaseModuleName);
+            ConfigNode wheel = FindModule(snapshotPart, KspWheelModule.BaseModuleName);
             GhostPartScaleResult result = tweak == null ? Classify(new GhostPartScaleRead())
                 : ClassifyLogged(snapshotPart, GhostPartScaleFields.ModuleName, GhostPartScaleFields.ReadSaved(tweak));
             if (infernal != null)
@@ -293,7 +293,7 @@ namespace Parsek
                     GhostPartScaleFields.ReadSavedInfernalSize(infernal)));
             // KSPWheelBase.setScale puts its own size choice on every child of the model.
             if (wheel != null)
-                result = Times(result, ClassifyLogged(snapshotPart, KspWheelSpec.BaseModuleName,
+                result = Times(result, ClassifyLogged(snapshotPart, KspWheelModule.BaseModuleName,
                     GhostPartScaleFields.ReadSavedFactor(wheel, KspWheelSpec.ScaleField)));
             return result;
         }

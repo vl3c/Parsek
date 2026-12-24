@@ -100,18 +100,13 @@ namespace Parsek
     /// </summary>
     internal sealed class KspWheelSpec
     {
-        internal const string BaseModuleName = "KSPWheelBase";
-        internal const string DeploymentModuleName = "KSPWheelDeployment";
         internal const string RotationModuleName = "KSPWheelRotation";
         internal const string SteeringModuleName = "KSPWheelSteering";
         internal const string SuspensionModuleName = "KSPWheelSuspension";
         internal const string SliderModuleName = "KSPWheelAdjustableDeployment";
-        internal const string GearModuleName = "KSPWheelAdjustableGear";
         internal const string TracksModuleName = "KSPWheelTracks";
         internal const string ConstraintsModuleName = "KSPWheelConstraints";
         internal const string SidedModelModuleName = "KSPWheelSidedModel";
-        internal const string StateField = "persistentState";
-        internal const string BrokenState = "BROKEN";
         internal const string ScaleField = "scale";
 
         /// <summary>The wheels of each KSPWheelBase, in module order.</summary>
@@ -132,13 +127,7 @@ namespace Parsek
         private float gearSteering;
 
         internal static bool HasBase(ConfigNode partConfig)
-            => GhostPartScale.FindModule(partConfig, BaseModuleName) != null;
-
-        internal static bool IsFoldedState(string state)
-            => state != null && state.Trim().StartsWith("RETRACT", StringComparison.OrdinalIgnoreCase);
-
-        internal static bool IsBrokenState(string state)
-            => string.Equals(state?.Trim(), BrokenState, StringComparison.OrdinalIgnoreCase);
+            => GhostPartScale.FindModule(partConfig, KspWheelModule.BaseModuleName) != null;
 
         /// <summary>The wheel a piece belongs to; null when the config names one that is not there.</summary>
         internal KspWheelColliderSpec WheelOf(KspWheelPieceSpec piece)
@@ -162,7 +151,7 @@ namespace Parsek
                 ConfigNode saved = ProceduralPartShape.SavedModule(savedPart, name, occurrence);
                 switch (name)
                 {
-                    case BaseModuleName:
+                    case KspWheelModule.BaseModuleName:
                         spec.bases.Add(ReadWheels(module));
                         spec.springRatings.Add(Number(saved, "springRating", Number(module, "springRating", 0.5f)));
                         break;
@@ -178,7 +167,7 @@ namespace Parsek
                     case SliderModuleName:
                         AddSliders(spec.sliders, module, saved);
                         break;
-                    case DeploymentModuleName:
+                    case KspWheelModule.DeploymentModuleName:
                         spec.folds = true;
                         spec.foldClip = module.GetValue("animationName")?.Trim();
                         spec.foldSpeed = Number(module, "animationSpeed", 1f);
@@ -193,7 +182,7 @@ namespace Parsek
                             direction = (int)Number(module, "trackDir", 1f) * (Flag(saved, "invertTrackTexture") ? -1 : 1),
                         });
                         break;
-                    case GearModuleName:
+                    case KspWheelModule.GearModuleName:
                         spec.folds = true;
                         spec.foldSpeed = Number(module, "animationSpeed", 0.25f);
                         spec.gear = ReadGear(module, saved);
