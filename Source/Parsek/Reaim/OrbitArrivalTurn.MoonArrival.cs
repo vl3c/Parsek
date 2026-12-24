@@ -9,7 +9,9 @@ namespace Parsek.Reaim
     /// place of the target's day: every window turns the whole recorded arrival by its own angle psi, the
     /// orbits round the planet and those round the moon alike, and the clock lets psi / 360 of the moon's
     /// orbit go by, so the moon stands where the turned arrival meets it. The ground of a moon that always
-    /// shows its planet the same side has turned by psi with it, so a landing comes down on its spot.
+    /// shows its planet the same side has turned by psi with it, so a landing comes down on its spot. On a moon
+    /// that turns by itself each window takes a turn its ground has made too
+    /// (<see cref="LandingTurnHold.Terms.TurnsOntoItsGround"/>).
     /// <para>One angle carries a moon that goes round evenly, near the plane of the planet's equator. At any
     /// other the ships' last coast is aimed at the moon again in every window (<see cref="IMoonAim"/>).
     /// This file says which flights and which moons those are. Stored data and plain numbers only, pure.</para>
@@ -23,7 +25,8 @@ namespace Parsek.Reaim
         /// <summary>The moon's orbit is stretched or tilted, so after a turn it stands beside the arrival, and
         /// the ships cannot be aimed at it.</summary>
         internal const string ReasonMoonOffTheTurn = "moon-off-the-turn";
-        /// <summary>The flight touches the ground of a moon that does not keep one side to its planet.</summary>
+        /// <summary>The flight touches the ground of a moon that neither keeps one side to its planet nor turns
+        /// often enough for every launch to find its landing place (<see cref="LandingTurnHold.GroundComesRound"/>).</summary>
         internal const string ReasonMoonSpins = "moon-spins";
         /// <summary>The planet or the moon does not turn, so what a turn does to samples over its ground is
         /// not known.</summary>
@@ -102,8 +105,8 @@ namespace Parsek.Reaim
                 return ReasonTouchesTarget;
             if (!Turns(m.RotationPeriodOf(target)) || !Turns(m.RotationPeriodOf(moon)))
                 return ReasonBodyStandsStill;
-            if (m.Touched.Contains(moon)
-                && !(Math.Abs(i.TargetRotationPeriodSeconds / m.RotationPeriodOf(moon) - 1.0) * 180.0 <= MoonGroundDriftDeg))
+            if (m.Touched.Contains(moon) && !KeepsItsSide(i.TargetRotationPeriodSeconds, m.RotationPeriodOf(moon))
+                && !LandingTurnHold.GroundComesRound(i.TargetRotationPeriodSeconds, m.RotationPeriodOf(moon)))
                 return ReasonMoonSpins;
 
             List<Recording> pieces = LaterLinePieces(tm, i.Members, arr);
@@ -138,6 +141,10 @@ namespace Parsek.Reaim
             string notAimed = m.AimAt == null ? string.Empty : m.AimAt(moon);
             return notAimed == null ? null : ReasonMoonOffTheTurn + (notAimed.Length == 0 ? notAimed : ":" + notAimed);
         }
+
+        /// <summary>Whether a moon always shows its planet the same side, so its ground turns with its lap.</summary>
+        internal static bool KeepsItsSide(double lapSeconds, double daySeconds)
+            => Math.Abs(lapSeconds / daySeconds - 1.0) * 180.0 <= MoonGroundDriftDeg;
 
         private static bool Turns(double periodSeconds)
             => periodSeconds != 0.0 && !double.IsNaN(periodSeconds) && !double.IsInfinity(periodSeconds);

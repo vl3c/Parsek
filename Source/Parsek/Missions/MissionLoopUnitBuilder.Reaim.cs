@@ -1300,28 +1300,35 @@ namespace Parsek
                         // says why here, once per build.
                         if (!plan.OrbitArrivalTurnEligible)
                         {
+                            ArrivalHoldPlanner.ArrivalHoldResult turnHold = HoldForTheMoonAlone(launch.ArrivalHold, turnDestSet, bodyInfo);
                             Parsek.Reaim.OrbitArrivalTurn.LandingEligibilityInputs landingInputs =
                                 LandingTurnInputs(
-                                    plan, turnDestSet, transitedBodyRotationMode, bodyInfo, launch.ArrivalHold, launch.LoiterCuts,
+                                    plan, turnDestSet, transitedBodyRotationMode, bodyInfo, turnHold, launch.LoiterCuts,
                                     spanStartUT, spanEndUT, ArrivalCadenceSeconds(launch),
                                     launch.LaunchHold.Engaged ? launch.LaunchHold.RotationPeriodSeconds : double.NaN,
                                     descentEngage || plan.ArrivalRestitchEligible,
                                     memberIndices, turnInputs.TransferMember, turnMembers, turnRiders);
                             landingInputs.TurnedLinePieces = LandingTurnLinePieces(pieceSet, committed);
-                            AskForCompanions(ref landingInputs, committed, plan, launch.LoiterCuts, launch.ArrivalHold,
+                            AskForCompanions(ref landingInputs, committed, plan, launch.LoiterCuts, turnHold,
                                 descentEngage, bodyInfo, launch.RetimedForUT);
                             var riderOutcome = new Parsek.Reaim.OrbitArrivalTurn.LandingRiderOutcome();
                             string arrivalMoon = null;
                             MoonArrivalAim moonAim = null;
+                            double groundDaySeconds = 0.0;
                             string landingDecline = request.Settings.FollowsEarlierRules
                                 ? DeclineEarlierRun
-                                : IsHeldForOneMoon(launch.ArrivalHold)
+                                : IsHeldForOneMoon(turnHold)
                                 ? DecideMoonArrival(
-                                    landingInputs, launch.ArrivalHold, memberIndices, committed, bodyInfo, memberWindowByIndex,
-                                    riderOutcome, out arrivalMoon, out moonAim)
+                                    landingInputs, turnHold, memberIndices, committed, bodyInfo, memberWindowByIndex,
+                                    riderOutcome, out arrivalMoon, out moonAim, out groundDaySeconds)
                                 : Parsek.Reaim.OrbitArrivalTurn.DecideLandingEligibility(landingInputs, riderOutcome);
                             plan.LaterPieces = SettleLaterPieces(mission.Name, pieceSet, landingDecline == null,
                                 WouldLandingTurnTakePieces(landingInputs, landingDecline, pieceSet, committed));
+                            if (arrivalMoon != null)
+                            {
+                                launch.ArrivalHold = turnHold;
+                                launch.ArrivalHold.AmberReason = null;
+                            }
                             if (landingDecline == null)
                                 plan.LaterPieces = AddCompanions(
                                     mission.Name, plan.LaterPieces, riderOutcome.TurnedCompanions, committed,
@@ -1331,7 +1338,7 @@ namespace Parsek
                             plan.ArrivalMoon = arrivalMoon;
                             plan.MoonAim = moonAim;
                             plan.LandingHold = landingDecline == null
-                                ? LandingHoldTerms(launch.ArrivalHold, launch.CadenceSeconds, launch.ReaimSchedule?.MoonLaunch, arrivalMoon != null, moonAim)
+                                ? LandingHoldTerms(launch.ArrivalHold, launch.CadenceSeconds, launch.ReaimSchedule?.MoonLaunch, arrivalMoon != null, moonAim, groundDaySeconds)
                                 : default(Parsek.Reaim.LandingTurnHold.Terms);
                             plan.LandingTurnRiderIds = landingDecline == null && riderOutcome.TurnedRiderIds.Count > 0
                                 ? riderOutcome.TurnedRiderIds.ToArray()

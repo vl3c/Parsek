@@ -59,6 +59,7 @@ namespace Parsek.Reaim
             hold.JointSecondaryToleranceSeconds = tolerance;
             hold.JointMaxWholeHoldPeriods = budget;
             hold.ConfigMoonCount = moonCount;
+            hold.FirstLaterSeconds = liveEntryUT - recordedArrivalUT;
             if (!MissionPeriodicity.SuppressLogging)
             {
                 var ic = CultureInfo.InvariantCulture;
@@ -69,6 +70,23 @@ namespace Parsek.Reaim
                     "s worstRun=" + lattice.WorstMissRun.ToString(ic) + " budget=" + budget.ToString(ic));
             }
             return true;
+        }
+
+        /// <summary>The same first arrival as <paramref name="hold"/>, a moon hold, waiting for its one moon to
+        /// come round (<paramref name="lapSeconds"/>) and for nothing else. Pure.</summary>
+        internal static ArrivalHoldResult ForOneMoon(in ArrivalHoldResult hold, double lapSeconds)
+        {
+            ArrivalHoldResult alone = ArrivalHoldResult.None;
+            alone.HoldSeconds = WholePeriodWhenAligned(
+                GhostPlaybackLogic.ComputeArrivalAlignHoldSeconds(
+                    hold.HoldAtUT, hold.HoldAtUT + hold.FirstLaterSeconds, lapSeconds), lapSeconds);
+            alone.HoldAtUT = hold.HoldAtUT;
+            alone.AlignPeriodSeconds = lapSeconds;
+            alone.Applied = true;
+            alone.IsConfigHold = true;
+            alone.ConfigMoonCount = 1;
+            alone.FirstLaterSeconds = hold.FirstLaterSeconds;
+            return alone;
         }
 
         private static bool IsSamePeriod(double a, double b)

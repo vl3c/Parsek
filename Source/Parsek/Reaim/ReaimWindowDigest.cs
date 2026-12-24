@@ -65,6 +65,11 @@ namespace Parsek.Reaim
                 h = Mix(h, plan.LandingHold.FirstHoldSeconds);
                 h = Mix(h, plan.LandingHold.CadenceSeconds);
                 h = Mix(h, plan.LandingHold.TargetDaySeconds);
+                if (plan.LandingHold.GroundTurnsByItself)
+                {
+                    h = Mix(h, plan.LandingHold.GroundDaySeconds);
+                    h = Mix(h, plan.LandingHold.FirstLaterSeconds);
+                }
             }
 
             // Only a flight aimed from a burn round the Sun carries these, so every other digest is unchanged.

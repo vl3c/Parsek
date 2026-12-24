@@ -125,10 +125,10 @@ namespace Parsek
                     continue;
                 MoonBend bend = null;
                 if (!orbits.TryGetValue(crossing.Ship, out List<ShipOrbit> ship)
-                    || !TryFindEdge(ship, crossing.UT, out int before))
-                    reason = "a ship passes the moon's edge without a recorded orbit on both sides";
+                    || !TryFindEdge(ship, crossing.UT, out int atPlanet, out int atMoon))
+                    reason = "a ship passes the moon's edge without a recorded orbit";
                 else
-                    bend = Aimed(crossing, ship, before, orbits, flown, beside, result.bends, planetGravParameter,
+                    bend = Aimed(crossing, ship, atPlanet, atMoon, orbits, flown, beside, result.bends, planetGravParameter,
                         moonReachMeters, burnLimit, place, out reason);
                 if (bend == null)
                     return null;
@@ -198,30 +198,31 @@ namespace Parsek
             }
         }
 
-        // The last orbit before the crossing whose next one is about the other body.
-        private static bool TryFindEdge(List<ShipOrbit> ship, double crossingUT, out int before)
+        // The orbit round the planet that ends or starts at the crossing, and the one about the moon on its other
+        // side: -1 for a ship that flew all the way through the edge under power, off rails.
+        private static bool TryFindEdge(List<ShipOrbit> ship, double crossingUT, out int atPlanet, out int atMoon)
         {
-            for (before = 0; before + 1 < ship.Count; before++)
-            {
-                ShipOrbit a = ship[before], b = ship[before + 1];
-                if (a.AtMoon != b.AtMoon
-                    && a.Segment.endUT >= crossingUT - MaxEdgeGapSeconds && a.Segment.endUT <= crossingUT + SameInstantSeconds
-                    && b.Segment.startUT <= crossingUT + MaxEdgeGapSeconds && b.Segment.startUT >= crossingUT - SameInstantSeconds)
-                    return true;
-            }
-            return false;
+            // The orbits are in order: the last one that ends there, and the first one that starts there.
+            int ends = ship.FindLastIndex(o => o.Segment.endUT >= crossingUT - MaxEdgeGapSeconds
+                && o.Segment.endUT <= crossingUT + SameInstantSeconds);
+            int starts = ship.FindIndex(o => o.Segment.startUT <= crossingUT + MaxEdgeGapSeconds
+                && o.Segment.startUT >= crossingUT - SameInstantSeconds);
+            atPlanet = ends >= 0 && !ship[ends].AtMoon ? ends : starts >= 0 && !ship[starts].AtMoon ? starts : -1;
+            atMoon = ends >= 0 && ship[ends].AtMoon ? ends : starts >= 0 && ship[starts].AtMoon ? starts : -1;
+            return atPlanet >= 0;
         }
 
         private static MoonBend Aimed(
-            in MoonTrip.Crossing crossing, List<ShipOrbit> ship, int before,
+            in MoonTrip.Crossing crossing, List<ShipOrbit> ship, int planetSide, int moonSide,
             Dictionary<uint, List<ShipOrbit>> orbits, Dictionary<uint, List<KeyValuePair<double, double>>> flown,
             List<KeyValuePair<uint, TrackSection>> beside, IReadOnlyList<MoonBend> aimed, double gravParameter, double moonReachMeters, double burnLimit, PlaceOnLap place, out string reason)
         {
-            bool arrives = !ship[before].AtMoon;
-            ShipOrbit atPlanet = ship[arrives ? before : before + 1], atMoon = ship[arrives ? before + 1 : before];
-            atPlanet.Orbit.GetStateAtUT(crossing.UT, out Vector3d position, out Vector3d velocity);
-            atMoon.Orbit.GetStateAtUT(crossing.UT, out Vector3d edgePosition, out Vector3d edgeVelocity);
-            place(crossing.UT, 0.0, out Vector3d moonPosition, out _, out _);
+            bool arrives = ship[planetSide].Segment.endUT <= crossing.UT + SameInstantSeconds;
+            ship[planetSide].Orbit.GetStateAtUT(crossing.UT, out Vector3d position, out Vector3d velocity);
+            place(crossing.UT, 0.0, out Vector3d moonPosition, out Vector3d moonVelocity, out _);
+            Vector3d edgePosition = position - moonPosition, edgeVelocity = velocity - moonVelocity;
+            if (moonSide >= 0)
+                ship[moonSide].Orbit.GetStateAtUT(crossing.UT, out edgePosition, out edgeVelocity);
             double mismatch = (position - moonPosition - edgePosition).magnitude;
             if (!(mismatch <= MaxEdgeMismatch * moonReachMeters))
             {
@@ -246,7 +247,7 @@ namespace Parsek
             int bestGood = 0;
             double bestBurn = double.PositiveInfinity, dearest = 0.0;
             // From the edge outward, as long as the recorded burns between are small ones.
-            for (int i = arrives ? before : before + 1; i >= 0 && i < ship.Count && !ship[i].AtMoon; i += arrives ? -1 : 1)
+            for (int i = planetSide; i >= 0 && i < ship.Count && !ship[i].AtMoon; i += arrives ? -1 : 1)
             {
                 bool asked = false, any = false;
                 OrbitSegment s = ship[i].Segment;
@@ -262,7 +263,7 @@ namespace Parsek
                     ship[i].Orbit.GetStateAtUT(jointUT, out Vector3d jointPosition, out Vector3d jointVelocity);
                     var bend = new MoonBend(crossing.Ship, arrives, crossing.UT, jointUT, gravParameter,
                         jointPosition, jointVelocity, edgePosition, edgeVelocity);
-                    if (!bend.TryAim(0.0, 0.0, moonPosition, MoonVelocity(place, crossing.UT), out MoonBend.Aim aim)
+                    if (!bend.TryAim(0.0, 0.0, moonPosition, moonVelocity, out MoonBend.Aim aim)
                         || !Allows(aim, burnLimit))
                         continue;
                     any = true;
@@ -292,12 +293,6 @@ namespace Parsek
             if (best != null)
                 best.DearestBurn = dearest;
             return best;
-        }
-
-        private static Vector3d MoonVelocity(PlaceOnLap place, double crossingUT)
-        {
-            place(crossingUT, 0.0, out _, out Vector3d velocity, out _);
-            return velocity;
         }
 
         /// <summary>Whether a launch may fly this coast. Pure.</summary>
