@@ -225,7 +225,7 @@ Stops in orbit of a looped mission stay as recorded apart from item 4 (row L5).
   A station or ship in an orbit round the Sun, at either end of the trip, is timed like a planet, with a
   new path for every window (example 36). A slingshot past a moon, such as Tylo on arrival at Jool, needs
   that moon in place too, like a slingshot past a planet (example 38). A loop whose planets or moons
-  rarely line up waits at most 20 years for a clean launch, 30 for Eeloo, else it flies the best one of
+  rarely line up waits at most 20 years for a clean launch, 30 for a pair with a window less often than every 20 years, else it flies the best one of
   those years (owner, 2026-12-23 23:20Z and 23:21Z, replaces the 10 years of 22:23Z). Clean: corners of at
   most 10 degrees and speeds that differ by at most 1,000 m/s in all (23:15Z). The years count for every
   trip; corner and speeds only for flights that pass another planet or moon on the way. A direct landing

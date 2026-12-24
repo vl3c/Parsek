@@ -303,7 +303,7 @@ decisions behind it.
 - 12-23 20:36, 20:44 an orbit flown round a planet on the way to its moon is kept.
 - 12-23 21:05 (card) a new path may be aimed between two moons, like between planets.
 - 12-23 20:39, 20:41 slingshots: trim the loitering, correct the path mid-flight. 23:15 to
-  23:21 a loop without a clean launch waits at most 20 years, 30 for Eeloo, then flies the best one of
+  23:21 a loop without a clean launch waits at most 20 years, 30 for Eeloo (since 12-24 30 for every rare pair), then flies the best one of
   those years. For flights that pass another planet or moon, clean is corners of at most 10 degrees and
   speeds within 1,000 m/s; a direct landing flies every window, whatever its corner.
 - 12-23 23:15 from a level orbit a ship lands within one lap, on the first pass over its landing place.
@@ -341,7 +341,7 @@ Looped missions:
   rule". A flight beside a station without docking has no stop there. Stored parts count as cargo; a claw counts as a dock.
 - 2026-12-24 11:09: what a start station gives "depends on what resource we took or delivered; without a tank, we can take inventory parts". Every
   kind that was taken there has to be there; only the extra circling fuel is left out where it has no tank for it (built).
-- 2026-12-24: no ship leaves while the destination is full: "the point of supply routes is to keep it topped up". Ships under way count.
+- 2026-12-24: no ship leaves while the destination is full: "the point of supply routes is to keep it topped up". Read from this: cargo under way counts.
 - 2026-12-23: a run delivers until the station is full, checked on arrival, and the source pays for what
   lands, stop by stop (PR #3557).
 - 2026-12-19: extra fuel for a better timed trip is charged to the source; the refinery's input is
