@@ -287,6 +287,33 @@ namespace Parsek.Tests
             Assert.InRange(turns, 0, 1);
         }
 
+        // Nothing to circle in: a window that does not turn launches on the day nearest its whole moon orbit and leaves
+        // when the climb says, never late by a wait the flight has no orbit for.
+        [Fact]
+        public void WithoutAParkingOrbit_AnUnturnedWindowTakesTheNearestDay_AndNeverWaits()
+        {
+            const double day = 40400.0;
+            MoonPadWait pad = MoonPadWait.WithoutParking(day, 9000.0, MoonLaunchPlanner.DeclineNoParkingOrbit);
+            var t = new MoonLaunchTiming("Minmus", MinmusOrbit, Synodic, 100000.0, pad, 37.0 * MinmusOrbit);
+            double first = MoonLaunchTiming.PadLaunchShiftSeconds(pad, 37.0 * MinmusOrbit, out _, out _);
+            for (long k = 0; k <= 100; k++)
+            {
+                MoonWindow w = t.WindowAt(k);
+                double shift = first + k * Synodic + w.LaunchOffsetSeconds;
+                Assert.Equal(Math.Round(shift / day), shift / day, 6);
+                Assert.Equal(0.0, w.WaitSeconds);
+                Assert.Equal(w.LaunchOffsetSeconds, w.DepartureOffsetSeconds);
+                double wanted = 37.0 * MinmusOrbit + k * Synodic + Timing(100000.0).LaunchOffsetSeconds(k);
+                Assert.True(Math.Abs(shift - wanted) <= day / 2.0 + 1e-3);
+                Assert.True(t.TryResolveWindow(k * Synodic + w.LaunchOffsetSeconds + 1e-3, out long at) && at == k);
+            }
+            Assert.Contains(" padDay=40400.0s parkOrbit=none", t.Describe());
+            ReaimWindowPlanner.ReaimWindowSchedule P(MoonPadWait p) => MoonLaunchPlanner.Plan(
+                "Minmus", MinmusOrbit, 9203544.6, 17315400.1, 900000.0, 5900000.0, 0.0, 0.0, 1000.0, 7000000.0, 7000000.0, p);
+            Assert.True(P(MoonPadWait.WithoutParking(day, 20000.0, "none")).Valid);
+            Assert.False(P(MoonPadWait.WithoutParking(0.0, 20000.0, "none")).Valid);
+        }
+
         [Fact]
         public void Plan_WithAPad_KeepsRoomForTheWait_AndRefusesADegenerateOne()
         {

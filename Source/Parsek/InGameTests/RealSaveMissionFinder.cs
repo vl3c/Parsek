@@ -331,7 +331,9 @@ namespace Parsek.InGameTests
                     foreach (var kv in set.UnitsByOwner)
                     {
                         GhostPlaybackLogic.LoopUnit unit = kv.Value;
-                        if (!unit.IsReaim || !IsJointHoldUnit(unit))
+                        // Two moons wait on the same per-launch search; this scan wants the landing and station pair.
+                        if (!unit.IsReaim || !IsJointHoldUnit(unit)
+                            || unit.ArrivalJointSecondaryPeriodSeconds != bodyInfo.RotationPeriod(unit.ReaimPlan.Value.TargetBody))
                             continue;
                         match = new JointArrivalMissionMatch { Mission = mission, Tree = tree, Unit = unit };
                         found = true;
