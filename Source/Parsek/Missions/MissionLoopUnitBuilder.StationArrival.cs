@@ -145,13 +145,33 @@ namespace Parsek
         {
             LoopStationApproachPlan approaches = null;
             if (request.TargetStation.HaveDock && IsHeldForTheStation(request, launch.ArrivalHold))
+            {
                 approaches = AddLaterApproach(
                     null, request.TargetStation, request.Mission, request.Tree, request.MemberWindowByIndex, request.Committed);
+                GuideOntoTheStation(approaches, request);
+            }
             MissionTrip trip = launch.ReaimSchedule?.MoonLaunch?.Station != null
                 ? request.Trip ?? request.ReadTrip?.FromFirstStation() : null;
             return trip == null ? approaches
                 : AddStartStation(
                     approaches, trip, false, request.Mission, request.Tree, request.MemberWindowByIndex, request.Committed);
+        }
+
+        private static void GuideOntoTheStation(LoopStationApproachPlan approach, in LaunchPlanRequest request)
+        {
+            if (approach == null || approach.Mode != StationApproachMode.TimingOnly || approach.AsRecorded)
+                return;
+            StationLockResult read = request.TargetStation;
+            var geometry = (IStationGeometrySource)request.Bodies;
+            StationLiveOrbit live = geometry.ReadStationOrbit(read.Candidate.StationPid, read.Candidate.StationGuid);
+            bool guided = live.Found && StationApproachGuide.TryApply(
+                approach, request.Committed[approach.CarrierIndex], request.MemberWindowByIndex[approach.CarrierIndex].StartUT,
+                live.Elements, read.Match.PassUT, geometry.BodyRotationOf);
+            if (!SuppressLogging)
+                ParsekLog.InfoRateLimited(LoopStationAnchor.Tag, "guide|" + request.Mission.Id + "|" + guided,
+                    $"MissionLoopUnit: mission='{request.Mission.Name}' was recorded without the station beside the ship: " +
+                    (guided ? "guided along its orbit, " + approach.Describe() : "its own path does not say where it was, timing only"),
+                    60.0);
         }
     }
 }

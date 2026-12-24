@@ -457,8 +457,18 @@ namespace Parsek.Tests.LoopRules
             }
             g.Beside = pid;
             Vector3d origin = world.BodyPos(g.Body, live);
-            LoopStationAnchor.ResolveLiveAnchoredPose((world.StationPos(pid, live) - origin).xzy, AttitudeOf(pid, live), offset, rot,
-                out Vector3d onStation, out _);
+            Vector3d station = world.StationPos(pid, live) - origin;
+            Vector3d onStation;
+            if (frame.FramesAlongOrbit)
+            {
+                Vector3d speed = world.StationPos(pid, live + 0.5) - world.BodyPos(g.Body, live + 0.5)
+                    - world.StationPos(pid, live - 0.5) + world.BodyPos(g.Body, live - 0.5);
+                if (!OrbitAxes.TryOutOf(station, speed, offset, out Vector3d inPlace))
+                    return;
+                onStation = (station + inPlace).xzy;
+            }
+            else
+                LoopStationAnchor.ResolveLiveAnchoredPose(station.xzy, AttitudeOf(pid, live), offset, rot, out onStation, out _);
             g.Pos = LoopStationAnchor.BlendPosition((g.Pos - origin).xzy, onStation, frame.Weight).xzy + origin;
         }
 
