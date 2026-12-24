@@ -69,17 +69,25 @@ namespace Parsek
         }
 
         // Every station a supply route docks with holds it while that one is off its orbit, and times its launches: the route's own
-        // readings are of its destination and of the next one it was told.
+        // readings are of its destination and of the next one it was told. Of the others the one that is off speaks, else the first,
+        // so that a hold ends when that one is back.
         private static void HoldByEveryDock(in LaunchPlanRequest request, List<StationLockResult> read)
         {
             StationLockMemo.RememberDocks(request.Mission.Id, read);
+            StationLockResult? says = null;
             foreach (StationLockResult dock in read)
-                if (dock.HaveMeeting && dock.Match.Class != StationOrbitClass.Match && !StationLoopCancel.IsGroundMeeting(dock.Candidate)
-                    && !(request.StationLock.HaveCandidate && dock.Candidate.StationPid == request.StationLock.Candidate.StationPid))
-                {
-                    StationLoopCancel.ObserveRouteBackingNext(request.Mission, dock, request.Committed);
-                    return;
-                }
+            {
+                if (!dock.HaveMeeting || StationLoopCancel.IsGroundMeeting(dock.Candidate)
+                    || request.StationLock.HaveCandidate && dock.Candidate.StationPid == request.StationLock.Candidate.StationPid)
+                    continue;
+                bool isOff = dock.Match.Class != StationOrbitClass.Match;
+                if (says == null || isOff)
+                    says = dock;
+                if (isOff)
+                    break;
+            }
+            if (says.HasValue)
+                StationLoopCancel.ObserveRouteBackingNext(request.Mission, says.Value, request.Committed);
         }
 
         // One station, at the recorded instant the ship docked with it or left it.

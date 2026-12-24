@@ -50,6 +50,7 @@ namespace Parsek.Tests.LoopRules
                 case "twice to a station, laps between": return new[] { Pad(), Stop.Station("D", "Duna", 100e3), Stop.Orbit("Duna", 300e3, 20), Stop.Again("D"), Pad() };
                 case "twice to a station, laps between, then on to Eve": return new[] { Pad(), Stop.Station("D", "Duna", 100e3), Stop.Orbit("Duna", 300e3, 20), Stop.Again("D"), Stop.Orbit("Eve", 150e3) };
                 case "to two stations": return new[] { Pad(), Stop.Station("D", "Duna", 100e3), Stop.Station("E", "Eve", 200e3) };
+                case "to two stations of one planet": return new[] { Pad(), Stop.Station("D", "Duna", 100e3), Stop.Station("E", "Duna", 300e3) };
                 case "to a base and back": return new[] { Pad(), Stop.AtBase("B", "Duna"), Pad() };
                 default: throw new ArgumentException(name);
             }
@@ -90,6 +91,9 @@ namespace Parsek.Tests.LoopRules
             return audit;
         }
 
+        private double StationPeriod(OrbitSegment orbit)
+            => 2.0 * Math.PI * Math.Sqrt(Math.Pow(orbit.semiMajorAxis, 3) / world.Bodies.GravParameter(orbit.bodyName));
+
         private static void DocksEveryTime(LoopFlight f, AuditResult audit)
         {
             Assert.True(f.Unit.DrawsEachLaunch, "is not aimed as a whole");
@@ -125,16 +129,21 @@ namespace Parsek.Tests.LoopRules
         // The player pushed the station along its orbit while a ship is on its way to it.
         // catches: that ship put on another path in mid flight; and launches that miss the station from then on.
         [Theory]
-        [InlineData(false)]
-        [InlineData(true)]
-        public void AStationPushedAlong_LeavesTheRunUnderWay_AndTheNextOneMeetsIt(bool route)
+        [InlineData("past Eve to a station as it came", false, 0.0)]
+        [InlineData("past Eve to a station as it came", true, 0.0)]
+        [InlineData("to a station, home as soon as it leaves", false, 1e-5)]
+        [InlineData("to two stations", true, 1e-5)]
+        public void AStationPushedAlong_LeavesTheRunUnderWay_AndTheNextOneMeetsIt(string way, bool route, double wider)
         {
-            LoopFlight f = Fly("past Eve to a station as it came", route);
+            LoopFlight f = Fly(way, route);
             double launch = LaunchTable.First(f.Unit, 2)[1].UT, now = launch + 0.5 * (f.Unit.SpanEndUT - f.Unit.SpanStartUT);
             ILaunchPath path = f.Unit.PathOf(1);
-            uint pid = world.StationPids.Single();
+            uint pid = world.StationPids.First();
             OrbitSegment orbit = world.StationOrbit(pid);
-            orbit.meanAnomalyAtEpoch -= 0.7;
+            double perSecond = 2.0 * Math.PI / StationPeriod(orbit);
+            orbit.meanAnomalyAtEpoch = (orbit.meanAnomalyAtEpoch - 0.7 + perSecond * (now - orbit.epoch)) % (2.0 * Math.PI);
+            orbit.epoch = now;
+            orbit.semiMajorAxis *= 1.0 + wider;
             world.AddStation(pid, null, "later", orbit);
             world.ClockUT = now;
 
@@ -189,11 +198,14 @@ namespace Parsek.Tests.LoopRules
 
         // A supply route that goes on from its first station to another planet's: each of the two times its launches.
         // catches: a kept unit that does not notice the second one was pushed; a route sent while either is off its orbit.
-        [Fact]
-        public void ARouteToTwoStations_NoticesAndHoldsForEither()
+        [Theory]
+        [InlineData("to two stations", true)]
+        [InlineData("to two stations of one planet", false)]
+        public void ARouteToTwoStations_NoticesAndHoldsForEither(string way, bool aimed)
         {
-            LoopFlight f = Fly("to two stations", true);
-            DocksEveryTime(f, Audit(f, 1));
+            LoopFlight f = Fly(way, true);
+            if (aimed)
+                DocksEveryTime(f, Audit(f, 1));
             string Signature() => MissionLoopUnitBuilder.BuildSignature(new List<Mission> { f.Mission }, f.Trees, f.Committed, 30.0, world.Bodies);
             LoopFlight Again() => new LoopFlight
             {

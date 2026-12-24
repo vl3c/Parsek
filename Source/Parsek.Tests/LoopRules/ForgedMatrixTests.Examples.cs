@@ -88,8 +88,8 @@ namespace Parsek.Tests.LoopRules
                 .Gap(S5Real, Dock(1.46e6), EdgeJump(1), Seen(15), Jump(1.46e6)).Gap(S5Waits, EdgeWait(11400)).Gap(S5Stay, Wait(5.02e6)),
             Row(Situations.PlanetToFarMoon, Route, "kerbin-ground-station-duna-station-ike-base")
                 .Gap(S5Real, Dock(1.46e6), EdgeJump(1), Seen(15), Jump(1.46e6)).Gap(S5Waits, EdgeWait(11400)).Gap(S5Stay, Wait(5.02e6)),
-            Row(Situations.BurnRoundTheSun, Loop, "kerbin-ground-jool-station-eeloo-station").Gap(S6, Wait(1.91e8)).Gap(S7, Rare(69)),
-            Row(Situations.BurnRoundTheSun, Route, "kerbin-ground-jool-station-eeloo-station").Gap(S7, Rare(52.8)),
+            Row(Situations.BurnRoundTheSun, Loop, "kerbin-ground-jool-station-eeloo-station").Gap(S7, Rare(34)),
+            Row(Situations.BurnRoundTheSun, Route, "kerbin-ground-jool-station-eeloo-station").Gap(S7, Rare(57)),
             Row(Situations.PlanetToFarMoon, Loop, "kerbin-ground-laythe-vall-tylo-stations").Gap(ArrivalTurn, EdgeJump(1), Seen(5))
                 .Gap(S5Real, Dock(1.3e6), Jump(1.3e6)).Gap(S5Waits, EdgeWait(1.62e5)).Gap(S5Stay, Wait(79500)),
             Row(Situations.PlanetToFarMoon, Route, "kerbin-ground-laythe-vall-tylo-stations").Gap(ArrivalTurn, EdgeJump(1.16), Seen(5))

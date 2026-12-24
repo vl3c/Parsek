@@ -150,8 +150,9 @@ namespace Parsek
             h = ReaimWindowDigest.Mix(h, plan.LeftOut.Count);
             h = ReaimWindowDigest.Mix(h, plan.LowOrbit?.LeaveUT ?? 0.0);
             foreach (TourArc link in plan.Arcs)
+                // The end of a docked stay moves with the station's lap, which is no part of what was flown.
                 h = link.Stay == null ? ReaimWindowDigest.Mix(h, 0)
-                    : ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(h, link.Stay.FromUT), link.Stay.UntilUT);
+                    : ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(h, link.Stay.FromUT), link.Stay.IsDocked ? 0.0 : link.Stay.UntilUT);
             foreach (Leg leg in line)
                 h = ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(h, leg.Index),
                     leg.Id), leg.UntilUT);

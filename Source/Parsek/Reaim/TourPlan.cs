@@ -94,6 +94,8 @@ namespace Parsek.Reaim
         internal double LapSeconds;
         /// <summary>The most a launch may leave out.</summary>
         internal double MostCutSeconds;
+        /// <summary>Docked with a station: the laps are that one's, as long as it takes now and not as recorded.</summary>
+        internal bool IsDocked;
 
         /// <summary>The recorded instant the two pieces meet at.</summary>
         internal double AtUT => OnTheGround ? 0.5 * (FromUT + UntilUT) : FromUT;
@@ -676,7 +678,7 @@ namespace Parsek.Reaim
                     if (before && after)
                         continue;
                     longest = end - part.Key;
-                    stay = new TourStay { FromUT = part.Key, UntilUT = end, LapSeconds = lap, MostCutSeconds = (whole - 1) * lap };
+                    stay = new TourStay { FromUT = part.Key, UntilUT = end, LapSeconds = lap, MostCutSeconds = (whole - 1) * lap, IsDocked = with != null };
                     if (TryCircleAt(run, part.Key, bodies.Find(laps.BodyName).Mu, out OrbitSegment circle))
                         stay.Round = circle;
                 }
