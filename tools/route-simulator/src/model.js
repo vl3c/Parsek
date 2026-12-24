@@ -135,32 +135,6 @@ function sameGen(c, due, ph) {
   }
   return null;
 }
-function sameNow(c, due, ph) {
-  const tol = c.TB * TOL,
-    k = Math.ceil(due / c.TA - 1e-9);
-  let b = null,
-    inc = false;
-  for (let i = 0; ; i++) {
-    const L = (k + i) * c.TA;
-    if (L > due + 43200 && !inc) break;
-    if (b && L >= b.s) break;
-    for (let n = 0; n <= 30; n++) {
-      const s = L + n * c.Tt;
-      if (b && s >= b.s) break;
-      const e = near(L + c.tau + n * c.Tt - ph, c.TB);
-      if (Math.abs(e) <= tol) {
-        b = { s, L, n, e };
-        if (L <= due + 43200) inc = true;
-        break;
-      }
-    }
-  }
-  if (b)
-    return { L: b.L, G: b.s, E: b.s + c.tau - b.e, dock: b.s + c.tau - b.e, n: b.n, Tp: c.Tt, nb: 0, x: 0, ok: true };
-  const m = Math.ceil((due + c.tau - ph) / c.TB),
-    d = ph + m * c.TB;
-  return { L: d - c.tau, G: d - c.tau, E: d, dock: d, n: 0, nb: 0, x: 0, ok: false };
-}
 function sameExact(c, due, ph) {
   const tol = c.TB * TOL,
     dr = near(c.TA, c.TB);
@@ -438,22 +412,10 @@ function cheapest(c, W) {
     }
   return all.sort((a, b) => a[0] - b[0] || a[1] - b[1])[0];
 }
-// Laps beside a station that turns with w (radians a second), until the angle `a` is gone: T, lo and hi are the lap of the station
-// and the shortest and longest lap of the ship.
+// no laps
 const NO = { w: 0, n: 0, Tp: 0 };
-// The two ends of a trip between stations. before(G): the laps from the start until the path begins at G. after(E): the laps from
-// its end until the dock. The side on which the ship leaves a body turns with the way of that body (for a planet and its own moon:
-// with the moon). ph: when B stands where the path of window 0 needs it. On its way round the Sun a station needs no laps.
-function stations(c, ph) {
-  const lap = (b, T, la, s, t0) => {
-    if (c.turn && b == c.anc) return () => NO;
-    const m = O[b == c.anc ? c.k1 || c.k2 : b].T;
-    return (t) => fit(T, la[0], la[1], s * (t - ph * (s < 0) - ((t - t0) * T) / m));
-  };
-  return { up: 0, dn: 0, before: lap(c.b1, c.TA, c.la, 1, c.W0), after: lap(c.b2, c.TB, c.lb, -1, c.W0 + c.tau) };
-}
 // The next launch from `due` on. x: the ends of the trip: up and dn, the seconds from the ground up to the path and down from it, and before
-// and after, as in stations(). x.soon: when a later launch is there sooner, that one (G4).
+// and after, the laps before the path begins at G and after it ends at E. x.soon: when a later launch is there sooner, that one (G4).
 function crossGen(c, due, x) {
   let j = Math.max(0, Math.floor((due - c.W0) / c.P)),
     r = null,
@@ -487,37 +449,6 @@ const flown = (L, G, E, a, b, dn, x) => ({
   ...(a.at ? { at: a.at } : {}),
   ...(b.at ? { at2: b.at } : {}),
 });
-function crossExact(c, due, ph, maxw = 400) {
-  const tP = c.P * TOL,
-    p1 = c.m1 && outer(c.C1).p,
-    p2 = c.m2 && outer(c.C2).p,
-    inner = (C, t) => C.slice(0, -1).every((q) => Math.abs(near(t - q.p, q.T)) <= q.T * TOL);
-  let j = Math.max(0, Math.floor((due - c.W0 - tP) / c.P));
-  for (let z = 0; z < maxw; z++, j++) {
-    const W = c.W0 + j * c.P,
-      a = Math.max(W - tP, due),
-      e = W + tP;
-    const step = c.m1 ? c.M1 : 1e99;
-    for (let g0 = c.m1 ? a - 2 * c.M1 * TOL + mod(p1 - (a - 2 * c.M1 * TOL), c.M1) : 0; g0 < e + c.P; g0 += step) {
-      const lo = c.m1 ? Math.max(a, g0 - c.M1 * TOL) : a,
-        hi = c.m1 ? Math.min(e, g0 + c.M1 * TOL) : e;
-      if (c.m1 && g0 - c.M1 * TOL > e) break;
-      for (let k = Math.ceil(lo / c.TA); k * c.TA <= hi; k++) {
-        const G = k * c.TA,
-          E = G + c.tau;
-        if (c.m2 && Math.abs(near(E - p2, c.M2)) > c.M2 * TOL) {
-          const s = mod(p2 - c.M2 * TOL - E, c.M2);
-          if (s > c.TA) k += Math.floor(s / c.TA) - 1;
-          continue;
-        }
-        const x = near(E - ph, c.TB);
-        if (Math.abs(x) <= c.TB * TOL && inner(c.C1, G) && inner(c.C2, E)) return { L: G, G, E: E - x, dock: E - x, n: 0, nb: 0, x: 0, ok: true };
-      }
-      if (!c.m1) break;
-    }
-  }
-  return null;
-}
 // B seen from the body, s seconds after it was at M (M lies at angle 180 degrees)
 function kepE(M, e) {
   let E = e > 0.8 ? Math.PI : M;
@@ -540,9 +471,7 @@ function posB(c, s) {
 }
 // ---- one entry point
 const make = (b1, h1, b2, h2) => (b1 == b2 ? same(b1, [h1, h1], [h2, h2]) : cross(b1, h1, b2, h2));
-const gen = (c, d, p) => (c.kind == "same" ? sameGen(c, d, p) : c.kind == "pad" ? padGen(c, d, p) : crossGen(c, d, stations(c, p))),
-  exact = (c, d, p) => (c.kind == "cross" ? crossExact : sameExact)(c, d, p),
-  now = sameNow;
+const gen = (c, d, p) => (c.kind == "pad" ? padGen : sameGen)(c, d, p);
 function chain(f, N, end) {
   let d = 0,
     o = [];
@@ -554,8 +483,4 @@ function chain(f, N, end) {
     if (end && d > end) break;
   }
   return o;
-}
-function mean(c, f, N = 8) {
-  const R = chain((d) => f(c, d, c.kind == "same" ? c.tau + 0.37 * c.TB : 0.37 * c.TB), N);
-  return R.length < 2 ? Infinity : (R[R.length - 1].dock - R[0].dock) / (R.length - 1);
 }

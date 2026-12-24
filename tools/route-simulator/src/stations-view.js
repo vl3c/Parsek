@@ -1,6 +1,6 @@
 // ---- state
 const $ = (i) => document.getElementById(i);
-let A = { b: "Kerbin", g: false, h: 100, hi: 100 },
+let A = { b: "Kerbin", g: false, h: 100, hi: 100 }, // low: from the ground, by the low orbit that was flown
   Z = { b: "Mun", h: 20, hi: 20, tilt: 0, turn: 0 },
   cur,
   mode = "new",
@@ -15,7 +15,7 @@ let A = { b: "Kerbin", g: false, h: 100, hi: 100 },
   NOTE;
 const RS = () => (mode == "ex" ? RE : RN);
 // A trip between two bodies is a route of two stops, timed by the rules for whole routes. routes-view.js sets this:
-// whole(c) gives {RN, RO, BASE, END, why}, whole.pair(a, b, old) the seconds between two deliveries.
+// whole(c) gives {RN, RO, BASE, END, why}, whole.time(c) the seconds between two deliveries.
 let whole = null;
 const asleep = () => !whole || $("vS").hidden;
 const nf = (v, d = 0) => v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -164,6 +164,11 @@ function drawPad() {
   $("orb").innerHTML = s;
 }
 function whyPad(c) {
+  if (c.park) {
+    const m = (R) => (R.length > 1 ? (R[R.length - 1].dock - R[0].dock) / (R.length - 1) : 0),
+      wait = Math.max(...RN.slice(0, 200).map((r) => r.G - r.L - c.up));
+    return `Your recorded flight went up into a low orbit first, so the ship can wait there (proposed). It takes off, circles for at most ${dur(wait)} and flies on when the station will be at the meeting point. The station comes there once in every lap, every <b>${dur(c.TB)}</b>. One delivery every <b>${dur(m(RN))}</b> on average.${m(RE) ? ` Straight up it would be one every ${dur(m(RE))}, because the station rarely passes the launch site at the right height.` : ""} Takeoff and climb always stay on their ground. Not built in the game.`;
+  }
   const p =
     c.pass > 100 * KD
       ? "The station stands still over the ground"
@@ -221,12 +226,15 @@ const ph0 = (c = cur) => c.tau + (+$("ph").value / 360) * c.TB;
 function plan(c, p) {
   if (c.kind == "cross") return whole(c);
   const f = (q) => gen(c, q, p),
+    // to compare with: everything fits by itself, or, for a flight by the low orbit, the one that goes straight up
+    up1 = c.park && pad(c.body, c.B0, 0, c.turn),
+    other = (q) => (up1 ? gen(up1, q, p) : sameExact(c, q, p)),
     ex = [];
   let end = 0,
     note = "";
   let d = 0;
   while (ex.length < 600) {
-    const r = exact(c, d, p);
+    const r = other(d);
     if (!r) break;
     ex.push(r);
     d = r.dock;
@@ -255,7 +263,7 @@ function plan(c, p) {
   return {
     BASE: 0,
     RN: all(f, 5),
-    RE: all((q) => exact(c, q, p), 5),
+    RE: all(other, 5),
     END: end,
     note,
   };
@@ -263,7 +271,7 @@ function plan(c, p) {
 const sh2 = (q) => (q[0] == q[1] ? km(q[0]) : `${nf(q[0])} x ${km(q[1])}`),
   ttl = (c) =>
     c.kind == "pad"
-      ? `${The(c.body)}, from the ground to ${sh2(c.B0)}${c.tiltD ? `, tilted ${c.tiltD} degrees` : ""}`
+      ? `${The(c.body)}, from the ground to ${sh2(c.B0)}${c.tiltD ? `, tilted ${c.tiltD} degrees` : ""}${c.park ? ", by a low orbit" : ""}`
       : c.kind == "same"
         ? `${The(c.body)}, ${sh2(c.A0)} to ${sh2(c.B0)}${c.tiltD ? `, tilted ${c.tiltD} degrees` : ""}${c.turn && c.eB ? `, turned ${c.turn}` : ""}`
         : `${The(c.b1)} ${km(c.h1)} to ${the(c.b2)} ${km(c.h2)}`;
@@ -271,7 +279,7 @@ function use(c) {
   cur = c;
   const s = c.kind != "cross",
     g = c.kind == "pad";
-  A = { b: c.b1, g, h: g ? O[c.b1].lo : c.h1, hi: c.kind == "same" ? c.A0[1] : g ? O[c.b1].lo : c.h1 };
+  A = { b: c.b1, g, low: !!c.park, h: g ? O[c.b1].lo : c.h1, hi: c.kind == "same" ? c.A0[1] : g ? O[c.b1].lo : c.h1 };
   Z = { b: c.b2, h: s ? c.B0[0] : c.h2, hi: s ? c.B0[1] : c.h2, tilt: s ? c.tiltD : 0, turn: s ? c.turn : 0 };
   sync();
   calc();
@@ -342,6 +350,8 @@ function segAt() {
   return { i, r, s };
 }
 function frame() {
+  const Q = RS() || [];
+  if (Q.length >= MANY) t = Math.min(t, Q[Q.length - 1].dock); // those that were worked out
   const c = cur,
     q = segAt();
   $("to").textContent = clk(t);
@@ -406,6 +416,7 @@ function frSame(c, { i, r, s }) {
   $("say").textContent = say;
 }
 function frPad(c, { i, r, s }) {
+  if (r.at) return frParked(c, r, i, s);
   const p = ph0(),
     real = t,
     hop = mode == "ex" && r.L - t > c.TA;
@@ -432,7 +443,25 @@ function frPad(c, { i, r, s }) {
     ? `Ship ${i + 1} flies to B, ${dur(r.dock - t)} left.${r.miss > 50 ? ` B passes ${nf(r.miss / 1e3, 1)} km beside the path, so the ship is moved over at the end.` : ""}`
     : `Ship ${i + 1} stands on the ground for ${dur(r.L - t)}, until ${mode == "ex" ? "the launch site and B both stand as in the recorded flight" : "B passes the empty circle"}.${hop ? " Shown once per turn of the ground." : ""}`;
 }
-let SP = 0;
+// from the ground by the low orbit that was flown
+function frParked(c, r, i, s) {
+  const way = (a, b) => ring((u) => V.p3(in3(c, posParked(c, r, a + (b - a) * u))), 120),
+    fly = s[0] != "w",
+    a = r.L + c.up;
+  $("plan").setAttribute("d", way(r.L, a) + ring((u) => V.p3([c.rD * Math.cos(TAU * u), c.rD * Math.sin(TAU * u), 0]), 120) + way(r.G, r.dock));
+  $("cir").setAttribute("d", fly && t > r.L + 1 ? way(t > r.G ? r.G : t > a ? a : r.L, t) : "");
+  put("ga", V.p3([c.R * Math.sin(c.wr * t), -c.R * Math.cos(c.wr * t), 0]));
+  put("gb", V.p3(in3(c, posB(c, t - ph0()))));
+  put("gs", fly && V.p3(in3(c, posParked(c, r, t))));
+  put("gw", null);
+  $("say").textContent = !fly
+    ? `Ship ${i + 1} stands on the ground for ${dur(r.L - t)}, so that it does not have to circle longer than one lap.`
+    : t < a
+      ? `Ship ${i + 1} goes up into its low orbit.`
+      : t < r.G
+        ? `Ship ${i + 1} circles in the low orbit, until B will be at the meeting point when the ship gets there. ${dur(r.G - t)} left.`
+        : `Ship ${i + 1} flies to B, ${dur(r.dock - t)} left.`;
+}
 function frCross(c, { i, r, s }) {
   const G = r.G,
     E = r.E,
@@ -570,7 +599,8 @@ function axis(x0, x1, y, end, max, fs) {
   return s;
 }
 // the ways to time the ship, by the names of the first part of the page
-const alone = (c) => (c.kind == "pad" ? "Without turning" : "Without circling"),
+const alone = (c) => (c.park ? "Straight up" : c.kind == "pad" ? "Without turning" : "Without circling"),
+  own1 = (c) => (c.park ? "By the low orbit" : "Ideal and today"),
   rows = (c) =>
     c.kind == "cross"
       ? [
@@ -578,7 +608,7 @@ const alone = (c) => (c.kind == "pad" ? "Without turning" : "Without circling"),
           ["Today's game", "RO"],
         ]
       : [
-          ["Ideal and today", "RN"],
+          [own1(c), "RN"],
           [alone(c), "RE"],
         ];
 function tline() {
@@ -675,9 +705,9 @@ function runs() {
   const R = RS() || [],
     x = cur.kind == "cross",
     g = cur.kind == "pad",
-    off = (r) => (r.miss == null ? "as recorded" : r.miss < 50 ? "nothing" : nf(r.miss / 1e3, 1) + " km");
+    off = (r) => (r.at ? dur(r.G - r.L - cur.up) : r.miss == null ? "as recorded" : r.miss < 50 ? "nothing" : nf(r.miss / 1e3, 1) + " km");
   $("runs").innerHTML =
-    `<thead><tr><th class="l">Ship</th><th>${g ? "Takes off" : "Leaves A"}</th>${g ? "<th>Moved over by</th>" : `<th>${x ? "Laps at A" : "Circles"}</th>`}${x ? "<th>Laps at B</th>" : ""}<th>Docks</th><th>Extra fuel</th></tr></thead><tbody>` +
+    `<thead><tr><th class="l">Ship</th><th>${g ? "Takes off" : "Leaves A"}</th>${g ? `<th>${R[0] && R[0].at ? "Circles" : "Moved over by"}</th>` : `<th>${x ? "Laps at A" : "Circles"}</th>`}${x ? "<th>Laps at B</th>" : ""}<th>Docks</th><th>Extra fuel</th></tr></thead><tbody>` +
     R.slice(0, 5)
       .map(
         (r, i) =>
@@ -686,51 +716,24 @@ function runs() {
       .join("") +
     "</tbody>";
 }
-// ---- every pair, worked out by the rules for whole routes while the table is on the screen
-let mk = "new",
-  mjob = 0;
-const MX = {}; // the seconds between two deliveries, by planet system, kind of timing and pair
+// ---- every pair, worked out by the rules for whole routes: src/pairs.json, written by check/pairs.js
+let mk = "ideal"; // or "today"
 function matrix() {
-  const me = ++mjob,
-    D = (MX[SYS + mk] = MX[SYS + mk] || {}),
-    cell = (v) => {
-      const p = v ? Math.max(4, Math.min(60, ((Math.log10(v) - 3.6) / 5.6) * 60)) : 0;
-      return `color-mix(in srgb,var(--seq) ${p.toFixed(0)}%,var(--bg))`;
-    };
+  const cell = (v) => {
+    const p = v ? Math.max(4, Math.min(60, ((Math.log10(v) - 3.6) / 5.6) * 60)) : 0;
+    return `color-mix(in srgb,var(--seq) ${p.toFixed(0)}%,var(--bg))`;
+  };
   $("mx").innerHTML =
     `<thead><tr><th class="l">From \\ to</th>${NAMES.map((n) => `<th>${n}</th>`).join("")}</tr></thead><tbody>` +
     NAMES.map(
-      (a) =>
-        `<tr><th class="l" scope="row">${a}</th>${NAMES.map((b) => `<td><button type="button" data-i="${a}" data-j="${b}" title="${a} to ${b}">...</button></td>`).join("")}</tr>`,
+      (a, i) =>
+        `<tr><th class="l" scope="row">${a}</th>${NAMES.map((b, j) => {
+          const v = PAIRS[SYS][mk][i][j];
+          return `<td style="background:${cell(v)}"><button type="button" data-i="${a}" data-j="${b}" title="${a} to ${b}">${sh(v)}</button></td>`;
+        }).join("")}</tr>`,
     ).join("") +
     "</tbody>";
-  const put = (e, v) => {
-      e.textContent = sh(v);
-      e.parentNode.style.background = cell(v);
-    },
-    left = [...$("mx").querySelectorAll("button")].filter((e) => {
-      const k = e.dataset.i + e.dataset.j;
-      if (!(k in D)) return true;
-      put(e, D[k]);
-    }),
-    n = left.length,
-    step = () => {
-      if (me != mjob) return;
-      if (!asleep() && seen($("mx")))
-        for (const t = Date.now(); left.length && Date.now() - t < 40; ) {
-          const e = left.shift(),
-            { i, j } = e.dataset;
-          put(e, (D[i + j] = whole.pair(i, j, mk == "old")));
-        }
-      $("mxn").textContent = left.length ? `Working out ${n - left.length} of ${n}...` : "";
-      if (left.length) setTimeout(step, asleep() || !seen($("mx")) ? 400 : 10);
-    };
-  step();
 }
-const seen = (e) => {
-  const b = e.getBoundingClientRect();
-  return b.top < innerHeight && b.bottom > 0;
-};
 $("mx").onclick = (e) => {
   const b = e.target.closest("button");
   if (!b) return;
@@ -790,7 +793,7 @@ for (const [k, l] of [
         ([p, l]) =>
           `<div id="f${p + k}"><label class="l" for="${p + k}"><span>${l}</span>: <output id="o${p + k}"></output></label><input type="range" id="${p + k}" ${p == "i" ? 'min="0" max="180" step="0.1"' : p == "u" ? 'min="0" max="355" step="5"' : 'min="0" max="1000" step="any"'}></div>`,
       )
-      .join("")}${k == "A" ? '<div class="seg" id="gsA" style="margin-top:14px"></div>' : ""}`;
+      .join("")}${k == "A" ? '<div class="seg" id="gsA" style="margin-top:14px"></div><div id="lowA" style="margin-top:14px"><p class="l">Your recorded flight went up to B</p><div class="seg" id="glA"></div></div>' : ""}`;
   const S = () => (k == "A" ? A : Z);
   $("p" + k).onclick = (e) => {
     const b = e.target.closest("button");
@@ -867,13 +870,27 @@ function sync(skip) {
       use(now2());
     },
   );
+  // a level, stretched station: only there it makes a difference that the first part of the page does not show
+  $("lowA").hidden = !A.g || !!Z.tilt || Z.h == Z.hi;
+  seg(
+    "glA",
+    [
+      ["0", "Straight"],
+      ["1", "By a low orbit (proposed)"],
+    ],
+    +!!A.low,
+    (v) => {
+      A.low = v == "1";
+      use(now2());
+    },
+  );
   $("ex")
     .querySelectorAll("button")
     .forEach((b, i) => b.setAttribute("aria-pressed", ttl(EX[i]()) == ttl(cur)));
 }
 const now2 = () =>
     A.g
-      ? pad(A.b, [Z.h, Z.hi], Z.tilt, Z.turn)
+      ? pad(A.b, [Z.h, Z.hi], Z.tilt, Z.turn, A.low && Z.h != Z.hi)
       : A.b == Z.b
         ? same(A.b, [A.h, A.hi], [Z.h, Z.hi], Z.tilt, Z.turn)
         : make(A.b, A.h, Z.b, Z.h),
@@ -882,6 +899,7 @@ const now2 = () =>
     () => pad("Kerbin", [150, 150]),
     () => pad("Kerbin", [203, 215], 0.1, 90),
     () => pad("Kerbin", [150, 150], 5),
+    () => pad("Kerbin", [100, 500], 0, 30, true),
     () => make("Mun", 20, "Minmus", 15),
     () => make("Kerbin", 100, "Duna", 60),
     () => make("Kerbin", 100, "Laythe", 70),
@@ -898,6 +916,7 @@ $("ex").innerHTML = [
   "Space Center to a round orbit",
   "Space Center to a real station",
   "Space Center to a tilted orbit",
+  "Space Center to a stretched orbit, by a low orbit",
   "Mun to Minmus",
   "Kerbin to Duna",
   "Kerbin to Laythe",
@@ -931,7 +950,7 @@ function segs() {
   seg(
     "mode",
     [
-      ["new", "Ideal and today's game"],
+      ["new", cur.park ? "By the low orbit (proposed)" : "Ideal and today's game"],
       ["ex", alone(cur)],
     ],
     mode,
@@ -948,10 +967,10 @@ function segs() {
 seg(
   "mm",
   [
-    ["new", "Ideal"],
-    ["old", "Today's game"],
+    ["ideal", "Ideal"],
+    ["today", "Today's game"],
   ],
-  "new",
+  mk,
   (v) => {
     mk = v;
     matrix();

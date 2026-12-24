@@ -797,6 +797,16 @@ function runsNew(R0, N = 12) {
   R0.nth = Math.max(1, nth);
   return o;
 }
+// how many ships the time between deliveries is averaged over: where good and bad launches come in long rows, more of them
+const many = (R) => (R.legs.every((l) => l.kind != "cross") ? 200 : R.legs.some((l) => l.c && l.c.P > 20 * KY) ? 18 : 6);
+// The table of every pair of bodies: the seconds between two deliveries from the low orbit of body a to that of b, or to a middle orbit when they
+// are one body. runs: runsNew for the ideal rules, runsOld (today.js) for today's game. null: no launch fits.
+function pairTime(a, b, runs) {
+  const at = (n, h) => ({ b: n, h, stay: 10, lat: 0, lon: 0 }),
+    R = build([at(a, O[a].lo), at(b, a == b ? O[b].mid : O[b].lo)], false),
+    Q = R ? runs(R, many(R)) : [];
+  return Q.length > 1 ? (Q[Q.length - 1].end - Q[0].end) / (Q.length - 1) : null;
+}
 // ---- why the ships leave as often as they do
 // Everything that a trip waits for, in the order of the trip: T is how often it fits (s), by the places (stops of the route) and bodies
 // (names) that then line up. One alone: it is back in its place on the way of its body.

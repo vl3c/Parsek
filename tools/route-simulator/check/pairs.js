@@ -1,25 +1,40 @@
-// Works out the table "Every pair of bodies" for one planet system and writes it into src/pairs.json. Run it for both after a
-// change to model.js:
-//   node check/pairs.js [stock|opm]
+// The table "Every pair of bodies" of the page: works it out by the rules for whole routes and writes it into src/pairs.json. Run it after a
+// change of the rules (about a minute and a half):
+//   node check/pairs.js            write both planet systems, both halves
+//   node check/pairs.js --check 5  only compare every 5th pair of the file with the rules
+// The two halves come from different rules: "ideal" from src/route.js, "today" from src/today.js.
 const fs = require("fs"),
   path = require("path"),
-  FILE = path.join(__dirname, "..", "src", "pairs.json"),
-  all = JSON.parse(fs.readFileSync(FILE, "utf8"));
-require("./rules.js")("model.js");
-useSystem(process.argv[2] || "stock");
-const circling = [],
-  exactWindow = [];
-for (const a of NAMES) {
-  const row = [],
-    exactRow = [];
-  for (const b of NAMES) {
-    const pair = make(a, O[a].lo, b, a == b ? O[b].mid : O[b].lo);
-    row.push(Math.round(mean(pair, gen, 10)));
-    const e = mean(pair, pair.kind == "same" ? exact : (c, d, p) => crossExact(c, d, p, 3000), 12);
-    exactRow.push(e == Infinity ? null : Math.round(e));
+  FILE = path.join(__dirname, "..", "src", "pairs.json");
+require("./rules.js")();
+const HALF = { ideal: runsNew, today: runsOld },
+  sec = (v) => (v == null ? null : Math.round(v));
+if (process.argv[2] == "--check") {
+  const all = JSON.parse(fs.readFileSync(FILE, "utf8")),
+    step = +process.argv[3] || 1;
+  let n = 0,
+    bad = 0;
+  for (const s in SYSTEMS) {
+    useSystem(s);
+    for (const half in HALF)
+      for (let k = 0; k < NAMES.length ** 2; k += step) {
+        const i = Math.floor(k / NAMES.length),
+          j = k % NAMES.length,
+          was = all[s][half][i][j],
+          is = sec(pairTime(NAMES[i], NAMES[j], HALF[half]));
+        n++;
+        if (was === is || (was && is && Math.abs(was - is) < 2 + 1e-6 * is)) continue;
+        bad++;
+        console.log(`BAD ${s}, ${half}, ${NAMES[i]} to ${NAMES[j]}: file ${was}, rules ${is}. Run node check/pairs.js`);
+      }
   }
-  circling.push(row);
-  exactWindow.push(exactRow);
+  console.log("pairs", n, "bad", bad);
+  process.exit(bad ? 1 : 0);
 }
-all[SYS] = { g: circling, e: exactWindow };
-fs.writeFileSync(FILE, JSON.stringify(all) + "\n");
+const out = {};
+for (const s in SYSTEMS) {
+  useSystem(s);
+  out[s] = Object.fromEntries(Object.entries(HALF).map(([half, runs]) => [half, NAMES.map((a) => NAMES.map((b) => sec(pairTime(a, b, runs))))]));
+}
+fs.writeFileSync(FILE, JSON.stringify(out) + "\n");
+console.log("wrote src/pairs.json");

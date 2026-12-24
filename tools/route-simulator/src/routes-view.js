@@ -503,9 +503,7 @@ let ENDS = {},
 // A route counts deliveries. A loop delivers nothing, so there it is the launches.
 const when = (r) => (loop() ? r.L : r.end),
   cad = (Q) => (Q.length > 1 ? (when(Q[Q.length - 1]) - when(Q[0])) / (Q.length - 1) : null);
-// how many ships the time between deliveries is averaged over: where good and bad launches come in long rows, more of them
-const many = (R) => (R.legs.every((l) => l.kind != "cross") ? 200 : R.legs.some((l) => l.c && l.c.P > 20 * KY) ? 18 : 6),
-  gaps = (Q) => Q.slice(1).map((r, i) => when(r) - when(Q[i]));
+const gaps = (Q) => Q.slice(1).map((r, i) => when(r) - when(Q[i]));
 const noToday = () => loop() || notToday(R),
   whyNot = () => (loop() ? "Today's game is worked out here for supply routes only" : "Not worked out for this example");
 function lines() {
@@ -659,9 +657,9 @@ function whyBetween(R, Q, old) {
   if (Q.length < 2) return "";
   const c = cad(Q),
     tot = Q.reduce((a, r) => a + r.end - r.L, 0) / Q.length,
-    many = atOnce(Q, tot, c),
+    more = atOnce(Q, tot, c),
     one = loop() ? "copy" : "ship";
-  if (old) return whyOld(R, c, tot, many);
+  if (old) return whyOld(R, c, tot, more);
   const w = reason(R, Q),
     l = R.legs[w.trip],
     T = l && l.tour;
@@ -673,17 +671,17 @@ function whyBetween(R, Q, old) {
         ? `${The(q[0])} and ${q[1]} line up every ${dur(l.c.P)}, but only some of those windows reach ${list(T.M.map(the))} from nearly the same side.`
         : `${list(q.map((b, i) => (i ? b : cap(b))))} line up closely enough ${Math.max(...g) > 1.5 * Math.min(...g) ? "only now and then" : "every " + dur(c)}.`) +
       (T.L.some((w) => w.c > 10 || w.p > 1000) ? " When they do not within 20 years, the best launch of those years is flown." : "") +
-      many
+      more
     );
   }
-  if (!w.between.length) return `A ${one} can leave at any time.${many || ` One flight takes ${dur(tot)}, and the next ${one} leaves when it is done.`}`;
+  if (!w.between.length) return `A ${one} can leave at any time.${more || ` One flight takes ${dur(tot)}, and the next ${one} leaves when it is done.`}`;
   const say = lineUp(l, w.between);
-  if (w.beat > RARE) return `${say} only every ${dur(w.beat)}. A ${one} that would wait longer than ${YEARS / KY} years flies the best path of those years.${many}`;
+  if (w.beat > RARE) return `${say} only every ${dur(w.beat)}. A ${one} that would wait longer than ${YEARS / KY} years flies the best path of those years.${more}`;
   const k = c / w.beat,
     also = w.also.length ? ` ${cap(list(w.also.map(placeName)))} ${w.also.length > 1 ? "have" : "has"} to be in the right place too.` : "",
     start = `${say} every ${dur(w.beat)}.${also}`;
   if (R.nth > 1) return `${start} One flight takes ${dur(tot)}. At most ${MOST} ${loop() ? "copies" : "ships"} are sent at the same time (proposed), so only every ${nth(Math.max(R.nth, Math.round(k)))} time is used.`;
-  if (many) return start + (k < 0.7 ? " Several launches fit around each of these moments." : "") + many;
+  if (more) return start + (k < 0.7 ? " Several launches fit around each of these moments." : "") + more;
   if (k > 3.5) return `${start} One flight takes ${dur(tot)}, and the next ${one} leaves as soon as it can after that.`;
   if (k > 1.5) return `${start} One flight takes ${dur(tot)}, so ${Math.abs(k - Math.round(k)) < 0.1 ? "every" : "about every"} ${nth(Math.round(k))} time is used.`;
   if (Math.abs(k - 1) < 0.06) return `${start} One ${one} flies each time.`;
@@ -691,8 +689,8 @@ function whyBetween(R, Q, old) {
     ? `${start} With the ${dur(tot)} of a flight that makes ${dur(c)} on average.`
     : `${start} ${l.kind == "cross" && !on(l, "arr") && !on(l, "dep") ? "The path can be aimed a little" : "The ship can circle for the rest"}, so more launches fit.`;
 }
-// the same for today's game. c: the time between deliveries, tot: of one flight, many: the sentence about ships under way at once
-function whyOld(R, c, tot, many) {
+// the same for today's game. c: the time between deliveries, tot: of one flight, more: the sentence about ships under way at once
+function whyOld(R, c, tot, more) {
   const F = R.legs[R.cr],
     l0 = R.legs[0],
     pass = oldTurned(R),
@@ -700,7 +698,7 @@ function whyOld(R, c, tot, many) {
   if (time) {
     const k = c / time[0],
       start = `${time[1]} every ${dur(time[0])}.`;
-    if (many) return start + many;
+    if (more) return start + more;
     if (k > 1.5) return `${start} One flight takes ${dur(tot)}, so ${Math.abs(k - Math.round(k)) < 0.1 ? "every" : "about every"} ${nth(Math.round(k))} time is used.`;
     return start + (Math.abs(k - 1) < 0.06 ? " One ship flies each time." : ` With the waits that makes ${dur(c)} on average.`);
   }
@@ -718,7 +716,7 @@ function whyOld(R, c, tot, many) {
       ? `${cap(list([...new Set(a)]))} ${a.length > 2 ? "all" : "both"} have to be back at their recorded places at the same time.`
       : `${cap(a[0])} has to be back at its recorded place.`;
   }
-  if (many) return many.trim();
+  if (more) return more.trim();
   const idle = c - tot,
     ends = `it has ${R.P[R.P.length - 1].g ? "landed" : "docked"}`;
   return `One ship at a time, and a flight takes ${dur(tot)}. The next one leaves ${idle > 0.08 * c ? `${dur(idle)} on average after ${ends}, when everything fits again.` : `when ${ends}.`}`;
@@ -871,12 +869,10 @@ function solve() {
     return { RN: W.plan.map(go), RO: W.old.map(go), BASE: W.T0, END: W.ENDS.plan - W.T0, note: "" };
   };
   whole.why = () => (two ? whyBetween(two, W.planN) : "No flight found.");
-  whole.time = (c, old) => {
-    const R = route(at(c)),
-      f = old ? runsOld : runsNew;
-    return R ? cad(f(R, many(R))) : null;
+  whole.time = (c) => {
+    const R = route(at(c));
+    return R ? cad(runsNew(R, many(R))) : null;
   };
-  whole.pair = (a, b, old) => whole.time({ b1: a, h1: O[a].lo, b2: b, h2: a == b ? O[b].mid : O[b].lo }, old);
 }
 function show() {
   if (!R) {
@@ -1397,7 +1393,7 @@ function toLink() {
   const s = ST.map((s) =>
     [s.b, s.g ? "g" : "o", ...(s.g ? [num(s.lat), num(s.lon)] : [num(s.h), ""]), bit(s.dep), bit(s.arr), bit(s.via), s.wl || "", s.past || "", s.tour || "", s.own ? 1 : ""].join(",").replace(/,+$/, ""),
   ).join(";");
-  const two = [A.g ? [A.b, "g"] : [A.b, "o", num(A.h), num(A.hi)], [Z.b, "o", num(Z.h), num(Z.hi), num(Z.tilt), num(Z.turn)]].map((z) => z.join(",")).join(";");
+  const two = [A.g ? [A.b, "g", ...(A.low ? [1] : [])] : [A.b, "o", num(A.h), num(A.hi)], [Z.b, "o", num(Z.h), num(Z.hi), num(Z.tilt), num(Z.turn)]].map((z) => z.join(",")).join(";");
   try {
     history.replaceState(null, "", "#stops=" + encodeURIComponent(s).replace(/%2C/g, ",").replace(/%3B/g, ";") + (SYS == STOCK ? "" : "&" + SYS) + (REP == "loop" ? "&loop" : "") + (mo == "old" ? "&today" : "") + (tab == "s" ? "&two=" + two : ""));
   } catch (e) {} // a page inside another one may not change its address
@@ -1457,7 +1453,7 @@ function setup(stops, h) {
       const q = lim(s[2], hmin(s[0]), hmax(s[0]));
       return { b: s[0], h: q, hi: Math.max(q, lim(s[3], hmin(s[0]), hmax(s[0]))) };
     };
-    A = a[1] == "g" ? { b: a[0], g: true, h: O[a[0]].lo, hi: O[a[0]].lo } : { ...at(a), g: false };
+    A = a[1] == "g" ? { b: a[0], g: true, low: a[2] == "1", h: O[a[0]].lo, hi: O[a[0]].lo } : { ...at(a), g: false };
     Z = { ...at(z), tilt: lim(z[4], 0, 180), turn: lim(z[5], 0, 355) };
     apart();
     tab = "s";
