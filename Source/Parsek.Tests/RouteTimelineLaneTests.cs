@@ -324,7 +324,6 @@ namespace Parsek.Tests
             Assert.NotEmpty(want);
             Assert.NotEmpty(forbidden);
             string all = Fly(spec, late, false);
-            System.IO.File.WriteAllText("/tmp/loops/dry-" + lane + ".txt", all);
 
             string proven = string.Concat(FlownLanes.Select(DepartureTurnLaneSyncTests.ReadSpec)
                 .SelectMany(s => DepartureTurnLaneSyncTests.Patterns(s, "required")).Select(p => AnyNames(p) + "\n"));

@@ -36,9 +36,6 @@ namespace Parsek.Tests.LoopRules
         /// <summary>Preset, host save, and whether the lane runs it as a route.</summary>
         public static IEnumerable<object[]> Lanes()
         {
-            // No lane yet: a base on the ground, as a loop and as a route.
-            yield return new object[] { "forged-kerbin-ground-minmus-base", "pad-runway-pair", false };
-            yield return new object[] { "forged-kerbin-ground-minmus-base", "pad-runway-pair", true };
             string folder = Path.Combine(FixtureCorpus.RepoRoot(), "harness", "scenarios");
             foreach (string file in Directory.GetFiles(folder, "*.toml").OrderBy(f => f, StringComparer.Ordinal))
             {
@@ -72,7 +69,8 @@ namespace Parsek.Tests.LoopRules
         private static List<LaunchTable.Launch> Launches(LoopFlight f)
         {
             Assert.True(f.Refusal == null, f.Refusal);
-            return LaunchTable.First(f.Unit, 5);
+            // Each launch past several planets is searched for on its own.
+            return LaunchTable.First(f.Unit, f.Unit.DrawsEachLaunch ? 2 : 5);
         }
 
         private static string Said(IEnumerable<LaunchTable.Launch> l) => string.Join(" ", l.Select(x => x.Cycle + "@" + x.UT.ToString("F3", IC)));

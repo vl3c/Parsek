@@ -28,6 +28,20 @@ namespace Parsek.Tests
 
         private const int TopIndex = 7;
 
+        // ----- a rewatch countdown -----
+
+        // catches: the seam raising the rate every frame while a rewatch counts at 1x, so the
+        // count never ends and the step runs out its budget (lane MRW-16).
+        [Theory]
+        [InlineData(true, 0, true)]
+        [InlineData(true, 4, false)]
+        [InlineData(false, 0, false)]
+        [InlineData(false, 4, false)]
+        public void YieldsToRewatchCountdown_OnlyWhileTheRaiseIsBlockedAndTheClockIsAt1x(bool blocks, int index, bool yields)
+        {
+            Assert.Equal(yields, TestCommandWarpToUT.YieldsToRewatchCountdown(blocks, index));
+        }
+
         // ----- ResolveTargetUt: parse -----
 
         [Fact]
