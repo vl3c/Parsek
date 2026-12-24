@@ -537,6 +537,15 @@ class Runtime:
         return _load_unity_prefs_module().end(
             umbrella_root, lambda level, msg: getattr(logger, level.lower())("UnityPrefs", msg))
 
+    def keep_muted(self, proc, logger) -> None:
+        """Mute this KSP in Windows' volume mixer until it exits (a mod can play
+        past MASTER_VOLUME 0). Sound never decides a run: a failure only warns."""
+        try:
+            _load_audio_mute_module().start(
+                proc, lambda level, msg: getattr(logger, level)("Audio", msg))
+        except Exception as exc:  # noqa: BLE001
+            logger.warn("Audio", "KSP is not muted in Windows (%s)" % exc)
+
     def resolve_exe(self, instance_dir: str) -> str:
         return os.path.join(instance_dir, "KSP_x64.exe")
 
@@ -893,6 +902,24 @@ def _load_parallel_runner_module():
         raise
     _parallel_runner_module = module
     return module
+
+
+_audio_mute_module = None
+
+
+def _load_audio_mute_module():
+    """Load harness/tools/audio_mute.py by FILE PATH (the unity_prefs rule)."""
+    global _audio_mute_module
+    if _audio_mute_module is None:
+        import importlib.util
+        path = os.path.join(TOOLS_DIR, "audio_mute.py")
+        spec = importlib.util.spec_from_file_location("parsek_audio_mute", path)
+        if spec is None or spec.loader is None:
+            raise ImportError("cannot load audio_mute from %s" % path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        _audio_mute_module = module
+    return _audio_mute_module
 
 
 _unity_prefs_module = None
@@ -5940,6 +5967,10 @@ def run_attempt(spec: Dict, instance_dir: str, umbrella_root: str, runtime: Runt
 
         proc = (joined.proc if joined is not None
                 else spaced_launch(umbrella_root, runtime, logger, _launch_now))
+        if joined is None:
+            mute_fn = getattr(runtime, "keep_muted", None)
+            if mute_fn is not None:
+                mute_fn(proc, logger)
         if shared is not None and joined is None:
             shared.launched(proc, run_id, instance_dir)
         limits_fn = getattr(runtime, "boot_watchdog_limits", None)
