@@ -54,6 +54,10 @@ namespace Parsek.Reaim
         // RecordedDepartureUT is then the burn. Null on every other plan.
         public KeptFirstLeg KeptLeg;
 
+        // Set by MissionLoopUnitBuilder when the flight round the common ancestor is in more than one recording
+        // (TryReadCutTransfer): the recordings that share it. Null on every other plan.
+        public ReaimFlightRows FlightRows;
+
         // True on a parking-orbit departure whose arrival no descent trigger times: the clock then plays the
         // arrival at its recorded times, so each window solves its transfer for the recorded flight time
         // first and the drawn arrival stays in step with it. Stamped by MissionLoopUnitBuilder
@@ -95,8 +99,13 @@ namespace Parsek.Reaim
         // with LandingTurnEligible; null on a flight that ends at the target itself.
         public string ArrivalMoon;
 
-        /// <summary>The bodies whose orbits a turned arrival turns.</summary>
-        internal TurnedBodies ArrivalBodies => new TurnedBodies(TargetBody, ArrivalMoon);
+        // The ships' last coast is aimed at that moon again in every window; null for a moon a turn alone
+        // leads to.
+        internal IMoonAim MoonAim;
+
+        /// <summary>The bodies whose orbits an arrival turned by <paramref name="psiDeg"/> turns.</summary>
+        internal TurnedBodies ArrivalBodiesAt(double psiDeg)
+            => new TurnedBodies(TargetBody, ArrivalMoon, MoonAim == null ? 0.0 : MoonAim.MoonExtraDegrees(psiDeg));
 
         // The first failing reason when LandingTurnEligible is false after the stamp ran (null
         // when it never ran). Diagnostic only.
