@@ -30,8 +30,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile modded-planets | 1 |
 | autopilot (mission) lanes | 200 |
 | seam-only lanes | 826 |
-| LIVE-PROVEN date in status row | 906 |
-| no LIVE-PROVEN date | 120 |
+| LIVE-PROVEN date in status row | 909 |
+| no LIVE-PROVEN date | 117 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -155,7 +155,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | QTM | 1 | - | 1 | - | - | - | 1 |
 | QWS | 1 | - | 1 | - | - | - | 1 |
 | R | 3 | - | 2 | 1 | - | 1 | 3 |
-| RACE | 24 | - | - | 24 | - | 2 | 21 |
+| RACE | 24 | - | - | 24 | - | 2 | 24 |
 | RB | 4 | - | 2 | 2 | - | 4 | 3 |
 | RBD | 1 | - | - | 1 | - | - | 1 |
 | RC | 3 | - | 2 | 1 | - | - | 3 |
@@ -495,8 +495,8 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 
 | body | lanes | autopilot | live-proven | families |
 |---|---|---|---|---|
-| Kerbin | 717 | 166 | 644 | PP 38, V 32, B 31, QL 30, FW 29, RF 29, RW 29, EVA 23 +144 |
-| Mun | 116 | 17 | 105 | RW 24, V 9, FW 8, RCI 8, B 6, MRW 6, RSQ 6, CS 5, SOI 5 +29 |
+| Kerbin | 717 | 166 | 647 | PP 38, V 32, B 31, QL 30, FW 29, RF 29, RW 29, EVA 23 +144 |
+| Mun | 116 | 17 | 106 | RW 24, V 9, FW 8, RCI 8, B 6, MRW 6, RSQ 6, CS 5, SOI 5 +29 |
 | Minmus | 22 | 8 | 18 | V 9, B 8, MRW 2, AP 1, GA 1, TP 1 |
 | Moho | 3 | 1 | 2 | V 2, B 1 |
 | Eve | 12 | 4 | 6 | V 7, B 4, FAR 1 |
@@ -2382,9 +2382,9 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | RACE-22-content-dump | operator | career-pad-craft | seam | Kerbin | scene-change | RaceDev | LIVE-PROVEN 2026-12-23 |
 | RACE-23-rival-cells-pad | operator | gloops-airshow-career +inj all-... | seam | - | - | RaceRivalLane, RaceRivalIsolation | LIVE-PROVEN 2026-12-23 |
 | RACE-24-rival-cells-orbit | operator | bdock-recorded | seam | Kerbin | scene-change | RaceRivalLane +1 | LIVE-PROVEN 2026-12-23 |
-| RACE-25-retake-by-rewind | operator | cs-career-mc1 | b4_reentry_career | Kerbin | rewind-to-launch, save, warp, scene-change | - | AUTHORED 2026-12-24, NEVER FLOWN |
-| RACE-26-no-retakes-rewind | operator | cs-career-mc1 | b4_reentry_career | Kerbin | rewind-to-launch, save, warp, scene-change | - | AUTHORED 2026-12-24, NEVER FLOWN |
-| RACE-27-refly-seen-by-rival | operator | cs-career-mun4 | seam | Kerbin, Mun | re-fly, reload, save, warp, scene-change +1 | - | AUTHORED 2026-12-24, NEVER FLOWN |
+| RACE-25-retake-by-rewind | operator | cs-career-mc1 | b4_reentry_career | Kerbin | rewind-to-launch, save, warp, scene-change | - | LIVE-PROVEN 2026-12-24 |
+| RACE-26-no-retakes-rewind | operator | cs-career-mc1 | b4_reentry_career | Kerbin | rewind-to-launch, save, warp, scene-change | - | LIVE-PROVEN 2026-12-24 |
+| RACE-27-refly-seen-by-rival | operator | cs-career-mun4 | seam | Kerbin, Mun | re-fly, reload, save, warp, scene-change +1 | - | LIVE-PROVEN 2026-12-24 |
 | RACE-3-rival-ghosts-flight | operator | fresh-career | seam | Kerbin | rewind-to-launch, save, warp +2 | - | LIVE-PROVEN 2026-12-23 |
 | RACE-4-isolation-whole-save | operator | fresh-career | seam | Kerbin | reload, save, warp, scene-change, new-game | - | LIVE-PROVEN 2026-12-23 |
 | RACE-6-two-saves-in-turn | operator | fresh-career | seam | Kerbin | reload, save, warp, scene-change, new-game | - | LIVE-PROVEN 2026-12-24 |

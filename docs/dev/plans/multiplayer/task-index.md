@@ -434,7 +434,7 @@ went.
 | T-53 | First change of hands: lanes RCA-1, RCB-1, RCA-2 | M | T-48, T-59, T-19, T-30, R4-04, T-50, T-60 | - | T-20 (`kind=rivals` steps), R4-07 (holder-change line) | - | flight | - | 2 |
 | T-54 | Paired lanes in the parallel runner | M | T-03, T-06 | - | - | - | lanes (one pair) | - | merged #2685 |
 | T-55 | Race integration variants (lanes RCI-1 to RCI-9) | M | T-48, T-50, T-21, T-19 | - | T-20 | - | flight | - | 2 |
-| T-56 | Retake, no retakes, Re-Fly against a rival (stage S4) | M | T-53, R6-02, R4-07, T-20 | - | T-51 (the oracle, report-only once it exists) | - | flight | - | 3 (in review, branch `mp/t-56-retake-lanes`; not flown) |
+| T-56 | Retake, no retakes, Re-Fly against a rival (stage S4) | M | T-53, R6-02, R4-07, T-20 | - | T-51 (the oracle, report-only once it exists) | - | flight | - | (merged #3629) |
 | T-57 | Both careers to the Mun (stage S5) | S | T-49, T-50, T-51, T-56, R2-12, T-60 | - | R6-03 (the end-date step) | - | flight (about 2.24 h on two slots, whole machine) | - | 4 |
 | T-58 | True new race from the seam and an accept-by-type selector (optional) | S | T-50, R1-10, R1-11 | - | - | optional | flight | - | 2 |
 | T-59 | Race harvest flag on `harvest_bdock_station.py` | S | T-03, T-05 | - | T-21 (chain facets) | - | no | - | merged #2672 |
@@ -517,7 +517,7 @@ below). A chain counts pull requests, both ends included. Milestones are signed 
 | MS-5 Messages and the finished window | 6 | 4 | 2 | 0 to 1 | 2 | 2 |
 | MS-6 Scoring rules | 13 | 6 | 7 | 0 to 3 | 4 | 2 |
 | MS-7 Looks | 7 | 7 | 0 | - | - | - |
-| MS-8 End date and no retakes | 10 | 6 | 4 | 0 to 4 | 5 | 4 |
+| MS-8 End date and no retakes | 10 | 10 | 0 | - | - | - |
 | MS-9 Sync tuning (S8, last) | 4 | 0 | 4 | 2 to 4 | 5 | 1 |
 | MS-10 Two scripted careers to the Mun (capstone) | 3 | 0 | 3 | 1 to 4 | 5 | 2 |
 
@@ -732,7 +732,7 @@ the spike hours are D.1's):
 | MS-5 | 0.0 | 90 | 0.00 | 1 | - |
 | MS-6 | 0.0 | 0 | 0.00 | 1 | T-41 |
 | MS-7 | 0.0 | 0 | 0.00 | 0 | - |
-| MS-8 | 0.0 | 0 | 0.00 | 1 | T-40, T-56 |
+| MS-8 | 0.0 | 0 | 0.00 | 1 | - |
 | MS-9 | 3.0 | 0 | 0.00 | 2 | - |
 | MS-10 | 0.0 | 0 | 2.24 | 0 | T-58 |
 | unanchored | 0.0 | 0 | 0.00 | 1 | - |
@@ -1298,7 +1298,7 @@ RACE-20 (its log contract).
 | R5-12 | The replacement suit sets (stock's own suits) | merged #3492 |
 | R5-14 | Block the suit choice of the stock suit picker in a race save | merged #3533 |
 
-### F.12 MS-8 End date and no retakes (10 tasks, 6 merged; left: waves 0 to 4)
+### F.12 MS-8 End date and no retakes (10 tasks, all merged)
 
 DO / SEE: the board applies no retakes, closes at the end date with a final board and joint
 winners, handles a late standing inside and past the grace, and keeps old files by the keep
@@ -1316,7 +1316,7 @@ header rows of R6-07 through `UiAction op=state` (T-40); lanes RACE-25, RACE-26 
 | R6-02 | No retakes | merged #3568 |
 | R6-03 | The end date and the final board | merged #3568 |
 | R6-04 | Arrived late | merged #3574 |
-| T-56 | Retake, no retakes, Re-Fly against a rival (stage S4) | in review; not flown |
+| T-56 | Retake, no retakes, Re-Fly against a rival (stage S4) | merged #3629 |
 | R6-07 | The window at the end and its header | merged #3568 |
 | R6-08 | End-of-race messages | merged #3568 |
 | R6-11 | No retakes and the end date on generator-bu... | merged #3582 |

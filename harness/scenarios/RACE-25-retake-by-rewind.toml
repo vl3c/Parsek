@@ -3,7 +3,7 @@ id = "RACE-25-retake-by-rewind"
 tier = "operator"
 # =====================================================================================
 # AN EARLIER FIRST AFTER A REWIND (multiplayer T-56, docs/dev/plans/multiplayer/test-and-harness.md;
-# design docs/dev/design-competitive-multiplayer.md 7.8, 7.12). AUTHORED 2026-12-24, NEVER FLOWN.
+# design docs/dev/design-competitive-multiplayer.md 7.8, 7.12). LIVE-PROVEN 2026-12-24 (`2026-12-24_0417`, 988 s).
 #
 # WHAT IT PROVES, on a ship that is really flown. Ana was the first in space and in orbit, on day 3. Bob's
 # clock is past that already when he goes back to his own launch of day 2 and flies to orbit:
