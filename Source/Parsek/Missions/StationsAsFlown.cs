@@ -111,6 +111,15 @@ namespace Parsek
             return new StationsAsFlown(mission, tree, trip, read, windows, committed, bodyInfo, live);
         }
 
+        /// <summary>The stations of <paramref name="read"/> as a loop has them, for a build that reads the live ones: the
+        /// launches of a supply route that waits for a station go on by the recorded one
+        /// (docs/dev/route-and-loop-rules.md section 9), so none is lost when it is back in time.</summary>
+        internal static IStationGeometrySource InPlaceOf(
+            Mission mission, RecordingTree tree, MissionTrip read,
+            IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows,
+            IReadOnlyList<Recording> committed, IBodyInfo bodies)
+            => new StationsAsFlown(mission, tree, null, read, windows, committed, bodies, (IStationGeometrySource)bodies);
+
         /// <summary>Logs what the build judged and notes the meetings for the rebuild signature: a station that leaves its
         /// recorded orbit, comes back or is found again builds the loop once more.</summary>
         internal static void Remember(Mission mission, IBodyInfo bodyInfo, bool log)

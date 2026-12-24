@@ -404,7 +404,7 @@ namespace Parsek.Reaim
         /// <summary>The most two launches can be closer together than <see cref="CadenceSeconds"/>, the wait
         /// at the moon included (<see cref="SpreadOf"/>): what a wait at the target may not use.</summary>
         internal double SpreadSeconds => SpreadOf(Orbits, Pad, Ground, LeavesAStationAtItsMoon ? Station : null)
-            + 2.0 * (Climb?.LongestWaitSeconds ?? 0.0);
+            + (Climb?.LongestWaitSeconds ?? 0.0);
 
         /// <summary>A launch goes to within half a moon orbit of its window. One from the ground slides by up to
         /// one more moon day, and its wait is up to a day (and half a revolution) long; both grow by the days a
@@ -662,9 +662,11 @@ namespace Parsek.Reaim
 
             double synodic = even.SynodicPeriodSeconds;
             double room = MoonLaunchTiming.SpreadOf(orbits, pad, ground, launchMoon != null ? station : null)
-                + 2.0 * (climb?.LongestWaitSeconds ?? 0.0) + Math.Max(0.0, waitAtTargetSeconds);
-            double cadence = Math.Max(1.0,
-                Math.Ceiling((spanEndUT - spanStartUT + room) / synodic - 1e-9)) * synodic;
+                + Math.Max(0.0, waitAtTargetSeconds);
+            double windows = Math.Max(1.0, Math.Ceiling((spanEndUT - spanStartUT + room) / synodic - 1e-9)), cadence = windows * synodic;
+            // A wait docked never costs a window.
+            if (climb != null && !(spanEndUT - spanStartUT + room + climb.LongestWaitSeconds <= cadence * (1.0 + 1e-9)))
+                return ReaimWindowPlanner.ReaimWindowSchedule.Invalid_(ClimbToStation.TooRare);
             // The departure the recorded moon exit leads to once the parking after it is cut.
             double baseDepartureUT = recordedDepartureUT - cutAfterMoonExitSeconds;
             double j = Math.Max(0.0, Math.Floor((referenceUT - orbits.SpreadSeconds - recordedDepartureUT) / synodic));

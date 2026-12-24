@@ -33,7 +33,7 @@ namespace Parsek
                 return null;
             MissionTrip upFirst = null;
             if (!TryReadStartStation(request, geometry, out StationLockResult start)
-                && !TryReadStationAboveTheGround(request, geometry, plan, out upFirst, out start))
+                && !TryReadStationAboveTheGround(request, ref geometry, plan, out upFirst, out start))
                 return null;
             ReaimWindowPlanner.ReaimWindowSchedule sched = default(ReaimWindowPlanner.ReaimWindowSchedule);
             string decline = plan.KeptLeg != null ? StationLaunchDeclineKeptLeg

@@ -54,7 +54,7 @@ When referencing prior item numbers from source comments or plans, consult the r
   - a station there on an orbit more than about 2.5% stretched (`station-off-the-turn`), and one tilted by more than about 2 degrees when the flight also lands there: the landing place turns about the pole, the station does not. Such a flight keeps its older timing: the landing in its place, and either a jump at the edge or a dock beside the station;
   - a start at a station on an orbit more than about 2.5% stretched: it leaves on whole laps, and more than half of the launches jump by the whole space of the launch planet at its edge. The same for some launches from a station tilted by more than about 60 degrees that the ship turned hard away from;
   - the second station at the other planet, and a station on a tilted or stretched orbit round the moon the flight starts at;
-  - a flight that comes up from the ground to a station first (built 2026-12-24: it launches when the station passes over its site and waits docked for the window) and docks twice before it leaves the planet, comes down there again, or has its way up and way on in one recording: the log says which, and it keeps its older timing.
+  - a flight that comes up from the ground to a station first (built 2026-12-24: it launches when the station passes over its site and waits docked for the window) and docks twice before it leaves the planet, comes down there again, has its way up and way on in one recording, or goes to a station that passes too rarely over its site to wait for before the next window: the log says which, and it keeps its older timing.
 - Owed: flights of FFL-34 to FFL-38 and new ones of IR-16 and IR-18, whose docks moved.
 
 ---

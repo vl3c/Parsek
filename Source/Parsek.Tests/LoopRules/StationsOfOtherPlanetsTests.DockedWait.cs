@@ -78,9 +78,17 @@ namespace Parsek.Tests.LoopRules
         [Theory]
         [InlineData("two before", "docks more than once")]
         [InlineData("comes back", "comes down again")]
+        [InlineData("twice", "docks more than once")]
+        [InlineData("too rare", "passes too rarely")]
         public void AFlightWhoseWayUpCannotBeTimed_SaysWhy_AndKeepsItsLook(string which, string why)
         {
-            var stops = new List<Stop> { Pad("Kerbin"), Station("K", "Kerbin", 200e3, 0.0, 0.0) };
+            // Just under the height at which a station stands still over the ground.
+            var stops = new List<Stop> { Pad("Kerbin"), Station("K", "Kerbin", which == "too rare" ? 2860e3 : 200e3, 0.0, 0.0) };
+            if (which == "twice")
+            {
+                stops.Add(Stop.Ground("Kerbin", 0.0, 30.0));
+                stops.Add(Stop.Again("K"));
+            }
             if (which == "two before")
                 stops.Add(Station("L", "Kerbin", 400e3, 0.0, 0.0));
             if (which == "comes back")
@@ -151,6 +159,58 @@ namespace Parsek.Tests.LoopRules
             Assert.True(audit.WorstJump < Situations.JumpMeters, "jumps " + audit.WorstJump.ToString("F0", IC) + " m");
             Assert.All(audit.Launches, l => Assert.Empty(l.Unplaced));
             Assert.InRange(audit.Rows.Where(r => r.Event.StationPid != 0u && r.Event.StationPid != pid).Max(r => r.MissMeters), 0.0, 5.0);
+        }
+
+        // catches: orbits before the undock turned about the station's orbit while the samples between them ride the ground,
+        // and a docked ship that stands over one spot of the ground, or jumps, because its stay was recorded in samples.
+        [Theory]
+        [InlineData(30.0, false, false)]
+        [InlineData(170.0, false, false)]
+        [InlineData(30.0, true, false)]
+        [InlineData(170.0, true, true)]
+        [InlineData(0.0, true, true)]
+        public void OnTheWayUp_AndDocked_TheShipGoesOnWithoutAStep(double tilt, bool lost, bool sampled)
+        {
+            LoopFlight f;
+            ForgeWriter.SampledStays = sampled;
+            try
+            {
+                f = Fly(false, Pad("Kerbin"), Stop.Station("K", "Kerbin", 200e3, tilt, 0.0, 900.0), Station("D", "Duna", 100e3, 0.0, 0.0));
+            }
+            finally { ForgeWriter.SampledStays = false; }
+            if (lost)
+                Change(world.StationPids.Single(p => world.StationBody(p) == "Kerbin"), false);
+            f = Again(f);
+            ClimbToStation climb = f.Unit.MoonLaunch?.Climb;
+            Assert.NotNull(climb);
+            Assert.Equal(sampled, climb.StayOrbit.HasValue);
+            for (long k = 0; k < 3; k++)
+            {
+                double launch = f.Unit.LaunchUTForCycle(k), dock = launch + climb.DockUT - f.Unit.SpanStartUT;
+                double undock = dock + climb.UndockUT - climb.DockUT - climb.StayCutSeconds + f.Unit.MoonLaunch.WindowAt(k).WaitSeconds;
+                var probe = new ReplayProbe(f);
+                (Vector3d At, ProbeGhost Ghost) Ship(double live)
+                {
+                    ProbeGhost g = probe.Flight(live).Where(x => x.Placed).OrderBy(x => f.Committed[x.Member].StartUT).Last();
+                    return (g.Pos - world.BodyPos("Kerbin", live), g);
+                }
+                // Across every place one recorded stretch hands over to the next on the way up; docked, also some of the wait.
+                var seconds = f.Unit.MemberIndices.SelectMany(i => f.Committed[i].TrackSections).Select(t => launch + t.endUT - f.Unit.SpanStartUT - 0.5)
+                    .Where(ut => ut < dock - 2.0).Distinct().ToList();
+                Assert.True(seconds.Count > 3);
+                if (lost)
+                    seconds.AddRange(Enumerable.Range(1, 12).Select(n => dock + n)
+                        .Concat(Enumerable.Range(1, 12).Select(n => undock - 1.5 - n)).Concat(Enumerable.Range(1, 8).Select(n => dock + n * (undock - dock) / 9.0)));
+                foreach (double live in seconds)
+                {
+                    (Vector3d from, ProbeGhost ship) = Ship(live);
+                    double step = (Ship(live + 1.0).At - from).magnitude;
+                    Assert.True(step < 2600.0 && (live < dock || step > 1500.0),
+                        "launch " + k + " steps " + step.ToString("F0", IC) + " m at " + ship.ReplayUT.ToString("F1", IC));
+                    if (live > dock && probe.Map(ship.Member, live, out ProbeGhost map) && map.Placed)
+                        Assert.InRange((map.Pos - ship.Pos).magnitude, 0.0, 100.0);
+                }
+            }
         }
 
         // catches: a unit kept as it was built although the station on the way up is no longer where it was then.

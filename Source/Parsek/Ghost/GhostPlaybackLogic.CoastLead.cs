@@ -164,7 +164,7 @@ namespace Parsek
                 && (unit.DrawsEachLaunch ? FliesAnArcAt(unit, currentUT, traj, loopUT)
                     : StandsForAimedArrival(unit, loopUT)
                     ? traj.RecordingId == unit.ArrivalTurnSource.MemberId
-                    : MemberFliesOrbitAt(traj, loopUT))
+                    : MemberFliesOrbitAt(traj, loopUT) || unit.MoonLaunch?.Climb?.PutsOnTheStayOrbit(traj, loopUT) == true)
                 && !(TryFindCirclingWait(unit, currentUT, loopUT, out LoopInsert circling)
                     && RidesCirclingOrbit(unit, traj, circling));
 

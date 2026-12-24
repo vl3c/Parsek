@@ -86,7 +86,7 @@ namespace Parsek.Reaim
                 double ground = window >= 0 ? schedule.MoonLaunch.ClimbTurnDegrees(window) : 0.0;
                 windowIndex = window;
                 return ground != 0.0 && TryGetOrBuildPieceEntry(piece, set, plan, CombinePieceDigest(pieceDigest, transfer.Digest),
-                    window, ground, null, null, out entry);
+                    window, ground, null, null, out entry, schedule.MoonLaunch.Climb);
             }
             if (!TryResolveWindowEntry(transfer, transferSegments, plan, schedule,
                     window, out CacheEntry transferEntry, out windowIndex)
@@ -108,7 +108,7 @@ namespace Parsek.Reaim
 
         private bool TryGetOrBuildPieceEntry(
             IPlaybackTrajectory piece, LaterPieceSet set, ReaimMissionPlan plan, ulong digest, long window,
-            double psi, string launchMoon, AimedMoonExit exit, out CacheEntry entry)
+            double psi, string launchMoon, AimedMoonExit exit, out CacheEntry entry, ClimbToStation climb = null)
         {
             string pieceId = piece.RecordingId;
             var key = (pieceId, digest, window);
@@ -166,9 +166,12 @@ namespace Parsek.Reaim
                     exit?.Segments(pieceId, piece.OrbitSegments, groundTailBody) ?? piece.OrbitSegments;
                 List<TrackSection> sections = exit?.Sections(pieceId, piece.TrackSections) ?? piece.TrackSections;
                 List<TrajectoryPoint> points = exit?.Points(pieceId, piece.Points) ?? piece.Points;
+                if (climb?.StayOrbit is OrbitSegment stay)
+                    ClimbStayOrbit.Put(stay, climb.PlanetTurn, piece, ref segments, ref sections, ref points);
+                // The way up turns with the ground, whatever the departure turns about.
                 surface = OrbitArrivalTurn.TurnPieceSurface(segments, sections, points,
                     turnBodies, psi, bodyFixedTurn, groundTailBody,
-                    launch && plan.MoonTurnEligible ? plan.MoonTurnAxis : null);
+                    launch && plan.MoonTurnEligible && climb == null ? plan.MoonTurnAxis : null);
                 if (exit != null)
                     surface.TerminalExtraDegrees = exit.ExtraDegreesOn(piece.TerminalOrbitBody);
                 // What the turn leaves alone is still the aimed one.

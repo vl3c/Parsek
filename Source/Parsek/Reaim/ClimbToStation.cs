@@ -16,6 +16,9 @@ namespace Parsek.Reaim
     /// </summary>
     internal sealed class ClimbToStation
     {
+        /// <summary>Why a flight is not timed this way when the wait has no room before the next launch.</summary>
+        internal const string TooRare = "the station passes too rarely over the launch site to wait docked for each window";
+
         private const int MaxKnown = 256;
 
         private readonly Func<double, double> lastPassBefore;
@@ -23,7 +26,7 @@ namespace Parsek.Reaim
 
         internal string Planet { get; }
         /// <summary>The planet's day against the stars, negative where it turns backwards.</summary>
-        internal double DaySeconds { get; }
+        internal double DaySeconds => PlanetTurn.RotationPeriod;
         internal double DockUT { get; }
         internal double UndockUT { get; }
         /// <summary>The recorded instant the clock waits at, docked and before the undock: on an orbit where there is one,
@@ -33,17 +36,24 @@ namespace Parsek.Reaim
         internal double StayCutSeconds { get; }
         /// <summary>The longest a launch can wait docked: the longest gap between two passes.</summary>
         internal double LongestWaitSeconds { get; }
+        /// <summary>The orbit the docked ship is on through a stay recorded in samples alone
+        /// (<see cref="ClimbStayOrbit"/>); null for one recorded on an orbit.</summary>
+        internal OrbitSegment? StayOrbit { get; }
+        /// <summary>How the planet turns.</summary>
+        internal TrajectoryMath.BoundaryFrame.BodyRotation PlanetTurn { get; }
         /// <summary>What tells the station's passes apart from those of another one, for a cache key.</summary>
         internal double PassEverySeconds { get; }
         internal double PassLateSeconds { get; }
 
         /// <param name="lastPassBefore">The launch shift of the station's last pass a launch can be taken on, at or before
         /// the shift asked with.</param>
-        internal ClimbToStation(string planet, double daySeconds, double dockUT, double holdUT, double undockUT, double stayCutSeconds,
-            double longestWaitSeconds, double passEverySeconds, double passLateSeconds, Func<double, double> lastPassBefore)
+        internal ClimbToStation(string planet, in TrajectoryMath.BoundaryFrame.BodyRotation planetTurn, double dockUT, double holdUT, double undockUT, double stayCutSeconds,
+            double longestWaitSeconds, double passEverySeconds, double passLateSeconds, Func<double, double> lastPassBefore,
+            OrbitSegment? stayOrbit = null)
         {
             Planet = planet;
-            DaySeconds = daySeconds;
+            PlanetTurn = planetTurn;
+            StayOrbit = stayOrbit;
             DockUT = dockUT;
             HoldUT = holdUT;
             UndockUT = undockUT;
@@ -76,6 +86,11 @@ namespace Parsek.Reaim
         /// <summary>Whether a recording that begins at <paramref name="startUT"/> is flown before the undock: the ship on its
         /// way up, what it dropped there, and the stay.</summary>
         internal bool IsFlownBefore(double startUT) => startUT < HoldUT;
+
+        /// <summary>Whether a recording is drawn on <see cref="StayOrbit"/> at <paramref name="recordedUT"/> in place of
+        /// its samples.</summary>
+        internal bool PutsOnTheStayOrbit(IPlaybackTrajectory piece, double recordedUT)
+            => StayOrbit is OrbitSegment stay && recordedUT >= stay.startUT && recordedUT < stay.endUT && ClimbStayOrbit.Holds(stay, piece);
 
         internal string Describe()
         {

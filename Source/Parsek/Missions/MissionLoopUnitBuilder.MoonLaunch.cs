@@ -335,6 +335,7 @@ namespace Parsek
             inputs.LaunchMoon = timing.LaunchMoon;
             inputs.StartStation = timing.Station;
             inputs.StartStationRecordings = RecordingsOf(inputs.StartStation?.Pid ?? 0, inputs.StartStation?.Guid, committed);
+            inputs.DockedStay = timing.Climb?.StayOrbit;
             bool ofAMoon = timing.Orbits.OuterSeconds > 0.0;
             inputs.LaunchOuterMoon = ofAMoon ? request.Bodies.ReferenceBodyName(timing.LaunchMoon) : null;
             string detail = null;

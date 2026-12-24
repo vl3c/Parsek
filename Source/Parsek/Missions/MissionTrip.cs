@@ -81,6 +81,8 @@ namespace Parsek
         /// <summary>The dock with the start station when the drawn part flies up to it first
         /// (<see cref="FromFirstStation"/>); NaN when it begins there.</summary>
         public double StartDockUT = double.NaN;
+        /// <summary>How often it docked there in a row before that undock; 1 when the drawn part begins there.</summary>
+        public int StartDocks = 1;
         /// <summary>The recorded undock from the start station, NaN when it never undocks.</summary>
         public double StartUndockUT = double.NaN;
         public readonly List<MissionTripStop> Stops = new List<MissionTripStop>();
@@ -144,6 +146,7 @@ namespace Parsek
                 StartStationPid = first.StationPid,
                 StartStationGuid = first.StationGuid,
                 StartDockUT = first.DockUT,
+                StartDocks = first.Docks,
                 StartUndockUT = first.UndockUT,
                 Problem = Problem,
             };
@@ -240,6 +243,7 @@ namespace Parsek
                 StartStationGuid = StartStationGuid,
                 StartOnGround = StartOnGround,
                 StartDockUT = StartDockUT,
+                StartDocks = StartDocks,
                 StartUndockUT = StartUndockUT,
                 Problem = Problem,
             };

@@ -122,7 +122,7 @@ namespace Parsek.Tests
             Assert.True(o != null, reason);
             double room = o.LongestGapSeconds();
             Assert.False(double.IsInfinity(room));
-            var climb = new Parsek.Reaim.ClimbToStation("Kerbin", KerbinTurnSeconds, MeetingUT, MeetingUT + 5000.0, MeetingUT + 5005.0,
+            var climb = new Parsek.Reaim.ClimbToStation("Kerbin", StationMeetingPointTests.Bodies("Kerbin").Value, MeetingUT, MeetingUT + 5000.0, MeetingUT + 5005.0,
                 4990.0, room, o.PeriodSeconds, o.BiasSeconds, o.LastPassBefore);
             for (int i = 0; i < 60; i++)
             {

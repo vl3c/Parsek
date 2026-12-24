@@ -23,6 +23,8 @@ namespace Parsek.Tests.LoopRules
     {
         internal const uint ShipPid = 2710511000u, BasePid = 2710519000u;
         private const double BurnHalfSeconds = 10.0, BesideSeconds = 10.0, EdgeSeconds = 0.02;
+        /// <summary>A docked stay is recorded in samples all through, as one flown at normal speed is.</summary>
+        internal static bool SampledStays;
         // The recorder's own ranges round another vessel, going in and coming out.
         private const double NearBaseMeters = DistanceThresholds.RelativeFrame.EntryMeters, AwayFromBaseMeters = DistanceThresholds.RelativeFrame.ExitMeters;
         // LANDED and ORBITING of Vessel.Situations.
@@ -329,7 +331,8 @@ namespace Parsek.Tests.LoopRules
         {
             double samples = Math.Min(from + BesideSeconds, to);
             Samples(stack, st.Body, from, samples, st.At, false, of: st);
-            if (to - samples > 2.0) Coast(stack, new Piece { Body = st.Body, Conic = st.Conic }, samples, to);
+            if (to - samples > 2.0 && SampledStays) Samples(stack, st.Body, samples, to, st.At, false, of: st);
+            else if (to - samples > 2.0) Coast(stack, new Piece { Body = st.Body, Conic = st.Conic }, samples, to);
         }
 
         // Body-fixed samples, cut where the recorder's own reading of the surroundings changes.

@@ -23,7 +23,7 @@ namespace Parsek
 
         // The first station of a flight that starts on the ground of the planet it leaves, read at the undock from it.
         private static bool TryReadStationAboveTheGround(
-            in LaunchPlanRequest request, IStationGeometrySource geometry, in ReaimMissionPlan plan,
+            in LaunchPlanRequest request, ref IStationGeometrySource geometry, in ReaimMissionPlan plan,
             out MissionTrip upFirst, out StationLockResult start)
         {
             start = default(StationLockResult);
@@ -36,6 +36,12 @@ namespace Parsek
             {
                 StationLockMemo.Remember(StationLockMemo.FirstKey(request.Mission.Id), start);
                 StationLoopCancel.ObserveRouteBackingFirst(request.Mission, start, request.Committed);
+                if (start.HaveMeeting && start.LiveRead && start.Match.Class != StationOrbitClass.Match)
+                {
+                    geometry = StationsAsFlown.InPlaceOf(
+                        request.Mission, request.Tree, read, request.MemberWindowByIndex, request.Committed, request.Bodies);
+                    start = StationOriginLock.Read(upFirst, request.Tree, geometry);
+                }
             }
             return start.HaveMeeting && start.LiveRead;
         }
@@ -56,7 +62,7 @@ namespace Parsek
         {
             decline = null;
             double exitUT = plan.RecordedSoiExitUT;
-            if (trip.Stops.Exists(s => s.DockUT < exitUT))
+            if (trip.StartDocks > 1 || trip.Stops.Exists(s => s.DockUT < exitUT))
                 decline = ClimbDeclineStops;
             StationLockResult dock = decline != null ? default(StationLockResult) : StationOriginLock.ReadDock(
                 trip.StartDockFocus, "the dock on the way up did not resolve", request.Tree, request.MemberWindowByIndex,
@@ -83,10 +89,18 @@ namespace Parsek
 
             // The two meet where the station's space begins and dock later: the stay is the docked time alone.
             double holdUT = HoldInTheStay(request, plan.LaunchBody, trip.StartDockUT, station.UndockUT);
+            OrbitSegment? stayOrbit = null;
+            if (double.IsNaN(holdUT))
+            {
+                holdUT = Math.Max(station.UndockUT - StayDrawnSeconds, (trip.StartDockUT + station.UndockUT) / 2.0);
+                stayOrbit = ClimbStayOrbit.Of(
+                    geometry.ReadStationOrbit(station.Pid, station.Guid).Elements, station.LateSeconds,
+                    Math.Min(trip.StartDockUT + StayDrawnSeconds, (trip.StartDockUT + holdUT) / 2.0), station.UndockUT);
+            }
             var climb = new ClimbToStation(
-                plan.LaunchBody, planet.Value.RotationPeriod, trip.StartDockUT, holdUT, station.UndockUT,
+                plan.LaunchBody, planet.Value, trip.StartDockUT, holdUT, station.UndockUT,
                 Math.Max(0.0, holdUT - StandSeconds - StayDrawnSeconds - trip.StartDockUT), gap, passes.PeriodSeconds,
-                passes.BiasSeconds, shift => passes.LastPassBefore(shift));
+                passes.BiasSeconds, shift => passes.LastPassBefore(shift), stayOrbit);
             Recording transfer = transferMemberIndex >= 0 && transferMemberIndex < request.Committed.Count
                 ? request.Committed[transferMemberIndex] : null;
             if (transfer == null || climb.IsFlownBefore(transfer.StartUT))
@@ -100,8 +114,8 @@ namespace Parsek
             return decline == null ? climb : null;
         }
 
-        // The last instant of the stay the docked ship is on a recorded orbit at, or the end of the stay for one flown in
-        // samples all through.
+        // The last instant of the stay the docked ship is on a recorded orbit at; NaN for a stay flown in samples all
+        // through.
         private static double HoldInTheStay(in LaunchPlanRequest request, string planet, double dockUT, double undockUT)
         {
             double last = undockUT - StayDrawnSeconds, first = dockUT + StayDrawnSeconds + StandSeconds, hold = double.NaN;
@@ -113,7 +127,7 @@ namespace Parsek
                         if (at >= Math.Max(first, o.startUT) && !(at <= hold) && string.Equals(o.bodyName, planet, StringComparison.Ordinal))
                             hold = at;
                     }
-            return double.IsNaN(hold) ? Math.Max(last, undockUT - (undockUT - dockUT) / 2.0) : hold;
+            return hold;
         }
 
         // The first recording of the unit, or of what rides its clock, that is on the ground or in the air of the planet
