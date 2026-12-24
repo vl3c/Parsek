@@ -327,6 +327,20 @@ namespace Parsek.Tests
                 Row(null, c => CoastsFor(c, 120000.0, 106310.0));
                 Row("launch-day", c => CoastsFor(c, 120000.0, 130000.0));
             }
+            // Where the launch time is the turn nothing waits: neither the day nor a coast to wait on is asked for, and the
+            // rest of the rules stand.
+            void Turns(Case c)
+            {
+                c.In.LaunchTimeTurns = true;
+                c.In.LaunchDaySeconds = 1210000.0;
+                c.Ascent.OrbitSegments.Clear();
+                c.Transfer.OrbitSegments.RemoveRange(0, 2);
+                c.Transfer.OrbitSegments.Insert(0, Seg("Kerbin", Exit - 0.5, Exit));
+            }
+            Row("launch-day", c => { Turns(c); c.In.LaunchTimeTurns = false; });
+            Row("no-coast-before-exit", c => { Turns(c); c.In.LaunchTimeTurns = false; c.In.LaunchDaySeconds = KerbinDay; });
+            Row(null, Turns);
+            Row("loop-anchor", c => { Turns(c); c.Probe.LoopAnchorVesselId = 42u; }, "probe");
             // Duna, Eve and a retrograde planet pass.
             foreach (double day in new[] { 65517.859, 80500.0, -KerbinDay })
                 Row(null, c => c.In.LaunchDaySeconds = day);
@@ -446,6 +460,7 @@ namespace Parsek.Tests
             "duna-one-recorded 1ccdb192 ELIGIBLE",
             "duna-park-recorded ced78481 ELIGIBLE",
             "duna-second-station 3daf0cff ELIGIBLE", // duna-depot-undocked's flight again
+            "duna-slow-trip-recorded bdb939d1 ELIGIBLE",
             "duna-station-ike-recorded 3daf0cff ELIGIBLE", // the same flight, on to Ike
             "duna-station-landing-recorded 3daf0cff ELIGIBLE", // the same flight, landed at Duna
             "duna-two-stations-recorded 3daf0cff ELIGIBLE", // the same flight, on to a second station

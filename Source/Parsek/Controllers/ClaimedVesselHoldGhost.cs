@@ -50,7 +50,8 @@ namespace Parsek
 
         /// <summary>
         /// True when a recording of vessel <paramref name="pid"/> (launch guids not
-        /// conclusively different) is inside its own [StartUT, EndUT] at <paramref name="ut"/>.
+        /// conclusively different, identity links read: a resumed spawned ship carries a fresh
+        /// guid) is inside its own [StartUT, EndUT] at <paramref name="ut"/>.
         /// </summary>
         internal static bool CoveredByRecording(
             uint pid, string launchGuid, IReadOnlyList<Recording> recordings, double ut)
@@ -61,7 +62,7 @@ namespace Parsek
                 Recording rec = recordings[i];
                 if (rec == null || rec.VesselPersistentId != pid)
                     continue;
-                if (VesselLaunchIdentity.GuidsConclusivelyDiffer(rec.RecordedVesselGuid, launchGuid))
+                if (VesselLaunchIdentity.GuidsConclusivelyDifferAllowingLinks(rec.RecordedVesselGuid, launchGuid))
                     continue;
                 if (ut >= rec.StartUT && ut <= rec.EndUT)
                     return true;

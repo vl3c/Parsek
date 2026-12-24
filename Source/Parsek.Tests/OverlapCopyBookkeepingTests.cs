@@ -84,5 +84,28 @@ namespace Parsek.Tests
             Assert.Empty(Copies);
             Assert.Equal(new[] { 5152u }, CameraAskedFor);
         }
+
+        [UnityEntryFact]
+        public void TheMapVesselsOfARecording_AreItsCopiesAndItsOwn_ByCycle()
+        {
+            var ids = Store<Dictionary<uint, string>>("vesselPidToRecordingId");
+            Vessel older = Copy(2, 0L, 5151u);
+            Vessel newer = Copy(2, 1L, 5152u);
+            Copy(3, 1L, 5153u);
+            ids[5151u] = "rec-a";
+            ids[5152u] = "rec-a";
+            ids[5153u] = "rec-b";
+            Vessel own = StateVectorOrbitUpdateCharacterizationTests.SvGhost(4, 5154u);
+            ids[5154u] = "rec-c";
+            Store<Dictionary<uint, int>>("vesselPidToRecordingIndex")[5154u] = 4;
+
+            Dictionary<long, Vessel> live = GhostMapPresence.CollectMapVesselsForRecordingId("rec-a", -1L);
+            Assert.Equal(2, live.Count);
+            Assert.Same(older, live[0L]);
+            Assert.Same(newer, live[1L]);
+            Assert.Same(own, Assert.Single(GhostMapPresence.CollectMapVesselsForRecordingId("rec-c", -1L)).Value);
+            Assert.Empty(GhostMapPresence.CollectMapVesselsForRecordingId("rec-x", -1L));
+            Assert.Empty(GhostMapPresence.CollectMapVesselsForRecordingId(null, -1L));
+        }
     }
 }

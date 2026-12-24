@@ -175,7 +175,7 @@ RealChute replaces stock `ModuleParachute` with its own `RealChuteModule` (one o
 
 A RealChute version whose live shape differs (no `parachutes` field, no `depState`) logs `RealChute module not readable: ... reason=<why>` (Warn, rate-limited) and its canopies read as not open, the pre-fix behaviour. Stock installs carry no `RealChuteModule`, so nothing here runs there.
 
-**Status:** Field names read from RealChute's source (`Parachute.cs`, `RealChuteModule.cs`, github.com/StupidChris/RealChute master 5a2824c); xUnit-proven over stand-in types (`RealChuteLiveReadTests`). Not flown: one in-game check is owed (todo ABANDONED-STAGE-REALCHUTE-LOADED); RealChute is on the `modded-realchute` install only. Recorded canopies and their ghosts: next section.
+**Status:** Field names read from RealChute's source (`Parachute.cs`, `RealChuteModule.cs`, github.com/StupidChris/RealChute master 5a2824c); xUnit-proven over stand-in types (`RealChuteLiveReadTests`). Not flown: lane ASR-11 on `modded-realchute`, the only install with RealChute, owes its first flight (todo ABANDONED-STAGE-REALCHUTE-LOADED). Recorded canopies and their ghosts: next section.
 
 ## RealChute - recorded canopies and ghosts
 A RealChute part (`RealChuteModule`, no `ModuleParachute`; RealChute's own parts and the stock chutes its patch converts) records and replays each canopy on its own. The canopy's index in the module's `parachutes` list is the part event's `moduleIndex` (a stock chute's events keep 0, so stock recordings are byte-identical and no save format changes).
@@ -509,6 +509,9 @@ Todo HULLCAM-CAMERAS-IN-WATCH, HullcamVDS Continued 0.2.2.6 (commit 92696bb3), r
 **Not shown.** Zoom, filter and camera choice are the watcher's own; what the pilot looked through on the flight is not recorded. The mod's telescope science is untouched.
 
 **Status:** xUnit-proven (`WatchMountedCameraTests`), in-game cells `HullcamCameras` (2, FLIGHT, skip without the mod); lanes HUL-1, PP-51 and PP-52 on the `modded-parts` install, green 2026-12-24.
+
+## Cockpit mods in the cabin (IVA) view of a Watch
+Todo IVA-VIEW-IN-WATCH, `design-far-watch.md` 7.9. A cabin whose interior a mod replaces or adds is shown like a stock one, by the interior's name in the part config. Parsek removes every script of its copy, because those of RasterPropMonitor, MOARdV's Avionics Systems and Free IVA read the active vessel, so their screens stay blank and their switches do nothing. Props, offset or scale written in a part's own `INTERNAL` node (not in the interior's config) are ignored; no pack looked at uses them.
 
 ## Trajectories - off in Watch and Rewatch
 Todo TRAJECTORIES-OFF-IN-WATCH, Trajectories 2.4.5.6 (linuxgurugamer), read 2026-12-24 from its source (GPLv3: nothing of it is copied).
