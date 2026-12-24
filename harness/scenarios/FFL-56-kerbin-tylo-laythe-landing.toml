@@ -1,5 +1,5 @@
 schema = 1
-id = "FFL-27-kerbin-tylo-laythe-landing"
+id = "FFL-56-kerbin-tylo-laythe-landing"
 # =====================================================================================
 # A LOOPED FLIGHT FROM THE PAD TO AN ORBIT ROUND TYLO AND ON TO THE GROUND OF LAYTHE: ALL FIVE EDGES ON THREE LAUNCHES.
 # AUTHORED 2026-12-24, NEVER FLOWN.
@@ -29,7 +29,7 @@ id = "FFL-27-kerbin-tylo-laythe-landing"
 tier = "operator"
 description = "NOT FLOWN YET. A made-up flight (preset forged-kerbin-tylo-laythe-landing) from the pad to an orbit round Tylo and on to the ground of Laythe, looped for three launches running: no step at any of the five edges."
 instanceProfile = "stock-minimal"
-tags = ["FFL-27", "forged-flight", "player-loop", "loop-playback", "re-aim", "planet-to-far-moon", "moon-to-moon", "aimed-coast", "seam-census", "kerbin", "jool", "tylo", "laythe", "map-render", "pending-flight"]
+tags = ["FFL-56", "forged-flight", "player-loop", "loop-playback", "re-aim", "planet-to-far-moon", "moon-to-moon", "aimed-coast", "seam-census", "kerbin", "jool", "tylo", "laythe", "map-render", "pending-flight"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/pad-runway-pair"

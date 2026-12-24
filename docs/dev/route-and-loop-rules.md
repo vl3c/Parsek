@@ -314,7 +314,7 @@ only for a turned way in: a ship that leaves a planet still does not jump (12-22
 
 **Today** (PR of 2026-12-24): built for landings on a planet, in loops and routes. The game also jumps where the path
 to the turned way in would leave the planets' plane steeply, so on the recorded Moho flight 12 of 21 windows jump and
-one of them has a corner below 90 degrees (69). Moons, tilted orbits before the landing and aiming at Duna are not built.
+one of them has a corner below 90 degrees (69). Moons are built (section 11); tilted orbits before the landing and aiming at Duna are not.
 
 So every window can be flown on its cheapest path. In the estimate above the ship comes from outside in 12 of the 23
 windows and jumps in 11. No fuel is spent to make a corner smaller or to avoid a jump. Decided, 12-23 21:20: the path
@@ -358,7 +358,7 @@ Tylo to Dres. Aiming handles one target clock: a landing place or a station, not
 game since 2026-12-24 for a landing on a planet, loops and routes alike: the path
 round the Sun is aimed for an arrival up to one day of the target later, never earlier, so that the landing keeps its
 place on the loop's clock and no launch comes closer to the one before it. The limit is 100 m/s of extra fuel at each
-window; above it the recorded way in is turned to its place (line 5). Stations and moons still wait at the edge.
+window; above it the recorded way in is turned to its place (line 5). Stations still wait at the edge; a flight to moons waits there only when arriving later costs too much (section 11).
 
 The page (from PR 3594 on) has loiter orbit switches on every stop ("Loiter orbit" or "No loiter orbit", owner 12-23 22:33): on arrival, before leaving,
 and on the last trip round the planet on the way to its moon. They say what the recorded flight did. A grey switch cannot be changed on that route.
