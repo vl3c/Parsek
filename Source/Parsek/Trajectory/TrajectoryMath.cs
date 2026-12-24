@@ -488,7 +488,7 @@ namespace Parsek
         // One orbit flown on after a cut or a wait of the loop clock (Reaim.TourLaunch) keeps every element and its mean
         // anomaly and has another epoch: merged, the ship would be drawn where it stood without the cut. The
         // recorder never writes that: it reads both numbers off the vessel's orbit at once.
-        private static bool IsSameOrbitAtAnotherTime(in OrbitSegment a, in OrbitSegment b)
+        internal static bool IsSameOrbitAtAnotherTime(in OrbitSegment a, in OrbitSegment b)
             => a.epoch != b.epoch && a.meanAnomalyAtEpoch == b.meanAnomalyAtEpoch
                 && a.semiMajorAxis == b.semiMajorAxis && a.eccentricity == b.eccentricity;
 

@@ -107,7 +107,11 @@ namespace Parsek.MapRender
             internal bool OnConic;
             /// <summary>The ghost's loop unit is re-aimed: its legs do not meet at the recorded instants.</summary>
             internal bool Reaimed;
+            /// <summary>The legs the ghost flies, on its recorded clock: its recording's, or this launch's own.</summary>
             internal IReadOnlyList<OrbitSegment> Segments;
+            /// <summary><see cref="Segments"/> are aimed for this launch (a tour): they meet at the recorded
+            /// instants, and no hold leaves a part of a gap by design.</summary>
+            internal bool LaunchLegs;
         }
 
         /// <summary>
@@ -492,7 +496,7 @@ namespace Parsek.MapRender
                     : st.DrawnLeg != st.Leg ? NotMeasured(st, s, change, WhyOldLeg)
                     : s.HeadUT - st.Drawn.HeadUT > MaxReadPastLegSeconds
                         ? NotMeasured(st, s, change, WhyReaimed)
-                    : Measure(st, s, change, s.HeadUT, atSeam: false), output);
+                    : Measure(st, st.Drawn, s, change, s.HeadUT, atSeam: false), output);
             }
             else
             {
@@ -569,10 +573,22 @@ namespace Parsek.MapRender
                 : null;
             return why != null
                 ? NotMeasured(st, s, change, why)
-                : Measure(st, s, change, seamUT, atSeam: true);
+                : Measure(st, OnClockOf(st.Drawn, st.Legs[st.DrawnLeg], st.Legs[change - 1]),
+                    OnClockOf(s, st.Legs[at], st.Legs[change]), change, seamUT, atSeam: true);
         }
 
-        private Crossing Measure(GhostTrack st, in Sample s, int change, double recordedUT, bool atSeam)
+        // An arc a launch stretches or shortens is one orbit in two pieces, the second told later or earlier: the ship is
+        // on the same live orbit in both, and the offset of its clock differs by as much. A frame drawn on one piece is
+        // read as the other's.
+        private static Sample OnClockOf(Sample drawn, in OrbitSegment on, in OrbitSegment to)
+        {
+            double moved = TrajectoryMath.IsSameOrbitAtAnotherTime(on, to) ? on.epoch - to.epoch : 0.0;
+            drawn.Shift += moved;
+            drawn.ReadShift += moved;
+            return drawn;
+        }
+
+        private Crossing Measure(GhostTrack st, in Sample before, in Sample s, int change, double recordedUT, bool atSeam)
         {
             Crossing c = Named(st, s, change);
             c.RecordedUT = recordedUT;
@@ -586,12 +602,12 @@ namespace Parsek.MapRender
             // around the outer body is a place in space at the live instant of its own frame; the other one
             // rides with its body, so that body is taken where it was then. A ship that waits on the outer
             // orbit has been left behind by then, and reads the jump it is about to make.
-            c.Shift = useFrom ? s.Shift : st.Drawn.Shift;
+            c.Shift = useFrom ? s.Shift : before.Shift;
             // A ship that flew on while the clock stood reaches the edge at the live instant of the change.
             double flownOn = s.ArrivesLater && !useFrom && !atSeam ? s.Shift + s.LeadSeconds - c.Shift : 0.0;
             c.Shift += flownOn;
             if (!Usable(c.SoiMeters)
-                || !geometry.TryGapMeters(st.Drawn.Conic, recordedUT + st.Drawn.ReadShift + flownOn,
+                || !geometry.TryGapMeters(before.Conic, recordedUT + before.ReadShift + flownOn,
                     s.Conic, recordedUT + s.ReadShift, recordedUT + c.Shift, out c.GapMeters)
                 || !IsFinite(c.GapMeters))
             {
@@ -601,7 +617,7 @@ namespace Parsek.MapRender
                 return c;
             }
             c.Ratio = c.GapMeters / c.SoiMeters;
-            double allowance = st.Reaimed ? 0.0 : geometry.PhaseLockAllowance(c.SoiBody, s.Shift);
+            double allowance = st.Reaimed || s.LaunchLegs ? 0.0 : geometry.PhaseLockAllowance(c.SoiBody, s.Shift);
             c.Tolerance = CleanRatio + (IsFinite(allowance) && allowance > 0.0 ? allowance : 0.0);
             c.Verdict = c.Ratio <= CleanRatio ? VerdictClean
                 : c.Ratio <= c.Tolerance ? VerdictPhaseLocked

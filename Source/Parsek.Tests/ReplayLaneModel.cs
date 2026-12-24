@@ -124,6 +124,8 @@ namespace Parsek.Tests
         /// <summary>The orbits the map draws <paramref name="rec"/> on in launch <paramref name="cycle"/>.</summary>
         internal IReadOnlyList<OrbitSegment> Drawn(Recording rec, long cycle)
         {
+            if (Unit.DrawsEachLaunch)
+                return Unit.PathOf(cycle)?.OrbitsOf(Committed.IndexOf(rec), rec.OrbitSegments) ?? rec.OrbitSegments;
             if (Unit.IsReaim && ReaimPlaybackResolver.Shared.TryResolveWindowSegments(
                     Unit.ResolveReaimMemberKey(rec.RecordingId, rec.OrbitSegments), rec.OrbitSegments,
                     Unit.ReaimPlan.Value, Unit.ReaimSchedule.Value, cycle, out List<OrbitSegment> segs, out _))
@@ -185,7 +187,7 @@ namespace Parsek.Tests
             census.Observe(SeamCrossingTracker.OnStandingClock(new SeamCrossingTracker.Sample
             {
                 Pid = 100000, RecId = rec.RecordingId, Cycle = "u" + cycle.ToString(IC), HeadUT = head + lead, Shift = live - head - lead,
-                Conic = drawn, Seed = leg, OnConic = true, Reaimed = Unit.IsReaim, Segments = rec.OrbitSegments,
+                Conic = drawn, Seed = leg, OnConic = true, Reaimed = Unit.IsReaim, Segments = Unit.DrawsEachLaunch ? segs : rec.OrbitSegments, LaunchLegs = Unit.DrawsEachLaunch,
             }, Unit, live), found);
         }
 

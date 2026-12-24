@@ -142,7 +142,8 @@ stock orbits (merged, PR 3614). 3a. The tour read from a whole mission (`Mission
 (`TourPath`), tested by the game's own placing of made-up flights whose true path is known (`TourPathTests`: within 1 m
 near every planet; merged, PR 3638). 3b. The row in the table of launch methods, the unit and every scene, tested by whole
 loops of made-up flights held to the rules (`TourReplayTests`: every edge met, the ground exact, map and flight scene within
-5 m of each other; `TourShipsTests`: the ships and stages beside it, and the icon as the map's Director drives it). 4. Lanes.
+5 m of each other; `TourShipsTests`: the ships and stages beside it, and the icon as the map's Director drives it). 4. Lanes
+`FFL-9` to `FFL-12`: four of the made-up flights in the game, every edge read by the crossing census.
 After that: laps in an orbit and days on the ground as a choice of each launch, so that a moon on the way is met and there and
 back fits at every window; docks and routes, a start round the Sun, the Outer Planets bodies in a
 test (nothing in the code names a body).

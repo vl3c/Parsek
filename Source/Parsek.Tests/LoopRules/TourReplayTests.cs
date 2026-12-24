@@ -59,6 +59,27 @@ namespace Parsek.Tests.LoopRules
                 w => Assert.Equal("Sun", w.Body));
         }
 
+        // An arc stretched on the way is two orbits to the census that differ in time alone: a clock jump from the first
+        // half over the edge is measured like a frame before it.
+        [Theory]
+        [InlineData("kerbin-past-eve-moho")]
+        [InlineData("kerbin-duna-and-back")]
+        public void TheCrossingCensus_ReadsAnArcFromBothItsHalves(string name)
+        {
+            using (var m = new ReplayLaneModel("pad-runway-pair", null, double.NaN, "forged-" + name))
+            {
+                double next = MissionsWindowUI.ComputeNextRelaunchUT(m.Unit, m.SwitchOnUT);
+                Assert.False(double.IsNaN(MissionsWindowUI.ComputeNextRelaunchUT(m.Unit, next + 1.0)));
+                for (int launch = 0; launch < 2; launch++)
+                    foreach (ReplayLaneModel.Edge e in m.Edges().Where(x => x.From == "Sun"))
+                        foreach (double before in new[] { 48.0, 3e5, 1.2e6 })
+                        {
+                            Parsek.MapRender.SeamCrossingTracker.Crossing c = m.Cross(e, launch, before);
+                            Assert.True(c.Verdict == "clean" && c.Ratio < 1e-4, "launch " + launch + " Sun>" + e.To + " " + before + " " + c.Verdict + " " + c.Why + " " + c.Ratio);
+                        }
+            }
+        }
+
         [Theory]
         [InlineData("kerbin-past-eve-moho")]
         [InlineData("kerbin-past-eve-duna-airbrake-ike")]
