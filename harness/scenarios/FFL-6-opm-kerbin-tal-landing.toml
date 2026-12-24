@@ -5,7 +5,7 @@ id = "FFL-6-opm-kerbin-tal-landing"
 # OPM-MOON-OF-A-MOON-NOT-TIMED).
 # AUTHORED 2026-12-24, LIVE-PROVEN
 # the same day: `2026-12-24_0733` PASS (PR #3649 at 9fbd7a2d4d), with a step at Wal, which the aim past both moons
-# took away: RE-FLIGHT OWED.
+# took away: PASS again, `2026-12-24_1257` (86eaff8c8).
 #
 # RULES (docs/dev/route-and-loop-rules.md): a landing on a moon of another planet meets that moon. Nothing in the
 # stock system is a moon of a moon. The ship arrives later, by up to one lap of Wal: when Tal stands over the turned
