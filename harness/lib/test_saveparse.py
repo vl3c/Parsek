@@ -895,6 +895,10 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         # time; harness/tools/build_eva2_lko_contract_done.py, the L15 host). Inherits
         # the node; a ledger sidecar is not a LEDGER node.
         "eva2-lko-contract-done": True,
+        # `eva2-lko-crewed`'s Kerbal X and its probe on a 100 x 30 km descent ellipse with
+        # engineer Bill aboard (harness/tools/build_eva2_lko_descent.py, the EVA-25 host).
+        # Inherits the node.
+        "eva2-lko-descent": True,
         "eva3-pad-3crew": True,
         # `eva3-pad-3crew` plus a crewless rover clone parked 153 m off the pad, the
         # vessel list reordered to [Kerbal X, asteroid, rover] (harness/tools/

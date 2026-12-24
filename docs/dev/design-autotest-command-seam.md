@@ -4354,7 +4354,7 @@ The verb drives the stock player actions that make stock fire those events. It f
 GameEvent itself.
 
 **Grammar.** `cmd=EvaGroundScience action=<place|pickup|take> part=<name> [faceAway=true]` (place also
-takes `[holdSeconds=<0..20>]`), or
+takes `[holdSeconds=<0..20>] [then=<place|hold>]`), or
 `cmd=EvaGroundScience action=step anchor=<vessel pid> distance=<metres> [bearing=<degrees>]` (no `part`).
 `cmd=EvaGroundScience action=attach part=<name> target=<part name> node=<attach node id> [heldNode=<attach node id>]`, or
 `cmd=EvaGroundScience action=detach target=<part name> [then=<stow|drop>]` (no `part`), or
@@ -4379,7 +4379,15 @@ which honours the binding's input lock and is installed only for the press (neve
 `[HarmonyPatch]` class, so it is absent from every other run); up to five presses 10 frames
 apart. With `holdSeconds=<s>` (place only; invariant seconds, 0 to 20, else refused
 `hold-seconds-invalid`) the first press waits until the preview has been up that long in
-real time, so the kerbal visibly holds the part (the held-part lane check, EVA-5). Stock then runs `DeployGroundPart` -> `HighLogic.CurrentGame.AddVessel`, and the new
+real time, so the kerbal visibly holds the part (the held-part lane check, EVA-5). With `then=hold`
+(place only; the default is `place`, anything else is refused `place-then-unknown`) the verb never
+presses the key: it answers OK once the preview is built and placeable and the hold is over, and
+leaves the placement open with the part in the kerbal's hand, logging `evagroundscience place held
+part=.. slot=.. heldSeconds=.. inventory=..` (payload `partPid` is the preview's, `vesselPid` and
+`presses` are 0). Stock keeps the part in its inventory slot until the confirm, so a save written
+then holds it in the inventory and no open placement (lane EVA-26, F5 with a part in the hand). A
+construction-mode hold has no such option: stock's own F5 puts that part back first
+(`onGameAboutToQuicksave`), which the seam's `SaveGame` does not fire. Without `then=hold` stock runs `DeployGroundPart` -> `HighLogic.CurrentGame.AddVessel`, and the new
 vessel's `ModuleGroundSciencePart.OnStart` fires `onGroundSciencePartDeployed` (not for a
 Central Station). OK once the preview is gone, the slot is empty and the new vessel is
 loaded, held 30 frames; payload `action part partPid vesselPid slot presses distance`.
@@ -4616,6 +4624,7 @@ comes from the harness liveState key `vesselType = "Debris"` (`harness/lib/savep
 post-mission role `outcome`.
 
 **Refusals.** REJECTED `bad-action`, `missing-part`, `not-eva`, `no-inventory`,
+`hold-seconds-invalid`, `place-then-unknown`,
 `part-not-in-inventory`, `not-deployable`, `no-ground-part`, `no-retrieve-event`,
 `out-of-range`, `inventory-full`, and for a take `not-stored-nearby`, `over-capacity`,
 `no-stored-snapshot`, `take-store-refused`, and for a step `step-anchor-invalid`,
