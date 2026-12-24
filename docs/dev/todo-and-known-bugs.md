@@ -495,11 +495,11 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
-## REAIM-LANDING-CONTROLLED-CHILD-TURN: a looped direct landing that releases a controlled child (probe, lander) at the target keeps the SOI-edge jump [FILED 2026-12-20 with REAIM-LANDING-DROPPED-STAGE-TURN (owner decision D3: riders only in that change); re-aim, loops, map, medium]
+## ~~REAIM-LANDING-CONTROLLED-CHILD-TURN: a looped direct landing that releases a controlled child (probe, lander) at the target keeps the SOI-edge jump~~ DONE 2026-12-24 (filed 2026-12-20; re-aim, loops, map, medium)
 
-- What happens: a controlled-decoupled child (`ParentAnchorRecordingId` set, `IsDebris` false) is a mission member, not a loop rider, so a child with data at the target after the arrival declines the landing turn (`member-at-target`) and the landing keeps today's jump at the SOI edge.
-- Why not built: a child with conics also has a map line and a Tracking Station icon, which the rider turn (flight positioner only) does not reach; a body-fixed-only child would be harmless but was deferred with the rest so the rider change touched riders only (review "For the owner" 3).
-- Fix: not designed. Extend the rider rule to members drawn on the unit's clock, and turn their map / Tracking Station surfaces with the same R4b offset, or keep declining.
+- Fix: every other ship of the mission at the target turns with the landing through the set of the later pieces (`Reaim/OrbitArrivalTurn.Companions.cs`; `docs/parsek-missions-design.md`, "Other ships at the target"): a probe or relay, a lander and the ship it leaves, two ships that both land, a kerbal outside, a lander that comes back up and docks, a stage dropped at the capture. `LoopRules/LandingCompanionTests` flies them at Duna, Eve, Dres, Moho and Eeloo, under 1 m apart and off the ground.
+- Two recorded flights changed: `duna-park-recorded` (a stage dropped at the capture) and `moho2-landing-stock` (a stage that leaves Moho again) now meet every rule of the matrix. Flight owed: LH-3-reaim-switched-on-after-launch.
+- Not covered: several ships that all stay in orbit (REAIM-LANDING-ARRIVAL-TURN).
 
 ---
 
@@ -516,13 +516,14 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 Since 2026-12-24 a landing that can turn does not wait at the edge of a planet that turns slower than once in 24 hours (Moho), nor on a window where waiting costs more than 100 m/s: its recorded way in is turned to its landing place (`Reaim/LandingAim.cs`; `docs/parsek-missions-design.md`, "Turned way in"). What is left there by the owner's ruling is a corner at the edge, or one jump where the path would pass through the planet's space. Flown green: V3M-moho-landing-loop, `2026-12-24_0218`.
 
-~~REAIM-LANDING-ARRIVES-LATER~~: the other planet landings do not wait at the edge either since 2026-12-24. The path round the Sun arrives up to one day of the target later, when the landing place has come round (same design doc, "Arrives later"). Flights owed on that build: V3L, V3L2, V3A, V3P, LCO-1, V3M, M2.
+~~REAIM-LANDING-ARRIVES-LATER~~: the other planet landings do not wait at the edge either since 2026-12-24. The path round the Sun arrives up to one day of the target later, when the landing place has come round (same design doc, "Arrives later"). Flown green 2026-12-24 on 9488a1b619: V3L2 `2026-12-24_0320`, V3A `_0329`, V3L `_0340`, LCO-1 `_0341`, M2 `_0349`, V3P `_0353`. A stage left in orbit round Kerbin flickered on the map during the wait, to the other side of its orbit and back twice a second (LH-3 `2026-12-24_0442`): its drawn orbit was dropped at every refresh. Fixed 2026-12-24 with the entry below.
 
 These arrivals do not turn and keep today's look:
 
-- a landing after a parking path (A3), at a station, or on a moon, and one that releases a ship at the target (REAIM-LANDING-CONTROLLED-CHILD-TURN);
-- a landing with a stage dropped at the capture (`debris-before-loiter-cut`);
-- a flight that landed there and lifted off again, a low pass over a planet with no air, a pass of a moon of the target, and a flight straight from the Mun or Minmus that touches air or ground at the target.
+- a landing after a parking path round the Sun in an older loop or a route (A3), at a station, or on a moon;
+- a landing whose other ship the turn does not reach: it visits a moon of the target, came to the target by itself, or leaves it again;
+- several ships that all stay in orbit at the target (`member-at-target`, `debris-at-target` of the orbit turn);
+- a low pass over a planet with no air, a pass of a moon of the target, and a flight straight from the Mun or Minmus that touches air or ground at the target.
 
 The ship also stands still at the target through every burn of a launch that does not turn (widened 2026-12-24, computed over the recorded flights, not looked at in the game). Watched at the target, it stops where the burn begins and jumps to where it ends; the map marker flies on, because it is placed from the recording. Loops and routes alike:
 

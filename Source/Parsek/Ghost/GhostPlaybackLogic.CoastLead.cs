@@ -218,17 +218,20 @@ namespace Parsek
         /// to the live clock by the map's epoch shift (live - loop time - lead, one value up to
         /// the hold's end and one hold longer after it); they come back as the two live instants
         /// the coast starts and ends at, the same before, in and after a hold (a repeated lap or a cut in
-        /// the same segment shifts both, never past the present). False (bounds
+        /// the same segment shifts both, never past the present). The wait of a later arrival counts for the
+        /// recording <paramref name="recordingId"/> only when it is the ship that arrives: whatever stays
+        /// behind stands with the clock (<see cref="MemberTakesCoastLead"/>), and a wait shorter than its lap
+        /// would end the arc beside its icon. False (bounds
         /// untouched) for every other launch, member or segment. Pure.
         /// </summary>
         internal static bool TryWidenCoastHoldBounds(
             int committedIndex, in OrbitSegment segment, double currentUT, double loopUT,
-            LoopUnitSet units, ref double startUT, ref double endUT)
+            LoopUnitSet units, ref double startUT, ref double endUT, string recordingId)
         {
             if (units == null || !units.TryGetUnitForMember(committedIndex, out LoopUnit unit)
                 || !IsClosedRecordedOrbit(segment))
                 return false;
-            if (unit.ArrivalTurnSource != null && unit.ArrivalHoldAtUT - AimedArrivalStandSeconds <= segment.endUT
+            if (unit.ArrivalTurnSource != null && recordingId == unit.ArrivalTurnSource.MemberId && unit.ArrivalHoldAtUT - AimedArrivalStandSeconds <= segment.endUT
                 && unit.ArrivalHoldAtUT - AimedArrivalStandSeconds >= segment.startUT
                 && TryGetAimedArrivalHold(unit, currentUT, out LoopInsert arrival))
                 return WidenBoundsByHolds(
