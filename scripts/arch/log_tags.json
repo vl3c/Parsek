@@ -2486,16 +2486,16 @@
   "Mission": {
    "levels": {
     "INFO": 46,
-    "VERBOSE": 64,
+    "VERBOSE": 65,
     "WARN": 15
    },
    "modules": {
     "Controllers": 3,
     "Ghost": 1,
-    "Missions": 77,
+    "Missions": 78,
     "UI": 44
    },
-   "sites": 125
+   "sites": 126
   },
   "MissionLoopFirstRun": {
    "levels": {
@@ -4398,7 +4398,7 @@
  "totals": {
   "forwarders": 80,
   "nonLiteralSites": 237,
-  "sites": 13121,
+  "sites": 13122,
   "tags": 374
  }
 }
