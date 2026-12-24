@@ -620,6 +620,9 @@ namespace Parsek
                 }
                 stationApproach = AddLaterApproach(
                     stationApproach, launch.LaterDockLock, mission, tree, memberWindowByIndex, committed);
+                if (request.OriginRead && launch.RelaunchSchedule.IsLoopChain)
+                    stationApproach = AddStartStation(
+                        stationApproach, request.Trip, mission, tree, memberWindowByIndex, committed);
             }
 
             // 7h. Departure turn (OrbitDepartureTurn): decided after ApplyReaim has settled every

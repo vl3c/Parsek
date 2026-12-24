@@ -26,17 +26,20 @@ namespace Parsek
 
         /// <summary>
         /// The stations a loop's launches wait for: <paramref name="read"/> when the flight leaves a
-        /// station in orbit, or the ground, and docks with two of them one after the other, else null with
+        /// station in orbit or a base, or the ground, and docks with two of them one after the other, else null with
         /// <paramref name="refusal"/> (null for a flight that is no such trip; one from the ground to a
-        /// single station needs no trip to be timed). A loop asked for more often than its flight is long
+        /// single station needs no trip to be timed). A flight that begins in space and docks with Station A
+        /// first, as one does whose rows the player left alone, starts there
+        /// (<see cref="MissionTrip.FromFirstStation"/>). A loop asked for more often than its flight is long
         /// flies copies side by side, and launches that wait for the start station cannot overlap: it
         /// keeps its copies. Pure.
         /// </summary>
         internal static MissionTrip LoopTripOf(MissionTrip read, bool copiesOverlap, out string refusal)
         {
             refusal = null;
+            read = read?.FromFirstStation();
             if (read == null || !read.DestinationFocus.IsSet
-                || !read.StartFocus.IsSet && !WaitsForNext(read))
+                || !read.StartFocus.IsSet && !read.StartOnGround && !WaitsForNext(read))
                 return null;
             refusal = read.Problem != null ? LaunchRefusals.TripNotRead
                 : copiesOverlap ? LaunchRefusals.CopiesOverlap : null;
@@ -155,6 +158,24 @@ namespace Parsek
                 request.SpanStartUT, request.SpanEndUT, request.Bodies, out string noCoast);
             return words + (inPlace ? "" : " as recorded") + $" stay=[{(noStay == null ? stay.ToString() : "none: " + noStay)}]" +
                 $" coast=[{(coastOn != null ? coastOn.ToString() : "none: " + noCoast)}]";
+        }
+
+        // The approaches of a loop whose launches stand on its start station's laps, that station's own first
+        // when the drawn part has it (StationApproachPlanBuilder.TryBuildStart).
+        private static LoopStationApproachPlan AddStartStation(
+            LoopStationApproachPlan approaches, MissionTrip trip, Mission mission, RecordingTree tree,
+            Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindowByIndex, IReadOnlyList<Recording> committed)
+        {
+            LoopStationApproachPlan start = StationApproachPlanBuilder.TryBuildStart(
+                trip, tree, memberWindowByIndex, committed, out string reason);
+            if (!SuppressLogging)
+                ParsekLog.Info(LoopStationAnchor.Tag,
+                    $"MissionLoopUnit: mission='{mission.Name}' tree={tree.Id} start station: " +
+                    (start != null ? start.Describe() : reason ?? "?"));
+            if (start == null)
+                return approaches;
+            start.Next = approaches;
+            return start;
         }
 
         /// <summary>Whether a wait on the way to the third station of <paramref name="trip"/> moves no

@@ -134,6 +134,11 @@ namespace Parsek
         /// that does not meet it draws it as recorded.</summary>
         internal bool IsLaterDock;
 
+        /// <summary>The start station of a loop whose launches wait for it: the ship docks there first, or
+        /// begins docked there (then no member flies to it, and the plan only hides what is the station's).
+        /// The launches stand on its laps, so its time error is 0.</summary>
+        internal bool IsStartDock;
+
         /// <summary>The unit's approach at the ship's next dock with a live-read station, in
         /// recorded order; null on the last one. A dock ends the recording that flies to it, so
         /// no member is the carrier of two approaches (<see cref="ForCarrier"/>).</summary>
@@ -145,7 +150,7 @@ namespace Parsek
         internal static LoopStationApproachPlan ForCarrier(LoopStationApproachPlan first, int memberIndex)
         {
             for (LoopStationApproachPlan plan = first; plan != null; plan = plan.Next)
-                if (plan.CarrierIndex == memberIndex)
+                if (plan.CarrierIndex == memberIndex && memberIndex >= 0)
                     return plan;
             return null;
         }

@@ -450,6 +450,71 @@ namespace Parsek.Tests
             Assert.Contains("method=none refused=[both-stations: copies-overlap; ", PlanLine());
         }
 
+        // The same flight with no row touched: the tug flies up to Station A for 98.6 s, docks, leaves and docks
+        // with Station B. It waits for both like the lane's, docks with the real A, and nothing the recording
+        // has of A or of the docked pair is drawn beside the real one. A flight cut to begin docked, or right at
+        // the undock, hides the same.
+        [Theory]
+        [InlineData(double.NegativeInfinity, 939.95, true)]
+        [InlineData(1000.0, 1038.53, false)]
+        [InlineData(1040.0, 1044.95, false)]
+        public void AFlightWithStationAsOwnRowLeftIn_LeavesTheRealStationA(double cutUT, double startUT, bool fliesToA)
+        {
+            F.Loaded f = RouteStationLadderDirectLaneTests.LoadLane();
+            var m = new Mission("m", f.Tree.Id, "LSD5 Tug")
+            {
+                LoopPlayback = true, LoopTimeUnit = LoopTimeUnit.Auto, LoopAnchorUT = 7350.0,
+            };
+            foreach (MissionCompositionNode node in Nodes(MissionCompositionBuilder.Build(MissionStructureBuilder.Build(f.Tree))))
+                if (node.IsSelectable && node.StartUT < cutUT)
+                    m.ExcludedIntervalKeys.Add(node.HeadLegId);
+            GhostPlaybackLogic.LoopUnit unit = Assert.Single(Build(f, m).UnitsByOwner.Values);
+            Assert.Contains("method=both-stations refused=[]", PlanLine());
+            Assert.Equal(startUT, unit.SpanStartUT, 2);
+            // The lane's launch, as much earlier as the flight begins before the undock at 1044.95.
+            Assert.Equal(59762.79 - (1044.95 - startUT), unit.Launches.NextLaunchUT(7350.0), 1);
+            OrbitSegment a = f.Source.Live[TrioA].Elements, b = f.Source.Live[TrioB].Elements;
+            double at = 7349.0;
+            for (int i = 0; i < 20; i++)
+            {
+                at = unit.Launches.NextLaunchUT(at + 1.0);
+                double shift = at - unit.SpanStartUT;
+                Assert.InRange((At(a, 1038.53 + shift) - At(a, 1038.53)).magnitude, 0.0, 100.0);
+                Assert.InRange((At(b, 2674.77 + shift) - At(b, 2674.77)).magnitude, 0.0, 41000.0);
+            }
+
+            LoopStationApproachPlan start = unit.StationApproach, next = start.Next;
+            Assert.True(start.IsStartDock);
+            Assert.Equal(TrioA, start.StationPid);
+            Assert.Equal(fliesToA, start.CarrierIndex >= 0);
+            Assert.Equal(TrioB, next.StationPid);
+            Assert.Null(next.Next);
+            if (fliesToA)
+            {
+                Assert.Equal(1038.53, start.DockUT, 2);
+                LoopStationApproachFrame frame = GhostPlaybackEngine.ResolveStationApproachFrame(
+                    unit, start.CarrierIndex, at + 1035.0 - unit.SpanStartUT, 1035.0);
+                Assert.Equal(0.0, frame.LeftoverSeconds);
+                Assert.True(frame.IsActive);
+            }
+
+            var live = new BothLive();
+            foreach (int member in unit.MemberIndices)
+            {
+                Recording rec = f.Committed[member];
+                double ut = 0.5 * (unit.MemberStartUT(member, rec.StartUT) + unit.MemberEndUT(member, rec.EndUT));
+                bool ofAStation = rec.StartUT < 1045.0 && rec.StartUT > 1038.0 && !(rec.VesselPersistentId != TrioA && rec.StartUT > 1044.0)
+                    || rec.StartUT > 2674.0 && !(rec.VesselPersistentId != TrioB && rec.StartUT > 2680.0);
+                Assert.True(ofAStation == GhostPlaybackLogic.IsUnitMemberHiddenByStationApproach(
+                    unit, member, at + ut - unit.SpanStartUT, ut, live), rec.RecordingId + " " + rec.VesselName);
+            }
+        }
+
+        private sealed class BothLive : IStationApproachLiveQuery
+        {
+            public bool IsStationLive(LoopStationApproachPlan plan, double frameUT) => true;
+        }
+
         // The setting off: the loop is timed as before 1.0.6, by no station at all here.
         [Fact]
         public void WhatIsNoTripBetweenStations_IsLeftAlone()
