@@ -44,7 +44,8 @@ namespace Parsek.Tests
         [InlineData("Tal", "Wal,Urlum", "Urlum")]
         [InlineData("Tal", "Wal,Urlum,Polta", "Urlum")]
         [InlineData("Wal", "Urlum,Polta", "Urlum")]
-        [InlineData("Wal", "Tal", "Urlum")]
+        [InlineData("Wal", "Tal", null)] // never leaves Wal: where Wal stands does not matter
+        [InlineData("Wal", "Tal,Urlum", "Urlum")]
         [InlineData("Tal", "Wal,Urlum,Sun", null)]
         [InlineData("Tal", "Kerbin", null)]
         [InlineData("Tal", "", null)]
@@ -97,6 +98,22 @@ namespace Parsek.Tests
                     Assert.True(MissionPeriodicity.CircularPhaseError(shift, tal) < 1e-3, "Tal, launch " + n);
                     Assert.True(MissionPeriodicity.CircularPhaseError(shift, wal) <= r.JointSecondaryToleranceSeconds, "Wal, launch " + n);
                 }
+            }
+        }
+
+        [Fact]
+        public void AStationRoundTal_IsLeftOutAndBothMoonsAreStillWaitedFor()
+        {
+            using (LoopWorld w = OuterPlanetsTable.World())
+            {
+                IBodyInfo b = Bodies(w);
+                var station = new PhaseConstraint
+                {
+                    Kind = ConstraintKind.VesselOrbital, BodyName = "Tal", PeriodSeconds = 2400.0, AnchorVesselPid = 4242,
+                };
+                ArrivalHoldPlanner.ArrivalHoldResult r = Hold(b, 5e6, Moon("Wal", b), Moon("Tal", b), station);
+                Assert.True(r.Applied, r.AmberReason);
+                Assert.Equal(b.OrbitPeriod("Tal"), r.AlignPeriodSeconds, 6);
             }
         }
 

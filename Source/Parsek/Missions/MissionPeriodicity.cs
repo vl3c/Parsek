@@ -2537,8 +2537,8 @@ namespace Parsek
         /// The shared planet of a moon-rooted mission (rule 4a), or null: the nearest body above the
         /// launch body, short of the star, that EVERY other included orbit body is or goes round (a
         /// sibling moon; from a moon of a moon the moon it goes round, or the planet above that).
-        /// A mission that also enters a body outside the planet's SOI, or that never leaves
-        /// the launch moon, returns null and keeps the shipped extraction. Pure.
+        /// A mission that also enters a body outside the planet's SOI, or that never leaves the launch
+        /// moon (to a moon of its own included), returns null and keeps the shipped extraction. Pure.
         /// </summary>
         internal static string ResolveMoonRootedFrameParent(
             string launchBody, IReadOnlyList<KeyValuePair<string, double>> orbitBodies, IBodyInfo bodyInfo)
@@ -2547,7 +2547,7 @@ namespace Parsek
                 return null;
             // Child to root; the root (the star) is no planet's frame, and a planet has no other above it.
             List<string> above = AncestorChain(launchBody, bodyInfo);
-            for (int a = 1; a < above.Count - 1; a++)
+            for (int a = 0; a < above.Count - 1; a++)
             {
                 bool any = false, all = true;
                 for (int i = 0; i < orbitBodies.Count && all; i++)
@@ -2558,7 +2558,8 @@ namespace Parsek
                     any = true;
                     all = Parsek.Reaim.OrbitArrivalTurn.InDestinationSystem(body, above[a], bodyInfo.ReferenceBodyName);
                 }
-                if (!any)
+                // All below the launch body itself: it never leaves that body's sphere, and nothing above it matters.
+                if (!any || (all && a == 0))
                     return null;
                 if (all)
                     return above[a];
@@ -2568,8 +2569,8 @@ namespace Parsek
 
         /// <summary>
         /// A target body C is "same-parent" when it goes round the launch body, a moon of its moon too:
-        /// every body between the two is entered on the way and has a constraint of its own. Used by rule 4 to pick the recurrence period
-        /// (C.orbit.period for same-parent; the synodic period for cross-parent, Phase 4).
+        /// every body between the two is entered on the way and has a constraint of its own. Used by rule 4
+        /// to pick the recurrence period (C.orbit.period for same-parent; the synodic period for cross-parent, Phase 4).
         /// </summary>
         internal static bool IsSameParentTarget(string targetBody, string launchBody, IBodyInfo bodyInfo)
         {

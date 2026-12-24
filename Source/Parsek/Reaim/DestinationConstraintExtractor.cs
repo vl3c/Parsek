@@ -192,7 +192,9 @@ namespace Parsek.Reaim
                             station = c;
                         continue;
                     }
-                    if (IsMoonOfTarget(c.BodyName, targetBody, bodyInfo))
+                    // Round a moon of a moon the station alone is left out: a refusal would leave both moons
+                    // unwaited for as well.
+                    if (!string.IsNullOrEmpty(targetBody) && bodyInfo?.ReferenceBodyName(c.BodyName) == targetBody)
                     {
                         moonStationReason =
                             "station orbits '" + c.BodyName + "', a moon of destination '" +
