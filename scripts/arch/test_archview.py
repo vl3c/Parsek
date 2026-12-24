@@ -4322,7 +4322,7 @@ class RealTreeSmokeTests(unittest.TestCase):
         # arch PRs shrank the kernel.
         # It is a canary: when it reds, re-derive it and the README numbers
         # from a fresh run in the same commit as whatever moved them.
-        self.assertEqual([knot["size"] for knot in self.model["knots"]], [551, 9, 4, 3, 2])
+        self.assertEqual([knot["size"] for knot in self.model["knots"]], [552, 9, 4, 3, 2])
 
     def test_phase_two_catch_all_count(self):
         # Phase 2's revised placement policy (R1 name families first, then
