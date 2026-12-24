@@ -39,6 +39,8 @@ namespace Parsek.Reaim
         /// <summary>The orbit the docked ship is on through a stay recorded in samples alone
         /// (<see cref="ClimbStayOrbit"/>); null for one recorded on an orbit.</summary>
         internal OrbitSegment? StayOrbit { get; }
+        /// <summary>The recordings of the docked pair that are drawn on <see cref="StayOrbit"/>; null without one.</summary>
+        internal ICollection<string> StayRecordings { get; }
         /// <summary>How the planet turns.</summary>
         internal TrajectoryMath.BoundaryFrame.BodyRotation PlanetTurn { get; }
         /// <summary>What tells the station's passes apart from those of another one, for a cache key.</summary>
@@ -49,11 +51,12 @@ namespace Parsek.Reaim
         /// the shift asked with.</param>
         internal ClimbToStation(string planet, in TrajectoryMath.BoundaryFrame.BodyRotation planetTurn, double dockUT, double holdUT, double undockUT, double stayCutSeconds,
             double longestWaitSeconds, double passEverySeconds, double passLateSeconds, Func<double, double> lastPassBefore,
-            OrbitSegment? stayOrbit = null)
+            OrbitSegment? stayOrbit = null, ICollection<string> stayRecordings = null)
         {
             Planet = planet;
             PlanetTurn = planetTurn;
             StayOrbit = stayOrbit;
+            StayRecordings = stayRecordings;
             DockUT = dockUT;
             HoldUT = holdUT;
             UndockUT = undockUT;
@@ -90,7 +93,8 @@ namespace Parsek.Reaim
         /// <summary>Whether a recording is drawn on <see cref="StayOrbit"/> at <paramref name="recordedUT"/> in place of
         /// its samples.</summary>
         internal bool PutsOnTheStayOrbit(IPlaybackTrajectory piece, double recordedUT)
-            => StayOrbit is OrbitSegment stay && recordedUT >= stay.startUT && recordedUT < stay.endUT && ClimbStayOrbit.Holds(stay, piece);
+            => StayOrbit is OrbitSegment stay && recordedUT >= stay.startUT && recordedUT < stay.endUT
+                && IsFlownBefore(piece.StartUT) && StayRecordings?.Contains(piece.RecordingId) == true;
 
         internal string Describe()
         {

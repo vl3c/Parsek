@@ -664,8 +664,8 @@ namespace Parsek.Reaim
             double room = MoonLaunchTiming.SpreadOf(orbits, pad, ground, launchMoon != null ? station : null)
                 + Math.Max(0.0, waitAtTargetSeconds);
             double windows = Math.Max(1.0, Math.Ceiling((spanEndUT - spanStartUT + room) / synodic - 1e-9)), cadence = windows * synodic;
-            // A wait docked never costs a window.
-            if (climb != null && !(spanEndUT - spanStartUT + room + climb.LongestWaitSeconds <= cadence * (1.0 + 1e-9)))
+            // A wait docked never costs a window. It takes the place of the stay the launch leaves out.
+            if (climb != null && !(spanEndUT - spanStartUT - climb.StayCutSeconds + room + climb.LongestWaitSeconds <= cadence * (1.0 + 1e-9)))
                 return ReaimWindowPlanner.ReaimWindowSchedule.Invalid_(ClimbToStation.TooRare);
             // The departure the recorded moon exit leads to once the parking after it is cut.
             double baseDepartureUT = recordedDepartureUT - cutAfterMoonExitSeconds;

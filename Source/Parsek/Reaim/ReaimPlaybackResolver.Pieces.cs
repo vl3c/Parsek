@@ -166,7 +166,7 @@ namespace Parsek.Reaim
                     exit?.Segments(pieceId, piece.OrbitSegments, groundTailBody) ?? piece.OrbitSegments;
                 List<TrackSection> sections = exit?.Sections(pieceId, piece.TrackSections) ?? piece.TrackSections;
                 List<TrajectoryPoint> points = exit?.Points(pieceId, piece.Points) ?? piece.Points;
-                if (climb?.StayOrbit is OrbitSegment stay)
+                if (climb?.StayOrbit is OrbitSegment stay && climb.StayRecordings?.Contains(pieceId) == true)
                     ClimbStayOrbit.Put(stay, climb.PlanetTurn, piece, ref segments, ref sections, ref points);
                 // The way up turns with the ground, whatever the departure turns about.
                 surface = OrbitArrivalTurn.TurnPieceSurface(segments, sections, points,

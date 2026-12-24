@@ -75,6 +75,15 @@ namespace Parsek
             return Math.Abs(lead) > CoastLeadAgreeSeconds ? lead : 0.0;
         }
 
+        /// <summary>Whether a member is drawn on an orbit where it was recorded in samples: it circles between two burns, or
+        /// waits docked at the first station (<see cref="Parsek.Reaim.ClimbStayOrbit"/>). The orbit is its line then, so
+        /// the leg of its samples is not drawn and holds no icon.</summary>
+        internal static bool FliesOffItsSamples(
+            int committedIndex, IPlaybackTrajectory traj, double currentUT, double loopUT, LoopUnitSet units)
+            => TryGetCirclingOrbit(committedIndex, traj, currentUT, loopUT, units, out _)
+                || (traj != null && units != null && units.TryGetUnitForMember(committedIndex, out LoopUnit unit)
+                    && unit.MoonLaunch?.Climb?.PutsOnTheStayOrbit(traj, loopUT) == true);
+
         /// <summary>The live time launch <paramref name="cycle"/> of such a loop reaches <paramref name="recordedUT"/>.
         /// Pure.</summary>
         private static double ClimbLiveUT(in LoopUnit unit, long cycle, double recordedUT)

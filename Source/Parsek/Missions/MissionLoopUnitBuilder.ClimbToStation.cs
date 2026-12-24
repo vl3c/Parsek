@@ -100,7 +100,8 @@ namespace Parsek
             var climb = new ClimbToStation(
                 plan.LaunchBody, planet.Value, trip.StartDockUT, holdUT, station.UndockUT,
                 Math.Max(0.0, holdUT - StandSeconds - StayDrawnSeconds - trip.StartDockUT), gap, passes.PeriodSeconds,
-                passes.BiasSeconds, shift => passes.LastPassBefore(shift), stayOrbit);
+                passes.BiasSeconds, shift => passes.LastPassBefore(shift), stayOrbit,
+                stayOrbit is OrbitSegment stay ? ClimbStayOrbit.RecordingsOf(request.Committed, request.MemberIndices, trip.StartDockUT, stay) : null);
             Recording transfer = transferMemberIndex >= 0 && transferMemberIndex < request.Committed.Count
                 ? request.Committed[transferMemberIndex] : null;
             if (transfer == null || climb.IsFlownBefore(transfer.StartUT))

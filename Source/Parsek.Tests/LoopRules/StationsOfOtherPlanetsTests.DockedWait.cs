@@ -161,15 +161,31 @@ namespace Parsek.Tests.LoopRules
             Assert.InRange(audit.Rows.Where(r => r.Event.StationPid != 0u && r.Event.StationPid != pid).Max(r => r.MissMeters), 0.0, 5.0);
         }
 
+        // catches: the stay a launch leaves out counted against the wait that takes its place, which refuses a flight
+        // with room to spare.
+        [Fact]
+        public void AStationThatPassesRarely_IsWaitedFor_WhereTheStayLeftOutMakesRoom()
+        {
+            LoopFlight f = Fly(false, Pad("Kerbin"), Station("K", "Kerbin", 200e3, 30.0, 0.0), Stop.Station("D", "Duna", 100e3, 0.0, 0.0, 8e6));
+            ClimbToStation climb = f.Unit.MoonLaunch?.Climb;
+            Assert.NotNull(climb);
+            double flown = GhostPlaybackLogic.CompressSpanUT(f.Unit.SpanEndUT, f.Unit.LoiterCuts) - f.Unit.SpanStartUT;
+            Assert.True(f.Unit.SpanEndUT - f.Unit.SpanStartUT + climb.LongestWaitSeconds > f.Unit.CadenceSeconds);
+            for (long k = 0; k < 8; k++)
+                Assert.True(f.Unit.LaunchUTForCycle(k) + flown + f.Unit.MoonLaunch.WindowAt(k).WaitSeconds < f.Unit.LaunchUTForCycle(k + 1));
+            Met(Audit(f), "loop ");
+        }
+
         // catches: orbits before the undock turned about the station's orbit while the samples between them ride the ground,
         // and a docked ship that stands over one spot of the ground, or jumps, because its stay was recorded in samples.
         [Theory]
-        [InlineData(30.0, false, false)]
-        [InlineData(170.0, false, false)]
-        [InlineData(30.0, true, false)]
-        [InlineData(170.0, true, true)]
-        [InlineData(0.0, true, true)]
-        public void OnTheWayUp_AndDocked_TheShipGoesOnWithoutAStep(double tilt, bool lost, bool sampled)
+        [InlineData(30.0, false, 0)]
+        [InlineData(170.0, false, 0)]
+        [InlineData(30.0, true, 0)]
+        [InlineData(170.0, true, 1)]
+        [InlineData(0.0, true, 1)]
+        [InlineData(0.0, true, 2)]
+        public void OnTheWayUp_AndDocked_TheShipGoesOnWithoutAStep(double tilt, bool lost, int sampled)
         {
             LoopFlight f;
             ForgeWriter.SampledStays = sampled;
@@ -177,13 +193,13 @@ namespace Parsek.Tests.LoopRules
             {
                 f = Fly(false, Pad("Kerbin"), Stop.Station("K", "Kerbin", 200e3, tilt, 0.0, 900.0), Station("D", "Duna", 100e3, 0.0, 0.0));
             }
-            finally { ForgeWriter.SampledStays = false; }
+            finally { ForgeWriter.SampledStays = 0; }
             if (lost)
                 Change(world.StationPids.Single(p => world.StationBody(p) == "Kerbin"), false);
             f = Again(f);
             ClimbToStation climb = f.Unit.MoonLaunch?.Climb;
             Assert.NotNull(climb);
-            Assert.Equal(sampled, climb.StayOrbit.HasValue);
+            Assert.Equal(sampled, climb.StayRecordings?.Count ?? 0);
             for (long k = 0; k < 3; k++)
             {
                 double launch = f.Unit.LaunchUTForCycle(k), dock = launch + climb.DockUT - f.Unit.SpanStartUT;
@@ -207,6 +223,9 @@ namespace Parsek.Tests.LoopRules
                     double step = (Ship(live + 1.0).At - from).magnitude;
                     Assert.True(step < 2600.0 && (live < dock || step > 1500.0),
                         "launch " + k + " steps " + step.ToString("F0", IC) + " m at " + ship.ReplayUT.ToString("F1", IC));
+                    // The line of the samples is not drawn meanwhile: an icon would ride it.
+                    Assert.Equal(sampled > 0 && live > dock && ship.ReplayUT >= climb.StayOrbit.Value.startUT && ship.ReplayUT < climb.UndockUT,
+                        GhostPlaybackLogic.FliesOffItsSamples(ship.Member, f.Committed[ship.Member], live, ship.ReplayUT, f.Units));
                     if (live > dock && probe.Map(ship.Member, live, out ProbeGhost map) && map.Placed)
                         Assert.InRange((map.Pos - ship.Pos).magnitude, 0.0, 100.0);
                 }

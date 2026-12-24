@@ -33,7 +33,7 @@ namespace Parsek.Reaim
             foreach (IReadOnlyList<Recording> list in new[] { i.Members, i.LoopRiders })
                 for (int k = 0; list != null && k < list.Count; k++)
                     if (list[k] != null && !ReferenceEquals(list[k], i.TransferMember)
-                        && (HoldsLaunchConic(list[k], planet, from) || (i.DockedStay is OrbitSegment stay && ClimbStayOrbit.Holds(stay, list[k]))
+                        && (HoldsLaunchConic(list[k], planet, from) || i.DockedStayRecordings?.Contains(list[k].RecordingId) == true
                             || (!string.IsNullOrEmpty(moon) && HoldsLaunchConic(list[k], moon, from))
                             || (!string.IsNullOrEmpty(outer) && HoldsLaunchConic(list[k], outer, from)))
                         && !hasOwnWindow(list[k]))
