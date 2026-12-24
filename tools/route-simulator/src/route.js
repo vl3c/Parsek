@@ -163,7 +163,7 @@ const clockless = (l, s) => faces(l, s) || (s == l.Y && !!s.own) || !s.o.no || !
 // The side on which a ship leaves a body, or comes to it, turns with that body on its way round (its planet, for a trip to or
 // from its own moon). So at every launch the path starts and ends on the same side as in the recorded flight, and this is the angle
 // at which the ship has to stand there at t.
-const heading = (l, s, t) => {
+const facing = (l, s, t) => {
   const { c, X } = l,
     m = O[s.b == c.anc ? c.k1 || c.k2 : s.b];
   // at the planet of a moon: opposite to where that moon is at the other end of the path
@@ -176,7 +176,7 @@ const place = (l, s, t) => (s == l.X ? l.ang(s.o, t - s.up) + s.sw : l.ang(s.o, 
 // ground turns meanwhile. From a station: laps of any length that is free, until the ship is back where it left.
 function before(l, G) {
   const { X, c } = l,
-    a = heading(l, X, G);
+    a = facing(l, X, G);
   if (clockless(l, X)) return NO;
   if (!X.g) return fit(X.o.T, c.la[0], c.la[1], (l.ang(X.o, G) - a) / X.o.w);
   const p = park(X.b, X.o.r, G, a);
@@ -185,7 +185,7 @@ function before(l, G) {
 // after a path that ends at E, the same: down to the ground within one lap, or laps until the station comes round
 function after(l, E) {
   const { Y, c } = l,
-    a = heading(l, Y, E);
+    a = facing(l, Y, E);
   if (clockless(l, Y)) return NO;
   if (!Y.g) return fit(Y.o.T, c.lb[0], c.lb[1], (a - l.ang(Y.o, E)) / Y.o.w);
   const p = park(Y.b, Y.o.r, E, a);
@@ -326,14 +326,14 @@ function ownTrip(l, due, D, A, any) {
       let e = A && !KY.length ? after(l, E) : NO;
       if (rec && Y == P) {
         // the first ship to come here puts the station where it needs it; else it waits for it
-        if (Y.o.th == null) Y.o.th = heading(l, Y, E) + Y.sd - Y.o.w * (E + Y.dn);
-        e = { ...NO, w: until(place(l, Y, E) - heading(l, Y, E), Y.o.w) };
+        if (Y.o.th == null) Y.o.th = facing(l, Y, E) + Y.sd - Y.o.w * (E + Y.dn);
+        e = { ...NO, w: until(place(l, Y, E) - facing(l, Y, E), Y.o.w) };
       }
       const r = flown(L, G, E, w, e, Y.dn, x + (X.o.no ? wayTilt(l, { G, E }) : 0));
       return { ...r, ...(atM.length && KP.length ? { aim: true } : {}), ...(bend ? { bend: corner(l, r) } : {}) };
     };
   if (!C.length) {
-    const G = X.g && D ? a + part(heading(l, X, a) - place(l, X, a)) / (TAU / (4 * X.o.quarter) - TAU / m.T) : a;
+    const G = X.g && D ? a + part(facing(l, X, a) - place(l, X, a)) / (TAU / (4 * X.o.quarter) - TAU / m.T) : a;
     return out(G, G + c.tau, 0);
   }
   const { p, T } = outer(C),
@@ -401,7 +401,7 @@ const clock = (l, s) => {
   const { c } = l,
     m = s.b == c.anc ? c.k1 || c.k2 : s.b,
     d = s.o.w - TAU / O[m].T;
-  return Math.abs(d / s.o.w) < 1e-5 ? [] : [{ T: TAU / Math.abs(d), p: until(place(l, s, 0) - heading(l, s, 0), d), m, s }];
+  return Math.abs(d / s.o.w) < 1e-5 ? [] : [{ T: TAU / Math.abs(d), p: until(place(l, s, 0) - facing(l, s, 0), d), m, s }];
 };
 // the trip with the clocks of the ends that have no laps
 function timed(l, D, A) {
