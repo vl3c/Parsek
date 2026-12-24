@@ -13,7 +13,7 @@ namespace Parsek
             bool route = StationLoopCancel.IsRouteBackingMissionId(mission.Id);
             CountsFromItsAnchor = !route;
             LoopsFollowStations = loopsFollowStations;
-            UsesTripStations = TripTiming.UsesTripStations(mission);
+            UsesTripStations = route || loopsFollowStations;
             MayCircle = route;
             OneShipAtATime = mission.IsRouteOwned;
             TurnsGroundLaunch = StationLadder.GroundLaunchesTurn

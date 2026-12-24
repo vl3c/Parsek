@@ -1251,7 +1251,8 @@ namespace Parsek.Tests
             Assert.Equal(
                 MissionLoopUnitBuilder.BuildSignature(new List<Mission> { Plain() }, trees, f.Committed, 30.0, f.Source),
                 MissionLoopUnitBuilder.BuildSignature(new List<Mission> { withFields }, trees, f.Committed, 30.0, f.Source));
-            Assert.DoesNotContain("KT:", MissionLoopUnitBuilder.BuildSignature(
+            // A loop's token names no station: its trip is read from the recording, by the link rows.
+            Assert.Contains("|KT:@", MissionLoopUnitBuilder.BuildSignature(
                 new List<Mission> { withFields }, trees, f.Committed, 30.0, f.Source));
 
             Mission backing = Parsek.Logistics.RouteBackingMission.BuildMission(TwoStationRoute(), 1000.0);

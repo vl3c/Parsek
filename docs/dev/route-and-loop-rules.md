@@ -188,7 +188,7 @@ recorded, confirmed on the simulator (example 2, 12-23 19:59).
 
 | | As flown (loops) | Ideal (routes) |
 |---|---|---|
-| **Today** | A is not timed, so the ship can leave where A is not. It waits for B at its recorded place. When both stations come from other missions, B is not timed either. | Leaves the real A, then circles until B is in place. At most 2% extra speed. |
+| **Today** | Waits until A and B line up as in the flight, then flies it from the real A to the real B (2026-12-24, no lane flown yet). When they line up less than once a Kerbin year, or A is gone or moved, only B is timed; with B gone or moved the loop stops. Only for a loop that starts at A and whose interval is at least as long as its flight: a shorter one, also the interval nobody set, keeps its copies side by side and is timed as before (no station when both come from other missions). | Leaves the real A, then circles until B is in place. At most 2% extra speed. |
 | **Decided** | Wait until A and B line up as in the flight, then turn the flown path. The ship leaves the real A and docks at the real B, no circling. When they never line up (tilted or almost equal orbits) only B is timed, as today (12-23 19:15). | Circle until B is in place, up to 2% extra fuel, for every such route (12-23 11:31). Built. |
 | **Open** | | Station A without a tank to pay the extra fuel. |
 

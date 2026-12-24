@@ -72,7 +72,7 @@ namespace Parsek
                 due = prev.LaunchUT + LadderSpacingAfter(prev);
             }
             // One search goes as far as a loop may stand still, and at least into the next era.
-            double untilUT = Math.Max(due + StationLadder.LoopLongestWaitSeconds, LoopEraStartUT(era + 1));
+            double untilUT = Math.Max(due + ladder.LoopSearchSeconds, LoopEraStartUT(era + 1));
             while (due <= untilUT)
             {
                 if (LoopTryLaunchIn(era, cycle, due, afterUT, out LadderLaunch launch, out double noneBeforeUT))

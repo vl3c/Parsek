@@ -9,9 +9,10 @@ namespace Parsek
     // way, no launch with the start station off its place.
     internal static partial class StationLadder
     {
-        /// <summary>The longest a loop stands still for its stations: the 20 years every rare launch
-        /// may take (owner ruling 2026-12-23), in the stock home body's years.</summary>
-        internal const double LoopLongestWaitSeconds = 20.0 * BallisticExtrapolator.KerbinCalendarSecondsPerYear;
+        /// <summary>The longest a loop stands still for its two stations: one year of the stock home
+        /// body. A pair that can take longer is on almost equal orbits, and for those only the destination
+        /// is timed (owner ruling 2026-12-23 19:15; the year is the planner's reading of it).</summary>
+        internal const double LoopLongestWaitSeconds = BallisticExtrapolator.KerbinCalendarSecondsPerYear;
 
         internal const string LoopNeverLinesUp = "the stations never line up as recorded";
         internal const string LoopTwoLaterStations = "two-later-stations";
@@ -19,7 +20,7 @@ namespace Parsek
         /// <summary>
         /// The schedule of a loop from one station to another (and on from there) for a ladder
         /// constraint set. Null with <paramref name="reason"/> when the first two stations do not line
-        /// up at least every <see cref="LoopLongestWaitSeconds"/>, or on an unusable input: the caller
+        /// up at least every <paramref name="longestWaitSeconds"/>, or on an unusable input: the caller
         /// then keeps the timing it has. That answer comes from the stations' laps and tolerances, not
         /// from where they stand, so it stays what it is from launch to launch. A launch whose later
         /// station no wait brings into place flies on to it as recorded.
@@ -28,7 +29,8 @@ namespace Parsek
         internal static MissionRelaunchSchedule TryBuildLoopSchedule(
             IReadOnlyList<PhaseConstraint> constraints, double ut0, double floorUT, double minSpacingSeconds,
             string tag, out string reason, StationLadderStay stay = default,
-            StationLadderCoast coastBack = null, IReadOnlyList<StationCommittedLaunch> committedLaunches = null, double buildUT = double.NaN)
+            StationLadderCoast coastBack = null, IReadOnlyList<StationCommittedLaunch> committedLaunches = null, double buildUT = double.NaN,
+            double longestWaitSeconds = LoopLongestWaitSeconds)
         {
             if (!TryBuildInput(constraints, ut0, tag, out StationLadderInput input, stay: stay, coastBack: coastBack))
             {
@@ -39,12 +41,13 @@ namespace Parsek
             double longest = StationLineUp.LongestWaitSeconds(
                 input.OriginPeriodSeconds, destination.PeriodSeconds, destination.ToleranceSeconds);
             var ic = CultureInfo.InvariantCulture;
-            if (!(longest <= LoopLongestWaitSeconds))
+            if (!(longest <= longestWaitSeconds))
             {
                 reason = LoopNeverLinesUp + " (longest wait " + longest.ToString("F0", ic) + "s)";
                 return null;
             }
             input.LoopChain = true;
+            input.LoopSearchSeconds = longestWaitSeconds;
             // No launch is refused for a later station (MeetsNext is a route's rule), and two of
             // them would have to line up at once.
             input.MeetsNext = false;

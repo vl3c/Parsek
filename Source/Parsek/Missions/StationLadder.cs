@@ -182,6 +182,8 @@ namespace Parsek
         /// for its first station and flies as recorded to it, however long that takes
         /// (MissionRelaunchSchedule.LadderLoopChain.cs). Rungs 2 to 4 and the cap are not read.</summary>
         public bool LoopChain;
+        /// <summary>How far one search of a loop's chain goes.</summary>
+        public double LoopSearchSeconds;
         public double CapSeconds;
         /// <summary>Which of several good launches a run takes.</summary>
         public LadderLaunchRule Rule;
@@ -637,6 +639,7 @@ namespace Parsek
                 Strict = new[] { ToStrict(destination, ut0) },
                 Overhead = overhead,
                 LoopChain = loopChain,
+                LoopSearchSeconds = LoopLongestWaitSeconds,
                 CapSeconds = WaitCapSeconds,
                 Rule = LaunchRule,
                 Tag = string.IsNullOrEmpty(tag) ? "?" : tag,

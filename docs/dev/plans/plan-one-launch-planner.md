@@ -269,8 +269,9 @@ not be read. Nothing is saved.
   station is the next station, and a later dock at the start station is the return dock. These are
   the route's own rules.
 
-State: built. The stations of a trip time the launches of supply routes; a loop's are only written to
-the `Mission trip:` log line until step 2b widens `TripTiming.UsesTripStations`, the one gate.
+State: built. The stations of a trip time the launches of supply routes and, since step 2b, of loops
+that go from one orbiting station to another (`LaunchSettings.UsesTripStations`).
+`TripTiming.KnowsItsStations` says which mission brings a trip of its own beside the one read.
 
 - The build reads the trip once, near its top, and hands it to everything that needs a station: the
   destination lock, the start station's reading, the return dock, the next station, the departure

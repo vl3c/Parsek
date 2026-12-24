@@ -133,6 +133,8 @@ namespace Parsek.Tests
             public StationLadderStay Stay;
             public StationLadderCoast OnToC;
             public StationRole LastRole = StationRole.Next;
+            /// <summary>The recorded pairs line up less than once a year; their chains are checked beyond it.</summary>
+            public double Longest = 20.0 * StationLadder.LoopLongestWaitSeconds;
 
             public double Span => End - UndockA;
             public double ToleranceC => MissionPeriodicity.ComputeStationToleranceSeconds(Lap(C), double.NaN);
@@ -162,7 +164,7 @@ namespace Parsek.Tests
                 double spacing = 0.0, IReadOnlyList<StationCommittedLaunch> pins = null, double now = double.NaN)
             {
                 MissionRelaunchSchedule s = StationLadder.TryBuildLoopSchedule(Constraints(), UndockA, Floor,
-                    Math.Max(spacing, Span), "loop", out string reason, Stay, OnToC, pins, now);
+                    Math.Max(spacing, Span), "loop", out string reason, Stay, OnToC, pins, now, Longest);
                 Assert.True(s != null, Name + ": " + reason);
                 return s;
             }
@@ -321,7 +323,7 @@ namespace Parsek.Tests
             // Three degrees of the orbit, a stretched one's fastest part included.
             Assert.InRange(worstB, 0.0, 3.0 * Math.PI / 180.0 * f.B.semiMajorAxis * 1.1);
             Assert.InRange(worstC, 0.0, 3.0 * Math.PI / 180.0 * Math.Max(1.0, f.C.semiMajorAxis) * 1.1);
-            Assert.InRange(longest, 0.0, StationLadder.LoopLongestWaitSeconds);
+            Assert.InRange(longest, 0.0, f.Longest);
         }
 
         // The first launches wanted of these flights as loops: every lap of A while the pair lines up,
@@ -487,14 +489,18 @@ namespace Parsek.Tests
         }
 
         // Edge case B2 no. 1: stations that never line up keep today's timing, and the reason says so.
-        // The same lap for both, or one that needs longer than the 20 years a launch may take.
+        // The same lap for both, one that needs centuries, or the two recorded flights, whose stations
+        // line up every 1.1 and 1.35 Kerbin years.
         [Theory]
-        [InlineData(1.0)]
-        [InlineData(1.0000001)]
-        public void StationsThatNeverLineUp_BuildNoSchedule(double ratio)
+        [InlineData("round", 1.0)]
+        [InlineData("round", 1.0000001)]
+        [InlineData("pair", 0.0)]
+        [InlineData("trio", 0.0)]
+        public void StationsThatNeverLineUp_BuildNoSchedule(string name, double ratio)
         {
-            Flight f = Of("round");
-            f.B.semiMajorAxis = f.A.semiMajorAxis * ratio;
+            Flight f = Of(name);
+            if (ratio > 0.0)
+                f.B.semiMajorAxis = f.A.semiMajorAxis * ratio;
             Assert.Null(StationLadder.TryBuildLoopSchedule(
                 f.Constraints(), f.UndockA, f.Floor, f.Span, "loop", out string reason));
             Assert.StartsWith(StationLadder.LoopNeverLinesUp, reason);

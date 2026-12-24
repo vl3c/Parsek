@@ -26,6 +26,10 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 - Rules: `docs/dev/route-and-loop-rules.md`, `ground-to-station`, `station-to-station`, `next-station`. One named setting holds all of it, `LaunchSettings.LoopsFollowStations`.
 - BUILT, ground to a station: a loop is timed by `MissionLoopUnitBuilder.TimeByStationOverhead` like a route, its launches counted from its own switch-on. LSD-13's loop leaves at 37087.64 (was 44519.10 with two laps added), LSD-1's at 9203.52 (was 86587.75), LSD-2's at 20220.17 (was 65039.35). No loop of a committed fixture adds a lap any more.
+- BUILT, Station A to Station B: `MissionLoopUnitBuilder.TimeLoopByBothStations` over `StationLadder.TryBuildLoopSchedule`. `stations-never-line-up` past one Kerbin year (`StationLadder.LoopLongestWaitSeconds`), `copies-overlap` for an interval shorter than the flight, `more-than-two-stations-to-meet` for a landing or a moon on the way; the destination alone then times the loop, or nothing does, as before. `station-direct-recorded` and `station-phasing-recorded` line up in time; the pairs of `bdock-redock-transfer-recorded` (1.35 years) and `station-trio-recorded` (1.1 years) do not.
+- OPEN, the owner's or the planner's word: an interval nobody set (10 s, Auto 30 s) counts as copies asked for, so an untouched loop between stations is NOT timed by them. One constant changes it: `MissionLoopUnitBuilder.UntouchedIntervalAsksForCopies`.
+- Not covered: a flight that starts elsewhere, docks with A and flies on to B (it starts at no station).
+- Cost: a loop's chain is worked out from its switch-on, so the first question to a pad loop 10 or more Kerbin years old takes about 25 ms, and the Missions window builds its units every frame.
 - Known limit: the flight arrives where the ground is right, so a station whose orbit is stretched stands up to its own height difference away from the recorded dock (LSD-2: up to 15 km). A recorded station-relative approach takes it up in the hand-over; a timing-only one does not.
 - Owed: flights of LSD-1, LSD-2 and LSD-13 with their new numbers.
 

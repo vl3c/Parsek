@@ -273,7 +273,7 @@ namespace Parsek.Tests
             Assert.False(route.Settings.TimesLoneStation || route.Settings.LeavesWithItsMoon);
             foreach (LaunchPlanRequest r in new[] { loop, route })
             {
-                Assert.Equal(TripTiming.UsesTripStations(r.Mission), r.Settings.UsesTripStations);
+                Assert.True(r.Settings.UsesTripStations);
                 Assert.Equal(r.Mission.LoopFliesTrueWindows, r.Settings.FliesTrueWindows);
             }
             LaunchSettings none = LaunchSettings.For(null);
