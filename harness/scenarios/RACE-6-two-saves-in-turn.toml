@@ -23,7 +23,7 @@ tier = "operator"
 #   isolation  The raceParse row (armed): no save holds another player's id outside its race
 #              directory.
 #   structure  What each of them shared holds together: no gap, no broken link, every named file there and
-#              as it was written, the save's own copy the same (report-only for now).
+#              as it was written, the save's own copy the same (armed after two readings, 2026-12-24_0014 and _0205).
 #
 # `RaceCommand action=sync` IS A WAIT, not a push: it answers when the game's own exchange has gone
 # through the folder once more and has nothing left to do, so the lane has no dwell.
@@ -167,10 +167,10 @@ count = { min = 0, max = 0 }
 [expectations.race]
 gating = true
 
-# Report-only until its reading runs (T-21). Ana shares three times or more: the empty save, the flight,
+# Ana shares three times or more: the empty save, the flight,
 # and what is left without it. Bob shares once, his empty save: no link to follow and no file named.
 [expectations.race.structure]
-gating = false
+gating = true
 players = 2
 [[expectations.race.structure.player]]
 slot = 0

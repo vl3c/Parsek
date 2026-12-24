@@ -220,15 +220,19 @@ namespace Parsek.Tests
         /// Missions nobody would think of: chains, stages, docks and flights flown again, parts attached and taken off at any
         /// time. Whatever a file shows, its owner's game listed at that date or before.
         /// </summary>
-        [Fact]
-        public void NoMission_ShowsMoreInItsFiles_ThanItsOwnerListed()
+        [Theory]
+        [InlineData(4000)]
+        [InlineData(4003)]
+        [InlineData(4006)]
+        [InlineData(4009)]
+        public void NoMission_ShowsMoreInItsFiles_ThanItsOwnerListed(int firstSeed)
         {
             race = WithTable();
             var reader = new PayloadPathNodes(race.Content, race.Manifest.PartSets);
             int found = 0, same = 0, replaced = 0;
-            for (int part = 0; part < 12; part++)
+            for (int seed = firstSeed; seed < firstSeed + 3; seed++)
             {
-                var random = new Random(4000 + part);
+                var random = new Random(seed);
                 RacePlayerBuilder player = race.Player("Ana");
                 var plain = new HashSet<string>();
                 for (int mission = 0; mission < 10; mission++)
@@ -244,7 +248,7 @@ namespace Parsek.Tests
                 foreach (StandingRecording row in player.Newest.Recordings)
                 {
                     List<StandingMark> marks;
-                    string what = "seed " + (4000 + part) + " " + row.Id + ": " + Rows(row.Uncounted) + " | ";
+                    string what = "seed " + seed + " " + row.Id + ": " + Rows(row.Uncounted) + " | ";
                     if (shown.TryGetValue(row.Id, out marks))
                     {
                         found++;
@@ -257,7 +261,7 @@ namespace Parsek.Tests
                     same++;
                 }
             }
-            Assert.True(found > 200 && same > 100 && replaced > 20, found + " " + same + " " + replaced);
+            Assert.True(found > 100 && same > 50 && replaced > 10, found + " " + same + " " + replaced);
         }
 
         private sealed class RandomMission

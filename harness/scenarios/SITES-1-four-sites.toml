@@ -165,11 +165,12 @@ required = [
   # ---- a revert loads a game of the same race: nothing is moved ----
   "MISSIONMARK label=sites1-revert ut=(?:(?!\\[RaceSites\\] Sites (?:applied|restored))[\\s\\S])*?reverttolaunch complete pid=[0-9]+ name='Jumping Flea' situation=PRELAUNCH ",
 
-  # ---- the ground of all four sites, twelve readings (the forbidden rows hold every one) ----
-  "(?:listhandles sites terrain index=0 name=pad [^\\n]* height=64\\.(?:7[3-9]|8[0-2])[0-9][\\s\\S]*?){12}",
-  "(?:listhandles sites terrain index=3 name=siteOnePad [^\\n]* height=133\\.(?:7[3-9]|8[0-2])[0-9][\\s\\S]*?){12}",
-  "(?:listhandles sites terrain index=4 name=siteTwoPad [^\\n]* height=518\\.(?:7[3-9]|8[0-2])[0-9][\\s\\S]*?){12}",
-  "(?:listhandles sites terrain index=5 name=siteThreePad [^\\n]* height=714\\.(?:7[3-9]|8[0-2])[0-9][\\s\\S]*?){12}",
+  # ---- the ground of all four sites, twelve readings in a row (each up to the next one: with eleven
+  # a pattern that may skip any tries all the ways to place them) ----
+  "(?:listhandles sites terrain index=0 name=pad [^\\n]* height=64\\.(?:7[3-9]|8[0-2])[0-9](?:(?!listhandles sites terrain index=0 )[\\s\\S])*?){12}",
+  "(?:listhandles sites terrain index=3 name=siteOnePad [^\\n]* height=133\\.(?:7[3-9]|8[0-2])[0-9](?:(?!listhandles sites terrain index=3 )[\\s\\S])*?){12}",
+  "(?:listhandles sites terrain index=4 name=siteTwoPad [^\\n]* height=518\\.(?:7[3-9]|8[0-2])[0-9](?:(?!listhandles sites terrain index=4 )[\\s\\S])*?){12}",
+  "(?:listhandles sites terrain index=5 name=siteThreePad [^\\n]* height=714\\.(?:7[3-9]|8[0-2])[0-9](?:(?!listhandles sites terrain index=5 )[\\s\\S])*?){12}",
 
   # ---- the seam's own comparison with the site's row (T-46): three readings per site, none over 3 m ----
   "(?:listhandles sites checked site=0 tolerance=3\\.000 mismatches=0\\r?\\n[\\s\\S]*?){3}(?:listhandles sites checked site=1 tolerance=3\\.000 mismatches=0\\r?\\n[\\s\\S]*?){3}(?:listhandles sites checked site=2 tolerance=3\\.000 mismatches=0\\r?\\n[\\s\\S]*?){3}(?:listhandles sites checked site=3 tolerance=3\\.000 mismatches=0\\r?\\n[\\s\\S]*?){3}",

@@ -190,6 +190,7 @@ namespace Parsek
             private readonly Dictionary<uint, List<Recording>> byPid = new Dictionary<uint, List<Recording>>();
             private readonly Dictionary<string, List<Recording>> byGuid = new Dictionary<string, List<Recording>>(StringComparer.OrdinalIgnoreCase);
             private readonly Dictionary<string, List<Recording>> byChain = new Dictionary<string, List<Recording>>(StringComparer.Ordinal);
+            private readonly Dictionary<string, int> lastPiece = new Dictionary<string, int>(StringComparer.Ordinal);
 
             internal FlightIndex(IReadOnlyList<Recording> ers, IReadOnlyList<RecordingTree> trees)
             {
@@ -205,9 +206,22 @@ namespace Parsek
                 }
                 foreach (RecordingTree tree in trees)
                 {
-                    foreach (string id in tree.Recordings.Keys)
-                        TreeOf[id] = tree;
+                    foreach (Recording rec in tree.Recordings.Values)
+                    {
+                        TreeOf[rec.RecordingId] = tree;
+                        NotePiece(rec);
+                    }
                 }
+                foreach (Recording rec in ers)
+                    NotePiece(rec);
+            }
+
+            private void NotePiece(Recording rec)
+            {
+                int last;
+                if (!string.IsNullOrEmpty(rec.ChainId) && rec.ChainBranch == 0
+                    && (!lastPiece.TryGetValue(rec.ChainId, out last) || last < rec.ChainIndex))
+                    lastPiece[rec.ChainId] = rec.ChainIndex;
             }
 
             private static void Add<T>(Dictionary<T, List<Recording>> index, T key, Recording rec)
@@ -224,9 +238,14 @@ namespace Parsek
                 return key != null && index.TryGetValue(key, out list) ? list : new List<Recording>();
             }
 
+            /// <summary>
+            /// Of all pieces, as the end spawn asks it, also of one that a Re-Fly replaced: the flight up to the
+            /// rewind goes on in the new one.
+            /// </summary>
             internal bool HasLaterPiece(Recording rec)
             {
-                return At(byChain, rec.ChainId).Exists(r => r.ChainIndex > rec.ChainIndex);
+                int last;
+                return !string.IsNullOrEmpty(rec.ChainId) && lastPiece.TryGetValue(rec.ChainId, out last) && last > rec.ChainIndex;
             }
 
             /// <summary>When the other flights of the same vessel are shown.</summary>

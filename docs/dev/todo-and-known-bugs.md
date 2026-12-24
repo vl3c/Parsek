@@ -2556,14 +2556,15 @@ private, and the job encodes a new file. `PublicRecording.PrecName` is its name.
   part twice). A crew transfer's text names the kerbal, so it goes; the event stays. A flag keeps who
   planted it (design 7.6).
 - **Held back, with a reason:** a value that is no number or above 1e18, an orbit stock cannot solve
-  (`StockOrbitLimits`, also for the orbit after the end in the tree file: `bad-orbit`), a sample without a
+  (`StockOrbitLimits`; an orbit after the end that it cannot solve is left out of the tree file instead,
+  RACE-PAD-PROBE-NEVER-SHARED), a sample without a
   body, over 5000 sections and orbits, no sample at all, and a flight dearer to load than a rival's Parsek
   pays for (`LoadWork`, never less than the loader's own count).
 
 Gates: `PublicTrajectoryProjectionTests`, `PublicPayloadRoundTripTests` (the loaded flight plays as the one
 loaded from the save's own files; every number field of every row is judged alike by writer and loader).
 
-## MP-RACE-CAMPAIGN: two scripted careers in one race, lanes RCA-k and RCB-k [GENERATOR AND THE FIRST THREE LANES BUILT 2026-12-23, NEVER FLOWN, branch `mp/t-50-campaign-generator`; multiplayer T-50, T-53; test only, no player-visible change]
+## MP-RACE-CAMPAIGN: two scripted careers in one race, lanes RCA-k and RCB-k [GENERATOR AND THE FIRST THREE LANES BUILT 2026-12-23, LIVE-PROVEN 2026-12-24, branch `mp/t-50-campaign-generator`; multiplayer T-50, T-53; test only, no player-visible change]
 
 `harness/tools/build_race_campaign.py` writes the lanes and their ladder from a schedule and the CS
 specs (`harness/README.md` "The race campaign"). Ana orbits Kerbin on day 3, Bob on day 2, so both
@@ -2571,16 +2572,64 @@ rows of that flight change hands, and Ana reads it at the start of her Mun flyby
 
 Owed:
 
-- **The flights (T-53):** `campaign_runner.py run --lease --ladder race-mun --name <run>` on one leased
-  `stock-tree` copy, about 50 minutes (860 + 860 + 1195 s from the CS p50s, and the exchanges).
-  Watch for: Bob's money and science at site 2, whose margins were measured at site 0; stock's pad
-  name at the moved site; and the ghost read of RCB-1, 400 s after Ana's launch.
-- **Then:** a green lane's `status` in `campaigns/schedules/race-mun.toml` is changed, which writes the
-  CS spec's own batch split, and its id leaves `INTERIM_PIN_IDS`; the structure facets are armed after
-  two reading runs.
+- ~~**The flights (T-53)**~~: done 2026-12-24, all three green on their first flight, 47 minutes in all
+  (`_0054`, `_0110`, `_0127`, at 2a847a267). Bob's money and science at site 2 were enough, and the capsule
+  gave as many recordings as at the stock site.
+- **Next:** the structure facets are armed after a second reading run.
 - **The later lanes:** RCB-2 to RCB-5 and RCA-3 to RCA-5 (T-57) are rows of the schedule; RCA-2's
-  patterns after its flight are armed there (`gate`). T-56's rewinds and Re-Flys and T-55's
-  variants are flights the CS specs do not have, so the generator needs a step table for them first.
+  patterns after its flight are armed there (`gate`). T-56's rewinds and Re-Flys are
+  flights the CS specs do not have, so the generator needs a step table for them first (T-55's variants
+  took theirs from the RW lanes: MP-RACE-INTEGRATION-LANES).
+
+## MP-RACE-INTEGRATION-LANES: nine single-player lanes flown again inside a race, RCI-1 to RCI-9 [BUILT 2026-12-24, ALL GREEN; multiplayer T-55; test only, no player-visible change]
+
+`harness/tools/build_race_campaign.py` writes them from `campaigns/integration/rival-campaign.toml` and
+the RW, SWS and H79 specs: the same steps and pins, with a rival's flights in the game, exchanges with
+the shared folder between the steps, and silence while a Re-Fly runs (`harness/README.md`, "The race
+campaign").
+
+Owed:
+
+- **A merged Re-Fly that cuts a flight is not read by any structure facet.** The merge keeps the old id
+  for the part before the rewind and gives the replaced rest a new id, which no share ever held, so
+  `supersededShared` (the replaced ids) reads 0 there whatever the exporter does. RCI-4's `2026-12-24_0239`
+  did it right: the kept flight went from 185796.93 to 185786.73 in the next standing, beside the Re-Fly.
+  A facet that holds each shared flight's end time against the save's own recording would see it.
+- The structure facets report until each lane has two clean readings.
+
+## ~~RACE-PAD-PROBE-NEVER-SHARED: a mission that let a part go on the pad was never shared~~ [FIXED 2026-12-24, found by RCI-4 and RCI-3 on their first flights, `2026-12-24_0217` and `2026-12-24_0220`; race saves only]
+
+A probe decoupled on the pad that stays there is committed as SubOrbital with an end orbit of semi-major
+axis 0 (`CaptureTerminalOrbit` stores what the vessel's orbit holds). The save's own ghosts read that as no
+orbit. The exporter asked it of `StockOrbitLimits`, called it `bad-orbit` and held the whole mission for
+good: no rival ever got it, and nothing told the player.
+
+**Fix:** `RaceTreeProjection` leaves out an end orbit that stock cannot solve, and the flight is shared
+without it. No reader could have drawn it. The reader still refuses one that arrives. Gate:
+`RaceExportSourceTests.AnEndOrbitNobodyCanSolve_IsLeftOut_AndItsMissionIsShared`.
+
+## ~~RACE-SHARE-GIVEN-UP-IN-FLIGHT: a share whose files a save rewrote waited for the end of the flight~~ [FIXED 2026-12-24, read in RCI-3's green flight `2026-12-24_0242`; race saves only]
+
+A commit in flight starts a share, and the game's own save right after it can write the same recordings
+anew. The files just made then belong to an old content hash, the exchange found them missing, gave up and
+waited for the next change of the timeline. In a flight there is no poll, so a mission committed in flight
+could wait until that flight ended (11 s in RCI-3, where a discard came next). **Fix:** `RaceSyncDriver`
+looks again a second later. Gate: `RaceSyncTickTests.FilesThatAreMissingInAFlight_AreMadeAtTheNextLook`.
+
+## ~~RACE-LEFTOVER-AT-THE-REWIND: after a merged Re-Fly and a load, a share told rivals of a ship that never stood~~ [FIXED 2026-12-24, read in RCI-5's green flight `2026-12-24_0246`; race saves only]
+
+A merged Re-Fly keeps the flight up to the rewind and replaces the rest. `StandWindowQuery` looked for a
+later piece of that flight among the effective recordings only, did not see the replaced one, and took the
+kept part for a flight's end. In the session of the merge the kept part has no vessel snapshot and nothing
+came of it; after a load it has one, and the next share named a ship left standing for the 1.4 s until the
+Re-Fly's first sample (and was a share more than needed). **Fix:** it asks for later pieces among all
+recordings of the mission, as the end spawn does. Gate:
+`StandWindowQueryTests.AFlightCutByAReFly_LeavesNothingAtTheRewind`.
+
+RCI-5's next flight, `2026-12-24_0258`, shared a mission twice for a second reason: a cold load works out
+the end orbit of a predicted crash from its last segment, and the shared tree file named it from then on.
+**Fix:** the file names an end orbit only for a flight that may leave a ship in space, the only one a reader
+uses it for. Gate: `RaceExportSourceTests.TheEndOrbit_IsSharedWhereAShipMayStayInSpace`.
 
 ## MP-RACE6-SECOND-FORM: the lane in which two players' saves exchange a flight, RACE-6 [FIRST FORM AND THE MILESTONE BUILT 2026-12-23, LIVE-PROVEN 2026-12-24, branch `mp/t-28-race-6`; multiplayer T-39 and T-19's `sync`; test only, no player-visible change; the rest of the SECOND FORM (T-28) is OPEN]
 
@@ -2604,9 +2653,8 @@ date carries the teleport's mark, so nobody holds the row and it gives no points
   which may score in a test game. That is a flown orbit (the kRPC mission of CS-4).
 - Bob's ledger against stock's own save (`RunTests LedgerGroundTruth`).
 - A Mission Rewatch in Ana's save, a refused `action=sync` in it (`race-frozen`) and a share after it (R1-25).
-- The structure facets of the race evaluator (T-21): declared, report-only; to be armed after two reading runs (one read,
-  `2026-12-24_0014`). The host
-  save, which is in no race, no longer counts as a save that could not be read (`raceparse._structure_of`).
+- ~~The structure facets of the race evaluator (T-21)~~ Armed 2026-12-24 after two reading runs
+  (`2026-12-24_0014`, `2026-12-24_0205`). The host save, which is in no race, no longer counts as a save that could not be read (`raceparse._structure_of`).
 - ~~`RaceCommand action=offline|online` (T-19's other half) is not built~~ Built 2026-12-23 on
   `mp/t-26-rival-lanes`; RACE-8 (T-25) and RACE-4 (T-27) use it.
 

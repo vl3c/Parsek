@@ -20,7 +20,17 @@ namespace Parsek.Tests.Race
     {
         private const string Ana = "fresh-career-a", Bob = "fresh-career-b";
 
-        /// <param name="secondsAfterCommit">Between the commit and the exit, while the flight scene shares into the own mirror.</param>
+        private void FramesUntil(string line)
+        {
+            DateTime until = DateTime.UtcNow.AddSeconds(20);
+            while (!log.Exists(l => l.Contains(line)))
+            {
+                Assert.True(DateTime.UtcNow < until, "never written: " + line);
+                FramesFor(0.02);
+            }
+        }
+
+        /// <param name="secondsAfterCommit">Between the commit and the exit, at least; above 0 the flight scene has shared into the own mirror by then.</param>
         /// <param name="sharesAgain">The flight brings one more milestone once it is copied out, so it is shared twice.</param>
         private string PlayLane(double secondsAfterCommit, bool sharesAgain = false)
         {
@@ -46,15 +56,16 @@ namespace Parsek.Tests.Race
             Commit(flight);
             BookMilestones(flight.RecordingId, "ReachedSpace", "Kerbin/Orbit");
             FramesFor(secondsAfterCommit);
+            if (secondsAfterCommit > 0)
+            {
+                // The exchange's worker can be slow on a busy PC: the exit waits for what the flight scene writes.
+                FramesUntil("exported seq=2 ");
+                FramesUntil("state=Held reason=in-flight left=1");
+            }
             Begin();
             if (sharesAgain)
             {
-                DateTime until = DateTime.UtcNow.AddSeconds(20);
-                while (!log.Exists(l => l.Contains("copied out seq=2 ")))
-                {
-                    Assert.True(DateTime.UtcNow < until, "the flight is not copied out");
-                    FramesFor(0.02);
-                }
+                FramesUntil("copied out seq=2 ");
                 BookMilestones(flight.RecordingId, "Kerbin/ReturnFromOrbit");
             }
             Sync(sharesAgain);

@@ -1,0 +1,139 @@
+STANDING
+{
+	raceFormat = 1
+	seq = 2
+	playerId = p_22222222222222222222222222222222
+	exportedRealTime = 2026-12-22T19:00:00Z
+	prevSeq = 1
+	prevHash = 5aab2fc26acc5e27f5f7f309b486e465f3b9ff35b8a7211df25fcabb4d4d164f
+	frontierUT = 70400
+	LOOK
+	{
+		displayName = Bob
+		look = 1
+		siteSlot = 2
+	}
+	RECORDINGS
+	{
+		REC
+		{
+			id = bob-lander
+			tree = tree-bob-lander
+			startUT = 70000
+			endUT = 70400
+			prec = 7b5feb3de93d848f
+			ghost = 72b4834b53ce4202
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = bob-station
+			tree = tree-bob-station
+			startUT = 1000
+			endUT = 9000
+			prec = 106d2e5c7d74c741
+			ghost = 93a29017a0e2485c
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+	}
+	TREES
+	{
+		TREE
+		{
+			id = tree-bob-lander
+			hash = e277caf1183b21ee
+			proof = cb4572c108d33e3bcd56aadc2e5534bba3127838dd4891556b5d5af835b3b6d3
+		}
+		TREE
+		{
+			id = tree-bob-station
+			hash = 555a3282e066cb9c
+			proof = b19417b486ffc0c9c6b74859d8eaf9600ae098752f199269b7e153e2920a9e92
+		}
+	}
+	MILESTONES
+	{
+		M
+		{
+			id = Kerbin/Orbit
+			ut = 1200
+			recordingId = bob-station
+			since = 1
+		}
+		M
+		{
+			id = Mun/FlagPlant
+			ut = 70300
+			recordingId = bob-lander
+			since = 2
+		}
+		M
+		{
+			id = Mun/Landing
+			ut = 70200
+			recordingId = bob-lander
+			since = 2
+		}
+	}
+	LEFTOVERS
+	{
+		L
+		{
+			recordingId = bob-lander
+			fromUT = 70400
+			untilUT = 
+			vtype = Ship
+		}
+		L
+		{
+			recordingId = bob-station
+			fromUT = 9000
+			untilUT = 
+			vtype = Relay
+		}
+	}
+	FLAGS
+	{
+		F
+		{
+			recordingId = bob-lander
+			site = First Steps
+			placedBy = Bob Kerman
+			plaque = We came by the long way round.
+			flagUrl = Squad/Flags/orbs
+			body = Mun
+			lat = 0.7746
+			lon = -124.6859
+			alt = 3850.03
+			rot = 0,0,0,1
+			ut = 70300
+			pickupUT = 
+		}
+	}
+	NAMES
+	{
+		VESSEL
+		{
+			id = bob-lander
+			name = Bob Lander
+		}
+		VESSEL
+		{
+			id = bob-station
+			name = Bob Station
+		}
+		MISSION
+		{
+			id = tree-bob-lander
+			name = Bob Lander
+		}
+		MISSION
+		{
+			id = tree-bob-station
+			name = Bob Station
+		}
+	}
+}
+// parsek-proof 2054 9cd09c1a2fe8d3f0642edd793229abf6f34eb59da99df08c61bc61e3f000c9ab

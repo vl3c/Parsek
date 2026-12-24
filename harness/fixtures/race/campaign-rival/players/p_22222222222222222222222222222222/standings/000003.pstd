@@ -1,0 +1,166 @@
+STANDING
+{
+	raceFormat = 1
+	seq = 3
+	playerId = p_22222222222222222222222222222222
+	exportedRealTime = 2026-12-22T19:30:00Z
+	prevSeq = 2
+	prevHash = 96bcf6bb7e27627699eb012570af67b395b88a709c8aeb6e4d39992f973cdd12
+	frontierUT = 186300
+	LOOK
+	{
+		displayName = Bob
+		look = 1
+		siteSlot = 2
+	}
+	RECORDINGS
+	{
+		REC
+		{
+			id = bob-hop
+			tree = tree-bob-hop
+			startUT = 185900
+			endUT = 186300
+			prec = 6a2a2794e843cdb6
+			ghost = b9ca06ea87ecc392
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = bob-lander
+			tree = tree-bob-lander
+			startUT = 70000
+			endUT = 70400
+			prec = 7b5feb3de93d848f
+			ghost = 72b4834b53ce4202
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = bob-station
+			tree = tree-bob-station
+			startUT = 1000
+			endUT = 9000
+			prec = 106d2e5c7d74c741
+			ghost = 93a29017a0e2485c
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+	}
+	TREES
+	{
+		TREE
+		{
+			id = tree-bob-hop
+			hash = 652eca46f9307ff7
+			proof = 35c04f523e5c105b7da13b034baa3aeac248870e2809430c4f3fb92cc943d20e
+		}
+		TREE
+		{
+			id = tree-bob-lander
+			hash = e277caf1183b21ee
+			proof = cb4572c108d33e3bcd56aadc2e5534bba3127838dd4891556b5d5af835b3b6d3
+		}
+		TREE
+		{
+			id = tree-bob-station
+			hash = 555a3282e066cb9c
+			proof = b19417b486ffc0c9c6b74859d8eaf9600ae098752f199269b7e153e2920a9e92
+		}
+	}
+	MILESTONES
+	{
+		M
+		{
+			id = Kerbin/Orbit
+			ut = 1200
+			recordingId = bob-station
+			since = 1
+		}
+		M
+		{
+			id = Mun/FlagPlant
+			ut = 70300
+			recordingId = bob-lander
+			since = 2
+		}
+		M
+		{
+			id = Mun/Landing
+			ut = 70200
+			recordingId = bob-lander
+			since = 2
+		}
+	}
+	LEFTOVERS
+	{
+		L
+		{
+			recordingId = bob-lander
+			fromUT = 70400
+			untilUT = 
+			vtype = Ship
+		}
+		L
+		{
+			recordingId = bob-station
+			fromUT = 9000
+			untilUT = 
+			vtype = Relay
+		}
+	}
+	FLAGS
+	{
+		F
+		{
+			recordingId = bob-lander
+			site = First Steps
+			placedBy = Bob Kerman
+			plaque = We came by the long way round.
+			flagUrl = Squad/Flags/orbs
+			body = Mun
+			lat = 0.7746
+			lon = -124.6859
+			alt = 3850.03
+			rot = 0,0,0,1
+			ut = 70300
+			pickupUT = 
+		}
+	}
+	NAMES
+	{
+		VESSEL
+		{
+			id = bob-hop
+			name = Bob Hopper
+		}
+		VESSEL
+		{
+			id = bob-lander
+			name = Bob Lander
+		}
+		VESSEL
+		{
+			id = bob-station
+			name = Bob Station
+		}
+		MISSION
+		{
+			id = tree-bob-hop
+			name = Bob Hopper
+		}
+		MISSION
+		{
+			id = tree-bob-lander
+			name = Bob Lander
+		}
+		MISSION
+		{
+			id = tree-bob-station
+			name = Bob Station
+		}
+	}
+}
+// parsek-proof 2517 fb15365d93f62575b03a7cec80f12222c7848e635bafd9d640f093bf82765b23

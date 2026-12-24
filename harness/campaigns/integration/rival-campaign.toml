@@ -1,0 +1,174 @@
+# The integration lanes (multiplayer T-55): single-player lanes flown again inside a race, with
+# a rival whose flights are in the air at the same dates (docs/dev/plans/multiplayer/
+# test-and-harness.md, section 4b).
+#
+# tools/build_race_campaign.py reads this table and the lanes it names, and writes
+# scenarios/<lane id>.toml. Change this table or the single-player lane, never a generated file,
+# then run
+#
+#   cd harness && python tools/build_race_campaign.py
+#
+# lib/raceintegration.py holds the rules. An anchor is "load" (the lane's load and the settings
+# after it), a MissionMark label of the lane, or a verb (its last step). The keys of a lane:
+#   from      the single-player lane, whose steps, pins and patterns are all kept
+#   exchange  where the player exchanges with the shared folder, in the order of the lane; only
+#             the Space Center has the seam's sync. `shares`: a flight went out since the one
+#             before it
+#   look      optional: after which step the rival's flight `rec` must be in the air as a ghost
+#   silent    optional: pairs of marks of the lane between which nothing may be shared
+#   dates     optional: per achievement, how many dates of it the player's newest share has
+#   extra     optional: more required patterns
+# and of a host, by its fixture: `held`, who holds which row of the ladder. The lanes reach no
+# row, so every board shows the same.
+
+schema = 1
+name = "rival-campaign"
+sharedFolder = "fixtures/race/campaign-rival"
+overlay = "fixtures/race-overlay/cs-career"
+
+[player]
+name = "Ana"
+id = "p_11111111111111111111111111111111"
+slot = 0
+
+# What the shared folder has of him (Source/Parsek.Tests/Generators/RaceFixtureFolders.cs).
+[rival]
+name = "Bob"
+id = "p_22222222222222222222222222222222"
+slot = 2
+seq = 3
+flights = 3
+files = 9
+
+[host.cs-career-mun4.held]
+ReachedSpace = "Ana"
+"Kerbin/Orbit" = "Ana"
+"Mun/Flyby" = "Ana"
+"Mun/Orbit" = "Ana"
+"Mun/Landing" = "Bob"
+"Mun/SurfaceEVA" = "Bob"
+"Mun/ReturnFromOrbit" = "Ana"
+
+[host.rover-route-recorded-career.held]
+"Kerbin/Orbit" = "Bob"
+"Mun/Landing" = "Bob"
+"Mun/SurfaceEVA" = "Bob"
+
+# The same achievement on two dates: both are shared.
+[[lane]]
+id = "RCI-1-earlier-milestone"
+from = "RW-15-earlier-milestone"
+status = "AUTHORED 2026-12-24, LIVE-PROVEN 2026-12-24_0214"
+exchange = [
+  { after = "load", shares = true },
+  { after = "rw15-f-committed", shares = true },
+  { after = "rw15-before-crossing", shares = true },
+  { after = "rw15-crossed" },
+]
+look = { after = "WarpToUT", rec = "bob-hop" }
+dates = { "Kerbin/SurfaceEVA" = 2 }
+
+# A save loaded again after a rewind: what was shared stays shared.
+[[lane]]
+id = "RCI-2-save-reload"
+from = "RW-3-save-reload-takeback"
+status = "AUTHORED 2026-12-24, LIVE-PROVEN 2026-12-24_0223"
+exchange = [
+  { after = "load", shares = true },
+  { after = "rw3-h-committed", shares = true },
+  { after = "rw3-reloaded" },
+  { after = "rw3-crossed" },
+]
+look = { after = "WarpToUT", rec = "bob-hop" }
+dates = { "Kerbin/SurfaceEVA" = { min = 1 } }
+
+# A Re-Fly that is discarded: nothing of it is shared, also not while it runs.
+[[lane]]
+id = "RCI-3-refly-discard"
+from = "RW-5-rewind-refly-discard"
+status = "AUTHORED 2026-12-24, LIVE-PROVEN 2026-12-24_0242"
+exchange = [
+  { after = "load", shares = true },
+  { after = "rw5-h-committed", shares = true },
+  { after = "rw5-discarded", shares = true },
+  { after = "rw5-crossed" },
+]
+look = { after = "WarpToUT", rec = "bob-hop" }
+silent = [["rw5-refly-started", "rw5-discard"]]
+dates = { "Kerbin/SurfaceEVA" = 0 }
+
+# One Re-Fly discarded, the next merged: the flight it replaced is shared no more.
+[[lane]]
+id = "RCI-4-refly-merge"
+from = "RW-6-refly-science-discard-merge"
+status = "AUTHORED 2026-12-24, LIVE-PROVEN 2026-12-24_0239"
+exchange = [
+  { after = "load", shares = true },
+  { after = "rw6-h-committed", shares = true },
+  { after = "rw6-discarded1", shares = true },
+  { after = "rw6-merged", shares = true },
+  { after = "rw6-crossed" },
+]
+look = { after = "WarpToUT", rec = "bob-hop" }
+silent = [["rw6-refly1-started", "rw6-refly1-report"], ["rw6-refly2-started", "rw6-refly2-report"]]
+
+# Small recoveries in a Re-Fly: the lane's own money pins are what a rival may not move.
+[[lane]]
+id = "RCI-5-refly-debris-recovery"
+from = "RW-11-refly-cheap-debris-recovery"
+status = "AUTHORED 2026-12-24, LIVE-PROVEN 2026-12-24_0246"
+exchange = [
+  { after = "load", shares = true },
+  { after = "rw11-merged", shares = true },
+  { after = "rw11-crossed" },
+]
+look = { after = "WarpToUT", rec = "bob-hop" }
+silent = [["rw11-refly-started", "rw11-exploded"]]
+
+[[lane]]
+id = "RCI-6-refly-recover-pressed"
+from = "RW-25-refly-recover-pressed"
+status = "AUTHORED 2026-12-24, LIVE-PROVEN 2026-12-24_0252"
+exchange = [
+  { after = "load", shares = true },
+  { after = "rw25-merged", shares = true },
+  { after = "rw25-crossed" },
+]
+look = { after = "WarpToUT", rec = "bob-hop" }
+silent = [["rw25-refly-started", "rw25-before-recover"]]
+
+# The clock crosses committed rows while the rival's flight begins on the same dates.
+[[lane]]
+id = "RCI-7-warp-across-future"
+from = "RW-18-ksc-warp-across-committed-future"
+status = "AUTHORED 2026-12-24, LIVE-PROVEN 2026-12-24_0226"
+exchange = [
+  { after = "load", shares = true },
+  { after = "rw18-r4", shares = true },
+  { after = "rw18-stop3" },
+]
+look = { after = "WarpToUT", rec = "bob-hop" }
+
+# A race save, a single-player save and the race save again in one session. The hop has not begun.
+[[lane]]
+id = "RCI-8-save-switch"
+from = "SWS-1-save-switch-through-main-menu"
+status = "AUTHORED 2026-12-24, LIVE-PROVEN 2026-12-24_0212"
+exchange = [
+  { after = "load", shares = true },
+  { after = "sws1-a-back" },
+]
+silent = [["sws1-b-started", "sws1-b-saved"]]
+extra = [
+  'MISSIONMARK label=sws1-a-loaded ut=[\s\S]*?\[Race\] Gate: cleared at main menu[\s\S]*?\[Race\] Gate: not a race save reason=no-mark scene=[\s\S]*?MISSIONMARK label=sws1-b-started ut=[\s\S]*?\[Race\] Gate: race save raceId=\S+ playerId=p_1{32} slot=0 [\s\S]*?MISSIONMARK label=sws1-a-back ut=',
+]
+
+# A supply route: the leak scan reds on any key of a route in the shared folder. Its one flight begins
+# before the first exchange, and a scene draws the rivals it knows when it begins, so there is no look.
+[[lane]]
+id = "RCI-9-route-rewind"
+from = "H79-route-rewind-to-launch-career"
+status = "AUTHORED 2026-12-24, LIVE-PROVEN 2026-12-24_0241"
+exchange = [
+  { after = "InvokeRewindToLaunch", shares = true },
+]

@@ -41,9 +41,23 @@ namespace Parsek.TestCommands
             {
                 if (!lane.Engine.TryGetGhostState(slot, out GhostPlaybackState state))
                     continue;
-                reading.Ghosts.Add(ReadRivalGhost(flights[slot], state, lane.VerdictOf(slot), flight.GhostCommNet));
+                RivalGhostRow row = ReadRivalGhost(flights[slot], state, lane.VerdictOf(slot), flight.GhostCommNet);
+                ReadRivalIcon(lane.Map.PidOf(flights[slot]), ref row);
+                reading.Ghosts.Add(row);
             }
             return reading;
+        }
+
+        /// <summary>By the pose the icon placement asks for, whatever the distance.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void ReadRivalIcon(uint mapVesselPid, ref RivalGhostRow row)
+        {
+            if (mapVesselPid == 0u
+                || !GhostMapVessels.TryGetForeignPose(mapVesselPid, Planetarium.GetUniversalTime(), out ForeignGhostPose pose)
+                || pose.Kind != GhostIconPoseKind.Recorded && pose.Kind != GhostIconPoseKind.Tail)
+                return;
+            row.IconBodyName = pose.Body.bodyName;
+            row.IconAltitude = pose.BodyRelative.magnitude - pose.Body.Radius;
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]

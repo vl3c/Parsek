@@ -835,12 +835,17 @@ values = ["committed-interaction-claiming", "ghost-conversion-quicksave",
 # `import` (multiplayer T-24, claimed by RACE-2-import-generator-folder): a shared folder with conflict
 # copies, a half-synced share and one of a newer Parsek is taken in as far as it can be trusted.
 # `rival-ghosts` (multiplayer T-26, claimed by RACE-3-rival-ghosts-flight): a rival's shared flights fly in
-# another player's game at their dates, are no vessels, and are still there after a rewind.
+# another player's game at their dates, are no vessels, and are still there after a rewind. RACE-12 (T-33)
+# has a ship that was really flown, from its climb to its recovery.
 # `isolation` (multiplayer T-27, claimed by RACE-4-isolation-whole-save): one session played from one save
 # without rivals and with them leaves the same save. `export` (multiplayer T-25, claimed by
 # RACE-8-export-self-heal-offline): what a player shares while the shared folder is away goes out later, and
 # his own files in it are put back when somebody changed or deleted them.
+# `integration` (multiplayer T-55, claimed by RCI-1 to RCI-9): single-player lanes with rewinds, Re-Flys, loads
+# and a supply route flown again inside a race, their own pins unchanged.
+# `holder-change` (multiplayer T-32, claimed by RACE-7-holder-change-folder-update): a rival's newer share
+# arrives while the Space Center is open and takes a first this player held; the board, one message.
 [D19]  # competitive multiplayer race
 values = ["stock-sites", "create", "join", "refusal", "ingame", "setup-ui", "player-sites", "launch-rules",
           "content-check", "refused-load", "two-saves", "quickload-drop", "import",
-          "rival-ghosts", "isolation", "campaign", "export"]
+          "rival-ghosts", "isolation", "campaign", "integration", "holder-change", "export"]

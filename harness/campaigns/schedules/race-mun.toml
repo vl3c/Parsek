@@ -54,7 +54,7 @@ second = 360
 folder = "start"
 takes = ["ReachedSpace", "Kerbin/Orbit"]
 gate = "shared"
-status = "AUTHORED 2026-12-23, NEVER FLOWN"
+status = "LIVE-PROVEN 2026-12-24"
 
 [[lane]]
 id = "RCB-1-earlier-orbit"
@@ -65,11 +65,9 @@ second = 360
 folder = "RCA-1-first-orbit"
 takes = ["ReachedSpace", "Kerbin/Orbit"]
 gate = "shared"
-status = "AUTHORED 2026-12-23, NEVER FLOWN"
+status = "LIVE-PROVEN 2026-12-24"
 # CS-4 is in orbit from 180 s to 580 s after its launch.
 look = { lane = "RCA-1-first-orbit", after = 400 }
-# From site 2 the capsule may come down on land, where CS-4 splashes down.
-countSlack = 1
 
 [[lane]]
 id = "RCA-2-mun-flyby"
@@ -81,4 +79,4 @@ folder = "RCB-1-earlier-orbit"
 takes = ["Mun/Flyby"]
 # T-56 and T-57 need the rest: arming it is a change here.
 gate = "synced"
-status = "AUTHORED 2026-12-23, NEVER FLOWN"
+status = "LIVE-PROVEN 2026-12-24"
