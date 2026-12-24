@@ -535,7 +535,7 @@ namespace Parsek.Tests
             GameAction repeat = Funds("R", 1100, 0, 800f);
             Ledger.AddAction(repeat);
             Assert.True(repeat.CaptureSequence > flightHigh);
-            Assert.Equal(2, LiveOnlyIncome.TimelineOf(repeat.CaptureSequence, StockShadowTakeBack.BreakList));
+            Assert.Equal(2, TimelineBreak.TimelineOf(repeat.CaptureSequence, StockShadowTakeBack.BreakList));
 
             Assert.Equal(800.0, WalkFunds(null, Ledger.Actions.ToArray()), 3);
             var d = Of(LiveOnlyIncome.DecideAbsorb(RecalculationEngine.SortActions(Ledger.Actions.ToList()),
@@ -579,22 +579,78 @@ namespace Parsek.Tests
             Assert.Equal(800.0, WalkFunds(null, t0, t1, t2), 3);
         }
 
+        // Launches at UT 50 and 250; a rewind to the first, then to the second, whose save was
+        // made before the first rewind.
+        private static List<TimelineBreak> SecondLaunchSavedOnTimeline0() => new List<TimelineBreak>
+        {
+            new TimelineBreak { CaptureHighWater = 10, UT = 50, Kind = "PlainRewind", SavedOnPlusOne = 1 },
+            new TimelineBreak { CaptureHighWater = 20, UT = 250, Kind = "PlainRewind", SavedOnPlusOne = 1 },
+        };
+
+        // catches: a mod's reward taken back for a repeat stock paid beside it: the loaded save
+        // held the first payment, so both are one timeline's income, as in stock.
+        [Fact]
+        public void ARewindToASaveFromBeforeAnEarlierRewind_KeepsARewardThatSaveHeld()
+        {
+            var first = Funds("F", 200, 5, 1000f);
+            var again = Funds("A", 300, 30, 1000f);
+            List<TimelineBreak> breaks = SecondLaunchSavedOnTimeline0();
+            Assert.Empty(Decide(breaks, first, again));
+
+            StockShadowTakeBack.SetEligibleFromForTesting(1);
+            foreach (TimelineBreak b in breaks)
+                StockShadowTakeBack.AddBreakForTesting(b.CaptureHighWater, b.UT, b.Kind, b.SavedOnPlusOne);
+            Assert.Equal(2000.0, WalkFunds(null, first, again), 3);
+            Assert.Equal(0f, again.TakeBackFunds);
+        }
+
+        // The mirror: a reward earned between the two rewinds is not in the save the second one
+        // loaded, so stock pays its repeat again and the two count once.
+        [Fact]
+        public void ARewindToASaveFromBeforeAnEarlierRewind_CountsARewardThatSaveNeverHeldOnce()
+        {
+            var between = Funds("B", 100, 15, 1000f);
+            var again = Funds("A", 300, 30, 1200f);
+            var d = Of(Decide(SecondLaunchSavedOnTimeline0(), between, again), again);
+            Assert.Equal(200.0, d.Credited, 6);
+            Assert.Equal(1000.0, d.TakeBack, 6);
+        }
+
+        // catches: the way back stopping at the first timeline: a rewind to a save of timeline
+        // 1 shares what timeline 1 shared with timeline 0, up to its own rewind's UT.
+        [Fact]
+        public void TimelineMembership_GoesBackThroughTheTimelineOfEverySave()
+        {
+            var breaks = new List<TimelineBreak>
+            {
+                new TimelineBreak { CaptureHighWater = 10, UT = 50, SavedOnPlusOne = 1 },
+                new TimelineBreak { CaptureHighWater = 20, UT = 250, SavedOnPlusOne = 1 },
+                new TimelineBreak { CaptureHighWater = 30, UT = 150, SavedOnPlusOne = 2 },
+            };
+            Assert.True(TimelineBreak.IsOnTimeline(40, 0, 3, breaks));
+            Assert.False(TimelineBreak.IsOnTimeline(60, 0, 3, breaks));
+            Assert.True(TimelineBreak.IsOnTimeline(140, 1, 3, breaks));
+            Assert.False(TimelineBreak.IsOnTimeline(160, 1, 3, breaks));
+            // Timeline 2 is a sibling: nothing of it is in timeline 3, however early.
+            Assert.False(TimelineBreak.IsOnTimeline(10, 2, 3, breaks));
+        }
+
         // catches: a row before the break's loaded UT treated as abandoned (both timelines
         // share it), or a row captured exactly at the break's high water read as after it.
         [Fact]
         public void TimelineMembership_Boundaries()
         {
             var breaks = Breaks((10, 100));
-            Assert.Equal(0, LiveOnlyIncome.TimelineOf(10, breaks));
-            Assert.Equal(1, LiveOnlyIncome.TimelineOf(11, breaks));
-            Assert.Equal(0, LiveOnlyIncome.TimelineOf(0, breaks));
-            Assert.Equal(0, LiveOnlyIncome.TimelineOf(5, null));
-            Assert.Equal(2, LiveOnlyIncome.TimelineOf(31, Breaks((10, 100), (30, 90))));
-            Assert.True(LiveOnlyIncome.IsOnTimeline(100, 0, 1, breaks));
-            Assert.False(LiveOnlyIncome.IsOnTimeline(100.5, 0, 1, breaks));
-            Assert.True(LiveOnlyIncome.IsOnTimeline(100.5, 0, 0, breaks));
-            Assert.False(LiveOnlyIncome.IsOnTimeline(50, 1, 0, breaks));
-            Assert.False(LiveOnlyIncome.IsOnTimeline(50, 0, 2, breaks));
+            Assert.Equal(0, TimelineBreak.TimelineOf(10, breaks));
+            Assert.Equal(1, TimelineBreak.TimelineOf(11, breaks));
+            Assert.Equal(0, TimelineBreak.TimelineOf(0, breaks));
+            Assert.Equal(0, TimelineBreak.TimelineOf(5, null));
+            Assert.Equal(2, TimelineBreak.TimelineOf(31, Breaks((10, 100), (30, 90))));
+            Assert.True(TimelineBreak.IsOnTimeline(100, 0, 1, breaks));
+            Assert.False(TimelineBreak.IsOnTimeline(100.5, 0, 1, breaks));
+            Assert.True(TimelineBreak.IsOnTimeline(100.5, 0, 0, breaks));
+            Assert.False(TimelineBreak.IsOnTimeline(50, 1, 0, breaks));
+            Assert.False(TimelineBreak.IsOnTimeline(50, 0, 2, breaks));
 
             // Shared history: a row before the loaded UT credits once on both sides.
             var shared = Funds("S", 90, 5, 800f);
