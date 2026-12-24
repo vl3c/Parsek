@@ -1312,15 +1312,15 @@ namespace Parsek
                             AskForCompanions(ref landingInputs, committed, plan, launch.LoiterCuts, turnHold,
                                 descentEngage, bodyInfo, launch.RetimedForUT);
                             var riderOutcome = new Parsek.Reaim.OrbitArrivalTurn.LandingRiderOutcome();
-                            string arrivalMoon = null;
+                            string arrivalMoon = null, arrivalAmber = null;
                             MoonArrivalAim moonAim = null;
-                            double groundDaySeconds = 0.0;
+                            var placeAtMoon = default(Parsek.Reaim.LandingTurnHold.PlaceAtMoon);
                             string landingDecline = request.Settings.FollowsEarlierRules
                                 ? DeclineEarlierRun
                                 : IsHeldForOneMoon(turnHold)
                                 ? DecideMoonArrival(
-                                    landingInputs, turnHold, memberIndices, committed, bodyInfo, memberWindowByIndex,
-                                    riderOutcome, out arrivalMoon, out moonAim, out groundDaySeconds)
+                                    landingInputs, turnHold, request, turnDestSet, riderOutcome,
+                                    out arrivalMoon, out moonAim, out placeAtMoon, out arrivalAmber)
                                 : Parsek.Reaim.OrbitArrivalTurn.DecideLandingEligibility(landingInputs, riderOutcome);
                             plan.LaterPieces = SettleLaterPieces(mission.Name, pieceSet, landingDecline == null,
                                 WouldLandingTurnTakePieces(landingInputs, landingDecline, pieceSet, committed));
@@ -1329,6 +1329,8 @@ namespace Parsek
                                 launch.ArrivalHold = turnHold;
                                 launch.ArrivalHold.AmberReason = null;
                             }
+                            if (arrivalAmber != null)
+                                launch.ArrivalHold.AmberReason = arrivalAmber;
                             if (landingDecline == null)
                                 plan.LaterPieces = AddCompanions(
                                     mission.Name, plan.LaterPieces, riderOutcome.TurnedCompanions, committed,
@@ -1338,7 +1340,7 @@ namespace Parsek
                             plan.ArrivalMoon = arrivalMoon;
                             plan.MoonAim = moonAim;
                             plan.LandingHold = landingDecline == null
-                                ? LandingHoldTerms(launch.ArrivalHold, launch.CadenceSeconds, launch.ReaimSchedule?.MoonLaunch, arrivalMoon != null, moonAim, groundDaySeconds)
+                                ? LandingHoldTerms(launch.ArrivalHold, launch.CadenceSeconds, launch.ReaimSchedule?.MoonLaunch, arrivalMoon != null, moonAim, placeAtMoon)
                                 : default(Parsek.Reaim.LandingTurnHold.Terms);
                             plan.LandingTurnRiderIds = landingDecline == null && riderOutcome.TurnedRiderIds.Count > 0
                                 ? riderOutcome.TurnedRiderIds.ToArray()

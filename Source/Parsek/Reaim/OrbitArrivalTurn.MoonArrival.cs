@@ -11,7 +11,8 @@ namespace Parsek.Reaim
     /// orbit go by, so the moon stands where the turned arrival meets it. The ground of a moon that always
     /// shows its planet the same side has turned by psi with it, so a landing comes down on its spot. On a moon
     /// that turns by itself each window takes a turn its ground has made too
-    /// (<see cref="LandingTurnHold.Terms.TurnsOntoItsGround"/>).
+    /// (<see cref="LandingTurnHold.Terms.TurnsOntoItsGround"/>), and at a station round the moon one that has the
+    /// station there, with the part at the moon not turned at all: a station's orbit keeps its direction.
     /// <para>One angle carries a moon that goes round evenly, near the plane of the planet's equator. At any
     /// other the ships' last coast is aimed at the moon again in every window (<see cref="IMoonAim"/>).
     /// This file says which flights and which moons those are. Stored data and plain numbers only, pure.</para>
@@ -28,6 +29,12 @@ namespace Parsek.Reaim
         /// <summary>The flight touches the ground of a moon that neither keeps one side to its planet nor turns
         /// often enough for every launch to find its landing place (<see cref="LandingTurnHold.GroundComesRound"/>).</summary>
         internal const string ReasonMoonSpins = "moon-spins";
+        /// <summary>The flight meets a station round the moon and touches the moon's ground too: the station
+        /// keeps its direction among the stars and the ground does not.</summary>
+        internal const string ReasonStationAndGround = "station-and-ground";
+        /// <summary>The station goes round the moon too slowly for every launch to find it there
+        /// (<see cref="LandingTurnHold.GroundComesRound"/>).</summary>
+        internal const string ReasonStationTooSlow = "station-too-slow";
         /// <summary>The planet or the moon does not turn, so what a turn does to samples over its ground is
         /// not known.</summary>
         internal const string ReasonBodyStandsStill = "body-stands-still";
@@ -58,6 +65,8 @@ namespace Parsek.Reaim
             public Func<string, string> AimAt;
             /// <summary>The bodies whose air or ground the replayed recordings touch.</summary>
             public ICollection<string> Touched;
+            /// <summary>The lap of the station round the moon that has to be there as well; 0 for none.</summary>
+            public double StationLapSeconds;
         }
 
         /// <summary>
@@ -105,6 +114,11 @@ namespace Parsek.Reaim
                 return ReasonTouchesTarget;
             if (!Turns(m.RotationPeriodOf(target)) || !Turns(m.RotationPeriodOf(moon)))
                 return ReasonBodyStandsStill;
+            bool station = m.StationLapSeconds != 0.0;
+            if (station && m.Touched.Contains(moon))
+                return ReasonStationAndGround;
+            if (station && !LandingTurnHold.GroundComesRound(i.TargetRotationPeriodSeconds, m.StationLapSeconds))
+                return ReasonStationTooSlow;
             if (m.Touched.Contains(moon) && !KeepsItsSide(i.TargetRotationPeriodSeconds, m.RotationPeriodOf(moon))
                 && !LandingTurnHold.GroundComesRound(i.TargetRotationPeriodSeconds, m.RotationPeriodOf(moon)))
                 return ReasonMoonSpins;
@@ -113,7 +127,8 @@ namespace Parsek.Reaim
             if (LineLeavesDestination(tm, pieces, target, arr, i.ReferenceBodyOf))
                 return ReasonLeavesTarget;
             for (int t = 0; tm.TrackSections != null && t < tm.TrackSections.Count; t++)
-                if (tm.TrackSections[t].endUT > arr && tm.TrackSections[t].referenceFrame == ReferenceFrame.Relative)
+                if (tm.TrackSections[t].endUT > arr && tm.TrackSections[t].referenceFrame == ReferenceFrame.Relative
+                    && !(station && StandsAt(tm.TrackSections[t], moon)))
                     return ReasonRelativeSection;
             if (HasGroundEndingPredictedTailAfter(tm, arr))
                 return ReasonPredictedGroundTail;
@@ -136,10 +151,17 @@ namespace Parsek.Reaim
                     outcome.DeclinedRiderId = rider.RecordingId;
                 return why == null ? ReasonDebrisUnlinked : ReasonDebrisAtTarget + ":" + why;
             }
-            if (m.OffTheTurnOf(moon) <= MoonOffTheTurnSoiFraction)
+            if (!station && m.OffTheTurnOf(moon) <= MoonOffTheTurnSoiFraction)
                 return null;
             string notAimed = m.AimAt == null ? string.Empty : m.AimAt(moon);
             return notAimed == null ? null : ReasonMoonOffTheTurn + (notAimed.Length == 0 ? notAimed : ":" + notAimed);
+        }
+
+        // The last way to a station the turn has in place: nothing turns there, so it stands beside the station as recorded.
+        private static bool StandsAt(in TrackSection section, string body)
+        {
+            List<TrajectoryPoint> frames = section.bodyFixedFrames ?? section.frames;
+            return frames != null && frames.Count > 0 && string.Equals(frames[0].bodyName, body, StringComparison.Ordinal);
         }
 
         /// <summary>Whether a moon always shows its planet the same side, so its ground turns with its lap.</summary>

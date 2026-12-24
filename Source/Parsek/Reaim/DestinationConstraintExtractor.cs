@@ -22,11 +22,11 @@ namespace Parsek.Reaim
     // the target (a body that goes round the target, a moon of its moon too) that the recorded in-SOI arc actually
     // enters the SOI of. A VesselOrbital ORBITING THE TARGET is the destination STATION (M4c Tier 2:
     // the arrival hold substitutes its period for T_rot); one orbiting a MOON of the target fails
-    // closed; any other VesselOrbital (launch-side depot) is skipped. The target's OWN Orbital
+    // closed, unless that moon is all the arrival waits for (MoonStation); any other VesselOrbital (launch-side depot) is skipped. The target's OWN Orbital
     // constraint (its heliocentric SOI-entry) is EXCLUDED: arrival alignment does not care WHERE the
     // ghost crosses the destination SOI edge, only the destination configuration at entry / landing.
     // Fail-closed-to-faithful shapes: the still-deferred design-D8 duals (station+moon, a
-    // moon-orbiting station) - which since M-MIS-6 also own the station-bearing Jool-class shape.
+    // moon-orbiting station beside anything but its moon) - which since M-MIS-6 also own the station-bearing Jool-class shape.
     // The landing+station dual (D8 shape a) is Supported since the post-M4c SolveArrivalWindow
     // wiring: it is flagged IsJointLandingStation and the hold-aware joint arrival solve decides
     // engage-vs-amber in ArrivalHoldPlanner. The 2+-moon Jool-class shape is Supported since
@@ -107,6 +107,11 @@ namespace Parsek.Reaim
             /// non-locked one is another period the scan honestly declines when incommensurate).
             /// Never null.</summary>
             public List<PhaseConstraint> MoonRotations;
+
+            /// <summary>The station the flight meets round its one constrained moon, null without one. The hold
+            /// waits for the moon alone; the turn of the path has the station there as well
+            /// (<c>MoonStationLock</c>).</summary>
+            public PhaseConstraint? MoonStation;
         }
 
         /// <summary>
@@ -154,6 +159,7 @@ namespace Parsek.Reaim
         {
             PhaseConstraint? destRotation = null;
             PhaseConstraint? station = null;       // VesselOrbital orbiting the target itself
+            PhaseConstraint? moonStation = null;
             string moonStationReason = null;       // VesselOrbital orbiting a moon of the target
             int nonDestStations = 0;               // launch-side / other-system stations (skipped)
             var moonConfigs = new List<PhaseConstraint>();
@@ -196,6 +202,7 @@ namespace Parsek.Reaim
                     // unwaited for as well.
                     if (!string.IsNullOrEmpty(targetBody) && bodyInfo?.ReferenceBodyName(c.BodyName) == targetBody)
                     {
+                        moonStation = moonStation ?? c;
                         moonStationReason =
                             "station orbits '" + c.BodyName + "', a moon of destination '" +
                             targetBody + "': the joint arrival solve covers a station orbiting " +
@@ -233,8 +240,17 @@ namespace Parsek.Reaim
                     moonConfigs.Add(c);
             }
 
+            // The path to one moon is turned until its station is there too, unless ground or a station of the
+            // target itself has to be in place as well.
+            if (moonStation.HasValue && moonConfigs.Count == 1 && moonConfigs[0].BodyName == moonStation.Value.BodyName
+                && station == null && destRotation == null)
+                moonStationReason = null;
+            else
+                moonStation = null;
+
             return new DestinationConstraintCollection
             {
+                MoonStation = moonStation,
                 DestRotation = destRotation,
                 Station = station,
                 MoonStationReason = moonStationReason,
@@ -273,6 +289,7 @@ namespace Parsek.Reaim
             result.StationPeriodSeconds = station?.PeriodSeconds ?? double.NaN;
             result.StationAnchorPid = station?.AnchorVesselPid ?? 0;
             result.StationConstraint = station;
+            result.MoonStation = collected.MoonStation;
             // Rotations on CONSTRAINED moons only (a Rotation on a never-SOI-entered moon has no
             // encounter to align). M-MIS-6 (design D3/D7): populated for every shape (new field,
             // no 0/1-moon consumer reads it, so those shapes stay byte-identical); consumed by the
@@ -354,6 +371,7 @@ namespace Parsek.Reaim
         {
             public PhaseConstraint? DestRotation;
             public PhaseConstraint? Station;
+            public PhaseConstraint? MoonStation;
             public string MoonStationReason;
             public int NonDestStations;
             public List<PhaseConstraint> MoonConfigs;
@@ -377,6 +395,7 @@ namespace Parsek.Reaim
                         ? r.StationAnchorPid.ToString(ic) + "@" + (targetBody ?? "?") +
                           " T=" + r.StationPeriodSeconds.ToString("F0", ic) + "s"
                         : "moon-of-target")
+                    : r.MoonStation.HasValue ? r.MoonStation.Value.AnchorVesselPid.ToString(ic) + "@" + r.MoonStation.Value.BodyName
                     : "none") +
                 " nonDestStations=" + nonDestStations.ToString(ic) +
                 " emitted=" + r.Constraints.Count +

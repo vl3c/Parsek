@@ -478,6 +478,8 @@ namespace Parsek
                     StationLoopCancel.ForgetRouteBackingNext(mission);
                     StationLockMemo.Forget(StationNextLock.MemoKey(mission.Id));
                 }
+                // Read again further down, by a flight that is timed to a moon of its target.
+                StationLockMemo.Forget(MoonStationLock.MemoKey(mission.Id));
                 // Looped station dock step 6 (StationLoopCancel): the one station outside the
                 // mission no longer passes the recorded meeting point (Gone / NotAnOrbit /
                 // OtherBody / Moved), so the mission's loop is cancelled: no unit, no ghost,
@@ -1651,6 +1653,9 @@ namespace Parsek
                         if (stationSource != null)
                         {
                             sb.Append("SL:").Append(StationLockMemo.SignatureToken(m.Id, stationSource)).Append('@');
+                            // The station docked with round a moon of the target (MoonStationLock).
+                            sb.Append("SM:").Append(StationLockMemo.SignatureToken(
+                                MoonStationLock.MemoKey(m.Id), stationSource)).Append('@');
                             if (TripTiming.UsesTripStations(m))
                             {
                                 // The start station: a class change rebuilds the unit, and the

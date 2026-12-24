@@ -60,6 +60,9 @@ namespace Parsek.Tests
         }
 
         private static MoonArrivalAim Aim(OrbitSegment moon, Recording ship, bool touchesMoon, out string reason)
+            => Aim(moon, ship, touchesMoon ? MoonArrivalAim.MoonPart.TurnsWithGround : MoonArrivalAim.MoonPart.TurnsWithPath, out reason);
+
+        private static MoonArrivalAim Aim(OrbitSegment moon, Recording ship, MoonArrivalAim.MoonPart part, out string reason)
         {
             var pieces = new List<MoonTrip.Piece>
                 { new MoonTrip.Piece { Recording = ship, FromUT = 0.0, ToUT = double.PositiveInfinity } };
@@ -67,7 +70,7 @@ namespace Parsek.Tests
                 new StationLiveOrbit { Found = true, Elements = moon, BodyGravParameter = PlanetGM },
                 new TrajectoryMath.BoundaryFrame.BodyRotation
                     { BodyName = "Planet", Radius = 6e5, GravParameter = PlanetGM, RotationPeriod = 80000.0, Rotates = true },
-                MoonGM, Reach, touchesMoon, out reason);
+                MoonGM, Reach, part, out reason);
         }
 
         public static IEnumerable<object[]> Orbits() => new[]
@@ -183,6 +186,30 @@ namespace Parsek.Tests
             Assert.Equal(60.0, new TurnedBodies("Planet", "Moon").DegreesOn("Moon", 60.0));
         }
 
+        // catches: a station's orbit turned with the path, a corner at the moon's edge that doubles back, and a window
+        // solved for a flight without the station taken for one with it.
+        [Fact]
+        public void AtAStation_ThePartThereIsNotTurned_AndThePathMayTurnAgainstItSoFar()
+        {
+            OrbitSegment moon = MoonOrbit(0.0, 0.0);
+            MoonArrivalAim station = Aim(moon, Ship(moon), MoonArrivalAim.MoonPart.StaysWithStation, out string reason);
+            Assert.True(station != null, reason);
+            MoonArrivalAim path = Aim(moon, Ship(moon), MoonArrivalAim.MoonPart.TurnsWithPath, out _);
+            foreach (double psi in new[] { -170.0, -60.0, 0.0, 25.0, 140.0 })
+                Assert.Equal(0.0, new TurnedBodies("Planet", "Moon", station.MoonExtraDegrees(psi)).DegreesOn("Moon", psi), 9);
+            Assert.Equal(0.0, station.MoonExtraDegrees(double.NaN));
+
+            int[] turns = Enumerable.Range(-179, 359).ToArray();
+            Assert.All(turns, psi => Assert.True(path.Meets(psi)));
+            int right = turns.Count(psi => station.Meets(psi)), wide = turns.Count(psi => station.Reaches(psi));
+            Assert.True(station.Meets(0.0));
+            Assert.All(turns.Where(psi => station.Meets(psi)), psi => Assert.True(station.Reaches(psi)));
+            Assert.InRange(right, 120, 180);
+            Assert.InRange(wide, right + 30, 240);
+            Assert.False(station.TellsApart.SequenceEqual(path.TellsApart));
+            Assert.Contains("partThere=StaysWithStation", station.Describe(25.0));
+        }
+
         [Fact]
         public void TheAimedCoast_EndsAtTheMoonsEdge_AsTheRecordedOneDid()
         {
@@ -223,7 +250,8 @@ namespace Parsek.Tests
             Assert.Equal("the moon goes round over the planet's poles", reason);
             var none = new List<MoonTrip.Piece>();
             Assert.Null(MoonArrivalAim.TryRead(MoonTrip.ReadNear(none, "Planet", "Moon"), none, default(StationLiveOrbit),
-                default(TrajectoryMath.BoundaryFrame.BodyRotation), MoonGM, Reach, false, out reason));
+                default(TrajectoryMath.BoundaryFrame.BodyRotation), MoonGM, Reach,
+                MoonArrivalAim.MoonPart.TurnsWithPath, out reason));
             Assert.Equal("the flight's way to the moon is not known", reason);
         }
 

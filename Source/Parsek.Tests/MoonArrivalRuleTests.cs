@@ -140,6 +140,44 @@ namespace Parsek.Tests
             Assert.Null(Decide(m));
         }
 
+        // catches: a station that would be there only where the turned orbit has it, or together with ground that is not.
+        [Fact]
+        public void AStationRoundTheMoon_HasTheShipsAimed_AndNoGroundBeside()
+        {
+            var m = Inputs();
+            m.StationLapSeconds = 5000.0;
+            string asked = null;
+            m.AimAt = b => { asked = b; return null; };
+            Assert.Null(Decide(m)); // also at a level, round moon: the part there is not turned
+            Assert.Equal("Laythe", asked);
+            m.AimAt = b => "no orbit on both sides";
+            Assert.Equal(OrbitArrivalTurn.ReasonMoonOffTheTurn + ":no orbit on both sides", Decide(m));
+
+            m.AimAt = b => null;
+            TrackSection Beside(string body) => new TrackSection
+            {
+                referenceFrame = ReferenceFrame.Relative, startUT = 2400.0, endUT = 2500.0,
+                frames = new List<TrajectoryPoint> { new TrajectoryPoint { ut = 2400.0, bodyName = body } },
+            };
+            m.Unit.TransferMember.TrackSections.Add(Beside("Laythe")); // the last way to the station
+            Assert.Null(Decide(m));
+            m.StationLapSeconds = 0.0;
+            Assert.Equal(OrbitArrivalTurn.ReasonRelativeSection, Decide(m));
+            m.StationLapSeconds = 5000.0;
+            m.Unit.TransferMember.TrackSections.Add(Beside("Jool")); // beside another ship on a path that is turned
+            Assert.Equal(OrbitArrivalTurn.ReasonRelativeSection, Decide(m));
+            m.Unit.TransferMember.TrackSections.Clear();
+
+            m.StationLapSeconds = 0.8 * Month;
+            Assert.Equal(OrbitArrivalTurn.ReasonStationTooSlow, Decide(m));
+
+            m.StationLapSeconds = 5000.0;
+            m.Touched.Add("Laythe");
+            Assert.Equal(OrbitArrivalTurn.ReasonStationAndGround, Decide(m));
+            m.StationLapSeconds = 0.0;
+            Assert.Null(Decide(m));
+        }
+
         [Fact]
         public void ABodyThatStandsStill_IsNotDividedBy()
         {
