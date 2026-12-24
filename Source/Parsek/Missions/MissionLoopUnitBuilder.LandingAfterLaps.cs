@@ -43,8 +43,7 @@ namespace Parsek
             }
             if (landing.Wait != null && !(leftOut?.Count > 0) && !landing.LandsWithChangedLaps())
                 refusal = "no changed number of laps brings its place back within "
-                    + (LandingWait.MaxWaitSeconds / 3600.0).ToString("F0", CultureInfo.InvariantCulture)
-                    + " hours, flying the way it was flown";
+                    + LandingWait.TurnsLookedThrough.ToString(CultureInfo.InvariantCulture) + " turns of the body, flying the way it was flown";
             AddDroppedStages(landing, run, extraction.LaunchBodyName, tree, windows, committed, bodyInfo);
             if (!SuppressLogging && (refusal != null || landing.Wait != null))
                 ParsekLog.VerboseRateLimited("Mission", "landing-after-laps|" + mission.Id,
@@ -106,7 +105,7 @@ namespace Parsek
                     && stage.StartUT < landing.Wait.HoldUT && stage.EndUT > landing.Wait.HoldUT + 1.0;
                 bool comesDown = !double.IsNaN(stage.ContactUT);
                 bool playsOn = besideTheWait && !comesDown
-                    && GoesOnAlone(rows, landing.Wait.HoldUT, landing.Wait.MaxGapMeters, tree, committed, bodyInfo);
+                    && GoesOnAlone(rows, landing.Wait.HoldUT, landing.Wait.LongestSeconds, landing.Wait.MaxGapMeters, tree, committed, bodyInfo);
                 foreach (int i in rows)
                     if (playsOn)
                         landing.AddPlaysOn(committed[i].RecordingId);
@@ -129,8 +128,8 @@ namespace Parsek
         /// wait to its own end, and nothing meets it, leaves it or breaks off it there. Such a vessel needs no place at any time: it can go on by itself while the ship waits. Pure.
         /// </summary>
         private static bool GoesOnAlone(
-            List<int> rows, double holdUT, double maxGapMeters, RecordingTree tree, IReadOnlyList<Recording> committed,
-            IBodyInfo bodyInfo)
+            List<int> rows, double holdUT, double longestWait, double maxGapMeters, RecordingTree tree,
+            IReadOnlyList<Recording> committed, IBodyInfo bodyInfo)
         {
             var ids = new HashSet<string>(StringComparer.Ordinal);
             foreach (int i in rows)
@@ -142,7 +141,7 @@ namespace Parsek
                     && (ids.Overlaps(bp.ParentRecordingIds) || ids.Overlaps(bp.ChildRecordingIds)))
                     return false;
             }
-            return GoesRoundOneOrbit(rows, holdUT, maxGapMeters, committed, bodyInfo);
+            return GoesRoundOneOrbit(rows, holdUT, longestWait, maxGapMeters, committed, bodyInfo);
         }
 
         private static bool StandsOnTheGround(List<int> rows, double fromUT, IReadOnlyList<Recording> committed)
@@ -170,7 +169,8 @@ namespace Parsek
         }
 
         private static bool GoesRoundOneOrbit(
-            List<int> rows, double holdUT, double maxGapMeters, IReadOnlyList<Recording> committed, IBodyInfo bodyInfo)
+            List<int> rows, double holdUT, double longestWait, double maxGapMeters, IReadOnlyList<Recording> committed,
+            IBodyInfo bodyInfo)
         {
             OrbitSegment first = default;
             bool found = false;
@@ -196,7 +196,7 @@ namespace Parsek
                     if (seg.bodyName != first.bodyName || !TwoBodyOrbit.TryCreateFromSegmentStoredFrame(
                             seg, bodyInfo.GravParameter(seg.bodyName), out TwoBodyOrbit piece))
                         return false;
-                    foreach (double ut in new[] { at, at + LandingWait.MaxWaitSeconds })
+                    foreach (double ut in new[] { at, at + longestWait })
                     {
                         piece.GetStateAtUT(ut, out Vector3d there, out _);
                         orbit.GetStateAtUT(ut, out Vector3d expected, out _);
@@ -343,7 +343,7 @@ namespace Parsek
                 if (!before || !after)
                     continue;
                 bool stands = StandsOnTheGround(rows, run.RunStartUT, committed);
-                bool goesOn = stands || GoesOnAlone(rows, wait.HoldUT, wait.MaxGapMeters, tree, committed, bodyInfo);
+                bool goesOn = stands || GoesOnAlone(rows, wait.HoldUT, wait.LongestSeconds, wait.MaxGapMeters, tree, committed, bodyInfo);
                 if (!goesOn && drawnBeside)
                     return "another ship of the mission flies on beside it";
                 if (!goesOn)

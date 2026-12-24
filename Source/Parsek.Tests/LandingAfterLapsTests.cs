@@ -362,14 +362,30 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void TiltedOrbit_WaitsForThePlanetToTurnThePlaceBack_AtMostADay()
+        public void TiltedOrbit_WaitsForThePlanetToTurnThePlaceBack()
         {
             LandingWait w = LandingWait.TryBuild(Orbit(UndockUT, LastEnd, inclination: 60.0), Mu, Day, out _);
             Assert.True(w.TryRead(-3.0 * Lap, out double wait, out double gap));
-            Assert.InRange(wait, 2.0 * Lap, LandingWait.MaxWaitSeconds);
+            Assert.InRange(wait, 2.0 * Lap, 4.0 * Day);
             Assert.True(gap <= w.MaxGapMeters);
             Assert.False(LandingWait.TryBuild(Orbit(UndockUT, LastEnd), Mu, double.NaN, out string reason) != null);
             Assert.Equal("the body does not turn", reason);
+        }
+
+        // catches: a limit in days, which left no launch with more laps than flown on a slow planet. The body, its lap
+        // and day as Moho's: the place has just gone by, so it comes back after nearly a whole turn, 56 days of Kerbin.
+        [Theory]
+        [InlineData(10.0, 50.0, 56.1)]
+        [InlineData(-10.0, 0.2, 2.0)]
+        public void OnASlowPlanet_ATiltedOrbitWaitsAsLongAsItTakes(double laps, double fromDays, double toDays)
+        {
+            const double MohoDay = 1210000.0, MohoMu = 1.6860938e11, KerbinDay = 21600.0;
+            OrbitSegment last = Orbit(UndockUT, LastEnd, 300000.0, 60.0);
+            LandingWait w = LandingWait.TryBuild(last, MohoMu, MohoDay, out string reason);
+            Assert.Null(reason);
+            Assert.True(w.TryRead(laps * w.LapSeconds, out double wait, out double gap), "no pass");
+            Assert.InRange(wait / KerbinDay, fromDays, toDays);
+            Assert.True(gap <= w.MaxGapMeters);
         }
 
         // ------------------------------------------------------------------ a moon

@@ -37,8 +37,9 @@ namespace Parsek.Reaim
     internal static class LandingAim
     {
         /// <summary>The most extra delta-v an aimed arrival may cost over the window's own path, in m/s; a
-        /// window above it turns its way in instead. The value of the supply route simulator, not yet the
-        /// owner's (open).</summary>
+        /// window above it turns its way in instead. Owner ruling 2026-12-24 11:15. The
+        /// rules file also names a tenth of the trip where that is less: a trip between two planets costs over
+        /// 1,000 m/s, so here it never is.</summary>
         internal const double MaxAimExtraMetersPerSecond = 100.0;
 
         /// <summary>What a trip costs at one end: from (or into) a circular orbit just over the ground of a

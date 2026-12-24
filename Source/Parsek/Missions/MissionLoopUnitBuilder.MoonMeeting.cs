@@ -98,6 +98,9 @@ namespace Parsek
             return found == 1 && stationLock.HaveCandidate && !StationLoopCancel.IsGroundMeeting(stationLock.Candidate);
         }
 
+        // Longer than any wait in a low orbit, which is about one lap of it.
+        private const double LongestBesideSeconds = 86400.0;
+
         // What else is up when the ship waits. False with the reason when some of it cannot be drawn then: a
         // ship that comes down on the planet afterwards would come down beside its place, and one that does more
         // than go round its orbit has nowhere to be while the clock stands.
@@ -133,7 +136,7 @@ namespace Parsek
                 }
                 if (!before || !after)
                     continue;
-                if (!GoesOnAlone(rows, wait.LeaveUT, wait.MaxGapMeters, request.Tree, committed, request.Bodies))
+                if (!GoesOnAlone(rows, wait.LeaveUT, LongestBesideSeconds, wait.MaxGapMeters, request.Tree, committed, request.Bodies))
                 {
                     reason = $"'{committed[rows[0]].VesselName}' flies on beside the ship in the low orbit [{wait}]";
                     return false;

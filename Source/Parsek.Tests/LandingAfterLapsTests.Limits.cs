@@ -70,7 +70,7 @@ namespace Parsek.Tests
             var committed = new List<Recording> { Ship(90.0) };
             committed[0].OrbitSegments[1] = Orbit(UndockUT + 50.0, LastEnd, 800000.0, 90.0);
             Assert.Null(Keep(committed, Run(), Extraction()));
-            Assert.Contains(logLines, l => l.Contains("no changed number of laps brings its place back within 24 hours")
+            Assert.Contains(logLines, l => l.Contains("no changed number of laps brings its place back within 4 turns of the body")
                 && l.Contains("every launch flies its recorded laps"));
         }
 
