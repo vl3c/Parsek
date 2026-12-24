@@ -5249,9 +5249,13 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # HUL-1-hull-cameras-watch-rewatch ENTERED on 2026-12-24 (todo HULLCAM-CAMERAS-IN-WATCH: the new
     # HullcamCameras category, `total=2` literal with the split regexed; every cell skips without
     # the mod). Not an H-series id. LEFT the same day (`_1258`), pinned whole.
+    # PP-59-part-parity-b9aero-states ENTERED on 2026-12-24 (todo B9-SXT-VEN-PARTS: the new
+    # B9AeroParts category, `total=4` literal with the split regexed; 4 / 0 predicted, every cell
+    # skips without its mod). Not an H-series id. It leaves on its first green flight.
     INTERIM_PIN_IDS: set = {
         "FFL-4-opm-polta-priax",
         "FGV-1-fairing-ghost-visual",
+        "PP-59-part-parity-b9aero-states",
         "RW-28-cheat-rows-kept-on-rewind",
     }
 
@@ -22793,7 +22797,15 @@ class PartParityB9AeroLanesShapeTests(unittest.TestCase):
                 for count in counts:
                     self.assertEqual(1, sum(bool(re.search(p, "[Parsek][INFO][PartParity] " + count))
                                             for p in required), count)
-                self.assertEqual(2 * len(labels) + len(counts), len(required))
+                # PP-59 alone ends with the in-game cells of the mods' own modules.
+                batches = [s["args"]["category"] for s in spec["driver"]["steps"] if s["cmd"] == "RunTests"]
+                self.assertEqual(["B9AeroParts"] if name.startswith("PP-59") else [], batches)
+                for category in batches:
+                    batch = ("[Parsek][INFO][TestRunner] BATCH_COMPLETE v1 total=4 passed=4 failed=0 "
+                             "skipped=0 category=%s scene=FLIGHT" % category)
+                    self.assertEqual(1, sum(bool(re.search(p, batch)) for p in required))
+                    self.assertFalse(any(re.search(p, batch.replace("failed=0", "failed=1")) for p in required))
+                self.assertEqual(2 * len(labels) + len(counts) + len(batches), len(required))
                 total = sum(int(s.get("budget", 0) or 0) for s in spec["driver"]["steps"])
                 self.assertGreaterEqual(spec["runtime"]["budgetSeconds"], total)
                 self.assertEqual("none", spec["retry"]["policy"])

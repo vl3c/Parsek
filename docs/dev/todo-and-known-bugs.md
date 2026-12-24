@@ -22,15 +22,20 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
-## B9-SXT-VEN-PARTS: support B9 Aerospace, SXT Continued and Ven's Stock Revamp [FILED 2026-12-24 on the owner's go ("start work on these"); mods, ghosts, medium; lanes PP-58 to PP-61 authored, never flown]
+## B9-SXT-VEN-PARTS: support B9 Aerospace, SXT Continued and Ven's Stock Revamp [FILED 2026-12-24 on the owner's go ("start work on these"); mods, ghosts, medium; fixes built, lanes PP-58 to PP-61 authored, never flown]
 
-Install profile `modded-b9aero` (B9 Aerospace 6.6.0 with HX and Legacy, SXT Continued 0.3.31.1, Ven's Stock Revamp 1.16.1). Read from the configs and the decompiled plugins on 2026-12-24, not yet seen in game. Most parts use stock modules, B9PartSwitch and the Firespitter modules `ModPartModuleTable` already knows. What does not replay as far as the code tells:
+Install profile `modded-b9aero` (B9 Aerospace 6.6.0 with HX and Legacy, SXT Continued 0.3.31.1, Ven's Stock Revamp 1.16.1). Read from the configs and the decompiled plugins on 2026-12-24, not yet seen in game. Most parts use stock modules, B9PartSwitch and the Firespitter modules `ModPartModuleTable` already knows. Built from that reading (`docs/dev/mod-compatibility-notes.md`, "B9 Aerospace, SXT Continued and Ven's Stock Revamp"):
 
-- B9's engine and RCS plumes: SmokeScreen effects (`MODEL_MULTI_SHURIKEN_PERSIST`, 24 effect nodes), a node type `EngineFxBuilder` and the RCS effect code do not read.
-- B9AnimationModules: the F119 nozzle, the heat glow of three jets and of an HX engine, and the plugs and doors of four intakes (which move with the Mach number).
-- `FXModuleConstrainPosition` (stock, unread anywhere in Parsek): the F119's nozzle plates, a cockpit, one part of Ven's.
-- `FSVTOLrotator`: the holder of B9's VS1 and VA1 engines, which the player tilts.
-- `SXTRotatingMk2Ring`: a ring that turns as long as it is switched on; it is an `FSanimateGeneric`, which replays as a clip played once.
+- B9's engine plumes: the SmokeScreen effect node `MODEL_MULTI_SHURIKEN_PERSIST` (`GhostSmokeScreenPlume`, `GhostSmokeScreenEmitter`), read nowhere before.
+- B9AnimationModules: the F119 nozzle, the heat glow of three jets and an HX engine, the plugs and doors of four intakes (`GhostB9ClipDrive`).
+- `FXModuleConstrainPosition` (stock, unread before): the F119's nozzle plates, the S3 cockpit's visor, the wheel of Ven's rover.
+- `SXTRotatingMk2Ring`: an `FSanimateGeneric` with a looping clip, which replayed as one turn.
+- In-game cells `B9AeroParts` (4) at the end of PP-59.
+
+Open:
+
+- The first flights of PP-58 to PP-61, and what their pictures show. The stock gear `SmallGearBay` carries `FXModuleConstrainPosition` as well, so its replay changes too: compare its pictures.
+- `FSVTOLrotator`: the holder of B9's VS1 and VA1 engines, which the player tilts. Built with Firespitter's own wings, not here.
 - `SXTAlouetteI` has four solar panel modules and only the first is recorded: SECOND-DEPLOYABLE-NOT-RECORDED.
 
 Not installed, so not looked at: the landing gear of B9 Legacy, which exists only beside KSPWheel, and the unofficial B9 6.6.1 for KSP 1.12 (not on CKAN).

@@ -26,7 +26,7 @@ namespace Parsek
         internal static int ApplyEngineFxRules(EngineGhostInfo info)
         {
             if (info?.fxRules == null || info.currentPower <= 0f) return 0;
-            int models = 0, prefabs = 0, legacy = 0;
+            int models = 0, prefabs = 0, legacy = 0, smokeScreen = 0;
             for (int i = 0; i < info.fxRules.Count; i++)
             {
                 GhostEngineFxRule rule = info.fxRules[i];
@@ -43,6 +43,11 @@ namespace Parsek
                             rule.channel, info.currentPower, info.thrustFraction, rule.spoolIdle));
                         prefabs++;
                         break;
+                    case GhostEngineFxRuleKind.SmokeScreen:
+                        WriteSmokeScreen(rule, GhostEngineFxPower.ChannelPower(
+                            rule.channel, info.currentPower, info.thrustFraction, rule.spoolIdle), info.fxAir);
+                        smokeScreen++;
+                        break;
                     case GhostEngineFxRuleKind.LegacyRunning:
                         WriteLegacy(rule, GhostEngineFxPower.LegacyRunningPower(
                             info.currentPower * info.thrustFraction));
@@ -54,14 +59,18 @@ namespace Parsek
                         break;
                 }
             }
-            if (models + prefabs + legacy > 0)
+            if (models + prefabs + legacy + smokeScreen > 0)
                 ParsekLog.VerboseRateLimited("GhostVisual",
                     $"engine-fx-power-{info.partPersistentId}-{info.moduleIndex}",
                     $"Engine FX power: part='{info.partName}' pid={info.partPersistentId} midx={info.moduleIndex} " +
                     $"throttle={info.currentPower.ToString("F3", CultureInfo.InvariantCulture)} " +
                     $"thrustFraction={info.thrustFraction.ToString("F3", CultureInfo.InvariantCulture)} " +
-                    $"models={models} prefabs={prefabs} legacy={legacy}", 10.0);
-            return models + prefabs + legacy;
+                    $"models={models} prefabs={prefabs} legacy={legacy}" +
+                    (smokeScreen > 0
+                        ? $" smokeScreen={smokeScreen} density={info.fxAir.density.ToString("F4", CultureInfo.InvariantCulture)}" +
+                          $" mach={info.fxAir.mach.ToString("F2", CultureInfo.InvariantCulture)}"
+                        : ""), 10.0);
+            return models + prefabs + legacy + smokeScreen;
         }
 
         /// <summary>
@@ -125,6 +134,12 @@ namespace Parsek
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void WriteSmokeScreen(GhostEngineFxRule rule, float power, in GhostEngineAir air)
+        {
+            if (rule.smokeScreen != null) rule.smokeScreen.Apply(power, air);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
         private static void WritePrefabParticle(GhostEngineFxRule rule, float power)
         {
             ParticleSystem ps = rule.system;
@@ -159,12 +174,13 @@ namespace Parsek
             main.startSize = new ParticleSystem.MinMaxCurve(rule.minSize * power, rule.maxSize * power);
         }
 
-        /// <summary>True when a lit engine of the ghost has a source that reads the thrust share.</summary>
-        internal static bool HasLitThrustDrivenFx(GhostPlaybackState state)
+        /// <summary>True when a lit engine of the ghost has a source that reads the thrust share or
+        /// the air itself.</summary>
+        internal static bool HasLitAirDrivenFx(GhostPlaybackState state)
         {
             if (state?.engineInfos == null) return false;
             foreach (EngineGhostInfo info in state.engineInfos.Values)
-                if (info != null && info.currentPower > 0f && info.usesThrustFraction) return true;
+                if (info != null && info.currentPower > 0f && (info.usesThrustFraction || info.usesAirFx)) return true;
             return false;
         }
 
@@ -192,13 +208,20 @@ namespace Parsek
         /// </summary>
         internal static void UpdateEngineThrustFractions(GhostPlaybackState state)
         {
-            if (!HasLitThrustDrivenFx(state)) return;
+            if (!HasLitAirDrivenFx(state)) return;
             if (!RefreshEngineAir(state)) return;
             GhostEngineAir air = state.engineAir;
 
             foreach (EngineGhostInfo info in state.engineInfos.Values)
             {
-                if (info == null || info.currentPower <= 0f || !info.usesThrustFraction) continue;
+                if (info == null || info.currentPower <= 0f) continue;
+                if (info.usesAirFx && info.fxAirSerial != state.engineAirSerial)
+                {
+                    info.fxAirSerial = state.engineAirSerial;
+                    info.fxAir = air;
+                    ApplyEngineFxRules(info);
+                }
+                if (!info.usesThrustFraction) continue;
                 if (info.thrustAirSerial == state.engineAirSerial && info.thrustThrottle == info.currentPower)
                     continue;
                 info.thrustAirSerial = state.engineAirSerial;

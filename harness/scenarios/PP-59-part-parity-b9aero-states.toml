@@ -14,7 +14,8 @@ tier = "operator"
 # shows a clip that plays too fast, too slow or the wrong way.
 # WHAT GETS NO CASE, and prints no line saying so: the mods' own modules (B9 Animation Modules,
 # Firespitter's FS* modules), because PartParityStateRules plans stock families only. PP-60 and
-# PP-61 photograph the ones that move with a running engine.
+# PP-61 photograph the ones that move with a running engine, and the B9AeroParts batch after the
+# sweep checks every one of them on a ghost (4 cells; the split is regexed until the first flight).
 #
 # SIZING. About 170 parts have such a module; 2.2 to 4 s per state case and about 4.5 s per
 # motion case. A run step stops itself after its `maxSeconds` and the next one resumes; a step
@@ -65,6 +66,8 @@ steps = [
   { cmd = "PartParitySweep", args = { label = "pp59mo", op = "run", source = "B9_Aerospace,B9_Aerospace_HX,B9_Aerospace_Legacy,SXT,VenStockRevamp", motion = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
   { cmd = "PartParitySweep", args = { label = "pp59mo", op = "run", source = "B9_Aerospace,B9_Aerospace_HX,B9_Aerospace_Legacy,SXT,VenStockRevamp", motion = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
   { cmd = "PartParitySweep", args = { label = "pp59mo", op = "run", source = "B9_Aerospace,B9_Aerospace_HX,B9_Aerospace_Legacy,SXT,VenStockRevamp", motion = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  # The mods' own modules, which the sweep does not plan.
+  { cmd = "RunTests",   args = { category = "B9AeroParts" }, expect = "OK", budget = 300 },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
 
@@ -92,15 +95,16 @@ required = [
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp59mo elapsed=[0-9.]+s label=pp59mo done=(true|false) ",
   "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] state cases: states=all contexts=none install=[1-9][0-9]* \\(",
   "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] motion cases: motion=all contexts=none install=[1-9][0-9]* \\(",
+  "BATCH_COMPLETE v1 total=4 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=B9AeroParts scene=FLIGHT",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
 ]
 
 [runtime]
-# The step budgets (LoadGame 300, the warp 120, 2 resets of 120 s, 6 run steps) come to 3900 s;
+# The step budgets (LoadGame 300, the warp 120, 2 resets of 120 s, 6 run steps, the batch 300) come to 4200 s;
 # the rest is the slower boot of the modded install.
-budgetSeconds = 4080
+budgetSeconds = 4380
 
 [retry]
 policy = "none"

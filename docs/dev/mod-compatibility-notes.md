@@ -413,6 +413,24 @@ Known gaps. Bluedog's three scan platforms that turn to the planet beside their 
 
 **Status:** xUnit-proven (`PartPackModuleTests`, both recorders over stand-in modules). In-game cells `PartPacks` (8, FLIGHT, each over every loaded part that carries its modules) and lanes PP-30 to PP-35 on the installs `modded-planes`, `modded-rockets` and `modded-bluedog`, all green 2026-12-23. No whole flight with these packs is recorded yet.
 
+## B9 Aerospace, SXT Continued and Ven's Stock Revamp (with SmokeScreen and B9 Animation Modules)
+Todo B9-SXT-VEN-PARTS, read 2026-12-24 from the packs' configs and the decompiled DLLs. Most parts use stock modules, B9PartSwitch and Firespitter modules and replay as those do (the section above). Nothing of the packs is committed here. Versions and archives: `harness/provision/pins.toml`.
+
+| Module (from) | Recorded as | On the ghost |
+| --- | --- | --- |
+| `MODEL_MULTI_SHURIKEN_PERSIST` (SmokeScreen effect node, B9's engines) | nothing of its own; the engine's power | the effect's model, driven by the node's own curves of power, air density, Mach number and outside temperature (`GhostSmokeScreenPlume`), each particle grown by its age (`GhostSmokeScreenEmitter`) |
+| `ModuleB9AnimateIntake` (the plugs and doors of four intakes) | nothing | the clip follows the module's curve of the ship's Mach number; closed, it stands at the module's closed end |
+| `ModuleB9AnimateEngineMultiMode` (the F119 nozzle) | nothing | the clip follows the module's curves of the recorded power of the lit mode and of the Mach number |
+| `ModuleB9AnimateThrottle` (the heat of three jets and an HX engine) | nothing | the clip follows the engine's recorded power |
+| `FXModuleConstrainPosition` (STOCK: F119 nozzle plates, the S3 cockpit's visor, Ven's rover wheel; the stock gear `SmallGearBay` carries it too) | nothing | each mover takes its target's place, turn or both, as its two flags say |
+| `FSanimateGeneric` whose clip loops (`SXTRotatingMk2Ring`) | the switch, as a deploy event | the ring keeps turning from the event until it is switched off |
+
+A SmokeScreen plume with a temperature curve that ends in cold air goes out up high on the ghost too: B9's wet smoke of the F119 and the turbojet, and the SABRE's closed-cycle smoke, do that on the real part.
+
+Known gaps. The holder of B9's VS1 and VA1 engines, which the player tilts (`FSVTOLrotator`), stands still. An intake opened or closed in flight keeps the state of the snapshot, because the recording holds no intake switch. An engine that is throttled to nothing after it ran counts as idle, not as shut down, for these clips. The SXT ring turns at full speed at once and stops at once: the live one takes a few seconds to spin up and drifts slowly backwards when off. The shock cone of `SXTshockConeIntakeSize2` (`FSanimateThrottle`, moves with the ship's throttle and has no engine) stands still. `SXTAlouetteI` has four solar panels on one part and only the first is recorded (todo SECOND-DEPLOYABLE-NOT-RECORDED). SmokeScreen plumes on RCS thrusters are not read; no part of these packs has one. A SmokeScreen model that grows its particles by its own `sizeGrow` as well (none in B9) reaches the size limit later than the real one. The landing gear of B9 Legacy exists only beside KSPWheel, and the unofficial B9 6.6.1 is not on CKAN: neither was looked at. Nothing visible to do for `FSpropellerAtmosphericNerf`, `ModuleBounce`, `FSbuoyancy` and `RetractableLiftingSurface`.
+
+**Status:** xUnit-proven (`GhostSmokeScreenPlumeTests`, `GhostB9ClipDriveTests`, `GhostReStockConstraintTests`). In-game cells `B9AeroParts` (4, FLIGHT, each over every loaded part that carries its modules) and lanes PP-58 to PP-61 on the install `modded-b9aero`, not flown yet. The photo sweeps do not press the mods' own modules; those are checked by the in-game cells.
+
 ## Procedural Parts, Procedural Fairings and B9 Procedural Wings - shapes built from saved numbers
 Todo PROCEDURAL-PART-SUPPORT. Read 2026-12-23 from the mods' source: KSP-RO Procedural Parts 2.8.0, KSP-RO Procedural Fairings 6.8.1, B9-PWings-Modified 0.46.1 (not the older BrettRyland fork). Procedural Parts is CC-BY-SA: its code is called, never copied.
 

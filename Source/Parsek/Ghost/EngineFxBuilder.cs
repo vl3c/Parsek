@@ -12,7 +12,10 @@ namespace Parsek
     internal static class EngineFxBuilder
     {
         private static readonly string[] EngineModelNodeTypes =
-            { "MODEL_MULTI_PARTICLE_PERSIST", "MODEL_MULTI_PARTICLE", "MODEL_PARTICLE" };
+            {
+                "MODEL_MULTI_PARTICLE_PERSIST", "MODEL_MULTI_PARTICLE", "MODEL_PARTICLE",
+                GhostSmokeScreenPlume.NodeType
+            };
         private const double HotPathLogIntervalSeconds = 5.0;
 
         internal struct ModelFxConfigEntry
@@ -260,7 +263,9 @@ namespace Parsek
                                 entry.groupName,
                                 GhostEngineFxCurves.ForNode(nodeType, modelNodes[mp])));
 
-                            if (emissionCurve == null)
+                            // SmokeScreen's sub-nodes are keyed by input, which a FloatCurve reads
+                            // as an empty curve (0 at any power).
+                            if (emissionCurve == null && nodeType != GhostSmokeScreenPlume.NodeType)
                             {
                                 ConfigNode emNode = modelNodes[mp].GetNode("emission");
                                 if (emNode != null)
@@ -610,6 +615,29 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The rule of a SmokeScreen instance, whose plume <see cref="GhostSmokeScreenEmitter"/>
+        /// draws. False when the model has no <c>KSPParticleEmitter</c>.
+        /// </summary>
+        private static bool TryAddSmokeScreenRule(
+            GameObject fxInstance, EngineGhostInfo info, ModuleEngines engine,
+            string groupName, GhostEngineFxCurves curves, float partScale)
+        {
+            GhostSmokeScreenEmitter emitter = GhostSmokeScreenEmitter.Attach(
+                fxInstance, curves.smokeScreen, partScale);
+            if (emitter == null) return false;
+            GhostEngineFxRule rule = NewEffectsRule(GhostEngineFxRuleKind.SmokeScreen, engine, groupName, curves);
+            rule.emitter = emitter.emitter;
+            rule.smokeScreen = emitter;
+            info.fxRules.Add(rule);
+            LogHotPathVerbose($"smokescreen-{info.partName}-{info.moduleIndex}-{fxInstance.name}",
+                $"SmokeScreen plume: '{info.partName}' midx={info.moduleIndex} group='{groupName}' " +
+                $"fx='{fxInstance.name}' channel={rule.channel} worldSpace={emitter.emitter.useWorldSpace}" +
+                (curves.smokeScreen.undrawn.Count > 0
+                    ? " notDrawn=" + string.Join(",", curves.smokeScreen.undrawn) : ""));
+            return true;
+        }
+
+        /// <summary>
         /// The rule of a PREFAB_PARTICLE instance: stock drives the first particle system of the
         /// prefab, whose velocity over lifetime it switches on, and restarts it every physics step.
         /// False for an instance a <c>KSPParticleEmitter</c> feeds, or a node with no stock curves.
@@ -792,7 +820,8 @@ namespace Parsek
                             fxInstance.transform.SetParent(ghostFxParent, false);
                             fxInstance.transform.localPosition = mmpLocalPos;
                             fxInstance.transform.localRotation = mmpLocalRot;
-                            if (fxCurves == null)
+                            GhostSmokeScreenPlume smokeScreen = fxCurves?.smokeScreen;
+                            if (fxCurves == null || smokeScreen != null)
                             {
                                 GhostVisualBuilder.ApplyFxNestScale(fxInstance.transform, ghostFxParent, ghostModelNode,
                                     partSize.Factor, false, false);
@@ -830,7 +859,9 @@ namespace Parsek
                             if (addedSystems > 0)
                             {
                                 GhostFxEmissionProbe.AttachIfNew(fxInstance, partName, moduleIndex, modelName);
-                                if (!TryAddModelFxRule(fxInstance, info, engine, groupName, fxCurves))
+                                if (smokeScreen != null
+                                    ? !TryAddSmokeScreenRule(fxInstance, info, engine, groupName, fxCurves, partSize.Factor)
+                                    : !TryAddModelFxRule(fxInstance, info, engine, groupName, fxCurves))
                                     GhostVisualBuilder.ApplyGhostEngineFxSizeBoost(
                                         fxInstance, modelSizeBoost);
                                 GhostVisualBuilder.LogFxInstancePlacementDiagnostic(partName, moduleIndex, nodeType, transformName,
@@ -1707,6 +1738,7 @@ namespace Parsek
             {
                 GhostEngineFxRule rule = info.fxRules[r];
                 if (rule.UsesThrust) thrustRules++;
+                if (rule.kind == GhostEngineFxRuleKind.SmokeScreen) info.usesAirFx = true;
                 for (int e = 0; e < info.kspEmitters.Count; e++)
                 {
                     KspEmitterRef emitterRef = info.kspEmitters[e];

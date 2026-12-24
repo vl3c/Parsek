@@ -309,6 +309,12 @@ namespace Parsek
         // The inputs thrustFraction was last computed from.
         public int thrustAirSerial;
         public float thrustThrottle = -1f;
+        /// <summary>A plume of this engine is sized by the air itself (SmokeScreen).</summary>
+        public bool usesAirFx;
+        /// <summary>The air those plumes were last sized in; sea level until the ghost's is known
+        /// (the KSC scene never reads it, and its ghosts fly low).</summary>
+        public GhostEngineAir fxAir = GhostEngineAir.SeaLevel;
+        public int fxAirSerial;
         /// <summary>The stock <c>SmokeTrailControl</c> and <c>FXFadeByPressure</c> fades of this
         /// engine's cloned FX, captured before the component is stripped (todo
         /// GHOST-SMOKE-IN-VACUUM). Empty for an engine whose FX carry none.</summary>
@@ -619,9 +625,11 @@ namespace Parsek
         LookAtPartUp = 0,
         /// <summary>ReStock LookAtConstraint: rotation = LookRotation(target - mover, mover.up).</summary>
         LookAtSelfUp = 1,
-        /// <summary>ReStock CopyRotationConstraint: the mover takes the target's rotation.</summary>
+        /// <summary>ReStock CopyRotationConstraint and stock FXModuleConstrainPosition's matchRotation:
+        /// the mover takes the target's rotation.</summary>
         CopyRotation = 2,
-        /// <summary>ReStock CopyPositionConstraint: the mover takes the target's position.</summary>
+        /// <summary>ReStock CopyPositionConstraint and stock FXModuleConstrainPosition's matchPosition:
+        /// the mover takes the target's position.</summary>
         CopyPosition = 3,
         /// <summary>Bluedog's ModuleAdvancedLookAtConstraint: rotation = LookRotation(target - mover, target.up).</summary>
         LookAtTargetUp = 4,

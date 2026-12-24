@@ -8,7 +8,7 @@ namespace Parsek
     /// <summary>
     /// Stock's <c>FXCurve</c> (decompiled, KSP 1.12.5) without its native <c>AnimationCurve</c>, so
     /// it evaluates headless. An EFFECTS particle node writes a curve as repeated VALUES
-    /// (<c>emission = 0.05 0.0</c>), never as a sub-node: no value leaves the default 1, one value
+    /// (<c>emission = 0.05 0.0</c>), never as a sub-node: no value leaves the default (1), one value
     /// is a constant (its first token), two or more are keys. Stock builds each key with
     /// <c>new Keyframe(time, value)</c>, whose tangents are 0, so a segment is the smoothstep between
     /// its two values, and the ends are clamped.
@@ -29,15 +29,15 @@ namespace Parsek
             this.values = values;
         }
 
-        internal static GhostFxCurve Read(ConfigNode node, string valueName)
+        internal static GhostFxCurve Read(ConfigNode node, string valueName, float missing = 1f)
         {
             string[] lines = node != null ? node.GetValues(valueName) : null;
-            if (lines == null || lines.Length == 0) return new GhostFxCurve(1f);
+            if (lines == null || lines.Length == 0) return new GhostFxCurve(missing);
             if (lines.Length == 1)
             {
                 string[] single = lines[0].Split(Delimiters, StringSplitOptions.RemoveEmptyEntries);
                 return new GhostFxCurve(
-                    single.Length > 0 && TryParse(single[0], out float value) ? value : 1f);
+                    single.Length > 0 && TryParse(single[0], out float value) ? value : missing);
             }
 
             var keys = new List<KeyValuePair<float, float>>(lines.Length);
@@ -91,6 +91,11 @@ namespace Parsek
         internal readonly GhostFxCurve emission;
         internal readonly GhostFxCurve energy;
         internal readonly GhostFxCurve speed;
+        /// <summary>Set for a SmokeScreen node, which its own rule sizes; the three stock curves
+        /// are then not read.</summary>
+        internal readonly GhostSmokeScreenPlume smokeScreen;
+
+        private GhostEngineFxCurves(GhostSmokeScreenPlume plume) { smokeScreen = plume; }
 
         private GhostEngineFxCurves(ConfigNode node)
         {
@@ -99,10 +104,12 @@ namespace Parsek
             speed = GhostFxCurve.Read(node, "speed");
         }
 
-        /// <summary>Null for a node type stock does not have (SmokeScreen's
-        /// <c>MODEL_MULTI_PARTICLE_PERSIST</c>, whose curves are sub-nodes).</summary>
+        /// <summary>Null for a node type neither stock nor the current SmokeScreen has
+        /// (<c>MODEL_MULTI_PARTICLE_PERSIST</c>, an older SmokeScreen's).</summary>
         internal static GhostEngineFxCurves ForNode(string nodeType, ConfigNode node)
         {
+            if (nodeType == GhostSmokeScreenPlume.NodeType)
+                return node != null ? new GhostEngineFxCurves(new GhostSmokeScreenPlume(node)) : null;
             bool stockNode = nodeType == "MODEL_MULTI_PARTICLE" || nodeType == "MODEL_PARTICLE"
                 || nodeType == "PREFAB_PARTICLE";
             return stockNode && node != null ? new GhostEngineFxCurves(node) : null;
@@ -132,6 +139,8 @@ namespace Parsek
         LegacyRunning,
         /// <summary>As above, of the power group.</summary>
         LegacyPower,
+        /// <summary>A <c>MODEL_MULTI_SHURIKEN_PERSIST</c> node, SmokeScreen's own effect.</summary>
+        SmokeScreen,
     }
 
     /// <summary>
@@ -154,6 +163,9 @@ namespace Parsek
         internal float maxEnergy;
         internal Vector3 localVelocity;
 
+        // SmokeScreen
+        internal GhostSmokeScreenEmitter smokeScreen;
+
         // PrefabParticle and Legacy
         internal ParticleSystem system;
         internal bool hasBursts;
@@ -171,6 +183,10 @@ namespace Parsek
     /// <summary>The air an engine breathes and pushes against, read once per place and speed.</summary>
     internal struct GhostEngineAir
     {
+        /// <summary>Kerbin's air at sea level: 1.225 kg/m3, 288 K.</summary>
+        internal static GhostEngineAir SeaLevel => new GhostEngineAir
+            { pressureAtm = 1.0, density = 1.225, temperature = 288.0, soundSpeed = 340.0 };
+
         internal string bodyName;
         internal double altitude;
         internal double pressureAtm;
