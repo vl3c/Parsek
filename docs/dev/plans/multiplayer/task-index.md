@@ -418,7 +418,7 @@ went.
 | T-37 | The changed-file scenario and the keep rule after the end date (late half of T-31) | S | T-31, R3E-19, R3E-20, R6-03 | - | - | - | no | - | merged #3610 |
 | T-38 | `raceParse` verifier row with the gated leak scan (early half of T-21) | S | T-03, T-05 | - | - | - | no | - | merged #2669; shared-folder half with T-21 |
 | T-39 | Lane RACE-6, first form: two saves exchange through the seam only | M | R3E-17, R3E-18, T-03, T-04, T-38, R1-11 | - | T-28 completes the lane | - | flight | - | 0 (in review, branch `mp/lead-land-2026-12-23`; not flown) |
-| T-40 | Lane RACE-14-scoring-marks; `kind=board` and `RaceCommand status` show every mark | M | T-17, T-19, T-30, R6-12, R6-02, R6-03 | - | - | - | flight | - | 4 (in review, branch `mp/t-40-scoring-marks`; not flown) |
+| T-40 | Lane RACE-14-scoring-marks; `kind=board` and `RaceCommand status` show every mark | M | T-17, T-19, T-30, R6-12, R6-02, R6-03 | - | - | - | flight | - | 4 (merged #3626) |
 | T-41 | Lane RACE-15-content-check-launch-warning (stock-tree) | S | R1-20, R1-22, T-48 | - | - | - | flight | - | 1 (in review, branch `mp/lead-land-2026-12-23`; not flown) |
 | T-42 | The refused-load lanes RACE-16, RACE-17 | M | T-48, R2-02, R1-20 | - | - | - | flight | - | 1 (in review, branch `mp/lead-land-2026-12-23`; not flown) |
 | T-43 | Lane RACE-19-setup-screens: setup screens through the seam | M | R1-15, R1-17, R1-18, R1-26 | - | - | - | flight | - | merged #3517 |
@@ -1321,7 +1321,7 @@ RCB-3f (T-56, stage S4).
 | R6-08 | End-of-race messages | merged #3568 |
 | R6-11 | No retakes and the end date on generator-bu... | merged #3582 |
 | T-37 | The changed-file scenario and the keep rule after the end date (late half of T-31) | merged #3610 |
-| T-40 | Lane RACE-14-scoring-marks; `kind=board` and `RaceCommand status` show every mark | in review; not flown |
+| T-40 | Lane RACE-14-scoring-marks; `kind=board` and `RaceCommand status` show every mark | merged #3626 |
 
 ### F.13 MS-9 Sync tuning (S8, last) (4 tasks, 0 merged; left: waves 2 to 4)
 

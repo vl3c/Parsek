@@ -30,8 +30,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile modded-planets | 1 |
 | autopilot (mission) lanes | 198 |
 | seam-only lanes | 824 |
-| LIVE-PROVEN date in status row | 904 |
-| no LIVE-PROVEN date | 118 |
+| LIVE-PROVEN date in status row | 905 |
+| no LIVE-PROVEN date | 117 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -155,7 +155,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | QTM | 1 | - | 1 | - | - | - | 1 |
 | QWS | 1 | - | 1 | - | - | - | 1 |
 | R | 3 | - | 2 | 1 | - | 1 | 3 |
-| RACE | 20 | - | - | 20 | - | - | 19 |
+| RACE | 20 | - | - | 20 | - | - | 20 |
 | RB | 4 | - | 2 | 2 | - | 4 | 3 |
 | RBD | 1 | - | - | 1 | - | - | 1 |
 | RC | 3 | - | 2 | 1 | - | - | 3 |
@@ -495,7 +495,7 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 
 | body | lanes | autopilot | live-proven | families |
 |---|---|---|---|---|
-| Kerbin | 713 | 164 | 642 | PP 38, V 32, B 31, QL 30, FW 29, RF 29, RW 29, EVA 23 +144 |
+| Kerbin | 713 | 164 | 643 | PP 38, V 32, B 31, QL 30, FW 29, RF 29, RW 29, EVA 23 +144 |
 | Mun | 115 | 17 | 105 | RW 24, V 9, FW 8, RCI 8, B 6, MRW 6, RSQ 6, CS 5, SOI 5 +28 |
 | Minmus | 22 | 8 | 18 | V 9, B 8, MRW 2, AP 1, GA 1, TP 1 |
 | Moho | 3 | 1 | 2 | V 2, B 1 |
@@ -2370,7 +2370,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | RACE-1-setup-create-join | operator | fresh-career | seam | Kerbin | reload, scene-change, new-game | - | LIVE-PROVEN 2026-12-23 |
 | RACE-10-flight-batch | operator | fresh-career | seam | Kerbin | scene-change, new-game | SpaceRaceFlight, RaceFacts +3 | LIVE-PROVEN 2026-12-23 |
 | RACE-12-flown-rival-campaign | operator | fresh-career | seam | Kerbin | save, warp, scene-change, new-game | - | LIVE-PROVEN 2026-12-24 |
-| RACE-14-scoring-marks | operator | fresh-career | seam | Kerbin | new-game | - | AUTHORED 2026-12-24, NEVER FLOWN |
+| RACE-14-scoring-marks | operator | fresh-career | seam | Kerbin | new-game | - | LIVE-PROVEN 2026-12-24 |
 | RACE-15-content-check-launch-warning | operator | fresh-sandbox | seam | Kerbin | scene-change | - | LIVE-PROVEN 2026-12-24 |
 | RACE-16-refused-load-modded-kerbin | operator | fresh-career | seam | Kerbin | - | - | LIVE-PROVEN 2026-12-24 |
 | RACE-17-unscored-off-at-load | operator | fresh-career | seam | - | - | - | LIVE-PROVEN 2026-12-24 |
