@@ -860,7 +860,7 @@ namespace Parsek
             for (int c = 0; extraction.Constraints != null && c < extraction.Constraints.Count && !station; c++)
                 station = extraction.Constraints[c].Kind == ConstraintKind.VesselOrbital
                     && string.Equals(extraction.Constraints[c].BodyName, plan.LaunchBody, StringComparison.Ordinal);
-            HashSet<string> coupled = SurfaceCoupledBodiesOf(members, riders, memberIndices);
+            HashSet<string> coupled = SurfaceCoupledBodiesOf(members, riders, memberIndices, committed);
             inputs = new Parsek.Reaim.OrbitDepartureTurn.EligibilityInputs
             {
                 LaunchBody = plan.LaunchBody,

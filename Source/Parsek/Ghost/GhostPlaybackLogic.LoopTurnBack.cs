@@ -103,8 +103,7 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Environments that keep a body-fixed stretch on its ground: the same four the
-        /// scheduler's rotation rule reads (MissionPeriodicity.IsRotationConstrainingEnvironment):
+        /// Environments that can keep a body-fixed stretch on its ground:
         /// surface (mobile or stationary), atmospheric, and an airless-body Approach pass. Pure.
         /// </summary>
         internal static bool IsSurfaceCoupledEnvironment(SegmentEnvironment env)
@@ -121,12 +120,14 @@ namespace Parsek
 
         /// <summary>
         /// Adds to <paramref name="into"/> every body <paramref name="traj"/> is surface-coupled
-        /// to: the body of each surface, atmospheric or Approach section (its body-fixed frames,
+        /// to: the body of each section that meets the ground (<see cref="MeetsTheGround"/>; its body-fixed frames,
         /// its frames, or its checkpoints name it), the body it ended Landed, Splashed or
         /// Destroyed on, and, for a trajectory with points but no sections (nothing classifies
-        /// them), every body its points name. Conservative: an unknown reads as coupled. Pure.
+        /// them), every body its points name. Conservative: an unknown reads as coupled.
+        /// <paramref name="among"/>: the list the recording stands in, for the pieces it was cut from. Pure.
         /// </summary>
-        internal static void CollectSurfaceCoupledBodies(IPlaybackTrajectory traj, HashSet<string> into)
+        internal static void CollectSurfaceCoupledBodies(
+            IPlaybackTrajectory traj, HashSet<string> into, IReadOnlyList<IPlaybackTrajectory> among)
         {
             traj = UnwrapForTurnBack(traj);
             if (traj == null || into == null)
@@ -135,10 +136,11 @@ namespace Parsek
             List<TrackSection> sections = traj.TrackSections;
             if (sections != null && sections.Count > 0)
             {
+                ReadGroundEnds(traj, among, out int risesTo, out int fallsFrom);
                 for (int s = 0; s < sections.Count; s++)
                 {
                     TrackSection section = sections[s];
-                    if (!IsSurfaceCoupledEnvironment(section.environment))
+                    if (!MeetsTheGround(section.environment, s < risesTo || s >= fallsFrom))
                         continue;
                     AddFrameBodies(section.bodyFixedFrames, into);
                     AddFrameBodies(section.frames, into);
@@ -256,12 +258,14 @@ namespace Parsek
 
         /// <summary>
         /// Builds the surface-coupled body set of the replay set <paramref name="members"/>
-        /// (indices into <paramref name="trajectories"/>). Pure.
+        /// (indices into <paramref name="trajectories"/>), with <paramref name="timedToTheGroundOf"/>: a
+        /// body whose ground the unit's clock waits for (<see cref="UnitGroundTarget"/>). Pure.
         /// </summary>
         internal static LoopTurnBackBodies BuildLoopTurnBackBodies(
-            IReadOnlyList<int> members, IReadOnlyList<IPlaybackTrajectory> trajectories)
+            IReadOnlyList<int> members, IReadOnlyList<IPlaybackTrajectory> trajectories, string timedToTheGroundOf = null)
         {
             var coupled = new HashSet<string>(StringComparer.Ordinal);
+            AddBody(timedToTheGroundOf, coupled);
             int count = members != null ? members.Count : 0;
             var ids = new string[count];
             var sections = new object[count];
@@ -273,7 +277,7 @@ namespace Parsek
                     : null;
                 ids[k] = t?.RecordingId;
                 sections[k] = t?.TrackSections;
-                CollectSurfaceCoupledBodies(t, coupled);
+                CollectSurfaceCoupledBodies(t, coupled, trajectories);
             }
             return new LoopTurnBackBodies(coupled, ids, sections);
         }
@@ -298,7 +302,8 @@ namespace Parsek
             CollectLoopReplayedSet(index, trajectories, units, scratch, children);
             if (cache.TryGet(index, out LoopTurnBackBodies cached) && cached.Matches(scratch, trajectories))
                 return cached;
-            LoopTurnBackBodies built = BuildLoopTurnBackBodies(scratch, trajectories);
+            LoopTurnBackBodies built = BuildLoopTurnBackBodies(
+                scratch, trajectories, UnitGroundTarget(index, trajectories, units));
             built.PathTurn = UnitPathTurn(index, trajectories, units);
             int[] members = scratch.ToArray();
             // Stored before the anchors resolve, so an anchor whose own set names this one back
@@ -306,6 +311,22 @@ namespace Parsek
             cache.Store(index, built);
             FillLoopTurnBackDrawnWith(built, members, cache, trajectories, units);
             return built;
+        }
+
+        /// <summary>
+        /// The planet whose ground the clock of <paramref name="index"/>'s loop unit waits for, each window's orbits
+        /// there turned by that wait (the landing turn, which also takes a low pass that goes back to space): what was
+        /// flown low there is drawn over the ground, which has turned as far as the orbits. Null on every other unit.
+        /// Pure.
+        /// </summary>
+        private static string UnitGroundTarget(
+            int index, IReadOnlyList<IPlaybackTrajectory> trajectories, LoopUnitSet units)
+        {
+            return units != null
+                && units.TryGetUnitForMember(ResolveKnobClockIndex(index, trajectories, units), out LoopUnit unit)
+                && unit.ReaimPlan.HasValue && unit.ReaimPlan.Value.LandingTurnEligible
+                && unit.ReaimPlan.Value.ArrivalMoon == null // that clock waits for the moon, not for the planet's ground
+                ? unit.ReaimPlan.Value.TargetBody : null;
         }
 
         /// <summary>

@@ -333,7 +333,7 @@ namespace Parsek
                 if (committed[i] == null || !(members.Contains(i) || members.Contains(committed[i].LoopSyncParentIdx)))
                     continue;
                 drawn.Add(i);
-                CollectSurfaceCoupledBodies(committed[i], touched);
+                CollectSurfaceCoupledBodies(committed[i], touched, committed);
             }
             HashSet<int> untouched = null;
             foreach (int i in drawn)

@@ -92,7 +92,8 @@ namespace Parsek
         internal int CarrierIndex = -1;
         internal string CarrierRecordingId;
         /// <summary>Where the lead skew starts ramping (recorded UT): the meeting instant less the
-        /// lead stretch, never before the carrier's own window.</summary>
+        /// lead stretch, never before the carrier's own window. The meeting instant itself when
+        /// that window starts on the approach run: no skew, the hand-over takes the whole error.</summary>
         internal double RampStartUT = double.NaN;
         /// <summary>The meeting instant E: the start of the first foreign section of the approach
         /// run (live approach) or the dock (timing only). The skew is complete here.</summary>
@@ -240,6 +241,8 @@ namespace Parsek
 
         private static bool SameLead(LoopStationApproachPlan a, LoopStationApproachPlan b)
         {
+            if (SameInstant(a.RampStartUT, b.RampStartUT))
+                return true;
             double lead = Math.Min(a.MeetingUT - a.RampStartUT, b.MeetingUT - b.RampStartUT);
             return lead > 0.0 && Math.Abs(a.RampStartUT - b.RampStartUT) <= SameLeadFraction * lead;
         }
@@ -642,7 +645,12 @@ namespace Parsek
             frame.ReanchoredFrames = plan.ReanchoredFrames;
 
             double lead = e - a;
-            double l = ClampLeftoverToRate(leftoverSeconds, lead, out bool clamped);
+            double l = 0.0;
+            bool clamped = false;
+            if (lead == 0.0 && plan.Mode == StationApproachMode.LiveApproach)
+                clamped = Math.Abs(leftoverSeconds) > 0.0;
+            else
+                l = ClampLeftoverToRate(leftoverSeconds, lead, out clamped);
             if (double.IsNaN(l))
                 return frame;
             frame.AppliedLeftoverSeconds = l;
