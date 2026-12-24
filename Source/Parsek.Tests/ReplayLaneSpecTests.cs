@@ -226,6 +226,7 @@ namespace Parsek.Tests
         [InlineData("LP-14-tylo-bop-three-launches.toml")]
         [InlineData("FFL-25-kerbin-mun-minmus-and-home.toml")]
         [InlineData("FFL-26-tylo-vall-laythe-landing.toml")]
+        [InlineData("FFL-27-kerbin-tylo-laythe-landing.toml")]
         [InlineData("FFL-3-kerbin-duna-burn-round-the-sun.toml")]
         [InlineData("FFL-7-minmus-ground-duna-orbit.toml")]
         [InlineData("FFL-8-minmus-orbit-duna-landing.toml")]

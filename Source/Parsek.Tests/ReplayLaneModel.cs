@@ -140,6 +140,13 @@ namespace Parsek.Tests
                     Unit.ResolveReaimMemberKey(rec.RecordingId, rec.OrbitSegments), rec.OrbitSegments,
                     Unit.ReaimPlan.Value, Unit.ReaimSchedule.Value, cycle, out List<OrbitSegment> segs, out _))
                 return segs;
+            // A later recording of the ship at the target turns with the arrival (GhostMapPresence.ResolveEffectiveMapOrbitSegments).
+            if (Unit.IsReaim && Unit.ReaimPlan.Value.SubstitutesPieces && Unit.LaterPieceTransferSegments != null
+                && ReaimPlaybackResolver.Shared.TryResolvePieceWindowSegments(
+                    Unit.ResolveReaimMemberKey(Unit.LaterPieceTransferRecordingId, Unit.LaterPieceTransferSegments),
+                    Unit.LaterPieceTransferSegments, rec.RecordingId, Unit.ReaimPlan.Value, Unit.ReaimSchedule.Value, cycle,
+                    out List<OrbitSegment> piece, out _))
+                return piece;
             return rec.OrbitSegments;
         }
 
