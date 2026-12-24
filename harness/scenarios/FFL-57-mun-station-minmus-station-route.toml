@@ -1,5 +1,5 @@
 schema = 1
-id = "FFL-28-mun-station-minmus-station-route"
+id = "FFL-57-mun-station-minmus-station-route"
 tier = "operator"
 # =====================================================================================
 # A SUPPLY ROUTE FROM A STATION ROUND THE MUN TO ONE ROUND MINMUS DOCKS ON TWO LAUNCHES.
@@ -41,7 +41,7 @@ tier = "operator"
 # =====================================================================================
 description = "NOT FLOWN YET. A made-up flight (preset forged-mun-station-minmus-station) from a station round the Mun to one round Minmus, run as a supply route: on the first run neither edge shows a step in the map, and the ship docks at the live Minmus station on two launches running, 10 LiquidFuel each time (todo LOOP-MOON-TOUR-DRIFTS)."
 instanceProfile = "stock-minimal"
-tags = ["FFL-28", "forged-flight", "logistics", "route", "moon-to-moon", "aimed-coast", "seam-census", "station", "docking", "mun", "minmus", "map-render", "pending-flight"]
+tags = ["FFL-57", "forged-flight", "logistics", "route", "moon-to-moon", "aimed-coast", "seam-census", "station", "docking", "mun", "minmus", "map-render", "pending-flight"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/pad-runway-pair"
@@ -59,8 +59,8 @@ steps = [
   { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "true" }, expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:660", tolerance = "0.01" }, label = "r0a", expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "LiquidFuel", expect = "LiquidFuel:660", tolerance = "0.01" }, label = "r0b", expect = "OK" },
-  { cmd = "RouteCommand", args = { action = "create", tree = "1788e0c7655c01dae7f67f47e9cf70f3", name = "FFL28 Moon Run" }, expect = "OK", budget = 120 },
-  { cmd = "RouteCommand", args = { action = "activate", route = "FFL28 Moon Run" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand", args = { action = "create", tree = "1788e0c7655c01dae7f67f47e9cf70f3", name = "FFL57 Moon Run" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand", args = { action = "activate", route = "FFL57 Moon Run" }, expect = "OK", budget = 120 },
   { cmd = "MissionMark", args = { label = "ffl28-active" }, expect = "OK" },
   # The first run, launch 2395441.75, in the map: 60 s before the edge Mun to Kerbin, 2403405.50, then 170 s after it.
   { cmd = "EnterMapView", expect = "OK", budget = 60 },
@@ -121,8 +121,8 @@ count = { min = 9, max = 9 }
 
 [expectations.logContracts]
 required = [
-  "routecommand complete action=create tree=1788e0c7655c01dae7f67f47e9cf70f3 route=[^ \\r\\n]+ name='FFL28 Moon Run' status=Paused ",
-  "routecommand complete action=activate route=[^ \\r\\n]+ name='FFL28 Moon Run' match=[^ \\r\\n]+ statusBefore=Paused status=Active",
+  "routecommand complete action=create tree=1788e0c7655c01dae7f67f47e9cf70f3 route=[^ \\r\\n]+ name='FFL57 Moon Run' status=Paused ",
+  "routecommand complete action=activate route=[^ \\r\\n]+ name='FFL57 Moon Run' match=[^ \\r\\n]+ statusBefore=Paused status=Active",
   # Both stations time it, and the first launch is the computed one.
   "MissionLoopUnit: mission='[^']*' tree=1788e0c7655c01dae7f67f47e9cf70f3 turns to Mun and Minmus round Kerbin: \\[every=2546\\.36s [^\\r\\n]*tour=Mun\\(station\\) [^\\r\\n]*>Minmus\\(station\\) [^\\r\\n]*firstLaunch=2395441\\.[0-9]+ ",
   "MissionLoopUnit: mission='[^']*' tree=1788e0c7655c01dae7f67f47e9cf70f3 station approach plan: mode=LiveApproach station=2710513000 [^\\r\\n]* dock=363119\\.[0-9]+ ",
@@ -131,11 +131,11 @@ required = [
   "(?s)MISSIONMARK label=ffl28-at-minmus (?:(?!MISSIONMARK label=ffl28-docked1 ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-0 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=1 runUT=258609[4-7]\\.[0-9]+",
   "(?s)MISSIONMARK label=ffl28-at-minmus (?:(?!MISSIONMARK label=ffl28-docked1 ).)*?Delivery write: route=[^ \\r\\n]+ dest=Forged Station N pid=2710513000 resource=LiquidFuel requested=10 written=10 tankBefore=660 tankAfter=670 ",
   "(?s)MISSIONMARK label=ffl28-at-minmus (?:(?!MISSIONMARK label=ffl28-docked1 ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=0 mode=LiveApproach origin=[a-z-]+ dockUT=363119\\.[0-9]+ [^\\r\\n]* ghostToStation=[0-9]{1,2}\\.[0-9]{2}m ",
-  "(?s)MISSIONMARK label=ffl28-docked1 (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='FFL28 Moon Run' status=Active completed=1 skipped=0 [^\\r\\n]* dispatched=1 debited=1 pickedUp=0 delivered=1 ",
+  "(?s)MISSIONMARK label=ffl28-docked1 (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='FFL57 Moon Run' status=Active completed=1 skipped=0 [^\\r\\n]* dispatched=1 debited=1 pickedUp=0 delivered=1 ",
   "(?s)MISSIONMARK label=ffl28-docked1 (?:(?!MISSIONMARK label=ffl28-docked2 ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-1 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=2 runUT=35435(?:2[7-9]|30)(?:\\.[0-9]+)?",
   "(?s)MISSIONMARK label=ffl28-docked1 (?:(?!MISSIONMARK label=ffl28-docked2 ).)*?Delivery write: route=[^ \\r\\n]+ dest=Forged Station N pid=2710513000 resource=LiquidFuel requested=10 written=10 tankBefore=670 tankAfter=680 ",
   "(?s)MISSIONMARK label=ffl28-docked1 (?:(?!MISSIONMARK label=ffl28-docked2 ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=1 mode=LiveApproach origin=[a-z-]+ dockUT=363119\\.[0-9]+ [^\\r\\n]* ghostToStation=[0-9]{1,2}\\.[0-9]{2}m ",
-  "(?s)MISSIONMARK label=ffl28-docked2 (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='FFL28 Moon Run' status=Active completed=2 skipped=0 [^\\r\\n]* dispatched=2 debited=2 pickedUp=0 delivered=2 ",
+  "(?s)MISSIONMARK label=ffl28-docked2 (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='FFL57 Moon Run' status=Active completed=2 skipped=0 [^\\r\\n]* dispatched=2 debited=2 pickedUp=0 delivered=2 ",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

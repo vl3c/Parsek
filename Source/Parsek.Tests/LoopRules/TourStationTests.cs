@@ -68,6 +68,34 @@ namespace Parsek.Tests.LoopRules
             }
         }
 
+        // catches: a route that finds no launch any more because its stations have drifted along their orbits since the
+        // recording, which every small push at a dock does to them.
+        [Theory]
+        [InlineData("mun-station-minmus-station", 8.0, 8.0)]
+        [InlineData("mun-station-minmus-station", 30.0, 0.0)]
+        [InlineData("mun-station-minmus-station", 0.0, -100.0)]
+        [InlineData("minmus-station-mun-base", 170.0, 0.0)]
+        [InlineData("laythe-base-vall-station", 45.0, 0.0)]
+        [InlineData("mun-minmus-stations-and-home", -60.0, 130.0)]
+        public void StationsThatDriftedAlongTheirOrbits_AreStillMet(string name, double first, double second)
+        {
+            ForgedFlight forged = ForgedFlights.Make(world, name);
+            forged.AddStationsTo(world);
+            uint[] pids = world.StationPids.Where(p => !world.StationOnSurface(p)).ToArray();
+            world.DriftStation(pids[0], first);
+            if (pids.Length > 1) world.DriftStation(pids[1], second);
+            forged.PutInStore();
+            LoopFlight f = LoopFlight.FromStore(world, forged.Name).AsRoute();
+            Assert.True(f.Refusal == null, f.Refusal);
+            Assert.Contains(lines, l => l.Contains("method=turned-to-moon") || l.Contains("method=moon-station"));
+            AuditResult audit = RuleAudit.Run(f, 4, f.NowUT);
+            Assert.Equal(4, audit.Launches.Count);
+            List<LaunchTable.Launch> next = LaunchTable.First(f.Unit, 4);
+            Assert.InRange(next[3].UT - next[0].UT, 0.0, 3.0 * 420.0 * 21600.0);
+            List<RuleBreak> broken = Situations.Judge(f, audit).Where(b => b.Rule != LoopRule.Wait).ToList();
+            Assert.True(broken.Count == 0, string.Join("; ", broken) + "\n" + audit.Table());
+        }
+
         // A loop goes on without its station, so the moons alone say when it leaves.
         [Theory]
         [InlineData("mun-station-minmus-station")]
@@ -115,7 +143,7 @@ namespace Parsek.Tests.LoopRules
         // ------------------------------------------------------------------ the station's clock
 
         private static MoonTour.StationStop StopAt(
-            double inclination, double meetingUT, double eccentricity = 0.0, double leadSeconds = 0.0, int station = 0)
+            double inclination, double meetingUT, double eccentricity = 0.0, double leadSeconds = 0.0, int station = 0, double driftRadians = 0.0)
         {
             var orbit = new OrbitSegment
             {
@@ -125,11 +153,12 @@ namespace Parsek.Tests.LoopRules
             const double Mu = 6.5138398e10;
             Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(orbit, Mu, out BallisticExtrapolator.TwoBodyOrbit o));
             o.GetStateAtUT(meetingUT, out Vector3d at, out Vector3d _);
+            orbit.meanAnomalyAtEpoch += driftRadians;
             return MissionLoopUnitBuilder.TourStop(
                 station, new StationMeetingPoint { BodyName = "Mun", UT = meetingUT, Inertial = at },
                 new StationLiveOrbit { Found = true, Elements = orbit, BodyGravParameter = Mu },
                 new TrajectoryMath.BoundaryFrame.BodyRotation { BodyName = "Mun", Rotates = true, RotationPeriod = 138984.376 },
-                leadSeconds, 1.0);
+                leadSeconds, 1.0, driftRadians / (2.0 * Math.PI) * o.Period);
         }
 
         private const double MunTurn = 2.0 * Math.PI / 138984.376;
@@ -169,6 +198,19 @@ namespace Parsek.Tests.LoopRules
             }
             output.WriteLine(met + " of " + Steps);
             Assert.True(always ? met == Steps : met > 5 && met < Steps / 2, met + " of " + Steps);
+        }
+
+        // catches: a station judged to fly another way than recorded because it is elsewhere on the same orbit.
+        [Theory]
+        [InlineData(0.2)]
+        [InlineData(-1.5)]
+        [InlineData(3.1)]
+        public void AStationFurtherAlongItsOrbit_IsMetAsOften(double drift)
+        {
+            MoonTour.StationClock clock = MoonTour.StationClock.TryRead(StopAt(0.0, 5000.0, driftRadians: drift), MunTurn, out string why);
+            Assert.True(clock != null, why);
+            for (int i = 1; i <= 400; i++)
+                Assert.True(clock.IsMet(i * 7919.0), "launch " + i);
         }
 
         // One turn at a moon fits one station, and no station where the ground has to keep its places.

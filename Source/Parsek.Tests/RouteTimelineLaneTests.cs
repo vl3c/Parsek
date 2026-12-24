@@ -313,8 +313,8 @@ namespace Parsek.Tests
         [InlineData("FFL-1-forged-synchronous-station-route.toml", true)]
         [InlineData("FFL-2-forged-low-mun-stations-route.toml", false)]
         [InlineData("FFL-2-forged-low-mun-stations-route.toml", true)]
-        [InlineData("FFL-28-mun-station-minmus-station-route.toml", false)]
-        [InlineData("FFL-28-mun-station-minmus-station-route.toml", true)]
+        [InlineData("FFL-57-mun-station-minmus-station-route.toml", false)]
+        [InlineData("FFL-57-mun-station-minmus-station-route.toml", true)]
         public void ALaneFliesItsSteps_AndItsPatternsReadTheCodesOwnLines(string lane, bool late)
         {
             string spec = DepartureTurnLaneSyncTests.ReadSpec(lane);

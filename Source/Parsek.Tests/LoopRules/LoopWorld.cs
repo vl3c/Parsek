@@ -371,6 +371,15 @@ namespace Parsek.Tests.LoopRules
             }
         }
 
+        /// <summary>The station on the same orbit, <paramref name="degrees"/> ahead of where it was.</summary>
+        internal void DriftStation(uint pid, double degrees)
+        {
+            Station s = Get(pid);
+            OrbitSegment o = s.Orbit;
+            o.meanAnomalyAtEpoch += degrees * Math.PI / 180.0;
+            s.Orbit = o;
+        }
+
         internal void RemoveStation(uint pid)
         {
             stations.RemoveAll(x => x.Pid == pid);

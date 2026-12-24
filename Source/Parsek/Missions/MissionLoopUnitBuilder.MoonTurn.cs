@@ -148,21 +148,23 @@ namespace Parsek
             }
             stops.Add(TourStop(
                 station, reading.Meeting, geometry.ReadStationOrbit(focus.StationPid, focus.StationGuid), moon.Value,
-                leadSeconds, reading.ToleranceSeconds > 0.0 ? reading.ToleranceSeconds : 1.0));
+                leadSeconds, reading.ToleranceSeconds > 0.0 ? reading.ToleranceSeconds : 1.0, reading.Match.BiasSeconds));
             return true;
         }
 
         /// <summary>A meeting with the station <paramref name="live"/> round <paramref name="moon"/>, before which
-        /// the ship has <paramref name="leadSeconds"/> to move across to it. Pure.</summary>
+        /// the ship has <paramref name="leadSeconds"/> to move across to it. The station is
+        /// <paramref name="biasSeconds"/> ahead of the recording, its orbit being the recorded one. Pure.</summary>
         internal static MoonTour.StationStop TourStop(
             int station, StationMeetingPoint meeting, StationLiveOrbit live, TrajectoryMath.BoundaryFrame.BodyRotation moon,
-            double leadSeconds, double toleranceSeconds)
+            double leadSeconds, double toleranceSeconds, double biasSeconds)
             => new MoonTour.StationStop
             {
                 Moon = meeting.BodyName, Station = station, Meeting = meeting, Live = live, ToleranceSeconds = toleranceSeconds,
-                // The clock keeps the station on time, so only how far off and how aslant it passes is asked.
+                // The clock keeps the station on time, so only how far off and how aslant it passes is asked. The
+                // way it flew through the recorded meeting is read where it was, not where it has drifted to.
                 PassesOn = turn => StationOverhead.TryBuild(
-                    meeting, live, moon, 0.0, toleranceSeconds, leadSeconds, out _, turnRadians: turn),
+                    meeting, live, moon, biasSeconds, toleranceSeconds, leadSeconds, out _, turnRadians: turn),
             };
 
         // The launches on which the moon of `trip` is on the turned path, or can be aimed at.
