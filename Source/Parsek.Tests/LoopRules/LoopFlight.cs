@@ -1,0 +1,137 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Parsek.Logistics;
+using Parsek.Reaim;
+using Xunit;
+
+namespace Parsek.Tests.LoopRules
+{
+    /// <summary>
+    /// One flight in a <see cref="LoopWorld"/>, and the loop unit the product builds for it: as a looped mission
+    /// (<see cref="Loop"/>) or as a supply route (<see cref="AsRoute"/>). Both go through
+    /// <c>MissionLoopUnitBuilder.Build</c>, the one entry both take in the game. The flight is a committed fixture
+    /// (<see cref="Fixture"/>) or any made-up one already in the store (<see cref="FromStore"/>).
+    /// </summary>
+    internal sealed class LoopFlight
+    {
+        internal LoopWorld World;
+        internal string Name;
+        internal RecordingTree Tree;
+        internal List<RecordingTree> Trees;
+        internal List<Recording> Committed;
+        internal GhostPlaybackLogic.LoopUnitSet Units;
+        internal GhostPlaybackLogic.LoopUnit Unit;
+        internal Mission Mission;
+        internal Route Route;
+        /// <summary>Why the product made no loop or route of it; null when <see cref="Unit"/> stands.</summary>
+        internal string Refusal;
+        /// <summary>The live clock the loop is switched on at: the recording's own end.</summary>
+        internal double NowUT;
+
+        internal static void ResetProduct()
+        {
+            OptimizerRepeatPassSweepTests.Reset();
+            ReaimPlaybackResolver.Shared.ResetForTesting();
+            RouteStore.ResetForTesting();
+            StationLockMemo.ResetForTesting();
+            StationLaunchCommitment.ResetForTesting();
+            StationLoopCancel.ResetForTesting();
+            VesselNameStore.ResetForTesting();
+            VesselNameStore.EnsureLaunchIdentityLinkRuleInstalled();
+            GhostPlaybackLogic.ResetForTesting();
+            ParsekLog.ResetTestOverrides();
+            ParsekLog.SuppressLogging = true;
+        }
+
+        /// <summary>A committed fixture's tree (the one whose id starts with <paramref name="treePrefix"/>, else the
+        /// one with the longest flight) with the save's own vessels live beside it.</summary>
+        internal static LoopFlight Fixture(LoopWorld world, string fixture, string treePrefix = null)
+        {
+            string dir = Path.Combine(FixtureCorpus.HarnessSavesRoot(), fixture);
+            Assert.True(Directory.Exists(dir), "fixture missing: " + fixture);
+            OptimizerRepeatPassSweepTests.LoadFixture(dir);
+            ConfigNode names = FixtureCorpus.ScenarioNode(dir)?.GetNode(VesselNameStore.NodeName);
+            if (names != null)
+                VesselNameStore.Load(names);
+            world.AddStationsFromSave(FixtureCorpus.LoadTextNode(Path.Combine(dir, "persistent.sfs")));
+            return FromStore(world, fixture, treePrefix);
+        }
+
+        /// <summary>The flight of a tree that is in the <c>RecordingStore</c> already.</summary>
+        internal static LoopFlight FromStore(LoopWorld world, string name, string treePrefix = null)
+        {
+            List<RecordingTree> trees = RecordingStore.CommittedTrees.ToList();
+            RecordingTree tree = treePrefix != null
+                ? trees.Single(t => t.Id.StartsWith(treePrefix, StringComparison.Ordinal))
+                : trees.OrderByDescending(t => t.Recordings.Values.Max(r => r.EndUT) - t.Recordings.Values.Min(r => r.StartUT)).First();
+            List<Recording> committed = RecordingStore.CommittedRecordings.ToList();
+            CommittedListOptimizer.PopulateLoopSyncParentIndices(committed);
+            foreach (Recording r in committed)
+                CoastBridgePlayback.Bridges(r, world.BridgeBodyOf);
+            return new LoopFlight
+            {
+                World = world, Name = name, Trees = trees, Tree = tree, Committed = committed,
+                NowUT = tree.Recordings.Values.Max(r => r.EndUT),
+            };
+        }
+
+        /// <summary>Loops it as the player does today: switched on now, as often as it can, on true transfer windows
+        /// (<c>MissionStore.SetLoopEnabled</c> stamps those on every loop it switches on).</summary>
+        internal LoopFlight Loop(Action<Mission> change = null)
+        {
+            Mission = new Mission("m-" + Tree.Id, Tree.Id, Name)
+            {
+                LoopPlayback = true, LoopTimeUnit = LoopTimeUnit.Auto, LoopIntervalSeconds = 0.0,
+                LoopAnchorUT = NowUT, LoopTrueWindowsFromUT = NowUT,
+            };
+            change?.Invoke(Mission);
+            return Build();
+        }
+
+        /// <summary>Makes the supply route the route window would offer (<c>RouteCreationService.CreatePausedFromCandidate</c>),
+        /// switches it on now, and takes its backing mission. As often as it can: the interval is one transit.</summary>
+        internal LoopFlight AsRoute()
+        {
+            RouteAnalysisResult analysis = RouteAnalysisEngine.AnalyzeTree(Tree);
+            if (!analysis.IsEligible)
+            {
+                Refusal = "no route: " + analysis.Status + " " + analysis.RejectDetail;
+                return this;
+            }
+            Route = RouteBuilder.BuildRoute(analysis, Tree,
+                new RouteBuilder.RouteCreationInputs { Name = Name, DispatchIntervalSeconds = 1.0 },
+                Game.Modes.SANDBOX, () => "route-" + Name, RouteStatus.Paused, allowIntervalBelowTransit: true).Route;
+            if (Route == null)
+            {
+                Refusal = "no route built";
+                return this;
+            }
+            Route.DispatchInterval = Route.TransitDuration;
+            Route.LoopAnchorUT = NowUT;
+            Route.Status = RouteStatus.Active;
+            RouteStore.AddRoute(Route);
+            Mission = RouteBackingMission.BuildMission(Route, NowUT);
+            return Build();
+        }
+
+        private LoopFlight Build()
+        {
+            Units = MissionLoopUnitBuilder.Build(new List<Mission> { Mission }, Trees, Committed, 30.0, World.Bodies);
+            Refusal = Units == null || Units.Count != 1 ? "the builder made " + (Units?.Count ?? 0) + " loop units" : null;
+            if (Refusal == null)
+                Unit = Units.UnitsByOwner.Values.Single();
+            return this;
+        }
+
+        internal MissionTrip Trip()
+        {
+            var windows = new Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow>();
+            foreach (int i in Unit.MemberIndices)
+                windows[i] = new GhostPlaybackLogic.LoopUnit.MemberWindow(
+                    Unit.MemberStartUT(i, Committed[i].StartUT), Unit.MemberEndUT(i, Committed[i].EndUT));
+            return MissionTripReader.Read(Tree, windows, Committed);
+        }
+    }
+}
