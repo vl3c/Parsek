@@ -51,6 +51,11 @@ plaque dialog (`KSP.UI.Screens.Flight.Dialogs.FlagPlaqueDialog`) with the rival'
 the lines `Planted by <kerbal>`, `Player: <player>` and `Day 31, 2:14:05`, the date it was planted (owner 2026-12-23). The flag is an object in the world, not an overlay. No Parsek window, dialog,
 message or control.
 
+SURFACE CHANGE 2026-12-24, a save that may not be loaded (owner ruling 2026-12-24, multiplayer R1-29, todo
+MP-LOAD-RULE): one screen message producer joins (3.14, **119** producers, was 118), in a multiplayer save
+only: F9 and stock's Load windows refuse a save that is not of the current unmerged flight. No window, dialog,
+overlay or control.
+
 SURFACE CHANGE 2026-12-23, a first changed hands (owner ruling 2026-11-15, multiplayer plan R4-07, todo
 MP-RACE-MESSAGES): one screen message producer joins (3.14, **118** producers, was 117), in a running
 multiplayer game only. No window, dialog, overlay or control.
@@ -2315,9 +2320,9 @@ window's own `new TooltipEchoBox(...)`. Runtime-built hovers are pinned by cells
 builders (the Timeline row hovers, the Career-mode slot sentences, the Logistics hold and cost
 texts).
 
-### 3.14 Screen messages (118 producers)
+### 3.14 Screen messages (119 producers)
 
-The whole non-window notification budget, grouped by trigger class: 118 producing call sites of
+The whole non-window notification budget, grouped by trigger class: 119 producing call sites of
 `ParsekLog.ScreenMessage` / `ScreenMessages.PostScreenMessage` outside `InGameTests/` and
 `TestCommands/` (the sink itself and one forwarding wrapper excluded). Full per-site table with
 exact text: research note appendix 2 (its 2026-09-11 reading, 95 producers). Eight have left
@@ -2398,7 +2403,8 @@ a race save only; R1-22's `This flight will not score: <up to three part titles>
 or takes the part on, or as the player's engineer attaches it to any ship, in a running race with a parts table only; and R1-20's own warning as a message
 (`ParsekRaceContentGate.Say`), only where its dialog cannot be shown. One has joined (118, 2026-12-23,
 multiplayer R4-07): the one place a running multiplayer game speaks from (`RaceSyncDriver.Post`), one per
-message; its texts are in the table.
+message; its texts are in the table. One has joined (119, 2026-12-24, multiplayer R1-29): a save that F9
+or a Load window may not open (`Patches/RaceSaveLoadGuardPatch.cs`), one per refused load, in a race save only.
 
 | trigger class | producers | notes |
 |---|---|---|
@@ -2422,6 +2428,7 @@ message; its texts are in the table.
 | Stock cheat refusal | 1 (`Patches/HackGravityPatch.cs`) | the Alt+F12 Hack Gravity toggle or slider refused in a Parsek game; one message per refused attempt |
 | Multiplayer, who joined and with what | 0 (the same site) | `<name> joined the game`, `This game already has four players.`, `<name> already has your look. Yours changes at the next load.`; of two who joined at the same moment on one space center the later one reads `<name> joined at the same moment and has space center 3. Yours is now space center 2, from the next scene on.` (R1-27), and once he has launched each reads `<name> has the same space center as you. You both keep it.`, once. All race messages wait for the next settled scene when one ends as they come. Never in flight |
 | Refused race load | 2 (`ParsekRaceBoot.AllowsStart`, `ParsekRaceContentGate.Show`) | a race save that cannot have its space centers here, or whose game this tech tree and these parts keep out; the player stays at, or goes to, the main menu; the second says that flights will not score, when the dialog for it cannot be built |
+| Race load rule | 1 (`Patches/RaceSaveLoadGuardPatch.cs`) | multiplayer design 7.16: `Not loaded: that save is from before the flight of <ship> was merged, and other players may have seen it. To fly earlier, use Rewind.`, `Not loaded: a multiplayer game loads only a save made during a flight that is not merged yet.`, or `Not loaded: that save is not of this multiplayer game.`; the game goes on as it was |
 | Race launch rules | 1 (`Patches/RaceLaunchGuardPatch.cs`) | a launch from a site the race does not use; no stock window offers one, so it takes another mod |
 | Race progression settings | 1 (`ParsekRaceDifficultyHold`) | set back when the difficulty window closes with one changed; its controls are grey, so it takes another mod or a control that was not found |
 | Flight that will not score | 1 (`RaceWorld/UncountedPartsWarning.cs`) | multiplayer design 7.12: parts outside the game's counted sets, or with other values, on the vessel the player flies; what was aboard when a flight goes on from a save is not named |

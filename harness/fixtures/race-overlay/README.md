@@ -22,7 +22,7 @@ slot = 0                                  # the player's seat, 0 to 3
   them; run the xUnit class `RaceOverlayTests` with `PARSEK_WRITE_RACE_FIXTURES=1` to write
   them, and without it to compare.
 - `career-no-unscored` (slot 1, RACE-16): play without scoring is off.
-  `sandbox` (slot 0, RACE-15 and RACE-28): only the base game's parts count. Both name the content table
+  `sandbox` (slot 0, RACE-15 and RACE-29): only the base game's parts count. Both name the content table
   `race-content-1`: a build without that table loads neither.
 - `career-mods-no-unscored` (slot 1, RACE-17): the same with Community Tech Tree and Probes Before
   Crew ticked, so an install with these two gets past the mod check. Its `content.cfg` is made up:

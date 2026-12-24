@@ -10,7 +10,7 @@ instance with their own save and their own game clock, run a space race: everyon
 others' space centers, flights and flags as ghosts and scenery, and one common board shows who
 reached each milestone at the earliest game date.*
 
-**Status:** DESIGN v3 (2026-11-15; revised 2026-12-22), partly built on the `multiplayer` branch.
+**Status:** DESIGN v3 (2026-11-15; revised 2026-12-22 and 2026-12-24), partly built on the `multiplayer` branch.
 Written from the owner's rulings of 2026-11-11, 2026-11-14, 2026-11-15, 2026-12-21 and 2026-12-22
 (section 0), a stock-code feasibility pass on KSP 1.12.5 (section 12) and a design consultation. v2
 folded in three independent reviews of v1, a measured inventory of the 1.1 code
@@ -317,6 +317,17 @@ These are binding. Quotes are the owner's words.
 - An install with a gameplay mod the creator did not tick is kept out (decision card "What happens to a
   player with a gameplay mod you did not tick?", answer "Cannot play until removed"). This replaces "nobody
   is refused for an installed mod part" of 2026-11-15, in every game (7.2).
+- A multiplayer game loads only a flight that is not merged yet: "let's enforce allowing loading and
+  quick loading only if it's done from the current unmerged session" (7.16). It holds for F9, the
+  flight's Load window and the Space Center's Load window.
+- Why: a load of an older state takes back every flight, flag and first shared since, and the others
+  have built on them. "Just one load of a previous game state basically wipes out all the progress",
+  and loading back and forth would make everybody's board jump: "we need a consistency for multiplayer".
+- What must keep working: after a crash, a bug or a Kraken attack in a flight that is not merged, F9
+  goes back in that flight, because nobody has seen it yet.
+- No setting for it at Create: "we should be conservative" at the start. An option for the creator was
+  offered and not taken. This replaces "a player may quickload to before a shared flight" of the first
+  design (1.2, 7.5); what 7.5 says about older saves stays, for a save that comes back in another way.
 
 **UI exception.** The standing rule "no new player-facing UI surfaces" gets four owner exceptions
 from the rulings above: the Singleplayer / Multiplayer window that Start New opens, the race setup
@@ -382,7 +393,8 @@ most points wins.
 | Player opens the Space Race window | A table of milestones by player, each cell the game date that player reached it, the holder marked in their color; points, each player's progress and the time left on top |
 | A rival takes a first the player held | One on-screen message at the next sync: "Bogdan took Mun Landing: day 30 beats your day 42". If it happened while the game was closed, the message comes when the player next enters the Space Center |
 | Player rewinds and lands earlier | At the next sync the board on every machine gives the first back |
-| Player quickloads to before a shared flight | The flight leaves the race at the next sync, as it left the player's own game |
+| Player presses F9 in a flight that is not merged yet | It goes back to the quicksave, as in single player. Nobody else has seen the flight |
+| Player loads a save from before a merged flight, or one made at the Space Center | Not loaded; one message says why. To fly at an earlier date they rewind (7.16) |
 | Player starts a Mission Rewatch | The replay shows the rivals as they were known when Rewatch was pressed. Sharing waits until the player is back (7.5) |
 | Player practises in teleport test mode | Allowed, and it leaves no mark. Nothing from the practice is shared or counts; the race goes on from the save loaded afterwards (7.12) |
 | The player's PC clock was wrong one evening | Only what was shared that evening can count wrong; the next share with a right clock repairs it (6.5) |
@@ -413,14 +425,16 @@ Real day 9    Ana is at game day 55. The board shows Carol's day 40. Ana
               lists "Mun/Landing: day 31". The first is hers. Carol's lander
               ghost still touches down on day 40 in everyone's game; it is
               simply no longer the first.
-Real day 12   Carol quickloads to a save from before her Mun flight to try a
-              different approach. Her next standing no longer lists the day
-              40 flight or its milestones. On every machine her lander ghost
-              and her flag are gone and the board forgets day 40. Nobody
-              else's game changes in any other way: nothing of theirs ever
-              depended on Carol's flight.
+Real day 12   Carol wants the first back. A save from before her Mun flight does
+              not load: that flight is merged and shared (7.16). She rewinds to
+              day 25 and flies again. This lander tips over; she presses F9,
+              which goes back to the quicksave she made in this flight, lands
+              well on day 30 and goes home to the Space Center, which merges
+              it. Her next standing lists day 30: the first is hers. Her day
+              40 lander is still there in everyone's game, as Ana's rewind
+              left Ana's flights.
 Real day 21   The end date passes. The board counts each player's last
-              standing shared before it: Ana 14 points, Bogdan 9, Carol 6.
+              standing shared before it: Ana 11 points, Bogdan 9, Carol 9.
 ```
 
 Ana's ledger never saw a row of Bogdan's or Carol's. In her own game she was paid her own
@@ -460,9 +474,10 @@ board is a comparison, not an economy.
    the only place real time enters.
 6. **A first is derived, never stored.** The board is recomputed from the standings at every
    sync. Taking a first, losing one and getting one back are all the same recomputation.
-7. **Single-player rules hold unchanged inside a race.** Rewind, Re-Fly, quickload, the ledger
+7. **Single-player rules hold unchanged inside a race.** Rewind, Re-Fly, Revert, the ledger
    safety rules and the committed-value rule work on a player's own data exactly as they do in
-   single player. Nothing a rival does can lower a value a player earned, because nothing a
+   single player. There is one exception: a quickload or a load never goes back past a merged
+   flight (7.16). Nothing a rival does can lower a value a player earned, because nothing a
    rival does reaches the ledger.
 8. **One writer per file, forever.** Every file in the shared folder is written by exactly one
    player. The sync service never sees a conflict.
@@ -476,7 +491,9 @@ board is a comparison, not an economy.
     game. One thing is refused, by owner ruling (2026-12-24): an install whose gameplay mods are
     not the ones the creator ticked (7.2). Two
     things are held instead of shown, by owner ruling: stock's "allow other launch sites"
-    (7.3) and the progression difficulty settings (7.12); and a race created without "allow
+    (7.3) and the progression difficulty settings (7.12); a save from before a merged
+    flight does not load, because that would change what the others already have (7.16);
+    and a race created without "allow
     play without scoring" refuses a game whose tech tree or counted parts differ from the
     race content table (7.2). What costs points is one test, stated once in 7.8: a date
     scores only when it is verified, no listed tool or mark reached it (in a test game the
@@ -2083,7 +2100,10 @@ flight that was merged and is not superseded, retired or discarded. So:
   which lies in the past of the player's clock; it is treated like any date reached after a
   rewind: it can take a first, and under the no-retakes rule a rival flight the game had
   already seen blocks it (7.11). No rule is special to Re-Fly.
-- A load that drops flights (a quickload, a loaded older save) drops them from the next standing
+- **A player cannot load past a merged flight** (7.16), so the rule below is for the ways that are left: a
+  save put into the folder by hand or by a sync program, a backup, and KSP ending early after a merge in the
+  air, before the game was saved again.
+- A load that drops flights (an older save that came back in one of those ways) drops them from the next standing
   (principle 7; the co-op rule "shared stays shared" is gone because nothing depends on a shared
   flight). That standing is written once the player does something new in the older save, a flight
   or anything else that changes its history. An older save is one whose flights were all shared before
@@ -2603,9 +2623,10 @@ Details the reviews asked for:
   player on a new PC has the board that the others have. They are asked for all at once, after the
   newest one is in. The board and a newcomer's first share do not wait for them; a message that a
   first changed hands does, so none is told that such a standing takes back a moment later.
-- **A dropped first can be lost for good.** A player who held a first, quickloads past its
-  flight and flies it again has, by then, seen the rivals' claims. That is the rule working;
-  the message after such a load (7.5) says a first left the race.
+- **A dropped first can be lost for good.** A player who held a first, brings back an older save
+  from before its flight (no longer with F9 or Load, 7.16; a backup still can) and flies it again
+  has, by then, seen the rivals' claims. That is the rule working; the message after such a load
+  (7.5) says a first left the race.
 - **It is an honor rule with evidence, not a lock.** A player who never lets their game sync
   never "sees" anything. What the files give is evidence: every standing says what its writer
   had seen, the others hold receipts, and a group can read from the window who had seen what
@@ -2636,7 +2657,8 @@ when they differ from the race's:
   stock difficulty panel: the eleven fields of stock's difficulty block
   (`GameParameters.DifficultyParams`); three switches of `GameParameters.FlightParams` that the
   same panel shows (reverting a flight to the launch, reverting it to the editor, and quickloading:
-  `CanRestart`, `CanLeaveToEditor`, `CanQuickLoad`); the nine career values of
+  `CanRestart`, `CanLeaveToEditor`, `CanQuickLoad`; the last stays the player's own choice, and 7.16 holds
+  whatever it says); the nine career values of
   `GameParameters.CareerParams` (starting funds, science and reputation, the five gain and loss
   multipliers, and the reputation lost for a declined contract); thirteen settings of stock's
   Advanced section (`GameParameters.AdvancedParams`: negative funds, the G-force and pressure
@@ -3112,6 +3134,80 @@ never delete anything of a rival's, never touch the local player's game. A mark 
 score: the last good state keeps scoring, because the mark cannot say who is at fault. This
 is the one place where what a machine remembers decides what it scores (principle 4).
 
+### 7.16 Which saves a player can load
+
+Owner ruling of 2026-12-24 (section 0). In a running multiplayer game F9 and Load open only a save of the
+flight that is being flown, as long as that flight is not merged.
+
+**Why.** In single player a load may go back as far as the player likes: only their own game changes. Here
+every merged flight has gone to the others. Their boards count its firsts, its ghost flies in their games, its
+flag stands on their Mun, and under "no retakes" it decides what they may still take. One load of an old
+save would take all of that back at once, and loading old and new saves in turn would make every board
+jump. A flight that is not merged is another matter: nobody has seen it. So a lander that a bug, a crash or
+the Kraken destroyed can be flown again from its quicksave, and nobody notices.
+
+**The rule.** A save opens when all three hold (`RaceCore/RaceLoadRule.cs`):
+
+1. It is of this multiplayer game and this player (`raceId` and `playerId` of its race mark).
+2. It was made during a flight (its GAME node's `scene`). A save made at the Space Center never opens: there no flight
+   is open, so there is nothing that may be flown again.
+3. It has every merged flight of the running game, each as a merged one: its recording is there, in a
+   mission that is neither in the air nor waiting for its merge, and does not end sooner (a hundredth of a second is
+   let go: a written number can lose its last digit).
+
+The third is what "not merged yet" means in a file. A quicksave of the open flight holds that flight as the
+one in the air. Once the flight is merged, the running game has a merged flight that the quicksave has not, and
+the quicksave is refused. The rule asks what is merged, not what was shared: a merged flight can wait for
+the sync, and must not vanish between two looks at the folder.
+
+**What it means for the player**
+
+| The player | What happens |
+|---|---|
+| presses F9, or picks a quicksave in the flight's Load window, in the flight it was made in | loads |
+| flies on with a ship that was merged before, and presses F9 | loads: the older part is in the save as merged |
+| comes back after KSP itself crashed or was closed in a flight | usually refused: the game's last save had the flight in the air, and starting again at the Space Center merges it as of that save, as in single player. The ship is where that save has it, and is flown on from the Tracking Station. Only if KSP had not saved the game since the flight began does the quicksave load |
+| comes back after KSP crashed right after a merge in the air, and loads a save made after that merge | loads, and the merged flight is back: a save may have more than the running game, never less |
+| loads a quicksave of a flight that is merged since: by going to the Space Center or the main menu, by switching to a ship that is far away, or by a merge in the air | refused |
+| loads a save made at the Space Center, the newest one too | refused |
+| loads a save of another multiplayer game, of another player, or a single-player save | refused; the main menu opens those |
+| uses Rewind, Re-Fly, Revert, Mission Rewatch, or Resume Saved in the main menu | as always: they do not come through this rule |
+
+Two messages name the reason: "Not loaded: a multiplayer game loads only a save made during a flight that is
+not merged yet." and "Not loaded: that save is from before the flight of Mun Lander was merged, and other
+players may have seen it. To fly earlier, use Rewind." A save of another game reads "Not loaded: that save is
+not of this multiplayer game."
+
+**Why Rewind is still free.** A rewind takes back nothing: the merged flights stay in the timeline and stay
+shared, and what is flown after it is added (7.5). It is the way to an earlier date.
+
+**While Parsek is off in the save** (teleport test mode, a load fault) the second condition is not asked: the
+way out of teleport test mode is to load a save, and the player may have none that was made in a
+flight. The first and the third hold, read from what Parsek loaded and writes back untouched.
+
+**Where it sits.** On `QuickSaveLoad.onQuickloadPipelineFinished` (F9, Alt+F9 and the flight's Load window) and
+`KSCPauseMenu.onPipelineFinished` (the Space Center's Load window), as Harmony prefixes
+(`Patches/RaceSaveLoadGuardPatch.cs`). Stock hands both the parsed file, and has changed nothing by then. The race load
+gate of 7.1 is too late for this: stock has written the loaded save over `persistent.sfs` before it starts the
+game. The rule goes by the race mark, so a single-player save never meets it.
+
+**What it does not hold.** The main menu opens `persistent.sfs` only, which stock and Parsek keep up to date;
+a player who replaces that file by hand, or brings the save folder back from a backup, does get the old state.
+Then 7.5 applies: nothing is taken back while they look, the flights that are missing leave the race once they play
+on, and everybody's board follows. Stopping that would take a lock on the player's own files, and 7.15 says why
+there is none.
+
+**Chosen by the designer** (13.B): that no Space Center save loads, although one with every merged flight would
+take nothing back from the others. It is the plain reading of "the current unmerged session", and easy to loosen
+later.
+
+**After KSP itself crashes** a quicksave could give back a little more than the last autosave, or a moment before a
+mistake. It is refused all the same (13.B): the restart has merged the flight, the first exchange after it may
+share it at once, and a rule that asked "but was it shared yet?" would answer differently from one minute to the next.
+
+**Later, if the owner wants it:** a setting for the creator that allows older saves. It was offered with this ruling and
+not taken; the reasons above are the ones to answer first.
+
 ---
 
 ## 8. Edge cases
@@ -3159,11 +3255,14 @@ is the one place where what a machine remembers decides what it scores (principl
    changed (7.15).
 8. **"I rewound and my rival's ghosts are still there."** Yes: rivals do not depend on your
    timeline. Their flights replay as your clock passes them again.
-9. **"I quickloaded and lost a flight I had shared."** It leaves the race once I play on from there
-   (7.5), and one message after the load says so. If I only looked around, through as many buildings
-   as I like, and loaded the newest save again, nothing has changed for anyone. Fly it again; if it
-   is earlier, so much the better. Under the no-retakes house rule a first lost this way may be gone
-   for good, because by now the rivals' claims have been seen (7.11).
+9. **"I pressed F9 and it says the save is from before a merged flight."** The flight went to the others when
+   I left it, so it stays. I rewind to its launch, or to any earlier date, and fly again; if I arrive earlier,
+   the first is mine at the earlier date (7.16).
+9a. **I bring back an older save by hand,** from a backup for example. KSP opens it from the main menu. The
+   flights it lacks leave the race once I play on from there (7.5), and one message after the load says so.
+   If I only look around, and put the newest save back, nothing has changed for anyone. Under the no-retakes
+   house rule a first lost this way may be gone for good, because by now the rivals' claims have been
+   seen (7.11).
 10. **A Re-Fly of a flight the rivals already have.** A flight that can still be re-flown is
     shared like any other. Only a flight that earned nothing after its separation can be
     re-flown, so a Re-Fly never removes the date the ledger credits; at most it removes a later
@@ -3323,11 +3422,24 @@ is the one place where what a machine remembers decides what it scores (principl
 45. **I flew to the Mun while my rival's Mun flight was already lying in the folder.** My game had
     not taken it in yet, and it does not before my own flight is out, so under "no retakes" mine is
     no retake: the earlier game date holds the first (7.5, 7.11).
-46. **I opened yesterday's save, looked around and went back to today's.** Nothing was withdrawn, and
-    every date keeps the standing it first appeared in (7.5).
+46. **I brought yesterday's save back by hand, looked around and went back to today's.** Nothing was
+    withdrawn, and every date keeps the standing it first appeared in (7.5).
 47. **I continue a race on a PC that has only my save folder, without its local race folder.** The
     game asks for the shared folder, brings my own shared history back first, and only then shares
     anything new (7.2).
+48. **My lander explodes because of a bug, before I went home.** F9 brings back the quicksave of this
+    flight. Nobody has seen the flight, so nothing changes for them (7.16).
+49. **KSP itself crashes in the middle of a flight.** I open the game again, at the Space Center. The flight was
+    merged as of KSP's last own save (by default one every 5 minutes), so its quicksaves no longer load. My ship is
+    where that save has it: I fly it on from the Tracking Station, or rewind to its launch (7.16).
+50. **I made a quicksave, went home, and want it back.** Going home merged the flight. The save is refused, with
+    the ship's name; I rewind instead (7.16).
+51. **I switched to a ship far away in the middle of a flight, and now F9 is refused.** Switching to a ship that
+    is far away merges the flight I left, as in single player. A new quicksave works from there on (7.16).
+52. **I fly on with a ship I merged last week, and press F9.** That works: last week's flight is in the
+    quicksave as merged, and only what I flew since is taken back (7.16).
+53. **I press F9 during a Re-Fly.** A quicksave of this Re-Fly loads. So does one made before it that has every
+    merged flight, as in single player (7.16).
 
 ---
 
@@ -3344,7 +3456,8 @@ is the one place where what a machine remembers decides what it scores (principl
 | Rival cache deleted or damaged | Rebuilt from the folder at the next sync | None; the witness log restarts, so earlier changes to a rival's history can no longer be noticed by this machine |
 | A rival standing changed after it was seen, or its chain does not connect | Not applied; the last good state stays and keeps scoring; the window says files in that player's folder were changed, with the reason; that player's own game repairs it at its next sync, and once it is repaired it applies and the mark goes | None |
 | The local player's subfolder was changed by someone else | Files this game wrote are put back; a standing it did not write is superseded by a fresh one with a note (7.15); one on-screen message. The same files changed again after two put-backs: the game stops sharing and says that two computers write the player's files (8 case 3; owner, 2026-11-15); Sync now or the next load tries again | None |
-| A load rolls the save back | The rival store is unaffected; once the player does something new there, the next export is a fresh snapshot of that state (7.5); one message says how many shared flights left the game | The dropped flights leave the race, as they left the save |
+| A save from before a merged flight is picked in a Load window, or F9 would open one | Not loaded: the game goes on as it was, with one message (7.16) | None |
+| An older save comes back in another way (by hand, from a backup) | The rival store is unaffected; once the player does something new there, the next export is a fresh snapshot of that state (7.5); one message says how many shared flights left the game | The dropped flights leave the race, as they left the save |
 | The local race directory beside the save is gone | Settings asks for the shared folder again; the own mirror is rebuilt from it before anything is shared, so every date keeps the standing it first appeared in, and then the rival cache | None; the witness log restarts |
 | The save was restored from an older backup | Plays on; numbering continues from the folder; the next export is a snapshot of the restored state | Flights made after the backup leave the race |
 | Race manifest missing from the folder | When the player's own subfolder is there, their game puts `race.cfg` back from its local copy once two polls missed it; every player's game does, not only the creator's. In a folder with neither, the save keeps playing on its `RaceLink` (sites, ladder, mode) and sharing pauses with a status note: it is a wrong or a fresh folder (7.2) | None |
@@ -3537,7 +3650,10 @@ owner's one normal-game flight (the owner's list, below) proves scoring in a nor
   in its hover), and B's untouched ledger.
 - A generator-built rival folder in which B reaches the milestone earlier arrives; A syncs;
   the lane asserts the holder change and the message.
-- A quickloads past a shared flight; B syncs; the ghost and the row are gone.
+- A tries F9 and both Load windows with a save from before a merged flight: refused, and nothing
+  changes (7.16; lane RACE-28).
+- A's save from before a shared flight comes back by hand (the test seam's own load, which meets no
+  rule); B syncs; the ghost and the row are gone.
 - A rewinds to before a rival's flight: the rival's ghosts are still there (edge case 8).
 - A race save, then a single-player save in one session, through the main menu and through
   a load from inside the game: stock Kerbin restored. Two race saves with different home
@@ -3608,7 +3724,8 @@ load and after each commit, a scan for rival ids that leaked into the save), eac
 campaign save with a rival folder staged:
 
 - the rewind lanes: a milestone re-earned at an earlier date by a rewind (the board takes
-  the earlier one); a quickload past a shared flight (it leaves the race, once); a Re-Fly
+  the earlier one); an older save from before a shared flight, brought back by the test seam (it
+  leaves the race, once); a Re-Fly
   discarded and one merged (nothing is shared during it, and after the merge the replaced
   flight is gone from the standing); a warp at the Space Center across a committed future
   (no rival crosses into the local timeline or the ledger);
@@ -3745,6 +3862,7 @@ S8 is about to run (listed again at the end of 13.C).
 | Start New | Where does a player choose multiplayer? | DECIDED 2026-12-22: in a new window that Start New opens, Singleplayer or Multiplayer, before the window that picks the game type. It replaces the separate main menu entry of 2026-11-14, which is not built (7.1) |
 | Stock look | What do the multiplayer screens look like? | DECIDED 2026-12-22 ("the UI should look like stock KSP"): the new window, the setup dialog and the Space Race window. The first two are stock popup windows; the Space Race window is drawn with a copy of stock's skin (7.2, 7.13) |
 | Reopening | Where is a saved multiplayer game reopened? | DECIDED 2026-12-22 (decision card "Also under Start New, Multiplayer"): from stock's Resume Saved, and from a Continue page under Start New, Multiplayer (7.2) |
+| Loading | Which saves may a player load in a running multiplayer game? | DECIDED 2026-12-24 (in words, on a decision card): only one of the current flight, as long as it is not merged; no creator's option. A load of an older state would take back flights, flags and firsts that the others already have, and loading back and forth would make every board jump (7.16) |
 | Same-moment joins | Two friends join at the same moment and get the same space center? | DECIDED 2026-12-22 (decision card "The later one moves before first launch"): the later one, by an order every game agrees on, moves to the next free site before their first launch; after it both keep the site (7.3) |
 
 ### 13.B Chosen by the designer, for the owner to overrule
@@ -3808,6 +3926,10 @@ so none was asked; the owner can overrule any of them.
 | A race keeps the exchange format it was created with, whatever newer Parsek its players run | a race's settings never change after it is created (2026-11-15) | 6.3 |
 | Nothing is imported before the player's own finished flight is out | "no retakes" blocks only what a player had seen (Q-15) | 7.5, 7.11 |
 | Opening an older save withdraws nothing until the player plays on in it | a load that drops flights drops them from the race (7.5) | 7.5 |
+| A save made at the Space Center does not load in a running game, even one that has every merged flight | only the current unmerged flight is loaded (2026-12-24) | 7.16 |
+| After KSP itself crashed in a flight, that flight's quicksaves are refused once the restart merged it | a merged flight stays (2026-12-24); the ship is flown on from the last autosave | 7.16 |
+| A flight's save that has more merged flights than the running game loads | after a KSP crash it brings back what was lost, and takes nothing away | 7.16 |
+| While Parsek is off, a Space Center save with every merged flight loads too | the way out of teleport test mode is a load (7.12) | 7.16 |
 | A share is dated by the newest change in it, never earlier | the last standing stamped before the end counts (D2) | 6.5, 7.5 |
 | A refused file counts again once it is repaired | the same files give every player the same board (principle 4) | 7.15 |
 | A player who has shared keeps the seat, whatever join time a late file states | nobody can remove a player (2026-11-15) | 7.3 |

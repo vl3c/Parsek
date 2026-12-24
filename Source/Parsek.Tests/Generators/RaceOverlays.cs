@@ -38,7 +38,7 @@ namespace Parsek.Tests.Generators
         {
             // RACE-17: with gameplay mods, and the creator turned "allow play without scoring" off.
             { "career-mods-no-unscored/slot1", () => Files(Race("CAREER", false).WithMods(RaceFixtureFolders.StockMinimalMods), 1) },
-            // RACE-16, RACE-28: no gameplay mods, and the switch is off as well.
+            // RACE-16, RACE-29: no gameplay mods, and the switch is off as well.
             { "career-no-unscored/slot1", () => Files(Race("CAREER", false), 1) },
             // RCA-k and RCB-k, the race campaign: they say what its first folder, campaign-start, says.
             { "cs-career/slot0", () => Files(RaceFixtureFolders.CampaignStart(), 0) },

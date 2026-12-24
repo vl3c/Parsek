@@ -1,5 +1,5 @@
 schema = 1
-id = "RACE-28-gameplay-mods"
+id = "RACE-29-gameplay-mods"
 tier = "operator"
 # =====================================================================================
 # A GAME WITH GAMEPLAY MODS (multiplayer R1-28, docs/dev/plans/multiplayer/r1-mode-and-setup.md; design
@@ -32,7 +32,7 @@ tier = "operator"
 # MECHJEB HERE. While the automation is armed MechJeb2 keeps nobody out and is in a game only when a step
 # names it (RaceModProbe.ArmForSeam), because every install of the harness has it.
 #
-# HOW THE PATTERNS WERE CHECKED BEFORE A FLIGHT. Race28LaneLogTests (xUnit) plays these steps with both
+# HOW THE PATTERNS WERE CHECKED BEFORE A FLIGHT. Race29LaneLogTests (xUnit) plays these steps with both
 # saves and a shared folder on the disk through the game's own gate, setup, exchange, import and seam
 # formatters.
 #
@@ -53,7 +53,7 @@ tier = "operator"
 # =====================================================================================
 description = "A multiplayer game with gameplay mods (R1-28): a save of a game without them is refused by their names, so is making a game that leaves them out or asks for one that is not here; with them ticked the game is made, a craft with a mod's part flies without a mark for it, and a second player joins and has the flight with every part counted."
 instanceProfile = "stock-minimal"
-tags = ["race", "pending-flight", "RACE-28", "gameplay-mods", "content-check", "refusal", "sandbox", "new-game", "two-saves", "editor", "teleport", "board"]
+tags = ["race", "pending-flight", "RACE-29", "gameplay-mods", "content-check", "refusal", "sandbox", "new-game", "two-saves", "editor", "teleport", "board"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/fresh-sandbox"
@@ -73,16 +73,16 @@ kind = "seam"
 steps = [
   # ---- a game without mods, on an install that has some; then the same save without its race ----
   { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent", scene = "spacecenter", playerLoad = "true" }, expect = "ERROR", budget = 300 },
-  { cmd = "CaptureScreenshot", args = { label = "race28-refused" },                          expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "race29-refused" },                          expect = "OK" },
   { harness = "raceSave",      args = { op = "unchanged", save = "${runSave}" } },
   { harness = "raceSave",      args = { op = "single", save = "${runSave}" } },
   { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
-  { cmd = "MissionMark",       args = { label = "race28-host" },                             expect = "OK" },
+  { cmd = "MissionMark",       args = { label = "race29-host" },                             expect = "OK" },
 
   # ---- a mod too many and a mod too few ----
   { cmd = "RaceSetup",         args = { action = "create", race = "Mods", name = "Ana", folder = "${raceShared}", mode = "SANDBOX", preset = "Normal", mods = "none", as = "fresh-sandbox-a" }, expect = "REJECTED" },
   { cmd = "RaceSetup",         args = { action = "create", race = "Mods", name = "Ana", folder = "${raceShared}", mode = "SANDBOX", preset = "Normal", mods = "CommunityTechTree,ProbesBeforeCrew,NearFutureSolar", as = "fresh-sandbox-a" }, expect = "REJECTED" },
-  { cmd = "MissionMark",       args = { label = "race28-not-made" },                         expect = "OK" },
+  { cmd = "MissionMark",       args = { label = "race29-not-made" },                         expect = "OK" },
 
   # ---- the game with its three mods ----
   { cmd = "RaceSetup",         args = { action = "create", race = "Mods", name = "Ana", folder = "${raceShared}", mode = "SANDBOX", preset = "Normal", mods = "MechJeb2,CommunityTechTree,ProbesBeforeCrew", as = "fresh-sandbox-a" }, expect = "OK", budget = 300 },
@@ -90,16 +90,16 @@ steps = [
   { cmd = "SetSetting",        args = { name = "autoRecordOnLaunch", value = "false" },      expect = "OK" },
   { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },           expect = "OK" },
   { cmd = "RaceCommand",       args = { action = "sync" },                                   expect = "OK", budget = 60 },
-  { cmd = "MissionMark",       args = { label = "race28-made" },                             expect = "OK" },
+  { cmd = "MissionMark",       args = { label = "race29-made" },                             expect = "OK" },
 
   # ---- a flight with a part of one of them, into orbit ----
   { cmd = "GoToEditor",        args = { facility = "VAB", craft = "Uncounted Flea" },        expect = "OK", budget = 120 },
   { cmd = "LaunchFromEditor",                                                                expect = "OK", budget = 180 },
   { cmd = "StartRecording",                                                                  expect = "OK", budget = 180 },
-  { cmd = "MissionMark",       args = { label = "race28-on-pad" },   label = "pad",          expect = "OK" },
+  { cmd = "MissionMark",       args = { label = "race29-on-pad" },   label = "pad",          expect = "OK" },
   { cmd = "WarpToUT",          args = { ut = "${pad.ut+3}", maxRate = "1" },                 expect = "OK", budget = 120 },
   { cmd = "CheatTeleport",     args = { op = "orbit-direct", body = "Kerbin", sma = "700000" }, expect = "OK" },
-  { cmd = "MissionMark",       args = { label = "race28-in-orbit" }, label = "orbit",        expect = "OK" },
+  { cmd = "MissionMark",       args = { label = "race29-in-orbit" }, label = "orbit",        expect = "OK" },
   { cmd = "WarpToUT",          args = { ut = "${orbit.ut+10}", maxRate = "1" },              expect = "OK", budget = 120 },
   { cmd = "StopRecording",                                                                   expect = "OK" },
   { cmd = "CommitTree",                                                                      expect = "OK", budget = 120 },
@@ -107,14 +107,14 @@ steps = [
   { cmd = "ExitToSpaceCenter",                                                               expect = "OK", budget = 120 },
   { cmd = "RaceCommand",       args = { action = "sync" },                                   expect = "OK", budget = 60 },
   { cmd = "ListHandles",       args = { kind = "board" },                                    expect = "OK" },
-  { cmd = "MissionMark",       args = { label = "race28-flew" },                             expect = "OK" },
+  { cmd = "MissionMark",       args = { label = "race29-flew" },                             expect = "OK" },
 
   # ---- Bob has the same mods ----
   { cmd = "RaceSetup",         args = { action = "join", folder = "${raceShared}", name = "Bob", as = "fresh-sandbox-b" }, expect = "OK", budget = 300 },
   { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },           expect = "OK" },
   { cmd = "RaceCommand",       args = { action = "sync" },                                   expect = "OK", budget = 60 },
   { cmd = "ListHandles",       args = { kind = "board" },                                    expect = "OK" },
-  { cmd = "MissionMark",       args = { label = "race28-b-has-it" },                         expect = "OK" },
+  { cmd = "MissionMark",       args = { label = "race29-b-has-it" },                         expect = "OK" },
   { cmd = "FlushAndQuit",                                                                    expect = "OK" },
 ]
 
@@ -131,17 +131,17 @@ count = { min = 0, max = 0 }
 [expectations.logContracts]
 required = [
   # ---- not allowed: the load is refused by names before its first scene, and nothing is compared ----
-  "\\[Race\\] Mod check: result=refuse table=race-content-1[\\r\\n](?:(?!\\[Race\\] (?:Content check|Gate: race save|Session: raceId=)|\\[RaceSites\\] Sites applied: )[\\s\\S])*?\\[Race\\] Race load refused: reason=mods-not-allowed Community ?Tech ?Tree, Probes ?Before ?Crew path=MAINMENU->SPACECENTER save=fresh-sandbox[\\r\\n](?:(?!\\[Race\\] (?:Content check|Gate: race save|Session: raceId=)|\\[RaceSites\\] Sites applied: )[\\s\\S])*?MISSIONMARK label=race28-host ",
+  "\\[Race\\] Mod check: result=refuse table=race-content-1[\\r\\n](?:(?!\\[Race\\] (?:Content check|Gate: race save|Session: raceId=)|\\[RaceSites\\] Sites applied: )[\\s\\S])*?\\[Race\\] Race load refused: reason=mods-not-allowed Community ?Tech ?Tree, Probes ?Before ?Crew path=MAINMENU->SPACECENTER save=fresh-sandbox[\\r\\n](?:(?!\\[Race\\] (?:Content check|Gate: race save|Session: raceId=)|\\[RaceSites\\] Sites applied: )[\\s\\S])*?MISSIONMARK label=race29-host ",
   # ---- unticked and missing: nothing is compared and nothing is made ----
-  "MISSIONMARK label=race28-host (?:(?!Content check: | wrote=)[\\s\\S])*?racesetup rejected reason=mods-not-allowed Community ?Tech ?Tree, Probes ?Before ?Crew[\\r\\n](?:(?!Content check: | wrote=)[\\s\\S])*?racesetup rejected reason=mods-missing NearFutureSolar[\\r\\n](?:(?!Content check: | wrote=)[\\s\\S])*?MISSIONMARK label=race28-not-made ",
+  "MISSIONMARK label=race29-host (?:(?!Content check: | wrote=)[\\s\\S])*?racesetup rejected reason=mods-not-allowed Community ?Tech ?Tree, Probes ?Before ?Crew[\\r\\n](?:(?!Content check: | wrote=)[\\s\\S])*?racesetup rejected reason=mods-missing NearFutureSolar[\\r\\n](?:(?!Content check: | wrote=)[\\s\\S])*?MISSIONMARK label=race29-not-made ",
   # ---- ticked: the table before the race file, and the install that made it is its own ----
-  "MISSIONMARK label=race28-not-made [\\s\\S]*?\\[Race\\] Content check: result=pass table=(game-[0-9a-f]{16}) differences=0 [\\s\\S]*?\\[Race\\] Create: raceId=\\S+ playerId=\\S+ save=fresh-sandbox-a slot=0 [^\\n]* contentTable=\\1 unscored=\\S+ wrote=[^\\n]*,content\\.cfg,race\\.cfg [^\\n]*mods=[^\\n]*MechJeb2[\\s\\S]*?newgame complete action=create [^\\n]* contentTable=\\1 mods=3 unscored=on [\\s\\S]*?MISSIONMARK label=race28-made ",
+  "MISSIONMARK label=race29-not-made [\\s\\S]*?\\[Race\\] Content check: result=pass table=(game-[0-9a-f]{16}) differences=0 [\\s\\S]*?\\[Race\\] Create: raceId=\\S+ playerId=\\S+ save=fresh-sandbox-a slot=0 [^\\n]* contentTable=\\1 unscored=\\S+ wrote=[^\\n]*,content\\.cfg,race\\.cfg [^\\n]*mods=[^\\n]*MechJeb2[\\s\\S]*?newgame complete action=create [^\\n]* contentTable=\\1 mods=3 unscored=on [\\s\\S]*?MISSIONMARK label=race29-made ",
   # ---- counted: the first orbit is on her board, and the teleport is its only mark ----
-  "launchfromeditor complete scene=FLIGHT vessel=Uncounted Flea [\\s\\S]*?MISSIONMARK label=race28-on-pad [\\s\\S]*?Tool used in this flight: kind=CheatTeleport [\\s\\S]*?Game state: MilestoneAchieved 'Kerbin/Orbit' [\\s\\S]*?listhandles board row index=\\d+ id=Kerbin/Orbit holders=none names='' ut=none points=0\\.00 marks='(p_[0-9a-f]{32}@[0-9.]+):tool:CheatTeleport'\\s[\\s\\S]*?MISSIONMARK label=race28-flew [\\s\\S]*?listhandles board row index=\\d+ id=Kerbin/Orbit holders=none names='' ut=none points=0\\.00 marks='\\1:tool:CheatTeleport'\\s[\\s\\S]*?MISSIONMARK label=race28-b-has-it ",
-  "MISSIONMARK label=race28-on-pad [\\s\\S]*?\\[RaceSync\\] exported seq=(\\d+) flights=[1-9]\\d* trees=1 [^\\n]* milestones=[1-9]\\d* withoutFlight=0 leftOut=0 [\\s\\S]*?copied out seq=\\1 files=[1-9]\\d* of=[1-9]\\d*\\s[\\s\\S]*?MISSIONMARK label=race28-flew ",
+  "launchfromeditor complete scene=FLIGHT vessel=Uncounted Flea [\\s\\S]*?MISSIONMARK label=race29-on-pad [\\s\\S]*?Tool used in this flight: kind=CheatTeleport [\\s\\S]*?Game state: MilestoneAchieved 'Kerbin/Orbit' [\\s\\S]*?listhandles board row index=\\d+ id=Kerbin/Orbit holders=none names='' ut=none points=0\\.00 marks='(p_[0-9a-f]{32}@[0-9.]+):tool:CheatTeleport'\\s[\\s\\S]*?MISSIONMARK label=race29-flew [\\s\\S]*?listhandles board row index=\\d+ id=Kerbin/Orbit holders=none names='' ut=none points=0\\.00 marks='\\1:tool:CheatTeleport'\\s[\\s\\S]*?MISSIONMARK label=race29-b-has-it ",
+  "MISSIONMARK label=race29-on-pad [\\s\\S]*?\\[RaceSync\\] exported seq=(\\d+) flights=[1-9]\\d* trees=1 [^\\n]* milestones=[1-9]\\d* withoutFlight=0 leftOut=0 [\\s\\S]*?copied out seq=\\1 files=[1-9]\\d* of=[1-9]\\d*\\s[\\s\\S]*?MISSIONMARK label=race29-flew ",
   # ---- joined: without a question, and every part of her flight is one of the game's ----
-  "contentTable=(game-[0-9a-f]{16}) mods=3 [\\s\\S]*?MISSIONMARK label=race28-flew [\\s\\S]*?\\[Race\\] Content check: result=pass table=\\1 differences=0 [\\s\\S]*?\\[Race\\] Join: raceId=\\S+ playerId=\\S+ save=fresh-sandbox-b slot=1 [^\\n]* contentTable=\\1 [\\s\\S]*?newgame complete action=join [^\\n]* contentTable=\\1 mods=3 [^\\n]* gameModsChanged=none [\\s\\S]*?MISSIONMARK label=race28-b-has-it ",
-  "MISSIONMARK label=race28-flew [\\s\\S]*?\\[RaceSync\\] parts checked: player=p_[0-9a-f]{32} seq=\\d+ flights=[1-9]\\d* uncounted=0 [\\s\\S]*?MISSIONMARK label=race28-b-has-it ",
+  "contentTable=(game-[0-9a-f]{16}) mods=3 [\\s\\S]*?MISSIONMARK label=race29-flew [\\s\\S]*?\\[Race\\] Content check: result=pass table=\\1 differences=0 [\\s\\S]*?\\[Race\\] Join: raceId=\\S+ playerId=\\S+ save=fresh-sandbox-b slot=1 [^\\n]* contentTable=\\1 [\\s\\S]*?newgame complete action=join [^\\n]* contentTable=\\1 mods=3 [^\\n]* gameModsChanged=none [\\s\\S]*?MISSIONMARK label=race29-b-has-it ",
+  "MISSIONMARK label=race29-flew [\\s\\S]*?\\[RaceSync\\] parts checked: player=p_[0-9a-f]{32} seq=\\d+ flights=[1-9]\\d* uncounted=0 [\\s\\S]*?MISSIONMARK label=race29-b-has-it ",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

@@ -2228,11 +2228,11 @@ Limits: ReStock changes a few stock parts, so where a ticked mod patches one of 
 not both score with it. A `content.cfg` that alone is deleted from the shared folder is put back only when a player who has it confirms
 the folder in Settings. Physics files are read as in R1-20.
 
-Owed: the flights of RACE-28, RACE-17, RACE-19, RACE-21 and SITES-2; the page seen on a KSP with many mods (the
+Owed: the flights of RACE-29, RACE-17, RACE-19, RACE-21 and SITES-2; the page seen on a KSP with many mods (the
 list's scrolling, the time of `Mods read: ... ms=`); a real part pack flown for points. An install without Kopernicus and
 with a part pack does not exist among the harness profiles.
 
-Gates: `RaceModsTests`, `RaceGameTableTests`, `RaceModdedGameTests`, `Race28LaneLogTests`, `RaceSetupFormTests`,
+Gates: `RaceModsTests`, `RaceGameTableTests`, `RaceModdedGameTests`, `Race29LaneLogTests`, `RaceSetupFormTests`,
 `RaceSetupDialogTests`, `TestCommandRaceSetupTests`; the harness's `test_racefolder.py` and `test_raceoverlay.py`.
 
 ## MP-RACE-CONTENT-CHECK: a multiplayer game knows whether this KSP's tree, parts, physics and planets are its own [BUILT 2026-12-23, branch `mp/r1-20-content-check`; multiplayer R1-20, design 7.2, 7.3; live since the content table `race-content-1` (2026-12-23); the refusal and the question owe their in-game proof]
@@ -2713,6 +2713,22 @@ Owed: the in-game proof, lane RACE-1 (T-13).
 
 Gates: `RaceJoinPlanTests`, `RaceJoinRunTests`, `RaceSlotsTests`, `RaceTextTests`, `RaceModDiffTests`,
 `RaceDifficultyTests`, `TestCommandRaceSetupTests`, harness `RaceSetupSourceSyncTests`.
+
+## MP-LOAD-RULE: in a multiplayer game F9 and Load open only a flight that is not merged yet [BUILT 2026-12-24, branch `agent/project-thread-s0zvjg`; multiplayer R1-29, design 7.16; lane RACE-28 never flown]
+
+The owner's ruling of 2026-12-24: a load of an older state takes back flights, flags and firsts that the
+others already have, so "allowing loading and quick loading only if it's done from the current unmerged
+session". Design 7.16 has the rule, the reasons and every case.
+
+How it is made: `RaceCore/RaceLoadRule.cs` compares the parsed save with the running game: the same race
+and player, made in a flight, and every merged recording of the running game in it as merged, by id and end.
+`Patches/RaceSaveLoadGuardPatch.cs` asks it in the two stock methods in which F9 and the Load windows end,
+before stock has changed anything. Nothing new is saved. Rewind, Re-Fly, Revert and the main menu do not come
+through there. The harness's own `LoadGame` does not either, so RACE-6 still plays on from an older save, as a
+player who swaps the file by hand could.
+
+Proof: xUnit `RaceLoadRuleTests`, `Race28LaneLogTests`. Owed on the PC: RACE-28-older-saves-refused (the
+in-game category `RaceSaveLoad`), once the owner allows flights again.
 
 ## MP-LATER-JOINER-MOVES: of two who joined at the same moment on one site, the later one moves [BUILT 2026-12-23, branch `mp/r1-27-later-joiner-moves`; multiplayer R1-27, design 7.3; in-game cell never flown]
 

@@ -34,6 +34,8 @@ Not released yet.
   says who planted the flag, for which player and exactly when. (MP-RIVAL-FLAGS)
 - **If two friends join at the same moment and get the same space center, the later one moves** to
   a free one before their first launch, and a message says so. (MP-LATER-JOINER-MOVES)
+- **In a multiplayer game F9 and Load open only a save of a flight that is not merged yet,** so
+  nobody loses what they have already seen of you. Rewind works as always. (MP-LOAD-RULE)
 
 ## 1.0.6
 

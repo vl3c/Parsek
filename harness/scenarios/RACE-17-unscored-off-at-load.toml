@@ -9,7 +9,7 @@
 # lies beside the race file in Bob's save. The tree and the parts of that table are made up
 # (`RaceFolderBuilder.WithMods`), as if its creator had other settings of those mods: loading
 # Bob's save is refused without a question and before its first scene, no gate opens and no site is
-# moved. SITES-2 has a race that allows it, which asks; RACE-28 has a race without these mods, which
+# moved. SITES-2 has a race that allows it, which asks; RACE-29 has a race without these mods, which
 # is refused by their names.
 #
 # THE SAVE IS LEFT ALONE: `raceSave op=unchanged`, as in RACE-16's header.

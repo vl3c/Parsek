@@ -222,7 +222,7 @@ class StageTests(unittest.TestCase):
                 self.assertIn(named, row["reason"])
 
     def test_the_race_is_taken_out_again(self):
-        """RACE-28: after the refused load the lane goes on from the same save, without its race."""
+        """RACE-29: after the refused load the lane goes on from the same save, without its race."""
         shutil.rmtree(os.path.join(self.template, "Parsek"))
         spec = {"fixture": {"saveTemplate": self.template, "race": {"sharedFolder": "empty"},
                             "raceOverlay": FIXTURE["raceOverlay"]}}

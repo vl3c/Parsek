@@ -270,7 +270,7 @@ whose default `cancel` makes an unexpected warning fail the step at once. Two mo
 off `stock-tree` on purpose: RACE-16 (T-42, `modded-compat`, the refused load) and RACE-17 (T-42,
 `stock-minimal`, the refused load with play without scoring off). Since R1-28 (2026-12-24) an install with
 gameplay mods the game has not is refused before that comparison, so the games of SITES-2 and RACE-17 have these two mods and
-a made-up tree, and RACE-28 is the lane of the mods themselves; MechJeb2, in every profile, keeps nobody out while the
+a made-up tree, and RACE-29 is the lane of the mods themselves; MechJeb2, in every profile, keeps nobody out while the
 automation is armed. RACE-0 (T-07, a stock baseline) and RACE-20 (T-44, a
 single-player save) load no race save and stay on `stock-minimal`.
 
@@ -2405,10 +2405,11 @@ that to run `LedgerGroundTruth` beside a race category; per-site values still co
 | RCA-1, RCB-1, RCA-2 (first flight of T-50's specs) | T-53 | operator | no (kRPC) | 860 + 860 + 1195 = 2915 s (CS p50s) | The first change of hands; each sees the other's ghost |
 | RACE-25-retake-by-rewind, RACE-26-no-retakes-rewind | T-56 | operator | no (kRPC) | 988 s and 995 s | A retake by rewind, and the same against No retakes |
 | RACE-27-refly-seen-by-rival | T-56 | operator | no (launch) | 130 s | A Re-Fly of a shared flight, as the rival gets it |
+| RACE-28-older-saves-refused | R1-29 | operator | no (launch) | about 90 s, not flown | F9 and the Load windows with saves from before and after a merge |
 | RCA-1 to RCA-5, RCB-1 to RCB-5 (the full race) | T-57 | operator | no (kRPC) | 8076 s (2.24 h) on two slots to RCA-5's end, then RCB-5 | Both careers to the Mun under the board oracle |
 | RCA-0, RCB-0 (optional) | T-58 | operator | no | unestimated | A campaign from a race created by the seam |
 | RCI-1 to RCI-9 | T-55 | operator (RCI-9 on stock-minimal) | no (kRPC) | about 2268 s in all (9 x 252 s) | Multiplayer does not disturb the defect-dense single-player lanes |
-| RACE-28-gameplay-mods | R1-28 | operator (stock-minimal) | no (launch) | about 100 s, not flown | A game with gameplay mods: refused by name, made, flown and joined (edges 32, 33) |
+| RACE-29-gameplay-mods | R1-28 | operator (stock-minimal) | no (launch) | about 100 s, not flown | A game with gameplay mods: refused by name, made, flown and joined (edges 32, 33) |
 | SITES-1 to SITES-3 | R2-12 to R2-14 | operator (SITES-2 on stock-minimal) | mixed | unestimated | The four sites (r2) |
 
 Every race lane carries the tag `race`. The estimates are from the reference p50s of section 3

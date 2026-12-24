@@ -20,6 +20,8 @@ tier = "operator"
 #              have the row, with her id and the same date.
 #   held back  Ana loads her save from before the flight. Looking around takes nothing back:
 #              `reason=withdrawal`, and she still shares the flight.
+#              (The seam's own LoadGame meets no load rule. A player cannot get here with F9 or Load since
+#              2026-12-24, design 7.16; a save file put back by hand still does.)
 #   left       Ana does something there (a building upgrade). The flight leaves the race, the player is
 #              told exactly once, and the share number goes on: it is not used twice.
 #   gone       Bob is back: his save shows Ana's newer share with no flight in it, and the row is gone
