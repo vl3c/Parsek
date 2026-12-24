@@ -3,7 +3,7 @@ id = "FFL-14-opm-tal-kerbin-orbit"
 # =====================================================================================
 # OUTER PLANETS: A LOOPED FLIGHT FROM THE GROUND OF TAL, THE MOON OF URLUM'S MOON WAL, TO KERBIN (TODO
 # OPM-MOON-OF-A-MOON-NOT-TIMED).
-# AUTHORED 2026-12-24, NOT FLOWN YET. Fly FFL-4 first: it holds the bodies of the install to the table.
+# AUTHORED 2026-12-24, LIVE-PROVEN the same day: `2026-12-24_0908` PASS (71c02a380, first flight). Fly FFL-4 first: it holds the bodies of the install to the table.
 #
 # RULES (docs/dev/route-and-loop-rules.md, "From a moon to another planet"): the ship leaves its moon where the
 # recording left it. From a moon of a moon the launch counts whole rounds of Tal, and among those near the best
@@ -40,9 +40,9 @@ id = "FFL-14-opm-tal-kerbin-orbit"
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "NOT FLOWN YET. A made-up flight (preset forged-opm-tal-ground-kerbin-orbit) from the ground of Tal, a moon of a moon of the Outer Planets Mod, to an orbit of Kerbin, looped for three launches running: no step at the edge of Tal or at that of Kerbin, and today a step at those of Wal and Urlum (todo OPM-MOON-OF-A-MOON-NOT-TIMED)."
+description = "A made-up flight (preset forged-opm-tal-ground-kerbin-orbit) from the ground of Tal, a moon of a moon of the Outer Planets Mod, to an orbit of Kerbin, looped for three launches running: no step at the edge of Tal or at that of Kerbin, and today a step at those of Wal and Urlum (todo OPM-MOON-OF-A-MOON-NOT-TIMED)."
 instanceProfile = "modded-planets"
-tags = ["FFL-14", "forged-flight", "planet-pack", "outer-planets", "modded-planets", "player-loop", "loop-playback", "re-aim", "moon-launch", "moon-of-a-moon", "seam-census", "kerbin", "map-render", "pending-flight"]
+tags = ["FFL-14", "forged-flight", "planet-pack", "outer-planets", "modded-planets", "player-loop", "loop-playback", "re-aim", "moon-launch", "moon-of-a-moon", "seam-census", "kerbin", "map-render", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/gloops-airshow"

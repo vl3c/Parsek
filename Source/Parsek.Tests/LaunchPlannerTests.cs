@@ -259,8 +259,8 @@ namespace Parsek.Tests
             Refuses(method, taken, "base-deferred", (ref LaunchPlanRequest r) => r.Settings = LaunchSettings.For(r.Mission));
             taken.Settings = LaunchSettings.For(taken.Mission, UnitTiming.From(10.0));
             Assert.Null(method.Apply(taken, LaunchPlan.AsRecorded(1.0, 2.0, 3.0)));
-            // A moon that is never in its place again.
-            Refuses(method, RequestOf(BuildTiltedMoonLoop), "moon-out-of-place", (ref LaunchPlanRequest r) => { });
+            Refuses(method, RequestOf(BuildMunLoop), "moon-out-of-place", (ref LaunchPlanRequest r) =>
+                ((MoonSystemBodies)r.Bodies).KnowsMoonOrbits = false);
         }
 
         [Fact]
@@ -339,12 +339,9 @@ namespace Parsek.Tests
             StationOverheadTests.Schedule(out _, out _);
         }
 
-        private static void BuildMunLoop() => BuildMoonLoop("mun-orbit-recorded");
-
-        private static void BuildTiltedMoonLoop() => BuildMoonLoop("minmus-orbit-recorded");
-
-        private static void BuildMoonLoop(string fixture)
+        private static void BuildMunLoop()
         {
+            const string fixture = "mun-orbit-recorded";
             RecordingStore.ResetForTesting();
             Assert.True(OptimizerRepeatPassSweepTests.LoadFixture(Path.Combine(FixtureCorpus.HarnessSavesRoot(), fixture)) > 0);
             RecordingTree tree = RecordingStore.CommittedTrees[0];

@@ -46,9 +46,9 @@ id = "DSL-1-duna-station-landing-record"
 # EXPECTATIONS are a reading flight's: windows wide, structure report-only.
 # =====================================================================================
 tier = "operator"
-description = "AUTHORED 2026-12-24, NEVER FLOWN. Flies the last part of the owner's recorded Kerbin -> Duna supply flight: from the host `duna-depot-undocked` (just undocked from Depot Station Duna I) the committed tree is taken up again, the ship waits one lap on rails and MechJeb lands it on Duna. One recorded flight then reads ground, docked delivery round another planet, landing there. Produces the `duna-station-landing-recorded` fixture (plan-routes-1-0-6 T5.0d)."
+description = "Flies the last part of the owner's recorded Kerbin -> Duna supply flight: from the host `duna-depot-undocked` (just undocked from Depot Station Duna I) the committed tree is taken up again, the ship waits one lap on rails and MechJeb lands it on Duna. One recorded flight then reads ground, docked delivery round another planet, landing there. Produces the `duna-station-landing-recorded` fixture (plan-routes-1-0-6 T5.0d)."
 instanceProfile = "stock-minimal"
-tags = ["DSL-1", "duna", "station", "landing", "orbit-start", "tree-continuation", "commit", "pending-flight"]
+tags = ["DSL-1", "duna", "station", "landing", "orbit-start", "tree-continuation", "commit", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/duna-depot-undocked"
@@ -124,8 +124,8 @@ allowedAnomalies = []
 
 [expectations.recordings]
 # The host's 13 plus what the new part adds (its resumed row split into coast, deorbit,
-# descent and surface, and a torn-off part or two). Pinned after the first green flight.
-count = { min = 13, max = 26 }
+# descent and surface, and a torn-off part or two). 17: pinned after flight 1.
+count = { min = 17, max = 17 }
 
 [expectations.logContracts]
 required = [

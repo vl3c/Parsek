@@ -47,13 +47,38 @@ namespace Parsek
                 reason = "the planet's turning is not known";
                 return null;
             }
-            MoonTurn turned = MoonTurn.TryBuild(
-                trip, orbits.ReadBodyOrbit(trip.MoonName), planet.Value, bodyInfo.RotationPeriod(trip.MoonName),
-                bodyInfo.SoiRadius(trip.MoonName), out reason);
+            StationLiveOrbit moonOrbit = orbits.ReadBodyOrbit(trip.MoonName);
+            double moonSpin = bodyInfo.RotationPeriod(trip.MoonName), moonReach = bodyInfo.SoiRadius(trip.MoonName);
+            MoonTurn turned = MoonTurn.TryBuild(trip, moonOrbit, planet.Value, moonSpin, moonReach, out reason);
+            if (turned == null || turned.FurthestMissMeters > MoonTurn.SeamlessShareOfReach * moonReach)
+            {
+                // Not on the turned path every time: the ship is aimed at it on the way.
+                TrajectoryMath.BoundaryFrame.BodyRotation? moon = geometry.BodyRotationOf(trip.MoonName);
+                MoonTurn aimed = MoonTurn.TryBuildAimed(
+                    trip, DrawnPieces(memberWindows, committed, riders), moonOrbit, planet.Value,
+                    moon?.GravParameter ?? double.NaN, moonSpin, moonReach, out string notAimed);
+                turned = aimed ?? turned;
+                reason = turned != null ? null : reason + "; " + notAimed;
+            }
             if (turned != null)
                 refusal = null;
             return turned;
         }
+
+        private static List<MoonBends.Piece> DrawnPieces(
+            IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows,
+            IReadOnlyList<Recording> committed, IReadOnlyList<Recording> riders)
+        {
+            var pieces = new List<MoonBends.Piece>();
+            foreach (KeyValuePair<int, GhostPlaybackLogic.LoopUnit.MemberWindow> member in memberWindows)
+                pieces.Add(DrawnPiece(committed[member.Key], member.Value.StartUT, member.Value.EndUT));
+            for (int i = 0; riders != null && i < riders.Count; i++)
+                pieces.Add(DrawnPiece(riders[i], double.NegativeInfinity, double.PositiveInfinity));
+            return pieces;
+        }
+
+        private static MoonBends.Piece DrawnPiece(Recording rec, double fromUT, double toUT)
+            => new MoonBends.Piece { Recording = rec, FromUT = fromUT, ToUT = toUT, Bridges = CoastBridgePlayback.Bridges(rec) };
 
         private static bool MeetsStationInOrbit(in ConstraintExtraction extraction, in StationLockResult stationLock)
         {
@@ -104,10 +129,12 @@ namespace Parsek
             else if (moon != null)
             {
                 double spanStartUT = request.SpanStartUT, spanEndUT = request.SpanEndUT;
+                double lastFitUT = moon.Bends != null
+                    ? Math.Max(trip.LastCrossingUT, moon.Bends.LastEndUT) : trip.LastCrossingUT;
                 IReadOnlyList<GhostPlaybackLogic.LoopCut> dockedCuts = request.DockedCuts;
                 MissionRelaunchSchedule.StayCuts stayCuts = !request.LeavesDockedTimeOut
                     || MissionRelaunchSchedule.StayCuts.Refuse(
-                        dockedCuts, request.LeadCuts, false, trip.LastCrossingUT, spanStartUT, spanEndUT) != null
+                        dockedCuts, request.LeadCuts, false, lastFitUT, spanStartUT, spanEndUT) != null
                         ? null : new MissionRelaunchSchedule.StayCuts(dockedCuts, request.LeadCuts, spanEndUT - spanStartUT);
                 double spacing = ScheduleSpacing(mission, stayCuts, request.CadenceSeconds);
                 // Only a launch chain has a base and launches to keep: a loop's launches all follow from
@@ -121,7 +148,7 @@ namespace Parsek
                 }
                 if (StationLadder.TryBuildMoonSchedule(
                         moon, request.Extraction.UT0, request.ReferenceUT, out MissionRelaunchSchedule sched, spacing, stayCuts,
-                        trip.LastCrossingUT, pins, chainGoesOn ? mission.RouteLadderBase : default, mission.Id,
+                        lastFitUT, pins, chainGoesOn ? mission.RouteLadderBase : default, mission.Id,
                         chainGoesOn ? mission.RouteLadderBuildUT : double.NaN))
                 {
                     if (request.Settings.AnnouncesLaunches && chainGoesOn && !double.IsNaN(mission.RouteLadderBuildUT)

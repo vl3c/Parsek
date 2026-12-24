@@ -17,9 +17,15 @@ import unittest
 HARNESS_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # Each derived save and the lane that docks in it.
 LANES = {"duna-second-station": "DSS-1-second-duna-station-dock-record.toml",
-         "minmus-first-station": "MDK-1-minmus-station-dock-record.toml"}
+         "minmus-first-station": "MDK-1-minmus-station-dock-record.toml",
+         "ike-first-station": "DSI-2-ike-station-dock-record.toml"}
+# What each lane hands over: (resource, amount). The capsule at Ike has no fuel tank left.
+CARGO = {"duna-second-station": ("LiquidFuel", 60.0), "minmus-first-station": ("LiquidFuel", 60.0),
+         "ike-first-station": ("MonoPropellant", 20.0)}
 # mlib.STOCK_BODY_GRAVITY's name of each body by ORBIT REF, and its highest ground (m).
-BODY_NAMES = {"3": ("Minmus", 5725.0), "6": ("Duna", 8264.0)}
+BODY_NAMES = {"3": ("Minmus", 5725.0), "6": ("Duna", 8264.0), "7": ("Ike", 12738.0)}
+# Ike has no row there: mu, radius, SOI radius (B23-ike-orbit.toml's header).
+IKE = (1.8568369e10, 130000.0, 1049598.93)
 
 
 def _load_builder():
@@ -100,19 +106,21 @@ class SecondStationTests(unittest.TestCase):
             self.assertAlmostEqual(-self.b.SPEED, self.b.dot(speed, ship.axis), delta=1e-4)
             self.assertAlmostEqual(self.b.SPEED, self.b.norm(speed), delta=1e-4)
 
-    def test_the_turn_of_minmus_on_the_ship_that_was_flown_there(self):
-        """The saved lat / lon of MDK-0's ship and its ORBIT agree through `BODIES`."""
-        target = self.b.TARGETS["minmus-first-station"]
-        ut, vessels = self._vessels(target.source)
-        block = vessels[target.ship_pid]
-        ship = self.b.Ship(block, ut)
-        lat, lon = (math.radians(float(self.b.akf._value(block, self.b._VK, k)))
-                    for k in ("lat", "lon"))
-        up = self.b.body_to_orbit_frame(ship.ref, ut, (math.cos(lat) * math.cos(lon),
-                                                       math.sin(lat), math.cos(lat) * math.sin(lon)))
-        off = self.b.norm(self.b.cross(up, tuple(c / self.b.norm(ship.r) for c in ship.r)))
-        self.assertGreater(self.b.dot(up, ship.r), 0)
-        self.assertLess(math.degrees(off), 0.01)
+    def test_the_turn_of_the_moon_on_the_ship_that_was_flown_there(self):
+        """The saved lat / lon of the ships at Minmus and Ike and their ORBITs agree through `BODIES`."""
+        for name in ("minmus-first-station", "ike-first-station"):
+            target = self.b.TARGETS[name]
+            ut, vessels = self._vessels(target.source)
+            block = vessels[target.ship_pid]
+            ship = self.b.Ship(block, ut)
+            lat, lon = (math.radians(float(self.b.akf._value(block, self.b._VK, k)))
+                        for k in ("lat", "lon"))
+            up = self.b.body_to_orbit_frame(
+                ship.ref, ut, (math.cos(lat) * math.cos(lon), math.sin(lat),
+                               math.cos(lat) * math.sin(lon)))
+            off = self.b.norm(self.b.cross(up, tuple(c / self.b.norm(ship.r) for c in ship.r)))
+            self.assertGreater(self.b.dot(up, ship.r), 0, name)
+            self.assertLess(math.degrees(off), 0.01, name)
 
     def _drift(self, name, spin):
         """Seconds until the faces meet and how far apart they are sideways then, both ships
@@ -172,12 +180,12 @@ class SecondStationTests(unittest.TestCase):
                 orbit = block[at:akf._block_end(block, at)]
                 refs.add(akf._value(orbit, self.b._P, "REF"))
                 body, ground = BODY_NAMES[akf._value(orbit, self.b._P, "REF")]
-                mu, radius, soi = mlib.STOCK_BODY_GRAVITY[body]
+                mu, radius, soi = dict(mlib.STOCK_BODY_GRAVITY, Ike=IKE)[body]
                 self.assertEqual(mu, self.b.BODIES[akf._value(orbit, self.b._P, "REF")][0])
                 sma, ecc = (float(akf._value(orbit, self.b._P, k)) for k in ("SMA", "ECC"))
                 self.assertEqual(ut, float(akf._value(orbit, self.b._P, "EPH")))
                 self.assertGreater(sma * (1 - ecc) - radius, ground + 30000.0, name)
-                self.assertLess(sma * (1 + ecc), 0.1 * soi, name)
+                self.assertLess(sma * (1 + ecc), 0.25 * soi, name)
             self.assertEqual(1, len(refs), name)
 
     def test_nothing_is_locked_past_the_save_and_the_thrusters_are_off(self):
@@ -192,27 +200,34 @@ class SecondStationTests(unittest.TestCase):
                 self.assertLessEqual(max(float(g.split(", ")[1]) for g in groups.values()), ut, name)
                 self.assertTrue(groups["RCS"].startswith("False, "), name)
 
-    def _fuel(self, block):
-        """(amount, room) of the LiquidFuel a vessel holds."""
-        rows = [i for i, l in enumerate(block) if l == self.b._P + "\tname = LiquidFuel"]
-        amount, most = (sum(float(block[i + k].split(" = ")[1]) for i in rows) for k in (1, 2))
-        return amount, most - amount
+    def _tanks(self, block, resource):
+        """(amount, room) of a resource in each part of a vessel that holds it."""
+        rows = [i for i, l in enumerate(block) if l == self.b._P + "\tname = " + resource]
+        held = [[float(block[i + k].split(" = ")[1]) for k in (1, 2)] for i in rows]
+        return [(amount, most - amount) for amount, most in held]
 
-    def test_the_ship_has_the_fuel_the_station_has_room_for(self):
-        for name in self.b.TARGETS:
+    def test_the_ship_has_the_cargo_the_station_has_room_for(self):
+        for name, target in self.b.TARGETS.items():
             _ut, ship, station = self._pair(name)
-            self.assertEqual(self.b.ROOM_LF, self._fuel(station)[1])
-            self.assertGreater(self._fuel(ship)[0], 2 * self.b.ROOM_LF, name)
+            resource, amount = CARGO[name]
+            tanks = self._tanks(station, resource)
+            self.assertEqual(amount, tanks[0][1], name)
+            # The transfer draws on every other tank, so none of the station's may give any.
+            self.assertEqual(0.0, sum(held for held, _room in tanks[1:]), name)
+            self.assertGreater(sum(held for held, _room in self._tanks(ship, resource)), amount, name)
+            steps = self.specs[name]["driver"]["steps"]
+            moved = next(s for s in steps if s.get("args", {}).get("button") == "transfer")
+            self.assertEqual(resource, moved["args"]["resource"])
 
     def test_the_ship_is_the_one_its_tree_was_recording(self):
         """The live vessel is the tree's last recording, launch for launch, so the tree goes on.
-        Minmus: the save also holds the copy the ship was still recording into."""
+        Minmus and Ike: the save also holds the copy the ship was still recording into."""
         for name, target in self.b.TARGETS.items():
             _ut, ship, _station = self._pair(name)
             with open(os.path.join(self.b.akf.SAVES, name, "persistent.sfs"), encoding="utf-8") as fh:
                 trees = fh.read().split("\n\t\tRECORDING_TREE\n")[1:]
             copies = [t for t in trees if "\n\t\t\tisActive = True\n" in t]
-            self.assertEqual({"duna-second-station": 0, "minmus-first-station": 1}[name], len(copies))
+            self.assertEqual(0 if name == "duna-second-station" else 1, len(copies))
             self.assertEqual(1, len(trees) - len(copies))
             for tree in trees:
                 last = tree.split("activeRecordingId = ")[1].split("\n")[0]
@@ -231,7 +246,7 @@ class SecondStationTests(unittest.TestCase):
             target = self.b.TARGETS[name]
             steps = spec["driver"]["steps"]
             moved = next(s for s in steps if s.get("args", {}).get("button") == "transfer")
-            self.assertEqual(self.b.akf.part_ids(target.slot, 0)[2], moved["args"]["partPid"])
+            self.assertEqual(self.b.akf.part_ids(target.slot, target.tank)[2], moved["args"]["partPid"])
             self.assertTrue(any("targetPid=%d " % target.station_pid in p
                                 for p in spec["expectations"]["logContracts"]["required"]))
             # The tree has to be taken up again: nothing may stop or drop it before the dock.
@@ -254,66 +269,81 @@ class SecondStationTests(unittest.TestCase):
                 mark="dss1-undock", dock="72353551.159989327", undock="72353590.1399812",
                 parts=31, other="3620499050"),
             "minmus-first-station": dict(
-                station="2710532000", ship="3620499050", name="Kerbal X", tank="2710032000",
+                station="2710532000", ship="3620499050", name="Kerbal X", tank="1710032000",
                 mark="mdk1-undock", dock="279540.3084146669", undock="279580.2284146669",
-                parts=28, other="2710531000")}
+                parts=28, other="2710531000"),
+            "ike-first-station": dict(
+                station="2710533000", ship="1567898946", name="Duna Supply 1", tank="1710033003",
+                mark="dsi2-undock", dock="72365415.7", undock="72365455.6",
+                parts=7, other="1413036399")}
         for save, f in flown.items():
-            _ut, ship, _station = self._pair(save)
+            _ut, ship, station = self._pair(save)
+            ends = len(list(self.b.akf.part_ranges(station)))
             self.assertEqual(f["parts"], len(list(self.b.akf.part_ranges(ship))))
             # ParsekFlightSplitBrancher.CreateMergeBranch and CreateSplitBranch
             window = ("[Parsek][INFO][Flight] Route proof dock window captured: child=ab12 "
                       "window=dock-%s-target-%s targetPid=%s kind=DockingPort transportParts=%d "
-                      "endpointParts=3 endpointRoot=4038031000")
+                      "endpointParts=%d endpointRoot=4038031000")
             pattern = self._one(save, "dock window captured")
-            self.assertRegex(window % (f["dock"], f["station"], f["station"], f["parts"]), pattern)
-            self.assertNotRegex(window % (f["dock"], f["other"], f["other"], f["parts"]), pattern)
+            self.assertRegex(window % (f["dock"], f["station"], f["station"], f["parts"], ends), pattern)
+            self.assertNotRegex(window % (f["dock"], f["other"], f["other"], f["parts"], ends), pattern)
             done = ("MISSIONMARK label=%s ut=1\n[Parsek][INFO][Flight] Route proof "
                     "dock window completed on undock: parent=ab12 ut=%s windowRecording=ab12")
             pattern = self._one(save, "completed on undock")
             self.assertRegex(done % (f["mark"], f["undock"]), pattern)
             self.assertNotRegex(done % (f["mark"], f["dock"]), pattern)
             # TestCommandPartAction.FormatAppliedLine and the transfer tail
-            tank = ("partaction applied button=transfer pid={ship} part='Rockomax16.BW' "
+            resource, amount = CARGO[save]
+            held, room = self._tanks(station, resource)[0]
+            tank = ("partaction applied button=transfer pid={ship} part='{part}' "
                     "partId={tank} event=TransferResource newPid=0 newName='' vessels=2->2 "
                     "activePid={ship} activeName='{name}' converter='' state='' count=1 packed=0 "
-                    "warpIndex=0 warpRate=1 ut=1.5").format(**f) + (
-                    " resource=LiquidFuel moved=%s sources=1 destBefore=660.0000 "
-                    "destAfter=%s destMax=720.0000")
+                    "warpIndex=0 warpRate=1 ut=1.5").format(
+                        part="Rockomax16.BW" if resource == "LiquidFuel" else "rcsTankRadialLong", **f) + (
+                    " resource={0} moved=%.4f sources=1 destBefore={1:.4f} "
+                    "destAfter=%.4f destMax={2:.4f}").format(resource, held, held + room)
             pattern = self._one(save, "button=transfer")
-            self.assertRegex(tank % ("60.0000", "720.0000"), pattern)
-            self.assertNotRegex(tank % ("12.0000", "672.0000"), pattern)
+            self.assertRegex(tank % (amount, held + amount), pattern)
+            self.assertNotRegex(tank % (12.0, held + 12.0), pattern)
 
     def test_the_patterns_of_the_copy_that_goes_on(self):
-        """MDK-1 alone: the load resumes the saved copy, the commit appends to the kept row."""
-        save, tree = "minmus-first-station", "bd38d22e72a24ab2ab7967b806b986c6"
-        row, chain = "2188178f190144c88408815019d31e8e", "6c3d41b952b7493ca960fb5b66e7a94c"
+        """MDK-1 and DSI-2: the load resumes the saved copy, the commit appends to the kept row."""
+        self._copy_goes_on(
+            "minmus-first-station", "bd38d22e72a24ab2ab7967b806b986c6", "Kerbal X", 12,
+            "2188178f190144c88408815019d31e8e", "6c3d41b952b7493ca960fb5b66e7a94c", 4)
+        self._copy_goes_on(
+            "ike-first-station", "3daf0cff159d413794c626137cd81002", "Duna Supply 1", 18,
+            "e20bd4f72c2743118d5508dbc2061140", "c2cabc12727d4417acb08c24f15733d6", 3)
+
+    def _copy_goes_on(self, save, tree, ship, rows, row, chain, index):
+        ut, pid = self._pair(save)[0], self.b.TARGETS[save].ship_pid
         with open(os.path.join(self.b.akf.SAVES, save, "persistent.sfs"), encoding="utf-8") as fh:
             text = fh.read()
         committed = text.split("\n\t\tRECORDING_TREE\n")[1]
         self.assertIn("\t\t\tid = %s\n" % tree, committed)
-        self.assertEqual(12, committed.count("\n\t\t\tRECORDING\n"))
+        self.assertEqual(rows, committed.count("\n\t\t\tRECORDING\n"))
         self.assertIn("attemptTreeId = %s\n" % tree, text)
         self.assertIn("attemptResumedRecordingId = %s\n" % row, text)
         block = committed.split("\t\t\t\trecordingId = %s\n" % row)[1].split("\n\t\t\t}\n")[0]
-        for want in ("chainId = " + chain, "chainIndex = 4", "splitRuleVersion = 4"):
+        for want in ("chainId = " + chain, "chainIndex = %d" % index, "splitRuleVersion = 4"):
             self.assertIn("\t%s\n" % want, block)
         # ParsekScenario.TryRearmSaveAttemptForRestoredTree
         self.assertRegex(
-            "OnLoad: re-armed the save's committed-tree restore attempt for tree 'Kerbal X' id=%s from "
-            "the save's committed copy (committedRecordings=12 heldEvents=0 savedArmReason=x)" % tree,
+            "OnLoad: re-armed the save's committed-tree restore attempt for tree '%s' id=%s from the save's "
+            "committed copy (committedRecordings=%d heldEvents=0 savedArmReason=x)" % (ship, tree, rows),
             self._one(save, "re-armed"))
         # ParsekFlight.RestoreActiveTreeFromPending
-        resumed = ("RestoreActiveTreeFromPending: resumed recording tree 'Kerbal X' activeRec='%s' "
-                   "vessel='Kerbal X' pid=%s at UT=279489.2")
+        resumed = ("RestoreActiveTreeFromPending: resumed recording tree '{0}' activeRec='%s' "
+                   "vessel='{0}' pid=%s at UT={1:.1f}").format(ship, ut + 0.1)
         pattern = self._one(save, "resumed recording tree")
-        self.assertRegex(resumed % (row, "3620499050"), pattern)
-        self.assertNotRegex(resumed % ("0" * 32, "3620499050"), pattern)
+        self.assertRegex(resumed % (row, pid), pattern)
+        self.assertNotRegex(resumed % ("0" * 32, pid), pattern)
         # TreeCommitService.AppendLaterFlightsOfVersion4Rows
         line = ("CommitTree: split rules v4 append: later flight of '%s' (tree=%s) appended as '%s' "
                 "chain=%s:%d from the commit end 279488.28841466608 [279488.28841466608,279540.3]")
         pattern = self._one(save, "v4 append")
-        self.assertRegex(line % (row, tree, "a" * 32, chain, 5), pattern)
-        self.assertNotRegex(line % (row, tree, "a" * 32, chain, 4), pattern)
+        self.assertRegex(line % (row, tree, "a" * 32, chain, index + 1), pattern)
+        self.assertNotRegex(line % (row, tree, "a" * 32, chain, index), pattern)
 
 
 if __name__ == "__main__":

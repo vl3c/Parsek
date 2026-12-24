@@ -2958,7 +2958,7 @@ namespace Parsek
                 seedUnit = freshUnit;
 
             string cycle = ResolveSeamCycle(pid, currentUT, seedUnit);
-            bool reaimed = seedUnit.HasValue && seedUnit.Value.IsReaim;
+            bool reaimed = seedUnit.HasValue && GhostPlaybackLogic.DrawsOwnOrbits(seedUnit.Value);
             SeamEndpointSample sample = renderedOrbit != null
                 && WaitsForSeedOrbit(pid, renderedOrbit.epoch, intendedSeed, loopShift)
                 ? SeamEndpointSample.Skip("orbit-behind-seed")
