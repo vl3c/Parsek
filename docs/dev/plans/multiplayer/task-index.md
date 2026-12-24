@@ -429,7 +429,7 @@ went.
 | T-48 | Race overlay at staging (`[fixture.raceOverlay]`) | M | T-03, R1-11, R1-12, R1-23 | - | - | - | no (rides T-53) | - | 0 (staging half merged #3483; writer in review, branch `mp/lead-land-2026-12-23`) |
 | T-49 | Campaign chain runner | M | go | - | - | - | lanes (one CS chain replay) | - | merged #2650 |
 | T-50 | Race campaign spec generator (RCA-k / RCB-k) | M | T-03, T-12, T-19, T-30, T-48 | - | - | - | no | - | 1 (built, branch `mp/t-50-campaign-generator`) |
-| T-51 | Board oracle and its mutation checks | M | T-21, T-30, R4-02 | - | - | - | no | - | 0 (in review, branch `mp/t-51-board-oracle`) |
+| T-51 | Board oracle and its mutation checks | M | T-21, T-30, R4-02 | - | - | - | no | - | merged #3619 |
 | T-52 | Real-ledger board, headless | S | R3E-11, R4-04 | - | - | - | no | R3E-11 | merged #3541 |
 | T-53 | First change of hands: lanes RCA-1, RCB-1, RCA-2 | M | T-48, T-59, T-19, T-30, R4-04, T-50, T-60 | - | T-20 (`kind=rivals` steps), R4-07 (holder-change line) | - | flight | - | 2 |
 | T-54 | Paired lanes in the parallel runner | M | T-03, T-06 | - | - | - | lanes (one pair) | - | merged #2685 |
@@ -1351,7 +1351,7 @@ RCB-0 when T-58 is taken (optional).
 
 | Id | Title | Wave |
 |---|---|---|
-| T-51 | Board oracle and its mutation checks | in review |
+| T-51 | Board oracle and its mutation checks | merged #3619 |
 | T-58 | True new race from the seam and an accept-by-type selector (optional) | 2 |
 | T-57 | Both careers to the Mun (stage S5) | 4 |
 

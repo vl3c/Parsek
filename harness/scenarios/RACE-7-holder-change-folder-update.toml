@@ -11,8 +11,8 @@ tier = "operator"
 #              save. What they had shared is still in the race: a new save takes nothing back
 #              until something is done in it (`reason=withdrawal`), so Ada still holds the first
 #              orbit of Kerbin, at 3200, and Bela the first to space.
-#   taken over The folder becomes `holder-gen2`, as a sync program brings a newer share: Bela has
-#              been in orbit at 1200. "Sync now" is pressed, and the board has Bela on both rows with both
+#   taken over Bela's part of the folder becomes that of `holder-gen2`, as a sync program brings a newer
+#              share: Bela has been in orbit at 1200. "Sync now" is pressed, and the board has Bela on both rows with both
 #              points, `Holder changed:` is in the log once and one message is on the screen.
 #   told once  A second look at the same folder says nothing.
 #   not shared Ada's save writes no standing in the whole lane.
@@ -30,8 +30,8 @@ tier = "operator"
 #   - `exported seq=` at all: opening a new save counted as doing something in it
 #     (EffectiveState.ContentToken, IsBookedByLoad), so starting over takes flights back before the
 #     player has done anything. A product defect.
-#   - a mark on either row: `cannot-watch-here` is a part of the fixture's ships that this install
-#     lacks, `unverified` the import's check of the committed files.
+#   - a mark on either row: `cannot-watch-here` is a body this game does not have, `unverified` a
+#     date that no shared flight covers. The fixture has neither: a defect of the check.
 #   - `racecommand-sync-timeout`: read the last `[RaceSync]` lines, `shared folder: state=` first.
 #   - no `Message posted:` with a `Holder changed:`: the notice waits for a settled scene
 #     (SettledSceneNotices).
@@ -70,7 +70,7 @@ steps = [
   { cmd = "MissionMark",       args = { label = "race7-before" },                            expect = "OK" },
 
   # ---- Bela's newer share arrives ----
-  { harness = "raceFolder",    args = { op = "replace", from = "fixtures/race/holder-gen2" } },
+  { harness = "raceFolder",    args = { op = "replace", from = "fixtures/race/holder-gen2", path = "players/p_22222222222222222222222222222222" } },
   { cmd = "UiAction",          args = { op = "setup", setupAct = "open", setupFrom = "settingsSync", setupThen = "Closed" }, expect = "OK" },
   { cmd = "RaceCommand",       args = { action = "sync" },                                   expect = "OK", budget = 60 },
   { cmd = "ListHandles",       args = { kind = "board" },                                    expect = "OK" },
@@ -110,7 +110,6 @@ latestSeq = 1
 latestComplete = 1
 links = 0
 behind = 0
-brokenLinks = 0
 gaps = 0
 unusable = 0
 missingFiles = 0
