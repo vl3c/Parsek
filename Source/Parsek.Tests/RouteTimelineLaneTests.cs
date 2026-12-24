@@ -312,16 +312,15 @@ namespace Parsek.Tests
                 "MISSIONMARK|FIRED|listhandles|expect res|ladder base|go-back|rewind|Delivery write"))));
         }
 
-        // todo ROUTE-INTERVAL-CHANGE-PAYS-A-RUN-AGAIN, pinned as it is: each press of "every N loops" on the running Mun route
-        // delivers one run more within a tick, with no ship at the station. The Duna route does not. The fix turns this round:
-        // `extra` is 0 on every row.
+        // todo ROUTE-INTERVAL-CHANGE-PAYS-A-RUN-AGAIN: a press of "every N loops" with the ship at home delivered the last run
+        // once more on the Mun route.
         [Theory]
-        [InlineData("Mun", new[] { 2 }, 1)]
-        [InlineData("Mun", new[] { 8 }, 1)]
-        [InlineData("Mun", new[] { 2, 1 }, 2)]
-        [InlineData("Duna", new[] { 2 }, 0)]
-        [InlineData("Duna", new[] { 2, 1, 2, 1 }, 0)]
-        public void ChangingEveryNLoopsOnARunningRoute_DeliversOnceMorePerPress(string where, int[] presses, int extra)
+        [InlineData("Mun", new[] { 2 })]
+        [InlineData("Mun", new[] { 8 })]
+        [InlineData("Mun", new[] { 2, 1 })]
+        [InlineData("Duna", new[] { 2 })]
+        [InlineData("Duna", new[] { 2, 1, 2, 1 })]
+        public void ChangingEveryNLoopsOnARunningRoute_DeliversNothingMore(string where, int[] presses)
         {
             // Hours after the first dock, with days to go to the next one.
             uint pid = where == "Mun" ? MunStation : DunaStation;
@@ -346,9 +345,8 @@ namespace Parsek.Tests
             }
             FlyBetweenPlanets(steps, false);
             string[] docks = Docks();
-            Assert.Equal(1 + extra, docks.Length);
-            Assert.All(docks, d => Assert.Equal(double.Parse(docks[0], IC), double.Parse(d, IC), 1));
-            Assert.Equal(1 + extra, lines.Count(l => l.Contains("Delivery write: ") && l.Contains("resource=LiquidFuel")));
+            Assert.Single(docks);
+            Assert.Equal(1, lines.Count(l => l.Contains("Delivery write: ") && l.Contains("resource=LiquidFuel")));
         }
 
         [Theory]

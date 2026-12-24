@@ -9,7 +9,8 @@ tier = "operator"
 # WHAT IS NEW HERE. No lane has a route on "every N loops". The game reads N in two ways: a route to
 # the Mun keeps at least N runs between two launches, a route to another planet delivers on every Nth
 # of its transfer windows (`RouteLoopClock.ResolveResidualCadence`). Both are flown here. N is set
-# while the routes are off: a change on a running route is todo ROUTE-INTERVAL-CHANGE-PAYS-A-RUN-AGAIN.
+# while the routes are off, and on the Mun route again while it runs, to 9 and back with its ship at home: that
+# delivers nothing and leaves the next run where it was (todo ROUTE-INTERVAL-CHANGE-PAYS-A-RUN-AGAIN).
 #
 # HOST: `interbody-route-recorded` as committed (save UT 87625311.31), its two routes from the Space
 # Center: to `Depot Station Duna I` (pid 1413036399) and to `Depot` round the Mun (pid 4277041026,
@@ -17,7 +18,7 @@ tier = "operator"
 #
 # THE DRIVE:
 #   1. LoadGame; the Duna route off, every 2nd, on; the Mun route every 8th, on. Space Center.
-#   2. Warp past the Mun route's first dock, to just before its second, past it.
+#   2. Warp past the Mun route's first dock, every 9th and back to every 8th, to just before its second, past it.
 #   3. The Mun route off. Warp past three transfer windows to Duna.
 #
 # THE NUMBERS come from flying these steps with no game (`RouteTimelineLaneTests`):
@@ -29,7 +30,7 @@ tier = "operator"
 #
 # WHAT WILL CHANGE IT: anything that moves a launch window. Fly these steps headless again then.
 #
-# A RED MEANS: a delivery at `mun-waits` or `duna-skips`: N is not kept.
+# A RED MEANS: a delivery at `mun-waits`: a change of N paid the last run again. One at `duna-skips`: N is not kept.
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: IR-16's drive, not folded into it: its linked pair owns the Mun route's turns.
@@ -86,6 +87,8 @@ steps = [
   { cmd = "ReadVesselResources",    args = { pid = "1413036399", resources = "Oxidizer", expect = "Oxidizer:542.453070", tolerance = "0.01" }, label = "do1", expect = "OK" },
   { cmd = "ReadVesselResources",    args = { pid = "4277041026", resources = "LiquidFuel", expect = "LiquidFuel:381.959086", tolerance = "0.01" }, label = "mf1", expect = "OK" },
   { cmd = "ReadVesselResources",    args = { pid = "4277041026", resources = "Oxidizer", expect = "Oxidizer:466.616661", tolerance = "0.01" }, label = "mo1", expect = "OK" },
+  { cmd = "RouteCommand",           args = { action = "set-cadence", route = "8f644e71b1164df3bb735330127d2ee7", cadence = "9" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand",           args = { action = "set-cadence", route = "8f644e71b1164df3bb735330127d2ee7", cadence = "8" }, expect = "OK", budget = 120 },
   { cmd = "WarpToUT",               args = { ut = "97400000", maxRate = "100000" }, expect = "OK", budget = 120 },
   { cmd = "MissionMark",            args = { label = "ir18-mun-waits" }, expect = "OK" },
   { cmd = "ListHandles",            args = { kind = "routes" }, expect = "OK" },
@@ -156,6 +159,8 @@ required = [
   # THE MUN ROUTE: at least eight runs apart.
   "(?s)MISSIONMARK label=ir18-on (?:(?!MISSIONMARK label=ir18-mun1 ).)*?LoopRoute: route 8f644e71 cycle=cycle-0 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=1 runUT=964531(?:0[2-6])\\.[0-9]+",
   "(?s)MISSIONMARK label=ir18-mun1 (?:(?!MISSIONMARK ).)*?listhandles route index=[0-9]+ id=8f644e71b1164df3bb735330127d2ee7 name='[^']*' status=Active completed=1 skipped=0 cursor=-?[0-9]+ [^\\r\\n]* dispatched=1 debited=0 pickedUp=0 delivered=1 ",
+  "RouteCadence: route 8f644e71 cadence 8x->9x interval 682832\\.55[0-9]*->768186\\.6[0-9]* [^\\r\\n]*between runs, the next launch not before the anchor",
+  "RouteCadence: route 8f644e71 cadence 9x->8x interval 768186\\.6[0-9]*->682832\\.55[0-9]* [^\\r\\n]*between runs, the next launch not before the anchor",
   "(?s)MISSIONMARK label=ir18-mun-waits (?:(?!MISSIONMARK ).)*?listhandles route index=[0-9]+ id=8f644e71b1164df3bb735330127d2ee7 name='[^']*' status=Active completed=1 skipped=0 cursor=-?[0-9]+ [^\\r\\n]* dispatched=1 debited=0 pickedUp=0 delivered=1 ",
   "(?s)MISSIONMARK label=ir18-mun-waits (?:(?!MISSIONMARK label=ir18-mun2 ).)*?LoopRoute: route 8f644e71 cycle=cycle-1 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=2 runUT=974305(?:2[2-5])\\.[0-9]+",
   "(?s)MISSIONMARK label=ir18-mun2 (?:(?!MISSIONMARK ).)*?listhandles route index=[0-9]+ id=8f644e71b1164df3bb735330127d2ee7 name='[^']*' status=Active completed=2 skipped=0 cursor=-?[0-9]+ [^\\r\\n]* dispatched=2 debited=0 pickedUp=0 delivered=2 ",

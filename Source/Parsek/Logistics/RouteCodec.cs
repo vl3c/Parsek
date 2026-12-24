@@ -257,6 +257,10 @@ namespace Parsek.Logistics
             // save format bump: a build without it ignores the key).
             if (route.CursorSeedPending)
                 node.AddValue("cursorSeedPending", route.CursorSeedPending.ToString());
+            if (!double.IsNaN(route.FlownIntervalSeconds))
+                node.AddValue("flownIntervalSeconds", route.FlownIntervalSeconds.ToString("R", ic));
+            if (!double.IsNaN(route.SpacedFromLaunchUT))
+                node.AddValue("spacedFromLaunchUT", route.SpacedFromLaunchUT.ToString("R", ic));
             // Sparse cursor clock (W1 landings PR M, todo ROUTES-FINISH-1-0-6 C3): written once a
             // loop tick has stamped the clock the cursors count (additive keys; a route that
             // never ticked, or whose cursors were reset, writes neither).
@@ -502,6 +506,10 @@ namespace Parsek.Logistics
             TryParseLong(node.GetValue("windowAnchorCycleIndex"), ic, -1L, out route.WindowAnchorCycleIndex);
             TryParseBool(node.GetValue("reaimWindowBasisEngaged"), out route.ReaimWindowBasisEngaged);
             TryParseBool(node.GetValue("cursorSeedPending"), out route.CursorSeedPending);
+            TryParseDoubleWithDefault(node.GetValue("flownIntervalSeconds"), inv, ic, double.NaN,
+                out route.FlownIntervalSeconds);
+            TryParseDoubleWithDefault(node.GetValue("spacedFromLaunchUT"), inv, ic, double.NaN,
+                out route.SpacedFromLaunchUT);
             // Missing (every route saved before the stamp, or reset) -> NaN: the cursors count
             // the unit's unreserved clock.
             TryParseDoubleWithDefault(node.GetValue("backingCadenceSeconds"), inv, ic, double.NaN,

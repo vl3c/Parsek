@@ -645,7 +645,7 @@ namespace Parsek.Logistics
 
         /// <summary>
         /// The warp catch-up's seed request (docs/dev/plans/plan-route-warp-catch-up.md 4.2):
-        /// true after a cursor reset that KEEPS the loop anchor (a cadence change, a rewind
+        /// true after a cursor reset that KEEPS the loop anchor (a cadence change with no unit, a rewind
         /// whose save cursors are not restored, the tick that finds no loop unit). The first
         /// tick with a unit raises every loop cursor to the newest passed dock cycle minus one
         /// (<c>RouteOrchestrator.SeedPendingCursors</c>) and clears it, so the time before the
@@ -655,6 +655,30 @@ namespace Parsek.Logistics
         /// codec (omitted when false), so a route node without it stays byte-identical.
         /// </summary>
         public bool CursorSeedPending;
+
+        /// <summary>
+        /// The interval the loop clock still runs on while it is not <see cref="DispatchInterval"/>: "every N loops"
+        /// was changed with a run in the air that the new clock cannot start again at, or after the save that was
+        /// gone back to. That run is finished on the clock it was started with, then
+        /// <c>RouteCadence.SettleFlownInterval</c> clears it, as every restart of the loop does. NaN = none. Sparse in
+        /// the codec (omitted when NaN; additive key).
+        /// </summary>
+        public double FlownIntervalSeconds = double.NaN;
+
+        /// <summary>The launch <c>RouteCadence.SettleFlownInterval</c> last found it could not start again at.
+        /// Never saved.</summary>
+        internal double FlownIntervalTriedLaunchUT = double.NaN;
+
+        /// <summary>
+        /// The last launch before the loop anchor, when "every N loops" was changed between two runs and the anchor
+        /// moved to the earliest next one: a second change before that one counts from the same launch. NaN = none;
+        /// every restart of the loop clears it. Sparse in the codec (omitted when NaN; additive key).
+        /// </summary>
+        public double SpacedFromLaunchUT = double.NaN;
+
+        /// <summary>The interval the loop clock runs on now.</summary>
+        internal double ClockIntervalSeconds
+            => double.IsNaN(FlownIntervalSeconds) ? DispatchInterval : FlownIntervalSeconds;
 
         /// <summary>
         /// The loop clock the cursors (<see cref="LastObservedLoopCycleIndex"/>, every stop's

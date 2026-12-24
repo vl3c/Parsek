@@ -2017,7 +2017,7 @@ namespace Parsek.Logistics
             // must not repeat faster than that until the switch sets the interval back.
             mission.LoopIntervalSeconds = route.HasCutRun && stayCuts == null
                 ? RouteCadence.DeriveDispatchInterval(route.CadenceMultiplier, route.TransitDuration)
-                : route.DispatchInterval;
+                : route.ClockIntervalSeconds;
             mission.LoopTimeUnit = LoopTimeUnit.Sec;
             mission.LoopAnchorUT = route.LoopAnchorUT;
             // A stored launch chain is today's timing already.
