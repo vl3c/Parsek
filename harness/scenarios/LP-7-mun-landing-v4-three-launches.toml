@@ -1,0 +1,158 @@
+schema = 1
+id = "LP-7-mun-landing-v4-three-launches"
+# =====================================================================================
+# A LOOPED MUN LANDING CUT BY SPLIT RULE 4 COMES DOWN ON ITS RECORDED GROUND, THREE LAUNCHES. AUTHORED
+# 2026-12-24, NOT FLOWN YET. THE FIRST LANE THAT LOOPS A VERSION 4 LANDING.
+#
+# RULES (docs/dev/route-and-loop-rules.md section 6, a planet and its own moon, and the design rule: a landing
+# stays on its ground):
+# the launch waits for the pad and the Mun together, and the landing is on its recorded ground. The game's
+# launches are 280,142.5 and 1,249,866.6 s apart here (uneven steps of the pad's day).
+#
+# HOST: `mun-landing-recorded-v4`, B12's Mun landing committed under split rule 4: eight rows of the ship
+# where version 1 had fewer, two of them the powered descent (#13, #14), the last one landed. The loop must
+# hand the ship from row to row with no gap. The save's own ship stands at the landing, so the lane rolls
+# out a Jumping Flea: a far watch gives up next to the ship the player flies.
+#
+# STOPS: seconds after the launch each `StartLoopPlayback` warps to (`${sN.relaunchUt}`), so a change of
+# launch times does not move them; only a change inside the flight does. `ReplayLaneSpecTests` flies these
+# steps dry over the unit the real builder makes of this fixture, puts the drawn orbits past the real
+# crossing census, runs every log pattern below over the lines the code writes, and prints the new stops
+# when they move.
+#
+# WHAT IT PROVES:
+#   1. The ship reaches the Mun on launch 0, 1 and 2 (`clean` or, today, `phase-locked`; never `jump`).
+#   2. On launch 0 and 2 the watch follows the lander down: from row #13 to the landed #14 with no jump and
+#      the drone within 10 km.
+# READ, NOT GATED: how far the Mun is from the line: 0.222, 0.264 and 0.042 of its sphere, because
+# the launch is a compromise between the pad and the Mun. The turned path should make all three `clean`; the
+# pattern takes both.
+#
+# WHAT WILL CHANGE IT: `plan-one-launch-planner.md` steps 2 and 5 (the whole path is turned to the Mun).
+# A RED MEANS: a missing `#13->#14`, a hole between two version 4 rows; `jump` at the Mun, a launch outside the
+# tolerance the schedule promises.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: no lane loops this save; the V12 family loops the version 1 cut.
+#   2 waits: explicit-UT.                      3 dwells: 12 s at 1x a stop: a crossing is read on the
+#     frame it is drawn and counted every 5 s, between two stops under 600 s apart.
+#   4/5 not applicable.                        6 fail fast: retry "none", deterministic.
+#   7 windows: exact recording count.          8 tier: operator; expected wall about 330 s.
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+tier = "operator"
+description = "NOT FLOWN YET. Loops B12's Mun landing as split rule 4 cuts it (mun-landing-recorded-v4) for three launches: the Mun is met each time, and on launch 0 and 2 a far watch follows the lander over its row boundary down to the recorded ground."
+instanceProfile = "stock-minimal"
+tags = ["LP-7", "player-loop", "loop-playback", "zero-drift", "landing", "far-watch", "seam-census", "split-rule-v4", "kerbin", "mun", "map-render", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/mun-landing-recorded-v4"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", expect = "OK", budget = 180 },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "MissionConfig", args = { tree = "397664441cc14229b3f324f41fe060fc", loop = "true" }, label = "mc", expect = "OK" },
+  # "Warp to...": the first launch, from the pad the Flea stands on.
+  { cmd = "StartLoopPlayback", args = { tree = "397664441cc14229b3f324f41fe060fc" }, label = "s0", expect = "OK", budget = 300 },
+  # Launch 0: 60 s before the edge Kerbin to Mun, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+16320}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+16332}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+16560}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+16572}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 0: beside the lander from 120 s before its last row (283 s) to 270 s into it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+22853}" }, expect = "OK", budget = 300 },
+  { cmd = "ExitMapView", expect = "OK", budget = 60 },
+  { cmd = "FarWatch", args = { op = "start", tree = "397664441cc14229b3f324f41fe060fc", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+23243}", maxRate = "10" }, expect = "OK", budget = 300 },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  # The next launch.
+  { cmd = "StartLoopPlayback", args = { tree = "397664441cc14229b3f324f41fe060fc" }, label = "s1", expect = "OK", budget = 300 },
+  # Launch 1: 60 s before the edge Kerbin to Mun, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+16320}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+16332}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+16560}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+16572}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # And the one after it.
+  { cmd = "StartLoopPlayback", args = { tree = "397664441cc14229b3f324f41fe060fc" }, label = "s2", expect = "OK", budget = 300 },
+  # Launch 2: 60 s before the edge Kerbin to Mun, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+16320}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+16332}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+16560}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+16572}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 2: beside the lander from 120 s before its last row (283 s) to 270 s into it.
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+22853}" }, expect = "OK", budget = 300 },
+  { cmd = "ExitMapView", expect = "OK", budget = 60 },
+  { cmd = "FarWatch", args = { op = "start", tree = "397664441cc14229b3f324f41fe060fc", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+23243}", maxRate = "10" }, expect = "OK", budget = 300 },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D9  = ["fast-forward"]
+D11 = ["zero-drift-schedule", "phase-lock"]
+D14 = ["kerbin", "mun", "scene-editor", "scene-ksc", "scene-map", "scene-flight", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows the save holds: watching a loop records nothing.
+count = { min = 15, max = 15 }
+
+[expectations.logContracts]
+required = [
+  "missionconfig applied: mission='[^']*' tree=397664441cc14229b3f324f41fe060fc loop=True [^\\r\\n]*unitBuilt=True ",
+  "SetLoopEnabled: loop ON",
+  "startloopplayback initiated:",
+  "FastForwardToEventUT: jumping to UT=",
+  "launchfromeditor complete scene=FLIGHT vessel=Jumping Flea pid=[0-9]+ site=LaunchPad situation=PRELAUNCH",
+  "PhaseLock APPLIED: mission='[^']*' tree=397664441cc14229b3f324f41fe060fc [^\\r\\n]*zeroDrift=yes",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Kerbin to=Mun verdict=(?:clean|phase-locked) ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Kerbin to=Mun verdict=(?:clean|phase-locked) ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]2 from=Kerbin to=Mun verdict=(?:clean|phase-locked) ",
+  "\\[FarWatch\\] follow body=Mun recordingBody=Mun match=True rec=#13 ",
+  "\\[CameraFollow\\] unit watch retarget owner=[0-9]+ member #13->#14 at loopUT=230(09|1[0-9])\\.",
+  # The same on launch 2.
+  "member #13->#14 at loopUT=230(09|1[0-9])\\.[\\s\\S]*?member #13->#14 at loopUT=230(09|1[0-9])\\.",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "timejump refused reason=",
+  "FORCED FAITHFUL",
+  "seam-crossing pid=[^\\r\\n]*verdict=unmeasured",
+  "seam-crossing pid=[^\\r\\n]*verdict=jump",
+  "drone follow target jumped kind=SameBody",
+  "farwatch rejected reason=",
+  "ghost deviation over the watch samples=0 ",
+  "maxGhostDevM=[0-9]{5,}",
+  "PhaseLock SKIPPED: mission=",
+]
+
+[expectations.rewind]
+# Reported, not gated, until the first flight.
+rewindPoints  = { max = 0 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

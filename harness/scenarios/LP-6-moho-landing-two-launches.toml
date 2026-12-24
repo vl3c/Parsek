@@ -1,0 +1,148 @@
+schema = 1
+id = "LP-6-moho-landing-two-launches"
+# =====================================================================================
+# A LOOPED LANDING ON MOHO COMES DOWN ON ITS RECORDED GROUND ON TWO LAUNCHES RUNNING. AUTHORED 2026-12-24,
+# NOT FLOWN YET. THE FIRST LANE ON THIS SAVE.
+#
+# RULES (docs/dev/route-and-loop-rules.md section 8, planet to planet, and the design rule: a landing stays on
+# its ground): so the ghost needs Moho's ground turned as recorded. Moho turns once in
+# 1,210,000 s, the slowest ground in the game, so a wait worked out wrong shows most here: today up to 14
+# days beside Moho.
+#
+# HOST: `moho2-landing-stock`, the owner's Moho lander (7 rows of the ship: pad, climb, 49 million seconds
+# on rails, three descent rows, the last one landed at UT 199309719.5). The save holds no vessel, so the lane
+# rolls out a Jumping Flea to have a FLIGHT scene, as V3S does.
+#
+# STOPS: seconds after the launch each `StartLoopPlayback` warps to (`${sN.relaunchUt}`), so a change of
+# launch times does not move them; only a change inside the flight does. `ReplayLaneSpecTests` flies these
+# steps dry over the unit the real builder makes of this fixture, puts the drawn orbits past the real
+# crossing census, runs every log pattern below over the lines the code writes, and prints the new stops
+# when they move.
+#
+# WHAT IT PROVES, on launch 0 and launch 1:
+#   1. Kerbin's edge has no step.
+#   2. The lander is drawn round Moho through the last five minutes, the watch goes over from the descent
+#      row (#10) to the landed one (#11), and the drone stays within 10 km of it with no jump.
+# NOT PINNED: the crossing Sun to Moho reads one sphere of Moho (the wait at the edge, 352,994 s on launch 0),
+# and no stop is made there. The lander's own arrival turn is refused today (`debris-leaves-target`).
+#
+# WHAT WILL CHANGE IT: `plan-one-launch-planner.md` step 5 (no wait at the edge) moves the landing stops.
+# A RED MEANS: no `follow body=Moho`, the landing is not there at its instant; `drone follow target jumped`,
+# a step in the way down.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: no lane flies this save; V3S is the Duna pattern.
+#   2 waits: explicit-UT.                      3 dwells: 12 s at 1x a stop: a crossing is read on the
+#     frame it is drawn and counted every 5 s, between two stops under 600 s apart.
+#   4/5 not applicable.                        6 fail fast: retry "none", deterministic.
+#   7 windows: exact recording count.          8 tier: operator; expected wall about 330 s.
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+tier = "operator"
+description = "NOT FLOWN YET. Loops the owner's recorded Moho landing (moho2-landing-stock) for two launches: Kerbin's edge shows no step, and a far watch follows the lander down to its recorded ground both times. The first lane on this save."
+instanceProfile = "stock-minimal"
+tags = ["LP-6", "player-loop", "loop-playback", "re-aim", "arrival-hold", "landing", "far-watch", "seam-census", "kerbin", "moho", "map-render", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/moho2-landing-stock"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", expect = "OK", budget = 180 },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "MissionConfig", args = { tree = "c173a6905c994264a42b29064bc70996", loop = "true" }, label = "mc", expect = "OK" },
+  # "Warp to...": the first launch.
+  { cmd = "StartLoopPlayback", args = { tree = "c173a6905c994264a42b29064bc70996" }, label = "s0", expect = "OK", budget = 300 },
+  # Launch 0: 60 s before the edge Kerbin to Sun, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+236100}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+236112}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+236340}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+236352}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 0: beside the lander from 300 s before its last row (85 s, the touchdown in it) to 70 s into it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+50018790}" }, expect = "OK", budget = 300 },
+  { cmd = "ExitMapView", expect = "OK", budget = 60 },
+  { cmd = "FarWatch", args = { op = "start", tree = "c173a6905c994264a42b29064bc70996", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+50019160}", maxRate = "10" }, expect = "OK", budget = 300 },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  # The next launch, more than five Kerbin years later.
+  { cmd = "StartLoopPlayback", args = { tree = "c173a6905c994264a42b29064bc70996" }, label = "s1", expect = "OK", budget = 300 },
+  # Launch 1: 60 s before the edge Kerbin to Sun, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+235136}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+235148}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+235376}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+235388}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 1: the same landing.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+50727592}" }, expect = "OK", budget = 300 },
+  { cmd = "ExitMapView", expect = "OK", budget = 60 },
+  { cmd = "FarWatch", args = { op = "start", tree = "c173a6905c994264a42b29064bc70996", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+50727962}", maxRate = "10" }, expect = "OK", budget = 300 },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D9  = ["fast-forward"]
+D11 = ["reaim-lambert", "arrival-hold"]
+D14 = ["kerbin", "moho", "scene-editor", "scene-ksc", "scene-map", "scene-flight", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows the save holds: watching a loop records nothing.
+count = { min = 12, max = 12 }
+
+[expectations.logContracts]
+required = [
+  "missionconfig applied: mission='[^']*' tree=c173a6905c994264a42b29064bc70996 loop=True [^\\r\\n]*unitBuilt=True ",
+  "SetLoopEnabled: loop ON",
+  "startloopplayback initiated:",
+  "FastForwardToEventUT: jumping to UT=",
+  "launchfromeditor complete scene=FLIGHT vessel=Jumping Flea pid=[0-9]+ site=LaunchPad situation=PRELAUNCH",
+  "ENGAGED re-aim Kerbin->Moho via Sun; ",
+  "ARRIVAL HOLD dest=Moho kind=rotation Talign=1210000s ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Kerbin to=Sun verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Kerbin to=Sun verdict=clean ",
+  "\\[FarWatch\\] follow body=Moho recordingBody=Moho match=True rec=#10 ",
+  "\\[CameraFollow\\] unit watch retarget owner=[0-9]+ member #10->#11 at loopUT=1993096(3[4-9]|4[0-9])\\.",
+  # The same on the second launch.
+  "member #10->#11 at loopUT=1993096(3[4-9]|4[0-9])\\.[\\s\\S]*?member #10->#11 at loopUT=1993096(3[4-9]|4[0-9])\\.",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "timejump refused reason=",
+  "FORCED FAITHFUL",
+  "from=Kerbin to=Sun verdict=(jump|unmeasured)",
+  "drone follow target jumped kind=SameBody",
+  "farwatch rejected reason=",
+  "ghost deviation over the watch samples=0 ",
+  "maxGhostDevM=[0-9]{5,}",
+  "reaim window fell back faithful",
+]
+
+[expectations.rewind]
+# Reported, not gated, until the first flight.
+rewindPoints  = { max = 0 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
