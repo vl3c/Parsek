@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Text.RegularExpressions;
 using System.Threading;
 using Xunit;
 
@@ -183,11 +185,12 @@ namespace Parsek.Tests
 
         [Theory]
         [InlineData(0.002, false)]
-        [InlineData(1.0, false)]
-        [InlineData(1.01, true)]
+        [InlineData(0.1, false)]
+        [InlineData(0.11, true)]
+        [InlineData(0.9855, true)]
         [InlineData(23.67, true)]
         [InlineData(double.NaN, false)]
-        public void IsLogWriteStall_ThresholdIsOneSecondExclusive(double seconds, bool expected)
+        public void IsLogWriteStall_ThresholdIsATenthOfASecondExclusive(double seconds, bool expected)
         {
             Assert.Equal(expected, ParsekLog.IsLogWriteStall(seconds));
         }
@@ -332,7 +335,7 @@ namespace Parsek.Tests
             Assert.True(dog.TickAt(33673, 101, 52, 10, 4, pass));
 
             Assert.Contains(logLines, l => l.Contains("[INFO][Diagnostics]")
-                && l.Contains("Frame gap: 23.67s between flight Updates (frame 100 -> 101) gc0=+2 gc1=+0 gc2=+1 managedHeap=")
+                && l.Contains("Frame gap: 23.67s between flight Updates (frame 100 -> 101, usual 0.000s) gc0=+2 gc1=+0 gc2=+1 managedHeap=")
                 && l.Contains("; playbackFlagsPass total=23673.0ms slowest=23670.5ms index=57 rec=7675375c ")
                 && l.Contains("spawn=23670.0ms endSpawn=0.0ms chain=23670.0ms")
                 && l.Contains("flags=0.0ms gc=+1) recordings=412")
@@ -352,6 +355,132 @@ namespace Parsek.Tests
             Assert.DoesNotContain(logLines, l => l.Contains("playbackFlagsPass total="));
         }
 
+        // Frames of a fixed length; returns the clock of the last tick. MsTimer units: 1000 per second.
+        private static long RunFrames(FrameGapWatchdog dog, long t, int firstFrame, int count, int frameMs)
+        {
+            for (int i = 0; i < count; i++)
+                dog.TickAt(t += frameMs, firstFrame + i, 0, 0, 0, default(PlaybackFlagsPassSample));
+            return t;
+        }
+
+        /// <summary>
+        /// A hitch of 0.2 s in a smooth flight writes one line that says how much of it was
+        /// ParsekFlight's own work, and only the work done since the previous tick.
+        /// </summary>
+        [Fact]
+        public void Watchdog_ShortStall_NamesParsekFlightsWorkInTheGap()
+        {
+            var dog = new FrameGapWatchdog(1000);
+            long t = RunFrames(dog, 0, 1, 50, 20);
+            dog.NoteWork(FrameWorkPart.Update, 7);
+            t = RunFrames(dog, t, 51, 1, 20);
+            Assert.Empty(logLines);
+
+            dog.NoteWork(FrameWorkPart.Update, 150);
+            dog.NoteWork(FrameWorkPart.Playback, 140);
+            dog.NoteWork(FrameWorkPart.LateUpdate, 3);
+            dog.NoteWork(FrameWorkPart.Gui, 1);
+            dog.NoteWork(FrameWorkPart.Gui, 1);
+            Assert.True(dog.TickAt(t + 200, 52, 1, 0, 0, default(PlaybackFlagsPassSample)));
+
+            string line = Assert.Single(logLines);
+            Assert.Contains("[INFO][Diagnostics] Frame gap: 0.20s between flight Updates "
+                + "(frame 51 -> 52, usual 0.020s) gc0=+1 gc1=+0 gc2=+0 managedHeap=", line);
+            Assert.Contains("; parsekFlight update=150.0ms (playback=140.0ms) lateUpdate=3.0ms gui=2.0ms; ", line);
+        }
+
+        /// <summary>Frames that are always slow are not stalls: nothing is written after the change settles.</summary>
+        [Fact]
+        public void Watchdog_AlwaysSlowFrames_WriteNothingOnceTheyAreUsual()
+        {
+            double clock = 100.0;
+            ParsekLog.ClockOverrideForTesting = () => clock;
+            var dog = new FrameGapWatchdog(1000);
+            long t = RunFrames(dog, 0, 1, 50, 20);
+            t = RunFrames(dog, t, 51, 40, 150);
+            Assert.Single(logLines);
+            clock += 60.0;
+            RunFrames(dog, t, 91, 200, 150);
+            Assert.Single(logLines);
+        }
+
+        /// <summary>One long freeze does not raise the usual frame so far that the next stalls are missed.</summary>
+        [Fact]
+        public void Watchdog_ShortStallSoonAfterALongFreeze_IsStillReported()
+        {
+            double clock = 100.0;
+            ParsekLog.ClockOverrideForTesting = () => clock;
+            var dog = new FrameGapWatchdog(1000);
+            long t = RunFrames(dog, 0, 1, 50, 20);
+            t = RunFrames(dog, t, 51, 1, 23000);
+            Assert.True(dog.TickAt(t + 200, 52, 0, 0, 0, default(PlaybackFlagsPassSample)));
+            Assert.Equal(2, logLines.Count);
+            Assert.Contains("Frame gap: 23.00s", logLines[0]);
+            Assert.Contains("Frame gap: 0.20s", logLines[1]);
+        }
+
+        [Fact]
+        public void Watchdog_ShortStallsInsideTheInterval_AreCountedByTheNextLine_AndNeverHideALongGap()
+        {
+            double clock = 100.0;
+            ParsekLog.ClockOverrideForTesting = () => clock;
+            var dog = new FrameGapWatchdog(1000);
+            long t = RunFrames(dog, 0, 1, 200, 20);
+            t = RunFrames(dog, t, 201, 1, 200);
+            t = RunFrames(dog, t, 202, 100, 20);
+            t = RunFrames(dog, t, 302, 1, 200);
+            Assert.Single(logLines);
+            t = RunFrames(dog, t, 303, 1, 3000);
+            Assert.Equal(2, logLines.Count);
+            Assert.Contains("Frame gap: 3.00s", logLines[1]);
+            t = RunFrames(dog, t, 304, 200, 20);
+            clock += FrameGapWatchdog.GapWarnIntervalSeconds + 0.5;
+            RunFrames(dog, t, 504, 1, 200);
+            Assert.Equal(3, logLines.Count);
+            Assert.EndsWith(" | suppressed=1", logLines[2]);
+        }
+
+        /// <summary>
+        /// The numbers are only true while every ParsekFlight frame callback is timed from its top
+        /// (after the scene-change return) and the watchdog ticks before Update's own scope opens.
+        /// </summary>
+        [Fact]
+        public void ParsekFlightCallbacks_AreTimedFromTheTop()
+        {
+            string dir = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
+                "..", "..", "..", "..", "..", "Source", "Parsek", "Controllers"));
+            string src = SourceScanText.StripCSharpComments(
+                ParsekFlightSourceFiles.ReadText(Path.Combine(dir, "ParsekFlight.cs")));
+            string Body(string declaration)
+            {
+                int at = src.IndexOf(declaration, StringComparison.Ordinal);
+                Assert.True(at >= 0, declaration + " not found");
+                return Regex.Replace(SourceScanText.BraceMatchedBlock(src, src.IndexOf('{', at)), @"\s+", " ");
+            }
+
+            string update = Body("void Update()");
+            Assert.Contains("frameGapWatchdog.Tick(FlightRecorder.GetFrameCount(), PlaybackHost.LastPlaybackFlagsPass); "
+                + "using var updateWork = frameGapWatchdog.Time(FrameWorkPart.Update);", update);
+            Assert.Equal(Regex.Matches(update, @"PlaybackHost\.UpdateTimelinePlaybackViaEngine\(\);").Count,
+                Regex.Matches(update, @"using \(frameGapWatchdog\.Time\(FrameWorkPart\.Playback\)\) "
+                    + @"PlaybackHost\.UpdateTimelinePlaybackViaEngine\(\);").Count);
+            Assert.Contains("if (sceneChangeInProgress) return; "
+                + "using var lateUpdateWork = frameGapWatchdog.Time(FrameWorkPart.LateUpdate);", Body("void LateUpdate()"));
+            Assert.Matches(@"^\{? ?using var guiWork = frameGapWatchdog\.Time\(FrameWorkPart\.Gui\);", Body("void OnGUI()"));
+        }
+
+        [Theory]
+        [InlineData(0.1, 0.016, false)]
+        [InlineData(0.101, 0.016, true)]
+        [InlineData(0.15, 0.05, false)]
+        [InlineData(0.16, 0.05, true)]
+        [InlineData(0.5, 0.0, false)]
+        [InlineData(double.NaN, 0.016, false)]
+        public void IsShortFrameGap_NeedsATenthOfASecondAndThreeUsualFrames(double gap, double usual, bool expected)
+        {
+            Assert.Equal(expected, FrameGapWatchdog.IsShortFrameGap(gap, usual));
+        }
+
         [Fact]
         public void PassBelongsToGap_NeedsAValidPassOfThePreviousTickFrame()
         {
@@ -365,11 +494,12 @@ namespace Parsek.Tests
         public void FormatFrameGap_IsCultureInvariant()
         {
             Thread.CurrentThread.CurrentCulture = new CultureInfo("de-DE");
-            string text = FrameGapWatchdog.FormatFrameGap(2.5, 10, 11, 1, 0, 0, 3L * 1024 * 1024 / 2,
-                false, default(PlaybackFlagsPassSample));
+            string text = FrameGapWatchdog.FormatFrameGap(2.5, 0.0166, 10, 11, 1, 0, 0, 3L * 1024 * 1024 / 2,
+                12.34, 10.06, 1.5, 0.25, false, default(PlaybackFlagsPassSample));
             Assert.Equal(
-                "Frame gap: 2.50s between flight Updates (frame 10 -> 11) gc0=+1 gc1=+0 gc2=+0 "
-                + "managedHeap=1.5MiB; playbackFlagsPass=none-in-gap",
+                "Frame gap: 2.50s between flight Updates (frame 10 -> 11, usual 0.017s) gc0=+1 gc1=+0 gc2=+0 "
+                + "managedHeap=1.5MiB; parsekFlight update=12.3ms (playback=10.1ms) lateUpdate=1.5ms gui=0.3ms; "
+                + "playbackFlagsPass=none-in-gap",
                 text);
         }
     }

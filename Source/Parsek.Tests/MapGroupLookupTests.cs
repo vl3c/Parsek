@@ -866,7 +866,7 @@ namespace Parsek.Tests
             return files;
         }
 
-        // The checker runs once per mutation (Checker_RedsOnEachMutation) over the whole tree,
+        // The checker runs once per mutation (Checker_RedsOnEachMutation_*) over the whole tree,
         // and a mutation changes one file. Every result below is a pure function of its input
         // text, so it is cached by the text's identity (a file a mutation left alone is the same
         // string instance; the renderer class is joined again only when one of its files
@@ -1983,8 +1983,10 @@ namespace Parsek.Tests
         }
 
         // catches: a checker that passes whatever the source says (each mutation must red).
+        // Three tests by the part of the gate the mutations change (1 to 15 here): one test over all
+        // of them took 8 to 10 s on a hosted runner, at the edge of the 10 s budget per test.
         [Fact]
-        public void Checker_RedsOnEachMutation()
+        public void Checker_RedsOnEachMutation_WindowAndLookup()
         {
             Dictionary<string, string> real = ProductionSources();
             string r = real[RendererMain];
@@ -2123,6 +2125,15 @@ namespace Parsek.Tests
                 [RendererMain] = r.Replace(BridgesOpen, BridgesOpen + "\n                drawStopUT = Math.Min(drawStopUT, MapLineGroups.ReviewLeakStop);"),
             };
             Assert.Contains(Check(leak), v => v.Contains("mutable static in a lookup owner file Display/MapLineGroups.cs: ReviewLeakStop"));
+        }
+
+        // The same, mutations 16 to 31 (the leg clips and the arc patch).
+        [Fact]
+        public void Checker_RedsOnEachMutation_LegAndArcClips()
+        {
+            Dictionary<string, string> real = ProductionSources();
+            string r = real[RendererMain];
+            string arcs = real[ForwardArcsFile];
 
             // 16. A forward leg drawn whole past the run's clip.
             AssertReds(real, RendererMain, r.Replace("if (!fwdClip.Draw)", "if (fwdClip.From > fwdClip.To)"), "fwdClip");
@@ -2283,6 +2294,15 @@ namespace Parsek.Tests
             // 31. The deorbit-tail exemption (carry-over 1): a deorbit tail leg clipped like any head leg.
             AssertReds(real, RendererMain, r.Replace("clipHead = !deorbitTailLeg,", "clipHead = true,"),
                 "clipHead = !deorbitTailLeg");
+        }
+
+        // The same, mutations 32 to 50 (the stay ellipse, the arcs and the leg-less recordings).
+        [Fact]
+        public void Checker_RedsOnEachMutation_StayEllipseAndLeglessRuns()
+        {
+            Dictionary<string, string> real = ProductionSources();
+            string r = real[RendererMain];
+            string arcs = real[ForwardArcsFile];
 
             // Step 7 (3.4, 3.5, 7.4 row 7).
             // 32. The window decision not told the stay ellipse stands for the stay.
