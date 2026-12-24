@@ -649,7 +649,8 @@ namespace Parsek.Reaim
         /// <list type="bullet">
         /// <item>the hold is applied and is the single-period kind this arrival needs: a rotation hold
         ///   for a landing (<paramref name="arrivalIsLanding"/>), a station hold for a station dock
-        ///   (<paramref name="arrivalIsStationDock"/>). A joint or moon configuration hold accepts a
+        ///   (<paramref name="arrivalIsStationDock"/>), also with a landing after it that no wait
+        ///   suits as well: the early trigger would play that landing before the dock. A joint or moon configuration hold accepts a
         ///   rotation error by design, and an orbit-only arrival has no hold, so those keep today
         ///   (<see cref="DirectPathTriggerFence.KeepNoHold"/>). A dock whose destination parking run is
         ///   2+ revolutions has its loiter cut, and the plain hold refuses a cut after the arrival
@@ -686,7 +687,7 @@ namespace Parsek.Reaim
                 && hold.HoldSeconds > 0.0 && !double.IsInfinity(hold.HoldSeconds)
                 && !double.IsNaN(tAlign) && !double.IsInfinity(tAlign) && tAlign > 0.0
                 && ((arrivalIsLanding && !hold.IsStationHold)
-                    || (arrivalIsStationDock && !arrivalIsLanding && hold.IsStationHold));
+                    || (arrivalIsStationDock && hold.IsStationHold));
             if (!alignsThisArrival)
                 return DirectPathTriggerFence.KeepNoHold;
 

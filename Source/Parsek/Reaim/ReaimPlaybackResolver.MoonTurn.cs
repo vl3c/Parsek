@@ -45,6 +45,9 @@ namespace Parsek.Reaim
             if ((plan.MoonTurnAxis != null || exitFixed) && schedule.MoonLaunch != null)
                 plan.MoonStandsDegrees = 360.0
                     * ((departureUT - schedule.FirstDepartureUT) / schedule.MoonLaunch.MoonPeriodSeconds % 1.0);
+            // The wait at the target that goes with this departure, as window 0 of the trial reads it.
+            plan.LandingHold = plan.LandingHold.ArrivingLater(departureUT - schedule.FirstDepartureUT);
+            plan.LandingHold.WindowOffsetSeconds = null;
             var answer = new MoonTurnAnswer();
             try
             {

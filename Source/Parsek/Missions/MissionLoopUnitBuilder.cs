@@ -609,8 +609,7 @@ namespace Parsek
             //     arrival hold, so no hold-room check reads a launch hold this turn would switch on.
             if (launch.Reaim.HasValue)
                 launch.Reaim = StampDepartureTurn(request, launch);
-            EngageMoonTurn(
-                mission.Name, committed, launch.TransferMemberIndex, launch.Reaim, ref launch.ReaimSchedule, ref launch.PhaseAnchorUT);
+            EngageMoonTurn(mission.Name, committed, launch);
 
             // 8. Build the unit (carrying the per-member trimmed render windows + the optional
             //    zero-drift schedule; null schedule => the existing uniform-cadence span clock; the
@@ -1962,12 +1961,14 @@ namespace Parsek
         // it declines (loop slack below one anchor period, no recurrence, no window) the ORIGINAL
         // cuts come back with the decline's own amber, so a declined moon hold never costs the loop
         // its compressed loiter. Every other shape is the shipped ComputeArrivalHold, cuts unchanged.
+        // The windows a run of launches is checked over lie launchSpacingSeconds apart: a flight too long for
+        // one synodic period launches every few of them, and what drifts between two moons drifts that long.
         internal static ArrivalHoldPlanner.ArrivalHoldResult ComputeArrivalHoldKeepingMoonLoiterWhole(
             string missionName, ConstraintExtraction extraction, ReaimMissionPlan plan,
             IReadOnlyList<GhostPlaybackLogic.LoopCut> loiterCuts,
             IReadOnlyList<GhostPlaybackLogic.LoopCut> launchSideCuts,
             TransitedBodyRotationMode mode, double phaseAnchorUT, double spanStartUT,
-            IBodyInfo bodyInfo, double synodicPeriodSeconds, double effectiveCadence, double span,
+            IBodyInfo bodyInfo, double launchSpacingSeconds, double effectiveCadence, double span,
             out IReadOnlyList<GhostPlaybackLogic.LoopCut> cutsUsed)
         {
             int moons;
@@ -2014,7 +2015,7 @@ namespace Parsek
                 return ArrivalHoldPlanner.ComputeArrivalHold(
                     extraction.Constraints, plan.TargetBody, plan.RecordedArrivalUT,
                     mode, phaseAnchorUT, spanStartUT, cuts, bodyInfo,
-                    windowSpacingSeconds: synodicPeriodSeconds,
+                    windowSpacingSeconds: launchSpacingSeconds,
                     launchBodyName: plan.LaunchBody,
                     loopSlackSeconds: slack);
             }
@@ -2083,12 +2084,15 @@ namespace Parsek
             /// <summary>A dock to a destination station: a Supported set with a
             /// station, no landing rotation and no constrained moon.</summary>
             StationDock,
+            /// <summary>A dock to a destination station and a landing on the target: the joint
+            /// hold, which suits both.</summary>
+            StationDockThenLanding,
         }
 
         /// <summary>
-        /// Which arrival the A2 retry applies to (review F3: the joint landing+station hold, the
-        /// 2+ moon configuration hold and an Unsupported set keep today's answer). A landing and a
-        /// station dock alike, on the direct path (where PR A's fence reads the final hold and leaves
+        /// Which arrival the A2 retry applies to (review F3: the
+        /// 2+ moon configuration hold and an Unsupported set keep today's answer). A landing, a
+        /// station dock and a dock with a landing after it alike, on the direct path (where PR A's fence reads the final hold and leaves
         /// the descent trigger off) and on the parking path where no trigger engages (a flight as fast
         /// as the circular estimate or faster, or a descent the trigger cannot follow): there nothing
         /// but the hold aligns the arrival. Where the parking-path trigger engages
@@ -2100,8 +2104,10 @@ namespace Parsek
             DestinationConstraintExtractor.DestinationConstraintSet destSet,
             TransitedBodyRotationMode mode, bool parkingTriggerTimesArrival)
         {
-            if (parkingTriggerTimesArrival || !destSet.Supported || destSet.IsJointLandingStation)
+            if (parkingTriggerTimesArrival || !destSet.Supported)
                 return WholeLoiterHoldShape.None;
+            if (destSet.IsJointLandingStation)
+                return WholeLoiterHoldShape.StationDockThenLanding;
             if (destSet.HasLandingRotation)
             {
                 return !destSet.HasStation
@@ -2160,7 +2166,8 @@ namespace Parsek
             IBodyInfo bodyInfo, double effectiveCadence, double span,
             double launchHoldPeriodSeconds,
             bool parkingTriggerTimesArrival,
-            out IReadOnlyList<GhostPlaybackLogic.LoopCut> cutsUsed, bool roomToWaitAtTarget = true)
+            out IReadOnlyList<GhostPlaybackLogic.LoopCut> cutsUsed, bool roomToWaitAtTarget = true,
+            double launchSpacingSeconds = double.NaN)
         {
             cutsUsed = loiterCuts;
             if (hold.Applied || loiterCuts == null || loiterCuts.Count == 0 || bodyInfo == null
@@ -2185,11 +2192,17 @@ namespace Parsek
                 launchSideCuts != null && launchSideCuts.Count > 0 ? launchSideCuts : null;
             double launchCut = GhostPlaybackLogic.TotalCutLength(wholeCuts);
             double compressedWhole = (launchCut > 0.0 && launchCut < span) ? span - launchCut : span;
+            // Only the joint hold reads the spacing and the room; it takes no more laps than fit in it.
+            double launchBorrow = double.IsNaN(launchHoldPeriodSeconds) || double.IsInfinity(launchHoldPeriodSeconds)
+                ? 0.0 : Math.Abs(launchHoldPeriodSeconds);
             ArrivalHoldPlanner.ArrivalHoldResult retry = ArrivalHoldPlanner.ComputeArrivalHold(
                 extraction.Constraints, plan.TargetBody, plan.RecordedArrivalUT,
-                mode, phaseAnchorUT, spanStartUT, wholeCuts, bodyInfo);
+                mode, phaseAnchorUT, spanStartUT, wholeCuts, bodyInfo,
+                windowSpacingSeconds: launchSpacingSeconds, launchBodyName: plan.LaunchBody,
+                loopSlackSeconds: effectiveCadence - compressedWhole - launchBorrow);
             var ic = CultureInfo.InvariantCulture;
-            string shapeName = shape == WholeLoiterHoldShape.Landing ? "landing" : "dock";
+            string shapeName = shape == WholeLoiterHoldShape.Landing ? "landing"
+                : shape == WholeLoiterHoldShape.StationDock ? "dock" : "dock-then-landing";
             if (!retry.Applied)
             {
                 if (!SuppressLogging)
