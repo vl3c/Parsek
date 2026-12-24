@@ -14,8 +14,8 @@ namespace Parsek
         bool IsStationLive(LoopStationApproachPlan plan, double frameUT);
     }
 
-    // The station approach hide (owner ruling Q4 of the looped station dock: the ghost docks and
-    // disappears), shared by every scene that draws a mission loop unit: the flight engine's 3D
+    // The station approach hide (the ghost docks with the live station and disappears into it until
+    // its undock), shared by every scene that draws a mission loop unit: the flight engine's 3D
     // ghost, the flight map and Tracking Station surfaces (they all read
     // ResolveTrackingStationSampleUT: the ghost map vessel, its icon and orbit line, the markers and
     // the polyline) and the Space Center ghost. One predicate, so a member hidden in flight is never
