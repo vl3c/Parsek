@@ -153,8 +153,7 @@ namespace Parsek
             IReadOnlyList<Recording> committed,
             IBodyInfo bodyInfo,
             IStationGeometrySource source,
-            StationLockFocus focus = default(StationLockFocus),
-            bool followsEarlierRules = false)
+            StationLockFocus focus = default(StationLockFocus))
         {
             var result = new StationLockResult
             {
@@ -214,11 +213,9 @@ namespace Parsek
                 // phase-locks today into a free loop whatever the live stations do; its own
                 // relative-section multi-rendezvous rule has already run.
                 docks = StationMeetingDiagnostic.FindForeignDocks(tree, timingWindows, committed);
-                // A dock with a base on the ground names no station: it asks for that ground alone.
                 for (int i = 0; i < docks.Count; i++)
                 {
-                    if (IsSameStation(candidate.StationPid, candidate.StationGuid, docks[i])
-                        || (!followsEarlierRules && StationLoopCancel.IsGroundMeeting(docks[i])))
+                    if (IsSameStation(candidate.StationPid, candidate.StationGuid, docks[i]))
                         continue;
                     result.State = StationLockState.MultipleStations;
                     result.Reason = "the mission meets two different vessels (station pid=" +

@@ -125,11 +125,6 @@ The `VesselOrbital` constraint's period (and phase reference) derives, per loop-
    (PERIODICITY-LANDED-ANCHOR-PHASE-LOCK, 2026-09-03; the situation-list form of the
    guard shipped first and was replaced by the orbit test, which subsumes it, once the
    review observed that an aircraft locks a mission just as meaninglessly).
-   **A vessel that stood on the ground when it was met** never reaches the classifier
-   when the flight has an orbit in it: `MissionPeriodicity.TakeOutGroundAnchors` takes
-   it out and adds the `Rotation` of the body it stood on, if the landing there has not
-   already (LOOP-DOCK-AT-A-BASE-UNTIMES-THE-FLIGHT, 2026-12-24). So the reject is left
-   for a vessel met in orbit that has landed since, and for flights with no orbit.
    A cheap situation pre-check, `MissionPeriodicity.IsSurfaceAnchorSituation`, runs
    first for ONE reason: so a surface rejection names itself in the flight log
    (`TryGetVesselOrbit: skipped landed anchor ...`, the line harness lane RVR-9 reads)

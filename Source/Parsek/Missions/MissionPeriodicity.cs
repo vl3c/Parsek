@@ -358,7 +358,7 @@ namespace Parsek
             out double periodSeconds, out string orbitBodyName);
     }
 
-    internal static partial class MissionPeriodicity
+    internal static class MissionPeriodicity
     {
         // Set true in tests to silence the per-extraction / per-solve Verbose summaries.
         internal static bool SuppressLogging;
@@ -490,8 +490,7 @@ namespace Parsek
             Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows,
             IReadOnlyList<Recording> committed,
             IBodyInfo bodyInfo,
-            StationLockFocus rendezvousFocus = default(StationLockFocus),
-            bool followsEarlierRules = false)
+            StationLockFocus rendezvousFocus = default(StationLockFocus))
         {
             var result = new ConstraintExtraction
             {
@@ -610,16 +609,6 @@ namespace Parsek
                     $"{exoClause})");
             }
 
-            // 2a. A vessel that stood on the ground asks for that ground, which the ship's own landing usually asks for
-            //     already. A drive or a hop with no orbit in it waits for no ground and keeps its clock. The run that was under
-            //     way when the timing changed (LaunchSettings.FollowsEarlierRules) is finished on the clock it started on.
-            var baseGround = new Dictionary<string, double>(StringComparer.Ordinal);
-            if (earliestOrbitStartByBody.Count > 0 && !followsEarlierRules)
-                TakeOutGroundAnchors(vesselAnchors, selfPid, selfGuid, bodyInfo, committed, baseGround);
-            foreach (var kv in baseGround)
-                if (!earliestSurfaceStartByBody.ContainsKey(kv.Key))
-                    earliestSurfaceStartByBody[kv.Key] = kv.Value;
-
             // 3. Rotation constraints: ONE per surface body (earliest start), launch body first,
             //    emitted in recorded-UT (offset) order. A Rotation(B) constraint is emitted ONLY
             //    when the INCLUDED set has BOTH a surface/atmospheric segment of B AND an
@@ -645,7 +634,7 @@ namespace Parsek
                 // constraint (faithful at any time).
                 if (!earliestOrbitStartByBody.ContainsKey(rb.Key))
                     continue;
-                if (!baseGround.ContainsKey(rb.Key) && !IsPlanetReachedRoundTheSun(rb.Key, launchBody, bodyInfo)
+                if (!IsPlanetReachedRoundTheSun(rb.Key, launchBody, bodyInfo)
                     && IsOnlyPassedLow(committed, memberWindows, rb.Key, ref metGround))
                     continue;
                 double rotPeriod = bodyInfo.RotationPeriod(rb.Key);
@@ -2720,10 +2709,6 @@ namespace Parsek
             public uint OwnerPid;
             public string OwnerGuid;
             public string OwnerRecordingId;
-
-            /// <summary>Every section of the entry inside the window, which show whether the vessel stood on the
-            /// ground (<see cref="StandsOnTheGround"/>); null when not collected.</summary>
-            public List<TrackSection> Sections;
         }
 
         /// <summary>
@@ -2776,7 +2761,6 @@ namespace Parsek
                     if (!string.IsNullOrEmpty(sec.anchorRecordingId)
                         && (earlier || string.IsNullOrEmpty(existing.AnchorRecordingId)))
                         existing.AnchorRecordingId = sec.anchorRecordingId;
-                    existing.Sections.Add(sec);
                     anchors[key] = existing;
                 }
                 else
@@ -2791,8 +2775,7 @@ namespace Parsek
                         AnchorRecordingId = sec.anchorRecordingId,
                         OwnerPid = rec.VesselPersistentId,
                         OwnerGuid = rec.RecordedVesselGuid,
-                        OwnerRecordingId = rec.RecordingId,
-                        Sections = new List<TrackSection> { sec }
+                        OwnerRecordingId = rec.RecordingId
                     };
                 }
             }

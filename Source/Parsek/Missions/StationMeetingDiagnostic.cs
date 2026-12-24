@@ -62,8 +62,7 @@ namespace Parsek
         /// <summary>
         /// Finds the foreign station the included members meet. A Relative section behind the
         /// emitted VesselOrbital constraint (<paramref name="emittedStationPid"/> != 0) wins, the
-        /// earliest one; otherwise the earliest Dock branch point inside a member window (one with a
-        /// station before one with a base on the ground) whose
+        /// earliest one; otherwise the earliest Dock branch point inside a member window whose
         /// single parent is a member, whose target pid is set, is not the docking vessel itself,
         /// and is claimed by no recording of the tree
         /// (<see cref="MissionCrossTreeDock.FindSameTreeDockClaims"/>, the walker's rule). Pure.
@@ -381,8 +380,7 @@ namespace Parsek
             List<StationMeetingCandidate> docks = FindForeignDocks(tree, memberWindows, committed);
             if (docks.Count == 0)
                 return 0;
-            int station = docks.FindIndex(d => !StationLoopCancel.IsGroundMeeting(d));
-            earliest = docks[Math.Max(station, 0)];
+            earliest = docks[0];
             return docks.Count;
         }
 

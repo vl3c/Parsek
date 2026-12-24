@@ -34,8 +34,6 @@ Not released yet.
   probe along: the ship arrives when its landing place has come round. (REAIM-LANDING-ARRIVES-LATER)
 - **Loops and routes to moons of other planets arrive when the moon is in place,** not far out from
   the planet. Landings on Gilly and a few other launches still wait. (REAIM-LANDING-ARRIVAL-TURN)
-- **Supply routes to a base on another planet no longer wait far out from it** and jump in: the ship
-  arrives when the base has come round, like a landing. (ROUTE-ENDING-AT-A-BASE-NOT-AIMED)
 - **The few looped flights that still jump there now wait beside their planet** and jump once, when
   they leave, not hours before it. (REAIM-UNTURNED-WAIT-LEAVES-PLANET)
 - **Loops and routes between planets launch at the true transfer windows,** from their next launch
@@ -44,8 +42,6 @@ Not released yet.
   included, and meet the station, base or moon at the end. (REAIM-MOON-LAUNCH)
 - **The map icon of a looped ship no longer jumps away for a moment** as it leaves a planet for
   another one, or a moon on the way home. (LOOP-FROM-A-MOON-NOT-TIMED)
-- **Loops and routes that dock at a base on the ground now wait for the launch site and the moon,**
-  as any landing there does, and no longer miss the moon. (LOOP-DOCK-AT-A-BASE-UNTIMES-THE-FLIGHT)
 - **Loops and routes to a moon, or home from it, launch about once a day,** when it stands over the
   launch site as recorded. Minmus and other tilted moons take one small burn on the way. (MOON-TURN)
 - **A looped flight to another planet starts with a fresh launch when you switch it on,** never
@@ -573,8 +569,8 @@ Not released yet.
   from the ground too. Its first two docks are at the real stations. (ROUTES-FINISH-1-0-6)
 - **A route's ship is drawn again after it leaves a station on the way,** not hidden for the rest of
   its trip. (ROUTE-SHIP-HIDDEN-AFTER-MIDDLE-STATION)
-- **Changing how often a supply route runs no longer delivers its last trip again:** the ship under
-  way flies on, and the next one leaves later. (ROUTE-INTERVAL-CHANGE-PAYS-A-RUN-AGAIN)
+- **Changing how often a route between orbiting stations runs no longer delivers at once:** the
+  ship under way flies on, and the next one leaves after the change. (ROUTES-FINISH-1-0-6)
 - **After a rewind, a supply route waits for a station a saved flight still uses,** and says until
   when. (X1-G1)
 - **A supply route whose base or station is gone reads Broken in red,** and says what you can do.
