@@ -4616,6 +4616,24 @@ namespace Parsek.Display
                     new StayEllipseLogState { RecordingId = recordingId, GroupIndex = -1, Reason = answer.Src },
                     LeglessFallbackFormatter, 5.0);
 
+            /// <summary>The plan with its orbit as the map draws the member's other conics, turned for a
+            /// loop whose whole path is (<see cref="GhostPlaybackLogic.TurnMapTailSegment"/>).</summary>
+            private StayEllipsePlan TurnStayOrbit(GameScenes scene, string recordingId, StayEllipsePlan plan)
+            {
+                CelestialBody body = plan.HasStayOrbit ? ResolveBodyByName(scene, plan.StayOrbit.bodyName) : null;
+                for (int mi = 0; body != null && mi < chainRunMemberTurnBackScratch.Count; mi++)
+                {
+                    Recording member = chainRunMemberScratch[mi].rec;
+                    if (member?.RecordingId != recordingId)
+                        continue;
+                    LoopTurnBack turnBack = chainRunMemberTurnBackScratch[mi];
+                    plan.StayOrbit = GhostPlaybackLogic.TurnMapTailSegment(
+                        member, plan.StayOrbit, turnBack.ReplayOffsetSeconds, body, "stay-ellipse", turnBack);
+                    break;
+                }
+                return plan;
+            }
+
             /// <summary>
             /// Enqueues the head's stay ellipse (3.5) under the recording's stay key, sampling it
             /// only when its key (group, piece, elements hash) changed, and logs <c>Stay ellipse
@@ -4626,6 +4644,7 @@ namespace Parsek.Display
                 StayEllipsePlan plan)
             {
                 if (string.IsNullOrEmpty(recordingId) || group == null || !plan.HasStayOrbit) return;
+                plan = TurnStayOrbit(scene, recordingId, plan);
                 string dictKey = CachedKey(stayEllipseDictKeys, null, recordingId);
                 var key = new StayEllipseKey
                 {

@@ -24,8 +24,11 @@ namespace Parsek
         private readonly string planet, moon;
         private readonly double planetDaySeconds, moonDaySeconds;
         private readonly LaunchTurnAxis axis;
+        private readonly Func<string, double, double> groundAngleDeg; // null on every turn but one OfPiece
 
         internal double Degrees { get; }
+        /// <summary>The turn of a tour's part in the frame stored elements live in; none on any other turn.</summary>
+        internal TrajectoryMath.AxisTurn Whole { get; }
         /// <summary>The recorded instant the turn begins: the arrival at the target on a turn made
         /// <see cref="AtArrival"/>, else the start of the flight.</summary>
         internal double StartUT { get; private set; } = double.NegativeInfinity;
@@ -52,6 +55,23 @@ namespace Parsek
             => new LaunchSideTurn(degrees, double.PositiveInfinity, target, targetDaySeconds, moon, moonDaySeconds)
                 { StartUT = arrivalUT };
 
+        /// <summary>The turn of everything flown near <paramref name="planet"/> between two recorded instants of a tour
+        /// (<c>Reaim.TourLaunch</c>), in the frame stored elements live in: every body there takes it, so it asks how far
+        /// round a body's ground stands by <paramref name="groundAngleDeg"/> (NaN for an unknown one). Pure.</summary>
+        internal static LaunchSideTurn OfPiece(TrajectoryMath.AxisTurn turn, double startUT, double endUT, string planet,
+            Func<string, double, double> groundAngleDeg)
+            => new LaunchSideTurn(turn, startUT, endUT, planet, groundAngleDeg);
+
+        private LaunchSideTurn(TrajectoryMath.AxisTurn turn, double startUT, double endUT, string planet,
+            Func<string, double, double> groundAngleDeg)
+        {
+            Whole = turn;
+            StartUT = startUT;
+            EndUT = endUT;
+            this.planet = planet;
+            this.groundAngleDeg = groundAngleDeg;
+        }
+
         /// <summary>True when the turn's (first) body is <paramref name="bodyName"/>. Pure.</summary>
         internal bool IsAt(string bodyName) => string.Equals(bodyName, planet, StringComparison.Ordinal);
 
@@ -63,14 +83,21 @@ namespace Parsek
         /// this turn like the ship's own.</summary>
         internal bool PiecesTurnTheirSamples => IsArrival && moon == null;
 
-        /// <summary>True when the turn is about the moon's tilted orbit normal, not the pole.</summary>
-        internal bool Tilts => axis != null;
+        /// <summary>True when the turn is a rotation (about the moon's tilted orbit normal, or any one of a tour's), not a
+        /// number of seconds of spin.</summary>
+        internal bool Tilts => axis != null || groundAngleDeg != null;
 
         /// <summary>The turn of a sample on <paramref name="bodyName"/> in that body's own frame as it stands
         /// at <paramref name="ut"/>; false on any other body and on a turn about the pole. Pure.</summary>
         internal bool TiltOf(string bodyName, double ut, out TrajectoryMath.AxisTurn turn)
         {
             turn = default(TrajectoryMath.AxisTurn);
+            if (groundAngleDeg != null)
+            {
+                double stands = groundAngleDeg(bodyName, ut);
+                turn = Whole.InFrameAt(stands);
+                return !double.IsNaN(stands);
+            }
             if (axis == null)
                 return false;
             bool atPlanet = string.Equals(bodyName, planet, StringComparison.Ordinal);
@@ -88,7 +115,7 @@ namespace Parsek
         /// <see cref="Tilts"/>. Pure.</summary>
         internal double ShiftSecondsFor(string bodyName)
         {
-            if (axis != null)
+            if (Tilts)
                 return 0.0;
             double day = string.Equals(bodyName, planet, StringComparison.Ordinal) ? planetDaySeconds
                 : string.Equals(bodyName, moon, StringComparison.Ordinal) ? moonDaySeconds : 0.0;
@@ -185,11 +212,30 @@ namespace Parsek
         /// that ends in orbit there or at a moon of it.</summary>
         internal LaunchSideTurn ArrivalTurn { get; private set; }
 
+        // A tour's turns in time order, null on every other unit.
+        private LaunchSideTurn[] pieceTurns;
+
+        /// <summary>The clock of one launch of a tour: it shifts nothing (the replay offset carries every sample of a
+        /// tour, <see cref="LoopTurnBackBodies.DrawnInSpace"/>) and turns each part near a planet by its own turn.</summary>
+        internal static LaunchCutClock OfTour(LaunchSideTurn[] pieceTurns)
+            => new LaunchCutClock(new double[0], new double[0], double.NegativeInfinity) { pieceTurns = pieceTurns };
+
         /// <summary>The window's turn at recorded time <paramref name="recordedUT"/>: <see cref="Turn"/>
-        /// before its end, <see cref="ArrivalTurn"/> from its start on, else null. Pure.</summary>
+        /// before its end, <see cref="ArrivalTurn"/> from its start on, a tour's own for the part flown then, else
+        /// null. Pure.</summary>
         internal LaunchSideTurn TurnAt(double recordedUT)
-            => Turn != null && recordedUT < Turn.EndUT ? Turn
+            => pieceTurns != null
+                ? PieceTurnAt(recordedUT)
+                : Turn != null && recordedUT < Turn.EndUT ? Turn
                 : ArrivalTurn != null && recordedUT >= ArrivalTurn.StartUT ? ArrivalTurn : null;
+
+        private LaunchSideTurn PieceTurnAt(double recordedUT)
+        {
+            foreach (LaunchSideTurn t in pieceTurns)
+                if (recordedUT >= t.StartUT && recordedUT <= t.EndUT)
+                    return t;
+            return null;
+        }
 
         /// <summary>This clock (or, for a null one, a clock that shifts nothing) with
         /// <paramref name="arrivalTurn"/>. Pure.</summary>

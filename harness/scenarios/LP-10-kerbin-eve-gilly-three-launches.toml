@@ -58,18 +58,20 @@ steps = [
   { cmd = "MissionConfig", args = { tree = "16af6b5e546a4bef86fcd8cde1ddc924", loop = "true" }, label = "mc", expect = "OK" },
   # "Warp to...": the first launch, from the pad.
   { cmd = "StartLoopPlayback", args = { tree = "16af6b5e546a4bef86fcd8cde1ddc924" }, label = "s0", expect = "OK", budget = 300 },
-  # Launch 0: 60 s before the edge Eve to Gilly, then 180 s after it.
+  # Launch 0: 60 s before the edge Eve to Gilly, then 60 s after it (on an orbit; from 170 s on the
+  # map draws recorded points, which no crossing line reads).
   { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+4139449}" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+4139461}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+4139689}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+4139701}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+4139569}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+4139581}", maxRate = "1" }, expect = "OK", budget = 180 },
   # The next launch.
   { cmd = "StartLoopPlayback", args = { tree = "16af6b5e546a4bef86fcd8cde1ddc924" }, label = "s1", expect = "OK", budget = 300 },
-  # Launch 1: 60 s before the edge Eve to Gilly, then 180 s after it.
+  # Launch 1: 60 s before the edge Eve to Gilly, then 60 s after it (on an orbit; from 170 s on the
+  # map draws recorded points, which no crossing line reads).
   { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+4300223}" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+4300235}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+4300463}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+4300475}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+4300343}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+4300355}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Save and load with the ship at Gilly: the loop keeps its next launch.
   { cmd = "SaveGame", args = { name = "quicksave" }, expect = "OK", budget = 120 },
   { cmd = "LoadGame", args = { save = "${runSave}", name = "quicksave", playerLoad = "true" }, expect = "OK", budget = 300 },
@@ -78,11 +80,12 @@ steps = [
   { cmd = "EnterMapView", expect = "OK", budget = 60 },
   # And the one after it.
   { cmd = "StartLoopPlayback", args = { tree = "16af6b5e546a4bef86fcd8cde1ddc924" }, label = "s2", expect = "OK", budget = 300 },
-  # Launch 2: 60 s before the edge Eve to Gilly, then 180 s after it.
+  # Launch 2: 60 s before the edge Eve to Gilly, then 60 s after it (on an orbit; from 170 s on the
+  # map draws recorded points, which no crossing line reads).
   { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+4072410}" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+4072422}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+4072650}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+4072662}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+4072530}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+4072542}", maxRate = "1" }, expect = "OK", budget = 180 },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
 

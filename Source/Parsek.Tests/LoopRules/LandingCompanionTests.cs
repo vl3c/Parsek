@@ -270,8 +270,11 @@ namespace Parsek.Tests.LoopRules
             List<Recording> mates = LetGo(f, release);
             StayInOrbit(f, mates, park.EndUT - 60.0);
             LoopFlight l = Looped(f);
-            Holds(l, 1, Shown(l, Over(release, park.EndUT - 60.0)));
+            Holds(l, 1, Shown(l, Over(release, park.EndUT - 60.0)), LapsLeftIn(target));
         }
+
+        // With or without a second ship, a loop leaves no lap out of a three-lap parking orbit at Dres (plan step 5.4).
+        private static LoopRule[] LapsLeftIn(string body) => body == "Dres" ? new[] { LoopRule.Wait } : new LoopRule[0];
 
         // The recorded instants the loop shows, not those in the laps it leaves out.
         internal static IEnumerable<double> Shown(LoopFlight l, IEnumerable<double> uts)
@@ -344,7 +347,7 @@ namespace Parsek.Tests.LoopRules
             AuditResult audit = RuleAudit.Run(l, 4);
             List<RuleBreak> broken = Situations.Judge(l, audit);
             output.WriteLine(audit.Table());
-            Assert.True(broken.All(b => body == "Moho" && b.Rule == LoopRule.EdgeJump), string.Join("\n", broken) + "\n" + audit.Table());
+            Assert.True(broken.All(b => body == "Moho" && b.Rule == LoopRule.EdgeJump || LapsLeftIn(body).Contains(b.Rule)), string.Join("\n", broken) + "\n" + audit.Table());
             Assert.Equal(4, audit.Of(LoopEventKind.Landing).Count());
             Assert.True(audit.Worst(LoopEventKind.Landing) < 1.0, audit.Worst(LoopEventKind.Landing).ToString("R", IC));
             Assert.Equal(8, audit.Of(LoopEventKind.Liftoff).Count());

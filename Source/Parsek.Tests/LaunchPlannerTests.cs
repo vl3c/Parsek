@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using Parsek.Logistics;
+using Parsek.Tests.Generators;
 using Xunit;
 using F = Parsek.Tests.RouteDestinationLockTests;
 
@@ -51,7 +52,7 @@ namespace Parsek.Tests
         [Fact]
         public void TheTable_IsInThisOrder()
         {
-            Assert.Equal(new[] { "both-stations", "turned-ground-launch", "whole-periods", "between-planets" },
+            Assert.Equal(new[] { "both-stations", "turned-ground-launch", "turned-to-moon", "whole-periods", "between-planets" },
                 MissionLoopUnitBuilder.LaunchMethods.Select(m => m.Name));
         }
 
@@ -159,11 +160,15 @@ namespace Parsek.Tests
             StationLadder.GroundLaunchesTurnForTesting = false;
             BuildPadRoute();
             Assert.Contains("method=whole-periods refused=[both-stations: starts-at-no-station; "
+                + "turned-ground-launch: ground-launch-not-turned; turned-to-moon: not-a-planet-and-its-moon]", Line());
+            lines.Clear();
+            BuildMunLoop();
+            Assert.Contains("method=turned-to-moon refused=[both-stations: no-destination-station; "
                 + "turned-ground-launch: ground-launch-not-turned]", Line());
             lines.Clear();
             BuildPlanetLoop();
             Assert.Contains("method=between-planets refused=[both-stations: no-destination-station; "
-                + "turned-ground-launch: ground-launch-not-turned; whole-periods: to-another-planet]", Line());
+                + "turned-ground-launch: ground-launch-not-turned; turned-to-moon: not-a-planet-and-its-moon; whole-periods: to-another-planet]", Line());
             lines.Clear();
             MissionLoopUnitBuilderTests.BuildFlownDunaDirectUnit(forceFaithful: true);
             Assert.Contains("method=none", Line());
@@ -226,9 +231,42 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void WholePeriods_Refuses()
+        public void TurnedToMoon_Refuses()
         {
             LaunchMethod method = MissionLoopUnitBuilder.LaunchMethods[2];
+            LaunchPlanRequest taken = RequestOf(BuildMunLoop);
+            LaunchPlan plan = LaunchPlan.AsRecorded(1.0, 2.0, 3.0);
+            Assert.Null(method.Apply(taken, plan));
+            Assert.True(plan.PhaseLocked && plan.RelaunchSchedule != null && plan.CadenceSeconds >= taken.Span);
+            Refuses(method, taken, "timed-as-before", (ref LaunchPlanRequest r) =>
+                r.Settings = LaunchSettings.For(r.Mission, UnitTiming.Earlier()));
+            Refuses(method, taken, "starts-at-a-station", (ref LaunchPlanRequest r) =>
+                r.Trip = RequestOf(BuildStationRoute).Trip);
+            Refuses(method, taken, "meets-a-station-in-orbit", (ref LaunchPlanRequest r) =>
+                r.StationLock.State = StationLockState.MultipleStations);
+            Refuses(method, taken, "not-a-planet-and-its-moon", (ref LaunchPlanRequest r) =>
+                r.Bodies = new ChangedStations(r.Bodies));
+            Refuses(method, taken, "no-schedule", (ref LaunchPlanRequest r) => r.ReferenceUT = double.NaN);
+            Refuses(method, taken, "several-at-once", (ref LaunchPlanRequest r) =>
+            {
+                // One place to wait for, so the windows are an even step.
+                r.Extraction.Constraints = r.Extraction.Constraints.Take(1).ToList();
+                r.Periods.P = r.OverlapCadenceSeconds = 0.4 * r.Span;
+            });
+            // A chain counts its launches from its base, unless a hand-over starts it over.
+            taken.Mission.RouteCarriesLaunchChain = true;
+            taken.Mission.RouteLadderBaseDeferred = true;
+            Refuses(method, taken, "base-deferred", (ref LaunchPlanRequest r) => r.Settings = LaunchSettings.For(r.Mission));
+            taken.Settings = LaunchSettings.For(taken.Mission, UnitTiming.From(10.0));
+            Assert.Null(method.Apply(taken, LaunchPlan.AsRecorded(1.0, 2.0, 3.0)));
+            // A moon that is never in its place again.
+            Refuses(method, RequestOf(BuildTiltedMoonLoop), "moon-out-of-place", (ref LaunchPlanRequest r) => { });
+        }
+
+        [Fact]
+        public void WholePeriods_Refuses()
+        {
+            LaunchMethod method = MissionLoopUnitBuilder.LaunchMethods[3];
             StationLadder.GroundLaunchesTurnForTesting = false;
             LaunchPlanRequest taken = RequestOf(BuildPadRoute);
             Assert.Null(method.Apply(taken, LaunchPlan.AsRecorded(1.0, 2.0, 3.0)));
@@ -242,7 +280,7 @@ namespace Parsek.Tests
         [Fact]
         public void BetweenPlanets_Refuses()
         {
-            LaunchMethod method = MissionLoopUnitBuilder.LaunchMethods[3];
+            LaunchMethod method = MissionLoopUnitBuilder.LaunchMethods[4];
             LaunchPlanRequest taken = RequestOf(BuildPlanetLoop);
             LaunchPlan plan = LaunchPlan.AsRecorded(1.0, 2.0, 3.0);
             Assert.Null(method.Apply(taken, plan));
@@ -299,6 +337,21 @@ namespace Parsek.Tests
         {
             RecordingStore.ResetForTesting();
             StationOverheadTests.Schedule(out _, out _);
+        }
+
+        private static void BuildMunLoop() => BuildMoonLoop("mun-orbit-recorded");
+
+        private static void BuildTiltedMoonLoop() => BuildMoonLoop("minmus-orbit-recorded");
+
+        private static void BuildMoonLoop(string fixture)
+        {
+            RecordingStore.ResetForTesting();
+            Assert.True(OptimizerRepeatPassSweepTests.LoadFixture(Path.Combine(FixtureCorpus.HarnessSavesRoot(), fixture)) > 0);
+            RecordingTree tree = RecordingStore.CommittedTrees[0];
+            Assert.True(MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(
+                new Mission("m", tree.Id, fixture) { LoopPlayback = true, LoopTimeUnit = LoopTimeUnit.Auto },
+                RecordingStore.CommittedTrees.ToList(), RecordingStore.CommittedRecordings.ToList(), 30.0,
+                new MoonSystemBodies(), TransitedBodyRotationMode.Loose, false, out _));
         }
 
         private static void BuildPlanetLoop() => MissionLoopUnitBuilderTests.BuildFlownDunaDirectUnit(forceFaithful: false);

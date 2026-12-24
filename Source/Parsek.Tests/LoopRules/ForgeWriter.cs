@@ -19,7 +19,7 @@ namespace Parsek.Tests.LoopRules
     /// </summary>
     internal sealed class ForgeWriter
     {
-        internal const uint ShipPid = 2710511000u;
+        internal const uint ShipPid = 2710511000u, BasePid = 2710519000u;
         private const double BurnHalfSeconds = 10.0, BesideSeconds = 10.0, EdgeSeconds = 0.02;
 
         private readonly LoopWorld world;
@@ -37,22 +37,17 @@ namespace Parsek.Tests.LoopRules
         }
 
         internal static ForgedFlight Write(LoopWorld world, ForgeSky sky, List<Piece> pieces, List<ForgedEvent> events,
-            List<ForgedStation> stations)
+            List<ForgedStation> stations, string key, bool fromBase = false)
         {
-            string key = string.Join("|", events.Select(e => e.Kind + e.Body + e.UT.ToString("R", CultureInfo.InvariantCulture)));
             var w = new ForgeWriter(world, sky, Id(key, 0));
             w.Rows(pieces, stations);
+            if (fromBase)
+                w.rows[0].RouteOriginProof = LoadedAt(BasePid, Id(key, 2000), "Base", pieces[0].Body, pieces[0].Lat, pieces[0].Lon, true);
             foreach (ForgedStation s in stations) s.Orbit = s.Conic.ToSegment(s.Body, pieces[0].StartUT, pieces[pieces.Count - 1].EndUT);
             return new ForgedFlight(w.tree, w.Commit(), stations, events, pieces, sky);
         }
 
-        // The same flight has the same ids in every run.
-        private static string Id(string key, int salt)
-        {
-            ulong a = 14695981039346656037UL + (ulong)salt, b = 1099511628211UL * (ulong)(salt + 7);
-            foreach (char c in key) { a = (a ^ c) * 1099511628211UL; b = (b + c) * 6364136223846793005UL + a; }
-            return a.ToString("x16") + b.ToString("x16");
-        }
+        private static string Id(string key, int salt) => ForgeIds.Id(key, salt);
 
         private string NextId() => Id(id, rows.Count + tree.BranchPoints.Count + 1);
 
@@ -204,14 +199,17 @@ namespace Parsek.Tests.LoopRules
         private RouteOriginProof Loaded(ForgedStation st, Piece p)
         {
             TrajectoryPoint at = Point(p.Body, p.StartUT, st.Conic.Pos);
-            return new RouteOriginProof
-            {
-                StartDockedOriginVesselPid = st.Pid, StartDockedOriginVesselGuid = st.LaunchGuid, StartDockedOriginRootPartUId = st.Pid + 1u,
-                StartDockedOriginVesselName = st.Name, StartDockedOriginBindState = StartDockedOriginBindState.BoundAtUndock,
-                StartDockedOriginPickupValidated = true, StartDockedOriginPickupKind = OriginPickupKind.Gain,
-                StartDockedOriginBodyName = st.Body, StartDockedOriginLatitude = at.latitude, StartDockedOriginLongitude = at.longitude,
-            };
+            return LoadedAt(st.Pid, st.LaunchGuid, st.Name, st.Body, at.latitude, at.longitude, false);
         }
+
+        private static RouteOriginProof LoadedAt(uint pid, string guid, string name, string body, double lat, double lon, bool onGround)
+            => new RouteOriginProof
+            {
+                StartDockedOriginVesselPid = pid, StartDockedOriginVesselGuid = guid, StartDockedOriginRootPartUId = pid + 1u,
+                StartDockedOriginVesselName = name, StartDockedOriginBindState = StartDockedOriginBindState.BoundAtUndock,
+                StartDockedOriginPickupValidated = true, StartDockedOriginPickupKind = OriginPickupKind.Gain,
+                StartDockedOriginBodyName = body, StartDockedOriginLatitude = lat, StartDockedOriginLongitude = lon, StartDockedOriginIsSurface = onGround,
+            };
 
         // ------------------------------------------------------------------ sections
 
@@ -387,6 +385,7 @@ namespace Parsek.Tests.LoopRules
         {
             if (RecordingStore.CommittedRecordings.Count > 0)
                 throw new InvalidOperationException("a flight is forged with an empty RecordingStore");
+            var written = new HashSet<string>(rows.Select(r => r.RecordingId));
             foreach (Recording r in rows)
             {
                 r.ExplicitStartUT = r.TrackSections[0].startUT;
@@ -403,6 +402,7 @@ namespace Parsek.Tests.LoopRules
             CommittedListOptimizer.RunOptimizationPass();
             List<Recording> committed = RecordingStore.CommittedRecordings.ToList();
             RecordingStore.ResetForTesting();
+            ForgeIds.Settle(tree, committed, written);
             return committed;
         }
     }

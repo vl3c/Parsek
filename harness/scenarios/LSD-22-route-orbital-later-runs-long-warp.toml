@@ -1,0 +1,183 @@
+schema = 1
+id = "LSD-22-route-orbital-later-runs-long-warp"
+tier = "operator"
+# =====================================================================================
+# LSD-22: THE THIRD AND FOURTH DELIVERY OF ONE ROUTE BETWEEN TWO ORBITING STATIONS, UNDER ONE LONG
+# WARP, AFTER THE DESTINATION WAS MOVED ON ITS ORBIT. The launches after the move circle two laps
+# each, the start station pays their propellant, and every total is exact (todo
+# ROUTES-FINISH-1-0-6 C3, plan docs/dev/plans/plan-one-launch-planner.md 4.5).
+#
+# AUTHORED 2026-12-24, never flown.
+#
+# WHAT IS NEW HERE. LSD-7 and LSD-10 fly or announce ONE circling launch. LSD-8 and IR-6b warp over
+# several launches that are all as recorded. No lane flew two circling launches in a row, had the
+# second planned from the first one's stored laps, warped over both, or read the propellant twice.
+#
+# THE FIXTURE is LSD-7's `bdock-redock-transfer-recorded` (Station A pid 2710512000, Station B pid
+# 2710513000, save UT 3900.37; 45 Ore per run in 162.38 s) with IR-6b's cargo, A 225 and B 0, and
+# LSD-7's MonoPropellant tank on Station A, 50 of 100.
+#
+# NO TIME JUMP (LSD-10's header).
+#
+# THE DRIVE:
+#   1. LoadGame focused on Station A, create "LSD22 Ore Run", activate (about UT 3960).
+#   2. 50x to 6600: runs 1 and 2 deliver as recorded. A 135, B 90, no propellant spent.
+#   3. `SetVesselOrbit op=phase dDeg=12` on Station B; 1x to 6610.
+#   4. Space Center; ONE 1000x warp to 18300 over launch 8298.90, dock 12311.65, launch 14169.37 and
+#      dock 18183.03. A 45, B 180.
+#
+# THE NUMBERS come from flying these steps with no game (`RouteTimelineLaneTests`):
+#   12 degrees is 1957.13 x 12 / 360 = 65.24 s ahead. Run 3 keeps launch 8298.90 and circles 2 x
+#        1925.19 s for 21.86 m/s; run 4 leaves at 14169.37 and circles 2 x 1925.64 s for 21.50 m/s.
+#   MonoPropellant 3.703 + 3.643 = 7.35 of 50, 42.65 left (LSD-7's ship: 1.602 t, 240 s).
+#   A reading of Station A 3 s off (LSD-17's pins) moves each launch by 3 s, a lap by 1.5 s and the
+#        propellant by 0.4 in all, and leaves the docks alone; the laps stay two. The pins and the
+#        0.45 tolerance take that. At 10 degrees a reading 1 s off already picks one lap instead of
+#        two, so this lane moves B by 12.
+#   The tick at 1000x sees 20 game seconds a frame: `runUT=` is the dock itself.
+#   Recordings: the fixture's 10.
+#
+# FIRST-FLIGHT WATCH ITEMS (not verified here):
+#   - the four runs' rows: a warp folds them into one stored row, the list still counts four;
+#   - the propellant debit on the unloaded path at the Space Center, twice.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: LSD-7's host and tank, IR-6b's cargo. Not folded into LSD-7, whose player waits at B
+#     for the first dock, nor into LSD-10, which puts B back.
+#   2 explicit-UT waits only (6600 / 6610 / 18300). 3 one 10 s stretch at 1x: the tick reads the move.
+#   4 11,700 game s at 1000x and 2,640 at 50x (about 65 s wall). 5 no burn, no coast.
+#   6 a seam lane; retry once. 7 tight windows: recordings 10..10, cargo and propellant by `expect`
+#     reads, the counters exact. 8 tier operator until the first green flight (expected wall about
+#     4 min). 9 flight_efficiency.py owed after it.
+# =====================================================================================
+description = "LSD-22 the third and fourth delivery of one orbital route under one long warp, the destination moved before them (plan-one-launch-planner 4.5, todo ROUTES-FINISH-1-0-6 C3): on bdock-redock-transfer-recorded the route from Station A (225 Ore, 50 MonoPropellant) to Station B (empty) delivers twice as recorded, Station B is put 12 degrees ahead on its orbit, and one 1000x warp from the Space Center passes two launches that circle two laps each (8298.90 and 14169.37) and their docks (12311.65 and 18183.03): A 45, B 180, 7.35 MonoPropellant paid, four runs and four deliveries on the books."
+instanceProfile = "stock-minimal"
+tags = ["logistics", "route", "station-ladder", "circling", "live-state", "warp", "LSD-22", "pending-flight"]
+
+[fixture]
+saveTemplate = "fixtures/saves/bdock-redock-transfer-recorded"
+injectedRecordings = "none"
+craft = []
+
+[[fixture.liveState]]
+# Station A: five runs' Ore, and LSD-7's MonoPropellant tank, which pays for the circling.
+pid = 2710512000
+resources = { Ore = "full" }
+addTanks = [{ part = "probeCoreOcto.v2", resource = "MonoPropellant", amount = 50, maxAmount = 100 }]
+
+[[fixture.liveState]]
+pid = 2710513000
+resources = { Ore = "empty" }
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",               args = { save = "${runSave}", name = "persistent", focusPid = "2710512000" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",          expect = "OK" },
+  { cmd = "DiscardTree",            expect = "OK" },
+  { cmd = "SetSetting",             args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",             args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "ReadVesselResources",    args = { pid = "2710512000", resources = "Ore", expect = "Ore:225", tolerance = "0.01" }, label = "r0a", expect = "OK" },
+  { cmd = "ReadVesselResources",    args = { pid = "2710513000", resources = "Ore", expect = "Ore:0", tolerance = "0.01" }, label = "r0b", expect = "OK" },
+  { cmd = "ReadVesselResources",    args = { pid = "2710512000", resources = "MonoPropellant", expect = "MonoPropellant:50", tolerance = "0.01" }, label = "r0m", expect = "OK" },
+  { cmd = "ListHandles",            args = { kind = "committed" }, label = "c0", expect = "OK" },
+  { cmd = "SealSlot",               args = { tree = "${c0.rec0tree}" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand",           args = { action = "create", tree = "${c0.rec0tree}", name = "LSD22 Ore Run" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand",           args = { action = "activate", route = "LSD22 Ore Run" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark",            args = { label = "lsd22-active" }, expect = "OK" },
+  # 2: runs 1 and 2, as recorded.
+  { cmd = "WarpToUT",               args = { ut = "6600", maxRate = "50" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark",            args = { label = "lsd22-two" }, expect = "OK" },
+  { cmd = "ListHandles",            args = { kind = "routes" }, expect = "OK" },
+  { cmd = "ReadVesselResources",    args = { pid = "2710512000", resources = "Ore", expect = "Ore:135", tolerance = "0.01" }, label = "r1a", expect = "OK" },
+  { cmd = "ReadVesselResources",    args = { pid = "2710513000", resources = "Ore", expect = "Ore:90", tolerance = "0.01" }, label = "r1b", expect = "OK" },
+  { cmd = "ReadVesselResources",    args = { pid = "2710512000", resources = "MonoPropellant", expect = "MonoPropellant:50", tolerance = "0.01" }, label = "r1m", expect = "OK" },
+  # 3: Station B 12 degrees ahead on its own orbit, in the wait for run 3.
+  { cmd = "SetVesselOrbit",         args = { pid = "2710513000", op = "phase", dDeg = "12" }, label = "ph", expect = "OK" },
+  { cmd = "WarpToUT",               args = { ut = "6610", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark",            args = { label = "lsd22-moved" }, expect = "OK" },
+  # 4: one warp from the Space Center over launch, laps and dock of runs 3 and 4.
+  { cmd = "SetSetting",             args = { name = "autoMerge", value = "true" }, expect = "OK" },
+  { cmd = "ExitToSpaceCenter",      expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",               args = { ut = "18300", maxRate = "1000" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark",            args = { label = "lsd22-four" }, expect = "OK" },
+  { cmd = "ListHandles",            args = { kind = "routes" }, expect = "OK" },
+  { cmd = "ReadVesselResources",    args = { pid = "2710512000", resources = "Ore", expect = "Ore:45", tolerance = "0.01" }, label = "r2a", expect = "OK" },
+  { cmd = "ReadVesselResources",    args = { pid = "2710513000", resources = "Ore", expect = "Ore:180", tolerance = "0.01" }, label = "r2b", expect = "OK" },
+  { cmd = "ReadVesselResources",    args = { pid = "2710512000", resources = "MonoPropellant", expect = "MonoPropellant:42.65", tolerance = "0.45" }, label = "r2m", expect = "OK" },
+  { cmd = "SaveGame",               expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",           expect = "OK" },
+]
+
+[dimensionsCovered]
+D10 = ["delivery", "resource-cargo", "dispatch-cadence"]
+D14 = ["kerbin", "sandbox", "scene-flight", "warp-rails"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The fixture's committed tree; this lane records nothing.
+count = { min = 10, max = 10 }
+
+[expectations.routes]
+# Report-only until the first green flight.
+count                 = { min = 1, max = 1 }
+dormant               = { max = 0 }
+stops                 = { min = 1, max = 1 }
+completedCycles       = { min = 4, max = 4 }
+skippedCycles         = { min = 0, max = 0 }
+statuses              = { Active = { min = 1, max = 1 } }
+connectionKinds       = { DockingPort = { min = 1, max = 1 } }
+destinationVesselPids = ["2710513000"]
+
+[expectations.logContracts]
+required = [
+  "routecommand complete action=create tree=[0-9a-f]{32} route=[^ \\r\\n]+ name='LSD22 Ore Run' status=Paused ",
+  "routecommand complete action=activate route=[^ \\r\\n]+ name='LSD22 Ore Run' match=[^ \\r\\n]+ statusBefore=Paused status=Active",
+  # Runs 1 and 2 as recorded; no lap, no propellant.
+  "(?s)MISSIONMARK label=lsd22-active (?:(?!MISSIONMARK label=lsd22-two ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-0 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=1 runUT=454[4-9]\\.[0-9]+",
+  "(?s)MISSIONMARK label=lsd22-active (?:(?!MISSIONMARK label=lsd22-two ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-1 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=2 runUT=650[1-7]\\.[0-9]+",
+  "(?s)MISSIONMARK label=lsd22-two (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='LSD22 Ore Run' status=Active completed=2 skipped=0 cursor=1 [^\\r\\n]* dispatched=2 debited=2 pickedUp=0 delivered=2 ",
+  # THE MOVE: run 3 keeps its launch and now circles two laps.
+  "(?s)MISSIONMARK label=lsd22-two (?:(?!MISSIONMARK label=lsd22-moved ).)*?setvesselorbit applied: op=phase pid=2710513000 vessel='Station B' body=Kerbin [^\\r\\n]* dDeg=12\\.000 ahead=65\\.2[0-9]s",
+  "(?s)MISSIONMARK label=lsd22-two (?:(?!MISSIONMARK label=lsd22-moved ).)*?Route ladder base: route [^ \\r\\n]+ base cycle=1 rung=1 laps=0 ut=634[0-5]\\.[0-9]+ \\(was [^)\\r\\n]*\\) next cycle=2 rung=3 laps=0 ut=(?:829[5-9]\\.[0-9]+|830[0-2]\\.[0-9]+) circling base=\\[none\\] next=\\[at=484\\.[45][0-9] 2x192[2-8]\\.[0-9]{2}s dv=2[0-3]\\.[0-9]{2} [^\\]\\r\\n]*\\] consumed=1 at ut=",
+  # ONE WARP: launch 3, dock 3, launch 4, dock 4, each with its own two laps, in that order.
+  "(?s)MISSIONMARK label=lsd22-moved (?:(?!MISSIONMARK label=lsd22-four ).)*?Route ladder base: route [^ \\r\\n]+ base cycle=2 rung=3 laps=0 ut=(?:829[5-9]\\.[0-9]+|830[0-2]\\.[0-9]+) \\(was [^)\\r\\n]*\\) next cycle=3 rung=3 laps=0 ut=(?:1416[6-9]|1417[0-3])(?:\\.[0-9]+)? circling base=\\[at=484\\.[45][0-9] 2x192[2-8]\\.[0-9]{2}s dv=2[0-3]\\.[0-9]{2} [^\\]\\r\\n]*\\] next=\\[at=484\\.[45][0-9] 2x192[2-8]\\.[0-9]{2}s dv=2[0-3]\\.[0-9]{2} [^\\]\\r\\n]*\\] consumed=1 at ut=",
+  "(?s)MISSIONMARK label=lsd22-moved (?:(?!MISSIONMARK label=lsd22-four ).)*?CirclingFuelPayment: route [^ \\r\\n]+ cycle=cycle-2 ut=[0-9.]+ originPid=2710512000 due=MonoPropellant=3\\.[4-9][0-9]{2} paid=MonoPropellant=3\\.[4-9][0-9]{2} short=0 row=1",
+  "(?s)MISSIONMARK label=lsd22-moved (?:(?!MISSIONMARK label=lsd22-four ).)*?Delivery write: route=[^ \\r\\n]+ dest=Station B pid=2710513000 resource=Ore requested=(?:45|44\\.9[0-9]*|45\\.0[0-9]*) written=(?:45|44\\.9[0-9]*|45\\.0[0-9]*) tankBefore=(?:90|89\\.9[0-9]*|90\\.0[0-9]*) tankAfter=(?:135|134\\.9[0-9]*|135\\.0[0-9]*) ",
+  "(?s)MISSIONMARK label=lsd22-moved (?:(?!MISSIONMARK label=lsd22-four ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-2 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=3 runUT=12(?:30[89]|31[0-5])\\.[0-9]+",
+  "(?s)MISSIONMARK label=lsd22-moved (?:(?!MISSIONMARK label=lsd22-four ).)*?cycle=cycle-2 FIRED full cycle (?:(?!MISSIONMARK label=lsd22-four ).)*?Route ladder base: route [^ \\r\\n]+ base cycle=3 rung=3 laps=0 ut=(?:1416[6-9]|1417[0-3])(?:\\.[0-9]+)? \\(was [^)\\r\\n]*\\) next cycle=4 [^\\r\\n]*circling base=\\[at=484\\.[45][0-9] 2x192[2-8]\\.[0-9]{2}s dv=2[0-3]\\.[0-9]{2} [^\\]\\r\\n]*\\] [^\\r\\n]*consumed=2 at ut=",
+  "(?s)MISSIONMARK label=lsd22-moved (?:(?!MISSIONMARK label=lsd22-four ).)*?CirclingFuelPayment: route [^ \\r\\n]+ cycle=cycle-3 ut=[0-9.]+ originPid=2710512000 due=MonoPropellant=3\\.[4-9][0-9]{2} paid=MonoPropellant=3\\.[4-9][0-9]{2} short=0 row=1",
+  "(?s)MISSIONMARK label=lsd22-moved (?:(?!MISSIONMARK label=lsd22-four ).)*?Delivery write: route=[^ \\r\\n]+ dest=Station B pid=2710513000 resource=Ore requested=(?:45|44\\.9[0-9]*|45\\.0[0-9]*) written=(?:45|44\\.9[0-9]*|45\\.0[0-9]*) tankBefore=(?:135|134\\.9[0-9]*|135\\.0[0-9]*) tankAfter=(?:180|179\\.9[0-9]*|180\\.0[0-9]*) ",
+  "(?s)MISSIONMARK label=lsd22-moved (?:(?!MISSIONMARK label=lsd22-four ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-3 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=4 runUT=181(?:79|8[0-7])\\.[0-9]+",
+  "(?s)MISSIONMARK label=lsd22-four (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='LSD22 Ore Run' status=Active completed=4 skipped=0 cursor=3 [^\\r\\n]* dispatched=4 debited=4 pickedUp=0 delivered=4 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "routecommand rejected",
+  "routecommand refused",
+  "warptout refused",
+  "setvesselorbit refused",
+  "readvesselresources expect [^\\r\\n]*match=false",
+  "LoopRoute: route [^ \\r\\n]+ cycle=cycle-[0-9]+ BLOCKED",
+  "LoopRoute: route [^ \\r\\n]+ cycle=cycle-[0-9]+ replay backstop",
+  # Each run once, and no fifth.
+  "(?s)cycle=cycle-0 FIRED full cycle.*cycle=cycle-0 FIRED full cycle",
+  "(?s)cycle=cycle-1 FIRED full cycle.*cycle=cycle-1 FIRED full cycle",
+  "(?s)cycle=cycle-2 FIRED full cycle.*cycle=cycle-2 FIRED full cycle",
+  "(?s)cycle=cycle-3 FIRED full cycle.*cycle=cycle-3 FIRED full cycle",
+  "cycle=cycle-4 FIRED",
+  # Runs of this route are thousands of seconds apart: two at once is a missed tick.
+  "Route catch-up: flew (?:[2-9]|[1-9][0-9]+) window",
+  "SourceChanged/[a-z-]+-drift id=",
+  "station-off-orbit",
+]
+
+[runtime]
+# One LoadGame (300 s), three warps 720, one exit to the Space Center, a seal, a route create,
+# nine tank reads and a save.
+budgetSeconds = 1800
+
+[retry]
+policy = "once"
