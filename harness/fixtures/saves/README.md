@@ -2020,7 +2020,7 @@ Harvested with `--keep-parsek`.
 Recorded by lane `TOF-1-slow-duna-trip-record` on `kerbin-park-nerv-duna`: a nuclear ship leaves an orbit
 round Kerbin on a computed burn, goes 1.6 times round the Sun (21 million s) and into orbit round Duna. One
 recording in one committed tree; the save also holds the tree's in-flight copy. The first recorded trip of
-more than one and a half turns, which the re-aim does not fly yet. Harvested with `--keep-parsek`.
+more than one and a half turns; its loop leaves the whole turn out (LP-15). Harvested with `--keep-parsek`.
 
 ### jool-fast-trip-recorded (GAME Mode = SANDBOX, flown and recorded)
 

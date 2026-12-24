@@ -228,6 +228,7 @@ namespace Parsek.Tests
         [InlineData("LP-10-kerbin-eve-gilly-three-launches.toml")]
         [InlineData("LP-11-kerbin-eeloo-three-launches.toml")]
         [InlineData("LP-12-sun-orbit-dres-three-launches.toml")]
+        [InlineData("LP-15-slow-duna-trip-three-launches.toml")]
         [InlineData("FFL-3-kerbin-duna-burn-round-the-sun.toml")]
         [InlineData("FFL-7-minmus-ground-duna-orbit.toml")]
         [InlineData("FFL-8-minmus-orbit-duna-landing.toml")]

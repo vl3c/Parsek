@@ -192,9 +192,9 @@ Rules: `docs/dev/route-and-loop-rules.md`. The detail is in the plan named.
    model it costs at most 41 m/s for Minmus, 130 Pol, 160 Gilly, 560 Bop from a low orbit round the planet.
    A landing on the moon comes down up to 168 km beside its place after laps changed round the planet
    (`kerbin-mun-landing` in `ForgedMatrixTests`): `LandingAfterLaps` moves landings on the planet only.
-4. Shorter waits, one lap for every kind: ~~whole turns round the Sun left out~~ built 2026-12-24 for a wait
-   before a big burn (`plan-reaim-two-arc-trips.md` step 5, lanes LH-3 and LP-6); a trip of 1.6 turns with no
-   burn (step 6 there, recorded as `duna-slow-trip-recorded`) and waits round one planet are open.
+4. Shorter waits, one lap for every kind: ~~whole turns round the Sun left out~~ built 2026-12-24, for a wait
+   before a big burn (`plan-reaim-two-arc-trips.md` step 5, lanes LH-3 and LP-6) and for a trip of more than a
+   turn with no burn (step 6 there, lane LP-15); waits round one planet are open.
 5. ~~Landings, stations and moons at the other planet for flights that leave a moon.~~ Built 2026-12-24
    (`plan-reaim-moon-launch.md` section 15); a recorded flight of that shape and its lanes are owed.
 6. Docked stays in orbit cut to the station's lap in every shape, not only the round trip and A to B
@@ -223,9 +223,8 @@ Stops in orbit of a looped mission stay as recorded apart from item 4 (row L5).
 - Step 6 (design: `plan-slingshot-missions.md`): slingshot missions (`FLYBY-SEAM-CENSUS-MISSES-JUMPS`), and steps 6 to 8 of
   `plan-reaim-two-arc-trips.md`: transfers of more than 1.5 turns, fast open paths round the Sun,
   flights that start round the Sun. The last three each need a recording lane first, authored
-  2026-12-24 and all three recorded: TOF-1 (Duna in 1.6 turns, `duna-slow-trip-recorded`: the re-aim
-  refuses it as more than one turn, so the loop repeats the recorded path and steps 322 spheres at
-  Kerbin's edge), TOF-2 (Jool on an open Sun path in 0.36 of the usual time, `jool-fast-trip-recorded`:
+  2026-12-24 and all three recorded: TOF-1 (Duna in 1.6 turns, `duna-slow-trip-recorded`: built
+  the same day, its whole turn is left out and the rest is aimed, 4.3 item 4), TOF-2 (Jool on an open Sun path in 0.36 of the usual time, `jool-fast-trip-recorded`:
   the re-aim takes it but throws away every open path, so three launches of five step 96 to 255 spheres
   at Kerbin's edge and the other two are aimed on a stretched closed path, corners of 118 to 164 degrees;
   0.3 asks for more than the ship holds) and SUN-1 (from a Sun orbit to Dres,

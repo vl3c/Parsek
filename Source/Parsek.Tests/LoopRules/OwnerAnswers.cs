@@ -53,8 +53,9 @@ namespace Parsek.Tests.LoopRules
                 foreach (AuditLaunch l in audit.Launches)
                 {
                     double Live(LoopEvent e) => audit.Rows.First(r => r.Launch == l.Cycle && ReferenceEquals(r.Event, e)).LiveUT;
-                    // Whole turns round the Sun the launch leaves out are no part of the time (section 15, a long wait).
-                    double flown = enters.UT - leaves.UT - LaunchTable.Cuts(f.Unit, l.Cycle)
+                    // Whole turns round the Sun are left out and no part of the time (section 15, a long wait). The other cuts
+                    // of a launch may be how it flies a shorter way, so they do not count.
+                    double flown = enters.UT - leaves.UT - (f.Unit.ReaimPlan?.KeptLeg?.Cuts ?? new KeptFirstLeg.LeftOutTurns[0])
                         .Sum(c => Math.Max(0.0, Math.Min(enters.UT, c.EndUT) - Math.Max(leaves.UT, c.StartUT)));
                     double off = Math.Abs((Live(enters) - Live(leaves)) / flown - 1.0);
                     if (off > FlightTimeShare)

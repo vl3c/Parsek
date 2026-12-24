@@ -736,6 +736,77 @@ namespace Parsek.Tests
             Assert.Equal(0.0, LegOf(0.7 * t, t, (0.0, 0.7 * t, 14e9)).CutOf(0).LengthSeconds);
         }
 
+        // A slow trip: a transfer of more than a turn is kept to the end of its whole turns, which are left out, and
+        // aimed from there. One of up to a turn is aimed from its start, as ever.
+        // catches: a trip of a turn or less that gets a kept leg, part of a turn left out, a cut that reaches the edge
+        // or the aimed arc, an aim that starts at a place the ship was not at one turn before.
+        [Theory]
+        [InlineData(0.6, 0)]
+        [InlineData(1.0, 0)]
+        [InlineData(1.2, 1)]
+        [InlineData(1.61, 1)]
+        [InlineData(1.9999, 1)]
+        [InlineData(5.4, 5)]
+        public void ASlowTrip_IsAimedFromTheEndOfItsWholeTurns(double turns, int whole)
+        {
+            const double start = 5e6, mu = OrbitArrivalTurnFixtureTests.SunMu, atEdge = KeptFirstLeg.LeastCoastBesideCutSeconds;
+            double t = Period(17e9), arrive = start + turns * t;
+            // The second piece is a correction on the way: it belongs to the arc that is aimed.
+            var segs = new List<OrbitSegment>
+            {
+                new OrbitSegment { bodyName = "Sun", startUT = start, endUT = start + 0.3 * t, semiMajorAxis = 17e9 },
+                new OrbitSegment { bodyName = "Sun", startUT = start + 0.3 * t, endUT = arrive, semiMajorAxis = 17.01e9 },
+            };
+            KeptFirstLeg leg = KeptFirstLeg.From(segs, 0, 0, arrive, "Sun", mu);
+            Assert.Equal(whole > 0, leg != null);
+            if (leg != null)
+            {
+                OrbitSegment only = Assert.Single(leg.Orbits);
+                Assert.Equal((start, leg.BurnUT, 17e9), (only.startUT, only.endUT, only.semiMajorAxis));
+                KeptFirstLeg.LeftOutTurns cut = Assert.Single(leg.Cuts);
+                Assert.Equal(whole * t, cut.LengthSeconds, 3);
+                Assert.InRange(cut.StartUT - start, atEdge, atEdge + 1.0);
+                Assert.InRange(leg.BurnUT - cut.EndUT, atEdge, atEdge + 1.0);
+                Assert.InRange(leg.BurnTripFraction, 0.0, 0.01);
+                Assert.InRange(arrive - leg.BurnUT, atEdge, t);
+            }
+
+            // The same trip after a stay of 2.4 turns and a burn: both are cut, each by its own turns.
+            double t0 = Period(14e9);
+            segs.Insert(0, new OrbitSegment { bodyName = "Sun", startUT = start - 2.4 * t0, endUT = start - 100.0, semiMajorAxis = 14e9 });
+            leg = KeptFirstLeg.From(segs, 0, 1, arrive, "Sun", mu);
+            Assert.Equal(whole > 0 ? new[] { 14e9, 17e9 } : new[] { 14e9 }, leg.Orbits.Select(o => o.semiMajorAxis));
+            Assert.Equal(whole > 0 ? 2 : 1, leg.Cuts.Count);
+            Assert.Equal(2.0 * t0 + whole * t, leg.LeftOutSeconds, 3);
+            Assert.Equal(whole > 0, leg.BurnUT > start);
+        }
+
+        // The flown slow trip to Duna, eleven windows: aimed on each, no hole where the kept part ends and the aimed one
+        // starts, and no more of a course change there than at the edge of any aimed trip.
+        [Fact]
+        public void TheSlowTripToDuna_IsAimedOnEveryWindow()
+        {
+            using (var stock = new StockReaimBodies())
+            {
+                Listen();
+                OrbitArrivalTurnFixtureTests.LoadedUnit u = Load("duna-slow-trip-recorded");
+                KeptFirstLeg leg = u.Plan.KeptLeg;
+                Assert.Equal(1, (int)leg.StayTurns);
+                Assert.Equal(1.0, u.Schedule.CadenceSeconds / u.Schedule.SynodicPeriodSeconds, 9);
+                for (long w = 0; w <= Windows; w++)
+                {
+                    lines.Clear();
+                    Assert.True(Ask(u, w, out List<OrbitSegment> drawn, out _), "window " + w);
+                    string said = Assert.Single(lines, l => l.Contains("kept first leg: member="));
+                    output.WriteLine(said);
+                    OrbitSegment before = drawn.Last(s => s.endUT == leg.BurnUT), after = drawn.First(s => s.startUT == leg.BurnUT);
+                    Assert.InRange((At(before, stock["Sun"], leg.BurnUT) - At(after, stock["Sun"], leg.BurnUT)).magnitude, 0.0, 1000.0);
+                    Assert.InRange(Field(said, "burnTurn"), 0.0, 5.0);
+                    Assert.Equal(0.0, Field(said, "thrustTurn"));
+                }
+            }
+        }
+
         // The windows of a flight with time left out: the launch planet stands against the target so that both
         // the start and the burn see the target where they need it. On round orbits that is exact.
         // catches: a sign or a wrap of the offset wrong, for a target further out or further in.

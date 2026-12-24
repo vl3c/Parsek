@@ -232,7 +232,8 @@ namespace Parsek.Reaim
         /// heliocentric (common-ancestor) leg, a parking orbit, and a direct-child arrival; every
         /// other shape returns Supported=false with a reason (caller keeps the faithful path).
         /// With <paramref name="keepFirstLeg"/> a flight that burned for its target on the way round the Sun
-        /// is supported too, with its <see cref="ReaimMissionPlan.KeptLeg"/> set.
+        /// is supported too, with its <see cref="ReaimMissionPlan.KeptLeg"/> set, and so is one whose transfer took more
+        /// than a turn: that is kept up to the end of its whole turns, where its departure then stands.
         /// </summary>
         internal static ReaimMissionPlan Classify(
             IReadOnlyList<OrbitSegment> orbitSegments, IBodyInfo bodyInfo, bool keepFirstLeg = false)
@@ -393,7 +394,7 @@ namespace Parsek.Reaim
             OrbitSegment transferStart = segs[transferStartIdx];
             OrbitSegment lastCoast = segs[lastCoastIdx];
 
-            // Decline a run that spans more than ~1 revolution: a clean transfer is a single partial pass
+            // Decline a run that spans more than ~1 revolution and is not kept (below): a clean transfer is a single partial pass
             // (duration < period), so a longer run means a heliocentric loiter was absorbed (review M1).
             // NOTE: a heliocentric PARKING departure (handled by the exception below) sits on a DIFFERENT
             // solar orbit than the transfer, so the a-step ends the transfer run before reaching it - the

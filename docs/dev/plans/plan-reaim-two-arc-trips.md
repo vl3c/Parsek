@@ -252,7 +252,7 @@ One builder each. Steps 1 and 2 shipped behind a constant switch; step 3 deleted
 | 3 BUILT | Map traps and the census join at the burn (proven, no code needed); switch on for flights that end in orbit, for loops switched on in 1.0.6; refused launches on the build line | `Missions/MissionLoopUnitBuilder*.cs`, `Reaim/KeptFirstLeg.cs`, `Reaim/ReaimPlaybackResolver.KeptLeg.cs` | the line before the burn ends at the burn; one join per launch; the ship moves every second through the burn; loops switched on in a released version, and routes, bit for bit as before | V20M, V20T, V20K and OC-2 re-authored on `kerbin-return-recorded`, flights owed |
 | 4 BUILT | Landings and stays of a turn or more, flown whole, the `duna-park` shape included | the above, `Reaim/OrbitArrivalTurn*.cs`, `Reaim/OrbitDepartureTurn.Eligibility.cs` | `duna3` and `moho2` aimed with the arrival refused by name: `ReaimKeptFirstLegLandingTests` | V3S on `duna3-landing-stock`, green 2026-12-23; LH-3 on `duna-park-recorded`; AT-1, TP-4, TP-9, V25M, LH-1 on the older clock |
 | 5 BUILT | Leave out whole turns round the Sun, launches moved by x | `Reaim/KeptFirstLeg.cs`, `Reaim/ReaimWindowPlanner.cs`, `Reaim/ReaimPlaybackResolver.KeptLeg.cs`, `Missions/MissionLoopUnitBuilder.KeptFirstLeg.cs` (owner 2026-12-23: yes, section 10 question 1) | `moho2` loops every 3 windows, `duna-park` every one; the join of the cut stay closes | LP-6 on `moho2-landing-stock`, LH-3, LH-1, FFL-3, FFL-13 re-authored, flights owed |
-| 6 | W3c: a transfer over 1.5 turns becomes a kept leg of N turns with no burn | `Reaim/ReaimClassifier.cs` | section 5's table as pinned cells | needs a recording lane first |
+| 6 BUILT | W3c: a transfer of more than a turn becomes a kept leg of N turns with no burn, and the turns are left out | `Reaim/KeptFirstLeg.cs` (`AimedFrom`), `Reaim/ReaimClassifier.cs` | `duna-slow-trip-recorded` aimed at every window, both edges within a metre | LP-15, flight owed |
 | 7 | W3d: accept hyperbolic Sun arcs | `Reaim/ReaimTransferSynthesizer.cs`, `Reaim/OrbitArrivalTurn.cs`, `Reaim/OrbitDepartureTurn.cs`, `Reaim/BrokenPlaneTransfer.cs` | the open orbit survives store, assemble and draw; no fold on it | needs a recording lane first |
 | 8 | A flight that starts round the Sun (section 6) | `Reaim/ReaimClassifier.cs`, `Missions/MissionLoopUnitBuilder.cs` | the pinned Sun-start cells through the builder | needs a recording lane first |
 
@@ -369,8 +369,15 @@ at the first load. So the lanes that guard that path (AT-1, TP-4, TP-9) and the 
 with the seam's `olderClock` at a UT inside such a run, LH-1 flies the switch itself, and LH-3
 flies the new look on two launches, with a far watch through the burn and down to the ground.
 
+**Step 6, as built (2026-12-24).** The transfer is the kept leg itself, from Kerbin's edge to two hours and a second past
+the end of its whole turns: room for the cut with an hour of coast on both sides. The ship is there where it was two hours after
+it left, so the arc from that instant is an ordinary one of less than a turn. It is aimed like the arc after a burn;
+corrections on the way are left to it, and the ship turns no engine (`thrustTurn=0`). A slow trip after a stay and a burn
+is both: the stay and the trip are each cut by their own turns. A trip of up to a turn, and one of a few hours more, is aimed
+from its start as before. The unit's windows, cadence and refusals are those of steps 1 to 5.
+
 Recording lanes for
-steps 6 to 8 come first: a slow Duna trip of 1.6 turns, a Jool trip at 0.3 of the usual time (about 4.8 km/s
+steps 6 to 8 came first: a slow Duna trip of 1.6 turns, a Jool trip at 0.3 of the usual time (about 4.8 km/s
 leaving Kerbin), a ship cheated onto a Sun orbit that burns for Dres.
 
 **What a lane must prove.** One line per launch, next to the existing `transfer plane:` line:
