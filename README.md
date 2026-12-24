@@ -1,6 +1,6 @@
 # Parsek
 
-[![tests](https://github.com/vl3c/Parsek/actions/workflows/tests.yml/badge.svg?branch=main&event=push)](https://github.com/vl3c/Parsek/actions/workflows/tests.yml)
+[![tests](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fvl3c%2FParsek%2Fmetrics%2Fbadges%2Ftests.json)](https://github.com/vl3c/Parsek/actions/workflows/tests.yml)
 [![version](https://img.shields.io/github/v/release/vl3c/Parsek?label=version&color=green)](https://github.com/vl3c/Parsek/releases/latest)
 [![code: MIT](https://img.shields.io/badge/code-MIT-lightgrey)](LICENSE)
 [![CKAN: Available](https://img.shields.io/badge/CKAN-Available-green)](https://github.com/KSP-CKAN/CKAN)

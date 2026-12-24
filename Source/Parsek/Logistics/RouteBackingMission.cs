@@ -1994,9 +1994,9 @@ namespace Parsek.Logistics
                 CopyLadderChain(route, mission, currentUT);
                 mission.RouteLaunchesFromGround = true;
             }
-            // A route that ends on the ground may be one to a moon (MoonTurn), whose chain is the
-            // same; on any other route nothing reads it.
-            else if (!originStation && !destination.Found)
+            // A route to a moon may be timed by it (MoonTurn, MoonMeeting), also one that lands before
+            // its station, and counts its launches the same way; on any other route nothing reads it.
+            else if (!originStation)
                 CopyLadderChain(route, mission, currentUT);
 
             // The docked time the loop leaves out. Handed over only while the route runs the cut

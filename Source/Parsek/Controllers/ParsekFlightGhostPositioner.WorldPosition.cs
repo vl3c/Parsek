@@ -436,7 +436,7 @@ namespace Parsek
             LoopTurnBack turnBack = state.loopTurnBackBodies == null
                 || double.IsNaN(playbackUT) || double.IsInfinity(playbackUT)
                 ? default(LoopTurnBack)
-                : new LoopTurnBack(state.loopTurnBackLiveUT - playbackUT, state.loopTurnBackBodies);
+                : new LoopTurnBack(state.loopTurnBackLiveUT - playbackUT, state.loopTurnBackBodies, playbackUT);
             turnBack.KnobShiftSeconds = knobShift;
             turnBack.StartStation = state.startStationPhase;
             turnBack.CoastLeadSeconds = coastLeadSeconds;
