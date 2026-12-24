@@ -188,7 +188,7 @@ cuts" (option D of the 2026-12-12 trim analysis) are this feature (owner card 20
 | T5.5 | B5 | Watch and Go to on a route row. DONE: lane RVR-30 green 2026-12-23 (`_1417`) | nothing |
 | T5.6 | B6, A2 | Route ship seen docking as the cargo lands, destination loaded (LSD-6's last phase): DONE, in LSD-10, green `2026-12-20_1047` | T2.3 |
 | T5.7a | B7 | Duna route through real warp to a real delivery, gated | solver W1 landing step, T1.7, T1.2b |
-| T5.7b | B7 | A Minmus depot route | T1.2b |
+| T5.7b | B7 | A Minmus depot route. Recorded in two flights: MDK-0 (AUTHORED 2026-12-24, never flown) brings a ship with a free port into Minmus orbit; a station built onto its port by `build_second_station.py` then docks by drift (MDK-1, written after the first harvest) | T1.2b |
 | T5.7c | B7 | A Duna or Ike station route | T5.7a, T2.3 |
 | T5.7d | B7 | A career twin of the inter-body fixture | T5.7a |
 | T5.8 | B8 | A linked round-trip pair dispatching in turn ("every N loops" cadence live) | T1.2b; a fixture may be owed |
