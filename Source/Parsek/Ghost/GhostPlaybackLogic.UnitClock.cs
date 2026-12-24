@@ -15,7 +15,7 @@ namespace Parsek
         {
             if (ut == lastFrameUT && SameClock(unit, lastFrameUnit))
                 return lastFrame;
-            lastFrame = ComputeSpanLoopFrame(
+            lastFrame = unit.PathClock != null ? unit.PathClock.FrameAt(ut) : ComputeSpanLoopFrame(
                 ut, unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT, unit.CadenceSeconds,
                 unit.RelaunchSchedule, unit.LoiterCuts,
                 unit.ArrivalHoldSeconds, unit.ArrivalHoldAtUT, unit.ArrivalAlignPeriodSeconds,
@@ -44,7 +44,8 @@ namespace Parsek
                 && a.ArrivalJointSecondaryPeriodSeconds.Equals(b.ArrivalJointSecondaryPeriodSeconds)
                 && a.ArrivalJointSecondaryToleranceSeconds.Equals(b.ArrivalJointSecondaryToleranceSeconds)
                 && a.ArrivalJointMaxWholeHoldPeriods == b.ArrivalJointMaxWholeHoldPeriods
-                && ReferenceEquals(a.ArrivalTurnSource, b.ArrivalTurnSource) && ReferenceEquals(a.MoonLaunch, b.MoonLaunch);
+                && ReferenceEquals(a.ArrivalTurnSource, b.ArrivalTurnSource) && ReferenceEquals(a.MoonLaunch, b.MoonLaunch)
+                && ReferenceEquals(a.PathClock, b.PathClock);
 
         /// <summary>The recorded time <paramref name="unit"/> plays at <paramref name="ut"/> and the launch
         /// it belongs to, with <paramref name="isInInterCycleTail"/> for the wait between two launches.

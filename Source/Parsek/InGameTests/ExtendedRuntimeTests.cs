@@ -627,14 +627,8 @@ namespace Parsek.InGameTests
                 var rec = committed[i];
                 double memberStartUT = unit.MemberStartUT(i, rec.StartUT);
                 double memberEndUT = unit.MemberEndUT(i, rec.EndUT);
-                var decision = GhostPlaybackLogic.DecideBoundaryOverlapSecondaryRender(
-                    currentUT, unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT, unit.CadenceSeconds,
-                    memberStartUT, memberEndUT, out double _, out long _,
-                    unit.RelaunchSchedule, unit.LoiterCuts,
-                    unit.ArrivalHoldSeconds, unit.ArrivalHoldAtUT, unit.ArrivalAlignPeriodSeconds,
-                    unit.LaunchBodyRotationPeriodSeconds, unit.LaunchHoldEngaged, unit.RecordedSoiExitUT,
-                    unit.ArrivalJointSecondaryPeriodSeconds, unit.ArrivalJointSecondaryToleranceSeconds,
-                    unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource);
+                var decision = GhostPlaybackLogic.DecideUnitSecondaryRenderAt(
+                    unit, currentUT, memberStartUT, memberEndUT, out double _, out long _);
                 bool secondLive = decision == GhostPlaybackLogic.BoundaryOverlapSecondaryDecision.Render;
                 if (!secondLive)
                     continue;
@@ -751,14 +745,8 @@ namespace Parsek.InGameTests
                 var rec = committed[i];
                 double memberStartUT = unit.MemberStartUT(i, rec.StartUT);
                 double memberEndUT = unit.MemberEndUT(i, rec.EndUT);
-                var decision = GhostPlaybackLogic.DecideBoundaryOverlapSecondaryRender(
-                    currentUT, unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT, unit.CadenceSeconds,
-                    memberStartUT, memberEndUT, out double _, out long _,
-                    unit.RelaunchSchedule, unit.LoiterCuts,
-                    unit.ArrivalHoldSeconds, unit.ArrivalHoldAtUT, unit.ArrivalAlignPeriodSeconds,
-                    unit.LaunchBodyRotationPeriodSeconds, unit.LaunchHoldEngaged, unit.RecordedSoiExitUT,
-                    unit.ArrivalJointSecondaryPeriodSeconds, unit.ArrivalJointSecondaryToleranceSeconds,
-                    unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource);
+                var decision = GhostPlaybackLogic.DecideUnitSecondaryRenderAt(
+                    unit, currentUT, memberStartUT, memberEndUT, out double _, out long _);
                 if (decision != GhostPlaybackLogic.BoundaryOverlapSecondaryDecision.Render)
                     continue;
                 checkedMembers++;

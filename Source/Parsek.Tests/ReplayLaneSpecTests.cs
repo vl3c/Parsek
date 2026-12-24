@@ -395,6 +395,41 @@ namespace Parsek.Tests
             Assert.True(wrong.Count == 0, string.Join("\n", wrong));
         }
 
+        // The lanes whose mission holds three moments of launch 0 (the edge it leaves, the edge it arrives at, the end)
+        // work each out as the unit's anchor, the recorded offset without the cut laps, and the window's own seconds.
+        // The two edges are held as far from the edge as the recorded moment is, also where the clock stands at one.
+        // The third knows nothing of the wait at the target, so the lane has always held that much earlier in the
+        // flight there.
+        // catches: seconds of another window, or of a loop on its even step.
+        [Theory]
+        [InlineData("V2-loop-arrival-dwell.toml")]
+        [InlineData("V3R-flight-arrival-reaim.toml")]
+        [InlineData("V24W-duna-one-warp-stair.toml")]
+        public void TheDwellLanes_HoldEachMomentWhereTheLoopShowsIt(string lane)
+        {
+            string spec = DepartureTurnLaneSyncTests.ReadSpec(lane);
+            string Text(string key) => Regex.Match(spec, @"(?m)^" + key + @"\s*=\s*""?([\w./-]+)").Groups[1].Value;
+            double Param(string key) => Text(key) == "" ? 0.0 : double.Parse(Text(key), IC);
+            double interval = Param("loopIntervalSeconds");
+            using (var m = new ReplayLaneModel(Text("saveTemplate").Substring("fixtures/saves/".Length), Text("treeId"),
+                interval: interval > 0.0 ? interval : double.NaN, gameSun: true))
+            {
+                Assert.True(m.Unit.IsReaim);
+                var wrong = new StringBuilder();
+                foreach ((string key, double at) in new[] { ("depart", m.Unit.RecordedSoiExitUT + 1.0), // it stands at the edge before it leaves
+                     ("arrive", m.Unit.AimedArrivalUT), ("park", double.NaN) })
+                {
+                    double recorded = m.Unit.SpanStartUT + Param(key + "OffsetSeconds");
+                    double even = m.Unit.PhaseAnchorUT + GhostPlaybackLogic.CompressSpanUT(recorded, m.Unit.LoiterCuts) - m.Unit.SpanStartUT;
+                    double shown = double.IsNaN(at) ? m.LiveAt(0, recorded - m.Unit.ArrivalHoldSeconds) : m.LiveAt(0, at) - (at - recorded);
+                    double off = shown - even - Param(key + "sLaterSeconds");
+                    if (Math.Abs(off) > 0.01)
+                        wrong.Append("\n" + key + "sLaterSeconds is " + (shown - even).ToString("F3", IC));
+                }
+                Assert.True(wrong.Length == 0, wrong + "\nown paths " + (m.Unit.PathClock != null));
+            }
+        }
+
         // LP-8's route waits 519 s and 1391 s in its low orbit on the first two launches.
         [Fact]
         public void TheMunRouteOfLp8DeliversTwiceBeforeTheLoopIsLookedAt()
