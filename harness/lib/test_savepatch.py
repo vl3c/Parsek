@@ -1479,6 +1479,8 @@ class CommittedSpecUsageTests(unittest.TestCase):
         # The CAREER copy (`build_route_career.py`: vessels byte-identical to the
         # sandbox source). H75 empties rover A's tank, as RVR-8 does.
         FIXTURE_NAME + "-career": (PID_A,),
+        # SAT-1 removes the asteroid.
+        "satellite-carrier-lko": (1490391000,),
         # IR-5 lowers the Mun station's two LF/Ox tanks with `partResources`.
         "interbody-route-recorded": (
             4277041026,   # `Depot`, the Mun station

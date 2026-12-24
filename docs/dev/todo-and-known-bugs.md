@@ -987,9 +987,9 @@ Each background vessel refreshes its cache (a full tail guess) every 5 s, now wi
 
 ---
 
-## ABANDONED-STAGE-LANES-OWED: one lane still to author for the abandoned-stage work [FILED 2026-11-21; OPEN: the crash-contradiction lane]
+## ABANDONED-STAGE-LANES-OWED: one lane for the abandoned-stage work owes its flight [FILED 2026-11-21; OPEN: ASR-10's first flight]
 
-- Left: a predicted-crash stage that stock keeps and that lands intact in physics range (stock opens its armed chutes in range) ends Landed: the crash reconciler's live proof.
+- Left: fly ASR-10 (stock-minimal, about 3 to 4 minutes): a stage committed as a predicted crash whose chutes open after the commit and which stock lands in physics range must end Landed. Proof: `Predicted crash contradicted by stock: ... vessel='GS1 Auto-Chute Booster Probe' ... newTerminal=Landed`.
 
 Full history: `done/todo-and-known-bugs-v13.md`.
 
@@ -1036,9 +1036,9 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
-## RESIDUALS-OF-ENTRIES-ARCHIVED-2026-11-07: small follow-ups left inside finished entries [OPEN: two lanes]
+## RESIDUALS-OF-ENTRIES-ARCHIVED-2026-11-07: small follow-ups left inside finished entries [OPEN: a fix and its lane, one owed flight]
 
-- Lane: resume a real spawn, commit, dock a second launch, rewind, expect one ship. Beside CI-9 / VN-12, stock-minimal, no code. Pin on it that the ship relays once (fixed 2026-12-22): the exclusion reason `covered-by-recording-node` for `chain:<pid>`.
+- Resume a real spawn, commit, dock a second launch, rewind, expect one ship: a lane would be red today, because two places compare launch ids without the spawn link (read 2026-12-24, both shown by a scratch xUnit). `TreeCommitService.IsDockMergeAbsorbedLeaf` then does not mark the resumed recording superseded by the dock, and `ClaimedVesselHoldGhost.CoveredByRecording` draws a hold ghost beside the recording's own. Fix: `GuidsConclusivelyDifferAllowingLinks` at both. Then the lane (CI-14, stock-minimal, about 8 minutes): `eva2-lko-crewed`, a preset like `chain-tip-dock`'s target as the root of its own tree, CI-9's dock, one spawn of the docked stack, `covered-by-recording-node` for `chain:<pid>`.
 - Routes: RVR-24 runs the cell that skips in RVR-1, H35, H38, H39, H40, H73, H76 and H78 since 2026-12-24. Owed: one flight (nightly, about 2 minutes) with `PASSED: LogisticsRouteProducerRuntimeTests.RouteOriginProof_StartedDockedToNonKsc_ProducerLandsProof`.
 
 Full history: `done/todo-and-known-bugs-v13.md`.
@@ -1175,7 +1175,7 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ## TODO - Missions feature completion milestones [OPEN: one lane, and one row owned by the loop solver]
 
-- Several satellites released at once: no lane does it (GS-2 releases one). Left: a lane on stock-minimal, no product code first: a parked carrier with 4 probes on decouplers, one stage press while recording, commit, rewind, play past the end. Pass = 4 child rows, exactly 4 real satellites, and a loop that draws 4 branches. Related accepted limit: CHILD-BRANCH-SINGLE-SLOT-OVERWRITE.
+- Several satellites released at once: lane SAT-1 is written (stock-minimal, about 5 minutes) and owes its first flight. Proof: 5 recordings on one stage press, `MISSIONMARK label=sat1-spawned-count-5-true-true-true-true-true-end`, `LeafPlacement summary: scene=FLIGHT compared=5 ok=5`, and four `Ghost: Kerbal X Probe` map vessels in the loop.
 - A loop of a mission that STARTS on a moon's surface is unit tested and not flown; it belongs to the loop solver work (moon launches).
 
 Full history: `done/todo-and-known-bugs-v13.md`.
