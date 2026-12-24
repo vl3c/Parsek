@@ -59,7 +59,9 @@ namespace Parsek
         internal double PathDegrees(double clockDeg) => outer.PathDegrees(clockDeg);
 
         /// <summary>What was flown round the outer moon turns with the path.</summary>
-        public double MoonExtraDegrees(double pathDeg) => inner.MoonExtraDegrees(pathDeg);
+        internal double MoonExtraDegrees(double pathDeg) => inner.MoonExtraDegrees(pathDeg);
+
+        double IMoonAim.MoonExtraDegrees(double arrivalShiftSeconds, double pathDeg) => MoonExtraDegrees(pathDeg);
 
         public bool Meets(double arrivalShiftSeconds, double pathDeg)
             => outer.Meets(arrivalShiftSeconds, pathDeg) && inner.Meets(arrivalShiftSeconds, pathDeg);

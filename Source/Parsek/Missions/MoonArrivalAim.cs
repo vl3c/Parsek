@@ -53,6 +53,9 @@ namespace Parsek
         internal string MoonName { get; }
         internal double LapSeconds => moon.Period;
 
+        /// <summary>1 where the moon goes round with the planet's spin axis, -1 against it.</summary>
+        internal int Direction => direction;
+
         /// <summary>When the ships meet the moon on a path (the shift of the window's arrival, the turn of the path; how
         /// much later than recorded), where something else has a say in it too
         /// (<see cref="MoonOfAMoonArrivalAim"/>). Null: when the moon stands over the path.</summary>
@@ -183,9 +186,11 @@ namespace Parsek
         /// keeps its side has turned as long as the clock ran; every other flight turns along with the path, and
         /// one down to a moon that turns by itself takes a turn its ground has made. At a station the turn is
         /// taken back whole. Pure.</summary>
-        public double MoonExtraDegrees(double pathDeg)
+        internal double MoonExtraDegrees(double pathDeg)
             => part == MoonPart.TurnsWithGround ? Math.IEEERemainder(ClockDegrees(pathDeg) - pathDeg, 360.0)
                 : part == MoonPart.StaysWithStation && !double.IsNaN(pathDeg) && !double.IsInfinity(pathDeg) ? -pathDeg : 0.0;
+
+        double IMoonAim.MoonExtraDegrees(double arrivalShiftSeconds, double pathDeg) => MoonExtraDegrees(pathDeg);
 
         // How far round the planet's axis the moon stands from its node, counted its own way (radians).
         private double RoundAt(double mean)

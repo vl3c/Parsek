@@ -1,0 +1,263 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using Parsek.Reaim;
+using BodyRotation = Parsek.TrajectoryMath.BoundaryFrame.BodyRotation;
+
+namespace Parsek
+{
+    /// <summary>
+    /// The aim at a moon of a flight that circled round the planet before it flew on to that moon: it waits for
+    /// the moon in that orbit (<see cref="LowOrbitWait"/>, rules file section 6) instead of at the planet's edge.
+    /// Every window then has two turns. Up to the end of the recorded coast on the orbit the flight is turned as
+    /// its path round the Sun came in; there the clock waits while the ship goes on round, and from there on
+    /// everything is turned by as much as the ship went round further. The wait is the shortest that ends with
+    /// the moon in reach of the ships' last coast.
+    /// <para>To the re-aim code it is one more aim (<see cref="IMoonAim"/>) whose clock and whose part after the
+    /// orbit follow from the first turn and the window. The angles are degrees about the planet's axis from the
+    /// recorded flight. Pure.</para>
+    /// </summary>
+    internal sealed class OrbitWaitArrivalAim : IMoonAim
+    {
+        private const double Degree = Math.PI / 180.0;
+        private const int AnswersKept = 128;
+        // How often the turn of the far side is asked again for the wait it gives; it moves by a small share of that.
+        private const int Settlings = 6;
+
+        private readonly MoonArrivalAim moon;
+        private readonly LowOrbitWait orbit;
+        private readonly BodyRotation planet;
+        private readonly Dictionary<KeyValuePair<double, double>, Answer> answers =
+            new Dictionary<KeyValuePair<double, double>, Answer>(new PairComparer());
+
+        private OrbitWaitArrivalAim(MoonArrivalAim moon, LowOrbitWait orbit, in BodyRotation planet, string shipRecordingId)
+        {
+            ShipRecordingId = shipRecordingId;
+            this.moon = moon;
+            this.orbit = orbit;
+            this.planet = planet;
+        }
+
+        /// <summary>
+        /// <paramref name="moon"/> with the wait in the last round, level orbit <paramref name="ship"/> flew round
+        /// <paramref name="planet"/> before <paramref name="crossingUT"/>, where it passed the moon's edge. Null with
+        /// <paramref name="reason"/> when it flew none, or anything else of the flight is drawn round there when it
+        /// leaves: a ship left in the orbit would have to go on with a wait of its own behind it. Pure.
+        /// </summary>
+        internal static OrbitWaitArrivalAim TryRead(MoonArrivalAim moon, IReadOnlyList<MoonTrip.Piece> pieces, uint ship,
+            in BodyRotation planet, double crossingUT, out string reason)
+        {
+            LowOrbitWait orbit = LowOrbitWait.TryFind(pieces, ship, planet, crossingUT, out reason);
+            if (orbit == null)
+                return null;
+            double standUT = orbit.LeaveUT - GhostPlaybackLogic.AimedArrivalStandSeconds;
+            Recording there = null;
+            foreach (MoonTrip.Piece piece in pieces)
+            {
+                Recording rec = piece.Recording;
+                if (rec == null || !(Math.Max(piece.FromUT, rec.StartUT) <= orbit.LeaveUT)
+                    || !(Math.Min(piece.ToUT, rec.EndUT) > standUT) || ReferenceEquals(rec, there))
+                    continue;
+                // The next recording of the ship itself starts where it leaves.
+                if (rec.VesselPersistentId == ship && Math.Max(piece.FromUT, rec.StartUT) > standUT)
+                    continue;
+                if (there != null || rec.VesselPersistentId != ship || !(Math.Max(piece.FromUT, rec.StartUT) < standUT))
+                {
+                    reason = "something else of the flight is in that orbit too";
+                    return null;
+                }
+                there = rec;
+            }
+            if (there == null || !GhostPlaybackLogic.MemberFliesOrbitAt(there, standUT))
+            {
+                reason = "the ship is not on that orbit just before it leaves it";
+                return null;
+            }
+            reason = null;
+            return new OrbitWaitArrivalAim(moon, orbit, planet, there.RecordingId);
+        }
+
+        /// <summary>The recording of the ship while it waits.</summary>
+        internal string ShipRecordingId { get; }
+
+        /// <summary>The recorded instant the ship leaves the orbit at, and the clock waits at.</summary>
+        internal double LeaveUT => orbit.LeaveUT;
+
+        // What one window does in the orbit. Of the recorded flight, as every aimed coast is.
+        private sealed class Answer
+        {
+            internal bool Found, InReach;
+            internal double WaitSeconds, FurtherDeg;
+            internal List<OrbitSegment> Circle;
+            internal readonly Dictionary<string, Surface> Surfaces = new Dictionary<string, Surface>(StringComparer.Ordinal);
+        }
+
+        private sealed class Surface
+        {
+            internal IPlaybackTrajectory Recorded, Aimed;
+        }
+
+        // Looked up for every drawn ghost on every frame, so the pair hashes without a box.
+        private sealed class PairComparer : IEqualityComparer<KeyValuePair<double, double>>
+        {
+            public bool Equals(KeyValuePair<double, double> a, KeyValuePair<double, double> b)
+                => a.Key.Equals(b.Key) && a.Value.Equals(b.Value);
+
+            public int GetHashCode(KeyValuePair<double, double> p)
+                => unchecked(p.Key.GetHashCode() * 397 ^ p.Value.GetHashCode());
+        }
+
+        /// <summary>The shortest wait that has the moon in reach, for a window that comes in turned by
+        /// <paramref name="pathDeg"/>; else the shortest that leads there with a burn no ship makes
+        /// otherwise.</summary>
+        private Answer For(double arrivalShiftSeconds, double pathDeg)
+        {
+            var key = new KeyValuePair<double, double>(arrivalShiftSeconds, pathDeg);
+            if (answers.TryGetValue(key, out Answer known))
+                return known;
+            if (answers.Count >= AnswersKept)
+                answers.Clear();
+            var found = new Answer();
+            double lap = 2.0 * Math.PI / Math.Abs(orbit.Rate);
+            for (long laps = 0; laps * lap < moon.LapSeconds && !found.InReach; laps++)
+            {
+                if (!TryWaitAfter(laps * lap, arrivalShiftSeconds, pathDeg, out double seconds, out double furtherDeg)
+                    || !(seconds < moon.LapSeconds))
+                    continue;
+                double farDeg = pathDeg + furtherDeg;
+                bool inReach = moon.Meets(arrivalShiftSeconds, farDeg);
+                if ((!inReach && (found.Found || !moon.Reaches(arrivalShiftSeconds, farDeg)))
+                    || !orbit.TryMake(seconds, furtherDeg * Degree, out LadderCircling circling))
+                    continue;
+                OrbitSegment circle = circling.Orbit;
+                circle.startUT = StandUT;
+                circle.endUT = orbit.LeaveUT;
+                found.Found = true;
+                found.InReach = inReach;
+                found.WaitSeconds = seconds;
+                found.FurtherDeg = furtherDeg;
+                found.Circle = new List<OrbitSegment> { circle };
+            }
+            return answers[key] = found;
+        }
+
+        // The wait within a lap of `earliest` whole laps after which the ship leaves where the path to the moon then
+        // starts: that path is turned as far as the moon has it at that time.
+        private bool TryWaitAfter(
+            double earliest, double arrivalShiftSeconds, double pathDeg, out double seconds, out double furtherDeg)
+        {
+            double rate = 2.0 * Math.PI / moon.LapSeconds * moon.Direction, part = 0.0;
+            seconds = earliest;
+            furtherDeg = Further(earliest);
+            for (int i = 0; i < Settlings; i++)
+            {
+                part = orbit.SecondsFor(furtherDeg * Degree - rate * part, rate);
+                double next = Further(earliest + part);
+                bool settled = Math.Abs(Math.IEEERemainder(next - furtherDeg, 360.0)) < 1e-10;
+                furtherDeg = next;
+                if (settled)
+                    break;
+            }
+            seconds = earliest + part;
+            return !double.IsNaN(seconds) && !double.IsNaN(furtherDeg);
+
+            double Further(double wait) => Math.IEEERemainder(
+                moon.PathDegrees((arrivalShiftSeconds + wait) / moon.LapSeconds % 1.0 * 360.0) - pathDeg, 360.0);
+        }
+
+        // ------------------------------------------------------------------ what the re-aim code asks
+
+        /// <summary>How far the clock lets the moon go on until the ships leave the orbit, in degrees of its
+        /// lap; 0 for a window that is not turned, whose clock has the moon in its recorded place.</summary>
+        internal double ClockDegrees(double arrivalShiftSeconds, double pathDeg)
+        {
+            if (pathDeg == 0.0)
+                return 0.0;
+            Answer a = For(arrivalShiftSeconds, pathDeg);
+            return a.Found
+                ? Math.IEEERemainder((arrivalShiftSeconds + a.WaitSeconds) / moon.LapSeconds, 1.0) * 360.0
+                : moon.ClockDegrees(pathDeg);
+        }
+
+        internal double PathDegrees(double clockDeg) => moon.PathDegrees(clockDeg);
+
+        // Whatever the window's own turn is, no other one does better: the wait is found from it.
+        public bool Meets(double arrivalShiftSeconds, double pathDeg) => For(arrivalShiftSeconds, pathDeg).InReach;
+
+        public bool Reaches(double arrivalShiftSeconds, double pathDeg) => For(arrivalShiftSeconds, pathDeg).Found;
+
+        public double MoonExtraDegrees(double arrivalShiftSeconds, double pathDeg)
+        {
+            double further = pathDeg == 0.0 ? 0.0 : For(arrivalShiftSeconds, pathDeg).FurtherDeg;
+            return Math.IEEERemainder(further + moon.MoonExtraDegrees(pathDeg + further), 360.0);
+        }
+
+        public List<OrbitSegment> PutInto(
+            List<OrbitSegment> turned, string recordingId, double arrivalShiftSeconds, double pathDeg)
+        {
+            Answer a = turned == null || pathDeg == 0.0 ? null : For(arrivalShiftSeconds, pathDeg);
+            if (a == null || !a.Found)
+                return moon.PutInto(turned, recordingId, arrivalShiftSeconds, pathDeg);
+            if (Circles(turned))
+                turned = AimedCoast.Replace(turned,
+                    a.Circle.ConvertAll(c => ReaimSegmentAssembler.RotateLanForParkRephase(c, pathDeg)),
+                    double.NegativeInfinity, double.PositiveInfinity);
+            return moon.PutInto(
+                OrbitArrivalTurn.TurnPieceSurface(
+                    turned, null, null, planet.BodyName, a.FurtherDeg, 0.0, fromUT: FarSideUT).Segments,
+                recordingId, arrivalShiftSeconds, pathDeg + a.FurtherDeg);
+        }
+
+        // Whether the ship is on these orbits when the clock stands: a later one starts with the wait behind it.
+        private bool Circles(List<OrbitSegment> orbits)
+            => orbits != null && orbits.Exists(o => !o.isPredicted && o.startUT < StandUT && o.endUT >= FarSideUT
+                && string.Equals(o.bodyName, planet.BodyName, StringComparison.Ordinal));
+
+        private double StandUT => LeaveUT - GhostPlaybackLogic.AimedArrivalStandSeconds;
+        private double FarSideUT => LeaveUT - TrajectoryMath.EdgeHoleSeconds;
+
+        public IPlaybackTrajectory TrajectoryOf(IPlaybackTrajectory recorded, double arrivalShiftSeconds, double pathDeg)
+        {
+            Answer a = recorded?.RecordingId == null || pathDeg == 0.0 ? null : For(arrivalShiftSeconds, pathDeg);
+            if (a == null || !a.Found)
+                return moon.TrajectoryOf(recorded, arrivalShiftSeconds, pathDeg);
+            if (!a.Surfaces.TryGetValue(recorded.RecordingId, out Surface surface))
+                a.Surfaces[recorded.RecordingId] = surface = new Surface();
+            if (!ReferenceEquals(surface.Recorded, recorded))
+            {
+                IPlaybackTrajectory far = moon.TrajectoryOf(recorded, arrivalShiftSeconds, pathDeg + a.FurtherDeg);
+                List<OrbitSegment> orbits = far.OrbitSegments;
+                List<TrackSection> sections = far.TrackSections;
+                List<TrajectoryPoint> points = far.Points;
+                if (Circles(orbits))
+                {
+                    orbits = AimedCoast.Replace(orbits, a.Circle, double.NegativeInfinity, double.PositiveInfinity);
+                    sections = AimedCoast.Replace(sections, a.Circle, planet) ?? sections;
+                    points = AimedCoast.Replace(points, a.Circle, planet) ?? points;
+                }
+                OrbitArrivalTurn.TurnedPieceSurface s = OrbitArrivalTurn.TurnPieceSurface(
+                    orbits, sections, points, planet.BodyName, a.FurtherDeg, a.FurtherDeg, fromUT: FarSideUT);
+                s.Sections = s.Sections ?? sections;
+                s.Points = s.Points ?? points;
+                surface.Recorded = recorded;
+                surface.Aimed = new ReaimedPieceTrajectory(recorded, s, 0.0, default(TurnedBodies));
+            }
+            return surface.Aimed;
+        }
+
+        public IEnumerable<double> TellsApart => moon.TellsApart.Concat(new[] { LeaveUT, orbit.Rate });
+
+        public string Describe(double arrivalShiftSeconds, double pathDeg)
+        {
+            var ic = CultureInfo.InvariantCulture;
+            Answer a = For(arrivalShiftSeconds, pathDeg);
+            return !a.Found ? "no wait in the orbit leads to the moon, " + moon.Describe(arrivalShiftSeconds, pathDeg)
+                : "waits=" + a.WaitSeconds.ToString("F1", ic) + "s in the orbit left at " + LeaveUT.ToString("F1", ic)
+                    + " further=" + a.FurtherDeg.ToString("F3", ic) + " "
+                    + moon.Describe(arrivalShiftSeconds, pathDeg + a.FurtherDeg);
+        }
+
+        public override string ToString() => moon + " after a wait in the orbit (" + orbit + ")";
+    }
+}

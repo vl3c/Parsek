@@ -323,7 +323,7 @@ namespace Parsek.Tests
             var member = new List<OrbitSegment> { On("Sun", 0.0, Arr) };
             Assert.NotEqual(ReaimMemberKey.Compute("ship", member, plan, schedule).Digest,
                 ReaimMemberKey.Compute("ship", member, moon, schedule).Digest);
-            Assert.True(moon.ArrivalBodiesAt(9.0).Covers("Laythe") && !plan.ArrivalBodiesAt(9.0).Covers("Laythe"));
+            Assert.True(moon.ArrivalBodiesAt(0, 9.0).Covers("Laythe") && !plan.ArrivalBodiesAt(0, 9.0).Covers("Laythe"));
         }
     }
 }

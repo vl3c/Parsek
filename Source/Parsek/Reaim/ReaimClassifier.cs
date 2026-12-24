@@ -105,9 +105,11 @@ namespace Parsek.Reaim
         // leads to.
         internal IMoonAim MoonAim;
 
-        /// <summary>The bodies whose orbits an arrival turned by <paramref name="psiDeg"/> turns.</summary>
-        internal TurnedBodies ArrivalBodiesAt(double psiDeg)
-            => new TurnedBodies(TargetBody, ArrivalMoon, MoonAim == null ? 0.0 : MoonAim.MoonExtraDegrees(psiDeg),
+        /// <summary>The bodies whose orbits window <paramref name="window"/>, whose arrival is turned by
+        /// <paramref name="psiDeg"/>, turns.</summary>
+        internal TurnedBodies ArrivalBodiesAt(long window, double psiDeg)
+            => new TurnedBodies(TargetBody, ArrivalMoon,
+                MoonAim == null ? 0.0 : MoonAim.MoonExtraDegrees(LandingHold.ArrivalShiftSeconds(window), psiDeg),
                 ArrivalOuterMoon);
 
         /// <summary>The bodies whose orbits a turned launch turns: the planet, on a flight that starts at

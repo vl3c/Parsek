@@ -161,7 +161,7 @@ namespace Parsek
             => leadSeconds != 0.0
                 && (unit.DrawsEachLaunch ? FliesAnArcAt(unit, currentUT, traj, loopUT)
                     : StandsForAimedArrival(unit, loopUT)
-                    ? traj.RecordingId == unit.ArrivalTurnSource.MemberId
+                    ? traj.RecordingId == unit.ArrivalTurnSource.HeldShipId
                     : MemberFliesOrbitAt(traj, loopUT))
                 && !(TryFindCirclingWait(unit, currentUT, loopUT, out LoopInsert circling)
                     && RidesCirclingOrbit(traj, circling));
@@ -261,7 +261,7 @@ namespace Parsek
             if (units == null || !units.TryGetUnitForMember(committedIndex, out LoopUnit unit)
                 || !(IsClosedRecordedOrbit(segment) || unit.DrawsEachLaunch))
                 return false;
-            if (unit.ArrivalTurnSource != null && recordingId == unit.ArrivalTurnSource.MemberId && unit.ArrivalHoldAtUT - AimedArrivalStandSeconds <= segment.endUT
+            if (unit.ArrivalTurnSource != null && recordingId == unit.ArrivalTurnSource.HeldShipId && unit.ArrivalHoldAtUT - AimedArrivalStandSeconds <= segment.endUT
                 && unit.ArrivalHoldAtUT - AimedArrivalStandSeconds >= segment.startUT
                 && TryGetAimedArrivalHold(unit, currentUT, out LoopInsert arrival))
                 return WidenBoundsByHolds(

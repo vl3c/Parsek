@@ -21,7 +21,7 @@ namespace Parsek.Reaim
         bool Reaches(double arrivalShiftSeconds, double pathDeg);
 
         /// <summary>How many degrees further than the path the part at the moon turns.</summary>
-        double MoonExtraDegrees(double pathDeg);
+        double MoonExtraDegrees(double arrivalShiftSeconds, double pathDeg);
 
         /// <summary>The orbits of a recording, already turned by <paramref name="pathDeg"/>, with its coasts to and
         /// from the moon aimed again; or the list itself.</summary>

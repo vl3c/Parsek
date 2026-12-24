@@ -22,6 +22,9 @@ namespace Parsek.Reaim
         /// <summary>No wait: the path round the Sun arrives when the landing place has come round, and the way
         /// in is turned to meet it.</summary>
         ArrivesLater = 5,
+        /// <summary>The ship goes in as its path came, and waits for its moon in the orbit round the planet that
+        /// it flew on the way.</summary>
+        WaitsInOrbit = 6,
     }
 
     /// <summary>
@@ -182,6 +185,7 @@ namespace Parsek.Reaim
                 case LandingWay.JumpsFromCentre: return "turned-way-in-centre-leg";
                 case LandingWay.KeepsRecordedPath: return "turned-way-in-recorded-leg";
                 case LandingWay.ArrivesLater: return "arrives-later";
+                case LandingWay.WaitsInOrbit: return "orbit-wait";
                 default: return "edge-wait";
             }
         }

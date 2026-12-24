@@ -98,7 +98,7 @@ namespace Parsek.Reaim
                 reason = KeptFirstLeg.ReasonBurnTurn;
             if (reason == null)
             {
-                assembled = AssembleKeptLeg(memberSegments, plan, burnUT, flight, shell, arrivalTurnDeg);
+                assembled = AssembleKeptLeg(memberSegments, plan, burnUT, flight, shell, arrivalTurnDeg, window);
                 if (assembled == null || assembled.Count == 0)
                     reason = KeptFirstLeg.ReasonAssemble;
             }
@@ -254,7 +254,7 @@ namespace Parsek.Reaim
         // (or two), the arrival turned to meet it, or as recorded when it may not turn.
         private static List<OrbitSegment> AssembleKeptLeg(
             IReadOnlyList<OrbitSegment> memberSegments, in ReaimMissionPlan plan, double liveBurnUT,
-            in KeptLegFlight flight, in LiveShell shell, double arrivalTurnDeg)
+            in KeptLegFlight flight, in LiveShell shell, double arrivalTurnDeg, long window)
         {
             double shift = plan.KeptLeg.BurnUT - liveBurnUT;
             var kept = new List<OrbitSegment>(flight.Orbits.Length);
@@ -275,7 +275,7 @@ namespace Parsek.Reaim
                     ReaimOrbitSegmentConverter.ToSegment(shell.First, plan.CommonAncestor), shift), plan.HeliocentricLeg),
                 plan, double.NaN, double.NaN, 0.0, 0.0, false, MayTurnArrival(plan), arrivalTurnDeg, 0.0, flight.PsiDeg,
                 secondArc, shell.Shell.FoldUT + shift,
-                keptFirstLeg: kept);
+                keptFirstLeg: kept, window: window);
         }
 
         // The attitude is stored against the path, so it stays right on a turned or solved orbit.
