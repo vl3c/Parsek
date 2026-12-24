@@ -1,0 +1,403 @@
+"""Pure board oracle of a race lane: who should hold each first, and does the game's board agree?
+
+Multiplayer plan task T-51 (``docs/dev/plans/multiplayer/test-and-harness.md``); the
+``raceBoardOracle`` verifier row, called by ``run.py``. Its rule is ``oracle.py``'s: what is
+EXPECTED never comes from a number that Parsek worked out. It comes from
+
+  - the moments stock itself awarded a milestone, which the game's log keeps as they happen
+    (``hlib.MILESTONE_AWARD_LINE_RE``), each with the game clock of the event that announced it
+    (the ``AddEvent: MilestoneAchieved`` line before it) and the player whose save was loaded;
+  - the same moments of the lanes flown before, which the campaign runner hands on with the
+    shared folder (``campaign.race_awards``), because a rival's flights are in another log;
+  - ``LADDER``, this file's own copy of the ladder ``standard-1`` (a test holds it to the
+    game's table).
+
+The first of a row is the player with the earliest date, and what the ``ListHandles
+kind=board`` lines say is held against that: who holds each row, that no other row is on the
+board, the points of each row and each player's sum.
+
+What it cannot judge, so a lane that does it must not declare the block: a flight that was
+taken back (a reload, a rewind, a Re-Fly), a date that does not score (a debug tool in a normal
+game, uncounted parts, the end of the race, a game without retakes), and a start folder that
+already holds flights of a committed fixture. The first is noticed (the clock of a mark runs
+back behind an award, or stock awards one milestone twice) and reads ERROR; the others read as
+a wrong board. The dates are the measured ones, good to a tenth of a second, so two players
+are told apart from two seconds on; closer than that either may hold the row, or both.
+
+Statuses: ``PASS``, ``FAIL`` (the board differs), ``VACUOUS`` (nobody had reached anything at
+any reading) and ``ERROR`` (the log does not say enough). ASCII only; stdlib only.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
+
+import hlib
+
+BOARD_BLOCK = "board"
+GATING_KEY = "gating"
+READINGS_KEY = "readings"
+ROW_NAME = "raceBoardOracle"
+FLAG_BOARD = "race_board_mismatch"
+
+STATUS_PASS = "PASS"
+STATUS_FAIL = "FAIL"
+STATUS_VACUOUS = "VACUOUS"
+STATUS_ERROR = "ERROR"
+
+LADDER_ID = "standard-1"
+# An event line gives its date with one decimal, and the game shares a row within a second.
+DATE_ROUNDING_SECONDS = 0.1
+TOO_CLOSE_SECONDS = 2.0
+
+# ---------------------------------------------------------------------------
+# The ladder
+# ---------------------------------------------------------------------------
+
+# (body, times, times of the return from the surface); None: no surface rows.
+_BODIES = (("Mun", 1, 1), ("Minmus", 1, 1), ("Moho", 3, 3), ("Eve", 2, 6), ("Gilly", 2, 2),
+           ("Duna", 2, 2), ("Ike", 2, 2), ("Dres", 3, 3), ("Jool", 3, None), ("Laythe", 3, 3),
+           ("Vall", 3, 3), ("Tylo", 3, 3), ("Bop", 3, 3), ("Pol", 3, 3), ("Eeloo", 4, 4))
+
+
+@dataclass(frozen=True)
+class LadderRow:
+    """``ids[0]`` names the row; any of ``ids`` reaches it."""
+    ids: Tuple[str, ...]
+    points: int
+
+
+def _build_ladder() -> Tuple[LadderRow, ...]:
+    rows = [LadderRow(("ReachedSpace",), 1), LadderRow(("Kerbin/Orbit",), 1)]
+    for body, times, surface_return in _BODIES:
+        def add(points: int, *steps: str) -> None:
+            rows.append(LadderRow(tuple("%s/%s" % (body, s) for s in steps), points))
+
+        add(times, "Flyby")
+        add(2 * times, "Orbit")
+        if surface_return is not None:
+            add(3 * times, "Landing", "Splashdown")
+            add(times, "SurfaceEVA", "FlagPlant")
+        add(2 * times, "ReturnFromOrbit")
+        if surface_return is not None:
+            add(4 * surface_return, "ReturnFromSurface")
+    return tuple(rows)
+
+
+LADDER = _build_ladder()
+_ROW_OF: Dict[str, LadderRow] = {i: row for row in LADDER for i in row.ids}
+
+# ---------------------------------------------------------------------------
+# What the log says
+# ---------------------------------------------------------------------------
+
+_GATE_RE = re.compile(r"\[Race\] Gate: race save raceId=\S+ playerId=(?P<player>\S+) ")
+_NO_RACE_RE = re.compile(r"\[Race\] Gate: (?:not a race save|cleared at main menu)")
+_EVENT_RE = re.compile(r"AddEvent: MilestoneAchieved key='(?P<id>[^']+)' tag='[^']*' "
+                       r"ut=(?P<ut>-?[0-9]+(?:\.[0-9]+)?)")
+_MARK_RE = re.compile(r"MISSIONMARK label=(?P<label>.*?) ut=(?P<ut>\S+)")
+_BOARD_RE = re.compile(r"listhandles kind=board count=(?P<count>\d+) truncated=\S+ "
+                       r"ladder=(?P<ladder>\S+) testGame=\S+ players=(?P<players>\d+) held=\d+")
+_PLAYER_RE = re.compile(r"listhandles board player index=\d+ id=(?P<id>\S+) name='(?P<name>.*?)' "
+                        r"seq=\d+ points=(?P<points>\S+) held=(?P<held>\d+)")
+_ROW_RE = re.compile(r"listhandles board row index=\d+ id=(?P<id>\S+) holders=(?P<holders>\S+) "
+                     r"names='.*?' ut=\S+ points=(?P<points>\S+) marks='")
+NOBODY = "none"
+
+
+@dataclass(frozen=True)
+class Award:
+    """Stock awarded ``milestone`` to ``player`` at ``ut`` (None: the log has no date for it)."""
+    player: str
+    milestone: str
+    ut: Optional[float]
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {"player": self.player, "milestone": self.milestone, "ut": self.ut}
+
+
+@dataclass
+class Reading:
+    """The board the log shows before the mark ``label``."""
+    label: str
+    known: Tuple[Award, ...]                  # everything awarded by then
+    ladder: str = ""
+    count: int = 0
+    player_count: int = 0
+    players: Dict[str, Tuple[str, str, int]] = field(default_factory=dict)  # id -> name, points, held
+    rows: Dict[str, Tuple[Tuple[str, ...], str]] = field(default_factory=dict)  # id -> holders, points
+    line: int = 0                             # where the board and each row stand in the log
+    row_lines: Dict[str, int] = field(default_factory=dict)
+
+
+def awards_from(value: Any) -> Optional[Tuple[Award, ...]]:
+    """Handed-over awards as ``Award.to_dict`` wrote them; None for anything else."""
+    if not isinstance(value, (list, tuple)):
+        return None
+    out = []
+    for row in value:
+        if not isinstance(row, Mapping) or not isinstance(row.get("player"), str) \
+                or row.get("milestone") not in _ROW_OF \
+                or isinstance(row.get("ut"), bool) or not isinstance(row.get("ut"), (int, float)):
+            return None
+        out.append(Award(row["player"], row["milestone"], float(row["ut"])))
+    return tuple(out)
+
+
+def read_log(log_text: str, handed: Sequence[Award], labels: Sequence[str]
+             ) -> Tuple[Tuple[Award, ...], Dict[str, Reading], List[str]]:
+    """``(every award known at the end, the readings by label, what the log leaves unsure)``."""
+    awards: List[Award] = list(handed)
+    readings: Dict[str, Reading] = {}
+    errors: List[str] = []
+    player: Optional[str] = None
+    dates: Dict[str, float] = {}
+    board: Optional[Reading] = None
+    for index, line in enumerate((log_text or "").splitlines()):
+        m = _GATE_RE.search(line)
+        if m or _NO_RACE_RE.search(line):
+            player = m.group("player") if m else None
+            dates = {}
+            continue
+        m = _EVENT_RE.search(line)
+        if m:
+            dates[m.group("id")] = float(m.group("ut"))
+            continue
+        m = hlib.MILESTONE_AWARD_LINE_RE.search(line)
+        if m:
+            milestone = m.group("id")
+            if player is None or milestone not in _ROW_OF:
+                continue
+            award = Award(player, milestone, dates.pop(milestone, None))
+            if award.ut is None:
+                errors.append("%s of %s has no date in the log" % (milestone, player))
+            if any(a.player == player and a.milestone == milestone for a in awards):
+                errors.append("stock awarded %s to %s twice: the first was taken back"
+                              % (milestone, player))
+            awards.append(award)
+            continue
+        m = _BOARD_RE.search(line)
+        if m:
+            board = Reading("", tuple(awards), m.group("ladder"), int(m.group("count")),
+                            int(m.group("players")), line=index)
+            continue
+        if board is not None:
+            m = _PLAYER_RE.search(line)
+            if m:
+                board.players[m.group("id")] = (m.group("name"), m.group("points"),
+                                                int(m.group("held")))
+                continue
+            m = _ROW_RE.search(line)
+            if m:
+                holders = m.group("holders")
+                board.row_lines[m.group("id")] = index
+                board.rows[m.group("id")] = (
+                    () if holders == NOBODY else tuple(holders.split(",")), m.group("points"))
+                continue
+        m = _MARK_RE.search(line)
+        if m:
+            label = m.group("label")
+            if label in labels and label not in readings:
+                if board is None:
+                    errors.append("no board was read before the mark %s" % label)
+                else:
+                    board.label = label
+                    readings[label] = board
+            board = None
+            errors += _taken_back(awards, player, label, m.group("ut"))
+    errors += ["the log has no mark %s" % label for label in labels
+               if label not in readings and "no board was read before the mark %s" % label
+               not in errors]
+    return tuple(awards), readings, errors
+
+
+def _taken_back(awards: Sequence[Award], player: Optional[str], label: str, ut: str) -> List[str]:
+    try:
+        clock = float(ut) + DATE_ROUNDING_SECONDS
+    except ValueError:                        # no game loaded: "none"
+        return []
+    return ["at the mark %s the clock of %s is back before their %s"
+            % (label, a.player, a.milestone)
+            for a in awards if a.player == player and a.ut is not None and a.ut > clock]
+
+
+# ---------------------------------------------------------------------------
+# The board that should be
+# ---------------------------------------------------------------------------
+
+
+def expected_holders(awards: Sequence[Award]) -> Dict[str, Tuple[str, ...]]:
+    """By row, the player with the earliest date; more than one when others are too close
+    to it to say."""
+    first: Dict[str, Dict[str, float]] = {}
+    for a in awards:
+        if a.ut is None:
+            continue
+        row = first.setdefault(_ROW_OF[a.milestone].ids[0], {})
+        row[a.player] = min(a.ut, row.get(a.player, a.ut))
+    out = {}
+    for row_id, dates in first.items():
+        best = min(dates.values())
+        out[row_id] = tuple(p for p, ut in sorted(dates.items(), key=lambda kv: (kv[1], kv[0]))
+                            if ut - best < TOO_CLOSE_SECONDS)
+    return out
+
+
+def _points(value: float) -> str:
+    return "%.2f" % value
+
+
+def check_reading(reading: Reading) -> Tuple[List[str], List[str]]:
+    """``(mismatches, errors)`` of one reading of the board."""
+    where = "%s: " % reading.label
+    if reading.ladder != LADDER_ID:
+        return [], [where + "the board has the ladder %r, not %r" % (reading.ladder, LADDER_ID)]
+    if (len(reading.rows), len(reading.players)) != (reading.count, reading.player_count):
+        return [], [where + "the board says %d rows and %d players, the log has %d and %d"
+                    % (reading.count, reading.player_count, len(reading.rows),
+                       len(reading.players))]
+    out: List[str] = []
+
+    def named(player: str) -> str:
+        return "%s (%s)" % (reading.players[player][0], player) if player in reading.players \
+            else player
+
+    expected = expected_holders(reading.known)
+    sums = {p: [0, 0] for p in reading.players}
+    for row_id, able in expected.items():
+        points = _ROW_OF[row_id].points
+        should = " or ".join(map(named, able))
+        if row_id not in reading.rows:
+            out.append(where + "%s is not on the board, %s reached it" % (row_id, should))
+            continue
+        holders, share = reading.rows[row_id]
+        if not holders or not set(holders) <= set(able):
+            out.append(where + "%s is held by %s, should be %s"
+                       % (row_id, " and ".join(map(named, holders)) or "nobody", should))
+        elif len(able) == 1 and share != _points(points):
+            out.append(where + "%s gives %s, the ladder says %s" % (row_id, share, _points(points)))
+        if len(able) == 1 and able[0] in sums:
+            sums[able[0]][0] += points
+            sums[able[0]][1] += 1
+    for row_id, (holders, _) in reading.rows.items():
+        if row_id not in expected:
+            out.append(where + "%s is on the board as held by %s, and stock awarded it to nobody"
+                       % (row_id, " and ".join(map(named, holders)) or "nobody"))
+    if all(len(able) == 1 for able in expected.values()):
+        for player, (_, points, held) in reading.players.items():
+            if (points, held) != (_points(sums[player][0]), sums[player][1]):
+                out.append(where + "%s has %s points for %d firsts, should have %s for %d"
+                           % (named(player), points, held, _points(sums[player][0]),
+                              sums[player][1]))
+    return out, []
+
+
+# ---------------------------------------------------------------------------
+# The spec block and the row
+# ---------------------------------------------------------------------------
+
+
+def board_block(race_block: Any) -> Optional[Mapping]:
+    """The ``board`` table of an ``[expectations.race]`` table, None when it has none."""
+    block = race_block.get(BOARD_BLOCK) if isinstance(race_block, Mapping) else None
+    return block if isinstance(block, Mapping) else None
+
+
+def armed(race_block: Any) -> bool:
+    block = board_block(race_block)
+    return block is not None and block.get(GATING_KEY) is True
+
+
+def validate(block: Any, prefix: str, steps: Sequence[Any]) -> List[str]:
+    """Errors of an ``[expectations.race.board]`` table: each reading is the mark of a
+    ``MissionMark`` step with a ``ListHandles kind=board`` step since the mark before it."""
+    if not isinstance(block, dict):
+        return ["%s must be a table" % prefix]
+    known = (GATING_KEY, READINGS_KEY)
+    errors = ["%s: unknown key %r (known: %s)" % (prefix, k, ", ".join(known))
+              for k in sorted(map(str, block)) if k not in known]
+    if not isinstance(block.get(GATING_KEY, False), bool):
+        errors.append("%s.%s must be true or false, got %r"
+                      % (prefix, GATING_KEY, block[GATING_KEY]))
+    labels = block.get(READINGS_KEY)
+    if not isinstance(labels, list) or not labels or not all(isinstance(x, str) for x in labels) \
+            or len(set(labels)) != len(labels):
+        return errors + ["%s.%s names the marks whose board is judged, each once"
+                         % (prefix, READINGS_KEY)]
+    read, marks = False, {}
+    for step in steps:
+        if not isinstance(step, Mapping):
+            continue
+        args = step.get("args") if isinstance(step.get("args"), Mapping) else {}
+        if step.get("cmd") == "ListHandles" and args.get("kind") == "board":
+            read = True
+        elif step.get("cmd") == "MissionMark":
+            marks.setdefault(args.get("label"), read)
+            read = False
+    for label in labels:
+        if label not in marks:
+            errors.append("%s.%s: no MissionMark step has the label %r"
+                          % (prefix, READINGS_KEY, label))
+        elif not marks[label]:
+            errors.append("%s.%s: no ListHandles kind=board step between the mark %r and the "
+                          "one before it" % (prefix, READINGS_KEY, label))
+    return errors
+
+
+@dataclass(frozen=True)
+class BoardResult:
+    status: str
+    gating: bool
+    readings: Tuple[str, ...] = ()
+    judged: int = 0                           # rows somebody had reached, over all readings
+    mismatches: Tuple[str, ...] = ()
+    errors: Tuple[str, ...] = ()
+    awards: Tuple[Award, ...] = ()            # handed over and this lane's own: the next lane's
+    handed: Tuple[Award, ...] = ()
+
+    @property
+    def failed(self) -> bool:
+        return self.gating and self.status == STATUS_FAIL
+
+    @property
+    def unevaluable(self) -> bool:
+        return self.gating and self.status in (STATUS_ERROR, STATUS_VACUOUS)
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {"status": self.status, "reason": "", "gating": self.gating,
+                "readings": list(self.readings), "judged": self.judged,
+                "mismatches": list(self.mismatches), "errors": list(self.errors),
+                "handed": [a.to_dict() for a in self.handed],
+                "awards": [a.to_dict() for a in self.awards if a.ut is not None]}
+
+
+def board_oracle(race_block: Any, log_text: str, handed: Any) -> BoardResult:
+    """The row over one lane's log. ``handed``: the awards of the lanes flown before, ``()``
+    for a lane that starts the race, None when they did not come with its shared folder."""
+    block = board_block(race_block) or {}
+    gating = armed(race_block)
+    labels = tuple(block.get(READINGS_KEY) or ())
+    before = awards_from(handed)
+    if before is None:
+        return BoardResult(STATUS_ERROR, gating, errors=(
+            "what stock awarded in the lanes before was not handed over",))
+    awards, readings, errors = read_log(log_text, before, labels)
+    mismatches: List[str] = []
+    judged = 0
+    for label in labels:
+        if label in readings:
+            wrong, unsure = check_reading(readings[label])
+            mismatches += wrong
+            errors += unsure
+            judged += len(expected_holders(readings[label].known))
+    # What the log leaves unsure is unsure on both sides, so it is not a wrong board.
+    status = STATUS_ERROR if errors else STATUS_FAIL if mismatches \
+        else STATUS_PASS if judged else STATUS_VACUOUS
+    return BoardResult(status, gating, tuple(l for l in labels if l in readings), judged,
+                       tuple(mismatches), tuple(errors), awards, before)
+
+
+def verdict_flags(result: BoardResult) -> Dict[str, bool]:
+    return {FLAG_BOARD: result.failed}

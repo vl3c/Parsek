@@ -11942,6 +11942,11 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
     if raceparse.race_block_declared(expectations):
         errors.extend(raceparse.validate_race_expectations(
             expectations.get(raceparse.RACE_BLOCK)))
+        race_block = expectations.get(raceparse.RACE_BLOCK)
+        if isinstance(race_block, dict) and raceboard.BOARD_BLOCK in race_block:
+            errors.extend(raceboard.validate(
+                race_block[raceboard.BOARD_BLOCK], "expectations.%s.%s"
+                % (raceparse.RACE_BLOCK, raceboard.BOARD_BLOCK), steps))
         if not race_declared:
             errors.append("expectations.%s needs [fixture.%s]: the raceParse row reads the "
                           "lane's race shared folder" % (raceparse.RACE_BLOCK,
@@ -12231,6 +12236,8 @@ RACE_FOLDER_LEAK_SUBKIND = "race-folder-leak"
 # What was shared does not hold together (racestructure), against the windows of
 # [expectations.race.structure]; that table has its own `gating` key.
 RACE_STRUCTURE_SUBKIND = "race-structure"
+# The board oracle's red (raceboard.py, T-51).
+RACE_BOARD_SUBKIND = "race-board"
 RACE_PARSE_INVALID_SUBKIND = "race-parse"
 RACE_LISTING_SUFFIX = "_race.listing.txt"
 RACE_LISTING_HEADER = "# parsek race shared-folder listing v1"
@@ -13059,6 +13066,7 @@ import samplingq  # noqa: E402  (the recording-sampling pure sibling; same reaso
 import ghostbow  # noqa: E402  (the per-pair ghost bow pure sibling; the logContracts.ghostPairBow surface is validated by the module that evaluates it)
 import endingsq  # noqa: E402  (the recording-ending pure sibling; the [expectations.recordings.endings] surface is validated by the module that evaluates it)
 import raceparse  # noqa: E402  (the race evaluator, multiplayer T-05 / T-38; same reason - the [expectations.race] surface is validated by the module that evaluates it)
+import raceboard  # noqa: E402  (the race board oracle, multiplayer T-51; same reason, [expectations.race.board])
 
 
 def build_expected_admission(
@@ -16370,6 +16378,10 @@ PARSEK_FAIL_SUBKINDS: Tuple[str, ...] = (
     # Only [expectations.race.structure] gating = true can raise it (RACE_STRUCTURE_ARMED_SPECS
     # in test_hlib.py pins that set, empty today).
     RACE_STRUCTURE_SUBKIND,
+    # Multiplayer T-51: the ARMED board oracle found another holder than stock's awards give.
+    # Only [expectations.race.board] gating = true can raise it (RACE_BOARD_ARMED_SPECS in
+    # test_hlib.py pins that set, empty today).
+    RACE_BOARD_SUBKIND,
 )
 
 # Subkinds a bugId-ONLY expectedFail key may NOT demote to EXPECTED-FAIL. An
@@ -16379,7 +16391,8 @@ PARSEK_FAIL_SUBKINDS: Tuple[str, ...] = (
 # silently absorb an unrelated subject death too. A quarantine must never be able to
 # turn "the flight killed the kerbal it existed to save" green; demoting that requires
 # spelling the subkind out. The gated verifier subkinds (save-structure,
-# render-composition, ghost-lifecycle, race-isolation, race-folder-leak, race-structure)
+# render-composition, ghost-lifecycle, race-isolation, race-folder-leak, race-structure,
+# race-board)
 # are NOT members: each names a Parsek defect its armed verifier found, the same kind of red a filed
 # bugId quarantines, while mission-outcome is a lost flight subject no single defect
 # id can claim.
@@ -17852,7 +17865,7 @@ def classify_verdict(driver: Dict, verifiers: Dict, expected_fail: Dict,
       part-parity instrument (host-damaged > controls > state-press > recompute >
           completeness, the row names one) -> INVALID (no retry)
       log-contract / results / anomaly / unity-exception / expectation /
-          save-structure / race-structure / render-composition / ghost-lifecycle / part-parity /
+          save-structure / race-structure / race-board / render-composition / ghost-lifecycle / part-parity /
           career-compare / ledger -> PARSEK-FAIL
       unmet step, then a missing snapshotSaves save -> PARSEK-FAIL
       an armed half of raceParse that proved nothing -> INVALID(race-parse) (terminal)
@@ -17996,6 +18009,11 @@ def classify_verdict(driver: Dict, verifiers: Dict, expected_fail: Dict,
                 base = V(VERDICT_PARSEK_FAIL, RACE_STRUCTURE_SUBKIND,
                          "a gating [expectations.race.structure] window over the shared race "
                          "folder does not hold")
+            elif verifiers.get(raceboard.FLAG_BOARD, False):
+                # Multiplayer T-51. After race-structure: a folder that does not add up is one
+                # cause of a board that is wrong.
+                base = V(VERDICT_PARSEK_FAIL, RACE_BOARD_SUBKIND,
+                         "the race board differs from what stock awarded")
             elif verifiers.get("render_composition_mismatch", False):
                 # Only reachable for a scenario that DECLARED
                 # [expectations.renderComposition] with gating = true; the M-A7

@@ -1730,6 +1730,23 @@ In MS-10, not MS-1d (2026-12-22): T-57 is the first run that cannot be checked b
 - **Size:** M. **Depends on:** T-21, T-30, R4-02. **PC:** no.
 - **Risk:** low; holders are exact only when rival dates for one row are a Kerbin day apart,
   which the schedule guarantees (section 4b).
+- **As built (2026-12-24, branch `mp/t-51-board-oracle`).** `harness/lib/raceboard.py`, a file of its
+  own beside `racestructure.py`; `harness/README.md` "The raceBoardOracle row". What the plan did not
+  have:
+  - A log has the awards of the player who flew in it and of nobody else. So each row lists what it
+    knows, and T-49's runner hands that on with the shared folder (`awards` in `race-handover.json`),
+    from the lane whose folder a stage starts from and from the one whose save it stages. A lane
+    without the row leaves the next one without (`ERROR`, not a wrong board).
+  - The award line has no date. The game's event line just before it has the clock at which stock
+    fired, to a tenth of a second. The oracle compares those, so two players are told apart from two
+    seconds on. The day of the schedule is what makes a holder known before the flight; two launches a
+    day apart give dates a few seconds less than a day apart.
+  - It judges the points of each row and each player's sum too, not the holder alone.
+  - It does not know rewinds, no retakes, the end date or a tool's mark. T-56's lanes and an end-date
+    lane do without it, or it learns the rule first. T-57's stages have it through the generator, which
+    writes the block, report-only, into every campaign lane.
+  - `PARSEK-FAIL(race-board)` for a wrong board; no verdict of its own for one it cannot judge
+    (`INVALID(race-parse)`).
 
 ### T-52 Real-ledger board, headless
 
