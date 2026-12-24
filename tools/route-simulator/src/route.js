@@ -1,6 +1,11 @@
 // ---- whole routes: takeoff, stops, landing. One recorded flight, then the runs that repeat it.
 // stop: {b, g: on the ground, h km, lat, lon, stay s}
 // wl, only at the start: the laps this recording waited in a low orbit before it flew up to a station round the same body.
+// How the mission is replayed: "route" is a supply route; "loop" is a looped mission, which never circles for a station, stays one lap of the
+// station at a dock in orbit, and sends a new copy at every launch that fits. Only the ideal rules read it. Set it before build().
+let REPLAY = "route";
+const useReplay = (v) => void (REPLAY = v),
+  loops = () => REPLAY == "loop";
 const keyOf = (s) => (s.g ? `${s.b} g ${s.lat} ${s.lon}` : `${s.b} o ${s.h}`);
 // seconds until an angle that is f now, and changes by d a second, is 0
 const until = (f, d) => mod(d > 0 ? -f : f, TAU) / Math.abs(d);
@@ -233,19 +238,21 @@ function wayTilt(l, r) {
 // landing there can do without: its recorded way in is turned to its place (bend, in fly).
 function ends(l) {
   const { X, Y, c } = l,
-    fix = (s) => faces(l, s);
-  if (l.kind == "hop") return { dep: [false, false], arr: [false, false] };
+    fix = (s) => faces(l, s),
+    NEVER = [false, false],
+    of = (dep, arr) => ({ dep: loops() && !X.g ? NEVER : dep, arr: loops() && !Y.g ? NEVER : arr });
+  if (l.kind == "hop") return of(NEVER, NEVER);
   // the slingshots are drawn with both orbits only
-  if (l.past || l.tour) return { dep: [true, false], arr: [true, false] };
+  if (l.past || l.tour) return of([true, false], [true, false]);
   if (l.kind == "same") {
     // a station at the very height of the low orbit: circling there never brings it nearer
-    if (X.g) return { dep: [false, Math.abs(X.o.r / Y.o.r - 1) > 1e-3], arr: [false, false] };
-    if (Y.g) return { dep: [false, false], arr: [false, true] };
+    if (X.g) return of([false, Math.abs(X.o.r / Y.o.r - 1) > 1e-3], NEVER);
+    if (Y.g) return of(NEVER, [false, true]);
     const p = c.pl.length > 1;
-    return { dep: [true, true], arr: [p, p] };
+    return of([true, true], [p, p]);
   }
-  if (own(l) && !deep(l)) return { dep: [tilts(l), true], arr: [!fix(Y), !fix(Y)] };
-  return { dep: [!fix(X), !fix(X) && !c.m1], arr: [!fix(Y), !fix(Y) && (!c.m2 || Y.g)] };
+  if (own(l) && !deep(l)) return of([tilts(l), true], [!fix(Y), !fix(Y)]);
+  return of([!fix(X), !fix(X) && !c.m1], [!fix(Y), !fix(Y) && (!c.m2 || Y.g)]);
 }
 const on = (l, k) => {
   const [v, free] = ends(l)[k];
@@ -281,16 +288,14 @@ const AIM = 100;
 // ---- between a planet and what goes round it, down to a moon of its moon: no launch window, the whole path is turned to where
 // the moon is. What is left to wait for are the clocks of the two ends. With clocks at one end only, the ship leaves when they fit.
 // With clocks at both, the end at the moon fits exactly, and the path is flown a little faster or slower for the place at the
-// planet (aim). D, A: with laps before and after the path. The recorded flight comes from here too when a moon of the moon has to be
+// planet (aim): for a route with up to 2% extra fuel, for a loop with up to 5% more or less time, or, when that never fits, with as
+// much as it takes (any). D, A: with laps before and after the path. The recorded flight comes from here too when a moon of the moon has to be
 // in place (build); l.G0 is not known then.
-function ownTrip(l, due, D, A) {
+function ownClocks(l, D, A) {
   const { X, Y, c } = l,
     rec = l.G0 == null,
-    m = O[c.k1 || c.k2],
-    moon = (t) => m.l0 + (TAU * t) / m.T,
-    [M, P] = c.k2 ? [Y, X] : [X, Y], // the end at the moon, and the end at the planet
+    M = c.k2 ? Y : X, // the end at the moon
     inner = c.k2 ? c.C2 : c.C1,
-    a = due + X.up,
     // a start that fits at any time: a low orbit first, for less than a lap, or ground that never moves against the path
     free = X.o.no && (clockless(l, X) || (X.g && D)),
     laps = D && !!c.m1,
@@ -299,12 +304,20 @@ function ownTrip(l, due, D, A) {
     soon = free && !Y.g && !tilts(l) && !inner.length,
     K = (s, not) => (not || (rec && (s == M || s == Y)) ? [] : clock(l, s)),
     KX = K(X, free || laps),
-    KY = K(Y, clockless(l, Y) || bend || (A && !soon)),
-    [KM, KP] = c.k2 ? [KY, KX] : [KX, KY];
+    KY = K(Y, clockless(l, Y) || bend || (A && !soon));
+  return { M, inner, laps, bend, KX, KY, atM: [...(M == X ? KX : KY), ...inner], KP: M == X ? KY : KX };
+}
+function ownTrip(l, due, D, A, any) {
+  const { X, Y, c } = l,
+    rec = l.G0 == null,
+    m = O[c.k1 || c.k2],
+    moon = (t) => m.l0 + (TAU * t) / m.T,
+    P = c.k2 ? X : Y, // the end at the planet
+    a = due + X.up,
+    { M, laps, bend, KX, KY, atM, KP } = ownClocks(l, D, A);
   // its start hardly ever comes back under the way to the moon: it circles instead
   if (X.g && KX.length && KX[0].T > LONG) return tag(ownTrip(l, due, true, A), "dep");
-  const atM = [...KM, ...inner],
-    C = atM.length ? atM : KP,
+  const C = atM.length ? atM : KP,
     atE = (atM.length ? M : P) == Y, // the clocks are read at the end of the path
     out = (G, E, x) => {
       const w = laps || (X.g && D) ? before(l, G) : NO,
@@ -331,6 +344,7 @@ function ownTrip(l, due, D, A) {
     const t = settle(C, p + z * T);
     let u = t + (atE ? -c.tau : c.tau),
       x = 0;
+    const u0 = u;
     if (aims.has(z)) [u, x] = aims.get(z);
     else if (atM.length && KP.length) {
       const at = (q) => place(l, P, q),
@@ -341,7 +355,8 @@ function ownTrip(l, due, D, A) {
     }
     // a later launch may come down sooner: its landing place, or its station, is nearer then
     if (r && (atE ? t : u) >= r.dock - Y.dn - 1) break;
-    const f = x > c.max ? null : atE ? out(u, t, x) : out(t, u, x);
+    const no = x == Infinity || (!any && (loops() ? Math.abs(u - u0) > 0.05 * c.tau : x > c.max)),
+      f = no ? null : atE ? out(u, t, x) : out(t, u, x);
     if (f && (!r || f.dock < r.dock - 1)) r = f;
   }
   return r;
@@ -384,8 +399,9 @@ function round(l, due) {
 // turn against the side of the ship, so it is one more clock beside those of the moons (clocks, in model.js), and the innermost one.
 const clock = (l, s) => {
   const { c } = l,
-    d = s.o.w - TAU / O[s.b == c.anc ? c.k1 || c.k2 : s.b].T;
-  return Math.abs(d / s.o.w) < 1e-5 ? [] : [{ T: TAU / Math.abs(d), p: until(place(l, s, 0) - heading(l, s, 0), d) }];
+    m = s.b == c.anc ? c.k1 || c.k2 : s.b,
+    d = s.o.w - TAU / O[m].T;
+  return Math.abs(d / s.o.w) < 1e-5 ? [] : [{ T: TAU / Math.abs(d), p: until(place(l, s, 0) - heading(l, s, 0), d), m, s }];
 };
 // the trip with the clocks of the ends that have no laps
 function timed(l, D, A) {
@@ -405,13 +421,14 @@ function timed(l, D, A) {
 // gets its orbit after all. A landing on a moon that has to be in place itself is always turned. A station or a moon cannot be
 // turned to another place, so it has no limit.
 function turnTrip(l, due, D, A) {
-  const far = (s) => s.g && !clockless(l, s),
+  const { X, Y } = l,
+    far = (s) => s.g && !clockless(l, s),
     go = (d, a, bend) => {
       const c = timed(l, d, a || bend),
         x = sides(l, d, a);
       return rare(c, due, x) || crossGen(c, due, x);
     },
-    r0 = go(true, true);
+    r0 = go(D || X.g, A || Y.g);
   if (!r0) return null;
   const dep = !D && far(l.X),
     arr = !A && far(l.Y);
@@ -447,7 +464,7 @@ function byPlanet(l, due) {
   const a = r.dock,
     p = park(v.X.b, v.X.o.r, a, 0);
   v.X.o.th = -p.w * a;
-  const o = ownTrip(v, a, false, A) || ownTrip(v, a, false, true);
+  const o = ownTrip(v, a, false, A) || ownTrip(v, a, false, loops() ? A : true, true);
   if (o) Object.assign(o, { L: a, Tp: p.T, at: p.at });
   return o && [{ ...r, l: u, due }, { ...o, l: v, due: a }];
 }
@@ -470,15 +487,20 @@ function bySling(l, due) {
     // the way in from four times the moon's distance
     const a = m.a / (e - 1),
       F = Math.acosh((4 * m.a + a) / (a * e));
+    // without circling the moon also has to be passed at the moment from which the way down ends at the station
     l.in = { e, a, F, t: (e * Math.sinh(F) - F) * Math.sqrt(a ** 3 / p.mu) };
     const t = { i, ang, kind: "cross", s0: l.s0, G0: l.G0, e0: l.e0, E0: l.E0 };
     l.v = [
       { ...t, X, Y: V, c, in: l.in },
       { ...t, X: V, Y, c: cross(V.b, V.h, Y.b, Y.o.h), from: m.n },
     ];
+    if (loops()) {
+      const d = Y.o.w - TAU / m.T;
+      c.C2.unshift({ T: TAU / Math.abs(d), p: until(l.ang(Y.o, l.v[1].c.tau) - m.l0 - Math.PI, d), m: m.n, s: Y });
+    }
   }
   const [u, v] = l.v,
-    r = turnTrip(u, due, true, true);
+    r = turnTrip(u, due, on(l, "dep"), true);
   if (!r) return null;
   const G = r.dock,
     E = G + v.c.tau,
@@ -502,8 +524,12 @@ function byTour(l, due) {
     l.v = q.slice(1).map((b, k) => ({ i, ang, s0: l.s0, G0: l.G0, e0: l.e0, E0: l.E0, X: S[k], Y: S[k + 1], kind: "cross", c: cross(S[k].b, S[k].h, S[k + 1].b, S[k + 1].h), from: k ? q[k] : null, tour: W }));
   }
   for (const w of W.L) {
-    const t = w.t,
-      a = before(l, t[0]),
+    const t = [...w.t];
+    // without circling it leaves and arrives up to half a lap of the station earlier or later
+    if (loops())
+      for (const [s, i] of [[X, 0], [Y, t.length - 1]])
+        if (!s.g) for (const k of clock(l, s)) t[i] += near(k.p - t[i], k.T);
+    const a = before(l, t[0]),
       L = t[0] - X.up - a.w;
     if (L < due - 0.5) continue;
     const m = l.v.map((v, k) => arcOf(v.c, t[k], t[k + 1])),
@@ -637,7 +663,7 @@ function fly(l, due, circle) {
     const o = (D || A) && circle !== false && (turns(l) ? round(l, due) : circles(l, due, D, A));
     if (o && (circle === undefined || o.dock < r.dock - 1)) r = o;
   } else if (own(l)) {
-    r = ownTrip(l, due, D, A) || tag(ownTrip(l, due, D, true), "arr");
+    r = ownTrip(l, due, D, A) || (loops() && ownTrip(l, due, D, A, true)) || tag(ownTrip(l, due, D, true), "arr");
   } else if (l.via) return byPlanet(l, due);
   else if (l.past) return bySling(l, due);
   else if (l.tour) return byTour(l, due);
@@ -651,7 +677,7 @@ const tag = (r, need) => r && (need ? { ...r, need } : r);
 
 // ---- one ship from start to end, not before `due`. Every trip takes the launch that arrives first. Then, from the last trip back to the
 // first one, each leaves as late as it can for the next one to stay the same: nobody waits docked or on the ground for nothing.
-const stay = (s) => s.stay || 0;
+const stay = (s) => (loops() && !s.g ? s.o.T : s.stay || 0);
 function runNew(R, due) {
   const t = [due],
     f = [];
@@ -663,10 +689,14 @@ function runNew(R, due) {
   }
   for (let i = f.length - 1, by = f[i].dock; i >= 0; i--) {
     const l = R.legs[i];
-    f[i] = (!turns(l) && latest(l, t[i], by, false)) || latest(l, t[i], by, true) || f[i];
+    // the least fuel, then the fewest laps, then the latest start
+    const [a, b] = [latest(l, t[i], by, true) || f[i], l.kind == "same" && !turns(l) && latest(l, t[i], by, false)],
+      sum = (q, k) => q.o.reduce((n, z) => n + (z[k] || 0), 0),
+      less = (k) => sum(b, k) - sum(a, k);
+    f[i] = b && (less("x") || less("n") + less("nb") || a.L - b.L) < 0 ? b : a;
     by = f[i].L - stay(l.X);
   }
-  return pack(R, f.flatMap((q) => q.o));
+  return pack(R, f.flatMap((q) => q.o), stay);
 }
 // one trip as a whole, also when it is flown in parts
 function sailing(l, due, circle = true) {
@@ -675,8 +705,7 @@ function sailing(l, due, circle = true) {
   return o && { o, L: o[0].L, dock: o[o.length - 1].dock };
 }
 // The last flight of a trip that is there by `by`, or null when the first one from `from` on is not. A ship that may leave later never
-// arrives sooner, so halving the time between the two finds it. Between two stations without circling first (circle):
-// where there is time enough, no fuel is spent on it.
+// arrives sooner, so halving the time between the two finds it. circle: as in fly.
 function latest(l, from, by, circle) {
   let z = null,
     hi = by;
@@ -690,10 +719,10 @@ function latest(l, from, by, circle) {
     if (hi - from < 0.5) return z;
   }
 }
-function pack(R, o) {
-  return { o, L: o[0].L, end: o[o.length - 1].dock, ph: phases(R, o) };
+function pack(R, o, stops = (s) => s.stay || 0) {
+  return { o, L: o[0].L, end: o[o.length - 1].dock, ph: phases(o, stops) };
 }
-function phases(R, o) {
+function phases(o, stops) {
   const p = [],
     add = (k, a, b, r) => {
       if (b - a > 0.5) p.push({ k, a, b, r, i: r.l.i });
@@ -704,7 +733,7 @@ function phases(R, o) {
       Y = l.Y;
     if (i) {
       const d = o[i - 1].dock,
-        s = Math.min(r.L, d + (X.stay || 0));
+        s = Math.min(r.L, d + stops(X));
       add("load", d, s, r);
       add("wait", s, r.L, r);
     }
@@ -743,7 +772,8 @@ function following(R, r) {
 const MOST = 20;
 function runsNew(R0, N = 12) {
   const R = R0.best || R0,
-    // a flight between two planets, or two moons, that takes longer than the time between two launch windows: a ship for each of them
+    // a flight between two planets, or two moons, that takes longer than the time between two launch windows: a ship for each of them. A
+    // loop starts a copy at every launch that fits, whatever the mission is
     windows = R.legs.some((l) => l.kind == "cross" && l.c.turn),
     ships = (next, n) => {
       const o = [];
@@ -754,7 +784,11 @@ function runsNew(R0, N = 12) {
       }
       return o;
     },
-    next = windows ? (r) => following(R, r) : (r) => runNew(R, r.end),
+    next = (r) => {
+      const q = windows || loops() ? following(R, r) : null;
+      // when a ship can leave at any time, the next one leaves when this one is done
+      return q && (windows || q.L - r.L > 120) ? q : runNew(R, r.end);
+    },
     a = ships(next, 4),
     gap = a.length > 1 ? (a[a.length - 1].L - a[0].L) / (a.length - 1) : Infinity,
     nth = Math.ceil((a.length && (a[0].end - a[0].L) / gap / MOST) - 1e-9),
@@ -762,4 +796,50 @@ function runsNew(R0, N = 12) {
   R0.over = o.some((r, i) => i && r.L < o[i - 1].end - 1);
   R0.nth = Math.max(1, nth);
   return o;
+}
+// ---- why the ships leave as often as they do
+// Everything that a trip waits for, in the order of the trip: T is how often it fits (s), by the places (stops of the route) and bodies
+// (names) that then line up. One alone: it is back in its place on the way of its body.
+function waitsFor(l) {
+  const { X, Y, c } = l,
+    D = on(l, "dep"),
+    A = on(l, "arr"),
+    of = (C) => C.map(({ T, m, s }) => ({ T, by: !s ? [m] : s.b == c.anc ? [s, m] : [s] }));
+  if (l.kind == "hop") return [];
+  if (l.kind == "same") {
+    // by a low orbit from the ground it is only that orbit that has to fit
+    const low = X.g && D;
+    return [{ T: TAU / Math.abs((low ? TAU / (4 * X.o.quarter) : X.o.w) - Y.o.w), by: low ? [Y] : [X, Y] }].filter((q) => q.T < 1e12);
+  }
+  if (own(l)) {
+    const { atM, KP } = ownClocks(l, D, A);
+    return of([...atM, ...KP]);
+  }
+  if (l.tour) return [{ T: 0, by: l.tour.q }];
+  const k = l.past || l.via ? l.v && l.v[0].c : timed(l, D, A || !!(Y.g && c.m2));
+  return [{ T: c.P, by: [c.k1 || c.b1, c.k2 || c.b2] }, ...(k ? of([...k.C1, ...k.C2]) : [])];
+}
+// For a route R and its ships Q (runsNew): what sets the time between two launches, which is the rarest of all it waits for, and what comes of
+// it. between: the places and bodies; beat: how often they line up; gap: how often a ship leaves; flight: how long one takes (all in
+// seconds, on average); every: each how many-th time is used; longer: one flight takes longer than the beat; ships: under way at the same time at
+// most; trip: which trip of the route it is; rare: a ship took the cheapest path of 30 years. When a ship can leave at any time between is
+// empty and beat is 0. gap can be shorter than beat: circling, or an aimed path, makes more launches fit.
+function reason(R, Q) {
+  const mean = (f) => Q.reduce((a, r, i) => a + f(r, i), 0) / Q.length,
+    n = Q.length - 1,
+    gap = n > 0 ? (Q[n].L - Q[0].L) / n : 0,
+    flight = mean((r) => r.end - r.L),
+    all = (R.best || R).legs.flatMap((l) => waitsFor(l).map((w) => ({ ...w, T: w.T || gap, trip: l.i }))),
+    w = all.reduce((a, b) => (a && a.T >= b.T ? a : b), null);
+  return {
+    between: w ? w.by : [],
+    beat: w ? w.T : 0,
+    trip: w ? w.trip : -1,
+    gap,
+    flight,
+    every: w ? Math.max(1, Math.round(gap / w.T)) : 1,
+    longer: !!w && flight > w.T,
+    rare: Q.some((r) => r.o.some((z) => z.rare)),
+    ships: Math.max(...Q.map((q) => Q.filter((p) => p.L <= q.L && p.end > q.L).length)),
+  };
 }

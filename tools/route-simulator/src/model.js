@@ -322,9 +322,9 @@ function lamb(mu, r1, r2, th, dt) {
   const F = (z) => {
     const s = Math.sqrt(Math.abs(z)),
       C = z > 1e-6 ? (1 - Math.cos(s)) / z : z < -1e-6 ? (Math.cosh(s) - 1) / -z : 0.5,
-      S = z > 1e-6 ? (s - Math.sin(s)) / s ** 3 : z < -1e-6 ? (Math.sinh(s) - s) / s ** 3 : 1 / 6;
+      S = z > 1e-6 ? (s - Math.sin(s)) / (s * z) : z < -1e-6 ? (Math.sinh(s) - s) / (s * -z) : 1 / 6;
     y = r1 + r2 + (A * (z * S - 1)) / Math.sqrt(C);
-    return y <= 0 ? -dt : ((y / C) ** 1.5 * S + A * Math.sqrt(y)) / Math.sqrt(mu) - dt;
+    return y <= 0 ? -dt : ((y / C) * Math.sqrt(y / C) * S + A * Math.sqrt(y)) / Math.sqrt(mu) - dt;
   };
   let y = 0,
     lo = -30,
@@ -458,7 +458,7 @@ function crossGen(c, due, x) {
   let j = Math.max(0, Math.floor((due - c.W0) / c.P)),
     r = null,
     n = 0;
-  for (let z = 0; r ? x.soon && z < n + 40 && c.W0 + (j - 1) * c.P + 0.6 * c.tau < r.dock : z < 400; z++, j++) {
+  for (let z = 0; r ? x.soon && z < n + 20 && c.W0 + (j - 1) * c.P + 0.85 * c.tau < r.dock : z < 400; z++, j++) {
     const q = pathOf(c, j);
     if (!q) continue;
     const [m, E, G] = q,

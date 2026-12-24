@@ -37,7 +37,9 @@ let bad = 0,
 // the moons at one end that have to be in place (C: innermost first) stand to the way their planet moves as in the recorded
 // flight: the innermost one exactly, the next one as near as half a lap of it lets it
 const stand = (m, t) => TAU * t * (1 / O[m].T - 1 / O[O[m].par].T),
-  moonsOff = (C, t, t0) => C.some(({ m }, i) => Math.abs(near(stand(m, t) - stand(m, t0), TAU)) > 2e-3 + (i ? Math.abs(stand(m, 0.5 * C[i - 1].T)) : 0));
+  // T: the lap of a station that decides the moment before the moons do, in a loop
+  moonsOff = (C, t, t0, T = 0) => C.some(({ m }, i) => Math.abs(near(stand(m, t) - stand(m, t0), TAU)) > 2e-3 + Math.abs(stand(m, 0.5 * (i ? C[i - 1].T : T))));
+const lap = (l, s) => (loops() || !on(l, s == l.X ? "dep" : "arr") ? (clock(l, s)[0] || { T: 0 }).T : 0);
 const err = (w, k, e) => {
   bad++;
   if (bad < 15) console.log("BAD", w, e, k);
@@ -69,15 +71,17 @@ for (let q = 0; q < +(process.argv[2] || 0); q++) {
   if (st.some((s, i) => i && keyOf(s) == keyOf(st[i - 1]))) continue;
   const bk = rnd() < 0.5 && keyOf(st[0]) != keyOf(st[st.length - 1]);
   if (st[0].g) st[0].wl = pick([0, 0, 1, 4]);
+  for (const mode of ["route", "loop"]) {
+  useReplay(mode);
   const R = build(st, bk),
-    route = st.map(keyOf).join(" > ") + (st[0].wl ? ` wl ${st[0].wl}` : "") + (bk ? " back" : "");
+    route = (mode == "loop" ? "loop: " : "") + st.map(keyOf).join(" > ") + (st[0].wl ? ` wl ${st[0].wl}` : "") + (bk ? " back" : "");
   if (!R) {
     err("nobuild", route);
     continue;
   }
   // the rules as they are, then with the loiter orbits of every stop switched at random
   const sw = () => pick([true, false, null]);
-  for (const ends_ of [null, st.map(() => ({ dep: sw(), arr: sw(), via: rnd() < 0.5 }))]) {
+  for (const ends_ of [null, st.map(() => ({ dep: sw(), arr: sw(), via: rnd() < 0.5 }))].slice(mode == "loop" ? q % 2 : 0, mode == "loop" ? (q % 2) + 1 : 2)) {
     R.over = false;
     setEnds(R, ends_ || st.map(() => ({})));
     const t0 = Date.now(),
@@ -130,8 +134,8 @@ for (let q = 0; q < +(process.argv[2] || 0); q++) {
         } else if (l.kind == "cross" && Y.g && !faces(l, Y) && z.dock - Y.dn - z.E > 2) err("level", name, z.dock - Y.dn - z.E);
         if (l.kind == "cross") {
           const c = l.c;
-          if (l.G0 && moonsOff(c.C1, z.G, l.G0)) err("moon it leaves", name, 1);
-          if (l.E0 && moonsOff(c.C2, z.E, l.E0)) err("moon it reaches", name, 1);
+          if (l.G0 && moonsOff(c.C1, z.G, l.G0, lap(l, X))) err("moon it leaves", name, 1);
+          if (l.E0 && moonsOff(c.C2, z.E, l.E0, lap(l, Y))) err("moon it reaches", name, 1);
           // The side of the body on which the ship leaves it, and comes to the next one, is the same at every launch, seen from the way that
           // body moves (for a trip between a planet and its moon: from the moon). An aimed path goes round the planet a little more
           // or less than half, so there only the end at the moon is fixed.
@@ -148,24 +152,29 @@ for (let q = 0; q < +(process.argv[2] || 0); q++) {
             const m = O[c.k1 || c.k2],
               moon = (t) => m.l0 + (TAU * t) / m.T,
               da = c.k2 ? leaves + Math.PI - moon(z.E) : comes - moon(z.G) - Math.PI;
-            if ((c.k2 ? X : Y).o.no && Math.abs(near(da, TAU)) > (z.aim ? 0.7 : 2e-3)) err("far", name, near(da, TAU));
+            if ((c.k2 ? X : Y).o.no && Math.abs(near(da, TAU)) > (z.aim ? (mode == "loop" ? 1.2 : 0.7) : 2e-3)) err("far", name, near(da, TAU));
           }
           if (z.n && !z.at && Math.abs(z.n * z.Tp - (z.G - z.L - X.up)) > 2) err("laps1", name, 1);
           if (z.nb && !lev && Math.abs(z.nb * z.Tb - (z.dock - Y.dn - z.E)) > 2) err("laps2", name, 1);
           // round one planet: 2%
-          if (!c.turn && !tilt(l) && !c.m1 && !c.m2 && z.x > c.max + 0.01) err("fuel", name, z.x);
+          if (mode == "route" && !c.turn && !tilt(l) && !c.m1 && !c.m2 && z.x > c.max + 0.01) err("fuel", name, z.x);
         }
-        pd = z.dock + (Y.stay || 0);
+        // a loop never circles beside a station, and stays one lap of it
+        if (mode == "loop" && l.kind != "hop" && ((!X.g && X.o.no && z.G - z.L > 1) || (!Y.g && Y.o.no && z.dock - z.E > 1))) err("circles in a loop", name, [z.G - z.L, z.dock - z.E]);
+        pd = z.dock + (Y.o.no ? stay(Y) : 0);
       });
       const s = r.ph.reduce((a, p) => a + p.b - p.a, 0);
       if (Math.abs(s - (r.end - r.L)) > 5) err("phases", name, s - (r.end - r.L));
     });
   }
+  if (mode == "loop") continue;
   const B = runsOld(R, 5);
   B.forEach((r) => {
     for (const z of r.o) if (!(z.dock >= z.L)) err("old", route, 1);
   });
+  }
 }
+useReplay("route");
 console.log("random", nr, "route runs,", nl, "legs, bad", bad, "worst m", worst.toFixed(3));
 if (SYS == "stock") for (const k in PR) {
   const R = build(...PR[k]);
