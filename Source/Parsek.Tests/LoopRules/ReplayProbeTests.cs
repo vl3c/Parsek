@@ -125,7 +125,7 @@ namespace Parsek.Tests.LoopRules
             Assert.Null(f.Refusal);
             Assert.Empty(Broken(f, out _));
             CelestialBody kerbin = world["Kerbin"];
-            double recorded = f.Unit.SpanStartUT, live = RuleAudit.LaunchTimes(f.Unit, 1)[0].UT;
+            double recorded = f.Unit.SpanStartUT, live = LaunchTable.First(f.Unit, 1)[0].UT;
             // A day that is shorter by so much that the ground stands as recorded then and half a degree on at the first launch.
             double turns = (live - recorded) / kerbin.rotationPeriod;
             double period = kerbin.rotationPeriod * turns / (turns + 0.5 / 360.0);
@@ -168,7 +168,7 @@ namespace Parsek.Tests.LoopRules
         {
             LoopFlight f = LoopFlight.Fixture(world, fixture).Loop();
             var probe = new ReplayProbe(f);
-            var at = RuleAudit.LaunchTimes(f.Unit, 2);
+            var at = LaunchTable.First(f.Unit, 2);
             int both = 0;
             double worst = 0.0;
             string where = "";
@@ -228,7 +228,7 @@ namespace Parsek.Tests.LoopRules
 
         // ------------------------------------------------------------------ places the game reads other than it draws
 
-        // OPEN PRODUCT BUG, pinned as it is. A loop that waits at the edge of its target holds the recorded time on the joint
+        // Open bug FAR-WATCH-READS-ANOTHER-PLACE-IN-A-WAIT, pinned as it is. A loop that waits at the edge of its target holds the recorded time on the joint
         // of two orbits. The draw takes the later orbit (TrajectoryMath.FindOrbitSegmentIndex, half open); the world position
         // that the far watch, the zone distance and the near-ghost rule read takes the earlier one, the way round the Sun
         // (ParsekFlightGhostPositioner.TryResolveOrbitWorldPosition, closed), which leaves the planet behind.
@@ -252,14 +252,14 @@ namespace Parsek.Tests.LoopRules
             Assert.True(late > 1.0, late + " spheres");
         }
 
-        // OPEN PRODUCT BUG, pinned as it is. A ship that circles inside the stretch of its approach to a station is drawn
+        // Open bug FAR-WATCH-READS-ANOTHER-PLACE-IN-A-WAIT, pinned as it is. A ship that circles inside the stretch of its approach to a station is drawn
         // carried round the orbit (GhostPlaybackEngine.SetCirclingScope), but the read asks HasCircledAwayFromStation first
         // (ResolveQueryCircling), which is false from the start of that stretch on, so it reads the ship as standing still.
         [Fact]
         public void CirclingDuringAnApproach_IsReadAsNotCircling()
         {
             LoopFlight f = LoopFlight.Fixture(world, "station-trio-recorded").AsRoute();
-            AuditWait w = RuleAudit.Run(f, 3).Launches.SelectMany(l => l.Waits).Where(x => x.Where == WaitWhere.Circling)
+            AuditWait w = RuleAudit.Run(f, 5).Launches.SelectMany(l => l.Waits).Where(x => x.Where == WaitWhere.Circling)
                 .OrderByDescending(x => x.Seconds).First();
             double live = w.LiveUT + 0.4 * w.Seconds;
             ProbeGhost g = new ReplayProbe(f).Flight(live).First(x => Math.Abs(x.ReplayUT - w.ReplayUT) < 1.0);
@@ -267,7 +267,8 @@ namespace Parsek.Tests.LoopRules
             Assert.False(GhostPlaybackLogic.HasCircledAwayFromStation(g.Member, f.Committed[g.Member], live, g.ReplayUT, f.Units));
         }
 
-        // OPEN PRODUCT BUG, pinned as it is. Station A, B and back to A: the undock from A changed A's orbit, so A's phase then
+        // Open bug ROUTE-RETURN-TO-START-STATION-OLD-PHASE, pinned as it is. Station A, B and back to A: the undock from A changed
+        // A's orbit, so A's phase then
         // (StartStationPhase.BiasSeconds) is 3 s off at the return. The ship is drawn 6.5 km beside the live A from the start of
         // its approach until the blend takes over, and docks exactly.
         [Fact]

@@ -319,17 +319,24 @@ namespace Parsek.TestCommands
             return null;
         }
 
+        /// <summary>LANDED, SPLASHED or PRELAUNCH, by the stock <c>Vessel.Situations</c> value: a
+        /// rover the player rolled out drives off just as a landed one does, and a slow one keeps
+        /// counting as a launch while it does (lane MINE-17).</summary>
+        internal static bool IsOnSurface(int situation)
+        {
+            return situation == 1 || situation == 2 || situation == 4;
+        }
+
         /// <summary>The live-state gate, in order, after the args parsed: an active vessel,
-        /// loaded and unpacked, LANDED or SPLASHED (a PRELAUNCH vessel's first motion belongs
-        /// to the launch path, not to a drive), carrying at least one
-        /// <c>ModuleWheelMotor</c>. Null to proceed.</summary>
+        /// loaded and unpacked, on the surface (<see cref="IsOnSurface"/>), carrying at least
+        /// one <c>ModuleWheelMotor</c>. Null to proceed.</summary>
         internal static string DecideGate(bool hasActiveVessel, bool loadedAndUnpacked,
-            bool landedOrSplashed, int wheelMotorCount, bool settle = false,
+            bool onSurface, int wheelMotorCount, bool settle = false,
             bool untilDocked = false, int readyDockingPorts = 0)
         {
             if (!hasActiveVessel) return "drivevessel-no-active-vessel";
             if (!loadedAndUnpacked) return "drivevessel-vessel-packed";
-            if (!landedOrSplashed) return "drivevessel-not-on-surface";
+            if (!onSurface) return "drivevessel-not-on-surface";
             if (!settle && wheelMotorCount <= 0) return "drivevessel-no-wheel-motor";
             if (untilDocked && readyDockingPorts <= 0) return "drivevessel-no-docking-port";
             return null;
