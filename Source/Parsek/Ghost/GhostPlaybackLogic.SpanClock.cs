@@ -972,22 +972,28 @@ namespace Parsek
             private readonly Dictionary<int, int> ownerByIndex;
             private readonly IReadOnlyList<IPlaybackTrajectory> standaloneLoopSource;
             private readonly bool drawsFallCopies;
+            // Mission id -> the owner of the unit it was built into; null when the maker named none.
+            // Every derived set carries it, so a mission is found in any view of the build.
+            private readonly Dictionary<string, int> ownerByMissionId;
 
             internal LoopUnitSet(
                 Dictionary<int, LoopUnit> unitsByOwner,
-                Dictionary<int, int> ownerByIndex)
-                : this(unitsByOwner, ownerByIndex, null, false)
+                Dictionary<int, int> ownerByIndex,
+                Dictionary<string, int> ownerByMissionId = null)
+                : this(unitsByOwner, ownerByIndex, ownerByMissionId, null, false)
             {
             }
 
             private LoopUnitSet(
                 Dictionary<int, LoopUnit> unitsByOwner,
                 Dictionary<int, int> ownerByIndex,
+                Dictionary<string, int> ownerByMissionId,
                 IReadOnlyList<IPlaybackTrajectory> standaloneLoopSource,
                 bool drawsFallCopies)
             {
                 this.unitsByOwner = unitsByOwner ?? new Dictionary<int, LoopUnit>();
                 this.ownerByIndex = ownerByIndex ?? new Dictionary<int, int>();
+                this.ownerByMissionId = ownerByMissionId;
                 this.standaloneLoopSource = standaloneLoopSource;
                 this.drawsFallCopies = drawsFallCopies;
             }
@@ -1008,7 +1014,7 @@ namespace Parsek
             {
                 return drawsFallCopies || unitsByOwner.Count == 0
                     ? this
-                    : new LoopUnitSet(unitsByOwner, ownerByIndex, standaloneLoopSource, true);
+                    : new LoopUnitSet(unitsByOwner, ownerByIndex, ownerByMissionId, standaloneLoopSource, true);
             }
 
             /// <summary>
@@ -1038,7 +1044,7 @@ namespace Parsek
                 if (standaloneView != null && ReferenceEquals(committed, standaloneViewSource))
                     return standaloneView;
                 standaloneViewSource = committed;
-                standaloneView = new LoopUnitSet(unitsByOwner, ownerByIndex, committed, drawsFallCopies);
+                standaloneView = new LoopUnitSet(unitsByOwner, ownerByIndex, ownerByMissionId, committed, drawsFallCopies);
                 return standaloneView;
             }
 
@@ -1125,7 +1131,7 @@ namespace Parsek
                     timed.Add(kv.Key, kv.Value.At(currentUT));
                 }
                 timedViewOwners = owners;
-                timedView = new LoopUnitSet(timed, ownerByIndex, standaloneLoopSource, drawsFallCopies);
+                timedView = new LoopUnitSet(timed, ownerByIndex, ownerByMissionId, standaloneLoopSource, drawsFallCopies);
                 return timedView;
             }
 
@@ -1196,16 +1202,75 @@ namespace Parsek
                     else
                         liveUnits.Add(kv.Key, kv.Value);
                 }
-                var liveOwnerByIndex = new Dictionary<int, int>(ownerByIndex.Count);
-                foreach (var kv in ownerByIndex)
-                {
-                    if (liveUnits.ContainsKey(kv.Value))
-                        liveOwnerByIndex.Add(kv.Key, kv.Value);
-                }
 
                 liveViewPendingOwners = pendingOwners;
-                liveView = new LoopUnitSet(liveUnits, liveOwnerByIndex, standaloneLoopSource, drawsFallCopies);
+                liveView = WithUnits(liveUnits);
                 return liveView;
+            }
+
+            // This set holding only the given units of it, and only the members those own.
+            private LoopUnitSet WithUnits(Dictionary<int, LoopUnit> kept)
+            {
+                var keptOwnerByIndex = new Dictionary<int, int>(ownerByIndex.Count);
+                foreach (var kv in ownerByIndex)
+                {
+                    if (kept.ContainsKey(kv.Value))
+                        keptOwnerByIndex.Add(kv.Key, kv.Value);
+                }
+                return new LoopUnitSet(kept, keptOwnerByIndex, ownerByMissionId, standaloneLoopSource, drawsFallCopies);
+            }
+
+            /// <summary>
+            /// <see cref="LiveAt(double)"/> without the units of <paramref name="waitingOwners"/>
+            /// (<see cref="LeavingOut"/>): their ship did not leave, so no copy of them flies. Null or
+            /// empty = every started unit. Pure: no logging.
+            /// </summary>
+            internal LoopUnitSet LiveAt(double currentUT, IReadOnlyList<int> waitingOwners)
+                => LeavingOut(waitingOwners).LiveAt(currentUT);
+
+            // LeavingOut memo: the owners asked for at the last call that left a unit out, and the set
+            // without them.
+            private List<int> leftOutOwners;
+            private LoopUnitSet leftOutView;
+
+            /// <summary>
+            /// This set minus the units <paramref name="owners"/> own. This same instance when it holds
+            /// none of them (the steady state, no allocation), else a memoized set, rebuilt as soon as the
+            /// owners asked for differ. A member two units claim stays with its owner in
+            /// <see cref="OwnerByIndex"/>, so leaving one unit out never takes the other's ghost. Pure.
+            /// </summary>
+            internal LoopUnitSet LeavingOut(IReadOnlyList<int> owners)
+            {
+                if (owners == null || owners.Count == 0 || unitsByOwner.Count == 0)
+                    return this;
+                if (leftOutOwners != null && SameOwners(leftOutOwners, owners))
+                    return leftOutView;
+
+                var kept = new Dictionary<int, LoopUnit>(unitsByOwner);
+                for (int i = 0; i < owners.Count; i++)
+                    kept.Remove(owners[i]);
+                leftOutOwners = new List<int>(owners);
+                leftOutView = kept.Count == unitsByOwner.Count ? this : WithUnits(kept);
+                return leftOutView;
+            }
+
+            private static bool SameOwners(List<int> a, IReadOnlyList<int> b)
+            {
+                if (a.Count != b.Count)
+                    return false;
+                for (int i = 0; i < a.Count; i++)
+                    if (a[i] != b[i])
+                        return false;
+                return true;
+            }
+
+            /// <summary>The owner index of the unit the mission <paramref name="missionId"/> was built
+            /// into. False for a mission without a unit here, and in a set made without missions.</summary>
+            internal bool TryGetOwnerOfMission(string missionId, out int ownerIndex)
+            {
+                ownerIndex = -1;
+                return ownerByMissionId != null && !string.IsNullOrEmpty(missionId)
+                    && ownerByMissionId.TryGetValue(missionId, out ownerIndex);
             }
 
             /// <summary>

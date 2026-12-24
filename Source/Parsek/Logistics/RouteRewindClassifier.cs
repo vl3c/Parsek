@@ -159,6 +159,7 @@ namespace Parsek.Logistics
             route.ClearBackingClock();
             route.SettleOnTodaysTiming();
             route.ClearLadderBase();
+            route.ClearLaunchChecks();
             // Warp catch-up (plan-route-warp-catch-up.md 4.2, kind 2): the reset keeps the
             // anchor (the caller's restore puts the save's back), so the reset cursors ask for a
             // seed. RouteLoadReconcile.RestoreLoopPositionFromSave replaces the flag with the
@@ -703,6 +704,7 @@ namespace Parsek.Logistics
             route.ClearBackingClock();
             route.SettleOnTodaysTiming();
             route.ClearLadderBase();
+            route.ClearLaunchChecks();
             route.CursorSeedPending = false;
             route.LoopAnchorUT = -1.0;
             route.CurrentCycleStartUT = null;

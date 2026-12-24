@@ -635,6 +635,7 @@ namespace Parsek.Logistics
             to.WindowAnchorCycleIndex = from.WindowAnchorCycleIndex;
             to.ReaimWindowBasisEngaged = from.ReaimWindowBasisEngaged;
             to.CursorSeedPending = from.CursorSeedPending;
+            to.CopyLaunchChecksFrom(from);
             to.BackingCadenceSeconds = from.BackingCadenceSeconds;
             to.BackingPhaseAnchorUT = from.BackingPhaseAnchorUT;
             to.BackingLaunches = from.BackingLaunches;
@@ -663,6 +664,8 @@ namespace Parsek.Logistics
             route.LoopUnitTopologySignature = null;
             route.LoopUnitStationReadingsEpoch = 0;
             route.PendingCirclingFuel = null;
+            route.PendingRoomClaims = null;
+            route.JudgesLaunch = false;
         }
 
         /// <summary>Keeps the adopted part sets of endpoints the trimmed route still has

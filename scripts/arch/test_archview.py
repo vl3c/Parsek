@@ -4289,7 +4289,8 @@ class RealTreeSmokeTests(unittest.TestCase):
             self.assertIn(service, second["droppedReferences"])
         self.assertIn("CommittedListOptimizer", third["droppedReferences"])
         self.assertEqual(
-            fourth["droppedReferences"], ["RouteCodec", "RouteDispatchEvaluator", "RouteIds"])
+            fourth["droppedReferences"],
+            ["HeldLaunch", "RouteCodec", "RouteDispatchEvaluator", "RouteIds", "RouteRoomClaims"])
 
     def test_cut_sequence_halves_the_largest_knot(self):
         # It did halve it until 2026-09-25. On 2026-11-01 the greedy cuts leave

@@ -75,9 +75,21 @@ namespace Parsek.Logistics
             internal bool HasWindow;
             internal OwedWindow Window;
             internal int Flown;
+            /// <summary>The launch the queue checks next (<see cref="CheckLaunch"/>).</summary>
+            internal bool HasLaunch;
+            internal long LaunchCycle;
+            internal double LaunchUT;
+            // The vessels the route delivers to and takes from, read once per tick when asked for.
+            internal HashSet<uint> DeliveryVessels;
+            internal HashSet<uint> SourceVessels;
+            /// <summary>The run whose dock is flown stayed home, and a ship after it has left since.</summary>
+            internal bool LaterShipLeft;
 
             internal void Clear()
             {
+                HasLaunch = false;
+                DeliveryVessels = null;
+                SourceVessels = null;
                 Route = null;
                 Unit = default(GhostPlaybackLogic.LoopUnit);
                 HasWindow = false;
@@ -200,6 +212,7 @@ namespace Parsek.Logistics
                 else
                 {
                     ForgetNoLoopUnit(route);
+                    SettleLaunchChecks(route, unit, clockUT);
                     // With nothing flown there is no index to carry over: a basis change seen only after a
                     // jump past the first run would drop that run.
                     if (HasNoConsumedCursor(route))
@@ -250,6 +263,7 @@ namespace Parsek.Logistics
             run.CycleIndex = cycleIndex;
             run.IsInInterCycleTail = isInInterCycleTail;
             run.HasWindow = false;
+            PrepareLaunchChecks(run);
             return true;
         }
 
@@ -378,34 +392,12 @@ namespace Parsek.Logistics
             // (plan 4.5): every earlier window of every route already wrote its state, so a
             // full destination, a dry source or a partner that has not run holds THIS run.
             RouteDispatchEvaluator.EligibilityResult elig =
-                CheckRunEligibility(route, run.Unit, dockCycleIndex, runUT, env);
+                CheckRunEligibility(run, dockCycleIndex, runUT, env);
 
             if (!elig.Eligible)
             {
-                // Blocked run: no dispatch, debit or delivery; the only row it may write is
-                // the Route History's hold row below. Bump SkippedCycles and move the cursor
-                // to this window's cycle so the held run does not re-fire.
-                route.SkippedCycles += 1;
-                route.LastObservedLoopCycleIndex = dockCycleIndex;
-                // M6 hold reasons: persist the block verdict so the Logistics
-                // window can name it.
-                route.RecordHold(elig.Kind, elig.Reason, elig.Shortfall, currentUT);
-                // Route History: one Held row per episode and reason, BEFORE any
-                // same-UT blocked-then-paused marker the armed-pause tail emits.
-                bool heldRowWritten = TryEmitRouteHeldRow(
-                    route, elig.Kind, elig.Reason, elig.Shortfall, currentUT, cycleId);
                 skipped++;
-                ParsekLog.Info(Tag,
-                    $"LoopRoute: route {ShortIdForLog(route)} cycle={cycleId} " +
-                    $"BLOCKED kind={elig.Kind} reason={elig.Reason ?? "<none>"} " +
-                    $"shortfall={elig.Shortfall.ToString("R", IC)} - no run, " +
-                    $"holdRow={(heldRowWritten ? "1" : "0")}, " +
-                    $"snapped lastObserved={dockCycleIndex.ToString(IC)} skippedCycles={route.SkippedCycles.ToString(IC)} " +
-                    $"runUT={runUT.ToString("R", IC)}");
-                // An armed one-shot / pause-after-cycle is CONSUMED by this blocked
-                // run: pause instead of looping on with the flag still armed. The route
-                // stops being ghost-driving, which ends its windows for this tick.
-                TryHonorArmedPauseOnBlockedCycle(route, currentUT, cycleId);
+                BlockRun(route, dockCycleIndex, elig, runUT, currentUT, run.LaterShipLeft);
                 return WindowOutcome.Held;
             }
 
@@ -533,31 +525,13 @@ namespace Parsek.Logistics
             if (!dispatchAlready)
             {
                 RouteDispatchEvaluator.EligibilityResult elig =
-                    CheckRunEligibility(route, run.Unit, cycle, runUT, env);
+                    CheckRunEligibility(run, cycle, runUT, env);
 
                 if (!elig.Eligible)
                 {
-                    // Blocked cycle (NOT yet committed): no run for any of its windows.
-                    // Bump SkippedCycles ONCE and ATOMICALLY skip the WHOLE cycle by
-                    // snapping every stop not yet past it (and the route marker) to it.
-                    route.SkippedCycles += 1;
-                    SnapCycleCursors(route, cycle);
-                    route.RecordHold(elig.Kind, elig.Reason, elig.Shortfall, currentUT);
-                    bool heldRowWritten = TryEmitRouteHeldRow(
-                        route, elig.Kind, elig.Reason, elig.Shortfall, currentUT, cycleId);
+                    // Not yet committed, so none of its windows runs.
                     skipped++;
-                    ParsekLog.Info(Tag,
-                        $"LoopRoute(multi): route {ShortIdForLog(route)} cycle={cycleId} cMin={cycle.ToString(IC)} " +
-                        $"BLOCKED kind={elig.Kind} reason={elig.Reason ?? "<none>"} " +
-                        $"shortfall={elig.Shortfall.ToString("R", IC)} - no run, " +
-                        $"holdRow={(heldRowWritten ? "1" : "0")}, " +
-                        $"snapped stops+lastObserved={cycle.ToString(IC)} " +
-                        $"skippedCycles={route.SkippedCycles.ToString(IC)} runUT={runUT.ToString("R", IC)}");
-                    // An armed one-shot / pause-after-cycle is CONSUMED by this blocked
-                    // cycle (same contract as the single-stop path); the route stops being
-                    // ghost-driving, which ends its windows (a later re-activation rebases
-                    // the cursors, TryActivate).
-                    TryHonorArmedPauseOnBlockedCycle(route, currentUT, cycleId);
+                    BlockRun(route, cycle, elig, runUT, currentUT, run.LaterShipLeft);
                     return WindowOutcome.Held;
                 }
 
@@ -651,9 +625,9 @@ namespace Parsek.Logistics
 
             // M4b B3 C2: at cycle-complete every window has fired (debited+released) or
             // been skipped, so ANY residual reservation for this route is stale; dropping
-            // the whole route's escrow guarantees no positive-residual leak. Safe because a
-            // loop route is single-instance (cadence >= span, one cycle in flight).
-            RouteStore.DropRouteEscrow(route.Id);
+            // its escrow guarantees no positive-residual leak. Another ship of the route
+            // that is still in the air keeps its own.
+            RouteStore.DropRouteEscrow(route.Id, runId: cycleId);
 
             // SENDONCE-RESIDUAL-PATHS item 1: an armed one-shot / pause-after-cycle is
             // resolved by the COMPLETED cycle, here. The route goes quiet, which ends its
