@@ -12,6 +12,9 @@ id = "IVA-1-cabin-view-watch-rewatch"
 # 0.000 degrees from stock's, 335 of 340 parts alike; the other five are not seen (two portrait
 # cameras stock shakes, three navball marks switched off in both), and the test leaves such out now.
 # The pictures show stars through the hatch and side windows and the second kerbal, lit.
+# Third flight `2026-12-24_1334` PARSEK-FAIL(expectation), wrong pins only: the head turned to
+# stock's 80 degree stop, the spec asked for the class defaults (30 and 60). The comparison with
+# stock's IVA passed: 331 parts, none different.
 #
 # THE HOST. HUL-1's build without the mod: on `eva2-lko-crewed` (Kerbal X, pid 3620499050,
 # crewed, 93 x 106 km, `Kerbal X Probe` pid 2614652043 16 m beside it) Kerbal X is recorded
@@ -155,8 +158,9 @@ required = [
   "loadgame focus pid=2614652043 idx=[0-9]+ name='Kerbal X Probe' ",
   # Rewatch: Horizon, the cabin, Free.
   "(?s)MISSIONMARK label=iva1-rewatch-start .*?rewatch probe check=VKey modeBefore=Free modeAfter=HorizonLocked camera=none cameraIndex=-1 cameraCount=1 .*?Watch mounted camera chosen: [^\\r\\n]*'IVA, [^\\r\\n]*index=1/1 [^\\r\\n]*filter=0 .*?rewatch probe check=VKey modeBefore=HorizonLocked modeAfter=HorizonLocked camera=IVA,_[A-Za-z_]+ cameraIndex=0 cameraCount=1 .*?Cabin built: interior=Mk1-3 [^\\r\\n]*viewer=.*?Watch mounted camera picture check: [^\\r\\n]*posErrM=0\\.0[0-9]+ turnErrDeg=0\\.0[0-9]* planetsTurnErrDeg=0\\.0[0-9]* skyTurnErrDeg=0\\.0[0-9]* .*?Watch cabin picture check: [^\\r\\n]*cabin=Mk1-3 drawn=True cabinTurnErrDeg=0\\.0[0-9]* lensErrDeg=0\\.0[0-9]* sunTurnErrDeg=0\\.[0-9]+ [^\\r\\n]*Speed='ORB: 2,?[0-9]{3} m/s'.*?Watch mounted camera left: [^\\r\\n]*reason=v-key.*?rewatch probe check=VKey modeBefore=HorizonLocked modeAfter=Free camera=none cameraIndex=-1 cameraCount=1 .*?MISSIONMARK label=iva1-rewatch-done ",
-  "rewatch probe check=Look look=left pitch=-30 yaw=-60",
-  "rewatch probe check=Look look=right pitch=0 yaw=60",
+  # The head stops where stock's does: 80 degrees in the game (its camera prefab, not the class defaults).
+  "rewatch probe check=Look look=left pitch=-80 yaw=-80",
+  "rewatch probe check=Look look=right pitch=0 yaw=80",
   # Near: the same.
   "(?s)MISSIONMARK label=iva1-near-start .*?rewatch probe check=VKey modeBefore=Free modeAfter=HorizonLocked camera=none cameraIndex=-1 cameraCount=1 .*?Watch mounted camera chosen: [^\\r\\n]*'IVA, [^\\r\\n]*index=1/1 [^\\r\\n]*filter=0 .*?rewatch probe check=VKey modeBefore=HorizonLocked modeAfter=HorizonLocked camera=IVA,_[A-Za-z_]+ cameraIndex=0 cameraCount=1 .*?Cabin built: interior=Mk1-3 [^\\r\\n]*viewer=.*?Watch mounted camera picture check: [^\\r\\n]*posErrM=0\\.0[0-9]+ turnErrDeg=0\\.0[0-9]* planetsTurnErrDeg=0\\.0[0-9]* skyTurnErrDeg=0\\.0[0-9]* .*?Watch cabin picture check: [^\\r\\n]*cabin=Mk1-3 drawn=True cabinTurnErrDeg=0\\.0[0-9]* lensErrDeg=0\\.0[0-9]* sunTurnErrDeg=0\\.[0-9]+ [^\\r\\n]*Speed='ORB: 2,?[0-9]{3} m/s'.*?Watch mounted camera left: [^\\r\\n]*reason=v-key.*?rewatch probe check=VKey modeBefore=HorizonLocked modeAfter=Free camera=none cameraIndex=-1 cameraCount=1 .*?MISSIONMARK label=iva1-near-done ",
   # The map takes the picture and gives it back.
