@@ -2656,8 +2656,8 @@ date carries the teleport's mark, so nobody holds the row and it gives no points
 - A row that somebody holds, with its points: RCB-1 and RCA-2 (two flown careers over one folder); one that changes hands: RACE-7.
 - The ledger against stock's own save (`RunTests LedgerGroundTruth`): the RCA, RCB and RCI lanes.
 - A Mission Rewatch in Ana's save (R1-25): in this lane since 2026-12-24. She rewatches the flight she has
-  just shared; a `sync` in it is refused with `race-frozen rewatch`, nothing is shared or taken in, and after
-  the return the same share stands. `sync` now names the freeze before the flight, because a rewatch is a flight scene too.
+  just shared; the exchange stops with `frozen:rewatch`, and after the
+  return the same share stands. (A `RaceCommand` step in it is refused by the seam's far watch guard, `2026-12-24_0410`.)
 - ~~The structure facets of the race evaluator (T-21)~~ Armed 2026-12-24 after two reading runs
   (`2026-12-24_0014`, `2026-12-24_0205`). The host save, which is in no race, no longer counts as a save that could not be read (`raceparse._structure_of`).
 - ~~`RaceCommand action=offline|online` (T-19's other half) is not built~~ Built 2026-12-23 on

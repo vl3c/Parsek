@@ -9,8 +9,9 @@ tier = "operator"
 # WHAT IT PROVES, with the real recorder, the real shared folder (`${raceShared}`) and the real import:
 #   shared     Ana commits a flight and it is in the shared folder: `exported`, then `copied out` with
 #              every file.
-#   rewatch    Ana rewatches the flight. From the press until she is back nothing is shared: a `sync` in it is
-#              refused with `race-frozen rewatch`, and no share is written or copied. Back at the Space Center
+#   rewatch    Ana rewatches the flight. From the press until she is back nothing is shared: the exchange
+#              itself says `stopped, reason=frozen:rewatch`, and writes, copies and takes in nothing. (No
+#              `sync` step: the seam refuses a RaceCommand during a far watch.) Back at the Space Center
 #              the exchange goes on where it stood: the same share number, the same flight (R1-25).
 #   received   Bob joins afterwards. He takes in what the others shared before he shares anything
 #              (`reason=first-import`), and has Ana's flight with all its files, under the number she
@@ -129,7 +130,6 @@ steps = [
 
   # ---- she rewatches it: nothing is shared until she is back ----
   { cmd = "Rewatch",          args = { op = "start", tree = "latest" },                      expect = "OK", budget = 300 },
-  { cmd = "RaceCommand",      args = { action = "sync" },                                    expect = "REJECTED", budget = 60 },
   { cmd = "MissionMark",      args = { label = "race6-a-rewatching" },                       expect = "OK" },
   { cmd = "Rewatch",          args = { op = "stop" },                                        expect = "OK", budget = 300 },
   { cmd = "RaceCommand",      args = { action = "sync" },                                    expect = "OK", budget = 60 },
@@ -220,8 +220,9 @@ required = [
   # ---- stock pays her the first orbit, and the date is the same on her board and on Bob's ----
   "MISSIONMARK label=race6-a-on-pad ut=[\\s\\S]*?Tool used in this flight: kind=CheatTeleport [\\s\\S]*?cheatteleport direct: [^\\n]* from=Kerbin to=Kerbin [\\s\\S]*?Game state: MilestoneAchieved 'Kerbin/Orbit' [\\s\\S]*?listhandles board row index=\\d+ id=Kerbin/Orbit holders=none names='' ut=none points=0\\.00 marks='(p_[0-9a-f]{32}@[0-9.]+):tool:CheatTeleport'\\s[\\s\\S]*?MISSIONMARK label=race6-a-flew ut=[\\s\\S]*?listhandles board row index=\\d+ id=Kerbin/Orbit holders=none names='' ut=none points=0\\.00 marks='\\1:tool:CheatTeleport'\\s[\\s\\S]*?MISSIONMARK label=race6-b-has-it ut=",
 
-  # ---- the rewatch: a sync in it is refused by the freeze, and after it her share is the one from before ----
-  "MISSIONMARK label=race6-a-flew ut=[\\s\\S]*?\\[Race\\] Freeze: on reason=rewatch\\s[\\s\\S]*?\\[Rewatch\\] Adopted drone=[\\s\\S]*?racecommand sync rejected reason=race-frozen rewatch\\s[\\s\\S]*?MISSIONMARK label=race6-a-rewatching ut=[\\s\\S]*?\\[Race\\] Freeze: off after=[\\s\\S]*?MISSIONMARK label=race6-a-back ut=",
+  # ---- the rewatch: the exchange stops, and after it her share is the one from before ----
+  "MISSIONMARK label=race6-a-flew ut=[\\s\\S]*?\\[Race\\] Freeze: on reason=rewatch\\s[\\s\\S]*?\\[Rewatch\\] Adopted drone=[\\s\\S]*?MISSIONMARK label=race6-a-rewatching ut=[\\s\\S]*?\\[Race\\] Freeze: off after=[\\s\\S]*?MISSIONMARK label=race6-a-back ut=",
+  "Freeze: on reason=rewatch\\s(?:(?!Freeze: off after=)[\\s\\S])*?\\[RaceSync\\] stopped, reason=frozen:rewatch\\s(?:(?!Freeze: off after=)[\\s\\S])*?MISSIONMARK label=race6-a-rewatching ut=",
   "ownSeq=(\\d+) ownFlights=([1-9]\\d*) rivals=0\\s(?:(?!racecommand sync: )[\\s\\S])*?MISSIONMARK label=race6-a-flew ut=(?:(?!racecommand sync: )[\\s\\S])*?racecommand sync: lastSync=\\S+ ownSeq=\\1 ownFlights=\\2 rivals=0\\s(?:(?!racecommand sync: )[\\s\\S])*?MISSIONMARK label=race6-a-back ut=",
 
   # ---- Bob takes it in before he shares anything, and has every file ----
