@@ -411,7 +411,7 @@ went.
 | T-30 | `ListHandles kind=board` | S | R4-04, R1-23 | - | T-40 (extends it to every mark) | - | no (rides a lane) | R4-04 | merged #3536 |
 | T-31 | "Same files, same board" (early half; T-37 is the late half) | M | T-16, T-18, R4-04 | - | each scoring task extends its generator | - | no | - | merged #3568 |
 | T-32 | Lane RACE-7-holder-change-folder-update | S | T-17, T-19, T-30, T-06, R4-07 | - | - | - | flight | - | 1 |
-| T-33 | Lane RACE-12-flown-rival-campaign (harvest by T-59) | S | R1-10, T-21, R3E-16, T-59 | - | - | - | flight | - | 1 |
+| T-33 | Lane RACE-12-flown-rival-campaign (harvest by T-59) | S | R1-10, T-21, R3E-16, T-59 | - | - | - | flight | - |0 (in review, #3621; not flown) |
 | T-34 | Lane RACE-13-paired-copies (optional; a spec on T-54) | S | T-54, T-21, T-30 | - | - | T Q3 (assumed a); optional | flight (whole machine) | - | 1 |
 | T-35 | Lane RACE-10-flight-batch (the FLIGHT host) | S | T-29 | - | R3W-09 (moves it onto the staged race), R3W-30 and the first test of each other FLIGHT category | - | flight | - | merged #3607 |
 | T-36 | Lane RACE-11-ts-batch (the TRACKSTATION host) | S | T-29 | - | R3W-20 (moves it onto the staged race), R3W-30 | - | flight | - | merged #3607 |
@@ -1217,7 +1217,7 @@ RACE-12-flown-rival-campaign over the folder T-59 harvests (T-33).
 | T-47 | Rival fixture content for hosted cells | merged #3578 |
 | R3W-12 | Launch areas kept clear | merged #3567 |
 | T-27 | Lane RACE-4-isolation-whole-save | merged #3607 |
-| T-33 | Lane RACE-12-flown-rival-campaign (harvest by T-59) | 1 |
+| T-33 | Lane RACE-12-flown-rival-campaign (harvest by T-59) |0 (in review, #3621; not flown) |
 | R3W-23 | Rival flag records | merged #3567 |
 | R3W-24 | Plaque replicas in flight | merged #3567 |
 | R3W-29 | Headless byte-identity test | merged #3567 |
