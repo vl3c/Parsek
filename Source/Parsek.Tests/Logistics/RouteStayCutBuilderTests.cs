@@ -292,7 +292,7 @@ namespace Parsek.Tests.Logistics
         {
             const double mu = 3.5316e12;
             const double sma = 700000.0;
-            double lap = RouteDockedStays.OrbitalPeriod(sma, mu);
+            double lap = DockedOrbitReader.OrbitalPeriod(sma, mu);
             var orbit = new OrbitSegment
             {
                 bodyName = "Kerbin", semiMajorAxis = sma, eccentricity = 0.01, inclination = 5.0,
