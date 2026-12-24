@@ -529,10 +529,10 @@ namespace Parsek.Reaim
 
         /// <summary>
         /// Turns one later piece's surface for one window (chain-pieces proposal 4.2). Inertial
-        /// data on <paramref name="targetBody"/> (orbit segments, predicted included, and section
+        /// data on <paramref name="bodies"/> (orbit segments, predicted included, and section
         /// checkpoints) gets LAN + <paramref name="psiDeg"/>
         /// (<see cref="ReaimSegmentAssembler.RotateLanForParkRephase"/>, the transfer's own
-        /// helper). Body-fixed data on the target (flat points, Absolute section frames and
+        /// helper). Body-fixed data there (flat points, Absolute section frames and
         /// body-fixed frames) turns by <paramref name="bodyFixedTurnDeg"/> about the spin axis at
         /// the same UT (<see cref="ShiftBodyFixedPoint"/>); 0 leaves it as recorded and the
         /// wrapper delegates the lists. No Relative section reaches here with a body-fixed turn
@@ -543,7 +543,7 @@ namespace Parsek.Reaim
         /// </summary>
         internal static TurnedPieceSurface TurnPieceSurface(
             IReadOnlyList<OrbitSegment> segments, List<TrackSection> sections, List<TrajectoryPoint> points,
-            string targetBody, double psiDeg, double bodyFixedTurnDeg, string groundTailBody = null,
+            TurnedBodies bodies, double psiDeg, double bodyFixedTurnDeg, string groundTailBody = null,
             LaunchTurnAxis launchTurnAxis = null)
         {
             var result = new TurnedPieceSurface { Axis = launchTurnAxis };
@@ -551,81 +551,81 @@ namespace Parsek.Reaim
             if (segments != null)
                 for (int s = 0; s < segments.Count; s++)
                     segs.Add(groundTailBody != null && IsGroundTailSegment(segments[s], groundTailBody)
-                        ? segments[s] : TurnIfTarget(segments[s], targetBody, psiDeg, launchTurnAxis));
+                        ? segments[s] : TurnIfTarget(segments[s], bodies, psiDeg, launchTurnAxis));
             result.Segments = segs;
 
             bool shift = bodyFixedTurnDeg != 0.0;
-            if (sections != null && SectionsNeedTurn(sections, targetBody, shift))
+            if (sections != null && SectionsNeedTurn(sections, bodies, shift))
             {
                 var turned = new List<TrackSection>(sections.Count);
                 for (int t = 0; t < sections.Count; t++)
                 {
                     TrackSection sec = sections[t];
-                    if (sec.checkpoints != null && AnyOnBody(sec.checkpoints, targetBody))
+                    if (sec.checkpoints != null && AnyOnBody(sec.checkpoints, bodies))
                     {
                         var cps = new List<OrbitSegment>(sec.checkpoints.Count);
                         for (int c = 0; c < sec.checkpoints.Count; c++)
-                            cps.Add(TurnIfTarget(sec.checkpoints[c], targetBody, psiDeg, launchTurnAxis));
+                            cps.Add(TurnIfTarget(sec.checkpoints[c], bodies, psiDeg, launchTurnAxis));
                         sec.checkpoints = cps;
                     }
                     if (shift && sec.referenceFrame == ReferenceFrame.Absolute)
-                        sec.frames = ShiftPointsOnBody(sec.frames, targetBody, bodyFixedTurnDeg);
+                        sec.frames = ShiftPointsOnBody(sec.frames, bodies, bodyFixedTurnDeg);
                     if (shift)
-                        sec.bodyFixedFrames = ShiftPointsOnBody(sec.bodyFixedFrames, targetBody, bodyFixedTurnDeg);
+                        sec.bodyFixedFrames = ShiftPointsOnBody(sec.bodyFixedFrames, bodies, bodyFixedTurnDeg);
                     turned.Add(sec);
                 }
                 result.Sections = turned;
             }
-            if (shift && points != null && AnyPointOnBody(points, targetBody))
-                result.Points = ShiftPointsOnBody(points, targetBody, bodyFixedTurnDeg);
+            if (shift && points != null && AnyPointOnBody(points, bodies))
+                result.Points = ShiftPointsOnBody(points, bodies, bodyFixedTurnDeg);
             return result;
         }
 
         private static OrbitSegment TurnIfTarget(
-            OrbitSegment seg, string targetBody, double psiDeg, LaunchTurnAxis launchTurnAxis)
-            => string.Equals(seg.bodyName, targetBody, StringComparison.Ordinal)
+            OrbitSegment seg, TurnedBodies bodies, double psiDeg, LaunchTurnAxis launchTurnAxis)
+            => bodies.Covers(seg.bodyName)
                 ? ReaimSegmentAssembler.TurnLaunchConic(seg, psiDeg, launchTurnAxis)
                 : seg;
 
-        private static bool SectionsNeedTurn(List<TrackSection> sections, string targetBody, bool shift)
+        private static bool SectionsNeedTurn(List<TrackSection> sections, TurnedBodies bodies, bool shift)
         {
             for (int t = 0; t < sections.Count; t++)
             {
                 TrackSection sec = sections[t];
-                if (sec.checkpoints != null && AnyOnBody(sec.checkpoints, targetBody))
+                if (sec.checkpoints != null && AnyOnBody(sec.checkpoints, bodies))
                     return true;
-                if (shift && ((sec.referenceFrame == ReferenceFrame.Absolute && AnyPointOnBody(sec.frames, targetBody))
-                    || AnyPointOnBody(sec.bodyFixedFrames, targetBody)))
+                if (shift && ((sec.referenceFrame == ReferenceFrame.Absolute && AnyPointOnBody(sec.frames, bodies))
+                    || AnyPointOnBody(sec.bodyFixedFrames, bodies)))
                     return true;
             }
             return false;
         }
 
-        private static bool AnyOnBody(List<OrbitSegment> segs, string body)
+        private static bool AnyOnBody(List<OrbitSegment> segs, TurnedBodies bodies)
         {
             for (int s = 0; s < segs.Count; s++)
-                if (string.Equals(segs[s].bodyName, body, StringComparison.Ordinal))
+                if (bodies.Covers(segs[s].bodyName))
                     return true;
             return false;
         }
 
-        private static bool AnyPointOnBody(List<TrajectoryPoint> pts, string body)
+        private static bool AnyPointOnBody(List<TrajectoryPoint> pts, TurnedBodies bodies)
         {
             if (pts == null)
                 return false;
             for (int p = 0; p < pts.Count; p++)
-                if (string.Equals(pts[p].bodyName, body, StringComparison.Ordinal))
+                if (bodies.Covers(pts[p].bodyName))
                     return true;
             return false;
         }
 
-        private static List<TrajectoryPoint> ShiftPointsOnBody(List<TrajectoryPoint> pts, string body, double turnDeg)
+        private static List<TrajectoryPoint> ShiftPointsOnBody(List<TrajectoryPoint> pts, TurnedBodies bodies, double turnDeg)
         {
-            if (pts == null || !AnyPointOnBody(pts, body))
+            if (pts == null || !AnyPointOnBody(pts, bodies))
                 return pts;
             var shifted = new List<TrajectoryPoint>(pts.Count);
             for (int p = 0; p < pts.Count; p++)
-                shifted.Add(string.Equals(pts[p].bodyName, body, StringComparison.Ordinal)
+                shifted.Add(bodies.Covers(pts[p].bodyName)
                     ? ShiftBodyFixedPoint(pts[p], turnDeg)
                     : pts[p]);
             return shifted;

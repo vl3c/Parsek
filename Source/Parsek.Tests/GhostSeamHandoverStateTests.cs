@@ -58,7 +58,7 @@ namespace Parsek.Tests
             { "loopReplayOffsetSeconds", Decision.Reset },
             { "landingTurnRiderBody", Decision.Reset },
             { "landingTurnRiderLiveUT", Decision.Reset },
-            { "turnedConicBody", Decision.Reset },
+            { "turnedConicBodies", Decision.Reset },
             { "startStationPhase", Decision.Reset },
             { "coastLeadSeconds", Decision.Reset },
             { "circling", Decision.Reset },
@@ -278,7 +278,8 @@ namespace Parsek.Tests
             if (type.IsValueType)
             {
                 FieldInfo first = FieldsOf(type).FirstOrDefault(f => f.FieldType.IsPrimitive && f.FieldType != typeof(bool))
-                    ?? FieldsOf(type).FirstOrDefault(f => f.FieldType == typeof(bool));
+                    ?? FieldsOf(type).FirstOrDefault(f => f.FieldType == typeof(bool))
+                    ?? FieldsOf(type).FirstOrDefault(f => f.FieldType == typeof(string));
                 first?.SetValue(boxed, SentinelFor(first.FieldType));
             }
             return boxed;
