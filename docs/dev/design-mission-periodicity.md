@@ -1215,7 +1215,7 @@ period rarely exists; the joint period is a best-fit: the smallest `P` for which
 A flight between a planet and one of its own round, untilted moons no longer waits for both constraints: the whole
 flight is turned about the planet's axis to where the moon is now (`MoonTurn`), so it leaves whenever the launch
 site and the moon stand to each other as recorded, for the Mun every 25,504 s. The joint window below still times
-such a flight when it meets a station in orbit, when the moon is tilted, and wherever `TryTimeMoonTurn` declines.
+such a flight when it meets a station in orbit, when the moon is tilted, and wherever `TimeByMoonTurn` declines.
 Rules: `docs/parsek-logistics-supply-routes-design.md` 8.6.
 
 ### Worked examples (same recorded Mun-landing tree, different configs)

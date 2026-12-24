@@ -20,19 +20,18 @@ namespace Parsek
         /// the way) included; a flight that stays round the moon's planet logs nothing here.
         /// </summary>
         private static ReaimWindowPlanner.ReaimWindowSchedule? ResolveMoonLaunch(
-            Mission mission,
-            IReadOnlyList<Recording> committed,
-            List<int> memberIndices,
-            IBodyInfo bodyInfo,
-            ConstraintExtraction extraction,
-            double spanStartUT,
-            double spanEndUT,
-            double referenceUT,
+            in LaunchPlanRequest request,
             ref ReaimMissionPlan plan,
             ref List<OrbitSegment> transferSegments,
             ref int transferMemberIndex,
             out List<GhostPlaybackLogic.LoopCut> cuts)
         {
+            Mission mission = request.Mission;
+            IReadOnlyList<Recording> committed = request.Committed;
+            List<int> memberIndices = request.MemberIndices;
+            IBodyInfo bodyInfo = request.Bodies;
+            ConstraintExtraction extraction = request.Extraction;
+            double spanStartUT = request.SpanStartUT, spanEndUT = request.SpanEndUT, referenceUT = request.ReferenceUT;
             cuts = null;
             int memberIndex = -1;
             MoonLaunchShape shape = default(MoonLaunchShape);

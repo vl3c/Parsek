@@ -11,72 +11,46 @@ namespace Parsek
         /// <summary>
         /// True when the unit's launches are aimed from the burn. Whether they can be is only known once the
         /// arrival, the holds and the launch side are settled, and a loop that cannot must keep today's clock
-        /// and segments bit for bit, so the unit is first worked out unseen on copies of the values
-        /// <see cref="ApplyReaim"/> would move and read there. One Info line per build of such a flight says
-        /// what was decided and why; no other flight is touched. Changes nothing itself.
+        /// and segments bit for bit, so the unit is first worked out unseen on a copy of
+        /// <paramref name="launch"/> and read there. One Info line per build of such a flight says
+        /// what was decided and why; no other flight is touched. A run finished on the earlier rules keeps none.
+        /// Changes nothing itself.
         /// </summary>
-        private static bool KeepsFirstLeg(
-            Mission mission, MissionStructure structure, IReadOnlyList<Recording> committed, IBodyInfo bodyInfo,
-            List<int> memberIndices, Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindowByIndex,
-            TransitedBodyRotationMode rotationMode, bool forceFaithful, double spanStartUT, double spanEndUT,
-            double referenceUT, in ConstraintExtraction extraction, in ConstraintExtraction departureExtraction,
-            double span, RecordingTree tree, MissionTrip trip, int fallMembers,
-            double phaseAnchorUT, double effectiveCadence, double effectiveOverlapCadence)
+        private static bool KeepsFirstLeg(in LaunchPlanRequest request, LaunchPlan launch)
         {
-            if (KeptFirstLeg.OffForTesting || !OrbitDepartureTurn.IsSwitchOn || forceFaithful
-                || !FindsKeptFirstLeg(committed, memberIndices, bodyInfo))
+            Mission mission = request.Mission;
+            IReadOnlyList<Recording> committed = request.Committed;
+            if (request.Settings.FollowsEarlierRules || KeptFirstLeg.OffForTesting || !OrbitDepartureTurn.IsSwitchOn
+                || request.ForceFaithful || !FindsKeptFirstLeg(committed, request.MemberIndices, request.Bodies))
                 return false;
-            UnitTiming timing = default;
-            MissionRelaunchSchedule relaunch = null;
-            ReaimMissionPlan? plan = null;
-            ReaimWindowPlanner.ReaimWindowSchedule? schedule = null;
-            IReadOnlyList<GhostPlaybackLogic.LoopCut> cuts = null;
-            ArrivalHoldPlanner.ArrivalHoldResult hold = ArrivalHoldPlanner.ArrivalHoldResult.None;
-            bool launchHold = false;
-            double holdPeriod = double.NaN, holdUT = double.NaN, retimedForUT = double.NaN;
-            int[] descent = null;
-            double deorbitUT = double.NaN, descentEnd = double.NaN, descentDay = double.NaN, descentLoiter = double.NaN,
-                descentShift = double.NaN, conicEnd = double.NaN, firstDeorbitLeg = double.NaN,
-                unreservedCadence = double.NaN, unreservedAnchor = double.NaN;
-            int transferMember = -1;
-            string transferId = null;
-            bool roomToWait = !LandsWithoutWaiting(
-                mission, structure, committed, bodyInfo, memberIndices, memberWindowByIndex, rotationMode, false, true, timing,
-                spanStartUT, spanEndUT, referenceUT, extraction, span, tree, trip, fallMembers,
-                phaseAnchorUT, effectiveCadence, effectiveOverlapCadence);
+            LaunchPlan trial = launch.Copy();
+            bool roomToWait = !LandsWithoutWaiting(request, true, launch);
             using (ParsekLog.SuppressScope())
             {
-                ApplyReaim(
-                    mission, structure, committed, bodyInfo, memberIndices, memberWindowByIndex, rotationMode,
-                    false, true, timing, roomToWait, spanStartUT, spanEndUT, referenceUT, extraction, span, tree, trip, fallMembers,
-                    ref phaseAnchorUT, ref effectiveCadence, ref effectiveOverlapCadence, ref relaunch, ref plan,
-                    ref schedule, ref cuts, ref hold, ref retimedForUT, ref launchHold, ref holdPeriod, ref holdUT, ref descent,
-                    ref deorbitUT, ref descentEnd, ref descentDay, ref descentLoiter, ref descentShift, ref conicEnd,
-                    ref transferMember, ref firstDeorbitLeg, ref transferId, ref unreservedCadence, ref unreservedAnchor);
-                if (plan.HasValue)
-                    plan = StampDepartureTurn(
-                        mission, tree, trip, committed, memberIndices, departureExtraction, bodyInfo, plan.Value,
-                        transferMember, spanStartUT, spanEndUT, phaseAnchorUT, fallMembers, schedule, launchHold, timing);
+                ApplyReaim(request, true, roomToWait, trial);
+                if (trial.Reaim.HasValue)
+                    trial.Reaim = StampDepartureTurn(request, trial);
             }
             // Another member flew an ordinary transfer: that one is aimed, as today.
-            if (!plan.HasValue || plan.Value.KeptLeg == null)
+            if (!trial.Reaim.HasValue || trial.Reaim.Value.KeptLeg == null)
                 return false;
-            ReaimMissionPlan decided = plan.Value;
+            ReaimMissionPlan decided = trial.Reaim.Value;
             double cutEnd = double.NaN;
+            IReadOnlyList<GhostPlaybackLogic.LoopCut> cuts = trial.LoiterCuts;
             for (int c = 0; cuts != null && c < cuts.Count; c++)
                 if (cuts[c].EndUT > decided.KeptLeg.ExitUT && cuts[c].StartUT < decided.KeptLeg.BurnUT)
                     cutEnd = cuts[c].EndUT;
             string reason = decided.KeptLeg.DecideLoop(
                 KeptFirstLeg.ArrivalRefusal(ReaimPlaybackResolver.MayTurnArrival(decided), decided.OrbitArrivalTurnDecline,
-                    decided.LandingTurnDecline, descent != null, out string keepsPlace),
+                    decided.LandingTurnDecline, trial.Descent.MemberIndices != null, out string keepsPlace),
                 decided.DepartureTurnEligible ? null : decided.DepartureTurnDecline ?? "not-decided",
-                schedule?.MoonLaunch != null, cutEnd);
+                trial.ReaimSchedule?.MoonLaunch != null, cutEnd);
             if (!SuppressLogging)
                 ParsekLog.Info("Reaim", KeptFirstLeg.FormatLoopLine(
-                    mission.Name, committed[transferMember].RecordingId, decided.KeptLeg, reason,
-                    reason == null && schedule.HasValue
+                    mission.Name, committed[trial.TransferMemberIndex].RecordingId, decided.KeptLeg, reason,
+                    reason == null && trial.ReaimSchedule.HasValue
                         ? ReaimPlaybackResolver.CountRefusedKeptLaunches(
-                            committed[transferMember].OrbitSegments, decided, schedule.Value,
+                            committed[trial.TransferMemberIndex].OrbitSegments, decided, trial.ReaimSchedule.Value,
                             KeptFirstLeg.LaunchesAskedAtBuild)
                         : -1,
                     keepsPlace, TurnsInPlace(decided)));

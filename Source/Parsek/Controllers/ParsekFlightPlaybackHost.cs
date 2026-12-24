@@ -2786,9 +2786,10 @@ namespace Parsek
             List<Mission> unioned = new List<Mission>(MissionStore.Missions);
             unioned.AddRange(routeMissions);
 
+            IReadOnlyList<RecordingSupersedeRelation> supersedes = EffectiveState.CurrentSupersedesOrEmpty();
             string signature = MissionLoopUnitBuilder.BuildSignature(
                 unioned, RecordingStore.CommittedTrees, committed, autoLoopIntervalSeconds, bodyInfo, tbrMode,
-                forceFaithful);
+                forceFaithful, supersedes, EffectiveState.CurrentSupersedeStateVersion());
             if (!string.Equals(signature, lastLoopUnitSignature, StringComparison.Ordinal))
             {
                 // Loop seam markers (design-dock-event-graph.md 7.3): the FLIGHT scene is the only
@@ -2799,7 +2800,7 @@ namespace Parsek
                 // frame. A null graph (nothing committed yet) simply yields marker-free units.
                 builtLoopUnits = MissionLoopUnitBuilder.Build(
                     unioned, RecordingStore.CommittedTrees, committed, autoLoopIntervalSeconds, bodyInfo, tbrMode,
-                    forceFaithful, DockEventGraphCache.GetOrBuild()).WithFallCopies();
+                    forceFaithful, DockEventGraphCache.GetOrBuild(), supersedes).WithFallCopies();
                 lastLoopUnitSignature = signature;
                 // The committed set / missions changed. Re-aim window entries are keyed by a digest of
                 // the member's segments, plan and schedule, so an edited recording / re-classification
@@ -2830,7 +2831,8 @@ namespace Parsek
             // flooding stock KSP (FlightGlobals / Sun / CrewHatchController / AmbienceControl) with
             // NREs. Gated on WatchedLoopCycleIndex >= 0 so only loop-cycle watches are affected (a
             // plain non-loop watch is never a unit member and must not be disturbed), and a watch on a
-            // recording that loops on its own Loop toggle and was never a unit member stays.
+            // recording that loops on its own Loop toggle and was never a unit member stays. A
+            // dropped stage is no member itself: its looping parent answers for it.
             if (host.watchMode == null
                 || host.watchMode.WatchedRecordingIndex < 0
                 || host.watchMode.WatchedLoopCycleIndex < 0)
@@ -2838,9 +2840,10 @@ namespace Parsek
             else
             {
                 int watchedIdx = host.watchMode.WatchedRecordingIndex;
-                bool isUnitMember = host.cachedLoopUnits.IsMember(watchedIdx);
-                Recording watchedRec = committed != null && watchedIdx < committed.Count
-                    ? committed[watchedIdx] : null;
+                int loopIdx = host.engine.LoopClockOwnerOf(watchedIdx, committed);
+                bool isUnitMember = host.cachedLoopUnits.IsMember(loopIdx);
+                Recording watchedRec = committed != null && loopIdx < committed.Count
+                    ? committed[loopIdx] : null;
                 bool loopsOnItsOwn = WatchModeController.RecordingLoopsOnItsOwn(watchedRec);
                 bool wasUnitMember = watchedUnitMemberIndex == watchedIdx;
                 watchedUnitMemberIndex = isUnitMember ? watchedIdx : -1;
@@ -2854,7 +2857,7 @@ namespace Parsek
                 else if (!isUnitMember)
                 {
                     ParsekLog.VerboseRateLimited("CameraFollow", $"plain-loop-watch-{watchedIdx}",
-                        $"Watched loop cycle on #{watchedIdx} is the recording's own loop (no mission loop unit): " +
+                        $"Watched loop cycle on #{watchedIdx} is the own loop of #{loopIdx} (no mission loop unit): " +
                         $"watch kept cycle={host.watchMode.WatchedLoopCycleIndex}");
                 }
             }

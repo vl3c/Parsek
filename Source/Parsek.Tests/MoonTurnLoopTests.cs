@@ -12,7 +12,7 @@ namespace Parsek.Tests
     /// <summary>
     /// The recorded flights between a planet and its own moon, looped: every launch goes where the moon
     /// is, and every ground they touched stays where it was, in metres (<see cref="MoonTurn"/>,
-    /// <see cref="MissionLoopUnitBuilder"/> TryTimeMoonTurn).
+    /// <see cref="MissionLoopUnitBuilder"/> TimeByMoonTurn).
     /// </summary>
     [Collection("Sequential")]
     public class MoonTurnLoopTests : IDisposable

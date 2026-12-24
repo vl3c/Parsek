@@ -212,7 +212,7 @@ every other ladder. With no good pass in 4,096 the chain parks and searches on.
 
 **The drawing.** Ground-fixed samples need nothing. Every conic is turned by the planet's spin over the replay offset, as ruling
 R4b already did for a predicted path that ends on the ground: `LoopTurnBack` names the unit
-(`GhostPlaybackLogic.UnitTurnsWithGround`), and flight, map, Tracking Station and Space Center ask it for each orbit. A state
+(`GhostPlaybackLogic.UnitPathTurn`), and flight, map, Tracking Station and Space Center ask it for each orbit. A state
 query on such a conic goes through `GroundTurnedQueryState`.
 
 **What is left over at the dock.** A flight with a recorded approach against the station closes on the live port as on every
@@ -272,7 +272,7 @@ instant a ship passes from one body to the other, dropped stages included. `Miss
 each, how far the moon is from the turned path at the worst of those instants: at most a fifth of its reach, on at least a
 quarter of the launches, read 1e9 s ahead, because a step that nearly closes on the moon's lap keeps a bad place for years.
 The launches go through the ladder chain (`StationLadder.TryBuildMoonSchedule`), so a route's base,
-kept launches and docked cuts work as for any other; `MissionLoopUnitBuilder.TryTimeMoonTurn` decides. Drawing:
+kept launches and docked cuts work as for any other; `MissionLoopUnitBuilder.TimeByMoonTurn` decides. Drawing:
 `Ghost/LoopPathTurn.cs` says by how much of a body's own turning the path turns there, 1 at every body it touches; no
 trajectory wrapper was needed (the map's ellipse of a stay in orbit gets the same turn as its ghost,
 `GhostTrajectoryPolylineRenderer.TurnStayOrbit`). A flight that touches nothing of its planet can leave at any time when the moon's orbit is

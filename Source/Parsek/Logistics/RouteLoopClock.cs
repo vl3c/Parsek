@@ -273,7 +273,7 @@ namespace Parsek.Logistics
         /// </summary>
         internal static CycleIndexKind DeriveCycleIndexKind(GhostPlaybackLogic.LoopUnit unit)
         {
-            return unit.RelaunchSchedule != null ? CycleIndexKind.Scheduled : CycleIndexKind.Flat;
+            return unit.Launches.IsListed ? CycleIndexKind.Scheduled : CycleIndexKind.Flat;
         }
 
         /// <summary>
@@ -1103,7 +1103,7 @@ namespace Parsek.Logistics
         /// </summary>
         internal static RouteWindowBasis DeriveWindowBasis(GhostPlaybackLogic.LoopUnit unit)
         {
-            if (unit.RelaunchSchedule != null)
+            if (unit.Launches.IsListed)
                 return RouteWindowBasis.ZeroDriftSchedule;
             if (unit.ReaimPlan.HasValue && unit.ReaimPlan.Value.Supported
                 && unit.ReaimSchedule.HasValue && unit.ReaimSchedule.Value.Valid)
@@ -1244,6 +1244,26 @@ namespace Parsek.Logistics
             if (converted > long.MaxValue / 2)
                 return cursor;
             return (long)converted;
+        }
+
+        /// <summary>
+        /// The oldest value a converted cursor may keep, so that a clock with a shorter cadence does
+        /// not owe the launches it would have flown since the last delivery: they never flew. The
+        /// route owes what the old clock owed at <paramref name="ut"/> (the docks passed since
+        /// <paramref name="oldCursor"/>), and always the current window, which stands for the run
+        /// that was on its way. <paramref name="newestPassed"/> is the newest cycle of
+        /// <paramref name="unit"/> whose dock has passed. Pure.
+        /// </summary>
+        internal static long OldestCursorAfterClockChange(
+            long oldCursor, double fromCadence, double fromAnchor,
+            GhostPlaybackLogic.LoopUnit unit, double recordedDockUT, long newestPassed, double ut)
+        {
+            double oldNewest = Math.Floor(
+                (ut - PlayedSecondsToDock(unit, recordedDockUT) - fromAnchor) / fromCadence);
+            double owed = oldNewest - oldCursor;
+            return !(owed > 1.0) ? newestPassed - 1L
+                : owed > newestPassed ? -1L
+                : newestPassed - (long)owed;
         }
 
         /// <summary>True when two loop cadences are the same clock step (within 1 s, the

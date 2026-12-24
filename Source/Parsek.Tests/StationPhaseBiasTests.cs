@@ -371,7 +371,7 @@ namespace Parsek.Tests
 
         // --- The rolling horizon ---
 
-        private static MissionRelaunchSchedule StrictSchedule(int lookahead, double bias)
+        internal static MissionRelaunchSchedule StrictSchedule(int lookahead, double bias)
         {
             // Anchor 100 s, station 1000 s with a 1 s tolerance: k * 100 + bias = 0 mod 1000.
             var input = new StationLockScheduleInput
