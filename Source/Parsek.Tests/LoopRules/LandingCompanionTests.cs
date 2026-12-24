@@ -347,5 +347,106 @@ namespace Parsek.Tests.LoopRules
             Assert.Equal(8, audit.Of(LoopEventKind.Liftoff).Count());
             Assert.True(audit.Worst(LoopEventKind.Liftoff) < 1.0, audit.Worst(LoopEventKind.Liftoff).ToString("R", IC));
         }
+
+        /// <summary>A lander that leaves its ship in orbit, lands, lifts off and meets the ship again: at every launch it
+        /// lands and lifts off where it did, and the two are as far apart as they were recorded, so they still meet.
+        /// With <paramref name="docks"/> the two fly on as one from there.</summary>
+        [Theory]
+        [InlineData("Duna", 0.02, false)]
+        [InlineData("Duna", 0.9, false)]
+        [InlineData("Duna", 0.9, true)]
+        [InlineData("Duna", 0.02, true)]
+        [InlineData("Dres", 0.9, true)]
+        [InlineData("Moho", 0.02, true)]
+        [InlineData("Eve", 0.9, true)]
+        public void ALanderThatComesBackUpToItsShip_MeetsItAgain(string body, double at, bool docks)
+        {
+            double height = body == "Eve" ? 150e3 : 80e3;
+            ForgedFlight f = Forge("there and back up at " + body, Stop.Ground("Kerbin", -0.0972, -74.5577), Stop.Orbit(body, height, 3),
+                Stop.Ground(body, waitSeconds: 3600.0), Stop.Orbit(body, height, 3));
+            FlightForge.Piece park = f.Pieces.Where(p => p.Kind == FlightForge.PieceKind.Coast && p.Body == body).Skip(1).First();
+            double release = park.StartUT + at * (park.EndUT - park.StartUT), end = f.EndUT, meet = end - 1200.0;
+            List<Recording> ship = ShipRows(f);
+            List<Recording> lander = LetGo(f, release);
+            StayInOrbit(f, ship, park.EndUT - 60.0);
+            if (docks)
+                Dock(f, ship.Last(r => f.Tree.Recordings.ContainsKey(r.RecordingId)), lander, meet);
+            LoopFlight l = Looped(f);
+            Assert.True(l.Unit.ReaimPlan.Value.LandingTurnEligible, l.Unit.ReaimPlan.Value.LandingTurnDecline);
+            Assert.True(Apart(l, Shown(l, Over(release, park.EndUT - 60.0)), 4) < 1.0);
+            double off = OffTheRecordedDistance(l, Over(meet - 3000.0, meet - 1.0), 4);
+            Assert.True(off < 1.0, off.ToString("R", IC));
+            AuditResult audit = RuleAudit.Run(l, 4);
+            List<RuleBreak> broken = Situations.Judge(l, audit);
+            Assert.True(broken.All(b => body == "Moho" && b.Rule == LoopRule.EdgeJump), string.Join("\n", broken) + "\n" + audit.Table());
+            Assert.True(OffTheGround(l, 4, out int landed) < 1.0 && landed == 0);
+            Assert.True(StandingOff(l, 4) < 1.0);
+        }
+
+        // The lander's rows end at ut, where the ship's row goes on as the two of them.
+        private static void Dock(ForgedFlight f, Recording ship, List<Recording> lander, double ut)
+        {
+            Recording both = From(ship, ut, "both");
+            both.ChainId = null;
+            both.ChildBranchPointId = null;
+            Until(ship, ut);
+            ship.TerminalStateValue = TerminalState.Docked;
+            foreach (Recording r in lander.Where(r => r.StartUT >= ut).ToList())
+                Drop(f, r);
+            Recording last = lander.Last(r => r.StartUT < ut);
+            Until(last, ut);
+            last.TerminalStateValue = TerminalState.Docked;
+            var dock = new BranchPoint { Id = "bp-dock", UT = ut, Type = BranchPointType.Dock };
+            dock.ParentRecordingIds.Add(ship.RecordingId);
+            dock.ParentRecordingIds.Add(last.RecordingId);
+            dock.ChildRecordingIds.Add(both.RecordingId);
+            f.Tree.BranchPoints.Add(dock);
+            ship.ChildBranchPointId = last.ChildBranchPointId = both.ParentBranchPointId = dock.Id;
+            f.Tree.AddOrReplaceRecording(both);
+            f.Committed.Add(both);
+        }
+
+        // By how much the drawn distance of the two ships differs from the recorded one, at most.
+        private double OffTheRecordedDistance(LoopFlight l, IEnumerable<double> uts, int launches)
+        {
+            var probe = new ReplayProbe(l);
+            Vector3d Then(bool mate, double ut)
+            {
+                foreach (int i in l.Unit.MemberIndices)
+                    if (l.Committed[i].RecordingId.StartsWith("mate-", StringComparison.Ordinal) == mate && !l.Committed[i].IsDebris
+                        && probe.Recorded(i, ut, out ProbeGhost g))
+                        return g.Pos;
+                throw new InvalidOperationException("nothing recorded at " + ut.ToString("R", IC));
+            }
+            double worst = 0.0;
+            foreach (double ut in uts)
+                for (long k = 0; k < launches; k++)
+                {
+                    double live = LiveAt(l, k, ut);
+                    double drawn = (Drawn(l, probe, live, false).Pos - Drawn(l, probe, live, true).Pos).magnitude;
+                    worst = Math.Max(worst, Math.Abs(drawn - (Then(false, ut) - Then(true, ut)).magnitude));
+                }
+            return worst;
+        }
+
+        // How far off its recorded ground the lander is drawn while it stands there, at most.
+        private double StandingOff(LoopFlight l, int launches)
+        {
+            var probe = new ReplayProbe(l);
+            double worst = double.NaN;
+            foreach (int i in l.Unit.MemberIndices)
+                foreach (TrackSection s in l.Committed[i].TrackSections.Where(s => s.environment == SegmentEnvironment.SurfaceStationary
+                             && s.startUT > l.Unit.ReaimPlan.Value.RecordedArrivalUT && s.frames != null && s.frames.Count > 1))
+                    for (long k = 0; k < launches; k++)
+                    {
+                        TrajectoryPoint p = s.frames[s.frames.Count / 2];
+                        var shown = new List<ProbeGhost>();
+                        double live = LiveAt(l, k, p.ut);
+                        probe.Member(i, live, shown);
+                        double off = (Assert.Single(shown).Pos - world.SurfacePos(p.bodyName, p.latitude, p.longitude, p.altitude, live)).magnitude;
+                        worst = double.IsNaN(worst) ? off : Math.Max(worst, off);
+                    }
+            return worst;
+        }
     }
 }
