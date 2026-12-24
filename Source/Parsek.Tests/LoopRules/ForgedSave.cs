@@ -91,19 +91,25 @@ namespace Parsek.Tests.LoopRules
 
         private static void WriteSidecars(ForgedFlight f, string dir)
         {
-            Directory.CreateDirectory(dir);
             foreach (Recording r in f.Committed)
             {
-                // A ghost to look at. No vessel snapshot: the game puts no real ship at the end of a flight nobody flew.
                 bool station = f.Stations.Any(s => s.Pid == r.VesselPersistentId);
-                r.GhostVisualSnapshot = station ? StationVessel(f.Stations.First(s => s.Pid == r.VesselPersistentId), r.StartUT)
-                    : VesselSnapshotBuilder.FlatProbeLander(r.VesselName, r.VesselPersistentId).WithLaunchGuid(r.RecordedVesselGuid).Build();
-                r.GhostSnapshotMode = RecordingSidecarStore.DetermineGhostSnapshotMode(r);
-                r.FilesDirty = true;
-                string at = Path.Combine(dir, r.RecordingId);
-                if (!RecordingSidecarStore.SaveRecordingFilesToPathsForTesting(r, at + ".prec", at + "_vessel.craft", at + "_ghost.craft", incrementEpoch: false))
-                    throw new InvalidOperationException("no sidecars written for " + r.RecordingId);
+                WriteSidecars(r, station ? StationVessel(f.Stations.First(s => s.Pid == r.VesselPersistentId), r.StartUT)
+                    : VesselSnapshotBuilder.FlatProbeLander(r.VesselName, r.VesselPersistentId).WithLaunchGuid(r.RecordedVesselGuid).Build(), dir);
             }
+        }
+
+        /// <summary>One committed row's files, written by the product, with a ghost to look at. No vessel snapshot: the game puts
+        /// no real ship at the end of a flight nobody flew.</summary>
+        internal static void WriteSidecars(Recording r, ConfigNode ghost, string dir)
+        {
+            Directory.CreateDirectory(dir);
+            r.GhostVisualSnapshot = ghost;
+            r.GhostSnapshotMode = RecordingSidecarStore.DetermineGhostSnapshotMode(r);
+            r.FilesDirty = true;
+            string at = Path.Combine(dir, r.RecordingId);
+            if (!RecordingSidecarStore.SaveRecordingFilesToPathsForTesting(r, at + ".prec", at + "_vessel.craft", at + "_ghost.craft", incrementEpoch: false))
+                throw new InvalidOperationException("no sidecars written for " + r.RecordingId);
         }
 
         // ------------------------------------------------------------------ FLIGHTSTATE

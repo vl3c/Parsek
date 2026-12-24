@@ -639,7 +639,10 @@ the updates below record how each verb arrived.
 > (KSP 1.12.5 decompiled `[KSPEvent(guiActive = true, guiName = "#autoLOC_6001348")]`). It arms the
 > chute without staging, so a lane lights a solid booster (`activate`) and lands under the chute
 > (RW-11). Candidates come from `ModuleParachute` modules only; a named part carrying none refuses
-> `partaction-parachute-not-found`. Contract below (`#### PartAction`).
+> `partaction-parachute-not-found`. Contract below (`#### PartAction`). Since 2026-12-24 a part whose
+> chute RealChute replaced counts too: the press is `RealChuteModule`'s own "Deploy Chute"
+> (`GUIDeploy`, answered as `event=GUIDeploy`), and `state=` gives one `chute:state=` per canopy, its
+> `depState` (`STOWED` until it opens) (ASR-11).
 
 > Update (PartAction runtest, 2026-10-31): no new verb. `PartAction` gains `button=runtest`
 > (REQUIRES `part=`): a test subject's "Run Test", the `RunTestEvent` `KSPEvent` of
