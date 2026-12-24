@@ -640,6 +640,7 @@ namespace Parsek.Logistics
             to.BackingPhaseAnchorUT = from.BackingPhaseAnchorUT;
             to.BackingLaunches = from.BackingLaunches;
             to.TrueWindowsFromUT = from.TrueWindowsFromUT;
+            to.ShipsFromUT = from.ShipsFromUT;
             to.CopyLadderBaseFrom(from);
         }
 

@@ -53,7 +53,7 @@ namespace Parsek
                 return false;
             double fromUT = mission.LoopTrueWindowsFromUT;
             if (!RanBefore(mission, unit, fromUT) || !TimingRulesMatter(unit)
-                || (mission.HasEarlierClock && IsClock(unit, mission.EarlierCadenceSeconds, mission.EarlierPhaseAnchorUT))
+                || IsSavedClock(mission, unit)
                 || !BuildUnseen(UnitTiming.Earlier(), out GhostPlaybackLogic.LoopUnit earlier))
                 return true;
             if (mission.HasEarlierClock && !IsClock(earlier, mission.EarlierCadenceSeconds, mission.EarlierPhaseAnchorUT)
@@ -163,6 +163,9 @@ namespace Parsek
         // its signature byte-identical.
         private static void AppendTimingStart(StringBuilder sb, Mission m)
         {
+            if (!double.IsNaN(m.RouteShipsFromUT))
+                sb.Append("SU:").Append(m.RouteShipsFromUT.ToString("R", CultureInfo.InvariantCulture)).Append(':')
+                    .Append(m.RouteStopsApartSeconds.ToString("R", CultureInfo.InvariantCulture)).Append('|');
             if (double.IsNaN(m.LoopTrueWindowsFromUT) || m.LoopTrueWindowsFromUT <= m.LoopAnchorUT)
                 return;
             var ic = CultureInfo.InvariantCulture;

@@ -742,6 +742,16 @@ namespace Parsek.Logistics
         /// </summary>
         internal double TrueWindowsFromUT = double.NaN;
 
+        /// <summary>
+        /// The UT from which the further ships of a flight between planets leave
+        /// (docs/dev/plans/plan-ships-at-every-window.md): set, the cursors count the launches of all its
+        /// ships, and <see cref="BackingCadenceSeconds"/> is the whole flight's. The loop anchor on a route
+        /// that starts, later on one that had one ship until then, so that none appears in the middle of a
+        /// flight it never started. NaN on every other route. Sparse in the codec (omitted when NaN;
+        /// additive key).
+        /// </summary>
+        internal double ShipsFromUT = double.NaN;
+
         /// <summary>True when the cursors count a stored clock.</summary>
         internal bool HasBackingClock =>
             !double.IsNaN(BackingCadenceSeconds) && BackingCadenceSeconds > 0.0

@@ -122,7 +122,14 @@ namespace Parsek.Tests.LoopRules
             Route.LoopAnchorUT = NowUT;
             Route.Status = RouteStatus.Active;
             Mission = RouteBackingMission.BuildMission(Route, NowUT);
-            return Build();
+            Build();
+            // The first tick says from when the further ships of a flight between planets count.
+            if (Refusal == null && RouteOrchestrator.CountFurtherShips(Route, Unit, NowUT))
+            {
+                Mission = RouteBackingMission.BuildMission(Route, NowUT);
+                Build();
+            }
+            return this;
         }
 
         /// <summary>The same loop or route after the player saved at <paramref name="ut"/>, quit and loaded again: the mission or

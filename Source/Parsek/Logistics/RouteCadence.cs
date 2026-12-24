@@ -287,8 +287,7 @@ namespace Parsek.Logistics
             bool windowedRebase = false;
             bool handingOver = false;
             bool idle = route.Status == RouteStatus.Paused && !RouteOrchestrator.IsRunUnderWay(route);
-            double loopUT = 0.0;
-            long cycleIndex = 0;
+            double windowedUT = 0.0;
             GhostPlaybackLogic.LoopUnit windowedUnit = default(GhostPlaybackLogic.LoopUnit);
             if (currentUT > 0.0 && route.IsLoopRoute)
             {
@@ -328,7 +327,8 @@ namespace Parsek.Logistics
                 {
                     windowedUnit = RouteOrchestrator.CursorClock(unitOpt.Value, currentUT, out double clockUT);
                     windowedRebase = RouteLoopClock.TryGetRouteLoopState(
-                        windowedUnit, clockUT, out loopUT, out cycleIndex, out _);
+                        windowedUnit, clockUT, out _, out _, out _);
+                    windowedUT = clockUT;
                     handingOver = windowedRebase && !idle && unitOpt.Value.EarlierRun != null;
                 }
             }
@@ -347,8 +347,13 @@ namespace Parsek.Logistics
                 // M5 (D3 / review C4): re-baseline to the CURRENT dock cycle
                 // index - the already-delivered window stays consumed, the next
                 // window still fires (and re-anchors via D3 adoption).
-                long dockCycle = RouteLoopClock.ComputeDockCycleIndex(
-                    loopUT, cycleIndex, route.RecordedDockUT);
+                long dockCycle = RouteLoopClock.DockCycleIndexAt(windowedUnit, route.RecordedDockUT, windowedUT);
+                // Between two docks of a run that was not flown (every Nth window) all its stops are done: a
+                // later one still owed would start a run there, with nothing aboard.
+                long doneCycle = -1L;
+                if (route.Stops != null && route.Stops.Count > 1 && !RouteOrchestrator.IsLoopCycleUnderWay(route))
+                    doneCycle = RouteOrchestrator.NewestPassedCycleDockIndex(route, windowedUnit, windowedUT, out _);
+                dockCycle = System.Math.Max(dockCycle, doneCycle);
                 route.LastObservedLoopCycleIndex = dockCycle;
                 int stopsSnapped = 0;
                 if (route.Stops != null)
@@ -359,8 +364,8 @@ namespace Parsek.Logistics
                         if (s == null) continue;
                         double stopDockUT = s.RecordedDockUT >= 0.0
                             ? s.RecordedDockUT : route.RecordedDockUT;
-                        s.LastFiredCycleIndex = RouteLoopClock.ComputeDockCycleIndex(
-                            loopUT, cycleIndex, stopDockUT);
+                        s.LastFiredCycleIndex = System.Math.Max(
+                            RouteLoopClock.DockCycleIndexAt(windowedUnit, stopDockUT, windowedUT), doneCycle);
                         stopsSnapped++;
                     }
                 }

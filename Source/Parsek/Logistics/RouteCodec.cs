@@ -276,6 +276,8 @@ namespace Parsek.Logistics
                     held.AddValue("counted", true.ToString());
                 if (route.HeldLaunches[i].Passed)
                     held.AddValue("passed", true.ToString());
+                if (route.HeldLaunches[i].NotSent)
+                    held.AddValue("notSent", true.ToString());
             }
             // Sparse cursor clock (W1 landings PR M, todo ROUTES-FINISH-1-0-6 C3): written once a
             // loop tick has stamped the clock the cursors count (additive keys; a route that
@@ -285,6 +287,8 @@ namespace Parsek.Logistics
                 node.AddValue("backingCadenceSeconds", route.BackingCadenceSeconds.ToString("R", ic));
                 node.AddValue("backingPhaseAnchorUT", route.BackingPhaseAnchorUT.ToString("R", ic));
             }
+            if (!double.IsNaN(route.ShipsFromUT))
+                node.AddValue("shipsFromUT", route.ShipsFromUT.ToString("R", ic));
             // Sparse station ladder base and announced launch (lock plan 4.6 item 4): written
             // once a loop tick ran a ladder unit (additive keys, no format bump; a save without
             // them takes the first-build rule).
@@ -540,6 +544,7 @@ namespace Parsek.Logistics
                     kind = RouteDispatchEvaluator.EligibilityFailureKind.DestinationFull;
                 TryParseBool(held.GetValue("counted"), out bool counted);
                 TryParseBool(held.GetValue("passed"), out bool passed);
+                TryParseBool(held.GetValue("notSent"), out bool notSent);
                 (route.HeldLaunches = route.HeldLaunches ?? new List<HeldLaunch>()).Add(new HeldLaunch
                 {
                     LaunchUT = heldUT,
@@ -547,6 +552,7 @@ namespace Parsek.Logistics
                         kind, held.GetValue("reason") ?? string.Empty, shortfall),
                     Counted = counted,
                     Passed = passed,
+                    NotSent = notSent,
                 });
             }
             // Missing (every route saved before the stamp, or reset) -> NaN: the cursors count
@@ -557,6 +563,7 @@ namespace Parsek.Logistics
                 out route.BackingPhaseAnchorUT);
             if (!route.HasBackingClock)
                 route.ClearBackingClock();
+            TryParseDoubleWithDefault(node.GetValue("shipsFromUT"), inv, ic, double.NaN, out route.ShipsFromUT);
 
             // Sparse station ladder base and announced launch: missing -> unset (the unit's
             // first build derives the base). A half-written or invalid point is dropped whole,

@@ -269,6 +269,26 @@ namespace Parsek
             /// Runtime-only, never persisted.</summary>
             internal LaunchTimings Launches { get; }
 
+            // The whole flight's unit (OfFlight): this ship's own, counted in the flight's launches.
+            private LoopUnit(in LoopUnit own, FlightShips ships)
+            {
+                this = own;
+                Ships = ships;
+                CadenceSeconds = own.CadenceSeconds / ships.Count;
+                Launches = new ShipLaunches(ships, CadenceSeconds);
+            }
+
+            /// <summary>The ships of the flight when this unit counts the launches of all of them
+            /// (<see cref="OfFlight"/>), as a supply route's clock does; null on every unit that is drawn.
+            /// What depends on the launch (its hold, its descent, its moon's time) is then asked of the
+            /// ship that flies it.</summary>
+            internal FlightShips Ships { get; }
+
+            /// <summary>This recorded flight's unit restated for all its <paramref name="ships"/>: the same
+            /// span, with <see cref="Launches"/> and <see cref="CadenceSeconds"/> those of the whole
+            /// flight.</summary>
+            internal LoopUnit OfFlight(FlightShips ships) => new LoopUnit(this, ships);
+
             /// <summary>The run this loop or route was flying when its timing rules changed, finished on the
             /// timing it was started with; null on every other unit. Runtime-only, never persisted.</summary>
             internal EarlierLoopRun EarlierRun { get; }

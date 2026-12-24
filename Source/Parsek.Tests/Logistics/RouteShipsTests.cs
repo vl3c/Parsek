@@ -1,0 +1,508 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Parsek.Logistics;
+using Parsek.Reaim;
+using Xunit;
+using Kind = Parsek.Logistics.RouteDispatchEvaluator.EligibilityFailureKind;
+
+namespace Parsek.Tests.Logistics
+{
+    /// <summary>
+    /// A supply route between planets sends a ship at every transfer window, several under way at once (owner
+    /// 2026-12-24, docs/dev/plans/plan-ships-at-every-window.md part 2), flown through the production tick with
+    /// production tank reads and writes.
+    ///
+    /// <para>The windows open at 1000, 1300, 1600, ...; a flight takes 700 s and docks 650 s after it leaves, so
+    /// three ships are under way. One of them leaves every 900 s.</para>
+    /// </summary>
+    [Collection("Sequential")]
+    public class RouteShipsTests : IDisposable
+    {
+        private const string LF = "LiquidFuel";
+        private const uint S = 10u, B = 30u, C = 40u;
+        private const double Window = 300.0, Length = 700.0, Dock = 650.0;
+
+        private readonly List<string> logLines = new List<string>();
+        private readonly RouteFillUntilFullTests.World world = new RouteFillUntilFullTests.World();
+        private readonly Dictionary<string, double> length = new Dictionary<string, double>();
+
+        public RouteShipsTests()
+        {
+            ParsekLog.ResetTestOverrides();
+            ParsekLog.VerboseOverrideForTesting = true;
+            ParsekLog.TestSinkForTesting = line => logLines.Add(line);
+            StartClean();
+        }
+
+        public void Dispose()
+        {
+            Reset();
+            ParsekLog.ResetTestOverrides();
+            ParsekLog.SuppressLogging = true;
+        }
+
+        private void StartClean()
+        {
+            Reset();
+            RouteOrchestrator.FreezeCatchUpClockForTesting();
+            RouteOrchestrator.LoopUnitResolverForTesting = (r, ut) => Flight(r);
+        }
+
+        private static void Reset()
+        {
+            RouteOrchestrator.LoopUnitResolverForTesting = null;
+            RouteStore.ResetForTesting();
+            RouteEventLog.ResetForTesting();
+            Ledger.ResetForTesting();
+        }
+
+        // ------------------------------------------------------------------
+        // The flight, as MissionLoopUnitBuilder builds it (LoopShipsTests holds the real one)
+        // ------------------------------------------------------------------
+
+        private static GhostPlaybackLogic.LoopUnit Ship(int owner, double anchorUT, double cadence, double length)
+        {
+            var plan = new ReaimMissionPlan { Supported = true, TargetBody = "Duna" };
+            var schedule = new ReaimWindowPlanner.ReaimWindowSchedule
+            {
+                Valid = true, FirstDepartureUT = anchorUT, SynodicPeriodSeconds = Window,
+                PhaseAnchorUT = anchorUT, CadenceSeconds = cadence,
+            };
+            return new GhostPlaybackLogic.LoopUnit(
+                ownerIndex: owner, memberIndices: new[] { owner }, spanStartUT: 1000.0, spanEndUT: 1000.0 + length,
+                cadenceSeconds: cadence, phaseAnchorUT: anchorUT, overlapCadenceSeconds: cadence,
+                memberWindows: null, relaunchSchedule: null, reaimPlan: plan, reaimSchedule: schedule);
+        }
+
+        private double LengthOf(Route route) => length.TryGetValue(route.Id, out double l) ? l : Length;
+
+        /// <summary>The unit the live build gives the route: one ship until the route says from when the others
+        /// count, then the whole flight.</summary>
+        private GhostPlaybackLogic.LoopUnit Flight(Route route)
+        {
+            int windows = (int)Math.Ceiling(LengthOf(route) / Window);
+            double anchor = 1000.0 + Window * Math.Ceiling(Math.Max(0.0, route.LoopAnchorUT - 1000.0) / Window);
+            GhostPlaybackLogic.LoopUnit first = Ship(0, anchor, windows * Window, LengthOf(route));
+            int ships = MissionLoopUnitBuilder.PlannedShips(
+                first, RouteBackingMission.StopsApartSeconds(route), out _, out int stride);
+            if (ships <= 1 || double.IsNaN(route.ShipsFromUT))
+                return first;
+            var units = new List<GhostPlaybackLogic.LoopUnit> { first };
+            var numbers = new List<long> { 0L };
+            for (int s = 1; s < ships; s++)
+            {
+                double leaves = anchor + s * stride * Window;
+                long turns = Math.Max(0L, (long)Math.Ceiling((route.ShipsFromUT - leaves) / (windows * Window)));
+                units.Add(Ship(s, leaves + turns * windows * Window, windows * Window, LengthOf(route)));
+                numbers.Add(s + turns * ships);
+            }
+            return first.OfFlight(new GhostPlaybackLogic.FlightShips(units.ToArray(), numbers.ToArray()));
+        }
+
+        private static RouteStop Stop(uint pid, double dockUT, double drop = 0.0, double load = 0.0) =>
+            new RouteStop
+            {
+                Endpoint = new RouteEndpoint { VesselPersistentId = pid },
+                DeliveryManifest = drop > 0.0 ? new Dictionary<string, double> { { LF, drop } } : null,
+                PickupManifest = load > 0.0 ? new Dictionary<string, double> { { LF, load } } : null,
+                RecordedDockUT = dockUT,
+                LastFiredCycleIndex = -1,
+            };
+
+        private Route Add(double anchorUT, params RouteStop[] stops)
+        {
+            var route = new Route
+            {
+                Id = "ships", Name = "ships", Status = RouteStatus.Active, CreatedUT = 900.0, IsKscOrigin = true,
+                BackingMissionTreeId = "tree-1", RecordedDockUT = stops[stops.Length - 1].RecordedDockUT,
+                DockMemberRecordingId = "rec-1", DispatchInterval = Length, TransitDuration = Length,
+                CostManifest = new Dictionary<string, double>(), Stops = stops.ToList(),
+                SourceRefs = new List<RouteSourceRef>
+                {
+                    new RouteSourceRef { RecordingId = "rec-1", TreeId = "tree-1", RouteProofHash = "deadbeef" },
+                },
+            };
+            RouteStore.AddRoute(route);
+            RouteOrchestrator.RestartLoopObservation(route, anchorUT);
+            return route;
+        }
+
+        private Route AddOneStop(double drop = 100.0) => Add(1000.0, Stop(B, 1000.0 + Dock, drop: drop));
+
+        private void Tick(double ut) => RouteOrchestrator.Tick(ut, world);
+
+        private void TickTo(double from, double to, double step = 10.0)
+        {
+            for (double ut = from; ut <= to; ut += step)
+                Tick(ut);
+        }
+
+        private static List<RouteEvent> Rows(RouteEventType type) =>
+            RouteEventLog.Events.Where(e => e.Type == type).ToList();
+
+        private static double[] DocksOf(RouteEventType type = RouteEventType.RouteCargoDelivered) =>
+            Rows(type).Select(e => Math.Round(RunUT(e))).ToArray();
+
+        private static double RunUT(RouteEvent e) => e.HistoryUT;
+
+        // Asked a moment later: at the very instant of a launch the clock still names the ship's run before it.
+        private static List<int> Hidden(GhostPlaybackLogic.LoopUnit flight, Route route, double ut)
+        {
+            var mission = new Mission("m", "tree-1", "m");
+            RouteLaunchGate.HoldsBack(route, mission, ut += 0.01);
+            var hidden = new List<int>();
+            for (int s = 0; s < flight.Ships.Count; s++)
+                if (flight.Ships[s].Launches.TryGetActive(ut, out long launch)
+                    && mission.StayedHome(flight.Ships[s].Launches.LaunchUT(launch), 60.0))
+                    hidden.Add(s);
+            return hidden;
+        }
+
+        // ------------------------------------------------------------------
+        // Every window
+        // ------------------------------------------------------------------
+
+        // catches: a ship at every third window only, two runs under one id, a run flown twice.
+        [Theory]
+        [InlineData(10.0)]
+        [InlineData(5000.0)]
+        public void AShipAtEveryWindow_EachDeliversOnce(double step)
+        {
+            world.Place(B, 0.0, 1e6);
+            Route route = AddOneStop();
+            Tick(1000.0);
+            Assert.Equal(1000.0, route.ShipsFromUT);
+            TickTo(1010.0, 6000.0, step);
+            Tick(6000.0);
+
+            double[] docks = Enumerable.Range(0, 15).Select(k => 1650.0 + 300.0 * k).TakeWhile(d => d <= 6000.0).ToArray();
+            Assert.Equal(docks, DocksOf());
+            Assert.Equal(docks, DocksOf(RouteEventType.RouteDispatched));
+            Assert.Equal(docks.Length, Rows(RouteEventType.RouteCargoDelivered).Select(e => e.RouteCycleId).Distinct().Count());
+            Assert.Equal(docks.Length, route.CompletedCycles);
+            Assert.Equal(0, route.SkippedCycles);
+            Assert.Equal(100.0 * docks.Length, world[B], 6);
+        }
+
+        // catches: the countdown naming the newest ship's dock or launch instead of the next one.
+        [Fact]
+        public void TheCountdownsNameTheNextShip()
+        {
+            world.Place(B, 0.0, 1e6);
+            Route route = AddOneStop();
+            TickTo(1000.0, 1700.0);
+            Assert.True(RouteLoopClock.TryComputeSecondsToNextDockCrossing(
+                Flight(route), 1700.0, route.RecordedDockUT, route.LastObservedLoopCycleIndex, out double dock));
+            Assert.Equal(250.0, dock, 2);
+            Assert.True(RouteOrchestrator.TryComputeSecondsToNextDispatchWindow(
+                route, 1700.0, out double launch, out RouteWindowBasis basis, out string target));
+            Assert.Equal(200.0, launch, 2);
+            Assert.Equal(RouteWindowBasis.ReaimWindows, basis);
+            Assert.Equal("Duna", target);
+        }
+
+        // catches: "every 2nd window" flying every 2nd ship's launch, or counting per ship.
+        [Theory]
+        [InlineData(2)]
+        [InlineData(3)]
+        [InlineData(5)]
+        public void EveryNthWindow_CountsTheWindowsOfAllShips(int n)
+        {
+            world.Place(B, 0.0, 1e6);
+            Route route = AddOneStop();
+            route.CadenceMultiplier = n;
+            TickTo(1000.0, 8000.0);
+            Assert.Equal(
+                Enumerable.Range(0, 40).Select(k => 1650.0 + 300.0 * n * k).TakeWhile(d => d <= 8000.0).ToArray(), DocksOf());
+        }
+
+        // ------------------------------------------------------------------
+        // Room at the station
+        // ------------------------------------------------------------------
+
+        // catches: ships that leave for a station the ships before them fill, a held ship drawn, or drawn again
+        // after its dock passed while others fly, and the ships that left hidden with it.
+        [Fact]
+        public void OnlyShipsWithRoomLeave_AndEachHeldOneIsNotDrawnUntilItLaunchesAgain()
+        {
+            world.Place(B, 800.0, 1000.0);
+            Route route = AddOneStop();
+            GhostPlaybackLogic.LoopUnit flight = default;
+            for (double ut = 1000.0; ut <= 2790.0; ut += 10.0)
+            {
+                Tick(ut);
+                flight = Flight(route);
+                // Ships 0 and 1 (1000, 1300) fill it; ship 2 (1600) stays home, and so does ship 0 at 1900.
+                string expected = ut < 1600.0 ? "" : ut < 1900.0 ? "2" : ut < 2200.0 ? "0,2" : "0,1,2";
+                Assert.Equal("at " + ut + ": " + expected, "at " + ut + ": " + string.Join(",", Hidden(flight, route, ut)));
+            }
+            Assert.Equal(new[] { 1650.0, 1950.0 }, DocksOf());
+            Assert.Equal(1000.0, world[B], 6);
+            Assert.Equal(Kind.DestinationFull, route.LastHoldKind);
+
+            // The player takes 150: ship 0 leaves again at 2800 and ship 1 at 3100 for what it leaves.
+            world[B] = 850.0;
+            TickTo(2800.0, 3390.0);
+            Assert.Equal(new[] { 2 }, Hidden(Flight(route), route, 3390.0));
+            TickTo(3400.0, 3760.0);
+            Assert.Equal(new[] { 1650.0, 1950.0, 3450.0, 3750.0 }, DocksOf());
+            Assert.Equal(1000.0, world[B], 6);
+        }
+
+        // catches: the same answers depending on how the time was passed, over random routes on which the player
+        // changes the interval, burns and refills, and saves and loads.
+        [Fact]
+        public void AnyWarp_BringsWhatStepByStepBrings()
+        {
+            string Play(int seed, bool warp)
+            {
+                StartClean();
+                var random = new Random(seed);
+                world.Place(B, 600.0, 1000.0);
+                world.Place(C, 2000.0, 1e6);
+                RouteStop to = Stop(B, 1000.0 + Dock, drop: 40.0 + 30.0 * (seed % 9));
+                Route route = seed % 2 == 0 ? Add(1000.0, to)
+                    : Add(1000.0, Stop(C, 1000.0 + Dock - 40.0 * (1 + seed % 5), load: 40.0 + 30.0 * (seed % 9)), to);
+                length[route.Id] = 660.0 + 90.0 * (seed % 11);
+                route.CadenceMultiplier = 1 + seed % 3;
+                double ut = 1000.0;
+                Tick(ut);
+                for (int leg = 0; leg < 12; leg++)
+                {
+                    double until = ut + random.Next(50, 1500);
+                    while (ut < until)
+                        Tick(ut = warp ? until : Math.Min(until, ut + 7.0));
+                    // What the player does at one moment is the same in both.
+                    world[B] = Math.Max(0.0, world[B] - random.Next(0, 400));
+                    world[C] += random.Next(0, 300);
+                    switch (random.Next(0, 5))
+                    {
+                        case 0:
+                            RouteCadence.ApplyMultiplier(route, random.Next(1, 4), ut);
+                            // A new interval counts from the tick after the click.
+                            Tick(ut);
+                            break;
+                        case 1:
+                            var node = new ConfigNode("ROUTE");
+                            RouteCodec.SerializeInto(route, node);
+                            RouteStore.RemoveRoute(route.Id);
+                            RouteStore.AddRoute(route = RouteCodec.DeserializeFrom(node));
+                            break;
+                    }
+                }
+                // Every run starts at the route's first stop, under a number of its own.
+                double firstDockUT = route.Stops[0].RecordedDockUT;
+                Assert.All(Rows(RouteEventType.RouteDispatched), e =>
+                    Assert.InRange(Math.IEEERemainder(RunUT(e) - firstDockUT, Window), -0.01, 0.01));
+                Assert.Equal(Rows(RouteEventType.RouteDispatched).Count,
+                    Rows(RouteEventType.RouteDispatched).Select(e => e.RouteCycleId).Distinct().Count());
+                return "seed " + seed + "\n" + string.Join("\n", RouteEventLog.Events.Select(e =>
+                    e.Type + " " + e.RouteCycleId + " " + RunUT(e).ToString("F1") + " "
+                    + (e.RouteResourceManifest != null && e.RouteResourceManifest.TryGetValue(LF, out double v) ? v.ToString("F3") : "")))
+                    + "\ntanks " + world[B].ToString("F3") + " " + world[C].ToString("F3")
+                    + " done " + route.CompletedCycles + " held " + route.SkippedCycles;
+            }
+            int delivered = 0;
+            for (int seed = 1; seed <= 60; seed++)
+            {
+                string stepped = Play(seed, warp: false);
+                delivered += Rows(RouteEventType.RouteCargoDelivered).Count;
+                Assert.Equal(stepped, Play(seed, warp: true));
+                logLines.Clear();
+            }
+            Assert.True(delivered > 300, "delivered " + delivered);
+        }
+
+        // ------------------------------------------------------------------
+        // Send once, pause
+        // ------------------------------------------------------------------
+
+        // catches: Send once sending a ship at every window until the first one docks.
+        [Fact]
+        public void SendOnce_SendsOneShip()
+        {
+            world.Place(B, 0.0, 1e6);
+            Route route = AddOneStop();
+            route.TransitionTo(RouteStatus.Paused, "test");
+            Assert.True(RouteOrchestrator.TrySendOneCycleNow(route, 1010.0));
+            for (double ut = 1010.0; ut <= 1940.0; ut += 10.0)
+            {
+                Tick(ut);
+                if (ut >= 1310.0)
+                    Assert.Equal(ut < 1600.0 ? new int[0] : ut < 1900.0 ? new[] { 1 } : new[] { 1, 2 },
+                        Hidden(Flight(route), route, ut));
+            }
+            TickTo(1950.0, 4000.0);
+            Assert.Equal(new[] { 1950.0 }, DocksOf());
+            Assert.Equal(RouteStatus.Paused, route.Status);
+            Assert.Equal(0, route.SkippedCycles);
+        }
+
+        // catches: the ships that were not sent delivering, or counted as held, when the player takes the pause back.
+        [Fact]
+        public void PauseTakenBack_TheShipsNotSentBringNothing()
+        {
+            world.Place(B, 0.0, 1e6);
+            Route route = AddOneStop();
+            TickTo(1000.0, 1200.0);
+            route.PauseAfterCurrentCycle = true;
+            TickTo(1210.0, 1400.0);
+            Assert.True(Assert.Single(route.HeldLaunches).NotSent);
+            var node = new ConfigNode("ROUTE");
+            RouteCodec.SerializeInto(route, node);
+            Assert.True(Assert.Single(RouteCodec.DeserializeFrom(node).HeldLaunches).NotSent);
+            route.PauseAfterCurrentCycle = false;
+            TickTo(1410.0, 2600.0);
+            Assert.Equal(new[] { 1650.0, 2250.0, 2550.0 }, DocksOf());
+            Assert.Equal(0, route.SkippedCycles);
+            Assert.Equal(3, Rows(RouteEventType.RouteCargoDelivered).Select(e => e.RouteCycleId).Distinct().Count());
+        }
+
+        // ------------------------------------------------------------------
+        // Saves, and routes that ran before
+        // ------------------------------------------------------------------
+
+        // catches: ships under way lost, repeated or drawn again after a save and a load at any moment.
+        [Fact]
+        public void SaveAndLoadAtAnyMoment()
+        {
+            string Play(double saveUT)
+            {
+                StartClean();
+                world.Place(B, 700.0, 1000.0);
+                AddOneStop();
+                for (double ut = 1000.0; ut <= 5000.0; ut += 10.0)
+                {
+                    if (ut == saveUT)
+                    {
+                        Route old = RouteStore.CommittedRoutes.Single();
+                        var node = new ConfigNode("ROUTE");
+                        RouteCodec.SerializeInto(old, node);
+                        RouteStore.RemoveRoute(old.Id);
+                        Route loaded = RouteCodec.DeserializeFrom(node);
+                        RouteLoadReconcile.CountTodaysTimingFrom(new[] { loaded }, ut);
+                        RouteStore.AddRoute(loaded);
+                    }
+                    if (ut == 3000.0)
+                        world[B] = 500.0;
+                    Tick(ut);
+                }
+                Route route = RouteStore.CommittedRoutes.Single();
+                return string.Join(" ", DocksOf()) + " held " + string.Join(" ", DocksOf(RouteEventType.RouteHeld))
+                    + " done " + route.CompletedCycles + " skipped " + route.SkippedCycles + " from " + route.ShipsFromUT
+                    + " hidden " + string.Join(",", Hidden(Flight(route), route, 5000.0));
+            }
+            string expected = Play(double.NaN);
+            for (double save = 1000.0; save <= 4000.0; save += 70.0)
+                Assert.Equal("at " + save + " " + expected, "at " + save + " " + Play(save));
+        }
+
+        // catches: a route that flew one ship so far (a save of 1.0.5) finding two more in the middle of their
+        // flight, losing the one it has in the air, or paying a delivered window again.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void ARouteWithOneShipUntilNow_SendsTheOthersFromNowOn(bool loaded)
+        {
+            world.Place(B, 0.0, 1e6);
+            Route route = AddOneStop();
+            // Launches 1000, 1900 and 2800 of its own clock; the first two have docked.
+            route.LastObservedLoopCycleIndex = 1;
+            route.CompletedCycles = 2;
+            route.ReaimWindowBasisEngaged = true;
+            route.BackingCadenceSeconds = 900.0;
+            route.BackingPhaseAnchorUT = 1000.0;
+            route.LaunchesCheckedUT = 2800.0;
+            if (loaded)
+                route.TrueWindowsFromUT = 3000.0;
+            Tick(3000.0);
+            Assert.Equal(3000.0, route.ShipsFromUT);
+            TickTo(3010.0, 5000.0);
+            // Its ship of 2800, then 3100, 3400, ... in turn.
+            Assert.Equal(new[] { 3450.0, 3750.0, 4050.0, 4350.0, 4650.0, 4950.0 }, DocksOf());
+            Assert.Equal(8, route.CompletedCycles);
+            Assert.DoesNotContain(logLines, l => l.Contains("[WARN]") || l.Contains("[ERROR]"));
+        }
+
+        // catches: the interval changed in the middle of several flights paying a dock twice or losing one.
+        [Fact]
+        public void ChangingTheInterval_KeepsTheShipsUnderWay()
+        {
+            world.Place(B, 0.0, 1e6);
+            Route route = AddOneStop();
+            TickTo(1000.0, 2000.0);
+            Assert.Equal(new[] { 1650.0, 1950.0 }, DocksOf());
+            Assert.True(RouteCadence.ApplyMultiplier(route, 2, 2000.0));
+            TickTo(2010.0, 4000.0);
+            Assert.Equal(new[] { 1650.0, 1950.0, 2250.0, 2850.0, 3450.0 }, DocksOf());
+        }
+
+        // ------------------------------------------------------------------
+        // Several stops
+        // ------------------------------------------------------------------
+
+        // catches: runs of several stops mixed up while more than one ship is under way.
+        [Theory]
+        [InlineData(10.0)]
+        [InlineData(5000.0)]
+        public void TwoStopsWithinAWindow_AShipAtEveryWindow(double step)
+        {
+            world.Place(B, 0.0, 1e6);
+            world.Place(C, 1e5, 1e6);
+            Route route = Add(1000.0, Stop(C, 1550.0, load: 100.0), Stop(B, 1650.0, drop: 100.0));
+            Tick(1000.0);
+            TickTo(1010.0, 4000.0, step);
+            Tick(4000.0);
+            Assert.Equal(new[] { 1650.0, 1950.0, 2250.0, 2550.0, 2850.0, 3150.0, 3450.0, 3750.0 }, DocksOf());
+            Assert.Equal(new[] { 1550.0, 1850.0, 2150.0, 2450.0, 2750.0, 3050.0, 3350.0, 3650.0, 3950.0 },
+                DocksOf(RouteEventType.RouteCargoPickedUp));
+            foreach (IGrouping<string, RouteEvent> run in RouteEventLog.Events.Where(e => e.RouteCycleId != null).GroupBy(e => e.RouteCycleId))
+                Assert.InRange(run.Max(RunUT) - run.Min(RunUT), 0.0, 101.0);
+            Assert.Equal(8, route.CompletedCycles);
+        }
+
+        // catches: docks of two runs in turns, which the cursors of a route cannot tell apart.
+        [Theory]
+        [InlineData(0.0, 3, 1)]
+        [InlineData(200.0, 3, 1)]
+        [InlineData(240.0, 1, 2)]
+        [InlineData(500.0, 1, 2)]
+        [InlineData(600.0, 1, 3)]
+        public void StopsFarApart_KeepTheShipsFurtherApart(double apart, int ships, int stride)
+        {
+            Assert.Equal(ships, MissionLoopUnitBuilder.PlannedShips(
+                Ship(0, 1000.0, 900.0, Length), apart, out int windows, out int every));
+            Assert.Equal(3, windows);
+            Assert.Equal(stride, every);
+        }
+
+        [Fact]
+        public void ALongFlightWithStopsFarApart_StillSendsSeveral()
+        {
+            // 10 windows long, 2.5 windows between its docks: a ship at every 3rd window, the last gap 4.
+            Assert.Equal(3, MissionLoopUnitBuilder.PlannedShips(
+                Ship(0, 1000.0, 3000.0, 2900.0), 750.0, out _, out int stride));
+            Assert.Equal(3, stride);
+        }
+
+        // catches: a route field the ships' own build does not see.
+        [Fact]
+        public void AFurtherShipIsBuiltWithEveryFieldOfTheRoutesMission()
+        {
+            var mission = new Mission("route-x-backing", "tree", "m") { IsRouteOwned = true };
+            var fields = typeof(Mission).GetFields(System.Reflection.BindingFlags.Instance
+                    | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)
+                .Where(f => !f.IsInitOnly && !f.Name.Contains("<")).ToList();
+            foreach (var f in fields)
+                f.SetValue(mission, Sample(f.FieldType) ?? f.GetValue(mission));
+            Mission ship = mission.ForShip(2);
+            var lost = fields.Where(f => !(f.Name is "Id" or "Name" or "WaitsForLaunch" or "HeldLaunchUTs" or "HeldFromUT"))
+                .Where(f => Sample(f.FieldType) != null && !Equals(f.GetValue(ship), f.GetValue(mission))).Select(f => f.Name).ToList();
+            Assert.True(lost.Count == 0, "not on the ship's mission: " + string.Join(", ", lost));
+        }
+
+        private static object Sample(Type t) =>
+            t == typeof(double) ? 12.5 : t == typeof(bool) ? true : t == typeof(int) ? 3 : t == typeof(string) ? "s" : (object)null;
+    }
+}

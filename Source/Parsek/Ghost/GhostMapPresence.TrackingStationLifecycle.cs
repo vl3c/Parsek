@@ -1844,7 +1844,7 @@ namespace Parsek
                 tbrMode,
                 forceFaithful,
                 supersedes: EffectiveState.CurrentSupersedesOrEmpty()).WithFallCopies().WithStandaloneLoopSource(committed);
-            waitingOwners = MissionLoopUnitBuilder.WaitingOwners(built, missions);
+            waitingOwners = MissionLoopUnitBuilder.WaitingOwners(built, missions, CurrentUTNow());
             return built;
         }
 

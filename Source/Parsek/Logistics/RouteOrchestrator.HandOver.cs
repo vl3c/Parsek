@@ -82,6 +82,40 @@ namespace Parsek.Logistics
                     $"ut={clockUT.ToString("R", IC)}");
         }
 
+        /// <summary>
+        /// Says from when the further ships of a flight between planets count (<see cref="Route.ShipsFromUT"/>),
+        /// once the route's unit runs today's timing: from the loop anchor on a route that starts, from now (the
+        /// loaded clock after a load) on one that flew one ship until then. Forgotten when the flight has one ship
+        /// again. True when it changed so that the unit has to be resolved again.
+        /// </summary>
+        internal static bool CountFurtherShips(Route route, in GhostPlaybackLogic.LoopUnit unit, double currentUT)
+        {
+            if (unit.EarlierRun != null || !route.IsLoopRoute)
+                return false;
+            double before = route.ShipsFromUT;
+            if (unit.Ships != null)
+            {
+                // The cursors count a flight with fewer ships: the others were not under way.
+                if (!route.HasBackingClock || !(route.BackingCadenceSeconds > 1.5 * unit.CadenceSeconds))
+                    return false;
+                route.ShipsFromUT = currentUT;
+            }
+            else if (!RouteBackingMission.MayHaveFurtherShips(route, unit))
+                route.ShipsFromUT = double.NaN;
+            else if (double.IsNaN(before))
+                route.ShipsFromUT = !HasNoConsumedCursor(route) || route.HasBackingClock
+                    || route.TrueWindowsFromUT > route.LoopAnchorUT
+                    ? (double.IsNaN(route.TrueWindowsFromUT) ? currentUT : route.TrueWindowsFromUT) : route.LoopAnchorUT;
+            if (SameUT(before, route.ShipsFromUT))
+                return false;
+            ParsekLog.Info(Tag,
+                $"Route ships: route {ShortIdForLog(route)} further ships leave from " +
+                $"{before.ToString("R", IC)}->{route.ShipsFromUT.ToString("R", IC)} " +
+                $"stopsApart={RouteBackingMission.StopsApartSeconds(route).ToString("R", IC)} " +
+                $"loopAnchorUT={route.LoopAnchorUT.ToString("R", IC)} ut={currentUT.ToString("R", IC)}");
+            return true;
+        }
+
         private static bool HasNoConsumedCursor(Route route)
         {
             for (int i = 0; route.Stops != null && i < route.Stops.Count; i++)

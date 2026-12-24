@@ -703,6 +703,7 @@ namespace Parsek.Logistics
             route.ReaimWindowBasisEngaged = false;
             route.ClearBackingClock();
             route.TrueWindowsFromUT = double.NaN;
+            route.ShipsFromUT = double.NaN;
             route.ClearLadderBase();
             route.ClearLaunchChecks();
             route.CursorSeedPending = false;

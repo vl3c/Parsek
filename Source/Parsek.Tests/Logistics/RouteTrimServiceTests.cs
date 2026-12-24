@@ -993,6 +993,7 @@ namespace Parsek.Tests.Logistics
                 case nameof(Route.BackingPhaseAnchorUT):
                 case nameof(Route.BackingLaunches):
                 case nameof(Route.TrueWindowsFromUT):
+                case nameof(Route.ShipsFromUT):
                 case nameof(Route.HasBackingClock):
                 case nameof(Route.LadderBaseCycle):
                 case nameof(Route.LadderBaseUT):

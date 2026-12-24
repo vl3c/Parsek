@@ -145,7 +145,8 @@ namespace Parsek
 
         internal static bool IsRouteBackingMissionId(string missionId)
         {
-            return missionId != null && missionId.EndsWith(RouteBackingIdSuffix, StringComparison.Ordinal);
+            return missionId != null
+                && ShipRowId.Recorded(missionId).EndsWith(RouteBackingIdSuffix, StringComparison.Ordinal);
         }
 
         /// <summary>

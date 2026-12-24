@@ -105,7 +105,8 @@ namespace Parsek.Logistics
             Flown,
             /// <summary>The run was held by a gate (no dispatch, no debit, no delivery).</summary>
             Held,
-            /// <summary>The residual cadence skipped the window (D4): the cursor moved, nothing else.</summary>
+            /// <summary>The residual cadence skipped the window (D4), or no ship flies it
+            /// (<see cref="FliesLaunch"/>): the cursor moved, nothing else.</summary>
             ModuloSkipped,
             /// <summary>The event-log replay backstop found the run already logged.</summary>
             Replay,
@@ -155,6 +156,8 @@ namespace Parsek.Logistics
                 return false;
             }
             if (SettleHandOver(route, unitOpt.Value, currentUT))
+                unitOpt = ResolveLoopUnit(route, currentUT) ?? unitOpt;
+            if (CountFurtherShips(route, unitOpt.Value, currentUT))
                 unitOpt = ResolveLoopUnit(route, currentUT) ?? unitOpt;
             GhostPlaybackLogic.LoopUnit unit = CursorClock(unitOpt.Value, currentUT, out double clockUT);
             bool handingOver = unitOpt.Value.EarlierRun != null;
@@ -239,7 +242,7 @@ namespace Parsek.Logistics
             // FlatInterval + marker false = steady-state None; no field writes,
             // no logs).
             RouteWindowBasis basis = RouteLoopClock.DeriveWindowBasis(unit);
-            ApplyWindowBasisTransition(route, basis, loopUT, cycleIndex, clockUT);
+            ApplyWindowBasisTransition(route, basis, loopUT, cycleIndex, clockUT, unit);
 
             // Warp catch-up (plan 4.2): a reset that kept the anchor (a cadence change, a
             // rewind not restored, a basis flip, a recovery, a long stretch with no unit)
@@ -298,8 +301,9 @@ namespace Parsek.Logistics
             }
             // dockCycleIdx is the cycle whose dock instant most recently passed (the
             // harness lanes read it on this line, V18T).
-            long dockCycleIndex = RouteLoopClock.ComputeDockCycleIndex(
-                run.LoopUT, run.CycleIndex, route.RecordedDockUT);
+            long dockCycleIndex = run.Unit.Ships != null
+                ? RouteLoopClock.DockCycleIndexAt(run.Unit, route.RecordedDockUT, run.ClockUT)
+                : RouteLoopClock.ComputeDockCycleIndex(run.LoopUT, run.CycleIndex, route.RecordedDockUT);
             ParsekLog.VerboseRateLimitedComposed(Tag, LogKeysFor(route).NonCross,
                 (route, run.Unit, currentUT, run.LoopUT, run.CycleIndex, run.IsInInterCycleTail, dockCycleIndex),
                 st => $"LoopRoute: route {ShortIdForLog(st.route)} no dock crossing " +
@@ -342,6 +346,13 @@ namespace Parsek.Logistics
                 $"dockCycleIdx={dockCycleIndex.ToString(IC)} runUT={runUT.ToString("R", IC)} " +
                 $"instant={window.Method} recordedDockUT={route.RecordedDockUT.ToString("R", IC)} " +
                 $"lastObserved={route.LastObservedLoopCycleIndex.ToString(IC)} at ut={currentUT.ToString("R", IC)}");
+
+            if (!FliesLaunch(run, dockCycleIndex, runUT))
+            {
+                route.LastObservedLoopCycleIndex = dockCycleIndex;
+                skipped++;
+                return WindowOutcome.ModuloSkipped;
+            }
 
             // M5 (D2/D3/D4): the residual cadence modulo, live only under the
             // ReaimWindows basis (nResidual > 1 is impossible elsewhere, D2).
@@ -480,6 +491,13 @@ namespace Parsek.Logistics
             // a different stop index. The dispatch fires exactly once per cycleId, guarded by
             // IsDispatchAlreadyLogged on (cycleId, this carrier index).
             const int dispatchCarrierStopIndex = 0;
+
+            if (!FliesLaunch(run, cycle, runUT))
+            {
+                SnapCycleCursors(route, cycle);
+                skipped++;
+                return WindowOutcome.ModuloSkipped;
+            }
 
             // M5 (D10): the modulo decision is CYCLE-level. Live only under the
             // ReaimWindows basis (nResidual > 1, D2). A non-deliverable cycle is
@@ -1276,8 +1294,14 @@ namespace Parsek.Logistics
         /// direct xUnit coverage.
         /// </summary>
         internal static WindowBasisTransitionKind ApplyWindowBasisTransition(
-            Route route, RouteWindowBasis basis, double loopUT, long cycleIndex, double currentUT)
+            Route route, RouteWindowBasis basis, double loopUT, long cycleIndex, double currentUT,
+            GhostPlaybackLogic.LoopUnit? flight = null)
         {
+            // With several ships under way (flight) the newest one's phase does not say what has docked.
+            long DockCycle(double dockUT) => flight?.Ships != null
+                ? RouteLoopClock.DockCycleIndexAt(flight.Value, dockUT, currentUT)
+                : RouteLoopClock.ComputeDockCycleIndex(loopUT, cycleIndex, dockUT);
+
             if (route == null)
                 return WindowBasisTransitionKind.None;
 
@@ -1300,8 +1324,7 @@ namespace Parsek.Logistics
 
             long prevObserved = route.LastObservedLoopCycleIndex;
             long prevAnchor = route.WindowAnchorCycleIndex;
-            long routeDockCycle = RouteLoopClock.ComputeDockCycleIndex(
-                loopUT, cycleIndex, route.RecordedDockUT);
+            long routeDockCycle = DockCycle(route.RecordedDockUT);
 
             // Engage owes exactly the current window (dock - 1); Decline consumes
             // the current index (dock) so nothing is owed this tick. FLOOR at -1
@@ -1336,8 +1359,7 @@ namespace Parsek.Logistics
                     RouteStop s = route.Stops[i];
                     if (s == null) continue;
                     double stopDockUT = s.RecordedDockUT >= 0.0 ? s.RecordedDockUT : route.RecordedDockUT;
-                    long stopRebased = RouteLoopClock.ComputeDockCycleIndex(
-                        loopUT, cycleIndex, stopDockUT) + offset;
+                    long stopRebased = DockCycle(stopDockUT) + offset;
                     if (stopRebased < -1L)
                         stopRebased = -1L;
                     s.LastFiredCycleIndex = stopRebased;

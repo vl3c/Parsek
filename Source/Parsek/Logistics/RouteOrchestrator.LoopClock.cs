@@ -239,9 +239,11 @@ namespace Parsek.Logistics
             if (double.IsNaN(cadence) || cadence <= 0.0)
                 return false;
 
-            // A ship that starts at a moon leaves up to half a moon orbit to either side of the even step.
-            long k = Math.Max(0L, (long)Math.Floor((nowUT - anchorUT) / cadence) + (unit.MoonLaunch != null ? 0 : 1));
-            while (unit.Launches.LaunchUT(k) <= nowUT)
+            // A ship that starts at a moon leaves up to half a moon orbit to either side of the even step, and
+            // the further ships of a flight not quite on it, or from later on.
+            long k = Math.Max(0L, (long)Math.Floor((nowUT - anchorUT) / cadence)
+                + (unit.MoonLaunch != null || unit.Ships != null ? 0 : 1));
+            while (unit.Launches.LaunchUT(k) <= nowUT || !RouteLoopClock.HasShip(unit, k))
                 k++;
 
             // Advance to the next DELIVERABLE window under the residual modulo. An unset
@@ -255,12 +257,15 @@ namespace Parsek.Logistics
                     m += nResidual;
                 if (m != 0)
                     k += nResidual - m;
+                while (!RouteLoopClock.HasShip(unit, k))
+                    k += nResidual;
             }
 
             window = k;
             launchUT = unit.Launches.LaunchUT(k);
-            earlySeconds = unit.MoonLaunch != null
-                ? unit.MoonLaunch.WindowAt(k).WaitSeconds : anchorUT + k * cadence - launchUT;
+            GhostPlaybackLogic.LoopUnit ship = RouteLoopClock.UnitOfLaunch(unit, k, out long own);
+            earlySeconds = ship.MoonLaunch != null
+                ? ship.MoonLaunch.WindowAt(own).WaitSeconds : ship.PhaseAnchorUT + own * ship.CadenceSeconds - launchUT;
             return launchUT > nowUT;
         }
 
@@ -489,7 +494,7 @@ namespace Parsek.Logistics
             GhostPlaybackLogic.LoopUnit unit;
             try
             {
-                built = MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(
+                built = MissionLoopUnitBuilder.TryBuildFlightForSelection(
                     mission, trees, committed, autoLoopIntervalSeconds, bodyInfo, tbrMode, forceFaithful,
                     out unit, supersedes);
             }

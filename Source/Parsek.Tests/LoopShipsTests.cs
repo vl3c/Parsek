@@ -197,7 +197,7 @@ namespace Parsek.Tests
                         foreach (GhostPlaybackLogic.LoopUnit unit in set.UnitsByOwner.Values.Where(u => u.IsReaim && u.OwnerIndex < world.Committed.Count))
                         {
                             string row = fx + " " + tree.Id.Substring(0, 8);
-                            int windows = MissionLoopUnitBuilder.WindowsPerLaunch(mission, unit);
+                            int windows = MissionLoopUnitBuilder.WindowsPerLaunch(unit);
                             if (set.Ships == null || !set.Ships.TryGet(unit.OwnerIndex, out GhostPlaybackLogic.FlightShips ships))
                             {
                                 if (windows > 1)

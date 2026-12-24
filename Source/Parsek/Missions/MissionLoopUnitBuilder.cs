@@ -47,7 +47,7 @@ namespace Parsek
         {
             if (built == null)
                 built = GhostPlaybackLogic.LoopUnitSet.Empty;
-            List<int> waitingOwners = WaitingOwners(built, missions);
+            List<int> waitingOwners = WaitingOwners(built, missions, currentUT);
             GhostPlaybackLogic.LoopUnitSet live = built.LiveAt(currentUT, waitingOwners);
             if (standaloneLoopSource != null)
                 live = live.WithStandaloneLoopSource(standaloneLoopSource);
@@ -106,10 +106,11 @@ namespace Parsek
         /// (<see cref="Mission.WaitsForLaunch"/>), in mission order. Null when none waits, so the steady
         /// state allocates nothing. A waiting mission whose unit was not built, or lost its owner slot to
         /// another mission of the same tree, names no owner: the unit drawn there is the other mission's.
-        /// Pure.
+        /// Of a flight with several ships under way it names the ships whose launch before
+        /// <paramref name="currentUT"/> stayed home (<see cref="Mission.StayedHome"/>). Pure.
         /// </summary>
         internal static List<int> WaitingOwners(
-            GhostPlaybackLogic.LoopUnitSet built, IReadOnlyList<Mission> missions)
+            GhostPlaybackLogic.LoopUnitSet built, IReadOnlyList<Mission> missions, double currentUT)
         {
             if (built == null || missions == null || built.Count == 0)
                 return null;
@@ -117,16 +118,39 @@ namespace Parsek
             for (int i = 0; i < missions.Count; i++)
             {
                 Mission mission = missions[i];
-                if (mission == null || !mission.WaitsForLaunch
+                bool anyHeld = mission != null && (mission.HeldLaunchUTs != null || !double.IsNaN(mission.HeldFromUT));
+                if (mission == null || !(mission.WaitsForLaunch || anyHeld)
                     || !built.TryGetOwnerOfMission(mission.Id, out int owner))
                     continue;
-                if (owners == null)
-                    owners = new List<int>();
-                if (!owners.Contains(owner))
-                    owners.Add(owner);
+                if (built.Ships != null && built.Ships.TryGet(owner, out GhostPlaybackLogic.FlightShips ships))
+                {
+                    for (int s = 0; s < ships.Count && anyHeld; s++)
+                        if (ships[s].Launches.TryGetActive(currentUT, out long launch)
+                            && mission.StayedHome(ships[s].Launches.LaunchUT(launch), HeldLaunchTolerance(ships[s])))
+                            AddOwner(ref owners, ships[s].OwnerIndex);
+                }
+                else if (mission.WaitsForLaunch)
+                    AddOwner(ref owners, owner);
             }
             return owners;
         }
+
+        private static void AddOwner(ref List<int> owners, int owner)
+        {
+            if (owners == null)
+                owners = new List<int>();
+            if (!owners.Contains(owner))
+                owners.Add(owner);
+        }
+
+        // How far a held launch may have moved since it was held (a clock change on the way), and the share of the
+        // run length that caps it on a short run.
+        private const double HeldLaunchMatchSeconds = 60.0;
+        private const double HeldLaunchMatchSpanShare = 0.25;
+
+        /// <summary>Launches of <paramref name="unit"/> this close are one. Pure.</summary>
+        internal static double HeldLaunchTolerance(in GhostPlaybackLogic.LoopUnit unit) =>
+            Math.Min(HeldLaunchMatchSeconds, HeldLaunchMatchSpanShare * (unit.SpanEndUT - unit.SpanStartUT));
 
         /// <summary>
         /// Builds the LoopUnitSet for every looping Mission (one unit per Mission). Multiple Missions
