@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using Parsek.Display;
 using Parsek.Logistics;
 using Parsek.MapRender;
 using Parsek.Reaim;
@@ -225,6 +226,15 @@ namespace Parsek.Tests
             return -1;
         }
 
+        private bool Surface(string body, out GhostTrajectoryPolylineRenderer.BodySurfaceInfo info)
+        {
+            info = new GhostTrajectoryPolylineRenderer.BodySurfaceInfo
+            {
+                radius = World.Bodies.Radius(body), gravParameter = World.Bodies.GravParameter(body),
+            };
+            return true;
+        }
+
         /// <summary>What the census says of that vessel on one drawn frame.</summary>
         internal List<SeamCrossingTracker.Crossing> ObserveAt(SeamCrossingTracker census, double live)
         {
@@ -232,7 +242,13 @@ namespace Parsek.Tests
             int row = WatchedRowAt(live, out _, out _);
             if (row >= 0 && Committed[row].OrbitSegments?.Count > 0)
             {
-                GhostPlaybackLogic.TryComputeUnitLoopUT(Unit, live, out _, out long cycle);
+                GhostPlaybackLogic.TryComputeUnitLoopUT(Unit, live, out double head, out long cycle);
+                // Between two recorded orbits, and along an ellipse that dips below the ground, the map draws
+                // the recorded path instead of an orbit, which the census does not measure (LP-7's first
+                // flight, 2026-12-24_0522).
+                if (!Drawn(Committed[row], cycle).Any(s => s.startUT <= head + 1.0 && head < s.endUT
+                        && !GhostTrajectoryPolylineRenderer.IsSegmentExcludedFromOrbitOwnership(s, Surface)))
+                    return found;
                 Observe(census, Committed[row], cycle, live, found);
             }
             return found;

@@ -243,8 +243,13 @@ namespace Parsek.Tests
                 using (var m = new ReplayLaneModel(fixture, loop.Args["tree"], double.NaN, Forged(spec), Interval(loop)))
                 {
                     Assert.True(m.Built, "no loop unit for " + loop.Args["tree"]);
-                    if (!spec.Contains("count = { min = " + m.Committed.Count.ToString(IC) + ", max = " + m.Committed.Count.ToString(IC) + " }"))
-                        missing.Add("the save loads as " + m.Committed.Count + " rows");
+                    // A load at the space center commits the open copy of the flight a save made in flight holds, and
+                    // the seconds the ship flew in it become one row more (LP-7's first flight, 2026-12-24_0522).
+                    int rows = m.Committed.Count + (steps[0].Args.TryGetValue("scene", out string scene) && scene == "spacecenter"
+                        && FixtureCorpus.ScenarioNode(Path.Combine(FixtureCorpus.HarnessSavesRoot(), fixture)).GetNodes("RECORDING_TREE")
+                            .Any(t => t.GetValue("isActive") == "True") ? 1 : 0);
+                    if (!spec.Contains("count = { min = " + rows.ToString(IC) + ", max = " + rows.ToString(IC) + " }"))
+                        missing.Add("the save loads as " + rows + " rows");
                     var dry = new DryFlight(m, lines, labels);
                     try { dry.Fly(steps); }
                     catch (Xunit.Sdk.XunitException e) { missing.Add(e.Message); }
