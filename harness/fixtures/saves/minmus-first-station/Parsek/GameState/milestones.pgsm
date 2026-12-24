@@ -1,0 +1,235 @@
+version = 1
+MILESTONE
+{
+	id = 6a127133e15742db94b7ae3c19bd4b01
+	startUT = 0
+	endUT = 454.95312164299077
+	recordingId = 
+	committed = True
+	lastReplayedIdx = 17
+	GAME_STATE_EVENT
+	{
+		ut = 28.739999999999476
+		type = 18
+		key = FirstLaunch
+		detail = funds=0;rep=0;sci=0
+		recordingId = bc57d9b49c9d4f88b03541459637ec36
+		cseq = 4
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 28.739999999999476
+		type = 28
+		key = FirstLaunch
+		detail = kind=manned
+		recordingId = bc57d9b49c9d4f88b03541459637ec36
+		cseq = 5
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 30.199999999999445
+		type = 29
+		key = RecordsSpeed
+		detail = record=24.889560481523379
+		recordingId = bc57d9b49c9d4f88b03541459637ec36
+		cseq = 2
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 30.219999999999445
+		type = 18
+		key = RecordsSpeed
+		detail = funds=0;rep=0;sci=0;thresholds=5;band=1:0:0:0,2:0:0:0,3:0:0:0,4:0:0:0,5:0:0:0
+		recordingId = bc57d9b49c9d4f88b03541459637ec36
+		cseq = 6
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 36.800000000000153
+		type = 29
+		key = RecordsAltitude
+		detail = record=499.00274188281037
+		recordingId = bc57d9b49c9d4f88b03541459637ec36
+		cseq = 1
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 36.820000000000157
+		type = 18
+		key = RecordsAltitude
+		detail = funds=0;rep=0;sci=0;thresholds=5;band=1:0:0:0,2:0:0:0,3:0:0:0,4:0:0:0,5:0:0:0
+		recordingId = bc57d9b49c9d4f88b03541459637ec36
+		cseq = 7
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 48.820000000002032
+		type = 29
+		key = RecordsDistance
+		detail = record=999.27546730364543
+		recordingId = bc57d9b49c9d4f88b03541459637ec36
+		cseq = 3
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 48.840000000002036
+		type = 18
+		key = RecordsDistance
+		detail = funds=0;rep=0;sci=0;thresholds=5;band=1:0:0:0,2:0:0:0,3:0:0:0,4:0:0:0,5:0:0:0
+		recordingId = bc57d9b49c9d4f88b03541459637ec36
+		cseq = 8
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 68.160000000003578
+		type = 28
+		key = Kerbin/Landing
+		detail = kind=unmanned
+		recordingId = bc57d9b49c9d4f88b03541459637ec36
+		cseq = 10
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 68.160000000003578
+		type = 18
+		key = Kerbin/Landing
+		detail = funds=0;rep=0;sci=0
+		recordingId = bc57d9b49c9d4f88b03541459637ec36
+		cseq = 9
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 170.31988983153533
+		type = 18
+		key = RecordsDistance
+		detail = funds=0;rep=0;sci=0;thresholds=0
+		recordingId = bc57d9b49c9d4f88b03541459637ec36
+		cseq = 11
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 212.31988983152698
+		type = 18
+		key = RecordsAltitude
+		detail = funds=0;rep=0;sci=0;thresholds=0
+		recordingId = bc57d9b49c9d4f88b03541459637ec36
+		cseq = 12
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 212.35988983152697
+		type = 18
+		key = ReachedSpace
+		detail = funds=0;rep=0;sci=0
+		recordingId = bc57d9b49c9d4f88b03541459637ec36
+		cseq = 13
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 212.35988983152697
+		type = 28
+		key = ReachedSpace
+		detail = kind=manned
+		recordingId = bc57d9b49c9d4f88b03541459637ec36
+		cseq = 14
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 293.97372528072708
+		type = 18
+		key = Kerbin/Orbit
+		detail = funds=0;rep=0;sci=0
+		recordingId = bc57d9b49c9d4f88b03541459637ec36
+		cseq = 15
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 293.97372528072708
+		type = 28
+		key = Kerbin/Orbit
+		detail = kind=manned
+		recordingId = bc57d9b49c9d4f88b03541459637ec36
+		cseq = 16
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 442.53312164300206
+		type = 18
+		key = RecordsSpeed
+		detail = funds=0;rep=0;sci=0;thresholds=0
+		recordingId = bc57d9b49c9d4f88b03541459637ec36
+		cseq = 17
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 454.41312164299126
+		type = 28
+		key = Kerbin/Orbit
+		detail = kind=unmanned
+		recordingId = bc57d9b49c9d4f88b03541459637ec36
+		cseq = 18
+	}
+}
+MILESTONE
+{
+	id = b1a4fac85b644f4abef36dcdfc3c0fa3
+	startUT = 454.95312164299077
+	endUT = 279488.28841466608
+	recordingId = bd38d22e72a24ab2ab7967b806b986c6
+	committed = True
+	lastReplayedIdx = 5
+	GAME_STATE_EVENT
+	{
+		ut = 270082.86470856151
+		type = 18
+		key = Minmus/Flyby
+		detail = funds=0;rep=0;sci=0
+		recordingId = bc57d9b49c9d4f88b03541459637ec36
+		cseq = 19
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 270082.86470856151
+		type = 28
+		key = Minmus/Flyby
+		detail = kind=manned
+		recordingId = bc57d9b49c9d4f88b03541459637ec36
+		cseq = 20
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 270082.86470856151
+		type = 18
+		key = Kerbin/Escape
+		detail = funds=0;rep=0;sci=0
+		recordingId = bc57d9b49c9d4f88b03541459637ec36
+		cseq = 21
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 270082.86470856151
+		type = 28
+		key = Kerbin/Escape
+		detail = kind=manned
+		recordingId = bc57d9b49c9d4f88b03541459637ec36
+		cseq = 22
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 279416.9000375584
+		type = 18
+		key = Minmus/Orbit
+		detail = funds=0;rep=0;sci=0
+		recordingId = bc57d9b49c9d4f88b03541459637ec36
+		cseq = 23
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 279416.9000375584
+		type = 28
+		key = Minmus/Orbit
+		detail = kind=manned
+		recordingId = bc57d9b49c9d4f88b03541459637ec36
+		cseq = 24
+	}
+}

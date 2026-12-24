@@ -9,7 +9,9 @@ burn and no autopilot, take the tree up again and record the dock, the delivery 
 
 WHAT IT MAKES. `TARGETS` lists each derived fixture: the source save, the ship and the station.
 The save is the source's own byte for byte, apart from: one VESSEL more (after the last one),
-`Title`, `Description` and the `loadmeta` vessel count. The ship and its recordings are untouched.
+`Title`, `Description` and the `loadmeta` vessel count. The ship and its recordings are untouched,
+but for one switch: a ship saved with RCS on gets RCS off, because SAS would answer every nudge with
+thrusters that also push the ship sideways and burn MonoPropellant into the delivery's numbers.
 
 THE STATION. An empty-enough X200-16 tank as root, a Clamp-O-Tron on top (Ready) and an OKTO
 under it, 3 parts, crewless, type Probe: the ship is a Ship, so stock keeps the ship as the
@@ -20,7 +22,8 @@ THE DRIFT. The two ports face each other on one axis, faces `GAP_M` apart, closi
 the numbers of `dkn-drift-dock-lko`, whose ports closed by themselves (DKN-2, 2026-12-22), with
 the ports about 53 s after the save's UT. The station's orbit is the ship's state vector with
 that offset and speed added, both taken at the centres of mass, which is what a saved ORBIT
-describes. The tide over the drift is under 0.06 m, inside the port's 0.5 m of pull.
+describes. The body's uneven pull moves the ports under 0.05 m sideways before they meet, whether
+or not stock turns the world with the body low down (flown in the test): inside the port's 0.5 m.
 
 THE SHIP'S ATTITUDE. A saved `rot` is relative to the turning body, x and z in its equator and
 y its axis; the body's angle at a UT is `initial + 360 UT / period`. The four bodies' numbers were read back
@@ -88,6 +91,9 @@ TARGETS: Dict[str, Target] = {
     # DSS-1: pad -> the owner's Duna station -> this one, in one tree.
     "duna-second-station": Target("duna-depot-undocked", "1567898946", "Duna Station II",
                                   2710531000, 31),
+    # MDK-1: pad -> Minmus orbit -> this station, the first one there.
+    "minmus-first-station": Target("minmus-dock-ship-recorded", "3620499050", "Minmus Station",
+                                   2710532000, 32),
 }
 
 
@@ -262,13 +268,17 @@ def build_sfs(name: str) -> str:
     state_at = lines.index("\tFLIGHTSTATE")
     ut = float(next(l for l in lines[state_at:] if l.startswith("\t\tUT = ")).split(" = ")[1])
     blocks = akf.vessel_blocks(lines)
-    ships = [lines[s:e] for s, e, _n in blocks
+    ships = [(s, e) for s, e, _n in blocks
              if _VK + "persistentId = " + target.ship_pid in lines[s:e]]
     assert len(ships) == 1, "ship %s" % target.ship_pid
+    start, end = ships[0]
     used: set = set()
-    station = build_station(target, Ship(ships[0], ut), ut, used)
+    station = build_station(target, Ship(lines[start:end], ut), ut, used)
     for ident in used | {str(target.station_pid)}:
         assert ident not in raw, "identity %s is in the source save" % ident
+    for i in range(start, end):
+        if lines[i].startswith(_P + "RCS = True, "):
+            lines[i] = lines[i].replace("True", "False")
     lines[blocks[-1][1]:blocks[-1][1]] = station
     _replace(lines, "\tTitle = ", name + " (SANDBOX)")
     _replace(lines, "\tDescription = ", "Parsek autotest fixture (built by build_second_station.py: "
