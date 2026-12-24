@@ -35,8 +35,8 @@ TOOL = "tools/build_race_campaign.py"
 SCHEDULE_KEYS = ("schema", "name", "description", "startFolder", "overlay", "harvest", "player",
                  "lane")
 PLAYER_KEYS = ("name", "id", "slot")
-LANE_KEYS = ("id", "player", "from", "day", "second", "folder", "takes", "gate", "status", "look",
-             "countSlack")
+LANE_KEYS = ("id", "player", "from", "flies", "day", "second", "folder", "takes", "gate", "status",
+             "look", "countSlack")
 LOOK_KEYS = ("lane", "after")
 
 FOLDER_START = "start"
@@ -54,9 +54,16 @@ _PLAYER_ID_RE = re.compile(r"^p_[0-9a-f]{32}$")
 
 # A batch line of a lane that has not flown pins its total alone (harness/README.md).
 BATCH_SPLIT_RE = re.compile(r"passed=\d+ failed=0 skipped=\d+ (?=category=)")
+# Nor what is left of the science after a node: a flight on another day, from another site, earns
+# a little more or less.
+SCIENCE_LEFT_RE = re.compile(r"(?<=observedAfter=science=)\d+\\\.\d+")
+# Where a capsule comes down hangs on the day of the flight, so a player whose flyby ended on land
+# reaches this one with a later flight.
+SPLASHDOWN_FORBIDDEN = "|Kerbin/Splashdown"
 
 SYNC_BUDGET = 120
 WARP_BUDGET = 180
+LOOK_BUDGET = 900            # a turn without a flight: the load, one exchange, the save, the quit
 LEAD_IN_VERBS = ("LoadGame", "SetSetting")
 
 
@@ -89,6 +96,7 @@ class Lane:
     look_lane: str = ""
     look_after: int = 0
     count_slack: int = 0
+    flies: bool = True           # False: the turn only exchanges and looks at the board
 
     @property
     def short(self) -> str:
@@ -188,8 +196,18 @@ def parse_schedule(obj: Any, specs_by_id: Mapping[str, Dict]) -> Schedule:
             problems.append("%s: from names its CS stages" % where)
             sources = []
         problems.extend("%s: %s" % (where, p) for p in _source_problems(sources, specs_by_id))
+        flies = row.get("flies", True)
+        if not isinstance(flies, bool):
+            problems.append("%s: flies is true or false" % where)
+            flies = True
         day, second = row.get("day"), row.get("second")
-        if not _is_int(day, 1) or not _is_int(second, 0) or second >= KERBIN_DAY_SECONDS:
+        if not flies:
+            if {"day", "second", "look", "countSlack"} & set(row) or row.get("takes") \
+                    or row.get("gate") != GATE_SYNCED or len(sources) != 1:
+                problems.append("%s: a turn without a flight has one stage to load as, the gate "
+                                "%r, and no day, look, countSlack or rows" % (where, GATE_SYNCED))
+            day, second = 1, 0
+        elif not _is_int(day, 1) or not _is_int(second, 0) or second >= KERBIN_DAY_SECONDS:
             problems.append("%s: day counts from 1 and second is a time of that day" % where)
             day, second = 1, 0
         folder = row.get("folder")
@@ -216,7 +234,7 @@ def parse_schedule(obj: Any, specs_by_id: Mapping[str, Dict]) -> Schedule:
         lane = Lane(lid, player or Player("?", "p_" + "0" * 32, 0), tuple(map(str, sources)), day,
                     second, str(folder), tuple(takes), str(row.get("gate")),
                     str(row.get("status") or ""), str(look.get("lane", "")), look.get("after", 0),
-                    row.get("countSlack", 0))
+                    row.get("countSlack", 0), flies)
         if not _is_int(lane.count_slack, 0) or (lane.count_slack and not lane.unflown):
             problems.append("%s: countSlack is a number of recordings, and goes with the first "
                             "flight" % where)
@@ -226,7 +244,8 @@ def parse_schedule(obj: Any, specs_by_id: Mapping[str, Dict]) -> Schedule:
             shared = sorted(set(other.takes) & set(lane.takes))
             if other.player == lane.player and shared:
                 problems.append("%s: %s has %s already" % (where, other.lane_id, ", ".join(shared)))
-            elif other.player == lane.player and other.launch_ut >= lane.launch_ut:
+            elif other.player == lane.player and other.flies and lane.flies \
+                    and other.launch_ut >= lane.launch_ut:
                 problems.append("%s: launches before %s, whose save it stages"
                                 % (where, other.lane_id))
             elif shared and abs(other.launch_ut - lane.launch_ut) < KERBIN_DAY_SECONDS:
@@ -234,7 +253,8 @@ def parse_schedule(obj: Any, specs_by_id: Mapping[str, Dict]) -> Schedule:
                                 "on the flight" % (where, ", ".join(shared), other.lane_id))
         if look:
             seen = next(l for l in lanes if l.lane_id == lane.look_lane)
-            if seen.player == lane.player or seen.launch_ut + lane.look_after <= lane.launch_ut:
+            if seen.player == lane.player or not seen.flies \
+                    or seen.launch_ut + lane.look_after <= lane.launch_ut:
                 problems.append("%s: look needs a rival's launch after its own" % where)
         lanes.append(lane)
     if problems:
@@ -368,6 +388,10 @@ def lane_steps(schedule: Schedule, lane: Lane, specs_by_id: Mapping[str, Dict]) 
     *folded, flight = [specs_by_id[s] for s in lane.sources]
     lead_in, actions = _space_center_part(flight)
     out = list(lead_in) + exchange_steps(lane.mark + "-synced")
+    if not lane.flies:
+        steps = spec_steps(flight)
+        return out + [seam_step("RaceCommand", SYNC_BUDGET, action="sync")] \
+            + steps[_first(steps, "SaveGame"):]
     for spec in folded:
         out += _space_center_part(spec)[1]
     out += actions + [seam_step("WarpToUT", WARP_BUDGET, ut=str(lane.launch_ut))]
@@ -471,28 +495,40 @@ def structure_block(schedule: Schedule, lane: Lane) -> Dict:
     return {"gating": False, "players": len(schedule.players), "player": players}
 
 
-def recordings_block(flight: Dict, lane: Lane) -> Dict:
-    """The CS flight's own count; a window around it for a lane whose site may change it."""
-    out = dict(flight["expectations"]["recordings"])
-    if lane.count_slack:
-        out["count"] = {"min": out["count"]["min"] - lane.count_slack,
-                        "max": out["count"]["max"] + lane.count_slack}
+def recording_counts(schedule: Schedule, specs_by_id: Mapping[str, Dict],
+                     hosts: Mapping[str, int]) -> Dict[str, Dict[str, int]]:
+    """Per lane, the window of its recording count: what each stage adds to the ``hosts``
+    recordings of its own committed save, on top of the player's lane before. ``countSlack``
+    widens it for a lane whose site may change how the flight ends."""
+    had: Dict[str, Tuple[int, int]] = {}
+    out: Dict[str, Dict[str, int]] = {}
+    for lane in schedule.lanes:
+        low, high = had.get(lane.player.name) or (hosts[lane.sources[0]],) * 2
+        for sid in lane.sources if lane.flies else ():
+            count = specs_by_id[sid]["expectations"]["recordings"]["count"]
+            low += count["min"] - hosts[sid]
+            high += count["max"] - hosts[sid]
+        low, high = had[lane.player.name] = (low - lane.count_slack, high + lane.count_slack)
+        out[lane.lane_id] = {"min": low, "max": high}
     return out
 
 
 def build_lane(schedule: Schedule, lane: Lane, view: BoardView,
-               specs_by_id: Mapping[str, Dict]) -> Dict:
-    """The spec of one lane, as ``tomllib`` would read it."""
+               specs_by_id: Mapping[str, Dict], count: Mapping[str, int]) -> Dict:
+    """The spec of one lane, as ``tomllib`` would read it; ``count`` is its window of
+    ``recording_counts``."""
     *folded, flight = [specs_by_id[s] for s in lane.sources]
     race = race_patterns(schedule, lane, view)
     required = race[GATE_SYNCED] + (race[GATE_SHARED] if lane.gate == GATE_SHARED else [])
-    for spec in folded:
-        required += folded_patterns(spec)
-    required += spec_patterns(flight, "required")
+    if lane.flies:
+        for spec in folded:
+            required += folded_patterns(spec)
+        required += spec_patterns(flight, "required")
     if lane.unflown:
-        required = [BATCH_SPLIT_RE.sub("passed=[1-9][0-9]* failed=0 skipped=[0-9]+ ", p)
-                    for p in required]
-    forbidden = spec_patterns(flight, "forbidden") + list(RACE_FORBIDDEN)
+        required = [SCIENCE_LEFT_RE.sub("[0-9.]+", BATCH_SPLIT_RE.sub(
+            "passed=[1-9][0-9]* failed=0 skipped=[0-9]+ ", p)) for p in required]
+    forbidden = [p.replace(SPLASHDOWN_FORBIDDEN, "") for p in spec_patterns(flight, "forbidden")]
+    forbidden += RACE_FORBIDDEN
     changes = view.synced_changes + view.shared_changes
     for row in sorted({c[0] for c in changes}):
         times = max(sum(1 for c in part if c[0] == row)
@@ -502,20 +538,28 @@ def build_lane(schedule: Schedule, lane: Lane, view: BoardView,
             forbidden.append(told + "[\\s\\S]*" + told)
 
     fixture = flight["fixture"]
-    driver = {k: flight["driver"][k] for k in ("kind", "mission")}
+    driver = {k: flight["driver"][k] for k in ("kind", "mission")} if lane.flies \
+        else {"kind": "seam"}
     driver["steps"] = lane_steps(schedule, lane, specs_by_id)
-    driver["missionParams"] = flight["driver"]["missionParams"]
-    budget = flight["runtime"]["budgetSeconds"] + sum(
+    if lane.flies:
+        driver["missionParams"] = flight["driver"]["missionParams"]
+    budget = (flight["runtime"]["budgetSeconds"] if lane.flies else LOOK_BUDGET) + sum(
         s.get("budget", 0) for s in driver["steps"] if s not in spec_steps(flight))
     tags = ["race", lane.short, "campaign"] + [
-        t for t in flight.get("tags", []) if t not in ("campaign", "flown") and t[:3] != "CS-"]
+        t for t in flight.get("tags", []) if t not in ("campaign", "flown", "pending-flight")
+        and t[:3] != "CS-" and lane.flies]
+    what = ("%s flown in a race on day %d, between two exchanges with the shared folder that show "
+            "who holds which first" % (" and ".join(lane.sources), lane.day)) if lane.flies \
+        else "one last exchange with the shared folder, without a flight, that shows who holds " \
+             "which first"
+    scenes = ["scene-ksc"] + (["scene-editor", "scene-flight"] if lane.flies else [])
+    readings = [lane.mark + "-synced"] + ([lane.mark + "-shared"] if lane.flies else [])
     return {
         "schema": 1,
         "id": lane.lane_id,
         "tier": "operator",
-        "description": "Race campaign, the turn of %s at site %d: %s flown in a race on day %d, "
-                       "between two exchanges with the shared folder that show who holds which first."
-                       % (lane.player.name, lane.player.slot, " and ".join(lane.sources), lane.day),
+        "description": "Race campaign, the turn of %s at site %d: %s."
+                       % (lane.player.name, lane.player.slot, what),
         "instanceProfile": flight["instanceProfile"],
         "tags": tags,
         "fixture": {
@@ -527,16 +571,15 @@ def build_lane(schedule: Schedule, lane: Lane, view: BoardView,
             "raceOverlay": {"from": schedule.overlay, "slot": lane.player.slot},
         },
         "driver": driver,
-        "dimensionsCovered": {"D14": ["career", "scene-ksc", "scene-editor", "scene-flight"],
+        "dimensionsCovered": {"D14": ["career"] + scenes,
                               "D19": ["campaign"]},
         "expectations": {
             "allowedAnomalies": flight["expectations"]["allowedAnomalies"],
-            "recordings": recordings_block(flight, lane),
+            "recordings": {**flight["expectations"]["recordings"], "count": dict(count)},
             "race": {"gating": True, "structure": structure_block(schedule, lane),
                      # The board oracle (raceboard.py, T-51): both boards, whatever the gate.
                      # Armed since it read RCA-1, RCB-1 and RCA-2 right (2026-12-24).
-                     "board": {"gating": True,
-                               "readings": [lane.mark + "-synced", lane.mark + "-shared"]}},
+                     "board": {"gating": True, "readings": readings}},
             "logContracts": {"required": required, "forbidden": forbidden},
         },
         "runtime": {"budgetSeconds": budget},
@@ -641,11 +684,13 @@ def _header(schedule: Schedule, lane: Lane, view: BoardView) -> List[str]:
         "# %s. Do not edit: change those and run the tool again." % ", ".join(lane.sources),
         "# What the flight and its patterns mean is written in the CS spec.",
         "#",
-        "# %s. %s starts from %s and launches at UT %d." % (lane.status, lane.player.name, folder,
-                                                          lane.launch_ut),
-        "# Holds after the load: %s." % rows(view.synced),
-        "# Holds after the flight: %s." % rows(view.shared)]
-    if lane.gate != GATE_SHARED:
+        "# %s. %s starts from %s and %s." % (
+            lane.status, lane.player.name, folder,
+            "launches at UT %d" % lane.launch_ut if lane.flies else "does not fly"),
+        "# Holds after the load: %s." % rows(view.synced)]
+    if lane.flies:
+        out.append("# Holds after the flight: %s." % rows(view.shared))
+    if lane.flies and lane.gate != GATE_SHARED:
         out.append("# The race patterns stop at the first board (`gate` in the schedule).")
     if lane.folder != FOLDER_START:
         out.append("# Flies only through tools/campaign_runner.py --ladder %s, which has that folder."
@@ -654,10 +699,12 @@ def _header(schedule: Schedule, lane: Lane, view: BoardView) -> List[str]:
 
 
 def generate(schedule: Schedule, specs_by_id: Mapping[str, Dict],
-             shared_ships: Mapping[str, Sequence[str]]) -> Dict[str, str]:
-    """Every generated file by its path under ``harness/``."""
+             shared_ships: Mapping[str, Sequence[str]], hosts: Mapping[str, int]) -> Dict[str, str]:
+    """Every generated file by its path under ``harness/``. ``hosts``: per CS stage, the
+    recordings of its committed save."""
     views = board_views(schedule)
-    specs = {l.lane_id: build_lane(schedule, l, views[l.lane_id], specs_by_id)
+    counts = recording_counts(schedule, specs_by_id, hosts)
+    specs = {l.lane_id: build_lane(schedule, l, views[l.lane_id], specs_by_id, counts[l.lane_id])
              for l in schedule.lanes}
     out = {}
     for lane in schedule.lanes:

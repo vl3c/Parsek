@@ -98,12 +98,12 @@ Counts and waves as of 2026-12-24; a wave counts from today (section 5).
 What each milestone still misses:
 
 - **MS-1a:** the spikes S10a (the owner's saves), S10b and S12, the close-out S13.
-- **MS-1d:** no task. Owed flights: five of the 24 lanes of P2b (S1.7, W1, LT-1, GS-12, TP-1).
+- **MS-1d:** no task. Owed flight: LT-1, the last of the 24 lanes of P2b.
 - **MS-1e:** the owner's evening with a second person.
 - **MS-3:** only the optional T-34 (two games at the same moment).
 - **MS-5:** the camera half of R4-11, deferred.
 - **MS-9:** S8, which runs last, then R6-10 and R3E-23.
-- **MS-10:** T-57; T-58 is optional.
+- **MS-10:** T-57, whose lanes are written and not flown; T-58 is optional.
 - **MS-1b, MS-1c, MS-2, MS-4, MS-6, MS-7, MS-8:** nothing.
 
 The two scripted players (test-and-harness section 4b) are a track through the ladder, not one

@@ -50,6 +50,17 @@ def integration_names() -> List[str]:
     return _names(raceintegration.TABLES_DIRNAME)
 
 
+def host_counts(specs: Dict[str, Dict]) -> Dict[str, int]:
+    """By spec id, the recordings its committed save holds."""
+    out = {}
+    for sid, spec in specs.items():
+        save = spec["fixture"]["saveTemplate"].split("/")
+        with open(os.path.join(HARNESS_ROOT, *save, "persistent.sfs"), encoding="utf-8",
+                  errors="replace") as fh:
+            out[sid] = sum(1 for line in fh if line.strip() == "RECORDING")
+    return out
+
+
 def generated(name: str) -> Dict[str, str]:
     """The files of one schedule as they should be, by path under ``harness/``."""
     table = _load(campaign.LADDERS_DIRNAME, racecampaign.SCHEDULES_DIRNAME, name + ".toml")
@@ -57,7 +68,8 @@ def generated(name: str) -> Dict[str, str]:
     schedule = racecampaign.parse_schedule(table, specs)
     if schedule.name != name:
         raise racecampaign.ScheduleError("%s.toml names itself %r" % (name, schedule.name))
-    return racecampaign.generate(schedule, specs, _load("fixtures", "shared-ships.toml")["ships"])
+    return racecampaign.generate(schedule, specs, _load("fixtures", "shared-ships.toml")["ships"],
+                                 host_counts(specs))
 
 
 def generated_integration(name: str) -> Dict[str, str]:

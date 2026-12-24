@@ -9,15 +9,17 @@ using Xunit;
 namespace Parsek.Tests.Race
 {
     /// <summary>
-    /// The race patterns of the generated campaign lanes (multiplayer T-50) before they fly, against the
-    /// lines the game's own code makes for the three turns: Ana flies on day 3, Bob the same on day 2, and
-    /// Ana finds that out. The boards, the holders that change, the exchange's answer and the ghosts are
+    /// The race patterns of the generated campaign lanes (multiplayer T-50, T-57) before they fly, against
+    /// the lines the game's own code makes for the ten turns: Ana flies on day 3, Bob the same on day 2, Ana
+    /// finds that out, and so on to the Mun. The boards, the holders that change, the exchange's answer and the ghosts are
     /// built by the game; the lines written next to files or stock are typed here and looked up in the source.
     /// </summary>
     public class RaceCampaignLaneLogTests
     {
         private const string Ana = "p_11111111111111111111111111111111", Bob = "p_22222222222222222222222222222222";
-        private const string FirstOrbit = "RCA-1-first-orbit", EarlierOrbit = "RCB-1-earlier-orbit", MunFlyby = "RCA-2-mun-flyby";
+        private const string FirstOrbit = "RCA-1-first-orbit", EarlierOrbit = "RCB-1-earlier-orbit", MunFlyby = "RCA-2-mun-flyby", LaterFlyby = "RCB-2-later-mun-flyby",
+            MunOrbit = "RCA-3-mun-orbit", LaterOrbit = "RCB-3-later-mun-orbit", MunScience = "RCA-4-mun-science", LaterScience = "RCB-4-mun-science",
+            MunLanding = "RCA-5-mun-landing", LastLook = "RCB-5-last-look";
         private const string GateLine = "Gate: race save raceId={0} playerId={1} slot={2} scene=";
         private const string SitesLine = "Sites applied: table={0} home={1} lat=";
         private const string ExportLine = "exported seq={0} flights={1} trees=";
@@ -32,19 +34,37 @@ namespace Parsek.Tests.Race
             log.Add("[Parsek][INFO][" + tag + "] " + text);
         }
 
-        /// <summary>Both players and the days of their orbits; null for one who has not flown.</summary>
-        private static RaceBoard Board(string local, int? anasDay, int? bobsDay)
+        /// <summary>One turn of the game: who flies on which day, and the rows of that flight with their seconds after its launch.</summary>
+        private sealed class Turn
+        {
+            public string Lane, Player;
+            public int Day;
+            public Dictionary<string, double> Rows = new Dictionary<string, double>();
+        }
+
+        private static readonly Turn[] Turns =
+        {
+            new Turn { Lane = FirstOrbit, Player = Ana, Day = 3, Rows = { { "ReachedSpace", 170.25 }, { "Kerbin/Orbit", 210.5 } } },
+            new Turn { Lane = EarlierOrbit, Player = Bob, Day = 2, Rows = { { "ReachedSpace", 170.25 }, { "Kerbin/Orbit", 210.5 } } },
+            new Turn { Lane = MunFlyby, Player = Ana, Day = 5, Rows = { { "Mun/Flyby", 25000.5 } } },
+            new Turn { Lane = LaterFlyby, Player = Bob, Day = 7, Rows = { { "Mun/Flyby", 25000.5 } } },
+            new Turn { Lane = MunOrbit, Player = Ana, Day = 9, Rows = { { "Mun/Orbit", 25500.5 }, { "Mun/ReturnFromOrbit", 59000.5 } } },
+            new Turn { Lane = LaterOrbit, Player = Bob, Day = 10, Rows = { { "Mun/Orbit", 25500.5 }, { "Mun/ReturnFromOrbit", 59000.5 } } },
+            new Turn { Lane = MunScience, Player = Ana, Day = 13 },
+            new Turn { Lane = LaterScience, Player = Bob, Day = 14 },
+            new Turn { Lane = MunLanding, Player = Ana, Day = 17, Rows = { { "Mun/Landing", 30000.5 }, { "Mun/SurfaceEVA", 30100.5 }, { "Mun/ReturnFromSurface", 64000.5 } } },
+            new Turn { Lane = LastLook, Player = Bob },
+        };
+
+        /// <summary>The board after the first <paramref name="flown"/> turns.</summary>
+        private static RaceBoard Board(string local, int flown)
         {
             var world = new BoardFixture { TestGame = true };
             foreach (string player in new[] { Ana, Bob })
                 world.Of(player).Look.DisplayName = player == Ana ? "Ana" : "Bob";
-            foreach (KeyValuePair<string, int?> flown in new Dictionary<string, int?> { { Ana, anasDay }, { Bob, bobsDay } })
-            {
-                if (flown.Value == null)
-                    continue;
-                double launch = (flown.Value.Value - 1) * 21600 + 360;
-                world.Reached(flown.Key, "ReachedSpace", launch + 170.25).Reached(flown.Key, "Kerbin/Orbit", launch + 210.5);
-            }
+            foreach (Turn turn in Turns.Take(flown))
+                foreach (KeyValuePair<string, double> row in turn.Rows)
+                    world.Reached(turn.Player, row.Key, (turn.Day - 1) * 21600 + 360 + row.Value);
             return world.Board(local);
         }
 
@@ -100,17 +120,16 @@ namespace Parsek.Tests.Race
 
         private string Play(string lane)
         {
-            string me = lane == EarlierOrbit ? Bob : Ana;
+            int turn = Array.FindIndex(Turns, t => t.Lane == lane);
+            string me = Turns[turn].Player;
             string mark = lane.Substring(0, 5).Replace("-", "").ToLowerInvariant();
             Say("Race", string.Format(GateLine, "race_1", me, me == Ana ? 0 : 2) + "SPACECENTER mark=True");
             Say("RaceSites", string.Format(SitesLine, "kerbin-equator-1", me == Ana ? 0 : 2) + "-0.0740");
-            // What a save was told is in its local.cfg; Ana's second lane has that of her first.
-            RaceTold told = lane != MunFlyby ? null : RaceTold.Read(RaceMessages.Since(null, Board(Ana, 3, null), Ana, GameCalendar.StockKerbin, false).Told.Write());
-            int? bobs = lane == MunFlyby ? 2 : (int?)null, anas = lane == FirstOrbit ? (int?)null : 3;
-            told = Exchange(mark + "-synced", me, told, Board(me, anas, bobs), false, lane != FirstOrbit);
-            if (lane == MunFlyby)
-                return string.Join("\n", log) + "\n";
-            Exchange(mark + "-shared", me, told, Board(me, 3, lane == EarlierOrbit ? 2 : (int?)null), true, lane != FirstOrbit);
+            // What a save was told is in its local.cfg, so a lane goes on from the player's last one.
+            RaceTold told = turn < 2 ? null : RaceTold.Read(RaceMessages.Since(null, Board(me, turn - 1), me, GameCalendar.StockKerbin, false).Told.Write());
+            told = Exchange(mark + "-synced", me, told, Board(me, turn), false, turn > 0);
+            if (lane != LastLook)
+                Exchange(mark + "-shared", me, told, Board(me, turn + 1), true, turn > 0);
             if (lane == EarlierOrbit)
             {
                 Rivals(Ana, 1, true);
@@ -139,7 +158,14 @@ namespace Parsek.Tests.Race
         [Theory]
         [InlineData(FirstOrbit, 9)]
         [InlineData(EarlierOrbit, 13)]
-        [InlineData(MunFlyby, 8)]
+        [InlineData(MunFlyby, 14)]
+        [InlineData(LaterFlyby, 13)]
+        [InlineData(MunOrbit, 16)]
+        [InlineData(LaterOrbit, 18)]
+        [InlineData(MunScience, 16)]
+        [InlineData(LaterScience, 16)]
+        [InlineData(MunLanding, 22)]
+        [InlineData(LastLook, 15)]
         public void EveryRacePattern_ReadsWhatTheGameWrites(string lane, int required)
         {
             Assert.Empty(Reds(lane, Play(lane)));
@@ -163,6 +189,13 @@ namespace Parsek.Tests.Race
         [InlineData(FirstOrbit, "a broken chain", "chain=ok", "chain=broken at=1")]
         [InlineData(MunFlyby, "Ana is not told what she lost", ".*Holder changed: milestone=ReachedSpace.*\n", "")]
         [InlineData(MunFlyby, "Ana still has it", "holders=" + Bob + " names='Bob'", "holders=" + Ana + " names='Ana'")]
+        [InlineData(MunFlyby, "her flyby is on no board", "Mun/Flyby holders=" + Ana + " names='Ana'", "Mun/Flyby holders=none names=''")]
+        [InlineData(LaterFlyby, "Bob is not told of her flyby", ".*Holder changed: milestone=Mun/Flyby.*\n", "")]
+        [InlineData(LaterFlyby, "his later flyby takes the row", "Mun/Flyby holders=" + Ana + " names='Ana'", "Mun/Flyby holders=" + Bob + " names='Bob'")]
+        [InlineData(MunScience, "a later flight loses a row", "held=5", "held=4")]
+        [InlineData(MunLanding, "she is told of her landing twice", "(.*Holder changed: milestone=Mun/Landing.*\n)", "$1$1")]
+        [InlineData(LastLook, "a row is missing at the end", "Mun/ReturnFromSurface holders=" + Ana, "Mun/ReturnFromSurface holders=none")]
+        [InlineData(LastLook, "Bob is not told of the landing", ".*Holder changed: milestone=Mun/Landing.*\n", "")]
         public void ADefect_TurnsTheLaneRed(string lane, string defect, string line, string instead)
         {
             string played = Play(lane), changed = Regex.Replace(played, line, instead);
