@@ -677,6 +677,50 @@ namespace Parsek.Tests
             Assert.Equal(all[0].Cycle, running.Cycle);
         }
 
+        // catches: the ship in the air gone at an era's end, where the new reading makes the next era start afresh.
+        [Theory]
+        [InlineData(500.0, -0.40000137030147082, 65309.0, 40.0)]
+        [InlineData(500.0, -0.3, 65309.0, 60.0)]
+        public void AClosestLaunchInTheAir_StaysThroughAnErasEnd(double years, double off, double spacing, double untilYears)
+        {
+            Flight f = Rare(years, off);
+            double year = BallisticExtrapolator.KerbinCalendarSecondsPerYear;
+            MissionRelaunchSchedule s = f.Build(spacing);
+            var all = new List<LadderLaunch>();
+            for (double ut = f.Floor + (untilYears - 1.0) * year; ut < f.Floor + (untilYears + 1.0) * year; ut = all[all.Count - 1].LaunchUT)
+            {
+                Assert.True(s.TryGetLadderLaunchAfter(ut, out LadderLaunch l));
+                all.Add(l);
+            }
+            f.BiasB += 0.01;
+            foreach (LadderLaunch l in all)
+            {
+                double now = l.LaunchUT + 0.5 * f.Span;
+                MissionRelaunchSchedule again = f.Build(spacing, pins: s.ResolvedStationLaunches.ToList(), now: now);
+                Assert.True(again.TryGetLadderLaunchAtOrBefore(now, out LadderLaunch running));
+                Assert.Equal(l.LaunchUT, running.LaunchUT);
+            }
+        }
+
+        // catches: an ordinary loop with years between two flights, made to wait longer by what only the
+        // closest launches need.
+        [Theory]
+        [InlineData(15.0, 9.2e6)]
+        [InlineData(3.0, 3.0e6)]
+        public void AnOrdinaryLoop_KeepsItsErasHoweverFarApartItsFlights(double years, double spacing)
+        {
+            Flight f = Rare(years, -5.0 / 12.0);
+            MissionRelaunchSchedule s = f.Build(spacing);
+            Assert.DoesNotContain(logLines, x => x.Contains(" (takes the closest launch) "));
+            double year = BallisticExtrapolator.KerbinCalendarSecondsPerYear, from = f.Floor;
+            for (int n = 0; n < 12; n++, from += 1.0)
+            {
+                Assert.True(s.TryGetLadderLaunchAfter(from, out LadderLaunch l));
+                Assert.InRange(l.LaunchUT - from, 0.0, (years + 0.5) * year + spacing);
+                from = l.LaunchUT;
+            }
+        }
+
         // catches: twenty years counted twice. With days between two flights an era was longer than the
         // search, and a launch past its end was looked for again from there.
         [Theory]

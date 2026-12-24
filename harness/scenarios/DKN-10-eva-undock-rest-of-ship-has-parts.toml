@@ -1,0 +1,142 @@
+# =============================================================================
+# DKN-10: A KERBAL OUTSIDE UNDOCKS THE SHIP HE LEFT; THE REST OF THAT SHIP REPLAYS WITH ITS PARTS.
+#
+# WHAT IT PROVES (todo PROJECT-REVIEW-2026-12-22, finding REC2-6, fixed 2026-12-22). Bob is on
+# EVA and recorded; the two docked ships he left are a background member of the same recording
+# tree. He clicks Undock on their port. The background recorder closes the docked pair's
+# recording and starts two: the ship that leaves, and a continuation for the rest.
+#   BEFORE: the continuation got no start snapshot, so its replay ghost was a plain sphere.
+#   FIXED:  `BackgroundRecorder.TryBuildAndAttachParentContinuation` takes the snapshot at the
+#           split (`Parent continuation snapshot: recId=... hasSnapshot=true`), and the replay
+#           builds a ghost of the ship's own 28 parts.
+#
+# HOST: `docked-pair-one-key-lko` (DKN-9's): two docked Kerbal X at ~102 km, pid 3620499050, 56
+# parts, UT 11807.32. Bill, Bob and Valentina sit in the active half's pod (parts 0 to 27, port
+# part 23), Jebediah in the other half (parts 28 to 55, port part 28). After the undock the
+# active half keeps the pid and the name `Kerbal X`; the port names the other `Docked Kerbal X`.
+#
+# THE FLIGHT: record the pair, Bob goes out and lets go (S0.17's road), Undock on the ship with
+# Bob flown, 20 s more, Space Center (the exit commits), a Mission Rewatch to 10 s past the
+# undock, back. The rewatch lines start at `dkn10-rewatch`, so no live line can satisfy them.
+#
+# NEAREST LANE: DKN-7 (undock of a pair nobody flies) goes through the same split code, but from
+# a ship flown next to the pair, with no crew outside and no replay.
+#
+# READ FROM THE CODE, NOT FLOWN: every token. GUESSED: the recording count (the window), the
+# branch point's type (the undock of a ship in the background is written as JointBreak today, as
+# Undock once that is changed; both are accepted), that at least 10 of the 28 parts have a mesh,
+# and that the far watch draws both halves 10 s after they part.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) no lane undocks from EVA and replays it; DKN-9's
+# host, no new one; (2) explicit-UT waits; (3) 20 s after the undock, half of it replayed;
+# (4)(5) no burns, no coasts; (6) retry none; (7) count window until flown; (8) operator until
+# flown; (9) owed.
+#
+# STATUS: AUTHORED 2026-12-24, NEVER FLOWN.
+# =============================================================================
+schema = 1
+id = "DKN-10-eva-undock-rest-of-ship-has-parts"
+tier = "operator"
+description = "DKN-10 (todo PROJECT-REVIEW-2026-12-22, REC2-6): two docked Kerbal X in orbit are recorded, Bob goes on EVA and clicks Undock on the ship he left, a background member of his tree. The rest of that ship gets a continuation recording with a start snapshot, and in a Mission Rewatch its ghost is built of its own 28 parts, not a sphere."
+instanceProfile = "stock-minimal"
+tags = ["DKN-10", "undock", "eva", "background-recording", "ghost-build", "rewatch", "kerbin",
+        "sandbox", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/docked-pair-one-key-lko"
+injectedRecordings = "none"
+craft              = []
+
+# Ast. VPA-167, FLIGHTSTATE index 0 (GA-1's recipe).
+[[fixture.liveState]]
+pid    = 1490391000
+remove = true
+
+[driver]
+kind = "seam"
+# `autoMerge = true` is LOAD-BEARING (the exit commits), `verboseLogging = true` too (the snapshot
+# and ghost lines are Verbose).
+steps = [
+  { cmd = "LoadGame",    args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "SetSetting",  args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",  args = { name = "autoRecordOnEva", value = "false" },    expect = "OK" },
+  { cmd = "SetSetting",  args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",  args = { name = "autoMerge", value = "true" },           expect = "OK" },
+  { cmd = "SetSetting",  args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  # Past the unpack and onFlightReady (S0.17's note).
+  { cmd = "WarpToUT",    args = { ut = "11811", maxRate = "1" },                  expect = "OK", budget = 120 },
+  { cmd = "StartRecording",                                                       expect = "OK", budget = 180 },
+  { cmd = "EvaExit",     args = { kerbal = "Bob Kerman", release = "true", settleSeconds = "5" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",    args = { ut = "11832", maxRate = "1" },                  expect = "OK", budget = 120 },
+  # Bob is flown; the docked pair is in the background.
+  { cmd = "MissionMark", args = { label = "dkn10-undock" },                       expect = "OK" },
+  { cmd = "PartAction",  args = { button = "undock", pid = "3620499050" },        expect = "OK" },
+  { cmd = "WarpToUT",    args = { ut = "11852", maxRate = "1" },                  expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "dkn10-exit" },                         expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                    expect = "OK", budget = 120 },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "c0",             expect = "OK" },
+  { cmd = "MissionMark", args = { label = "dkn10-rewatch-${c0.count}" },          expect = "OK" },
+  # The replay.
+  { cmd = "Rewatch",     args = { op = "start", tree = "${c0.rec0tree}" }, label = "rw", expect = "OK", budget = 420 },
+  { cmd = "WarpToUT",    args = { ut = "11842", maxRate = "1" },                  expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "dkn10-both-halves" },            expect = "OK" },
+  { cmd = "MissionMark", args = { label = "dkn10-replayed" },                     expect = "OK" },
+  { cmd = "Rewatch",     args = { op = "stop" },                                  expect = "OK", budget = 420 },
+  { cmd = "FlushAndQuit",                                                         expect = "OK" },
+]
+
+[dimensionsCovered]
+# `bg-recording` <- the background undock's two children; `eva-branch` <- Bob's branch.
+D5 = ["bg-recording", "eva-branch"]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The pair before and after the EVA, Bob, the rest of the ship, the ship that left: 5, and room
+# for one cut. Tighten on the first flight.
+count = { min = 5, max = 6 }
+
+[expectations.logContracts]
+required = [
+  "Mid-recording EVA detected: 'Bob Kerman'",
+  "Tree branch created: type=EVA",
+  # The click, on the ship in the background.
+  "(?s)MISSIONMARK label=dkn10-undock .*?partaction applied button=undock pid=3620499050 part='dockingPort2' partId=[1-9][0-9]* event=Undock newPid=[1-9][0-9]* ",
+  "OnBackgroundPartUndock: docking-port undock on background vessel part='dockingPort2' pid=[1-9][0-9]* vesselPid=3620499050",
+  "Background vessel split detected: parentPid=3620499050 childCount=1 branchUT=118[0-9]{2}\\.[0-9] cause=UNDOCK",
+  # THE FIX: the snapshot, on the recording the branch then names as the rest of the ship.
+  "(?s)MISSIONMARK label=dkn10-undock .*?Parent continuation snapshot: recId=([0-9a-f]+) hasSnapshot=true.*?Background split branch complete: bp=[0-9a-f]+ type=(?:JointBreak|Undock) parentRecId=[0-9a-f]+ anchorParentRecId=\\1 children=2 \\(1 parent continuation \\+ 1 new vessels\\).*?MISSIONMARK label=dkn10-exit ",
+  "MISSIONMARK label=dkn10-rewatch-[56] ",
+  "\\[Rewatch\\] Adopted drone=[0-9]+ member=[0-9a-z_]+",
+  # THE REPLAY: both 28-part halves are built part by part, and one of them is the rest of the
+  # ship, from its own start snapshot. (`parts=` counts the parts that have children.)
+  "(?s)MISSIONMARK label=dkn10-rewatch-[56] .*?Ghost built: [12][0-9]/28 parts with visuals.*?Ghost built: [12][0-9]/28 parts with visuals.*?MISSIONMARK label=dkn10-replayed ",
+  "(?s)MISSIONMARK label=dkn10-rewatch-[56] .*?Ghost built: [12][0-9]/28 parts with visuals.*?Ghost #[0-9]+ \"Kerbal X\" spawned \\(recording-start-snapshot, parts=[1-9][0-9]* .*?MISSIONMARK label=dkn10-replayed ",
+  "\\[Rewatch\\] Leave reason=Seam",
+  "\\[Rewatch\\] Returned scene=SPACECENTER coldReason=rewatch-return",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # THE DEFECT.
+  "Parent continuation snapshot: recId=[0-9a-f]+ hasSnapshot=false",
+  "Ghost #[0-9]+ \"[^\"\\r\\n]*\" spawned \\(sphere-fallback",
+  "Skipping parent continuation",
+  "partaction rejected",
+  "\\[Rewatch\\] Entry refused",
+  "\\[Rewatch\\] Aborted phase=",
+  "\\[Rewatch\\] Return restore [^\\n]*verified=False",
+  "warptout refused",
+]
+
+[runtime]
+budgetSeconds = 3000
+# HUL-1's: the Space Center is entered and left.
+kspSettings = { DECLUTTER_KSC = false }
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
