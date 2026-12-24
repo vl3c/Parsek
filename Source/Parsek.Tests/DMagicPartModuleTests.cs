@@ -125,7 +125,8 @@ namespace Parsek.Tests
         [Fact]
         public void OnlyDMagicSharesOneClip_AndTheOlderRowsKeepTheirClipEnd()
         {
-            Assert.All(ModPartModuleTable.Rows.Where(r => r.startMarked && !r.ownClip), r => Assert.StartsWith("DM", r.moduleName));
+            Assert.All(ModPartModuleTable.Rows.Where(r => r.startMarked && !r.ownClip), r => Assert.True(
+                r.moduleName.StartsWith("DM") || r.moduleName == "USSimpleScience" || r.moduleName == "USAdvancedScience", r.moduleName));
             Assert.False(DeployRow(ModPartModuleTable.HabitatModuleName).startMarked);
             Assert.False(DeployRow(ModPartModuleTable.CurvedSolarPanelModuleName).startMarked);
         }

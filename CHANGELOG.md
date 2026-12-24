@@ -112,6 +112,8 @@ Not released yet.
   elsewhere round the planet. (LOOP-FALL-DISTANCE-READ-UNTURNED)
 - **A looped ship that docks with your station now also meets it on the map** and in the Tracking
   Station, instead of a few km off. (LOOPED-DOCK-LIVE-STATION)
+- **A ship that undocks from a station is now recorded beside that station,** also when you stay
+  with the ship. New recordings only. (LEAVING-SHIP-RECORDED-ON-ITS-OWN-PATH)
 - **Reentry flames stay on ghosts up to about 2.3 km away,** and up to 3 nearby ghosts stay
   visible at up to 100x warp. (REENTRY-FIRE-300M-REACH)
 - **A ship left on a path out of the Sun's system no longer gets a predicted path 50 years long,**
@@ -170,6 +172,8 @@ Not released yet.
   open starts open. (PROCEDURAL-PART-SUPPORT)
 - **Airbrakes and flaps already open when a recording starts open the right way in replays,**
   and a part with two flaps moves both. (PART-PACK-SUPPORT)
+- **Universal Storage's bays, instruments and decouplers and Planetside's wind turbines move,**
+  and each Universal Storage part has the height and look you picked. (STATION-PACKS)
 - **SCANsat scanners unfold on replays, and maps follow your timeline:** after a rewind each part of
   a map comes back on the date you scanned it. (SCANSAT-SCANNERS-AND-MAPS)
 - **The ship you leave by switching to a nearby one is now recorded at once,** also when Parsek

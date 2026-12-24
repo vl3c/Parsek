@@ -22,6 +22,13 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## KER-SWITCH-TO-TARGET-SKIPS-GATES: Kerbal Engineer's "Switch to Target" button skips Parsek's switch rules [FILED 2026-12-24 from reading the source of Kerbal Engineer Redux 1.1.9.5 (jrbudda/KerbalEngineer 54b8b73) after the owner's question; not tried in game; mod support, low]
+
+- What it does: the mod's Target Selector readout has a "Switch to Target" button (`TargetSelector.DrawTarget` -> `FlightEngineerCore.SwitchToVessel`), and the next `Update` calls `FlightGlobals.SetActiveVessel(vessel)`. Parsek's rules sit at the stock controls, not in `SetActiveVessel` (`ReFlySwitchGate`), so this path meets none of `MapFocusObjectOnSelectPatch.PrepareOwnedVesselSwitch`: during a Re-Fly it can leave the re-flown vessel, and with a recording running the merge / discard step before the switch does not run and no switch intent is armed.
+- What already holds: a target that is a replay opens the watch (`GhostVesselSwitchPatch`), and in a far watch the switch waits for the ship and then takes the normal rules (`CameraDroneSwitchTokenPatch`).
+- Fix: a Prefix on `KerbalEngineer.Flight.FlightEngineerCore.SwitchToVessel(Vessel, ITargetable)`, found by name like the HullcamVDS patches (absent mod = no patch), that asks `PrepareOwnedVesselSwitch` with its own path name. Decide whether the mod's own hand-over of the target (the old ship becomes the target) is kept.
+- The rest of the mod was read and nothing else conflicts: no Harmony patches, nothing written to the save, and it only reads the active vessel, the target and the vessel list. In a far watch or a rewatch the active vessel is Parsek's camera, so its readouts show the camera's numbers, or hide in a career whose access comes from an Engineer or an Engineer part.
+
 ## ~~HULLCAM-CAMERAS-IN-WATCH~~: V steps through the HullcamVDS Continued cameras of the watched ship [BUILT and FLOWN 2026-12-24 (1.0.6), PR 3676; watch and rewatch, owner request; HUL-1 green `2026-12-24_1258`]
 
 Owner, 2026-12-24: "we need to add support for Hullcam during Watch / Rewatch; we would switch through the cameras using V key". Built: V goes Free, Horizon, each hull camera on the watched ghost, Free, in the near watch, the far watch and a rewatch (`design-far-watch.md` 7.8, `mod-compatibility-notes.md` "HullcamVDS Continued"). `WatchMountedCameraTests` cover the order, the view decision, the zoom and the module reading. HUL-1 presses V through a docking port's NavCam in a rewatch and in a near watch: the picture stood 0.000 m and 0.00 degrees from the camera's place each time, and the mod's own view agrees with it. PP-51 / PP-52 compare the mod's 21 parts with their ghosts (24 of 24 cases pass). Not flown: a camera inside the far watch of a current flight, a zooming camera, and a picture with the planet in it (the port faced the sky).
@@ -200,6 +207,18 @@ One moon from the planet's own ground has the same cause (added 2026-12-24, matr
 Not this bug, checked 2026-12-24: the 0.026 spheres at Pol are the test bodies (`SplitRuleV4` rounds Pol's eccentricity to 0.171; with 0.17085 two recordings meet to 233 m), and the 0.009 to 0.023 at Moho and 0.0058 to 0.0064 where a trip to Eeloo leaves Kerbin are a change of speed, not a step: the paths meet to 3 m, and the crossing census compares them up to 180 s after the edge. Tests: `LoopDefectPinsTests` (tolerance, Duna's days, Pol).
 
 Lane LP-3 reads the first line in the game on launch 0 and after ten years.
+
+## LEAVING-SHIP-RECORDED-ON-ITS-OWN-PATH: a ship the player keeps flying is recorded on its own path when it leaves a station, and the station relative to it [FILED 2026-12-24 from the owner's answer of 12-24 11:17; recorder, loops and supply routes, medium; point 1 FIXED 2026-12-24, points 2 to 5 OPEN]
+
+- What the player sees: a loop or route ship comes in beside the real station, but leaves on its recorded path, off by whatever the real station is off (up to some km).
+- Cause: inside one flight a recording may be stored relative only to one with a lower `TreeOrder` (`AnchorDetector.IsRecordingAnchorDAGOrderEligible`), and an undock added the half the player kept first (`ParsekFlightSplitBrancher.CreateSplitBranch`). So it was right only when the player stayed with the station. Wrong in `bdock-relative-recorded`, `duna-two-stations-recorded` (leaving Station II) and `minmus-station-recorded`.
+- ~~(1) The recorder~~: fixed for new recordings. `Recording/UndockStationHalf.cs` decides which half is the station, and that half joins the tree first, in the focused and the background recorder. Evidence, first match: the dock's partner that was no vessel of the flight; vessel type Station or Base; the origin a docked start was bound to; the order the dock itself had; the heavier half. One Info line per undock, `undock station half ... rule=`. `UndockStationHalfTests` runs it over every undock of the recorded flights.
+- (2) Flights already recorded: on replay, turn the station piece's stored offsets round where it was recorded relative to the ship. Recordings themselves never change.
+- (3) Docked: keep the ship's own ghost at its last docked place beside the real station; today it is hidden while the pair is docked, because the merged ghost would show the station twice.
+- (4) A station with neither crew nor a command part gets no recording of its own at the undock (`ParsekFlight.ShouldRecordAsOwnBranch`), so there is nothing in the flight to record the leaving ship against, and it stays on its own path.
+- (5) Not seen, by reading: a mission trimmed so that it starts at the undock has two members with the same start, and `MissionLoopUnitBuilder` then takes the one with the lower committed index as the owner, whose orbits the parking-lap correction reads. That can be the station (it could be before too, when the player stayed with it).
+
+---
 
 ## ~~OPTIMIZER-SPLIT-POINT-MIXES-TWO-BODIES: cutting a recording between samples of two planets makes a sample that belongs to neither~~ DONE 2026-12-24 (filed 2026-12-24 by code read; recordings, low)
 
@@ -879,16 +898,18 @@ Done when: A1 is built to its plan and its lanes are green, A2 and A3 are checke
 
 ---
 
-## STATION-PACKS: HabTech2, Planetside Exploration Technologies, Shuttle Orbiter Construction Kit and Universal Storage 2 in replays [FILED 2026-12-24 from the owner's request ("start work on these"); mods, ghosts, medium]
+## STATION-PACKS: HabTech2, Planetside Exploration Technologies, Shuttle Orbiter Construction Kit and Universal Storage 2 in replays [FILED 2026-12-24 from the owner's request ("start work on these"); modules BUILT 2026-12-24, not flown yet; mods, ghosts, medium]
 
-Install `modded-stations` and lanes PP-62 (stowed), PP-63 (deployed), PP-64 (motion) and PP-65 (plumes, heat glow, lamps) are written, not flown yet. What the configs and plugins show before a flight:
+Install `modded-stations`, lanes PP-62 (stowed), PP-63 (deployed, then the in-game cells `StationParts`), PP-64 (motion) and PP-65 (plumes, heat glow, lamps). What the configs and decompiled plugins show, and what is built:
 
 - Shuttle Orbiter Construction Kit has no plugin of its own and stock modules only: expected to work.
-- HabTech2: the ISS solar trusses and the triple radiator carry three to six stock deployables each (each recorded since SECOND-DEPLOYABLE-NOT-RECORDED). `ModuleHabTechSolarPanel` hides the roll-out array mounts of four parts until the upgrade is stored in the part, which a ghost does not know.
-- Planetside: the wind turbines unfold and turn with `ModulePETTurbine`, which Parsek does not record.
-- Universal Storage 2: bay doors (`USAnimateGeneric`, two clips on three parts), instruments (`USSimpleScience`, `USAdvancedScience`), decoupler covers (`USDecouple`) and hidden meshes (`USMeshSwitch`, `USSolarSwitch`, `USModuleGreeble`) are all its own modules.
+- HabTech2: the ISS solar trusses and the triple radiator carry three to six stock deployables each (SECOND-DEPLOYABLE-NOT-RECORDED records them); the parity sweep now presses each as a case of its own (`deployed-m<index>`). The roll-out array mounts of four parts (`ModuleHabTechSolarPanel`) show only while the array is stored in that slot.
+- Planetside: `ModulePETTurbine` is a row of `ModPartModuleTable`: unfolding, breaking, and a rotor that turns while the real one's speed is above 0.01. The head faces the way it was saved (`PoseWindTurbineHead`).
+- Universal Storage 2: `USAnimateGeneric` (both clips, each to the part's own opening limit), `USSimpleScience`, `USAdvancedScience` (one clip per sample) and `USDecouple` (from the moment its clip runs; the flag follows after a wait) are rows. A clip plays on every animation of the shapes the part shows (`everyAnimation`). `USMeshSwitch`, `USSolarSwitch`, `USModuleGreeble` and the experiments' own details are rules of `GhostMeshSwitches`.
+- Known gaps: the wind's strength is not recorded, so a rotor turns at one rate, and a head does not follow a turn of the wind; the roll-out array itself stays rolled up (its panel is a module the mod adds at run time); a returned sample stays drawn; the two micro satellites have a stock antenna, so their doors and instruments are not recorded beside it; HabTech2's `ModuleB9DisableTransform` (two end caps) is to be looked at in PP-62.
+- Tests: `StationPackModuleTests`; in game `StationParts` (6 cells).
 
-**Next:** fly the lanes, then record and build these modules, each checked against the real part.
+**Next:** fly the four lanes, look at the picture of every warn and fail, fix or list each.
 
 ## SECOND-DEPLOYABLE-NOT-RECORDED: a part with two stock deployables records only the first [BUILT 2026-12-24; OPEN: one flight, PP-35]
 
@@ -898,7 +919,7 @@ Install `modded-stations` and lanes PP-62 (stowed), PP-63 (deployed), PP-64 (mot
 - Kept: a further panel that BREAKS is not recorded (a break has one event per part). Older recordings keep the first one only.
 - Tests: `SecondDeployableTests`. FLIGHT: PP-35, whose `PartPacks` cell now plays the event of the second deployable of four Bluedog parts (`PartPacks second deployable:`).
 
-## PART-MOD-SUPPORT-PRIORITY: support the next popular part mods, in the owner's order [FILED 2026-12-16 from the owner's request ("make a priority list of what other parts mods are popular that would be nice for us to support"); PAUSED by the owner 2026-12-16 ("we pause this for now, will come back to it later"); rank 3 built 2026-12-20 on the owner's request (REALCHUTE-SUPPORT, REALCHUTE-VAB-LOOKS); ranks 1 (TWEAKSCALE-SUPPORT), 5 (MOD-PART-MODULE-REPLAY) and DMagic of rank 4 (DMAGIC-SCIENCE-REPLAY) built and flown green 2026-12-22, rank 7 (KPBS-BASE-MODULES) built the same day, rank 9 (SCANSAT-SCANNERS-AND-MAPS) and rank 10 (INFERNAL-ROBOTICS-REPLAY) built 2026-12-23, rank 2 (KAS-LINK-READS-AS-DOCK) and Station Science of rank 4 checked the same day with nothing to fix, rank 8 (GHOST-WATERFALL-PLUMES), rank 6 and rank 11 without Textures Unlimited (PART-PACK-SUPPORT) built and flown green the same day, rank 12 (PROCEDURAL-PART-SUPPORT) built 2026-12-23 on the owner's go; left: Textures Unlimited; mods, ghosts, medium]
+## PART-MOD-SUPPORT-PRIORITY: support the next popular part mods, in the owner's order [FILED 2026-12-16 from the owner's request ("make a priority list of what other parts mods are popular that would be nice for us to support"); PAUSED by the owner 2026-12-16 ("we pause this for now, will come back to it later"); rank 3 built 2026-12-20 on the owner's request (REALCHUTE-SUPPORT, REALCHUTE-VAB-LOOKS); ranks 1 (TWEAKSCALE-SUPPORT), 5 (MOD-PART-MODULE-REPLAY) and DMagic of rank 4 (DMAGIC-SCIENCE-REPLAY) built and flown green 2026-12-22, rank 7 (KPBS-BASE-MODULES) built the same day, rank 9 (SCANSAT-SCANNERS-AND-MAPS) and rank 10 (INFERNAL-ROBOTICS-REPLAY) built 2026-12-23, rank 2 (KAS-LINK-READS-AS-DOCK) and Station Science of rank 4 checked the same day with nothing to fix, rank 8 (GHOST-WATERFALL-PLUMES), rank 6 and rank 11 without Textures Unlimited (PART-PACK-SUPPORT) built and flown green the same day, rank 12 (PROCEDURAL-PART-SUPPORT) built 2026-12-23 on the owner's go; left: Textures Unlimited, and Kerbal Atomics, Cryo Engines and Cryo Tanks of rank 5, which no test install has (found 2026-12-24); mods, ghosts, medium]
 
 What: the ranked list, per-mod gaps and the owner's rulings are in `docs/dev/plans/part-mod-support-priority.md`. Order: 1 TweakScale, 2 KAS check, 3 RealChute canopies on replays, 4 DMagic Orbital Science and Station Science, 5 the Near Future family with Nertea's other packs, 6 part packs (measure only), 7 Kerbal Planetary Base Systems, 8 Waterfall-style engine plumes on replays, 9 SCANsat, 10 Infernal Robotics Next, 11 skin and recolour switchers, 12 procedural parts. KIS is not supported (owner ruling 2026-12-16: "we will stay close to the stock systems").
 

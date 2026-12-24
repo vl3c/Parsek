@@ -5249,9 +5249,13 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # HUL-1-hull-cameras-watch-rewatch ENTERED on 2026-12-24 (todo HULLCAM-CAMERAS-IN-WATCH: the new
     # HullcamCameras category, `total=2` literal with the split regexed; every cell skips without
     # the mod). Not an H-series id. LEFT the same day (`_1258`), pinned whole.
+    # PP-63-part-parity-stations-states ENTERED on 2026-12-24 (todo STATION-PACKS: the new
+    # StationParts category, `total=6` literal with the split regexed; every cell skips without
+    # its mod). Not an H-series id. It leaves on its first green flight.
     INTERIM_PIN_IDS: set = {
         "FFL-4-opm-polta-priax",
         "FGV-1-fairing-ghost-visual",
+        "PP-63-part-parity-stations-states",
         "RW-28-cheat-rows-kept-on-rewind",
     }
 

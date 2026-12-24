@@ -23,6 +23,8 @@ tier = "operator"
 # WHAT GETS NONE, and prints no line saying so: the packs' own modules (Planetside's
 # ModulePETTurbine; Universal Storage 2's USAnimateGeneric, USSimpleScience, USAdvancedScience,
 # USDecouple and its mesh switches), because PartParityStateRules plans stock families only.
+# The closing StationParts batch checks those, one ghost of every loaded part that carries one,
+# and each further panel and roll-out array mount of the trusses.
 #
 # SIZING. About 90 parts have such a module; at 2.2 to 4 s per case that is 4 to 8 minutes,
 # plus 150 s of boot, load and controls. A run step stops itself after its `maxSeconds` and
@@ -71,6 +73,8 @@ steps = [
   { cmd = "PartParitySweep", args = { label = "pp63", op = "run", source = "HabTech2,htRobotics,Benjee10_sharedAssets,Benjee10_MMSEV,Benjee10_shuttleOrbiter,UniversalStorage2", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
   { cmd = "PartParitySweep", args = { label = "pp63", op = "run", source = "HabTech2,htRobotics,Benjee10_sharedAssets,Benjee10_MMSEV,Benjee10_shuttleOrbiter,UniversalStorage2", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
   { cmd = "PartParitySweep", args = { label = "pp63", op = "run", source = "HabTech2,htRobotics,Benjee10_sharedAssets,Benjee10_MMSEV,Benjee10_shuttleOrbiter,UniversalStorage2", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  # The packs' own modules, which the sweep does not plan.
+  { cmd = "RunTests",   args = { category = "StationParts" }, expect = "OK", budget = 300 },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
 
@@ -96,15 +100,17 @@ required = [
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp63 elapsed=[0-9.]+s label=pp63 done=(true|false) ",
   # The step planned an orbit state run (design D.2, PartParityStateRules.FormatCounts).
   "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] state cases: states=all contexts=none install=[1-9][0-9]* \\(",
+  # Never flown: the total exact, the split pinned from the first green flight.
+  "BATCH_COMPLETE v1 total=6 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=StationParts scene=FLIGHT",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
 ]
 
 [runtime]
-# The step budgets (LoadGame 300, the warp 120, 1 reset of 120 s, 3 run steps) come to 2160 s;
-# the rest is the slower boot of the modded install.
-budgetSeconds = 2400
+# The step budgets (LoadGame 300, the warp 120, 1 reset of 120 s, 3 run steps) and the batch come to
+# 2460 s; the rest is the slower boot of the modded install.
+budgetSeconds = 2700
 
 [retry]
 policy = "none"
