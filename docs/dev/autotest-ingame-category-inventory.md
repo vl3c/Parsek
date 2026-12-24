@@ -1,4 +1,4 @@
-# In-game test category inventory (all 185 categories)
+# In-game test category inventory
 
 Machine-derived from `Source/Parsek` by `hlib.parse_ingame_test_declarations` +
 `hlib.derive_batch_tally`. Do NOT hand-edit the table: re-derive it. The generator
@@ -17,9 +17,9 @@ Status authority for the automated-testing system as a whole is
 `docs/dev/autotest-status.md`; this file is the DETAIL it links to for the in-game
 category axis. Counts stated in both must agree.
 
-THE TABLE IS THE AUTHORITATIVE COUNT, not the headings. A heading like the title
-above is prose that a wave can leave stale; the rows are what the sync cells
-re-derive and gate. When the two disagree, read the table and fix the heading.
+THE TABLE IS THE ONLY COUNT. No total is written here: a total is one line that every
+branch adding a test must change, so two such branches always conflict. To read the totals,
+count the declarations with `hlib.parse_ingame_test_declarations`.
 
 ## What the numbers mean
 
@@ -284,10 +284,12 @@ Two limits of this table, stated so nobody over-reads it:
 
 ## Triage
 
-Totals, re-derived from the table on 2026-12-24: **190 categories / 884 declarations**.
-Buckets **A 152 categories (554 declarations)**, **B 32 categories (317 declarations)**,
-**C 6 categories (13 declarations)**: on 2026-12-24 todo IVA-VIEW-IN-WATCH added the FLIGHT
-category `CabinView` 2 (lane IVA-1) in **A**. Before it, the same day, todo TRAJECTORIES-OFF-IN-WATCH
+The last column of a row is its bucket. The paragraph below is the history of the totals up to 2026-12-24 (then 189 categories, 882 declarations); nothing is
+added to it, a new category is its table row and the entry in the branch's own file under
+`docs/dev/autotest-status/`.
+
+Buckets at that point: **A 151 categories (552 declarations)**, **B 32 categories (317 declarations)**,
+**C 6 categories (13 declarations)**: on 2026-12-24 todo TRAJECTORIES-OFF-IN-WATCH
 added the FLIGHT categories `TrajectoriesTurnOn` 1 and `TrajectoriesWatch` 1 (lane TRJ-1) in **A**.
 Before it, the same day, todo HULLCAM-CAMERAS-IN-WATCH added the FLIGHT
 category `HullcamCameras` 2 (lane HUL-1) in **A**. Before it, on 2026-12-23 todo LOOP-REPLAY-OFFERS-WARP-TO-SPAWN added

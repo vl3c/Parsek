@@ -2489,17 +2489,17 @@
   },
   "Mission": {
    "levels": {
-    "INFO": 46,
-    "VERBOSE": 65,
+    "INFO": 47,
+    "VERBOSE": 66,
     "WARN": 15
    },
    "modules": {
     "Controllers": 3,
     "Ghost": 1,
-    "Missions": 78,
+    "Missions": 80,
     "UI": 44
    },
-   "sites": 126
+   "sites": 128
   },
   "MissionLoopFirstRun": {
    "levels": {
@@ -2512,16 +2512,16 @@
   },
   "MissionPeriodicity": {
    "levels": {
-    "INFO": 20,
+    "INFO": 21,
     "VERBOSE": 36,
     "WARN": 8
    },
    "modules": {
     "Ghost": 1,
-    "Missions": 62,
+    "Missions": 63,
     "UI": 1
    },
-   "sites": 64
+   "sites": 65
   },
   "MissionRewatchTest": {
    "levels": {
@@ -4413,7 +4413,7 @@
  "totals": {
   "forwarders": 81,
   "nonLiteralSites": 241,
-  "sites": 13136,
+  "sites": 13139,
   "tags": 375
  }
 }
