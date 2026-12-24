@@ -323,7 +323,7 @@ namespace Parsek.Tests
                     engine.UpdateUnitMemberPlaybackForTesting(i, trajs[i],
                         new TrajectoryPlaybackFlags { recordingId = trajs[i].RecordingId, chainEndUT = 1000 },
                         new FrameContext { currentUT = 6000.0 + phase, warpRate = 1f, protectedIndex = -1, protectedLoopCycleIndex = -1 },
-                        trajs, false, true, true, true, false, false, ref state, ref active);
+                        trajs, false, true, true, ref state, ref active);
                 }
                 catch (Exception ex) when (ex is MissingMethodException || ex is SecurityException || ex is MethodAccessException)
                 {
@@ -360,7 +360,7 @@ namespace Parsek.Tests
                 engine.UpdateUnitMemberPlaybackForTesting(0, trajs[0],
                     new TrajectoryPlaybackFlags { recordingId = "climb", chainEndUT = 500 },
                     new FrameContext { currentUT = 2200, warpRate = 1f, protectedIndex = -1, protectedLoopCycleIndex = -1 },
-                    trajs, false, true, true, true, false, false, ref ship, ref active);
+                    trajs, false, true, true, ref ship, ref active);
             }
             catch (Exception ex) when (ex is MissingMethodException || ex is SecurityException || ex is MethodAccessException)
             {

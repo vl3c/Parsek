@@ -121,7 +121,36 @@ namespace Parsek
             in LoopUnit unit, double currentUT, double loopUT, IPlaybackTrajectory traj)
         {
             double lead = ComputeUnitCoastLeadSeconds(unit, currentUT, loopUT);
+            if (lead == 0.0)
+                lead = PlayOnLeadSeconds(unit, currentUT, loopUT, traj);
             return MemberTakesCoastLead(unit, currentUT, loopUT, traj, lead) ? lead : 0.0;
+        }
+
+        /// <summary>
+        /// The lead of a ship or stage left in orbit after the wait before another ship's landing
+        /// (<see cref="LandingAfterLaps.PlaysOn"/>): the whole wait, so it goes on from where the
+        /// wait's own lead left it. 0 up to the wait's end, for everything else, and when the clock does not
+        /// read <paramref name="loopUT"/> now. Pure.
+        /// </summary>
+        internal static double PlayOnLeadSeconds(
+            in LoopUnit unit, double currentUT, double loopUT, IPlaybackTrajectory traj)
+        {
+            if (!unit.Launches.PlaysOnAfterWait(traj.RecordingId, out double waitUT) || !(loopUT > waitUT)
+                || !unit.Launches.TryGetActiveTiming(currentUT, out _, out LaunchTimingEntry timing))
+                return 0.0;
+            SpanLoopFrame frame = ComputeUnitLoopFrame(unit, currentUT);
+            if (!frame.Resolved || Math.Abs(frame.LoopUT - loopUT) > CoastLeadAgreeSeconds)
+                return 0.0;
+            return HoldSecondsAt(timing.Inserts, waitUT);
+        }
+
+        private static double HoldSecondsAt(IReadOnlyList<LoopInsert> inserts, double holdUT)
+        {
+            double seconds = 0.0;
+            for (int i = 0; i < (inserts?.Count ?? 0); i++)
+                if (inserts[i].Holds && inserts[i].Applies && inserts[i].AtUT == holdUT)
+                    seconds += inserts[i].Seconds;
+            return seconds;
         }
 
         /// <summary>True when a member drawn at <paramref name="loopUT"/> reads its own recorded orbit
@@ -130,11 +159,18 @@ namespace Parsek
         internal static bool MemberTakesCoastLead(
             in LoopUnit unit, double currentUT, double loopUT, IPlaybackTrajectory traj, double leadSeconds)
             => leadSeconds != 0.0
-                && (StandsForAimedArrival(unit, loopUT)
+                && (unit.DrawsEachLaunch ? FliesAnArcAt(unit, currentUT, traj, loopUT)
+                    : StandsForAimedArrival(unit, loopUT)
                     ? traj.RecordingId == unit.ArrivalTurnSource.MemberId
                     : MemberFliesOrbitAt(traj, loopUT))
                 && !(TryFindCirclingWait(unit, currentUT, loopUT, out LoopInsert circling)
                     && RidesCirclingOrbit(traj, circling));
+
+        /// <summary>True when the launch of a tour active at <paramref name="currentUT"/> has the recording on one of its
+        /// own orbits between two planets at <paramref name="loopUT"/>, open or closed. False on every other unit.
+        /// Pure.</summary>
+        internal static bool FliesAnArcAt(in LoopUnit unit, double currentUT, IPlaybackTrajectory traj, double loopUT)
+            => unit.PathOf(ResolveReaimWindow(unit, currentUT))?.FliesAnArcAt(traj.RecordingId, loopUT) ?? false;
 
         /// <summary>
         /// True when a recording stands on a recorded closed orbit at <paramref name="ut"/>: an
@@ -223,7 +259,7 @@ namespace Parsek
             LoopUnitSet units, ref double startUT, ref double endUT, string recordingId)
         {
             if (units == null || !units.TryGetUnitForMember(committedIndex, out LoopUnit unit)
-                || !IsClosedRecordedOrbit(segment))
+                || !(IsClosedRecordedOrbit(segment) || unit.DrawsEachLaunch))
                 return false;
             if (unit.ArrivalTurnSource != null && recordingId == unit.ArrivalTurnSource.MemberId && unit.ArrivalHoldAtUT - AimedArrivalStandSeconds <= segment.endUT
                 && unit.ArrivalHoldAtUT - AimedArrivalStandSeconds >= segment.startUT
@@ -232,7 +268,26 @@ namespace Parsek
                     new[] { arrival }, segment.startUT, segment.endUT, loopUT, ref startUT, ref endUT);
             if (!TryGetActiveCoastHolds(unit, currentUT, out IReadOnlyList<LoopInsert> inserts))
                 return false;
+            if (unit.Launches.PlaysOnAfterWait(recordingId, out double waitUT))
+                return WidenBoundsByPlayOn(
+                    inserts, waitUT, segment.startUT, segment.endUT, loopUT, ref startUT, ref endUT);
             return WidenBoundsByHolds(inserts, segment.startUT, segment.endUT, loopUT, ref startUT, ref endUT);
+        }
+
+        /// <summary>The bounds of <see cref="TryWidenCoastHoldBounds"/> for a ship that plays on after the
+        /// wait at <paramref name="holdUT"/>: its epoch shift stays the one from before the wait, so
+        /// whatever ends or starts after the hold does so later by the wait. Pure.</summary>
+        internal static bool WidenBoundsByPlayOn(
+            IReadOnlyList<LoopInsert> inserts, double holdUT, double segmentStartUT, double segmentEndUT,
+            double loopUT, ref double startUT, ref double endUT)
+        {
+            if (!(loopUT >= segmentStartUT && loopUT <= segmentEndUT) || !(segmentEndUT > holdUT))
+                return false;
+            double seconds = HoldSecondsAt(inserts, holdUT);
+            if (segmentStartUT > holdUT)
+                startUT += seconds;
+            endUT += seconds;
+            return seconds > 0.0;
         }
 
         /// <summary>The bounds of <see cref="TryWidenCoastHoldBounds"/> over a launch's waits: a hold

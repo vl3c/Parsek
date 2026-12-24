@@ -640,7 +640,7 @@ namespace Parsek
                 launch.Reaim, bodyInfo, ref launch.LaunchHold.Engaged, ref launch.LaunchHold.RotationPeriodSeconds, ref launch.LaunchHold.SoiExitUT);
             unit = new GhostPlaybackLogic.LoopUnit(
                 ownerIndex, memberArray, spanStartUT, spanEndUT, launch.CadenceSeconds, launch.PhaseAnchorUT,
-                launch.OverlapCadenceSeconds, memberWindowByIndex, launch.RelaunchSchedule, launch.Reaim, launch.ReaimSchedule,
+                launch.OverlapCadenceSeconds, launch.MemberWindows ?? memberWindowByIndex, launch.RelaunchSchedule, launch.Reaim, launch.ReaimSchedule,
                 launch.LoiterCuts, launch.ArrivalHold.HoldSeconds, launch.ArrivalHold.HoldAtUT,
                 launch.ArrivalHold.AlignPeriodSeconds, launch.ArrivalHold.AmberReason,
                 launch.LaunchHold.RotationPeriodSeconds, launch.LaunchHold.Engaged, launch.LaunchHold.SoiExitUT,
@@ -2539,6 +2539,7 @@ namespace Parsek
                 RecordedRevs = phasing.WholeRevs,
                 StaticCuts = staticCuts,
                 SpanSeconds = spanEndUT - spanStartUT,
+                BodyName = phasing.BodyName,
             };
         }
 

@@ -45,8 +45,7 @@ namespace Parsek
         internal bool TryUpdateLoopSyncedDebris(
             int i, IPlaybackTrajectory traj, TrajectoryPlaybackFlags f, FrameContext ctx,
             IReadOnlyList<IPlaybackTrajectory> trajectories, bool suppressGhosts, bool suppressVisualFx,
-            double activationStartUT, bool hasPointData, bool hasInterpolatedPoints,
-            bool hasSurfaceData, bool hasOrbitData, ref GhostPlaybackState state, ref bool ghostActive)
+            double activationStartUT, bool hasPointData, ref GhostPlaybackState state, ref bool ghostActive)
         {
             // Widen the seam (Phase D2): reach the parent-loop path when the parent is a Mission
             // loop unit member even if it is not per-recording looping (unit members carry no own
@@ -208,14 +207,18 @@ namespace Parsek
                         // between launches). Route it through parentPaused so it reuses the existing
                         // hide-and-skip path, exactly as the parent member is hidden by HiddenInterCycleTail.
                         if (!TryComputeRiderSpanClock(
-                                parentUnit, ctx.currentUT, debrisHasFall, out parentLoopUT, out parentCycle,
-                                out bool parentInInterCycleTail, out bool debrisFallPlays))
+                                parentUnit, i, traj, ctx.currentUT, debrisHasFall, out parentLoopUT,
+                                out parentCycle, out bool parentInInterCycleTail, out bool debrisFallPlays,
+                                out bool stageLeftOut))
                         {
-                            GhostRenderTrace.EmitGuardSkip(
-                                traj, i, ctx.currentUT, "parent-unit-span-clock-unresolved");
-                            if (ghostActive)
-                                DestroyGhost(i, traj, f, reason: "parent unit span clock unresolved");
-                            CountFrameSkip(GhostPlaybackSkipReason.LoopSyncFailed);
+                            GhostRenderTrace.EmitGuardSkip(traj, i, ctx.currentUT, stageLeftOut
+                                ? "dropped-stage-beside-its-place" : "parent-unit-span-clock-unresolved");
+                            if (ghostActive || (stageLeftOut && state != null))
+                                DestroyGhost(i, traj, f, reason: stageLeftOut
+                                    ? "dropped stage would come down beside its place"
+                                    : "parent unit span clock unresolved");
+                            CountFrameSkip(stageLeftOut
+                                ? GhostPlaybackSkipReason.MissionLoopUnitInactive : GhostPlaybackSkipReason.LoopSyncFailed);
                             return true;
                         }
                         // Parked between launches -> hide the debris. Non-uniform unit: its fall plays
@@ -229,7 +232,7 @@ namespace Parsek
                             state = null;
                             ghostActive = false;
                         }
-                        if (!parentUnit.Launches.IsListed)
+                        if (parentUnit.TakesLaunchCut)
                             launchCutUnit = parentUnit;
                         landingRiderBody = GhostPlaybackLogic.ResolveLandingTurnRiderBody(
                             parentUnit.ArrivalTurnSource, traj.RecordingId, parentCycle);
@@ -324,7 +327,7 @@ namespace Parsek
                         try
                         {
                             if (RenderInRangeGhost(i, traj, f, syncCtx, suppressVisualFx,
-                                    hasPointData, hasInterpolatedPoints, hasSurfaceData, hasOrbitData,
+                                    hasPointData,
                                     allowEarlyDestroyedDebrisCompletion: false,
                                     ref state, ref ghostActive))
                             {

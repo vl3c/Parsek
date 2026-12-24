@@ -551,6 +551,7 @@ namespace Parsek
         private void PositionLoadedGhostAsRecorded(
             int index, IPlaybackTrajectory traj, GhostPlaybackState state, double playbackUT)
         {
+            traj = Reaim.ReaimedTrajectory.DrawnSourceAt(traj, playbackUT);
             if (TryRetireParentAnchoredDebrisOutsideRecordedRelativeCoverage(
                     index, traj, state, playbackUT,
                     "GhostPlaybackEngine.PositionLoadedGhostAtPlaybackUT"))

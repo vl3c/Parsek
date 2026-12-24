@@ -21,23 +21,28 @@ id = "MRW-16-rewatch-skipped-piece-mun"
 # WHAT IT PROVES:
 #   1. The same flight: a jump to the lander's deorbit burn, then a manual warp at the cap over
 #      the landing, the dock and the undock.
-#   2. A recording that ended before its ghost was built is dropped under the warp hide
-#      (`warp hide: dropped ghost`).
-#   3. A hold past a piece that stores no orbit keeps the ship on the orbit of its last frames, so
-#      the Mun goes on turning under it (owner: "first the Mun froze").
-#      When every recording up to the undock is skipped, the watch is lost and the visit goes on
-#      to the ship's recording that flies (seen on the first green flight, not required: which
-#      ghosts get built depends on the machine).
-#   4. The jump to the ship's parachutes pressed right after it hands the watch to the ship,
-#      arrives, and the rewatch does not end by itself.
+#   2. After the undock the camera is on the ship that flies on (`bce61cff`, to 3430615), by one of
+#      two ways; which one depends on how fast the machine builds the short recordings' ghosts:
+#      a. A recording ended before its ghost was built: it is dropped under the warp hide (`warp
+#         hide: dropped ghost`), the hold past a piece that stores no orbit keeps the ship on the
+#         orbit of its last frames, so the Mun goes on turning under it (owner: "first the Mun
+#         froze"), the watch is lost and goes on to the ship (`Lost watch found again`). The green
+#         flights of 2026-12-15 went this way.
+#      b. Every ghost was built in time: the camera goes with the lander's own 10 s piece after the
+#         undock (`1bcae28b`, to 3402967.1), and at its end the rewatch waits at 1x for the ship's
+#         ghost and moves to it (`NextShip rekeyed ... via=jump`). Flight `2026-12-24_1139` went
+#         this way and the rewatch ended there (todo REWATCH-ENDS-AT-A-WARPED-UNDOCK).
+#   3. The jump to the ship's parachutes pressed right after it keeps or puts the watch on the
+#      ship, arrives, and the rewatch does not end by itself at any point (`State Watching ->
+#      Ending`, `NextShip none`).
 #
-# NOT PROVEN HERE: which of the short recordings is crossed unbuilt depends on the machine's
-# frame rate, so the lane names none.
+# The warp verb asks for no rate while a rewatch count holds 1x (`warptout yields`), so a visit
+# that ends or counts under it never runs its step to the budget.
 #
 # Fast-lane checklist: one host, two jumps and one warp, retry none, tier operator.
 # =====================================================================================
 tier = "operator"
-description = "Mission Rewatch over the owner's Mun 9 landing (operator-local fixture mun9-c1, c1-career): a manual warp at the cap takes the watched lander through its landing, dock and undock, crossing recordings shorter than a ghost build; the ended unbuilt ghost is dropped, a Profile jump to the ship's parachutes moves the camera to the ship and arrives, and the rewatch does not end by itself; op=stop restores the folder and careerCompare is clean."
+description = "Mission Rewatch over the owner's Mun 9 landing (operator-local fixture mun9-c1, c1-career): a manual warp at the cap takes the watched lander through its landing, dock and undock, crossing recordings shorter than a ghost build; after the undock the camera is on the ship that flies on (over a lost watch, or by the next-ship move at the end of the lander's own 10 s piece), a Profile jump to the ship's parachutes moves the camera to the ship and arrives, and the rewatch does not end by itself; op=stop restores the folder and careerCompare is clean."
 instanceProfile = "c1-career"
 tags = ["MRW-16", "rewatch", "far-watch", "watch-mode", "mun", "career", "save-compare",
         "warp-rails", "operator-local-fixture", "mission-profile", "flown"]
@@ -89,10 +94,12 @@ minCompared = { kerbals = 1, vessels = 1 }
 required = [
   "\\[Rewatch\\] Adopted drone=[0-9]+ member=[0-9a-z_]+",
   "\\[Rewatch\\] Jump arrived row=event:beeaaeebf04449a0935f2cf2ed1aa4eb:Burn:3399373\\.12 [^\\n]*errS=-?0\\.[0-9]+ ",
-  # 2. The ended recording whose ghost was never built is dropped while the warp hides it.
-  "\\[Engine\\] warp hide: dropped ghost #[0-9]+ \"[^\"\\n]*\": its recording ended before its mesh was built, endUT=34029[0-9][0-9]\\.[0-9] ",
-  # A piece that stores no orbit is held on the orbit of its last frames, not over the ground.
-  "\\[FarWatch\\] past-end hold of an unfinished recording: onClearOrbit=True [^\\n]*evidence=end-frames ",
+  # 2. The camera reaches the ship that flies on after the undock.
+  "\\[Rewatch\\] (?:NextShip rekeyed from=[0-9a-f]+ to=bce61cff[0-9a-f]+ via=jump|Lost watch found again from=[0-9a-f]+ to=bce61cff[0-9a-f]+) ",
+  # 2a, or 2b's move. The ended recording whose ghost was never built is dropped while the warp hides it.
+  "\\[Engine\\] warp hide: dropped ghost #[0-9]+ \"[^\"\\n]*\": its recording ended before its mesh was built, endUT=34029[0-9][0-9]\\.[0-9] |\\[Rewatch\\] NextShip rekeyed from=[0-9a-f]+ to=bce61cff[0-9a-f]+ via=jump ",
+  # 2a, or 2b's move. A piece that stores no orbit is held on the orbit of its last frames, not over the ground.
+  "\\[FarWatch\\] past-end hold of an unfinished recording: onClearOrbit=True [^\\n]*evidence=end-frames |\\[Rewatch\\] NextShip rekeyed from=[0-9a-f]+ to=bce61cff[0-9a-f]+ via=jump ",
   # 3. The jump takes the camera to the ship after the undock, under its own follow or the watch's.
   "\\[Rewatch\\] Jump arrived row=event:3cabd17eb6f04a53bf878bb902e88e16:ParachutesDeployed:3430372\\.27 [^\\n]*errS=-?0\\.[0-9]+ [^\\n]*watched=4bb943a61e7a4524b0a45301c28a6e17 ",
   "\\[Rewatch\\] Jump follow done row=event:3cabd17eb6f04a53bf878bb902e88e16:ParachutesDeployed:3430372\\.27 line=3cabd17eb6f04a53bf878bb902e88e16 ",
@@ -112,6 +119,10 @@ forbidden = [
   "\\[CameraDrone\\] loaded-game drone check drones=[1-9]",
   "\\[Rewatch\\] Jump follow gave up",
   "\\[Rewatch\\] Lost watch not found again",
+  # The rewatch ending while the ship flies on.
+  "\\[Rewatch\\] State Watching -> Ending ",
+  "\\[Rewatch\\] NextShip none ",
+  "\\[Rewatch\\] NextShip jump did not take",
 ]
 
 [runtime]

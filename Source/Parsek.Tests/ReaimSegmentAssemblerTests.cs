@@ -12,8 +12,11 @@ namespace Parsek.Tests
     public class ReaimSegmentAssemblerTests
     {
         private static OrbitSegment Seg(string body, double start, double end, double epoch,
-            double sma = 1.0e7, double mEp = 0.5, bool predicted = false)
+            double sma = 1.0e7, double mEp = double.NaN, bool predicted = false)
         {
+            // A ship flies on: told at a later epoch, its mean anomaly is another one.
+            if (double.IsNaN(mEp))
+                mEp = 0.5 + 1e-4 * epoch;
             return new OrbitSegment
             {
                 bodyName = body, startUT = start, endUT = end, epoch = epoch,

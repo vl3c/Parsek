@@ -26,10 +26,10 @@ namespace Parsek.Tests
         private readonly List<string> logLines = new List<string>();
 
         private const string Lsd2Tree = "8c677bba0ec04e558c6ebec4ad8c3c9f";
-        private const string Lsd1Tree = "55111233ca554938af70def7a82db7a5";
-        private const uint StationPid = 3620499050u;
+        internal const string Lsd1Tree = "55111233ca554938af70def7a82db7a5";
+        internal const uint StationPid = 3620499050u;
         private const string StationGuid = "97813bb6fd9b462288d98258fcff0bbd";
-        private const uint PiecePid = 3221171894u;
+        internal const uint PiecePid = 3221171894u;
         private const string PieceGuid = "85ee72ccb9e04e6cb39113fd6f1b5bac";
 
         public LoopedDockFlightFixTests(ITestOutputHelper output)

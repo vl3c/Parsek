@@ -15,7 +15,7 @@ namespace Parsek
         /// </summary>
         private bool TryRenderPreStartHold(int i, IPlaybackTrajectory traj, TrajectoryPlaybackFlags f,
             FrameContext ctx, double activationStartUT,
-            bool hasPointData, bool hasInterpolatedPoints, bool hasSurfaceData, bool hasOrbitData,
+            bool hasPointData,
             ref GhostPlaybackState state, ref bool ghostActive)
         {
             // Only before the activation start; at or past it the caller renders as usual.
@@ -50,7 +50,7 @@ namespace Parsek
             FrameContext held0 = ctx;
             held0.currentUT = activationStartUT;
             RenderInRangeGhost(i, traj, f, held0, suppressVisualFx: true,
-                hasPointData, hasInterpolatedPoints, hasSurfaceData, hasOrbitData,
+                hasPointData,
                 allowEarlyDestroyedDebrisCompletion: false,
                 ref state, ref ghostActive);
             return true;

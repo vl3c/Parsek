@@ -47,6 +47,10 @@ namespace Parsek
         /// <see cref="TurnsWithGround"/>.
         /// </summary>
         internal bool DrawnInSpace { get; set; }
+        /// <summary>The recorded instant from which the drawn member's conics turn with the ground (its
+        /// way down after changed laps, <see cref="LandingAfterLaps"/>); null for none. Set once,
+        /// like <see cref="TurnsWithGround"/>.</summary>
+        internal double? ConicsTurnFromUT { get; set; }
 
         /// <summary>
         /// True when a body-fixed stretch on <paramref name="bodyName"/> is turned back in a
@@ -189,6 +193,12 @@ namespace Parsek
         public bool TurnsWithGround => PathTurn != null;
         /// <summary>How the replay's path turns at each body (<see cref="LoopTurnBackBodies.PathTurn"/>).</summary>
         public LoopPathTurn PathTurn;
+        /// <summary>True on a launch of a tour (<see cref="LoopTurnBackBodies.DrawnInSpace"/>): its conics are drawn in
+        /// space, turned with their part of the flight (<see cref="InSpace"/>), and never with the ground.</summary>
+        public bool ConicsTurned { get => conicsTurned || (Bodies != null && Bodies.DrawnInSpace); set => conicsTurned = value; }
+        private bool conicsTurned;
+        /// <summary><see cref="LoopTurnBackBodies.ConicsTurnFromUT"/> of the placement.</summary>
+        public double? ConicsTurnFromUT;
         /// <summary>The bodies whose conics the placement's trajectory hands out already turned (a
         /// turned later piece of a re-aimed arrival), or that stay where they stand in space (the moon a
         /// ground launch waits round); none for every other placement.</summary>
@@ -218,6 +228,11 @@ namespace Parsek
             return turned;
         }
 
+        /// <summary>A recorded orbit as the launch flies it at the drawn time: turned with its part of a tour, as
+        /// recorded on every other placement. Pure.</summary>
+        internal OrbitSegment InSpace(OrbitSegment recorded)
+            => ConicsTurned && LaunchTurn != null ? LaunchTurn.Whole.Turn(recorded) : recorded;
+
         /// <summary>The UT an orbit is read at for a placement drawn at <paramref name="drawnUT"/>. Pure.</summary>
         internal double OrbitUT(double drawnUT) => drawnUT + CoastLeadSeconds;
 
@@ -226,7 +241,14 @@ namespace Parsek
             ReplayOffsetSeconds = replayOffsetSeconds;
             Bodies = bodies;
             PathTurn = bodies?.PathTurn;
+            ConicsTurnFromUT = bodies?.ConicsTurnFromUT;
         }
+
+        /// <summary>How the orbit <paramref name="segment"/> turns with the planet: as the path of a loop
+        /// that turns whole does, with the ground on a way down after changed laps, null for every other
+        /// orbit. Pure.</summary>
+        internal LoopPathTurn ConicTurn(in OrbitSegment segment)
+            => PathTurn ?? (segment.startUT >= ConicsTurnFromUT ? LoopPathTurn.WithGround : null);
 
         // Composed once per pid: the positioner asks every frame.
         private static readonly Dictionary<uint, string> liveAnchorKeys = new Dictionary<uint, string>();
