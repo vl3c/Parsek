@@ -25,7 +25,7 @@ them under the umbrella root):
     python tools/mutation_check.py --ledger-only         # ledger-oracle edits only (phase 2)
     python tools/mutation_check.py --mission-only        # mission-chain edits only (phase 2)
     python tools/mutation_check.py --forbidden-only      # forbidden-token injection only (phase 2)
-    python tools/mutation_check.py --race-only           # the race-leak mutator only (multiplayer T-38)
+    python tools/mutation_check.py --race-only           # the race-leak and race-board mutators only (T-38, T-51)
 
 ``--save-only`` runs only the save-structure checks (``lib/mutsave.py``): for every
 spec with an ARMED save-parse block, the newest archived produced save whose armed
@@ -61,7 +61,9 @@ It appends a rival id to a sidecar of each save and asks the real evaluator and
 ``hlib.classify_verdict`` for PARSEK-FAIL(race-isolation); a save without its
 persistent.sfs must read INVALID(race-parse), and private data planted in the race folder
 PARSEK-FAIL(race-folder-leak). Collect-logs folders carry no race snapshot,
-so they never serve.
+so they never serve. A spec with a board oracle (``[expectations.race.board]``) also gets the
+``race-board`` edits (``mutsave.mutate_race_board``): each first on each board given to the
+other player, to nobody, or left out must read PARSEK-FAIL(race-board), armed or not.
 
 Writes ``results/mutation-check/<stamp>.md`` (gitignored) unless ``--out``.
 """
@@ -83,8 +85,10 @@ for _p in (LIB_DIR, HARNESS_ROOT):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
+import hlib  # noqa: E402
 import mutledger  # noqa: E402
 import mutlib  # noqa: E402
+import raceboard  # noqa: E402
 import raceparse  # noqa: E402
 import run  # noqa: E402  (the live verifier's save-folder readers)
 import saveparse  # noqa: E402
@@ -499,6 +503,21 @@ def read_race_inputs(ref: mutlib.ArchiveRef, spec: Dict):
     return folder, saves
 
 
+def read_race_board(ref: mutlib.ArchiveRef, spec: Dict):
+    """``(log text, handed-over awards)`` of an archived run for the board oracle, None for a
+    spec without one."""
+    race_block = (spec.get("expectations") or {}).get(raceparse.RACE_BLOCK)
+    if raceboard.board_block(race_block) is None:
+        return None
+    row = ((_read_json(ref.record_path) or {}).get("verifiers") or {}).get(raceboard.ROW_NAME)
+    handed = (row or {}).get("handed")
+    # A run from before the oracle has no row; one that started the race was handed nothing.
+    if row is None and hlib.spec_race_fixture(spec).get("sharedFolder") != hlib.RACE_SHARED_HANDOVER:
+        handed = ()
+    with open(ref.log_path, "r", encoding="utf-8", errors="replace") as fh:
+        return fh.read(), handed
+
+
 def run_race_only(specs: Dict[str, Dict], wanted: List[str], refs: List[mutlib.ArchiveRef],
                   max_tries: int):
     lanes: List[mutlib.LaneReport] = []
@@ -512,7 +531,8 @@ def run_race_only(specs: Dict[str, Dict], wanted: List[str], refs: List[mutlib.A
 
         def check(label, ref, spec=spec):
             inputs = read_race_inputs(ref, spec)
-            return None if inputs is None else mutlib.check_race_lane(spec, label, *inputs)
+            return None if inputs is None else mutlib.check_race_lane(
+                spec, label, *inputs, board=read_race_board(ref, spec))
 
         lane = _first_green(sid, [("%s:%s" % (r.source, r.run_id), r) for r in cands], check)
         if lane is None:
@@ -584,7 +604,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--forbidden-only", action="store_true",
                     help="only the forbidden-token injection over archived KSP.logs")
     ap.add_argument("--race-only", action="store_true",
-                    help="only the race-leak edits over archived race runs (raceParse)")
+                    help="only the race-leak and race-board edits over archived race runs")
     args = ap.parse_args(argv)
 
     specs = load_specs()

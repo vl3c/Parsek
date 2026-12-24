@@ -1344,6 +1344,71 @@ RACE_PLANT_DIR = "Parsek/Recordings/"
 RACE_PLANT_FILE = RACE_PLANT_DIR + FRESH_PREFIX + ".prec.txt"
 
 
+RACE_BOARD_MUTATOR = "race-board"
+
+
+def mutate_race_board(expectations: Dict, log_text: str, handed) -> SaveCheck:
+    """The ``race-board`` mutator over an archived race run whose ``raceBoardOracle`` row
+    reads PASS (``raceboard.board_oracle``): in each board the row judges, one edit at a time,
+    every held first is given to the next player and to nobody, and left out. The row, armed
+    whether the spec arms it or not, plus ``hlib.classify_verdict`` must read
+    PARSEK-FAIL(race-board); with the log cut before the first mark, INVALID(race-parse)."""
+    import hlib
+    import mutlib
+    import raceboard
+    import raceparse
+    check = SaveCheck()
+    block = dict((expectations or {}).get(raceparse.RACE_BLOCK) or {})
+    block[raceboard.BOARD_BLOCK] = dict(raceboard.board_block(block) or {}, gating=True)
+
+    def judge(text: str):
+        res = raceboard.board_oracle(block, text, handed)
+        flags = dict(raceboard.verdict_flags(res))
+        flags[raceparse.FLAG_UNEVALUABLE] = res.unevaluable
+        return res, hlib.classify_verdict({}, flags, {}, 1, "once")
+
+    base, _ = judge(log_text)
+    if base.status != raceboard.STATUS_PASS:
+        check.notes.append("the archived run's raceBoardOracle row reads %s (%s); no race-board "
+                           "edits run" % (base.status, "; ".join(base.errors + base.mismatches)[:200]
+                                          or "nobody had reached anything"))
+        return check
+
+    def record(label: str, kind: str, detail: str, text: str, verdict: str, subkind: str) -> None:
+        res, got = judge(text)
+        killed = (got.verdict, got.subkind) == (verdict, subkind)
+        note = "" if killed else "%s read %s %s (row %s)" % (detail, got.verdict,
+                                                             got.subkind or "-", res.status)
+        check.mutations.append(mutlib.Mutation(
+            raceboard.ROW_NAME, label, kind, detail,
+            mutlib.KILLED if killed else mutlib.SURVIVED, "" if killed else mutlib.TRIAGE, note))
+        check.gates.append(GateVerdict(label, "race.board", kind, base.status,
+                                       PROVEN if killed else VACUOUS, note))
+
+    lines = log_text.splitlines(keepends=True)
+    readings = raceboard.read_log(log_text, base.handed, base.readings)[1]
+    for label, reading in readings.items():
+        for row_id, index in reading.row_lines.items():
+            holder = reading.rows[row_id][0][0]
+            others = [p for p in reading.players if p != holder]
+            edits = [("rival", "gave %s to %s" % (row_id, others[0]), others[0])] if others else []
+            edits += [("nobody", "gave %s to nobody" % row_id, raceboard.NOBODY),
+                      ("dropped", "left %s out" % row_id, None)]
+            for name, what, to in edits:
+                edited = list(lines)
+                edited[index] = "" if to is None else lines[index].replace(
+                    " holders=%s " % holder, " holders=%s " % to)
+                if to is None:
+                    edited[reading.line] = lines[reading.line].replace(
+                        "kind=board count=%d " % reading.count,
+                        "kind=board count=%d " % (reading.count - 1))
+                record("%s:%s:%s:%s" % (RACE_BOARD_MUTATOR, label, row_id, name),
+                       RACE_BOARD_MUTATOR, what, "".join(edited), "PARSEK-FAIL", "race-board")
+    record("%s:no-marks" % RACE_BOARD_MUTATOR, KIND_FAULT, "took every mark out of the log",
+           log_text.replace("MISSIONMARK label=", "MISSIONMARK "), "INVALID", "race-parse")
+    return check
+
+
 def _race_verdict(expectations: Dict, folder_files, saves) -> Tuple["object", "object"]:
     """(raceparse result, hlib verdict) the way run.py judges the row."""
     import hlib  # local: hlib is heavy and only this check needs classify_verdict

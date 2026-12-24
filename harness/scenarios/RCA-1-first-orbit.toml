@@ -122,6 +122,10 @@ missingFiles = 0
 changedFiles = 0
 mirrorDiffs = 0
 
+[expectations.race.board]
+gating = false
+readings = ["rca1-synced", "rca1-shared"]
+
 [expectations.logContracts]
 required = [
   "\\[Race\\] Gate: race save raceId=\\S+ playerId=p_11111111111111111111111111111111 slot=0 ",
