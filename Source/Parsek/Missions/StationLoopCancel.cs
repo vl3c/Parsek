@@ -163,14 +163,17 @@ namespace Parsek
 
         /// <summary>
         /// True when the recorded meeting happened on the ground: the carrier's track section at
-        /// the meeting instant is landed or splashed (a rover docking with a base). Such a target
-        /// is not an orbiting station: it reads NotAnOrbit live by construction, so the cancel
-        /// never applies to it and the unit is built as before step 6. Pure.
+        /// the meeting instant is landed or splashed (a rover docking with a base), or the stack it
+        /// docked into stands there (a ship that came straight down onto the port was never landed
+        /// itself). Such a target is not an orbiting station: it reads NotAnOrbit live by construction,
+        /// so the cancel never applies to it and the unit is built as before step 6. Pure.
         /// </summary>
         internal static bool IsGroundMeeting(in StationMeetingCandidate candidate)
         {
             if (candidate.Origin == StationMeetingOrigin.RelativeSection)
                 return IsSurfaceEnvironment(candidate.Section.environment);
+            if (candidate.DockedStack != null && MissionPeriodicity.StandsAt(candidate.DockedStack, candidate.DockedStack.StartUT))
+                return true;
             List<TrackSection> sections = candidate.Carrier != null ? candidate.Carrier.TrackSections : null;
             if (sections == null)
                 return false;
@@ -183,12 +186,6 @@ namespace Parsek
             }
             return best >= 0 && IsSurfaceEnvironment(sections[best].environment);
         }
-
-        /// <summary>True for a dock with a vessel standing on the ground: the ship was landed there, or the
-        /// docked stack was, after a landing straight onto the port. Pure.</summary>
-        internal static bool IsDockAtBase(StationMeetingCandidate dock)
-            => IsGroundMeeting(dock)
-                || (dock.DockedStack != null && MissionPeriodicity.StandsAt(dock.DockedStack, dock.DockedStack.StartUT));
 
         private static bool IsSurfaceEnvironment(SegmentEnvironment env)
         {

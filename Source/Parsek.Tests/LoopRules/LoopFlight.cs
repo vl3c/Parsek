@@ -169,6 +169,13 @@ namespace Parsek.Tests.LoopRules
             MissionLoopUnitBuilder.ForgetToursForTesting();
         }
 
+        /// <summary>The same loop or route after a change to its recordings.</summary>
+        internal LoopFlight Rebuild()
+        {
+            ForgetBuilds();
+            return Build();
+        }
+
         private LoopFlight Build()
         {
             Units = MissionLoopUnitBuilder.Build(new List<Mission> { Mission }, Trees, Committed, 30.0, World.Bodies);

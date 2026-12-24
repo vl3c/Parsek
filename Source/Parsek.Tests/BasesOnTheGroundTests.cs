@@ -78,24 +78,38 @@ namespace Parsek.Tests
         }
 
         // catches: the first load of an older save cutting the run of an untimed loop short, or the loop staying untimed.
-        // Its ship used to start for a base on the Mun at any hour; that run is flown to its end, and the next one starts
-        // when the pad and the Mun are where they were.
-        [Fact]
-        public void ALoopThatRanUntimed_FinishesItsRun_ThenLaunchesAtItsTime()
+        // Its ship used to start at any hour; that run is flown to its end, and the next one starts at its time. The third
+        // flight is an older one, without the second beside the base: only the choice of the station to lock changes there.
+        [Theory]
+        [InlineData("kerbin-ground-mun-base", true)]
+        [InlineData("kerbin-ground-base", true)]
+        [InlineData("kerbin-ground-mun-station-base", false)]
+        public void ALoopThatRanUntimed_FinishesItsRun_ThenLaunchesAtItsTime(string name, bool besideTheBase)
         {
             LoopFlight.ResetProduct();
             LoopWorld world = LoopWorld.Stock();
             try
             {
-                LoopFlight f = ForgedFlights.Play(world, "kerbin-ground-mun-base", false);
+                LoopFlight f = ForgedFlights.Play(world, name, false);
+                if (!besideTheBase)
+                {
+                    foreach (Recording r in f.Committed)
+                        r.TrackSections.RemoveAll(s => s.referenceFrame == ReferenceFrame.Relative && s.endUT - s.startUT < 1.5);
+                    f.Rebuild();
+                }
                 Assert.True(f.Unit.LeavesOutBases);
                 Assert.Null(f.Unit.EarlierRun);
                 double run = f.Unit.SpanEndUT - f.Unit.SpanStartUT;
-                Mission Ran(double timedFromUT) => new Mission("ran", f.Tree.Id, "ran")
+                Mission Ran(double timedFromUT)
                 {
-                    LoopPlayback = true, LoopTimeUnit = LoopTimeUnit.Sec, LoopIntervalSeconds = 1.3 * run, // one ship at a time
-                    LoopAnchorUT = f.NowUT, LoopTrueWindowsFromUT = timedFromUT,
-                };
+                    var m = new Mission("ran", f.Tree.Id, "ran")
+                    {
+                        LoopPlayback = true, LoopTimeUnit = LoopTimeUnit.Sec, LoopIntervalSeconds = 1.3 * run, // one ship at a time
+                        LoopAnchorUT = f.NowUT, LoopTrueWindowsFromUT = timedFromUT,
+                    };
+                    m.ExcludedIntervalKeys.UnionWith(f.Mission.ExcludedIntervalKeys);
+                    return m;
+                }
                 Assert.True(MissionLoopUnitBuilder.TryBuildEarlierLoopUnitForTesting(Ran(double.NaN), f.Trees, f.Committed, 30.0,
                     world.Bodies, TransitedBodyRotationMode.Loose, false, out GhostPlaybackLogic.LoopUnit old));
                 Assert.False(old.LeavesOutBases);
@@ -104,16 +118,58 @@ namespace Parsek.Tests
 
                 Assert.True(MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(Ran(loadUT), f.Trees, f.Committed, 30.0,
                     world.Bodies, TransitedBodyRotationMode.Loose, false, out GhostPlaybackLogic.LoopUnit unit));
+                output.WriteLine(LaunchTable.Kind(old) + " " + old.CadenceSeconds + " to " + LaunchTable.Kind(unit) + " " + unit.CadenceSeconds);
                 Assert.NotNull(unit.EarlierRun);
                 Assert.Equal(endUT, unit.EarlierRun.UntilUT, 2);
-                double next = GhostPlaybackLogic.NextLoopLaunchUT(unit, endUT);
-                Assert.True(next >= endUT);
-                // Timed as the same loop switched on today is, on the pad and the Mun together.
+                Assert.True(GhostPlaybackLogic.NextLoopLaunchUT(unit, endUT) >= endUT);
+                // Timed as the same loop switched on today is.
                 Assert.Equal(LaunchTable.Kind(f.Unit), LaunchTable.Kind(unit));
-                Assert.NotEqual(LaunchTable.Kind(old), LaunchTable.Kind(unit));
-                Assert.Equal(new[] { ConstraintKind.Rotation, ConstraintKind.Orbital }, MissionPeriodicity.ExtractConstraints(
-                    null, D.Windows(Enumerable.Range(0, f.Committed.Count).Select(i => (i, f.Committed[i].StartUT, f.Committed[i].EndUT)).ToArray()),
-                    f.Committed, world.Bodies).Constraints.Select(c => c.Kind).Distinct().OrderBy(k => k));
+                Assert.NotEqual(old.CadenceSeconds, unit.CadenceSeconds);
+            }
+            finally
+            {
+                world.Dispose();
+                LoopFlight.ResetProduct();
+            }
+        }
+
+        // The ship comes straight down onto the base's port: nothing of it is recorded standing, only the docked stack.
+        private static void StraightOntoThePort(LoopFlight f)
+        {
+            foreach (BranchPoint dock in f.Tree.BranchPoints.Where(b => b.Type == BranchPointType.Dock))
+                foreach (Recording ship in f.Committed.Where(r => dock.ParentRecordingIds.Contains(r.RecordingId)))
+                    for (int i = 0; i < ship.TrackSections.Count; i++)
+                    {
+                        TrackSection sec = ship.TrackSections[i];
+                        if (sec.endUT > dock.UT - 60.0 && EnvironmentDetector.IsSurfaceEnvironment(sec.environment))
+                            sec.environment = SegmentEnvironment.Approach;
+                        ship.TrackSections[i] = sec;
+                    }
+        }
+
+        // catches: a loop to a base stopped because the base is "no longer in a stable orbit", or its route refused the
+        // turned launch, when only the docked stack was recorded on the ground.
+        [Theory]
+        [InlineData("kerbin-ground-base", false)]
+        [InlineData("kerbin-ground-mun-base", false)]
+        [InlineData("kerbin-ground-mun-base", true)]
+        [InlineData("kerbin-ground-duna-base", false)]
+        [InlineData("kerbin-ground-duna-base", true)]
+        public void AShipThatComesDownOntoThePort_IsTimedAsOneThatLandsBesideIt(string name, bool route)
+        {
+            LoopFlight.ResetProduct();
+            LoopWorld world = LoopWorld.Stock();
+            try
+            {
+                LoopFlight f = ForgedFlights.Play(world, name, route);
+                Assert.Null(f.Refusal);
+                string beside = LaunchTable.Kind(f.Unit);
+                List<double> launches = LaunchTable.First(f.Unit, 3).Select(l => l.UT).ToList();
+                StraightOntoThePort(f);
+                f.Rebuild();
+                Assert.True(f.Refusal == null, f.Refusal);
+                Assert.Equal(beside, LaunchTable.Kind(f.Unit));
+                Assert.Equal(launches, LaunchTable.First(f.Unit, 3).Select(l => l.UT));
             }
             finally
             {
@@ -332,6 +388,7 @@ namespace Parsek.Tests
         public void AShipThatNeverStands_IsAtABase_WhenTheDockedStackStands(bool docks, SegmentEnvironment stack, bool isBase)
         {
             List<Recording> rows = ShipAndAnchor();
+            rows[0].TrackSections.Clear(); // the ship never stands
             Recording docked = D.Leg("docked", BasePid, docks ? 1000.0 : 0.0, docks ? 2000.0 : Start, BaseGuid);
             docked.TrackSections.Add(new TrackSection { environment = stack, startUT = docked.StartUT, endUT = docked.EndUT });
             rows[0].ChildBranchPointId = docks ? "bp" : null;
@@ -342,7 +399,68 @@ namespace Parsek.Tests
             Assert.Equal(isBase, IsLeftOut(rows, Beside(SegmentEnvironment.Atmospheric, 0.2, 0.0, 0.0, "met")));
         }
 
+        // catches: a vessel passed low and moving dropped because the same recording began, or ended, at somebody else's base.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void AVesselPassedOnTheWayFromOrToAnotherBase_Stays(bool docks)
+        {
+            List<Recording> rows = ShipAndAnchor(r => r.StartSituation = "Orbiting");
+            Recording other = D.Leg("other", OtherPid, docks ? 1000.0 : 0.0, docks ? 2000.0 : Start);
+            other.TrackSections.Add(new TrackSection
+                { environment = SegmentEnvironment.SurfaceStationary, startUT = other.StartUT, endUT = other.EndUT });
+            rows[0].ChildBranchPointId = other.ParentBranchPointId = docks ? "bp" : null;
+            rows[0].ParentBranchPointId = other.ChildBranchPointId = docks ? null : "bp";
+            rows.Add(other);
+            Assert.False(IsLeftOut(rows, Beside(SegmentEnvironment.Approach, 10.0, 0.5, 0.5, "met")));
+        }
+
         // ================================================================== the choice of the station to lock
+
+        // catches: a base taken for the one station of the flight because the ship docked there first, and a run of an older
+        // build read by today's choice.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void OfABaseAndAStationThatItDocksWith_TheStationIsLocked(bool baseFirst)
+        {
+            const string StationGuid = "cccccccccccccccccccccccccccccccc";
+            Recording Row(string id, uint pid, double from, string guid, SegmentEnvironment env)
+            {
+                Recording r = D.Leg(id, pid, from, from + 100.0, guid);
+                r.TrackSections.Add(new TrackSection { environment = env, startUT = from, endUT = from + 100.0, frames = new List<TrajectoryPoint>
+                    { At(from, 0.0, 10.0, 70.0), At(from + 100.0, 0.0, 10.0, 70.0) } });
+                return r;
+            }
+            SegmentEnvironment first = baseFirst ? SegmentEnvironment.SurfaceStationary : SegmentEnvironment.ExoBallistic,
+                second = baseFirst ? SegmentEnvironment.ExoBallistic : SegmentEnvironment.SurfaceStationary;
+            uint firstPid = baseFirst ? BasePid : OtherPid, secondPid = baseFirst ? OtherPid : BasePid;
+            string firstGuid = baseFirst ? BaseGuid : StationGuid, secondGuid = baseFirst ? StationGuid : BaseGuid;
+            var rows = new List<Recording>
+            {
+                Row("out", ShipPid, 100.0, ShipGuid, first), Row("docked1", firstPid, 200.0, firstGuid, first),
+                Row("on", ShipPid, 300.0, ShipGuid, second), Row("docked2", secondPid, 400.0, secondGuid, second),
+            };
+            var tree = new RecordingTree { Id = "t", RootRecordingId = "out" };
+            foreach (Recording r in rows)
+                tree.Recordings[r.RecordingId] = r;
+            tree.BranchPoints.Add(D.Dock("bp1", "out", "docked1", 200.0, firstPid, firstGuid));
+            tree.BranchPoints.Add(D.Dock("bp2", "on", "docked2", 400.0, secondPid, secondGuid));
+            var windows = D.Windows((0, 100.0, 200.0), (1, 200.0, 300.0), (2, 300.0, 400.0), (3, 400.0, 500.0));
+
+            StationLockResult Lock(bool leavesOutBases)
+            {
+                ConstraintExtraction x = MissionPeriodicity.ExtractConstraints(null, windows, rows, Bodies, leavesOutBases: leavesOutBases);
+                return StationPhaseLock.Apply(ref x, tree, windows, rows, Bodies, Bodies as IStationGeometrySource, leavesOutBases: leavesOutBases);
+            }
+            StationLockResult now = Lock(true);
+            Assert.Equal(1, now.BasesLeftOut);
+            Assert.Equal(OtherPid, now.Candidate.StationPid);
+            Assert.NotEqual(StationLockState.MultipleStations, now.State);
+            StationLockResult before = Lock(false);
+            Assert.Equal(0, before.BasesLeftOut);
+            Assert.Equal(StationLockState.MultipleStations, before.State);
+        }
 
         [Theory]
         [InlineData(SegmentEnvironment.SurfaceStationary, SegmentEnvironment.SurfaceStationary, true)]
@@ -355,9 +473,9 @@ namespace Parsek.Tests
             a.TrackSections.Add(new TrackSection { environment = ship, startUT = Start, endUT = Met });
             b.TrackSections.Add(new TrackSection { environment = stack, startUT = Met, endUT = 300.0 });
             var dock = new StationMeetingCandidate { Origin = StationMeetingOrigin.DockBranchPoint, Carrier = a, DockedStack = b, UT = Met };
-            Assert.Equal(isBase, StationLoopCancel.IsDockAtBase(dock));
+            Assert.Equal(isBase, StationLoopCancel.IsGroundMeeting(dock));
             dock.DockedStack = null;
-            Assert.Equal(isBase && ship == SegmentEnvironment.SurfaceStationary, StationLoopCancel.IsDockAtBase(dock));
+            Assert.Equal(isBase && ship == SegmentEnvironment.SurfaceStationary, StationLoopCancel.IsGroundMeeting(dock));
         }
     }
 }

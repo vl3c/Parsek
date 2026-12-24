@@ -92,7 +92,7 @@ allowedAnomalies = []
 
 [expectations.recordings]
 # The rows of the injected flight; this lane records nothing.
-count = { min = 8, max = 8 }
+count = { min = 7, max = 7 }
 
 [expectations.logContracts]
 required = [

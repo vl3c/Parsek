@@ -28,8 +28,8 @@ namespace Parsek.Tests.LoopRules
         private const double HopSeconds = 1.0;
         // How far off the ship is when a base that it undocked from is no longer recorded.
         private const double AwayFromBaseMeters = DistanceThresholds.RelativeFrame.ExitMeters;
-        // LANDED and ORBITING of Vessel.Situations.
-        private const int Landed = 1, InOrbit = 32;
+        // LANDED, FLYING, SUB_ORBITAL, ORBITING and ESCAPING of Vessel.Situations.
+        private const int Landed = 1, Flying = 8, SubOrbital = 16, InOrbit = 32, Escaping = 64;
 
         private readonly LoopWorld world;
         private readonly ForgeSky sky;
@@ -311,15 +311,29 @@ namespace Parsek.Tests.LoopRules
             }
         }
 
-        private SegmentEnvironment Environment(string body, double altitude, bool thrust, bool surface, double groundSpeed = 0.0)
-            => EnvironmentDetector.Classify(sky.Air(body) > 0.0, altitude, sky.Air(body), surface ? Landed : 8, surface ? groundSpeed : 100.0, thrust,
+        private SegmentEnvironment Environment(string body, double altitude, bool thrust, int situation, double groundSpeed = 100.0)
+            => EnvironmentDetector.Classify(sky.Air(body) > 0.0, altitude, sky.Air(body), situation, groundSpeed, thrust,
                 sky.Air(body) > 0.0 ? 0.0 : FlightRecorder.ComputeApproachAltitude(world[body]));
+
+        // What stock calls a ship in flight there (Vessel.updateSituation): a closed orbit clear of the air and the ground is
+        // ORBITING however low it is, and only then is a stretch low over an airless moon no approach.
+        private int InFlight(string body, Func<double, Vector3d> path, double ut, double from, double to)
+        {
+            double a = Math.Max(from, ut - 0.05), b = Math.Min(to, ut + 0.05), air = sky.Air(body);
+            Vector3d at = path(0.5 * (a + b));
+            if (at.magnitude - sky.Radius(body) < air)
+                return Flying;
+            ForgeConic orbit = ForgeConic.FromState(sky.Mu(body), at, (path(b) - path(a)) / (b - a), 0.5 * (a + b));
+            if (!(orbit.Ecc < 1.0) || !(orbit.Sma * (1.0 + orbit.Ecc) < world[body].sphereOfInfluence))
+                return Escaping;
+            return orbit.Sma * (1.0 - orbit.Ecc) - sky.Radius(body) < air ? SubOrbital : InOrbit;
+        }
 
         private void Coast(Recording r, Piece p, double from, double to)
         {
             r.TrackSections.Add(new TrackSection
             {
-                environment = Environment(p.Body, p.Conic.Pos(from).magnitude - sky.Radius(p.Body), false, false),
+                environment = Environment(p.Body, p.Conic.Pos(from).magnitude - sky.Radius(p.Body), false, InFlight(p.Body, p.Conic.Pos, from, from, to)),
                 referenceFrame = ReferenceFrame.OrbitalCheckpoint, source = TrackSectionSource.Checkpoint, startUT = from, endUT = to,
                 checkpoints = new List<OrbitSegment> { p.Conic.ToSegment(p.Body, from, to) }, frames = new List<TrajectoryPoint>(),
                 minAltitude = float.NaN, maxAltitude = float.NaN,
@@ -348,7 +362,8 @@ namespace Parsek.Tests.LoopRules
             {
                 double ut = i == count - 1 ? to : from + (to - from) * i / (count - 1);
                 TrajectoryPoint pt = Point(body, ut, path, of);
-                SegmentEnvironment env = Environment(body, pt.altitude, thrust, surface, speed);
+                SegmentEnvironment env = surface ? Environment(body, pt.altitude, thrust, Landed, speed)
+                    : Environment(body, pt.altitude, thrust, InFlight(body, path, ut, from, to));
                 if (i > 0 && env != s.environment && i < count - 1)
                 {
                     s.frames.Add(pt);
@@ -385,7 +400,7 @@ namespace Parsek.Tests.LoopRules
         private void Beside(Recording r, string anchorRow, uint anchorPid, ForgedStation st, double from, double to, Func<double, Vector3d> path)
         {
             int count = Math.Max(3, Math.Min(150, (int)Math.Ceiling(to - from) + 1));
-            TrackSection s = Open(Environment(st.Body, st.OnGround ? st.Alt : Point(st.Body, from, path).altitude, st.OnGround, false), from);
+            TrackSection s = Open(Environment(st.Body, Point(st.Body, from, path).altitude, st.OnGround, InFlight(st.Body, path, from, from, to)), from);
             s.referenceFrame = ReferenceFrame.Relative;
             s.anchorVesselId = anchorPid;
             s.anchorRecordingId = anchorRow;

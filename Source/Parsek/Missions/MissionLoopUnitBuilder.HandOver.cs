@@ -123,8 +123,8 @@ namespace Parsek
                 && !(fromUT <= mission.LoopAnchorUT);
 
         /// <summary>True for a unit whose launches today's rules time differently from the earlier ones: a
-        /// flight between planets, or past several of them, one that turns to a planet's moon and one that meets a base.
-        /// Every other unit keeps the one clock it has always had. Pure.</summary>
+        /// flight between planets, or past several of them, one that turns to a planet's moon and one that meets a
+        /// base. Every other unit keeps the one clock it has always had. Pure.</summary>
         private static bool TimingRulesMatter(in GhostPlaybackLogic.LoopUnit unit)
             => unit.ReaimPlan.HasValue || unit.DrawsEachLaunch || TurnsToMoon(unit) || unit.LeavesOutBases;
 
