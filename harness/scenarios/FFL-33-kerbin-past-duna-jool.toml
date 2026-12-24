@@ -2,7 +2,7 @@ schema = 1
 id = "FFL-33-kerbin-past-duna-jool"
 # =====================================================================================
 # A LOOPED FLIGHT TO JOOL THAT PASSED DUNA AND WAS HARDLY TURNED THERE: DUNA IS LEFT OUT.
-# AUTHORED 2026-12-24, not flown yet.
+# LIVE-PROVEN 2026-12-24 (`2026-12-24_2223` PASS, 169 s).
 #
 # RULES (docs/dev/route-and-loop-rules.md, section 14 and "Rare alignments" line 5; docs/dev/plans/plan-slingshot-missions.md):
 # a pass that turned the path by less than 5 degrees is left out and the trip is aimed as if it had not happened.
@@ -36,7 +36,7 @@ id = "FFL-33-kerbin-past-duna-jool"
 tier = "operator"
 description = "A made-up flight (preset forged-kerbin-past-duna-jool) past Duna, which turned it by less than 5 degrees, into an orbit of Jool, looped for two launches running: the pass is left out, so it leaves at the first window to Jool after each run, and no edge has a step."
 instanceProfile = "stock-minimal"
-tags = ["FFL-33", "forged-flight", "player-loop", "loop-playback", "tour", "seam-census", "kerbin", "jool", "map-render", "pending-flight"]
+tags = ["FFL-33", "forged-flight", "player-loop", "loop-playback", "tour", "seam-census", "kerbin", "jool", "map-render", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/pad-runway-pair"
