@@ -61,7 +61,7 @@ namespace Parsek
             for (int i = 0; i < met.Count; i++)
             {
                 MetVessel vessel = met[i];
-                bool stood = vessel.OnGround || (vessel.InSpace.Count == 0 && DockedOnGround(vessel, committed));
+                bool stood = vessel.OnGround || DockedOnGround(vessel, committed);
                 if (!stood || vessel.InSpace.Exists(s => !StoodStill(s, vessel.OwnerIsStation, bodyInfo)))
                     continue;
                 for (int k = 0; k < vessel.Keys.Count; k++)
@@ -116,19 +116,29 @@ namespace Parsek
         private static bool DockedOnGround(MetVessel vessel, IReadOnlyList<Recording> committed)
         {
             for (int o = 0; o < vessel.Owners.Count; o++)
-            {
-                string dockId = vessel.Owners[o].ChildBranchPointId, undockId = vessel.Owners[o].ParentBranchPointId;
-                for (int i = 0; i < committed.Count; i++)
-                {
-                    Recording r = committed[i];
-                    if (r == null || r.IsDebris)
-                        continue;
-                    if ((!string.IsNullOrEmpty(dockId) && r.ParentBranchPointId == dockId && StandsAt(r, r.StartUT))
-                        || (!string.IsNullOrEmpty(undockId) && r.ChildBranchPointId == undockId && StandsAt(r, r.EndUT)))
-                        return true;
-                }
-            }
+                if (StoodDockedAt(vessel, vessel.Owners[o].ChildBranchPointId, committed)
+                    || StoodDockedAt(vessel, vessel.Owners[o].ParentBranchPointId, committed))
+                    return true;
             return false;
+        }
+
+        // The dock or undock at one branch point: the stack before or after it stood, and the vessel was part of
+        // it. A ship can leave a base and then meet another vessel in the same recording.
+        private static bool StoodDockedAt(MetVessel vessel, string branchPointId, IReadOnlyList<Recording> committed)
+        {
+            if (string.IsNullOrEmpty(branchPointId))
+                return false;
+            bool stood = false, partOfIt = false;
+            for (int i = 0; i < committed.Count; i++)
+            {
+                Recording r = committed[i];
+                bool after = r?.ParentBranchPointId == branchPointId, before = r?.ChildBranchPointId == branchPointId;
+                if (r == null || r.IsDebris || !(after || before))
+                    continue;
+                stood |= StandsAt(r, after ? r.StartUT : r.EndUT);
+                partOfIt |= IsSameAnchorIdentity(vessel.Pid, vessel.Guid, r.VesselPersistentId, r.RecordedVesselGuid);
+            }
+            return stood && partOfIt;
         }
 
         /// <summary>True when <paramref name="rec"/> is on the ground at <paramref name="ut"/>: its section

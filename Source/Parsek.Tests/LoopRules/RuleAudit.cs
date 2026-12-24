@@ -148,6 +148,17 @@ namespace Parsek.Tests.LoopRules
         private const int GridPerLaunch = 240;
         private const double WaitFloorSeconds = 1.0;
 
+        /// <summary>The dock that the undock at <paramref name="undock"/> ends, or -1. Two ships that undock on the ground hop,
+        /// so a liftoff can stand between the two at the undock itself.</summary>
+        internal static int DockBefore(IReadOnlyList<LoopEvent> events, int undock)
+        {
+            int k = undock - 1;
+            while (k >= 0 && (events[k].Kind == LoopEventKind.Liftoff || events[k].Kind == LoopEventKind.Landing)
+                   && events[undock].UT - events[k].UT < WaitFloorSeconds)
+                k--;
+            return k >= 0 && events[k].Kind == LoopEventKind.Dock ? k : -1;
+        }
+
         /// <summary>Plays the first launches, or the first ones after <paramref name="afterUT"/>.</summary>
         internal static AuditResult Run(LoopFlight flight, int launches = 5, double afterUT = double.NegativeInfinity)
             => new Runner(flight).Run(launches, afterUT);
@@ -477,20 +488,22 @@ namespace Parsek.Tests.LoopRules
                 Placed(launch, track);
                 List<AuditRow> own = result.Rows.Where(r => r.Launch == cycle).ToList();
                 for (int k = 1; k < own.Count; k++)
-                    if (own[k - 1].Event.Kind == LoopEventKind.Dock && own[k].Event.Kind == LoopEventKind.Undock
-                        && own[k].LiveUT - own[k - 1].LiveUT >= WaitFloorSeconds)
+                {
+                    int dock = own[k].Event.Kind == LoopEventKind.Undock ? DockBefore(own.Select(r => r.Event).ToList(), k) : -1;
+                    if (dock >= 0 && own[k].LiveUT - own[dock].LiveUT >= WaitFloorSeconds)
                         launch.Waits.Add(new AuditWait
                         {
-                            Launch = cycle, LiveUT = own[k - 1].LiveUT, Seconds = own[k].LiveUT - own[k - 1].LiveUT,
-                            ReplayUT = own[k - 1].Event.UT, Body = own[k].Event.Body, Where = WaitWhere.Docked,
+                            Launch = cycle, LiveUT = own[dock].LiveUT, Seconds = own[k].LiveUT - own[dock].LiveUT,
+                            ReplayUT = own[dock].Event.UT, Body = own[k].Event.Body, Where = WaitWhere.Docked,
                         });
-                    else if (own[k - 1].Event.Kind == LoopEventKind.Landing && own[k].Event.Kind == LoopEventKind.Liftoff
+                    if (own[k - 1].Event.Kind == LoopEventKind.Landing && own[k].Event.Kind == LoopEventKind.Liftoff
                              && own[k].LiveUT - own[k - 1].LiveUT >= WaitFloorSeconds)
                         launch.Waits.Add(new AuditWait
                         {
                             Launch = cycle, LiveUT = own[k - 1].LiveUT, Seconds = own[k].LiveUT - own[k - 1].LiveUT,
                             ReplayUT = own[k].Event.UT - 1.0, Body = own[k].Event.Body, Where = WaitWhere.Landed,
                         });
+                }
                 Laps(launch, track);
             }
 
@@ -774,7 +787,10 @@ namespace Parsek.Tests.LoopRules
                 if (circles)
                     WhenShown(track, e.UT, e.Member, out first, out _);
                 row.LiveUT = circles || e.Kind == LoopEventKind.Dock || e.Kind == LoopEventKind.Landing || e.Kind == LoopEventKind.End ? first : last;
-                if (!Ship(cycle, row.LiveUT, out ProbeGhost g) || !g.Placed)
+                // The optimizer cuts a recording at the touchdown, and rounding can put the instant between the two rows.
+                if (!Ship(cycle, row.LiveUT, out ProbeGhost g) && e.Kind == LoopEventKind.Landing && Ship(cycle, row.LiveUT + 1e-3, out g))
+                    row.LiveUT += 1e-3;
+                if (!g.Placed)
                 {
                     row.Reason = g.Reason ?? "hidden";
                     return row;

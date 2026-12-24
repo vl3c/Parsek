@@ -207,7 +207,7 @@ namespace Parsek
                 // A base on the ground is no station to choose between: the one in space is the lock's.
                 if (leavesOutBases)
                 {
-                    int bases = docks.RemoveAll(StationLoopCancel.IsDockAtBase);
+                    int bases = docks.RemoveAll(d => StationLoopCancel.IsGroundMeeting(d));
                     if (bases > 0 && docks.Count == 0 && candidate.Origin == StationMeetingOrigin.DockBranchPoint)
                     {
                         // Only bases: the candidate stays the read the log names, and it never matches.
