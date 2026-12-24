@@ -142,6 +142,9 @@ namespace Parsek.Tests
             {
                 GhostPlaybackLogic.LoopUnit unit = Unit(handOverUT, out _);
                 Assert.Contains(lines, l => Regex.IsMatch(l, Pattern(DepartureTurnLaneSyncTests.Patterns(spec, "required"), "timing hand-over")));
+                foreach (string pin in DepartureTurnLaneSyncTests.Patterns(spec, "required").Where(p =>
+                    p.Contains("plan\\.Supported") || p.Contains("ENGAGED re-aim") || p.Contains("PhaseLock SKIPPED")))
+                    Assert.True(lines.Any(l => Regex.IsMatch(l, pin)), pin);
                 Assert.False(unit.HasDescentTrigger);
                 GhostPlaybackLogic.LoopUnit older = unit.EarlierRun.Unit;
                 Assert.True(older.HasDescentTrigger);

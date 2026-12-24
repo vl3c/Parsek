@@ -126,7 +126,8 @@ namespace Parsek
                     $"finishes={finishes} lastEarlierLaunch={lastLaunchUT.ToString("F1", ic)} " +
                     $"until={untilUT.ToString("F1", ic)} newLaunchesFrom={launchesFromUT.ToString("F1", ic)} " +
                     $"earlierCadence={earlier.CadenceSeconds.ToString("F1", ic)}s " +
-                    $"earlierAnchor={earlier.PhaseAnchorUT.ToString("F1", ic)}");
+                    $"earlierAnchor={earlier.PhaseAnchorUT.ToString("F1", ic)} " +
+                    $"earlierParking={earlier.ReaimPlan?.DepartedFromHeliocentricPark ?? false}");
             }
             return Build(
                 UnitTiming.From(launchesFromUT, new GhostPlaybackLogic.EarlierLoopRun(earlier, untilUT, launchesFromUT)),
