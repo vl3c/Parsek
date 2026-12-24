@@ -64,6 +64,7 @@ namespace Parsek.Tests
             "duna-long-park-landing-recorded 5d738093 direct trig=False T=65517.859 fence=- cad=19653076 reserved=False landingTurn=ELIGIBLE",
             "duna-one-recorded 1ccdb192 direct trig=False T=65517.859 fence=- cad=19653076 reserved=False landingTurn=moon-pass",
             "duna-park-recorded ced78481 park trig=True T=65517.859 fence=- cad=39291398 reserved=False landingTurn=solar-park",
+            "duna-second-station 3daf0cff direct trig=True T=none fence=kept-no-hold cad=19653076 reserved=False landingTurn=not-landing",
             "eeloo-orbit-recorded d4ce5c45 direct trig=False T=none fence=- cad=48883484 reserved=False landingTurn=-",
             "eve-gilly-recorded 16af6b5e direct trig=False T=388587.42 fence=- cad=29374070 reserved=False landingTurn=not-landing",
             "eve-orbit-recorded 16af6b5e direct trig=False T=none fence=- cad=29374070 reserved=False landingTurn=-",
@@ -325,7 +326,9 @@ namespace Parsek.Tests
             // station-stay, station-trio, a unit each); without them the other 136 read b10e77286a3b21fc unchanged.
             // 141 units since the derived fixture duna-depot-undocked (the Duna station flight of
             // interbody-route-recorded alone); without it the other 140 read 53b972905ff89de2 unchanged.
-            Assert.Equal("141 units digest=51f1b4d98a96c6fe", Got(0));
+            // 142 units since duna-second-station (duna-depot-undocked plus one vessel); without it the
+            // other 141 read 51f1b4d98a96c6fe unchanged.
+            Assert.Equal("142 units digest=cd8f38fe51231466", Got(0));
             // All three on the moon-timed clock (4aa2bd078d20ff5f before it: two refused flights on the
             // bare recorded span and one aimed as a Kerbin launch).
             Assert.Equal("3 units digest=9c8970cf06b233d2", Got(1));

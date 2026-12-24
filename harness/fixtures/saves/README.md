@@ -1935,6 +1935,14 @@ later ledger rows taken out; the recording sidecars are the source's bytes and t
 Built by `harness/tools/build_duna_depot_undocked.py`, drift-gated by
 `harness/lib/test_duna_depot_undocked.py`.
 
+### duna-second-station (GAME Mode = SANDBOX, derived from duna-depot-undocked)
+
+The host of `DSS-1-second-duna-station-dock-record`: `duna-depot-undocked` byte for byte plus one
+vessel, `Duna Station II` (a tank with room for 60 LiquidFuel, a Clamp-O-Tron, a probe core), whose
+port stands 8 m in front of the ship's free one and closes at 0.15 m/s, so the two dock by themselves
+about 53 s after the save's UT 72353500. Built by `harness/tools/build_second_station.py` (a new
+target is one row in its `TARGETS`), drift-gated by `harness/lib/test_second_station.py`.
+
 ### depot-route-ground-stop-derived (GAME Mode = SANDBOX, derived from depot-route-recorded)
 
 The host of `LSD-15-route-ground-stop-then-station`: a flight that docks at a depot on the ground and

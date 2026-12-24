@@ -4144,6 +4144,20 @@ class CommittedFixtureSweepTests(unittest.TestCase):
                              "1331a21bddfb49418be6ebec99dabf98"],
             "schemaGeneration": 4,
         },
+        # DSS-1's host: duna-depot-undocked with a second station on the ship's free port
+        # (tools/build_second_station.py, gated by lib/test_second_station.py).
+        "duna-second-station": {
+            "trees": 1, "committedTrees": 1, "recordings": 13,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 0,
+            "rewind_retirements": 0,
+            "terminalStates": {"Destroyed": 6, "Docked": 2, "Orbiting": 3},
+            "branchPoints": {"Dock": 1, "JointBreak": 5, "Launch": 1, "Undock": 1},
+            "minAuthoritativeSidecars": 50,
+            "recordingIds": ["d23e453bc982482b850ce717ba83bffd",
+                             "caa6190c37f74e928bfcdc8652ef3910",
+                             "1331a21bddfb49418be6ebec99dabf98"],
+            "schemaGeneration": 4,
+        },
         "rover-route-recorded": {
             "trees": 2, "committedTrees": 2, "recordings": 5,
             "supersedes": 0, "tombstones": 0, "rewind_points": 0,
