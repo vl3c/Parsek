@@ -528,6 +528,37 @@ namespace Parsek.Tests
             Assert.True(bad.Count == 0, string.Join("\n", bad));
         }
 
+        // catches: "every 2nd window" never reaching the interval of a route that is switched off and on while a run
+        // on the older timing is under way, in the reply to the press or in the save (lane IR-18,
+        // todo ROUTE-INTERVAL-KEPT-AFTER-HAND-OVER).
+        [Theory]
+        [InlineData("duna-direct-recorded", true)]
+        [InlineData("duna-direct-recorded", false)]
+        [InlineData("interbody-route-recorded", true)]
+        [InlineData("interbody-route-recorded", false)]
+        public void FewerTripsAskedForAroundASwitchOffAndOn_TheIntervalIsTheNewOne(string fixture, bool whileOff)
+        {
+            Route seed = EarlierRoute(fixture, 0.8);
+            GhostPlaybackLogic.LoopUnit old = Earlier(seed);
+            double loadUT = GhostPlaybackLogic.NextLoopLaunchUT(old, old.SpanEndUT) + 0.4 * (old.SpanEndUT - old.SpanStartUT);
+            Route route = SaveAt105AndLoad(seed, old, loadUT);
+            RouteOrchestrator.Tick(loadUT, env);
+            Assert.NotNull(RouteOrchestrator.ResolveLoopUnit(route, loadUT).Value.EarlierRun);
+            double wanted = 2.0 * route.RunSeconds;
+            if (!whileOff)
+                Assert.True(RouteCadence.ApplyMultiplier(route, 2, loadUT + 1.0));
+            Assert.True(RouteOrchestrator.TryPause(route, loadUT + 2.0));
+            if (whileOff)
+            {
+                Assert.True(RouteCadence.ApplyMultiplier(route, 2, loadUT + 3.0));
+                Assert.Equal(wanted, route.DispatchInterval, 3);
+            }
+            Assert.True(RouteOrchestrator.TryActivate(route, loadUT + 4.0));
+            Assert.Equal(wanted, route.DispatchInterval, 3);
+            RouteOrchestrator.Tick(loadUT + 5.0, env);
+            Assert.Equal(wanted, Reload(loadUT + 6.0).DispatchInterval, 3);
+        }
+
         // catches: a route whose recording went missing during the older run and came back years later paying every
         // window in between; a route that stood still owes its newest dock alone.
         [Theory]
