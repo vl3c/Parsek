@@ -332,6 +332,9 @@ namespace Parsek.Reaim
                         reason = ReadTiesAndCuts(part, Between(run, part), lapsFromUT, grounds, moonsMetByOthers, bodies);
                         if (reason != null)
                             return null;
+                        // The clock cannot stand at a time a launch leaves out.
+                        if (plan.LowOrbit != null)
+                            part.Cuts.RemoveAll(cut => plan.LowOrbit.LeaveUT > cut.StartUT && plan.LowOrbit.LeaveUT <= cut.StartUT + cut.LengthSeconds);
                     }
                     if (stay != null && !stay.OnTheGround)
                         Join(pieces[pieces.Count - 2], pieces[pieces.Count - 1], stay);
@@ -690,26 +693,31 @@ namespace Parsek.Reaim
             Func<double, double, bool, bool> alone, ITourBodies bodies)
         {
             int moon = run.FindIndex(s => s.bodyName != piece.Planet), low = -1;
-            TourBody planet = bodies.Find(piece.Planet);
+            TourBody planet = bodies.Find(piece.Planet), passed = bodies.Find(run[moon].bodyName);
+            // The way to the moon goes round the planet too: nothing that gets that high is an orbit to wait in.
+            double highest = passed.Orbit.SemiMajorAxis * (1.0 - passed.Orbit.Eccentricity) - passed.SoiRadius;
             for (int i = 0; i < moon; i++)
                 if (!run[i].isPredicted && run[i].eccentricity < 1.0 && run[i].semiMajorAxis * (1.0 - run[i].eccentricity) > planet.ClearRadius
+                    && run[i].semiMajorAxis * (1.0 + run[i].eccentricity) < highest
                     && (low < 0 || run[i].semiMajorAxis <= SameLap * run[low].semiMajorAxis))
                     low = i;
             if (low < 0 || !(planet.ClearRadius > 0.0) || run.Exists(s => s.bodyName != piece.Planet && s.bodyName != run[moon].bodyName)
                 || !MayWaitAtTheEndOf(run[low], piece, groundTouches, moonsMetByOthers, alone, bodies))
                 return null;
             LowOrbitWait wait = LowOrbitWait.InWholeLaps(run[low], 0u, planet.Mu);
-            double groundRate = 360.0 / planet.DaySeconds, moonRate = TourAimer.BearingRateDeg(bodies.Find(run[moon].bodyName));
+            double groundRate = 360.0 / planet.DaySeconds, moonRate = TourAimer.BearingRateDeg(passed);
             double gap = 2.0 * MostOffForTheSiteDeg * Math.Abs(1.0 - groundRate / moonRate);
             MostLowOrbitLaps = wait == null ? -1 : LowOrbitWait.LapsForEveryPlace(groundRate * wait.LapSeconds, gap, (int)MostLapsInLowOrbit);
+            if (MostLowOrbitLaps < 0)
+                return null;
             MostSiteShiftSeconds = MostOffForTheSiteDeg / Math.Abs(moonRate);
-            return MostLowOrbitLaps >= 0 ? wait : null;
+            return wait;
         }
 
         // How far the way out may be off its best direction for the launch site: a part of the corner a launch may have.
         private const double MostOffForTheSiteDeg = 4.0;
         // Orbits of one coast differ a little where the warp changed.
-        private const double SameLap = 1.0001;
+        private const double SameLap = 1.0 + ReaimLoiterCompressor.DefaultSameOrbitRelThreshold;
 
         // The ship came up from the ground of its planet before that orbit and stood nowhere since, no other ship met a moon before,
         // and nothing else of the mission is there as it leaves. What stands on the ground counts: after the wait it would be

@@ -120,6 +120,8 @@ namespace Parsek.Tests
         [InlineData(7e5, 0.01, 5.0, false, true)]
         [InlineData(7e5, 0.2, 0.5, false)]
         [InlineData(3.453e6, 0.0, 0.0, false)]
+        // From the ground straight to the Mun: the way there is no orbit to wait in.
+        [InlineData(6.85e6, 0.89, 0.5, false)]
         public void AMoonAtHome_IsMetOutOfItsLowOrbit(double radius, double eccentricity, double inclination, bool waits,
             bool somethingStands = false, bool wholeLaps = false)
         {
@@ -156,6 +158,31 @@ namespace Parsek.Tests
                 Assert.InRange(Math.Abs(search.Aimer.MoonLagDeg(0, plan.Pieces[0].Ties[0], aim.AnchorUT[0], aim.TurnDeg[0])), 0.0, 1e-4);
                 Assert.InRange(Math.Abs(search.Aimer.GroundLagDeg(0, plan.LaunchGround.Value, aim.AnchorUT[0] - wait, aim.TurnDeg[0] - aim.LowOrbitDeg)), 0.0, 2e-4);
             }
+        }
+
+        // The ship leaves at the end of its laps in the low orbit, also when they are read as two orbits a little apart; where it waits
+        // in the first of the two, no launch leaves that time out.
+        [Theory]
+        [InlineData(1.0003, true)]
+        [InlineData(1.02, false)]
+        public void TheClockStands_WhereNoLapIsLeftOut(double wider, bool atTheEnd)
+        {
+            List<OrbitSegment> flown = TourForge.StraightToDuna(bodies);
+            OrbitSegment way = flown[0];
+            double lap = 2.0 * Math.PI * Math.Sqrt(Math.Pow(7.5e5, 3) / bodies.Find("Kerbin").Mu);
+            double leaves = way.startUT + 1000.0, nudge = leaves - 7.0 * lap, starts = nudge - 3.0 * lap;
+            flown[0] = Orbit("Kerbin", 7.5e5, 0.01, starts, nudge, 5.0);
+            flown.Insert(1, Orbit("Kerbin", 7.5e5 * wider, 0.01, nudge, leaves, 5.0));
+            flown.Insert(2, Orbit("Mun", 3e5, 1.5, leaves, leaves + 5000.0));
+            flown.Insert(3, From(way, leaves + 5000.0));
+
+            TourPlan plan = TourPlan.Read(flown, new[] { Ground("Kerbin", starts - 500.0) }, bodies, double.NegativeInfinity,
+                double.PositiveInfinity, out string reason, alone: (from, until, maySomethingStand) => true);
+            Assert.Null(reason);
+            Assert.True(plan.LowOrbit.WholeLaps);
+            Assert.Equal(atTheEnd ? leaves : nudge, plan.LowOrbit.LeaveUT);
+            Assert.Equal(atTheEnd, plan.Pieces[0].Cuts.Count > 0);
+            Assert.DoesNotContain(plan.Pieces[0].Cuts, cut => plan.LowOrbit.LeaveUT > cut.StartUT && plan.LowOrbit.LeaveUT <= cut.StartUT + cut.LengthSeconds);
         }
 
         [Fact]

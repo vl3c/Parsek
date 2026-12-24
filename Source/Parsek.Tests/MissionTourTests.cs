@@ -133,6 +133,28 @@ namespace Parsek.Tests
             Assert.False(tour.Plan.IsDirect);
         }
 
+        // A ship round the Sun is recorded as samples until the player warps, and again after: the launch draws those times too.
+        [Fact]
+        public void TheOrbitsRoundTheSun_ReachBothEndsOfTheFlight()
+        {
+            LoopFlight f = Forged("sun-orbit-duna-orbit-sun-orbit");
+            List<OrbitSegment> first = f.Committed[0].OrbitSegments, last = f.Committed[f.Committed.Count - 1].OrbitSegments;
+            OrbitSegment s = first[0];
+            s.startUT += 600.0;
+            first[0] = s;
+            s = last[last.Count - 1];
+            s.endUT -= 600.0;
+            last[last.Count - 1] = s;
+            MissionTour tour = Read(f, out string reason);
+            Assert.Null(reason);
+            Assert.Equal(first[0].startUT - 600.0, tour.Plan.StartUT, 3);
+            Assert.Equal(s.endUT + 600.0, tour.Plan.EndUT, 3);
+            var search = new TourSearch(tour.Plan, tour.Bodies);
+            TourLaunch launch = TourLaunch.Build(tour.Plan, search.Next(tour.Plan.EndUT, 1e9), tour.Bodies);
+            Assert.Equal(tour.Plan.StartUT, launch.Segments.Min(x => x.startUT));
+            Assert.Equal(tour.Plan.EndUT, launch.Segments.Max(x => x.endUT));
+        }
+
         [Fact]
         public void WhatTheMissionLeavesOut_IsNotRead()
         {

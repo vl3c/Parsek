@@ -256,7 +256,9 @@ namespace Parsek.Reaim
                 from = burnUT;
                 orbit = AfterBurn(orbit, plan.RootMu, burnUT + liveMinusRecorded, at, burn);
             }
-            drawn.Add(InRecordedTime(orbit, plan.Root, liveMinusRecorded, from, plan.FreeEnd[plan.FreeEnd.Count - 1].endUT));
+            // To the end of the flight: its last recorded orbit may end before the last of its samples does.
+            double endUT = plan.FreeEnd[plan.FreeEnd.Count - 1].endUT;
+            drawn.Add(InRecordedTime(orbit, plan.Root, liveMinusRecorded, from, double.IsInfinity(plan.EndUT) ? endUT : Math.Max(endUT, plan.EndUT)));
         }
 
         // The same to a first piece the ship came to from round the Sun, worked out backwards from the edge of the planet.
@@ -278,7 +280,9 @@ namespace Parsek.Reaim
                 until = burnUT;
                 orbit = AfterBurn(orbit, plan.RootMu, burnUT + liveMinusRecorded, at, -burn);
             }
-            drawn.Add(InRecordedTime(orbit, plan.Root, liveMinusRecorded, plan.FreeStart[0].startUT, until));
+            // From the start of the flight, which a ship not yet in warp is recorded through as samples alone.
+            double startUT = plan.FreeStart[0].startUT;
+            drawn.Add(InRecordedTime(orbit, plan.Root, liveMinusRecorded, double.IsInfinity(plan.StartUT) ? startUT : Math.Min(startUT, plan.StartUT), until));
         }
 
         // Where orbit k of a way round the Sun was burned onto, and the burn.
