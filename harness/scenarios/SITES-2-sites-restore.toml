@@ -7,7 +7,7 @@ tier = "operator"
 # 23 and 31). AUTHORED 2026-12-23, LIVE-PROVEN on its first flight
 # `2026-12-24_0051` (PASS attempt 1, 87 s, DLL sha256 prefix c2c5711f). RE-AUTHORED 2026-12-24 for
 # the creator's list of gameplay mods (R1-28): `mods = "none"` on each create and the first refusal's reason.
-# NOT FLOWN SINCE.
+# Green since: 2026-12-24_2207.
 #
 # WHAT IT PROVES.
 #   The sites, read by `ListHandles kind=sites` after every way from one game to the next:

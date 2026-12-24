@@ -4,9 +4,9 @@ tier = "operator"
 # =====================================================================================
 # THE MULTIPLAYER SETUP SCREENS, WALKED AS A PLAYER WALKS THEM (multiplayer T-43,
 # docs/dev/plans/multiplayer/test-and-harness.md; R1-14, R1-15, R1-17, R1-18, R1-26).
-# LIVE-PROVEN 2026-12-23 at 422c41a58b (`2026-12-23_1007`, PASS, 65 s, 14 pictures). Checked since,
-# and not flown yet: Continue opens with Rita's save picked, and the page of the gameplay mods (R1-28),
-# whose list RACE-29 has.
+# LIVE-PROVEN 2026-12-23 at 422c41a58b (`2026-12-23_1007`, PASS, 65 s, 14 pictures). Green
+# again 2026-12-24_2208 with what is checked since: Continue opens with Rita's save picked, and the page of
+# the gameplay mods (R1-28), whose list RACE-21 has.
 #
 # WHAT IT PROVES. Every page is opened, read, filled in and left through its own controls
 # (`UiAction op=setup`), never through the code behind them. RACE-1 proves what a setup writes,
