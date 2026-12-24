@@ -338,7 +338,9 @@ namespace Parsek.Tests
             // interbody-route-recorded alone); without it the other 140 read 53b972905ff89de2 unchanged.
             // 142 units since duna-second-station (duna-depot-undocked plus one vessel); without it the
             // other 141 read 51f1b4d98a96c6fe unchanged.
-            Assert.Equal("142 units digest=cd8f38fe51231466", Got(0));
+            // 143 units since minmus-first-station (one flight from the pad into Minmus orbit); without it
+            // the other 142 read cd8f38fe51231466 unchanged.
+            Assert.Equal("143 units digest=ebcafa2eae2ee992", Got(0));
             // All three on the moon-timed clock (4aa2bd078d20ff5f before it: two refused flights on the
             // bare recorded span and one aimed as a Kerbin launch); the route clock reads that clock too
             // (9c8970cf06b233d2 with the route readings on the even windows).

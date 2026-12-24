@@ -1,0 +1,120 @@
+schema = 1
+id = "MDK-1-minmus-station-dock-record"
+tier = "operator"
+# =====================================================================================
+# MDK-1: A SHIP FROM KERBIN'S GROUND, IN ORBIT ROUND MINMUS, DOCKS WITH A STATION THERE
+# (plan-routes-1-0-6.md T5.7b, the second of two flights; MDK-0 is the first).
+#
+# AUTHORED 2026-12-24, NEVER FLOWN.
+#
+# WHY. No recorded flight docks at Minmus, the moon whose orbit is tilted. `minmus-first-station`
+# (harness/tools/build_second_station.py) is `minmus-dock-ship-recorded`, the docking Kerbal X
+# MDK-0 flew from the pad into a 41 km Minmus orbit, plus `Minmus Station`, whose port drifts
+# onto the ship's free one: 8 m at 0.15 m/s, as in DSS-1, which docked 51.2 s after its save's
+# UT. The ship's RCS switch is off in the save (it was on), as it was in DSS-1.
+#
+# THE ROUTE, no mission. It differs from DSS-1 in how the tree goes on. MDK-0's save holds the
+# committed tree and the copy its ship was still recording into (`isActive = True`), so the load
+# itself takes the copy up again, in the last recording `2188178f`, with no gap. The commit
+# keeps that row as it was and appends the later flight as the chain's next piece (split rules
+# version 4; QL-13 proved both lines). No StopRecording / DiscardTree before the dock: that
+# would drop the copy. The ports meet about 51 s after the save's UT, 60 LiquidFuel go over,
+# undock, commit, save. Harvest it as `minmus-station-recorded`:
+#   python tools/harvest_bdock_station.py --save-dir results/<runId>_save \
+#     --target-name minmus-station-recorded --expect-situation ORBITING --keep-parsek
+# Readers: a route and a loop from the ground of a planet to a station round its tilted moon
+# (T5.7b).
+#
+# FAST-LANE CHECKLIST: (1) no committed host holds a dock at Minmus; (2) explicit-UT waits; (3)
+# 90 s of 1x, 51 of them the drift; (4-5) no burn, no coast; (6) with no dock the transfer finds
+# no tank `2710032000` aboard and the lane is driver INVALID at once; (7) wide counts until the
+# first green flight; (8) about 3 to 4 min of wall, as DSS-1.
+#
+# DRY-CHECKED: harness/lib/test_second_station.py (the geometry and the tide from the committed
+# bytes, and every pattern below against lines built from their C# format strings).
+# =====================================================================================
+description = "MDK-1: the ship MDK-0 flew from Kerbin's pad into Minmus orbit meets the first Minmus station, docks by drift, hands over 60 LiquidFuel and undocks, all in the one tree. A fixture producer. NEVER FLOWN."
+instanceProfile = "stock-minimal"
+tags = ["dock", "undock", "minmus", "logistics", "tree-continuation", "fixture-producer", "pending-flight", "MDK-1"]
+
+[fixture]
+saveTemplate = "fixtures/saves/minmus-first-station"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",            args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "SetSetting",          args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  # The saved tree goes on; no new one starts.
+  { cmd = "StartRecording",                                                               expect = "OK", budget = 180 },
+  { cmd = "RecordingState",                                                               expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "mdk1-drift" },                         expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "279580", maxRate = "1" },                 expect = "OK", budget = 240 },
+  # The station's tank (build_second_station.py prints it), 60 short of full.
+  { cmd = "PartAction",          args = { button = "transfer", part = "Rockomax16.BW", partPid = "2710032000", resource = "LiquidFuel" }, expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "mdk1-undock" },                        expect = "OK" },
+  { cmd = "PartAction",          args = { button = "undock" }, label = "und",             expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "279595", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "ReadVesselResources", args = { pid = "${und.newPid}", resources = "LiquidFuel", expect = "LiquidFuel:720", tolerance = "0.01" }, expect = "OK" },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "CommitTree",                                                                   expect = "OK", budget = 120 },
+  # CommitTree re-takes the committed tree for the still-active ship (a clone); drop it.
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "DiscardTree",                                                                  expect = "OK" },
+  { cmd = "ListHandles",         args = { kind = "committed" }, label = "c0",             expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "mdk1-committed-${c0.count}" },         expect = "OK" },
+  { cmd = "SaveGame",            args = { name = "persistent" },                          expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                 expect = "OK" },
+]
+
+[dimensionsCovered]
+# Boot facts only (CLAIM-IS-NOT-GATE) before the first flight.
+D14 = ["minmus", "sandbox", "scene-flight", "warp-1x"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The host's 12 plus the piece up to the dock, the docked pair, the ship and the station after
+# it: 16. Pinned after flight 1.
+count = { min = 15, max = 19 }
+
+[expectations.recordings.structure]
+# Report-only until the first green flight is read.
+trees          = { min = 1, max = 1 }
+committedTrees = { min = 1, max = 1 }
+recordings     = { min = 15, max = 19 }
+branchPoints   = { Dock = { min = 1, max = 1 }, Undock = { min = 1, max = 1 } }
+
+[expectations.logContracts]
+required = [
+  # The saved copy of the tree goes on, in the ship's last recording.
+  "OnLoad: re-armed the save's committed-tree restore attempt for tree 'Kerbal X' id=bd38d22e72a24ab2ab7967b806b986c6 from the save's committed copy \\(committedRecordings=12 ",
+  "RestoreActiveTreeFromPending: resumed recording tree 'Kerbal X' activeRec='2188178f190144c88408815019d31e8e' vessel='Kerbal X' pid=3620499050 at UT=2794[89][0-9]\\.[0-9]",
+  "startrecording recordingId=2188178f190144c88408815019d31e8e already=true",
+  # The dock is the station's, and the route proof of the stop is whole.
+  "Route proof dock window captured: child=[\\w-]+ window=[^ \\r\\n]+ targetPid=2710532000 kind=DockingPort transportParts=28 endpointParts=3 ",
+  "partaction applied button=transfer pid=3620499050 part='Rockomax16\\.BW' partId=2710032000 [^\\r\\n]* resource=LiquidFuel moved=60\\.0000 sources=[1-9] destBefore=660\\.0000 destAfter=720\\.0000 destMax=720\\.0000",
+  "(?s)MISSIONMARK label=mdk1-undock .*?Route proof dock window completed on undock: parent=[\\w-]+ ut=2795[89][0-9]",
+  # The commit keeps the flown rows and appends the new flight to their chain.
+  "CommitTree: split rules v4 append: later flight of '2188178f190144c88408815019d31e8e' \\(tree=bd38d22e72a24ab2ab7967b806b986c6\\) appended as '[0-9a-f]{32}' chain=6c3d41b952b7493ca960fb5b66e7a94c:5 ",
+  "committree committed=true",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "startrecording recordingId=[\\w-]+ already=false",
+  "partaction rejected",
+]
+
+[runtime]
+# LoadGame 300, the start 180, the waits 240 and 120, the commit and the save 120 each.
+budgetSeconds = 1800
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

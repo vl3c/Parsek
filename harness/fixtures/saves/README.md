@@ -1952,6 +1952,13 @@ port stands 8 m in front of the ship's free one and closes at 0.15 m/s, so the t
 about 53 s after the save's UT 72353500. Built by `harness/tools/build_second_station.py` (a new
 target is one row in its `TARGETS`), drift-gated by `harness/lib/test_second_station.py`.
 
+### minmus-first-station (GAME Mode = SANDBOX, derived from minmus-dock-ship-recorded)
+
+The host of `MDK-1-minmus-station-dock-record`: `minmus-dock-ship-recorded` (the docking Kerbal X that
+MDK-0 flew from the pad into a 41 km Minmus orbit, its tree committed and a copy of it still recording)
+plus one vessel, `Minmus Station`, built and placed as `duna-second-station`'s is, at UT 279489.17. The
+ship's RCS switch is off (it was on); nothing else of the source changes. Same builder, same test.
+
 ### depot-route-ground-stop-derived (GAME Mode = SANDBOX, derived from depot-route-recorded)
 
 The host of `LSD-15-route-ground-stop-then-station`: a flight that docks at a depot on the ground and
