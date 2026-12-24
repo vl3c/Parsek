@@ -84,6 +84,40 @@ namespace Parsek.Tests
             Assert.Equal(CrewSeatingChange.Added, CrewSeatingList.Record(ref list, 14, Crew(Seat(Pod, 1, Jeb), Seat(Cabin, 2, Bill))));
         }
 
+        // A stand-in is written under the name of the kerbal they stand in for, and both can be aboard.
+        [Theory]
+        [InlineData(Pod, 0, Cabin, 0)]
+        [InlineData(Pod, 0, Pod, 1)]
+        public void TwoOfOneName_AreNotedOnce_AndOneOfThemMoving_IsAChange(uint partA, int seatA, uint partB, int seatB)
+        {
+            var rec = new Recording { RecordingId = "twins" };
+            Assert.Equal(CrewSeatingChange.Added,
+                CrewSeatingTracker.Note(rec, 10, Crew(Seat(partA, seatA, Jeb), Seat(partB, seatB, Jeb))));
+            Assert.Equal(CrewSeatingChange.None,
+                CrewSeatingTracker.Note(rec, 11, Crew(Seat(partA, seatA, Jeb), Seat(partB, seatB, Jeb))));
+            Assert.Equal(CrewSeatingChange.None,
+                CrewSeatingTracker.Note(rec, 12, Crew(Seat(partB, seatB, Jeb), Seat(partA, seatA, Jeb))));
+            Assert.Equal(CrewSeatingChange.Added,
+                CrewSeatingTracker.Note(rec, 20, Crew(Seat(partA, seatA, Jeb), Seat(partB, 2, Jeb))));
+            Assert.Equal(CrewSeatingChange.None,
+                CrewSeatingTracker.Note(rec, 21, Crew(Seat(partA, seatA, Jeb), Seat(partB, 2, Jeb))));
+            Assert.Equal(2, rec.CrewSeatings.Count);
+        }
+
+        [Fact]
+        public void TwoOfOneName_InOnePart_CompleteTheirSeats()
+        {
+            var rec = new Recording { RecordingId = "twins" };
+            CrewSeatingTracker.Note(rec, 10, Crew(Seat(Pod, 0, Jeb), Seat(Pod, -1, Jeb)));
+            Assert.Equal(CrewSeatingChange.None,
+                CrewSeatingTracker.Note(rec, 11, Crew(Seat(Pod, -1, Jeb), Seat(Pod, 0, Jeb))));
+            Assert.Equal(CrewSeatingChange.Completed,
+                CrewSeatingTracker.Note(rec, 12, Crew(Seat(Pod, 1, Jeb), Seat(Pod, 0, Jeb))));
+            Assert.Equal(CrewSeatingChange.None,
+                CrewSeatingTracker.Note(rec, 13, Crew(Seat(Pod, 0, Jeb), Seat(Pod, 1, Jeb))));
+            Assert.Single(rec.CrewSeatings);
+        }
+
         [Fact]
         public void AFullList_TakesNoMore_AndSaysSo()
         {

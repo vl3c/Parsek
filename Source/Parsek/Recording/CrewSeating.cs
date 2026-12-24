@@ -104,6 +104,7 @@ namespace Parsek
 
         /// <summary>
         /// The same kerbals in the same parts, and in the same seats where both sides know the seat.
+        /// Paired one to one: a kerbal and the stand-in who came for them, both aboard, carry one name.
         /// <paramref name="completes"/>: <paramref name="now"/> knows a seat <paramref name="was"/> did not,
         /// and misses none that it did.
         /// </summary>
@@ -111,26 +112,35 @@ namespace Parsek
         {
             completes = false;
             if (was.Count != now.Count) return false;
+            var unpaired = new List<CabinSeat>(was);
+            var moved = new List<CabinSeat>();
+            foreach (CabinSeat seat in now)
+                if (!TakePair(unpaired, seat, equalSeat: true)) moved.Add(seat);
             bool learned = false, forgot = false;
-            for (int i = 0; i < now.Count; i++)
+            foreach (CabinSeat seat in moved)
             {
-                CabinSeat before = Find(was, now[i].Kerbal);
-                if (before == null || before.PartPid != now[i].PartPid) return false;
-                if (before.Seat == now[i].Seat) continue;
-                if (before.Seat >= 0 && now[i].Seat >= 0) return false;
-                if (before.Seat < 0) learned = true;
+                if (!TakePair(unpaired, seat, equalSeat: false)) return false;
+                if (seat.Seat >= 0) learned = true;
                 else forgot = true;
             }
             completes = learned && !forgot;
             return true;
         }
 
-        private static CabinSeat Find(List<CabinSeat> seats, string kerbal)
+        // Takes the same kerbal in the same part out of the list: in the equal seat, or, when that is
+        // not asked for, where only one side knows the seat.
+        private static bool TakePair(List<CabinSeat> from, CabinSeat seat, bool equalSeat)
         {
-            for (int i = 0; i < seats.Count; i++)
-                if (string.Equals(seats[i].Kerbal, kerbal, StringComparison.Ordinal))
-                    return seats[i];
-            return null;
+            for (int i = 0; i < from.Count; i++)
+            {
+                CabinSeat other = from[i];
+                if (other.PartPid != seat.PartPid || !string.Equals(other.Kerbal, seat.Kerbal, StringComparison.Ordinal))
+                    continue;
+                if (equalSeat ? other.Seat != seat.Seat : other.Seat >= 0 && seat.Seat >= 0) continue;
+                from.RemoveAt(i);
+                return true;
+            }
+            return false;
         }
 
         /// <summary>The place of the entry in force at <paramref name="ut"/>; -1 before the first one.</summary>
