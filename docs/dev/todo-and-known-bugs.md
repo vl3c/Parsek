@@ -22,6 +22,12 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~TEST-COPIES-WITH-SOUND~~: the modded test copies played sound although their volume is 0 [FILED and FIXED 2026-12-24, branch `silent-copies`; test tooling; owner request]
+
+- Measured on steam-mirror (MRW-11, `2026-12-24_1545`): peaks up to 1.46 of full scale for 18 s after the flight loaded, at `MASTER_VOLUME = 0`. A stock copy measured exactly 0.
+- Lonapse marks its sources `ignoreListenerVolume`. Most of the noise came after Lonapse had stopped; RocketSoundEnhancement, which plays through its own mixer, is the likely source (not proven).
+- Fix: `run.py` mutes every KSP it starts in Windows' volume mixer until it exits (`harness/tools/audio_mute.py`). The owner's own installs are other programs to Windows and keep their sound.
+
 ## LOOPS-FOLLOW-STATIONS: looped missions leave when their stations are where the flight needs them [FILED 2026-12-24, plan-one-launch-planner.md step 2b; mission loops, high; PARTLY BUILT, six lanes green]
 
 - Rules: `docs/dev/route-and-loop-rules.md`, `ground-to-station`, `station-to-station`, `next-station`. One named setting holds all of it, `LaunchSettings.LoopsFollowStations`.
