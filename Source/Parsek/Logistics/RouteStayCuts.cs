@@ -35,6 +35,11 @@ namespace Parsek.Logistics
 
         public readonly List<RouteKeptStay> Kept = new List<RouteKeptStay>();
 
+        /// <summary>The plan with the whole pause at every dock of a stop, as routes switched to a
+        /// shorter run before 2026-12-24 play it; null when it leaves out the same time. A route on it
+        /// ends its run that way before it switches (<see cref="RouteStaySwitch"/>).</summary>
+        public RouteStayCutPlan PausingAtEveryDock;
+
         /// <summary>How many of <see cref="Cuts"/>, from the first on, lie before the run leaves the
         /// ground: the loop starts that much later, so the flight keeps its times. The rest lie after
         /// everything that is timed and only end the run sooner.</summary>
@@ -90,13 +95,9 @@ namespace Parsek.Logistics
     /// </summary>
     internal static class RouteStayCuts
     {
-        /// <summary>How long the ghost stays docked at each dock on the ground (O5). Applied to
-        /// every dock, so a visit of several docks pauses at each.</summary>
-        internal const double GroundPauseSecondsPerDock = GroundDockPause.SecondsPerDock;
-
-        // Half of the pause follows the dock and half precedes the undock, so the ghost is seen
-        // docking and undocking as recorded and the cut never touches a dock instant.
-        private const double HalfPauseSeconds = GroundPauseSecondsPerDock / 2.0;
+        /// <summary>How long the ghost stays docked at each stop on the ground (O5, 2026-12-19),
+        /// however many docks the stop has.</summary>
+        internal const double GroundPauseSecondsPerStop = GroundDockPause.SecondsPerStop;
 
         // A stay this close to the pause is the pause: 10 s at a game time of years is not 10.0
         // to the bit.
@@ -104,6 +105,9 @@ namespace Parsek.Logistics
 
         // A window and a stop name the same dock.
         private const double SameDockSeconds = 1.0;
+
+        // Two run lengths this close are the same run.
+        private const double SameRunSeconds = 1e-6;
 
         /// <summary>A docked pair that got farther than this from where it docked, in metres, was
         /// driven while docked, and its stay is kept as recorded: the drive is part of the run, and
@@ -138,9 +142,29 @@ namespace Parsek.Logistics
             IReadOnlyList<RouteDockedStay> stays, double spanStartUT, double spanEndUT,
             double timedDockUT = double.NaN, bool nextStationWaits = false)
         {
+            RouteStayCutPlan plan = Plan(stays, spanStartUT, spanEndUT, timedDockUT, nextStationWaits, false);
+            RouteStayCutPlan everyDock = Plan(stays, spanStartUT, spanEndUT, timedDockUT, nextStationWaits, true);
+            if (Math.Abs(everyDock.CutSeconds - plan.CutSeconds) > SameRunSeconds)
+                plan.PausingAtEveryDock = everyDock;
+            return plan;
+        }
+
+        /// <summary>The plan a route plays while its run takes <paramref name="runSeconds"/>. Pure.</summary>
+        internal static RouteStayCutPlan PlayedBy(RouteStayCutPlan plan, double recordedSeconds, double runSeconds)
+        {
+            RouteStayCutPlan everyDock = plan?.PausingAtEveryDock;
+            return everyDock != null
+                && Math.Abs(recordedSeconds - everyDock.CutSeconds - runSeconds) <= SameRunSeconds ? everyDock : plan;
+        }
+
+        private static RouteStayCutPlan Plan(
+            IReadOnlyList<RouteDockedStay> stays, double spanStartUT, double spanEndUT,
+            double timedDockUT, bool nextStationWaits, bool pauseAtEveryDock)
+        {
             var plan = new RouteStayCutPlan();
             if (stays == null)
                 return plan;
+            var stops = new GroundDockPause.Stops();
             var ordered = new List<RouteDockedStay>();
             for (int i = 0; i < stays.Count; i++)
             {
@@ -170,7 +194,9 @@ namespace Parsek.Logistics
                     if (IsBetterWait(stay, plan.NextStay))
                         plan.NextStay = stay;
                 }
-                string kept = Decide(stay, spanStartUT, spanEndUT, freeFromUT, timed, out RouteStayCut cut);
+                int stop = pauseAtEveryDock ? i : stay.GroundStop;
+                string kept = Decide(stay, stops.KeepSeconds(stop), spanStartUT, spanEndUT, freeFromUT, timed, out RouteStayCut cut);
+                stops.Stood(stop, stay.UndockUT - stay.DockUT - cut.LengthSeconds);
                 if (waitsForNext && string.Equals(kept, RouteDockedStays.ReasonOtherStationSearch, StringComparison.Ordinal))
                     kept = KeptPerLaunch;
                 if (kept == null)
@@ -207,7 +233,7 @@ namespace Parsek.Logistics
 
         // Null with the cut set, or the reason the stay is kept.
         private static string Decide(
-            RouteDockedStay stay, double spanStartUT, double spanEndUT, double freeFromUT, bool timed,
+            RouteDockedStay stay, double keepSeconds, double spanStartUT, double spanEndUT, double freeFromUT, bool timed,
             out RouteStayCut cut)
         {
             cut = default(RouteStayCut);
@@ -219,8 +245,10 @@ namespace Parsek.Logistics
                 return timed ? KeptPerLaunch : KeptOtherStation;
             if (!IsLead(stay) && !string.Equals(stay.Row, RouteDockedStays.RowLandedGround, StringComparison.Ordinal))
                 return KeptRowNotCut;
-            double start = stay.DockUT + HalfPauseSeconds;
-            double end = stay.UndockUT - HalfPauseSeconds;
+            // Half of what is kept follows the dock and half precedes the undock, so the ghost is seen
+            // docking and undocking as recorded and the cut never touches a dock instant.
+            double start = stay.DockUT + keepSeconds / 2.0;
+            double end = stay.UndockUT - keepSeconds / 2.0;
             if (!(end - start > MinCutSeconds))
                 return KeptShort;
             // Written so that an unknown end of the run (NaN) keeps the stay.

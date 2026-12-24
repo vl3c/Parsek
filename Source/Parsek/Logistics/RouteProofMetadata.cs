@@ -455,6 +455,28 @@ namespace Parsek
 
         internal bool IsOpen => double.IsNaN(EndUT);
 
+        /// <summary>
+        /// True when the ship ended the window with more of a resource than it began it with, electric
+        /// charge and intake air aside. Unlike <see cref="RouteHarvestCapture.ComputeWindowHarvestedManifest"/>
+        /// it does not ask whether the game still knows the resource. Pure.
+        /// </summary>
+        internal bool GainedCargo
+        {
+            get
+            {
+                if (EndTransportResources == null)
+                    return false;
+                foreach (KeyValuePair<string, ResourceAmount> end in EndTransportResources)
+                {
+                    ResourceAmount start = default(ResourceAmount);
+                    StartTransportResources?.TryGetValue(end.Key, out start);
+                    if (end.Value.amount > start.amount && end.Key != "ElectricCharge" && end.Key != "IntakeAir")
+                        return true;
+                }
+                return false;
+            }
+        }
+
         internal RouteHarvestWindow DeepClone()
         {
             return new RouteHarvestWindow

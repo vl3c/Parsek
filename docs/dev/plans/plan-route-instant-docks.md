@@ -4,10 +4,10 @@ Open steps of this page are ordered in `plan-one-launch-planner.md` section 4 (2
 for loops and routes; this page keeps the detail.
 
 Status 2026-12-23: step 5 is BUILT for ground stops (branch `claude/mission-stays-local`, section
-9.5): a looped mission that is not a route waits 10 s per dock on the ground too. Its stays in orbit
+9.5): a looped mission that is not a route waits 10 s per ground stop too. Its stays in orbit
 are replayed as recorded. Lane LSD-16 is green (2026-12-23).
 Status 2026-12-22: step 2 is BUILT (branch `claude/instant-docks-local`): ground stops leave out the
-docked time beyond 10 s per dock, for new and existing routes. Section 9.2 is the inert half, 9.3 the
+docked time beyond 10 s per stop (per dock until 2026-12-24), for new and existing routes. Section 9.2 is the inert half, 9.3 the
 switch-on. Its flights are owed (RVR-27, RVR-28 and the re-timed relay lanes). Step 3's core for a
 round trip between two orbiting stations is built and switched on (section 9.4); its lane waits for the recorded
 fixture T5.0c.
@@ -275,8 +275,8 @@ steps 1 to 3 have flown.
     of `plan-route-warp-catch-up.md`), not a new mechanism. SUPERSEDED 2026-12-22: that seed leaves
     the newest dock owed, so one delivery would fire at the load, which O8 forbids. The route
     finishes a run under way on its old timing and only then restarts its observation.
-  - A ground visit of several docks at one vessel pauses about 10 s at each dock (built that way
-    2026-12-22; one constant).
+  - A ground visit of several docks at one vessel pauses about 10 s once, at its first dock (owner
+    ruling 2026-12-19; built 2026-12-24, 9.2; until then at each dock).
 
 ### Step 3: orbit docks skip whole orbits
 
@@ -521,8 +521,15 @@ out no longer turns a drive into a flight. A landed stay may hold up to 5 s reco
 stretch's own lap (`onRails=<start>..<end> lap=<s>`), for step 3.
 
 `Logistics/RouteStayCuts.cs` turns the stays into cuts. Only the `landed-ground` row is cut: 5 s after
-the dock and 5 s before the undock stay, so each DOCK keeps 10 s (`GroundPauseSecondsPerDock`, the one
-place that sets it), a visit of several docks included. Everything else is kept with a reason
+the dock and 5 s before the undock stay, so each STOP keeps 10 s (`GroundDockPause.SecondsPerStop`, the
+one place that sets it, for loops too). Since 2026-12-24 a stop of several docks keeps them once (owner
+ruling 2026-12-19, todo ROUTE-GROUND-PAUSE-PER-DOCK): its first dock takes the 10 s, where the cargo
+arrives; a first dock shorter than that leaves the rest to the next; every later dock keeps 0.5 s
+(`TouchSeconds`), because the recordings of the two halves end and start up to 0.06 s beside the dock and
+the undock and a cut may not run into them. The flight between the docks is played as recorded. One stop is every dock in a row
+of the same two ships within 100 m; another ship docked, or mining, in between starts a new one. A route
+saved on the per-dock run ends its run that way (`RouteStayCutPlan.PausingAtEveryDock`), then the usual
+switch between two runs (9.3) takes the shorter one. Everything else is kept with a reason
 (`short-stay`, `row-not-cut`, `outside-run`, `overlaps-another-stay`, or the reader's own). A build
 logs `[Route] Docked stay cuts: id=... run=... cuts=N cut=... shortRun=... [start..end] kept=K
 [window=... reason]` after `Docked stays:`. On `rover-relay-c-recorded`: 160.82 to 207.54 is left out
@@ -697,7 +704,7 @@ recorded: a ground stop between two flights, and one on a re-aimed route or a st
 
 ### 9.5 Step 5, ground stops of looped missions that are not routes (2026-12-23)
 
-What the player sees: a looped mission waits about 10 s at each dock on the ground, as a route does,
+What the player sees: a looped mission waits about 10 s at each stop on the ground, as a route does,
 and its run is that much shorter. Built in the one place every scene's loop units and the Missions
 window's come from (`MissionLoopUnitBuilder.ResolveStayCuts`), so all of them play the same run. The
 plan is `Missions/MissionStayCuts.cs`; the 10 s and the limits are shared with the routes

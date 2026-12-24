@@ -280,7 +280,7 @@ lap), which no flight has shown.
 
 Shape: case 6. A stop on the ground is a LEAD stop when the run was on the ground, round one body, up to it and flies
 away after it, and a TAIL stop when the rest of the run stays on the ground (`landed-ground`, 9.3 of the instant docks
-plan). Both keep 10 s per dock (O5).
+plan). Both keep 10 s per stop (O5; per dock until 2026-12-24).
 
 - Not the solver: no FreeStart or GroundPause place is searched. With S = the seconds left out before the flight, a
   relaunch schedule is built with its launch grid at `ut0 + S` (`MissionRelaunchSchedule.StayCuts.StartLater`). Scoring reads only

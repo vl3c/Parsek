@@ -55,9 +55,9 @@ namespace Parsek.Logistics
 
         /// <summary>Two surface endpoints this close (metres) are the same place: the radius
         /// the endpoint resolver accepts for "the craft standing at the recorded spot"
-        /// (<c>RouteOrchestrator.SurfaceProximityRadiusMeters</c>, pinned equal by a test; a
-        /// literal so this pure rule names nothing in the route runtime).</summary>
-        internal const double SurfacePlaceToleranceMeters = 100.0;
+        /// (<c>RouteOrchestrator.SurfaceProximityRadiusMeters</c>, pinned equal by a test, so this
+        /// pure rule names nothing in the route runtime).</summary>
+        internal const double SurfacePlaceToleranceMeters = GroundDockPause.SamePlaceMeters;
 
         /// <summary>On a body the frozen stock table does not know, two surface endpoints whose
         /// latitude and longitude both agree within this many degrees are the same place.</summary>
@@ -163,6 +163,21 @@ namespace Parsek.Logistics
             if (MinedBetween(mined, earlier.UndockUT, later.DockUT))
                 return ReasonMining;
             return null;
+        }
+
+        /// <summary>
+        /// Whether <paramref name="later"/>, the next window of the same ship, is a dock of the same
+        /// stop for the pause there (<see cref="GroundDockPause.SecondsPerStop"/>): the same two
+        /// vessels at the same place. These are the facts a looped mission's docks are told by
+        /// (<c>MissionStayCuts.NumberStops</c>), so the doubts that only matter for cargo
+        /// (<see cref="FoldRefusal"/>: port or claw, the ship's parts) are not asked. Pure.
+        /// </summary>
+        internal static bool IsSameStop(
+            RouteConnectionWindow earlier, RouteConnectionWindow later, Func<string, double> bodyRadius)
+        {
+            return (MatchVessel(earlier, later) == VesselMatch.Same || IsCrossed(earlier, later))
+                && earlier.UndockUT <= later.DockUT
+                && IsSamePlace(earlier.EndpointAtDock, later.EndpointAtDock, bodyRadius);
         }
 
         /// <summary>

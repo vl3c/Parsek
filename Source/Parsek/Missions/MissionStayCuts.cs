@@ -69,8 +69,8 @@ namespace Parsek
     }
 
     /// <summary>
-    /// The docked time on the ground that a looped mission leaves out, about 10 s per dock staying
-    /// (plan-route-instant-docks.md step 5, owner ruling O11). Unlike a supply route a mission can
+    /// The docked time on the ground that a looped mission leaves out, about 10 s per stop staying
+    /// (plan-route-instant-docks.md step 5, owner rulings O11 and 2026-12-19). Unlike a supply route a mission can
     /// draw several ships at once, so a stretch is left out only when EVERY ship the loop draws
     /// stands still on the ground from one end of it to the other: anything else would jump. The
     /// other rules are the route's (<see cref="GroundDockPause"/>, plan-one-wait-schedule.md 4.5):
@@ -102,11 +102,15 @@ namespace Parsek
 
         private const int MaxLoggedStays = 8;
 
-        private struct Stay
+        private sealed class Stay
         {
             public double DockUT;
             public double UndockUT;
+            public BranchPoint Dock;
+            public BranchPoint Undock;
             public HashSet<string> Keys;
+            /// <summary>The stop on the ground this dock belongs to.</summary>
+            public int Stop;
         }
 
         private enum Stood { Still, Moved, Flew, ComesOrGoes, Unread, Absent }
@@ -126,14 +130,17 @@ namespace Parsek
                 Drawn = drawn,
             };
             List<Stay> stays = CollectStays(recordings, branchPoints);
+            NumberStops(stays, recordings, drawn, bodyRadius);
+            var stops = new GroundDockPause.Stops();
             double freeFromUT = spanStartUT;
             for (int i = 0; i < stays.Count; i++)
             {
                 Stay stay = stays[i];
-                string reason = Decide(stay, drawn, spanStartUT, spanEndUT, freeFromUT, bodyRadius,
+                string reason = Decide(stay, stops.KeepSeconds(stay.Stop), drawn, spanStartUT, spanEndUT, freeFromUT, bodyRadius,
                     out bool lead, out MissionStayCutPlan.Cut cut, out string recordingId, out string missingBody);
                 if (missingBody != null)
                     plan.MissingBody = missingBody;
+                stops.Stood(stay.Stop, stay.UndockUT - stay.DockUT - cut.LengthSeconds);
                 if (reason != null)
                 {
                     plan.Kept.Add(new MissionStayCutPlan.KeptStay
@@ -171,7 +178,7 @@ namespace Parsek
                     continue;
                 var stay = new Stay
                 {
-                    DockUT = dock.UT, UndockUT = double.NaN,
+                    DockUT = dock.UT, UndockUT = double.NaN, Dock = dock,
                     Keys = new HashSet<string>(StringComparer.Ordinal) { key }
                 };
                 double fromUT = dock.UT;
@@ -183,6 +190,7 @@ namespace Parsek
                     if (end.Type == BranchPointType.Undock)
                     {
                         stay.UndockUT = end.UT;
+                        stay.Undock = end;
                         break;
                     }
                     if (end.Type != BranchPointType.VesselSwitchContinuation
@@ -196,6 +204,117 @@ namespace Parsek
             stays.Sort((a, b) => a.DockUT.CompareTo(b.DockUT));
             return stays;
         }
+
+        // A dock belongs to the stop of the last dock before it that either ship took part in, when both
+        // did, at the same place, and neither mined in between (GroundDockPause.SecondsPerStop). Any doubt
+        // makes it a stop of its own, which only waits longer.
+        private static void NumberStops(
+            List<Stay> stays, IDictionary<string, Recording> recordings,
+            List<MissionStayCutPlan.DrawnRecording> drawn, Func<string, double> bodyRadius)
+        {
+            for (int i = 0; i < stays.Count; i++)
+            {
+                stays[i].Stop = i;
+                for (int j = i - 1; j >= 0; j--)
+                {
+                    List<Recording> halves = HalvesDockingAgain(recordings, stays[j], stays[i]);
+                    if (halves.Count == 0)
+                        continue;
+                    if (halves.Count == 2 && SamePlace(stays[j], stays[i], drawn, bodyRadius)
+                        && !Mined(recordings, halves, stays[j].UndockUT, stays[i].DockUT))
+                        stays[i].Stop = stays[j].Stop;
+                    break;
+                }
+            }
+        }
+
+        // The ships an undock set apart that take part in the later dock. A dock with one recorded side
+        // names the other by its pid.
+        private static List<Recording> HalvesDockingAgain(IDictionary<string, Recording> recordings, Stay before, Stay later)
+        {
+            var again = new List<Recording>();
+            if (before.Undock?.ChildRecordingIds == null || !(before.UndockUT <= later.DockUT))
+                return again;
+            var sides = new List<Recording>();
+            for (int i = 0; later.Dock.ParentRecordingIds != null && i < later.Dock.ParentRecordingIds.Count; i++)
+            {
+                if (recordings.TryGetValue(later.Dock.ParentRecordingIds[i] ?? "", out Recording side) && side != null)
+                    sides.Add(side);
+            }
+            uint named = sides.Count < 2 ? later.Dock.TargetVesselPersistentId : 0;
+            for (int i = 0; i < before.Undock.ChildRecordingIds.Count; i++)
+            {
+                if (recordings.TryGetValue(before.Undock.ChildRecordingIds[i] ?? "", out Recording half) && half != null
+                    && (sides.Exists(side => IsSameVessel(side, half))
+                        || (named != 0 && half.VesselPersistentId == named)))
+                    again.Add(half);
+            }
+            return again;
+        }
+
+        private static bool IsSameVessel(Recording a, Recording b)
+            => VesselLaunchIdentity.RecordingsShareLaunch(a, b)
+                || VesselLaunchIdentity.GuidsPositivelySameIdentity(a.RecordedVesselGuid, b.RecordedVesselGuid);
+
+        private static bool Mined(
+            IDictionary<string, Recording> recordings, List<Recording> ships, double fromUT, double toUT)
+        {
+            foreach (Recording rec in recordings.Values)
+            {
+                if (rec != null && rec.MinedBetween(fromUT, toUT) && ships.Exists(ship => IsSameVessel(ship, rec)))
+                    return true;
+            }
+            return false;
+        }
+
+        private static bool SamePlace(
+            Stay before, Stay later, List<MissionStayCutPlan.DrawnRecording> drawn, Func<string, double> bodyRadius)
+        {
+            return TryPlace(before, before.UndockUT, drawn, out string bodyA, out double latA, out double lonA)
+                && TryPlace(later, later.DockUT, drawn, out string bodyB, out double latB, out double lonB)
+                && string.Equals(bodyA, bodyB, StringComparison.Ordinal)
+                && LaunchAreaGeometry.SurfaceDistanceMeters(latA, lonA, latB, lonB, ReadRadius(bodyRadius, bodyA))
+                    <= GroundDockPause.SamePlaceMeters;
+        }
+
+        // Where the docked pair stood at the recorded place nearest to an instant.
+        private static bool TryPlace(
+            Stay stay, double ut, List<MissionStayCutPlan.DrawnRecording> drawn,
+            out string body, out double latitude, out double longitude)
+        {
+            body = null;
+            latitude = longitude = double.NaN;
+            double nearest = double.PositiveInfinity;
+            for (int d = 0; d < drawn.Count; d++)
+            {
+                Recording rec = drawn[d].Recording;
+                if (!stay.Keys.Contains(KeyOf(rec) ?? ""))
+                    continue;
+                if (body == null && rec.SurfacePos.HasValue)
+                {
+                    body = rec.SurfacePos.Value.body;
+                    latitude = rec.SurfacePos.Value.latitude;
+                    longitude = rec.SurfacePos.Value.longitude;
+                }
+                for (int i = 0; rec.TrackSections != null && i < rec.TrackSections.Count; i++)
+                {
+                    List<TrajectoryPoint> points = BodyFixedPoints(rec.TrackSections[i]);
+                    for (int p = 0; points != null && p < points.Count; p++)
+                    {
+                        if (!(Math.Abs(points[p].ut - ut) < nearest))
+                            continue;
+                        nearest = Math.Abs(points[p].ut - ut);
+                        body = points[p].bodyName;
+                        latitude = points[p].latitude;
+                        longitude = points[p].longitude;
+                    }
+                }
+            }
+            return body != null;
+        }
+
+        private static List<TrajectoryPoint> BodyFixedPoints(TrackSection section)
+            => section.referenceFrame == ReferenceFrame.Absolute ? section.frames : section.bodyFixedFrames;
 
         private static bool TryKey(IDictionary<string, Recording> recordings, string recordingId, out string key)
         {
@@ -231,7 +350,7 @@ namespace Parsek
 
         // Null with the cut set, or the reason the stay is played as recorded.
         private static string Decide(
-            Stay stay, List<MissionStayCutPlan.DrawnRecording> drawn, double spanStartUT, double spanEndUT, double freeFromUT,
+            Stay stay, double keepSeconds, List<MissionStayCutPlan.DrawnRecording> drawn, double spanStartUT, double spanEndUT, double freeFromUT,
             Func<string, double> bodyRadius, out bool lead, out MissionStayCutPlan.Cut cut,
             out string recordingId, out string missingBody)
         {
@@ -241,7 +360,7 @@ namespace Parsek
             missingBody = null;
             if (double.IsNaN(stay.UndockUT))
                 return KeptNoUndock;
-            double half = GroundDockPause.SecondsPerDock / 2.0;
+            double half = keepSeconds / 2.0;
             double start = stay.DockUT + half;
             double end = stay.UndockUT - half;
             if (!(end - start > GroundDockPause.MinCutSeconds))
@@ -324,8 +443,7 @@ namespace Parsek
                 for (int i = 0; rec.TrackSections != null && i < rec.TrackSections.Count; i++)
                 {
                     TrackSection s = rec.TrackSections[i];
-                    List<TrajectoryPoint> fixedPoints =
-                        s.referenceFrame == ReferenceFrame.Absolute ? s.frames : s.bodyFixedFrames;
+                    List<TrajectoryPoint> fixedPoints = BodyFixedPoints(s);
                     if (s.endUT > startUT && s.startUT < endUT)
                     {
                         sections = true;
@@ -453,8 +571,7 @@ namespace Parsek
                         || s.environment == SegmentEnvironment.ExoBallistic
                         || s.environment == SegmentEnvironment.ExoPropulsive)
                         return false;
-                    List<TrajectoryPoint> fixedPoints =
-                        s.referenceFrame == ReferenceFrame.Absolute ? s.frames : s.bodyFixedFrames;
+                    List<TrajectoryPoint> fixedPoints = BodyFixedPoints(s);
                     if (fixedPoints != null && fixedPoints.Count > 0
                         && !string.Equals(fixedPoints[0].bodyName, body, StringComparison.Ordinal))
                         return false;

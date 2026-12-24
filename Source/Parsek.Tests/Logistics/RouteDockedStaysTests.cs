@@ -770,6 +770,54 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(cargo, stays[1].CargoMoved);
         }
 
+        // catches: a stop of several docks numbered apart, or two stops as one: another vessel, another
+        // place and mining each start a new one; the claw after the port, or a pair docked from the other
+        // half, is the same pair (RouteVisits.IsSameStop, the facts a looped mission's docks are told by).
+        [Theory]
+        [InlineData("same", true)]
+        [InlineData("no-stop-kept", true)]
+        [InlineData("crossed", true)]
+        [InlineData("other-vessel", false)]
+        [InlineData("other-place", false)]
+        [InlineData("claw", true)]
+        [InlineData("mined", false)]
+        [InlineData("mined-by-another", true)]
+        public void StoredRoute_TheDocksOfOneStopShareItsNumber(string what, bool same)
+        {
+            var s = new Shape(Kerbin, true, Kerbin, true, rootA: 777u, rootB: 999u);
+            RouteConnectionWindow first = s.DockA.RouteConnectionWindows.Single();
+            RouteConnectionWindow again = Window("dock-A2", 420.0, 460.0, Kerbin, true, what == "other-vessel" ? 888u : 777u);
+            var ship = new List<uint> { 1u, 2u };
+            var depot = new List<uint> { 3u, 4u };
+            first.TransportPartPersistentIds = ship;
+            first.EndpointPartPersistentIds = depot;
+            again.TransportPartPersistentIds = what == "crossed" ? depot : ship;
+            again.EndpointPartPersistentIds = what == "crossed" ? ship : depot;
+            if (what == "claw")
+                again.TransferKind = RouteConnectionKind.Grapple;
+            RouteEndpoint place = again.EndpointAtDock.Value;
+            if (what == "other-place")
+                place.Latitude += 0.1;
+            if (what == "crossed")
+                place.RootPartUId = 555u;
+            again.EndpointAtDock = place;
+            s.DockA.RouteConnectionWindows.Add(again);
+            var drilled = new List<RouteHarvestWindow> { new RouteHarvestWindow { StartUT = 402.0 } };
+            Recording other = Rec("other");
+            s.Tree.Recordings[other.RecordingId] = other;
+            (what == "mined" ? s.LegB : other).RouteHarvestWindows = what.StartsWith("mined") ? drilled : null;
+            s.LegB.TrackSections.Add(Section(SegmentEnvironment.SurfaceMobile, 460.0, 600.0));
+            var stops = new List<RouteStop>
+            {
+                new RouteStop { RecordedDockUT = what == "no-stop-kept" ? 600.0 : 100.0 }, new RouteStop { RecordedDockUT = 600.0 }
+            };
+
+            List<RouteDockedStay> stays = ReadStored(s, stops, new List<RouteDrawnStretch> { Drawn(s.LegB, 400.0, 600.0) });
+
+            Assert.Equal(2, stays.Count);
+            Assert.Equal(same, stays[0].GroundStop == stays[1].GroundStop);
+        }
+
         // catches: two pieces of one stay on different orbits (or another body) averaged into
         // one period.
         [Fact]

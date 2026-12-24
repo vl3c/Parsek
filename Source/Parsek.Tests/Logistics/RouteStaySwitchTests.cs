@@ -197,6 +197,63 @@ namespace Parsek.Tests.Logistics
                 && l.Contains("site=running"));
         }
 
+        // The relay with its stop at B flown as two docks (RelayWithRedock): 14.18 s and 22.54 s docked,
+        // 20 s flown between them. 10 s stay at the first dock and 0.5 s at the second.
+        private const double RedockCut = Recorded - 4.18 - 22.04;
+        private const double RedockCutEveryDock = Recorded - 4.18 - 12.54;
+
+        // catches: the pause taken at every dock of one stop, the flight between two docks left out, or
+        // the cargo of the stop off its first dock.
+        [Fact]
+        public void StopWithTwoDocks_PausesOnce_AndFliesBetweenThem()
+        {
+            Route route = StoreRelay(RouteStatus.Paused, change: RelayWithRedock.Apply);
+            Tick(9000.0, 9000.0);
+
+            Assert.Equal(RedockCut, route.RunLengthSeconds, 3);
+            Assert.Equal("160.82..165 190.25..212.29", string.Join(" ", route.StayCutPlan.Cuts.Select(c =>
+                c.StartUT.ToString("0.##", CultureInfo.InvariantCulture) + ".."
+                + c.EndUT.ToString("0.##", CultureInfo.InvariantCulture))));
+            LoopUnit unit = RouteOrchestrator.ResolveLoopUnit(route, 9000.0).Value;
+            // Dock 44.38 s after the launch, undock 10 s later, 20 s beside B, dock again for 0.5 s.
+            foreach ((double after, double plays) in new[]
+                { (44.38, 155.82), (54.38, 170.0), (64.38, 180.0), (74.38, 190.0), (74.88, 212.54), (RedockCut - 0.01, 274.17) })
+            {
+                Assert.True(RouteLoopClock.TryGetRouteLoopState(
+                    unit, unit.PhaseAnchorUT + 2 * unit.CadenceSeconds + after, out double loopUT, out _, out _));
+                Assert.Equal(plays, loopUT, 2);
+            }
+
+            route.Status = RouteStatus.Active;
+            RouteOrchestrator.RestartLoopObservation(route, 9000.0);
+            Tick(9001.0, 9000.0 + 2 * RedockCut + 1.0);
+            Assert.Equal(Expected(9000.0 + FirstDock, 9000.0 + RedockCut,
+                9000.0 + RedockCut + FirstDock, 9000.0 + 2 * RedockCut), Flown());
+        }
+
+        // catches: a route saved while it paused at every dock put on the shorter run in the middle of a
+        // run, or one of its deliveries lost or doubled when it changes.
+        [Fact]
+        public void RouteThatPausedAtEveryDock_EndsItsRunThatWay_ThenPausesOnce()
+        {
+            Route route = StoreRelay(RouteStatus.Active, change: RelayWithRedock.Apply);
+            route.RunLengthSeconds = route.DispatchInterval = RedockCutEveryDock;
+
+            Tick(Anchor + 10.0, Anchor + 145.0);
+            Assert.Equal(RedockCutEveryDock, route.RunLengthSeconds);
+            LoopUnit unit = RouteOrchestrator.ResolveLoopUnit(route, Anchor + 90.0).Value;
+            // 90 s after the launch: 35.7 s after the first undock, so past the second one, 10 s docked.
+            Assert.True(RouteLoopClock.TryGetRouteLoopState(unit, Anchor + 90.0, out double loopUT, out _, out _));
+            Assert.Equal(111.44 + 90.0 + 16.72, loopUT, 1);
+
+            Tick(Anchor + 146.0, Anchor + 450.0);
+            double launch = Anchor + RedockCutEveryDock;
+            Assert.Equal(RedockCut, route.RunLengthSeconds, 3);
+            Assert.Equal(RedockCut, route.DispatchInterval, 3);
+            Assert.Equal(Expected(Anchor + FirstDock, launch, launch + FirstDock, launch + RedockCut,
+                launch + RedockCut + FirstDock, launch + 2 * RedockCut), Flown());
+        }
+
         // catches: the ghost jumping at the switch: the clock reads the same recorded instant
         // just before and just after it.
         [Fact]

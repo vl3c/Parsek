@@ -381,7 +381,7 @@ Instant docks (plan `plan-route-instant-docks.md` section 1, O1 to O11):
 
 - 2026-12-13: docked time does not count in a run, loading is instant; the window change first;
   docked time is a wait place the schedule may use.
-- 2026-12-19: the 10 s pause comes once per ground stop, not per dock (built per dock, todo
+- 2026-12-19: the 10 s pause comes once per ground stop, not per dock (built 2026-12-24, todo
   `ROUTE-GROUND-PAUSE-PER-DOCK`).
 - 2026-12-16: a ground stop pauses about 10 s (chosen over the recommended "leaves at once"); a
   station stop waits for the station's lap; a dock with no cargo is a stop like any other; every

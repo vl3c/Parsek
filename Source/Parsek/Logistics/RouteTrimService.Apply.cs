@@ -219,7 +219,7 @@ namespace Parsek.Logistics
             for (int i = 0; i < plan.Kept.Count; i++)
             {
                 RouteKeptStay kept = plan.Kept[i];
-                if (kept.Stay.StaySeconds > RouteStayCuts.GroundPauseSecondsPerDock
+                if (kept.Stay.StaySeconds > RouteStayCuts.GroundPauseSecondsPerStop
                     && !string.Equals(kept.Reason, RouteStayCuts.KeptShort, StringComparison.Ordinal))
                     preview.KeptStays.Add(kept.Stay);
             }

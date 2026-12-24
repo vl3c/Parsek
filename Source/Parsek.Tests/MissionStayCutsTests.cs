@@ -158,6 +158,104 @@ namespace Parsek.Tests
                 "Docked stays of the loop: mission='Relay' run=264.2 cuts=2 cut=97.86 shortRun=166.34 lead=0 [160.82..207.54] [279.18..330.32] kept=0"));
         }
 
+        // catches: the pause taken at every dock of one stop, the 20 s flight between the two docks left
+        // out, or the re-dock not told because the partner's own recording is missing (the dock then
+        // names it by pid).
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void StopWithTwoDocks_PausesOnce_AsTheRouteDoes(bool bothSidesRecorded)
+        {
+            Relay relay = LoadRelay();
+            RelayWithRedock.Apply(relay.Tree, bothSidesRecorded);
+            relay.Committed = relay.Tree.Recordings.Values.ToList();
+            LoopUnit unit = relay.Build(relay.NewMission());
+
+            Assert.Equal("160.82+4.18,190.25+22.04,279.18+51.14",
+                Describe(unit).Split('|').Single(s => s.StartsWith("cuts=")).Substring(5));
+        }
+
+        // The docks of one stop end where another ship, another place or mining comes between them, and
+        // the pause goes to the stop's docks in their order until 10 s are used up.
+        [Theory]
+        [InlineData("another-place", 12.54)]
+        [InlineData("near-by", 22.04)]
+        [InlineData("mined", 12.54)]
+        [InlineData("mined-nothing", 22.04)]
+        [InlineData("another-ship", 12.54)]
+        [InlineData("first-dock-4s", 16.54)]
+        [InlineData("first-dock-drove", 22.04)]
+        public void WhatTheSecondDockLeavesOut(string what, double seconds)
+        {
+            Relay relay = LoadRelay();
+            RelayWithRedock.Apply(relay.Tree);
+            Recording first = relay.Rec(RoverRelayCOracleTests.PickupRecordingId);
+            Recording waiting = relay.Rec(RelayWithRedock.BetweenC);
+            Recording second = relay.Rec(RelayWithRedock.Redocked);
+            BranchPoint dock = relay.Tree.BranchPoints.Single(b => b.UT < 156.0);
+            BranchPoint letGo = relay.Tree.BranchPoints.Single(b => b.Id == "let-go");
+            switch (what)
+            {
+                case "another-place": MoveNorth(second, 130.0); break;
+                case "near-by": MoveNorth(second, 70.0); break;
+                case "mined": waiting.RouteHarvestWindows = Drilled("Ore"); break;
+                case "mined-nothing": waiting.RouteHarvestWindows = Drilled("ElectricCharge"); break;
+                case "another-ship":
+                    relay.Tree.BranchPoints.Add(new BranchPoint
+                    {
+                        Id = "d", UT = 175.0, Type = BranchPointType.Dock, TargetVesselPersistentId = 4242,
+                        ParentRecordingIds = { waiting.RecordingId }, ChildRecordingIds = { "with-d" }
+                    });
+                    relay.Tree.BranchPoints.Add(new BranchPoint
+                    {
+                        Id = "d-off", UT = 180.0, Type = BranchPointType.Undock,
+                        ParentRecordingIds = { "with-d" }, ChildRecordingIds = { "c-again" }
+                    });
+                    relay.Tree.Recordings["with-d"] = new Recording { RecordingId = "with-d" };
+                    relay.Tree.Recordings["c-again"] = new Recording
+                    {
+                        RecordingId = "c-again", VesselPersistentId = waiting.VesselPersistentId,
+                        RecordedVesselGuid = waiting.RecordedVesselGuid
+                    };
+                    break;
+                case "first-dock-4s": dock.UT = 166.0; break;
+                case "first-dock-drove":
+                    first.TrackSections = new List<TrackSection> { Ground(first.Points[0], 155.82, 170.0, 30.0) };
+                    break;
+            }
+            List<MissionStayCutPlan.DrawnRecording> drawn = relay.Tree.Recordings.Values
+                .Where(r => r.TrackSections.Count > 0 && r.VesselName != "A" && r.RecordingId != waiting.RecordingId
+                    && r.RecordingId != RelayWithRedock.BetweenB)
+                .Select(r => new MissionStayCutPlan.DrawnRecording { Recording = r, StartUT = r.StartUT, EndUT = r.EndUT }).ToList();
+            MissionStayCutPlan plan = MissionStayCuts.Plan(
+                relay.Tree.Recordings, relay.Tree.BranchPoints, drawn, 111.44, 375.64, relay.Bodies.Radius);
+
+            MissionStayCutPlan.Cut cut = plan.Cuts.Single(c => c.StartUT > 189.0 && c.EndUT < 213.0);
+            Assert.Equal(seconds, cut.LengthSeconds, 2);
+            Assert.Equal(letGo.UT, 170.0);
+        }
+
+        private static void MoveNorth(Recording rec, double metres)
+        {
+            foreach (TrackSection s in rec.TrackSections)
+                for (int i = 0; s.frames != null && i < s.frames.Count; i++)
+                {
+                    TrajectoryPoint p = s.frames[i];
+                    p.latitude += metres / (600000.0 * Math.PI / 180.0);
+                    s.frames[i] = p;
+                }
+        }
+
+        private static List<RouteHarvestWindow> Drilled(string resource) => new List<RouteHarvestWindow>
+        {
+            new RouteHarvestWindow
+            {
+                StartUT = 172.0, EndUT = 188.0,
+                StartTransportResources = new Dictionary<string, ResourceAmount> { { resource, new ResourceAmount { amount = 1.0 } } },
+                EndTransportResources = new Dictionary<string, ResourceAmount> { { resource, new ResourceAmount { amount = 5.0 } } }
+            }
+        };
+
         // catches: a number the player chose changed, an automatic interval left at the recorded
         // run, or copies that overlap drawn over a cut (they are placed without it).
         [Theory]

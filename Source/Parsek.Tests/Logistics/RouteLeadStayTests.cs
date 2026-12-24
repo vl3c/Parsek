@@ -22,7 +22,7 @@ namespace Parsek.Tests.Logistics
         private const string TreeId = "c9ef80ee91b34de2b3717a4fb8bd1226";
         private const string LaunchId = "44129e52aec64f08b25cdd3ca22ea34d";
         private const double Stay = 200.0;
-        private const double Left = Stay - RouteStayCuts.GroundPauseSecondsPerDock;
+        private const double Left = Stay - RouteStayCuts.GroundPauseSecondsPerStop;
 
         private readonly List<string> logLines = new List<string>();
         private readonly L.LoadedFixture fixture;

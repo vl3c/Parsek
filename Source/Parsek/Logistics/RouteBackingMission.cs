@@ -2014,9 +2014,12 @@ namespace Parsek.Logistics
             // The docked time the loop leaves out. Handed over only while the route runs the cut
             // run: an unswitched route keeps its recorded timing until RouteStaySwitch moves it.
             ResolveStayCutPlan(route, mission, originStation && destination.Found ? destination.DockUT : double.NaN);
-            IReadOnlyList<GhostPlaybackLogic.LoopCut> stayCuts = route.HasCutRun ? route.StayLoopCuts : null;
+            // One already on a cut run with other cuts plays those until then too.
+            RouteStayCutPlan played = RouteStayCuts.PlayedBy(route.StayCutPlan, route.TransitDuration, route.RunLengthSeconds);
+            IReadOnlyList<GhostPlaybackLogic.LoopCut> stayCuts = !route.HasCutRun ? null
+                : ReferenceEquals(played, route.StayCutPlan) ? route.StayLoopCuts : ToLoopCuts(played.Cuts);
             mission.DockedStayCuts = stayCuts;
-            mission.DockedStayLeadCuts = stayCuts != null ? route.StayCutPlan.LeadCuts : 0;
+            mission.DockedStayLeadCuts = stayCuts != null ? played.LeadCuts : 0;
             HandOverWaits(route.StayCutPlan, destination.StationPid, mission);
 
             mission.LoopPlayback = true;

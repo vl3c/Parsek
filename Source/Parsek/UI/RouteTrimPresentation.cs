@@ -389,7 +389,7 @@ namespace Parsek
             return preview != null && preview.Eligible && RouteTrimService.KeptSecondsIn(row, preview) > 0.0;
         }
 
-        // What the route does at a stop it leaves again: waits the pause at each dock, or keeps the
+        // What the route does at a stop it leaves again: waits the pause of the stop, or keeps the
         // recorded wait. The plain sentence for a stay shorter than the pause and while unknown.
         private static string DockedWaitText(RouteTrimSection row, RouteTrimPreview preview)
         {

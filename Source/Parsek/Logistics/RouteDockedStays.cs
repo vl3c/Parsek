@@ -64,6 +64,12 @@ namespace Parsek.Logistics
         /// whose net cargo is nothing, or an empty claw grab, dropped by the analysis).</summary>
         public int StopIndex = -1;
 
+        /// <summary>The stop on the ground this dock belongs to, for the pause it keeps
+        /// (<see cref="GroundDockPause.SecondsPerStop"/>): the docks of one stop share a number.
+        /// Unlike <see cref="StopIndex"/> it also tells the docks where the route moves nothing.
+        /// Read for a stored route.</summary>
+        public int GroundStop;
+
         /// <summary>The cargo window's id as the analysis and the Trim window name it.</summary>
         public string WindowId;
 
@@ -215,7 +221,7 @@ namespace Parsek.Logistics
         internal const int MaxLoggedStays = 8;
 
         /// <summary>A landed stay's movement is only known when its recorded places start and end
-        /// within this many seconds of the dock and the undock: the pause the ghost keeps there.</summary>
+        /// within this many seconds of the dock and the undock: half the pause of a stop.</summary>
         internal const double MovementEdgeSeconds = 5.0;
 
         internal const string RowNone = "-";
@@ -333,9 +339,12 @@ namespace Parsek.Logistics
                 return stays;
             List<WindowEntry> windows = CollectWindows(recordings, transportRecordingIds, NoAnalysisStops);
             int visit = -1;
+            int groundStop = 0;
             for (int i = 0; i < windows.Count; i++)
             {
                 RouteConnectionWindow w = windows[i].Window;
+                if (i > 0 && !ContinuesGroundStop(windows[i - 1].Window, w, recordings, transportRecordingIds, bodyRadius))
+                    groundStop = i;
                 int stop = FindStoredStop(stops, w.DockUT);
                 if (stop >= 0)
                     visit = stop;
@@ -345,6 +354,7 @@ namespace Parsek.Logistics
                     continue;
                 RouteDockedStay stay = Describe(windows[i], NoAnalysisStops);
                 stay.StopIndex = visit;
+                stay.GroundStop = groundStop;
                 stay.CargoMoved = visit >= 0 && MovesCargo(stops[visit]);
                 stay.Reason = placement;
                 if (placement == null)
@@ -356,6 +366,22 @@ namespace Parsek.Logistics
         }
 
         private static readonly List<RouteAnalysisStop> NoAnalysisStops = new List<RouteAnalysisStop>();
+
+        private static bool ContinuesGroundStop(RouteConnectionWindow before, RouteConnectionWindow w,
+            IDictionary<string, Recording> recordings, ICollection<string> transportRecordingIds,
+            Func<string, double> bodyRadius)
+        {
+            if (!RouteVisits.IsSameStop(before, w,
+                    body => TryLookup(bodyRadius, body, out double radius) ? radius : double.NaN))
+                return false;
+            foreach (string id in transportRecordingIds)
+            {
+                if (id != null && recordings.TryGetValue(id, out Recording rec) && rec != null
+                    && rec.MinedBetween(before.UndockUT, w.DockUT))
+                    return false;
+            }
+            return true;
+        }
 
         // The stop recorded at this dock; a one-stop route keeps no dock on its stop, and that
         // stop's dock ends the run, so it has no stay to name.

@@ -37,11 +37,13 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
-## ROUTE-GROUND-PAUSE-PER-DOCK: a ground stop with several docks waits 10 s at every dock, not once [FILED 2026-12-23 while collecting the owner's decisions; read from code; supply routes and looped missions, low; not built]
+## ~~ROUTE-GROUND-PAUSE-PER-DOCK: a ground stop with several docks waits 10 s at every dock, not once~~ [FILED 2026-12-23; BUILT 2026-12-24, branch `local/pause`; supply routes and looped missions, low; no flight yet]
 
-- Owner ruling 2026-12-19 (card): the pause of about 10 s comes once per ground stop (visit), not per dock. It never reached the plan, so step 2 of instant docks was built per dock (`GroundDockPause.SecondsPerDock`, read by `RouteStayCuts` and `MissionStayCuts`), and `docs/parsek-logistics-supply-routes-design.md` 5.7 and `plan-route-instant-docks.md` describe that.
-- Seen by the player: a stop where the ship docks three times takes about 30 s instead of 10 s.
-- To settle when building: which dock keeps the pause, and that the flight between two docks of one visit still plays. A run gets shorter, so existing routes need the re-baseline the ground cuts already use.
+- Owner ruling 2026-12-19 (card): the pause of about 10 s comes once per ground stop (visit), not per dock. Step 2 of instant docks was built per dock, so a stop with three docks took about 30 s.
+- ~~Fix:~~ `GroundDockPause.SecondsPerStop` (was `SecondsPerDock`) and `GroundDockPause.Stops`, read by loops (`MissionStayCuts`) and routes (`RouteStayCuts`): the stop's first dock keeps the 10 s, because the cargo arrives there; a first dock shorter than that leaves the rest to the next one; every later dock keeps 0.5 s (`TouchSeconds`). Not zero: a recording of a docked half ends or starts up to 0.06 s beside the dock or undock, and a cut may not run into it. The flight between the docks plays as recorded.
+- One stop: every dock in a row of the same two ships at one place (100 m). A dock with another ship, or mining, in between starts a new stop, and so does any doubt (it only waits longer). Loops read it from the branch points (`MissionStayCuts.NumberStops`), routes from the cargo windows (`RouteVisits.IsSameStop`). Known difference: a third ship docking with the depot in between ends the stop for a loop; a route sees only its own ship's docks.
+- Existing routes: a run under way on the per-dock run ends that way (`RouteStayCutPlan.PausingAtEveryDock`), then `RouteStaySwitch` moves the route to the shorter one. Loops save no plan and are planned again at the load.
+- Open: no recorded fixture docks the same two ships twice on the ground, so no lane covers it. Wanted: a rover that docks at a depot, undocks, docks there again and drives on, as a route and as a loop.
 
 ---
 
