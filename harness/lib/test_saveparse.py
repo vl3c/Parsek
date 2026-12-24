@@ -2388,6 +2388,27 @@ class CommittedFixtureSweepTests(unittest.TestCase):
                              "ce180cdd0d794a83ba2bc4430ca29056"],
             "schemaGeneration": 4,
         },
+        # --- A SHIP WITH A DOCKING PORT IN MINMUS ORBIT ------------------
+        # PROVENANCE: minmus-dock-ship-recorded <- MDK-0-minmus-docking-ship-record, run
+        # 2026-12-24_0250, --keep-parsek. B12's flight by the docking Kerbal X, cut by split
+        # rule 4: the ship in five pieces (212.4 ascent, 301.2 circularization, 454.4 the stage
+        # drop, 279428.6 the capture), six boosters, and the spent stage left round Kerbin
+        # (2d72b9e2, whose drop made the rewind point).
+        "minmus-dock-ship-recorded": {
+            "trees": 1, "committedTrees": 1, "recordings": 12,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 1,
+            "rewind_retirements": 0,
+            "terminalStates": {"Orbiting": 2, "Destroyed": 6},
+            "branchPoints": {"JointBreak": 5},
+            "minAuthoritativeSidecars": 44,
+            "recordingIds": ["bc57d9b49c9d4f88b03541459637ec36",
+                             "5dd04afb648f46fdb5514de56cbb3787",
+                             "5132c0547bff48d8b20e4e661eafebc7",
+                             "c7cc3bd6a8474adf85223b14858bae0e",
+                             "2188178f190144c88408815019d31e8e",
+                             "2d72b9e23ed142a0b10040d6911bd9d2"],
+            "schemaGeneration": 4,
+        },
         # --- THE EVE (INWARD-TRANSFER) LOOP-VALIDATION FIXTURE ------------
         # PROVENANCE: eve-orbit-recorded <- B16-eve-orbit, run
         # 2026-08-11_0718, PASS attempt 1, wall 1843 s / mission 1769 s
@@ -4160,6 +4181,64 @@ class CommittedFixtureSweepTests(unittest.TestCase):
             "recordingIds": ["d23e453bc982482b850ce717ba83bffd",
                              "caa6190c37f74e928bfcdc8652ef3910",
                              "1331a21bddfb49418be6ebec99dabf98"],
+            "schemaGeneration": 4,
+        },
+        # --- KERBIN'S GROUND TO TWO DUNA STATIONS, ONE TREE --------------
+        # PROVENANCE: duna-two-stations-recorded <- DSS-1-second-duna-station-dock-record, run
+        # 2026-12-24_0416, --keep-parsek. duna-second-station's 13 recordings plus four: the ship
+        # taken up again (93f19261, 188 s after its last recording ended), the pair docked at
+        # Duna Station II (acf1f6b7), and the ship and the station after the undock. No route.
+        "duna-two-stations-recorded": {
+            "trees": 1, "committedTrees": 1, "recordings": 17,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 1,
+            "rewind_retirements": 0,
+            "terminalStates": {"Destroyed": 6, "Docked": 3, "Orbiting": 5},
+            "branchPoints": {"Dock": 2, "JointBreak": 5, "Launch": 1, "Undock": 2,
+                             "VesselSwitchContinuation": 1},
+            "minAuthoritativeSidecars": 65,
+            "recordingIds": ["d23e453bc982482b850ce717ba83bffd",
+                             "caa6190c37f74e928bfcdc8652ef3910",
+                             "1331a21bddfb49418be6ebec99dabf98",
+                             "93f19261-3488-4752-aad5-40280a29be74",
+                             "acf1f6b703574877b9f2789b5f9cdd57",
+                             "2e0abdee916b420695edbb1a8671d885",
+                             "33986f2b80f941b2927af5d86db3abfe"],
+            "schemaGeneration": 4,
+        },
+        # PROVENANCE: duna-station-ike-recorded <- DSI-1-duna-station-ike-orbit-record, run
+        # 2026-12-24_0623 attempt 2. The committed tree plus its in-flight copy (the save was
+        # written while the ship was still being recorded), which counts as one tree.
+        "duna-station-ike-recorded": {
+            "trees": 1, "committedTrees": 1, "recordings": 18,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 0,
+            "rewind_retirements": 0,
+            "terminalStates": {"Destroyed": 6, "Docked": 2, "Orbiting": 5},
+            "branchPoints": {"Dock": 1, "JointBreak": 6, "Launch": 1, "Undock": 1,
+                             "VesselSwitchContinuation": 1},
+            "minAuthoritativeSidecars": 69,
+            "recordingIds": ["d23e453bc982482b850ce717ba83bffd",
+                             "caa6190c37f74e928bfcdc8652ef3910",
+                             "1331a21bddfb49418be6ebec99dabf98",
+                             "ebc853b1-5892-4f63-b6ae-6591b36af26c",
+                             "46761e7ad82148e5a47cd1288e508fd1",
+                             "a74a99c908744cc9aaef3b7933cfbc2c",
+                             "e20bd4f72c2743118d5508dbc2061140"],
+            "routes": dict(NO_ROUTES_FACET, promptedCandidates=1),
+            "schemaGeneration": 4,
+        },
+        # MDK-1's host: MDK-0's harvest with the first Minmus station on the ship's free port
+        # (tools/build_second_station.py, gated by lib/test_second_station.py). The second tree
+        # node is the copy the ship was still recording into.
+        "minmus-first-station": {
+            "trees": 1, "committedTrees": 1, "recordings": 12,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 1,
+            "rewind_retirements": 0,
+            "terminalStates": {"Destroyed": 6, "Orbiting": 2},
+            "branchPoints": {"JointBreak": 5},
+            "minAuthoritativeSidecars": 40,
+            "recordingIds": ["bc57d9b49c9d4f88b03541459637ec36",
+                             "c7cc3bd6a8474adf85223b14858bae0e",
+                             "2188178f190144c88408815019d31e8e"],
             "schemaGeneration": 4,
         },
         "rover-route-recorded": {

@@ -1176,7 +1176,7 @@ Handles cross-system routes: Mun→Laythe walks up to Kerbin/Jool orbiting Sun, 
   - `RouteOrchestrator.HandOver.cs`: until the older run ends and all its docks are paid (`CursorClock`) the cursors stay on the older clock, without a stamp, so a save and a load on the way come back to the same place. `SettleHandOver` then restarts the loop at the first UT a new launch may stand at. The countdown follows the same clock (`CountdownClock`).
   - Going back to a save from before the change (rewind, Re-Fly, revert, F9) finishes that save's run again, also when "every Nth window" was pressed since. That press during the older run counts from the first new launch; the interval the older run was started with stays until then.
   - A route that stood still through the change (its recording went missing) owes its newest dock alone, as always. A paused route, and Send once, first finish a cycle that has paid some of its docks.
-  - A route that starts on a moon is timed to the moon by the same rule as a loop (`Reaim/MoonLaunchTiming.cs`), which refuses a flight that meets a station, lands at the other planet or visits another moon. Every route ends at a station or a base, so in play its moon is not timed yet (todo REAIM-MOON-LAUNCH).
+  - A route that starts on a moon is timed to the moon by the same rule as a loop (`Reaim/MoonLaunchTiming.cs`), and then waits at the other planet for its station, its base or that planet's moon as any route does. A flight past a third body on the way is refused (todo REAIM-MOON-LAUNCH).
 - A wasteful flight up to a station is repeated as it was flown (owner, 2026-12-23 21:05): for a faster coast the player flies it again.
 
 ### 8.3 Two stations round one body: the ship circles until the station is in place

@@ -77,7 +77,7 @@ namespace Parsek.Tests
             ConfigNode scenario = FixtureCorpus.ScenarioNode(saveDir);
             Assert.NotNull(scenario);
             ConfigNode treeNode = scenario.GetNodes("RECORDING_TREE")
-                .Single(n => n.GetValue("id") == treeId);
+                .Single(n => n.GetValue("id") == treeId && n.GetValue("isActive") != "True"); // not the in-flight copy
             RecordingTree tree = RecordingTree.Load(treeNode);
             foreach (Recording rec in tree.Recordings.Values)
             {

@@ -387,7 +387,7 @@ namespace Parsek
                     out worldPos,
                     coastScope: CoastArcScope.ForSection(sections[sectionIdx])))
                 return false;
-            worldPos = TurnLoopWorldPositionBack(state, playbackUT, reaimed.LandingTurnBody, worldPos, knobShift);
+            worldPos = TurnLoopWorldPositionBack(state, playbackUT, frames[0].bodyName, worldPos, knobShift);
             return true;
         }
 
@@ -440,7 +440,7 @@ namespace Parsek
             turnBack.KnobShiftSeconds = knobShift;
             turnBack.StartStation = state.startStationPhase;
             turnBack.CoastLeadSeconds = coastLeadSeconds;
-            turnBack.TurnedConicBody = GhostPlaybackLogic.TurnedConicBodyOf(state);
+            turnBack.TurnedConicBodies = GhostPlaybackLogic.TurnedConicBodiesOf(state);
             return turnBack.WithLaunchTurn(state.launchCut, playbackUT);
         }
 

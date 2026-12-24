@@ -8,26 +8,10 @@ id = "V33T-jool-laythe-continuation-ts-arrival"
 # Station, and read the ghost's TS icon on Laythe, then the MoonArrivalHold batch at
 # the Space Center.
 #
-# THE JUMP, filled from V33M's reading `2026-11-07_2254` (PASS attempt 1), by V31T's
-# formula:
-#   encounterUT = phaseAnchor + (recordedMoonEntryUT - spanStartUT - cutsBeforeIt) + hold + 140
-#   phaseAnchor = 34,378,351.11 from the ENGAGED line; its one loiter cut
-#   (`loiterCuts=1 cutSeconds=4105620`) sits before the moon entry (no MOON HOLD line
-#   printed, so nothing was cut after the Jool SOI entry), so cutsBeforeIt =
-#   4,105,620; hold = 32,357.69 at recordedArrivalUT = 26,472,701.681 (the Jool SOI
-#   entry) from the ARRIVAL HOLD line; spanStartUT = 26.30 (the root recording
-#   ddcc6d00's explicitStartUT); recordedMoonEntryUT = 28,814,456.3777, the startUT
-#   of the first TRACK_SECTION reading `body = Laythe` in 192d9252...prec.txt (the
-#   load-split tail carrying Kerbin->Jool and the Jool->Laythe hop, which stays in
-#   Laythe's SOI ~2,447 s to its recorded end). Re-derived 2026-12-01 off the
-#   re-harvested fixture and V33M's reading `2026-12-01_2026` (PASS attempt 1;
-#   phaseAnchor, the cut and hold unchanged).
-#   -> 34,378,351.11 + 24,708,810.0777 + 32,357.69 + 140 = 59,119,658.9
-# The cut length is logged rounded to a second; the +140 s lead absorbs it.
-#
-# The fixture was re-harvested 2026-12-01 on a build carrying PR #2588, so its root no
-# longer carries COMMITTED-RESTORE-APPENDS-TO-ROOT's stray Laythe tail; the jump above
-# was re-derived from it and V33M re-read first.
+# THE JUMP: 140 s past the replayed Laythe SOI entry of the launch `StartLoopPlayback` warps to. Since 2026-12-24
+# the ship does not wait at Jool's edge: it arrives when Laythe has come round (48,727 s later than the window on
+# this launch) and enters Laythe's sphere 24,759,031.3 s after the launch, worked out by `ReplayLaneModel` over this
+# fixture. Laythe holds the ship for 2,449 s to its recorded end.
 #
 # WHAT THE LOG MUST SHOW: V33M's build lines and batch, plus V31T's TS route and
 # `phase=GhostCreated surface=ProtoIcon pid=<n> ... body=Laythe scene=TRACKSTATION`.
@@ -55,8 +39,8 @@ steps = [
   { cmd = "SetSetting", args = { name = "mapRenderTracing",   value = "true" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" }, expect = "OK" },
   { cmd = "MissionConfig",     args = { tree = "6ec68e87b782476f970a71df8c8b4685", loop = "true" }, expect = "OK" },
-  { cmd = "StartLoopPlayback", args = { tree = "6ec68e87b782476f970a71df8c8b4685" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump",   args = { ut = "59119658.9" },                       expect = "OK", budget = 300 },
+  { cmd = "StartLoopPlayback", args = { tree = "6ec68e87b782476f970a71df8c8b4685" }, label = "s0", expect = "OK", budget = 300 },
+  { cmd = "TimeJump",   args = { ut = "${s0.relaunchUt+24759171}" },                       expect = "OK", budget = 300 },
   { cmd = "SaveGame",   args = { name = "persistent" },                      expect = "OK" },
   { cmd = "StopRecording",                                                   expect = "OK" },
   { cmd = "DiscardTree",                                                     expect = "OK" },
@@ -93,6 +77,7 @@ required  = [
   "ENGAGED re-aim Kerbin->Jool via Sun",
   "ARRIVAL HOLD dest=Jool kind=config Talign=5298[01]\\.[0-9]+s moons=1 ",
   "ARRIVAL HOLD dest=Jool kind=config .*\\(aligns the moon orbital phases, mode=",
+  "landing turn ELIGIBLE \\(Kerbin->Jool\\)[^\\r\\n]* moon=Laythe\\)",
   "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=MoonArrivalHold scene=SPACECENTER",
   "loadgame trackstation route: booting to TRACKSTATION save=",
   "loadgame complete scene=TRACKSTATION save=.* game-loaded=true expected=TrackingStation",

@@ -1,0 +1,82 @@
+version = 1
+MILESTONE
+{
+	id = 4ddd2ba1d67d4011ad11749aa29d28eb
+	startUT = 0
+	endUT = 72353500.339999929
+	recordingId = 
+	committed = True
+	lastReplayedIdx = 2
+	GAME_STATE_EVENT
+	{
+		ut = 72353500.039999992
+		type = 18
+		key = Duna/Rendezvous
+		detail = funds=0;rep=0;sci=0
+		recordingId = 93f19261-3488-4752-aad5-40280a29be74
+		cseq = 1
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 72353500.039999992
+		type = 28
+		key = Duna/Rendezvous
+		detail = kind=manned
+		recordingId = 93f19261-3488-4752-aad5-40280a29be74
+		cseq = 2
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 72353500.039999992
+		type = 28
+		key = Duna/Orbit
+		detail = kind=unmanned
+		recordingId = 93f19261-3488-4752-aad5-40280a29be74
+		cseq = 3
+	}
+}
+MILESTONE
+{
+	id = d5a0daa68ddf40c78de932bf67360a50
+	startUT = 72353500.339999929
+	endUT = 72353590.179981187
+	recordingId = 
+	committed = True
+	lastReplayedIdx = 3
+	GAME_STATE_EVENT
+	{
+		ut = 72353551.159989327
+		type = 18
+		key = Duna/StationConstruction
+		detail = funds=0;rep=0;sci=0
+		recordingId = 93f19261-3488-4752-aad5-40280a29be74
+		cseq = 4
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 72353551.159989327
+		type = 28
+		key = Duna/StationConstruction
+		detail = kind=unmanned
+		recordingId = 93f19261-3488-4752-aad5-40280a29be74
+		cseq = 5
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 72353551.159989327
+		type = 18
+		key = Duna/Docking
+		detail = funds=0;rep=0;sci=0
+		recordingId = 93f19261-3488-4752-aad5-40280a29be74
+		cseq = 6
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 72353551.159989327
+		type = 28
+		key = Duna/Docking
+		detail = kind=unmanned
+		recordingId = 93f19261-3488-4752-aad5-40280a29be74
+		cseq = 7
+	}
+}

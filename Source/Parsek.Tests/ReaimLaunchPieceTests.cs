@@ -302,7 +302,7 @@ namespace Parsek.Tests
             var turned = new ReaimedPieceTrajectory(r, surface, 40.0, "Kerbin");
             Assert.Equal(30.0, turned.TerminalOrbitLAN, 9);
             // The body whose framed checkpoints the engine must not turn a second time.
-            Assert.Equal("Kerbin", ReaimedPieceTrajectory.TurnedConicBodyOf(turned));
+            Assert.Equal("Kerbin", ReaimedPieceTrajectory.TurnedConicBodiesOf(turned));
             // A path that does not end on the ground is a plain orbit and turns.
             surface = OrbitArrivalTurn.TurnPieceSurface(r.OrbitSegments, r.TrackSections, r.Points, "Kerbin", 40.0, 0.0,
                 OrbitArrivalTurn.GroundTailBody(TerminalState.Orbiting, r.OrbitSegments));
@@ -333,7 +333,7 @@ namespace Parsek.Tests
             {
                 Recording rec = b.Committed[m];
                 List<OrbitSegment> anchor = GhostMapPresence.ResolveLaunchTurnedMapOrbitSegments(
-                    m, rec.RecordingId, rec.OrbitSegments, live, units, out OrbitDepartureTurn.LaunchTurnBodies body);
+                    m, rec.RecordingId, rec.OrbitSegments, live, units, out TurnedBodies body);
                 Assert.Equal("Kerbin", body.Planet);
                 Assert.Null(body.Moon);
                 int k = rec.OrbitSegments.FindIndex(s => s.bodyName == "Kerbin");
@@ -456,7 +456,7 @@ namespace Parsek.Tests
                 Assert.Same(b.Committed[i], drawn[i]);
             int m = b.Unit.TransferMemberIndex;
             Assert.Null(GhostMapPresence.ResolveLaunchTurnedMapOrbitSegments(
-                m, b.Committed[m].RecordingId, b.Committed[m].OrbitSegments, live, UnitSet(b), out OrbitDepartureTurn.LaunchTurnBodies body));
+                m, b.Committed[m].RecordingId, b.Committed[m].OrbitSegments, live, UnitSet(b), out TurnedBodies body));
             Assert.Null(body.Planet);
         }
     }

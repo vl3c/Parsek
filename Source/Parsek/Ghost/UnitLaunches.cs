@@ -28,7 +28,7 @@ namespace Parsek
                 unit.ArrivalHoldSeconds, unit.ArrivalHoldAtUT, unit.ArrivalAlignPeriodSeconds,
                 unit.ArrivalJointSecondaryPeriodSeconds, unit.ArrivalJointSecondaryToleranceSeconds,
                 unit.ArrivalJointMaxWholeHoldPeriods, out double playedSpan, out double hold,
-                unit.ArrivalTurnSource);
+                unit.ArrivalTurnSource, unit.MoonLaunch);
             return unit.PhaseAnchorForCycle(launch) + launch * cadence + playedSpan + hold;
         }
 
