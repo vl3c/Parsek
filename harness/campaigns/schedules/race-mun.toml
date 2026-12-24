@@ -25,6 +25,8 @@
 #             after the ground truth, and look for that rival's ghost in the air
 #   countSlack  optional, until the lane has flown: how far its recording count may be from the
 #             CS flight's, either way, because the site can change how the flight ends
+#   armStructure  optional, true: what the shared folder holds at the end gates (the structure
+#             facets). Set after two flights whose facets read without a mismatch
 
 schema = 1
 name = "race-mun"
@@ -58,6 +60,7 @@ folder = "start"
 takes = ["ReachedSpace", "Kerbin/Orbit"]
 gate = "shared"
 status = "LIVE-PROVEN 2026-12-24"
+armStructure = true
 
 [[lane]]
 id = "RCB-1-earlier-orbit"
@@ -69,6 +72,7 @@ folder = "RCA-1-first-orbit"
 takes = ["ReachedSpace", "Kerbin/Orbit"]
 gate = "shared"
 status = "LIVE-PROVEN 2026-12-24"
+armStructure = true
 # CS-4 is in orbit from 180 s to 580 s after its launch.
 look = { lane = "RCA-1-first-orbit", after = 400 }
 
@@ -82,6 +86,7 @@ folder = "RCB-1-earlier-orbit"
 takes = ["Mun/Flyby"]
 gate = "shared"
 status = "LIVE-PROVEN 2026-12-24"
+armStructure = true
 
 [[lane]]
 id = "RCB-2-later-mun-flyby"
@@ -92,8 +97,7 @@ second = 1400
 folder = "RCA-2-mun-flyby"
 takes = ["Mun/Flyby"]
 gate = "shared"
-countSlack = 2
-status = "AUTHORED 2026-12-24, NEVER FLOWN"
+status = "LIVE-PROVEN 2026-12-24"
 
 [[lane]]
 id = "RCA-3-mun-orbit"
@@ -104,7 +108,7 @@ second = 16800
 folder = "RCB-2-later-mun-flyby"
 takes = ["Mun/Orbit", "Mun/ReturnFromOrbit"]
 gate = "shared"
-status = "AUTHORED 2026-12-24, NEVER FLOWN"
+status = "LIVE-PROVEN 2026-12-24"
 
 [[lane]]
 id = "RCB-3-later-mun-orbit"
@@ -115,8 +119,7 @@ second = 16800
 folder = "RCA-3-mun-orbit"
 takes = ["Mun/Orbit", "Mun/ReturnFromOrbit"]
 gate = "shared"
-countSlack = 2
-status = "AUTHORED 2026-12-24, NEVER FLOWN"
+status = "LIVE-PROVEN 2026-12-24"
 
 [[lane]]
 id = "RCA-4-mun-science"
@@ -127,7 +130,7 @@ second = 11700
 folder = "RCB-3-later-mun-orbit"
 takes = []
 gate = "shared"
-status = "AUTHORED 2026-12-24, NEVER FLOWN"
+status = "LIVE-PROVEN 2026-12-24"
 
 [[lane]]
 id = "RCB-4-mun-science"
@@ -138,8 +141,7 @@ second = 11700
 folder = "RCA-4-mun-science"
 takes = []
 gate = "shared"
-countSlack = 2
-status = "AUTHORED 2026-12-24, NEVER FLOWN"
+status = "LIVE-PROVEN 2026-12-24"
 
 [[lane]]
 id = "RCA-5-mun-landing"
@@ -150,7 +152,7 @@ second = 13000
 folder = "RCB-4-mun-science"
 takes = ["Mun/Landing", "Mun/SurfaceEVA", "Mun/ReturnFromSurface"]
 gate = "shared"
-status = "AUTHORED 2026-12-24, NEVER FLOWN"
+status = "LIVE-PROVEN 2026-12-24"
 
 [[lane]]
 id = "RCB-5-last-look"
@@ -160,4 +162,4 @@ flies = false
 folder = "RCA-5-mun-landing"
 takes = []
 gate = "synced"
-status = "AUTHORED 2026-12-24, NEVER FLOWN"
+status = "LIVE-PROVEN 2026-12-24"

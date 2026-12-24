@@ -2575,7 +2575,9 @@ Owed:
 - ~~**The flights (T-53)**~~: done 2026-12-24, all three green on their first flight, 47 minutes in all
   (`_0054`, `_0110`, `_0127`, at 2a847a267). Bob's money and science at site 2 were enough, and the capsule
   gave as many recordings as at the stock site.
-- **Next:** the structure facets are armed after a second reading run.
+- ~~**The structure facets**~~: armed 2026-12-24 for RCA-1, RCB-1 and RCA-2 after their second clean reading
+  (`armStructure` in the schedule); each player has one standing from the start and one per flight. The
+  later seven lanes are armed after their own second reading.
 - **A capsule lost on the way home from the Mun (mission script, not Parsek):** RCA-2 `2026-12-24_0630` lost
   its pod at 52 km and landed the next one (`_0641_a2`); the only loss in 34 archived returns. After the
   service stage is dropped nothing held the pod's attitude, so it met the air nose first (166 degrees off)
@@ -2583,9 +2585,9 @@ Owed:
   51.8 km in the landed one. Every Mun return (CS-5, CS-6, CS-6c, CS-7 and their RCA / RCB lanes) now turns
   the heat shield forward above the atmosphere, before the first hop down, and holds it to the chute
   (`B4Params.shield_forward`). Owed: a flight with it.
-- **The later lanes:** RCB-2 to RCB-5 and RCA-3 to RCA-5 (T-57) are written 2026-12-24 and not flown;
-  RCA-2's patterns after its flight are armed with them (`gate`). The whole ladder is about 3.5 hours in
-  turn on one leased stock-tree copy. T-56's rewind and Re-Fly
+- ~~**The later lanes:** RCB-2 to RCB-5 and RCA-3 to RCA-5 (T-57)~~: written and flown 2026-12-24, the whole
+  ladder green in 3.2 hours on one leased stock-tree copy (`mun-1`, f3c1382f7). The last board: Ana six rows
+  and 13 points, Bob two rows and 2 points. T-56's rewind and Re-Fly
   are lanes of their own (RACE-25 to RACE-27) and no rows of the schedule.
 
 ## MP-RACE-INTEGRATION-LANES: nine single-player lanes flown again inside a race, RCI-1 to RCI-9 [BUILT 2026-12-24, ALL GREEN; multiplayer T-55; test only, no player-visible change]

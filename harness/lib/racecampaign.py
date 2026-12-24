@@ -22,6 +22,7 @@ Stdlib only. Nothing here reads a file, a clock or an environment variable.
 """
 
 import re
+from collections import Counter
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
@@ -36,7 +37,7 @@ SCHEDULE_KEYS = ("schema", "name", "description", "startFolder", "overlay", "har
                  "lane")
 PLAYER_KEYS = ("name", "id", "slot")
 LANE_KEYS = ("id", "player", "from", "flies", "day", "second", "folder", "takes", "gate", "status",
-             "look", "countSlack")
+             "look", "countSlack", "armStructure")
 LOOK_KEYS = ("lane", "after")
 
 FOLDER_START = "start"
@@ -100,6 +101,7 @@ class Lane:
     look_after: int = 0
     count_slack: int = 0
     flies: bool = True           # False: the turn only exchanges and looks at the board
+    arm_structure: bool = False  # the structure facets gate, not only report
 
     @property
     def short(self) -> str:
@@ -237,10 +239,13 @@ def parse_schedule(obj: Any, specs_by_id: Mapping[str, Dict]) -> Schedule:
         lane = Lane(lid, player or Player("?", "p_" + "0" * 32, 0), tuple(map(str, sources)), day,
                     second, str(folder), tuple(takes), str(row.get("gate")),
                     str(row.get("status") or ""), str(look.get("lane", "")), look.get("after", 0),
-                    row.get("countSlack", 0), flies)
+                    row.get("countSlack", 0), flies, row.get("armStructure", False))
         if not _is_int(lane.count_slack, 0) or (lane.count_slack and not lane.unflown):
             problems.append("%s: countSlack is a number of recordings, and goes with the first "
                             "flight" % where)
+        if lane.arm_structure not in (True, False) or (lane.arm_structure and lane.unflown):
+            problems.append("%s: armStructure is true or false, and needs two flights read "
+                            "without a mismatch" % where)
         if not lane.status:
             problems.append("%s: status is required" % where)
         for other in lanes:
@@ -486,19 +491,21 @@ def race_patterns(schedule: Schedule, lane: Lane, view: BoardView) -> Dict[str, 
 
 
 def structure_block(schedule: Schedule, lane: Lane) -> Dict:
-    """T-21's facets, report-only: everyone who has flown by now shared whole."""
+    """T-21's facets: everyone who has flown by now shared whole, one standing when they came
+    into the race and one after each flight. They report until the lane's ``armStructure``."""
     upto = schedule.lanes[:schedule.lanes.index(lane) + 1]
-    flown = {l.player.name for l in upto}
+    flown = Counter(l.player.name for l in upto if l.flies)
     clean = dict.fromkeys(("behind", "brokenLinks", "gaps", "unusable", "missingFiles",
                            "changedFiles", "mirrorDiffs"), 0)
     players = []
     for p in schedule.players:
         if p.name in flown:
-            row = {"slot": p.slot, "latestSeq": {"min": 1}, "latestComplete": {"min": 1}}
+            seq = {"min": flown[p.name] + 1}
+            row = {"slot": p.slot, "latestSeq": seq, "latestComplete": dict(seq)}
             row.update((k, v) for k, v in clean.items()
                        if k != "mirrorDiffs" or p == lane.player)
             players.append(row)
-    return {"gating": False, "players": len(schedule.players), "player": players}
+    return {"gating": lane.arm_structure, "players": len(schedule.players), "player": players}
 
 
 def recording_counts(schedule: Schedule, specs_by_id: Mapping[str, Dict],
