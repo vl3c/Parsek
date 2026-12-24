@@ -1340,6 +1340,8 @@ namespace Parsek
         /// <c>max(worstUnshift, min_d worstShift)</c> with ties to the earlier k then the smaller
         /// |d|. An empty/degenerate shiftable group reduces EXACTLY to the base scan
         /// (<paramref name="foundShiftRevs"/> = 0). Pure.
+        /// <para><paramref name="landing"/> leaves out every d that puts a later landing out of
+        /// reach (<see cref="LandingAfterLaps.LandsWith"/>).</para>
         /// <para>Looped station dock (step 3): <paramref name="otherBiases"/> /
         /// <paramref name="shiftBiases"/>, when non-null, are index-aligned per-constraint phase
         /// biases (seconds) added to the scored phase: <c>CircularPhaseError(k * anchorPeriod
@@ -1364,7 +1366,8 @@ namespace Parsek
             IReadOnlyList<double> otherBiases = null,
             IReadOnlyList<double> shiftBiases = null,
             int stationOtherIndex = -1,
-            int stationShiftIndex = -1)
+            int stationShiftIndex = -1,
+            LandingAfterLaps landing = null)
         {
             foundK = 0;
             foundShiftRevs = 0;
@@ -1419,7 +1422,7 @@ namespace Parsek
                         shiftPeriods, shiftTolerances,
                         shiftStepSeconds, shiftMin, shiftMax, shiftCount,
                         out chosenShift, out shiftWithin, out worstShiftAtChosen,
-                        shiftBiases, stationShiftIndex, out bool shiftStationWithin);
+                        shiftBiases, stationShiftIndex, out bool shiftStationWithin, landing);
                     if (!shiftStationWithin)
                         stationWithin = false;
                 }
@@ -1477,7 +1480,7 @@ namespace Parsek
             double shiftStepSeconds, long shiftMin, long shiftMax, int shiftCount,
             out long chosenShift, out bool shiftWithin, out double worstShiftAtChosen,
             IReadOnlyList<double> shiftBiases,
-            int stationShiftIndex, out bool stationWithin)
+            int stationShiftIndex, out bool stationWithin, LandingAfterLaps landing)
         {
             chosenShift = 0;
             shiftWithin = false;
@@ -1498,6 +1501,8 @@ namespace Parsek
                         continue; // d = 0 once
                     if (d < shiftMin || d > shiftMax)
                         continue;
+                    if (landing != null && !landing.LandsWith(d))
+                        continue; // it would come down beside its place
                     double shifted = delta + d * shiftStepSeconds;
                     double worstShift = 0.0;
                     bool allShiftWithin = true;
@@ -1751,6 +1756,14 @@ namespace Parsek
                     knobEligible = false;
                     knobDisengageReason = "anchor constraint's reference event is not before the phasing run";
                 }
+                // The wait before a landing is worked out for launches on the launch site's own turn.
+                else if (knobInput.Landing?.Wait != null
+                    && (effective[anchorIdx].Kind != ConstraintKind.Rotation
+                        || effective[anchorIdx].BodyName != launchBodyName))
+                {
+                    knobEligible = false;
+                    knobDisengageReason = "the flight lands after the run and its launches are not on the launch site's turn";
+                }
             }
 
             RelaunchSchedulePartition partition = PartitionScheduleConstraints(
@@ -1998,6 +2011,7 @@ namespace Parsek
                     ShiftTolerances = shiftTolerances.ToArray(),
                     ShiftMin = 1 - knobInput.RecordedRevs,
                     ShiftMax = MaxExtraLoiterRevs,
+                    Landing = knobInput.Landing,
                 };
                 if (!SuppressLogging)
                 {
@@ -3333,6 +3347,8 @@ namespace Parsek
         public long RecordedRevs;        // R
         public IReadOnlyList<GhostPlaybackLogic.LoopCut> StaticCuts; // earlier runs; sorted; all end before RunStartUT
         public double SpanSeconds;       // recorded span duration (spacing under extension)
+        public string BodyName;          // the body the run goes round
+        public LandingAfterLaps Landing; // the ground after the run; null = nothing there
     }
 
     /// <summary>
@@ -3353,6 +3369,7 @@ namespace Parsek
         public double[] ShiftTolerances;
         public long ShiftMin;            // 1 - RecordedRevs (keep at least the final rev)
         public long ShiftMax;            // +MaxExtraLoiterRevs
+        public LandingAfterLaps Landing; // the input's
     }
 
     /// <summary>
@@ -4000,7 +4017,8 @@ namespace Parsek
                     knob.PeriodSeconds, dPin, dPin,
                     kPin, 1,
                     out foundK, out _, out resid, out within,
-                    stationLock.OtherBiases, stationLock.ShiftBiases, stationOtherIndex, stationShiftIndex);
+                    stationLock.OtherBiases, stationLock.ShiftBiases, stationOtherIndex, stationShiftIndex,
+                    knob.Landing);
             }
             // found at kPin = the station is within its tolerance there (a one-k scan returns
             // false when it is not); `within` (every constraint) is carried, not required.
@@ -4166,9 +4184,10 @@ namespace Parsek
         // clock's tail boundary.
         private LaunchTimingEntry BuildTimingEntry(long d, double residualSeconds, bool withinTolerance)
         {
-            return ComposeTimingEntry(
+            LaunchTimingEntry entry = ComposeTimingEntry(
                 knob.RunStartUT, knob.RunEndUT, knob.PeriodSeconds, knob.RecordedRevs, knob.StaticCuts,
                 knob.SpanSeconds, d, residualSeconds, withinTolerance);
+            return knob.Landing != null ? AddLandingWait(entry, knob.Landing, d) : entry;
         }
 
         // The timing of one launch that flies d more whole laps of a recorded run than the
@@ -4284,7 +4303,7 @@ namespace Parsek
         /// kept-rev difference times the parking period for an event at or after the phasing run's
         /// end, 0 before it (the scan's own model, the shift group of
         /// <see cref="MissionPeriodicity.TryFindNextScheduleK"/>), less a supply route's docked time
-        /// left out before it. False for a schedule with neither
+        /// left out before it, plus the wait before a landing after it. False for a schedule with neither
         /// or an unresolved index. Read-only diagnostic accessor.
         /// </summary>
         internal bool TryGetLaunchEventShiftSeconds(long cycleIndex, double eventUT, out double shiftSeconds)
@@ -4301,6 +4320,8 @@ namespace Parsek
                 return false;
             if (knob != null && eventUT >= knob.RunEndUT - 1e-6)
                 shiftSeconds = (timing.KeptRevs - knob.RecordedRevs) * knob.PeriodSeconds;
+            if (knob?.Landing?.Wait != null && eventUT > knob.Landing.Wait.HoldUT)
+                shiftSeconds += knob.Landing.WaitSeconds(timing.KeptRevs - knob.RecordedRevs);
             shiftSeconds -= StayCutSecondsBefore(eventUT);
             return true;
         }

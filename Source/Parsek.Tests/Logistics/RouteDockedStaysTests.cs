@@ -372,13 +372,15 @@ namespace Parsek.Tests.Logistics
         // is that station, and every shape the wait at the destination cannot be timed for told as
         // one it can. O: another body, U: a dock with no endpoint, D: a vessel that may be the
         // stay's own, N: a station with no launch guid, Z: with no pid; the flight to it, last
-        // argument: g lands on the way, b leaves the body, - has no recorded flight.
+        // argument: g lands on the way, b leaves the body, - has no recorded flight. A dock after that
+        // station is not timed and the log says so; one back at a station before it would be thrown off
+        // by the wait, so the run is then flown as recorded.
         [Theory]
         [InlineData("C", 's', null)]
         [InlineData("BC", 's', null)]
-        [InlineData("CC", 's', RouteDockedStays.NextStopNotLast)]
-        [InlineData("CA", 's', RouteDockedStays.NextStopNotLast)]
-        [InlineData("CB", 's', RouteDockedStays.NextStopNotLast)]
+        [InlineData("CC", 's', null)]
+        [InlineData("CA", 's', RouteDockedStays.NextStopThenBack)]
+        [InlineData("CB", 's', RouteDockedStays.NextStopThenBack)]
         [InlineData("GC", 's', RouteDockedStays.NextStopOnSurface)]
         [InlineData("G", 's', RouteDockedStays.NextStopOnSurface)]
         [InlineData("O", 's', RouteDockedStays.NextStopOtherBody)]
@@ -392,7 +394,7 @@ namespace Parsek.Tests.Logistics
         [InlineData("A", 's', "none")]
         [InlineData("AC", 's', "none")]
         [InlineData("B", 's', "none")]
-        public void StationStay_TheNextStation_IsToldOnlyWhenTheRunEndsThere(string rest, char flight, string reason)
+        public void StationStay_TheNextStation_IsToldUnlessTheRunComesBack(string rest, char flight, string reason)
         {
             const double sma = 700000.0;
             double lap = Period(sma, KerbinMu);
@@ -443,7 +445,10 @@ namespace Parsek.Tests.Logistics
                 return;
             Assert.Equal(1099u, stay.NextStation.StationPid);
             Assert.Equal("guid-C", stay.NextStation.StationGuid);
-            Assert.Equal(last, stay.NextStation.DockUT);
+            double dockThere = rest[0] == 'C' ? undock + 1000.0 : last;
+            Assert.Equal(dockThere, stay.NextStation.DockUT);
+            Assert.Equal(dockThere < last, stay.NextStation.MoreStopsAfter);
+            Assert.Equal(dockThere < last, line.Contains(RouteDockedStays.LaterStopsNotTimed));
             Assert.Equal(0L, stay.WholeLaps);
             Assert.Equal((1010.0 + undock - 10.0) / 2.0, stay.OnRailsHoldUT, 6);
 
@@ -467,7 +472,7 @@ namespace Parsek.Tests.Logistics
             var mission = new Mission();
             RouteBackingMission.HandOverWaits(on, 100u, mission);
             Assert.False(mission.RouteGoesBack);
-            Assert.Equal(last, mission.RouteNextDockUT);
+            Assert.Equal(dockThere, mission.RouteNextDockUT);
             Assert.True(mission.RouteLadderStay.HoldsClock);
             Assert.Equal(stay.OnRailsLapSeconds, mission.RouteLadderStay.LapSeconds);
             // A dock the route is not timed to waits for nobody.
