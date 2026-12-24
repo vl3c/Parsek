@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using Xunit;
 using F = Parsek.Tests.RouteDestinationLockTests;
 using N = Parsek.Tests.StationLadderNextStationTests;
@@ -119,6 +120,20 @@ namespace Parsek.Tests
             Assert.Equal(5L, StationLineUp.ClosestStep(3, 100000, 2000.0, 3000.0, -900.0));
             Assert.Equal(StationLineUp.Never, StationLineUp.ClosestStep(5, 4, 2000.0, 3000.0, 0.0));
             Assert.Equal(StationLineUp.Never, StationLineUp.ClosestStep(0, 4, double.NaN, 3000.0, 0.0));
+        }
+
+        // catches: a search that never ends. Laps this near an exact ratio round, and a step found inside a
+        // smaller error can have a larger one.
+        [Theory]
+        [InlineData(1757960, 2117266, 512.18713799353191, 1946.3111243428509, 1302.1076580037209)]
+        [InlineData(1219, 28965, 6632.5934423285507, 3979.5560654579631, 208.542399805042)]
+        public void LapsNearAnExactRatio_StillGiveAnAnswer(long from, long to, double lap, double period, double offset)
+        {
+            Task<long> search = Task.Run(() => StationLineUp.ClosestStep(from, to, lap, period, offset));
+            Assert.True(search.Wait(20000), "it never ends");
+            long k = search.Result;
+            Assert.InRange(k, from, to);
+            Assert.InRange(Math.Abs(Error(k, lap, period, offset)), 0.0, Math.Abs(Error(from, lap, period, offset)));
         }
     }
 
@@ -638,6 +653,48 @@ namespace Parsek.Tests
             Assert.True(again.TryGetLadderLaunchAtOrBefore(now, out LadderLaunch running));
             Assert.Equal(all[0].LaunchUT, running.LaunchUT);
             Assert.Equal(all[1].LaunchUT, again.NextLaunchAfter(now));
+        }
+
+        // catches: the ship in the air gone, or back on another launch, when a station it is about to reach is
+        // read again: the first launch of a chain is found years later, in an era of its own.
+        [Theory]
+        [InlineData(60.0, 0.3, 0.01)]
+        [InlineData(60.0, 0.3, -0.5)]
+        [InlineData(23.0, -0.4, 0.01)]
+        [InlineData(120.0, 0.1, 0.01)]
+        [InlineData(500.0, 0.03, 0.01)]
+        [InlineData(500.0, 0.03, -0.5)]
+        public void TheFirstClosestLaunch_StaysWhileItsShipFlies(double years, double off, double moved)
+        {
+            Flight f = Rare(years, off);
+            MissionRelaunchSchedule s = f.Build();
+            List<LadderLaunch> all = Launches(s, 3);
+            double now = all[0].LaunchUT + 100.0;
+            f.BiasB += moved;
+            MissionRelaunchSchedule again = f.Build(pins: s.ResolvedStationLaunches.ToList(), now: now);
+            Assert.True(again.TryGetLadderLaunchAtOrBefore(now, out LadderLaunch running));
+            Assert.Equal(all[0].LaunchUT, running.LaunchUT);
+            Assert.Equal(all[0].Cycle, running.Cycle);
+        }
+
+        // catches: twenty years counted twice. With days between two flights an era was longer than the
+        // search, and a launch past its end was looked for again from there.
+        [Theory]
+        [InlineData(23.0, 0.7, 65309.0)]
+        [InlineData(60.0, 0.1, 65309.0)]
+        [InlineData(60.0, -0.4, 130617.0)]
+        [InlineData(500.0, 0.3, 400000.0)]
+        public void WithDaysBetweenTwoFlights_NoWaitIsLongerThan20Years(double years, double off, double spacing)
+        {
+            Flight f = Rare(years, off);
+            MissionRelaunchSchedule s = f.Build(spacing);
+            double from = f.Floor, end = f.Floor + 200.0 * BallisticExtrapolator.KerbinCalendarSecondsPerYear;
+            for (double ut = 0.0; from < end; ut = from)
+            {
+                Assert.True(s.TryGetLadderLaunchAfter(ut, out LadderLaunch l));
+                Assert.InRange(l.LaunchUT - from, -1e-3, Flight.Longest + spacing + N.TA);
+                from = l.LaunchUT;
+            }
         }
 
         // The ship waits docked at B for C also where A and B are never in place together.

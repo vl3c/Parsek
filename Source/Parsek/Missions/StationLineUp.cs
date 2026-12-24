@@ -65,7 +65,8 @@ namespace Parsek
             bool TryCloser(double within)
             {
                 long k = FirstStep(fromStep, lapSeconds, periodSeconds, offsetSeconds, within);
-                if (k == Never || k > toStep)
+                // Near an exact ratio of the laps the sums round, and the step found may be no closer.
+                if (k == Never || k > toStep || !(ErrorAt(k) < error))
                     return false;
                 best = k;
                 error = ErrorAt(k);

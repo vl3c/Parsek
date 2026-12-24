@@ -83,6 +83,13 @@ namespace Parsek
                 && TryGetAimedLaunch(unit, liveUT, copyCycle, out IAimedLaunch aim, out double offsetSeconds, out _)
                     ? aim.DrawnRecording(rec, offsetSeconds) : rec;
 
+        /// <summary>The recording behind <paramref name="slotTrajectory"/> where the unit's launches are aimed one
+        /// by one: what a reader may keep from launch to launch. Any other trajectory as it is. Pure.</summary>
+        internal static IPlaybackTrajectory RecordedOfAimedLaunch(
+            LoopUnitSet units, int memberIndex, IPlaybackTrajectory slotTrajectory)
+            => units != null && units.TryGetUnitForMember(memberIndex, out LoopUnit unit) && AimsEachLaunch(unit)
+                ? Parsek.Reaim.ReaimedTrajectory.UnwrapRecorded(slotTrajectory) : slotTrajectory;
+
         /// <summary>True when the unit's launches have orbits of their own: what is drawn is not measured
         /// against the recorded ones.</summary>
         internal static bool DrawsOwnOrbits(in LoopUnit unit)

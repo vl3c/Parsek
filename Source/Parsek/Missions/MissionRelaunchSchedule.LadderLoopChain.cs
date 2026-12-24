@@ -26,6 +26,10 @@ namespace Parsek
         private const long LoopEraSpacings = 4096, LoopEraSpacingsFromTheGround = 256;
         // About a low orbit's lap: keeps an era of very short runs from holding a handful of laps.
         private const double LoopEraLeastSpacingSeconds = 2000.0;
+        // Two eras are at most one search of the closest launch: one dropped at an era's end is made up for in the
+        // next era (LoopStartsAfresh). An interval of years still gets eras of several flights.
+        private const double LoopEraMostSeconds = 0.5 * StationLadder.LoopLongestWaitSeconds;
+        private const long LoopEraLeastSpacings = 16;
         // The era the cached launches start at (their first launch may be in a later one).
         private long loopFromEra;
         // Where a search that found nothing goes on (with ladderSearchFromUT, its start).
@@ -49,10 +53,14 @@ namespace Parsek
         {
             get
             {
-                double spacing = Math.Max(minSpacing, LoopEraLeastSpacingSeconds);
+                double spacing = Math.Max(minSpacing, LoopEraLeastSpacingSeconds), least = LoopEraLeastSpacings * spacing;
                 for (int i = 0; i < ladder.Later.Length; i++)
+                {
                     spacing = Math.Max(spacing, ladder.Later[i].LapSeconds);
-                return (ladder.Overhead == null ? LoopEraSpacings : LoopEraSpacingsFromTheGround) * spacing;
+                    least = Math.Max(least, 2.0 * StationLadder.MaxExtraDockedLaps * ladder.Later[i].LapSeconds);
+                }
+                return Math.Max(least, Math.Min(LoopEraMostSeconds,
+                    (ladder.Overhead == null ? LoopEraSpacings : LoopEraSpacingsFromTheGround) * spacing));
             }
         }
 
@@ -285,9 +293,10 @@ namespace Parsek
             if (lo > hi)
                 return false;
             StationCommittedLaunch pin = committedLaunches[lo];
-            // The closest launch after the one before may be the first of a later era.
-            if (ladder.LoopTakesClosest && !double.IsNaN(afterUT) && lo > 0
-                && committedLaunches[lo - 1].Cycle == cycle - 1 && pin.Cycle > cycle && pin.Cycle % LoopEraCycles == 0)
+            // The closest launch after the one before, or the first of a chain, may be the first of a later era.
+            if (ladder.LoopTakesClosest && pin.Cycle > cycle && pin.Cycle % LoopEraCycles == 0
+                && (double.IsNaN(afterUT) || lo > 0 && committedLaunches[lo - 1].Cycle == cycle - 1)
+                && LoopIsOneChain(cycle / LoopEraCycles, pin.Cycle / LoopEraCycles))
                 cycle = pin.Cycle;
             if (pin.Cycle != cycle)
                 return false;
@@ -296,6 +305,14 @@ namespace Parsek
                 return false;
             return LadderTryKeepLaunched(pin, cycle, due, afterUT, out kept)
                 || LadderEvaluatePin(pin, cycle, due, afterUT, out kept) == null;
+        }
+
+        private bool LoopIsOneChain(long era, long laterEra)
+        {
+            while (++era <= laterEra)
+                if (LoopStartsAfresh(era))
+                    return false;
+            return true;
         }
 
         // Caches the launches around `ut`: at least the newest at or before it and the next one.
