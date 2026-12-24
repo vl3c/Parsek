@@ -230,14 +230,14 @@ namespace Parsek.Tests
             finally { ShadowRenderDriver.Reset(); }
         }
 
-        // catches: the drop moved behind the drive call that reads the seed.
+        // catches: the drop, and the orbit put on the live clock in the seed's place, moved behind the drive call.
         [Fact]
         public void TheMapOrbit_DropsTheSeedBeforeItIsDriven()
         {
             string body = SourceTextCache.ReadAllText(System.IO.Path.Combine(
                 AppContext.BaseDirectory, "..", "..", "..", "..", "..", "Source", "Parsek", "Ghost", "GhostMapPresence.ProtoVesselLifecycle.cs"));
             body = body.Substring(body.IndexOf("private static void ApplyOrbitToVessel(", StringComparison.Ordinal));
-            int drop = body.IndexOf("DropStockConicSeedOfAnotherClock(", StringComparison.Ordinal);
+            int drop = body.IndexOf("ReplaceSeedOfAnotherClock(", StringComparison.Ordinal);
             int store = body.IndexOf("ghostOrbitEpochShift[vessel.persistentId] = ", StringComparison.Ordinal);
             int drive = body.IndexOf("vessel.orbitDriver.updateFromParameters();", StringComparison.Ordinal);
             Assert.True(0 < drop && drop < store && store < drive);

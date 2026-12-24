@@ -708,7 +708,7 @@ namespace Parsek
 
             LogMissionUnitSummary(
                 mission, tree, memberArray, skippedNotCommitted, spanStartUT, spanEndUT, span,
-                launch.CadenceSeconds, launch.OverlapCadenceSeconds, ownerIndex, launch.RelaunchSchedule, launch.PhaseAnchorUT,
+                GhostPlaybackLogic.PlayedSpanSeconds(unit), launch.CadenceSeconds, launch.OverlapCadenceSeconds, ownerIndex, launch.RelaunchSchedule, launch.PhaseAnchorUT,
                 launch.PhaseLocked, launch.ScheduleRejectedForOverlap, baseAnchorUT, request.Periods, cadence, bodyInfo,
                 foreignMembers, renderSpanEndUT, fallMembers);
 
@@ -1348,6 +1348,7 @@ namespace Parsek
             double spanStartUT,
             double spanEndUT,
             double span,
+            double playedSpan,
             double effectiveCadence,
             double effectiveOverlapCadence,
             int ownerIndex,
@@ -1374,7 +1375,7 @@ namespace Parsek
                     $"spanDur={span.ToString("R", ic)} unit={mission.LoopTimeUnit} " +
                     $"cadence={effectiveCadence.ToString("R", ic)} " +
                     $"overlapCadence={effectiveOverlapCadence.ToString("R", ic)} " +
-                    $"overlaps={(effectiveOverlapCadence < span ? "yes" : "no")} owner={ownerIndex} " +
+                    $"overlaps={(effectiveOverlapCadence < playedSpan ? "yes" : "no")} owner={ownerIndex} " +
                     $"scheduled={(relaunchSchedule != null ? "yes" : "no")} " +
                     $"phaseAnchor={phaseAnchorUT.ToString("R", ic)}" +
                     FormatFallTokens(spanStartUT, spanEndUT, renderSpanEndUT, fallMembers, effectiveCadence));
