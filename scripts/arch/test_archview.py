@@ -4316,17 +4316,19 @@ class RealTreeSmokeTests(unittest.TestCase):
         # StationLockMemo keeps of them (Flown) join: 552.
         # The rule for which half of an undock is the station (UndockStationHalf), which reads the tree
         # both recorders hand it, joins: 553.
+        # What several ships of one mission let a launch change (LapsBesideOtherShips), which reads the
+        # recordings, joins: 554.
         # A ship's way out turned round on replay (StationLeaveInversion), which reads
-        # that rule and the tree for the flight positioner, joins: 554. Its result type and the
+        # that rule and the tree for the flight positioner, joins: 555. Its result type and the
         # positioner's side interface stay out.
         # How long a docked ship stands on the live station (StationDockedHoldBuilder), which reads the
-        # tree and the plan the plan builder hands it, joins: 555.
+        # tree and the plan the plan builder hands it, joins: 556.
         # It was [301, 7, 4, 2, 2] on 2026-09-25,
         # [286, 4, 2, 2] on 2026-09-22 and [391, 4, 2] before the 2026-09-14
         # arch PRs shrank the kernel.
         # It is a canary: when it reds, re-derive it and the README numbers
         # from a fresh run in the same commit as whatever moved them.
-        self.assertEqual([knot["size"] for knot in self.model["knots"]], [555, 9, 4, 3, 2])
+        self.assertEqual([knot["size"] for knot in self.model["knots"]], [556, 9, 4, 3, 2])
 
     def test_phase_two_catch_all_count(self):
         # Phase 2's revised placement policy (R1 name families first, then
@@ -4630,9 +4632,10 @@ class RealTreeSmokeTests(unittest.TestCase):
         # (552 -> 497, 497 -> 461, 461 -> 438, 438 -> 420).
         first, second, third = self.model["knots"][0]["cuts"][:3]
         self.assertEqual(first["sink"], "GhostPlaybackLogic")
-        self.assertEqual(first["sizeBefore"], 555)
+        self.assertEqual(first["sizeBefore"], 556)
         # UndockStationHalf and StationDockedHoldBuilder stay in all four too; StationLeaveInversion goes
-        # with the flight controller, whose positioner alone asks it (555 -> 500, 500 -> 463, 463 -> 440,
+        # with the flight controller, whose positioner alone asks it, and LapsBesideOtherShips with the first cut
+        # (556 -> 500, 500 -> 463, 463 -> 440,
         # 440 -> 422).
         self.assertEqual(first["sizeAfter"], 500)
         for dropped in ("LoopUnit", "MissionPeriodicity", "MissionRelaunchSchedule"):
