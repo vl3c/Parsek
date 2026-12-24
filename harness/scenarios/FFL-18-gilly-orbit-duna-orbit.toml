@@ -1,5 +1,5 @@
 schema = 1
-id = "FFL-14-gilly-orbit-duna-orbit"
+id = "FFL-18-gilly-orbit-duna-orbit"
 # =====================================================================================
 # A LOOPED FLIGHT FROM AN ORBIT ROUND GILLY TO DUNA: THE MOST STRETCHED ORBIT OF ANY STOCK MOON, WITH THE SMALLEST
 # SPHERE. ALL THREE EDGES ON THREE LAUNCHES RUNNING.
@@ -9,7 +9,7 @@ id = "FFL-14-gilly-orbit-duna-orbit"
 # per window, and changes its course once on the way to the edge of the planet's space. Gilly stands between 14 and 48
 # million metres from Eve (orbit stretched by 0.55, tilted by 12 degrees), so the new coast out covers another distance
 # in the recorded time on each launch, and its course change is the dearest of all moons: up to 1,064 m/s of the
-# 2,058 m/s the ship leaves Eve with. FFL-13 is the same rule from the ground.
+# 2,058 m/s the ship leaves Eve with. FFL-17 is the same rule from the ground.
 #
 # THE FLIGHT IS MADE UP. `gilly-orbit-duna-orbit` of `ForgedFlights`: two laps round Gilly, Duna, two laps, 1 row. The
 # preset `forged-gilly-orbit-duna-orbit` (`LoopRules/ForgedSave.cs`) writes it into `pad-runway-pair` through the
@@ -39,7 +39,7 @@ id = "FFL-14-gilly-orbit-duna-orbit"
 tier = "operator"
 description = "NOT FLOWN YET. A made-up flight (preset forged-gilly-orbit-duna-orbit) from an orbit round Gilly, whose own orbit is the most stretched of any stock moon, to Duna, looped for three launches running: the ship is aimed on its way out each time, with no step at the edge of Gilly, of Eve or of Duna."
 instanceProfile = "stock-minimal"
-tags = ["FFL-14", "forged-flight", "player-loop", "loop-playback", "re-aim", "moon-launch", "seam-census", "gilly", "eve", "duna", "map-render", "pending-flight"]
+tags = ["FFL-18", "forged-flight", "player-loop", "loop-playback", "re-aim", "moon-launch", "seam-census", "gilly", "eve", "duna", "map-render", "pending-flight"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/pad-runway-pair"

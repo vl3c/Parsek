@@ -1,5 +1,5 @@
 schema = 1
-id = "FFL-13-bop-ground-kerbin-orbit"
+id = "FFL-17-bop-ground-kerbin-orbit"
 # =====================================================================================
 # A LOOPED FLIGHT FROM THE GROUND OF BOP TO KERBIN: BOP'S ORBIT IS TILTED AND STRETCHED, SO THE SHIP IS AIMED ON ITS
 # WAY OUT. ALL THREE EDGES ON THREE LAUNCHES RUNNING.
@@ -40,7 +40,7 @@ id = "FFL-13-bop-ground-kerbin-orbit"
 tier = "operator"
 description = "NOT FLOWN YET. A made-up flight (preset forged-bop-ground-kerbin-orbit) from the ground of Bop, whose orbit is tilted and stretched, to Kerbin, looped for three launches running: the ship is aimed on its way out each time, with no step at the edge of Bop, of Jool or of Kerbin."
 instanceProfile = "stock-minimal"
-tags = ["FFL-13", "forged-flight", "player-loop", "loop-playback", "re-aim", "moon-launch", "seam-census", "bop", "jool", "kerbin", "map-render", "pending-flight"]
+tags = ["FFL-17", "forged-flight", "player-loop", "loop-playback", "re-aim", "moon-launch", "seam-census", "bop", "jool", "kerbin", "map-render", "pending-flight"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/pad-runway-pair"

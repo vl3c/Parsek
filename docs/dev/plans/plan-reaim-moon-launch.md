@@ -894,4 +894,4 @@ Measured over 200 launches each (`ForgedFlights`, `OuterPlanetsFlights`):
 
 One launch of the 1,400 (Tekto, number 117) finds no flight time and leaves on a whole orbit. Gilly's cost is the
 recorded coast time: Gilly stands 14 to 48 million metres from Eve, and the ship covers the rest in the same time.
-Tests `MoonLaunchAimTests`, rows in the loop rule matrices. Lanes FFL-13 (Bop's ground) and FFL-14 (Gilly's orbit).
+Tests `MoonLaunchAimTests`, rows in the loop rule matrices. Lanes FFL-17 (Bop's ground) and FFL-18 (Gilly's orbit).
