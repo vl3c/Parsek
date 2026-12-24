@@ -21,7 +21,7 @@ namespace Parsek.Tests
 
         private List<RivalFlag> Read(params StandingFlag[] rows)
         {
-            return RivalFlag.Read("p1", "Ana", rows, RivalFlightFlattenTests.Body, dropped.Add);
+            return RivalFlag.Read("p1", "Ana", rows, RivalFlightFlattenTests.Body, GameCalendar.StockKerbin, dropped.Add);
         }
 
         [Fact]
@@ -60,14 +60,24 @@ namespace Parsek.Tests
         }
 
         [Theory]
-        [InlineData("Hello", "Jebediah Kerman", "Hello\n\nPlanted by Jebediah Kerman (Ana)")]
-        [InlineData("", "Jebediah Kerman", "Planted by Jebediah Kerman (Ana)")]
-        [InlineData("<size=90>Big</size>\r\nTwo", "<b>Jeb", "size=90Big/size\nTwo\n\nPlanted by bJeb (Ana)")]
+        [InlineData("Hello", "Jebediah Kerman", "Hello\n\nPlanted by Jebediah Kerman\nPlayer: Ana")]
+        [InlineData("", "Jebediah Kerman", "Planted by Jebediah Kerman\nPlayer: Ana")]
+        [InlineData("<size=90>Big</size>\r\nTwo", "<b>Jeb", "size=90Big/size\nTwo\n\nPlanted by bJeb\nPlayer: Ana")]
         [InlineData("Hello", "", "Hello\n\nPlanted by Ana")]
         [InlineData("One\\nline", "", "One/nline\n\nPlanted by Ana")]
-        public void ThePlaque_SaysWhatWasWritten_WithoutTags_AndWhoPlantedIt(string plaque, string by, string expected)
+        public void ThePlaque_SaysWhatWasWritten_WithoutTags_ThenWhoPlantedIt_ForWhom_AndWhen(string plaque, string by, string expected)
         {
-            Assert.Equal(expected, Read(Row(plaque: plaque, by: by)).Single().PlaqueText);
+            Assert.Equal(expected + "\nDay 1, 0:01:40", Read(Row(plaque: plaque, by: by)).Single().PlaqueText);
+        }
+
+        [Theory]
+        [InlineData(656045.9, "Planted by Ana\nDay 31, 2:14:05")]
+        [InlineData(-1.0, "Planted by Ana")]
+        public void ThePlaquesDate_IsTheRacesDayAndTime_AndLeftOutWhenItIsNone(double ut, string expected)
+        {
+            StandingFlag row = Row(plaque: "", by: "");
+            row.UT = ut;
+            Assert.Equal(expected, Read(row).Single().PlaqueText);
         }
 
         [Fact]

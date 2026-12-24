@@ -1255,7 +1255,8 @@ namespace Parsek
             if (RaceGate.IsRaceActive)
                 raceSpawnBudget = new GhostSpawnFrameBudget();
             engine = new GhostPlaybackEngine(
-                Positioner, new GlobalGhostPlaybackDiagnosticsSink(), raceSpawnBudget);
+                Positioner, new GlobalGhostPlaybackDiagnosticsSink(), raceSpawnBudget, RecordingPlaybackCatalog.Own,
+                RaceGate.IsRaceActive ? new RaceOwnSuits() : null);
             // Tracing-only attitude residual source (GhostRenderTrace AfterUpdate dRotDeg=).
             GhostRenderTrace.ExpectedAttitudeSource = Positioner.TryResolveRecordedAttitudeForTrace;
             engine.OnLoopCameraAction += watchMode.HandleLoopCameraAction;

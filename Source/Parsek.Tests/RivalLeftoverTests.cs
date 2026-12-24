@@ -359,6 +359,16 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void ADistanceThatThrows_IsFarAway_AndTheOthersAreMeasured()
+        {
+            RivalFlight bad = Left(OnGround()), good = Left(OnGround());
+            var range = new RivalLeftoverRange();
+            range.Tick(new[] { bad, good }, 1000, 10, (f, ut) => f == bad ? throw new InvalidOperationException("no body") : 5.0);
+            Assert.False(range.IsNear(bad));
+            Assert.True(range.IsNear(good));
+        }
+
+        [Fact]
         public void WhatRivalsLeft_NeverFillsTheRoomOfTheFlights()
         {
             var room = new RivalGhostRoom();

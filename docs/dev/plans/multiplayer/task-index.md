@@ -397,15 +397,15 @@ went.
 | T-16 | Generator `RaceFolderBuilder` | M | R3E-04, R1-10 | - | - | - | no | - | merged #3502 |
 | T-17 | Committed shared-folder fixtures | S | T-16 | - | - | - | no | - | merged #3552 |
 | T-18 | Two-machine simulator bound to the ports | M | T-02, R3E-04, R3E-16 | - | R3E-20 (self-heal case) | - | no | - | merged #3525 |
-| T-19 | `RaceCommand action=sync` | S | T-12, R3E-17, R3E-18 | - | - | - | no (rides a lane) | - | 0 (`sync` in review, branch `mp/lead-land-2026-12-23`; `offline` and `online` left) |
+| T-19 | `RaceCommand action=sync`, `offline`, `online` | S | T-12, R3E-17, R3E-18 | - | - | - | no (rides a lane) | - | merged #3607 |
 | T-20 | `ListHandles kind=rivals` | S | R3W-05, R3W-09 | - | - | - | no (rides a lane) | R3W-09 | merged #3533 |
 | T-21 | Race evaluator, part 2: structure facets an... | M | T-05, T-03, R3E-04, T-38 | - | R3E-19 (adds the witness-log facet) | - | no | - | 0 (in review, branch `mp/lead-land-2026-12-23`) |
 | T-22 | Race grep gate: rival store names only in a... | - | dropped: work moved to R3W-27 | - | - | - | - | - | - |
 | T-23 | Isolation byte-identity test (6.4) | - | dropped: work moved to R3W-29 | - | - | - | - | - | - |
-| T-24 | Lane RACE-2-import-generator-folder | S | T-17, T-19, T-20, T-21 | - | R3W-20 (adds the Tracking Station step) | - | flight | - | 1 |
+| T-24 | Lane RACE-2-import-generator-folder | S | T-17, T-19, T-20, T-21 | - | R3W-20 (adds the Tracking Station step) | - | flight | - | merged #3607 |
 | T-25 | Lane RACE-8-export-self-heal-offline | S | T-19, T-21, T-06, R3E-20 | - | - | - | flight | - | 1 |
-| T-26 | Lane RACE-3-rival-ghosts-flight | M | T-17, T-19, T-20 | - | - | - | flight | - | 1 |
-| T-27 | Lane RACE-4-isolation-whole-save | M | T-04, T-05, T-17, T-19 | - | R3W-18, R3W-24 (content) | T Q2 (answered: a) | flight | - | 1 |
+| T-26 | Lane RACE-3-rival-ghosts-flight | M | T-17, T-19, T-20 | - | - | - | flight | - | merged #3607 |
+| T-27 | Lane RACE-4-isolation-whole-save | M | T-04, T-05, T-17, T-19 | - | R3W-18, R3W-24 (content) | T Q2 (answered: a) | flight | - | merged #3607 |
 | T-28 | Lane RACE-6-two-saves-in-turn | M | R1-10, R1-11, T-19, T-20, T-21, R3E-16, T-39 | - | R4-04 (row assertion) | T Q1 (assumed a) | flight | - | 1 (board row in review, branch `mp/lead-land-2026-12-23`; the rest left) |
 | T-29 | In-game race context helper and the Space Center host lane RACE-9 | M | T-03, R1-10, R1-11 | - | T-17, T-19, R2-03, R2-05, R5-11, R3W-05 and the first test of each other Space Center category (each joins RACE-9 in its own PR) | - | flight | - | merged #3517 |
 | T-30 | `ListHandles kind=board` | S | R4-04, R1-23 | - | T-40 (extends it to every mark) | - | no (rides a lane) | R4-04 | merged #3536 |
@@ -413,9 +413,9 @@ went.
 | T-32 | Lane RACE-7-holder-change-folder-update | S | T-17, T-19, T-30, T-06, R4-07 | - | - | - | flight | - | 1 |
 | T-33 | Lane RACE-12-flown-rival-campaign (harvest by T-59) | S | R1-10, T-21, R3E-16, T-59 | - | - | - | flight | - | 1 |
 | T-34 | Lane RACE-13-paired-copies (optional; a spec on T-54) | S | T-54, T-21, T-30 | - | - | T Q3 (assumed a); optional | flight (whole machine) | - | 1 |
-| T-35 | Lane RACE-10-flight-batch (the FLIGHT host) | S | T-29 | - | R3W-09 (moves it onto the staged race), R3W-30 and the first test of each other FLIGHT category | - | flight | - | 0 (rival half merged #3578) |
-| T-36 | Lane RACE-11-ts-batch (the TRACKSTATION host) | S | T-29 | - | R3W-20 (moves it onto the staged race), R3W-30 | - | flight | - | 0 (rival half merged #3578) |
-| T-37 | The changed-file scenario and the keep rule after the end date (late half of T-31) | S | T-31, R3E-19, R3E-20, R6-03 | - | - | - | no | - | 1 |
+| T-35 | Lane RACE-10-flight-batch (the FLIGHT host) | S | T-29 | - | R3W-09 (moves it onto the staged race), R3W-30 and the first test of each other FLIGHT category | - | flight | - | merged #3607 |
+| T-36 | Lane RACE-11-ts-batch (the TRACKSTATION host) | S | T-29 | - | R3W-20 (moves it onto the staged race), R3W-30 | - | flight | - | merged #3607 |
+| T-37 | The changed-file scenario and the keep rule after the end date (late half of T-31) | S | T-31, R3E-19, R3E-20, R6-03 | - | - | - | no | - | 0 (in review, branch `mp/t-37-late-changes`) |
 | T-38 | `raceParse` verifier row with the gated leak scan (early half of T-21) | S | T-03, T-05 | - | - | - | no | - | merged #2669; shared-folder half with T-21 |
 | T-39 | Lane RACE-6, first form: two saves exchange through the seam only | M | R3E-17, R3E-18, T-03, T-04, T-38, R1-11 | - | T-28 completes the lane | - | flight | - | 0 (in review, branch `mp/lead-land-2026-12-23`; not flown) |
 | T-40 | Lane RACE-14-scoring-marks; `kind=board` and `RaceCommand status` show every mark | M | T-17, T-19, T-30, R6-12, R6-02, R6-03 | - | - | - | flight | - | 4 |
@@ -1076,12 +1076,12 @@ to S2), flown under a lease (T-60); the generated-spec byte gate (T-50); R3E-30'
 | T-20 | `ListHandles kind=rivals` | merged #3533 |
 | T-54 | Paired lanes in the parallel runner | merged #2685 |
 | T-60 | Campaign ladders under a copy lease | merged #3402 |
-| T-19 | `RaceCommand action=sync` | 0 (`sync` in review, branch `mp/lead-land-2026-12-23`; `offline` and `online` left) |
+| T-19 | `RaceCommand action=sync`, `offline`, `online` | merged #3607 |
+| T-24 | Lane RACE-2-import-generator-folder | merged #3607 |
+| T-26 | Lane RACE-3-rival-ghosts-flight | merged #3607 |
+| T-35 | Lane RACE-10-flight-batch (the FLIGHT host) | merged #3607 |
 | T-21 | Race evaluator, part 2: structure facets an... | 0 (in review, branch `mp/lead-land-2026-12-23`) |
-| T-35 | Lane RACE-10-flight-batch (the FLIGHT host) | 0 (rival half merged #3578) |
 | T-39 | Lane RACE-6, first form: two saves exchange through the seam only | 0 (in review, branch `mp/lead-land-2026-12-23`; not flown) |
-| T-24 | Lane RACE-2-import-generator-folder | 1 |
-| T-26 | Lane RACE-3-rival-ghosts-flight | 1 |
 | T-28 | Lane RACE-6-two-saves-in-turn | 1 (board row in review, branch `mp/lead-land-2026-12-23`; the rest left) |
 | T-50 | Race campaign spec generator (RCA-k / RCB-k) | 1 (built, branch `mp/t-50-campaign-generator`) |
 | T-53 | First change of hands: lanes RCA-1, RCB-1, RCA-2 | 2 (specs written by T-50; not flown) |
@@ -1150,7 +1150,7 @@ RACE-9; stage S3, player B at slot 2 in T-50's schedule. S3 flies with T-53 (wav
 | R2-14 | Harness lane SITES-3: launch rules and the... | merged #3530 |
 | R2-15 | Fold the findings into the design and the p... | merged #3530 |
 | R1-27 | The later of two same-moment joiners moves | 0 (in review, branch `mp/lead-land-2026-12-23`) |
-| T-36 | Lane RACE-11-ts-batch (the TRACKSTATION host) | 0 (rival half merged #3578) |
+| T-36 | Lane RACE-11-ts-batch (the TRACKSTATION host) | merged #3607 |
 | T-46 | Sites tolerance comparator (`ListHandles kind=sites ... tolerance=`) | 0 |
 | T-42 | The refused-load lanes RACE-16, RACE-17 | 1 (in review, branch `mp/lead-land-2026-12-23`; not flown) |
 
@@ -1216,7 +1216,7 @@ RACE-12-flown-rival-campaign over the folder T-59 harvests (T-33).
 | R3W-22 | Removal and replacement at scene load | merged #3567 |
 | T-47 | Rival fixture content for hosted cells | merged #3578 |
 | R3W-12 | Launch areas kept clear | merged #3567 |
-| T-27 | Lane RACE-4-isolation-whole-save | 1 |
+| T-27 | Lane RACE-4-isolation-whole-save | merged #3607 |
 | T-33 | Lane RACE-12-flown-rival-campaign (harvest by T-59) | 1 |
 | R3W-23 | Rival flag records | merged #3567 |
 | R3W-24 | Plaque replicas in flight | merged #3567 |
@@ -1320,7 +1320,7 @@ RCB-3f (T-56, stage S4).
 | R6-07 | The window at the end and its header | merged #3568 |
 | R6-08 | End-of-race messages | merged #3568 |
 | R6-11 | No retakes and the end date on generator-bu... | merged #3582 |
-| T-37 | The changed-file scenario and the keep rule after the end date (late half of T-31) | 1 |
+| T-37 | The changed-file scenario and the keep rule after the end date (late half of T-31) | in review |
 | T-40 | Lane RACE-14-scoring-marks; `kind=board` and `RaceCommand status` show every mark | 4 |
 
 ### F.13 MS-9 Sync tuning (S8, last) (4 tasks, 0 merged; left: waves 2 to 4)

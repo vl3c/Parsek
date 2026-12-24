@@ -1316,16 +1316,14 @@ Singleplayer / Multiplayer before the career type selection".
 - **The suit pictures** (decompiled KSP 1.12.5; no stock art is in the repo). Stock's suit picker has
   no still pictures: `HelmetSuitPickerWindow.SetupPreview` photographs live `KerbalPreview` models with
   a camera of its own, only for the suits whose expansion is installed (`GetAvailableSuits`), and
-  `SuitCombo.sprite` is only the crew list icon of extra suits from `SUITCOMBOS` configs. So the pages
-  show what the crew list shows on the button that opens the picker (`KSP.UI.CrewListItem.SetKerbal`
-  over `ProtoCrewMember.GetKerbalIconSuitPath`): `kerbalicon_suit` and `kerbalicon_suit_slim` from
-  `AssetBase.GetTexture` (the base game's own, loaded before the main menu),
-  `kerbalicon_suit_vintage` through `MissionsUtils.METexture` and `kerbalicon_suit_future` through
-  `SerenityUtils.SerenityTexture`. The last two are in the bundle of Making History and of Breaking
-  Ground and null without it. A suit with no picture shows its color as the whole tile, with its name,
-  and is picked like any other; one line per main menu says what was found (`[StartNew] Suit
-  pictures: Base=.. Slim=.. Vintage=.. Future=..`). A player without the expansion wears a replacement
-  suit in the game too (R5, spike S3).
+  `SuitCombo.sprite` is only the crew list icon of extra suits from `SUITCOMBOS` configs. The first
+  build showed the crew list's own icons; the owner found them "a bit squashed and unclear"
+  (2026-12-23). `UI/RaceSuitPictures.cs` now takes photographs, once a scene, as stock's window does:
+  its `previewTypes` models, a light and a camera each, for ten frames, then the models are destroyed
+  and the last frame stays. The kerbal wears what `RaceLookDresser` puts on a rival's ghost, so a
+  player without an expansion sees the replacement suit he will wear. A suit with no photograph shows
+  its color as the whole tile, with its name, and is picked like any other; one line per scene
+  names the suits (`[StartNew] Suit pictures: Base=default_male_2/276x348 ...`).
 - **Decided while building** (2026-12-22):
   - The end date is on page 3, not on page 4, so both pages keep about one height, and everything that
     can be wrong is on the page whose Next checks it. Dates are typed `2027-01-31` (its last minute) or

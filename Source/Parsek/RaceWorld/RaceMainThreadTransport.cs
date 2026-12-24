@@ -64,6 +64,12 @@ namespace Parsek
             internal string PartFile => (Copy.Direction == RaceCopyDirection.ToShared ? SharedFile : LocalFile) + RaceFileNames.PartSuffix;
         }
 
+        /// <summary>
+        /// Every shared folder reads as gone, in all sessions of this process: the automation verb
+        /// <c>RaceCommand action=offline</c>, and nothing else. The setup screens do not come this way.
+        /// </summary>
+        internal static bool HeldOffline;
+
         private readonly string sharedRoot;
         private readonly RaceFolder local;
         private readonly RaceFileCalls files;
@@ -233,7 +239,7 @@ namespace Parsek
             {
                 // Asked each time, before anything is made: a folder that went away (an unplugged drive) must
                 // not come back as an empty one, and everything else that waits for it would fail one by one.
-                if (!Directory.Exists(sharedRoot))
+                if (HeldOffline || !Directory.Exists(sharedRoot))
                     FailAll(RaceReadReasons.Offline);
                 else if (job.IsListing)
                     List(job);
