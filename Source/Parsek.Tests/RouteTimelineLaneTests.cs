@@ -292,6 +292,8 @@ namespace Parsek.Tests
         [InlineData("FFL-2-forged-low-mun-stations-route.toml", true)]
         [InlineData("FFL-34-kerbin-station-duna-station-route.toml", false)]
         [InlineData("FFL-34-kerbin-station-duna-station-route.toml", true)]
+        [InlineData("FFL-92-kerbin-duna-station-and-back-route.toml", false)]
+        [InlineData("FFL-92-kerbin-duna-station-and-back-route.toml", true)]
         [InlineData("OPM-2-tekto-stations-supply-route.toml", false)]
         [InlineData("OPM-2-tekto-stations-supply-route.toml", true)]
         public void ALaneFliesItsSteps_AndItsPatternsReadTheCodesOwnLines(string lane, bool late)

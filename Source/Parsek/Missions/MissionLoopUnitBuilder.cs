@@ -1692,6 +1692,7 @@ namespace Parsek
                                 // Whether each station a loop met is still where it was recorded.
                                 StationLockMemo.AppendFlown(sb.Append("SL:"), m.Id, stationSource);
                             else
+                            {
                                 // The destination, and the start station: a class change rebuilds the
                                 // unit, and the build reads that station again (StationOriginLock). "-"
                                 // while the last build found none. The next station's token names its
@@ -1699,6 +1700,8 @@ namespace Parsek
                                 sb.Append("SL:").Append(StationLockMemo.SignatureToken(m.Id, stationSource))
                                     .Append("@SO:").Append(StationLockMemo.SignatureToken(
                                         StationOriginLock.MemoKey(m.Id), stationSource));
+                                StationLockMemo.AppendDocks(sb, m.Id, stationSource);
+                            }
                             sb.Append('@');
                             // A route's launch chain base (lock plan 4.6 item 5), with or without a
                             // station: the unit rebuilds when the base is set, cleared or deferred, and

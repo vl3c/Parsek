@@ -24,64 +24,93 @@ namespace Parsek
                 return "docked time is left out";
             var source = request.Bodies as IStationGeometrySource;
             string why = null;
+            var read = new List<StationLockResult>();
+            List<StationLockFocus> flown = StationsAsFlown.DocksOf(
+                request.ReadTrip ?? request.Trip, request.Tree, request.MemberWindowByIndex, request.Committed);
+            foreach (StationLockFocus dock in flown)
+            {
+                if (source == null)
+                    return "no live orbits to read";
+                read.Add(StationOriginLock.ReadDock(
+                    dock, "the dock did not resolve", request.Tree, request.MemberWindowByIndex, request.Committed, source));
+            }
+            if (!request.Settings.ReadsStationsAsFlown)
+                HoldByEveryDock(request, read);
             if (source != null && TryReadStartStation(request, source, out StationLockResult start))
-                why = AddTie(request, source, start, start.Candidate.UT, ties);
+                why = AddTie(request, source, start, start.Candidate.UT, true, ties);
             else if (request.OriginRead)
                 why = "the one it leaves cannot be read";
             if (why != null)
                 return why;
             bool found = ties.Count > 0 || request.StationLock.HaveCandidate && StationLoopCancel.IsGroundMeeting(request.StationLock.Candidate);
-            foreach (StationLockFocus dock in StationsAsFlown.DocksOf(
-                         request.ReadTrip ?? request.Trip, request.Tree, request.MemberWindowByIndex, request.Committed))
+            for (int i = 0; i < read.Count; i++)
             {
-                if (source == null)
-                    return "no live orbits to read";
-                StationLockResult read = StationOriginLock.ReadDock(
-                    dock, "the dock did not resolve", request.Tree, request.MemberWindowByIndex, request.Committed, source);
+                StationLockResult dock = read[i];
                 found = true;
                 // The ground of a base is in place at every landing already.
-                if (read.HaveMeeting && StationLoopCancel.IsGroundMeeting(read.Candidate))
+                if (dock.HaveMeeting && StationLoopCancel.IsGroundMeeting(dock.Candidate))
                     continue;
-                if (!read.HaveMeeting)
-                    return "a dock is not read: " + read.Reason;
-                why = AddTie(request, source, read, dock.DockUT, ties);
+                if (!dock.HaveMeeting)
+                    return "a dock is not read: " + dock.Reason;
+                docks.Add(dock);
+                // Docked, the ship goes round with it, and one that flies off for a while finds it where it is then: nothing
+                // between the first dock and the last undock may move against it.
+                MissionTripStop stop = (request.ReadTrip ?? request.Trip)?.StopAt(flown[i].DockUT);
+                why = AddTie(request, source, dock, flown[i].DockUT, false, ties);
+                for (int a = 0; why == null && stop != null && a < stop.Away.Count; a++)
+                    why = AddTie(request, source, dock, stop.Away[a].Key, true, ties)
+                        ?? AddTie(request, source, dock, stop.Away[a].Value, false, ties);
+                if (why == null && stop != null && stop.UndockUT > flown[i].DockUT)
+                    why = AddTie(request, source, dock, stop.UndockUT, true, ties);
                 if (why != null)
                     return why;
-                docks.Add(read);
-                // Between the two the ship goes round with it, so neither may move against the other.
-                double undockUT = (request.ReadTrip ?? request.Trip)?.StopAt(dock.DockUT)?.UndockUT ?? double.NaN;
-                TourTie met = ties[ties.Count - 1];
-                if (undockUT > met.RecordedUT && undockUT < request.SpanEndUT)
-                    ties.Add(new TourTie { Body = met.Body, RecordedUT = undockUT, Station = met.Station });
             }
             return found || !(request.HasDestinationStation || request.StationLock.HaveCandidate) ? null : "no dock was found";
         }
 
-        // One station, at the recorded instant it was read at.
-        private static string AddTie(
-            in LaunchPlanRequest request, IStationGeometrySource source, in StationLockResult read, double knownByUT, List<TourTie> ties)
+        // Every station a supply route docks with holds it while that one is off its orbit, and times its launches: the route's own
+        // readings are of its destination and of the next one it was told.
+        private static void HoldByEveryDock(in LaunchPlanRequest request, List<StationLockResult> read)
         {
+            StationLockMemo.RememberDocks(request.Mission.Id, read);
+            foreach (StationLockResult dock in read)
+                if (dock.HaveMeeting && dock.Match.Class != StationOrbitClass.Match && !StationLoopCancel.IsGroundMeeting(dock.Candidate)
+                    && !(request.StationLock.HaveCandidate && dock.Candidate.StationPid == request.StationLock.Candidate.StationPid))
+                {
+                    StationLoopCancel.ObserveRouteBackingNext(request.Mission, dock, request.Committed);
+                    return;
+                }
+        }
+
+        // One station, at the recorded instant the ship docked with it or left it.
+        private static string AddTie(in LaunchPlanRequest request, IStationGeometrySource source, in StationLockResult read,
+            double recordedUT, bool undocks, List<TourTie> ties)
+        {
+            if (recordedUT > request.SpanEndUT || undocks && recordedUT == request.SpanEndUT)
+                return null;
             if (read.Match.Class != StationOrbitClass.Match)
                 return "one is " + read.Match.Class;
             StationLiveOrbit live = source.ReadStationOrbit(read.Candidate.StationPid, read.Candidate.StationGuid);
             TrajectoryMath.BoundaryFrame.BodyRotation? planet = source.BodyRotationOf(read.Meeting.BodyName);
-            StationLap lap = live.Found && planet.HasValue ? StationLap.TryRead(live.Elements, planet.Value, read.Match.PassUT) : null;
+            // The orbits were compared somewhere on the way in: it passes the dock, and the undock, as long after that as it did then.
+            double passUT = read.Match.PassUT + (recordedUT - read.Candidate.UT);
+            StationLap lap = live.Found && planet.HasValue ? StationLap.TryRead(live.Elements, planet.Value, passUT) : null;
             if (lap == null || lap.MissShare > StationLap.MaxMissShare)
                 return "no turn of the flight follows the orbit of one";
             ties.Add(new TourTie
             {
-                Body = read.Meeting.BodyName, RecordedUT = read.Candidate.UT,
-                Station = Steady(request.Mission.Id + "|" + knownByUT.ToString("R", CultureInfo.InvariantCulture),
-                    new TourStation(read.Candidate.StationPid, lap, read.Match.PeriodSeconds, read.Match.PassUT), request.ReferenceUT),
+                Body = read.Meeting.BodyName, RecordedUT = recordedUT, Undocks = undocks,
+                Station = Steady(request.Mission.Id + "|" + recordedUT.ToString("R", CultureInfo.InvariantCulture),
+                    new TourStation(read.Candidate.StationPid, lap, read.Match.PeriodSeconds, passUT), live.Elements.epoch),
             });
             return null;
         }
 
         // The orbit of a ship that is loaded trembles, and a search is seconds of work: the last reading is kept while the new
-        // one says the same.
-        private static TourStation Steady(string dock, TourStation read, double referenceUT)
+        // one says the same of where it is at the time it is read.
+        private static TourStation Steady(string dock, TourStation read, double readUT)
         {
-            if (tourStations.TryGetValue(dock, out TourStation known) && known.SameAs(read, referenceUT))
+            if (tourStations.TryGetValue(dock, out TourStation known) && known.SameAs(read, readUT))
                 return known;
             if (tourStations.Count >= MaxToursKept)
                 tourStations.Clear();

@@ -15,6 +15,8 @@ namespace Parsek.Reaim
         internal double RecordedUT;
         /// <summary>The station the ship docks with or leaves then, which is met exactly like a ground; null for none.</summary>
         internal TourStation Station;
+        /// <summary>True when the ship leaves that station then, false when it docks.</summary>
+        internal bool Undocks;
 
         /// <summary>True for what the launch has to find in place, false for a moon, whose miss is counted.</summary>
         internal bool IsExact => Ground || Station != null;
@@ -391,7 +393,7 @@ namespace Parsek.Reaim
                     // Only a way on to another planet has a time it needs; out round the Sun any will do.
                     bool leadsOn = segments.FindIndex(end, s => PlanetOf(s.bodyName, root, bodies) != null) >= 0;
                     // To the first piece a ship comes whenever the way on suits, so no stay in it needs another length.
-                    TourStay stay = leadsOn && (at == 0 || pieces.Count > 0) ? StayIn(piece, run, groundTouches, stands, alone, bodies) : null;
+                    TourStay stay = leadsOn && (at == 0 || pieces.Count > 0) ? StayIn(piece, run, groundTouches, stations, stands, alone, bodies) : null;
                     IReadOnlyList<KeyValuePair<string, double>> grounds = groundTouches;
                     if (at == 0 && piece.HasExit && segments[0].bodyName == planet && run.Exists(s => s.bodyName != planet))
                     {
@@ -635,10 +637,11 @@ namespace Parsek.Reaim
 
         // The stay at a planet the ship comes to and leaves again that a launch may make shorter or longer: the longest it
         // stood on the ground, else the longest it went round one orbit. Null for a pass, and where the way out hangs on
-        // the way in: another ship is flown meanwhile, or there is ground to be met on both sides of the laps. Laps round a
+        // the way in: another ship is flown meanwhile, or there is ground or a station to be met on both sides of the laps. Laps
+        // docked with the station bring it back to where the ship leaves it, so they may be such a stay. Laps round a
         // moon stay as recorded: the moon would carry the ship off to another place to leave it from.
         private static TourStay StayIn(TourPiece piece, List<OrbitSegment> run,
-            IReadOnlyList<KeyValuePair<string, double>> groundTouches,
+            IReadOnlyList<KeyValuePair<string, double>> groundTouches, IReadOnlyList<TourTie> stations,
             IReadOnlyList<GhostPlaybackLogic.LoopUnit.MemberWindow> stands, Func<double, double, bool, bool> alone, ITourBodies bodies)
         {
             if (!piece.HasEntry || !piece.HasExit)
@@ -655,27 +658,64 @@ namespace Parsek.Reaim
                 return stay;
             foreach (ReaimLoiterCompressor.LoiterRun laps in ReaimLoiterCompressor.DetectRuns(run, n => bodies.Find(n)?.Mu ?? double.NaN))
             {
-                double end = laps.StartUT + laps.WholeRevs * laps.PeriodSeconds;
-                if (laps.BodyName != piece.Planet || !(end - laps.StartUT > longest) || !(laps.StartUT > piece.EntryUT) || !alone(laps.StartUT, end, true))
+                if (laps.BodyName != piece.Planet || !(laps.StartUT > piece.EntryUT))
                     continue;
-                bool before = false, after = false;
-                for (int i = 0; groundTouches != null && i < groundTouches.Count; i++)
+                foreach (KeyValuePair<double, double> part in BetweenDocks(laps, stations))
                 {
-                    before |= groundTouches[i].Value >= piece.EntryUT && groundTouches[i].Value <= laps.StartUT;
-                    after |= groundTouches[i].Value > laps.StartUT && groundTouches[i].Value <= piece.ExitUT;
+                    TourStation with = DockedWith(stations, part.Key, part.Value);
+                    double lap = with?.LapSeconds ?? laps.PeriodSeconds;
+                    long whole = part.Key == laps.StartUT && part.Value == laps.EndUT ? laps.WholeRevs : (long)Math.Floor((part.Value - part.Key) / lap);
+                    double end = part.Key + whole * lap;
+                    if (!(end - part.Key > longest) || !alone(part.Key, end, true))
+                        continue;
+                    bool before = false, after = false;
+                    for (int i = 0; groundTouches != null && i < groundTouches.Count; i++)
+                        Beside(groundTouches[i].Value, piece, part.Key, ref before, ref after);
+                    for (int i = 0; with == null && stations != null && i < stations.Count; i++)
+                        Beside(stations[i].RecordedUT, piece, part.Key, ref before, ref after);
+                    if (before && after)
+                        continue;
+                    longest = end - part.Key;
+                    stay = new TourStay { FromUT = part.Key, UntilUT = end, LapSeconds = lap, MostCutSeconds = (whole - 1) * lap };
+                    if (TryCircleAt(run, part.Key, bodies.Find(laps.BodyName).Mu, out OrbitSegment circle))
+                        stay.Round = circle;
                 }
-                if (before && after)
-                    continue;
-                longest = end - laps.StartUT;
-                stay = new TourStay
-                {
-                    FromUT = laps.StartUT, UntilUT = end, LapSeconds = laps.PeriodSeconds,
-                    MostCutSeconds = (laps.WholeRevs - 1) * laps.PeriodSeconds,
-                };
-                if (TryCircleAt(run, laps.StartUT, bodies.Find(laps.BodyName).Mu, out OrbitSegment circle))
-                    stay.Round = circle;
             }
             return stay;
+        }
+
+        private static void Beside(double tieUT, TourPiece piece, double ut, ref bool before, ref bool after)
+        {
+            before |= tieUT >= piece.EntryUT && tieUT <= ut;
+            after |= tieUT > ut && tieUT <= piece.ExitUT;
+        }
+
+        // Laps cut at each dock and undock in them: a launch that flies more or fewer may not play one of those twice or never.
+        private static IEnumerable<KeyValuePair<double, double>> BetweenDocks(ReaimLoiterCompressor.LoiterRun laps, IReadOnlyList<TourTie> stations)
+        {
+            var at = new List<double> { laps.StartUT, laps.EndUT };
+            for (int i = 0; stations != null && i < stations.Count; i++)
+                if (stations[i].RecordedUT > laps.StartUT && stations[i].RecordedUT < laps.EndUT)
+                {
+                    at.Add(stations[i].RecordedUT - ClearOfADockSeconds);
+                    at.Add(stations[i].RecordedUT + ClearOfADockSeconds);
+                }
+            at.Sort();
+            for (int i = 1; i < at.Count; i += 2)
+                if (at[i] > at[i - 1])
+                    yield return new KeyValuePair<double, double>(at[i - 1], at[i]);
+        }
+
+        private const double ClearOfADockSeconds = 1.0;
+
+        // The station the ship is docked with from one time to the other; null for none.
+        private static TourStation DockedWith(IReadOnlyList<TourTie> stations, double fromUT, double untilUT)
+        {
+            for (int i = 1; stations != null && i < stations.Count; i++)
+                if (stations[i].Undocks && !stations[i - 1].Undocks && stations[i].Station.Pid == stations[i - 1].Station.Pid
+                    && stations[i - 1].RecordedUT <= fromUT && stations[i].RecordedUT >= untilUT)
+                    return stations[i].Station;
+            return null;
         }
 
         // The circle through the place the ship is at, in the plane of its orbit. False when that orbit is not round.

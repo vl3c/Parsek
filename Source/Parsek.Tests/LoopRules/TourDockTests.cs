@@ -46,6 +46,10 @@ namespace Parsek.Tests.LoopRules
                 case "to a station, then on to Eve": return new[] { Pad(), Stop.Station("D", "Duna", 60e3), Stop.Orbit("Eve", 150e3) };
                 case "from a station past Eve to a station": return new[] { Stop.Station("K", "Kerbin", 200e3), Stop.FlyBy("Eve", 120e3), Stop.Station("D", "Duna", 60e3) };
                 case "from a station to a planet and back to it": return new[] { Stop.Station("K", "Kerbin", 200e3), Stop.Orbit("Duna", 100e3, 3), Stop.Again("K") };
+                case "to a station, home as soon as it leaves": return new[] { Pad(), Stop.Station("D", "Duna", 100e3), Pad() };
+                case "twice to a station, laps between": return new[] { Pad(), Stop.Station("D", "Duna", 100e3), Stop.Orbit("Duna", 300e3, 20), Stop.Again("D"), Pad() };
+                case "twice to a station, laps between, then on to Eve": return new[] { Pad(), Stop.Station("D", "Duna", 100e3), Stop.Orbit("Duna", 300e3, 20), Stop.Again("D"), Stop.Orbit("Eve", 150e3) };
+                case "to two stations": return new[] { Pad(), Stop.Station("D", "Duna", 100e3), Stop.Station("E", "Eve", 200e3) };
                 case "to a base and back": return new[] { Pad(), Stop.AtBase("B", "Duna"), Pad() };
                 default: throw new ArgumentException(name);
             }
@@ -55,9 +59,26 @@ namespace Parsek.Tests.LoopRules
         {
             ForgedFlight made = FlightForge.Forge(world, ForgedFlights.FromUT, Way(way));
             made.Name = "docks";
+            if (way == "to a station, home as soon as it leaves")
+                BurnsSoonAfterTheUndock(made);
             LoopFlight f = ForgedFlights.Play(world, made, route);
             Assert.True(f.Refusal == null, f.Refusal);
             return f;
+        }
+
+        // A tenth of the lap a forged ship coasts after its undock: no whole lap of its own is left between the dock and the burn.
+        private static void BurnsSoonAfterTheUndock(ForgedFlight made)
+        {
+            double undock = made.Itinerary.Single(e => e.Kind == ForgedEventKind.Undock).UT;
+            foreach (Recording r in made.Committed)
+                for (int i = 0; i < r.OrbitSegments.Count; i++)
+                {
+                    OrbitSegment s = r.OrbitSegments[i];
+                    if (s.bodyName != "Duna" || s.startUT < undock || s.eccentricity >= 1.0)
+                        continue;
+                    s.endUT = s.startUT + 0.1 * (s.endUT - s.startUT);
+                    r.OrbitSegments[i] = s;
+                }
         }
 
         private AuditResult Audit(LoopFlight f, int launches)
@@ -72,6 +93,7 @@ namespace Parsek.Tests.LoopRules
         private static void DocksEveryTime(LoopFlight f, AuditResult audit)
         {
             Assert.True(f.Unit.DrawsEachLaunch, "is not aimed as a whole");
+            Assert.NotEmpty(audit.Of(LoopEventKind.Dock));
             Assert.InRange(audit.Worst(LoopEventKind.Dock), 0.0, 5.0);
             if (audit.Of(LoopEventKind.Undock).Any())
                 Assert.InRange(audit.Worst(LoopEventKind.Undock), 0.0, 5.0);
@@ -91,6 +113,9 @@ namespace Parsek.Tests.LoopRules
         [InlineData("from a station past Eve to a station", false)]
         [InlineData("from a station past Eve to a station", true)]
         [InlineData("from a station to a planet and back to it", false)]
+        [InlineData("twice to a station, laps between", false)]
+        [InlineData("twice to a station, laps between, then on to Eve", false)]
+        [InlineData("to a station, home as soon as it leaves", false)]
         public void ATourDocksAtEveryLaunch(string way, bool route)
         {
             LoopFlight f = Fly(way, route);
@@ -160,6 +185,41 @@ namespace Parsek.Tests.LoopRules
             Assert.True(audit.WorstEdgeFraction < Situations.EdgeStepSpheres, "jumps at an edge");
             Assert.InRange(audit.WorstJump, 0.0, Situations.JumpMeters);
             Assert.All(audit.Launches, l => Assert.Empty(l.Unplaced));
+        }
+
+        // A supply route that goes on from its first station to another planet's: each of the two times its launches.
+        // catches: a kept unit that does not notice the second one was pushed; a route sent while either is off its orbit.
+        [Fact]
+        public void ARouteToTwoStations_NoticesAndHoldsForEither()
+        {
+            LoopFlight f = Fly("to two stations", true);
+            DocksEveryTime(f, Audit(f, 1));
+            string Signature() => MissionLoopUnitBuilder.BuildSignature(new List<Mission> { f.Mission }, f.Trees, f.Committed, 30.0, world.Bodies);
+            LoopFlight Again() => new LoopFlight
+            {
+                World = world, Name = f.Name, Tree = f.Tree, Trees = f.Trees, Committed = f.Committed, Mission = f.Mission, Route = f.Route, NowUT = f.NowUT,
+            }.Build();
+            bool Holds() => Parsek.Logistics.RouteStationOrbitGate.TryGetHold(f.Route, f.Mission.Id, out _, out _, out _);
+            Assert.False(Holds());
+            uint[] pids = world.StationPids.ToArray();
+            Assert.Equal(2, pids.Length);
+            foreach (uint pid in pids)
+            {
+                string before = Signature();
+                OrbitSegment was = world.StationOrbit(pid), orbit = was;
+                orbit.meanAnomalyAtEpoch -= 0.7;
+                world.AddStation(pid, null, "pushed", orbit);
+                Assert.NotEqual(before, Signature());
+                orbit = was;
+                orbit.semiMajorAxis *= 1.5;
+                world.AddStation(pid, null, "moved", orbit);
+                Assert.NotEqual(before, Signature());
+                Again();
+                Assert.True(Holds(), pid + " moved");
+                world.AddStation(pid, null, "back", was);
+                Again();
+                Assert.False(Holds(), pid + " back");
+            }
         }
     }
 }

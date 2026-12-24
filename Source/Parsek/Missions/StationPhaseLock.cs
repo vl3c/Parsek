@@ -646,6 +646,26 @@ namespace Parsek
             }
         }
 
+        /// <summary>Records every dock one build of a supply route past other planets read, in place of the last
+        /// build's: its launches hang on all of them.</summary>
+        internal static void RememberDocks(string missionId, List<StationLockResult> docks)
+        {
+            if (!string.IsNullOrEmpty(missionId))
+                RememberFlown(DocksKey(missionId), docks, null);
+        }
+
+        private static string DocksKey(string missionId) => missionId + "|docks";
+
+        /// <summary>Appends the token of each of those docks; nothing for a route without them.</summary>
+        internal static void AppendDocks(System.Text.StringBuilder sb, string missionId, IStationGeometrySource source)
+        {
+            if (string.IsNullOrEmpty(missionId) || !flownByMission.TryGetValue(DocksKey(missionId), out Flown read) || read.Keys.Count == 0)
+                return;
+            sb.Append("@DK:");
+            foreach (string key in read.Keys)
+                sb.Append(SignatureToken(key, source)).Append(',');
+        }
+
         /// <summary>Appends the rebuild token of a loop's stations: each one's own while it is where the
         /// recordings left it, and <c>pid=R</c> while it is not, wherever it went: the loop is then built from
         /// the recording alone.</summary>
