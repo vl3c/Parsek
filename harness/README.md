@@ -1868,6 +1868,7 @@ brokenLinks = 0
 | `unusable` | standings the game refuses (half there, another player's, a newer format) | standing files |
 | `missingFiles` | files a usable standing names that are not there | files named |
 | `changedFiles` | such files with other bytes than their name, the standing or the mission file says | named files that are there |
+| `supersededShared` | recordings that a Re-Fly of the save replaced and the newest standing still has | recordings the save's Re-Flys replaced |
 | `mirrorDiffs` | the join record and the standings differ between the save's own copy and the folder, a payload file differs, or one that a standing names is only in the save | files of the own copy |
 
 The first four count what is there: 0 reds unless the window says 0. The others
@@ -1877,12 +1878,15 @@ declare `links = 0` there, not `brokenLinks`). A slot that nobody or two players
 have reds. Conflict copies and cut-off writes are not read; a standing whose
 predecessor is gone is counted as `unlinked` and shows in `gaps`.
 
+`milestoneDates` is a table beside the facets: per achievement, a window on how many dates of it the
+newest standing has (`milestoneDates = { "Kerbin/SurfaceEVA" = 2 }`).
+
 Unarmed, the windows only report. Armed, one that does not hold reds
 `PARSEK-FAIL(race-structure)`, checked right after `save-structure`; a folder that
 could not be read whole, or a save that could not while `mirrorDiffs` is declared, is
 `INVALID(race-parse)`. A lane arms its windows after two report-only reading runs and
-names itself in `RACE_STRUCTURE_ARMED_SPECS` in `lib/test_hlib.py` in that commit; no
-lane has yet (RACE-6 declares its windows, report-only). The witness log gets its facet with R3E-19.
+names itself in `RACE_STRUCTURE_ARMED_SPECS` in `lib/test_hlib.py` in that commit;
+RACE-6 is the first. The witness log gets its facet with R3E-19.
 
 ### The raceBoardOracle row (`[expectations.race.board]`)
 
@@ -2890,6 +2894,19 @@ python tools/campaign_runner.py run --lease --ladder race-mun --name <run>
 
 xUnit `RaceCampaignLaneLogTests` matches every race pattern with lines the game's own code makes for
 the three turns, and proves that 16 kinds of defect turn a lane red.
+
+**The integration lanes** `RCI-k` (T-55) come from the same command. The table
+`campaigns/integration/rival-campaign.toml` names nine single-player lanes with rewinds, Re-Flys,
+loads, a save switch and a route; each is written again as a lane inside a race, with all its steps,
+pins and patterns, Ana's overlay on its own fixture and the folder `fixtures/race/campaign-rival`.
+Added are exchanges in the Space Center with the board and a mark after each (`rci1-load`,
+`rci1-f-committed`), a look at Bob's hop from the last flight, whose ghost must be in the air and no
+vessel, and `silent` stretches in which nothing may be shared (a running Re-Fly, another save).
+A window on the single-player lane's ledger or save reports until the lane has flown. A red here can be
+a defect of the single-player lane: look at that lane's last run first. `lib/raceintegration.py` holds
+the rules, `lib/test_race_integration.py` the byte-for-byte comparison, and xUnit
+`RaceIntegrationLaneLogTests` plays every lane's own steps over its fixture and the folder with the
+game's own exchange, board and ghosts, and proves that thirteen defects turn a lane red.
 
 ### Reviewing a run
 
