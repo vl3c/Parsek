@@ -335,14 +335,14 @@ For Minmus see `planet-to-tilted-moon`.
 
 | | As flown (loops) | Ideal (routes) |
 |---|---|---|
-| **Today** | Leaves when the moon is back in place near a window. The path is turned. This works only for a flight that docks at no station, does not land at the other planet and visits no other moon. Else the moon is not timed: a flight that first circled the planet is aimed from there, at windows rounded to whole days, which drift; one that left straight from the moon is flown as recorded. | Same. A route always ends at a station or a base, so today its moon is not timed. |
-| **Decided** | From Minmus: leaves when Minmus is back in place, one launch per window (12-22 18:03). | Same as loops (12-23 21:04). Not built. |
+| **Today** | Leaves when the moon is back in place near a window, one launch per window. The path is turned. From the ground of a moon that turns under it (Minmus) it leaves when that ground is back too, whether or not it circles the moon first. At the other planet it then waits for what it meets there, as in section 9: a station, one or more of its moons, or its landing place. A dock and then a landing have both in place where a wait of up to 64 laps of the station allows it, else the station. A flight that passes a third planet or moon on the way is not timed to its moon. A station it leaves at the moon, or one round the first planet, is not timed. | Same. |
+| **Decided** | From Minmus: leaves when Minmus is back in place, one launch per window (12-22 18:03). | Same as loops (12-23 21:04). Built. |
 
 ## 11. `planet-to-far-moon`: to a moon of another planet
 
 | | As flown (loops) | Ideal (routes) |
 |---|---|---|
-| **Today** | Aimed at the planet, then waits at its edge for the moon. A station round that moon is not timed. | Same. |
+| **Today** | To Laythe, Vall or Tylo, on the ground or in orbit, with or without an orbit round Jool on the way: arrives up to one lap of the moon later, when the moon is in place, and the whole way from the edge of Jool's space down is turned to it (2026-12-24). To every other moon, to several moons in one flight, or with a stop at a station: aimed at the planet, then waits at its edge for the moon (for a moon of a moon until both are there: the inner one exactly, the outer one within half a lap of the inner one). When the moon and a landing place on it cannot both be in place (Gilly), the moon is. A station round that moon is not timed. | Same. |
 | **Decided** | Straight to the moon: the new path is aimed so that the moon is in place on arrival. With an orbit round the planet on the way: it waits there for the moon (12-23 20:36). A station round that moon is timed too, as for routes (12-23 21:04). Not built. | Straight to the moon: the cheapest path of each window that has the moon in place, then laps until the station comes round (12-23 20:36). With an orbit round the planet on the way: it keeps that orbit and circles there until the moon is in place (12-23 20:44). Not built. |
 
 ## 12. `past-a-moon`: a flight that passes a moon of its launch planet on the way out

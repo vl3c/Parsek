@@ -168,7 +168,8 @@ namespace Parsek.InGameTests
                 pid = ghost.persistentId;
 
                 // The epoch CONVENTION the live orbit carries when the probe samples it. Default (RAW):
-                // the creation-frame orbit still carries the recorded seg.epoch from ApplyOrbitToVessel.
+                // the orbit carries the recorded seg.epoch, as ApplyOrbitToVessel leaves it at a refresh
+                // (a placement leaves the shift in the epoch, so the test puts the raw one back).
                 // DIRECTOR variant: bake the unconditional director drive's convention onto the live orbit
                 // (StockConicTreatment.SeedAndDriveLive copies epoch = seg.epoch + loopShift verbatim), so
                 // the icon-drive clock equals currentUT - loopShift beyond the recorded span for any loop
@@ -179,8 +180,9 @@ namespace Parsek.InGameTests
                 string convention = bakeDirectorEpoch
                     ? "DIRECTOR-baked (epoch=seg.epoch+loopShift)"
                     : "RAW (recorded seg.epoch)";
-                if (bakeDirectorEpoch)
-                    ghost.orbitDriver.orbit.epoch = seg.epoch + LoopEpochShiftSeconds;
+                ghost.orbitDriver.orbit.epoch = bakeDirectorEpoch
+                    ? seg.epoch + LoopEpochShiftSeconds
+                    : seg.epoch;
 
                 Orbit renderedOrbit = ghost.orbitDriver.orbit;
 

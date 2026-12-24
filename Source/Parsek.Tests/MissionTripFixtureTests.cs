@@ -63,6 +63,8 @@ namespace Parsek.Tests
                 ("depot-route-ground-stop-derived", "c9ef80ee"),
                 ("depot-route-recorded", "c9ef80ee"),
                 ("depot-route-recorded-career", "c9ef80ee"),
+                ("duna-station-ike-recorded", "3daf0cff"),
+                ("duna-two-stations-recorded", "3daf0cff"),
                 ("interbody-route-recorded", "02382fcd"),
                 ("interbody-route-recorded", "3daf0cff"),
                 ("rover-relay-c-recorded", "88c012a6"),
@@ -297,6 +299,7 @@ namespace Parsek.Tests
         {
             string saveDir = Path.Combine(FixtureCorpus.HarnessSavesRoot(), fixture);
             string id = FixtureCorpus.ScenarioNode(saveDir).GetNodes("RECORDING_TREE").Select(n => n.GetValue("id"))
+                .Distinct() // a tree still being recorded is saved a second time, as its in-flight copy
                 .Single(i => i.StartsWith(treePrefix, StringComparison.Ordinal));
             F.Loaded f = F.Load(fixture, id);
             if (snapshots)

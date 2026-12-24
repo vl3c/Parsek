@@ -275,14 +275,23 @@ namespace Parsek.Reaim
             return string.IsNullOrEmpty(parent) || string.Equals(parent, body, StringComparison.Ordinal);
         }
 
+        // Deeper than any planet pack's body graph; ends the walk on one with a loop in it.
+        private const int MaxBodyDepth = 32;
+
+        /// <summary>True for <paramref name="target"/> itself and every body that goes round it, moons of its
+        /// moons too. Pure.</summary>
         internal static bool InDestinationSystem(string body, string target, Func<string, string> referenceBodyOf)
         {
-            if (string.IsNullOrEmpty(body))
-                return false;
-            if (string.Equals(body, target, StringComparison.Ordinal))
-                return true;
-            string parent = referenceBodyOf != null ? referenceBodyOf(body) : null;
-            return string.Equals(parent, target, StringComparison.Ordinal);
+            for (int depth = 0; !string.IsNullOrEmpty(body) && depth < MaxBodyDepth; depth++)
+            {
+                if (string.Equals(body, target, StringComparison.Ordinal))
+                    return true;
+                string parent = referenceBodyOf?.Invoke(body);
+                if (string.Equals(parent, body, StringComparison.Ordinal))
+                    return false;
+                body = parent;
+            }
+            return false;
         }
 
         /// <summary>True when <paramref name="rec"/> holds any data on the target or one of its
@@ -710,14 +719,13 @@ namespace Parsek.Reaim
         }
 
         /// <summary>A recording's terminal-orbit LAN turned by <paramref name="turnDeg"/> when it
-        /// ends in orbit about <paramref name="targetBody"/>, wrapped like
+        /// ends in orbit about one of <paramref name="turned"/>, wrapped like
         /// <see cref="ReaimSegmentAssembler.RotateLanForParkRephase"/> into [0, 360); unchanged
         /// otherwise. Pure.</summary>
-        internal static double TurnTerminalLan(double lanDeg, string terminalOrbitBody, string targetBody, double turnDeg)
+        internal static double TurnTerminalLan(double lanDeg, string terminalOrbitBody, TurnedBodies turned, double turnDeg)
         {
             if (turnDeg == 0.0 || double.IsNaN(turnDeg) || double.IsNaN(lanDeg)
-                || string.IsNullOrEmpty(targetBody)
-                || !string.Equals(terminalOrbitBody, targetBody, StringComparison.Ordinal))
+                || !turned.Covers(terminalOrbitBody))
                 return lanDeg;
             double lan = (lanDeg + turnDeg) % 360.0;
             if (lan < 0.0)

@@ -287,6 +287,33 @@ namespace Parsek.Tests
             Assert.InRange(turns, 0, 1);
         }
 
+        // Nothing to circle in: a window that does not turn launches on the day nearest its whole moon orbit and leaves
+        // when the climb says, never late by a wait the flight has no orbit for.
+        [Fact]
+        public void WithoutAParkingOrbit_AnUnturnedWindowTakesTheNearestDay_AndNeverWaits()
+        {
+            const double day = 40400.0;
+            MoonPadWait pad = MoonPadWait.WithoutParking(day, 9000.0, MoonLaunchPlanner.DeclineNoParkingOrbit);
+            var t = new MoonLaunchTiming("Minmus", MinmusOrbit, Synodic, 100000.0, pad, 37.0 * MinmusOrbit);
+            double first = MoonLaunchTiming.PadLaunchShiftSeconds(pad, 37.0 * MinmusOrbit, out _, out _);
+            for (long k = 0; k <= 100; k++)
+            {
+                MoonWindow w = t.WindowAt(k);
+                double shift = first + k * Synodic + w.LaunchOffsetSeconds;
+                Assert.Equal(Math.Round(shift / day), shift / day, 6);
+                Assert.Equal(0.0, w.WaitSeconds);
+                Assert.Equal(w.LaunchOffsetSeconds, w.DepartureOffsetSeconds);
+                double wanted = 37.0 * MinmusOrbit + k * Synodic + Timing(100000.0).LaunchOffsetSeconds(k);
+                Assert.True(Math.Abs(shift - wanted) <= day / 2.0 + 1e-3);
+                Assert.True(t.TryResolveWindow(k * Synodic + w.LaunchOffsetSeconds + 1e-3, out long at) && at == k);
+            }
+            Assert.Contains(" padDay=40400.0s parkOrbit=none", t.Describe());
+            ReaimWindowPlanner.ReaimWindowSchedule P(MoonPadWait p) => MoonLaunchPlanner.Plan(
+                "Minmus", MinmusOrbit, 9203544.6, 17315400.1, 900000.0, 5900000.0, 0.0, 0.0, 1000.0, 7000000.0, 7000000.0, p);
+            Assert.True(P(MoonPadWait.WithoutParking(day, 20000.0, "none")).Valid);
+            Assert.False(P(MoonPadWait.WithoutParking(0.0, 20000.0, "none")).Valid);
+        }
+
         [Fact]
         public void Plan_WithAPad_KeepsRoomForTheWait_AndRefusesADegenerateOne()
         {
@@ -412,7 +439,8 @@ namespace Parsek.Tests
         {
             bool padDay;
             string D(double span, double line, string moon, double rot, out bool ground, params PhaseConstraint[] cs)
-                => MoonLaunchPlanner.DecideDecline(span, line, moon, "Kerbin", "Duna", 138984.377, rot, cs, out ground, out padDay);
+                => MoonLaunchPlanner.DecideDecline(span, line, moon, "Kerbin", "Duna", 138984.377, rot, cs,
+                    body => body == "Ike" ? "Duna" : body == "Mun" || body == "Minmus" ? "Kerbin" : "Sun", out ground, out padDay);
             Assert.Null(D(10, 10, "Mun", 138984.377, out bool g, C(ConstraintKind.Orbital, "Duna"), C(ConstraintKind.Orbital, "Kerbin")));
             Assert.False(g);
             Assert.Null(D(10, 10, "Mun", 138984.377, out g, C(ConstraintKind.Rotation, "Mun")));
@@ -421,9 +449,15 @@ namespace Parsek.Tests
             Assert.Null(D(10, 10, "Minmus", 40400, out g, C(ConstraintKind.Rotation, "Minmus")));
             Assert.True(g && padDay);
             Assert.Equal(MoonLaunchPlanner.DeclineEarlierFlight, D(0, 10, "Mun", 1, out _));
-            Assert.Equal(MoonLaunchPlanner.DeclineStation, D(10, 10, "Mun", 1, out _, C(ConstraintKind.VesselOrbital, "Duna")));
-            Assert.Equal("surface-part-at-Duna", D(10, 10, "Mun", 1, out _, C(ConstraintKind.Rotation, "Duna")));
-            Assert.Equal("timed-to-Ike", D(10, 10, "Mun", 1, out _, C(ConstraintKind.Orbital, "Ike")));
+            // What waits at the target is timed by the arrival, the ground, a station and a moon there alike.
+            Assert.Null(D(10, 10, "Mun", 1, out g, C(ConstraintKind.VesselOrbital, "Duna"), C(ConstraintKind.Rotation, "Duna"),
+                C(ConstraintKind.Orbital, "Ike"), C(ConstraintKind.Rotation, "Ike")));
+            Assert.False(g);
+            // A station or the planet's ground on the way is timed by nothing, so it is no reason either.
+            Assert.Null(D(10, 10, "Mun", 1, out g, C(ConstraintKind.VesselOrbital, "Kerbin"), C(ConstraintKind.VesselOrbital, "Mun"),
+                C(ConstraintKind.VesselOrbital, "Ike"), C(ConstraintKind.Rotation, "Kerbin")));
+            Assert.False(g);
+            Assert.Equal("timed-to-Minmus", D(10, 10, "Mun", 1, out _, C(ConstraintKind.Orbital, "Minmus")));
         }
 
         // catches: a landing or an aerocapture the constraints do not name, looped by whole moon orbits
@@ -441,7 +475,8 @@ namespace Parsek.Tests
             var rec = new Recording();
             rec.TrackSections.Add(new TrackSection { environment = env, startUT = 50.0, endUT = endUT });
             var list = new List<Recording> { null, rec };
-            Assert.Equal(found, MissionLoopUnitBuilder.HasAirOrGroundPartAfter(list, new[] { 0, 1, 7 }, 100.0));
+            Assert.Equal(found, MissionLoopUnitBuilder.HasAirOrGroundPartAfter(list, new[] { 0, 1, 7 }, 100.0, body => false));
+            Assert.False(MissionLoopUnitBuilder.HasAirOrGroundPartAfter(list, new[] { 0, 1, 7 }, 100.0, body => true));
         }
 
         private static OrbitSegment Seg(string body, double from, double to)

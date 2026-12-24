@@ -2227,12 +2227,12 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void Build_ReaimWithStationAndLanding_Tight_FailsClosedWithAmber()
+        public void Build_ReaimWithStationAndLanding_Tight_KeepsTheStationWithAmber()
         {
             // The tolerance-miss polarity of the joint wiring: under Tight (0.25 deg -> 45.5s)
             // the same geometry's lattice needs thousands of whole station periods (past the 64
-            // budget), so the joint solve declines - hold zero, the unit carries the amber
-            // naming the miss, and the transition logs SET once. Never a silent partial
+            // budget), so the joint solve declines - the station alone is held for, the unit carries the
+            // amber naming the miss, and the transition logs SET once. Never a silent partial
             // alignment.
             var tree = ReaimStationTree(withDunaLanding: true);
             var committed = new List<Recording>(tree.Recordings.Values);
@@ -2243,8 +2243,9 @@ namespace Parsek.Tests
                 TransitedBodyRotationMode.Tight);
 
             Assert.True(set.TryGetUnitForMember(0, out var unit));
-            Assert.True(unit.IsReaim); // the transfer still re-aims; only the arrival is faithful
-            Assert.Equal(0.0, unit.ArrivalHoldSeconds);
+            Assert.True(unit.IsReaim);
+            Assert.InRange(unit.ArrivalHoldSeconds, 1e-9, StationPeriod);
+            Assert.Equal(StationPeriod, unit.ArrivalAlignPeriodSeconds, 9);
             Assert.True(double.IsNaN(unit.ArrivalJointSecondaryPeriodSeconds));
             Assert.NotNull(unit.ArrivalAmberReason);
             Assert.Contains("misses tolerance", unit.ArrivalAmberReason);

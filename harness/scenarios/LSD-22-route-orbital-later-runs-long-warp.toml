@@ -7,10 +7,10 @@ tier = "operator"
 # each, the start station pays their propellant, and every total is exact (todo
 # ROUTES-FINISH-1-0-6 C3, plan docs/dev/plans/plan-one-launch-planner.md 4.5).
 #
-# AUTHORED 2026-12-24, never flown.
+# AUTHORED 2026-12-24, LIVE-PROVEN the same day: `2026-12-24_0526` PASS at f5543a05e.
 #
 # WHAT IS NEW HERE. LSD-7 and LSD-10 fly or announce ONE circling launch. LSD-8 and IR-6b warp over
-# several launches that are all as recorded. No lane flew two circling launches in a row, had the
+# several launches that are all as recorded. No lane had flown two circling launches in a row, had the
 # second planned from the first one's stored laps, warped over both, or read the propellant twice.
 #
 # THE FIXTURE is LSD-7's `bdock-redock-transfer-recorded` (Station A pid 2710512000, Station B pid
@@ -37,7 +37,7 @@ tier = "operator"
 #   The tick at 1000x sees 20 game seconds a frame: `runUT=` is the dock itself.
 #   Recordings: the fixture's 10.
 #
-# FIRST-FLIGHT WATCH ITEMS (not verified here):
+# WATCH ITEMS (its patterns and `expect` reads hold both):
 #   - the four runs' rows: a warp folds them into one stored row, the list still counts four;
 #   - the propellant debit on the unloaded path at the Space Center, twice.
 #
@@ -47,12 +47,12 @@ tier = "operator"
 #   2 explicit-UT waits only (6600 / 6610 / 18300). 3 one 10 s stretch at 1x: the tick reads the move.
 #   4 11,700 game s at 1000x and 2,640 at 50x (about 65 s wall). 5 no burn, no coast.
 #   6 a seam lane; retry once. 7 tight windows: recordings 10..10, cargo and propellant by `expect`
-#     reads, the counters exact. 8 tier operator until the first green flight (expected wall about
-#     4 min). 9 flight_efficiency.py owed after it.
+#     reads, the counters exact. 8 tier operator (expected wall about 4 min).
+#     9 flight_efficiency.py owed.
 # =====================================================================================
 description = "LSD-22 the third and fourth delivery of one orbital route under one long warp, the destination moved before them (plan-one-launch-planner 4.5, todo ROUTES-FINISH-1-0-6 C3): on bdock-redock-transfer-recorded the route from Station A (225 Ore, 50 MonoPropellant) to Station B (empty) delivers twice as recorded, Station B is put 12 degrees ahead on its orbit, and one 1000x warp from the Space Center passes two launches that circle two laps each (8298.90 and 14169.37) and their docks (12311.65 and 18183.03): A 45, B 180, 7.35 MonoPropellant paid, four runs and four deliveries on the books."
 instanceProfile = "stock-minimal"
-tags = ["logistics", "route", "station-ladder", "circling", "live-state", "warp", "LSD-22", "pending-flight"]
+tags = ["logistics", "route", "station-ladder", "circling", "live-state", "warp", "LSD-22", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/bdock-redock-transfer-recorded"
@@ -121,7 +121,7 @@ allowedAnomalies = []
 count = { min = 10, max = 10 }
 
 [expectations.routes]
-# Report-only until the first green flight.
+# Report-only.
 count                 = { min = 1, max = 1 }
 dormant               = { max = 0 }
 stops                 = { min = 1, max = 1 }

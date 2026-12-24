@@ -2,7 +2,8 @@ schema = 1
 id = "LP-9-kerbin-duna-ike-three-launches"
 # =====================================================================================
 # A LOOPED FLIGHT FROM KERBIN THROUGH DUNA TO IKE FINDS IKE IN PLACE ON THREE LAUNCHES RUNNING, THE THIRD
-# SEEN IN THE TRACKING STATION. AUTHORED 2026-12-24, NOT FLOWN YET.
+# SEEN IN THE TRACKING STATION. AUTHORED 2026-12-24, LIVE-PROVEN
+# the same day: `2026-12-24_0642` PASS (main 2c8b7fb490).
 #
 # RULES (docs/dev/route-and-loop-rules.md section 11, a moon of another planet): the ship arrives when the
 # moon stands where it stood. Today it waits at Duna's edge until Ike does, a different wait on every launch.
@@ -33,12 +34,12 @@ id = "LP-9-kerbin-duna-ike-three-launches"
 #     frame it is drawn and counted every 5 s, between two stops under 600 s apart.
 #   4/5 not applicable.                        6 fail fast: retry "once", deterministic.
 #   7 windows: exact recording count.          8 tier: operator; expected wall about 330 s.
-#   9 flight_efficiency.py owed after the first green flight.
+#   9 flight_efficiency.py owed.
 # =====================================================================================
 tier = "operator"
-description = "NOT FLOWN YET. Loops DD1's recorded flight from Kerbin through Duna to Ike (duna-ike-recorded) for three launches running and stops at Kerbin's edge and at Ike's, the last one in the Tracking Station: neither shows a step."
+description = "Loops DD1's recorded flight from Kerbin through Duna to Ike (duna-ike-recorded) for three launches running and stops at Kerbin's edge and at Ike's, the last one in the Tracking Station: neither shows a step."
 instanceProfile = "stock-minimal"
-tags = ["LP-9", "player-loop", "loop-playback", "re-aim", "arrival-hold", "seam-census", "tracking-station", "kerbin", "duna", "ike", "map-render", "pending-flight"]
+tags = ["LP-9", "player-loop", "loop-playback", "re-aim", "arrival-hold", "seam-census", "tracking-station", "kerbin", "duna", "ike", "map-render", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/duna-ike-recorded"
@@ -140,7 +141,7 @@ forbidden = [
 ]
 
 [expectations.rewind]
-# Reported, not gated, until the first flight.
+# Reported, not gated.
 rewindPoints  = { max = 0 }
 supersedeRows = { max = 0 }
 tombstones    = { max = 0 }

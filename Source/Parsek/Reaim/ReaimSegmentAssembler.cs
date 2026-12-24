@@ -331,21 +331,21 @@ namespace Parsek.Reaim
             return false;
         }
 
-        // A segment of the recorded arrival at the target, its predicted tail included.
-        private static bool IsArrivalChain(in OrbitSegment s, string targetBody, double recordedArrivalUT)
-            => !string.IsNullOrEmpty(targetBody) && s.bodyName == targetBody && s.startUT >= recordedArrivalUT - 1.0;
+        // A segment of the recorded arrival at the target or its moon, its predicted tail included.
+        private static bool IsArrivalChain(in OrbitSegment s, TurnedBodies target, double recordedArrivalUT)
+            => target.Covers(s.bodyName) && s.startUT >= recordedArrivalUT - 1.0;
 
-        /// <summary>The recorded segments with the arrival at <paramref name="targetBody"/>, its predicted
-        /// tail included, turned by <paramref name="turnDeg"/> about that body's axis and everything else as
+        /// <summary>The recorded segments with the arrival at <paramref name="target"/>, its predicted
+        /// tail included, turned by <paramref name="turnDeg"/> about each body's axis and everything else as
         /// recorded. Null when there is no arrival. Pure.</summary>
         internal static List<OrbitSegment> TurnArrivalChain(
-            IReadOnlyList<OrbitSegment> segments, string targetBody, double recordedArrivalUT, double turnDeg)
+            IReadOnlyList<OrbitSegment> segments, TurnedBodies target, double recordedArrivalUT, double turnDeg)
         {
             var turned = new List<OrbitSegment>(segments.Count);
             bool any = false;
             foreach (OrbitSegment s in segments)
             {
-                bool arrives = IsArrivalChain(s, targetBody, recordedArrivalUT);
+                bool arrives = IsArrivalChain(s, target, recordedArrivalUT);
                 any |= arrives;
                 turned.Add(arrives ? RotateLanForParkRephase(s, turnDeg) : s);
             }
@@ -378,15 +378,15 @@ namespace Parsek.Reaim
         /// near-equatorial guard - this method only applies a supplied non-zero rotation.</para>
         ///
         /// <para><paramref name="captureRetimeShiftSeconds"/> (default 0 = no shift, byte-identical to the
-        /// direct-transfer path) + <paramref name="targetBody"/> (default null): the parking-departure
+        /// direct-transfer path) + <paramref name="targetBody"/> (default none): the parking-departure
         /// capture-leg re-time. When the re-aimed transfer arrives EARLIER than the recorded arrival (the
         /// Hohmann tof is shorter than the recorded tof), the recorded target-body capture leg(s) must move
         /// back to meet the new arrival. When <paramref name="captureRetimeShiftSeconds"/> != 0 AND
-        /// <paramref name="targetBody"/> != null, each non-predicted <paramref name="targetBody"/>-bodied
+        /// <paramref name="targetBody"/> names a body, each non-predicted <paramref name="targetBody"/>-bodied
         /// segment starting at/after <paramref name="recordedArrivalUT"/> is
         /// <see cref="ShiftInTime"/>'d by this (negative = earlier) amount, BEFORE the sort/coalesce, so its
         /// startUT/endUT/epoch move together (phase preserved). The transfer + launch + park legs are
-        /// untouched. Defaults (0 / null) leave every capture segment byte-identical (direct path).</para>
+        /// untouched. Defaults (0 / none) leave every capture segment byte-identical (direct path).</para>
         ///
         /// <para><paramref name="arrivalRestitchRotationDeg"/> (default 0 = no rotation, byte-identical):
         /// the S4 arrival re-stitch (docs/dev/plans/reaim-s4-arrival-restitch.md). When non-zero, every
@@ -417,7 +417,7 @@ namespace Parsek.Reaim
             string commonAncestor, double recordedDepartureUT, double recordedArrivalUT,
             double transferRenderStartUT, double transferRenderEndUT,
             double parkDeltaLonDeg = 0.0,
-            double captureRetimeShiftSeconds = 0.0, string targetBody = null,
+            double captureRetimeShiftSeconds = 0.0, TurnedBodies targetBody = default(TurnedBodies),
             double arrivalRestitchRotationDeg = 0.0,
             bool includePredictedArrivalSegments = false,
             string launchBody = null, double departureTurnDeg = 0.0,
@@ -495,8 +495,8 @@ namespace Parsek.Reaim
                     // phase preserved) AND the S4 arrival re-stitch rotation (the whole approach + capture +
                     // parking chain turns rigidly about the destination's spin axis to meet the re-aimed
                     // transfer's SOI-entry bearing). The two are independent (time vs orientation) and
-                    // compose in either order. Gated on non-zero values + a non-null targetBody, so the
-                    // direct path (0 / 0 / null) leaves every segment byte-identical. Mutually exclusive
+                    // compose in either order. Gated on non-zero values + a named targetBody, so the
+                    // direct path (0 / 0 / none) leaves every segment byte-identical. Mutually exclusive
                     // with the park-rephase below (park is commonAncestor, capture is targetBody).
                     // includePredictedArrivalSegments (the orbit-arrival turn, OrbitArrivalTurn): an
                     // orbit arrival ends on its predicted tail, so a turned window turns that tail too;

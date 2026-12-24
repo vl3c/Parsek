@@ -5,7 +5,7 @@ tier = "operator"
 # IR-16: A SUPPLY ROUTE FROM KERBIN TO A STATION ROUND DUNA DELIVERS TWICE, AND THE FIRST DOCK IS
 # WATCHED FROM THE STATION (todo ROUTES-FINISH-1-0-6 B7, plan T5.7a).
 #
-# AUTHORED 2026-12-24, never flown.
+# AUTHORED 2026-12-24, LIVE-PROVEN the same day: `2026-12-24_0753` PASS (main 2c8b7fb490, first flight).
 #
 # WHAT IS NEW HERE. No lane pins a delivery to another planet: IR-5's early flights saw this route
 # deliver once, unpinned, V26T and B32 found it waiting and LP-8 only lists it. The game picks its
@@ -57,11 +57,11 @@ tier = "operator"
 #   2 explicit-UT waits only. 3 one 20 s stretch at 1x, for the dock. 4 44.5 million game s at
 #     100000x (about 450 s wall). 5 no burn. 6 a seam lane; retry once. 7 tight windows:
 #     recordings 45..45, cargo by `expect` reads, the counters exact. 8 tier operator (expected wall
-#     about 11 min). 9 flight_efficiency.py owed after the first green flight.
+#     about 11 min). 9 flight_efficiency.py owed.
 # =====================================================================================
 description = "IR-16 a supply route from Kerbin to a station round Duna delivers twice (plan T5.7a, todo ROUTES-FINISH-1-0-6 B7): on interbody-route-recorded the save's own Duna route is switched off and on again, its first dock at UT 111640952.17 is watched from the station with the drawn ship within 100 m of the live one, its second at 131287213.58 is reached from the Space Center; each brings 257.834 LiquidFuel and 315.131 Oxidizer, exact in the tanks, two runs and two deliveries on the books. The save's Mun route is linked to it and flies once after each of its runs."
 instanceProfile = "stock-minimal"
-tags = ["logistics", "route-delivery", "inter-body", "re-aim", "live-state", "warp", "duna", "IR-16", "pending-flight"]
+tags = ["logistics", "route-delivery", "inter-body", "re-aim", "live-state", "warp", "duna", "IR-16", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/interbody-route-recorded"

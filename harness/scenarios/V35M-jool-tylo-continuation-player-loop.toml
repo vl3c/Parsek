@@ -77,6 +77,7 @@ required  = [
   "ENGAGED re-aim Kerbin->Jool via Sun",
   "ARRIVAL HOLD dest=Jool kind=config Talign=21192[67]\\.[0-9]+s moons=1 ",
   "ARRIVAL HOLD dest=Jool kind=config .*\\(aligns the moon orbital phases, mode=",
+  "landing turn ELIGIBLE \\(Kerbin->Jool\\)[^\\r\\n]* moon=Tylo\\)",
   "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=MoonArrivalHold scene=SPACECENTER",
 ]
 forbidden = [

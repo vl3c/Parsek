@@ -1016,6 +1016,12 @@ namespace Parsek.Tests
         /// (<c>CrashCoalescer.DefaultCoalesceWindow</c>, measured 0.50 to 0.52 s on the fixtures).</summary>
         private static readonly double[] SplitterRewindOffsets = { 0.0, CrashCoalescer.DefaultCoalesceWindow };
 
+        /// <summary>The fixtures where the Re-Fly cut itself spaces a kept L1 out (accepted, 3.2).</summary>
+        private static readonly HashSet<string> SpacedFromTheReFlyCut = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "interbody-route-recorded", "minmus-dock-ship-recorded", "minmus-first-station",
+        };
+
         [Fact]
         public void Phase0_R4_TruncationAtEveryFence_OnTheRealSplitterShape()
         {
@@ -1030,6 +1036,7 @@ namespace Parsek.Tests
             int cutSetEqual = 0;
             int prodRuns = 0, prodBeforeEqual = 0, prodAfterRuns = 0, prodAfterEqual = 0, prodAfterAccepted = 0, prodAfterUnaccepted = 0;
             var accepted = new List<string>();
+            var acceptedCuts = new HashSet<string>(StringComparer.Ordinal);
             var prodDiffs = new List<string>();
             var equalByShape = new SortedDictionary<string, int>(StringComparer.Ordinal);
             foreach (string fixture in MissionProfileFixtureTests.FixturesWithTrees())
@@ -1157,14 +1164,17 @@ namespace Parsek.Tests
                         {
                             prodAfterRuns++;
                             // The cloned fork is the TIP piece alone; the whole line's later
-                            // chain pieces are not on the Re-Fly line, so compare up to its end.
-                            double until = refly.EndUT;
+                            // chain pieces are not on the Re-Fly line, so compare up to its end. Where
+                            // the whole line goes on past it, a burn that ends right there has no far
+                            // side on the Re-Fly line to be judged by, so it is left out.
+                            double until = whole.EndUT > refly.EndUT + 1.0 ? refly.EndUT - 2e-3 : refly.EndUT;
                             string wa = VerdictsFrom(wholeJ, ce, until), pa = VerdictsFrom(prodJ, ce, until);
                             bool ok = SpacedFromTheReFlyCutOnly(wholeJ, prodJ, ce, until);
                             if (wa == pa) prodAfterEqual++;
-                            else if (fixture == "interbody-route-recorded" && ok)
+                            else if (SpacedFromTheReFlyCut.Contains(fixture) && ok)
                             {
                                 prodAfterAccepted++;
+                                acceptedCuts.Add(w.key + " " + F1(ce));
                                 accepted.Add(string.Format(Ic, "{0} fence={1} committed end={2}", fixture, F1(w.ut), F1(ce)));
                             }
                             else prodAfterUnaccepted++;
@@ -1188,7 +1198,7 @@ namespace Parsek.Tests
                     snappedOffsets.Count, snappedOffsets[0], snappedOffsets[snappedOffsets.Count / 2], snappedOffsets[snappedOffsets.Count - 1]));
             sb.AppendLine("skips: " + string.Join(", ", skips.Select(s => s.Key + " " + s.Value)));
             sb.AppendLine(string.Format(Ic, "PRODUCTION reading GATE (HEAD organized to the fork's start): fork=same, verdicts from the "
-                + "organized end on equal {0} of {1}; accepted differences {2} (an L1 dropped by spacing from the Re-Fly cut, interbody-route-recorded); "
+                + "organized end on equal {0} of {1}; accepted differences {2} (an L1 dropped by spacing from the Re-Fly cut); "
                 + "not accepted {3}", prodAfterEqual, prodAfterRuns, prodAfterAccepted, prodAfterUnaccepted));
             foreach (string a in accepted) sb.AppendLine("  accepted: " + a);
             sb.AppendLine(string.Format(Ic, "sanity line, circular (the prior cuts are the whole line's, handed in): kept cuts at or before "
@@ -1230,9 +1240,11 @@ namespace Parsek.Tests
             Assert.True(prodRuns > 0);
             Assert.Equal(prodRuns, prodBeforeEqual);
             // The gate (revision 5): the fork that repeats the original flight reads the original
-            // verdicts from the organized end on, except the three named spacing differences.
+            // verdicts from the organized end on, except the four named spacing differences: three of
+            // interbody-route-recorded and one of MDK-0's flight to Minmus (its circularization at the
+            // stage's drop), which every save of that flight repeats.
             Assert.Equal(0, prodAfterUnaccepted);
-            Assert.Equal(3, prodAfterAccepted);
+            Assert.Equal(4, acceptedCuts.Count);
             Assert.Equal(prodAfterRuns, prodAfterEqual + prodAfterAccepted);
         }
 

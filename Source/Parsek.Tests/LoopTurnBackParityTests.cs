@@ -427,10 +427,10 @@ namespace Parsek.Tests
         public void EngineStampsTheTurnedConicBody_OnEveryStatePath()
         {
             string src = Src("Ghost", "GhostPlaybackEngine.LoopTurnBack.cs");
-            Assert.Contains("turnedConicScopeBody = Reaim.ReaimedPieceTrajectory.TurnedConicBodyOf(traj);", src);
-            Assert.Contains("StampLoopTurnBack(primary, loopTurnBackScopeBodies, liveUT, turnedConicScopeBody);", src);
-            Assert.Contains("StampLoopTurnBack(copies[k], loopTurnBackScopeBodies, liveUT, turnedConicScopeBody);", src);
-            Assert.Contains("loopTurnBackScopeLiveUT,\n                turnedConicScopeBody);", src.Replace("\r\n", "\n"));
+            Assert.Contains("turnedConicScopeBodies = Reaim.ReaimedPieceTrajectory.TurnedConicBodiesOf(traj);", src);
+            Assert.Contains("StampLoopTurnBack(primary, loopTurnBackScopeBodies, liveUT, turnedConicScopeBodies);", src);
+            Assert.Contains("StampLoopTurnBack(copies[k], loopTurnBackScopeBodies, liveUT, turnedConicScopeBodies);", src);
+            Assert.Contains("loopTurnBackScopeLiveUT,\n                turnedConicScopeBodies);", src.Replace("\r\n", "\n"));
         }
     }
 }
