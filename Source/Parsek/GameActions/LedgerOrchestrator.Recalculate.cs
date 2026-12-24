@@ -2067,6 +2067,46 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The flight clock's rule inside a Mission Rewatch visit: <see cref="ClockPassesCrewRowsOnly"/>,
+        /// plus the rows that only move a pool or record a world-first
+        /// (<see cref="IsPoolOrWorldFirstRow"/>). The visit's career is thrown away by the
+        /// return's restore, so nobody is owed such a row at its own instant; the next
+        /// recalculation of the visit reads the whole ledger up to its clock and applies them
+        /// all. Its patch does not read them as a leak: the stock pool reference holds each as a
+        /// row that was ahead of the clock at the last patch, which stock never applied. Rows
+        /// that change the world (buildings, contracts, crew, tech, strategies) still
+        /// recalculate at their own instant.
+        /// </summary>
+        internal static bool ClockPassesCrewAndPoolRows(double afterUT, double currentUT)
+        {
+            return ClockPassesWithoutRecalculation(afterUT, currentUT, passCrewRows: true, passPoolRows: true);
+        }
+
+        /// <summary>
+        /// Pure: true for a row that moves the funds, science or reputation pool or records a
+        /// world-first, and does nothing else. The world-firsts themselves are marked in stock by
+        /// <see cref="CommittedMilestoneClockCursor"/>, whose clock does not wait for a walk.
+        /// </summary>
+        internal static bool IsPoolOrWorldFirstRow(GameActionType type)
+        {
+            switch (type)
+            {
+                case GameActionType.ScienceEarning:
+                case GameActionType.ScienceLabEarning:
+                case GameActionType.FundsEarning:
+                case GameActionType.ReputationEarning:
+                case GameActionType.ReputationPenalty:
+                case GameActionType.StockPoolAdjustment:
+                case GameActionType.MilestoneAchievement:
+                case GameActionType.MilestoneKindAchieved:
+                case GameActionType.MilestoneRecordReached:
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        /// <summary>
         /// The Space Center and Tracking Station form of <see cref="ClockPassesCrewRowsOnly"/>:
         /// their clocks recalculate at every committed row, crew assignments included, and pass
         /// only the rows whose own live event already recalculated.
@@ -2077,13 +2117,14 @@ namespace Parsek
         }
 
         private static bool ClockPassesWithoutRecalculation(
-            double afterUT, double currentUT, bool passCrewRows)
+            double afterUT, double currentUT, bool passCrewRows, bool passPoolRows = false)
         {
             Func<string, RescueFlightRecordingInfo?> recordingInfo = null;
             HashSet<string> tombstoned = null;
             bool tombstonesRead = false;
             int resolvedDeadlinesPassed;
             int recalculatedRows = 0;
+            int poolRows = 0;
             string why = WhyCrossingRecalculates(Ledger.Actions, afterUT, currentUT, rescue =>
             {
                 recordingInfo = recordingInfo ?? EffectiveRescueFlightInfo();
@@ -2105,7 +2146,13 @@ namespace Parsek
                     return false;
                 recalculatedRows++;
                 return true;
-            }, LiveBookedRows.LastWalkReachedEveryRow(Ledger.StateVersion));
+            }, LiveBookedRows.LastWalkReachedEveryRow(Ledger.StateVersion), row =>
+            {
+                if (!passPoolRows || !IsPoolOrWorldFirstRow(row.Type))
+                    return false;
+                poolRows++;
+                return true;
+            });
             // The held-through floor ends at a clock-advance recalculation past it.
             if (why == null && recalculatedRows > 0 && LedgerHeldWindow.IsSet)
                 why = "the ledger held-through UT is still set";
@@ -2115,15 +2162,19 @@ namespace Parsek
             // While a flight tree defers the patch there is none to make here. Otherwise this
             // clock's patch would bring the game up to a walk that could not patch, and file a
             // pool that moved as a stock pool adjustment dated here.
+            // A rewatch visit leaves its live pool rows to the next recalculation too, so a moved
+            // pool is expected there.
             if (why == null && GetKspPatchDeferralReason() == null)
                 why = lastPatchDeferred ? "the last patch was deferred"
-                    : KspStatePatcher.LivePoolsMovedSinceLastPatch() ? "a stock pool moved since the last patch"
+                    : !passPoolRows && KspStatePatcher.LivePoolsMovedSinceLastPatch() ? "a stock pool moved since the last patch"
                     : null;
             ParsekLog.Verbose(Tag,
                 (passCrewRows ? "Flight clock crossing: window=(" : "Scene clock crossing: window=(") +
                 afterUT.ToString("R", CultureInfo.InvariantCulture) + ", " +
                 currentUT.ToString("R", CultureInfo.InvariantCulture) + "] " +
                 (why != null ? "recalculates for: " + why
+                    : poolRows > 0 ? "passed, " + poolRows.ToString(CultureInfo.InvariantCulture)
+                        + " pool or world-first row(s) left to the next recalculation of this rewatch"
                     : recalculatedRows == 0 ? "passed, crew assignments only"
                     : "passed, " + recalculatedRows.ToString(CultureInfo.InvariantCulture)
                         + " row(s) already recalculated by their own live event") +
@@ -2168,12 +2219,15 @@ namespace Parsek
         /// recalculated at once (null: none). With such a row in the stretch, the end of the
         /// ledger needs nothing either when that recalculation had no cutoff and no row changed
         /// since (<paramref name="lastWalkReachedEveryRow"/>).
+        /// <paramref name="leftToNextWalk"/> names the rows the caller leaves to its next
+        /// recalculation (null: none); the ledger's last row still recalculates.
         /// </summary>
         internal static string WhyCrossingRecalculates(
             IReadOnlyList<GameAction> actions, double afterUT, double currentUT,
             Func<GameAction, double> rescueFlightEndUT, Func<GameAction, bool> assignmentLeavesSlots,
             Func<GameAction, bool> isTombstoned, out int resolvedDeadlinesPassed,
-            Func<GameAction, bool> alreadyRecalculated = null, bool lastWalkReachedEveryRow = false)
+            Func<GameAction, bool> alreadyRecalculated = null, bool lastWalkReachedEveryRow = false,
+            Func<GameAction, bool> leftToNextWalk = null)
         {
             resolvedDeadlinesPassed = 0;
             bool rowAhead = false;
@@ -2190,9 +2244,10 @@ namespace Parsek
                 }
                 if (a.UT > afterUT && a.Type != GameActionType.KerbalAssignment)
                 {
-                    if (alreadyRecalculated == null || !alreadyRecalculated(a))
+                    if (alreadyRecalculated != null && alreadyRecalculated(a))
+                        recalculatedRowReached = true;
+                    else if (leftToNextWalk == null || !leftToNextWalk(a))
                         return a.Type + " row";
-                    recalculatedRowReached = true;
                 }
                 else if (a.UT > afterUT && !assignmentLeavesSlots(a))
                     return "crew slot of " + a.KerbalName;

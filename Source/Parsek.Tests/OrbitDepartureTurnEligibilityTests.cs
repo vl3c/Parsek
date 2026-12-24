@@ -316,6 +316,42 @@ namespace Parsek.Tests
                 Row(null, c => c.In.LaunchDaySeconds = day);
         }
 
+        // catches: a stage escaping the target that refuses the loop; one that crosses beside the kept leg, or the
+        // way home, let through; the falling copies per launch of an ordinary aimed loop dropped.
+        [Fact]
+        public void AKeptFirstLeg_AllowsAStageLeavingTheTarget_AndAFallPastTheSpan()
+        {
+            void Kept(string expected, Action<Case> change, string detail = null)
+                => Row(expected, c => { c.In.KeepsFirstLeg = true; change(c); }, detail);
+            Kept(null, c => { });
+            Kept(null, c => c.Riders.Add(AtSun("late", true, Arrival + 10.0)));
+            Kept(KeptFirstLeg.ReasonOtherAtSun, c => c.Riders.Add(AtSun("early", true, Arrival - 10.0)), "early");
+            Kept(KeptFirstLeg.ReasonOtherAtSun, c => c.Members.Add(AtSun("home", false, Arrival + 10.0)), "home");
+            Kept(null, c => c.In.FallsPastSpan = true);
+            // Turned in place there is no hold, so the clock has no wait to draw the fall in.
+            Kept("fall-past-span", c => { c.In.LaunchOrbitOnly = true; c.In.FallsPastSpan = true; });
+        }
+
+        // catches: a launch that turns where it stands refused for a wait it does not have.
+        [Fact]
+        public void AFlightThatStartsInOrbit_MayTurn_AndNeedsNoCoastBeforeTheExit()
+        {
+            Row(null, c => c.In.LaunchOrbitOnly = true);
+            Action<Case> samplesUpToTheExit =
+                c => c.Probe.TrackSections.Add(Frames(ReferenceFrame.Absolute, "Kerbin", 990.0, Exit));
+            Row("no-coast-before-exit", samplesUpToTheExit, "probe");
+            Row(null, c => { c.In.LaunchOrbitOnly = true; samplesUpToTheExit(c); });
+            Row("fall-past-span", c => { c.In.LaunchOrbitOnly = true; c.In.FallsPastSpan = true; });
+        }
+
+        private static Recording AtSun(string id, bool debris, double startUT)
+        {
+            var r = new Recording { RecordingId = id, IsDebris = debris, LoopSyncParentIdx = 1, ExplicitStartUT = startUT };
+            r.OrbitSegments.Add(Seg("Duna", startUT, startUT + 50.0));
+            r.OrbitSegments.Add(Seg("Sun", startUT + 50.0, startUT + 110.0));
+            return r;
+        }
+
         [Fact]
         public void TheFirstFailingReason_InTheFixedOrder_IsTheOneNamed()
         {
@@ -328,7 +364,6 @@ namespace Parsek.Tests
             c.In.HasLaunchStation = true;
             c.Probe.LoopAnchorVesselId = 42u;
             c.In.LaunchDaySeconds = 0.0;
-            c.In.LaunchOrbitOnly = true;
             c.In.RecordedSoiExitUT = double.NaN;
             c.Probe.TrackSections.Add(Frames(ReferenceFrame.Absolute, "Kerbin", 990.0, Exit));
             c.Probe.TrackSections.Add(Frames(ReferenceFrame.Absolute, "Kerbin", 2000.0, 2100.0));
@@ -344,7 +379,6 @@ namespace Parsek.Tests
                 ("launch-station", () => c.In.HasLaunchStation = false),
                 ("loop-anchor", () => c.Probe.LoopAnchorVesselId = 0u),
                 ("launch-day", () => c.In.LaunchDaySeconds = KerbinDay),
-                ("launch-orbit-only", () => c.In.LaunchOrbitOnly = false),
                 ("exit-state", () => c.In.RecordedSoiExitUT = Exit),
                 ("launch-data-after-exit", () => c.Probe.TrackSections.RemoveAt(2)),
                 ("no-coast-before-exit", () => c.Probe.TrackSections.RemoveAt(1)),
@@ -374,6 +408,9 @@ namespace Parsek.Tests
             plan.DepartureTurnDecline = null;
             plan.DepartureTurnEligible = true;
             ulong eligible = ReaimWindowDigest.Compute(null, plan, sched);
+            plan.DepartureTurnInPlace = true;
+            Assert.NotEqual(eligible, ReaimWindowDigest.Compute(null, plan, sched));
+            plan.DepartureTurnInPlace = false;
             plan.DepartureTurnHoldUT = 940.0;
             ulong waits = ReaimWindowDigest.Compute(null, plan, sched);
             Assert.Equal(4, new HashSet<ulong> { none, declined, eligible, waits }.Count);
@@ -382,11 +419,13 @@ namespace Parsek.Tests
         private static readonly string[] Census =
         {
             "dres-orbit-recorded f0c17a69 ELIGIBLE",
+            "duna-aerocapture-recorded 70723b19 ELIGIBLE",
             "duna-direct-landing-recorded d7c1c298 ELIGIBLE",
             "duna-direct-recorded ccb5e4af ELIGIBLE",
             "duna-ike-recorded ccb5e4af ELIGIBLE",
             "duna-ike-recorded-career ccb5e4af ELIGIBLE",
             "duna-ike-recorded-replay-scope ccb5e4af ELIGIBLE",
+            "duna-long-park-landing-recorded 5d738093 ELIGIBLE",
             "duna-one-recorded 1ccdb192 ELIGIBLE",
             "duna-park-recorded ced78481 solar-park",
             "eeloo-orbit-recorded d4ce5c45 ELIGIBLE",
@@ -404,6 +443,7 @@ namespace Parsek.Tests
             "jool-tylo-recorded 6ec68e87 ELIGIBLE",
             "jool-vall-recorded 6ec68e87 ELIGIBLE",
             "minmus-duna-recorded d06940fe launch-moon", // straight from Minmus
+            "minmus-ground-duna-recorded 6a3e28e5 launch-moon", // from the ground of Minmus
             "minmus-kpark-duna-recorded 3f264913 launch-moon", // started at Minmus, went by a Kerbin park
             "moho-orbit-recorded da917056 ELIGIBLE",
             "mun-duna-recorded 8ce4f418 launch-moon", // straight from the Mun

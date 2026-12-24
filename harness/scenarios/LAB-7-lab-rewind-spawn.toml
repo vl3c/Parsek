@@ -1,7 +1,7 @@
 schema = 1
 id = "LAB-7-lab-rewind-spawn"
 tier = "operator"
-# THE SCIENCE-LAB PROGRAM, lane LAB-7 (plan `docs/dev/research/lab-test-program-2026-10-17.md`,
+# THE SCIENCE-LAB PROGRAM, lane LAB-7 (plan `docs/dev/done/research/lab-test-program-2026-10-17.md`,
 # "LAB-7 rewind, ghost, spawn"). FIRST FLIGHTS `2026-10-17_2308` / `_2318_a2` INVALID
 # (driver-arg) on BOTH attempts, from a PRODUCT DEFECT the warp branch ran into (below): the lab
 # never spawned at its recording's end, so `ListHandles` answered `rec0spawnedPid=0` and every

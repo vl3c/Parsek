@@ -259,6 +259,21 @@ namespace Parsek.Tests
                 && l.Contains("turnSeconds=-1000.00") && l.Contains("lan=3.2500->13.2500"));
         }
 
+        // catches: a scene that draws the ship on its next orbit within the rate limit's 5 s printing
+        // nothing for it, as V18T's Tracking Station arrival did.
+        [Fact]
+        public void TurnMapTailSegment_LogsEverySegmentOfARecording()
+        {
+            CelestialBody body = FakeBody();
+            Recording rec = Crash();
+            OrbitSegment later = rec.OrbitSegments[1];
+            later.startUT += 50.0;
+            GhostPlaybackLogic.TurnMapTailSegment(rec, rec.OrbitSegments[1], 1000.0, body, "per-segment");
+            GhostPlaybackLogic.TurnMapTailSegment(rec, rec.OrbitSegments[1], 1000.0, body, "per-segment");
+            GhostPlaybackLogic.TurnMapTailSegment(rec, later, 1000.0, body, "per-segment");
+            Assert.Equal(2, logLines.FindAll(l => l.Contains("site=per-segment")).Count);
+        }
+
         [Fact]
         public void ForwardArcTurnToken_KeysATurnedSet_AndLeavesAnUnturnedKeyAlone()
         {
@@ -365,13 +380,17 @@ namespace Parsek.Tests
 
             string anchoring = ReadSource("Source", "Parsek", "Display", "GhostTrajectoryPolylineRenderer.Anchoring.cs");
             string anchor = MethodBody(anchoring, "private static bool TryAnchorLegToConicSeam(");
-            Assert.Contains("TryConicWorldAtUT(AnchorSeamSegment(rec, segs, beforeIdx, body, turnBack, \"anchor-seam\"),", anchor);
+            Assert.Contains("OrbitSegment drawnBefore = AnchorSeamSegment(rec, segs, beforeIdx, body, turnBack, \"anchor-seam\");", anchor);
+            Assert.Contains("TryConicWorldAtUT(drawnBefore, body,", anchor);
+            Assert.Contains("double poleTurn = LegPoleTurnDegrees(rec, anchorSegments, segB, drawnBefore);", anchor);
             Assert.Contains("TryConicWorldAtUT(AnchorSeamSegment(rec, segs, afterIdx, body, turnBack, \"anchor-seam\"),", anchor);
             Assert.Contains("TryAnchorLegToConicSeam(rec, leg, body, scaledXform, turnBack, anchorSegments);",
                 ReadSource("Source", "Parsek", "Display", "GhostTrajectoryPolylineRenderer.LegDraw.cs"));
             string headPublish = ReadSource("Source", "Parsek", "Display", "GhostTrajectoryPolylineRenderer.HeadPublish.cs");
             string head = MethodBody(headPublish, "private static bool TryComputeAnchoredHead(");
-            Assert.Contains("TryConicBodyRelativeAtUT(AnchorSeamSegment(rec, segs, beforeIdx, body, turnBack, \"head-publish\"),", head);
+            Assert.Contains("OrbitSegment drawnBefore = AnchorSeamSegment(rec, segs, beforeIdx, body, turnBack, \"head-publish\");", head);
+            Assert.Contains("TryConicBodyRelativeAtUT(drawnBefore, body,", head);
+            Assert.Contains("double poleTurn = LegPoleTurnDegrees(rec, anchorSegments, segs[beforeIdx], drawnBefore);", head);
             Assert.Contains("TryConicBodyRelativeAtUT(AnchorSeamSegment(rec, segs, afterIdx, body, turnBack, \"head-publish\"),", head);
             Assert.Contains("out Vector3d anchored, turnBack, anchorSegments))", headPublish);
 

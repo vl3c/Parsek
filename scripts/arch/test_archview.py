@@ -4346,9 +4346,16 @@ class RealTreeSmokeTests(unittest.TestCase):
         # written rows, RouteRunRoom and RouteRunForecast hold it and RouteRunRoomReader asks the
         # stops for the dispatch gates, so the four join; RouteOriginDebitPlanner, which no longer
         # reads the route, leaves: 513.
+        # A circling run's extra propellant (RouteCirclingFuel, plan-route-catch-up-hop.md G4) reads
+        # the ladder's launch for the run's gate and joins: 514 (515 with the next one).
         # What one after-walk check has already worked out (PostWalkActionReconciler.PassAnswers,
         # MAX-PROGRESSION-RECALC-STORM), which asks the reconciler and which its loop asks, so a
         # burst of rows is not worked out again per row, joins: 514.
+        # The passes of a station over a launch from the ground (StationOverhead,
+        # ROUTE-GROUND-LAUNCH-WAITS-DAYS), which reads the station lock and which the ladder
+        # input carries, joins: 516.
+        # The trip a loop-unit build reads from the recording (MissionTrip, its start, stop and
+        # station types and MissionTripReader, plan-one-launch-planner.md step 1) joins: 521.
         # It was [301, 7, 4, 2, 2] on 2026-09-25,
         # [286, 4, 2, 2] on 2026-09-22 and [391, 4, 2] before the 2026-09-14
         # arch PRs shrank the kernel.
@@ -4377,9 +4384,10 @@ class RealTreeSmokeTests(unittest.TestCase):
         # CirclingDeparture (see above) join: 535.
         # Main at 358d7b1e9f: RouteRunCargo, RouteRunForecast, RouteRunRoom, RouteRunRoomReader and
         # PostWalkActionReconciler.PassAnswers join and one type leaves: 539.
+        # Main at 8dfecaa848: RouteCirclingFuel, StationOverhead and the five trip types (see above) join: 546.
         # The debug menu's buttons (R3E-09): DebugActions notes a press on the recorder, which asks it what a press
-        # left on, and CheatSwitchMemory puts its heat switch back for the scenario module, so both join: 541.
-        self.assertEqual([knot["size"] for knot in self.model["knots"]], [541, 9, 4, 3, 2])
+        # left on, and CheatSwitchMemory puts its heat switch back for the scenario module, so both join: 548.
+        self.assertEqual([knot["size"] for knot in self.model["knots"]], [548, 9, 4, 3, 2])
 
     def test_phase_two_catch_all_count(self):
         # Phase 2's revised placement policy (R1 name families first, then
@@ -4705,12 +4713,14 @@ class RealTreeSmokeTests(unittest.TestCase):
         # Main at 358d7b1e9f: the run cargo types and PostWalkActionReconciler.PassAnswers, none of which hangs
         # on the flight controller, the ghost playback or the scenario module, whose cut is third again
         # (539 -> 498, 498 -> 467, 467 -> 446); the route is fourth (446 -> 428).
-        # The debug menu's two (R3E-09): 541 -> 500, 500 -> 469, 469 -> 447, 447 -> 429.
+        # Main at 8dfecaa848: seven more, of which StationOverhead and three of the trip types go with the ghost
+        # playback cut (546 -> 505, 505 -> 470, 470 -> 449, 449 -> 431).
+        # The debug menu's two (R3E-09): 548 -> 507, 507 -> 472, 472 -> 450, 450 -> 432.
         first, second, third = self.model["knots"][0]["cuts"][:3]
         self.assertEqual(first["sink"], "ParsekFlight")
         # Both lines together (2026-12-22), without the lane: 499 -> 462, 462 -> 432, 432 -> 410, 410 -> 391.
-        self.assertEqual(first["sizeBefore"], 541)
-        self.assertEqual(first["sizeAfter"], 500)
+        self.assertEqual(first["sizeBefore"], 548)
+        self.assertEqual(first["sizeAfter"], 507)
         for service in ("ParsekFlightGhostPositioner", "ParsekFlightMapMarkers", "ParsekWindowSet",
                         "ParsekFlightMergeFlow",
                         "ParsekFlightPlaybackHost", "ParsekFlightPostSwitchAutoRecord",
@@ -4718,8 +4728,8 @@ class RealTreeSmokeTests(unittest.TestCase):
                         "ParsekFlightSurfaceCapture", "ParsekFlightSwitchContinuation"):
             self.assertIn(service, first["droppedReferences"])
         self.assertEqual(second["sink"], "GhostPlaybackLogic")
-        self.assertEqual(second["sizeBefore"], 500)
-        self.assertEqual(second["sizeAfter"], 469)
+        self.assertEqual(second["sizeBefore"], 507)
+        self.assertEqual(second["sizeAfter"], 472)
         for dropped in ("LoopUnit", "MissionPeriodicity", "MissionRelaunchSchedule"):
             self.assertIn(dropped, second["droppedReferences"])
         # File-placement PR 4 (2026-11-07) deleted OrbitReseed -> GhostMapPresence;
@@ -4749,13 +4759,13 @@ class RealTreeSmokeTests(unittest.TestCase):
         # The Route Trim window (see above) puts the route third (419 -> 399) and the
         # scenario module fourth (399 -> 380).
         self.assertEqual(third["sink"], "ParsekScenario")
-        self.assertEqual(third["sizeBefore"], 469)
-        self.assertEqual(third["sizeAfter"], 447)
+        self.assertEqual(third["sizeBefore"], 472)
+        self.assertEqual(third["sizeAfter"], 450)
         self.assertIn("CommittedListOptimizer", third["droppedReferences"])
         fourth = self.model["knots"][0]["cuts"][3]
         self.assertEqual(fourth["sink"], "Route")
-        self.assertEqual(fourth["sizeBefore"], 447)
-        self.assertEqual(fourth["sizeAfter"], 429)
+        self.assertEqual(fourth["sizeBefore"], 450)
+        self.assertEqual(fourth["sizeAfter"], 432)
         self.assertEqual(
             fourth["droppedReferences"], ["RouteCodec", "RouteDispatchEvaluator", "RouteIds"])
 

@@ -1,0 +1,80 @@
+// ---- from the ground to a station round the same body. The launch site lies on the equator and the recorded flight set off
+// in the station's own plane. The whole recorded flight is turned with the body, so takeoff, climb and fallen stages stay
+// exactly on their ground. The ship leaves when the station then passes the turned meeting point: early or late by no more
+// than the station's own margin, and beside it by no more than 2% of its speed can move the ship over on the last quarter lap.
+function pad(body, Bo, tilt = 0, turn = 0) {
+  const lo = O[body].lo,
+    s = same(body, [lo, lo], Bo, 0, turn),
+    up = s.TA / 4,
+    c = { ...s, kind: "pad", TA: rot(body), up, tau: up + s.tau, tilt: (tilt * Math.PI) / 180, tiltD: tilt, h1: 0 };
+  c.back = tilt > 90;
+  c.wr = TAU / c.TA;
+  c.pass = TAU / Math.abs(((c.back ? -1 : 1) * TAU) / c.TB - c.wr);
+  c.tol = c.TB * TOL;
+  c.far = Math.max(500, (LIM * Math.sqrt(c.mu / c.aB) * (c.TB / 4)) / 1.5);
+  c.meet = in3(c, [-c.rM, 0]);
+  return c;
+}
+// a point of the station's plane (the launch site lies at angle -90 degrees in it) in space; z points north
+const in3 = (c, [x, y]) => [x * Math.cos(c.tilt), y, x * Math.sin(c.tilt)],
+  spin = ([x, y, z], a) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a), z];
+// a launch at L: how late the station is at its nearest, and how far beside the turned meeting point it passes then
+function passing(c, L, ph) {
+  const m = spin(c.meet, c.wr * L),
+    s0 = L + c.tau - ph,
+    d = (s) => {
+      const p = in3(c, posB(c, s0 + s));
+      return Math.hypot(p[0] - m[0], p[1] - m[1], p[2] - m[2]);
+    };
+  let lo = -c.TB / 12,
+    hi = -lo;
+  for (let i = 0; i < 40; i++) {
+    const a = lo + (hi - lo) * 0.382,
+      b = lo + (hi - lo) * 0.618;
+    if (d(a) < d(b)) hi = b;
+    else lo = a;
+  }
+  return { late: (lo + hi) / 2, miss: d((lo + hi) / 2) };
+}
+// the first pass: at the start the station is (ph - tau) seconds of its lap behind
+function pass0(c, ph) {
+  const w = ((c.back ? -1 : 1) * TAU) / c.TB;
+  return mod(((ph - c.tau) * w) / (w - c.wr), c.pass);
+}
+function padTurned(c, due, ph) {
+  const p0 = pass0(c, ph);
+  for (let k = Math.ceil((due - p0) / c.pass - 1e-9), z = 0; z < 4096; z++, k++) {
+    const L = p0 + k * c.pass,
+      q = passing(c, L, ph);
+    if (Math.abs(q.late) > c.tol || q.miss > c.far) continue;
+    const dock = L + c.tau + q.late;
+    return { L, G: L, E: dock, dock, n: 0, nb: 0, x: 0, miss: q.miss, ok: true };
+  }
+  return null;
+}
+// the planned rule: turned, unless so few passes fit that the exact window comes more often
+function padUse(c, ph) {
+  let n = 0;
+  const p0 = pass0(c, ph);
+  for (let k = 0; k < 360; k++) {
+    const q = passing(c, p0 + k * c.pass, ph);
+    if (Math.abs(q.late) <= c.tol && q.miss <= c.far) n++;
+  }
+  return n / 360;
+}
+function padGen(c, due, ph) {
+  if (c.useAt !== ph) {
+    c.useAt = ph;
+    c.use = padUse(c, ph);
+    c.turned = c.use > 0 && c.pass / c.use <= c.TA * Math.max(1, c.TB / (2 * c.tol));
+  }
+  return c.turned ? padTurned(c, due, ph) : sameExact(c, due, ph);
+}
+// where the ship is s seconds after liftoff, in the station's plane: a quarter lap of climb, then half way round to M
+function posPad(c, s) {
+  if (s >= c.up) return pos(c.mu, c.rD, c.rM, Math.min(s - c.up, c.tau - c.up));
+  const f = Math.max(0, s / c.up),
+    a = (-Math.PI / 2) * (1 - f),
+    r = c.R + (c.rD - c.R) * Math.sin((f * Math.PI) / 2);
+  return [r * Math.cos(a), r * Math.sin(a)];
+}

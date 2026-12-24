@@ -159,7 +159,7 @@ namespace Parsek.Tests
         // optimized: through the save's own optimizer pass, as the game loads it. A flight it cuts plays its
         // transfer from a new row with a new id, which a pin on the stored id would never match.
         internal static LoadedUnit BuildUnit(string fixture, Action<List<Recording>> mutate = null,
-            IBodyInfo bodies = null, bool optimized = false)
+            IBodyInfo bodies = null, bool optimized = false, bool trueWindows = false)
         {
             OptimizerRepeatPassSweepTests.Reset();
             OptimizerRepeatPassSweepTests.LoadFixture(Path.Combine(FixtureCorpus.HarnessSavesRoot(), fixture));
@@ -177,6 +177,8 @@ namespace Parsek.Tests
                     LoopTimeUnit = LoopTimeUnit.Auto,
                     LoopIntervalSeconds = 0.0,
                 };
+                if (trueWindows) // switched on by this build, not held by an older save
+                    mission.LoopTrueWindowsFromUT = mission.LoopAnchorUT = 1.0;
                 if (!MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(
                         mission, trees, committed, 30.0, bodies ?? new RotatingStockBodies(),
                         TransitedBodyRotationMode.Loose, false, out GhostPlaybackLogic.LoopUnit unit))

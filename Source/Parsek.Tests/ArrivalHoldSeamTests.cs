@@ -335,12 +335,14 @@ namespace Parsek.Tests
             }
         }
 
-        // The two landing lanes' warp steps while their tracers are on, flown over the unit clock: frames on both
+        // The landing lanes' warp steps while their tracers are on, flown over the unit clock: frames on both
         // sides of both ends of the wait, and the clean crossing the specs ask for. With the ship waiting on the
         // Sun's side of the edge the same steps must fail them.
         [Theory]
         [InlineData("V3L-eve3-landing-loop.toml", Eve3, Eve3Anchor)]
         [InlineData("V3L2-duna-landing-loop.toml", DunaLanding, 0.0)]
+        [InlineData("V3A-duna-aerocapture-loop.toml", "duna-aerocapture-recorded", 0.0)]
+        [InlineData("V3P-duna-long-park-landing-loop.toml", "duna-long-park-landing-recorded", 0.0)]
         public void TheLandingLanes_CrossBothEndsOfTheWait_AndReadACleanEdge(string specName, string fixture, double anchor)
         {
             string spec = DepartureTurnLaneSyncTests.ReadSpec(specName);

@@ -423,6 +423,9 @@ namespace Parsek.Tests
             // in the newest frame (todo FAR-WATCH-WATCHED-GHOST-HIDDEN-AT-WARP).
             Assert.Contains("vObt = fitted ? vFit : vDiff + frameRfrm;", body);
             Assert.Contains("lastVDiff = vObt - frameRfrm;", body);
+            // The last velocity is read in the frame of now before the jump check (lane V3S).
+            int carried = body.IndexOf("lastVDiff = FarWatchDecisions.LastVelocityInFrame(lastVDiff, lastVObt, frameRfrm, frame != prevFrame);", StringComparison.Ordinal);
+            Assert.True(carried > 0 && body.IndexOf("FarWatchDecisions.FollowTargetJumpMeters(r, prevR, lastVDiff, ut - prevUT)", StringComparison.Ordinal) > carried);
             Assert.DoesNotContain("vDiff + rfrm", body);
             Assert.Contains("if (!jump && !targetMoved && dev > winMaxDev) winMaxDev = dev;", body);
             Assert.Contains("CameraDrone.WriteState(drone, body, world, vObt, recordingBody, attitude)", body);

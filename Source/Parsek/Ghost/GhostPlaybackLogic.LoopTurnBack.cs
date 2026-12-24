@@ -299,12 +299,26 @@ namespace Parsek
             if (cache.TryGet(index, out LoopTurnBackBodies cached) && cached.Matches(scratch, trajectories))
                 return cached;
             LoopTurnBackBodies built = BuildLoopTurnBackBodies(scratch, trajectories);
+            built.TurnsWithGround = UnitTurnsWithGround(index, trajectories, units);
             int[] members = scratch.ToArray();
             // Stored before the anchors resolve, so an anchor whose own set names this one back
             // (two vessels recorded relative to each other) reads it instead of recursing.
             cache.Store(index, built);
             FillLoopTurnBackDrawnWith(built, members, cache, trajectories, units);
             return built;
+        }
+
+        /// <summary>
+        /// True when the loop unit that times <paramref name="index"/> (its own, or the one of the
+        /// member it rides as loop-synced debris) flies every launch turned with the planet
+        /// (<see cref="LoopTurnBackBodies.TurnsWithGround"/>). Pure.
+        /// </summary>
+        internal static bool UnitTurnsWithGround(
+            int index, IReadOnlyList<IPlaybackTrajectory> trajectories, LoopUnitSet units)
+        {
+            return units != null
+                && units.TryGetUnitForMember(ResolveKnobClockIndex(index, trajectories, units), out LoopUnit unit)
+                && unit.RelaunchSchedule != null && unit.RelaunchSchedule.TurnsWithGround;
         }
 
         /// <summary>
@@ -482,7 +496,7 @@ namespace Parsek
             {
                 int clockIndex = ResolveKnobClockIndex(index, trajectories, units);
                 turnBack.KnobShiftSeconds = ComputeUnitMemberBodyFixedShiftSeconds(
-                    clockIndex, liveUT, sampleUT, units);
+                    clockIndex, liveUT, sampleUT, units, index);
                 if (units != null && units.TryGetUnitForMember(clockIndex, out LoopUnit unit)
                     && unit.LaunchCutVariesByCycle)
                     turnBack = turnBack.WithLaunchTurn(unit.LaunchCutAt(liveUT), sampleUT);

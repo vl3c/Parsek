@@ -2215,7 +2215,18 @@ class KrpcMissionControl(MissionControl):
                     return
                 node_ut = float(action.node_ut)
                 prograde = float(action.value)
-                node = control.add_node(node_ut, prograde=prograde)
+                radial = getattr(action, "node_radial", None)
+                if radial is None:
+                    node = control.add_node(node_ut, prograde=prograde)
+                else:
+                    # AEROCAPTURE nodes (lane B17A) are the one two-component node
+                    # this runner authors. mlib says which periapsis the orbit
+                    # after it must have, so the sign KSP gives "radial" is
+                    # settled by reading that back: the mirrored node is kept when
+                    # it lands closer.
+                    node = self._add_aimed_node(control, node_ut, prograde,
+                                                float(radial),
+                                                float(action.node_expect_pe))
                 back_ut, back_dv = float("nan"), float("nan")
                 try:
                     back_ut, back_dv = float(node.ut), float(node.prograde)
@@ -4296,6 +4307,29 @@ class KrpcMissionControl(MissionControl):
             "course-correction dv %.2f m/s classified fly (cap %.1f, floor %.1f); "
             "refined plan accepted, node lead %s s"
             % (back_dv, cap, NEGLIGIBLE_CORRECTION_DV, _fmt(node_ut - float(sc.ut)))))
+
+    def _add_aimed_node(self, control, node_ut: float, prograde: float,
+                        radial: float, expect_pe: float):
+        """Add a prograde + radial node whose next periapsis must read
+        ``expect_pe`` (m), flipping the radial sign when the flipped node lands
+        closer. mlib re-reads the periapsis before it flies the node."""
+        node = control.add_node(node_ut, prograde=prograde, radial=radial)
+        miss = abs(float(node.orbit.periapsis_altitude) - expect_pe)
+        flipped = False
+        if miss > 100.0:
+            node.radial = -radial
+            other = abs(float(node.orbit.periapsis_altitude) - expect_pe)
+            flipped = other < miss
+            if not flipped:
+                node.radial = radial
+        _stdout_sink(mlib.format_mission_log_line(
+            "Info", "Aerocapture",
+            "aimed node: prograde=%.2f radial=%.2f m/s, next periapsis %.0f m "
+            "(planned %.0f)%s"
+            % (prograde, -radial if flipped else radial,
+               float(node.orbit.periapsis_altitude), expect_pe,
+               ", radial sign flipped" if flipped else "")))
+        return node
 
     def _read_node_next_pe(self, nodes) -> float:
         """Periapsis altitude (m) of the orbit after the first maneuver node

@@ -62,7 +62,7 @@ namespace Parsek
     }
 
     /// <summary>
-    /// The flight-scene ghost census (docs/dev/plans/flight-ghost-census.md): one line that puts
+    /// The flight-scene ghost census (docs/dev/done/plans/flight-ghost-census.md): one line that puts
     /// what SHOULD be drawn beside what IS drawn, with a reason for every difference, so a ghost
     /// that is never spawned, or is built with half its parts, can be read from the log. This class
     /// is the pure half (state decision, line format); <c>GhostPlaybackEngine.Census.cs</c> reads

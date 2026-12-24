@@ -602,10 +602,29 @@ namespace Parsek.Display
         }
 
         /// <summary>
+        /// Pure: a RECORDED hyperbola aimed below the surface whose own span never gets there, an approach
+        /// from the edge of the sphere of influence or a steep escape to it. No sample of the same body
+        /// brackets it on the edge's side, so neither the leg nor <see cref="FillFramelessGapsFromConics"/>
+        /// covers it and leaving it out draws nothing (todo MAP-APPROACH-AIMED-UNDERGROUND-HIDDEN). A
+        /// hyperbola that dips under the ground inside its span stays out, as does a recorded ellipse,
+        /// whose samples lie on both sides. Fails closed like the predicted tail.
+        /// </summary>
+        internal static bool IsRecordedHyperbolaAboveSurface(
+            OrbitSegment segment, BodySurfaceProvider surface)
+        {
+            if (segment.isPredicted || !(segment.eccentricity >= 1.0)) return false;
+            if (surface == null || string.IsNullOrEmpty(segment.bodyName)) return false;
+            if (!surface(segment.bodyName, out BodySurfaceInfo info)) return false;
+            return TrajectoryMath.IsConicSpanAboveSurface(
+                segment, info.gravParameter, info.radius);
+        }
+
+        /// <summary>
         /// Pure: the ONE predicate every orbit-ownership consumer asks - is this segment kept OUT
         /// of orbit-owned rendering (cover interval, forward arc, seam-bridge target)? That is
         /// <see cref="IsOrbitSegmentBelowSurface"/> minus the predicted-tail re-admission of
-        /// <see cref="IsPredictedTailOrbitOwnedConic"/>. Callers must use this rather than
+        /// <see cref="IsPredictedTailOrbitOwnedConic"/> and the recorded one of
+        /// <see cref="IsRecordedHyperbolaAboveSurface"/>. Callers must use this rather than
         /// calling <c>IsOrbitSegmentBelowSurface</c> directly, so the cover, the arc selector and
         /// the bridge search cannot drift apart (a segment that is arc-drawn but absent from the
         /// cover would be double-drawn as a chord).
@@ -613,7 +632,8 @@ namespace Parsek.Display
         internal static bool IsSegmentExcludedFromOrbitOwnership(
             OrbitSegment segment, BodySurfaceProvider surface)
             => IsOrbitSegmentBelowSurface(segment, surface)
-                && !IsPredictedTailOrbitOwnedConic(segment, surface);
+                && !IsPredictedTailOrbitOwnedConic(segment, surface)
+                && !IsRecordedHyperbolaAboveSurface(segment, surface);
 
         /// <summary>
         /// Computes the union of every OrbitSegment's [startUT, endUT]

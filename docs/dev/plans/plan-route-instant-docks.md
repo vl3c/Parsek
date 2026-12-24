@@ -1,5 +1,8 @@
 # Plan: instant docks (docked time out of a supply route's run)
 
+Open steps of this page are ordered in `plan-one-launch-planner.md` section 4 (2026-12-23), the one plan
+for loops and routes; this page keeps the detail.
+
 Status 2026-12-23: step 5 is BUILT for ground stops (branch `claude/mission-stays-local`, section
 9.5): a looped mission that is not a route waits 10 s per dock on the ground too. Its stays in orbit
 are replayed as recorded. Lane LSD-16 is green (2026-12-23).

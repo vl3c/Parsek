@@ -58,7 +58,7 @@ confirm that. Additionally, several RATIFIED behaviors are player-visible
 this module MEASURES them per run even though they pass, so promoting any of
 them from "tolerated" to "fixed" becomes a data-driven product decision with a
 validatable test bed already in place (the deferred cross-SOI synthesis fix,
-ranked #1 in `docs/dev/research/reaim-seam-investigation.md`, needs exactly
+ranked #1 in `docs/dev/done/research/reaim-seam-investigation.md`, needs exactly
 this bed).
 
 ## Non-goals

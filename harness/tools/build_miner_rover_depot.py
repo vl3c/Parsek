@@ -2,7 +2,7 @@
 """Build the committed `miner-rover-depot` fixture BY CONSTRUCTION (a miner that can dock a depot).
 
 WHY THIS FIXTURE EXISTS. The mining program's route half (lane MINE-5b,
-`docs/dev/research/mining-isru-test-program-2026-10-17.md`; todo MINING-ISRU-UNTESTED-END-TO-END)
+`docs/dev/done/research/mining-isru-test-program-2026-10-17.md`; todo MINING-ISRU-UNTESTED-END-TO-END)
 needs a mining recording that docks to a second vessel, moves Ore into it and undocks, so a
 supply route can be created from it with a HARVEST origin. V's real miner carries no docking
 port and no committed save holds a depot next to it. This fixture adds both by construction:

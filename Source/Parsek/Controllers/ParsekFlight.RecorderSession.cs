@@ -976,6 +976,19 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The rows the flight clock passes without a recalculation: crew assignments, and in a
+        /// Mission Rewatch visit also the rows that only move a pool or record a
+        /// world-first. A rewatch reaches one every second at a busy moment, and each
+        /// recalculation stops the picture for 40 ms or more (todo LEDGER-CLOCK-CROSSING-STALL).
+        /// </summary>
+        internal static bool FlightClockPassesWithoutRecalculation(double afterUT, double currentUT)
+        {
+            return IsInRewatchVisitForLedgerWalks()
+                ? LedgerOrchestrator.ClockPassesCrewAndPoolRows(afterUT, currentUT)
+                : LedgerOrchestrator.ClockPassesCrewRowsOnly(afterUT, currentUT);
+        }
+
+        /// <summary>
         /// Ends a crew hold whose time the flight clock has reached, as the Space Center and
         /// Tracking Station clocks do: no ledger row lies at that instant, and the cursor passes
         /// crew rows without a recalculation. Two comparisons per frame; true when it

@@ -1,7 +1,7 @@
 schema = 1
 id = "LAB-14-lab-recover"
 tier = "operator"
-# THE SCIENCE-LAB PROGRAM, lane LAB-14 (plan `docs/dev/research/lab-test-program-2026-10-17.md`,
+# THE SCIENCE-LAB PROGRAM, lane LAB-14 (plan `docs/dev/done/research/lab-test-program-2026-10-17.md`,
 # "LAB-14 recovery", branch A; owner Q3: the pad recovery stands in for a lander, which only
 # adds flight risk). NEVER FLOWN: its first flight is a READING run, so it is `operator` and
 # tagged `pending-flight` until that run pins the measured values.

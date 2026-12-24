@@ -347,7 +347,7 @@ namespace Parsek.Tests
                 "private readonly CareerLedgerClockCursor flightLedgerClock = new CareerLedgerClockCursor( \"flight\", " +
                 "recalculate: RecalculateLedgerAtFlightClockCrossing, " +
                 "afterRecalculate: ApplyCrossedBuildingRowsAtFlightClockCrossing, " +
-                "passesWithoutRecalculation: LedgerOrchestrator.ClockPassesCrewRowsOnly);", src);
+                "passesWithoutRecalculation: FlightClockPassesWithoutRecalculation);", src);
         }
 
         [Fact]

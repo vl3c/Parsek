@@ -948,16 +948,22 @@ sites in `GhostOrbitLinePatch`. Source-gated by `LineBlinkWindowExitExemptionTes
     `no-reference-body`, `no-orbit`, `icon-hidden` or `icon-lift-frame`; a pass of only those has its
     own rate key. The next body is looked for in the vessel's next recording too
     (`GhostMapPresence.TryResolveNextRecordingOfVessel`; `next-recording-no-orbit`,
-    `next-recording-same-body`, `next-recording-gap` past 600 s). `exit-seam`: the next body has a
+    `next-recording-same-body`, also for a next recording with no orbit whose first point is there,
+    `next-recording-gap` past 600 s). `exit-seam`: the next body has a
     finite sphere the ghost is already inside; the Sun stays `no-usable-ratio`. Only a re-aimed unit's
     seed can be `reaimed-seed`; on any other, a seed equal to another recorded leg is
     `seed-not-at-clock` and a cut or turned one is measured as `adjusted-seed`, under the recorded
-    leg's own tolerance (the PhaseLock allowance on the shifted clock). One
+    leg's own tolerance (the PhaseLock allowance on the shifted clock). Legs are the ones the map
+    draws (`MapRenderProbe.DrawnLegs`: pieces of one coast joined), in this lens and in the
+    faithful-parity one. Only a leg that leads into the seam is measured: with another orbit around
+    the same body before it (a burn ahead) the ghost reads `orbit-changes-before-seam`; a re-aimed
+    arc stands for the whole trip and is always measured. One
     `seam-endpoint-outside-soi` line per ghost, seam and launch: the raise ends with
     `cycle=o<copy>|u<unit cycle>|r<restarts>` and that token is in its once-only signature, so a hold
-    does not repeat it and the next loop does. `orbit-behind-seed`: a re-aimed ghost whose drawn orbit
-    still holds the leg before its seed (the icon drive puts a new seed on the orbit on the next physics
-    tick), at most 30 drawn frames in a row; after that the orbit drawn is measured whatever it is.
+    does not repeat it and the next loop does. `orbit-behind-seed`: a ghost whose drawn orbit
+    is not yet its seed's (the icon drive puts a new seed on the orbit on the next physics tick: a new
+    leg, the frame of a clock jump, a new map orbit on its stored piece's epoch), at most 30 drawn frames
+    in a row; after that the orbit drawn is measured whatever it is.
   - AT A JOIN, `seam-join pid= recId= cycle= body= verdict=clean|gap gap=<m> tol=1000m recordedUT= liveUT=`:
     a re-aimed ghost went from one built orbit to the next of the SAME body (the mid-course fold), both
     read at the instant they meet, so a clock jump over it measures too. It is not a crossing and moves no

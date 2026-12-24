@@ -452,7 +452,7 @@ namespace Parsek.Tests
                 GhostIconPlacement.ResolveLineRule(false, true, true, carrierOrbit: true));
             Assert.False(GhostIconPlacement.IsConicAfterLineRule(true, GhostStockLineRule.Carrier));
             Assert.Equal("carrier", GhostIconPlacement.LineRuleToken(GhostStockLineRule.Carrier));
-            Assert.Equal(GhostIconPlacement.ResolveLineRule(true, true, false),
+            Assert.Equal(GhostStockLineRule.AboveSurface,
                 GhostIconPlacement.ResolveLineRule(true, true, false, carrierOrbit: false));
         }
 

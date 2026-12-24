@@ -490,7 +490,8 @@ namespace Parsek
         /// <see cref="Mission.LoopAnchorUT"/>, so without this the loop stays silent until the date
         /// its box was ticked on. Supply routes do the same (RouteRewindClassifier). Not during a
         /// Mission Rewatch, which goes back on purpose and puts the save back when it ends.
-        /// Returns the number of loops moved.
+        /// A loop on the true transfer windows keeps them (<see cref="Mission.LoopFliesTrueWindows"/>); an
+        /// older loop keeps the windows it flies. Returns the number of loops moved.
         /// </summary>
         internal static int RestampLoopsAheadOfClock(double clockUT, bool rewatchActive, string reason)
         {
@@ -512,6 +513,9 @@ namespace Parsek
                     $"{m.LoopAnchorUT.ToString("R", System.Globalization.CultureInfo.InvariantCulture)} -> " +
                     $"{clockUT.ToString("R", System.Globalization.CultureInfo.InvariantCulture)}, the clock went back " +
                     $"before the loop was switched on reason={reason}");
+                // A loop on the true windows stays one: its key counts only while it equals the anchor.
+                if (m.LoopFliesTrueWindows)
+                    m.LoopTrueWindowsFromUT = clockUT;
                 m.LoopAnchorUT = clockUT;
                 moved++;
             }

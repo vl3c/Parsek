@@ -1,0 +1,232 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using TwoBodyOrbit = Parsek.BallisticExtrapolator.TwoBodyOrbit;
+
+namespace Parsek
+{
+    // The launches of a flight from the ground to a station round the same body (owner ruling
+    // 2026-12-23, "Yes, launch when it passes"; plan-route-catch-up-hop.md section 9). The whole
+    // flight turns with the planet: a launch at UT0 + x flies every recorded point turned about the
+    // body's axis by the angle the body turns in x, so the launch site, the dropped stages and the
+    // climb keep their places over the ground. It leaves whenever the station then stands where the
+    // turned flight meets it, about once per lap instead of once every few days.
+    //
+    // The station's own orbit does not turn. Only a round orbit over the equator looks the same
+    // from every angle; on any other the station passes the turned meeting point at some distance
+    // and a little early or late. Both are read per launch, and a launch that asks for too much of
+    // either is left out.
+    //
+    // Frame: the stored element frame of StationMeetingPoint (z = the body's axis). Pure, and
+    // nothing here reads a supply route: a looped mission asks the same questions.
+    internal sealed class StationOverhead
+    {
+        /// <summary>The largest share of the station's speed the ship may need to move across to
+        /// the station on its way to it: the owner's 2% rule for extra fuel, read as a speed.</summary>
+        internal const double MaxCorrectionShare = 0.02;
+
+        // Finding the pass is a search from the grid's own guess, which is off by the orbit's
+        // stretch alone (seconds): a handful of steps settles it.
+        private const int PassSteps = 12;
+        private const double PassSettledSeconds = 1e-6;
+
+        // How many turned places the share of usable launches is read at.
+        private const int ShareSamples = 360;
+
+        private const double TwoPi = 2.0 * Math.PI;
+
+        private readonly TwoBodyOrbit orbit;
+        private readonly Vector3d meeting;
+        private readonly double meetingUT;
+        private readonly double turnRate;
+        private readonly double toleranceSeconds;
+
+        /// <summary>The seconds between two passes over the turned meeting point.</summary>
+        public double PeriodSeconds { get; private set; }
+
+        /// <summary>The launches stand at UT0 - this + k * <see cref="PeriodSeconds"/>.</summary>
+        public double BiasSeconds { get; private set; }
+
+        /// <summary>How far from the turned meeting point the station may pass.</summary>
+        public double MissLimitMeters { get; private set; }
+
+        /// <summary>The share of all passes a launch can be taken on (0 to 1).</summary>
+        public double UsableShare { get; private set; }
+
+        private StationOverhead(
+            in TwoBodyOrbit orbit, in StationMeetingPoint meeting, double turnRate, double toleranceSeconds)
+        {
+            this.orbit = orbit;
+            this.meeting = meeting.Inertial;
+            meetingUT = meeting.UT;
+            this.turnRate = turnRate;
+            this.toleranceSeconds = toleranceSeconds;
+        }
+
+        /// <summary>
+        /// The passes of the live station (<paramref name="live"/>) over the turned meeting point,
+        /// or null with <paramref name="reason"/>. <paramref name="biasSeconds"/> is how far ahead
+        /// of the recording the station is (<see cref="StationOrbitMatchResult.BiasSeconds"/>),
+        /// <paramref name="toleranceSeconds"/> how early or late it may pass, and
+        /// <paramref name="leadSeconds"/> the stretch before the meeting the ship has to move
+        /// across to it. Pure.
+        /// </summary>
+        internal static StationOverhead TryBuild(
+            in StationMeetingPoint meeting, in StationLiveOrbit live,
+            in TrajectoryMath.BoundaryFrame.BodyRotation body,
+            double biasSeconds, double toleranceSeconds, double leadSeconds, out string reason)
+        {
+            reason = null;
+            if (!live.Found || live.OnSurface || !string.Equals(live.Elements.bodyName, meeting.BodyName, StringComparison.Ordinal))
+                return Refuse("the station is not in orbit where the flight meets it", out reason);
+            if (!body.Rotates || !Finite(body.RotationPeriod) || body.RotationPeriod == 0.0)
+                return Refuse("the body does not turn", out reason);
+            if (!Finite(biasSeconds) || !Finite(meeting.UT) || !(toleranceSeconds > 0.0))
+                return Refuse("no usable timing", out reason);
+            if (!(live.Elements.eccentricity < 1.0)
+                || !TwoBodyOrbit.TryCreateFromSegmentStoredFrame(live.Elements, live.BodyGravParameter, out TwoBodyOrbit orbit)
+                || !(orbit.Period > 0.0))
+                return Refuse("the station's orbit does not propagate", out reason);
+
+            orbit.GetStateAtUT(meeting.UT - biasSeconds, out Vector3d position, out Vector3d velocity);
+            double turnRate = TwoPi / body.RotationPeriod;
+            double stationRate = TwoPi / orbit.Period
+                * Math.Sign(position.x * velocity.y - position.y * velocity.x);
+            double rate = stationRate - turnRate;
+            double period = TwoPi / Math.Abs(rate);
+            if (!Finite(period))
+                return Refuse("the station keeps its place over the ground", out reason);
+
+            var overhead = new StationOverhead(orbit, meeting, turnRate, toleranceSeconds)
+            {
+                PeriodSeconds = period,
+                BiasSeconds = biasSeconds * (stationRate / rate),
+                MissLimitMeters = StationOrbitMatch.ComputeMoveLimitMeters(
+                    live.Elements.semiMajorAxis, live.Elements.eccentricity, live.BodyGravParameter,
+                    Length(position), StationOrbitMatch.StationMoveToleranceDeltaV),
+            };
+            // The ship moves across along a smoothstep, whose steepest part is 1.5 times its mean.
+            double correction = MaxCorrectionShare * Length(velocity) * leadSeconds / LoopStationAnchor.SmoothstepPeakSlope;
+            if (correction > overhead.MissLimitMeters)
+                overhead.MissLimitMeters = correction;
+            overhead.UsableShare = overhead.ReadUsableShare();
+            return overhead;
+        }
+
+        private static StationOverhead Refuse(string why, out string reason)
+        {
+            reason = why;
+            return null;
+        }
+
+        /// <summary>
+        /// How the station passes a flight launched <paramref name="offsetSeconds"/> after the
+        /// recorded one: <paramref name="leftoverSeconds"/>, positive when the ship reaches the
+        /// meeting point after it, and <paramref name="missMeters"/>, how far from that point it
+        /// passes. False when the search does not settle. Pure.
+        /// </summary>
+        internal bool TryReadPass(double offsetSeconds, out double leftoverSeconds, out double missMeters)
+        {
+            leftoverSeconds = double.NaN;
+            missMeters = double.NaN;
+            if (!Finite(offsetSeconds))
+                return false;
+            Vector3d target = Turned(offsetSeconds);
+            double at = meetingUT + offsetSeconds;
+            double ut = at;
+            for (int i = 0; i < PassSteps; i++)
+            {
+                orbit.GetStateAtUT(ut, out Vector3d position, out Vector3d velocity);
+                double speedSquared = velocity.x * velocity.x + velocity.y * velocity.y + velocity.z * velocity.z;
+                if (!(speedSquared > 0.0))
+                    return false;
+                double dx = target.x - position.x, dy = target.y - position.y, dz = target.z - position.z;
+                double step = (dx * velocity.x + dy * velocity.y + dz * velocity.z) / speedSquared;
+                if (Math.Abs(step) <= PassSettledSeconds)
+                {
+                    leftoverSeconds = at - ut;
+                    missMeters = Math.Sqrt(dx * dx + dy * dy + dz * dz);
+                    return Finite(leftoverSeconds) && Finite(missMeters);
+                }
+                ut += step;
+            }
+            return false;
+        }
+
+        /// <summary>The leftover of a launch <paramref name="offsetSeconds"/> after the recorded
+        /// one, not a number when the station passes too far from the meeting point. Whether the
+        /// leftover itself is small enough is the caller's question. Pure.</summary>
+        internal double LeftoverOrNaN(double offsetSeconds)
+            => TryReadPass(offsetSeconds, out double leftover, out double miss) && miss <= MissLimitMeters
+                ? leftover : double.NaN;
+
+        /// <summary>The angle (radians, about the body's axis) a flight launched
+        /// <paramref name="offsetSeconds"/> after the recorded one is turned by. Pure.</summary>
+        internal double TurnRadians(double offsetSeconds) => turnRate * offsetSeconds;
+
+        private Vector3d Turned(double offsetSeconds)
+        {
+            double angle = TurnRadians(offsetSeconds) % TwoPi;
+            double c = Math.Cos(angle), s = Math.Sin(angle);
+            return new Vector3d(c * meeting.x - s * meeting.y, s * meeting.x + c * meeting.y, meeting.z);
+        }
+
+        // The share of the passes in a whole turn of the planet that are good, read at even turns.
+        // Each place is timed on the nearest pass, whose turn is the place's own up to whole laps.
+        private double ReadUsableShare()
+        {
+            int good = 0;
+            for (int i = 0; i < ShareSamples; i++)
+            {
+                double leftover = LeftoverOrNaN(PassOffset(i));
+                if (Math.Abs(leftover) <= toleranceSeconds)
+                    good++;
+            }
+            return good / (double)ShareSamples;
+        }
+
+        private double PassOffset(int i) => i * PeriodSeconds - BiasSeconds;
+
+        /// <summary>The mean wait between two usable passes.</summary>
+        internal double MeanGapSeconds => UsableShare > 0.0 ? PeriodSeconds / UsableShare : double.PositiveInfinity;
+
+        /// <summary>
+        /// The mean wait of a flight that does not turn: it leaves once a turn of the planet, and
+        /// the station is in place within <paramref name="toleranceSeconds"/> on one such day in
+        /// so many. Pure.
+        /// </summary>
+        internal static double UnturnedMeanGapSeconds(double rotationSeconds, double stationPeriodSeconds, double toleranceSeconds)
+            => Math.Abs(rotationSeconds) * Math.Max(1.0, stationPeriodSeconds / (2.0 * toleranceSeconds));
+
+        /// <summary>
+        /// Whether a flight's constraints are those of a launch from the ground to one station round
+        /// the same body: the turning of the launch body and one locked station round it, nothing
+        /// else. Every other shape keeps its windows. Pure.
+        /// </summary>
+        internal static bool IsGroundLaunchToStation(
+            IReadOnlyList<PhaseConstraint> constraints, string launchBodyName, out PhaseConstraint station)
+        {
+            station = default;
+            if (constraints == null || constraints.Count != 2 || string.IsNullOrEmpty(launchBodyName))
+                return false;
+            int ground = constraints[0].Kind == ConstraintKind.Rotation ? 0 : 1;
+            PhaseConstraint site = constraints[ground];
+            station = constraints[1 - ground];
+            return site.Kind == ConstraintKind.Rotation
+                && string.Equals(site.BodyName, launchBodyName, StringComparison.Ordinal)
+                && string.Equals(station.BodyName, launchBodyName, StringComparison.Ordinal)
+                && MissionPeriodicity.IsLoneStationConstraint(new[] { station });
+        }
+
+        private static double Length(Vector3d v) => Math.Sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
+
+        private static bool Finite(double v) => !double.IsNaN(v) && !double.IsInfinity(v);
+
+        public override string ToString()
+        {
+            var ic = CultureInfo.InvariantCulture;
+            return "every=" + PeriodSeconds.ToString("F2", ic) + "s bias=" + BiasSeconds.ToString("F2", ic)
+                + "s missLimit=" + MissLimitMeters.ToString("F0", ic) + "m usable=" + UsableShare.ToString("F3", ic);
+        }
+    }
+}

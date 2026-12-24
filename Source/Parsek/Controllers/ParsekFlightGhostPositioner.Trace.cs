@@ -470,8 +470,7 @@ namespace Parsek
             if (!aligned || TrajectoryMath.IsSpinning(segment))
                 return forwardOfr;
             GhostCoastRun run = seams.ResolveCoastRun(traj, noseLocal, ut, segment, BodyRadiusLookup, BodyRotationPeriodLookup);
-            return GhostAttitudeAxes.ComposeRolledAlignedFrameRotation(
-                run.Lead < 0 ? reversedOfr : forwardOfr, run.RollDeg);
+            return run.FrameRotation(forwardOfr, reversedOfr);
         }
 
         private static bool TryResolveOrbitAttitudeForTrace(
