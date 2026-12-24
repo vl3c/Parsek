@@ -181,9 +181,6 @@ namespace Parsek.Tests
                             watched = s.Args["op"] == "start" ? -1 : watched;
                             if (watching) Follow();
                             break;
-                        case "MissionMark":
-                            log.Add("[Parsek][INFO][TestCommands] " + Parsek.TestCommands.TestCommandMissionMark.FormatMarkMessage(s.Args["label"], now));
-                            break;
                         case "SaveGame":
                             saves[s.Args["name"]] = now;
                             break;
