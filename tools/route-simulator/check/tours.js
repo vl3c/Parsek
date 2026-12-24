@@ -7,7 +7,7 @@ const fs = require("fs"),
   path = require("path"),
   { execFile } = require("child_process");
 const SRC = path.join(__dirname, "..", "src");
-eval(require("./rules.js")("model.js"));
+require("./rules.js")("model.js");
 const D = 21600,
   YR = O.Kerbin.T,
   CLEAN = 10, // degrees

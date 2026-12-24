@@ -11,7 +11,7 @@ first and kept, situation by situation, in `docs/dev/route-and-loop-rules.md`, t
 
 | Choice in the page | What it is |
 |---|---|
-| Ideal | The decided rules for routes of `docs/dev/route-and-loop-rules.md`, built or not |
+| Ideal | The rules of `docs/dev/route-and-loop-rules.md`, built or not. What is not decided there yet is marked "proposed" in the text of the trip |
 | Today's game | The rules of the route scheduler on `main`, checked against flight logs by `check/flown-lanes.js` |
 
 Every setup has its own address: the list of stops, the loiter orbits, the planets (`&opm` for Outer Planets Mod, nothing for stock) and, on that tab, the two orbits of "Two stations in detail" are kept after the `#`
@@ -25,13 +25,19 @@ Edit `src/`, then run `python tools/route-simulator/build.py` and commit `index.
 What a rule needs to know about a body is a property of the body, worked out in `src/bodies.js` from `src/bodies.json`. No rule
 names a body, so another planet system is one more block in `src/bodies.json`, a name in `SYSTEMS` and a run of `check/pairs.js`.
 
+The ideal rules are one general rule. A path is turned as a whole or aimed anew, and every place at its two ends that has to be in
+place is a clock (`clock` and `clocks` in `src/route.js` and `src/model.js`). A trip takes the launch that arrives first, then every trip starts as late as
+it can for the same arrival (`runNew`). `useReplay("loop")`, before `build`, makes the same rules fly a looped mission instead of a
+supply route: nothing circles beside a station, a dock in orbit lasts one lap of the station, and a new copy leaves at every launch that fits.
+`reason(R, ships)` says which places have to line up for a launch, how often they do, and how long one flight takes.
+
 | File | What it holds |
 |---|---|
 | `src/bodies.json` | Size, orbit and turning of every body of the stock system and of Outer Planets Mod, read from the installed game |
 | `src/bodies.js` | The bodies as the page draws them, and what the rules ask about a body (ground, air, always the same side, steep orbit) with every limit in one place |
 | `src/model.js` | The trips and the 2% circling rule for one pair of places |
-| `src/ground.js` | From the ground to a station of any shape and tilt round the same body |
-| `src/route.js` | Whole routes: the recorded flight and the ideal rules |
+| `src/ground.js` | From the ground to a station of any shape and tilt round the same body, straight up or, for a level station, by the low orbit that was flown |
+| `src/route.js` | Whole routes: the recorded flight, the ideal rules for a route and for a looped mission, and why the ships leave as often as they do |
 | `src/today.js` | All of "Today's game": its launches, the words about them, and the routes it is not worked out for |
 | `src/methods.js` | How each trip is timed in the ideal view, under the names of `docs/dev/route-and-loop-rules.md` |
 | `src/examples.js` | The numbered examples of the page |
@@ -39,11 +45,12 @@ names a body, so another planet system is one more block in `src/bodies.json`, a
 | `src/stations-view.js` | "Two stations in detail" and the table of every pair of bodies |
 | `src/pairs.json` | The table of all pairs of bodies, for each planet system, written by `node check/pairs.js stock` and `node check/pairs.js opm` |
 | `check/orbits.js` | The real orbits, tilted and stretched, with the cheapest path between two bodies: for numbers that the flat page cannot give |
-| `check/rules.js` | Loads `src/` for the other checks |
+| `check/rules.js` | Loads `src/` for the other checks, as one script |
+| `check/launches.js` | `node check/launches.js [stock or opm] [route or loop]`: the first six Ideal launches of every numbered example as JSON, to compare them with the game or another program |
 | `check/examples.js` | Every numbered example, both views, against `check/examples.json`; `--write` after a change that was meant |
 | `check/flown-lanes.js` | Today's rules against launch and dock times read from KSP.log of green lanes |
 | `check/ground.js` | Ground launches: where the station really is at every dock |
-| `check/random-routes.js` | `node check/random-routes.js 300 [stock or opm] [seed]`: random routes, every place checked at every launch and dock. The same seed gives the same routes; exit code 1 when one is wrong |
+| `check/random-routes.js` | `node check/random-routes.js 300 [stock or opm] [seed]`: random routes, flown as a route and as a looped mission. Every place is checked at every launch and dock, and that no ship starts earlier than its delivery needs. The same seed gives the same routes; exit code 1 when one is wrong |
 
 Simplified: round orbits in one plane ("Two stations in detail" also has stretched and tilted ones), the cheapest trip between two places, a landing always starts from a low orbit.
 The font is Overpass (SIL Open Font License 1.1).

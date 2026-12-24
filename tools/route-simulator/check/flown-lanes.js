@@ -1,5 +1,5 @@
 // today's rules of the simulator against launch and dock times read from KSP.log of green lanes (UT, seconds)
-eval(require("./rules.js")());
+require("./rules.js")();
 
 let bad = 0;
 const ck = (n, got, want, tol) => {
