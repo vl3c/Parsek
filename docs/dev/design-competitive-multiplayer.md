@@ -1373,7 +1373,8 @@ must know stands on the page.
   do not score", chosen at first, or "Only players with exactly these mods can play". It covers the tech
   tree, the counted parts, the physics settings and the planets as well ("Play without scoring" below). It holds
   for the creator too: a mod they have and did not tick says beside its box that they do not score while they
-  have it, or, in the strict game, that they have to remove it, and then Next names it instead of going on;
+  have it, when no mod is ticked; else that they have to tick or remove it, and in the strict game that they have to
+  remove it, and then Next names it instead of going on;
 - which part sets count, one checkbox per set: Making History, Breaking Ground and ReStock+
   (owner, 2026-11-15). The base game's parts always count, and so do those of the game's mods. A player whose game lacks a
   ticked set simply has fewer parts to build with. The sets the creator has installed are
@@ -1461,10 +1462,10 @@ gameplay mod is.
   content table of its own (below). KSP's physics settings and the stock planets stay the shipped
   table's. A planet a ticked mod adds is compared with the creator's values, but the ladder does not grow: only
   stock worlds give points (7.9).
-- **A creator with a gameplay mod they did not tick** can make a game that others may play without
-  scoring, and does not score in it. The game's table comes from what the creator has loaded, so when any of the
-  tree or the counted parts differs from the shipped table and mods are ticked, Parsek cannot tell which mod did it, and
-  Create names the unticked ones: tick them too, or remove them (`mods-mixed`).
+- **A creator with gameplay mods who ticks none of them** can make a game that others may play without
+  scoring, and does not score in it: the game has the shipped table. A creator who ticks some of them has to tick the
+  rest or remove them (`mods-mixed`, with their names). The game's table comes from what the creator has loaded,
+  so what an unticked mod adds or changes would be in it, and nobody with exactly the ticked mods would score.
 - **Making History, Breaking Ground and ReStock+** are not on the page: they stay counted sets that a player
   may lack.
 - **Known limits.** ReStock moves nodes and modules of a few stock parts, so where a ticked mod patches
@@ -3929,7 +3930,7 @@ also put to the owner, and the design follows it until the owner answers (13.C).
 | A flight that starts carrying an uncounted part, or gains one later, gets one screen message naming the parts; the window counts the installed parts that do not count; nothing is marked in the editor | 7.12, 7.13 |
 | A part whose mod is neither the game's nor a ticked set does not count whatever it does | 7.12 |
 | What a gameplay mod is: a folder of `GameData` that Parsek's list names as one, or one it does not know whose configs or patches touch parts, the tree, resources, experiments, upgrades or planets; a folder it cannot judge is named and never held against a player | 7.2 |
-| Relaxed is the choice made at first; the strict one also covers the tree, the parts, the physics settings and the planets; a creator whose unticked mod may have changed the game's table is refused by its name | 7.2 |
+| Relaxed is the choice made at first; the strict one also covers the tree, the parts, the physics settings and the planets; a creator who ticks some of their gameplay mods and leaves another in is refused by its name | 7.2 |
 | A game with gameplay mods brings its table as a file of its own, named by its hash; the physics settings and the stock planets stay the shipped table's, and the ladder does not grow | 6.1, 7.2 |
 
 Settled on 2026-12-22 by the review of the plan. Each follows from an owner ruling already given,

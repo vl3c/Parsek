@@ -137,7 +137,7 @@ namespace Parsek
             byte[] content = null;
             // With the shipped table first: an install that is refused whatever is ticked needs no table.
             bad = RaceInstallCheck.Check(race, install)
-                ?? (request.AllowUnscoredPlay ? null : RaceModCheck.Check(ticked, install.Mods));
+                ?? RaceModCheck.CheckCreator(ticked, install.Mods, request.AllowUnscoredPlay);
             if (bad == null && ticked.Count > 0)
                 bad = TryBuildTable(race, install, ticked, out content);
             if (bad != null)
@@ -193,12 +193,7 @@ namespace Parsek
                 return RaceSetupReasons.ContentTableUnknown;
             try
             {
-                RaceContentSeen seen = install.ReadContent();
-                List<string> unticked = RaceModCheck.Extra(ticked, install.Mods);
-                // What an unticked mod did to the tree or to stock's parts would be in the table, and the players with exactly the ticked mods would differ from it.
-                if (unticked.Count > 0 && RaceContentCheck.Compare(shipped, seen, race.GameMode, false, RacePartSets.All).Any)
-                    return RaceSetupReasons.With(RaceSetupReasons.ModsMixed, RaceSetupText.Few(unticked));
-                content = RaceGameTable.Build(shipped, seen, install.ReadWorld(), ticked);
+                content = RaceGameTable.Build(shipped, install.ReadContent(), install.ReadWorld(), ticked);
             }
             catch (Exception ex)
             {

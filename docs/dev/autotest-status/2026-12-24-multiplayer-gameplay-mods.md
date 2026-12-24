@@ -5,7 +5,7 @@
 - **RACE-29** (`stock-minimal`): a load stopped at the question, two refused strict creates, the strict game with three mods, a flight with one of their parts, a second player with the same mods. `Race29LaneLogTests` plays it through the game's own gate, setup, exchange and seam formatters.
 - **RACE-17:** the refusal of the strict game names the two mods (`mods-not-allowed`) where it named the tree.
 - **SITES-2:** every create says `mods=none`, and the first refusal is `mods-not-allowed`. The rest is as flown: the question is still asked for the tree, now for the mods too (`mods=differ`).
-- **RACE-19, RACE-21:** Create has three pages. RACE-21's cell unticks a mod, takes both choices for players who differ, is refused in words in the strict one, goes back and forth and takes pictures `r128-create-mods` and `r128-create-mods-refused`.
+- **RACE-19, RACE-21:** Create has three pages. RACE-21's cell unticks a mod, takes both choices for players who differ, is refused in words with one mod ticked and one not, and in the strict game, goes on with none ticked, and takes pictures `r128-create-mods`, `r128-create-mods-mixed` and `r128-create-mods-refused`.
 - **RACE-1, RACE-6, RACE-15 and the other lanes on `stock-tree`** keep their steps: that profile has no gameplay mod but the harness's own MechJeb2, which keeps nobody out while the automation is armed. RACE-16 keeps its reason too, since Kerbin is looked at before the mods.
 - New harness steps: `raceSave op=single` takes the staged race out of the run save, `op=craft` copies the run save's craft into another save. `RaceSetup action=create` takes `mods=`.
 

@@ -2221,8 +2221,8 @@ Decided in it (the owner's rulings and the rest are in design 7.2 and plan R1-28
 - **A mod is its folder in `GameData`.** `RaceCore/RaceModCatalog.cs` lists the known ones; a folder in no list is judged
   by the configs it has loaded and the ones it patches.
 - **The choice is the old "Allow play without scoring"** in other words, so it covers the tech tree and the parts too.
-- **A creator with an unticked mod is refused** (`mods-mixed`) when mods are ticked and his tree or parts are not the
-  shipped table's, because Parsek cannot tell which mod changed them.
+- **A creator who ticks some of his gameplay mods has to tick or remove the rest** (`mods-mixed`), because what an unticked one
+  added would be in the game's table and nobody with exactly the ticked mods would score. He can leave all of them unticked.
 - **What Parsek cannot judge is held against nobody:** a mod that is only a dll and in no list is named as before.
 - **A few patches of parts are not a gameplay mod,** since players keep such files of their own. What one changes in a
   counted part is R1-20's to find.

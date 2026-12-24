@@ -22,6 +22,20 @@ namespace Parsek
                 : extra.Count > 0 ? RaceSetupReasons.With(RaceSetupReasons.ModsNotAllowed, RaceSetupText.Few(extra)) : null;
         }
 
+        /// <summary>
+        /// Null when a creator with the mods <paramref name="here"/> can make a game of the ones he ticked, else the reason.
+        /// The strict rule holds for him too. In a relaxed game he may tick none, which leaves the shipped table; a ticked mod
+        /// makes the table from his install, where what an unticked one added cannot be told apart, and then nobody
+        /// with exactly the ticked mods would score.
+        /// </summary>
+        internal static string CheckCreator(ICollection<RaceGameMod> ticked, ICollection<RaceInstalledMod> here, bool allowUnscoredPlay)
+        {
+            if (!allowUnscoredPlay)
+                return Check(ticked, here);
+            List<string> extra = Extra(ticked, here);
+            return ticked.Count == 0 || extra.Count == 0 ? null : RaceSetupReasons.With(RaceSetupReasons.ModsMixed, RaceSetupText.Few(extra));
+        }
+
         /// <summary>The names of the game's mods that are not here.</summary>
         internal static List<string> Missing(ICollection<RaceGameMod> ofGame, ICollection<RaceInstalledMod> here)
         {

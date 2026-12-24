@@ -335,14 +335,25 @@ namespace Parsek.InGameTests
             yield return Shot("r128-create-mods");
             if (mods.Count == 0)
                 yield break;
-            ticks[0].toggle.isOn = false;
+            string mixed = RaceSetupText.Reasons[RaceSetupReasons.ModsMixed];
+            if (mods.Count > 1)
+            {
+                ticks[0].toggle.isOn = false;
+                yield return Click("Next");
+                InGameAssert.AreEqual(RaceSetupPage.CreateMods, dialog.Page, "Next stays with one mod ticked and one not");
+                InGameAssert.IsTrue(Shows(mixed), "the mod to tick or remove is named");
+                CheckFits();
+                yield return Shot("r128-create-mods-mixed");
+            }
+            ticks.ForEach(t => t.toggle.isOn = false);
             yield return Click("Next");
             InGameAssert.AreEqual(RaceSetupPage.CreateRules, dialog.Page, "the creator may play without scoring too");
             yield return Click("Back");
             relaxed = Toggle(RaceSetupText.OthersUnscored);
             strict = Toggle(RaceSetupText.OthersRefused);
             ticks = Ticks().FindAll(t => t != relaxed && t != strict);
-            InGameAssert.IsFalse(ticks[0].toggle.isOn, "the tick is kept over Back");
+            InGameAssert.IsFalse(ticks.Any(t => t.toggle.isOn), "the ticks are kept over Back");
+            InGameAssert.IsFalse(Shows(mixed), "nothing is held against a game without mods");
             strict.toggle.isOn = true;
             yield return Frames(3);
             InGameAssert.IsFalse(relaxed.toggle.isOn, "one of the two rules");
@@ -351,7 +362,7 @@ namespace Parsek.InGameTests
             InGameAssert.IsTrue(Shows(RaceSetupText.Reasons[RaceSetupReasons.ModsNotAllowed]), "the mod to remove is named");
             CheckFits();
             yield return Shot("r128-create-mods-refused");
-            ticks[0].toggle.isOn = true;
+            ticks.ForEach(t => t.toggle.isOn = true);
             yield return Frames(3);
             InGameAssert.IsFalse(Shows(RaceSetupText.Reasons[RaceSetupReasons.ModsNotAllowed]), "the refusal goes with the tick");
             relaxed.toggle.isOn = true;

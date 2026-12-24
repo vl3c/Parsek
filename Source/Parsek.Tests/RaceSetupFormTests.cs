@@ -98,7 +98,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void EveryGameplayModIsTicked_AndAnUntickedOneHoldsThePageOfAStrictGame()
+        public void EveryGameplayModIsTicked_AndAnUntickedOneHoldsThePage()
         {
             RaceSetupForm form = Filled();
             Assert.Equal(new[] { "CommunityTechTree", "MechJeb2" }, form.Mods.Select(m => m.Folder));
@@ -108,8 +108,13 @@ namespace Parsek.Tests
             Assert.Equal("Community Tech Tree 3.4.4", form.ModLabel(form.Mods[0]));
             Assert.Equal("MechJeb 2 2.14.3.0 (1 part)", form.ModLabel(mech));
             form.SetMod(mech, false);
+            Assert.Equal("MechJeb 2 2.14.3.0 (1 part)\n(tick it, or remove it before you press Create)", form.ModLabel(mech));
+            Assert.Equal("Parsek cannot leave out what these unticked mods change: MechJeb 2. "
+                + "Tick them, or remove them from GameData and restart KSP.", form.ModsProblem());
+            form.SetMod(form.Mods[0], false);
             Assert.Equal("MechJeb 2 2.14.3.0 (1 part)\n(you do not score while you have it)", form.ModLabel(mech));
             Assert.Null(form.ModsProblem());
+            form.SetMod(form.Mods[0], true);
             form.AllowUnscoredPlay = false;
             Assert.Equal("MechJeb 2 2.14.3.0 (1 part)\n(remove it before you press Create)", form.ModLabel(mech));
             Assert.Equal("This KSP has gameplay mods that are not in this game: MechJeb 2. Remove them from GameData and restart KSP.",

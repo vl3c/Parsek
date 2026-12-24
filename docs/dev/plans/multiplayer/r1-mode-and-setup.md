@@ -2237,8 +2237,8 @@ removed" answered minutes before.
 - **Pages:** Create has three: the game (1/3), the mods (2/3), the rules (3/3). The mod page is a
   scrolling list of checkboxes with title, version and how many parts, one line that says who scores, one
   that says which mods are never listed, and the two choices for players who differ; a row that is
-  unticked says that the creator does not score while he has the mod, or, in a strict game, that he has to remove it
-  before Create works; and one line instead of the list when there is none. The Join page names the
+  unticked says that the creator does not score while he has the mod (no mod ticked), that he has to tick or remove it
+  (another one ticked), or, in a strict game, that he has to remove it before Create works; and one line instead of the list when there is none. The Join page names the
   game's mods and those whose version differs, and says first whether the player will score.
 - **Known limits:** ReStock moves nodes and modules of a few stock parts, so where a ticked mod patches
   one of those, a player with ReStock and one without have other values and one of them does not score
@@ -2257,8 +2257,12 @@ removed" answered minutes before.
     `RaceGameTableFile.MakeKnown` (the save's copy, else the shared folder's, and puts the copy back).
   - The check comes after Kerbin's, so a changed Kerbin keeps its own reason. A game that names no table is not
     compared, as before.
-  - A relaxed creator may have a gameplay mod he did not tick. When mods are ticked and his tree or counted parts are not
-    the shipped table's, nobody can tell which mod changed them, and Create refuses with `mods-mixed <names>`.
+  - A relaxed creator may leave all his gameplay mods unticked: the game has the shipped table. When he ticks some and
+    not all, Create refuses with `mods-mixed <names>`, whatever his tree looks like: a node, a planet or a value that an
+    unticked mod gave a ticked mod's part would be in the table, and the comparison with the shipped one does not show it.
+  - A strict game made before this change (`race-content-1`, `allowUnscoredPlay = False`) no longer loads while a gameplay
+    mod is installed, also one that changes neither the tree nor a counted part. Its save is not touched, and it
+    loads when the mod is out of GameData. Accepted: no release has multiplayer.
   - Patches of parts alone do not make an unknown folder a gameplay mod, because players keep small patches of
     their own; what one changes in a counted part is found by R1-20. A patch that copies or makes a part
     (`+PART`) does.

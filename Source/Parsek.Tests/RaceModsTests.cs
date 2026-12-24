@@ -458,32 +458,36 @@ namespace Parsek.Tests
         {
             RaceContentTables.ExtraForTesting = SyntheticRaceContent.Table(RaceContentTables.CurrentId);
             RaceCreatePlan plan;
-            foreach (string[] ticked in new[] { new string[0], new[] { "CommunityTechTree" } })
+            Assert.Null(TryPlan(out plan, Install(), true));
+            string asked = null, reason;
+            Assert.False(ParsekRaceSetup.Run(plan, new RaceSetupRunTests.FakeSave(), shared, out reason, Diff(plan, Install()), text =>
             {
-                Assert.Null(TryPlan(out plan, Install(), true, ticked));
-                string asked = null, reason;
-                Assert.False(ParsekRaceSetup.Run(plan, new RaceSetupRunTests.FakeSave(), shared, out reason, Diff(plan, Install()), text =>
-                {
-                    asked = text;
-                    return false;
-                }));
-                Assert.Equal("content-not-confirmed", reason);
-                Assert.Empty(shared.Writes);
-                Assert.Contains("You have gameplay mods that are not in this game: " + (ticked.Length == 0 ? "Community Tech Tree, " : "") + "MechJeb 2.", asked);
-                Assert.Contains("none of your flights score until", asked);
-            }
+                asked = text;
+                return false;
+            }));
+            Assert.Equal("content-not-confirmed", reason);
+            Assert.Empty(shared.Writes);
+            Assert.Contains("You have gameplay mods that are not in this game: Community Tech Tree, MechJeb 2.", asked);
+            Assert.Contains("none of your flights score until", asked);
         }
 
         /// <summary>
-        /// The table would hold what the unticked mod did, and nobody with exactly the ticked ones could score.
+        /// The table would hold what the unticked mod did, and nobody with exactly the ticked ones could score. A node it
+        /// only adds is no difference to the shipped table, and what it did to a ticked mod's part shows nowhere.
         /// </summary>
-        [Fact]
-        public void AnUntickedModBesideAChangedTree_CannotBeToldApart()
+        [Theory]
+        [InlineData("moved part")]
+        [InlineData("added node")]
+        [InlineData("nothing seen")]
+        public void AnUntickedModBesideATickedOne_CannotBeToldApart(string what)
         {
             RaceContentTables.ExtraForTesting = SyntheticRaceContent.Table(RaceContentTables.CurrentId);
             RaceInstall install = Install();
             RaceContentSeen seen = SyntheticRaceContent.Seen();
-            seen.Parts.Single(p => p.Name == "rtg").Node = "start";
+            if (what == "moved part")
+                seen.Parts.Single(p => p.Name == "rtg").Node = "start";
+            else if (what == "added node")
+                seen.Nodes.Add(new RaceTechNode { Id = "deep", Cost = "1000", Parents = new[] { "heavy" } });
             install.ReadContent = () => seen;
             RaceCreatePlan plan;
             string reason = TryPlan(out plan, install, true, "CommunityTechTree");

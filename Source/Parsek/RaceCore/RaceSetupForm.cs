@@ -87,18 +87,17 @@ namespace Parsek
         {
             return RaceModCheck.WithVersion(mod)
                 + (mod.Parts == 0 ? "" : mod.Parts == 1 ? " (1 part)" : " (" + RaceSetupText.Number(mod.Parts) + " parts)")
-                + (HasMod(mod) ? "" : AllowUnscoredPlay ? "\n(you do not score while you have it)" : "\n(remove it before you press Create)");
+                + (HasMod(mod) ? "" : !AllowUnscoredPlay ? "\n(remove it before you press Create)"
+                    : TickedMods().Count > 0 ? "\n(tick it, or remove it before you press Create)" : "\n(you do not score while you have it)");
         }
 
         /// <summary>
-        /// Null when Create can go on with these ticks, else what it would say: the creator is held to his own rule,
-        /// and where that lets others play without scoring he is asked at Create.
+        /// Null when Create can go on with these ticks, else what it would say. A creator who may play without scoring is
+        /// asked at Create.
         /// </summary>
         internal string ModsProblem()
         {
-            if (AllowUnscoredPlay)
-                return null;
-            string reason = RaceModCheck.Check(TickedMods().ConvertAll(m => (RaceGameMod)m), Mods);
+            string reason = RaceModCheck.CheckCreator(TickedMods().ConvertAll(m => (RaceGameMod)m), Mods, AllowUnscoredPlay);
             return reason == null ? null : RaceSetupText.ForReason(reason);
         }
 

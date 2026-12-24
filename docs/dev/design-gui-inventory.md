@@ -6,7 +6,8 @@ Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are r
 SURFACE CHANGE 2026-12-24, the gameplay mods of a multiplayer game (owner rulings 2026-12-24, multiplayer R1-28,
 todo MP-GAMEPLAY-MODS): the race setup dialog has one more page, `New Multiplayer Game (2/3)`, between the two of
 Create, which are `(1/3)` and `(3/3)` now: a scrolling list of checkboxes, one per gameplay mod (`<title> <version> (<n>
-parts)`), all ticked at first. `Next` over an unticked one stays and names the mods to remove. Without a gameplay mod one line stands
+parts)`), all ticked at first. `Next` stays and names the unticked ones when others
+are ticked, and in a game only for players with exactly these mods. Without a gameplay mod one line stands
 in the list's place. The second Join page names the game's mods and the ones that are here in another version, and the
 part sets' line on `(3/3)` says that the parts of the game's mods count too. Two refusals join the pages and the message of a
 refused load (3.14): mods that are missing, mods that are not in this game. No other window, dialog or message.
