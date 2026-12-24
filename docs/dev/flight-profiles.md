@@ -1561,7 +1561,8 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
 |---|---|---|---|---|---|---|---|
 | FFL-1-forged-synchronous-station-route | operator | pad-runway-pair +inj forged-ker... | seam | Kerbin | warp | - | LIVE-PROVEN 2026-12-24 |
-| FFL-10-opm-tal-kerbin-orbit | operator | gloops-airshow +inj forged-opm-... | seam | Kerbin | warp, time-jump | - | AUTHORED 2026-12-24, NEVER FLOWN |
+| FFL-13-kerbin-jool-burn-round-the-sun | operator | pad-runway-pair +inj forged-ker... | seam | Kerbin, Jool, Sun | warp, time-jump | - | AUTHORED 2026-12-24, NEVER FLOWN |
+| FFL-14-opm-tal-kerbin-orbit | operator | gloops-airshow +inj forged-opm-... | seam | Kerbin | warp, time-jump | - | AUTHORED 2026-12-24, NEVER FLOWN |
 | FFL-2-forged-low-mun-stations-route | operator | pad-runway-pair +inj forged-mun... | seam | Mun | reload, save, warp | - | AUTHORED 2026-12-24, NEVER FLOWN; turned... |
 | FFL-3-kerbin-duna-burn-round-the-sun | operator | pad-runway-pair +inj forged-ker... | seam | Kerbin, Duna, Sun | warp, time-jump | - | AUTHORED 2026-12-24, NEVER FLOWN. |
 | FFL-4-opm-polta-priax | operator | gloops-airshow +inj forged-opm-... | seam | - | warp, time-jump | OuterPlanetsReplay | AUTHORED 2026-12-24, NEVER FLOWN. Fly it... |
@@ -1569,7 +1570,6 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | FFL-6-opm-kerbin-tal-landing | operator | gloops-airshow +inj forged-opm-... | seam | Kerbin | warp, time-jump | - | AUTHORED 2026-12-24, NEVER FLOWN |
 | FFL-7-minmus-ground-duna-orbit | operator | pad-runway-pair +inj forged-min... | seam | Kerbin, Minmus, Duna | warp, time-jump | - | LIVE-PROVEN 2026-12-24 |
 | FFL-8-minmus-orbit-duna-landing | operator | pad-runway-pair +inj forged-min... | seam | Kerbin, Minmus, Duna | warp, time-jump | - | LIVE-PROVEN 2026-12-24 |
-| FFL-9-kerbin-jool-burn-round-the-sun | operator | pad-runway-pair +inj forged-ker... | seam | Kerbin, Jool, Sun | warp, time-jump | - | AUTHORED 2026-12-24, NEVER FLOWN |
 
 ### FGV (1)
 

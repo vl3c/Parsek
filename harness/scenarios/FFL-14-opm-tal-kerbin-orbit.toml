@@ -1,5 +1,5 @@
 schema = 1
-id = "FFL-10-opm-tal-kerbin-orbit"
+id = "FFL-14-opm-tal-kerbin-orbit"
 # =====================================================================================
 # OUTER PLANETS: A LOOPED FLIGHT FROM THE GROUND OF TAL, THE MOON OF URLUM'S MOON WAL, TO KERBIN (TODO
 # OPM-MOON-OF-A-MOON-NOT-TIMED).
@@ -42,7 +42,7 @@ id = "FFL-10-opm-tal-kerbin-orbit"
 tier = "operator"
 description = "NOT FLOWN YET. A made-up flight (preset forged-opm-tal-ground-kerbin-orbit) from the ground of Tal, a moon of a moon of the Outer Planets Mod, to an orbit of Kerbin, looped for three launches running: no step at the edge of Tal or at that of Kerbin, and today a step at those of Wal and Urlum (todo OPM-MOON-OF-A-MOON-NOT-TIMED)."
 instanceProfile = "modded-planets"
-tags = ["FFL-10", "forged-flight", "planet-pack", "outer-planets", "modded-planets", "player-loop", "loop-playback", "re-aim", "moon-launch", "moon-of-a-moon", "seam-census", "kerbin", "map-render", "pending-flight"]
+tags = ["FFL-14", "forged-flight", "planet-pack", "outer-planets", "modded-planets", "player-loop", "loop-playback", "re-aim", "moon-launch", "moon-of-a-moon", "seam-census", "kerbin", "map-render", "pending-flight"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/gloops-airshow"
