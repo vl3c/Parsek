@@ -196,11 +196,30 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void ApproachPass_Disqualifies()
+        public void ApproachPass_DisqualifiesOnlyWhenTheRecordingEndsFalling()
         {
+            // Approach only names a height over a body without air: a pass or an orbit that low is
+            // still an orbit, unless the recording comes down from there (todo
+            // ROUTE-LOW-STATION-READS-AS-GROUND).
             var rec = Ga2LikeRecording();
             rec.TrackSections.Add(Section(SegmentEnvironment.Approach, "Minmus", 277300, 277350));
-            Assert.False(BodiesOf(rec).IsOrbitOnly("Minmus"));
+            Assert.True(BodiesOf(rec).IsOrbitOnly("Minmus"));
+            foreach (TerminalState fell in new[]
+                { TerminalState.SubOrbital, TerminalState.Landed, TerminalState.Destroyed })
+            {
+                rec.TerminalStateValue = fell;
+                Assert.False(BodiesOf(rec).IsOrbitOnly("Minmus"));
+            }
+        }
+
+        [Fact]
+        public void ApproachPass_OfABodyAnotherRecordingLandsOn_StaysOnItsGround()
+        {
+            var pass = Ga2LikeRecording();
+            pass.TrackSections.Add(Section(SegmentEnvironment.Approach, "Minmus", 277300, 277350));
+            var lander = new Recording { RecordingId = "lander", TerminalStateValue = TerminalState.Landed };
+            lander.TrackSections.Add(Section(SegmentEnvironment.SurfaceStationary, "Minmus", 277400, 277500));
+            Assert.False(BodiesOf(pass, lander).IsOrbitOnly("Minmus"));
         }
 
         [Fact]

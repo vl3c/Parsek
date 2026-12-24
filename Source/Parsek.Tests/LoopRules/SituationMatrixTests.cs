@@ -68,7 +68,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.MoonToMoon, Loop, "minmus-mun-recorded").Gap(S7, EdgeJump(0.81)),
             Row(Situations.MoonToMoon, Loop, "laythe-tylo-recorded").Meets(),
             Row(Situations.MoonToMoon, Loop, "tylo-bop-recorded").Gap(S7, EdgeJump(0.928)),
-            Row(Situations.MoonToMoon, Loop, "vall-tylo-recorded").Gap(S7, EdgeJump(0.023)),
+            Row(Situations.MoonToMoon, Loop, "vall-tylo-recorded").Meets(),
             Row(Situations.MoonToMoon, Loop, "vall-transfer-recorded").Meets(),
             Row(Situations.PlanetToPlanet, Loop, "duna-direct-recorded").Meets(),
             Row(Situations.PlanetToPlanet, Loop, "dres-orbit-recorded").Meets(),

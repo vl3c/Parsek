@@ -15,7 +15,8 @@ namespace Parsek
         /// shortest run of the ship's consecutive rows the classifier supports; one row alone is what
         /// <see cref="ApplyReaim"/> has asked already. The row that holds the leg round the common ancestor is the
         /// transfer member; the ones before it turn with its launch as any row before a transfer does. False, with
-        /// nothing changed, when no run is supported or that leg is itself in more than one row. Pure.
+        /// nothing changed, when no run is supported, the leg goes round a planet, or it is itself in more than one
+        /// row. Pure.
         /// </summary>
         internal static bool TryReadCutTransfer(
             IReadOnlyList<Recording> committed, IReadOnlyList<int> memberIndices, IBodyInfo bodyInfo, bool keepFirstLeg,
@@ -36,7 +37,8 @@ namespace Parsek
                             joined.AddRange(committed[row].OrbitSegments);
                         joined.Sort((a, b) => a.startUT.CompareTo(b.startUT));
                         ReaimMissionPlan read = ReaimClassifier.Classify(joined, bodyInfo, keepFirstLeg);
-                        if (!read.Supported)
+                        // Between two moons the periods time the flight as recorded, and better.
+                        if (!read.Supported || !OrbitArrivalTurn.IsSystemRoot(read.CommonAncestor, bodyInfo.ReferenceBodyName))
                             continue;
                         List<int> carriers = rows.FindAll(row => ReaimSegmentAssembler.HasHeliocentricLegInWindow(
                             committed[row].OrbitSegments, read.CommonAncestor, read.RecordedDepartureUT, read.RecordedArrivalUT));

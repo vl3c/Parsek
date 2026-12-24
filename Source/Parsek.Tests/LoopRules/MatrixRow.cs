@@ -194,14 +194,11 @@ namespace Parsek.Tests.LoopRules
         // moon-orbit-not-round. Both fly as recorded.
         internal const string MinmusGround = "LOOP-FROM-A-MOON-NOT-TIMED";
         internal const string IkeOval = "LOOP-FROM-A-MOON-NOT-TIMED";
-        // MissionPeriodicity.ExtractConstraints takes a stay with the label Approach for one on the ground and adds the turn of
-        // the body; StationLadder wants the destination station alone ("no station ladder: constraints=2").
-        internal const string LowStation = "ROUTE-LOW-STATION-READS-AS-GROUND";
         // An orbit round the Sun 30 million km out, on the way to Jool, Sarnus or Urlum: the split rules cut the flight at its
-        // burns, and ReaimClassifier wants a transfer in one row. At 17 and 20 million km, to Duna and Dres, it stays one row.
+        // burns, and the leg round the Sun is then in more than one row. At 17 and 20 million km, to Duna and Dres, it stays one row.
         internal const string SplitAtSunBurn = "LOOP-CUT-TRANSFER-NEVER-AIMED";
-        // The recorder keeps the label Approach for the whole coast to the edge of an airless planet's space, so the row is cut
-        // there, and ReaimClassifier wants a transfer in one row.
-        internal const string SplitAtEdge = "LOOP-CUT-TRANSFER-NEVER-AIMED";
+        // The launch moves by whole days of the pad's planet, and Moho's day is 14 Kerbin days: the start is up to half a day
+        // from the best one, and the departure is not turned either (launch-day).
+        internal const string SlowPlanet = "LOOP-LAUNCH-FROM-A-SLOW-PLANET";
     }
 }

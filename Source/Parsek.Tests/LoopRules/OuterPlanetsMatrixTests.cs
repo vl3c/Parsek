@@ -21,13 +21,10 @@ namespace Parsek.Tests.LoopRules
         private const string FromMoonOfMoon = "OPM-MOON-OF-A-MOON-NOT-TIMED";
         // The arrival hold waits until Wal is in place ("config-hold engage dest=Urlum participants=Wal"), and nothing until Tal is.
         private const string ToMoonOfMoon = "OPM-MOON-OF-A-MOON-NOT-TIMED";
-        // Slate's approach height is 81 km. The same flight into an orbit at 100 km does not jump: there the burn has no place.
-        private const string LowBurn = "REAIM-LOW-BURN-DRAWN-OVER-THE-GROUND";
-        // The ladder takes a launch that meets the station within a tolerance (rung 2, 42 s early of 67 allowed), and the ship is
-        // gone when the station gets there. A stock station pair can do the same; its first five launches do not.
-        private const string EndsBeforeItsDock = "ROUTE-ENDS-BEFORE-ITS-DOCK";
         // MoonLaunchTiming refuses it as it refuses Ike: moon-orbit-not-round.
         private const string TektoOval = "LOOP-FROM-A-MOON-NOT-TIMED";
+        // From the fourth launch on Plock is too far out for the flown time ("degenerate transfer conic").
+        private const string OvalPlanet = "LOOP-FROM-AN-OVAL-PLANET-TIME-DOES-NOT-FIT";
 
         private static MatrixRow Row(string situation, string mode, string name) => new MatrixRow
         {
@@ -40,12 +37,12 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.GroundToOrbit, Route, "tal-ground-orbit").Refused("MissingRouteProof"),
             Row(Situations.GroundToOrbit, Loop, "hale-ground-orbit").Meets(),
             Row(Situations.GroundToOrbit, Route, "hale-ground-orbit").Refused("MissingRouteProof"),
-            Row(Situations.GroundToStation, Loop, "slate-ground-station").Gap(S2, Dock(32500), Jump(32500)),
+            Row(Situations.GroundToStation, Loop, "slate-ground-station").Gap(S2, Jump(32500)),
             Row(Situations.GroundToStation, Route, "slate-ground-station").Refused("UndockedStartOrigin"),
             Row(Situations.GroundToStation, Loop, "tekto-ground-station-tilted").Gap(GoneAtDock, Parts(660), Seen(10)),
             Row(Situations.GroundToStation, Route, "tekto-ground-station-tilted").Refused("UndockedStartOrigin"),
             Row(Situations.StationToStation, Loop, "tekto-two-stations").Gap(S2, Dock(1.36e6), Jump(1.36e6)),
-            Row(Situations.StationToStation, Route, "tekto-two-stations").Gap(EndsBeforeItsDock, Dock(1100), Parts(42)),
+            Row(Situations.StationToStation, Route, "tekto-two-stations").Meets(),
             Row(Situations.StationToStation, Loop, "tal-two-stations").Gap(S2, Dock(1.34e5), Jump(1.34e5)),
             Row(Situations.StationToStation, Route, "tal-two-stations").Meets(),
             Row(Situations.NextStation, Loop, "thatmo-three-stations").Gap(S2, Dock(1.34e6), Jump(1.27e6)),
@@ -61,7 +58,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.MoonToMoon, Loop, "hale-ovok-eeloo").Gap(S7, EdgeJump(506), Jump(96300)),
             Row(Situations.MoonToMoon, Route, "hale-ovok-eeloo").Refused("MissingRouteProof"),
             Row(Situations.MoonToMoon, Loop, "slate-station-tekto-station").Gap(S7, Dock(7.84e5), EdgeJump(19.5), Jump(1.23e6)),
-            Row(Situations.MoonToMoon, Route, "slate-station-tekto-station").Gap(S7, Dock(107), EdgeJump(6.62), Rare(83.2), Parts(30.4), Jump(1.01e6)),
+            Row(Situations.MoonToMoon, Route, "slate-station-tekto-station").Gap(S7, EdgeJump(0.949), Jump(1.24e6)),
             Row(Situations.MoonToMoon, Loop, "eeloo-ground-slate-landing").Gap(S7, EdgeJump(0.0189), Jump(2510)),
             Row(Situations.MoonToMoon, Route, "eeloo-ground-slate-landing").Refused("MissingRouteProof"),
             Row(Situations.MoonToMoon, Loop, "polta-priax").Meets(),
@@ -70,6 +67,8 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.MoonToMoon, Route, "tal-ground-polta-landing").Refused("MissingRouteProof"),
             Row(Situations.PlanetToPlanet, Loop, "kerbin-sarnus-orbit").Meets(),
             Row(Situations.PlanetToPlanet, Route, "kerbin-sarnus-orbit").Refused("MissingRouteProof"),
+            Row(Situations.PlanetToPlanet, Loop, "plock-ground-kerbin-orbit").Gap(OvalPlanet, EdgeJump(1750), EdgeWait(1.01e5)).Gap(ArrivalTurn, Seen(5)).Gap(S7, Rare(24.1)),
+            Row(Situations.PlanetToPlanet, Route, "plock-ground-kerbin-orbit").Refused("MissingRouteProof"),
             Row(Situations.PlanetToPlanet, Loop, "kerbin-plock-landing").Gap(S7, Rare(67.3)),
             Row(Situations.PlanetToPlanet, Route, "kerbin-plock-landing").Refused("MissingRouteProof"),
             Row(Situations.PlanetToPlanet, Loop, "kerbin-plock-direct-landing").Gap(S7, Rare(66.3)),
@@ -105,12 +104,12 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.BurnRoundTheSun, Route, "kerbin-sarnus-burn-round-the-sun").Refused("MissingRouteProof"),
             Row(Situations.FitsNoRule, Loop, "kerbin-past-jool-sarnus").Gap(S6, EdgeJump(323), Jump(1.36e6)),
             Row(Situations.FitsNoRule, Route, "kerbin-past-jool-sarnus").Refused("MissingRouteProof"),
-            Row(Situations.FitsNoRule, Loop, "kerbin-past-tekto-slate").Gap(S6, EdgeJump(22.5)).Gap(ArrivalTurn, Seen(5)).Gap(LowBurn, Jump(1.23e6)),
+            Row(Situations.FitsNoRule, Loop, "kerbin-past-tekto-slate").Gap(S6, EdgeJump(22.5)).Gap(ArrivalTurn, Seen(5)),
             Row(Situations.FitsNoRule, Route, "kerbin-past-tekto-slate").Refused("MissingRouteProof"),
             Row(Situations.FitsNoRule, Loop, "kerbin-sarnus-moon-and-back").Gap(S6, EdgeJump(323), Jump(8.82e5)).Gap(ArrivalTurn, Seen(5)).Gap(S5Waits, EdgeWait(1.87e5)),
             Row(Situations.FitsNoRule, Route, "kerbin-sarnus-moon-and-back").Refused("MissingRouteProof"),
             Row(Situations.LongWait, Loop, "slate-station-long-stay").Gap(S2, Dock(2.17e6), Jump(2.26e6)).Gap(S5Stay, Wait(2.16e5)),
-            Row(Situations.LongWait, Route, "slate-station-long-stay").Gap(LowStation, Dock(2.28e6), Jump(1.24e6)).Gap(S5Stay, Wait(2.16e5)),
+            Row(Situations.LongWait, Route, "slate-station-long-stay").Gap(S5Stay, Wait(6250)),
             Row(Situations.PlanetToTiltedMoon, Loop, "wal-tal-orbit").Meets(),
             Row(Situations.PlanetToTiltedMoon, Route, "wal-tal-orbit").Refused("MissingRouteProof"),
             Row(Situations.PlanetToTiltedMoon, Loop, "wal-station-tal-station").Gap(S5Moon, Dock(81700), Jump(8.98e5)),
