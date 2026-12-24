@@ -9163,6 +9163,71 @@ namespace Parsek.Tests
                 });
         }
 
+        // ----- resumed-spawn-dock (CI-14) and hold-copy-refly (CI-15): DriftDockPresets -----
+
+        /// <summary>
+        /// Injects the <c>resumed-spawn-dock</c> preset behind <c>CI-14</c>
+        /// (<see cref="DriftDockPresets.PopulateResumedSpawnDock"/>), then turns the save's CommNet
+        /// on. Authored on dkn-drift-dock-lko's ships, so any other clock is refused.
+        /// </summary>
+        [Trait("Category", "Manual")]
+        [InjectTargetFact("resumed-spawn-dock-fixture")]
+        public void InjectResumedSpawnDock()
+        {
+            InjectSingleSubjectPreset("resumed-spawn-dock-fixture",
+                (writer, baseUT) =>
+                {
+                    AssertDriftDockHost(baseUT);
+                    DriftDockPresets.PopulateResumedSpawnDock(writer);
+                },
+                content =>
+                {
+                    Assert.Contains("vesselName = " + DriftDockPresets.TugName, content);
+                    Assert.Contains("to = " + DriftDockPresets.OriginalLaunchGuid, content);
+                    Assert.Contains("pid = " + DriftDockPresets.TugGuid, content);
+                });
+
+            string saveDir = Path.Combine(ResolveKspRoot(), "saves",
+                System.Environment.GetEnvironmentVariable("PARSEK_INJECT_SAVE_NAME") ?? "resumed-spawn-dock-fixture");
+            string targetSave = System.Environment.GetEnvironmentVariable("PARSEK_INJECT_TARGET_SAVE") ?? "1.sfs";
+            foreach (string file in new[] { "persistent.sfs", targetSave }.Distinct())
+            {
+                string savePath = Path.Combine(saveDir, file);
+                if (File.Exists(savePath))
+                    File.WriteAllText(savePath, DriftDockPresets.EnableCommNet(File.ReadAllText(savePath)));
+            }
+        }
+
+        /// <summary>
+        /// Injects the <c>hold-copy-refly</c> preset behind <c>CI-15</c>
+        /// (<see cref="DriftDockPresets.PopulateHoldCopyReFly"/>): the split tree and its rewind
+        /// point, whose quicksave must hold the host's own tug.
+        /// </summary>
+        [Trait("Category", "Manual")]
+        [InjectTargetFact("hold-copy-refly-fixture")]
+        public void InjectHoldCopyReFly()
+        {
+            InjectSingleSubjectPreset("hold-copy-refly-fixture",
+                (writer, baseUT) =>
+                {
+                    AssertDriftDockHost(baseUT);
+                    DriftDockPresets.PopulateHoldCopyReFly(writer);
+                },
+                content => Assert.Contains("rewindPointId = " + DriftDockPresets.RewindPointId, content));
+
+            string rpSidecar = Path.Combine(ResolveKspRoot(), "saves",
+                System.Environment.GetEnvironmentVariable("PARSEK_INJECT_SAVE_NAME") ?? "hold-copy-refly-fixture",
+                "Parsek", "RewindPoints", DriftDockPresets.RewindPointId + ".sfs");
+            Assert.True(File.Exists(rpSidecar), "rewind point quicksave missing: " + rpSidecar);
+            Assert.Contains(DriftDockPresets.TugGuid, File.ReadAllText(rpSidecar));
+        }
+
+        private static void AssertDriftDockHost(double baseUT) =>
+            Assert.True(Math.Abs(baseUT - DriftDockPresets.HostSaveUT) < 1e-3,
+                "this preset is authored on dkn-drift-dock-lko (UT="
+                + DriftDockPresets.HostSaveUT.ToString("R", CultureInfo.InvariantCulture)
+                + "); the target save reads UT=" + baseUT.ToString("R", CultureInfo.InvariantCulture));
+
         // ----- future-recording-map: one recording that starts well after the save's clock -----
         //
         // The subject of FRM-1-future-recording-draws-nothing-early (todo

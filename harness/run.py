@@ -225,6 +225,10 @@ RP_SIDECAR_BY_PRESET = {
     "spawn-missing-part": None,
     # TSS-4's lander on Mun ground below zero altitude: one committed tree, no RP.
     "spawn-below-zero": None,
+    # CI-14's resumed tug and its launch-id link row: one committed tree, no RP.
+    "resumed-spawn-dock": None,
+    # CI-15's split flight under rp_hcr_root, whose quicksave re-admits the host's own ships.
+    "hold-copy-refly": "rp_hcr_root",
     # FRM-1's one recording that starts after the save's clock: one committed tree, no RP.
     "future-recording-map": None,
     # FRM-2's ghost that leaves its parking orbit: one committed tree, no RP.

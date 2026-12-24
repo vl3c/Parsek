@@ -598,6 +598,28 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # InjectSpawnBelowZero`. No RP.
                                         # Consumer: TSS-4-lander-below-zero-altitude-ground.
                                         "spawn-below-zero",
+                                        # resumed-spawn-dock: ONE committed
+                                        # single-recording tree of the host's own
+                                        # DKN Tug (dkn-drift-dock-lko) from 10.8
+                                        # to 0.3 s before the save's clock, whose
+                                        # launch guid differs from the live tug's,
+                                        # the VESSEL_NAMES Resume link row that
+                                        # joins them, and CommNet turned on.
+                                        # `--filter InjectResumedSpawnDock`; the
+                                        # injector refuses a target save at
+                                        # another UT. No RP. Consumer:
+                                        # CI-14-resumed-spawn-docked-rewind.
+                                        "resumed-spawn-dock",
+                                        # hold-copy-refly: a crewless two-slot
+                                        # rewindable tree (slot 1 the open
+                                        # Unfinished Flight) under `rp_hcr_root`,
+                                        # split 25 s before the clock of
+                                        # dkn-drift-dock-lko; the RP quicksave
+                                        # re-admits that host's three ships
+                                        # verbatim. `--filter
+                                        # InjectHoldCopyReFly`. Consumer:
+                                        # CI-15-refly-hold-from-own-world.
+                                        "hold-copy-refly",
                                         # future-recording-map: ONE committed,
                                         # NON-looped single-recording tree
                                         # opening 600 s after the save's
