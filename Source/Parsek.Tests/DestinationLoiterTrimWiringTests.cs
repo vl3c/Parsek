@@ -35,8 +35,9 @@ namespace Parsek.Tests
             // the cuts unchanged (LoneMoonArrivalHoldTests.Builder_* pin the cut identity).
             Assert.Contains("launch.ArrivalHold = ComputeArrivalHoldKeepingMoonLoiterWhole(", src);
             Assert.Contains("return ArrivalHoldPlanner.ComputeArrivalHold(", src);
-            // And the full keepRevs=1 cut set is still computed as the fallback loiterCuts.
-            Assert.Contains("ReaimLoiterCompressor.ComputeCuts(transferSegments", src);
+            // And the full keepRevs=1 cut set, of the laps every ship of the mission lets change, is still
+            // computed as the fallback loiterCuts.
+            Assert.Contains("WithTheStaysOwn(KeepOneLapEach(freeLaps), plan.KeptLeg)", src);
         }
     }
 }

@@ -541,7 +541,7 @@ degrees per window (1.1 years); it is within 15 degrees every 13 years on averag
 
 | | As flown (loops) | Ideal (routes) |
 |---|---|---|
-| **Today** | Round one planet, laps are cut only to meet a station or a moon. Between planets, a parking orbit is already cut to one lap, or up to about 10 before a landing. A wait round the Sun before a big burn is cut by its whole turns, so only the last part of a turn is flown (built 2026-12-24); where the path from that burn is not aimed (a trip to a station, a start on a moon, a burn in the last fifth of the trip) it is flown whole. A trip of more than a turn with no burn on the way loses its whole turns too, and the last part of a turn is aimed (built 2026-12-24). A stop on the ground is cut to 10 seconds, once however often the ship docked there, when everything before it or everything after it stays on the ground too; with a flight on both sides it is played as recorded, and so is every stop of a flight between planets. | A stop on the ground is cut as for loops. A stop in orbit may keep up to one lap. Between planets, a parking orbit is cut as for loops. |
+| **Today** | Round one planet, laps are cut only to meet a station or a moon. Between planets, a parking orbit is already cut to one lap, or up to about 10 before a landing. No lap is left out or added while a lander of the mission is down, or on its way, and meets its ship again. A wait round the Sun before a big burn is cut by its whole turns, so only the last part of a turn is flown (built 2026-12-24); where the path from that burn is not aimed (a trip to a station, a start on a moon, a burn in the last fifth of the trip) it is flown whole. A trip of more than a turn with no burn on the way loses its whole turns too, and the last part of a turn is aimed (built 2026-12-24). A stop on the ground is cut to 10 seconds, once however often the ship docked there, when everything before it or everything after it stays on the ground too; with a flight on both sides it is played as recorded, and so is every stop of a flight between planets. | A stop on the ground is cut as for loops. A stop in orbit may keep up to one lap. Between planets, a parking orbit is cut as for loops. |
 | **Decided** | A parking orbit or a wait docked in orbit: about one lap. Drifting round the Sun: only the last part of a turn. Landed and idle: about 10 seconds, once per stop, also when the ship docked there several times (12-19 17:20). More stays only where a landing, a dock or a launch window needs it (12-23 19:16). Built in part, see Today. | Stops are cut to 10 seconds (12-23 16:28), once per stop, not per dock (12-19 17:20). Other waits: same as loops (12-23 21:04). |
 
 ## 16. `planet-to-tilted-moon`: to or from a moon on a tilted orbit (Minmus 6 degrees, Pol 4, Gilly 12, Bop 15)
@@ -613,13 +613,14 @@ These have no line of their own, and follow from the rules above (not rulings):
 - A dock or a far moon that a direct path cannot be aimed at: the next window where it can be.
 
 **Four cases that had no rule.** Decided, 12-23 21:33 "sounds good" and 21:49 "35-38 look good", after he had seen them as
-examples 35 to 38 on the page (from PR 3594 on). For loops and routes alike. Not built.
+examples 35 to 38 on the page (from PR 3594 on). For loops and routes alike. Not built where not said.
 
 1. From a moon of one planet to a moon of another (Mun to Ike, example 35): sections 10 and 11 together. The ship leaves when
    the first moon is back in place, on a path aimed so that the second one is in place on arrival.
 2. A station or ship in an orbit round the Sun (example 36): it is timed like a planet, with a new path for every window.
 3. Two ships of the same mission that part and meet again, such as a lander and its mother ship (example 37): they stay
-   together as recorded, and laps are added or trimmed for both at once.
+   together as recorded, and laps are added or trimmed for both at once. Built 2026-12-24: laps change only where the other
+   ship is not there, stands on the ground for good or goes round an orbit of its own that is back in place after them.
 4. A slingshot past a moon (Tylo on arrival at Jool, example 38): like a slingshot past a planet, so the moon has to be in
    place too. The page draws the bend at the moon in a simple form.
 

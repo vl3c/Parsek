@@ -2,7 +2,7 @@ schema = 1
 id = "LP-15-slow-duna-trip-three-launches"
 # =====================================================================================
 # A LOOPED SLOW TRIP TO DUNA, 1.6 TURNS ROUND THE SUN, LEAVES THE WHOLE TURN OUT AND MEETS DUNA ON THREE
-# LAUNCHES RUNNING. AUTHORED 2026-12-24, NEVER FLOWN.
+# LAUNCHES RUNNING. LIVE-PROVEN 2026-12-24 (2026-12-24_1456).
 #
 # RULES (docs/dev/route-and-loop-rules.md section 15, a long wait): "Drifting round the Sun: only the last part of a
 # turn". The ship leaves an orbit round Kerbin, passes the place it left from once more and only then goes on to
@@ -38,7 +38,7 @@ id = "LP-15-slow-duna-trip-three-launches"
 tier = "operator"
 description = "Loops the recorded slow trip to Duna (duna-slow-trip-recorded, 1.6 turns round the Sun with no burn on the way) for three launches running and stops on both sides of the edge of Kerbin and of Duna: no step at either. The whole turn is left out on each launch, and on the first one the lane stops over the instant where it is: nothing moves."
 instanceProfile = "stock-minimal"
-tags = ["LP-15", "player-loop", "loop-playback", "re-aim", "slow-transfer", "seam-census", "orbit-start", "kerbin", "duna", "map-render", "pending-flight"]
+tags = ["LP-15", "player-loop", "loop-playback", "re-aim", "slow-transfer", "seam-census", "orbit-start", "kerbin", "duna", "map-render", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/duna-slow-trip-recorded"

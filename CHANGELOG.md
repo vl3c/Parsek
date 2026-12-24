@@ -10,6 +10,8 @@ Not released yet.
 
 ### Ghosts
 
+- **The Trajectories mod is off in a Watch and in a Mission Rewatch,** its button and keys too,
+  and comes back afterwards as you had it. (TRAJECTORIES-OFF-IN-WATCH)
 - **With HullcamVDS Continued, V also steps through the cameras on the ship you watch,** in a
   Watch and in a Mission Rewatch. (HULLCAM-CAMERAS-IN-WATCH)
 - **A looped or route ship that flies more or fewer laps than recorded now lands on its place,**
@@ -32,6 +34,8 @@ Not released yet.
   way in is turned to its landing place, with a bend or a jump far out. (REAIM-LANDING-ARRIVAL-TURN)
 - **Looped landings on Duna, Eve and other planets no longer wait far out,** also with a lander or
   probe along: the ship arrives when its landing place has come round. (REAIM-LANDING-ARRIVES-LATER)
+- **A looped lander no longer skips its landing while its mother ship waits in orbit,** and docks
+  with it again on every launch. (LOOP-CUTS-A-LANDING-BESIDE-ITS-MOTHER-SHIP)
 - **Loops and routes to moons of other planets arrive when the moon is in place,** not far out from
   the planet. Landings on Gilly and a few other launches still wait. (REAIM-LANDING-ARRIVAL-TURN)
 - **The few looped flights that still jump there now wait beside their planet** and jump once, when

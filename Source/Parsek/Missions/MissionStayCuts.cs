@@ -189,7 +189,7 @@ namespace Parsek
         }
 
         // The pieces of one vessel's line that the optimizer cut apart share a key.
-        private static string KeyOf(Recording rec)
+        internal static string KeyOf(Recording rec)
             => string.IsNullOrEmpty(rec.ChainId)
                 ? rec.RecordingId
                 : rec.ChainId + "/" + rec.ChainBranch.ToString(CultureInfo.InvariantCulture);
