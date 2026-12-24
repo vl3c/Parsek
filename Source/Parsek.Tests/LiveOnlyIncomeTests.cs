@@ -476,7 +476,7 @@ namespace Parsek.Tests
             Assert.True(plainDrop > plainNote && plainDrop < rewindHandler,
                 "the plain rewind no longer drops later live-only income before HandleRewindOnLoad");
 
-            int noteLoad = scenario.IndexOf("refinedLoadKind, loadedWorldUT, CaptureSequence.CurrentHighWater());",
+            int noteLoad = scenario.IndexOf("refinedLoadKind, loadedWorldUT, CaptureSequence.CurrentHighWater()",
                 StringComparison.Ordinal);
             int drop = scenario.IndexOf("LiveOnlyIncome.DropAfterTimeTravelLoad(refinedLoadKind, loadedWorldUT, ",
                 StringComparison.Ordinal);
