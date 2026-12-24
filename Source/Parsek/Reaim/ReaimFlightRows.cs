@@ -37,21 +37,30 @@ namespace Parsek.Reaim
                 });
         }
 
-        internal bool Holds(string recordingId) => rows.Exists(r => string.Equals(r.Id, recordingId, StringComparison.Ordinal));
+        internal bool Holds(string recordingId) => IndexOf(recordingId) >= 0;
+
+        // Asked for every member of a unit on every frame, so nothing is allocated here.
+        private int IndexOf(string recordingId)
+        {
+            for (int i = 0; i < rows.Count; i++)
+                if (string.Equals(rows[i].Id, recordingId, StringComparison.Ordinal))
+                    return i;
+            return -1;
+        }
 
         /// <summary>What a window of <paramref name="memberId"/> is built from: the whole flight for a row of it,
-        /// <paramref name="own"/> for every other member and plan. Pure.</summary>
+        /// <paramref name="own"/> for every other member, and with no shared flight. Pure.</summary>
         internal static IReadOnlyList<OrbitSegment> BuiltFrom(
-            in ReaimMissionPlan plan, string memberId, IReadOnlyList<OrbitSegment> own)
-            => plan.FlightRows != null && plan.FlightRows.Holds(memberId) ? plan.FlightRows.Segments : own;
+            ReaimFlightRows flight, string memberId, IReadOnlyList<OrbitSegment> own)
+            => flight != null && flight.Holds(memberId) ? flight.Segments : own;
 
         /// <summary>The part of a window's <paramref name="built"/> orbits that <paramref name="memberId"/> draws; the
         /// list itself for a member that is no row of a shared flight. Pure.</summary>
-        internal static List<OrbitSegment> PartOf(in ReaimMissionPlan plan, string memberId, List<OrbitSegment> built)
+        internal static List<OrbitSegment> PartOf(ReaimFlightRows flight, string memberId, List<OrbitSegment> built)
         {
-            if (built == null || plan.FlightRows == null || !plan.FlightRows.Holds(memberId))
+            if (built == null || flight == null || !flight.Holds(memberId))
                 return built;
-            Row row = plan.FlightRows.rows.Find(r => string.Equals(r.Id, memberId, StringComparison.Ordinal));
+            Row row = flight.rows[flight.IndexOf(memberId)];
             var part = new List<OrbitSegment>();
             foreach (OrbitSegment s in built)
             {

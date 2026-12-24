@@ -1,5 +1,5 @@
 schema = 1
-id = "FFL-7-kerbin-jool-burn-round-the-sun"
+id = "FFL-9-kerbin-jool-burn-round-the-sun"
 # =====================================================================================
 # A LOOPED TRIP TO JOOL WITH A STOP IN AN ORBIT ROUND THE SUN: BOTH EDGES ON THREE LAUNCHES RUNNING.
 # AUTHORED 2026-12-24, NOT FLOWN YET.
@@ -47,7 +47,7 @@ id = "FFL-7-kerbin-jool-burn-round-the-sun"
 tier = "operator"
 description = "NOT FLOWN YET. A made-up flight (preset forged-kerbin-jool-burn-round-the-sun) from the pad to Jool with a stop in an orbit round the Sun, five recordings, looped for three launches running: no step at the edge of Kerbin or at that of Jool, and no jump of the icon where one recording hands the ship to the next. Its 1.46 turns round the Sun are flown out today and trimmed after planner step 5.4."
 instanceProfile = "stock-minimal"
-tags = ["FFL-7", "forged-flight", "player-loop", "loop-playback", "re-aim", "sun-burn", "cut-transfer", "seam-census", "kerbin", "jool", "map-render", "pending-flight"]
+tags = ["FFL-9", "forged-flight", "player-loop", "loop-playback", "re-aim", "sun-burn", "cut-transfer", "seam-census", "kerbin", "jool", "map-render", "pending-flight"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/pad-runway-pair"

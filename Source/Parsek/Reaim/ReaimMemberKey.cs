@@ -44,7 +44,7 @@ namespace Parsek.Reaim
             ReaimMissionPlan plan,
             ReaimWindowPlanner.ReaimWindowSchedule schedule)
         {
-            memberSegments = ReaimFlightRows.BuiltFrom(plan, memberId, memberSegments);
+            memberSegments = ReaimFlightRows.BuiltFrom(plan.FlightRows, memberId, memberSegments);
             if (!IsEligible(memberId, memberSegments, plan, schedule))
                 return new ReaimMemberKey(memberId, false, 0UL);
             return new ReaimMemberKey(

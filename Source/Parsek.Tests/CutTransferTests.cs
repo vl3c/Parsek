@@ -123,12 +123,12 @@ namespace Parsek.Tests
             {
                 Seg("Kerbin", 150, 200), Seg("Sun", 200, 220), Seg("Sun", 220, 290), Seg("Sun", 290, 320), Seg("Duna", 320, 370),
             };
-            List<OrbitSegment> Part(string id) => ReaimFlightRows.PartOf(plan, id, window);
+            List<OrbitSegment> Part(string id) => ReaimFlightRows.PartOf(plan.FlightRows, id, window);
             Assert.Equal(new[] { (150.0, 200.0), (200.0, 220.0) }, Part("way-out").ConvertAll(s => (s.startUT, s.endUT)));
             Assert.Equal(new[] { (220.0, 280.0) }, Part("stay").ConvertAll(s => (s.startUT, s.endUT)));
             Assert.Equal(new[] { (280.0, 290.0), (290.0, 320.0), (320.0, 370.0) }, Part("arrival").ConvertAll(s => (s.startUT, s.endUT)));
             Assert.Same(window, Part("climb"));
-            Assert.Null(ReaimFlightRows.PartOf(plan, "stay", null));
+            Assert.Null(ReaimFlightRows.PartOf(plan.FlightRows, "stay", null));
         }
 
         // catches: another cut of the same flight that reads the first one's cached window.
