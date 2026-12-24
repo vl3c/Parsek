@@ -106,10 +106,13 @@ namespace Parsek
                 return null;
             }
 
-            return BuildForDock(
+            LoopStationApproachPlan plan = BuildForDock(
                 dock, candidate.StationPid,
                 !string.IsNullOrEmpty(candidate.StationGuid) ? candidate.StationGuid : dock.StationGuid,
                 stationLock.LeadSeconds, tree, memberWindows, committed, out reason);
+            if (plan != null)
+                plan.AsRecorded = stationLock.AsRecorded;
+            return plan;
         }
 
         /// <summary>
@@ -149,6 +152,7 @@ namespace Parsek
                 return null;
             }
             plan.IsLaterDock = true;
+            plan.AsRecorded = reading.AsRecorded;
             return plan;
         }
 
@@ -162,7 +166,7 @@ namespace Parsek
         internal static LoopStationApproachPlan TryBuildStart(
             MissionTrip trip, RecordingTree tree,
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows,
-            IReadOnlyList<Recording> committed, out string reason)
+            IReadOnlyList<Recording> committed, bool asRecorded, out string reason)
         {
             reason = "no tree or no start station";
             StationLockFocus start = trip?.StartFocus ?? StationLockFocus.None;
@@ -194,6 +198,7 @@ namespace Parsek
                 };
             }
             plan.IsStartDock = true;
+            plan.AsRecorded = asRecorded;
             return plan;
         }
 

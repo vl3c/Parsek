@@ -264,6 +264,23 @@ namespace Parsek
                 (Launches as SteppedLaunches)?.Bind(this);
             }
 
+            private LoopUnit(in LoopUnit from, LoopStationApproachPlan stationApproach, uint[] stationsAsRecorded)
+            {
+                this = from;
+                StationApproach = stationApproach;
+                StationsAsRecorded = stationsAsRecorded;
+            }
+
+            /// <summary>This unit, on the same clock, with other station approaches. Pure.</summary>
+            internal LoopUnit WithStationApproach(LoopStationApproachPlan stationApproach)
+                => new LoopUnit(this, stationApproach, StationsAsRecorded);
+
+            /// <summary>The stations this loop flies to as its recordings left them, the real ones being
+            /// elsewhere (<see cref="StationsAsFlown"/>); null for none and for a route. Runtime-only.</summary>
+            internal uint[] StationsAsRecorded { get; }
+
+            internal LoopUnit WithStationsAsRecorded(uint[] pids) => new LoopUnit(this, StationApproach, pids);
+
             /// <summary>When this unit launches, whichever schedule times it. A new reader asks this,
             /// not <see cref="RelaunchSchedule"/>, <see cref="ReaimSchedule"/> or <see cref="MoonLaunch"/>.
             /// Runtime-only, never persisted.</summary>
@@ -979,6 +996,23 @@ namespace Parsek
 
             /// <summary>Number of distinct units in this set.</summary>
             internal int Count => unitsByOwner.Count;
+
+            private HashSet<uint> stationsAsRecorded;
+
+            /// <summary>Whether a loop in this set flies to vessel <paramref name="pid"/> as its recordings
+            /// left it, the real one being elsewhere (<see cref="LoopUnit.StationsAsRecorded"/>): no
+            /// ghost is placed beside the real one. Cached; the set never changes.</summary>
+            internal bool IsStationAsRecorded(uint pid)
+            {
+                if (stationsAsRecorded == null)
+                {
+                    stationsAsRecorded = new HashSet<uint>();
+                    foreach (LoopUnit unit in unitsByOwner.Values)
+                        if (unit.StationsAsRecorded != null)
+                            stationsAsRecorded.UnionWith(unit.StationsAsRecorded);
+                }
+                return stationsAsRecorded.Contains(pid);
+            }
 
             /// <summary>True if the given committed index is a member of any unit.</summary>
             internal bool IsMember(int index)

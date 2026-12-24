@@ -29,7 +29,7 @@ namespace Parsek
             AddMoonStays(landing, run, extraction, windows, committed);
             var hidden = new HashSet<int>();
             LoopStationApproachPlan approach = StationApproachPlanBuilder.Read(stationLock, tree, windows, committed, out _);
-            if (approach != null)
+            if (approach != null && !approach.AsRecorded)
                 hidden.UnionWith(approach.HiddenAfterDockMembers);
             string refusal = ReadLanding(
                 landing, run, tree, extraction, windows, committed, bodyInfo, hidden);

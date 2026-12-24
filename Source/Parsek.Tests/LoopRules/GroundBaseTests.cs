@@ -103,9 +103,10 @@ namespace Parsek.Tests.LoopRules
             Assert.Contains(log, l => l.Contains("ExtractConstraints: tree=") && l.Contains("VesselOrbital("));
         }
 
-        // catches: a station that was met in orbit and has landed since taken for a base: its dock stays in space.
+        // catches: a station that was met in orbit and has landed since taken for a base: its dock stays in space,
+        // with the recorded one.
         [Fact]
-        public void AStationThatHasLandedSince_IsStillRefused()
+        public void AStationThatHasLandedSince_IsReadAsRecorded()
         {
             LoopFlight f = ForgedFlights.Play(world, "kerbin-ground-mun-station", false);
             world.AddBase(world.StationPids.Single(), null, "station", "Mun", 0.0, 0.0, 500.0);
@@ -113,7 +114,8 @@ namespace Parsek.Tests.LoopRules
             Again(f, false);
 
             Assert.DoesNotContain(log, l => l.Contains("stood on the ground"));
-            Assert.Contains(log, l => l.Contains("ExtractConstraints: tree=") && l.Contains("support=UnsupportedRendezvous"));
+            Assert.Contains(log, l => l.Contains("ExtractConstraints: tree=") && l.Contains("VesselOrbital("));
+            Assert.Contains(log, l => l.Contains("Station of a loop: ") && l.Contains("inPlace=false class=NotAnOrbit "));
         }
 
         // catches: the loop of a drive between two rovers, or of any trip with no orbit in it, put on another clock.

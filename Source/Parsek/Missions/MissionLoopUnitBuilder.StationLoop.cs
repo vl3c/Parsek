@@ -49,14 +49,14 @@ namespace Parsek
         /// <summary>
         /// True when the reading of a loop's destination times it: the station is the one thing the
         /// flight waits for (a landing or a moon on the way needs more than two stations in place) and it
-        /// was read, matching or not (one that does not match cancels the loop). A <paramref name="trip"/> that
+        /// is in place, live or as recorded. A <paramref name="trip"/> that
         /// starts at no station has to leave the ground, and waits for its launch site too. Pure.
         /// </summary>
         internal static bool TimesByDestination(
             in ConstraintExtraction focused, in StationLockResult destination, MissionTrip trip = null)
         {
             if (focused.Support != Support.Supported || !focused.RendezvousFocusApplied
-                || (destination.State != StationLockState.Locked && destination.State != StationLockState.NotMatched))
+                || destination.State != StationLockState.Locked)
                 return false;
             if (trip != null && !trip.StartFocus.IsSet)
                 return StationOverhead.IsGroundLaunchToStation(focused.Constraints, focused.LaunchBodyName, out _);
@@ -70,9 +70,8 @@ namespace Parsek
         /// The launches of a loop between two orbiting stations: it leaves the real start station,
         /// waits docked there in whole laps until the destination is where it was, and never circles.
         /// On the way to a third station it waits docked at the destination too (<see cref="ReadWayOn"/>).
-        /// Counted from the loop's own switch-on. Refused when the two never line up or too rarely, and
-        /// when the start station is gone or moved: the destination alone then times it. Every refusal is
-        /// logged with its reason.
+        /// Counted from the loop's own switch-on. Refused when the two never line up or too rarely: the
+        /// destination alone then times it. Every refusal is logged with its reason.
         /// </summary>
         private static string TimeLoopByBothStations(in LaunchPlanRequest request, LaunchPlan launch)
         {
@@ -118,10 +117,10 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The leg of a loop on from its destination to a third station: that station, read live and put
-        /// into the ladder set, and where the ship can wait for it (docked at the destination, and on the
-        /// coast after). A station that is gone or moved is met by no wait, and new launches fly on as
-        /// recorded. Everything is left unset when its dock cannot be told, when the ship calls anywhere on its way there, and when it goes back
+        /// The leg of a loop on from its destination to a third station: that station, as the flight knows it
+        /// (<see cref="StationsAsFlown"/>), put into the ladder set, and where the ship can wait for it (docked
+        /// at the destination, and on the coast after). One with no orbit to read is met by no wait, and new
+        /// launches fly on as recorded. Everything is left unset when its dock cannot be told, when the ship calls anywhere on its way there, and when it goes back
         /// to the start station: a wait would then take that one off its place. The answer is the log's
         /// words, null for a flight that ends at its destination.
         /// </summary>
@@ -142,14 +141,13 @@ namespace Parsek
             StationLockResult reading = StationNextLock.Read(
                 next, request.Tree, MissionMemberWindows.ComputeTimingMemberWindows(request.MemberWindowByIndex, request.Committed),
                 request.Committed, request.Bodies as IStationGeometrySource);
-            StationLockMemo.Remember(StationNextLock.MemoKey(request.Mission.Id), reading);
             bool inPlace = reading.LiveRead && reading.Match.Class == StationOrbitClass.Match;
-            words += inPlace ? "in place" : reading.LiveRead ? reading.Match.Class.ToString() : reading.State + " (" + reading.Reason + ")";
+            words += inPlace ? (reading.AsRecorded ? "in its recorded place" : "in place") : reading.LiveRead ? reading.Match.Class.ToString() : reading.State + " (" + reading.Reason + ")";
             // Its dock cannot be told from the recording: no later reading can change that.
             if (!reading.HaveCandidate || !request.StationLock.HaveMeeting)
                 return words + " as recorded";
-            // Gone or moved, no wait brings it, so new launches fly on as recorded; the places to wait
-            // stay, because a run under way keeps the waits it left with.
+            // With no orbit to read no wait brings it, so new launches fly on as recorded; the places to
+            // wait stay, because a run under way keeps the waits it left with.
             StationLadder.AppendNextConstraint(ref stations, reading, next);
             nextLock = reading;
             string noStay = ReadWaitAtDestination(request, out stay);
@@ -163,11 +161,11 @@ namespace Parsek
         // The approaches of a loop whose launches stand on its start station's laps, that station's own first
         // when the drawn part has it (StationApproachPlanBuilder.TryBuildStart).
         private static LoopStationApproachPlan AddStartStation(
-            LoopStationApproachPlan approaches, MissionTrip trip, Mission mission, RecordingTree tree,
+            LoopStationApproachPlan approaches, MissionTrip trip, bool asRecorded, Mission mission, RecordingTree tree,
             Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindowByIndex, IReadOnlyList<Recording> committed)
         {
             LoopStationApproachPlan start = StationApproachPlanBuilder.TryBuildStart(
-                trip, tree, memberWindowByIndex, committed, out string reason);
+                trip, tree, memberWindowByIndex, committed, asRecorded, out string reason);
             if (!SuppressLogging)
                 ParsekLog.Info(LoopStationAnchor.Tag,
                     $"MissionLoopUnit: mission='{mission.Name}' tree={tree.Id} start station: " +

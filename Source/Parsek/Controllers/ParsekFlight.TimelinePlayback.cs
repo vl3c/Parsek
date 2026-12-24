@@ -612,6 +612,10 @@ namespace Parsek
             if (instance == null)
                 return null;
 
+            // A loop whose real station was moved flies beside the recorded one (StationsAsFlown).
+            if (instance.cachedLoopUnits?.IsStationAsRecorded(anchorRec.VesselPersistentId) == true)
+                return null;
+
             if (!GhostPlaybackLogic.RealVesselExistsForRecording(anchorRec))
                 return null;
 

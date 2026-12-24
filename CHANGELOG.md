@@ -281,6 +281,8 @@ Not released yet.
 
 - **A looped mission to a station now leaves when the real station is in place,** from the ground
   or from another one that lines up at least once a year. (LOOPS-FOLLOW-STATIONS)
+- **A looped mission no longer stops when you move or lose its station:** it goes on and docks with
+  a ghost of the station where it was. (LOOPED-DOCK-LIVE-STATION)
 - **After a Re-Fly a looped mission, the Missions tab and the Mission Log use the new flight only,**
   not the lost one: no long wait, no second launch. (LOOP-TIMED-FROM-REPLACED-ATTEMPT)
 - **The Mission Profile counts a burn that runs across two recorded parts of a flight** as one burn.

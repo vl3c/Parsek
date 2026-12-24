@@ -81,6 +81,8 @@ namespace Parsek
             /// <summary>The settings and drawn recordings it was built from.</summary>
             public string Flight;
             public GhostPlaybackLogic.LoopUnit Unit;
+            /// <summary>The stations it was built on as recorded (<see cref="StationsAsFlown"/>).</summary>
+            public uint[] StationsAsRecorded;
             /// <summary>No launch stands before this; 0 while its clock never changed.</summary>
             public double LaunchesFromUT;
             /// <summary>The clock it had before that, with the run it finishes on it; null while its clock never changed.</summary>

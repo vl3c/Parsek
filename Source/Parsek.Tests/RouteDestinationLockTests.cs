@@ -905,7 +905,7 @@ namespace Parsek.Tests
                 {
                     ConstraintExtraction x = Extract(f, windows, fo);
                     StationLockResult r = StationPhaseLock.Apply(ref x, f.Tree, windows, f.Committed, f.Source, f.Source, fo);
-                    StationLoopCancel.Observe(mission, r, f.Committed);
+                    StationLoopCancel.ObserveRouteBacking(mission, r, f.Committed);
                     return r;
                 }
 
@@ -996,7 +996,7 @@ namespace Parsek.Tests
                 {
                     ConstraintExtraction x = Extract(f, windows, focus);
                     StationLockResult r = StationPhaseLock.Apply(ref x, f.Tree, windows, f.Committed, f.Source, f.Source, focus);
-                    StationLoopCancel.Observe(mission, r, f.Committed);
+                    StationLoopCancel.ObserveRouteBacking(mission, r, f.Committed);
                     return r;
                 }
 
@@ -1357,7 +1357,8 @@ namespace Parsek.Tests
                 Assert.True(sched.TryGetStationLeftoverSeconds(i, out double leftover));
                 Assert.Equal(0.0, leftover);
             }
-            Assert.Contains("2710513000=Match@", StationLockMemo.SignatureToken(q6.Id, f.Source));
+            Assert.Contains("SL:2710513000=Match@", MissionLoopUnitBuilder.BuildSignature(
+                new List<Mission> { q6 }, trees, f.Committed, 30.0, f.Source));
             // The timing is the lattice's own (same first launch, one launch per station lap at
             // this span), now as a station-locked schedule with leftover 0.
             Assert.Equal(1957.13, unit.CadenceSeconds, 2);

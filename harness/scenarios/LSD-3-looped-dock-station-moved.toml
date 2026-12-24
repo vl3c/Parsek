@@ -2,10 +2,12 @@ schema = 1
 id = "LSD-3-looped-dock-station-moved"
 tier = "operator"
 # =====================================================================================
-# LSD-3: A LOOPED MISSION STOPS WHILE ITS STATION IS OFF THE RECORDED ORBIT, AND LOOPS AGAIN
-# WHEN IT IS BACK (looped station dock step 6, owner rulings V and Q2; todo
-# LOOPED-DOCK-LIVE-STATION). It covers the plan's LSD-3 (the stop) and LSD-4 (the resume):
-# both read one flight, and the seam that moves a station also puts it back.
+# LSD-3: A LOOPED MISSION FLIES ON WHEN ITS STATION IS MOVED, TO THE RECORDED ONE, AND DOCKS WITH THE
+# REAL ONE AGAIN WHEN IT IS BACK (owner ruling 2026-12-24, todo LOOPED-DOCK-LIVE-STATION; it replaces
+# the stop this lane was flown green on, `2026-12-22_2212`). A supply route in the same place holds:
+# LSD-6 / LSD-5.
+#
+# RE-PINNED 2026-12-24, NOT FLOWN with the new gates.
 #
 # THE HOST is `bdock-relative-recorded`, LSD-1's: the looped mission is the chaser's tree
 # 55111233, whose station (recorded pid 3620499050) came back from its undock as pid
@@ -14,39 +16,39 @@ tier = "operator"
 # vessel and the seam may move it.
 #
 # THE DRIVE:
-#   1. the loop is turned on: the first reading seeds `cancelled=false` with class Match, and
-#      the unit gets its station approach plan.
-#   2. StartLoopPlayback goes to the next launch, then a 1x wait to 20 s after it: the
-#      looped mission is in flight when the station moves.
+#   1. the loop is turned on: the station reads `inPlace=true class=Match` and the unit gets its
+#      live approach plan.
+#   2. StartLoopPlayback goes to the next launch (LSD-1's, 9203.52), then a 1x wait to 20 s after
+#      it: the looped mission is in flight when the station moves.
 #   3. `SetVesselOrbit op=shift dSma=20000`: the same orbit 20 km higher. The next build reads
-#      Moved by distance (limit about 545 m), makes no unit and posts the stop message.
-#   4. 25 s at 1x with no unit (more than the 10 real seconds between two messages of one
-#      mission, StationLoopCancel.MinMessageSpacingSeconds).
-#   5. `SetVesselOrbit op=restore`: the reading matches, the unit and its approach plan are
-#      built again and the resume message is posted.
+#      `class=Moved`, puts the recorded orbit in its place and keeps the unit: the same launch, the
+#      plan `mode=Recorded`, no message.
+#   4. LSD-1's two warps to past the recorded dock (+8461.49): no lead, no hand-over and no dock with
+#      the live station, and nothing hidden for it.
+#   5. `SetVesselOrbit op=restore`: the station reads in place, the plan is live again.
 #
 # THE NUMBERS, derived (none measured): op=shift keeps the eccentricity, the angles and the
 # mean anomaly, so the radius scales by 1 + 20000/709690.8 = 1.02818 and the station moves
 # 0.02818 r, r in 702.0 to 717.4 km: 19.78 to 20.22 km. The miss at the recorded meeting
-# point is the same scale at that anomaly. The xUnit twin of steps 3 and 5 over this fixture
-# is `StationLoopCancelTests.BdockRelativeRecorded_*` (miss 20218 m, limit 545 m).
+# point is the same scale at that anomaly. The xUnit twin of steps 1, 3 and 5 over this fixture
+# is `StationLoopCancelTests.BdockRelativeRecorded_MovedStation_TheLoopGoesOn`.
 #
-# FIRST-FLIGHT WATCH ITEMS (not verified here): the station's name in the messages (matched
-# loosely); the miss class staying Moved while the station is loaded.
+# FIRST-FLIGHT WATCH ITEMS (not pinned): the docked pair is drawn from the dock to the undock
+# (+8461.49 to +8465.59), beside no real station; no icon jump at the move or the restore.
 #
 # READ-ONLY on the fixture: the lane runs on the harness's throwaway staged copy.
 #
 # FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"):
 #   1 reuse: LSD-1 loops the same tree but must keep its station still to dock; LSD-5 reads
-#     the hold of a supply route, another code path (no unit against a held unit).
-#   2 waits: explicit-UT WarpToUT only. 3 dwells: 25 s for the message spacing, 10 s to read
-#     the resume. 4 burns: none. 5 coasts: none (one StartLoopPlayback jump).
-#   6 fail fast: `[retry] policy = "none"` until the first green flight.
+#     the hold of a supply route, another code path.
+#   2 waits: explicit-UT WarpToUT only. 3 dwells: 5 s for the next build, 10 s to read the
+#     restore. 4 burns: none. 5 coasts: one, at up to 100x as LSD-1's.
+#   6 fail fast: `[retry] policy = "none"`.
 #   7 count: a floor only (the lane records nothing of its own).
-#   8 tier: operator by the calibration discipline until the first green flight.
-#   9 run tools/flight_efficiency.py on the first green flight.
+#   8 tier: operator by the calibration discipline until its first green flight on these gates.
+#   9 run tools/flight_efficiency.py on that flight.
 # =====================================================================================
-description = "LSD-3 (todo LOOPED-DOCK-LIVE-STATION step 6; the plan's LSD-3 and LSD-4 in one flight): on bdock-relative-recorded the chaser's mission loops against the live station; the seam moves the station 20 km up on rails, the loop stops with one message and no loop unit is built; the seam puts it back, the unit is built again with its station approach and one resume message is posted."
+description = "LSD-3 (todo LOOPED-DOCK-LIVE-STATION, owner ruling 2026-12-24): on bdock-relative-recorded the chaser's mission loops; 20 s into a launch the seam moves its station 20 km up on rails; the loop goes on at the same launch, timed by the recorded orbit and drawn with recorded ghosts through the dock, with no message; the seam puts the station back and the live approach plan returns."
 instanceProfile = "stock-minimal"
 tags = ["LSD3", "missions", "loop", "docking", "station", "station-hold", "flown"]
 
@@ -69,18 +71,21 @@ steps = [
   { cmd = "StartLoopPlayback", args = { tree = "55111233ca554938af70def7a82db7a5" }, label = "slp", expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+20}", maxRate = "1" }, expect = "OK", budget = 120 },
 
-  # 3 and 4: the station 20 km higher; 5 s for the next build, then 20 s with no unit.
+  # 3: the station 20 km higher; 5 s for the next build.
   { cmd = "MissionMark", args = { label = "lsd3-move" }, expect = "OK" },
   { cmd = "SetVesselOrbit", args = { pid = "3221171894", op = "shift", dSma = "20000" }, label = "mv", expect = "OK" },
   { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+25}", maxRate = "1" }, expect = "OK", budget = 120 },
-  { cmd = "MissionMark", args = { label = "lsd3-stopped" }, expect = "OK" },
-  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+45}", maxRate = "1" }, expect = "OK", budget = 120 },
+
+  # 4: the run flies on through the recorded approach (+8109.49 on), dock (+8461.49) and undock.
+  { cmd = "MissionMark", args = { label = "lsd3-goes-on" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+8060}", maxRate = "100" }, expect = "OK", budget = 540 },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+8475}", maxRate = "10" }, expect = "OK", budget = 120 },
 
   # 5: the station back where it would have been.
   { cmd = "MissionMark", args = { label = "lsd3-restore" }, expect = "OK" },
   { cmd = "SetVesselOrbit", args = { pid = "3221171894", op = "restore" }, label = "back", expect = "OK" },
-  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+55}", maxRate = "1" }, expect = "OK", budget = 120 },
-  { cmd = "MissionMark", args = { label = "lsd3-resumed" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+8485}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "lsd3-back" }, expect = "OK" },
 
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
@@ -98,18 +103,18 @@ count = { min = 1 }
 
 [expectations.logContracts]
 required = [
-  # 1. The loop runs: the first reading matches, and the unit is locked to the live station.
-  "(?s)MISSIONMARK label=lsd3-loop (?:(?!MISSIONMARK label=lsd3-move ).)*?Station loop seeded: mission='[^'\\r\\n]*' station=[0-9]+ cancelled=false class=Match ",
+  # 1 and 2. The loop runs on the real station, from the launch LSD-1 flies.
+  "(?s)MISSIONMARK label=lsd3-loop (?:(?!MISSIONMARK label=lsd3-move ).)*?Station of a loop: mission='[^'\\r\\n]*' station=3620499050 name='[^'\\r\\n]*' inPlace=true class=Match [^\\r\\n]*-> the loop flies to the real one",
   "(?s)MISSIONMARK label=lsd3-loop (?:(?!MISSIONMARK label=lsd3-move ).)*?MissionLoopUnit: mission='[^'\\r\\n]*' tree=55111233ca554938af70def7a82db7a5 station approach plan: mode=LiveApproach ",
-  # 3. The station moved 20 km up, the loop stopped by distance, the player told once.
-  "(?s)MISSIONMARK label=lsd3-move (?:(?!MISSIONMARK label=lsd3-stopped ).)*?setvesselorbit applied: op=shift pid=3221171894 vessel='[^'\\r\\n]*' body=Kerbin ut=[0-9]+\\.[0-9] loaded=(?:true|false) packedBefore=(?:true|false) dSma=20000\\.0 dInc=0\\.000 smaBefore=709[0-9]{3}\\.[0-9] smaAfter=729[0-9]{3}\\.[0-9] [^\\r\\n]* posDelta=(?:19[6-9]|20[0-3])[0-9]{2}\\.[0-9] memory=new",
-  "(?s)MISSIONMARK label=lsd3-move (?:(?!MISSIONMARK label=lsd3-stopped ).)*?Station loop cancelled: mission='[^'\\r\\n]*' station=[0-9]+ name='[^'\\r\\n]*' class=Moved miss=(?:19[6-9]|20[0-3])[0-9]{2}m [^\\r\\n]*-> no loop unit until the station matches again",
-  "(?s)MISSIONMARK label=lsd3-move (?:(?!MISSIONMARK label=lsd3-stopped ).)*?Station loop screen message: mission='[^'\\r\\n]*' text='Loop stopped: [^\\r\\n]* was moved off the orbit [^\\r\\n]* docked with\\. Put it back on that orbit to resume\\.'",
-  # 5. Back on its orbit: the reading matches, the unit and its plan are built again.
-  "(?s)MISSIONMARK label=lsd3-restore (?:(?!MISSIONMARK label=lsd3-resumed ).)*?setvesselorbit applied: op=restore pid=3221171894 vessel='[^'\\r\\n]*' body=Kerbin [^\\r\\n]*smaAfter=709[0-9]{3}\\.[0-9] [^\\r\\n]*memory=restored",
-  "(?s)MISSIONMARK label=lsd3-restore (?:(?!MISSIONMARK label=lsd3-resumed ).)*?Station loop resumed: mission='[^'\\r\\n]*' station=[0-9]+ name='[^'\\r\\n]*' class=Match [^\\r\\n]*-> the loop unit is built again",
-  "(?s)MISSIONMARK label=lsd3-restore (?:(?!MISSIONMARK label=lsd3-resumed ).)*?Station loop screen message: mission='[^'\\r\\n]*' text='Loop resumed: [^\\r\\n]* is back on the orbit [^\\r\\n]* docked with\\.'",
-  "(?s)MISSIONMARK label=lsd3-restore (?:(?!MISSIONMARK label=lsd3-resumed ).)*?MissionLoopUnit: mission='[^'\\r\\n]*' tree=55111233ca554938af70def7a82db7a5 station approach plan: mode=LiveApproach ",
+  "(?s)MISSIONMARK label=lsd3-loop (?:(?!MISSIONMARK label=lsd3-move ).)*?startloopplayback complete: mission='[^'\\r\\n]*' tree=55111233ca554938af70def7a82db7a5 relaunchUt=9203\\.5[0-9]* ",
+  # 3. The station moved 20 km up: read as recorded, the unit kept, its plan recorded.
+  "(?s)MISSIONMARK label=lsd3-move (?:(?!MISSIONMARK label=lsd3-goes-on ).)*?setvesselorbit applied: op=shift pid=3221171894 vessel='[^'\\r\\n]*' body=Kerbin ut=[0-9]+\\.[0-9] loaded=(?:true|false) packedBefore=(?:true|false) dSma=20000\\.0 dInc=0\\.000 smaBefore=709[0-9]{3}\\.[0-9] smaAfter=729[0-9]{3}\\.[0-9] [^\\r\\n]* posDelta=(?:19[6-9]|20[0-3])[0-9]{2}\\.[0-9] memory=new",
+  "(?s)MISSIONMARK label=lsd3-move (?:(?!MISSIONMARK label=lsd3-goes-on ).)*?Station of a loop: mission='[^'\\r\\n]*' station=3620499050 name='[^'\\r\\n]*' inPlace=false class=Moved miss=(?:19[6-9]|20[0-3])[0-9]{2}m [^\\r\\n]*-> the loop flies to the recorded one \\(from=recording sma=[0-9]{6}\\.[0-9] epoch=[0-9.]+\\)",
+  "(?s)MISSIONMARK label=lsd3-move (?:(?!MISSIONMARK label=lsd3-goes-on ).)*?MissionLoopUnit: mission='[^'\\r\\n]*' tree=55111233ca554938af70def7a82db7a5 station approach plan: mode=Recorded ",
+  # 5. Back on its orbit: the real one again.
+  "(?s)MISSIONMARK label=lsd3-restore (?:(?!MISSIONMARK label=lsd3-back ).)*?setvesselorbit applied: op=restore pid=3221171894 vessel='[^'\\r\\n]*' body=Kerbin [^\\r\\n]*smaAfter=709[0-9]{3}\\.[0-9] [^\\r\\n]*memory=restored",
+  "(?s)MISSIONMARK label=lsd3-restore (?:(?!MISSIONMARK label=lsd3-back ).)*?Station of a loop: mission='[^'\\r\\n]*' station=3620499050 name='[^'\\r\\n]*' inPlace=true class=Match ",
+  "(?s)MISSIONMARK label=lsd3-restore (?:(?!MISSIONMARK label=lsd3-back ).)*?MissionLoopUnit: mission='[^'\\r\\n]*' tree=55111233ca554938af70def7a82db7a5 station approach plan: mode=LiveApproach ",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
@@ -117,16 +122,16 @@ forbidden = [
   "startloopplayback rejected", "startloopplayback error",
   "setvesselorbit rejected",
   "warptout refused",
-  # No unit of the mission while its station is off its orbit.
-  "(?s)MISSIONMARK label=lsd3-stopped (?:(?!MISSIONMARK label=lsd3-restore ).)*?MissionLoopUnit: mission='[^'\\r\\n]*' tree=55111233ca554938af70def7a82db7a5 station approach plan:",
-  # The first reading already stopped (no message then), or a stop that flickers.
-  "Station loop seeded: [^\\r\\n]* cancelled=true",
-  "(?s)MISSIONMARK label=lsd3-stopped (?:(?!MISSIONMARK label=lsd3-restore ).)*?Station loop resumed: ",
+  # Moving the station changes no launch.
+  "its launches changed with its stations",
+  # While it is away nothing is drawn against the real one, and nothing is hidden for it.
+  "(?s)MISSIONMARK label=lsd3-goes-on (?:(?!MISSIONMARK label=lsd3-restore ).)*?(?:stretch None->Lead|dock reached:|after-dock hide:)",
+  "(?s)MISSIONMARK label=lsd3-goes-on (?:(?!MISSIONMARK label=lsd3-restore ).)*?Station of a loop: [^\\r\\n]* inPlace=true",
 ]
 
 [runtime]
-# A 300 s cold load, one loop jump and about 70 s at 1x.
-budgetSeconds = 900
+# LSD-1's drive (a 300 s cold load, the loop jump, two warps) and about 35 s at 1x.
+budgetSeconds = 1200
 
 [retry]
 policy = "none"

@@ -733,12 +733,12 @@ name = "Parsek.StationLockMemo"
 reason = "what the last loop-unit build of each mission read about its station, for the rebuild signature"
 [type.fields]
 byMission = "process: cache keyed on the mission id; it only gates the rebuild signature, so an entry from another save costs at most one extra rebuild"
+flownByMission = "process: which stations each loop's last build judged, and the source it read them from, keyed on the mission id; every build of the loop replaces it, and an entry from another save costs at most one extra rebuild"
 
 [[type]]
 name = "Parsek.StationLoopCancel"
-reason = "the looped station dock loop cancel's transition memory (step 6): which missions' loops are cancelled, for the one-shot stop / resume messages, the station reading of each route backing mission (step 7), and which routes are held for their station, for the one-shot paused / resumed messages"
+reason = "the station hold of supply routes (looped station dock step 7): the station reading of each route backing mission (step 7), and which routes are held for their station, for the one-shot paused / resumed messages"
 [type.fields]
-byMission = "save: runtime only, never saved; every OnLoad clears it through ResetForLoad, so the first reading after a load seeds it without a message"
 byRouteBacking = "save: runtime only, never saved; the last station reading of each route backing mission (step 7), read by the Logistics gate; every OnLoad clears it through ResetForLoad, so a route is not held on a reading from before the load"
 byRouteBackingOrigin = "save: runtime only, never saved; the last ORIGIN station reading of each route backing mission (a route that starts docked at an orbital station), read by the Logistics gate; every OnLoad clears it through ResetForLoad, so a route is not held on a reading from before the load"
 byRouteBackingNext = "save: runtime only, never saved; the last reading of the station each route backing mission flies on to from its destination, read by the Logistics gate; every OnLoad clears it through ResetForLoad, so a route is not held on a reading from before the load"
@@ -750,7 +750,7 @@ name = "Parsek.StationLaunchCommitment"
 reason = "the looped station dock's launch commitment: the launches each mission's last station-locked schedule resolved, kept by the next build while still admissible"
 [type.fields]
 byMission = "save: runtime only, never saved; every OnLoad clears it through ResetForLoad, since a load starts another timeline"
-runs = "save: runtime only, never saved; what each station loop flew at its last build, so a run under way is finished when its start station goes away or comes back; every OnLoad clears it through ResetForLoad with byMission"
+runs = "save: runtime only, never saved; what each station loop flew at its last build, so a run under way is finished when its stations change its launches; every OnLoad clears it through ResetForLoad with byMission"
 
 [[type]]
 name = "Parsek.MissionLoopUnitBuilder"

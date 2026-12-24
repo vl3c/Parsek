@@ -61,6 +61,8 @@ namespace Parsek
                 live = ReadStationOrbitCore(v);
                 live.Match = match;
             }
+            else
+                live.ReadUT = ReadClockCore();
             stationHold.Note(stationIdentities.For(vesselPid, recordedGuid), live);
             return live;
         }
@@ -166,6 +168,10 @@ namespace Parsek
             ReadOrbitInto(v.orbit, ref live);
             return live;
         }
+
+        // When a station was found gone: a loop finishes its run under way by this clock.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static double ReadClockCore() => Planetarium.GetUniversalTime();
 
         // The orbit's elements and the body it is round; left unset for a null orbit.
         [MethodImpl(MethodImplOptions.NoInlining)]

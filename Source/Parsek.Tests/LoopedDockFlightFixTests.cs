@@ -364,9 +364,8 @@ namespace Parsek.Tests
         public void Lsd1_WithoutTheLinkRow_TheTwoIdentitiesStayTwoAnchors()
         {
             // The same tree with the undock link row gone: nothing says the station piece is
-            // the station, so the two-different-vessels rule (multi-rendezvous) still holds, and
-            // the docked station itself is not live (only the piece is), so the loop stays
-            // cancelled.
+            // the station, so the two-different-vessels rule (multi-rendezvous) still holds. The
+            // docked station itself is not live (only the piece is), so the loop flies to the recorded one.
             LoadedFixture f = Load("bdock-relative-recorded", Lsd1Tree);
             Assert.True(f != null, "the committed bdock-relative-recorded fixture is missing");
             VesselNameStore.ResetForTesting();
@@ -379,7 +378,7 @@ namespace Parsek.Tests
                 && l.Contains("support=UnsupportedRendezvous")
                 && l.Contains("multiple distinct vessel anchors (multi-rendezvous)"));
             Assert.DoesNotContain(logLines, l => l.Contains("vessel anchor merge:"));
-            Assert.Equal(0, set.Count);
+            Assert.True(set.IsStationAsRecorded(StationPid));
         }
 
         [Fact]
