@@ -68,17 +68,17 @@ namespace Parsek.Reaim
         /// arrival turned by <paramref name="pathDeg"/>, in (-180, 180]; 0 for 0. Pure.</summary>
         internal double ClockDegrees(double pathDeg)
             => pathDeg == 0.0 || double.IsNaN(pathDeg) || double.IsInfinity(pathDeg)
-                ? 0.0 : OrbitArrivalTurn.Wrap180((MeanAt(recordedTrue + direction * pathDeg * Degree) - recordedMean) / Degree);
+                ? 0.0 : Wrap180((MeanAt(recordedTrue + direction * pathDeg * Degree) - recordedMean) / Degree);
 
         /// <summary>The other way round: the turn of the arrival that has the station over it once the clock has let it
         /// go on by <paramref name="clockDeg"/>, in (-180, 180]. Pure.</summary>
         internal double PathDegrees(double clockDeg)
             => clockDeg == 0.0 || double.IsNaN(clockDeg) || double.IsInfinity(clockDeg)
-                ? 0.0 : OrbitArrivalTurn.Wrap180(direction * (TrueAt(recordedMean + clockDeg * Degree) - recordedTrue) / Degree);
+                ? 0.0 : Wrap180(direction * (TrueAt(recordedMean + clockDeg * Degree) - recordedTrue) / Degree);
 
         /// <summary>What tells one reading from another: a window built with it is kept by them.</summary>
         internal double[] TellsApart
-            => new[] { eccentricity, OrbitArrivalTurn.Wrap180(recordedMean / Degree), direction };
+            => new[] { eccentricity, Wrap180(recordedMean / Degree), direction };
 
         /// <summary>Both read the same orbit, to the noise of a live reading; two unread ones do too. Pure.</summary>
         internal static bool Same(StationLap a, StationLap b)
@@ -86,8 +86,15 @@ namespace Parsek.Reaim
             if (a == null || b == null)
                 return a == b;
             double[] x = a.TellsApart, y = b.TellsApart;
-            return Math.Abs(x[0] - y[0]) <= SameEccentricity && Math.Abs(OrbitArrivalTurn.Wrap180(x[1] - y[1])) <= SameDegrees
+            return Math.Abs(x[0] - y[0]) <= SameEccentricity && Math.Abs(Wrap180(x[1] - y[1])) <= SameDegrees
                 && x[2] == y[2];
+        }
+
+        // Its own copy: calling OrbitArrivalTurn's would close a ring of types with the arrival that reads this class.
+        private static double Wrap180(double deg)
+        {
+            double d = deg % 360.0;
+            return d > 180.0 ? d - 360.0 : d <= -180.0 ? d + 360.0 : d;
         }
 
         private const double SameEccentricity = 1e-6, SameDegrees = 1e-3;
