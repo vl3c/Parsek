@@ -538,23 +538,12 @@ class V15CalibrationSeedTests(unittest.TestCase):
             self.assertEqual({"min": 1, "max": 1},
                              spec["expectations"]["recordings"]["count"])
 
-    def test_the_anomaly_tolerance_is_exactly_the_measured_asymmetry(self):
-        """V15M stays the CONTROL and V15T carries the tolerance - the pair is
-        what makes the `icon-off-orbit` finding a statement about the JUMP SHAPE
-        rather than about the fixture, the scene or the parent body. Both halves
-        are pinned, because either one drifting alone destroys the claim."""
+    def test_neither_lane_tolerates_an_anomaly(self):
+        """V15T carried `icon-off-orbit` from 2026-08-19 until its icon was on
+        its line from the first frame: `2026-12-24_0722` raised nothing. The
+        single long jump of V15T and the stepped one of V15M now ask the same."""
         self.assertEqual([], self.m["expectations"]["allowedAnomalies"])
-        self.assertEqual(["icon-off-orbit"],
-                         self.t["expectations"]["allowedAnomalies"])
-
-    def test_the_tolerance_stays_a_bare_token_not_a_count_budget(self):
-        """The whole-set invariant lives in `harness/lib/test_hlib.py`
-        (`test_no_committed_spec_arms_a_count_budget`, which holds the budget
-        mechanism INERT across the suite). It is restated here because THIS lane
-        is the one with a live reason to want a ceiling, so the refusal should be
-        visible where the temptation is."""
-        for entry in self.t["expectations"]["allowedAnomalies"]:
-            self.assertIsInstance(entry, str)
+        self.assertEqual([], self.t["expectations"]["allowedAnomalies"])
 
     def test_the_measured_routing_conjunction_is_required_on_both_lanes(self):
         """The arming's headline token, and it is required as ONE regex over ONE
