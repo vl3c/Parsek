@@ -12,6 +12,11 @@ namespace Parsek
     // therefore cut into eras of fixed length from the floor. An era is timed from its own start and
     // knows nothing of the launches before it, and none of its runs goes on past its end. Cycle
     // numbers rise but leave a gap at the end of an era (era n starts at n * LoopEraCycles).
+    //
+    // Stations that hardly ever line up (StationLadderInput.LoopTakesClosest) take the closest launch of
+    // the next 20 years, many eras on. Asked again from the start of each era on the way, that launch
+    // would always be 20 years off. So there an era that has no launch of its own goes on with the one
+    // before it, and only the others start afresh (LoopStartsAfresh).
     internal sealed partial class MissionRelaunchSchedule
     {
         internal const long LoopEraCycles = 8192;
@@ -55,8 +60,22 @@ namespace Parsek
 
         private long LoopEraAt(double ut) => ut > floorUT ? (long)Math.Floor((ut - floorUT) / LoopEraSeconds) : 0;
 
+        // Whether the launches of an era are counted from its own start. For the closest launches only where a
+        // ship that waits when the era starts would take the same launch: the one found from that start lies
+        // in this era, and the era before has one of its own too, so the ship has not waited for years
+        // already. Asked of the stations alone, so it is the same in every build.
+        private bool LoopStartsAfresh(long era)
+            => !ladder.LoopTakesClosest || era <= 0 || LoopHasOwnLaunch(era) && LoopHasOwnLaunch(era - 1);
+
+        private bool LoopHasOwnLaunch(long era)
+            => LoopTryFindStep(LadderFirstStep(LoopEraStartUT(era), double.NaN, ladder.OriginGridUT0, ladder.OriginPeriodSeconds), out long k)
+                && LoopEraAt(ladder.OriginGridUT0 + k * ladder.OriginPeriodSeconds) == era;
+
+        // Back to where the launches of `era` are counted from.
         private void LoopRestart(long era)
         {
+            while (!LoopStartsAfresh(era))
+                era--;
             ladderLaunches.Clear();
             ladderTimings.Clear();
             resolvedStationLaunches.Clear();
@@ -87,14 +106,17 @@ namespace Parsek
             double untilUT = Math.Max(due + ladder.LoopSearchSeconds, LoopEraStartUT(era + 1));
             while (due <= untilUT)
             {
-                if (LoopTryLaunchIn(era, cycle, due, afterUT, out LadderLaunch launch, out double noneBeforeUT))
+                if (LoopTryLaunchIn(era, cycle, due, afterUT, out LadderLaunch launch, out long nextEra))
                 {
                     ladderSearchFromUT = double.NaN;
                     AppendLadderLaunch(launch);
-                    LogLadderLaunch(launch);
+                    // Thousands can lie between where the chain is counted from and now, and one line costs
+                    // more than finding its launch.
+                    if (!(ladder.LoopTakesClosest && launch.LaunchUT <= ladderBuildUT))
+                        LogLadderLaunch(launch);
                     return true;
                 }
-                era = Math.Max(era + 1, LoopEraAt(noneBeforeUT));
+                era = nextEra;
                 cycle = era * LoopEraCycles;
                 due = LoopEraStartUT(era);
                 afterUT = double.NaN;
@@ -109,13 +131,13 @@ namespace Parsek
         }
 
         // The first launch at or after `due` that belongs to `era`: it starts in it and is over, its
-        // waits and the spacing after it included, before the next one starts. Without one,
-        // `noneBeforeUT` says up to where the stations were found not to line up.
+        // waits and the spacing after it included, before the next one starts. Without one, `nextEra` is
+        // where to go on: the stations were found not to line up before it. A closest launch may lie in
+        // a later era, whose first one it then is, as long as none on the way starts afresh.
         private bool LoopTryLaunchIn(
-            long era, long cycle, double due, double afterUT, out LadderLaunch launch, out double noneBeforeUT)
+            long era, long cycle, double due, double afterUT, out LadderLaunch launch, out long nextEra)
         {
-            double endUT = LoopEraStartUT(era + 1);
-            noneBeforeUT = endUT;
+            nextEra = era + 1;
             launch = default;
             if (cycle >= (era + 1) * LoopEraCycles)
                 return false;
@@ -126,15 +148,26 @@ namespace Parsek
                 long from = LadderFirstStep(due, afterUT, ladder.OriginGridUT0, ladder.OriginPeriodSeconds);
                 if (!LoopTryFindStep(from, out long k))
                     return false;
+                if (ladder.LoopTakesClosest)
+                    cycle = Math.Max(cycle, LoopEraAt(ladder.OriginGridUT0 + k * ladder.OriginPeriodSeconds) * LoopEraCycles);
                 launch = LadderOnGrid(cycle, StationLadderGrid.Origin, k, 0, LoopLaterSteps(k), due, 1, LadderLaunchSource.Scan);
             }
-            noneBeforeUT = launch.LaunchUT;
-            return launch.LaunchUT + LadderSpacingAfter(launch) <= endUT;
+            double overUT = launch.LaunchUT + LadderSpacingAfter(launch);
+            if (!ladder.LoopTakesClosest)
+            {
+                nextEra = Math.Max(nextEra, LoopEraAt(launch.LaunchUT));
+                return overUT <= LoopEraStartUT(era + 1);
+            }
+            for (; LoopEraStartUT(nextEra) < overUT; nextEra++)
+                if (LoopStartsAfresh(nextEra))
+                    return false;
+            return true;
         }
 
         // The first step of the start grid at or after `from` that meets the first station as
         // recorded: the one thing a loop waits for before it leaves. It never circles, never
-        // leaves the start station off its place and changes no lap on the way.
+        // leaves the start station off its place and changes no lap on the way. Stations that hardly
+        // ever do: with none in one search, its step closest to it.
         private bool LoopTryFindStep(long from, out long k)
         {
             k = from;
@@ -149,7 +182,24 @@ namespace Parsek
             ladderProbes++;
             k = StationLineUp.FirstStep(from, ladder.OriginPeriodSeconds, destination.PeriodSeconds,
                 destination.BiasSeconds - ladder.OriginBiasSeconds - destination.MiddleSeconds, destination.HalfWidthSeconds);
+            if (!ladder.LoopTakesClosest)
+                return k != StationLineUp.Never;
+            long last = from + (long)(ladder.LoopSearchSeconds / ladder.OriginPeriodSeconds);
+            if (k == StationLineUp.Never || k > last)
+                k = StationLineUp.ClosestStep(from, last, ladder.OriginPeriodSeconds, destination.PeriodSeconds,
+                    destination.BiasSeconds - ladder.OriginBiasSeconds);
             return k != StationLineUp.Never;
+        }
+
+        // An announced launch that misses the first station keeps its time while a new reading knows none
+        // that is better by the station's tolerance.
+        private bool LoopStaysClosest(long k, double due, double afterUT)
+        {
+            if (!ladder.LoopTakesClosest
+                || !LoopTryFindStep(LadderFirstStep(due, afterUT, ladder.OriginGridUT0, ladder.OriginPeriodSeconds), out long best))
+                return false;
+            double Error(long step) => Math.Abs(LadderStrictError(StationLadderGrid.Origin, step, 0.0, null, ladder.Strict[0]));
+            return Error(k) <= Error(best) + ladder.Strict[0].ToleranceSeconds;
         }
 
         // The laps the ship stays docked for after its first dock, and flies on the coast after it,
@@ -232,9 +282,15 @@ namespace Parsek
                 if (committedLaunches[mid].Cycle < cycle) lo = mid + 1;
                 else hi = mid;
             }
-            if (lo > hi || committedLaunches[lo].Cycle != cycle)
+            if (lo > hi)
                 return false;
             StationCommittedLaunch pin = committedLaunches[lo];
+            // The closest launch after the one before may be the first of a later era.
+            if (ladder.LoopTakesClosest && !double.IsNaN(afterUT) && lo > 0
+                && committedLaunches[lo - 1].Cycle == cycle - 1 && pin.Cycle > cycle && pin.Cycle % LoopEraCycles == 0)
+                cycle = pin.Cycle;
+            if (pin.Cycle != cycle)
+                return false;
             // Another chain's cycle of the same number.
             if (pin.LaunchUT < LoopEraStartUT(cycle / LoopEraCycles) - StationLadder.CommitmentMoveSlackSeconds)
                 return false;

@@ -220,7 +220,6 @@ namespace Parsek
             internal bool OnTime { get; private set; }
             private double fromUT;
             private double cost = double.NaN;
-            internal double CostMetersPerSecond => cost;
             private double gap = double.NaN;
             private List<OrbitSegment> recordedSegments, segments;
             private IPlaybackTrajectory inner, trajectory;

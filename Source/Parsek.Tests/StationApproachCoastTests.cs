@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using Parsek.Reaim;
 using Xunit;
@@ -107,6 +108,9 @@ namespace Parsek.Tests
             return StationApproachCoast.TryBuild(plan ?? Plan(), meeting, reading, Kerbin, ship ?? Ship(), fromUT, tree, out reason);
         }
 
+        private double LoggedCost() => double.Parse(System.Text.RegularExpressions.Regex.Match(
+            logLines.Last(l => l.Contains("coast(s), ")), @"coast\(s\), ([0-9.]+)m/s").Groups[1].Value, CultureInfo.InvariantCulture);
+
         private Vector3d At(double ut)
         {
             station.GetStateAtUT(ut, out Vector3d p, out _);
@@ -141,7 +145,7 @@ namespace Parsek.Tests
             StationApproachCoast.Launch launch = coasts.ForLaunch(50000.0, turns: false, leftoverSeconds: leftover);
             Assert.NotNull(launch);
             Assert.True(launch.OnTime);
-            Assert.InRange(launch.CostMetersPerSecond, 0.01, StationApproachCoast.MaxCostMetersPerSecond);
+            Assert.InRange(LoggedCost(), 0.0, StationApproachCoast.MaxCostMetersPerSecond);
 
             Recording ship = Ship();
             IPlaybackTrajectory aimed = launch.AimedTrajectory(ship, 50000.0);
@@ -206,6 +210,43 @@ namespace Parsek.Tests
             Assert.Equal(same.TrackSections[0].checkpoints.Select(s => s.inclination), ship.TrackSections[0].checkpoints.Select(s => s.inclination));
         }
 
+        // The map line is built from the samples of the recording it is handed, and kept by a hash of their times:
+        // both have to be the launch's own, or the burn and the approach stay where the recorded flight had them.
+        [Fact]
+        public void TheMapGetsTheBurnAndTheApproachOfTheLaunch()
+        {
+            Recording ship = Ship();
+            StationApproachCoast coasts = Build(Circular(At(Meeting), 0.3), out _, ship: ship);
+            StationApproachCoast.Launch launch = coasts.ForLaunch(50000.0, false, 3.0);
+            IPlaybackTrajectory flown = launch.AimedTrajectory(ship, 50000.0);
+            Recording drawn = launch.DrawnRecording(ship, 50000.0);
+            Assert.NotSame(ship, drawn);
+            Assert.Same(flown.Points, drawn.Points);
+            Assert.Same(flown.OrbitSegments, drawn.OrbitSegments);
+            Assert.Same(flown.TrackSections, drawn.TrackSections);
+            Assert.Equal(ship.RecordingId, drawn.RecordingId);
+            Assert.Same(drawn, launch.DrawnRecording(drawn, 50000.0));
+            Assert.Equal(0L, ship.ViewPathKey);
+
+            long recorded = Parsek.Display.GhostTrajectoryPolylineRenderer.ComputeContentHash(ship);
+            long first = Parsek.Display.GhostTrajectoryPolylineRenderer.ComputeContentHash(drawn);
+            Assert.NotEqual(recorded, first);
+            Assert.Equal(first, Parsek.Display.GhostTrajectoryPolylineRenderer.ComputeContentHash(launch.DrawnRecording(ship, 50000.0)));
+            Assert.NotEqual(first, Parsek.Display.GhostTrajectoryPolylineRenderer.ComputeContentHash(
+                coasts.ForLaunch(90000.0, false, 3.0).DrawnRecording(ship, 90000.0)));
+        }
+
+        [Fact]
+        public void TwoCoastsOfOneSizeAndNode_HaveTwoDigests()
+        {
+            OrbitSegment a = Segment(coast, Burn, CoastEnd), b = a, c = a;
+            b.inclination += 0.3;
+            c.meanAnomalyAtEpoch += 0.01;
+            ulong of = GhostMapPresence.OrbitListDigest(new List<OrbitSegment> { a });
+            Assert.NotEqual(of, GhostMapPresence.OrbitListDigest(new List<OrbitSegment> { b }));
+            Assert.NotEqual(of, GhostMapPresence.OrbitListDigest(new List<OrbitSegment> { c }));
+        }
+
         [Fact]
         public void ATurnedLaunchAimsAtTheStationFromItsTurnedPath()
         {
@@ -226,7 +267,7 @@ namespace Parsek.Tests
             StationApproachCoast coasts = Build(station, out _);
             // 80 s are 170 km along the orbit: no coast of 100 m/s reaches that.
             StationApproachCoast.Launch launch = coasts.ForLaunch(50000.0, false, 80.0);
-            Assert.True(launch == null || (!launch.OnTime && launch.CostMetersPerSecond <= StationApproachCoast.MaxCostMetersPerSecond));
+            Assert.True(launch == null || (!launch.OnTime && LoggedCost() <= StationApproachCoast.MaxCostMetersPerSecond));
         }
 
         [Fact]
