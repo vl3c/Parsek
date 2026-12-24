@@ -181,9 +181,6 @@ namespace Parsek.Tests
                             watched = s.Args["op"] == "start" ? -1 : watched;
                             if (watching) Follow();
                             break;
-                        case "MissionMark":
-                            log.Add("[Parsek][INFO][TestCommands] " + Parsek.TestCommands.TestCommandMissionMark.FormatMarkMessage(s.Args["label"], now));
-                            break;
                         case "SaveGame":
                             saves[s.Args["name"]] = now;
                             break;
@@ -249,6 +246,7 @@ namespace Parsek.Tests
         [InlineData("LP-11-kerbin-eeloo-three-launches.toml")]
         [InlineData("LP-12-sun-orbit-dres-three-launches.toml")]
         [InlineData("LP-15-ike-station-three-launches.toml")]
+        [InlineData("LP-16-kerbin-duna-orbit-ike.toml")]
         [InlineData("LP-13-minmus-station-three-launches.toml")]
         [InlineData("FFL-3-kerbin-duna-burn-round-the-sun.toml")]
         [InlineData("FFL-7-minmus-ground-duna-orbit.toml")]

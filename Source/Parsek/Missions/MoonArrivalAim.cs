@@ -192,6 +192,13 @@ namespace Parsek
 
         double IMoonAim.MoonExtraDegrees(double arrivalShiftSeconds, double pathDeg) => MoonExtraDegrees(pathDeg);
 
+        // Nothing waits on the way: the path turns by one angle up to the moon.
+        double IMoonAim.WayOnExtraDegrees(double arrivalShiftSeconds, double pathDeg, out double fromUT)
+        {
+            fromUT = double.NaN;
+            return 0.0;
+        }
+
         // How far round the planet's axis the moon stands from its node, counted its own way (radians).
         private double RoundAt(double mean)
         {

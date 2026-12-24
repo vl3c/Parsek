@@ -187,9 +187,15 @@ namespace Parsek
 
         public bool Reaches(double arrivalShiftSeconds, double pathDeg) => For(arrivalShiftSeconds, pathDeg).Found;
 
+        public double WayOnExtraDegrees(double arrivalShiftSeconds, double pathDeg, out double fromUT)
+        {
+            fromUT = FarSideUT;
+            return pathDeg == 0.0 ? 0.0 : For(arrivalShiftSeconds, pathDeg).FurtherDeg;
+        }
+
         public double MoonExtraDegrees(double arrivalShiftSeconds, double pathDeg)
         {
-            double further = pathDeg == 0.0 ? 0.0 : For(arrivalShiftSeconds, pathDeg).FurtherDeg;
+            double further = WayOnExtraDegrees(arrivalShiftSeconds, pathDeg, out _);
             return Math.IEEERemainder(further + moon.MoonExtraDegrees(pathDeg + further), 360.0);
         }
 
@@ -237,7 +243,7 @@ namespace Parsek
                     points = AimedCoast.Replace(points, a.Circle, planet) ?? points;
                 }
                 OrbitArrivalTurn.TurnedPieceSurface s = OrbitArrivalTurn.TurnPieceSurface(
-                    orbits, sections, points, planet.BodyName, a.FurtherDeg, a.FurtherDeg, fromUT: FarSideUT);
+                    orbits, sections, points, planet.BodyName, a.FurtherDeg, 0.0, fromUT: FarSideUT);
                 s.Sections = s.Sections ?? sections;
                 s.Points = s.Points ?? points;
                 surface.Recorded = recorded;

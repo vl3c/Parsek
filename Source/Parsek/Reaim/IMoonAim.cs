@@ -23,11 +23,16 @@ namespace Parsek.Reaim
         /// <summary>How many degrees further than the path the part at the moon turns.</summary>
         double MoonExtraDegrees(double arrivalShiftSeconds, double pathDeg);
 
+        /// <summary>How many degrees further than the path the way on turns from <paramref name="fromUT"/> on: that of a
+        /// ship that waits there in the orbit it flies. 0 for one that does not.</summary>
+        double WayOnExtraDegrees(double arrivalShiftSeconds, double pathDeg, out double fromUT);
+
         /// <summary>The orbits of a recording, already turned by <paramref name="pathDeg"/>, with its coasts to and
         /// from the moon aimed again; or the list itself.</summary>
         List<OrbitSegment> PutInto(List<OrbitSegment> turned, string recordingId, double arrivalShiftSeconds, double pathDeg);
 
-        /// <summary>The recording as it is before that turn, its samples on those coasts moved onto them; or itself.</summary>
+        /// <summary>The recording as it is before that turn, its samples on those coasts moved onto them; or itself. What
+        /// <see cref="WayOnExtraDegrees"/> turns further is left to the clock's turn (<c>LaunchSideTurn</c>).</summary>
         IPlaybackTrajectory TrajectoryOf(IPlaybackTrajectory recorded, double arrivalShiftSeconds, double pathDeg);
 
         /// <summary>Everything the answers above hang on that differs between two plans of the same recordings, for the

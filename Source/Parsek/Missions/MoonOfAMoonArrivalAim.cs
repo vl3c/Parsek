@@ -63,6 +63,13 @@ namespace Parsek
 
         double IMoonAim.MoonExtraDegrees(double arrivalShiftSeconds, double pathDeg) => MoonExtraDegrees(pathDeg);
 
+        // Nothing waits on the way: the path turns by one angle up to the moon.
+        double IMoonAim.WayOnExtraDegrees(double arrivalShiftSeconds, double pathDeg, out double fromUT)
+        {
+            fromUT = double.NaN;
+            return 0.0;
+        }
+
         public bool Meets(double arrivalShiftSeconds, double pathDeg)
             => outer.Meets(arrivalShiftSeconds, pathDeg) && inner.Meets(arrivalShiftSeconds, pathDeg);
 

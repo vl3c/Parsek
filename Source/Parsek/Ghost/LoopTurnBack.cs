@@ -241,8 +241,14 @@ namespace Parsek
         /// before. The placement itself for a launch that does not wait. Pure.</summary>
         internal LoopTurnBack For(double recordedUT)
         {
-            if (PathTurn == null || !(PathWait.Seconds > 0.0) || double.IsNaN(recordedUT))
+            if (double.IsNaN(recordedUT))
                 return this;
+            if (PathTurn == null || !(PathWait.Seconds > 0.0))
+            {
+                LoopTurnBack leg = this;
+                leg.LaunchTurn = LaunchTurn?.At(recordedUT);
+                return leg;
+            }
             bool over = PathTurn.IsPastWait(recordedUT);
             double flown = over ? PathWait.Seconds : 0.0;
             LoopTurnBack line = this;

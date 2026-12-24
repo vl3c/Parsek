@@ -562,8 +562,8 @@ namespace Parsek.Reaim
         /// (identification declines them). <paramref name="groundTailBody"/> (a launch piece,
         /// <see cref="GroundTailBody"/>) keeps the predicted path that ends on that body's ground as
         /// recorded: the playback turns it with the planet. <paramref name="launchTurnAxis"/> (a launch piece
-        /// from a moon with a tilted orbit) turns the orbits about that axis instead of the pole. What starts before
-        /// <paramref name="fromUT"/> stays as recorded. Pure.
+        /// from a moon with a tilted orbit) turns the orbits about that axis instead of the pole. An orbit that starts
+        /// before <paramref name="fromUT"/> stays as recorded. Pure.
         /// </summary>
         internal static TurnedPieceSurface TurnPieceSurface(
             IReadOnlyList<OrbitSegment> segments, List<TrackSection> sections, List<TrajectoryPoint> points,
@@ -595,15 +595,15 @@ namespace Parsek.Reaim
                         sec.checkpoints = cps;
                     }
                     if (shift && sec.referenceFrame == ReferenceFrame.Absolute)
-                        sec.frames = ShiftPointsOnBody(sec.frames, bodies, bodyFixedTurnDeg, fromUT);
+                        sec.frames = ShiftPointsOnBody(sec.frames, bodies, bodyFixedTurnDeg);
                     if (shift)
-                        sec.bodyFixedFrames = ShiftPointsOnBody(sec.bodyFixedFrames, bodies, bodyFixedTurnDeg, fromUT);
+                        sec.bodyFixedFrames = ShiftPointsOnBody(sec.bodyFixedFrames, bodies, bodyFixedTurnDeg);
                     turned.Add(sec);
                 }
                 result.Sections = turned;
             }
             if (shift && points != null && AnyPointOnBody(points, bodies))
-                result.Points = ShiftPointsOnBody(points, bodies, bodyFixedTurnDeg, fromUT);
+                result.Points = ShiftPointsOnBody(points, bodies, bodyFixedTurnDeg);
             return result;
         }
 
@@ -645,14 +645,13 @@ namespace Parsek.Reaim
             return false;
         }
 
-        private static List<TrajectoryPoint> ShiftPointsOnBody(
-            List<TrajectoryPoint> pts, TurnedBodies bodies, double turnDeg, double fromUT)
+        private static List<TrajectoryPoint> ShiftPointsOnBody(List<TrajectoryPoint> pts, TurnedBodies bodies, double turnDeg)
         {
             if (pts == null || !AnyPointOnBody(pts, bodies))
                 return pts;
             var shifted = new List<TrajectoryPoint>(pts.Count);
             for (int p = 0; p < pts.Count; p++)
-                shifted.Add(!(pts[p].ut < fromUT) && bodies.Covers(pts[p].bodyName)
+                shifted.Add(bodies.Covers(pts[p].bodyName)
                     ? ShiftBodyFixedPoint(pts[p], turnDeg)
                     : pts[p]);
             return shifted;
