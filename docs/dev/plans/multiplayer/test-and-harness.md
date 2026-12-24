@@ -1763,6 +1763,10 @@ Landed with R3E-11 (2026-12-23), whose table it proves; it needs no simulator.
   warps to 400 s after A's launch and wants A's ship in the air. What is left is to fly them, on one
   leased copy of `stock-tree`: `python tools/campaign_runner.py run --lease --ladder race-mun --name
   <run>`; then the batch splits are pinned whole and the structure facets read.
+- **As flown (2026-12-24, at 2a847a267):** all three green on their first flight, 932, 985 and 839 s.
+  Bob reached space at UT 22141.06 and the orbit at 22219.65, Ana flew by the Mun at 104493.62; the last board
+  reads Bob 2.00 points and Ana 1.00. Two ghosts of Ana's flight were over Bob's pad, no vessel, no
+  collider, no antenna. Funds and science sufficed at site 2, so no extra hop.
 - **Proof:** the lanes; T-38's leak scan gated; the board rows exact (section 4b) up to
   RCA-2's sync head.
 - **Registers:** catalog, D19 `campaign`, status, tag `race`.

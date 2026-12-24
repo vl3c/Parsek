@@ -2,7 +2,7 @@
 # CS-4b-career-tracking-station, CS-5-career-mun-flyby. Do not edit: change those and run the tool again.
 # What the flight and its patterns mean is written in the CS spec.
 #
-# AUTHORED 2026-12-23, NEVER FLOWN. Ana starts from the folder RCB-1-earlier-orbit left and launches at UT 87800.
+# LIVE-PROVEN 2026-12-24. Ana starts from the folder RCB-1-earlier-orbit left and launches at UT 87800.
 # Holds after the load: ReachedSpace Bob, Kerbin/Orbit Bob.
 # Holds after the flight: ReachedSpace Bob, Kerbin/Orbit Bob, Mun/Flyby Ana.
 # The race patterns stop at the first board (`gate` in the schedule).
@@ -203,7 +203,7 @@ required = [
   "Game state: FundsChanged -2932 \\(VesselRollout\\)",
   "ground-truth game mode=CAREER pools=funds,science,reputation",
   "result: hardFailures=0 ",
-  "BATCH_COMPLETE v1 total=3 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=LedgerGroundTruth scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=LedgerGroundTruth scene=FLIGHT",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
