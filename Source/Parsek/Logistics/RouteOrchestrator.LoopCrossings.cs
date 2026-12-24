@@ -722,7 +722,7 @@ namespace Parsek.Logistics
         /// <c>(UT - anchor) / cadence</c>, so a later change of that clock (a destination station
         /// moved and back, todo ROUTES-FINISH-1-0-6 C3) can be carried over. Cleared on an
         /// unreserved scheduled unit, whose index counts its launch list, not a lattice: its
-        /// cursors keep today's rule (they count whatever clock the unit runs).
+        /// cursors count whatever list the unit runs (<see cref="LowerCursorsAheadOfSchedule"/>).
         /// </summary>
         internal static void StampCursorClock(Route route, GhostPlaybackLogic.LoopUnit unit)
         {
@@ -768,7 +768,8 @@ namespace Parsek.Logistics
         /// nor owes more than the current window; a save already counted on this clock is inside
         /// that range and keeps its cursors. Without a usable <paramref name="currentUT"/> (NaN,
         /// a cold-load UT &lt;= 0, before the phase anchor) nothing is stamped and the next tick
-        /// tries again; a scheduled unit is never stamped (today's rule). When
+        /// tries again; a scheduled unit is never stamped, its cursors only come down to its launches
+        /// (<see cref="LowerCursorsAheadOfSchedule"/>). When
         /// that clock's cadence is not the unit's, every consumed cursor (the route's and each
         /// stop's) converts through <see cref="RouteLoopClock.ConvertCursorBetweenClocks"/>, the
         /// window modulo anchor resets (as the basis rebase does, so the next owed window adopts
@@ -839,13 +840,14 @@ namespace Parsek.Logistics
             else
             {
                 // No stamp on an unreserved unit: the clock the cursors counted is unknown (a
-                // route saved before the stamp, or reset). A scheduled unit keeps today's rule
-                // (no stamp); a lattice unit has its cursors clamped into this clock's current
-                // cycle, then stamped, so a later change of the clock converts.
+                // route saved before the stamp, or reset). A scheduled unit takes no stamp,
+                // and a cursor ahead of its launches comes down to them; a lattice unit has
+                // its cursors clamped into this clock's current cycle, then stamped, so a
+                // later change of the clock converts.
                 if (!IsStampableClock(unit))
                 {
-                    if (listed)
-                        ReleaseCursorsParkedAtOldLaunchCap(route, unit, currentUT);
+                    if (listed && !ReleaseCursorsParkedAtOldLaunchCap(route, unit, currentUT))
+                        LowerCursorsAheadOfSchedule(route, unit, currentUT);
                     StampCursorClock(route, unit);
                     return false;
                 }
@@ -944,6 +946,50 @@ namespace Parsek.Logistics
                 ParsekLog.Info(Tag, line);
             else
                 ParsekLog.Verbose(Tag, line);
+            return moved > 0;
+        }
+
+        /// <summary>
+        /// A cursor ahead of the launch of <paramref name="unit"/>'s list that is up now counted another list:
+        /// the launches of a mission can change with the game's version or with what the mission needs, and a
+        /// list with fewer launches has not got that far (39 on day 200 of the old list, 1 on the new). Read as
+        /// it stands it would keep the route from delivering until the list gets there, so it comes down to
+        /// the newest launch whose dock has passed: nothing is owed, and the next dock delivers. A list's own
+        /// cursors are never ahead of it: a delivery sets them to the launch that docks, and a load brings
+        /// back the cursors saved with the clock. A cursor on the launch that is up stays, whether its dock
+        /// has passed or not: a station read anew can move that dock by seconds, and lowering it then would
+        /// deliver twice. Returns true when a cursor moved.
+        /// </summary>
+        internal static bool LowerCursorsAheadOfSchedule(
+            Route route, GhostPlaybackLogic.LoopUnit unit, double currentUT)
+        {
+            long highest = route.LastObservedLoopCycleIndex;
+            int stopCount = route.Stops?.Count ?? 0;
+            for (int i = 0; i < stopCount; i++)
+                if (route.Stops[i] != null)
+                    highest = Math.Max(highest, route.Stops[i].LastFiredCycleIndex);
+            if (highest < 0 || double.IsNaN(currentUT) || double.IsInfinity(currentUT) || currentUT <= 0.0
+                || !RouteLoopClock.TryGetRouteLoopState(unit, currentUT, out _, out long launch, out _)
+                || highest <= launch)
+                return false;
+            long newest = NewestPassedCycleDockIndex(route, unit, currentUT, out bool inSpan);
+            if (!inSpan)
+                return false;
+
+            long prevObserved = route.LastObservedLoopCycleIndex;
+            int moved = 0;
+            route.LastObservedLoopCycleIndex = ClampCursor(prevObserved, -1L, newest, ref moved);
+            for (int i = 0; i < stopCount; i++)
+                if (route.Stops[i] != null)
+                    route.Stops[i].LastFiredCycleIndex =
+                        ClampCursor(route.Stops[i].LastFiredCycleIndex, -1L, newest, ref moved);
+            route.WindowAnchorCycleIndex = -1;
+            ParsekLog.Info(Tag,
+                $"Route cursor clock: route {ShortIdForLog(route)} cursors were ahead of its launches " +
+                $"(the list has fewer than before): dockCycle={newest.ToString(IC)} " +
+                $"lastObserved {prevObserved.ToString(IC)}->{route.LastObservedLoopCycleIndex.ToString(IC)} " +
+                $"stops={stopCount.ToString(IC)} cursorsLowered={moved.ToString(IC)} " +
+                $"at ut={currentUT.ToString("R", IC)}");
             return moved > 0;
         }
 

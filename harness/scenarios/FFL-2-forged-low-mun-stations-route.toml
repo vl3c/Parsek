@@ -3,7 +3,7 @@ id = "FFL-2-forged-low-mun-stations-route"
 tier = "operator"
 # =====================================================================================
 # A SUPPLY ROUTE FROM A STATION 20 KM OVER THE MUN TO ONE 200 KM UP DOCKS ON TWO LAUNCHES.
-# AUTHORED 2026-12-24, NOT FLOWN YET. Its first version read todo ROUTE-LOW-STATION-READS-AS-GROUND (a first
+# AUTHORED 2026-12-24, LIVE-PROVEN the same day (`2026-12-24_1149`, first flight). Its first version read todo ROUTE-LOW-STATION-READS-AS-GROUND (a first
 # launch after 122 days, a dock 5.9 km beside the station) and was turned round with the fix, before any flight.
 #
 # RULES (docs/dev/route-and-loop-rules.md): between two stations round one body the ship leaves docked, circles
@@ -35,7 +35,7 @@ tier = "operator"
 #   6 fail fast: retry "none".                 7 windows: recordings, counters and tank reads exact.
 #   8 tier operator; expected wall about 420 s. 9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
-description = "NOT FLOWN YET. A made-up flight (preset forged-mun-low-two-stations) from a station 20 km over the Mun to one 200 km up, run as a supply route: it leaves within the hour, the ship is seen leaving the low station, and it docks at the live high station on two launches running, 10 LiquidFuel each time (todo ROUTE-LOW-STATION-READS-AS-GROUND, fixed 2026-12-24)."
+description = "A made-up flight (preset forged-mun-low-two-stations) from a station 20 km over the Mun to one 200 km up, run as a supply route: it leaves within the hour, the ship is seen leaving the low station, and it docks at the live high station on two launches running, 10 LiquidFuel each time (todo ROUTE-LOW-STATION-READS-AS-GROUND, fixed 2026-12-24)."
 instanceProfile = "stock-minimal"
 tags = ["FFL-2", "forged-flight", "logistics", "route", "low-orbit", "station", "docking", "mun", "flown"]
 

@@ -2,6 +2,9 @@
 // in the station's own plane. The whole recorded flight is turned with the body, so takeoff, climb and fallen stages stay
 // exactly on their ground. The ship leaves when the station then passes the turned meeting point: early or late by no more
 // than the station's own margin, and beside it by no more than 2% of its speed can move the ship over on the last quarter lap.
+// Its way there is turned from the recorded one by no more than SLANT, a tenth of its speed: on the other side of its orbit a
+// station with a steep tilt crosses the very same point the other way, north instead of south.
+const SLANT = 0.1;
 function pad(body, Bo, tilt = 0, turn = 0, park = false) {
   const lo = O[body].lo,
     s = same(body, [lo, lo], Bo, 0, turn),
@@ -19,7 +22,13 @@ function pad(body, Bo, tilt = 0, turn = 0, park = false) {
 // a point of the station's plane (the launch site lies at angle -90 degrees in it) in space; z points north
 const in3 = (c, [x, y]) => [x * Math.cos(c.tilt), y, x * Math.sin(c.tilt)],
   spin = ([x, y, z], a) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a), z];
-// a launch at L: how late the station is at its nearest, and how far beside the turned meeting point it passes then
+const speed = (c, s) => {
+  const p = in3(c, posB(c, s - 0.5)),
+    q = in3(c, posB(c, s + 0.5));
+  return [q[0] - p[0], q[1] - p[1], q[2] - p[2]];
+};
+// a launch at L: how late the station is at its nearest, how far beside the turned meeting point it passes then, and how far
+// its way there is turned (slant, as a share of its speed)
 function passing(c, L, ph) {
   const m = spin(c.meet, c.wr * L),
     s0 = L + c.tau - ph,
@@ -35,8 +44,13 @@ function passing(c, L, ph) {
     if (d(a) < d(b)) hi = b;
     else lo = a;
   }
-  return { late: (lo + hi) / 2, miss: d((lo + hi) / 2) };
+  const late = (lo + hi) / 2,
+    v = speed(c, s0 + late),
+    was = speed(c, 0),
+    u = spin(was, c.wr * L);
+  return { late, miss: d(late), slant: Math.hypot(v[0] - u[0], v[1] - u[1], v[2] - u[2]) / Math.hypot(...was) };
 }
+const good = (c, q) => Math.abs(q.late) <= c.tol && q.miss <= c.far && q.slant <= SLANT;
 // the first pass: at the start the station is (ph - tau) seconds of its lap behind
 function pass0(c, ph) {
   const w = ((c.back ? -1 : 1) * TAU) / c.TB;
@@ -47,7 +61,7 @@ function padTurned(c, due, ph) {
   for (let k = Math.ceil((due - p0) / c.pass - 1e-9), z = 0; z < 4096; z++, k++) {
     const L = p0 + k * c.pass,
       q = passing(c, L, ph);
-    if (Math.abs(q.late) > c.tol || q.miss > c.far) continue;
+    if (!good(c, q)) continue;
     const dock = L + c.tau + q.late;
     return { L, G: L, E: dock, dock, n: 0, nb: 0, x: 0, miss: q.miss, ok: true };
   }
@@ -59,7 +73,7 @@ function padUse(c, ph) {
   const p0 = pass0(c, ph);
   for (let k = 0; k < 360; k++) {
     const q = passing(c, p0 + k * c.pass, ph);
-    if (Math.abs(q.late) <= c.tol && q.miss <= c.far) n++;
+    if (good(c, q)) n++;
   }
   return n / 360;
 }

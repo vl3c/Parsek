@@ -18,6 +18,8 @@ namespace Parsek
         // section or a live vessel; a Relative composition carries its parent's.
         public readonly string BodyFixedRecordingId;
         public readonly string BodyFixedBodyName;
+        // The pose is a live vessel's own, not a recorded one.
+        public readonly bool IsLiveVessel;
 
         public AnchorPose(
             Vector3d worldPos,
@@ -25,7 +27,8 @@ namespace Parsek
             int resolvedSectionIndex,
             string resolvedRecordingId = null,
             string bodyFixedRecordingId = null,
-            string bodyFixedBodyName = null)
+            string bodyFixedBodyName = null,
+            bool isLiveVessel = false)
         {
             WorldPos = worldPos;
             WorldRotation = TrajectoryMath.SanitizeQuaternion(worldRotation);
@@ -33,6 +36,7 @@ namespace Parsek
             ResolvedRecordingId = resolvedRecordingId;
             BodyFixedRecordingId = bodyFixedRecordingId;
             BodyFixedBodyName = bodyFixedBodyName;
+            IsLiveVessel = isLiveVessel;
         }
     }
 
@@ -278,7 +282,8 @@ namespace Parsek
                 livePose.Value.pos,
                 livePose.Value.rot,
                 resolvedSectionIndex: -1,
-                resolvedRecordingId: recording.RecordingId);
+                resolvedRecordingId: recording.RecordingId,
+                isLiveVessel: true);
             RecordLiveBoundAnchor(recording.RecordingId);
             LogLiveAnchorBindDecision(context, recording, ut, bound: true);
             return true;

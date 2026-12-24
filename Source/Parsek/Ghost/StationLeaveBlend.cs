@@ -1,0 +1,122 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Parsek
+{
+    /// <summary>
+    /// The station approach's hand-over run backwards. A stretch recorded beside a station of the
+    /// flight's own tree is drawn beside that station itself while it is in the world
+    /// (RelativeAnchorResolver.TryBindLiveLaunchMatchedAnchorPose), and what follows it in the same
+    /// recording on its own recorded path. The live station is never exactly where the recording had it,
+    /// so the anchor goes over from the live pose to the recorded one before the stretch ends. A stretch
+    /// that ends its recording (at a dock) is left alone: the approach to that dock is drawn on the live
+    /// station (<see cref="LoopStationAnchor"/>). One rule for loops, routes and a plain replay.
+    /// </summary>
+    internal static class StationLeaveBlend
+    {
+        /// <summary>A live station farther than this from its recorded place is at another phase of its
+        /// orbit, not beside its recorded self: a hand-over would send the ship across the sky.</summary>
+        internal const double MaxGapMeters = 50000.0;
+
+        /// <summary>
+        /// The hand-over of the stretch beside one station that section <paramref name="sectionIndex"/>
+        /// belongs to: from the last instant the ship was within
+        /// <see cref="LoopStationAnchor.DockingApproachMeters"/> of it, at least
+        /// <see cref="LoopStationAnchor.MinHandOverSeconds"/> long and inside the stretch, to the stretch's
+        /// end. False when the section is not Relative, or the stretch ends the recording or goes straight
+        /// over to another anchor. Pure.
+        /// </summary>
+        internal static bool TryFindHandOver(
+            IReadOnlyList<TrackSection> sections, int sectionIndex, IReadOnlyDictionary<string, Recording> recordings,
+            out double startUT, out double endUT)
+        {
+            startUT = endUT = double.NaN;
+            if (sections == null || sectionIndex < 0 || sectionIndex >= sections.Count
+                || sections[sectionIndex].referenceFrame != ReferenceFrame.Relative)
+                return false;
+            int last = sectionIndex, first = sectionIndex;
+            for (int next = last; next >= 0; next = NextBeside(sections, last, 1, recordings))
+                last = next;
+            if (last + 1 >= sections.Count || sections[last + 1].referenceFrame == ReferenceFrame.Relative)
+                return false;
+            for (int before = first; before >= 0; before = NextBeside(sections, first, -1, recordings))
+                first = before;
+            endUT = sections[last].endUT;
+            startUT = Math.Max(sections[first].startUT,
+                Math.Min(LastInstantClose(sections, first, last), endUT - LoopStationAnchor.MinHandOverSeconds));
+            return endUT > startUT;
+        }
+
+        /// <summary>How far the anchor stands on the live station at <paramref name="ut"/>: 1 up to
+        /// <paramref name="startUT"/>, 0 from <paramref name="endUT"/>. Pure.</summary>
+        internal static double LiveWeight(double ut, double startUT, double endUT)
+        {
+            if (!(ut > startUT))
+                return 1.0;
+            return ut >= endUT ? 0.0 : 1.0 - LoopStationAnchor.Smoothstep((ut - startUT) / (endUT - startUT));
+        }
+
+        /// <summary>Moves <paramref name="position"/> and <paramref name="rotation"/> (the live station)
+        /// towards the recorded pose of the ship's own path by <paramref name="liveWeight"/>. False, with both untouched, when the
+        /// two are more than <see cref="MaxGapMeters"/> apart. Pure.</summary>
+        internal static bool TryApply(
+            double liveWeight, Vector3d recordedPosition, Quaternion recordedRotation,
+            ref Vector3d position, ref Quaternion rotation, out double gapMeters)
+        {
+            gapMeters = (recordedPosition - position).magnitude;
+            if (!(gapMeters <= MaxGapMeters))
+                return false;
+            position = LoopStationAnchor.BlendPosition(recordedPosition, position, liveWeight);
+            rotation = LoopStationAnchor.BlendRotation(recordedRotation, rotation, liveWeight);
+            return true;
+        }
+
+        private static double LastInstantClose(IReadOnlyList<TrackSection> sections, int first, int last)
+        {
+            const double close = LoopStationAnchor.DockingApproachMeters;
+            for (int k = last; k >= first; k--)
+            {
+                List<TrajectoryPoint> frames = sections[k].frames;
+                for (int i = (frames?.Count ?? 0) - 1; i >= 0; i--)
+                {
+                    TrajectoryPoint p = frames[i]; // metres along the station's own axes
+                    if (p.latitude * p.latitude + p.longitude * p.longitude + p.altitude * p.altitude < close * close)
+                        return p.ut;
+                }
+            }
+            return double.NegativeInfinity;
+        }
+
+        // The next section beside the same station after (step 1) or before (step -1) section k, -1 for none.
+        // The recorder may leave the station's side for a frame or two (a section of its own path), which is
+        // no end of the stretch.
+        private static int NextBeside(
+            IReadOnlyList<TrackSection> sections, int k, int step, IReadOnlyDictionary<string, Recording> recordings)
+        {
+            for (int j = k + step; j >= 0 && j < sections.Count; j += step)
+            {
+                double gap = step > 0 ? sections[j].startUT - sections[k].endUT : sections[k].startUT - sections[j].endUT;
+                if (gap > LoopStationAnchor.RunGapToleranceSeconds)
+                    return -1;
+                if (sections[j].referenceFrame == ReferenceFrame.Relative)
+                    return SameStation(sections[k].anchorRecordingId, sections[j].anchorRecordingId, recordings) ? j : -1;
+            }
+            return -1;
+        }
+
+        // The station's own recording is cut where something docks with it or leaves it.
+        private static bool SameStation(string a, string b, IReadOnlyDictionary<string, Recording> recordings)
+        {
+            a = GhostPlaybackLogic.NormalizeTurnBackAnchorId(a);
+            b = GhostPlaybackLogic.NormalizeTurnBackAnchorId(b);
+            if (a.Length == 0 || b.Length == 0)
+                return false;
+            return string.Equals(a, b, StringComparison.Ordinal)
+                || (recordings != null && recordings.TryGetValue(a, out Recording ra) && ra != null
+                    && recordings.TryGetValue(b, out Recording rb) && rb != null
+                    && ra.VesselPersistentId != 0u && ra.VesselPersistentId == rb.VesselPersistentId
+                    && !VesselLaunchIdentity.GuidsConclusivelyDiffer(ra.RecordedVesselGuid, rb.RecordedVesselGuid));
+        }
+    }
+}

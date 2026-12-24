@@ -42,7 +42,7 @@ namespace Parsek
 
         /// <summary>The flight between planets is timed as 1.0.5 did, for a run that was under way when
         /// the timing changed (<see cref="UnitTiming.Earlier"/>): whole days of the launch planet, nothing
-        /// turned, no launch timed to a moon, no kept first leg. Nor is a flight to a moon turned.</summary>
+        /// turned, no launch timed to a moon, no kept first leg. Nor is a flight to a moon turned, or a landing waited for.</summary>
         internal readonly bool FollowsEarlierRules;
 
         /// <summary>Launches skip windows until a landing's wait at the target fits between them.</summary>

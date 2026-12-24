@@ -33,7 +33,7 @@ id = "LP-4-kerbin-jool-tylo-three-launches"
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "NOT FLOWN YET. Loops B35's recorded flight from Kerbin through Jool to Tylo (jool-tylo-recorded) for three launches running and stops at the edges of Kerbin, Jool and Tylo: none shows a step."
+description = "Loops B35's recorded flight from Kerbin through Jool to Tylo (jool-tylo-recorded) for three launches running and stops at the edges of Kerbin, Jool and Tylo: none shows a step."
 instanceProfile = "stock-minimal"
 tags = ["LP-4", "player-loop", "loop-playback", "re-aim", "arrival-hold", "seam-census", "kerbin", "jool", "tylo", "map-render", "flown"]
 
