@@ -751,6 +751,19 @@ downloadUrl = "https://github.com/linuxgurugamer/HullcamVDSContinued/releases/do
 sha256 = "0b2ff0a51113c04db6a97e13581ad270dd4881ed230cc135341340631a3cdfa0"
 gamedataFolders = ["HullCameraVDS"]
 
+[trajectories]
+# Trajectories 2.4.5.6 (linuxgurugamer, GPLv3): the path prediction mod the owner plays with
+# (todo TRAJECTORIES-OFF-IN-WATCH). It needs ToolbarControl, ClickThroughBlocker and ModuleManager
+# (dev install). No parts; it draws nothing until it is switched on. It writes its settings under
+# its own PluginData. Zip layout confirmed at the download of 2026-12-24: GameData/Trajectories/.
+# 162786 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "2.4.5.6"
+downloadUrl = "https://github.com/linuxgurugamer/KSPTrajectories/releases/download/2.4.5.6/Trajectories-1.12.5-2.4.5.6.zip"
+sha256 = "7d0b7ca679407ddcf3db93dc9636d25037b016fc13007da30bcf15f1236e348e"
+gamedataFolders = ["Trajectories"]
+
 [stationscience]
 # Station Science 2.6.2.1 (linuxgurugamer, CKAN MOARStationScience): labs and long experiments.
 # It needs SpaceTuxLibrary, pinned here at 0.0.9, for KSP_Log only. 7081830 bytes.

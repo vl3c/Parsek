@@ -2486,16 +2486,16 @@
   "Mission": {
    "levels": {
     "INFO": 46,
-    "VERBOSE": 64,
+    "VERBOSE": 65,
     "WARN": 15
    },
    "modules": {
     "Controllers": 3,
     "Ghost": 1,
-    "Missions": 77,
+    "Missions": 78,
     "UI": 44
    },
-   "sites": 125
+   "sites": 126
   },
   "MissionLoopFirstRun": {
    "levels": {
@@ -3109,16 +3109,16 @@
     "ERROR": 4,
     "INFO": 75,
     "VERBOSE": 161,
-    "WARN": 32,
+    "WARN": 33,
     "mixed": 9
    },
    "modules": {
     "Controllers": 2,
     "Logistics": 19,
     "Patches": 3,
-    "Recording": 257
+    "Recording": 258
    },
-   "sites": 281
+   "sites": 282
   },
   "Recording": {
    "levels": {
@@ -4083,16 +4083,16 @@
    "helperSites": 7,
    "levels": {
     "ERROR": 12,
-    "INFO": 498,
+    "INFO": 503,
     "VERBOSE": 236,
     "WARN": 192,
     "mixed": 4
    },
    "modules": {
-    "InGameTests": 941,
+    "InGameTests": 946,
     "TestCommands": 1
    },
-   "sites": 942
+   "sites": 947
   },
   "TestSub": {
    "levels": {
@@ -4182,6 +4182,17 @@
     "Controllers": 45
    },
    "sites": 45
+  },
+  "Trajectories": {
+   "levels": {
+    "INFO": 3,
+    "WARN": 3
+   },
+   "modules": {
+    "Controllers": 5,
+    "Patches": 1
+   },
+   "sites": 6
   },
   "TrajectoryMath": {
    "levels": {
@@ -4398,7 +4409,7 @@
  "totals": {
   "forwarders": 80,
   "nonLiteralSites": 237,
-  "sites": 13128,
-  "tags": 374
+  "sites": 13141,
+  "tags": 375
  }
 }
