@@ -11,7 +11,7 @@ namespace Parsek.Reaim
     /// orbit go by, so the moon stands where the turned arrival meets it. The ground of a moon that always
     /// shows its planet the same side has turned by psi with it, so a landing comes down on its spot.
     /// <para>One angle carries a moon that goes round evenly, near the plane of the planet's equator. At any
-    /// other the ships' last coast is aimed at the moon again in every window (<see cref="MoonArrivalAim"/>).
+    /// other the ships' last coast is aimed at the moon again in every window (<see cref="IMoonAim"/>).
     /// This file says which flights and which moons those are. Stored data and plain numbers only, pure.</para>
     /// </summary>
     internal static partial class OrbitArrivalTurn

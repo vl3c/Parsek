@@ -97,7 +97,7 @@ namespace Parsek.Reaim
 
         // The ships' last coast is aimed at that moon again in every window; null for a moon a turn alone
         // leads to.
-        internal MoonArrivalAim MoonAim;
+        internal IMoonAim MoonAim;
 
         /// <summary>The bodies whose orbits an arrival turned by <paramref name="psiDeg"/> turns.</summary>
         internal TurnedBodies ArrivalBodiesAt(double psiDeg)

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using Parsek.Reaim;
 using Xunit;
 using Xunit.Abstractions;
 using static Parsek.Tests.LoopRules.LandingCompanionTests;
@@ -75,8 +76,8 @@ namespace Parsek.Tests.LoopRules
         {
             AuditResult audit = RuleAudit.Run(l, Launches);
             List<RuleBreak> broken = Situations.Judge(l, audit);
-            // One launch in some comes in to Jool from a side these two cannot be reached on, and laps recorded round Jool are
-            // all flown (FarMoonArrivalTests). What is asked here is that every ship keeps to the flight then too.
+            // One launch in some comes in to Jool from the far side of what these two can be reached on, and laps recorded
+            // round Jool are all flown (FarMoonArrivalTests). What is asked here is that every ship keeps to the flight then too.
             if (moon == "Bop" || moon == "Pol")
                 broken.RemoveAll(b => b.Rule == LoopRule.EdgeWait || b.Rule == LoopRule.Wait || b.Rule == LoopRule.EdgeJump && b.What.StartsWith("into Jool"));
             Assert.True(broken.Count == 0, string.Join("\n", broken) + "\n" + audit.Table());
@@ -122,6 +123,39 @@ namespace Parsek.Tests.LoopRules
             double apart = Apart(l, Shown(l, Over(release, park.EndUT - 60.0)), Launches);
             Assert.True(apart < 1.0, apart.ToString("R", IC));
             KeepsTheRules(l, 1, moon);
+        }
+
+        /// <summary>The player takes the lander out of a running loop and puts it back in. The ship that stays in orbit turns
+        /// with the path, one that lands with the moon's ground, so nothing worked out for the one may be shown for
+        /// the other.</summary>
+        [Theory]
+        [InlineData("Bop", 40e3)]
+        [InlineData("Pol", 20e3)]
+        public void ALanderPutBackIntoTheLoop_IsDrawnBesideItsShip(string moon, double height)
+        {
+            ForgedFlight f = Down(moon, height);
+            FlightForge.Piece park = Park(f, moon);
+            double release = park.StartUT + 0.9 * (park.EndUT - park.StartUT);
+            List<Recording> ship = ShipRows(f);
+            LetGo(f, release);
+            StayInOrbit(f, ship, park.EndUT - 60.0);
+            f.PutInStore();
+            LoopFlight without = LoopFlight.FromStore(world, f.Name).Loop(m => m.ExcludedIntervalKeys.Add("mate-0")),
+                with = LoopFlight.FromStore(world, f.Name).Loop();
+            Assert.Equal(0.0, without.Unit.ReaimPlan.Value.MoonAim.MoonExtraDegrees(30.0));
+            Assert.NotEqual(0.0, with.Unit.ReaimPlan.Value.MoonAim.MoonExtraDegrees(30.0));
+            // What a window is remembered by, for the same recording under the two.
+            var arrives = with.Committed.First(r => r.OrbitSegments.Any(s => s.bodyName == "Sun")).OrbitSegments;
+            Assert.NotEqual(
+                ReaimWindowDigest.Compute(arrives, without.Unit.ReaimPlan.Value, with.Unit.ReaimSchedule.Value),
+                ReaimWindowDigest.Compute(arrives, with.Unit.ReaimPlan.Value, with.Unit.ReaimSchedule.Value));
+
+            IEnumerable<double> at = Shown(with, Over(release, park.EndUT - 60.0));
+            var probe = new ReplayProbe(without);
+            for (long k = 0; k < Launches; k++)
+                Drawn(without, probe, LiveAt(without, k, at.First()), false);
+            double apart = Apart(with, at, Launches);
+            Assert.True(apart < 1.0, apart.ToString("R", IC));
         }
 
         /// <summary>The lander comes back up and docks with its ship.</summary>

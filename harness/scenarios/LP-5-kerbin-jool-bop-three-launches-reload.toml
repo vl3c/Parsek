@@ -23,9 +23,8 @@ id = "LP-5-kerbin-jool-bop-three-launches-reload"
 #   1. Kerbin's edge has no step (`Kerbin to Sun ... clean`): the departure turn holds on every window.
 #   2. Bop is there when the ship reaches it (`Jool to Bop ... clean`), three arrivals of different lateness.
 #   3. A save and an F9 between Kerbin and Jool on launch 1 changes neither the launch nor the arrival.
-#   4. Launch 0 and 2 have no step at Jool's edge (`Sun to Jool ... clean`): the ship arrives later, it does not wait.
-# NOT PINNED: Sun to Jool on launch 1. Its path comes in from the other side of Jool, from where the burn to Bop would
-# cost too much, so it keeps to a side where it does not and turns a corner of one sphere at the edge.
+#   4. No launch has a step at Jool's edge (`Sun to Jool ... clean`): the ship arrives later, it does not wait. The path
+#      of launch 1 comes in from a side the burn to Bop would cost too much from, so it is aimed at another side.
 #
 # A RED MEANS: at Bop, a turn, a burn or a wait worked out for the wrong instant; at Jool, the ship standing at the
 # edge again; at Kerbin, the departure turn lost.
@@ -79,21 +78,26 @@ steps = [
   # The next launch, most of a Jool year later.
   { cmd = "StartLoopPlayback", args = { tree = "6ec68e87b782476f970a71df8c8b4685" }, label = "s1", expect = "OK", budget = 300 },
   # Launch 1: 60 s before the edge Kerbin to Sun, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+52776}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+52788}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+53016}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+53028}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+52571}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+52583}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+52811}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+52823}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Save and load on the way to Jool.
   { cmd = "SaveGame", args = { name = "quicksave" }, expect = "OK", budget = 120 },
   { cmd = "LoadGame", args = { save = "${runSave}", name = "quicksave", playerLoad = "true" }, expect = "OK", budget = 300 },
   { cmd = "StopRecording", expect = "OK" },
   { cmd = "DiscardTree", expect = "OK" },
   { cmd = "EnterMapView", expect = "OK", budget = 60 },
-  # Launch 1, after the load: 60 s before the edge Jool to Bop, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+25442824}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+25442836}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+25443064}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+25443076}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 1, after the load: 60 s before the edge Sun to Jool, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+22540842}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+22540854}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+22541070}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+22541082}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 1: 60 s before the edge Jool to Bop, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+25603369}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+25603381}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+25603609}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+25603621}", maxRate = "1" }, expect = "OK", budget = 180 },
   # And the one after it.
   { cmd = "StartLoopPlayback", args = { tree = "6ec68e87b782476f970a71df8c8b4685" }, label = "s2", expect = "OK", budget = 300 },
   # Launch 2: 60 s before the edge Kerbin to Sun, then 180 s after it.
@@ -140,6 +144,7 @@ required = [
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Sun to=Jool verdict=clean ",
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Jool to=Bop verdict=clean ",
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Kerbin to=Sun verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Sun to=Jool verdict=clean ",
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Kerbin to=Sun verdict=clean [\\s\\S]*?loadgame [\\s\\S]*?seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Jool to=Bop verdict=clean ",
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]2 from=Kerbin to=Sun verdict=clean ",
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]2 from=Sun to=Jool verdict=clean ",
@@ -150,7 +155,7 @@ forbidden = [
   "timejump refused reason=",
   "FORCED FAITHFUL",
   "from=Kerbin to=Sun verdict=(jump|unmeasured)",
-  "cycle=[uo][02] from=Sun to=Jool verdict=(jump|unmeasured)",
+  "from=Sun to=Jool verdict=(jump|unmeasured)",
   "from=Jool to=Bop verdict=(jump|unmeasured)",
   "reaim window fell back faithful",
 ]

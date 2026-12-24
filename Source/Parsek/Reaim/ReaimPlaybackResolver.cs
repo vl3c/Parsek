@@ -1042,7 +1042,7 @@ namespace Parsek.Reaim
                 arrivalTurned = true;
                 arrivalTurnDeg = landing.PsiDeg;
             }
-            if (plan.MoonAim != null && !plan.MoonAim.Meets(arrivalTurned ? arrivalTurnDeg : 0.0))
+            if (NeedsAnotherWayToTheMoon(plan, landing, aimed, arrivalTurned ? arrivalTurnDeg : 0.0))
             {
                 MeetTheMoon(
                     memberId, windowIndex, plan, schedule, launchBody, targetBody, departureUT, usedTofSeconds,

@@ -78,7 +78,7 @@ namespace Parsek.Reaim
                             burnUT, flight, landing.PsiDeg, ref shell, out cornerDeg, out notAimed);
                     }
                     notAimed = notLater ?? notAimed;
-                    if (plan.MoonAim != null && !plan.MoonAim.Meets(arrivalTurnDeg))
+                    if (NeedsAnotherWayToTheMoon(plan, landing, aimed, arrivalTurnDeg))
                     {
                         MeetTheMoonFromBurn(memberSegments, plan, window, schedule.TofSeconds, launchBody, targetBody,
                             burnUT, flight, ownTurnDeg, ref shell, ref landing, ref arrivalTurnDeg, out arrivesLaterSeconds, ref cornerDeg);

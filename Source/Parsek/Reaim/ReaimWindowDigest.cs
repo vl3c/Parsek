@@ -84,11 +84,8 @@ namespace Parsek.Reaim
             if (plan.ArrivalMoon != null)
                 h = Mix(h, plan.ArrivalMoon);
             if (plan.MoonAim != null)
-                foreach (MoonBend bend in plan.MoonAim.Bends.All)
-                {
-                    h = Mix(h, bend.CrossingUT);
-                    h = Mix(h, bend.JointUT);
-                }
+                foreach (double number in plan.MoonAim.TellsApart)
+                    h = Mix(h, number);
 
             h = Mix(h, schedule.Valid);
             h = Mix(h, schedule.Reason);

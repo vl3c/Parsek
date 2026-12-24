@@ -4,7 +4,7 @@ using System.Globalization;
 
 namespace Parsek.Reaim
 {
-    // The windows of a flight that ends at a moon a turn alone does not lead to (MoonArrivalAim): each is
+    // The windows of a flight that ends at a moon a turn alone does not lead to (IMoonAim): each is
     // drawn with the ships' last coast aimed at that moon again, and a window whose own turn leaves the moon
     // out of the ships' reach takes the nearest turn that does not.
     internal sealed partial class ReaimPlaybackResolver
@@ -39,7 +39,7 @@ namespace Parsek.Reaim
         }
 
         // The turns that leave the moon in reach, the nearest to the window's own first.
-        private static List<double> TurnsThatMeetTheMoon(MoonArrivalAim aim, double ownPsiDeg)
+        private static List<double> TurnsThatMeetTheMoon(IMoonAim aim, double ownPsiDeg)
         {
             var turns = new List<double> { NextToNoTurnDeg };
             AddSide(1.0);
@@ -66,6 +66,12 @@ namespace Parsek.Reaim
 
         // One path to the way in turned by psi, arriving later by so much. True: it is the window's.
         private delegate bool FlyTo(double psiDeg, double laterSeconds);
+
+        // The window's own answer leaves the moon out of reach, or turns the way in to where its path does not
+        // lead: that would jump at the edge, where another turn can have both.
+        private static bool NeedsAnotherWayToTheMoon(
+            in ReaimMissionPlan plan, in LandingAim.Window landing, bool aimed, double turnDeg)
+            => plan.MoonAim != null && (!plan.MoonAim.Meets(turnDeg) || (landing.TurnsTheWayIn && !aimed));
 
         /// <summary>
         /// Settles a window whose own turn leaves the moon out of reach: the nearest turn that does not, on a
@@ -133,11 +139,22 @@ namespace Parsek.Reaim
 
             bool Fly(double psi, double later)
             {
+                string d = decline;
+                LiveShell f = flown;
+                Orbit t = transfer;
+                double way = turn, edge = entryUT, start = launchTurn;
                 if (!TryAimAtTurnedEntry(memberId, windowIndex, plan, schedule, launchBody, targetBody, departureUT,
                         tofSeconds + later, prograde, usedCandidateIndex, hasDepartureOverride, centreTiltRepinned, psi,
-                        ref decline, ref flown, ref transfer, ref turn, ref entryUT, ref launchTurn,
-                        out string aimedLine, out double aimedCorner, out _))
+                        ref d, ref f, ref t, ref way, ref edge, ref start,
+                        out string aimedLine, out double aimedCorner, out _)
+                    || (later > 0.0 && LeavesTheSun(f, out _)))
                     return false;
+                decline = d;
+                flown = f;
+                transfer = t;
+                turn = way;
+                entryUT = edge;
+                launchTurn = start;
                 line = aimedLine;
                 corner = aimedCorner;
                 return true;
@@ -160,9 +177,12 @@ namespace Parsek.Reaim
 
             bool Fly(double psi, double later)
             {
+                LiveShell f = flown;
                 if (!TryAimFromBurn(memberSegments, plan, tofSeconds + later, launchBody, targetBody, burnUT, flight, psi,
-                        ref flown, out double aimedCorner, out _))
+                        ref f, out double aimedCorner, out _)
+                    || (later > 0.0 && LeavesTheSun(f, out _)))
                     return false;
+                flown = f;
                 corner = aimedCorner;
                 return true;
             }

@@ -75,9 +75,31 @@ namespace Parsek.Tests.LoopRules
                 || b.Rule == LoopRule.EdgeJump && passes != null && b.What.StartsWith("out of " + passes)
                 || b.Rule == LoopRule.Wait && longPark);
             Assert.True(broken.Count == 0, string.Join("\n", broken));
-            foreach (AuditRow r in audit.Rows.Where(r => r.Event.Kind == LoopEventKind.Edge && r.Event.Body == moon))
-                Assert.True(r.SphereFraction < 0.01, r.Event.Name + " misses by " + r.MissMeters.ToString("F0", IC) + " m");
+            if (edgeWaits == 0)
+                EdgesMeet(audit, plan.TargetBody, moon);
+            else
+                EdgesMeet(audit, moon);
             return audit;
+        }
+
+        // Read straight off the edges: Situations.Judge forgives a jump where the path turns a sharp corner.
+        private static void EdgesMeet(AuditResult audit, params string[] bodies)
+        {
+            foreach (AuditRow r in audit.Rows.Where(r => r.Event.Kind == LoopEventKind.Edge && bodies.Contains(r.Event.Body)))
+                Assert.True(r.SphereFraction < 0.01, r.Event.Name + " misses by " + r.MissMeters.ToString("F0", IC) + " m");
+        }
+
+        // Some launches come in to the planet from a side their ships cannot reach the moon on. Those take another turn
+        // whose path leads to it, not the turn of their landing ground with a jump to it at the planet's edge.
+        [Theory]
+        [InlineData("duna-ike-recorded", "Duna", "Ike")]
+        [InlineData("jool-bop-recorded", "Jool", "Bop")]
+        [InlineData("jool-pol-recorded", "Jool", "Pol")]
+        public void TwelveLaunches_MeetThePlanetAndTheMoon(string fixture, string planet, string moon)
+        {
+            AuditResult audit = Said(() => RuleAudit.Run(LoopFlight.Fixture(world, fixture).Loop(), 12));
+            output.WriteLine(audit.Table());
+            EdgesMeet(audit, planet, moon);
         }
 
         [Theory]

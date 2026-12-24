@@ -506,10 +506,12 @@ namespace Parsek.MapRender
         // Between a planet and its moon the drawn coast ends at the recorded instant the moon's leg starts. A coast
         // aimed at a moon turns a corner of up to some hundred m/s there, so read a minute late on orbits that
         // meet it would be off by a good part of a small moon's sphere. A clock that stood between the two frames
-        // leaves no such instant.
+        // leaves no such instant. The lead is a difference of two clocks, so on a launch that arrived later it is
+        // never quite 0 again.
         private bool IsReadAtMoonEdge(in Sample from, in Sample to, double edgeUT)
             => from.Seed.HasValue && Math.Abs(from.Seed.Value.endUT - edgeUT) <= 1e-3
-                && Math.Abs(from.Shift - to.Shift) <= 1.0 && from.LeadSeconds == 0.0 && to.LeadSeconds == 0.0
+                && Math.Abs(from.Shift - to.Shift) <= 1.0
+                && Math.Abs(from.LeadSeconds) <= 1.0 && Math.Abs(to.LeadSeconds) <= 1.0
                 && Usable(geometry.SoiRadius(from.Conic.bodyName)) && Usable(geometry.SoiRadius(to.Conic.bodyName));
 
         // The orbit went on from one built arc to the next around the same body: how far apart are the two

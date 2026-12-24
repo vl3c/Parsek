@@ -501,10 +501,12 @@ namespace Parsek.Tests.MapRender
         // The coast to the moon meets its orbit at 200 and turns a corner of 10 m/s there; the first frame past it is 30 s late.
         [Theory]
         [InlineData("Mun", 200.0, 0.0, true)]
+        [InlineData("Mun", 200.0, 0.0, true, 1.5e-8)] // a launch that arrived later: its lead is two clocks apart
+        [InlineData("Mun", 200.0, 0.0, false, 5.0)]
         [InlineData("Mun", 199.0, 0.0, false)]   // the orbits do not meet in time
         [InlineData("Mun", 200.0, 5.0, false)]   // the clock stood between the frames
         [InlineData("Sun", 200.0, 0.0, false)]   // the edge of a planet's own sphere
-        public void AReaimedGhostAtAMoonsEdge_IsReadWhereTheOrbitsMeet(string to, double coastEnds, double stood, bool atEdge)
+        public void AReaimedGhostAtAMoonsEdge_IsReadWhereTheOrbitsMeet(string to, double coastEnds, double stood, bool atEdge, double lead = 0.0)
         {
             var legs = new List<OrbitSegment> { Leg(100, coastEnds, "Kerbin", 5e6), Leg(200, 400, to, 5e6 + 1000.0) };
             geometry.Rates["Kerbin"] = 10.0;
@@ -512,6 +514,7 @@ namespace Parsek.Tests.MapRender
             before.Seed = legs[0];
             after.Seed = legs[1];
             before.Reaimed = after.Reaimed = true;
+            before.LeadSeconds = after.LeadSeconds = lead;
             See(before);
             See(after);
 
