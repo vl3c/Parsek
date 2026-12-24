@@ -4203,6 +4203,13 @@ def drive_seam(spec: Dict, instance_dir: str, run_save_name: str, proc,
                     mark_pair_ended(spec, logger, "barrier %s skipped"
                                     % hlib.barrier_name(step))
                 continue
+            if hlib.harness_step_kind(step) == hlib.RACE_FOLDER_STEP:
+                # A token that stays unresolved is refused with the step's args.
+                filled, substitutions, _ = hlib.substitute_step_args(step.get("args"), capture_store)
+                step = dict(step, args=filled)
+                for sub in substitutions:
+                    logger.info("Drive", "substituted id=%s arg=%s ref=%s value=%s"
+                                % (step_id, sub["arg"], sub["ref"], sub["value"]))
             row = run_harness_step(step, i, step_id, instance_dir, logger, spec=spec)
             result.harness_steps.append(row)
             if not row["met"] and result.harness_step_failure is None:

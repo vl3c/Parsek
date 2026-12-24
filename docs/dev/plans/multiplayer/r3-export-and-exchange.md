@@ -970,7 +970,7 @@ S9 flew on 2026-12-23 (`r0-spikes.md`, "As flown"); this text is written to its 
   left-click it only after a flight shows that it is fast in that save: its 392 milestones once made
   Parsek queue 1176 full recalculations of 4 to 5 s each (S9). Since #3569 one burst shares its
   recalculations (`CHEAT-4`, 2026-12-23: 392 milestones, two walks, 80 ms at most).
-- **As built** (branch `mp/r3e-09-debug-tools`; todo id `MP-DEBUG-TOOLS`). `Patches/DebugActionPatches.cs` (the
+- **As built** (merged #3609; todo id `MP-DEBUG-TOOLS`). `Patches/DebugActionPatches.cs` (the
   hooks), `Recording/DebugActions.cs` (what a press marks), `Recording/CheatOptionsWatch.cs` with
   `FlightRecorder.CheatOptions.cs` (the look once a second), `Recording/CheatSwitchMemory.cs` (the switches around
   the test mode), `RaceExport/RaceExportSource.Disclosure.cs` (what is shared). Where the text above is wrong or silent:
@@ -1004,7 +1004,7 @@ S9 flew on 2026-12-23 (`r0-spikes.md`, "As flown"); this text is written to its 
   - R6-01's drop and R6-05's note are built with it: see their "As built" in `r4-r6-board-and-rules.md`.
   - Cells: `DebugActionTests`, `DebugCompletionTests`, more in `FactCaptureTests`, `RaceExportSourceTests` and the
     standing's codec tests. `RaceFacts` has two more (`ACheatSwitchMarksARaceFlightOnly`,
-    `MaxProgressionMarksARaceFlightOnly`): the single-player half is green on RACE-20 (`2026-12-24_0143`), the race half waits for RACE-10. No
+    `MaxProgressionMarksARaceFlightOnly`): the single-player half is green on RACE-20 (`2026-12-24_0143`), the race half on RACE-10 (`2026-12-24_0236`). No
     in-game cell presses a comet button: no copy we have shows the page, so the comet tools stay not proven.
 - **Registers:** log tags. The design's 7.12 already has the out-of-reach list (S9's report).
 - **Size:** S-M. **Depends on:** R3E-08, R3E-15 (S9 is done). **PC:** yes. **Risk:** low.
@@ -2138,6 +2138,13 @@ Lands in R3E-18's pull request.
 - **Registers:** the category (SPACECENTER only) is hosted by T-29's RACE-9 (OV-09); a later
   test in it re-pins that spec's `total=` in the same pull request.
 - **Size:** S. **Depends on:** R3E-18, R3E-20. **PC:** yes. **Risk:** low.
+- **As built (2026-12-24, branch `mp/r3e-24-exchange-check`):** the cell is
+  `WhatIsSharedIsWholeForItsReader`. The save's own exchange runs into two temporary folders, a shared one and an own
+  mirror, with this player's race and join record and the settings of someone who has shared nothing yet. What is in the
+  shared one is then judged by its bytes alone: the standing reads and holds as many flights as the player shares, every
+  file has the proof the standing or its tree file gives it, and every flight has a ghost with parts. The folders go
+  again, but for a batch that is cancelled in the middle. RACE-9's save has no flight, so there an empty standing is shared; RACE-8 (T-25) runs the category over one
+  (`2026-12-24_0207`: `seq=1 flights=1 files=3 ghosts=1`).
 
 ### R3E-25 Uncounted parts, save marks and `contentDiffers` in the standing
 

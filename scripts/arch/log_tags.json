@@ -2959,12 +2959,12 @@
   },
   "RaceExchangeInGame": {
    "levels": {
-    "INFO": 6
+    "INFO": 7
    },
    "modules": {
-    "InGameTests": 6
+    "InGameTests": 7
    },
-   "sites": 6
+   "sites": 7
   },
   "RaceExport": {
    "levels": {
@@ -4583,7 +4583,7 @@
  "totals": {
   "forwarders": 81,
   "nonLiteralSites": 237,
-  "sites": 13450,
+  "sites": 13451,
   "tags": 390
  }
 }

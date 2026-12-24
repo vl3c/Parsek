@@ -102,6 +102,9 @@ namespace Parsek
             ParsekLog.Info(Tag, "Sync now requested");
         }
 
+        /// <summary><see cref="RequestSyncNow"/> was called and its poll has not begun.</summary>
+        internal bool IsSyncRequested => requested;
+
         internal RaceSyncDriver(IRaceFolder folder)
         {
             this.folder = folder;

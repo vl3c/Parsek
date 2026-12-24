@@ -1,0 +1,206 @@
+schema = 1
+id = "RACE-8-export-self-heal-offline"
+tier = "operator"
+# =====================================================================================
+# WHAT A PLAYER SHARES WHILE THE SHARED FOLDER IS AWAY, AND WHEN HIS FILES THERE ARE DAMAGED
+# (multiplayer T-25, docs/dev/plans/multiplayer/test-and-harness.md; design
+# docs/dev/design-competitive-multiplayer.md 7.6 and 7.15). LIVE-PROVEN `2026-12-24_0309`.
+#
+# MEASURED (139 s, at b843d9cb0): every pattern, RaceExchange 5 of 5 and every structure facet as declared.
+# The first flight, `2026-12-24_0207`, read the same but INVALID: the leak scan was armed (see [expectations.race]).
+#
+# WHAT IT PROVES, with the real recorder and the real shared folder (`${raceShared}`):
+#   offline    Ana's flight is shared into her own mirror while the folder is away. The game says so and
+#              copies nothing.
+#   later      The folder is back: the share made meanwhile goes out under its own number, with every file
+#              of the flight.
+#   quiet      A poll with nothing new shares nothing.
+#   self-heal  A share and her join record in the folder were changed and the flight's files deleted. One
+#              poll says nothing and does nothing, since a sync program may be at work; the second, 45 s
+#              later, puts everything back and tells the player once.
+#   whole      RaceExchange over a flight, which the save of RACE-9 does not have: the flight's files are derived
+#              twice with the same names, and what the game shares of them into a temporary folder reads,
+#              file by file, as another player's game reads it.
+#   structure  The folder at the end: no gap, no broken link, every named file there and as it was written,
+#              the save's own copy the same (report-only for now).
+#
+# `RaceCommand action=offline` is a switch in the exchange's transport: every request is answered as if the
+# folder were not there, and no file is touched. It lasts over the scenes of the save. `sync now=true` asks
+# for a poll, as Sync now in Settings does, and answers when that poll is over.
+#
+# THE DAMAGE is done by run.py between two steps (`raceFolder`), and `${me.playerId}` is the id `status`
+# answered with. The first share is `000001.pstd` in every run; the flight's files carry hashes in their
+# names, so their folder goes as a whole.
+#
+# HOW THE PATTERNS WERE CHECKED BEFORE A FLIGHT. Race8LaneLogTests (xUnit) plays these steps with a save and
+# a shared folder on the disk through the game's own setup, exchange, transport, repair and seam formatters,
+# runs the exchange cell over the flight, and matches every pattern below, required and forbidden.
+#
+# PRE-REGISTERED READINGS:
+#   - RACE-6 first when a step up to race8-cut-off is red: it flies the same flight.
+#   - `racecommand-sync-timeout`: a poll never ended. Read the last `[RaceSync]` lines.
+#   - `copied out` before race8-cut-off: the switch did not reach the transport the scene uses
+#     (ParsekRaceBoot keeps one per save and folder), or a load made a new one.
+#   - no `put back into the shared folder` after race8-damaged: the two polls were less than 45 s apart
+#     (their `Sync now requested` stamps), or the damage was not seen as one (`raceFolder` in harness.log).
+#   - `put back` before race8-damaged or before the second poll was asked for: the game's own poll, 60 s after
+#     the last one, came first. The Space Center ran much slower than 1x; no defect of the product.
+#   - `cannot be put back`: the own mirror lacks the file. A product defect.
+#   - `sharing stopped, two computers`: a file was found damaged again after it was put back. A product
+#     defect here, where nobody else writes.
+#   - a RaceExchange cell that skips: its `requires` text says what it did not find.
+#
+# TIME. One boot, one new game, one editor and one launch, 13 s of waits in the flight and 47 s for the
+# repair: 130 to 160 s, by RACE-6's parts.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) reuse - no lane damages the folder or cuts it off; the two
+# RaceExchange cells ride along; (2) three explicit-UT waits, each keyed on a mark; the 47 s are the game's
+# own patience (OwnHeal.CountsAfter, 45 s of the PC's clock) at 1x; (3)-(5) no burns, dwells or coasts;
+# (6) every step is deterministic, retry none; (7) recordings {0,0}: the save the lane was staged with stays
+# as it was; (8) operator, as every race lane; (9) flight_efficiency.py is owed after the first flight.
+# =====================================================================================
+description = "What a player shares while the shared folder is away, and the repair of files damaged there (multiplayer T-25): Ana commits a flight while the folder is cut off, which shares it into her own mirror only; back online it is copied out under its own number, a poll with nothing new shares nothing, and a changed share, a changed join record and the deleted flight files are put back after two polls with one message. Then the exchange cells run over the flight."
+instanceProfile = "stock-tree"
+tags = ["race", "RACE-8", "career", "new-game", "editor", "teleport", "offline", "self-heal"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/fresh-career"
+injectedRecordings = "none"
+craft              = []
+snapshotSaves      = ["${runSave}-a"]
+
+[fixture.race]
+sharedFolder = "empty"
+
+[driver]
+kind = "seam"
+# Budgets: LoadGame and RaceSetup 300 each, GoToEditor 120, LaunchFromEditor 180, StartRecording 180,
+# 3 WarpToUT, CommitTree and ExitToSpaceCenter 120 each, 7 RaceCommand sync 60 each, the batch 300 = 2400;
+# runtime 2800 adds the reads and FlushAndQuit.
+steps = [
+  { cmd = "LoadGame",         args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "RaceSetup",        args = { action = "create", race = "Cut Off", name = "Ana", folder = "${raceShared}", mode = "CAREER", preset = "Easy", look = "0", as = "fresh-career-a" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",       args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "RaceCommand",      args = { action = "sync" },                                    expect = "OK", budget = 60 },
+  { cmd = "RaceCommand",      args = { action = "status" },           label = "me",          expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race8-created" },                            expect = "OK" },
+
+  # ---- the folder goes away; a flight of a few seconds, RACE-6's ----
+  { cmd = "RaceCommand",      args = { action = "offline" },                                 expect = "OK" },
+  { cmd = "GoToEditor",       args = { facility = "VAB", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                                                expect = "OK", budget = 180 },
+  { cmd = "StartRecording",                                                                  expect = "OK", budget = 180 },
+  { cmd = "MissionMark",      args = { label = "race8-on-pad" },      label = "pad",         expect = "OK" },
+  { cmd = "WarpToUT",         args = { ut = "${pad.ut+3}", maxRate = "1" },                  expect = "OK", budget = 120 },
+  { cmd = "CheatTeleport",    args = { op = "orbit-direct", body = "Kerbin", sma = "700000" }, expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race8-in-orbit" },    label = "orbit",       expect = "OK" },
+  { cmd = "WarpToUT",         args = { ut = "${orbit.ut+10}", maxRate = "1" },               expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                   expect = "OK" },
+  { cmd = "CommitTree",                                                                      expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                   expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                               expect = "OK", budget = 120 },
+  { cmd = "RaceCommand",      args = { action = "sync", now = "true" },                      expect = "OK", budget = 60 },
+  { cmd = "MissionMark",      args = { label = "race8-cut-off" },                            expect = "OK" },
+
+  # ---- it is back: the share made meanwhile goes out, and then there is nothing to do ----
+  { cmd = "RaceCommand",      args = { action = "online" },                                  expect = "OK" },
+  { cmd = "RaceCommand",      args = { action = "sync", now = "true" },                      expect = "OK", budget = 60 },
+  { cmd = "MissionMark",      args = { label = "race8-out" },                                expect = "OK" },
+  { cmd = "RaceCommand",      args = { action = "sync", now = "true" },                      expect = "OK", budget = 60 },
+  { cmd = "MissionMark",      args = { label = "race8-quiet" },                              expect = "OK" },
+
+  # ---- her files in the folder are damaged: the first poll waits, the second puts them back ----
+  { harness = "raceFolder",   args = { op = "edit", path = "players/${me.playerId}/standings/000001.pstd" } },
+  { harness = "raceFolder",   args = { op = "edit", path = "players/${me.playerId}/player.cfg" } },
+  { harness = "raceFolder",   args = { op = "delete", path = "players/${me.playerId}/payload" } },
+  { cmd = "RaceCommand",      args = { action = "sync", now = "true" },                      expect = "OK", budget = 60 },
+  { cmd = "MissionMark",      args = { label = "race8-damaged" },     label = "damaged",     expect = "OK" },
+  { cmd = "WarpToUT",         args = { ut = "${damaged.ut+47}", maxRate = "1" },             expect = "OK", budget = 120 },
+  { cmd = "RaceCommand",      args = { action = "sync", now = "true" },                      expect = "OK", budget = 60 },
+  { cmd = "MissionMark",      args = { label = "race8-healed" },                             expect = "OK" },
+
+  # ---- the exchange's own cells, over a flight ----
+  { cmd = "RunTests",         args = { category = "RaceExchange" },                          expect = "OK", budget = 300 },
+  { cmd = "RaceCommand",      args = { action = "sync", now = "true" },                      expect = "OK", budget = 60 },
+  { cmd = "MissionMark",      args = { label = "race8-done" },                               expect = "OK" },
+  { cmd = "FlushAndQuit",                                                                    expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["career", "scene-ksc", "scene-editor", "scene-flight"]
+D19 = ["create", "export", "ingame"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+# Report-only for good: Ana is alone in her race, so no save has a rival id to scan for and an armed row would
+# read INVALID on every flight (RACE-15 to RACE-17 are the same).
+[expectations.race]
+gating = false
+
+# Report-only until its reading runs (T-21). The empty save, the flight, and once more when the Space Center
+# has something new to say of it. The damage is repaired, so nothing of it is left.
+[expectations.race.structure]
+gating = false
+players = 1
+[[expectations.race.structure.player]]
+slot = 0
+standings = { min = 2 }
+latestSeq = { min = 2 }
+latestComplete = { min = 2 }
+links = { min = 1 }
+behind = 0
+brokenLinks = 0
+gaps = 0
+unusable = 0
+missingFiles = 0
+changedFiles = 0
+mirrorDiffs = 0
+
+[expectations.logContracts]
+required = [
+  # ---- the first share goes out, then the folder is cut off ----
+  "\\[Race\\] Create: raceId=race_[0-9a-f]{32} playerId=p_[0-9a-f]{32} save=fresh-career-a slot=0 [\\s\\S]*?copied out seq=1 files=0 of=0\\s[\\s\\S]*?racecommand sync: lastSync=\\d{4}-\\S+Z ownSeq=1 ownFlights=0 rivals=0\\s[\\s\\S]*?racecommand status: [^\\n]* folder=ok [\\s\\S]*?MISSIONMARK label=race8-created ut=[\\s\\S]*?racecommand offline: changed=true",
+
+  # ---- the flight is shared into the own mirror, and the game knows that it is not out ----
+  "racecommand offline: changed=true[\\s\\S]*?\\[RaceSync\\] exported seq=(\\d+) flights=([1-9]\\d*) trees=1 [\\s\\S]*?shared folder: state=Offline reason=offline left=[1-9][\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=(\\d+) ownFlights=\\2 rivals=0\\s[\\s\\S]*?MISSIONMARK label=race8-cut-off ut=",
+
+  # ---- back online it goes out as it was numbered, with every file ----
+  "ownSeq=(\\d+) ownFlights=([1-9]\\d*) rivals=0\\s(?:(?!racecommand sync: )[\\s\\S])*?MISSIONMARK label=race8-cut-off ut=[\\s\\S]*?racecommand online: changed=true[\\s\\S]*?copied out seq=\\d+ files=([1-9]\\d*) of=\\3\\s[\\s\\S]*?shared folder: state=UpToDate left=0\\s[\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=\\1 ownFlights=\\2 rivals=0\\s[\\s\\S]*?MISSIONMARK label=race8-out ut=",
+  "MISSIONMARK label=race8-out ut=[\\s\\S]*?Sync now requested[\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=\\d+ ownFlights=[1-9]\\d* rivals=0\\s[\\s\\S]*?MISSIONMARK label=race8-quiet ut=",
+
+  # ---- the share, the join record and three files of the flight at least are put back ----
+  "MISSIONMARK label=race8-damaged ut=[\\s\\S]*?Sync now requested[\\s\\S]*?\\[RaceSync\\] put back into the shared folder: files=(?:[5-9]|\\d\\d) first=\\S+\\s[\\s\\S]*?Message posted: Files you shared were missing or changed in the shared folder\\. [\\s\\S]*?racecommand sync: lastSync=\\S+ [\\s\\S]*?MISSIONMARK label=race8-healed ut=",
+
+  # ---- the cells: with a flight none of them skips ----
+  "MISSIONMARK label=race8-healed ut=[\\s\\S]*?SharedFilesAreDerivedInSteps: flights=[1-9]\\d* files=[1-9]\\d*\\s[\\s\\S]*?MISSIONMARK label=race8-done ut=",
+  "MISSIONMARK label=race8-healed ut=[\\s\\S]*?WhatIsSharedIsWholeForItsReader: seq=1 flights=([1-9]\\d*) files=[1-9]\\d* ghosts=\\1\\s[\\s\\S]*?MISSIONMARK label=race8-done ut=",
+  "BATCH_COMPLETE v1 total=5 passed=5 failed=0 skipped=0 category=RaceExchange scene=SPACECENTER",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # Nothing leaves while the folder is cut off.
+  "racecommand offline: (?:(?!racecommand online: )[\\s\\S])*?copied out ",
+  # Nothing new is shared once the flight is out, neither for the quiet poll nor for the damage.
+  "MISSIONMARK label=race8-out ut=(?:(?!label=race8-healed)[\\s\\S])*?\\[RaceSync\\] exported seq=",
+  # One look proves nothing, and one repair is told once.
+  "MISSIONMARK label=race8-out ut=(?:(?!label=race8-damaged)[\\s\\S])*?put back into the shared folder: ",
+  "Message posted: Files you shared were missing[\\s\\S]*Message posted: Files you shared were missing",
+  "\\[RaceSync\\] own shared file is gone or changed and cannot be put back: ",
+  "\\[RaceSync\\] sharing stopped, two computers ",
+  "\\[RaceSync\\] own mirror: [^\\n]*(?:chain=(?!ok )|gaps=[1-9]|refused=[1-9])",
+  "\\[RaceSync\\] (?:not copied out|standing passed over): ",
+]
+
+[runtime]
+budgetSeconds = 2800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

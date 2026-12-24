@@ -2,17 +2,20 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
 
 namespace Parsek.InGameTests
 {
     /// <summary>
     /// Live proof of the race exchange (multiplayer R3E-01): the local race folder does on the real
     /// disk, under the running game's own path, what the exchange asks of it. Hosted by RACE-9 (a
-    /// race save); R3E-24 adds the exchange check.
+    /// race save) and by RACE-8, whose save has a flight to share.
     /// </summary>
     public class RaceExchangeTests
     {
         private const string Tag = "RaceExchangeInGame";
+        /// <summary>The most an exchange may take before the check gives up.</summary>
+        private const double ExchangeSeconds = 60;
 
         [InGameTest(Category = "RaceExchange", Scene = GameScenes.SPACECENTER,
             Description = "In a race save two files written to the local race folder are listed, one is "
@@ -110,6 +113,132 @@ namespace Parsek.InGameTests
                 yield return null;
             InGameAssert.AreEqual(first.Count, same, "files the second time");
             ParsekLog.Info(Tag, "SharedFilesAreDerivedInSteps: flights=" + state.Recordings.Count + " files=" + same);
+        }
+
+        /// <summary>
+        /// The save's own exchange, into two folders that nobody else reads: what comes out is judged as another
+        /// player's game judges it, by the bytes in the shared folder alone.
+        /// </summary>
+        [InGameTest(Category = "RaceExchange", Scene = GameScenes.SPACECENTER,
+            Description = "In a race save everything the player shares is exported into a temporary shared folder; "
+                + "the standing there reads, each file it names has the bytes its proof asks for, and each "
+                + "flight's ghost loads.")]
+        public IEnumerator WhatIsSharedIsWholeForItsReader()
+        {
+            RaceSession session = RaceTestContext.RequireSession();
+            RaceContentTable content;
+            RaceContentTables.TryGet(session.Link.ContentTableId, out content);
+            var memory = new SyncMemory();
+            return ShareIntoATemporaryFolder(session, RaceFolder.ForCurrentSave(), memory,
+                new RaceExportSource(memory.Files, ParsekRaceBoot.GravParameterOf, ParsekRaceBoot.FlownTree, ParsekRaceBoot.HasOwnVessel, content, session.Link.PartSets),
+                ParsekRaceBoot.LiveBodyNames(), RaceInstallFacts.ReadRunning(ParsekRaceBoot.TestToolingUsed, ParsekRaceBoot.ContentDiffers()),
+                HighLogic.SaveFolder);
+        }
+
+        /// <summary>The check, over what it reads of the running game.</summary>
+        internal static IEnumerator ShareIntoATemporaryFolder(RaceSession session, RaceFolder own, SyncMemory memory, IPublicStateSource source,
+            ICollection<string> knownBodies, StandingGame game, string saveFolder)
+        {
+            string root = Path.Combine(Path.GetTempPath(), "parsek-exchange-check-" + Guid.NewGuid().ToString("N"));
+            RaceSession copy = null;
+            try
+            {
+                string sharedRoot = Path.Combine(root, "shared");
+                Directory.CreateDirectory(sharedRoot);
+                RaceSharedFolder shared = RaceSharedFolder.Open(sharedRoot);
+                InGameAssert.IsTrue(shared != null, "the temporary folder's path is not usable: " + sharedRoot);
+                RaceFolder local = RaceFolder.ForSave(Path.Combine(root, "save"));
+                string player = RacePaths.SharedPlayer(session.Link.PlayerId);
+                byte[] race = ReadWhole(own, RaceManifestCodec.RaceFileName), record = ReadWhole(own, RacePaths.OwnPlayer);
+                string reason;
+                InGameAssert.IsTrue(shared.SafeWriteNew(RaceManifestCodec.RaceFileName, race, out reason)
+                    && shared.SafeWriteNew(player + "/" + RaceManifestCodec.PlayerFileName, record, out reason)
+                    && local.SafeWriteNew(RaceManifestCodec.RaceFileName, race, out reason)
+                    && local.SafeWriteNew(RacePaths.OwnPlayer, record, out reason)
+                    && local.SafeWriteNew(RaceManifestCodec.LocalFileName, LocalOfNewPlayer(own, sharedRoot), out reason), "write: " + reason);
+
+                copy = RaceSession.Open(session.Link, local);
+                IRaceTransport transport = copy.OpenTransport();
+                InGameAssert.IsTrue(transport != null, "no way to the temporary shared folder");
+                copy.StartSync(source, transport, memory, knownBodies, game, false, false, saveFolder);
+                var clock = Stopwatch.StartNew();
+                while (copy.Sync.Step() || copy.Sync.Report.Share != ShareState.UpToDate)
+                {
+                    RaceSyncReport report = copy.Sync.Report;
+                    InGameAssert.IsTrue(clock.Elapsed.TotalSeconds < ExchangeSeconds, "the exchange did not end: outcome=" + report.Outcome
+                        + " share=" + report.Share + " waitsFor=" + report.WaitsFor + " freeze=" + report.Freeze);
+                    yield return null;
+                }
+
+                string[] names;
+                InGameAssert.IsTrue(shared.TryList(player + "/" + RacePaths.SharedStandingsFolder, 100, out names, out reason) && names.Length > 0,
+                    "no standing in the shared folder: " + reason);
+                byte[] bytes;
+                Standing standing = null;
+                InGameAssert.IsTrue(shared.TryRead(player + "/" + RacePaths.SharedStandingsFolder + "/" + names[names.Length - 1],
+                    StandingCodec.MaxBytes, out bytes, out reason) && StandingCodec.TryRead(bytes, out standing, out reason), "standing: " + reason);
+                InGameAssert.AreEqual(source.Snapshot(null).Shared.Recordings.Count, standing.Recordings.Count, "flights in the standing");
+                int ghosts = 0;
+                List<RivalFile> files = RivalFile.Of(standing);
+                foreach (RivalFile file in files)
+                {
+                    string path = (file.IsTree ? RacePaths.SharedTrees(session.Link.PlayerId) : RacePaths.SharedPayload(session.Link.PlayerId)) + "/" + file.Name;
+                    InGameAssert.IsTrue(shared.TryRead(path, file.MaxBytes, out bytes, out reason), "file " + file.Name + ": " + reason);
+                    InGameAssert.IsTrue(file.Proof != null, "no proof for " + file.Name);
+                    InGameAssert.AreEqual(file.Proof, RaceHash.Proof256(bytes), "the bytes of " + file.Name);
+                    if (file.IsTree)
+                    {
+                        Dictionary<string, string> proofs = RivalFile.ReadProofs(bytes, files, file.Name, out reason);
+                        InGameAssert.IsTrue(proofs != null, "tree file " + file.Name + ": " + reason);
+                        foreach (RivalFile flight in files)
+                        {
+                            string proof;
+                            if (proofs.TryGetValue(flight.Name, out proof))
+                                flight.Proof = proof;
+                        }
+                    }
+                    if (file.FileKind != RaceFileKind.Ghost)
+                        continue;
+                    ConfigNode ghost;
+                    SnapshotSidecarProbe probe;
+                    InGameAssert.IsTrue(SnapshotSidecarCodec.TryLoad(Path.Combine(sharedRoot, path), out ghost, out probe),
+                        "ghost " + file.Name + ": " + probe.FailureReason);
+                    InGameAssert.IsTrue(ghost.GetNodes("PART").Length > 0, "a ghost without a part: " + file.Name);
+                    ghosts++;
+                    yield return null;
+                }
+                InGameAssert.AreEqual(standing.Recordings.Count, ghosts, "a ghost for every flight");
+                ParsekLog.Info(Tag, "WhatIsSharedIsWholeForItsReader: seq=" + standing.Seq + " flights=" + standing.Recordings.Count
+                    + " files=" + files.Count + " ghosts=" + ghosts);
+            }
+            finally
+            {
+                copy?.Sync.Stop();
+                if (Directory.Exists(root))
+                    Directory.Delete(root, true);
+            }
+        }
+
+        /// <summary>This PC's settings with the other shared folder, of a player who has shared nothing. What the player
+        /// was told stays, or the end of a race would be announced again.</summary>
+        private static byte[] LocalOfNewPlayer(IRaceFolder own, string sharedRoot)
+        {
+            ConfigNode node;
+            byte[] bytes;
+            string reason;
+            InGameAssert.IsTrue(RaceCfgText.TryParse(ReadWhole(own, RaceManifestCodec.LocalFileName), out node, out reason), "local.cfg: " + reason);
+            node.SetValue(RaceManifestCodec.KeySharedFolderPath, sharedRoot, true);
+            node.RemoveValues(RaceManifestCodec.KeyLastStandingDigest);
+            InGameAssert.IsTrue(RaceCfgText.TryFormat(node, out bytes, out reason), "local.cfg: " + reason);
+            return bytes;
+        }
+
+        private static byte[] ReadWhole(IRaceFolder folder, string path)
+        {
+            byte[] bytes;
+            string reason;
+            InGameAssert.IsTrue(folder.TryRead(path, RaceCfgText.MaxBytes, out bytes, out reason), path + ": " + reason);
+            return bytes;
         }
 
         /// <summary>
