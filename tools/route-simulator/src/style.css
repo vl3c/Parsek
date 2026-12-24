@@ -578,6 +578,7 @@ th.l {
   gap: 4px;
 }
 #rst button,
+.btn button,
 #rcmp button,
 .lk button,
 #rvw button,
@@ -593,6 +594,7 @@ th.l {
   padding: 6px 10px;
   cursor: pointer;
 }
+.btn button[aria-pressed="true"],
 #rvw button[aria-pressed="true"],
 #rex button[aria-pressed="true"] {
   background: var(--ink);
@@ -735,9 +737,6 @@ select:focus-visible {
 #rfig b {
   font-size: 26px;
 }
-#tabs {
-  margin: 0 auto 6px;
-}
 .steps {
   padding-left: 1.2em;
 }
@@ -769,4 +768,84 @@ select:focus-visible {
 .lk span {
   display: inline;
   margin-left: 12px;
+}
+.name {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 28px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+.name h2 {
+  margin: 0;
+  flex: 1 1 320px;
+}
+.btn {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.btn button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+#rsh {
+  margin-bottom: 12px;
+}
+#res,
+#rexs {
+  scroll-margin-top: 0;
+}
+#rfig {
+  display: flex;
+  flex-wrap: wrap;
+}
+#rfig > div {
+  flex: 1 1 165px;
+}
+#rfig .big {
+  flex: 1 1 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 14px;
+}
+#rfig .big b {
+  font-size: clamp(32px, 5vw, 44px);
+}
+#rfig .big span {
+  font-size: 17px;
+}
+#rfig .big p {
+  flex: 1 1 100%;
+  margin: 4px 0 6px;
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.4;
+  max-width: 78ch;
+}
+#rbad,
+#rswn {
+  max-width: 1160px;
+  margin-bottom: 8px;
+}
+.sf label {
+  max-width: 100%;
+}
+.sf small {
+  display: block;
+  max-width: 230px;
+  color: var(--soft);
+  font-weight: 400;
+  font-size: 13px;
+  line-height: 1.3;
+}
+.sf small:empty {
+  display: none;
+}
+@media (max-width: 640px) {
+  #rorb text {
+    font-size: 20px;
+  }
 }
