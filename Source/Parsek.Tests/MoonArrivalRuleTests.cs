@@ -190,7 +190,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void TheMoon_HasToGoRoundEvenly_AndShowItsPlanetOneSide()
+        public void TheMoon_HasToGoRoundEvenly_AndItsGroundHasToComeRound()
         {
             var m = Inputs();
             m.OffTheTurnOf = b => 1.01 * OrbitArrivalTurn.MoonOffTheTurnSoiFraction;
@@ -199,12 +199,19 @@ namespace Parsek.Tests
             Assert.Equal(OrbitArrivalTurn.ReasonMoonOffTheTurn, Decide(m));
 
             m = Inputs();
-            m.RotationPeriodOf = b => 0.5 * Month;
+            m.RotationPeriodOf = b => 0.6 * Month;
             Assert.Null(Decide(m)); // an orbit does not mind how the ground turns
             m.Touched = new HashSet<string> { "Kerbin", "Laythe" };
             Assert.Equal(OrbitArrivalTurn.ReasonMoonSpins, Decide(m));
+            m.RotationPeriodOf = b => 1.5 * Month;
+            Assert.Equal(OrbitArrivalTurn.ReasonMoonSpins, Decide(m));
             m.RotationPeriodOf = b => Month;
             Assert.Null(Decide(m));
+            foreach (double turnsPerLap in new[] { 2.0, 3.72, 26.7, -2.0, -30.0 })
+            {
+                m.RotationPeriodOf = b => Month / turnsPerLap;
+                Assert.Null(Decide(m)); // some turn of the path has the moon and its ground in place
+            }
         }
 
         [Fact]

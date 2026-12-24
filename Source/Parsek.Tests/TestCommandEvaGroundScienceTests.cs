@@ -770,5 +770,38 @@ namespace Parsek.Tests
             Assert.False(TestCommandEvaGroundScience.ShouldHoldPreview(2, 1, 0));
             Assert.False(TestCommandEvaGroundScience.ShouldHoldPreview(2, 0, double.NaN));
         }
+
+        [Fact]
+        public void TryParsePlaceThen_DefaultsToPlacing_AcceptsHold_RefusesTheRest()
+        {
+            foreach (string place in new[] { null, "", "place", "Place" })
+            {
+                Assert.True(TestCommandEvaGroundScience.TryParsePlaceThen(place, out bool held, out string e0));
+                Assert.False(held);
+                Assert.Null(e0);
+            }
+            Assert.True(TestCommandEvaGroundScience.TryParsePlaceThen("hold", out bool h, out string e));
+            Assert.True(h);
+            Assert.Null(e);
+            Assert.True(TestCommandEvaGroundScience.TryParsePlaceThen("Hold", out h, out e));
+            Assert.True(h);
+            // The detach's words are not the place's.
+            foreach (string bad in new[] { "drop", "stow", "true", " hold" })
+            {
+                Assert.False(TestCommandEvaGroundScience.TryParsePlaceThen(bad, out h, out e));
+                Assert.False(h);
+                Assert.Equal("place-then-unknown", e);
+            }
+        }
+
+        [Fact]
+        public void FormatPlaceHeld_NamesThePartItsSlotAndTheInventory()
+        {
+            Assert.Equal(
+                "evagroundscience place held part=DeployedSeismicSensor slot=1 heldSeconds=2.03 "
+                + "inventory=0:evaChute,1:DeployedSeismicSensor",
+                TestCommandEvaGroundScience.FormatPlaceHeld(
+                    "DeployedSeismicSensor", 1, 2.031, "0:evaChute,1:DeployedSeismicSensor"));
+        }
     }
 }

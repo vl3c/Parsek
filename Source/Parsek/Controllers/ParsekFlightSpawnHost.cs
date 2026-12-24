@@ -562,7 +562,8 @@ namespace Parsek
         /// for. The chain's tip and the pieces of the tip's optimizer chain from the first claim
         /// on are (the tip is the vessel's final form, a docked stack included), and so is a
         /// recording of the chain's own vessel: its pid with a launch guid that does not
-        /// conclusively differ from the chain's (a pid alone is craft-baked).
+        /// conclusively differ from the chain's, identity links read (a pid alone is craft-baked,
+        /// and a spawned ship that was resumed carries a fresh guid).
         /// </summary>
         internal static bool IsChainOwnRecording(GhostChain chain, Recording tip, Recording rec)
         {
@@ -578,7 +579,7 @@ namespace Parsek
                 return true;
             return chain.OriginalVesselPid != 0u
                 && rec.VesselPersistentId == chain.OriginalVesselPid
-                && !VesselLaunchIdentity.GuidsConclusivelyDiffer(rec.RecordedVesselGuid, chain.LaunchGuid);
+                && !VesselLaunchIdentity.GuidsConclusivelyDifferAllowingLinks(rec.RecordedVesselGuid, chain.LaunchGuid);
         }
 
         /// <summary>

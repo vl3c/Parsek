@@ -913,6 +913,25 @@ namespace Parsek.Tests
         }
 
         [Theory]
+        [InlineData(6000.0, true)]
+        [InlineData(2500.0, false)] // before the orbit round its planet: it did not come from there
+        public void Extract_AMoonFlownDownToUnderPower_IsEnteredFromItsPlanetsOrbit(double atTylo, bool entered)
+        {
+            var root = ChainLeg("r", 0, 1000, 9000, "Kerbin");
+            AddCheckpoint(root, 1000, 2000, "Kerbin");
+            AddCheckpoint(root, 2000, 2400, "Sun");
+            AddCheckpoint(root, 3000, 5000, "Jool");
+            root.TrackSections.Add(AbsoluteSection(SegmentEnvironment.ExoPropulsive, atTylo, atTylo + 100.0, "Tylo"));
+            root.TrackSections.Add(AbsoluteSection(SegmentEnvironment.SurfaceStationary, 7000, 9000, "Tylo"));
+
+            var ex = Extract(TreeOf("t", root), VallTyloFake());
+
+            Assert.Equal(entered, ex.Constraints.Any(c =>
+                c.Kind == ConstraintKind.Orbital && c.BodyName == "Tylo" && c.PhaseOffsetSeconds == atTylo - 1000.0));
+            Assert.Equal(entered, ex.Constraints.Any(c => c.Kind == ConstraintKind.Rotation && c.BodyName == "Tylo"));
+        }
+
+        [Theory]
         [InlineData("Mun", new[] { "Kerbin", "Minmus" }, "Kerbin")]
         [InlineData("Mun", new[] { "Kerbin" }, "Kerbin")]
         [InlineData("Mun", new string[0], null)]                   // never leaves the moon

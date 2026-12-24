@@ -661,6 +661,10 @@ namespace Parsek
                     ModuleDeployablePart.DeployState ds = deployable.deployState;
                     if (ds == ModuleDeployablePart.DeployState.EXTENDED)
                         tokens.Add($"deployable:{p.persistentId}");
+                    for (int m = 1; m < p.Modules.Count; m++)
+                        if (PartStateSeeder.IsFurtherDeployable(p.Modules, m)
+                            && PartStateSeeder.TryClassifyDeployable((ModuleDeployablePart)p.Modules[m], out bool isOut) && isOut)
+                            tokens.Add($"deployable:{p.persistentId}:{m}");
                 }
 
                 var fairing = p.FindModuleImplementing<ModuleProceduralFairing>();

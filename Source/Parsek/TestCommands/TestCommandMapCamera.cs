@@ -7,8 +7,16 @@ namespace Parsek.TestCommands
     /// <summary>The parsed, validated <c>MapCamera</c> request.</summary>
     internal sealed class MapCameraRequest
     {
-        /// <summary>The canonical body name the focus resolved to.</summary>
+        /// <summary>The canonical body name the focus resolved to, or null when a ghost is the
+        /// focus (<see cref="RecordingId"/>).</summary>
         internal string Focus;
+
+        /// <summary>The recording whose ghost map vessel is the focus, or null for a body.</summary>
+        internal string RecordingId;
+
+        /// <summary>Which of that recording's live map vessels, when an overlapping loop flies
+        /// several: the newest launch (default) or the oldest still flying.</summary>
+        internal bool OldestCopy;
 
         /// <summary>Requested pitch in degrees (90 = straight down, 0 = edge-on), or null to keep
         /// the camera's current pitch.</summary>
@@ -57,7 +65,7 @@ namespace Parsek.TestCommands
 
     /// <summary>
     /// Pure parse / validate / decision half of the ADDITIVE, automation-only
-    /// <c>MapCamera focus=&lt;body&gt; [pitch=&lt;deg&gt;] [heading=&lt;deg&gt;]
+    /// <c>MapCamera (focus=&lt;body&gt; | recording=&lt;id&gt; [copy=oldest|newest]) [pitch=&lt;deg&gt;] [heading=&lt;deg&gt;]
     /// [distance=&lt;metres&gt;] [hold=&lt;seconds&gt;]</c> seam verb. The applier
     /// (<c>ParsekTestCommandAddon.MapCamera.cs</c>) drives stock's <c>PlanetariumCamera</c>
     /// (<c>SetTarget(MapObject)</c>, <c>camPitch</c> / <c>camHdg</c> in radians,
@@ -67,6 +75,13 @@ namespace Parsek.TestCommands
     /// <para><b>WHY IT EXISTS.</b> A map screenshot and a geometry dump are only comparable
     /// across runs when the camera is in the same place. The player sets the map camera by
     /// dragging; this verb sets it by value so a lane can frame a picture reproducibly.</para>
+    ///
+    /// <para><b>A GHOST AS THE FOCUS.</b> <c>recording=</c> focuses the ghost map vessel of a
+    /// committed recording instead of a body, as a double click on its icon does. A looped
+    /// mission that overlaps itself has one map vessel per launch still flying;
+    /// <c>copy=</c> picks the oldest or the newest of them (lane FW-41, todo
+    /// MAP-COPY-BOOKKEEPING). The choice is made once, at the apply: the camera then stays on
+    /// that vessel until something else moves it.</para>
     ///
     /// <para><b>WHY IT IS TWO-PHASE.</b> Stock applies the request over several frames: the
     /// camera's <c>LateUpdate</c> clamps pitch to <c>[minPitch, maxPitch]</c> and the distance
@@ -102,13 +117,28 @@ namespace Parsek.TestCommands
         internal const string HeadingKey = "heading";
         internal const string DistanceKey = "distance";
         internal const string HoldKey = "hold";
+        internal const string RecordingKey = "recording";
+        internal const string CopyKey = "copy";
 
-        /// <summary>REJECTED: no <c>focus=</c> arg. Required: a framing without its anchor is
-        /// not reproducible.</summary>
+        internal const string CopyOldest = "oldest";
+        internal const string CopyNewest = "newest";
+
+        /// <summary>The cycle reported for a recording's one map vessel (no overlap copies).</summary>
+        internal const long SingleGhostCycle = -1L;
+
+        /// <summary>REJECTED: neither <c>focus=</c> nor <c>recording=</c>. One is required: a
+        /// framing without its anchor is not reproducible.</summary>
         internal const string FocusArgMissingReason = "mapcamera-focus-arg-missing";
 
         /// <summary>REJECTED: <c>focus=</c> names no celestial body of this game.</summary>
         internal const string UnknownBodyReason = "mapcamera-unknown-body";
+
+        /// <summary>REJECTED: <c>recording=</c> is blank, or stands beside <c>focus=</c>.</summary>
+        internal const string RecordingInvalidReason = "mapcamera-recording-invalid";
+
+        /// <summary>REJECTED: <c>copy=</c> is not <c>oldest</c> / <c>newest</c>, or stands without
+        /// <c>recording=</c>.</summary>
+        internal const string CopyInvalidReason = "mapcamera-copy-invalid";
 
         internal const string PitchInvalidReason = "mapcamera-pitch-invalid";
         internal const string PitchOutOfRangeReason = "mapcamera-pitch-out-of-range";
@@ -125,14 +155,18 @@ namespace Parsek.TestCommands
         /// <summary>REJECTED: not a map scene (applier belt behind the dispatcher gate).</summary>
         internal const string NotMapSceneReason = TestCommandDumpMapGeometry.NotMapSceneReason;
 
+        /// <summary>REJECTED: the recording has no ghost map vessel right now (an unknown id, no
+        /// launch in flight, or a stretch the map draws no orbit for).</summary>
+        internal const string NoGhostVesselReason = "mapcamera-no-ghost-vessel";
+
         /// <summary>ERROR: <c>PlanetariumCamera.fetch</c> is absent in a map scene.</summary>
         internal const string NoCameraReason = "mapcamera-no-camera";
 
-        /// <summary>ERROR: the body resolved but carries no <c>MapObject</c> to target.</summary>
+        /// <summary>ERROR: the focus resolved but carries no <c>MapObject</c> to target.</summary>
         internal const string FocusNotTargetableReason = "mapcamera-focus-not-targetable";
 
         /// <summary>ERROR: stock did not take the focus (the camera's target after the apply is
-        /// not the requested body).</summary>
+        /// not the requested one).</summary>
         internal const string FocusNotAppliedReason = "mapcamera-focus-not-applied";
 
         /// <summary>ERROR: the map closed or the scene left while the camera settled.</summary>
@@ -147,6 +181,8 @@ namespace Parsek.TestCommands
         {
             "mapcamera-focus-arg-missing",
             "mapcamera-unknown-body",
+            "mapcamera-recording-invalid",
+            "mapcamera-copy-invalid",
             "mapcamera-pitch-invalid",
             "mapcamera-pitch-out-of-range",
             "mapcamera-heading-invalid",
@@ -157,6 +193,7 @@ namespace Parsek.TestCommands
             "mapcamera-hold-out-of-range",
             "map-view-closed",
             "not-in-map-scene",
+            "mapcamera-no-ghost-vessel",
         };
 
         /// <summary>The ERROR vocabulary (the verb reached stock's camera). hlib.MAPCAMERA_ERROR_REASONS
@@ -219,26 +256,43 @@ namespace Parsek.TestCommands
         }
 
         /// <summary>
-        /// Parses and validates the five args. Every arg but <c>focus</c> is optional (null
-        /// keeps the camera's current value; an absent <c>hold</c> is 0). Returns false with
-        /// the refusal reason; the first failing arg in the order focus, pitch, heading,
-        /// distance, hold decides it.
+        /// Parses and validates the seven args. Exactly one of <c>focus</c> / <c>recording</c> is
+        /// required, <c>copy</c> goes with <c>recording</c> only, and every other arg is optional
+        /// (null keeps the camera's current value; an absent <c>hold</c> is 0). Returns false
+        /// with the refusal reason; the first failing arg in the order focus, recording, copy,
+        /// pitch, heading, distance, hold decides it. Whether the recording has a map vessel is
+        /// the applier's live question (<see cref="NoGhostVesselReason"/>).
         /// </summary>
         internal static bool TryParse(
-            string focusRaw, string pitchRaw, string headingRaw, string distanceRaw,
+            string focusRaw, string recordingRaw, string copyRaw, string pitchRaw, string headingRaw, string distanceRaw,
             string holdRaw, IEnumerable<string> knownBodies,
             out MapCameraRequest request, out string rejectReason)
         {
             request = null;
-            if (focusRaw == null || focusRaw.Trim().Length == 0)
+            string focus = null;
+            if (recordingRaw == null)
             {
-                rejectReason = FocusArgMissingReason;
+                if (focusRaw == null || focusRaw.Trim().Length == 0)
+                {
+                    rejectReason = FocusArgMissingReason;
+                    return false;
+                }
+                focus = ResolveBody(focusRaw.Trim(), knownBodies);
+                if (focus == null)
+                {
+                    rejectReason = UnknownBodyReason;
+                    return false;
+                }
+            }
+            else if (focusRaw != null || recordingRaw.Trim().Length == 0)
+            {
+                rejectReason = RecordingInvalidReason;
                 return false;
             }
-            string focus = ResolveBody(focusRaw.Trim(), knownBodies);
-            if (focus == null)
+            if (copyRaw != null
+                && (recordingRaw == null || (copyRaw != CopyOldest && copyRaw != CopyNewest)))
             {
-                rejectReason = UnknownBodyReason;
+                rejectReason = CopyInvalidReason;
                 return false;
             }
 
@@ -258,6 +312,8 @@ namespace Parsek.TestCommands
             request = new MapCameraRequest
             {
                 Focus = focus,
+                RecordingId = recordingRaw?.Trim(),
+                OldestCopy = copyRaw == CopyOldest,
                 PitchDeg = pitch,
                 HeadingDeg = heading,
                 DistanceMetres = distance,
@@ -265,6 +321,26 @@ namespace Parsek.TestCommands
             };
             rejectReason = null;
             return true;
+        }
+
+        /// <summary>
+        /// The launch cycle to focus among a recording's live map vessels: the lowest for the
+        /// oldest copy, the highest for the newest (<see cref="SingleGhostCycle"/> stands for the
+        /// recording's one vessel, which is older than any copy beside it). False when none flies.
+        /// </summary>
+        internal static bool TryPickCopy(IEnumerable<long> liveCycles, bool oldest, out long cycle)
+        {
+            cycle = 0L;
+            bool found = false;
+            if (liveCycles == null)
+                return false;
+            foreach (long c in liveCycles)
+            {
+                if (!found || (oldest ? c < cycle : c > cycle))
+                    cycle = c;
+                found = true;
+            }
+            return found;
         }
 
         /// <summary>
@@ -428,6 +504,20 @@ namespace Parsek.TestCommands
                 + " maxPitch=" + maxPitchDeg.ToString("R", ic)
                 + " frames=" + frames.ToString(ic)
                 + " hold=" + holdSeconds.ToString("R", ic));
+        }
+
+        /// <summary>Logs which ghost map vessel <c>recording=</c> resolved to, before the camera
+        /// is moved onto it.</summary>
+        internal static void LogGhostFocus(
+            string recordingId, bool oldest, long cycle, uint pid, int copies, string vesselName)
+        {
+            CultureInfo ic = CultureInfo.InvariantCulture;
+            ParsekLog.Info(LogTag, "mapcamera ghost focus recording=" + (recordingId ?? string.Empty)
+                + " copy=" + (oldest ? CopyOldest : CopyNewest)
+                + " cycle=" + cycle.ToString(ic)
+                + " pid=" + pid.ToString(ic)
+                + " copies=" + copies.ToString(ic)
+                + " vessel='" + (vesselName ?? string.Empty) + "'");
         }
 
         /// <summary>Logs a settled camera that now holds for <c>hold=</c> real seconds before
