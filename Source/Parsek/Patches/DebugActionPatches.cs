@@ -165,10 +165,12 @@ namespace Parsek.Patches
             return row != null && ContractOfRow != null ? ContractOfRow.Invoke(row, null) as Contracts.Contract : null;
         }
 
+        /// <summary>NaN with no game loaded: the debug menu opens at the main menu too, where stock's clock throws
+        /// (decompiled <c>Planetarium.GetUniversalTime</c>). No mark takes that date.</summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
         internal static double ReadClock()
         {
-            return Planetarium.GetUniversalTime();
+            return HighLogic.CurrentGame == null ? double.NaN : Planetarium.GetUniversalTime();
         }
     }
 
@@ -206,7 +208,15 @@ namespace Parsek.Patches
             if (!FactCapture.Armed || __instance == null || __instance.IsComplete
                 || ParsekGameModeGate.CheckInert("DebugMilestoneCompletePatch.Prefix")) // S9 game-mode gate
                 return;
-            DebugActions.NoteCompletion(GameStateRecorder.QualifyMilestoneId(__instance), DebugActionPressPatch.ReadClock());
+            DebugActions.NoteCompletion(GameStateRecorder.QualifyMilestoneId(__instance), RowDate(DebugActionPressPatch.ReadClock()));
+        }
+
+        /// <summary>The date of the milestone's ledger row, by which the board finds it: a row of no flight is moved
+        /// just after a rewind (<see cref="LedgerHeldWindow.StampKscOriginRow"/>).</summary>
+        internal static double RowDate(double ut)
+        {
+            return GameStateRecorder.ShouldForwardDirectLedgerEvent(GameStateRecorder.ResolveCurrentRecordingTag(), GameStateRecorder.HasClaimingLiveRecorder())
+                ? LedgerHeldWindow.ResolveKscRowUT(ut, LedgerHeldWindow.HeldThroughUT) : ut;
         }
     }
 }

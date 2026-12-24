@@ -99,7 +99,8 @@ namespace Parsek
                 {
                     string returnSave = OffTimelineMode.ReturnSaveName;
                     stashNode = marked ? node : OffTimelineMode.BuildMarkedNode(node, returnSave, sinceUT);
-                    CheatSwitchMemory.Remember();
+                    if (RaceGate.HasRaceMark)
+                        CheatSwitchMemory.Remember();
                     OffTimelineMode.Enter(folder, returnSave, sinceUT, "teleport entry reload");
                     offTimelineEntryRecordings = SafeCommittedRecordingCount();
                     offTimelineEntryTrees = SafeCommittedTreeCount();
@@ -116,7 +117,8 @@ namespace Parsek
                 case OffTimelineLoadDecision.StayOffAnnounce:
                 {
                     OffTimelineMode.TryReadMarker(node, out string returnSave, out double markedSince);
-                    CheatSwitchMemory.Remember();
+                    if (RaceGate.HasRaceMark)
+                        CheatSwitchMemory.Remember();
                     OffTimelineMode.Enter(folder, returnSave, markedSince, "marked save loaded");
                     stashNode = node;
                     // Posted once the scene settles (an OnLoad message can land under the loading screen).

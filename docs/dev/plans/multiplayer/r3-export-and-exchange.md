@@ -985,8 +985,13 @@ S9 flew on 2026-12-23 (`r0-spikes.md`, "As flown"); this text is written to its 
     happens inside, also when stock throws. A press that did nothing marks nothing: Max Tech without a tech tree,
     or a contract row whose state did not change because Parsek refused it.
   - The object thrower's and the heat switch's presses are followed in every save, because KSP keeps both until it is
-    closed, also into a race. The return from the test mode puts the heat back; a thrower that practice armed stays
+    closed, also into a race, and at the main menu, where there is no clock: a press there has no date and no mark. The
+    return from the test mode puts the heat back; a thrower that practice armed stays
     armed in KSP, so it goes on marking until it is disarmed.
+  - The switches are kept around the test mode only in a race save. KSP's own menu goes on showing the box of a
+    switch that was put back as ticked until its page is built again.
+  - A completion made while no flight is recorded has the date of its ledger row, which is later than the clock for
+    some seconds after a rewind to a launch (`LedgerHeldWindow`): the board finds the milestone by that date.
   - Outside a recording only the five that add technology, facilities, experience or progress mark the save. Every
     other press writes one Verbose line.
   - The marks from the ledger are one per currency at its first cheated row (`funds`, `science`, `reputation`), and

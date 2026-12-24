@@ -260,6 +260,58 @@ namespace Parsek.Tests
             Assert.Equal("DebugAction:object-thrower@130", Tools());
         }
 
+        /// <summary>
+        /// KSP's debug menu opens at the main menu too, where its clock throws. A race left for the main menu is
+        /// still armed; in single player the switches of KSP's own pages must not throw either.
+        /// </summary>
+        [Fact]
+        public void AtTheMainMenu_APressThrowsNothing_AndTheNextOneInAGameStillMarks()
+        {
+            Assert.Null(HighLogic.CurrentGame);
+            recorder.IsRecording = false;
+            Func<Type, string, object[], object> patch = (type, name, args) =>
+                type.GetMethod(name, BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, args);
+            foreach (object target in (System.Collections.IEnumerable)patch(typeof(DebugActionPressPatch), "TargetMethods", null))
+                Assert.NotNull(target);
+            MethodBase load = DebugActionPressPatch.Resolve(new List<string>()).First(h => h.Value == DebugActions.PhysicsLoad).Key;
+            var args = new object[] { load, null, null };
+            patch(typeof(DebugActionPressPatch), "Prefix", args);
+            Assert.NotNull(args[2]);
+            Assert.Null(patch(typeof(DebugActionPressPatch), "Finalizer", new[] { null, args[2] }));
+            Press(DebugActions.MaxExperience, DebugActionPressPatch.ReadClock());
+            patch(typeof(DebugObjectThrowerPatch), "Postfix", new object[] { true });
+            patch(typeof(DebugHeatSwitchPatch), "Postfix", new object[] { false });
+            Assert.Equal("", Marks());
+            Assert.Equal(new[] { DebugActions.ObjectThrower, DebugActions.HeatGeneration }, DebugActions.LeftOn());
+
+            Press(DebugActions.MaxTech, 50);
+            Assert.Equal("debug-progression:max-tech@50", Marks());
+        }
+
+        /// <summary>Just after a rewind to a launch the ledger dates a row of no flight later than the clock, and the
+        /// board drops a milestone by its row's date.</summary>
+        [Fact]
+        public void ACompletion_HasTheDateOfItsLedgerRow()
+        {
+            GameStateRecorder.TagResolverForTesting = () => "";
+            try
+            {
+                recorder.IsRecording = false;
+                LedgerHeldWindow.SetAtRewind(985, 1000, double.NaN);
+                var row = new GameAction { UT = 990 };
+                Assert.True(LedgerHeldWindow.StampKscOriginRow(row, "test"));
+                Assert.Equal(row.UT, DebugMilestoneCompletePatch.RowDate(990));
+                Assert.Equal(1001, DebugMilestoneCompletePatch.RowDate(1001));
+                GameStateRecorder.TagResolverForTesting = () => "live";
+                Assert.Equal(990, DebugMilestoneCompletePatch.RowDate(990));
+            }
+            finally
+            {
+                GameStateRecorder.TagResolverForTesting = null;
+                LedgerHeldWindow.ResetForTesting();
+            }
+        }
+
         // ------------------------------------------------------------------ KSP's own methods
 
         /// <summary>A handler this KSP does not have, or has twice, would never be told of.</summary>
@@ -300,7 +352,7 @@ namespace Parsek.Tests
                 source("Recording/FlightRecorder.cs"));
             Assert.Contains("recorder?.TickToolLook(Time.realtimeSinceStartup);", source("Controllers/ParsekFlight.cs"));
             string loads = source("Controllers/ParsekScenario.OffTimeline.cs");
-            Assert.Equal(2, Regex.Matches(loads, @"CheatSwitchMemory\.Remember\(\); OffTimelineMode\.Enter\(").Count);
+            Assert.Equal(2, Regex.Matches(loads, @"if \(RaceGate\.HasRaceMark\) CheatSwitchMemory\.Remember\(\); OffTimelineMode\.Enter\(").Count);
             Assert.Equal(2, Regex.Matches(loads, @"CheatSwitchMemory\.PutBack\(").Count);
             Assert.Contains("OffTimelineMode.Clear(\"main-menu\"); CheatSwitchMemory.PutBack(\"main-menu\");", source("Controllers/ParsekScenario.SceneTransitions.cs"));
         }

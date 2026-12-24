@@ -9,7 +9,7 @@ namespace Parsek
     /// KSP's cheat switches as they were when the teleport test mode began (multiplayer design 7.12: practice does
     /// not count against you). They are plain static fields that no load resets (decompiled, KSP 1.12.5: only the
     /// toggles of the debug menu write <c>CheatOptions</c>), so one switched on for the practice would still be on
-    /// afterwards. The heat switch of the debug menu's Resources page lasts as long and goes with them.
+    /// afterwards. In a race save alone: the caller asks. The heat switch of the debug menu's Resources page lasts as long and goes with them.
     /// </summary>
     internal static class CheatSwitchMemory
     {
