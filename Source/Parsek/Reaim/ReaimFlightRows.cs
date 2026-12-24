@@ -64,7 +64,7 @@ namespace Parsek.Reaim
             return part.Count > 0 ? part : null;
         }
 
-        /// <summary>Adds the rows to a window digest: which part of the flight each draws. Pure.</summary>
+        /// <summary>Calls back once per row with its id and its bounds, for the window digest: which part of the flight each draws. Pure.</summary>
         internal void ForEachBound(Action<string, double, double> visit)
         {
             foreach (Row r in rows)
