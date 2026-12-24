@@ -22,7 +22,7 @@ namespace Parsek
         {
             trip = default;
             refusal = LaunchRefusals.NotAPlanetAndItsMoon;
-            if (!(bodyInfo is IMoonOrbitSource orbits) || !(bodyInfo is IStationGeometrySource geometry))
+            if (!(bodyInfo is IMoonOrbitSource) || !(bodyInfo is IStationGeometrySource))
             {
                 reason = "the moons' orbits are not known";
                 return null;
@@ -39,8 +39,16 @@ namespace Parsek
                 return null;
             }
             List<MoonTrip.Piece> pieces = DrawnPieces(memberWindows, committed, riders);
-            if (!MoonTrip.TryRead(pieces, GroundOf(pieces, committed), bodyInfo, out trip, out reason))
-                return null;
+            return MoonTrip.TryRead(pieces, GroundOf(pieces, committed), bodyInfo, out trip, out reason)
+                ? TurnToMoon(trip, pieces, bodyInfo, out refusal, out reason) : null;
+        }
+
+        // The launches on which the moon of `trip` is on the turned path, or can be aimed at.
+        private static MoonTurn TurnToMoon(
+            in MoonTrip trip, List<MoonTrip.Piece> pieces, IBodyInfo bodyInfo, out string refusal, out string reason)
+        {
+            var orbits = (IMoonOrbitSource)bodyInfo;
+            var geometry = (IStationGeometrySource)bodyInfo;
             refusal = LaunchRefusals.MoonOutOfPlace;
             TrajectoryMath.BoundaryFrame.BodyRotation? planet = geometry.BodyRotationOf(trip.PlanetName);
             if (!planet.HasValue)

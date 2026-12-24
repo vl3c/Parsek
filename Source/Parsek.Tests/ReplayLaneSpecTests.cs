@@ -239,6 +239,7 @@ namespace Parsek.Tests
         [InlineData("LP-10-kerbin-eve-gilly-three-launches.toml")]
         [InlineData("LP-11-kerbin-eeloo-three-launches.toml")]
         [InlineData("LP-12-sun-orbit-dres-three-launches.toml")]
+        [InlineData("LP-13-minmus-station-three-launches.toml")]
         [InlineData("LP-14-tylo-bop-three-launches.toml")]
         [InlineData("FFL-25-kerbin-mun-minmus-and-home.toml")]
         [InlineData("FFL-26-tylo-vall-laythe-landing.toml")]
@@ -384,7 +385,7 @@ namespace Parsek.Tests
             Assert.True(wrong.Count == 0, string.Join("\n", wrong));
         }
 
-        // LP-8's route: IR-5 flew its first launch at 96298494.21 and docked at 96453104.49.
+        // LP-8's route waits 519 s and 1391 s in its low orbit on the first two launches.
         [Fact]
         public void TheMunRouteOfLp8DeliversTwiceBeforeTheLoopIsLookedAt()
         {
@@ -395,7 +396,7 @@ namespace Parsek.Tests
                 Assert.True(route.RelaunchSchedule.TryGetLaunchUT(1, out double second));
                 double Dock(double launch)
                 {
-                    double lo = launch, hi = launch + 1e6;
+                    double lo = launch, hi = launch + 90000.0; // before the next launch
                     for (int i = 0; i < 60; i++)
                     {
                         double mid = 0.5 * (lo + hi);
@@ -404,8 +405,8 @@ namespace Parsek.Tests
                     }
                     return hi;
                 }
-                Assert.True(Math.Abs(first - 96298494.21) < 0.01 && Math.Abs(Dock(first) - 96453104.49) < 0.5
-                    && second > 96453104.49 && Dock(second) < 103000000.0,
+                Assert.True(Math.Abs(first - 87672398.27) < 0.01 && Math.Abs(Dock(first) - 87758271.39) < 0.5
+                    && Math.Abs(second - 87814080.54) < 0.01 && Math.Abs(Dock(second) - 87900943.08) < 0.5,
                     "launches " + first.ToString("F2", IC) + " " + second.ToString("F2", IC) + ", docks " + Dock(first).ToString("F2", IC)
                     + " " + Dock(second).ToString("F2", IC));
             }

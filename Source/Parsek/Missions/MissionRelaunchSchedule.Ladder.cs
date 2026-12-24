@@ -189,7 +189,7 @@ namespace Parsek
             if (ladderLaunches.Count == 0 || LadderIsParked)
                 return false;
             // Only a route re-bases its chain; a player's loop counts from its anchor for good.
-            int cap = ladder.DestinationPid != 0u ? StationLadder.MaxLaunchesFromBase : MissionPeriodicity.MaxScheduleSteps;
+            int cap = ladder.DestinationPid != 0u && !ladder.IsLoop ? StationLadder.MaxLaunchesFromBase : MissionPeriodicity.MaxScheduleSteps;
             if (ladderLaunches.Count >= cap)
             {
                 if (!ladderCapWarned)
@@ -284,6 +284,8 @@ namespace Parsek
         private bool LadderResolveOrPark(long cycle, double due, double searchFrom, double afterUT)
         {
             ladderSearchFromUT = double.NaN;
+            if (LadderMeeting != null)
+                return LadderResolveMeeting(cycle, due, searchFrom, afterUT);
             if (ladder.Overhead != null)
                 return LadderResolveOverhead(cycle, due, searchFrom, afterUT);
             double earliest = LadderEarliest(searchFrom);
@@ -368,17 +370,17 @@ namespace Parsek
         internal LoopPathTurn PathTurn => ladder?.Overhead?.PathTurn;
 
         /// <summary>True when every launch's ships are aimed again at the planet's moon on the way.</summary>
-        internal bool AimsItsCoasts => (ladder?.Overhead as MoonTurn)?.Bends != null;
+        internal bool AimsItsCoasts => LadderMoon?.Bends != null;
 
         /// <summary>What aims the ships of launch <paramref name="cycle"/> again, and how long after the
         /// recorded one it leaves. False when it is flown as recorded.</summary>
         internal bool TryGetAimedLaunch(long cycle, out MoonTurn moon, out double offsetSeconds)
         {
-            moon = AimsItsCoasts ? (MoonTurn)ladder.Overhead : null;
+            moon = AimsItsCoasts ? LadderMoon : null;
             offsetSeconds = double.NaN;
             if (moon == null || !TryGetLadderLaunch(cycle, out LadderLaunch launch))
                 return false;
-            offsetSeconds = launch.LaunchUT - ladder.OriginGridUT0;
+            offsetSeconds = LadderMeeting != null ? LadderArrivesAfter(launch) : launch.LaunchUT - ladder.OriginGridUT0;
             return true;
         }
 
@@ -407,11 +409,12 @@ namespace Parsek
         // while the announced launches have all flown: the clock then jumped past the whole list
         // in one tick, and the runs that follow it are owed at their own times. A chain that can
         // park has no such list to tell from: past the announced launches it may have stood still
-        // for long, and no run is owed for that time.
+        // for long, and no run is owed for that time. A loop owes nothing: past its announced launches
+        // it goes on from the last one, as every later build from its anchor does.
         private double LadderEarliest(double due)
         {
             bool stillToCome = commitmentReleased || (committedLaunches == null && ladderBuiltBase.Set)
-                || (ladder.Parks && ladderPinIndex >= (committedLaunches?.Count ?? 0));
+                || (ladder.Parks && !ladder.IsLoop && ladderPinIndex >= (committedLaunches?.Count ?? 0));
             return stillToCome && ladderBuildUT > due ? ladderBuildUT : due;
         }
 
@@ -663,7 +666,9 @@ namespace Parsek
             long cycle, double launchUT, double due, byte rung, long laps, IReadOnlyList<LadderWait> savedLater,
             LadderCircling savedCircling, LadderLaunchSource source)
         {
-            LadderCircling circling = LadderRestoreCircling(ladder.Circling, savedCircling, out string noCircling);
+            LadderCircling circling = LadderMeeting != null
+                ? LadderRestoreWait(launchUT, savedCircling, out string noCircling)
+                : LadderRestoreCircling(ladder.Circling, savedCircling, out noCircling);
             if (noCircling != null)
             {
                 rung = 1;
@@ -732,6 +737,8 @@ namespace Parsek
         private double ErrorAtUT(
             double launchUT, double firstLegSeconds, long[] later, in StationLadderStrict s, LadderCircling back = null)
         {
+            if (LadderMeeting != null)
+                return LadderMeeting.LeftoverOrNaN(launchUT - ladder.UT0 + firstLegSeconds);
             if (ladder.Overhead != null)
             {
                 double leftover = double.NaN;
@@ -824,6 +831,8 @@ namespace Parsek
             if (!StationLadder.IsLaunchRung(pin.Rung))
                 return "rung " + pin.Rung.ToString(ic) + " is not built";
             long laps = pin.ShiftRevs;
+            if (LadderMeeting != null)
+                return LadderEvaluateMeetingPin(pin, cycle, due, afterUT, out kept);
             if (ladder.Overhead != null && pin.Rung != 1)
                 return "rung " + pin.Rung.ToString(ic) + " of a run that did not start on the ground";
             if ((pin.Rung == 2) != (laps != 0))
@@ -1117,6 +1126,11 @@ namespace Parsek
         {
             leftoverSeconds = double.NaN;
             if (!TryGetLadderLaunch(cycleIndex, out LadderLaunch l))
+                return false;
+            // A ship on its way when its station was moved round its orbit flies on to where the station
+            // would have been: it is not drawn across to a place it does not reach.
+            if (LadderMeeting != null
+                && !(Math.Abs(l.DestinationErrorSeconds) <= ladder.Strict[0].ToleranceSeconds + LaterDockMetSlackSeconds))
                 return false;
             leftoverSeconds = l.DestinationErrorSeconds;
             return true;

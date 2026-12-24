@@ -1206,7 +1206,7 @@ Status 2026-12-23: built and switched on, the fuel charge (rule 7) with it. Sums
 
 ### 8.4 Two stations round different bodies
 
-**OWNER RULING 2026-12-23 14:00Z (card "Yes, after the same-planet routes"): the same method, with the same 2% limit, for routes between planets and moons. Not built; it follows 8.3.** Until then such a route keeps today's timing: planets by their transfer window, a planet and its own moon by the moon back in its recorded place (without a station in orbit: 8.6), two moons of one planet by both moons back in their recorded places, and Station A is not timed.
+**OWNER RULING 2026-12-23 14:00Z (card "Yes, after the same-planet routes"): the same method, with the same 2% limit, for routes between planets and moons. Not built; it follows 8.3.** Until then such a route keeps today's timing: planets by their transfer window, a planet and its own moon by the moon back in its recorded place (without a station in orbit, or from the ground to a station round the moon: 8.6), two moons of one planet by both moons back in their recorded places, and Station A is not timed.
 
 1. The two bodies decide when the trip can be flown: two planets or two moons of one planet once per transfer window, a planet and its own moon once per lap of the moon.
 2. The ship leaves the real Station A and circles round A's body until that moment, then flies to the other body.
@@ -1245,10 +1245,11 @@ Status 2026-12-24: built, rules 7 and 8 without a flight yet. Sums, drawing and 
 5. A run under way when the timing changed is finished on the clock it was started with. A changed interval counts from the next launch: a ship already in the air delivers at its own time, also when the player goes back in time over the change.
 6. A moon on a tilted or oval orbit (Minmus, Gilly, Bop, Pol, Ike) is not where the turned path leads. There the ship makes one burn on the way, where it is cheapest, and reaches the edge of the moon's space at the recorded instant and place; everything round the moon is as recorded (owner, 2026-12-23 20:02Z to 21:52Z). On the way home it burns once on the coast back to the planet and is on its recorded way in from there. The 2% limit does not count for this burn. A launch that would need more than the change of plane plus 100 m/s is left out. The ghost, the map, the Tracking Station and the Space Center all draw the changed coast.
 7. Two ships of one mission that part on the way and meet again are aimed together, so they stay together as recorded.
-8. Everything else keeps its windows: a flight that meets or leaves a station in orbit, a landing on a moon whose ground turns by itself, and a loop that already flies several ships at once from orbit, one from each lap of the moon.
+8. A flight from the ground to a station round the moon (owner, 2026-12-24 10:57Z: a replay may leave a flown, round, level low orbit at any point of the lap). The arrival is timed to the real station, once per lap of it, and the path is turned to where the moon is then. The rest, less than one lap, is waited out in the low orbit and is known before the launch. It costs no fuel. Without such an orbit the flight keeps its windows.
 9. A flight that visits several moons of one planet (rules file section 7) leaves each time two of them, or the launch place on the planet and one of them, stand to each other as recorded. Of all such pairs the one with the most launches is used. The path is turned to where that pair is now, and there is one burn on the way to each moon that is not exactly where the turned path leads. The part at a moon it lands on turns with that moon's own ground. When no launch would come for more than 20 years, a dearer burn is taken in that time. A tour that stops at a station or a base keeps its windows for now.
+10. Everything else keeps its windows: a flight that leaves a station in orbit or comes back from one, a landing on a moon whose ground turns by itself, and a loop that already flies several ships at once from orbit, one from each lap of the moon.
 
-Status 2026-12-24: built. Sums and drawing: `docs/dev/plans/plan-route-catch-up-hop.md` section 10.
+Status 2026-12-24: built. Sums and drawing: `docs/dev/plans/plan-route-catch-up-hop.md` sections 10 and 11.
 
 ---
 

@@ -101,6 +101,9 @@ namespace Parsek
 
         public LoopPathTurn PathTurn { get; private set; }
 
+        /// <summary>How long the moon takes round its planet, negative against the planet's own way round.</summary>
+        internal double MeanLapSeconds => TwoPi / moonRate;
+
         private MoonTurn(
             in TwoBodyOrbit moon, double turnRate, double moonRate, double moonSpeed, double[] crossingUTs)
         {
