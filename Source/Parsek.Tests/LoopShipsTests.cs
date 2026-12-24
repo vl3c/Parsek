@@ -7,6 +7,7 @@ using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text;
+using Parsek.Tests.LoopRules;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -161,7 +162,6 @@ namespace Parsek.Tests
         private static readonly string[] ExpectedShips =
         {
             "dres-orbit-recorded f0c17a69 ships=2 rows=6",
-            "duna-park-recorded ced78481 ships=2 rows=14",
             "duna3-landing-stock 3b58b100 ships=2 rows=10",
             "eeloo-orbit-recorded d4ce5c45 ships=5 rows=24",
             "eve-gilly-recorded 16af6b5e ships=2 rows=9",
@@ -175,8 +175,7 @@ namespace Parsek.Tests
             "jool-tylo-recorded 6ec68e87 ships=3 rows=16",
             "jool-vall-recorded 6ec68e87 ships=3 rows=12",
             "kerbin-return-recorded 6c0002fe ships=4 rows=3",
-            // Kerbin to Moho has a window every 100 Kerbin days or so, and this flight stands on Moho for years.
-            "moho2-landing-stock c173a690 ships=18 rows=204",
+            "moho2-landing-stock c173a690 ships=3 rows=24",
         };
 
         // Every committed flight between planets: where its launches lie more than one window apart, one ship
@@ -213,6 +212,17 @@ namespace Parsek.Tests
                 output.WriteLine(row);
             Assert.True(bad.Count == 0, bad.Count + " of them:\n" + string.Join("\n", bad.Take(40)));
             Assert.Equal(ExpectedShips, rows);
+        }
+
+        // No recorded flight is long enough against its windows to come near the limit of 20: the flight of lane FFL-30 is made up.
+        [Fact]
+        public void TheMadeUpFlightToEeloo_HasTheMostShipsUnderWay()
+        {
+            using (LoopWorld world = LoopWorld.Stock())
+            {
+                LoopFlight f = ForgedFlights.Play(world, "moho-eeloo-landing", false);
+                Assert.Equal(19, f.Ships);
+            }
         }
 
         private void Check(string row, World world, RecordingTree tree, GhostPlaybackLogic.LoopUnitSet set,

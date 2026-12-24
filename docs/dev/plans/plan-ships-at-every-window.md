@@ -11,7 +11,7 @@ keep one ship at a time until the second part below is built.
 
 A flight longer than the time between two windows left at every k-th window (`ReaimWindowPlanner.Plan`:
 cadence = k windows, k = whole windows that hold the flight and its wait). Dres was every 2nd, Jool every 3rd,
-Eeloo every 5th, a long flight to Moho every 18th.
+Eeloo every 5th, a long flight to Moho every 3rd.
 
 ## The idea: k ships
 
@@ -54,9 +54,10 @@ The clones share the recorded data and are never saved, listed, spawned, scored 
 - One owner builds ships and rows together (`MissionLoopUnitBuilder.Build`), so flight, map, Tracking Station
   and Space Center agree.
 
-What it costs: the 18 ships of the Moho flight are 216 rows; the loop clock answers them in about 0.5 ms for a
-whole pass (one answer kept per unit), and a rebuild of the units takes about 0.4 s, which happens when a loop
-is switched on or changed and after a commit.
+What it costs, measured with 18 ships of 12 rows each (the recorded Moho flight, before the whole turns it waited
+round the Sun were left out): the loop clock answers the 216 rows in about 0.5 ms for a whole pass (one answer kept
+per unit), and a rebuild of the units takes about 0.4 s, which happens when a loop is switched on or changed and after
+a commit.
 
 ## Routes (part 2, not built)
 

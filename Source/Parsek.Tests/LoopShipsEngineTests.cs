@@ -289,7 +289,7 @@ namespace Parsek.Tests
         // every anchor its sections name, and reads the same recorded history.
         [Theory]
         [InlineData("moho2-landing-stock")]
-        [InlineData("duna-park-recorded")]
+        [InlineData("duna3-landing-stock")]
         [InlineData("eeloo-orbit-recorded")]
         [InlineData("jool-laythe-recorded")]
         public void EveryRowOfAShip_IsPlacedLikeItsRecording(string fixture)
