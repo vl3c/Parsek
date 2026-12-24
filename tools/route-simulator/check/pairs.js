@@ -1,5 +1,5 @@
 // The table "Every pair of bodies" of the page: works it out by the rules for whole routes and writes it into src/pairs.json. Run it after a
-// change of the rules (about a minute and a half):
+// change of the rules (about 20 seconds):
 //   node check/pairs.js            write both planet systems, both halves
 //   node check/pairs.js --check 5  only compare every 5th pair of the file with the rules
 // The two halves come from different rules: "ideal" from src/route.js, "today" from src/today.js.

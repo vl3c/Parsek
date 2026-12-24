@@ -63,7 +63,7 @@ function why2(p) {
   if (p.k == "in" && !p.way) return `aimed so that ${the(l.Y.b)} is in place. A simple picture: how ${the(l.Y.b)} bends the path is not worked out`;
   if (p.k == "in")
     return r.bend != null && Math.abs(r.bend) >= 1
-      ? `the recorded way in, turned to the landing place. The ship comes from another side: a corner of ${turnedBy(r.bend)} at the edge of ${the(Y.b)}'s space${Math.abs(r.bend) > 90 ? ", where the icon jumps" : ""}`
+      ? `${p.way && p.way.M ? `aimed so that ${the(p.way.M)} is in place. The way down is the recorded one, turned to the landing place, so the ship comes from another side` : "the recorded way in, turned to the landing place. The ship comes from another side"}: a corner of ${turnedBy(r.bend)} at the edge of ${the(Y.b)}'s space${Math.abs(r.bend) > 90 ? ", where the icon jumps" : ""}`
       : `aimed so that ${p.way.M ? the(p.way.M) : nm(Y)} is in place`;
   if (p.k == "out")
     return p.way.M
@@ -105,7 +105,7 @@ function why2(p) {
     const e = Math.max(r.x, 0),
       aim = r.aim ? "on a path aimed so that both ends are in place" : "";
     if (loop()) return aim;
-    if (mo == "plan" && tilt(l)) return `${ms(e)} for the change of plane on the way${aim ? ", " + aim : ""}`;
+    if (mo == "plan" && tilt(l) && e >= 0.05) return `${ms(e)} for the change of plane on the way${aim ? ", " + aim : ""}`;
     return [aim, e >= 0.05 ? `${ms(e)} extra fuel in all` : ""].filter(Boolean).join(", ");
   }
   return "";
@@ -467,14 +467,17 @@ function draw() {
     const y = j == i ? p1 : phase(w, T),
       at = j == i && !p ? spot(w.o[0].l.X.o, T) : null,
       f = frameOf(y);
-    let v = null;
-    if (at && f == b) v = at;
+    let v = null,
+      out = "";
+    // a ship of today's game that hangs at the edge of the body's space is far outside this picture: it stands in the corner, with that said
+    if (f == b && y.k == "circ2" && y.r.hold) [v, out] = [[-210 / k, 195 / k], ", far out"];
+    else if (at && f == b) v = at;
     else if (f == b) v = ship(y, T);
     else {
       const c = inside(f, b);
       if (c) v = pol(O[c].a, bang(c, T));
     }
-    if (v) s += mark(v, "var(--ship)", q.length > 1 ? copy1() + (j + 1) : copy1().trim(), j == i ? 6 : 4.5, innerWidth <= 640 ? 28 : 20);
+    if (v) s += mark(v, "var(--ship)", (q.length > 1 ? copy1() + (j + 1) : copy1().trim()) + out, j == i ? 6 : 4.5, innerWidth <= 640 ? 28 : 20);
   });
   E(id).innerHTML = s;
 }
@@ -981,7 +984,7 @@ function orbits() {
     if (Math.abs(bend.bend) >= 1) {
       const pl = the(bend.l.Y.b);
       say.push(
-        `${bend.l.c.m2 ? `The path is aimed so that ${pl} is in place, so` : "Where aiming costs too much fuel,"} the recorded way in is turned to the landing place. The path then has a corner of up to ${turnedBy(bend.bend)} at the edge of ${pl}'s space. It is hidden there: the picture changes from the Sun to ${pl} at that moment.` +
+        `${bend.l.c.m2 ? `The path is aimed so that ${pl} is in place, so` : "Where aiming costs too much fuel,"} the recorded way in is turned to the landing place. The path then has a corner of up to ${turnedBy(bend.bend)} at the edge of ${pl}'s space. It is hidden there: the picture changes from ${the(bend.l.c.m2 ? bend.l.c.k2 : "Sun")} to ${pl} at that moment.` +
           (Math.abs(bend.bend) > 90 ? ` Above 90 degrees the ship would cross ${pl}'s space first, so its icon jumps to where the way in begins.` : ""),
       );
     }

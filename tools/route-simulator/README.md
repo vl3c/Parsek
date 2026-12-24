@@ -15,7 +15,7 @@ first and kept, situation by situation, in `docs/dev/route-and-loop-rules.md`, t
 | Today's game | The rules of the route scheduler on `main`, checked against flight logs by `check/flown-lanes.js` |
 
 Every setup has its own address: the list of stops, the loiter orbits, the planets (`&opm` for Outer Planets Mod, nothing for stock), what is replayed (`&loop` for a looped mission, nothing for a supply route) and, on that tab, the two orbits of "Two stations in detail" are kept after the `#`
-("Copy a link to this setup"). "Compare all loiter choices" works out every combination of the loiter orbit switches for the ideal timing.
+("Copy a link to this setup"). The number of an example alone works too: `index.html#59`. "Compare all loiter choices" works out every combination of the loiter orbit switches for the ideal timing.
 
 ## Changing it
 
@@ -24,6 +24,14 @@ Edit `src/`, then run `python tools/route-simulator/build.py` and commit `index.
 
 What a rule needs to know about a body is a property of the body, worked out in `src/bodies.js` from `src/bodies.json`. No rule
 names a body, so another planet system is one more block in `src/bodies.json`, a name in `SYSTEMS` and a run of `check/pairs.js`.
+
+The table of every pair is not worked out in the browser: `src/pairs.json` holds it. Its two halves have different sources, "ideal"
+from `src/route.js` and "today" from `src/today.js`, so a change of either file needs `node check/pairs.js` again; the CI test
+compares every 7th pair.
+
+A new example goes at the very end of `src/examples.js`, in a new group when the last one does not fit it: the numbers of the others never
+change, because reports and links use them. An example of one planet system names it in its third element; the page shows it only with those planets, and changes to them
+when it is chosen by its number.
 
 The ideal rules are one general rule. A path is turned as a whole or aimed anew, and every place at its two ends that has to be in
 place is a clock (`clock` and `clocks` in `src/route.js` and `src/model.js`). A trip takes the launch that arrives first, then every trip starts as late as
@@ -36,18 +44,21 @@ supply route: nothing circles beside a station, a dock in orbit lasts one lap of
 | `src/bodies.json` | Size, orbit and turning of every body of the stock system and of Outer Planets Mod, read from the installed game |
 | `src/bodies.js` | The bodies as the page draws them, and what the rules ask about a body (ground, air, always the same side, steep orbit) with every limit in one place |
 | `src/model.js` | The trips and the 2% circling rule for one pair of places |
-| `src/ground.js` | From the ground to a station of any shape and tilt round the same body, straight up or, for a level station, by the low orbit that was flown |
+| `src/ground.js` | From the ground to a station of any shape and tilt round the same body, straight up or, for a station in a level orbit, round or stretched, by the low orbit that was flown |
 | `src/route.js` | Whole routes: the recorded flight, the ideal rules for a route and for a looped mission, and why the ships leave as often as they do |
 | `src/today.js` | All of "Today's game": its launches, the words about them, and the routes it is not worked out for |
 | `src/methods.js` | How each trip is timed in the ideal view, under the names of `docs/dev/route-and-loop-rules.md` |
 | `src/examples.js` | The numbered examples of the page |
 | `src/routes-view.js` | The list of stops, the animation and the timelines of a route. `whyBetween` writes why the time between deliveries is what it is |
-| `src/stations-view.js` | "Two stations in detail" and the table of every pair of bodies. A trip between two bodies is worked out by the rules for whole routes (`whole`, set by `routes-view.js`), and so is the table, in the browser |
-| `src/pairs.json` | The table of all pairs of bodies, for each planet system, written by `node check/pairs.js stock` and `node check/pairs.js opm` |
+| `src/stations-view.js` | "Two stations in detail" and the table of every pair of bodies. A trip between two bodies is worked out by the rules for whole routes (`whole`, set by `routes-view.js`) |
+| `src/pairs.json` | The time between deliveries of every pair of bodies, for each planet system, Ideal and Today's game, written by `check/pairs.js` |
+| `src/tours.json` | The recorded flight and the launches of the examples that pass several bodies, written by `check/tours.js` |
 | `check/orbits.js` | The real orbits, tilted and stretched, with the cheapest path between two bodies: for numbers that the flat page cannot give |
 | `check/rules.js` | Loads `src/` for the other checks, as one script |
-| `check/launches.js` | `node check/launches.js [stock or opm] [route or loop]`: the first six Ideal launches of every numbered example as JSON, to compare them with the game or another program |
-| `check/examples.js` | Every numbered example, both views, against `check/examples.json`; `--write` after a change that was meant |
+| `check/launches.js` | `node check/launches.js [stock or opm] [route or loop]`: the first six Ideal launches of every numbered example that the planets have, as JSON, to compare them with the game or another program |
+| `check/examples.js` | Every numbered example with its own planets, as a route, as a looped mission and in today's game, against `check/examples.json`; `--write` after a change that was meant |
+| `check/pairs.js` | Writes `src/pairs.json` (about 20 seconds); `--check 7` compares every 7th pair with the rules |
+| `check/tours.js` | Finds the flights past several bodies and writes `src/tours.json` (some minutes). Only needed for a new one |
 | `check/flown-lanes.js` | Today's rules against launch and dock times read from KSP.log of green lanes |
 | `check/ground.js` | Ground launches: where the station really is at every dock |
 | `check/random-routes.js` | `node check/random-routes.js 300 [stock or opm] [seed]`: random routes, flown as a route and as a looped mission. Every place is checked at every launch and dock, and that no ship starts earlier than its delivery needs. The same seed gives the same routes; exit code 1 when one is wrong |

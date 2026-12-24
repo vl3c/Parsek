@@ -1,5 +1,5 @@
 // Finds the launches of the tours on the page (src/tours.json): slingshots past planets, and a pass by three moons of Jool.
-// One recorded flight that needs no burn at a slingshot, then its replays: every launch with a corner of at most 10 degrees, and
+// One recorded flight without a burn at a slingshot, or with one where every flight without it is far dearer (BURN), then its replays: every launch with a corner of at most 10 degrees, and
 // the best one when none comes within 20 years (docs/dev/route-and-loop-rules.md, "Rare alignments").
 //   node check/tours.js          write src/tours.json (about three minutes)
 //   node check/tours.js eve-duna one tour, on the screen only
