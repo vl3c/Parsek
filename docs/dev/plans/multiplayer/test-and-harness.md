@@ -1892,7 +1892,7 @@ In MS-3, not MS-1d (2026-12-22): the variants say more once rivals live in the w
 - **Size:** M. **Depends on:** T-48, T-50, T-21, T-19; soft: T-20. **PC:** yes.
 - **Risk:** medium; the RW lanes are the most defect-dense single-player lanes, so a red here
   may be a single-player defect first; it is filed as such.
-- **As built (2026-12-24; RCI-1, RCI-2, RCI-7, RCI-8 and RCI-9 green that night):** the table `campaigns/integration/rival-campaign.toml`, the rules
+- **As built (2026-12-24; all but RCI-6 green that night):** the table `campaigns/integration/rival-campaign.toml`, the rules
   `lib/raceintegration.py`, written by `tools/build_race_campaign.py`; `harness/README.md` "The race
   campaign" has the contract. Different from the plan:
   - The folder is a new one, `campaign-rival`: the campaign's Bob with three flights, one of them in the

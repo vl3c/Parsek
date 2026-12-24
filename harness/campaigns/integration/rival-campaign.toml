@@ -116,7 +116,7 @@ silent = [["rw6-refly1-started", "rw6-refly1-report"], ["rw6-refly2-started", "r
 [[lane]]
 id = "RCI-5-refly-debris-recovery"
 from = "RW-11-refly-cheap-debris-recovery"
-status = "AUTHORED 2026-12-24, NEVER FLOWN"
+status = "AUTHORED 2026-12-24, LIVE-PROVEN 2026-12-24_0246"
 exchange = [
   { after = "load", shares = true },
   { after = "rw11-merged", shares = true },

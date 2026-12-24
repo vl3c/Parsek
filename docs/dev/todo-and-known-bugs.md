@@ -2581,7 +2581,7 @@ Owed:
   flights the CS specs do not have, so the generator needs a step table for them first (T-55's variants
   took theirs from the RW lanes: MP-RACE-INTEGRATION-LANES).
 
-## MP-RACE-INTEGRATION-LANES: nine single-player lanes flown again inside a race, RCI-1 to RCI-9 [BUILT 2026-12-24, FIVE GREEN; multiplayer T-55; test only, no player-visible change]
+## MP-RACE-INTEGRATION-LANES: nine single-player lanes flown again inside a race, RCI-1 to RCI-9 [BUILT 2026-12-24, EIGHT GREEN; multiplayer T-55; test only, no player-visible change]
 
 `harness/tools/build_race_campaign.py` writes them from `campaigns/integration/rival-campaign.toml` and
 the RW, SWS and H79 specs: the same steps and pins, with a rival's flights in the game, exchanges with
@@ -2590,8 +2590,7 @@ campaign").
 
 Owed:
 
-- **The flights of RCI-3 to RCI-6** on the build with RACE-PAD-PROBE-NEVER-SHARED fixed (`stock-tree`),
-  each alone with `run.py --lease --id`. RCI-1, RCI-2, RCI-7, RCI-8 and RCI-9 are green.
+- **RCI-6's first flight** (`stock-tree`), alone with `run.py --lease --id`. The other eight are green.
 - **A merged Re-Fly that cuts a flight is not read by any structure facet.** The merge keeps the old id
   for the part before the rewind and gives the replaced rest a new id, which no share ever held, so
   `supersededShared` (the replaced ids) reads 0 there whatever the exporter does. RCI-4's `2026-12-24_0239`
@@ -2619,6 +2618,16 @@ anew. The files just made then belong to an old content hash, the exchange found
 waited for the next change of the timeline. In a flight there is no poll, so a mission committed in flight
 could wait until that flight ended (11 s in RCI-3, where a discard came next). **Fix:** `RaceSyncDriver`
 looks again a second later. Gate: `RaceSyncTickTests.FilesThatAreMissingInAFlight_AreMadeAtTheNextLook`.
+
+## ~~RACE-LEFTOVER-AT-THE-REWIND: after a merged Re-Fly and a load, a share told rivals of a ship that never stood~~ [FIXED 2026-12-24, read in RCI-5's green flight `2026-12-24_0246`; race saves only]
+
+A merged Re-Fly keeps the flight up to the rewind and replaces the rest. `StandWindowQuery` looked for a
+later piece of that flight among the effective recordings only, did not see the replaced one, and took the
+kept part for a flight's end. In the session of the merge the kept part has no vessel snapshot and nothing
+came of it; after a load it has one, and the next share named a ship left standing for the 1.4 s until the
+Re-Fly's first sample (and was a share more than needed). **Fix:** it asks for later pieces among all
+recordings of the mission, as the end spawn does. Gate:
+`StandWindowQueryTests.AFlightCutByAReFly_LeavesNothingAtTheRewind`.
 
 ## MP-RACE6-SECOND-FORM: the lane in which two players' saves exchange a flight, RACE-6 [FIRST FORM AND THE MILESTONE BUILT 2026-12-23, LIVE-PROVEN 2026-12-24, branch `mp/t-28-race-6`; multiplayer T-39 and T-19's `sync`; test only, no player-visible change; the rest of the SECOND FORM (T-28) is OPEN]
 
