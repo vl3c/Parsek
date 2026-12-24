@@ -12,7 +12,7 @@ Parsek runs in Career, Science and Sandbox games only. In Making History mission
 | **[** or **]** | Stop watching: the camera returns to your vessel, from any distance. In a Mission Rewatch: step to the previous / next vessel of the mission |
 | **W** | While watching, step to the next flying ghost near the camera (does nothing in a Mission Rewatch) |
 | **F** | In a Mission Rewatch: open or close the mission's Profile, to warp to a moment of the mission |
-| **V** | While watching: change the camera between Free Orbit and Horizon-Locked, then, with the HullcamVDS mod, through each camera on the ship you watch |
+| **V** | While watching: change the camera between Free Orbit and Horizon-Locked, then, with the HullcamVDS Continued mod, through each camera on the ship you watch |
 | **Esc** | Close the Parsek window in front, as its Close button does (the main window last; closing the main window closes every Parsek window). With no Parsek window open, Esc works as in stock |
 | **Ctrl+Shift+T** | Open the in-game Test Runner (any scene) |
 
@@ -296,7 +296,7 @@ See `docs/parsek-logistics-supply-routes-design.md` for the full feature design.
 
 In flight, click **W** on a recording in either the Timeline or the Recordings tab (or on a group header in the Recordings tab), or **Watch** on a mission in the Missions window, to enter watch mode - the KSP camera follows the ghost vessel instead of the active vessel. A watched row shows **W\*** and any group containing the watched recording also shows **W\***. Press `[`, `]`, or click W again to exit. Press **V** while watching to toggle the camera between Free Orbit (stock behavior) and Horizon-Locked (ground stays at the bottom of the screen; picked automatically near planetary surfaces, free in orbit).
 
-With the **HullcamVDS** mod, **V** goes on after Horizon-Locked through each hull camera on the ship you watch (the NavCam its docking ports get included), then back to Free. You see what that camera saw on the recorded flight; its name shows on screen and in the box at the top. The mouse wheel and the zoom keys zoom it as far as that camera can. The view stays on the same camera when the next part of the flight takes over; when that camera leaves the ship (staged off or destroyed) the normal camera comes back. Map view works as usual and the hull camera returns when you close it. A ship without hull cameras has only Free and Horizon.
+With the **HullcamVDS Continued** mod, **V** goes on after Horizon-Locked through each hull camera on the ship you watch (the NavCam its docking ports get included), then back to Free. You see what that camera saw on the recorded flight; its name shows on screen and in the box at the top. The mouse wheel and the zoom keys zoom it as far as that camera can. The view stays on the same camera when the next part of the flight takes over; when that camera leaves the ship (staged off or destroyed) the normal camera comes back. Map view works as usual and the hull camera returns when you close it. A ship without hull cameras has only Free and Horizon.
 
 Clicking **W** on a group header cycles through the group's watchable vessels: each press advances to the next member with a ghost you can watch. While watching, the **W** key does the same across every mission: it steps to the next flying ghost near the camera.
 

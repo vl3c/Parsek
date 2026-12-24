@@ -4,7 +4,7 @@ Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are r
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
 SURFACE CHANGE 2026-12-24, hull cameras in a watch (owner request, todo HULLCAM-CAMERAS-IN-WATCH,
-`docs/dev/design-far-watch.md` 7.8): wording only, and only with the HullcamVDS mod. The Watching
+`docs/dev/design-far-watch.md` 7.8): wording only, and only with the HullcamVDS Continued mod. The Watching
 box's mode label reads the name of the ship's camera on screen (`[NavCam]`) in place of `[Free]` /
 `[Horizon]`, and a V press that picks one posts `Camera: NavCam (2 of 4)` where the two modes post
 theirs. No new window, dialog, overlay or control.

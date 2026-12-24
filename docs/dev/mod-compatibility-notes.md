@@ -497,7 +497,7 @@ Known gaps. A servo in rotor mode is recorded as positions four times a second f
 
 **Status:** xUnit-proven (`InfernalRoboticsServoTests`). In-game cell `InfernalRobotics` (1, FLIGHT, skips without the mod) on the `modded-parts` install, lane PP-47; the parts beside their ghosts, lane PP-48 (both green 2026-12-23). The two suspension legs differ slightly there while they still settle.
 
-## HullcamVDS - hull cameras in Watch and Rewatch
+## HullcamVDS Continued - hull cameras in Watch and Rewatch
 Todo HULLCAM-CAMERAS-IN-WATCH, HullcamVDS Continued 0.2.2.6 (commit 92696bb3), read 2026-12-24 from its source (GPLv3: nothing of it is copied). What the player gets is `design-far-watch.md` 7.8.
 
 **What Parsek reads.** `HullcamBridge` finds `HullcamVDS.MuMechModuleHullCamera` and its subclasses (`MuMechModuleHullCameraZoom`, `EVACamera`) on the part prefab by reflection: `cameraName`, `cameraPosition`, `cameraForward`, `cameraUp`, `cameraTransformName` (when set, the place is a child of that model transform), `cameraFoVMax` / `cameraFoVMin`, `cameraZoomMult`, `cameraClip`, `cameraMode`. A kerbal's camera gets its place from the mod at runtime, so the bridge holds that place itself. The mod's ModuleManager patch gives docking ports a NavCam, which is read the same way.

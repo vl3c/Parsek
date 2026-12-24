@@ -9,7 +9,7 @@ namespace Parsek
     /// <summary>
     /// HullcamVDS Continued read by type name, so Parsek has no compile-time reference to it.
     /// Shapes read from its source, version 0.2.2.6 (docs/dev/mod-compatibility-notes.md,
-    /// "HullcamVDS"). Every camera is a <c>HullcamVDS.MuMechModuleHullCamera</c> part module or a
+    /// "HullcamVDS Continued"). Every camera is a <c>HullcamVDS.MuMechModuleHullCamera</c> part module or a
     /// subclass; its config fields are public, and the part prefab holds their config values. A
     /// field or method that is gone costs only what it served, with one log line.
     /// </summary>
