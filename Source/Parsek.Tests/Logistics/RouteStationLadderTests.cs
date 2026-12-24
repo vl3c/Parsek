@@ -370,6 +370,45 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(new[] { 1950.0, next + DockOffset }, DeliveredRunUTs());
         }
 
+        // catches: a run that left early (a flight between planets waits for its pad and turns the wait
+        // into an earlier launch) taken for one still to come until its step's own time, so its run was
+        // never owed once the route's unit became a ladder. Cycle 5 of this clock steps at 16000 and
+        // leaves at 15400.
+        [Fact]
+        public void StampedRunInFlight_CountsFromTheLaunchThatLeftEarly()
+        {
+            var plain = RouteWindowBasisTests.BuildReaimUnit(
+                spanStartUT: 0.0, spanEndUT: 300.0, synodicCadence: 3000.0, phaseAnchorUT: 1000.0);
+            var held = new GhostPlaybackLogic.LoopUnit(
+                ownerIndex: 0, memberIndices: new[] { 0 }, spanStartUT: 0.0, spanEndUT: 300.0,
+                cadenceSeconds: 3000.0, phaseAnchorUT: 1000.0, overlapCadenceSeconds: 3000.0,
+                memberWindows: null, relaunchSchedule: null,
+                reaimPlan: plain.ReaimPlan, reaimSchedule: plain.ReaimSchedule,
+                launchBodyRotationPeriodSeconds: 700.0, launchHoldEngaged: true, recordedSoiExitUT: 200.0);
+            Route route = LadderRoute(cursor: 4);
+            RouteOrchestrator.ReconcileCursorClock(route, held, 13100.0);
+            Assert.True(route.HasBackingClock);
+            Assert.Equal(15400.0, RouteLadderChain.StampedLaunchUT(route, 5), 6);
+
+            StationLadderBase b = RouteLadderChain.ResolveForBuild(route, 15500.0, out RouteLadderChain.BaseSource source, out _);
+            Assert.Equal(RouteLadderChain.BaseSource.StampedRunInFlight, source);
+            Assert.Equal((5L, 15400.0), (b.Cycle, b.LaunchUT));
+            RouteLadderChain.ResolveForBuild(route, 15399.0, out source, out _);
+            Assert.Equal(RouteLadderChain.BaseSource.StampedVirtual, source);
+
+            // Only the step is saved, so after a load it answers until the next tick stamps again.
+            route.BackingLaunches = null;
+            Assert.Equal(16000.0, RouteLadderChain.StampedLaunchUT(route, 5));
+            route.ClearBackingClock();
+            Assert.Null(route.BackingLaunches);
+
+            // A list keeps its own numbers, which the step's arithmetic never meant.
+            RouteOrchestrator.ReconcileCursorClock(route, held, 13100.0);
+            Assert.NotNull(route.BackingLaunches);
+            RouteOrchestrator.ReconcileCursorClock(route, BuildUnit(LadderRoute(), 1000.0), 13100.0);
+            Assert.Null(route.BackingLaunches);
+        }
+
         // catches: a start station's phase change building a backlog (every cycle between the
         // old and the new chain owed) or a jump in the cursors. After two runs the start
         // station moves 60 s along its orbit: the next tick flies nothing, later runs fly once

@@ -710,6 +710,7 @@ namespace Parsek.Logistics
             {
                 route.BackingCadenceSeconds = unit.CadenceSeconds;
                 route.BackingPhaseAnchorUT = unit.PhaseAnchorUT;
+                route.BackingLaunches = unit.Launches.IsListed ? null : unit.Launches;
             }
             else
             {
@@ -768,10 +769,11 @@ namespace Parsek.Logistics
             // derived from these very cursors (RouteLadderChain.ResolveForBuild). Nothing to
             // convert: the tick records the base and the announced launch, and the lattice stamp
             // (it named the clock the cursors were counted on before) is dropped.
-            MissionRelaunchSchedule schedule = unit.RelaunchSchedule;
-            if (schedule != null && schedule.IsStationLadder)
+            MissionRelaunchSchedule ladder = unit.Launches.StationLadder;
+            bool listed = unit.Launches.IsListed;
+            if (ladder != null)
             {
-                RecordLadderBase(route, schedule, currentUT);
+                RecordLadderBase(route, ladder, currentUT);
                 if (route.HasBackingClock)
                     route.ClearBackingClock();
                 return false;
@@ -782,7 +784,7 @@ namespace Parsek.Logistics
                     $"Route ladder base: route {ShortIdForLog(route)} cleared " +
                     $"(was {RouteLadderChain.Format(route.LadderBaseCycle, route.LadderBaseRung, route.LadderBaseLaps, route.LadderBaseUT)}; " +
                     $"the unit is not a station ladder now, reserved={(unit.IsCadenceReserved ? "1" : "0")} " +
-                    $"scheduled={(schedule != null ? "1" : "0")})");
+                    $"scheduled={(listed ? "1" : "0")})");
                 route.ClearLadderBase();
             }
 
@@ -795,7 +797,7 @@ namespace Parsek.Logistics
             // (todo ROUTE-SCHEDULED-CURSOR-AFTER-STATION-MOVE): cursors stamped on a lattice (the
             // plain clock while a station was moved) are clamped into the schedule's current
             // launch the way an unstamped save is, never converted through the lattice formula.
-            if (route.HasBackingClock && schedule != null && !unit.IsCadenceReserved)
+            if (route.HasBackingClock && listed && !unit.IsCadenceReserved)
                 return ClampStampedCursorsIntoSchedule(route, unit, currentUT);
 
             double fromCadence, fromAnchor;
@@ -820,7 +822,7 @@ namespace Parsek.Logistics
                 // cycle, then stamped, so a later change of the clock converts.
                 if (!IsStampableClock(unit))
                 {
-                    if (schedule != null)
+                    if (listed)
                         ReleaseCursorsParkedAtOldLaunchCap(route, unit, currentUT);
                     StampCursorClock(route, unit);
                     return false;

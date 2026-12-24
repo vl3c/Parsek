@@ -103,11 +103,9 @@ namespace Parsek
         /// </summary>
         internal static bool UnitHasUniformCycles(in LoopUnit unit)
         {
-            return !unit.Launches.IsListed
+            return unit.Launches.EvenlySpaced
                 && (unit.LoiterCuts == null || unit.LoiterCuts.Count == 0)
                 && !(unit.ArrivalHoldSeconds > 0.0)
-                && !unit.LaunchHoldEngaged
-                && unit.MoonLaunch == null
                 && !unit.HasDescentTrigger;
         }
 

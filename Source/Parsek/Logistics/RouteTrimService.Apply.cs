@@ -580,6 +580,7 @@ namespace Parsek.Logistics
             to.CursorSeedPending = from.CursorSeedPending;
             to.BackingCadenceSeconds = from.BackingCadenceSeconds;
             to.BackingPhaseAnchorUT = from.BackingPhaseAnchorUT;
+            to.BackingLaunches = from.BackingLaunches;
             to.CopyLadderBaseFrom(from);
         }
 

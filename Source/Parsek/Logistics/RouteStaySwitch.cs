@@ -236,10 +236,7 @@ namespace Parsek.Logistics
         private static bool ScheduleTakesCuts(Route route, RouteStayCutPlan plan,
             GhostPlaybackLogic.LoopUnit unit, RouteStaySwitchState state, string key)
         {
-            MissionRelaunchSchedule schedule = unit.RelaunchSchedule;
-            string refusal = MissionRelaunchSchedule.StayCuts.Refuse(
-                route.StayLoopCuts, plan.LeadCuts, schedule.IsStationLadder, schedule.LastTimedEventUT,
-                unit.SpanStartUT, unit.SpanEndUT);
+            string refusal = unit.Launches.RefuseStayCuts(route.StayLoopCuts, plan.LeadCuts);
             if (!string.Equals(state.ProbeKey, key, StringComparison.Ordinal))
             {
                 state.ProbeKey = key;

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using Parsek.Logistics;
 using Xunit;
@@ -72,6 +73,12 @@ namespace Parsek.Tests
             Assert.Equal(s.MinIntervalSeconds, unit.Launches.MinIntervalSeconds);
             Assert.Equal(s.MaxIntervalSeconds, unit.Launches.MaxIntervalSeconds);
             Assert.Equal(s.AllLaunchesWithinTolerance, unit.Launches.AllWithinTolerance);
+            Assert.Same(s, unit.Launches.StationLadder);
+            Assert.False(unit.Launches.EvenlySpaced);
+            Assert.True(unit.Launches.TryGetGaps(out double typical, out double longest));
+            Assert.Equal((s.AverageIntervalSeconds, s.MaxIntervalSeconds), (typical, longest));
+            Assert.Equal(MissionRelaunchSchedule.StayCuts.RefusalLadder, unit.Launches.RefuseStayCuts(
+                new[] { new G.LoopCut { StartUT = unit.SpanEndUT - 10.0, LengthSeconds = 1.0 } }, 0));
 
             Agree(unit, s.LadderFirstCycle, 20);
             Assert.True(double.IsNaN(unit.Launches.LaunchUT(s.LadderFirstCycle - 1)));
@@ -140,7 +147,11 @@ namespace Parsek.Tests
             LaunchTimings t = unit.Launches;
             Assert.Contains(Enumerable.Range(1, 12),
                 n => Math.Abs(t.LaunchUT(n) - (unit.PhaseAnchorUT + n * unit.CadenceSeconds)) > 60.0);
-            Assert.False(t.IsListed);
+            Assert.False(t.IsListed || t.EvenlySpaced);
+            Assert.Null(t.StationLadder);
+            Assert.Null(t.RefuseStayCuts(new G.LoopCut[0], 0));
+            Assert.True(t.TryGetGaps(out double typical, out double longest));
+            Assert.Equal((unit.CadenceSeconds, unit.CadenceSeconds), (typical, longest));
             Assert.True(double.IsNaN(t.MinIntervalSeconds) && double.IsNaN(t.LaunchUT(-1)));
             Assert.False(t.TryGetActiveTiming(t.LaunchUT(3) + 1.0, out _, out _));
             Assert.False(t.TryGetRecheckUT(0.0, out _, out _));
@@ -160,6 +171,9 @@ namespace Parsek.Tests
         {
             var unit = new G.LoopUnit(0, new[] { 0 }, 100.0, 400.0, 300.0, 1000.0, 50.0);
 
+            Assert.True(unit.Launches.EvenlySpaced);
+            Assert.True(unit.Launches.TryGetGaps(out double typical, out double longest));
+            Assert.Equal((50.0, 50.0), (typical, longest));
             Assert.Equal(1050.0, unit.Launches.NextLaunchUT(1001.0));
             Assert.Equal(1300.0, unit.Launches.LaunchUT(1));
             Assert.True(unit.Launches.TryGetActive(1350.0, out long launch));
@@ -183,6 +197,73 @@ namespace Parsek.Tests
             Assert.Equal(0.0, t.NextExtraSeconds(500.0));
             Assert.Equal(1000.0, t.NextLaunchUT(500.0), 9);
             Assert.False(t.TryGetRecheckUT(500.0, out _, out _));
+            Assert.Null(t.StationLadder);
+        }
+
+        // catches: a gap told for a list that found no launch or only one (the average is then a guess
+        // the schedule makes for its own spacing).
+        [Fact]
+        public void AListWithFewerThanTwoLaunches_KnowsNoGap()
+        {
+            LaunchTimings t = new ListedLaunches(StationPhaseBiasTests.StrictSchedule(8, 0.0), 0.0, 100.0);
+            Assert.False(t.TryGetGaps(out _, out _));
+        }
+
+        // The arrival a route shows is its next launch, its run length and what that launch adds or
+        // leaves out. catches: the laps of a list that is no station ladder left out of it (the shown
+        // arrival was hours off), and the docked time left out counted twice.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void AListWithLaps_NextExtraIsWhatTheNextLaunchPlaysLonger(bool withStayCut)
+        {
+            const double start = 0.0, end = 2000.0, cut = 50.0;
+            var knob = new PhasingKnobConfig
+            {
+                RunStartUT = 100.0, RunEndUT = 1350.0, PeriodSeconds = 250.0, RecordedRevs = 5,
+                StaticCuts = new List<G.LoopCut>(), SpanSeconds = end - start,
+                ShiftPeriods = new[] { 600.0 }, ShiftTolerances = new[] { 1.0 }, ShiftMin = -4, ShiftMax = 10,
+            };
+            var cuts = withStayCut ? new MissionRelaunchSchedule.StayCuts(
+                new[] { new G.LoopCut { StartUT = 1500.0, LengthSeconds = cut } }, 0, end - start) : null;
+            MissionRelaunchSchedule.StayCuts.MergeInto(knob, cuts);
+            var s = new MissionRelaunchSchedule(0.0, 1000.0, new double[0], new double[0], 0.0,
+                MissionPeriodicity.ScheduleLookaheadMultiples, 0.0, knob, stayCuts: cuts);
+            Assert.Equal(withStayCut, s.CarriesStayCuts);
+            double left = withStayCut ? cut : 0.0;
+            LaunchTimings t = new ListedLaunches(s, start, end);
+
+            var extras = new List<double>();
+            for (long n = 0; n < 5; n++)
+            {
+                double extra = t.NextExtraSeconds(t.LaunchUT(n) - 1.0);
+                Assert.Equal(t.EndUT(n) - t.LaunchUT(n), end - start - left + extra, 6);
+                extras.Add(extra);
+            }
+            Assert.Equal(-1000.0, extras[0], 6); // four laps left out
+            Assert.Equal(1000.0, extras[1], 6);  // four added
+        }
+
+        // The clock and the builder know a unit's launch list; everybody else asks unit.Launches.
+        // catches: a reader that tells a listed launch from a stepped one itself, a chance to forget a
+        // kind of launch.
+        [Fact]
+        public void OnlyTheClockAndTheBuilder_ReadAUnitsLaunchList()
+        {
+            string root = Path.GetFullPath(Path.Combine(
+                AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..", "Source", "Parsek"));
+            var readers = new List<string>();
+            foreach (string path in Directory.GetFiles(root, "*.cs", SearchOption.AllDirectories))
+            {
+                string rel = path.Substring(root.Length + 1).Replace('\\', '/');
+                if (rel.StartsWith("bin/") || rel.StartsWith("obj/") || rel.StartsWith("InGameTests/"))
+                    continue;
+                string raw = SourceTextCache.ReadAllText(path);
+                if (raw.Contains(".RelaunchSchedule") && !rel.StartsWith("Missions/MissionLoopUnitBuilder.")
+                    && SourceScanText.StripCSharpComments(raw).Contains(".RelaunchSchedule"))
+                    readers.Add(rel);
+            }
+            Assert.Equal(new[] { "Ghost/GhostPlaybackLogic.UnitClock.cs" }, readers);
         }
     }
 }

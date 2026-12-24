@@ -3531,6 +3531,10 @@ namespace Parsek
         /// resolved (no gap to measure). Transient; never serialized.</summary>
         internal double MaxIntervalSeconds { get; }
 
+        /// <summary>False when the three intervals above were not measured between launches: fewer than
+        /// two were resolved at construction, and they name the anchor period or NaN.</summary>
+        internal bool GapsMeasured { get; }
+
         /// <summary>
         /// True iff EVERY launch resolved so far (over the lazily-grown cached prefix) found a
         /// within-tolerance window; false once any launch fell to the bounded-best fallback (no within-tol
@@ -3631,6 +3635,7 @@ namespace Parsek
                 if (interval > maxInterval)
                     maxInterval = interval;
             }
+            GapsMeasured = !double.IsPositiveInfinity(minInterval);
             MinIntervalSeconds = double.IsPositiveInfinity(minInterval) ? anchorPeriod : minInterval;
             // Max over the same prefix; falls back to the anchor period when no gap was measured
             // (a single resolved launch), matching MinIntervalSeconds / AverageIntervalSeconds.

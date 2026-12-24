@@ -26,6 +26,12 @@ namespace Parsek
                 unit.ArrivalTurnSource);
             return unit.PhaseAnchorForCycle(launch) + launch * cadence + playedSpan + hold;
         }
+
+        internal override bool TryGetGaps(out double typicalSeconds, out double longestSeconds)
+        {
+            typicalSeconds = longestSeconds = GhostPlaybackLogic.UnitLaunchCadenceSeconds(unit);
+            return !double.IsNaN(typicalSeconds) && !double.IsInfinity(typicalSeconds) && typicalSeconds > 0.0;
+        }
     }
 
     /// <summary>
@@ -35,6 +41,8 @@ namespace Parsek
     /// </summary>
     internal sealed class EvenLaunches : SteppedLaunches
     {
+        internal override bool EvenlySpaced => !unit.LaunchHoldEngaged;
+
         internal override bool TryGetActive(double ut, out long launch)
             => GhostPlaybackLogic.TryComputeUnitLoopUT(unit, ut, out _, out launch);
 

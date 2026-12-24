@@ -127,6 +127,7 @@ namespace Parsek
                 if (interval < minInterval) minInterval = interval;
                 if (interval > maxInterval) maxInterval = interval;
             }
+            GapsMeasured = !double.IsPositiveInfinity(minInterval);
             MinIntervalSeconds = double.IsPositiveInfinity(minInterval) ? anchorPeriod : minInterval;
             MaxIntervalSeconds = double.IsNegativeInfinity(maxInterval) ? anchorPeriod : maxInterval;
             AverageIntervalSeconds = ladderLaunches.Count >= 2

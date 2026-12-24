@@ -287,8 +287,8 @@ namespace Parsek.Logistics
             {
                 GhostPlaybackLogic.LoopUnit? unitOpt =
                     RouteOrchestrator.ResolveLoopUnit(route, currentUT);
-                MissionRelaunchSchedule ladder = unitOpt?.RelaunchSchedule;
-                if (ladder != null && ladder.IsStationLadder)
+                MissionRelaunchSchedule ladder = unitOpt?.Launches?.StationLadder;
+                if (ladder != null)
                 {
                     ApplyMultiplierToLadder(route, clamped, ladder, currentUT);
                     return true;

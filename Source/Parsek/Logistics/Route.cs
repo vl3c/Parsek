@@ -679,6 +679,11 @@ namespace Parsek.Logistics
         /// started. Sparse in the codec.</summary>
         public double BackingPhaseAnchorUT = double.NaN;
 
+        /// <summary>The launches of the unit that clock was read from, for the ones that do not leave on its
+        /// step (<c>RouteLadderChain.StampedLaunchUT</c>). Never saved: null after a load until the next
+        /// stamp, and null for a listed unit, whose launches do not carry the clock's numbers.</summary>
+        internal LaunchTimings BackingLaunches;
+
         /// <summary>True when the cursors count a stored clock.</summary>
         internal bool HasBackingClock =>
             !double.IsNaN(BackingCadenceSeconds) && BackingCadenceSeconds > 0.0
@@ -696,6 +701,7 @@ namespace Parsek.Logistics
         {
             BackingCadenceSeconds = double.NaN;
             BackingPhaseAnchorUT = double.NaN;
+            BackingLaunches = null;
         }
 
         /// <summary>
