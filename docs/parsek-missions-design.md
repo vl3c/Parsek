@@ -446,6 +446,8 @@ Owner ruling 2026-12-23 21:04 (built 2026-12-24, plan `docs/dev/plans/plan-one-l
 
 Multiple Missions loop concurrently, at most one per tree. Enabling loop on a Mission clears it only on other same-tree Missions (same-tree variants share trunk legs, so they would collide on the single-owner `OwnerByIndex`). Different-tree Missions have disjoint committed indices and never collide. Self-overlap (period < span) is drawn in every scene, one copy per launch (table in 7.2).
 
+**Several ships between planets** (owner ruling 2026-12-24, `dev/route-and-loop-rules.md` "How often a route sends a ship" and G6; built the same day, `dev/plans/plan-ships-at-every-window.md`). In player terms: a looped flight from one planet to another that takes longer than the time between two transfer windows sends a ship at every window, so several are on their way at once, 20 at most; where 20 are not enough only every second or third window is flown. This is not the self-overlap above, whose copies share one clock: every ship is a loop unit of its own that flies every k-th window, with its own aim, waits and landing (`MissionLoopUnitBuilder.Ships.cs`), and plays on rows of its own after the committed ones (`PlaybackRows.All`, ids ending in `#ship<j>`), which are never saved, listed, spawned or scored. Each ship has its own map icon, orbit line and Tracking Station row, and can be watched by itself. A flight past several planets, a loop on its recorded timing and a supply route keep one ship at a time.
+
 ---
 
 ## 8. Mission name and group-name sync

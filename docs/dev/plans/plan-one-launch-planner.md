@@ -110,7 +110,7 @@ is theirs.
 | 4 | One result per launch between planets too (section 7) | time between deliveries when a route is created | PR 1 to 5 and the time between deliveries of PR 6 BUILT 2026-12-24 |
 | 5 | The design rule in full (4.3) | no standing at the edge of a planet's space, except as the last resort; shorter waits | open; a landing on Moho or on a costly window turns its way in, other planet landings arrive later instead of waiting, with the other ships of the mission there, and a flight to one moon of the target arrives when that moon has come round, aimed at it once more on its last coast (part C, 2026-12-24), at both of them for a moon of a moon (Tal, the same day; lane FFL-6 green); stations, several moons, a landing on Gilly and the launches that cannot reach the moon still wait there |
 | 6 | New arcs round the Sun between kept parts, for slingshot missions | slingshot missions loop and can be routes | the pieces, the search, the launches and the drawing of one are built (`Reaim/Tour*.cs`, `Missions/MissionTour.cs`, `plan-slingshot-missions.md`) and loops fly them, as the row `tour` of the table of launch methods; next are waits in an orbit or on the ground for a moon and a landing place, then docks, so that routes get it |
-| 7 | Copies that overlap, moon tours (4.4) | far planets are served at every window | open |
+| 7 | Copies that overlap, moon tours (4.4) | far planets are served at every window | loops between planets BUILT 2026-12-24 (`plan-ships-at-every-window.md`), lanes FFL-28 to FFL-30 owed; routes and moon tours open |
 | 8 | Proving flights and documents (4.5) | - | runs beside the steps |
 
 Every step that changes a time follows the owner's order: simulator, design docs, game. The bugs of
@@ -248,8 +248,9 @@ Stops in orbit of a looped mission stay as recorded apart from item 4 (row L5).
   most 10 degrees and speeds that differ by at most 1,000 m/s in all (23:15Z). The years count for every
   trip; corner and speeds only for flights that pass another planet or moon on the way. A direct landing
   flies every window, whatever its corner (item 1 of 4.3).
-- Step 7: a mission longer than its window launches at every window (row S7: Dres is every 2nd
-  today, Jool every 3rd, Eeloo every 5th). It is a large build in all three scenes. Then moon tours
+- Step 7: a mission longer than its window launches at every window (row S7: Dres was every 2nd,
+  Jool every 3rd, Eeloo every 5th). Built for loops in every scene (`plan-ships-at-every-window.md`);
+  a route still flies as before. Then moon tours
   (row S9), with new paths aimed between the moons
   (question 3, answered yes).
 
