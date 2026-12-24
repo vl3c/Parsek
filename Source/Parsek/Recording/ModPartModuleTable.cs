@@ -514,10 +514,11 @@ namespace Parsek
             },
             // KSPWheel (Kerbal Foundries and other wheel packs). A leg's state is its base module's; the
             // clip, its speed and the sliders are other modules' (KspWheelSpec), so the row names no clip.
+            // Only a leg that stands can break, so a broken one is out.
             new ModPartModuleRow
             {
                 moduleName = KspWheelModule.BaseModuleName, family = ModPartStateFamily.Deploy,
-                stateField = KspWheelModule.StateField, onValue = "DEPLOYED|DEPLOYING", offValue = "RETRACTED|RETRACTING",
+                stateField = KspWheelModule.StateField, onValue = "DEPLOYED|DEPLOYING|BROKEN", offValue = "RETRACTED|RETRACTING",
                 startMarked = true, ownClip = true,
                 requiresModule = KspWheelModule.DeploymentModuleName + "|" + KspWheelModule.GearModuleName,
             },

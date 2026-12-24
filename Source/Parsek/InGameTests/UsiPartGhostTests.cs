@@ -77,10 +77,11 @@ namespace Parsek.InGameTests
                         return;
                     }
                     KspWheelSpec spec = KspWheelSpec.Parse(prefab.partInfo.partConfig, null);
-                    if (part.rollers.Count < spec.rollers.Count || part.belts.Count < spec.belts.Count
+                    int belts = GhostVisualBuilder.KspWheelBeltMeshes(prefab.transform).Length > 0 ? spec.belts.Count : 0;
+                    if (part.rollers.Count < spec.rollers.Count || part.belts.Count < belts
                         || part.struts.Count < spec.struts.Count || (spec.gear != null && part.gear == null))
                         problem = $"found {part.rollers.Count} of {spec.rollers.Count} wheels, {part.belts.Count} of " +
-                            $"{spec.belts.Count} belts, {part.struts.Count} of {spec.struts.Count} suspensions" +
+                            $"{belts} belts, {part.struts.Count} of {spec.struts.Count} suspensions" +
                             (spec.gear != null && part.gear == null ? ", no gear" : "");
                     StandOnTheGround(state, 7f);
                     Dictionary<Transform, (Vector3 pos, Quaternion rot, Vector3 scale)> before = null;

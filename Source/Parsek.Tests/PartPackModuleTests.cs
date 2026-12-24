@@ -237,7 +237,7 @@ namespace Parsek.Tests
         [InlineData("USIAnimation", "isDeployed=True|partialDeployCostPaid=0", "On")]
         [InlineData("KSPWheelBase", "persistentState=DEPLOYING", "On")]
         [InlineData("KSPWheelBase", "persistentState=RETRACTED", "Off")]
-        [InlineData("KSPWheelBase", "persistentState=BROKEN", "NoOpinion")]
+        [InlineData("KSPWheelBase", "persistentState=BROKEN", "On")]
         public void TheSavedModule_SaysWhereItStands(string module, string values, string state)
             => Assert.Equal(state, Saved(module, values).ToString());
 
