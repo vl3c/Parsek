@@ -11,8 +11,9 @@ namespace Parsek.Tests.LoopRules
 {
     /// <summary>
     /// Puts a forged flight in a save the game can load: the injection preset family <c>forged-NAME</c>
-    /// (<see cref="ForgedFlights"/>, the stock system) and <c>forged-opm-NAME</c> (<see cref="OuterPlanetsFlights"/>, the
-    /// <c>modded-planets</c> install). A new flight in either list is a preset by its name alone.
+    /// (<see cref="ForgedFlights"/>, the stock system), <c>forged-opm-NAME</c> (<see cref="OuterPlanetsFlights"/>, the
+    /// <c>modded-planets</c> install) and <c>forged-mpe-NAME</c> (<see cref="MinorPlanetsFlights"/>, the
+    /// <c>modded-minor-planets</c> install). A new flight in any list is a preset by its name alone.
     ///
     /// <para>The host save gets the flight's tree, its sidecars and its mission entry (loop off), all written by the product;
     /// its clock is set past the flight's end; and every station the flight docks with stands in FLIGHTSTATE with the pid,
@@ -21,7 +22,7 @@ namespace Parsek.Tests.LoopRules
     /// </summary>
     internal static class ForgedSave
     {
-        internal const string Prefix = "forged-", OuterPlanetsPrefix = "forged-opm-";
+        internal const string Prefix = "forged-", OuterPlanetsPrefix = "forged-opm-", MinorPlanetsPrefix = "forged-mpe-";
         private const double SecondsAfterTheEnd = 100.0;
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
 
@@ -32,11 +33,16 @@ namespace Parsek.Tests.LoopRules
 
         internal static bool IsOuterPlanets(string preset) => preset.StartsWith(OuterPlanetsPrefix, StringComparison.Ordinal);
 
-        internal static LoopWorld World(string preset) => IsOuterPlanets(preset) ? OuterPlanetsTable.World() : LoopWorld.Stock();
+        internal static bool IsMinorPlanets(string preset) => preset.StartsWith(MinorPlanetsPrefix, StringComparison.Ordinal);
+
+        internal static LoopWorld World(string preset) => IsMinorPlanets(preset) ? MinorPlanetsTable.World()
+            : IsOuterPlanets(preset) ? OuterPlanetsTable.World() : LoopWorld.Stock();
 
         /// <summary>Forges the flight a preset names, in the world given.</summary>
         internal static ForgedFlight Flight(string preset, LoopWorld world)
         {
+            if (IsMinorPlanets(preset))
+                return MinorPlanetsFlights.Make(world, preset.Substring(MinorPlanetsPrefix.Length));
             if (IsOuterPlanets(preset))
                 return OuterPlanetsFlights.Make(world, preset.Substring(OuterPlanetsPrefix.Length));
             if (preset.StartsWith(Prefix, StringComparison.Ordinal))
@@ -45,7 +51,8 @@ namespace Parsek.Tests.LoopRules
         }
 
         /// <summary>The id of the preset's tree, without making the flight.</summary>
-        internal static string TreeId(string preset) => ForgeIds.TreeId(ForgedFlights.FromUT, (IsOuterPlanets(preset)
+        internal static string TreeId(string preset) => ForgeIds.TreeId(ForgedFlights.FromUT, (IsMinorPlanets(preset)
+            ? MinorPlanetsFlights.Get(preset.Substring(MinorPlanetsPrefix.Length)) : IsOuterPlanets(preset)
             ? OuterPlanetsFlights.Get(preset.Substring(OuterPlanetsPrefix.Length)) : ForgedFlights.Get(preset.Substring(Prefix.Length))).Stops());
 
         /// <summary>The save's clock: whole seconds, so it is the same on every machine.</summary>

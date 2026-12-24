@@ -11573,7 +11573,8 @@ namespace Parsek.Tests
         }
 
         /// <summary>
-        /// Injects the made-up flight that PARSEK_INJECT_PRESET names, <c>forged-NAME</c> or <c>forged-opm-NAME</c>
+        /// Injects the made-up flight that PARSEK_INJECT_PRESET names, <c>forged-NAME</c>, <c>forged-opm-NAME</c> or
+        /// <c>forged-mpe-NAME</c>
         /// (<see cref="LoopRules.ForgedSave"/>): one preset family, so a new entry in the flight lists needs no code here.
         /// The host save's clock is moved past the flight's end.
         /// </summary>

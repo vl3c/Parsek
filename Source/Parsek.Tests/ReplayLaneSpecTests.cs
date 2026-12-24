@@ -76,6 +76,7 @@ namespace Parsek.Tests
         {
             private readonly ReplayLaneModel m;
             private readonly SeamCrossingTracker census;
+            private readonly LoopWorldBody[] bodies;
             private readonly List<string> log;
             private readonly Dictionary<string, double> labels, saves = new Dictionary<string, double>();
             internal readonly List<(string Label, double At, long Cycle)> Launches = new List<(string, double, long)>();
@@ -84,8 +85,10 @@ namespace Parsek.Tests
             private int watched = -1;
 
             /// <param name="labels">The launches named so far, shared by the loops of one lane.</param>
-            internal DryFlight(ReplayLaneModel model, List<string> log, Dictionary<string, double> labels)
+            /// <param name="bodies">The bodies of the lane's install.</param>
+            internal DryFlight(ReplayLaneModel model, List<string> log, Dictionary<string, double> labels, LoopWorldBody[] bodies)
             {
+                this.bodies = bodies;
                 m = model;
                 this.labels = labels;
                 this.log = log;
@@ -155,8 +158,8 @@ namespace Parsek.Tests
                             break;
                         case "RunTests":
                             Assert.Equal("OuterPlanetsReplay", s.Args["category"]);
-                            log.AddRange(BodyLines(OuterPlanetsTable.StockAndOuterPlanets()));
-                            log.Add("[Parsek][INFO][TestRunner] OuterPlanetsReplay (FLIGHT) bodies PASS: bodies=33 checked=3");
+                            log.AddRange(BodyLines(bodies));
+                            log.Add("[Parsek][INFO][TestRunner] OuterPlanetsReplay (FLIGHT) bodies PASS: bodies=" + bodies.Length.ToString(IC) + " checked=3");
                             log.Add("[Parsek][INFO][TestRunner] " + InGameTestRunner.FormatBatchCompleteLine(2, 1, 0, 1, s.Args["category"], "FLIGHT"));
                             break;
                         case "FarWatch":
@@ -262,7 +265,7 @@ namespace Parsek.Tests
                             .Any(t => t.GetValue("isActive") == "True") ? 1 : 0);
                     if (!spec.Contains("count = { min = " + rows.ToString(IC) + ", max = " + rows.ToString(IC) + " }"))
                         missing.Add("the save loads as " + rows + " rows");
-                    var dry = new DryFlight(m, lines, labels);
+                    var dry = new DryFlight(m, lines, labels, Table(Forged(spec)));
                     try { dry.Fly(steps); }
                     catch (Xunit.Sdk.XunitException e) { missing.Add(e.Message); }
                     try { where.AppendLine(dry.Where()); }
@@ -306,14 +309,18 @@ namespace Parsek.Tests
             return double.Parse(seconds, IC);
         }
 
+        private static LoopWorldBody[] Table(string preset) => preset != null && ForgedSave.IsMinorPlanets(preset)
+            ? MinorPlanetsTable.StockOuterAndMinorPlanets() : OuterPlanetsTable.StockAndOuterPlanets();
+
         // The game's own format is read out of the cell that prints it.
         private static IEnumerable<string> BodyLines(LoopWorldBody[] bodies)
         {
             string cell = SourceTextCache.ReadAllText(Path.Combine(SyntheticRecordingTests.ProjectRoot, "Source", "Parsek", "InGameTests", "OuterPlanetsInGameTests.cs"));
             string format = Regex.Match(cell, @"""(body: name=\{0\} [^""]*)""").Groups[1].Value;
-            Assert.Contains("sma={8:R}", format);
+            Assert.Contains("sma={8:R} ecc={9:R} inc={10:R} lan={11:R} argPe={12:R} mna={13:R} epoch={14:R}", format);
             return bodies.Select((b, i) => "[Parsek][INFO][TestRunner] OuterPlanetsReplay (FLIGHT) " + string.Format(IC, format, b.Name, i,
-                b.Parent ?? "(none)", b.Radius, b.AtmosphereDepth, b.Soi, b.Mu, b.RotationPeriod, b.Sma));
+                b.Parent ?? "(none)", b.Radius, b.AtmosphereDepth, b.Soi, b.Mu, b.RotationPeriod, b.Sma,
+                b.Ecc, b.IncDeg, b.LanDeg, b.ArgPeDeg, b.MeanAnomalyAtEpoch, b.Epoch));
         }
 
         // The first Outer Planets lane holds the install to the table every made-up flight there is computed with. A number that

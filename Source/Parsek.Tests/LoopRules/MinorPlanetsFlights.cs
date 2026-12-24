@@ -89,7 +89,7 @@ namespace Parsek.Tests.LoopRules
 
             // 12 to 14: passes, burns on the way, round trips.
             Add("kerbin-vant-burn-round-the-sun", "burn-round-the-sun", Pad, Low("Sun", 20e9, 0.1), Low("Vant", 40e3, 2));
-            Add("kerbin-past-duna-vant", "fits-no-rule", Pad, Past("Duna", 100e3), Low("Vant", 40e3, 2));
+            Add("kerbin-past-duna-vant", "fits-no-rule burn-round-the-sun", Pad, Past("Duna", 100e3), Low("Vant", 40e3, 2));
             Add("kerbin-vant-and-back", "fits-no-rule", Pad, Down("Vant"), Down("Kerbin"));
             Add("sarnus-past-tekto-havous", "past-a-moon", Low("Sarnus", 700e3, 2), Past("Tekto", 150e3), Low("Havous", 80e3, 2));
         }

@@ -7,8 +7,10 @@ burn-round-the-sun loop duna-park-recorded: LeavingEdge=4960 EveryWindow=2
 burn-round-the-sun loop kerbin-duna-burn-round-the-sun: LeavingEdge=9921 EveryWindow=4
 burn-round-the-sun loop kerbin-ground-jool-station-eeloo-station: LeavingEdge=21078
 burn-round-the-sun loop kerbin-jool-burn-round-the-sun: LeavingEdge=18424 EveryWindow=10
+burn-round-the-sun loop kerbin-past-duna-vant: FlightTime=60
 burn-round-the-sun loop kerbin-return-recorded: EveryWindow=4
 burn-round-the-sun loop kerbin-sarnus-burn-round-the-sun: LeavingEdge=20744 EveryWindow=13
+burn-round-the-sun loop kerbin-vant-burn-round-the-sun: LeavingEdge=18053 EveryWindow=5
 burn-round-the-sun loop moho-orbit-recorded: LeavingEdge=19629
 burn-round-the-sun loop moho2-landing-stock: LeavingEdge=20586 EveryWindow=18
 burn-round-the-sun route kerbin-ground-jool-station-eeloo-station: LeavingEdge=21078
@@ -38,6 +40,7 @@ moon-to-planet loop tekto-ground-kerbin-orbit: EveryWindow=7
 moon-to-planet route minmus-station-bop-station: EveryWindow=4
 past-a-moon loop eve-gilly-recorded: LeavingEdge=9909 EveryWindow=2
 past-a-moon loop eve-orbit-recorded: LeavingEdge=9909 EveryWindow=2
+past-a-moon loop sarnus-past-tekto-havous: LeavingEdge=28134 EveryWindow=2
 past-a-moon loop urlum-past-wal-kerbin: LeavingEdge=38140 EveryWindow=13
 planet-to-far-moon loop duna-ike-recorded: LeavingEdge=20249
 planet-to-far-moon loop duna-station-ike-recorded: LeavingEdge=19691
@@ -49,15 +52,18 @@ planet-to-far-moon loop jool-pol-recorded: LeavingEdge=13088 EveryWindow=3
 planet-to-far-moon loop jool-tour-recorded: LeavingEdge=13429 EveryWindow=3
 planet-to-far-moon loop jool-tylo-recorded: LeavingEdge=13273 EveryWindow=3
 planet-to-far-moon loop jool-vall-recorded: LeavingEdge=13300 EveryWindow=3
+planet-to-far-moon loop kerbin-archae-landing: LeavingEdge=18761
 planet-to-far-moon loop kerbin-duna-orbit-ike: LeavingEdge=18961
 planet-to-far-moon loop kerbin-duna-orbit-ike-station: LeavingEdge=18927
 planet-to-far-moon loop kerbin-eeloo-orbit: LeavingEdge=21241 EveryWindow=5
 planet-to-far-moon loop kerbin-gilly-direct-landing: LeavingEdge=8546
 planet-to-far-moon loop kerbin-ground-gilly-base: LeavingEdge=8546
 planet-to-far-moon loop kerbin-ground-ike-station: LeavingEdge=19014
+planet-to-far-moon loop kerbin-ground-kiki-station: LeavingEdge=17024
 planet-to-far-moon loop kerbin-ground-laythe-vall-tylo-stations: LeavingEdge=13871 EveryWindow=3
 planet-to-far-moon loop kerbin-ground-slate-station: LeavingEdge=21316 EveryWindow=5
 planet-to-far-moon loop kerbin-ike-orbit: LeavingEdge=19048
+planet-to-far-moon loop kerbin-kal-orbit: LeavingEdge=17009
 planet-to-far-moon loop kerbin-karen-orbit: LeavingEdge=18463
 planet-to-far-moon loop kerbin-sarnus-orbit-hale: LeavingEdge=21347 EveryWindow=5
 planet-to-far-moon loop kerbin-tal-landing: LeavingEdge=20101 EveryWindow=14
@@ -68,6 +74,7 @@ planet-to-far-moon route ike-station-recorded: LeavingEdge=19578
 planet-to-far-moon route kerbin-duna-orbit-ike-station: LeavingEdge=18927
 planet-to-far-moon route kerbin-ground-gilly-base: LeavingEdge=8546
 planet-to-far-moon route kerbin-ground-ike-station: LeavingEdge=19014
+planet-to-far-moon route kerbin-ground-kiki-station: LeavingEdge=17024
 planet-to-far-moon route kerbin-ground-laythe-vall-tylo-stations: LeavingEdge=13871 EveryWindow=3
 planet-to-far-moon route kerbin-ground-slate-station: LeavingEdge=21316 EveryWindow=5
 planet-to-planet loop dres-orbit-recorded: LeavingEdge=17605 EveryWindow=2
@@ -78,11 +85,15 @@ planet-to-planet loop duna-ground-kerbin-landing: LeavingEdge=53470
 planet-to-planet loop duna-long-park-landing-recorded: LeavingEdge=20247
 planet-to-planet loop duna-station-landing-recorded: LeavingEdge=19691
 planet-to-planet loop duna-two-stations-recorded: LeavingEdge=19691
+planet-to-planet loop edas-ground-kerbin-orbit: LeavingEdge=13966
 planet-to-planet loop eeloo-ground-kerbin-orbit: LeavingEdge=19092 EveryWindow=4
 planet-to-planet loop eeloo-orbit-recorded: LeavingEdge=21202 EveryWindow=5
+planet-to-planet loop ervo-ground-kerbin-orbit: LeavingEdge=22905
 planet-to-planet loop eve3-landing-stock: LeavingEdge=7704
+planet-to-planet loop geito-ground-kerbin-orbit: LeavingEdge=49461 EveryWindow=8
 planet-to-planet loop interbody-route-recorded/3daf0cff: LeavingEdge=19691
 planet-to-planet loop jool-orbit-recorded: LeavingEdge=13301 EveryWindow=3
+planet-to-planet loop kerbin-crokslev-direct-landing: LeavingEdge=18747 EveryWindow=4
 planet-to-planet loop kerbin-dres-orbit: LeavingEdge=17932 EveryWindow=2
 planet-to-planet loop kerbin-duna-airbrake-station: LeavingEdge=18559
 planet-to-planet loop kerbin-duna-direct-base: LeavingEdge=18601
@@ -90,21 +101,32 @@ planet-to-planet loop kerbin-duna-direct-landing: LeavingEdge=18612
 planet-to-planet loop kerbin-duna-landing: LeavingEdge=18963
 planet-to-planet loop kerbin-duna-orbit: LeavingEdge=18944
 planet-to-planet loop kerbin-duna-tilted-orbit-landing: LeavingEdge=18955
+planet-to-planet loop kerbin-edas-landing: LeavingEdge=18613
 planet-to-planet loop kerbin-eeloo-orbit: LeavingEdge=17278 EveryWindow=6
+planet-to-planet loop kerbin-ervo-direct-landing: LeavingEdge=13256
 planet-to-planet loop kerbin-eve-direct-landing: LeavingEdge=8314
 planet-to-planet loop kerbin-eve-orbit: LeavingEdge=8554
+planet-to-planet loop kerbin-geito-orbit: LeavingEdge=15695 EveryWindow=7
 planet-to-planet loop kerbin-ground-duna-base: LeavingEdge=18962
 planet-to-planet loop kerbin-ground-duna-station: LeavingEdge=18929
 planet-to-planet loop kerbin-ground-duna-station-base: LeavingEdge=18924
 planet-to-planet loop kerbin-ground-moho-base: LeavingEdge=19765
 planet-to-planet loop kerbin-ground-urlum-station: LeavingEdge=14236 EveryWindow=13
+planet-to-planet loop kerbin-ground-vant-station: LeavingEdge=14726 EveryWindow=2
+planet-to-planet loop kerbin-havous-orbit: LeavingEdge=17010
 planet-to-planet loop kerbin-jool-orbit: LeavingEdge=17205 EveryWindow=4
+planet-to-planet loop kerbin-lintmikey-orbit: LeavingEdge=16243 EveryWindow=3
 planet-to-planet loop kerbin-moho-direct-base: LeavingEdge=21243
 planet-to-planet loop kerbin-moho-direct-landing: LeavingEdge=21243
+planet-to-planet loop kerbin-mracksis-landing: LeavingEdge=6221
 planet-to-planet loop kerbin-plock-direct-landing: LeavingEdge=16092
 planet-to-planet loop kerbin-plock-landing: LeavingEdge=18443
 planet-to-planet loop kerbin-sarnus-orbit: LeavingEdge=21346 EveryWindow=5
+planet-to-planet loop kerbin-soden-orbit: LeavingEdge=15657
+planet-to-planet loop kerbin-vant-landing: LeavingEdge=14954 EveryWindow=2
+planet-to-planet loop lintmikey-ground-kerbin-orbit: LeavingEdge=12471 EveryWindow=3
 planet-to-planet loop plock-ground-kerbin-orbit: LeavingEdge=100007
+planet-to-planet loop vant-ground-kerbin-orbit: LeavingEdge=17563
 planet-to-planet route duna-station-ike-recorded: LeavingEdge=19691
 planet-to-planet route duna-station-landing-recorded: LeavingEdge=19691
 planet-to-planet route duna-two-stations-recorded: LeavingEdge=19691
@@ -117,6 +139,9 @@ planet-to-planet route kerbin-ground-duna-station: LeavingEdge=18929
 planet-to-planet route kerbin-ground-duna-station-base: LeavingEdge=18924
 planet-to-planet route kerbin-ground-moho-base: LeavingEdge=16190 EveryWindow=2
 planet-to-planet route kerbin-ground-urlum-station: LeavingEdge=14236 EveryWindow=13
+planet-to-planet route kerbin-ground-vant-station: LeavingEdge=14726 EveryWindow=2
 planet-to-planet route kerbin-moho-direct-base: LeavingEdge=15841 EveryWindow=2
 station-to-planet loop kerbin-station-sarnus-station: LeavingEdge=16576 EveryWindow=5
+station-to-planet loop kerbin-station-zore-station: LeavingEdge=16297 EveryWindow=2
 station-to-planet route kerbin-station-sarnus-station: LeavingEdge=16576 EveryWindow=5
+station-to-planet route kerbin-station-zore-station: LeavingEdge=16297 EveryWindow=2
