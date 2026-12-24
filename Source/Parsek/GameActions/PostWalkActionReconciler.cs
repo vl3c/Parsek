@@ -2053,7 +2053,8 @@ namespace Parsek
         {
             isTake = false;
             amount = 0.0;
-            if (row == null)
+            // A mod's award correction rode on no recorded event.
+            if (row == null || row.AwardCorrection)
                 return false;
             switch (eventType)
             {

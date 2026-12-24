@@ -39,6 +39,13 @@ namespace Parsek
             /// <summary>Current upgrade level (1 = basic, 2 = upgraded, 3 = fully upgraded).</summary>
             public int Level;
 
+            /// <summary>The 0-based level and how many the building had, from the last level
+            /// change of a building with its own number of levels
+            /// (<see cref="GameAction.FacilityLevelCount"/>); a count of 0 means
+            /// <see cref="Level"/> is the level.</summary>
+            public int LevelIndex;
+            public int LevelCount;
+
             /// <summary>Whether the facility is currently destroyed.</summary>
             public bool Destroyed;
         }
@@ -269,12 +276,17 @@ namespace Parsek
 
             int previousLevel = state.Level;
             state.Level = toLevel;
+            state.LevelIndex = action.FacilityLevelIndex;
+            state.LevelCount = action.FacilityLevelCount;
             facilities[facilityId] = state;
 
             ParsekLog.Info(Tag,
                 $"Upgrade: facility={facilityId}, " +
                 $"fromLevel={previousLevel.ToString(IC)}, " +
                 $"toLevel={toLevel.ToString(IC)}, " +
+                (state.LevelCount > 0
+                    ? $"ownLevel={action.FacilityLevelNumber.ToString(IC)} of {state.LevelCount.ToString(IC)}, "
+                    : "") +
                 $"destroyed={state.Destroyed.ToString(IC)}, " +
                 $"UT={action.UT.ToString("R", IC)}");
         }

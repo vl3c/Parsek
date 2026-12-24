@@ -587,7 +587,7 @@ namespace Parsek
         private static string LevelPhrase(CommittedFutureEntry entry)
         {
             return entry != null && entry.FacilityToLevel > 0
-                ? "to level " + entry.FacilityToLevel.ToString(CultureInfo.InvariantCulture) + " "
+                ? "to level " + entry.FacilityLevelNumber.ToString(CultureInfo.InvariantCulture) + " "
                 : "";
         }
 

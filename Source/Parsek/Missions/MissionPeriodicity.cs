@@ -549,9 +549,12 @@ namespace Parsek
 
             // The earliest off-rails (physics-frame Absolute) ExoBallistic / ExoPropulsive section:
             // an orbit start that never went on rails before the first surface-class section. It
-            // feeds the launch-body comparison only (rule 1), never the per-body SOI dictionaries.
+            // feeds the launch-body comparison (rule 1); of the per-body starts only a moon with no orbit
+            // segment of its own is read (below).
             double earliestExoStartGlobal = double.PositiveInfinity;
             string earliestExoBody = null;
+
+            var earliestExoStartByBody = new Dictionary<string, double>();
 
             var vesselAnchors = new Dictionary<string, VesselAnchorInfo>();
 
@@ -585,7 +588,7 @@ namespace Parsek
 
                 // Off-rails Exo sections within the trimmed window -> the launch-body comparison.
                 ScanOffRailsExoSectionsWithinWindow(
-                    rec, win, ref earliestExoStartGlobal, ref earliestExoBody);
+                    rec, win, earliestExoStartByBody, ref earliestExoStartGlobal, ref earliestExoBody);
             }
 
             // Launch body: the body of the EARLIEST included segment, surface or orbit (rule 1).
@@ -613,6 +616,14 @@ namespace Parsek
                     $"first surface {FormatLaunchCandidate(earliestSurfaceBody, earliestSurfaceStartGlobal, ut0)}" +
                     $"{exoClause})");
             }
+
+            // A small moon flown into and down to under power, never on rails near it (Gilly), is entered
+            // from an orbit round its planet all the same.
+            foreach (KeyValuePair<string, double> reached in earliestExoStartByBody)
+                if (reached.Key != launchBody && !earliestOrbitStartByBody.ContainsKey(reached.Key)
+                    && bodyInfo.ReferenceBodyName(reached.Key) is string around
+                    && earliestOrbitStartByBody.TryGetValue(around, out double aroundUT) && aroundUT < reached.Value)
+                    earliestOrbitStartByBody[reached.Key] = reached.Value;
 
             // 3. Rotation constraints: ONE per surface body (earliest start), launch body first,
             //    emitted in recorded-UT (offset) order. A Rotation(B) constraint is emitted ONLY
@@ -2393,11 +2404,13 @@ namespace Parsek
         /// rails, so without this a mission that starts in orbit and never warps before its first
         /// Approach would have no orbit side in the launch-body comparison. Relative sections are
         /// anchor-local (a docking approach) and OrbitalCheckpoint sections are already read
-        /// through their checkpoints, so both are skipped. Feeds rule 1 only.
+        /// through their checkpoints, so both are skipped. Feeds rule 1, and the moons that were never
+        /// on rails.
         /// </summary>
         private static void ScanOffRailsExoSectionsWithinWindow(
             Recording rec,
             GhostPlaybackLogic.LoopUnit.MemberWindow win,
+            Dictionary<string, double> earliestExoStartByBody,
             ref double earliestExoStartGlobal,
             ref string earliestExoBody)
         {
@@ -2415,13 +2428,10 @@ namespace Parsek
                 double segEnd = Math.Min(sec.endUT, win.EndUT);
                 if (segEnd <= segStart)
                     continue;
-                if (segStart >= earliestExoStartGlobal)
-                    continue;
                 string body = ResolveSectionBody(rec, sec);
                 if (string.IsNullOrEmpty(body))
                     continue;
-                earliestExoStartGlobal = segStart;
-                earliestExoBody = body;
+                RecordEarliest(earliestExoStartByBody, body, segStart, ref earliestExoStartGlobal, ref earliestExoBody);
             }
         }
 

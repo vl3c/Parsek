@@ -27,8 +27,20 @@ namespace Parsek
         StationLiveOrbit ReadStationOrbit(uint vesselPid, string recordedGuid);
     }
 
-    internal sealed partial class FlightGlobalsBodyInfo : IStationGeometrySource
+    /// <summary>The game's clock for a loop-unit build, beside <see cref="IStationGeometrySource"/>: a launch
+    /// that has left is told from one still to come by it. Not a number when there is no clock.</summary>
+    internal interface ILaunchClock
     {
+        double NowUT { get; }
+    }
+
+    internal sealed partial class FlightGlobalsBodyInfo : IStationGeometrySource, ILaunchClock
+    {
+        public double NowUT => object.ReferenceEquals(Planetarium.fetch, null) ? double.NaN : ReadUniversalTimeCore();
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static double ReadUniversalTimeCore() => Planetarium.GetUniversalTime();
+
         public BodyRotation? BodyRotationOf(string bodyName)
         {
             CelestialBody body = Find(bodyName);

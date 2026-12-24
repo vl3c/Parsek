@@ -977,6 +977,10 @@ namespace Parsek
             // same delta, so the upgrade row's cost equals the FundsChanged event below. It
             // ignores every other reason and does nothing outside a scope.
             FacilityUpgradeCapture.ObserveFundsChange(reason, oldFunds, newFunds);
+            // Stock pays the advance, or takes a contract pack's fee, right before it fires the
+            // accept (Contract.SetState: AwardAdvance, OnAccepted, onAccepted).
+            if (reason == TransactionReasons.ContractAdvance)
+                lastAdvanceChange = new AdvanceChange { UT = ReadFundsChangedUT(), Before = oldFunds, After = newFunds };
 
             if (SuppressResourceEvents)
             {
@@ -1163,6 +1167,7 @@ namespace Parsek
             double ut = Planetarium.GetUniversalTime();
             if (IsModMoneyChange(reason, StockPool.Science, delta)) return;
             string reasonKey = reason.ToString();
+            if (IsAwardCorrectionChange(reasonKey, delta)) return;
 
             // STRATEGY-ECHO-CAPTURE-WIPE: the threshold check runs FIRST, so a
             // below-threshold ScienceChanged - notably the zero-delta trailing echo a
@@ -1400,6 +1405,22 @@ namespace Parsek
             return true;
         }
 
+        /// <summary>
+        /// True for a science change a mod makes to the award stock is paying
+        /// (<see cref="ConversionCauseScope.IsCorrection"/>). <see cref="OnCurrencyModified"/>
+        /// already filed its row, bound to the award's; the award's own ScienceChanged capture
+        /// must survive it, or the award loses its reason and its flight.
+        /// </summary>
+        internal static bool IsAwardCorrectionChange(string reasonKey, double delta)
+        {
+            if (!ConversionCauseScope.IsCorrection(reasonKey))
+                return false;
+            ParsekLog.Verbose("GameStateRecorder",
+                $"Science change {delta.ToString("+0.###;-0.###", CultureInfo.InvariantCulture)} ({reasonKey}) is a " +
+                "mod's correction of the award being paid, filed from its currency query - no changed event");
+            return true;
+        }
+
         /// <summary>Pure: the currency word of a cheat log line.</summary>
         internal static string DescribeCheatCurrency(StockPool pool)
         {
@@ -1474,7 +1495,20 @@ namespace Parsek
             else
                 LiveOnlyIncome.Capture(qry.reason, snapshot, ut);
 
+            CaptureConversionLegs(snapshot, ut);
+        }
+
+        /// <summary>
+        /// The strategy half of <see cref="OnCurrencyModified"/>, after the query is read: files
+        /// what the strategies moved, and a mod's own correction of the award being paid
+        /// (<see cref="GameAction.AwardCorrection"/>), as ledger rows that name their cause.
+        /// </summary>
+        internal static void CaptureConversionLegs(StrategyConversionQuery snapshot, double ut)
+        {
             var legs = StrategyConversionCapture.EvaluateLegs(snapshot);
+            bool correction = ConversionCauseScope.IsCorrection(snapshot.Reason);
+            if (correction)
+                legs = StrategyConversionCapture.WithAwardCorrection(legs, snapshot);
             if (legs.Count == 0)
             {
                 ParsekLog.VerboseRateLimited("GameStateRecorder", "currency-modified-noop",
@@ -1484,7 +1518,7 @@ namespace Parsek
             }
 
             ParsekLog.Info("GameStateRecorder",
-                $"Game state: strategy currency conversion - " +
+                $"Game state: {(correction ? "award correction by a mod" : "strategy currency conversion")} - " +
                 $"{StrategyConversionCapture.FormatQuery(snapshot, legs.Count)}");
 
             // Conversion legs follow their cause (design 3.15 step 7): the award stock is paying
@@ -1494,7 +1528,13 @@ namespace Parsek
             // A facility repair pays for every destroyed building in one debit: each building's
             // repair row is the cause of its share of the legs.
             legs = StrategyConversionCapture.SplitRepairLegs(legs, snapshot, FacilityRepairCapture.ActiveCostShares);
-            LedgerOrchestrator.OnStrategyCurrencyConversion(ut, legs, snapshot.Reason, conversionCause);
+            // A correction belongs to the flight of the award it corrects, so a Re-Fly that
+            // retires the award retires it too.
+            string correctionOwner = correction
+                ? RecoveryDispatchScope.ResolveAwardOwnerRecordingId(ut)
+                : null;
+            LedgerOrchestrator.OnStrategyCurrencyConversion(
+                ut, legs, snapshot.Reason, conversionCause, correctionOwner);
         }
 
         /// <summary>
@@ -2004,9 +2044,9 @@ namespace Parsek
         /// handler takes an UpgradeableFacility and reads Planetarium, both absent headless).
         /// </summary>
         internal bool RecordFacilityLevelChangeForTesting(
-            string facilityId, float beforeNorm, float afterNorm, double ut)
+            string facilityId, float beforeNorm, float afterNorm, double ut, string ownLevelDetail = null)
         {
-            return facilityRecorder.RecordEventDrivenLevelChange(facilityId, beforeNorm, afterNorm, ut);
+            return facilityRecorder.RecordEventDrivenLevelChange(facilityId, beforeNorm, afterNorm, ut, ownLevelDetail);
         }
 
         #endregion
