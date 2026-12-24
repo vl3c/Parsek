@@ -202,7 +202,7 @@ namespace Parsek.Tests
                 else
                     Assert.Equal(17, k);
             }
-            Assert.InRange(most, fromGround ? 0.0 : MoonBends.MaxEdgeStep, MoonLaunchAim.MaxEdgeStep);
+            Assert.InRange(most, fromGround ? 0.0 : MoonBend.MaxEdgeStep, MoonLaunchAim.MaxEdgeStep);
         }
 
         // A window without an aimed way out keeps its aimed arrival: neither path turns with the other there.

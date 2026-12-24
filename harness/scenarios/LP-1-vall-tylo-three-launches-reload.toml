@@ -5,8 +5,8 @@ id = "LP-1-vall-tylo-three-launches-reload"
 # IN THE MIDDLE OF THE FIRST. AUTHORED 2026-12-24, LIVE-PROVEN the same day:
 # `2026-12-24_0525` PASS on main 7b138e620.
 #
-# RULES (docs/dev/route-and-loop-rules.md section 7, moon to moon round one planet): the launch waits until
-# the moons stand as recorded. Vall and Tylo circle Jool at one to two, so every fourth Vall orbit fits.
+# RULES (docs/dev/route-and-loop-rules.md section 7, moon to moon round one planet): the ship leaves
+# when the two moons stand to each other as recorded. Vall and Tylo circle Jool at one to two: every 211,922 s.
 # V43M switches this loop on and quits; no other lane has flown past an edge of it or to its second launch.
 #
 # HOST: B43's `vall-tylo-recorded`: three rows, from a parking orbit round Vall to one round Tylo.
@@ -22,11 +22,10 @@ id = "LP-1-vall-tylo-three-launches-reload"
 #      crossings, each `verdict=clean`, inside 0.005 of the moon's sphere).
 #   2. A save and an F9 between the two edges of launch 0 changes nothing: the ship is still on launch 0
 #      and arrives at Tylo in place.
-# READ, NOT GATED: Tylo's ratio grows 0.0009, 0.0017, 0.0025 over the three launches (the step the schedule
-# picks is 2.2 s off a whole Tylo orbit).
+# READ, NOT GATED: Tylo's ratio is 0.0000 on all three launches. It grew 0.0009, 0.0017, 0.0025 while the launch waited
+# for whole Tylo orbits.
 #
-# WHAT WILL CHANGE IT: `plan-one-launch-planner.md` step 7 (aimed paths between moons). The stops stay, the
-# crossings must stay clean.
+# SINCE 2026-12-24 the path is turned to where the two moons are (`MoonTour`): both ratios stay the same on every launch.
 # A RED MEANS: a crossing with `verdict=jump` is a moon missed; `cycle=u1` after the load, a loop that lost
 # its launch over a save.
 #
@@ -121,6 +120,7 @@ required = [
   "missionconfig applied: mission='[^']*' tree=91205f57dc164ab1b74caf5b574a5a43 loop=True [^\\r\\n]*unitBuilt=True ",
   "SetLoopEnabled: loop ON",
   "startloopplayback initiated:",
+  "turns to Vall and Tylo round Jool: \\[every=211922\\.00s [^\\r\\n]*tour=Vall>Tylo",
   "FastForwardToEventUT: jumping to UT=",
   "PhaseLock APPLIED: mission='[^']*' tree=91205f57dc164ab1b74caf5b574a5a43 [^\\r\\n]*zeroDrift=yes",
   # Launch 0, with a load of the save in the middle.

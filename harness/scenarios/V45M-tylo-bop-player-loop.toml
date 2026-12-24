@@ -89,6 +89,7 @@ required  = [
   "missionconfig applied:",
   "SetLoopEnabled: loop ON",
   "startloopplayback initiated:",
+  "turns to Tylo and Bop round Jool: \\[every=346969\\.47s [^\\r\\n]*tour=Tylo ",
   "ExtractConstraints: moon-rooted frame launchMoon=Tylo planet=Jool launchMoonPeriod=",
   "ExtractConstraints: tree=\\w+ members=[0-9]+ launchBody=Tylo ut0=[^ \\r\\n]+ support=Supported constraints=2 \\[Orbital\\(Bop\\) same-parent P=[^;\\r\\n]+; Orbital\\(Tylo\\) same-parent P=",
   "PhaseLock (APPLIED|SKIPPED): mission='[^'\\r\\n]*' tree=\\w+ ",

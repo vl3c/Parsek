@@ -1,6 +1,10 @@
 schema = 1
 id = "V17T-laythe-vall-ts-arrival"
 # =====================================================================================
+# 2026-12-24: THE STOPS ARE SECONDS AFTER THE LAUNCH (`${sN.relaunchUt}`), so a new launch time does not move them; the UTs
+# in the notes below are those of the older clocks. The path is now turned to where Laythe and Vall are (`MoonTour`,
+# todo LOOP-MOON-TOUR-DRIFTS): launches 28,922,988.03 and 29,028,949.45, under two seconds from the clock before.
+#
 # 2026-11-10 RE-PIN BY PREDICTION TO THE MOON-ROOTED PHASE-LOCK CLOCK (commit bbdcf920,
 # todo MOON-TO-MOON-LOOP-NOT-RETIMED). THE NEXT FLIGHT OF THIS LANE IS THE READING RUN.
 # The tree now takes `PhaseLock APPLIED` (Orbital(Vall) + Orbital(Laythe), P = P_Vall,
@@ -318,13 +322,13 @@ steps = [
   { cmd = "MissionConfig", args = { tree = "9aa3c87c95a147388e6220bd36796fd9", loop = "true" }, expect = "OK" },
   # WARP TO CYCLE 1's LAUNCH (FLIGHT-only): an instantaneous Planetarium clock set.
   # Its `relaunchUt=` echo is the number the whole seed table hangs off.
-  { cmd = "StartLoopPlayback", args = { tree = "9aa3c87c95a147388e6220bd36796fd9" }, expect = "OK", budget = 300 },
+  { cmd = "StartLoopPlayback", args = { tree = "9aa3c87c95a147388e6220bd36796fd9" }, label = "s0", expect = "OK", budget = 300 },
   # FORWARD TO ~140 s PAST THE SEEDED CYCLE-1 Jool->Vall SEAM (FLIGHT-only).
   # V17M's third cycle-1 bracket jump, reused verbatim. CALIBRATION SEED under H1.
   # 2026-11-10 (predicted, header note): this jump is now L0 + 75,439.623 + 140 = 28,998,568.309 under the predicted phase-lock clock (L0 = 28,922,988.686).
   # The step text above is the H3-era derivation and its overlap-instance spawn
   # sizing below no longer applies (one non-overlapping instance).
-  { cmd = "TimeJump", args = { ut = "28998568" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+75579}" }, expect = "OK", budget = 300 },
   # PERSIST the armed mission state + the jumped clock.
   { cmd = "SaveGame",   args = { name = "persistent" },                      expect = "OK" },
   # RE-KILL THE RECORDER immediately before the load the guard rejects (V5's
@@ -343,7 +347,7 @@ steps = [
   # V16M's proven sizing) give the fill-in loop ~4x the headroom it needs.
   # 1x Tracking Station time to UT 28998580: 12 s after the save at the jump UT 28998568, spawn-throttle headroom for the oldest cycle (40 inert steps before 2026-10-07: since PR #2017 one costs a
   # frame, not the 0.25 s poll; todo HARNESS-FAST-POLLS-SHRINK-INERT-STEP-WAITS).
-  { cmd = "WarpToUT", args = { ut = "28998580", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+75591}", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "FlushAndQuit",                                                    expect = "OK" },
 ]
 
@@ -455,6 +459,7 @@ required  = [
   "missionconfig applied:",
   "SetLoopEnabled: loop ON",
   "startloopplayback initiated:",
+  "turns to Laythe and Vall round Jool: \\[every=105961\\.43s [^\\r\\n]*tour=Laythe>Vall",
   "FastForwardToEventUT: jumping to UT=",
   "loadgame trackstation route: booting to TRACKSTATION save=",
   "loadgame complete scene=TRACKSTATION save=.* game-loaded=true expected=TrackingStation",

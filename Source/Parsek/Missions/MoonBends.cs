@@ -19,10 +19,6 @@ namespace Parsek
         internal const double TiltShare = 1.5;
         internal const double AimMetersPerSecond = 100.0;
 
-        /// <summary>How far a ship's velocity against the moon may step at the edge of its space, as a share
-        /// of it: about 45 degrees.</summary>
-        internal const double MaxEdgeStep = 0.75;
-
         // Recorded samples may fill this much of the way between the orbits on the two sides of the edge.
         private const double MaxEdgeGapSeconds = 600.0;
         // The two recorded orbits have to meet at the edge, to this share of the moon's reach.
@@ -33,24 +29,6 @@ namespace Parsek
         private const double ShortestCoastSeconds = 60.0;
         private const int JointsPerOrbit = 12;
         private const int LapSamples = 24;
-
-        /// <summary>What a launch may cost a ship: its burn on the way (m/s), and its step at the moon's edge as
-        /// a share of its speed there.</summary>
-        internal readonly struct Limits
-        {
-            public readonly double BurnMetersPerSecond;
-            public readonly double EdgeStep;
-
-            internal Limits(double burnMetersPerSecond, double edgeStep = MaxEdgeStep)
-            {
-                BurnMetersPerSecond = burnMetersPerSecond;
-                EdgeStep = edgeStep;
-            }
-
-            /// <summary>Whether a launch may fly this coast. Pure.</summary>
-            internal bool Allow(in MoonBend.Aim aim)
-                => aim.BurnMetersPerSecond <= BurnMetersPerSecond && aim.EdgeStep <= EdgeStep;
-        }
 
         /// <summary>Where the moon is when a ship passes its edge, and how far the path is turned then.</summary>
         internal delegate void PlaceOnLap(
@@ -64,7 +42,7 @@ namespace Parsek
             public bool OnPath;
             public double GravParameter;
             public double ReachMeters;
-            public Limits Limit;
+            public MoonBend.Limits Limit;
             public PlaceOnLap Place;
         }
 
@@ -78,7 +56,7 @@ namespace Parsek
         public IReadOnlyList<MoonBend> All => bends;
         /// <summary>What a launch may cost; of a flight to several moons each coast has its own
         /// (<see cref="MoonBend.Limit"/>).</summary>
-        public Limits Limit { get; private set; }
+        public MoonBend.Limits Limit { get; private set; }
 
         private readonly List<MoonBend> bends = new List<MoonBend>();
         private readonly Dictionary<string, Drawn> drawnBy = new Dictionary<string, Drawn>(StringComparer.Ordinal);
@@ -122,7 +100,7 @@ namespace Parsek
         /// </summary>
         internal static MoonBends TryRead(
             in MoonTrip trip, IReadOnlyList<MoonTrip.Piece> pieces, double planetGravParameter,
-            Func<string, double> gravParameterOf, double moonReachMeters, Limits limit, PlaceOnLap place,
+            Func<string, double> gravParameterOf, double moonReachMeters, MoonBend.Limits limit, PlaceOnLap place,
             out string reason, double clearRadius = double.PositiveInfinity)
         {
             return TryRead(trip, pieces, planetGravParameter, new[]
@@ -296,7 +274,7 @@ namespace Parsek
             List<KeyValuePair<uint, TrackSection>> beside, IReadOnlyList<MoonBend> aimed, double gravParameter,
             double clearRadius, out string reason)
         {
-            Limits limit = moon.Limit;
+            MoonBend.Limits limit = moon.Limit;
             PlaceOnLap place = moon.Place;
             bool arrives = ship[before].AtPlanet;
             ShipOrbit atPlanet = ship[arrives ? before : before + 1], atMoon = ship[arrives ? before + 1 : before];

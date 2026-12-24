@@ -83,7 +83,7 @@ namespace Parsek
                 : new LoopPathTurn(shares, turn.followsMoon ? turn.OverMeanTurn : (Func<double, double>)null);
             turn.bends = MoonBends.TryRead(trip, pieces, moonOrbit.BodyGravParameter,
                 name => string.Equals(name, moonName, StringComparison.Ordinal) ? moonGravParameter : double.NaN,
-                moonReachMeters, new MoonBends.Limits(MoonBends.BurnLimitFor(moonOrbit.Elements.inclination, moonSpeed)),
+                moonReachMeters, new MoonBend.Limits(MoonBends.BurnLimitFor(moonOrbit.Elements.inclination, moonSpeed)),
                 turn.PlaceOnLap, out reason);
             if (turn.bends == null)
                 return null;

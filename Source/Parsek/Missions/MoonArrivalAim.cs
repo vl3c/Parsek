@@ -81,7 +81,7 @@ namespace Parsek
             bends = MoonBends.TryRead(trip, pieces, planet.GravParameter,
                 name => string.Equals(name, moonName, StringComparison.Ordinal) ? moonGravParameter : double.NaN,
                 moonReachMeters,
-                new MoonBends.Limits(
+                new MoonBend.Limits(
                     MoonBends.BurnLimitFor(elements.inclination, TwoPi * elements.semiMajorAxis / moon.Period)), PlaceOnLap, out reason);
         }
 

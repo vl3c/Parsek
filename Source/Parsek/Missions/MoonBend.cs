@@ -14,6 +14,10 @@ namespace Parsek
     /// </summary>
     internal sealed class MoonBend
     {
+        /// <summary>How far a ship's velocity against the moon may step at the edge of its space, as a share
+        /// of it: about 45 degrees.</summary>
+        internal const double MaxEdgeStep = 0.75;
+
         /// <summary>The ship, and whether it flies to the moon (true) or back from it.</summary>
         public readonly uint Ship;
         public readonly bool Arrives;
@@ -27,7 +31,7 @@ namespace Parsek
 
         /// <summary>The moon it is aimed at, and what a launch may ask of the ship there.</summary>
         public string Moon;
-        public MoonBends.Limits Limit;
+        public Limits Limit;
 
         /// <summary>The largest burn over one lap of the moon (m/s), for the log.</summary>
         public double DearestBurn;
@@ -55,6 +59,24 @@ namespace Parsek
             /// <summary>How far the ship's velocity against the moon steps at the edge, as a share of it:
             /// the path there stays the recorded one.</summary>
             public double EdgeStep;
+        }
+
+        /// <summary>What a launch may cost a ship: its burn on the way (m/s), and its step at the moon's edge as
+        /// a share of its speed there.</summary>
+        internal readonly struct Limits
+        {
+            public readonly double BurnMetersPerSecond;
+            public readonly double EdgeStep;
+
+            internal Limits(double burnMetersPerSecond, double edgeStep = MaxEdgeStep)
+            {
+                BurnMetersPerSecond = burnMetersPerSecond;
+                EdgeStep = edgeStep;
+            }
+
+            /// <summary>Whether a launch may fly this coast. Pure.</summary>
+            internal bool Allow(in Aim aim)
+                => aim.BurnMetersPerSecond <= BurnMetersPerSecond && aim.EdgeStep <= EdgeStep;
         }
 
         internal MoonBend(

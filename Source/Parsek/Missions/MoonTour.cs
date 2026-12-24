@@ -25,7 +25,7 @@ namespace Parsek
             public double Speed;
             public double GravParameter;
             public double ReachMeters;
-            public MoonBends.Limits Limit;
+            public MoonBend.Limits Limit;
             /// <summary>The flight stays over its ground.</summary>
             public bool Touched;
             /// <summary>When ships pass its edge, and where it stood then.</summary>
@@ -67,7 +67,7 @@ namespace Parsek
         /// Aiming at the place of a moon has no limit of its own (rules file, G5).</summary>
         internal const int Prices = 3;
         private static readonly double[] MoreMetersPerSecond = { 0.0, 200.0, 900.0 };
-        private const double DearestEdgeStep = 2.0 * MoonBends.MaxEdgeStep;
+        private const double DearestEdgeStep = 2.0 * MoonBend.MaxEdgeStep;
 
         internal readonly List<Drought> Droughts = new List<Drought>();
 
@@ -114,7 +114,7 @@ namespace Parsek
                     Touched = trip.Touched.Contains(name), CrossingUTs = crossings.ToArray(),
                     Recorded = new Vector3d[crossings.Count],
                 };
-                moon.Limit = new MoonBends.Limits(MoonBends.BurnLimitFor(at.Elements.inclination, moon.Speed));
+                moon.Limit = new MoonBend.Limits(MoonBends.BurnLimitFor(at.Elements.inclination, moon.Speed));
                 for (int i = 0; i < crossings.Count; i++)
                     orbit.GetStateAtUT(crossings[i], out moon.Recorded[i], out _);
                 orbit.GetStateAtUT(crossings[0], out Vector3d position, out Vector3d velocity);
@@ -168,8 +168,8 @@ namespace Parsek
             return price;
         }
 
-        private static bool Allows(in MoonBends.Limits limit, int price, in MoonBend.Aim aim)
-            => new MoonBends.Limits(limit.BurnMetersPerSecond + MoreMetersPerSecond[price],
+        private static bool Allows(in MoonBend.Limits limit, int price, in MoonBend.Aim aim)
+            => new MoonBend.Limits(limit.BurnMetersPerSecond + MoreMetersPerSecond[price],
                 price == Prices - 1 ? DearestEdgeStep : limit.EdgeStep).Allow(aim);
 
         internal VisitedMoon Find(string name)
