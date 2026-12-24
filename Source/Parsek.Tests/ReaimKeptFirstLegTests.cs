@@ -891,7 +891,7 @@ namespace Parsek.Tests
                     if (off != Dump(fx, true)) changed.Add(fx);
                 }
                 Assert.True(units > 30, units.ToString(IC));
-                Assert.Equal(new[] { "duna-park-recorded", "duna3-landing-stock", Return, "moho2-landing-stock" }, changed.OrderBy(f => f, StringComparer.Ordinal));
+                Assert.Equal(new[] { "duna-park-recorded", "duna-slow-trip-recorded", "duna3-landing-stock", Return, "moho2-landing-stock" }, changed.OrderBy(f => f, StringComparer.Ordinal));
             }
         }
 

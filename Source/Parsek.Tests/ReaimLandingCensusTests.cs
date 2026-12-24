@@ -65,6 +65,8 @@ namespace Parsek.Tests
             "duna-one-recorded 1ccdb192 direct trig=False T=65517.859 fence=- cad=19645699 reserved=False landingTurn=moon-pass",
             "duna-park-recorded ced78481 direct trig=False T=65517.859 fence=left-hold cad=19645699 reserved=False landingTurn=debris-unlinked",
             "duna-second-station 3daf0cff direct trig=True T=none fence=kept-no-hold cad=19645699 reserved=False landingTurn=not-landing",
+            // 1.6 turns round the Sun: the whole one is left out, the rest is aimed.
+            "duna-slow-trip-recorded bdb939d1 direct trig=False T=none fence=- cad=19645699 reserved=False landingTurn=-",
             // The same flight on to Ike: its wait at Duna follows Ike, as duna-ike-recorded's does.
             "duna-station-ike-recorded 3daf0cff direct trig=False T=65517.862 fence=- cad=19645699 reserved=False landingTurn=debris-unlinked",
             // The same flight, landed at Duna after a lap: timed by the landing, as the flights with no station are.

@@ -10,7 +10,7 @@ namespace Parsek.Tests.LoopRules
     /// <summary>The answers of 2026-12-24 in <c>docs/dev/route-and-loop-rules.md</c> that a launch list can be held to.</summary>
     internal enum OwnerAnswer
     {
-        /// <summary>"The flight time stays within 20% of the flown one": round the Sun, from planet to planet. Per cent.</summary>
+        /// <summary>"The flight time stays within 20% of the flown one": round the Sun, from planet to planet, but for the whole turns left out. Per cent.</summary>
         FlightTime,
         /// <summary>"No wait at the edge of a planet's space on either side": here the side it leaves. Seconds.</summary>
         LeavingEdge,
@@ -53,7 +53,10 @@ namespace Parsek.Tests.LoopRules
                 foreach (AuditLaunch l in audit.Launches)
                 {
                     double Live(LoopEvent e) => audit.Rows.First(r => r.Launch == l.Cycle && ReferenceEquals(r.Event, e)).LiveUT;
-                    double off = Math.Abs((Live(enters) - Live(leaves)) / (enters.UT - leaves.UT) - 1.0);
+                    // Whole turns round the Sun the launch leaves out are no part of the time (section 15, a long wait).
+                    double flown = enters.UT - leaves.UT - LaunchTable.Cuts(f.Unit, l.Cycle)
+                        .Sum(c => Math.Max(0.0, Math.Min(enters.UT, c.EndUT) - Math.Max(leaves.UT, c.StartUT)));
+                    double off = Math.Abs((Live(enters) - Live(leaves)) / flown - 1.0);
                     if (off > FlightTimeShare)
                         Break(OwnerAnswer.FlightTime, 100.0 * off);
                 }
