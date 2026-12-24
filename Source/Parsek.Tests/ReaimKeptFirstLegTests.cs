@@ -39,7 +39,7 @@ namespace Parsek.Tests
 
         private static void Reset()
         {
-            KeptFirstLeg.OffForTesting = false;
+            KeptFirstLeg.OffForTesting = KeptFirstLeg.FlyWholeStayForTesting = false;
             OrbitDepartureTurn.SwitchOffForTesting = false;
             ReaimPlaybackResolver.Shared.ResetForTesting();
             GhostPlaybackLogic.ResetForTesting();
@@ -302,7 +302,7 @@ namespace Parsek.Tests
         // The plan's section 5 table, its un-aimed flights, solved from the resolver's own frames.
         [Theory]
         [InlineData("duna3-landing-stock", 4.8, 840, 1119, 0.0, 3.0)]
-        [InlineData("moho2-landing-stock", 13.5, 1933, 3384, 6.4, 13.2)]
+        [InlineData("moho2-landing-stock", 13.79, 1935, 3451, 6.4, 6.1)]
         [InlineData(Return, 12.5, 1425, 1742, 3.7, 21.8)]
         public void TheResolversSolve_GivesThePlansNumbers(
             string fixture, double burnTurn, double leastDv, double mostDv, double mid, double arrive)
@@ -324,7 +324,7 @@ namespace Parsek.Tests
                 double start = tree.Min(r => r.StartUT), end = tree.Max(r => r.EndUT);
                 ReaimWindowPlanner.ReaimWindowSchedule sched = ReaimWindowPlanner.Plan(
                     bodies.OrbitPeriod(plan.LaunchBody), bodies.OrbitPeriod(plan.TargetBody), plan.RecordedDepartureUT,
-                    plan.RecordedTransferTofSeconds, start, end, end);
+                    plan.RecordedTransferTofSeconds, start, end, end, plan.KeptLeg.LeftOutSeconds);
                 Listen();
                 for (long w = 0; w <= Windows; w++)
                     ReaimPlaybackResolver.Shared.TryResolveWindowSegments(
@@ -679,16 +679,91 @@ namespace Parsek.Tests
             Assert.False(ReaimPlaybackResolver.TryKeptLegTurn(new Vector3d(0.0, 1.0, 0.0), new Vector3d(1.0, 0.0, 0.0), out _));
         }
 
-        // A stay is flown whole: a turn of it left out would move the burn against the planets.
-        // catches: a cut in the stay, or a cut elsewhere (the parking orbit) lost with it.
+        private static GhostPlaybackLogic.LoopCut Cut(double from, double to)
+            => new GhostPlaybackLogic.LoopCut { StartUT = from, LengthSeconds = to - from };
+
+        // Only the leg says what is left out of its stay: a parking orbit's cut there would move the burn
+        // against the planets.
+        // catches: such a cut kept, the leg's own lost, or a cut elsewhere (the parking orbit) lost with it.
         [Fact]
-        public void TheStay_IsNeverCut()
+        public void OnlyTheLegItself_CutsTheStay()
         {
             KeptFirstLeg leg = LegOf(3e6, 10e6, (1e6, 3e6, 14e9));
-            GhostPlaybackLogic.LoopCut Cut(double from, double to) => new GhostPlaybackLogic.LoopCut { StartUT = from, LengthSeconds = to - from };
             var cuts = new List<GhostPlaybackLogic.LoopCut> { Cut(1e5, 1e6), Cut(0.9e6, 1.1e6), Cut(1.5e6, 2e6), Cut(2.9e6, 3.1e6), Cut(3e6, 4e6) };
-            Assert.Equal(new[] { 1e5, 3e6 }, MissionLoopUnitBuilder.OutsideTheStay(cuts, leg).Select(c => c.StartUT));
-            Assert.Same(cuts, MissionLoopUnitBuilder.OutsideTheStay(cuts, null));
+            Assert.Equal(new[] { 1e5, 3e6 }, MissionLoopUnitBuilder.WithTheStaysOwn(cuts, leg).Select(c => c.StartUT));
+            Assert.Same(cuts, MissionLoopUnitBuilder.WithTheStaysOwn(cuts, null));
+
+            double turn = Period(14e9);
+            leg = LegOf(1e6 + 2.5 * turn, 3.0 * turn, (1e6, 1e6 + 2.5 * turn, 14e9));
+            cuts = new List<GhostPlaybackLogic.LoopCut> { Cut(1e5, 9e5), Cut(1.5e6, 1.5e6 + turn), Cut(2.7 * turn, 2.8 * turn) };
+            Assert.Equal(new[] { 1e5, leg.Cuts.Single().StartUT, 2.7 * turn }, MissionLoopUnitBuilder.WithTheStaysOwn(cuts, leg).Select(c => c.StartUT));
+        }
+
+        // Whole turns of each orbit are left out, in the middle of its coast.
+        // catches: part of a turn left out, a cut that eats the wait at the planet's edge or a burn, one cut over
+        // two orbits.
+        [Fact]
+        public void WholeTurnsOfTheStay_AreLeftOut_InTheMiddleOfEachCoast()
+        {
+            const double edge = KeptFirstLeg.LeastCoastBesideCutSeconds;
+            double t = Period(14e9), t2 = Period(15e9);
+            foreach ((double coast, double turns) in new[] { (0.7 * t, 0.0), (t, 0.0), (t + 1.9 * edge, 0.0), (t + 2.1 * edge, 1.0), (1.5 * t, 1.0), (4.0 * t, 3.0), (4.97 * t, 4.0) })
+            {
+                Assert.Equal(turns > 0.0, KeptFirstLeg.TryCutWholeTurns(5e6, 5e6 + coast, t, out KeptFirstLeg.LeftOutTurns cut));
+                Assert.Equal(turns * t, cut.LengthSeconds, 3);
+                if (turns > 0.0)
+                {
+                    Assert.Equal(cut.StartUT - 5e6, 5e6 + coast - cut.EndUT, 3);
+                    Assert.InRange(cut.StartUT - 5e6, edge, double.MaxValue);
+                }
+            }
+
+            // A burn between two orbits, and one that lasts 2,000 s before the second: the coasts end at their burns.
+            double kick = 2.4 * t, burn = kick + 1.6 * t2;
+            KeptFirstLeg leg = LegOf(burn, burn + 1e7, (0.0, kick - 2000.0, 14e9), (kick, burn - 500.0, 15e9));
+            Assert.Equal(2, leg.Cuts.Count);
+            Assert.Equal(2.0 * t, leg.Cuts[0].LengthSeconds, 3);
+            Assert.Equal(t2, leg.Cuts[1].LengthSeconds, 3);
+            Assert.Equal(0.5 * (kick - 2000.0), leg.Cuts[0].StartUT + t, 3);
+            Assert.Equal(0.5 * (kick + burn - 500.0), leg.Cuts[1].StartUT + 0.5 * t2, 3);
+            Assert.Equal(2.0 * t + t2, leg.LeftOutSeconds, 3);
+            Assert.Equal(leg.LeftOutSeconds, leg.LeftOutAfter(0.0), 3);
+            Assert.Equal(t2 + 0.25 * leg.Cuts[0].LengthSeconds, leg.LeftOutAfter(leg.Cuts[0].StartUT + 1.5 * t), 3);
+            Assert.Equal(t2, leg.LeftOutAfter(kick), 3);
+            Assert.Equal(0.0, leg.LeftOutAfter(burn), 3);
+            Assert.Equal(0.0, leg.CutOf(0).StartUT - leg.Cuts[0].StartUT, 3);
+            Assert.Equal(0.0, leg.CutOf(1).StartUT - leg.Cuts[1].StartUT, 3);
+            Assert.Equal(0.0, LegOf(0.7 * t, t, (0.0, 0.7 * t, 14e9)).CutOf(0).LengthSeconds);
+        }
+
+        // The windows of a flight with time left out: the launch planet stands against the target so that both
+        // the start and the burn see the target where they need it. On round orbits that is exact.
+        // catches: a sign or a wrap of the offset wrong, for a target further out or further in.
+        [Theory]
+        [InlineData(9203545.0, 17315400.0)] // Kerbin to Duna
+        [InlineData(9203545.0, 2215754.0)] // Kerbin to Moho
+        [InlineData(5657995.0, 104661432.0)] // Eve to Jool
+        public void TheWindows_MoveWithTheTimeLeftOut(double origin, double target)
+        {
+            double synodic = Math.Abs(1.0 / (1.0 / target - 1.0 / origin));
+            const double burn = 4e7, tof = 3e6;
+            foreach (double cut in new[] { 0.0, 1e5, 0.5 * origin, 0.999 * origin, origin, 5.3 * origin })
+            {
+                double offset = ReaimWindowPlanner.WindowOffsetSeconds(origin, target, cut);
+                Assert.InRange(offset, 0.0, synodic);
+                ReaimWindowPlanner.ReaimWindowSchedule s = ReaimWindowPlanner.Plan(origin, target, burn, tof, 1e5, 5e7, 6e7, cut, 1e6);
+                Assert.True(s.Valid);
+                Assert.True(s.FirstDepartureUT >= 6e7 && s.FirstDepartureUT < 6e7 + synodic);
+                Assert.Equal(synodic, s.CadenceSeconds, 3); // counted from what is played, not from the recorded span
+                for (int w = 0; w < 3; w++)
+                {
+                    double live = s.FirstDepartureUT + w * synodic;
+                    // The leg turns with the launch planet at the edge, which the ship leaves `cut` nearer to its burn.
+                    double turned = (live + cut - burn) / origin, needs = (live - burn) / target;
+                    double off = turned - needs - Math.Round(turned - needs);
+                    Assert.True(Math.Abs(off) < 1e-6, off.ToString("R", IC));
+                }
+            }
         }
 
         // Another recording of the unit round the Sun would stay behind: only the ship's own leg turns.

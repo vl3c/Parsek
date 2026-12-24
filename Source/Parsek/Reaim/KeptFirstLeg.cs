@@ -10,12 +10,24 @@ namespace Parsek.Reaim
     /// docs/dev/plans/plan-reaim-two-arc-trips.md): the Sun orbits from the launch planet's edge to the
     /// burn. Every launch turns them about the pole with the launch planet's direction of travel
     /// (<c>ReaimPlaybackResolver.TryKeptLegTurn</c>) and solves only the arc after the burn. The plan's
-    /// <c>RecordedDepartureUT</c> is then the burn, not the edge. Immutable. Null on every other plan.
+    /// <c>RecordedDepartureUT</c> is then the burn, not the edge. Whole turns round the Sun are left out, one
+    /// <see cref="Cuts"/> entry an orbit, so only the last part of a turn is waited (rules file section 15
+    /// <c>long-wait</c>). Immutable. Null on every other plan.
     /// </summary>
     internal sealed class KeptFirstLeg
     {
+        /// <summary>Whole turns of one orbit that a loop does not fly, in recorded time.</summary>
+        internal struct LeftOutTurns
+        {
+            internal double StartUT, LengthSeconds;
+            internal double EndUT => StartUT + LengthSeconds;
+        }
+
         /// <summary>Test-only: every loop is built as if no first leg were ever kept.</summary>
         internal static bool OffForTesting;
+
+        /// <summary>Test-only: no turn of a stay is left out.</summary>
+        internal static bool FlyWholeStayForTesting;
 
         /// <summary>A burn later than this share of the trip (whole turns of the stay left out) refuses the
         /// loop: the short last arc cannot make up for where the target is.</summary>
@@ -54,12 +66,22 @@ namespace Parsek.Reaim
         /// <summary>The longest stay on one of the orbits, in turns of it.</summary>
         internal double StayTurns { get; }
 
+        /// <summary>The whole turns of the orbits, as cuts of the loop clock in recorded time, in order: at most
+        /// one an orbit, in the middle of its coast, so the ship is still seen leaving the planet's edge and
+        /// drifting up to its burn.</summary>
+        internal IReadOnlyList<LeftOutTurns> Cuts { get; }
+
+        /// <summary>The least coast flown on either side of a cut, seconds: one turn more is flown rather than
+        /// cut into the wait at the planet's edge or the burn.</summary>
+        internal const double LeastCoastBesideCutSeconds = 3600.0;
+
         /// <summary>How long the whole turns of the stay took, seconds.</summary>
         private readonly double wholeTurnSeconds;
 
-        private KeptFirstLeg(IReadOnlyList<OrbitSegment> orbits, double exitUT, double burnUT, double arrivalUT,
-            double stayTurns, double wholeTurnSeconds)
+        private KeptFirstLeg(IReadOnlyList<OrbitSegment> orbits, IReadOnlyList<LeftOutTurns> cuts,
+            double exitUT, double burnUT, double arrivalUT, double stayTurns, double wholeTurnSeconds)
         {
+            Cuts = cuts;
             Orbits = orbits;
             ExitUT = exitUT;
             BurnUT = burnUT;
@@ -72,6 +94,42 @@ namespace Parsek.Reaim
         /// turns round the Sun bring the ship back to where it was, so they are no part of the trip.</summary>
         internal double BurnTripFraction
             => (BurnUT - ExitUT - wholeTurnSeconds) / (ArrivalUT - ExitUT - wholeTurnSeconds);
+
+        /// <summary>The time left out from <paramref name="recordedUT"/> on, seconds. A launch is at that instant
+        /// of the leg this much nearer to its burn than the recording was. Pure.</summary>
+        internal double LeftOutAfter(double recordedUT)
+        {
+            double left = 0.0;
+            for (int i = 0; i < Cuts.Count; i++)
+                left += Math.Max(0.0, Cuts[i].EndUT - Math.Max(recordedUT, Cuts[i].StartUT));
+            return left;
+        }
+
+        /// <summary>The cut in orbit <paramref name="index"/>; default when it has none. Pure.</summary>
+        internal LeftOutTurns CutOf(int index)
+        {
+            for (int i = 0; i < Cuts.Count; i++)
+                if (Cuts[i].StartUT >= Orbits[index].startUT && Cuts[i].EndUT <= Orbits[index].endUT)
+                    return Cuts[i];
+            return default(LeftOutTurns);
+        }
+
+        /// <summary>All the time left out, seconds.</summary>
+        internal double LeftOutSeconds => LeftOutAfter(double.NegativeInfinity);
+
+        /// <summary>The whole turns of one orbit as a cut in the middle of its coast from
+        /// <paramref name="fromUT"/> to <paramref name="toUT"/>; false when there is none to leave out. Pure.</summary>
+        internal static bool TryCutWholeTurns(
+            double fromUT, double toUT, double period, out LeftOutTurns cut)
+        {
+            double turns = Math.Floor((toUT - fromUT - 2.0 * LeastCoastBesideCutSeconds) / period);
+            cut = default(LeftOutTurns);
+            if (!(turns >= 1.0))
+                return false;
+            cut.LengthSeconds = turns * period;
+            cut.StartUT = fromUT + 0.5 * (toUT - fromUT - cut.LengthSeconds);
+            return true;
+        }
 
         /// <summary>
         /// The kept leg of <paramref name="sorted"/> between its first Sun segment
@@ -86,6 +144,7 @@ namespace Parsek.Reaim
             if (!(burn > exit) || !(arrivalUT > burn))
                 return null;
             var orbits = new List<OrbitSegment>();
+            var coastEnds = new List<double>(); // where each orbit's last recorded piece ends: a burn may follow
             for (int i = firstSun; i < runStart; i++)
             {
                 OrbitSegment s = sorted[i];
@@ -93,13 +152,20 @@ namespace Parsek.Reaim
                     return null;
                 if (orbits.Count > 0
                     && TrajectoryMath.AreOrbitSegmentsEquivalentForMapDisplay(orbits[orbits.Count - 1], s))
+                {
+                    coastEnds[orbits.Count - 1] = Math.Min(burn, s.endUT);
                     continue;
+                }
                 if (s.startUT < burn)
+                {
                     orbits.Add(s);
+                    coastEnds.Add(Math.Min(burn, s.endUT));
+                }
             }
             if (orbits.Count == 0)
                 return null;
             double turns = 0.0, whole = 0.0;
+            var cuts = new List<LeftOutTurns>();
             for (int i = 0; i < orbits.Count; i++)
             {
                 OrbitSegment o = orbits[i];
@@ -111,14 +177,18 @@ namespace Parsek.Reaim
                 double flown = (o.endUT - o.startUT) / period;
                 turns = Math.Max(turns, flown);
                 whole += Math.Floor(flown) * period;
+                if (!FlyWholeStayForTesting
+                    && TryCutWholeTurns(o.startUT, coastEnds[i], period, out LeftOutTurns cut))
+                    cuts.Add(cut);
             }
-            return new KeptFirstLeg(orbits, exit, burn, arrivalUT, turns, whole);
+            return new KeptFirstLeg(orbits, cuts, exit, burn, arrivalUT, turns, whole);
         }
 
         /// <summary>
         /// Why a loop's launches cannot be aimed from the burn, null when they can: a late burn, an arrival
         /// that cannot be flown (<c>arrival-</c> and its reason, <see cref="ArrivalRefusal"/>), a flight
-        /// that starts at a moon, a loiter cut inside the stay (its end, else NaN), a launch side that cannot turn (<c>launch-</c> and its reason). The two
+        /// that starts at a moon, a loiter cut inside the stay that is not the leg's own (its end, else NaN), a launch side that
+        /// cannot turn (<c>launch-</c> and its reason). The two
         /// declines are null for a side that may turn. Pure.
         /// </summary>
         internal string DecideLoop(
@@ -230,6 +300,7 @@ namespace Parsek.Reaim
                 $"{(reason == null ? "aimed" : "refused")} reason={reason ?? "none"} " +
                 $"exitUT={leg.ExitUT.ToString("F1", ic)} burnUT={leg.BurnUT.ToString("F1", ic)} " +
                 $"burnAt={leg.BurnTripFraction.ToString("F3", ic)} stayTurns={leg.StayTurns.ToString("F2", ic)} " +
+                $"leftOut={(reason == null ? leg.LeftOutSeconds : 0.0).ToString("F1", ic)} " +
                 $"orbits={leg.Orbits.Count.ToString(ic)}" +
                 (reason != null ? " - today's look"
                     : " arrival=" + (keepsPlace ?? "turned") +

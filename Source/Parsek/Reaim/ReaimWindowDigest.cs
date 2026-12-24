@@ -72,6 +72,7 @@ namespace Parsek.Reaim
             {
                 h = Mix(h, plan.KeptLeg.ExitUT);
                 h = Mix(h, plan.KeptLeg.BurnUT);
+                h = Mix(h, plan.KeptLeg.LeftOutSeconds);
                 h = Mix(h, plan.DepartureTurnInPlace);
                 h = Mix(h, plan.KeptLeg.Orbits.Count);
                 for (int i = 0; i < plan.KeptLeg.Orbits.Count; i++)

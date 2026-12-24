@@ -152,7 +152,9 @@ namespace Parsek.Tests
                         Assert.False(old.ReaimPlan.Value.ParkingKeepsRecordedFlightTime, fx);
                         Assert.True(TryUnit(tree, trees, committed, anchor, true, out GhostPlaybackLogic.LoopUnit now));
                         // A flight from a moon goes to one of that moon's orbits instead of the planet's window.
-                        double off = now.MoonLaunch != null ? 1.5 * now.MoonLaunch.MoonPeriodSeconds : 0.01;
+                        // One that leaves whole turns round the Sun out has windows of its own.
+                        double off = now.MoonLaunch != null ? 1.5 * now.MoonLaunch.MoonPeriodSeconds
+                            : now.ReaimPlan.Value.KeptLeg?.LeftOutSeconds > 0.0 ? now.ReaimSchedule.Value.SynodicPeriodSeconds : 0.01;
                         Assert.True(Math.Abs(now.PhaseAnchorUT - old.PhaseAnchorUT) < off, fx + " "
                             + old.PhaseAnchorUT.ToString("R", IC) + " -> " + now.PhaseAnchorUT.ToString("R", IC));
                     }

@@ -1015,7 +1015,8 @@ namespace Parsek.Tests
                 FakeWindows(w => 0.0);
                 foreach (Built b in CommittedUnits(fx, true, null, AsNew))
                     Assert.True(b.Unit.PhaseAnchorUT - GhostPlaybackLogic.ComputeFirstLoopInstanceStartUT(b.Unit) < Day - 1.0
-                        && (b.Unit.CadenceSeconds != b.Unit.ReaimSchedule.Value.SynodicPeriodSeconds
+                        && (b.Unit.ReaimPlan.Value.KeptLeg != null // launches on the exact best day: the early launch lines the pad up
+                            || b.Unit.CadenceSeconds != b.Unit.ReaimSchedule.Value.SynodicPeriodSeconds
                             || GhostPlaybackLogic.ComputePerLoopLaunchAdvanceSeconds(b.Unit.PhaseAnchorUT, b.Unit.SpanStartUT, 0,
                                 b.Unit.CadenceSeconds, Day, b.Unit.ArrivalTurnSource) < 0.002), b.Name);
             }

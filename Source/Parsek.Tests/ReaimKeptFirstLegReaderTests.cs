@@ -70,6 +70,7 @@ namespace Parsek.Tests
                 RecordingStore.ResetForTesting();
                 RecordingStore.AddCommittedInternal(rec);
                 const uint pid = 812345u;
+                int splits = 0;
                 const double shift = 4096.0;
                 for (long w = 0; w <= 10; w++)
                 {
@@ -86,7 +87,18 @@ namespace Parsek.Tests
                         Assert.True(GhostMapPresence.TryGetVisibleOrbitBoundsForGhostVessel(
                             pid, leg.startUT + shift + 1.0, out double from, out double to));
                         Assert.Equal(leg.startUT, from - shift, 3);
-                        Assert.Equal(leg.endUT, to - shift, 3);
+                        // The ship flies on past the turns left out: the line leads on to the burn, and the next
+                        // piece is put on in the frame the ship gets there.
+                        if (u.Plan.KeptLeg.Cuts.Any(c => c.StartUT == leg.endUT))
+                        {
+                            splits++;
+                            Assert.Equal(u.Plan.RecordedDepartureUT - u.Plan.KeptLeg.LeftOutSeconds, to - shift, 0);
+                            double cutUT = leg.endUT + shift;
+                            Assert.False(GhostMapPresence.AnyGhostHeadCrossedAppliedSegmentEdge(cutUT - 100.0, cutUT - 50.0));
+                            Assert.True(GhostMapPresence.AnyGhostHeadCrossedAppliedSegmentEdge(cutUT - 0.01, cutUT + 0.01));
+                        }
+                        else
+                            Assert.Equal(leg.endUT, to - shift, 3);
                     }
                     Assert.Contains(legs, s => s.endUT == burnUT);
                     Assert.Contains(legs, s => s.startUT == burnUT);
@@ -106,6 +118,7 @@ namespace Parsek.Tests
                     }
                     Assert.Equal(entryUT, at, 3);
                 }
+                Assert.Equal(u.Plan.KeptLeg.Cuts.Count > 0, splits > 0);
             }
         }
 

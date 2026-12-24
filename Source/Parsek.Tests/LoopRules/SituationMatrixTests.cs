@@ -104,8 +104,8 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.PastAMoon, Loop, "eve-gilly-recorded").Gap(S6, EdgeJump(8.62)).Gap(ArrivalTurn, EdgeJump(8.62), EdgeWait(79300)),
             Row(Situations.BurnRoundTheSun, Loop, "moho-orbit-recorded").Meets(),
             Row(Situations.BurnRoundTheSun, Loop, "kerbin-return-recorded").Meets(),
-            Row(Situations.BurnRoundTheSun, Loop, "moho2-landing-stock").Gap(S5Laps, Wait(4.68e7)),
-            Row(Situations.BurnRoundTheSun, Loop, "duna-park-recorded").Gap(S5Laps, Wait(1.35e7)),
+            Row(Situations.BurnRoundTheSun, Loop, "moho2-landing-stock").Meets(),
+            Row(Situations.BurnRoundTheSun, Loop, "duna-park-recorded").Meets(),
             Row(Situations.FitsNoRule, Loop, "duna3-landing-stock").Gap(ArrivalTurn, EdgeJump(4.58)).Gap(S6, EdgeJump(4.58)).Gap(S5Waits, EdgeWait(60000))
                 .Gap(S5Laps, Wait(2.65e5)),
             Row(Situations.FitsNoRule, Loop, "duna-one-recorded").Gap(ArrivalTurn, EdgeJump(1.12), Seen(15)).Gap(S5Waits, EdgeWait(56700)),

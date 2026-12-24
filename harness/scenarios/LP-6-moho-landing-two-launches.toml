@@ -4,6 +4,8 @@ id = "LP-6-moho-landing-two-launches"
 # A LOOPED LANDING ON MOHO COMES DOWN ON ITS RECORDED GROUND ON TWO LAUNCHES RUNNING. AUTHORED 2026-12-24,
 # LIVE-PROVEN
 # the same day: `2026-12-24_0511` PASS (PR #3633 at e99c962ed, first flight). THE FIRST LANE ON THIS SAVE.
+# Since then five of its 5.4 turns round the Sun are left out (rules file section 15): new stops, a stop where they
+# are left out, and a launch every third window instead of every eighteenth.
 #
 # RULES (docs/dev/route-and-loop-rules.md section 8, planet to planet, and the design rule: a landing stays on
 # its ground): so the ghost needs Moho's ground turned as recorded. Moho turns once in
@@ -21,11 +23,11 @@ id = "LP-6-moho-landing-two-launches"
 # when they move.
 #
 # WHAT IT PROVES, on launch 0 and launch 1:
-#   1. Kerbin's edge has no step.
+#   1. Kerbin's edge has no step, and on launch 0 nothing moves at the instant the five turns are left out.
 #   2. The lander is drawn round Moho through the last five minutes, the watch goes over from the descent
 #      row (#10) to the landed one (#11), and the drone stays within 10 km of it with no jump.
 # NOT PINNED: the crossing Sun to Moho. By the owner's ruling the ship may step from where its path meets
-# Moho's edge to where the turned way in begins (1.9 spheres of Moho on launch 0), and no stop is made there.
+# Moho's edge to where the turned way in begins (1.4 spheres of Moho on launch 0), and no stop is made there.
 #
 # A RED MEANS: no `follow body=Moho`, the landing is not there at its instant; `drone follow target jumped`,
 # a step in the way down.
@@ -39,7 +41,7 @@ id = "LP-6-moho-landing-two-launches"
 #   9 flight_efficiency.py owed.
 # =====================================================================================
 tier = "operator"
-description = "Loops the owner's recorded Moho landing (moho2-landing-stock) for two launches: Kerbin's edge shows no step, and a far watch follows the lander down to its recorded ground both times. The first lane on this save."
+description = "Loops the owner's recorded Moho landing (moho2-landing-stock) for two launches: Kerbin's edge shows no step, five of the flight's turns round the Sun are left out with nothing moving, and a far watch follows the lander down to its recorded ground both times. The first lane on this save."
 instanceProfile = "stock-minimal"
 tags = ["LP-6", "player-loop", "loop-playback", "re-aim", "arrival-hold", "landing", "far-watch", "seam-census", "kerbin", "moho", "map-render", "flown"]
 
@@ -62,30 +64,33 @@ steps = [
   # "Warp to...": the first launch.
   { cmd = "StartLoopPlayback", args = { tree = "c173a6905c994264a42b29064bc70996" }, label = "s0", expect = "OK", budget = 300 },
   # Launch 0: 60 s before the edge Kerbin to Sun, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+236100}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+236112}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+236340}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+236352}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+226669}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+226681}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+226909}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+226921}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 0: over the instant at which the turns round the Sun are left out: nothing moves.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+2048411}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+2048431}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 0: beside the lander from 300 s before its last row (85 s, the touchdown in it) to 70 s into it.
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+49665795}" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+6463644}" }, expect = "OK", budget = 300 },
   { cmd = "ExitMapView", expect = "OK", budget = 60 },
   { cmd = "FarWatch", args = { op = "start", tree = "c173a6905c994264a42b29064bc70996", mode = "follow" }, expect = "OK", budget = 120 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+49666165}", maxRate = "10" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+6464014}", maxRate = "10" }, expect = "OK", budget = 300 },
   { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
   { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
   { cmd = "EnterMapView", expect = "OK", budget = 60 },
-  # The next launch, more than five Kerbin years later.
+  # The next launch, not quite a Kerbin year later.
   { cmd = "StartLoopPlayback", args = { tree = "c173a6905c994264a42b29064bc70996" }, label = "s1", expect = "OK", budget = 300 },
   # Launch 1: 60 s before the edge Kerbin to Sun, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+235136}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+235148}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+235376}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+235388}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+233692}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+233704}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+233932}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+233944}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 1: the same landing.
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+49664832}" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+6470666}" }, expect = "OK", budget = 300 },
   { cmd = "ExitMapView", expect = "OK", budget = 60 },
   { cmd = "FarWatch", args = { op = "start", tree = "c173a6905c994264a42b29064bc70996", mode = "follow" }, expect = "OK", budget = 120 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+49665202}", maxRate = "10" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+6471036}", maxRate = "10" }, expect = "OK", budget = 300 },
   { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
   { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
   { cmd = "EnterMapView", expect = "OK", budget = 60 },
@@ -112,6 +117,7 @@ required = [
   "FastForwardToEventUT: jumping to UT=",
   "launchfromeditor complete scene=FLIGHT vessel=Jumping Flea pid=[0-9]+ site=LaunchPad situation=PRELAUNCH",
   "ENGAGED re-aim Kerbin->Moho via Sun; ",
+  "kept first leg: mission='[^']*' member=[0-9a-f]{32} loop=aimed reason=none [^\\r\\n]*stayTurns=5\\.42 leftOut=43192721\\.0 ",
   "ARRIVAL HOLD dest=Moho kind=rotation Talign=1210000s ",
   "landing turn ELIGIBLE \\(Kerbin->Moho\\)[^\\r\\n]* turnedRiders=2 ",
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Kerbin to=Sun verdict=clean ",

@@ -38,11 +38,12 @@ id = "LH-1-reaim-first-launch-on-pad"
 # started and launches at the true windows from then on; todo ROUTES-FINISH-1-0-6 D). The loop is switched on as
 # such a save holds it (`olderClock=true`: no date its launch timing counts from), the clock goes to 114 s before
 # the launch its countdown names, and the game is saved and loaded there. The load dates today's timing
-# (`loop launch timing of ... counts from 53369582xx (was NaN)`), and because today's windows hold no launch near
+# (`loop launch timing of ... counts from 53369582xx (was NaN)`), and because the first of today's launches is later than
 # the one announced, that launch still flies: `timing hand-over ... finishes=announced-launch ... until=5360247812.7`
 # (the game: 5360247828.6, its Duna's day is a hair longer than the computed one and that adds up over the years).
 # So loop 0 is the older clock's first launch, with every number this lane always pinned, and the next launch is
-# today's: 5376251093.365, 8176.76 s after the older clock's 5376242916.605, which must not fly. Loop 1's steps
+# today's: 5365256702.027, one window and not two after it, because today's loop leaves one whole turn of the
+# wait round the Sun out (rules file section 15). The older clock's 5376242916.605 must not fly. Loop 1's steps
 # below watch that one; it is the first of today's clock, so its cycle number is 0.
 #
 # THE SECOND LOOP, ADDED 2026-12-22 (todo REAIM-LOOP-CLIMB-NOT-IN-WINDOW, step P4 of
@@ -60,7 +61,7 @@ id = "LH-1-reaim-first-launch-on-pad"
 #
 # The arithmetic (headless, 2026-12-22: the save's own optimizer pass, then the real
 # MissionLoopUnitBuilder over stock bodies; it gives loop 0's flown 5336958314.50 to the digit):
-#   launches: loop 0 5336958314.496 (the older clock), loop 1 5376251093.365 (today's, launch hold)
+#   launches: loop 0 5336958314.496 (the older clock), loop 1 5365256702.027 (today's, launch hold)
 #   offset from launch   recorded UT       altitude   ship to ghost
 #   140.0 (watch)        2547277617.431    59 km      111 km
 #   159.8 (hand-over)    2547277637.248    70.0 km    164 km
@@ -151,7 +152,7 @@ required = [
   "enterwatchmode initiated:",
   "capturescreenshot ok label=lh-1-first-launch-on-pad bytes=",
   # Loop 1's climb above the air: drawn from the recording, rising, and watched across the hand-over.
-  "startloopplayback initiated: mission='[^']*' tree=ced7848157674b8ea19311377c0f6fbc relaunchUt=5376251093\\.",
+  "startloopplayback initiated: mission='[^']*' tree=ced7848157674b8ea19311377c0f6fbc relaunchUt=5365256702\\.",
   "\\[Reaim\\] re-aim ghost drawn on its recorded launch: rec=[\\w-]+ cycle=0 loopUT=25472776(3[89]|4[0-6])\\.[0-9]{2} sinceStart=[1-8]\\.[0-9]s section=[0-9]+ body=Kerbin alt=7[1-5][0-9]{3}",
   "\\[CameraFollow\\] unit watch retarget owner=[0-9]+ member #[0-9]+->#[0-9]+ at loopUT=254727763[78]\\.",
   "TailLift inactive: rec=8884af4a14f84256b73704a97a2e5476 vessel='[^']*' reason=stored-height-above-ground ",
