@@ -1862,6 +1862,7 @@ brokenLinks = 0
 | `latestSeq` | the highest share number | - |
 | `latestComplete` | the highest usable standing with every file it names | - |
 | `links` | standings that name the one before them with the bytes it has | - |
+| `cutFlights` | flights that end earlier in the newest standing than in one before it: a merged Re-Fly keeps only the part before the separation | - |
 | `behind` | standing files newer than `latestComplete` | standing files |
 | `brokenLinks` | standings that do not follow the one before: other bytes, none named, or one passed over | standings that name one that is there |
 | `gaps` | numbers missing between 1 and the highest | standing files |
@@ -1871,7 +1872,7 @@ brokenLinks = 0
 | `supersededShared` | recordings that a Re-Fly of the save replaced and the newest standing still has | recordings the save's Re-Flys replaced |
 | `mirrorDiffs` | the join record and the standings differ between the save's own copy and the folder, a payload file differs, or one that a standing names is only in the save | files of the own copy |
 
-The first four count what is there: 0 reds unless the window says 0. The others
+The first five count what is there: 0 reds unless the window says 0. The others
 count faults: one that was read from nothing reds as `nothing to read`, so a clean
 0 always had something behind it (a player's single first standing has no link:
 declare `links = 0` there, not `brokenLinks`). A slot that nobody or two players

@@ -138,7 +138,7 @@ changedFiles = 0
 mirrorDiffs = 0
 
 [expectations.race.board]
-gating = false
+gating = true
 readings = ["rcb1-synced", "rcb1-shared"]
 
 [expectations.logContracts]

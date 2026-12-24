@@ -533,9 +533,9 @@ def build_lane(schedule: Schedule, lane: Lane, view: BoardView,
             "allowedAnomalies": flight["expectations"]["allowedAnomalies"],
             "recordings": recordings_block(flight, lane),
             "race": {"gating": True, "structure": structure_block(schedule, lane),
-                     # The board oracle (raceboard.py, T-51): both boards, whatever the gate,
-                     # and report-only until it has read two runs.
-                     "board": {"gating": False,
+                     # The board oracle (raceboard.py, T-51): both boards, whatever the gate.
+                     # Armed since it read RCA-1, RCB-1 and RCA-2 right (2026-12-24).
+                     "board": {"gating": True,
                                "readings": [lane.mark + "-synced", lane.mark + "-shared"]}},
             "logContracts": {"required": required, "forbidden": forbidden},
         },

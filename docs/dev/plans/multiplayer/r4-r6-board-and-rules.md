@@ -1127,7 +1127,7 @@ from the Join button.
 
 ### R6-11 No retakes and the end date on generator-built rival folders
 
-- **Change:** the scoring `SeenFirst` is flown live: T-56 plays a no-retakes race in a test
+- **Change:** the scoring `SeenFirst` is flown live: T-56 (RACE-26) plays a no-retakes race in a test
   game (R1-23), where the test-tools mark does not stop a flight from scoring, and asserts
   B's row is marked "seen first". This task keeps the cases a flight cannot make, proven
   headless on rival folders built by T-16's `RaceFolderBuilder`: exact arithmetic for an end
