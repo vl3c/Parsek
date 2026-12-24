@@ -894,11 +894,11 @@ namespace Parsek.Tests
                 var windows = LegWindow(f, TugToB);
                 Parsek.Logistics.Route route = TwoStationRoute();
                 Mission mission = Parsek.Logistics.RouteBackingMission.BuildMission(route, 1000.0);
-                StationLockFocus focus = StationPhaseLock.RouteFocusFor(mission);
+                StationLockFocus focus = MissionTripTestSupport.KnownDestination(mission);
                 Assert.True(focus.IsSet);
                 Assert.Equal(StationBPid, focus.StationPid);
                 Assert.Equal(FirstBDockUT, focus.DockUT);
-                Assert.Equal(StationAPid, mission.RouteOriginStationPid);
+                Assert.Equal(StationAPid, mission.KnownTrip.StartFocus.StationPid);
                 string mid = mission.Id;
 
                 StationLockResult Read(StationLockFocus fo)
@@ -938,7 +938,7 @@ namespace Parsek.Tests
 
                 // A moved: the origin reading holds the route first, the destination unchanged.
                 MoveStation(f, StationAPid, 5000.0);
-                StationLockResult origin = StationOriginLock.Read(mission, f.Tree, f.Source);
+                StationLockResult origin = StationOriginLock.Read(mission.KnownTrip, f.Tree, f.Source);
                 StationLoopCancel.ObserveRouteBackingOrigin(mission, origin, f.Committed);
                 Assert.Equal(StationLockState.NotMatched, origin.State);
                 Assert.Equal(StationLockState.Locked, Read(focus).State);
@@ -987,11 +987,9 @@ namespace Parsek.Tests
 
                 Assert.Equal(0, Parsek.Logistics.RouteBackingMission.ChooseDestinationStopIndex(route));
                 Mission mission = Parsek.Logistics.RouteBackingMission.BuildMission(route, 1000.0);
-                Assert.Equal(StationBPid, mission.RouteDestinationStationPid);
-                Assert.Equal(FirstBDockUT, mission.RouteDestinationDockUT);
-                StationLockFocus focus = StationPhaseLock.RouteFocusFor(mission);
-                Assert.True(focus.IsSet);
+                StationLockFocus focus = MissionTripTestSupport.KnownDestination(mission);
                 Assert.Equal(StationBPid, focus.StationPid);
+                Assert.Equal(FirstBDockUT, focus.DockUT);
                 string mid = mission.Id;
 
                 StationLockResult Read()
@@ -1016,7 +1014,7 @@ namespace Parsek.Tests
                 Assert.False(Parsek.Logistics.RouteStationOrbitGate.TryGetHold(route, mid, out _, out _, out _));
 
                 MoveStation(f, StationAPid, 5000.0);
-                StationLockResult origin = StationOriginLock.Read(mission, f.Tree, f.Source);
+                StationLockResult origin = StationOriginLock.Read(mission.KnownTrip, f.Tree, f.Source);
                 StationLoopCancel.ObserveRouteBackingOrigin(mission, origin, f.Committed);
                 Assert.Equal(StationLockState.NotMatched, origin.State);
                 Assert.True(Parsek.Logistics.RouteStationOrbitGate.TryGetHold(route, mid, out string originDetail, out int originStop, out _));
@@ -1177,9 +1175,9 @@ namespace Parsek.Tests
                 var mission = new Mission("route-duna" + StationLoopCancel.RouteBackingIdSuffix, tree.Id, "Kerbin to Duna")
                 {
                     LoopPlayback = true, LoopTimeUnit = LoopTimeUnit.Auto, LoopAnchorUT = 1000.0,
-                    RouteDestinationStationPid = DunaStationPid, RouteDestinationDockUT = DunaDockUT,
+                    KnownTrip = MissionTripTestSupport.Trip(0u, double.NaN, (DunaStationPid, DunaDockUT)),
                 };
-                Assert.True(StationPhaseLock.RouteFocusFor(mission).IsSet);
+                Assert.True(MissionTripTestSupport.KnownDestination(mission).IsSet);
 
                 MissionLoopUnitBuilder.Build(new List<Mission> { mission }, new[] { tree }, committed, 30.0,
                     new CrossParentBodies());
@@ -1210,27 +1208,26 @@ namespace Parsek.Tests
         {
             Parsek.Logistics.Route route = TwoStationRoute();
             Mission backing = Parsek.Logistics.RouteBackingMission.BuildMission(route, 1000.0);
-            Assert.True(StationPhaseLock.RouteFocusFor(backing).IsSet);
+            Assert.True(MissionTripTestSupport.KnownDestination(backing).IsSet);
 
             Mission player = new Mission("m1", TreeId, "Loopy")
             {
-                RouteDestinationStationPid = StationBPid,
-                RouteDestinationDockUT = FirstBDockUT,
+                KnownTrip = backing.KnownTrip,
             };
-            Assert.False(StationPhaseLock.RouteFocusFor(player).IsSet);
+            Assert.False(MissionTripTestSupport.KnownDestination(player).IsSet);
 
             Mission noDock = Parsek.Logistics.RouteBackingMission.BuildMission(route, 1000.0);
-            noDock.RouteDestinationDockUT = double.NaN;
-            Assert.False(StationPhaseLock.RouteFocusFor(noDock).IsSet);
-            Assert.False(StationPhaseLock.RouteFocusFor(null).IsSet);
+            noDock.KnownTrip.Stops[0].DockUT = double.NaN;
+            Assert.False(MissionTripTestSupport.KnownDestination(noDock).IsSet);
+            Assert.False(MissionTripTestSupport.KnownDestination(null).IsSet);
         }
 
         // catches: a looped mission that is not a route changing at all. The whole fixture tree
         // looped as a player mission builds the same unit and signature with or without
-        // destination fields (they are read only on a route's backing mission), and the route's
-        // backing mission signature names its destination.
+        // a known trip (it is used only on a route's backing mission), and the route's
+        // backing mission signature names its stations.
         [Fact]
-        public void PlayerMission_DestinationFieldsIgnored_UnitAndSignatureUnchanged()
+        public void PlayerMission_KnownTripIgnored_UnitAndSignatureUnchanged()
         {
             Loaded f = Load();
             var trees = new[] { f.Tree };
@@ -1239,8 +1236,7 @@ namespace Parsek.Tests
                 LoopPlayback = true, LoopTimeUnit = LoopTimeUnit.Auto, LoopAnchorUT = 1000.0,
             };
             Mission withFields = Plain();
-            withFields.RouteDestinationStationPid = StationBPid;
-            withFields.RouteDestinationDockUT = FirstBDockUT;
+            withFields.KnownTrip = MissionTripTestSupport.Trip(StationAPid, 471.57, (StationBPid, FirstBDockUT));
 
             string Describe(GhostPlaybackLogic.LoopUnitSet set) => string.Join(";", set.UnitsByOwner.Values.Select(u =>
                 u.OwnerIndex + ":" + u.SpanStartUT.ToString("R") + "-" + u.SpanEndUT.ToString("R") + "/"
@@ -1255,11 +1251,11 @@ namespace Parsek.Tests
             Assert.Equal(
                 MissionLoopUnitBuilder.BuildSignature(new List<Mission> { Plain() }, trees, f.Committed, 30.0, f.Source),
                 MissionLoopUnitBuilder.BuildSignature(new List<Mission> { withFields }, trees, f.Committed, 30.0, f.Source));
-            Assert.DoesNotContain("RD:", MissionLoopUnitBuilder.BuildSignature(
+            Assert.DoesNotContain("KT:", MissionLoopUnitBuilder.BuildSignature(
                 new List<Mission> { withFields }, trees, f.Committed, 30.0, f.Source));
 
             Mission backing = Parsek.Logistics.RouteBackingMission.BuildMission(TwoStationRoute(), 1000.0);
-            Assert.Contains("RD:" + StationBPid + "@", MissionLoopUnitBuilder.BuildSignature(
+            Assert.Contains("KT:s" + StationAPid + "//471.57,s" + StationBPid + "//" + FirstBDockUT.ToString("R", System.Globalization.CultureInfo.InvariantCulture) + "@", MissionLoopUnitBuilder.BuildSignature(
                 new List<Mission> { backing }, trees, f.Committed, 30.0, f.Source));
         }
 
@@ -1382,7 +1378,8 @@ namespace Parsek.Tests
             // takes the station ladder (step 2b), never the lone station schedule.
             StationLockMemo.ResetForTesting();
             StationLaunchCommitment.ResetForTesting();
-            Mission backing = Parsek.Logistics.RouteBackingMission.BuildMission(TwoStationRoute(), 4000.0);
+            Mission backing = Parsek.Logistics.RouteBackingMission.BuildMission(
+                RouteStationLadderFixtureTests.Lsd6Route(f), 4000.0);
             GhostPlaybackLogic.LoopUnitSet routeSet = MissionLoopUnitBuilder.Build(
                 new List<Mission> { backing }, trees, f.Committed, 30.0, f.Source);
             GhostPlaybackLogic.LoopUnit routeUnit = Assert.Single(routeSet.UnitsByOwner.Values);

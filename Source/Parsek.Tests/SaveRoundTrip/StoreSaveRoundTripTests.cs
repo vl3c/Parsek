@@ -109,11 +109,8 @@ namespace Parsek.Tests.SaveRoundTrip
                     new FieldSpec(typeof(Mission))
                         .NotPersisted("supply route render mask, set only on a route-owned Mission that is never stored",
                             "RouteHiddenPartPidsByRecordingId", "RouteHiddenRecordingIds")
-                        .NotPersisted("supply route origin station, set only on a route-owned Mission that is never stored",
-                            "RouteOriginStationPid", "RouteOriginStationGuid", "RouteOriginUndockUT")
-                        .NotPersisted("supply route destination station, set only on a route-owned Mission that is never stored",
-                            "RouteDestinationStationPid", "RouteDestinationStationGuid", "RouteDestinationDockUT",
-                            "RouteReturnDockUT")
+                        .NotPersisted("the stations a supply route knows, set only on a route-owned Mission that is never stored",
+                            "KnownTrip")
                         .NotPersisted("supply route mining-start floor, set only on a route-owned Mission that is never stored",
                             "SpanStartFloorUT")
                         .NotPersisted("supply route docked time left out of the loop, set only on a route-owned Mission that is never stored",
@@ -123,7 +120,7 @@ namespace Parsek.Tests.SaveRoundTrip
                         .NotPersisted("cache of the docked time a looped mission leaves out, planned again by the next loop-unit build",
                             "StayCutPlan")
                         .NotPersisted("supply route docked wait and way back, set only on a route-owned Mission that is never stored",
-                            "RouteGoesBack", "RouteLadderStay", "RouteNextStation")
+                            "RouteGoesBack", "RouteLadderStay", "RouteNextDockUT")
                         .NotPersisted("supply route station ladder base, copied from the route by BuildMission on a route-owned Mission that is never stored",
                             "RouteLadderBase", "RouteLadderNext", "RouteLadderNextSet", "RouteLadderBaseDeferred",
                             "RouteLadderBuildUT")

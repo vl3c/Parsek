@@ -265,11 +265,8 @@ namespace Parsek.Tests
             F.Loaded f = F.Load();
             int tug = F.IndexOf(f, "7377d37224ef4c5c8e2ccf53568d9649");
             var windows = StationMeetingDiagnosticTests.Windows((tug, f.Committed[tug].StartUT, f.Committed[tug].EndUT));
-            Mission Trip(double returnUT) => new Mission
-            {
-                Id = "trip" + StationLoopCancel.RouteBackingIdSuffix,
-                RouteOriginStationPid = F.StationBPid, RouteOriginUndockUT = 640.41, RouteReturnDockUT = returnUT,
-            };
+            MissionTrip Trip(double returnUT) => MissionTripTestSupport.Trip(
+                F.StationBPid, 640.41, (F.StationAPid, 700.0), (F.StationBPid, returnUT));
             StationLockResult r = StationOriginLock.ReadReturn(Trip(958.55), f.Tree, windows, f.Committed, f.Source);
             Assert.Equal(StationLockState.NoConstraint, r.State);
             Assert.Equal(StationOrbitClass.Match, r.Match.Class);
@@ -463,13 +460,19 @@ namespace Parsek.Tests
                 Origin = new RouteEndpoint { VesselPersistentId = StationAPid }, Stops = new List<RouteStop>(stops),
             };
             RouteStop b = Stop(StationBPid, 8000.0), a = Stop(StationAPid, 12000.0);
-            Assert.Equal(12000.0, RouteBackingMission.ResolveReturnDockUT(Trip(b, a), 0));
-            Assert.Equal(12000.0, RouteBackingMission.ResolveReturnDockUT(Trip(b, Stop(7u, 9000.0), a, Stop(StationAPid, 15000.0)), 0));
-            Assert.True(double.IsNaN(RouteBackingMission.ResolveReturnDockUT(Trip(b), 0)));
-            Assert.True(double.IsNaN(RouteBackingMission.ResolveReturnDockUT(Trip(a, b), 1)));
-            Assert.True(double.IsNaN(RouteBackingMission.ResolveReturnDockUT(Trip(b, Stop(StationAPid, 12000.0, true)), 0)));
-            Assert.True(double.IsNaN(RouteBackingMission.ResolveReturnDockUT(Trip(b, Stop(StationAPid, double.NaN)), 0)));
-            Assert.True(double.IsNaN(RouteBackingMission.ResolveReturnDockUT(Trip(b, a), -1)));
+            double ReturnUT(params RouteStop[] stops)
+            {
+                Route route = Trip(stops);
+                return RouteBackingMission.KnownTripFor(
+                    route, true, RouteBackingMission.ResolveDestinationStation(route), null).ReturnDockUT;
+            }
+            Assert.Equal(12000.0, ReturnUT(b, a));
+            Assert.Equal(12000.0, ReturnUT(b, Stop(7u, 9000.0), a, Stop(StationAPid, 15000.0)));
+            Assert.True(double.IsNaN(ReturnUT(b)));
+            Assert.True(double.IsNaN(ReturnUT(a, b)));
+            Assert.True(double.IsNaN(ReturnUT(b, Stop(StationAPid, 12000.0, true))));
+            Assert.True(double.IsNaN(ReturnUT(b, Stop(StationAPid, double.NaN))));
+            Assert.True(double.IsNaN(ReturnUT(a)));
         }
     }
 }

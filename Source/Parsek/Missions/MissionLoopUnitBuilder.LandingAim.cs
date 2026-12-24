@@ -53,7 +53,7 @@ namespace Parsek
             List<int> memberIndices, Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindowByIndex,
             TransitedBodyRotationMode rotationMode, bool forceFaithful, bool keepFirstLeg,
             double spanStartUT, double spanEndUT, double referenceUT, in ConstraintExtraction extraction,
-            double span, RecordingTree tree, int fallMembers,
+            double span, RecordingTree tree, MissionTrip trip, int fallMembers,
             double phaseAnchorUT, double effectiveCadence, double effectiveOverlapCadence)
         {
             if (forceFaithful || extraction.Constraints == null || !extraction.Constraints.Exists(c =>
@@ -75,7 +75,7 @@ namespace Parsek
             using (ParsekLog.SuppressScope())
                 ApplyReaim(
                     mission, structure, committed, bodyInfo, memberIndices, memberWindowByIndex, rotationMode,
-                    false, keepFirstLeg, false, spanStartUT, spanEndUT, referenceUT, extraction, span, tree, fallMembers,
+                    false, keepFirstLeg, false, spanStartUT, spanEndUT, referenceUT, extraction, span, tree, trip, fallMembers,
                     ref phaseAnchorUT, ref effectiveCadence, ref effectiveOverlapCadence, ref relaunch, ref plan,
                     ref schedule, ref cuts, ref hold, ref retimedForUT, ref launchHold, ref holdPeriod, ref holdUT, ref descent,
                     ref deorbitUT, ref descentEnd, ref descentDay, ref descentLoiter, ref descentShift, ref conicEnd,

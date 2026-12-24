@@ -33,7 +33,7 @@ Last verified: 2026-12-23 against main 4ab0a1540.
   "Warp first, then instant docks"): the warp catch-up is built first, then instant docks, and C5's
   waiting cuts are built as part of instant docks. Status 2026-12-23: the warp catch-up is built and
   its lanes are green (IR-6b `2026-12-22_0502`, RVR-22 `2026-12-22_0508`), instant docks step 1a is merged
-  (PR #3320, no behaviour change) and the rest is in PR #3469, and the trimmed-only half of C5 is built (2026-12-22,
+  (PR #3320, no behaviour change) and the rest too (PR #3469), and the trimmed-only half of C5 is built (2026-12-22,
   design 6.8).
 - Two-station routes (C3): the ship leaves the real start station and circles until the destination is
   in place, at most 2% extra fuel (`plans/plan-route-catch-up-hop.md`), built and switched on
