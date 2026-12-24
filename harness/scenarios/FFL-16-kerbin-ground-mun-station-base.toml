@@ -127,7 +127,7 @@ forbidden = [
 ]
 
 [expectations.rewind]
-# Reported, not gated, until the first flight.
+# Reported, not gated.
 rewindPoints  = { max = 0 }
 supersedeRows = { max = 0 }
 tombstones    = { max = 0 }
