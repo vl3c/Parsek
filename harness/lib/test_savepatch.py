@@ -1479,6 +1479,8 @@ class CommittedSpecUsageTests(unittest.TestCase):
         # The CAREER copy (`build_route_career.py`: vessels byte-identical to the
         # sandbox source). H75 empties rover A's tank, as RVR-8 does.
         FIXTURE_NAME + "-career": (PID_A,),
+        # SAT-1 removes the asteroid.
+        "satellite-carrier-lko": (1490391000,),
         # IR-5 lowers the Mun station's two LF/Ox tanks with `partResources`.
         "interbody-route-recorded": (
             4277041026,   # `Depot`, the Mun station
@@ -1557,6 +1559,10 @@ class CommittedSpecUsageTests(unittest.TestCase):
         "bdock-redock-transfer-recorded": (
             2710512000,   # `Station A`, 3 RadialOreTanks, the route's origin
             2710513000,   # `Station B`, 3 RadialOreTanks, the destination
+        ),
+        # DKN-10 removes the index-0 asteroid.
+        "docked-pair-one-key-lko": (
+            1490391000,   # `Ast. VPA-167`, FLIGHTSTATE index 0
         ),
         # EVA-20 retypes the crewless rover Debris (`vesselType = "Debris"`) so stock's
         # EVA construction PickupPart will take a leaf off it.

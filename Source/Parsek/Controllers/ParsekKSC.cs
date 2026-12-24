@@ -610,6 +610,7 @@ namespace Parsek
             double currentUT, Dictionary<string, TimelineInactiveReason> timelineInactiveIds,
             ref KscStructuralPassCounts structuralPass, float warpRate, bool suppressGhosts, bool suppressVisualFx)
         {
+            PlaybackEntryFailurePause.ThrowIfArmedForTesting(rec.RecordingId);
             // BUG-B: maintain the replay-scope latch every frame and decide whether
             // this committed recording is purely historical (the player progressed
             // past it in normal forward time and never rewound to replay it). Gates
@@ -1437,8 +1438,8 @@ namespace Parsek
                     i, rec, currentUT, unit, memberStartUT, memberEndUT, warpRate,
                     suppressGhosts, suppressVisualFx);
 
-            // Station approach (owner ruling Q4: the ghost docks and disappears): a member after the
-            // dock, or a timing-only carrier docked early, stays undrawn while the live station
+            // Station approach (the ghost docks and disappears until it undocks): the docked pair
+            // after the dock, or a timing-only carrier docked early, stays undrawn while the live station
             // exists, the rule the flight engine and the map / Tracking Station read.
             if (decision == GhostPlaybackLogic.UnitMemberRenderDecision.Render
                 && GhostPlaybackLogic.StationMayHideMembers(unit, currentUT)

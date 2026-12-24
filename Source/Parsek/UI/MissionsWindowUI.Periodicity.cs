@@ -77,12 +77,6 @@ namespace Parsek
             // Display only - tints the T- cell with the reason as tooltip.
             public string ArrivalAmberReason;
 
-            // Looped station dock step 6: set while the mission's loop is cancelled because the
-            // one station outside it no longer passes the recorded meeting point
-            // (StationLoopCancel.StandingReason). No unit is built then; the reason replaces the
-            // generic "not aligned" explanation in the summary tooltip. Display only.
-            public string StationCancelReason;
-
             // True when the resolved unit is a re-aim interplanetary loop (cross-parent single-hop). The
             // faithful periodicity Solve reports cross-parent UnsupportedCrossParent (ShouldPhaseLock
             // false), so without this the period / T- cells would read "not aligned" even though the
@@ -136,14 +130,16 @@ namespace Parsek
             MissionCompositionBuilder.SuppressLogging = true;
             ConstraintExtraction extraction;
             PeriodicitySolution solution;
+            // A loop's stations are the ones it is timed by, not the real ones (StationsAsFlown).
+            IBodyInfo bodies = (mission.LoopPlayback ? StationLockMemo.FlownSource(mission.Id) : null)
+                ?? FlightGlobalsBodyInfo.Instance;
             try
             {
                 extraction = MissionLoopUnitBuilder.ExtractPeriodicityConstraints(
                     view, compRoots, committed, mission.ExcludedIntervalKeys,
-                    FlightGlobalsBodyInfo.Instance, supersedes: EffectiveState.CurrentSupersedesOrEmpty());
+                    bodies, supersedes: EffectiveState.CurrentSupersedesOrEmpty());
                 solution = MissionPeriodicity.Solve(
-                    extraction.Constraints, extraction.Support, extraction.UT0, nowUT,
-                    FlightGlobalsBodyInfo.Instance);
+                    extraction.Constraints, extraction.Support, extraction.UT0, nowUT, bodies);
             }
             finally
             {
@@ -214,11 +210,6 @@ namespace Parsek
             // M4c arrival amber: carried by the unit the builder produced (same inputs as the
             // scene drivers, so the UI deterministically sees the same verdict).
             result.ArrivalAmberReason = result.UnitBuilt ? unit.ArrivalAmberReason : null;
-            // Step 6 station loop cancel: the scene drivers' build noted it (the builder reads
-            // the live station on every build); only a looping mission without a unit shows it.
-            result.StationCancelReason = mission.LoopPlayback && !result.UnitBuilt
-                ? StationLoopCancel.StandingReason(mission.Id)
-                : null;
 
             ParsekLog.VerboseRateLimited("MissionPeriodicity", "missions-ui-solve",
                 $"Missions UI: mission='{mission.Name}' tree={tree.Id} " +

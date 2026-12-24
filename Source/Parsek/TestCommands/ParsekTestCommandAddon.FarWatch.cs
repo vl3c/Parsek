@@ -128,6 +128,12 @@ namespace Parsek.TestCommands
                 return;
             }
 
+            if (args.Op == FarWatchOp.VKey)
+            {
+                FarWatchVKey(flight, fw);
+                return;
+            }
+
             if (args.Op == FarWatchOp.Autosave)
             {
                 FarWatchAutosave(fw);
@@ -548,6 +554,27 @@ namespace Parsek.TestCommands
             var payload = BuildFarWatchPayload(fw);
             payload.Add(new KeyValuePair<string, string>("watchedBefore", before.ToString(CultureInfo.InvariantCulture)));
             payload.Add(new KeyValuePair<string, string>("watchedAfter", after.ToString(CultureInfo.InvariantCulture)));
+            SetExecResult("OK", payload, null);
+        }
+
+        /// <summary>
+        /// <c>op=vkey</c>: the V key's body on the watched ghost, Free / Horizon, as
+        /// <c>Rewatch op=probe check=vkey</c> runs it in a rewatch. Single-phase.
+        /// </summary>
+        private void FarWatchVKey(ParsekFlight flight, FarWatchController fw)
+        {
+            string modeBefore = flight.WatchCameraModeNameForFarWatch;
+            if (modeBefore == "none")
+            {
+                RejectFarWatch(TestCommandFarWatch.NotWatchingReason, "state=" + fw.State);
+                return;
+            }
+            flight.PressWatchCameraModeKeyForSeam();
+            string modeAfter = flight.WatchCameraModeNameForFarWatch;
+            ParsekLog.Info(Tag, $"farwatch vkey state={fw.State} modeBefore={modeBefore} modeAfter={modeAfter}");
+            var payload = BuildFarWatchPayload(fw);
+            payload.Add(new KeyValuePair<string, string>("modeBefore", modeBefore));
+            payload.Add(new KeyValuePair<string, string>("modeAfter", modeAfter));
             SetExecResult("OK", payload, null);
         }
 

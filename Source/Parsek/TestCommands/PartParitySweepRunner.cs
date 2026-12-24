@@ -991,6 +991,9 @@ namespace Parsek.TestCommands
 
         internal static IEnumerator WaitSettled(StepContext ctx, List<WaveCase> wave)
         {
+            if (ctx.Args.SettleProbe)
+                foreach (var wc in wave)
+                    if (wc.ControlId == null) wc.Probe = new PartParitySettleProbe();
             while (true)
             {
                 if (CheckHost(ctx, "settle wait")) yield break;
@@ -1004,21 +1007,71 @@ namespace Parsek.TestCommands
                         wc.Detail = "vessel died while settling";
                         continue;
                     }
-                    var d = PartParitySweepPlan.DecideSettle(Time.realtimeSinceStartup - wc.ReadyRealtime, AnyAnimationPlaying(wc.Real.rootPart));
+                    double since = Time.realtimeSinceStartup - wc.ReadyRealtime;
+                    bool playing = AnyAnimationPlaying(wc.Real.rootPart);
+                    var d = PartParitySweepPlan.DecideSettle(since, AnimationMoves(wc, wc.Real.rootPart, playing));
+                    wc.Probe?.Note(wc, PartParitySettleProbe.WaitStowed, since, d != PartParitySettle.Wait);
                     if (d == PartParitySettle.Wait) { pending = true; continue; }
                     wc.Settled = true;
                     wc.StillAnimating = d == PartParitySettle.StillAnimating;
+                    LogHeldRelease(wc, PartParitySettleProbe.WaitStowed, playing, d == PartParitySettle.Settled, since);
                 }
+                IEnumerator probe = PartParitySettleProbe.CaptureDue(ctx, wave);
+                try { while (probe.MoveNext()) yield return probe.Current; }
+                finally { DisposeNested(probe); }
                 if (!pending) yield break;
                 yield return null;
             }
         }
 
-        private static bool AnyAnimationPlaying(Part part)
+        internal static bool AnyAnimationPlaying(Part part)
         {
             foreach (Animation an in part.GetComponentsInChildren<Animation>(true))
                 if (an != null && an.isPlaying) return true;
             return false;
+        }
+
+        /// <summary>One frame of the settle rule's animation input: whether a playing animation
+        /// may still move the part (<see cref="PartParityAnimationHold"/>). Called once a frame
+        /// per waiting case, since the hold is measured over consecutive frames.</summary>
+        internal static bool AnimationMoves(WaveCase wc, Part part, bool playing)
+        {
+            bool held = wc.Hold.Observe(Time.realtimeSinceStartup, playing ? ReadPlayingClips(part) : null);
+            return playing && !held;
+        }
+
+        /// <summary>Logs a wait that ended early because every playing animation is held.</summary>
+        internal static void LogHeldRelease(WaveCase wc, string wait, bool playing, bool settled, double since)
+        {
+            if (!playing || !settled) return;
+            wc.HeldReleases++;
+            ParsekLog.Verbose(Tag, $"case {wc.CaseId}: settled on a held animation wait={wait} after {since.ToString("0.00", Ic)}s " +
+                $"states[{PartParityAnimationHold.Describe(ReadPlayingClips(wc.Real.rootPart))}]");
+        }
+
+        /// <summary>Every enabled state of every playing animation of the part; null when a
+        /// playing one has no enabled state, which says nothing about its pose.</summary>
+        internal static List<PartParityClipReading> ReadPlayingClips(Part part)
+        {
+            var list = new List<PartParityClipReading>();
+            Animation[] all = part.GetComponentsInChildren<Animation>(true);
+            for (int i = 0; i < all.Length; i++)
+            {
+                if (all[i] == null || !all[i].isPlaying) continue;
+                int before = list.Count;
+                foreach (AnimationState st in all[i])
+                {
+                    if (st == null || !st.enabled) continue;
+                    list.Add(new PartParityClipReading
+                    {
+                        Key = i.ToString(Ic) + ":" + all[i].gameObject.name + "/" + st.name,
+                        Speed = st.speed, WrapMode = (int)st.wrapMode, Time = st.time, Length = st.length,
+                        Weight = st.weight, Layer = st.layer, BlendMode = (int)st.blendMode,
+                    });
+                }
+                if (list.Count == before) return null;
+            }
+            return list;
         }
 
         internal static IEnumerator TearDownWave(StepContext ctx, List<WaveCase> wave)
@@ -1078,7 +1131,7 @@ namespace Parsek.TestCommands
         // one case
         // =====================================================================================
 
-        private static IEnumerator RunCaseCapture(StepContext ctx, WaveCase wc)
+        internal static IEnumerator RunCaseCapture(StepContext ctx, WaveCase wc)
         {
             if (wc.Status != null) yield break;
             // A settled case can still die while the cases before it capture (a mirrored
@@ -1336,6 +1389,7 @@ namespace Parsek.TestCommands
             // A damaged host never reads as done: the sweep stopped, it did not finish.
             bool done = next >= ctx.Planned.Count && controlsDone && ctx.HostDamage == null;
             PartParityManifestBuilder.Write(ctx, outcomes, done, complete, faults);
+            if (ctx.Args.SettleProbe) ParsekLog.Info(Tag, PartParitySettleProbe.FormatTotals(ctx.Args.Label, ctx.SettleTotals));
             ctx.Succeed(done, next, ctx.Planned.Count, complete, crashed, faults, controls);
             ParsekLog.Verbose(Tag, $"step end: waves={ctx.WavesDone.ToString(Ic)} (the step line follows)");
         }
@@ -1395,14 +1449,15 @@ namespace Parsek.TestCommands
 
         private static void LogWave(StepContext ctx, List<WaveCase> wave, double wall)
         {
-            int faults = 0, animating = 0;
+            int faults = 0, animating = 0, held = 0;
             foreach (var wc in wave)
             {
                 if (TestCommandPartParitySweep.IsSetupFault(PartParityCaseCapture.ResolveStatus(wc))) faults++;
                 if (wc.StillAnimating) animating++;
+                held += wc.HeldReleases;
             }
             ParsekLog.Info(Tag, $"wave {ctx.WavesDone.ToString(Ic)}: cases={wave.Count.ToString(Ic)} setupFaults={faults.ToString(Ic)} " +
-                $"stillAnimating={animating.ToString(Ic)} wall={wall.ToString("0.0", Ic)}s first={wave[0].CaseId} " +
+                $"stillAnimating={animating.ToString(Ic)} heldReleases={held.ToString(Ic)} wall={wall.ToString("0.0", Ic)}s first={wave[0].CaseId} " +
                 $"solo={(wave.Count == 1 && wave[0].Solo ? "true" : "false")} " +
                 $"elapsed={(Time.realtimeSinceStartup - ctx.StartRealtime).ToString("0.0", Ic)}s");
         }
@@ -1462,6 +1517,27 @@ namespace Parsek.TestCommands
             internal Vessel Real;
             internal bool Settled;
             internal bool StillAnimating;
+
+            /// <summary>Whether the playing animations hold the pose, over this case's waits.</summary>
+            internal readonly PartParityAnimationHold Hold = new PartParityAnimationHold();
+
+            /// <summary>The waits a held animation ended before the settle cap.</summary>
+            internal int HeldReleases;
+
+            /// <summary>The settle probe (<c>settleProbe=true</c>); null without it and for a control.</summary>
+            internal PartParitySettleProbe Probe;
+
+            /// <summary>A throwaway capture of the settle probe: it reads the real part and
+            /// repairs nothing on it, so the case's own capture finds the part untouched.</summary>
+            internal bool ProbeOnly;
+
+            /// <summary>This case as a plain look at its real part now: no state, FX or motion run.</summary>
+            internal WaveCase ProbeCopy() => new WaveCase
+            {
+                CaseId = CaseId, Index = Index, Key = Key, Entry = Entry, SkinOption = SkinOption, RealVariant = RealVariant,
+                GhostVariant = GhostVariant, Views = new List<string>(TestCommandPartParitySweep.RequiredViews),
+                Pid = Pid, Real = Real, ProbeOnly = true,
+            };
 
             /// <summary>A setup fault status, null while the case is healthy.</summary>
             internal string Status;
@@ -1561,6 +1637,7 @@ namespace Parsek.TestCommands
             internal PartParityCapture Capture;
             internal List<WaveCase> Live;
             internal int WavesDone;
+            internal readonly PartParitySettleTotals SettleTotals = new PartParitySettleTotals();
             internal Action<string> PriorObserver;
             internal bool ObserverInstalled;
             internal PartParitySweepStepResult Result;

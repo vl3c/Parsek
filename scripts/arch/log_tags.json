@@ -307,15 +307,15 @@
    "helperSites": 8,
    "levels": {
     "INFO": 90,
-    "VERBOSE": 112,
+    "VERBOSE": 113,
     "WARN": 27,
     "mixed": 7
    },
    "modules": {
     "Controllers": 1,
-    "Recording": 235
+    "Recording": 236
    },
-   "sites": 236
+   "sites": 237
   },
   "Boundary": {
    "levels": {
@@ -970,6 +970,18 @@
     "Patches": 3
    },
    "sites": 3
+  },
+  "CrewSeats": {
+   "levels": {
+    "INFO": 1,
+    "VERBOSE": 2,
+    "WARN": 3
+   },
+   "modules": {
+    "Controllers": 5,
+    "Recording": 1
+   },
+   "sites": 6
   },
   "CurrencyOverlay": {
    "levels": {
@@ -2277,12 +2289,12 @@
   },
   "LiveGhostReentryFx": {
    "levels": {
-    "INFO": 1
+    "INFO": 2
    },
    "modules": {
-    "InGameTests": 1
+    "InGameTests": 2
    },
-   "sites": 1
+   "sites": 2
   },
   "LiveOnlyIncome": {
    "levels": {
@@ -2500,17 +2512,17 @@
   },
   "Mission": {
    "levels": {
-    "INFO": 47,
-    "VERBOSE": 67,
+    "INFO": 52,
+    "VERBOSE": 65,
     "WARN": 15
    },
    "modules": {
     "Controllers": 3,
-    "Ghost": 2,
-    "Missions": 80,
+    "Ghost": 1,
+    "Missions": 84,
     "UI": 44
    },
-   "sites": 129
+   "sites": 132
   },
   "MissionLoopFirstRun": {
    "levels": {
@@ -2523,16 +2535,16 @@
   },
   "MissionPeriodicity": {
    "levels": {
-    "INFO": 21,
+    "INFO": 19,
     "VERBOSE": 36,
     "WARN": 8
    },
    "modules": {
     "Ghost": 1,
-    "Missions": 63,
+    "Missions": 61,
     "UI": 1
    },
-   "sites": 65
+   "sites": 63
   },
   "MissionRewatchTest": {
    "levels": {
@@ -2575,6 +2587,15 @@
    },
    "sites": 10
   },
+  "OneFailingRecording": {
+   "levels": {
+    "INFO": 1
+   },
+   "modules": {
+    "InGameTests": 1
+   },
+   "sites": 1
+  },
   "Optimizer": {
    "levels": {
     "INFO": 12,
@@ -2608,16 +2629,16 @@
   "PartParity": {
    "helperSites": 11,
    "levels": {
-    "INFO": 35,
-    "VERBOSE": 12,
+    "INFO": 37,
+    "VERBOSE": 13,
     "WARN": 25,
     "mixed": 9
    },
    "modules": {
     "InGameTests": 6,
-    "TestCommands": 75
+    "TestCommands": 78
    },
-   "sites": 81
+   "sites": 84
   },
   "PartPurchasePatch": {
    "levels": {
@@ -3484,17 +3505,17 @@
   "Route": {
    "helperSites": 1,
    "levels": {
-    "ERROR": 4,
-    "INFO": 187,
-    "VERBOSE": 195,
-    "WARN": 82
+    "ERROR": 3,
+    "INFO": 182,
+    "VERBOSE": 191,
+    "WARN": 79
    },
    "modules": {
     "Controllers": 4,
     "InGameTests": 1,
-    "Logistics": 463
+    "Logistics": 450
    },
-   "sites": 468
+   "sites": 455
   },
   "RouteEventLog": {
    "levels": {
@@ -3827,15 +3848,15 @@
   },
   "StationApproach": {
    "levels": {
-    "INFO": 6,
+    "INFO": 7,
     "VERBOSE": 6
    },
    "modules": {
     "Controllers": 2,
     "Ghost": 6,
-    "Missions": 4
+    "Missions": 5
    },
-   "sites": 12
+   "sites": 13
   },
   "StockPoolReference": {
    "levels": {
@@ -4081,14 +4102,14 @@
   "TestCommands": {
    "levels": {
     "ERROR": 180,
-    "INFO": 475,
+    "INFO": 478,
     "VERBOSE": 50,
-    "WARN": 442
+    "WARN": 444
    },
    "modules": {
-    "TestCommands": 1147
+    "TestCommands": 1152
    },
-   "sites": 1147
+   "sites": 1152
   },
   "TestHelper": {
    "helperSites": 1,
@@ -4107,16 +4128,16 @@
    "helperSites": 7,
    "levels": {
     "ERROR": 12,
-    "INFO": 507,
-    "VERBOSE": 237,
+    "INFO": 506,
+    "VERBOSE": 236,
     "WARN": 192,
     "mixed": 4
    },
    "modules": {
-    "InGameTests": 951,
+    "InGameTests": 949,
     "TestCommands": 1
    },
-   "sites": 952
+   "sites": 950
   },
   "TestSub": {
    "levels": {
@@ -4248,7 +4269,7 @@
   },
   "UI": {
    "levels": {
-    "INFO": 137,
+    "INFO": 138,
     "VERBOSE": 180,
     "WARN": 32
    },
@@ -4256,9 +4277,9 @@
     "Config": 1,
     "Controllers": 10,
     "Missions": 1,
-    "UI": 337
+    "UI": 338
    },
-   "sites": 349
+   "sites": 350
   },
   "UIScale": {
    "levels": {
@@ -4433,7 +4454,7 @@
  "totals": {
   "forwarders": 81,
   "nonLiteralSites": 241,
-  "sites": 13172,
-  "tags": 377
+  "sites": 13177,
+  "tags": 379
  }
 }

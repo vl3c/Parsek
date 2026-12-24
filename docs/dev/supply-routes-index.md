@@ -81,7 +81,7 @@ Design and player docs:
   routes carry no money; 10.7 time warp, as built.
   PDF: `docs/pdf/parsek-logistics-supply-routes-design.pdf` (rebuild owed, todo D4).
 - `docs/dev/design-mission-phasing-alignment.md` 5.5 to 5.9: the live station lock, the owner's
-  looped docking decisions, the live approach, the loop stop and the route hold (numbers and
+  looped docking decisions, the live approach, a loop whose station moved and the route hold (numbers and
   messages).
 - `docs/parsek-ghost-trajectory-rendering-design.md` 7.10.1: the looped station dock as drawn.
 - `docs/parsek-missions-design.md` 6.1 / 7.3: the route span floor and member clip.
@@ -180,12 +180,12 @@ route entries besides those:
   it), `TEST-GAP-AUDIT-2026-10-31-RESIDUE` (route render lanes that still pin counts; fixes proven
   by xUnit only, such as `ROUTE-DELIVERY-IGNORES-DESCENT-TRIGGER`; the C1 remainder, per-resource
   conservation), `RESIDUALS-OF-ENTRIES-ARCHIVED-2026-11-07` (`ROUTE-ORIGIN-PROOF-PRODUCER-UNREACHABLE`,
-  lane owed), `HARNESS-RESOURCE-ORACLE-AND-INVARIANT-RULES` (the route row term).
+  the cell runs in RVR-24 since 2026-12-24, flight owed), `HARNESS-RESOURCE-ORACLE-AND-INVARIANT-RULES` (the route row term).
 - Older test-program entries, to re-read against B before work: `INTEGRATION-COVERAGE-LOGISTICS-REWIND-LEDGER`,
   `HARNESS-LEDGER-ORACLE-ROUTES-AND-REWIND` (the route half is moot since 2026-10-21; at most a
   route-cutoff check over `ROUTE_EVENT_LOG` remains), `FIXTURE-CAREER-ROUTE-WITH-REWIND-POINTS`,
-  `FIXTURE-MOON-AND-INTERBODY-ROUTE-DISPATCH` (its remainder is B7), `FIXTURE-DEPOT-ROUTE-RECORDED-LANE-PENDING`
-  (only V18M owed). `FIXTURE-DUNA-PARK-RECORDED-LANE-PENDING` is a mission-loop render subject, not
+  `FIXTURE-MOON-AND-INTERBODY-ROUTE-DISPATCH` (its remainder is B7), ~~`FIXTURE-DEPOT-ROUTE-RECORDED-LANE-PENDING`~~
+  (closed 2026-12-24, LSD-19 shows it). `FIXTURE-DUNA-PARK-RECORDED-LANE-PENDING` is a mission-loop render subject, not
   a route item.
 
 Closed recently (struck in the todo file): `ROUTE-STATION-READS-MOVED-AFTER-TIMEJUMP` (2026-12-18,
@@ -367,10 +367,10 @@ Looped missions:
 
 Loops, stations and layout (2026-12-10 to 12-12):
 
-- The stop is REPLACED for loops 2026-12-24 (5.2), still what the game does: looped docking to another mission's station waits for the live station,
-  approaches it live, and stops while the station is off its recorded orbit (position within about 500 m scaled by orbit,
-  speed within 2 m/s); routes hold the same way, with one paused and one resumed screen message
-  each (wording: phasing doc 5.8 and 5.9). `LOOPED-DOCK-LIVE-STATION`, design 7.2.
+- Looped docking to another mission's station is timed by the live station and approaches it live while it is on
+  its recorded orbit (position within about 500 m scaled by orbit, speed within 2 m/s). The stop outside those
+  limits was replaced 2026-12-24 (5.2): the loop goes on with recorded ghosts, without a message (phasing doc 5.8).
+  Routes hold, with one paused and one resumed screen message (5.9). `LOOPED-DOCK-LIVE-STATION`, design 7.2.
 - 2026-12-12 18:27Z: no second Fable review of the looped-docking PRs ("I agree with the 'No'"),
   which settles the owner's 2026-12-11 request for a full review of every PR; the review of
   2026-12-12 ran and its fixes are #3168 and #3172.

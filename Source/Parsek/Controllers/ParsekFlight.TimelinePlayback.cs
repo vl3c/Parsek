@@ -574,8 +574,25 @@ namespace Parsek
                 bodyWorldRotationResolver: ParsekFlightPlaybackHost.ResolveAnchorResolverBodyWorldRotation,
                 orbitalCheckpointPoseResolver: TryResolveOrbitalCheckpointAnchorPose,
                 tryResolveLiveAnchorTransform: TryGetLiveAnchorTransformDelegate(),
-                tryResolveLiveLaunchMatchedAnchorPose: TryResolveLiveLaunchMatchedAnchorPoseForResolver,
+                tryResolveLiveLaunchMatchedAnchorPose: LiveLaunchMatchedAnchorFor(focusedRecordingId),
                 coastArcBodies: drawCoastArc ? CoastArcBodies : null);
+        }
+
+        /// <summary>The live-anchor bind for the ghosts of <paramref name="focusedRecordingId"/>. A loop whose real station
+        /// was moved flies beside the recorded one (<see cref="StationsAsFlown"/>), so its ghosts are not placed by the
+        /// real one; those of another flight to that station are. Every ship of one flight is asked as the recorded one.</summary>
+        internal static Func<Recording, double, (Vector3d pos, Quaternion rot)?> LiveLaunchMatchedAnchorFor(string focusedRecordingId)
+        {
+            uint[] asRecorded = Instance?.cachedLoopUnits?.StationsAsRecordedFor(
+                ShipRowId.Recorded(focusedRecordingId), RecordingStore.CommittedRecordings);
+            return asRecorded == null ? TryResolveLiveLaunchMatchedAnchorPoseForResolver : LiveLaunchMatchedAnchorExcept(asRecorded);
+        }
+
+        // Its own method: a lambda in the caller would allocate its closure for every ghost and frame, also when none is needed.
+        private static Func<Recording, double, (Vector3d pos, Quaternion rot)?> LiveLaunchMatchedAnchorExcept(uint[] asRecorded)
+        {
+            return (anchor, ut) => anchor != null && Array.IndexOf(asRecorded, anchor.VesselPersistentId) >= 0
+                ? null : TryResolveLiveLaunchMatchedAnchorPoseForResolver(anchor, ut);
         }
 
         // Logistics route live-anchor bind (Step 1): resolves the LIVE pose of an

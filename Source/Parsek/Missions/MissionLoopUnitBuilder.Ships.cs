@@ -177,7 +177,7 @@ namespace Parsek
                     }
                     if (refused == null)
                     {
-                        units.Add(unit);
+                        units.Add(unit.WithStationsAsRecorded(plan.Recorded.StationsAsRecorded));
                         firstLaunch.Add(first);
                     }
                 }
@@ -301,7 +301,7 @@ namespace Parsek
                 return fromUT;
             double lastUT = GhostPlaybackLogic.NextLoopLaunchUT(earlier.Unit, fromUT);
             if (!(lastUT < earlier.UntilUT))
-                GhostPlaybackLogic.TryGetRunUnderWay(earlier.Unit, fromUT, out lastUT, out _);
+                TryGetRunUnderWay(earlier.Unit, fromUT, out lastUT, out _);
             return LaunchesFrom(fromUT, lastUT, 0.5 * window);
         }
 
