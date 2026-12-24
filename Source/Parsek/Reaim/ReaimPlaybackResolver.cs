@@ -593,6 +593,7 @@ namespace Parsek.Reaim
                             out thrustTurn, out arrivesLaterSeconds);
                         if (built == null)
                             built = TurnOnlyTheWayIn(memberId, memberSegments, plan, window, ref orbitArrivalTurnDeg);
+                        built = TrajectoryMath.CloseEdgeHoles(built);
                     }
                     built = AimedAtItsMoon(memberId, built, plan, window, orbitArrivalTurnDeg);
                     built = ReaimFlightRows.PartOf(plan.FlightRows, memberId, built);
@@ -1144,8 +1145,9 @@ namespace Parsek.Reaim
                     memberId, windowIndex, plan, targetBody, transferOrbit, soiEntryUT, encounterBody,
                     usedTofSeconds, out restitchEngageDetail);
             }
+            AimedMoonExit exit = departureTurnDeg != 0.0 ? AimedExitOf(plan, schedule, windowIndex) : null;
             List<OrbitSegment> assembled = AssembleWindowArrival(
-                memberSegments, transferSeg, plan, renderStartUT, renderEndUT, parkDeltaLonDeg,
+                exit?.Segments(memberId, memberSegments) ?? memberSegments, transferSeg, plan, renderStartUT, renderEndUT, parkDeltaLonDeg,
                 captureShift, hasDepartureOverride, arrivalTurned, arrivalTurnDeg, restitchDeg, departureTurnDeg,
                 secondArc, shell.Shell.FoldUT + shift, plan.MoonTurnEligible ? schedule.MoonLaunch?.LaunchMoon : null);
             if (assembled == null || assembled.Count == 0)
@@ -1198,6 +1200,8 @@ namespace Parsek.Reaim
                 ParsekLog.Info("Reaim", restitchEngageDetail);
             if (engagedLine != null)
                 ParsekLog.Info("Reaim", engagedLine);
+            if (exit != null)
+                ParsekLog.Info("Reaim", FormatMoonExitAimed(memberId, windowIndex, schedule.MoonLaunch.LaunchMoon, exit));
             return assembled;
         }
 

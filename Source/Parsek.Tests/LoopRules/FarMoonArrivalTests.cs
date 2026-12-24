@@ -177,6 +177,22 @@ namespace Parsek.Tests.LoopRules
             Assert.True(audit.Of(LoopEventKind.Landing).Count() == 5 && audit.Worst(LoopEventKind.Landing) < 1.0);
         }
 
+        // catches: a launch that gets no new path round the Sun and comes down beside its landing place, up to 134 degrees
+        // round the moon: its clock waits for the moon only, and the jump is where the way down starts.
+        [Theory]
+        [InlineData("Gilly", 20e3, 15)]
+        [InlineData("Minmus", 30e3, 10)]
+        public void ALaunchWithNoNewPath_ComesDownOnItsPlaceToo(string moon, double height, int launches)
+        {
+            LoopFlight l = Looped("from Duna", Stop.Orbit("Duna", 200e3), Stop.Orbit(moon, height, 2.0), Stop.Ground(moon));
+            var log = new List<string>();
+            ParsekLog.TestSinkForTesting = log.Add;
+            AuditResult audit = RuleAudit.Run(l, launches);
+            output.WriteLine(audit.Table());
+            Assert.Contains(log, s => s.Contains("why=no-path"));
+            Assert.All(audit.Launches, a => Assert.InRange(a.WorstJumpMeters, 0.0, 100.0));
+        }
+
         // Minmus turns 27 times on its way round Kerbin.
         [Theory]
         [InlineData("Duna", 1)]

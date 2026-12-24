@@ -105,7 +105,7 @@ is theirs.
 | 2a | The planner and its table (3.1), every launch as before; a `Launch plan:` line names the method and what the others refused | nothing | BUILT 2026-12-24, no lane flown yet |
 | 2b | Loops get the line-up of two stations | loops leave the real station; the turned ground launch for loops too | NEXT |
 | 2c | Flights between a planet and its own moon are turned to where the moon is (`MoonTurn`, row `turned-to-moon`), loops and routes, without stations; then the tilted moons with one burn on the way | such loops and routes launch when the launch site and the moon line up | BUILT 2026-12-24: untilted moons (PR 3631), then tilted and oval ones |
-| 3 | True transfer windows for routes (`trueWindowsFromUT`), for every route from its next launch, and routes that start on a moon; loops switched on before 1.0.6 take the new timing too | routes stop drifting off the window | BUILT 2026-12-24, ten lanes green; a route or loop from a moon that ends at a station, on the ground or at moons of the target BUILT the same day, its own lanes owed |
+| 3 | True transfer windows for routes (`trueWindowsFromUT`), for every route from its next launch, and routes that start on a moon; loops switched on before 1.0.6 take the new timing too | routes stop drifting off the window | BUILT 2026-12-24, ten lanes green; a route or loop from a moon that ends at a station, on the ground or at moons of the target BUILT the same day, its own lanes green; starts on the ground of Minmus without an orbit there, and on moons with a stretched orbit, BUILT the same day |
 | 4 | One result per launch between planets too (section 7) | time between deliveries when a route is created | PR 1 to 5 and the time between deliveries of PR 6 BUILT 2026-12-24 |
 | 5 | The design rule in full (4.3) | no standing at the edge of a planet's space, except as the last resort; shorter waits | open; a landing on Moho or on a costly window turns its way in, other planet landings arrive later instead of waiting, with the other ships of the mission there, and a flight to one moon of the target arrives when that moon has come round, aimed at it once more on its last coast (part C, 2026-12-24); stations, several moons and the few launches that cannot arrive as late as the moon needs still wait there |
 | 6 | New arcs round the Sun between kept parts, for slingshot missions | slingshot missions loop and can be routes | the pieces, the search, the launches and the drawing of one are built (`Reaim/Tour*.cs`, `Missions/MissionTour.cs`, `plan-slingshot-missions.md`), nothing calls them yet; the unit is next, on the table and list of step 4 |
@@ -137,7 +137,7 @@ Each is a todo entry of that name in `docs/dev/todo-and-known-bugs.md`, which ho
 |---|---|
 | `LOOP-EXTRA-LAPS-MOVE-A-LATER-LANDING` | after added laps a landing comes down beside its place; loops and routes alike; first |
 | ~~`ROUTE-GROUND-PAUSE-PER-DOCK`~~ | BUILT 2026-12-24: a ground stop with several docks waits 10 s once; no fixture has the shape, its recording lane is described in the todo |
-| `ROUTE-STATION-FLOWN-IN-THE-RECORDING-READS-MOVED` | the ceiling for a station the flight itself pushed; the owner's number is asked when it is built |
+| `ROUTE-STATION-FLOWN-IN-THE-RECORDING-READS-MOVED` | a station the flight itself pushed is compared with the orbit on which the recordings leave it, so it needs no ceiling (rules file, 2026-12-24) |
 | ~~`ROUTE-COUNTDOWN-IGNORES-EARLY-LAUNCH`~~ | the ladder half fixed 2026-12-24 with step 4 |
 | ~~`LOOP-TIMED-FROM-REPLACED-ATTEMPT`~~ | fixed 2026-12-24: after a Re-Fly the loop, the tab and the Log read the attempt that counts; lane LX-3 green |
 | ~~`STATION-APPROACH-RUNTIME-DROPPED-BY-REBUILD`~~ | done: a rebuild just before a looped dock keeps the approach |
@@ -226,7 +226,7 @@ Stops in orbit of a looped mission stay as recorded apart from item 4 (row L5).
   A station or ship in an orbit round the Sun, at either end of the trip, is timed like a planet, with a
   new path for every window (example 36). A slingshot past a moon, such as Tylo on arrival at Jool, needs
   that moon in place too, like a slingshot past a planet (example 38). A loop whose planets or moons
-  rarely line up waits at most 20 years for a clean launch, 30 for Eeloo, else it flies the best one of
+  rarely line up waits at most 20 years for a clean launch, 30 for a pair with a window less often than every 20 years, else it flies the best one of
   those years (owner, 2026-12-23 23:20Z and 23:21Z, replaces the 10 years of 22:23Z). Clean: corners of at
   most 10 degrees and speeds that differ by at most 1,000 m/s in all (23:15Z). The years count for every
   trip; corner and speeds only for flights that pass another planet or moon on the way. A direct landing
@@ -345,14 +345,16 @@ The four questions asked by card on 2026-12-23 are all answered (21:04 to 21:05Z
 4. 21:05Z, "Yes, keep the flown path": a wasteful flight up to a station is replayed as it was
    flown, which is what is built. No cleaner path is drawn; laps, waits and small burns may change.
 
-Fourteen more cases without a clear rule, each with a proposal and none decided, are in
-`docs/dev/research/route-and-loop-edge-cases-2026-12-23.md` part B2. Ask the
-owner about one when its step starts.
+5. 2026-12-24 10:57 to 11:17Z: the edge cases of `docs/dev/research/route-and-loop-edge-cases-2026-12-23.md` part B2
+   are answered; the answers are in `docs/dev/supply-routes-index.md` 5.2 to 5.4. The largest changes to this plan: answer 1 holds
+   for ground, moons and planets, while at a station a loop goes on with a ghost when the real one was moved or is gone (a route
+   holds); a loop flies on after its dock; aiming may cost 100 m/s; no waiting at the edge when leaving.
 
-Asked when their step starts: the ceiling for a
-pushed station (4.2), what the 2% is measured on, what an aimed path may cost before Parsek falls back
-(the simulator uses 100 m/s), how far a ground launch may shift sideways for a tilted station (16 km
-today), a start station without a tank, whether a station round a far moon is timed.
+A station pushed by the recorded flight itself (4.2) needs no ceiling: it is compared with the orbit on which the recordings leave
+it (rules file, "When a station counts as moved").
+
+Asked when their step starts: what the 2% is measured on, how far a ground launch may shift sideways for a tilted station (16 km
+today).
 
 **Aimed arrivals, checked** with a Lambert solve on the real orbits, 6 windows per planet: half a turn
 of the target costs 0.1 m/s at Duna, under 0.3 at Jool and Eeloo, 1 to 3 at Eve, under 0.1 at Dres; a

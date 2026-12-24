@@ -66,7 +66,7 @@ namespace Parsek
 
         private MoonArrivalAim(
             string moonName, in TwoBodyOrbit moon, in OrbitSegment elements, in BodyRotation planet, bool groundTurnsWithMoon,
-            in MoonTrip trip, IReadOnlyList<MoonBends.Piece> pieces, double moonGravParameter, double moonReachMeters,
+            in MoonTrip trip, IReadOnlyList<MoonTrip.Piece> pieces, double moonGravParameter, double moonReachMeters,
             out string reason)
         {
             MoonName = moonName;
@@ -82,7 +82,8 @@ namespace Parsek
             bends = MoonBends.TryRead(trip, pieces, planet.GravParameter,
                 name => string.Equals(name, moonName, StringComparison.Ordinal) ? moonGravParameter : double.NaN,
                 moonReachMeters,
-                MoonBends.BurnLimitFor(elements.inclination, TwoPi * elements.semiMajorAxis / moon.Period), PlaceOnLap, out reason);
+                new MoonBends.Limits(
+                    MoonBends.BurnLimitFor(elements.inclination, TwoPi * elements.semiMajorAxis / moon.Period)), PlaceOnLap, out reason);
         }
 
         /// <summary>
@@ -92,7 +93,7 @@ namespace Parsek
         /// ground of a moon that keeps one side to its planet. Pure.
         /// </summary>
         internal static MoonArrivalAim TryRead(
-            in MoonTrip trip, IReadOnlyList<MoonBends.Piece> pieces, in StationLiveOrbit moonOrbit, in BodyRotation planet,
+            in MoonTrip trip, IReadOnlyList<MoonTrip.Piece> pieces, in StationLiveOrbit moonOrbit, in BodyRotation planet,
             double moonGravParameter, double moonReachMeters, bool groundTurnsWithMoon, out string reason)
         {
             if (trip.CrossingUTs == null || trip.CrossingUTs.Length == 0)
@@ -192,7 +193,7 @@ namespace Parsek
         public bool Meets(double pathDeg)
         {
             MoonBend.Aim[] aimed = AimsAt(pathDeg);
-            return aimed != null && Array.TrueForAll(aimed, a => MoonBends.Allows(a, bends.BurnLimit));
+            return aimed != null && Array.TrueForAll(aimed, a => bends.Limit.Allow(a));
         }
 
         public bool Reaches(double pathDeg) => AimsAt(pathDeg) != null;

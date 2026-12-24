@@ -20,8 +20,8 @@ How it was checked: 628 random routes of 2 to 4 stops, some with the way back, t
    DECIDED 12-23 23:15 ("ok, reasonable"): clean means a corner of at most 10 degrees, and speeds that differ by at most 1,000 m/s in all. The page uses this (examples 39 to 41).
 3. **Waiting in orbit for a landing place that turns slowly.** After a trip from another planet the page circles until the
    place has turned to one fixed spot: up to 56 days at Moho. A ship in a level, round orbit passes over the place on every lap.
-   DECIDED 12-23 23:15 ("okay"): from a level orbit it lands within one lap. The page does this now. Still a proposal: Only a tilted orbit has to wait for the ground to turn, and where that takes
-   longer than 10 Kerbin days (12-24: 24 hours was too short, the Mun, Vall and Tylo turn slower too), the way in is turned instead, as for a direct landing.
+   DECIDED 12-23 23:15 ("okay"): from a level orbit it lands within one lap. The page does this now. Only a tilted orbit has to wait for the ground to turn.
+   DECIDED 12-24 11:14: it waits until the place is right within a margin, without a limit in days (the proposal said 10 days, then turn the way in).
 4. **Slow moons cost fuel or time.** Between a moon of one planet and a moon of another, both have to be in place. Minmus (50 days round),
    Pol (42) and Bop (25) are seldom right at the window: up to about 420 m/s more than the cheapest path. Mun, Laythe, Vall and Tylo are quick.
    Proposal: accept it, no fuel is counted for a loop. A route shows the time between deliveries, as already ruled.
@@ -60,51 +60,59 @@ How it was checked: 628 random routes of 2 to 4 stops, some with the way back, t
 
 ## B2. The 14 open cases, worked out (12-24)
 
-Found by two reviewers on 12-23 23:35. On 12-24 each was calculated on the real, tilted and stretched orbits. None is decided. G1 to G8
+Found by two reviewers on 12-23 23:35. On 12-24 each was calculated on the real, tilted and stretched orbits. Decided since: 8, 13 and 14. G1 to G8
 are the lines of "One general rule" in `docs/dev/route-and-loop-rules.md`. Where the first proposal of 12-23 was wrong it says so. "Follows"
 means that a decided line already gives the answer, so a yes is enough.
 
 | No | Case | Recommended | Numbers | Needs |
 |---|---|---|---|---|
-| 1 | Stations A and B never line up within 20 years | Turn the path so that the real A fits, wait docked for B. When that never comes, the closest launch of 20 years, with A exact. Laps in a catch-up orbit that was flown, when they come sooner. | Level stations at least 50 km apart line up every 46 min to 5.5 h. "Never" needs heights within 5 m of each other at 100 km; about 1 random pair in 2,000. | A yes: it replaces "only B is timed" (12-23 19:15) for those pairs, with the 20 years he gave for rare windows (23:20) |
+| 1 | Stations A and B never line up within 20 years | Turn the path so that the real A fits, wait docked for B. When that never comes, the closest launch of 20 years, with A exact. Laps in a catch-up orbit that was flown, when they come sooner. | Level stations at least 50 km apart line up every 46 min to 5.5 h. "Never" needs heights within 5 m of each other at 100 km; about 1 random pair in 2,000. | Yes (12-24 11:15) |
 | 2 | The icon jump at the edge | Keep both: only where a ship comes in. | The tilt alone never gives a corner above 82 degrees, so nothing else needs it. | Follows |
 | 3 | A route: wait docked or circle | Whichever docks first, then the least fuel. Turning the path counts as one of the ways. | 100 to 500 km every 1.1 h instead of 1.7. | Follows |
 | 4 | A tilted station round the Mun, from Kerbin | Once per lap of the Mun, the path aimed so that the station is there. | Every 5.2 to 6.4 days; a tilt below 1 degree needs no wait. | Follows |
 | 5 | Less than one lap left at a station that is left for another planet | Aim the path for that moment, never the edge. | Low station 0 m/s, a lap of a day at most 34 from Kerbin. | Follows (20:21) |
 | 6 | Straight up from Moho to another planet | Turn the recorded way out to its ground, corner at the edge at most 90 degrees; about half of the launches move by 7 to 16 days for that. | 140 to 190 m/s on average, of about 5,000 (real orbits; the page's round ones say 405). Example 54. | Follows (21:15 and 12-22 18:03) |
 | 7 | Launch to a level orbit without a station | Any time, also when the orbit is tilted. | Today it waits for whole days. | Follows (17:10) |
-| 8 | A loop to a station round the Mun | **The first proposal was wrong**: a corner near the Mun would be of any size, half of them above 90 degrees. Instead the ship leaves its flown low orbit when the station will be in place; without such an orbit the path is flown up to 5% faster or slower. | Every 47 min to 2 h, or every 1.6 to 3.8 days, instead of 71 days. Example 58. | Question 1 |
-| 9 | Crew transfer beside a station, without docking | Counts as a dock. | By thought. | A yes |
+| 8 | A loop to a station round the Mun | **The first proposal was wrong**: a corner near the Mun would be of any size, half of them above 90 degrees. Instead the ship leaves its flown low orbit when the station will be in place; without such an orbit the path is flown up to 5% faster or slower. | Every 47 min to 2 h, or every 1.6 to 3.8 days, instead of 71 days. Example 58. | Yes (12-24) |
+| 9 | Crew transfer beside a station, without docking | **Refused.** Only a dock with a transfer of resources or stored parts, then an undock, is a stop; kerbals are never cargo. | The game does it so. | No (12-24 11:10) |
 | 10 | Between two moons when one is tilted | Aim at where the moon really is; a burn on the way only where that is cheaper. | Mun and Minmus 3 to 22 m/s, Jool's outer moons up to 264. | Follows (21:05, 21:52) |
 | 11 | Fuel when a far moon must be in place | No limit (the first proposal said 500 m/s). | At most 432 m/s, 514 from Tylo to Dres. "The next window" would mean 10 years of waiting there for 14 m/s. | Follows (20:36) |
 | 12 | Where the 20 years start | For each trip, when the ship is ready to leave. | | Follows (23:20) |
-| 13 | A stretched station, from the ground | **The first proposal was wrong**: the ship cannot meet it "anywhere", the station can be 400 km higher or lower there. Instead it meets it at the recorded place of its orbit, and waits for that in the flown low orbit. | 100 x 500 km: every lap instead of every 5 days. | Question 1 |
-| 14 | A weak pass | **The first proposal contradicts itself**: a ship that launches freely passes that planet 500 times the size of its space away. Leave the pass out below 5 degrees. | Waiting for the planet: a launch every 10 years (Duna, then Jool) or 21 (then Dres). | Question 2 |
+| 13 | A stretched station, from the ground | **The first proposal was wrong**: the ship cannot meet it "anywhere", the station can be 400 km higher or lower there. Instead it meets it at the recorded place of its orbit, and waits for that in the flown low orbit. | 100 x 500 km: every lap instead of every 5 days. | Yes (12-24) |
+| 14 | A weak pass | **The first proposal contradicts itself**: a ship that launches freely passes that planet 500 times the size of its space away. Leave the pass out below 5 degrees. | Waiting for the planet: a launch every 10 years (Duna, then Jool) or 21 (then Dres). | Yes (12-24) |
 
-### The questions that are his
+### The questions that were his, answered 12-24
 
-1. **A flight circled in a low, round orbit before it went on. May the replay leave that orbit at any point of a lap, so that the station or
-   the window fits?** Recommended: yes. Launch and landing stay on their ground and nothing stands still at an edge. It solves cases 8 and 13,
-   high stations (every 1.5 h instead of 16 years) and the wait before a flight to another planet (at most one lap instead of up to a day).
-   For a tilted station it is up to 8 laps, once a day. This replaces "whole laps, the rest at the edge" for loops (12-23 20:21), and "no circling" for a
-   ground launch (17:13) only where the station is stretched, tilted, round a moon or hardly moves over the launch site. See it: examples 58 and 3 as
-   loops (every 47 minutes against 4 h 14), example 45.
-2. **A flight went by a planet at a distance and was hardly bent.** Leave the pass out and fly every window (recommended), or keep it and launch once in 10 to 21 years?
-   Leaving it out goes against "Parsek never leaves a part out", so only he can say it.
-3. **Ships at the same time.** (a) KSC to the Mun: a flight takes a little longer than the time between two line-ups (1.4 and 1.2 days). One
-   ship at a time uses every second one. Launch at every line-up, as between planets (recommended; it narrows "one ship at a time", 12-23 13:50), or keep one? See it: example 47 as a
-   route and as a loop. (b) A flight to a very far planet:
-   at most 20 ships under way (recommended), or no limit (as "at every window" of 12-20 says)? Examples 65 and 69.
-4. **Flight time.** Replays stay within 20% of the time that was flown (recommended), or always take the cheapest path? The cheapest path to Plock takes
-   22 years in one window and 77 in another, and a flight that was fast on purpose would become slow. This narrows "the cheapest path of each window" (12-23 20:36). A flight may cost as much more
-   than the cheapest path as the recorded one did, and always 10%.
+1. **May the replay leave a round, low orbit at any point of a lap?** Yes, at any point (10:57). Launch and landing stay on their ground and nothing stands still at an
+   edge. It solves cases 8 and 13, high stations (every 1.5 h instead of 16 years) and the wait before a flight to another planet (at most one lap
+   instead of up to a day). For a tilted station it is up to 8 laps, once a day. This replaces "whole laps, the rest at the edge" for loops (12-23 20:21), and "no
+   circling" for a ground launch (17:13) only where the station is stretched, tilted, round a moon or hardly moves over the launch site. See it: examples 58
+   and 3 as loops (every 47 minutes against 4 h 14), example 45.
+2. **A pass that hardly bent the path?** Left out below 5 degrees (10:58), so every window is flown. The one exception to "Parsek never leaves a part out". Example 40.
+3. **Ships at the same time.** One ship at a time for the Mun (11:03, it replaces his tap on "every line-up" of 10:59), and no ship while the destination is full
+   (11:02). Worked out trip by trip in "How often a route sends a ship" in `docs/dev/route-and-loop-rules.md`: only trips from one planet to another overlap.
+   The limit of 20 ships for very far planets is on the list below.
+4. **Flight time.** Within 20% of the time that was flown (11:04). A flight may cost as much more than the cheapest path as the recorded one did, and always
+   10%. This narrows "the cheapest path of each window" (12-23 20:36). The cheapest path to Plock takes 22 years in one window and 77 in another.
 
-A yes to all of these is enough: 100 m/s for aiming at ground; 30 years for every pair of planets with a window less often than every 20;
-after an orbit that is tilted against the landing place at most 10 Kerbin days of laps, or 1% of the flight so far when that is longer (A3 said "24 hours, only Moho", but the Mun, Vall, Tylo, Bop
-and Pol turn slower than that too); 2% measured on the speed of the station's orbit; a station without a tank gives nothing and the ship
-flies; case 1 and case 9; a big burn round the Sun stays and its place and size are worked out anew; a flight past the Mun leaves up to 3.3 days earlier or
-later instead of waiting beside Kerbin with one jump (replaces 12-23 12:09); no waiting at the edge when leaving either (it was the last resort, at most 6 hours); a landing on Bop or Pol turns its way in by the few degrees the moon swings; a tilted station may move the ship sideways by 2% of its
-speed, as today; a loop whose station is moved behaves like a route; and the case table above where it says "Follows".
+The small rules, asked as one list and answered one by one (11:08 to 11:16):
+
+| Rule | His answer |
+|---|---|
+| At most 20 ships of one flight at once | Yes |
+| Aiming at a landing place, a launch site or a fixed direction may cost 100 m/s | Yes |
+| The best path of 30 years for every pair of planets with a window less often than every 20 | Yes |
+| From a tilted orbit at most 10 Kerbin days of waiting for the landing place | **No limit**: "wait until we have correct alignment within a margin of error, don't set a "10 day" hard limit". Longest: 56 days, at Moho |
+| Case 1, two stations that never line up | Yes |
+| A flight past the Mun leaves up to 3.3 days earlier or later (replaces 12-23 12:09) | Yes |
+| No waiting at the edge when leaving either | Yes, "ideally waiting should be calculated before (launch window, loiter orbit)" |
+| A big burn round the Sun stays, its place and size are worked out anew | Yes, and wider: "placement of recordings on on-rails trajectories can be dynamic to generate the correct loop / route" |
+| Case 9, a crew transfer beside a station counts as a dock | **No**: "a route is defined by docking, transferring resources (not kerbals) and undocking" |
+| A start station without a tank gives nothing | **By the cargo**: "it depends on what resource we took or delivered; without a tank, we can take inventory parts" |
+| A loop whose station is moved holds like a route | **No**: a loop goes on with a ghost of the station, see "Ghosts for loops, real ships for routes" in the rules file |
+
+Not asked one by one, and still marked "proposed" where they stand: the 2% measured on the speed of the station's orbit; a tilted station may move the ship sideways by 2% of its speed,
+as today; a landing on Bop or Pol turns its way in by the few degrees the moon swings; and the case table above where it says "Follows".
 
 ## C. Mistakes of the page, not of the rules
 

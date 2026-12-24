@@ -78,6 +78,18 @@ namespace Parsek.Reaim
                 }
             }
 
+            /// <summary>Whether a window without a new path still has to turn its way in: its clock leaves no room
+            /// to wait, or waits for the moon alone.</summary>
+            internal bool TurnsWithoutAPath => EveryWindowTurns || GroundTurnsByItself;
+
+            /// <summary>The turn such a window takes: the one with no wait, or the first that has the ground of
+            /// its moon in place.</summary>
+            internal double TurnWithoutAPath(long window)
+            {
+                List<double> turns = GroundTurnsByItself ? TurnsOntoItsGround(window) : null;
+                return turns?.Count > 0 ? turns[0] : GroundTurn(window);
+            }
+
             private double LaterSeconds(long window)
                 => FirstLaterSeconds + window * CadenceSeconds + (WindowOffsetSeconds == null ? 0.0 : WindowOffsetSeconds(window));
 

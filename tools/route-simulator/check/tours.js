@@ -12,6 +12,7 @@ const D = 21600,
   YR = O.Kerbin.T,
   CLEAN = 10, // degrees
   SPEED = 1000, // m/s, all edges together
+  WEAK = 5, // degrees
   WAIT = 20 * YR,
   SPAN = 90 * YR,
   wrap = (a) => mod(a + Math.PI, TAU) - Math.PI,
@@ -208,12 +209,24 @@ function planets(q, S, moon) {
       .filter((t) => t.every((x) => x > 0))
       .reduce((a, b) => (price(q, b, null) < price(q, a, null) ? b : a)),
     rec = look(q, r0),
-    L = sweep(q, S, r0[0] + 100 * D, r0[0] + SPAN + 15 * YR, rec).map(({ t }) => {
-      t = pass(t, rec);
+    // a pass that turned the recorded path by less than WEAK is left out of the replays, and the moon it went past with it
+    weak = rec.fly.map((f) => deg(Math.abs(f[2])) < WEAK);
+  const left = q.slice(1, -1).flatMap((b, i) => (weak[i] ? [[b, +deg(Math.abs(rec.fly[i][2])).toFixed(1), ...(moon && moon.at == i + 1 ? [moon.b] : [])]] : []));
+  if (moon && weak[moon.at - 1]) moon = null;
+  else if (moon) moon = { ...moon, at: moon.at - weak.slice(0, moon.at).filter(Boolean).length };
+  const kept = (a) => a.filter((_, i) => !i || i > weak.length || !weak[i - 1]),
+    t0 = kept(r0),
+    fly = rec.fly.filter((_, i) => !weak[i]),
+    // the arcs before and after a pass that is left out become one
+    S1 = S.reduce((a, s, i) => (i && weak[i - 1] ? [...a.slice(0, -1), [a[a.length - 1][0] + s[0], a[a.length - 1][1] + s[1], Math.max(a[a.length - 1][2], s[2])]] : [...a, s]), []);
+  q = kept(q);
+  const rec1 = { ...rec, fly },
+    L = sweep(q, S1, r0[0] + 100 * D, r0[0] + SPAN + 15 * YR, rec1).map(({ t }) => {
+      t = pass(t, rec1);
       const f = look(q, t).fly;
-      return { t, p: price(q, t, rec), c: Math.max(...f.map((x, i) => deg(Math.abs(wrap(x[2] - rec.fly[i][2])) / 2))) };
+      return { t, p: price(q, t, rec1), c: Math.max(...f.map((x, i) => deg(Math.abs(wrap(x[2] - fly[i][2])) / 2))) };
     });
-  return { q, by: moon && [moon.b], rec: r0, fly: rec.fly.map((f) => f.slice(0, 3)), dep: rec.dep, arr: rec.arr, L: pick(L, r0[0]), all: L };
+  return { q, by: moon && [moon.b], left, rec: t0, fly: fly.map((f) => f.slice(0, 3)), dep: rec.dep, arr: rec.arr, L: pick(L, r0[0]), all: L };
 }
 // the path near a planet: e, a, the angle w of its lowest point and the side s it goes round. The recorded shape, turned so that
 // what does not fit is shared by the way in and the way out.
@@ -304,6 +317,7 @@ if (process.argv[2] == "--one") {
     JSON.stringify({
       q: r.q,
       ...(r.by ? { by: r.by } : {}),
+      ...(r.left && r.left.length ? { left: r.left } : {}),
       ...(r.M ? { M: r.M, way: { e: n(r.way.e), a: n(r.way.a), s: r.way.s, r: r.way.r } } : {}),
       rec: r.rec.map(Math.round),
       fly: r.fly.map((f) => f.map(n)),

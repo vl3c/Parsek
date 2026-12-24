@@ -470,6 +470,36 @@ namespace Parsek
             return merged;
         }
 
+        /// <summary>The longest hole the recorder leaves between the orbits on the two sides of a sphere's edge:
+        /// one physics frame, also at the highest physics warp (seconds).</summary>
+        internal const double EdgeHoleSeconds = 0.1;
+
+        /// <summary>
+        /// <paramref name="segments"/>, sorted by time, without the holes at the spheres' edges: where the body
+        /// changes the recorder ends one orbit a physics frame before it starts the next, and an orbit is drawn on
+        /// up to the next one there. For orbits that no longer lie where they were recorded: a head in the hole is
+        /// drawn at the recorded samples, which are not where a turned or aimed path passes. The list itself when
+        /// it has no such hole; the input is never changed. Pure.
+        /// </summary>
+        internal static System.Collections.Generic.List<OrbitSegment> CloseEdgeHoles(
+            System.Collections.Generic.List<OrbitSegment> segments)
+        {
+            System.Collections.Generic.List<OrbitSegment> closed = segments;
+            for (int i = 1; segments != null && i < segments.Count; i++)
+            {
+                double hole = segments[i].startUT - segments[i - 1].endUT;
+                if (!(hole > 0.0 && hole <= EdgeHoleSeconds)
+                    || string.Equals(segments[i].bodyName, segments[i - 1].bodyName, StringComparison.Ordinal))
+                    continue;
+                if (ReferenceEquals(closed, segments))
+                    closed = new System.Collections.Generic.List<OrbitSegment>(segments);
+                OrbitSegment before = closed[i - 1];
+                before.endUT = segments[i].startUT;
+                closed[i - 1] = before;
+            }
+            return closed;
+        }
+
         /// <summary>
         /// Pure: may <see cref="CoalesceSameOrbitFragments"/> fold <paramref name="next"/> into
         /// <paramref name="current"/>? Only two RECORDED fragments of the same orbit merge: a recorded /

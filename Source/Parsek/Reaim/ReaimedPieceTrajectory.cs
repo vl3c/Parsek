@@ -19,6 +19,7 @@ namespace Parsek.Reaim
         private readonly List<TrackSection> sectionsOverride; // null => delegated
         private readonly List<TrajectoryPoint> pointsOverride;  // null => delegated
         private readonly double turnDeg;
+        private readonly double terminalTurnDeg;
         private readonly TurnedBodies turnedBodies;
         private readonly LaunchTurnAxis axis; // null => about the pole
 
@@ -30,6 +31,7 @@ namespace Parsek.Reaim
             sectionsOverride = surface.Sections;
             pointsOverride = surface.Points;
             this.turnDeg = turnDeg;
+            terminalTurnDeg = turnDeg + surface.TerminalExtraDegrees;
             this.turnedBodies = turnedBodies;
             axis = surface.Axis;
         }
@@ -64,12 +66,12 @@ namespace Parsek.Reaim
             inclination = inner.TerminalOrbitInclination;
             lan = inner.TerminalOrbitLAN;
             argPe = inner.TerminalOrbitArgumentOfPeriapsis;
-            if (turnDeg == 0.0)
+            if (terminalTurnDeg == 0.0)
                 return;
             if (axis == null)
-                lan = OrbitArrivalTurn.TurnTerminalLan(lan, inner.TerminalOrbitBody, turnedBodies, turnDeg);
+                lan = OrbitArrivalTurn.TurnTerminalLan(lan, inner.TerminalOrbitBody, turnedBodies, terminalTurnDeg);
             else if (turnedBodies.Covers(inner.TerminalOrbitBody))
-                axis.Turn(turnDeg, inner.TerminalOrbitBody).TurnElements(ref inclination, ref lan, ref argPe);
+                axis.Turn(terminalTurnDeg, inner.TerminalOrbitBody).TurnElements(ref inclination, ref lan, ref argPe);
         }
 
         // === Delegated (the piece replays at its recorded UTs on the unit's clock) ===

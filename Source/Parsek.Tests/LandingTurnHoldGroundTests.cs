@@ -112,6 +112,20 @@ namespace Parsek.Tests
             Assert.Empty(t.TurnsOntoItsGround(0));
         }
 
+        // catches: a clock that answers "no turn" for a launch whose path was never built, and waits for the moon only.
+        [Fact]
+        public void ALaunchWithoutAPath_StillTurnsOntoItsGround()
+        {
+            LandingTurnHold.Terms t = Terms(GillyLap, GillyDay);
+            Assert.True(t.TurnsWithoutAPath);
+            for (long window = 0; window < 10; window++)
+                Assert.Equal(t.TurnsOntoItsGround(window)[0], t.TurnWithoutAPath(window));
+            Assert.False(Terms(GillyLap, 0.0).TurnsWithoutAPath);
+            var slow = new LandingTurnHold.Terms { FirstHoldSeconds = 5.0, CadenceSeconds = 1e7, TargetDaySeconds = 1210000.0 };
+            Assert.True(slow.TurnsWithoutAPath);
+            Assert.Equal(slow.GroundTurn(3), slow.TurnWithoutAPath(3));
+        }
+
         // catches: a running loop that keeps the angles of another moon day after its ships changed.
         [Fact]
         public void TheWindowsDigest_ReadsTheGroundsTerms_OnlyWhereItTurnsByItself()

@@ -102,8 +102,8 @@ namespace Parsek
                 {
                     surface.Coasts = coasts;
                     // A hole is drawn on its conic, which is in the list too, for the map.
-                    surface.Segments = AimedCoast.Replace(
-                        UnrecordedCoastBridge.MergeForPlayback(recorded, drawn.Bridges), coasts, drawn.StartUT, drawn.EndUT);
+                    surface.Segments = TrajectoryMath.CloseEdgeHoles(AimedCoast.Replace(
+                        UnrecordedCoastBridge.MergeForPlayback(recorded, drawn.Bridges), coasts, drawn.StartUT, drawn.EndUT));
                     for (int i = 0; drawn.Bridges != null && i < drawn.Bridges.Count; i++)
                     {
                         OrbitSegment hole = drawn.Bridges[i];

@@ -61,9 +61,9 @@ namespace Parsek.Tests
 
         private static MoonArrivalAim Aim(OrbitSegment moon, Recording ship, bool touchesMoon, out string reason)
         {
-            var pieces = new List<MoonBends.Piece>
-                { new MoonBends.Piece { Recording = ship, FromUT = 0.0, ToUT = double.PositiveInfinity } };
-            return MoonArrivalAim.TryRead(MoonTrip.ReadArrival(pieces, "Planet", "Moon"), pieces,
+            var pieces = new List<MoonTrip.Piece>
+                { new MoonTrip.Piece { Recording = ship, FromUT = 0.0, ToUT = double.PositiveInfinity } };
+            return MoonArrivalAim.TryRead(MoonTrip.ReadNear(pieces, "Planet", "Moon"), pieces,
                 new StationLiveOrbit { Found = true, Elements = moon, BodyGravParameter = PlanetGM },
                 new TrajectoryMath.BoundaryFrame.BodyRotation
                     { BodyName = "Planet", Radius = 6e5, GravParameter = PlanetGM, RotationPeriod = 80000.0, Rotates = true },
@@ -136,6 +136,21 @@ namespace Parsek.Tests
             Assert.All(turns, psi => Assert.Equal(a.Meets(psi), b.Meets(psi)));
             Assert.Contains(turns, psi => psi != 0.0 && b.Meets(psi));
 
+            // The last orbit before the edge says where the ship is there only while it coasts.
+            OrbitSegment coast = powered.OrbitSegments[0];
+            coast.endUT = Crossing - 200.0;
+            powered.OrbitSegments[0] = coast;
+            Assert.NotNull(Aim(moon, powered, false, out _));
+            powered.TrackSections.Insert(0, new TrackSection
+            {
+                referenceFrame = ReferenceFrame.Absolute, environment = SegmentEnvironment.ExoPropulsive,
+                startUT = Crossing - 200.0, endUT = Crossing,
+                frames = new List<TrajectoryPoint>
+                    { new TrajectoryPoint { ut = Crossing - 200.0, bodyName = "Planet" }, new TrajectoryPoint { ut = Crossing - 1.0, bodyName = "Planet" } },
+            });
+            Assert.Null(Aim(moon, powered, false, out reason));
+            Assert.Contains("burns", reason);
+
             powered.OrbitSegments.Clear();
             Assert.Null(Aim(moon, powered, false, out _));
         }
@@ -206,8 +221,8 @@ namespace Parsek.Tests
         {
             Assert.Null(Aim(0.1, 88.0, false, out _, out string reason));
             Assert.Equal("the moon goes round over the planet's poles", reason);
-            var none = new List<MoonBends.Piece>();
-            Assert.Null(MoonArrivalAim.TryRead(MoonTrip.ReadArrival(none, "Planet", "Moon"), none, default(StationLiveOrbit),
+            var none = new List<MoonTrip.Piece>();
+            Assert.Null(MoonArrivalAim.TryRead(MoonTrip.ReadNear(none, "Planet", "Moon"), none, default(StationLiveOrbit),
                 default(TrajectoryMath.BoundaryFrame.BodyRotation), MoonGM, Reach, false, out reason));
             Assert.Equal("the flight's way to the moon is not known", reason);
         }
@@ -226,8 +241,8 @@ namespace Parsek.Tests
                     At("Moon", 300.0, 400.0), At("Planet", 400.0, 500.0),
                 },
             };
-            MoonTrip Read(double from) => MoonTrip.ReadArrival(
-                new List<MoonBends.Piece> { new MoonBends.Piece { Recording = rec, FromUT = from, ToUT = double.PositiveInfinity } },
+            MoonTrip Read(double from) => MoonTrip.ReadNear(
+                new List<MoonTrip.Piece> { new MoonTrip.Piece { Recording = rec, FromUT = from, ToUT = double.PositiveInfinity } },
                 "Planet", "Moon");
             Assert.Equal(new[] { 300.0, 400.0 }, Read(100.0).CrossingUTs);
             Assert.Equal(new[] { 400.0 }, Read(350.0).CrossingUTs);

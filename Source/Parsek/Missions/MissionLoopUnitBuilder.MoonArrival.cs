@@ -85,17 +85,17 @@ namespace Parsek
                 reason = "the moons' orbits are not known";
                 return null;
             }
-            var pieces = new List<MoonBends.Piece>();
-            foreach (MoonBends.Piece whole in DrawnPieces(memberWindows, committed, new List<Recording>()))
+            var pieces = new List<MoonTrip.Piece>();
+            foreach (MoonTrip.Piece whole in DrawnPieces(memberWindows, committed, new List<Recording>()))
                 Add(whole);
             foreach (Recording rider in riders)
                 if (OrbitArrivalTurn.RidesUnitClock(rider, memberIndices))
                     Add(DrawnPiece(rider, double.NegativeInfinity, double.PositiveInfinity));
             return MoonArrivalAim.TryRead(
-                MoonTrip.ReadArrival(pieces, planet, moon), pieces, orbits.ReadBodyOrbit(moon), planetBody.Value,
+                MoonTrip.ReadNear(pieces, planet, moon), pieces, orbits.ReadBodyOrbit(moon), planetBody.Value,
                 bodies.GravParameter(moon), bodies.SoiRadius(moon), groundTurnsWithMoon, out reason);
 
-            void Add(MoonBends.Piece piece)
+            void Add(MoonTrip.Piece piece)
             {
                 piece.FromUT = Math.Max(piece.FromUT, arrivalUT);
                 if (piece.Recording != null && Math.Min(piece.ToUT, piece.Recording.EndUT) > piece.FromUT)
