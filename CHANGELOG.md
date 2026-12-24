@@ -16,12 +16,16 @@ Not released yet.
   a flight whose part mod you removed no longer stutters the Space Center. (PAT-4)
 - **A looped flight to another planet no longer jumps where it leaves home.** From the pad it lifts
   off up to a day earlier and waits at that planet's edge. (REAIM-SOI-EDGE-DEPARTURE-JUMP)
+- **Looped flights from the ground of Eeloo, Moho or Plock straight to another planet now meet it.**
+  From Moho the ship still jumps as it leaves. (LOOP-CUT-TRANSFER-NEVER-AIMED)
+- **A looped ship that only passes low over an airless moon no longer waits for its ground** nor
+  jumps at a low braking burn. (REAIM-LOW-BURN-DRAWN-OVER-THE-GROUND)
 - **A looped ship that brakes in another planet's air, or very low over one without air, and stays
   in orbit no longer jumps** as it reaches that planet. (REAIM-AEROCAPTURE-ARRIVAL-JUMP)
 - **A looped landing on Moho flies at every window and no longer waits far from the planet.** Its
   way in is turned to its landing place, with a bend or a jump far out. (REAIM-LANDING-ARRIVAL-TURN)
-- **Looped landings on Duna, Eve and other planets no longer wait far out.** The ship flies on and
-  arrives later, when its landing place has come round. (REAIM-LANDING-ARRIVES-LATER)
+- **Looped landings on Duna, Eve and other planets no longer wait far out,** also with a lander or
+  probe along: the ship arrives when its landing place has come round. (REAIM-LANDING-ARRIVES-LATER)
 - **The few looped flights that still jump there now wait beside their planet** and jump once, when
   they leave, not hours before it. (REAIM-UNTURNED-WAIT-LEAVES-PLANET)
 - **Loops and routes between planets launch at the true transfer windows,** from their next launch
@@ -515,6 +519,10 @@ Not released yet.
 - **A supply run now fills a station until it is full, even when only part of the cargo fits,** and
   its depot pays at each stop only for what that stop takes. (S7-G1)
 - **Pausing a supply route between two stops now lets the run finish first.** (S7-G1)
+- **A supply route to or from a station very low over an airless moon now docks with it,** and no
+  longer leaves months later to stop beside it. (ROUTE-LOW-STATION-READS-AS-GROUND)
+- **A supply route's ship no longer vanishes up to a minute before it reaches its station.**
+  (ROUTE-ENDS-BEFORE-ITS-DOCK)
 - **Supply routes and looped missions wait about 10s at a ground stop, however often you docked,**
   not as long as you did. A loop period must fit the shorter run. (ROUTE-DOCKED-TIME-IN-RUN)
 - **Time warp and Parsek's time jumps now run every supply route trip that came due,** in order,

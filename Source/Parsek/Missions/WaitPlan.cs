@@ -99,10 +99,16 @@ namespace Parsek
         /// <c>u + BiasSeconds</c>.</summary>
         public double BiasSeconds;
         public double ToleranceSeconds;
+        /// <summary>The same for a negative error (<see cref="StationLadderStrict.LateLimitSeconds"/>).</summary>
+        public double LateLimitSeconds;
         /// <summary>A launch that misses it is not taken; false = its error is reported only.</summary>
         public bool Strict;
         /// <summary>The index of the last place that moves it.</summary>
         public int AfterPlace;
+
+        /// <summary>True for an error the meeting takes, widened by <paramref name="slackSeconds"/>. Pure.</summary>
+        internal bool Takes(double errorSeconds, double slackSeconds)
+            => errorSeconds <= ToleranceSeconds + slackSeconds && -errorSeconds <= LateLimitSeconds + slackSeconds;
     }
 
     /// <summary>One launch's search.</summary>

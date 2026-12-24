@@ -194,6 +194,12 @@ the route (existing `RouteStationOrbitGate`, origin first); the ladder runs only
   `:1494`; about 16 s, 37 km of orbit, at 100 km over Kerbin `[fable]`). What is left of the error
   is closed by the existing approach skew (5% clock stretch, `MaxApproachSkewRate`, `:771`) and,
   on a `LiveApproach` plan, the live approach.
+- Since 2026-12-24 the tolerance has two sides. A station ahead of its recorded place makes the ship
+  wait at the port; one behind it makes the ship reach the port that much after the run says it
+  docks. So D may be behind only by the time of the recorded final approach, the last 200 m
+  (`MissionPeriodicity.LateLimitSecondsFor`, at least 1 s), and a docking recording that starts on
+  that approach takes no error at all (`PhaseConstraint.StationHasNoLead`). An announced launch
+  keeps the whole tolerance (todo ROUTE-ENDS-BEFORE-ITS-DOCK).
 
 ### 4.3 The rungs, per run
 

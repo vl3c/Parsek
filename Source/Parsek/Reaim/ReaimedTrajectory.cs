@@ -400,6 +400,7 @@ namespace Parsek.Reaim
         public bool IsDebris => inner.IsDebris;
         public string ParentAnchorRecordingId => inner.ParentAnchorRecordingId;
         public int LoopSyncParentIdx { get => inner.LoopSyncParentIdx; set => inner.LoopSyncParentIdx = value; }
+        public string StartSituation => inner.StartSituation;
         public string TerminalOrbitBody => inner.TerminalOrbitBody;
         public double TerminalOrbitSemiMajorAxis => inner.TerminalOrbitSemiMajorAxis;
         public double TerminalOrbitEccentricity => inner.TerminalOrbitEccentricity;

@@ -388,6 +388,15 @@ namespace Parsek
                 }
             }
 
+            if (!plan.Supported && TryReadCutTransfer(committed, memberIndices, bodyInfo, keepFirstLeg,
+                    out ReaimMissionPlan cutPlan, out List<OrbitSegment> cutSegments, out int cutMemberIndex))
+            {
+                plan = cutPlan;
+                transferSegments = cutSegments;
+                supportedMemberIndex = cutMemberIndex;
+                LogCutTransfer(mission, committed, plan, supportedMemberIndex);
+            }
+
             // A flight that starts at a moon (todo REAIM-MOON-LAUNCH): the classifier refuses one whose
             // whole flight is a single recording, and aims one cut at the planet without knowing the
             // moon has to be in place.
@@ -1283,12 +1292,18 @@ namespace Parsek
                                     descentEngage || plan.ArrivalRestitchEligible,
                                     memberIndices, turnInputs.TransferMember, turnMembers, turnRiders);
                             landingInputs.TurnedLinePieces = LandingTurnLinePieces(pieceSet, committed);
+                            AskForCompanions(ref landingInputs, committed, plan, launch.LoiterCuts, launch.ArrivalHold,
+                                descentEngage, bodyInfo, launch.RetimedForUT);
                             var riderOutcome = new Parsek.Reaim.OrbitArrivalTurn.LandingRiderOutcome();
                             string landingDecline = request.Settings.FollowsEarlierRules
                                 ? DeclineEarlierRun
                                 : Parsek.Reaim.OrbitArrivalTurn.DecideLandingEligibility(landingInputs, riderOutcome);
                             plan.LaterPieces = SettleLaterPieces(mission.Name, pieceSet, landingDecline == null,
                                 WouldLandingTurnTakePieces(landingInputs, landingDecline, pieceSet, committed));
+                            if (landingDecline == null)
+                                plan.LaterPieces = AddCompanions(
+                                    mission.Name, plan.LaterPieces, riderOutcome.TurnedCompanions, committed,
+                                    landingInputs.TargetRotationPeriodSeconds);
                             plan.LandingTurnEligible = landingDecline == null;
                             plan.LandingTurnDecline = landingDecline;
                             plan.LandingHold = landingDecline == null
@@ -1317,6 +1332,9 @@ namespace Parsek
                                         : $"not eligible reason={landingDecline}" +
                                           (riderOutcome.DeclinedRiderId != null
                                               ? $" rider={riderOutcome.DeclinedRiderId}"
+                                              : "") +
+                                          (riderOutcome.DeclinedCompanionId != null
+                                              ? $" piece={riderOutcome.DeclinedCompanionId}"
                                               : "") +
                                           $" ({plan.LaunchBody}->{plan.TargetBody}): today's landing look"));
                             }

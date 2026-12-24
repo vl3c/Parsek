@@ -8,9 +8,9 @@ namespace Parsek.Tests.Generators
 {
     /// <summary>
     /// The <c>moho-direct-landing</c> injection preset: ONE committed recording of a flight from the
-    /// Kerbin pad to Moho that lands without an orbit there first. No committed flight can prove the
-    /// turned way in (<see cref="LandingAim"/>): the one recorded Moho landing drops a stage that leaves
-    /// Moho, so its turn is declined (<c>debris-leaves-target</c>). Consumer: lane V3M.
+    /// Kerbin pad to Moho that lands without an orbit there first, the plain case of the turned way in
+    /// (<see cref="LandingAim"/>): the one recorded Moho landing comes in several rows and drops a stage
+    /// that leaves Moho again. Consumer: lane V3M.
     ///
     /// <para>Up to its last coast before the capture burn the flight is the recorded one of
     /// <c>moho-orbit-recorded</c>: its own track sections, at their own UTs (a shift would move the
