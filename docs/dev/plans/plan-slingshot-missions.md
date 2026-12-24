@@ -103,7 +103,7 @@ from the length of each piece.
    the ground turns on with each (`LowOrbitWait.TryWaitOutTurn`), so no launch is lost for it.
    Out of a stretched or tilted orbit the ship can only leave at the recorded place, so it goes round in whole laps
    (`TourPlan.LapsBeforeTheMoon`). What the ground then still lacks is closed by turning the way out by up to 4 degrees
-   off its best direction: with the Mun in place that moves the launch by about 270 s a degree, and the ground under it by
+   off its best direction: with the Mun in place that moves the launch by about 390 s a degree, and the ground under it by
    5.4 degrees (`TourSearch.OntoTheSite`). It counts in the corner a launch may have.
    A flight with no arc to aim (past the Mun and out round the Sun) goes from one day at which its ground is right to the
    next until its moons fit too.
