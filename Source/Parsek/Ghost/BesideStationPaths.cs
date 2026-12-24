@@ -21,6 +21,9 @@ namespace Parsek
         /// <summary>A path is kept while the station stays this close to where the path has it: the line is
         /// made anew with every path, and a loaded station's orbit changes a little on every frame.</summary>
         internal const double KeptMeters = 100.0;
+        // A loaded station's orbit trembles, and a dock many orbits ahead magnifies that past KeptMeters on every frame.
+        // A stretch the ship is not on is made anew no sooner than this.
+        private const double RenewSeconds = 10.0;
         private const int PathsKept = 64;
 
         // One section the ship flew beside a station.
@@ -89,7 +92,7 @@ namespace Parsek
             internal List<TrackSection> Own;
             internal long AimedKey;
             // The moment it was last looked at: every map surface asks for it on every frame.
-            internal double LiveUT, HeadUT;
+            internal double LiveUT, HeadUT, MadeUT;
             internal Setting[] Settings;
             internal List<TrackSection> Sections;
             internal List<TrajectoryPoint> Points;
@@ -148,7 +151,7 @@ namespace Parsek
             if (path != null && path.LiveUT == liveUT && path.HeadUT == headUT)
                 return View(recorded, aimed, path);
             var settings = new Setting[pieces.List.Count];
-            bool kept = path != null;
+            bool kept = path != null, onlyCircles = path?.Sections != null;
             for (int p = 0; p < settings.Length; p++)
             {
                 Piece piece = pieces.List[p];
@@ -160,14 +163,20 @@ namespace Parsek
                 bool asBefore = path != null && !here && !ownClock;
                 settings[p] = Read(units, index, unit, recorded, piece, liveUT, atUT, offset, copy,
                     asBefore ? path.Settings[p] : (Setting?)null);
-                kept = kept && IsKept(path.Settings[p], settings[p], piece, atUT, liveUT);
+                bool stands = path != null && (IsKept(path.Settings[p], settings[p], piece, atUT, liveUT)
+                    || (!here && liveUT >= path.MadeUT && liveUT - path.MadeUT < RenewSeconds && IsSameStation(path.Settings[p], settings[p])));
+                kept = kept && stands;
+                onlyCircles = onlyCircles && (stands || CirclesOn(path.Settings[p], settings[p], piece));
             }
-            if (!kept)
+            if (!kept && onlyCircles)
+                Carry(index, unit, aimed, pieces, settings, path);
+            else if (!kept)
             {
                 path = Make(index, unit, recorded, aimed, pieces, settings);
                 if (paths.Count >= PathsKept)
                     paths.Clear();
                 paths[key] = path;
+                path.MadeUT = liveUT;
             }
             path.LiveUT = liveUT;
             path.HeadUT = headUT;
@@ -339,6 +348,14 @@ namespace Parsek
             };
         }
 
+        // The same wait a moment later: the ship's clock stands, only its place round the orbit is another.
+        private static bool CirclesOn(in Setting old, in Setting now, Piece piece)
+            => !piece.Absolute && old.Circling != null && now.Circling != null && old.HeadUT == now.HeadUT
+                && IsSameStation(old, now) && old.Visits == now.Visits;
+
+        private static bool IsSameStation(in Setting old, in Setting now)
+            => old.Beside.Found == now.Beside.Found && old.Met.Found == now.Met.Found;
+
         private static bool IsKept(in Setting old, in Setting now, Piece piece, double atUT, double liveUT)
         {
             if (old.IsLive != now.IsLive)
@@ -443,6 +460,43 @@ namespace Parsek
             return path;
         }
 
+        // A wait lasts for many orbits, so the path is not made anew for it: the samples round the head are put in place
+        // again in the lists it has, and its key, with the line made from it, stays. No line is drawn of a ship that
+        // circles.
+        private static void Carry(
+            int index, in GhostPlaybackLogic.LoopUnit unit, Recording aimed, Pieces pieces, Setting[] settings, Path path)
+        {
+            for (int p = 0; p < settings.Length; p++)
+            {
+                if (settings[p].Circling == null)
+                    continue;
+                Piece piece = pieces.List[p];
+                path.Settings[p] = settings[p];
+                List<TrajectoryPoint> own = aimed.TrackSections[piece.OwnIndex].bodyFixedFrames;
+                TrackSection drawn = path.Sections[piece.OwnIndex];
+                bool shared = ReferenceEquals(drawn.bodyFixedFrames, own);
+                for (int i = 0; i < own.Count; i++)
+                {
+                    TrajectoryPoint sample = own[i];
+                    if (IsAwayFromHead(own, i, settings[p].HeadUT))
+                        continue;
+                    bool placed = TryPlace(index, unit, piece, settings[p], own, ref sample);
+                    if (shared && placed)
+                    {
+                        drawn.bodyFixedFrames = new List<TrajectoryPoint>(own);
+                        path.Sections[piece.OwnIndex] = drawn;
+                        shared = false;
+                    }
+                    if (!shared)
+                        drawn.bodyFixedFrames[i] = sample;
+                }
+            }
+        }
+
+        // The two samples round the head are all that is read while the ship circles.
+        private static bool IsAwayFromHead(List<TrajectoryPoint> own, int i, double headUT)
+            => (i + 1 < own.Count && own[i + 1].ut < headUT) || (i > 0 && own[i - 1].ut > headUT);
+
         // untilUT: where the stretch ends inside its section. One sample may lie just outside the section and is
         // still what its first or last instants are drawn from.
         private static List<TrajectoryPoint> Place(
@@ -453,8 +507,7 @@ namespace Parsek
             for (int i = 0; own != null && i < own.Count; i++)
             {
                 TrajectoryPoint p = own[i];
-                // The two samples round the head are all that is read while the ship circles.
-                if (s.Circling != null && ((i + 1 < own.Count && own[i + 1].ut < s.HeadUT) || (i > 0 && own[i - 1].ut > s.HeadUT)))
+                if (s.Circling != null && IsAwayFromHead(own, i, s.HeadUT))
                     continue;
                 if (p.ut > untilUT || !TryPlace(index, unit, piece, s, own, ref p))
                     continue;

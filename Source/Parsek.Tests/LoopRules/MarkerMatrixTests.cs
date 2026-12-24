@@ -131,6 +131,77 @@ namespace Parsek.Tests.LoopRules
             }
         }
 
+        // While a ship circles before a station its clock stands still and its place moves on every frame. No line is
+        // drawn of it then. catches: a key that moves with the place, so the unseen line is built on every frame.
+        [Fact]
+        public void ThePathOfACirclingShip_KeepsItsKey()
+        {
+            using (LoopWorld world = LoopWorld.Stock())
+            {
+                LoopFlight f = AllRows.Single(r => r.Key == "long-wait route station-stay-recorded").Load(world);
+                var probe = new ReplayProbe(f);
+                LaunchTable.Launch launch = LaunchTable.First(f.Unit, 2).Last();
+                int circled = 0, placed = 0, most = 0;
+                for (int n = 0; n < 150; n++)
+                {
+                    double live = launch.UT + (n + 0.5) / 150.0 * (launch.EndUT - launch.UT);
+                    foreach (int member in f.Unit.MemberIndices)
+                    {
+                        Recording rec = f.Committed[member];
+                        double ut = GhostPlaybackLogic.ResolveTrackingStationSampleUT(
+                            member, rec.StartUT, rec.EndUT, live, f.Units, out bool hidden);
+                        if (hidden || !GhostPlaybackLogic.TryGetCirclingOrbit(member, rec, live, ut, f.Units, out _))
+                            continue;
+                        circled++;
+                        var keys = new HashSet<long>();
+                        for (int k = 0; k < 20; k++)
+                        {
+                            Recording drawn = probe.DrawnOnTheMap(member, live + 0.02 * k);
+                            keys.Add(drawn.ViewPathKey);
+                            if (ReferenceEquals(drawn, rec)) continue;
+                            placed++;
+                        }
+                        most = Math.Max(most, keys.Count);
+                        // The place it is carried to in the lists it has is the ship's.
+                        ProbeGhost ship = probe.Flight(live + 0.38).FirstOrDefault(g => g.Member == member && g.Placed);
+                        if (ship.Placed && probe.Map(member, live + 0.38, out ProbeGhost marker) && marker.Placed)
+                            Assert.InRange((ship.Pos - marker.Pos).magnitude, 0.0, StepMetres);
+                    }
+                }
+                Assert.True(circled > 10 && placed > 200, circled + " circling, " + placed + " placed");
+                Assert.Equal(1, most);
+            }
+        }
+
+        // The player sits at the station, whose orbit then trembles by metres, and the dock is many orbits ahead.
+        // catches: a line that is made anew on every frame for it.
+        [Fact]
+        public void ThePathToAStationThatTrembles_IsNotMadeOnEveryFrame()
+        {
+            using (LoopWorld world = LoopWorld.Stock())
+            {
+                LoopFlight f = LoopFlight.Fixture(world, "minmus-station-recorded").Loop();
+                var probe = new ReplayProbe(f);
+                LoopStationApproachPlan plan = f.Unit.StationApproach;
+                double live = MissionsWindowUI.ComputeNextRelaunchUT(f.Unit, f.NowUT + 5.0)
+                    + f.Committed[plan.CarrierIndex].StartUT - f.Unit.SpanStartUT + 100.0;
+                StationLiveOrbit station = ((IStationGeometrySource)world.Bodies).ReadStationOrbit(plan.StationPid, plan.StationGuid);
+                Assert.True(station.Found);
+                var keys = new HashSet<long>();
+                for (int k = 0; k < 200; k++)
+                {
+                    OrbitSegment orbit = station.Elements;
+                    orbit.semiMajorAxis += k % 2 == 0 ? 3.0 : -3.0;
+                    world.AddStation(station.VesselPid, station.LaunchGuid, station.VesselName, orbit);
+                    keys.Add(probe.DrawnOnTheMap(plan.CarrierIndex, live + 0.02 * k).ViewPathKey);
+                }
+                Assert.Equal(1, keys.Count);
+                Assert.DoesNotContain(0L, keys);
+                keys.Add(probe.DrawnOnTheMap(plan.CarrierIndex, live + 60.0).ViewPathKey);
+                Assert.Equal(2, keys.Count); // it does follow the station
+            }
+        }
+
         // Lane LSD-25 flown dry: in its slow stretch the map's path stands at the live station on the approach and after
         // the undock, and its patterns fit the lines the code writes.
         [Fact]

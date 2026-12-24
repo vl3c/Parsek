@@ -13,6 +13,7 @@ BackgroundPartPollSink                  core
 BackgroundRecorder                      core
 BackgroundVesselState                   core
 BalanceSeries                           core
+BesideStationPaths                      core
 BuildContext                            core
 ButtonEntry                             with ButtonEntry
 Cache                                   core
@@ -204,7 +205,7 @@ LoopRun                                 cut 1
 LoopSeamMarkerBuilder                   core
 LoopSeamMarkerRuntime                   cut 1
 LoopUnit                                cut 1
-LoopUnitSet                             cut 1
+LoopUnitSet                             core
 LostSwitchLinkRepair                    cut 3
 LostSwitchLinkRepairContext             cut 3
 ManualFolderFoldBack                    cut 3
