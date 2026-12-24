@@ -98,7 +98,7 @@ Comprehensive redesign of the recording and playback systems. Multi-vessel sessi
 **Design:** `docs/parsek-flight-recorder-design.md` (consolidated design document)
 
 **Recording model:**
-- Segment boundary rule — only physical structural separation creates new segments; controller changes, part destruction without splitting, and crew transfers are SegmentEvents within a continuing segment
+- Segment boundary rule — only physical structural separation creates new segments; controller changes and part destruction without splitting are SegmentEvents within a continuing segment, and crew moves are noted for the cabin view alone
 - Crash coalescing — rapid split events grouped into single BREAKUP events
 - Environment taxonomy — classification (Atmospheric, ExoPropulsive, ExoBallistic, SurfaceMobile, SurfaceStationary) with hysteresis
 - TrackSections — typed trajectory chunks tagged with environment, reference frame, and data source

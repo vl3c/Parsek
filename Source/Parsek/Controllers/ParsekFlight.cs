@@ -802,6 +802,9 @@ namespace Parsek
         // vessel or kerbal holds onto its tree recording for the vessel Log (ScienceHoldingsTracker).
         internal ScienceHoldingsTracker scienceHoldings;
 
+        // Who sits in which seat of the loaded tree vessels, for the cabin view alone.
+        internal CrewSeatingTracker crewSeating;
+
         // #267: reentrancy guard for RestoreActiveTreeFromPending / ForVesselSwitch.
         // Set at coroutine entry, cleared in finally. Guards OnVesselSwitchComplete,
         // OnVesselWillDestroy, and FinalizeTreeOnSceneChange from mutating activeTree /
@@ -1378,6 +1381,8 @@ namespace Parsek
             StartCoroutine(PostPhysicsPoseCaptureLoop());
             scienceHoldings = new ScienceHoldingsTracker();
             scienceHoldings.Subscribe();
+            crewSeating = new CrewSeatingTracker();
+            crewSeating.Subscribe();
 
             CaptureFreshRolloutVesselPidIfApplicable();
 
@@ -1572,6 +1577,7 @@ namespace Parsek
             // Science data changes of the loaded tree vessels (about 1 Hz; skipped above while
             // a split is being processed, so the vessel -> recording map is settled).
             scienceHoldings?.Tick(activeTree, recorder, Time.realtimeSinceStartup, Time.frameCount);
+            crewSeating?.Tick(activeTree, recorder, Time.realtimeSinceStartup, Time.frameCount);
 
             HandleInput();
 
@@ -1822,6 +1828,7 @@ namespace Parsek
             Camera.onPreCull -= OnCameraPreCull;
             GhostRenderTrace.ExpectedAttitudeSource = null;
             scienceHoldings?.Unsubscribe();
+            crewSeating?.Unsubscribe();
             // First, before anything below can throw: a dead instance left on these static
             // events would run ahead of the next scene's ParsekFlight and abort its reindex.
             RecordingStore.CommittedRecordingRemoving -= OnCommittedRecordingRemoving;

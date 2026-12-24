@@ -967,6 +967,18 @@
    },
    "sites": 3
   },
+  "CrewSeats": {
+   "levels": {
+    "INFO": 1,
+    "VERBOSE": 2,
+    "WARN": 3
+   },
+   "modules": {
+    "Controllers": 5,
+    "Recording": 1
+   },
+   "sites": 6
+  },
   "CurrencyOverlay": {
    "levels": {
     "INFO": 2,
@@ -4398,7 +4410,7 @@
  "totals": {
   "forwarders": 80,
   "nonLiteralSites": 237,
-  "sites": 13113,
-  "tags": 374
+  "sites": 13119,
+  "tags": 375
  }
 }

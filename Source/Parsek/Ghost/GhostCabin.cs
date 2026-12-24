@@ -113,11 +113,11 @@ namespace Parsek
             foreach (SkinnedMeshRenderer renderer in interior.GetComponentsInChildren<SkinnedMeshRenderer>(true))
                 renderer.enabled = true;
 
-            int seated = Math.Min(seats.Count, spec.Crew.Count);
-            for (int i = 0; i < seated; i++)
+            List<string> crew = GhostCabinRules.FitToInterior(spec, seats.Count, out int viewer);
+            for (int i = 0; i < crew.Count; i++)
             {
-                if (string.IsNullOrEmpty(spec.Crew[i])) continue; // an empty seat
-                Figure figure = SeatKerbal(spec.Crew[i], seats[i], viewer: i == spec.Viewer);
+                if (string.IsNullOrEmpty(crew[i])) continue; // an empty seat
+                Figure figure = SeatKerbal(crew[i], seats[i], viewer: i == viewer);
                 if (figure != null) figures.Add(figure);
             }
             if (viewerEye == null) return "nobody-in-the-viewer-seat";
@@ -126,9 +126,9 @@ namespace Parsek
             PoseFigures();
             for (int i = 0; i < instruments.Count; i++) instruments[i].Start();
             ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
-                "Cabin built: interior={0} part={1} pid={2} seats={3} crew={4} seated={5} viewer='{6}' instruments={7} [{8}] scriptsRemoved={9} collidersRemoved={10} ms={11:F0}",
-                spec.InteriorName, spec.PartName, spec.PartPid, seats.Count, spec.Crew.Count, figures.Count, spec.Crew[spec.Viewer],
-                instruments.Count, InstrumentNames(), scripts, colliders, (Time.realtimeSinceStartup - started) * 1000f));
+                "Cabin built: interior={0} part={1} pid={2} seats={3} crew={4} seated={5} viewer='{6}' instruments={7} [{8}] scriptsRemoved={9} collidersRemoved={10} ms={11:F0} crewSeats=[{12}]",
+                spec.InteriorName, spec.PartName, spec.PartPid, seats.Count, spec.Crew.FindAll(kerbal => kerbal != null).Count, figures.Count, crew[viewer],
+                instruments.Count, InstrumentNames(), scripts, colliders, (Time.realtimeSinceStartup - started) * 1000f, GhostCabinRules.DescribeSeats(crew)));
             return null;
         }
 

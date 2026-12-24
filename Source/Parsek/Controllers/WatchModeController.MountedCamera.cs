@@ -1,3 +1,5 @@
+// [ERS-exempt] The watch keys on the watched slot's index in the raw committed list
+// (as WatchModeController.cs); its recorded seats are read by that index.
 using System.Collections.Generic;
 using System.Globalization;
 using System.Runtime.CompilerServices;
@@ -24,10 +26,14 @@ namespace Parsek
         private readonly WatchMountedCameraRig mountedRig = new WatchMountedCameraRig();
         private readonly StockVesselLabelPlacer stockLabels = new StockVesselLabelPlacer();
 
-        // The watched ghost's cameras, read again when its ghost or snapshot is another object.
+        // The watched ghost's cameras, read again when its ghost or snapshot is another object, or when
+        // its replay passes a moment a kerbal changed seats.
         private List<WatchMountedCamera> mountedCameras = new List<WatchMountedCamera>();
         private GameObject mountedCamerasGhost;
         private ConfigNode mountedCamerasSnapshot;
+        // The recorded seats they were read with: the recording's list and its entry in force.
+        private List<CrewSeating> mountedCamerasSeatings;
+        private int mountedCamerasSeating = -1;
 
         private WatchMountedCamera mountedChoice;
         private float mountedFov;
@@ -184,18 +190,37 @@ namespace Parsek
                 mountedCamerasSnapshot = null;
                 return;
             }
-            if (ReferenceEquals(ghost, mountedCamerasGhost) && ReferenceEquals(snapshot, mountedCamerasSnapshot))
+            List<CrewSeating> seatings = WatchedCrewSeatings(state, out double playbackUT);
+            int seating = CrewSeatingList.IndexAt(seatings, playbackUT);
+            if (ReferenceEquals(ghost, mountedCamerasGhost) && ReferenceEquals(snapshot, mountedCamerasSnapshot)
+                && ReferenceEquals(seatings, mountedCamerasSeatings) && seating == mountedCamerasSeating)
                 return;
+            mountedCamerasSeatings = seatings;
+            mountedCamerasSeating = seating;
             mountedCamerasGhost = ghost;
             mountedCamerasSnapshot = snapshot;
             mountedCameras = hullcam.IsLoaded
                 ? WatchMountedCameraRules.ReadShipCameras(snapshot, GhostVisualBuilder.TryExtractPartName, hullcam.CamerasOfPart)
                 : new List<WatchMountedCamera>();
             int hullCameras = mountedCameras.Count;
-            mountedCameras.AddRange(cabinView.ReadCabinCameras(snapshot, GhostVisualBuilder.TryExtractPartName));
+            mountedCameras.AddRange(cabinView.ReadCabinCameras(snapshot, GhostVisualBuilder.TryExtractPartName,
+                GhostCabinRules.SeatingAt(seatings, playbackUT, snapshot)));
             ParsekLog.Info("CameraFollow", string.Format(CultureInfo.InvariantCulture,
-                "Watch mounted cameras read: rec=#{0} vessel='{1}' cameras={2} cabins={3}",
-                watchedRecordingIndex, state.vesselName, hullCameras, mountedCameras.Count - hullCameras));
+                "Watch mounted cameras read: rec=#{0} vessel='{1}' cameras={2} cabins={3} crewSeatings={4} inForce={5} playbackUT={6:F2}",
+                watchedRecordingIndex, state.vesselName, hullCameras, mountedCameras.Count - hullCameras,
+                seatings != null ? seatings.Count : 0, seating, playbackUT));
+        }
+
+        // The recorded seats of the watched flight and the moment of it the replay shows.
+        private List<CrewSeating> WatchedCrewSeatings(GhostPlaybackState state, out double playbackUT)
+        {
+            playbackUT = 0;
+            IReadOnlyList<Recording> committed = RecordingStore.CommittedRecordings;
+            Recording rec = watchedRecordingIndex >= 0 && watchedRecordingIndex < committed.Count
+                ? committed[watchedRecordingIndex] : null;
+            if (rec == null || rec.CrewSeatings == null) return null;
+            playbackUT = ResolveWatchPlaybackUT(rec, state, CurrentUTNow(), watchedRecordingIndex);
+            return rec.CrewSeatings;
         }
 
         // The part on the ghost while it is still on the ship: a part staged off or destroyed is
