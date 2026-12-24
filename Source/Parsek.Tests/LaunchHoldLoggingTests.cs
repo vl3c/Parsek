@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using Xunit;
 
@@ -98,16 +97,7 @@ namespace Parsek.Tests
 
         // === Builder Info-line + ctor wiring source-text gate (DestinationLoiterTrimWiringTests pattern) ===
 
-        private static string ReadBuilderSource()
-        {
-            string projectRoot = Path.GetFullPath(Path.Combine(
-                AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
-            string path = Path.Combine(projectRoot, "Source", "Parsek", "Missions", "MissionLoopUnitBuilder.cs");
-            if (!File.Exists(path))
-                path = Path.Combine(projectRoot, "Parsek", "Missions", "MissionLoopUnitBuilder.cs");
-            Assert.True(File.Exists(path), $"MissionLoopUnitBuilder.cs not found at {path}");
-            return SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(path));
-        }
+        private static string ReadBuilderSource() => MissionLoopUnitBuilderSourceFiles.ReadStripped();
 
         [Fact]
         public void Builder_GatesLaunchAlignmentOnPadDeclinedSupportedAndSoiExit_AndEmitsInfoLine()
