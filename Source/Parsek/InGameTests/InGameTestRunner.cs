@@ -1045,6 +1045,9 @@ namespace Parsek.InGameTests
             // to a usable Space Center. Gated to SPACECENTER, so the FLIGHT
             // baseline-restore-on-cancel path below is unaffected.
             ForceCloseOpenSpaceCenterFacilities("test-run-cancelled");
+            // Same for the two static hooks a cell holds across frames.
+            PlaybackEntryFailurePause.ThrowForRecordingIdForTesting = null;
+            ParsekLog.TestObserverForTesting = null;
 
             if (batchFlightBaseline != null)
             {

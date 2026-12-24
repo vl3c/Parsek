@@ -144,6 +144,9 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # modded-stations is modded-restock plus HabTech2, Planetside Exploration Technologies, Shuttle
 # Orbiter Construction Kit and Universal Storage 2, the host of the part parity lanes PP-62 to
 # PP-65 (todo STATION-PACKS).
+# stock-nofixes is stock-minimal without KSPCommunityFixes and the config-only mods (only what
+# Parsek needs and the test stack), the host of the lanes NCF-1 to NCF-3 (todo
+# NEXT-TESTS-TO-BUILD-2026-11-11).
 # modded-minor-planets is modded-planets plus Minor Planets Expansion, the host of the lanes
 # OPM-10 to OPM-13 (todo PLANET-MOD-SUPPORT-PRIORITY).
 INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-tree",
@@ -152,7 +155,7 @@ INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-t
                                       "modded-sites", "modded-planes", "modded-rockets",
                                       "modded-bluedog", "modded-discovery",
                                       "modded-procedural", "modded-b9aero", "modded-stations",
-                                      "modded-minor-planets")
+                                      "stock-nofixes", "modded-minor-planets")
 
 # v1 injectedRecordings value set (design S4). Any other value is rejected;
 # broad preset/corpus-scoped injection is DEFERRED to M-A4 / M-B5. Three named fixture
@@ -404,6 +407,14 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # the flight's start. No RP. Consumer:
                                         # LCO-1-dres-low-capture-orbit-loop.
                                         "low-capture-orbit",
+                                        # low-capture-landing: the same flight, but it
+                                        # comes down after its 6.5 turns; one committed
+                                        # tree of FOUR rows, cut by the product's own
+                                        # commit. `--filter InjectLowCaptureLanding`;
+                                        # the injector refuses a target save past the
+                                        # flight's start. No RP. Consumer:
+                                        # LCO-2-dres-low-capture-landing-loop.
+                                        "low-capture-landing",
                                         # moho-direct-landing: ONE committed recording,
                                         # the real flight of `moho-orbit-recorded` up to
                                         # its last coast at Moho, then a computed descent
@@ -537,6 +548,17 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # Consumer:
                                         # RVR-28-old-route-drops-docked-wait.
                                         "old-ground-route",
+                                        # long-last-stay: no recording added. The
+                                        # recorded relay of rover-relay-c-recorded
+                                        # with its docked stay at rover A 20 s
+                                        # longer (81.14 s, the hop to it is
+                                        # 61.64 s): the times after it moved in
+                                        # the save and in four recordings' own
+                                        # sidecars. `--filter InjectLongLastStay`;
+                                        # the injector refuses a save whose times
+                                        # are not the committed ones. No RP.
+                                        # Consumer: RVR-31-route-long-last-stay.
+                                        "long-last-stay",
                                         # leaves-departure: ONE committed
                                         # single-recording tree on
                                         # eva2-lko-crewed: a probe (its own
@@ -588,6 +610,46 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # RP. Consumer:
                                         # CI-13-found-rover-destroyed-base-missing-part.
                                         "spawn-missing-part",
+                                        # spawn-below-zero: ONE committed
+                                        # single-recording tree, "Basin
+                                        # Lander", Landed on the Mun at 35.34,
+                                        # -76.64 (ground below zero altitude)
+                                        # from 60 to 660 s after the save's
+                                        # clock. `--filter
+                                        # InjectSpawnBelowZero`. No RP.
+                                        # Consumer: TSS-4-lander-below-zero-altitude-ground.
+                                        "spawn-below-zero",
+                                        # resumed-spawn-dock: ONE committed
+                                        # single-recording tree of the host's own
+                                        # DKN Tug (dkn-drift-dock-lko) from 10.8
+                                        # to 0.3 s before the save's clock, whose
+                                        # launch guid differs from the live tug's,
+                                        # the VESSEL_NAMES Resume link row that
+                                        # joins them, and CommNet turned on.
+                                        # `--filter InjectResumedSpawnDock`; the
+                                        # injector refuses a target save at
+                                        # another UT. No RP. Consumer:
+                                        # CI-14-resumed-spawn-docked-rewind.
+                                        "resumed-spawn-dock",
+                                        # hold-copy-refly: a crewless two-slot
+                                        # rewindable tree (slot 1 the open
+                                        # Unfinished Flight) under `rp_hcr_root`,
+                                        # split 25 s before the clock of
+                                        # dkn-drift-dock-lko; the RP quicksave
+                                        # re-admits that host's three ships
+                                        # verbatim. `--filter
+                                        # InjectHoldCopyReFly`. Consumer:
+                                        # CI-15-refly-hold-from-own-world.
+                                        "hold-copy-refly",
+                                        # ksc-missing-part-loop: TWO committed
+                                        # single-recording trees by the Launch
+                                        # Pad, 8 s long and looped every 10 s
+                                        # from 1 s after the save's clock: one
+                                        # made only of a part no install has,
+                                        # one ordinary probe. `--filter
+                                        # InjectKscMissingPartLoop`. No RP.
+                                        # Consumer: KSG-1-looped-craft-of-a-missing-part.
+                                        "ksc-missing-part-loop",
                                         # future-recording-map: ONE committed,
                                         # NON-looped single-recording tree
                                         # opening 600 s after the save's
@@ -1158,8 +1220,10 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     ARTIFACT_SHOTS_SUFFIXES harvests beside the PNG of the same label. Read-only and
     #     independent of mapRenderTracing. OK `label= path= scene= bytes= frame= ghosts=
     #     lines= points= truncated=`.
-    #   MapCamera focus=<body> [pitch=<deg>] [heading=<deg>] [distance=<m>] [hold=<s>],
-    #     same scenes, TWO-PHASE, default 60 s: points the stock PlanetariumCamera at a body
+    #   MapCamera (focus=<body> | recording=<id> [copy=oldest|newest]) [pitch=<deg>]
+    #     [heading=<deg>] [distance=<m>] [hold=<s>],
+    #     same scenes, TWO-PHASE, default 60 s: points the stock PlanetariumCamera at a body,
+    #     or at the ghost map vessel of a recording (one launch of several, FW-41)
     #     (pitch 90 = straight down, 0 = edge-on) and answers once the camera settled plus
     #     `hold` real seconds (0..10, default 0: stock's orbit-line fade takes about 4 s),
     #     with the applied values and whether stock clamped them. OK `focus= pitch=
@@ -5604,7 +5668,7 @@ FARWATCH_ARG_KEYS: Tuple[str, ...] = ("op", "index", "tree", "mode", "via", "rec
 FARWATCH_OPS: Tuple[str, ...] = ("start", "stop", "status", "cycle", "node", "alarm", "autosave",
                                  "markermenu", "markerwatch", "loseship",
                                  "orbitcontract", "pausemenu", "cleanship",
-                                 "iconmenu", "iconwatch")
+                                 "iconmenu", "iconwatch", "vkey")
 FARWATCH_MODES: Tuple[str, ...] = ("follow", "hold")
 FARWATCH_VIA_VALUES: Tuple[str, ...] = ("seam", "map", "recordings", "timeline", "missions")
 # The window buttons a start can press (follow only; missions takes a tree).
@@ -5624,9 +5688,9 @@ FARWATCH_MARKER_ARG_UNREAD_REASON = "marker-arg-unread"
 # op=loseship destroys the running watch's own ship and reads no other key; op=cleanship
 # (FW-35) removes it through stock's Vessel.Clean (the KSC debris cleanup's removal) and reads
 # no other key; op=orbitcontract (FW-28) accepts a stock orbit contract on the drone's orbit
-# and reads no other key either.
+# and reads no other key either; op=vkey (FW-40) runs the V key's body on the watched ghost.
 FARWATCH_LOSESHIP_OP = "loseship"
-FARWATCH_NO_ARG_OPS: Tuple[str, ...] = ("loseship", "orbitcontract", "cleanship")
+FARWATCH_NO_ARG_OPS: Tuple[str, ...] = ("loseship", "orbitcontract", "cleanship", "vkey")
 FARWATCH_LOSESHIP_ARG_UNREAD_REASON = "loseship-arg-unread"
 # op=pausemenu (FW-32, design-far-watch.md 9.3) reads one stock pause-menu button and, with
 # press=true, presses it; it reads no other key, and no other op reads button or press.
@@ -6995,10 +7059,13 @@ MAPCAMERA_PITCH_KEY = "pitch"
 MAPCAMERA_HEADING_KEY = "heading"
 MAPCAMERA_DISTANCE_KEY = "distance"
 MAPCAMERA_HOLD_KEY = "hold"
+MAPCAMERA_RECORDING_KEY = "recording"
+MAPCAMERA_COPY_KEY = "copy"
 MAPCAMERA_KEYS: Tuple[str, ...] = (
-    MAPCAMERA_FOCUS_KEY, MAPCAMERA_PITCH_KEY, MAPCAMERA_HEADING_KEY, MAPCAMERA_DISTANCE_KEY,
-    MAPCAMERA_HOLD_KEY,
+    MAPCAMERA_FOCUS_KEY, MAPCAMERA_RECORDING_KEY, MAPCAMERA_COPY_KEY, MAPCAMERA_PITCH_KEY,
+    MAPCAMERA_HEADING_KEY, MAPCAMERA_DISTANCE_KEY, MAPCAMERA_HOLD_KEY,
 )
+MAPCAMERA_COPY_VALUES: Tuple[str, ...] = ("oldest", "newest")
 MAPCAMERA_PITCH_RANGE: Tuple[float, float] = (-90.0, 90.0)
 MAPCAMERA_HEADING_RANGE: Tuple[float, float] = (-360.0, 360.0)
 MAPCAMERA_MAX_DISTANCE_METRES = 1e13
@@ -7007,11 +7074,12 @@ MAPCAMERA_MAX_DISTANCE_METRES = 1e13
 MAPCAMERA_HOLD_RANGE: Tuple[float, float] = (0.0, 10.0)
 MAPCAMERA_REASONS: Tuple[str, ...] = (
     "mapcamera-focus-arg-missing", "mapcamera-unknown-body",
+    "mapcamera-recording-invalid", "mapcamera-copy-invalid",
     "mapcamera-pitch-invalid", "mapcamera-pitch-out-of-range",
     "mapcamera-heading-invalid", "mapcamera-heading-out-of-range",
     "mapcamera-distance-invalid", "mapcamera-distance-out-of-range",
     "mapcamera-hold-invalid", "mapcamera-hold-out-of-range",
-    "map-view-closed", "not-in-map-scene",
+    "map-view-closed", "not-in-map-scene", "mapcamera-no-ghost-vessel",
 )
 MAPCAMERA_ERROR_REASONS: Tuple[str, ...] = (
     "mapcamera-no-camera", "mapcamera-focus-not-targetable", "mapcamera-focus-not-applied",
@@ -7158,8 +7226,10 @@ def validate_frame_probe_step(index: int, step_args: Dict) -> List[str]:
 def validate_map_camera_step(index: int, step_args: Dict) -> List[str]:
     """Pre-launch shape checks for one ``MapCamera`` step, the C# parse order.
 
-    ``focus=`` is REQUIRED and non-blank (whether it names a body of this game is a live
-    question the seam answers ``mapcamera-unknown-body``). ``pitch=`` / ``heading=`` /
+    ``focus=`` or ``recording=`` is REQUIRED, exactly one, non-blank (whether it names a body
+    of this game, or a recording with a ghost on the map, is a live question the seam answers
+    ``mapcamera-unknown-body`` / ``mapcamera-no-ghost-vessel``). ``copy=`` is ``oldest`` or
+    ``newest`` and goes with ``recording=`` only. ``pitch=`` / ``heading=`` /
     ``distance=`` / ``hold=`` are optional; when present each must be a finite invariant
     number in its range: pitch [-90, 90] degrees (90 = straight down), heading [-360, 360]
     degrees, distance (0, 1e13] metres, hold [0, 10] real seconds after the settle. A
@@ -7168,10 +7238,23 @@ def validate_map_camera_step(index: int, step_args: Dict) -> List[str]:
     errors: List[str] = []
     v = MAPCAMERA_VERB
     focus = step_args.get(MAPCAMERA_FOCUS_KEY)
-    if focus is None or str(focus).strip() == "":
-        errors.append("driver.steps[%d].args.%s: %s REQUIRES it (a body name); the seam "
-                      "answers REJECTED mapcamera-focus-arg-missing"
-                      % (index, MAPCAMERA_FOCUS_KEY, v))
+    recording = step_args.get(MAPCAMERA_RECORDING_KEY)
+    if recording is None:
+        if focus is None or str(focus).strip() == "":
+            errors.append("driver.steps[%d].args.%s: %s REQUIRES it (a body name) or %s=; the "
+                          "seam answers REJECTED mapcamera-focus-arg-missing"
+                          % (index, MAPCAMERA_FOCUS_KEY, v, MAPCAMERA_RECORDING_KEY))
+    elif focus is not None or str(recording).strip() == "":
+        errors.append("driver.steps[%d].args.%s: %r must be a recording id, without %s=; the "
+                      "seam answers REJECTED mapcamera-recording-invalid"
+                      % (index, MAPCAMERA_RECORDING_KEY, recording, MAPCAMERA_FOCUS_KEY))
+    if MAPCAMERA_COPY_KEY in step_args:
+        copy = step_args.get(MAPCAMERA_COPY_KEY)
+        if recording is None or copy not in MAPCAMERA_COPY_VALUES:
+            errors.append("driver.steps[%d].args.%s: %r must be one of %s and needs %s=; the "
+                          "seam answers REJECTED mapcamera-copy-invalid"
+                          % (index, MAPCAMERA_COPY_KEY, copy,
+                             ", ".join(MAPCAMERA_COPY_VALUES), MAPCAMERA_RECORDING_KEY))
     rows = (
         (MAPCAMERA_PITCH_KEY, MAPCAMERA_PITCH_RANGE[0], MAPCAMERA_PITCH_RANGE[1], False,
          "degrees", "mapcamera-pitch"),
@@ -7218,11 +7301,13 @@ def validate_map_camera_step(index: int, step_args: Dict) -> List[str]:
 PARTPARITY_VERB = "PartParitySweep"
 PARTPARITY_ARG_KEYS: Tuple[str, ...] = (
     "label", "op", "filter", "source", "skins", "states", "contexts", "fx", "motion", "frames",
-    "views", "tile", "shard", "limit", "controls", "maxSeconds",
+    "views", "tile", "shard", "limit", "controls", "maxSeconds", "settleProbe",
 )
 PARTPARITY_OP_VALUES: Tuple[str, ...] = ("reset", "run")
 PARTPARITY_SKINS_VALUES: Tuple[str, ...] = ("default", "all", "scaled", "shaped")
 PARTPARITY_CONTROLS_VALUES: Tuple[str, ...] = ("true", "false")
+# settleProbe=: the report-only measurement of the settle cap (PartParitySettleProbe), off by default.
+PARTPARITY_SETTLE_PROBE_VALUES: Tuple[str, ...] = ("true", "false")
 PARTPARITY_VIEWS_TOKENS: Tuple[str, ...] = ("required", "all")
 # states= / contexts= (design-part-ghost-parity.md D.2; TryParseStates / TryParseContexts
 # over PartParityStateRules.KnownStates / KnownContexts): `none` (the default, a stowed
@@ -7279,7 +7364,7 @@ PARTPARITY_REASONS: Tuple[str, ...] = (
     "filter-arg-invalid", "source-arg-invalid", "skins-arg-invalid",
     "states-arg-invalid", "contexts-arg-invalid", "fx-arg-invalid",
     "motion-arg-invalid", "frames-arg-invalid", "views-arg-invalid", "tile-arg-invalid", "shard-arg-invalid",
-    "limit-arg-invalid", "controls-arg-invalid", "maxseconds-arg-invalid",
+    "limit-arg-invalid", "controls-arg-invalid", "maxseconds-arg-invalid", "settleprobe-arg-invalid",
     "burst-dust-runs-not-built", "no-active-vessel", "host-not-orbiting", "host-not-at-pad",
 )
 # Post-act terminals (ERROR): the step ran and failed or hung. NOT mapped to a refusal
@@ -7656,6 +7741,7 @@ def validate_part_parity_sweep_step(index: int, step_args: Dict,
     closed("controls", PARTPARITY_CONTROLS_VALUES, "controls-arg-invalid")
     shaped("maxSeconds", lambda t: _partparity_int_in_range(t, *PARTPARITY_MAX_SECONDS_RANGE),
            "an integer %d..%d" % PARTPARITY_MAX_SECONDS_RANGE, "maxseconds-arg-invalid")
+    closed("settleProbe", PARTPARITY_SETTLE_PROBE_VALUES, "settleprobe-arg-invalid")
 
     if burst_dust_run and not PARTPARITY_BURST_DUST_RUNS_BUILT and not errors:
         errors.append("driver.steps[%d].args.fx: a burst or dust run is not built yet (design-"
@@ -10766,7 +10852,7 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
             # is checked by validate_new_game_step.
             if cmd == NEWGAME_VERB and arg_key in NEWGAME_ARG_KEYS:
                 continue
-            # MapCamera reads its own `focus=` (a body name; UiAction owns the table row
+            # MapCamera reads its own `focus=` (a body name) and `copy=` (oldest|newest; UiAction owns the table row
             # for op=pointer's true/false); validate_map_camera_step checks it.
             if cmd == MAPCAMERA_VERB and arg_key in MAPCAMERA_KEYS:
                 continue
@@ -15172,8 +15258,10 @@ BOOT_STALL_NO_GROWTH_SECONDS = 90.0
 BOOT_MAINMENU_DEADLINE_SECONDS = 240.0
 # An install whose GameData is far larger than any measured one gets a longer deadline.
 # modded-bluedog adds 2.6 GB of textures and 1.4k parts; its boot is not measured yet, so
-# this is a bound and not a measurement (lower it after the first flights).
-BOOT_MAINMENU_DEADLINE_BY_PROFILE: Dict[str, float] = {"modded-bluedog": 600.0}
+# this is a bound and not a measurement (lower it after the first flights). stock-nofixes
+# loads through stock's own loader instead of KSPCommunityFixes', a boot nobody measured either.
+BOOT_MAINMENU_DEADLINE_BY_PROFILE: Dict[str, float] = {"modded-bluedog": 600.0,
+                                                       "stock-nofixes": 600.0}
 
 BOOT_STALL_RULE_NO_GROWTH = "no-growth"
 BOOT_STALL_RULE_NO_MAINMENU = "no-mainmenu"
@@ -15917,6 +16005,10 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     # MemoryProbe's); its ERROR terminal (the window did not fill in time) is post-act.
     "frameprobe-frames-invalid": "driver-arg",
     "mapcamera-unknown-body": "driver-arg",
+    "mapcamera-recording-invalid": "driver-arg",
+    "mapcamera-copy-invalid": "driver-arg",
+    # No launch of that recording has a ghost on the map now: a live state.
+    "mapcamera-no-ghost-vessel": "driver-gate",
     "mapcamera-pitch-invalid": "driver-arg",
     "mapcamera-pitch-out-of-range": "driver-arg",
     "mapcamera-heading-invalid": "driver-arg",
@@ -15947,6 +16039,7 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "limit-arg-invalid": "driver-arg",
     "controls-arg-invalid": "driver-arg",
     "maxseconds-arg-invalid": "driver-arg",
+    "settleprobe-arg-invalid": "driver-arg",
     "host-not-orbiting": "driver-gate",
     "host-not-at-pad": "driver-gate",
     # NewGame: the six arg refusals are the spec's fault; the rest are a live state the new
@@ -16806,7 +16899,7 @@ DETERMINISTIC_SEAM_ERROR_REASONS: Tuple[str, ...] = (
     "goeditor-craft-arg-invalid",
     "goeditor-facility-arg-invalid", "goeditor-facility-arg-missing",
     "index-arg-invalid", "interval-arg-invalid", "isolated-arg-invalid",
-    "controls-arg-invalid", "limit-arg-invalid", "maxseconds-arg-invalid",
+    "controls-arg-invalid", "limit-arg-invalid", "maxseconds-arg-invalid", "settleprobe-arg-invalid",
     "shard-arg-invalid", "skins-arg-invalid", "source-arg-invalid", "tile-arg-invalid",
     "views-arg-invalid", "states-arg-invalid", "contexts-arg-invalid", "fx-arg-invalid",
     "burst-dust-runs-not-built",
@@ -16815,11 +16908,11 @@ DETERMINISTIC_SEAM_ERROR_REASONS: Tuple[str, ...] = (
     "kscrecover-pid-arg-missing", "label-arg-invalid", "label-arg-missing",
     "memoryprobe-collect-invalid", "frameprobe-frames-invalid",
     "loop-arg-invalid",
-    "mapcamera-distance-invalid", "mapcamera-distance-out-of-range",
+    "mapcamera-copy-invalid", "mapcamera-distance-invalid", "mapcamera-distance-out-of-range",
     "mapcamera-focus-arg-missing", "mapcamera-heading-invalid",
     "mapcamera-heading-out-of-range", "mapcamera-hold-invalid",
     "mapcamera-hold-out-of-range", "mapcamera-pitch-invalid",
-    "mapcamera-pitch-out-of-range",
+    "mapcamera-pitch-out-of-range", "mapcamera-recording-invalid",
     "mock-arg-missing", "mode-arg-invalid", "mode-arg-missing",
     "op-arg-invalid", "op-arg-missing", "partaction-all-arg-invalid",
     "partaction-all-arg-unexpected", "partaction-button-arg-invalid",
