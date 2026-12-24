@@ -54,6 +54,8 @@ namespace Parsek.Tests
             private bool autoLandingCamEnabled;
             internal bool wasActiveBeforeModeChange;
             private bool activateWhenInFlightMode;
+            internal bool revertWhenInFlightMode;
+            private Vector3 dogfightRotationTarget;
             internal CameraPath path = new CameraPath();
             private CameraPath currentPath => path;
             internal int Activations, Reverts;
@@ -227,6 +229,8 @@ namespace Parsek.Tests
             FakeCamTools.fetch.wasActiveBeforeModeChange = true;
             bridge.Release("watch-entry");
             Assert.False(FakeCamTools.fetch.wasActiveBeforeModeChange);
+            // The camera is still under the mod's anchor: the mod gives it back as the map closes.
+            Assert.True(FakeCamTools.fetch.revertWhenInFlightMode);
             Assert.Equal(0, FakeCamTools.fetch.Reverts);
             Assert.Contains(logLines, l => l.Contains("[CameraTools]") && l.Contains("will not come back on"));
         }
@@ -281,6 +285,7 @@ namespace Parsek.Tests
         {
             Assert.Equal("Camera Tools Continued while watching", StartupNotices.PatchFeatureFor("CameraToolsActivateWatchPatch"));
             Assert.Equal("Camera Tools Continued while watching", StartupNotices.PatchFeatureFor("CameraToolsRevertWatchPatch"));
+            Assert.Equal("Camera Tools Continued while watching", StartupNotices.PatchFeatureFor("CameraToolsChaseWatchPatch"));
         }
     }
 }

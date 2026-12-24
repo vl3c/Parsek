@@ -6,9 +6,10 @@ namespace Parsek.Patches
 {
     /// <summary>
     /// Camera Tools Continued during a watch (docs/dev/design-far-watch.md 7.10). Its keys are
-    /// plain Unity key reads that no input lock stops, so its two entry points are patched:
+    /// plain Unity key reads that no input lock stops, so its entry points are patched:
     /// <c>CameraActivate()</c> starts only while the camera drone is the active vessel, and
-    /// <c>RevertCamera()</c> leaves the view on the watched ship. When the mod is not loaded,
+    /// <c>RevertCamera()</c> leaves the view on the watched ship. The chase camera's own step is
+    /// patched for its aim point. When the mod is not loaded,
     /// Prepare answers false and Harmony skips the class without an error.
     /// </summary>
     internal static class CameraToolsWatchGuard
@@ -51,16 +52,31 @@ namespace Parsek.Patches
         internal static bool AllowRevert()
         {
             FlightCamera camera = FlightCamera.fetch;
-            bool flightView = CameraManager.Instance != null
+            ParsekFlight flight = WatchingFlight(CameraToolsBridge.RevertMethod);
+            if (!CameraToolsRules.MayRevert(flight != null, CameraToolsBridge.Shared.IsActive, IsFlightView(),
+                    camera == null || camera.updateActive))
+                return false;
+            if (flight != null) flight.OnCameraToolsReverting();
+            return true;
+        }
+
+        private static bool IsFlightView()
+        {
+            return CameraManager.Instance != null
                 && CameraManager.Instance.currentCameraMode == CameraManager.CameraMode.Flight;
-            return CameraToolsRules.MayRevert(WatchingFlight(CameraToolsBridge.RevertMethod) != null,
-                CameraToolsBridge.Shared.IsActive, flightView, camera == null || camera.updateActive);
         }
 
         internal static void AfterRevert()
         {
             ParsekFlight flight = WatchingFlight(CameraToolsBridge.RevertMethod);
-            if (flight != null) flight.OnCameraToolsReverted();
+            // Over the map the mod only takes a note.
+            if (flight != null && IsFlightView()) flight.OnCameraToolsReverted();
+        }
+
+        internal static void BeforeChaseStep()
+        {
+            ParsekFlight flight = WatchingFlight(CameraToolsBridge.ChaseStepMethod);
+            if (flight != null) flight.OnCameraToolsChaseStep();
         }
     }
 
@@ -70,6 +86,14 @@ namespace Parsek.Patches
         static bool Prepare() => CameraToolsWatchGuard.CanPatch(CameraToolsBridge.ActivateMethod);
         static MethodBase TargetMethod() => CameraToolsWatchGuard.Target(CameraToolsBridge.ActivateMethod);
         static bool Prefix() => CameraToolsWatchGuard.AllowActivate();
+    }
+
+    [HarmonyPatch]
+    internal static class CameraToolsChaseWatchPatch
+    {
+        static bool Prepare() => CameraToolsWatchGuard.CanPatch(CameraToolsBridge.ChaseStepMethod);
+        static MethodBase TargetMethod() => CameraToolsWatchGuard.Target(CameraToolsBridge.ChaseStepMethod);
+        static void Prefix() => CameraToolsWatchGuard.BeforeChaseStep();
     }
 
     [HarmonyPatch]

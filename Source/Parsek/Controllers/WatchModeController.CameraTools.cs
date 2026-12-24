@@ -32,6 +32,9 @@ namespace Parsek
         // with the planet low down and stand still high up, and the mod's camera with them.
         private Vector3d toolsPlaceFromPlanet;
         private float toolsLowestShipM;
+        // The watch view under the mod's camera, read as the mod is about to end.
+        private float toolsViewDistance;
+        private FlightCamera.Modes toolsViewMode;
 
         /// <summary>
         /// The mod gives stock's camera back before a watch starts and before the active vessel
@@ -66,6 +69,18 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The mod is about to give the camera back with the zoom and mode it found. The watch went
+        /// on underneath, so its own of now are kept for the view after.
+        /// </summary>
+        internal void OnCameraToolsReverting()
+        {
+            FlightCamera camera = FlightCamera.fetch;
+            if (camera == null) return;
+            toolsViewDistance = camera.Distance;
+            toolsViewMode = camera.mode;
+        }
+
+        /// <summary>
         /// The mod gave the camera back by pointing it at the active vessel. The watch camera goes
         /// on round the watched ship.
         /// </summary>
@@ -73,10 +88,13 @@ namespace Parsek
         {
             GhostPlaybackState state = FindWatchedGhostState();
             FlightCamera camera = FlightCamera.fetch;
+            if (camera != null) camera.mode = toolsViewMode;
             Transform target = state == null ? null
                 : GetWatchTarget(state.cameraPivot) ?? (state.ghost != null ? state.ghost.transform : null);
             if (camera == null || target == null) return;
+            // Stock clamps the zoom to 75..400 m on a Transform target.
             AimCameraAtGhostTarget(camera, target, "camera-tools-off");
+            camera.SetDistanceImmediate(toolsViewDistance);
             camera.pivotTranslateSharpness = 0f;
         }
 
@@ -107,7 +125,9 @@ namespace Parsek
         private Transform WatchCameraParent(FlightCamera camera)
         {
             if (camera == null) return null;
-            return toolsOn ? camera.GetPivot() : camera.transform.parent;
+            Transform parent = camera.transform.parent;
+            Transform pivot = camera.GetPivot();
+            return parent != pivot && parent != null && parent == cameraTools.Anchor ? pivot : parent;
         }
 
         private void EnsureCameraToolsFrameHook()
@@ -161,6 +181,20 @@ namespace Parsek
             Transform camera = FlightCamera.fetch.transform;
             camera.position -= (Vector3)CameraToolsRules.StandingStep(centre - held, cameraTools.SpeedLimit, drone.srfSpeed, elapsed);
             cameraTools.LastShipCentre = centre;
+        }
+
+        /// <summary>
+        /// Before the mod's own step of the chase camera. It aims at a point of the scene that
+        /// trails the ship, and corrects that point only for the origin shifts it sees, so the
+        /// point is put back where it was from the ship: from the anchor, which was the ship then.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal void OnCameraToolsChaseStep()
+        {
+            Vessel drone = FlightGlobals.ActiveVessel;
+            Transform anchor = cameraTools.Anchor;
+            if (!toolsOn || toolsMode != CameraToolsMode.Chase || anchor == null || !CameraDrone.Is(drone)) return;
+            cameraTools.ChaseAim = (Vector3)drone.CoM + (cameraTools.ChaseAim - anchor.position);
         }
 
         /// <summary>The mod's "maintain velocity": the camera flies on as the ship flew when it
@@ -241,6 +275,8 @@ namespace Parsek
             {
                 case CameraToolsMode.Chase:
                     if (ship == null) break;
+                    // The mod's aim point goes with its anchor.
+                    cameraTools.ChaseAim += ship.position - anchor.position;
                     anchor.position = ship.position;
                     KeepCameraToolsOverGround(camera, drone.mainBody);
                     break;

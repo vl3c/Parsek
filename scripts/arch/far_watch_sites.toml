@@ -190,6 +190,7 @@ members = [
 "Parsek.WatchModeController::DriveCameraTools()" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "design-far-watch.md 7.10: the mod films the drone; its camera is put on the watched ghost instead" }
 "Parsek.WatchModeController::HoldCameraToolsBeforeItsStep()" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "design-far-watch.md 7.10: a standing camera is held only while the active vessel is the drone" }
 "Parsek.WatchModeController::IsCameraToolsHolding()" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "design-far-watch.md 7.10: whether the active vessel is the drone" }
+"Parsek.WatchModeController::OnCameraToolsChaseStep()" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "design-far-watch.md 7.10: the chase camera's aim point is held from the drone, which the mod films" }
 "Parsek.WatchModeController::OnCameraToolsStarting()" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "design-far-watch.md 7.10: runs only with the drone active; an aim at the player's own ship becomes one at the drone, which stands for the watched ship" }
 "Parsek.WatchModeController::PressCameraToolsForSeam(string,string&)" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "design-far-watch.md 7.10: the test seam's Target Self button, which the mod reads from the active vessel" }
 "Parsek.WatchModeController::BuildWatchFocusSummary(Parsek.GhostPlaybackState)" = { count = 1, codes = ["WATCH-INTERNAL"], audit = "A WatchModeController.cs:640" }

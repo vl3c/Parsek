@@ -31,6 +31,7 @@ namespace Parsek
         internal const string TypeName = "CameraTools.CamTools";
         internal const string ActivateMethod = "CameraActivate";
         internal const string RevertMethod = "RevertCamera";
+        internal const string ChaseStepMethod = "UpdateDogfightCamera";
 
         private const BindingFlags Any = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
 
@@ -41,7 +42,7 @@ namespace Parsek
         private string missing = "";
         private FieldInfo fetch, active, mode, anchor, lastShipCentre, aimPart, shipRadius, presetPlace;
         private FieldInfo keepVelocity, orbitVelocity, startVelocity, startOrbit, randomMode, landingPlace;
-        private FieldInfo activeBeforeMap, activateInFlight, speedLimit;
+        private FieldInfo activeBeforeMap, activateInFlight, revertInFlight, speedLimit, chaseAim;
         private PropertyInfo path;
         private FieldInfo pathOnGround;
         private MethodInfo activate, revert;
@@ -84,6 +85,8 @@ namespace Parsek
             speedLimit = Field(type, "maxRelV", typeof(float));
             activeBeforeMap = Field(type, "wasActiveBeforeModeChange", typeof(bool));
             activateInFlight = Field(type, "activateWhenInFlightMode", typeof(bool));
+            revertInFlight = Field(type, "revertWhenInFlightMode", typeof(bool));
+            chaseAim = Field(type, "dogfightRotationTarget", typeof(Vector3));
             path = type.GetProperty("currentPath", Any);
             pathOnGround = path != null ? path.PropertyType.GetField("isGeoSpatial", Any) : null;
             if (pathOnGround == null) missing += " currentPath.isGeoSpatial";
@@ -192,6 +195,13 @@ namespace Parsek
             set { Set(ref aimPart, value); }
         }
 
+        /// <summary>The scene point the "inertial chase" camera looks at; it trails the ship's heading.</summary>
+        internal Vector3 ChaseAim
+        {
+            get { return Get<Vector3>(ref chaseAim); }
+            set { Set(ref chaseAim, value); }
+        }
+
         internal float ShipRadius { set { Set(ref shipRadius, value); } }
 
         /// <summary>A place clicked in the world, which the mod keeps as a scene position.</summary>
@@ -215,7 +225,8 @@ namespace Parsek
 
         /// <summary>
         /// Gives stock's camera back through the mod's own revert. While the map or a cabin shows,
-        /// the mod only remembers that it was on; that is taken back too.
+        /// the mod keeps the camera under its anchor and only remembers that it was on; it is made to
+        /// give the camera back, not start again, on the return to the flight view.
         /// </summary>
         internal void Release(string context)
         {
@@ -223,7 +234,9 @@ namespace Parsek
             if (tool == null) return;
             if (!IsActive)
             {
-                bool waiting = Get<bool>(ref activeBeforeMap) || Get<bool>(ref activateInFlight);
+                bool holdsCamera = Get<bool>(ref activeBeforeMap);
+                bool waiting = holdsCamera || Get<bool>(ref activateInFlight);
+                if (holdsCamera) Set(ref revertInFlight, true);
                 Set(ref activeBeforeMap, false);
                 Set(ref activateInFlight, false);
                 if (waiting)

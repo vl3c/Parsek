@@ -2345,6 +2345,8 @@ namespace Parsek
         internal bool PressCameraToolsForSeam(string what, out string answer) => watchMode.PressCameraToolsForSeam(what, out answer);
         /// <summary>Camera Tools' camera starts or ends during a watch (its two patched entry points).</summary>
         internal void OnCameraToolsStarting() => watchMode.OnCameraToolsStarting();
+        internal void OnCameraToolsReverting() => watchMode.OnCameraToolsReverting();
+        internal void OnCameraToolsChaseStep() => watchMode.OnCameraToolsChaseStep();
         internal void OnCameraToolsReverted() { if (!sceneChangeInProgress) watchMode.OnCameraToolsReverted(); }
         /// <summary>The watched ship's chosen mounted camera, for the seam's vkey probe.</summary>
         internal void ReadMountedCameraForSeam(out string name, out int index, out int count) => watchMode.ReadMountedCameraForSeam(out name, out index, out count);
