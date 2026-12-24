@@ -161,6 +161,32 @@ namespace Parsek.Tests.LoopRules
             Assert.Equal(0u, Again(f).Unit.ReaimPlan?.ArrivalStationPid ?? 0u);
         }
 
+        // catches: a unit kept as it was built although one of the two stations is no longer where it was then.
+        [Theory]
+        [InlineData(false, true)]
+        [InlineData(false, false)]
+        [InlineData(true, true)]
+        [InlineData(true, false)]
+        public void AChangeOfEitherStation_IsSeen_AndTheUnitBuiltAgain(bool route, bool start)
+        {
+            LoopFlight f = Fly(route, Station("K", "Kerbin", 200e3, 0.0, 0.0), Station("D", "Duna", 100e3, 0.0, 0.0));
+            uint pid = world.StationPids.Single(p => world.StationBody(p) == (start ? "Kerbin" : "Duna"));
+            OrbitSegment there = world.StationOrbit(pid);
+            string before = Signature(f);
+            Assert.Equal(before, Signature(f));
+            Change(pid, true);
+            Assert.NotEqual(before, Signature(f));
+            OrbitSegment later = there;
+            later.meanAnomalyAtEpoch -= 0.7;
+            world.AddStation(pid, null, "later", later);
+            Assert.NotEqual(before, Signature(f));
+            world.AddStation(pid, null, "back", there);
+            Assert.Equal(before, Signature(f));
+        }
+
+        private string Signature(LoopFlight f) => MissionLoopUnitBuilder.BuildSignature(
+            new List<Mission> { f.Mission }, f.Trees, f.Committed, 30.0, world.Bodies);
+
         // catches: the ship on its way put somewhere else because the player moved the station it was going to.
         [Theory]
         [InlineData(0.4)]

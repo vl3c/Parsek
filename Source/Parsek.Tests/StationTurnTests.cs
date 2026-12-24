@@ -151,6 +151,68 @@ namespace Parsek.Tests
             Assert.Equal(2000.0, new MoonOrbits(1000.0).Nearest(2000.0));
         }
 
+        // catches: a window given up when a steeply tilted station's exit answers every try with nearly the opposite one.
+        [Theory]
+        [InlineData(-0.97)]
+        [InlineData(-0.5)]
+        [InlineData(0.3)]
+        public void ALaunchTurn_SettlesWhereTheAnswerMeetsTheQuestion(double slope)
+        {
+            const double lap = 3000.0;
+            MoonTurnAnswer Solve(double ut) => new MoonTurnAnswer { PsiDeg = 40.0 + slope * 360.0 * (ut - 1e6) / lap };
+            MoonWindowTurn turn = MoonLaunchTurns.Settle(1e6, 0.0, lap, Solve);
+            Assert.Null(turn.Decline);
+            Assert.InRange(Math.Abs(OrbitArrivalTurn.Wrap180(turn.ShiftSeconds / lap * 360.0 - Solve(1e6 + turn.ShiftSeconds).PsiDeg)), 0.0, 0.01);
+        }
+
+        // catches: a window off a station with no launch at all, or one off its laps, where no turn follows the station.
+        [Theory]
+        [InlineData(true, true)]
+        [InlineData(false, true)]
+        [InlineData(false, false)]
+        public void AStart_LeavesOnAWholeLap_WhereNoTurnDoes(bool lapsOnly, bool neverSettles)
+        {
+            const double lap = 3000.0, late = 250.0, best = 1000.0;
+            int asked = 0;
+            MoonTurnAnswer Solve(double ut) => neverSettles
+                ? new MoonTurnAnswer { PsiDeg = asked++ % 2 == 0 ? 170.0 : 10.0 } : new MoonTurnAnswer { PsiDeg = 36.0 };
+            var laps = new MoonGroundSteps(lap, w => w * lap, ut => default(MoonTurnAnswer), late);
+            MoonLaunchTurns turns = MoonLaunchTurns.FromStation(w => 1e6 + w * lap, w => best, lap, Solve, laps, lapsOnly);
+            MoonWindowTurn turn = turns.For(4);
+            Assert.Null(turn.Decline);
+            Assert.Equal(lapsOnly || neverSettles, turn.ExitFixed);
+            if (turn.ExitFixed)
+            {
+                Assert.Equal(0.0, turn.TurnDegrees);
+                Assert.Equal(0.0, Math.IEEERemainder(4 * lap + turn.ShiftSeconds - late, lap), 6);
+                Assert.InRange(Math.Abs(turn.ShiftSeconds + best), 0.0, 0.5 * lap);
+            }
+            else
+                Assert.Equal(36.0, turn.TurnDegrees);
+        }
+
+        // ------------------------------------------------------------------ the turn as it is drawn
+
+        // catches: the ship's samples beside the station turned twice, or its approach shifted by the wait of the arrival.
+        [Fact]
+        public void TheTurnOfAnArrivalAtAStation_LeavesTheSamplesAsRecorded_AndShiftsNothingByItself()
+        {
+            LaunchSideTurn turn = LaunchSideTurn.AtStation(30.0, 500.0, "Duna", 65517.859, null);
+            Assert.True(turn.IsArrival);
+            Assert.False(turn.PiecesTurnTheirSamples);
+            Assert.True(LaunchSideTurn.AtArrival(30.0, 500.0, "Duna", 65517.859).PiecesTurnTheirSamples);
+
+            var clock = new LaunchCutClock(new[] { 100.0 }, new[] { 40.0 }, 400.0);
+            Assert.Null(clock.TurnsAlone);
+            LaunchCutClock turned = LaunchCutClock.WithArrivalTurn(clock, turn), alone = turned.TurnsAlone;
+            Assert.Same(turn, alone.TurnAt(600.0));
+            Assert.True(alone.ShiftsNothing);
+            Assert.False(turned.ShiftsNothing);
+            Assert.NotEqual(0.0, turned.ShiftAt(200.0));
+            Assert.Equal(0.0, alone.ShiftAt(200.0));
+            Assert.Same(alone, turned.TurnsAlone);
+        }
+
         // ------------------------------------------------------------------ the axis of the solve
 
         // catches: the way in to a tilted station aimed at a turn about the pole.

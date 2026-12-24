@@ -152,6 +152,7 @@ namespace Parsek.Tests
                 lines.Clear();
                 lines.AddRange(plans);
                 ParsekLog.ResetRateLimitsForTesting();
+                Parsek.Reaim.ReaimPlaybackResolver.Shared.ResetForTesting(); // a window the audit solved says its lines no more
 
                 var dry = new RouteLaneDryFlight((F.Loaded)null, m.SwitchOnUT - 5.0, lines) { Source = m.Tree, BootSeconds = late ? 180.0 : 60.0, SceneSeconds = late ? 30.0 : 4.0 };
                 dry.Env.Resource = "LiquidFuel";
