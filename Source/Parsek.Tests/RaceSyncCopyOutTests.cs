@@ -425,6 +425,25 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.EndsWith("[INFO][RaceSync] carried trees=1 reasons=inert"));
         }
 
+        /// <summary>
+        /// A flight was taken back, and only the standing before that lists it. While that standing's file does not read
+        /// a look at the older save, which still has the flight, is no playing on.
+        /// </summary>
+        [Fact]
+        public void AnOlderStandingThatDoesNotRead_StillSaysWhatWasOut()
+        {
+            source.Flights.Add(b);
+            Session();
+            source.Flights.Remove(b);
+            Session();
+            folder.Files["own/standings/000001.pstd"] = new byte[] { 1 };
+            source.Flights.Add(b);
+            StartGame();
+            Session(loadedSave: true);
+            Assert.Contains(logLines, l => l.Contains("[RaceSync] not shared: reason=withdrawal"));
+            Assert.Equal(2, OwnMirror.Scan(folder, Me).HighestSeq);
+        }
+
         /// <summary>The standing before it is dated ahead, and the unread one had set that right.</summary>
         [Fact]
         public void AnUnreadStanding_ThatSetTheClockRight_IsNotFollowedByAnother()

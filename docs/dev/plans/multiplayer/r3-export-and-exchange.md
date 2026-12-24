@@ -2054,6 +2054,8 @@ S9 flew on 2026-12-23 (`r0-spikes.md`, "As flown"); this text is written to its 
   - **What a deleted standing said** stays in `own/index.cfg` (`OwnHistory`): every flight's id with its ends, which
     tells a look at an older save from playing on, and the number each date was first shared under. That is
     written before the first file goes; when it cannot be, nothing goes. It survives another `indexVersion`.
+    The flights of the standings that are still here are in it too (2026-12-24): one whose file does not read any
+    more would otherwise make a look at an older save pass for playing on.
   - A file that is of use again (an older version of a flight came back) gets its three days anew, and a mark
     later than the clock counts from now.
   - `.parsek-part` files in the own shared subfolder go the same way. Other names there are left alone.

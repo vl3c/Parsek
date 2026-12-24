@@ -62,7 +62,7 @@ namespace Parsek
         /// <summary>Since when the shared folder answers without own standings that were in it; null when none is missing.</summary>
         private DateTime? awaitedSince;
 
-        /// <summary>Empty until a standing is deleted: before that the standings say it themselves.</summary>
+        /// <summary>The flights of every standing, and the dates of those that were deleted.</summary>
         internal readonly OwnHistory History = new OwnHistory();
 
         internal int Count => byName.Count;
