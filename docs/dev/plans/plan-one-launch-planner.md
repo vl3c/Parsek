@@ -99,6 +99,7 @@ is theirs.
 | Step | Work | What the player sees | State |
 |---|---|---|---|
 | 0 | PR 3584, ground launches of routes leave when the station passes over the launch site | route launches from the ground | MERGED 2026-12-23 |
+| 0b | A run from the ground on to a second station times that dock too (`StationLegOn`, `plan-route-catch-up-hop.md` section 9); the third dock of a run from a station is timed when more follow; a tilted station is not met on its other pass | such a ship docks at the real second station | BUILT 2026-12-24, no lane flown: no recording has the shape |
 | 1a | `MissionTripReader` reads the trip; each loop-unit build writes it as a `Mission trip:` line and says whether it agrees with the route | nothing | MERGED 2026-12-23 (PR 3595) |
 | P | The departure turn of flights that start in an orbit, a two-lane fix of the path solver | no jump when such a loop leaves its planet | MERGED 2026-12-23 (PR 3593) |
 | 1b | The station fields of `Mission.Route*` are replaced by the trip | nothing | BUILT 2026-12-24 (PR 3613), eight route lanes green |
@@ -137,6 +138,8 @@ Each is a todo entry of that name in `docs/dev/todo-and-known-bugs.md`, which ho
 |---|---|
 | ~~`LOOP-EXTRA-LAPS-MOVE-A-LATER-LANDING`~~ | BUILT 2026-12-24, not flown: after changed laps the ship waits in its last orbit until its place is under it, on a pass in the recorded direction (`LandingAfterLaps.cs`); a depot left in orbit flies on, a dock in orbit after the landing refuses changed laps; a running route's cursor comes down to the new launch list; a dropped stage that would come down beside its place is not drawn; left: `LOOP-LANDING-WAIT-MAP-LINE-JUMPS` |
 | ~~`ROUTE-GROUND-PAUSE-PER-DOCK`~~ | BUILT 2026-12-24: a ground stop with several docks waits 10 s once; no fixture has the shape, its recording lane is described in the todo |
+| ~~`ROUTE-GROUND-SECOND-STATION-NOT-TIMED`~~, ~~`ROUTE-GROUND-LAUNCH-ON-THE-OTHER-PASS`~~ | fixed 2026-12-24 (step 0b); the recording lane is described in the todo |
+| `ROUTE-LATER-STATIONS-NOT-TIMED` | the fourth place of a run and later ones, and a run that comes back after the next station, are flown as recorded |
 | `ROUTE-STATION-FLOWN-IN-THE-RECORDING-READS-MOVED` | the ceiling for a station the flight itself pushed; the owner's number is asked when it is built |
 | ~~`ROUTE-COUNTDOWN-IGNORES-EARLY-LAUNCH`~~ | the ladder half fixed 2026-12-24 with step 4 |
 | ~~`LOOP-TIMED-FROM-REPLACED-ATTEMPT`~~ | fixed 2026-12-24: after a Re-Fly the loop, the tab and the Log read the attempt that counts; lane LX-3 green |

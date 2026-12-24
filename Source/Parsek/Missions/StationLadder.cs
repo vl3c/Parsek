@@ -68,6 +68,15 @@ namespace Parsek
         /// <summary>How many of the ladder's later places (<see cref="StationLadderInput.Later"/>)
         /// lie before this dock and move it.</summary>
         public int LaterPlaces;
+        /// <summary>How the run meets this station, or its moon, on a run flown turned
+        /// (<see cref="StationLadderInput.Overhead"/>); null on a run from a station, whose
+        /// <see cref="BiasSeconds"/> is the same for every launch.</summary>
+        public ITurnedLaunchGrid Passes;
+
+        /// <summary>The bias a launch <paramref name="offsetSeconds"/> after the recorded one meets this
+        /// station with: later waits then add to its error like on a run from a station. Pure.</summary>
+        public double BiasAt(double offsetSeconds)
+            => Passes == null ? BiasSeconds : Passes.LeftoverOrNaN(offsetSeconds) - offsetSeconds;
     }
 
     /// <summary>
@@ -519,16 +528,7 @@ namespace Parsek
                 input.SpanSeconds = coast.SpanSeconds;
             else if (circling != null)
                 input.SpanSeconds = circling.SpanSeconds;
-            if (stay.IsSet || coastBack != null || circlingBack != null)
-                ApplyLaterPlaces(input, stay, coastBack, circlingBack);
-            // Also while the later dock is not timed: a run under way keeps the laps it was launched with.
-            if (input.Later.Length > 0)
-                input.CirclingBack = circlingBack;
-            // With nowhere to wait before it the next station cannot be met on purpose (its dock
-            // is then flown as recorded): what the recording holds decides that, never the stations.
-            input.MeetsNext = Array.Exists(input.Strict, s => s.Role == StationRole.Next && s.LaterPlaces > 0);
-            if (!input.MeetsNext)
-                input.Strict = Array.FindAll(input.Strict, s => s.Role != StationRole.Next);
+            ApplyLegOn(input, new StationLegOn { Stay = stay, Coast = coastBack, Circling = circlingBack });
             // The same for a way back beside a circling way out: the ship circles to meet the
             // destination, and asking for both would wait for the day both stand as recorded.
             if (circling != null)
@@ -536,7 +536,7 @@ namespace Parsek
             return true;
         }
 
-        private static StationLadderStrict ToStrict(PhaseConstraint c, double ut0)
+        private static StationLadderStrict ToStrict(PhaseConstraint c, double ut0, StationOverhead passes = null)
         {
             // With no lead stretch the ship cannot take up an error, and a ladder always has a
             // launch without one (the destination's own grid at the latest).
@@ -544,6 +544,7 @@ namespace Parsek
                 c.StationToleranceSeconds = MissionPeriodicity.MinStationToleranceSeconds;
             return new StationLadderStrict
             {
+                Passes = passes,
                 Role = c.Role,
                 StationPid = c.AnchorVesselPid,
                 PeriodSeconds = c.PeriodSeconds,
@@ -624,14 +625,15 @@ namespace Parsek
 
         /// <summary>
         /// The schedule of a flight from the ground to <paramref name="station"/>: every launch on a
-        /// pass of <paramref name="overhead"/>, spaced and numbered like every other chain. False
+        /// pass of <paramref name="overhead"/>, spaced and numbered like every other chain;
+        /// <paramref name="next"/> is the leg on to one more station, null for none. False
         /// when the input is degenerate. Pure apart from one Verbose line.
         /// </summary>
         internal static bool TryBuildOverheadSchedule(
             in PhaseConstraint station, StationOverhead overhead, double ut0, double floorUT,
             out MissionRelaunchSchedule schedule, double minSpacingSeconds,
             IReadOnlyList<StationCommittedLaunch> committedLaunches, StationLadderBase ladderBase,
-            string tag, double buildUT = double.NaN)
+            string tag, double buildUT = double.NaN, StationLegOn next = null)
         {
             schedule = null;
             if (overhead == null || !IsValidLadderStation(station)
@@ -647,12 +649,17 @@ namespace Parsek
                 DestinationPid = station.AnchorVesselPid,
                 DestinationPeriodSeconds = station.PeriodSeconds,
                 DestinationBiasSeconds = station.LivePhaseBiasSeconds,
-                Strict = new[] { ToStrict(destination, ut0) },
+                Strict = new[] { ToStrict(destination, ut0, overhead) },
                 Overhead = overhead,
                 CapSeconds = WaitCapSeconds,
                 Rule = LaunchRule,
                 Tag = string.IsNullOrEmpty(tag) ? "?" : tag,
             };
+            if (next != null)
+            {
+                input.Strict = new[] { input.Strict[0], ToStrict(next.Station, ut0, next.Passes) };
+                ApplyLegOn(input, next);
+            }
             var candidate = new MissionRelaunchSchedule(
                 input, floorUT, minSpacingSeconds, ladderBase, committedLaunches, buildUT);
             if (double.IsNaN(candidate.FirstLaunchUT) && !candidate.IsPendingNoLaunch)
@@ -663,7 +670,9 @@ namespace Parsek
                 var ic = CultureInfo.InvariantCulture;
                 ParsekLog.Verbose("MissionPeriodicity",
                     $"station overhead schedule: mission={input.Tag} station={input.DestinationPid.ToString(ic)} [{overhead}] " +
-                    $"tol={input.Strict[0].ToleranceSeconds.ToString("F2", ic)}s floor={floorUT.ToString("F2", ic)} " +
+                    $"tol={input.Strict[0].ToleranceSeconds.ToString("F2", ic)}s " +
+                    (next != null ? FormatNext(new[] { next.Station }, input) + $"passes=[{next.Passes?.ToString() ?? "unread"}] waits={input.Later.Length.ToString(ic)} " : "") +
+                    $"floor={floorUT.ToString("F2", ic)} " +
                     $"minSpacing={candidate.MinSpacingSeconds.ToString("F2", ic)}s base=[{ladderBase}] " +
                     $"firstLaunch={(candidate.IsPendingNoLaunch ? "none" : candidate.FirstLaunchUT.ToString("F2", ic))} " +
                     $"kept={candidate.CommittedLaunchesKept.ToString(ic)} buildUT={buildUT.ToString("F2", ic)}");
@@ -698,7 +707,7 @@ namespace Parsek
                     new StationLadderStrict
                     {
                         Role = StationRole.Destination, PeriodSeconds = moon.PeriodSeconds,
-                        ToleranceSeconds = moon.ToleranceSeconds, DockUT = lastTimedEventUT,
+                        ToleranceSeconds = moon.ToleranceSeconds, DockUT = lastTimedEventUT, Passes = moon,
                     },
                 },
                 Overhead = moon,
@@ -770,21 +779,27 @@ namespace Parsek
         {
             if (!next.IsSet || !IsLadderConstraintSet(extraction.Constraints))
                 return false;
-            bool read = TryBuildStartStationConstraint(
-                nextLock, extraction.UT0, StationRole.Next, out PhaseConstraint station);
-            if (!read)
-                station = new PhaseConstraint
-                {
-                    Kind = ConstraintKind.VesselOrbital,
-                    PeriodSeconds = double.NaN,
-                    PhaseOffsetSeconds = (nextLock.HaveCandidate ? nextLock.Candidate.UT : next.DockUT) - extraction.UT0,
-                    AnchorVesselPid = next.StationPid,
-                    LivePhaseBiasSeconds = double.NaN,
-                    StationToleranceSeconds = double.NaN,
-                    Role = StationRole.Next,
-                };
-            extraction.Constraints.Add(station);
+            extraction.Constraints.Add(NextConstraint(nextLock, extraction.UT0, next, out bool read));
             return read;
+        }
+
+        /// <summary>The constraint of the station a run flies on to, whatever it started from; with no
+        /// period and <paramref name="read"/> false while its live station is not where the recording had
+        /// it. Pure.</summary>
+        internal static PhaseConstraint NextConstraint(
+            in StationLockResult nextLock, double ut0, in StationLockFocus next, out bool read)
+        {
+            read = TryBuildStartStationConstraint(nextLock, ut0, StationRole.Next, out PhaseConstraint station);
+            return read ? station : new PhaseConstraint
+            {
+                Kind = ConstraintKind.VesselOrbital,
+                PeriodSeconds = double.NaN,
+                PhaseOffsetSeconds = (nextLock.HaveCandidate ? nextLock.Candidate.UT : next.DockUT) - ut0,
+                AnchorVesselPid = next.StationPid,
+                LivePhaseBiasSeconds = double.NaN,
+                StationToleranceSeconds = double.NaN,
+                Role = StationRole.Next,
+            };
         }
 
         // " next=[...]" of the build line for a set that names a next station, else nothing.

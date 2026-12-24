@@ -1223,9 +1223,12 @@ The rule as the player meets it:
 5. Where so few passes count that waiting for the station's recorded place in space would bring launches more often, the route keeps that wait.
 6. One ship at a time, as in 8.3: the next one leaves on the first good pass after the last one's run has ended.
 
-These routes keep their launch windows for now: a second station on the way, a stop on the ground on the way (its docked time is cut short, which would move the station against the ground), a flight that leaves the planet. A flight recorded without an approach measured against the station ends as far from the live station's port as the station passes beside its recorded place, at most the limit of rule 4.
+7. The station passes the turned meeting point the way the ship comes in, within a tenth of its speed (about 6 degrees). Half a turn of the planet later a steeply tilted station crosses the same point the other way; that pass is left out.
+8. A run that flies on to a second station docks at the real one too: the ship waits docked at the first station, or circles after it as in 8.3, until the second one stands to the turned path as recorded. A launch for which no such wait exists is left out, and the route waits while the second station is gone or off its recorded orbit. Any station after the second is flown to as recorded, and the second one as well when the run later comes back to the first.
 
-Status 2026-12-23: built. Sums, drawing and tests: `docs/dev/plans/plan-route-catch-up-hop.md` section 9.
+These routes keep their launch windows for now: a stop on the ground on the way (its docked time is cut short, which would move the station against the ground), a flight that leaves the planet. A flight recorded without an approach measured against the station ends as far from the live station's port as the station passes beside its recorded place, at most the limit of rule 4.
+
+Status 2026-12-24: built, rules 7 and 8 without a flight yet. Sums, drawing and tests: `docs/dev/plans/plan-route-catch-up-hop.md` section 9.
 
 ### 8.6 A planet and its own moon: the whole flight is turned to where the moon is now
 

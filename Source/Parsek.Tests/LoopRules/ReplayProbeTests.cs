@@ -340,7 +340,7 @@ namespace Parsek.Tests.LoopRules
         {
             LoopFlight f = LoopFlight.Fixture(world, fixture).AsRoute();
             var probe = new ReplayProbe(f);
-            double launch = RuleAudit.LaunchTimes(f.Unit, 1)[0].UT, span = f.Unit.SpanEndUT - f.Unit.SpanStartUT, worst = 0.0;
+            double launch = LaunchTable.First(f.Unit, 1)[0].UT, span = f.Unit.SpanEndUT - f.Unit.SpanStartUT, worst = 0.0;
             int beside = 0;
             for (int n = 0; n < 1500; n++)
             {
