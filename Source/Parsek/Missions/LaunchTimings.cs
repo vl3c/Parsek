@@ -172,6 +172,14 @@ namespace Parsek
         /// <summary>How the path of every launch is turned; null when each is flown as recorded.</summary>
         internal virtual LoopPathTurn PathTurn => null;
 
+        /// <summary>The same for <paramref name="recordingId"/>: a ship left behind where the others wait in a low
+        /// orbit keeps the turn it was brought up with.</summary>
+        internal virtual LoopPathTurn PathTurnOf(string recordingId) => PathTurn;
+
+        /// <summary>The wait in its low orbit of the launch up at <paramref name="ut"/>, with the head at recorded
+        /// time <paramref name="loopUT"/>; the default for one that flies none.</summary>
+        internal virtual LoopPathTurn.Wait PathWait(double ut, double loopUT) => default(LoopPathTurn.Wait);
+
         /// <summary>True when every launch's ships are aimed again at the planet's moon on the way, so
         /// each launch has orbits of its own.</summary>
         internal virtual bool AimsItsCoasts => false;
@@ -276,7 +284,8 @@ namespace Parsek
         internal override bool TryGetCircling(
             long launch, bool later, out LadderCircling circling, out CirclingDeparture departure)
         {
-            circling = !schedule.TryGetLadderLaunch(launch, out LadderLaunch l) ? null
+            // A wait in the orbit the ship flew burns nothing.
+            circling = schedule.WaitsInFlownOrbit || !schedule.TryGetLadderLaunch(launch, out LadderLaunch l) ? null
                 : later ? l.CirclingBack : l.Circling;
             departure = later ? schedule.LadderCirclingBackTable : schedule.LadderCirclingTable;
             return circling != null;
@@ -335,6 +344,8 @@ namespace Parsek
 
         internal override bool PlaysOnAfterWait(string recordingId, out double waitUT)
         {
+            if (schedule.GoesOnBesideTheWait(recordingId, out waitUT))
+                return true;
             LandingAfterLaps landing = schedule.Landing;
             waitUT = landing?.Wait?.HoldUT ?? double.NaN;
             return landing?.Wait != null && landing.PlaysOn(recordingId);
@@ -344,6 +355,11 @@ namespace Parsek
             => schedule.LeavesOutDroppedStage(index, launch);
 
         internal override LoopPathTurn PathTurn => schedule.PathTurn;
+        internal override LoopPathTurn PathTurnOf(string recordingId)
+            => schedule.GoesOnBesideTheWait(recordingId, out _) ? LoopPathTurn.WithGround : schedule.PathTurn;
+        internal override LoopPathTurn.Wait PathWait(double ut, double loopUT)
+            => schedule.TryResolveActiveLaunch(ut, out double launchUT, out long launch)
+                ? schedule.PathWait(launch, loopUT, (ut - launchUT) - (loopUT - spanStartUT)) : default(LoopPathTurn.Wait);
         internal override bool AimsItsCoasts => schedule.AimsItsCoasts;
         internal override bool TryGetAimedLaunch(long launch, out MoonTurn moon, out double offsetSeconds)
             => schedule.TryGetAimedLaunch(launch, out moon, out offsetSeconds);
