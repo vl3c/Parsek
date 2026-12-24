@@ -288,8 +288,7 @@ namespace Parsek
                 if (string.IsNullOrEmpty(extraction.LaunchBodyName) || double.IsNaN(extraction.UT0))
                     return NoConstraint(result, "no launch body to phase against");
                 string stationBody = live.Elements.bodyName;
-                if (stationBody != extraction.LaunchBodyName
-                    && !MissionPeriodicity.HasOrbitalConstraintForBody(extraction.Constraints, stationBody))
+                if (!MissionPeriodicity.FliesRoundBody(extraction.Constraints, extraction.LaunchBodyName, stationBody, bodyInfo))
                     return NoConstraint(result, "station orbits '" + (stationBody ?? "?") +
                         "', which the mission does not enter");
                 double dockPeriod = match.PeriodSeconds;

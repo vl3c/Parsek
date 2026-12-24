@@ -8,6 +8,13 @@ namespace Parsek
     // and one schedule when one period does not fit them all.
     internal static partial class MissionLoopUnitBuilder
     {
+        private static bool LeavesAMoonForAStationOfItsPlanet(in LaunchPlanRequest request)
+        {
+            string launchBody = request.Extraction.LaunchBodyName;
+            return TryFindStation(request.Extraction, request.StationLock, out PhaseConstraint station)
+                && station.BodyName != launchBody && station.BodyName == request.Bodies?.ReferenceBodyName(launchBody);
+        }
+
         /// <summary>
         /// Times the launches by the periods after which everything the flight needs is back in place
         /// (<see cref="LaunchPlanRequest.Periods"/>): whole multiples of the one period that fits, or a
@@ -20,6 +27,10 @@ namespace Parsek
                 return request.Periods.Support == Support.UnsupportedCrossParent ? LaunchRefusals.ToAnotherPlanet
                     : request.Periods.Support == Support.UnsupportedRendezvous ? LaunchRefusals.StationNotUsable
                     : LaunchRefusals.NoCommonPeriod;
+            // A route's cargo does not wait the years until a moon it left, that moon's ground and a station of the
+            // planet all stand as recorded.
+            if (request.Mission.IsRouteOwned && LeavesAMoonForAStationOfItsPlanet(request))
+                return LaunchRefusals.StationNotUsable;
             Mission mission = request.Mission;
             RecordingTree tree = request.Tree;
             ConstraintExtraction extraction = request.Extraction;

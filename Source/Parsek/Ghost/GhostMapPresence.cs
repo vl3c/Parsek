@@ -1388,6 +1388,7 @@ namespace Parsek
             double liveUT = CurrentUTNow();
             return new LoopTurnBack
             {
+                ReplayOffsetSeconds = loopEpochShiftSeconds,
                 PathTurn = pathTurn,
                 ConicsTurnFromUT = conicsTurnFromUT,
                 KnobShiftSeconds = GhostPlaybackLogic.ComputeUnitMemberBodyFixedShiftSeconds(

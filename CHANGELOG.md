@@ -46,8 +46,8 @@ Not released yet.
   included, and meet the station, base or moon at the end. (REAIM-MOON-LAUNCH)
 - **The map icon of a looped ship no longer jumps away for a moment** as it leaves a planet for
   another one, or a moon on the way home. (LOOP-FROM-A-MOON-NOT-TIMED)
-- **Loops and routes to a moon, or home from it, launch about once a day,** when it stands over the
-  launch site or their station there fits; to Minmus with one small burn on the way. (MOON-TURN)
+- **Loops and routes to a moon, or home from it, launch about once a day,** or when their stations
+  fit, at both ends of a route; to Minmus with one small burn on the way. (MOON-TURN)
 - **A looped flight to another planet starts with a fresh launch when you switch it on,** never
   with a first ship that is already on its way. (REAIM-LAUNCH-BEFORE-LOOP-ANCHOR)
 - **Looped flights with gravity assists, there and back, or ending round the Sun now meet every

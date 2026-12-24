@@ -120,16 +120,15 @@ namespace Parsek
         internal static double ComputeUnitMemberCoastLeadSeconds(
             in LoopUnit unit, double currentUT, double loopUT, IPlaybackTrajectory traj)
         {
-            double lead = ComputeUnitCoastLeadSeconds(unit, currentUT, loopUT);
-            if (lead == 0.0)
-                lead = PlayOnLeadSeconds(unit, currentUT, loopUT, traj);
+            double lead = ComputeUnitCoastLeadSeconds(unit, currentUT, loopUT)
+                + PlayOnLeadSeconds(unit, currentUT, loopUT, traj);
             return MemberTakesCoastLead(unit, currentUT, loopUT, traj, lead) ? lead : 0.0;
         }
 
         /// <summary>
         /// The lead of a ship or stage left in orbit after the wait before another ship's landing
-        /// (<see cref="LandingAfterLaps.PlaysOn"/>): the whole wait, so it goes on from where the
-        /// wait's own lead left it. 0 up to the wait's end, for everything else, and when the clock does not
+        /// (<see cref="LandingAfterLaps.PlaysOn"/>): the whole wait and every change of the clock since, so it goes
+        /// on from where the wait's own lead left it. 0 up to the wait's end, for everything else, and when the clock does not
         /// read <paramref name="loopUT"/> now. Pure.
         /// </summary>
         internal static double PlayOnLeadSeconds(
@@ -141,15 +140,19 @@ namespace Parsek
             SpanLoopFrame frame = ComputeUnitLoopFrame(unit, currentUT);
             if (!frame.Resolved || Math.Abs(frame.LoopUT - loopUT) > CoastLeadAgreeSeconds)
                 return 0.0;
-            return HoldSecondsAt(timing.Inserts, waitUT);
+            return ChangedSecondsBetween(timing, waitUT, loopUT);
         }
 
-        private static double HoldSecondsAt(IReadOnlyList<LoopInsert> inserts, double holdUT)
+        // How much longer than recorded the clock takes from `fromUT` to `untilUT`, that one not counted.
+        private static double ChangedSecondsBetween(in LaunchTimingEntry timing, double fromUT, double untilUT)
         {
             double seconds = 0.0;
-            for (int i = 0; i < (inserts?.Count ?? 0); i++)
-                if (inserts[i].Holds && inserts[i].Applies && inserts[i].AtUT == holdUT)
-                    seconds += inserts[i].Seconds;
+            for (int i = 0; i < (timing.Inserts?.Count ?? 0); i++)
+                if (timing.Inserts[i].Holds && timing.Inserts[i].Applies && timing.Inserts[i].AtUT >= fromUT && timing.Inserts[i].AtUT < untilUT)
+                    seconds += timing.Inserts[i].Seconds;
+            for (int i = 0; i < (timing.Cuts?.Count ?? 0); i++)
+                if (timing.Cuts[i].StartUT >= fromUT && timing.Cuts[i].StartUT < untilUT)
+                    seconds -= timing.Cuts[i].LengthSeconds;
             return seconds;
         }
 
@@ -266,28 +269,46 @@ namespace Parsek
                 && TryGetAimedArrivalHold(unit, currentUT, out LoopInsert arrival))
                 return WidenBoundsByHolds(
                     new[] { arrival }, segment.startUT, segment.endUT, loopUT, ref startUT, ref endUT);
+            if (unit.Launches.PlaysOnAfterWait(recordingId, out double waitUT))
+                return unit.Launches.TryGetActiveTiming(currentUT, out _, out LaunchTimingEntry timing)
+                    && WidenBoundsByPlayOn(
+                        timing, waitUT, segment.startUT, segment.endUT, loopUT, ref startUT, ref endUT);
+            if (TryWidenStretchedCoast(unit, segment, currentUT, loopUT, recordingId, ref startUT, ref endUT))
+                return true;
             if (!TryGetActiveCoastHolds(unit, currentUT, out IReadOnlyList<LoopInsert> inserts))
                 return false;
-            if (unit.Launches.PlaysOnAfterWait(recordingId, out double waitUT))
-                return WidenBoundsByPlayOn(
-                    inserts, waitUT, segment.startUT, segment.endUT, loopUT, ref startUT, ref endUT);
             return WidenBoundsByHolds(inserts, segment.startUT, segment.endUT, loopUT, ref startUT, ref endUT);
+        }
+
+        // A coast to or from a moon that is flown longer or shorter (MoonWay) is one orbit in two pieces, with the
+        // clock's change between them: each piece shows all of it.
+        private static bool TryWidenStretchedCoast(
+            in LoopUnit unit, in OrbitSegment segment, double currentUT, double loopUT, string recordingId,
+            ref double startUT, ref double endUT)
+        {
+            if (!(loopUT >= segment.startUT && loopUT <= segment.endUT)
+                || !TryGetAimedLaunch(unit, currentUT, PrimaryCopyCycle, out MoonTurn moon, out MoonLaunch aim, out _)
+                || !moon.TryGetStretchAt(recordingId, aim, segment, out double beforeSeconds, out double afterSeconds))
+                return false;
+            startUT -= beforeSeconds;
+            endUT += afterSeconds;
+            return true;
         }
 
         /// <summary>The bounds of <see cref="TryWidenCoastHoldBounds"/> for a ship that plays on after the
         /// wait at <paramref name="holdUT"/>: its epoch shift stays the one from before the wait, so
-        /// whatever ends or starts after the hold does so later by the wait. Pure.</summary>
+        /// whatever ends or starts after a change of the clock does so later by it. Pure.</summary>
         internal static bool WidenBoundsByPlayOn(
-            IReadOnlyList<LoopInsert> inserts, double holdUT, double segmentStartUT, double segmentEndUT,
+            in LaunchTimingEntry timing, double holdUT, double segmentStartUT, double segmentEndUT,
             double loopUT, ref double startUT, ref double endUT)
         {
             if (!(loopUT >= segmentStartUT && loopUT <= segmentEndUT) || !(segmentEndUT > holdUT))
                 return false;
-            double seconds = HoldSecondsAt(inserts, holdUT);
-            if (segmentStartUT > holdUT)
-                startUT += seconds;
-            endUT += seconds;
-            return seconds > 0.0;
+            double before = ChangedSecondsBetween(timing, holdUT, segmentStartUT);
+            double all = ChangedSecondsBetween(timing, holdUT, segmentEndUT);
+            startUT += before;
+            endUT += all;
+            return before != 0.0 || all != 0.0;
         }
 
         /// <summary>The bounds of <see cref="TryWidenCoastHoldBounds"/> over a launch's waits: a hold

@@ -29,6 +29,10 @@ namespace Parsek
         /// <summary>Whole laps of an orbit between two stations' (<see cref="LadderCircling"/>): saved
         /// among a run's waits, never a place of a wait search.</summary>
         CirclingLaps = 7,
+        /// <summary>A coast between a planet and its moon flown longer or shorter (<see cref="MoonWay"/>), and
+        /// the wait in a low orbit on the way home. Saved like the circling.</summary>
+        CoastStretch = 8,
+        LowOrbit = 9,
     }
 
     /// <summary>What a meeting is with: the thing whose period the error is wrapped into.</summary>

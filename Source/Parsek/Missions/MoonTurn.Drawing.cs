@@ -11,20 +11,20 @@ namespace Parsek
         private readonly struct SurfaceKey : IEquatable<SurfaceKey>
         {
             private readonly string recordingId;
-            private readonly double offset;
+            private readonly MoonLaunch launch;
 
-            internal SurfaceKey(string recordingId, double offset)
+            internal SurfaceKey(string recordingId, in MoonLaunch launch)
             {
                 this.recordingId = recordingId;
-                this.offset = offset;
+                this.launch = launch;
             }
 
             public bool Equals(SurfaceKey other)
-                => offset == other.offset && string.Equals(recordingId, other.recordingId, StringComparison.Ordinal);
+                => launch.Equals(other.launch) && string.Equals(recordingId, other.recordingId, StringComparison.Ordinal);
 
             public override bool Equals(object other) => other is SurfaceKey key && Equals(key);
 
-            public override int GetHashCode() => recordingId.GetHashCode() ^ offset.GetHashCode();
+            public override int GetHashCode() => recordingId.GetHashCode() ^ launch.GetHashCode();
         }
 
         private sealed class AimedSurface
@@ -45,26 +45,25 @@ namespace Parsek
         private TrajectoryMath.BoundaryFrame.BodyRotation planetBody;
 
         /// <summary>
-        /// The orbits recording <paramref name="recordingId"/> is drawn on by a flight launched
-        /// <paramref name="offsetSeconds"/> after the recorded one, about the unturned planet, and
+        /// The orbits recording <paramref name="recordingId"/> is drawn on by <paramref name="launch"/>, about the unturned planet, and
         /// <paramref name="coasts"/>, the aimed ones alone. False when none of its orbits is aimed again.
         /// <paramref name="recorded"/> may be the answer itself. Pure.
         /// </summary>
         internal bool TryGetAimedSegments(
-            string recordingId, List<OrbitSegment> recorded, double offsetSeconds,
+            string recordingId, List<OrbitSegment> recorded, in MoonLaunch launch,
             out List<OrbitSegment> segments, out List<OrbitSegment> coasts)
         {
-            AimedSurface surface = SurfaceOf(recordingId, recorded, offsetSeconds);
+            AimedSurface surface = SurfaceOf(recordingId, recorded, launch);
             segments = surface?.Segments;
             coasts = surface?.Coasts;
             return segments != null;
         }
 
-        /// <summary><paramref name="recorded"/> as that flight draws it, or itself. Pure.</summary>
-        internal IPlaybackTrajectory AimedTrajectory(IPlaybackTrajectory recorded, double offsetSeconds)
+        /// <summary><paramref name="recorded"/> as that launch draws it, or itself. Pure.</summary>
+        internal IPlaybackTrajectory AimedTrajectory(IPlaybackTrajectory recorded, in MoonLaunch launch)
         {
             AimedSurface surface = recorded == null ? null
-                : SurfaceOf(recorded.RecordingId, recorded.OrbitSegments, offsetSeconds);
+                : SurfaceOf(recorded.RecordingId, recorded.OrbitSegments, launch);
             if (surface?.Segments == null)
                 return recorded;
             if (!ReferenceEquals(surface.Inner, recorded))
@@ -80,25 +79,25 @@ namespace Parsek
             return surface.Trajectory;
         }
 
-        private AimedSurface SurfaceOf(string recordingId, List<OrbitSegment> recorded, double offsetSeconds)
+        private AimedSurface SurfaceOf(string recordingId, List<OrbitSegment> recorded, in MoonLaunch launch)
         {
-            if (bends == null || recordingId == null || !Finite(offsetSeconds)
+            if (bends == null || recordingId == null || !Finite(launch.OffsetSeconds)
                 || !bends.TryGetBendsOf(recordingId, out MoonBends.Drawn drawn))
                 return null;
-            var key = new SurfaceKey(recordingId, offsetSeconds);
+            var key = new SurfaceKey(recordingId, launch);
             if (surfaces.TryGetValue(key, out AimedSurface surface)
                 && (ReferenceEquals(surface.Recorded, recorded) || ReferenceEquals(surface.Segments, recorded)))
                 return surface;
             if (surfaces.Count >= SurfacesKept)
                 surfaces.Clear();
             surface = new AimedSurface { Recorded = recorded };
-            if (TryAim(offsetSeconds, out MoonBend.Aim[] aimed))
+            if (TryAim(launch, out MoonBend.Aim[] aimed))
             {
                 var coasts = new List<OrbitSegment>();
+                bool written = true;
                 foreach (int b in drawn.Bends)
-                    if (bends.All[b].TryWriteSegment(aimed[b], planetBody.BodyName, out OrbitSegment coast))
-                        coasts.Add(coast);
-                if (coasts.Count == drawn.Bends.Count)
+                    written &= bends.All[b].TryAddSegments(aimed[b], planetBody.BodyName, coasts);
+                if (written)
                 {
                     surface.Coasts = coasts;
                     // A hole is drawn on its conic, which is in the list too, for the map.
@@ -110,12 +109,39 @@ namespace Parsek
                         surface.Bridges = surface.Bridges ?? new List<OrbitSegment>();
                         surface.Bridges.AddRange(AimedCoast.Replace(new[] { hole }, coasts, hole.startUT, hole.endUT));
                     }
-                    LogAimed(recordingId, offsetSeconds, drawn, aimed);
+                    LogAimed(recordingId, launch.OffsetSeconds, drawn, aimed);
                 }
             }
             surfaces[key] = surface;
             return surface;
         }
+
+        /// <summary>
+        /// For <paramref name="piece"/>, one of the orbits of <paramref name="recordingId"/> on a coast that
+        /// <paramref name="launch"/> flies longer or shorter, how long before it and after it the ship is on the same
+        /// orbit past the clock's change. False for every other orbit. Pure.
+        /// </summary>
+        internal bool TryGetStretchAt(
+            string recordingId, in MoonLaunch launch, in OrbitSegment piece, out double beforeSeconds, out double afterSeconds)
+        {
+            beforeSeconds = afterSeconds = 0.0;
+            if (bends == null || recordingId == null || !bends.TryGetBendsOf(recordingId, out MoonBends.Drawn drawn))
+                return false;
+            foreach (int b in drawn.Bends)
+            {
+                MoonBend bend = bends.All[b];
+                double extra = launch.Of(bend).ExtraSeconds;
+                if (extra == 0.0 || !(piece.startUT >= bend.StartUT) || !(piece.endUT <= bend.EndUT))
+                    continue;
+                if (Math.Abs(piece.endUT - bend.ChangesAtUT(extra)) <= SamePieceSeconds)
+                    afterSeconds = Math.Min(bend.EndUT, drawn.EndUT) - piece.endUT + extra;
+                else if (Math.Abs(piece.startUT - bend.ChangesAtUT(extra)) <= SamePieceSeconds)
+                    beforeSeconds = piece.startUT - Math.Max(bend.StartUT, drawn.StartUT) + extra;
+            }
+            return beforeSeconds != 0.0 || afterSeconds != 0.0;
+        }
+
+        private const double SamePieceSeconds = 1e-3;
 
         private void LogAimed(string recordingId, double offsetSeconds, MoonBends.Drawn drawn, MoonBend.Aim[] aimed)
         {
@@ -124,7 +150,8 @@ namespace Parsek
             foreach (int b in drawn.Bends)
                 parts.Add($"{(bends.All[b].Arrives ? "to" : "from")} the moon ut={bends.All[b].StartUT.ToString("F1", ic)}-" +
                     $"{bends.All[b].EndUT.ToString("F1", ic)} burn={aimed[b].BurnMetersPerSecond.ToString("F1", ic)}m/s " +
-                    $"edgeStep={aimed[b].EdgeStep.ToString("F2", ic)}");
+                    $"edgeStep={aimed[b].EdgeStep.ToString("F2", ic)}" +
+                    (aimed[b].ExtraSeconds == 0.0 ? "" : $" extra={aimed[b].ExtraSeconds.ToString("F1", ic)}s"));
             ParsekLog.InfoRateLimited("Mission", "moon-aimed|" + recordingId + "|" + offsetSeconds.ToString("F0", ic),
                 $"MoonTurn: rec={recordingId} launched {offsetSeconds.ToString("F1", ic)}s after the recorded flight is aimed again: " +
                 string.Join("; ", parts.ToArray()), 60.0);

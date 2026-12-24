@@ -32,6 +32,7 @@ namespace Parsek
         private const double ShortestCoastSeconds = 60.0;
         private const int JointsPerOrbit = 12;
         private const int LapSamples = 24;
+        private const int HoldTries = 60;
 
         /// <summary>What a launch may cost a ship: its burn on the way (m/s), and its step at the moon's edge as
         /// a share of its speed there.</summary>
@@ -50,6 +51,20 @@ namespace Parsek
             internal bool Allow(in MoonBend.Aim aim)
                 => aim.BurnMetersPerSecond <= BurnMetersPerSecond && aim.EdgeStep <= EdgeStep;
         }
+
+        /// <summary>What a flight's way out and its way home may do besides being aimed.</summary>
+        internal struct Ways
+        {
+            /// <summary>The path on the planet's side of the coast does not turn with the moon: the ships leave it, or
+            /// come back to it, at one recorded instant, and at an angle.</summary>
+            public bool OutTurnsAlone, HomeTurnsAlone;
+            /// <summary>The coast may take longer or shorter than recorded.</summary>
+            public bool OutStretches, HomeStretches;
+        }
+
+        // The path on the planet's side of such a coast may be turned this much more or less (degrees), when the
+        // place of its burn is picked.
+        private static readonly double[] SideTurns = { 0.0, 3.0, -3.0, 6.0, -6.0 };
 
         /// <summary>Where the moon is when a ship passes its edge, and how far the path is turned then.</summary>
         internal delegate void PlaceOnLap(
@@ -120,7 +135,7 @@ namespace Parsek
         internal static MoonBends TryRead(
             in MoonTrip trip, IReadOnlyList<MoonTrip.Piece> pieces, double planetGravParameter,
             Func<string, double> gravParameterOf, double moonReachMeters, Limits limit, PlaceOnLap place,
-            out string reason, double clearRadius = double.PositiveInfinity)
+            out string reason, double clearRadius = double.PositiveInfinity, Ways ways = default)
         {
             reason = null;
             if (trip.ShipCrossings == null || trip.ShipCrossings.Length == 0 || pieces == null
@@ -150,10 +165,34 @@ namespace Parsek
                     reason = "a ship passes the moon's edge without a recorded orbit on both sides";
                 else
                     bend = Aimed(crossing, ship, before, orbits, flown, beside, result.bends, planetGravParameter,
-                        moonReachMeters, limit, place, clearRadius, out reason);
+                        moonReachMeters, limit, place, clearRadius, double.NaN, ways, out reason);
                 if (bend == null)
                     return null;
                 result.bends.Add(bend);
+            }
+            result.NameLegs();
+            for (int i = 0; i < result.bends.Count; i++)
+            {
+                MoonBend bend = result.bends[i];
+                if (!(bend.Leg == MoonLeg.Out ? ways.OutTurnsAlone : bend.Leg == MoonLeg.Home && ways.HomeTurnsAlone))
+                    continue;
+                // The whole flight turns another way from one instant on: that of the ship nearest the moon.
+                double atUT = result.JointUTOf(bend.Leg);
+                List<ShipOrbit> ship = orbits[bend.Ship];
+                TryFindEdge(ship, bend.CrossingUT, out int before);
+                MoonBend again = bend.JointUT == atUT ? bend : Aimed(
+                    new MoonTrip.Crossing { Ship = bend.Ship, UT = bend.CrossingUT }, ship, before, orbits, flown, beside,
+                    new List<MoonBend>(), planetGravParameter, moonReachMeters, limit, place, clearRadius, atUT, ways, out reason);
+                if (again == null)
+                    return null;
+                again.Leg = bend.Leg;
+                result.bends[i] = again;
+            }
+            if ((ways.OutStretches && !result.TryFindHold(MoonLeg.Out, pieces, trip.PlanetName))
+                || (ways.HomeStretches && !result.TryFindHold(MoonLeg.Home, pieces, trip.PlanetName)))
+            {
+                reason = "a ship is on no recorded orbit on its way between the planet and the moon";
+                return null;
             }
             for (int i = 0; i < pieces.Count; i++)
                 if (!result.TryAddDrawn(pieces[i]))
@@ -162,6 +201,72 @@ namespace Parsek
                     return null;
                 }
             return result;
+        }
+
+        // The way out ends where the first ship comes to the moon and the way home begins where the last one leaves it.
+        private void NameLegs()
+        {
+            foreach (MoonBend b in bends)
+                b.Leg = b.Arrives ? bends.Exists(o => !o.Arrives && o.CrossingUT < b.CrossingUT) ? MoonLeg.Between : MoonLeg.Out
+                    : bends.Exists(o => o.Arrives && o.CrossingUT > b.CrossingUT) ? MoonLeg.Between : MoonLeg.Home;
+        }
+
+        /// <summary>When the ships of <paramref name="leg"/> are on their new coasts, all of them; not a number when
+        /// none flies it.</summary>
+        internal double JointUTOf(MoonLeg leg)
+        {
+            double at = double.NaN;
+            foreach (MoonBend b in bends)
+                if (b.Leg == leg && !(leg == MoonLeg.Home ? b.JointUT >= at : b.JointUT <= at))
+                    at = b.JointUT;
+            return at;
+        }
+
+        /// <summary>Where the clock changes on a coast of <paramref name="leg"/> that takes longer or shorter.</summary>
+        internal double HoldUTOf(MoonLeg leg) => bends.Find(b => b.Leg == leg)?.HoldUT ?? double.NaN;
+
+        // One instant for all ships of the leg at which each stands on a recorded orbit, for the clock to change at:
+        // the first a tenth of the way on, clear of the burn and of the edge of the moon's space, else an earlier one.
+        private bool TryFindHold(MoonLeg leg, IReadOnlyList<MoonTrip.Piece> pieces, string planetName)
+        {
+            double from = double.NegativeInfinity, to = double.PositiveInfinity;
+            var ships = new HashSet<uint>();
+            foreach (MoonBend b in bends)
+                if (b.Leg == leg)
+                {
+                    from = Math.Max(from, b.StartUT);
+                    to = Math.Min(to, b.EndUT);
+                    ships.Add(b.Ship);
+                }
+            if (ships.Count == 0)
+                return true;
+            for (int i = 0; i < HoldTries; i++)
+            {
+                double at = from + SameInstantSeconds + (i + HoldTries / 5) % HoldTries * (0.5 * (to - from) / HoldTries);
+                bool all = at < to - ShortestCoastSeconds;
+                foreach (uint ship in ships)
+                    all &= StandsOnAnOrbit(ship, at, pieces, planetName);
+                if (!all)
+                    continue;
+                foreach (MoonBend b in bends)
+                    if (b.Leg == leg)
+                        b.HoldUT = at;
+                return true;
+            }
+            return false;
+        }
+
+        private static bool StandsOnAnOrbit(uint ship, double ut, IReadOnlyList<MoonTrip.Piece> pieces, string planetName)
+        {
+            for (int i = 0; i < pieces.Count; i++)
+            {
+                Recording rec = pieces[i].Recording;
+                if (rec != null && rec.VesselPersistentId == ship && ut >= Math.Max(rec.StartUT, pieces[i].FromUT)
+                    && ut <= Math.Min(rec.EndUT, pieces[i].ToUT)
+                    && GhostPlaybackLogic.TryFindFlownOrbitAt(rec, ut, out OrbitSegment on) && on.bodyName == planetName)
+                    return true;
+            }
+            return false;
         }
 
         // False for a recording placed against another ship on a coast that is aimed again.
@@ -236,7 +341,7 @@ namespace Parsek
         private static MoonBend Aimed(
             in MoonTrip.Crossing crossing, List<ShipOrbit> ship, int before,
             Dictionary<uint, List<ShipOrbit>> orbits, Dictionary<uint, List<KeyValuePair<double, double>>> flown,
-            List<KeyValuePair<uint, TrackSection>> beside, IReadOnlyList<MoonBend> aimed, double gravParameter, double moonReachMeters, Limits limit, PlaceOnLap place, double clearRadius, out string reason)
+            List<KeyValuePair<uint, TrackSection>> beside, IReadOnlyList<MoonBend> aimed, double gravParameter, double moonReachMeters, Limits limit, PlaceOnLap place, double clearRadius, double onlyAtUT, Ways ways, out string reason)
         {
             bool arrives = !ship[before].AtMoon;
             ShipOrbit atPlanet = ship[arrives ? before : before + 1], atMoon = ship[arrives ? before + 1 : before];
@@ -274,7 +379,13 @@ namespace Parsek
                 for (int j = 0; j < JointsPerOrbit; j++)
                 {
                     double share = j / (double)JointsPerOrbit;
-                    double jointUT = arrives
+                    if (!double.IsNaN(onlyAtUT))
+                    {
+                        if (j > 0 || onlyAtUT < s.startUT || onlyAtUT > s.endUT)
+                            continue;
+                        share = arrives ? (onlyAtUT - s.startUT) / (s.endUT - s.startUT) : (s.endUT - onlyAtUT) / (s.endUT - s.startUT);
+                    }
+                    double jointUT = !double.IsNaN(onlyAtUT) ? onlyAtUT : arrives
                         ? s.startUT + share * (s.endUT - s.startUT) : s.endUT - share * (s.endUT - s.startUT);
                     if ((arrives ? jointUT < nearest : jointUT > nearest)
                         || Math.Abs(crossing.UT - jointUT) < ShortestCoastSeconds)
@@ -292,7 +403,9 @@ namespace Parsek
                     for (int k = 0; k < LapSamples; k++)
                     {
                         place(crossing.UT, k / (double)LapSamples, out Vector3d at, out Vector3d moving, out double turn);
-                        if (!bend.TryAim(turn, turn, at, moving, out aim) || !limit.Allow(aim))
+                        double side = (arrives ? ways.OutTurnsAlone : ways.HomeTurnsAlone)
+                            ? SideTurns[k % SideTurns.Length] * Math.PI / 180.0 : 0.0;
+                        if (!bend.TryAim(turn, turn, at, moving, out aim, new MoonLaunch.Way(0.0, side)) || !limit.Allow(aim))
                             continue;
                         good++;
                         burns += aim.BurnMetersPerSecond;

@@ -59,15 +59,15 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The last low orbit <paramref name="ship"/> flew round <paramref name="planet"/> before
-        /// <paramref name="beforeUT"/>, over what <paramref name="pieces"/> draw of it. Null with
+        /// The last low orbit <paramref name="ship"/> flew round <paramref name="planet"/> between
+        /// <paramref name="fromUT"/> and <paramref name="beforeUT"/>, over what <paramref name="pieces"/> draw of it. Null with
         /// <paramref name="reason"/> when it flew none, or its last orbit there is not round and level. Pure.
         /// </summary>
         internal static LowOrbitWait TryFind(
             IReadOnlyList<MoonTrip.Piece> pieces, uint ship, in TrajectoryMath.BoundaryFrame.BodyRotation planet,
-            double beforeUT, out string reason)
+            double beforeUT, out string reason, double fromUT = double.NegativeInfinity)
         {
-            reason = "no low orbit was flown before the burn";
+            reason = "no low orbit was flown";
             OrbitSegment last = default;
             bool found = false;
             for (int i = 0; pieces != null && i < pieces.Count; i++)
@@ -79,7 +79,7 @@ namespace Parsek
                     double endUT = Math.Min(at.endUT, pieces[i].ToUT);
                     if (at.isPredicted || !IsRound(at) || !IsLevel(at)
                         || !string.Equals(at.bodyName, planet.BodyName, StringComparison.Ordinal)
-                        || !(endUT > Math.Max(at.startUT, pieces[i].FromUT)) || !(endUT < beforeUT)
+                        || !(endUT > Math.Max(at.startUT, pieces[i].FromUT)) || !(endUT < beforeUT) || !(at.startUT >= fromUT)
                         || (found && !(endUT > last.endUT)))
                         continue;
                     last = at;

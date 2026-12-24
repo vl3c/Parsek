@@ -29,8 +29,8 @@ namespace Parsek
         internal const string MeetsStationInOrbit = "meets-a-station-in-orbit";
         internal const string NotAPlanetAndItsMoon = "not-a-planet-and-its-moon";
         internal const string MoonOutOfPlace = "moon-out-of-place";
-        internal const string NoLowOrbit = "no-low-orbit-to-wait-in";
-        internal const string BackToThePlanet = "comes-back-to-the-planet";
+        internal const string EndsDoNotMeet = "planet-and-moon-do-not-meet";
+        internal const string FliesOnBeside = "flies-on-beside";
         internal const string StationOutOfReach = "station-out-of-reach";
         internal const string SeveralAtOnce = "several-at-once";
 

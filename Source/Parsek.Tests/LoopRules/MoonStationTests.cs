@@ -181,6 +181,80 @@ namespace Parsek.Tests.LoopRules
             Assert.True(early > 0 && late > 0, early + " " + late);
         }
 
+        // Where the flight scene and the map draw the ship all through its first launches; those that come within a
+        // station's neighbourhood are drawn on the live one and left out.
+        private void SameOnTheMap(LoopFlight l, int least)
+        {
+            var probe = new ReplayProbe(l);
+            int both = 0;
+            foreach (LaunchTable.Launch launch in LaunchTable.First(l.Unit, 3))
+                for (int k = 1; k < 300; k++)
+                {
+                    double live = launch.UT + Math.Min(launch.EndUT - launch.UT, 1.1 * (l.Unit.SpanEndUT - l.Unit.SpanStartUT)) * k / 300.0;
+                    foreach (ProbeGhost g in probe.Flight(live).Where(g => g.Placed && g.Beside == 0u && g.Approach == StationApproachStretch.None))
+                    {
+                        if (!probe.Map(g.Member, live, out ProbeGhost m) || !m.Placed || m.Body != g.Body)
+                            continue;
+                        double off = (m.Pos - g.Pos).magnitude;
+                        Assert.True(off < 20.0, string.Format(IC, "'{0}' {1:F1} m off at {2}, recorded at {3:F1}, launch at {4:F1}",
+                            l.Committed[g.Member].VesselName, off, g.Body, g.ReplayUT, launch.UT));
+                        both++;
+                    }
+                }
+            output.WriteLine(both + " places");
+            Assert.True(both > least, both + " places");
+        }
+
+        // catches: the second piece of a coast flown longer turned like the first, 100 km off before the dock.
+        [Theory]
+        [InlineData("kerbin-station-mun-station")]
+        [InlineData("kerbin-station-minmus-station")]
+        [InlineData("mun-station-kerbin-station")]
+        [InlineData("minmus-base-kerbin-station")]
+        public void TheMap_ShowsAShipOnACoastFlownLonger(string name)
+        {
+            LoopFlight l = Play(name, true);
+            Meeting(l);
+            SameOnTheMap(l, 500);
+        }
+
+        /// <summary>The orbits a launch flies are drawn where they are flown, wherever on its way the ship is.</summary>
+        [Theory]
+        [InlineData("kerbin-station-mun-station")]
+        [InlineData("mun-station-kerbin-station")]
+        [InlineData("minmus-base-kerbin-station")]
+        public void EveryLineOfACoastFlownLonger_StaysInItsPlace(string name)
+        {
+            LoopFlight l = Play(name, true);
+            Meeting(l);
+            LaunchTable.Launch launch = LaunchTable.First(l.Unit, 2).Last();
+            var cache = new LoopTurnBackBodiesCache();
+            int lines = 0;
+            foreach (int m in l.Unit.MemberIndices)
+            {
+                var turns = new Dictionary<double, List<double>>();
+                for (int k = 1; k < 40; k++)
+                {
+                    double live = launch.UT + Math.Min(launch.EndUT - launch.UT, 1.1 * (l.Unit.SpanEndUT - l.Unit.SpanStartUT)) * k / 40.0;
+                    if (!GhostPlaybackLogic.TryComputeUnitLoopUT(l.Unit, live, out double head, out _))
+                        continue;
+                    LoopTurnBack back = GhostPlaybackLogic.ResolveSampleLoopTurnBack(m, live, head, l.Committed, l.Units, cache);
+                    foreach (OrbitSegment seg in GhostMapPresence.ResolveEffectiveMapOrbitSegments(
+                        m, l.Committed[m].RecordingId, l.Committed[m].OrbitSegments, live, l.Units))
+                    {
+                        if (!turns.TryGetValue(seg.startUT, out List<double> at))
+                            turns[seg.startUT] = at = new List<double>();
+                        at.Add(GhostPlaybackLogic.ResolveMapTailPlanetTurnSeconds(l.Committed[m], seg, live - head, back));
+                    }
+                }
+                foreach (KeyValuePair<double, List<double>> t in turns)
+                    Assert.True(t.Value.Max() - t.Value.Min() < 1e-2, string.Format(IC, "'{0}' at {1:F1}: turned by {2:F2} to {3:F2} s",
+                        l.Committed[m].VesselName, t.Key, t.Value.Min(), t.Value.Max()));
+                lines += turns.Count;
+            }
+            Assert.True(lines > 2, lines + " lines");
+        }
+
         // ------------------------------------------------------------------ what is left behind
 
         // A second ship let go in the low orbit, which stays on it.
@@ -228,6 +302,24 @@ namespace Parsek.Tests.LoopRules
                     Assert.True(off < 1.0, string.Format(IC, "launch {0}: {1:F1} m off on the map {2:F1} s after the wait began", c, off, live - begins));
                 }
             }
+        }
+
+        /// <summary>A ship let go on a coast that is flown longer goes on along it, and is on the map where it flies.</summary>
+        [Fact]
+        public void AShipLeftOnTheCoast_GoesOnAlongIt()
+        {
+            ForgedFlight f = ForgedFlights.Make(world, "kerbin-oval-orbit-minmus-station");
+            FlightForge.Piece coast = f.Pieces.Where(p => p.Kind == FlightForge.PieceKind.Coast && p.Body == "Kerbin")
+                .OrderByDescending(p => p.EndUT - p.StartUT).First();
+            List<Recording> mate = LandingCompanionTests.LetGo(f, coast.StartUT + 0.02 * (coast.EndUT - coast.StartUT));
+            LandingCompanionTests.StayInOrbit(f, mate, coast.EndUT - 60.0);
+            LoopFlight l = ForgedFlights.Play(world, f, false);
+            Meeting(l);
+            Assert.True(l.Unit.MemberIndices.Any(i => l.Committed[i].VesselName == "Mate"), "the ship let go is not flown");
+            SameOnTheMap(l, 1000);
+            // What a loop hides once its ship has docked is the flight's own gap (matrix row).
+            string[] afterTheDock = { "Parts", "Seen" };
+            Assert.All(Situations.Judge(l, RuleAudit.Run(l, 5)), b => Assert.True(Array.IndexOf(afterTheDock, b.Rule.ToString()) >= 0, b.ToString()));
         }
 
         /// <summary>One that changes its orbit later has nowhere to be while the clock stands: the flight then keeps the launches it
@@ -314,22 +406,14 @@ namespace Parsek.Tests.LoopRules
             Refuses("base-deferred", (ref LaunchPlanRequest r) => r.Settings = LaunchSettings.For(r.Mission));
             LoopFlight.ResetProduct();
             taken = Of(() => WithAMate(GoesHigherLater));
-            Refuses("comes-back-to-the-planet", (ref LaunchPlanRequest r) => { });
-            LoopFlight.ResetProduct();
-            taken = Of(() => ForgedFlights.Play(world, "kerbin-ground-mun-station", false));
-            Refuses("no-low-orbit-to-wait-in", (ref LaunchPlanRequest r) =>
-            {
-                foreach (Recording rec in r.Committed)
-                    for (int i = 0; i < rec.OrbitSegments.Count; i++)
-                    {
-                        OrbitSegment tilted = rec.OrbitSegments[i];
-                        tilted.inclination += tilted.bodyName == "Kerbin" ? 5.0 : 0.0;
-                        rec.OrbitSegments[i] = tilted;
-                    }
-            });
+            Refuses("flies-on-beside", (ref LaunchPlanRequest r) => { });
             LoopFlight.ResetProduct();
             taken = Of(() => ForgedFlights.Play(world, "kerbin-station-mun-station", true));
-            Refuses("starts-at-a-station", (ref LaunchPlanRequest r) => { });
+            Assert.Null(method.Apply(taken, LaunchPlan.AsRecorded(1.0, 2.0, 3.0)));
+            Refuses("starts-at-a-station", (ref LaunchPlanRequest r) => r.OriginLock.Match.Class = StationOrbitClass.Moved);
+            LoopFlight.ResetProduct();
+            taken = Of(() => ForgedFlights.Play(world, "kerbin-ground-station-mun-station", true));
+            Refuses("not-a-planet-and-its-moon", (ref LaunchPlanRequest r) => { });
         }
 
         // ------------------------------------------------------------------ what a route pays
@@ -449,6 +533,39 @@ namespace Parsek.Tests.LoopRules
                     Assert.InRange(next.DestinationErrorSeconds, -1e-3, 1e-3);
                     Assert.True(next.LaunchUT >= now + again && next.LaunchUT >= LaunchOf(l, c - 1).LaunchUT + l.Unit.SpanEndUT - l.Unit.SpanStartUT);
                 }
+            }
+        }
+
+        /// <summary>The same for a loop of an older save that still finished a run of its earlier clock when it was first
+        /// loaded: that run's end moves with the station, and the launches after it are counted from there.</summary>
+        [Theory]
+        [InlineData("minmus-station-recorded", 1700.0)]
+        [InlineData("kerbin-ground-mun-station", 900.0)]
+        [InlineData("interbody-route-recorded", 900.0)]
+        [InlineData("minmus-station-recorded", -1700.0)]
+        public void AShipOnItsWay_FliesOnAsItLeft_InALoopTakenOverFromTheEarlierClock(string name, double aheadSeconds)
+        {
+            LoopFlight l = Play(name, false);
+            double span = l.Unit.SpanEndUT - l.Unit.SpanStartUT;
+            l.Mission.LoopAnchorUT = 1.0;
+            Assert.True(MissionLoopUnitBuilder.TryBuildEarlierLoopUnitForTesting(
+                l.Mission, l.Trees, l.Committed, 30.0, world.Bodies, TransitedBodyRotationMode.Loose, false, out GhostPlaybackLogic.LoopUnit earlier));
+            l.Mission.LoopTrueWindowsFromUT = GhostPlaybackLogic.NextLoopLaunchUT(earlier, earlier.SpanEndUT) + 0.5 * span;
+            l.BuildAgain(l.Mission.LoopTrueWindowsFromUT);
+            Assert.NotNull(l.Unit.EarlierRun);
+            Meeting(l);
+            LadderLaunch was = LaunchOf(l, 1);
+            double now = was.LaunchUT + 0.5 * span;
+            l.BuildAgain(now - 10.0);
+            for (int again = 0; again < 3; again++)
+            {
+                world.PushStationsAlong(aheadSeconds);
+                l.BuildAgain(now + again);
+                Meeting(l);
+                LadderLaunch kept = LaunchOf(l, 1);
+                Assert.Equal(was.LaunchUT, kept.LaunchUT);
+                Assert.Equal(was.Circling?.Seconds, kept.Circling?.Seconds);
+                Assert.True(LaunchOf(l, 2).LaunchUT >= Math.Max(now + again, was.LaunchUT + span));
             }
         }
 

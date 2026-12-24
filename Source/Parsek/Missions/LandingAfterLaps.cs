@@ -359,9 +359,6 @@ namespace Parsek
         /// </summary>
         internal double GroundRestoredSeconds(int member, double ut, long cycleIndex)
         {
-            double turned = PathTurningWaitSeconds(member, ut, cycleIndex);
-            if (turned != 0.0)
-                return turned;
             if (Landing == null || !Landing.TryFindStretch(member, ut, out GroundStretch stretch)
                 || !TryGetLaunchTiming(cycleIndex, out LaunchTimingEntry timing))
                 return 0.0;
@@ -389,7 +386,7 @@ namespace Parsek
         internal bool LeavesOutDroppedStage(int index, long cycleIndex)
         {
             if (LadderMeeting?.Companions.ComesDown(index) == true)
-                return TryGetLadderLaunch(cycleIndex, out LadderLaunch launch) && launch.Circling != null;
+                return TryGetLadderLaunch(cycleIndex, out LadderLaunch launch) && launch.Meeting.Out.Changes;
             if (Landing == null || !Landing.TryGetDropped(index, out DroppedStage stage)
                 || !TryGetLaunchTiming(cycleIndex, out LaunchTimingEntry timing))
                 return false;

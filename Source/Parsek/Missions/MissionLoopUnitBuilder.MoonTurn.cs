@@ -43,9 +43,11 @@ namespace Parsek
                 ? TurnToMoon(trip, pieces, bodyInfo, out refusal, out reason) : null;
         }
 
-        // The launches on which the moon of `trip` is on the turned path, or can be aimed at.
+        // The launches on which the moon of `trip` is on the turned path, or can be aimed at. With `aimedWays` its
+        // ships are aimed whatever the moon does: the planet's end asks for more.
         private static MoonTurn TurnToMoon(
-            in MoonTrip trip, List<MoonTrip.Piece> pieces, IBodyInfo bodyInfo, out string refusal, out string reason)
+            in MoonTrip trip, List<MoonTrip.Piece> pieces, IBodyInfo bodyInfo, out string refusal, out string reason,
+            MoonBends.Ways? aimedWays = null)
         {
             var orbits = (IMoonOrbitSource)bodyInfo;
             var geometry = (IStationGeometrySource)bodyInfo;
@@ -58,16 +60,18 @@ namespace Parsek
             }
             StationLiveOrbit moonOrbit = orbits.ReadBodyOrbit(trip.MoonName);
             double moonSpin = bodyInfo.RotationPeriod(trip.MoonName), moonReach = bodyInfo.SoiRadius(trip.MoonName);
-            MoonTurn turned = MoonTurn.TryBuild(trip, moonOrbit, planet.Value, moonSpin, moonReach, out reason);
+            reason = null;
+            MoonTurn turned = aimedWays.HasValue ? null
+                : MoonTurn.TryBuild(trip, moonOrbit, planet.Value, moonSpin, moonReach, out reason);
             if (turned == null || turned.FurthestMissMeters > MoonTurn.SeamlessShareOfReach * moonReach)
             {
                 // Not on the turned path every time: the ship is aimed at it on the way.
                 TrajectoryMath.BoundaryFrame.BodyRotation? moon = geometry.BodyRotationOf(trip.MoonName);
                 MoonTurn aimed = MoonTurn.TryBuildAimed(
                     trip, pieces, moonOrbit, planet.Value,
-                    moon?.GravParameter ?? double.NaN, moonSpin, moonReach, out string notAimed);
+                    moon?.GravParameter ?? double.NaN, moonSpin, moonReach, out string notAimed, aimedWays ?? default);
                 turned = aimed ?? turned;
-                reason = turned != null ? null : reason + "; " + notAimed;
+                reason = turned != null ? null : reason != null ? reason + "; " + notAimed : notAimed;
             }
             if (turned != null)
                 refusal = null;

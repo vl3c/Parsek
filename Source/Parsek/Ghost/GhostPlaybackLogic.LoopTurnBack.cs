@@ -126,14 +126,14 @@ namespace Parsek
         /// Destroyed on, and, for a trajectory with points but no sections (nothing classifies
         /// them), every body its points name. Conservative: an unknown reads as coupled.
         /// <paramref name="among"/>: the list the recording stands in, for the pieces it was cut from. Only
-        /// what it did after <paramref name="afterUT"/> counts. Pure.
+        /// what it did after <paramref name="afterUT"/> and before <paramref name="beforeUT"/> counts. Pure.
         /// </summary>
         internal static void CollectSurfaceCoupledBodies(
             IPlaybackTrajectory traj, HashSet<string> into, IReadOnlyList<IPlaybackTrajectory> among,
-            double afterUT = double.NegativeInfinity)
+            double afterUT = double.NegativeInfinity, double beforeUT = double.PositiveInfinity)
         {
             traj = UnwrapForTurnBack(traj);
-            if (traj == null || into == null || !(traj.EndUT > afterUT))
+            if (traj == null || into == null || !(traj.EndUT > afterUT) || !(traj.StartUT < beforeUT))
                 return;
 
             List<TrackSection> sections = traj.TrackSections;
@@ -143,7 +143,7 @@ namespace Parsek
                 for (int s = 0; s < sections.Count; s++)
                 {
                     TrackSection section = sections[s];
-                    if (!(section.endUT > afterUT)
+                    if (!(section.endUT > afterUT) || !(section.startUT < beforeUT)
                         || !MeetsTheGround(section.environment, s < risesTo || s >= fallsFrom))
                         continue;
                     AddFrameBodies(section.bodyFixedFrames, into);
@@ -156,11 +156,11 @@ namespace Parsek
             else if (traj.Points != null)
             {
                 for (int p = 0; p < traj.Points.Count; p++)
-                    if (traj.Points[p].ut > afterUT)
+                    if (traj.Points[p].ut > afterUT && traj.Points[p].ut < beforeUT)
                         AddBody(traj.Points[p].bodyName, into);
             }
 
-            TerminalState? terminal = traj.TerminalStateValue;
+            TerminalState? terminal = traj.EndUT < beforeUT ? traj.TerminalStateValue : null;
             if (terminal == TerminalState.Landed
                 || terminal == TerminalState.Splashed
                 || terminal == TerminalState.Destroyed)

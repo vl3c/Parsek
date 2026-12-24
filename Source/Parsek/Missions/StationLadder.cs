@@ -272,6 +272,9 @@ namespace Parsek
         /// <summary>The circling of rung 3, null on the others: the run docks and ends
         /// <see cref="LadderCircling.Seconds"/> later.</summary>
         public LadderCircling Circling;
+        /// <summary>What a flight to a station round a moon changes on its two ways, <see cref="Circling"/> with it;
+        /// null on every other ladder.</summary>
+        public MoonMeeting.Launch Meeting;
         /// <summary>Changed laps per later place (<see cref="StationLadderInput.Later"/>); null when
         /// every one is as recorded.</summary>
         public long[] LaterSteps;

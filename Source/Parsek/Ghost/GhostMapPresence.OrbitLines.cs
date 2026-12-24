@@ -90,8 +90,8 @@ namespace Parsek
                 return unit.PathOf(windowIndex)?.OrbitsOf(committedIndex, recorded) ?? recorded;
             }
             if (GhostPlaybackLogic.TryGetAimedLaunch(
-                    unit, liveCurrentUT, copyCycle, out MoonTurn moon, out double offsetSeconds, out long aimedCycle)
-                && moon.TryGetAimedSegments(recordingId, recorded, offsetSeconds, out List<OrbitSegment> aimed, out _))
+                    unit, liveCurrentUT, copyCycle, out MoonTurn moon, out MoonLaunch aim, out long aimedCycle)
+                && moon.TryGetAimedSegments(recordingId, recorded, aim, out List<OrbitSegment> aimed, out _))
             {
                 windowIndex = aimedCycle;
                 return aimed;
@@ -1274,8 +1274,8 @@ namespace Parsek
             if (unit.DrawsEachLaunch)
                 return OrbitListDigest(unit.PathOf(windowIndex)?.OrbitsOf(committedIndex, recorded));
             // Cycles count from 0 again on another schedule, so the launch itself is the key.
-            if (unit.Launches.TryGetAimedLaunch(windowIndex, out _, out double offsetSeconds))
-                return (ulong)System.BitConverter.DoubleToInt64Bits(offsetSeconds) | 1UL;
+            if (unit.Launches.TryGetAimedLaunch(windowIndex, out _, out MoonLaunch aim))
+                return aim.Digest | 1UL;
             Parsek.Reaim.ReaimMemberKey key = unit.ResolveReaimMemberKey(recordingId, recorded);
             return key.Eligible
                 ? key.Digest
