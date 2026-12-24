@@ -85,7 +85,7 @@ namespace Parsek
             if (start == null)
                 return null;
             // The longest wait of any launch (owner ruling 2026-12-24): past it the flight keeps the timing it had.
-            if (!(start.MeanLeaveGapSeconds <= StationLadder.LoopLongestWaitSeconds))
+            if (!(start.MeanGapSeconds <= StationLadder.LoopLongestWaitSeconds))
             {
                 reason = $"the start station hardly ever passes over the recorded ground as it did [{start}]";
                 return null;

@@ -251,30 +251,6 @@ namespace Parsek
             return false;
         }
 
-        // A station that keeps its place over the ground passes nothing: whether it is there is asked this often.
-        private const double StillStepSeconds = 3600.0;
-
-        /// <summary>True for a station that takes longer than any launch waits to come round over the ground
-        /// (<see cref="StationLadder.LoopLongestWaitSeconds"/>): it stands at its place over it, or never comes there.</summary>
-        internal bool StandsStill => PeriodSeconds > StationLadder.LoopLongestWaitSeconds;
-
-        /// <summary>The steps of a flight that leaves this station, and what they are ahead of the recording.</summary>
-        internal double LeaveStepSeconds => StandsStill ? StillStepSeconds : PeriodSeconds;
-        internal double LeaveBiasSeconds => StandsStill ? 0.0 : BiasSeconds;
-
-        /// <summary>When a flight that leaves this station does so on step <paramref name="step"/>: on its exact pass over
-        /// the recorded place, or at any time while it stands there. False when it is not there. Pure.</summary>
-        internal bool TryReadLeave(long step, out double offsetSeconds)
-        {
-            if (!StandsStill)
-                return TryReadExactPass(step, out offsetSeconds);
-            offsetSeconds = step * StillStepSeconds;
-            return IsInTime(LeftoverOrNaN(offsetSeconds));
-        }
-
-        /// <summary>The mean time between two chances to leave this station; infinite when there are none.</summary>
-        internal double MeanLeaveGapSeconds => !StandsStill ? MeanGapSeconds : TryReadLeave(0, out _) ? StillStepSeconds : double.PositiveInfinity;
-
         public LoopPathTurn PathTurn => LoopPathTurn.WithGround;
 
         /// <summary>The angle (radians, about the body's axis) a flight launched

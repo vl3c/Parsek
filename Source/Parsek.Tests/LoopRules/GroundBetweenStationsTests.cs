@@ -31,10 +31,13 @@ namespace Parsek.Tests.LoopRules
             LoopFlight.ResetProduct();
         }
 
+        // An orbit four laps a day of Kerbin.
+        private static readonly double QuarterDayMeters = Math.Pow(3.5316e12 * Math.Pow(21549.425 / 4.0 / (2.0 * Math.PI), 2.0), 1.0 / 3.0) - 600e3;
+
         private static Stop[] Shape(string shape)
         {
             Stop a = Stop.Station("A", "Mun", 20e3), low = Stop.Orbit("Mun", 60e3, 2.3), down = Stop.Ground("Mun", 0.0, 20.0, 3600.0),
-                b = Stop.Station("B", "Mun", 200e3);
+                b = Stop.Station("B", "Mun", 200e3), kerbinLow = Stop.Orbit("Kerbin", 100e3, 2.3), kerbinDown = Stop.Ground("Kerbin", 0.0, 60.0, 3600.0);
             switch (shape)
             {
                 case "level": return new[] { a, low, down, low, b };
@@ -47,8 +50,9 @@ namespace Parsek.Tests.LoopRules
                 case "equally-high": return new[] { Stop.Station("A", "Mun", 100e3), low, down, low, Stop.Station("B", "Mun", 100e3) };
                 case "nearly-equally-high": return new[] { Stop.Station("A", "Mun", 100e3), low, down, low, Stop.Station("B", "Mun", 101e3) };
                 case "synchronous-start":
-                    Stop up = Stop.Orbit("Kerbin", 100e3, 2.3);
-                    return new[] { Stop.Station("A", "Kerbin", 2863.334e3), up, Stop.Ground("Kerbin", 0.0, 60.0, 3600.0), up, Stop.Station("B", "Kerbin", 300e3) };
+                    return new[] { Stop.Station("A", "Kerbin", 2863.334e3), kerbinLow, kerbinDown, kerbinLow, Stop.Station("B", "Kerbin", 300e3) };
+                case "nearly-synchronous-start": return new[] { Stop.Station("A", "Kerbin", 2863.434e3), kerbinLow, kerbinDown, kerbinLow, Stop.Station("B", "Kerbin", 300e3) };
+                case "quarter-day": return new[] { Stop.Station("A", "Kerbin", 150e3), kerbinLow, kerbinDown, kerbinLow, Stop.Station("B", "Kerbin", QuarterDayMeters + 60.0, 30.0) };
                 case "both-tilted":
                     Stop slant = Stop.Orbit("Kerbin", 100e3, 2.3, 10.0);
                     return new[] { Stop.Station("A", "Kerbin", 150e3, 10.0), slant, Stop.Ground("Kerbin", 0.0, 60.0, 3600.0), slant, Stop.Station("B", "Kerbin", 300e3, 10.0) };
@@ -133,14 +137,12 @@ namespace Parsek.Tests.LoopRules
         }
 
         // catches: a loop or route that never leaves, or stops for months: two stations equally high, whose wait is as
-        // long on every pass and longer than a lap, and a start station that keeps its place over the ground.
+        // long on every pass and longer than a lap.
         [Theory]
         [InlineData("equally-high", false, 60000.0)]
         [InlineData("equally-high", true, 60000.0)]
         [InlineData("nearly-equally-high", false, 60000.0)]
         [InlineData("nearly-equally-high", true, 60000.0)]
-        [InlineData("synchronous-start", false, 120000.0)]
-        [InlineData("synchronous-start", true, 120000.0)]
         public void StationsThatHardlyMoveAgainstEachOther_AreServedAllTheTime(string shape, bool route, double longest)
         {
             LoopFlight f = Fly(shape, route);
@@ -152,6 +154,46 @@ namespace Parsek.Tests.LoopRules
             foreach (LoopEventKind kind in new[] { LoopEventKind.Undock, LoopEventKind.Landing, LoopEventKind.Liftoff, LoopEventKind.Dock })
                 Assert.True(audit.Worst(kind) < 1.0, kind + "\n" + audit.Table());
             Assert.True(audit.WorstJump < 5.0, audit.Table());
+        }
+
+        // catches: a start station that keeps its place over the ground, or nearly, left from ever farther beside it: it
+        // comes back to the recorded place once in decades, so the flight keeps the timing it had.
+        [Theory]
+        [InlineData("synchronous-start")]
+        [InlineData("nearly-synchronous-start")]
+        public void AStartStationThatStandsStill_IsNotTimed(string shape)
+        {
+            LoopFlight f = Fly(shape, true);
+            Assert.DoesNotContain(log, l => l.Contains("method=ground-between-stations"));
+            Assert.False(f.Unit.RelaunchSchedule?.LadderGrid is LowOrbitMeeting);
+        }
+
+        // catches: a loop whose list of launches ends for years because one search found none.
+        [Fact]
+        public void ALoopBetweenTiltedStations_TakesEveryLaunchThereIs()
+        {
+            LoopFlight f = Fly("both-tilted", false);
+            var grid = Assert.IsType<GroundWaitLaunch>(f.Unit.RelaunchSchedule.LadderGrid);
+            double year = 426.0 * 21600.0;
+            List<LaunchTable.Launch> at = LaunchTable.First(f.Unit, 60);
+            var all = new List<double>();
+            for (long step = grid.StepOf(at[0].UT - f.Unit.SpanStartUT, 0.0); all.Count == 0 || all[all.Count - 1] < at[59].UT; step++)
+                if (grid.TryReadLaunch(step, out LowOrbitMeeting.Launch l))
+                    all.Add(f.Unit.SpanStartUT + l.LeavesAfterSeconds);
+            double widest = all.Zip(all.Skip(1), (a, b) => b - a).Max();
+            Assert.All(at.Zip(at.Skip(1), (a, b) => b.UT - a.UT), gap => Assert.InRange(gap, 0.0, widest + 0.2 * year));
+        }
+
+        // catches: a station whose passes over the ground nearly repeat and drift out of reach, asked for thousands of
+        // passes again for every pass of the first one: the game stood still for two minutes.
+        [Fact]
+        public void APassThatStaysAwayForYears_IsNotAskedForAgainAndAgain()
+        {
+            LoopFlight f = Fly("quarter-day", true);
+            Assert.Contains(log, l => l.Contains("method=ground-between-stations"));
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            LaunchTable.First(f.Unit, 3);
+            Assert.True(watch.Elapsed.TotalSeconds < 5.0, watch.Elapsed.TotalSeconds + " s");
         }
 
         // catches: two tilted stations whose passes fit within one lap of the first one years apart.

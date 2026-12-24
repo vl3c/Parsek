@@ -16,6 +16,8 @@ namespace Parsek
         // The last pass found, for every leave from `soughtFrom` up to it.
         private double soughtFrom = double.NaN;
         private double foundAt = double.NaN;
+        // Passes looked at in a row without a good one, so that the next launch does not ask them again.
+        private long emptyFrom, emptyTo;
 
         // Passes of the station looked at for one launch; without a good one among them the launch is left out.
         private const int PassesPerLaunch = 4096;
@@ -28,8 +30,8 @@ namespace Parsek
             this.start = start;
             this.passes = passes;
             this.holdUT = holdUT;
-            PeriodSeconds = start.LeaveStepSeconds;
-            BiasSeconds = start.LeaveBiasSeconds;
+            PeriodSeconds = start.PeriodSeconds;
+            BiasSeconds = start.BiasSeconds;
             PathTurn = LoopPathTurn.StandingAt(holdUT);
         }
 
@@ -38,11 +40,11 @@ namespace Parsek
         internal override bool TryReadLaunch(long step, out Launch launch)
         {
             launch = default;
-            if (!start.TryReadLeave(step, out double leaves) || !TryFindPass(leaves, out double arrives))
+            if (!start.TryReadExactPass(step, out double leaves) || !TryFindPass(leaves, out double arrives))
                 return false;
             // Leaving on a later pass it is there as soon, so it waits docked.
             for (long k = step + 1; k * PeriodSeconds - BiasSeconds <= arrives + PeriodSeconds; k++)
-                if (start.TryReadLeave(k, out double later) && later <= arrives)
+                if (start.TryReadExactPass(k, out double later) && later <= arrives)
                     return false;
             launch.LeavesAfterSeconds = launch.ArrivesAfterSeconds = leaves;
             if (arrives - leaves > LoopTurnBack.MinSeconds)
@@ -63,13 +65,25 @@ namespace Parsek
                 return true;
             }
             long first = (long)Math.Floor((from + passes.BiasSeconds) / passes.PeriodSeconds);
-            for (long k = first; k < first + PassesPerLaunch; k++)
-                if (passes.TryReadExactPass(k, out arrives) && arrives >= from)
+            if (first < emptyFrom || first > emptyTo)
+                emptyFrom = emptyTo = first;
+            for (long k = emptyTo; k < first + PassesPerLaunch; k++)
+            {
+                if (!passes.TryReadExactPass(k, out arrives))
                 {
-                    soughtFrom = from;
-                    foundAt = arrives;
-                    return true;
+                    if (k == emptyTo)
+                        emptyTo++;
+                    continue;
                 }
+                if (arrives < from)
+                {
+                    emptyFrom = emptyTo = k + 1;
+                    continue;
+                }
+                soughtFrom = from;
+                foundAt = arrives;
+                return true;
+            }
             arrives = double.NaN;
             return false;
         }

@@ -224,15 +224,19 @@ const oldByGround = ({ P }) =>
     ? TAU / Math.abs(P[0].o.w - P[1].o.w)
     : 0;
 // Such a ship leaves on a pass, so it lands on its place as recorded. After the climb it circles in the low orbit that was flown (LowOrbitLaunch.cs),
-// or without one stands on the ground (GroundWaitLaunch.cs), until the second station is in place. When that takes until the next pass or
-// longer, it waits docked at the first station for that pass.
+// or without one stands on the ground (GroundWaitLaunch.cs), until the second station is in place. When it would get there as soon from the
+// next pass, it waits docked at the first station for that one.
 function oldFromStation(R, d, pass) {
-  let o;
-  for (let z = 0, due = d; z < 4096; z++, due = o[0].L + pass / 2) {
-    o = [fly(R.legs[0], due, false)];
+  const from = (due) => {
+    const o = [fly(R.legs[0], due, false)];
     for (const l of R.legs.slice(1)) o.push(o[l.i - 1] && fly(l, o[l.i - 1].dock + (l.X.stay || 0)));
-    const up = o[1];
-    if (!o.every(Boolean) || up.G - up.l.X.up - up.due < pass) break;
+    return o;
+  };
+  let o = from(d);
+  for (let z = 0; z < 4096 && o.every(Boolean) && o[1].G - o[1].l.X.up - o[1].due >= pass; z++) {
+    const next = from(o[0].L + pass / 2);
+    if (!next.every(Boolean) || next[1].dock > o[1].dock + 1) break;
+    o = next;
   }
   return o;
 }
@@ -609,7 +613,7 @@ function today(R, l, i, text) {
         ? "Takes off at once and circles in the low orbit of your flight until the station is in place."
         : "Waits on the ground until the station passes over it as recorded.",
       "Circles in its last orbit until the landing place is under it.",
-    ][i] + (i == 1 ? " When that takes longer than until the first station comes by again, waits docked at that one instead." : "");
+    ][i] + (i == 1 ? " When it would get there as soon from the next time the first station comes by, waits docked at that one instead." : "");
   if (oldLowOrbit(R))
     return i ? "Circles in its last orbit until the landing place is under it." : "Takes off at once and circles in the low orbit of your flight until the station is in place.";
   if (both(l0) || (i && oldTurned(R)))
