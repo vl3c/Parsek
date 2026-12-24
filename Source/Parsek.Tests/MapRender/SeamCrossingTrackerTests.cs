@@ -498,6 +498,29 @@ namespace Parsek.Tests.MapRender
             Assert.Equal(handOver ? "a" : null, found[0].FromRecId);
         }
 
+        // The coast to the moon meets its orbit at 200 and turns a corner of 10 m/s there; the first frame past it is 30 s late.
+        [Theory]
+        [InlineData("Mun", 200.0, 0.0, true)]
+        [InlineData("Mun", 199.0, 0.0, false)]   // the orbits do not meet in time
+        [InlineData("Mun", 200.0, 5.0, false)]   // the clock stood between the frames
+        [InlineData("Sun", 200.0, 0.0, false)]   // the edge of a planet's own sphere
+        public void AReaimedGhostAtAMoonsEdge_IsReadWhereTheOrbitsMeet(string to, double coastEnds, double stood, bool atEdge)
+        {
+            var legs = new List<OrbitSegment> { Leg(100, coastEnds, "Kerbin", 5e6), Leg(200, 400, to, 5e6 + 1000.0) };
+            geometry.Rates["Kerbin"] = 10.0;
+            Sample before = At(190, legs[0], legs), after = At(230, legs[1], legs, shift: 1000.0 + stood);
+            before.Seed = legs[0];
+            after.Seed = legs[1];
+            before.Reaimed = after.Reaimed = true;
+            See(before);
+            See(after);
+
+            Crossing c = Assert.Single(found);
+            Assert.Equal(atEdge, c.AtRecordedSeam);
+            Assert.Equal(atEdge ? 200.0 : 230.0, c.RecordedUT);
+            Assert.Equal(atEdge ? 0.0 : 300.0, c.GapMeters, 6);
+        }
+
         [Fact]
         public void AReaimedOrbit_IsReadAgainstTheOrbitTheMapIsToDraw()
         {

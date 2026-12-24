@@ -492,6 +492,7 @@ namespace Parsek.MapRender
                     : st.DrawnLeg != st.Leg ? NotMeasured(st, s, change, WhyOldLeg)
                     : s.HeadUT - st.Drawn.HeadUT > MaxReadPastLegSeconds
                         ? NotMeasured(st, s, change, WhyReaimed)
+                    : TryInstantOfMoonEdge(st.Drawn, s, out double edgeUT) ? Measure(st, s, change, edgeUT, atSeam: true)
                     : Measure(st, s, change, s.HeadUT, atSeam: false), output);
             }
             else
@@ -499,6 +500,18 @@ namespace Parsek.MapRender
                 CountUnmeasured(st, s, at, WhySeveralSeams, output);
             }
             Arrive(st, s, at, readable);
+        }
+
+        // Between a planet and its moon the two drawn orbits themselves say when one ends and the other starts. A
+        // coast aimed at a moon turns a corner of up to some hundred m/s there, so read a minute late on orbits
+        // that meet it would be off by a good part of a small moon's sphere. A clock that stood between the two
+        // frames leaves no such instant.
+        private bool TryInstantOfMoonEdge(in Sample from, in Sample to, out double edgeUT)
+        {
+            edgeUT = to.Seed?.startUT ?? double.NaN;
+            return from.Seed.HasValue && Math.Abs(from.Seed.Value.endUT - edgeUT) <= 1e-3
+                && Math.Abs(from.Shift - to.Shift) <= 1.0 && from.LeadSeconds == 0.0 && to.LeadSeconds == 0.0
+                && Usable(geometry.SoiRadius(from.Conic.bodyName)) && Usable(geometry.SoiRadius(to.Conic.bodyName));
         }
 
         // The orbit went on from one built arc to the next around the same body: how far apart are the two

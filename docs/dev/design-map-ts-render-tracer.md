@@ -1020,7 +1020,9 @@ sites in `GhostOrbitLinePatch`. Source-gated by `LineBlinkWindowExitExemptionTes
   - A RE-AIMED loop's legs do not meet at the recorded instants, so its drawn body, not its clock, says
     which leg it is on. The changes up to the first leg ahead around that body are counted when it is
     drawn, read on that frame (`readAt=frame`) against the ghost's fresh seed; a step over 600 s is
-    `reaimed-seam-instant-unknown`. A map vessel that goes over to another launch can show the last
+    `reaimed-seam-instant-unknown`. Between a planet and its moon, where the drawn orbits meet in time and
+    the clock did not stand between the frames, both are read at the instant they meet (`readAt=seam`):
+    a coast aimed at the moon turns a corner of up to some hundred m/s there. A map vessel that goes over to another launch can show the last
     one's orbit, and its seed, for a frame or two: until the orbit changes, or is the one of the leg the
     new launch is due on, or 30 drawn frames have gone, such a frame places nothing. A change the clock
     passed meanwhile is `old-leg-not-drawn`. When the ghost goes, the ones its clock had passed undrawn are
