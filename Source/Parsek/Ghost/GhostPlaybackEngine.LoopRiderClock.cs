@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Globalization;
 
 namespace Parsek
 {
@@ -16,7 +17,7 @@ namespace Parsek
         /// <paramref name="loopUT"/> = <paramref name="currentUT"/> when the entry replays on no
         /// parent's clock (it loops or is a member itself, its parent does not loop) or draws no copy
         /// now: dropped outside the shown part of the parent's flight, before the loop's first launch,
-        /// every overlapping copy ended. <paramref name="parentWaits"/>: between two launches, when
+        /// every overlapping copy ended, a dropped stage this launch leaves out. <paramref name="parentWaits"/>: between two launches, when
         /// nothing of the loop is drawn and the clock is parked at the span's end.
         /// </summary>
         internal bool TryResolveLoopRiderPlaybackUT(
@@ -52,7 +53,8 @@ namespace Parsek
                 return TryResolveOverlapCopyUT(
                     unit, currentUT, traj.StartUT, traj.EndUT, falls, copyCycle, ref loopUT);
             if (!TryComputeRiderSpanClock(
-                    unit, currentUT, falls, out clock, out _, out bool inInterCycleTail, out bool fallPlays))
+                    unit, index, traj, currentUT, falls, out clock, out _, out bool inInterCycleTail,
+                    out bool fallPlays, out _))
                 return false;
             loopUT = clock;
             parentWaits = inInterCycleTail && !fallPlays;
@@ -115,15 +117,31 @@ namespace Parsek
         /// relaunch schedule, cuts and holds included. In the wait between two launches a predicted
         /// fall plays on to the next one (<paramref name="fallPlays"/>, the clock then runs past the
         /// debris' end once it came down); without one the clock is parked and nothing is drawn.
+        /// False with <paramref name="leftOut"/> for a dropped stage the launch does not draw
+        /// (<see cref="LaunchTimings.LeavesOutDroppedStage"/>).
         /// </summary>
         private static bool TryComputeRiderSpanClock(
-            in GhostPlaybackLogic.LoopUnit unit, double currentUT, bool debrisHasFall,
-            out double loopUT, out long cycle, out bool inInterCycleTail, out bool fallPlays)
+            in GhostPlaybackLogic.LoopUnit unit, int index, IPlaybackTrajectory debris, double currentUT,
+            bool debrisHasFall, out double loopUT, out long cycle, out bool inInterCycleTail,
+            out bool fallPlays, out bool leftOut)
         {
             fallPlays = false;
+            leftOut = false;
             if (!GhostPlaybackLogic.TryComputeUnitLoopUT(
                     unit, currentUT, out loopUT, out cycle, out inInterCycleTail))
                 return false;
+            if (unit.Launches.LeavesOutDroppedStage(index, cycle))
+            {
+                leftOut = true;
+                string row = index.ToString(CultureInfo.InvariantCulture);
+                string launch = cycle.ToString(CultureInfo.InvariantCulture);
+                ParsekLog.VerboseOnChange("Engine", "dropped-stage-left-out-" + row, launch,
+                    "dropped stage #" + row + " rec=" + (debris.RecordingId ?? "?")
+                        + " parent #" + debris.LoopSyncParentIdx.ToString(CultureInfo.InvariantCulture)
+                        + " launch=" + launch
+                        + " not drawn: after its changed laps it would come down beside its place");
+                return false;
+            }
             if (inInterCycleTail && debrisHasFall
                 && GhostPlaybackLogic.TryComputeFallLoopUT(unit, cycle, currentUT, out double fallUT))
             {
