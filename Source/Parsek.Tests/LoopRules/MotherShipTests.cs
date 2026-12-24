@@ -40,6 +40,9 @@ namespace Parsek.Tests.LoopRules
         private static Stop Down(string body, double stay = 60.0) => Stop.Ground(body, waitSeconds: stay);
         private static Stop Low(string body, double altitude, double laps, double tilt = double.NaN) => Stop.Orbit(body, altitude, laps, tilt);
 
+        // An orbit of that many seconds, 90 km above the ship's.
+        private static Stop Up(double seconds) => Low("Mun", 150e3, seconds / 5098.0);
+
         private const double Hour = 3600.0, Weeks = 1.0e6;
 
         // What the ship flies, with the stay on the ground, and the stop the lander goes to.
@@ -65,6 +68,13 @@ namespace Parsek.Tests.LoopRules
             ["Duna, tilted"] = (stay => S(Pad(), Low("Kerbin", 90e3, 3), Low("Duna", 80e3, 5, 40), Down("Duna", stay), Low("Duna", 80e3, 5, 40)), 3),
             ["Ike from Kerbin"] = (stay => S(Pad(), Low("Ike", 30e3, 3), Down("Ike", stay), Low("Ike", 30e3, 3)), 2),
             ["Laythe"] = (stay => S(Pad(), Low("Laythe", 60e3, 3), Down("Laythe", stay), Low("Laythe", 60e3, 3)), 2),
+            // From one station to another; the lander goes down on the way, or to a higher orbit.
+            ["A Mun B"] = (stay => S(Stop.Station("A", "Mun", 20e3), Low("Mun", 60e3, 10), Down("Mun", stay), Low("Mun", 60e3, 6), Stop.Station("B", "Mun", 200e3)), 2),
+            ["A up B"] = (stay => S(Stop.Station("A", "Mun", 20e3), Low("Mun", 60e3, 10), Up(stay), Low("Mun", 60e3, 6), Stop.Station("B", "Mun", 200e3)), 2),
+            ["A up B, late laps"] = (stay => S(Stop.Station("A", "Mun", 20e3), Low("Mun", 60e3, 4), Up(stay), Low("Mun", 60e3, 20), Stop.Station("B", "Mun", 200e3)), 2),
+            ["A up B, one lap"] = (stay => S(Stop.Station("A", "Mun", 20e3), Low("Mun", 60e3, 1), Up(stay), Low("Mun", 60e3, 1), Stop.Station("B", "Mun", 200e3)), 2),
+            ["A B up A"] = (stay => S(Stop.Station("A", "Mun", 20e3), Stop.Station("B", "Mun", 200e3), Low("Mun", 60e3, 10), Up(stay), Low("Mun", 60e3, 6), Stop.Again("A")), 3),
+            ["A B up C"] = (stay => S(Stop.Station("A", "Mun", 20e3), Stop.Station("B", "Mun", 200e3), Low("Mun", 60e3, 10), Up(stay), Low("Mun", 60e3, 6), Stop.Station("C", "Mun", 100e3)), 3),
             // A tug: its ship waits round the planet, the moon stands for the ground.
             ["Tug to the Mun"] = (stay => S(Pad(), Low("Kerbin", 100e3, 3), Low("Mun", 30e3, 3), Low("Kerbin", 100e3, 3), Down("Kerbin")), 2),
             ["Tug to the Mun, many laps"] = (stay => S(Pad(), Low("Kerbin", 100e3, 30), Low("Mun", 30e3, 10), Low("Kerbin", 100e3, 20)), 2),
@@ -109,6 +119,40 @@ namespace Parsek.Tests.LoopRules
             var (stops, lander) = Trips[trip];
             stay = MotherShip.StayToMeet(stops, lander, stay, s => FlightForge.Forge(world, ForgedFlights.FromUT, s));
             Check(trip, stops(stay), lander, releaseShare, true, true);
+        }
+
+        [Theory]
+        [InlineData("A Mun B", 0.5, true)]
+        [InlineData("A up B", 0.02, false)]
+        [InlineData("A up B", 0.5, false)]
+        [InlineData("A up B", 0.5, true)]
+        [InlineData("A up B", 0.9, false)]
+        [InlineData("A up B, late laps", 0.5, false)]
+        [InlineData("A up B, late laps", 0.5, true)]
+        [InlineData("A up B, one lap", 0.5, false)]
+        [InlineData("A up B, one lap", 0.5, true)]
+        [InlineData("A B up A", 0.5, false)]
+        [InlineData("A B up A", 0.5, true)]
+        [InlineData("A B up C", 0.5, false)]
+        [InlineData("A B up C", 0.5, true)]
+        public void ALanderLetGoBetweenTwoStations_MeetsItsShip(string trip, double releaseShare, bool route)
+        {
+            var (stops, lander) = Trips[trip];
+            double stay = MotherShip.StayToMeet(stops, lander, 4 * Hour, s => FlightForge.Forge(world, ForgedFlights.FromUT, s));
+            Check(trip, stops(stay), lander, releaseShare, true, true, route);
+        }
+
+        // A kerbal takes a walk in the coast whose laps the trip changes, whole ones flown or none.
+        // catches: the walk left out or its end played twice, the kerbal back in the ship before it left.
+        [Theory]
+        [InlineData(10, 0.5, true)]
+        [InlineData(10, 0.95, true)]
+        [InlineData(0.4, 0.5, true)]
+        [InlineData(0.4, 0.5, false)]
+        public void AWalkBetweenTwoStations_IsShownWhole(double laps, double share, bool route)
+        {
+            Stop[] stops = S(Stop.Station("A", "Mun", 20e3), Stop.Station("B", "Mun", 200e3), Low("Mun", 60e3, laps), Stop.Station("C", "Mun", 100e3));
+            Check("a walk", stops, 2, share, true, true, route, walk: true);
         }
 
         // The tug's own way to a tilted moon, or to one of another planet, is aimed anew at every launch, away from its ship; at
@@ -187,19 +231,57 @@ namespace Parsek.Tests.LoopRules
             Check(name, entry.Stops(), entry.LanderStop, entry.ReleaseShare, true, true);
         }
 
-        private void Check(string trip, Stop[] stops, int lander, double releaseShare, bool meets, bool sameWay)
+        // The docked pair keeps the ship's identity and what undocks from it, station and ship, get new ones.
+        // catches: the pair and the station asked as if they were other ships of the launch.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void TheDockedPair_IsNoOtherShip(bool pairKeepsTheShipsIdentity)
+        {
+            ForgedFlight f = FlightForge.Forge(world, ForgedFlights.FromUT,
+                S(Stop.Station("A", "Mun", 20e3), Stop.Station("B", "Mun", 200e3), Low("Mun", 60e3, 10), Stop.Station("C", "Mun", 100e3)));
+            f.Name = "a pair";
+            uint pid = f.Stations[1].Pid;
+            if (pairKeepsTheShipsIdentity)
+                foreach (Recording r in f.Committed.Where(r => r.VesselPersistentId == pid).ToList())
+                {
+                    BranchPoint from = f.Tree.BranchPoints.Single(b => b.Id == r.ParentBranchPointId);
+                    Recording ship = from.Type == BranchPointType.Dock ? f.Committed.Single(s => s.RecordingId == from.ParentRecordingIds[0]) : null;
+                    if (ship == null) continue;
+                    r.VesselPersistentId = ship.VesselPersistentId;
+                    r.RecordedVesselGuid = ship.RecordedVesselGuid;
+                }
+            f.AddStationsTo(world);
+            f.PutInStore();
+            var log = new List<string>();
+            ParsekLog.VerboseOverrideForTesting = true;
+            ParsekLog.TestSinkForTesting = log.Add;
+            LoopFlight l = LoopFlight.FromStore(world, f.Name).Loop();
+            Assert.True(l.Refusal == null, l.Refusal);
+            Assert.Contains(log, s => s.Contains("stay=["));
+            Assert.DoesNotContain(log, s => s.Contains("asked beside"));
+        }
+
+        private readonly HashSet<uint> stations = new HashSet<uint>();
+
+        private void Check(string trip, Stop[] stops, int lander, double releaseShare, bool meets, bool sameWay, bool route = false, bool walk = false)
         {
             ForgedFlight f = FlightForge.Forge(world, ForgedFlights.FromUT, stops);
             f.Name = trip;
-            MotherShip.Meeting m = MotherShip.Part(f, stops, lander, releaseShare);
+            FlightForge.Piece coast = walk ? f.Pieces.Where(p => p.Kind == FlightForge.PieceKind.Coast && Math.Abs(p.Conic.PeR - 260e3) < 1.0).OrderBy(p => p.EndUT - p.StartUT).Last() : null;
+            MotherShip.Meeting m = walk ? MotherShip.Walk(f, coast.StartUT + releaseShare * (coast.EndUT - coast.StartUT - 300.0), 300.0)
+                : MotherShip.Part(f, stops, lander, releaseShare);
             output.WriteLine(string.Format(IC, "{0} docks {1:F0} m along the orbit from its ship, {2:F0} m in all", trip, m.Along, m.Apart));
             if (meets) Assert.True(m.Along < 100.0, "the flight itself misses its ship by " + m.Along.ToString("F0", IC) + " m");
+            f.AddStationsTo(world);
+            stations.UnionWith(f.Stations.Select(x => x.Pid));
             f.PutInStore();
             var log = new List<string>();
             ParsekLog.SuppressLogging = false;
             ParsekLog.VerboseOverrideForTesting = true;
             ParsekLog.TestSinkForTesting = log.Add;
-            LoopFlight l = LoopFlight.FromStore(world, trip).Loop();
+            LoopFlight l = LoopFlight.FromStore(world, trip);
+            l = route ? l.AsRoute() : l.Loop();
             ParsekLog.SuppressLogging = true;
             foreach (string s in log.Where(s => s.Contains("may change only"))) output.WriteLine(s);
             Assert.True(l.Refusal == null, l.Refusal);
@@ -233,21 +315,44 @@ namespace Parsek.Tests.LoopRules
                 Assert.True((sameWay ? worst : ends) < 1.0, where + ": " + worst.ToString("F1", IC) + " m off the recorded distance");
             }
 
-            foreach (RuleBreak b in Situations.Judge(l, RuleAudit.Run(l, Launches)))
+            List<RuleBreak> breaks = Situations.Judge(l, RuleAudit.Run(l, Launches)), alone = f.Stations.Count > 0 ? OneShip(stops, route) : new List<RuleBreak>();
+            foreach (RuleBreak b in alone) output.WriteLine("ALONE " + b);
+            foreach (RuleBreak b in breaks)
             {
                 output.WriteLine("BREAK " + b);
+                // What the same flight with one ship does not keep either is no matter of the two.
+                // Docked with a little of the approach left out is within what the station's timing allows.
+                if (alone.Any(a => a.Rule == b.Rule && (b.Size <= 1.25 * a.Size || b.What.EndsWith(" s before it", StringComparison.Ordinal)))) continue;
                 // Laps flown in a waiting orbit round a moon: step 5.4 of plan-one-launch-planner.md.
-                Assert.True(b.ToString().StartsWith("Wait:", StringComparison.Ordinal) && b.ToString().Contains(" s Laps at Mun in "), trip + ": " + b);
+                // Between stations the ship also waits docked for the next one.
+                Assert.True(b.Rule == LoopRule.Wait && (b.What.Contains(" s Laps at Mun in ") || alone.Count > 0 && b.What.Contains(" s Docked at Mun in ")), trip + ": " + b);
+            }
+        }
+
+        private List<RuleBreak> OneShip(Stop[] stops, bool route)
+        {
+            world.Dispose();
+            LoopFlight.ResetProduct();
+            using (LoopWorld own = LoopWorld.Stock())
+            {
+                ForgedFlight f = FlightForge.Forge(own, ForgedFlights.FromUT, stops);
+                f.Name = "one ship";
+                f.AddStationsTo(own);
+                f.PutInStore();
+                LoopFlight l = LoopFlight.FromStore(own, f.Name);
+                l = route ? l.AsRoute() : l.Loop();
+                Assert.True(l.Refusal == null, l.Refusal);
+                return Situations.Judge(l, RuleAudit.Run(l, Launches));
             }
         }
 
         private static bool IsLander(Recording r) => r.VesselPersistentId == MotherShip.LanderPid;
 
-        private static ProbeGhost Drawn(LoopFlight l, ReplayProbe probe, double live, long launch, bool lander, string where)
+        private ProbeGhost Drawn(LoopFlight l, ReplayProbe probe, double live, long launch, bool lander, string where)
         {
             var shown = new List<ProbeGhost>();
             foreach (int i in l.Unit.MemberIndices)
-                if (IsLander(l.Committed[i]) == lander && !l.Committed[i].IsDebris)
+                if (IsLander(l.Committed[i]) == lander && !stations.Contains(l.Committed[i].VesselPersistentId) && !l.Committed[i].IsDebris)
                     probe.Member(i, live, shown);
             shown.RemoveAll(g => g.Cycle != launch);
             Assert.True(shown.Count > 0, where + ": no " + (lander ? "lander" : "mother ship") + " at " + live.ToString("F0", IC));
@@ -256,12 +361,12 @@ namespace Parsek.Tests.LoopRules
             return ghost;
         }
 
-        private static double RecordedDistance(LoopFlight l, ReplayProbe probe, double ut)
+        private double RecordedDistance(LoopFlight l, ReplayProbe probe, double ut)
         {
             Vector3d At(bool lander)
             {
                 foreach (int i in l.Unit.MemberIndices)
-                    if (IsLander(l.Committed[i]) == lander && !l.Committed[i].IsDebris && l.Committed[i].StartUT <= ut && ut <= l.Committed[i].EndUT
+                    if (IsLander(l.Committed[i]) == lander && !stations.Contains(l.Committed[i].VesselPersistentId) && !l.Committed[i].IsDebris && l.Committed[i].StartUT <= ut && ut <= l.Committed[i].EndUT
                         && probe.Recorded(i, ut, out ProbeGhost g))
                         return g.Pos;
                 throw new InvalidOperationException("nothing recorded at " + ut.ToString("R", IC));
@@ -278,7 +383,10 @@ namespace Parsek.Tests.LoopRules
                 foreach (int i in l.Unit.MemberIndices)
                     if (!l.Committed[i].IsDebris) probe.Member(i, live, shown);
                 shown.RemoveAll(g => g.Cycle != la.Cycle);
-                return shown.Count == 0 ? double.NaN : shown.Max(g => g.ReplayUT);
+                if (shown.Count > 0) return shown.Max(g => g.ReplayUT);
+                // Docked with a real station nothing of the flight is drawn.
+                GhostPlaybackLogic.SpanLoopFrame clock = GhostPlaybackLogic.ComputeUnitLoopFrame(l.Unit, live);
+                return clock.Resolved && clock.CycleIndex == la.Cycle && !clock.IsInInterCycleTail ? clock.LoopUT : double.NaN;
             }
             double lo = la.UT, hi = la.EndUT;
             for (int n = 0; n < 70 && hi - lo > 1e-6; n++)

@@ -622,6 +622,7 @@ examples 35 to 38 on the page (from PR 3594 on). For loops and routes alike. Not
 3. Two ships of the same mission that part and meet again, such as a lander and its mother ship (example 37): they stay
    together as recorded, and laps are added or trimmed for both at once. Built 2026-12-24: laps change only where the other
    ship is not there, stands on the ground for good or goes round an orbit of its own that is back in place after them.
+   The same between two stations, for the laps on the way, docked and circling; the stations themselves are not such ships.
 4. A slingshot past a moon (Tylo on arrival at Jool, example 38): like a slingshot past a planet, so the moon has to be in
    place too. The page draws the bend at the moon in a simple form.
 

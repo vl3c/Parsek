@@ -47,6 +47,9 @@ namespace Parsek
         DockInside,
         /// <summary>It holds a whole recorded lap (the recorded-lap coast's case).</summary>
         WholeLapRecorded,
+        /// <summary>Another ship of the launch would not be back in its place after the laps
+        /// (<see cref="LapsBesideOtherShips"/>).</summary>
+        AnotherShipMoves,
     }
 
     /// <summary>The radii one moon's sphere of influence sweeps round its parent.</summary>
@@ -102,6 +105,8 @@ namespace Parsek
         /// fresh reading of the stations finds its laps of no help, NaN = any coast, 0 = none is
         /// flown.</summary>
         public double RunningLapSeconds;
+        /// <summary>The other ships the launch draws, null for none.</summary>
+        public LapsBesideOtherShips Beside;
     }
 
     internal sealed partial class StationLadderCoast
@@ -151,6 +156,13 @@ namespace Parsek
                 OrbitSegment held = ChooseHeldSegment(q.Segments, runFirst, last, out double holdUT);
                 double lap = ReaimLoiterCompressor.OrbitalPeriod(held.semiMajorAxis, limits.GravParameter);
                 DirectCoastRefusal why = JudgeDirectCoast(q, limits, held, start, end, lap);
+                if (why == DirectCoastRefusal.None && q.Beside != null)
+                {
+                    held = ChooseBesideOthers(q, limits, runFirst, last, ref holdUT);
+                    lap = ReaimLoiterCompressor.OrbitalPeriod(held.semiMajorAxis, limits.GravParameter);
+                    why = double.IsNaN(holdUT) ? DirectCoastRefusal.AnotherShipMoves
+                        : JudgeDirectCoast(q, limits, held, start, end, lap);
+                }
                 if (why != DirectCoastRefusal.None)
                 {
                     refusal = why;
@@ -227,6 +239,27 @@ namespace Parsek
             }
             holdUT = 0.5 * (segments[longest].startUT + segments[longest].endUT);
             return segments[longest];
+        }
+
+        // The same beside other ships: the instant nearest to the middle at which each of them goes on
+        // with what it does, NaN when there is none.
+        private static OrbitSegment ChooseBesideOthers(
+            in DirectCoastQuery q, in BodyOrbitLimits limits, int first, int last, ref double holdUT)
+        {
+            double middle = holdUT;
+            holdUT = double.NaN;
+            OrbitSegment held = q.Segments[first];
+            for (int i = first; i <= last; i++)
+            {
+                OrbitSegment piece = q.Segments[i];
+                double near = q.Beside.WaitNear(middle, piece.startUT, piece.endUT,
+                    ReaimLoiterCompressor.OrbitalPeriod(piece.semiMajorAxis, limits.GravParameter), StationLadder.MaxExtraLaps);
+                if (double.IsNaN(near) || (!double.IsNaN(holdUT) && Math.Abs(near - middle) >= Math.Abs(holdUT - middle)))
+                    continue;
+                holdUT = near;
+                held = piece;
+            }
+            return held;
         }
 
         private static DirectCoastRefusal JudgeDirectCoast(

@@ -58,6 +58,8 @@ namespace Parsek
         public double OriginPeriodSeconds;
         /// <summary>The recorded run's length.</summary>
         public double SpanSeconds;
+        /// <summary>The other ships the launch draws, null for none.</summary>
+        public LapsBesideOtherShips Beside;
     }
 
     /// <summary>One recorded instant of the leg, in the stored element frame.</summary>
@@ -182,7 +184,27 @@ namespace Parsek
             table.ReadCoasts(q);
             table.instants.Sort((a, b) => a.UT.CompareTo(b.UT));
             table.LeaveOutTheArrival(q.Destination, 0.5 * (q.UndockUT + q.ApproachStartUT));
+            if (q.Beside != null)
+                table.KeepOnly(q.Beside.WhereToWait(q.UndockUT, q.ApproachStartUT, double.NaN, 1));
             return table.Finish(q.Limits.Value, q.OriginPeriodSeconds, q.SpanSeconds, out refusal) ? table : null;
+        }
+
+        // Beside other ships the clock may wait only where each of them lets it.
+        private void KeepOnly(List<(double StartUT, double EndUT)> parts)
+        {
+            int kept = 0, part = 0, previous = -1;
+            for (int i = 0; i < instants.Count; i++)
+            {
+                CirclingInstant instant = instants[i];
+                while (part < parts.Count && parts[part].EndUT < instant.UT)
+                    part++;
+                if (part == parts.Count || instant.UT < parts[part].StartUT)
+                    continue;
+                instant.LinkedToPrevious &= previous == i - 1;
+                previous = i;
+                instants[kept++] = instant;
+            }
+            instants.RemoveRange(kept, instants.Count - kept);
         }
 
         /// <summary>One recorded instant; its <see cref="CirclingInstant.InverseAxis"/> is worked out

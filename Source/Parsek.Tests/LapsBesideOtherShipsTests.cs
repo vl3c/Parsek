@@ -153,6 +153,71 @@ namespace Parsek.Tests
             Assert.Equal("0..5 7.5..40", Free());
         }
 
+        private LapsBesideOtherShips Read()
+        {
+            var windows = new Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow>();
+            for (int i = 0; i < rows.Count; i++)
+                windows[i] = new GhostPlaybackLogic.LoopUnit.MemberWindow(rows[i].StartUT, rows[i].EndUT);
+            return LapsBesideOtherShips.Read(rows, windows, new HashSet<int> { 0 }, branches, _ => Mu);
+        }
+
+        private void ATugLeavesInTheOrbitAndComesBack()
+        {
+            Recording tug = Row("tug", 10.0, 30.0);
+            tug.OrbitSegments.Add(Orbit(10.0, 14.0));
+            tug.OrbitSegments.Add(Orbit(15.0, 27.0, Sma * 1.3));
+            tug.OrbitSegments.Add(Orbit(28.0, 30.0));
+            Branch(BranchPointType.Undock, 10.0, new[] { "ship" }, "tug");
+            Branch(BranchPointType.Dock, 30.0, new[] { "ship", "tug" });
+        }
+
+        // The clock waits only where the tug is not away; for a wait that is no whole number of laps only where it is not there.
+        [Theory]
+        [InlineData(1.0, 5.0, "5")]
+        [InlineData(1.0, 12.0, "12")]
+        [InlineData(1.0, 16.0, "14")]
+        [InlineData(1.0, 25.0, "28")]
+        [InlineData(double.NaN, 12.0, "10")]
+        [InlineData(double.NaN, 25.0, "30")]
+        public void TheClockWaits_WhereEveryOtherShipGoesOn(double laps, double at, string expected)
+        {
+            ATugLeavesInTheOrbitAndComesBack();
+            Assert.Equal(expected, (Read().WaitNear(at * Lap, 0.0, 40.0 * Lap, laps * Lap, 30) / Lap).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture));
+            Assert.Equal(double.NaN, Read().WaitNear(16.0 * Lap, 15.0 * Lap, 27.0 * Lap, laps * Lap, 30));
+        }
+
+        // Four laps of another lap are in place, thirty are not.
+        [Fact]
+        public void TheMostLapsAPlaceAdds_DecideWhetherAShipIsBack()
+        {
+            Row("other", 0.0, 40.0).OrbitSegments.Add(Orbit(0.0, 40.0, Sma * 1.00001));
+            Branch(BranchPointType.Dock, 40.0, new[] { "ship", "other" });
+            Assert.Equal(20.0 * Lap, Read().WaitNear(20.0 * Lap, 0.0, 40.0 * Lap, Lap, 4));
+            Assert.Equal(double.NaN, Read().WaitNear(20.0 * Lap, 0.0, 40.0 * Lap, Lap, 30));
+        }
+
+        private static StationLadderStay Stay(double fromLap, double toLap, double hold = 0.0) => new StationLadderStay
+        {
+            StationPid = 7, StartUT = fromLap * Lap, EndUT = toLap * Lap, LapSeconds = Lap, SpanSeconds = 50.0 * Lap, HoldUT = hold * Lap
+        };
+
+        [Theory]
+        [InlineData(1.0, 5.0, 0.0, "1..5")]
+        [InlineData(1.0, 12.0, 0.0, "1..10")] // where the tug leaves is in no part
+        [InlineData(12.0, 26.0, 0.0, "12..14")]
+        [InlineData(13.5, 26.0, 0.0, "13.5..14 hold 13.75")]
+        [InlineData(13.5, 14.3, 13.9, "13.5..14 hold 13.75")]
+        [InlineData(13.5, 14.3, 0.0, "13.5..14")]
+        [InlineData(16.0, 26.0, 0.0, "")]
+        public void ADockedWait_KeepsThePartNoOtherShipFliesIn(double from, double to, double hold, string expected)
+        {
+            ATugLeavesInTheOrbitAndComesBack();
+            StationLadderStay stay = MissionLoopUnitBuilder.StayBeside(Stay(from, to, hold), Read());
+            string At(double ut) => (ut / Lap).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+            Assert.Equal(expected, !stay.IsSet ? "" : At(stay.StartUT) + ".." + At(stay.EndUT) + (stay.HoldsClock ? " hold " + At(stay.HoldUT) : ""));
+            Assert.Equal(Stay(from, to, hold), MissionLoopUnitBuilder.StayBeside(Stay(from, to, hold), null));
+        }
+
         [Fact]
         public void ALineInTheLog_NamesTheShipAndTheParts()
         {
