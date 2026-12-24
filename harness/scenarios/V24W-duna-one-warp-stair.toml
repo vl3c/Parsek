@@ -1,14 +1,19 @@
 schema = 1
 id = "V24W-duna-one-warp-stair"
-# 2026-12-24 RE-TIMED FOR THE WINDOWS' OWN PATHS, RE-FLIGHT OWED
-# (docs/dev/route-and-loop-rules.md, G7): each transfer window now leaves some days before or
-# after its even step and flies a little shorter or longer than recorded. Launch 0 lifts off at UT
-# 5,348,214,602.1, leaves Kerbin's sphere at 5,348,313,654.86 (was 5,348,744,643.37), flies
-# 291,321 s longer, is at Duna at 5,355,459,589.26 (was 5,355,599,256.70) and waits there 44,046 s
-# (was 35,414). The mission still works each moment out as the anchor plus the recorded offset
-# without the cut; the three `...LaterSeconds` parameters add the window's own seconds
-# (ReplayLaneSpecTests works them out). Every stop stands at the same moment of the flight as
-# before. UTs, run ids and readings named below are the even clock's and are history.
+# 2026-12-24 RE-TIMED FOR THE WINDOWS' OWN PATHS AND FOR LAUNCHES TIMED TO KERBIN'S GROUND, RE-FLIGHT OWED
+# (docs/dev/route-and-loop-rules.md, G7; docs/dev/plans/plan-reaim-moon-launch.md section 19): each
+# transfer window leaves some days before or after its even step and flies a little shorter or longer
+# than recorded, and the ship lifts off at the hour at which Kerbin has turned to point it the right
+# way, so it no longer waits short of the edge of Kerbin's sphere. Launch 0 is at UT
+# 5,348,236,147.01, leaves Kerbin's sphere at 5,348,317,076.08 (was 5,348,744,643.37), flies
+# 291,321 s longer, is at Duna at 5,355,463,010.48 (was 5,355,599,256.70) and waits there 40,625 s
+# (was 35,414). That wait, which the arrive stair crosses at rails, is now the only hold of the flight;
+# the depart stair flies through the edge. The mission still works each moment out as the anchor plus the
+# recorded offset without the cut; the anchor is launch 0 itself now, and the `...LaterSeconds`
+# parameters add the window's own seconds (ReplayLaneSpecTests works them out). Every stop stands at the
+# same moment of the flight as before. `parkOffsetSeconds` now names the moment the park dwell has always
+# shown, 25,940 s of the flight after the arrival: before, it named one 35,414 s later and the wait at
+# Duna, which the anchor arithmetic does not know, held the ship back by that much. UTs, run ids and readings named below are the even clock's and are history.
 # =====================================================================================
 # V24W: THE RC-WARP LANE. A loop-arrival map dwell over the free-play-validated
 # Kerbin -> Duna re-aim recording, driven through a RAILS WARP STAIR at each of its
@@ -382,7 +387,7 @@ id = "V24W-duna-one-warp-stair"
 #
 #   depart  11,474,541.813229546   the Kerbin departure seam
 #   arrive  18,329,155.146610025   the Duna arrival seam
-#   park    18,390,509.0           arrive + 61,354
+#   park    18,390,509.0           arrive + 61,354 (since 2026-12-24 18,355,094.841, arrive + 25,940: top)
 #
 # THEY STAY ON THE RECORDED CLOCK ON PURPOSE - see section 4a, which is the whole
 # reason flight 1 saw nothing and is the thing to read before touching these three
@@ -436,6 +441,8 @@ id = "V24W-duna-one-warp-stair"
 #   depart   11,474,541.8 -> 80,672.8      (1.2 % of the compressed span)
 #   arrive   18,329,155.1 -> 6,935,286.1   (99.06 %)
 #   park     18,390,509.0 -> 6,996,640.0   (99.94 %, 4,489 s of headroom)
+#
+# (2026-12-24: the park offset is 18,355,094.841 -> 6,961,225.8, 99.43 %, 39,904 s of headroom.)
 #
 # THE PARK WINDOW IS THE THIN ONE and is now the number to re-check first if this
 # fixture is ever re-harvested: 4,489 s of headroom against a compressed span the
@@ -607,12 +614,12 @@ treeId               = "1ccdb19215034ac19f3a8e31697b05ed"
 # RECORDED-UT deltas from the recording's own start; header section 4 argues each.
 departOffsetSeconds  = 11474541.813229546
 arriveOffsetSeconds  = 18329155.146610025
-# arrive + 61,354, past the Ike return - the supervisor decision in section 4.
-parkOffsetSeconds    = 18390509.0
-# Launch 0's own seconds off its even step (header, 2026-12-24).
-departsLaterSeconds  = -430988.504
-arrivesLaterSeconds  = -139667.437
-parksLaterSeconds    = -131035.718
+# arrive + 25,940, the moment of the flight this dwell has always shown (top of file, 2026-12-24).
+parkOffsetSeconds    = 18355094.841
+# Launch 0's own seconds: its longer way, and at the park dwell its wait at Duna too (header, 2026-12-24).
+departsLaterSeconds  = 0.0
+arrivesLaterSeconds  = 291321.067
+parksLaterSeconds    = 331945.729
 dwellLeadSeconds     = 300
 # 900 -> 120 per docs/dev/research/harness-dwell-and-shared-flight-audit-2026-10-14.md (A1): the above-1x buckets and seam traversals come
 # from the stair, not the 1x tail. Confirmed green 2026-10-14_0129 (521 s).
