@@ -1027,7 +1027,7 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ## M-A7-RENDER-COMPOSITION-PHASES-3-AND-4: what the render-composition manifest still owes [OPEN: two items]
 
-- Tolerances: V25M allows nothing since 2026-12-24 (six archived flights from `2026-12-22_1106` on read zero of all three tokens). V24W still raises what it allows, on main (`2026-12-24_0115`) and again on the true windows (`2026-12-24_0423`): icon-teleport 2, icon-off-orbit 2, loop-seam-teleport 1, so its list stays. Left: find out why it raises them, or bound them.
+- Tolerances: V25M allows nothing since 2026-12-24 (six archived flights from `2026-12-22_1106` on read zero of all three tokens). V24W allows only `loop-seam-teleport` (1 per flight): its icon-teleport 2 and icon-off-orbit 2 were GHOST-ICON-WRONG-CLOCK-WHEN-PLACED-AGAIN (`2026-12-24_0708` raises neither). V14T, V15T and V16T allow nothing either since that day. Left: find out what raises V24W's one, or bound it.
 - Dwells with a time jump: the number is fixed (2026-12-22, `jumpUtStep` apart from `maxUtStep`), but RC-COVER, RC-HOLD and RC-CUT still judge such a dwell at the width of the jump, so they pass almost anything there. Left: replay the archived manifests of the armed jump lanes (V8, V14M, V25M) on the PC with the frame step alone, then tighten the rule if they stay green.
 
 Full history: `done/todo-and-known-bugs-v13.md`.
