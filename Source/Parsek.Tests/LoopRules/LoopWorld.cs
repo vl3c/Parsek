@@ -399,6 +399,16 @@ namespace Parsek.Tests.LoopRules
 
         internal bool HasStation(uint pid) => stations.Any(x => x.Pid == pid);
         internal IEnumerable<uint> StationPids => stations.Select(x => x.Pid);
+
+        /// <summary>Puts a station so many seconds ahead on its own orbit, as the seam's op=phase does.</summary>
+        internal void PutStationAhead(uint pid, double seconds)
+        {
+            Station s = Get(pid);
+            OrbitSegment o = s.Orbit;
+            o.epoch -= seconds;
+            s.Orbit = o;
+        }
+
         internal string StationBody(uint pid) => Get(pid).Orbit.bodyName;
         internal OrbitSegment StationOrbit(uint pid) => Get(pid).Orbit;
         internal bool StationOnSurface(uint pid) => Get(pid).OnSurface;

@@ -121,7 +121,7 @@ namespace Parsek.Logistics
         /// <param name="seconds">Seconds until the next deliverable dispatch
         /// window's launch (&gt; 0 on success); 0 on a false return.</param>
         /// <param name="basis">The derived window basis (FlatInterval when the
-        /// route is not ghost-driving / has no resolvable unit).</param>
+        /// route has no resolvable unit); a paused route has the one it will run on.</param>
         /// <param name="targetBody">The re-aim plan's target body for the basis
         /// label ("(Duna transfer)"), or null.</param>
         /// <returns>True when a finite windowed launch countdown exists.</returns>
@@ -151,12 +151,7 @@ namespace Parsek.Logistics
             if (route == null)
                 return false;
 
-            // Status gate: only ghost-driving routes run the loop clock (mirrors
-            // the H1 accessor, whose rate-limited log already names the status).
-            if (!RouteStatusPolicy.GhostDriving(route.Status))
-                return false;
-
-            GhostPlaybackLogic.LoopUnit? unitOpt = ResolveLoopUnit(route, nowUT);
+            GhostPlaybackLogic.LoopUnit? unitOpt = UnitOfItsRow(route, nowUT);
             if (!unitOpt.HasValue)
                 return false;
             GhostPlaybackLogic.LoopUnit unit = CountdownClock(route, unitOpt.Value, nowUT, out long windowAnchor);
@@ -164,6 +159,11 @@ namespace Parsek.Logistics
             basis = RouteLoopClock.DeriveWindowBasis(unit);
             if (basis == RouteWindowBasis.ReaimWindows && unit.ReaimPlan.HasValue)
                 targetBody = unit.ReaimPlan.Value.TargetBody;
+
+            // A route that does not run has the launches it will run on, but no next one (mirrors the H1
+            // accessor, whose rate-limited log already names the status).
+            if (!RouteStatusPolicy.GhostDriving(route.Status))
+                return false;
 
             switch (basis)
             {
@@ -267,16 +267,24 @@ namespace Parsek.Logistics
         }
 
         /// <summary>
-        /// The time between two runs of a running route, on the average and at the longest
+        /// The unit a route's row describes. One that does not run is never built for its row: it shows the unit
+        /// it last ran on or was looked at with when it was paused, trimmed or loaded
+        /// (<c>RouteStaySwitch.SwitchIdle</c>). Null when there is none.
+        /// </summary>
+        private static GhostPlaybackLogic.LoopUnit? UnitOfItsRow(Route route, double nowUT)
+            => RouteStatusPolicy.GhostDriving(route.Status) ? ResolveLoopUnit(route, nowUT) : route.CachedLoopUnit;
+
+        /// <summary>
+        /// The time between two runs of a route, paused or not, on the average and at the longest
         /// (<see cref="LaunchTimings.TryGetGaps"/>). It resolves no launch of its own, so a look at the
-        /// route's row never settles a launch early. False for a route that is not running. Read-only.
+        /// route's row never settles a launch early. False with no launch windows. Read-only.
         /// </summary>
         internal static bool TryGetRunGaps(Route route, double nowUT, out double typicalSeconds, out double longestSeconds)
         {
             typicalSeconds = longestSeconds = double.NaN;
-            if (route == null || !RouteStatusPolicy.GhostDriving(route.Status))
+            if (route == null)
                 return false;
-            GhostPlaybackLogic.LoopUnit? unit = ResolveLoopUnit(route, nowUT);
+            GhostPlaybackLogic.LoopUnit? unit = UnitOfItsRow(route, nowUT);
             return unit.HasValue
                 && TryGetRunGaps(unit.Value, route.CadenceMultiplier, out typicalSeconds, out longestSeconds);
         }

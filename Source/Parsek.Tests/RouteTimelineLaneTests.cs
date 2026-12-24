@@ -154,7 +154,7 @@ namespace Parsek.Tests
                 lines.AddRange(plans);
                 ParsekLog.ResetRateLimitsForTesting();
 
-                var dry = new RouteLaneDryFlight((F.Loaded)null, m.SwitchOnUT - 5.0, lines) { Source = m.Tree, BootSeconds = boot, SceneSeconds = late ? 30.0 : 4.0 };
+                var dry = new RouteLaneDryFlight((F.Loaded)null, m.SwitchOnUT - 5.0, lines) { Source = m.Tree, World = m.World, BootSeconds = boot, SceneSeconds = late ? 30.0 : 4.0 };
                 dry.Env.Resource = "LiquidFuel";
                 foreach (ConfigNode v in m.FlightState.GetNodes("VESSEL"))
                 {

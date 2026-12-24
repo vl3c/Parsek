@@ -275,6 +275,7 @@ ParsekWindowSet                         core
 PartLoaderPrecondition                  core
 PartStatePoller                         core
 PartStateSeeder                         core
+PartnerTreeView                         core
 PassAnswers                             core
 PendingCrewEvent                        core
 PendingTreeSlot                         core
