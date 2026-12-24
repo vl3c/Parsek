@@ -58,6 +58,14 @@ Fix: one check at startup per supported mod that finds its assembly and logs one
 
 Owner, 2026-12-24: "we need to add support for Hullcam during Watch / Rewatch; we would switch through the cameras using V key". Built: V goes Free, Horizon, each hull camera on the watched ghost, Free, in the near watch, the far watch and a rewatch (`design-far-watch.md` 7.8, `mod-compatibility-notes.md` "HullcamVDS Continued"). `WatchMountedCameraTests` cover the order, the view decision, the zoom and the module reading. HUL-1 presses V through a docking port's NavCam in a rewatch and in a near watch: the picture stood 0.000 m and 0.00 degrees from the camera's place each time, and the mod's own view agrees with it. PP-51 / PP-52 compare the mod's 21 parts with their ghosts (24 of 24 cases pass). Not flown: a camera inside the far watch of a current flight, a zooming camera, and a picture with the planet in it (the port faced the sky).
 
+## TRAJECTORIES-OFF-IN-WATCH: the Trajectories mod stayed on, and could be switched on, during a Watch and a Rewatch [BUILT 2026-12-24 (1.0.6), branch `agent/project-thread-ogsm08`; owner request; TRJ-1 owed]
+
+Owner, 2026-12-24: "for trajectories - check in a thread that it can't be turned on during ghost watch/rewatch". It could, three ways: it stayed on when a watch began with it on, its toolbar button (left click the line, right click the window) worked, and so did its keys, which it reads itself, so no input lock stops them. What it drew belonged to the ACTIVE vessel: the player's own unattended ship in a near watch, the invisible camera drone in a far watch and a rewatch, never the ship on screen.
+
+Built: its per-frame step is skipped while a watch or a rewatch runs, its lines, window and navball marks are hidden through its own code and its toolbar button is greyed; its settings are never written, so the first step after the watch shows everything as the player had it (`TrajectoriesWatchOff`, `TrajectoriesWatchPatch`; `mod-compatibility-notes.md` "Trajectories"). `TrajectoriesWatchOffTests` cover the decision and the member reading.
+
+Owed: TRJ-1 on `modded-parts`, which now pins the mod: on, a rewatch, back on, a near watch in flight and on the map, back on.
+
 ## ~~REWATCH-ENDS-AT-A-WARPED-UNDOCK~~: a rewatch warped over an undock ends within seconds although the ship flies on for hours [FILED 2026-12-24 from lane MRW-16 `2026-12-24_1139` on `ab95babb1a`; Mission Rewatch; FIXED 2026-12-24 (1.0.6), branch `agent/project-thread-p7991l`; MRW-16 green `2026-12-24_1234`]
 
 - Seen: "Mun 9 - CL2", the watched lander taken at 125x over its dock (3402852) and its undock (3402957). The camera follows the lander's own piece `1bcae28b`, which lasts 10 s and stays in orbit. The ship `bce61cff` flies on to 3430615.
@@ -76,6 +84,43 @@ Owner, 2026-12-24: "we need to add support for Hullcam during Watch / Rewatch; w
 - Seen: `interbody-route-recorded`, the Duna route, whose run under way still finishes on the timing it was started with. Route off, every 2nd loop, on. `routecommand complete action=set-cadence ... cadence=2 intervalBefore=8527534.18 intervalSeconds=8527534.18`, and the save at the end of the lane still had `cadenceMultiplier = 2` with `dispatchInterval = 8527534.18` (17055068.36 wanted). The deliveries were right all the same: between planets the windows are counted by N, not by the interval.
 - Cause: `RouteCadence.ApplyMultiplier` kept the interval while an earlier run was finishing, and `RouteOrchestrator.SettleHandOver` was to set the new one. Turning a route on starts its loop over, which drops the earlier run, so the settling never came.
 - Fix: a route that is off with no run to finish takes the interval with the press; starting the loop over (`RestartLoopObservation`) sets an interval that still waited. `RouteTimingHandOverTests.FewerTripsAskedForAroundASwitchOffAndOn_TheIntervalIsTheNewOne`; IR-18 green `2026-12-24_1229`.
+
+## TWO-STATION-LAPS-BESIDE-A-LANDER: a trip from one station to another that also lets a lander go and meets it again may change laps while the lander is away [FILED 2026-12-24 from reading the code, not seen; loops and routes, low]
+
+`MissionLoopUnitBuilder.StationLadder.cs` and `ReadCoastBack` (`.WayBack.cs`) take the coast whose laps line a trip up with two
+stations from the ship's own orbits and do not ask `LapsEveryShipLetsChange`. They cannot ask it as it is: the station a trip
+leaves is often a row of the mission too, is met again on the way back, and its lap never fits the coast's, so the answer would be
+"none" for every trip there and back, although the real station is what the trip is lined up with. Fix: leave the locked stations
+out of the other ships, then ask.
+
+## ~~LOOP-CUTS-A-LANDING-BESIDE-ITS-MOTHER-SHIP~~: a loop to another planet leaves out the lander's landing when its mother ship waits in orbit [FILED and FIXED 2026-12-24 from made-up flights (`MotherShipTests`), 1.0.6; lane FFL-23 green; loops and routes, high]
+
+Seen in a computed flight: Kerbin to Duna, the lander lets go of its ship in the last lap before the landing, stays 1,000,000 s
+and docks with it again. Every launch left out 1,013,428 s: the landing, the stay and the climb of the lander, and the mother
+ship jumped to the dock.
+
+Cause. All ships of a launch play on one clock, and a lap left out is left out for all of them. Which laps may go was read from
+the recordings of one ship alone, the one that flew the transfer: for the mother ship the whole wait is laps of one orbit.
+
+Fix. `LapsBesideOtherShips` (`Missions/`) keeps of each run of laps only the parts in which every other drawn ship does
+nothing that would be skipped or shown twice: it is not there, it stands on the ground for good, or it goes round one orbit;
+a ship that is met again also has to be back in its place after those laps, within 100 m. A lander on the ground that lifts off
+again allows none, because the ground turns under the mother ship's orbit. Read by the cuts of a trip between planets, the laps
+kept before a landing, a launch from a moon, and the laps added or left out to meet one station or a moon; not by a trip that
+meets two stations (todo TWO-STATION-LAPS-BESIDE-A-LANDER), and not by a flight past several planets, which refuses such a
+cut by its own check (`MissionTour`, `ReasonCutsAnother`). Where other ships leave the wait before a landing in parts, the
+part with the most laps (counted up to ten) is timed for the landing and the others keep one lap (`PartToRetime`). One log line, `laps round X a..b laps=n may change only in [...] beside <ship>`.
+A mission of one ship, or whose other ships are only dropped stages, is timed as before (the rule tables did not move).
+
+Tests: `LapsBesideOtherShipsTests` (the pure rule), `MotherShipTests` (44 made-up missions at 7 bodies, four launches
+each, drawn distance against the recorded one; a satellite let go or a walk before a landing), two flights in `ForgedMatrixTests`, example 37 of the simulator.
+
+Also fixed, found by the lane's first flight (2026-12-24_1223): the check for jumps on the map (`SeamCrossingTracker`) wrote no line
+for launches 2 and 3. The marker of the docked ship is kept, hidden, into the next launch, and while the loop's clock stood it
+passed for the ship of the new one and took its flight over. A marker that is not drawn now takes none over. The drawn path was right.
+
+Left as they are: a ship left behind in orbit that is never met again still steps along its orbit where laps are left out; a
+stay on the ground of a planet or a moon is not shortened when the ship flies on after it (plan-one-launch-planner 4.3, step 5).
 
 ## ~~ROUTE-GROUND-SECOND-STATION-NOT-TIMED~~: a supply route from the ground to station A and on to station B docks at B up to 1,941 km from it [FILED and FIXED 2026-12-24, found by the forged flight matrix; supply routes, high; no flight yet]
 
