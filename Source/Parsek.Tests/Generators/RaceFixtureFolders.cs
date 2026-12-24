@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Parsek.Tests.Generators
 {
@@ -21,6 +22,7 @@ namespace Parsek.Tests.Generators
             { "holder-gen2", () => Holder(true) },
             { "noretakes-seen-first", NoRetakesSeenFirst },
             { "rival-station", RivalStation },
+            { "scoring-marks", ScoringMarks },
             { "three-rivals", ThreeRivals },
             { "three-rivals-faults", ThreeRivalsWithFaults },
         };
@@ -208,6 +210,60 @@ namespace Parsek.Tests.Generators
         {
             RaceFolderBuilder race = Holder(true).NoRetakes();
             race.Players[1].Saw(race.Players[0]);
+            return race;
+        }
+
+        private static StandingMark Mark(string kind, string detail, double ut)
+        {
+            return new StandingMark { MarkKind = kind, Detail = detail, UT = ut };
+        }
+
+        /// <summary>
+        /// Every mark that a date can carry in the stock system, in a normal game with "No retakes" whose end has passed
+        /// (multiplayer T-40). Ada's debug menu was used before the landing, Bela launched with parts that do not count and
+        /// took a first that was known to be Ada's, and Cora has another tech tree and a newer Parsek, and lost the first share.
+        /// </summary>
+        private static RaceFolderBuilder ScoringMarks()
+        {
+            RaceFolderBuilder race = new RaceFolderBuilder().NoRetakes().EndsAt("2026-12-22T20:00:00Z");
+            RacePlayerBuilder ada = race.Player("Ada")
+                .Fly(ToOrbit(0, "ada-orbit", 3000, 9000, "Ada Orbiter")).Reaches("ReachedSpace", 3160, "ada-orbit")
+                .Reaches("Kerbin/Orbit", 3200, "ada-orbit").Share("2026-12-22T18:30:00Z")
+                .Fly(PastTheMun("ada-mun", "Ada Scout")).Reaches("Mun/Flyby", MunArrivalUT, "ada-mun")
+                .Fly(OntoTheMun("ada-lander", 70000, "Ada Lander", "Ada Kerman")).Reaches("Mun/Landing", 70200, "ada-lander")
+                .Reaches("Mun/FlagPlant", 70300, "ada-lander").Share("2026-12-22T19:30:00Z")
+                .Says(s =>
+                {
+                    s.Game.TestTooling = true;
+                    s.Recordings.Single(r => r.Id == "ada-mun").Tools.Add(Mark(nameof(ToolKind.TestTooling), "seam", MunFlightStartUT));
+                    s.SaveMarks.Add(Mark(FactCapture.DebugProgression, "technology", 60000));
+                    s.DebugCompletions.Add(new StandingDebugCompletion { MilestoneId = "Minmus/Flyby", UT = 60000 });
+                });
+            // Every share says it again, as the real one does.
+            Action<Standing> hopHasParts = s => s.Recordings.Single(r => r.Id == "bela-hop").Uncounted.AddRange(new[]
+            {
+                Mark(UncountedPathWalk.WhyOutside, "mod.engine", 60), Mark(UncountedPathWalk.WhyChanged, "probeCoreOcto.v2", 60),
+            });
+            Action<Standing> notShown = s => s.Milestones.AddRange(new[]
+            {
+                new StandingMilestone { MilestoneId = "Mun/Flyby", UT = 2000, RecordingId = "bela-lost", Since = 2 },
+                new StandingMilestone { MilestoneId = "Mun/Orbit", UT = -1, RecordingId = "bela-orbit", Since = 2 },
+            });
+            race.Player("Bela")
+                .Fly(Hop(1, "bela-hop", 60, "Bela Hopper")).Reaches("ReachedSpace", 220, "bela-hop").Share("2026-12-22T18:40:00Z").Says(hopHasParts)
+                .Fly(ToOrbit(1, "bela-orbit", 1000, 5000, "Bela One")).Reaches("Kerbin/Orbit", 1200, "bela-orbit").Share("2026-12-22T19:40:00Z")
+                .Saw(ada).Says(hopHasParts).Says(notShown)
+                .Fly(Hop(1, "bela-again", 6000, "Bela Hopper II")).Reaches("ReachedSpace", 6160, "bela-again").Share("2026-12-22T20:30:00Z")
+                .Saw(ada).Says(hopHasParts).Says(notShown);
+            race.Player("Cora")
+                .Fly(Hop(2, "cora-hop", 600, "Cora Hopper")).Reaches("ReachedSpace", 760, "cora-hop").Share("2026-12-22T18:45:00Z")
+                .Fly(ToOrbit(2, "cora-orbit", 20000, 26000, "Cora Orbiter")).Reaches("Kerbin/Orbit", 20200, "cora-orbit").Share("2026-12-22T19:50:00Z")
+                .Says(s =>
+                {
+                    s.Game.ContentDiffers = RaceDisclosure.DiffersInTree;
+                    s.Recordings.Single(r => r.Id == "cora-orbit").Tools.Add(Mark(nameof(ToolKind.ContentDiffers), RaceDisclosure.DiffersInTree, 20000));
+                })
+                .With(RaceFault.PrunedMiddle);
             return race;
         }
 

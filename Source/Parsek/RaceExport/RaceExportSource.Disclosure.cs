@@ -10,7 +10,7 @@ namespace Parsek
         /// menu changed. The latter is read from the ledger row the cheat left, so a rewind that brings the money
         /// back later brings the mark back with it, and a save from before the cheat has neither.
         /// </summary>
-        private static List<StandingMark> SaveMarks(IEnumerable<GameAction> effective)
+        internal static List<StandingMark> SaveMarks(IEnumerable<GameAction> effective)
         {
             var firsts = new Dictionary<string, double>(StringComparer.Ordinal);
             foreach (GameAction row in effective)
