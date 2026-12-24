@@ -25,8 +25,8 @@ tier = "operator"
 #   3. The Mun route off. Warp past three transfer windows to Duna.
 #
 # THE NUMBERS come from flying these steps with no game (`RouteTimelineLaneTests`):
-#   Mun docks at 96453104.49 and 97430523.76, eight runs of 85,354 s being 682,833 s; on every loop
-#        the second would have been at 96717856.75.
+#   Mun docks at 87758271.39 and 88455765.44, eight runs of 85,354 s being 682,833 s; on every loop
+#        the second would have been at 87900943.08. The ship waits a part of a lap in its low orbit first.
 #   Duna docks at 111640952.17 and 150933474.99; the window between, 131287213.58, is let go.
 #   Cargo per run 281.959 LiquidFuel and 344.617 Oxidizer to the Mun, 257.834 and 315.131 to Duna.
 #   Recordings: the fixture's 45.
@@ -43,7 +43,7 @@ tier = "operator"
 #     reads, the counters exact. 8 tier operator (measured wall 885 s).
 #     9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
-description = "IR-18 two supply routes on every N loops (plan T5.8, todo ROUTES-FINISH-1-0-6 B8): on interbody-route-recorded the Mun route keeps eight runs between its first two docks (UT 96453104.49 and 97430523.76); the Duna route on every second window delivers at 111640952.17, lets 131287213.58 go and delivers at 150933474.99. Tanks exact after each step."
+description = "IR-18 two supply routes on every N loops (plan T5.8, todo ROUTES-FINISH-1-0-6 B8): on interbody-route-recorded the Mun route keeps eight runs between its first two docks (UT 87758271.39 and 88455765.44); the Duna route on every second window delivers at 111640952.17, lets 131287213.58 go and delivers at 150933474.99. Tanks exact after each step."
 instanceProfile = "stock-minimal"
 tags = ["logistics", "route-delivery", "inter-body", "re-aim", "live-state", "warp", "duna", "mun", "IR-18", "flown"]
 
@@ -83,8 +83,7 @@ steps = [
   { cmd = "ReadVesselResources",    args = { pid = "4277041026", resources = "Oxidizer", expect = "Oxidizer:122.000000", tolerance = "0.01" }, label = "mo0", expect = "OK" },
   { cmd = "ExitToSpaceCenter",      expect = "OK", budget = 120 },
   # The Mun route's first run, and the windows it lets go by.
-  { cmd = "WarpToUT",               args = { ut = "92000000", maxRate = "100000" }, expect = "OK", budget = 540 },
-  { cmd = "WarpToUT",               args = { ut = "96470000", maxRate = "100000" }, expect = "OK", budget = 540 },
+  { cmd = "WarpToUT",               args = { ut = "87770000", maxRate = "100000" }, expect = "OK", budget = 120 },
   { cmd = "MissionMark",            args = { label = "ir18-mun1" }, expect = "OK" },
   { cmd = "ListHandles",            args = { kind = "routes" }, expect = "OK" },
   { cmd = "ReadVesselResources",    args = { pid = "1413036399", resources = "LiquidFuel", expect = "LiquidFuel:443.825304", tolerance = "0.01" }, label = "df1", expect = "OK" },
@@ -94,14 +93,14 @@ steps = [
   # N to 4 and back on the running route: nothing is delivered and its next launch stays.
   { cmd = "RouteCommand",           args = { action = "set-cadence", route = "8f644e71b1164df3bb735330127d2ee7", cadence = "4" }, expect = "OK", budget = 120 },
   { cmd = "RouteCommand",           args = { action = "set-cadence", route = "8f644e71b1164df3bb735330127d2ee7", cadence = "8" }, expect = "OK", budget = 120 },
-  { cmd = "WarpToUT",               args = { ut = "97400000", maxRate = "100000" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",               args = { ut = "88440000", maxRate = "100000" }, expect = "OK", budget = 120 },
   { cmd = "MissionMark",            args = { label = "ir18-mun-waits" }, expect = "OK" },
   { cmd = "ListHandles",            args = { kind = "routes" }, expect = "OK" },
   { cmd = "ReadVesselResources",    args = { pid = "1413036399", resources = "LiquidFuel", expect = "LiquidFuel:443.825304", tolerance = "0.01" }, label = "df2", expect = "OK" },
   { cmd = "ReadVesselResources",    args = { pid = "1413036399", resources = "Oxidizer", expect = "Oxidizer:542.453070", tolerance = "0.01" }, label = "do2", expect = "OK" },
   { cmd = "ReadVesselResources",    args = { pid = "4277041026", resources = "LiquidFuel", expect = "LiquidFuel:381.959086", tolerance = "0.01" }, label = "mf2", expect = "OK" },
   { cmd = "ReadVesselResources",    args = { pid = "4277041026", resources = "Oxidizer", expect = "Oxidizer:466.616661", tolerance = "0.01" }, label = "mo2", expect = "OK" },
-  { cmd = "WarpToUT",               args = { ut = "97445000", maxRate = "100000" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",               args = { ut = "88470000", maxRate = "100000" }, expect = "OK", budget = 120 },
   { cmd = "MissionMark",            args = { label = "ir18-mun2" }, expect = "OK" },
   { cmd = "ListHandles",            args = { kind = "routes" }, expect = "OK" },
   { cmd = "ReadVesselResources",    args = { pid = "1413036399", resources = "LiquidFuel", expect = "LiquidFuel:443.825304", tolerance = "0.01" }, label = "df3", expect = "OK" },
@@ -163,10 +162,10 @@ required = [
   "routecommand complete action=set-cadence route=8f644e71b1164df3bb735330127d2ee7 cadenceBefore=1 cadence=8 intervalBefore=85354\\.06[0-9]* intervalSeconds=682832\\.55[0-9]*",
   "routecommand complete action=set-cadence route=8f644e71b1164df3bb735330127d2ee7 cadenceBefore=4 cadence=8 ",
   # THE MUN ROUTE: at least eight runs apart.
-  "(?s)MISSIONMARK label=ir18-on (?:(?!MISSIONMARK label=ir18-mun1 ).)*?LoopRoute: route 8f644e71 cycle=cycle-0 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=1 runUT=964531(?:0[2-6])\\.[0-9]+",
+  "(?s)MISSIONMARK label=ir18-on (?:(?!MISSIONMARK label=ir18-mun1 ).)*?LoopRoute: route 8f644e71 cycle=cycle-0 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=1 runUT=877582(?:7[0-4])\\.[0-9]+",
   "(?s)MISSIONMARK label=ir18-mun1 (?:(?!MISSIONMARK ).)*?listhandles route index=[0-9]+ id=8f644e71b1164df3bb735330127d2ee7 name='[^']*' status=Active completed=1 skipped=0 cursor=-?[0-9]+ [^\\r\\n]* dispatched=1 debited=0 pickedUp=0 delivered=1 ",
   "(?s)MISSIONMARK label=ir18-mun-waits (?:(?!MISSIONMARK ).)*?listhandles route index=[0-9]+ id=8f644e71b1164df3bb735330127d2ee7 name='[^']*' status=Active completed=1 skipped=0 cursor=-?[0-9]+ [^\\r\\n]* dispatched=1 debited=0 pickedUp=0 delivered=1 ",
-  "(?s)MISSIONMARK label=ir18-mun-waits (?:(?!MISSIONMARK label=ir18-mun2 ).)*?LoopRoute: route 8f644e71 cycle=cycle-1 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=2 runUT=974305(?:2[2-5])\\.[0-9]+",
+  "(?s)MISSIONMARK label=ir18-mun-waits (?:(?!MISSIONMARK label=ir18-mun2 ).)*?LoopRoute: route 8f644e71 cycle=cycle-1 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=2 runUT=884557(?:6[4-7])\\.[0-9]+",
   "(?s)MISSIONMARK label=ir18-mun2 (?:(?!MISSIONMARK ).)*?listhandles route index=[0-9]+ id=8f644e71b1164df3bb735330127d2ee7 name='[^']*' status=Active completed=2 skipped=0 cursor=-?[0-9]+ [^\\r\\n]* dispatched=2 debited=0 pickedUp=0 delivered=2 ",
   # THE DUNA ROUTE: every second window.
   "LoopRoute: route 71a983a1 window-anchor ADOPTED anchor=0 \\(N=2 basis=ReaimWindows\\)",
@@ -198,7 +197,7 @@ forbidden = [
 ]
 
 [runtime]
-# A LoadGame 300 s, ten warps of up to 540, an exit, a save.
+# A LoadGame 300 s, nine warps of up to 540, an exit, a save.
 budgetSeconds = 3300
 
 [retry]
