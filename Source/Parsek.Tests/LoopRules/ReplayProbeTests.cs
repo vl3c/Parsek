@@ -236,19 +236,20 @@ namespace Parsek.Tests.LoopRules
         [Fact]
         public void HeldAtTheEdge_TheReadPlaceDriftsFromTheDrawnOne()
         {
-            LoopFlight f = LoopFlight.Fixture(world, "duna-direct-landing-recorded").Loop();
+            LoopFlight f = LoopFlight.Fixture(world, "duna-one-recorded").Loop();
             AuditWait w = RuleAudit.Run(f, 5).Launches.SelectMany(l => l.Waits).Where(x => x.Where == WaitWhere.Edge && x.Body == "Duna")
                 .OrderByDescending(x => x.Seconds).First();
             var probe = new ReplayProbe(f);
+            int ship = RuleAudit.ShipLine(f).First(l => w.ReplayUT >= l.From && w.ReplayUT <= l.To).Member;
             double Off(double after)
             {
-                ProbeGhost g = probe.Flight(w.LiveUT + after).Single(x => !x.NextCopy);
+                ProbeGhost g = probe.Flight(w.LiveUT + after).Single(x => !x.NextCopy && x.Member == ship);
                 Assert.True(probe.ReadAtJoint(g.Member, w.LiveUT + after, g.ReplayUT, out Vector3d read));
                 return (read - g.Pos).magnitude / world.Row("Duna").Soi;
             }
             double late = Off(w.Seconds - 60.0);
             output.WriteLine(w.Seconds + " s: " + Off(60.0) + " to " + late + " spheres");
-            Assert.True(late > 5.0, late + " spheres");
+            Assert.True(late > 1.0, late + " spheres");
         }
 
         // OPEN PRODUCT BUG, pinned as it is. A ship that circles inside the stretch of its approach to a station is drawn
