@@ -47,6 +47,25 @@ namespace Parsek.Tests.LoopRules
             }
         }
 
+        // On Windows the injected scenario block ends its lines with CRLF and the host save's own lines end with LF.
+        [Fact]
+        public void ASaveWithBothLineEnds_IsStagedAsOneWithOne()
+        {
+            object[] lane = Lanes().First(l => (bool)l[2]);
+            string host = File.ReadAllText(Path.Combine(FixtureCorpus.HarnessSavesRoot(), (string)lane[1], "persistent.sfs")).Replace("\r\n", "\n");
+            int state = host.IndexOf("\tFLIGHTSTATE", StringComparison.Ordinal);
+            string both = host.Substring(0, state).Replace("\n", "\r\n") + host.Substring(state);
+            using (LoopWorld world = ForgedSave.World((string)lane[0]))
+            {
+                ForgedFlight f = ForgedSave.Flight((string)lane[0], world);
+                Assert.NotEmpty(f.Stations);
+                string staged = ForgedSave.SetStage(both, f, f.StartUT);
+                Assert.Equal(ForgedSave.SetStage(host, f, f.StartUT), staged);
+                Assert.Contains("Forged Station", staged);
+                Assert.DoesNotContain("\r", staged);
+            }
+        }
+
         private static List<LaunchTable.Launch> Launches(LoopFlight f)
         {
             Assert.True(f.Refusal == null, f.Refusal);

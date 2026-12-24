@@ -249,6 +249,11 @@ namespace Parsek.Tests.LoopRules
                         if (w.Seconds > Lap(f, w) * 1.01)
                             Break(LoopRule.Wait, w.Seconds, wait);
                         break;
+                    case WaitWhere.FlyingOn:
+                        // "An arrival up to one day of the target later, never earlier": the way round the Sun takes that much longer.
+                        if (w.Leaving || w.Seconds > Math.Abs(f.World[w.EdgeBody].rotationPeriod) + StopSeconds)
+                            Break(LoopRule.EdgeWait, w.Seconds, wait);
+                        break;
                     case WaitWhere.Elsewhere:
                         if (w.Seconds > StopSeconds)
                             Break(LoopRule.Wait, w.Seconds, wait);
@@ -262,7 +267,6 @@ namespace Parsek.Tests.LoopRules
                             Break(LoopRule.Wait, w.Seconds, wait);
                         break;
                     // Circling is the route's own wait and goes on until the station is there: its bound is fuel, not time.
-                    // Flying on is no wait: the way round the Sun takes that much longer.
                 }
             }
             double years = audit.Events.Any(e => e.Body == "Eeloo" && f.World.ParentOf(e.Body) == f.World.Root) ? 30.0 : 20.0;
