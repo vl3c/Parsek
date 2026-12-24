@@ -33,6 +33,7 @@ namespace Parsek.Tests
         {
             GhostPlaybackEngine.MeshTraceUTOverrideForTesting = null;
             GhostPlaybackEngine.RealtimeSinceStartupOverrideForTesting = null;
+            PlaybackEntryFailurePause.ThrowForRecordingIdForTesting = null;
             ParsekSettings.CurrentOverrideForTesting = null;
             GhostPlaybackLogic.ResetForTesting();
             ParsekLog.ResetRateLimitsForTesting();
@@ -160,6 +161,63 @@ namespace Parsek.Tests
 
         [UnityEntryFact]
         public void TheLastFlightThrows_TheOthersStillComplete() => AssertOneFailingFlightLeavesTheOthersAlone(2);
+
+        // ---- the fault injector of the in-game category OneFailingRecording (lane KSG-2) ----
+
+        [UnityEntryFact]
+        public void TheFaultInjector_FailsOnlyTheRecordingItNames_AndOnlyWhileArmed()
+        {
+            var ids = new[] { "a", "b", "c" };
+            var trajs = ids.Select(id => (IPlaybackTrajectory)Flight(id)).ToList();
+            var flags = ids.Select(id => Flags(id)).ToArray();
+            var h = new Harness();
+
+            Assert.Null(PlaybackEntryFailurePause.ThrowForRecordingIdForTesting);
+            PlaybackEntryFailurePause.ThrowForRecordingIdForTesting = "a";
+            Assert.Null(h.Run(trajs, flags, Frame(500)));
+            Assert.Equal(new[] { "b", "c" }, h.Completions);
+
+            PlaybackEntryFailurePause.ThrowForRecordingIdForTesting = null;
+            realtime += PlaybackEntryFailurePause.PauseSeconds + 1;
+            Assert.Null(h.Run(trajs, flags, Frame(501)));
+            Assert.Equal(new[] { "b", "c", "a" }, h.Completions);
+            Assert.Equal(0, h.Engine.FailedPlaybackEntryCountForTesting);
+        }
+
+        [Fact]
+        public void TheLaneReadsTheProductsLines()
+        {
+            string spec = System.IO.File.ReadAllText(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
+                "..", "..", "..", "..", "..", "harness", "scenarios",
+                "KSG-2-one-recording-throws-others-play-on.toml"));
+            var pins = System.Text.RegularExpressions.Regex.Matches(spec, "^  \"(.*)\",\r?$",
+                    System.Text.RegularExpressions.RegexOptions.Multiline)
+                .Cast<System.Text.RegularExpressions.Match>()
+                .Select(m => m.Groups[1].Value.Replace("\\\\", "\\")).ToList();
+            PlaybackEntryFailurePause.ThrowForRecordingIdForTesting = "rsc-loop-0001";
+            Exception thrown = Assert.Throws<InvalidOperationException>(
+                () => PlaybackEntryFailurePause.ThrowIfArmedForTesting("rsc-loop-0001"));
+
+            foreach (string[] c in new[]
+            {
+                new[] { "flight", "Engine", "ghost-hidden" },
+                new[] { "space-center", "KSCGhost", "ghosts-hidden=1" },
+            })
+            {
+                logLines.Clear();
+                PlaybackEntryFailurePause.LogFailure(c[1], c[0], 0, "rsc-loop-0001", "Spawn Control Loop",
+                    thrown, 1, c[2], PlaybackEntryFailurePause.PauseSeconds);
+                string marks = "MISSIONMARK label=ksg2-flight ut=60\n" + (c[0] == "flight" ? "" : "MISSIONMARK label=ksg2-spacecenter ut=60\n");
+                string log = marks + Assert.Single(logLines) + "\nMISSIONMARK label=ksg2-spacecenter ut=60\n";
+                Assert.Matches(Assert.Single(pins, p => p.Contains("threw, contained: scene=" + c[0] + " ")), log);
+
+                string summary = InGameTests.OneFailingRecordingInGameTests.FormatSummary(c[0], 0,
+                    "Spawn Control Loop", 1, "Spawn Control Overlap", 2, 0, 900, 890, 0, 1234567, true, true);
+                string pin = Assert.Single(pins, p => p.Contains("summary: scene=" + c[0] + " "));
+                Assert.Matches(pin, summary);
+                Assert.DoesNotMatch(pin, summary.Replace("laterVesselPid=1234567", "laterVesselPid=0"));
+            }
+        }
 
         [UnityEntryFact]
         public void TheFirstFailureCarriesTheStack_TheRepeatsAreRateLimited()

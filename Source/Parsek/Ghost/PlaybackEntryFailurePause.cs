@@ -21,6 +21,23 @@ namespace Parsek
         /// <summary>Seconds between two logged repeats of one recording's failure.</summary>
         internal const double RepeatLogSeconds = 60.0;
 
+        internal const string ArmedThrowMessage = "in-game test: this recording's playback throws";
+
+        /// <summary>
+        /// Fault injector: the playback turn of the recording with this id throws, in the flight
+        /// engine and at the Space Center. Null always, except while the in-game category
+        /// OneFailingRecording runs, which sets it and clears it in a finally.
+        /// </summary>
+        internal static string ThrowForRecordingIdForTesting;
+
+        /// <summary>The first call of a recording's playback turn; a null check in normal play.</summary>
+        internal static void ThrowIfArmedForTesting(string recordingId)
+        {
+            if (ThrowForRecordingIdForTesting != null
+                && string.Equals(ThrowForRecordingIdForTesting, recordingId, StringComparison.Ordinal))
+                throw new InvalidOperationException(ArmedThrowMessage);
+        }
+
         private struct Entry
         {
             public double RetryAtRealtime;
