@@ -253,13 +253,29 @@ namespace Parsek
         }
     }
 
+    /// <summary>The timed parts of <c>ParsekFlight</c>'s own frame work.</summary>
+    internal enum FrameWorkPart
+    {
+        /// <summary>The whole of Update after the watchdog's tick, playback included.</summary>
+        Update,
+        /// <summary>The timeline playback inside Update: the flags pass and the ghost engine.</summary>
+        Playback,
+        LateUpdate,
+        /// <summary>Every OnGUI event of the frame together: map markers and windows.</summary>
+        Gui,
+    }
+
     /// <summary>
     /// Watches the real time between two consecutive flight-scene <c>ParsekFlight.Update</c>
-    /// calls and logs (Info) when it exceeds <see cref="GapThresholdSeconds"/>, with the garbage
-    /// collections and managed heap size across the gap and, when the previous frame ran the
-    /// playback flags pass, that pass's numbers (todo PLAYBACK-FLAGS-STALL-UNTIMED). It tells a
-    /// stall inside Parsek's flags pass from a stop-the-world collection or a stall elsewhere.
-    /// The per-frame cost is one <see cref="Stopwatch.GetTimestamp"/> and three
+    /// calls and logs (Info) when it exceeds <see cref="GapThresholdSeconds"/>, or, as a short
+    /// stall under its own rate-limit slot, when it exceeds <see cref="ShortGapThresholdSeconds"/>
+    /// and <see cref="ShortGapUsualFactor"/> times the usual frame (a PC whose every frame is slow
+    /// has no stall to report). The line carries the garbage collections and managed heap size
+    /// across the gap, the time <c>ParsekFlight</c>'s own callbacks took in it and, when the
+    /// previous frame ran the playback flags pass, that pass's numbers (todos
+    /// PLAYBACK-FLAGS-STALL-UNTIMED, REWATCH-UNEXPLAINED-SHORT-STALLS). It tells a stall inside
+    /// Parsek's frame work from a collection or a stall elsewhere.
+    /// The per-frame cost is a few <see cref="Stopwatch.GetTimestamp"/> and three
     /// <see cref="GC.CollectionCount"/> reads; the first tick of an instance only sets the
     /// baseline (one instance per flight scene, so a scene load is never measured).
     /// </summary>
@@ -267,10 +283,21 @@ namespace Parsek
     {
         internal const double GapThresholdSeconds = 2.0;
         internal const double GapWarnIntervalSeconds = 5.0;
-        internal const string GapRateLimitKey = "frame-gap";
+        internal const string GapRateLimitKey = "Diagnostics|frame-gap";
+
+        internal const double ShortGapThresholdSeconds = 0.1;
+        internal const double ShortGapUsualFactor = 3.0;
+        internal const string ShortGapRateLimitKey = "Diagnostics|frame-gap-short";
+
+        // The usual frame follows the measured frames slowly, and one long freeze counts as half a
+        // second at most, so it does not hide the stalls of the next minute.
+        private const double UsualFrameWeight = 0.05;
+        private const double UsualFrameSampleCapSeconds = 0.5;
 
         private readonly long ticksPerSecond;
+        private readonly long[] workTicks = new long[4];
         private bool hasBaseline;
+        private double usualSeconds;
         private long lastTimestamp;
         private int lastFrame;
         private int lastGc0;
@@ -287,28 +314,66 @@ namespace Parsek
             this.ticksPerSecond = ticksPerSecond;
         }
 
+        /// <summary>Times one part of the frame until disposed. A value type: no allocation.</summary>
+        internal readonly struct WorkScope : IDisposable
+        {
+            private readonly FrameGapWatchdog owner;
+            private readonly FrameWorkPart part;
+            private readonly long start;
+
+            internal WorkScope(FrameGapWatchdog owner, FrameWorkPart part)
+            {
+                this.owner = owner;
+                this.part = part;
+                start = Stopwatch.GetTimestamp();
+            }
+
+            public void Dispose() => owner?.NoteWork(part, Stopwatch.GetTimestamp() - start);
+        }
+
+        internal WorkScope Time(FrameWorkPart part) => new WorkScope(this, part);
+
+        /// <summary>Adds time spent in one part since the last tick.</summary>
+        internal void NoteWork(FrameWorkPart part, long ticks) => workTicks[(int)part] += ticks;
+
         internal void Tick(int frame, PlaybackFlagsPassSample lastPass) =>
             TickAt(Stopwatch.GetTimestamp(), frame, GC.CollectionCount(0), GC.CollectionCount(1),
                 GC.CollectionCount(2), lastPass);
 
-        /// <summary>The testable core: returns true when it warned.</summary>
+        /// <summary>
+        /// The testable core: returns true when the gap was one to report (its line may still be
+        /// held back by the rate limit).
+        /// </summary>
         internal bool TickAt(long now, int frame, int gc0, int gc1, int gc2,
             PlaybackFlagsPassSample lastPass)
         {
-            bool warned = false;
+            bool reported = false;
             if (hasBaseline)
             {
                 double gapSeconds = (now - lastTimestamp) / (double)ticksPerSecond;
-                if (IsFrameGap(gapSeconds))
+                bool longGap = IsFrameGap(gapSeconds);
+                if (longGap || IsShortFrameGap(gapSeconds, usualSeconds))
                 {
-                    bool passInGap = PassBelongsToGap(lastPass, lastFrame);
-                    ParsekLog.InfoRateLimited("Diagnostics", GapRateLimitKey,
-                        FormatFrameGap(gapSeconds, lastFrame, frame,
-                            gc0 - lastGc0, gc1 - lastGc1, gc2 - lastGc2,
-                            GC.GetTotalMemory(false), passInGap, lastPass),
-                        GapWarnIntervalSeconds);
-                    warned = true;
+                    reported = true;
+                    // The slot is claimed before the text is built: a held-back line allocates nothing.
+                    if (ParsekLog.TryClaimRateLimitSlot(
+                            longGap ? GapRateLimitKey : ShortGapRateLimitKey,
+                            GapWarnIntervalSeconds, out int suppressed))
+                    {
+                        string text = FormatFrameGap(gapSeconds, usualSeconds, lastFrame, frame,
+                            gc0 - lastGc0, gc1 - lastGc1, gc2 - lastGc2, GC.GetTotalMemory(false),
+                            WorkMs(FrameWorkPart.Update), WorkMs(FrameWorkPart.Playback),
+                            WorkMs(FrameWorkPart.LateUpdate), WorkMs(FrameWorkPart.Gui),
+                            PassBelongsToGap(lastPass, lastFrame), lastPass);
+                        ParsekLog.Info("Diagnostics", suppressed > 0
+                            ? text + " | suppressed=" + suppressed.ToString(CultureInfo.InvariantCulture)
+                            : text);
+                    }
                 }
+                double sample = Math.Min(gapSeconds, UsualFrameSampleCapSeconds);
+                usualSeconds = usualSeconds <= 0.0
+                    ? sample
+                    : usualSeconds + (sample - usualSeconds) * UsualFrameWeight;
             }
             hasBaseline = true;
             lastTimestamp = now;
@@ -316,12 +381,25 @@ namespace Parsek
             lastGc0 = gc0;
             lastGc1 = gc1;
             lastGc2 = gc2;
-            return warned;
+            Array.Clear(workTicks, 0, workTicks.Length);
+            return reported;
         }
+
+        private double WorkMs(FrameWorkPart part) =>
+            workTicks[(int)part] * 1000.0 / ticksPerSecond;
 
         /// <summary>Whether the real time between two Updates is a gap worth a log line. Pure.</summary>
         internal static bool IsFrameGap(double gapSeconds) =>
             !double.IsNaN(gapSeconds) && gapSeconds > GapThresholdSeconds;
+
+        /// <summary>
+        /// Whether a gap is a short stall: a frame a player sees as a hitch that also stands out
+        /// from the usual frame. False while the usual frame is unknown (0). Pure.
+        /// </summary>
+        internal static bool IsShortFrameGap(double gapSeconds, double usualSeconds) =>
+            usualSeconds > 0.0
+            && gapSeconds > ShortGapThresholdSeconds
+            && gapSeconds > usualSeconds * ShortGapUsualFactor;
 
         /// <summary>
         /// Whether the last playback flags pass ran inside the gap: the watchdog ticks at the
@@ -332,15 +410,18 @@ namespace Parsek
             lastPass.Valid && lastPass.Frame == previousTickFrame;
 
         /// <summary>The frame-gap log text. Pure; invariant culture.</summary>
-        internal static string FormatFrameGap(double gapSeconds, int fromFrame, int toFrame,
+        internal static string FormatFrameGap(double gapSeconds, double usualSeconds, int fromFrame, int toFrame,
             int gc0Delta, int gc1Delta, int gc2Delta, long totalMemoryBytes,
+            double updateMs, double playbackMs, double lateUpdateMs, double guiMs,
             bool passInGap, PlaybackFlagsPassSample pass)
         {
             string head = string.Format(CultureInfo.InvariantCulture,
-                "Frame gap: {0:F2}s between flight Updates (frame {1} -> {2}) " +
-                "gc0=+{3} gc1=+{4} gc2=+{5} managedHeap={6:F1}MiB",
+                "Frame gap: {0:F2}s between flight Updates (frame {1} -> {2}, usual {7:F3}s) " +
+                "gc0=+{3} gc1=+{4} gc2=+{5} managedHeap={6:F1}MiB; parsekFlight " +
+                "update={8:F1}ms (playback={9:F1}ms) lateUpdate={10:F1}ms gui={11:F1}ms",
                 gapSeconds, fromFrame, toFrame, gc0Delta, gc1Delta, gc2Delta,
-                totalMemoryBytes / (1024.0 * 1024.0));
+                totalMemoryBytes / (1024.0 * 1024.0), usualSeconds,
+                updateMs, playbackMs, lateUpdateMs, guiMs);
             if (!passInGap)
                 return head + "; playbackFlagsPass=none-in-gap";
             return head + string.Format(CultureInfo.InvariantCulture,
