@@ -30,6 +30,8 @@ Not released yet.
   over the launch site as recorded: the whole path turns to where the Mun is now. (MOON-TURN)
 - **A looped flight to another planet starts with a fresh launch when you switch it on,** never
   with a first ship that is already on its way. (REAIM-LAUNCH-BEFORE-LOOP-ANCHOR)
+- **Looped flights with gravity assists, there and back, or ending round the Sun now meet every
+  planet they pass.** Launches can be years apart. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
 - **A looped flight that burns hard on its way round the Sun now meets its target planet,** in orbit
   or landing there. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
 - **A looped ship on its way to another planet now coasts the way round it was flown,** so it is

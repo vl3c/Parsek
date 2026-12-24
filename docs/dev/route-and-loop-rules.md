@@ -362,7 +362,7 @@ For Minmus see `planet-to-tilted-moon`.
 
 | | As flown (loops) | Ideal (routes) |
 |---|---|---|
-| **Today** | As recorded. | Same. |
+| **Today** | By way of another planet, there and back in one recording, or out into an orbit round the Sun: every part near a planet is turned and the arcs round the Sun are aimed anew, for the first launch that fits cleanly within 20 years (30 for Eeloo), else the best one of them. The ground is exact. A moon on the way is not always met: Ike is up to 0.3 of its space off, Jool's inner moons up to 1.4, Bop and Pol far more. Laps of a parking orbit are cut, a wait is flown round the Sun; waiting in an orbit for a moon, or longer on the ground, is not built. Still as recorded: a flight that meets a station, that starts round the Sun, or two ships of it round the Sun at once. | As recorded: every route meets a station or a base. |
 | **Decided** | Keeps the mission as it was flown (12-23 19:11). "KSC to Eve slingshot to Duna airbrake to Ike.. we need to be able to loop it trimmed but accurately" (20:39). "We just trim the loitering and do a mid-flight correction to adjust the timing, i think thats the best way to keep the original mission profile" (20:41). | The same as loops: a slingshot is part of the mission (12-23 20:44). |
 | **Decided** | Which launches it flies: see "Rare alignments", line 4 (12-23 23:15 to 23:21). | The same. |
 
@@ -486,6 +486,8 @@ examples 35 to 38 on the page (from PR 3594 on). For loops and routes alike. Not
    together as recorded, and laps are added or trimmed for both at once.
 4. A slingshot past a moon (Tylo on arrival at Jool, example 38): like a slingshot past a planet, so the moon has to be in
    place too. The page draws the bend at the moon in a simple form.
+
+Built of it so far, for loops: a flight that ends in an orbit round the Sun (it leaves from the recorded ground, on any day).
 
 **Outer Planets Mod** (12-24, all proposed). The same rules hold there; aiming is nearly free because the flights are long. What is new, all
 from the general rule: a moon of a moon (Tal) is put in place after the outer one (G3); a moon that goes round backwards (Thatmo) does

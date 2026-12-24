@@ -1,0 +1,102 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Xunit;
+using Xunit.Abstractions;
+
+namespace Parsek.Tests.LoopRules
+{
+    /// <summary>A flight past several planets, there and back, or out round the Sun, looped as the player does: every launch
+    /// keeps the parts near the planets, and the flight scene, the map and the Tracking Station show one ship.</summary>
+    [Collection("Sequential")]
+    public class TourReplayTests : IDisposable
+    {
+        private readonly ITestOutputHelper output;
+        private readonly LoopWorld world;
+
+        public TourReplayTests(ITestOutputHelper output)
+        {
+            this.output = output;
+            LoopFlight.ResetProduct();
+            world = LoopWorld.Stock();
+        }
+
+        public void Dispose()
+        {
+            world.Dispose();
+            LoopFlight.ResetProduct();
+        }
+
+        private LoopFlight Looped(string name, Action<Mission> change = null)
+        {
+            ForgedFlights.Make(world, name).PutInStore();
+            LoopFlight flight = LoopFlight.FromStore(world, name).Loop(change);
+            Assert.Null(flight.Refusal);
+            Assert.True(flight.Unit.DrawsEachLaunch, "not a tour");
+            return flight;
+        }
+
+        // Both ends of every part near a planet are where the arcs meet it, the ground is under the ship, nothing is left out
+        // and nothing waits but on the way round the Sun. A moon it goes to stands as recorded but for how its own orbit is
+        // stretched and tilted, which no turn makes up for: Ike goes 32 km in and out within a tenth of its lap.
+        [Theory]
+        [InlineData("kerbin-past-eve-moho")]
+        [InlineData("kerbin-past-eve-duna-airbrake-ike")]
+        [InlineData("kerbin-duna-and-back")]
+        [InlineData("kerbin-sun-orbit")]
+        public void EveryLaunch_KeepsTheRules(string name)
+        {
+            LoopFlight flight = Looped(name);
+            AuditResult audit = RuleAudit.Run(flight, 3);
+            output.WriteLine(audit.Table());
+            Assert.Equal(3, audit.Launches.Count);
+            List<RuleBreak> broken = Situations.Judge(flight, audit);
+            Assert.DoesNotContain(broken, b => b.Rule != LoopRule.EdgeJump);
+            Assert.All(audit.Of(LoopEventKind.Edge), r => Assert.InRange(r.SphereFraction, 0.0, r.Event.Body == "Ike" ? 0.03 : 1e-4));
+            Assert.All(audit.Of(LoopEventKind.Edge), r => Assert.InRange(r.CornerDeg, 0.0, 10.0));
+            // Laps and a stay on the ground are the recorded ones.
+            Assert.All(audit.Launches.SelectMany(l => l.Waits).Where(w => w.Where != WaitWhere.Laps && w.Where != WaitWhere.Landed),
+                w => Assert.Equal("Sun", w.Body));
+        }
+
+        [Theory]
+        [InlineData("kerbin-past-eve-moho")]
+        [InlineData("kerbin-past-eve-duna-airbrake-ike")]
+        [InlineData("kerbin-duna-and-back")]
+        [InlineData("kerbin-sun-orbit")]
+        public void TheMap_ShowsTheShipWhereTheFlightSceneDoes(string name)
+        {
+            LoopFlight flight = Looped(name);
+            var probe = new ReplayProbe(flight);
+            var at = LaunchTable.First(flight.Unit, 2);
+            int both = 0;
+            double worst = 0.0;
+            string where = "";
+            for (int launch = 0; launch < 2; launch++)
+            {
+                Assert.True(flight.Unit.RelaunchSchedule.TryGetLaunchTiming(launch, out LaunchTimingEntry timing));
+                for (int n = 0; n < 400; n++)
+                {
+                    double live = at[launch].UT + timing.EffectiveSpanSeconds * (n + 0.37) / 400.0;
+                    foreach (ProbeGhost g in probe.Flight(live))
+                    {
+                        Assert.True(g.Placed, g.Reason + " at " + g.ReplayUT);
+                        if (!probe.Map(g.Member, live, out ProbeGhost m))
+                            continue;
+                        Assert.True(m.Placed, "map: " + m.Reason + " at " + m.ReplayUT);
+                        both++;
+                        double off = (m.Pos - g.Pos).magnitude;
+                        if (off > worst)
+                        {
+                            worst = off;
+                            where = "launch " + launch + " member " + g.Member + " replay " + g.ReplayUT + " map " + m.ReplayUT + " " + g.Body + "/" + m.Body;
+                        }
+                    }
+                }
+            }
+            output.WriteLine(both + " places, worst " + worst + " m " + where);
+            Assert.True(both > 700, both + " places");
+            Assert.True(worst < 5.0, "worst " + worst + " m " + where);
+        }
+    }
+}

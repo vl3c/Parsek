@@ -576,8 +576,11 @@ namespace Parsek
             if (traj == null || string.IsNullOrEmpty(traj.RecordingId) || loopUnits == null)
                 return false;
             if (!loopUnits.TryGetUnitForMember(committedIndex, out GhostPlaybackLogic.LoopUnit unit)
-                || !unit.IsReaim || !unit.ReaimPlan.HasValue)
+                || !unit.FliesAimedOrbits)
                 return false;
+            // Every part of a tour is turned.
+            if (unit.DrawsEachLaunch)
+                return true;
             return unit.ReaimPlan.Value.TryGetSubstitutedPiece(traj.RecordingId, out _, out _, out _);
         }
 

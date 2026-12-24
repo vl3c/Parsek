@@ -240,14 +240,14 @@ namespace Parsek.Display
             if (rec == null || loopUnits == null)
                 return false;
             if (!loopUnits.TryGetUnitForMember(recordingIndex, out GhostPlaybackLogic.LoopUnit unit)
-                || !unit.IsReaim || !unit.ReaimPlan.HasValue)
+                || !unit.FliesAimedOrbits)
                 return false;
             List<OrbitSegment> resolved = GhostMapPresence.ResolveEffectiveMapOrbitSegments(
                 recordingIndex, rec.RecordingId, rec.OrbitSegments, currentUT, loopUnits, out long _, copyCycle);
             if (resolved == null || ReferenceEquals(resolved, rec.OrbitSegments))
                 return false;
             effective = resolved;
-            reaimedBodyName = unit.ReaimPlan.Value.CommonAncestor;
+            reaimedBodyName = unit.AimedRootBody;
             return !string.IsNullOrEmpty(reaimedBodyName);
         }
 

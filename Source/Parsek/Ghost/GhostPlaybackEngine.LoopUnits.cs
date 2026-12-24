@@ -596,7 +596,7 @@ namespace Parsek
             }
             // A re-aimed loop has no schedule; past its cut parking orbit the same derotation keeps
             // the recorded burn on the orbit it leaves (0 before the cut and past the SOI exit).
-            else if (!descentMember && unit.RelaunchSchedule == null)
+            else if (!descentMember && unit.TakesLaunchCut)
                 bodyFixedShift = LaunchCutShift(i, traj, unit, spanLoopUT, unitCycle);
             LaunchCutClock launchCut = launchCutScope;
             // (5d) The station approach carrier is drawn at its skewed recorded UT: the body-fixed
@@ -1336,7 +1336,7 @@ namespace Parsek
             // The slot's trajectory is the continuing instance N's window; this ghost flies N+1's.
             traj = CopyTrajectory(index, traj, secondaryCycle);
             // Its own place on the launch side, which can already be past the cut parking orbit.
-            double launchCutShift = unit.RelaunchSchedule == null
+            double launchCutShift = unit.TakesLaunchCut
                 ? LaunchCutShift(index, traj, unit, secondaryLoopUT, secondaryCycle, secondGhost: true) : 0.0;
 
             // Warp suppression: the secondary is the in-SOI launching ghost (moving), so hide its MESH at high warp

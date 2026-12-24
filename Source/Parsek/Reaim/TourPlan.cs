@@ -93,6 +93,8 @@ namespace Parsek.Reaim
         /// <summary>The recorded orbits round the root after the last piece, one per orbit flown; empty for a
         /// flight that ends in a piece.</summary>
         internal IReadOnlyList<OrbitSegment> FreeEnd { get; private set; }
+        /// <summary>True for a flight from one planet to another and no further, whatever moons it passes there.</summary>
+        internal bool IsDirect { get; private set; }
         /// <summary>True when the flight passes a planet or a moon between its start and its end: only such a
         /// flight has to fit.</summary>
         internal bool PassesOthers { get; private set; }
@@ -173,13 +175,55 @@ namespace Parsek.Reaim
             }
             if (!pieces[0].HasExit)
                 return Refuse(ReasonNeverLeft, out reason);
-            if (arcs.Count == 0)
+            if (arcs.Count == 0 && plan.FreeEnd.Count == 0)
                 return Refuse(ReasonNothingToAim, out reason);
             plan.Pieces = pieces;
             plan.Arcs = arcs;
-            plan.PassesOthers = pieces.Count > 2 || plan.FreeEnd.Count > 0 || PassesAMoon(segments, pieces, bodies);
+            plan.IsDirect = pieces.Count == 2 && plan.FreeEnd.Count == 0;
+            plan.PassesOthers = !plan.IsDirect || PassesAMoon(segments, pieces, bodies);
             reason = null;
             return plan;
+        }
+
+        /// <summary>The recorded times piece <paramref name="piece"/> is flown between. A recorded time before the span
+        /// belongs to the first piece, one after it to the last: a dropped stage may outlast the flight.</summary>
+        internal double FromUT(int piece) => Pieces[piece].HasEntry ? Pieces[piece].EntryUT : double.NegativeInfinity;
+
+        internal double UntilUT(int piece) => Pieces[piece].HasExit ? Pieces[piece].ExitUT : double.PositiveInfinity;
+
+        /// <summary>The piece flown at <paramref name="recordedUT"/>, -1 on the way between two planets. Pure.</summary>
+        internal int PieceAt(double recordedUT)
+        {
+            for (int i = 0; i < Pieces.Count; i++)
+                if (recordedUT >= FromUT(i) && recordedUT <= UntilUT(i))
+                    return i;
+            return -1;
+        }
+
+        /// <summary>
+        /// Leaves of the recorded time <paramref name="from"/> to <paramref name="until"/> what a launch draws of a
+        /// recording that is the ship's own up to <paramref name="lineUntilUT"/>. Only the ship flies the arcs; one it left
+        /// stays at that planet, and a stage or a lander at the one it was recorded at first. False when that is nothing.
+        /// Pure.
+        /// </summary>
+        internal bool Clip(double lineUntilUT, ref double from, ref double until)
+        {
+            if (lineUntilUT > from)
+            {
+                if (lineUntilUT < until)
+                    until = PieceAt(lineUntilUT) >= 0 ? Math.Min(until, UntilUT(PieceAt(lineUntilUT))) : lineUntilUT;
+                return true;
+            }
+            for (int i = 0; i < Pieces.Count; i++)
+            {
+                double start = Math.Max(from, FromUT(i)), end = Math.Min(until, UntilUT(i));
+                if (end <= start)
+                    continue;
+                from = start;
+                until = end;
+                return true;
+            }
+            return false;
         }
 
         private static TourPlan Refuse(string why, out string reason)

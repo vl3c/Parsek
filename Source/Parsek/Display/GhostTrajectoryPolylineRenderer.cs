@@ -4075,10 +4075,10 @@ namespace Parsek.Display
                         var memberLaunchTurnBody = default(Parsek.Reaim.OrbitDepartureTurn.LaunchTurnBodies);
                         if (loopUnits != null
                             && loopUnits.TryGetUnitForMember(member.index, out GhostPlaybackLogic.LoopUnit memberUnit)
-                            && memberUnit.IsReaim && memberUnit.ReaimPlan.HasValue)
+                            && memberUnit.FliesAimedOrbits)
                         {
                             memberReaimEffective = chainRunMemberEffectiveScratch[mi];
-                            memberReaimBody = memberUnit.ReaimPlan.Value.CommonAncestor;
+                            memberReaimBody = memberUnit.AimedRootBody;
                             // An arrival-turned window's target-body legs anchor on its turned conics
                             // (todo MAP-REAIM-LANDING-LEG-UNTURNED).
                             memberLandingTurnSegs = GhostMapPresence.ResolveLandingTurnedMapOrbitSegments(

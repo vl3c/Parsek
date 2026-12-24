@@ -529,7 +529,7 @@ namespace Parsek.MapRender
                     // legs (frame body NOT a star) are never matched here and render with the director-drive.
                     bool memberIsReaimOwner =
                         units != null && units.TryGetUnitForMember(idx, out GhostPlaybackLogic.LoopUnit ownerUnit)
-                        && ownerUnit.IsReaim;
+                        && ownerUnit.FliesAimedOrbits;
                     bool sampleInSegment = sample.Coverage == Coverage.InSegment;
                     if (ShouldSkipReaimSegment(
                             intent.Visible, scene.IsStarBody(intent.FrameBodyName),
@@ -980,8 +980,8 @@ namespace Parsek.MapRender
         private static string ResolveReaimAncestor(GhostPlaybackLogic.LoopUnitSet units, int idx)
         {
             if (units != null && units.TryGetUnitForMember(idx, out GhostPlaybackLogic.LoopUnit unit)
-                && unit.IsReaim)
-                return unit.ReaimPlan.Value.CommonAncestor;
+                && unit.FliesAimedOrbits)
+                return unit.AimedRootBody;
             return null;
         }
 

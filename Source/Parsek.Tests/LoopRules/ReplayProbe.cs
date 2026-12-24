@@ -242,12 +242,12 @@ namespace Parsek.Tests.LoopRules
                 return Unasked(i, approach.IsActive ? approach.PositionUT : loopUT, cycle);
             double shift = 0.0;
             LaunchCutClock cut = null;
-            if (!descent && unit.RelaunchSchedule != null
+            if (!descent && !unit.TakesLaunchCut
                 && unit.RelaunchSchedule.TryResolveActiveLaunch(live, out double launchUT, out long launchCycle)
                 && unit.RelaunchSchedule.LaunchRetimesCoast(launchCycle))
                 shift = GhostPlaybackLogic.ComputeScheduledBodyFixedShiftSeconds(
                     unit.RelaunchSchedule, live, launchUT, loopUT, unit.SpanStartUT);
-            else if (!descent && unit.RelaunchSchedule == null)
+            else if (!descent && unit.TakesLaunchCut)
             {
                 cut = unit.LaunchCutForCycle(cycle)?.ForIndex(i);
                 shift = GhostPlaybackLogic.ResolveLaunchCutShiftSeconds(unit, loopUT, cycle, i);
@@ -388,6 +388,8 @@ namespace Parsek.Tests.LoopRules
         /// <c>SelectReaimCopyTrajectory</c> for the next one.</summary>
         internal IPlaybackTrajectory Trajectory(int i, double live, long copyCycle = GhostPlaybackLogic.PrimaryCopyCycle)
         {
+            if (unit.DrawsEachLaunch)
+                return ParsekFlightPlaybackHost.SelectReaimCopyTrajectory(unit, i, recorded[i], live, copyCycle);
             if (!unit.IsReaim)
                 return recorded[i];
             long window = GhostPlaybackLogic.ResolveReaimWindow(unit, live, copyCycle);
@@ -452,7 +454,7 @@ namespace Parsek.Tests.LoopRules
             }
             world.StandAt(live, g.Body);
             List<OrbitSegment> segments = GhostMapPresence.ResolveEffectiveMapOrbitSegments(i, rec.RecordingId, rec.OrbitSegments, live, units);
-            OrbitSegment? on = OnRecordedSamples(rec, ut) ? null : TrajectoryMath.FindOrbitSegmentForMapDisplay(segments, ut);
+            OrbitSegment? on = OnRecordedSamples(rec, ut) && !GhostPlaybackLogic.FliesAnArcAt(unit, live, rec, ut) ? null : TrajectoryMath.FindOrbitSegmentForMapDisplay(segments, ut);
             if (on.HasValue)
             {
                 OrbitSegment seg = GhostPlaybackLogic.TurnMapTailSegment(rec, on.Value, live - ut, world[on.Value.bodyName], "replay-probe",

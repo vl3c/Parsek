@@ -131,7 +131,7 @@ namespace Parsek.Reaim
             foreach (Dictionary<long, TourAimer.Place> p in places)
                 p.Clear();
             double lap = aimer.Planets[0].LapSeconds;
-            if (!plan.PassesOthers)
+            if (plan.IsDirect && !plan.PassesOthers)
                 waitSeconds = Math.Min(waitSeconds, 1.05 * Synodic(lap, aimer.Planets[1].LapSeconds));
             this.fromUT = fromUT;
             first = (long)Math.Ceiling(fromUT / step[0]);
@@ -142,7 +142,8 @@ namespace Parsek.Reaim
             bound = plan.PassesOthers ? FirstBound : double.PositiveInfinity;
             at = 0;
             best = Found = null;
-            refining = null;
+            // With nothing to arrive at any time will do, once the ground and the moons stand right.
+            refining = plan.Arcs.Count == 0 ? MakeExact(new[] { fromUT }, fromUT).GetEnumerator() : null;
         }
 
         /// <summary>A few milliseconds of work: one time of leaving looked at, or a part of what makes a launch exact.
@@ -163,6 +164,11 @@ namespace Parsek.Reaim
                 }
                 if (aim != null && (best == null || Score(aim) < Score(best)))
                     best = aim;
+                if (plan.Arcs.Count == 0)
+                {
+                    Found = best;
+                    return true;
+                }
             }
             else
             {
