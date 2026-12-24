@@ -2,7 +2,8 @@ schema = 1
 id = "LP-5-kerbin-jool-bop-three-launches-reload"
 # =====================================================================================
 # A LOOPED FLIGHT FROM KERBIN THROUGH JOOL TO BOP FINDS THE MOON IN PLACE ON THREE LAUNCHES RUNNING.
-# AUTHORED 2026-12-24, NOT FLOWN YET.
+# AUTHORED 2026-12-24, LIVE-PROVEN
+# the same day: `2026-12-24_0605` PASS (79e77a840, first flight).
 #
 # RULES (docs/dev/route-and-loop-rules.md section 11, a moon of another planet): the ship arrives when the
 # moon stands where it stood. Today the ship waits at Jool's edge until it does, a different wait on every
@@ -35,12 +36,12 @@ id = "LP-5-kerbin-jool-bop-three-launches-reload"
 #     frame it is drawn and counted every 5 s, between two stops under 600 s apart.
 #   4/5 not applicable.                        6 fail fast: retry "none", deterministic.
 #   7 windows: exact recording count.          8 tier: operator; expected wall about 370 s.
-#   9 flight_efficiency.py owed after the first green flight.
+#   9 flight_efficiency.py owed.
 # =====================================================================================
 tier = "operator"
-description = "NOT FLOWN YET. Loops B36's recorded flight from Kerbin through Jool to Bop (jool-bop-recorded) for three launches running and stops at Kerbin's edge and at Bop's: neither shows a step, also after a save and an F9 on the way."
+description = "Loops B36's recorded flight from Kerbin through Jool to Bop (jool-bop-recorded) for three launches running and stops at Kerbin's edge and at Bop's: neither shows a step, also after a save and an F9 on the way."
 instanceProfile = "stock-minimal"
-tags = ["LP-5", "player-loop", "loop-playback", "re-aim", "arrival-hold", "seam-census", "quickload", "kerbin", "jool", "bop", "map-render", "pending-flight"]
+tags = ["LP-5", "player-loop", "loop-playback", "re-aim", "arrival-hold", "seam-census", "quickload", "kerbin", "jool", "bop", "map-render", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/jool-bop-recorded"
@@ -140,7 +141,7 @@ forbidden = [
 ]
 
 [expectations.rewind]
-# Reported, not gated, until the first flight.
+# Reported, not gated.
 rewindPoints  = { max = 0 }
 supersedeRows = { max = 0 }
 tombstones    = { max = 0 }
