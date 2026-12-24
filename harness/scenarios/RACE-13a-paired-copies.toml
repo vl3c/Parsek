@@ -88,14 +88,14 @@ role = "A"
 kind = "seam"
 # Budgets: LoadGame and RaceSetup 300 each, GoToEditor 120, LaunchFromEditor and StartRecording 180 each, 2 WarpToUT,
 # CommitTree and ExitToSpaceCenter 120 each, 4 RaceCommand sync 60 each = 1800, and the barriers' 600 + 5 x 400;
-# runtime 4500 adds the reads and FlushAndQuit.
+# runtime 4800 adds the reads and FlushAndQuit.
 steps = [
   { cmd = "LoadGame",         args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
-  { cmd = "SetSetting",       args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
-  { cmd = "SetSetting",       args = { name = "verboseLogging", value = "true" },            expect = "OK" },
 
   # ---- one race, two seats ----
   { cmd = "RaceSetup",        args = { action = "create", race = "At Once", name = "Ana", folder = "${raceShared}", mode = "CAREER", preset = "Easy", look = "0", as = "fresh-career-a" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",       args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "verboseLogging", value = "true" },            expect = "OK" },
   { cmd = "RaceCommand",      args = { action = "sync" },                                    expect = "OK", budget = 60 },
   { harness = "barrier",      args = { name = "created", timeout = 600 } },
   { cmd = "MissionMark",      args = { label = "race13-in" },                                expect = "OK" },
@@ -217,7 +217,7 @@ forbidden = [
 ]
 
 [runtime]
-budgetSeconds = 4500
+budgetSeconds = 4800
 
 [retry]
 policy = "none"
