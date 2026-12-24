@@ -104,9 +104,16 @@ One answer per launch, on the types that are there (`LaunchTimingEntry` is the o
 - A predicted path that ends on the ground takes its part's turn like every other orbit, and not the turn with the ground
   that a loop elsewhere gives it (`LoopTurnBack.ConicsTurned`).
 - The two halves of an arc round a cut or a wait are one orbit at two times. The map must not join them
-  (`TrajectoryMath.CanCoalesceOrbitFragments`): it would drive the icon by the first half alone.
+  (`TrajectoryMath.CanCoalesceOrbitFragments`): it would drive the icon by the first half alone. So each aimed orbit says
+  by how much the live clock is ahead of the recorded one on it (`OrbitSegment.aimedClockSeconds`, never saved). The
+  elements cannot tell: a small bend beside the cut gives the halves other numbers and is joined all the same.
 - What was sampled on an arc (a burn, a correction) is not drawn, and engine events there are left out, the
   shutdowns kept. Another ship or a stage is drawn near the planet it was first recorded at and not on an arc.
+- A launch holds orbits and no samples. Wherever it has no orbit, or a predicted one, a ghost is placed on a view of the
+  same launch that has the recording's samples and sections in it (`ReaimedTrajectory.DrawnSourceAt`), so a climb, a
+  landing and a stay are drawn, a part dropped beside its ship is not taken for one with nothing recorded, and a stage
+  goes over from its last sample to its fall. Every step that places a ghost or asks whether it has something to draw
+  goes through that view or `BorrowedSamplesOf`.
 - The other ships of the mission are part of the piece they fly in: where they land and the moons they come to are waited
   for as well. One still flying when the ship leaves that planet would be cut short, so such a mission is no tour
   (`cuts-another-ship-short`) and is timed by the rows after it, as before; only a stay (one orbit, or standing on the
