@@ -1,0 +1,193 @@
+schema = 1
+id = "LP-17-ike-station-three-launches"
+# =====================================================================================
+# A LOOPED FLIGHT FROM KERBIN TO A STATION ROUND IKE DOCKS WITH THE REAL STATION ON THREE LAUNCHES RUNNING.
+# AUTHORED 2026-12-24, NOT FLOWN YET.
+#
+# RULES (docs/dev/route-and-loop-rules.md section 11): the ship arrives when the moon and its station are both where
+# they stood. Each launch takes a turn of its path that has them there, up to one lap of Ike later than its window; the
+# part at Ike is not turned, because the station's orbit keeps its direction (`MoonStationLock`).
+#
+# HOST: `ike-station-recorded` (DSI-2): the pad, a depot round Duna (dock, undock), Ike, a dock with Ike Station
+# (recorded pid 2710533000, since its undock 4009586475). 22 rows. The player's ship here is a Jumping Flea on the pad:
+# the save's own ship is beside the station, and a jump in time would carry both along their orbit.
+#
+# WHAT IT PROVES, on launch 0, 1 and 2:
+#   1. No step at the edge of Kerbin nor at Duna's.
+#   2. The docked ship is drawn within 100 m of the real station: `[GhostNearVessel]`, whose reach is 500 m. Before,
+#      it was drawn 183 to 380 km beside it.
+# NOT READ: the depot round Duna, which the loop still misses (one turn cannot have both stations in place, todo
+# REAIM-LANDING-ARRIVAL-TURN); the edge of Ike, crossed by the ship that left the depot and not by the one the lane's
+# dry flight follows.
+#
+# STOPS: seconds after the launch each `StartLoopPlayback` warps to (`${sN.relaunchUt}`), so a change of
+# launch times does not move them; only a change inside the flight does. `ReplayLaneSpecTests` flies these
+# steps dry over the unit the real builder makes of this fixture, runs every log pattern below over the lines the code
+# writes, and prints the new stops when they move. The second stop at Duna's edge is 30 s after it and not 180: the path
+# has a corner of up to 74 degrees there, and the census reads both orbits at the later stop, 1.4 km further apart for
+# every second.
+#
+# A RED MEANS: at a dock, the moon or the station is not in place at that launch; at Duna, the ship stands at the edge
+# again; at Kerbin, the departure turn is lost.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: LP-9 loops a flight to Ike without a station; IR-16 watches the depot round Duna.
+#   2 waits: explicit-UT.                      3 dwells: 12 s at 1x a stop, 34 s at a dock.
+#   4/5 not applicable.                        6 fail fast: retry "none", deterministic.
+#   7 windows: exact recording count.          8 tier: operator; expected wall about 480 s.
+#   9 flight_efficiency.py owed.
+# =====================================================================================
+tier = "operator"
+description = "NOT FLOWN YET. Loops the recorded flight from Kerbin to a station round Ike (ike-station-recorded) for three launches running: no step at the edges of Kerbin and Duna, and the docked ship within 100 m of the real station each time, where it used to be 183 to 380 km beside it."
+instanceProfile = "stock-minimal"
+tags = ["LP-17", "player-loop", "loop-playback", "re-aim", "arrival-hold", "seam-census", "station", "far-watch", "kerbin", "duna", "ike", "map-render", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/ike-station-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", expect = "OK", budget = 180 },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "MissionConfig", args = { tree = "3daf0cff159d413794c626137cd81002", loop = "true" }, label = "mc", expect = "OK" },
+  # "Warp to...": the first launch, from the pad.
+  { cmd = "StartLoopPlayback", args = { tree = "3daf0cff159d413794c626137cd81002" }, label = "s0", expect = "OK", budget = 300 },
+  # Launch 0: 60 s before the edge Kerbin to Sun, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+95067}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+95079}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+95307}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+95319}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 0: 60 s before the edge Sun to Duna, then 30 s after it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+8457876}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+8457888}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+8457966}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+8457978}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 0: beside the ship from 120 s before its dock, which lasts 39.7 s.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+8564588}" }, expect = "OK", budget = 300 },
+  { cmd = "ExitMapView", expect = "OK", budget = 60 },
+  { cmd = "FarWatch", args = { op = "start", tree = "3daf0cff159d413794c626137cd81002", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+8564704}", maxRate = "5" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark", args = { label = "lp17-dock0" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+8564738}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "false" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "lp17-end0" }, expect = "OK" },
+  { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  # The next launch.
+  { cmd = "StartLoopPlayback", args = { tree = "3daf0cff159d413794c626137cd81002" }, label = "s1", expect = "OK", budget = 300 },
+  # Launch 1: 60 s before the edge Kerbin to Sun, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+84939}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+84951}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+85179}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+85191}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 1: 60 s before the edge Sun to Duna, then 30 s after it.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+8456429}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+8456441}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+8456519}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+8456531}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 1: beside the ship from 120 s before its dock, which lasts 39.7 s.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+8563141}" }, expect = "OK", budget = 300 },
+  { cmd = "ExitMapView", expect = "OK", budget = 60 },
+  { cmd = "FarWatch", args = { op = "start", tree = "3daf0cff159d413794c626137cd81002", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+8563257}", maxRate = "5" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark", args = { label = "lp17-dock1" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+8563291}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "false" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "lp17-end1" }, expect = "OK" },
+  { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  # And the one after it.
+  { cmd = "StartLoopPlayback", args = { tree = "3daf0cff159d413794c626137cd81002" }, label = "s2", expect = "OK", budget = 300 },
+  # Launch 2: 60 s before the edge Kerbin to Sun, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+95347}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+95359}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+95587}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+95599}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 2: 60 s before the edge Sun to Duna, then 30 s after it.
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+8484193}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+8484205}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+8484283}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+8484295}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 2: beside the ship from 120 s before its dock, which lasts 39.7 s.
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+8590905}" }, expect = "OK", budget = 300 },
+  { cmd = "ExitMapView", expect = "OK", budget = 60 },
+  { cmd = "FarWatch", args = { op = "start", tree = "3daf0cff159d413794c626137cd81002", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+8591021}", maxRate = "5" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark", args = { label = "lp17-dock2" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+8591055}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "false" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "lp17-end2" }, expect = "OK" },
+  { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D9  = ["fast-forward"]
+D11 = ["reaim-lambert", "arrival-hold"]
+D14 = ["kerbin", "duna", "ike", "scene-flight", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows the save holds: watching a loop records nothing.
+count = { min = 22, max = 22 }
+
+[expectations.logContracts]
+required = [
+  "missionconfig applied: mission='[^']*' tree=3daf0cff159d413794c626137cd81002 loop=True [^\\r\\n]*unitBuilt=True ",
+  "SetLoopEnabled: loop ON",
+  "startloopplayback initiated:",
+  "FastForwardToEventUT: jumping to UT=",
+  "ENGAGED re-aim Kerbin->Duna via Sun; ",
+  "ARRIVAL HOLD dest=Duna kind=config [^\\r\\n]*moons=1 ",
+  "station=2710533000 round Ike timed: every launch takes a turn that has it at the dock ",
+  "landing turn ELIGIBLE \\(Kerbin->Duna\\)[^\\r\\n]* moon=Ike\\)",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Kerbin to=Sun verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Sun to=Duna verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Kerbin to=Sun verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Sun to=Duna verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]2 from=Kerbin to=Sun verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]2 from=Sun to=Duna verdict=clean ",
+  # The docked ship beside the real station.
+  "(?s)MISSIONMARK label=lp17-dock0 (?:(?!MISSIONMARK label=lp17-end0 ).)*?\\[GhostNearVessel\\] sample ghostRec=d2b057503c054cbdaafbff96d0d3dce2 vesselPid=4009586475 packed=(?:True|False) ut=[0-9.]+ frame=[0-9]+ radialM=-?[0-9]{1,2}\\.[0-9]+ alongM=-?[0-9]{1,2}\\.[0-9]+ crossM=-?[0-9]{1,2}\\.[0-9]+",
+  "(?s)MISSIONMARK label=lp17-dock1 (?:(?!MISSIONMARK label=lp17-end1 ).)*?\\[GhostNearVessel\\] sample ghostRec=d2b057503c054cbdaafbff96d0d3dce2 vesselPid=4009586475 packed=(?:True|False) ut=[0-9.]+ frame=[0-9]+ radialM=-?[0-9]{1,2}\\.[0-9]+ alongM=-?[0-9]{1,2}\\.[0-9]+ crossM=-?[0-9]{1,2}\\.[0-9]+",
+  "(?s)MISSIONMARK label=lp17-dock2 (?:(?!MISSIONMARK label=lp17-end2 ).)*?\\[GhostNearVessel\\] sample ghostRec=d2b057503c054cbdaafbff96d0d3dce2 vesselPid=4009586475 packed=(?:True|False) ut=[0-9.]+ frame=[0-9]+ radialM=-?[0-9]{1,2}\\.[0-9]+ alongM=-?[0-9]{1,2}\\.[0-9]+ crossM=-?[0-9]{1,2}\\.[0-9]+",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "timejump refused reason=",
+  "FORCED FAITHFUL",
+  "round Ike not timed: ",
+  "from=Kerbin to=Sun verdict=(jump|unmeasured)",
+  "from=Sun to=Duna verdict=(jump|unmeasured)",
+  "farwatch rejected reason=",
+  "reaim window fell back faithful",
+]
+
+[expectations.rewind]
+# Reported, not gated, until the first flight.
+rewindPoints  = { max = 0 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

@@ -14,7 +14,7 @@ namespace Parsek
         /// left out of every launch are kept only while the recorded number of laps still lands in place.
         /// Null, with one line naming why, when a landing cannot be brought back: every launch then flies
         /// its recorded laps, so the landing place is back whenever the launch site is. A landing that is
-        /// not drawn (a looped mission's after its dock with a live station) keeps the run. Pure apart
+        /// not drawn (the docked pair's, whose place the live station takes) keeps the run. Pure apart
         /// from the log.
         /// </summary>
         internal static PhasingKnobInput KeepLandingInPlace(
@@ -29,7 +29,7 @@ namespace Parsek
             AddMoonStays(landing, run, extraction, windows, committed);
             var hidden = new HashSet<int>();
             LoopStationApproachPlan approach = StationApproachPlanBuilder.Read(stationLock, tree, windows, committed, out _);
-            if (approach != null)
+            if (approach != null && !approach.AsRecorded)
                 hidden.UnionWith(approach.HiddenAfterDockMembers);
             string refusal = ReadLanding(
                 landing, run, tree, extraction, windows, committed, bodyInfo, hidden);

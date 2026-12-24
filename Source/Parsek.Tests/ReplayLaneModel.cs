@@ -26,6 +26,7 @@ namespace Parsek.Tests
         private readonly SortedSet<int> seen = new SortedSet<int>();
         internal readonly LoopWorld World;
         internal readonly GhostPlaybackLogic.LoopUnit Unit;
+        internal readonly GhostPlaybackLogic.LoopUnitSet Units;
         internal readonly bool Built;
         internal readonly Mission Mission;
         internal readonly RecordingTree Tree;
@@ -69,9 +70,10 @@ namespace Parsek.Tests
             Built = MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(Mission, trees, Committed, 30.0, World.Bodies,
                 TransitedBodyRotationMode.Loose, false, out Unit);
             // The map asks these which way a launch's whole path is turned.
-            GhostMapPresence.NoteMapLoopUnits(Built ? new GhostPlaybackLogic.LoopUnitSet(
+            Units = Built ? new GhostPlaybackLogic.LoopUnitSet(
                 new Dictionary<int, GhostPlaybackLogic.LoopUnit> { [Unit.OwnerIndex] = Unit },
-                Unit.MemberIndices.ToDictionary(i => i, i => Unit.OwnerIndex)) : null);
+                Unit.MemberIndices.ToDictionary(i => i, i => Unit.OwnerIndex)) : null;
+            GhostMapPresence.NoteMapLoopUnits(Units);
         }
 
         public void Dispose()
@@ -142,6 +144,13 @@ namespace Parsek.Tests
                     Unit.ResolveReaimMemberKey(rec.RecordingId, rec.OrbitSegments), rec.OrbitSegments,
                     Unit.ReaimPlan.Value, Unit.ReaimSchedule.Value, cycle, out List<OrbitSegment> segs, out _))
                 return segs;
+            // A row of the launch or the arrival that turns with the transfer's window, read as the map reads it.
+            if (Unit.IsReaim && Unit.ReaimPlan.Value.SubstitutesPieces && Unit.LaterPieceTransferSegments != null
+                && ReaimPlaybackResolver.Shared.TryResolvePieceWindowSegments(
+                    Unit.ResolveReaimMemberKey(Unit.LaterPieceTransferRecordingId, Unit.LaterPieceTransferSegments),
+                    Unit.LaterPieceTransferSegments, rec.RecordingId, Unit.ReaimPlan.Value, Unit.ReaimSchedule.Value, cycle,
+                    out List<OrbitSegment> piece, out _))
+                return piece;
             return rec.OrbitSegments;
         }
 
@@ -255,6 +264,21 @@ namespace Parsek.Tests
             return -1;
         }
 
+        /// <summary>The lines <see cref="GhostNearVesselTrace"/> writes for one drawn frame, with the save's vessels in the
+        /// place of the loaded ones.</summary>
+        internal IEnumerable<string> NearVesselLines(ReplayProbe probe, double live)
+        {
+            foreach (ProbeGhost g in probe.Flight(live).Where(x => x.Placed))
+            {
+                uint pid = World.StationPids.OrderBy(p => (World.StationPos(p, live) - g.Pos).magnitude).First();
+                Vector3d at = World.StationPos(pid, live), off = g.Pos - at;
+                if (off.magnitude < GhostNearVesselTrace.MaxDistanceMeters && GhostNearVesselTrace.TrySplit(
+                        off, at - World.BodyPos(World.StationBody(pid), live), World.StationVel(pid, live), out double radial, out double along, out double cross))
+                    yield return "[Parsek][VERBOSE][" + GhostNearVesselTrace.Tag + "] " + GhostNearVesselTrace.FormatLine(
+                        Committed[g.Member].RecordingId, pid, true, live, 0, radial, along, cross);
+            }
+        }
+
         private bool Surface(string body, out GhostTrajectoryPolylineRenderer.BodySurfaceInfo info)
         {
             info = new GhostTrajectoryPolylineRenderer.BodySurfaceInfo
@@ -268,7 +292,14 @@ namespace Parsek.Tests
         internal List<SeamCrossingTracker.Crossing> ObserveAt(SeamCrossingTracker census, double live)
         {
             var found = new List<SeamCrossingTracker.Crossing>();
-            int row = WatchedRowAt(live, out _, out _);
+            int row = WatchedRowAt(live, out _, out double shown);
+            if (row < 0)
+            {
+                // A flight that docks on its way goes on as another vessel: its first ship crosses the edges.
+                List<int> crossing = Edges().SelectMany(e => new[] { e.Before, e.After }).Select(r => Committed.IndexOf(r)).ToList();
+                if (!ShipRows().Intersect(crossing).Any())
+                    row = crossing.Concat(new[] { -1 }).First(i => i < 0 || Committed[i].StartUT <= shown && shown < Committed[i].EndUT);
+            }
             if (row >= 0 && Committed[row].OrbitSegments?.Count > 0)
             {
                 GhostPlaybackLogic.TryComputeUnitLoopUT(Unit, live, out double head, out long cycle);

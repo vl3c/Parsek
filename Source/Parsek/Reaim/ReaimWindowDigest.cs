@@ -69,6 +69,11 @@ namespace Parsek.Reaim
                 {
                     h = Mix(h, plan.LandingHold.GroundDaySeconds);
                     h = Mix(h, plan.LandingHold.FirstArrivalShiftSeconds);
+                    if (plan.LandingHold.GroundKeepsItsDirection)
+                    {
+                        h = Mix(h, true);
+                        h = Mix(h, plan.LandingHold.GroundAheadSeconds);
+                    }
                 }
             }
 
@@ -109,7 +114,9 @@ namespace Parsek.Reaim
             if (schedule.MoonLaunch != null)
             {
                 h = Mix(h, schedule.MoonLaunch.LaunchMoon);
-                h = Mix(h, schedule.MoonLaunch.MoonPeriodSeconds);
+                h = Mix(h, schedule.MoonLaunch.TurnPeriodSeconds);
+                if (schedule.MoonLaunch.Ground != null)
+                    h = Mix(h, schedule.MoonLaunch.Ground.Planet);
                 if (schedule.MoonLaunch.Orbits.OuterSeconds > 0.0)
                     h = Mix(Mix(h, schedule.MoonLaunch.Orbits.OuterSeconds), schedule.MoonLaunch.FirstExitShiftSeconds);
                 h = Mix(h, schedule.MoonLaunch.CadenceSeconds);

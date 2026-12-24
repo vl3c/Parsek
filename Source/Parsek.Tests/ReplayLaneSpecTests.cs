@@ -159,7 +159,16 @@ namespace Parsek.Tests
                                 Follow();
                                 now = from;
                             }
+                            if (flightCensus)
+                            {
+                                var probe = new ReplayProbe(m.World, m.Units, m.Committed);
+                                for (double at = now; at < to; at += 1.0)
+                                    log.AddRange(m.NearVesselLines(probe, at));
+                            }
                             MoveTo(to, "a warp");
+                            break;
+                        case "MissionMark":
+                            log.Add("[Parsek][INFO][TestCommands] " + Parsek.TestCommands.TestCommandMissionMark.FormatMarkMessage(s.Args["label"], now));
                             break;
                         case "RunTests":
                             Assert.Equal("OuterPlanetsReplay", s.Args["category"]);
@@ -171,9 +180,6 @@ namespace Parsek.Tests
                             watching = s.Args["op"] != "stop";
                             watched = s.Args["op"] == "start" ? -1 : watched;
                             if (watching) Follow();
-                            break;
-                        case "MissionMark":
-                            log.Add("[Parsek][INFO][TestCommands] " + Parsek.TestCommands.TestCommandMissionMark.FormatMarkMessage(s.Args["label"], now));
                             break;
                         case "SaveGame":
                             saves[s.Args["name"]] = now;

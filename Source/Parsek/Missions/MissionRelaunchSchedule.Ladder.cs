@@ -159,6 +159,8 @@ namespace Parsek
         // after a virtual base or from the floor.
         private bool LadderInstallFirst(StationLadderBase ladderBase)
         {
+            if (IsLoopChain)
+                return LoopExtendOnce();
             if (ladderBase.Set && !ladderBase.IsVirtual
                 && !double.IsNaN(ladderBase.LaunchUT) && !double.IsInfinity(ladderBase.LaunchUT)
                 && ladderBase.Cycle >= 0)
@@ -186,6 +188,8 @@ namespace Parsek
         // Appends the launch after the chain's tail. False on the CPU valve.
         private bool LadderExtendOnce()
         {
+            if (IsLoopChain)
+                return LoopExtendOnce();
             if (ladderLaunches.Count == 0 || LadderIsParked)
                 return false;
             // Only a route re-bases its chain; a player's loop counts from its anchor for good.
@@ -388,7 +392,7 @@ namespace Parsek
         // stretch per call, so no frame pays for more than one search.
         private void LadderSearchOn(double ut)
         {
-            if (!(ut >= ladderSearchFromUT))
+            if (IsLoopChain || !(ut >= ladderSearchFromUT))
                 return;
             if (ladderLaunches.Count == 0)
             {
@@ -1008,6 +1012,11 @@ namespace Parsek
         // Extends the chain until its tail is after `ut` (or the valve parks it).
         private void LadderCover(double ut)
         {
+            if (IsLoopChain)
+            {
+                LoopCover(ut);
+                return;
+            }
             while (ladderLaunches.Count > 0 && ladderLaunches[ladderLaunches.Count - 1].LaunchUT <= ut)
                 if (!LadderExtendOnce())
                     break;
@@ -1022,6 +1031,8 @@ namespace Parsek
         internal bool TryGetLadderLaunch(long cycle, out LadderLaunch launch)
         {
             launch = default;
+            if (IsLoopChain)
+                return LoopTryGetLaunch(cycle, out launch);
             if (ladder == null || ladderLaunches.Count == 0)
                 return false;
             long idx = cycle - ladderFirstCycle;
@@ -1054,7 +1065,7 @@ namespace Parsek
             LadderSearchOn(ut);
             if (ladderLaunches.Count == 0)
                 return false;
-            if (ut < ladderLaunches[0].LaunchUT)
+            if (!IsLoopChain && ut < ladderLaunches[0].LaunchUT)
             {
                 launch = ladderLaunches[0];
                 return true;
@@ -1084,7 +1095,7 @@ namespace Parsek
             launchUT = double.NaN;
             cycleIndex = 0;
             LadderSearchOn(currentUT);
-            if (ladderLaunches.Count == 0 || double.IsNaN(currentUT) || currentUT < ladderLaunches[0].LaunchUT)
+            if (ladderLaunches.Count == 0 || double.IsNaN(currentUT) || currentUT < FirstLaunchUT)
                 return false;
             LadderCover(currentUT);
             int lo = 0, hi = ladderLaunches.Count - 1, idx = 0;
@@ -1113,8 +1124,8 @@ namespace Parsek
             LadderSearchOn(currentUT);
             if (ladderLaunches.Count == 0)
                 return double.NaN;
-            if (double.IsNaN(currentUT) || currentUT < ladderLaunches[0].LaunchUT)
-                return ladderLaunches[0].LaunchUT;
+            if (double.IsNaN(currentUT) || currentUT < FirstLaunchUT)
+                return FirstLaunchUT;
             LadderCover(currentUT);
             int idx = LadderFirstAfter(currentUT);
             return idx >= 0 ? ladderLaunches[idx].LaunchUT : double.NaN;

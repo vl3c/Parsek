@@ -364,6 +364,10 @@ namespace Parsek
         /// does nothing there.</summary>
         internal LandingAfterLaps Landing => knob?.Landing;
 
+        /// <summary>The flight could change its laps, but no wait would bring its landing back, so every
+        /// launch flies the recorded ones.</summary>
+        internal bool KeepsLapsForItsLanding;
+
         /// <summary><paramref name="entry"/> with the wait before the landing. Pure.</summary>
         private static LaunchTimingEntry AddLandingWait(
             LaunchTimingEntry entry, LandingAfterLaps landing, long changedLaps)

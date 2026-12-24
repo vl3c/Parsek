@@ -19,6 +19,23 @@ namespace Parsek
     /// </summary>
     internal sealed class MoonArrivalAim : IMoonAim
     {
+        /// <summary>What the part of the flight at the moon turns by.</summary>
+        internal enum MoonPart
+        {
+            /// <summary>By as much as the path.</summary>
+            TurnsWithPath,
+            /// <summary>With the ground of a moon that keeps one side to its planet: by the moon's own way
+            /// round.</summary>
+            TurnsWithGround,
+            /// <summary>Not at all: the station it meets keeps its orbit among the stars.</summary>
+            StaysWithStation,
+        }
+
+        // The path into the moon's space then turns against the part inside it. A right angle, and where no turn of the
+        // path has that, 120 degrees: the ship is then drawn across a part of the moon's space, which is far less than
+        // a jump at the planet's edge. As shares of its speed there.
+        private static readonly double StationEdgeStep = Math.Sqrt(2.0), WidestStationEdgeStep = Math.Sqrt(3.0);
+
         private const double TwoPi = 2.0 * Math.PI, Degree = Math.PI / 180.0;
         // Nearer to the axis than this the moon has no side of the planet it stands on.
         private const double OverThePolesDeg = 5.0;
@@ -28,15 +45,19 @@ namespace Parsek
         private readonly double eccentricity, cosInclination, argumentOfPeriapsis, recordedMean, recordedRound;
         private readonly int direction;
         private readonly BodyRotation planet;
-        // The flight touches a moon that keeps one side to its planet, so its part there turns with the moon's
-        // lap (MoonExtraDegrees).
-        private readonly bool groundTurnsWithMoon;
+        private readonly MoonPart part;
         private readonly MoonBends bends;
         private readonly Dictionary<Turned, MoonBend.Aim[]> aims = new Dictionary<Turned, MoonBend.Aim[]>();
         private readonly Dictionary<Turned, Surface> surfaces = new Dictionary<Turned, Surface>();
 
         internal string MoonName { get; }
         internal double LapSeconds => moon.Period;
+
+        /// <summary>How fast the moon goes round where it is nearest its planet, as a share of its mean rate.</summary>
+        internal double FastestShareOfItsRate => (1.0 + eccentricity) * (1.0 + eccentricity) / Math.Pow(1.0 - eccentricity * eccentricity, 1.5);
+
+        /// <summary>1 where the moon goes round with the planet's spin axis, -1 against it.</summary>
+        internal int Direction => direction;
 
         /// <summary>When the ships meet the moon on a path (the shift of the window's arrival, the turn of the path; how
         /// much later than recorded), where something else has a say in it too
@@ -74,14 +95,14 @@ namespace Parsek
         }
 
         private MoonArrivalAim(
-            string moonName, in TwoBodyOrbit moon, in OrbitSegment elements, in BodyRotation planet, bool groundTurnsWithMoon,
+            string moonName, in TwoBodyOrbit moon, in OrbitSegment elements, in BodyRotation planet, MoonPart part,
             in MoonTrip trip, IReadOnlyList<MoonTrip.Piece> pieces, double moonGravParameter, double moonReachMeters,
             out string reason)
         {
             MoonName = moonName;
             this.moon = moon;
             this.planet = planet;
-            this.groundTurnsWithMoon = groundTurnsWithMoon;
+            this.part = part;
             eccentricity = elements.eccentricity;
             cosInclination = Math.Abs(Math.Cos(elements.inclination * Degree));
             direction = Math.Cos(elements.inclination * Degree) < 0.0 ? -1 : 1;
@@ -92,18 +113,19 @@ namespace Parsek
                 name => string.Equals(name, moonName, StringComparison.Ordinal) ? moonGravParameter : double.NaN,
                 moonReachMeters,
                 new MoonBends.Limits(
-                    MoonBends.BurnLimitFor(elements.inclination, TwoPi * elements.semiMajorAxis / moon.Period)), PlaceOnLap, out reason);
+                    MoonBends.BurnLimitFor(elements.inclination, TwoPi * elements.semiMajorAxis / moon.Period),
+                    part == MoonPart.StaysWithStation ? StationEdgeStep : MoonBends.MaxEdgeStep),
+                PlaceOnLap, out reason, moonPartTurns: part != MoonPart.StaysWithStation);
         }
 
         /// <summary>
         /// The aim at the moon on <paramref name="moonOrbit"/> for the flight whose ships pass its edge as
         /// <paramref name="trip"/> says, or null with <paramref name="reason"/>. <paramref name="pieces"/> is
-        /// every recording drawn after the arrival. <paramref name="groundTurnsWithMoon"/>: the flight is on the
-        /// ground of a moon that keeps one side to its planet. Pure.
+        /// every recording drawn after the arrival. Pure.
         /// </summary>
         internal static MoonArrivalAim TryRead(
             in MoonTrip trip, IReadOnlyList<MoonTrip.Piece> pieces, in StationLiveOrbit moonOrbit, in BodyRotation planet,
-            double moonGravParameter, double moonReachMeters, bool groundTurnsWithMoon, out string reason)
+            double moonGravParameter, double moonReachMeters, MoonPart part, out string reason)
         {
             if (trip.CrossingUTs == null || trip.CrossingUTs.Length == 0)
             {
@@ -123,7 +145,7 @@ namespace Parsek
                 reason = "the moon goes round over the planet's poles";
                 return null;
             }
-            var aim = new MoonArrivalAim(trip.MoonName, moon, moonOrbit.Elements, planet, groundTurnsWithMoon, trip, pieces,
+            var aim = new MoonArrivalAim(trip.MoonName, moon, moonOrbit.Elements, planet, part, trip, pieces,
                 moonGravParameter, moonReachMeters, out reason);
             return aim.bends == null ? null : aim;
         }
@@ -132,7 +154,7 @@ namespace Parsek
         {
             get
             {
-                yield return groundTurnsWithMoon ? 1.0 : 0.0;
+                yield return (double)part;
                 foreach (MoonBend bend in bends.All)
                 {
                     yield return bend.CrossingUT;
@@ -165,9 +187,20 @@ namespace Parsek
 
         /// <summary>How many degrees further than the path the part at the moon turns: the ground of a moon that
         /// keeps its side has turned as long as the clock ran; every other flight turns along with the path, and
-        /// one down to a moon that turns by itself takes a turn its ground has made. Pure.</summary>
-        public double MoonExtraDegrees(double pathDeg)
-            => groundTurnsWithMoon ? Math.IEEERemainder(ClockDegrees(pathDeg) - pathDeg, 360.0) : 0.0;
+        /// one down to a moon that turns by itself takes a turn its ground has made. At a station the turn is
+        /// taken back whole. Pure.</summary>
+        internal double MoonExtraDegrees(double pathDeg)
+            => part == MoonPart.TurnsWithGround ? Math.IEEERemainder(ClockDegrees(pathDeg) - pathDeg, 360.0)
+                : part == MoonPart.StaysWithStation && !double.IsNaN(pathDeg) && !double.IsInfinity(pathDeg) ? -pathDeg : 0.0;
+
+        double IMoonAim.MoonExtraDegrees(double arrivalShiftSeconds, double pathDeg) => MoonExtraDegrees(pathDeg);
+
+        // Nothing waits on the way: the path turns by one angle up to the moon.
+        double IMoonAim.WayOnExtraDegrees(double arrivalShiftSeconds, double pathDeg, out double fromUT)
+        {
+            fromUT = double.NaN;
+            return 0.0;
+        }
 
         // How far round the planet's axis the moon stands from its node, counted its own way (radians).
         private double RoundAt(double mean)
@@ -206,7 +239,10 @@ namespace Parsek
         }
 
         public bool Reaches(double arrivalShiftSeconds, double pathDeg)
-            => AimsAt(LaterSeconds(arrivalShiftSeconds, pathDeg), pathDeg) != null;
+        {
+            MoonBend.Aim[] aimed = AimsAt(LaterSeconds(arrivalShiftSeconds, pathDeg), pathDeg);
+            return aimed != null && (part != MoonPart.StaysWithStation || Array.TrueForAll(aimed, a => a.EdgeStep <= WidestStationEdgeStep));
+        }
 
         private double LaterSeconds(double arrivalShiftSeconds, double pathDeg)
             => MetLaterBy != null ? MetLaterBy(arrivalShiftSeconds, pathDeg) : ClockDegrees(pathDeg) / 360.0 * moon.Period;
@@ -305,6 +341,7 @@ namespace Parsek
                 parts.Add((bends.All[i].Arrives ? "to" : "from") + " burn=" + aimed[i].BurnMetersPerSecond.ToString("F1", ic)
                     + "m/s edgeStep=" + aimed[i].EdgeStep.ToString("F2", ic));
             return "moon=" + MoonName + " psi=" + pathDeg.ToString("F3", ic) + " clock=" + (later / moon.Period * 360.0).ToString("F3", ic)
+                + " partThere=" + part
                 + " aimed=[" + string.Join("; ", parts.ToArray()) + "]" + (aimed == null ? " out-of-reach" : "");
         }
 
