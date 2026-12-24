@@ -1212,7 +1212,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void Moho2LandingStock_LandingLine_TurnsItsTwoConicPieces_TheTransferStageEscapeStillDeclines()
+        public void Moho2LandingStock_LandingLine_TurnsItsTwoConicPieces_AndTheStageThatFliesOffAgain()
         {
             MissionLoopUnitBuilder.SuppressLogging = true;
             RecordingStore.SuppressLogging = true;
@@ -1240,8 +1240,9 @@ namespace Parsek.Tests
                 TurnedLinePieces = MissionLoopUnitBuilder.LandingTurnLinePieces(set, committed),
             };
             var rider = new OrbitArrivalTurn.LandingRiderOutcome();
-            Assert.Equal(OrbitArrivalTurn.ReasonDebrisLeavesTarget, OrbitArrivalTurn.DecideLandingEligibility(Inputs(), rider));
-            Assert.StartsWith("b3f026e6", rider.DeclinedRiderId);
+            // Its dropped stage leaves Moho again; it turns with the ship as long as it is there.
+            Assert.Null(OrbitArrivalTurn.DecideLandingEligibility(Inputs(), rider));
+            Assert.Contains(rider.TurnedRiderIds, id => id.StartsWith("b3f026e6"));
             OrbitArrivalTurn.LandingPieceSwitchOffForTesting = true;
             Assert.Equal(OrbitArrivalTurn.ReasonPieceHasConic, OrbitArrivalTurn.DecideLandingEligibility(Inputs()));
         }
@@ -1400,7 +1401,7 @@ namespace Parsek.Tests
             double hold = Parsek.Reaim.LandingTurnHold.TurnSeconds(psi, MohoTrot);
             var coupled = new HashSet<string>(StringComparer.Ordinal);
             foreach (Recording r in committed)
-                GhostPlaybackLogic.CollectSurfaceCoupledBodies(r, coupled);
+                GhostPlaybackLogic.CollectSurfaceCoupledBodies(r, coupled, null);
             Assert.Contains("Moho", coupled);
             var bodies = new LoopTurnBackBodies(coupled, null, null);
 

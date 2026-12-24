@@ -63,6 +63,11 @@ namespace Parsek
         /// station period and at the docking member's own window,
         /// <see cref="StationPhaseLock.ClipLeadToCarrierWindow"/>); NaN when none was found.</summary>
         public double LeadSeconds;
+        /// <summary>How long before the dock the docking ship came close to the station
+        /// (<see cref="StationApproachPlanBuilder.ReadFinalSeconds"/>); 0 when not read.</summary>
+        public double FinalSeconds;
+        /// <summary>The docking ship's recording starts on its approach run (the same read).</summary>
+        public bool HasNoLead;
         /// <summary>The admissible tolerance of the locked constraint; NaN unless Locked.</summary>
         public double ToleranceSeconds;
         /// <summary>The locked bias (seconds); NaN unless Locked.</summary>
@@ -246,6 +251,10 @@ namespace Parsek
                     meeting.BodyName, meeting.UT, period),
                 meeting.UT, candidate, docks, timingWindows, committed);
             double tolerance = MissionPeriodicity.ComputeStationToleranceSeconds(period, result.LeadSeconds);
+            int dockIndex = docks.FindIndex(d => IsSameStation(candidate.StationPid, candidate.StationGuid, d));
+            if (dockIndex >= 0)
+                result.FinalSeconds = StationApproachPlanBuilder.ReadFinalSeconds(
+                    docks[dockIndex], timingWindows, committed, out result.HasNoLead);
 
             if (emittedIdx >= 0)
             {
@@ -260,6 +269,8 @@ namespace Parsek
                 c.LivePhaseBiasSeconds = match.BiasSeconds;
                 c.StationLocked = true;
                 c.StationToleranceSeconds = tolerance;
+                c.StationFinalSeconds = result.FinalSeconds;
+                c.StationHasNoLead = result.HasNoLead;
                 extraction.Constraints[emittedIdx] = c;
                 // In route focus the lock's source is where it met the station: the dock when the
                 // carrier has no foreign-anchored approach run to it.
@@ -300,6 +311,8 @@ namespace Parsek
                     LivePhaseBiasSeconds = match.BiasSeconds,
                     StationLocked = true,
                     StationToleranceSeconds = tolerance,
+                    StationFinalSeconds = result.FinalSeconds,
+                    StationHasNoLead = result.HasNoLead,
                 });
                 result.DockSourced = true;
             }
@@ -508,7 +521,9 @@ namespace Parsek
                     ? (result.DockSourced ? "dock" : "relative")
                     : "-") +
                 " lead=" + Num(result.LeadSeconds, "F1", ic) + "s" +
-                " tolerance=" + Num(result.ToleranceSeconds, "F2", ic) + "s";
+                " tolerance=" + Num(result.ToleranceSeconds, "F2", ic) + "s" +
+                " final=" + Num(result.FinalSeconds, "F1", ic) + "s" +
+                (result.HasNoLead ? " no-lead" : "");
         }
 
         private static string Num(double v, string format, CultureInfo ic)

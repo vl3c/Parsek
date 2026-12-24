@@ -183,9 +183,13 @@ namespace Parsek
             result.StationName = live.Found ? live.VesselName : null;
             // The approach's own lead only: the dock's tolerance does not read it.
             if (result.Match.Class == StationOrbitClass.Match)
+            {
                 result.LeadSeconds = StationPhaseLock.ComputeLeadSeconds(
                     timingWindows, committed, dock.StationPid, dock.StationGuid, meeting.BodyName,
                     candidate.UT, result.Match.PeriodSeconds);
+                result.FinalSeconds = StationApproachPlanBuilder.ReadFinalSeconds(
+                    dock, timingWindows, committed, out result.HasNoLead);
+            }
             result.State = result.Match.Class == StationOrbitClass.Match
                 ? StationLockState.NoConstraint : StationLockState.NotMatched;
             result.Reason = result.Match.Reason;

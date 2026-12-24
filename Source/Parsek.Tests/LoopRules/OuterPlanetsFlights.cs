@@ -72,6 +72,7 @@ namespace Parsek.Tests.LoopRules
             Add("kerbin-sarnus-orbit", "planet-to-planet", Pad, Low("Kerbin", 100e3), Low("Sarnus", 1000e3, 2));
             Add("kerbin-plock-landing", "planet-to-planet", Pad, Low("Kerbin", 100e3), Low("Plock", 40e3, 2), Down("Plock"));
             Add("kerbin-plock-direct-landing", "planet-to-planet", Pad, Down("Plock"));
+            Add("plock-ground-kerbin-orbit", "planet-to-planet", Down("Plock"), Low("Kerbin", 120e3, 2));
             Add("kerbin-ground-urlum-station", "planet-to-planet", Pad, At("U", "Urlum", 1000e3));
             Add("kerbin-station-sarnus-station", "station-to-planet", At("K", "Kerbin", 200e3), At("S", "Sarnus", 1500e3));
             Add("tekto-ground-kerbin-orbit", "moon-to-planet", Down("Tekto"), Low("Kerbin", 120e3, 2));

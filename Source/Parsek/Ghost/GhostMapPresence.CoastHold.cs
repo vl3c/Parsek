@@ -139,10 +139,11 @@ namespace Parsek
                 return false;
             double startUT = bounds.startUT;
             double endUT = bounds.endUT;
-            if (!GhostPlaybackLogic.TryWidenCoastHoldBounds(
-                    index, segment, currentUT, effUT, loopUnits, ref startUT, ref endUT))
-                return false;
             uint pid = vessel.persistentId;
+            vesselPidToRecordingId.TryGetValue(pid, out string recordingId);
+            if (!GhostPlaybackLogic.TryWidenCoastHoldBounds(
+                    index, segment, currentUT, effUT, loopUnits, ref startUT, ref endUT, recordingId))
+                return false;
             ghostOrbitBounds[pid] = (startUT, endUT);
             if (ghostBodyFrameOrbitBounds.TryGetValue(pid, out var frame))
                 ghostBodyFrameOrbitBounds[pid] =

@@ -160,7 +160,7 @@ namespace Parsek.Logistics
             else
             {
                 ReconcileCursorClock(route, unit, clockUT);
-                if (route.HasBackingClock)
+                if (route.HasBackingClock || route.CountsLaunchChain)
                     route.TrueWindowsFromUT = double.NaN;
             }
 
