@@ -69,7 +69,7 @@ namespace Parsek.Tests.Logistics
         }
 
         // catches: the per-route index changing any decision of the route tick over warps, saves,
-        // Re-Fly starts and Discard Re-fly loads (a replay guard, the supply deficit or the
+        // Re-Fly starts and Discard Re-fly loads (a replay guard, what a run has aboard or the
         // open-hold-episode walk answering from other rows than the full scan): a different
         // event log, world, counter or log line than the same timeline read the pre-index way.
         [Theory]

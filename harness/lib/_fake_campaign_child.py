@@ -69,6 +69,7 @@ def main() -> int:
     p.add_argument("--window", required=True)
     p.add_argument("--desktop-id")
     p.add_argument("--stage-from")
+    p.add_argument("--race-from")
     args = p.parse_args()
     with open(args.ids_file, encoding="utf-8") as fh:
         lane = [l.strip() for l in fh if l.strip() and not l.startswith("#")][0]
@@ -90,7 +91,7 @@ def main() -> int:
               "tokenMatches": holder.get("token") == os.environ.get(slotrun.RUNNER_TOKEN_ENV)
               and holder.get("kind") == "parallel-runner",
               "lockSelection": holder.get("selection"), "refusal": None,
-              "staged": None, "stagedVab": [], "stageOk": None}
+              "staged": None, "stagedVab": [], "stageOk": None, "raceStaged": None}
 
     if os.environ.get("FAKE_CHILD_CLOBBER") == "1":
         _clobber(results, automation)
@@ -105,7 +106,14 @@ def main() -> int:
         run._CTX.stage_from = None if refusal else real
         if refusal:
             verdict = "INVALID"
+    if args.race_from:
+        refusal, real = run._race_from_refusal(args.race_from, [lane], run.Runtime())
+        record["refusal"] = record["refusal"] or refusal
+        run._CTX.race_from = None if refusal else real
+        if refusal:
+            verdict = "INVALID"
     run_id = "run-%s-%s" % (lane, uuid.uuid4().hex[:8])
+    race_snapshot = None
     instance = os.path.join(automation, args.slot)
     leaf = ""
     if verdict != "INVALID":
@@ -124,6 +132,19 @@ def main() -> int:
                 record["staged"] = fh.read()
             vab = os.path.join(staged, "Ships", "VAB")
             record["stagedVab"] = sorted(os.listdir(vab)) if os.path.isdir(vab) else []
+            shared = run.race_shared_root(_spec(harness, lane), instance)
+            race_file = os.path.join(shared, "race.cfg")
+            if run.hlib.spec_race_fixture(_spec(harness, lane)) and os.path.isfile(race_file):
+                with open(race_file, encoding="utf-8") as fh:
+                    record["raceStaged"] = fh.read()
+                with open(race_file, "a", encoding="utf-8") as fh:
+                    fh.write("flownBy = %s\n" % lane)
+            logger = run.HarnessLogger(os.path.join(state, "race-%s-%d.log" % (lane, os.getpid())))
+            try:
+                race_snapshot = run._snapshot_race_shared(run_id, _spec(harness, lane), instance,
+                                                          logger)
+            finally:
+                logger.close()
 
     time.sleep(float(os.environ.get("FAKE_CHILD_SLEEP", "0.2")))
     concurrent = max(concurrent, len([f for f in os.listdir(state) if f.startswith("running-")]))
@@ -149,7 +170,7 @@ def main() -> int:
             verdict = "PASS"
     with open(os.path.join(results, run_id + ".json"), "w", encoding="utf-8") as fh:
         json.dump({"runId": run_id, "scenarioId": lane, "verdict": verdict,
-                   "snapshot": snapshot}, fh)
+                   "snapshot": snapshot, "raceSnapshot": race_snapshot}, fh)
     with open(os.path.join(state, "stage-%s-%d.json" % (lane, os.getpid())), "w") as fh:
         json.dump(record, fh)
     entry = {"id": lane, "verdict": verdict, "attempts": 1, "runIds": [run_id],

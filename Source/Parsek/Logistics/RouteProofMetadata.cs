@@ -59,6 +59,16 @@ namespace Parsek
         public Dictionary<string, ResourceAmount> StoredResources;
         public ConfigNode StoredPartSnapshot;
 
+        /// <summary>The stored parts of <paramref name="inventory"/>, counted one by one (a
+        /// manifest names equal parts once, with their quantity).</summary>
+        internal static int CountUnits(List<InventoryPayloadItem> inventory)
+        {
+            int units = 0;
+            for (int i = 0; inventory != null && i < inventory.Count; i++)
+                units += inventory[i] != null && inventory[i].Quantity > 1 ? inventory[i].Quantity : 1;
+            return units;
+        }
+
         internal InventoryPayloadItem DeepClone()
         {
             return new InventoryPayloadItem

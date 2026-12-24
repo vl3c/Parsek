@@ -4,8 +4,8 @@ tier = "operator"
 # =====================================================================================
 # THE MULTIPLAYER SETUP SCREENS, WALKED AS A PLAYER WALKS THEM (multiplayer T-43,
 # docs/dev/plans/multiplayer/test-and-harness.md; R1-14, R1-15, R1-17, R1-18, R1-26).
-# LIVE-PROVEN 2026-12-23 at b583515ce (`2026-12-23_0802`, PASS, 113 s), before it took pictures; the
-# 14 picture steps have not flown.
+# LIVE-PROVEN 2026-12-23 at 422c41a58b (`2026-12-23_1007`, PASS, 65 s, 14 pictures). Checked since,
+# and not flown yet: Continue opens with Rita's save picked.
 #
 # WHAT IT PROVES. Every page is opened, read, filled in and left through its own controls
 # (`UiAction op=setup`), never through the code behind them. RACE-1 proves what a setup writes,
@@ -17,7 +17,8 @@ tier = "operator"
 #   join        A second player joins it. The page says the house rule and greys the suit the
 #               first one has.
 #   continue    Three saves: Rita's is good, Sam's lost its race files and still opens, the
-#               third was made by a newer Parsek, says so and cannot be picked.
+#               third was made by a newer Parsek, says so and cannot be picked. Sam's was played
+#               last, and the page opens with Rita's picked, the last one in order.
 #   settings    The section says the folder, what a look at it found, and the player. Sync now looks
 #               again, and the line beside it says that everything is shared. Sam, whose
 #               save forgot the folder, names it again there.
@@ -53,8 +54,8 @@ tier = "operator"
 #     line names the page.
 #   - `setup-timeout` with `setupThen=Game`: the game did not start; the `[Race]` line before says why.
 #
-# TIME. One boot, five loads of the Space Center and four trips to the main menu: 113 s
-# flown, 83 s in a copy with 41 pictures. One flight, because Continue needs the saves that
+# TIME. One boot, five loads of the Space Center and four trips to the main menu: 65 s
+# flown. One flight, because Continue needs the saves that
 # Create and Join made.
 #
 # FAST-LANE CHECKLIST (harness/README.md): (1) reuse - no other lane walks the pages, and all
@@ -241,7 +242,7 @@ required = [
   # ---- Continue: what is said of each save, and the same game again ----
   "MISSIONMARK label=race19-sam ut=[\\s\\S]*?\\[Race\\] Continue: save=fresh-career loads=False note=\\[Made by a newer Parsek\\. Update Parsek to play it\\.\\] ",
   "MISSIONMARK label=race19-sam ut=[\\s\\S]*?\\[Race\\] Continue: save=fresh-career - Sam loads=True note=\\[Some of its multiplayer files are missing\\.\\] race\\.cfg=not-found local\\.cfg=not-found",
-  "uiaction setup ok act=press on=\\[Continue a game\\] then=Continue page=Continue [^\\n]*greyed=\\[[^\\]\\n]*fresh-career / Made by a newer Parsek\\.[\\s\\S]*?uiaction setup rejected reason=setup-greyed act=pick on=\\[Made by a newer Parsek\\.\\] page=Continue",
+  "uiaction setup ok act=press on=\\[Continue a game\\] then=Continue page=Continue [^\\n]*greyed=\\[[^\\]\\n]*fresh-career / Made by a newer Parsek\\.[^\\n]*picked=\\[[^\\]\\n]*You play as Rita\\.[\\s\\S]*?uiaction setup rejected reason=setup-greyed act=pick on=\\[Made by a newer Parsek\\.\\] page=Continue",
   "\\[Race\\] Create: raceId=(race_[0-9a-f]{32}) playerId=(p_[0-9a-f]{32}) [\\s\\S]*?MISSIONMARK label=race19-sam ut=[\\s\\S]*?\\[Race\\] Continue: save=fresh-career - Rita raceId=\\1[\\s\\S]*?Gate: race save raceId=\\1 playerId=\\2 slot=0 scene=SPACECENTER mark=True active=True reason=race[\\s\\S]*?racecommand status: [^\\n]* playerId=\\2 slot=0 session=true race=fresh-career testGame=false name=Rita look=0 [^\\n]* seats=2 [\\s\\S]*?MISSIONMARK label=race19-rita-again ut=",
 
   # ---- Sam without his files: he plays, and Settings takes the folder ----

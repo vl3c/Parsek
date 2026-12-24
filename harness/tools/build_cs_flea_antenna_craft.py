@@ -102,7 +102,7 @@ def _host(base_text, name):
     raise SystemExit("base craft has no %s" % name)
 
 
-def _block(part, uid, pos, rel, rot, host_tok):
+def _block(part, uid, pos, rel, rot, host_tok, tail=None):
     lines = ["PART", "{", "\tpart = %s_%d" % (part, uid), "\tpartName = Part",
              "\tpersistentId = %d" % (900000000 + uid % 1000000),
              "\tpos = %s" % _vec(*pos), "\tattPos = 0,0,0",
@@ -112,7 +112,7 @@ def _block(part, uid, pos, rel, rot, host_tok):
              "\trigidAttachment = False", "\tistg = -1", "\tresPri = 0",
              "\tdstg = 0", "\tsidx = -1", "\tsqor = -1", "\tsepI = -1",
              "\tattm = 1", "\tmodCost = 0", "\tmodMass = 0", "\tmodSize = 0,0,0",
-             "\tsrfN = srfAttach,%s" % host_tok, TAILS[part], "}"]
+             "\tsrfN = srfAttach,%s" % host_tok, tail or TAILS[part], "}"]
     return "\n".join(lines)
 
 

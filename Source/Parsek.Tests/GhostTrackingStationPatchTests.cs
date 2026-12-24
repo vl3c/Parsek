@@ -1394,6 +1394,34 @@ namespace Parsek.Tests
             Assert.Contains("Warp to the endpoint", materialize.Reason);
         }
 
+        [Theory]
+        [InlineData(-10.0)] // a loop shorter than its recording: the endpoint is still ahead
+        [InlineData(1000.0)] // the first run is over and its ship is not in the game
+        public void BuildActionContext_LoopedReplay_DisablesMaterialize(double fromEndSeconds)
+        {
+            var rec = MakeEligibleTrackingStationRecording(id: "rec-loop-replay", pid: 557);
+            RecordingStore.AddCommittedInternal(rec);
+            var selection = new TrackingStationGhostSelectionInfo(
+                9004u, "Ghost: Loop", 0, rec.RecordingId, rec.StartUT, rec.EndUT,
+                rec.TerminalStateValue, false, 0u, hasRecording: true);
+
+            TrackingStationGhostActionState Materialize(bool loopReplay) => FindState(
+                TrackingStationGhostActionPresentation.BuildActionStates(
+                    GhostTrackingStationSelection.BuildActionContext(
+                        selection,
+                        hasGhostVessel: true,
+                        canFocus: false,
+                        canSetTarget: false,
+                        currentUT: rec.EndUT + fromEndSeconds,
+                        chains: new Dictionary<uint, GhostChain>(),
+                        loopReplay: loopReplay)),
+                TrackingStationGhostActionKind.Materialize);
+
+            Assert.True(Materialize(false).Enabled);
+            Assert.False(Materialize(true).Enabled);
+            Assert.Equal("A looped replay never becomes a real vessel.", Materialize(true).Reason);
+        }
+
         [Fact]
         public void BuildActionContext_SupersededRelation_DisablesMaterialize()
         {

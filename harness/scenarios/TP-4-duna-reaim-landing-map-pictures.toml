@@ -224,8 +224,9 @@ steps = [
 D14 = ["duna", "kerbin", "scene-map", "scene-flight", "sandbox"]
 
 [expectations]
-# Copied from V25M-duna-park-player-loop, unchanged.
-allowedAnomalies = ["icon-teleport", "icon-off-orbit", "line-blink"]
+# EMPTIED 2026-12-23: the three tolerated tokens came from V25M with no reading of this lane. What
+# TP-4 raised was measured on an icon nobody drew (todo TP1-ICON-TELEPORT-FROM-A-HIDDEN-ICON).
+allowedAnomalies = []
 
 [expectations.recordings]
 # RE-PINNED 2026-12-22 (lane review) from {12, 22}: the last archived PASS
@@ -267,8 +268,13 @@ required  = [
   "dumpmapgeometry ok label=tp4-c1-after-duna-low-top scene=FLIGHT ",
   "capturescreenshot ok label=tp4-c1-late-duna-low-top bytes=",
   "dumpmapgeometry ok label=tp4-c1-late-duna-low-top scene=FLIGHT ",
+  # While the lander's descent plays the transfer member (11) is off screen, the probe left at
+  # Kerbin (7) stays (todo LOOP-LANDING-HIDES-THE-OTHER-SHIPS).
+  "engine transfer/loiter member=11 cycle=0 unitDescentPhase=Descent baseDecision=Render .*-> HIDDEN \\(descent playing",
+  "engine transfer/loiter member=7 cycle=0 unitDescentPhase=Descent baseDecision=Render .*-> kept ",
 ]
 forbidden = [
+  "transfer/loiter member=7 .*-> HIDDEN",
   "\\[Parsek\\]\\[ERROR\\]",
   "timejump refused reason=backward-jump",
   "dumpmapgeometry rejected reason=",

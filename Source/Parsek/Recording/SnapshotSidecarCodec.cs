@@ -142,8 +142,17 @@ namespace Parsek
         /// </summary>
         internal static bool TryReadUntrusted(string path, out byte[] text, out SnapshotSidecarProbe probe)
         {
-            if (!TryReadVerifiedPayload(path, out text, out probe))
-                return false;
+            return TryReadVerifiedPayload(path, out text, out probe) && IsSafe(text, ref probe);
+        }
+
+        /// <summary>The same of a file whose bytes were read already.</summary>
+        internal static bool TryReadUntrusted(byte[] file, out byte[] text, out SnapshotSidecarProbe probe)
+        {
+            return TryReadPayload(() => new MemoryStream(file, false), out text, out probe) && IsSafe(text, ref probe);
+        }
+
+        private static bool IsSafe(byte[] text, ref SnapshotSidecarProbe probe)
+        {
             probe.FailureReason = DescribeUnsafeText(text);
             return probe.FailureReason == null;
         }
@@ -285,12 +294,20 @@ namespace Parsek
             if (!probe.Supported)
                 return false;
 
+            return TryReadPayload(
+                () => new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read), out payload, out probe);
+        }
+
+        private static bool TryReadPayload(Func<Stream> open, out byte[] payload, out SnapshotSidecarProbe probe)
+        {
+            payload = null;
+            probe = default(SnapshotSidecarProbe);
             try
             {
-                using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+                using (Stream stream = open())
                 using (var reader = new BinaryReader(stream, Encoding.UTF8))
                 {
-                    if (!TryReadBinaryHeader(reader, stream, out probe))
+                    if (!TryReadBinaryHeader(reader, stream, out probe) || !probe.Supported)
                         return false;
 
                     byte[] compressedPayload = reader.ReadBytes(probe.CompressedLength);

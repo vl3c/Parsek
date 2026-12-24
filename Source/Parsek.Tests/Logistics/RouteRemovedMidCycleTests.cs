@@ -255,7 +255,25 @@ namespace Parsek.Tests.Logistics
         [Fact]
         public void HasUndeliveredCargoInOpenCycle_Truths()
         {
-            var route = new Route { Id = "r1", CompletedCycles = 2, SkippedCycles = 1 };
+            // Loads 10 at the first stop, drops 6 at the second and 4 at the third.
+            Dictionary<string, double> Fuel(double amount) => new Dictionary<string, double> { { "LiquidFuel", amount } };
+            var route = new Route
+            {
+                Id = "r1", CompletedCycles = 2, SkippedCycles = 1,
+                Stops = new List<RouteStop>
+                {
+                    new RouteStop { PickupManifest = Fuel(10.0) },
+                    new RouteStop { DeliveryManifest = Fuel(6.0) },
+                    new RouteStop { DeliveryManifest = Fuel(4.0) },
+                },
+            };
+            RouteEvent Cargo(RouteEventType type, string routeId, string cycleId, int stop, double amount)
+            {
+                RouteEvent e = Ev(type, routeId, cycleId);
+                e.RouteStopIndex = stop;
+                e.RouteResourceManifest = Fuel(amount);
+                return e;
+            }
             Assert.False(RouteStore.HasUndeliveredCargoInOpenCycle(null, new List<RouteEvent>()));
             Assert.False(RouteStore.HasUndeliveredCargoInOpenCycle(route, null));
 
@@ -264,23 +282,32 @@ namespace Parsek.Tests.Logistics
             Assert.False(RouteStore.HasUndeliveredCargoInOpenCycle(route, events));
 
             // Taken on a finished cycle or by another route: not this trip.
-            events.Add(Ev(RouteEventType.RouteCargoPickedUp, "r1", "cycle-2"));
-            events.Add(Ev(RouteEventType.RouteCargoDebited, "r2", "cycle-3"));
+            events.Add(Cargo(RouteEventType.RouteCargoPickedUp, "r1", "cycle-2", 0, 10.0));
+            events.Add(Cargo(RouteEventType.RouteCargoDebited, "r2", "cycle-3", 0, 10.0));
             Assert.False(RouteStore.HasUndeliveredCargoInOpenCycle(route, events));
 
-            // An origin debit or a pickup on the open cycle: cargo on its way.
-            events.Add(Ev(RouteEventType.RouteCargoDebited, "r1", "cycle-3"));
+            // A pickup on the open cycle: cargo on its way, also after the first drop.
+            events.Add(Cargo(RouteEventType.RouteCargoPickedUp, "r1", "cycle-3", 0, 10.0));
             Assert.True(RouteStore.HasUndeliveredCargoInOpenCycle(route, events));
-            var pickupOnly = new List<RouteEvent>
-            {
-                Ev(RouteEventType.RouteDispatched, "r1", "cycle-3"),
-                Ev(RouteEventType.RouteCargoPickedUp, "r1", "cycle-3"),
-            };
-            Assert.True(RouteStore.HasUndeliveredCargoInOpenCycle(route, pickupOnly));
+            events.Add(Cargo(RouteEventType.RouteCargoDelivered, "r1", "cycle-3", 1, 6.0));
+            Assert.True(RouteStore.HasUndeliveredCargoInOpenCycle(route, events));
 
             // Taken but not dispatched on the open cycle: no open cycle, nothing to lose.
-            var noDispatch = new List<RouteEvent> { Ev(RouteEventType.RouteCargoPickedUp, "r1", "cycle-3") };
+            var noDispatch = new List<RouteEvent> { Cargo(RouteEventType.RouteCargoPickedUp, "r1", "cycle-3", 0, 10.0) };
             Assert.False(RouteStore.HasUndeliveredCargoInOpenCycle(route, noDispatch));
+
+            // Between two stops an origin has paid only for what already landed: nothing is
+            // aboard, so removing the route loses nothing.
+            route.Stops[0] = new RouteStop { DeliveryManifest = Fuel(10.0) };
+            route.CostManifest = Fuel(20.0);
+            var paidAtTheStop = new List<RouteEvent>
+            {
+                Ev(RouteEventType.RouteDispatched, "r1", "cycle-3"),
+                Cargo(RouteEventType.RouteCargoDebited, "r1", "cycle-3", 0, 10.0),
+            };
+            Assert.True(RouteStore.HasUndeliveredCargoInOpenCycle(route, paidAtTheStop));
+            paidAtTheStop.Add(Cargo(RouteEventType.RouteCargoDelivered, "r1", "cycle-3", 0, 10.0));
+            Assert.False(RouteStore.HasUndeliveredCargoInOpenCycle(route, paidAtTheStop));
         }
 
         [Fact]

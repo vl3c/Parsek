@@ -83,6 +83,8 @@ namespace Parsek.Logistics
                 Rung = route.LadderBaseRung,
                 Laps = route.LadderBaseLaps,
                 CoastLapSeconds = route.LadderBaseCoastLapSeconds,
+                Later = route.LadderBaseWaits,
+                Circling = route.LadderBaseCircling,
             };
         }
 
@@ -194,14 +196,21 @@ namespace Parsek.Logistics
                 long cycle = Math.Max(schedule.LadderFirstCycle, Math.Min(newest.Cycle, cap));
                 if (cycle != newest.Cycle && !schedule.TryGetLadderLaunch(cycle, out newest))
                     return false;
+                // A circling this build could not fly stays the run's.
+                StationLadderBase built = schedule.LadderBuiltBase;
+                bool sameRun = built.Set && built.Cycle == newest.Cycle;
+                bool notFlown = sameRun && built.Circling != null && newest.Circling == null;
+                bool backNotFlown = sameRun && newest.CirclingBack == null && StationLadder.ReadCirclingBack(built.Later) != null;
                 recordBase = new StationLadderBase
                 {
                     Set = true,
                     Cycle = newest.Cycle,
                     LaunchUT = newest.LaunchUT,
-                    Rung = newest.Rung,
+                    Rung = notFlown ? built.Rung : newest.Rung,
                     Laps = newest.Laps,
                     CoastLapSeconds = newest.CoastLapSeconds,
+                    Later = backNotFlown ? built.Later : newest.Later,
+                    Circling = notFlown ? built.Circling : newest.Circling,
                 };
             }
             else

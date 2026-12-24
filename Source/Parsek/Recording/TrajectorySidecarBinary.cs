@@ -102,9 +102,21 @@ namespace Parsek
                 return false;
             }
 
+            return TryProbe(() => new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read), out probe);
+        }
+
+        /// <summary>The same of a file whose bytes were read already.</summary>
+        internal static bool TryProbe(byte[] file, out TrajectorySidecarProbe probe)
+        {
+            return TryProbe(() => new MemoryStream(file, false), out probe);
+        }
+
+        private static bool TryProbe(Func<Stream> open, out TrajectorySidecarProbe probe)
+        {
+            probe = default(TrajectorySidecarProbe);
             try
             {
-                using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+                using (Stream stream = open())
                 using (var reader = new BinaryReader(stream, Encoding.UTF8))
                 {
                     if (stream.Length < Magic.Length + sizeof(int) + sizeof(int) + sizeof(int))

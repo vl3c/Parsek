@@ -83,14 +83,18 @@ namespace Parsek
         /// over the held clock, so the loop turn on top would place the ghost at twice it; and on the
         /// moon a ground launch waits round, whose launches are whole days of it apart. Pure.
         /// </summary>
-        internal static double ResolveCheckpointOrbitTurnSeconds(LoopTurnBack turnBack, string bodyName)
+        internal static BodyFixedTurn ResolveCheckpointOrbitTurnSeconds(LoopTurnBack turnBack, string bodyName)
         {
             if (!turnBack.IsActive)
                 return 0.0;
             if (turnBack.TurnedConicBody != null
-                && string.Equals(turnBack.TurnedConicBody, bodyName, StringComparison.Ordinal))
+                && ((turnBack.LaunchTurn != null && !turnBack.LaunchTurn.IsArrival) // a turned launch piece hands out both its bodies' turned
+                    || string.Equals(turnBack.TurnedConicBody, bodyName, StringComparison.Ordinal)))
                 return 0.0;
-            return turnBack.BodyFixedShiftFor(bodyName) - turnBack.ReplayOffsetSeconds;
+            // The conic stands in space as it was recorded, so a launch turn that tilts is read with the
+            // ground as it is now.
+            BodyFixedTurn frame = turnBack.BodyFixedShiftFor(bodyName);
+            return frame.WithSeconds(frame.Seconds - turnBack.ReplayOffsetSeconds).At(turnBack.LiveUT);
         }
 
         /// <summary>
@@ -110,7 +114,7 @@ namespace Parsek
             /// <summary>The conic's own (unturned) Zup orbital velocity.</summary>
             public Vector3d Velocity;
             /// <summary>The loop planet turn applied (0: none); re-resolved by the draw.</summary>
-            public double TurnSeconds;
+            public BodyFixedTurn Turn;
             public double Lat;
             public double Lon;
             public double Alt;
@@ -196,7 +200,7 @@ namespace Parsek
             // A loop draws a body-fixed frame turned with the planet by the replay offset (less
             // the shift the frame is drawn with); the conic takes the same turn so a looped
             // coast keeps its place over the ground.
-            double turnSeconds = ResolveCheckpointOrbitTurnSeconds(turnBack, orbitBody.bodyName);
+            BodyFixedTurn conicTurn = ResolveCheckpointOrbitTurnSeconds(turnBack, orbitBody.bodyName);
             // A turned landing rider (todo REAIM-LANDING-DROPPED-STAGE-TURN) takes the rider turn
             // instead, the same value every other orbit placement of the rider takes
             // (PositionGhostFromOrbit), never added to the loop turn: its conic is placed where
@@ -207,21 +211,21 @@ namespace Parsek
                 : ActiveLandingRiderTurnSeconds(orbitBody.bodyName);
             bool riderTurned = riderTurnSeconds != 0.0;
             if (riderTurned)
-                turnSeconds = riderTurnSeconds;
+                conicTurn = riderTurnSeconds;
             GhostPlaybackLogic.TailPlanetTurn planetTurn = default(GhostPlaybackLogic.TailPlanetTurn);
-            if (turnSeconds != 0.0
-                && GhostPlaybackLogic.TryResolveTailPlanetTurn(orbitBody, turnSeconds, out planetTurn))
+            if (!conicTurn.IsNone
+                && GhostPlaybackLogic.TryResolveTailPlanetTurn(orbitBody, conicTurn, out planetTurn))
             {
                 if (riderTurned)
                     ParsekLog.VerboseRateLimited("Playback",
                         "checkpoint-rider-planet-turn|" + (recordingId ?? "<no-rec>"),
                         string.Format(CultureInfo.InvariantCulture,
                             "Checkpoint conic turned with the planet: rec={0} ut={1:F2} section={2} shiftSeconds={3:F2} turnDeg={4:F4} body={5} rider=landing-turn (replaces the loop turn)",
-                            ParsekFlightPlaybackLane.ShortRecordingId(recordingId), playbackUT, sectionIdx, turnSeconds,
+                            ParsekFlightPlaybackLane.ShortRecordingId(recordingId), playbackUT, sectionIdx, conicTurn.Seconds,
                             planetTurn.AngleRad * (180.0 / Math.PI), orbitBody.bodyName ?? "<none>"),
                         5.0);
                 else
-                    LogLoopTurnBack(orbitBody, turnSeconds);
+                    LogLoopTurnBack(orbitBody, conicTurn);
             }
             Vector3d orbitPos = planetTurn.Apply(orbitBody.position, rawOrbitPos);
 
@@ -255,7 +259,7 @@ namespace Parsek
                 Body = orbitBody,
                 RawOrbitPos = rawOrbitPos,
                 Velocity = velocity,
-                TurnSeconds = planetTurn.Active ? turnSeconds : 0.0,
+                Turn = planetTurn.Active ? conicTurn : default(BodyFixedTurn),
                 Lat = pointLat,
                 Lon = pointLon,
                 Alt = pointAlt,
@@ -426,8 +430,8 @@ namespace Parsek
             OrbitSegment segment = cp.Segment;
             // The same turn the point took (same body, same seconds, same frame).
             GhostPlaybackLogic.TailPlanetTurn planetTurn = default(GhostPlaybackLogic.TailPlanetTurn);
-            if (cp.TurnSeconds != 0.0)
-                GhostPlaybackLogic.TryResolveTailPlanetTurn(orbitBody, cp.TurnSeconds, out planetTurn);
+            if (!cp.Turn.IsNone)
+                GhostPlaybackLogic.TryResolveTailPlanetTurn(orbitBody, cp.Turn, out planetTurn);
 
             bool hasOfr = TrajectoryMath.HasOrbitalFrameRotation(segment);
             bool spinning = TrajectoryMath.IsSpinning(segment);
@@ -468,7 +472,7 @@ namespace Parsek
                     + " segmentUT=[" + segment.startUT.ToString("F3", CultureInfo.InvariantCulture)
                     + "," + segment.endUT.ToString("F3", CultureInfo.InvariantCulture) + "]"
                     + " rawWorld=" + GhostRenderTrace.FormatVector3d(cp.RawOrbitPos)
-                    + " turnSeconds=" + cp.TurnSeconds.ToString("F3", CultureInfo.InvariantCulture)
+                    + " turnSeconds=" + cp.Turn.Seconds.ToString("F3", CultureInfo.InvariantCulture)
                     + " terrainClamp=" + (cp.TerrainClamped ? "true" : "false")
                     + " anchorCorrectionHit=" + (cp.HasAnchorEps ? "true" : "false")
                     + " anchorCorrectionReason=" + cp.AnchorCorrectionReason

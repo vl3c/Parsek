@@ -184,7 +184,7 @@ namespace Parsek.Tests
         {
             RaceCodecCells.InGerman(() =>
             {
-                ConfigNode node = InMemoryRaceFolder.PlayerCfg(name: "Vera, the 2nd");
+                ConfigNode node = InMemoryRaceFolder.PlayerCfg(name: "Vera, 2");
                 node.AddValue("somethingNew", "x");
                 node.AddNode("SOMETHING_NEW");
                 PlayerManifest p;
@@ -192,12 +192,33 @@ namespace Parsek.Tests
                 Assert.True(RaceManifestCodec.TryReadPlayer(node, out p, out reason), reason);
                 Assert.Null(p.RaceId);
                 Assert.Equal(InMemoryRaceFolder.LocalPlayerId, p.PlayerId);
-                Assert.Equal("Vera, the 2nd", p.DisplayName);
+                Assert.Equal("Vera, 2", p.DisplayName);
                 Assert.Equal(1, p.Look);
                 Assert.Equal(2, p.SiteSlot);
                 Assert.Equal(new DateTime(2026, 12, 22, 18, 31, 0, DateTimeKind.Utc), p.JoinedRealTime);
                 Assert.Equal(DateTimeKind.Utc, p.JoinedRealTime.Kind);
             });
+        }
+
+        // A file written before the limit was eight is cut where it is read, never refused.
+        [Theory]
+        [InlineData("Anastasi", "Anastasi")]
+        [InlineData("Anastasia", "Anastasi")]
+        [InlineData("Ana Mar Balan", "Ana Mar")]
+        [InlineData("Raketen\ud83d\ude80", "Raketen")]
+        [InlineData("Rakete\ud83d\ude80n", "Rakete\ud83d\ude80")]
+        [InlineData("a name of more than sixty-four characters, which no box here ever let anybody type", "a name o")]
+        public void ALongName_IsCut_InEveryFile(string written, string read)
+        {
+            string reason;
+            PlayerManifest player;
+            Assert.True(RaceManifestCodec.TryReadPlayer(InMemoryRaceFolder.PlayerCfg(name: written), out player, out reason), reason);
+            Assert.Equal(read, player.DisplayName);
+            RaceLocal local;
+            Assert.True(RaceManifestCodec.TryReadLocal(InMemoryRaceFolder.LocalCfg(name: written), out local, out reason), reason);
+            Assert.Equal(read, local.DisplayName);
+            // The next save of the player's own file has the short one.
+            Assert.Equal(read, RaceManifestCodec.WriteLocal(local, InMemoryRaceFolder.LocalCfg(name: written)).GetValue("displayName"));
         }
 
         [Fact]
@@ -277,6 +298,27 @@ namespace Parsek.Tests
             Assert.Equal("Mun or Bust 2", l.SaveFolder);
             Assert.Equal("Mun or Bust 2", RaceManifestCodec.WriteLocal(l).GetValue("saveFolder"));
             Assert.Equal("True", l.Show.GetValue("flags"));
+        }
+
+        [Theory]
+        [InlineData("p_fedcba9876543210fedcba9876543210", "3", 3)]
+        [InlineData("p_fedcba9876543210fedcba9876543210", "4", -1)]
+        [InlineData("p_fedcba9876543210fedcba9876543210", "x", -1)]
+        [InlineData("p_0edcba9876543210fedcba9876543210", "3", -1)]
+        [InlineData(null, "3", -1)]
+        [InlineData("p_fedcba9876543210fedcba9876543210", null, -1)]
+        public void TheSiteHeMovedTo(string player, string slot, int read)
+        {
+            ConfigNode node = InMemoryRaceFolder.LocalCfg(), moved = node.AddNode("MOVED");
+            if (player != null)
+                moved.AddValue("playerId", player);
+            if (slot != null)
+                moved.AddValue("siteSlot", slot);
+            Assert.Equal(read, RaceManifestCodec.ReadMovedSlot(Local(node).Moved, "p_fedcba9876543210fedcba9876543210"));
+            // Whatever it says, no change of another setting takes it away.
+            ConfigNode written = RaceManifestCodec.WriteLocal(Local(node).Copy()), again = RaceManifestCodec.WriteLocal(Local(node), node);
+            Assert.Equal(moved.ToString(), Assert.Single(written.GetNodes("MOVED")).ToString());
+            Assert.Equal(moved.ToString(), Assert.Single(again.GetNodes("MOVED")).ToString());
         }
 
         /// <summary>A save that lost its files keeps the folder before anybody knows the name.</summary>

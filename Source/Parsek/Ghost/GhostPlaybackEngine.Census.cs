@@ -86,8 +86,22 @@ namespace Parsek
             censusRows.Clear();
             for (int i = 0; i < trajectories.Count; i++)
             {
-                if (TryBuildCensusRow(i, trajectories, ctx, notes[i], now, out FlightGhostCensusRow row))
-                    censusRows.Add(row);
+                // The recording that threw in its turn can throw here again: the census must not
+                // cost the frame its events (todo GPE2-5).
+                try
+                {
+                    if (TryBuildCensusRow(i, trajectories, ctx, notes[i], now, out FlightGhostCensusRow row))
+                        censusRows.Add(row);
+                }
+                catch (Exception)
+                {
+                    string id = trajectories[i]?.RecordingId;
+                    censusRows.Add(new FlightGhostCensusRow
+                    {
+                        Index = i, RecordingId = id, ShortId = FormatRecordingIdShort(id), VisibleParts = -1,
+                        State = FlightGhostCensusState.Missing, Reason = FlightGhostCensus.ReasonPlaybackFailed
+                    });
+                }
             }
 
             string rowsText = FlightGhostCensus.FormatRows(censusRows);

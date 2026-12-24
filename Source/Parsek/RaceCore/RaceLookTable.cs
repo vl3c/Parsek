@@ -163,6 +163,12 @@ namespace Parsek
             return partName != null && partName.StartsWith(EvaPartPrefix, StringComparison.Ordinal);
         }
 
+        /// <summary>One of the kerbal parts stock and its expansions have.</summary>
+        internal static bool IsStockKerbalPart(string partName)
+        {
+            return Array.Exists(Looks, look => look.MaleEvaPart == partName || look.FemaleEvaPart == partName);
+        }
+
         /// <summary>True for a female kerbal's EVA part. Stock writes the word in either case
         /// (<c>kerbalEVAfemale</c>, <c>kerbalEVASlimSuitFemale</c>).</summary>
         internal static bool IsFemaleEvaPartName(string partName)

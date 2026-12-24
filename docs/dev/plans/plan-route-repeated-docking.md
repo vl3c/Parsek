@@ -283,7 +283,7 @@ As filed: HIGH if confirmed; `[read]`, not run, and
 adjacent to A7 rather than caused by it. `RouteBuilder.cs:1047-1052` builds the origin debit from
 `analysis.ResourceDeliveryManifest`, which is the FIRST stop's delivery
 (`RouteAnalysisEngine.BuildEligibleResult`); the supply-deficit cap counts shortfalls only
-(`RouteOrchestrator.SupplyDeficit.cs`). On a default-start route from a depot with two delivering
+(then `RouteOrchestrator.SupplyDeficit.cs`, since 2026-12-23 `RouteRunCargo.cs`). On a default-start route from a depot with two delivering
 stops (50 + 50), the depot loses 50 and the stations gain 100 per run. Worst with repeated
 loading: load 60, re-dock, load 40, deliver 100: the first stop is the pickup at the origin, has no
 delivery, the debit is empty; the depot loses only the 40 the pickup takes and the station gains
@@ -606,7 +606,7 @@ D6, BUILT 2026-12-22 (`RouteAnalysisEngineTests.RepeatedDocks.cs`
 stop whose endpoint was the transport ship's own pid. RULED 2026-12-20 14:57Z (owner card "Same station stop"): the
 flipped window maps into its station's visit by part set (a stop at the transport ship itself is
 wrong); plan `plan-routes-1-0-6.md` T6.6. Its recording lane `RDK-4-station-flown-redock-record` is
-authored, never flown (2026-12-22).
+green (2026-12-22, fixture `bdock-station-flown-recorded`).
 
 Coordination: the instant-docks step 1a reader lives on an unmerged branch
 (`claude/project-thread-y3qgsm`); whoever resumes it reads visits, not windows, as stays. The warp

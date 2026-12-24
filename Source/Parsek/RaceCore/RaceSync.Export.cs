@@ -172,8 +172,8 @@ namespace Parsek
             int left = inputs.Memory.Left.Count;
             if (left == 0 || inputs.InFlight)
                 return;
-            result.Messages.Add(left == 1 ? "1 shared flight left the race"
-                : left.ToString(CultureInfo.InvariantCulture) + " shared flights left the race");
+            result.Messages.Add(left == 1 ? "1 shared flight left the game"
+                : left.ToString(CultureInfo.InvariantCulture) + " shared flights left the game");
             inputs.Memory.Left.Clear();
         }
 

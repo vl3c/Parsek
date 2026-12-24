@@ -53,8 +53,8 @@ namespace Parsek
             if (list == null)
                 return mods;
             foreach (ConfigNode mod in list.GetNodes(RaceManifestCodec.NodeMod))
-                mods[RaceText.CleanName(mod.GetValue(RaceManifestCodec.KeyModId))] =
-                    RaceText.CleanName(mod.GetValue(RaceManifestCodec.KeyModVersion) ?? "?");
+                mods[RaceText.CleanTitle(mod.GetValue(RaceManifestCodec.KeyModId))] =
+                    RaceText.CleanTitle(mod.GetValue(RaceManifestCodec.KeyModVersion) ?? "?");
             return mods;
         }
     }

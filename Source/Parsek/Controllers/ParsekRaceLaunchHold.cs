@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
@@ -32,10 +33,16 @@ namespace Parsek
         /// <summary>The stock text key of the option's switch.</summary>
         internal const string OptionLabelKey = "#autoLOC_6005017";
 
+        /// <summary>
+        /// The running game's settings in a unit test. A <c>GameParameters</c> cannot be made there: its
+        /// static constructor (decompiled KSP 1.12.5) reads the loaded mods and logs through Unity.
+        /// </summary>
+        internal static Func<GameParameters.DifficultyParams> DifficultyOverrideForTesting;
+
         /// <summary>Switches the option of the running game off when its race holds it. True when it was on.</summary>
         internal static bool Hold(string site)
         {
-            return Hold(ReadParameters()?.Difficulty, site);
+            return Hold(DifficultyOverrideForTesting != null ? DifficultyOverrideForTesting() : ReadDifficulty(), site);
         }
 
         internal static bool Hold(GameParameters.DifficultyParams difficulty, string site)
@@ -50,9 +57,9 @@ namespace Parsek
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static GameParameters ReadParameters()
+        private static GameParameters.DifficultyParams ReadDifficulty()
         {
-            return HighLogic.CurrentGame?.Parameters;
+            return HighLogic.CurrentGame?.Parameters?.Difficulty;
         }
 
         /// <summary>
@@ -113,7 +120,7 @@ namespace Parsek
         internal static List<DialogGUIBase> WindowElements()
         {
             var elements = new List<DialogGUIBase>();
-            foreach (PopupDialog popup in Object.FindObjectsOfType<PopupDialog>())
+            foreach (PopupDialog popup in UnityEngine.Object.FindObjectsOfType<PopupDialog>())
             {
                 MultiOptionDialog dialog = popup.dialogToDisplay;
                 if (dialog != null && dialog.name == DifficultyDialogName)

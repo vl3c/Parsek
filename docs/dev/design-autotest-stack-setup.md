@@ -240,10 +240,11 @@ on drift or partial failure.
   `Code\Parsek\Kerbal Space Program`. Never modified by this script (read-only
   source for cloning and for mod payloads).
 - **Automation instance**: a cloned KSP directory the harness launches.
-  Fourteen profiles: `stock-minimal`, `modded-compat`, `stock-tree`, `modded-restock`,
+  Fifteen profiles: `stock-minimal`, `modded-compat`, `stock-tree`, `modded-restock`,
   `c1-career`, `steam-mirror` (cloned from the owner's Steam install instead of
   the dev install, below), `modded-realchute`, `modded-parts`, `modded-planets`,
-  `modded-sites`, `modded-planes`, `modded-rockets`, `modded-bluedog` and `modded-discovery`.
+  `modded-sites`, `modded-planes`, `modded-rockets`, `modded-bluedog`, `modded-discovery`
+  and `modded-procedural`.
 - **Profile**: a declarative spec (a file) naming the mod set, settings deltas,
   and component pins that define one automation instance.
 - **Component**: a pinned installable (kRPC, TestingTools, MechJeb2,
@@ -513,6 +514,13 @@ optional mods, ResearchBodies 1.13.0 (its `REPOSoftTech` folder, with the map li
 ships) and the Contract Configurator 2.14.0.0 it needs. It is a profile of its own because the mod
 hides planets in every save flown on it. `test_provlib.ModdedDiscoveryProfileTests` asserts every other
 key equal to stock-minimal's. kRPC port base 50300.
+
+`modded-procedural.toml` (2026-12-23, todo PROCEDURAL-PART-SUPPORT) is `modded-restock` plus the three
+mods whose parts take the shape the player gives them, each pinned: Procedural Parts 2.8.0.0, Procedural
+Fairings 6.8.1.0 and B9 Procedural Wings 0.46.1 (the B9-PWings-Modified fork; its example craft stay in
+the zip), with the libraries they need, ROUtils 1.2.0.0 and KSP Serialization Fix 1.0.1. Zips 22 MB.
+`test_provlib.PartPackProfileTests` asserts every other key equal to modded-restock's. kRPC port base
+50320. Lanes PP-49 and PP-50.
 
 **An optional mod from this repository (`repoFolder`).** An `optionalMods` entry may name
 `repoFolder = "gamedata/<Folder>"`, a path under `harness/provision/`, in place of a `pin`. The folder
@@ -935,7 +943,7 @@ a SLOT; the contract (names, ports, lock paths) is `harness/lib/slots.py`.
   modded-compat 50040, modded-restock 50060, c1-career 50080, steam-mirror 50100,
   modded-realchute 50120, modded-parts 50140, modded-planets 50160,
   modded-sites 50180, modded-planes 50200, modded-rockets 50220,
-  modded-bluedog 50240, modded-discovery 50300) + `2*(K-1)`
+  modded-bluedog 50240, modded-discovery 50300, modded-procedural 50320) + `2*(K-1)`
   for RPC and the next port for the stream.
   Copy 1 of stock-minimal keeps 50000/50001. run.py stamps the same bytes
   before every launch, so copy 1 of stock-tree and modded-compat moves to

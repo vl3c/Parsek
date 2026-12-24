@@ -4,7 +4,7 @@ tier = "operator"
 # =====================================================================================
 # WHERE A RACE MAY LAUNCH FROM (multiplayer R2-14, docs/dev/plans/multiplayer/r2-sites.md; the rules are
 # R2-08's, todo MP-LAUNCH-RULES; design docs/dev/design-competitive-multiplayer.md 7.3).
-# AUTHORED and LIVE-PROVEN 2026-12-23.
+# AUTHORED and LIVE-PROVEN 2026-12-23; a flight with the RaceEditor cell, added the same day, is owed.
 #
 # WHAT IT PROVES.
 #   The first race, "Own Pads", is created without the other launch sites. Bob joins it at site 1:
@@ -17,6 +17,9 @@ tier = "operator"
 #   the own pad  A rocket launches from Bob's pad and stays there. A second one gets stock's "launch
 #                site not clear" window, which names the first: stock finds what stands on a pad by the
 #                pad's place in the landed name, so the pad moved with everything stock hangs on it.
+#   his craft    `RaceEditor` in the editor, with that first rocket on the pad and no recording of it: the
+#                rocket counts as his, so a clash of two later joiners would not move him (R1-27). Stock
+#                has no live vessels there.
 #   The second race, "Open Sites", is created with them, in the same folder emptied between the two:
 #   the desert   The same launch from the desert site goes through and stands there.
 #
@@ -64,6 +67,7 @@ steps = [
   { cmd = "LaunchFromEditor", label = "own", expect = "OK", budget = 180 },
   { cmd = "ExitToSpaceCenter", expect = "OK", budget = 180 },
   { cmd = "GoToEditor", args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  { cmd = "RunTests", args = { category = "RaceEditor" }, expect = "OK", budget = 120 },
   { cmd = "LaunchSiteProbe", args = { answer = "abort" }, expect = "OK", budget = 120 },
   { cmd = "StockScreen", args = { screen = "editor", act = "close" }, expect = "OK", budget = 120 },
   { cmd = "MissionMark", args = { label = "sites3-own-pads" }, expect = "OK" },
@@ -93,18 +97,20 @@ count = { min = 0, max = 0 }
 [expectations.logContracts]
 required = [
   # ---- without the other launch sites ----
-  "\\[RaceSites\\] Sites applied: table=kerbin-equator-1 home=1 [\\s\\S]*?BATCH_COMPLETE v1 total=3 passed=2 failed=0 skipped=1 category=RaceLaunch scene=SPACECENTER[\\s\\S]*?BATCH_COMPLETE v1 total=3 passed=1 failed=0 skipped=2 category=RaceLaunch scene=EDITOR[\\s\\S]*?MISSIONMARK label=sites3-own-pads ",
+  "\\[RaceSites\\] Sites applied: table=kerbin-equator-1 home=1 [\\s\\S]*?BATCH_COMPLETE v1 total=3 passed=2 failed=0 skipped=1 category=RaceLaunch scene=SPACECENTER[\\s\\S]*?BATCH_COMPLETE v1 total=3 passed=1 failed=0 skipped=2 category=RaceLaunch scene=EDITOR[\\s\\S]*?BATCH_COMPLETE v1 total=4 passed=2 failed=0 skipped=2 category=RaceEditor scene=EDITOR[\\s\\S]*?MISSIONMARK label=sites3-own-pads ",
   "\\[Race\\] Launch rules: launch refused site=Desert_Launch_Site reason=alternate-off alternateSites=False",
   "OtherSitesOptionHeld: switch grey, tooltip set, value held",
   "EditorListsOwnSitesOnly: sites=LaunchPad[\\r\\n]",
   "launchfromeditor refused reason=launchfromeditor-site-invalid gate=SiteInvalid [^\\n]*site=Desert_Launch_Site ",
   "\\[RaceSites\\] Sites applied: table=kerbin-equator-1 home=1 [\\s\\S]*?launchfromeditor complete scene=FLIGHT vessel=Jumping Flea [^\\n]* site=LaunchPad situation=PRELAUNCH [\\s\\S]*?launchsiteprobe start path=editor scene=EDITOR answer=abort site=LaunchPad obstructing=1 first=Jumping_Flea[\\s\\S]*?launchsiteprobe complete path=editor site=LaunchPad dialog=TestWarning buttons=2 proceedOffered=1 proceedInteractable=1 pressed=abort outcome=stayed obstructingBefore=1 obstructingAfter=1 firstAfter=Jumping_Flea [\\s\\S]*?MISSIONMARK label=sites3-own-pads ",
 
+  "ACraftInTheWorldCountsInTheEditor: ships=[1-9][0-9]* live=[0-9]+ ownVessel=True",
+
   # ---- with them ----
   "MISSIONMARK label=sites3-own-pads [\\s\\S]*?\\[RaceSites\\] Sites applied: table=kerbin-equator-1 home=0 [\\s\\S]*?launchfromeditor complete scene=FLIGHT vessel=Jumping Flea [^\\n]* site=Desert_Launch_Site situation=PRELAUNCH [\\s\\S]*?MISSIONMARK label=sites3-open-sites ",
 ]
 batchVacuityOptOut = true
-batchVacuityOptOutReason = "RaceLaunch runs twice, its two Space Center cells and its editor cell; the first pattern pins both tallies whole, in order; a cell of the other scene counts as skipped"
+batchVacuityOptOutReason = "RaceLaunch runs twice, its two Space Center cells and its editor cell; the first pattern pins both tallies whole, in order; a cell of the other scene counts as skipped; then RaceEditor's one cell, in a tally that keeps the three of RaceLaunch"
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
   "BATCH_COMPLETE v1 total=[0-9]+ passed=[0-9]+ failed=[1-9]",

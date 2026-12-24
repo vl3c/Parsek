@@ -148,6 +148,11 @@ report; headline values only here.
   Kerbin and the sites again after every way from one game to the next.
   SITES-3 (R2-14) claims `launch-rules`: where a race lets a player launch from, with
   and without the other launch sites.
+  RACE-6 (T-39) claims `two-saves` (a flight committed in one save reaches another through the
+  shared folder, and the orbit stock paid in it reaches the other board) and `quickload-drop` (both leave
+  the race when their player loads a save from before the flight and plays on).
+  RCA-1, RCB-1 and RCA-2 (T-50, T-53) claim `campaign`: two careers fly the scripted career's own
+  flights in one race, in turn, and a first changes hands to the earlier day.
 
 The existing 68 in-game test categories are the canary layer over these
 dimensions; the full list is in the mining report and in

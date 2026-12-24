@@ -66,7 +66,7 @@ namespace Parsek.Tests
             StandingTree tree = Assert.Single(s.Trees);
             Assert.Equal(TreeId + Name + Proof, tree.Id + tree.Hash + tree.Proof);
             StandingLeftover left = Assert.Single(s.Leftovers);
-            Assert.Equal(RecId(1) + " 1234.5  Lander", string.Join(" ", left.RecordingId, left.FromUT, left.UntilUT, left.TypeName));
+            Assert.Equal(RecId(1) + " 1234.5  Lander", FormattableString.Invariant($"{left.RecordingId} {left.FromUT} {left.UntilUT} {left.TypeName}"));
             StandingFlag flag = Assert.Single(s.Flags);
             Assert.Equal(new[] { RecId(1), "Landing site", "Bill Kerman", "Two lines\nof text", "Squad/Flags/default", "Mun" },
                 new[] { flag.RecordingId, flag.SiteName, flag.PlacedBy, flag.Plaque, flag.FlagUrl, flag.BodyName });

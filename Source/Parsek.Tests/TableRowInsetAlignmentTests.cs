@@ -847,7 +847,8 @@ namespace Parsek.Tests
             Assert.DoesNotContain("InteractButtonWidth", grid);
             Assert.Contains("DrawInteractHeaderCell()",
                 MethodBody(prepared, "DrawRouteSortableHeader", file));
-            Assert.Contains("ShowMissionForRecording(", MethodBody(prepared, "DrawRouteGoToButton", file));
+            Assert.Contains("PressRouteGoTo(", MethodBody(prepared, "DrawRouteGoToButton", file));
+            Assert.Contains("ShowMissionForRecording(", MethodBody(prepared, "PressRouteGoTo", file));
             Assert.DoesNotContain("OpenRouteHistoryWindow(", grid);
             int logCase = slotButton.IndexOf("case RouteDetailSlot.Log:", StringComparison.Ordinal);
             int afterLog = logCase < 0 ? -1 : slotButton.IndexOf("case ", logCase + 1, StringComparison.Ordinal);

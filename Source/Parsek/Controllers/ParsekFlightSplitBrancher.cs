@@ -2240,6 +2240,12 @@ namespace Parsek
                 {
                     uint pid = controlledChildren[i];
                     Vessel childVessel = FlightRecorder.FindVesselByPid(pid);
+                    // A background ship that broke in the same instant may have recorded this
+                    // piece already (its window closed first): one recording per piece.
+                    if (BackgroundRecorder.IsPieceAlreadyRecordedBySameSplit(
+                            host.activeTree, breakupBp, pid, childVessel, "Coalescer",
+                            "ProcessBreakupEvent controlled child"))
+                        continue;
                     // Keep the split-time ghost snapshot even when the child vessel is
                     // still alive 0.5s later; otherwise the ghost builds from a later
                     // post-split snapshot and can appear spatially ahead on frame 1.
@@ -2328,6 +2334,11 @@ namespace Parsek
                 {
                     uint pid = debrisPids[i];
                     Vessel debrisVessel = FlightRecorder.FindVesselByPid(pid);
+
+                    if (BackgroundRecorder.IsPieceAlreadyRecordedBySameSplit(
+                            host.activeTree, breakupBp, pid, debrisVessel, "Coalescer",
+                            "ProcessBreakupEvent debris"))
+                        continue;
 
                     if (debrisVessel != null)
                     {

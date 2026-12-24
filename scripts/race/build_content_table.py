@@ -80,7 +80,8 @@ class Dump:
                     raise Refused("line %d: %s before any part" % (number, key))
                 if key == "module":
                     self.parts[-1].modules.append(value)
-                elif key == "variant":
+                # Five ReStock+ tubes list one variant twice with the same values. That is one variant.
+                elif key == "variant" and value not in self.parts[-1].variants:
                     self.parts[-1].variants.append(value)
             else:
                 self.rows.setdefault(key, []).append(value)
@@ -157,7 +158,7 @@ def check_dump(source, dump):
         except Refused as why:
             bad.append(str(why))
         if len({v.split("|")[0] for v in part.variants}) != len(part.variants):
-            bad.append("part %s has two variants of one name" % part.name)
+            bad.append("part %s has two variants of one name with different values" % part.name)
     wanted = [s for s in SET_ORDER if s != "restock-plus" or source == "restock-plus"]
     lacking = [s for s in wanted if s not in found]
     if lacking:

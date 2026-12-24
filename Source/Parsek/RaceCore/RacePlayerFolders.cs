@@ -10,11 +10,6 @@ namespace Parsek
     /// </summary>
     internal sealed class RacePlayerFolders
     {
-        internal const string DirectoryName = "players";
-
-        /// <summary>Where a player's shared standings lie, in his own folder (design 4.1).</summary>
-        internal const string StandingsDirectoryName = "standings";
-
         internal const string ReasonPlayerIdMismatch = "player-id-mismatch";
 
         /// <summary>
@@ -23,7 +18,10 @@ namespace Parsek
         /// </summary>
         internal const int MaxEntries = 256;
 
-        /// <summary>The records that read, in no particular order.</summary>
+        /// <summary>So many of a player's newest standings are tried: the last ones can still be arriving.</summary>
+        private const int MostStandingsTried = 3;
+
+        /// <summary>The records that read, in no particular order, each with the name, look and site the player has now.</summary>
         internal readonly List<PlayerManifest> Players = new List<PlayerManifest>();
 
         /// <summary><c>&lt;playerId&gt;:&lt;reason&gt;</c> of each player folder whose record does not read (one still arriving, for example).</summary>
@@ -54,7 +52,7 @@ namespace Parsek
         {
             var result = new RacePlayerFolders();
             string[] names;
-            if (!shared.TryList(DirectoryName, MaxEntries, out names, out result.ListReason))
+            if (!shared.TryList(RacePaths.SharedPlayers, MaxEntries, out names, out result.ListReason))
                 return result;
             foreach (string name in names)
             {
@@ -64,7 +62,7 @@ namespace Parsek
                 ConfigNode node;
                 PlayerManifest player = null;
                 string reason;
-                bool read = shared.TryRead(DirectoryName + "/" + name + "/" + RaceManifestCodec.PlayerFileName,
+                bool read = shared.TryRead(RacePaths.SharedPlayers + "/" + name + "/" + RaceManifestCodec.PlayerFileName,
                         RaceCfgText.MaxBytes, out bytes, out reason)
                     && RaceCfgText.TryParse(bytes, out node, out reason)
                     && RaceManifestCodec.TryReadPlayer(node, out player, out reason);
@@ -79,21 +77,35 @@ namespace Parsek
                     result.OtherRace.Add(name);
                 else
                 {
-                    result.Players.Add(player.AsNow(player.DisplayName, player.Look, player.SiteSlot, HasShared(shared, name)));
+                    result.Players.Add(AsNow(shared, player));
                     result.Files[name] = bytes;
                 }
             }
             return result;
         }
 
-        // A listing that fails says yes: the answer no lets a seat go and drops a warning.
-        private static bool HasShared(IRaceSharedFolder shared, string playerId)
+        /// <summary>
+        /// The record brought up to date with the newest standing that reads. Without one, somebody who has
+        /// shared counts as flown, and a listing that fails says he has shared: the answer no lets a seat go,
+        /// moves him in the others' eyes and drops a warning.
+        /// </summary>
+        private static PlayerManifest AsNow(IRaceSharedFolder shared, PlayerManifest player)
         {
+            string directory = RacePaths.SharedStandings(player.PlayerId), reason;
             string[] names;
-            string reason;
-            return shared.TryList(DirectoryName + "/" + playerId + "/" + StandingsDirectoryName, MaxEntries, out names, out reason)
+            bool hasShared = shared.TryList(directory, OwnMirror.MaxEntries, out names, out reason)
                 ? names.Length > 0
                 : reason != RaceReadReasons.NotFound;
+            List<int> seqs = OwnMirror.GivenOut(names ?? new string[0], new List<string>());
+            for (int i = seqs.Count - 1; i >= 0 && i >= seqs.Count - MostStandingsTried; i--)
+            {
+                byte[] bytes;
+                Standing standing;
+                if (shared.TryRead(directory + "/" + RaceFileNames.Standing(seqs[i]), StandingCodec.MaxBytes, out bytes, out reason)
+                    && StandingCodec.TryRead(bytes, out standing, out reason) && standing.PlayerId == player.PlayerId)
+                    return player.AsIn(standing);
+            }
+            return player.AsNow(player.DisplayName, player.Look, player.SiteSlot, hasShared, hasShared);
         }
     }
 }

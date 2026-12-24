@@ -608,7 +608,8 @@ namespace Parsek
             fact.spawn = TryParseSnapshotPartBaseline(
                 node, cargoClosedPosition, cargoDeployModuleIndex,
                 cargoAnim != null && cargoAnim.allowDeployLimit,
-                cargoAnim != null && cargoAnim.revClampPercent, ModPartModulePoll.PosesInStockPlace(p)) ?? new SnapshotPartBaseline();
+                cargoAnim != null && cargoAnim.revClampPercent, ModPartModulePoll.PosesInStockPlace(p),
+                AnimateGenericStops(p)) ?? new SnapshotPartBaseline();
             ReadSnapshotShroudAndFairing(
                 node, out fact.spawnShroudJettisoned, out fact.spawnFairingDeployed);
         }

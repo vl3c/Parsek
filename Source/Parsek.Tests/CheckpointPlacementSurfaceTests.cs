@@ -139,7 +139,7 @@ namespace Parsek.Tests
             var turnBack = new LoopTurnBack(7200.0, bodies) { KnobShiftSeconds = knobShift };
 
             // A body-fixed frame rides the planet by the replay offset, less the shift it is drawn with.
-            Assert.Equal(turnBack.BodyFixedShiftFor("Kerbin") - 7200.0,
+            Assert.Equal(turnBack.BodyFixedShiftFor("Kerbin").Seconds - 7200.0,
                 ParsekFlightGhostPositioner.ResolveCheckpointOrbitTurnSeconds(turnBack, "Kerbin"));
             Assert.Equal(knobShift - 7200.0,
                 ParsekFlightGhostPositioner.ResolveCheckpointOrbitTurnSeconds(turnBack, "Kerbin"));

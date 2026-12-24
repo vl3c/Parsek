@@ -85,7 +85,7 @@ namespace Parsek.Tests
                 ("bool TryComputeCheckpointOrbitPoint(", 1, new[]
                 {
                     "double riderTurnSeconds = queryRiderState != null ? ResolveQueryLandingRiderTurnSeconds(queryRiderState, orbitBody.bodyName, playbackUT) : ActiveLandingRiderTurnSeconds(orbitBody.bodyName);",
-                    "if (riderTurned) turnSeconds = riderTurnSeconds;",
+                    "if (riderTurned) conicTurn = riderTurnSeconds;",
                     "Vector3d orbitPos = planetTurn.Apply(orbitBody.position, rawOrbitPos);",
                 }),
                 // The continuation coast's end-attitude encode reads the raw conic: it runs from the
@@ -146,7 +146,7 @@ namespace Parsek.Tests
         {
             string p = Positioner();
             string place = Body(p, "bool PlaceGhostAtCheckpointOrbitPoint(");
-            Assert.Contains("GhostPlaybackLogic.TryResolveTailPlanetTurn(orbitBody, cp.TurnSeconds, out planetTurn);", place);
+            Assert.Contains("GhostPlaybackLogic.TryResolveTailPlanetTurn(orbitBody, cp.Turn, out planetTurn);", place);
             Assert.Contains("Quaternion ghostRot = planetTurn.ApplyRotation(unturnedRot);", place);
             Assert.Contains("ghost.transform.position = cp.PlacedPos;", place);
             Assert.Contains("if (planetTurn.Active) { RegisterBodyFixedPoseEntry(ghost, orbitBody, cp.PlacedPos,", place);

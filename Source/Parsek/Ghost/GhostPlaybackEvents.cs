@@ -262,6 +262,13 @@ namespace Parsek
         /// per-frame loop, so a single snapshot at frame start matches direct reads.
         /// </summary>
         public ReFlySessionMarker activeReFlyMarker;
+
+        /// <summary>
+        /// The host's committed-list version (<c>RecordingStore.StateVersion</c>) this frame. A
+        /// recording whose playback threw stays paused until a fixed real time passed or this
+        /// moved (<see cref="PlaybackEntryFailurePause"/>).
+        /// </summary>
+        public int committedStateVersion;
     }
 
     /// <summary>

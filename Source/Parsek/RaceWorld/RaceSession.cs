@@ -109,8 +109,9 @@ namespace Parsek
         /// <param name="inFlight">The scene is a flight.</param>
         /// <param name="loadedSave"><see cref="SyncInputs.LoadedSave"/>.</param>
         /// <param name="saveFolder">The loaded save's folder name.</param>
+        /// <param name="payload"><see cref="SyncPorts.Payload"/>.</param>
         internal void StartSync(IPublicStateSource source, IRaceTransport transport, SyncMemory memory, ICollection<string> knownBodies,
-            StandingGame game, bool inFlight, bool loadedSave, string saveFolder)
+            StandingGame game, bool inFlight, bool loadedSave, string saveFolder, IPayloadPathNodes payload = null)
         {
             string newSaveFolder = RaceSaveCopy.Check(folder, Link, Local, saveFolder, memory, RaceSaveScan.Read);
             isSharing = true;
@@ -133,7 +134,7 @@ namespace Parsek
                 Told = RaceTold.Read(Local?.Told),
                 FirstImportDone = Local?.FirstImportDone,
                 Memory = memory,
-            });
+            }, payload);
         }
 
         private RaceSession(RaceLink link, IRaceFolder folder)
@@ -244,6 +245,33 @@ namespace Parsek
             partsWarning.Stop();
             if (Current == this)
                 Current = null;
+        }
+
+        /// <summary>
+        /// The race mark as it counts now: <paramref name="raceNode"/> itself, or a copy with the space center
+        /// the player moved to before the first launch (<see cref="RaceManifestCodec.NodeMoved"/>). The one
+        /// place that changes a mark. Every reader of a game's mark asks here, so a save from before the move
+        /// opens at the new site too. Null for null, which touches no file.
+        /// </summary>
+        internal static ConfigNode MarkNow(ConfigNode raceNode, IRaceFolder folder)
+        {
+            RaceLink link;
+            if (raceNode == null || !RaceLinkCodec.TryRead(raceNode, out link, out _))
+                return raceNode;
+            folder.RepairReplace(RaceManifestCodec.LocalFileName);
+            ConfigNode node;
+            RaceLocal local;
+            if (!TryReadNode(folder, RaceManifestCodec.LocalFileName, out node, out _)
+                || !RaceManifestCodec.TryReadLocal(node, out local, out _))
+                return raceNode;
+            int slot = RaceManifestCodec.ReadMovedSlot(local.Moved, link.PlayerId);
+            if (slot < 0 && local.Moved != null)
+                ParsekLog.Info(Tag, "Mark: " + RaceManifestCodec.NodeMoved + " not used, player=" + link.PlayerId);
+            if (slot < 0 || slot == link.SiteSlot)
+                return raceNode;
+            ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture, "Mark: moved before the first launch, slot={0} was={1}",
+                slot, link.SiteSlot));
+            return RaceLinkCodec.WithSlot(raceNode, slot);
         }
 
         internal static bool TryReadNode(IRaceFolder folder, string relativePath, out ConfigNode node, out string reason)

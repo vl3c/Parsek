@@ -253,6 +253,25 @@ namespace Parsek.Tests
             Assert.Empty(MatchChanged("restock-plus", "adapter", p => p.GetNode("MODULE").RemoveNodes("VARIANT")).ChangedVariants);
         }
 
+        // ReStock+ lists the variant Medium of five tubes twice. The table has it once.
+        [Fact]
+        public void AVariantListedTwiceIsTheTablesOne()
+        {
+            SyntheticRaceContent.Part part = Part("restock-plus", "adapter");
+            Assert.Equal(2, part.Values.Variants.Count(v => v.Name == "Truss"));
+            Assert.Single(Synthetic().Parts["adapter"].Versions.Single(v => v.Sources.Contains("restock-plus")).Variants.Keys, "Truss");
+            RacePartMatch match = Match(Synthetic(), part);
+            Assert.Empty(match.Changes);
+            Assert.Empty(match.ChangedVariants);
+
+            RaceContentDiff diff = RaceContentCheck.Compare(Synthetic(), SyntheticRaceContent.Seen("restock-plus"), "CAREER", false, RacePartSets.All);
+            Assert.False(diff.Any);
+
+            // One of the two with other values: the game may fly either, so the variant is changed.
+            Assert.Equal(new[] { "Truss" }, MatchChanged("restock-plus", "adapter",
+                p => p.GetNode("MODULE").GetNodes("VARIANT")[4].SetValue("mass", "-0.09")).ChangedVariants);
+        }
+
         [Fact]
         public void TheTreeReads()
         {

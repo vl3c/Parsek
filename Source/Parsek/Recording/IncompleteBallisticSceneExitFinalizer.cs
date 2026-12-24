@@ -2733,6 +2733,18 @@ namespace Parsek
             return Math.Max(commitUT, currentEndUT);
         }
 
+        /// <summary>
+        /// The body <paramref name="body"/> goes round, null for one that goes round nothing. Stock's
+        /// <c>CelestialBody.referenceBody</c> hands such a body (the Sun) back itself, and a Sun that is
+        /// its own parent never reads as the end of an open path (owner ruling Q8,
+        /// <see cref="BallisticExtrapolator.TerminalReasonFinalEscape"/>).
+        /// </summary>
+        internal static string ResolveParentBodyName(CelestialBody body)
+        {
+            CelestialBody parent = body.referenceBody;
+            return ReferenceEquals(parent, null) || ReferenceEquals(parent, body) ? null : parent.name;
+        }
+
         // internal rather than private so the IncompleteBallistic FRAME PROBE in-game
         // cell can measure the SITE-1 resolver through the production builder instead
         // of a reimplementation of it.
@@ -2759,7 +2771,7 @@ namespace Parsek
                 bodies[body.name] = new ExtrapolationBody
                 {
                     Name = body.name,
-                    ParentBodyName = body.referenceBody != null ? body.referenceBody.name : null,
+                    ParentBodyName = ResolveParentBodyName(body),
                     GravitationalParameter = body.gravParameter,
                     Radius = body.Radius,
                     AtmosphereDepth = body.atmosphereDepth,

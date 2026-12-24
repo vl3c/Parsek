@@ -20,6 +20,7 @@ import gzip
 import os
 import sys
 import unittest
+from unittest import mock
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _TOOLS = os.path.join(os.path.dirname(_HERE), "tools")
@@ -720,6 +721,9 @@ import hlib  # noqa: E402
 _HASH = "0123456789abcdef"
 _RIVAL_REC = "5f0c2a7d9b1e4c3a8d6f0e1b2c3d4e5f"
 _OWN_REC = "abc"
+# The two players of the committed race folder the cells harvest (fixtures/race/holder-gen1).
+_ADA = "p_" + "1" * 32
+_BELA = "p_" + "2" * 32
 
 
 def _write(path, text="x"):
@@ -784,18 +788,12 @@ class _RaceHarvestBase(unittest.TestCase):
 
     def make_race_folder(self, run_id="r1", listing=True, leftover=True):
         folder = os.path.join(self.results, run_id + hlib.RACE_SNAPSHOT_DIR_SUFFIX)
-        _write(os.path.join(folder, "race.cfg"), "race")
-        for player, rec in (("p_a", _OWN_REC), ("p_b", _RIVAL_REC)):
-            base = os.path.join(folder, "players", player)
-            _write(os.path.join(base, "player.cfg"), player)
-            _write(os.path.join(base, "standings", "000001.pstd"), "s1")
-            _write(os.path.join(base, "payload", "%s.%s.prec" % (rec, _HASH)), "p")
-            _write(os.path.join(base, "payload", "trees", "t_%s.%s.cfg" % (player, _HASH)),
-                   "tree")
+        # What the game writes, so that the chain check has a chain to read.
+        shutil.copytree(os.path.join(os.path.dirname(_HERE), "fixtures", "race", "holder-gen1"), folder)
         rows = _race_listing_rows(folder)
         if leftover:
             # a safe-write leftover: not part of the grammar, never committed
-            _write(os.path.join(folder, "players", "p_b", "standings", "000002.pstd.tmp"),
+            _write(os.path.join(folder, "players", _BELA, "standings", "000002.pstd.tmp"),
                    "half")
             rows = _race_listing_rows(folder)
         if listing:
@@ -882,6 +880,20 @@ class RaceFolderHarvestTests(_RaceHarvestBase):
         self.assertEqual([], hlib.validate_race_fixture(
             {"race": {"sharedFolder": "fixtures/race/flown-a"}}, ["flown-a"]))
 
+    def test_every_race_file_is_reached_by_its_long_path(self):
+        """On Windows `_io_path` gives the extended-length form; here a second slash stands for it."""
+        folder = self.make_race_folder()
+        os.makedirs(os.path.join(self.race_out, "deep"))
+        with mock.patch.object(harvest, "_io_path", lambda p: "/" + os.path.abspath(p)), \
+                mock.patch.object(harvest.shutil, "copy2", wraps=shutil.copy2) as copy, \
+                mock.patch.object(harvest.shutil, "rmtree", wraps=shutil.rmtree) as remove, \
+                mock.patch.object(harvest, "_digest", wraps=harvest._digest) as digest:
+            harvest.write_race_folder(harvest.check_race_folder(folder, "deep", False))
+        paths = [a for c in copy.call_args_list for a in c.args]
+        paths += [remove.call_args.args[0]] + [c.args[0] for c in digest.call_args_list]
+        self.assertGreater(copy.call_count, 3)
+        self.assertEqual([], [p for p in paths if not p.startswith("//")])
+
     def test_a_second_harvest_replaces_the_first(self):
         save = self.make_race_save()
         folder = self.make_race_folder()
@@ -933,7 +945,7 @@ class RaceFolderHarvestTests(_RaceHarvestBase):
         outside = os.path.join(self.root, "secret.txt")
         _write(outside, "not race data")
         try:
-            os.symlink(outside, os.path.join(folder, "players", "p_a", "payload", "l.prec"))
+            os.symlink(outside, os.path.join(folder, "players", _ADA, "payload", "l.prec"))
         except (OSError, NotImplementedError):
             self.skipTest("symlinks unavailable here")
         msg = self._assert_refused_before_any_write(save, race_folder=folder,
@@ -965,7 +977,7 @@ class RaceFolderHarvestTests(_RaceHarvestBase):
     def test_a_file_changed_since_the_run_is_refused(self):
         save = self.make_race_save()
         folder = self.make_race_folder()
-        _write(os.path.join(folder, "players", "p_a", "player.cfg"), "edited")
+        _write(os.path.join(folder, "players", _ADA, "player.cfg"), "edited")
         msg = self._assert_refused_before_any_write(save, race_folder=folder,
                                                     race_name="flown-a")
         self.assertIn("changed since the run", msg)
@@ -979,6 +991,31 @@ class RaceFolderHarvestTests(_RaceHarvestBase):
         self.assertEqual(0, self.run_harvest(save, race_folder=folder, race_name="flown-a",
                                              force=True))
         self.assertTrue(os.path.isfile(os.path.join(self.race_out, "flown-a", "race.cfg")))
+
+    def test_what_a_player_shared_must_hold_together(self):
+        save = self.make_race_save()
+        folder = self.make_race_folder(listing=False)
+        shared, summary = harvest.race_chain_facets(folder)
+        self.assertEqual([], shared)
+        self.assertIn(_ADA + ":standings=1,latestSeq=1,latestComplete=1", summary)
+        base = os.path.join(folder, "players", _BELA)
+        payload = sorted(n for n in os.listdir(os.path.join(base, "payload"))
+                         if n.endswith(".prec"))[0]
+        os.remove(os.path.join(base, "payload", payload))
+        with open(os.path.join(folder, "players", _ADA, "standings", "000001.pstd"), "ab") as fh:
+            fh.write(b"x")
+        _write(os.path.join(self.results, "r1" + hlib.RACE_LISTING_SUFFIX),
+               hlib.format_race_listing("r1", _race_listing_rows(folder)))
+        msg = self._assert_refused_before_any_write(save, race_folder=folder,
+                                                    race_name="flown-a")
+        self.assertIn("%s: missingFiles: payload/%s" % (_BELA, payload), msg)
+        self.assertIn("%s: unusable: 000001.pstd: still-arriving" % _ADA, msg)
+
+    def test_a_player_folder_the_chain_check_cannot_read_is_refused(self):
+        folder = self.make_race_folder()
+        _write(os.path.join(folder, "players", "p_z", "player.cfg"), "x")
+        self.assertEqual(["players/p_z: not a player id, so nothing of it was read"],
+                         harvest.race_chain_facets(folder)[0])
 
     def test_the_main_entry_point_passes_the_flags(self):
         save = self.make_race_save()
@@ -1024,13 +1061,6 @@ class RaceFolderGrammarTests(unittest.TestCase):
         self.assertEqual([], problems)
         self.assertEqual((leftover,), skipped)
         self.assertIn("standings=p_a:2", summary)
-
-    def test_the_chain_seam_reports_unchecked_until_t21(self):
-        # T-21's facets plug in at race_chain_facets; until then the harvest
-        # says plainly that no standing chain was checked.
-        status, detail = harvest.race_chain_facets(self.GOOD)
-        self.assertEqual("unchecked", status)
-        self.assertIn("T-21", detail)
 
 
 class RaceListingTests(unittest.TestCase):

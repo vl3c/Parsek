@@ -1,0 +1,85 @@
+# =====================================================================================
+# RACE-17: PLAY WITHOUT SCORING OFF, ANOTHER TECH TREE (multiplayer T-42,
+# docs/dev/plans/multiplayer/test-and-harness.md; the check is R1-20's, design case 32).
+# AUTHORED 2026-12-23, never flown.
+#
+# IT NEEDS THE REAL PARTS TABLE, which is in the build. The race names `race-content-1`: a build without that table
+# refuses the load as well, but with `content-table-unknown`, and the lane is red.
+#
+# WHAT IT PROVES. The creator turned "allow play without scoring" off. On stock-minimal, whose
+# ProbesBeforeCrew and CommunityTechTree give another tree, loading Bob's save is refused without a
+# question and before its first scene: no gate opens and no site is moved. SITES-2 has the other two
+# answers on this install: such a race cannot be made, and one that allows it asks.
+#
+# THE SAVE IS LEFT ALONE: `raceSave op=unchanged`, as in RACE-16's header.
+#
+# THE RACE is laid over the staged save (`[fixture.raceOverlay]`): RaceSetup refuses to make it here.
+#
+# FOR A PERSON TO LOOK AT: race17-refused (does the message name what differs?).
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) reuse - a refused race holds no other lane's save;
+# (2)-(5) no waits, burns or coasts, and no scene but the main menu; (6) retry none; (7) recordings
+# {0,0}; (8) operator, as every race lane; (9) flight_efficiency.py is owed. EXPECTED about 40 s,
+# nearly all of it the game's start.
+# =====================================================================================
+
+schema = 1
+id = "RACE-17-unscored-off-at-load"
+tier = "operator"
+description = "A save of a race that turned play without scoring off is loaded on an install with another tech tree: the load is refused without a question, the game stays at the main menu, and the race's part of the save is as it was."
+instanceProfile = "stock-minimal"
+tags = ["race", "RACE-17", "refusal", "content-check", "career"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/fresh-career"
+injectedRecordings = "none"
+craft              = []
+
+[fixture.race]
+sharedFolder = "empty"
+
+[fixture.raceOverlay]
+from = "fixtures/race-overlay/career-no-unscored"
+slot = 1
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent", scene = "spacecenter", playerLoad = "true" }, expect = "ERROR", budget = 300 },
+  { cmd = "CaptureScreenshot", args = { label = "race17-refused" }, expect = "OK" },
+  { harness = "raceSave",      args = { op = "unchanged", save = "${runSave}" } },
+  { cmd = "FlushAndQuit",      expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["career"]
+D19 = ["content-check", "refused-load"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.logContracts]
+required = [
+  "\\[Race\\] Content check: result=refuse table=race-content-1 differences=[1-9][0-9]* [^\\n]* tree=differs [\\s\\S]*?\\[Race\\] Race load refused: reason=content-differs [\\s\\S]*? path=MAINMENU->SPACECENTER save=fresh-career[\\r\\n]",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "\\[Race\\] Content warning: ",
+  "\\[Race\\] Gate: race save ",
+  "\\[Race\\] Session: raceId=",
+  "\\[RaceSites\\] Reconcile: scene=start-",
+  "\\[RaceSites\\] Sites applied: ",
+  "loadgame complete ",
+]
+
+[runtime]
+budgetSeconds = 900
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

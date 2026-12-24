@@ -478,9 +478,9 @@ namespace Parsek.Tests
                 .GetUninitializedObject(typeof(CelestialBody));
         }
 
-        private static bool SphereTurn(string bodyName, double shiftSeconds, out GhostPlaybackLogic.TailPlanetTurn turn)
+        private static bool SphereTurn(string bodyName, BodyFixedTurn shiftSeconds, out GhostPlaybackLogic.TailPlanetTurn turn)
         {
-            double turnedLon = TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(0.0, shiftSeconds, FakeBody());
+            double turnedLon = TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(0.0, shiftSeconds.Seconds, FakeBody());
             return GhostPlaybackLogic.TryBuildTailPlanetTurn(
                 new Vector3d(0, SphereRadius, 0), Sphere(0.0, 0.0), Sphere(0.0, turnedLon), out turn);
         }

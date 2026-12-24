@@ -8,14 +8,16 @@ tier = "operator"
 # Station B on the same orbit, stays docked there for five laps on rails, flies back and
 # docks at A with cargo again. No committed fixture holds a stay of whole laps inside a run.
 #
-# NEVER GREEN (authored 2026-12-22, tag `pending-flight`): three attempts on 2026-12-22, all
+# LIVE-PROVEN 2026-12-23 on the reworked mission, after three INVALID flights on 2026-12-22: `2026-12-23_0128` PASS attempt 1 (bb8e3756ba); harvested into
+# `station-stay-recorded`. Tag `flown`.
+#
+# Three attempts on 2026-12-22, all
 # INVALID, all the mission's fault. Two were ended by the mission's own warp guard: a rails
 # warp to a UT reads as physics warp in its last seconds. The third flew the stay and the
 # return lap, arrived 824 m away behind Station A's port, and MechJeb's docking autopilot
 # stopped 2.1 m from the port and burned its RCS fuel out there. The mission now lets that
 # warp reading through, flies to the front of the port before the autopilot, watches the
-# return dock for a stall (one retry), and accepts an arrival within 1,400 m. The rework has
-# not flown.
+# return dock for a stall (one retry), and accepts an arrival within 1,400 m.
 #
 # DRY CHECK: every log pattern was run (`re.search`) against lines built from the C# format
 # strings with the values derived here.
@@ -83,7 +85,7 @@ tier = "operator"
 # then pin the fixture in the SAME commit: `test_saveparse` RECORDED_FIXTURES,
 # `RecordingLayoutFixtureSweepTests`, the split-rule pins (PARSEK_SPLIT_PINS_WRITE=1, new
 # rows only), `ReaimLandingCensusTests`' unit count and digest, `fixtures/saves/README.md`,
-# and flip this lane's tag from "pending-flight" to "flown".
+# (done 2026-12-23).
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: LSD-5's mission; the docked stay and the return are its opt-in pieces. No
@@ -99,10 +101,10 @@ tier = "operator"
 #   8 tier operator until the first green flight; expected near the 1,800 s longhaul floor.
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
-description = "NEVER GREEN (authored 2026-12-22, three attempts INVALID that day, mission reworked since). STY-0 (todo ROUTES-FINISH-1-0-6, plan-routes-1-0-6 T5.0c): records the fixture station-stay-recorded. A tug docks with Station A and takes 20 Ore, docks with Station B on the same orbit and gives it 15, stays docked five laps on rails, undocks, flies back over one phasing lap, docks with Station A and returns 5 Ore, undocks; the tree is committed unsealed."
+description = "LIVE-PROVEN 2026-12-23. STY-0 (todo ROUTES-FINISH-1-0-6, plan-routes-1-0-6 T5.0c): records the fixture station-stay-recorded. A tug docks with Station A and takes 20 Ore, docks with Station B on the same orbit and gives it 15, stays docked five laps on rails, undocks, flies back over one phasing lap, docks with Station A and returns 5 Ore, undocks; the tree is committed unsealed."
 instanceProfile = "stock-minimal"
 tags = ["logistics", "route", "round-trip", "docked-stay", "dock", "undock", "mechjeb", "rcs",
-        "warp-rails", "fixture-producer", "harvest", "STY-0", "pending-flight"]
+        "warp-rails", "fixture-producer", "harvest", "STY-0", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/station-pair-rcs-lko"

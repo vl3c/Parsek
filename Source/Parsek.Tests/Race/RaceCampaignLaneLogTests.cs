@@ -1,0 +1,189 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
+using Parsek.TestCommands;
+using Xunit;
+
+namespace Parsek.Tests.Race
+{
+    /// <summary>
+    /// The race patterns of the generated campaign lanes (multiplayer T-50) before they fly, against the
+    /// lines the game's own code makes for the three turns: Ana flies on day 3, Bob the same on day 2, and
+    /// Ana finds that out. The boards, the holders that change, the exchange's answer and the ghosts are
+    /// built by the game; the lines written next to files or stock are typed here and looked up in the source.
+    /// </summary>
+    public class RaceCampaignLaneLogTests
+    {
+        private const string Ana = "p_11111111111111111111111111111111", Bob = "p_22222222222222222222222222222222";
+        private const string FirstOrbit = "RCA-1-first-orbit", EarlierOrbit = "RCB-1-earlier-orbit", MunFlyby = "RCA-2-mun-flyby";
+        private const string GateLine = "Gate: race save raceId={0} playerId={1} slot={2} scene=";
+        private const string SitesLine = "Sites applied: table={0} home={1} lat=";
+        private const string ExportLine = "exported seq={0} flights={1} trees=";
+        private const string CopyLine = "copied out seq={0} files={1} of={2}";
+        private const string StateLine = "shared folder: state=";
+        private const string MirrorLine = "own mirror: standings={0} latest={1} chain={2} gaps={3} ignored={4} refused={5}";
+
+        private readonly List<string> log = new List<string>();
+
+        private void Say(string tag, string text)
+        {
+            log.Add("[Parsek][INFO][" + tag + "] " + text);
+        }
+
+        /// <summary>Both players and the days of their orbits; null for one who has not flown.</summary>
+        private static RaceBoard Board(string local, int? anasDay, int? bobsDay)
+        {
+            var world = new BoardFixture { TestGame = true };
+            foreach (string player in new[] { Ana, Bob })
+                world.Of(player).Look.DisplayName = player == Ana ? "Ana" : "Bob";
+            foreach (KeyValuePair<string, int?> flown in new Dictionary<string, int?> { { Ana, anasDay }, { Bob, bobsDay } })
+            {
+                if (flown.Value == null)
+                    continue;
+                double launch = (flown.Value.Value - 1) * 21600 + 360;
+                world.Reached(flown.Key, "ReachedSpace", launch + 170.25).Reached(flown.Key, "Kerbin/Orbit", launch + 210.5);
+            }
+            return world.Board(local);
+        }
+
+        private void ListHandles(List<KeyValuePair<string, string>> payload, ListHandlesKind kind, IEnumerable<string> lines)
+        {
+            // As the applier writes it (ParsekTestCommandAddon.ListHandles.cs).
+            Say("TestCommands", string.Format("listhandles kind={0} count={1} truncated={2}{3}", TestCommandListHandles.KindToken(kind),
+                TestCommandListHandles.CountFromPayload(payload, kind), TestCommandListHandles.TruncatedFromPayload(payload),
+                TestCommandListHandles.ChainsLogTail(payload, kind)));
+            foreach (string line in lines)
+                Say("TestCommands", line);
+        }
+
+        private void Rivals(string rival, int flights, bool inFlight, double altitude = 81234.5)
+        {
+            var reading = new RivalsReading
+            {
+                RaceRuns = true, LaneExists = inFlight,
+                Rivals = new List<RivalRow> { new RivalRow { PlayerId = rival, SiteSlot = 0, Look = 0, AppliedSeq = 1, Recordings = flights, FilesDone = 3, FilesTotal = 3 } },
+                Ghosts = new List<RivalGhostRow>(),
+            };
+            if (inFlight)
+                reading.Ghosts.Add(new RivalGhostRow { PlayerId = rival, RecordingId = "r1", BodyName = "Kerbin", Altitude = altitude, Verdict = "play", HasMesh = true });
+            List<KeyValuePair<string, string>> payload = TestCommandRivalsReadback.BuildPayload(reading);
+            ListHandles(payload, ListHandlesKind.Rivals, TestCommandRivalsReadback.LogLines(payload, ListHandlesKind.Rivals));
+        }
+
+        /// <summary>One exchange with its board and its mark; returns what the player has been told since.</summary>
+        private RaceTold Exchange(string mark, string me, RaceTold told, RaceBoard board, bool exports, bool rivalFlew)
+        {
+            Say("RaceSync", string.Format(MirrorLine, 1, 1, "ok", 0, 0, 0));
+            if (exports)
+            {
+                Say("RaceSync", string.Format(ExportLine, 2, 2) + "2 bytes=1");
+                Say("RaceSync", StateLine + "Sending left=1");
+                // Three files are new, six went out with an earlier share (RaceSyncCopyOutTests).
+                Say("RaceSync", string.Format(CopyLine, 2, 3, 9));
+                Say("RaceSync", StateLine + "UpToDate left=0");
+            }
+            RaceNews news = RaceMessages.Since(told, board, me, GameCalendar.StockKerbin, false);
+            foreach (string change in news.Changes)
+                Say("RaceBoard", change);
+            var rivals = new List<RivalStandingVerdict>();
+            if (rivalFlew)
+                rivals.Add(new RivalStandingVerdict { PlayerId = me == Ana ? Bob : Ana, AppliedSeq = 2, Shared = new Standing { Recordings = { new StandingRecording { Id = "r1" } } }, FilesDone = 3, FilesTotal = 3 });
+            Say("TestCommands", TestCommandRaceCommand.FormatLine(TestCommandRaceCommand.BuildSyncPayload("2026-12-23T18:00:00Z", null, rivals)));
+            Rivals(me == Ana ? Bob : Ana, rivalFlew ? 1 : 0, false);
+            List<KeyValuePair<string, string>> payload = TestCommandBoardReadback.BuildPayload(board, new RaceManifest { TestGame = true });
+            ListHandles(payload, ListHandlesKind.Board, TestCommandBoardReadback.LogLines(payload, ListHandlesKind.Board));
+            Say("TestCommands", TestCommandMissionMark.FormatMarkMessage(mark, 12.5));
+            return news.Told;
+        }
+
+        private string Play(string lane)
+        {
+            string me = lane == EarlierOrbit ? Bob : Ana;
+            string mark = lane.Substring(0, 5).Replace("-", "").ToLowerInvariant();
+            Say("Race", string.Format(GateLine, "race_1", me, me == Ana ? 0 : 2) + "SPACECENTER mark=True");
+            Say("RaceSites", string.Format(SitesLine, "kerbin-equator-1", me == Ana ? 0 : 2) + "-0.0740");
+            // What a save was told is in its local.cfg; Ana's second lane has that of her first.
+            RaceTold told = lane != MunFlyby ? null : RaceTold.Read(RaceMessages.Since(null, Board(Ana, 3, null), Ana, GameCalendar.StockKerbin, false).Told.Write());
+            int? bobs = lane == MunFlyby ? 2 : (int?)null, anas = lane == FirstOrbit ? (int?)null : 3;
+            told = Exchange(mark + "-synced", me, told, Board(me, anas, bobs), false, lane != FirstOrbit);
+            if (lane == MunFlyby)
+                return string.Join("\n", log) + "\n";
+            Exchange(mark + "-shared", me, told, Board(me, 3, lane == EarlierOrbit ? 2 : (int?)null), true, lane != FirstOrbit);
+            if (lane == EarlierOrbit)
+            {
+                Rivals(Ana, 1, true);
+                Say("TestCommands", TestCommandMissionMark.FormatMarkMessage(mark + "-looked", 43960));
+            }
+            return string.Join("\n", log) + "\n";
+        }
+
+        private static string[] Patterns(string lane, string key)
+        {
+            return SinglePlayerInertnessTests.Patterns(File.ReadAllText(Race1LaneLogTests.Repo("harness", "scenarios", lane + ".toml")), key);
+        }
+
+        private static List<string> Reds(string lane, string text)
+        {
+            return Patterns(lane, "required").Where(IsOfTheRace).Where(p => !Regex.IsMatch(text, p))
+                .Concat(Patterns(lane, "forbidden").Where(IsOfTheRace).Where(p => Regex.IsMatch(text, p))).ToList();
+        }
+
+        /// <summary>The rest is the CS lane's own, which has flown.</summary>
+        private static bool IsOfTheRace(string pattern)
+        {
+            return pattern.Contains("\\[Race") || pattern.Contains("label=rc") || pattern.Contains("listhandles");
+        }
+
+        [Theory]
+        [InlineData(FirstOrbit, 9)]
+        [InlineData(EarlierOrbit, 13)]
+        [InlineData(MunFlyby, 8)]
+        public void EveryRacePattern_ReadsWhatTheGameWrites(string lane, int required)
+        {
+            Assert.Empty(Reds(lane, Play(lane)));
+            Assert.Equal(required, Patterns(lane, "required").Count(IsOfTheRace));
+        }
+
+        [Theory]
+        [InlineData(EarlierOrbit, "Ana's flight is not on the board", "(kind=board )count=2 ([\\s\\S]*rcb1-synced)", "$1count=1 $2")]
+        [InlineData(EarlierOrbit, "a file of hers is not here", ",2,1,3/3", ",2,1,2/3")]
+        [InlineData(EarlierOrbit, "Bob is not told", ".*Holder changed: milestone=Kerbin/Orbit.*\n", "")]
+        [InlineData(EarlierOrbit, "Bob is told twice", "(.*Holder changed: milestone=Kerbin/Orbit.*\n)", "$1$1")]
+        [InlineData(EarlierOrbit, "he does not get the row", "(Kerbin/Orbit holders=)" + Bob + " names='Bob'", "$1" + Ana + " names='Ana'")]
+        [InlineData(EarlierOrbit, "a file of his stays behind", "state=UpToDate left=0", "state=Held reason=own-files left=0")]
+        [InlineData(EarlierOrbit, "no file of his is copied", "files=3 of=9", "files=0 of=9")]
+        [InlineData(EarlierOrbit, "no ghost over the pad", "lane=on ghosts=1", "lane=on ghosts=0")]
+        [InlineData(EarlierOrbit, "the ghost stands on the ground", "alt=8123[45]", "alt=75")]
+        [InlineData(EarlierOrbit, "the ghost can be hit", "colliders=0", "colliders=2")]
+        [InlineData(EarlierOrbit, "the wrong site", "home=2", "home=0")]
+        [InlineData(FirstOrbit, "somebody holds a row before the first flight", "count=0 ", "count=2 ")]
+        [InlineData(FirstOrbit, "the first is nobody's", "holders=" + Ana, "holders=none")]
+        [InlineData(FirstOrbit, "a broken chain", "chain=ok", "chain=broken at=1")]
+        [InlineData(MunFlyby, "Ana is not told what she lost", ".*Holder changed: milestone=ReachedSpace.*\n", "")]
+        [InlineData(MunFlyby, "Ana still has it", "holders=" + Bob + " names='Bob'", "holders=" + Ana + " names='Ana'")]
+        public void ADefect_TurnsTheLaneRed(string lane, string defect, string line, string instead)
+        {
+            string played = Play(lane), changed = Regex.Replace(played, line, instead);
+            Assert.True(changed != played, defect + ": nothing to change");
+            Assert.True(Reds(lane, changed).Count > 0, defect + " passes the lane");
+        }
+
+        /// <summary>The words of the lines that are typed here, in the source of what writes them.</summary>
+        [Theory]
+        [InlineData("ParsekRaceBoot.cs", GateLine)]
+        [InlineData("RaceSites.cs", SitesLine)]
+        [InlineData("RaceSync.Export.cs", ExportLine)]
+        [InlineData("RaceSync.CopyOut.cs", CopyLine)]
+        [InlineData("RaceSyncDriver.cs", MirrorLine)]
+        [InlineData("RaceSyncDriver.cs", StateLine)]
+        [InlineData("RaceSync.cs", "RaceBoard\", \"")]
+        [InlineData("ParsekTestCommandAddon.ListHandles.cs", "listhandles kind={0} count={1} truncated={2}{3}")]
+        public void TheTypedLines_AreInTheSource(string file, string line)
+        {
+            string path = Directory.GetFiles(Race1LaneLogTests.Repo("Source", "Parsek"), file, SearchOption.AllDirectories).Single();
+            Assert.Contains("\"" + line, SourceTextCache.ReadAllText(path));
+        }
+    }
+}

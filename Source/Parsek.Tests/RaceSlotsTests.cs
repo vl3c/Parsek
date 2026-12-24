@@ -14,10 +14,11 @@ namespace Parsek.Tests
     {
         private static readonly DateTime Start = new DateTime(2026, 12, 22, 18, 0, 0, DateTimeKind.Utc);
 
-        private static PlayerManifest P(char id, int slot, int look, int minute, string name = null, bool shared = false)
+        private static PlayerManifest P(char id, int slot, int look, int minute, string name = null, bool shared = false,
+            bool flown = false)
         {
             return new PlayerManifest(InMemoryRaceFolder.PlayerId(id), name ?? "Player " + id, look, slot,
-                Start.AddMinutes(minute), hasShared: shared);
+                Start.AddMinutes(minute), hasShared: shared || flown, hasFlown: flown);
         }
 
         private static string Ids(IEnumerable<PlayerManifest> players)
@@ -190,7 +191,11 @@ namespace Parsek.Tests
             foreach (char other in "abd")
                 Assert.Equal(-1, Clash(players, other).MoveToSlot);
 
+            // He shares his first standing right after joining, before he can know of the other: it holds no site.
             players[2] = P('c', 1, 2, 1, shared: true);
+            Assert.Equal(3, Clash(players, 'c').MoveToSlot);
+
+            players[2] = P('c', 1, 2, 1, flown: true);
             Assert.Equal(-1, Clash(players, 'c').MoveToSlot);
             Assert.True(Clash(players, 'c').LaterAtSite);
             // Nor does the earlier one, who has not launched.
@@ -207,23 +212,23 @@ namespace Parsek.Tests
             Assert.Equal(3, Clash(players, 'c').MoveToSlot);
         }
 
-        // Every way four players can have chosen, each having shared or not: all PCs settle on
-        // the same sites, nobody who shared moves, and no mover lands on another player's site.
+        // Every way four players can have chosen, each having flown or not: all PCs settle on
+        // the same sites, nobody who flew moves, and no mover lands on another player's site.
         [Fact]
         public void EveryChoiceOfSites_Settles()
         {
             for (int code = 0; code < 4 * 4 * 4 * 16; code++)
             {
                 PlayerManifest[] players = Enumerable.Range(0, 4).Select(i => P((char)('a' + i),
-                    i == 0 ? 0 : (code >> (2 * i - 2)) & 3, i, 0, shared: ((code >> (6 + i)) & 1) != 0)).ToArray();
+                    i == 0 ? 0 : (code >> (2 * i - 2)) & 3, i, 0, flown: ((code >> (6 + i)) & 1) != 0)).ToArray();
                 List<PlayerManifest> settled = RaceSlots.Settle(players.Reverse());
                 Assert.Equal(settled.Select(p => p.SiteSlot), RaceSlots.Settle(players).Select(p => p.SiteSlot));
                 for (int i = 0; i < 4; i++)
                 {
                     int now = settled[i].SiteSlot;
                     Assert.True(now == players[i].SiteSlot
-                        || (!players[i].HasShared && now != 0 && settled.Count(p => p.SiteSlot == now) == 1), code.ToString());
-                    if (!players[i].HasShared)
+                        || (!players[i].HasFlown && now != 0 && settled.Count(p => p.SiteSlot == now) == 1), code.ToString());
+                    if (!players[i].HasFlown)
                         Assert.DoesNotContain(settled.Take(i), p => p.SiteSlot == now);
                 }
             }
@@ -267,6 +272,22 @@ namespace Parsek.Tests
             Assert.False(a.LookChanged || b.LookChanged || c.LookChanged);
         }
 
+        // The second of two on one site has flown there before the first launched: it is still the later one's part to
+        // move, so nobody does, and both know of the other.
+        [Fact]
+        public void TheEarlierOne_DoesNotMoveForALaterOneWhoHasFlown()
+        {
+            PlayerManifest[] players = { P('a', 0, 0, 0), P('b', 1, 1, 0), P('c', 1, 2, 0, flown: true) };
+            foreach (char id in "bc")
+            {
+                Assert.Equal(-1, Clash(players, id).MoveToSlot);
+                Assert.NotNull(Clash(players, id).SameSiteAs);
+            }
+            // A third one on the site goes round both.
+            players = players.Concat(new[] { P('d', 1, 3, 0) }).ToArray();
+            Assert.Equal(2, Clash(players, 'd').MoveToSlot);
+        }
+
         [Fact]
         public void ASiteFromANewerStanding_IsTheOneInTheRecordTheCallerPasses()
         {
@@ -307,6 +328,26 @@ namespace Parsek.Tests
         public void APlayerWithoutASeat_HasNoClash()
         {
             Assert.Null(RaceSlots.ResolveClashes(new[] { P('a', 0, 0, 0) }, InMemoryRaceFolder.PlayerId('e'), false));
+        }
+
+        /// <summary>
+        /// Two players named before the limit was eight, alike in the first eight: nobody takes the name again,
+        /// and the two keep their own seats and looks, because a player is his id.
+        /// </summary>
+        [Fact]
+        public void TwoWithTheSameCutName_StayTwoPlayers()
+        {
+            var shared = new InMemoryRaceFolder()
+                .WithPlayer(InMemoryRaceFolder.PlayerCfg(InMemoryRaceFolder.PlayerId('a'), "Alexandra", 0, 0, "2026-12-22T18:00:00Z"))
+                .WithPlayer(InMemoryRaceFolder.PlayerCfg(InMemoryRaceFolder.PlayerId('b'), "Alexandru", 1, 1, "2026-12-22T18:05:00Z"));
+            List<PlayerManifest> players = RacePlayerFolders.Read(shared, InMemoryRaceFolder.RaceId).Players, ignored;
+            List<PlayerManifest> seats = RaceSlots.RacePlayers(players, out ignored);
+            Assert.Equal(new[] { "Alexandr", "Alexandr" }, seats.Select(p => p.DisplayName));
+            Assert.Equal(new[] { 0, 1 }, seats.Select(p => p.Look));
+            Assert.Empty(ignored);
+            Assert.NotNull(RaceSlots.WhoHasName(players, "Alexandr", null));
+            Assert.Same(seats[1], RaceSlots.WhoHasName(seats, "Alexandr", seats[0].PlayerId));
+            Assert.Empty(shared.Writes);
         }
 
         [Theory]

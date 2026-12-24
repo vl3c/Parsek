@@ -122,6 +122,8 @@ namespace Parsek
             internal HashSet<string> Also;
             /// <summary>It is the module whose decals its part's config names (<see cref="IsDecal"/>).</summary>
             internal bool HasDecals;
+            /// <summary>A mod builds the part's mesh from this module's values (<see cref="IsShape"/>).</summary>
+            internal bool HasShape;
         }
 
         private readonly byte[] text;
@@ -260,20 +262,25 @@ namespace Parsek
             Trim(ref valueStart, ref end);
             string key = Text(start, keyEnd);
             if (!frame.Keys.Values.Contains(key) && (frame.Also == null || !frame.Also.Contains(key))
-                && !(frame.HasDecals && IsDecal(key)))
+                && !(frame.HasDecals && IsDecal(key)) && !frame.HasShape)
                 return;
             string value = Text(valueStart, end);
+            if (frame.HasShape && !frame.Keys.Values.Contains(key) && !IsShape(key, value))
+                return;
             if (frame.Keys == Module && key == "name")
             {
                 frame.Also = FieldsOf(value);
                 frame.HasDecals = value == DecalModule;
+                frame.HasShape = RacePayloadLimits.IsProceduralShapeModule(value);
                 open[open.Count - 1] = frame;
             }
             // Stock's reader ends a value at either.
             if (value.IndexOf('{') >= 0 || value.IndexOf('}') >= 0 || value.IndexOf("//", StringComparison.Ordinal) >= 0)
                 return;
             // A name is a name, also one that reads like a number.
-            if (key != "name" && RacePayloadLimits.HoldsBadNumber(value))
+            if (key != "name" && (frame.HasShape
+                ? RacePayloadLimits.HoldsBadShapeNumber(key, value)
+                : RacePayloadLimits.HoldsBadNumber(value)))
             {
                 if (frame.Keys.Places.Contains(key))
                     Reason = ReasonBadNumber;
@@ -300,6 +307,28 @@ namespace Parsek
             return key.StartsWith("Flag", StringComparison.Ordinal)
                 && (key.EndsWith("Active", StringComparison.Ordinal) || key.EndsWith("TexturePath", StringComparison.Ordinal));
         }
+
+        /// <summary>
+        /// What a procedural part's shape is saved as: some hundred sizes, offsets and switches, which each
+        /// version of the three mods names anew, so all of a module's numbers and yes/no values are kept.
+        /// Of its text only the names of a shape, a bell or a paint (<see cref="ShapeNames"/>).
+        /// </summary>
+        private static bool IsShape(string key, string value)
+        {
+            if (ShapeNames.Contains(key) || value == "True" || value == "False")
+                return true;
+            foreach (char c in value)
+            {
+                if ((c < '0' || c > '9') && "+-.,eE ".IndexOf(c) < 0)
+                    return false;
+            }
+            return value.Length > 0;
+        }
+
+        private static readonly HashSet<string> ShapeNames = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "shapeName", "textureSet", "selectedShape", "selectedBellName", "fairingTextureSet", "mode", "shapePreset"
+        };
 
         private static HashSet<string> FieldsOf(string moduleName)
         {

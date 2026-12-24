@@ -319,6 +319,28 @@ namespace Parsek
                 animModule.revClampPercent, closedPosition);
         }
 
+        /// <summary>
+        /// Where a deploy-limited standalone <c>ModuleAnimateGeneric</c> stops when deployed (a Procedural
+        /// Fairings petal at its 50%), or null when its clip runs to the end. The stop is the bay's
+        /// (<see cref="ResolveCargoBayDeployLimitStop(bool, float, bool, float)"/>, stowed at time 0).
+        /// Null under <paramref name="revClampSpeed"/>: stock's <c>FixedUpdate</c> then stops the clip on
+        /// its way back to 0, not on its way out.
+        /// </summary>
+        internal static float? ResolveAnimateGenericDeployLimitStop(
+            bool allowDeployLimit, float deployPercent, bool revClampPercent, bool revClampSpeed)
+            => revClampSpeed ? null
+                : ResolveCargoBayDeployLimitStop(allowDeployLimit, deployPercent, revClampPercent, 0f);
+
+        /// <summary>A standalone <c>ModuleAnimateGeneric</c>'s state by its clip time: stowed at 0,
+        /// deployed at 1 or at its deploy-limit stop, anything else neither.</summary>
+        internal static void ClassifyAnimateGenericTime(
+            float animTime, float? deployLimitStop, out bool isDeployed, out bool isRetracted)
+        {
+            ClassifyLadderState(animTime, out isDeployed, out isRetracted);
+            isDeployed |= !isRetracted && deployLimitStop.HasValue
+                && Mathf.Abs(animTime - deployLimitStop.Value) <= CargoBayAnimEndTolerance;
+        }
+
         /// <summary>No-deploy-limit form: the bay is open only at the far end of its animation.</summary>
         internal static void ClassifyCargoBayState(
             float animTime, float closedPosition, out bool isOpen, out bool isClosed)

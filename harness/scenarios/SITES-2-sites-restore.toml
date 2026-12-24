@@ -18,8 +18,8 @@ tier = "operator"
 #   twice (before the loaded game is left and at the main menu), every load of another race game once, and
 #   a load of the race game that runs not at all. A no at the main menu keeps the game closed.
 #
-# IT NEEDS A RACE CONTENT TABLE. Until one is committed a race names none, nothing is compared, and the lane is
-# red at its first create.
+# IT NEEDS A RACE CONTENT TABLE, which is in the build (`race-content-1`): in a build with none a race names
+# none, nothing is compared, and the lane is red at its first create.
 #
 # THE VALUES. A race site's are SITES-1's windows, stock's are RACE-0's. Of the launch points only the
 # pad is read here, at either building level (4.8 m apart): stock remembers the point of the model that

@@ -39,7 +39,7 @@ namespace Parsek
                 Look = Math.Max(0, RaceSlots.FirstFreeLook(settled));
         }
 
-        internal string GameName => view.Race.TitleOf(RaceText.TypedName(view.Race.Name));
+        internal string GameName => view.Race.TitleOf(RaceText.TypedGameName(view.Race.Name));
 
         internal bool IsFull => view.Folders.IsFull;
 
@@ -88,7 +88,7 @@ namespace Parsek
             foreach (string set in missingPartSets)
                 notes.Add(RaceSetupText.PartSet(set) + " counts in this game and you do not have it: you can still join, with fewer parts.");
             if (view.Race.NoRetakes && Players.Exists(p => p.HasShared))
-                notes.Add("The others have already flown, and there are no retakes: you can win only what nobody has reached yet.");
+                notes.Add("The others may have flown already, and there are no retakes: you can win only what nobody has reached yet.");
             if (mods.Missing.Count > 0)
                 notes.Add("Mods you do not have: " + RaceSetupText.Few(mods.Missing) + ".");
             if (mods.Extra.Count > 0)

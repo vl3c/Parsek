@@ -20,8 +20,21 @@ tier = "nightly"
 # `2026-11-16_2354_H60-route-escrow-contention`, PASS attempt 1 on 72ae5057ff (automation
 # DLL 3e019761...): `total=5 passed=5 failed=0 skipped=0`, pinned whole; the docked-origin
 # holder delivered its full 10 (`requested=10 written=10`) with no supply-cap line, and
-# the drained-source cell logged `deficit LiquidFuel=4 heldBackHere LiquidFuel=4`. Their tokens sit in their own block
+# the drained-source cell wrote 6 of the 10, short by 4. Their tokens sit in their own block
 # below; every amount there is a cell literal or derives from one (see that block).
+#
+# RE-PINNED 2026-12-23 to the fill-until-full rule (owner ruling of that day: a stop gets its
+# recorded cargo up to its room, a pickup source gives only what the stops ahead still have
+# room for, and a run reserves its sources again after every window). The holder's delivery
+# tank has room for all 10, so no amount of any cell moves; two lines did, the re-reservation
+# after a window and the wording of the supply-cap Warn. First flight on that rule,
+# `2026-12-23_1357`: PARSEK-FAIL(results), 4 of 5 cells, on the test's own clock and not on the
+# rule. Since PR 3336 (2026-12-20) a tick flies every dock it owes in date order over all
+# routes, and the competitor's first dock (1050) lay before the holder's (1500), so it took the
+# cargo before anything was reserved. The competitor now docks at 1550, 2050 and 2550 (cell 3:
+# from 1550 every 100 s), always after the holder's dock of the same tick. Second flight, `2026-12-23_1418`: all 5 cells green
+# (`passed=5 failed=0`), red on one stale token: the dispatch reserve now counts one entry per
+# window ahead (2), no longer one sum. FLOWN GREEN `2026-12-23_1433`.
 #
 # 2026-10-16: a THIRD cell (`scene-switch-rebuilds-hold`) is the live proof for roadmap
 # IR-10 / todo ROUTE-ESCROW-LOST-ON-SCENE-SWITCH. Its tokens sit in their own block in
@@ -136,11 +149,10 @@ tier = "nightly"
 # reserve and release are both inside one `EmitLoopCycle`.
 #
 # Route B is single-stop pickup-only on the same source, needing 8. Its own crossing is
-# what blocks. ORDER IS NOT LUCK: `RouteOrchestrator.CompareRoutesForTick` sorts ascending
-# on `DispatchPriority`, and A is 0 while B is 1, so A is always processed first within a
-# tick. B carries a much SHORTER loop cadence (span 100 s, dock phase +50) so it gets a
-# fresh owed crossing at each of the two chosen ticks - a blocked crossing snaps B's
-# cursor to its dock cycle, so a same-cadence B would not re-cross.
+# what blocks. ORDER IS NOT LUCK: a tick flies the docks it owes in date order, and each of
+# B's docks lies 50 s after one of A's (A 1500 / 2000 / 2500, B 1550 / 2050 / 2550), so A's
+# window comes first in every tick. B owes exactly one dock per tick; a shorter cadence would
+# owe several, each a blocked run of its own (rewritten 2026-12-23, see the top).
 #
 # EMULATED: the route TOPOLOGY and the loop CLOCK (the builder shapes are ported from
 # `LogisticsMultiOriginRuntimeTests` and the loop unit arrives through
@@ -230,7 +242,7 @@ tier = "nightly"
 # exact row to add in the commit that reads those two runs green is spelled out in the
 # `[dimensionsCovered]` block below so it cannot drift into a broader claim.
 # =====================================================================================
-description = "AUTHORED 2026-09-02, NEVER FLOWN. Roadmap Tier C item 10: TWO STORED routes competing for ONE physical source, driven through the production RouteOrchestrator.Tick over the logi-cargo-pad rig. The isolated RouteEscrowContention batch - two self-provisioning cells that spawn a shared unloaded LiquidFuel source capped into the [12,18) band, put a MULTI-STOP holder route A (two pickup windows on that one source, summing to 10) and a single-stop competitor route B (needing 8) into RouteStore at DispatchPriority 0 and 1, and tick them. Cell 1 (phases 1-3): A's dispatch RESERVES the summed manifest (ReserveCycleEscrow reservedSources=1), fires only its first window, and the still-held second window blocks B on its OWN crossing with the M6 token source-reserved:<pid>:<name>:<routeA-name> and short-cause=escrow; then A's second window fires, releasing the hold and PHYSICALLY DEBITING the same amount in the same instant, so B stays blocked on UNCHANGED numbers with the cause flipped to physical. That flip is the reserve/release PRE-IMAGE invariant driven live - the escrow withholds exactly what the debit takes, no double-claim and no over-block - and it is why the todo's original 'B becomes eligible after ReleaseWindowEscrow' assertion was refuted and replaced. Cell 2 (phases 1-2 then 4): the only shape in which a release DOES free a competitor - RouteStore.RemoveRoute on the holder mid-cycle drops the reservation without debiting anything, and B is eligible on its next crossing and physically picks the cargo up. Cell 3 (roadmap IR-10, ROUTE-ESCROW-LOST-ON-SCENE-SWITCH): after A's first window the production scene-switch handler clears every hold; on the next tick, with no window of A due, the tick pre-pass must rebuild A's un-fired window hold before B gates, so B stays blocked on escrow and A's second window later debits its full amount. Cells 4-5 (ROUTE-DOCKED-ORIGIN-IGNORES-ESCROW, authored 2026-11-16, flown green 2026-11-16_2354): a DOCKED-ORIGIN competitor whose cost manifest needs cargo only A's reservation covers holds with source-reserved: and leaves the source alone, so A delivers exactly what it picked up; and a source drained between A's windows caps A's delivery at what it picked up under the supply-cap Warn. total=5 passed=5 failed=0 skipped=0 is pinned whole off the reading run 2026-11-16_2354; the per-cell phase tokens carry the per-cell obligation"
+description = "RE-PINNED 2026-12-23 for the fill-until-full rule (owner ruling: a run reserves its sources again after every window, a stop gets what fits up to what is aboard); no amount moves. FLOWN GREEN `2026-12-23_1433`; before it 2026-11-16_2354. Roadmap Tier C item 10: TWO STORED routes competing for ONE physical source, driven through the production RouteOrchestrator.Tick over the logi-cargo-pad rig. The isolated RouteEscrowContention batch - two self-provisioning cells that spawn a shared unloaded LiquidFuel source capped into the [12,18) band, put a MULTI-STOP holder route A (two pickup windows on that one source, summing to 10) and a single-stop competitor route B (needing 8) into RouteStore at DispatchPriority 0 and 1, and tick them. Cell 1 (phases 1-3): A's dispatch RESERVES the summed manifest (ReserveCycleEscrow reservedSources=1), fires only its first window, and the still-held second window blocks B on its OWN crossing with the M6 token source-reserved:<pid>:<name>:<routeA-name> and short-cause=escrow; then A's second window fires, releasing the hold and PHYSICALLY DEBITING the same amount in the same instant, so B stays blocked on UNCHANGED numbers with the cause flipped to physical. That flip is the reserve/release PRE-IMAGE invariant driven live - the escrow withholds exactly what the debit takes, no double-claim and no over-block - and it is why the todo's original 'B becomes eligible after ReleaseWindowEscrow' assertion was refuted and replaced. Cell 2 (phases 1-2 then 4): the only shape in which a release DOES free a competitor - RouteStore.RemoveRoute on the holder mid-cycle drops the reservation without debiting anything, and B is eligible on its next crossing and physically picks the cargo up. Cell 3 (roadmap IR-10, ROUTE-ESCROW-LOST-ON-SCENE-SWITCH): after A's first window the production scene-switch handler clears every hold; on the next tick, with no window of A due, the tick pre-pass must rebuild A's un-fired window hold before B gates, so B stays blocked on escrow and A's second window later debits its full amount. Cells 4-5 (ROUTE-DOCKED-ORIGIN-IGNORES-ESCROW, authored 2026-11-16, flown green 2026-11-16_2354): a DOCKED-ORIGIN competitor whose cost manifest needs cargo only A's reservation covers holds with source-reserved: and leaves the source alone, so A delivers exactly what it picked up; and a source drained between A's windows caps A's delivery at what it picked up under the supply-cap Warn. total=5 passed=5 failed=0 skipped=0 is pinned whole off the reading run 2026-11-16_2354; the per-cell phase tokens carry the per-cell obligation"
 instanceProfile = "stock-minimal"
 tags = ["ingame-batch", "isolated-batch", "logistics", "route", "escrow",
         "contention", "tier-c", "H60"]
@@ -306,10 +318,11 @@ required  = [
   # the pin is whole again.
   "BATCH_COMPLETE v1 total=5 passed=5 failed=0 skipped=0 category=RouteEscrowContention scene=FLIGHT",
 
-  # ---- PHASE 1, reserved. The production dispatch-time reserve, naming ONE summed
-  #      source (both of A's pickup windows resolve to the same live pid). `ut=1560` is
-  #      the cell literal Tick1UT - the tick chosen to land between A's two docks ----
-  "ReserveCycleEscrow: route escrowA- cycle=cycle-0 context=dispatch reservedSources=1 reservedResourceEntries=1 at ut=1560",
+  # ---- PHASE 1, reserved. The production dispatch-time reserve on ONE source (both of A's
+  #      pickup windows resolve to the same live pid), with one entry per window ahead: 4 and
+  #      6, together the 10 the competitor nets. `ut=1560` is the cell literal Tick1UT, the
+  #      tick chosen to land between A's two docks ----
+  "ReserveCycleEscrow: route escrowA- cycle=cycle-0 context=dispatch reservedSources=1 reservedResourceEntries=2 at ut=1560",
 
   # ---- PHASE 2, blocked (escrow-caused). B's OWN crossing, carrying the M6 hold token
   #      whose final segment is the HOLDER's player-visible name (route A is stored, so
@@ -341,11 +354,15 @@ required  = [
   # took); a `netted` above 5 on the line above would be a double-claim.
   "PickupSourcesHaveCargo: route escrowB- short-cause=physical pid=[0-9]+ resource=LiquidFuel raw=5 netted=5 reservingRouteId=<none> reservedByRoute=0(?![0-9.])",
 
+  # ---- The holder's second window is reserved again after its first one fires (since
+  #      2026-12-23 the reservation is made anew after every window): 6 of the 10 ----
+  "ReserveCycleEscrow: route escrowA- cycle=cycle-0 context=window-fired reservedSources=1 reservedResourceEntries=1 at ut=1560",
+
   # ---- PHASE 4, the no-cargo release. Removing the holder mid-cycle drops the whole
-  #      reservation; one pid, one resource entry - the residual window's hold. The
-  #      census emitted this EXACTLY ONCE across both cells, which is itself the
-  #      statement that cell 1 never took this path ----
-  "DropRouteEscrow routeId=escrowA- droppedPids=1 droppedResourceEntries=1",
+  #      reservation; one pid, one resource entry - the residual window's hold. The same
+  #      line is printed after every window, there followed by the new reservation, so the
+  #      token binds it to the removal ----
+  "(?s)DropRouteEscrow routeId=escrowA- droppedPids=1 droppedResourceEntries=1(?:(?!DropRouteEscrow routeId=|ReserveCycleEscrow: ).)*Route escrowA- removed",
 
   # ---- IR-10, the scene-switch rebuild (cell 3, ROUTE-ESCROW-LOST-ON-SCENE-SWITCH).
   #      The production onGameSceneSwitchRequested handler clears A's hold after tick 1;
@@ -382,7 +399,7 @@ required  = [
   #      `SHORT at apply` Warn, and A's delivery is capped by the 6-2=4 deficit under the
   #      supply-cap Warn, writing 4+2=6 rather than the recorded 10. ----
   "PickupDebit: route escrowA- cycle=cycle-0 SHORT at apply",
-  "Delivery: route escrowA- cycle=cycle-0 stop=2 supply short this cycle - capping delivery to what was picked up: deficit LiquidFuel=4 heldBackHere LiquidFuel=4(?![0-9.])",
+  "Delivery: route escrowA- cycle=cycle-0 stop=2 supply short this cycle - capping delivery to what is aboard: LiquidFuel=4(?![0-9.])",
   "EscrowContention: cell=short-pickup-caps-delivery reserved=1 shortPickup=1 deliveryCapped=1 routeA=escrowA- sourcePid=[0-9]+ stored=15 drainedTo=2 pickedUpWindow0=4 pickedUpWindow1=2 recordedDelivery=10 supplyDeficit=4 pickedUp=6 delivered=6",
 
   # ---- per-cell summaries: the four phase outcomes AND the measured invariant in one

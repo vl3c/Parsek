@@ -114,12 +114,12 @@ namespace Parsek.Tests.Race
         public void ManyDifferences_AreCounted()
         {
             RaceDisclosure many = Of(Mods(Enumerable.Range(1000, 9000).Select(i => new string('m', 50) + i + " 1").ToArray()), null);
-            string start = "Shared just now. Tick to see WWWWWWWWWWWWWWWWWWWWW...'s flights, from the next scene on.";
+            string start = "Shared just now. Tick to see WWWWWWWW's flights, from the next scene on.";
             Assert.Equal(start + " Other mods: " + new string('m', 50) + "1000 added, " + new string('m', 50) + "1001 added +9000.",
-                Hover(many, false, new string('W', 64)));
+                Hover(many, false, new string('W', 8)));
             // The mods are always said, by their number when the settings leave no room for a name.
             many.Settings.AddRange(RaceDifficulty.Keys);
-            Assert.Equal(start + " Other settings: quickloading, reverting flights, auto-hire, crew respawn, respawn time, part entry purchase, stock vessels +34. Other mods: 9002.", Hover(many, false, new string('W', 64)));
+            Assert.Equal(start + " Other settings: quickloading, reverting flights, auto-hire, crew respawn, respawn time, part entry purchase, stock vessels, indestructible facilities +33. Other mods: 9002.", Hover(many, false, new string('W', 8)));
         }
 
         [Fact]

@@ -1,5 +1,94 @@
+using System;
+
 namespace Parsek
 {
+    /// <summary>
+    /// The turn of one window of a looped flight that starts at a moon
+    /// (<c>Reaim.MoonLaunchTurns</c>, todo REAIM-MOON-LAUNCH): up to the recorded instant the ship leaves
+    /// the planet's SOI everything is drawn <see cref="Degrees"/> further round the planet's pole than it
+    /// was recorded. The orbits are handed out turned; a recorded ground-fixed sample drawn at its recorded
+    /// place in space (a body the flight only orbits) takes the turn here, as seconds of its body's spin. On
+    /// a body the flight stood on, the ground itself has turned by it with the moon's orbit.
+    ///
+    /// <para>A moon whose orbit is tilted (Minmus) does not go round the planet's pole, so there the turn
+    /// is about the moon's own orbit normal, for both bodies: no number of seconds of spin says it, and the
+    /// samples take it as a rotation (<see cref="TiltOf"/>). Plain numbers.</para>
+    ///
+    /// <para>The turn of a window that ends in orbit round its target (<see cref="AtArrival"/>) is one too:
+    /// nothing waits for the target to spin there, so a recorded ground-fixed sample drawn at its recorded
+    /// place in space has to take the turn its orbits took.</para>
+    /// </summary>
+    internal sealed class LaunchSideTurn
+    {
+        private readonly string planet, moon;
+        private readonly double planetDaySeconds, moonDaySeconds;
+        private readonly LaunchTurnAxis axis;
+
+        internal double Degrees { get; }
+        /// <summary>The recorded instant the turn begins: the arrival at the target on a turn made
+        /// <see cref="AtArrival"/>, else the start of the flight.</summary>
+        internal double StartUT { get; private set; } = double.NegativeInfinity;
+        /// <summary>The recorded instant the ship leaves the planet's SOI: nothing is turned from here on.</summary>
+        internal double EndUT { get; }
+
+        internal LaunchSideTurn(double degrees, double endUT,
+            string planet, double planetDaySeconds, string moon, double moonDaySeconds, LaunchTurnAxis axis = null)
+        {
+            Degrees = degrees;
+            EndUT = endUT;
+            this.planet = planet;
+            this.planetDaySeconds = planetDaySeconds;
+            this.moon = moon;
+            this.moonDaySeconds = moonDaySeconds;
+            this.axis = axis;
+        }
+
+        /// <summary>The turn of the orbits round <paramref name="target"/> from
+        /// <paramref name="arrivalUT"/> on, about that body's pole. Pure.</summary>
+        internal static LaunchSideTurn AtArrival(double degrees, double arrivalUT, string target, double targetDaySeconds)
+            => new LaunchSideTurn(degrees, double.PositiveInfinity, target, targetDaySeconds, null, 0.0)
+                { StartUT = arrivalUT };
+
+        /// <summary>True when the turn's (first) body is <paramref name="bodyName"/>. Pure.</summary>
+        internal bool IsAt(string bodyName) => string.Equals(bodyName, planet, StringComparison.Ordinal);
+
+        /// <summary>True on a turn made <see cref="AtArrival"/>.</summary>
+        internal bool IsArrival => !double.IsNegativeInfinity(StartUT);
+
+        /// <summary>True when the turn is about the moon's tilted orbit normal, not the pole.</summary>
+        internal bool Tilts => axis != null;
+
+        /// <summary>The turn of a sample on <paramref name="bodyName"/> in that body's own frame as it stands
+        /// at <paramref name="ut"/>; false on any other body and on a turn about the pole. Pure.</summary>
+        internal bool TiltOf(string bodyName, double ut, out TrajectoryMath.AxisTurn turn)
+        {
+            turn = default(TrajectoryMath.AxisTurn);
+            if (axis == null)
+                return false;
+            bool atPlanet = string.Equals(bodyName, planet, StringComparison.Ordinal);
+            if (!atPlanet && !string.Equals(bodyName, moon, StringComparison.Ordinal))
+                return false;
+            double day = atPlanet ? planetDaySeconds : moonDaySeconds;
+            double rotation = (atPlanet ? axis.PlanetInitialRotationDeg : axis.MoonInitialRotationDeg)
+                + (day != 0.0 ? 360.0 * (ut / day) : 0.0);
+            turn = TrajectoryMath.AxisTurn.About(
+                TrajectoryMath.AxisTurn.About(new Vector3d(0.0, 0.0, 1.0), -rotation).Rotate(axis.Normal), Degrees);
+            return true;
+        }
+
+        /// <summary>The longitude shift (seconds of <paramref name="bodyName"/>'s spin, positive is back)
+        /// that turns a sample there forward by <see cref="Degrees"/>; 0 on any other body and on a turn that
+        /// <see cref="Tilts"/>. Pure.</summary>
+        internal double ShiftSecondsFor(string bodyName)
+        {
+            if (axis != null)
+                return 0.0;
+            double day = string.Equals(bodyName, planet, StringComparison.Ordinal) ? planetDaySeconds
+                : string.Equals(bodyName, moon, StringComparison.Ordinal) ? moonDaySeconds : 0.0;
+            return -Degrees / 360.0 * day;
+        }
+    }
+
     /// <summary>
     /// The launch-side loiter cuts of a re-aimed loop as a function of recorded time (todo
     /// REAIM-CUT-PARKING-BURN-OFF-ORBIT; the rule and why are in GhostPlaybackLogic.LaunchCutShift.cs).
@@ -19,6 +108,30 @@ namespace Parsek
         /// drawn where they stand in space on every lap (<c>LoopTurnBack.TurnedConicBody</c>). The moon
         /// turns under them through the wait, and the recorded time of a lap does not tell which lap it is.</summary>
         internal string InertialConicBody { get; set; }
+
+        /// <summary>The window's turn, null on every unit but a moon launch that turns.</summary>
+        internal LaunchSideTurn Turn { get; set; }
+
+        /// <summary>The turn the window's orbits round its target took, null on every window but one that
+        /// ends in orbit there and turned.</summary>
+        internal LaunchSideTurn ArrivalTurn { get; private set; }
+
+        /// <summary>The window's turn at recorded time <paramref name="recordedUT"/>: <see cref="Turn"/>
+        /// before its end, <see cref="ArrivalTurn"/> from its start on, else null. Pure.</summary>
+        internal LaunchSideTurn TurnAt(double recordedUT)
+            => Turn != null && recordedUT < Turn.EndUT ? Turn
+                : ArrivalTurn != null && recordedUT >= ArrivalTurn.StartUT ? ArrivalTurn : null;
+
+        /// <summary>This clock (or, for a null one, a clock that shifts nothing) with
+        /// <paramref name="arrivalTurn"/>. Pure.</summary>
+        internal static LaunchCutClock WithArrivalTurn(LaunchCutClock clock, LaunchSideTurn arrivalTurn)
+            => new LaunchCutClock(clock?.cutEnds ?? new double[0], clock?.cutLengths ?? new double[0],
+                clock?.EndUT ?? double.NegativeInfinity)
+            {
+                InertialConicBody = clock?.InertialConicBody,
+                Turn = clock?.Turn,
+                ArrivalTurn = arrivalTurn,
+            };
 
         /// <summary><paramref name="cutEnds"/> and <paramref name="cutLengths"/> are one entry a cut.
         /// Plain numbers, so the ghost state can hold this without naming the playback logic.</summary>

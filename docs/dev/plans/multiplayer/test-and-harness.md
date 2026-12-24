@@ -1,7 +1,7 @@
 # Race test and harness machinery - implementation plan
 
-Status: PLAN (2026-11-14, reviewed 2026-12-22). Merged: T-01 to T-07, T-10, T-38, T-44, T-45, T-49,
-T-54, T-59 and T-60 (pull requests in `task-index.md` section A). Design sections
+Status: IN PROGRESS (2026-11-14, reviewed 2026-12-22). Merged by 2026-12-23: T-01 to T-07, T-10, T-12,
+T-13, T-16, T-20, T-29, T-30, T-38, T-43 to T-45, T-49, T-54, T-59 and T-60 (pull requests in `task-index.md` section A). Design sections
 covered: 11 (in full), the gates of 6.4, 10 (log tags as test anchors), 15.8, 15.10 (harness-made
 opponents, the seed only), 15.14. Phases: R0b (the day-one tasks), then alongside R1 to R6; one
 optional task (T-34) on the parallel runner, which is on main.
@@ -266,10 +266,9 @@ warning. Every race lane that creates, joins or loads a race save therefore runs
 RACE-9 to RACE-11 included, and SITES-1 and SITES-3), where the check passes with no
 difference. One lane stays on `stock-minimal` on purpose and proves the warning path: SITES-2
 (R2-13). A lane answers a warning only through the seam arg `unscoredConfirm` (R1-20),
-whose default `cancel` makes an unexpected warning fail the step at once. Three more lanes stay
-off `stock-tree` on purpose: RACE-15 (T-41, `stock-minimal`, the launch warning), RACE-16
-(T-42, `modded-compat`, the refused load) and RACE-17 (T-42, `stock-minimal`, the refused load
-with play without scoring off). RACE-0 (T-07, a stock baseline) and RACE-20 (T-44, a
+whose default `cancel` makes an unexpected warning fail the step at once. Two more lanes stay
+off `stock-tree` on purpose: RACE-16 (T-42, `modded-compat`, the refused load) and RACE-17 (T-42,
+`stock-minimal`, the refused load with play without scoring off). RACE-0 (T-07, a stock baseline) and RACE-20 (T-44, a
 single-player save) load no race save and stay on `stock-minimal`.
 
 Tier and tag (2026-11-15): every race lane (RACE, SITES, RCA, RCB, RCI) is `tier = "operator"`, as
@@ -624,6 +623,8 @@ Dropped: replaced by R1-10 and R1-11 (OV-01).
   join in an empty folder, a taken look, and `set-folder` on the race's own folder answered `changed=false` (T-12).
   The order of the writes is read off a new token `wrote=save,players/<id>/player.cfg[,race.cfg]` on
   the `[Race] Create:` / `Join:` / `StartOver:` line, which names each file after it is written.
+  Since the exchange landed, every game shares an empty standing soon after it starts, so each joiner reads
+  `late=true`, a taken name has no `nothing-shared`, and Ana's game loaded again has a `lastSync`.
   Before a flight xUnit `Race1LaneLogTests` plays the lane's steps through the code that writes the
   lines and matches every required and forbidden pattern of the spec, and shows for seventeen kinds
   of defect that the lane goes red.
@@ -827,7 +828,8 @@ Dropped: replaced by R1-06 (OV-11).
     its own: each of the two either shares to the end or has stopped (`two-computers`) or is held (`shared-newer:`), and
     nothing goes back and forth any more. Then only one goes on, as the message says (`RaceSim.FlyOnAfterTheFight`): it flies twice, and
     every rival has to go by its newest standing. When both had stopped, its save is loaded again first. A PC without
-    its race directory has to agree like any other since R3E-29. R1-27 (the later joiner moves) adds its own.
+    its race directory has to agree like any other since R3E-29. R1-27 added its five told cases, and the players of
+    `SimShape.Race` join on one site in one look: at rest no look is worn twice, and of two on one site the later has flown.
   - **What a person changed in the own subfolder is no longer put back by hand** before the end is judged, but
     for what no game can heal: a `race.cfg` that was changed and not deleted, and the files of a player who also lost his
     own copy of one (`RaceSimChecks.PutBack`).
@@ -852,6 +854,12 @@ Dropped: replaced by R1-06 (OV-11).
 - **Registers:** seam doc, hlib.
 - **Size:** S. **Depends on:** T-12, R3E-17, R3E-18. **PC:** through T-24.
 - **Risk:** low.
+- **As built (2026-12-23, branch `mp/t-28-race-6`, `sync` only):** the verb starts nothing. It gives the
+  exchange its frames and answers when the poll of this scene has gone through the folder, nothing is
+  at work and at least 1.5 s have passed (the host looks once a second for what the player did). It
+  answers `lastSync=`, `ownSeq=`, `ownFlights=`, `rivals=` and per rival `rival<i>=<id>,<seq>,<flights>,<files
+  here>/<files named>`; reasons and refusals are in the log's own `[RaceSync]` lines. Refused in a flight
+  (`racecommand-in-flight`), where the folder is not touched. `offline|online` is not built.
 
 ### T-20 `ListHandles kind=rivals`
 
@@ -885,11 +893,42 @@ keeps the structure facets.
   `[expectations.race]`. Structure windows are report-only until armed per spec
   (`PARSEK-FAIL(race-structure)`), armed through the same allowlist discipline as
   `saveParse`; the leak scan stays gated (T-38).
+  As built (2026-12-23): a module of its own, `harness/lib/racestructure.py`, joined into
+  the row by `raceparse.evaluate_race_parse`, as T-38's folder half is. The windows are
+  `[expectations.race.structure]` with a `gating` key of their own, one
+  `[[...structure.player]]` row per player, named by site slot because player ids are new
+  in every run. Eleven facets (`harness/README.md` "The structure facets"); one read from
+  nothing reds. The armed set is `RACE_STRUCTURE_ARMED_SPECS` in `test_hlib.py`, empty: a
+  `*ARMED_ALLOWLIST` name is taken by the saveParse roster. T-59's harvest calls the same
+  facets. No facet reads the rival cache; the importer's own lines say what it applied.
+  What the waiting lanes can declare:
+  - RACE-2 (T-24), over `three-rivals-faults` with the lane's own player at slot 3: slot 0
+    `latestComplete = 2, links = 1, unusable = 0`; slot 1 `latestSeq = 2, latestComplete = 1,
+    behind = 1, unusable = 1`; slot 2 `latestSeq = 3, latestComplete = 2, brokenLinks = 1,
+    unusable = 1`. That is the folder unchanged by the import. The leak scan reads PASS
+    over it (T-24).
+  - RACE-8 (T-25): `gaps = 0`, `brokenLinks = 0`, `latestSeq` exact (nothing exported by the
+    second sync), and after the heal `changedFiles = 0`, `missingFiles = 0`, `mirrorDiffs = 0`.
+  - RACE-6 (T-28), declared since 2026-12-23, report-only until its reading runs: slot 0 (Ana) every
+    facet, three shares or more and no fault; slot 1 (Bob) one share, so `links = 0`, no `brokenLinks`
+    and no payload facet (nothing to read). `mirrorDiffs` reads the `-a` and `-b` `snapshotSaves`. Every
+    window holds over the folder and the saves that `Race6LaneLogTests` makes with the game's own exchange.
+  - RACE-12 (T-33): the whole row for the flown rival, and the harvest refuses the folder if
+    it does not hold together.
+  - The board oracle (T-51): `racestructure.read_standing` and `measure` find the newest whole
+    standing of each player.
+  - The integration variants (T-55) and RACE-13 (T-34): "folder well-formed" is `players`,
+    and per slot `brokenLinks = 0, unusable = 0, missingFiles = 0, changedFiles = 0`.
 - **Proof:** `test_raceparse.py` over folders the T-16 writer produced (copied in as text
   test data); a currency cell that the copied test data equals what T-16's writer produces
   today (the T-17 pattern: rebuilt into a temp folder by the env-gated writer and compared,
   so a format change in R3 reds here, not in a lane); a smoke run with `_fake_ksp`; a cell
-  that every verdict subkind is in hlib's verdict table.
+  that every verdict subkind is in hlib's verdict table. As built: `test_racestructure.py`
+  over T-17's committed races and the golden race of the format tests, not over copies:
+  T-17's `RaceFolderBuilderTests.ACommittedFolder_IsWhatTheWritersMakeToday` already is the
+  currency cell. Each facet is reddened alone by one spoiled thing, and once over nothing;
+  `RaceSourceSyncTests` holds the reader's names and limits to the C# readers'. Row, verdict
+  and smoke cells in `test_raceparse`, `test_hlib` and `test_run_smoke`.
 - **Registers:** `harness/README.md` verifier list; `design-autotest-harness-core.md`
   verdict subkinds; `ARMED_ALLOWLIST` grows a race block entry when one is armed.
 - **Size:** M. **Depends on:** T-05, T-03, R3E-04, T-38; soft: R3E-19 (the witness-log
@@ -914,7 +953,10 @@ Dropped: replaced by R3W-29 (OV-20).
   the last good state kept; `ListHandles kind=rivals`. R3W-20's pull request adds the
   Tracking Station step (`LoadGame scene=trackstation` with the rival map objects present
   and guarded), so the refusals fly three waves earlier.
-- **Proof:** lane; `raceParse` leak scan gated.
+- **Proof:** lane; `raceParse` structure windows armed (T-21 lists them), and the leak scan
+  armed too: over this folder it reads PASS, with Bela's half standing and Cora's newer
+  standing noted as `unread` and Ada's conflict copies read like the files they are copies of
+  (T-38, `test_the_fixture_with_every_fault_has_no_leak`).
 - **Registers:** catalog, D19 `import`, `refusal`, status.
 - **Size:** S. **Depends on:** T-17, T-19, T-20, T-21; soft: R3W-20 (the Tracking Station
   step). **PC:** yes.
@@ -973,7 +1015,8 @@ Dropped: replaced by R3W-29 (OV-20).
 ### T-28 Lane RACE-6-two-saves-in-turn
 
 Split on 2026-11-15: T-39 lands the same spec's first form (exchange through the seam only,
-no ghost, no board line) three waves earlier; this task completes it.
+no ghost, no board line) three waves earlier; this task completes it. What each remaining step waits
+for: todo MP-RACE6-SECOND-FORM.
 
 - **Change:** operator, tag `race`. A creates (a test game, R1-23), quicksaves, flies the
   campaign's first flight shape: the stock Jumping Flea launched from the VAB with `GoToEditor` /
@@ -983,8 +1026,9 @@ no ghost, no board line) three waves earlier; this task completes it.
   ghost launches from site 0 (`ListHandles kind=rivals`), A's board row is present and A holds it
   (a test game, so A's flight scores; `ListHandles kind=board`), B's ledger untouched (`RunTests
   LedgerGroundTruth`). Then A loads the pre-flight quicksave and exports: R3E-22's message "1
-  shared flight left the race" is logged once on A's side (`[RaceSync] Message posted:`); B syncs:
-  the ghost and the row are gone. Then A opens a Mission Rewatch of that flight and issues
+  shared flight left the game" is logged once on A's side (`[RaceSync] Message posted:`); B syncs:
+  the ghost and the row are gone. (Since R3E-17 a loaded save takes a flight back only once the player
+  has done something in it, so A upgrades a building between the load and the export: T-39.) Then A opens a Mission Rewatch of that flight and issues
   `RaceCommand action=sync`: nothing is shared or imported while it runs and the log names the
   reason (R1-25); after leaving it, the next sync works and the share number has not gone back.
   Design 11's first and third lanes in one spec, per "reuse a host's flight". From R4-04 on, its
@@ -1046,17 +1090,15 @@ staged race in their own pull requests (R3W-09, R3W-20).
   lands; a category whose first test lands later joins its host's comma list in that pull
   request, and after a host lands every new test in a category it hosts re-pins that host
   in its own pull request (section 6).
-- **As built (2026-12-23; flown green with its first fourteen cells, 13 passed and 1 skipped).** RACE-9 hosts all five categories: `RaceMode` 9 (R1-21 brought one, R1-20 two),
-  `RaceSites` 4, `RaceExchange` 3, `SpaceRace` 2, `RaceLooks` 2, `multi:5` 20, predicted 19 passed
+- **As built (2026-12-23; flown green with all twenty cells, `2026-12-23_1006`).** RACE-9 hosts all five categories: `RaceMode` 9 (R1-21 brought one, R1-20 two),
+  `RaceSites` 4, `RaceExchange` 3, `SpaceRace` 2, `RaceLooks` 2, `multi:5` 20, 19 passed
   and 1 skipped (`SharedFilesAreDerivedInSteps`, which needs a committed flight this save has not).
-  The split is interim until all twenty have flown, and the own line of each of the 19 is required
-  meanwhile, so another skipped cell is red. xUnit `Race9LaneLogTests` matches every pattern before a flight.
+  Every split is pinned whole, and the own line of each of the 19 is required too. xUnit `Race9LaneLogTests` matches every pattern before a flight.
 - **To join RACE-9, a pull request edits:** the lane's `RunTests` list and its `runtests start`
   line with `multi=`; the category's `BATCH_COMPLETE` line and the aggregate's; the cell's own
   line; the row in `MultiCategoryBatchWiringGroupTests.GROUP`; `Race9LaneLogTests` (its list, its
   tallies, the new line); the category's row in the inventory; the regenerated
   `flight-profiles.md`. A cell in a category it already hosts moves that total and the aggregate's.
-  Next to come: R5-14's second cell of `RaceLooks`.
 - **Proof:** the lane; pinned through `INTERIM_PIN_IDS` until its first flight, then whole.
 - **Registers:** `MultiCategoryBatchWiringGroupTests.GROUP` (test_hlib.py:7807), catalog,
   autotest-status, D19 `ingame`.
@@ -1254,11 +1296,36 @@ so it is flown last, and only in such a window (2026-12-22).
     every red including `snapshot-save-missing`, so it only replaces a PASS. The mutator is
     `mutation_check.py --race-only` (`mutsave.mutate_race_leak`); it appends the rival id
     to a sidecar of each archived save and asks `hlib.classify_verdict` for the red.
+  - Extended (2026-12-23): the row also reads the SHARED FOLDER for what must never cross
+    (design 4.3, 6.1, 6.3, 7.12). `harness/lib/racefolder.py` `scan_folder` goes by lists of
+    the files, nodes and keys the exporter may write, unpacks trajectories and ghost
+    snapshots, and holds every value against the lane's saves (kerbals, save names,
+    uncommitted flights) and the PC's account and computer name. Armed by the same key,
+    `PARSEK-FAIL(race-folder-leak)`, checked right after `race-isolation`. The classes, and
+    what the scan cannot see, are in `harness/README.md` "The raceParse row". A pull request
+    that shares a new key names it in `racefolder.py` (`WriterSourceSyncTests` reds until
+    then); `MILESTONES`, `DISCLOSURE`'s two lists (R3E-11, R3E-15) and `.parsek-part`
+    (R3E-16) are in it already. Until R3E-16 a lane's folder holds `race.cfg` and
+    `player.cfg` alone, so the standing and payload rules have only the golden folders and
+    T-16's builder behind them.
+  - Corrected after review (2026-12-23): only what the build under test wrote is held to the
+    lists. A sync program's files and conflict copies do not red by name; a leftover is judged
+    as the file it would have become; a torn standing is T-21's; the harness's own edit
+    comment is taken off; a rival's newer keys and formats are notes (`unjudged`, `unread`);
+    a mission that was committed and is `isActive` again after a quickload does not red; a
+    folder without the standing that a save says it shared is an error; and no finding
+    prints the value it found.
+  - Lanes: every spec with `[fixture.race]` has the extended row. Armed: RACE-1, RACE-9.
+    Report-only: SITES-1 (arms at its next flight), SITES-3 (removes the first race's files,
+    so that race's save has no rival to look for), RACE-19 (spoils its save's race section)
+    and PAIR-1a / PAIR-1b (their folder holds no race). RACE-0, RACE-20, RACE-21 and RACE-22
+    have no race folder and no row. Every later race lane arms from its first flight.
 - **Proof:** a `_fake_ksp` smoke cell with a planted rival id in the produced save (red) and
   one without (green); the mutator's own cell; a cell that `race-isolation` is in hlib's
   verdict table. As built: `RaceParseRowTests` (test_raceparse), `RaceParseRowSpecTests`
   (test_hlib), `RaceParseRowSmokeTests` (test_run_smoke), `RaceLeakMutatorTests`
-  (test_mutsave).
+  (test_mutsave); for the folder half `test_racefolder` (each leak class planted alone, the
+  golden folders clean, the save's own files not, the C# key lists).
 - **Registers:** `harness/README.md` verifier list; `design-autotest-harness-core.md`
   verdict subkinds; `mutation_check.py`'s mutator list.
 - **Size:** S. **Depends on:** T-03, T-05. **PC:** no.
@@ -1273,7 +1340,7 @@ so it is flown last, and only in such a window (2026-12-22).
   `RaceCommand status` shows the last export); A quicksaves before the flight. Save B joins
   (`as=`) and imports at Space Center entry (R3E-17's tick, R3E-18's import line;
   `RaceCommand status` shows A's latest seq). A loads the quicksave and exports: R3E-22's
-  "1 shared flight left the race" is logged once (`[RaceSync] Message posted:`); B syncs and
+  "1 shared flight left the game" is logged once (`[RaceSync] Message posted:`); B syncs and
   A's recording is gone from B's import. No ghost and no board line: those join with T-28.
 - **Proof:** the lane; T-38's leak scan gated; a source-sync cell for each log literal the
   lane pins.
@@ -1281,6 +1348,17 @@ so it is flown last, and only in such a window (2026-12-22).
 - **Size:** M. **Depends on:** R3E-17, R3E-18, T-03, T-04, T-38, R1-11. **PC:** yes.
 - **Risk:** medium; it is the first lane in which a real exporter feeds a real importer, so
   it is where the exchange's first defects show.
+- **As built (2026-12-23, branch `mp/t-28-race-6`, never flown),** where it differs from the above:
+  - The flight is not flown: a Flea recorded for 3 s on the pad, put into orbit by `CheatTeleport
+    op=orbit-direct` and committed there, so no kRPC and about 115 to 145 s. Stock pays the first orbit, and the
+    row goes to both boards; the teleport's mark keeps it from scoring, so it has no holder.
+  - After the load of the save from before the flight there are two steps, because R3E-17 holds a
+    withdrawal until the player does something: a sync that must change nothing (`reason=withdrawal`), then
+    a Tracking Station upgrade and the sync that takes the flight out. The race is created with stock's Easy
+    funds, which pay for it.
+  - `RaceCommand action=sync` prints the share numbers, so no `status` step. `kind=board` is read for the
+    players, their share numbers and the row, which must be gone after the withdrawal.
+  - `Race6LaneLogTests` plays the lane on real files through the real exporter, transport and importer.
 
 ### T-40 Lane RACE-14-scoring-marks; `kind=board` and `RaceCommand status` show every mark
 
@@ -1302,41 +1380,53 @@ so it is flown last, and only in such a window (2026-12-22).
 - **Size:** M. **Depends on:** T-17, T-19, T-30, R6-12, R6-02, R6-03. **PC:** yes.
 - **Risk:** low.
 
-### T-41 Lane RACE-15-content-check-launch-warning (stock-minimal)
+### T-41 Lane RACE-15-content-check-launch-warning (stock-tree)
 
-- **Change:** lane `RACE-15-content-check-launch-warning` on `stock-minimal` (the tree
-  differs, so R1-20's check warns): create with `unscoredConfirm=continue`, then build and
-  launch a craft that carries a part outside the counted sets (a MechJeb2 part, which every
-  profile installs; the exact part is checked against the pinned build when the spec is
-  written): R1-22's launch warning shows (`UiAction op=dialog` names it, and its log line is
-  pinned); answer Continue, fly, commit, `sync`; `RaceCommand status` reports the content
-  differences and the flight's uncounted part.
-- **Proof:** the lane; a source-sync cell for the warning's log literal.
+- **Change:** lane `RACE-15-content-check-launch-warning` on `stock-tree`: a race sandbox laid
+  over `fresh-sandbox` (T-48) loads without a question, the stock Jumping Flea with a MechJeb2
+  part on it (`Uncounted Flea`) takes off, and R1-22's message comes once, as it leaves the pad,
+  and names that part alone.
+- **As built (2026-12-23), what changed from the plan:** `stock-tree` and not `stock-minimal`:
+  SITES-2 already proves the question about the install, and only where nothing differs does the
+  lane show that the other parts of the craft count. The warning is a screen message and not a
+  dialog, so its log line is pinned and a picture is taken. `RaceCommand` has no `sync` and its
+  `status` names neither differences nor parts yet: committing and sharing that flight, and a dock
+  that brings such a part, are left for the lane of T-19 or later.
+- **Proof:** the lane; xUnit `RefusedLoadLaneLogTests` plays its load and its launch through the
+  code that writes the lines and matches every pattern.
 - **Registers:** catalog, D19 `content-check`, status, tag `race`.
-- **Size:** S. **Depends on:** R1-20, R1-22, R1-11, T-03, T-04. **PC:** yes.
-- **Risk:** low; the one assumption is that a counted-set miss can be built from the
-  profile's own parts.
+- **Size:** S. **Depends on:** R1-20, R1-22, T-48, and the first content table (R1-19) in the
+  build. **PC:** yes.
+- **Risk:** low.
 
-### T-42 Committed race-save fixtures and the refused-load lanes RACE-16, RACE-17
+### T-42 The refused-load lanes RACE-16, RACE-17
 
 - **Change:**
-  - Two race saves made by RACE-1 (T-13; snapshotted through T-04) are harvested with
-    `harvest_bdock_station.py --keep-parsek` into `harness/fixtures/saves/race-save-slot0`
-    and `race-save-slot1`, with their shared folder under `harness/fixtures/race/`; the
-    committed-set cell (`test_fixture_set_is_exactly_the_committed_set`) grows by two.
+  - Both lanes lay the race overlay `career-no-unscored` (T-48, seat 1) over `fresh-career`.
   - Lane `RACE-16-refused-load-modded-kerbin` on `modded-compat` (it loads Kopernicus): load
-    the slot 1 save; R2-02's refusal (`kerbin-changed mod:Kopernicus`) is logged, the race scenario stays
-    inert and the save is not changed (design edge 24).
+    the save; R2-02's refusal (`kerbin-changed mod:Kopernicus`) is logged, no gate opens
+    and the race's part of the save is not changed (design edge 24; the harness step
+    `raceSave op=unchanged`).
   - Lane `RACE-17-unscored-off-at-load` on `stock-minimal`: load a race save whose creator
     turned "allow play without scoring" off; the load is refused with R1-20's reason (edge
     32).
   - Optional cell `RACE-18-older-build-keeps-mark`: after `provision.py --parsek-dll` with
     an older build, the race save loads inert and keeps its mark (edge 22). It is flown only
     by hand, because a lane cannot provision.
-- **Proof:** the lanes; the fixture cells.
-- **Registers:** fixtures README, catalog, D19 `refused-load`, status.
-- **Size:** M. **Depends on:** T-13, R2-02, R1-20. **PC:** yes.
-- **Risk:** low; a fixture made on `stock-tree` and loaded on another profile is the point.
+- **As built (2026-12-23), what changed from the plan:** the plan harvested two saves of RACE-1.
+  They would not serve RACE-17 (RACE-1's race allows play without scoring), and one flown before
+  the first content table names none. Neither race can be made on the lane's own install, which
+  refuses to create it. So T-48's writer makes the save, and nothing is harvested. RACE-18 is
+  not built.
+- **Untouched** means the race's mark and every file under `Parsek/`. Stock writes `persistent.sfs`
+  itself, in its Load button, before Parsek is asked (decompiled
+  `MainMenu.OnLoadDialogPipelineFinished`), so the file's other lines are not compared.
+- **Proof:** the lanes; xUnit `RefusedLoadLaneLogTests`; the `raceSave` cells of
+  `test_raceoverlay.py`.
+- **Registers:** harness README, catalog, D19 `refused-load`, status.
+- **Size:** M. **Depends on:** T-48, R2-02, R1-20; RACE-17 also on the first content table (R1-19)
+  in the build. **PC:** yes.
+- **Risk:** low.
 
 ### T-43 Lane RACE-19-setup-screens: setup screens through the seam
 
@@ -1418,6 +1508,9 @@ so it is flown last, and only in such a window (2026-12-22).
 - **Registers:** `harness/README.md` parallel runs.
 - **Size:** S. **Depends on:** the owner's go. **PC:** no.
 - **Risk:** low.
+- **As built:** #2643 (2026-11-16). Since 2026-12-23 the push run always uses GitHub's runners
+  (`IS_BRANCH_PUSH` in `scripts/ci_pick_runner.py`), so it takes no PC runner from a pull request;
+  what the run has cost and found so far is in `docs/dev/ci.md`.
 
 ### T-46 Sites tolerance comparator (`ListHandles kind=sites ... tolerance=`)
 
@@ -1486,8 +1579,13 @@ so it is flown last, and only in such a window (2026-12-22).
 - **As built, first half (2026-12-23):** the block, its validator and the staging step
   (`harness/lib/raceoverlay.py`, `run.stage_race_overlay`; `harness/README.md` "The race
   overlay"). One folder per race, one `slot<N>/` per seat, each with `race-scenario.cfg` and
-  `Race/`. The writer, its currency test and the first committed overlay are the second half
-  and wait for R1-12 and R1-23 (todo RACE-OVERLAY-WRITER).
+  `Race/`.
+- **As built, second half (2026-12-23, with T-41 and T-42):** xUnit `RaceOverlays` seats a player
+  of T-17's folder builder through R1-12's start over (`RaceJoinPlan`), so mark, race file, join
+  record and `local.cfg` are the mod's own bytes; `RaceOverlayTests` compares the committed files
+  with a fresh write (`PARSEK_WRITE_RACE_FIXTURES=1` writes them). Overlays: `career-no-unscored`
+  seat 1, `sandbox` seat 0. The twin overlays of `cs-career-mc1` came with T-50 (`cs-career`,
+  seats 0 and 2).
 
 ### T-49 Campaign chain runner
 
@@ -1543,6 +1641,28 @@ so it is flown last, and only in such a window (2026-12-22).
 - **Registers:** `harness/README.md`, catalog.
 - **Size:** M. **Depends on:** T-03, T-12, T-19, T-30, T-48. **PC:** no.
 - **Risk:** low; specs are generated, never hand-copied.
+- **As built (2026-12-23, branch `mp/t-50-campaign-generator`).** The table is
+  `harness/campaigns/schedules/race-mun.toml`, the rules `harness/lib/racecampaign.py` (pure), the
+  command `tools/build_race_campaign.py` (`--check` for a look). It writes T-53's three lanes and the
+  ladder `campaigns/race-mun.toml`; `harness/README.md` "The race campaign". What the plan did not
+  have, or had otherwise:
+  - The folder did not pass from lane to lane: T-49's runner handed over the save alone. A stage now
+    names the lane whose folder it starts from (`raceFrom`), the runner harvests that folder with
+    T-59's own code, and `run.py --race-from` stages it for a lane whose spec says
+    `sharedFolder = "handover"`. So RCB-1 and RCA-2 fly only through the runner.
+  - The first lane cannot start from an empty folder: the overlay's race is not in it and the
+    exchange has nothing to join. It starts from the committed folder `fixtures/race/campaign-start`,
+    where both have joined and nobody has flown.
+  - Twins do share something: the Flea flight in `cs-career-mc1`, with its recording and mission id. Both
+    export it, so the leak scan read it as the rival's. It leaves out the flights of the fixture an
+    overlay is laid over (`raceparse.host_flight_ids`).
+  - `Kerbin/ReturnFromOrbit` and `Mun/ReturnFromFlyBy` are no rows of `standard-1`; section 4b's table
+    no longer has them, and the generator refuses a schedule that names one.
+  - The gate column has two values, `synced` and `shared`: up to the board after the load, or the one
+    after the flight as well. The structure facets are written report-only.
+  - Player B is at seat 2 from the first lane (stage S3 with S1 and S2).
+  - The board after the flight is read before the lane's ground truth, and one more exchange before
+    the save keeps the quit from cutting a copy off.
 
 ### T-51 Board oracle and its mutation checks
 
@@ -1583,10 +1703,9 @@ Landed with R3E-11 (2026-12-23), whose table it proves; it needs no simulator.
 ### T-53 First change of hands: lanes RCA-1, RCB-1, RCA-2 (stages S1, S2)
 
 - **Change:** the first flight of three lanes T-50 generates (no spec is hand-written here),
-  on twin overlays of `cs-career-mc1` (A at slot 0, B at slot 1, T-48), flown in turn on
+  on twin overlays of `cs-career-mc1` (A at slot 0, B at slot 2, T-48), flown in turn on
   one install: `RCA-1` (A flies CS-4 on day 3 and exports), `RCB-1` (B syncs, sees A's rows
-  on the board, flies CS-4 on day 2, exports, and holds ReachedSpace, Kerbin/Orbit and
-  Kerbin/ReturnFromOrbit), `RCA-2`. `RCA-2` has one definition, T-57's (sync, then CS-4b
+  on the board, flies CS-4 on day 2, exports, and holds ReachedSpace and Kerbin/Orbit), `RCA-2`. `RCA-2` has one definition, T-57's (sync, then CS-4b
   and CS-5 on day 5): this task asserts on its sync head, R4-07's `Holder changed:` line
   once per row, and may end the lane's gating there; the rest of the lane flies, and its
   race assertions are armed when T-56 (MS-8) and T-57 (MS-10) need them, through T-50's
@@ -1594,6 +1713,10 @@ Landed with R3E-11 (2026-12-23), whose table it proves; it needs no simulator.
   and a regeneration, never a second spec. `RunTests LedgerGroundTruth` in each. From T-20
   on, `ListHandles kind=rivals` in flight shows the other's ghost (stage S2); before it the
   lanes fly without that step. The folder passes from lane to lane through T-59's harvest.
+  The specs are there (T-50, 2026-12-23) with the ghost read in RCB-1: after its ground truth it
+  warps to 400 s after A's launch and wants A's ship in the air. What is left is to fly them, on one
+  leased copy of `stock-tree`: `python tools/campaign_runner.py run --lease --ladder race-mun --name
+  <run>`; then the batch splits are pinned whole and the structure facets read.
 - **Proof:** the lanes; T-38's leak scan gated; the board rows exact (section 4b) up to
   RCA-2's sync head.
 - **Registers:** catalog, D19 `campaign`, status, tag `race`.
@@ -1760,7 +1883,8 @@ In MS-3, not MS-1d (2026-12-22): the variants say more once rivals live in the w
   the cache under `fixtures/saves/`; the default mode already drops `Parsek/` whole). The
   folder is checked against its `_race.listing.txt` and the folder grammar
   (`raceparse.collect_rival_ids`); the chain is logged `unchecked` by
-  `race_chain_facets` in the tool, the one place T-21's facets plug in. Committing a race
+  `race_chain_facets` in the tool, the one place T-21's facets plug in (they do since
+  2026-12-23: a broken chain is refused unless `--force`). Committing a race
   fixture regenerates the `TrajectoryCodecFixtureIdentityTests` manifest (its `.prec`
   payload sits under `harness/fixtures/`), and T-17's `fixtures/race/README.md` list
   when that lands. The same `--keep-parsek` harvest resets `Parsek/Race/local.cfg`'s
@@ -1851,12 +1975,10 @@ Player B flies the same missions, craft and research order on its own chain of f
 another site and on another schedule. T-50 generates the `RCA-k` and `RCB-k` specs from the
 CS specs and a schedule table; nobody hand-copies a spec. Both start on twin overlays of one
 fixture, so the same contract offers and applicants hold for both (contracts are local and
-never exported; recording ids and launch guids are fresh per flight, so nothing collides).
+never exported; recording ids and launch guids are fresh per flight). The flights the fixture
+already holds are the same in both saves and both share them, so they are no sign of a leak.
 
-- Before R2 lands, B is slot 1 and still launches from the stock KSC (slots exist from
-  R1-09; the move is R2-04).
-- From MS-2 on, B's overlay names slot 2: R2-12's site moves B, and whichever of R2-12 and T-50
-  lands second adds the schedule row. The specs do not change. B's science and funds margins
+- B is at slot 2 from the first lane on: R2-12 landed before T-50. B's science and funds margins
   are re-read on B's first flights at the moved site (Kerbin science per biome, spike S2;
   recovery value by distance to the moved KSC); if a node or upgrade is refused, B's schedule
   adds one cheap science hop, never an edit to A's.
@@ -1868,8 +1990,8 @@ The schedule is the knob (design 15.10: "difficulty is the schedule"). A Kerbin 
 
 | Ladder rows | Stage | Who first (race day) | Holder | What it exercises | Lanes |
 |---|---|---|---|---|---|
-| ReachedSpace, Kerbin/Orbit, Kerbin/ReturnFromOrbit | CS-4 | B (2), A (3) | B | the first change of hands; A sees "B took" on its next sync | RCA-1, RCB-1, RCA-2 (T-53) |
-| Mun/Flyby, Mun/ReturnFromFlyBy | CS-5 | A (5), B (7) | A | the holder swings back | RCA-2, RCB-2 (T-57) |
+| ReachedSpace, Kerbin/Orbit | CS-4 | B (2), A (3) | B | the first change of hands; A sees "B took" on its next sync | RCA-1, RCB-1, RCA-2 (T-53) |
+| Mun/Flyby | CS-5 | A (5), B (7) | A | the holder swings back | RCA-2, RCB-2 (T-57) |
 | Mun/Orbit | CS-6 | A (9); B on day 10 rewinds to a day-8 launch and re-flies | B, by rewind | retake by rewind (RW-15's shape on a ladder row) | RCA-3r, RCB-3r (T-56) |
 | Mun/Orbit, a second race with `noRetakes = on` | CS-6 | as above | A (B "seen first") | no retakes | RCA-3n, RCB-3n (T-56) |
 | Mun/ReturnFromOrbit | CS-6 | B opens a Re-Fly of the return after A's sync | by dates | nothing exported during a Re-Fly; a merge replaces a shared flight | RCB-3f, RCA-3f (T-56) |
@@ -1918,15 +2040,15 @@ RCB-5 (the last sync and the board oracle).
 
 | Stage | What it proves | Tasks | Wave | Joins the exit proof of |
 |---|---|---|---|---|
-| S0 | a campaign fixture loads as a race save at slot 0 and slot 1 (gate on, `RaceCommand status`, `testGame=True`); the chain runner replays CS-3 to CS-4b | T-48; T-49 | 4 (headless: T-48's hlib validator and `test_run_smoke` staging cells; first flown in T-53's lanes, wave 10); merged | MS-1b (overlay), MS-1a (runner) |
+| S0 | a campaign fixture loads as a race save at slot 0 and slot 2 (gate on, `RaceCommand status`, `testGame=True`); the chain runner replays CS-3 to CS-4b | T-48; T-49 | 4 (headless: T-48's hlib validator and `test_run_smoke` staging cells; first flown in T-53's lanes, wave 10); merged | MS-1b (overlay), MS-1a (runner) |
 | S1 | one first changes hands, no ghosts (RCA-1, RCB-1, RCA-2 to its sync head) | T-53 (T-50, T-59) | 10 | MS-1d |
 | S2 | each player sees the other's ghost (`kind=rivals` in flight) | T-53 with T-20 | 10 | MS-1d |
-| S3 | B flies from another site (slot 2) | R2-12's schedule row in T-50 | 10 (with or after T-53) | MS-2 |
+| S3 | B flies from another site (slot 2) | R2-12's schedule row, in T-50's first table | 10 (with T-53) | MS-2 |
 | S4 | retake by rewind, no retakes, Re-Fly against a rival | T-56 | 12 | MS-8 |
 | S5 | both careers to the Mun, the board oracle armed | T-57 (T-49, T-50, T-51) | 13 | MS-10 |
 
-S3 has no task of its own; it flies the change-of-hands lanes again from slot 2, with or after
-T-53 (wave 9) with MS-1d's proof, and is signed off with MS-2 (milestones are signed off in
+S3 has no task of its own; the change-of-hands lanes already fly B from slot 2, so it flies with
+T-53 (wave 9) and MS-1d's proof, and is signed off with MS-2 (milestones are signed off in
 ladder order). T-52, the headless real-ledger board, lands at wave 8, one wave before S1, so
 the first live change of hands has a headless twin.
 
@@ -1944,7 +2066,7 @@ in every campaign stage.
 | Lane | Single-player lane | Host | Extra race assertion |
 |---|---|---|---|
 | RCI-1 | RW-15-earlier-milestone | cs-career-mun4 | `MILESTONES` lists both dates; the board takes the earlier |
-| RCI-2 | RW-3-save-reload-takeback | cs-career-mun4 | "shared flights left the race" once; the next standing drops the flight |
+| RCI-2 | RW-3-save-reload-takeback | cs-career-mun4 | "shared flights left the game" once; the next standing drops the flight |
 | RCI-3 | RW-5-rewind-refly-discard | cs-career-mun4 | `sync` during the session exports nothing (`notReady`) |
 | RCI-4 | RW-6-refly-science-discard-merge | cs-career-mun4 | after the merge the superseded recording is absent from the standing |
 | RCI-5 | RW-11-refly-cheap-debris-recovery | cs-career-mun4 | the ledger is unchanged by the rival |
@@ -2098,15 +2220,15 @@ that to run `LedgerGroundTruth` beside a race category; per-site values still co
 | RACE-2-import-generator-folder | T-24 | operator | yes | 70 s | Import with every refusal of 7.15, rival map objects in the TS |
 | RACE-3-rival-ghosts-flight | T-26 | operator | no (launch) | 150 s | Rival ghosts in flight are no vessel, collider or CommNet node (seam view); a rewind keeps them |
 | RACE-4-isolation-whole-save | T-27 | operator | no (pad) | 300 s | 6.4 whole-save isolation (the one whole-save lane) |
-| RACE-6-two-saves-in-turn | T-39, T-28 | operator | no (kRPC flight) | 700 s | Real exporter to real importer; quickload drops a shared flight |
+| RACE-6-two-saves-in-turn | T-39, T-28 | operator | no (launch) | 145 s (without the ghost) | Real exporter to real importer; quickload drops a shared flight |
 | RACE-7-holder-change-folder-update | T-32 | operator | yes | 90 s | Holder change and its message |
 | RACE-8-export-self-heal-offline | T-25 | operator | yes | 70 s | Offline export, seq continuity, self-heal |
 | RACE-9 / 10 / 11 batch hosts | T-29, T-35, T-36 | operator | yes | 3 x 90 s | The race in-game categories |
 | RACE-12-flown-rival-campaign | T-33 | operator | no (kRPC) | 400 s | A flown rival folder fixture |
 | RACE-13-paired-copies | T-34 | operator (two slots) | yes | unestimated | Two live writers on one folder |
 | RACE-14-scoring-marks | T-40 | operator | yes | unestimated | Every board mark and the header marks |
-| RACE-15-content-check-launch-warning | T-41 | operator (stock-minimal) | no (launch) | unestimated | The content warning and the launch warning |
-| RACE-16-refused-load-modded-kerbin, RACE-17-unscored-off-at-load | T-42 | operator (modded-compat, stock-minimal) | yes | unestimated | Refused loads (edges 24, 32) |
+| RACE-15-content-check-launch-warning | T-41 | operator (stock-tree) | no (launch) | about 60 s | The launch warning |
+| RACE-16-refused-load-modded-kerbin, RACE-17-unscored-off-at-load | T-42 | operator (modded-compat, stock-minimal) | yes | about 45 s and 40 s | Refused loads (edges 24, 32) |
 | RACE-19-setup-screens | T-43 | operator | yes | 130 to 185 s | The Start New window, the Create, Join and Continue pages and the Settings section drawn and driven |
 | RACE-20-single-player-hosts | T-44 | operator (stock-minimal) | yes (a vessel on the home pad, as RACE-10; the cells start their own recording) | unestimated | `RaceFacts`, `RaceFactsTrackingStation` in a single-player save, one step per category and scene |
 | RCA-1, RCB-1, RCA-2 (first flight of T-50's specs) | T-53 | operator | no (kRPC) | 860 + 860 + 1195 = 2915 s (CS p50s) | The first change of hands; each sees the other's ghost |

@@ -292,7 +292,7 @@ namespace Parsek.Tests
         /// <summary>A skins=scaled plume, state or motion run offers each of the part's base-skin cases
         /// once per size, with an id of its own.</summary>
         [Fact]
-        public void AtScaledSizes_GivesEachCaseOncePerSizeOfItsPart()
+        public void AtSelectedSkins_GivesEachCaseOncePerSizeOfItsPart()
         {
             PartParityPartEntry entry = ScalableEntry();
             PartParityCaseKey Fx(string part, string state) => new PartParityCaseKey
@@ -302,9 +302,9 @@ namespace Parsek.Tests
                 Part = entry.Name, State = "deployed",
                 StateOption = new PartParityStateOption { Fgv = new PartParityFgvContext() },
             };
-            List<PartParityCaseKey> keys = PartParitySkinRules.AtScaledSizes(
+            List<PartParityCaseKey> keys = PartParitySkinRules.AtSelectedSkins(
                 new[] { Fx(entry.Name, "burn-full"), Fx("notResizable", "burn-full"), fgv, Fx(entry.Name, "burn-low") },
-                name => name == entry.Name ? entry : null);
+                name => name == entry.Name ? entry : null, PartParitySkinSelection.Scaled);
             Assert.Equal(new[] { "burn-full/scale=0.5", "burn-full/scale=2", "burn-low/scale=0.5", "burn-low/scale=2" },
                 keys.Select(k => k.State + "/" + k.Skin));
             Assert.Equal(4, keys.Select(TestCommandPartParitySweep.CaseId).Distinct().Count());

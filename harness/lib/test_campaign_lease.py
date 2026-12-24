@@ -126,11 +126,11 @@ class LeasedStageFromTests(tc.RunStageFromTests):
         with open(self.lock, "w") as fh:
             json.dump({"pid": os.getpid(), "token": token}, fh)
 
-    def refusal(self, ids=("B",), token="tok", path=None):
+    def refusal(self, ids=("B",), token="tok", path=None, decide=run._stage_from_refusal):
         env = {slotrun.RUNNER_PID_ENV: str(os.getpid())}
         if token:
             env[slotrun.RUNNER_TOKEN_ENV] = token
-        return run._stage_from_refusal(path or self.in_dir, list(ids), run.Runtime(), env)
+        return decide(path or self.in_dir, list(ids), run.Runtime(), env)
 
     def test_refused_without_the_runner_token_or_for_another_lane(self):
         self.assertIn("token", self.refusal(token="other")[0])

@@ -1113,12 +1113,15 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         # station-pair-rcs-lko is the same builder's variant with an RCS ring on Station B
         # and Station A's Ore in one tank (the STY-0 / RDK-4 host).
         "station-pair-rcs-lko": True,
-        # The three dkn-* hosts are lab-lko-sandbox with every vessel replaced
-        # (harness/tools/build_dock_neighbours_fixtures.py, the DKN-1 / 2 / 3 hosts), so they
+        # station-trio-rcs-lko is that one with a third station 8 km behind (the STY-1 host).
+        "station-trio-rcs-lko": True,
+        # The four dkn-* hosts are lab-lko-sandbox with every vessel replaced
+        # (harness/tools/build_dock_neighbours_fixtures.py, the DKN-1 to DKN-6 hosts), so they
         # carry the base's node.
         "dkn-claw-lko": True,
         "dkn-drift-dock-lko": True,
         "dkn-drift-dock-descent": True,
+        "dkn-drift-dock-depot": True,
         # lab-lko-relay is lab-lko-seeded's orbit with lab-pad-seeded's lab and CommNet
         # ground stations off (same builder, the LAB-11 host), so it carries the node too.
         "lab-lko-relay": True,
@@ -1767,6 +1770,78 @@ class CommittedFixtureSweepTests(unittest.TestCase):
             "recordingIds": ["e6c11e6cd03545399e7608354c127c08",
                              "7cf9ba6a4a054634b29fddbb67cf2490",
                              "49da8b4d380945949c60747b88390524"],
+            "schemaGeneration": 4,
+        },
+        # --- A TUG THAT DOCKS WITH ITS DEPOT TWICE BEFORE IT LEAVES --
+        # PROVENANCE: bdock-origin-redock-recorded <-
+        # RDK-3-origin-redock-record, --keep-parsek.
+        # Station A twice in a row (50, then 25 Ore), Station B (75 delivered). Three
+        # docks, three undocks, ten recordings in one committed, unsealed tree; no
+        # route.
+        "bdock-origin-redock-recorded": {
+            "trees": 1, "committedTrees": 1, "recordings": 10,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 3,
+            "rewind_retirements": 0,
+            "terminalStates": {"Docked": 4, "Orbiting": 3},
+            "branchPoints": {"Dock": 3, "Undock": 3},
+            "minAuthoritativeSidecars": 33,
+            "recordingIds": ["19d313a609df495e8f6386ba6ff5ecca",
+                             "2461311d642548e9a7f9d5ebf721548c",
+                             "d877094c4be3455388fb8e93caf9b878"],
+            "schemaGeneration": 4,
+        },
+        # --- A RE-DOCK FLOWN FROM THE STATION'S SIDE --
+        # PROVENANCE: bdock-station-flown-recorded <-
+        # RDK-4-station-flown-redock-record, --keep-parsek.
+        # 25 Ore given to Station B, then Station B itself is flown back onto the tug
+        # and 10 Ore go back. Three docks, three undocks, ten recordings in one
+        # committed, unsealed tree; no route.
+        "bdock-station-flown-recorded": {
+            "trees": 1, "committedTrees": 1, "recordings": 10,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 3,
+            "rewind_retirements": 0,
+            "terminalStates": {"Docked": 4, "Orbiting": 3},
+            "branchPoints": {"Dock": 3, "Undock": 3},
+            "minAuthoritativeSidecars": 33,
+            "recordingIds": ["575fabef647347498e9a2972807fd3ec",
+                             "fe714e57bf6444cfaf5f917b712e6d31",
+                             "ea1bc2eafdc147f2b02507514851b2aa"],
+            "schemaGeneration": 4,
+        },
+        # --- A TO B AND BACK TO A, FIVE LAPS DOCKED AT B --
+        # PROVENANCE: station-stay-recorded <-
+        # STY-0-station-stay-round-trip-record, --keep-parsek.
+        # 20 Ore out of Station A, 15 to Station B, 9,798.5 s docked there on rails, a
+        # one-lap return, the last 5 Ore to Station A. Three docks, three undocks, ten
+        # recordings in one committed, unsealed tree; no route.
+        "station-stay-recorded": {
+            "trees": 1, "committedTrees": 1, "recordings": 10,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 3,
+            "rewind_retirements": 0,
+            "terminalStates": {"Docked": 4, "Orbiting": 3},
+            "branchPoints": {"Dock": 3, "Undock": 3},
+            "minAuthoritativeSidecars": 33,
+            "recordingIds": ["f1a7e98857b74b38bc53c7bbe45f5dce",
+                             "eb1c47701b984d2ead31f48346ed21b5",
+                             "9f521a60fc3a425299a7ca57d2fad697"],
+            "schemaGeneration": 4,
+        },
+        # --- A TO B TO C, THREE LAPS DOCKED AT B --
+        # PROVENANCE: station-trio-recorded <-
+        # STY-1-three-station-stay-record, --keep-parsek.
+        # 20 Ore out of Station A, 15 to Station B, 5,877.2 s docked there on rails, a
+        # one-lap flight to Station C 8 km behind, the last 5 Ore there. Three docks,
+        # three undocks, ten recordings in one committed, unsealed tree; no route.
+        "station-trio-recorded": {
+            "trees": 1, "committedTrees": 1, "recordings": 10,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 3,
+            "rewind_retirements": 0,
+            "terminalStates": {"Docked": 3, "Orbiting": 4},
+            "branchPoints": {"Dock": 3, "Undock": 3},
+            "minAuthoritativeSidecars": 33,
+            "recordingIds": ["677db2f6cbfe41ab9669483e6753bddb",
+                             "38fc499d9a0f420ca116908eeb1257c2",
+                             "3073c28038ee487686598264f1bd966c"],
             "schemaGeneration": 4,
         },
         # --- A 1.0.5 SAVE WITH A LOST SWITCH LINK (SWL-2's host) ---------
@@ -3842,8 +3917,8 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         # reason=stored-part:evaScienceKit` instead of delivering. The second
         # container (`part8/mod1`) is untouched and is pinned as such. The
         # LiquidFuel is deliberately NOT reverted (297.6 is post-delivery too);
-        # keeping it is what makes RVR-2's cycle-1-fits / cycle-2-blocks chain
-        # reachable in TWO driven cycles, and the builder header records the
+        # keeping it is what makes RVR-2's chain (full, the 4.8 left, held)
+        # reachable in THREE driven runs, and the builder header records the
         # asymmetry as a decision rather than an oversight.
         #
         # NO `.prec` IS REPAIRED, and that is a MEASUREMENT. The analyzer Forbid
@@ -4234,8 +4309,8 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         #   THE FIXTURE IS STAGED AT START-OF-CYCLE, and this is a BUILDER EDIT to
         #     FLIGHTSTATE, not the harvested state. As harvested the endpoints were
         #     SPENT (B LiquidFuel 45.6 / 400 against its own window's 154.4 pickup
-        #     manifest, A 400 / 400 with 6 of 6 inventory slots occupied), so both
-        #     all-or-nothing eligibility gates were false and every driven cycle
+        #     manifest, A 400 / 400 with 6 of 6 inventory slots occupied), so B
+        #     could not cover its pickup, nothing fitted at A and every driven cycle
         #     blocked emitting nothing. Builder step 3 restores each PHYSICAL
         #     endpoint to the state ITS OWN window recorded at ITS dock - B from
         #     window 0's `DOCK_ENDPOINT_*`, A from window 1's - so both now read
@@ -4865,6 +4940,13 @@ class CommittedFixtureSweepTests(unittest.TestCase):
     # unfinished dock added to the launch recording's cargo windows, everything else the
     # source's (gated by lib/test_build_rover_relay_c_trimmed_only.py).
     RECORDED_FIXTURES["rover-relay-c-trimmed-only"] = RECORDED_FIXTURES["rover-relay-c-recorded"]
+    # LSD-15's host, built by harness/tools/build_depot_route_ground_stop_derived.py: a stop at a
+    # depot beside the pad put before the recorded liftoff, and the stored route dropped (the lane
+    # creates its own). The recordings, trees and sidecars are the source's (gated by
+    # lib/test_build_depot_route_ground_stop_derived.py).
+    RECORDED_FIXTURES["depot-route-ground-stop-derived"] = {
+        key: value for key, value in RECORDED_FIXTURES["depot-route-recorded"].items()
+        if key != "routes"}
     # The far-body timeline lanes' career host (FAR-1, FAR-3): the same builder over
     # duna-ike-recorded, so it pins its source's payload the same way.
     RECORDED_FIXTURES["duna-ike-recorded-career"] = RECORDED_FIXTURES["duna-ike-recorded"]

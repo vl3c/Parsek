@@ -173,7 +173,8 @@ namespace Parsek
                 WrapStatusStyleFor(leg.Status.Color), GUILayout.Width(ColW_Status));
 
             DrawRouteInteractCell(route, section, sendingOnce, pausingAfterRun,
-                LogisticsRoutePresentation.BrokenShortReason(leg.Status), leg);
+                RouteStatusPolicy.Broken(route.Status)
+                    ? LogisticsRoutePresentation.BrokenShortReason(leg.Status) : null, leg);
 
             GUILayout.EndHorizontal();
             CaptureRevealRow(route);
@@ -312,11 +313,25 @@ namespace Parsek
             DisabledHoverEcho.CarryLastControl(enabled, reason);
             GUI.enabled = prevEnabled;
             if (clicked && enabled)
-            {
-                ParsekLog.Info("UI",
-                    $"Route Go to: route={ShortId(route.Id)} recording={leg.GoToRecordingId}");
-                ParsekWindowSet.Of(parentUI).GetRecordingsTableUI().ShowMissionForRecording(leg.GoToRecordingId);
-            }
+                PressRouteGoTo(route, leg.GoToRecordingId);
+        }
+
+        private void PressRouteGoTo(Route route, string recordingId)
+        {
+            ParsekLog.Info("UI", $"Route Go to: route={ShortId(route.Id)} recording={recordingId}");
+            ParsekWindowSet.Of(parentUI).GetRecordingsTableUI().ShowMissionForRecording(recordingId);
+        }
+
+        /// <summary>The Go to press for the command seam: refused with the greyed reason where
+        /// the row draws the button greyed.</summary>
+        internal bool TryPressRouteGoTo(Route route, out string recordingId, out string greyedReason)
+        {
+            recordingId = GetLegibility(route).GoToRecordingId;
+            greyedReason = LogisticsRoutePresentation.GoToDisabledReason(recordingId != null);
+            if (!string.IsNullOrEmpty(greyedReason))
+                return false;
+            PressRouteGoTo(route, recordingId);
+            return true;
         }
 
         /// <summary>
@@ -538,7 +553,7 @@ namespace Parsek
         /// affordance instead of a live action button. A route carrying
         /// <see cref="Route.PauseAfterCurrentCycle"/> has a one-shot / in-flight
         /// cycle committed (armed by Send Once, which un-pauses the route to
-        /// Active, or by Pause-while-InTransit): it will dispatch one cycle at the
+        /// Active, or by a Pause while a run is under way): it will dispatch one cycle at the
         /// next dispatch window, then return to Paused. While it is armed and has
         /// not yet landed back in Paused (and is not in a hard-broken
         /// endpoint/source state that cannot send), the player should see that the
@@ -578,50 +593,29 @@ namespace Parsek
         /// <summary>
         /// Which action armed a route's <see cref="Route.PauseAfterCurrentCycle"/>
         /// flag (M6). There is no separately tracked armedBy field; both arming
-        /// paths set the same bool, so the armer is inferred from the route's status
-        /// at the moment the disabled affordance is shown.
+        /// paths set the same bool, so the armer is inferred from the send-once flag and from
+        /// whether a run is under way at the moment the disabled affordance is shown.
         /// </summary>
         internal enum ArmedSendKind
         {
-            /// <summary>Armed by Send Once (Active / blocked-active dispatchable wait).</summary>
+            /// <summary>Armed by Send Once.</summary>
             SendOnce = 0,
 
-            /// <summary>Armed by Pause requested while the cycle was InTransit.</summary>
+            /// <summary>Armed by Pause pressed while a run was under way.</summary>
             PauseAfterCycle = 1,
         }
 
         /// <summary>
-        /// HEURISTIC fallback for which action armed
-        /// <see cref="Route.PauseAfterCurrentCycle"/> when the send-once provenance is
-        /// unknown (e.g. lost across save/reload). The two orchestrator paths leave
-        /// disjoint statuses AT ARM TIME: <c>TrySendOneCycleNow</c> leaves the route
-        /// Active (un-pausing from Paused) or a blocked-active wait; <c>TryPause</c>
-        /// sets the flag only on the InTransit branch. But a Send-Once arm then
-        /// dispatches Active -> InTransit while still armed, so once the cycle is in
-        /// flight status alone reads InTransit for BOTH paths. That is why the live
-        /// label uses <see cref="ResolveArmedKind"/> with the
-        /// <c>sendOnceArmedRouteIds</c> provenance set as the authoritative source and
-        /// this status heuristic only as the post-reload fallback.
+        /// Which action armed the route's <see cref="Route.PauseAfterCurrentCycle"/>, for the
+        /// Status word and the greyed button (M6). A route known to have been armed by Send Once
+        /// (<paramref name="sendOnceArmed"/>) stays <see cref="ArmedSendKind.SendOnce"/> while
+        /// its run flies. Otherwise a Pause arms only while a run is under way
+        /// (<paramref name="runUnderWay"/>, <see cref="RouteOrchestrator.IsRunUnderWay"/>: in
+        /// transit, or a multi-stop loop run between two stops). Pure.
         /// </summary>
-        internal static ArmedSendKind ClassifyArmedSend(RouteStatus priorStatus)
+        internal static ArmedSendKind ResolveArmedKind(bool sendOnceArmed, bool runUnderWay)
         {
-            return priorStatus == RouteStatus.InTransit
-                ? ArmedSendKind.PauseAfterCycle
-                : ArmedSendKind.SendOnce;
-        }
-
-        /// <summary>
-        /// Resolves the armed-state kind for the disabled-button label (M6). When the
-        /// route is known to have been armed by Send Once (<paramref name="sendOnceArmed"/>,
-        /// from the UI provenance set) the answer is unambiguously
-        /// <see cref="ArmedSendKind.SendOnce"/> regardless of the route's current status,
-        /// which fixes the mislabel where a Send-Once cycle that has dispatched to
-        /// InTransit would otherwise read "Pausing after this cycle...". Otherwise it
-        /// falls back to the <see cref="ClassifyArmedSend"/> status heuristic. Pure.
-        /// </summary>
-        internal static ArmedSendKind ResolveArmedKind(bool sendOnceArmed, RouteStatus priorStatus)
-        {
-            return sendOnceArmed ? ArmedSendKind.SendOnce : ClassifyArmedSend(priorStatus);
+            return !sendOnceArmed && runUnderWay ? ArmedSendKind.PauseAfterCycle : ArmedSendKind.SendOnce;
         }
 
         /// <summary>

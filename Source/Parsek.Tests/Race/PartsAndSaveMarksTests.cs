@@ -103,7 +103,7 @@ namespace Parsek.Tests.Race
         public void TheHoverNamesTheParts_ThereWereByThen()
         {
             Assert.Equal("day 12 p | Bogdan, day 12, 1:00:00. 0 points: flown with parts outside this game's list: a, b or more. "
-                    + "0 points: flown with changed values: c or more. A race day is 6 hours.",
+                    + "0 points: flown with changed values: c or more. A game day is 6 hours.",
                 Says(View(Race(Mark("outside", "a", 1), Mark("outside", "b", 2), Mark("changed", "c", 3), Mark("outside", "d", Day(13)))), Bogdan));
         }
 
@@ -127,7 +127,7 @@ namespace Parsek.Tests.Race
             race.Of(Bogdan).SaveMarks.Add(Mark(FactCapture.ResearchUnderOtherTree, "heavyRocketry", Day(15)));
             Assert.Equal("Mun/Orbit: Bogdan @241200 2.00; Mun/Landing: Ana @522000 3.00", Held(race.Board()));
             SpaceRaceView view = View(race);
-            Assert.Equal("day 18 m | Bogdan, day 18, 1:00:00. 0 points: after research under another tech tree on day 15. A race day is 6 hours.",
+            Assert.Equal("day 18 m | Bogdan, day 18, 1:00:00. 0 points: after research under another tech tree on day 15. A game day is 6 hours.",
                 Says(view, Bogdan));
             Assert.Equal("! Bogdan", SpaceRaceText.HeaderName(view.Players[1]));
             Assert.Equal("Nothing shared yet. Tick to see Bogdan's flights, from the next scene on. "
@@ -191,13 +191,33 @@ namespace Parsek.Tests.Race
             race.Of(Bogdan).Game.ContentDiffers = differs;
             Assert.Equal(BogdanLands, Held(race.Board()));
             RacePlayerBlock player = View(race).Players[1];
-            Assert.Equal(notScoring ? "at day 61, not scoring" : "at day 61", SpaceRaceText.Frontier(player));
+            Assert.Equal(notScoring ? "day 61, not scoring" : "at day 61", SpaceRaceText.Frontier(player));
             Assert.Equal("How far the player's own game has come."
                 + (notScoring ? " Flights recorded in it now get 0 points: it has " + words + "." : ""), SpaceRaceText.FrontierHover(player));
             Assert.Equal(words != null ? "! Bogdan" : "Bogdan", SpaceRaceText.HeaderName(player));
             Assert.EndsWith(words != null ? " Has " + words + "." : " from the next scene on.", NameHoverUnshared(player));
             player.Frontier = default(RaceDate);
             Assert.Equal(notScoring ? "not scoring" : "", SpaceRaceText.Frontier(player));
+        }
+
+        /// <summary>Nothing that such a game records from now on can score, so its player reads like one with another install.</summary>
+        [Fact]
+        public void AGameThatHasComeToItsSaveMark_IsNotScoring()
+        {
+            BoardFixture race = Race();
+            race.Of(Bogdan).SaveMarks.Add(Mark(FactCapture.ResearchUnderOtherTree, "n", Day(61)));
+            race.Of(Bogdan).FrontierUT = Day(61) - 1;
+            RacePlayerBlock player = View(race).Players[1];
+            Assert.DoesNotContain("not scoring", SpaceRaceText.Frontier(player));
+            Assert.Equal(SpaceRaceText.FrontierIs, SpaceRaceText.FrontierHover(player));
+            race.Of(Bogdan).FrontierUT = Day(61);
+            player = View(race).Players[1];
+            Assert.Equal("day 61, not scoring", SpaceRaceText.Frontier(player));
+            Assert.Equal("How far the player's own game has come. Nothing scores from day 61 on: research under another tech tree.",
+                SpaceRaceText.FrontierHover(player));
+            race.Of(Bogdan).Game.ContentDiffers = "tree";
+            Assert.Equal("How far the player's own game has come. Flights recorded in it now get 0 points: it has another tech tree."
+                + " Nothing scores from day 61 on: research under another tech tree.", SpaceRaceText.FrontierHover(View(race).Players[1]));
         }
 
         /// <summary>A file can say anything.</summary>

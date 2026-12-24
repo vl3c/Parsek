@@ -86,6 +86,8 @@ namespace Parsek
         // Of the race save last entered, until the main menu.
         private SyncMemory syncMemory;
         private RaceExportSource exportSource;
+        /// <summary>Of the same race; null when it has no content table.</summary>
+        private PayloadPathNodes payloadNodes;
         private string syncKey;
         private IRaceTransport transport;
         private string transportKey;
@@ -164,10 +166,11 @@ namespace Parsek
         /// same game. By the request every one of them has set the save folder too, so the folder
         /// and Parsek's inertness are read here.</para>
         /// </summary>
-        internal static GameFacts Entered(GameScenes target, AnnouncedGame announced, bool inThisFrame, GameFacts read)
+        internal static GameFacts Entered(GameScenes target, AnnouncedGame announced, bool inThisFrame, GameFacts read,
+            IRaceFolder ownFolder = null)
         {
             return target != GameScenes.FLIGHT && inThisFrame && announced.HasGame
-                ? FactsOf(announced.RaceNode, announced.Mode)
+                ? FactsOf(announced.RaceNode, announced.Mode, ownFolder)
                 : read;
         }
 
@@ -249,7 +252,9 @@ namespace Parsek
             {
                 syncMemory = new SyncMemory();
                 RaceContentTables.TryGet(session.Link.ContentTableId, out RaceContentTable content);
-                exportSource = new RaceExportSource(syncMemory.Files, GravParameterOf, FlownTree, content, session.Link.PartSets);
+                exportSource = new RaceExportSource(syncMemory.Files, GravParameterOf, FlownTree,
+                    OwnVesselForTesting ?? HasOwnVessel, content, session.Link.PartSets);
+                payloadNodes = content != null ? new PayloadPathNodes(content, session.Link.PartSets) : null;
                 syncKey = key;
             }
             // It knows which files their sync program was asked to bring, so it lasts as long as its folder.
@@ -260,7 +265,7 @@ namespace Parsek
                 transportKey = key;
             }
             session.StartSync(exportSource, transport, syncMemory, LiveBodyNames(), RaceInstallFacts.ReadRunning(TestToolingUsed, ContentDiffers()), inFlight, loadedSave,
-                saveFolder);
+                saveFolder, payloadNodes);
         }
 
         /// <summary>As the ledger writes them in a milestone's id; null with no game's bodies.</summary>
@@ -282,6 +287,39 @@ namespace Parsek
         internal static RecordingTree FlownTree()
         {
             return ParsekFlight.Instance?.ActiveTreeForSerialization;
+        }
+
+        /// <summary>Stands for <see cref="HasOwnVessel"/> in a test, which has no world.</summary>
+        internal Func<bool> OwnVesselForTesting;
+
+        /// <summary>
+        /// A craft of the player is in the loaded game's world. An asteroid or comet is nobody's, and a ghost
+        /// is a recording. Stock loads vessels only into a scene with a planetarium, but keeps the empty
+        /// FlightGlobals over the editor and the other scenes (decompiled <c>Game.Load</c>), so there the
+        /// game's saved world is asked.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static bool HasOwnVessel()
+        {
+            List<Vessel> live = HighLogic.LoadedSceneHasPlanetarium && FlightGlobals.fetch != null ? FlightGlobals.Vessels : null;
+            return AnyOwnCraft(
+                live?.Where(v => v != null).Select(v => new KeyValuePair<uint, VesselType>(v.persistentId, v.vesselType)),
+                HighLogic.CurrentGame?.flightState?.protoVessels?
+                    .Select(p => new KeyValuePair<uint, VesselType>(p.persistentId, p.vesselType)));
+        }
+
+        /// <summary>
+        /// The live vessels where the scene has them, else the saved ones. With neither list the answer is yes,
+        /// because no is what lets a space center move (R1-27).
+        /// </summary>
+        internal static bool AnyOwnCraft(IEnumerable<KeyValuePair<uint, VesselType>> live, IEnumerable<KeyValuePair<uint, VesselType>> saved)
+        {
+            return (live ?? saved)?.Any(v => IsOwnCraft(v.Value, v.Key)) ?? true;
+        }
+
+        private static bool IsOwnCraft(VesselType type, uint persistentId)
+        {
+            return type != VesselType.SpaceObject && type != VesselType.Unknown && !GhostMapPresence.IsGhostMapVessel(persistentId);
         }
 
         /// <summary>Of a body of the loaded game; 0 for a name it does not have.</summary>
@@ -620,14 +658,16 @@ namespace Parsek
 
         /// <summary>
         /// The facts of a game with this mark and mode in the save folder of this moment, so only at
-        /// or after the scene request that enters it.
+        /// or after the scene request that enters it. The mark is the one that counts now
+        /// (<see cref="RaceSession.MarkNow"/>); a game without one reads no file.
         /// </summary>
-        internal static GameFacts FactsOf(ConfigNode raceNode, Game.Modes mode)
+        /// <param name="ownFolder">The save's race directory; null: that of the save of this moment.</param>
+        internal static GameFacts FactsOf(ConfigNode raceNode, Game.Modes mode, IRaceFolder ownFolder = null)
         {
             return new GameFacts
             {
                 HasGame = true,
-                RaceNode = raceNode,
+                RaceNode = raceNode == null ? null : RaceSession.MarkNow(raceNode, ownFolder ?? RaceFolder.ForCurrentSave()),
                 ActiveGameMode = ParsekGameModeGate.IsActiveMode(mode),
                 ParsekInert = ParsekGameModeGate.IsInertInMode(mode),
                 SaveFolder = ParsekGameModeGate.ReadSaveFolder(),

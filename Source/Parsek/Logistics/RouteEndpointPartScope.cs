@@ -104,12 +104,12 @@ namespace Parsek.Logistics
     /// <summary>
     /// One probe per (resolved vessel, part scope) for a gate that walks several stops.
     /// Stops that resolve to the same vessel AND the same own-part scope share one probe
-    /// instance, so the capacity gate accounts their combined manifest against one set of
-    /// tanks (<see cref="RouteDestinationCapacityCheck.HasCapacityForAllStops"/>). Stops on
+    /// instance, so the run's forecast fills one set of
+    /// tanks with all of them (<see cref="RouteRunRoom"/>). Stops on
     /// one docked composite with DIFFERENT scopes (a station and a lander that was docked to
     /// it after both were recorded) get separate probes, each over the parts its own writer
     /// will fill; sharing the first stop's probe would plan the second stop's cargo against
-    /// tanks its writer never touches, and the cargo that did not fit would be dropped.
+    /// tanks its writer never touches.
     /// </summary>
     internal sealed class EndpointScopedCache<TProbe> where TProbe : class
     {

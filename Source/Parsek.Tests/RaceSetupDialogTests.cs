@@ -107,8 +107,11 @@ namespace Parsek.Tests
             internal ulong LockWhenStockOpened;
             internal bool HasArt;
             internal string Saves;
+            internal RaceSaveScan Scan;
             internal readonly List<string> Continued = new List<string>();
             internal InMemoryRaceFolder Shared;
+            internal readonly List<string> Asked = new List<string>();
+            internal Func<string, bool?> IsThere = path => true;
 
             public RaceSetupArt ReadArt()
             {
@@ -119,7 +122,11 @@ namespace Parsek.Tests
 
             public RaceSaveScan FindSaves()
             {
-                return new RaceSaveScan(Saves);
+                return Scan = new RaceSaveScan(Saves, path =>
+                {
+                    Asked.Add(path);
+                    return IsThere(path);
+                });
             }
 
             public void OpenStockNewGame()
@@ -213,6 +220,11 @@ namespace Parsek.Tests
                 return window;
             }
 
+            protected override bool AskedToLoad()
+            {
+                return false;
+            }
+
             internal string Question;
             internal Action Yes, No;
 
@@ -248,7 +260,10 @@ namespace Parsek.Tests
             return dialog;
         }
 
-        private void WriteSave(string name, string linkFormat)
+        private static readonly DateTime Now = new DateTime(2026, 12, 21, 20, 14, 0, DateTimeKind.Local);
+
+        /// <param name="ago">How many minutes before the other saves it was played.</param>
+        private void WriteSave(string name, string linkFormat, int ago = 0, bool files = true)
         {
             RaceCreatePlan plan = RaceCreatePlanTests.Plan();
             var mark = new ConfigNode("SCENARIO");
@@ -260,7 +275,14 @@ namespace Parsek.Tests
             root.AddNode("GAME").AddNode(mark);
             string folder = Path.Combine(Path.Combine(saves, "saves"), name);
             Directory.CreateDirectory(folder);
-            root.Save(Path.Combine(folder, "persistent.sfs"));
+            string save = Path.Combine(folder, "persistent.sfs");
+            root.Save(save);
+            File.SetLastWriteTime(save, Now.AddMinutes(-ago));
+            if (!files)
+                return;
+            string race = Directory.CreateDirectory(Path.Combine(Path.Combine(folder, "Parsek"), "Race")).FullName;
+            File.WriteAllBytes(Path.Combine(race, RaceManifestCodec.RaceFileName), plan.RaceFile);
+            File.WriteAllBytes(Path.Combine(race, RaceManifestCodec.LocalFileName), plan.LocalFile);
         }
 
         [Theory]
@@ -449,10 +471,12 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void TheFirstSaveThatLoadsIsPicked_AndAGreyedRowDoesNotTakeItsPlace()
+        public void TheLastPlayedSaveInOrderIsPicked_AndAGreyedRowDoesNotTakeItsPlace()
         {
             WriteSave("newer", "99");
-            WriteSave("mine", null);
+            WriteSave("no-files", null, 1, files: false);
+            WriteSave("mine", null, 2);
+            WriteSave("older", null, 3);
             var host = new Host();
             Shown dialog = OnContinue(host);
             while (dialog.Busy)
@@ -462,6 +486,90 @@ namespace Parsek.Tests
             Assert.Equal("mine", Assert.Single(host.Continued));
             Assert.Equal(RaceSetupPage.Closed, dialog.Page);
             Assert.Empty(dialog.Standing);
+        }
+
+        [Fact]
+        public void NoneIsPicked_WhenNoSaveIsInOrder()
+        {
+            WriteSave("no-files", null, files: false);
+            var host = new Host();
+            Shown dialog = OnContinue(host);
+            while (dialog.Busy)
+                dialog.Search();
+            dialog.Press(RaceSetupAct.Load);
+            Assert.Empty(host.Continued);
+            Assert.Equal(RaceSetupPage.Continue, dialog.Page);
+            // It has its note already, so its folder is not asked for.
+            Assert.False(dialog.AsksFolders);
+        }
+
+        /// <summary>With none in order the pick stays: a game whose folder is away can be played, and its sharing waits.</summary>
+        [Fact]
+        public void EachFolderIsAskedForOnce_AfterTheRowsAreUp_AndThePickStays()
+        {
+            WriteSave("a", null);
+            WriteSave("b", null, 1);
+            var host = new Host { IsThere = path => false };
+            Shown dialog = OnContinue(host);
+            while (dialog.Busy)
+            {
+                dialog.AskFolder();
+                Assert.Empty(host.Asked);
+                dialog.Search();
+            }
+            Assert.Empty(host.Asked);
+            PopupDialog rows = dialog.Popup;
+            dialog.AskFolder();
+            Assert.Single(host.Asked);
+            Assert.True(dialog.AsksFolders);
+            for (int i = 0; i < 5; i++)
+                dialog.AskFolder();
+            Assert.Equal(2, host.Asked.Count);
+            Assert.False(dialog.AsksFolders);
+            Assert.Same(rows, dialog.Popup);
+            dialog.Press(RaceSetupAct.Load);
+            Assert.Equal("a", Assert.Single(host.Continued));
+        }
+
+        /// <summary>The good game is played before one whose folder is away and one whose files are.</summary>
+        [Theory]
+        [InlineData(null, "good")]
+        [InlineData("older", "older")]
+        public void OnceTheFoldersAnswered_AGameInOrderIsPicked_UnlessThePlayerPicked(string byPlayer, string loaded)
+        {
+            WriteSave("away", null);
+            WriteSave("no-files", null, 1, files: false);
+            WriteSave("good", null, 2);
+            WriteSave("older", null, 3);
+            int asked = 0;
+            var host = new Host { IsThere = path => asked++ > 0 };
+            Shown dialog = OnContinue(host);
+            while (dialog.Busy)
+                dialog.Search();
+            PopupDialog rows = dialog.Popup;
+            dialog.AskFolder();
+            Assert.Same(rows, dialog.Popup);
+            if (byPlayer != null)
+                dialog.OnRow(host.Scan.Rows.Single(r => r.Save == byPlayer), true);
+            while (dialog.AsksFolders)
+                dialog.AskFolder();
+            Assert.Same(dialog.Popup, Assert.Single(dialog.Standing));
+            Assert.Equal(byPlayer == "older", ReferenceEquals(rows, dialog.Popup));
+            dialog.Press(RaceSetupAct.Load);
+            Assert.Equal(loaded, Assert.Single(host.Continued));
+        }
+
+        [Fact]
+        public void NoFolderIsAskedForOnceThePageIsLeft()
+        {
+            WriteSave("a", null);
+            var host = new Host();
+            Shown dialog = OnContinue(host);
+            while (dialog.Busy)
+                dialog.Search();
+            dialog.Press(RaceSetupAct.Back);
+            dialog.AskFolder();
+            Assert.Empty(host.Asked);
         }
 
         [Fact]
@@ -631,14 +739,16 @@ namespace Parsek.Tests
                 File.WriteAllBytes(Path.Combine(files, RaceManifestCodec.LocalFileName), plan.LocalFile);
         }
 
-        private List<RaceSaveRow> Scan()
+        private List<RaceSaveRow> Scan(Func<string, bool?> isThere = null)
         {
-            var scan = new RaceSaveScan(root);
+            var scan = new RaceSaveScan(root, isThere ?? (path => true));
             for (int i = 0; !scan.Done; i++)
             {
                 Assert.True(i < 50);
                 scan.ReadNext();
             }
+            while (scan.AsksFolders)
+                scan.AskNextFolder();
             return scan.Rows;
         }
 
@@ -704,7 +814,8 @@ namespace Parsek.Tests
             Assert.Equal(new[] { "Mun or Bust", "Mun or Bust", "Mun or Bust", "no-files", "other-race-file", "newer", "broken" },
                 rows.Select(r => r.Title));
             Assert.Equal(new[] { true, true, true, true, true, false, false }, rows.Select(r => r.Loads));
-            Assert.Equal(new[] { null, null, null, RaceSaveListing.NoteFilesMissing, RaceSaveListing.NoteFilesMissing,
+            Assert.Equal(new[] { null, "Same game and player as copy-b. Play only one.", "Same game and player as copy-a. Play only one.",
+                RaceSaveListing.NoteFilesMissing, RaceSaveListing.NoteFilesMissing,
                 RaceSaveListing.NoteNewer, RaceSaveListing.NoteUnreadable }, rows.Select(r => r.Problem));
             Assert.Equal(new[] { false, true, true, false, false, false, false }, rows.Select(r => r.HasTwin));
             Assert.Contains(log, l => l.Contains("[Race] Continue: saves=10 rows=7"));
@@ -713,6 +824,56 @@ namespace Parsek.Tests
             Assert.Equal(RaceSaveListing.NoteNewer, RaceSetupDialog.DetailLine(rows[5], m => m));
             Assert.Equal("Last played 21 Dec 2026, 20:14", RaceSetupDialog.DateLine(rows[0]));
             Assert.Equal("Last played 20 Dec 2026, 20:14. Save: copy-a", RaceSetupDialog.DateLine(rows[1]));
+            rows[0].LastShared = rows[1].LastShared = day.AddMinutes(1);
+            Assert.Equal("Last played 21 Dec 2026, 20:14. Shared 21 Dec, 20:15", RaceSetupDialog.DateLine(rows[0]));
+            Assert.Equal("Last played 20 Dec 2026, 20:14. Save: copy-a", RaceSetupDialog.DateLine(rows[1]));
+            Assert.Same(rows[0], RaceSaveListing.FirstToOffer(rows));
+            rows.RemoveAt(0);
+            Assert.Null(RaceSaveListing.FirstToOffer(rows));
+        }
+
+        [Theory]
+        [InlineData("gone", RaceSaveListing.NoteFolderMissing, "missing=1 networkNotAsked=0")]
+        [InlineData("there", null, "missing=0 networkNotAsked=0")]
+        [InlineData("network", null, "missing=0 networkNotAsked=1")]
+        [InlineData("throws", null, "missing=0 networkNotAsked=0")]
+        public void TheFolderNote(string answer, string note, string logged)
+        {
+            RaceCreatePlan plan = RaceCreatePlanTests.Plan();
+            Write("one", SaveWith(MarkNode(plan.Link)), plan, DateTime.Now);
+            string asked = null;
+            RaceSaveRow row = Assert.Single(Scan(path =>
+            {
+                asked = path;
+                if (answer == "throws")
+                    throw new IOException();
+                return answer == "network" ? (bool?)null : answer == "there";
+            }));
+            Assert.Equal(RaceCreatePlanTests.Request().SharedFolderPath, asked);
+            Assert.Equal(note, row.Problem);
+            Assert.True(row.Loads);
+            Assert.Contains(log, l => l.Contains("[Race] Continue: shared folders=1 " + logged));
+            Assert.Equal(note != null, log.Any(l => l.Contains("Continue: save=one loads=True note=[" + note + "]")));
+        }
+
+        /// <summary>The game ended between the two renames of a swap; the main menu reads and puts nothing back.</summary>
+        [Fact]
+        public void ASwapCutOffHalfWay_IsReadRight_AndNothingIsWritten()
+        {
+            RaceCreatePlan plan = RaceCreatePlanTests.Plan();
+            Write("cut", SaveWith(MarkNode(plan.Link)), plan, DateTime.Now);
+            string files = Path.Combine(root, "cut", "Parsek", "Race"), local = Path.Combine(files, RaceManifestCodec.LocalFileName);
+            File.Move(local, local + ".bak." + new string('a', 32));
+            File.WriteAllBytes(local + ".tmp", new byte[] { 1 });
+            string[] before = Directory.GetFiles(files).OrderBy(f => f, StringComparer.Ordinal).ToArray();
+            RaceSaveRow row = Assert.Single(Scan());
+            Assert.Null(row.Problem);
+            Assert.Equal("Vera", row.PlayerName);
+            Assert.Equal(before, Directory.GetFiles(files).OrderBy(f => f, StringComparer.Ordinal));
+
+            // Two old files: nobody knows which one was whole.
+            File.Copy(local + ".bak." + new string('a', 32), local + ".bak." + new string('b', 32));
+            Assert.Equal(RaceSaveListing.NoteFilesMissing, Assert.Single(Scan()).Problem);
         }
 
         [Fact]
@@ -730,7 +891,7 @@ namespace Parsek.Tests
         [Fact]
         public void NoSavesFolderIsAnEmptyList()
         {
-            var scan = new RaceSaveScan(Path.Combine(root, "missing"));
+            var scan = new RaceSaveScan(Path.Combine(root, "missing"), path => true);
             scan.ReadNext();
             Assert.True(scan.Done);
             Assert.Empty(scan.Rows);

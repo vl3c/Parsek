@@ -59,7 +59,8 @@ newest results archive whose row reads PASS over its ``<runId>_race/`` snapshot 
 produced saves (``<runId>_save/`` plus each ``snapshotSaves`` copy the run record names).
 It appends a rival id to a sidecar of each save and asks the real evaluator and
 ``hlib.classify_verdict`` for PARSEK-FAIL(race-isolation); a save without its
-persistent.sfs must read INVALID(race-parse). Collect-logs folders carry no race snapshot,
+persistent.sfs must read INVALID(race-parse), and private data planted in the race folder
+PARSEK-FAIL(race-folder-leak). Collect-logs folders carry no race snapshot,
 so they never serve.
 
 Writes ``results/mutation-check/<stamp>.md`` (gitignored) unless ``--out``.
@@ -471,8 +472,8 @@ def fixture_save_text(spec: Dict) -> Optional[str]:
         return fh.read()
 
 
-def read_race_inputs(ref: mutlib.ArchiveRef):
-    """``(race folder listing, [raceparse.RaceSaveInput])`` for a results archive of a
+def read_race_inputs(ref: mutlib.ArchiveRef, spec: Dict):
+    """``(race folder files, [raceparse.RaceSaveInput])`` for a results archive of a
     race run, or None when it carries no race snapshot or a declared save copy is
     missing (an incomplete archive never serves)."""
     if ref.source != "results" or not ref.record_path or not ref.save_dir:
@@ -482,10 +483,9 @@ def read_race_inputs(ref: mutlib.ArchiveRef):
     race = (record.get("raceSnapshot") or {}).get("path")
     if not race:
         return None
-    try:
-        listing = raceparse.list_folder(os.path.join(results_dir, race))
-    except raceparse.FolderReadError as exc:
-        raise OSError(str(exc))
+    folder, problems = raceparse.read_save_tree(os.path.join(results_dir, race), skip_race=False)
+    if problems:
+        raise OSError("; ".join(problems))
     saves = []
     dirs = [ref.save_dir]
     for rec in record.get("snapshotSaves") or []:
@@ -494,8 +494,9 @@ def read_race_inputs(ref: mutlib.ArchiveRef):
         dirs.append(os.path.join(results_dir, rec["path"]))
     for save_dir in dirs:
         files, problems = raceparse.read_save_tree(save_dir)
-        saves.append(raceparse.RaceSaveInput(os.path.basename(save_dir), files, problems))
-    return listing, saves
+        saves.append(raceparse.RaceSaveInput(os.path.basename(save_dir), files, problems,
+                                             raceparse.host_flight_ids(spec, HARNESS_ROOT)))
+    return folder, saves
 
 
 def run_race_only(specs: Dict[str, Dict], wanted: List[str], refs: List[mutlib.ArchiveRef],
@@ -510,7 +511,7 @@ def run_race_only(specs: Dict[str, Dict], wanted: List[str], refs: List[mutlib.A
                  if r.source == "results" and r.save_dir][:max(1, max_tries)]
 
         def check(label, ref, spec=spec):
-            inputs = read_race_inputs(ref)
+            inputs = read_race_inputs(ref, spec)
             return None if inputs is None else mutlib.check_race_lane(spec, label, *inputs)
 
         lane = _first_green(sid, [("%s:%s" % (r.source, r.run_id), r) for r in cands], check)

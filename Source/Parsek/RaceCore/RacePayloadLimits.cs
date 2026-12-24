@@ -20,9 +20,21 @@ namespace Parsek
         /// whose square is not a finite float becomes an infinite length there.
         /// </summary>
         internal const double MaxAbsNumber = 1e18;
+        /// <summary>
+        /// The same for what a procedural part is shaped by, metres or a booster's kilonewtons. Procedural
+        /// Parts 2.8.0 gives a hollow tank one collider per side, and more sides the wider it is.
+        /// </summary>
+        internal const double MaxShapeNumber = 100000;
+        /// <summary>
+        /// The most pieces such a part is made of. The mods use their editor's limits (12 segments of a cone)
+        /// on the slider only and build whatever number is saved, in one call.
+        /// </summary>
+        internal const double MaxShapeCount = 100;
         /// <summary>Most track sections and orbit segments together. Playback walks the lists of a flight
         /// in every frame it is drawn; the largest recording of the committed fixture saves holds 376.</summary>
         internal const int MaxSpans = 5000;
+        /// <summary>Most flights of one mission.</summary>
+        internal const int MaxTreeFlights = 2000;
         /// <summary>
         /// The most that loading one flight may cost its reader, about a third of a second at the worst. A
         /// unit is one visit of a section, a segment, a sample or a time span, up to about a hundred
@@ -58,6 +70,29 @@ namespace Parsek
         /// </summary>
         internal static bool HoldsBadNumber(string text)
         {
+            return HoldsBadNumber(text, 0, MaxAbsNumber);
+        }
+
+        /// <summary>The same for a value of a module <see cref="IsProceduralShapeModule"/> names.</summary>
+        internal static bool HoldsBadShapeNumber(string key, string text)
+        {
+            switch (key)
+            {
+                // Procedural Fairings' side, then the polygon and the truss of Procedural Parts.
+                case "numSegs":
+                case "numSideParts":
+                case "baseConeSegments":
+                case "noseConeSegments":
+                case "cornerCount":
+                case "nbRods":
+                    return HoldsBadNumber(text, 1, MaxShapeCount);
+                default:
+                    return HoldsBadNumber(text, 0, MaxShapeNumber);
+            }
+        }
+
+        private static bool HoldsBadNumber(string text, double min, double max)
+        {
             if (string.IsNullOrEmpty(text))
                 return false;
             foreach (string token in text.Split(','))
@@ -68,11 +103,32 @@ namespace Parsek
                     continue;
                 double value;
                 if (double.TryParse(number, NumberStyles.Float, CultureInfo.InvariantCulture, out value)
-                        ? IsBad(value)
+                        ? !(Math.Abs(value) >= min && Math.Abs(value) <= max)
                         : IsOverflow(number))
                     return true;
             }
             return false;
+        }
+
+        /// <summary>
+        /// Whether a mod builds the part's mesh from the numbers this module saves: Procedural Parts,
+        /// Procedural Fairings and B9 Procedural Wings. The names of <c>ProceduralPartShape</c>, which
+        /// the module that shares a craft may not call.
+        /// </summary>
+        internal static bool IsProceduralShapeModule(string moduleName)
+        {
+            switch (moduleName)
+            {
+                case "ProceduralPart":
+                case "ProceduralSRB":
+                case "ProceduralHeatshield":
+                case "ProceduralFairingBase":
+                case "ProceduralFairingSide":
+                case "WingProcedural":
+                    return true;
+                default:
+                    return moduleName != null && moduleName.StartsWith("ProceduralShape", StringComparison.Ordinal);
+            }
         }
 
         // The Windows runtime refuses a number past the double range where mono reads infinity.

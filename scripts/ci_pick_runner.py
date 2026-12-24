@@ -9,12 +9,16 @@ PC_RUNNER_HEARTBEAT = "<unix time> <online runners> <busy runners>". A fresh
 heartbeat sends the jobs to the PC; a missing, stale or unreadable one sends
 them to ubuntu-latest, so a PC that is off, asleep or offline costs nothing.
 So does a heartbeat with every runner busy: a job sent to the PC then waits in
-its queue, and with many pull requests open that wait passed an hour.
+its queue, and with many pull requests open that wait passed an hour. A push to
+a long-lived branch other than main (`multiplayer`) always goes to the cloud:
+nobody waits for that run, so it leaves the PC to the pull requests.
 
 Inputs (environment): CI_LOCAL_RUNNER (`off` = always cloud, `force` = always
 the PC, anything else or unset = automatic), PC_RUNNER_HEARTBEAT, IS_FORK
 (`true` for a pull request from another repository: always cloud, it gets no
-secrets and the PC refuses it anyway), NOW (unix time; defaults to the clock).
+secrets and the PC refuses it anyway), IS_BRANCH_PUSH (`true` for a push to a
+branch other than main: cloud unless CI_LOCAL_RUNNER is `force`), NOW (unix
+time; defaults to the clock).
 
 Output: `runs_on=<json>` and `reason=<text>` lines appended to $GITHUB_OUTPUT
 (printed when it is unset), for `runs-on: ${{ fromJSON(...) }}`.
@@ -47,7 +51,7 @@ def parse_heartbeat(text):
     return tuple(numbers)
 
 
-def decide(mode, heartbeat, is_fork, now):
+def decide(mode, heartbeat, is_fork, now, is_branch_push=False):
     """(runs_on, reason): runs_on is the label list or the cloud image name."""
     mode = (mode or "").strip().lower()
     if is_fork:
@@ -56,6 +60,8 @@ def decide(mode, heartbeat, is_fork, now):
         return CLOUD, "CI_LOCAL_RUNNER=off"
     if mode == "force":
         return PC_LABELS, "CI_LOCAL_RUNNER=force"
+    if is_branch_push:
+        return CLOUD, "push to a branch other than main: the PC is left to pull requests"
     beat = parse_heartbeat(heartbeat)
     if beat is None:
         return CLOUD, "no readable PC heartbeat (%r)" % (heartbeat or "")
@@ -81,7 +87,8 @@ def main():
         os.environ.get("CI_LOCAL_RUNNER"),
         os.environ.get("PC_RUNNER_HEARTBEAT"),
         os.environ.get("IS_FORK", "").strip().lower() == "true",
-        now)
+        now,
+        os.environ.get("IS_BRANCH_PUSH", "").strip().lower() == "true")
     lines = "runs_on=%s\nreason=%s\n" % (json.dumps(runs_on), reason)
     target = os.environ.get("GITHUB_OUTPUT")
     if target:

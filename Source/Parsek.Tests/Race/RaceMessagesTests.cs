@@ -182,13 +182,13 @@ namespace Parsek.Tests.Race
 
         // What another player wrote is shown on this screen.
         [Fact]
-        public void ANameInAMessage_IsCleanAndShort()
+        public void ANameInAMessage_IsCleanAndCut()
         {
             var world = new BoardFixture().Reached(Ana, Landing, Day(42));
-            world.Of(Bogdan).Look.DisplayName = "<size=80>Bogdan the Unstoppable of Bucharest";
+            world.Of(Bogdan).Look.DisplayName = "<b>Bogdan the Unstoppable";
             RaceTold told = Told(world.Board());
             world.Reached(Bogdan, Landing, Day(30));
-            Assert.Equal("size=80Bogdan the Uns... took Mun Landing: day 30 beats your day 42", Since(told, world.Board()).Messages.Single());
+            Assert.Equal("bBogdan took Mun Landing: day 30 beats your day 42", Since(told, world.Board()).Messages.Single());
         }
 
         // ------------------------------------------------------------------ the end (R6-08)

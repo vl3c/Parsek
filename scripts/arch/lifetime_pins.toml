@@ -148,7 +148,6 @@ keys = [
     "Parsek.Logistics.RetiredRouteCargoStore::captures",
     "Parsek.Logistics.RetiredRouteCargoStore::rows",
     "Parsek.Logistics.RetiredRouteCargoStore::watermarks",
-    "Parsek.Logistics.RouteEndpointChainHold::claimsMemo",
     "Parsek.Logistics.RouteEndpointResolver::deepRootScanMemo",
     "Parsek.Logistics.RouteEndpointTransfer::cachedErs",
     "Parsek.Logistics.RouteEndpointTransfer::cachedErsById",

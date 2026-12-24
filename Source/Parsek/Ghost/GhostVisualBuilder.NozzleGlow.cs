@@ -649,7 +649,7 @@ namespace Parsek
             List<NozzleGlowPlan> plans = CollectNozzleGlowPlans(prefab, partNode, modelRoot);
             if (plans == null) return;
 
-            string partKey = prefab.partInfo?.name ?? prefab.name;
+            string partKey = ProceduralPartCopy.CacheName(prefab);
             Renderer[] modelRenderers = modelRoot.GetComponentsInChildren<Renderer>(true);
             var owned = CollectPartOwnedMaterialProperties(heatInfo, lightInfo, colorChangerInfos);
             var perGhost = new HashSet<Material>(owned.Keys);

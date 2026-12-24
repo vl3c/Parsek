@@ -5,6 +5,13 @@ tier = "operator"
 # redesign; see the first sentence of `description` for what the window draws now.
 # THE GUI CENSUS: A HELD ROUTE, PHOTOGRAPHED FROM BOTH SECTIONS OF THE LOGISTICS WINDOW.
 #
+# RE-PINNED 2026-12-23 with RVR-8 to the fill-until-full rule (owner ruling of that day: a run
+# is held for the destination only when nothing fits at any stop, and a source is asked only
+# for what still fits). Rover A's tank is staged empty, so the second run still has somewhere
+# to deliver and is held on the spent source, which is the hold both captures are about; on
+# the unstaged fixture the first run would fill A and the hold would be the destination's.
+# FLOWN GREEN `2026-12-23_1506`; last flown green under the old rule on `2026-09-27_1330`.
+#
 # WHY THIS LANE EXISTS. Every Logistics capture the census has taken shows routes that
 # have never blocked. `LogisticsHoldPresentation` is 606 lines of player-facing hold
 # language - the yellow `Last cycle blocked: ...` detail line, the `Held: ...` Status-cell
@@ -82,11 +89,10 @@ tier = "operator"
 #     fires, but the crossing detector is the loop clock's and this lane has never
 #     measured it from an activate. The `Held:` cell is therefore declared a MAY below and
 #     is NOT in `required`.
-#   * IT CANNOT DELIVER. That much is certain: rover B holds 45.59999999999814 against the
-#     same 154.3999999999952 pickup manifest, so gate 6 fails by 108.79999999999706 on
-#     every further crossing exactly as it did on cycle-1. A post-activate DELIVERY would
-#     be a product defect, and RVR-8's own forbidden `Delivery write: ... tankBefore=400`
-#     token is carried forward here and would catch it.
+#   * IT CANNOT DELIVER. That much is certain: rover A has room for 200 fuel, so B is asked
+#     for the recorded 154.4 and holds 45.6, short by 108.8 on every further crossing exactly
+#     as on cycle-1. A second debit or delivery would be a product defect, and both are
+#     forbidden.
 #
 # ------------------------------------------------------------------------------------
 # NO `[expectations.routes]` BLOCK, AND THAT IS THE DECISION THAT FREES THE TWO JUMPS.
@@ -110,7 +116,7 @@ tier = "operator"
 #     `LastHoldKind`. The loop dispatch path never assigns that status: the blocked branch
 #     calls only `RecordHold` (`RouteOrchestrator.cs:1394`) and the sole transition is to
 #     `Paused` (`:3832`). So no lane that blocks through the loop clock can reach it, and
-#     RVR-13 / RVR-14 hold `LastHoldKind=DestinationFull` at `Status=Paused`. Filed as
+#     RVR-13 holds `LastHoldKind=DestinationFull` at `Status=Paused`. Filed as
 #     GUI-CENSUS-CAPACITY-CONTEXT-IS-STATUS-GATED-OFF-THE-LOOP-PATH.
 #   * `Pausing after this cycle...` (`LogisticsWindowUI.cs:1549-1550`). Needs
 #     `ArmedSendKind.PauseAfterCycle`, i.e. an arm created by Pause-while-InTransit; a
@@ -118,9 +124,8 @@ tier = "operator"
 #     drives Pause on an InTransit route, and the loop path never assigns `InTransit`.
 #   * The partial-delivery report (`FormatPartialDeliveryLine`,
 #     `LogisticsHoldPresentation.cs:594-604`). Needs
-#     `Route.LastPartialDeliverySummary`, written only by a mid-transit capacity shrink.
-#     Every cycle here either delivers in full (`partial=0`, RVR-7's measured reading) or
-#     blocks and writes nothing.
+#     `Route.LastPartialDeliverySummary`, written by a run that delivers less than recorded.
+#     The one run that flies here delivers in full (`partial=0`). RVR-14 flies a partial one.
 #   * `Flying, not delivering` (`LogisticsDeliveryPresentation.cs:331-332`). Needs
 #     `ghostDriving && lastOutcome == None && (completed > 0 || skipped > 0)`
 #     (`ClassifyDeliveryBadge`, `:303-320`). This host's cycle-0 delivery leaves a
@@ -164,18 +169,23 @@ tier = "operator"
 # CHECKED 2026-12-22 (todo ROUTE-DOCKED-TIME-IN-RUN): a run of this route is now 116.02 s
 # (162.74 s recorded; the docked wait at B beyond 10 s is left out). The jumps here
 # are far longer than a run, so no pin moves; the rendered hold age is 10.0m to 11.9m.
-description = "LOGISTICS MODEL 1 (2026-10-02) REWORDED THE WINDOW THIS LANE PHOTOGRAPHS; the strings quoted further on are the ones the lane was designed against. Now: the hold line is DATED ('Last run held on <date>: ...', the date of the last held run, LastHoldUT) instead of aged ('Last cycle blocked: ... (checked N ago)'), so the extra TimeJump only moves that date; the Status and Delivery columns merged into one Status cell (a held route reads 'Held: ...' in BOTH sections, a never-run unheld one 'New', with no guidance line), so there is no Delivery badge (ClassifyDeliveryBadge is gone); the Cycle column is the Advanced-only Runs column ('N, M held'); 'Recent cycles:' is 'Recent runs:'; 'Last cycle:' and 'Total delivered:' fold into one dated 'Last delivered on <date>: ... Delivered so far: ...' line; destination holds end 'for the full load'. GUI census: a HELD supply route photographed from BOTH Logistics sections, on RVR-8's chain plus a capture tail. RVR-8 is the one committed lane that delivers a cycle and then blocks one, so at the capture point the route carries a delivery history AND a live hold - which is what makes it the only host for the M6 per-cycle flow display (Recent cycles: and its lines), the H2 realized/cumulative pair (Last cycle: / Total delivered:), the Cycle column's / N skipped suffix, the H3 Delivering badge and the yellow Last cycle blocked: hold line all in one run. CAPTURE 1 (paused-hold): after RVR-8's two cycles plus an extra TimeJump to ut=3000 that AGES the hold, the row sits in the Paused section with the grey Paused label (completedCycles=1, so NOT the cyan New form) and the yellow Last cycle blocked: B is short 108.8 LiquidFuel line carrying a (checked N ago) suffix. The age suffix needs that extra jump and the jump is safe because a Paused route runs no crossings (ProcessLoopRoute early-returns on !GhostDriving at RouteOrchestrator.cs:694-701), so LastHoldUT is frozen while the clock advances - RecordHold writes LastHoldUT unconditionally (Route.cs:661), so on a still-crossing route the age would be re-zeroed every crossing. CAPTURE 2 (active-delivering): RVR-8's activate step, which clears the hold (RouteOrchestrator.cs:236), then a second extra TimeJump to ut=3600 so a post-activate crossing records a fresh hold with the row now in the ACTIVE section - the Pause button, the green Delivering badge, and MAY-ONLY the Held: B short 108.8 LiquidFuel status-cell override with its green-to-yellow tint flip (LogisticsWindowUI.cs:1174-1180), declared a MAY because the crossing is the loop clock's and this lane has never measured one from an activate. NO [expectations.routes] block: the ORIGINAL keeps that gating armed, and dropping it here is what frees the two extra TimeJumps to move cycle counts past RVR-8's floor. FILED AS UNREACHABLE BY APPENDING, each with its measured gate: the <dest> tanks full: capacity line (status-gated on RouteStatus.DestinationFull at LogisticsWindowUI.cs:1702 and :3192, which the loop path never assigns), Pausing after this cycle... (needs a Pause-while-InTransit arm), the partial-delivery report, Flying, not delivering, and all seven RouteStatus values beyond Active/Paused."
+description = "RE-PINNED 2026-12-23 with RVR-8 to the fill-until-full rule (owner ruling of that day): rover A's tank is staged empty, so the second run is still held on the spent source and not on a full destination; FLOWN GREEN `2026-12-23_1506`, last green under the old rule 2026-09-27_1330. LOGISTICS MODEL 1 (2026-10-02) REWORDED THE WINDOW THIS LANE PHOTOGRAPHS; the strings quoted further on are the ones the lane was designed against. Now: the hold line is DATED ('Last run held on <date>: ...', the date of the last held run, LastHoldUT) instead of aged ('Last cycle blocked: ... (checked N ago)'), so the extra TimeJump only moves that date; the Status and Delivery columns merged into one Status cell (a held route reads 'Held: ...' in BOTH sections, a never-run unheld one 'New', with no guidance line), so there is no Delivery badge (ClassifyDeliveryBadge is gone); the Cycle column is the Advanced-only Runs column ('N, M held'); 'Recent cycles:' is 'Recent runs:'; 'Last cycle:' and 'Total delivered:' fold into one dated 'Last delivered on <date>: ... Delivered so far: ...' line; destination holds end 'for the full load'. GUI census: a HELD supply route photographed from BOTH Logistics sections, on RVR-8's chain plus a capture tail. RVR-8 is the one committed lane that delivers a cycle and then blocks one, so at the capture point the route carries a delivery history AND a live hold - which is what makes it the only host for the M6 per-cycle flow display (Recent cycles: and its lines), the H2 realized/cumulative pair (Last cycle: / Total delivered:), the Cycle column's / N skipped suffix, the H3 Delivering badge and the yellow Last cycle blocked: hold line all in one run. CAPTURE 1 (paused-hold): after RVR-8's two cycles plus an extra TimeJump to ut=3000 that AGES the hold, the row sits in the Paused section with the grey Paused label (completedCycles=1, so NOT the cyan New form) and the yellow Last cycle blocked: B is short 108.8 LiquidFuel line carrying a (checked N ago) suffix. The age suffix needs that extra jump and the jump is safe because a Paused route runs no crossings (ProcessLoopRoute early-returns on !GhostDriving at RouteOrchestrator.cs:694-701), so LastHoldUT is frozen while the clock advances - RecordHold writes LastHoldUT unconditionally (Route.cs:661), so on a still-crossing route the age would be re-zeroed every crossing. CAPTURE 2 (active-delivering): RVR-8's activate step, which clears the hold (RouteOrchestrator.cs:236), then a second extra TimeJump to ut=3600 so a post-activate crossing records a fresh hold with the row now in the ACTIVE section - the Pause button, the green Delivering badge, and MAY-ONLY the Held: B short 108.8 LiquidFuel status-cell override with its green-to-yellow tint flip (LogisticsWindowUI.cs:1174-1180), declared a MAY because the crossing is the loop clock's and this lane has never measured one from an activate. NO [expectations.routes] block: the ORIGINAL keeps that gating armed, and dropping it here is what frees the two extra TimeJumps to move cycle counts past RVR-8's floor. FILED AS UNREACHABLE BY APPENDING, each with its measured gate: the <dest> tanks full: capacity line (status-gated on RouteStatus.DestinationFull at LogisticsWindowUI.cs:1702 and :3192, which the loop path never assigns), Pausing after this cycle... (needs a Pause-while-InTransit arm), the partial-delivery report, Flying, not delivering, and all seven RouteStatus values beyond Active/Paused."
 instanceProfile = "stock-minimal"
 tags = ["gui-census", "screenshots", "ui", "logistics", "GUI-20", "pending-operator"]
 
 [fixture]
-# RVR-8's host verbatim, UNPATCHED - the one matrix fixture that needs no
-# `[[fixture.liveState]]` block, because the state it measures is reached by PLAYING the
-# fixture forward one cycle rather than by staging it. That is also what makes it the only
-# host with a delivery HISTORY at the capture point.
+# RVR-8's host and its live-state edit. The hold is reached by PLAYING the fixture forward one
+# run, which is what gives this host a delivery HISTORY at the capture point.
 saveTemplate       = "fixtures/saves/rover-relay-c-recorded"
 injectedRecordings = "none"
 craft              = []
+
+[[fixture.liveState]]
+# Rover A, the DELIVERY DESTINATION, emptied (RVR-15's declaration) so that it still has
+# room for 200 after the first run. Its inventory stays as the fixture has it. Rover B, the
+# source whose shortage is the subject, is NOT staged: the first run spends it.
+pid       = 4280917262
+resources = { LiquidFuel = 0 }
 
 [driver]
 kind = "seam"
@@ -296,7 +306,7 @@ required  = [
   "PauseAfterCurrentCycle=true \\(route will dispatch one cycle when conditions allow, then transition to Paused\\)",
   "PostWalk: routes=0",
   "Origin debit: route=.* origin=B pid=90564594 resource=LiquidFuel requested=154\\.39.* tankBefore=200 tankAfter=45\\.[56][0-9]* path=loaded",
-  "Delivery write: route=.* dest=A pid=4280917262 resource=LiquidFuel requested=200 written=200 tankBefore=200 tankAfter=400 .* path=loaded",
+  "Delivery write: route=.* dest=A pid=4280917262 resource=LiquidFuel requested=200 written=200 tankBefore=0 tankAfter=200 .* path=loaded",
   "Delivery: route [0-9a-f]{8} cycle=cycle-0 resources=1 inventoryUnits=4/4 inventoryUnitsSkipped=0 partial=0",
   "ArmedPause: route [0-9a-f]{8} cycle=cycle-0 COMPLETED cycle consumed the armed pause",
   "PickupSourcesHaveCargo: route [0-9a-f]{8} all-or-nothing FAIL first-short source pid=90564594 name=B short=LiquidFuel shortfall=108\\.79.* inventory=False sources=1",
@@ -319,10 +329,10 @@ required  = [
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
   "routecommand rejected",
-  # RVR-8's no-second-delivery claim, carried forward and now covering the post-activate
-  # crossing as well: A is full at 400 after cycle 0, so `tankBefore=400` is the only form
-  # a SECOND delivery could take, and this lane drives one more crossing than RVR-8 does.
-  "Delivery write: route=.* dest=A pid=4280917262 resource=LiquidFuel requested=200 written=200 tankBefore=400",
+  # RVR-8's claim that the held run moves nothing, covering the post-activate crossing too.
+  "(?s)Origin debit: .*Origin debit: ",
+  "(?s)Delivery write: .*Delivery write: ",
+  "BLOCKED kind=DestinationFull",
 ]
 
 [runtime]

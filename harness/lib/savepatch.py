@@ -319,7 +319,8 @@ INVENTORY_RESTORE_DOCK_PREFIX = "restore-dock-endpoint:"
 # most two - the shortfall is unreachable by PLAYING this fixture. (It IS
 # reachable by playing `rover-route-recorded`, where the destination starts with
 # 3 of 6 free and ONE cycle consumes ALL THREE; RVR-16 is that lane, and it is
-# why this mode was not built earlier.) RVR-20 is the lane this key exists for.
+# why this mode was not built earlier.) RVR-20 is the lane this key exists for;
+# RVR-13 adds it to a full tank, because a run is held only when nothing fits.
 #
 # SEVERAL PARTS. `part` may be a comma-separated list, dealt over the same free slots in the
 # same order, starting again at the first name (`part = "evaChute,DeployedCentralStation"`

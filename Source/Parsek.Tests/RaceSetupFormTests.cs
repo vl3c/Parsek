@@ -326,7 +326,7 @@ namespace Parsek.Tests
             Assert.Contains("No retakes.", Shown(shared).Rules(mode => mode));
             shared.Files["players/" + RaceJoinPlanTests.CreatorId + "/standings/1.cfg"] = new byte[] { 1 };
             RaceJoinForm form = Shown(shared);
-            Assert.Contains(form.Notes(), note => note.Contains("only what nobody has reached yet"));
+            Assert.Contains(form.Notes(), note => note == "The others may have flown already, and there are no retakes: you can win only what nobody has reached yet.");
 
             // Starting over as somebody who has shared takes his flights out; as another it costs nothing.
             Assert.Contains("Everything Vera has flown", RaceJoinForm.StartOverWarning(form.Players[0]));

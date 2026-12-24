@@ -6398,15 +6398,114 @@ namespace Parsek.InGameTests
             }
         }
 
-        // Frames the loop-row test waits for an 8 s run to end at 1x (about 30 s at 30 fps).
-        private const int LoopRowWaitFrames = 900;
-
-        // A Recordings-tab loop of a short orbit: an 8 s run from the live UT, repeated every
-        // 600 s, so the run ends a few seconds into the test and the pause outlasts it.
-        private static Recording BuildSyntheticTrackingStationShortLoopRecording(double currentUT, string label)
+        [InGameTest(Category = "TrackingStation", Scene = GameScenes.TRACKSTATION,
+            Description = "A looped replay whose ship is not in the game opens the ghost popup with Warp to Spawn greyed, and a press that comes too late makes no vessel")]
+        public IEnumerator TrackingStationLoopReplayPopup_WarpToSpawnIsGreyed()
         {
-            Recording rec = BuildSyntheticTrackingStationOrbitRecording(currentUT, label);
-            double endUT = currentUT + 8.0;
+            if (Planetarium.GetUniversalTime() < LoopReplayMinUT)
+                InGameAssert.Skip(string.Format(CultureInfo.InvariantCulture,
+                    "the save's clock is under {0:F0} s, too early for a finished first run", LoopReplayMinUT));
+            using (var scope = new SyntheticTrackingStationRecordingScope(
+                "loop-replay", BuildSyntheticTrackingStationSecondRunLoopRecording))
+            using (var capture = new TrackingStationLogCapture())
+            {
+                var host = Object.FindObjectOfType<ParsekTrackingStation>();
+                InGameAssert.IsNotNull(host, "ParsekTrackingStation host should exist");
+                var tracking = Object.FindObjectOfType<SpaceTracking>();
+                InGameAssert.IsNotNull(tracking, "SpaceTracking should exist in the Tracking Station");
+
+                Parsek.Patches.GhostTrackingStationSelection.ClearSelectedGhost("ts-loop-replay-test-start");
+                GhostMapPresence.CurrentUTNow = () => Planetarium.GetUniversalTime();
+                // The host publishes its loop set (Update) before the ghost is built from it.
+                yield return null;
+                GhostMapPresence.UpdateTrackingStationGhostLifecycle(host.CurrentCachedLoopUnits);
+                yield return null;
+                yield return null;
+
+                // Without the loop rule the popup would offer this one: its first run is over, its
+                // ship is not in the game and its end can spawn.
+                var spawnDecision = GhostMapPresence.ShouldSpawnAtTrackingStationEnd(
+                    scope.Recording, Planetarium.GetUniversalTime());
+                InGameAssert.IsTrue(spawnDecision.needsSpawn,
+                    "the finished recording must be one that would spawn, refused: " + spawnDecision.reason);
+
+                uint ghostPid = GhostMapPresence.GetGhostVesselPidForRecording(scope.RecordingIndex);
+                InGameAssert.IsTrue(ghostPid != 0, "a loop in its second run must have a Tracking Station ghost");
+                Vessel ghost = FindVesselByPersistentId(ghostPid);
+                InGameAssert.IsNotNull(ghost, "the looped ghost PID should resolve to a live Vessel");
+
+                AccessTools.Method(typeof(SpaceTracking), "onVesselIconClick")
+                    .Invoke(tracking, new object[] { ghost });
+                int popupFrames = 0;
+                while (!host.IsGhostPopupOpenForGhost(ghostPid) && popupFrames < GhostPopupWaitFrames)
+                {
+                    popupFrames++;
+                    yield return null;
+                }
+                InGameAssert.IsTrue(host.IsGhostPopupOpenForGhost(ghostPid), string.Format(
+                    CultureInfo.InvariantCulture,
+                    "An icon click should open the ghost popup within {0} frames", GhostPopupWaitFrames));
+                yield return null;
+                yield return null;
+
+                PopupDialog popup = DialogEscapeInGameTests.FindPopup(ParsekTrackingStation.GhostPopupDialogName);
+                InGameAssert.IsNotNull(popup, "The open ghost popup should be findable by its dialog name");
+                UnityEngine.UI.Button[] buttons = popup.GetComponentsInChildren<UnityEngine.UI.Button>(true);
+                InGameAssert.AreEqual(1, buttons.Length, "The ghost popup has one button, Warp to Spawn");
+                InGameAssert.IsFalse(buttons[0].interactable,
+                    "Warp to Spawn must be greyed on a looped replay");
+
+                // The press a click just before the first replay started would still deliver.
+                int vesselsBefore = FlightGlobals.Vessels.Count;
+                AccessTools.Method(typeof(ParsekTrackingStation), "MaterializeSelectedGhost").Invoke(host,
+                    new object[]
+                    {
+                        Parsek.Patches.GhostTrackingStationSelection.SelectedGhost,
+                        Planetarium.GetUniversalTime()
+                    });
+                InGameAssert.IsTrue(scope.Recording.SpawnedVesselPersistentId == 0 && !scope.Recording.VesselSpawned,
+                    "Warp to Spawn must not make a vessel of a looped replay");
+                InGameAssert.AreEqual(vesselsBefore, FlightGlobals.Vessels.Count,
+                    "a refused Warp to Spawn must leave the vessel list alone");
+                InGameAssert.IsFalse(Parsek.Patches.GhostTrackingStationSelection.HasSelectedGhost,
+                    "a refused Warp to Spawn clears the ghost selection");
+                yield return null;
+
+                AssertNoCapturedTrackingStationErrors(capture, "TS looped replay popup");
+
+                ParsekLog.Info("TestRunner",
+                    string.Format(CultureInfo.InvariantCulture,
+                        "TrackingStationLoopReplayPopup_WarpToSpawnIsGreyed: ghostPid={0} popupFrames={1} greyed=true spawned=false",
+                        ghostPid, popupFrames));
+            }
+        }
+
+        private const double LoopReplayMinUT = 15.0;
+
+        // A Recordings-tab loop that starts its second run at the live UT: the first run ended a
+        // while ago and its ship is not in the game (as after a recovery outside any recording).
+        private static Recording BuildSyntheticTrackingStationSecondRunLoopRecording(double currentUT, string label)
+        {
+            double period = System.Math.Min(650.0, currentUT - 1.0);
+            double startUT = currentUT - period;
+            double endUT = startUT + period * 0.9;
+            Recording rec = BuildSyntheticTrackingStationOrbitRecording(startUT, label);
+            SetSyntheticTrackingStationEndUT(rec, endUT);
+            rec.TerminalStateValue = TerminalState.Orbiting;
+            var snapshot = new ConfigNode("VESSEL");
+            snapshot.AddValue("sit", "ORBITING");
+            snapshot.AddValue("type", "Ship");
+            snapshot.AddValue("name", rec.VesselName);
+            rec.VesselSnapshot = snapshot;
+            rec.LoopPlayback = true;
+            rec.LoopTimeUnit = LoopTimeUnit.Sec;
+            rec.LoopIntervalSeconds = period;
+            rec.MarkFilesDirty();
+            return rec;
+        }
+
+        private static void SetSyntheticTrackingStationEndUT(Recording rec, double endUT)
+        {
             rec.ExplicitEndUT = endUT;
             if (rec.Points.Count > 1)
             {
@@ -6420,6 +6519,17 @@ namespace Parsek.InGameTests
                 seg.endUT = endUT;
                 rec.OrbitSegments[i] = seg;
             }
+        }
+
+        // Frames the loop-row test waits for an 8 s run to end at 1x (about 30 s at 30 fps).
+        private const int LoopRowWaitFrames = 900;
+
+        // A Recordings-tab loop of a short orbit: an 8 s run from the live UT, repeated every
+        // 600 s, so the run ends a few seconds into the test and the pause outlasts it.
+        private static Recording BuildSyntheticTrackingStationShortLoopRecording(double currentUT, string label)
+        {
+            Recording rec = BuildSyntheticTrackingStationOrbitRecording(currentUT, label);
+            SetSyntheticTrackingStationEndUT(rec, currentUT + 8.0);
             rec.LoopPlayback = true;
             rec.LoopTimeUnit = LoopTimeUnit.Sec;
             rec.LoopIntervalSeconds = 600.0;

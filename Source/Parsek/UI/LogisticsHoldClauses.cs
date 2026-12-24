@@ -45,41 +45,71 @@ namespace Parsek
         /// <summary>DestinationFull, inventory-slot shortfall whose stored part cannot be named.</summary>
         internal const string DestinationNoInventorySlot =
             "destination has no free inventory slot for a stored part"
-            + " - delivers when it has room for the full load";
+            + " - delivers when it has room";
 
         /// <summary>DestinationFull, inventory-slot shortfall naming the stored part.</summary>
         internal const string DestinationNoInventorySlotForNamedPart =
             "destination has no free inventory slot for stored part '{0}'"
-            + " - delivers when it has room for the full load";
+            + " - delivers when it has room";
 
         /// <summary>DestinationFull with no resource named in the token.</summary>
         internal const string DestinationNoRoomForDelivery =
             "destination has no room for the delivery"
-            + " - delivers when it has room for the full load";
+            + " - delivers when it has room";
 
         /// <summary>DestinationFull naming the resource the destination cannot take.</summary>
         internal const string DestinationNoRoomForResource =
             "destination has no room for {0}"
-            + " - delivers when it has room for the full load";
+            + " - delivers when it has room";
 
-        /// <summary>EndpointLost on an "origin-*" token (the origin resolver failed).</summary>
-        internal const string OriginVesselNotFound =
-            "origin vessel could not be found";
+        /// <summary>EndpointLost on an "origin-*" token, an origin on the ground: every run looks
+        /// again within the radius ({0}, metres).</summary>
+        internal const string OriginLostOnGround =
+            "origin vessel could not be found"
+            + " - each run looks again within {0} m of its place; delete this route if it is gone for good";
 
-        /// <summary>EndpointLost on any other token (a destination loss).</summary>
+        /// <summary>EndpointLost on an "origin-*" token, an origin in orbit, where nothing takes
+        /// its place.</summary>
+        internal const string OriginLostInOrbit =
+            "origin vessel could not be found"
+            + " - create the route again from a new flight";
+
+        /// <summary>EndpointLost on a "stop-N-*" token (a running route), a stop on the ground.
+        /// It names no Re-scan: the button is drawn only for a stopped route.</summary>
+        internal const string DestinationLostOnGround =
+            "destination vessel could not be found"
+            + " - each run looks again within {0} m of its place; delete this route if it is gone for good";
+
+        /// <summary>EndpointLost on any destination token, a stop in orbit.</summary>
+        internal const string DestinationLostInOrbit =
+            "destination vessel could not be found"
+            + " - create the route again from a new flight";
+
+        /// <summary>EndpointLost recorded inside a delivery ("endpoint-destroyed-at-delivery:*"):
+        /// the route stopped and its detail block draws Re-scan.</summary>
         internal const string DestinationVesselNotFound =
             "destination vessel could not be found - use Re-scan to find it, or delete this route";
 
-        /// <summary>EndpointLost because the destination is a ghost until its chain tip
-        /// respawns it (the resolver's <c>endpoint-chain-ghosted</c> hold).</summary>
-        internal const string DestinationIsChainGhost =
-            "destination is a ghost until a recorded flight that docks with it ends"
+        /// <summary>EndpointLost because the destination is held back for a saved flight (the
+        /// resolver's <c>endpoint-chain-ghosted:&lt;UT&gt;</c> hold), naming when it is back.</summary>
+        internal const string DestinationHeldUntil =
+            "destination is used by a later flight until {0}"
             + " - deliveries resume when it is back";
 
-        /// <summary>EndpointLost on an "origin-*" token because the origin is a ghost until
-        /// its chain tip respawns it.</summary>
-        internal const string OriginIsChainGhost =
-            "origin vessel is a ghost until a recorded flight that docks with it ends"
+        /// <summary>The same hold with no date to name: the return is due, or an older save's
+        /// row.</summary>
+        internal const string DestinationHeld =
+            "destination is used by a later flight"
+            + " - deliveries resume when it is back";
+
+        /// <summary>The saved-flight hold on an "origin-*" token, naming when the origin is back.</summary>
+        internal const string OriginHeldUntil =
+            "origin vessel is used by a later flight until {0}"
+            + " - the route resumes when it is back";
+
+        /// <summary>The saved-flight hold on an "origin-*" token with no date to name.</summary>
+        internal const string OriginHeld =
+            "origin vessel is used by a later flight"
             + " - the route resumes when it is back";
 
         /// <summary>EndpointLost because the destination station no longer passes the meeting
@@ -197,16 +227,16 @@ namespace Parsek
 
         /// <summary>OriginLacksCargo, resource short by a measured amount.</summary>
         internal const string OriginShortOfResource =
-            "origin is short {0} {1} - delivers when the origin has the full amount";
+            "origin is short {0} {1} - delivers when the origin has enough";
 
         /// <summary>OriginLacksCargo, resource short with no measured amount.</summary>
         internal const string OriginOutOfResource =
-            "origin is out of {0} - delivers when the origin has the full amount";
+            "origin is out of {0} - delivers when the origin has enough";
 
         /// <summary>OriginLacksCargo, "source:*" whose shape did not parse into pid / name / short.</summary>
         internal const string PickupSourceMissingCargo =
             "a pickup source is missing required cargo"
-            + " - delivers when the source has the full amount";
+            + " - delivers when the source has enough";
 
         /// <summary>Per-pickup-source inventory short with an empty or opaque part tail.</summary>
         internal const string NamedSourceMissingStoredPart =
@@ -218,15 +248,15 @@ namespace Parsek
 
         /// <summary>Per-pickup-source short whose token named no resource.</summary>
         internal const string NamedSourceMissingCargo =
-            "{0} is missing required cargo - delivers when it has the full amount";
+            "{0} is missing required cargo - delivers when it has enough";
 
         /// <summary>Per-pickup-source resource short by a measured amount.</summary>
         internal const string NamedSourceShortOfResource =
-            "{0} is short {1} {2} - delivers when it has the full amount";
+            "{0} is short {1} {2} - delivers when it has enough";
 
         /// <summary>Per-pickup-source resource short with no measured amount.</summary>
         internal const string NamedSourceOutOfResource =
-            "{0} is out of {1} - delivers when it has the full amount";
+            "{0} is out of {1} - delivers when it has enough";
 
         /// <summary>Escrow hold, "source-reserved:*" whose shape did not parse into four fields.</summary>
         internal const string ReservedPickupSourceCargo =
@@ -279,11 +309,17 @@ namespace Parsek
         /// <summary>Compact EndpointLost on a destination token.</summary>
         internal const string CompactDestinationVesselLost = "destination vessel lost";
 
-        /// <summary>Compact chain-ghost hold on a destination token.</summary>
-        internal const string CompactDestinationIsChainGhost = "destination is a ghost";
+        /// <summary>Compact saved-flight hold on a destination token, naming when it is back.</summary>
+        internal const string CompactDestinationHeldUntil = "destination back on {0}";
 
-        /// <summary>Compact chain-ghost hold on an "origin-*" token.</summary>
-        internal const string CompactOriginIsChainGhost = "origin is a ghost";
+        /// <summary>Compact saved-flight hold on a destination token, no date to name.</summary>
+        internal const string CompactDestinationHeld = "destination used by a later flight";
+
+        /// <summary>Compact saved-flight hold on an "origin-*" token, naming when it is back.</summary>
+        internal const string CompactOriginHeldUntil = "origin back on {0}";
+
+        /// <summary>Compact saved-flight hold on an "origin-*" token, no date to name.</summary>
+        internal const string CompactOriginHeld = "origin used by a later flight";
 
         /// <summary>Compact station-off-orbit hold on a destination token (cause not named).</summary>
         internal const string CompactDestinationStationOffOrbit = "station off its recorded orbit";
@@ -446,10 +482,15 @@ namespace Parsek
                 Hold("DestinationNoInventorySlotForNamedPart", DestinationNoInventorySlotForNamedPart),
                 Hold("DestinationNoRoomForDelivery", DestinationNoRoomForDelivery),
                 Hold("DestinationNoRoomForResource", DestinationNoRoomForResource),
-                Hold("OriginVesselNotFound", OriginVesselNotFound),
+                Hold("OriginLostOnGround", OriginLostOnGround),
+                Hold("OriginLostInOrbit", OriginLostInOrbit),
+                Hold("DestinationLostOnGround", DestinationLostOnGround),
+                Hold("DestinationLostInOrbit", DestinationLostInOrbit),
                 Hold("DestinationVesselNotFound", DestinationVesselNotFound),
-                Hold("DestinationIsChainGhost", DestinationIsChainGhost),
-                Hold("OriginIsChainGhost", OriginIsChainGhost),
+                Hold("DestinationHeldUntil", DestinationHeldUntil),
+                Hold("DestinationHeld", DestinationHeld),
+                Hold("OriginHeldUntil", OriginHeldUntil),
+                Hold("OriginHeld", OriginHeld),
                 Hold("DestinationStationOffOrbit", DestinationStationOffOrbit),
                 Hold("DestinationStationMovedOffOrbit", DestinationStationMovedOffOrbit),
                 Hold("DestinationStationAtDifferentSpeed", DestinationStationAtDifferentSpeed),
@@ -493,8 +534,10 @@ namespace Parsek
                 Hold("CompactNoRoomForResource", CompactNoRoomForResource),
                 Hold("CompactOriginVesselLost", CompactOriginVesselLost),
                 Hold("CompactDestinationVesselLost", CompactDestinationVesselLost),
-                Hold("CompactDestinationIsChainGhost", CompactDestinationIsChainGhost),
-                Hold("CompactOriginIsChainGhost", CompactOriginIsChainGhost),
+                Hold("CompactDestinationHeldUntil", CompactDestinationHeldUntil),
+                Hold("CompactDestinationHeld", CompactDestinationHeld),
+                Hold("CompactOriginHeldUntil", CompactOriginHeldUntil),
+                Hold("CompactOriginHeld", CompactOriginHeld),
                 Hold("CompactDestinationStationOffOrbit", CompactDestinationStationOffOrbit),
                 Hold("CompactDestinationStationMoved", CompactDestinationStationMoved),
                 Hold("CompactDestinationStationAtDifferentSpeed", CompactDestinationStationAtDifferentSpeed),

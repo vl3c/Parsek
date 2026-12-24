@@ -7,11 +7,11 @@ using Xunit;
 namespace Parsek.Tests.Logistics
 {
     /// <summary>
-    /// Pin the pure all-or-nothing destination-capacity gate: it must reuse
-    /// the delivery planner's fit verdict (a plan that would partial-fill is
-    /// exactly a hold), name the first short item deterministically, skip
-    /// pure-pickup stops, and fail OPEN on an unresolvable stop (null probe -
-    /// the endpoint gate owns that failure).
+    /// Pin the pure destination gate (owner ruling 2026-12-23, "we should definitely
+    /// deliver something until B is full"): a run flies when any stop has room for any
+    /// of its cargo, is held only when nothing fits anywhere, names the first cargo of
+    /// the first delivering stop deterministically, skips pure-pickup stops, and fails
+    /// OPEN on an unresolvable stop (null probe - the endpoint gate owns that failure).
     /// </summary>
     [Collection("Sequential")]
     public class RouteDestinationCapacityCheckTests
@@ -89,7 +89,7 @@ namespace Parsek.Tests.Logistics
                 SlotQueue = new List<InventorySlotAddress> { Slot(0) },
             };
 
-            bool ok = RouteDestinationCapacityCheck.HasCapacityForAllStops(
+            bool ok = RouteDestinationCapacityCheck.HasRoom(
                 route, _ => probe, out string token, out int stopIndex);
 
             Assert.True(ok);
@@ -97,40 +97,64 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(-1, stopIndex);
         }
 
-        // catches: a resource shortfall not holding, or the token not naming
-        // the short resource.
-        [Fact]
-        public void ResourceShort_Holds_NamesResource()
+        // catches: the old all-or-nothing hold. The station has room for 1 of the recorded
+        // 100 LiquidFuel, or a full tank and one free slot: the run flies.
+        [Theory]
+        [InlineData(1.0, 0)]
+        [InlineData(0.0, 1)]
+        public void SomethingFits_Passes(double freeFuel, int freeSlots)
         {
             var route = MakeRoute(new RouteStop
             {
-                DeliveryManifest = new Dictionary<string, double>
+                DeliveryManifest = new Dictionary<string, double> { { "LiquidFuel", 100.0 }, { "Oxidizer", 50.0 } },
+                InventoryDeliveryManifest = new List<InventoryPayloadItem>
                 {
-                    { "LiquidFuel", 100.0 },
-                    { "Oxidizer", 50.0 },
+                    MakeItem("hashA", "evaJetpack"),
+                    MakeItem("hashB", "sensorThermometer"),
                 },
             });
             var probe = new FakeProbe
             {
-                ResourceCapacity = new Dictionary<string, double>
-                {
-                    { "LiquidFuel", 100.0 },
-                    { "Oxidizer", 10.0 }, // short
-                },
+                ResourceCapacity = new Dictionary<string, double> { { "LiquidFuel", freeFuel } },
+            };
+            for (int i = 0; i < freeSlots; i++)
+                probe.SlotQueue.Add(Slot(i));
+
+            Assert.True(RouteDestinationCapacityCheck.HasRoom(route, _ => probe, out string token, out int stop));
+            Assert.Equal(string.Empty, token);
+            Assert.Equal(-1, stop);
+        }
+
+        // catches: a full station not holding the run, or the token not naming the first
+        // cargo (resources by name first, then parts by identity hash). A hair of room
+        // left by float noise reads full.
+        [Theory]
+        [InlineData(0.0)]
+        [InlineData(0.004)]
+        public void NothingFits_Holds_NamesTheFirstCargo(double freeFuel)
+        {
+            var route = MakeRoute(new RouteStop
+            {
+                DeliveryManifest = new Dictionary<string, double> { { "Oxidizer", 50.0 }, { "LiquidFuel", 100.0 } },
+                InventoryDeliveryManifest = new List<InventoryPayloadItem> { MakeItem("hashA", "evaJetpack") },
+            });
+            var probe = new FakeProbe
+            {
+                ResourceCapacity = new Dictionary<string, double> { { "LiquidFuel", freeFuel } },
             };
 
-            bool ok = RouteDestinationCapacityCheck.HasCapacityForAllStops(
+            bool ok = RouteDestinationCapacityCheck.HasRoom(
                 route, _ => probe, out string token, out int stopIndex);
 
             Assert.False(ok);
-            Assert.Equal("Oxidizer", token);
+            Assert.Equal("LiquidFuel", token);
             Assert.Equal(0, stopIndex);
         }
 
-        // catches: an inventory-slot shortfall not holding, or the token not
-        // carrying the stored-part family + part name.
+        // catches: a parts-only route to a station with no free slot flying, or the token
+        // not carrying the stored-part family + part name.
         [Fact]
-        public void InventorySlotShort_Holds_NamesStoredPart()
+        public void NoSlotForAnyPart_Holds_NamesStoredPart()
         {
             var route = MakeRoute(new RouteStop
             {
@@ -140,34 +164,26 @@ namespace Parsek.Tests.Logistics
                     MakeItem("hashB", "sensorThermometer"),
                 },
             });
-            var probe = new FakeProbe
-            {
-                SlotQueue = new List<InventorySlotAddress> { Slot(3) }, // one slot for two items
-            };
 
-            bool ok = RouteDestinationCapacityCheck.HasCapacityForAllStops(
-                route, _ => probe, out string token, out int stopIndex);
+            bool ok = RouteDestinationCapacityCheck.HasRoom(
+                route, _ => new FakeProbe(), out string token, out int stopIndex);
 
             Assert.False(ok);
-            // Manifest order is identity-hash order; the second item gets no slot.
-            Assert.Equal("stored-part:sensorThermometer", token);
+            Assert.Equal("stored-part:evaJetpack", token);
             Assert.Equal(0, stopIndex);
         }
 
-        // catches: pure-pickup stops (no delivery manifest) probing the
-        // destination at all - the probe factory must not even be called.
+        // catches: a pure-pickup stop (no delivery manifest) holding the route.
         [Fact]
-        public void PurePickupStop_SkippedWithoutProbing()
+        public void PurePickupStop_NeverHolds()
         {
             var route = MakeRoute(new RouteStop
             {
                 PickupManifest = new Dictionary<string, double> { { "Ore", 50.0 } },
             });
 
-            bool ok = RouteDestinationCapacityCheck.HasCapacityForAllStops(
-                route,
-                _ => throw new InvalidOperationException("probe factory must not be called"),
-                out string token, out _);
+            bool ok = RouteDestinationCapacityCheck.HasRoom(
+                route, _ => new FakeProbe(), out string token, out _);
 
             Assert.True(ok);
             Assert.Equal(string.Empty, token);
@@ -183,109 +199,79 @@ namespace Parsek.Tests.Logistics
                 DeliveryManifest = new Dictionary<string, double> { { "LiquidFuel", 100.0 } },
             });
 
-            bool ok = RouteDestinationCapacityCheck.HasCapacityForAllStops(
+            bool ok = RouteDestinationCapacityCheck.HasRoom(
                 route, _ => null, out string token, out _);
 
             Assert.True(ok);
             Assert.Equal(string.Empty, token);
         }
 
-        // catches: a multi-stop route reporting the wrong stop, or stopping the
-        // walk before a later short stop.
-        [Fact]
-        public void MultiStop_SecondStopShort_NamesStopIndex()
+        // catches: one full stop holding a run whose other stop has room (either order),
+        // and two full stops flying or naming the wrong one.
+        [Theory]
+        [InlineData(0.0, 40.0, true)]
+        [InlineData(5.0, 0.0, true)]
+        [InlineData(0.0, 0.0, false)]
+        public void MultiStop_FliesWhileAnyStopHasRoom(double roomA, double roomB, bool expected)
         {
-            var stopA = new RouteStop
-            {
-                DeliveryManifest = new Dictionary<string, double> { { "LiquidFuel", 10.0 } },
-            };
-            var stopB = new RouteStop
-            {
-                DeliveryManifest = new Dictionary<string, double> { { "Ore", 100.0 } },
-            };
-            var route = MakeRoute(stopA, stopB);
-
+            var route = MakeRoute(
+                new RouteStop { DeliveryManifest = new Dictionary<string, double> { { "LiquidFuel", 10.0 } } },
+                new RouteStop { DeliveryManifest = new Dictionary<string, double> { { "Ore", 100.0 } } });
             var probeA = new FakeProbe
             {
-                ResourceCapacity = new Dictionary<string, double> { { "LiquidFuel", 50.0 } },
+                ResourceCapacity = new Dictionary<string, double> { { "LiquidFuel", roomA } },
             };
             var probeB = new FakeProbe
             {
-                ResourceCapacity = new Dictionary<string, double> { { "Ore", 40.0 } }, // short
+                ResourceCapacity = new Dictionary<string, double> { { "Ore", roomB } },
             };
 
-            bool ok = RouteDestinationCapacityCheck.HasCapacityForAllStops(
+            bool ok = RouteDestinationCapacityCheck.HasRoom(
                 route, i => i == 0 ? (IDeliveryCapacityProbe)probeA : probeB,
                 out string token, out int stopIndex);
 
-            Assert.False(ok);
-            Assert.Equal("Ore", token);
-            Assert.Equal(1, stopIndex);
+            Assert.Equal(expected, ok);
+            Assert.Equal(expected ? string.Empty : "LiquidFuel", token);
+            Assert.Equal(expected ? -1 : 0, stopIndex);
         }
 
-        // catches: two stops delivering to the SAME destination each being
-        // checked against the full free capacity (fresh-probe hole): the
-        // caller returns the SAME probe instance per vessel and the gate must
-        // account the combined resource manifest against it.
-        [Fact]
-        public void SameDestination_TwoStops_CombinedResourcesGate()
+        // catches: two stops at the SAME station each being offered its full free
+        // capacity: the caller returns the SAME probe instance per vessel, and the second
+        // stop gets what the first leaves.
+        [Theory]
+        [InlineData(100.0, 60.0, 40.0)]
+        [InlineData(50.0, 50.0, 0.0)]
+        [InlineData(500.0, 60.0, 60.0)]
+        public void SameDestination_TwoStops_ShareTheTanks(double free, double first, double second)
         {
-            var stopA = new RouteStop
-            {
-                DeliveryManifest = new Dictionary<string, double> { { "LiquidFuel", 60.0 } },
-            };
-            var stopB = new RouteStop
-            {
-                DeliveryManifest = new Dictionary<string, double> { { "LiquidFuel", 60.0 } },
-            };
-            var route = MakeRoute(stopA, stopB);
+            var route = MakeRoute(
+                new RouteStop { DeliveryManifest = new Dictionary<string, double> { { "LiquidFuel", 60.0 } } },
+                new RouteStop { DeliveryManifest = new Dictionary<string, double> { { "LiquidFuel", 60.0 } } });
             var shared = new FakeProbe
             {
-                ResourceCapacity = new Dictionary<string, double> { { "LiquidFuel", 100.0 } },
+                ResourceCapacity = new Dictionary<string, double> { { "LiquidFuel", free } },
             };
 
-            bool ok = RouteDestinationCapacityCheck.HasCapacityForAllStops(
-                route, _ => shared, out string token, out int stopIndex);
+            RouteRunForecast forecast = ForecastOf(route, _ => shared);
 
-            Assert.False(ok); // 60 + 60 > 100 even though each fits alone
-            Assert.Equal("LiquidFuel", token);
-            Assert.Equal(1, stopIndex);
-
-            // With 120 free, the combined manifest fits.
-            shared.ResourceCapacity["LiquidFuel"] = 120.0;
-            Assert.True(RouteDestinationCapacityCheck.HasCapacityForAllStops(
-                route, _ => shared, out _, out _));
+            Assert.Equal(first, forecast.Delivered[0][0], 9);
+            Assert.Equal(second, forecast.Delivered[0][1], 9);
         }
 
         // catches: two stops' stored parts each being offered the same single
-        // inventory slot (the shared probe's consumed-slot tracking must span
-        // stops).
+        // inventory slot (the shared probe's consumed-slot tracking must span stops).
         [Fact]
         public void SameDestination_TwoStops_SharedInventorySlots()
         {
-            var stopA = new RouteStop
-            {
-                InventoryDeliveryManifest = new List<InventoryPayloadItem>
-                {
-                    MakeItem("hashA", "evaJetpack"),
-                },
-            };
-            var stopB = new RouteStop
-            {
-                InventoryDeliveryManifest = new List<InventoryPayloadItem>
-                {
-                    MakeItem("hashB", "sensorThermometer"),
-                },
-            };
-            var route = MakeRoute(stopA, stopB);
+            var route = MakeRoute(
+                new RouteStop { InventoryDeliveryManifest = new List<InventoryPayloadItem> { MakeItem("hashA", "evaJetpack") } },
+                new RouteStop { InventoryDeliveryManifest = new List<InventoryPayloadItem> { MakeItem("hashB", "sensorThermometer") } });
             var shared = new FakeProbe { SlotQueue = new List<InventorySlotAddress> { Slot(0) } }; // ONE slot
 
-            bool ok = RouteDestinationCapacityCheck.HasCapacityForAllStops(
-                route, _ => shared, out string token, out int stopIndex);
+            RouteRunForecast forecast = ForecastOf(route, _ => shared);
 
-            Assert.False(ok);
-            Assert.Equal("stored-part:sensorThermometer", token);
-            Assert.Equal(1, stopIndex);
+            Assert.Equal(1.0, forecast.Delivered[0][0], 9);
+            Assert.Equal(0.0, forecast.Delivered[1][1], 9);
         }
 
         // catches: degenerate inputs throwing or holding (null route / stops /
@@ -293,33 +279,18 @@ namespace Parsek.Tests.Logistics
         [Fact]
         public void DegenerateInputs_Pass()
         {
-            Assert.True(RouteDestinationCapacityCheck.HasCapacityForAllStops(
-                null, _ => null, out _, out _));
-            Assert.True(RouteDestinationCapacityCheck.HasCapacityForAllStops(
+            Assert.True(RouteDestinationCapacityCheck.HasRoom(null, _ => null, out _, out _));
+            Assert.True(RouteDestinationCapacityCheck.HasRoom(
                 new Route { Id = "r", Stops = null }, _ => null, out _, out _));
-            Assert.True(RouteDestinationCapacityCheck.HasCapacityForAllStops(
+            Assert.True(RouteDestinationCapacityCheck.HasRoom(
                 MakeRoute(new RouteStop()), null, out _, out _));
+            Assert.True(RouteDestinationCapacityCheck.HasRoom(null, out _, out _));
         }
 
-        // catches: FirstShortToken preferring inventory over the resource walk
-        // order, or the defensive fallback going blank.
-        [Fact]
-        public void FirstShortToken_ResourceBeforeInventory_AndFallback()
+        private static RouteRunForecast ForecastOf(Route route, Func<int, IDeliveryCapacityProbe> probeForStop)
         {
-            var resources = new List<ResourceDeliveryLine>
-            {
-                new ResourceDeliveryLine("LiquidFuel", 100.0, 100.0), // full
-                new ResourceDeliveryLine("Oxidizer", 50.0, 10.0),     // short
-            };
-            var inventory = new List<InventoryDeliveryLine>
-            {
-                new InventoryDeliveryLine(MakeItem("h", "evaJetpack"), InventorySlotAddress.None, 1), // also short
-            };
-            var partialPlan = new DeliveryPlan(resources, inventory, isPartial: true, isZero: false);
-            Assert.Equal("Oxidizer", RouteDestinationCapacityCheck.FirstShortToken(partialPlan));
-
-            var emptyPlan = DeliveryPlan.Empty();
-            Assert.Equal("delivery", RouteDestinationCapacityCheck.FirstShortToken(emptyPlan));
+            RouteRunCargo cargo = RouteRunCargo.NewRun(route);
+            return cargo.Forecast(0, RouteRunRoom.Read(route, cargo, 0, probeForStop));
         }
     }
 }

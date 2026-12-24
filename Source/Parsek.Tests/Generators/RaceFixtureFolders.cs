@@ -14,6 +14,7 @@ namespace Parsek.Tests.Generators
         internal static readonly SortedDictionary<string, Func<RaceFolderBuilder>> All =
             new SortedDictionary<string, Func<RaceFolderBuilder>>(StringComparer.Ordinal)
         {
+            { "campaign-start", CampaignStart },
             { "enddate-between", EndDateBetween },
             { "holder-gen1", () => Holder(false) },
             { "holder-gen2", () => Holder(true) },
@@ -119,6 +120,19 @@ namespace Parsek.Tests.Generators
         }
 
         // ------------------------------------------------------------------ the folders
+
+        /// <summary>
+        /// The race campaign (T-50) before anybody flew: Ana, the creator, at the stock space center and Bob at
+        /// site 2. The overlays <c>cs-career</c> are their saves. It names no content table, so an install is not
+        /// compared with one.
+        /// </summary>
+        internal static RaceFolderBuilder CampaignStart()
+        {
+            RaceFolderBuilder race = Race();
+            race.Player("Ana");
+            race.Player("Bob", site: 2);
+            return race;
+        }
 
         /// <summary>Three rivals with eight flights; Bela and Cora reach space in the same second.</summary>
         private static RaceFolderBuilder ThreeRivals()

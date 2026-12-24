@@ -93,8 +93,6 @@ namespace Parsek
         private readonly GhostMapPlacementResolver placementResolver =
             new GhostMapPlacementResolver(Tag, "TS marker", "ts-marker-", null);
 
-        private readonly HashSet<string> markerLoopingChainIds =
-            new HashSet<string>(System.StringComparer.Ordinal);
         // Loop turn-back bodies per committed index (todo LOOP-BODY-FIXED-PHASE-MISMATCH).
         private readonly LoopTurnBackBodiesCache markerLoopTurnBackCache =
             new LoopTurnBackBodiesCache();
@@ -398,6 +396,8 @@ namespace Parsek
             // before both the lifecycle pass below and the OnGUI atmospheric-marker pass that reads
             // the cached field. The OnGUI pass never rebuilds.
             DriveMissionLoopUnits(RecordingStore.CommittedRecordings);
+            // Before the spine, which seeds a circling ship's icon with the shift applied here.
+            GhostMapPresence.RunCirclingMapPass(tsNowUT, cachedLoopUnits, trackingStation: true);
 
             // The map-render spine pass over the TS map ghosts. NOT tracing-gated and NOT diagnostic
             // (the pre-cutover comment said "gated on mapRenderTracing" - false since the 8e S4 /
@@ -503,8 +503,9 @@ namespace Parsek
                     {
                         TimelineInactiveReason reason = TimelineInactiveReason.None;
                         if (inactive != null) inactive.TryGetValue(rec.RecordingId, out reason);
-                        double activationStartUT = GhostPlaybackEngine.ResolveGhostActivationStartUT(rec);
-                        bool loopingLike = rec.LoopPlayback || cachedLoopUnits.IsMember(i);
+                        GhostReplayScope replayScope = GhostPlaybackLogic.ResolveReplayScope(
+                            rec, rec.LoopPlayback || cachedLoopUnits.IsMember(i), currentUT,
+                            SessionSuppressionState.ActiveMarker, notePlayhead: false);
                         input.HasRenderableData = GhostPlaybackEngine.HasRenderableGhostData(rec);
                         input.SupersededByRelation = reason == TimelineInactiveReason.SupersededByRelation;
                         input.RewindRetired = reason == TimelineInactiveReason.RewindRetired;
@@ -513,13 +514,8 @@ namespace Parsek
                         input.ExternalVesselSuppressed = GhostPlaybackLogic.ShouldSkipExternalVesselGhost(rec, false);
                         input.RealVesselRelays = !input.ExternalVesselSuppressed
                             && GhostPlaybackLogic.RealVesselRelaysForRecording(rec);
-                        input.HistoricalNeverReplayed = GhostPlaybackLogic.ResolveHistoricalNeverReplayed(
-                            loopingLike,
-                            GhostPlaybackLogic.IsInReFlySessionTree(SessionSuppressionState.ActiveMarker, rec),
-                            PlaybackScopeTracker.IsHistoricalNeverReplayed(
-                                rec.RecordingId, currentUT, activationStartUT),
-                            forSpawn: true);
-                        input.ActivationStartUT = activationStartUT;
+                        input.HistoricalNeverReplayed = replayScope.HoldsSpawn;
+                        input.ActivationStartUT = replayScope.ActivationStartUT;
                         input.EndUT = rec.EndUT;
                         input.VesselSpawned = rec.VesselSpawned;
                         input.SpawnAbandoned = rec.SpawnAbandoned;
@@ -814,7 +810,6 @@ namespace Parsek
             // Update, never rebuilt here). Empty => the substitution below is inert.
             var loopUnits = cachedLoopUnits;
             markerLoopTurnBackCache.BeginFrame();
-            GhostPlaybackLogic.CollectLoopingChainIds(committed, markerLoopingChainIds);
 
             bool traceOn = MapRenderTrace.IsEnabled;
             for (int i = 0; i < committed.Count; i++)
@@ -963,7 +958,7 @@ namespace Parsek
                 }
 
                 MapLineGhostHideReason ghostHide = GhostMapPresence.ResolveMapLineGhostHideReasonNow(
-                    rec, i, committed, loopUnits, currentUT, markerLoopingChainIds);
+                    rec, i, committed, loopUnits, currentUT);
                 AtmosphericMarkerSkipReason skipReason =
                     ClassifyAtmosphericMarkerSkip(rec, i, effUT, suppressed, ghostHide);
                 if (skipReason != AtmosphericMarkerSkipReason.None)
@@ -1422,7 +1417,8 @@ namespace Parsek
             string markerKey,
             Vector3d drawnPos,
             bool onLiveClock,
-            MapMarkerRenderer.MarkerClickContext context)
+            MapMarkerRenderer.MarkerClickContext context,
+            long loopCopyCycle = -1)
         {
             if (recording == null)
                 return false;
@@ -1430,7 +1426,8 @@ namespace Parsek
             GhostTrackingStationSelection.SelectRecordingMarker(
                 recordingIndex,
                 recording,
-                "atmospheric marker");
+                "atmospheric marker",
+                loopCopyCycle);
             LockStockActionsForAtmosphericGhostSelection("atmospheric marker");
             if (GhostTrackingStationSelection.HasSelectedGhost)
                 FocusSelectedGhost(
@@ -1538,7 +1535,7 @@ namespace Parsek
                 vtype,
                 context => OnAtmosphericMarkerClicked(
                     recordingIndexForClick, markerRecording, markerKey,
-                    markerPos, false, context));
+                    markerPos, false, context, cycle));
             FollowDrawnMarker(markerKey, markerPos);
 
             // GAP-1: per-INSTANCE marker-decision line, keyed by the SAME per-instance markerKey
@@ -1675,11 +1672,14 @@ namespace Parsek
                 return;
             }
 
-            string key = BuildGhostPopupKey(selection, currentUT);
+            // The key carries it, so a popup left open while the first run turns into the first
+            // replay is reopened with its button greyed.
+            bool loopReplay = IsLoopReplaySelection(selection, currentUT);
+            string key = BuildGhostPopupKey(selection, currentUT, loopReplay);
             if (!ghostPopup.IsOpen || currentGhostPopupKey != key)
             {
                 DismissCurrentGhostPopup("opening-new-ghost-popup");
-                OpenSelectedGhostPopup(selection, key);
+                OpenSelectedGhostPopup(selection, key, loopReplay);
             }
 
             CheckGhostPopupOutsideClick();
@@ -1712,11 +1712,33 @@ namespace Parsek
             return key.StartsWith(prefix, System.StringComparison.Ordinal);
         }
 
-        private static string BuildGhostPopupKey(
-            TrackingStationGhostSelectionInfo selection,
-            double currentUT)
+        /// <summary>
+        /// Whether the selected ghost is a loop replay now (a looped mission's or supply route's
+        /// copy, or a Recordings-tab loop past its first run), which never becomes a real vessel.
+        /// </summary>
+        internal bool IsLoopReplaySelection(TrackingStationGhostSelectionInfo selection, double currentUT)
         {
-            string phase = BuildGhostPopupStatusPhase(selection, currentUT);
+            if (!selection.HasRecording
+                || !GhostTrackingStationSelection.TryResolveRecording(selection, out _, out int index))
+                return false;
+            long copyCycle = GhostMapPresence.TryGetOverlapCycleForPid(selection.GhostPid, out _, out long cycle)
+                ? cycle
+                : selection.LoopCopyCycle;
+            return GhostPlaybackLogic.IsLoopReplay(
+                index,
+                RecordingStore.CommittedRecordings,
+                cachedLoopUnits,
+                GhostPlaybackLogic.ResolveGlobalAutoLoopIntervalSeconds(),
+                currentUT,
+                copyCycle);
+        }
+
+        internal static string BuildGhostPopupKey(
+            TrackingStationGhostSelectionInfo selection,
+            double currentUT,
+            bool loopReplay)
+        {
+            string phase = BuildGhostPopupStatusPhase(selection, currentUT, loopReplay);
             if (selection.GhostPid != 0)
             {
                 return "ghost:"
@@ -1725,17 +1747,25 @@ namespace Parsek
                     + phase;
             }
 
-            return "recording:" + (selection.RecordingId ?? "(none)") + ":" + phase;
+            // Copies of one recording share its id, and only the first may offer Warp to Spawn.
+            return "recording:" + (selection.RecordingId ?? "(none)")
+                + (selection.LoopCopyCycle >= 0
+                    ? "#" + selection.LoopCopyCycle.ToString(CultureInfo.InvariantCulture)
+                    : string.Empty)
+                + ":" + phase;
         }
 
         internal static string BuildGhostPopupStatusPhase(
             TrackingStationGhostSelectionInfo selection,
-            double currentUT)
+            double currentUT,
+            bool loopReplay = false)
         {
             if (!selection.HasRecording)
                 return "no-recording";
             if (selection.VesselSpawned || selection.SpawnedVesselPersistentId != 0)
                 return "spawned";
+            if (loopReplay)
+                return "loop-replay";
             if (double.IsNaN(selection.EndUT) || double.IsInfinity(selection.EndUT))
                 return "unknown-end";
 
@@ -1746,7 +1776,8 @@ namespace Parsek
 
         private void OpenSelectedGhostPopup(
             TrackingStationGhostSelectionInfo selection,
-            string key)
+            string key,
+            bool loopReplay)
         {
             double currentUT = ghostActionCurrentUT;
             Vessel vessel = FindGhostVessel(selection.GhostPid);
@@ -1757,7 +1788,8 @@ namespace Parsek
                     canFocus: false,
                     canSetTarget: false,
                     currentUT: currentUT,
-                    chains: ghostActionChains);
+                    chains: ghostActionChains,
+                    loopReplay: loopReplay);
             TrackingStationGhostActionState[] actions =
                 TrackingStationGhostActionPresentation.BuildActionStates(context);
             TrackingStationGhostActionState materialize =
@@ -1789,7 +1821,7 @@ namespace Parsek
             ghostPopup.Show(
                 new MultiOptionDialog(
                     GhostPopupDialogName,
-                    BuildGhostPopupText(selection, currentUT),
+                    BuildGhostPopupText(selection, currentUT, loopReplay),
                     "Ghost",
                     HighLogic.UISkin,
                     GhostPopupWidth,
@@ -1798,11 +1830,12 @@ namespace Parsek
             ParsekLog.Verbose(Tag,
                 string.Format(
                     CultureInfo.InvariantCulture,
-                    "Tracking Station ghost popup opened: key={0} ghostPid={1} recId={2} warpToSpawn={3}",
+                    "Tracking Station ghost popup opened: key={0} ghostPid={1} recId={2} warpToSpawn={3} loopReplay={4}",
                     key ?? "(none)",
                     selection.GhostPid,
                     selection.RecordingId ?? "(none)",
-                    materialize.Enabled));
+                    materialize.Enabled,
+                    loopReplay));
         }
 
         private void DismissCurrentGhostPopup(string reason, bool clearSelection = false)
@@ -1850,10 +1883,11 @@ namespace Parsek
 
         internal static string BuildGhostPopupText(
             TrackingStationGhostSelectionInfo selection,
-            double currentUT)
+            double currentUT,
+            bool loopReplay = false)
         {
             string vesselName = GhostMarkerPopup.FormatVesselName(selection.VesselName);
-            string recordingStatus = BuildGhostPopupRecordingStatus(selection, currentUT);
+            string recordingStatus = BuildGhostPopupRecordingStatus(selection, currentUT, loopReplay);
             string endState = selection.TerminalState.HasValue
                 ? selection.TerminalState.Value.ToString()
                 : "(unknown)";
@@ -1888,12 +1922,15 @@ namespace Parsek
 
         private static string BuildGhostPopupRecordingStatus(
             TrackingStationGhostSelectionInfo selection,
-            double currentUT)
+            double currentUT,
+            bool loopReplay)
         {
             if (!selection.HasRecording)
                 return "unavailable";
             if (selection.VesselSpawned || selection.SpawnedVesselPersistentId != 0)
                 return "spawned";
+            if (loopReplay)
+                return "looped replay";
             if (double.IsNaN(selection.EndUT))
                 return "unknown";
 
@@ -2231,6 +2268,19 @@ namespace Parsek
                         "Warp to Spawn selected ghost failed: missing recording for ghostPid={0} recId={1}",
                         selection.GhostPid,
                         selection.RecordingId ?? "(none)"));
+                return;
+            }
+
+            // The popup button was greyed or live at its opening; the loop may have started since.
+            if (IsLoopReplaySelection(selection, currentUT))
+            {
+                ParsekLog.Info(Tag,
+                    string.Format(
+                        CultureInfo.InvariantCulture,
+                        "Warp to Spawn refused: ghostPid={0} recId={1} is a looped replay, which never becomes a real vessel",
+                        selection.GhostPid,
+                        selection.RecordingId ?? "(none)"));
+                GhostTrackingStationSelection.ClearSelectedGhost("spawn loop replay");
                 return;
             }
 

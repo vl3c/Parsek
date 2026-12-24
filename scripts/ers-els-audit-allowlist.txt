@@ -160,6 +160,10 @@ Source/Parsek/Ghost/GhostMapPresence.PlacedSource.cs
 # The overlap copies' own clock: a store keyed by committed index, read back at that index;
 # same exemption.
 Source/Parsek/Ghost/GhostMapPresence.OverlapSampleClock.cs
+# A route ship on its circling orbit: a map store keyed by committed index, and the vessel pid of a
+# loop unit's member, whose index is a place in the raw committed list; same exemption.
+Source/Parsek/Ghost/GhostMapPresence.Circling.cs
+Source/Parsek/Ghost/GhostPlaybackLogic.Circling.cs
 Source/Parsek/Controllers/WatchModeController.cs
 Source/Parsek/Controllers/ParsekFlight.cs
 # The ParsekFlight partials below hold members moved verbatim out of ParsekFlight.cs

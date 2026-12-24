@@ -296,6 +296,11 @@ type = "bool"
 required = false
 type = "bool"
 
+# returnToFirstTarget only: the vessel leg 3 flies to instead of the first station (STY-1).
+[params.thirdTargetName]
+required = false
+type = "string"
+
 # returnToFirstTarget only: stayLaps laps docked at the second station on rails, and the
 # one-lap phasing return. returnDirectMeters: within it the tug docks at once, no return
 # lap. returnMaxMissMeters: the largest predicted miss the lap is flown with.

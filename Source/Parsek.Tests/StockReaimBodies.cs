@@ -6,7 +6,7 @@ using Parsek.Reaim;
 namespace Parsek.Tests
 {
     /// <summary>
-    /// The stock planets as KSP's own <c>CelestialBody</c> / <c>OrbitDriver</c> / <c>Orbit</c> objects, so
+    /// The stock planets, the Mun and Minmus as KSP's own <c>CelestialBody</c> / <c>OrbitDriver</c> / <c>Orbit</c> objects, so
     /// a test runs the resolver's real window build (<see cref="ReaimPlaybackResolver"/>, no builder
     /// override) headless: stock conics are managed maths over <c>Planetarium.Zup</c>. FlightGlobals
     /// cannot initialize in a test host, so the resolver finds its bodies through
@@ -37,6 +37,7 @@ namespace Parsek.Tests
                 CelestialBody b = Alive(TestBodyRegistry.CreateBody(name, facts.Radius(name), p.Mu));
                 b.sphereOfInfluence = p.Soi;
                 b.rotationPeriod = facts.RotationPeriod(name);
+                b.initialRotation = InitialRotationDeg(name);
                 OrbitSegment e = p.Elements;
                 var driver = Alive((OrbitDriver)FormatterServices.GetUninitializedObject(typeof(OrbitDriver)));
                 driver.orbit = new Orbit(e.inclination, e.eccentricity, e.semiMajorAxis, e.longitudeOfAscendingNode,
@@ -44,10 +45,27 @@ namespace Parsek.Tests
                 b.orbitDriver = driver;
                 bodies[name] = b;
             }
+            foreach (string name in new[] { "Mun", "Minmus" })
+            {
+                SplitRuleV4.Body m = SplitRuleV4.BodyOf(name);
+                CelestialBody b = Alive(TestBodyRegistry.CreateBody(name, m.Radius, m.GravParameter));
+                b.sphereOfInfluence = m.SoiRadius;
+                b.rotationPeriod = facts.RotationPeriod(name);
+                b.initialRotation = InitialRotationDeg(name);
+                var driver = Alive((OrbitDriver)FormatterServices.GetUninitializedObject(typeof(OrbitDriver)));
+                driver.orbit = new Orbit(m.Inc, m.Ecc, m.Sma, m.Lan, m.ArgPe, m.MeanAnomalyAtEpoch, 0.0, bodies["Kerbin"]);
+                b.orbitDriver = driver;
+                bodies[name] = b;
+            }
             ReaimPlaybackResolver.BodyLookupForTesting = n => n != null && bodies.TryGetValue(n, out CelestialBody b) ? b : null;
         }
 
+        /// <summary>Stock's rotation angle at UT 0, which places a body's ground under the stars.</summary>
+        internal static double InitialRotationDeg(string name) => name == "Mun" || name == "Minmus" ? 230.0 : 90.0;
+
         internal CelestialBody this[string name] => bodies[name];
+
+        internal bool Has(string name) => name != null && bodies.ContainsKey(name);
 
         internal static void SetZup(double angleDeg)
             => Planetarium.CelestialFrame.PlanetaryFrame(0.0, 90.0, angleDeg, ref Planetarium.Zup);

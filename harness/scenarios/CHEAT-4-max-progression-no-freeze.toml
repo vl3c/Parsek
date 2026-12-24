@@ -1,0 +1,84 @@
+schema = 1
+id = "CHEAT-4-max-progression-no-freeze"
+# =====================================================================================
+# CHEAT-4: THE CHEAT MENU'S MAX PROGRESSION DOES NOT FREEZE THE GAME (todo
+# MAX-PROGRESSION-RECALC-STORM). LIVE-PROVEN 2026-12-23 (`_1553`, 62 s wall).
+#
+# THE DEFECT. One left click completes about 390 progress nodes in one stock call; each files
+# up to three ledger rows and each row queued its own recalculation for the next frame. The
+# spike flight SPIKE-S9-MS-LEFT (2026-12-23) measured 1176 of them, 4.4 s each, all in that one
+# frame: 4360 of the 4419 ms were the log-only post-walk reconciliation. The harness killed the
+# game after 143 of them.
+#
+# THE HOST: fresh-career, stock-minimal, no progress node complete.
+#
+# PLAN: load at the Space Center, KscAction max-progression (stock's
+# ProgressTracking.CheatProgression(), the call the click makes), then a warp to UT 30, whose first
+# frame is the one the deferred recalculations run in. An old build is still in that frame when
+# the warp step's budget runs out.
+#
+# PINNED LITERALS (Source/Parsek/...):
+#   kscaction action=max-progression target=all applied=true   TestCommands/TestCommandKscAction.cs
+#   Deferred live-event recalc skipped: reason=                GameActions/DeferredLiveRecalc.cs
+#   RecalculateAndPatch complete: N actions walked in <ms>     GameActions/LedgerOrchestrator.Recalculate.cs
+#   Post-walk reconcile: actions=N                             GameActions/PostWalkActionReconciler.cs
+#
+# FAST-LANE CHECKLIST: no other committed lane completes the progress tree, and a host that did
+# would change every later pool pin, so this is its own short boot; no dwell, burn or flight.
+# =====================================================================================
+tier = "nightly"
+description = "The Alt+F12 cheat menu's Max Progression on a fresh career at the Space Center: about 390 progress nodes complete in one stock call, the recalculations their ledger rows queue for the next frame share one walk, that walk's post-walk reconciliation stays under a second, and the game keeps running (todo MAX-PROGRESSION-RECALC-STORM)."
+instanceProfile = "stock-minimal"
+tags = ["CHEAT-4", "cheats", "career", "ledger", "milestones", "ksc-scene", "performance", "flown"]
+
+[fixture]
+saveTemplate = "fixtures/saves/fresh-career"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "cheat4-before" },                            expect = "OK" },
+  { cmd = "KscAction",      args = { action = "max-progression" },                         expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",       args = { ut = "30", maxRate = "5" },                          expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "cheat4-after" },                             expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "persistent" },                                expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+D8  = ["milestones", "recalc-engine", "ksp-state-patcher"]
+D14 = ["career", "scene-ksc"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.logContracts]
+required = [
+  "kscaction action=max-progression target=all applied=true manifestKind=cheat-progression observedAfter=nodes before=[0-9]+ after=[3-9][0-9]{2}",
+  "MISSIONMARK label=cheat4-before ut=(?:(?!MISSIONMARK label=cheat4-after )[\\s\\S])*?KSC spending recorded: type=MilestoneAchievement",
+  "MISSIONMARK label=cheat4-before ut=(?:(?!MISSIONMARK label=cheat4-after )[\\s\\S])*?Deferred live-event recalc skipped: reason=ksc-spending ",
+  "MISSIONMARK label=cheat4-before ut=(?:(?!MISSIONMARK label=cheat4-after )[\\s\\S])*?RecalculateAndPatch complete: [1-9][0-9]{2,3} actions walked in [0-9]{1,3}\\.[0-9] ms \\([^)\\r\\n]*reconcile=[0-9]{1,3}\\.[0-9] ",
+  "MISSIONMARK label=cheat4-before ut=(?:(?!MISSIONMARK label=cheat4-after )[\\s\\S])*?Post-walk reconcile: actions=[3-9][0-9]{2}, [\\s\\S]*?MISSIONMARK label=cheat4-after ut=",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "kscaction refused ",
+  # More than ten walks over the full tree: the requests no longer share one.
+  "(?:Post-walk reconcile: actions=[3-9][0-9]{2}, (?:(?!Post-walk reconcile: actions=[3-9][0-9]{2}, )[\\s\\S])*){11}",
+]
+
+[runtime]
+budgetSeconds = 900
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

@@ -263,6 +263,32 @@ namespace Parsek.Reaim
             return r;
         }
 
+        /// <summary>
+        /// True when a flight of <paramref name="flightSeconds"/> on an ellipse of
+        /// <paramref name="semiMajorAxis"/> stays under one revolution, so the single-revolution solve for the
+        /// same flight time is the same kind of path. False for an open or unreadable orbit. Pure.
+        /// </summary>
+        internal static bool IsUnderOneRevolution(double flightSeconds, double semiMajorAxis, double parentMu)
+        {
+            if (!IsPositiveFinite(flightSeconds) || !IsPositiveFinite(semiMajorAxis) || !IsPositiveFinite(parentMu))
+                return false;
+            return flightSeconds < 2.0 * Math.PI * Math.Sqrt(semiMajorAxis / parentMu * semiMajorAxis * semiMajorAxis);
+        }
+
+        /// <summary>
+        /// The earliest departure <see cref="Plan"/> may give a loop whose first copy must not lift off
+        /// before <paramref name="launchNotBeforeUT"/> (todo REAIM-LAUNCH-BEFORE-LOOP-ANCHOR). The launch
+        /// stands the recorded lead before the departure (<paramref name="leadSeconds"/>, loiter cuts taken
+        /// out), up to half a launch-planet day earlier once it is snapped to the pad, and up to a day
+        /// earlier again when the window turns. Pure.
+        /// </summary>
+        internal static double DepartureNotBeforeUT(
+            double launchNotBeforeUT, double leadSeconds, double launchDaySeconds)
+        {
+            double day = Math.Abs(launchDaySeconds);
+            return launchNotBeforeUT + Math.Max(0.0, leadSeconds) + (IsPositiveFinite(day) ? 1.5 * day : 0.0);
+        }
+
         /// <summary>How long after the whole launch-planet day the first launch of a loop on the true
         /// windows is set. Its advance is that remainder; at exactly a whole day rounding could read it
         /// as a day less a hair, a launch a day early. A pad moves 0.2 m in it at Kerbin.</summary>

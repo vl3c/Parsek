@@ -49,7 +49,7 @@ namespace Parsek
                 else
                     rival.Wanted.Add(file);
             }
-            mayAsk = isChanged = isIndexDue = true;
+            mayAsk = mayCheckParts = isChanged = isIndexDue = true;
         }
 
         /// <summary>
@@ -180,7 +180,7 @@ namespace Parsek
                 openFiles--;
                 if (wasHere)
                     openChecks--;
-                mayAsk = isChanged = true;
+                mayAsk = mayCheckParts = isChanged = true;
                 // Had the one that was here been right, nobody had looked at the shared one.
                 if (!IsFailure(arrival.Reason))
                     rival.Here.Remove(file.Name);

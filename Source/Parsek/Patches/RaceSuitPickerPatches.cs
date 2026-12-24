@@ -21,7 +21,7 @@ namespace Parsek.Patches
     /// </summary>
     internal static class RaceSuitPicker
     {
-        internal const string Reason = "Set by your race look";
+        internal const string Reason = "Your suit in this game";
         internal const string Tag = "RaceLooks";
 
         internal static readonly string[] SuitButtonFields = { "button" };

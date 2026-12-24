@@ -126,31 +126,43 @@ namespace Parsek.Tests.Logistics
             // -- DestinationFull --
             c.Add(C("DestinationNoInventorySlotGeneric",
                 "destination has no free inventory slot for a stored part"
-                    + " - delivers when it has room for the full load",
+                    + " - delivers when it has room",
                 LogisticsHoldPresentation.DescribeHold(
                     DestinationFull, "destination-full-stored-part:", 0.0)));
             c.Add(C("DestinationNoInventorySlotNamed",
                 "destination has no free inventory slot for stored part 'radialDrill'"
-                    + " - delivers when it has room for the full load",
+                    + " - delivers when it has room",
                 LogisticsHoldPresentation.DescribeHold(
                     DestinationFull, "destination-full-stored-part:radialDrill", 0.0)));
             c.Add(C("DestinationNoRoomGeneric",
                 "destination has no room for the delivery"
-                    + " - delivers when it has room for the full load",
+                    + " - delivers when it has room",
                 LogisticsHoldPresentation.DescribeHold(DestinationFull, "destination-full-", 0.0)));
             c.Add(C("DestinationNoRoomForResource",
                 "destination has no room for LiquidFuel"
-                    + " - delivers when it has room for the full load",
+                    + " - delivers when it has room",
                 LogisticsHoldPresentation.DescribeHold(
                     DestinationFull, "destination-full-LiquidFuel", 0.0)));
 
             // -- EndpointLost --
             c.Add(C("EndpointLostOrigin",
-                "origin vessel could not be found",
+                "origin vessel could not be found - each run looks again within 100 m of its place;"
+                    + " delete this route if it is gone for good",
                 LogisticsHoldPresentation.DescribeHold(EndpointLost, "origin-no-live-vessel", 0.0)));
+            c.Add(C("EndpointLostOriginInOrbit",
+                "origin vessel could not be found - create the route again from a new flight",
+                LogisticsHoldPresentation.DescribeHold(EndpointLost, "origin-pid-miss-no-surface-fallback", 0.0)));
             c.Add(C("EndpointLostDestination",
-                "destination vessel could not be found - use Re-scan to find it, or delete this route",
+                "destination vessel could not be found - each run looks again within 100 m of its place;"
+                    + " delete this route if it is gone for good",
                 LogisticsHoldPresentation.DescribeHold(EndpointLost, "stop-0-no-live-vessels", 0.0)));
+            c.Add(C("EndpointLostDestinationInOrbit",
+                "destination vessel could not be found - create the route again from a new flight",
+                LogisticsHoldPresentation.DescribeHold(EndpointLost, "stop-0-pid-miss-no-surface-fallback", 0.0)));
+            c.Add(C("EndpointLostDestinationStopped",
+                "destination vessel could not be found - use Re-scan to find it, or delete this route",
+                LogisticsHoldPresentation.DescribeHold(
+                    EndpointLost, "endpoint-destroyed-at-delivery:no-live-vessels", 0.0)));
 
             // -- SourcesStale --
             c.Add(C("SourcesStale",
@@ -212,22 +224,22 @@ namespace Parsek.Tests.Logistics
                 LogisticsHoldPresentation.DescribeHold(
                     OriginLacksCargo, "origin-unresolved:7", 0.0)));
             c.Add(C("OriginShortOfResource",
-                "origin is short 108.8 LiquidFuel - delivers when the origin has the full amount",
+                "origin is short 108.8 LiquidFuel - delivers when the origin has enough",
                 LogisticsHoldPresentation.DescribeHold(
                     OriginLacksCargo, "LiquidFuel", MeasuredShortfall)));
             c.Add(C("OriginOutOfResource",
-                "origin is out of LiquidFuel - delivers when the origin has the full amount",
+                "origin is out of LiquidFuel - delivers when the origin has enough",
                 LogisticsHoldPresentation.DescribeHold(OriginLacksCargo, "LiquidFuel", 0.0)));
             // The legacy self-timer token shape wraps the same tail.
             c.Add(C("OriginOutOfResourceLegacyToken",
-                "origin is out of LiquidFuel - delivers when the origin has the full amount",
+                "origin is out of LiquidFuel - delivers when the origin has enough",
                 LogisticsHoldPresentation.DescribeHold(
                     OriginLacksCargo, "origin-lacks-LiquidFuel", 0.0)));
 
             // -- OriginLacksCargo: pickup-source side --
             c.Add(C("PickupSourceUnparsed",
                 "a pickup source is missing required cargo"
-                    + " - delivers when the source has the full amount",
+                    + " - delivers when the source has enough",
                 LogisticsHoldPresentation.DescribeHold(OriginLacksCargo, "source:42", 0.0)));
             c.Add(C("PickupSourceMissingStoredPartGeneric",
                 "Depot B is missing a required stored part - delivers when it holds it",
@@ -238,20 +250,20 @@ namespace Parsek.Tests.Logistics
                 LogisticsHoldPresentation.DescribeHold(
                     OriginLacksCargo, "source:42:Depot B:inventory:radialDrill", 0.0)));
             c.Add(C("PickupSourceMissingCargo",
-                "Depot B is missing required cargo - delivers when it has the full amount",
+                "Depot B is missing required cargo - delivers when it has enough",
                 LogisticsHoldPresentation.DescribeHold(
                     OriginLacksCargo, "source:42:Depot B:", 0.0)));
             c.Add(C("PickupSourceShortOfResource",
-                "Depot B is short 108.8 LiquidFuel - delivers when it has the full amount",
+                "Depot B is short 108.8 LiquidFuel - delivers when it has enough",
                 LogisticsHoldPresentation.DescribeHold(
                     OriginLacksCargo, "source:42:Depot B:LiquidFuel", MeasuredShortfall)));
             c.Add(C("PickupSourceOutOfResource",
-                "Depot B is out of LiquidFuel - delivers when it has the full amount",
+                "Depot B is out of LiquidFuel - delivers when it has enough",
                 LogisticsHoldPresentation.DescribeHold(
                     OriginLacksCargo, "source:42:Depot B:LiquidFuel", 0.0)));
             // Unnamed source: the placeholder name is substituted INTO the clause.
             c.Add(C("PickupSourceOutOfResourceUnnamed",
-                "a pickup source is out of LiquidFuel - delivers when it has the full amount",
+                "a pickup source is out of LiquidFuel - delivers when it has enough",
                 LogisticsHoldPresentation.DescribeHold(
                     OriginLacksCargo, "source:42::LiquidFuel", 0.0)));
 
@@ -424,7 +436,7 @@ namespace Parsek.Tests.Logistics
                     0.0)));
             c.Add(C("SendOnceBlockedNamesTheHold",
                 "Send: route 'Relay Run' did not run - origin is out of LiquidFuel"
-                    + " - delivers when the origin has the full amount - route is now Paused",
+                    + " - delivers when the origin has enough - route is now Paused",
                 RouteSendOncePresentation.BuildBlockedMessage(
                     "Relay Run", "route-1", OriginLacksCargo, "LiquidFuel", 0.0)));
             c.Add(C("SendOnceBlockedNotEligibleFallback",

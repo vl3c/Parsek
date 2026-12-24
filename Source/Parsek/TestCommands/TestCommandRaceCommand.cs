@@ -7,11 +7,13 @@ namespace Parsek.TestCommands
 {
     /// <summary>
     /// Pure half of the automation-only <c>RaceCommand</c> verb (multiplayer plan R1-08, R1-09):
-    /// one verb with an <c>action=</c> argument, <c>RouteCommand</c>'s shape, single-phase.
+    /// one verb with an <c>action=</c> argument, <c>RouteCommand</c>'s shape.
     /// <c>status</c> only reads: the race gate's answers and the race mark, and in a running race the
     /// session, the shared folder's state and its seats. <c>set-folder path=</c> (T-12) names the
-    /// folder again, through <see cref="RacePlayerSettings"/>. <c>sync</c>, <c>offline</c> and
-    /// <c>online</c> come with T-19.
+    /// folder again, through <see cref="RacePlayerSettings"/>. Both are single-phase. <c>sync</c>
+    /// (T-19) is two-phase: it waits until the exchange of the scene has nothing left to do and says
+    /// where every player stands. It starts nothing itself; <c>offline</c> and <c>online</c>
+    /// are still to come.
     /// </summary>
     internal static class TestCommandRaceCommand
     {
@@ -20,9 +22,10 @@ namespace Parsek.TestCommands
         internal const string PathKey = "path";
         internal const string ActionStatus = "status";
         internal const string ActionSetFolder = "set-folder";
+        internal const string ActionSync = "sync";
 
         /// <summary>The action vocabulary, in wire spelling; exact and case-sensitive.</summary>
-        internal static readonly string[] KnownActions = { ActionStatus, ActionSetFolder };
+        internal static readonly string[] KnownActions = { ActionStatus, ActionSetFolder, ActionSync };
 
         /// <summary>Shared with <c>RouteCommand</c> and <c>KscAction</c>.</summary>
         internal const string MissingArgReason = "missing-arg";
@@ -30,6 +33,18 @@ namespace Parsek.TestCommands
 
         /// <summary>REJECTED: a changing action where no race runs.</summary>
         internal const string NoRaceReason = "racecommand-no-race";
+
+        /// <summary>REJECTED: <c>sync</c> in a flight, which leaves the shared folder alone.</summary>
+        internal const string InFlightReason = "racecommand-in-flight";
+
+        /// <summary>ERROR: the exchange was not done within the verb's budget, or never reached the shared folder.</summary>
+        internal const string SyncTimeoutReason = "racecommand-sync-timeout";
+
+        /// <summary>
+        /// The exchange looks once a second for something the player did
+        /// (<see cref="RaceSyncDriver"/>), so what the step before did is seen by now.
+        /// </summary>
+        internal const double SyncMinSeconds = 1.5;
 
         /// <summary>The value of a field with nothing to say.</summary>
         internal const string None = "none";
@@ -116,6 +131,47 @@ namespace Parsek.TestCommands
                 new KeyValuePair<string, string>("folder", RaceStatus.FolderOk),
                 new KeyValuePair<string, string>("changed", Bool(changed)),
             };
+        }
+
+        /// <summary>Null, or why there is no exchange to wait for.</summary>
+        /// <param name="frozen">Why no race file may be written now; null when it may.</param>
+        internal static string DecideSyncStart(bool hasSession, bool hasFolder, bool inFlight, string frozen)
+        {
+            return !hasSession ? NoRaceReason
+                : !hasFolder ? RaceSetupReasons.FolderMissing
+                : inFlight ? InFlightReason
+                : frozen != null ? RaceSetupReasons.Frozen + " " + frozen : null;
+        }
+
+        /// <summary>
+        /// The poll this scene began with is over, which <c>local.cfg</c> says, a look has been taken since the
+        /// verb began, and nothing is at work.
+        /// </summary>
+        /// <param name="before"><c>lastSyncRealTime</c> as the scene found it.</param>
+        /// <param name="now">As <c>local.cfg</c> has it now.</param>
+        internal static bool IsSyncDone(string before, string now, double seconds, bool works)
+        {
+            return now != null && now != before && seconds >= SyncMinSeconds && !works;
+        }
+
+        /// <summary>The OK payload of <c>action=sync</c>: the newest own standing, and the one in effect of each rival.</summary>
+        internal static List<KeyValuePair<string, string>> BuildSyncPayload(string lastSync, Standing own, List<RivalStandingVerdict> rivals)
+        {
+            var fields = new List<KeyValuePair<string, string>>
+            {
+                new KeyValuePair<string, string>("action", ActionSync),
+                new KeyValuePair<string, string>("lastSync", lastSync),
+                new KeyValuePair<string, string>("ownSeq", Int(own?.Seq ?? 0)),
+                new KeyValuePair<string, string>("ownFlights", Int(own?.Recordings.Count ?? 0)),
+                new KeyValuePair<string, string>("rivals", Int(rivals.Count)),
+            };
+            for (int i = 0; i < rivals.Count; i++)
+                fields.Add(new KeyValuePair<string, string>("rival" + Int(i + 1), string.Join(",", new[]
+                {
+                    rivals[i].PlayerId, Int(rivals[i].AppliedSeq), Int(rivals[i].Shared?.Recordings.Count ?? 0),
+                    Int(rivals[i].FilesDone) + "/" + Int(rivals[i].FilesTotal),
+                })));
+            return fields;
         }
 
         /// <summary>A choice that was refused is REJECTED; one Parsek took and could not keep is an ERROR.</summary>

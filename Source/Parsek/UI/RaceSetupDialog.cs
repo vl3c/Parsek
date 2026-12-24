@@ -92,7 +92,7 @@ namespace Parsek
         // Right of stock's name field and game types stands its flag column: a gap of 4, a pad of 4 and a
         // button 64 wide (decompiled FlagBrowserGUIButton). A space here gets the same gap before it.
         private const float FlagColumn = 4f + 64f;
-        // What stock leaves beside the text of a button without a width (decompiled DialogGUIButton.Resize).
+        // What stock leaves beside the text of a button without a width, both sides together (decompiled DialogGUIButton.Resize).
         internal const float ButtonMargin = 8f;
         private const int WhiteText = 6;
         // Stock's Resume Saved list (decompiled LoadGameDialog.CreateLoadList).
@@ -113,6 +113,7 @@ namespace Parsek
         private bool opening;
         private RaceSaveScan scan;
         private RaceSaveRow picked;
+        private bool pickedByPlayer;
 
         internal RaceSetupDialog(IRaceSetupHost host)
         {
@@ -126,6 +127,9 @@ namespace Parsek
 
         /// <summary>Whether the page still waits for something it shows.</summary>
         internal bool Busy => Page == RaceSetupPage.Continue && !scan.Done;
+
+        /// <summary>Whether the Continue page, with its rows up, still looks for their shared folders.</summary>
+        internal bool AsksFolders => Page == RaceSetupPage.Continue && scan.AsksFolders;
 
         /// <summary>A save of a newer Parsek, or a broken one, is listed and never loads.</summary>
         private bool CanLoad => picked != null && picked.Loads && host.CanContinue;
@@ -305,6 +309,8 @@ namespace Parsek
             var dialog = new MultiOptionDialog(NamePrefix + Page, "", title, art.Skin, new Rect(0.5f, 0.5f, Width, 100f), page);
             if (Busy)
                 dialog.OnUpdate = Search;
+            else if (AsksFolders)
+                dialog.OnUpdate = AskFolder;
             return SpawnWhole(dialog, art.Skin, Finish);
         }
 
@@ -423,10 +429,18 @@ namespace Parsek
 
         /// <summary>
         /// Stock never widens a button that was given a width, whatever its text needs. Here it grows to
-        /// the text and stock's margin; one with a player's name keeps its width and cuts the name.
+        /// the text and the margin that stock's Cancel, a button as wide as ours, has around its word; one
+        /// with a player's name keeps its width and cuts the name.
         /// </summary>
         private void FitButtons(PopupDialog window)
         {
+            float margin = ButtonMargin;
+            foreach (Button button in window.GetComponentsInChildren<Button>(true))
+            {
+                TextMeshProUGUI label = button.GetComponentInChildren<TextMeshProUGUI>(true);
+                if (label != null && label.text == CancelText)
+                    margin = Mathf.Max(margin, ButtonWidth - LayoutUtility.GetPreferredWidth(label.rectTransform));
+            }
             foreach (Button button in window.GetComponentsInChildren<Button>(true))
             {
                 TextMeshProUGUI label = button.GetComponentInChildren<TextMeshProUGUI>(true);
@@ -439,7 +453,7 @@ namespace Parsek
                     label.margin = new Vector4(ButtonMargin / 2f, 0f, ButtonMargin / 2f, 0f);
                 }
                 else
-                    room.minWidth = Mathf.Max(room.minWidth, LayoutUtility.GetPreferredWidth(label.rectTransform) + ButtonMargin);
+                    room.minWidth = Mathf.Max(room.minWidth, LayoutUtility.GetPreferredWidth(label.rectTransform) + margin);
             }
         }
 
@@ -538,13 +552,32 @@ namespace Parsek
                 scan.ReadNext();
                 if (!scan.Done)
                     return;
-                picked = scan.Rows.Find(row => row.Loads);
+                picked = RaceSaveListing.FirstToOffer(scan.Rows);
+                pickedByPlayer = false;
             }
             catch (Exception ex)
             {
                 OpenStockInstead(ex, Popup);
                 return;
             }
+            ShowOrStock(Popup);
+        }
+
+        /// <summary>
+        /// One folder in each of the window's updates. After the last, a game that is in order takes the pick
+        /// from one whose folder is gone, unless the player picked that himself.
+        /// </summary>
+        internal void AskFolder()
+        {
+            if (!AsksFolders || opening)
+                return;
+            scan.AskNextFolder();
+            if (scan.AsksFolders || pickedByPlayer)
+                return;
+            RaceSaveRow first = RaceSaveListing.FirstToOffer(scan.Rows);
+            if (first == null || first == picked)
+                return;
+            picked = first;
             ShowOrStock(Popup);
         }
 
@@ -561,7 +594,7 @@ namespace Parsek
             button.AddChild(new DialogGUIHorizontalLayout(false, false, 4f, new RectOffset(4, 8, 6, 7), TextAnchor.MiddleLeft,
                 new DialogGUIImage(new Vector2(58f, 58f), Vector2.zero, Color.white, icon),
                 new DialogGUIVerticalLayout(true, false, 0f, new RectOffset(), TextAnchor.UpperLeft,
-                    RowLine(row.Title, RowTitle), RowLine(DetailLine(row, ModeText), RowDetail), RowLine(DateLine(row), RowDate))));
+                    RowLine(row.Title, RowTitle), RowLine(() => DetailLine(row, ModeText), RowDetail), RowLine(DateLine(row), RowDate))));
             return button;
         }
 
@@ -569,6 +602,8 @@ namespace Parsek
         {
             if (!on || !row.Loads)
                 return;
+            // Stock's toggle group turns a row on by itself only when none is picked.
+            pickedByPlayer |= row != picked;
             picked = row;
             if (CanLoad && AskedToLoad())
                 Press(RaceSetupAct.Load);
@@ -579,7 +614,7 @@ namespace Parsek
         /// Kept out of its caller, which a test runs without Unity.
         /// </summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private bool AskedToLoad()
+        protected virtual bool AskedToLoad()
         {
             return Mouse.Left.GetDoubleClick(true) || (keys != null && keys.SumbmitOnSelectedToggle());
         }
@@ -594,7 +629,8 @@ namespace Parsek
         internal static string DateLine(RaceSaveRow row)
         {
             string line = "Last played " + row.LastPlayed.ToString("d MMM yyyy, HH:mm", CultureInfo.InvariantCulture);
-            return row.HasTwin ? line + ". Save: " + row.Save : line;
+            return row.HasTwin ? line + ". Save: " + row.Save
+                : row.LastShared != null ? line + ". Shared " + row.LastShared.Value.ToString("d MMM, HH:mm", CultureInfo.InvariantCulture) : line;
         }
 
         private static string ModeText(string gameMode)
@@ -615,16 +651,24 @@ namespace Parsek
 
         private DialogGUILabel RowLine(string text, int style)
         {
-            var label = new DialogGUILabel(text, art.Skin.customStyles[style], true)
+            return RowLine(new DialogGUILabel(text, art.Skin.customStyles[style], true));
+        }
+
+        private DialogGUILabel RowLine(Func<string> text, int style)
+        {
+            // Stock asks a function first in the label's next update; until then the line shows this.
+            return RowLine(new DialogGUILabel(text, art.Skin.customStyles[style], true) { OptionText = text() });
+        }
+
+        private DialogGUILabel RowLine(DialogGUILabel label)
+        {
+            label.textLabelOptions = new DialogGUILabel.TextLabelOptions
             {
-                textLabelOptions = new DialogGUILabel.TextLabelOptions
-                {
-                    resizeBestFit = true,
-                    resizeMinFontSize = 11,
-                    resizeMaxFontSize = 12,
-                    enableWordWrapping = false,
-                    OverflowMode = TextOverflowModes.Ellipsis,
-                },
+                resizeBestFit = true,
+                resizeMinFontSize = 11,
+                resizeMaxFontSize = 12,
+                enableWordWrapping = false,
+                OverflowMode = TextOverflowModes.Ellipsis,
             };
             typedText.Add(label);
             return label;
