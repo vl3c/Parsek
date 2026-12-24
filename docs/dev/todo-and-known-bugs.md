@@ -121,6 +121,17 @@ Not this bug, checked 2026-12-24: the 0.026 spheres at Pol are the test bodies (
 
 Lane LP-3 reads the first line in the game on launch 0 and after ten years.
 
+## LEAVING-SHIP-RECORDED-ON-ITS-OWN-PATH: a ship the player keeps flying is recorded on its own path when it leaves a station, and the station relative to it [FILED 2026-12-24 from the owner's answer of 12-24 11:17; recorder, loops and supply routes, medium; point 1 FIXED 2026-12-24, points 2 to 4 OPEN]
+
+- What the player sees: a loop or route ship comes in beside the real station, but leaves on its recorded path, off by whatever the real station is off (up to some km).
+- Cause: inside one flight a recording may be stored relative only to one with a lower `TreeOrder` (`AnchorDetector.IsRecordingAnchorDAGOrderEligible`), and an undock added the half the player kept first (`ParsekFlightSplitBrancher.CreateSplitBranch`). So it was right only when the player stayed with the station. Wrong in `bdock-relative-recorded`, `duna-two-stations-recorded` (leaving Station II) and `minmus-station-recorded`.
+- ~~(1) The recorder~~: fixed for new recordings. `Recording/UndockStationHalf.cs` decides which half is the station, and that half joins the tree first, in the focused and the background recorder. Evidence, first match: the dock's partner that was no vessel of the flight; vessel type Station or Base; the origin a docked start was bound to; the order the dock itself had; the heavier half. One Info line per undock, `undock station half ... rule=`. `UndockStationHalfTests` runs it over every undock of the recorded flights.
+- (2) Flights already recorded: on replay, turn the station piece's stored offsets round where it was recorded relative to the ship. Recordings themselves never change.
+- (3) Docked: keep the ship's own ghost at its last docked place beside the real station; today it is hidden while the pair is docked, because the merged ghost would show the station twice.
+- (4) A station with neither crew nor a command part gets no recording of its own at the undock (`ParsekFlight.ShouldRecordAsOwnBranch`), so there is nothing in the flight to record the leaving ship against, and it stays on its own path.
+
+---
+
 ## LOOP-LEAVING-A-STATION-ENDS-IN-A-STEP: a looped or route ship that leaves a station jumps, by 300 m to 7 km, a minute or two after the undock [FILED 2026-12-24 from the headless replays (`RuleAudit`, `SituationMatrixTests`); computed, not looked at in the game; loops and supply routes, flight scene, medium; OPEN]
 
 - What the player sees, standing at the station or watching the ship: it backs off cleanly, then steps sideways in one frame. `station-direct-recorded` route 292 m, 108 s after the undock (only in a launch that does not circle there; one that circles steps 22 m); `station-trio-recorded` route, leaving B, 7.3 km in launch 0 and 1.5 km in the next four, 84 s after the undock; `station-stay-recorded` route, leaving B, 2.9 km. A loop that is not lined up with the station (plan step 2) steps over 1,000 km there.
