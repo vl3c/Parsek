@@ -326,7 +326,7 @@ namespace Parsek.Tests.Logistics
                     "arrivalHoldSeconds=200.5 arrivalHoldAtUT=600.25 arrivalHoldAlignPeriod=NaN "
                     + "launchBodyRotationPeriod=NaN launchHoldEngaged=1 soiExitAtUT=NaN "
                     + "arrivalJointSecondaryPeriod=NaN arrivalJointSecondaryTolerance=NaN "
-                    + "arrivalJointMaxWholeHoldPeriods=3 arrivalTurnSource=none",
+                    + "arrivalJointMaxWholeHoldPeriods=3 arrivalTurnSource=none moonLaunch=none",
                     described);
             }
             finally
@@ -343,9 +343,9 @@ namespace Parsek.Tests.Logistics
         //
         // The equality cells cannot: ComputeUnitLoopFrame and RenderClock above would both leave it
         // at its default and still agree. So this cell reads the span clock's signature by reflection
-        // and pins the optional-parameter NAMES: the schedule, the loiter cuts, exactly the ten tokens
+        // and pins the optional-parameter NAMES: the schedule, the loiter cuts, and exactly the tokens
         // DescribeHoldArgs emits (the token names are the parameter names, deliberately, so the log
-        // line and the signature cannot drift apart either), and the moon launch.
+        // line and the signature cannot drift apart either).
         //
         // Failing here is not a defect by itself: it means someone added an argument and
         // must read it off the unit in ComputeUnitLoopFrame and in RenderClock - then extend this list.
@@ -382,13 +382,11 @@ namespace Parsek.Tests.Logistics
                 "arrivalJointSecondaryTolerance",
                 "arrivalJointMaxWholeHoldPeriods",
                 "arrivalTurnSource",
-                // Not among the hold tokens: a mission behind a supply route is never timed to a
-                // moon (MoonLaunchPlanner.DeclineRoute), so its unit carries none.
                 "moonLaunch",
             };
             Assert.Equal(expected, optionalNames);
 
-            // And the ten hold tokens the log line emits ARE those ten parameter names,
+            // And the hold tokens the log line emits ARE those parameter names,
             // so DescribeHoldArgs cannot describe a clock the seam does not run.
             string[] pairs = RouteLoopClock.DescribeHoldArgs(BuildUnit(
                 HoldSpanStart, HoldSpanEnd, HoldCadence, HoldAnchor)).Split(' ');
@@ -399,7 +397,7 @@ namespace Parsek.Tests.Logistics
                 Assert.True(eq > 0, "hold-arg token is not key=value: " + pair);
                 described.Add(pair.Substring(0, eq));
             }
-            Assert.Equal(expected.GetRange(2, expected.Count - 3), described); // all but moonLaunch
+            Assert.Equal(expected.GetRange(2, expected.Count - 2), described);
         }
     }
 }

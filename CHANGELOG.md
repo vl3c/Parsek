@@ -20,16 +20,18 @@ Not released yet.
   in orbit no longer jumps** as it reaches that planet. (REAIM-AEROCAPTURE-ARRIVAL-JUMP)
 - **A looped landing on Moho flies at every window and no longer waits far from the planet.** Its
   way in is turned to its landing place, with a bend or a jump far out. (REAIM-LANDING-ARRIVAL-TURN)
-- **Looped landings on Duna, Eve and other planets no longer wait far out.** The ship flies on and
-  arrives later, when its landing place has come round. (REAIM-LANDING-ARRIVES-LATER)
+- **Looped landings on Duna, Eve and other planets no longer wait far out,** also with a lander or
+  probe along: the ship arrives when its landing place has come round. (REAIM-LANDING-ARRIVES-LATER)
 - **The few looped flights that still jump there now wait beside their planet** and jump once, when
   they leave, not hours before it. (REAIM-UNTURNED-WAIT-LEAVES-PLANET)
-- **A loop to Moho, Eve or Duna that you switch on now keeps to the true transfer windows.** Older
-  loops do after you switch them off and on; routes do not. (REAIM-PAD-ALIGNED-WINDOWS-DRIFT)
-- **A looped flight to another planet that you switch on now starts with a fresh launch,** never
+- **Loops and routes between planets launch at the true transfer windows,** from their next launch
+  on. A ship already on its way finishes as it started. (REAIM-PAD-ALIGNED-WINDOWS-DRIFT)
+- **Loops and routes to the Mun, or home from it, launch about once a day,** when the Mun stands
+  over the launch site as recorded: the whole path turns to where the Mun is now. (MOON-TURN)
+- **A looped flight to another planet starts with a fresh launch when you switch it on,** never
   with a first ship that is already on its way. (REAIM-LAUNCH-BEFORE-LOOP-ANCHOR)
 - **A looped flight that burns hard on its way round the Sun now meets its target planet,** in orbit
-  or landing there. Switch the loop off and on to get this. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
+  or landing there. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
 - **A looped ship on its way to another planet now coasts the way round it was flown,** so it is
   already turned when its next burn starts. (GHOST-ATTITUDE-FOLLOW-RECORDING)
 - **A looped landing that first waits in orbit around the Sun keeps its ship in view** all the way

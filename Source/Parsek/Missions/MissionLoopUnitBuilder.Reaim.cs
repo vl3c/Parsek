@@ -10,19 +10,17 @@ namespace Parsek
     internal static partial class MissionLoopUnitBuilder
     {
         /// <summary>
-        /// The floor of a re-aimed loop's first departure. A loop switched on since todo
-        /// REAIM-PAD-ALIGNED-WINDOWS-DRIFT (<see cref="Mission.LoopFliesTrueWindows"/>) never has a first
-        /// copy already on its way when it is switched on: its launch, not only its departure, stands at
-        /// or after <paramref name="referenceUT"/>, the later of the switch-on and the flight's own end
-        /// (<see cref="ReaimWindowPlanner.DepartureNotBeforeUT"/>). An older loop has that copy under way
-        /// or behind it, and a supply route has announced its launch: both keep the floor they were timed
-        /// with, <paramref name="referenceUT"/> itself. A launch side that turns where it stands never
-        /// leaves early, so it needs no day of room. Pure.
+        /// The floor of a re-aimed loop's first departure (todo REAIM-LAUNCH-BEFORE-LOOP-ANCHOR). Nothing is
+        /// already on its way when a loop is switched on or a route activated: the launch, not only the
+        /// departure, stands at or after <see cref="LaunchPlanRequest.ReferenceUT"/>, the later of the
+        /// switch-on and the flight's own end (<see cref="ReaimWindowPlanner.DepartureNotBeforeUT"/>). The run
+        /// finished by the earlier rules was floored on its departure alone. A launch side that turns where it
+        /// stands never leaves early, so it needs no day of room. Pure.
         /// </summary>
         private static double FirstDepartureNotBeforeUT(
             in LaunchPlanRequest request, in ReaimMissionPlan plan, List<GhostPlaybackLogic.LoopCut> cuts)
         {
-            if (!request.Settings.FliesTrueWindows)
+            if (request.Settings.FollowsEarlierRules)
                 return request.ReferenceUT;
             double departure = cuts != null && cuts.Count > 0 && GhostPlaybackLogic.TotalCutLength(cuts) < request.Span
                 ? GhostPlaybackLogic.CompressSpanUT(plan.RecordedDepartureUT, cuts)
@@ -33,9 +31,8 @@ namespace Parsek
         }
 
         /// <summary>
-        /// A loop switched on since todo REAIM-PAD-ALIGNED-WINDOWS-DRIFT
-        /// (<see cref="Mission.LoopFliesTrueWindows"/>) leaves at the true transfer windows instead of
-        /// the pad snap's whole-day ones, which drift further off each time. Only where that costs
+        /// Leaves at the true transfer windows instead of the pad snap's whole-day ones, which drift
+        /// further off each time (todo REAIM-PAD-ALIGNED-WINDOWS-DRIFT). Only where that costs
         /// nothing seen: the unit's departures may turn, so its later launches already come up to a
         /// launch-planet day early and wait beside the planet
         /// (<see cref="Parsek.Reaim.OrbitDepartureTurn.DecideEligibility"/>), and its window has room for
@@ -52,7 +49,8 @@ namespace Parsek
             keepsLine = null;
             if (!pad.Applied)
                 return; // on the launch hold already, whose windows are true
-            string keep = !request.Settings.FliesTrueWindows ? "not-asked"
+            string keep = request.Settings.FollowsEarlierRules ? DeclineEarlierRun
+                : KeepsWholeDaysForTesting ? "test"
                 : !Parsek.Reaim.OrbitDepartureTurn.IsSwitchOn ? "departure-turn-off"
                 : DecideDepartureTurn(
                     request, request.Extraction, plan, launch.TransferMemberIndex, sched, out _, out _).DepartureTurnDecline;
@@ -392,7 +390,7 @@ namespace Parsek
             // whole flight is a single recording, and aims one cut at the planet without knowing the
             // moon has to be in place.
             List<GhostPlaybackLogic.LoopCut> moonCuts = null;
-            ReaimWindowPlanner.ReaimWindowSchedule? moonSchedule = request.ForceFaithful
+            ReaimWindowPlanner.ReaimWindowSchedule? moonSchedule = request.ForceFaithful || request.Settings.FollowsEarlierRules
                 ? null
                 : ResolveMoonLaunch(
                     request, ref plan, ref transferSegments, ref supportedMemberIndex, out moonCuts);
@@ -429,11 +427,10 @@ namespace Parsek
                     spanStartUT, spanEndUT,
                     FirstDepartureNotBeforeUT(request, plan, cuts));
 
-                // A loop on the true windows whose launch turns where it stands has nothing to line up with
-                // the planet's spin: no day of room before its first launch, no pad snap, no early launch. An
-                // older loop keeps its clock and takes the turn alone (StampDepartureTurn).
-                if (sched.Valid && !moonSchedule.HasValue && request.Settings.FliesTrueWindows
-                    && Parsek.Reaim.OrbitDepartureTurn.IsSwitchOn)
+                // A launch that turns where it stands has nothing to line up with the planet's spin: no day
+                // of room before its first launch, no pad snap, no early launch.
+                if (sched.Valid && !moonSchedule.HasValue && Parsek.Reaim.OrbitDepartureTurn.IsSwitchOn
+                    && !KeepsWholeDaysForTesting)
                 {
                     plan.DepartureTurnInPlace = DecideDepartureTurn(
                         request, extraction, plan, supportedMemberIndex, sched, out _, out _).DepartureTurnInPlace;
@@ -546,7 +543,7 @@ namespace Parsek
                     ReaimWindowPlanner.PadAlignResult preReservePad = pad;
                     double preReserveAnchorUT = launch.PhaseAnchorUT;
                     double preReserveCadence = launch.CadenceSeconds;
-                    if (!moonLaunchEngaged && roomToWaitAtTarget) TryReserveLandingHoldRoom(
+                    if (!moonLaunchEngaged && request.Settings.ReservesLandingRoom && roomToWaitAtTarget) TryReserveLandingHoldRoom(
                         request, plan, launchSideCuts, launchRotationPeriod, launch, ref sched, ref pad);
                     launch.ReaimSchedule = sched;
                     if (pad.Applied && keepsWholeDays != null && !SuppressLogging)
@@ -1245,7 +1242,8 @@ namespace Parsek
                         LaterPieceSet pieceSet = IdentifyUnitLaterPieces(
                             mission.Name, request.Structure, committed, memberIndices, turnInputs.TransferMember, plan, bodyInfo);
                         turnInputs.LinePieces = OrbitTurnLinePieces(pieceSet, committed, out turnInputs.LinePiecesAccepted);
-                        string turnDecline = Parsek.Reaim.OrbitArrivalTurn.DecideEligibility(turnInputs);
+                        string turnDecline = request.Settings.FollowsEarlierRules
+                            ? DeclineEarlierRun : Parsek.Reaim.OrbitArrivalTurn.DecideEligibility(turnInputs);
                         pieceSet = SettleLaterPieces(mission.Name, pieceSet, turnDecline == null,
                             WouldOrbitTurnTakePieces(turnInputs, turnDecline, pieceSet, committed));
                         plan.LaterPieces = pieceSet;
@@ -1276,11 +1274,18 @@ namespace Parsek
                                     descentEngage || plan.ArrivalRestitchEligible,
                                     memberIndices, turnInputs.TransferMember, turnMembers, turnRiders);
                             landingInputs.TurnedLinePieces = LandingTurnLinePieces(pieceSet, committed);
+                            AskForCompanions(ref landingInputs, committed, plan, launch.LoiterCuts, launch.ArrivalHold,
+                                descentEngage, bodyInfo, launch.RetimedForUT);
                             var riderOutcome = new Parsek.Reaim.OrbitArrivalTurn.LandingRiderOutcome();
-                            string landingDecline =
-                                Parsek.Reaim.OrbitArrivalTurn.DecideLandingEligibility(landingInputs, riderOutcome);
+                            string landingDecline = request.Settings.FollowsEarlierRules
+                                ? DeclineEarlierRun
+                                : Parsek.Reaim.OrbitArrivalTurn.DecideLandingEligibility(landingInputs, riderOutcome);
                             plan.LaterPieces = SettleLaterPieces(mission.Name, pieceSet, landingDecline == null,
                                 WouldLandingTurnTakePieces(landingInputs, landingDecline, pieceSet, committed));
+                            if (landingDecline == null)
+                                plan.LaterPieces = AddCompanions(
+                                    mission.Name, plan.LaterPieces, riderOutcome.TurnedCompanions, committed,
+                                    landingInputs.TargetRotationPeriodSeconds);
                             plan.LandingTurnEligible = landingDecline == null;
                             plan.LandingTurnDecline = landingDecline;
                             plan.LandingHold = landingDecline == null
@@ -1309,6 +1314,9 @@ namespace Parsek
                                         : $"not eligible reason={landingDecline}" +
                                           (riderOutcome.DeclinedRiderId != null
                                               ? $" rider={riderOutcome.DeclinedRiderId}"
+                                              : "") +
+                                          (riderOutcome.DeclinedCompanionId != null
+                                              ? $" piece={riderOutcome.DeclinedCompanionId}"
                                               : "") +
                                           $" ({plan.LaunchBody}->{plan.TargetBody}): today's landing look"));
                             }

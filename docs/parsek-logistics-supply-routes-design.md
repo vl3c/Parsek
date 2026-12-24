@@ -1171,7 +1171,12 @@ Handles cross-system routes: Mun→Laythe walks up to Kerbin/Jool orbiting Sun, 
 - The supply route simulator (https://vl3c.github.io/Parsek/, `tools/route-simulator/`) shows what the game does today and what is planned. A rule is decided there first, kept in `docs/dev/route-and-loop-rules.md` (one entry per situation), then written here, then built.
 - **A route flies the mission that the player flew, optimized** (owner, 2026-12-23 20:44). The launch, the landing, the docks and every orbit, slingshot or air braking on the way stay, in the same order. Parsek turns each part to fit, trims waits and aims the arcs between the parts so that everything is in place on arrival; between stations the ship may circle, for up to 2% extra fuel. Parsek never leaves a part out and never invents another route: a player who wants more frequent deliveries flies a better mission. There is no choice of method per route (owner, 20:45). The player has to see the time between two deliveries when he creates a route. Partly built: 8.3 and 8.5 are; 8.4 and the aimed arcs are planned.
 - Looped missions follow the same timing rules in every situation (owner, 2026-12-23 21:04). Kept apart, for routes only: circling between stations for up to 2% extra fuel (8.3), stops of 10 seconds, and one ship at a time.
-- A route that already runs takes new timing at once, from its next launch, so its dates can shift once (owner, 2026-12-23 21:04).
+- A route that already runs takes new timing at once, from its next launch, so its dates can shift once (owner, 2026-12-23 21:04). Built 2026-12-24 for routes to another planet, which until then rounded their windows to whole days of the launch planet and drifted off them:
+  - The run on its way at the first load is finished and paid out on the clock it was started with; then the route counts today's windows (missions design 7.5a). Nothing new is saved. A save whose loop cursors name no clock (`backingCadenceSeconds` absent: 1.0.5, or the middle of a hand-over), or another clock than today's, counts the older one.
+  - `RouteOrchestrator.HandOver.cs`: until the older run ends and all its docks are paid (`CursorClock`) the cursors stay on the older clock, without a stamp, so a save and a load on the way come back to the same place. `SettleHandOver` then restarts the loop at the first UT a new launch may stand at. The countdown follows the same clock (`CountdownClock`).
+  - Going back to a save from before the change (rewind, Re-Fly, revert, F9) finishes that save's run again, also when "every Nth window" was pressed since. That press during the older run counts from the first new launch; the interval the older run was started with stays until then.
+  - A route that stood still through the change (its recording went missing) owes its newest dock alone, as always. A paused route, and Send once, first finish a cycle that has paid some of its docks.
+  - A route that starts on a moon is timed to the moon by the same rule as a loop (`Reaim/MoonLaunchTiming.cs`), which refuses a flight that meets a station, lands at the other planet or visits another moon. Every route ends at a station or a base, so in play its moon is not timed yet (todo REAIM-MOON-LAUNCH).
 - A wasteful flight up to a station is repeated as it was flown (owner, 2026-12-23 21:05): for a faster coast the player flies it again.
 
 ### 8.3 Two stations round one body: the ship circles until the station is in place
@@ -1197,7 +1202,7 @@ Status 2026-12-23: built and switched on, the fuel charge (rule 7) with it. Sums
 
 ### 8.4 Two stations round different bodies
 
-**OWNER RULING 2026-12-23 14:00Z (card "Yes, after the same-planet routes"): the same method, with the same 2% limit, for routes between planets and moons. Not built; it follows 8.3.** Until then such a route keeps today's timing: planets by their transfer window, a planet and its own moon by the moon back in its recorded place, two moons of one planet by both moons back in their recorded places, and Station A is not timed.
+**OWNER RULING 2026-12-23 14:00Z (card "Yes, after the same-planet routes"): the same method, with the same 2% limit, for routes between planets and moons. Not built; it follows 8.3.** Until then such a route keeps today's timing: planets by their transfer window, a planet and its own moon by the moon back in its recorded place (without a station in orbit: 8.6), two moons of one planet by both moons back in their recorded places, and Station A is not timed.
 
 1. The two bodies decide when the trip can be flown: two planets or two moons of one planet once per transfer window, a planet and its own moon once per lap of the moon.
 2. The ship leaves the real Station A and circles round A's body until that moment, then flies to the other body.
@@ -1221,6 +1226,19 @@ The rule as the player meets it:
 These routes keep their launch windows for now: a second station on the way, a stop on the ground on the way (its docked time is cut short, which would move the station against the ground), a flight that leaves the planet. A flight recorded without an approach measured against the station ends as far from the live station's port as the station passes beside its recorded place, at most the limit of rule 4.
 
 Status 2026-12-23: built. Sums, drawing and tests: `docs/dev/plans/plan-route-catch-up-hop.md` section 9.
+
+### 8.6 A planet and its own moon: the whole flight is turned to where the moon is now
+
+**OWNER RULING 2026-12-23 17:08Z (card "Yes, turned paths"), for loops and routes alike (21:04Z).** It replaces waiting for the moon to come back to its recorded place, which came every 13 days to 6 weeks from the launch pad to the Mun.
+
+1. The ship leaves whenever its launch place and the moon stand to each other as in the recorded flight: from the ground of Kerbin to the Mun every 25,504 s (7 hours). It is the first such moment after the last run has ended, or after the interval the player asked for.
+2. The whole recorded flight is turned about the planet's axis by one angle, about 66 degrees more at each of those moments. Its shape, its length and its fuel do not change.
+3. Every place it stood on stays exactly in place: the planet's because the path turns with its ground, the moon's because such a moon always shows its planet the same side.
+4. What qualifies is read from the numbers of the two bodies, never from their names: the moon must be within a fifth of the reach of its gravity from its place on the turned path, at a quarter of the launches or more, for the next hundred years of the game. Launches at which it is not are left out.
+5. A run under way when the timing changed is finished on the clock it was started with. A changed interval counts from the next launch: a ship already in the air delivers at its own time, also when the player goes back in time over the change.
+6. Everything else keeps its windows: a flight that meets or leaves a station in orbit, a tilted moon (Minmus, Gilly, Bop, Pol), a moon whose ground turns by itself, and flights from orbit where a whole lap of the moon fits exactly (Ike).
+
+Status 2026-12-24: built. Sums and drawing: `docs/dev/plans/plan-route-catch-up-hop.md` section 10.
 
 ---
 

@@ -404,7 +404,7 @@ namespace Parsek.Tests
                 // Its line and icon stay up for the coast the ship flies.
                 OrbitSegment seg = D.Seg(1171.0, 2043.0);
                 double start = seg.startUT + shift, end = seg.endUT + shift;
-                Assert.True(GhostPlaybackLogic.TryWidenCoastHoldBounds(1, seg, live, effUT, units, ref start, ref end), at);
+                Assert.True(GhostPlaybackLogic.TryWidenCoastHoldBounds(1, seg, live, effUT, units, ref start, ref end, null), at);
                 Assert.InRange(start - (launch + 1171.0 - D.UndockUT), -maxSkew - half, maxSkew + half);
                 Assert.InRange(end - (launch + 2043.0 - D.UndockUT + Lap), -maxSkew - half, maxSkew + half);
 
@@ -495,7 +495,7 @@ namespace Parsek.Tests
                 double shift = GhostMapPresence.ResolveMapLoopEpochShift(
                     1, Tug(), GhostMapPresence.TrackingStationGhostSource.Segment, live, loopUT, units);
                 double start = seg.startUT + shift, end = seg.endUT + shift;
-                Assert.True(GhostPlaybackLogic.TryWidenCoastHoldBounds(1, seg, live, loopUT, units, ref start, ref end));
+                Assert.True(GhostPlaybackLogic.TryWidenCoastHoldBounds(1, seg, live, loopUT, units, ref start, ref end, null));
                 Assert.Equal(launch + 1171.0 - D.UndockUT, start, 5);
                 Assert.Equal(launch + 2043.0 - D.UndockUT + Lap, end, 5);
                 Assert.InRange(live, start, end);
@@ -505,7 +505,7 @@ namespace Parsek.Tests
             bool Widens(OrbitSegment s, double live, double loopUT, int index = 1, GhostPlaybackLogic.LoopUnitSet set = null)
             {
                 double a = 10.0, b = 20.0;
-                bool widened = GhostPlaybackLogic.TryWidenCoastHoldBounds(index, s, live, loopUT, set ?? units, ref a, ref b);
+                bool widened = GhostPlaybackLogic.TryWidenCoastHoldBounds(index, s, live, loopUT, set ?? units, ref a, ref b, null);
                 Assert.Equal(!widened, a == 10.0 && b == 20.0);
                 return widened;
             }

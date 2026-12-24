@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Linq.Expressions;
 using System.Reflection;
 using System.Runtime.Serialization;
+using Parsek.Logistics;
 using Parsek.Reaim;
 using BodyRotation = Parsek.TrajectoryMath.BoundaryFrame.BodyRotation;
 
@@ -38,6 +40,9 @@ namespace Parsek.Tests.LoopRules
     {
         private readonly Dictionary<string, CelestialBody> bodies = new Dictionary<string, CelestialBody>(StringComparer.Ordinal);
         private readonly List<LoopWorldBody> table;
+        private readonly Dictionary<string, LoopWorldBody> rowOf;
+        private readonly int[] parentAt;
+        private readonly Vector3d[] fromParent;
         private readonly Source source;
         private readonly double zupDeg;
         private readonly Dictionary<string, Orbit> orbitsBySegment = new Dictionary<string, Orbit>(StringComparer.Ordinal);
@@ -52,6 +57,7 @@ namespace Parsek.Tests.LoopRules
         private readonly Func<string, UnrecordedCoastBridge.BridgeBody?> priorCircling = GhostPlaybackLogic.CirclingBodyForTesting;
         private readonly Func<string, CelestialBody> priorMapBody = GhostMapPresence.FindBodyByNameForTesting;
         private readonly IStationApproachLiveQuery priorLive = GhostPlaybackLogic.StationApproachLiveQueryOverrideForTesting;
+        private readonly IBodyInfo priorRoutes = RouteOrchestrator.LoopUnitBodyInfoForTesting;
         private readonly Planetarium priorClock = Planetarium.fetch;
         private Planetarium clock;
 
@@ -104,6 +110,9 @@ namespace Parsek.Tests.LoopRules
         {
             zupDeg = zupAngleDeg;
             table = rows.Select(r => r.Copy()).ToList();
+            rowOf = table.ToDictionary(r => r.Name, StringComparer.Ordinal);
+            parentAt = table.Select(r => table.FindIndex(p => p.Name == r.Parent)).ToArray();
+            fromParent = new Vector3d[table.Count];
             try
             {
                 Planetarium.CelestialFrame.PlanetaryFrame(0.0, 90.0, zupAngleDeg, ref Planetarium.Zup);
@@ -131,6 +140,8 @@ namespace Parsek.Tests.LoopRules
                 GhostMapPresence.FindBodyByNameForTesting = n => Has(n) ? bodies[n] : null;
                 GhostPlaybackLogic.CirclingBodyForTesting = BridgeBodyOf;
                 GhostPlaybackLogic.StationApproachLiveQueryOverrideForTesting = new LiveQuery(this);
+                // A route reads a body here to cut its docked stays; without it every stay is kept (body-lookup-failed).
+                RouteOrchestrator.LoopUnitBodyInfoForTesting = source;
                 clock = Alive((Planetarium)FormatterServices.GetUninitializedObject(typeof(Planetarium)));
                 Planetarium.fetch = clock;
                 LiveVesselSnapshot.BodyIndexResolverForTesting = (CelestialBody b, out int i) => { i = all.FindIndex(x => ReferenceEquals(x, b)); return i >= 0; };
@@ -148,7 +159,7 @@ namespace Parsek.Tests.LoopRules
             b.sphereOfInfluence = row.Parent == null ? double.PositiveInfinity : row.Soi;
             b.rotationPeriod = row.RotationPeriod;
             b.initialRotation = row.InitialRotationDeg;
-            b.rotates = row.RotationPeriod != 0.0;
+            b.rotates = row.TidallyLocked || row.RotationPeriod != 0.0; // a locked body turns once per orbit
             b.tidallyLocked = row.TidallyLocked;
             b.atmosphere = row.AtmosphereDepth > 0.0;
             b.atmosphereDepth = row.AtmosphereDepth;
@@ -169,6 +180,7 @@ namespace Parsek.Tests.LoopRules
             GhostPlaybackLogic.CirclingBodyForTesting = priorCircling;
             GhostMapPresence.FindBodyByNameForTesting = priorMapBody;
             GhostPlaybackLogic.StationApproachLiveQueryOverrideForTesting = priorLive;
+            RouteOrchestrator.LoopUnitBodyInfoForTesting = priorRoutes;
             Planetarium.fetch = priorClock;
             PatchedConics.CalculatePatch = priorPatch;
             Planetarium.Zup = priorZup;
@@ -182,19 +194,35 @@ namespace Parsek.Tests.LoopRules
         internal void StandAt(double liveUT, string origin)
         {
             clock.time = liveUT;
-            Vector3d at = BodyPos(origin, liveUT);
-            foreach (LoopWorldBody row in table)
+            // Every body's own orbit once: a probe stands the game at a new instant for each place it reads.
+            for (int i = 0; i < fromParent.Length; i++)
+                fromParent[i] = parentAt[i] < 0 ? Vector3d.zero : bodies[table[i].Name].orbit.getRelativePositionAtUT(liveUT);
+            Vector3d FromRoot(int i)
             {
-                CelestialBody b = bodies[row.Name];
+                Vector3d p = Vector3d.zero;
+                for (; parentAt[i] >= 0; i = parentAt[i])
+                    p += fromParent[i];
+                return p;
+            }
+            Vector3d at = FromRoot(table.IndexOf(Row(origin)));
+            for (int i = 0; i < fromParent.Length; i++)
+            {
+                CelestialBody b = bodies[table[i].Name];
                 double turn = b.rotates ? 360.0 * (liveUT / b.rotationPeriod % 1.0) : 0.0;
                 Planetarium.CelestialFrame.PlanetaryFrame(0.0, 90.0, b.initialRotation + turn - zupDeg, ref b.BodyFrame);
-                PositionField.SetValue(b, (BodyPos(row.Name, liveUT) - at).xzy);
+                SetPosition(b, (FromRoot(i) - at).xzy);
             }
         }
 
         // CelestialBody.position's setter also moves the body's Unity transform, which there is none of here.
-        private static readonly FieldInfo PositionField =
-            typeof(CelestialBody).GetField("_position", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+        private static readonly Action<CelestialBody, Vector3d> SetPosition = PositionSetter();
+
+        private static Action<CelestialBody, Vector3d> PositionSetter()
+        {
+            FieldInfo field = typeof(CelestialBody).GetField("_position", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            ParameterExpression body = Expression.Parameter(typeof(CelestialBody)), value = Expression.Parameter(typeof(Vector3d));
+            return Expression.Lambda<Action<CelestialBody, Vector3d>>(Expression.Assign(Expression.Field(body, field), value), body, value).Compile();
+        }
 
         /// <summary>The bodies the coast bridges and the circling orbits are built with.</summary>
         internal UnrecordedCoastBridge.BridgeBody? BridgeBodyOf(string name)
@@ -218,7 +246,7 @@ namespace Parsek.Tests.LoopRules
         internal IEnumerable<string> Names => table.Select(r => r.Name);
         internal bool Has(string name) => name != null && bodies.ContainsKey(name);
         internal CelestialBody this[string name] => Has(name) ? bodies[name] : throw new ArgumentException("no body named " + (name ?? "(null)"));
-        internal LoopWorldBody Row(string name) => table.First(r => r.Name == name);
+        internal LoopWorldBody Row(string name) => rowOf[name];
         internal string ParentOf(string name) => Row(name).Parent;
 
         /// <summary>The unit builder's body source. It is also the <see cref="IStationGeometrySource"/> and the
@@ -301,9 +329,33 @@ namespace Parsek.Tests.LoopRules
             this[s.Orbit.bodyName].GetHashCode();
             stations.RemoveAll(x => x.Pid == s.Pid);
             stations.Add(s);
+            ReadVessels();
         }
 
-        internal void RemoveStation(uint pid) => stations.RemoveAll(x => x.Pid == pid);
+        // The stations as the product's identity rule reads them, in the same order.
+        private List<TestLiveVessel> vessels = new List<TestLiveVessel>();
+
+        private void ReadVessels() => vessels = stations.Select(s => TestLiveVessel.Of(s.Pid, s.Guid)).ToList();
+
+        /// <summary>The same stations as a save written at <paramref name="ut"/> holds them: each orbit told from that time on.</summary>
+        internal void TellStationsAnewAt(double ut)
+        {
+            foreach (Station s in stations.Where(x => !x.OnSurface))
+            {
+                OrbitSegment o = s.Orbit;
+                double n = Math.Sqrt(this[o.bodyName].gravParameter / Math.Pow(o.semiMajorAxis, 3));
+                o.meanAnomalyAtEpoch = Math.IEEERemainder(o.meanAnomalyAtEpoch + n * (ut - o.epoch), 2.0 * Math.PI);
+                o.epoch = ut;
+                s.Orbit = o;
+            }
+        }
+
+        internal void RemoveStation(uint pid)
+        {
+            stations.RemoveAll(x => x.Pid == pid);
+            ReadVessels();
+        }
+
         internal bool HasStation(uint pid) => stations.Any(x => x.Pid == pid);
         internal IEnumerable<uint> StationPids => stations.Select(x => x.Pid);
         internal string StationBody(uint pid) => Get(pid).Orbit.bodyName;
@@ -317,8 +369,7 @@ namespace Parsek.Tests.LoopRules
         internal bool TryFindStation(uint pid, string launchGuid, out uint livePid)
         {
             livePid = 0;
-            LiveStationMatch m = TestLiveVesselSet.Resolve(source.Identities.For(pid, launchGuid),
-                stations.Select(s => TestLiveVessel.Of(s.Pid, s.Guid)).ToList(), out int index, out _);
+            LiveStationMatch m = TestLiveVesselSet.Resolve(source.Identities.For(pid, launchGuid), vessels, out int index, out _);
             if (m == LiveStationMatch.None)
                 return false;
             livePid = stations[index].Pid;
@@ -336,7 +387,7 @@ namespace Parsek.Tests.LoopRules
         internal Vector3d StationVel(uint pid, double ut) => OrbitVel(Get(pid).Orbit, ut);
 
         /// <summary>Every vessel of a save's FLIGHTSTATE as a live station, orbiting or landed (a VESSEL node's ORBIT
-        /// REF is the body's index, stock's order).</summary>
+        /// REF is the body's index, which is its place in the table).</summary>
         internal int AddStationsFromSave(ConfigNode node)
         {
             int added = 0;
@@ -346,7 +397,7 @@ namespace Parsek.Tests.LoopRules
             {
                 ConfigNode o = node.GetNode("ORBIT");
                 double N(ConfigNode n, string k) => double.Parse(n.GetValue(k), System.Globalization.CultureInfo.InvariantCulture);
-                string body = SplitRuleV4.BodyNameOfIndex((int)N(o, "REF"));
+                string body = table[(int)N(o, "REF")].Name;
                 uint pid = uint.Parse(node.GetValue("persistentId"), System.Globalization.CultureInfo.InvariantCulture);
                 string sit = node.GetValue("sit") ?? "";
                 if (sit == "LANDED" || sit == "SPLASHED" || sit == "PRELAUNCH")
@@ -368,7 +419,7 @@ namespace Parsek.Tests.LoopRules
         // ------------------------------------------------------------------ the product's body source
 
         // What FlightGlobalsBodyInfo reads from the live game, read from this world's objects.
-        private sealed class Source : IBodyInfo, IStationGeometrySource, IBodyOrbitLimitsSource
+        private sealed class Source : IBodyInfo, IStationGeometrySource, IBodyOrbitLimitsSource, ITourBodies
         {
             private readonly LoopWorld w;
             internal readonly LiveStationIdentityCache Identities = new LiveStationIdentityCache("Test", "loop-world");
@@ -377,6 +428,8 @@ namespace Parsek.Tests.LoopRules
             private CelestialBody B(string n) => w.Has(n) ? w.bodies[n] : null;
             private static bool None(CelestialBody b) => ReferenceEquals(b, null);
             private Orbit O(string n) => w.Has(n) && w.ParentOf(n) != null ? w.bodies[n].orbitDriver.orbit : null;
+
+            public TourBody Find(string n) => None(B(n)) ? null : FlightGlobalsBodyInfo.ReadTourBodyCore(B(n));
 
             public double RotationPeriod(string n) => None(B(n)) ? double.NaN : B(n).rotationPeriod;
             public double OrbitPeriod(string n) => O(n)?.period ?? double.NaN;

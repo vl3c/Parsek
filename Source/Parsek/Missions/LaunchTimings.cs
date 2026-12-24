@@ -133,8 +133,8 @@ namespace Parsek
         /// </summary>
         internal virtual double PlanetTurnSeconds(double ut, double loopUT, bool onStationClock) => 0.0;
 
-        /// <summary>True when every launch is turned with the planet it starts from.</summary>
-        internal virtual bool TurnsWithGround => false;
+        /// <summary>How the path of every launch is turned; null when each is flown as recorded.</summary>
+        internal virtual LoopPathTurn PathTurn => null;
 
         /// <summary>The time from one launch to the next, on the average and at the longest. A list says it
         /// of the launches it resolved when it was made and resolves none for the question; steps name
@@ -235,7 +235,7 @@ namespace Parsek
 
         internal override string RefuseStayCuts(IReadOnlyList<GhostPlaybackLogic.LoopCut> cuts, int leadCuts)
             => MissionRelaunchSchedule.StayCuts.Refuse(
-                cuts, leadCuts, schedule.IsStationLadder, schedule.LastTimedEventUT, spanStartUT, spanEndUT);
+                cuts, leadCuts, schedule.RefusesStayCuts, schedule.LastTimedEventUT, spanStartUT, spanEndUT);
 
         internal override MissionRelaunchSchedule StationLadder => schedule.IsStationLadder ? schedule : null;
 
@@ -271,7 +271,7 @@ namespace Parsek
             return retimed || LoopTurnBack.IsUsableOffset(shift) ? shift : 0.0;
         }
 
-        internal override bool TurnsWithGround => schedule.TurnsWithGround;
+        internal override LoopPathTurn PathTurn => schedule.PathTurn;
         internal override double MinIntervalSeconds => schedule.MinIntervalSeconds;
         internal override double MaxIntervalSeconds => schedule.MaxIntervalSeconds;
         internal override bool AllWithinTolerance => schedule.AllLaunchesWithinTolerance;

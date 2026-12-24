@@ -172,10 +172,10 @@ namespace Parsek
         /// <summary>The run flies on to one more station, which every launch must meet on every
         /// rung: with none that does, no launch is taken (the chain parks).</summary>
         public bool MeetsNext;
-        /// <summary>A run from the ground: when the station stands over the turned meeting point. The
-        /// start grid is then that of its passes, and no other rung is flown. Null for a run from a
-        /// station.</summary>
-        public StationOverhead Overhead;
+        /// <summary>A run flown turned: when what it meets, a station overhead or the planet's moon,
+        /// stands on the turned path. The start grid is then that of its passes, and no other rung is
+        /// flown. Null for a run that is not turned.</summary>
+        public ITurnedLaunchGrid Overhead;
         /// <summary>With no good launch in reach the chain parks and searches on.</summary>
         public bool Parks => MeetsNext || Overhead != null;
         public double CapSeconds;
@@ -646,6 +646,61 @@ namespace Parsek
                 ParsekLog.Verbose("MissionPeriodicity",
                     $"station overhead schedule: mission={input.Tag} station={input.DestinationPid.ToString(ic)} [{overhead}] " +
                     $"tol={input.Strict[0].ToleranceSeconds.ToString("F2", ic)}s floor={floorUT.ToString("F2", ic)} " +
+                    $"minSpacing={candidate.MinSpacingSeconds.ToString("F2", ic)}s base=[{ladderBase}] " +
+                    $"firstLaunch={(candidate.IsPendingNoLaunch ? "none" : candidate.FirstLaunchUT.ToString("F2", ic))} " +
+                    $"kept={candidate.CommittedLaunchesKept.ToString(ic)} buildUT={buildUT.ToString("F2", ic)}");
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// The schedule of a flight between a planet and its moon: every launch on a step of
+        /// <paramref name="moon"/>, spaced and numbered like every other chain, each leaving out
+        /// <paramref name="stayCuts"/>. False when the input is degenerate. Pure apart from one Verbose line.
+        /// </summary>
+        internal static bool TryBuildMoonSchedule(
+            MoonTurn moon, double ut0, double floorUT, out MissionRelaunchSchedule schedule, double minSpacingSeconds,
+            MissionRelaunchSchedule.StayCuts stayCuts, double lastTimedEventUT,
+            IReadOnlyList<StationCommittedLaunch> committedLaunches, StationLadderBase ladderBase,
+            string tag, double buildUT = double.NaN)
+        {
+            schedule = null;
+            double startUT = MissionRelaunchSchedule.StayCuts.StartLater(ut0, stayCuts);
+            if (moon == null || double.IsNaN(startUT) || double.IsInfinity(startUT)
+                || double.IsNaN(floorUT) || double.IsInfinity(floorUT))
+                return false;
+            var input = new StationLadderInput
+            {
+                UT0 = startUT,
+                OriginPeriodSeconds = moon.PeriodSeconds,
+                OriginBiasSeconds = moon.BiasSeconds,
+                DestinationPeriodSeconds = moon.PeriodSeconds,
+                Strict = new[]
+                {
+                    new StationLadderStrict
+                    {
+                        Role = StationRole.Destination, PeriodSeconds = moon.PeriodSeconds,
+                        ToleranceSeconds = moon.ToleranceSeconds, DockUT = lastTimedEventUT,
+                    },
+                },
+                Overhead = moon,
+                CapSeconds = WaitCapSeconds,
+                Rule = LaunchRule,
+                Tag = string.IsNullOrEmpty(tag) ? "?" : tag,
+            };
+            var candidate = new MissionRelaunchSchedule(
+                input, floorUT, minSpacingSeconds, ladderBase, committedLaunches, buildUT, stayCuts)
+            {
+                LastTimedEventUT = lastTimedEventUT,
+            };
+            if (double.IsNaN(candidate.FirstLaunchUT) && !candidate.IsPendingNoLaunch)
+                return false;
+            schedule = candidate;
+            if (!MissionPeriodicity.SuppressLogging)
+            {
+                var ic = CultureInfo.InvariantCulture;
+                ParsekLog.Verbose("MissionPeriodicity",
+                    $"moon turn schedule: mission={input.Tag} [{moon}] floor={floorUT.ToString("F2", ic)} " +
                     $"minSpacing={candidate.MinSpacingSeconds.ToString("F2", ic)}s base=[{ladderBase}] " +
                     $"firstLaunch={(candidate.IsPendingNoLaunch ? "none" : candidate.FirstLaunchUT.ToString("F2", ic))} " +
                     $"kept={candidate.CommittedLaunchesKept.ToString(ic)} buildUT={buildUT.ToString("F2", ic)}");

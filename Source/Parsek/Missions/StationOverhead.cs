@@ -19,7 +19,7 @@ namespace Parsek
     //
     // Frame: the stored element frame of StationMeetingPoint (z = the body's axis). Pure, and
     // nothing here reads a supply route: a looped mission asks the same questions.
-    internal sealed class StationOverhead
+    internal sealed class StationOverhead : ITurnedLaunchGrid
     {
         /// <summary>The largest share of the station's speed the ship may need to move across to
         /// the station on its way to it: the owner's 2% rule for extra fuel, read as a speed.</summary>
@@ -125,7 +125,7 @@ namespace Parsek
         /// meeting point after it, and <paramref name="missMeters"/>, how far from that point it
         /// passes. False when the search does not settle. Pure.
         /// </summary>
-        internal bool TryReadPass(double offsetSeconds, out double leftoverSeconds, out double missMeters)
+        public bool TryReadPass(double offsetSeconds, out double leftoverSeconds, out double missMeters)
         {
             leftoverSeconds = double.NaN;
             missMeters = double.NaN;
@@ -156,9 +156,11 @@ namespace Parsek
         /// <summary>The leftover of a launch <paramref name="offsetSeconds"/> after the recorded
         /// one, not a number when the station passes too far from the meeting point. Whether the
         /// leftover itself is small enough is the caller's question. Pure.</summary>
-        internal double LeftoverOrNaN(double offsetSeconds)
+        public double LeftoverOrNaN(double offsetSeconds)
             => TryReadPass(offsetSeconds, out double leftover, out double miss) && miss <= MissLimitMeters
                 ? leftover : double.NaN;
+
+        public LoopPathTurn PathTurn => LoopPathTurn.WithGround;
 
         /// <summary>The angle (radians, about the body's axis) a flight launched
         /// <paramref name="offsetSeconds"/> after the recorded one is turned by. Pure.</summary>

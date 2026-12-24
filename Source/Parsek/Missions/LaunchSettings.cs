@@ -8,7 +8,7 @@ namespace Parsek
     /// </summary>
     internal readonly struct LaunchSettings
     {
-        private LaunchSettings(Mission mission)
+        private LaunchSettings(Mission mission, in UnitTiming timing)
         {
             bool route = StationLoopCancel.IsRouteBackingMissionId(mission.Id);
             UsesTripStations = TripTiming.UsesTripStations(mission);
@@ -16,8 +16,11 @@ namespace Parsek
             OneShipAtATime = mission.IsRouteOwned;
             TurnsGroundLaunch = StationLadder.GroundLaunchesTurn && mission.RouteLaunchesFromGround;
             TimesLoneStation = !route;
-            LeavesWithItsMoon = !route;
-            FliesTrueWindows = mission.LoopFliesTrueWindows;
+            FollowsEarlierRules = timing.EarlierRules;
+            ReservesLandingRoom = timing.ReservesLandingRoom;
+            AnnouncesLaunches = !timing.IsTrial;
+            KeepsLaunchChain = mission.RouteCarriesLaunchChain && !timing.StartsOver;
+            LaunchesFromEveryWindow = !mission.RouteCarriesLaunchChain;
         }
 
         /// <summary>The stations of the mission's trip time its launches.</summary>
@@ -37,15 +40,30 @@ namespace Parsek
         /// station's period.</summary>
         internal readonly bool TimesLoneStation;
 
-        /// <summary>A launch from a moon to another planet waits until the moon is back in place.</summary>
-        internal readonly bool LeavesWithItsMoon;
+        /// <summary>The flight between planets is timed as 1.0.5 did, for a run that was under way when
+        /// the timing changed (<see cref="UnitTiming.Earlier"/>): whole days of the launch planet, nothing
+        /// turned, no launch timed to a moon, no kept first leg. Nor is a flight to a moon turned.</summary>
+        internal readonly bool FollowsEarlierRules;
 
-        /// <summary>Launches to another planet leave at the true transfer windows and not at whole days
-        /// of the launch planet.</summary>
-        internal readonly bool FliesTrueWindows;
+        /// <summary>Launches skip windows until a landing's wait at the target fits between them.</summary>
+        internal readonly bool ReservesLandingRoom;
 
-        /// <summary>The settings of <paramref name="mission"/>; all off for null. Pure.</summary>
-        internal static LaunchSettings For(Mission mission)
-            => mission == null ? default : new LaunchSettings(mission);
+        /// <summary>The launches found are kept as announced ones; off for a unit worked out only to be
+        /// read.</summary>
+        internal readonly bool AnnouncesLaunches;
+
+        /// <summary>The launches are counted on from the chain the mission carries. A chain that takes over
+        /// from an earlier clock starts at its first launch, whatever its cursors count: they are the earlier
+        /// clock's (<see cref="UnitTiming.StartsOver"/>).</summary>
+        internal readonly bool KeepsLaunchChain;
+
+        /// <summary>A run longer than the time between two windows leaves at each of them, several in the
+        /// air at once.</summary>
+        internal readonly bool LaunchesFromEveryWindow;
+
+        /// <summary>The settings of <paramref name="mission"/> for one build of its unit; all off for
+        /// null. Pure.</summary>
+        internal static LaunchSettings For(Mission mission, in UnitTiming timing = default)
+            => mission == null ? default : new LaunchSettings(mission, timing);
     }
 }

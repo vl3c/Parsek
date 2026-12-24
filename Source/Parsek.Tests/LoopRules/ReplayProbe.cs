@@ -65,6 +65,7 @@ namespace Parsek.Tests.LoopRules
     internal sealed class ReplayProbe
     {
         internal const string Unplaced = "the positioner refused";
+        private const string NoPlaceAsked = "no place was asked for";
 
         private readonly LoopWorld world;
         private readonly GhostPlaybackLogic.LoopUnitSet units;
@@ -88,15 +89,21 @@ namespace Parsek.Tests.LoopRules
             this.committed = committed;
             unit = units.UnitsByOwner.Values.Single();
             recorded = committed.Cast<IPlaybackTrajectory>().ToList();
+            positioner = NewPositioner(units, out host);
+            marker = new GhostMapPlacementResolver("GhostMap", "Map marker", "replay-probe-", null, n => world.Has(n) ? world[n] : null);
+            GhostMapPresence.NoteMapLoopUnits(units);
+        }
+
+        /// <summary>The flight scene's positioner over a host with nothing but its orbit cache.</summary>
+        internal static ParsekFlightGhostPositioner NewPositioner(GhostPlaybackLogic.LoopUnitSet units, out ParsekFlight host)
+        {
             host = StateVectorOrbitUpdateCharacterizationTests.Alive(
                 (ParsekFlight)FormatterServices.GetUninitializedObject(typeof(ParsekFlight)));
             host.orbitCache = new Dictionary<long, Orbit>();
             typeof(ParsekFlight).GetField("orbitCacheSources", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
                 .SetValue(host, new Dictionary<long, OrbitCacheElements>());
             host.cachedLoopUnits = units;
-            positioner = new ParsekFlightGhostPositioner(host);
-            marker = new GhostMapPlacementResolver("GhostMap", "Map marker", "replay-probe-", null, n => world.Has(n) ? world[n] : null);
-            GhostMapPresence.NoteMapLoopUnits(units);
+            return new ParsekFlightGhostPositioner(host);
         }
 
         internal GhostPlaybackLogic.LoopUnit Unit => unit;
@@ -109,6 +116,31 @@ namespace Parsek.Tests.LoopRules
                 Member(i, live, shown);
             return shown;
         }
+
+        /// <summary>The same ghosts as <see cref="Member"/>'s, with a place only for the copies of one launch, or for none
+        /// (null). The places are nearly the whole cost of a probe, and most instants of an audit only look for where the clock
+        /// turns.</summary>
+        internal void Member(int i, double live, List<ProbeGhost> shown, long? placeOnly)
+        {
+            this.placeOnly = placeOnly;
+            placeAll = false;
+            try
+            {
+                Member(i, live, shown);
+            }
+            finally
+            {
+                placeAll = true;
+            }
+        }
+
+        private bool placeAll = true;
+        private long? placeOnly;
+
+        private bool Asked(long cycle) => placeAll || placeOnly == cycle;
+
+        private static ProbeGhost Unasked(int i, double ut, long cycle)
+            => new ProbeGhost { Member = i, Cycle = cycle, ReplayUT = ut, Reason = NoPlaceAsked };
 
         /// <summary>One member's ghosts: none, the running copy, the early next one, or both.</summary>
         internal void Member(int i, double live, List<ProbeGhost> shown)
@@ -206,6 +238,8 @@ namespace Parsek.Tests.LoopRules
         // The running copy, steps (4a') to (6) of the engine's method.
         private ProbeGhost Running(int i, double live, double loopUT, long cycle, bool descent, LoopStationApproachFrame approach)
         {
+            if (!Asked(cycle))
+                return Unasked(i, approach.IsActive ? approach.PositionUT : loopUT, cycle);
             double shift = 0.0;
             LaunchCutClock cut = null;
             if (!descent && unit.RelaunchSchedule != null
@@ -247,6 +281,8 @@ namespace Parsek.Tests.LoopRules
         private ProbeGhost Place(int i, double live, double ut, long cycle, long copyCycle, double shift, LaunchCutClock cut,
             StartStationPhase startStation, double approachLead = double.NaN)
         {
+            if (!Asked(cycle))
+                return Unasked(i, ut, cycle);
             IPlaybackTrajectory drawn = Trajectory(i, live, copyCycle);
             var g = new ProbeGhost { Member = i, Cycle = cycle, ReplayUT = ut, Body = BodyAt(committed[i], ut) };
             if (g.Body == null)
@@ -295,14 +331,14 @@ namespace Parsek.Tests.LoopRules
         internal bool ReadAtJoint(int i, double live, double ut, out Vector3d pos)
         {
             pos = Vector3d.zero;
-            world.StandAt(live, "Sun");
+            world.StandAt(live, world.Root);
             var state = new GhostPlaybackState();
             IPlaybackTrajectory drawn = Trajectory(i, live);
             GhostPlaybackLogic.StampLoopTurnBack(state, GhostPlaybackLogic.ResolveLoopTurnBackBodies(turnBodies, i, recorded, units),
                 live, ReaimedPieceTrajectory.TurnedConicBodyOf(drawn));
             if (!positioner.TryResolvePlaybackWorldPosition(i, drawn, state, ut, out Vector3d at))
                 return false;
-            pos = at.xzy + world.BodyPos("Sun", live);
+            pos = at.xzy + world.BodyPos(world.Root, live);
             return true;
         }
 

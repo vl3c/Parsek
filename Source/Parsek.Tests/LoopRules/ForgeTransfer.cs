@@ -227,9 +227,11 @@ namespace Parsek.Tests.LoopRules
                 case NodeKind.Start:
                     if (outEdge == null) return true;
                     // The place of the burn decides the lowest radius and the plane, and both decide the place.
-                    double speed = n.VOut.magnitude;
-                    for (int i = 0; i < 40 && !n.Sideways; i++)
+                    const int LastTry = 39;
+                    double speed = n.VOut.magnitude, prior = double.NaN;
+                    for (int i = 0; i <= LastTry && !n.Sideways; i++)
                     {
+                        double now = n.UT;
                         n.Start.At(sky, n.UT, out Vector3d r, out Vector3d v);
                         Vector3d normal = Vector3d.Cross(r, v).normalized;
                         ForgeSky.Pass pass = ForgeSky.PassOf(mu, r.magnitude, edge, speed);
@@ -239,7 +241,14 @@ namespace Parsek.Tests.LoopRules
                         double ahead = Math.Atan2(Vector3d.Dot(p, Vector3d.Cross(normal, r.normalized)), Vector3d.Dot(p, r.normalized));
                         double rate = n.Start.Turns ? sky.SpinRate(n.Body) : v.magnitude * Math.Abs(Vector3d.Dot(v.normalized, Vector3d.Cross(normal, r.normalized))) / r.magnitude;
                         n.UT += ahead / rate;
-                        if (Math.Abs(ahead) > 1e-13 && i < 39) continue;
+                        if (Math.Abs(ahead) > 1e-13 && i < LastTry)
+                        {
+                            // A date years ahead has no digits for 1e-13: the time stands still or steps between two neighbours, and
+                            // the last try finds the same one without the tries between.
+                            if (n.UT == now || n.UT == prior && (LastTry - i) % 2 == 1) i = LastTry - 1;
+                            prior = now;
+                            continue;
+                        }
                         n.Out = pass.Conic(p, q, n.UT);
                         n.Burn = (pass.PeriapsisSpeed * q - v).magnitude;
                         break;

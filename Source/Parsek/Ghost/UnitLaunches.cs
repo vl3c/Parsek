@@ -6,9 +6,14 @@ namespace Parsek
     internal abstract class SteppedLaunches : LaunchTimings
     {
         protected GhostPlaybackLogic.LoopUnit unit;
+        protected bool leavesEarly;
 
         // The unit holds its launches and they read the unit, so the unit binds itself once it is complete.
-        internal void Bind(in GhostPlaybackLogic.LoopUnit complete) => unit = complete;
+        internal void Bind(in GhostPlaybackLogic.LoopUnit complete)
+        {
+            unit = complete;
+            leavesEarly = complete.LaunchHoldEngaged;
+        }
 
         // Mirrors the span clock (GhostPlaybackLogic.ComputeSpanLoopFrame): the span less its cuts, plus
         // that launch's arrival hold.
@@ -41,7 +46,7 @@ namespace Parsek
     /// </summary>
     internal sealed class EvenLaunches : SteppedLaunches
     {
-        internal override bool EvenlySpaced => !unit.LaunchHoldEngaged;
+        internal override bool EvenlySpaced => !leavesEarly;
 
         internal override bool TryGetActive(double ut, out long launch)
             => GhostPlaybackLogic.TryComputeUnitLoopUT(unit, ut, out _, out launch);

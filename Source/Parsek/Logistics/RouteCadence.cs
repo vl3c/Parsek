@@ -280,6 +280,7 @@ namespace Parsek.Logistics
             // rebase; everything else (flat, zero-drift, unresolvable unit,
             // pre-anchor clock, no live UT) keeps the flat -1 reset.
             bool windowedRebase = false;
+            bool handingOver = false;
             double loopUT = 0.0;
             long cycleIndex = 0;
             GhostPlaybackLogic.LoopUnit windowedUnit = default(GhostPlaybackLogic.LoopUnit);
@@ -288,6 +289,17 @@ namespace Parsek.Logistics
                 GhostPlaybackLogic.LoopUnit? unitOpt =
                     RouteOrchestrator.ResolveLoopUnit(route, currentUT);
                 MissionRelaunchSchedule ladder = unitOpt?.Launches?.StationLadder;
+                if (ladder != null && unitOpt.Value.EarlierRun != null)
+                {
+                    // The cursors still count the clock the run under way was started on, whose interval stays
+                    // as it is until RouteOrchestrator.SettleHandOver; the chain has no launch of its own yet.
+                    ParsekLog.Info("Route",
+                        $"RouteCadence: route {ShortId(route.Id)} cadence {route.CadenceMultiplier}x->{clamped}x " +
+                        $"from the timing hand-over on, interval {FormatR(route.DispatchInterval)} kept until " +
+                        $"ut={FormatR(unitOpt.Value.EarlierRun.UntilUT)}");
+                    route.CadenceMultiplier = clamped;
+                    return true;
+                }
                 if (ladder != null)
                 {
                     ApplyMultiplierToLadder(route, clamped, ladder, currentUT);
@@ -296,16 +308,20 @@ namespace Parsek.Logistics
                 if (unitOpt.HasValue
                     && RouteLoopClock.DeriveWindowBasis(unitOpt.Value) == RouteWindowBasis.ReaimWindows)
                 {
+                    windowedUnit = RouteOrchestrator.CursorClock(unitOpt.Value, currentUT, out double clockUT);
                     windowedRebase = RouteLoopClock.TryGetRouteLoopState(
-                        unitOpt.Value, currentUT, out loopUT, out cycleIndex, out _);
-                    windowedUnit = unitOpt.Value;
+                        windowedUnit, clockUT, out loopUT, out cycleIndex, out _);
+                    handingOver = windowedRebase && unitOpt.Value.EarlierRun != null;
                 }
             }
 
             int oldN = route.CadenceMultiplier;
             double oldInterval = route.DispatchInterval;
             route.CadenceMultiplier = clamped;
-            route.DispatchInterval = DeriveDispatchInterval(clamped, route.RunSeconds);
+            // The run under way at a timing hand-over keeps the interval it was started with: that can be its
+            // clock (a flight from a moon). RouteOrchestrator.SettleHandOver sets the new one.
+            if (!handingOver)
+                route.DispatchInterval = DeriveDispatchInterval(clamped, route.RunSeconds);
 
             long prevObserved = route.LastObservedLoopCycleIndex;
             if (windowedRebase)
@@ -335,7 +351,8 @@ namespace Parsek.Logistics
                 // The snapped cursors count the windowed unit's clock, never a ladder chain.
                 route.ClearLadderBase();
                 // The snapped cursors count the unit's current clock (W1 landings PR M).
-                RouteOrchestrator.StampCursorClock(route, windowedUnit);
+                if (!handingOver)
+                    RouteOrchestrator.StampCursorClock(route, windowedUnit);
                 // Warp catch-up (plan-route-warp-catch-up.md 4.2, kind 2): the anchor is
                 // kept and the cursors re-baselined, so the time before owes no backlog.
                 RouteOrchestrator.MarkCursorSeedPending(route, "cadence-change-windowed");

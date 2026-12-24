@@ -1343,8 +1343,8 @@ class CommittedFillTests(unittest.TestCase):
 
 
 class SituationKeyTests(unittest.TestCase):
-    """`situation = "LANDED"`: ends a rollout's PRELAUNCH so `DriveVessel` (which
-    drives only a LANDED or SPLASHED vessel) can drive it. Run on the committed
+    """`situation = "LANDED"`: ends a rollout's PRELAUNCH, so the rover counts as
+    landed from the start. Run on the committed
     `pad-runway-pair` bytes TSS-1 stages, where `rover fuel 0` is PRELAUNCH on
     the runway with `landed = True`."""
 

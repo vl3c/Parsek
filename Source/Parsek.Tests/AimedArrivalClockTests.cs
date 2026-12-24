@@ -26,7 +26,7 @@ namespace Parsek.Tests
             Reset();
             ParsekLog.SuppressLogging = true;
             stock = new StockReaimBodies();
-            unit = DepartureTurnLaneSyncTests.Unit("duna-direct-landing-recorded", 0.0, out ship, trueWindows: true);
+            unit = DepartureTurnLaneSyncTests.Unit("duna-direct-landing-recorded", 0.0, out ship);
             units = new GhostPlaybackLogic.LoopUnitSet(
                 new Dictionary<int, GhostPlaybackLogic.LoopUnit> { { unit.OwnerIndex, unit } },
                 unit.MemberIndices.ToDictionary(i => i, i => unit.OwnerIndex));
@@ -80,7 +80,7 @@ namespace Parsek.Tests
                 Assert.InRange(shift - before, -1e-5, 1e-5);
                 double start = leg.startUT + shift, end = leg.endUT + shift;
                 Assert.True(GhostPlaybackLogic.TryWidenCoastHoldBounds(
-                    unit.TransferMemberIndex, leg, live, loopUT, units, ref start, ref end));
+                    unit.TransferMemberIndex, leg, live, loopUT, units, ref start, ref end, ship.RecordingId));
                 Assert.InRange(end - (entry + later), -1e-3, 1e-3);
                 Assert.InRange(live, start, end);
             }
@@ -90,7 +90,7 @@ namespace Parsek.Tests
             OrbitSegment target = SunLeg(LoopUT(past));
             Assert.Equal(unit.ReaimPlan.Value.TargetBody, target.bodyName);
             Assert.False(GhostPlaybackLogic.TryWidenCoastHoldBounds(
-                unit.TransferMemberIndex, target, past, LoopUT(past), units, ref a, ref b));
+                unit.TransferMemberIndex, target, past, LoopUT(past), units, ref a, ref b, ship.RecordingId));
         }
 
         // catches: a stage left on an orbit of its own round the Sun drawn hours ahead, and a lead read for an
@@ -107,6 +107,81 @@ namespace Parsek.Tests
             Assert.Equal(0.0, GhostPlaybackLogic.ComputeUnitMemberCoastLeadSeconds(unit, live, loopUT - 5.0, ship));
             foreach (double at in new[] { -2.0, later + 1e-3 })
                 Assert.Equal(0.0, GhostPlaybackLogic.ComputeUnitCoastLeadSeconds(unit, entry + at, LoopUT(entry + at)));
+        }
+
+        // The stage of the Duna flight that parks round the Sun, left on its orbit round Kerbin, 50 s before the
+        // ship reaches Duna's edge.
+        private static OrbitSegment StageStandingInTheWait(out Recording stage, out int left,
+            out GhostPlaybackLogic.LoopUnitSet all, out double live, out double shift)
+        {
+            Reset();
+            ParsekLog.SuppressLogging = true;
+            GhostPlaybackLogic.LoopUnit parked = DepartureTurnLaneSyncTests.Unit("duna-park-recorded", 0.0, out _);
+            all = new GhostPlaybackLogic.LoopUnitSet(
+                new Dictionary<int, GhostPlaybackLogic.LoopUnit> { { parked.OwnerIndex, parked } },
+                parked.MemberIndices.ToDictionary(i => i, i => parked.OwnerIndex));
+            left = RecordingStore.CommittedRecordings.ToList().FindIndex(r => r.RecordingId.StartsWith("ed76396d", StringComparison.Ordinal));
+            stage = RecordingStore.CommittedRecordings[left];
+            Assert.True(all.TryGetUnitForMember(left, out _));
+            double stand = parked.ArrivalHoldAtUT - GhostPlaybackLogic.AimedArrivalStandSeconds;
+            Assert.True(GhostPlaybackLogic.TryResolveLiveUTAtLoopUT(parked, parked.PhaseAnchorUT + 1.0, stand, out live));
+            live += parked.ArrivalTurnSource.ArrivesLaterSeconds(0) - 50.0;
+            Assert.True(GhostPlaybackLogic.TryComputeUnitLoopUT(parked, live, out double loopUT, out _));
+            Assert.Equal(stand, loopUT, 3);
+            shift = GhostMapPresence.ResolveMapLoopEpochShift(
+                left, stage, GhostMapPresence.TrackingStationGhostSource.Segment, live, loopUT, all);
+            Assert.Equal(live - loopUT, shift, 6);
+            return TrajectoryMath.FindOrbitSegment(stage.OrbitSegments, loopUT).Value;
+        }
+
+        // catches: the map bounds of a stage left behind widened by the wait only the ship flies through: a wait
+        // shorter than the stage's lap ends the arc beside its icon.
+        [Fact]
+        public void AStageLeftBehind_KeepsItsOwnBounds()
+        {
+            OrbitSegment stay = StageStandingInTheWait(out Recording stage, out int left,
+                out GhostPlaybackLogic.LoopUnitSet all, out double live, out double shift);
+            double start = stay.startUT + shift, end = stay.endUT + shift;
+            Assert.False(GhostPlaybackLogic.TryWidenCoastHoldBounds(
+                left, stay, live, live - shift, all, ref start, ref end, stage.RecordingId));
+            Assert.Equal(stay.startUT + shift, start);
+            Assert.Equal(stay.endUT + shift, end);
+        }
+
+        // catches: the seed of a stage that stands on its orbit dropped at every refresh of a wait, because the
+        // map asks with one recorded piece of the orbit and the seed holds them joined: its icon ran at live time
+        // for a frame each half second (LH-3 2026-12-24_0442, 3,215 km to the other side of its orbit and back).
+        // Its pieces carry one epoch there; a coast flown under warp carries one per piece.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void AStageLeftBehind_KeepsItsSeedThroughTheWait(bool ownEpochs)
+        {
+            const uint pid = 4243;
+            OrbitSegment stay = StageStandingInTheWait(out Recording stage, out int left,
+                out GhostPlaybackLogic.LoopUnitSet all, out double live, out double shift);
+            GhostPlaybackLogic.LoopUnit parked = all.UnitsByOwner.Values.Single();
+            for (int i = 0; ownEpochs && i < stage.OrbitSegments.Count; i++)
+            {
+                OrbitSegment s = stage.OrbitSegments[i];
+                double turns = Math.Sqrt(3.5316e12 / Math.Pow(s.semiMajorAxis, 3)) * (s.startUT - s.epoch);
+                s.meanAnomalyAtEpoch = (s.meanAnomalyAtEpoch + turns) % (2.0 * Math.PI);
+                s.epoch = s.startUT;
+                stage.OrbitSegments[i] = s;
+            }
+            stay = TrajectoryMath.FindOrbitSegment(stage.OrbitSegments, live - shift).Value;
+            GhostRenderIntent drawn = ShadowRenderDriver.DecideForGhost(
+                stage, left, parked.SpanStartUT, parked.SpanEndUT, live, all, null, default(GhostRenderIntent));
+            Assert.True(drawn.Payload.HasConic);
+            Assert.True(drawn.Payload.Conic.endUT - drawn.Payload.Conic.startUT > 100.0 * (stay.endUT - stay.startUT));
+            ShadowRenderDriver.Reset();
+            try
+            {
+                ShadowRenderDriver.SetStockConicSeedForTesting(pid, 10, drawn.Payload.Conic, drawn.FrameBodyName);
+                Assert.False(ShadowRenderDriver.DropStockConicSeedOfAnotherClock(pid, 11, stay, shift, shift + 0.5));
+                Assert.True(ShadowRenderDriver.TryGetFreshStockConicSeed(pid, 11, out _, out _));
+            }
+            finally { ShadowRenderDriver.Reset(); }
         }
 
         // catches: a trip recorded on a path that leaves the Sun, whose map icon (it asks with the recording) stood
