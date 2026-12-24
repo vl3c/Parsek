@@ -218,10 +218,10 @@ namespace Parsek.Tests.LoopRules
             }
         }
 
-        private static string Method(string file, string signature)
+        private static string Method(string file, string signature, string folder = "Ghost")
         {
             string root = Path.Combine(FixtureCorpus.HarnessSavesRoot(), "..", "..", "..", "Source", "Parsek");
-            string text = SourceTextCache.ReadAllText(Path.GetFullPath(Path.Combine(root, "Ghost", file)));
+            string text = SourceTextCache.ReadAllText(Path.GetFullPath(Path.Combine(root, folder, file)));
             int from = text.IndexOf(signature, StringComparison.Ordinal);
             Assert.True(from >= 0, signature);
             int end = text.IndexOf("\n        }", from, StringComparison.Ordinal);
@@ -230,36 +230,36 @@ namespace Parsek.Tests.LoopRules
 
         // ------------------------------------------------------------------ places the game reads other than it draws
 
-        // Open bug FAR-WATCH-READS-ANOTHER-PLACE-IN-A-WAIT, pinned as it is. A loop that waits at the edge of its target holds the recorded time on the joint
-        // of two orbits. The draw takes the later orbit (TrajectoryMath.FindOrbitSegmentIndex, half open); the world position
-        // that the far watch, the zone distance and the near-ghost rule read takes the earlier one, the way round the Sun
-        // (ParsekFlightGhostPositioner.TryResolveOrbitWorldPosition, closed), which leaves the planet behind.
-        // When it is mended the distance is 0 and this cell is turned round.
+        // A loop that waits at the edge of its target holds the recorded time on the joint of two orbits. The draw takes the
+        // later orbit (TrajectoryMath.FindOrbitSegmentIndex, half open), and so does the world position that the far watch, the
+        // zone distance and the near-ghost rule read: the earlier one, the way round the Sun, leaves the planet behind.
         [Fact]
-        public void HeldAtTheEdge_TheReadPlaceDriftsFromTheDrawnOne()
+        public void HeldAtTheEdge_TheReadPlaceIsTheDrawnOne()
         {
             LoopFlight f = LoopFlight.Fixture(world, "duna-one-recorded").Loop();
-            // A launch that arrives before the recorded time has left the way round the Sun by then: no joint, no drift.
+            // Every launch: one that arrives before the recorded time has left the way round the Sun by then and has no joint.
             var probe = new ReplayProbe(f);
-            double late = 0.0;
-            foreach (AuditWait w in RuleAudit.Run(f, 5).Launches.SelectMany(l => l.Waits).Where(x => x.Where == WaitWhere.Edge && x.Body == "Duna"))
-            {
-                int ship = RuleAudit.ShipLine(f).First(l => w.ReplayUT >= l.From && w.ReplayUT <= l.To).Member;
-                double live = w.LiveUT + w.Seconds - 60.0;
-                ProbeGhost g = probe.Flight(live).Single(x => !x.NextCopy && x.Member == ship);
-                Assert.True(probe.ReadAtJoint(g.Member, live, g.ReplayUT, out Vector3d read));
-                double off = (read - g.Pos).magnitude / world.Row("Duna").Soi;
-                output.WriteLine("launch " + w.Launch + ", " + w.Seconds + " s: " + off + " spheres");
-                late = Math.Max(late, off);
-            }
-            Assert.True(late > 1.0, late + " spheres");
+            List<AuditWait> waits = RuleAudit.Run(f, 5).Launches.SelectMany(l => l.Waits)
+                .Where(x => x.Where == WaitWhere.Edge && x.Body == "Duna").ToList();
+            Assert.NotEmpty(waits);
+            foreach (AuditWait w in waits)
+                foreach (double after in new[] { 60.0, w.Seconds - 60.0 })
+                {
+                    int ship = RuleAudit.ShipLine(f).First(l => w.ReplayUT >= l.From && w.ReplayUT <= l.To).Member;
+                    ProbeGhost g = probe.Flight(w.LiveUT + after).Single(x => !x.NextCopy && x.Member == ship);
+                    Assert.True(probe.ReadAtJoint(g.Member, w.LiveUT + after, g.ReplayUT, out Vector3d read));
+                    Assert.InRange((read - world.BodyPos("Duna", w.LiveUT + after)).magnitude, 0.0, 1.01 * world.Row("Duna").Soi);
+                    double off = (read - g.Pos).magnitude;
+                    output.WriteLine("launch " + w.Launch + ", " + after + " of " + w.Seconds + " s: " + off + " m");
+                    Assert.True(off < 1.0, off + " m");
+                }
         }
 
-        // Open bug FAR-WATCH-READS-ANOTHER-PLACE-IN-A-WAIT, pinned as it is. A ship that circles inside the stretch of its approach to a station is drawn
-        // carried round the orbit (GhostPlaybackEngine.SetCirclingScope), but the read asks HasCircledAwayFromStation first
-        // (ResolveQueryCircling), which is false from the start of that stretch on, so it reads the ship as standing still.
+        // A ship that circles inside the stretch of its approach to a station is drawn carried round the orbit
+        // (GhostPlaybackEngine.SetCirclingScope). It has not circled away from a station there, so the read must not make that
+        // its condition. The read takes the game's clock, which no test has: the one line that decides is held to its source.
         [Fact]
-        public void CirclingDuringAnApproach_IsReadAsNotCircling()
+        public void CirclingDuringAnApproach_IsReadAsCircling()
         {
             LoopFlight f = LoopFlight.Fixture(world, "station-trio-recorded").AsRoute();
             AuditWait w = RuleAudit.Run(f, 5).Launches.SelectMany(l => l.Waits).Where(x => x.Where == WaitWhere.Circling)
@@ -268,14 +268,14 @@ namespace Parsek.Tests.LoopRules
             ProbeGhost g = new ReplayProbe(f).Flight(live).First(x => Math.Abs(x.ReplayUT - w.ReplayUT) < 1.0);
             Assert.True(GhostPlaybackLogic.TryGetCirclingOrbit(g.Member, f.Committed[g.Member], live, g.ReplayUT, f.Units, out _));
             Assert.False(GhostPlaybackLogic.HasCircledAwayFromStation(g.Member, f.Committed[g.Member], live, g.ReplayUT, f.Units));
+            string read = Method("ParsekFlightGhostPositioner.Circling.cs", "private LoopCircling ResolveQueryCircling(", "Controllers");
+            Assert.Contains("return GhostPlaybackLogic.TryGetCirclingOrbit(", read);
         }
 
-        // Open bug ROUTE-RETURN-TO-START-STATION-OLD-PHASE, pinned as it is. Station A, B and back to A: the undock from A changed
-        // A's orbit, so A's phase then
-        // (StartStationPhase.BiasSeconds) is 3 s off at the return. The ship is drawn 6.5 km beside the live A from the start of
-        // its approach until the blend takes over, and docks exactly.
+        // Station A, B and back to A: the undock from A changed A's orbit, so A's phase at the undock (StartStationPhase.BiasSeconds)
+        // is 3 s off at the return. The way back reads A as it was at the return dock.
         [Fact]
-        public void BackAtStationA_TheShipIsDrawnBesideAPlaceTheStationIsNotAt()
+        public void BackAtStationA_TheShipIsDrawnBesideTheStation()
         {
             LoopFlight f = LoopFlight.Fixture(world, "station-stay-recorded").AsRoute();
             AuditRow dock = RuleAudit.Run(f, 1).Rows.Last(r => r.Event.Kind == LoopEventKind.Dock);
@@ -285,7 +285,95 @@ namespace Parsek.Tests.LoopRules
             double live = dock.LiveUT - 170.0;
             ProbeGhost ship = probe.Flight(live).Single();
             double off = (ship.Pos - world.StationPos(dock.Event.StationPid, live)).magnitude;
-            Assert.InRange(off, 5000.0, 8000.0); // recorded there: 110 m
+            output.WriteLine(off + " m from Station A");
+            Assert.InRange(off, 60.0, 200.0); // recorded there: 110 m; read at the undock: 6.5 km
+            Assert.True(f.Unit.Launches.TryGetStartStation(out uint pid, out double undock, out double lap));
+            Assert.True(f.Unit.Launches.TryGetStartStation(out uint again, out double back, out double lapBack, dock.Event.UT));
+            output.WriteLine("bias " + undock + " then " + back + ", lap " + lap + " then " + lapBack);
+            Assert.Equal(pid, again);
+            Assert.InRange(Math.Abs(back - undock), 2.0, 4.0);
+        }
+
+        // ------------------------------------------------------------------ beside a station
+
+        // The ship leaves a station beside the live one and has gone over to its own path before the recorder's stretch beside
+        // it ends, the given seconds after the undock. Launches that circle there are drawn on their own path from before that.
+        // catches: the anchor let go of in one step (0.3, 8.4 and 5.8 km before the hand-over).
+        [Theory]
+        [InlineData("station-direct-recorded", 3, 0, 107.5)]
+        [InlineData("station-trio-recorded", 0, 1, 84.1)]
+        [InlineData("station-stay-recorded", 0, 1, 81.6)]
+        public void LeavingAStation_TheShipComesOntoItsOwnPath(string fixture, int launch, int nth, double endsAfter)
+        {
+            LoopFlight f = LoopFlight.Fixture(world, fixture).AsRoute();
+            AuditRow undock = RuleAudit.Run(f, launch + 1).Rows.Where(r => r.Launch == launch && r.Event.Kind == LoopEventKind.Undock)
+                .ElementAt(nth);
+            var probe = new ReplayProbe(f);
+            const double D = 0.1;
+            double worst = 0.0, worstAt = 0.0, beside = 0.0;
+            Vector3d Away(double after)
+            {
+                double live = undock.LiveUT + after;
+                ProbeGhost ship = probe.Flight(live).Single(g => !g.NextCopy && g.Placed && g.Member == ShipAt(f, g.ReplayUT));
+                Assert.Equal(after < endsAfter - 0.5 || (after < endsAfter + 0.5 && ship.Beside != 0u), ship.Beside != 0u);
+                return ship.Pos - world.StationPos(undock.Event.StationPid, live);
+            }
+            for (double after = endsAfter - 25.0; after < endsAfter + 5.0; after += D)
+            {
+                double uneven = (Away(after + D) - Away(after) * 2.0 + Away(after - D)).magnitude;
+                if (uneven > worst) { worst = uneven; worstAt = after; }
+                if (after < endsAfter - 24.0)
+                    beside = Away(after).magnitude;
+            }
+            output.WriteLine("beside it " + beside + " m, on its own path " + Away(endsAfter + 1.0).magnitude
+                + " m, worst unevenness " + worst + " m at " + worstAt + " s after the undock");
+            Assert.InRange(beside, 20.0, 200.0);
+            Assert.True(worst < 5.0, worst + " m at " + worstAt);
+        }
+
+        private static int ShipAt(LoopFlight f, double ut)
+            => RuleAudit.ShipLine(f).First(l => ut >= l.From - 1e-3 && ut <= l.To + 1e-3).Member;
+
+        // The marker beside a station of the flight's own tree stands where the ghost does.
+        // catches: a station known by its pid alone, whose sections then stay over the ground (up to 1,400 km off).
+        [Theory]
+        [InlineData("station-direct-recorded")]
+        [InlineData("station-trio-recorded")]
+        [InlineData("station-stay-recorded")]
+        public void BesideAStationOfTheSameFlight_TheMarkerStandsWithTheGhost(string fixture)
+        {
+            LoopFlight f = LoopFlight.Fixture(world, fixture).AsRoute();
+            var probe = new ReplayProbe(f);
+            double launch = LaunchTable.First(f.Unit, 1)[0].UT, span = f.Unit.SpanEndUT - f.Unit.SpanStartUT, worst = 0.0;
+            int beside = 0;
+            for (int n = 0; n < 1500; n++)
+            {
+                double live = launch + span * (n + 0.5) / 1500.0;
+                foreach (ProbeGhost g in probe.Flight(live).Where(g => !g.NextCopy && g.Placed && g.Beside != 0u))
+                {
+                    if (!probe.Map(g.Member, live, out ProbeGhost m) || !m.Placed)
+                        continue;
+                    beside++;
+                    worst = Math.Max(worst, (m.Pos - g.Pos).magnitude);
+                }
+            }
+            output.WriteLine(beside + " places beside a station, worst " + worst + " m");
+            Assert.True(beside > 5, beside + " places");
+            Assert.True(worst < 20000.0, worst + " m");
+        }
+
+        // The Mun trip's loop docks with a station of its own flight: lined up with the live one, like the route's dock.
+        [Fact]
+        public void ADockWithAStationOfTheSameFlight_IsMadeAtTheLiveStation()
+        {
+            LoopFlight f = LoopFlight.Fixture(world, "interbody-route-recorded", "02382fcd").Loop();
+            AuditResult audit = RuleAudit.Run(f, 3);
+            output.WriteLine((f.Unit.StationApproach?.Describe() ?? "no approach") + "\n" + audit.Table());
+            Assert.NotNull(f.Unit.StationApproach);
+            foreach (AuditRow dock in audit.Rows.Where(r => r.Event.Kind == LoopEventKind.Dock))
+                Assert.True(dock.MissMeters < 100.0, "the dock misses by " + dock.MissMeters + " m"); // was 5 to 32 km
+            // The ship flies on for 25 s after its undock, less than one step of the audit's grid.
+            Assert.All(audit.Rows.Where(r => r.Event.Kind == LoopEventKind.Undock), r => Assert.False(double.IsNaN(r.MissMeters), r.Reason));
         }
     }
 }

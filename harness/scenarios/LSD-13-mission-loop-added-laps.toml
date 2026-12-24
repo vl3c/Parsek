@@ -21,7 +21,9 @@ tier = "operator"
 # THE FIXTURE: `depot-route-recorded`, tree c9ef80ee (7 looped recordings, span 1420.25 to
 # 17623.33). Kerbal X leaves the pad, parks for three laps of 2790.94 s, closes in on the Depot
 # and docks at 17478.25; the Depot joins the recording at 17265.72 and is stored relative to the
-# ship. The dock is the mission's own (no station approach), so nothing is hidden after it.
+# ship. The dock is with a station of the mission's own recording: the ship is lined up with the
+# live Depot, which stands in for the docked pair and for its own piece after the undock at
+# 17569.93. The ship is drawn again from 17594.53.
 # Save UT 36138.11, the live Depot (pid 3620499050) is the active vessel.
 #
 # THE DRIVE:
@@ -32,23 +34,30 @@ tier = "operator"
 #   3. TimeJump by 8 whole Depot orbits (19470.249 s). A seam TimeJump freezes every vessel, so
 #      only whole orbits keep the Depot's phase the launch is timed to (V18T's rule).
 #   4. Three looks in the flight map, each a picture and a map-geometry dump under one label:
-#      burn (the ship alone), approach (the ship and its Depot), docked.
-#   5. Space Center, 1x to launch + 21680: the docked pair is placed there too.
+#      burn (the ship alone), approach (the ship and its Depot), docked (the live Depot alone).
+#   5. Space Center, 1x to launch + 21760: the undocked ship is placed there too.
+#
+# RE-PINNED 2026-12-24, NOT RE-FLOWN (todo LOOP-DOCK-WITH-OWN-STATION-NOT-LINED-UP): the loop's
+# dock is now lined up with the live Depot. The ship's own lines read 5 s less than the Depot's,
+# the docked pair is hidden, and the Space Center line names the undocked ship.
 #
 # THE NUMBERS, computed from the fixture by
 # `MissionLoopAddedLapsLaneTests.LaneLsd13_FirstRunFliesTwoAddedLaps_AndEverySurfaceTurnsByThem`.
 # None measured in flight:
 #   The run: launch 44519.10 keeps 5 laps (3 recorded + 2), 5581.89 s more, flown by
 #        repeating the last lap (12215.11 to 15006.05) twice; the laps are over at launch + 19167.69.
-#        The Depot is met 5.13 s from its place then, about 11 km along the orbit.
+#        The Depot is met 5.00 s from its place then, about 11 km along the orbit: the station
+#        approach runs the ship's clock that much ahead before the dock.
 #   The turn after them: 5581.9 s of Kerbin's spin (93.2 degrees, about 1,180 km at that
 #        height) on every surface: `surface=polyline`, `surface=flight-anchor` (the Depot against
 #        the ship) and `surface=ksc` write it. The flight ghost writes no turn line for a plain
 #        body-fixed stretch, so its place is read from the Depot drawn against it.
 #   The looks (launch + / recorded UT / stretch):
-#        21375 / 17213.36 / burn, 17208.72 to 17252.48;
-#        21500 / 17338.36 / ship 17294.30 to 17366.72, Depot against it 17283.08 to 17368.60;
-#        21645 / 17483.36 / docked, 17478.27 to 17569.93; 21680 / 17518.36 the same.
+#        21375 / 17218.36 / burn, 17208.72 to 17252.48 (the ship's turn 5576.9 s);
+#        21500 / 17343.36 / ship 17294.30 to 17366.72 (5576.9 s), Depot against it at 17338.36,
+#        17283.08 to 17368.60 (5581.9 s);
+#        21645 / 17483.36 / docked, 17478.27 to 17569.93, hidden beside the live Depot;
+#        21760 / 17598.36 / the undocked ship, 17594.53 to 17611.81.
 #   The slack: the launch stays 44519.10 with the Depot 10 s off its phase either way.
 #   Recordings: the fixture's 22; this lane records nothing.
 #
@@ -73,7 +82,7 @@ tier = "operator"
 #   8 tier operator.
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
-description = "LSD-13 mission loop added laps (todo LOOP-MAP-POLYLINE-PHASING-KNOB, sequence step L2): on depot-route-recorded the pad-launched docking mission is looped, its first launch at 44519.10 flies two laps more than recorded (5581.89 s), and after them the flight map's line and icon, the Depot beside the ship and the Space Center ghost are all turned by the same 5581.9 s as the 3D ghost: three looks (closing burn, approach, docked) with a picture and a map-geometry dump each, then the docked pair at the Space Center."
+description = "LSD-13 mission loop added laps (todo LOOP-MAP-POLYLINE-PHASING-KNOB, sequence step L2): on depot-route-recorded the pad-launched docking mission is looped, its first launch at 44519.10 flies two laps more than recorded (5581.89 s), and after them the flight map's line and icon, the Depot beside the ship and the Space Center ghost are all turned with the 3D ghost (5581.9 s, the ship 5.0 s less while its clock runs ahead onto the live Depot): three looks (closing burn, approach, docked at the live Depot) with a picture and a map-geometry dump each, then the undocked ship at the Space Center."
 instanceProfile = "stock-minimal"
 tags = ["LSD-13", "missions", "loop-playback", "docking", "station", "added-laps", "map-render",
         "map-geometry", "screenshots", "scene-ksc", "flown"]
@@ -120,12 +129,12 @@ steps = [
   { cmd = "MapCamera",         args = { focus = "Kerbin", pitch = "90", heading = "0", distance = "1800000", hold = "4.5" }, expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "lsd13-docked" },                         expect = "OK" },
   { cmd = "DumpMapGeometry",   args = { label = "lsd13-docked" },                         expect = "OK" },
-  # 5: the same docked stretch at the Space Center.
+  # 5: the ship on its own again, at the Space Center.
   { cmd = "StopRecording",                                                                expect = "OK" },
   { cmd = "DiscardTree",                                                                  expect = "OK" },
   { cmd = "ExitToSpaceCenter",                                                            expect = "OK", budget = 120 },
   { cmd = "MissionMark",       args = { label = "lsd13-ksc" },                            expect = "OK" },
-  { cmd = "WarpToUT",          args = { ut = "${slp.relaunchUt+21680}", maxRate = "1" },  expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",          args = { ut = "${slp.relaunchUt+21760}", maxRate = "1" },  expect = "OK", budget = 120 },
   { cmd = "MissionMark",       args = { label = "lsd13-end" },                            expect = "OK" },
   { cmd = "FlushAndQuit",                                                                 expect = "OK" },
 ]
@@ -147,21 +156,21 @@ required = [
   # 2. THE LAUNCH: timed to the pad and the live Depot, two laps added.
   "PhaseLock APPLIED: mission='[^'\\r\\n]*' tree=c9ef80ee91b34de2b3717a4fb8bd1226 anchor [0-9.]+->44519\\.09[0-9]* [^\\r\\n]*method=joint-best-fit [^\\r\\n]*zeroDrift=yes firstLaunch=44519\\.09",
   "station lock window: launch#0 k=2 d=2 residual=",
-  "MissionLoopUnit: mission='[^'\\r\\n]*' tree=c9ef80ee91b34de2b3717a4fb8bd1226 no station approach: no Dock branch point with station pid=3620499050",
+  "MissionLoopUnit: mission='[^'\\r\\n]*' tree=c9ef80ee91b34de2b3717a4fb8bd1226 station approach plan: mode=TimingOnly station=3620499050 [^\\r\\n]*carrierId=a85a7ae00da043c28e13fe221630ce85 [^\\r\\n]*dock=17478\\.25 ",
   "startloopplayback complete: mission='[^'\\r\\n]*' tree=c9ef80ee91b34de2b3717a4fb8bd1226 relaunchUt=44519\\.09",
   "timejump complete reachedUT=639[78][0-9]\\.",
   # 4a. THE MAP LINE of the ship's closing burn is turned by the added laps.
-  "(?s)MISSIONMARK label=lsd13-burn (?:(?!MISSIONMARK label=lsd13-approach ).)*?Loop turn-back: rec=a85a7ae00da043c28e13fe221630ce85 body=Kerbin surface=polyline shiftSeconds=5581\\.9 deg=93\\.2 ",
+  "(?s)MISSIONMARK label=lsd13-burn (?:(?!MISSIONMARK label=lsd13-approach ).)*?Loop turn-back: rec=a85a7ae00da043c28e13fe221630ce85 body=Kerbin surface=polyline shiftSeconds=5576\\.9 deg=93\\.2 ",
   # 4b. THE DEPOT beside it: its map line, and its 3D ghost against the turned ship.
   "(?s)MISSIONMARK label=lsd13-approach (?:(?!MISSIONMARK label=lsd13-docked ).)*?Loop turn-back: rec=0c8ec58d618246e38eafedc116a262c8 body=Kerbin surface=flight-anchor shiftSeconds=5581\\.9 ",
   "(?s)MISSIONMARK label=lsd13-approach (?:(?!MISSIONMARK label=lsd13-docked ).)*?Loop turn-back: rec=0c8ec58d618246e38eafedc116a262c8 body=Kerbin surface=polyline shiftSeconds=5581\\.9 ",
-  # 4c. DOCKED.
-  "(?s)MISSIONMARK label=lsd13-docked (?:(?!MISSIONMARK label=lsd13-ksc ).)*?Loop turn-back: rec=70667ab4a1d34ef0bc05ce9911bfcd30 body=Kerbin surface=polyline shiftSeconds=5581\\.9 ",
+  # 4c. DOCKED: the live Depot stands in for the pair.
+  "(?s)MISSIONMARK label=lsd13-docked (?:(?!MISSIONMARK label=lsd13-ksc ).)*?after-dock hide: member=#[0-9]+ \"[^\"]*\" cycle=[0-9]+ loopUT=[0-9.]+ station pid=3620499050 is live",
   "dumpmapgeometry ok label=lsd13-burn scene=FLIGHT [^\\r\\n]* ghosts=[1-9][0-9]* lines=[1-9]",
   "dumpmapgeometry ok label=lsd13-approach scene=FLIGHT [^\\r\\n]* ghosts=[1-9][0-9]* lines=[1-9]",
-  "dumpmapgeometry ok label=lsd13-docked scene=FLIGHT [^\\r\\n]* ghosts=[1-9][0-9]* lines=[1-9]",
-  # 5. THE SPACE CENTER places the docked pair by the same turn.
-  "(?s)MISSIONMARK label=lsd13-ksc (?:(?!MISSIONMARK label=lsd13-end ).)*?Loop turn-back: rec=70667ab4a1d34ef0bc05ce9911bfcd30 body=Kerbin surface=ksc shiftSeconds=5581\\.9 deg=93\\.2 ",
+  "dumpmapgeometry ok label=lsd13-docked scene=FLIGHT ",
+  # 5. THE SPACE CENTER places the undocked ship by the same turn.
+  "(?s)MISSIONMARK label=lsd13-ksc (?:(?!MISSIONMARK label=lsd13-end ).)*?Loop turn-back: rec=efb9be71[0-9a-f]+ body=Kerbin surface=ksc shiftSeconds=5581\\.9 deg=93\\.2 ",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
@@ -174,9 +183,10 @@ forbidden = [
   "capturescreenshot (?:rejected|not written|threw)",
   "dumpmapgeometry (?:rejected|failed|timed out|capture threw)",
   "already owned by another looping unit",
-  # After the added laps no surface turns a ghost of this mission by anything else, and no 3D
+  # After the added laps no surface turns a ghost of this mission by anything else (5 s less is
+  # the ship on its way onto the live Depot, any value between them its clock's ramp), and no 3D
   # ghost stands 10 km or more from its place on the map.
-  "(?s)MISSIONMARK label=lsd13-burn .*?Loop turn-back: [^\\r\\n]* shiftSeconds=(?!5581\\.9 )",
+  "(?s)MISSIONMARK label=lsd13-burn .*?Loop turn-back: [^\\r\\n]* shiftSeconds=(?!55(?:7[6-9]|8[01])\\.[0-9] )",
   "(?s)MISSIONMARK label=lsd13-burn .*?meshVsTraj=[0-9]{5}",
 ]
 

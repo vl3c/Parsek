@@ -62,6 +62,16 @@ class DockNeighboursFixtureTests(unittest.TestCase):
             self.assertEqual([], self.b.committed_problems(name),
                              "re-run python harness/tools/build_dock_neighbours_fixtures.py")
 
+    def test_only_the_last_digits_of_an_orbit_element_may_differ(self):
+        same = self.b.same_but_for_rounding
+        base = b"\t\t\t\tECC = 0.010354146214026444\n\t\t\ttype = Ship"
+        self.assertTrue(same(base, base))
+        self.assertTrue(same(base, base.replace(b"026444", b"026591")))
+        self.assertFalse(same(base, base.replace(b"0.01035414", b"0.01035415")))
+        self.assertFalse(same(base, base.replace(b"Ship", b"Probe")))
+        self.assertFalse(same(base, base.replace(b"ECC", b"EPH")))
+        self.assertFalse(same(base, base + b"\n"))
+
     def test_vessel_sets_ranks_and_the_active_vessel(self):
         b = self.b
         expected = {
