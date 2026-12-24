@@ -1,0 +1,96 @@
+schema = 1
+id = "PP-65-part-parity-stations-fx"
+tier = "operator"
+# PART GHOST PARITY OF THE STATION, SHUTTLE AND SURFACE PART PACKS, VISUAL EFFECTS (todo
+# STATION-PACKS; owner, 2026-12-24: validate looks and animations with the visual comparison
+# tool). Every part of the four packs that shows an effect while it works (engine plumes, RCS
+# puffs, thermal glow, the light a lamp casts on a matte plate) held on a test stand in LKO
+# beside its event-route and start-route ghosts. PP-8's shape (docs/dev/design-part-ghost-
+# parity.md, Appendix E) on the modded-stations install, whose thrusters, spotlights and
+# headlights draw with Waterfall.
+#
+# SIZING. PP-8 measured 165 cases in 1255 s. These packs hold fewer than 60 engines, thrusters,
+# radiators and lamps together, so about 460 s of sweep in three steps. A run step stops itself
+# after its `maxSeconds` and the next one resumes where it stopped. If the last step answers
+# `done=false` the run reads INVALID(parity-incomplete): add run steps, never a longer step.
+#
+# GATES. The instrument gates (controls, press, completeness, the Python recompute) gate. The
+# part verdicts are REPORT-ONLY (`[expectations.partParity] gating = false`): there is no
+# baseline, and a difference is a finding to file in docs/dev/todo-and-known-bugs.md. The log
+# pins: the run-step line with `crashed=0` and `controls=ok`, the applier's OK line, the
+# `fx cases:` line, and no `[Parsek][ERROR]`.
+#
+# FAST-LANE CHECKLIST (harness/README.md). (1) Reuse a flight: PP-63's host; a lane of its own
+# keeps each budget near 40 minutes. (2) The one game-time wait is an explicit-UT WarpToUT on
+# rails. (3) The time box is the measurement. (4)/(5) No burns, no coasts. (6) `[retry]
+# policy = "none"`: a retry's `op=reset` would clear the files a reading run keeps. (7)
+# Recording count pinned at 0. (8) Tier: operator, not measured yet. (9) flight_efficiency.py
+# check owed.
+#
+# AUTHORED 2026-12-24, never flown.
+description = "AUTHORED 2026-12-24, never flown (todo STATION-PACKS): part ghost parity of HabTech2 with its robotics and shared parts, Planetside Exploration Technologies, Shuttle Orbiter Construction Kit and Universal Storage 2 on modded-stations: every engine plume, thruster puff, heat glow and lamp light held on a test stand in LKO beside its Parsek ghosts, over three resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+instanceProfile = "modded-stations"
+tags = ["part-parity", "ghost-visual", "modded-stations", "pending-flight", "PP-65"]
+
+[fixture]
+saveTemplate = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  # No spawned case vessel may start a recording.
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  # The per-case lines are verbose-tier.
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # Into FGV-1's sunlit window. Rails warp, explicit UT.
+  { cmd = "WarpToUT",   args = { ut = "1900" }, expect = "OK", budget = 120 },
+  # Three time-boxed steps over one selection.
+  { cmd = "PartParitySweep", args = { label = "pp65", op = "reset" }, expect = "OK", budget = 120 },
+  { cmd = "PartParitySweep", args = { label = "pp65", op = "run", source = "HabTech2,htRobotics,Benjee10_sharedAssets,Benjee10_MMSEV,Benjee10_shuttleOrbiter,UniversalStorage2", fx = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp65", op = "run", source = "HabTech2,htRobotics,Benjee10_sharedAssets,Benjee10_MMSEV,Benjee10_shuttleOrbiter,UniversalStorage2", fx = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp65", op = "run", source = "HabTech2,htRobotics,Benjee10_sharedAssets,Benjee10_MMSEV,Benjee10_shuttleOrbiter,UniversalStorage2", fx = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# Zero: every auto-record setting is off and the spawned case vessels are never recorded.
+count = { min = 0, max = 0 }
+
+[expectations.partParity]
+# REPORT-ONLY: no baseline. The instrument gates gate regardless.
+gating = false
+
+[expectations.logContracts]
+required = [
+  # Per label: the capture engine's run-step summary line (every control ok, no case crashed),
+  # then the seam applier's OK line for a run step.
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp65 op=run ok=true label=pp65 done=(true|false) next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp65 elapsed=[0-9.]+s label=pp65 done=(true|false) ",
+  # The step planned an orbit effects run.
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] fx cases: fx=all contexts=none install=[1-9][0-9]* \\(",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+]
+
+[runtime]
+# The step budgets (LoadGame 300, the warp 120, 1 reset of 120 s, 3 run steps) come to 2160 s;
+# the rest is the slower boot of the modded install.
+budgetSeconds = 2400
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

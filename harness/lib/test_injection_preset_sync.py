@@ -84,10 +84,11 @@ class ForgedPresetFamilyTests(unittest.TestCase):
 
     def _flights(self, source):
         text = _read(os.path.join(_REPO, "Source", "Parsek.Tests", "LoopRules", source))
-        return set(re.findall(r"(?m)^\s+Add\(\"([a-z0-9-]+)\"", text))
+        return set(re.findall(r"(?m)^\s+Add(?:WithLander)?\(\"([a-z0-9-]+)\"", text))
 
     def test_every_forged_lane_names_a_flight_of_its_install(self):
-        stock, packed = self._flights("ForgedFlights.cs"), self._flights("OuterPlanetsFlights.cs")
+        stock = self._flights("ForgedFlights.cs") | self._flights("ForgedFlights.Examples.cs")
+        packed = self._flights("OuterPlanetsFlights.cs")
         self.assertTrue(stock and packed)
         self.assertFalse([n for n in stock if n.startswith("opm-")],
                          "a stock flight named opm-... cannot be told from an Outer Planets one")
