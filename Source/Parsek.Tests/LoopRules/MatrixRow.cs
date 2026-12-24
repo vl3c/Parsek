@@ -185,9 +185,6 @@ namespace Parsek.Tests.LoopRules
         internal const string NobodyRecorded = "LOOP-SHIP-HIDDEN-BETWEEN-TWO-RECORDINGS";
         // A next station is timed round one body alone; one round another body, or a later one, is flown to as recorded.
         internal const string SecondStation = "ROUTE-LATER-STATIONS-NOT-TIMED";
-        // The launch moves by whole days of the pad's planet, and Moho's day is 14 Kerbin days: the start is up to half a day
-        // from the best one, and the departure is not turned either (launch-day).
-        internal const string SlowPlanet = "LOOP-LAUNCH-FROM-A-SLOW-PLANET";
         // The time docked at a base is cut to 10 s only on a flight that waits for nothing: not on one aimed at another planet
         // (re-aimed-unit) and not on a loop whose copies overlap (overlapping-copies).
         internal const string BaseStay = "ROUTE-DOCKED-TIME-IN-RUN";
@@ -199,5 +196,8 @@ namespace Parsek.Tests.LoopRules
         // A route's run ends at the dock, where the ship's line ends docked and not landed, so its way in is not turned to the
         // ground of the planet (OrbitArrivalTurn.LineEndsOnTargetSurface, not-landing): it waits at the edge and comes in with a step.
         internal const string BaseNoLanding = "ROUTE-ENDING-AT-A-BASE-NOT-AIMED";
+        // An approach recorded with the station placed beside the ship, not the ship beside the station, is drawn where it was
+        // flown over the moon: it ends beside the live station by what the station passes the meeting point off.
+        internal const string OldApproach = "MOON-STATION-DOCK-OFF-WITH-AN-OLD-RECORDING";
     }
 }

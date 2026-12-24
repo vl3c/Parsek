@@ -105,10 +105,10 @@ is theirs.
 | 1b | The station fields of `Mission.Route*` are replaced by the trip | nothing | BUILT 2026-12-24 (PR 3613), eight route lanes green |
 | 2a | The planner and its table (3.1), every launch as before; a `Launch plan:` line names the method and what the others refused | nothing | BUILT 2026-12-24, no lane flown yet |
 | 2b | Loops get the line-up of two stations | loops leave the real station; the turned ground launch for loops too | NEXT |
-| 2c | Flights between a planet and its own moon are turned to where the moon is (`MoonTurn`, row `turned-to-moon`), loops and routes, without stations; then the tilted moons with one burn on the way | such loops and routes launch when the launch site and the moon line up | BUILT 2026-12-24: untilted moons (PR 3631), then tilted and oval ones |
+| 2c | Flights between a planet and its own moon are turned to where the moon is (`MoonTurn`, row `turned-to-moon`), loops and routes, without stations; then the tilted moons with one burn on the way | such loops and routes launch when the launch site and the moon line up | BUILT 2026-12-24: untilted moons (PR 3631), then tilted and oval ones (PR 3646); from the ground to a station round the moon, with a wait in the low orbit (row `moon-station`, `plan-route-catch-up-hop.md` section 11) |
 | 3 | True transfer windows for routes (`trueWindowsFromUT`), for every route from its next launch, and routes that start on a moon; loops switched on before 1.0.6 take the new timing too | routes stop drifting off the window | BUILT 2026-12-24, ten lanes green; a route or loop from a moon that ends at a station, on the ground or at moons of the target BUILT the same day, its own lanes green; starts on the ground of Minmus without an orbit there, and on moons with a stretched orbit, BUILT the same day; from a moon of a moon (Outer Planets Tal) the ship is aimed past both moons, BUILT the same day, lanes FFL-14 and FFL-15 owed |
 | 4 | One result per launch between planets too (section 7) | time between deliveries when a route is created | PR 1 to 5 and the time between deliveries of PR 6 BUILT 2026-12-24 |
-| 5 | The design rule in full (4.3) | no standing at the edge of a planet's space, except as the last resort; shorter waits | open; a landing on Moho or on a costly window turns its way in, other planet landings arrive later instead of waiting, with the other ships of the mission there, and a flight to one moon of the target arrives when that moon has come round, aimed at it once more on its last coast (part C, 2026-12-24), at both of them for a moon of a moon (Tal, the same day; lane FFL-6 green); stations, several moons, a landing on Gilly and the launches that cannot reach the moon still wait there |
+| 5 | The design rule in full (4.3) | no standing at the edge of a planet's space, except as the last resort; shorter waits | open; a landing on Moho or on a costly window turns its way in, other planet landings arrive later instead of waiting, with the other ships of the mission there, and a flight to one moon of the target arrives when that moon has come round, aimed at it once more on its last coast (part C, 2026-12-24), at both of them for a moon of a moon (Tal, the same day; lane FFL-6 green); stations, several moons and the few launches that cannot arrive as late as the moon needs still wait there |
 | 6 | New arcs round the Sun between kept parts, for slingshot missions | slingshot missions loop and can be routes | the pieces, the search, the launches and the drawing of one are built (`Reaim/Tour*.cs`, `Missions/MissionTour.cs`, `plan-slingshot-missions.md`) and loops fly them, as the row `tour` of the table of launch methods; next are waits in an orbit or on the ground for a moon and a landing place, then docks, so that routes get it |
 | 7 | Copies that overlap, moon tours (4.4) | far planets are served at every window | open |
 | 8 | Proving flights and documents (4.5) | - | runs beside the steps |
@@ -161,7 +161,8 @@ Each is a todo entry of that name in `docs/dev/todo-and-known-bugs.md`, which ho
 | ~~`ROUTE-ENDS-BEFORE-ITS-DOCK`~~ | done 2026-12-24: a station may be behind only by the recorded final approach, so the ship is at its port when the run ends |
 | ~~`ROUTE-LOW-STATION-READS-AS-GROUND`~~, ~~`REAIM-LOW-BURN-DRAWN-OVER-THE-GROUND`~~ | done 2026-12-24: a low pass or orbit over a body without air is an orbit unless the mission comes down there |
 | ~~`LOOP-CUT-TRANSFER-NEVER-AIMED`~~ | done 2026-12-24: a transfer in several rows, cut at a planet's edge or at burns round the Sun, is read whole and each row draws its part |
-| `LOOP-LAUNCH-FROM-A-SLOW-PLANET`, `LOOP-FROM-AN-OVAL-PLANET-TIME-DOES-NOT-FIT` | launches from Moho's ground, and home from Outer Planets' Plock |
+| ~~`LOOP-LAUNCH-FROM-A-SLOW-PLANET`~~ | done 2026-12-24: from Moho's ground the launch hour is the turn; lane FFL-27 green |
+| `LOOP-FROM-AN-OVAL-PLANET-TIME-DOES-NOT-FIT` | home from Outer Planets' Plock |
 | ~~`RENDERCOMPOSE-DESCENT-ON-EVEN-STEPS`~~ | done: the render check reads a moon launch's own window; harness only |
 
 ### 4.3 What step 5 holds
@@ -188,7 +189,9 @@ Rules: `docs/dev/route-and-loop-rules.md`. The detail is in the plan named.
 2. Planet trips from the real start station and to a real station (`plan-route-catch-up-hop.md`
    section 8, H1 to H5, row R9b). For H2: leave the real A at most one A lap before the window; the
    rest of a lap is no longer spent at the edge.
-3. A planet and its own moon: the whole path turned (same plan, section 10, its six conditions).
+3. A planet and its own moon: the whole path turned (same plan, section 10, its six conditions). To a station round the
+   moon the rest is waited out in the low orbit (section 11, built 2026-12-24 from the ground). Open: the way back from there, a
+   flight without a low orbit, a start docked at a station round the planet.
    Tilted moons (Minmus, Pol, Gilly, Bop) have their own rule: one burn on the way corrects the tilt,
    not in the low orbit (owner, 2026-12-23 21:52Z, "mid-flight correction burn?"). In the simulator's
    model it costs at most 41 m/s for Minmus, 130 Pol, 160 Gilly, 560 Bop from a low orbit round the planet.
@@ -213,8 +216,9 @@ Rules: `docs/dev/route-and-loop-rules.md`. The detail is in the plan named.
 
 11. A direct landing on a moon of another planet: the Mun, Ike and Jool's five moons always show their
     planet the same side, so once the moon is in place its landing place is too. Gilly and Minmus turn on
-    their own, so there the recorded way in is turned to the landing place, as at Moho (item 1). The
-    second half is a reading of the Moho rule, not the owner's words.
+    their own, so there each launch takes a turn of the recorded way in that has both the moon and the
+    landing place in place. The second half is a reading of the Moho rule, not the owner's words. Built
+    2026-12-24 for all of them.
 12. A landing from a level orbit: within one lap, on the first pass over the landing place (owner,
     2026-12-23 23:15Z), instead of laps for up to 56 days at Moho. Tilted orbits: see the rules file.
 

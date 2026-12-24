@@ -5840,14 +5840,14 @@ REWATCH_AWAIT_VALUES: Tuple[str, ...] = ("arrive", "start")
 REWATCH_VESSEL_NOT_FOUND_REASON = "vessel-not-found"
 REWATCH_VESSEL_AMBIGUOUS_REASON = "vessel-ambiguous"
 # op=probe (step 2, design 8 row 2) drives one entry point of the mission-only rule through
-# its real code in the visit's flight: check=<one of these>, a target exactly for the three
-# that name one (a body name or a vessel's persistent id).
+# its real code in the visit's flight: check=<one of these>, a target exactly for the four
+# that name one (a body name, a vessel's persistent id, or look's up/down/left/right/ahead).
 REWATCH_PROBE_OP = "probe"
 REWATCH_PROBE_CHECKS: Tuple[str, ...] = ("cycle", "mapfocus", "mapmenu", "switch", "exitwatch", "gates", "maptab",
                                           "ghostmenu", "nextkey", "prevkey", "pauseexit", "leavecancel",
-                                          "leaveconfirm", "part-menu-blocked", "vkey", "mod-notice",
+                                          "leaveconfirm", "part-menu-blocked", "vkey", "look", "mod-notice",
                                           "science-notice")
-REWATCH_PROBE_TARGET_CHECKS: Tuple[str, ...] = ("mapfocus", "mapmenu", "switch")
+REWATCH_PROBE_TARGET_CHECKS: Tuple[str, ...] = ("mapfocus", "mapmenu", "switch", "look")
 # op=abandon (test-only) answers OK and then quits the game without leaving the rewatch.
 REWATCH_ABANDON_OP = "abandon"
 # tree=<id> | first | latest | name:<x>.
@@ -11922,6 +11922,7 @@ def admit_instance(
     actual_manifest: Optional[Dict],
     incomplete_marker: bool = False,
     reference_dll_diff: Optional["provlib.ManifestDiff"] = None,
+    outside_link_diffs: Sequence["provlib.ManifestDiff"] = (),
 ) -> AdmissionDecision:
     """Admit (or refuse) an instance before any KSP launch (design edge 6).
 
@@ -11930,7 +11931,9 @@ def admit_instance(
     is not the one the scenario assumes -> refuse with INVALID(admission), NO
     launch. ``reference_dll_diff`` (decide_reference_dll_drift) joins that diff:
     a secondary instance carrying another build than the reference instance is
-    drift too. Empty diff (and no marker/missing) -> admit. Classifying this
+    drift too, and so is every path that leads out of the umbrella
+    (``outside_link_diffs``, lib/outsidelinks.find): flying such a copy would write
+    into another install. Empty diff (and no marker/missing) -> admit. Classifying this
     INVALID (not PARSEK-FAIL) keeps environment drift out of the Parsek-defect
     bucket.
     """
@@ -11941,6 +11944,7 @@ def admit_instance(
     diff = tuple(provlib.compare_manifest(expected, actual_manifest))
     if reference_dll_diff is not None:
         diff = diff + (reference_dll_diff,)
+    diff = diff + tuple(outside_link_diffs)
     if diff:
         return AdmissionDecision(False, "drift", diff)
     return AdmissionDecision(True, "", tuple())

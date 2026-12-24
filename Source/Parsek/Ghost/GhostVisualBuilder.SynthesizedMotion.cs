@@ -620,6 +620,7 @@ namespace Parsek
                         prefab, module, persistentId, modelRoot, modelNode, cloneMap);
                     if (tracker != null)
                     {
+                        tracker.moduleIndex = TrackerDeployIndex(prefab, i);
                         if (result.sunTrackers == null)
                             result.sunTrackers = new List<SunTrackingGhostInfo>();
                         result.sunTrackers.Add(tracker);
@@ -748,6 +749,15 @@ namespace Parsek
             }
 
             return info.surfaceTransforms.Count > 0 ? info : null;
+        }
+
+        /// <summary>The <see cref="SunTrackingGhostInfo.moduleIndex"/> of the deployable at
+        /// <paramref name="index"/>: its own clip's when it is a further one, else the first's.</summary>
+        private static int TrackerDeployIndex(Part prefab, int index)
+        {
+            if (PartStateSeeder.IsFurtherDeployable(prefab.Modules, index)) return index;
+            return PartStateSeeder.DeployableHasNoPoseAnimation(((ModuleDeployablePart)prefab.Modules[index]).animationName)
+                ? SunTrackingGhostInfo.NoClip : 0;
         }
 
         private static SunTrackingGhostInfo TryBuildSunTrackingInfo(

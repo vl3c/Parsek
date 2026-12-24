@@ -1200,6 +1200,9 @@ namespace Parsek.TestCommands
                 wc.SeedEvents = events.Count;
                 foreach (double ut in primes) wc.SeedApplied = GhostCoOrbitalRig.ApplySeedPrefix(evGhost, ut);
                 run.GhostEvent = run.FourRows ? OutcomeOf(run, evGhost.State, subjectPid) : null;
+                if (run.Option != null && run.Option.Canopy >= 0 && GhostPlaybackLogic.TryGetParachuteInfo(
+                        evGhost.State.parachuteInfos, subjectPid, run.Option.Canopy, out ParachuteGhostInfo canopyInfo))
+                    PartParityRealChute.LogCanopyPoses(wc.CaseId, part, run.Option.Canopy, canopyInfo);
                 ConfigNode snapPart = evGhost.Snapshot != null ? evGhost.Snapshot.GetNode("PART") : null;
                 PartParityCaseCapture.RecordSkinProof(wc, snapPart, evGhost.Build);
                 SplitGhost(evGhost, run.FillerPids, run.EventShown, run.GhostHidden);

@@ -1,12 +1,11 @@
 schema = 1
 name = "steam-mirror"
 # The owner's Steam play install, by absolute path. READ ONLY: provisioning lists
-# it, hashes it, copies out of it and hard-links its read-only asset files; it
-# never writes, renames, deletes or changes an attribute of a file there, and
-# never launches anything there (baseInstallReadOnly / baseInstallLinkAssets).
+# it, hashes it and copies out of it; it never writes, renames, deletes or changes
+# an attribute of a file there, and never launches anything there
+# (baseInstallReadOnly).
 baseInstall = "C:/Program Files (x86)/Steam/steamapps/common/Kerbal Space Program"
 baseInstallReadOnly = true
-baseInstallLinkAssets = true
 instanceDir = "automation/steam-mirror"     # created by CLONE
 
 # steam-mirror is the owner's Steam install with every mod it carries, so a lane
@@ -26,31 +25,17 @@ instanceDir = "automation/steam-mirror"     # created by CLONE
 #
 # How it differs from every other profile:
 #   - baseInstall is absolute, outside the umbrella root (provlib.resolve_base_install).
-#   - baseInstallReadOnly + baseInstallLinkAssets: files the game only reads are
-#     hard-linked from the Steam install, the rest are real copies (both on C:,
-#     one NTFS volume). A hard link makes the instance file and the Steam file ONE
-#     file, so a file anything may write at runtime is never linked:
-#       linked: the KSP data dir's shared Unity asset files (as every profile
-#         links them from the dev install), and every GameData file whose type
-#         is a read-only asset (provlib.BASE_LINK_FILE_EXTENSIONS: textures .dds
-#         .png .jpg .tga .truecolor .argb32 .r8, models .mu, asset bundles
-#         .unity3d .bundle .shab, sounds .wav .ogg .mp3, plugins .dll .pdb .mdb,
-#         the KSPBurst .zip), PluginData included (EVE's 1.4 GB of cloud
-#         textures sit in one);
-#       copied: every other type (every .cfg, part configs included, because
-#         Scatterer, EVE and TUFX save their editors' settings into their own
-#         .cfg files; .txt .xml .json; binary data such as .bin .half .sdf;
-#         extensionless files), anything under a path segment containing "cache"
-#         (KSPCommunityFixes' TextureCache, Kopernicus/Cache,
-#         ScattererAtmosphereCache), a file with the read-only attribute, the
-#         ModuleManager cache (regenerated), settings.cfg, and the top-level
-#         PluginData (KSPBurst's extracted compiler, rewritten at runtime).
-#     provision.py unlinks a name before every rewrite and never clears an
-#     attribute of a multi-name file on this profile, so nothing writes through a
-#     link. Squad and SquadExpansion stay junctions into the Steam install, as on
-#     every profile (KSP only reads them; --remove and every scoped delete unlink
-#     a junction, never follow it). Expected real disk use: about 1.3 GB copied;
-#     about 10 GB shared with the Steam install through links.
+#   - Squad and SquadExpansion are junctions into the DEV install, as on every
+#     profile, never into the Steam install: KSP writes there (each start rewrites
+#     Squad/squadcorefx.ksp and Squad/KSPedia/squadcorefx.ksp, the editor saves part
+#     pictures under Parts/@thumbs) and a junction carries every write to its
+#     target. CLONE refuses another KSP build in the dev install (EC-3).
+#   - Every file is a real copy, about 11.5 GB, and shares nothing with the Steam
+#     install: a hard link makes two names ONE file, so a write to the copy would be
+#     a write to the owner's game (todo STEAM-MIRROR-WROTE-INTO-STEAM). For this and
+#     every other profile CLONE refuses a junction that leads out of the umbrella
+#     (EC-16), VERIFY fails and run.py refuses to fly when any junction or hard link
+#     of the copy does (lib/outsidelinks.py).
 #   - baseGameDataCopy = "all": no devSourcedMods list. At provision time every
 #     entry of the Steam GameData is copied (and content-hashed per entry, exactly
 #     like a dev-sourced mod) except: Squad / SquadExpansion (junctioned), the
