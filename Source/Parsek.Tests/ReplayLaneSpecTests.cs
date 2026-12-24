@@ -29,12 +29,14 @@ namespace Parsek.Tests
         {
             "missionconfig applied:", "SetLoopEnabled:", "FastForwardToEventUT:", "launchfromeditor ", "loadgame ",
             "ParsekTrackingStation initialized", "phase=GhostCreated", "Ghost map vessels put back",
-            "Load classified:", "\\[FarWatch\\] ghost deviation",
+            "Load classified:", "TryActivate:", "LoopRoute:", "Delivery write:",
+            "\\[FarWatch\\] ghost deviation",
         };
         private static readonly string[] FlownLanes =
         {
             "V20M-jool-kerbin-player-loop.toml", "V20T-jool-kerbin-ts-arrival.toml", "V3S-duna-sun-burn-landing-loop.toml",
-            "V49G-minmus-ground-duna-player-loop.toml",
+            "V49G-minmus-ground-duna-player-loop.toml", "IR-5-mun-route-dispatch-delivery.toml",
+            "IR-6T-route-warp-in-tracking-station.toml",
         };
 
         public ReplayLaneSpecTests()
@@ -71,15 +73,17 @@ namespace Parsek.Tests
             private readonly ReplayLaneModel m;
             private readonly SeamCrossingTracker census;
             private readonly List<string> log;
-            private readonly Dictionary<string, double> labels = new Dictionary<string, double>(), saves = new Dictionary<string, double>();
+            private readonly Dictionary<string, double> labels, saves = new Dictionary<string, double>();
             internal readonly List<(string Label, double At, long Cycle)> Launches = new List<(string, double, long)>();
             private double now;
             private bool watching;
             private int watched = -1;
 
-            internal DryFlight(ReplayLaneModel model, List<string> log)
+            /// <param name="labels">The launches named so far, shared by the loops of one lane.</param>
+            internal DryFlight(ReplayLaneModel model, List<string> log, Dictionary<string, double> labels)
             {
                 m = model;
+                this.labels = labels;
                 this.log = log;
                 now = model.SwitchOnUT;
                 census = model.NewCensus();
@@ -87,6 +91,8 @@ namespace Parsek.Tests
 
             private double At(string ut)
             {
+                if (double.TryParse(ut, NumberStyles.Float, IC, out double plain))
+                    return plain;
                 Match x = Regex.Match(ut, @"^\$\{(\w+)\.(relaunchUt|phaseAnchorUt)\+(" + Num + @")\}$");
                 Assert.True(x.Success, "a stop is written after a launch: " + ut);
                 return labels[x.Groups[1].Value] + double.Parse(x.Groups[3].Value, IC);
@@ -164,6 +170,17 @@ namespace Parsek.Tests
             {
                 var o = new StringBuilder("switched on " + m.SwitchOnUT.ToString("R", IC) + ", launches"
                     + string.Concat(Launches.Select(l => " " + l.Label + "=" + l.At.ToString("F1", IC) + "/u" + l.Cycle)));
+                if (Launches.Count == 0) // a lane that never warps to a launch counts from the switch-on
+                    foreach (ReplayLaneModel.Edge e in m.Edges().Take(1))
+                        for (double launch = m.Unit.PhaseAnchorUT; launch < m.Unit.PhaseAnchorUT + 2.5e7;
+                            launch = MissionsWindowUI.ComputeNextRelaunchUT(m.Unit, launch + 1.0))
+                        {
+                            GhostPlaybackLogic.TryComputeUnitLoopUT(m.Unit, launch + 1.0, out _, out long c);
+                            double at = m.LiveAt(c, e.UT);
+                            o.Append("\n  u").Append(c).Append(' ').Append(e.From).Append('>').Append(e.To).Append(" +")
+                                .Append((at - m.Unit.PhaseAnchorUT).ToString("F1", IC)).Append(" = ").Append(at.ToString("F1", IC))
+                                .Append(' ').Append(m.Cross(e, c).Verdict).Append(' ').Append(m.Cross(e, c).Ratio.ToString("F4", IC));
+                        }
                 foreach ((string label, double at, long cycle) in Launches)
                 {
                     foreach (ReplayLaneModel.Edge e in m.Edges())
@@ -192,6 +209,9 @@ namespace Parsek.Tests
         [InlineData("LP-5-kerbin-jool-bop-three-launches-reload.toml")]
         [InlineData("LP-6-moho-landing-two-launches.toml")]
         [InlineData("LP-7-mun-landing-v4-three-launches.toml")]
+        [InlineData("LP-9-kerbin-duna-ike-three-launches.toml")]
+        [InlineData("LP-10-kerbin-eve-gilly-three-launches.toml")]
+        [InlineData("LP-11-kerbin-eeloo-three-launches.toml")]
         public void ALaneFliesItsRecordedFlight_AndItsPatternsReadTheCodesOwnLines(string lane)
         {
             string spec = DepartureTurnLaneSyncTests.ReadSpec(lane);
@@ -203,16 +223,18 @@ namespace Parsek.Tests
             Assert.NotEmpty(forbidden);
             var where = new StringBuilder();
             var missing = new List<string>();
+            var labels = new Dictionary<string, double>();
             foreach (string tree in steps.Where(s => s.Cmd == "MissionConfig").Select(s => s.Args["tree"]).Distinct())
                 using (var m = new ReplayLaneModel(fixture, tree))
                 {
                     Assert.True(m.Built, "no loop unit for " + tree);
                     if (!spec.Contains("count = { min = " + m.Committed.Count.ToString(IC) + ", max = " + m.Committed.Count.ToString(IC) + " }"))
                         missing.Add("the save loads as " + m.Committed.Count + " rows");
-                    var dry = new DryFlight(m, lines);
+                    var dry = new DryFlight(m, lines, labels);
                     try { dry.Fly(steps); }
                     catch (Xunit.Sdk.XunitException e) { missing.Add(e.Message); }
-                    where.AppendLine(dry.Where());
+                    try { where.AppendLine(dry.Where()); }
+                    catch (Xunit.Sdk.XunitException e) { where.AppendLine(e.Message); }
                 }
 
             string proven = string.Concat(FlownLanes.Select(DepartureTurnLaneSyncTests.ReadSpec).Select(AnyTree));
@@ -227,11 +249,12 @@ namespace Parsek.Tests
             missing.AddRange(forbidden.Where(p => Regex.IsMatch(all, p)).Select(p => "a good run writes " + p));
             foreach (string bad in BadLines)
                 if (!forbidden.Any(p => Regex.IsMatch(bad, p))) missing.Add("nothing forbids " + bad);
-            // Every crossing a lane requires clean must red the lane by name when the moon or planet is missed.
+            // Every crossing a lane requires clean must red the lane by name when it is missed or not measured.
             foreach (string l in lines.Where(l => l.Contains(" verdict=clean ")).Where(l => want.Any(p => p.Contains("verdict=clean") && Regex.IsMatch(l, p))))
             {
-                string jumped = l.Replace(" verdict=clean ", " verdict=jump ");
-                if (!forbidden.Any(p => Regex.IsMatch(jumped, p))) missing.Add("nothing forbids " + jumped);
+                foreach (string verdict in new[] { "jump", "unmeasured" })
+                    if (!forbidden.Any(p => Regex.IsMatch(l.Replace(" verdict=clean ", " verdict=" + verdict + " "), p)))
+                        missing.Add("nothing forbids " + verdict + " for " + l);
             }
             Assert.True(missing.Count == 0, string.Join("\n", missing) + "\n" + where
                 + string.Join("\n", lines.Where(l => l.Contains("seam-crossing") || l.Contains("follow body") || l.Contains("retarget"))));
@@ -240,9 +263,8 @@ namespace Parsek.Tests
         private static readonly string[] BadLines =
         {
             "[Parsek][ERROR][Mission] x", "timejump refused reason=not-forward",
-            "seam-crossing pid=1 recId=x cycle=u1 from=Kerbin to=Sun verdict=unmeasured why=recorded-gap ratio=n/a",
         };
 
-        private static string AnyTree(string s) => Regex.Replace(s, "[0-9a-f]{32}", "TREE");
+        private static string AnyTree(string s) => Regex.Replace(Regex.Replace(s, "[0-9a-f]{32}", "TREE"), "cycle=cycle-[0-9]", "cycle=N");
     }
 }
