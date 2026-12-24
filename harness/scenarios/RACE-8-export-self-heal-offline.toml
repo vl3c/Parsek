@@ -40,6 +40,8 @@ tier = "operator"
 #     (ParsekRaceBoot keeps one per save and folder), or a load made a new one.
 #   - no `put back into the shared folder` after race8-damaged: the two polls were less than 45 s apart
 #     (their `Sync now requested` stamps), or the damage was not seen as one (`raceFolder` in harness.log).
+#   - `put back` before race8-damaged or before the second poll was asked for: the game's own poll, 60 s after
+#     the last one, came first. The Space Center ran much slower than 1x; no defect of the product.
 #   - `cannot be put back`: the own mirror lacks the file. A product defect.
 #   - `sharing stopped, two computers`: a file was found damaged again after it was put back. A product
 #     defect here, where nobody else writes.

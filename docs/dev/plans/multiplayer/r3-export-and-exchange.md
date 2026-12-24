@@ -2143,7 +2143,7 @@ Lands in R3E-18's pull request.
   mirror, with this player's race and join record and the settings of someone who has shared nothing yet. What is in the
   shared one is then judged by its bytes alone: the standing reads and holds as many flights as the player shares, every
   file has the proof the standing or its tree file gives it, and every flight has a ghost with parts. The folders go
-  again. RACE-9's save has no flight, so there an empty standing is shared; RACE-8 (T-25) runs the category over one.
+  again, but for a batch that is cancelled in the middle. RACE-9's save has no flight, so there an empty standing is shared; RACE-8 (T-25) runs the category over one.
 
 ### R3E-25 Uncounted parts, save marks and `contentDiffers` in the standing
 

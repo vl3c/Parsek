@@ -219,7 +219,8 @@ namespace Parsek.InGameTests
             }
         }
 
-        /// <summary>This PC's settings with the other shared folder, of a player who has shared nothing and was told nothing.</summary>
+        /// <summary>This PC's settings with the other shared folder, of a player who has shared nothing. What the player
+        /// was told stays, or the end of a race would be announced again.</summary>
         private static byte[] LocalOfNewPlayer(IRaceFolder own, string sharedRoot)
         {
             ConfigNode node;
@@ -228,7 +229,6 @@ namespace Parsek.InGameTests
             InGameAssert.IsTrue(RaceCfgText.TryParse(ReadWhole(own, RaceManifestCodec.LocalFileName), out node, out reason), "local.cfg: " + reason);
             node.SetValue(RaceManifestCodec.KeySharedFolderPath, sharedRoot, true);
             node.RemoveValues(RaceManifestCodec.KeyLastStandingDigest);
-            node.RemoveNodes(RaceManifestCodec.NodeTold);
             InGameAssert.IsTrue(RaceCfgText.TryFormat(node, out bytes, out reason), "local.cfg: " + reason);
             return bytes;
         }
