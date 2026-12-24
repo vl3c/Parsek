@@ -428,10 +428,7 @@ namespace Parsek.Tests.LoopRules
                 foreach ((int m, _, _) in line)
                 {
                     scratch.Clear();
-                    if (clockOnly)
-                        probe.MemberClock(m, live, scratch);
-                    else
-                        probe.Member(m, live, scratch);
+                    probe.Member(m, live, scratch, clockOnly ? (long?)null : cycle);
                     foreach (ProbeGhost g in scratch)
                         if (g.Cycle == cycle)
                         {
@@ -600,22 +597,29 @@ namespace Parsek.Tests.LoopRules
                     launch.Missing.Add((reached, end));
             }
 
-            // Every recorded section in the middle, where the launch shows it.
+            // Every recorded section in the middle of each of its ninths, where the launch shows it: a stretch with no place is
+            // found when it is longer than a ninth, and one of these instants is the middle of the section.
             private void Placed(AuditLaunch launch, List<Shown> track)
             {
+                const int Parts = 9;
                 foreach ((int m, double from, double to) in line)
                     foreach (TrackSection s in f.Committed[m].TrackSections ?? new List<TrackSection>())
                     {
-                        double mid = 0.5 * (Math.Max(from, s.startUT) + Math.Min(to, s.endUT));
-                        if (s.startUT >= to || s.endUT <= from || s.endUT - s.startUT < 0.5
-                            || !WhenShown(track, mid, m, out double live, out _)
-                            || !Ship(launch.Cycle, live, out ProbeGhost g) || g.Placed)
+                        if (s.startUT >= to || s.endUT <= from || s.endUT - s.startUT < 0.5)
                             continue;
-                        var last = launch.Unplaced.LastOrDefault();
-                        if (launch.Unplaced.Count > 0 && last.Why == g.Reason && s.startUT - last.To < 0.5)
-                            launch.Unplaced[launch.Unplaced.Count - 1] = (last.From, s.endUT, last.Why);
-                        else
-                            launch.Unplaced.Add((s.startUT, s.endUT, g.Reason));
+                        double start = Math.Max(from, s.startUT), part = (Math.Min(to, s.endUT) - start) / Parts;
+                        for (int k = 0; k < Parts; k++)
+                        {
+                            if (!WhenShown(track, start + (k + 0.5) * part, m, out double live, out _)
+                                || !Ship(launch.Cycle, live, out ProbeGhost g) || g.Placed)
+                                continue;
+                            double a = k == 0 ? s.startUT : start + k * part, b = k == Parts - 1 ? s.endUT : start + (k + 1) * part;
+                            var last = launch.Unplaced.LastOrDefault();
+                            if (launch.Unplaced.Count > 0 && last.Why == g.Reason && a - last.To < 0.5)
+                                launch.Unplaced[launch.Unplaced.Count - 1] = (last.From, b, last.Why);
+                            else
+                                launch.Unplaced.Add((a, b, g.Reason));
+                        }
                     }
             }
 
