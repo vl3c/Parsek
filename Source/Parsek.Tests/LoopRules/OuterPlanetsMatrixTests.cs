@@ -18,16 +18,16 @@ namespace Parsek.Tests.LoopRules
     {
         // ReaimClassifier.MoonLaunch declines "a moon of a moon" and MissionPeriodicity says UnsupportedCrossParent, so the
         // launches follow each other without waiting for anything.
-        private const string FromMoonOfMoon = Unfiled + "a flight that leaves a moon of a moon is not timed";
+        private const string FromMoonOfMoon = "OPM-MOON-OF-A-MOON-NOT-TIMED";
         // The arrival hold waits until Wal is in place ("config-hold engage dest=Urlum participants=Wal"), and nothing until Tal is.
-        private const string ToMoonOfMoon = Unfiled + "a flight to a moon of a moon waits for the outer moon only";
+        private const string ToMoonOfMoon = "OPM-MOON-OF-A-MOON-NOT-TIMED";
         // Slate's approach height is 81 km. The same flight into an orbit at 100 km does not jump: there the burn has no place.
-        private const string LowBurn = Unfiled + "a burn under the approach height is drawn over the ground when the arrival is turned";
+        private const string LowBurn = "REAIM-LOW-BURN-DRAWN-OVER-THE-GROUND";
         // The ladder takes a launch that meets the station within a tolerance (rung 2, 42 s early of 67 allowed), and the ship is
         // gone when the station gets there. A stock station pair can do the same; its first five launches do not.
-        private const string EndsBeforeItsDock = Unfiled + "a route to a station can end up to a minute before its dock";
+        private const string EndsBeforeItsDock = "ROUTE-ENDS-BEFORE-ITS-DOCK";
         // MoonLaunchTiming refuses it as it refuses Ike: moon-orbit-not-round.
-        private const string TektoOval = Unfiled + "a launch from Tekto is not turned, because Tekto's orbit is not round";
+        private const string TektoOval = "LOOP-FROM-A-MOON-NOT-TIMED";
 
         private static MatrixRow Row(string situation, string mode, string name) => new MatrixRow
         {

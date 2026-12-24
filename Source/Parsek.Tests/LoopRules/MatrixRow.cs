@@ -177,31 +177,31 @@ namespace Parsek.Tests.LoopRules
         internal const string ArrivalTurn = "REAIM-LANDING-ARRIVAL-TURN", PausePerDock = "ROUTE-GROUND-PAUSE-PER-DOCK",
             MovedLanding = "LOOP-EXTRA-LAPS-MOVE-A-LATER-LANDING";
 
-        // Found by these tests, in no list yet. A ship is drawn beside a live station as long as it was recorded beside it, and
+        // A ship is drawn beside a live station as long as it was recorded beside it, and
         // then on its own recorded path, with a step of as far as the station is from its recorded place: only an approach is
         // blended.
-        internal const string Leaving = MatrixRow.Unfiled + "leaving a station ends in a step";
+        internal const string Leaving = "LOOP-LEAVING-A-STATION-ENDS-IN-A-STEP";
         // Back at the station it started from, the ship is drawn beside where that station's phase at the undock puts it, but
         // the undock itself had changed the station's orbit.
-        internal const string Return = MatrixRow.Unfiled + "the return to Station A reads its phase at the undock";
+        internal const string Return = "ROUTE-RETURN-TO-START-STATION-OLD-PHASE";
         // The ruling Q4 of 2026-12-10 ("docks and disappears") is older than the design rule that no part is left out.
-        internal const string GoneAtDock = MatrixRow.Unfiled + "a loop hides its ship for good at its first dock";
+        internal const string GoneAtDock = "LOOP-HIDES-ITS-SHIP-AT-THE-FIRST-DOCK";
         // Both timed parts of the launch are the first station's; the second one is never waited for.
-        internal const string SecondStation = MatrixRow.Unfiled + "a route from the ground is not timed to its second station";
+        internal const string SecondStation = "ROUTE-GROUND-SECOND-STATION-NOT-TIMED";
         // The station passes over the pad twice a day, once going north and once going south; the flight fits one of them.
-        internal const string OtherPass = MatrixRow.Unfiled + "a ground launch also leaves on the station's other pass over the pad";
+        internal const string OtherPass = "ROUTE-GROUND-LAUNCH-ON-THE-OTHER-PASS";
         // MoonLaunchTiming refuses them by name: launch-from-the-ground-of-a-turning-moon-with-no-parking-orbit, and
         // moon-orbit-not-round. Both fly as recorded.
-        internal const string MinmusGround = MatrixRow.Unfiled + "a launch from Minmus's ground straight to another planet is not timed";
-        internal const string IkeOval = MatrixRow.Unfiled + "a launch from Ike is not turned, because Ike's orbit is not round";
+        internal const string MinmusGround = "LOOP-FROM-A-MOON-NOT-TIMED";
+        internal const string IkeOval = "LOOP-FROM-A-MOON-NOT-TIMED";
         // MissionPeriodicity.ExtractConstraints takes a stay with the label Approach for one on the ground and adds the turn of
         // the body; StationLadder wants the destination station alone ("no station ladder: constraints=2").
-        internal const string LowStation = MatrixRow.Unfiled + "a station under the approach height is timed with the turn of its body, so its route has no ladder";
+        internal const string LowStation = "ROUTE-LOW-STATION-READS-AS-GROUND";
         // An orbit round the Sun 30 million km out, on the way to Jool, Sarnus or Urlum: the split rules cut the flight at its
         // burns, and ReaimClassifier wants a transfer in one row. At 17 and 20 million km, to Duna and Dres, it stays one row.
-        internal const string SplitAtSunBurn = MatrixRow.Unfiled + "a flight that stops in an orbit round the Sun on the way to Jool is cut at its burns and never aimed";
+        internal const string SplitAtSunBurn = "LOOP-CUT-TRANSFER-NEVER-AIMED";
         // The recorder keeps the label Approach for the whole coast to the edge of an airless planet's space, so the row is cut
         // there, and ReaimClassifier wants a transfer in one row.
-        internal const string SplitAtEdge = MatrixRow.Unfiled + "a take-off from an airless planet without an orbit is cut at its edge and never aimed";
+        internal const string SplitAtEdge = "LOOP-CUT-TRANSFER-NEVER-AIMED";
     }
 }

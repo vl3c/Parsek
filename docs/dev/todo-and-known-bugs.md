@@ -31,8 +31,166 @@ The launch schedule of a flight between two moons takes whole periods of one moo
 - `mun-minmus-recorded`: the Mun 0.162 on launch 0, then 0.162 more on every launch, 0.972 on launch 5 (year 2.3). Launch 6 comes at +177,756,236 s, 17 Kerbin years after launch 5, and is 0.904 off. `minmus-mun-recorded` reads the same 0.162 a launch.
 - `jool-tour-recorded` (Kerbin, Laythe, Vall, Tylo): the wait at Jool's edge keeps Vall (0.0004) and loses Laythe by 0.082 and Tylo by 0.058 a launch: 0.491 and 0.350 on launch 5. These read `jump`.
 - `jool-laythe-bop-recorded`: no wait for the moons at all; Laythe is 13.7, 9.4 and 7.3 spheres away on launches 0 to 2, Bop 205, 98 and 124.
+- `tylo-bop-recorded`: Tylo 0.584, 0.823, 0.240, 0.344 and 0.928 on launches 0 to 4, up and down and not steadily; Bop 0.0003.
+
+One moon from the planet's own ground has the same cause (added 2026-12-24, matrix rows of `SituationMatrixTests` and `RuleAudit`): the launch counts days of the pad, and the moon may be off by the time it takes to cross its own sphere (`MissionPeriodicity.ToleranceSecondsFor`, `Missions/MissionPeriodicity.cs:2156-2162`, read by `TryFindNextScheduleK`). The step is at the moon's edge, map and flight scene alike; the ship then flies on right beside the moon.
+
+- `mun-orbit-recorded`, loop: 0.485, 0.969, 0.706, 0.222 and 0.264 of the Mun's sphere on launches 0 to 4, up to 2,350 km. `interbody-route-recorded` (the Mun trip), loop and route: 0.222, 0.264, 0.927, 0.653, 0.432.
+- `mun-landing-recorded`, loop: 0.004 to 0.019 at the edge, then a step of 1.8 to 9.4 km 38 s later.
+- `minmus-orbit-recorded`, loop: 0.0196, then 0.0196 more on every launch (50 days of the pad are 160 s longer than one Minmus orbit).
+- `duna-one-recorded`, loop: Ike 0.0004, then 0.0003 more on every launch. The wait at Duna counts Duna's days (65,517.859 s) and not Ike's orbits (65,517.862 s), `Reaim/ArrivalHoldPlanner.cs:230`. The 0.078 seen in the dry lanes is that second a launch after the 580 years the fixture's save is old; nobody sees it in a career.
+- Smallest fix: the turned Mun path of routes for loops too (plan step 2) and the whole path turned from the planet to its moon (plan 4.3 item 3), so no launch depends on where the moon stands. A smaller tolerance alone only makes the waits longer.
+
+Not this bug, checked 2026-12-24: the 0.026 spheres at Pol are the test bodies (`SplitRuleV4` rounds Pol's eccentricity to 0.171; with 0.17085 two recordings meet to 233 m), and the 0.009 to 0.023 at Moho and 0.0058 to 0.0064 where a trip to Eeloo leaves Kerbin are a change of speed, not a step: the paths meet to 3 m, and the crossing census compares them up to 180 s after the edge. Tests: `LoopDefectPinsTests` (tolerance, Duna's days, Pol).
 
 Lane LP-3 reads the first line in the game on launch 0 and after ten years.
+
+## LOOP-LEAVING-A-STATION-ENDS-IN-A-STEP: a looped or route ship that leaves a station jumps, by 300 m to 7 km, a minute or two after the undock [FILED 2026-12-24 from the headless replays (`RuleAudit`, `SituationMatrixTests`); computed, not looked at in the game; loops and supply routes, flight scene, medium; OPEN]
+
+- What the player sees, standing at the station or watching the ship: it backs off cleanly, then steps sideways in one frame. `station-direct-recorded` route 292 m, 108 s after the undock (only in a launch that does not circle there; one that circles steps 22 m); `station-trio-recorded` route, leaving B, 7.3 km in launch 0 and 1.5 km in the next four, 84 s after the undock; `station-stay-recorded` route, leaving B, 2.9 km. A loop that is not lined up with the station (plan step 2) steps over 1,000 km there.
+- Cause: a stretch recorded beside a station is drawn beside the live one (`Recording/RelativeAnchorResolver.cs:230-257`, `ParsekFlight.TimelinePlayback.cs:604`), and the next stretch on the ship's own recorded path. Where the live station is not exactly where the recording had it, the change of footing is a step. An approach is blended from one to the other (`ParsekFlightGhostPositioner.StationApproach.cs:246`); a departure is not.
+- Mirror: arrivals are right (docks miss by 0 to 0.7 m, no step).
+- Smallest fix: the approach blend run backwards: from the undock to the end of the stretch beside the station the weight goes from the live station to the ship's own path.
+- Rows: `Leaving` in `SituationMatrixTests` (three routes).
+
+---
+
+## LOOP-MAP-MARKER-OFF-BESIDE-A-STATION: while a looped or route ship is beside a station, its map marker stands hundreds of kilometres away [FILED 2026-12-24 from the headless replays; computed over the placement code, not looked at in the game; map and Tracking Station, medium; OPEN]
+
+- What the player sees: in the Tracking Station, and on the flight map when the ship is far away, the ship's icon jumps along the orbit when it undocks, stays 390 to 1,400 km from the station for one to three minutes, and jumps back. `station-direct-recorded` 1,280 km, `station-phasing-recorded`, `station-trio-recorded` and `station-stay-recorded` the same. Close to the ship the flight map uses the 3D ghost's own place and is right.
+- Cause: the marker of such a stretch comes from its body-fixed samples (`Controllers/GhostMapPlacementResolver.cs:311-322`) and must be turned from the ground to the station's place in space. `MapLockedStations` (`Ghost/GhostPlaybackLogic.LoopTurnBack.cs:413-455`) gives that turn only to a station named by its vessel id; a station that was in the same recording is named by its recording id, so the marker stays over the ground it flew over.
+- For the last few hundredths of a second of such a stretch the marker has no place at all (`RelativeNotCovered`): the samples end just before the stretch does.
+- Also off, by 2 km growing to 1,400 km, while the ship circles inside the first approach (FAR-WATCH-READS-ANOTHER-PLACE-IN-A-WAIT, second part); not traced further.
+- Smallest fix: map the recording ids of a locked station too, as `MapApproachStation` does for its pids.
+- Test: `LoopDefectPinsTests.BesideAStationOfTheSameFlight_TheMapMarkerStandsFarFromTheShip`.
+
+---
+
+## ROUTE-RETURN-TO-START-STATION-OLD-PHASE: a route that comes back to the station it started from is drawn about 6.5 km beside it until just before the dock [FILED 2026-12-24 from the headless replays; computed, not looked at in the game; supply routes, flight scene, medium; OPEN]
+
+- What the player sees at Station A when the ship returns (`station-stay-recorded`, A to B and back): 180 s before the dock the ship jumps 6.5 km, flies beside a place where the station is not, and is brought onto the port by the approach blend at the end. The dock itself is exact. Every launch, 6,499 to 6,537 m.
+- Cause: the shift that puts A where the recording had it is one number, read at the undock (`Missions/StationOriginLock.cs:56`, handed out by `MissionRelaunchSchedule.Ladder.cs:67`, used by `GhostPlaybackEngine.StationApproach.cs:290` and `ParsekFlightGhostPositioner.RelativeAnchor.cs:246`): -3.101 s here. The undocking itself had changed A's orbit (lap 1,956.664 s before the return dock, 1,956.188 s after it and today), so on the way back the shift should be about 0. Routes that do not come back read -0.02 to -0.05 s and are right.
+- Mirror: leaving A is right with this number. Loops have no such shift yet; plan step 2 gives them one and with it this bug.
+- Smallest fix: after the first dock use the return dock's own reading, which already exists for the timing (`StationOriginLock.ReadReturn`, `MissionLoopUnitBuilder.cs:1742`).
+- Tests: `ReplayProbeTests.BackAtStationA_TheShipIsDrawnBesideAPlaceTheStationIsNotAt`, `LoopDefectPinsTests.TheReturnToStationA_StillUsesThePhaseReadAtTheUndock`; `Return` in `SituationMatrixTests`.
+
+---
+
+## LOOP-DOCK-WITH-OWN-STATION-NOT-LINED-UP: a looped mission docks 5 to 32 km beside its station when the station was flown in the same recording [FILED 2026-12-24 from the headless replays; computed, not looked at in the game; mission loops, medium; plan-one-launch-planner.md step 2 owns the timing; OPEN]
+
+- What the player sees: the looped ship makes its dock in empty space. `interbody-route-recorded` (station at the Mun) 12.2, 7.7, 6.7, 6.7 and 5.3 km off on launches 0 to 4; `depot-route-recorded` up to 31.8 km. The same flights as supply routes dock to 0.4 m (the Mun one 86 and 19 m in launches 0 and 4, which leave out the last 28 and 12 s).
+- Cause: `StationMeetingDiagnostic.FindForeignDocks` (`Missions/StationMeetingDiagnostic.cs:369`) takes only docks with one parent recording. A station that is in the recording is the second parent, so the loop finds no dock and gets no approach (`StationApproachPlanBuilder.cs:73-89`, "no Dock branch point with station pid="), although its launch is timed to that station. A route finds its dock by the recorded time and is not affected.
+- Same shape, not reached today because these flights loop without a lock: second docks at one station (`bdock-origin-redock`, `bdock-redock-transfer`, `bdock-station-flown`), the return dock of `station-stay-recorded`, the Duna trip of `interbody-route-recorded`.
+- Smallest fix: let a loop take the dock by time the way route focus does, or accept two parents when the second one is the target's own recording. The step 1 measurement reads the same list, so its numbers change with it.
+- Test: `LoopDefectPinsTests.ADockWithAStationOfTheSameFlight_GivesTheRouteAnApproachAndTheLoopNone`; the loop row of the Mun trip in `SituationMatrixTests`.
+
+---
+
+## FAR-WATCH-READS-ANOTHER-PLACE-IN-A-WAIT: while a looped ship waits, the far watch goes to a place where the ship is not [FILED 2026-12-24 from the headless replays; computed, not looked at in the game; far watch, loops and supply routes, medium; OPEN]
+
+What the player sees: the watched ship is gone from the picture during a wait, and is back when the wait ends. The 3D ghost and the map marker stand right; only the read of the place is wrong. The far watch, the zone distance and the near-ghost rule use it. Two causes:
+
+- Waiting at the edge of the target. The clock stands on the instant where two orbits meet. The draw takes the later one (`TrajectoryMath.FindOrbitSegmentIndex`), the read the earlier one, round the Sun (`ParsekFlightGhostPositioner.Orbit.cs:1194`, both ends closed), and the planet moves on without it. Up to 7.7 spheres of Duna, 1.25 of Jool (3 million km), 857 of Moho in a wait of 33 Kerbin days. The Duna trip of `interbody-route-recorded` 1.15 spheres, as a loop and as a route. Mirror: waits before leaving home read right, since they stand a minute before the joint.
+- Circling a planet inside the approach to a station. The draw carries the ship round the orbit (`GhostPlaybackEngine.LoopTurnBack.cs`, `SetCirclingScope`); the read asks `HasCircledAwayFromStation` first (`ParsekFlightGhostPositioner.Circling.cs:71-75`), which is false from the start of the approach on (`GhostPlaybackLogic.Circling.cs:201`). 25 to 1,412 km off on the routes `station-stay-recorded`, `station-trio-recorded` and `bdock-station-flown-recorded`. Mirror: circling after leaving a station and on the way back reads right.
+- Smallest fix: the read picks its orbit with `FindOrbitSegmentIndex`; `ResolveQueryCircling` asks `TryGetCirclingOrbit` whatever the first answer is, as the draw does. `PositionGhostFromOrbitOnly` (`Orbit.cs:963`) has the same closed ends, but draws no loop.
+- Tests: `ReplayProbeTests.HeldAtTheEdge_TheReadPlaceDriftsFromTheDrawnOne`, `CirclingDuringAnApproach_IsReadAsNotCircling`; `LoopDefectPinsTests.HeldBeforeLeavingHome_TheReadPlaceIsTheDrawnOne`.
+
+---
+
+## OPTIMIZER-SPLIT-POINT-MIXES-TWO-BODIES: cutting a recording between samples of two planets makes a sample that belongs to neither [FILED 2026-12-24 by code read; recordings, low, no recording known that has one; OPEN]
+
+- `RecordingOptimizer.SplitAtSection` (`Recording/RecordingOptimizer.cs:1828-1861`) fills a cut with no sample on it by blending the ones before and after: latitude, longitude, height, speed. It never compares their bodies and names the later one, so Kerbin 11,000 km and Mun 2,200 km would give "Mun 6,600 km". A cut between a stretch recorded beside a vessel (metres) and one over the ground (degrees) blends those two the same way.
+- Not reached at a sphere's edge: since 2026-11-04 (before 1.0.0) the recorder writes a sample on each body at the edge itself (RECORDER-PHYSICS-SOI-NO-SECTION-SPLIT), and an edge crossed on a coast is not cut. What is left is a cut long after a crossing under warp whose stretch begins without a sample; the blend is then almost all the later sample (metres off, not a planet).
+- Saves: none of the committed fixture saves holds one, as saved or after the load (147 joints in 71 saves with a shared sample, no body change at any). A save from 1.0 on should hold none at an edge; a recording from before 1.0 that was cut at a burn across an edge is not ruled out.
+- Smallest fix: no blended sample when the bodies or the frames of the two sides differ; each half then ends at its own last sample.
+- Test: `LoopDefectPinsTests.ACutAtTheEdge_BlendsTheSamplesOfTwoBodies_UnlessEachHasOneThere`.
+
+---
+
+## LOOP-HIDES-ITS-SHIP-AT-THE-FIRST-DOCK: a looped mission timed to a station is gone from its first dock on, with everything it flew afterwards [FILED 2026-12-24 from the made-up flights of `ForgedMatrixTests`; computed, not looked at in the game; mission loops, medium; OPEN]
+
+- What the player sees: the looped ship docks and disappears. The transfer, the undock and the way home are never shown; `kerbin-station-ground-station` leaves out 41,281 s, a landing and a second dock among them.
+- Cause: ruling Q4 of 2026-12-10 ("docks and disappears", for the first build of looped docking) is still in the code. The rules of 2026-12-23 say a loop never leaves a part out, and that a stop in orbit lasts about one lap.
+- It hides `LOOP-EXTRA-LAPS-MOVE-A-LATER-LANDING` in `kerbin-ground-orbit-station-landing`: with the hiding lifted, the landing is 1,079, 636, 0, 1,079 and 636 km off on launches 0 to 4 (a test of its own).
+- Rows: `GoneAtDock` in `ForgedMatrixTests`, `OuterPlanetsMatrixTests` and `SituationMatrixTests` (`bdock-recorded`).
+
+---
+
+## ROUTE-GROUND-SECOND-STATION-NOT-TIMED: a supply route from the ground to one station and on to a second one misses the second by up to 1,941 km [FILED 2026-12-24 from `kerbin-ground-two-stations`; computed, not looked at in the game; supply routes, high; OPEN]
+
+- What the player sees: the first dock is right, the second is made in empty space. The cargo is still delivered on time.
+- Cause: a launch from the ground has two things to time, the turn of the ground and one station, and both go to the first station. A route that starts at a station waits docked until the next one is in place; this one does not.
+- Rows: `SecondStation` in `ForgedMatrixTests`.
+
+---
+
+## ROUTE-LOW-STATION-READS-AS-GROUND: a supply route to a station in a very low orbit round an airless body is not timed to it [FILED 2026-12-24 from `mun-low-two-stations` (Mun, 20 km) and `slate-station-long-stay`; computed, not looked at in the game; supply routes, medium; OPEN]
+
+- What the player sees: with the station 20 km over the Mun the ship docks 19 km beside it. At 40 km the same flight docks exactly.
+- Cause: a stay under the approach height carries the label Approach, which `MissionPeriodicity.IsRotationConstrainingEnvironment` (`Missions/MissionPeriodicity.cs:429`) counts as ground. The turn of the body becomes a second constraint, and `StationLadder` wants the station alone ("no station ladder: constraints=2").
+- Smallest fix: a stay in a closed orbit clear of the ground is no ground constraint, whatever its label.
+- Rows: `LowStation` in `ForgedMatrixTests` and `OuterPlanetsMatrixTests`.
+
+---
+
+## ROUTE-ENDS-BEFORE-ITS-DOCK: a route ship can be gone up to about a minute before it reaches its station [FILED 2026-12-24 from `tekto-two-stations`; computed, not looked at in the game; supply routes, low; OPEN]
+
+- What the player sees at the destination: the ship vanishes 1.1 km short, 42 s before the dock. Seen at Outer Planets' Tekto; nothing in the cause belongs to that moon.
+- Cause: the ladder takes a launch that meets the station within a tolerance (67 s here), and the run's length does not take the difference in. The Mun route of `interbody-route-recorded` leaves out its last 28 and 12 s in the same way.
+- Rows: `EndsBeforeItsDock` in `OuterPlanetsMatrixTests`.
+
+---
+
+## ROUTE-GROUND-LAUNCH-ON-THE-OTHER-PASS: a supply route from the ground to a tilted station also launches when the station passes the other way [FILED 2026-12-24 from `kerbin-ground-station-tilted`; computed, not looked at in the game; supply routes, low; OPEN]
+
+- What the player sees: every second launch the ship steps 199 m on the way up. A tilted orbit passes over the pad twice a day, once going north and once south; the recorded climb fits one of them.
+- Rows: `OtherPass` in `ForgedMatrixTests`.
+
+---
+
+## LOOP-CUT-TRANSFER-NEVER-AIMED: a looped trip between planets whose way out is cut in two recordings is not aimed at its target [FILED 2026-12-24 from `moho-ground-kerbin-orbit` and `kerbin-jool-burn-round-the-sun`; computed, not looked at in the game; mission loops, medium; OPEN]
+
+- What the player sees: the ship flies the recorded path round the Sun while the planet is somewhere else, and jumps to it at the edge: 412 and 319 of its spheres.
+- Two flights that get there. A take-off from an airless planet straight into the transfer: the label Approach lasts to the edge of its space, so the split rules cut there. A stop in an orbit round the Sun 30 million km out on the way to Jool (Sarnus, Urlum): cut at its burns; at 17 and 20 million km, to Duna and Dres, it stays one recording and is right.
+- Cause: `ReaimClassifier` wants the transfer in one recording. Smallest fix: read the transfer over the pieces of one ship. A committed flight is never re-cut, so the split rules are not the place.
+- Rows: `SplitAtEdge`, `SplitAtSunBurn` in `ForgedMatrixTests` and `OuterPlanetsMatrixTests`.
+
+---
+
+## REAIM-LOW-BURN-DRAWN-OVER-THE-GROUND: at a target whose arrival is turned, a burn close over the ground is drawn hundreds of kilometres from the orbit [FILED 2026-12-24 from `kerbin-past-tekto-slate`; computed, not looked at in the game; mission loops, medium; OPEN]
+
+- What the player sees: at the braking burn the ship jumps 1,230 km and back. The same flight into an orbit above the approach height does not jump; there the burn has no place at all (`REAIM-LANDING-ARRIVAL-TURN`).
+- Cause: a burn under the approach height is recorded over the ground (label Approach) and drawn from there, while the orbits before and after it are turned.
+- Rows: `LowBurn` in `OuterPlanetsMatrixTests`.
+
+---
+
+## LOOP-FROM-A-MOON-NOT-TIMED: looped flights from three kinds of moon to another planet leave without waiting for it [FILED 2026-12-24 from `minmus-ground-duna-orbit`, `ike-ground-kerbin-orbit`, `tekto-ground-kerbin-orbit`; the refusals are written in the code; computed, not looked at in the game; mission loops, medium; OPEN]
+
+- From the ground of a moon that turns, with no orbit before the transfer (Minmus): 293 spheres off at Duna. `MoonLaunchTiming` refuses it by name (`launch-from-the-ground-of-a-turning-moon-with-no-parking-orbit`). `minmus-ground-duna-recorded`, which circles first, is right.
+- From a moon whose orbit is not round (Ike 0.03, Outer Planets' Tekto): `moon-orbit-not-round`, one sphere off at the planet's edge.
+- Rows: `MinmusGround`, `IkeOval`, `TektoOval`.
+
+---
+
+## OPM-MOON-OF-A-MOON-NOT-TIMED: looped flights to and from Tal, the moon of a moon of the Outer Planets Mod, miss it [FILED 2026-12-24 from `OuterPlanetsMatrixTests`; computed, not looked at in the game; Outer Planets Mod, medium; OPEN]
+
+- To Tal: `kerbin-tal-landing` enters Wal's space within 1 m and misses Tal by up to 43 of its spheres. The wait at the target counts the outer moon only ("participants=Wal"); `ReaimClassifier.cs:289` and `MissionPeriodicity.cs:2467` look one level up.
+- From Tal: `tal-ground-kerbin-orbit` and `tal-ground-polta-landing` leave as if nothing had to line up, up to 306 spheres off. `ReaimClassifier.MoonLaunch.cs:46` says "starts at a moon of a moon", `MissionPeriodicity.cs:705` UnsupportedCrossParent.
+- Between Wal and Tal alone every rule is met.
+- Rows: `ToMoonOfMoon`, `FromMoonOfMoon`.
+
+---
+
+## OPM-STOCK-NUMBERS-IN-LOOPS-AND-ROUTES: four places read a stock number or name where the Outer Planets Mod has another [FILED 2026-12-24 by code read; Outer Planets Mod, low; OPEN]
+
+- `Logistics/RouteAnalysisEngine.Visits.cs:171` takes a body's radius from the frozen stock table, so two docks at one base on a mod body are compared without a distance and can count as one or as two stops wrongly.
+- `Reaim/OrbitDepartureTurn.Eligibility.cs:49` turns a departure for days of up to 100,000 s; Plock's is 106,310 s, so its departures step at the edge.
+- `Recording/SplitRuleV4.Facts.cs:111` freezes Eeloo as a planet; with the mod it is a moon of Sarnus. That table belongs to split version 4 and may not change.
+- `Missions/MissionStructureList.ScienceData.cs:83` writes "the Mun" with its article by name; display only.
+- Checked and right: no other body name, no body count and no search limit in years stands in the way; launches to Plock are 66 to 67 years apart because two copies of one mission cannot be under way at once (planner step 7).
+
+---
 
 ## ~~COLLECT-LOGS-IGNORES-THE-RUN-COPY~~: after a flight that does not pass, the harness collects from the dev KSP install instead of the flown one [FILED 2026-12-23 from MRW-14 `2026-12-23_1659`; FIXED 2026-12-24, branch `collect-logs-run-copy`; test harness, low]
 
@@ -307,8 +465,15 @@ Since 2026-12-24 a landing that can turn does not wait at the edge of a planet t
 These arrivals do not turn and keep today's look:
 
 - a landing after a parking path (A3), at a station, or on a moon, and one that releases a ship at the target (REAIM-LANDING-CONTROLLED-CHILD-TURN);
-- a landing with a stage dropped at the capture (`debris-before-loiter-cut`); in a launch that does not turn, the ghost also stands still through its capture burn;
+- a landing with a stage dropped at the capture (`debris-before-loiter-cut`);
 - a flight that landed there and lifted off again, a low pass over a planet with no air, a pass of a moon of the target, and a flight straight from the Mun or Minmus that touches air or ground at the target.
+
+The ship also stands still at the target through every burn of a launch that does not turn (widened 2026-12-24, computed over the recorded flights, not looked at in the game). Watched at the target, it stops where the burn begins and jumps to where it ends; the map marker flies on, because it is placed from the recording. Loops and routes alike:
+
+- the capture at Jool of all seven Jool moon flights 469 s, and up to 12 later burns of 53 to 240 s; Ike 243 s and four more; Gilly 817, 145 and 94 s; `duna-one` 85, 29 and 23 s; the Duna trip of `interbody-route-recorded` 156 s and its dock.
+- Cause: such a launch hands the engine its orbits and no samples (`Reaim/ReaimedTrajectory.cs:339-340`). Where no orbit covers the time, `ParsekFlightGhostPositioner.Orbit.cs:64-71` asks the recorded launch (`DrawnSourceAt`, so burns at home are drawn) and the sections of a turned landing, and leaves the model where it is for the rest. The read of the place (`WorldPosition.cs:285`) refuses the same stretch, so a far watch gets no place either.
+- Smallest fix: name the target's recorded sections for a launch with no turn as well (turn 0), as `TryFindLandingTurnSection` does for a turned one; for a moon of the target its orbits already play on the recorded clock. A launch whose capture is moved in time (`captureShiftSeconds`) needs that shift on the sections.
+- Test: `LoopDefectPinsTests.ABurnAtTheTarget_HasNoPlaceInFlight_AndOneOnTheMap`; the `Seen` rows of `SituationMatrixTests`.
 
 Full history: `done/todo-and-known-bugs-v13.md`.
 

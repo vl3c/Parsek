@@ -125,6 +125,12 @@ Each is a todo entry of that name in `docs/dev/todo-and-known-bugs.md`, which ho
 | `ROUTE-SPLIT-STAY-WINDOW-NEVER-CLOSED` | a docked stay split by an EVA cannot become a route |
 | `ROUTE-REDOCK-STATION-LEG-DRAWN`, `ROUTE-TRIM-REDOCK-STATION-LINE-CUT` | map lines of a ship that docks twice |
 | `REAIM-LANDING-CONTROLLED-CHILD-TURN`, `REAIM-LATER-PIECE-TURN`, `REAIM-LANDING-ARRIVAL-TURN` | the landing shapes that still jump at the target's edge |
+| `LOOP-LEAVING-A-STATION-ENDS-IN-A-STEP` | the ship steps 0.3 to 7 km a minute or two after an undock; only approaches are blended |
+| `LOOP-MAP-MARKER-OFF-BESIDE-A-STATION` | the marker stands up to 1,400 km off while the ship is beside a station |
+| `ROUTE-RETURN-TO-START-STATION-OLD-PHASE` | back at Station A the ship is 6.5 km off until the blend; step 2 would bring it to loops |
+| `LOOP-DOCK-WITH-OWN-STATION-NOT-LINED-UP` | a loop docks 5 to 32 km off a station of its own recording; goes with step 2 |
+| `LOOP-MOON-TOUR-DRIFTS` | a moon may be a whole sphere off at a launch; steps 2, 5 and 7 |
+| `FAR-WATCH-READS-ANOTHER-PLACE-IN-A-WAIT` | the far watch loses the ship during a wait |
 | `FAR-WATCH-LOOPED-DEBRIS-HELD-AT-END` | a watched dropped stage stands at the end of its path |
 | `RENDERCOMPOSE-DESCENT-ON-EVEN-STEPS` | harness only |
 

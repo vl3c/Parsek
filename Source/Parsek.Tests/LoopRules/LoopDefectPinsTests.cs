@@ -1,0 +1,260 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Xunit;
+using Xunit.Abstractions;
+
+namespace Parsek.Tests.LoopRules
+{
+    /// <summary>
+    /// Open product bugs of loops and routes that no row of the matrix shows, pinned as they are, each under its todo id
+    /// (docs/dev/todo-and-known-bugs.md), and the two misses that are the test's body table and the save's date, not a bug.
+    /// A cell that a fix reds is turned round, not removed.
+    /// </summary>
+    [Collection("Sequential")]
+    public class LoopDefectPinsTests : IDisposable
+    {
+        private readonly ITestOutputHelper output;
+        private readonly LoopWorld world;
+
+        public LoopDefectPinsTests(ITestOutputHelper output)
+        {
+            this.output = output;
+            LoopFlight.ResetProduct();
+            world = LoopWorld.Stock();
+        }
+
+        public void Dispose()
+        {
+            world.Dispose();
+            LoopFlight.ResetProduct();
+            ParsekLog.ResetTestOverrides();
+        }
+
+        // ------------------------------------------------------------------ FAR-WATCH-READS-ANOTHER-PLACE-IN-A-WAIT
+
+        // The mirror of ReplayProbeTests.HeldAtTheEdge: before leaving, the clock is held a minute short of the joint, inside
+        // the home planet's orbit, so the read and the draw agree.
+        [Theory]
+        [InlineData("duna-direct-landing-recorded")]
+        [InlineData("jool-pol-recorded")]
+        public void HeldBeforeLeavingHome_TheReadPlaceIsTheDrawnOne(string fixture)
+        {
+            LoopFlight f = LoopFlight.Fixture(world, fixture).Loop();
+            var probe = new ReplayProbe(f);
+            List<AuditWait> waits = RuleAudit.Run(f, 5).Launches.SelectMany(l => l.Waits)
+                .Where(x => x.Body == "Kerbin" && x.Seconds > 60.0).ToList();
+            Assert.NotEmpty(waits);
+            foreach (AuditWait w in waits)
+            {
+                double live = w.LiveUT + 0.5 * w.Seconds;
+                ProbeGhost g = probe.Flight(live).First(x => !x.NextCopy && Math.Abs(x.ReplayUT - w.ReplayUT) < 1.0);
+                Assert.True(g.Placed, g.Reason);
+                Assert.True(probe.ReadAtJoint(g.Member, live, g.ReplayUT, out Vector3d read));
+                Assert.True((read - g.Pos).magnitude < 1.0, w.Seconds + " s wait: " + (read - g.Pos).magnitude + " m");
+            }
+        }
+
+        // ------------------------------------------------------------------ LOOP-MAP-MARKER-OFF-BESIDE-A-STATION
+
+        // Beside a station that was recorded in the same flight the marker is placed from the section's body-fixed samples,
+        // turned only when MapLockedStations knows the anchor; it knows vessel ids, and the section names a recording.
+        [Fact]
+        public void BesideAStationOfTheSameFlight_TheMapMarkerStandsFarFromTheShip()
+        {
+            LoopFlight f = LoopFlight.Fixture(world, "station-direct-recorded").AsRoute();
+            AuditRow undock = RuleAudit.Run(f, 1).Rows.First(r => r.Event.Kind == LoopEventKind.Undock);
+            var probe = new ReplayProbe(f);
+            double Off(double after, out ProbeGhost g)
+            {
+                double live = undock.LiveUT + after;
+                g = probe.Flight(live).Single(x => x.Member == undock.Event.Member && !x.NextCopy);
+                Assert.True(probe.Map(g.Member, live, out ProbeGhost m) && m.Placed, m.Reason);
+                return (m.Pos - g.Pos).magnitude;
+            }
+            double beside = Off(20.0, out ProbeGhost near), later = Off(200.0, out ProbeGhost away);
+            output.WriteLine(beside + " m beside the station, " + later + " m after");
+            Assert.Equal(undock.Event.StationPid, near.Beside);
+            Assert.Equal(0u, away.Beside);
+            Assert.InRange(beside, 1.0e6, 1.4e6);
+            Assert.True(later < 10.0, later + " m after");
+        }
+
+        // ------------------------------------------------------------------ ROUTE-RETURN-TO-START-STATION-OLD-PHASE
+
+        // One reading of Station A, taken at the undock, serves the whole trip.
+        [Fact]
+        public void TheReturnToStationA_StillUsesThePhaseReadAtTheUndock()
+        {
+            LoopFlight f = LoopFlight.Fixture(world, "station-stay-recorded").AsRoute();
+            Assert.True(f.Unit.RelaunchSchedule.TryGetLadderStartStation(out uint pid, out double bias, out _));
+            Assert.Equal(f.Trip().StartStationPid, pid);
+            Assert.InRange(bias, -3.2, -3.0);
+        }
+
+        // ------------------------------------------------------------------ REAIM-LANDING-ARRIVAL-TURN
+
+        // A re-aimed launch hands the engine its orbits and no samples. The launch side borrows the recorded ones
+        // (ReaimedTrajectory.DrawnSourceAt), a turned landing its sections; every other burn at the target has nothing, so the
+        // ship stands still in the flight scene while its map marker, placed from the recording, goes on.
+        [Theory]
+        [InlineData("duna-ike-recorded", 9160152.7, 9160395.4)]
+        [InlineData("jool-tylo-recorded", 27786849.0, 27787318.3)]
+        public void ABurnAtTheTarget_HasNoPlaceInFlight_AndOneOnTheMap(string fixture, double from, double to)
+        {
+            LoopFlight f = LoopFlight.Fixture(world, fixture).Loop();
+            var probe = new ReplayProbe(f);
+            double launch = RuleAudit.LaunchTimes(f.Unit, 1)[0].UT;
+            Assert.True(probe.Flight(launch + 30.0).First(x => !x.NextCopy).Placed); // the climb
+            double At(double recorded)
+            {
+                double lo = launch, hi = RuleAudit.LaunchTimes(f.Unit, 2)[1].UT;
+                for (int i = 0; i < 80; i++)
+                {
+                    double mid = 0.5 * (lo + hi);
+                    Assert.True(GhostPlaybackLogic.TryComputeUnitLoopUT(f.Unit, mid, out double head, out _));
+                    if (head < recorded) lo = mid; else hi = mid;
+                }
+                return hi;
+            }
+            foreach ((double ut, bool placed) in new[] { (from - 5.0, true), (from + 5.0, false), (to - 5.0, false), (to + 5.0, true) })
+            {
+                double live = At(ut);
+                ProbeGhost g = probe.Flight(live).First(x => !x.NextCopy && Math.Abs(x.ReplayUT - ut) < 1.0);
+                bool map = probe.Map(g.Member, live, out ProbeGhost m);
+                output.WriteLine(ut + ": flight " + (g.Reason ?? "placed") + ", map " + (map ? m.Reason ?? "placed" : "hidden"));
+                Assert.True(placed == g.Placed, ut + ": " + g.Reason);
+                Assert.True(map && m.Placed, ut + ": " + m.Reason);
+            }
+        }
+
+        // ------------------------------------------------------------------ LOOP-DOCK-WITH-OWN-STATION-NOT-LINED-UP
+
+        // The dock with a station that is in the same recording has two parents, the ship's row and the station's.
+        // FindForeignDocks takes docks with one, so the loop gets no approach plan; the route finds the dock by its time.
+        [Fact]
+        public void ADockWithAStationOfTheSameFlight_GivesTheRouteAnApproachAndTheLoopNone()
+        {
+            LoopFlight loop = LoopFlight.Fixture(world, "interbody-route-recorded", "02382fcd").Loop();
+            BranchPoint dock = loop.Tree.BranchPoints.Single(b => b.Type == BranchPointType.Dock);
+            Assert.Equal(2, dock.ParentRecordingIds.Count);
+            var windows = loop.Unit.MemberIndices.ToDictionary(i => i, i => new GhostPlaybackLogic.LoopUnit.MemberWindow(
+                loop.Unit.MemberStartUT(i, loop.Committed[i].StartUT), loop.Unit.MemberEndUT(i, loop.Committed[i].EndUT)));
+            Assert.Empty(StationMeetingDiagnostic.FindForeignDocks(loop.Tree, windows, loop.Committed));
+            Assert.Null(loop.Unit.StationApproach);
+            LoopFlight.ResetProduct();
+            LoopFlight route = LoopFlight.Fixture(world, "interbody-route-recorded", "02382fcd").AsRoute();
+            Assert.NotNull(route.Unit.StationApproach);
+        }
+
+        // ------------------------------------------------------------------ LOOP-MOON-TOUR-DRIFTS
+
+        // How far a moon may stand from its recorded place at a launch: one whole radius of its sphere.
+        [Theory]
+        [InlineData("Mun")]
+        [InlineData("Minmus")]
+        [InlineData("Tylo")]
+        public void TheScheduleLetsAMoonMissByItsWholeSphere(string moon)
+        {
+            var c = new PhaseConstraint { Kind = ConstraintKind.Orbital, BodyName = moon, PeriodSeconds = world.Bodies.OrbitPeriod(moon) };
+            double seconds = MissionPeriodicity.ToleranceSecondsFor(c, world.Bodies);
+            Assert.Equal(1.0, seconds * world.Bodies.OrbitalVelocity(moon) / world.Bodies.SoiRadius(moon), 6);
+        }
+
+        // Duna turns once in 65517.859 s, Ike goes round in 65517.862 s. The wait at Duna counts Duna's days, so Ike is one
+        // second further on at each launch: nothing in a new career (0.0007 of its sphere), 0.078 in a save 580 years old.
+        [Fact]
+        public void TheWaitAtDuna_CountsDunasDays_NotIkesOrbits()
+        {
+            using (var old = new ReplayLaneModel("duna-one-recorded"))
+            {
+                Assert.Equal(old.Bodies.RotationPeriod("Duna"), old.Unit.ArrivalAlignPeriodSeconds);
+                Assert.True(old.Bodies.OrbitPeriod("Ike") - old.Unit.ArrivalAlignPeriodSeconds > 0.003);
+                Assert.True(old.SwitchOnUT > 5.0e9);
+                Assert.InRange(old.Cross(old.Edges().Single(e => e.To == "Ike"), 0).Ratio, 0.07, 0.09);
+            }
+            using (var young = new ReplayLaneModel("duna-one-recorded", null, 7.2e7))
+                Assert.True(young.Cross(young.Edges().Single(e => e.To == "Ike"), 0).Ratio < 0.001);
+        }
+
+        // ------------------------------------------------------------------ no bug: the body table
+
+        // The 0.026 spheres at Pol are in no loop: the recorded orbits themselves do not meet over the rounded table
+        // (SplitRuleV4, eccentricity 0.171). With 0.17085 two separate recordings meet to 300 m.
+        [Theory]
+        [InlineData("pol-orbit-recorded")]
+        [InlineData("jool-pol-recorded")]
+        public void PolsRecordedEdge_MeetsWithTheUnroundedOrbitOfPol(string fixture)
+        {
+            LoopFlight f = LoopFlight.Fixture(world, fixture);
+            double Gap()
+            {
+                foreach (Recording rec in f.Committed)
+                    for (int k = 1; k < rec.OrbitSegments.Count; k++)
+                        if (rec.OrbitSegments[k].bodyName == "Pol" && rec.OrbitSegments[k - 1].bodyName == "Jool")
+                        {
+                            double ut = rec.OrbitSegments[k].startUT;
+                            return (world.OrbitPos(rec.OrbitSegments[k - 1], ut) + world.BodyPos("Jool", ut)
+                                - world.OrbitPos(rec.OrbitSegments[k], ut) - world.BodyPos("Pol", ut)).magnitude;
+                        }
+                throw new InvalidOperationException("no entry into Pol");
+            }
+            Assert.InRange(Gap(), 27000.0, 28000.0);
+            Orbit o = world["Pol"].orbitDriver.orbit;
+            world["Pol"].orbitDriver.orbit = new Orbit(o.inclination, 0.17085, o.semiMajorAxis, o.LAN, o.argumentOfPeriapsis,
+                o.meanAnomalyAtEpoch, o.epoch, o.referenceBody);
+            Assert.True(Gap() < 300.0, Gap() + " m");
+        }
+
+        // ------------------------------------------------------------------ OPTIMIZER-SPLIT-POINT-MIXES-TWO-BODIES
+
+        private static TrajectoryPoint At(double ut, string body, double lat, double lon, double alt)
+            => new TrajectoryPoint { ut = ut, bodyName = body, latitude = lat, longitude = lon, altitude = alt, rotation = UnityEngine.Quaternion.identity };
+
+        private static TrackSection Part(ReferenceFrame frame, SegmentEnvironment env, double from, double to, params TrajectoryPoint[] frames)
+            => new TrackSection
+            {
+                referenceFrame = frame, environment = env, startUT = from, endUT = to, frames = frames.ToList(),
+                checkpoints = new List<OrbitSegment>(), source = TrackSectionSource.Active,
+            };
+
+        // Where a cut falls between two samples SplitAtSection blends them into a new one and never asks whose they are. The
+        // blend ends in UnityEngine.Quaternion.Slerp, which no test host has, so the throw is the proof that it is reached.
+        // With the sample on each body at the edge, as the recorder writes them (PhysicsSoiSectionSplitTests), nothing is blended.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void ACutAtTheEdge_BlendsTheSamplesOfTwoBodies_UnlessEachHasOneThere(bool sampledAtTheEdge)
+        {
+            var kerbin = new List<TrajectoryPoint> { At(100, "Kerbin", 0.0, 10.0, 11000000.0), At(140, "Kerbin", 0.0, 10.0, 11000000.0) };
+            var mun = new List<TrajectoryPoint> { At(160, "Mun", 40.0, 70.0, 2200000.0), At(200, "Mun", 40.0, 70.0, 2200000.0) };
+            if (sampledAtTheEdge)
+            {
+                kerbin.Add(At(150, "Kerbin", 0.0, 10.0, 11000000.0));
+                mun.Insert(0, At(150, "Mun", 40.0, 70.0, 2200000.0));
+            }
+            var rec = new Recording
+            {
+                RecordingId = "cut-at-the-edge",
+                Points = kerbin.Concat(mun).ToList(),
+                TrackSections = new List<TrackSection>
+                {
+                    Part(ReferenceFrame.Absolute, SegmentEnvironment.ExoPropulsive, 100, 150, kerbin.ToArray()),
+                    Part(ReferenceFrame.Absolute, SegmentEnvironment.ExoPropulsive, 150, 200, mun.ToArray()),
+                },
+            };
+            Recording second = null;
+            Exception blend = Record.Exception(() => second = RecordingOptimizer.SplitAtSection(rec, 1));
+            if (!sampledAtTheEdge)
+            {
+                Assert.NotNull(blend);
+                Assert.Contains("Slerp", blend.ToString());
+                return;
+            }
+            Assert.Null(blend);
+            Assert.All(rec.Points, p => Assert.Equal("Kerbin", p.bodyName));
+            Assert.Equal(11000000.0, rec.Points.Last().altitude);
+            Assert.Equal(2200000.0, second.Points.Last().altitude);
+        }
+    }
+}
