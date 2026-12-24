@@ -31,10 +31,10 @@ namespace Parsek.Tests
 
         private static bool Parse(string focus, string pitch, string heading, string distance,
             out MapCameraRequest req, out string reason)
-            => TestCommandMapCamera.TryParse(focus, pitch, heading, distance, null, Bodies, out req, out reason);
+            => TestCommandMapCamera.TryParse(focus, null, null, pitch, heading, distance, null, Bodies, out req, out reason);
 
         private static bool ParseHold(string hold, out MapCameraRequest req, out string reason)
-            => TestCommandMapCamera.TryParse("Kerbin", null, null, null, hold, Bodies, out req, out reason);
+            => TestCommandMapCamera.TryParse("Kerbin", null, null, null, null, null, hold, Bodies, out req, out reason);
 
         // ----- focus -----
 
@@ -182,9 +182,9 @@ namespace Parsek.Tests
             Assert.Equal(TestCommandMapCamera.HeadingOutOfRangeReason, r3);
             Assert.False(Parse("Kerbin", "10", "10", "-1", out _, out string r4));
             Assert.Equal(TestCommandMapCamera.DistanceOutOfRangeReason, r4);
-            Assert.False(TestCommandMapCamera.TryParse("Kerbin", "10", "10", "-1", "99", Bodies, out _, out string r5));
+            Assert.False(TestCommandMapCamera.TryParse("Kerbin", null, null, "10", "10", "-1", "99", Bodies, out _, out string r5));
             Assert.Equal(TestCommandMapCamera.DistanceOutOfRangeReason, r5);
-            Assert.False(TestCommandMapCamera.TryParse("Kerbin", "10", "10", "1", "99", Bodies, out _, out string r6));
+            Assert.False(TestCommandMapCamera.TryParse("Kerbin", null, null, "10", "10", "1", "99", Bodies, out _, out string r6));
             Assert.Equal(TestCommandMapCamera.HoldOutOfRangeReason, r6);
         }
 
@@ -277,6 +277,64 @@ namespace Parsek.Tests
             Assert.False(TestCommandMapCamera.IsStill(double.NaN, 100.0));
         }
 
+        // ----- a ghost as the focus -----
+
+        private static bool ParseGhost(string focus, string recording, string copy, string pitch,
+            out MapCameraRequest req, out string reason)
+            => TestCommandMapCamera.TryParse(focus, recording, copy, pitch, null, null, null, Bodies, out req, out reason);
+
+        [Theory]
+        [InlineData(null, false)]
+        [InlineData("newest", false)]
+        [InlineData("oldest", true)]
+        public void ARecording_IsAFocusOfItsOwn(string copy, bool oldest)
+        {
+            Assert.True(ParseGhost(null, " rec-a ", copy, "80", out var req, out string reason), reason);
+            Assert.Null(req.Focus);
+            Assert.Equal("rec-a", req.RecordingId);
+            Assert.Equal(oldest, req.OldestCopy);
+            Assert.Equal(80.0, req.PitchDeg);
+        }
+
+        [Fact]
+        public void ABodyRequest_NamesNoRecording()
+        {
+            Assert.True(ParseGhost("Kerbin", null, null, null, out var req, out _));
+            Assert.Null(req.RecordingId);
+            Assert.False(req.OldestCopy);
+        }
+
+        [Theory]
+        [InlineData("Kerbin", "rec-a", null, "mapcamera-recording-invalid")]
+        [InlineData(null, "  ", null, "mapcamera-recording-invalid")]
+        [InlineData(null, "rec-a", "first", "mapcamera-copy-invalid")]
+        [InlineData(null, "rec-a", "", "mapcamera-copy-invalid")]
+        [InlineData("Kerbin", null, "oldest", "mapcamera-copy-invalid")]
+        [InlineData(null, null, "oldest", "mapcamera-focus-arg-missing")]
+        public void GhostFocusArgs_ThatDoNotFit_AreRefused_BeforeThePitch(
+            string focus, string recording, string copy, string expected)
+        {
+            Assert.False(ParseGhost(focus, recording, copy, "999", out var req, out string reason));
+            Assert.Null(req);
+            Assert.Equal(expected, reason);
+        }
+
+        [Fact]
+        public void TryPickCopy_TakesTheLowestCycleAsOldest_AndTheHighestAsNewest()
+        {
+            var cycles = new long[] { 4, 2, 3 };
+            Assert.True(TestCommandMapCamera.TryPickCopy(cycles, true, out long oldest));
+            Assert.Equal(2L, oldest);
+            Assert.True(TestCommandMapCamera.TryPickCopy(cycles, false, out long newest));
+            Assert.Equal(4L, newest);
+            // The recording's one vessel is older than a copy launched beside it.
+            Assert.True(TestCommandMapCamera.TryPickCopy(
+                new[] { 7L, TestCommandMapCamera.SingleGhostCycle }, true, out long single));
+            Assert.Equal(TestCommandMapCamera.SingleGhostCycle, single);
+            Assert.False(TestCommandMapCamera.TryPickCopy(new long[0], true, out _));
+            Assert.False(TestCommandMapCamera.TryPickCopy(null, false, out _));
+        }
+
         // ----- tokens, payload, log -----
 
         [Fact]
@@ -285,11 +343,13 @@ namespace Parsek.Tests
             var tokens = new[]
             {
                 TestCommandMapCamera.FocusArgMissingReason, TestCommandMapCamera.UnknownBodyReason,
+                TestCommandMapCamera.RecordingInvalidReason, TestCommandMapCamera.CopyInvalidReason,
                 TestCommandMapCamera.PitchInvalidReason, TestCommandMapCamera.PitchOutOfRangeReason,
                 TestCommandMapCamera.HeadingInvalidReason, TestCommandMapCamera.HeadingOutOfRangeReason,
                 TestCommandMapCamera.DistanceInvalidReason, TestCommandMapCamera.DistanceOutOfRangeReason,
                 TestCommandMapCamera.HoldInvalidReason, TestCommandMapCamera.HoldOutOfRangeReason,
                 TestCommandMapCamera.MapViewClosedReason, TestCommandMapCamera.NotMapSceneReason,
+                TestCommandMapCamera.NoGhostVesselReason,
                 TestCommandMapCamera.NoCameraReason, TestCommandMapCamera.FocusNotTargetableReason,
                 TestCommandMapCamera.FocusNotAppliedReason, TestCommandMapCamera.SceneLostReason,
                 TestCommandMapCamera.NotSettledReason,
@@ -304,11 +364,13 @@ namespace Parsek.Tests
             Assert.Equal(new[]
             {
                 TestCommandMapCamera.FocusArgMissingReason, TestCommandMapCamera.UnknownBodyReason,
+                TestCommandMapCamera.RecordingInvalidReason, TestCommandMapCamera.CopyInvalidReason,
                 TestCommandMapCamera.PitchInvalidReason, TestCommandMapCamera.PitchOutOfRangeReason,
                 TestCommandMapCamera.HeadingInvalidReason, TestCommandMapCamera.HeadingOutOfRangeReason,
                 TestCommandMapCamera.DistanceInvalidReason, TestCommandMapCamera.DistanceOutOfRangeReason,
                 TestCommandMapCamera.HoldInvalidReason, TestCommandMapCamera.HoldOutOfRangeReason,
                 TestCommandMapCamera.MapViewClosedReason, TestCommandMapCamera.NotMapSceneReason,
+                TestCommandMapCamera.NoGhostVesselReason,
             }, TestCommandMapCamera.Reasons);
             Assert.Equal(new[]
             {
