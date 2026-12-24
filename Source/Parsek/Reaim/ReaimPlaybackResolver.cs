@@ -998,13 +998,23 @@ namespace Parsek.Reaim
                         memberId, windowIndex, plan, schedule, launchBody, targetBody, departureUT, usedTofSeconds,
                         progradeWanted, usedCandidateIndex, centreTiltRepinned, ref arriveDecline, ref shell,
                         ref transferOrbit, ref arrivalTurnDeg, ref soiEntryUT, ref departureTurnDeg);
-                // The path that arrives when the landing place has come round replaces the one that waits at
-                // the edge, with its lines; refused, that one stays as solved here.
+                // The path that arrives when the landing place has come round replaces this one, with its lines.
+                // Refused, the way in is turned to its place on the path that can reach it, else on this one.
                 aimed = landing.ArrivesLater && TryArriveLater(
                     memberId, windowIndex, plan, schedule, launchBody, targetBody, departureUT, usedTofSeconds,
                     progradeWanted, usedCandidateIndex, hasDepartureOverride, centreTiltRepinned,
                     ref arriveDecline, ref shell, ref transferOrbit, ref arrivalTurnDeg, ref soiEntryUT,
                     ref departureTurnDeg, ref engagedLine, ref landing, out arrivesLaterSeconds, out cornerDeg, out notAimed);
+                if (landing.ArrivesLater && !aimed)
+                {
+                    landing.TurnTheWayIn(plan.LandingHold, windowIndex);
+                    aimed = TryAimAtTurnedEntry(
+                        memberId, windowIndex, plan, schedule, launchBody, targetBody, departureUT, usedTofSeconds,
+                        progradeWanted, usedCandidateIndex, hasDepartureOverride, centreTiltRepinned, landing.PsiDeg,
+                        ref arriveDecline, ref shell, ref transferOrbit, ref arrivalTurnDeg, ref soiEntryUT,
+                        ref departureTurnDeg, out string turnedLine, out cornerDeg, out _);
+                    engagedLine = aimed ? turnedLine : engagedLine;
+                }
                 if (!aimed)
                     ParsekLog.Replay(waiting);
             }

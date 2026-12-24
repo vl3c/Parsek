@@ -10,7 +10,6 @@ namespace Parsek.Tests
     // build, the unit's own clock and stock orbits.
     public partial class ReaimResolverStockOrbitTests
     {
-        private const long LastLandingWindow = 20;
 
         // The recorded flight with a landing appended, its planets with their real sizes (the cost of a path
         // reads them).
@@ -39,7 +38,10 @@ namespace Parsek.Tests
         [InlineData("eve-orbit-recorded", 0, 0, 21, 0)]
         [InlineData("eeloo-orbit-recorded", 0, 0, 21, 0)]
         [InlineData("duna-direct-recorded", 0, 0, 21, 0)]
-        public void DirectLanding_MeetsItsGroundWithoutAWait(string fixture, int aimed, int jumps, int later, int waits)
+        // The path that would arrive later is refused as too steep: the way in is turned, it does not wait.
+        [InlineData("eve-orbit-recorded", 0, 1, 0, 0, 45, 45)]
+        [InlineData("eve-orbit-recorded", 0, 1, 0, 0, 272, 272)]
+        public void DirectLanding_MeetsItsGroundWithoutAWait(string fixture, int aimed, int jumps, int later, int waits, long from = 0, long to = 20)
         {
             Subject s = LoadLanding(fixture, 3, out DescentTriggerDirectPathHazardTests.Shape shape);
             ReaimMissionPlan p = s.Plan;
@@ -53,7 +55,7 @@ namespace Parsek.Tests
             double entryRadius = Read(p.ArrivalLeg, s.Target, p.RecordedArrivalUT, out _).magnitude;
             var ways = new Dictionary<string, int>();
             var lines = new List<string>();
-            for (long w = 0; w <= LastLandingWindow; w++)
+            for (long w = from; w <= to; w++)
             {
                 string at = fixture + " w" + w;
                 List<OrbitSegment> segs = Build(s, w, null, lines);
@@ -97,7 +99,7 @@ namespace Parsek.Tests
                 }
                 if (way != "turned-way-in-edge-jump" && way != "turned-way-in-centre-leg")
                     Assert.True((end - start).magnitude < 100.0, at + ": gap " + (end - start).magnitude.ToString("R", IC));
-                    Assert.True(Math.Abs(wait) < 1e-3, at + ": waits " + wait.ToString("R", IC));
+                Assert.True(Math.Abs(wait) < 1e-3, at + ": waits " + wait.ToString("R", IC));
             }
             string tally = string.Join(" ", ways.OrderBy(x => x.Key).Select(x => x.Key + "=" + x.Value));
             output.WriteLine(tally);

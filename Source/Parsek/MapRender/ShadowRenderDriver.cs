@@ -283,6 +283,28 @@ namespace Parsek.MapRender
         }
 
         /// <summary>
+        /// Drops the seed <paramref name="pid"/> was given before <paramref name="currentFrame"/> when the map
+        /// vessel is put on <paramref name="applied"/>, another leg than the seed's, and its clock moves with
+        /// that leg (<paramref name="shiftBefore"/> to <paramref name="shiftNow"/>: a landing that arrives later
+        /// takes its whole hold at the edge). The drive reads the seed's elements on the clock stored now, so
+        /// for one frame it would place the old leg's orbit by the hold away. Legs that share one clock keep
+        /// the seed, and so does a clock that moves on one leg (a wait).
+        /// </summary>
+        internal static bool DropStockConicSeedOfAnotherClock(
+            uint pid, int currentFrame, OrbitSegment applied, double shiftBefore, double shiftNow)
+        {
+            if (!seedByPid.TryGetValue(pid, out StockConicSeed s)
+                || !(System.Math.Abs(shiftNow - shiftBefore) > SeedClockMovedSeconds)
+                || (s.Seg.startUT == applied.startUT && s.Seg.endUT == applied.endUT && s.Seg.bodyName == applied.bodyName))
+                return false;
+            DropStockConicSeedOfEarlierFrame(pid, currentFrame);
+            return !seedByPid.ContainsKey(pid);
+        }
+
+        // Above the noise of a shift worked out anew each frame, below any step an icon shows.
+        private const double SeedClockMovedSeconds = 0.01;
+
+        /// <summary>
         /// The loop unit the ghost's fresh StockConic seed was sampled under (the scene's loop unit
         /// for the seed's committed index), or false off the loop path, with no fresh seed, or when the
         /// index belongs to no unit. Same freshness rule as <see cref="TryGetFreshStockConicSeed"/>.

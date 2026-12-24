@@ -61,16 +61,22 @@ namespace Parsek.Reaim
                 if (reason == null && ShouldSolveLandingTurn(plan))
                 {
                     landing = DecideLandingWindow(plan, window, null, targetBody, true, shell);
+                    string notLater = null;
+                    if (landing.ArrivesLater)
+                    {
+                        aimed = TryArriveLaterFromBurn(memberSegments, plan, window, schedule.TofSeconds, launchBody,
+                            targetBody, burnUT, flight, ref shell, ref landing, ref arrivalTurnDeg,
+                            out arrivesLaterSeconds, out cornerDeg, out notLater);
+                        if (!aimed)
+                            landing.TurnTheWayIn(plan.LandingHold, window);
+                    }
                     if (landing.TurnsTheWayIn)
                     {
                         arrivalTurnDeg = landing.PsiDeg;
                         aimed = TryAimFromBurn(memberSegments, plan, schedule.TofSeconds, launchBody, targetBody,
                             burnUT, flight, landing.PsiDeg, ref shell, out cornerDeg, out notAimed);
                     }
-                    else if (landing.ArrivesLater)
-                        aimed = TryArriveLaterFromBurn(memberSegments, plan, window, schedule.TofSeconds, launchBody,
-                            targetBody, burnUT, flight, ref shell, ref landing, ref arrivalTurnDeg,
-                            out arrivesLaterSeconds, out cornerDeg, out notAimed);
+                    notAimed = notLater ?? notAimed;
                 }
                 if (shell.Shell.Turned)
                 {

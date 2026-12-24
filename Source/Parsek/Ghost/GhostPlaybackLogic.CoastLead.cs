@@ -135,8 +135,10 @@ namespace Parsek
         /// circling orbit (<see cref="TryGetCirclingOrbit(int, IPlaybackTrajectory, double, double, LoopUnitSet, out LoopCircling, CoastLeadClock)"/>). Pure.</summary>
         internal static bool MemberTakesCoastLead(
             in LoopUnit unit, double currentUT, double loopUT, IPlaybackTrajectory traj, double leadSeconds)
-            => leadSeconds != 0.0 && MemberFliesOrbitAt(traj, loopUT)
-                && (!StandsForAimedArrival(unit, loopUT) || traj.RecordingId == unit.ArrivalTurnSource.MemberId)
+            => leadSeconds != 0.0
+                && (StandsForAimedArrival(unit, loopUT)
+                    ? traj.RecordingId == unit.ArrivalTurnSource.MemberId
+                    : MemberFliesOrbitAt(traj, loopUT))
                 && !(TryFindCirclingWait(unit, currentUT, loopUT, out LoopInsert circling)
                     && RidesCirclingOrbit(traj, circling));
 

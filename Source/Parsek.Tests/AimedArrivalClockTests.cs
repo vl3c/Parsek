@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Parsek.MapRender;
 using Parsek.Reaim;
 using Xunit;
 
@@ -106,6 +107,65 @@ namespace Parsek.Tests
             Assert.Equal(0.0, GhostPlaybackLogic.ComputeUnitMemberCoastLeadSeconds(unit, live, loopUT - 5.0, ship));
             foreach (double at in new[] { -2.0, later + 1e-3 })
                 Assert.Equal(0.0, GhostPlaybackLogic.ComputeUnitCoastLeadSeconds(unit, entry + at, LoopUT(entry + at)));
+        }
+
+        // catches: a trip recorded on a path that leaves the Sun, whose map icon (it asks with the recording) stood
+        // still while the ghost (it asks with the window's own closed path) flew on.
+        [Fact]
+        public void AShipRecordedOnAnOpenPath_FliesOnOnTheMapToo()
+        {
+            double live = entry + later / 2.0, loopUT = LoopUT(live);
+            var open = new Recording { RecordingId = ship.RecordingId, OrbitSegments = ship.OrbitSegments.ToList() };
+            int at = TrajectoryMath.FindOrbitSegmentIndex(open.OrbitSegments, loopUT);
+            OrbitSegment leg = open.OrbitSegments[at];
+            leg.eccentricity = 1.001;
+            leg.semiMajorAxis = -1.36e13;
+            open.OrbitSegments[at] = leg;
+            Assert.False(GhostPlaybackLogic.MemberFliesOrbitAt(open, loopUT));
+            Assert.Equal(GhostPlaybackLogic.ComputeUnitMemberCoastLeadSeconds(unit, live, loopUT, ship),
+                GhostPlaybackLogic.ComputeUnitMemberCoastLeadSeconds(unit, live, loopUT, open));
+        }
+
+        // catches: the icon placed for one frame on the orbit round the Sun by the clock of the target's leg, a
+        // whole wait of the ship's way off (V3L2 2026-12-24_0300, 88,000 km).
+        [Fact]
+        public void AtTheEdge_LastFramesOrbitIsNotDrawnOnTheNewClock()
+        {
+            const uint pid = 4242;
+            double before = entry + later - 5.0, past = entry + later + 5.0;
+            OrbitSegment sun = SunLeg(LoopUT(before)), target = SunLeg(LoopUT(past));
+            double Shift(double live) => GhostMapPresence.ResolveMapLoopEpochShift(unit.TransferMemberIndex, ship,
+                GhostMapPresence.TrackingStationGhostSource.Segment, live, LoopUT(live), units);
+            bool Seeded(int frame) => ShadowRenderDriver.TryGetFreshStockConicSeed(pid, frame, out _, out _);
+            void Seed() => ShadowRenderDriver.SetStockConicSeedForTesting(pid, 10, sun, sun.bodyName);
+            ShadowRenderDriver.Reset();
+            try
+            {
+                Seed();
+                Assert.True(ShadowRenderDriver.DropStockConicSeedOfAnotherClock(pid, 11, target, Shift(before), Shift(past)));
+                Assert.False(Seeded(11));
+                // One clock over both legs, and a clock that moves on one leg: the seed stays.
+                Seed();
+                Assert.False(ShadowRenderDriver.DropStockConicSeedOfAnotherClock(pid, 11, target, Shift(before), Shift(before)));
+                Assert.False(ShadowRenderDriver.DropStockConicSeedOfAnotherClock(pid, 11, sun, Shift(before), Shift(past)));
+                // This frame's own seed is never dropped.
+                Assert.False(ShadowRenderDriver.DropStockConicSeedOfAnotherClock(pid, 10, target, Shift(before), Shift(past)));
+                Assert.True(Seeded(11));
+            }
+            finally { ShadowRenderDriver.Reset(); }
+        }
+
+        // catches: the drop moved behind the drive call that reads the seed.
+        [Fact]
+        public void TheMapOrbit_DropsTheSeedBeforeItIsDriven()
+        {
+            string body = SourceTextCache.ReadAllText(System.IO.Path.Combine(
+                AppContext.BaseDirectory, "..", "..", "..", "..", "..", "Source", "Parsek", "Ghost", "GhostMapPresence.ProtoVesselLifecycle.cs"));
+            body = body.Substring(body.IndexOf("private static void ApplyOrbitToVessel(", StringComparison.Ordinal));
+            int drop = body.IndexOf("DropStockConicSeedOfAnotherClock(", StringComparison.Ordinal);
+            int store = body.IndexOf("ghostOrbitEpochShift[vessel.persistentId] = ", StringComparison.Ordinal);
+            int drive = body.IndexOf("vessel.orbitDriver.updateFromParameters();", StringComparison.Ordinal);
+            Assert.True(0 < drop && drop < store && store < drive);
         }
 
         // catches: the arrival probe reading the drawn leg where it was recorded to end, hours before the planet.

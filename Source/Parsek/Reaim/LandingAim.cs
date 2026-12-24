@@ -108,6 +108,14 @@ namespace Parsek.Reaim
             /// <summary>The path is to arrive <see cref="WaitSeconds"/> later instead of waiting.</summary>
             public bool ArrivesLater => !TurnsTheWayIn && WaitSeconds > 0.0 && AimCost <= MaxAimExtraMetersPerSecond;
 
+            /// <summary>The later path was refused: the way in is turned instead, as on a window where it is
+            /// too dear, so the edge is never waited at.</summary>
+            internal void TurnTheWayIn(in LandingTurnHold.Terms hold, long window)
+            {
+                TurnsTheWayIn = true;
+                PsiDeg = hold.GroundTurn(window);
+            }
+
             /// <summary>Takes the wait of the path solved to arrive later, whose way in turns a little
             /// differently: refused when that wait is another one (it went past a whole day of the target)
             /// and too dear.</summary>
@@ -136,7 +144,7 @@ namespace Parsek.Reaim
         /// Whether window <paramref name="window"/> turns its way in to the ground: on a slow target always;
         /// else when its path round the Sun could not be solved to the edge at all, or arriving when the place
         /// has come round would cost more than <see cref="MaxAimExtraMetersPerSecond"/>. Every other window
-        /// waits at the edge. <paramref name="met"/> is the window's arrival solved to meet its own path
+        /// is asked to arrive later (<see cref="Window.ArrivesLater"/>), and turns its way in when it cannot. <paramref name="met"/> is the window's arrival solved to meet its own path
         /// (not turned: it has none).
         /// </summary>
         internal static Window DecideWindow(in LandingTurnHold.Terms hold, long window, bool met, double metPsiDeg,
@@ -147,9 +155,8 @@ namespace Parsek.Reaim
                 return w;
             w.WaitSeconds = met ? hold.HoldSeconds(window, metPsiDeg) : hold.HoldSeconds(window);
             w.AimCost = ExtraCostOfArrivingLater(inputs, targetVelocityAtUT, w.WaitSeconds, launch, target);
-            w.TurnsTheWayIn = hold.EveryWindowTurns || !met || !(w.AimCost <= MaxAimExtraMetersPerSecond);
-            if (w.TurnsTheWayIn)
-                w.PsiDeg = hold.GroundTurn(window);
+            if (hold.EveryWindowTurns || !met || !(w.AimCost <= MaxAimExtraMetersPerSecond))
+                w.TurnTheWayIn(hold, window);
             return w;
         }
 

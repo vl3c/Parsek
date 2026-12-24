@@ -34,7 +34,8 @@ namespace Parsek
 
         /// <summary>True when <paramref name="loopUT"/> is the instant the unit's clock stands at while the
         /// ship of a later arrival flies on. Only the ship that arrives does: a stage left on an orbit of its
-        /// own round the Sun waits there, as it does beside a ship that waits at the edge.</summary>
+        /// own round the Sun waits there, as it does beside a ship that waits at the edge. The ship's path is the
+        /// window's own, closed by the resolver's check; the recorded one, which the map asks with, may be open.</summary>
         internal static bool StandsForAimedArrival(in LoopUnit unit, double loopUT)
             => unit.RelaunchSchedule == null && unit.ArrivalTurnSource != null
                 && Math.Abs(loopUT - (unit.ArrivalHoldAtUT - AimedArrivalStandSeconds)) <= CoastLeadAgreeSeconds;
