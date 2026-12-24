@@ -135,32 +135,6 @@ function sameGen(c, due, ph) {
   }
   return null;
 }
-function sameNow(c, due, ph) {
-  const tol = c.TB * TOL,
-    k = Math.ceil(due / c.TA - 1e-9);
-  let b = null,
-    inc = false;
-  for (let i = 0; ; i++) {
-    const L = (k + i) * c.TA;
-    if (L > due + 43200 && !inc) break;
-    if (b && L >= b.s) break;
-    for (let n = 0; n <= 30; n++) {
-      const s = L + n * c.Tt;
-      if (b && s >= b.s) break;
-      const e = near(L + c.tau + n * c.Tt - ph, c.TB);
-      if (Math.abs(e) <= tol) {
-        b = { s, L, n, e };
-        if (L <= due + 43200) inc = true;
-        break;
-      }
-    }
-  }
-  if (b)
-    return { L: b.L, G: b.s, E: b.s + c.tau - b.e, dock: b.s + c.tau - b.e, n: b.n, Tp: c.Tt, nb: 0, x: 0, ok: true };
-  const m = Math.ceil((due + c.tau - ph) / c.TB),
-    d = ph + m * c.TB;
-  return { L: d - c.tau, G: d - c.tau, E: d, dock: d, n: 0, nb: 0, x: 0, ok: false };
-}
 function sameExact(c, due, ph) {
   const tol = c.TB * TOL,
     dr = near(c.TA, c.TB);
@@ -180,10 +154,15 @@ function sameExact(c, due, ph) {
   return null;
 }
 // ---- stations round two bodies
+// the part of a lap that is left to go; what is a hair short of a whole lap is there already
+const part = (f) => {
+  const a = mod(f, TAU);
+  return TAU - a < 1e-6 ? 0 : a;
+};
 // laps that fill a wait: w = d + j*T seconds, laps between lo and hi seconds long
 function fit(T, lo, hi, d) {
   d = mod(d, T);
-  if (d < 1 || T - d < 1) return { w: 0, n: 0, Tp: 0 };
+  if (d < 0.1 || T - d < 0.1) return { w: 0, n: 0, Tp: 0 };
   for (let j = 0; j < 4000; j++) {
     const w = d + j * T,
       n = Math.max(1, Math.ceil(w / hi - 1e-9));
@@ -224,7 +203,7 @@ const clocks = (list, at) =>
     for (let i = C.length - 2; i >= 0; i--) t += near(C[i].p - t, C[i].T);
     return t;
   };
-function cross(b1, h1, b2, h2) {
+function cross(b1, h1, b2, h2, a1 = 0, a2 = 2) {
   const u1 = up(b1),
     u2 = up(b2),
     anc = u1.find((n) => u2.includes(n)),
@@ -279,8 +258,8 @@ function cross(b1, h1, b2, h2) {
   // angles in the common frame; first moment the pair is in place
   c.w1 = TAU / c.T1;
   c.w2 = TAU / c.T2;
-  c.a1 = k1 ? O[k1].l0 : 0;
-  c.a2 = k2 ? O[k2].l0 : 2;
+  c.a1 = k1 ? O[k1].l0 : a1;
+  c.a2 = k2 ? O[k2].l0 : a2;
   if (c.turn && Math.abs(c.T1 / c.T2 - 1) < STILL) {
     // two bodies on one orbit never move against each other: the ship can leave at any time, always on the same path, which is
     // the cheapest one between two places that far apart
@@ -317,9 +296,9 @@ function lamb(mu, r1, r2, th, dt) {
   const F = (z) => {
     const s = Math.sqrt(Math.abs(z)),
       C = z > 1e-6 ? (1 - Math.cos(s)) / z : z < -1e-6 ? (Math.cosh(s) - 1) / -z : 0.5,
-      S = z > 1e-6 ? (s - Math.sin(s)) / s ** 3 : z < -1e-6 ? (Math.sinh(s) - s) / s ** 3 : 1 / 6;
+      S = z > 1e-6 ? (s - Math.sin(s)) / (s * z) : z < -1e-6 ? (Math.sinh(s) - s) / (s * -z) : 1 / 6;
     y = r1 + r2 + (A * (z * S - 1)) / Math.sqrt(C);
-    return y <= 0 ? -dt : ((y / C) ** 1.5 * S + A * Math.sqrt(y)) / Math.sqrt(mu) - dt;
+    return y <= 0 ? -dt : ((y / C) * Math.sqrt(y / C) * S + A * Math.sqrt(y)) / Math.sqrt(mu) - dt;
   };
   let y = 0,
     lo = -30,
@@ -379,10 +358,14 @@ function best(f, x0, w) {
   return [b, fb];
 }
 // the cheapest path of window j that has the moons in place: [extra m/s, arrives, leaves], or nothing when none fits. A new path to
-// another planet is outside the 2% limit. It is the same whoever asks, so it is worked out once.
+// another planet is outside the 2% limit. It is the same whoever asks, so it is worked out once. c.move changes it when the launch cannot
+// take it as it is (turnedOut in route.js).
 function pathOf(c, j) {
   if (!c.done) c.done = new Map();
-  if (!c.done.has(j)) c.done.set(j, cheapest(c, c.W0 + j * c.P));
+  if (!c.done.has(j)) {
+    const q = cheapest(c, c.W0 + j * c.P);
+    c.done.set(j, q && c.move ? c.move(q) : q);
+  }
   return c.done.get(j);
 }
 function cheapest(c, W) {
@@ -433,53 +416,53 @@ function cheapest(c, W) {
     }
   return all.sort((a, b) => a[0] - b[0] || a[1] - b[1])[0];
 }
-// x: the start and end places when they are not two stations (see route.js)
-function crossGen(c, due, ph, x) {
-  x = x || { TA: c.TA, TB: c.TB, s0: 0, e0: ph, up: 0, dn: 0 };
-  const none = { w: 0, n: 0, Tp: 0 };
-  let j = Math.max(0, Math.floor((due - c.W0) / c.P));
-  for (let z = 0; z < 400; z++, j++) {
+// no laps
+const NO = { w: 0, n: 0, Tp: 0 };
+// The next launch from `due` on. x: the ends of the trip: up and dn, the seconds from the ground up to the path and down from it, and before
+// and after, the laps before the path begins at G and after it ends at E. x.soon: when a later launch is there sooner, that one (G4).
+function crossGen(c, due, x) {
+  let j = Math.max(0, Math.floor((due - c.W0) / c.P)),
+    r = null,
+    n = 0;
+  for (let z = 0; r ? x.soon && z < n + 20 && c.W0 + (j - 1) * c.P + 0.85 * c.tau < r.dock : z < 400; z++, j++) {
     const q = pathOf(c, j);
     if (!q) continue;
     const [m, E, G] = q,
-      a = x.TA ? fit(x.TA, c.la[0], c.la[1], G - x.up - x.s0) : none,
+      a = x.before(G),
       L = G - x.up - a.w;
-    if (L < due - 1) continue;
-    const b = x.TB ? fit(x.TB, c.lb[0], c.lb[1], x.e0 - x.dn - E) : none;
-    return { L, G, E, dock: E + b.w + x.dn, n: a.n, Tp: a.Tp, nb: b.n, Tb: b.Tp, x: m, ok: true };
+    if (L < due - 0.5 || (r && E >= r.dock)) continue;
+    const f = flown(L, G, E, a, x.after(E), x.dn, m);
+    if (!r) n = z;
+    if (!r || f.dock < r.dock - 1) r = f;
   }
-  return null;
+  return r;
 }
-function crossExact(c, due, ph, maxw = 400) {
-  const tP = c.P * TOL,
-    p1 = c.m1 && outer(c.C1).p,
-    p2 = c.m2 && outer(c.C2).p,
-    inner = (C, t) => C.slice(0, -1).every((q) => Math.abs(near(t - q.p, q.T)) <= q.T * TOL);
-  let j = Math.max(0, Math.floor((due - c.W0 - tP) / c.P));
-  for (let z = 0; z < maxw; z++, j++) {
-    const W = c.W0 + j * c.P,
-      a = Math.max(W - tP, due),
-      e = W + tP;
-    const step = c.m1 ? c.M1 : 1e99;
-    for (let g0 = c.m1 ? a - 2 * c.M1 * TOL + mod(p1 - (a - 2 * c.M1 * TOL), c.M1) : 0; g0 < e + c.P; g0 += step) {
-      const lo = c.m1 ? Math.max(a, g0 - c.M1 * TOL) : a,
-        hi = c.m1 ? Math.min(e, g0 + c.M1 * TOL) : e;
-      if (c.m1 && g0 - c.M1 * TOL > e) break;
-      for (let k = Math.ceil(lo / c.TA); k * c.TA <= hi; k++) {
-        const G = k * c.TA,
-          E = G + c.tau;
-        if (c.m2 && Math.abs(near(E - p2, c.M2)) > c.M2 * TOL) {
-          const s = mod(p2 - c.M2 * TOL - E, c.M2);
-          if (s > c.TA) k += Math.floor(s / c.TA) - 1;
-          continue;
-        }
-        const x = near(E - ph, c.TB);
-        if (Math.abs(x) <= c.TB * TOL && inner(c.C1, G) && inner(c.C2, E)) return { L: G, G, E: E - x, dock: E - x, n: 0, nb: 0, x: 0, ok: true };
-      }
-      if (!c.m1) break;
-    }
+// one flight, in the form that all rules give back. L: leaves its start; G, E: start and end of the path; dock: is there. n laps of
+// Tp seconds before the path and nb laps of Tb after it; at, at2: the place of the ship on them, when they are laps of a low orbit.
+const flown = (L, G, E, a, b, dn, x) => ({
+  L,
+  G,
+  E,
+  dock: E + b.w + dn,
+  n: a.n,
+  Tp: a.Tp,
+  nb: b.n,
+  Tb: b.Tp,
+  x,
+  ok: true,
+  ...(a.at ? { at: a.at } : {}),
+  ...(b.at ? { at2: b.at } : {}),
+});
+// The lowest point of a pass that comes in with the speed v far out, leaves with w and is turned by d (radians) in all: its distance from the middle of
+// the body, and the burn there (m/s). lo, hi: the distances to look between.
+function lowest(mu, v, w, d, lo, hi) {
+  const f = (r) => Math.asin(1 / (1 + (r * v * v) / mu)) + Math.asin(1 / (1 + (r * w * w) / mu));
+  for (let i = 0; i < 50; i++) {
+    const r = Math.sqrt(lo * hi);
+    if (f(r) > d) lo = r;
+    else hi = r;
   }
-  return null;
+  return { r: lo, burn: Math.sqrt(w * w + (2 * mu) / lo) - Math.sqrt(v * v + (2 * mu) / lo) };
 }
 // B seen from the body, s seconds after it was at M (M lies at angle 180 degrees)
 function kepE(M, e) {
@@ -503,9 +486,7 @@ function posB(c, s) {
 }
 // ---- one entry point
 const make = (b1, h1, b2, h2) => (b1 == b2 ? same(b1, [h1, h1], [h2, h2]) : cross(b1, h1, b2, h2));
-const gen = (c, d, p) => (c.kind == "same" ? sameGen : c.kind == "pad" ? padGen : crossGen)(c, d, p),
-  exact = (c, d, p) => (c.kind == "cross" ? crossExact : sameExact)(c, d, p),
-  now = sameNow;
+const gen = (c, d, p) => (c.kind == "pad" ? padGen : sameGen)(c, d, p);
 function chain(f, N, end) {
   let d = 0,
     o = [];
@@ -517,8 +498,4 @@ function chain(f, N, end) {
     if (end && d > end) break;
   }
   return o;
-}
-function mean(c, f, N = 8) {
-  const R = chain((d) => f(c, d, c.kind == "same" ? c.tau + 0.37 * c.TB : 0.37 * c.TB), N);
-  return R.length < 2 ? Infinity : (R[R.length - 1].dock - R[0].dock) / (R.length - 1);
 }

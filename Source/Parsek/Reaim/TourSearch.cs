@@ -1,0 +1,508 @@
+using System;
+using System.Collections.Generic;
+
+namespace Parsek.Reaim
+{
+    /// <summary>
+    /// Finds the launches of a <see cref="TourPlan"/> (docs/dev/plans/plan-slingshot-missions.md section 2): the
+    /// first one that fits, or the best of the years a loop may wait.
+    ///
+    /// <para>Times are looked at on a grid, piece by piece: a time the ship leaves a piece and the times it can
+    /// be at the next. A chain is left as soon as what does not fit so far is worse than the bound, which
+    /// starts a little above what counts as fitting and is raised only when nothing is found. The grid's best
+    /// places are then refined, moved to where the ground and the moons stand right, and solved from edge
+    /// to edge.</para>
+    /// </summary>
+    internal sealed class TourSearch
+    {
+        /// <summary>A launch fits when no corner is larger and the speeds differ by no more in all
+        /// (route-and-loop-rules.md, "Rare alignments" line 4).</summary>
+        internal const double FitsCornerDeg = 10.0, FitsSpeed = 1000.0;
+
+        /// <summary>The years a loop may wait for a launch that fits, and those of a trip to a planet as slow as
+        /// Eeloo, which goes round once in 17 years (Jool: 11).</summary>
+        internal const double WaitYears = 20.0, WaitYearsSlow = 30.0, SlowLapYears = 15.0;
+
+        /// <summary>A ground tie is met when the ground stands this near, degrees: a metre or so at Kerbin's equator.</summary>
+        internal const double GroundExactDeg = 1e-4;
+
+        // A time is looked at this often per lap of its planet, and half as often again per arc next to it.
+        internal const double StepsPerLap = 45.0;
+        private const double ShortestArc = 0.35, LongestArc = 1.9;
+        private const double FirstBound = 2.0 * FitsSpeed, LastBound = 60.0 * FitsSpeed;
+        private const double SpeedPerDegreeTooMuch = 200.0;
+        private const double BestWithinLaps = 0.15;  // of the launch planet: two launches nearer than this are one
+
+        private readonly TourAimer aimer;
+        private readonly TourPlan plan;
+        private readonly double[] step, shortest, longest;
+        private readonly List<Dictionary<long, Row>> rows = new List<Dictionary<long, Row>>();
+        // Where the planet an arc ends at is at the grid times of its piece.
+        private readonly List<Dictionary<long, TourAimer.Place>> places = new List<Dictionary<long, TourAimer.Place>>();
+
+        // The arcs that leave a piece at one grid time, for every grid time at the next: a flat one and an unrolled one
+        // each, in that order.
+        private sealed class Row
+        {
+            internal long First;
+            internal RowArc[] Arcs;
+        }
+
+        private struct RowArc
+        {
+            internal Vector3d Leaving, Arriving;
+            internal double BendCost;
+            // What the arc costs at the least, whatever it is next to: the bend and the sizes of the speeds. The
+            // search throws nearly every arc out on this alone.
+            internal double Least;
+        }
+
+        // A way through the grid: a time for each piece, a kind for each arc.
+        private sealed class Way
+        {
+            internal readonly long[] Times;
+            internal readonly bool[] Unrolled;
+
+            internal Way(long[] times, bool[] unrolled)
+            {
+                Times = (long[])times.Clone();
+                Unrolled = (bool[])unrolled.Clone();
+            }
+        }
+
+        internal TourAimer Aimer => aimer;
+
+        internal TourSearch(TourPlan plan, ITourBodies bodies, double stepsPerLap = StepsPerLap)
+        {
+            this.plan = plan;
+            aimer = new TourAimer(plan, bodies);
+            int arcs = plan.Arcs.Count;
+            step = new double[arcs + 1];
+            shortest = new double[arcs];
+            longest = new double[arcs];
+            for (int i = 0; i <= arcs; i++)
+                step[i] = aimer.Planets[i].LapSeconds / stepsPerLap;
+            for (int a = 0; a < arcs; a++)
+            {
+                // Round the recorded length and round half a lap between the two orbits: a burn on the way
+                // makes the recorded one a poor hint.
+                double half = 0.5 * ReaimLoiterCompressor.OrbitalPeriod(
+                    0.5 * (aimer.Planets[a].Orbit.SemiMajorAxis + aimer.Planets[a + 1].Orbit.SemiMajorAxis), plan.RootMu);
+                shortest[a] = ShortestArc * Math.Min(plan.Arcs[a].PartTurnSeconds, half);
+                longest[a] = LongestArc * Math.Max(plan.Arcs[a].PartTurnSeconds, half);
+                step[a] = Math.Min(step[a], 1.5 * half / stepsPerLap);
+                step[a + 1] = Math.Min(step[a + 1], 1.5 * half / stepsPerLap);
+                rows.Add(new Dictionary<long, Row>());
+                places.Add(new Dictionary<long, TourAimer.Place>());
+            }
+        }
+
+        /// <summary>How long a loop of the plan waits for a launch that fits, seconds.</summary>
+        internal double WaitSeconds(double homeYearSeconds)
+        {
+            bool slow = false;
+            foreach (TourBody planet in aimer.Planets)
+                slow |= planet.LapSeconds >= SlowLapYears * homeYearSeconds;
+            return (slow ? WaitYearsSlow : WaitYears) * homeYearSeconds;
+        }
+
+        // The search under way: what it was asked, and how far it is.
+        private double fromUT, bound;
+        private long first;
+        private int near, at;
+        private double[] cost;
+        private Way[] ways;
+        private TourAim best;
+        // The launch being made exact, a piece of the work at a time.
+        private IEnumerator<TourAim> refining;
+
+        /// <summary>The launch found, null while the search runs and when no path exists at all.</summary>
+        internal TourAim Found { get; private set; }
+
+        /// <summary>
+        /// Asks for the next launch that leaves the first planet at or after <paramref name="fromUT"/>: on a flight that
+        /// passes others the first that fits, else the best within <paramref name="waitSeconds"/>; on any other the
+        /// best of the first window. <see cref="Step"/> does the work.
+        /// </summary>
+        internal void Start(double fromUT, double waitSeconds)
+        {
+            foreach (Dictionary<long, Row> r in rows)
+                r.Clear();
+            foreach (Dictionary<long, TourAimer.Place> p in places)
+                p.Clear();
+            double lap = aimer.Planets[0].LapSeconds;
+            if (!plan.PassesOthers)
+                waitSeconds = Math.Min(waitSeconds, 1.05 * Synodic(lap, aimer.Planets[1].LapSeconds));
+            this.fromUT = fromUT;
+            first = (long)Math.Ceiling(fromUT / step[0]);
+            near = Math.Max(1, (int)Math.Round(BestWithinLaps * lap / step[0]));
+            int count = Math.Max(2, (int)Math.Ceiling(waitSeconds / step[0]));
+            cost = new double[count];
+            ways = new Way[count];
+            bound = plan.PassesOthers ? FirstBound : double.PositiveInfinity;
+            at = 0;
+            best = Found = null;
+            refining = null;
+        }
+
+        /// <summary>A few milliseconds of work: one time of leaving looked at, or a part of what makes a launch exact.
+        /// True when the search is over.</summary>
+        internal bool Step()
+        {
+            if (refining != null)
+            {
+                bool ended = !refining.MoveNext();
+                TourAim aim = ended ? null : refining.Current;
+                if (!ended && aim == null)
+                    return false;
+                refining = null;
+                if (aim != null && plan.PassesOthers && Fits(aim))
+                {
+                    Found = aim;
+                    return true;
+                }
+                if (aim != null && (best == null || Score(aim) < Score(best)))
+                    best = aim;
+            }
+            else
+            {
+                if (at < cost.Length)
+                    cost[at] = Chain(first + at, bound, out ways[at]);
+                // A time is judged once all those near it are known.
+                int judged = at++ - near;
+                if (judged >= 0 && !double.IsPositiveInfinity(cost[judged]) && IsLowest(cost, judged, near))
+                {
+                    refining = Refine(ways[judged], fromUT);
+                    return false;
+                }
+            }
+            if (at < cost.Length + near)
+                return false;
+            Found = best;
+            if (best != null || double.IsPositiveInfinity(bound))
+                return true;
+            bound = bound > LastBound ? double.PositiveInfinity : 2.0 * bound;
+            at = 0;
+            return false;
+        }
+
+        /// <summary>The whole search at once; null when no path exists at all.</summary>
+        internal TourAim Next(double fromUT, double waitSeconds)
+        {
+            Start(fromUT, waitSeconds);
+            while (!Step())
+            {
+            }
+            return Found;
+        }
+
+        internal static bool Fits(TourAim aim) => aim.CornerDeg <= FitsCornerDeg && aim.SpeedMisfit <= FitsSpeed;
+
+        // What a launch costs, m/s: the speeds that do not fit, and what its corner is above the one that still fits, so
+        // that of two launches as fast the one without a sharp corner wins.
+        private static double Score(TourAim aim)
+            => aim.SpeedMisfit + SpeedPerDegreeTooMuch * Math.Max(0.0, aim.CornerDeg - 0.95 * FitsCornerDeg);
+
+        private static double Synodic(double a, double b)
+        {
+            double rate = Math.Abs(1.0 / a - 1.0 / b);
+            return rate > 0.0 ? 1.0 / rate : Math.Max(a, b);
+        }
+
+        private static bool IsLowest(double[] cost, int at, int near)
+        {
+            for (int j = Math.Max(0, at - near); j <= Math.Min(cost.Length - 1, at + near); j++)
+                if (cost[j] < cost[at] || (cost[j] == cost[at] && j < at))
+                    return false;
+            return true;
+        }
+
+        // The cheapest way on from one time of leaving the first piece, below the bound; infinity without one.
+        private double Chain(long leave, double bound, out Way best)
+        {
+            best = null;
+            var times = new long[plan.Pieces.Count];
+            times[0] = leave;
+            Walk(0, leave * step[0], null, 0.0, times, new bool[plan.Arcs.Count], ref bound, ref best);
+            return best != null ? bound : double.PositiveInfinity;
+        }
+
+        private void Walk(int piece, double anchorUT, Vector3d? arriving, double spent, long[] times, bool[] unrolled,
+            ref double bound, ref Way best)
+        {
+            Row row = RowOf(piece, times[piece], anchorUT + plan.Pieces[piece].StaySeconds);
+            bool last = piece == plan.Arcs.Count - 1;
+            for (int k = 0; k < row.Arcs.Length; k++)
+            {
+                if (!(spent + row.Arcs[k].Least < bound))
+                    continue;
+                RowArc arc = row.Arcs[k];
+                bool kind = (k & 1) != 0;
+                double sum = spent + arc.BendCost + aimer.RoughMisfit(piece, kind, arriving, arc.Leaving);
+                if (!(sum < bound))
+                    continue;
+                times[piece + 1] = row.First + (k >> 1);
+                unrolled[piece] = kind;
+                if (!last)
+                {
+                    Walk(piece + 1, times[piece + 1] * step[piece + 1], arc.Arriving, sum, times, unrolled, ref bound, ref best);
+                    continue;
+                }
+                sum += aimer.RoughMisfit(piece + 1, kind, arc.Arriving, null);
+                if (!(sum < bound))
+                    continue;
+                bound = sum;
+                best = new Way(times, unrolled);
+            }
+        }
+
+        private Row RowOf(int arc, long key, double exitUT)
+        {
+            if (rows[arc].TryGetValue(key, out Row row))
+                return row;
+            long first = (long)Math.Ceiling((exitUT + shortest[arc]) / step[arc + 1]);
+            int count = Math.Max(1, (int)((exitUT + longest[arc]) / step[arc + 1] - first) + 1);
+            row = new Row { First = first, Arcs = new RowArc[2 * count] };
+            TourAimer.Place from = aimer.PlaceOf(arc, exitUT);
+            for (int k = 0; k < count; k++)
+            {
+                double entryUT = (first + k) * step[arc + 1];
+                if (!places[arc].TryGetValue(first + k, out TourAimer.Place to))
+                    places[arc][first + k] = to = aimer.PlaceOf(arc + 1, entryUT);
+                for (int kind = 0; kind < 2; kind++)
+                {
+                    ref RowArc r = ref row.Arcs[2 * k + kind];
+                    r.Least = aimer.SolveBetween(arc, kind == 1, from, to, entryUT - exitUT, out r.Leaving, out r.Arriving, out r.BendCost)
+                        ? r.BendCost + aimer.LeastMisfit(arc, r.Leaving, r.Arriving) : double.PositiveInfinity;
+                }
+            }
+            rows[arc][key] = row;
+            return row;
+        }
+
+        // ------------------------------------------------------------------ one launch made exact
+
+        // Ends with the launch, or with null when it comes to nothing; null too after each part of the work. What an arc
+        // costs on the grid is a guess, so while nothing fits the other kinds of arc are tried from the same times.
+        private IEnumerator<TourAim> Refine(Way way, double fromUT)
+        {
+            int n = way.Times.Length;
+            TourAim found = null;
+            for (int others = 0; others < 1 << (n - 1) && !(found != null && Fits(found)); others++)
+            {
+                var unrolled = (bool[])way.Unrolled.Clone();
+                var times = new double[n];
+                for (int i = 0; i < n; i++)
+                    times[i] = way.Times[i] * step[i];
+                for (int a = 0; a < unrolled.Length; a++)
+                    unrolled[a] ^= (others >> a & 1) != 0;
+                foreach (bool _ in Descend(times, t => aimer.RoughCost(t, unrolled), new bool[n], 1.0, fromUT))
+                    yield return null;
+                // On a flight past others only a launch that fits is worth the work: this one is one of many.
+                double rough = aimer.RoughCost(times, unrolled);
+                if (others > 0 && (plan.PassesOthers && rough > FitsSpeed || found != null && rough >= Score(found)))
+                    continue;
+                foreach (TourAim part in MakeExact(times, fromUT))
+                    if (part == null)
+                        yield return null;
+                    else if (found == null || Score(part) < Score(found))
+                        found = part;
+            }
+            if (found != null)
+                yield return found;
+        }
+
+        // Ends with the launch near these times, if there is one; null after each part of the work.
+        private IEnumerable<TourAim> MakeExact(double[] times, double fromUT)
+        {
+            int n = times.Length;
+            var held = new bool[n];
+            Vector3d[] hinges = aimer.ChooseHinges(times);
+            foreach (bool _ in Descend(times, t => Cost(t, hinges, false), held, 0.25, fromUT))
+                yield return null;
+            // An arc of nearly half a lap flies in quite another plane from edge to edge than from middle to middle, and
+            // its best times are days off: what fits only between the middles is moved on with the edges counted.
+            TourAim atTheEdges = aimer.Aim(times, hinges, true);
+            bool edges = atTheEdges != null && !Fits(atTheEdges);
+            if (edges)
+                foreach (bool _ in Descend(times, t => Cost(t, hinges, true), held, 0.5, fromUT))
+                    yield return null;
+            bool tied = false;
+            for (int i = 0; i < n; i++)
+                tied |= plan.Pieces[i].Ties.Count > 0;
+            for (int round = 0; tied && round < 3; round++)
+            {
+                for (int i = 0; i < n; i++)
+                    if (plan.Pieces[i].Ties.Count > 0)
+                    {
+                        TourAim now = aimer.Aim(times, hinges, edges);
+                        if (now == null)
+                            yield break;
+                        times[i] += ToTies(i, times[i], now.TurnDeg[i], i == 0 ? fromUT : double.NegativeInfinity);
+                        held[i] = true;
+                    }
+                yield return null;
+                hinges = aimer.ChooseHinges(times);
+                foreach (bool _ in Descend(times, t => Cost(t, hinges, edges), held, 0.25, fromUT))
+                    yield return null;
+            }
+            TourAim aim = null;
+            for (int bent = 0; bent < 2 && aim == null; bent++)
+                foreach (TourAim part in OntoTheGround(
+                    (double[])times.Clone(), bent == 0 ? hinges : aimer.ChooseHinges(times, everyArcBends: true)))
+                    if ((aim = part) == null)
+                        yield return null;
+            if (aim != null && aim.AnchorUT[0] < fromUT && held[0])
+            {
+                // Its ground came right a few seconds too early: the next day of the first piece.
+                times = (double[])aim.AnchorUT.Clone();
+                times[0] += ToTies(0, times[0], aim.TurnDeg[0], fromUT + 1.0);
+                foreach (TourAim part in OntoTheGround(times, aim.Hinge))
+                    if ((aim = part) == null)
+                        yield return null;
+            }
+            if (aim == null || aim.AnchorUT[0] < fromUT)
+                yield break;
+            for (int i = 0; i < n; i++)
+                aim.CornerDeg = Math.Max(aim.CornerDeg, aimer.WorstMoonMissDeg(i, aim.AnchorUT[i], aim.TurnDeg[i]));
+            yield return aim;
+        }
+
+        // Moves one time after the other by a share of its grid step that halves, as long as less is left over; stops
+        // for a breath after each time.
+        private IEnumerable<bool> Descend(double[] times, Func<double[], double> costOf, bool[] held, double from, double fromUT)
+        {
+            double cost = costOf(times);
+            for (double s = from; s > 5e-4; s *= 0.5)
+                for (int again = 0; again < 8; again++)
+                {
+                    double before = cost;
+                    for (int i = 0; i < times.Length; i++)
+                    {
+                        for (int sign = -1; !held[i] && sign <= 1; sign += 2)
+                        {
+                            double was = times[i];
+                            times[i] = was + sign * s * step[i];
+                            double c = i == 0 && times[0] < fromUT ? double.PositiveInfinity : costOf(times);
+                            if (c < cost)
+                                cost = c;
+                            else
+                                times[i] = was;
+                        }
+                        yield return true;
+                    }
+                    if (!(cost < before))
+                        break;
+                }
+        }
+
+        private double Cost(double[] times, Vector3d[] hinges, bool edgeToEdge)
+        {
+            for (int a = 0; a + 1 < times.Length; a++)
+                if (!(times[a + 1] > aimer.ExitUT(times, a)))
+                    return double.PositiveInfinity;
+            TourAim aim = aimer.Aim(times, hinges, edgeToEdge);
+            return aim != null ? Score(aim) : double.PositiveInfinity;
+        }
+
+        // How much later (or earlier) piece i has to be flown for its ground, and with that as nearly as it
+        // goes for its moons: the ground first, and of the days it is right on the one the moons like best. Not to
+        // before earliestUT.
+        private double ToTies(int i, double anchorUT, double turnDeg, double earliestUT)
+        {
+            TourPiece piece = plan.Pieces[i];
+            double lap = 0.0, shortestLap = double.PositiveInfinity;
+            TourTie? ground = null;
+            foreach (TourTie tie in piece.Ties)
+            {
+                TourBody body = aimer.Bodies.Find(tie.Body);
+                if (tie.Ground)
+                {
+                    ground = ground ?? tie;
+                    continue;
+                }
+                lap = Math.Max(lap, body.LapSeconds);
+                shortestLap = Math.Min(shortestLap, body.LapSeconds);
+            }
+            double first = 0.0, by;
+            int count;
+            if (ground.HasValue)
+            {
+                double day = aimer.Bodies.Find(ground.Value.Body).DaySeconds;
+                first = aimer.GroundLagDeg(i, ground.Value, anchorUT, turnDeg) / 360.0 * day;
+                by = Math.Abs(day);
+                count = (int)(0.5 * lap / by);
+            }
+            else
+            {
+                by = shortestLap / 72.0;
+                count = (int)Math.Ceiling(0.5 * lap / by);
+            }
+            // As many more later as fall away before the earliest time.
+            int tooEarly = double.IsNegativeInfinity(earliestUT) ? 0
+                : Math.Max(0, (int)Math.Ceiling((earliestUT - anchorUT - first) / by + count));
+            double best = first, least = double.PositiveInfinity;
+            for (int k = -count + tooEarly; k <= count + tooEarly; k++)
+            {
+                double miss = aimer.WorstMoonMissDeg(i, anchorUT + first + k * by, turnDeg) + 1e-9 * Math.Abs((double)k);
+                if (!(miss < least))
+                    continue;
+                least = miss;
+                best = first + k * by;
+            }
+            for (double s = 0.5 * by; !ground.HasValue && s > 1.0; s *= 0.5)
+                for (int sign = -1; sign <= 1; sign += 2)
+                {
+                    double miss = aimer.WorstMoonMissDeg(i, anchorUT + best + sign * s, turnDeg);
+                    if (!(miss < least))
+                        continue;
+                    least = miss;
+                    best += sign * s;
+                }
+            return best;
+        }
+
+        // Ends with the edge-to-edge aim with every ground exactly in place; null after each part of the work, and only
+        // null when that cannot be reached. The turn of a
+        // piece hardly changes within one of its days, so a step by the ground's lag comes nearer each time.
+        // On a body that turns about as slowly as the turn itself changes the step is taken from the last two.
+        private IEnumerable<TourAim> OntoTheGround(double[] times, Vector3d[] hinges)
+        {
+            int n = times.Length;
+            var lastTime = new double[n];
+            var lastLag = new double[n];
+            for (int pass = 0; pass < 40; pass++)
+            {
+                TourAim aim = aimer.Aim(times, hinges, true);
+                if (aim == null)
+                    yield break;
+                bool exact = true;
+                for (int i = 0; i < n; i++)
+                    foreach (TourTie tie in plan.Pieces[i].Ties)
+                    {
+                        if (!tie.Ground)
+                            continue;
+                        double lag = aimer.GroundLagDeg(i, tie, times[i], aim.TurnDeg[i]);
+                        exact &= Math.Abs(lag) <= GroundExactDeg;
+                        double day = aimer.Bodies.Find(tie.Body).DaySeconds;
+                        double move = lag / 360.0 * day;
+                        if (pass > 0 && times[i] != lastTime[i])
+                        {
+                            double slope = (lag - lastLag[i]) / (times[i] - lastTime[i]);
+                            double secant = -lag / slope;
+                            if (Math.Abs(secant) < 0.6 * Math.Abs(day))
+                                move = secant;
+                        }
+                        lastTime[i] = times[i];
+                        lastLag[i] = lag;
+                        if (Math.Abs(lag) > GroundExactDeg)
+                            times[i] += move;
+                        break;
+                    }
+                yield return exact ? aim : null;
+                if (exact)
+                    yield break;
+            }
+        }
+    }
+}

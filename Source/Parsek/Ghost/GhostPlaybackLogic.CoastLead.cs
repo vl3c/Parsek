@@ -37,6 +37,12 @@ namespace Parsek
         internal static double ComputeUnitCoastLeadSeconds(
             in LoopUnit unit, double currentUT, double loopUT)
         {
+            if (StandsForAimedArrival(unit, loopUT))
+            {
+                SpanLoopFrame arriving = ComputeUnitLoopFrame(unit, currentUT);
+                return arriving.Resolved && Math.Abs(arriving.LoopUT - loopUT) <= CoastLeadAgreeSeconds
+                    ? arriving.CoastLeadSeconds : 0.0;
+            }
             if (!TryGetActiveCoastHolds(unit, currentUT, out _))
                 return 0.0;
             SpanLoopFrame frame = ComputeUnitLoopFrame(unit, currentUT);
@@ -123,7 +129,10 @@ namespace Parsek
         /// circling orbit (<see cref="TryGetCirclingOrbit(int, IPlaybackTrajectory, double, double, LoopUnitSet, out LoopCircling, CoastLeadClock)"/>). Pure.</summary>
         internal static bool MemberTakesCoastLead(
             in LoopUnit unit, double currentUT, double loopUT, IPlaybackTrajectory traj, double leadSeconds)
-            => leadSeconds != 0.0 && MemberFliesOrbitAt(traj, loopUT)
+            => leadSeconds != 0.0
+                && (StandsForAimedArrival(unit, loopUT)
+                    ? traj.RecordingId == unit.ArrivalTurnSource.MemberId
+                    : MemberFliesOrbitAt(traj, loopUT))
                 && !(TryFindCirclingWait(unit, currentUT, loopUT, out LoopInsert circling)
                     && RidesCirclingOrbit(traj, circling));
 
@@ -211,8 +220,14 @@ namespace Parsek
             LoopUnitSet units, ref double startUT, ref double endUT)
         {
             if (units == null || !units.TryGetUnitForMember(committedIndex, out LoopUnit unit)
-                || !TryGetActiveCoastHolds(unit, currentUT, out IReadOnlyList<LoopInsert> inserts)
                 || !IsClosedRecordedOrbit(segment))
+                return false;
+            if (unit.ArrivalTurnSource != null && unit.ArrivalHoldAtUT - AimedArrivalStandSeconds <= segment.endUT
+                && unit.ArrivalHoldAtUT - AimedArrivalStandSeconds >= segment.startUT
+                && TryGetAimedArrivalHold(unit, currentUT, out LoopInsert arrival))
+                return WidenBoundsByHolds(
+                    new[] { arrival }, segment.startUT, segment.endUT, loopUT, ref startUT, ref endUT);
+            if (!TryGetActiveCoastHolds(unit, currentUT, out IReadOnlyList<LoopInsert> inserts))
                 return false;
             return WidenBoundsByHolds(inserts, segment.startUT, segment.endUT, loopUT, ref startUT, ref endUT);
         }

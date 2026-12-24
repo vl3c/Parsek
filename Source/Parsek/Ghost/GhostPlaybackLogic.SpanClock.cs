@@ -351,10 +351,17 @@ namespace Parsek
             /// <see cref="PhaseAnchorUT"/> itself on every unit but a moon launch. Pure.</summary>
             internal double PhaseAnchorForCycle(long cycle)
             {
+                return MoonLaunch == null ? PhaseAnchorUT : PhaseAnchorUT + WindowAnchorOffsetSeconds(cycle);
+            }
+
+            /// <summary>What a moon launch's window adds to <see cref="PhaseAnchorUT"/> in
+            /// <see cref="PhaseAnchorForCycle"/>; 0 on every other unit. Pure.</summary>
+            internal double WindowAnchorOffsetSeconds(long cycle)
+            {
                 if (MoonLaunch == null)
-                    return PhaseAnchorUT;
+                    return 0.0;
                 Parsek.Reaim.MoonWindow w = MoonLaunch.WindowAt(cycle);
-                return PhaseAnchorUT + (w.LaunchOffsetSeconds + w.WaitSeconds);
+                return w.LaunchOffsetSeconds + w.WaitSeconds;
             }
 
             /// <summary>The live UT cycle <paramref name="cycle"/> launches (its recorded span start). Pure.</summary>
@@ -2125,8 +2132,12 @@ namespace Parsek
             double afterSoi = ApplyArrivalHoldToPhase(clampedPhase, soiExitPhasePos, effectiveLaunchAdvance);
             double cutPhase = ApplyArrivalHoldToPhase(afterSoi, holdPhasePos, hold);
             loopUT = RecordedUTPastArrivalHold(cutPhase, holdPhasePos, hold, arrivalHoldAtUT, spanStartUT, loiterCuts);
+            double coastLead = 0.0;
+            TryFlyThroughArrivalHold(
+                afterSoi, holdPhasePos, hold, arrivalHoldAtUT, arrivalTurnSource, cycleIndex, ref loopUT, ref coastLead);
             isInInterCycleTail = (phaseFromLaunch >= effectiveSpan);
-            return new SpanLoopFrame(true, loopUT, cycleIndex, isInInterCycleTail, hasSecondary, secondaryLoopUT, secondaryCycleIndex);
+            return new SpanLoopFrame(
+                true, loopUT, cycleIndex, isInInterCycleTail, hasSecondary, secondaryLoopUT, secondaryCycleIndex, coastLead);
         }
 
         /// <summary>
@@ -3175,7 +3186,8 @@ namespace Parsek
                     unit.RecordedDeorbitUT, unit.DescentEndUT, unit.CadenceSeconds,
                     unit.DestinationBodyRotationPeriodSeconds,
                     ResolveDescentCaptureShiftSeconds(unit, unitCycle),
-                    ResolveDescentSiteAlignOffsetSeconds(unit, unitCycle));
+                    ResolveDescentSiteAlignOffsetSeconds(unit, unitCycle),
+                    unit.MoonLaunch != null ? unit.WindowAnchorOffsetSeconds(unitCycle) : double.NaN);
 
                 if (renderDescent)
                 {

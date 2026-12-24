@@ -20,6 +20,8 @@ Not released yet.
   in orbit no longer jumps** as it reaches that planet. (REAIM-AEROCAPTURE-ARRIVAL-JUMP)
 - **A looped landing on Moho flies at every window and no longer waits far from the planet.** Its
   way in is turned to its landing place, with a bend or a jump far out. (REAIM-LANDING-ARRIVAL-TURN)
+- **Looped landings on Duna, Eve and other planets no longer wait far out.** The ship flies on and
+  arrives later, when its landing place has come round. (REAIM-LANDING-ARRIVES-LATER)
 - **The few looped flights that still jump there now wait beside their planet** and jump once, when
   they leave, not hours before it. (REAIM-UNTURNED-WAIT-LEAVES-PLANET)
 - **A loop to Moho, Eve or Duna that you switch on now keeps to the true transfer windows.** Older
@@ -170,6 +172,8 @@ Not released yet.
   a crash or with a wait. (LOOPED-RECORDING-GHOST-INVISIBLE-AFTER-A-HIDDEN-END)
 - **A looping ghost starts each run with the lights it was recorded with and a clean heat shield.**
   (LOOP-RESET-KEEPS-OLD-COLOURS)
+- **Watching a looped flight's dropped stage from its own W button now follows it down,** instead of
+  standing at the end of its path. (FAR-WATCH-LOOPED-DEBRIS-HELD-AT-END)
 - **A distant ghost ship drops its stages when they separate,** not only when you come close.
   (FAR-GHOST-KEEPS-DROPPED-STAGES)
 - **Watching a looping mission goes on to its next launch** when that comes within seconds of the
@@ -255,6 +259,8 @@ Not released yet.
 
 ### Missions and Re-Fly
 
+- **After a Re-Fly a looped mission, the Missions tab and the Mission Log use the new flight only,**
+  not the lost one: no long wait, no second launch. (LOOP-TIMED-FROM-REPLACED-ATTEMPT)
 - **The Mission Profile counts a burn that runs across two recorded parts of a flight** as one burn.
   (GAP3-1)
 - **Long missions now count years and days** (`T+2y 371d 1:51:18`) in the Mission Log, the
@@ -505,8 +511,8 @@ Not released yet.
 - **A supply run now fills a station until it is full, even when only part of the cargo fits,** and
   its depot pays at each stop only for what that stop takes. (S7-G1)
 - **Pausing a supply route between two stops now lets the run finish first.** (S7-G1)
-- **Supply routes and looped missions wait about 10s per dock at a ground stop,** not as long as
-  you did. A mission's loop period must fit the shorter run. (ROUTE-DOCKED-TIME-IN-RUN)
+- **Supply routes and looped missions wait about 10s at a ground stop, however often you docked,**
+  not as long as you did. A loop period must fit the shorter run. (ROUTE-DOCKED-TIME-IN-RUN)
 - **Time warp and Parsek's time jumps now run every supply route trip that came due,** in order,
   each delivering or held at its own time; a long warp is one Route History row per stop.
 - **A depot route with several stops now takes from the depot what every stop gets from it.** A
@@ -553,6 +559,8 @@ Not released yet.
   a trimmed route can no longer run without ever delivering. (ROUTES-FINISH-1-0-6)
 - **A route's ghost no longer draws the depot at a dock where nothing was moved** before the
   route's first stop. (ROUTE-SECOND-VISIT-DESTINATION-STATION-GHOST)
+- **A route that docks twice at a station no longer draws a second station there in between,** and
+  such a flight from a depot can now become a route. (ROUTE-REDOCK-STATION-LEG-DRAWN)
 - **Supply route windows name every depot and stop by its vessel** when Parsek knows it, not by a
   number or by the planet it stands on. (ROUTES-FINISH-1-0-6)
 - **Trimming a route clears its old hold,** so it no longer names a depot the route stopped visiting.
@@ -564,8 +572,8 @@ Not released yet.
   not lost between two stops. (ROUTE-SEND-CANCELLED-MID-RUN)
 - **A route with several stops no longer skips its last stop after a long stay docked there.**
   Delete an affected route and create it again. (ROUTE-LONG-LAST-STAY-CUTS-HOP)
-- **An EVA while docked at an earlier stop, or a module left there, no longer makes cargo free:**
-  the flight is refused until Parsek can record such a stop whole. (ROUTE-SPLIT-STAY-FREE-CARGO)
+- **An EVA while docked at a stop, or another ship leaving it, no longer drops that stop:** cargo
+  taken there was free. An older such flight is refused. (ROUTE-SPLIT-STAY-WINDOW-NEVER-CLOSED)
 - **A flight that drops cargo at two bases in turn is no longer refused as over-delivered.**
   (ROUTE-TWO-DROPS-REFUSED)
 - **The countdown of a supply route to another planet now ends when its ship really lifts off,**

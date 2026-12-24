@@ -1483,6 +1483,10 @@ class CommittedSpecUsageTests(unittest.TestCase):
         "interbody-route-recorded": (
             4277041026,   # `Depot`, the Mun station
         ),
+        # DSL-1 fills the ship's tank so it can land after its docked delivery.
+        "duna-depot-undocked": (
+            1567898946,   # the undocked ship, the active vessel
+        ),
         # LSD-19 empties the Depot far enough for the route's whole cargo.
         "depot-route-recorded": (
             3620499050,   # `Depot`, the station round Kerbin

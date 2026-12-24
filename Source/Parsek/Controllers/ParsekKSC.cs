@@ -1232,14 +1232,15 @@ namespace Parsek
             List<Mission> unioned = new List<Mission>(MissionStore.Missions);
             unioned.AddRange(routeMissions);
 
+            IReadOnlyList<RecordingSupersedeRelation> supersedes = EffectiveState.CurrentSupersedesOrEmpty();
             string signature = MissionLoopUnitBuilder.BuildSignature(
                 unioned, RecordingStore.CommittedTrees, committed, autoLoopIntervalSeconds, bodyInfo, tbrMode,
-                forceFaithful);
+                forceFaithful, supersedes, EffectiveState.CurrentSupersedeStateVersion());
             if (!string.Equals(signature, lastLoopUnitSignature, StringComparison.Ordinal))
             {
                 cachedLoopUnits = MissionLoopUnitBuilder.Build(
                     unioned, RecordingStore.CommittedTrees, committed, autoLoopIntervalSeconds, bodyInfo, tbrMode,
-                    forceFaithful);
+                    forceFaithful, supersedes: supersedes);
                 lastLoopUnitSignature = signature;
                 // Re-aim window entries are keyed by input digest (mirrors ParsekFlight / Tracking Station).
                 Parsek.Reaim.ReaimPlaybackResolver.Shared.OnLoopUnitsRebuilt();

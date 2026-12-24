@@ -132,7 +132,7 @@ namespace Parsek
             {
                 extraction = MissionLoopUnitBuilder.ExtractPeriodicityConstraints(
                     view, compRoots, committed, mission.ExcludedIntervalKeys,
-                    FlightGlobalsBodyInfo.Instance);
+                    FlightGlobalsBodyInfo.Instance, supersedes: EffectiveState.CurrentSupersedesOrEmpty());
                 solution = MissionPeriodicity.Solve(
                     extraction.Constraints, extraction.Support, extraction.UT0, nowUT,
                     FlightGlobalsBodyInfo.Instance);
@@ -261,7 +261,7 @@ namespace Parsek
             var (_, view) = GetMissionView(tree);
             var windows = MissionMemberWindows.ComputeTrimmedMemberWindows(
                 view, GetCompositionRoots(tree), committed, excludedIntervalKeys,
-                null, out _, out _);
+                GetCountingIndex(committed), out _, out _);
 
             GhostPlaybackLogic.LoopUnitSet units = GetLoopUnitSet();
             foreach (int idx in windows.Keys)

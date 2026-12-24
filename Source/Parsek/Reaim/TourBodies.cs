@@ -1,0 +1,39 @@
+using System;
+using TwoBodyOrbit = Parsek.BallisticExtrapolator.TwoBodyOrbit;
+
+namespace Parsek.Reaim
+{
+    /// <summary>
+    /// What a tour (<see cref="TourPlan"/>) asks of one body. All states are in the frame orbits are stored
+    /// in (z = the pole, x = <c>Planetarium.right</c>), which does not turn with the game, so an answer
+    /// depends on the elements and the time alone.
+    /// </summary>
+    internal sealed class TourBody
+    {
+        internal string Name;
+        /// <summary>The body it goes round, null for the root of the system.</summary>
+        internal string Parent;
+        internal double Mu, SoiRadius;
+        /// <summary>How long one turn against the stars takes; negative on a body that spins backwards, 0 or
+        /// NaN on one that does not spin.</summary>
+        internal double DaySeconds;
+        internal double InitialRotationDeg;
+        /// <summary>Its orbit round <see cref="Parent"/>; the default on the root.</summary>
+        internal TwoBodyOrbit Orbit;
+
+        internal double LapSeconds => Orbit.Period;
+
+        internal void StateAt(double ut, out Vector3d position, out Vector3d velocity)
+            => Orbit.GetStateAtUT(ut, out position, out velocity);
+
+        /// <summary>How far round its ground stands, degrees, not wrapped.</summary>
+        internal double GroundAngleDeg(double ut)
+            => InitialRotationDeg + (DaySeconds != 0.0 && !double.IsNaN(DaySeconds) ? 360.0 * (ut / DaySeconds) : 0.0);
+    }
+
+    /// <summary>The bodies of the game a tour runs in, by name; null for one that is not there.</summary>
+    internal interface ITourBodies
+    {
+        TourBody Find(string name);
+    }
+}

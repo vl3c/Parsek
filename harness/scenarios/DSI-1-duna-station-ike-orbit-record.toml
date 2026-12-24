@@ -1,0 +1,152 @@
+schema = 1
+id = "DSI-1-duna-station-ike-orbit-record"
+# =====================================================================================
+# DSI-1: a flight between planets with a docked stop that goes on to a MOON of that planet
+# (plan row T5.0d, docs/dev/plans/plan-routes-1-0-6.md; situation "station with one moon" of
+# docs/dev/plans/plan-one-wait-schedule.md commit 6). THE RECORDING IS THE PRODUCT.
+#
+# THE WHOLE FLIGHT, one tree: ground at Kerbin -> Duna -> dock with `Depot Station Duna I`
+# (cargo delivered, UT 72353218.8) -> undock (UT 72353267.2) -> IKE -> ORBIT ROUND IKE.
+# Everything up to the undock is the owner's own recorded flight (`interbody-route-recorded`,
+# tree 3daf0cff); this lane flies only the part in capitals.
+#
+# IT IS B36 WITH ANOTHER HOST: `duna-depot-undocked` (harness/tools/build_duna_depot_undocked.py),
+# that save at UT 72353500 with that one flight in it, for B17's `duna-direct-recorded`. Same
+# steps (no StopRecording / DiscardTree, so the committed tree is taken back and
+# StartRecording answers `already=true`), same machine, and every missionParam B36's but the
+# start gate, which reads this lower park (234.9 x 244.9 km).
+#
+# HARVEST, right after a green flight, from the run's own snapshot, never `--force`:
+#   python tools/harvest_bdock_station.py --save-dir results/<runId>_save
+#       --target-name duna-station-ike-recorded --expect-situation ORBITING --keep-parsek
+# READ BY: the one-schedule tests for a docked stop round a planet with one moon
+# (plan-one-wait-schedule commit 6), the lone-moon arrival hold with a station stop in the
+# trip, and the loop lanes on them.
+#
+# DELTA-V: 547 m/s aboard as the owner saved it (8.33 t dry, 1.43 t of propellant, Isp 350 s).
+# Needed: 223 to leave the 240 km orbit for Ike, 133 to close a 150 km periapsis into a
+# circle, a correction (cap 80). DRY-CHECKED: missions/lib/test_b51_park_landing.py computes
+# both sides. The Poodle's corrections use the throttle B30 / B46 flew this stage with.
+# =====================================================================================
+tier = "operator"
+description = "AUTHORED 2026-12-24, NEVER FLOWN. Carries the owner's recorded Kerbin -> Duna supply flight on to Ike: from the host `duna-depot-undocked` (just undocked from Depot Station Duna I) the committed tree is taken up again and B36's machine flies the hop to an Ike orbit. One recorded flight then reads ground, docked delivery round another planet, that planet's moon. Produces the `duna-station-ike-recorded` fixture (plan-routes-1-0-6 T5.0d)."
+instanceProfile = "stock-minimal"
+tags = ["DSI-1", "ike", "duna", "moon", "station", "orbit-start", "cross-soi", "capture", "tree-continuation", "commit-in-foreign-soi", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/duna-depot-undocked"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind    = "autopilot"
+mission = "b23_ike_orbit"
+
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
+  { cmd = "StartRecording",                                                      expect = "OK" },
+  { phase = "mission",  expect = "MISSION-OK", budget = 3600 },
+  { cmd = "FlushAndQuit",                                                        expect = "OK" },
+]
+
+# B36's missionParams, the start gate aside.
+[driver.missionParams]
+startInOrbit                    = true
+startInOrbitMinPeriapsisMeters  = 200000
+startInOrbitMaxApoapsisMeters   = 280000
+startInOrbitMaxEccentricity     = 0.05
+startInOrbitSituations          = ["ORBITING"]
+startInOrbitDebounceFrames      = 3
+startInOrbitSettleSeconds       = 120
+homeBodyName               = "Duna"
+targetBodyName             = "Ike"
+interplanetaryTransfer     = false
+returnBodyName             = "Duna"
+transferMinApoapsisMeters  = 2000000
+courseCorrectPeriapsisMeters = 150000
+maxCorrectionDvMps         = 80
+correctionTriggerAltsMeters = [0, 1500000]
+planTimeoutSeconds         = 300
+planRetrySeconds           = 10
+planWarpFactor             = 2
+transferBurnTimeoutSeconds = 40000
+coastTimeoutSeconds        = 120000
+flybyTimeoutSeconds        = 60000
+coastWarpFactor            = 4
+soiLeadSeconds             = 3000
+approachWindowSeconds      = 6000
+approachMaxWarpFactor      = 4
+flybyWarpFactor            = 3
+flybyMaxWarpFactor         = 4
+nodeArrivalMarginSeconds   = 15
+flipPhysicsWarpFactor      = 1
+targetPeriapsisFloorMeters = 20000
+captureEnabled             = true
+capturePlanTimeoutSeconds  = 300
+captureBurnTimeoutSeconds  = 60000
+parkMinPeriapsisMeters     = 20000
+parkMaxApoapsisMeters      = 500000
+parkMaxEccentricity        = 0.25
+parkMaxAngularVelocityRadPerSec = 0.05
+parkSituations             = ["ORBITING"]
+parkDwellSeconds           = 60
+parkDebounceFrames         = 3
+parkTimeoutSeconds         = 600
+commitTimeoutSeconds       = 300
+burnStagnantSeconds        = 120
+burnNoStartSeconds         = 600
+correctionThrottle         = 0.25
+correctionCutDvMps         = 2.0
+correctionSettleSeconds    = 10
+maxAttitudeErrorDeg        = 30
+frozenTelemetrySamples     = 10
+
+[dimensionsCovered]
+D1  = ["commit-in-foreign-soi"]
+D14 = ["duna", "ike", "warp-rails", "scene-flight", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The host's 13 plus the rows of the hop (B36's added 3 to 5). Pinned after the first flight.
+count = { min = 13, max = 22 }
+
+[expectations.logContracts]
+required = [
+  "TryRestoreCommittedTreeForSpawnedActiveVessel: restored tree 'Duna Supply 1'",
+  "startrecording recordingId=[\\w-]+ already=true",
+  "SOI change boundary suppressed in tree mode: Duna to Ike \\(tree=3daf0cff159d413794c626137cd81002,",
+  "CommitTreeFlight: starting tree commit at UT=",
+  # Over 20 recordings the commit prints one line for the root instead of one per recording.
+  "CommitTreeFlight terminal: rec=[\\w-]+ terminalState=(?:Orbiting terminalOrbitBody=Ike|\\w+ terminalOrbitBody=\\w+ \\(root; summary of )",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "startrecording recordingId=[\\w-]+ already=false",
+  "discardtree discarded=true",
+]
+
+[expectations.rewind]
+rewindPoints  = { max = 0 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[expectations.recordings.structure]
+# Report-only until the first green flight is read.
+trees          = { min = 1, max = 1 }
+committedTrees = { min = 1, max = 1 }
+recordings     = { min = 13, max = 22 }
+branchPoints   = { Dock = { min = 1, max = 1 }, Undock = { min = 1, max = 1 } }
+
+[runtime]
+# B36's: LoadGame 300 + mission 3,600 + tail.
+budgetSeconds = 4200
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

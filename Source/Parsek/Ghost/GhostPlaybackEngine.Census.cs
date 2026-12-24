@@ -265,7 +265,10 @@ namespace Parsek
             }
             else if (IsRidingLoopingParent(traj, trajectories))
             {
-                resolved = TryResolveCensusRiderUT(traj, trajectories, ctx, out sampleUT);
+                resolved = TryResolveLoopRiderPlaybackUT(
+                        i, trajectories, ctx.currentUT, ctx.autoLoopIntervalSeconds, -1, out sampleUT,
+                        out bool parentWaits)
+                    && !parentWaits;
             }
             else
             {
@@ -321,42 +324,6 @@ namespace Parsek
                     traj, ctx.currentUT, ctx.autoLoopIntervalSeconds, out sampleUT, out _,
                     out bool inPauseWindow, i)
                 && !inPauseWindow;
-        }
-
-        /// <summary>
-        /// The clock of debris that rides a looping parent. In a mission loop unit it is asked on
-        /// the debris' own window, and only when the debris came off inside the part of the
-        /// parent's flight the mission shows.
-        /// </summary>
-        private bool TryResolveCensusRiderUT(
-            IPlaybackTrajectory traj, IReadOnlyList<IPlaybackTrajectory> trajectories, FrameContext ctx,
-            out double sampleUT)
-        {
-            int parentIdx = traj.LoopSyncParentIdx;
-            IPlaybackTrajectory parent = trajectories[parentIdx];
-            if (!currentLoopUnits.TryGetUnitForMember(parentIdx, out GhostPlaybackLogic.LoopUnit unit))
-                return TryComputeLoopPlaybackUT(
-                        parent, ctx.currentUT, ctx.autoLoopIntervalSeconds, out sampleUT, out _,
-                        out bool inPauseWindow, parentIdx)
-                    && !inPauseWindow;
-
-            sampleUT = double.NaN;
-            if (traj.StartUT < unit.MemberStartUT(parentIdx, parent.StartUT) - LoopTiming.BoundaryEpsilon
-                || traj.StartUT > unit.MemberEndUT(parentIdx, parent.EndUT) + LoopTiming.BoundaryEpsilon)
-                return false;
-            bool overlaps = GhostPlaybackLogic.UnitMemberOverlaps(unit);
-            bool falls = GhostPlaybackLogic.DebrisHasLoopFall(unit, traj);
-            if (overlaps || (falls && GhostPlaybackLogic.UnitHasUniformCycles(unit)))
-                return IsNewestOverlapCopyInWindow(
-                    ctx.currentUT,
-                    overlaps ? unit.OverlapCadenceSeconds : GhostPlaybackLogic.UnitLaunchCadenceSeconds(unit),
-                    traj.EndUT - traj.StartUT, traj.StartUT,
-                    GhostPlaybackLogic.ComputeMemberOverlapScheduleStartUT(
-                        unit.PhaseAnchorUT, unit.SpanStartUT, traj.StartUT),
-                    keepCadence: falls, out sampleUT);
-            return GhostPlaybackLogic.DecideUnitMemberRenderAt(
-                    unit, ctx.currentUT, traj.StartUT, traj.EndUT, out sampleUT, out _, out _)
-                == GhostPlaybackLogic.UnitMemberRenderDecision.Render;
         }
 
         /// <summary>
