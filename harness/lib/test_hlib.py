@@ -5266,9 +5266,8 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # LedgerGroundTruth batch, whose split the generator regexes while the schedule calls a
     # lane never flown. Each leaves with that word.
     # RACE-8-export-self-heal-offline ENTERED on 2026-12-24 (multiplayer T-25: RaceExchange over a
-    # flight, `total=5` literal with the split regexed). Not an H-series id.
+    # flight, `total=5` literal with the split regexed). Not an H-series id. LEFT the same day (`_0207`), pinned whole.
     INTERIM_PIN_IDS: set = {
-        "RACE-8-export-self-heal-offline",
         "RCA-1-first-orbit",
         "RCA-2-mun-flyby",
         "RCB-1-earlier-orbit",
@@ -11408,7 +11407,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "RACE-24-rival-cells-orbit.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `bdock-recorded`: RaceRivalLane with the player in orbit, then RaceRivalLaneTrackingStation in the Tracking Station (multiplayer T-35, T-36). Flown twice on 2026-12-23, no cell failed, the lane's own pin corrected; owed: a green flight",
         "RACE-22-content-dump.toml": "tier=operator by PURPOSE, NOT debt: a dev tool run as a lane (multiplayer R1-19): at the main menu of stock-tree the in-game category RaceDev writes race-content-dump.cfg, the input of scripts/race/build_content_table.py; flown when a race content table is made, once each on stock, with ReStock and with ReStock+. LIVE-PROVEN 2026-12-23: those three flights made race-content-1",
         "RACE-1-setup-create-join.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: a race created, joined by three players, refused for five reasons, B starting over, then the career save and the creator's race save loaded again (multiplayer T-13, with R1-23 and T-12). LIVE-PROVEN 2026-12-23 (`2026-12-23_1147`, 90 s); red since on six old patterns (`2026-12-23_1936`), corrected; owed: that flight again",
-        "RACE-8-export-self-heal-offline.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: a short pad flight is shared while the folder is cut off, goes out when it is back, and is put back after run.py damages it there; then the exchange cells over that flight (multiplayer T-25). AUTHORED 2026-12-24, NEVER FLOWN; owed: its first flight",
+        "RACE-8-export-self-heal-offline.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: a short pad flight is shared while the folder is cut off, goes out when it is back, and is put back after run.py damages it there; then the exchange cells over that flight (multiplayer T-25). AUTHORED 2026-12-24, FLOWN ONCE (`2026-12-24_0207`, every pattern matched, INVALID on an armed leak scan with nobody to scan for); owed: a green flight",
         "RACE-9-sc-batch.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: a race created, joined as a second player at slot 1, then the Space Center race categories as one batch in that race save (multiplayer T-29). LIVE-PROVEN 2026-12-23 with all twenty-one cells (`2026-12-23_1931`, 20 passed, 1 skipped, 95 s); its twenty-second (R3E-24) owes a flight",
         "RACE-15-content-check-launch-warning.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-sandbox` (stock-tree) with the race overlay `sandbox` over it: the Jumping Flea with a MechJeb case takes off and the player is told once that the flight will not score because of that case (multiplayer T-41). AUTHORED 2026-12-23, NEVER FLOWN; owed: its first flight",
         "RACE-16-refused-load-modded-kerbin.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (modded-compat, for its Kopernicus) with the race overlay `career-no-unscored` over it: the load is refused at the main menu and the race's part of the save is as it was (multiplayer T-42). AUTHORED 2026-12-23, NEVER FLOWN; owed: its first flight",
@@ -34396,9 +34395,7 @@ class RaceParseRowSpecTests(unittest.TestCase):
     # RACE-9 (T-29): first flown green 2026-12-23; with all twenty cells 2026-12-23_1006.
     # RACE-6 (T-39): authored 2026-12-23, never flown.
     # RCA-1, RCB-1, RCA-2 (T-50): authored 2026-12-23, never flown.
-    # RACE-8 (T-25): authored 2026-12-24, never flown.
     RACEPARSE_ARMED_SPECS = {"RACE-1-setup-create-join.toml", "RACE-6-two-saves-in-turn.toml",
-                             "RACE-8-export-self-heal-offline.toml",
                              "RACE-9-sc-batch.toml", "RCA-1-first-orbit.toml",
                              "RCA-2-mun-flyby.toml", "RCB-1-earlier-orbit.toml"}
     # A race folder, and the scan report-only: RACE-19 (T-43) spoils its produced save's
@@ -34406,8 +34403,10 @@ class RaceParseRowSpecTests(unittest.TestCase):
     # The SITES lanes (R2-12 to R2-14) hold no flown rival data. SITES-1 can arm at its next
     # flight: two players' saves, one race. SITES-3 cannot: it removes the first race's folder,
     # so that race's save has no rival id left to look for and an armed row would read INVALID.
-    # So with RACE-15 to RACE-17 (T-41, T-42): one player each, in an empty folder.
-    RACEPARSE_REPORT_ONLY_SPECS = {"RACE-19-setup-screens.toml", "SITES-1-four-sites.toml",
+    # So with RACE-15 to RACE-17 (T-41, T-42) and RACE-8 (T-25, read as INVALID while it was armed,
+    # 2026-12-24_0207): one player each, in an empty folder.
+    RACEPARSE_REPORT_ONLY_SPECS = {"RACE-8-export-self-heal-offline.toml",
+                                   "RACE-19-setup-screens.toml", "SITES-1-four-sites.toml",
                                    "RACE-15-content-check-launch-warning.toml",
                                    "RACE-16-refused-load-modded-kerbin.toml",
                                    "RACE-17-unscored-off-at-load.toml",

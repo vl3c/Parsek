@@ -1133,9 +1133,9 @@ Categories named by `RunTests` steps (`(all)`: a step with no category). 286 lan
 | careerCompare | 29 |
 | ghostLifecycle | 9 |
 | partParity | 7 |
-| race | 7 |
 | renderComposition | 7 |
 | flightCensus | 6 |
+| race | 6 |
 | recordings.points | 5 |
 | recordings.sampling | 3 |
 | soak | 1 |
@@ -2371,7 +2371,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | RACE-23-rival-cells-pad | operator | gloops-airshow-career +inj all-... | seam | - | - | RaceRivalLane, RaceRivalIsolation | LIVE-PROVEN 2026-12-23 |
 | RACE-24-rival-cells-orbit | operator | bdock-recorded | seam | Kerbin | scene-change | RaceRivalLane +1 | AUTHORED 2026-12-23, FLOWN TWICE: 2026-12... |
 | RACE-6-two-saves-in-turn | operator | fresh-career | seam | Kerbin | reload, save, warp, scene-change, new-game | - | LIVE-PROVEN 2026-12-24 |
-| RACE-8-export-self-heal-offline | operator | fresh-career | seam | Kerbin | warp, scene-change, new-game | RaceExchange | AUTHORED 2026-12-24, NEVER FLOWN |
+| RACE-8-export-self-heal-offline | operator | fresh-career | seam | Kerbin | warp, scene-change, new-game | RaceExchange | FLOWN ONCE 2026-12-24: 2026-12-24_0207 IN... |
 | RACE-9-sc-batch | operator | fresh-career | seam | Kerbin | new-game | RaceMode, RaceSites, RaceExchange +2 | LIVE-PROVEN 2026-12-23 |
 
 ### RB (4)

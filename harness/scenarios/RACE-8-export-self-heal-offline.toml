@@ -4,7 +4,10 @@ tier = "operator"
 # =====================================================================================
 # WHAT A PLAYER SHARES WHILE THE SHARED FOLDER IS AWAY, AND WHEN HIS FILES THERE ARE DAMAGED
 # (multiplayer T-25, docs/dev/plans/multiplayer/test-and-harness.md; design
-# docs/dev/design-competitive-multiplayer.md 7.6 and 7.15). AUTHORED 2026-12-24, NEVER FLOWN.
+# docs/dev/design-competitive-multiplayer.md 7.6 and 7.15). AUTHORED 2026-12-24, FLOWN ONCE.
+#
+# MEASURED (`2026-12-24_0207`, 135 s, at 2d92e7061): every pattern, RaceExchange 5 of 5 and every structure
+# facet as declared; INVALID all the same, because the leak scan was armed (see [expectations.race]).
 #
 # WHAT IT PROVES, with the real recorder and the real shared folder (`${raceShared}`):
 #   offline    Ana's flight is shared into her own mirror while the folder is away. The game says so and
@@ -56,7 +59,7 @@ tier = "operator"
 # (6) every step is deterministic, retry none; (7) recordings {0,0}: the save the lane was staged with stays
 # as it was; (8) operator, as every race lane; (9) flight_efficiency.py is owed after the first flight.
 # =====================================================================================
-description = "What a player shares while the shared folder is away, and the repair of files damaged there (multiplayer T-25, AUTHORED, NEVER FLOWN): Ana commits a flight while the folder is cut off, which shares it into her own mirror only; back online it is copied out under its own number, a poll with nothing new shares nothing, and a changed share, a changed join record and the deleted flight files are put back after two polls with one message. Then the exchange cells run over the flight."
+description = "What a player shares while the shared folder is away, and the repair of files damaged there (multiplayer T-25): Ana commits a flight while the folder is cut off, which shares it into her own mirror only; back online it is copied out under its own number, a poll with nothing new shares nothing, and a changed share, a changed join record and the deleted flight files are put back after two polls with one message. Then the exchange cells run over the flight."
 instanceProfile = "stock-tree"
 tags = ["race", "RACE-8", "career", "new-game", "editor", "teleport", "offline", "self-heal"]
 
@@ -134,8 +137,10 @@ allowedAnomalies = []
 [expectations.recordings]
 count = { min = 0, max = 0 }
 
+# Report-only for good: Ana is alone in her race, so no save has a rival id to scan for and an armed row would
+# read INVALID on every flight (RACE-15 to RACE-17 are the same).
 [expectations.race]
-gating = true
+gating = false
 
 # Report-only until its reading runs (T-21). The empty save, the flight, and once more when the Space Center
 # has something new to say of it. The damage is repaired, so nothing of it is left.
@@ -171,10 +176,10 @@ required = [
   # ---- the share, the join record and three files of the flight at least are put back ----
   "MISSIONMARK label=race8-damaged ut=[\\s\\S]*?Sync now requested[\\s\\S]*?\\[RaceSync\\] put back into the shared folder: files=(?:[5-9]|\\d\\d) first=\\S+\\s[\\s\\S]*?Message posted: Files you shared were missing or changed in the shared folder\\. [\\s\\S]*?racecommand sync: lastSync=\\S+ [\\s\\S]*?MISSIONMARK label=race8-healed ut=",
 
-  # ---- the cells: total pinned, the split open until the first flight ----
+  # ---- the cells: with a flight none of them skips ----
   "MISSIONMARK label=race8-healed ut=[\\s\\S]*?SharedFilesAreDerivedInSteps: flights=[1-9]\\d* files=[1-9]\\d*\\s[\\s\\S]*?MISSIONMARK label=race8-done ut=",
   "MISSIONMARK label=race8-healed ut=[\\s\\S]*?WhatIsSharedIsWholeForItsReader: seq=1 flights=([1-9]\\d*) files=[1-9]\\d* ghosts=\\1\\s[\\s\\S]*?MISSIONMARK label=race8-done ut=",
-  "BATCH_COMPLETE v1 total=5 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=RaceExchange scene=SPACECENTER",
+  "BATCH_COMPLETE v1 total=5 passed=5 failed=0 skipped=0 category=RaceExchange scene=SPACECENTER",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

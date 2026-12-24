@@ -403,7 +403,7 @@ went.
 | T-22 | Race grep gate: rival store names only in a... | - | dropped: work moved to R3W-27 | - | - | - | - | - | - |
 | T-23 | Isolation byte-identity test (6.4) | - | dropped: work moved to R3W-29 | - | - | - | - | - | - |
 | T-24 | Lane RACE-2-import-generator-folder | S | T-17, T-19, T-20, T-21 | - | R3W-20 (adds the Tracking Station step) | - | flight | - | 1 |
-| T-25 | Lane RACE-8-export-self-heal-offline | S | T-19, T-21, T-06, R3E-20 | - | - | - | flight | - | 1 (in review, branch `mp/r3e-24-exchange-check`; not flown) |
+| T-25 | Lane RACE-8-export-self-heal-offline | S | T-19, T-21, T-06, R3E-20 | - | - | - | flight | - | 1 (in review, branch `mp/r3e-24-exchange-check`; flown once) |
 | T-26 | Lane RACE-3-rival-ghosts-flight | M | T-17, T-19, T-20 | - | - | - | flight | - | 1 |
 | T-27 | Lane RACE-4-isolation-whole-save | M | T-04, T-05, T-17, T-19 | - | R3W-18, R3W-24 (content) | T Q2 (answered: a) | flight | - | 1 |
 | T-28 | Lane RACE-6-two-saves-in-turn | M | R1-10, R1-11, T-19, T-20, T-21, R3E-16, T-39 | - | R4-04 (row assertion) | T Q1 (assumed a) | flight | - | 1 (board row in review, branch `mp/lead-land-2026-12-23`; the rest left) |
@@ -1173,7 +1173,7 @@ machine).
 | R3E-20 | Self-heal of the own subfolder | 0 |
 | T-34 | Lane RACE-13-paired-copies (optional; a spec on T-54) | 1 |
 | R3E-24 | In-game exchange check | 1 (in review, branch `mp/r3e-24-exchange-check`) |
-| T-25 | Lane RACE-8-export-self-heal-offline | 1 (in review, branch `mp/r3e-24-exchange-check`; not flown) |
+| T-25 | Lane RACE-8-export-self-heal-offline | 1 (in review, branch `mp/r3e-24-exchange-check`; flown once) |
 | T-55 | Race integration variants (lanes RCI-1 to RCI-9) | 2 |
 
 ### F.8 MS-4 The rival world beyond flight (30 tasks, 28 merged; left: waves 1 to 1)
