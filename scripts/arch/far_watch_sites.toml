@@ -359,6 +359,7 @@ guards = [
 
 [handlers.entries]
 "Parsek.BackgroundRecorder::OnBackgroundPartDie(Part)" = { events = ["onPartDie"], status = "guard" }
+"Parsek.CrewSeatingTracker::OnVesselCrewWasModified(Vessel)" = { events = ["onVesselCrewWasModified"], status = "guard" }
 "Parsek.FlightRecorder::OnPartDie(Part)" = { events = ["onPartDie"], status = "guard" }
 "Parsek.GameStateRecorder::OnVesselRecoveryProcessingForExperience(ProtoVessel,KSP.UI.Screens.MissionRecoveryDialog,float32)" = { events = ["onVesselRecoveryProcessing"], status = "guard" }
 "Parsek.KerbalsWindowUI::OnCrewBoardEvent(GameEvents/FromToAction`2<Part,Part>)" = { events = ["onCrewBoardVessel"], status = "exempt", reason = "marks the crew view dirty only; the drone has no crew and no seat" }

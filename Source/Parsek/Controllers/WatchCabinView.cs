@@ -41,9 +41,10 @@ namespace Parsek
         private bool orbitSpeedRead;
 
         /// <summary>The cabins of a ship as entries of V's round, after its mounted cameras.</summary>
-        internal List<WatchMountedCamera> ReadCabinCameras(ConfigNode snapshot, Func<string, string> partNameOf)
+        internal List<WatchMountedCamera> ReadCabinCameras(ConfigNode snapshot, Func<string, string> partNameOf,
+            CrewSeating seating)
         {
-            List<GhostCabinSpec> cabins = GhostCabinRules.ReadCabins(snapshot, partNameOf, UsableInterior);
+            List<GhostCabinSpec> cabins = GhostCabinRules.ReadCabins(snapshot, partNameOf, UsableInterior, seating);
             var cameras = new List<WatchMountedCamera>();
             float lens = cabins.Count > 0 ? ReadRestLens() : FallbackLensDegrees;
             for (int i = 0; i < cabins.Count; i++)
