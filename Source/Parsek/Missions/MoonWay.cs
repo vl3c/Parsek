@@ -76,7 +76,7 @@ namespace Parsek
         private readonly List<MoonBend> bends = new List<MoonBend>();
 
         /// <summary>What one launch changes on this way.</summary>
-        internal struct Flown
+        internal struct FlownWay
         {
             /// <summary>Null when the low orbit is left as recorded, and with none.</summary>
             public LadderCircling Wait;
@@ -134,7 +134,7 @@ namespace Parsek
 
         /// <summary>What a launch that is at the moon <paramref name="offsetSeconds"/> later than recorded changes on this
         /// way; false when it cannot be flown. Pure.</summary>
-        internal bool TryFly(double offsetSeconds, out Flown flown)
+        internal bool TryFly(double offsetSeconds, out FlownWay flown)
             => lowOrbit != null ? TryFlyFromLowOrbit(offsetSeconds, out flown) : TryFlyStraight(offsetSeconds, out flown);
 
         // The planet's end after its own changes, which come before the moon on the way out and after it at home.
@@ -154,7 +154,7 @@ namespace Parsek
             return isHome || left == 0.0 ? left : tie.LapSeconds - left;
         }
 
-        private bool TryFlyFromLowOrbit(double offsetSeconds, out Flown flown)
+        private bool TryFlyFromLowOrbit(double offsetSeconds, out FlownWay flown)
         {
             flown = default;
             double ahead = Ahead(offsetSeconds);
@@ -202,7 +202,7 @@ namespace Parsek
 
         // Without a low orbit the ends meet at an angle, and the burn on the way takes it out: of the lengths the
         // coast can have, the one that asks least of the ship.
-        private bool TryFlyStraight(double offsetSeconds, out Flown flown)
+        private bool TryFlyStraight(double offsetSeconds, out FlownWay flown)
         {
             flown = default;
             if (tie.IsStation)
@@ -241,9 +241,9 @@ namespace Parsek
         /// <summary>This way as a launch that is at the moon <paramref name="offsetSeconds"/> later than recorded flew
         /// it, with such a wait and so much longer a coast. False when the recording has no place for them any
         /// more. Pure.</summary>
-        internal bool TryRestore(double offsetSeconds, double waitSeconds, double extraSeconds, out Flown flown)
+        internal bool TryRestore(double offsetSeconds, double waitSeconds, double extraSeconds, out FlownWay flown)
         {
-            flown = new Flown
+            flown = new FlownWay
             {
                 Way = new MoonLaunch.Way(extraSeconds, lowOrbit != null ? 0.0 : SideTurn(offsetSeconds, extraSeconds)),
             };
@@ -253,7 +253,7 @@ namespace Parsek
         }
 
         /// <summary>Adds what <paramref name="flown"/> changes on this way, in the order it is flown.</summary>
-        internal void AddChanges(in Flown flown, List<PathChange> changes)
+        internal void AddChanges(in FlownWay flown, List<PathChange> changes)
         {
             if (!isHome && flown.Wait != null)
                 changes.Add(new PathChange { AtUT = flown.Wait.AtUT, Seconds = flown.Wait.Seconds });

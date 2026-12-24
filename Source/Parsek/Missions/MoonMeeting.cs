@@ -34,7 +34,7 @@ namespace Parsek
             /// <summary>The launch's delay after the recorded one, and its delay at the moon.</summary>
             public readonly double LeavesAfterSeconds;
             public readonly double ArrivesAfterSeconds;
-            public readonly MoonWay.Flown Out, Home;
+            public readonly MoonWay.FlownWay Out, Home;
             /// <summary>What its ships are aimed by.</summary>
             public readonly MoonLaunch Aim;
             public readonly double LeftoverSeconds;
@@ -43,7 +43,7 @@ namespace Parsek
             internal readonly LoopPathLaunch Path;
 
             internal MetLaunch(
-                MoonMeeting meeting, double arrivesAfterSeconds, in MoonWay.Flown way, in MoonWay.Flown home, double leftoverSeconds)
+                MoonMeeting meeting, double arrivesAfterSeconds, in MoonWay.FlownWay way, in MoonWay.FlownWay home, double leftoverSeconds)
             {
                 Out = way;
                 Home = home;
@@ -174,7 +174,7 @@ namespace Parsek
         private bool TryFly(double arrives, double leftover, out MetLaunch launch)
         {
             launch = null;
-            MoonWay.Flown way = default, home = default;
+            MoonWay.FlownWay way = default, home = default;
             if ((OutWay != null && !OutWay.TryFly(arrives, out way)) || (homeWay != null && !homeWay.TryFly(arrives, out home)))
                 return false;
             var found = new MetLaunch(this, arrives, way, home, leftover);
@@ -210,7 +210,7 @@ namespace Parsek
                 }
             }
             double arrives = leavesAfterSeconds + outWait + outExtra;
-            MoonWay.Flown way = default, home = default;
+            MoonWay.FlownWay way = default, home = default;
             if (OutWay != null ? !OutWay.TryRestore(arrives, outWait, outExtra, out way) : outWait != 0.0)
                 problem = "the low orbit is gone";
             else if (homeWay != null && !homeWay.TryRestore(arrives, homeWait, homeExtra, out home))
