@@ -105,7 +105,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.PlanetToFarMoon, Loop, "jool-laythe-bop-recorded").Gap(ArrivalTurn, EdgeJump(97.7), Seen(5)).Gap(S7, EdgeJump(97.7)),
             Row(Situations.PlanetToFarMoon, Loop, "jool-tour-recorded").Gap(ArrivalTurn, EdgeJump(1.01), Seen(80)).Gap(S5Waits, EdgeWait(1.62e5)),
             Row(Situations.PastAMoon, Loop, "eve-orbit-recorded").Gap(S6, EdgeJump(8.62)),
-            Row(Situations.PastAMoon, Loop, "eve-gilly-recorded").Gap(S6, EdgeJump(8.62)).Gap(ArrivalTurn, EdgeJump(8.62), EdgeWait(79300)),
+            Row(Situations.PastAMoon, Loop, "eve-gilly-recorded").Gap(S6, EdgeJump(8.62)).Gap(ArrivalTurn, EdgeJump(8.62)),
             Row(Situations.BurnRoundTheSun, Loop, "moho-orbit-recorded").Meets(),
             Row(Situations.BurnRoundTheSun, Loop, "kerbin-return-recorded").Meets(),
             Row(Situations.BurnRoundTheSun, Loop, "moho2-landing-stock").Gap(S5Laps, Wait(4.68e7)),
