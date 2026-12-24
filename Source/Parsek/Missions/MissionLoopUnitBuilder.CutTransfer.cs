@@ -14,9 +14,10 @@ namespace Parsek
         /// without air is recorded as a low pass all the way to the sphere's edge, and the row is cut there. Reads the
         /// shortest run of the ship's consecutive rows the classifier supports; one row alone is what
         /// <see cref="ApplyReaim"/> has asked already. The row that holds the leg round the common ancestor is the
-        /// transfer member; the ones before it turn with its launch as any row before a transfer does. False, with
-        /// nothing changed, when no run is supported, the leg goes round a planet, or it is itself in more than one
-        /// row. Pure.
+        /// transfer member; the ones before it turn with its launch as any row before a transfer does. A leg that is
+        /// itself in more than one row (a stop in an orbit round the Sun) makes the last of them the transfer member
+        /// and all of them the plan's <see cref="ReaimMissionPlan.FlightRows"/>. False, with nothing changed, when no
+        /// run is supported or the leg goes round a planet. Pure.
         /// </summary>
         internal static bool TryReadCutTransfer(
             IReadOnlyList<Recording> committed, IReadOnlyList<int> memberIndices, IBodyInfo bodyInfo, bool keepFirstLeg,
@@ -41,12 +42,14 @@ namespace Parsek
                         if (!read.Supported || !OrbitArrivalTurn.IsSystemRoot(read.CommonAncestor, bodyInfo.ReferenceBodyName))
                             continue;
                         List<int> carriers = rows.FindAll(row => ReaimSegmentAssembler.HasHeliocentricLegInWindow(
-                            committed[row].OrbitSegments, read.CommonAncestor, read.RecordedDepartureUT, read.RecordedArrivalUT));
-                        if (carriers.Count != 1)
+                            committed[row].OrbitSegments, read.CommonAncestor, read.RecordedSoiExitUT, read.RecordedArrivalUT));
+                        if (carriers.Count == 0)
                             continue;
+                        if (carriers.Count > 1)
+                            read.FlightRows = new ReaimFlightRows(joined, carriers.ConvertAll(row => committed[row]));
                         plan = read;
                         segments = joined;
-                        transferMemberIndex = carriers[0];
+                        transferMemberIndex = carriers[carriers.Count - 1];
                         return true;
                     }
             return false;

@@ -34,6 +34,7 @@ namespace Parsek.Reaim
 
         /// <summary>
         /// The token for one member: the eligibility walk, then the digest of an eligible member. A
+        /// row of a flight in several recordings (<see cref="ReaimFlightRows"/>) is asked with the whole flight. A
         /// loop unit computes it once per member per build; every other caller (a hand-built unit, an
         /// in-game test driving the resolver directly) pays it per call.
         /// </summary>
@@ -43,6 +44,7 @@ namespace Parsek.Reaim
             ReaimMissionPlan plan,
             ReaimWindowPlanner.ReaimWindowSchedule schedule)
         {
+            memberSegments = ReaimFlightRows.BuiltFrom(plan, memberId, memberSegments);
             if (!IsEligible(memberId, memberSegments, plan, schedule))
                 return new ReaimMemberKey(memberId, false, 0UL);
             return new ReaimMemberKey(
