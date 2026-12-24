@@ -358,7 +358,9 @@ namespace Parsek.Tests
             ModPartPoses.AutomaticPoseForTesting = (part, ordinal) => ordinal == Slat;
             Assert.False(SwitchSegmentNoOpClassifier.IsMeaningfulPartEvent(Evt(10, 1f, Slat)));
             Assert.True(SwitchSegmentNoOpClassifier.IsMeaningfulPartEvent(Evt(10, 10f, Flap)));
-            Assert.True(RecordingOptimizer.IsInertPartEventForTailTrim(Evt(10, 1f, Slat)));
+            // The tail trim is a frozen rule (SplitRuleFrozenProofTests): every pose event, a slat's
+            // own move included, keeps the tail before it.
+            Assert.False(RecordingOptimizer.IsInertPartEventForTailTrim(Evt(10, 1f, Slat)));
             Assert.False(RecordingOptimizer.IsInertPartEventForTailTrim(Evt(10, 10f, Flap)));
             // A part that is not installed any more keeps the event.
             ModPartPoses.AutomaticPoseForTesting = null;
