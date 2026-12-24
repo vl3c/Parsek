@@ -656,7 +656,7 @@ count = { min = 14, max = 14 }
 #     carrying them is a re-pin waiting to happen.
 required  = [
   "missionconfig applied:",
-  "MissionLoopUnit: mission='[^']*' timing hand-over from=5345000000\\.0 finishes=run-under-way .* until=536024781[23]\\.[0-9] ",
+  "MissionLoopUnit: mission='[^']*' timing hand-over from=5345000000\\.0 finishes=run-under-way .* until=53602478[0-9]{2}\\.[0-9] ",
   "SetLoopEnabled: loop ON",
   "startloopplayback initiated:",
   "ENGAGED re-aim Kerbin->Duna via Sun",

@@ -89,7 +89,7 @@ is theirs.
 | 2b | Flights between a planet and its own moon are turned to where the moon is (`MoonTurn`), loops and routes, without stations; then the tilted moons with one burn on the way | such loops and routes launch when the launch site and the moon line up | untilted moons BUILT 2026-12-24, flights owed; tilted moons NEXT |
 | 3 | True transfer windows for routes (`trueWindowsFromUT`), for every route from its next launch, and routes that start on a moon; loops switched on before 1.0.6 take the new timing too | routes stop drifting off the window | BUILT 2026-12-24, lanes owed; a route from a moon takes the loops' rule, which still refuses a stop at the end |
 | 4 | One result per launch between planets too; about 30 files read the two schedules | time between deliveries when a route is created | open |
-| 5 | The design rule in full (4.3) | no standing at the edge of a planet's space, except as the last resort; shorter waits | open; a landing on Moho or on a costly window turns its way in (part C, 2026-12-24) |
+| 5 | The design rule in full (4.3) | no standing at the edge of a planet's space, except as the last resort; shorter waits | open; a landing on Moho or on a costly window turns its way in, other planet landings arrive later instead of waiting (part C, 2026-12-24); stations and moons still wait there |
 | 6 | New arcs round the Sun between kept parts, for slingshot missions | slingshot missions loop and can be routes | open, the largest one |
 | 7 | Copies that overlap, moon tours (4.4) | far planets are served at every window | open |
 | 8 | Proving flights and documents (4.5) | - | runs beside the steps |

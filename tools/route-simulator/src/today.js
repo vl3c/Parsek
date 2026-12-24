@@ -97,6 +97,8 @@ function oldPlanet({ syn, span, due, first = due, day = 0, year = Infinity, turn
 }
 // a landing on a planet that turns once in more than 24 hours (Moho): its recorded way in is turned to its place, with no wait
 const oldTurnsIn = ({ c, Y }) => c.anc == "Sun" && !c.m2 && Y.g && !locked(Y.b) && Y.o.T > 86400;
+// a landing on any other planet: the path is aimed so that the ship arrives when the landing place has come round
+const oldComesLater = ({ c, Y }) => c.anc == "Sun" && !c.m2 && Y.g && !locked(Y.b) && Y.o.T <= 86400;
 // what oldPlanet needs to know of a route whose first trip to another body goes to another planet
 function planetTrip(R) {
   const l0 = R.legs[0],
@@ -359,8 +361,10 @@ function runsOld(R, N = 12) {
         r.G += out;
         sh += out;
       }
+      const later = l === F && hold > 1 && oldComesLater(F);
+      if (later) sh += hold;
       r.E = l.kind == "cross" ? l.E0 + sh : l.e0 + sh - (l.kind == "hop" ? 0 : l.Y.dn);
-      if (l === F && hold > 1) {
+      if (l === F && hold > 1 && !later) {
         r.nb = hl || 1;
         r.Tb = hold / r.nb;
         r.hold = !hl;
@@ -504,6 +508,7 @@ function today(R, l, i, text) {
   if (F && oldTurned(R)) return l === F ? GAME["planet-to-own-moon"].turned : "Turned with the launch, so it ends at its recorded place.";
   if (F) {
     if (l === F && oldTurnsIn(l)) text = text.replace(/ Waits far out .*$/, " Its recorded way in is turned to the landing place, with no wait.");
+    if (l === F && oldComesLater(l)) text = text.replace(/ Waits far out .*$/, " Arrives up to a day of the target later, when the landing place has come round, with no wait.");
     if (l === F) {
       const p = l.c.turn && l.c.anc == "Sun" && l.c.k1 ? planetTrip(R) : null,
         days =

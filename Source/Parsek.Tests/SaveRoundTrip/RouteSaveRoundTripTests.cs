@@ -51,7 +51,7 @@ namespace Parsek.Tests.SaveRoundTrip
                         "LoopUnitStationReadingsEpoch", "StayCutPlan", "StayCutPlanSignature",
                         "StayCutPlanMissingBody", "StayLoopCuts")
                     .NotPersisted("what the run length switch saw of the route's runs; a load must look again",
-                        "StaySwitch")
+                        "StaySwitch", "ForgotLaunchChain")
                     .NotPersisted("looked at once per loaded route: a load must look again",
                         "OldLaunchCapChecked")
                     .NotPersisted("the loaded clock: a load must count the hand-over from its own",

@@ -32,12 +32,14 @@ namespace Parsek.Tests
             GhostPlaybackLogic.ResetForTesting();
             OptimizerRepeatPassSweepTests.Reset();
             ReaimPlaybackResolver.Shared.ResetForTesting();
+            ReaimPlaybackResolver.Shared.BuilderOverrideForTesting = null;
         }
 
         public void Dispose()
         {
             ReaimPlaybackResolver.Shared.BuilderOverrideForTesting = null;
             ReaimPlaybackResolver.Shared.ResetForTesting();
+            ReaimPlaybackResolver.Shared.BuilderOverrideForTesting = null;
             OptimizerRepeatPassSweepTests.Reset();
             GhostPlaybackLogic.ResetForTesting();
             MissionLoopUnitBuilder.SuppressLogging = false;
