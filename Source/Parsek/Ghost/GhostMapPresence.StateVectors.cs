@@ -2226,8 +2226,9 @@ namespace Parsek
 
         /// <summary>
         /// Puts a map vessel's icon on the orbit it was given in this frame, before the frame is
-        /// drawn: created, or kept from the last launch and placed again. Every placement of an orbit
-        /// segment ends here, in flight and in the Tracking Station.
+        /// drawn: created, or kept from the last launch and placed again. The five placements in
+        /// flight and in the Tracking Station end here; a chain repoint, an overlap copy and a plain
+        /// refresh go through <c>ApplyOrbitToVessel</c> alone.
         ///
         /// A loop-shifted ghost gets <paramref name="segment"/> with
         /// <paramref name="loopEpochShiftSeconds"/> in its epoch and is driven at the live clock, as

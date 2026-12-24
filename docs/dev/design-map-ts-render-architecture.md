@@ -1026,8 +1026,9 @@ or `TracedPathTreatment`.
 
 ### `GhostMapPresence.ForceImmediateIconDrive`: a placement is on the live clock (2026-12-24)
 
-- Every placement of an orbit segment on a map vessel, new or kept from the last launch, ends in
-  one drive before the frame is drawn. For a loop-shifted ghost it seeds the segment just applied the
+- A placement of an orbit segment on a map vessel, new or kept from the last launch, ends in
+  one drive before the frame is drawn (five call sites; a chain repoint, an overlap copy and a plain
+  refresh go through `ApplyOrbitToVessel` alone). For a loop-shifted ghost it seeds the segment just applied the
   way the Director does (`SeedOrbitOnLiveClock`: the shift in the epoch, driven at the live clock).
   It is not written to `seedByPid`: a ghost the Director hides or traces that frame must not read as
   Director-driven.
