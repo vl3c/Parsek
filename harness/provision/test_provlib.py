@@ -151,6 +151,44 @@ class StockTreeProfileTests(unittest.TestCase):
             self.assertEqual(sm.get(key), st.get(key), "stock-tree differs from stock-minimal at %r" % key)
 
 
+class StockNoFixesProfileTests(unittest.TestCase):
+    """stock-nofixes (todo NEXT-TESTS-TO-BUILD-2026-11-11, lanes NCF-1 to NCF-3) carries only
+    what Parsek needs and the test stack, so a build that works only beside KSPCommunityFixes
+    reds on it. Every other key is stock-minimal's."""
+
+    REQUIRED = ["000_Harmony", "ModuleManager.4.2.3.dll", "000_ClickThroughBlocker",
+                "001_ToolbarControl"]
+
+    def _load(self, name):
+        with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
+            return tomllib.load(fh)
+
+    def test_it_carries_only_the_libraries_parsek_needs(self):
+        nf = self._load("stock-nofixes.toml")
+        self.assertEqual(self.REQUIRED, nf["devSourcedMods"])
+        self.assertNotIn("optionalMods", nf)
+
+    def test_every_other_profile_still_carries_the_fixes(self):
+        # The reason the profile exists; a second one without them would make it redundant.
+        for name in sorted(os.listdir(PROFILES_DIR)):
+            if not name.endswith(".toml") or name == "stock-nofixes.toml":
+                continue
+            with self.subTest(profile=name):
+                prof = self._load(name)
+                if prof.get("baseGameDataCopy"):
+                    continue
+                self.assertIn("KSPCommunityFixes", prof["devSourcedMods"])
+
+    def test_every_other_key_is_stock_minimals(self):
+        sm = self._load("stock-minimal.toml")
+        nf = self._load("stock-nofixes.toml")
+        self.assertEqual("stock-nofixes", nf["name"])
+        self.assertEqual("automation/stock-nofixes", nf["instanceDir"])
+        for key in set(sm) | set(nf):
+            if key not in ("name", "instanceDir", "devSourcedMods"):
+                self.assertEqual(sm.get(key), nf.get(key), key)
+
+
 class ModdedRestockProfileTests(unittest.TestCase):
     """modded-restock (part ghost parity P8, design-part-ghost-parity.md E.6, owner
     ruling R6) is modded-compat minus EXACTLY the four Waterfall folders, so ReStock's

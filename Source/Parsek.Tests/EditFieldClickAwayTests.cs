@@ -179,6 +179,27 @@ namespace Parsek.Tests
             Assert.Equal(expected, rec.LoopIntervalSeconds, 3);
         }
 
+        // catches: a commit that moves the rows while a period field is open, after which the
+        // typed period landed on whichever recording now holds that row.
+        [Theory]
+        [InlineData("r", 120.0)]
+        [InlineData("another", 45.0)]
+        public void RecordingPeriod_OnlyLandsOnTheRecordingItWasOpenedOn(
+            string openedOn, double expected)
+        {
+            var rec = new Recording
+                { RecordingId = "r", VesselName = "V", LoopIntervalSeconds = 45.0, LoopTimeUnit = LoopTimeUnit.Min };
+            var table = new RecordingsTableUI(null);
+            FieldInfo row = typeof(RecordingsTableUI).GetField("loopPeriodFocusedRi", F);
+            row.SetValue(table, 0);
+            typeof(RecordingsTableUI).GetField("loopPeriodEditRecordingId", F).SetValue(table, openedOn);
+            typeof(RecordingsTableUI).GetField("loopPeriodEditText", F).SetValue(table, "2");
+            RunCommit(() => typeof(RecordingsTableUI).GetMethod("CommitLoopPeriodEdit", F)
+                .Invoke(table, new object[] { new[] { rec } }));
+            Assert.Equal(expected, rec.LoopIntervalSeconds, 3);
+            Assert.Equal(-1, row.GetValue(table));
+        }
+
         private static void CommitMission(Mission mission, string text)
             => typeof(MissionsWindowUI).GetMethod("CommitMissionLoopPeriod",
                 BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, new object[] { mission, text });
