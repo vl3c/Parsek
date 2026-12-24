@@ -173,11 +173,17 @@ forbidden = [
   "timejump refused reason=",
   "FORCED FAITHFUL",
   "from=Kerbin to=Sun verdict=(jump|unmeasured)",
-  "from=Sun to=Jool verdict=(jump|unmeasured)",
-  "from=Jool to=Vall verdict=(jump|unmeasured)",
-  "from=Vall to=Jool verdict=(jump|unmeasured)",
-  "from=Jool to=Sun verdict=(jump|unmeasured)",
-  "from=Sun to=Kerbin verdict=(jump|unmeasured)",
+  # The jump to launch 2 passes the rest of launch 1 without drawing it: only the launches it stops at are measured.
+  "from=Sun to=Jool verdict=jump",
+  "cycle=[uo][02] from=Sun to=Jool verdict=unmeasured",
+  "from=Jool to=Vall verdict=jump",
+  "cycle=[uo][02] from=Jool to=Vall verdict=unmeasured",
+  "from=Vall to=Jool verdict=jump",
+  "cycle=[uo][02] from=Vall to=Jool verdict=unmeasured",
+  "from=Jool to=Sun verdict=jump",
+  "cycle=[uo][02] from=Jool to=Sun verdict=unmeasured",
+  "from=Sun to=Kerbin verdict=jump",
+  "cycle=[uo][02] from=Sun to=Kerbin verdict=unmeasured",
 ]
 
 [expectations.rewind]
