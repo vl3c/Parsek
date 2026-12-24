@@ -573,4 +573,5 @@ WarpToTimeConsumer                      core
 WarpToTimeController                    core
 WatchModeController                     cut 2
 WatchWarpCapController                  cut 2
+WindowPathLaunches                      cut 1
 Work                                    cut 3

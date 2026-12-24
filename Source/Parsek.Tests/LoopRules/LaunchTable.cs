@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Parsek.Tests.LoopRules
 {
@@ -73,7 +74,12 @@ namespace Parsek.Tests.LoopRules
             // A launch's own cuts hold the unit's among them.
             if (unit.RelaunchSchedule != null && unit.RelaunchSchedule.TryGetLaunchTiming(cycle, out LaunchTimingEntry own) && own.Cuts != null)
                 return own.Cuts;
-            return unit.LoiterCuts ?? new List<GhostPlaybackLogic.LoopCut>();
+            IEnumerable<GhostPlaybackLogic.LoopCut> cuts = unit.LoiterCuts ?? new List<GhostPlaybackLogic.LoopCut>();
+            // A way between two planets shorter than the recorded one is over before the recorded time of it is.
+            double later = unit.PathClock?.ArrivesLaterSeconds(cycle) ?? 0.0;
+            return later < 0.0
+                ? cuts.Concat(new[] { new GhostPlaybackLogic.LoopCut { StartUT = unit.AimedArrivalUT + later, LengthSeconds = -later } })
+                : cuts;
         }
 
         /// <summary>The rule the unit is timed by, for a log line.</summary>
