@@ -544,7 +544,9 @@ namespace Parsek.Patches
             // producing one, or a non-StockConic segment) -> the legacy effUT drive runs unchanged.
             // Bodies match for the v1 same-body case; an SOI-mismatched seed body falls back to the
             // driver's reference body.
-            double propagateUT = driveUT;
+            // With no fresh seed the orbit's own epoch says which clock it is on.
+            double propagateUT = GhostMapPresence.ResolveUnseededPropagateUT(
+                pid, orbit.epoch, driveUT, liveDriveUT);
             bool directorDriveActive = false;
             // 8e S4: the director-drive gate was dropped, so this block is UNCONDITIONAL (the Director
             // pipeline always drives). The legacy effUT floor inside (the !directorDriveActive paths) is
@@ -570,6 +572,7 @@ namespace Parsek.Patches
                             pid, dirSeg, shift, seedBody, "director-drive");
                         Parsek.MapRender.StockConicTreatment.SeedAndDriveLive(
                             orbit, drawnSeg, seedBody, shift, liveDriveUT);
+                        GhostMapPresence.MarkOrbitOnLiveClock(pid, orbit.epoch, shift);
                         propagateUT = liveDriveUT;
                         directorDriveActive = true;
                     }
@@ -1896,10 +1899,12 @@ namespace Parsek.Patches
             // the LIVE clock. In that mode the eccentric-anomaly bounds must use the LIVE UTs directly
             // (no effUT remap), so the clipped arc matches the icon's live-clock phase. Mirror the same
             // gate + fresh-seed test the icon-drive patch used so the two stay consistent this frame.
+            // Without a seed the orbit's own epoch decides, as in the icon drive.
             double arcShift = GhostMapPresence.GetGhostOrbitEpochShift(pid);
-            bool arcDirectorDrive = Parsek.MapRender.ShadowRenderDriver.IsDirectorDriveActive(pid, frame);
-            p.FromRaw = arcDirectorDrive ? p.Plan.FromUT : GhostMapPresence.MapLiveUTToEffUT(p.Plan.FromUT, arcShift);
-            p.ToRaw = arcDirectorDrive ? p.Plan.ToUT : GhostMapPresence.MapLiveUTToEffUT(p.Plan.ToUT, arcShift);
+            bool arcLiveClock = Parsek.MapRender.ShadowRenderDriver.IsDirectorDriveActive(pid, frame)
+                || GhostMapPresence.IsOrbitOnLiveClock(pid, orbit.epoch);
+            p.FromRaw = arcLiveClock ? p.Plan.FromUT : GhostMapPresence.MapLiveUTToEffUT(p.Plan.FromUT, arcShift);
+            p.ToRaw = arcLiveClock ? p.Plan.ToUT : GhostMapPresence.MapLiveUTToEffUT(p.Plan.ToUT, arcShift);
             p.Outcome = ArcClipOutcome.Sample;
             return p;
         }
