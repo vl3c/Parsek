@@ -107,7 +107,7 @@ merged tasks):
   lead's next pull request); the lanes T-35, T-24, T-26, T-53 and the rest of T-28.
 - **MS-1e:** the table of R1-19 (with the lead's next pull request), the notes on the Continue page (R1-26, in review);
   then the owner's evening.
-- **MS-2:** R1-27 and the lanes T-42 (in review), T-46 and the lane T-36. Owed flight: SITES-2.
+- **MS-2:** R1-27 and the lanes T-42 (in review), T-46 and the lane T-36. SITES-2 is green (2026-12-24).
 - **MS-3:** R3E-19 (#3565) and R3E-29 (#3568) are merged; R3E-20, then R3E-24 and the lanes.
 - **MS-8:** R3E-21, R6-02, R6-03, R6-04, R6-07 and R6-08 are merged (#3568, #3574); then R6-11,
   T-37 and the lanes T-40 and T-56.

@@ -860,7 +860,7 @@ for instructions, and the leaks of the headless ones (`*`):
 | Module | Methods | Can reach | Direct | Only via a callee | Instructions | Can reach | Direct | Leaks |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | RaceCore * | 1,013 | 0% | 0% | 0% | 59,715 | 2% | 0% | 0 |
-| Core * | 318 | 5% | 2% | 3% | 15,945 | 6% | 2% | 14 |
+| Core * | 318 | 5% | 2% | 3% | 15,964 | 6% | 2% | 14 |
 | LogIO | 331 | 8% | 5% | 3% | 13,078 | 12% | 8% |  |
 | Trajectory * | 403 | 16% | 12% | 3% | 28,015 | 19% | 8% | 80 |
 | Missions * | 1,760 | 10% | 3% | 6% | 156,579 | 21% | 3% | 180 |
@@ -870,7 +870,7 @@ for instructions, and the leaks of the headless ones (`*`):
 | Reaim * | 553 | 10% | 6% | 4% | 39,163 | 31% | 17% | 75 |
 | SwitchIntent | 96 | 25% | 5% | 20% | 9,346 | 32% | 1% |  |
 | Logistics | 1,711 | 18% | 6% | 12% | 153,059 | 32% | 10% |  |
-| Recording | 4,714 | 22% | 14% | 8% | 368,528 | 33% | 19% |  |
+| Recording | 4,715 | 22% | 14% | 8% | 368,662 | 33% | 19% |  |
 | MapRender | 853 | 15% | 7% | 8% | 35,913 | 34% | 19% |  |
 | Rewind | 1,461 | 21% | 8% | 12% | 126,457 | 34% | 11% |  |
 | Crew | 425 | 24% | 17% | 6% | 34,279 | 36% | 21% |  |
@@ -880,7 +880,7 @@ for instructions, and the leaks of the headless ones (`*`):
 | Ghost | 4,898 | 33% | 24% | 9% | 372,523 | 56% | 45% |  |
 | UI | 2,756 | 37% | 25% | 12% | 153,425 | 57% | 42% |  |
 | Config | 146 | 31% | 14% | 17% | 4,559 | 58% | 11% |  |
-| Controllers | 5,577 | 43% | 29% | 14% | 407,962 | 64% | 47% |  |
+| Controllers | 5,577 | 43% | 29% | 14% | 407,947 | 64% | 47% |  |
 | Patches | 1,321 | 66% | 49% | 17% | 59,249 | 79% | 65% |  |
 At the pin: 354 leaks in 163 methods, 68 seam calls.
 The live things leaked to most: `CelestialBody` 68, `UnityEngine.Object` 57, `Orbit` 56, `Vessel` 24, `Contracts.Contract` 13, `KSP.UI.Screens.MissionControl` 10, `ProtoVessel` 10, `VesselNaming` 9, `PatchedConicSolver` 6, `UnityEngine.UI.Button` 6.
