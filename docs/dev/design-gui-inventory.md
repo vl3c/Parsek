@@ -3,6 +3,12 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2026-12-24, the cabin view in a watch (owner request, todo IVA-VIEW-IN-WATCH,
+`docs/dev/design-far-watch.md` 7.9): wording only. The same mode label and V message as for the
+hull cameras below also name a crewed cabin's view, `[IVA, Jebediah Kerman]` and
+`Camera: IVA, Jebediah Kerman (2 of 2)`, with or without a mod. No new window, dialog, overlay or
+control; the cabin's own instruments are stock's 3D props.
+
 SURFACE CHANGE 2026-12-24, Trajectories in a watch (owner request, todo TRAJECTORIES-OFF-IN-WATCH,
 `docs/dev/mod-compatibility-notes.md` "Trajectories"): only with that mod. While a watch or a rewatch
 runs, the mod's own toolbar button is in stock's greyed state and its lines, window and navball marks

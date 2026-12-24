@@ -69,7 +69,23 @@ namespace Parsek.Tests.LoopRules
             Add("Nissee", "Neidon", 487743514, 0.72, 29.56, 66, 0, 2.04731106758118, 1953406.32967385, 30000, 0.045, 0, 27924.8723);
             Add("Plock", "Sun", 535833706086, 0.26, 6.15, 260, 50, 0, 213, 189000, 0.148, 190, 106309.606989054);
             Add("Karen", "Plock", 2457800, 0, 0, 260, 50, 0, 213, 85050, 0.066, 190);
-            return table.Values.ToArray();
+            return GameOrder.Select(n => table[n]).ToArray();
+        }
+
+        // The bodies in the order the game numbers them (`flightGlobalsIndex`), which a save's ORBIT REF names: the 17 of stock
+        // first, as in stock. No config writes the numbers; lane FFL-4 printed them on the install (`2026-12-24_0723`), and
+        // it pins the number of a body where a forged save stands a station.
+        private static readonly string[] GameOrder =
+        {
+            "Sun", "Kerbin", "Mun", "Minmus", "Moho", "Eve", "Duna", "Ike", "Jool", "Laythe", "Vall", "Bop", "Tylo", "Gilly", "Pol", "Dres",
+            "Eeloo", "Sarnus", "Hale", "Ovok", "Slate", "Tekto", "Urlum", "Polta", "Priax", "Wal", "Tal", "Neidon", "Thatmo", "Nissee", "Plock", "Karen",
+        };
+
+        /// <summary>The number the game gives a body, of stock or of the mod.</summary>
+        internal static int GameNumber(string body)
+        {
+            int n = Array.IndexOf(GameOrder, body);
+            return n >= 0 ? n : throw new ArgumentException("the game has no number for " + body);
         }
 
         /// <summary>The bodies the mod adds or moves.</summary>

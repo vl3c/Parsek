@@ -142,7 +142,8 @@ namespace Parsek.Tests
                 MissionLoopUnitBuilder.SuppressLogging = false;
                 // What the player sees of the route: the unit the scene draws, and where its ships are.
                 LoopFlight drawn = LoopFlight.FromStore(m.World, preset ?? host);
-                drawn.NowUT = m.SwitchOnUT;
+                double boot = late ? 180.0 : 60.0;
+                drawn.NowUT = m.SwitchOnUT - 5.0 + boot; // when the steps make the route: a launch before it is not the route's
                 drawn = drawn.AsRoute();
                 Assert.True(drawn.Refusal == null, drawn.Refusal);
                 RouteStore.ResetForTesting();
@@ -153,7 +154,7 @@ namespace Parsek.Tests
                 lines.AddRange(plans);
                 ParsekLog.ResetRateLimitsForTesting();
 
-                var dry = new RouteLaneDryFlight((F.Loaded)null, m.SwitchOnUT - 5.0, lines) { Source = m.Tree, BootSeconds = late ? 180.0 : 60.0, SceneSeconds = late ? 30.0 : 4.0 };
+                var dry = new RouteLaneDryFlight((F.Loaded)null, m.SwitchOnUT - 5.0, lines) { Source = m.Tree, BootSeconds = boot, SceneSeconds = late ? 30.0 : 4.0 };
                 dry.Env.Resource = "LiquidFuel";
                 foreach (ConfigNode v in m.FlightState.GetNodes("VESSEL"))
                 {
@@ -313,6 +314,8 @@ namespace Parsek.Tests
         [InlineData("FFL-63-forged-kerbin-station-mun-station-route.toml", true)]
         [InlineData("FFL-64-forged-mun-station-kerbin-station-route.toml", false)]
         [InlineData("FFL-64-forged-mun-station-kerbin-station-route.toml", true)]
+        [InlineData("OPM-2-tekto-stations-supply-route.toml", false)]
+        [InlineData("OPM-2-tekto-stations-supply-route.toml", true)]
         public void ALaneFliesItsSteps_AndItsPatternsReadTheCodesOwnLines(string lane, bool late)
         {
             string spec = DepartureTurnLaneSyncTests.ReadSpec(lane);

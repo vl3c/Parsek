@@ -113,6 +113,10 @@ namespace Parsek.Reaim
             /// <summary>The moon <see cref="LaunchMoon"/> goes round, on a flight that starts at a moon of a moon;
             /// else null.</summary>
             public string LaunchOuterMoon;
+            /// <summary>Set to ask for a launch from the planet's own ground whose launch time is its turn
+            /// (<see cref="GroundLaunch"/>): nothing waits before the exit, so the length of the planet's day and the
+            /// coast to wait on are not asked about.</summary>
+            public bool LaunchTimeTurns;
             public string CommonAncestor;
             public double RecordedSoiExitUT;
             public double RecordedArrivalUT;
@@ -166,7 +170,7 @@ namespace Parsek.Reaim
                 return OrbitArrivalTurn.ReasonNotHeliocentric;
             if (i.DepartedFromHeliocentricPark)
                 return OrbitArrivalTurn.ReasonSolarPark;
-            bool fromMoon = !string.IsNullOrEmpty(i.LaunchMoon);
+            bool fromMoon = !string.IsNullOrEmpty(i.LaunchMoon), waits = !fromMoon && !i.LaunchTimeTurns;
             if (!fromMoon && TouchesLaunchMoon(i, out detail))
                 return ReasonLaunchMoon;
             if (MeetsLaunchStation(i, out detail))
@@ -182,7 +186,7 @@ namespace Parsek.Reaim
                 }
             }
             double day = Math.Abs(i.LaunchDaySeconds);
-            if (!fromMoon && (!(day > 0.0) || !(day <= LongestLaunchDay(i))))
+            if (waits && (!(day > 0.0) || !(day <= LongestLaunchDay(i))))
                 return ReasonLaunchDay;
             if (!HasExitState(i))
                 return ReasonExitState;
@@ -202,7 +206,7 @@ namespace Parsek.Reaim
                     && !(r.IsDebris && r.StartUT >= arrival) && OrbitArrivalTurn.AnyBodyAfter(
                     r, from, b => string.Equals(b, sun, StringComparison.Ordinal)), out detail))
                 return KeptFirstLeg.ReasonOtherAtSun;
-            if (!fromMoon && !i.LaunchOrbitOnly && double.IsNaN(LaunchHoldUT(i, out detail)))
+            if (waits && !i.LaunchOrbitOnly && double.IsNaN(LaunchHoldUT(i, out detail)))
                 return ReasonNoCoastBeforeExit;
             detail = null;
             if (i.Members != null)

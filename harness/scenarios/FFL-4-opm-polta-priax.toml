@@ -124,6 +124,8 @@ required = [
   "OuterPlanetsReplay \\(FLIGHT\\) body: name=Tal index=[0-9]+ parent=Wal radius=22000 atmosphereDepth=0 soi=139966\\.6[0-9]* mu=2135888[0-9]{2}(?:\\.[0-9]+)? rotationPeriod=48874\\.48[0-9]* sma=3109163\\b",
   "OuterPlanetsReplay \\(FLIGHT\\) body: name=Neidon index=[0-9]+ parent=Sun radius=2145000 atmosphereDepth=260000 soi=4415723[0-9]{3}(?:\\.[0-9]+)? mu=1416788[0-9]{7}(?:\\.[0-9]+)? rotationPeriod=40250 sma=409355191706\\b",
   "OuterPlanetsReplay \\(FLIGHT\\) body: name=Thatmo index=[0-9]+ parent=Neidon radius=286000 atmosphereDepth=35000 soi=5709379\\.0[0-9]* mu=1860975[0-9]{5}(?:\\.[0-9]+)? rotationPeriod=306442\\.6[0-9]* sma=32300895\\b",
+  # Tekto's number too: OPM-2's save stands two stations there, and a save names a body by its number.
+  "OuterPlanetsReplay \\(FLIGHT\\) body: name=Tekto index=21 parent=Sarnus radius=280000 atmosphereDepth=95000 soi=8637005\\.1[0-9]* mu=1924409[0-9]{5}(?:\\.[0-9]+)? rotationPeriod=666154\\.4[0-9]* sma=97355304\\b",
   "OuterPlanetsReplay \\(FLIGHT\\) bodies PASS: bodies=[0-9]+ checked=3",
   # Its second cell looks for another preset's recordings and skips.
   "BATCH_COMPLETE v1 total=2 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=OuterPlanetsReplay scene=FLIGHT",
