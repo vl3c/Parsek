@@ -1249,23 +1249,12 @@ class V16CalibrationSeedTests(unittest.TestCase):
         for step in watch:
             self.assertEqual("REJECTED", step["expect"])
 
-    def test_the_anomaly_posture_is_the_v15_pair_shape(self):
-        """V16M stays the stepped-bracket CONTROL and V16T ships untolerated so
-        its pre-registered `icon-off-orbit` red can be MEASURED rather than
-        swallowed - the V15 pair's shape, and the reason its finding could be
-        trusted. Both halves are pinned, because either one drifting alone
-        destroys the claim."""
+    def test_neither_lane_of_the_pair_tolerates_an_anomaly(self):
+        """V16T tolerated `icon-off-orbit` while its icon was placed on the wrong
+        clock (GHOST-ICON-WRONG-CLOCK-WHEN-PLACED-AGAIN); it is silent since the
+        fix, so a raise in either lane is a finding."""
         self.assertEqual([], self.m["expectations"]["allowedAnomalies"])
-        self.assertEqual(["icon-off-orbit"],
-                         self.t["expectations"]["allowedAnomalies"])
-        # BARE, not a count budget - and THIS lane is the one that moved the
-        # number: it measured hitCounts={'icon-off-orbit': 2}, the first count > 1
-        # reading of that token, so a ceiling armed today would have to be
-        # maxCount = 2 rather than the 1 V14T and V15T each measured. The
-        # whole-set invariant in harness/lib/test_hlib.py keeps the budget
-        # mechanism inert meanwhile.
-        for entry in self.t["expectations"]["allowedAnomalies"]:
-            self.assertIsInstance(entry, str)
+        self.assertEqual([], self.t["expectations"]["allowedAnomalies"])
         # THE CENSUS ASYMMETRY IS MEASURED, NOT STYLISTIC. V16M reads its census
         # at STEPPED epochs where the loop shift has bound (outsideSoi=0 at both
         # cycles) so it arms the VALUE form, which structurally excludes an

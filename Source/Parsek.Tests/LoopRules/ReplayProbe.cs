@@ -264,12 +264,9 @@ namespace Parsek.Tests.LoopRules
                 return Unasked(i, approach.IsActive ? approach.PositionUT : loopUT, cycle);
             double shift = 0.0;
             LaunchCutClock cut = null;
-            if (!descent && unit.RelaunchSchedule != null
-                && unit.RelaunchSchedule.TryResolveActiveLaunch(live, out double launchUT, out long launchCycle)
-                && unit.RelaunchSchedule.LaunchRetimesCoast(launchCycle))
-                shift = GhostPlaybackLogic.ComputeScheduledBodyFixedShiftSeconds(
-                    unit.RelaunchSchedule, live, launchUT, loopUT, unit.SpanStartUT);
-            else if (!descent && unit.RelaunchSchedule == null)
+            if (!descent && unit.Launches.IsListed)
+                shift = unit.Launches.PlanetTurnSeconds(live, loopUT, onStationClock: false, member: i);
+            else if (!descent)
             {
                 cut = unit.LaunchCutForCycle(cycle)?.ForIndex(i);
                 shift = GhostPlaybackLogic.ResolveLaunchCutShiftSeconds(unit, loopUT, cycle, i);
@@ -326,32 +323,21 @@ namespace Parsek.Tests.LoopRules
             bool rides = copyCycle == GhostPlaybackLogic.PrimaryCopyCycle && !unit.IsDescentMember(i)
                 && GhostPlaybackLogic.TryGetCirclingOrbit(unit, recorded[i], live, ut, out circling, approachLead)
                 && !GhostPlaybackLogic.HasCircledAwayFromStation(unit, live, ut);
-            if (BesideLiveStation(ref g, live, startStation))
+            if (BesideLiveStation(ref g, live, startStation, state))
             {
                 if (rides && g.Placed)
                     CarryRound(ref g, live, circling, state);
                 return g;
             }
-            if (positioner.TryResolvePlaybackWorldPosition(i, drawn, state, DrawnSideOfJoint(drawn, ut), out Vector3d at))
+            if (positioner.TryResolvePlaybackWorldPosition(i, drawn, state, ut, out Vector3d at))
                 g.Pos = at.xzy + world.BodyPos(g.Body, live);
             else
                 g.Reason = Unplaced;
             return g;
         }
 
-        /// <summary>
-        /// The draw takes the later of two orbits that meet at an instant (<c>FindOrbitSegmentIndex</c>), and a wait at the
-        /// edge of a sphere stands exactly on that instant. The world-position read takes the earlier one, so it is asked a
-        /// moment later there: this class says where the ghost is drawn. <see cref="ReadAtJoint"/> is the read's own answer.
-        /// </summary>
-        private static double DrawnSideOfJoint(IPlaybackTrajectory drawn, double ut)
-        {
-            int k = TrajectoryMath.FindOrbitSegmentIndex(drawn.OrbitSegments, ut);
-            return k > 0 && drawn.OrbitSegments[k].startUT == ut && drawn.OrbitSegments[k - 1].endUT >= ut ? ut + 1e-6 : ut;
-        }
-
         /// <summary>What the far watch, the zone distance and the near-ghost rule read for a member with no wait or
-        /// approach of its own, relative to the Sun, unmoved off an orbit joint. False when refused.</summary>
+        /// approach of its own, relative to the Sun. False when refused.</summary>
         internal bool ReadAtJoint(int i, double live, double ut, out Vector3d pos)
         {
             pos = Vector3d.zero;
@@ -369,8 +355,8 @@ namespace Parsek.Tests.LoopRules
         // A stretch recorded beside a vessel of the flight's own tree is drawn beside that vessel itself while it is in
         // the world (RelativeAnchorResolver.TryBindLiveLaunchMatchedAnchorPose), a route's start station where the
         // recording had it (ApplyStartStationLead). Both read FlightGlobals, so the bind is made here from this world;
-        // the choice, the offset and the lead are the product's.
-        private bool BesideLiveStation(ref ProbeGhost g, double live, StartStationPhase startStation)
+        // the choice, the offset, the lead and the hand-over to its own path at the end of the stretch are the product's.
+        private bool BesideLiveStation(ref ProbeGhost g, double live, StartStationPhase startStation, GhostPlaybackState state)
         {
             Recording rec = committed[g.Member];
             int s = rec.TrackSections == null ? -1 : TrajectoryMath.FindTrackSectionForUT(rec.TrackSections, g.ReplayUT);
@@ -387,9 +373,20 @@ namespace Parsek.Tests.LoopRules
                 return true;
             }
             double lead = startStation.IsSet && startStation.Pid == pid ? startStation.LeadSeconds(g.ReplayUT, live) : 0.0;
-            Vector3d station = world.StationPos(pid, live + lead) + world.BodyPos(g.Body, live) - world.BodyPos(g.Body, live + lead);
+            Vector3d origin = world.BodyPos(g.Body, live);
+            Vector3d station = (world.StationPos(pid, live + lead) - world.BodyPos(g.Body, live + lead)).xzy;
+            Quaternion attitude = AttitudeOf(pid, live + lead);
             g.Beside = pid;
-            g.Pos = station + ((Vector3d)(AttitudeOf(pid, live + lead) * new Vector3((float)dx, (float)dy, (float)dz))).xzy;
+            if (StationLeaveBlend.TryFindHandOver(rec.TrackSections, s, committed.ToDictionary(r => r.RecordingId),
+                    out double from, out double to))
+            {
+                double weight = StationLeaveBlend.LiveWeight(g.ReplayUT, from, to);
+                LoopTurnBack turnBack = ParsekFlightGhostPositioner.WorldPositionLoopTurnBack(state, g.ReplayUT);
+                if (weight < 1.0 && positioner.TryResolveOwnPathAnchor(rec.TrackSections[s], g.ReplayUT, turnBack,
+                        out Vector3d ownPlace, out Quaternion ownAttitude))
+                    StationLeaveBlend.TryApply(weight, ownPlace, ownAttitude, ref station, ref attitude, out _);
+            }
+            g.Pos = (station + (Vector3d)(attitude * new Vector3((float)dx, (float)dy, (float)dz))).xzy + origin;
             return true;
         }
 

@@ -14,7 +14,7 @@ namespace Parsek
     internal sealed class MoonTour
     {
         /// <summary>One moon of the flight.</summary>
-        internal sealed class Moon
+        internal sealed class VisitedMoon
         {
             public string Name;
             public TwoBodyOrbit Orbit;
@@ -36,10 +36,6 @@ namespace Parsek
             public double FurthestMiss;
             public double FurthestAhead;
 
-            /// <summary>It keeps to a path that turns as fast as it goes round.</summary>
-            internal bool StaysOnPath => FurthestMiss <= MoonTurn.SeamlessShareOfReach * ReachMeters
-                && (!Touched || Math.Abs(SpinRate - Rate) <= SamePeriod * Math.Abs(Rate));
-
             /// <summary>How far round the planet it has come since a recorded instant (radians).</summary>
             internal double RoundSince(double recordedUT, Vector3d recordedPosition, double laterSeconds,
                 out Vector3d position, out Vector3d velocity)
@@ -56,7 +52,6 @@ namespace Parsek
             }
         }
 
-        private const double SamePeriod = GhostPlaybackLogic.StandingMoonPeriodTolerance;
         private const double TwoPi = 2.0 * Math.PI, Degree = Math.PI / 180.0;
         private const int LapSamples = 72;
 
@@ -76,12 +71,12 @@ namespace Parsek
 
         internal readonly List<Drought> Droughts = new List<Drought>();
 
-        internal readonly IReadOnlyList<Moon> Moons;
+        internal readonly IReadOnlyList<VisitedMoon> Moons;
 
         /// <summary>The moons the ships are not aimed at: they stand on the turned path at every launch.</summary>
         internal readonly HashSet<string> OnPath;
 
-        private MoonTour(IReadOnlyList<Moon> moons, HashSet<string> onPath)
+        private MoonTour(IReadOnlyList<VisitedMoon> moons, HashSet<string> onPath)
         {
             Moons = moons;
             OnPath = onPath;
@@ -94,7 +89,7 @@ namespace Parsek
         internal static MoonTour TryRead(
             in MoonTrip trip, IMoonOrbitSource orbits, IStationGeometrySource geometry, IBodyInfo bodyInfo, out string reason)
         {
-            var moons = new List<Moon>();
+            var moons = new List<VisitedMoon>();
             foreach (string name in trip.Moons)
             {
                 StationLiveOrbit at = orbits.ReadBodyOrbit(name);
@@ -112,7 +107,7 @@ namespace Parsek
                 foreach (MoonTrip.Crossing crossing in trip.ShipCrossings)
                     if (string.Equals(crossing.MoonOf(trip.PlanetName), name, StringComparison.Ordinal))
                         crossings.Add(crossing.UT);
-                var moon = new Moon
+                var moon = new VisitedMoon
                 {
                     Name = name, Orbit = orbit, SpinRate = TwoPi / spin, GravParameter = body.Value.GravParameter,
                     ReachMeters = reach, Speed = TwoPi * at.Elements.semiMajorAxis / orbit.Period,
@@ -137,7 +132,7 @@ namespace Parsek
             return null;
         }
 
-        private static void ReadWander(Moon moon)
+        private static void ReadWander(VisitedMoon moon)
         {
             for (int c = 0; c < moon.CrossingUTs.Length; c++)
                 for (int i = 1; i < LapSamples; i++)
@@ -177,7 +172,7 @@ namespace Parsek
             => new MoonBends.Limits(limit.BurnMetersPerSecond + MoreMetersPerSecond[price],
                 price == Prices - 1 ? DearestEdgeStep : limit.EdgeStep).Allow(aim);
 
-        internal Moon Find(string name)
+        internal VisitedMoon Find(string name)
         {
             for (int i = 0; i < Moons.Count; i++)
                 if (string.Equals(Moons[i].Name, name, StringComparison.Ordinal))
@@ -201,7 +196,7 @@ namespace Parsek
 
         private bool TryAim(MoonBend bend, double offsetSeconds, double pathTurn, int price, out MoonBend.Aim aim)
         {
-            Moon moon = Find(bend.Moon);
+            VisitedMoon moon = Find(bend.Moon);
             moon.Orbit.GetStateAtUT(bend.CrossingUT + offsetSeconds, out Vector3d position, out Vector3d velocity);
             return bend.TryAim(pathTurn, moon.Touched ? moon.SpinRate * offsetSeconds % TwoPi : pathTurn,
                     position, velocity, out aim)
@@ -213,7 +208,7 @@ namespace Parsek
         internal double MissOnPath(double offsetSeconds, double pathTurn)
         {
             double worst = 0.0;
-            foreach (Moon moon in Moons)
+            foreach (VisitedMoon moon in Moons)
                 for (int i = 0; OnPath.Contains(moon.Name) && i < moon.CrossingUTs.Length; i++)
                 {
                     moon.Orbit.GetStateAtUT(moon.CrossingUTs[i] + offsetSeconds, out Vector3d now, out _);
@@ -236,7 +231,7 @@ namespace Parsek
             for (int b = 0; b < reach.Length; b++)
             {
                 MoonBend bend = bends.All[b];
-                Moon moon = Find(bend.Moon);
+                VisitedMoon moon = Find(bend.Moon);
                 for (int cell = 0; cell < ReachCells; cell++)
                 {
                     moon.PlaceOnLap(bend.CrossingUT, cell / (double)ReachCells, out Vector3d at, out Vector3d moving, out double turn);

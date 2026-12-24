@@ -36,15 +36,27 @@ namespace Parsek
             MissionRelaunchSchedule schedule,
             out string reason)
         {
+            if (stationLock.State == StationLockState.Locked && (schedule == null || !schedule.IsStationLocked))
+            {
+                reason = "no station-locked schedule";
+                return null;
+            }
+            return Read(stationLock, tree, memberWindows, committed, out reason);
+        }
+
+        /// <summary>The plan of <see cref="TryBuild"/> before there is a schedule: what a station-locked one
+        /// will hide after the dock. Pure apart from the installed link rule.</summary>
+        internal static LoopStationApproachPlan Read(
+            in StationLockResult stationLock,
+            RecordingTree tree,
+            IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows,
+            IReadOnlyList<Recording> committed,
+            out string reason)
+        {
             reason = null;
             if (stationLock.State != StationLockState.Locked || !stationLock.HaveCandidate)
             {
                 reason = "station not locked (" + stationLock.State.ToString() + ")";
-                return null;
-            }
-            if (schedule == null || !schedule.IsStationLocked)
-            {
-                reason = "no station-locked schedule";
                 return null;
             }
             if (tree == null || memberWindows == null || committed == null)
@@ -55,7 +67,7 @@ namespace Parsek
 
             StationMeetingCandidate candidate = stationLock.Candidate;
             StationMeetingCandidate dock = default;
-            bool haveDock = false;
+            bool haveDock = false, ownStation = false;
             if (stationLock.RouteFocus && stationLock.HaveDock)
             {
                 // The route's own destination dock, found by its UT (a second visit, or a dock
@@ -80,6 +92,11 @@ namespace Parsek
                     dock = docks[i];
                     haveDock = true;
                 }
+                // A station of the flight's own tree. The rest of the flight is drawn: only the docked
+                // stretch is the station's.
+                if (!haveDock)
+                    haveDock = ownStation = StationMeetingDiagnostic.TryFindDockWithStation(
+                        tree, memberWindows, committed, candidate.StationPid, candidate.StationGuid, candidate.UT, out dock);
             }
             if (!haveDock)
             {
@@ -92,7 +109,7 @@ namespace Parsek
             return BuildForDock(
                 dock, candidate.StationPid,
                 !string.IsNullOrEmpty(candidate.StationGuid) ? candidate.StationGuid : dock.StationGuid,
-                stationLock.LeadSeconds, stationLock.RouteFocus, tree, memberWindows, committed, out reason);
+                stationLock.LeadSeconds, stationLock.RouteFocus || ownStation, tree, memberWindows, committed, out reason);
         }
 
         /// <summary>

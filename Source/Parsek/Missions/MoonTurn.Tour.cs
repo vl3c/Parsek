@@ -44,9 +44,9 @@ namespace Parsek
             var aimed = new Dictionary<string, MoonBends>(StringComparer.Ordinal);
             var reached = new Dictionary<string, double[]>(StringComparer.Ordinal);
             for (int f = 0; f < (trip.TouchesPlanet ? 1 : moons.Moons.Count); f++)
-                foreach (MoonTour.Moon with in moons.Moons)
+                foreach (MoonTour.VisitedMoon with in moons.Moons)
                 {
-                    MoonTour.Moon followed = trip.TouchesPlanet ? null : moons.Moons[f];
+                    MoonTour.VisitedMoon followed = trip.TouchesPlanet ? null : moons.Moons[f];
                     if (ReferenceEquals(with, followed))
                         continue;
                     MoonTurn turn = OfPair(trip, moons, planet, followed, with);
@@ -81,30 +81,35 @@ namespace Parsek
 
         private double TourSilentSeconds => SilentSteps * PeriodSeconds;
 
+        // A moon that keeps to a path turning as fast as it goes round.
+        private static bool StaysOnPath(MoonTour.VisitedMoon moon)
+            => moon.FurthestMiss <= SeamlessShareOfReach * moon.ReachMeters
+               && (!moon.Touched || Math.Abs(moon.SpinRate - moon.Rate) <= SamePeriod * Math.Abs(moon.Rate));
+
         // The path follows one moon, or the ground when that is null, and a launch stands wherever the other
         // moon has come round to it.
         private static MoonTurn OfPair(
             in MoonTrip trip, MoonTour moons, in TrajectoryMath.BoundaryFrame.BodyRotation planet,
-            MoonTour.Moon followed, MoonTour.Moon with)
+            MoonTour.VisitedMoon followed, MoonTour.VisitedMoon with)
         {
             double planetRate = TwoPi / planet.RotationPeriod;
             double turnRate = followed != null ? followed.Rate : planetRate;
             bool AsFast(double rate) => Math.Abs(rate - turnRate) <= SamePeriod * Math.Abs(turnRate);
             bool anyTime = AsFast(with.Rate);
             // A path that follows a tilted or stretched orbit goes round unevenly, and no moon keeps to it.
-            bool even = followed == null || followed.StaysOnPath;
+            bool even = followed == null || StaysOnPath(followed);
             var onPath = new HashSet<string>(StringComparer.Ordinal);
             var shares = new Dictionary<string, double>(StringComparer.Ordinal);
             if (!trip.TouchesPlanet)
                 shares[trip.PlanetName] = turnRate / planetRate;
-            foreach (MoonTour.Moon moon in moons.Moons)
+            foreach (MoonTour.VisitedMoon moon in moons.Moons)
             {
-                if (even && moon.StaysOnPath && (ReferenceEquals(moon, with) || AsFast(moon.Rate)))
+                if (even && StaysOnPath(moon) && (ReferenceEquals(moon, with) || AsFast(moon.Rate)))
                     onPath.Add(moon.Name);
                 if (!moon.Touched)
                     shares[moon.Name] = turnRate / moon.SpinRate;
             }
-            MoonTour.Moon lead = followed ?? with;
+            MoonTour.VisitedMoon lead = followed ?? with;
             var turn = new MoonTurn(lead.Orbit, turnRate, lead.Rate, lead.Speed, lead.CrossingUTs)
             {
                 tour = moons.With(onPath),
@@ -115,7 +120,7 @@ namespace Parsek
                 PeriodSeconds = anyTime ? lead.Orbit.Period / AnyTimeSteps : TwoPi / Math.Abs(with.Rate - turnRate),
                 MissLimitMeters = double.PositiveInfinity,
             };
-            foreach (MoonTour.Moon moon in moons.Moons)
+            foreach (MoonTour.VisitedMoon moon in moons.Moons)
                 turn.MissLimitMeters = Math.Min(turn.MissLimitMeters, MissShareOfReach * moon.ReachMeters);
             turn.PathTurn = shares.Count == 0 ? LoopPathTurn.WithGround
                 : new LoopPathTurn(shares, followed != null ? turn.OverMeanTurn : (Func<double, double>)null);

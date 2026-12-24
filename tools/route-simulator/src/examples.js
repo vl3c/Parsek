@@ -68,7 +68,12 @@ const ksc = () => ({ ...KSC, h: 100, stay: 10 }),
     ["KSC past Tylo to Jool station", () => [ksc(), { ...OR("Jool", 3000), past: "Tylo" }]],
     ["Slingshots and rare windows"],
     ["KSC past Eve to Duna station", () => [ksc(), { ...DS(), tour: "eve-duna" }]],
-    ["KSC past Eve, Duna and Ike to Jool station", () => [ksc(), { ...OR("Jool", 3000), tour: "eve-duna-jool" }]],
+    [
+      "KSC past Eve, Duna and Ike to Jool station",
+      () => [ksc(), { ...OR("Jool", 3000), tour: "eve-duna-jool" }],
+      undefined,
+      "Duna turned the path of your flight by only 1 degree. So the Ideal leaves the pass by Duna and Ike out, and does not wait for them.",
+    ],
     ["KSC past Vall and Laythe to Tylo station", () => [ksc(), { ...OR("Tylo", 50), tour: "jool-moons" }]],
     ["KSC, Jool station, Eeloo station", () => [ksc(), OR("Jool", 3000), OR("Eeloo", 50)]],
     ["KSC to Moho base", () => [ksc(), GD("Moho", 5, 40)]],
@@ -104,16 +109,11 @@ const ksc = () => ({ ...KSC, h: 100, stay: 10 }),
       () => [ksc(), OR("Plock", 20)],
       "opm",
       // from the real orbits: docs/dev/research/route-and-loop-edge-cases-2026-12-23.md, question 4
-      "Flies about as long as your flight, within 20% (proposed; not worked out here). The cheapest path takes 22 to 77 years, depending on the window.",
+      "Flies about as long as your flight, within 20%. On the real orbits the cheapest path would take 22 to 77 years, depending on the window.",
     ],
     ["Urlum station to Neidon station", () => [OR("Urlum", 380), OR("Neidon", 310)], "opm"],
     ["Hale station to Ovok station", () => [OR("Hale", 5), OR("Ovok", 8)], "opm"],
   ];
-// ---- what the owner still has to decide, with the setups that show it. The numbers are those of docs/dev/research/route-and-loop-edge-cases-2026-12-23.md
+// ---- what the owner still has to decide: [question, recommended answer, the examples that show it]. Empty: all is answered
 const ASK = [
-  ["1", "May the ship leave its low orbit at any point of a lap?", "yes", `${ex(58, "&loop")} against ${ex(3, "&loop")} as looped missions, ${ex(45)}, ${ex(45, "&two=Kerbin,g,1;Kerbin,o,100,500,0,30", "a stretched orbit")}`],
-  ["2", "A pass that hardly bent the path: leave it out?", "yes, below 5 degrees", `${ex(39)}, a normal pass, and ${ex(40)}, where Duna turns the path by only 1 degree`],
-  ["3a", "To the Mun: a ship at every line-up?", "yes, two to three times as many deliveries", `${ex(4)}, ${ex(47)}`],
-  ["3b", "At most 20 ships at once?", "yes", `${ex(65)}, ${ex(69)}`],
-  ["4", "Keep the flight time?", "yes, within 20%, for at most 10% more fuel", ex(69)],
 ];
