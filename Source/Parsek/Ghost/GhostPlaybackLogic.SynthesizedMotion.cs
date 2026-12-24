@@ -1215,7 +1215,7 @@ namespace Parsek
 
                 // PRECEDENCE (risk 4): transition > tracking. A panel only tracks once it is fully
                 // deployed and nothing is animating it.
-                if (!IsDeployablePoseFullyDeployedForPart(state, s.partPersistentId))
+                if (!IsTrackedPanelFullyDeployed(state, s))
                 {
                     // DISCRIMINATOR 1 of 2. A tracking panel that never aims has exactly two
                     // possible reasons and they need opposite fixes; this line says which, so the
@@ -1228,7 +1228,7 @@ namespace Parsek
                         ParsekLog.VerboseRateLimited("GhostVisual",
                             $"sun-track-gate-{s.partPersistentId}",
                             $"Sun tracking held (gate closed) pid={s.partPersistentId}: " +
-                            DescribeDeployableGateForPart(state, s.partPersistentId), 30.0);
+                            DescribeDeployableGateForPart(state, s.partPersistentId, s.moduleIndex), 30.0);
                     }
 
                     // TRANSITION > TRACKING, in its strong form: while a clip is actually RUNNING
@@ -1238,7 +1238,7 @@ namespace Parsek
                     // the same frame and make the retract judder. Drop the bookkeeping and let S2
                     // own the transform; the ease-back below is only for a panel that is stowed
                     // and static, where nothing else is writing it.
-                    if (IsDeployableTransitionRunningForPart(state, s.partPersistentId))
+                    if (IsTrackedPanelMoving(state, s))
                     {
                         s.currentAngleDegrees = 0f;
                         s.hasAimed = false;
@@ -1380,7 +1380,7 @@ namespace Parsek
         /// <summary>The deployable gate's own state for one part, as a grep-stable one-liner. Shared
         /// by the runtime hold log and the in-game cell's failure message so both read alike.</summary>
         internal static string DescribeDeployableGateForPart(
-            GhostPlaybackState state, uint partPersistentId)
+            GhostPlaybackState state, uint partPersistentId, int moduleIndex = 0)
         {
             if (state?.deployableInfos == null)
                 return "deployable=no-dictionary (treated as deployed)";
@@ -1388,6 +1388,13 @@ namespace Parsek
                 || d == null)
             {
                 return "deployable=absent (treated as deployed)";
+            }
+            if (d.clips != null)
+            {
+                DeployableGhostInfo own = SelectDeployableClip(d, moduleIndex);
+                if (own == null) return $"deployable=present clips={d.clips.Count} midx={moduleIndex} has no clip";
+                if (d.breakSubtreeHidden) return "deployable=present breakSubtreeHidden=True";
+                d = own;
             }
             return "deployable=present"
                 + $" breakSubtreeHidden={d.breakSubtreeHidden}"
@@ -1408,8 +1415,8 @@ namespace Parsek
         {
             if (s == null) return "tracker=null";
             string gate = "gate="
-                + (IsDeployablePoseFullyDeployedForPart(state, s.partPersistentId) ? "open" : "closed")
-                + " " + DescribeDeployableGateForPart(state, s.partPersistentId);
+                + (IsTrackedPanelFullyDeployed(state, s) ? "open" : "closed")
+                + " " + DescribeDeployableGateForPart(state, s.partPersistentId, s.moduleIndex);
 
             Transform pivot = s.pivotTransform;
             if (pivot == null) return gate + " pivot=null";
@@ -1450,14 +1457,9 @@ namespace Parsek
             return false;
         }
 
-        /// <summary>True when the part has a deployable clip actually RUNNING this frame.</summary>
-        private static bool IsDeployableTransitionRunningForPart(
-            GhostPlaybackState state, uint partPersistentId)
-        {
-            if (state?.deployableInfos == null) return false;
-            return state.deployableInfos.TryGetValue(partPersistentId, out DeployableGhostInfo d)
-                && d != null && d.transitionActive;
-        }
+        /// <summary>True when the tracker's own deployable clip is actually RUNNING this frame.</summary>
+        private static bool IsTrackedPanelMoving(GhostPlaybackState state, SunTrackingGhostInfo s)
+            => FindDeployableClip(state, s.partPersistentId, s.moduleIndex)?.transitionActive == true;
 
         /// <summary>
         /// True when the surface's deployable clip is deployed or mid-transition, i.e. S2 owns its
@@ -1475,15 +1477,16 @@ namespace Parsek
         }
 
         /// <summary>
-        /// True when the part is safe for sun tracking: fully deployed with nothing animating. A
+        /// True when the tracker's panel is safe for sun tracking: fully deployed with nothing animating. A
         /// part with NO deployable family at all counts as deployed — a fixed tracking panel has no
-        /// stow pose to be caught in.
+        /// stow pose to be caught in. On a part with several deployables each one answers for itself
+        /// (stock tracks per module: a wing still folded does not turn because the other is out), and
+        /// one that names no clip is always out.
         /// </summary>
-        private static bool IsDeployablePoseFullyDeployedForPart(
-            GhostPlaybackState state, uint partPersistentId)
+        internal static bool IsTrackedPanelFullyDeployed(GhostPlaybackState state, SunTrackingGhostInfo s)
         {
             if (state?.deployableInfos == null) return true;
-            if (!state.deployableInfos.TryGetValue(partPersistentId, out DeployableGhostInfo d) || d == null)
+            if (!state.deployableInfos.TryGetValue(s.partPersistentId, out DeployableGhostInfo d) || d == null)
                 return true;
             // S6: a BROKEN panel closes the gate. The pivot may still carry a fully-deployed pose
             // from before the break (the recorder does not retract it - that is rule 1), so without
@@ -1498,6 +1501,12 @@ namespace Parsek
             // transform AND isTracking, which no stock part is: every tracking panel has a deploy
             // animation, so it always has an info.
             if (d.breakSubtreeHidden) return false;
+            if (d.clips != null)
+            {
+                if (s.alwaysExtended) return true;
+                d = SelectDeployableClip(d, s.moduleIndex);
+                if (d == null) return true;
+            }
             return d.currentDeployed && !d.transitionActive && d.deployFraction >= 1f - 1e-4f;
         }
 

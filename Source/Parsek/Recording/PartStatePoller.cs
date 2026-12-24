@@ -924,6 +924,8 @@ namespace Parsek
                 Part p = v.parts[i];
                 if (p == null) continue;
 
+                PollFurtherDeployables(p, deployedAnimateGenericModules, ut, sink, modPartModules);
+
                 // Avoid duplicate events for modules already tracked via dedicated handlers.
                 if (FlightRecorder.SkipsStandaloneAnimateGeneric(p, out int bayModuleIndex)) continue;
 
@@ -960,6 +962,26 @@ namespace Parsek
                             $"pid={evt.Value.partPersistentId} midx={evt.Value.moduleIndex}{sink.LabelSuffix("anim-generic")}");
                     }
                 }
+            }
+        }
+
+        /// <summary>The part's deployables after its first, each under its own module index
+        /// (<see cref="FurtherDeployables"/>); the end of a motion is the event, as for the first.</summary>
+        private static void PollFurtherDeployables(Part p, HashSet<ulong> deployedModules, double ut,
+            PartPollSink sink, List<ModPartModuleEntry> modPartModules)
+        {
+            int m = FurtherDeployables.Next(p, -1, out ModuleDeployablePart deployable);
+            if (m < 0 || ModPartModulePoll.OwnsDeploy(modPartModules, p)) return;
+            for (; m >= 0; m = FurtherDeployables.Next(p, m, out deployable))
+            {
+                if (!FurtherDeployables.TryReadEnd(deployable.deployState, out bool isExtended)) continue;
+                var evt = FlightRecorder.CheckAnimationGroupTransition(
+                    FlightRecorder.EncodeEngineKey(p.persistentId, m), p.persistentId,
+                    p.partInfo?.name ?? "unknown", isExtended, deployedModules, ut, m);
+                if (!evt.HasValue) continue;
+                sink.Events.Add(evt.Value);
+                ParsekLog.Verbose(sink.Tag, $"Part event: {evt.Value.eventType} '{evt.Value.partName}' " +
+                    $"pid={evt.Value.partPersistentId} midx={evt.Value.moduleIndex}{sink.LabelSuffix("further-deployable")}");
             }
         }
 

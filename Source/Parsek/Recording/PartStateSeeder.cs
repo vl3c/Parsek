@@ -490,6 +490,8 @@ namespace Parsek
         private static void SeedAnimateGeneric(Part p, ModuleCargoBay cargo,
             PartTrackingSets sets, string logTag)
         {
+            SeedFurtherDeployables(p, sets, logTag);
+
             // Delegate to FlightRecorder's canonical exclusion check (avoids duplication)
             if (FlightRecorder.SkipsStandaloneAnimateGeneric(p, out int bayModuleIndex)) return;
 
@@ -508,6 +510,21 @@ namespace Parsek
                     ParsekLog.Verbose(logTag,
                         $"Seeded already-deployed AnimateGeneric: '{p.partInfo?.name}' pid={p.persistentId} midx={m}");
                 }
+            }
+        }
+
+        /// <summary>The part's extended deployables after its first (<see cref="FurtherDeployables"/>),
+        /// in the ModuleAnimateGeneric set the poll keeps them in.</summary>
+        private static void SeedFurtherDeployables(Part p, PartTrackingSets sets, string logTag)
+        {
+            int m = FurtherDeployables.Next(p, -1, out ModuleDeployablePart deployable);
+            if (m < 0 || ModPartModulePoll.OwnsDeploy(p)) return;
+            for (; m >= 0; m = FurtherDeployables.Next(p, m, out deployable))
+            {
+                if (!FurtherDeployables.TryReadEnd(deployable.deployState, out bool extended) || !extended) continue;
+                sets.deployedAnimateGenericModules.Add(FlightRecorder.EncodeEngineKey(p.persistentId, m));
+                ParsekLog.Verbose(logTag,
+                    $"Seeded already-extended further deployable: '{p.partInfo?.name}' pid={p.persistentId} midx={m}");
             }
         }
 

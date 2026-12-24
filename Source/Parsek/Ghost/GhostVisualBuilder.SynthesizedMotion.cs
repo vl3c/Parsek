@@ -620,6 +620,7 @@ namespace Parsek
                         prefab, module, persistentId, modelRoot, modelNode, cloneMap);
                     if (tracker != null)
                     {
+                        tracker.moduleIndex = i;
                         if (result.sunTrackers == null)
                             result.sunTrackers = new List<SunTrackingGhostInfo>();
                         result.sunTrackers.Add(tracker);
@@ -783,6 +784,8 @@ namespace Parsek
                 partPersistentId = persistentId,
                 pivotTransform = ghostPivot,
                 neutralRotation = ghostPivot.localRotation,
+                alwaysExtended = PartStateSeeder.DeployableHasNoPoseAnimation(deployable.animationName)
+                    || FlightRecorder.IsPlaceholderClip(deployable.animationName),
                 target = deployable.trackingMode,
                 alignmentOffsetDegrees = deployable.TrackingAlignmentOffset,
                 // Stock ModuleDeployableSolarPanel rotates its pivot about the pivot's local up.

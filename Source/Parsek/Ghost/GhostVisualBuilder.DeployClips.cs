@@ -200,6 +200,57 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Joins the part's further deployables (<see cref="FurtherDeployables"/>) to its first one's
+        /// info, one clip each, and returns the first; the info as it was on a part without one. The
+        /// first takes the events of the part (index 0), with an empty info when its own clip moves
+        /// nothing, so that they move no sibling.
+        /// </summary>
+        private static DeployableGhostInfo JoinFurtherDeployables(
+            Part prefab, ModuleDeployablePart first, DeployableGhostInfo firstInfo, Transform modelNode,
+            uint persistentId, string partName)
+        {
+            int m = FurtherDeployables.Next(prefab, -1, out ModuleDeployablePart module);
+            if (m < 0 || (HasModPartVisualModule(prefab) && ModPartModulePoll.OwnsFamily(prefab, ModPartStateFamily.Deploy)
+                && !FlightRecorder.StockPosesDeploy(prefab)))
+                return firstInfo;
+            var modules = new List<DeployClipModule>
+            {
+                new DeployClipModule { moduleIndex = prefab.Modules.IndexOf(first), animationName = first.animationName },
+            };
+            var infos = new List<DeployableGhostInfo> { firstInfo };
+            int built = 0;
+            for (; m >= 0; m = FurtherDeployables.Next(prefab, m, out module))
+            {
+                DeployableGhostInfo info = ResolveSampledStatesToDeployableInfo(
+                    prefab, SampleStandaloneAnimateGenericStates(prefab, module.animationName, null),
+                    modelNode, persistentId, partName, "FurtherDeployable", logUnresolved: true);
+                if (info != null) built++;
+                modules.Add(new DeployClipModule { moduleIndex = m, animationName = module.animationName });
+                infos.Add(info);
+            }
+            if (built == 0) return firstInfo;
+            var clips = new List<DeployableGhostInfo>();
+            for (int i = 0; i < infos.Count; i++)
+            {
+                DeployableGhostInfo clip = infos[i] ?? new DeployableGhostInfo
+                {
+                    partPersistentId = persistentId,
+                    transforms = new List<DeployableTransformState>(),
+                };
+                JoinDeployClip(clips, clip, prefab, modules[i]);
+                // Stock plays a deployable's clip at speed 1 in flight and the event marks its end.
+                if (infos[i] != null)
+                    StampEndMarkedDeployMotion(clip, partName, persistentId, "Deployable", 1f, 1f, 1f);
+            }
+            clips[0].takesPartEvents = true;
+            GhostPlaybackLogic.BindSharedDeployTransforms(clips);
+            ParsekLog.VerboseRateLimited("GhostVisual", $"further-deployables-{partName}",
+                $"    Further deployables '{partName}' pid={persistentId}: modules={modules.Count} moving={built} " +
+                $"sharedTransforms={clips[0].sharedPoses?.Count ?? 0} [{DescribeDeployClips(clips, modules)}]", 60.0);
+            return clips[0];
+        }
+
+        /// <summary>
         /// One info per control surface / airbrake module of a part with two or more, joined by
         /// <see cref="DeployableGhostInfo.clips"/> (a flap and its slat, a pair of brake plates);
         /// returns the first. Null on a part with one, or when none finds its transform.

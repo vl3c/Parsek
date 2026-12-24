@@ -33,14 +33,17 @@ namespace Parsek
         /// <summary>
         /// Pure: the clip an event of <paramref name="moduleIndex"/> moves. On a part with one
         /// deploy module that is its clip whatever the index says; on a part with several, the
-        /// clip of that module, or null when it was not built.
+        /// clip of that module, or null when it was not built. The events of a part's first stock
+        /// deployable carry index 0 wherever the module stands
+        /// (<see cref="DeployableGhostInfo.takesPartEvents"/>), and no module before it has a clip.
         /// </summary>
         internal static DeployableGhostInfo SelectDeployableClip(DeployableGhostInfo primary, int moduleIndex)
         {
             if (primary?.clips == null) return primary;
             List<DeployableGhostInfo> clips = primary.clips;
             for (int i = 0; i < clips.Count; i++)
-                if (moduleIndex == CargoBayClip ? clips[i].cargoBay : clips[i].moduleIndex == moduleIndex) return clips[i];
+                if (moduleIndex == CargoBayClip ? clips[i].cargoBay
+                    : clips[i].moduleIndex == moduleIndex || (moduleIndex == 0 && clips[i].takesPartEvents)) return clips[i];
             return null;
         }
 

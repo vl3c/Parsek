@@ -340,7 +340,7 @@ namespace Parsek
                 // a differently-named subclass still resolves.
                 if (!baseline.deployableExtended.HasValue && !baseline.deployableBroken)
                 {
-                    string deployState = module.GetValue("deployState");
+                    string deployState = FurtherDeployables.SavedState(module);
                     if (!string.IsNullOrEmpty(deployState))
                     {
                         hasHandlerBesideBay = true;
@@ -366,7 +366,7 @@ namespace Parsek
                         // EXTENDING / RETRACTING remain mid-travel: no opinion, prefab stow stands.
                     }
                 }
-                else if (module.GetValue("deployState") != null)
+                else if (FurtherDeployables.SavedState(module) != null)
                 {
                     hasHandlerBesideBay = true;
                     hasEarlierDeployableFamily = true;
@@ -424,6 +424,8 @@ namespace Parsek
                 baseline.deployableExtended = null;
                 baseline.cargoBayOpen = null;
             }
+            else if (baseline.deployModuleStates == null)
+                baseline.deployModuleStates = FurtherDeployables.ReadSaved(modules);
             ReadSnapshotModPartModules(
                 modules, hasDedicatedAnimateHandler && !modPosesInStockPlace, !hasDedicatedAnimateHandler, baseline);
             ReadSnapshotEngineModeClip(modules, baseline);
