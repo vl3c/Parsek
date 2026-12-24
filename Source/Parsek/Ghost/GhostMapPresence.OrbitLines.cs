@@ -84,6 +84,11 @@ namespace Parsek
                 && TryResolveCirclingSegments(
                     committedIndex, liveCurrentUT, loopUnits, out List<OrbitSegment> circling, out _, out _))
                 return circling;
+            if (unit.DrawsEachLaunch)
+            {
+                windowIndex = GhostPlaybackLogic.ResolveReaimWindow(unit, liveCurrentUT, copyCycle);
+                return unit.PathOf(windowIndex)?.OrbitsOf(committedIndex, recorded) ?? recorded;
+            }
             if (GhostPlaybackLogic.TryGetAimedLaunch(
                     unit, liveCurrentUT, copyCycle, out MoonTurn moon, out double offsetSeconds, out long aimedCycle)
                 && moon.TryGetAimedSegments(recordingId, recorded, offsetSeconds, out List<OrbitSegment> aimed, out _))
@@ -188,9 +193,16 @@ namespace Parsek
             long copyCycle = GhostPlaybackLogic.PrimaryCopyCycle)
         {
             launchBodies = default(TurnedBodies);
+            if (string.IsNullOrEmpty(recordingId) || recorded == null || loopUnits == null
+                || !loopUnits.TryGetUnitForMember(committedIndex, out GhostPlaybackLogic.LoopUnit unit))
+                return null;
+            if (unit.DrawsEachLaunch)
+            {
+                launchBodies.AllBut = unit.AimedRootBody;
+                return ResolveEffectiveMapOrbitSegments(
+                    committedIndex, recordingId, recorded, liveCurrentUT, loopUnits, out _, copyCycle);
+            }
             if (!Parsek.Reaim.OrbitDepartureTurn.IsSwitchOn
-                || string.IsNullOrEmpty(recordingId) || recorded == null || loopUnits == null
-                || !loopUnits.TryGetUnitForMember(committedIndex, out GhostPlaybackLogic.LoopUnit unit)
                 || !unit.IsReaim || !unit.ReaimPlan.HasValue || !unit.ReaimSchedule.HasValue)
                 return null;
             Parsek.Reaim.ReaimMissionPlan plan = unit.ReaimPlan.Value;
@@ -1231,6 +1243,8 @@ namespace Parsek
             if (windowIndex < 0 || loopUnits == null
                 || !loopUnits.TryGetUnitForMember(committedIndex, out GhostPlaybackLogic.LoopUnit unit))
                 return 0UL;
+            if (unit.DrawsEachLaunch)
+                return OrbitListDigest(unit.PathOf(windowIndex)?.OrbitsOf(committedIndex, recorded));
             // Cycles count from 0 again on another schedule, so the launch itself is the key.
             if (unit.Launches.TryGetAimedLaunch(windowIndex, out _, out double offsetSeconds))
                 return (ulong)System.BitConverter.DoubleToInt64Bits(offsetSeconds) | 1UL;

@@ -36,6 +36,8 @@ namespace Parsek.Reaim
     internal interface ITourBodies
     {
         TourBody Find(string name);
+        /// <summary>The world the Space Center is on.</summary>
+        string HomeName { get; }
     }
 
     /// <summary>Remembers what another answered: a search asks for the same few bodies many thousand times.</summary>
@@ -45,6 +47,19 @@ namespace Parsek.Reaim
         private readonly Dictionary<string, TourBody> known = new Dictionary<string, TourBody>(StringComparer.Ordinal);
 
         internal TourBodyMemo(ITourBodies from) { this.from = from; }
+
+        public string HomeName => from.HomeName;
+
+        /// <summary>The year the waits are counted in: a lap of the home world, or of the planet it is a moon of, round the
+        /// root. NaN when there is none.</summary>
+        internal double HomeYearSeconds()
+        {
+            TourBody home = Find(HomeName);
+            for (TourBody parent; home != null && (parent = Find(home.Parent)) != null; home = parent)
+                if (parent.Parent == null)
+                    return home.LapSeconds;
+            return double.NaN;
+        }
 
         public TourBody Find(string name)
         {

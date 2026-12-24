@@ -21,7 +21,7 @@ namespace Parsek
         internal static long ResolveReaimWindow(
             in LoopUnit unit, double liveUT, long copyCycle = PrimaryCopyCycle)
         {
-            if (!unit.IsReaim)
+            if (!unit.IsReaim && !unit.DrawsEachLaunch)
                 return -1;
             if (copyCycle != PrimaryCopyCycle)
                 return copyCycle >= 0 ? copyCycle : -1;

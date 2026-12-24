@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
 
 namespace Parsek.Reaim
 {
@@ -9,49 +11,77 @@ namespace Parsek.Reaim
     /// samples by the loop turn-back (<see cref="Clock"/>), which every scene asks. Between the planets there are
     /// only the aimed arcs, flown by the recordings of the ship's own line.
     /// </summary>
-    internal sealed class TourPath
+    internal sealed class TourPath : ILaunchPath
     {
+        private readonly MissionTour tour;
         private readonly TourPlan plan;
         private readonly TourLaunch launch;
 
         /// <summary>The launch's turns, as the body-fixed samples take them.</summary>
-        internal LaunchCutClock Clock { get; }
+        public LaunchCutClock Clock { get; }
 
-        internal TourPath(TourPlan plan, TourLaunch launch, ITourBodies bodies)
+        internal TourPath(MissionTour tour, TourLaunch launch)
         {
-            this.plan = plan;
+            this.tour = tour;
+            plan = tour.Plan;
             this.launch = launch;
-            Func<string, double, double> groundAngleDeg = (name, ut) => bodies.Find(name)?.GroundAngleDeg(ut) ?? double.NaN;
+            Func<string, double, double> groundAngleDeg = (name, ut) => tour.Bodies.Find(name)?.GroundAngleDeg(ut) ?? double.NaN;
             var turns = new LaunchSideTurn[plan.Pieces.Count];
             for (int i = 0; i < turns.Length; i++)
-                turns[i] = LaunchSideTurn.OfPiece(launch.Aim.Turn[i], FromUT(i), UntilUT(i), plan.Pieces[i].Planet, groundAngleDeg);
+                turns[i] = LaunchSideTurn.OfPiece(launch.Aim.Turn[i], plan.FromUT(i), plan.UntilUT(i), plan.Pieces[i].Planet, groundAngleDeg);
             Clock = LaunchCutClock.OfTour(turns);
         }
 
-        // A recorded time before the span belongs to the first piece, one after it to the last: a dropped stage may
-        // outlast the flight.
-        private double FromUT(int piece) => plan.Pieces[piece].HasEntry ? plan.Pieces[piece].EntryUT : double.NegativeInfinity;
-
-        private double UntilUT(int piece) => plan.Pieces[piece].HasExit ? plan.Pieces[piece].ExitUT : double.PositiveInfinity;
-
         /// <summary>True when what was recorded at <paramref name="recordedUT"/> is drawn, turned; false on the way
         /// between two planets. Pure.</summary>
-        internal bool IsNearAPlanet(double recordedUT) => PieceAt(recordedUT) >= 0;
+        internal bool IsNearAPlanet(double recordedUT) => plan.PieceAt(recordedUT) >= 0;
 
         internal bool TryGetTurnAt(double recordedUT, out TrajectoryMath.AxisTurn turn)
         {
-            int i = PieceAt(recordedUT);
+            int i = plan.PieceAt(recordedUT);
             turn = i >= 0 ? launch.Aim.Turn[i] : default(TrajectoryMath.AxisTurn);
             return i >= 0;
         }
 
-        private int PieceAt(double recordedUT)
+        public bool FliesAnArcAt(string recordingId, double recordedUT)
+            => !IsNearAPlanet(recordedUT) && recordedUT <= tour.LineUntilUT(recordingId);
+
+        // Drawn every frame, so each is made once.
+        private readonly Dictionary<int, KeyValuePair<IPlaybackTrajectory, ReaimedTrajectory>> drawn =
+            new Dictionary<int, KeyValuePair<IPlaybackTrajectory, ReaimedTrajectory>>();
+        private readonly Dictionary<int, KeyValuePair<List<OrbitSegment>, List<OrbitSegment>>> orbits =
+            new Dictionary<int, KeyValuePair<List<OrbitSegment>, List<OrbitSegment>>>();
+
+        public IPlaybackTrajectory Of(int member, IPlaybackTrajectory recorded)
         {
-            for (int i = 0; i < plan.Pieces.Count; i++)
-                if (recordedUT >= FromUT(i) && recordedUT <= UntilUT(i))
-                    return i;
-            return -1;
+            if (recorded == null)
+                return null;
+            if (!drawn.TryGetValue(member, out KeyValuePair<IPlaybackTrajectory, ReaimedTrajectory> made)
+                || !ReferenceEquals(made.Key, recorded))
+                drawn[member] = made = new KeyValuePair<IPlaybackTrajectory, ReaimedTrajectory>(recorded,
+                    Of(recorded, tour.LineUntilUT(member))
+                        // No part in the launch: over before it begins.
+                        ?? new ReaimedTrajectory(recorded, Clock, new List<OrbitSegment>(), new List<PartEvent>(),
+                            recorded.StartUT, recorded.StartUT - 1.0));
+            return made.Value;
         }
+
+        public List<OrbitSegment> OrbitsOf(int member, List<OrbitSegment> recorded)
+        {
+            if (!orbits.TryGetValue(member, out KeyValuePair<List<OrbitSegment>, List<OrbitSegment>> made)
+                || !ReferenceEquals(made.Key, recorded))
+            {
+                bool any = tour.TryGetWindow(member, out double from, out double until);
+                orbits[member] = made = new KeyValuePair<List<OrbitSegment>, List<OrbitSegment>>(recorded,
+                    any ? SegmentsOf(recorded, tour.LineUntilUT(member), from, until) : new List<OrbitSegment>());
+            }
+            return made.Value;
+        }
+
+        /// <summary>How well the launch fits, for the log.</summary>
+        public override string ToString()
+            => string.Format(CultureInfo.InvariantCulture, "way={0} corner={1:F1} misfit={2:F0}",
+                string.Join("-", plan.Pieces.Select(p => p.Planet)), launch.Aim.CornerDeg, launch.Aim.SpeedMisfit);
 
         /// <summary>
         /// <paramref name="recorded"/> as this launch flies it. Up to <paramref name="lineUntilUT"/>
@@ -61,22 +91,25 @@ namespace Parsek.Reaim
         internal ReaimedTrajectory Of(IPlaybackTrajectory recorded, double lineUntilUT)
         {
             double from = recorded.StartUT, until = recorded.EndUT;
-            bool onLine = lineUntilUT > from;
-            if (!onLine && !ClipToAPiece(ref from, ref until))
+            if (!plan.Clip(lineUntilUT, ref from, ref until))
                 return null;
-            if (onLine && lineUntilUT < until)
-                until = IsNearAPlanet(lineUntilUT) ? Math.Min(until, UntilUT(PieceAt(lineUntilUT))) : lineUntilUT;
+            List<OrbitSegment> segments = SegmentsOf(recorded.OrbitSegments, lineUntilUT, from, until);
+            return new ReaimedTrajectory(recorded, Clock, segments, EventsOf(recorded.PartEvents), from, until);
+        }
+
+        private List<OrbitSegment> SegmentsOf(List<OrbitSegment> recorded, double lineUntilUT, double from, double until)
+        {
             var segments = new List<OrbitSegment>();
-            foreach (OrbitSegment s in recorded.OrbitSegments ?? new List<OrbitSegment>())
+            foreach (OrbitSegment s in recorded ?? new List<OrbitSegment>())
                 for (int i = 0; i < plan.Pieces.Count; i++)
                     if (!string.Equals(s.bodyName, plan.Root, StringComparison.Ordinal))
-                        Add(segments, launch.Aim.Turn[i].Turn(s), Math.Max(from, FromUT(i)), Math.Min(until, UntilUT(i)));
-            if (onLine)
+                        Add(segments, launch.Aim.Turn[i].Turn(s), Math.Max(from, plan.FromUT(i)), Math.Min(until, plan.UntilUT(i)));
+            if (lineUntilUT > from)
                 foreach (OrbitSegment s in launch.Segments)
                     if (string.Equals(s.bodyName, plan.Root, StringComparison.Ordinal))
                         Add(segments, s, from, until);
             segments.Sort((a, b) => a.startUT.CompareTo(b.startUT));
-            return new ReaimedTrajectory(recorded, Clock, segments, EventsOf(recorded.PartEvents), from, until);
+            return segments;
         }
 
         private static void Add(List<OrbitSegment> to, OrbitSegment s, double from, double until)
@@ -85,22 +118,6 @@ namespace Parsek.Reaim
             s.endUT = Math.Min(s.endUT, until);
             if (s.endUT > s.startUT)
                 to.Add(s);
-        }
-
-        // A dropped stage or a lander belongs to the planet it was recorded at first: what follows the ship out of that
-        // planet's space without being the ship has no arc.
-        private bool ClipToAPiece(ref double from, ref double until)
-        {
-            for (int i = 0; i < plan.Pieces.Count; i++)
-            {
-                double start = Math.Max(from, FromUT(i)), end = Math.Min(until, UntilUT(i));
-                if (end <= start)
-                    continue;
-                from = start;
-                until = end;
-                return true;
-            }
-            return false;
         }
 
         /// <summary>
@@ -119,7 +136,7 @@ namespace Parsek.Reaim
                 bool near = IsNearAPlanet(e.ut);
                 if (near && held.Count > 0)
                 {
-                    double edgeUT = plan.Pieces[PieceAt(e.ut)].EntryUT;
+                    double edgeUT = plan.Pieces[plan.PieceAt(e.ut)].EntryUT;
                     foreach (PartEvent h in held)
                     {
                         PartEvent lit = h;

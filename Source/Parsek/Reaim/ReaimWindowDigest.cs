@@ -15,7 +15,7 @@ namespace Parsek.Reaim
     /// </summary>
     internal static class ReaimWindowDigest
     {
-        private const ulong OffsetBasis = 14695981039346656037UL;
+        internal const ulong OffsetBasis = 14695981039346656037UL;
         private const ulong Prime = 1099511628211UL;
 
         /// <summary>Test-only: how many digests were computed (the per-read cost gate counts them;
@@ -146,7 +146,7 @@ namespace Parsek.Reaim
             return h;
         }
 
-        private static ulong MixSegment(ulong h, OrbitSegment s)
+        internal static ulong MixSegment(ulong h, OrbitSegment s)
         {
             h = Mix(h, s.startUT);
             h = Mix(h, s.endUT);
@@ -169,7 +169,7 @@ namespace Parsek.Reaim
             return h;
         }
 
-        private static ulong Mix(ulong h, double value)
+        internal static ulong Mix(ulong h, double value)
         {
             return Mix(h, (ulong)BitConverter.DoubleToInt64Bits(value));
         }
@@ -179,12 +179,12 @@ namespace Parsek.Reaim
             return MixByte(h, value ? (byte)1 : (byte)0);
         }
 
-        private static ulong Mix(ulong h, int value)
+        internal static ulong Mix(ulong h, int value)
         {
             return Mix(h, (ulong)(uint)value);
         }
 
-        private static ulong Mix(ulong h, string value)
+        internal static ulong Mix(ulong h, string value)
         {
             if (value == null)
                 return Mix(h, -1);

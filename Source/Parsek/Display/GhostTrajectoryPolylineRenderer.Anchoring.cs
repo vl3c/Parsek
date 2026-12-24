@@ -198,18 +198,18 @@ namespace Parsek.Display
                 filter.Coasts = coasts;
                 return true;
             }
-            if (!unit.IsReaim || !unit.ReaimPlan.HasValue)
+            if (!unit.FliesAimedOrbits)
                 return false;
             List<OrbitSegment> resolved = GhostMapPresence.ResolveEffectiveMapOrbitSegments(
                 recordingIndex, rec.RecordingId, rec.OrbitSegments, currentUT, loopUnits, out long _, copyCycle);
             if (resolved == null || ReferenceEquals(resolved, rec.OrbitSegments))
                 return false;
-            if (!string.IsNullOrEmpty(unit.ReaimPlan.Value.CommonAncestor))
+            if (!string.IsNullOrEmpty(unit.AimedRootBody))
             {
                 filter.Transfer = resolved;
-                filter.TransferBody = unit.ReaimPlan.Value.CommonAncestor;
+                filter.TransferBody = unit.AimedRootBody;
             }
-            filter.Coasts = unit.ReaimPlan.Value.MoonExitAim?.AimedPartOf(rec.RecordingId, resolved);
+            filter.Coasts = unit.ReaimPlan?.MoonExitAim?.AimedPartOf(rec.RecordingId, resolved);
             return filter.Any;
         }
 
