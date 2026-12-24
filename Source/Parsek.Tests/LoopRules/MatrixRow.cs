@@ -201,5 +201,8 @@ namespace Parsek.Tests.LoopRules
         // A route's run ends at the dock, where the ship's line ends docked and not landed, so its way in is not turned to the
         // ground of the planet (OrbitArrivalTurn.LineEndsOnTargetSurface, not-landing): it waits at the edge and comes in with a step.
         internal const string BaseNoLanding = "ROUTE-ENDING-AT-A-BASE-NOT-AIMED";
+        // An approach recorded with the station placed beside the ship, not the ship beside the station, is drawn where it was
+        // flown over the moon: it ends beside the live station by what the station passes the meeting point off.
+        internal const string OldApproach = "MOON-STATION-DOCK-OFF-WITH-AN-OLD-RECORDING";
     }
 }

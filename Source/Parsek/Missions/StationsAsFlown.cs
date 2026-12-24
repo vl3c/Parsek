@@ -26,7 +26,7 @@ namespace Parsek
     /// meets in orbit is answered as live while the live one matches every meeting the loop is timed by,
     /// else as recorded (<see cref="StationLiveOrbit.AsRecorded"/>). Any other vessel is answered as live.
     /// </summary>
-    internal sealed class StationsAsFlown : IBodyInfo, IStationGeometrySource, IMoonOrbitSource, IBodyOrbitLimitsSource, Reaim.ITourBodies
+    internal sealed class StationsAsFlown : IBodyInfo, IStationGeometrySource, IMoonOrbitSource, IBodyOrbitLimitsSource, Reaim.ITourBodies, ILaunchClock
     {
         // The orbits tried from the newest back, each a search round the orbit.
         private const int MaxOrbitsTried = 64;
@@ -89,6 +89,8 @@ namespace Parsek
             for (int i = 0; i < stations.Count; i++)
                 Judge(stations[i]);
         }
+
+        public double NowUT => bodies is ILaunchClock clock ? clock.NowUT : double.NaN;
 
         /// <summary>
         /// The source a build of <paramref name="mission"/> reads its stations from: itself for a mission that

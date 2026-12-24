@@ -38,7 +38,7 @@ tier = "operator"
 # The leftover, the applied skew, the dock origin word (skewed-clock when the leftover is
 # positive, window-end otherwise) and every number are read from the flight.
 #
-# TIMING (RE-PINNED 2026-12-24, NOT FLOWN with these numbers). A loop from the ground turns its
+# TIMING (re-pinned and flown green 2026-12-24). A loop from the ground turns its
 # whole flight onto the station's pass (docs/dev/route-and-loop-rules.md, "ground-to-station"), so
 # it leaves on the first pass it can meet, 20220.17, and adds no lap; before it left at 65039.35
 # with nine. On the launch's timeline (relaunchUt = the `slp` launch;
