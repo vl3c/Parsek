@@ -2123,9 +2123,9 @@ invocation: one machine lock, one Parsek.Tests build, one coverage refresh.
   `modded-bluedog` (modded-restock plus the part packs, operator part parity lanes only), then
   `modded-discovery` (stock-minimal plus ResearchBodies, operator lane RBD-1 only), then
   `modded-procedural` (modded-restock plus the procedural part mods, operator lanes PP-49 /
-  PP-50 only), then `modded-nertea` (modded-compat plus Nertea's engine and tank
-  packs, operator lanes PP-53 to PP-56 only), then `modded-b9aero` (B9 Aerospace, SXT Continued and Ven's Stock Revamp, operator
-  lanes PP-58 to PP-61 only), then `modded-stations` (modded-restock plus the station, shuttle and surface part
+  PP-50 only), then `modded-nertea` (modded-compat plus Nertea's engine and tank packs, operator
+  lanes PP-53 to PP-56 only), then `modded-b9aero` (B9 Aerospace, SXT Continued and Ven's Stock Revamp,
+  operator lanes PP-58 to PP-61 only), then `modded-stations` (modded-restock plus the station, shuttle and surface part
   packs, operator lanes PP-62 to PP-65 only), then `stock-nofixes` (stock-minimal without
   KSPCommunityFixes, operator lanes NCF-1 to NCF-3 only); inside that, spec file order. A test pins that every
   `hlib.TIERS` member is either flown or named in `FULL_RUN_EXCLUDED_TIERS`

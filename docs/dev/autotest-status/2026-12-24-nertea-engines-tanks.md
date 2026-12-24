@@ -1,0 +1,10 @@
+# PP-53 to PP-56: Nertea's engines and tanks beside their replays
+
+AUTHORED 2026-12-24, never flown (branch `agent/project-thread-n9jjzq`, todo NERTEA-PARTS-2). New install profile `modded-nertea` (modded-compat plus Kerbal Atomics, Cryogenic Engines, Cryo Tanks, Far Future Technologies, SpaceDust and SystemHeat; kRPC port base 50340). Four lanes over the same packs: stowed, deployed states, effects, motion. The sweeps have a new family, `mod-deploy`: a mod's own deploying module is pressed by the button its table row names, SpaceDust's three so far.
+
+| Test case | Tier | Parsek surface verified | Coverage cells |
+| --- | --- | --- | --- |
+| PP-53-part-parity-nertea-stowed | operator (modded-nertea; tag `pending-flight`) | **AUTHORED 2026-12-24, NEVER FLOWN** (todo NERTEA-PARTS-2). PP-28's shape: the parts of Kerbal Atomics, Cryogenic Engines, Cryo Tanks, Far Future Technologies and SpaceDust stowed in every skin, about 284 cases, two steps. Instrument gates gate, part verdicts report-only | D14 kerbin, sandbox, scene-flight |
+| PP-54-part-parity-nertea-states | operator (modded-nertea; tag `pending-flight`) | **AUTHORED 2026-12-24, NEVER FLOWN** (todo NERTEA-PARTS-2). PP-29's shape: the same packs in every orbit state case, with the family `mod-deploy` for SpaceDust's own modules, two steps, then the in-game category `NerteaParts` (5 cells). Instrument gates gate, part verdicts report-only | D14 kerbin, sandbox, scene-flight |
+| PP-55-part-parity-nertea-fx | operator (modded-nertea; tag `pending-flight`) | **AUTHORED 2026-12-24, NEVER FLOWN** (todo NERTEA-PARTS-2). PP-8's shape: the same packs' plumes, puffs, glow and lamp light on the test stand, about 140 cases, five steps. Instrument gates gate, part verdicts report-only | D14 kerbin, sandbox, scene-flight |
+| PP-56-part-parity-nertea-motion | operator (modded-nertea; tag `pending-flight`) | **AUTHORED 2026-12-24, NEVER FLOWN** (todo NERTEA-PARTS-2). PP-14's shape: the same packs' moving parts live through their motion, two steps. Instrument gates gate, part verdicts report-only | D14 kerbin, sandbox, scene-flight |
