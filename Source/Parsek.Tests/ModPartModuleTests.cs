@@ -300,6 +300,8 @@ namespace Parsek.Tests
         {
             public Action<double> Poll;
             public Func<List<PartEvent>> Events;
+            /// <summary>What the active recorder writes as it hands its ship to the background recorder.</summary>
+            public Action HandOver;
         }
 
         /// <summary>A recorder's own checks by name; the mod part modules' when none is named.</summary>
@@ -320,6 +322,7 @@ namespace Parsek.Tests
                     polls.ForEach(mi => mi.Invoke(rec, new object[] { v }));
                 },
                 Events = () => rec.PartEvents,
+                HandOver = rec.WritePendingModPoses,
             };
         }
 

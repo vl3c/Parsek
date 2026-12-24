@@ -670,6 +670,22 @@ namespace Parsek
             }
         }
 
+        /// <summary>
+        /// Writes every pose target still waiting out its <see cref="ModPoseRow.settleSeconds"/>, dated where
+        /// it began. For the hand-over to the background recorder, which takes the live target as known.
+        /// </summary>
+        internal static void WritePendingPoses(
+            List<ModPartModuleEntry> cached, Dictionary<ulong, float> poseTargets, PartPollSink sink)
+        {
+            for (int m = 0; cached != null && m < cached.Count; m++)
+            {
+                ModPartModuleEntry e = cached[m];
+                for (int n = 0; e.poses != null && e.part != null && n < e.poses.Count; n++)
+                    Append(ModPartPoses.TakePending(e.poses[n], e.part.persistentId,
+                        e.part.partInfo?.name ?? "unknown", poseTargets), e, sink);
+            }
+        }
+
         private static PartEvent? CheckBroken(
             ModPartModuleEntry e, string partName, ModPartStateSets sets, double ut)
         {

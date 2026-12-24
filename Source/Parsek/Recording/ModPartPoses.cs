@@ -155,23 +155,34 @@ namespace Parsek
                 entry.pendingSinceUT = double.NaN;
                 return null;
             }
-            double since = ut;
-            if (entry.row.settleSeconds > 0.0)
+            if (entry.row.settleSeconds <= 0.0) return Write(entry, read.Value, pid, partName, targets, ut);
+            if (double.IsNaN(entry.pendingSinceUT) || entry.pendingTarget != read.Value)
             {
-                if (double.IsNaN(entry.pendingSinceUT) || entry.pendingTarget != read.Value)
-                {
-                    entry.pendingTarget = read.Value;
-                    entry.pendingSinceUT = ut;
-                }
-                since = entry.pendingSinceUT;
-                if (ut - since < entry.row.settleSeconds) return null;
-                entry.pendingSinceUT = double.NaN;
+                entry.pendingTarget = read.Value;
+                entry.pendingSinceUT = ut;
             }
-            SetTarget(targets, key, read.Value);
+            return ut - entry.pendingSinceUT < entry.row.settleSeconds
+                ? null : TakePending(entry, pid, partName, targets);
+        }
+
+        /// <summary>The event of a target still waiting, dated where it began; null when none waits.</summary>
+        internal static PartEvent? TakePending(
+            ModPartPoseEntry entry, uint pid, string partName, Dictionary<ulong, float> targets)
+        {
+            if (targets == null || double.IsNaN(entry.pendingSinceUT)) return null;
+            double since = entry.pendingSinceUT;
+            entry.pendingSinceUT = double.NaN;
+            return Write(entry, entry.pendingTarget, pid, partName, targets, since);
+        }
+
+        private static PartEvent Write(ModPartPoseEntry entry, float target, uint pid, string partName,
+            Dictionary<ulong, float> targets, double ut)
+        {
+            SetTarget(targets, FlightRecorder.EncodeEngineKey(pid, entry.ordinal), target);
             return new PartEvent
             {
-                ut = since, partPersistentId = pid, eventType = PartEventType.ModulePoseSet, partName = partName,
-                value = read.Value, moduleIndex = entry.ordinal,
+                ut = ut, partPersistentId = pid, eventType = PartEventType.ModulePoseSet, partName = partName,
+                value = target, moduleIndex = entry.ordinal,
             };
         }
 

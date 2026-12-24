@@ -1549,6 +1549,9 @@ namespace Parsek
             }, Planetarium.GetUniversalTime(), ActivePollSink);
         }
 
+        internal void WritePendingModPoses()
+            => ModPartModulePoll.WritePendingPoses(cachedModPartModules, modPoseTargets, ActivePollSink);
+
         private void CheckAnimateHeatState(Vessel v)
         {
             if (v == null || v.parts == null) return;

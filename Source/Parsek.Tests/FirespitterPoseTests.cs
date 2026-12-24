@@ -157,6 +157,24 @@ namespace Parsek.Tests
             Assert.Equal(new[] { (1000.0, Slat, 1f), (1020.0, Slat, 0f) }, Poses(side));
         }
 
+        [Fact]
+        public void ASlatStillSettling_IsWrittenAtTheHandOverToTheBackground_Once()
+        {
+            WingStub wing = F86Wing();
+            Side side = SideOf(MakeVessel("FSfighterJetWing", wing), background: false);
+            side.Poll(1000.0);
+            side.HandOver();
+            Assert.Empty(side.Events());
+            wing.leadingEdgeExtended = true;
+            side.Poll(1100.0);
+            side.Poll(1100.3);
+            Assert.Empty(side.Events());
+            side.HandOver();
+            side.HandOver();
+            side.Poll(1101.0);
+            Assert.Equal(new[] { (1100.0, Slat, 1f) }, Poses(side));
+        }
+
         [Theory]
         [InlineData(false)]
         [InlineData(true)]
