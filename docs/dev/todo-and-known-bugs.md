@@ -201,13 +201,11 @@ Not this bug, checked 2026-12-24: the 0.026 spheres at Pol are the test bodies (
 
 Lane LP-3 reads the first line in the game on launch 0 and after ten years.
 
-## OPTIMIZER-SPLIT-POINT-MIXES-TWO-BODIES: cutting a recording between samples of two planets makes a sample that belongs to neither [FILED 2026-12-24 by code read; recordings, low, no recording known that has one; OPEN]
+## ~~OPTIMIZER-SPLIT-POINT-MIXES-TWO-BODIES: cutting a recording between samples of two planets makes a sample that belongs to neither~~ DONE 2026-12-24 (filed 2026-12-24 by code read; recordings, low)
 
-- `RecordingOptimizer.SplitAtSection` (`Recording/RecordingOptimizer.cs:1828-1861`) fills a cut with no sample on it by blending the ones before and after: latitude, longitude, height, speed. It never compares their bodies and names the later one, so Kerbin 11,000 km and Mun 2,200 km would give "Mun 6,600 km". A cut between a stretch recorded beside a vessel (metres) and one over the ground (degrees) blends those two the same way.
-- Not reached at a sphere's edge: since 2026-11-04 (before 1.0.0) the recorder writes a sample on each body at the edge itself (RECORDER-PHYSICS-SOI-NO-SECTION-SPLIT), and an edge crossed on a coast is not cut. What is left is a cut long after a crossing under warp whose stretch begins without a sample; the blend is then almost all the later sample (metres off, not a planet).
-- Saves: none of the committed fixture saves holds one, as saved or after the load (147 joints in 71 saves with a shared sample, no body change at any). A save from 1.0 on should hold none at an edge; a recording from before 1.0 that was cut at a burn across an edge is not ruled out.
-- Smallest fix: no blended sample when the bodies or the frames of the two sides differ; each half then ends at its own last sample.
-- Test: `LoopDefectPinsTests.ACutAtTheEdge_BlendsTheSamplesOfTwoBodies_UnlessEachHasOneThere`.
+- Was: `RecordingOptimizer.SplitAtSection` filled a cut with no sample on it by blending the ones before and after without comparing their bodies, or whether they are metres beside a vessel or degrees over the ground. No recording is known that holds such a sample (147 joints in 71 committed saves).
+- Fix: `CanBlendSamplesAcrossCut` allows the blend only between two samples of one body and one kind of position (read from the sections, `FlatPointFrameDispatch`); otherwise each half ends at its own last sample, and the cut logs why.
+- Tests: `LoopDefectPinsTests.ACutAtTheEdge_NeverBlendsTheSamplesOfTwoBodies`, `ACut_BlendsOnlySamplesOfOneKind`.
 
 ---
 
@@ -417,12 +415,11 @@ In the first frame past a burn's end the clock already lies in the orbit segment
 
 ---
 
-## GHOST-TAIL-LEFTOVERS: places where a ghost can still vanish for a moment past a section's last sample [FILED 2026-12-23 with GHOST-BLINKS-IN-RELATIVE-SECTION-TAIL, from lane MRW-23 `2026-12-23_1807`; ghosts, map, low]
+## ~~GHOST-TAIL-LEFTOVERS: places where a ghost could still vanish for a moment past a section's last sample~~ DONE 2026-12-24 (filed 2026-12-23 with GHOST-BLINKS-IN-RELATIVE-SECTION-TAIL; ghosts, map, low)
 
-- The map icon: `GhostMapPlacementResolver` does not ask `TryGetRelativeSectionEdgeSeam` and refuses the icon there (`Icon placement refused: rec=#254 ... reason=relative-body-fixed-primary-out-of-range`, about 2 s at UT 3322297.8). What the map draws meanwhile was not looked at.
-- The end of a recording: Jeb's EVA d6b19daf ends 0.16 s after its last sample at the boarding, with no next section to draw towards. His ghost was hidden about 0.25 s until the ship he boarded took over the watch. `IsOnRowEndSeam` is the parent-anchored answer to the same case.
-- A section followed by an orbit-only one (966ee34d's sixth, 0.18 s): no sample to draw towards.
-- The Space Center scene: `ParsekKSC.SelectKscInterpolationFrames` refuses a UT outside the section's own samples (read from the code, not seen).
+- The end of a recording, and a section followed by an orbit-only one: with no sample to draw towards, `DebrisRelativePlaybackPolicy.TryGetRelativeSectionEdgeSeam` carries the ghost on along the section's last stretch, for at most the 0.5 s the seam rule already allows.
+- The map icon and the Space Center ask the same rule now (`RelativeEdgeSeamSamples`, read by `GhostMapPlacementResolver.Plan` and `ParsekKSC.SelectKscInterpolationFrames`). A longer hole still hides the ghost. Debris and probes recorded beside their parent keep their own rule (`IsOnAuthoredSectionSeam`).
+- Tests: `ParentAnchoredSectionSeamTests` (the three `..._CarriesOnAlongTheLastStretch`, `MapIcon_IsPlacedAcrossTheSeam...`, `SpaceCenter_DrawsAForeignAnchoredSectionAcrossTheSeam` cells). No flight of its own: MRW-23 flies the flight-scene half.
 
 ---
 
@@ -432,9 +429,9 @@ All 63 fell while a test copy of KSP also ran on the PC: 12 a minute with it, 2.
 
 ---
 
-## SPLIT-OFF-OPEN-FLAP-WRONG-SIDE: a flap already open on a ship that splits off and is flown at once may replay opened to the other side [taken over 2026-12-23 from PART-PACK-SUPPORT, "still open" there; code reading, not reproduced; ghosts, low]
+## ~~SPLIT-OFF-OPEN-FLAP-WRONG-SIDE: a flap already open on a ship that splits off and is flown at once could replay opened to the other side~~ DONE 2026-12-24 (taken over 2026-12-23 from PART-PACK-SUPPORT; ghosts, low)
 
-The start, rails-span and promotion events carry the signed deploy angle of an open flap or airbrake; the start of a split-off ship's own recording writes no such event, so its replay keeps the side the part's config names. Reproduce it first with a failing test. History: `done/todo-and-known-bugs-v13.md`, PART-PACK-SUPPORT.
+Real: the first event list of a ship that splits off is a difference against its snapshot, and an open flap is no difference, so nothing named its side. `PartStateSeeder.AddUnrecordedSurfaceSides` now writes the signed deploy angle for every open flap or airbrake the recording has no event for yet. Test: `SurfaceDeployMotionTests.Promotion_OfASplitOffShip_WritesTheSideOfAnOpenSurface` (red without the call). Recordings made before keep the side the part's config names.
 
 ---
 
@@ -625,9 +622,10 @@ Fix: `LoopStationApproachPlan.SameLeadFraction`: two ramp starts within 1 percen
 
 ---
 
-## REALCHUTE-SUPPORT: RealChute canopies on replays [OPEN: a recorded flight with a real canopy]
+## REALCHUTE-SUPPORT: RealChute canopies on replays [OPEN: a recorded flight with a real canopy, lane RCH-1 written, never flown]
 
-- FLIGHT: `RealChuteLiveRead` has never read a real canopy in a recorded flight; PP-16, PP-17 and `RealChuteGhostVisual` only build ghosts. Left: a craft and a lane on `modded-realchute` (no C#): a two-canopy cone plus a stack chute, drop, deploy, cut, repack; require the per-canopy parachute events in the save and `RealChute canopy deploy:` on the replay. It also gives ABANDONED-STAGE-REALCHUTE-LOADED its owed in-game check.
+- FLIGHT: `RealChuteLiveRead` has never read a real canopy in a recorded flight; PP-16, PP-17 and `RealChuteGhostVisual` only build ghosts. RCH-1 (2026-12-24, `modded-realchute`) flies B1's pad hop with its Mk16 as a RealChute part, requires the canopy's semi and full events by index, commits and requires `RealChute canopy deploy:` on the rewatch.
+- Left after RCH-1: two canopies on one part, a cut and a repack in a recorded flight (xUnit only today; needs a craft with the two-canopy cone), and the in-game check ABANDONED-STAGE-REALCHUTE-LOADED still owes.
 
 Full history: `done/todo-and-known-bugs-v13.md`.
 
@@ -636,7 +634,7 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 ## REALCHUTE-OPEN-CANOPY-PARITY: an open RealChute canopy on a ghost sits at another place along its lines than on the real part, and the cone.double drogue cluster is mirrored [FILED 2026-12-21 from PP-16-part-parity-realchute-air at 2b95dc5 (PASS; part parity report-only, run 2026-12-21_0057); mods, ghosts, cosmetic, low]
 
 - Seen: every packed RealChute case matches exactly (PP-17: RC.* 4 of 4, converted stock chutes 4 of 4, radial drogue 1 of 1, IoU 1.00). The opened RealChute canopies (pp16) fail every picture: the canopy sits at another distance along the lines and its dome is a little taller or shorter, mostly in the side views (RC.cone.double white main: top views IoU 0.90, side views 0.33; RC.cone semi side 0.44); the cone.double three-canopy drogue cluster shows its canopies mirrored left to right from the top (IoU 0.30). The stack and radial canopies match in shape and colour; the ReStock-canopy stock chutes look the same and fail only the strict per-pixel line (sway and shading, IoU 0.64 to 0.95).
-- Not yet known: whether the real part is caught mid-clip (RealChute plays its deploy clip over `deploymentSpeed` seconds and adds `ParachuteNoise` sway), or the ghost's clip end pose or library canopy offset differs. Next step: read both sides' canopy transform (local position along the riser, scale, rotation) at the capture frame from the parity rig, then decide.
+- Not yet known: whether the real part is caught mid-clip (RealChute plays its deploy clip over `deploymentSpeed` seconds and adds `ParachuteNoise` sway), or the ghost's clip end pose or library canopy offset differs. Not to be told from the code alone. Next step: fly PP-16; since 2026-12-24 it logs both sides at the capture frame (`RealChute canopy poses`, `PartParityRealChute.LogCanopyPoses`: local position, scale and axes of the canopy transform, how far the real part's clips have run, the ghost's sampled stages). Ask the owner before changing how a canopy opens.
 
 ---
 
@@ -771,10 +769,11 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
-## GHOST-COAST-CHORD-BOB: a ghost under thrust is drawn on the straight line between its samples [OPEN: the thrust half]
+## ~~GHOST-COAST-CHORD-BOB: a ghost was drawn on the straight line between its samples~~ DONE 2026-12-24 (coasting half 2026-12-23, lane MRW-17; the half under thrust 2026-12-24)
 
-- The coasting half is fixed (`CoastArc`, lane MRW-17: 1.31 m before, 0.000 m after). A burning ghost still follows the straight line between two samples: median 0.69 m, up to 4.7 m on the reported ship. It shows when a real ship flies beside the ghost; when the ghost is watched the camera rides along and hides it.
-- Left: the measured candidate is written in the full history (recorded velocities turned about the body's axis into today's frame, used only when they agree with the samples within 9 percent). Build it when someone is in `CoastArc.cs`, or close it if the owner calls it invisible.
+- A burning ghost now follows the curve its recorded velocities give (`CoastArcKick`; flight recorder design 15.11). A pair whose velocities do not fit its positions within 9 percent, or are too slow to read, keeps the line.
+- Measured on the committed fixture flights by leaving out every third sample of each burn: the left-out sample is a median 15.7 m from the line and 1 mm from the curve (95th percentile 70 m and 1.0 m), 10,744 of 11,644 triples on the curve. Left out samples stand twice as far apart as real ones. On the pairs as recorded the line cuts a median 4 m inside the curve, 10,383 of 12,254 pairs change.
+- Tests: `CoastArcTests.Burn_*`, the measurement itself among them (`Burn_HeldOutSamplesOfTheFixtureFlights_LieOnTheCurve`). Not looked at in the game beside a real ship.
 
 Full history: `done/todo-and-known-bugs-v13.md`.
 
@@ -877,13 +876,12 @@ Done when: A1 is built to its plan and its lanes are green, A2 and A3 are checke
 
 ---
 
-## SECOND-DEPLOYABLE-NOT-RECORDED: a part with two stock deployables records only the first [FILED 2026-12-23 from PART-PACK-SUPPORT, read from the code and the configs, not seen in game; ghosts, small]
+## SECOND-DEPLOYABLE-NOT-RECORDED: a part with two stock deployables records only the first [BUILT 2026-12-24; OPEN: one flight, PP-35]
 
-`PartStatePoller.PollDeployables`, `PartStateSeeder.SeedDeployables`, the promotion facts and the ghost builder all take `FindModuleImplementing<ModuleDeployablePart>()`, the first one. In the packs tested that leaves five Bluedog parts short: the second wing of `bluedog_Skylab_powerModuleSolar_double`, the antenna of `bluedog_OV1_1_probeCore` and `bluedog_OV1_10_probeCore` (their first module is a panel without a clip) and the second axis of the two `bluedog_voyagerMarsOrbiter_PSP` platforms.
-
-The still folded second wing also turns with the sun on the replay as soon as the first one is out (13.5 degrees in PP-35 `2026-12-23_0817`): `IsDeployablePoseFullyDeployedForPart` asks per part, not per panel, and the ghost has a sun tracker for each.
-
-**Fix (not started).** Let a tracker follow the sun only while its own panel is out. Record every further deployable that names a clip as a module of the AnimateGeneric family (its own module index) and build it as one more clip of `GhostVisualBuilder.BuildDeployClips`; for the OV1 cores the first one with a clip could simply take the first place.
+- Was: recorder, seeds, promotion facts and ghost builder all took the part's first `ModuleDeployablePart`, so five Bluedog parts lost a panel, an antenna or an axis on the replay, and the folded second wing of the double Skylab panel turned with the sun as soon as the first was out.
+- Fix: every further deployable that names a clip of its own (`PartStateSeeder.IsFurtherDeployable`) is recorded as a clip by its module index (`PartStatePoller.PollFurtherDeployables`), seeded, promoted and built as one more clip of the ghost (`GhostVisualBuilder.AddFurtherDeployables`). A sun tracker follows the sun only while its own panel is out (`SunTrackingGhostInfo.moduleIndex`).
+- Kept: a further panel that BREAKS is not recorded (a break has one event per part). Older recordings keep the first one only.
+- Tests: `SecondDeployableTests`. FLIGHT: PP-35, whose `PartPacks` cell now plays the event of the second deployable of four Bluedog parts (`PartPacks second deployable:`).
 
 ## PART-MOD-SUPPORT-PRIORITY: support the next popular part mods, in the owner's order [FILED 2026-12-16 from the owner's request ("make a priority list of what other parts mods are popular that would be nice for us to support"); PAUSED by the owner 2026-12-16 ("we pause this for now, will come back to it later"); rank 3 built 2026-12-20 on the owner's request (REALCHUTE-SUPPORT, REALCHUTE-VAB-LOOKS); ranks 1 (TWEAKSCALE-SUPPORT), 5 (MOD-PART-MODULE-REPLAY) and DMagic of rank 4 (DMAGIC-SCIENCE-REPLAY) built and flown green 2026-12-22, rank 7 (KPBS-BASE-MODULES) built the same day, rank 9 (SCANSAT-SCANNERS-AND-MAPS) and rank 10 (INFERNAL-ROBOTICS-REPLAY) built 2026-12-23, rank 2 (KAS-LINK-READS-AS-DOCK) and Station Science of rank 4 checked the same day with nothing to fix, rank 8 (GHOST-WATERFALL-PLUMES), rank 6 and rank 11 without Textures Unlimited (PART-PACK-SUPPORT) built and flown green the same day, rank 12 (PROCEDURAL-PART-SUPPORT) built 2026-12-23 on the owner's go; left: Textures Unlimited; mods, ghosts, medium]
 

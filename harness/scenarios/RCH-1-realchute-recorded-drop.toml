@@ -1,0 +1,119 @@
+schema = 1
+id = "RCH-1-realchute-recorded-drop"
+# =====================================================================================
+# RCH-1: A REAL REALCHUTE CANOPY IS RECORDED IN A FLIGHT AND OPENS AGAIN ON THE REPLAY
+# (todo REALCHUTE-SUPPORT).
+#
+# WHY. PP-16 and PP-17 photograph ghosts of case vessels that no recorder watches, so
+# `RealChuteLiveRead` (the reflection read of RealChute's canopy list) has never read a canopy
+# in a recorded flight, and no canopy event has gone through a commit, a save and a replay.
+#
+# THE SHAPE. B1's pad hop (fixture, mission and parameters) on the modded-realchute install,
+# where RealChute's ReStock patch turns the Jumping Flea's Mk16 (`parachuteSingle`) into a part
+# with one RealChuteModule canopy and no ModuleParachute. MRW-1's frame then commits the hop at
+# the scene exit and rewatches it from the countdown to 10 s before the touchdown.
+#
+# WHAT IT PROVES.
+#   1. The recorder's own events for the canopy, by its index: semi, then full, each marked
+#      `(RealChute)`; the canopy list was readable and every state in it known.
+#   2. The rewatch ghost opens that canopy: `RealChute canopy deploy: ... canopy=0`, after the
+#      drone was adopted, so the line is the replay's.
+# WHAT IT LEAVES: two canopies on one part, a cut and a repack (xUnit, `RealChuteSupportTests`).
+#
+# READ ON THE FIRST FLIGHT (computed or unknown until then):
+#   - kRPC's reading of a RealChute part. The mission gates on `Parachute.State`; an unreadable
+#     one is B1's named fail-closed end (driver-INVALID), not a Parsek fault.
+#   - The full deployment height is the canopy's own (kRPC sets it on stock chutes only, and the
+#     runner logs `set deploy_altitude=1400m on 0 parachute(s)`), so the fall under the
+#     semi-open canopy may be long: descentTimeoutSeconds is 600 here, not B1's 360.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) reuse: no lane records on this install. (2) the one
+# wait is keyed on the hop's own end (`${down.ut-10}`). (3) no dwell. (4)/(5) no burn to time, no
+# coast. (6) retry `none`. (7) one recording, B1's count. (8) tier operator until a p50 exists.
+# (9) flight_efficiency.py after the first green flight.
+#
+# AUTHORED 2026-12-24, never flown.
+# =====================================================================================
+tier = "operator"
+description = "RealChute in a recorded flight (todo REALCHUTE-SUPPORT): B1's pad hop on modded-realchute, whose Mk16 is a RealChute canopy; the recorder writes its semi and full events by canopy index, the scene exit commits the hop, and the rewatch ghost opens the same canopy."
+instanceProfile = "modded-realchute"
+tags = ["RCH-1", "rewatch", "ghost-visual", "modded-realchute", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/b1-pad-craft"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind    = "autopilot"
+mission = "b1_pad_hop"
+
+# `steps` MUST stay in the [driver] table, ABOVE the [driver.missionParams] header.
+# Budget arithmetic: LoadGame 300 + mission 1200 + ExitToSpaceCenter 120 + Rewatch start 300 +
+# WarpToUT 720 + Rewatch stop 300 + the inert steps = about 2950; runtime 3300.
+steps = [
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent" },        expect = "OK", budget = 300 },
+  { cmd = "SetSetting",        args = { name = "autoRecordOnLaunch", value = "true" },     expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "autoMerge", value = "true" },              expect = "OK" },
+  # The recorder's canopy lines and the ghost's are verbose-tier.
+  { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },         expect = "OK" },
+  { phase = "mission",                                                                     expect = "MISSION-OK", budget = 1200 },
+  { cmd = "MissionMark",       args = { label = "rch1-down" },            label = "down",  expect = "OK" },
+  # The Space Center exit auto-merges the hop's tree: one committed mission with a launch save.
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+  { cmd = "Rewatch",           args = { op = "start", tree = "latest" },  label = "rw",    expect = "OK", budget = 300 },
+  # Through both deployments, short of the end approach's countdown (5 s before the hop's end).
+  { cmd = "WarpToUT",          args = { ut = "${down.ut-10}" },                            expect = "OK", budget = 720 },
+  { cmd = "Rewatch",           args = { op = "status" },                                   expect = "OK" },
+  { cmd = "Rewatch",           args = { op = "stop" },                    label = "out",   expect = "OK", budget = 300 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+# B1's own mission parameters (B1-pad-hop.toml carries their derivation).
+[driver.missionParams]
+throttle              = 1.0
+apoapsisWindowMeters  = { min = 6000, max = 30000 }
+chuteArmMaxRateMps    = 30
+chuteFullDeployAltMeters = 1400
+landedSituations      = ["LANDED", "SPLASHED"]
+ascentTimeoutSeconds  = 90
+coastTimeoutSeconds   = 180
+descentTimeoutSeconds = 600
+
+[dimensionsCovered]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# B1's measured count: the one hop, no debris.
+count = { min = 1, max = 1 }
+
+[expectations.logContracts]
+required = [
+  # The recorder read the canopy of the real part, by index, in the order it opened.
+  "(?s)Part event: ParachuteSemiDeployed 'parachuteSingle' pid=[0-9]+ canopy=0 \\(RealChute\\).*?Part event: ParachuteDeployed 'parachuteSingle' pid=[0-9]+ canopy=0 \\(RealChute\\)",
+  "\\[Rewatch\\] Adopted drone=[0-9]+ member=[0-9a-z_]+",
+  # The same canopy opens on the rewatch ghost.
+  "(?s)\\[Rewatch\\] Adopted drone=.*?\\[GhostVisual\\] RealChute canopy deploy: pid=[0-9]+ canopy=0 plan=[A-Za-z]+ eventUT=[0-9.]+ .*?\\[Rewatch\\] Leave reason=Seam",
+  "\\[Rewatch\\] Returned scene=SPACECENTER coldReason=rewatch-return",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # The reflection read must know this RealChute version's canopy list and its states.
+  "RealChute canopies unreadable on",
+  "RealChute canopy state '",
+  "\\[Rewatch\\] Entry refused",
+  "\\[Rewatch\\] Aborted phase=",
+  # The stop leaves the visit, never the hop's own end.
+  "\\[Rewatch\\] Leave reason=(?!Seam\\b)",
+]
+
+[runtime]
+budgetSeconds = 3300
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

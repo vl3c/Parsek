@@ -2,6 +2,8 @@ using System;
 using System.Collections;
 using System.Globalization;
 using System.Reflection;
+using System.Text;
+using UnityEngine;
 
 namespace Parsek.TestCommands
 {
@@ -97,6 +99,44 @@ namespace Parsek.TestCommands
                 return PartParityStateRules.ActionThrew;
             }
         }
+
+        /// <summary>
+        /// Both sides' open canopy at the capture frame, in the real part's frame (todo
+        /// REALCHUTE-OPEN-CANOPY-PARITY): where it sits, its size and axes, how far the real part's
+        /// clips have played and the ghost's own stage poses. Read-only.
+        /// </summary>
+        internal static void LogCanopyPoses(string caseId, Part part, int index, ParachuteGhostInfo ghost)
+        {
+            object canopyObj = Canopy(ModuleOf(part), index, out _);
+            string name = ReadString(canopyObj, CanopyFieldParachuteName);
+            Transform real = string.IsNullOrEmpty(name) ? null : part.FindModelTransform(name);
+            var clips = new StringBuilder();
+            foreach (Animation anim in part.GetComponentsInChildren<Animation>(true))
+                foreach (AnimationState s in anim)
+                    if (s.enabled || s.normalizedTime != 0f)
+                        clips.Append(' ').Append(s.name).Append('@').Append(s.normalizedTime.ToString("0.000", CultureInfo.InvariantCulture))
+                            .Append(s.enabled ? "" : "(off)");
+            string stages = ghost == null ? "none"
+                : $"shown={ghost.shownStage} semiPos={V(ghost.semiDeployedCanopyPos)} semiScale={V(ghost.semiDeployedCanopyScale)} " +
+                  $"fullPos={V(ghost.deployedCanopyPos)} fullScale={V(ghost.deployedCanopyScale)}";
+            ParsekLog.Info(PartParitySweepRunner.Tag,
+                $"case {caseId}: RealChute canopy poses canopy={index.ToString(CultureInfo.InvariantCulture)} transform={name ?? "none"} " +
+                $"real=[{Pose(part.transform, real)}] ghost=[{Pose(part.transform, ghost?.canopyTransform)}] " +
+                $"realClips=[{clips.ToString().Trim()}] ghostStages=[{stages}]");
+        }
+
+        private static string Pose(Transform part, Transform canopy)
+        {
+            if (canopy == null) return "none";
+            string parent = canopy.parent != null
+                ? $" parent={canopy.parent.name} parentPos={V(part.InverseTransformPoint(canopy.parent.position))} parentScale={V(canopy.parent.lossyScale)}" : "";
+            return $"pos={V(part.InverseTransformPoint(canopy.position))} localPos={V(canopy.localPosition)} " +
+                $"localScale={V(canopy.localScale)} worldScale={V(canopy.lossyScale)} " +
+                $"up={V(part.InverseTransformDirection(canopy.up))} forward={V(part.InverseTransformDirection(canopy.forward))}{parent}";
+        }
+
+        private static string V(Vector3 v)
+            => string.Format(CultureInfo.InvariantCulture, "({0:0.0000},{1:0.0000},{2:0.0000})", v.x, v.y, v.z);
 
         /// <summary>Reads a canopy's float field; NaN when unreadable.</summary>
         internal static float ReadFloat(object owner, string name)
