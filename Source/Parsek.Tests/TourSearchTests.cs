@@ -461,13 +461,15 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void TheYearsToWait_AreTwenty_AndThirtyForAPlanetAsSlowAsEeloo()
+        public void TheYearsToWait_AreTwenty_AndThirtyBetweenPlanetsThatSeldomLineUp()
         {
             TourPlan duna = Plan(TourForge.StraightToDuna(bodies));
             Assert.Equal(20.0 * Year, new TourSearch(duna, bodies).WaitSeconds(Year));
             TourPlan eeloo = Plan(TourForge.Fly(bodies, new[] { "Kerbin", "Eve", "Eeloo" },
                 new[] { 16326.54 * Day, 16431.15 * Day, 17577.38 * Day }));
-            Assert.Equal(30.0 * Year, new TourSearch(eeloo, bodies).WaitSeconds(Year));
+            Assert.Equal(20.0 * Year, new TourSearch(eeloo, bodies).WaitSeconds(Year));
+            TourPlan overJool = Plan(TourForge.Fly(bodies, new[] { "Kerbin", "Jool", "Eeloo" }, new[] { 500.0 * Day, 1700.0 * Day, 5200.0 * Day }));
+            Assert.Equal(30.0 * Year, new TourSearch(overJool, bodies).WaitSeconds(Year));
         }
     }
 }

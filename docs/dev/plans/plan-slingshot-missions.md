@@ -70,7 +70,7 @@ loops fly), a piece whose edges cannot be read, a cross-tree partner, "faithful"
 Unknown: the exit time of the first piece and the length of each arc. All other times follow
 from the length of each piece.
 
-1. **Grid.** Exit times over the next 20 years (30 when the trip goes to a planet as slow as Eeloo, by the length of its
+1. **Grid.** Exit times over the next 20 years (30 when two planets of the trip that follow each other line up less often than every 20 years, by the length of their
    lap and not by its name), and arc lengths around the
    recorded one. For each pair two Lambert solves between the planets on their real orbits: a flat arc, and one
    with both orbits laid into one plane plus what the bend between the planes costs. The way on is worked out from

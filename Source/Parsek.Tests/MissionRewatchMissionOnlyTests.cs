@@ -329,6 +329,8 @@ namespace Parsek.Tests
         [InlineData("probe", null, "leaveconfirm", null, null)]
         [InlineData("probe", null, "vkey", null, null)]
         [InlineData("probe", null, "vkey", "Mun", "arg-unread")]
+        [InlineData("probe", null, "look", "left", null)]
+        [InlineData("probe", null, "look", null, "target-missing")]
         [InlineData("probe", null, "prevkey", "Mun", "arg-unread")]
         [InlineData("probe", null, "leavekey", null, "check-invalid")]
         [InlineData("probe", null, "exitwatch", null, null)]
@@ -359,7 +361,7 @@ namespace Parsek.Tests
             Assert.EndsWith("otherVesselPid=2774188063", status);
             Assert.Contains("probe", TestCommandRewatch.OpValues);
             Assert.Equal(new[] { "cycle", "mapfocus", "mapmenu", "switch", "exitwatch", "gates", "maptab", "ghostmenu",
-                "nextkey", "prevkey", "pauseexit", "leavecancel", "leaveconfirm", "part-menu-blocked", "vkey", "mod-notice", "science-notice" },
+                "nextkey", "prevkey", "pauseexit", "leavecancel", "leaveconfirm", "part-menu-blocked", "vkey", "look", "mod-notice", "science-notice" },
                 TestCommandRewatch.CheckValues);
         }
 

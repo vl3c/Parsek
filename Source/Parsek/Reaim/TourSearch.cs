@@ -18,9 +18,9 @@ namespace Parsek.Reaim
         /// (route-and-loop-rules.md, "Rare alignments" line 4).</summary>
         internal const double FitsCornerDeg = 10.0, FitsSpeed = 1000.0;
 
-        /// <summary>The years a loop may wait for a launch that fits, and those of a trip to a planet as slow as
-        /// Eeloo, which goes round once in 17 years (Jool: 11).</summary>
-        internal const double WaitYears = 20.0, WaitYearsSlow = 30.0, SlowLapYears = 15.0;
+        /// <summary>The years a loop may wait for a launch that fits, and those of a trip between two planets that line up less
+        /// often than once in the first (Jool and Eeloo: every 34 years).</summary>
+        internal const double WaitYears = 20.0, WaitYearsSlow = 30.0;
 
         /// <summary>A ground tie is met when the ground stands this near, degrees: a metre or so at Kerbin's equator. So is the
         /// one moon of a piece without a ground: some twenty metres of the way of the Mun.</summary>
@@ -57,8 +57,9 @@ namespace Parsek.Reaim
         internal double WaitSeconds(double homeYearSeconds)
         {
             bool slow = false;
-            foreach (TourBody planet in aimer.Planets)
-                slow |= planet.LapSeconds >= SlowLapYears * homeYearSeconds;
+            for (int a = 0; a < plan.Arcs.Count; a++)
+                slow |= plan.Arcs[a].Stay == null && Math.Abs(1.0 / aimer.Planets[a].LapSeconds - 1.0 / aimer.Planets[a + 1].LapSeconds)
+                    * WaitYears * homeYearSeconds < 1.0 && aimer.Planets[a].Name != aimer.Planets[a + 1].Name;
             return (slow ? WaitYearsSlow : WaitYears) * homeYearSeconds;
         }
 
