@@ -40,6 +40,20 @@ const stand = (m, t) => TAU * t * (1 / O[m].T - 1 / O[O[m].par].T),
   // T: the lap of a station that decides the moment before the moons do, in a loop
   moonsOff = (C, t, t0, T = 0) => C.some(({ m }, i) => Math.abs(near(stand(m, t) - stand(m, t0), TAU)) > 2e-3 + Math.abs(stand(m, 0.5 * (i ? C[i - 1].T : T))));
 const lap = (l, s) => (loops() || !on(l, s == l.X ? "dep" : "arr") ? (clock(l, s)[0] || { T: 0 }).T : 0);
+// The windows of a route, worked out from the laps of the bodies alone: how often the two that a trip joins stand the same way to each other, and
+// how often a moon at one of its ends comes by; [] for a trip that has none
+const beat = (a, b) => 1 / Math.abs(1 / a - 1 / b),
+  windows = (R) =>
+    R.legs.map(({ X, Y }) => {
+      const p = up(X.b),
+        q = up(Y.b),
+        anc = p.find((n) => q.includes(n)),
+        ends = [[X, p], [Y, q]].map(([s, u]) => [s, u, u[u.indexOf(anc) - 1]]),
+        // a station round the Sun itself stands for a planet
+        [a, b] = ends.map(([s, , k]) => (k ? O[k].T : per(O[anc].mu, O[anc].R + s.h * 1e3)));
+      if (X.b == Y.b || (O[anc].par && !(ends[0][2] && ends[1][2])) || Math.abs(a / b - 1) < 1e-6) return [];
+      return [beat(a, b), ...ends.flatMap(([, u, k]) => (!k || u[0] == k ? [] : [beat(O[u[u.indexOf(k) - 1]].T, O[k].T)]))];
+    });
 const err = (w, k, e) => {
   bad++;
   if (bad < 15) console.log("BAD", w, e, k);
@@ -90,16 +104,32 @@ for (let q = 0; q < +(process.argv[2] || 0); q++) {
     if (Date.now() - t0 > 1500) console.log("slow", Date.now() - t0, name);
     nr++;
     if (A.length < 5) err("few", name, A.length);
+    const W = windows(R),
+      wide = Math.max(0, ...W.flat());
     A.forEach((r, i) => {
       // two ships that come home together: no launch of its own for the second
       if (i && r.end - A[i - 1].end < 60) err("together", name, i);
-      if (i && !R.over && r.L < A[i - 1].end - 1) err("overlap", name, i);
+      if (i) {
+        // A route has one ship under way, unless its flight takes longer than the time between two windows: then one leaves at every window, or at
+        // every nth with 20 ships under way. Looked at for one trip between two planets: a moon at an
+        // end, or a trip before it, makes some ships be there sooner than one that left a window earlier, which is then left out.
+        const p = A[i - 1],
+          gap = r.L - p.L;
+        if (mode == "route" && r.L < p.end - 1 && !(p.end - p.L > wide && wide)) err("overlap", name, [i, (p.end - p.L) / KY, wide / KY]);
+        if (mode == "route" && R.legs.length == 1 && R.P.every((q) => O[q.b].par == "Sun") && wide && p.end - p.L > 1.5 * wide && gap > (R.nth + 2.1) * wide) err("window left out", name, [i, gap / wide, R.nth]);
+        // one launch for each rare window, for a loop too
+        W.forEach(([w], j) => {
+          const G = (q) => q.o.find((z) => z.l.i == j).G;
+          if (w > 20 * KY && G(r) - G(p) < Math.min(w / 2, 30 * KY) - 1) err("the same rare window again", name, (G(r) - G(p)) / KY);
+        });
+      }
       // the latest start: a ship that leaves a little or much later is there later, or needs more fuel. (The page finds
       // the last start to within one lap of the first stop.)
       const x = (q) => q.o.reduce((a, z) => a + z.x, 0);
       for (const s of [30, 600, 7200, 5 * KD]) {
-        const q = r.L + s < r.end && runNew(R.best || R, r.L + s);
-        if (q && q.end < r.end + 0.5 && x(q) < x(r) + 0.01 && q.L > r.L + r.o[0].l.Y.o.T) err("starts too early", name, s);
+        const q = r.L + s < r.end && runNew(R.best || R, r.L + s, r.from);
+        // the best path of 30 years depends on when those years begin, so a later start can be the better one there
+        if (q && ![r, q].some((e) => e.o.some((z) => z.rare)) && q.end < r.end + 0.5 && x(q) < x(r) + 0.01 && q.L > r.L + r.o[0].l.Y.o.T) err("starts too early", name, s);
       }
       let pd = -1;
       r.o.forEach((z) => {

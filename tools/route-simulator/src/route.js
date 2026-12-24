@@ -719,11 +719,13 @@ const tag = (r, need) => r && (need ? { ...r, need } : r);
 
 // ---- one ship from start to end, not before `due`. Every trip takes the launch that arrives first. Then, from the last trip back to the
 // first one, each leaves as late as it can for the next one to stay the same: nobody waits docked or on the ground for nothing.
+// from: for a trip whose window is rare, not before when it may leave (sinceRare).
 const stay = (s) => (loops() && !s.g ? s.o.T : s.stay || 0);
-function runNew(R, due) {
+function runNew(R, due, from = []) {
   const t = [due],
     f = [];
   for (const l of R.legs) {
+    t[l.i] = Math.max(t[l.i], from[l.i] || 0);
     const q = sailing(l, t[l.i]);
     if (!q) return null;
     f.push(q);
@@ -738,7 +740,7 @@ function runNew(R, due) {
     f[i] = b && (less("x") || less("n") + less("nb") || a.L - b.L) < 0 ? b : a;
     by = f[i].L - stay(l.X);
   }
-  return pack(R, f.flatMap((q) => q.o), stay);
+  return { ...pack(R, f.flatMap((q) => q.o), stay), from };
 }
 // one trip as a whole, also when it is flown in parts
 function sailing(l, due, circle = true) {
@@ -747,13 +749,15 @@ function sailing(l, due, circle = true) {
   return o && { o, L: o[0].L, dock: o[o.length - 1].dock };
 }
 // The last flight of a trip that is there by `by`, or null when the first one from `from` on is not. A ship that may leave later never
-// arrives sooner, so halving the time between the two finds it. circle: as in fly.
+// arrives sooner, so halving the time between the two finds it. circle: as in fly. The best path of 30 years (rare) is only kept until
+// a real window is found: it never replaces another path.
 function latest(l, from, by, circle) {
   let z = null,
     hi = by;
   for (let d = from; ; d = (from + hi) / 2) {
-    const q = sailing(l, d, circle);
-    if (q && q.dock < by + 0.05) {
+    const q = sailing(l, d, circle),
+      best = !!q && q.o.some((r) => r.rare);
+    if (q && !(best && z) && q.dock < by + 0.05) {
       z = q;
       from = Math.max(q.L, d);
     } else if (!z) return null;
@@ -792,10 +796,30 @@ function phases(o, stops) {
   });
   return p;
 }
+// ---- launch windows: a trip between two planets, or two moons, has one every c.P seconds, or as rarely as its moon comes by. Two bodies on
+// one orbit have none: there it is as good at any time.
+const windowed = (l) => l.kind == "cross" && l.c.turn && !l.c.still;
+// The time between two windows for the ship r (s): that of the rarest pair, because the others are waited for there. A tour has the launches that
+// check/tours.js found. 0 when the route has no windows.
+const between = (R, r) =>
+  Math.max(
+    0,
+    ...R.legs.filter(windowed).map((l) => {
+      if (!l.tour) return Math.max(l.c.P, l.c.M1, l.c.M2);
+      const g = r.o.find((z) => z.l.tour == l.tour).G,
+        n = l.tour.L.find((w) => w.t[0] > g + 1);
+      return n ? n.t[0] - g : 0;
+    }),
+  );
+// One launch for each rare window: until half the time to the next one, 30 years at most, has gone by since the path that a ship took (at), a
+// trip takes no other path. It would be the same window again, only worse. at(l): when that path began.
+const sinceRare = (R, at) => R.legs.map((l) => (windowed(l) && !l.tour && l.c.P > RARE ? at(l) + Math.min(l.c.P / 2, YEARS) : 0));
+const after1 = (R, r) => sinceRare(R, (l) => r.o.find((z) => z.l == l || (l.v && l.v.includes(z.l))).G);
 // the ship after r for a route that launches at every window: the first one that is not there together with r. Ships that leave a
 // little after r wait for the same window on the way.
 function following(R, r) {
-  const go = (s) => runNew(R, r.L + s),
+  const from = after1(R, r),
+    go = (s) => runNew(R, r.L + s, from),
     other = (q) => !q || Math.abs(q.end - r.end) > 60;
   let lo = 1,
     q = go(lo);
@@ -814,12 +838,9 @@ function following(R, r) {
 const MOST = 20;
 function runsNew(R0, N = 12) {
   const R = R0.best || R0,
-    // a flight between two planets, or two moons, that takes longer than the time between two launch windows: a ship for each of them. A
-    // loop starts a copy at every launch that fits, whatever the mission is
-    windows = R.legs.some((l) => l.kind == "cross" && l.c.turn),
     ships = (next, n) => {
       const o = [];
-      for (let r = runNew(R, R0.end0); r && o.length < n; r = next(r)) {
+      for (let r = runNew(R, R0.end0, sinceRare(R, (l) => l.G0)); r && o.length < n; r = next(r)) {
         // a ship that leaves later and is there sooner than the one before replaces it
         while (o.length && r.end < o[o.length - 1].end + 60) o.pop();
         o.push(r);
@@ -827,14 +848,17 @@ function runsNew(R0, N = 12) {
       return o;
     },
     next = (r) => {
-      const q = windows || loops() ? following(R, r) : null;
+      // A route flies one ship at a time. Only when one flight takes longer than the time between two windows there is a ship for each of them. A
+      // loop starts a copy at every launch that fits, whatever the mission is.
+      const w = between(R, r),
+        q = loops() || (w && r.end - r.L > w) ? following(R, r) : null;
       // when a ship can leave at any time, the next one leaves when this one is done
-      return q && (windows || q.L - r.L > 120) ? q : runNew(R, r.end);
+      return q && (w || q.L - r.L > 120) ? q : runNew(R, r.end, after1(R, r));
     },
     a = ships(next, 4),
     gap = a.length > 1 ? (a[a.length - 1].L - a[0].L) / (a.length - 1) : Infinity,
     nth = Math.ceil((a.length && (a[0].end - a[0].L) / gap / MOST) - 1e-9),
-    o = nth > 1 ? ships((r) => runNew(R, r.L + (nth - 0.5) * gap), N) : N > 4 ? ships(next, N) : a.slice(0, N);
+    o = nth > 1 ? ships((r) => runNew(R, r.L + (nth - 0.5) * gap, after1(R, r)), N) : N > 4 ? ships(next, N) : a.slice(0, N);
   R0.over = o.some((r, i) => i && r.L < o[i - 1].end - 1);
   R0.nth = Math.max(1, nth);
   return o;
