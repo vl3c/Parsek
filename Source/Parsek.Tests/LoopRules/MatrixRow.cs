@@ -180,8 +180,6 @@ namespace Parsek.Tests.LoopRules
         internal const string LoopStations = "LOOPS-FOLLOW-STATIONS";
         // The launch fits the second station within a tolerance, and after its undock there the ship is on its own path.
         internal const string LeavesB = "LOOP-LEAVES-ITS-SECOND-STATION-WITH-A-STEP";
-        // The ruling Q4 of 2026-12-10 ("docks and disappears") is older than the design rule that no part is left out.
-        internal const string GoneAtDock = "LOOP-HIDES-ITS-SHIP-AT-THE-FIRST-DOCK";
         // A ship put in the past and flown on later: 188 s of its orbit lie between two of its recordings, in neither, and a
         // looped or route ship is hidden there. No bridge spans two recordings.
         internal const string NobodyRecorded = "LOOP-SHIP-HIDDEN-BETWEEN-TWO-RECORDINGS";

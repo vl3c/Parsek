@@ -427,7 +427,7 @@ namespace Parsek.Tests.LoopRules
         // ------------------------------------------------------------------ the product's body source
 
         // What FlightGlobalsBodyInfo reads from the live game, read from this world's objects.
-        private sealed class Source : IBodyInfo, IStationGeometrySource, IBodyOrbitLimitsSource, ITourBodies
+        private sealed class Source : IBodyInfo, IStationGeometrySource, IBodyOrbitLimitsSource, ITourBodies, IMoonOrbitSource
         {
             private readonly LoopWorld w;
             internal readonly LiveStationIdentityCache Identities = new LiveStationIdentityCache("Test", "loop-world");
@@ -437,6 +437,7 @@ namespace Parsek.Tests.LoopRules
             private static bool None(CelestialBody b) => ReferenceEquals(b, null);
             private Orbit O(string n) => w.Has(n) && w.ParentOf(n) != null ? w.bodies[n].orbitDriver.orbit : null;
 
+            public StationLiveOrbit ReadBodyOrbit(string n) => O(n) == null ? default(StationLiveOrbit) : FlightGlobalsBodyInfo.ReadBodyOrbitCore(B(n));
             public TourBody Find(string n) => None(B(n)) ? null : FlightGlobalsBodyInfo.ReadTourBodyCore(B(n));
 
             public double RotationPeriod(string n) => None(B(n)) ? double.NaN : B(n).rotationPeriod;

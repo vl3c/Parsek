@@ -270,7 +270,7 @@ What the build must hold:
 2. A changed stay or circling before a landing on Kerbin is a whole step, or whole laps before the deorbit make it up.
 3. Each leg has its own turn: circling at a Mun station changes the angle for the leg down to the base.
 4. The turn is about the planet's axis and only for round, untilted orbits. Other stations and moons wait as in H1.
-5. Minmus is out: turned round Kerbin's axis the path misses it by up to 9,826 km (its area is 2,247), turned about its own
+5. Minmus needs more than the turn (see "Tilted and oval moons" below): turned round Kerbin's axis the path misses it by up to 9,826 km (its area is 2,247), turned about its own
    orbit the launch site is up to 126 km off. It waits for its place (every 50 turns of Kerbin it is 44 km off), then the
    ship circles low until the base is under the descent, because Minmus turns by itself (40,400 s).
 6. Tests measure every ground contact and every fallen stage in metres against the recorded ground.
@@ -290,8 +290,24 @@ kept launches and docked cuts work as for any other; `MissionLoopUnitBuilder.Tim
 `Ghost/LoopPathTurn.cs` says by how much of a body's own turning the path turns there, 1 at every body it touches; no
 trajectory wrapper was needed (the map's ellipse of a stay in orbit gets the same turn as its ghost,
 `GhostTrajectoryPolylineRenderer.TurnStayOrbit`). A flight that touches nothing of its planet can leave at any time when the moon's orbit is
-round; on an oval one (Ike) a whole lap is exact and is kept. Lines: `turns to <moon> round <planet>:` and
-`is not turned to a moon: <reason>`. Not built: circling at a moon's station, a start at a station, tilted moons.
+round. Lines: `turns to <moon> round <planet>:` and
+`is not turned to a moon: <reason>`. Not built: circling at a moon's station, a start at a station.
+
+**Tilted and oval moons (2026-12-24; owner 2026-12-23 20:02Z to 21:52Z, rules file section 16).** The turned path misses such
+a moon, so each coast between planet and moon gets one burn. `Missions/MoonBends.cs` reads the coasts of every ship from the
+recorded orbits and puts the burn (`JointUT`) where its dearest value over one lap of the moon is smallest; `Missions/MoonBend.cs`
+solves the coast between that place and the recorded place on the moon's edge, in the recorded time. Ships that are together at
+the edge or at the burn share one aim. A launch counts when every burn is under `1.5 sin(tilt) v_moon + 100 m/s` and the
+velocity against the moon steps by at most 0.75 of itself at the edge (about 45 degrees). `MoonTurn.Drawing.cs` builds each launch's own coasts, samples and
+orbits (`AimedCoast.cs`), and `Ghost/GhostPlaybackLogic.AimedLaunch.cs` hands them to flight, map, Tracking Station and Space
+Center. Grounds are touched outside those coasts, so they stay exact. Lines: `aimed=[to ship=...` in the schedule and
+`MoonTurn: rec=... is aimed again: ... burn=...`.
+
+| Fixture (built loop) | Launches (first three) | Burn at most |
+|---|---|---|
+| Kerbin to Minmus | 285895 / 571756 / 857616 (were 1077506 / 2154977 / 3232448) | 32 m/s |
+| Duna orbit to Ike | 9181691 / 9202985 / 9224278 (were 9225916 / 9291434) | 46 m/s |
+| Eve orbit to Gilly | 16132112 / 16520699 / 16909286 (were 16152620 / 16541208) | 203 m/s |
 
 Moon to moon of one planet: both ends move; that is a re-aimed window (H1, H4), not a turn. The turning code belongs to
 track S (`MoonLaunchTurns`, `LaunchCutClock.TurnAt`, PR 3551). Agreed with its thread 2026-12-23: this track builds it, after

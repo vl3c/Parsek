@@ -1,0 +1,370 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using TwoBodyOrbit = Parsek.BallisticExtrapolator.TwoBodyOrbit;
+
+namespace Parsek
+{
+    /// <summary>
+    /// Every coast between a planet and its moon that a flight's ships are aimed on again
+    /// (<see cref="MoonBend"/>): read from the recorded orbits, each with its burn at the place on the way
+    /// where it costs least over one lap of the moon. Pure.
+    /// </summary>
+    internal sealed class MoonBends
+    {
+        /// <summary>What a burn on the way may cost: the change of plane at its worst, one and a half times
+        /// the sideways speed of the moon's own tilt (owner ruling 2026-12-23: 41 m/s for Minmus, 130 Pol,
+        /// 160 Gilly, 560 Bop), and what aiming a path may cost anywhere.</summary>
+        internal const double TiltShare = 1.5;
+        internal const double AimMetersPerSecond = 100.0;
+
+        /// <summary>How far a ship's velocity against the moon may step at the edge of its space, as a share
+        /// of it: about 45 degrees.</summary>
+        internal const double MaxEdgeStep = 0.75;
+
+        // Recorded samples may fill this much of the way between the orbits on the two sides of the edge.
+        private const double MaxEdgeGapSeconds = 600.0;
+        // The two recorded orbits have to meet at the edge, to this share of the moon's reach.
+        private const double MaxEdgeMismatch = 0.05;
+        // Ships closer than this parted or met there.
+        private const double TogetherMeters = 50000.0;
+        private const double SameInstantSeconds = 1.0;
+        private const double ShortestCoastSeconds = 60.0;
+        private const int JointsPerOrbit = 12;
+        private const int LapSamples = 24;
+
+        /// <summary>Where the moon is when a ship passes its edge, and how far the path is turned then.</summary>
+        internal delegate void PlaceOnLap(
+            double crossingUT, double shareOfLap, out Vector3d position, out Vector3d velocity, out double turnRadians);
+
+        /// <summary>A recording the flight draws, and the part of it that is drawn.</summary>
+        internal struct Piece
+        {
+            public Recording Recording;
+            public double FromUT;
+            public double ToUT;
+            /// <summary>The conics drawn over its unrecorded holes; null for none.</summary>
+            public List<OrbitSegment> Bridges;
+        }
+
+        private struct ShipOrbit
+        {
+            public OrbitSegment Segment;
+            public TwoBodyOrbit Orbit;
+            public bool AtMoon;
+        }
+
+        public IReadOnlyList<MoonBend> All => bends;
+        public double BurnLimit { get; private set; }
+
+        private readonly List<MoonBend> bends = new List<MoonBend>();
+        private readonly Dictionary<string, Drawn> drawnBy = new Dictionary<string, Drawn>(StringComparer.Ordinal);
+
+        private MoonBends() { }
+
+        /// <summary>The aimed coasts a recording draws a part of, by their place in <see cref="All"/>, and the
+        /// time it draws.</summary>
+        internal sealed class Drawn
+        {
+            public readonly List<int> Bends = new List<int>();
+            public double StartUT;
+            public double EndUT;
+            public List<OrbitSegment> Bridges;
+        }
+
+        internal bool TryGetBendsOf(string recordingId, out Drawn drawn) => drawnBy.TryGetValue(recordingId, out drawn);
+
+        /// <summary>When the last ship is on the recorded path again: time may be left out of the flight only
+        /// after it.</summary>
+        internal double LastEndUT
+        {
+            get
+            {
+                double last = double.NegativeInfinity;
+                for (int i = 0; i < bends.Count; i++)
+                    last = Math.Max(last, bends[i].EndUT);
+                return last;
+            }
+        }
+
+        /// <summary>The most a burn on the way to a moon tilted by <paramref name="inclinationDegrees"/>
+        /// and moving at <paramref name="moonSpeed"/> may cost (m/s). Pure.</summary>
+        internal static double BurnLimitFor(double inclinationDegrees, double moonSpeed)
+            => TiltShare * Math.Abs(Math.Sin(inclinationDegrees * Math.PI / 180.0)) * moonSpeed + AimMetersPerSecond;
+
+        /// <summary>
+        /// Reads the aimed coasts of <paramref name="trip"/>, one for every ship at every crossing. Null with
+        /// <paramref name="reason"/> when one of them cannot be aimed.
+        /// </summary>
+        internal static MoonBends TryRead(
+            in MoonTrip trip, IReadOnlyList<Piece> pieces, double planetGravParameter,
+            Func<string, double> gravParameterOf, double moonReachMeters, double burnLimit, PlaceOnLap place,
+            out string reason)
+        {
+            reason = null;
+            if (trip.ShipCrossings == null || trip.ShipCrossings.Length == 0 || pieces == null
+                || !(planetGravParameter > 0.0) || !(moonReachMeters > 0.0))
+            {
+                reason = "the flight's way to the moon is not known";
+                return null;
+            }
+            double moonGravParameter = gravParameterOf(trip.MoonName);
+            var orbits = new Dictionary<uint, List<ShipOrbit>>();
+            var flown = new Dictionary<uint, List<KeyValuePair<double, double>>>();
+            var beside = new List<KeyValuePair<uint, TrackSection>>();
+            for (int i = 0; i < pieces.Count; i++)
+                Collect(pieces[i], trip, planetGravParameter, moonGravParameter, orbits, flown, beside);
+            foreach (List<ShipOrbit> list in orbits.Values)
+                list.Sort((a, b) => a.Segment.startUT.CompareTo(b.Segment.startUT));
+
+            var result = new MoonBends { BurnLimit = burnLimit };
+            foreach (MoonTrip.Crossing crossing in trip.ShipCrossings)
+            {
+                if (result.bends.Exists(b => b.Ship == crossing.Ship
+                        && Math.Abs(b.CrossingUT - crossing.UT) <= SameInstantSeconds))
+                    continue;
+                MoonBend bend = null;
+                if (!orbits.TryGetValue(crossing.Ship, out List<ShipOrbit> ship)
+                    || !TryFindEdge(ship, crossing.UT, out int before))
+                    reason = "a ship passes the moon's edge without a recorded orbit on both sides";
+                else
+                    bend = Aimed(crossing, ship, before, orbits, flown, beside, result.bends, planetGravParameter,
+                        moonReachMeters, burnLimit, place, out reason);
+                if (bend == null)
+                    return null;
+                result.bends.Add(bend);
+            }
+            for (int i = 0; i < pieces.Count; i++)
+                if (!result.TryAddDrawn(pieces[i]))
+                {
+                    reason = "a ship flies beside another one on the way to the moon";
+                    return null;
+                }
+            return result;
+        }
+
+        // False for a recording placed against another ship on a coast that is aimed again.
+        private bool TryAddDrawn(in Piece piece)
+        {
+            Recording rec = piece.Recording;
+            if (rec?.RecordingId == null || drawnBy.ContainsKey(rec.RecordingId))
+                return true;
+            var drawn = new Drawn { StartUT = rec.StartUT, EndUT = rec.EndUT, Bridges = piece.Bridges };
+            for (int b = 0; b < bends.Count; b++)
+            {
+                if (bends[b].Ship != rec.VesselPersistentId
+                    || !(drawn.StartUT < bends[b].EndUT) || !(drawn.EndUT > bends[b].StartUT))
+                    continue;
+                drawn.Bends.Add(b);
+                for (int i = 0; rec.TrackSections != null && i < rec.TrackSections.Count; i++)
+                    if (rec.TrackSections[i].referenceFrame == ReferenceFrame.Relative
+                        && rec.TrackSections[i].startUT < bends[b].EndUT - SameInstantSeconds
+                        && rec.TrackSections[i].endUT > bends[b].StartUT + SameInstantSeconds)
+                        return false;
+            }
+            if (drawn.Bends.Count > 0)
+                drawnBy[rec.RecordingId] = drawn;
+            return true;
+        }
+
+        private static void Collect(
+            in Piece piece, in MoonTrip trip, double planetGravParameter, double moonGravParameter,
+            Dictionary<uint, List<ShipOrbit>> orbits, Dictionary<uint, List<KeyValuePair<double, double>>> flown,
+            List<KeyValuePair<uint, TrackSection>> beside)
+        {
+            Recording rec = piece.Recording;
+            if (rec == null)
+                return;
+            uint ship = rec.VesselPersistentId;
+            if (!flown.TryGetValue(ship, out List<KeyValuePair<double, double>> spans))
+                flown[ship] = spans = new List<KeyValuePair<double, double>>();
+            spans.Add(new KeyValuePair<double, double>(
+                Math.Max(rec.StartUT, piece.FromUT), Math.Min(rec.EndUT, piece.ToUT)));
+            for (int i = 0; rec.TrackSections != null && i < rec.TrackSections.Count; i++)
+                if (rec.TrackSections[i].referenceFrame == ReferenceFrame.Relative)
+                    beside.Add(new KeyValuePair<uint, TrackSection>(ship, rec.TrackSections[i]));
+            if (!orbits.TryGetValue(ship, out List<ShipOrbit> list))
+                orbits[ship] = list = new List<ShipOrbit>();
+            for (int i = 0; rec.OrbitSegments != null && i < rec.OrbitSegments.Count; i++)
+            {
+                OrbitSegment s = rec.OrbitSegments[i];
+                bool atMoon = string.Equals(s.bodyName, trip.MoonName, StringComparison.Ordinal);
+                s.startUT = Math.Max(s.startUT, piece.FromUT);
+                s.endUT = Math.Min(s.endUT, piece.ToUT);
+                if (s.endUT > s.startUT && (atMoon || string.Equals(s.bodyName, trip.PlanetName, StringComparison.Ordinal))
+                    && TwoBodyOrbit.TryCreateFromSegmentStoredFrame(
+                        s, atMoon ? moonGravParameter : planetGravParameter, out TwoBodyOrbit orbit))
+                    list.Add(new ShipOrbit { Segment = s, Orbit = orbit, AtMoon = atMoon });
+            }
+        }
+
+        // The last orbit before the crossing whose next one is about the other body.
+        private static bool TryFindEdge(List<ShipOrbit> ship, double crossingUT, out int before)
+        {
+            for (before = 0; before + 1 < ship.Count; before++)
+            {
+                ShipOrbit a = ship[before], b = ship[before + 1];
+                if (a.AtMoon != b.AtMoon
+                    && a.Segment.endUT >= crossingUT - MaxEdgeGapSeconds && a.Segment.endUT <= crossingUT + SameInstantSeconds
+                    && b.Segment.startUT <= crossingUT + MaxEdgeGapSeconds && b.Segment.startUT >= crossingUT - SameInstantSeconds)
+                    return true;
+            }
+            return false;
+        }
+
+        private static MoonBend Aimed(
+            in MoonTrip.Crossing crossing, List<ShipOrbit> ship, int before,
+            Dictionary<uint, List<ShipOrbit>> orbits, Dictionary<uint, List<KeyValuePair<double, double>>> flown,
+            List<KeyValuePair<uint, TrackSection>> beside, IReadOnlyList<MoonBend> aimed, double gravParameter, double moonReachMeters, double burnLimit, PlaceOnLap place, out string reason)
+        {
+            bool arrives = !ship[before].AtMoon;
+            ShipOrbit atPlanet = ship[arrives ? before : before + 1], atMoon = ship[arrives ? before + 1 : before];
+            atPlanet.Orbit.GetStateAtUT(crossing.UT, out Vector3d position, out Vector3d velocity);
+            atMoon.Orbit.GetStateAtUT(crossing.UT, out Vector3d edgePosition, out Vector3d edgeVelocity);
+            place(crossing.UT, 0.0, out Vector3d moonPosition, out _, out _);
+            double mismatch = (position - moonPosition - edgePosition).magnitude;
+            if (!(mismatch <= MaxEdgeMismatch * moonReachMeters))
+            {
+                reason = "the recorded orbits do not meet at the moon's edge (" + Text(mismatch) + " m apart)";
+                return null;
+            }
+
+            double nearest = arrives ? double.NegativeInfinity : double.PositiveInfinity;
+            foreach (double ut in OtherShipsPartings(crossing.Ship, ship, orbits, flown))
+                if (arrives ? ut < crossing.UT : ut > crossing.UT)
+                    nearest = arrives ? Math.Max(nearest, ut) : Math.Min(nearest, ut);
+            // Between two visits to the moon the ship is on the recorded path at least once.
+            foreach (MoonBend b in aimed)
+                if (b.Ship == crossing.Ship && b.Arrives != arrives && (arrives ? b.EndUT < crossing.UT : b.StartUT > crossing.UT))
+                    nearest = arrives ? Math.Max(nearest, b.EndUT) : Math.Min(nearest, b.StartUT);
+            // Recorded against a ship beside it: that part is flown as recorded.
+            foreach (KeyValuePair<uint, TrackSection> s in beside)
+                if (s.Key == crossing.Ship && (arrives ? s.Value.startUT < crossing.UT : s.Value.endUT > crossing.UT))
+                    nearest = arrives ? Math.Max(nearest, s.Value.endUT) : Math.Min(nearest, s.Value.startUT);
+
+            MoonBend best = null;
+            int bestGood = 0;
+            double bestBurn = double.PositiveInfinity, dearest = 0.0;
+            // From the edge outward, as long as the recorded burns between are small ones.
+            for (int i = arrives ? before : before + 1; i >= 0 && i < ship.Count && !ship[i].AtMoon; i += arrives ? -1 : 1)
+            {
+                bool asked = false, any = false;
+                OrbitSegment s = ship[i].Segment;
+                for (int j = 0; j < JointsPerOrbit; j++)
+                {
+                    double share = j / (double)JointsPerOrbit;
+                    double jointUT = arrives
+                        ? s.startUT + share * (s.endUT - s.startUT) : s.endUT - share * (s.endUT - s.startUT);
+                    if ((arrives ? jointUT < nearest : jointUT > nearest)
+                        || Math.Abs(crossing.UT - jointUT) < ShortestCoastSeconds)
+                        continue;
+                    asked = true;
+                    ship[i].Orbit.GetStateAtUT(jointUT, out Vector3d jointPosition, out Vector3d jointVelocity);
+                    var bend = new MoonBend(crossing.Ship, arrives, crossing.UT, jointUT, gravParameter,
+                        jointPosition, jointVelocity, edgePosition, edgeVelocity);
+                    if (!bend.TryAim(0.0, 0.0, moonPosition, MoonVelocity(place, crossing.UT), out MoonBend.Aim aim)
+                        || !Allows(aim, burnLimit))
+                        continue;
+                    any = true;
+                    int good = 0;
+                    double burns = 0.0, most = 0.0;
+                    for (int k = 0; k < LapSamples; k++)
+                    {
+                        place(crossing.UT, k / (double)LapSamples, out Vector3d at, out Vector3d moving, out double turn);
+                        if (!bend.TryAim(turn, turn, at, moving, out aim) || !Allows(aim, burnLimit))
+                            continue;
+                        good++;
+                        burns += aim.BurnMetersPerSecond;
+                        most = Math.Max(most, aim.BurnMetersPerSecond);
+                    }
+                    if (good == 0 || good < bestGood || (good == bestGood && burns / good >= bestBurn))
+                        continue;
+                    best = bend;
+                    bestGood = good;
+                    bestBurn = burns / good;
+                    dearest = most;
+                }
+                if (asked && !any)
+                    break;
+            }
+            reason = best != null ? null
+                : "the coast to the moon cannot be aimed for " + Text(burnLimit) + " m/s or less";
+            if (best != null)
+                best.DearestBurn = dearest;
+            return best;
+        }
+
+        private static Vector3d MoonVelocity(PlaceOnLap place, double crossingUT)
+        {
+            place(crossingUT, 0.0, out _, out Vector3d velocity, out _);
+            return velocity;
+        }
+
+        /// <summary>Whether a launch may fly this coast. Pure.</summary>
+        internal static bool Allows(in MoonBend.Aim aim, double burnLimit)
+            => aim.BurnMetersPerSecond <= burnLimit && aim.EdgeStep <= MaxEdgeStep;
+
+        // When another ship of the flight starts or ends beside this one: their paths part or meet there, so
+        // this one's must still, or again, be the recorded one.
+        private static IEnumerable<double> OtherShipsPartings(
+            uint ship, List<ShipOrbit> own, Dictionary<uint, List<ShipOrbit>> orbits,
+            Dictionary<uint, List<KeyValuePair<double, double>>> flown)
+        {
+            foreach (KeyValuePair<uint, List<KeyValuePair<double, double>>> other in flown)
+            {
+                if (other.Key == ship)
+                    continue;
+                List<KeyValuePair<double, double>> spans = other.Value;
+                spans.Sort((a, b) => a.Key.CompareTo(b.Key));
+                double start = spans[0].Key, end = spans[0].Value;
+                for (int i = 1; i <= spans.Count; i++)
+                {
+                    if (i < spans.Count && spans[i].Key <= end + SameInstantSeconds)
+                    {
+                        end = Math.Max(end, spans[i].Value);
+                        continue;
+                    }
+                    if (IsBeside(own, orbits[other.Key], start))
+                        yield return start;
+                    if (IsBeside(own, orbits[other.Key], end))
+                        yield return end;
+                    if (i < spans.Count)
+                    {
+                        start = spans[i].Key;
+                        end = spans[i].Value;
+                    }
+                }
+            }
+        }
+
+        // Without a recorded orbit of both near that instant they count as beside each other.
+        private static bool IsBeside(List<ShipOrbit> own, List<ShipOrbit> other, double ut)
+            => !TryPosition(own, ut, out Vector3d a, out bool aAtMoon) || !TryPosition(other, ut, out Vector3d b, out bool bAtMoon)
+                || (aAtMoon == bAtMoon && (a - b).magnitude <= TogetherMeters);
+
+        private static bool TryPosition(List<ShipOrbit> ship, double ut, out Vector3d position, out bool atMoon)
+        {
+            for (int i = 0; i < ship.Count; i++)
+            {
+                if (ut < ship[i].Segment.startUT - ShortestCoastSeconds || ut > ship[i].Segment.endUT + ShortestCoastSeconds)
+                    continue;
+                ship[i].Orbit.GetStateAtUT(ut, out position, out _);
+                atMoon = ship[i].AtMoon;
+                return true;
+            }
+            position = Vector3d.zero;
+            atMoon = false;
+            return false;
+        }
+
+        private static string Text(double v) => v.ToString("F0", CultureInfo.InvariantCulture);
+
+        public override string ToString()
+        {
+            var parts = new string[bends.Count];
+            for (int i = 0; i < parts.Length; i++)
+                parts[i] = bends[i].ToString();
+            return string.Join("; ", parts);
+        }
+    }
+}

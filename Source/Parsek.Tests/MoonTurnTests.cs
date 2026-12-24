@@ -44,7 +44,7 @@ namespace Parsek.Tests
         // How far the ground of a body has turned away from the path after the offset, in metres on it.
         private static double GroundSlip(MoonSystemBodies bodies, MoonTurn turn, string body, double offset)
         {
-            double angle = turn.TurnRadians(offset) * turn.PathTurn.ShareAt(body) - Tau * offset / bodies.RotationPeriod(body);
+            double angle = turn.TurnRadians(offset) * turn.PathTurn.ShareAt(body, offset) - Tau * offset / bodies.RotationPeriod(body);
             return Math.Abs(Math.IEEERemainder(angle, Tau)) * bodies.Radius(body);
         }
 
@@ -149,8 +149,8 @@ namespace Parsek.Tests
             MoonTurn turn = Build(bodies, trip);
             Assert.True(turn.AnyTime);
             Assert.Equal(bodies.OrbitPeriod("Laythe") / 360.0, turn.PeriodSeconds, 6);
-            Assert.Equal(1.0, turn.PathTurn.ShareAt("Laythe"));
-            Assert.Equal(bodies.RotationPeriod("Jool") / bodies.OrbitPeriod("Laythe"), turn.PathTurn.ShareAt("Jool"), 12);
+            Assert.Equal(1.0, turn.PathTurn.ShareAt("Laythe", 1.0e6));
+            Assert.Equal(bodies.RotationPeriod("Jool") / bodies.OrbitPeriod("Laythe"), turn.PathTurn.ShareAt("Jool", 1.0e6), 12);
             Assert.True(turn.TryReadPass(12345.678, out _, out double miss));
             Assert.InRange(miss, 0.0, 5.0);
         }
@@ -310,8 +310,8 @@ namespace Parsek.Tests
             MoonTurn turn = Build(bodies, orbitOnly);
             AssertEveryStepFits(bodies, turn, orbitOnly, 5.0);
             // Its share: the path's rate over its own.
-            Assert.Equal(9000.0 / 40000.0, turn.PathTurn.ShareAt("Spinner"), 12);
-            Assert.Equal(1.0, turn.PathTurn.ShareAt("Outer"));
+            Assert.Equal(9000.0 / 40000.0, turn.PathTurn.ShareAt("Spinner", 1.0e6), 12);
+            Assert.Equal(1.0, turn.PathTurn.ShareAt("Outer", 1.0e6));
         }
 
         [Fact]
