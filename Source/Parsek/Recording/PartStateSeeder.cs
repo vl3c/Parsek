@@ -221,6 +221,21 @@ namespace Parsek
             => string.IsNullOrEmpty(animationName);
 
         /// <summary>
+        /// Which deploy events of a part say whether its antenna is out: the module index they carry,
+        /// or null (every one of them) on a part without a further deployable. The antenna waits
+        /// for module <paramref name="gateModule"/> (stock <c>DeployFxModules</c>), and a second panel
+        /// folding on the same part must not switch it off.
+        /// </summary>
+        internal static int? DeployEventModule(PartModuleList modules, int gateModule)
+        {
+            bool several = false;
+            for (int m = 1; m < modules.Count && !several; m++) several = IsFurtherDeployable(modules, m);
+            if (!several || gateModule < 0 || gateModule >= modules.Count) return null;
+            if (IsFurtherDeployable(modules, gateModule)) return gateModule;
+            return modules[gateModule] is ModuleDeployablePart ? 0 : gateModule;
+        }
+
+        /// <summary>
         /// Whether module <paramref name="index"/> is a second (or later) ModuleDeployablePart of the
         /// part that moves something of its own: it names a clip no earlier deployable plays. The
         /// first deployable keeps the per-part state and its events of module 0; a further one is

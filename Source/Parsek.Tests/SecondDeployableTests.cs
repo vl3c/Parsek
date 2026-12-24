@@ -211,5 +211,35 @@ namespace Parsek.Tests
             state.deployableInfos[100000u].clips[1].transitionActive = true;
             Assert.Equal(module == 3, GhostPlaybackLogic.IsDeployableTransitionRunningForTracker(state, tracker));
         }
+
+        [Fact]
+        public void AnAntennaReadsOnlyTheEventsOfTheDeployableItWaitsFor()
+        {
+            PartModule data = Module<ModuleDataTransmitter>("ModuleDataTransmitter");
+            PartModuleList dishFirst = MakeVessel("dish-first", Antenna("dish"), Panel("wing"), data).parts[0].Modules;
+            PartModuleList dishSecond = MakeVessel("dish-second", Panel("wing"), Antenna("dish"), data).parts[0].Modules;
+            Assert.Equal(0, PartStateSeeder.DeployEventModule(dishFirst, 0));
+            Assert.Equal(1, PartStateSeeder.DeployEventModule(dishSecond, 1));
+            // One deployable only: every deploy event of the part is its own, as before.
+            Assert.Null(PartStateSeeder.DeployEventModule(MakeVessel("dish", data, Antenna("dish")).parts[0].Modules, 1));
+
+            PartEvent Ev(double ut, PartEventType type, int module)
+                => new PartEvent { ut = ut, partPersistentId = 7, eventType = type, moduleIndex = module };
+            var events = new List<PartEvent>
+            {
+                Ev(10, PartEventType.DeployableExtended, 0), Ev(20, PartEventType.DeployableExtended, 1),
+                Ev(30, PartEventType.DeployableRetracted, 1),
+            };
+            var spec = new GhostCommNetVesselSpec { VesselName = "v" };
+            spec.Parts.Add(new GhostPartNodeSpec { Pid = 7, ParentIndex = 0 });
+            spec.Antennas.Add(new GhostAntennaSpec
+            {
+                PartPid = 7, Power = 5e6, IsRelay = true, Combinable = true, Exponent = 0.75,
+                DeployGated = true, DeployEventModule = 0,
+            });
+            // The panel folds at 30; the dish is still out.
+            Assert.Equal(5e6, GhostCommNetMath.BuildTimeline(spec, events).Sample(35).Powers.RelayPower);
+            Assert.False(GhostCommNetMath.DeployGatedCanCommAt(7, events, 35, false, 1));
+        }
     }
 }
