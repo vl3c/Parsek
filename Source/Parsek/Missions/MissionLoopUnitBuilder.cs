@@ -282,7 +282,7 @@ namespace Parsek
             {
                 foreignMembers = MissionCrossTreeDock.MergeForeignMemberWindows(
                     mission, tree, trees, committed, indexById, memberWindowByIndex,
-                    out int _, out int _);
+                    out int _, out int _, supersedes);
             }
 
             // Everything below times the flight that counts. The windows above needed the raw

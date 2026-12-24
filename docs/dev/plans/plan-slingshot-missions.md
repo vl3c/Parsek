@@ -35,6 +35,19 @@ The ship's recorded orbits are walked once and give, in order, piece, arc, piece
 - **Laps**: a stay in an orbit may lose whole laps of it, down to one ("one lap for every wait"), so a piece
   has a list of cuts and its length is its recorded one less those. Not cut: a stay between two ties,
   which would no longer both be met.
+- **Stays that give time** (`TourStay`; "Rare alignments" line 6): a piece the ship comes to and leaves again is cut in two at its
+  longest stay, and the search chooses how long the stay is. What joins the two halves is an arc with nothing to aim.
+  On the ground each half turns by an angle of its own, because the ground went on turning: the stay may be any time from 10
+  seconds up. In an orbit, which stands in space, both halves turn as one and the stay changes by whole laps, one at least; where the
+  halves have a moon to meet, the laps are counted out until it is there.
+  Left as recorded: a stay during which another ship of the mission is flown, or a part does something (only the longest quiet stretch
+  of it is changed), laps with ground to be met on both sides of them, laps round a moon (it would carry the ship to another
+  place to leave it from), and a stay before a way out that leads to no planet.
+- **Weak passes** ("Rare alignments" line 5): a pass that turned the path by less than 5 degrees is left out, with a moon it went past
+  there, and the arcs before and after it are one arc (`TourPlan.LeaveOutWeakPasses`, `leftOut=` in the log line). Not left out:
+  one where the ship went round the planet or a moon, one with a burn that changed its speed by more than such a turn would have, and
+  one where another ship of the mission stayed. With one other planet left the flight is a trip of two planets, which takes the best
+  launch of every window.
 - **Free ends**: after the last piece an arc that leads nowhere is flown on from the turned exit and
   needs nothing in place. A start round the Sun is a piece without a planet: its orbit moves on as
   it is, and the burn that leaves it takes the place of the speed against the planet.
@@ -52,10 +65,15 @@ from the length of each piece.
 1. **Grid.** Exit times over the next 20 years (30 when the trip goes to a planet as slow as Eeloo, by the length of its
    lap and not by its name), and arc lengths around the
    recorded one. For each pair two Lambert solves between the planets on their real orbits: a flat arc, and one
-   with both orbits laid into one plane plus what the bend between the planes costs. Arcs are
-   taken in flight order: only a start whose first arc fits its two ends within a bound is
-   carried on to the next arc, which keeps the number of solves near that of the first arc. The
-   bound is raised only when no launch comes out.
+   with both orbits laid into one plane plus what the bend between the planes costs. The way on is worked out from
+   the end of the flight (`TourGrid`): for every time at a planet, what is left over from there on when the piece is turned by each of
+   72 angles. So a launch costs one look at its first arcs, however many planets and stays follow; walking every way forward took
+   45 s for Kerbin, orbits of Eve and Duna and home, this takes 2. The 12 starts that look cheapest are then asked without the
+   grid's rounding, and the best three that differ are made exact until one fits: Dres and back would else miss a launch 16 years earlier. A way worse than a bound is dropped, and the bound is raised only when no launch comes out.
+   **Flight times** (rule G7): when the ship stays at every planet between its first and its last (`TourPlan.StaysAtEach`), each arc
+   has windows of its own, so window by window arcs within 20% of their flown time are looked at first, then within 30% and 45%, and
+   others only when no window of those years has a launch that fits. With an orbit at the planet the way in and the way out are fixed
+   to each other: to an orbit of Duna and back two of five windows take 44% longer, a landing there and back none. A flight that passes a planet without staying takes the first launch that fits, whatever its arcs take.
 2. **What a launch costs**: at each edge the size of the difference between the solved speed and the
    recorded one turned by `psi`, as vectors, summed (what the simulator counts). `psi` of a piece is the angle that shares its misfit
    between the way in and the way out. The corner is the largest angle between those speeds.
@@ -92,6 +110,9 @@ One answer per launch, on the types that are there (`LaunchTimingEntry` is the o
   two waits for that, one on each side. So the clock always shows a recorded time, and each piece runs at its recorded pace. The coast
   lead has to learn two things: a hold of a tour is no whole lap, and it is asked against the tour's own
   orbits in every scene, open ones too.
+- A stay on the ground made longer is a wait that holds too: the clock stands at its middle, and what stands on the ground goes round
+  with it (`LaunchSideTurn.OnTheGround`). Showing a stretch of it again would run the recording backwards. A longer stay in
+  an orbit shows a lap again, and a shorter one is a cut.
 - Per launch the drawn orbits: the pieces turned by their `psi`, the solved arcs split at the cut or the wait
   and shifted in time so that the ship is at one place on both sides of it. The first half ends just after
   the instant the clock stands at, because the lookup is half open and would else read the second half.
@@ -151,9 +172,11 @@ near every planet; merged, PR 3638). 3b. The row in the table of launch methods,
 loops of made-up flights held to the rules (`TourReplayTests`: every edge met, the ground exact, map and flight scene within
 5 m of each other; `TourShipsTests`: the ships and stages beside it, and the icon as the map's Director drives it). 4. Lanes
 `FFL-9` to `FFL-12`: four of the made-up flights in the game, every edge read by the crossing census.
-After that: laps in an orbit and days on the ground as a choice of each launch, so that a moon on the way is met and there and
-back fits at every window; docks and routes, a start round the Sun, the Outer Planets bodies in a
-test (nothing in the code names a body).
+5. Stays that give time: to Duna and back, by orbit or landing, to Vall and home, to an orbit of Eve, the ground of Duna and home
+(`TourReplayTests.ThereAndBack_LeavesAtTheFirstWindowAfterItIsHome`, `ForgedMatrixTests`).
+6. Weak passes left out (`MissionTourTests`, `TourReplayTests` with `kerbin-past-duna-jool`), lane `FFL-33`.
+After that: a moon on the way met exactly (its orbit is stretched or tilted, so turning the piece is not enough: Ike is up to 0.36
+of its sphere off); docks and routes; a start round the Sun.
 
 ## 5. Measured
 
@@ -170,6 +193,7 @@ the test on real conics (`TourForge`); flown at their recorded times they fit to
 | Kerbin, Duna, Jool | seldom: two in 50 years, else the best of 20 | 0.1 to 3 s |
 | Kerbin, Eve, Eeloo | every 14 to 35 years | 1 to 4 s |
 | Kerbin, Eve, Kerbin, Jool | every 11 to 24 years | 3 to 11 s |
+| Kerbin, the ground or an orbit of Duna, Kerbin | every 4.2 to 4.4 years: the first window after it is home (as long there as recorded: up to 12.7 years apart) | 0.1 to 1 s |
 | Kerbin, Duna, Kerbin, the ship flying past Duna | every 2 to 9 years | 0.1 to 0.9 s |
 | Kerbin, Jool, a planet like Sarnus | every 11 to 30 years | 0.3 to 3 s |
 
