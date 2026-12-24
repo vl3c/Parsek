@@ -968,16 +968,9 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
-## LIVE-GHOST-REENTRY-FX-NO-VIEWER-2026-11-23: the reentry glow of a real flown recording cannot be checked in flight, because no lane can place a viewer near a replayed descent [FILED 2026-11-23 from the test-gap list, batch 4; BLOCKED, category built (branch `b4-eva`); test gap, low]
+## LIVE-GHOST-REENTRY-FX-NO-VIEWER-2026-11-23: the reentry glow of a real flown recording is not proven in flight yet [FILED 2026-11-23; OPEN: RFX-1's first flight]
 
-New FLIGHT category `LiveGhostReentryFx` (`LiveGhostReentryFx.cs` pure, xUnit in
-`GhostKerbalVisibilityTests`): for 8 s it re-derives each live ghost's raw reentry intensity from
-its interpolated body, altitude and surface velocity and fails when a ghost hot enough to glow
-stays unlit for 30 frames and 1 s. No lane runs it: a B4 or LAY-1 descent replays far beyond the
-300 km watch range of any FLIGHT viewer the seam can place, and the seam has no handle for the
-descent UT (`ListHandles` gives `ut` only for rewind points). Unblock with a viewer placed near
-the descent (a spawn-at-orbit verb) or a descent-UT handle. Ghost sound does not apply mid-descent
-(no engine runs).
+- Lane RFX-1 (stock-minimal, about 75 seconds) runs the category `LiveGhostReentryFx` on a looped descent that comes down to the landed pod it was flown with; the cell watches the ghost itself. Proof: `BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=LiveGhostReentryFx scene=FLIGHT` with `hotLit` above 0 in its summary line.
 
 ---
 
