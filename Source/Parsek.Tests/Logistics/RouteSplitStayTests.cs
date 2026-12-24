@@ -153,6 +153,33 @@ namespace Parsek.Tests.Logistics
                 return background;
             }
 
+            /// <summary>
+            /// The undock of the pair while the player flies someone else (a kerbal beside it): the
+            /// background recorder's own branch, through the units its split runs. The vessel that
+            /// keeps the recording goes on as the continuation. Returns the station's half.
+            /// </summary>
+            public Recording UndockUnflown(double ut, ConfigNode ship, ConfigNode other, bool shipKeepsVessel)
+            {
+                Closed = RouteSplitStay.TryCompleteWindowAtUndock(
+                    Tree, Leg, ut, id => Committed.Contains(id), shipKeepsVessel ? ship : other,
+                    shipKeepsVessel ? other : ship);
+                uint newPid = shipKeepsVessel ? 7777u : 7778u;
+                var (bp, children) = BackgroundRecorder.BuildBackgroundSplitBranchData(
+                    Leg.RecordingId, Tree.Id, ut, BackgroundRecorder.BackgroundUndockBranchType(DepotA),
+                    ShipPid, new List<(uint, string, bool)> { (newPid, "Undocked", true) }, 0, "UNDOCK");
+                End(Leg, bp);
+                Recording goesOn = BackgroundRecorder.TryBuildAndAttachParentContinuation(
+                    Tree, bp, Leg, ShipPid, ut, true, "goes-on", null, null);
+                Recording left = Assert.Single(children);
+                Add(bp, goesOn, left);
+                Leg = shipKeepsVessel ? goesOn : left;
+                Recording station = shipKeepsVessel ? left : goesOn;
+                Leg.GhostVisualSnapshot = ship;
+                station.GhostVisualSnapshot = other;
+                Tree.ActiveRecordingId = Leg.RecordingId;
+                return station;
+            }
+
             /// <summary>The recording whose window the last undock completed.</summary>
             public Recording Closed;
 
@@ -214,6 +241,40 @@ namespace Parsek.Tests.Logistics
             Assert.True(r.IsEligible, "analysis " + r.Status + " " + r.RejectDetail);
             Assert.Equal(new[] { DepotA + 9000u, DepotB + 9000u },
                 r.Stops.Select(s => s.EndpointAtDock.VesselPersistentId));
+        }
+
+        // catches: the todo ROUTE-BACKGROUND-UNDOCK-NOT-READ. The kerbal outside clicks Undock on the
+        // tanker, boards it and flies on: the undock is written by the recorder of ships nobody
+        // flies, and every reader of the stay has to see it.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void UndockOfAShipNobodyFlies_BothStopsAreOnTheRoute(bool shipKeepsVessel)
+        {
+            var f = new Flown();
+            ConfigNode pair = Vessel((Ship, 0), (DepotA, 500));
+            RouteConnectionWindow a = f.Dock(100.0, new[] { Ship }, new[] { DepotA }, pair);
+            string docked = f.Leg.RecordingId;
+            Recording kerbal = f.Eva(120.0, pair);
+            string alone = f.Leg.RecordingId;
+            Recording station = f.UndockUnflown(200.0, Vessel((Ship, 500)), Vessel((DepotA, 0)), shipKeepsVessel);
+            Assert.Equal(200.0, a.UndockUT);
+            Assert.Equal(500.0, Moved(a, ship: true));
+            f.Board(220.0, kerbal, Vessel((Ship, 500)));
+            f.Tree.ActiveRecordingId = f.Leg.RecordingId;
+            DeliverAtB(f);
+
+            RouteAnalysisResult r = RouteAnalysisEngine.AnalyzeTree(f.Tree);
+            Assert.True(r.IsEligible, "analysis " + r.Status + " " + r.RejectDetail);
+            Assert.Equal(new[] { DepotA + 9000u, DepotB + 9000u },
+                r.Stops.Select(x => x.EndpointAtDock.VesselPersistentId));
+
+            RouteIntermediateStopRender render = RouteBackingMission.ComputeIntermediateStopRender(f.Tree,
+                new List<RouteStop> { new RouteStop { RecordedDockUT = 100.0 }, new RouteStop { RecordedDockUT = 300.0 } },
+                "r-unflown");
+            Assert.Equal(new[] { docked, alone }.OrderBy(x => x),
+                render.HiddenPartPidsByRecordingId.Keys.OrderBy(x => x));
+            Assert.Equal(new[] { station.RecordingId }, render.StationLegRecordingIds);
         }
 
         // Dock at A with C, a third ship of the tank part Third, already docked there (or not).

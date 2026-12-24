@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Linq.Expressions;
 using System.Reflection;
@@ -21,6 +22,10 @@ namespace Parsek.Tests.LoopRules
         internal bool TidallyLocked;
 
         internal LoopWorldBody Copy() => (LoopWorldBody)MemberwiseClone();
+
+        public override string ToString() => string.Join(" ", typeof(LoopWorldBody)
+            .GetFields(BindingFlags.Instance | BindingFlags.NonPublic).Select(f =>
+                f.GetValue(this) is double d ? d.ToString("R", CultureInfo.InvariantCulture) : Convert.ToString(f.GetValue(this), CultureInfo.InvariantCulture)));
     }
 
     /// <summary>
@@ -62,6 +67,9 @@ namespace Parsek.Tests.LoopRules
         internal double BuildUT = double.NaN;
         private readonly Planetarium priorClock = Planetarium.fetch;
         private Planetarium clock;
+
+        /// <summary>Every number of its bodies: the same for two worlds in which everything stands and turns alike.</summary>
+        internal string Numbers { get; }
 
         /// <summary>All 17 stock bodies.</summary>
         internal static LoopWorld Stock(double zupAngleDeg = 0.0) => new LoopWorld(StockTable(), zupAngleDeg);
@@ -115,6 +123,7 @@ namespace Parsek.Tests.LoopRules
             rowOf = table.ToDictionary(r => r.Name, StringComparer.Ordinal);
             parentAt = table.Select(r => table.FindIndex(p => p.Name == r.Parent)).ToArray();
             fromParent = new Vector3d[table.Count];
+            Numbers = zupAngleDeg.ToString("R", CultureInfo.InvariantCulture) + "\n" + string.Join("\n", table.Select(r => r.ToString()));
             try
             {
                 Planetarium.CelestialFrame.PlanetaryFrame(0.0, 90.0, zupAngleDeg, ref Planetarium.Zup);
@@ -379,6 +388,16 @@ namespace Parsek.Tests.LoopRules
 
         internal bool HasStation(uint pid) => stations.Any(x => x.Pid == pid);
         internal IEnumerable<uint> StationPids => stations.Select(x => x.Pid);
+
+        /// <summary>Puts a station so many seconds ahead on its own orbit, as the seam's op=phase does.</summary>
+        internal void PutStationAhead(uint pid, double seconds)
+        {
+            Station s = Get(pid);
+            OrbitSegment o = s.Orbit;
+            o.epoch -= seconds;
+            s.Orbit = o;
+        }
+
         internal string StationBody(uint pid) => Get(pid).Orbit.bodyName;
         internal OrbitSegment StationOrbit(uint pid) => Get(pid).Orbit;
         internal bool StationOnSurface(uint pid) => Get(pid).OnSurface;

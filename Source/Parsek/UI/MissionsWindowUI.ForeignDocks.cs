@@ -32,6 +32,21 @@ namespace Parsek
             return links;
         }
 
+        // The partner's side of a docked partner row: the flight that counts after its merged
+        // Re-Flies, as the loop build reads it.
+        private PartnerTreeView GetPartnerTreeView(RecordingTree foreignTree)
+        {
+            RefreshMissionCachesForFrame();
+            if (!partnerTreeCache.TryGetValue(foreignTree.Id, out PartnerTreeView partner))
+            {
+                MissionCountingFlight flight = GetCountingFlight(foreignTree);
+                partner = new PartnerTreeView(
+                    flight, CountingView(foreignTree, flight), GetCompositionRoots(foreignTree));
+                partnerTreeCache[foreignTree.Id] = partner;
+            }
+            return partner;
+        }
+
         private List<string> GetJourneyLegIds(RecordingTree foreignTree, ForeignDockLink link)
         {
             RefreshMissionCachesForFrame();
@@ -43,7 +58,8 @@ namespace Parsek
                 MissionCrossTreeDock.SuppressLogging = true;
                 try
                 {
-                    legs = MissionCrossTreeDock.ComputePartnerJourneyLegIds(foreignTree, link);
+                    legs = MissionCrossTreeDock.ComputePartnerJourneyLegIds(
+                        GetPartnerTreeView(foreignTree).Flight, link);
                 }
                 finally
                 {
@@ -181,18 +197,18 @@ namespace Parsek
                 RecordingTree foreignTree = FindTree(trees, link.ForeignTreeId);
                 if (foreignTree == null)
                     continue;
-                var (foreignStructure, foreignView) = GetMissionView(foreignTree);
-                List<MissionCompositionNode> foreignRoots = GetCompositionRoots(foreignTree);
+                PartnerTreeView partner = GetPartnerTreeView(foreignTree);
+                List<MissionCompositionNode> foreignRoots = partner.Roots;
                 var journeySet = new HashSet<string>(
                     GetJourneyLegIds(foreignTree, link), System.StringComparer.Ordinal);
                 var journeyWindows = MissionCrossTreeDock.ComputeJourneyWindowsByOwner(
-                    foreignStructure, foreignView, journeySet);
+                    partner.Flight.Structure, partner.Lines, journeySet);
                 // The foreign subtree's label derivations must resolve against the FOREIGN tree's
                 // own structure / view (its dock partners and peels live there, not in my tree).
                 var foreignCtx = new RowDeriveContext
                 {
-                    Structure = foreignStructure,
-                    View = foreignView,
+                    Structure = partner.Flight.Structure,
+                    View = partner.Lines,
                     Mission = mission,
                 };
                 for (int r = 0; r < foreignRoots.Count; r++)
