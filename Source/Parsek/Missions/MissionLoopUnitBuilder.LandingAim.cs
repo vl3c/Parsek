@@ -46,11 +46,12 @@ namespace Parsek
         /// target and fly every transfer window. Whether the landing may turn is only known once the holds
         /// and the arrival are settled, so the unit is first worked out unseen without that room, on a copy of
         /// <paramref name="launch"/>. Asked only of a unit that touches the ground of a
-        /// slowly turning body. Changes nothing itself.
+        /// slowly turning body, and never of a run that finishes on the earlier rules, whose landings wait.
+        /// Changes nothing itself.
         /// </summary>
         private static bool LandsWithoutWaiting(in LaunchPlanRequest request, bool keepFirstLeg, LaunchPlan launch)
         {
-            if (request.ForceFaithful || request.Extraction.Constraints == null || !request.Extraction.Constraints.Exists(c =>
+            if (request.Settings.FollowsEarlierRules || request.ForceFaithful || request.Extraction.Constraints == null || !request.Extraction.Constraints.Exists(c =>
                     c.Kind == ConstraintKind.Rotation && c.PeriodSeconds > LandingTurnHold.SlowTargetDaySeconds))
                 return false;
             LaunchPlan trial = launch.Copy();

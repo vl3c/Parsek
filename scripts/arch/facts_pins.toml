@@ -543,6 +543,7 @@ keys = [
     "Parsek.MapRenderProbe::Sample",
     "Parsek.MissionCompositionBuilder::BuildNode",
     "Parsek.MissionLoopUnitBuilder::ApplyReaim",
+    "Parsek.MissionLoopUnitBuilder::TimeByBothStations",
     "Parsek.MissionLoopUnitBuilder::TryBuildMissionUnit",
     "Parsek.MissionPeriodicity::ExtractConstraints",
     "Parsek.ParsekFlight::ApplyCapturedLogisticsMetadataToRecording",

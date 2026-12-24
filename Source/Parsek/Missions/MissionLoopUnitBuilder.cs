@@ -50,7 +50,8 @@ namespace Parsek
                 return live;
 
             int pending = built.Count - live.Count;
-            if (pending == 0 && (previousLive == null || previousLive.Count == live.Count))
+            int finishing = built.CountFinishingEarlierRun(currentUT);
+            if (pending == 0 && finishing == 0 && (previousLive == null || previousLive.Count == live.Count))
                 return live;
 
             var ic = CultureInfo.InvariantCulture;
@@ -59,13 +60,15 @@ namespace Parsek
               .Append(" scene=").Append(scene ?? "?")
               .Append(": live=").Append(live.Count.ToString(ic))
               .Append(" beforeFirstInstance=").Append(pending.ToString(ic));
+            if (finishing > 0)
+                sb.Append(" finishingEarlierRun=").Append(finishing.ToString(ic));
             if (pending > 0)
             {
                 sb.Append(" [");
                 bool first = true;
                 foreach (var kv in built.UnitsByOwner)
                 {
-                    if (!GhostPlaybackLogic.IsLoopUnitBeforeFirstInstance(currentUT, kv.Value))
+                    if (!GhostPlaybackLogic.IsLoopUnitBeforeFirstInstance(currentUT, kv.Value.At(currentUT)))
                         continue;
                     if (!first) sb.Append(", ");
                     first = false;
@@ -73,7 +76,7 @@ namespace Parsek
                       .Append(" members=").Append((kv.Value.MemberIndices?.Length ?? 0).ToString(ic))
                       .Append(" span=[").Append(kv.Value.SpanStartUT.ToString("F2", ic))
                       .Append(',').Append(kv.Value.SpanEndUT.ToString("F2", ic))
-                      .Append("] anchor=").Append(kv.Value.PhaseAnchorUT.ToString("F2", ic));
+                      .Append("] anchor=").Append(kv.Value.At(currentUT).PhaseAnchorUT.ToString("F2", ic));
                 }
                 sb.Append("] (first run plays as an ordinary recording until the anchor)");
             }
@@ -121,7 +124,7 @@ namespace Parsek
                 if (mission == null || !mission.LoopPlayback)
                     continue;
 
-                if (!TryBuildMissionUnit(
+                if (!TryBuildMissionUnitHandingOver(
                         mission, trees, committed, indexById, autoLoopIntervalSeconds, bodyInfo,
                         transitedBodyRotationMode, forceFaithful, dockGraph, missions, supersedes,
                         out GhostPlaybackLogic.LoopUnit unit, out int[] memberArray))
@@ -203,7 +206,7 @@ namespace Parsek
             Dictionary<string, int> indexById = MissionCountingFlight.BuildIndexById(committed, supersedes);
             // No dock graph: the route-delivery clock consumes the unit's TIMING, never its seam
             // markers (they are raised by the flight engine only), so this door stays marker-free.
-            return TryBuildMissionUnit(
+            return TryBuildMissionUnitHandingOver(
                 mission, trees, committed, indexById, autoLoopIntervalSeconds, bodyInfo,
                 transitedBodyRotationMode, forceFaithful, null, null, supersedes, out unit, out int[] _);
         }
@@ -217,6 +220,8 @@ namespace Parsek
         /// the flight scene) and <paramref name="allMissions"/> (the name source for the marker
         /// text) feed the design-7.3 loop seam markers; both null keeps the unit byte-identical to
         /// its pre-marker shape.</para>
+        /// <para>Every caller goes through <see cref="TryBuildMissionUnitHandingOver"/>, which passes
+        /// <paramref name="timing"/>.</para>
         /// </summary>
         private static bool TryBuildMissionUnit(
             Mission mission,
@@ -230,6 +235,7 @@ namespace Parsek
             DockEventGraph dockGraph,
             IReadOnlyList<Mission> allMissions,
             IReadOnlyList<RecordingSupersedeRelation> supersedes,
+            in UnitTiming timing,
             out GhostPlaybackLogic.LoopUnit unit,
             out int[] memberArray)
         {
@@ -350,7 +356,7 @@ namespace Parsek
             double overlapCadence = GhostPlaybackLogic.ComputeEffectiveLaunchCadence(
                 rawOverlapPeriod, span, GhostPlayback.MaxOverlapMissionInstances);
 
-            LaunchSettings settings = LaunchSettings.For(mission);
+            LaunchSettings settings = LaunchSettings.For(mission, timing);
             // The trip, read once from the final member windows and handed to everything below that
             // needs a station. A looped mission's is only written to the log, so a build that logs
             // nothing (the Missions window's, every frame) does not read it.
@@ -382,7 +388,7 @@ namespace Parsek
             //       Before the anchor the members are not loop-driven at all: every scene publishes
             //       the LIVE view (ResolveLiveUnits / LoopUnitSet.LiveAt), which leaves this unit out,
             //       so the first run renders and spawns as an ordinary recording.
-            double firstPlayEndUT = spanEndUT;
+            double firstPlayEndUT = timing.FloorLaunches(spanEndUT);
             baseAnchorUT = Math.Max(baseAnchorUT, firstPlayEndUT);
 
             // 7c. Mission periodicity (Phase 1, Tier 1): when the included config's constraints can
@@ -546,7 +552,8 @@ namespace Parsek
             // not just inside the re-aim branch, so the amber also CLEARS when re-aim disengages,
             // the station vanishes, or the dual constraint resolves (arrivalHold defaults to None
             // with a null AmberReason on all those paths).
-            LogArrivalAmberTransition(tree.Id, mission.Name, launch.ArrivalHold.AmberReason);
+            if (!timing.IsTrial)
+                LogArrivalAmberTransition(tree.Id, mission.Name, launch.ArrivalHold.AmberReason);
 
             // 7f. Loop seam markers (design 7.3): the member windows are FINAL here, which is the
             //     whole reason the computation sits at this point - R2 asks whether a partner is a
@@ -677,7 +684,8 @@ namespace Parsek
                     committed, memberIndices, launch.Descent.MemberIndices, launch.Reaim, bodyInfo),
                 arrivalCutShift: ResolveArrivalCutShift(
                     mission, committed, memberIndices, launch.Reaim, launch.LoiterCuts, launch.ArrivalHold,
-                    launch.Descent.MemberIndices != null, bodyInfo, launch.RetimedForUT));
+                    launch.Descent.MemberIndices != null, bodyInfo, launch.RetimedForUT),
+                earlierRun: timing.EarlierRun);
 
             LogMissionUnitSummary(
                 mission, tree, memberArray, skippedNotCommitted, spanStartUT, spanEndUT, span,
@@ -885,7 +893,9 @@ namespace Parsek
                 BranchPoints = request.Tree.BranchPoints,
                 ReferenceBodyOf = b => bodyInfo.ReferenceBodyName(b),
             };
-            plan.DepartureTurnDecline = Parsek.Reaim.OrbitDepartureTurn.DecideEligibility(inputs, out detail);
+            detail = null;
+            plan.DepartureTurnDecline = request.Settings.FollowsEarlierRules
+                ? DeclineEarlierRun : Parsek.Reaim.OrbitDepartureTurn.DecideEligibility(inputs, out detail);
             if (plan.DepartureTurnDecline == null)
             {
                 ReaimMissionPlan p = plan;
@@ -917,8 +927,8 @@ namespace Parsek
         /// so a window with no turn launches at its nominal start exactly
         /// (<see cref="GhostPlaybackLogic.ArrivalTurnSource.UnturnedLaunchIsAligned"/>). Changes
         /// nothing for a unit that neither holds nor may turn, or while the switch is off. A unit that turns
-        /// where it stands needs no hold, but one an older loop's clock already holds waits before the exit
-        /// like any other: at the exit the Sun leg is drawn. Pure.
+        /// where it stands needs no hold, but one whose clock holds anyway waits before the exit like any
+        /// other: at the exit the Sun leg is drawn. Pure.
         /// </summary>
         private static bool EngageDepartureTurnClock(
             ReaimMissionPlan? reaimPlan, IBodyInfo bodyInfo,
@@ -1568,10 +1578,7 @@ namespace Parsek
                     // Phase anchor: re-enabling the loop re-anchors the span clock, so a changed
                     // anchor must force a rebuild even when nothing else about the mission moved.
                     sb.Append(m.LoopAnchorUT.ToString("R", ic)).Append('|');
-                    // Which windows the loop flies; folded only when asked, so every other mission
-                    // keeps its signature byte-identical.
-                    if (m.LoopFliesTrueWindows)
-                        sb.Append("TW|");
+                    AppendTimingStart(sb, m);
                     // A route's span floor clips the members; folded only when set, so every
                     // mission without one keeps its signature byte-identical.
                     if (m.SpanStartFloorUT > 0.0)

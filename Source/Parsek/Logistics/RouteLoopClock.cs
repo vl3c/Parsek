@@ -340,7 +340,7 @@ namespace Parsek.Logistics
             // THE WHOLE OPTIONAL SURFACE, not a subset. Phase 6 threaded the relaunch
             // schedule + the loiter cuts; the nine hold / launch-alignment arguments
             // below kept their defaults and made this a second clock on any unit that
-            // carried one. All twelve (the arrival turn source too) now come from the
+            // carried one. All of them now come from the
             // unit, so this is the same call
             // the render side makes. Consumed read-only.
             bool ok = GhostPlaybackLogic.TryComputeSpanLoopUT(
@@ -363,7 +363,8 @@ namespace Parsek.Logistics
                 arrivalJointSecondaryPeriod: unit.ArrivalJointSecondaryPeriodSeconds,
                 arrivalJointSecondaryTolerance: unit.ArrivalJointSecondaryToleranceSeconds,
                 arrivalJointMaxWholeHoldPeriods: unit.ArrivalJointMaxWholeHoldPeriods,
-                arrivalTurnSource: unit.ArrivalTurnSource);
+                arrivalTurnSource: unit.ArrivalTurnSource,
+                moonLaunch: unit.MoonLaunch);
             // The parked tail is the span end put back through the cuts, whose rounding can land
             // just short of it; a dock that IS the span end (a route's last one) would then not
             // count until the next launch.
@@ -420,7 +421,7 @@ namespace Parsek.Logistics
             double captureShift = GhostPlaybackLogic.ResolveDescentCaptureShiftSeconds(unit, cycleIndex);
             Parsek.Reaim.DescentTrigger.DescentHeadPhase phase =
                 Parsek.Reaim.DescentTrigger.ComputeDescentMemberHead(
-                    currentUT, cycleIndex, unit.PhaseAnchorUT, unit.CadenceSeconds, unit.SpanStartUT,
+                    currentUT, cycleIndex, unit.PhaseAnchorForCycle(cycleIndex), unit.CadenceSeconds, unit.SpanStartUT,
                     unit.RecordedDeorbitUT, unit.DescentEndUT, unit.DestinationBodyRotationPeriodSeconds,
                     unit.LoiterPeriodSeconds, captureShift, unit.LoiterCuts,
                     out _, siteAlignOffsetSeconds);
@@ -428,7 +429,7 @@ namespace Parsek.Logistics
                 return rawLoopUT;
 
             Parsek.Reaim.DescentTrigger.ComputeDescentTiming(
-                cycleIndex, unit.PhaseAnchorUT, unit.CadenceSeconds, unit.SpanStartUT,
+                cycleIndex, unit.PhaseAnchorForCycle(cycleIndex), unit.CadenceSeconds, unit.SpanStartUT,
                 unit.RecordedDeorbitUT, unit.DestinationBodyRotationPeriodSeconds,
                 captureShift, unit.LoiterCuts,
                 out double conicEnd, out _, out double triggerUT, siteAlignOffsetSeconds);
@@ -463,11 +464,12 @@ namespace Parsek.Logistics
                 || !double.IsNaN(unit.ArrivalJointSecondaryPeriodSeconds)
                 || !double.IsNaN(unit.ArrivalJointSecondaryToleranceSeconds)
                 || unit.ArrivalJointMaxWholeHoldPeriods != 0
-                || unit.ArrivalTurnSource != null;
+                || unit.ArrivalTurnSource != null
+                || unit.MoonLaunch != null;
         }
 
         /// <summary>
-        /// The ten hold / launch-alignment arguments <see cref="TryGetRouteLoopState"/>
+        /// The hold / launch-alignment arguments <see cref="TryGetRouteLoopState"/>
         /// forwards, in the order the span clock declares them. The arrival turn source is
         /// described by its text token (member id and plan digest), never by reference, so a
         /// rebuilt unit with the same source reads as no change. Pure and
@@ -486,7 +488,8 @@ namespace Parsek.Logistics
                 + " arrivalJointSecondaryTolerance=" + unit.ArrivalJointSecondaryToleranceSeconds.ToString("R", IC)
                 + " arrivalJointMaxWholeHoldPeriods="
                 + unit.ArrivalJointMaxWholeHoldPeriods.ToString(IC)
-                + " arrivalTurnSource=" + (unit.ArrivalTurnSource?.Token ?? "none");
+                + " arrivalTurnSource=" + (unit.ArrivalTurnSource?.Token ?? "none")
+                + " moonLaunch=" + (unit.MoonLaunch != null ? unit.MoonLaunch.LaunchMoon : "none");
         }
 
         /// <summary>

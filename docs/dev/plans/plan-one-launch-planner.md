@@ -104,7 +104,7 @@ is theirs.
 | 1b | The station fields of `Mission.Route*` are replaced by the trip | nothing | BUILT 2026-12-24 (PR 3613), eight route lanes green |
 | 2a | The planner and its table (3.1), every launch as before; a `Launch plan:` line names the method and what the others refused | nothing | BUILT 2026-12-24, no lane flown yet |
 | 2b | Loops get the line-up of two stations | loops leave the real station; the turned ground launch and the turned Mun path for loops too | NEXT |
-| 3 | True transfer windows for routes (`trueWindowsFromUT`), for every route from its next launch, and routes that start on a moon; loops switched on before 1.0.6 take the new timing too | routes stop drifting off the window | open |
+| 3 | True transfer windows for routes (`trueWindowsFromUT`), for every route from its next launch, and routes that start on a moon; loops switched on before 1.0.6 take the new timing too | routes stop drifting off the window | BUILT 2026-12-24, ten lanes green; a route from a moon takes the loops' rule, which still refuses a stop at the end |
 | 4 | One result per launch between planets too (section 7) | time between deliveries when a route is created | first PR of 6 BUILT 2026-12-24 |
 | 5 | The design rule in full (4.3) | no standing at the edge of a planet's space, except as the last resort; shorter waits | open; a landing on Moho or on a costly window turns its way in, other planet landings arrive later instead of waiting (part C, 2026-12-24); stations and moons still wait there |
 | 6 | New arcs round the Sun between kept parts, for slingshot missions | slingshot missions loop and can be routes | the pieces, the search, the launches and the drawing of one are built (`Reaim/Tour*.cs`, `Missions/MissionTour.cs`, `plan-slingshot-missions.md`), nothing calls them yet; the unit is next, on the table and list of step 4 |
@@ -124,7 +124,7 @@ Every step that changes a time follows the owner's order: simulator, design docs
 - Overlapping copies (step 7) read the launches of step 4.
 - Step 3 ends the old clock of loops switched on before 1.0.6 (section 6, answer 2). What guards it
   changes in the same PR: `EngageDepartureTurnClock` in `MissionLoopUnitBuilder.cs`, the descent trigger,
-  `ReaimKeptFirstLegLaneSpecTests`, and the lanes AT-1, TP-4, TP-9, V25M and LH-1 (`olderClock=true`).
+  `ReaimKeptFirstLegLaneSpecTests`, and the lanes AT-1, TP-4, TP-9, V25M and LH-1 (`olderClock`). Done: missions design 7.5a.
 - To check in steps 3 and 7, read in the code and never seen in a flight: with two copies in the air, the
   marker of an early second copy takes the turn of the launch that is flying.
 

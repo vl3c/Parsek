@@ -13,24 +13,16 @@ namespace Parsek
         /// arrival, the holds and the launch side are settled, and a loop that cannot must keep today's clock
         /// and segments bit for bit, so the unit is first worked out unseen on a copy of
         /// <paramref name="launch"/> and read there. One Info line per build of such a flight says
-        /// what was decided and why; no other flight is touched. Only a loop switched on since the true transfer
-        /// windows (<see cref="Mission.LoopFliesTrueWindows"/>) is asked: an older loop is under way on today's
-        /// clock, and a supply route has announced its deliveries on it. Changes nothing itself.
+        /// what was decided and why; no other flight is touched. A run finished on the earlier rules keeps none.
+        /// Changes nothing itself.
         /// </summary>
         private static bool KeepsFirstLeg(in LaunchPlanRequest request, LaunchPlan launch)
         {
             Mission mission = request.Mission;
             IReadOnlyList<Recording> committed = request.Committed;
-            if (KeptFirstLeg.OffForTesting || !OrbitDepartureTurn.IsSwitchOn || request.ForceFaithful
-                || !TryFindKeptFirstLeg(committed, request.MemberIndices, request.Bodies, out KeptFirstLeg found, out string foundId))
+            if (request.Settings.FollowsEarlierRules || KeptFirstLeg.OffForTesting || !OrbitDepartureTurn.IsSwitchOn
+                || request.ForceFaithful || !FindsKeptFirstLeg(committed, request.MemberIndices, request.Bodies))
                 return false;
-            if (!request.Settings.FliesTrueWindows)
-            {
-                if (!SuppressLogging)
-                    ParsekLog.Info("Reaim", KeptFirstLeg.FormatLoopLine(
-                        mission.Name, foundId, found, KeptFirstLeg.ReasonNotAsked, -1));
-                return false;
-            }
             LaunchPlan trial = launch.Copy();
             bool roomToWait = !LandsWithoutWaiting(request, true, launch);
             using (ParsekLog.SuppressScope())
@@ -70,21 +62,16 @@ namespace Parsek
         internal static List<GhostPlaybackLogic.LoopCut> OutsideTheStay(List<GhostPlaybackLogic.LoopCut> cuts, KeptFirstLeg leg)
             => leg == null ? cuts : cuts.FindAll(c => !(c.EndUT > leg.ExitUT && c.StartUT < leg.BurnUT));
 
-        private static bool TryFindKeptFirstLeg(
-            IReadOnlyList<Recording> committed, List<int> memberIndices, IBodyInfo bodyInfo,
-            out KeptFirstLeg leg, out string recordingId)
+        private static bool FindsKeptFirstLeg(
+            IReadOnlyList<Recording> committed, List<int> memberIndices, IBodyInfo bodyInfo)
         {
-            leg = null;
-            recordingId = null;
             for (int m = 0; m < memberIndices.Count; m++)
             {
                 int index = memberIndices[m];
                 Recording r = index >= 0 && index < committed.Count ? committed[index] : null;
                 if (r?.OrbitSegments == null || r.OrbitSegments.Count == 0)
                     continue;
-                leg = ReaimClassifier.Classify(r.OrbitSegments, bodyInfo, keepFirstLeg: true).KeptLeg;
-                recordingId = r.RecordingId;
-                if (leg != null)
+                if (ReaimClassifier.Classify(r.OrbitSegments, bodyInfo, keepFirstLeg: true).KeptLeg != null)
                     return true;
             }
             return false;

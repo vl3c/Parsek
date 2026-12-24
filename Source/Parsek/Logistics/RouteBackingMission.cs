@@ -2013,6 +2013,9 @@ namespace Parsek.Logistics
                 : route.DispatchInterval;
             mission.LoopTimeUnit = LoopTimeUnit.Sec;
             mission.LoopAnchorUT = route.LoopAnchorUT;
+            mission.LoopTrueWindowsFromUT = route.TrueWindowsFromUT;
+            mission.EarlierCadenceSeconds = route.BackingCadenceSeconds;
+            mission.EarlierPhaseAnchorUT = route.BackingPhaseAnchorUT;
 
             // Rate-limited (per route): BuildMission is called UNCONDITIONALLY every
             // render frame by the ghost-driving selector (and every delivery-clock tick /

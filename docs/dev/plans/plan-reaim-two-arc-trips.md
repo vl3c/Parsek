@@ -277,10 +277,9 @@ a re-aimed window never draws samples round the Sun.
 - The burn's samples: an aimed launch has none. The ship, the map icon and the far camera fly on along the turned leg
   to the end of the burn (863 s of physics samples, of which the engine runs the last 260 s) and from there on the solved arc: no step off one second of flight over 1 km in windows
   0 to 10. The engines still fire at their recorded moment.
-- The switch is deleted. `mission.LoopFliesTrueWindows` (save key `loopTrueWindowsFromUT`) decides: it already means
-  "switched on in 1.0.6"; no released version writes the key, and a route's own mission never carries
-  it. A loop switched on in a released version keeps today's look and clock to the last bit, and says so: `loop=refused reason=not-asked`. No edit
-  under `Logistics/` was needed.
+- The switch is deleted: every loop and route takes the turn from its next launch
+  (`docs/parsek-missions-design.md` 7.5a). A run already under way when an older save is first loaded ends on the
+  clock and look it was started with (`UnitTiming.Earlier`, `reason=finishes-earlier-run`).
 - A launch that turns in place is not moved by its turn, so the first launch may go as soon as the loop is on:
   the first-launch floor leaves out the day an early liftoff can take (`FirstDepartureNotBeforeUT`).
 - The loop's build line ends in `refusedLaunches=<n>/11`: the first 11 launches solved unseen, nothing kept.
@@ -335,7 +334,7 @@ a re-aimed window never draws samples round the Sun.
 **The `duna-park` shape (step 4, measured and moved 2026-12-23).** A loop switched on from 1.0.6 on takes this path
 (`ReaimClassifier.Classify`: the parking rule stands only when there is no kept leg). Aimed in launches 0 to 10:
 
-| | parking rule (older loops, routes) | on this path |
+| | parking rule (before) | on this path |
 |---|---|---|
 | Kerbin's edge | jump of 20,700 to 167,000 km | 0 |
 | end of the burn round the Sun | hole of 136 s, 1206 km apart | 0 (burn turn 0.1 to 4.4 degrees, 946 to 1246 m/s) |
@@ -347,8 +346,9 @@ a re-aimed window never draws samples round the Sun.
 It follows the owner's ruling of 2026-12-22 that no trip jumps where it leaves (question 2, section 10). More of the
 recorded flight is kept: the leg after the burn takes the recorded time, not 33 days less. The landing leaves the
 descent trigger (`left path=direct reason=hold`), and `duna-park-recorded` is the only fixture that flies the
-trigger's parking path, which older loops and routes stay on. So the lanes that guard that path (AT-1, TP-4, TP-9),
-the older look (V25M) and the early first launch (LH-1) switch their loop on with the seam's `olderClock`, and LH-3
+trigger's parking path, which older loops and routes stayed on until 2026-12-24 and now fly only for the run under way
+at the first load. So the lanes that guard that path (AT-1, TP-4, TP-9) and the older look (V25M) switch their loop on
+with the seam's `olderClock` at a UT inside such a run, LH-1 flies the switch itself, and LH-3
 flies the new look on two launches, with a far watch through the burn and down to the ground.
 
 Recording lanes for
