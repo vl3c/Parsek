@@ -718,7 +718,7 @@ namespace Parsek.Reaim
             if (turnDeg == 0.0 || double.IsNaN(turnDeg) || double.IsNaN(lanDeg)
                 || !turned.Covers(terminalOrbitBody))
                 return lanDeg;
-            double lan = (lanDeg + turnDeg) % 360.0;
+            double lan = (lanDeg + turned.DegreesOn(terminalOrbitBody, turnDeg)) % 360.0;
             if (lan < 0.0)
                 lan += 360.0;
             return lan;

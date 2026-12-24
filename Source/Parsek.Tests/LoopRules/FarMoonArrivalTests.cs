@@ -41,7 +41,7 @@ namespace Parsek.Tests.LoopRules
             ParsekLog.VerboseOverrideForTesting = true;
             ParsekLog.TestSinkForTesting = log.Add;
             T made = build();
-            foreach (string s in log.Where(s => s.Contains("landing turn") || s.Contains("ARRIVAL HOLD") || s.Contains("landing place")))
+            foreach (string s in log.Where(s => s.Contains("landing turn") || s.Contains("ARRIVAL HOLD") || s.Contains("landing place") || s.Contains("aimed")))
                 output.WriteLine(s);
             return made;
         }
@@ -59,7 +59,9 @@ namespace Parsek.Tests.LoopRules
             return l;
         }
 
-        private AuditResult Meets(LoopFlight l, string moon)
+        // edgeWaits: the launches whose path comes in from a side the ships cannot reach the moon on, which wait for it
+        // at the planet's edge.
+        private AuditResult Meets(LoopFlight l, string moon, int edgeWaits = 0, string passes = null, bool longPark = false)
         {
             Assert.True(l.Unit.IsReaim);
             ReaimMissionPlan plan = l.Unit.ReaimPlan.Value;
@@ -67,8 +69,14 @@ namespace Parsek.Tests.LoopRules
             output.WriteLine(audit.Table());
             Assert.True(plan.LandingTurnEligible, plan.LandingTurnDecline);
             Assert.Equal(moon, plan.ArrivalMoon);
+            Assert.Equal(edgeWaits, audit.Launches.Count(a => a.Waits.Any(w => w.Where == WaitWhere.Edge && !w.Leaving && w.Seconds > 10.0)));
             List<RuleBreak> broken = Situations.Judge(l, audit);
+            broken.RemoveAll(b => edgeWaits > 0 && b.Rule == LoopRule.EdgeWait
+                || b.Rule == LoopRule.EdgeJump && passes != null && b.What.StartsWith("out of " + passes)
+                || b.Rule == LoopRule.Wait && longPark);
             Assert.True(broken.Count == 0, string.Join("\n", broken));
+            foreach (AuditRow r in audit.Rows.Where(r => r.Event.Kind == LoopEventKind.Edge && r.Event.Body == moon))
+                Assert.True(r.SphereFraction < 0.01, r.Event.Name + " misses by " + r.MissMeters.ToString("F0", IC) + " m");
             return audit;
         }
 
@@ -78,6 +86,18 @@ namespace Parsek.Tests.LoopRules
         [InlineData("jool-tylo-recorded", "Tylo")]
         public void ARecordedFlight_MeetsItsMoonAtEveryLaunch(string fixture, string moon)
             => Meets(Said(() => LoopFlight.Fixture(world, fixture).Loop()), moon);
+
+        [Theory]
+        [InlineData("duna-ike-recorded", "Ike", 0, null)]
+        [InlineData("jool-bop-recorded", "Bop", 0, null)]
+        [InlineData("jool-pol-recorded", "Pol", 0, null)]
+        [InlineData("eve-gilly-recorded", "Gilly", 1, "Mun")] // it also passes the Mun on its way out
+        public void ARecordedFlight_ToAMoonOnAnUnevenOrbit_IsAimedAtItAtEveryLaunch(string fixture, string moon, int edgeWaits, string passes)
+        {
+            LoopFlight l = Said(() => LoopFlight.Fixture(world, fixture).Loop());
+            Meets(l, moon, edgeWaits, passes);
+            Assert.NotNull(l.Unit.ReaimPlan.Value.MoonAim);
+        }
 
         private static readonly Stop Pad = Stop.Ground("Kerbin", -0.0972, -74.5577);
 
@@ -90,14 +110,22 @@ namespace Parsek.Tests.LoopRules
         [InlineData("Jool", 0.0, 0.0, "Tylo", 40e3, false)]
         [InlineData("Jool", 0.0, 0.0, "Tylo", 40e3, true)]
         [InlineData("Jool", 0.0, 0.0, "Laythe", 60e3, true)]
-        public void AMadeUpFlight_MeetsItsMoonAtEveryLaunch(string planet, double park, double laps, string moon, double height, bool lands)
+        [InlineData("Duna", 0.0, 0.0, "Ike", 30e3, false)]
+        [InlineData("Duna", 0.0, 0.0, "Ike", 30e3, true)]
+        [InlineData("Duna", 500e3, 1.0, "Ike", 30e3, true)]
+        [InlineData("Eve", 0.0, 0.0, "Gilly", 20e3, false, 2)]
+        [InlineData("Jool", 0.0, 0.0, "Bop", 40e3, false)]
+        [InlineData("Jool", 0.0, 0.0, "Bop", 40e3, true)]
+        [InlineData("Jool", 200e6, 0.4, "Pol", 20e3, false, 2, true)] // the laps at Jool are all flown
+        [InlineData("Jool", 0.0, 0.0, "Pol", 20e3, true)]
+        public void AMadeUpFlight_MeetsItsMoonAtEveryLaunch(string planet, double park, double laps, string moon, double height, bool lands, int edgeWaits = 0, bool longPark = false)
         {
             var stops = new List<Stop> { Pad };
             if (laps > 0.0) stops.Add(Stop.Orbit(planet, park, laps));
             stops.Add(Stop.Orbit(moon, height, 2));
             if (lands) stops.Add(Stop.Ground(moon));
             LoopFlight l = Looped("to " + moon, stops.ToArray());
-            AuditResult audit = Meets(l, moon);
+            AuditResult audit = Meets(l, moon, edgeWaits, longPark: longPark);
             if (lands)
                 Assert.True(audit.Of(LoopEventKind.Landing).Count() == 5 && audit.Worst(LoopEventKind.Landing) < 1.0);
         }
