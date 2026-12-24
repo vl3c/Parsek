@@ -135,7 +135,7 @@ Each is a todo entry of that name in `docs/dev/todo-and-known-bugs.md`, which ho
 
 | Todo | In short |
 |---|---|
-| `LOOP-EXTRA-LAPS-MOVE-A-LATER-LANDING` | after added laps a landing comes down beside its place; loops and routes alike; first |
+| ~~`LOOP-EXTRA-LAPS-MOVE-A-LATER-LANDING`~~ | BUILT 2026-12-24, not flown: after changed laps the ship waits in its last orbit until its place is under it, on a pass in the recorded direction (`LandingAfterLaps.cs`); a depot left in orbit flies on, a dock in orbit after the landing refuses changed laps; a running route's cursor comes down to the new launch list; a dropped stage that would come down beside its place is not drawn; left: `LOOP-LANDING-WAIT-MAP-LINE-JUMPS` |
 | ~~`ROUTE-GROUND-PAUSE-PER-DOCK`~~ | BUILT 2026-12-24: a ground stop with several docks waits 10 s once; no fixture has the shape, its recording lane is described in the todo |
 | `ROUTE-STATION-FLOWN-IN-THE-RECORDING-READS-MOVED` | the ceiling for a station the flight itself pushed; the owner's number is asked when it is built |
 | ~~`ROUTE-COUNTDOWN-IGNORES-EARLY-LAUNCH`~~ | the ladder half fixed 2026-12-24 with step 4 |

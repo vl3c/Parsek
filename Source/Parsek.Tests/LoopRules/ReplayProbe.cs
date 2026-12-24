@@ -242,12 +242,9 @@ namespace Parsek.Tests.LoopRules
                 return Unasked(i, approach.IsActive ? approach.PositionUT : loopUT, cycle);
             double shift = 0.0;
             LaunchCutClock cut = null;
-            if (!descent && unit.RelaunchSchedule != null
-                && unit.RelaunchSchedule.TryResolveActiveLaunch(live, out double launchUT, out long launchCycle)
-                && unit.RelaunchSchedule.LaunchRetimesCoast(launchCycle))
-                shift = GhostPlaybackLogic.ComputeScheduledBodyFixedShiftSeconds(
-                    unit.RelaunchSchedule, live, launchUT, loopUT, unit.SpanStartUT);
-            else if (!descent && unit.RelaunchSchedule == null)
+            if (!descent && unit.Launches.IsListed)
+                shift = unit.Launches.PlanetTurnSeconds(live, loopUT, onStationClock: false, member: i);
+            else if (!descent)
             {
                 cut = unit.LaunchCutForCycle(cycle)?.ForIndex(i);
                 shift = GhostPlaybackLogic.ResolveLaunchCutShiftSeconds(unit, loopUT, cycle, i);

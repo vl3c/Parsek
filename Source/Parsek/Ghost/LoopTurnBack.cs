@@ -47,6 +47,10 @@ namespace Parsek
         /// <see cref="TurnsWithGround"/>.
         /// </summary>
         internal bool DrawnInSpace { get; set; }
+        /// <summary>The recorded instant from which the drawn member's conics turn with the ground (its
+        /// way down after changed laps, <see cref="LandingAfterLaps"/>); null for none. Set once,
+        /// like <see cref="TurnsWithGround"/>.</summary>
+        internal double? ConicsTurnFromUT { get; set; }
 
         /// <summary>
         /// True when a body-fixed stretch on <paramref name="bodyName"/> is turned back in a
@@ -189,6 +193,8 @@ namespace Parsek
         public bool TurnsWithGround => PathTurn != null;
         /// <summary>How the replay's path turns at each body (<see cref="LoopTurnBackBodies.PathTurn"/>).</summary>
         public LoopPathTurn PathTurn;
+        /// <summary><see cref="LoopTurnBackBodies.ConicsTurnFromUT"/> of the placement.</summary>
+        public double? ConicsTurnFromUT;
         /// <summary>The body whose conics the placement's trajectory hands out already turned (a
         /// turned later piece of a re-aimed arrival), or that stay where they stand in space (the moon a
         /// ground launch waits round); null for every other placement.</summary>
@@ -226,7 +232,14 @@ namespace Parsek
             ReplayOffsetSeconds = replayOffsetSeconds;
             Bodies = bodies;
             PathTurn = bodies?.PathTurn;
+            ConicsTurnFromUT = bodies?.ConicsTurnFromUT;
         }
+
+        /// <summary>How the orbit <paramref name="segment"/> turns with the planet: as the path of a loop
+        /// that turns whole does, with the ground on a way down after changed laps, null for every other
+        /// orbit. Pure.</summary>
+        internal LoopPathTurn ConicTurn(in OrbitSegment segment)
+            => PathTurn ?? (segment.startUT >= ConicsTurnFromUT ? LoopPathTurn.WithGround : null);
 
         // Composed once per pid: the positioner asks every frame.
         private static readonly Dictionary<uint, string> liveAnchorKeys = new Dictionary<uint, string>();
