@@ -385,7 +385,7 @@ namespace Parsek.Tests.LoopRules
         private void Beside(Recording r, string anchorRow, uint anchorPid, ForgedStation st, double from, double to, Func<double, Vector3d> path)
         {
             int count = Math.Max(3, Math.Min(150, (int)Math.Ceiling(to - from) + 1));
-            TrackSection s = Open(st.OnGround ? Environment(st.Body, st.Alt, true, false) : SegmentEnvironment.ExoBallistic, from);
+            TrackSection s = Open(Environment(st.Body, st.OnGround ? st.Alt : Point(st.Body, from, path).altitude, st.OnGround, false), from);
             s.referenceFrame = ReferenceFrame.Relative;
             s.anchorVesselId = anchorPid;
             s.anchorRecordingId = anchorRow;

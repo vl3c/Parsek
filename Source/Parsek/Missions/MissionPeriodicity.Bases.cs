@@ -12,6 +12,8 @@ namespace Parsek
         // in the samples move a parked base by centimetres, and no low orbit is within ten times of it.
         private const double StandingMetersPerSecond = 1.0;
         private const double StandingMinSeconds = 1.0;
+        // A row's first and last section lie up to a sample inside its ends (0.1 s on the recorded rovers).
+        private const double NearestSectionSeconds = 1.0;
 
         // One met vessel: the entries that name it and what its meetings show.
         private sealed class MetVessel
@@ -108,8 +110,9 @@ namespace Parsek
             }
         }
 
-        // A ship that comes straight down into a port, or lifts off out of one, is never landed itself: the
-        // docked stack is.
+        // Two ships that undock on the ground push each other up and count as flying until they stand again
+        // (stock Vessel.updateSituation), so for that second neither of them is landed: the docked stack was.
+        // The same goes for a ship that comes straight down into a port.
         private static bool DockedOnGround(MetVessel vessel, IReadOnlyList<Recording> committed)
         {
             for (int o = 0; o < vessel.Owners.Count; o++)
@@ -129,21 +132,32 @@ namespace Parsek
         }
 
         /// <summary>True when <paramref name="rec"/> is on the ground at <paramref name="ut"/>: its section
-        /// there is landed, or it has none there and began or ended the recording landed on that side. Pure.</summary>
+        /// there is landed. Where it has none, it began or ended the recording landed on that side, or the
+        /// nearest section within <see cref="NearestSectionSeconds"/> is landed. Pure.</summary>
         internal static bool StandsAt(Recording rec, double ut)
         {
             if (rec == null)
                 return false;
+            double nearest = NearestSectionSeconds;
+            bool stoodNearby = false;
             for (int i = 0; rec.TrackSections != null && i < rec.TrackSections.Count; i++)
             {
                 TrackSection sec = rec.TrackSections[i];
+                bool stood = EnvironmentDetector.IsSurfaceEnvironment(sec.environment);
                 if (sec.startUT <= ut && ut <= sec.endUT)
-                    return EnvironmentDetector.IsSurfaceEnvironment(sec.environment);
+                    return stood;
+                double away = ut < sec.startUT ? sec.startUT - ut : ut - sec.endUT;
+                if (away <= nearest)
+                {
+                    nearest = away;
+                    stoodNearby = stood;
+                }
             }
-            return ut <= rec.StartUT
-                ? rec.StartSituation == "Landed" || rec.StartSituation == "Splashed" || rec.StartSituation == "Prelaunch"
-                : ut >= rec.EndUT
-                    && (rec.TerminalStateValue == TerminalState.Landed || rec.TerminalStateValue == TerminalState.Splashed);
+            if (ut <= rec.StartUT && !string.IsNullOrEmpty(rec.StartSituation))
+                return rec.StartSituation == "Landed" || rec.StartSituation == "Splashed" || rec.StartSituation == "Prelaunch";
+            if (ut >= rec.EndUT && rec.TerminalStateValue.HasValue)
+                return rec.TerminalStateValue == TerminalState.Landed || rec.TerminalStateValue == TerminalState.Splashed;
+            return stoodNearby;
         }
 
         /// <summary>

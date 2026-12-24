@@ -601,6 +601,10 @@ namespace Parsek.Reaim
             for (int t = 1; t < rec.TrackSections.Count; t++)
                 if (rec.TrackSections[t].endUT >= end.endUT)
                     end = rec.TrackSections[t];
+            // Coasting after that section, it was back in orbit when it docked.
+            for (int o = 0; rec.OrbitSegments != null && o < rec.OrbitSegments.Count; o++)
+                if (rec.OrbitSegments[o].endUT > end.endUT)
+                    return false;
             return end.environment != SegmentEnvironment.ExoBallistic
                 && end.environment != SegmentEnvironment.ExoPropulsive
                 && IsRecordedOver(end, target);
