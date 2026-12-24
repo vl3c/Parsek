@@ -53,6 +53,7 @@ for _p in (HARNESS_ROOT, HERE):
 
 import ghostlife  # noqa: E402
 import hlib  # noqa: E402
+import raceboard  # noqa: E402
 import raceparse  # noqa: E402
 import oracle  # noqa: E402
 import rendercompose  # noqa: E402
@@ -9784,6 +9785,29 @@ class RaceParseRowSmokeTests(unittest.TestCase):
                           row["folder"]["playersWithSave"]))
         self.assertFalse(row["folderLeaked"])
 
+    def test_the_board_oracle_reads_the_log_of_the_run(self):
+        import test_raceboard as board
+        good = board.bobs_turn(before={})
+        wrong = board.bobs_turn(before={}, after=board.held(board.ANA))
+        for log, gating, verdict, subkind, status in (
+                (good, True, hlib.VERDICT_PASS, "", "PASS"),
+                (wrong, False, hlib.VERDICT_PASS, "", "FAIL"),
+                (wrong, True, hlib.VERDICT_PARSEK_FAIL, hlib.RACE_BOARD_SUBKIND, "FAIL"),
+                ("", True, hlib.VERDICT_INVALID, hlib.RACE_PARSE_INVALID_SUBKIND, "ERROR")):
+            with self.subTest(status=status, gating=gating):
+                if os.path.isfile(os.path.join(self.instance, "KSP.log")):
+                    os.remove(os.path.join(self.instance, "KSP.log"))   # a real boot starts it over
+                spec = self._spec()
+                spec["expectations"]["race"].update(board.block(gating))
+                result = run.run_attempt(
+                    spec, self.instance, self.tmp,
+                    FakeRuntime("pass", ghost_lifecycle_log_text=log), attempt=1,
+                    prior_boot_crashed=False, logger=self.logger)
+                self.assertEqual((verdict, subkind), (result["verdict"], result["subkind"]),
+                                 result.get("note"))
+                self.assertEqual(status, result["verifiers"][raceboard.ROW_NAME]["status"])
+        self.assertNotIn(raceboard.ROW_NAME, self._attempt(self._spec())["verifiers"])
+
     def _shared(self, name, text):
         """The game writes one file into its player's part of the shared race folder."""
         return {"rs/0/players/%s/%s" % (self.PLAYER_A, name): text}
@@ -9960,6 +9984,14 @@ class RaceParseRowSmokeTests(unittest.TestCase):
             self.assertIn("raceParse(report-only leak scan)", out.getvalue())
             self.assertEqual(bool(needle), "raceStructure(" in out.getvalue())
             self.assertIn(needle, out.getvalue())
+            self.assertEqual(0 if gating is None else 1, out.getvalue().count("raceStructure("))
+            self.assertNotIn("raceBoardOracle(", out.getvalue())
+        spec["expectations"]["race"] = {"structure": {"gaps": 0},
+                                        "board": {"gating": True, "readings": ["x"]}}
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            run.print_dry_run_plan([spec], lambda p: self.instance, self.logger)
+        self.assertIn("raceStructure(report-only windows), raceBoardOracle(armed: ", out.getvalue())
 
     def test_a_spec_without_the_race_fixture_has_no_row(self):
         result = self._attempt(self._spec(gating=None, race=False))

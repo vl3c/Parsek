@@ -264,7 +264,7 @@ went.
 | R3E-06 | The capture switch for race-only facts | S | R1-04, R1-08 | - | - | - | no | - | merged #3486 |
 | R3E-07 | The tool-use fact on a recording (A3 data) | S | go | - | - | - | no | - | merged #2661 |
 | R3E-08 | Capture the tools Parsek already detects (A3) | M | R3E-06, R3E-07 | - | - | - | in-game | - | merged #3525 |
-| R3E-09 | Stock cheat switches and debug actions (A3) | S-M | R3E-08, R3E-15 | S9 | - | - | in-game | - | 1 (in review, branch `mp/r3e-09-debug-tools`) |
+| R3E-09 | Stock cheat switches and debug actions (A3) | S-M | R3E-08, R3E-15 | S9 | - | - | in-game | - | merged #3609 |
 | R3E-10 | Tools in the standing | S | R3E-04, R3E-07 | - | - | - | no | - | merged #3541 |
 | R3E-11 | Milestone reach rows (A1) and the MILESTONE... | M | R3E-04 | - | - | - | no | - | merged #3541 |
 | R3E-12 | The vessel-ended ledger row type (A2 data) | M | go | - | - | - | no | - | merged #2671 |
@@ -343,11 +343,11 @@ went.
 | R4-12 | Gallery mock states and the census | S | R4-10 | - | - | - | lanes (census) | - | merged #3536 |
 | R4-13 | In-game checks: the ladder against stock, t... | S | R4-02, R4-12 | - | - | - | in-game | R4-12 | merged #3536 |
 | R4-14 | Harness: the board in the two-player lanes | - | dropped: work moved to T-28, T-32 | - | - | - | - | - | - |
-| R6-01 | Tool marks | S | R4-05, R3E-07, R3E-09, R3E-10, R1-23 | S9 | - | - | no | - | 2 (part merged #3541; debug completions in review with R3E-09) |
+| R6-01 | Tool marks | S | R4-05, R3E-07, R3E-09, R3E-10, R1-23 | S9 | - | - | no | - | merged #3541, #3609 |
 | R6-02 | No retakes | M | R6-01, R3E-21 | - | - | r4 Q1 (answered: a) | no | - | merged #3568 |
 | R6-03 | The end date and the final board | M | R6-02, R3E-21 | - | - | - | no | - | merged #3568 |
 | R6-04 | Arrived late | S | R6-03, R3E-19 | - | - | - | no | R4-09 | merged #3574 |
-| R6-05 | Disclosure facts | S | R4-10, R6-01, R3E-15 | - | - | - | no | - | 3 (part merged #3541, #3582; debug completions in review with R3E-09) |
+| R6-05 | Disclosure facts | S | R4-10, R6-01, R3E-15 | - | - | - | no | - | merged #3541, #3582, #3609 |
 | R6-06 | Missing-parts, newer-version and cannot-be-... | S | R4-10, R1-08, R3E-18, R3W-21 | - | - | - | no | R4-09 | merged #3574 |
 | R6-07 | The window at the end and its header | M | R6-03, R6-05, R6-06 | - | - | - | in-game | - | merged #3568 |
 | R6-08 | End-of-race messages | S | R6-03, R4-07 | - | - | r4 Q3 (answered: a) | no | R6-07 | merged #3568 |
@@ -429,7 +429,7 @@ went.
 | T-48 | Race overlay at staging (`[fixture.raceOverlay]`) | M | T-03, R1-11, R1-12, R1-23 | - | - | - | no (rides T-53) | - | 0 (staging half merged #3483; writer in review, branch `mp/lead-land-2026-12-23`) |
 | T-49 | Campaign chain runner | M | go | - | - | - | lanes (one CS chain replay) | - | merged #2650 |
 | T-50 | Race campaign spec generator (RCA-k / RCB-k) | M | T-03, T-12, T-19, T-30, T-48 | - | - | - | no | - | 1 (built, branch `mp/t-50-campaign-generator`) |
-| T-51 | Board oracle and its mutation checks | M | T-21, T-30, R4-02 | - | - | - | no | - | 1 |
+| T-51 | Board oracle and its mutation checks | M | T-21, T-30, R4-02 | - | - | - | no | - | 0 (in review, branch `mp/t-51-board-oracle`) |
 | T-52 | Real-ledger board, headless | S | R3E-11, R4-04 | - | - | - | no | R3E-11 | merged #3541 |
 | T-53 | First change of hands: lanes RCA-1, RCB-1, RCA-2 | M | T-48, T-59, T-19, T-30, R4-04, T-50, T-60 | - | T-20 (`kind=rivals` steps), R4-07 (holder-change line) | - | flight | - | 2 |
 | T-54 | Paired lanes in the parallel runner | M | T-03, T-06 | - | - | - | lanes (one pair) | - | merged #2685 |
@@ -1268,11 +1268,11 @@ and T16 (R6-12).
 | R3E-08 | Capture the tools Parsek already detects (A3) | merged #3525 |
 | R3E-10 | Tools in the standing | merged #3541 |
 | R3E-15 | Disclosure facts | merged #3541, #3582 |
-| R3E-09 | Stock cheat switches and debug actions (A3) | 1 (in review, branch `mp/r3e-09-debug-tools`) |
+| R3E-09 | Stock cheat switches and debug actions (A3) | merged #3609 |
 | T-41 | Lane RACE-15-content-check-launch-warning (stock-tree) | 1 (in review, branch `mp/lead-land-2026-12-23`; not flown) |
 | R3E-25 | Uncounted parts, save marks and `contentDi... | merged #3582, #3599 |
-| R6-01 | Tool marks | 2 (part merged #3541; debug completions in review with R3E-09) |
-| R6-05 | Disclosure facts | 3 (part merged #3541, #3582; debug completions in review with R3E-09) |
+| R6-01 | Tool marks | merged #3541, #3609 |
+| R6-05 | Disclosure facts | merged #3541, #3582, #3609 |
 | R6-06 | Missing-parts, newer-version and cannot-be-... | merged #3574 |
 | R6-12 | The parts mark, the save marks and "not sco... | merged #3582 |
 
@@ -1351,7 +1351,7 @@ RCB-0 when T-58 is taken (optional).
 
 | Id | Title | Wave |
 |---|---|---|
-| T-51 | Board oracle and its mutation checks | 1 |
+| T-51 | Board oracle and its mutation checks | in review |
 | T-58 | True new race from the seam and an accept-by-type selector (optional) | 2 |
 | T-57 | Both careers to the Mun (stage S5) | 4 |
 

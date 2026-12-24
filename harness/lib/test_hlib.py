@@ -33,6 +33,7 @@ import soakcheck
 import ghostlife
 import hlib
 import partparity
+import raceboard
 import raceparse
 import rendercompose
 import saveparse
@@ -5265,7 +5266,8 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # RACE-10-flight-batch ENTERED on 2026-12-23 (multiplayer T-35, T-36: five race categories, 1 / 4 / 6
     # in flight and 1 / 1 in the Tracking Station, the running totals in one pattern, the splits regexed; every
     # cell passed predicted). Not an H-series id. LEFT the same day (`_1831`), pinned whole. RE-ENTERED on
-    # 2026-12-24 with R3E-09's two RaceFacts cells (4 -> 6, the running totals 1 / 7 / 13 / 14 / 15).
+    # 2026-12-24 with R3E-09's two RaceFacts cells (4 -> 6, the running totals 1 / 7 / 13 / 14 / 15). LEFT the
+    # same day (`_0236`), pinned whole.
     # The race campaign (multiplayer T-50) ENTERED on 2026-12-23: the CS lanes' own
     # LedgerGroundTruth batch, whose split the generator regexes while the schedule calls a
     # lane never flown. Each leaves with that word.
@@ -5277,7 +5279,6 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         "RCB-1-earlier-orbit",
         "FGV-1-fairing-ghost-visual",
         "RW-28-cheat-rows-kept-on-rewind",
-        "RACE-10-flight-batch",
     }
 
     # Every committed spec whose id matches this is an H-SERIES batch spec.
@@ -11418,7 +11419,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "RACE-2-import-generator-folder.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with a race folder of three rivals and faults: a fourth player joins, has each rival's last good share with all its files, and sees only flights of those in the Tracking Station (multiplayer T-24). LIVE-PROVEN 2026-12-23_1800",
         "RACE-3-rival-ghosts-flight.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with a race folder of one rival: a player joins, flies, has the rival's station, probe and lander at their dates, and has them again after a rewind to his launch (multiplayer T-26). LIVE-PROVEN 2026-12-23_1757",
         "RACE-4-isolation-whole-save.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with a race folder of one rival: one session played twice from one save, without her and with her, and the two saves compared value by value (multiplayer T-27). LIVE-PROVEN 2026-12-23 (`2026-12-23_1846`, the comparison armed, no difference)",
-        "RACE-10-flight-batch.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: a race created, joined as a second player at slot 1, a ship on his pad, then the flight and Tracking Station race categories that need a race save (multiplayer T-35, T-36). LIVE-PROVEN 2026-12-23_1831; owed: a flight with the two RaceFacts cells of R3E-09",
+        "RACE-10-flight-batch.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: a race created, joined as a second player at slot 1, a ship on his pad, then the flight and Tracking Station race categories that need a race save (multiplayer T-35, T-36). LIVE-PROVEN 2026-12-23_1831, with the two RaceFacts cells of R3E-09 2026-12-24_0236",
         "RACE-16-refused-load-modded-kerbin.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (modded-compat, for its Kopernicus) with the race overlay `career-no-unscored` over it: the load is refused at the main menu and the race's part of the save is as it was (multiplayer T-42). AUTHORED 2026-12-23, NEVER FLOWN; owed: its first flight",
         "RACE-17-unscored-off-at-load.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-minimal, for its tech tree) with the race overlay `career-no-unscored` over it: the load is refused at the main menu without a question (multiplayer T-42). AUTHORED 2026-12-23, NEVER FLOWN; owed: its first flight",
         "RACE-19-setup-screens.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: the Start New window, the Create, Join and Continue pages and the Settings section walked through their own controls (`UiAction op=setup`), with one real race made and joined and a picture of each page (multiplayer T-43). LIVE-PROVEN 2026-12-23 (`2026-12-23_1007`, 65 s, 14 pictures)",
@@ -34433,6 +34434,12 @@ class RaceParseRowSpecTests(unittest.TestCase):
     # itself here with their run ids in the commit that does.
     RACE_STRUCTURE_ARMED_SPECS = set()
 
+    # The committed specs that arm the board oracle (`[expectations.race.board] gating = true`,
+    # T-51), in the same way after two reading runs; and the ones that have it.
+    RACE_BOARD_ARMED_SPECS = set()
+    RACE_BOARD_SPECS = {"RCA-1-first-orbit.toml", "RCA-2-mun-flyby.toml",
+                        "RCB-1-earlier-orbit.toml"}
+
     def _spec(self, race_exp=None, race_fixture=True):
         spec = {
             "schema": hlib.SCHEMA_VERSION, "id": "RACE-x", "tier": "operator",
@@ -34472,6 +34479,7 @@ class RaceParseRowSpecTests(unittest.TestCase):
                               ({"leakScan": True}, "unknown key 'leakScan'"),
                               ({"structure": {"gating": True}}, "asserts nothing"),
                               ({"structure": {"players": 1, "chain": 0}}, "unknown key 'chain'"),
+                              ({"board": {"readings": ["x"]}}, "no MissionMark step has the label 'x'"),
                               ("on", "must be a table")):
             with self.subTest(block=block):
                 errs = self._race_lines(self._validate(self._spec(block)).errors)
@@ -34503,6 +34511,8 @@ class RaceParseRowSpecTests(unittest.TestCase):
     def test_the_subkinds_are_in_the_verdict_tables(self):
         self.assertEqual("race-structure", hlib.RACE_STRUCTURE_SUBKIND)
         self.assertIn(hlib.RACE_STRUCTURE_SUBKIND, hlib.PARSEK_FAIL_SUBKINDS)
+        self.assertEqual("race-board", hlib.RACE_BOARD_SUBKIND)
+        self.assertIn(hlib.RACE_BOARD_SUBKIND, hlib.PARSEK_FAIL_SUBKINDS)
         self.assertEqual("race-folder-leak", hlib.RACE_FOLDER_LEAK_SUBKIND)
         self.assertIn(hlib.RACE_FOLDER_LEAK_SUBKIND, hlib.PARSEK_FAIL_SUBKINDS)
         self.assertEqual("race-isolation", hlib.RACE_ISOLATION_SUBKIND)
@@ -34570,6 +34580,19 @@ class RaceParseRowSpecTests(unittest.TestCase):
                     self.assertEqual(hlib.VERDICT_PARSEK_FAIL, v.verdict)
                     self.assertEqual(first, v.subkind == hlib.RACE_STRUCTURE_SUBKIND, v.subkind)
 
+    def test_an_armed_board_oracle_reds_right_after_the_structure(self):
+        flag = {raceboard.FLAG_BOARD: True}
+        alone = self._classify(flag)
+        self.assertEqual((hlib.VERDICT_PARSEK_FAIL, hlib.RACE_BOARD_SUBKIND),
+                         (alone.verdict, alone.subkind))
+        self.assertFalse(hlib.should_retry(alone, 1, "once"))
+        for other, subkind in ((raceparse.FLAG_STRUCTURE, hlib.RACE_STRUCTURE_SUBKIND),
+                               ("expectation_mismatch", "expectation"),
+                               ("ledger_drift", hlib.RACE_BOARD_SUBKIND),
+                               (raceparse.FLAG_UNEVALUABLE, hlib.RACE_BOARD_SUBKIND)):
+            with self.subTest(other=other):
+                self.assertEqual(subkind, self._classify(dict(flag, **{other: True})).subkind)
+
     def test_an_unevaluable_armed_scan_only_turns_a_pass(self):
         alone = self._classify({raceparse.FLAG_UNEVALUABLE: True})
         self.assertEqual((hlib.VERDICT_INVALID, hlib.RACE_PARSE_INVALID_SUBKIND),
@@ -34601,6 +34624,17 @@ class RaceParseRowSpecTests(unittest.TestCase):
                  and raceparse.race_structure_armed(
                      load_toml(os.path.join(SCENARIOS_DIR, name)).get("expectations") or {})}
         self.assertEqual(self.RACE_STRUCTURE_ARMED_SPECS, armed)
+
+    def test_the_specs_with_a_board_oracle_and_the_ones_that_arm_it(self):
+        has, armed = set(), set()
+        for name in (n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml")):
+            block = (load_toml(os.path.join(SCENARIOS_DIR, name)).get("expectations")
+                     or {}).get("race")
+            if raceboard.board_block(block) is not None:
+                has.add(name)
+            if raceboard.armed(block):
+                armed.add(name)
+        self.assertEqual((self.RACE_BOARD_SPECS, self.RACE_BOARD_ARMED_SPECS), (has, armed))
 
     def test_only_the_race_lanes_run_the_row(self):
         # The row runs only for a spec with [fixture.race]: the lanes that arm it, and the
