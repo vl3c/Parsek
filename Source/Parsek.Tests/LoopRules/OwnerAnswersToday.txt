@@ -33,6 +33,7 @@ moon-to-planet loop minmus-station-bop-station: EveryWindow=4
 moon-to-planet loop mun-orbit-laythe-vall: EveryWindow=4
 moon-to-planet loop pol-orbit-kerbin-orbit: EveryWindow=3
 moon-to-planet loop tal-ground-kerbin-orbit: EveryWindow=14
+moon-to-planet loop tal-orbit-kerbin-orbit: EveryWindow=14
 moon-to-planet loop tekto-ground-kerbin-orbit: EveryWindow=7
 moon-to-planet route minmus-station-bop-station: EveryWindow=4
 past-a-moon loop eve-gilly-recorded: LeavingEdge=9909 EveryWindow=2

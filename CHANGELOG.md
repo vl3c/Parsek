@@ -10,6 +10,8 @@ Not released yet.
 
 ### Ghosts
 
+- **With HullcamVDS Continued, V also steps through the cameras on the ship you watch,** in a
+  Watch and in a Mission Rewatch. (HULLCAM-CAMERAS-IN-WATCH)
 - **A looped or route ship that flies more or fewer laps than recorded now lands on its place,**
   after a wait in orbit; a stage that cannot is not drawn. (LOOP-EXTRA-LAPS-MOVE-A-LATER-LANDING)
 - **Looping one piece of a flight no longer shows a second ghost of the ship** beside the real one
@@ -20,8 +22,8 @@ Not released yet.
   off up to a day earlier and waits at that planet's edge. (REAIM-SOI-EDGE-DEPARTURE-JUMP)
 - **Looped flights from the ground of Eeloo, Moho or Plock straight to another planet now meet it.**
   From Moho the ship still jumps as it leaves. (LOOP-CUT-TRANSFER-NEVER-AIMED)
-- **Looped flights to a moon of a moon, such as Tal of the Outer Planets Mod, now meet it,** and
-  those from Tal to another planet meet that planet. (OPM-MOON-OF-A-MOON-NOT-TIMED)
+- **Looped flights to and from a moon of a moon, such as Tal of the Outer Planets Mod,** now meet
+  what they fly to and do not jump on the way. (OPM-MOON-OF-A-MOON-NOT-TIMED)
 - **A looped ship that only passes low over an airless moon no longer waits for its ground** nor
   jumps at a low braking burn. (REAIM-LOW-BURN-DRAWN-OVER-THE-GROUND)
 - **A looped ship that brakes in another planet's air, or very low over one without air, and stays
