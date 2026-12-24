@@ -53,14 +53,14 @@ namespace Parsek.Tests.LoopRules
     /// <c>FindOrbitSegmentForMapDisplay</c>, turned by <c>TurnMapTailSegment</c>; elsewhere the marker is
     /// <c>ParsekFlightMapMarkers.TryResolveOverlapInstanceHead</c>.</para>
     ///
-    /// <para>Not reached without a running game, and answered by name: overlapping copies of a mission shorter than its
-    /// interval (<see cref="Overlapping"/>), and the attitude of the live station, a Unity transform. The attitude is
-    /// taken as <see cref="StationAttitude"/>: it decides on which side of the station the recorded offset stands, never
-    /// how far from it.</para>
+    /// <para>Copies that overlap (<c>UnitMemberOverlaps</c>) run <c>UpdateOverlapPlayback</c>'s clock, each its own.</para>
+    ///
+    /// <para>Not reached without a running game: the attitude of the live station, a Unity transform. It is taken as
+    /// <see cref="StationAttitude"/>, which decides on which side of the station the recorded offset stands, never how
+    /// far from it. Not modelled: a dropped stage that falls on after its unit has moved on (<c>MemberHasLoopFall</c>).</para>
     /// </summary>
     internal sealed class ReplayProbe
     {
-        internal const string Overlapping = "overlapping copies: each has its own clock in UpdateOverlapPlayback";
         internal const string Unplaced = "the positioner refused";
 
         private readonly LoopWorld world;
@@ -111,12 +111,12 @@ namespace Parsek.Tests.LoopRules
         internal void Member(int i, double live, List<ProbeGhost> shown)
         {
             Recording rec = committed[i];
+            double start = unit.MemberStartUT(i, rec.StartUT), end = unit.MemberEndUT(i, rec.EndUT);
             if (GhostPlaybackLogic.UnitMemberOverlaps(unit))
             {
-                shown.Add(new ProbeGhost { Member = i, Reason = Overlapping });
+                Overlapping(i, live, start, end, shown);
                 return;
             }
-            double start = unit.MemberStartUT(i, rec.StartUT), end = unit.MemberEndUT(i, rec.EndUT);
             var decision = GhostPlaybackLogic.DecideUnitMemberRender(
                 live, unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT, unit.CadenceSeconds, start, end,
                 out double loopUT, out long cycle, out _, unit.RelaunchSchedule, unit.LoiterCuts,
@@ -146,6 +146,30 @@ namespace Parsek.Tests.LoopRules
             if (decision == Render)
                 shown.Add(Running(i, live, loopUT, cycle, descent, approach));
         }
+
+        // GhostPlaybackEngine.UpdateUnitMemberSelfOverlap and UpdateOverlapPlayback: a mission launched again before it is
+        // over, every copy on its own clock and ended at its own end.
+        private void Overlapping(int i, double live, double start, double end, List<ProbeGhost> shown)
+        {
+            double duration = end - start;
+            double schedule = GhostPlaybackLogic.ComputeMemberOverlapScheduleStartUT(unit.PhaseAnchorUT, unit.SpanStartUT, start);
+            if (duration <= 0 || live < schedule)
+                return;
+            double cadence = OverlapCadence(duration);
+            GhostPlaybackLogic.GetActiveCycles(live, schedule, schedule + duration, cadence,
+                GhostPlayback.MaxOverlapGhostsPerRecording, out long first, out long last);
+            for (long c = first; c <= last; c++)
+                if (!GhostPlaybackLogic.HasOverlapCopyEnded(live, c, schedule, cadence, duration))
+                    shown.Add(Place(i, live, GhostPlaybackLogic.ComputeOverlapCyclePlaybackUT(live, schedule, start, duration, cadence, c),
+                        c, c, 0.0, null, default(StartStationPhase)));
+        }
+
+        private double OverlapCadence(double duration)
+            => Math.Max(GhostPlaybackLogic.ResolveOverlapCadence(unit.OverlapCadenceSeconds, duration, false), LoopTiming.MinCycleDuration);
+
+        /// <summary>Whether a ghost whose recorded time stands still goes round an orbit meanwhile.</summary>
+        internal bool Circling(int i, double live, double ut)
+            => GhostPlaybackLogic.TryGetCirclingOrbit(i, committed[i], live, ut, units, out _);
 
         // GhostPlaybackEngine.ApplyStationApproachBeforeHide, less its logs and its per-carrier runtime.
         private LoopStationApproachFrame BeforeHide(
@@ -200,7 +224,7 @@ namespace Parsek.Tests.LoopRules
                 at = approach.PositionUT;
             }
             ProbeGhost g = Place(i, live, at, cycle, GhostPlaybackLogic.PrimaryCopyCycle, shift, cut,
-                GhostPlaybackEngine.ResolveCarrierStartStationPhase(unit, i, live));
+                GhostPlaybackEngine.ResolveCarrierStartStationPhase(unit, i, live), approach.IsActive ? approach.CoastLeadSeconds : double.NaN);
             g.Approach = approach.Stretch;
             if (approach.IsActive && approach.Weight > 0.0 && g.Placed)
                 Blend(ref g, live, approach);
@@ -218,7 +242,7 @@ namespace Parsek.Tests.LoopRules
         }
 
         private ProbeGhost Place(int i, double live, double ut, long cycle, long copyCycle, double shift, LaunchCutClock cut,
-            StartStationPhase startStation)
+            StartStationPhase startStation, double approachLead = double.NaN)
         {
             IPlaybackTrajectory drawn = Trajectory(i, live, copyCycle);
             var g = new ProbeGhost { Member = i, Cycle = cycle, ReplayUT = ut, Body = BodyAt(committed[i], ut) };
@@ -235,8 +259,16 @@ namespace Parsek.Tests.LoopRules
             state.bodyFixedShiftSeconds = shift;
             state.launchCut = cut;
             state.startStationPhase = startStation;
+            LoopCircling circling = null;
+            bool rides = copyCycle == GhostPlaybackLogic.PrimaryCopyCycle && !unit.IsDescentMember(i)
+                && GhostPlaybackLogic.TryGetCirclingOrbit(unit, recorded[i], live, ut, out circling, approachLead)
+                && !GhostPlaybackLogic.HasCircledAwayFromStation(unit, live, ut);
             if (BesideLiveStation(ref g, live, startStation))
+            {
+                if (rides && g.Placed)
+                    CarryRound(ref g, live, circling, state);
                 return g;
+            }
             if (positioner.TryResolvePlaybackWorldPosition(i, drawn, state, DrawnSideOfJoint(drawn, ut), out Vector3d at))
                 g.Pos = at.xzy + world.BodyPos(g.Body, live);
             else
@@ -280,8 +312,8 @@ namespace Parsek.Tests.LoopRules
             Recording rec = committed[g.Member];
             int s = rec.TrackSections == null ? -1 : TrajectoryMath.FindTrackSectionForUT(rec.TrackSections, g.ReplayUT);
             if (s < 0 || rec.TrackSections[s].referenceFrame != ReferenceFrame.Relative
-                || GhostPlaybackLogic.TryGetCirclingOrbit(g.Member, rec, live, g.ReplayUT, units, out _))
-                return false;
+                || GhostPlaybackLogic.HasCircledAwayFromStation(unit, live, g.ReplayUT))
+                return false; // laps on, it is drawn from its own body-fixed samples
             Recording anchor = committed.FirstOrDefault(r => r.RecordingId == rec.TrackSections[s].anchorRecordingId);
             if (anchor == null || !world.TryFindStation(anchor.VesselPersistentId, anchor.RecordedVesselGuid, out uint pid))
                 return false;
@@ -295,6 +327,21 @@ namespace Parsek.Tests.LoopRules
             Vector3d station = world.StationPos(pid, live + lead) + world.BodyPos(g.Body, live) - world.BodyPos(g.Body, live + lead);
             g.Pos = station + ((Vector3d)(StationAttitude * new Vector3((float)dx, (float)dy, (float)dz))).xzy;
             return true;
+        }
+
+        // ICirclingGhostPositioner.CarryRoundCirclingOrbit: from the held place round the circling orbit to now.
+        private void CarryRound(ref ProbeGhost g, double live, LoopCircling circling, GhostPlaybackState state)
+        {
+            CelestialBody body = world[circling.Orbit.bodyName];
+            GhostPlaybackLogic.TryResolveTailPlanetTurn(body, GhostPlaybackLogic.StateLoopTurnBack(state).CirclingOrbitTurn(circling.Orbit.bodyName),
+                out GhostPlaybackLogic.TailPlanetTurn turn);
+            if (!GhostPlaybackLogic.TryCreateCirclingCarry(circling, body.gravParameter, turn, out LoopCirclingCarry carry))
+            {
+                g.Reason = "no way round the circling orbit";
+                return;
+            }
+            Vector3d origin = world.BodyPos(g.Body, live);
+            g.Pos = carry.Place(Vector3d.zero, (g.Pos - origin).xzy).xzy + origin;
         }
 
         /// <summary>The trajectory one copy plays: <c>SubstituteReaimTrajectories</c> for the running copy,

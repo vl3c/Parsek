@@ -19,9 +19,11 @@ namespace Parsek.Tests.LoopRules
         /// <summary>An edge only: into <see cref="Body"/>'s sphere, or out of it.</summary>
         internal bool Entering;
         internal double Lat, Lon, Alt;
+        internal bool OnGround;
         internal uint StationPid;
         internal string StationGuid;
-        /// <summary>How far the ship stood from the station when recorded: its port, not its centre.</summary>
+        /// <summary>How far the ship stood from the station when recorded, port to port; 0 when only the dock itself is
+        /// known.</summary>
         internal double StationDistance;
 
         internal string Name => Kind == LoopEventKind.Edge ? (Entering ? "into " : "out of ") + Body
@@ -41,11 +43,14 @@ namespace Parsek.Tests.LoopRules
         /// <summary>An edge only: <see cref="MissMeters"/> in radii of the sphere, the turn of the ship's way there
         /// (seen from the body whose sphere it is), and its change of speed.</summary>
         internal double SphereFraction = double.NaN, CornerDeg = double.NaN, SpeedStep = double.NaN;
+        /// <summary>How much of the way to it the launch never shows.</summary>
+        internal double ShortSeconds;
         /// <summary>Why it was not measured, or null.</summary>
         internal string Reason;
     }
 
-    internal enum WaitWhere { Ground, Docked, Orbit, Edge, Elsewhere }
+    /// <summary>Where a ship waits. Circling: its recorded time stands still while it goes round the orbit.</summary>
+    internal enum WaitWhere { Ground, Docked, Orbit, Edge, Circling, Elsewhere }
 
     internal struct AuditWait
     {
@@ -67,6 +72,8 @@ namespace Parsek.Tests.LoopRules
         internal double WorstJumpUT = double.NaN;
         /// <summary>Recorded parts no copy showed (from, to), whole laps left out not counted.</summary>
         internal List<(double From, double To)> Missing = new List<(double, double)>();
+        /// <summary>Recorded parts the launch comes to but has no place for, so the ship is not seen there.</summary>
+        internal List<(double From, double To, string Why)> Unplaced = new List<(double, double, string)>();
         /// <summary>The recorded time ran backwards.</summary>
         internal bool OutOfOrder;
         internal string Reason;
@@ -102,14 +109,15 @@ namespace Parsek.Tests.LoopRules
             {
                 sb.AppendLine(string.Format(ic, "launch {0} at {1:F1} to {2:F1} jump={3:F1} m at {4:F1}{5}{6}{7}", l.Cycle, l.LaunchUT, l.EndUT,
                     l.WorstJumpMeters, l.WorstJumpUT, l.Missing.Count > 0 ? " MISSING " + string.Join(" ", l.Missing.Select(m =>
-                        string.Format(ic, "[{0:F1}..{1:F1}]", m.From, m.To))) : "", l.OutOfOrder ? " OUT OF ORDER" : "",
+                        string.Format(ic, "[{0:F1}..{1:F1}]", m.From, m.To))) : "", (l.Unplaced.Count > 0 ? " UNPLACED " + string.Join(" ", l.Unplaced.Select(m => string.Format(ic, "[{0:F1}..{1:F1}] {2}", m.From, m.To, m.Why))) : "")
+                        + (l.OutOfOrder ? " OUT OF ORDER" : ""),
                     l.Reason != null ? " " + l.Reason : ""));
                 foreach (AuditWait w in l.Waits)
                     sb.AppendLine(string.Format(ic, "    waits {0:F1} s {1} {2} at {3:F1} (recorded {4:F1})", w.Seconds, w.Where, w.Body, w.LiveUT, w.ReplayUT));
                 foreach (AuditRow r in Rows.Where(r => r.Launch == l.Cycle))
                     sb.AppendLine(string.Format(ic, "    {0,-22} recorded {1:F1} live {2:F1} miss={3:F1} m{4}{5}", r.Event.Name, r.Event.UT, r.LiveUT,
                         r.MissMeters, r.Event.Kind == LoopEventKind.Edge ? string.Format(ic, " ({0:F4} spheres) corner={1:F2} deg dv={2:F1} m/s",
-                            r.SphereFraction, r.CornerDeg, r.SpeedStep) : "", r.Reason != null ? " " + r.Reason : ""));
+                            r.SphereFraction, r.CornerDeg, r.SpeedStep) : r.ShortSeconds > 0.0 ? string.Format(ic, " {0:F1} s before it", r.ShortSeconds) : "", r.Reason != null ? " " + r.Reason : ""));
             }
             return sb.ToString();
         }
@@ -155,8 +163,31 @@ namespace Parsek.Tests.LoopRules
                 if (Length(on) > Length(best) + 1.0)
                     best = on;
             }
+            // A dock ends the ship's own line at the station; it goes on in the recording that undocks from there.
+            var stations = StationPids(f);
+            while (best.Count > 0 && best.Count <= f.Unit.MemberIndices.Length && stations.Contains(f.Committed[best[best.Count - 1].Item1].VesselPersistentId))
+            {
+                double undock = best[best.Count - 1].Item3;
+                var next = f.Unit.MemberIndices
+                    .Select(i => (i, f.Unit.MemberStartUT(i, f.Committed[i].StartUT), f.Unit.MemberEndUT(i, f.Committed[i].EndUT)))
+                    .Where(m => Math.Abs(m.Item2 - undock) < 0.5 && m.Item3 > m.Item2 && !best.Any(b => b.Item1 == m.i)
+                                && !stations.Contains(f.Committed[m.i].VesselPersistentId))
+                    .OrderByDescending(m => m.Item3).ToList();
+                if (next.Count == 0)
+                    break;
+                MissionThroughLine on = MissionThroughLineBuilder.Build(structure).ByHeadId.Values
+                    .FirstOrDefault(l => l.MemberLegIds.Contains(f.Committed[next[0].i].RecordingId));
+                best.Add(next[0]);
+                foreach (string id in on?.MemberLegIds.SkipWhile(x => x != f.Committed[next[0].i].RecordingId).Skip(1) ?? new string[0])
+                    if (byId.TryGetValue(id, out int i))
+                        best.Add((i, f.Unit.MemberStartUT(i, f.Committed[i].StartUT), f.Unit.MemberEndUT(i, f.Committed[i].EndUT)));
+            }
             return best;
         }
+
+        // The stations the mission stops at: their recordings are the docked stretches, which the live station stands for.
+        private static HashSet<uint> StationPids(LoopFlight f)
+            => new HashSet<uint>(f.Trip()?.Stops.Where(s => s.StationPid != 0).Select(s => s.StationPid) ?? new uint[0]);
 
         internal static List<LoopEvent> ReadEvents(LoopFlight f)
         {
@@ -199,10 +230,14 @@ namespace Parsek.Tests.LoopRules
                 if (trip.StartStation != null && !double.IsNaN(trip.StartUndockUT))
                     AddStation(f, probe, line, events, LoopEventKind.Undock, trip.StartUndockUT, trip.StartStationPid, trip.StartStationGuid);
                 foreach (MissionTripStop stop in trip.Stops)
-                    AddStation(f, probe, line, events, LoopEventKind.Dock, stop.DockUT, stop.StationPid, stop.StationGuid);
+                {
+                    AddStation(f, probe, line, events, LoopEventKind.Dock, stop.DockUT, stop.StationPid, stop.StationGuid, stop.OnGround);
+                    AddStation(f, probe, line, events, LoopEventKind.Undock, stop.UndockUT, stop.StationPid, stop.StationGuid, stop.OnGround);
+                }
             }
             var last = line[line.Count - 1];
-            events.Add(new LoopEvent { Kind = LoopEventKind.End, UT = last.To, Member = last.Member, Body = ReplayProbe.BodyAt(f.Committed[last.Member], last.To) });
+            if (!StationPids(f).Contains(f.Committed[last.Member].VesselPersistentId))
+                events.Add(new LoopEvent { Kind = LoopEventKind.End, UT = last.To, Member = last.Member, Body = ReplayProbe.BodyAt(f.Committed[last.Member], last.To) });
             return events.OrderBy(e => e.UT).ToList();
         }
 
@@ -250,13 +285,24 @@ namespace Parsek.Tests.LoopRules
         }
 
         private static void AddStation(LoopFlight f, ReplayProbe probe, List<(int Member, double From, double To)> line,
-            List<LoopEvent> events, LoopEventKind kind, double ut, uint pid, string guid)
+            List<LoopEvent> events, LoopEventKind kind, double ut, uint pid, string guid, bool onGround = false)
         {
             // The ship itself, a moment before it docks or after it undocks.
             double at = kind == LoopEventKind.Dock ? ut - StepSeconds : ut + StepSeconds;
-            int m = line.FindIndex(l => at >= l.From && at <= l.To);
+            HashSet<uint> stations = StationPids(f);
+            int m = line.FindIndex(l => at >= l.From && at <= l.To && !stations.Contains(f.Committed[l.Member].VesselPersistentId));
             if (m < 0)
                 return;
+            // On the ground a stop is a place on the ground, whatever stands there now.
+            if (onGround && TryGroundPoint(f.Committed[line[m].Member], at, out TrajectoryPoint p))
+            {
+                events.Add(new LoopEvent
+                {
+                    Kind = kind, UT = ut, Member = line[m].Member, StationPid = pid, StationGuid = guid, OnGround = true,
+                    Body = p.bodyName, Lat = p.latitude, Lon = p.longitude, Alt = p.altitude,
+                });
+                return;
+            }
             events.Add(new LoopEvent
             {
                 Kind = kind, UT = ut, Member = line[m].Member, StationPid = pid, StationGuid = guid,
@@ -269,17 +315,23 @@ namespace Parsek.Tests.LoopRules
         private static double RecordedStationDistance(LoopFlight f, ReplayProbe probe, int ship, double ut, uint pid)
         {
             Recording rec = f.Committed[ship];
-            int s = TrajectoryMath.FindTrackSectionForUT(rec.TrackSections, ut);
-            if (s >= 0 && rec.TrackSections[s].referenceFrame == ReferenceFrame.Relative
-                && f.Committed.Any(r => r.RecordingId == rec.TrackSections[s].anchorRecordingId && r.VesselPersistentId == pid)
-                && ParsekFlightGhostPositioner.TrySelectRelativeOffset(rec.TrackSections[s].frames, ut, out double x, out double y, out double z))
-                return Math.Sqrt(x * x + y * y + z * z);
+            // The last sample beside the station may be a few seconds before the dock.
+            foreach (TrackSection near in rec.TrackSections
+                         .Where(s => s.referenceFrame == ReferenceFrame.Relative && ut >= s.startUT - 5.0 && ut <= s.endUT + 5.0)
+                         .OrderBy(s => ut < s.startUT ? s.startUT - ut : ut > s.endUT ? ut - s.endUT : 0.0))
+                if ((near.anchorRecordingId == null || !f.Tree.Recordings.TryGetValue(near.anchorRecordingId, out Recording anchor)
+                        || anchor.VesselPersistentId == pid)
+                    && ParsekFlightGhostPositioner.TrySelectRelativeOffset(near.frames, ut, out double x, out double y, out double z))
+                    return Math.Sqrt(x * x + y * y + z * z);
+            if (!probe.Recorded(ship, ut, out ProbeGhost own))
+                return double.NaN;
             for (int i = 0; i < f.Committed.Count; i++)
                 if (f.Committed[i].VesselPersistentId == pid && f.Tree.Recordings.ContainsKey(f.Committed[i].RecordingId)
                     && ut >= f.Committed[i].StartUT && ut <= f.Committed[i].EndUT
-                    && probe.Recorded(i, ut, out ProbeGhost station) && probe.Recorded(ship, ut, out ProbeGhost own))
+                    && probe.Recorded(i, ut, out ProbeGhost station))
                     return (own.Pos - station.Pos).magnitude;
-            return double.NaN;
+            // Recorded from the dock on only, or not at all: docked they touch, so the whole distance counts as a miss.
+            return 0.0;
         }
 
         // ------------------------------------------------------------------ the launches
@@ -298,6 +350,7 @@ namespace Parsek.Tests.LoopRules
             private readonly LoopFlight f;
             private readonly ReplayProbe probe;
             private readonly List<(int Member, double From, double To)> line;
+            private readonly HashSet<uint> stations;
             private readonly Dictionary<int, int> place = new Dictionary<int, int>();
             private readonly List<ProbeGhost> scratch = new List<ProbeGhost>();
 
@@ -306,6 +359,7 @@ namespace Parsek.Tests.LoopRules
                 f = flight;
                 probe = new ReplayProbe(flight);
                 line = ShipLine(flight);
+                stations = StationPids(flight);
                 for (int i = 0; i < line.Count; i++)
                     place[line[i].Member] = i;
             }
@@ -314,8 +368,10 @@ namespace Parsek.Tests.LoopRules
             {
                 var result = new AuditResult { Events = ReadEvents(f) };
                 List<(long Cycle, double UT)> at = LaunchTimes(f.Unit, launches + 1);
+                bool overlaps = GhostPlaybackLogic.UnitMemberOverlaps(f.Unit);
                 for (int k = 0; k < at.Count && k < launches; k++)
-                    Launch(result, at[k].Cycle, at[k].UT, k + 1 < at.Count ? at[k + 1].UT : at[k].UT + f.Unit.CadenceSeconds);
+                    Launch(result, at[k].Cycle, at[k].UT, overlaps ? at[k].UT + f.Unit.SpanEndUT - f.Unit.SpanStartUT + 1.0
+                        : k + 1 < at.Count ? at[k + 1].UT : at[k].UT + f.Unit.CadenceSeconds);
                 return result;
             }
 
@@ -329,7 +385,7 @@ namespace Parsek.Tests.LoopRules
                     scratch.Clear();
                     probe.Member(m, live, scratch);
                     foreach (ProbeGhost g in scratch)
-                        if (g.Reason == ReplayProbe.Overlapping || g.Cycle == cycle)
+                        if (g.Cycle == cycle)
                         {
                             if (any && !(place[g.Member] >= place[ghost.Member]))
                                 continue;
@@ -352,13 +408,6 @@ namespace Parsek.Tests.LoopRules
             {
                 var launch = new AuditLaunch { Cycle = cycle, LaunchUT = launchUT };
                 result.Launches.Add(launch);
-                if (GhostPlaybackLogic.UnitMemberOverlaps(f.Unit))
-                {
-                    launch.Reason = ReplayProbe.Overlapping;
-                    foreach (LoopEvent e in result.Events)
-                        result.Rows.Add(new AuditRow { Launch = cycle, Event = e, Reason = launch.Reason });
-                    return;
-                }
                 // An early next copy lifts off up to one turn of the launch body before its slot.
                 double from = launchUT - (f.Unit.LaunchHoldEngaged ? f.Unit.LaunchBodyRotationPeriodSeconds + 1.0 : 1.0);
                 double to = nextUT + (f.Unit.LaunchHoldEngaged ? f.Unit.LaunchBodyRotationPeriodSeconds : 0.0) - 1e-3;
@@ -376,6 +425,16 @@ namespace Parsek.Tests.LoopRules
                 foreach (LoopEvent e in result.Events)
                     result.Rows.Add(Measure(cycle, e, track));
                 WorstJump(result.Events, launch, track);
+                Placed(launch, track);
+                List<AuditRow> own = result.Rows.Where(r => r.Launch == cycle).ToList();
+                for (int k = 1; k < own.Count; k++)
+                    if (own[k - 1].Event.Kind == LoopEventKind.Dock && own[k].Event.Kind == LoopEventKind.Undock
+                        && own[k].LiveUT - own[k - 1].LiveUT >= WaitFloorSeconds)
+                        launch.Waits.Add(new AuditWait
+                        {
+                            Launch = cycle, LiveUT = own[k - 1].LiveUT, Seconds = own[k].LiveUT - own[k - 1].LiveUT,
+                            ReplayUT = own[k - 1].Event.UT, Body = own[k].Event.Body, Where = WaitWhere.Docked,
+                        });
             }
 
             // Live times with what is shown at each, dense wherever the recorded time stops running evenly with the live
@@ -451,13 +510,33 @@ namespace Parsek.Tests.LoopRules
                     launch.Missing.Add((reached, end));
             }
 
+            // Every recorded section in the middle, where the launch shows it.
+            private void Placed(AuditLaunch launch, List<Shown> track)
+            {
+                foreach ((int m, double from, double to) in line)
+                    foreach (TrackSection s in f.Committed[m].TrackSections ?? new List<TrackSection>())
+                    {
+                        double mid = 0.5 * (Math.Max(from, s.startUT) + Math.Min(to, s.endUT));
+                        if (s.startUT >= to || s.endUT <= from || s.endUT - s.startUT < 0.5
+                            || !WhenShown(track, mid, m, out double live, out _)
+                            || !Ship(launch.Cycle, live, out ProbeGhost g) || g.Placed)
+                            continue;
+                        var last = launch.Unplaced.LastOrDefault();
+                        if (launch.Unplaced.Count > 0 && last.Why == g.Reason && s.startUT - last.To < 0.5)
+                            launch.Unplaced[launch.Unplaced.Count - 1] = (last.From, s.endUT, last.Why);
+                        else
+                            launch.Unplaced.Add((s.startUT, s.endUT, g.Reason));
+                    }
+            }
+
             private void AddWait(List<LoopEvent> events, AuditLaunch launch, double from, Shown last)
             {
                 double seconds = last.Live - from;
                 if (seconds < WaitFloorSeconds)
                     return;
                 Recording rec = f.Committed[last.Member];
-                WaitWhere where = events.Any(e => e.Kind == LoopEventKind.Edge && Math.Abs(e.UT - last.ReplayUT) < 120.0) ? WaitWhere.Edge
+                WaitWhere where = probe.Circling(last.Member, last.Live - 0.5 * seconds, last.ReplayUT) ? WaitWhere.Circling
+                    : events.Any(e => e.Kind == LoopEventKind.Edge && Math.Abs(e.UT - last.ReplayUT) < 120.0) ? WaitWhere.Edge
                     : OnGround(rec, last.ReplayUT) == true ? WaitWhere.Ground
                     : events.Any(e => (e.Kind == LoopEventKind.Dock && last.ReplayUT >= e.UT - 1.0) && last.ReplayUT <= e.UT + 30.0) ? WaitWhere.Docked
                     : OnOrbit(last) ? WaitWhere.Orbit : WaitWhere.Elsewhere;
@@ -472,7 +551,8 @@ namespace Parsek.Tests.LoopRules
                 => f.Committed[s.Member].OrbitSegments != null && f.Committed[s.Member].OrbitSegments
                     .Any(o => s.ReplayUT >= o.startUT - 1.0 && s.ReplayUT <= o.endUT + 1.0);
 
-            // Whole laps the launch leaves out: the unit's own cuts, or the launch's.
+            // Whole laps the launch leaves out (the unit's own cuts, or the launch's), and the time docked, when the live
+            // station stands there.
             private bool Cut(long cycle, double from, double to)
             {
                 IEnumerable<GhostPlaybackLogic.LoopCut> cuts = f.Unit.LoiterCuts ?? new List<GhostPlaybackLogic.LoopCut>();
@@ -482,6 +562,9 @@ namespace Parsek.Tests.LoopRules
                 double left = to - from;
                 foreach (GhostPlaybackLogic.LoopCut c in cuts)
                     left -= Math.Max(0.0, Math.Min(to, c.EndUT) - Math.Max(from, c.StartUT));
+                foreach ((int m, double start, double end) in line)
+                    if (stations.Contains(f.Committed[m].VesselPersistentId))
+                        left -= Math.Max(0.0, Math.Min(to, end) - Math.Max(from, start));
                 return left < 1.0;
             }
 
@@ -516,8 +599,16 @@ namespace Parsek.Tests.LoopRules
                     : e.Kind == LoopEventKind.Undock ? e.UT + StepSeconds : e.UT;
                 if (!WhenShown(track, ut, e.Member, out double first, out double last))
                 {
-                    row.Reason = "never shown";
-                    return row;
+                    // A launch that is over seconds before its dock is measured where it stopped.
+                    Shown end = track.Where(x => x.Any && x.Member == e.Member && x.ReplayUT <= ut && ut - x.ReplayUT < 10.0)
+                        .OrderByDescending(x => x.ReplayUT).FirstOrDefault();
+                    if (e.Kind != LoopEventKind.Dock && e.Kind != LoopEventKind.End || !end.Any)
+                    {
+                        row.Reason = "never shown";
+                        return row;
+                    }
+                    first = last = end.Live;
+                    row.ShortSeconds = ut - end.ReplayUT;
                 }
                 row.LiveUT = e.Kind == LoopEventKind.Dock || e.Kind == LoopEventKind.Landing || e.Kind == LoopEventKind.End ? first : last;
                 if (!Ship(cycle, row.LiveUT, out ProbeGhost g) || !g.Placed)
@@ -533,7 +624,9 @@ namespace Parsek.Tests.LoopRules
                         break;
                     case LoopEventKind.Dock:
                     case LoopEventKind.Undock:
-                        if (!f.World.TryFindStation(e.StationPid, e.StationGuid, out uint pid))
+                        if (e.OnGround)
+                            row.MissMeters = (g.Pos - f.World.SurfacePos(e.Body, e.Lat, e.Lon, e.Alt, row.LiveUT)).magnitude;
+                        else if (!f.World.TryFindStation(e.StationPid, e.StationGuid, out uint pid))
                             row.Reason = "the station is gone";
                         else if (double.IsNaN(e.StationDistance))
                             row.Reason = "the recording has no place beside the station";
@@ -648,8 +741,9 @@ namespace Parsek.Tests.LoopRules
             var at = new List<(long, double)>();
             if (unit.RelaunchSchedule == null)
             {
+                bool overlaps = GhostPlaybackLogic.UnitMemberOverlaps(unit);
                 for (long k = 0; k < count; k++)
-                    at.Add((k, unit.LaunchUTForCycle(k)));
+                    at.Add((k, overlaps ? unit.PhaseAnchorUT + k * unit.OverlapCadenceSeconds : unit.LaunchUTForCycle(k)));
                 return at;
             }
             double ut = unit.RelaunchSchedule.FirstLaunchUT;
