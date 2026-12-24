@@ -14,6 +14,10 @@ namespace Parsek.Logistics
         /// route: that run ends on the old timing. NaN when no switch is waiting.</summary>
         public double WaitLaunchUT = double.NaN;
 
+        /// <summary>The launch of the ship in the air that a new interval would have moved
+        /// (<see cref="RouteIntervalSwitch"/>); the next run is asked again. NaN when none is waiting.</summary>
+        public double IntervalWaitLaunchUT = double.NaN;
+
         /// <summary>The loop unit and plan the last dry build answered for, and its answer.</summary>
         public string ProbeKey;
         public bool ProbeTakesCuts;
@@ -55,6 +59,7 @@ namespace Parsek.Logistics
                 Route route = routes[i];
                 if (route == null || !route.IsLoopRoute)
                     continue;
+                RouteIntervalSwitch.AfterTick(route, currentUT);
                 try
                 {
                     if (route.Status == RouteStatus.Paused)

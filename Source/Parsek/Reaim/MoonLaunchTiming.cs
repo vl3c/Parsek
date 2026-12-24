@@ -173,7 +173,7 @@ namespace Parsek.Reaim
         internal MoonPadWait Pad { get; }
 
         /// <summary>Whole moon orbits (seconds) from the recorded moon exit to window 0's, before its turn;
-        /// read with a <see cref="Pad"/>, an aimed launch (<see cref="MoonLaunchAim"/>) or two moons.</summary>
+        /// read with a <see cref="Pad"/>, two moons or an aimed launch (<see cref="MoonLaunchAim"/>).</summary>
         internal double FirstExitShiftSeconds { get; }
 
         /// <summary>The recorded instant the ship leaves the moon's SOI; NaN when nobody said.</summary>
@@ -430,7 +430,8 @@ namespace Parsek.Reaim
         /// whole revolutions, in SOI radii: what the player sees as the step at the moon's edge.</summary>
         internal const double MaxMoonExitMissSoi = 0.18;
 
-        /// <summary>From a moon of a moon a turn would have to follow two orbits at once.</summary>
+        /// <summary>No turn follows the orbits of a moon and of its moon at once: the ships have to be aimed past
+        /// both.</summary>
         internal const string DeclineTwoMoons = "starts-at-a-moon-of-a-moon";
         /// <summary>The ground of a moon of a moon that turns under its pad: three periods, and nothing solves them.</summary>
         internal const string DeclineTurningInnerMoon = "launch-from-the-ground-of-a-turning-moon-of-a-moon";
