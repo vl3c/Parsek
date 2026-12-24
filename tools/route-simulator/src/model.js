@@ -448,18 +448,23 @@ function stations(c, ph) {
   return { up: 0, dn: 0, before: lap(c.b1, c.TA, c.la, 1, c.W0), after: lap(c.b2, c.TB, c.lb, -1, c.W0 + c.tau) };
 }
 // The next launch from `due` on. x: the ends of the trip: up and dn, the seconds from the ground up to the path and down from it, and before
-// and after, as in stations().
+// and after, as in stations(). x.soon: when a later launch is there sooner, that one (G4).
 function crossGen(c, due, x) {
-  let j = Math.max(0, Math.floor((due - c.W0) / c.P));
-  for (let z = 0; z < 400; z++, j++) {
+  let j = Math.max(0, Math.floor((due - c.W0) / c.P)),
+    r = null,
+    n = 0;
+  for (let z = 0; r ? x.soon && z < n + 40 && c.W0 + (j - 1) * c.P + 0.6 * c.tau < r.dock : z < 400; z++, j++) {
     const q = pathOf(c, j);
     if (!q) continue;
     const [m, E, G] = q,
       a = x.before(G),
       L = G - x.up - a.w;
-    if (L >= due - 0.5) return flown(L, G, E, a, x.after(E), x.dn, m);
+    if (L < due - 0.5 || (r && E >= r.dock)) continue;
+    const f = flown(L, G, E, a, x.after(E), x.dn, m);
+    if (!r) n = z;
+    if (!r || f.dock < r.dock - 1) r = f;
   }
-  return null;
+  return r;
 }
 // one flight, in the form that all rules give back. L: leaves its start; G, E: start and end of the path; dock: is there. n laps of
 // Tp seconds before the path and nb laps of Tb after it; at, at2: the place of the ship on them, when they are laps of a low orbit.
