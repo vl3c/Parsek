@@ -559,8 +559,8 @@ Not released yet.
   (ROUTE-ENDS-BEFORE-ITS-DOCK)
 - **Supply routes and looped missions wait about 10s at a ground stop, however often you docked,**
   not as long as you did. A loop period must fit the shorter run. (ROUTE-DOCKED-TIME-IN-RUN)
-- **A supply route no longer delivers trips that never flew** after its station changed orbit and
-  launches came closer together. (ROUTE-DENSER-LAUNCH-LIST-OWES-OLD-LAUNCHES)
+- **A supply route whose station moved to another orbit no longer skips its next delivery,** or
+  delivers trips that never flew. (ROUTE-DENSER-LAUNCH-LIST-OWES-OLD-LAUNCHES)
 - **A paused supply route shows its launch windows in the Every column,** as when it runs, not the
   length of its trips. (ROUTE-PAUSED-ROW-SHOWS-RUN-LENGTH)
 - **Time warp and Parsek's time jumps now run every supply route trip that came due,** in order,

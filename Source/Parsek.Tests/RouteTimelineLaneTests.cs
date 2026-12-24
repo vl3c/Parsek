@@ -153,7 +153,7 @@ namespace Parsek.Tests
                 lines.AddRange(plans);
                 ParsekLog.ResetRateLimitsForTesting();
 
-                var dry = new RouteLaneDryFlight((F.Loaded)null, m.SwitchOnUT - 5.0, lines) { Source = m.Tree, BootSeconds = late ? 180.0 : 60.0, SceneSeconds = late ? 30.0 : 4.0 };
+                var dry = new RouteLaneDryFlight((F.Loaded)null, m.SwitchOnUT - 5.0, lines) { Source = m.Tree, World = m.World, BootSeconds = late ? 180.0 : 60.0, SceneSeconds = late ? 30.0 : 4.0 };
                 dry.Env.Resource = "LiquidFuel";
                 foreach (ConfigNode v in m.FlightState.GetNodes("VESSEL"))
                 {
@@ -302,6 +302,8 @@ namespace Parsek.Tests
         [InlineData("IR-16-duna-route-two-deliveries-watched.toml", true)]
         [InlineData("IR-17-minmus-route-two-deliveries-watched.toml", false)]
         [InlineData("IR-17-minmus-route-two-deliveries-watched.toml", true)]
+        [InlineData("IR-19-route-station-moved-after-a-delivery.toml", false)]
+        [InlineData("IR-19-route-station-moved-after-a-delivery.toml", true)]
         [InlineData("IR-18-routes-every-second-window.toml", false)]
         [InlineData("IR-18-routes-every-second-window.toml", true)]
         [InlineData("FFL-1-forged-synchronous-station-route.toml", false)]

@@ -485,12 +485,13 @@ Where a ghost has no orbit icon (a small burn or the few samples on the way betw
 
 ---
 
-## ~~ROUTE-DENSER-LAUNCH-LIST-OWES-OLD-LAUNCHES~~: a running route delivers launches that never flew when its launch list becomes denser [FILED from code and FIXED 2026-12-24 (1.0.6); routes with a launch list, low; not flown]
+## ~~ROUTE-DENSER-LAUNCH-LIST-OWES-OLD-LAUNCHES~~: a running route delivers launches that never flew when its launch list becomes denser [FILED from code and FIXED 2026-12-24 (1.0.6); routes with a launch list, low; lane IR-19 written, not flown]
 
 - Cause: a route's cursor on a launch list is a place in that list, with no note of which list. When a station's orbit changed and the list got more launches, the launch that was up stood at a later place and the catch-up delivered every place between at once. A change of game version was covered already by the hand-over, and a changed "every N loops" by ROUTE-INTERVAL-CHANGE-PAYS-A-RUN-AGAIN.
 - Fix: each tick notes the launch that is up, its time, the last launch that has docked and its own time (`Route.CountedLaunch`, `CountedLaunchUT`, `CountedDock`, `CountedUntilUT`; additional saved keys of the same names, no format step). When the list differs up to that tick, `RouteOrchestrator.MoveCursorsOntoChangedSchedule` moves every cursor by the same number of places (`CaughtUpPlaceOnNewList`), a cursor of -1 (first run, nothing docked yet) too: launches that never flew are not owed, what was owed stays owed, a run in the air docks once, and every launch after that tick is owed, as after a time jump. The same launch moved by less than its flight to the first dock counts as the same one, as a station read anew moves it by seconds. A list with no launch yet leaves the note standing, and one still being searched is read when the search is done.
+- The mirror case, found by the dry flight of IR-19, was worse: when the new list no longer holds the launches already flown, the cursor stayed on a place the next run has, and that run delivered nothing. The same move lowers it.
 - A save without the keys keeps its cursors as they are, apart from those ahead of the list (`LowerCursorsAheadOfSchedule`).
-- Tests: `RouteStationLadderTests.AListWithMoreLaunches_OwesWhatWasOwed`, `AListWithMoreLaunches_OwesNoneThatNeverFlew`, `AListThatChanges_PaysTheRunInTheAirOnce`, `AListWithNoLaunchForAWhile_LosesNoDock`, `AListThatChangesTwice_LosesNoDock`, `TheCaughtUpPlace_OwesTheRunInTheAirOnce`, `AListThatChangesBeforeTheSeed_MovesBothStopsOrNone`, `TheNotedLaunch_IsDroppedWithTheListItWasReadIn`.
+- Tests: `RouteStationLadderTests.AListWithMoreLaunches_OwesWhatWasOwed`, `AListWithMoreLaunches_OwesNoneThatNeverFlew`, `AListThatChanges_PaysTheRunInTheAirOnce`, `AListWithNoLaunchForAWhile_LosesNoDock`, `AListThatChangesTwice_LosesNoDock`, `TheCaughtUpPlace_OwesTheRunInTheAirOnce`, `AListThatChangesBeforeTheSeed_MovesBothStopsOrNone`, `TheNotedLaunch_IsDroppedWithTheListItWasReadIn`. Lane: `IR-19-route-station-moved-after-a-delivery` (flown headless by `RouteTimelineLaneTests`).
 
 ---
 
@@ -719,7 +720,7 @@ Fix: `LoopStationApproachPlan.SameLeadFraction`: two ramp starts within 1 percen
 - What: when a docked pair in the background undocked (a kerbal outside clicks Undock), `BackgroundRecorder` wrote a `JointBreak` branch point with the cause `UNDOCK` and completed no cargo window, so the flight was refused as a route ("Cargo gained with no recorded source").
 - Fix: the background recorder writes what the flown ship's undock writes: type `Undock` with the undocked port, the cargo window closed through `RouteSplitStay.TryCompleteWindowAtUndock`, and the origin of a recording that started docked bound through `RouteSplitStay.TryBindStartDockedOrigin` (shared with the flown ship). Every reader that asks for the type `Undock` therefore sees it, with no second form to accept.
 - A port built onto the ship in the editor still writes `JointBreak` + `UNDOCK` in both recorders: no dock came before it. Flights recorded before the fix keep their rows and stay refused (committed recordings do not change).
-- Tests: `RouteSplitStayTests.UndockOfAShipNobodyFlies_BothStopsAreOnTheRoute`, `BackgroundSplitTests`.
+- Tests: `RouteSplitStayTests.UndockOfAShipNobodyFlies_BothStopsAreOnTheRoute`, `BackgroundSplitTests`. Lane: `DKN-7-undock-of-a-pair-nobody-flies`, not flown yet.
 
 ---
 
