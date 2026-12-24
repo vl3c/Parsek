@@ -2341,6 +2341,7 @@ namespace Parsek
         internal void ReleaseShipHullCameraForFarWatch() => watchMode.ReleaseShipHullCamera("far-watch-start");
         /// <summary>The watched ship's chosen mounted camera, for the seam's vkey probe.</summary>
         internal void ReadMountedCameraForSeam(out string name, out int index, out int count) => watchMode.ReadMountedCameraForSeam(out name, out index, out count);
+        internal bool TryTurnCabinHeadForSeam(string direction, out float pitch, out float yaw) => watchMode.TryTurnCabinHeadForSeam(direction, out pitch, out yaw);
         internal bool IsFarWatchSoiTurnActive => farWatch != null && farWatch.IsRunning && farWatch.IsSoiTurnActive;
         internal bool IsRewatchCurtainDrawnForWatch => farWatch != null && farWatch.IsRewatchCurtainDrawn;
 
