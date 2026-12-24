@@ -185,6 +185,15 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void TheFaultInjector_LeftArmedByACancelledTest_IsClearedByTheNextScene()
+        {
+            PlaybackEntryFailurePause.ThrowForRecordingIdForTesting = "a";
+            var engine = new GhostPlaybackEngine(null);
+            Assert.Equal(0, engine.FailedPlaybackEntryCountForTesting);
+            Assert.Null(PlaybackEntryFailurePause.ThrowForRecordingIdForTesting);
+        }
+
+        [Fact]
         public void TheLaneReadsTheProductsLines()
         {
             string spec = System.IO.File.ReadAllText(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory,

@@ -14,8 +14,8 @@ the orbit normal:
   the decoupler    a TD-12 on HEAD_A, `ejectionForcePercent = 0`, so the split pushes nothing.
   the upper half   a full FL-T400 (HEAD_B) 0.12 m above SOFT_A and beside HEAD_A, with its own OKTO
                    on top. On its side three empty FL-T200 (SOFT_B) over HEAD_A's rim, their bottoms
-                   STAGGER_M apart, each carrying one leaf outboard: a nose cone (0.075 t), a
-                   full FL-T200, a nose cone.
+                   STAGGER_M apart. The lowest, which strikes first and at the full speed, carries
+                   a full FL-T200 and a nose cone (0.075 t) outboard; the last one a nose cone.
 
 HOW THE LANE USES IT. It decouples the two halves, then turns the upper half's orbit by 0.38 deg
 about the node line (`SetVesselOrbit op=shift dInc=0.38`) half a minute before the descending
@@ -91,7 +91,8 @@ HEAD_B_X = 2.4
 SOFT_A_X = 3.1
 PIECE_A_X = 4.4
 DECOUPLER_Z = 3.0
-SOFT_B_AZIMUTHS = (60.0, 180.0, 300.0)
+SOFT_B_AZIMUTHS = (180.0, 60.0, 300.0)
+CONE_1_AZIMUTH = 140.0      # beside PIECE_B, clear of everything on the lower half
 
 (OKTO_A, HEAD_A, SOFT_A, PIECE_A, DECOUPLER, HEAD_B, OKTO_B, SOFT_B1, SOFT_B2, SOFT_B3,
  CONE_1, PIECE_B, CONE_2) = range(13)
@@ -108,16 +109,19 @@ def _at(x: float, y: float, z: float) -> str:
 
 def pair_parts() -> List[PartSpec]:
     bottom_b = T400_HALF + GAP_M
-    ring = [(math.cos(math.radians(a)), math.sin(math.radians(a))) for a in SOFT_B_AZIMUTHS]
+
+    def ring(azimuth: float):
+        return math.cos(math.radians(azimuth)), math.sin(math.radians(azimuth))
+
     soft_y = [bottom_b + k * STAGGER_M + T200_HALF for k in range(3)]
 
     def soft(k: int) -> PartSpec:
-        c, s = ring[k]
+        c, s = ring(SOFT_B_AZIMUTHS[k])
         return PartSpec(D_T200, HEAD_B, _at(SOFT_RING_M * c, soft_y[k], SOFT_RING_M * s),
                         akf.IDENT, srf_parent=HEAD_B, att=(("top", -1), ("bottom", -1)))
 
-    def leaf(k: int, donor, parent: int, up: float, att) -> PartSpec:
-        c, s = ring[k]
+    def leaf(k: int, donor, parent: int, up: float, att, azimuth: float) -> PartSpec:
+        c, s = ring(azimuth)
         return PartSpec(donor, parent, _at(LEAF_RING_M * c, soft_y[k] + up, LEAF_RING_M * s),
                         akf.IDENT, srf_parent=parent, att=att)
 
@@ -138,9 +142,9 @@ def pair_parts() -> List[PartSpec]:
         PartSpec(akf.D_OKTO, HEAD_B, _at(HEAD_B_X, bottom_b + T400_HALF + T400_TO_OKTO, 0),
                  akf.IDENT, att=(("bottom", HEAD_B), ("top", -1))),
         soft(0), soft(1), soft(2),
-        leaf(0, D_CONE, SOFT_B1, 0.2, cone),
-        leaf(1, D_T200, SOFT_B2, 0.0, free),
-        leaf(2, D_CONE, SOFT_B3, 0.2, cone),
+        leaf(0, D_CONE, SOFT_B1, 0.2, cone, CONE_1_AZIMUTH),
+        leaf(0, D_T200, SOFT_B1, 0.0, free, SOFT_B_AZIMUTHS[0]),
+        leaf(2, D_CONE, SOFT_B3, 0.2, cone, SOFT_B_AZIMUTHS[2]),
     ]
 
 

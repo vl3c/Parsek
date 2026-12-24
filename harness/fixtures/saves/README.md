@@ -1288,7 +1288,8 @@ the drift alone. Drift-gated by `--check` and `harness/lib/test_dock_neighbours_
 `COL Pair` (active, type Ship, pid 2710541000, 13 parts), one upright ship made of two on a
 decoupler with no ejection force, 70 s before the descending node of the base's orbit (save UT
 355.83). Each half is an OKTO on a full FL-T400, with empty FL-T200 tanks beside it that lie over the
-other half's FL-T400; each empty tank carries one leaf (a full FL-T200 or a nose cone). Turned off
+other half's FL-T400. The empty tanks carry the pieces: a full FL-T200 per half and two nose cones on
+the upper one, whose first tank to strike carries its FL-T200 and a cone. Turned off
 its orbit and back, the upper half lands on the lower one and only the empty tanks break. Part
 bodies are donor text (`lab-lko-sandbox`, `bdock-recorded`, `gs1-two-stage-pad`) but for the tank
 amounts and the ejection force; positions and identities are invented. Never loaded in the game

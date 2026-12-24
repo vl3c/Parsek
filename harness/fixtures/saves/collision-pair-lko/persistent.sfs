@@ -2471,7 +2471,7 @@ GAME
 				persistentId = 2710041007
 				launchID = 141
 				parent = 5
-				position = 0.375,2.75645,0.649519
+				position = -0.75,2.75645,0
 				rotation = 0,0,0,1
 				mirror = 1,1,1
 				symMethod = Radial
@@ -2641,7 +2641,7 @@ GAME
 				persistentId = 2710041008
 				launchID = 141
 				parent = 5
-				position = -0.75,3.05645,0
+				position = 0.375,3.05645,0.649519
 				rotation = 0,0,0,1
 				mirror = 1,1,1
 				symMethod = Radial
@@ -2981,7 +2981,7 @@ GAME
 				persistentId = 2710041010
 				launchID = 141
 				parent = 7
-				position = 1.025,2.95645,1.775352
+				position = -1.570391,2.95645,1.317715
 				rotation = 0,0,0,1
 				mirror = 1,1,1
 				symMethod = Radial
@@ -3144,8 +3144,8 @@ GAME
 				mid = 1610000041
 				persistentId = 2710041011
 				launchID = 141
-				parent = 8
-				position = -2.05,3.05645,0
+				parent = 7
+				position = -2.05,2.75645,0
 				rotation = 0,0,0,1
 				mirror = 1,1,1
 				symMethod = Radial
@@ -3157,7 +3157,7 @@ GAME
 				sidx = -1
 				attm = 1
 				sameVesselCollision = False
-				srfN = srfAttach, 8
+				srfN = srfAttach, 7
 				attN = top, -1
 				attN = bottom, -1
 				mass = 0.125

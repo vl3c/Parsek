@@ -17,9 +17,10 @@
 # HOST: `collision-pair-lko` (by construction; the builder's header has the whole drawing). One
 # upright ship, `COL Pair` (2710541000), of two halves on a decoupler that pushes nothing. The lower
 # half stays active; the upper one becomes a controlled background member at the decouple. Each half
-# is one heavy full tank with soft empty tanks beside it, over the other half's heavy tank, and
-# every soft tank carries one leaf: a full tank (1.125 t, one per half, to be recorded) or a
-# nose cone (0.075 t, two, both on the background half).
+# is one heavy full tank with soft empty tanks beside it, over the other half's heavy tank. The
+# soft tanks carry the pieces: a full tank (1.125 t, one per half, to be recorded) and two nose
+# cones (0.075 t, both on the background half). The background half's tank that strikes first, at
+# the full speed, carries its full tank and one cone.
 #
 # HOW THEY HIT, WITH NOBODY FLYING. `SetVesselOrbit op=shift dInc=0.38` on the upper half turns its
 # orbit about the node line about 34 s before the descending node: it is about 450 m up at once and
@@ -34,6 +35,9 @@
 # READING A RED.
 #   - No `debris child created` after `col1-turned`: they missed or nothing broke. Nothing about
 #     Parsek; read stock's own `Exploded!!` lines first.
+#   - No `Background separation child created (debris)`: read which of the background half's tanks
+#     exploded. The one that strikes first carries the piece; the other two may live if the first
+#     impact took most of the 15 m/s. None exploded: nothing about Parsek.
 #   - Both ships shed and neither `came off another vessel` nor `already recorded`: read the two
 #     scans' frames; the stagger is meant to make this impossible.
 #   - The twice-recorded pattern under forbidden: REC2-3 itself.

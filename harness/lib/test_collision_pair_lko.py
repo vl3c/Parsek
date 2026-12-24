@@ -110,6 +110,13 @@ class CollisionPairLkoTests(unittest.TestCase):
         for leaf in (b.CONE_1, b.CONE_2):
             self.assertAlmostEqual(0.075, self._tonnes(leaf), places=6)
 
+    def test_the_tank_that_strikes_first_carries_one_piece_of_each_kind(self):
+        # A later tank meets whatever closing speed the first impact left.
+        parent = [int(akf._value(p, akf._P, "parent")) for p in self.parts]
+        first = min((b.SOFT_B1, b.SOFT_B2, b.SOFT_B3), key=lambda i: self.pos[i][1])
+        self.assertEqual([first, first], [parent[b.PIECE_B], parent[b.CONE_1]])
+        self.assertGreater(math.dist(self.pos[b.PIECE_B], self.pos[b.CONE_1]), 1.35)
+
     def test_the_halves_start_apart_and_break_one_physics_step_after_another(self):
         top_a = self.pos[b.HEAD_A][1] + b.T400_HALF
         self.assertAlmostEqual(top_a, self.pos[b.SOFT_A][1] + b.T200_HALF, places=5)
