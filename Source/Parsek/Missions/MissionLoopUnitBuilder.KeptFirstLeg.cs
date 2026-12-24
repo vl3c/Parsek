@@ -39,7 +39,8 @@ namespace Parsek
             double cutEnd = double.NaN;
             IReadOnlyList<GhostPlaybackLogic.LoopCut> cuts = trial.LoiterCuts;
             for (int c = 0; cuts != null && c < cuts.Count; c++)
-                if (cuts[c].EndUT > decided.KeptLeg.ExitUT && cuts[c].StartUT < decided.KeptLeg.BurnUT)
+                if (cuts[c].EndUT > decided.KeptLeg.ExitUT && cuts[c].StartUT < decided.KeptLeg.BurnUT
+                    && !IsCutOf(decided.KeptLeg, cuts[c]))
                     cutEnd = cuts[c].EndUT;
             string reason = decided.KeptLeg.DecideLoop(
                 KeptFirstLeg.ArrivalRefusal(ReaimPlaybackResolver.MayTurnArrival(decided), decided.OrbitArrivalTurnDecline,
@@ -61,10 +62,45 @@ namespace Parsek
             return reason == null;
         }
 
-        /// <summary>The loiter cuts a loop may make: none in the stay, which is flown whole however many turns
-        /// it takes. The planets stand at the burn as they did only when all of it is flown. Pure.</summary>
-        internal static List<GhostPlaybackLogic.LoopCut> OutsideTheStay(List<GhostPlaybackLogic.LoopCut> cuts, KeptFirstLeg leg)
-            => leg == null ? cuts : cuts.FindAll(c => !(c.EndUT > leg.ExitUT && c.StartUT < leg.BurnUT));
+        /// <summary>The loiter cuts of a loop, in order: in the stay the leg's own
+        /// (<see cref="KeptFirstLeg.Cuts"/>) take the place of the ordinary ones, which keep one turn and would
+        /// not move the windows. Pure.</summary>
+        internal static List<GhostPlaybackLogic.LoopCut> WithTheStaysOwn(List<GhostPlaybackLogic.LoopCut> cuts, KeptFirstLeg leg)
+        {
+            if (leg == null)
+                return cuts;
+            List<GhostPlaybackLogic.LoopCut> all = cuts.FindAll(c => !(c.EndUT > leg.ExitUT && c.StartUT < leg.BurnUT));
+            foreach (KeptFirstLeg.LeftOutTurns turns in leg.Cuts)
+                all.Add(new GhostPlaybackLogic.LoopCut { StartUT = turns.StartUT, LengthSeconds = turns.LengthSeconds });
+            all.Sort((a, b) => a.StartUT.CompareTo(b.StartUT));
+            return all;
+        }
+
+        private static bool IsCutOf(KeptFirstLeg leg, GhostPlaybackLogic.LoopCut cut)
+        {
+            for (int i = 0; i < leg.Cuts.Count; i++)
+                if (leg.Cuts[i].StartUT == cut.StartUT && leg.Cuts[i].LengthSeconds == cut.LengthSeconds)
+                    return true;
+            return false;
+        }
+
+        /// <summary>
+        /// How long one run of a loop plays when it leaves whole turns round the Sun out, NaN when it leaves none
+        /// out. The windows it needs are counted from this, not from the recorded span: a wait of five turns
+        /// would make it fly every eighteenth. Every cut up to the arrival counts; one at the target may still be
+        /// made shorter. Pure.
+        /// </summary>
+        private static double SpanWithoutTheStay(
+            in LaunchPlanRequest request, in ReaimMissionPlan plan, List<GhostPlaybackLogic.LoopCut> cuts)
+        {
+            if (plan.KeptLeg == null || plan.KeptLeg.Cuts.Count == 0)
+                return double.NaN;
+            double arrivalUT = plan.RecordedArrivalUT, played = request.Span;
+            for (int c = 0; c < cuts.Count; c++)
+                if (cuts[c].EndUT <= arrivalUT)
+                    played -= cuts[c].LengthSeconds;
+            return played;
+        }
 
         private static bool FindsKeptFirstLeg(
             IReadOnlyList<Recording> committed, List<int> memberIndices, IBodyInfo bodyInfo)

@@ -251,8 +251,8 @@ One builder each. Steps 1 and 2 shipped behind a constant switch; step 3 deleted
 | 2 BUILT | Per launch: turn the kept Sun segments, solve from the burn, fold, assemble, refuse with a reason | `Reaim/ReaimPlaybackResolver*.cs`, `Reaim/ReaimSegmentAssembler.cs`, a new `Reaim/KeptFirstLeg.cs` | section 5's rows through `BuildWindowSegments`; gaps between segments under 1 km; a refused launch gives today's segments | none |
 | 3 BUILT | Map traps and the census join at the burn (proven, no code needed); switch on for flights that end in orbit, for loops switched on in 1.0.6; refused launches on the build line | `Missions/MissionLoopUnitBuilder*.cs`, `Reaim/KeptFirstLeg.cs`, `Reaim/ReaimPlaybackResolver.KeptLeg.cs` | the line before the burn ends at the burn; one join per launch; the ship moves every second through the burn; loops switched on in a released version, and routes, bit for bit as before | V20M, V20T, V20K and OC-2 re-authored on `kerbin-return-recorded`, flights owed |
 | 4 BUILT | Landings and stays of a turn or more, flown whole, the `duna-park` shape included | the above, `Reaim/OrbitArrivalTurn*.cs`, `Reaim/OrbitDepartureTurn.Eligibility.cs` | `duna3` and `moho2` aimed with the arrival refused by name: `ReaimKeptFirstLegLandingTests` | V3S on `duna3-landing-stock`, green 2026-12-23; LH-3 on `duna-park-recorded`; AT-1, TP-4, TP-9, V25M, LH-1 on the older clock |
-| 5 | Leave out whole turns round the Sun, launches moved by x | `Reaim/ReaimLoiterCompressor.cs`, `Missions/MissionLoopUnitBuilder.cs` (owner 2026-12-23: yes, section 10 question 1) | `moho2` loops every 3 windows; the join of the cut stay closes | a new lane on `moho2-landing-stock` |
-| 6 | W3c: a transfer over 1.5 turns becomes a kept leg of N turns with no burn | `Reaim/ReaimClassifier.cs` | section 5's table as pinned cells | needs a recording lane first |
+| 5 BUILT | Leave out whole turns round the Sun, launches moved by x | `Reaim/KeptFirstLeg.cs`, `Reaim/ReaimWindowPlanner.cs`, `Reaim/ReaimPlaybackResolver.KeptLeg.cs`, `Missions/MissionLoopUnitBuilder.KeptFirstLeg.cs` (owner 2026-12-23: yes, section 10 question 1) | `moho2` loops every 3 windows, `duna-park` every one; the join of the cut stay closes | LP-6 on `moho2-landing-stock`, LH-3, LH-1, FFL-3, FFL-13 re-authored, flights owed |
+| 6 BUILT | W3c: a transfer of more than a turn becomes a kept leg of N turns with no burn, and the turns are left out | `Reaim/KeptFirstLeg.cs` (`AimedFrom`), `Reaim/ReaimClassifier.cs` | `duna-slow-trip-recorded` aimed at every window, both edges within a metre | LP-15, flight owed |
 | 7 | W3d: accept hyperbolic Sun arcs | `Reaim/ReaimTransferSynthesizer.cs`, `Reaim/OrbitArrivalTurn.cs`, `Reaim/OrbitDepartureTurn.cs`, `Reaim/BrokenPlaneTransfer.cs` | the open orbit survives store, assemble and draw; no fold on it | needs a recording lane first |
 | 8 | A flight that starts round the Sun (section 6) | `Reaim/ReaimClassifier.cs`, `Missions/MissionLoopUnitBuilder.cs` | the pinned Sun-start cells through the builder | needs a recording lane first |
 
@@ -331,6 +331,30 @@ a re-aimed window never draws samples round the Sun.
   wait before the next (`GhostPlaybackLogic.TryComputeFallLoopUT`). A launch turned in place has no such wait and
   is still refused.
 
+**Built 2026-12-24 (step 5).** `ReaimKeptFirstLegTests`, `ReaimKeptFirstLegReaderTests`, `LoopHandOverLaneSpecTests`.
+
+- One cut an orbit, whole turns of the RECORDED orbit's period, in the middle of its recorded coast with at least an
+  hour of coast on each side (`KeptFirstLeg.TryCutWholeTurns`): the ship is still seen leaving its planet's edge and
+  drifting up to its burn. The clock's other cuts keep one turn and start at the front; they do not touch the stay.
+- The windows move by x (`ReaimWindowPlanner.WindowOffsetSeconds`), so both planets stand at the burn as recorded.
+  The cadence is counted from the played span, not the recorded one.
+- A launch from a planet on a stretched orbit leaves with another speed, so its own orbit takes another time round than
+  the recorded one. The orbit is then drawn as two pieces that meet where the cut starts, each on its own clock
+  (`OrbitSegment.aimedClockSeconds`); one piece would hop by up to 260 km at the burn (`moho2`).
+- Numbers, launches 0 to 10, before against now: `moho2` every 18 windows against 3, burn turn 13.2 / 13.8 degrees at
+  most, arrival bend 13.2 / 6.1, the step at Moho 1.9 / 1.4 spheres; `duna-park` every 2 windows against 1. The made-up trips:
+  to Duna (4.6 turns) every 4 windows against 2, to Jool (1.46 turns) every 100.9 Ms against 70.6 Ms. No launch refused.
+- A loop from before 1.0.6 finishes the run under way or the launch it announced, then takes the first launch of its own
+  windows after that: they are other windows, so half a window's distance (`SameWindowSeconds`) no longer applies.
+- What the ship left behind goes on over the turns left out (`KeptFirstLeg.RunOnOverTheCuts`): a probe or stage in orbit
+  round the launch planet has the ship's clock, and the turns are no whole laps of its orbit. Its orbit is drawn as two
+  pieces that meet at the cut, like the ship's. Lane LH-3 found it (`2026-12-24_1336`): a probe round Kerbin moved
+  2,554 km on the map in one frame. Its icon in that frame is driven at the live clock
+  (`GhostMapPresence.ReplaceSeedOfAnotherClock`; `2026-12-24_1448` stood 1,066 km off). A piece with no orbit round the launch planet, such as a probe left at the Mun, is
+  not covered.
+- Not touched: a flight the loop does not aim from its burn (`kept first leg: ... loop=refused`, `leftOut=0.0`), a small
+  course correction inside the wait (two orbits, each cut by its own whole turns, so up to two part turns are flown).
+
 **The `duna-park` shape (step 4, measured and moved 2026-12-23).** A loop switched on from 1.0.6 on takes this path
 (`ReaimClassifier.Classify`: the parking rule stands only when there is no kept leg). Aimed in launches 0 to 10:
 
@@ -351,8 +375,18 @@ at the first load. So the lanes that guard that path (AT-1, TP-4, TP-9) and the 
 with the seam's `olderClock` at a UT inside such a run, LH-1 flies the switch itself, and LH-3
 flies the new look on two launches, with a far watch through the burn and down to the ground.
 
+**Step 6, as built (2026-12-24).** The transfer is the kept leg itself, from Kerbin's edge to two hours and a second past
+the end of its whole turns: room for the cut with an hour of coast on both sides. The ship is there where it was two hours after
+it left, so the arc from that instant is an ordinary one of less than a turn. It is aimed like the arc after a burn;
+corrections on the way are left to it, and the ship turns no engine (`thrustTurn=0`). A slow trip after a stay and a burn
+is both: the stay and the trip are each cut by their own turns. The turns are counted piece by piece, each piece by its own
+period (`WholeTurnsOfTransfer`): counted by the first piece alone, a trip of just under a turn with a small correction early
+on lost a whole turn and most of its launches. The bend limit of a burn does not hold here, since the ship turns no engine;
+with it, 3 to 4 of 11 launches of a 1.3 turn trip from Eeloo were refused. A trip of up to a turn, and one of a few hours more, is aimed
+from its start as before. The unit's windows, cadence and refusals are those of steps 1 to 5.
+
 Recording lanes for
-steps 6 to 8 come first: a slow Duna trip of 1.6 turns, a Jool trip at 0.3 of the usual time (about 4.8 km/s
+steps 6 to 8 came first: a slow Duna trip of 1.6 turns, a Jool trip at 0.3 of the usual time (about 4.8 km/s
 leaving Kerbin), a ship cheated onto a Sun orbit that burns for Dres.
 
 **What a lane must prove.** One line per launch, next to the existing `transfer plane:` line:
@@ -401,7 +435,7 @@ every pattern over the code's own lines.
 1. **A ship that circled the Sun several times before its burn.** Leave out the whole circles in the loop, as we do
    for other parking orbits? Moho 2 would then launch about every 405 days instead of about every 2430.
    ANSWERED 2026-12-23 (card): yes, a loop's long waits are cut to one lap for every kind of wait; round the Sun only the
-   last part turn stays. Step 5 builds it, for the style "as flown" (`docs/dev/route-and-loop-rules.md`), simulator first.
+   last part turn stays. Built 2026-12-24 as step 5, for the style "as flown" (`docs/dev/route-and-loop-rules.md`), simulator first.
 2. **Loops that already work with a one-circle stay round the Sun (the Duna parking flight).** Move them to this look,
    which removes the jump at Kerbin? DONE 2026-12-23 for loops switched on after the update, under his ruling of
    2026-12-22 that no trip jumps where it leaves.

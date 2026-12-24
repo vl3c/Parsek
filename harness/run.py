@@ -195,6 +195,8 @@ RP_SIDECAR_BY_PRESET = {
     "standalone-loop-ends": None,
     # LCO-1's flight to Dres that brakes low and stays in orbit: one committed tree, no RP.
     "low-capture-orbit": None,
+    # LCO-2's flight to Dres that brakes low, circles and lands: one committed tree of four rows, no RP.
+    "low-capture-landing": None,
     # V3M's flight that lands straight on Moho: one committed tree, no RP.
     "moho-direct-landing": None,
     # RB-1 / RB-3's resurrection RP: the two-slot tree under rp_rb_root, whose
@@ -215,6 +217,9 @@ RP_SIDECAR_BY_PRESET = {
     # RVR-28's old supply route: a ROUTE and its event log APPENDED to a recorded host, no
     # recording and no RP.
     "old-ground-route": None,
+    # RVR-31's longer docked stay: times moved in a recorded host's own recordings, no recording
+    # added and no RP.
+    "long-last-stay": None,
     # RSC-2's leaves-departure recording: one committed single-recording tree, no RP.
     "leaves-departure": None,
     # RSC-3's spawn-room recording: one committed single-recording tree, no RP.
@@ -262,6 +267,9 @@ SAVE_TOKEN_BY_METADATA_ONLY_PRESET = {
     "drill-harvest-route": "tree-drill-harvest-m2",
     # No recording at all: the route's own id (OldGroundRouteLaneTests.RouteId).
     "old-ground-route": "0c1d9b7a4e5f46d2a3b8c7e6f5041327",
+    # The recorded host's own sidecars, edited: the last undock, moved from 335.32 to 355.32. The
+    # preset writes the save after them (LongLastStayLaneTests.LengthenLastStay).
+    "long-last-stay": "undockUT = 355.3",
 }
 
 # Presets that APPEND a tree to a RECORDED host, whose own Parsek/Recordings/ is
@@ -544,6 +552,15 @@ class Runtime:
     def unity_prefs_end(self, umbrella_root: str, logger) -> str:
         return _load_unity_prefs_module().end(
             umbrella_root, lambda level, msg: getattr(logger, level.lower())("UnityPrefs", msg))
+
+    def keep_muted(self, proc, logger) -> None:
+        """Mute this KSP in Windows' volume mixer until it exits (a mod can play
+        past MASTER_VOLUME 0). Sound never decides a run: a failure only warns."""
+        try:
+            _load_audio_mute_module().start(
+                proc, lambda level, msg: getattr(logger, level)("Audio", msg))
+        except Exception as exc:  # noqa: BLE001
+            logger.warn("Audio", "KSP is not muted in Windows (%s)" % exc)
 
     def resolve_exe(self, instance_dir: str) -> str:
         return os.path.join(instance_dir, "KSP_x64.exe")
@@ -901,6 +918,24 @@ def _load_parallel_runner_module():
         raise
     _parallel_runner_module = module
     return module
+
+
+_audio_mute_module = None
+
+
+def _load_audio_mute_module():
+    """Load harness/tools/audio_mute.py by FILE PATH (the unity_prefs rule)."""
+    global _audio_mute_module
+    if _audio_mute_module is None:
+        import importlib.util
+        path = os.path.join(TOOLS_DIR, "audio_mute.py")
+        spec = importlib.util.spec_from_file_location("parsek_audio_mute", path)
+        if spec is None or spec.loader is None:
+            raise ImportError("cannot load audio_mute from %s" % path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        _audio_mute_module = module
+    return _audio_mute_module
 
 
 _unity_prefs_module = None
@@ -5948,6 +5983,10 @@ def run_attempt(spec: Dict, instance_dir: str, umbrella_root: str, runtime: Runt
 
         proc = (joined.proc if joined is not None
                 else spaced_launch(umbrella_root, runtime, logger, _launch_now))
+        if joined is None:
+            mute_fn = getattr(runtime, "keep_muted", None)
+            if mute_fn is not None:
+                mute_fn(proc, logger)
         if shared is not None and joined is None:
             shared.launched(proc, run_id, instance_dir)
         limits_fn = getattr(runtime, "boot_watchdog_limits", None)
