@@ -958,7 +958,10 @@ The loop needs one day of the launch planet between two flights, as the wait did
 
 Starts that keep whole days and the wait are named in the log (`keeps whole days: reason=`): `launch-station` and `launch-moon`
 (a station or a moon of the launch planet on the way out), `launch-data-after-exit`, `fall-past-span` (a dropped stage still falling
-when the mission ends).
+when the mission ends), and `no-room`: a flight so long that the day of room would make it skip a window. That one is found out
+by working the unit out a second time on whole days, asked only when the day costs a window, and it keeps whole days when those
+give more launches. The day is counted from the planet's edge (the laps cut before it come back as room), with the wait at the
+target that this unit asks for. `RoomToWaitTests` has rows on both sides.
 
 ### On a planet with a long day
 
