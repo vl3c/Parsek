@@ -29,17 +29,18 @@ the new body` and, 4 ms later, `Post-switch trigger accepted ... trigger=OrbitCh
 decision=StartFreshRecording`, with nobody touching the ship.
 
 Cause. `HasMeaningfulOrbitChange` compared the elements with fixed limits: 5 m of semi-major axis,
-0.01 degree of LAN and of argument of periapsis. Off rails stock reads the orbit back from the
-part's single-precision velocity (`VesselPrecalculate`: `rb_velocity = rootPart.rb.GetPointVelocity`;
-`OrbitDriver.TrackRigidbody`), a step of 6e-5 m/s at 750 m/s. Round the Sun at 25,000,000 km that
-step is about 440 m of semi-major axis. And the periapsis of a round orbit, or the node of a level
-one, points anywhere, round any body.
+1e-6 of eccentricity, 0.01 degree of LAN and of argument of periapsis. The periapsis of a round
+orbit and the node of a level one point anywhere, round any body, which is what SUN-1 met. In a low
+orbit the eccentricity did the same: when the active ship changes, every loaded ship's orbit steps by
+about half a physics step of gravity (0.07 m/s in low Kerbin orbit, eccentricity 3.1e-5). In lane
+DKN-4 (`2026-12-23_0051`, `2026-12-23_0633`) three idle ships started `OrbitChange` 41 ms after their
+baseline that way.
 
-Fix. A semi-major axis change also has to be worth 1 mm/s at the ship's speed (vis-viva; round
-Kerbin 5 m is already 8 mm/s, so nothing changes there). The orbit's plane and its periapsis are
-compared as directions, and a turned periapsis counts only as far as the orbit is eccentric. The
-values are in the log when it fires (`Post-switch orbit change: pid= from=(...) to=(...)`).
-`PostSwitchPassiveChangeTests`; SUN-1 requires `startrecording ... already=false`.
+Fix. The plane is compared as a direction. The size (semi-major axis) and the shape (eccentricity and
+periapsis as one vector) also have to be worth a change of speed: 1 mm/s, and one physics step of the
+local gravity (0.14 m/s in low Kerbin orbit). Smaller pushes of engines, RCS and staging have their own
+triggers. The values are in the log when it fires (`Post-switch orbit change: pid= from=(...)
+to=(...)`). `PostSwitchPassiveChangeTests`; SUN-1 requires `startrecording ... already=false`.
 
 ## LOOP-DOCK-AT-A-BASE-UNTIMES-THE-FLIGHT: a loop or route that docks with a base on the ground waits for neither the pad nor the moon [FILED 2026-12-24 from made-up flights (`ForgedMatrixTests`, branch `lr-next4`); computed, not looked at in the game; loops, routes, high]
 

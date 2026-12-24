@@ -29,9 +29,10 @@ namespace Parsek
 
         private const double PostSwitchOrbitAngleThresholdDegrees = 0.01;
 
-        // An off-rails orbit is read back from a single-precision velocity (Rigidbody.velocity,
-        // a step of 6e-5 m/s at 750 m/s), and round the Sun that alone moves the semi-major axis
-        // by hundreds of metres. A change also has to be worth this much speed.
+        // The size and the shape of an orbit read back from a loaded ship move with nobody touching
+        // it: by the grain of the velocity it is read from, and by about half a physics step of
+        // gravity whenever the active ship changes (0.07 m/s in low Kerbin orbit, lane DKN-4). So a
+        // change has to be worth this much speed, and one whole step of the local gravity.
         private const double PostSwitchOrbitSpeedThresholdMetersPerSecond = 1e-3;
 
         private const float PostSwitchAttitudeChangeThresholdDegrees = 3f;
@@ -543,7 +544,8 @@ namespace Parsek
                 LongitudeOfAscendingNode = v.orbit.LAN,
                 ArgumentOfPeriapsis = v.orbit.argumentOfPeriapsis,
                 GravParameter = v.mainBody.gravParameter,
-                Speed = v.obt_speed
+                Speed = v.obt_speed,
+                PhysicsStepSeconds = TimeWarp.fixedDeltaTime
             };
         }
 
@@ -1912,38 +1914,35 @@ namespace Parsek
             if (!string.Equals(baseline.BodyName, current.BodyName, StringComparison.Ordinal))
                 return true;
 
-            if (IsMeaningfulSemiMajorAxisChange(baseline, current))
-                return true;
-            if (Math.Abs(current.Eccentricity - baseline.Eccentricity) >=
-                PostSwitchOrbitEccentricityThreshold)
-                return true;
-
             // The node of a level orbit and the periapsis of a round one point anywhere, so the
             // plane and the periapsis are compared as directions, not as LAN and argument.
             OrbitDirections(baseline, out Vector3d planeBefore, out Vector3d periapsisBefore);
             OrbitDirections(current, out Vector3d planeNow, out Vector3d periapsisNow);
             if (AngleDegrees(planeBefore, planeNow) >= PostSwitchOrbitAngleThresholdDegrees)
                 return true;
-            double periapsisTurn = AngleDegrees(periapsisBefore, periapsisNow);
-            return periapsisTurn >= PostSwitchOrbitAngleThresholdDegrees
-                && Math.Min(baseline.Eccentricity, current.Eccentricity) * periapsisTurn * Math.PI / 180.0
-                    >= PostSwitchOrbitEccentricityThreshold;
-        }
 
-        private static bool IsMeaningfulSemiMajorAxisChange(
-            ParsekFlight.PostSwitchOrbitSnapshot baseline,
-            ParsekFlight.PostSwitchOrbitSnapshot current)
-        {
-            if (!(Math.Abs(current.SemiMajorAxis - baseline.SemiMajorAxis) >=
-                PostSwitchOrbitSemiMajorAxisThresholdMeters))
+            bool sizeChanged = Math.Abs(current.SemiMajorAxis - baseline.SemiMajorAxis)
+                >= PostSwitchOrbitSemiMajorAxisThresholdMeters;
+            // In the orbit's plane alone: a tilt is judged above.
+            Vector3d shape = periapsisNow * current.Eccentricity - periapsisBefore * baseline.Eccentricity;
+            double shapeChange = (shape - planeNow * Vector3d.Dot(shape, planeNow)).magnitude;
+            bool shapeChanged = shapeChange >= PostSwitchOrbitEccentricityThreshold;
+            if (!sizeChanged && !shapeChanged)
                 return false;
-            if (!(current.GravParameter > 0.0) || !(current.Speed > 0.0))
+
+            double mu = current.GravParameter, speed = current.Speed;
+            double radius = 2.0 * mu / (speed * speed + mu / current.SemiMajorAxis);
+            if (!(mu > 0.0) || !(speed > 0.0) || !(radius > 0.0) || double.IsInfinity(radius))
                 return true;
+            double limit = Math.Max(PostSwitchOrbitSpeedThresholdMetersPerSecond,
+                mu / (radius * radius) * current.PhysicsStepSeconds);
             // Vis-viva at one place: v dv = mu/2 * (1/a - 1/a').
-            double speedChange = current.GravParameter
-                * Math.Abs(1.0 / baseline.SemiMajorAxis - 1.0 / current.SemiMajorAxis)
-                / (2.0 * current.Speed);
-            return speedChange >= PostSwitchOrbitSpeedThresholdMetersPerSecond;
+            double sizeSpeed = mu * Math.Abs(1.0 / baseline.SemiMajorAxis - 1.0 / current.SemiMajorAxis)
+                / (2.0 * speed);
+            // The least change of speed that can move the eccentricity vector this far:
+            // mu de = 2 r v dv along the motion, half of that or less across it.
+            double shapeSpeed = mu * shapeChange / (2.0 * radius * speed);
+            return (sizeChanged && sizeSpeed >= limit) || (shapeChanged && shapeSpeed >= limit);
         }
 
         // Unit vectors of the orbit's normal and of its periapsis in the frame the elements are in.
