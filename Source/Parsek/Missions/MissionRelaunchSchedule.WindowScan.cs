@@ -116,7 +116,7 @@ namespace Parsek
                 k, 1,
                 out _, out shiftRevs, out resid, out within,
                 stationLock?.OtherBiases, knob != null ? stationLock?.ShiftBiases : null,
-                stationOtherIndex, stationShiftIndex);
+                stationOtherIndex, stationShiftIndex, knob?.Landing);
         }
     }
 }

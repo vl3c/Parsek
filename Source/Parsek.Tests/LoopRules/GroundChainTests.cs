@@ -1,0 +1,171 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Parsek.Logistics;
+using Xunit;
+
+namespace Parsek.Tests.LoopRules
+{
+    /// <summary>
+    /// Supply routes that take off from the ground and dock at one station after another: the launch
+    /// waits for the first station's pass, every later dock waits at the station before it
+    /// (docs/dev/route-and-loop-rules.md sections 2 and 4), the flight turned with the planet all the
+    /// way. On made-up flights, played through the product and measured by <see cref="RuleAudit"/>.
+    /// </summary>
+    [Collection("Sequential")]
+    public class GroundChainTests : IDisposable
+    {
+        private readonly LoopWorld world;
+        private readonly List<string> log = new List<string>();
+
+        public GroundChainTests()
+        {
+            LoopFlight.ResetProduct();
+            world = LoopWorld.Stock();
+        }
+
+        public void Dispose()
+        {
+            world.Dispose();
+            LoopFlight.ResetProduct();
+        }
+
+        private static Stop Pad() => Stop.Ground("Kerbin", -0.0972, -74.5577);
+
+        // Station A at 150 km, B at 400, C at 700, D at 1000; every orbit tilted by `inc`.
+        private static Stop[] Shape(string way, double inc)
+            => way.Select((c, i) => c == 'g' ? Pad()
+                : way.IndexOf(c) < i ? Stop.Again(c.ToString())
+                : Stop.Station(c.ToString(), "Kerbin", c == 'a' ? 150e3 : c == 'b' ? 400e3 : c == 'c' ? 700e3 : 1000e3, inc)).ToArray();
+
+        private LoopFlight Route(string way, double inc = double.NaN)
+        {
+            ForgedFlight f = FlightForge.Forge(world, ForgedFlights.FromUT, Shape(way, inc));
+            f.PutInStore();
+            f.AddStationsTo(world);
+            ParsekLog.TestSinkForTesting = log.Add;
+            ParsekLog.VerboseOverrideForTesting = true;
+            LoopFlight route = LoopFlight.FromStore(world, "ground chain").AsRoute();
+            Assert.Null(route.Refusal);
+            return route;
+        }
+
+        private static List<uint> Stations(AuditResult r)
+            => r.Events.Where(e => e.Kind == LoopEventKind.Dock).Select(e => e.StationPid).ToList();
+
+        // catches: a run from the ground on to a second station timed to the first one alone, the ship
+        // then docking at B up to 1,941 km from it; and one with more stations than are timed that says
+        // nothing about the rest.
+        [Theory]
+        [InlineData("gab", double.NaN, 2)]
+        [InlineData("gab", 180.0, 2)]
+        [InlineData("gab", 3.0, 2)]
+        [InlineData("gabc", double.NaN, 2)]
+        [InlineData("abc", double.NaN, 2)]
+        [InlineData("abcd", double.NaN, 2)]
+        public void EveryTimedDock_IsAtItsStation(string way, double inc, int timed)
+        {
+            LoopFlight f = Route(way, inc);
+            AuditResult audit = RuleAudit.Run(f, 4);
+            List<uint> docks = Stations(audit);
+            int all = way.Length - 1;
+            Assert.Equal(all, docks.Count);
+            Assert.Equal(4, audit.Launches.Count);
+            // Up to its tolerance too early a run ends before the dock (todo ROUTE-ENDS-BEFORE-ITS-DOCK).
+            foreach (AuditRow row in audit.Rows.Where(r => r.Event.Kind == LoopEventKind.Dock && docks.IndexOf(r.Event.StationPid) < timed))
+                Assert.True(row.ShortSeconds > 0.0 ? row.ShortSeconds < 30.0 && row.MissMeters < 1000.0 : row.MissMeters < 1.0, audit.Table());
+            Assert.All(audit.Of(LoopEventKind.Liftoff), r => Assert.True(r.MissMeters < 1.0, audit.Table()));
+            Assert.All(audit.Launches, l => Assert.False(l.OutOfOrder || l.Unplaced.Count > 0 || l.Missing.Sum(m => m.To - m.From) > 30.0, audit.Table()));
+            Assert.Equal(all > timed, log.Any(l => l.Contains("Docked stays:") && l.Contains(RouteDockedStays.LaterStopsNotTimed)));
+            if (way[0] == 'g')
+                Assert.Contains(log, l => l.Contains("turns with Kerbin") && l.Contains(" next=[" + docks[1] + " every="));
+        }
+
+        // A run that comes back to a station it was at keeps the recorded phase to it, which a wait for the
+        // station between would give up: flown as recorded, with the reason.
+        [Theory]
+        [InlineData("gaba")]
+        [InlineData("abca")]
+        [InlineData("abcb")]
+        public void ARunThatComesBack_AfterTheNextStation_IsFlownAsRecorded_AndSaysSo(string way)
+        {
+            LoopFlight f = Route(way);
+            Assert.True(double.IsNaN(f.Mission.RouteNextDockUT));
+            Assert.Contains(log, l => l.Contains("Docked stay cuts:") && l.Contains("next=cannot-tell:" + RouteDockedStays.NextStopThenBack));
+        }
+
+        // catches: a tilted station met half a turn of the planet on, where it crosses the very point of
+        // the meeting the other way (north, the ship southward): in place and in time, with a step of
+        // 199 m when the ship took on its way.
+        [Theory]
+        [InlineData(5.0)]
+        [InlineData(30.0)]
+        [InlineData(150.0)]
+        public void ATiltedStation_IsNotMetOnItsOtherPass(double inc)
+        {
+            LoopFlight f = Route("ga", inc);
+            AuditResult audit = RuleAudit.Run(f, 5);
+            Assert.Equal(5, audit.Launches.Count);
+            Assert.True(audit.Worst(LoopEventKind.Dock) < 1.0, audit.Table());
+            Assert.True(audit.WorstJump < 25.0, audit.Table());
+        }
+
+        // catches: a next station that is gone left out, the ship then flying to where it was; and a
+        // chain that does not find its launches again.
+        [Fact]
+        public void WithTheNextStationGone_NoRunLeaves()
+        {
+            ForgedFlight made = FlightForge.Forge(world, ForgedFlights.FromUT, Shape("gab", double.NaN));
+            made.PutInStore();
+            made.AddStationsTo(world);
+            world.RemoveStation(made.Stations[1].Pid);
+            ParsekLog.TestSinkForTesting = log.Add;
+            ParsekLog.VerboseOverrideForTesting = true;
+            LoopFlight f = LoopFlight.FromStore(world, "ground chain").AsRoute();
+            MissionRelaunchSchedule schedule = f.Unit.RelaunchSchedule;
+            Assert.True(schedule.IsPendingNoLaunch);
+            Assert.False(schedule.TryGetLadderLaunch(0, out _));
+            Assert.Contains(log, l => l.Contains("no launch: the next station is not met"));
+            Assert.Contains(log, l => l.Contains("turns with Kerbin") && l.Contains("not met: NotMatched"));
+
+            made.AddStationsTo(world);
+            Assert.False(LoopFlight.FromStore(world, "ground chain").AsRoute().Unit.RelaunchSchedule.IsPendingNoLaunch);
+        }
+
+        // catches: a save made while the run waits that forgets how long, or announces another next run.
+        [Fact]
+        public void ASaveDuringARun_KeepsItsWaits_AndTheNextLaunch()
+        {
+            LoopFlight f = Route("gab");
+            MissionRelaunchSchedule before = f.Unit.RelaunchSchedule;
+            Assert.True(before.TryGetLadderLaunch(0, out LadderLaunch first));
+            Assert.True(before.TryGetLadderLaunch(1, out LadderLaunch second));
+            Assert.True(before.LadderExtraSeconds(0) > 0.0);
+            double now = first.LaunchUT + 1500.0;
+            Assert.True(RouteOrchestrator.RecordLadderBase(f.Route, before, now));
+            var node = new ConfigNode("ROUTE");
+            RouteCodec.SerializeInto(f.Route, node);
+            Route loaded = RouteCodec.DeserializeFrom(node);
+
+            StationLaunchCommitment.ResetForLoad();
+            Mission mission;
+            RouteOrchestrator.LoopUnitBodyInfoForTesting = world.Bodies;
+            try { mission = RouteBackingMission.BuildMission(loaded, now); }
+            finally { RouteOrchestrator.LoopUnitBodyInfoForTesting = null; }
+            GhostPlaybackLogic.LoopUnitSet units = MissionLoopUnitBuilder.Build(
+                new List<Mission> { mission }, f.Trees, f.Committed, 30.0, world.Bodies);
+            MissionRelaunchSchedule after = units.UnitsByOwner.Values.Single().RelaunchSchedule;
+            string Say(LadderLaunch l) => l.Cycle + "@" + l.LaunchUT + " " + l.Source + " " + string.Join(",", (l.Later ?? new LadderWait[0]).Select(w => w.ToString()));
+            string both = string.Join("\n", new[] { before, after }.Select(x => string.Join(" | ", new long[] { 0, 1 }.Select(c =>
+                x.TryGetLadderLaunch(c, out LadderLaunch l) ? Say(l) + " +" + x.LadderExtraSeconds(c) : "none"))));
+            Assert.True(after.TryGetLadderLaunch(0, out LadderLaunch firstAgain), both);
+            Assert.Equal(first.LaunchUT, firstAgain.LaunchUT, 6);
+            Assert.True(StationLadder.SameWaits(first.Later, firstAgain.Later), both);
+            Assert.Equal(before.LadderExtraSeconds(0), after.LadderExtraSeconds(0), 6);
+            Assert.True(after.TryGetLadderLaunch(1, out LadderLaunch secondAgain), both);
+            Assert.Equal(second.LaunchUT, secondAgain.LaunchUT, 6);
+            Assert.True(StationLadder.SameWaits(second.Later, secondAgain.Later), both);
+            Assert.Equal(before.LadderExtraSeconds(1), after.LadderExtraSeconds(1), 6);
+        }
+    }
+}
