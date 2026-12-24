@@ -59,7 +59,7 @@ steps = [
   { cmd = "TimeJump", args = { ut = "215489974" }, expect = "OK", budget = 300 },
   { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
   # Dock 1, 224129914.10, seen from the station.
-  { cmd = "WarpToUT", args = { ut = "224117914", maxRate = "100000" }, expect = "OK", budget = 900 },
+  { cmd = "WarpToUT", args = { ut = "224117914", maxRate = "100000" }, expect = "OK", budget = 540 },
   { cmd = "WarpToUT", args = { ut = "224129514", maxRate = "1000" }, expect = "OK", budget = 120 },
   { cmd = "SaveGame", args = { name = "persistent" }, expect = "OK", budget = 120 },
   { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", focusPid = "2710512000", playerLoad = "true" }, expect = "OK", budget = 300 },
@@ -75,7 +75,7 @@ steps = [
   { cmd = "TimeJump", args = { ut = "288412751" }, expect = "OK", budget = 300 },
   { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
   # Dock 2, 301568272.70, seen from the station.
-  { cmd = "WarpToUT", args = { ut = "301556272", maxRate = "100000" }, expect = "OK", budget = 900 },
+  { cmd = "WarpToUT", args = { ut = "301556272", maxRate = "100000" }, expect = "OK", budget = 540 },
   { cmd = "WarpToUT", args = { ut = "301567872", maxRate = "1000" }, expect = "OK", budget = 120 },
   { cmd = "SaveGame", args = { name = "persistent" }, expect = "OK", budget = 120 },
   { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", focusPid = "2710512000", playerLoad = "true" }, expect = "OK", budget = 300 },

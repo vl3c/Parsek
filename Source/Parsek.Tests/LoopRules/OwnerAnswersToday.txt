@@ -5,7 +5,6 @@
 # EveryWindow  plan-one-launch-planner.md step 7: windows from one launch to the next, when the trip is longer than one
 burn-round-the-sun loop duna-park-recorded: LeavingEdge=4960 EveryWindow=2
 burn-round-the-sun loop kerbin-duna-burn-round-the-sun: LeavingEdge=9921 EveryWindow=4
-burn-round-the-sun loop kerbin-ground-jool-station-eeloo-station: FlightTime=43
 burn-round-the-sun loop kerbin-jool-burn-round-the-sun: LeavingEdge=18424 EveryWindow=10
 burn-round-the-sun loop kerbin-return-recorded: EveryWindow=4
 burn-round-the-sun loop kerbin-sarnus-burn-round-the-sun: LeavingEdge=20744 EveryWindow=13
@@ -116,6 +115,7 @@ planet-to-planet route kerbin-duna-airbrake-station: LeavingEdge=18559
 planet-to-planet route kerbin-duna-airbrake-station-landing: LeavingEdge=18577
 planet-to-planet route kerbin-duna-base-and-back: LeavingEdge=19327
 planet-to-planet route kerbin-duna-direct-base: LeavingEdge=18559
+planet-to-planet route kerbin-duna-station-and-back: LeavingEdge=19418
 planet-to-planet route kerbin-ground-duna-base: LeavingEdge=18928
 planet-to-planet route kerbin-ground-duna-station: LeavingEdge=18946
 planet-to-planet route kerbin-ground-duna-station-base: LeavingEdge=18924
