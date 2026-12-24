@@ -65,6 +65,9 @@ namespace Parsek.Tests
             "duna-one-recorded 1ccdb192 direct trig=False T=65517.859 fence=- cad=19645699 reserved=False landingTurn=moon-pass",
             "duna-park-recorded ced78481 direct trig=False T=65517.859 fence=left-hold cad=39291398 reserved=False landingTurn=debris-unlinked",
             "duna-second-station 3daf0cff direct trig=True T=none fence=kept-no-hold cad=19645699 reserved=False landingTurn=not-landing",
+            // The same flight, but nobody recorded it between its two docks at Duna (188 s), so what follows the
+            // first is no unbroken way in and the trigger stays off.
+            "duna-two-stations-recorded 3daf0cff direct trig=False T=none fence=- cad=19645699 reserved=False landingTurn=not-landing",
             "eeloo-orbit-recorded d4ce5c45 direct trig=False T=none fence=- cad=48883484 reserved=False landingTurn=-",
             "eve-gilly-recorded 16af6b5e direct trig=False T=388587.42 fence=- cad=29374070 reserved=False landingTurn=not-landing",
             "eve-orbit-recorded 16af6b5e direct trig=False T=none fence=- cad=29374070 reserved=False landingTurn=-",
@@ -338,7 +341,10 @@ namespace Parsek.Tests
             // interbody-route-recorded alone); without it the other 140 read 53b972905ff89de2 unchanged.
             // 142 units since duna-second-station (duna-depot-undocked plus one vessel); without it the
             // other 141 read 51f1b4d98a96c6fe unchanged.
-            Assert.Equal("142 units digest=cd8f38fe51231466", Got(0));
+            // 144 units since the flown duna-two-stations-recorded and minmus-dock-ship-recorded (a unit each); without
+            // them the other 142 read cd8f38fe51231466 unchanged.
+            // 145 units since minmus-first-station (the Minmus ship with a station beside it).
+            Assert.Equal("145 units digest=5a61f9c094ac9834", Got(0));
             // All three on the moon-timed clock (4aa2bd078d20ff5f before it: two refused flights on the
             // bare recorded span and one aimed as a Kerbin launch); the route clock reads that clock too
             // (9c8970cf06b233d2 with the route readings on the even windows).

@@ -177,7 +177,7 @@ namespace Parsek
                 unit.ArrivalHoldSeconds, unit.ArrivalHoldAtUT, unit.ArrivalAlignPeriodSeconds,
                 unit.ArrivalJointSecondaryPeriodSeconds, unit.ArrivalJointSecondaryToleranceSeconds,
                 unit.ArrivalJointMaxWholeHoldPeriods, out double compressedSpan, out double hold,
-                unit.ArrivalTurnSource);
+                unit.ArrivalTurnSource, unit.MoonLaunch);
             liveUT = unit.PhaseAnchorForCycle(cycle) + cycle * cadence + compressedSpan + hold;
             return !double.IsNaN(liveUT) && !double.IsInfinity(liveUT);
         }

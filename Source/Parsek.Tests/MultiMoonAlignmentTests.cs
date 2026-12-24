@@ -223,15 +223,19 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void NonLockedMoonRotationLanding_FailsClosedWithAmber()
+        public void NonLockedMoonRotationLanding_KeepsTheMoonsPlaces_WithAmber()
         {
             // A landing on a NON-tidally-locked moon (rotation period incommensurate with the
-            // pack) adds a period the joint recurrence cannot satisfy: honest amber decline.
+            // pack) adds a period the joint recurrence cannot satisfy: the hold the same tour has
+            // without that landing, and an amber reason.
             var tour = InnerThreeTour();
             tour.Add(Rotation("Laythe", 40000.0)); // NOT the 52980.9s orbit period
             var r = Compute(tour);
-            Assert.False(r.Applied);
-            Assert.NotNull(r.AmberReason);
+            var places = Compute(InnerThreeTour());
+            Assert.True(r.Applied);
+            Assert.Equal(places.HoldSeconds, r.HoldSeconds);
+            Assert.Equal(places.AlignPeriodSeconds, r.AlignPeriodSeconds);
+            Assert.StartsWith("the moon is in place on arrival, its landing site is not", r.AmberReason);
             Assert.Contains("does not recur", r.AmberReason);
         }
 

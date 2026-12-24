@@ -1356,8 +1356,15 @@ namespace Parsek
             double arrivalHoldAtUT,
             double jointSecondaryPeriod, double jointSecondaryTolerance, int jointMaxWholeHoldPeriods,
             ArrivalTurnSource arrivalTurnSource,
-            out bool jointValid)
+            out bool jointValid,
+            Parsek.Reaim.MoonLaunchTiming moonLaunch = null)
         {
+            // A flight that starts at a moon arrives later than its even step by its window's own offset
+            // (and the first wait round the moon), so W_0 and the joint check move by it.
+            double later = moonLaunch != null ? moonLaunch.DepartureOffsetSeconds(cycleIndex) : 0.0;
+            w0 = Parsek.Reaim.LandingTurnHold.HoldArrivingLater(w0, later, alignPeriod);
+            if (moonLaunch != null)
+                phaseAnchorUT += moonLaunch.FirstWaitSeconds + later;
             jointValid = !double.IsNaN(jointSecondaryPeriod)
                 && !double.IsInfinity(jointSecondaryPeriod)
                 && jointSecondaryPeriod > 0.0
@@ -1976,15 +1983,29 @@ namespace Parsek
                 if (moonLaunch.Pad != null)
                     moonUT = moonLaunchUT + ApplyMoonWaitToPhase(
                         moonLaunch, moonWindow, moonUT - moonLaunchUT, loiterCuts, spanStartUT);
+                // This window's own wait at the target, constant for the one cycle the plain clock runs.
+                double moonHold = 0.0;
+                if (arrivalHoldSeconds > 0.0)
+                    ResolveSpanLoopHoldsAndSlack(
+                        span, Math.Max(cadenceSeconds, LoopTiming.MinCycleDuration), moonWindow, phaseAnchorUT,
+                        spanStartUT, loiterCuts, arrivalHoldSeconds, arrivalHoldAtUT, arrivalHoldAlignPeriod,
+                        arrivalJointSecondaryPeriod, arrivalJointSecondaryTolerance,
+                        arrivalJointMaxWholeHoldPeriods, out _, out moonHold, arrivalTurnSource, moonLaunch);
                 SpanLoopFrame one = ComputeSpanLoopFrame(
                     moonUT, moonLaunchUT, spanStartUT, spanEndUT, cadenceSeconds,
-                    null, loiterCuts);
+                    null, loiterCuts, moonHold, arrivalHoldAtUT);
                 // The next launch may be up to one moon orbit later than the even step: the plain clock
                 // would restart the flight there, this one stays parked at its end.
-                return one.CycleIndex > 0
-                    ? new SpanLoopFrame(true, spanEndUT, moonWindow, true, false, secondaryLoopUT, secondaryCycleIndex)
-                    : new SpanLoopFrame(one.Resolved, one.LoopUT, moonWindow, one.IsInInterCycleTail, false,
-                        secondaryLoopUT, secondaryCycleIndex);
+                if (one.CycleIndex > 0)
+                    return new SpanLoopFrame(true, spanEndUT, moonWindow, true, false, secondaryLoopUT, secondaryCycleIndex);
+                loopUT = one.LoopUT;
+                double moonCoastLead = 0.0;
+                if (moonHold > 0.0)
+                    TryFlyThroughArrivalHold(
+                        moonUT - moonLaunchUT, CompressSpanUT(arrivalHoldAtUT, loiterCuts) - spanStartUT, moonHold,
+                        arrivalHoldAtUT, arrivalTurnSource, moonWindow, ref loopUT, ref moonCoastLead);
+                return new SpanLoopFrame(one.Resolved, loopUT, moonWindow, one.IsInInterCycleTail, false,
+                    secondaryLoopUT, secondaryCycleIndex, moonCoastLead);
             }
 
             // Edge 14: clamp the cadence here. The span clock has no ResolveLoopInterval clamp.
@@ -2280,7 +2301,8 @@ namespace Parsek
             int arrivalJointMaxWholeHoldPeriods,
             out double compressedSpan,
             out double hold,
-            ArrivalTurnSource arrivalTurnSource = null)
+            ArrivalTurnSource arrivalTurnSource = null,
+            Parsek.Reaim.MoonLaunchTiming moonLaunch = null)
         {
             // Loiter compression (docs/dev/plans/reaim-loiter-compression.md section 5): when a re-aim unit
             // carries whole-period loiter cuts, the loop's ACTIVE duration is the COMPRESSED span
@@ -2314,7 +2336,7 @@ namespace Parsek
                     hold, cycleIndex, cycleDuration, arrivalHoldAlignPeriod,
                     phaseAnchorUT, spanStartUT, loiterCuts, arrivalHoldAtUT,
                     arrivalJointSecondaryPeriod, arrivalJointSecondaryTolerance,
-                    arrivalJointMaxWholeHoldPeriods, arrivalTurnSource);
+                    arrivalJointMaxWholeHoldPeriods, arrivalTurnSource, moonLaunch);
             // Defense-in-depth: never let the holds push the active span past the cadence (a mid-span cycle
             // wrap would silently truncate the in-SOI replay). No current caller can trip this for the common
             // re-aim case (the SOI-exit repay nets to zero with the earlier launch, so the SOI-exit-and-onward
@@ -2746,7 +2768,8 @@ namespace Parsek
             double arrivalJointSecondaryPeriod,
             double arrivalJointSecondaryTolerance,
             int arrivalJointMaxWholeHoldPeriods,
-            ArrivalTurnSource arrivalTurnSource = null)
+            ArrivalTurnSource arrivalTurnSource = null,
+            Parsek.Reaim.MoonLaunchTiming moonLaunch = null)
         {
             double w0 = hold;
             // JOINT dispatch (D8 landing+station, post-M4c SolveArrivalWindow wiring): a unit
@@ -2760,7 +2783,7 @@ namespace Parsek
                 w0, cycleIndex, cycleDuration, arrivalHoldAlignPeriod,
                 phaseAnchorUT, spanStartUT, loiterCuts, arrivalHoldAtUT,
                 arrivalJointSecondaryPeriod, arrivalJointSecondaryTolerance,
-                arrivalJointMaxWholeHoldPeriods, arrivalTurnSource, out bool jointValid);
+                arrivalJointMaxWholeHoldPeriods, arrivalTurnSource, out bool jointValid, moonLaunch);
             if (jointValid)
             {
                 // Never silent: the defensive bounded-best fallback (build gate guarantees a hit,
@@ -2768,6 +2791,8 @@ namespace Parsek
                 // per mission so a playtest sees which loops carry it.
                 double entryOffset0 = phaseAnchorUT
                     + (CompressSpanUT(arrivalHoldAtUT, loiterCuts) - spanStartUT) - arrivalHoldAtUT;
+                if (moonLaunch != null)
+                    entryOffset0 += moonLaunch.FirstWaitSeconds + moonLaunch.DepartureOffsetSeconds(cycleIndex);
                 double jointErr = MissionPeriodicity.CircularPhaseError(
                     entryOffset0 + cycleIndex * cycleDuration + hold, arrivalJointSecondaryPeriod);
                 if (jointErr > arrivalJointSecondaryTolerance)

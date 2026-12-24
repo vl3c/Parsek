@@ -24,10 +24,11 @@ namespace Parsek
                 || request.ForceFaithful || !FindsKeptFirstLeg(committed, request.MemberIndices, request.Bodies))
                 return false;
             LaunchPlan trial = launch.Copy();
-            bool roomToWait = !LandsWithoutWaiting(request, true, launch);
+            string moonRefusal = MoonArrivalRefusal(request, true, launch);
+            bool roomToWait = !LandsWithoutWaiting(request, true, moonRefusal, launch);
             using (ParsekLog.SuppressScope())
             {
-                ApplyReaim(request, true, roomToWait, trial);
+                ApplyReaim(request, true, moonRefusal, roomToWait, trial);
                 if (trial.Reaim.HasValue)
                     trial.Reaim = StampDepartureTurn(request, trial);
             }

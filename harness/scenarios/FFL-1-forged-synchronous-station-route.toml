@@ -3,7 +3,8 @@ id = "FFL-1-forged-synchronous-station-route"
 tier = "operator"
 # =====================================================================================
 # A SUPPLY ROUTE FROM THE PAD TO A STATION THAT STANDS STILL OVER KERBIN'S GROUND DOCKS ON TWO LAUNCHES.
-# AUTHORED 2026-12-24, NOT FLOWN YET.
+# AUTHORED 2026-12-24, LIVE-PROVEN
+# the same day: `2026-12-24_0612` PASS (79e77a840, first flight).
 #
 # RULES (docs/dev/route-and-loop-rules.md): a route leaves when its station is where it was. This station goes
 # round as fast as Kerbin turns, so it stands over the pad as recorded at every launch: the ship leaves every
@@ -34,11 +35,11 @@ tier = "operator"
 #   2 explicit-UT waits only.                  3 dwells: 90 s at 1x to each dock (the live approach's stretch).
 #   4 85,000 game s at 1000x (about 90 s wall). 5 no burn, no coast.
 #   6 fail fast: retry "none".                 7 windows: recordings, counters and tank reads exact.
-#   8 tier operator; expected wall about 360 s. 9 flight_efficiency.py owed after the first green flight.
+#   8 tier operator; expected wall about 360 s. 9 flight_efficiency.py owed.
 # =====================================================================================
-description = "NOT FLOWN YET. A made-up flight (preset forged-kerbin-ground-synchronous-station) from the pad to a station in a synchronous orbit of Kerbin, run as a supply route: it leaves every second day, the drawn ship docks at the live station on two launches running while the player watches from it, and each leaves 10 LiquidFuel."
+description = "A made-up flight (preset forged-kerbin-ground-synchronous-station) from the pad to a station in a synchronous orbit of Kerbin, run as a supply route: it leaves every second day, the drawn ship docks at the live station on two launches running while the player watches from it, and each leaves 10 LiquidFuel."
 instanceProfile = "stock-minimal"
-tags = ["FFL-1", "forged-flight", "logistics", "route", "ground-launch", "synchronous-orbit", "station", "docking", "pending-flight"]
+tags = ["FFL-1", "forged-flight", "logistics", "route", "ground-launch", "synchronous-orbit", "station", "docking", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/pad-runway-pair"

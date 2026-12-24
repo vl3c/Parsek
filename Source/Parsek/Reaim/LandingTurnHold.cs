@@ -1,3 +1,5 @@
+using System;
+
 namespace Parsek.Reaim
 {
     /// <summary>
@@ -22,6 +24,10 @@ namespace Parsek.Reaim
             public double CadenceSeconds;
             public double TargetDaySeconds;
 
+            /// <summary>How much later than the even step window N arrives (a flight that starts at a moon,
+            /// <see cref="MoonLaunchTiming.DepartureOffsetSeconds"/>); null on a unit of even steps.</summary>
+            public Func<long, double> WindowOffsetSeconds;
+
             internal bool Usable
                 => FirstHoldSeconds > 0.0 && TargetDaySeconds > 0.0 && !double.IsInfinity(TargetDaySeconds)
                     && !double.IsNaN(CadenceSeconds) && !double.IsInfinity(CadenceSeconds);
@@ -33,7 +39,18 @@ namespace Parsek.Reaim
             /// clock's own formula.</summary>
             internal double HoldSeconds(long window)
                 => PerLoopHoldSeconds(
-                    FirstHoldSeconds, window, CadenceSeconds, TargetDaySeconds);
+                    WindowOffsetSeconds == null ? FirstHoldSeconds
+                        : HoldArrivingLater(FirstHoldSeconds, WindowOffsetSeconds(window), TargetDaySeconds),
+                    window, CadenceSeconds, TargetDaySeconds);
+
+            /// <summary>The same terms for a unit whose every arrival is <paramref name="laterSeconds"/>
+            /// later.</summary>
+            internal Terms ArrivingLater(double laterSeconds)
+            {
+                Terms moved = this;
+                moved.FirstHoldSeconds = HoldArrivingLater(FirstHoldSeconds, laterSeconds, TargetDaySeconds);
+                return moved;
+            }
 
             /// <summary>The turn (<see cref="GroundTurnDegrees"/>) that leaves window <paramref name="window"/>
             /// no wait.</summary>
@@ -55,6 +72,20 @@ namespace Parsek.Reaim
                 return w0;
             double inner = (w0 - window * (cadence % targetDaySeconds)) % targetDaySeconds;
             return (inner + targetDaySeconds) % targetDaySeconds;
+        }
+
+        /// <summary>A unit's first hold <paramref name="w0"/> for an arrival <paramref name="laterSeconds"/>
+        /// later: what is lined up at the target has moved on by that much, so the wait is that much shorter,
+        /// round the period. In (0, period]: a whole period stands for no wait, since 0 is a unit that holds
+        /// nothing; <see cref="PerLoopHoldSeconds"/> takes it back out. <paramref name="w0"/> bit-equal for no
+        /// hold, no move or a degenerate period. Pure.</summary>
+        internal static double HoldArrivingLater(double w0, double laterSeconds, double periodSeconds)
+        {
+            if (!(w0 > 0.0) || laterSeconds == 0.0 || double.IsNaN(laterSeconds) || double.IsInfinity(laterSeconds)
+                || double.IsNaN(periodSeconds) || double.IsInfinity(periodSeconds) || periodSeconds <= 0.0)
+                return w0;
+            double inner = ((w0 - laterSeconds) % periodSeconds + periodSeconds) % periodSeconds;
+            return inner > 0.0 ? inner : periodSeconds;
         }
 
         /// <summary>How long the target takes to turn by <paramref name="turnDegrees"/> (signed); 0 for no
