@@ -11353,6 +11353,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "TSS-4-lander-below-zero-altitude-ground.toml": "tier=operator by the calibration discipline (authored 2026-12-24, never flown, tag `pending-flight`), NOT debt; todo FLIGHTS-OWED-BY-FINISHED-FIXES, row SPAWN-BELOW-ZERO-ALTITUDE; owed: the first flight",
         "DKN-7-one-key-decouple-and-undock.toml": "tier=operator by the calibration discipline (authored 2026-12-24, never flown, tag `pending-flight`), NOT debt; todo FLIGHTS-OWED-BY-FINISHED-FIXES, row SAME-FRAME-SEPARATION-DROPPED; owed: the first flight",
         "DKN-8-undone-dock-ship-comes-back.toml": "tier=operator by the calibration discipline (authored 2026-12-24, never flown, tag `pending-flight`), NOT debt; todo FLIGHTS-OWED-BY-FINISHED-FIXES, row DOCK-MARK-SURVIVES-UNDONE-DOCK; owed: the first flight",
+        "FW-40-far-watch-soi-turn-in-horizon.toml": "tier=operator by the calibration discipline (authored 2026-12-24, never flown, tag `pending-flight`), NOT debt; todo FLIGHTS-OWED-BY-FINISHED-FIXES, row WATCH-MODE-EASE-SNAPS-ROLL; owed: the first flight",
         "FFL-1-forged-synchronous-station-route.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day `2026-12-24_0612`, tag `flown`), NOT debt; a made-up flight from the pad to a station in a synchronous orbit of Kerbin, run as a supply route: the drawn ship at the live station and 10 LiquidFuel on two launches; its steps and lines are checked headless (RouteTimelineLaneTests); owed: the ordinary promotion call",
         "FFL-2-forged-low-mun-stations-route.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day `2026-12-24_1149`, tag `flown`), NOT debt; a made-up route between two Mun stations, the first 20 km up (todo ROUTE-LOW-STATION-READS-AS-GROUND, fixed): the ship leaves the low station and docks at the live high one on two launches; its steps and lines are checked headless (RouteTimelineLaneTests); owed: the ordinary promotion call",
         "FFL-3-kerbin-duna-burn-round-the-sun.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day `2026-12-24_0747`, tag `flown`), NOT debt; loops a made-up trip to Duna with a second burn round the Sun for three launches, both edges each time; its stops and lines are checked headless (ReplayLaneSpecTests); owed: the ordinary promotion call",
@@ -21167,6 +21168,16 @@ class FarWatchSourceSyncTests(unittest.TestCase):
         self.assertIn("loseship-arg-unread", errs[0])
         text = self._source("TestCommands", "TestCommandFarWatch.cs")
         self.assertIn('case "orbitcontract": args.Op = FarWatchOp.OrbitContract;', text)
+
+    def test_the_vkey_op(self):
+        # FW-40: vkey runs the V key's body on the watched ghost and reads no key but op.
+        v = hlib.validate_far_watch_step
+        self.assertEqual([], v(0, {"op": "vkey"}))
+        errs = v(2, {"op": "vkey", "index": 1})
+        self.assertEqual(1, len(errs), errs)
+        self.assertIn("loseship-arg-unread", errs[0])
+        text = self._source("TestCommands", "TestCommandFarWatch.cs")
+        self.assertIn('case "vkey": args.Op = FarWatchOp.VKey;', text)
 
     def test_the_pausemenu_op(self):
         # FW-32 (design 9.3): pausemenu reads one stock pause-menu button and an optional

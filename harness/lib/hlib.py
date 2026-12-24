@@ -5602,7 +5602,7 @@ FARWATCH_ARG_KEYS: Tuple[str, ...] = ("op", "index", "tree", "mode", "via", "rec
 FARWATCH_OPS: Tuple[str, ...] = ("start", "stop", "status", "cycle", "node", "alarm", "autosave",
                                  "markermenu", "markerwatch", "loseship",
                                  "orbitcontract", "pausemenu", "cleanship",
-                                 "iconmenu", "iconwatch")
+                                 "iconmenu", "iconwatch", "vkey")
 FARWATCH_MODES: Tuple[str, ...] = ("follow", "hold")
 FARWATCH_VIA_VALUES: Tuple[str, ...] = ("seam", "map", "recordings", "timeline", "missions")
 # The window buttons a start can press (follow only; missions takes a tree).
@@ -5622,9 +5622,9 @@ FARWATCH_MARKER_ARG_UNREAD_REASON = "marker-arg-unread"
 # op=loseship destroys the running watch's own ship and reads no other key; op=cleanship
 # (FW-35) removes it through stock's Vessel.Clean (the KSC debris cleanup's removal) and reads
 # no other key; op=orbitcontract (FW-28) accepts a stock orbit contract on the drone's orbit
-# and reads no other key either.
+# and reads no other key either; op=vkey (FW-40) runs the V key's body on the watched ghost.
 FARWATCH_LOSESHIP_OP = "loseship"
-FARWATCH_NO_ARG_OPS: Tuple[str, ...] = ("loseship", "orbitcontract", "cleanship")
+FARWATCH_NO_ARG_OPS: Tuple[str, ...] = ("loseship", "orbitcontract", "cleanship", "vkey")
 FARWATCH_LOSESHIP_ARG_UNREAD_REASON = "loseship-arg-unread"
 # op=pausemenu (FW-32, design-far-watch.md 9.3) reads one stock pause-menu button and, with
 # press=true, presses it; it reads no other key, and no other op reads button or press.
