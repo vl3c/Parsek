@@ -67,6 +67,8 @@ namespace Parsek.Tests
             "duna-second-station 3daf0cff direct trig=True T=none fence=kept-no-hold cad=19645699 reserved=False landingTurn=not-landing",
             // The same flight on to Ike: its wait at Duna follows Ike, as duna-ike-recorded's does.
             "duna-station-ike-recorded 3daf0cff direct trig=False T=65517.862 fence=- cad=19645699 reserved=False landingTurn=debris-unlinked",
+            // The same flight, landed at Duna after a lap: timed by the landing, as the flights with no station are.
+            "duna-station-landing-recorded 3daf0cff direct trig=False T=65517.859 fence=- cad=19645699 reserved=False landingTurn=ELIGIBLE",
             // The same flight, but nobody recorded it between its two docks at Duna (188 s), so what follows the
             // first is no unbroken way in and the trigger stays off.
             "duna-two-stations-recorded 3daf0cff direct trig=False T=none fence=- cad=19645699 reserved=False landingTurn=not-landing",
@@ -74,6 +76,7 @@ namespace Parsek.Tests
             "eve-gilly-recorded 16af6b5e direct trig=False T=388587.42 fence=- cad=29374070 reserved=False landingTurn=moon-off-the-turn:the moons' orbits are not known",
             "eve-orbit-recorded 16af6b5e direct trig=False T=none fence=- cad=29374070 reserved=False landingTurn=-",
             "eve3-landing-stock 2361705a direct trig=False T=80500 fence=- cad=14687035 reserved=False landingTurn=debris-unlinked",
+            "ike-first-station 3daf0cff direct trig=False T=65517.862 fence=- cad=19645699 reserved=False landingTurn=debris-unlinked",
             "interbody-route-recorded 54c5efe5 direct trig=False T=none fence=- cad=19653076 reserved=False landingTurn=not-landing",
             "interbody-route-recorded 3daf0cff direct trig=True T=none fence=kept-no-hold cad=19645699 reserved=False landingTurn=not-landing",
             "jool-bop-recorded 6ec68e87 direct trig=False T=544507.43 fence=- cad=30272707 reserved=False landingTurn=moon-off-the-turn:the moons' orbits are not known",
@@ -347,13 +350,17 @@ namespace Parsek.Tests
             // them the other 142 read cd8f38fe51231466 unchanged.
             // 145 units since minmus-first-station (the Minmus ship with a station beside it).
             // 146 units since the flown duna-station-ike-recorded; without it the other 145 read 5a61f9c094ac9834 unchanged.
-            Assert.Equal("146 units digest=a137199bc36f1358", Got(0));
+            // 148 units since the flown minmus-station-recorded and miner-launch-recorded (a unit each); without them
+            // the other 146 read a137199bc36f1358 unchanged.
+            // 149 units since ike-first-station (duna-station-ike-recorded plus one vessel); without it the
+            // other 148 read cbaad3b11f98115a unchanged.
+            Assert.Equal("149 units digest=d1cb1358fd0addba", Got(0));
             // All three on the moon-timed clock (4aa2bd078d20ff5f before it: two refused flights on the
             // bare recorded span and one aimed as a Kerbin launch); the route clock reads that clock too
             // (9c8970cf06b233d2 with the route readings on the even windows).
             Assert.Equal("3 units digest=d83a976238b8abeb", Got(1));
             Assert.Equal("1 units digest=82c3737b7bde8628", Got(2));
-            Assert.Equal(new[] { "duna-aerocapture-recorded", "duna-direct-landing-recorded", "duna-long-park-landing-recorded" }, turned.Distinct());
+            Assert.Equal(new[] { "duna-aerocapture-recorded", "duna-direct-landing-recorded", "duna-long-park-landing-recorded", "duna-station-landing-recorded" }, turned.Distinct());
         }
     }
 }
