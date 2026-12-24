@@ -15,7 +15,10 @@ namespace Parsek
     internal sealed partial class MissionRelaunchSchedule
     {
         internal const long LoopEraCycles = 8192;
-        private const long LoopEraSpacings = 4096;
+        // Two stations may line up only once in thousands of flights, and a run's longest docked wait
+        // (StationLadderStay.MaxExtraDockedLaps) must fit in. The station passes the launch site all the
+        // time, each pass searched on its own: a short era keeps the first question of an old loop cheap.
+        private const long LoopEraSpacings = 4096, LoopEraSpacingsFromTheGround = 256;
         // About a low orbit's lap: keeps an era of very short runs from holding a handful of laps.
         private const double LoopEraLeastSpacingSeconds = 2000.0;
         // The era the cached launches start at (their first launch may be in a later one).
@@ -35,7 +38,7 @@ namespace Parsek
                 double spacing = Math.Max(minSpacing, LoopEraLeastSpacingSeconds);
                 for (int i = 0; i < ladder.Later.Length; i++)
                     spacing = Math.Max(spacing, ladder.Later[i].LapSeconds);
-                return LoopEraSpacings * spacing;
+                return (ladder.Overhead == null ? LoopEraSpacings : LoopEraSpacingsFromTheGround) * spacing;
             }
         }
 
