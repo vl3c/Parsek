@@ -1877,6 +1877,7 @@ namespace Parsek
                 | ghostBodyFrameOrbitBounds.Remove(vessel.persistentId)
                 | ghostOrbitLoopShiftedPids.Remove(vessel.persistentId)
                 | ghostOrbitEpochShift.Remove(vessel.persistentId);
+            ghostOrbitLiveClockEpoch.Remove(vessel.persistentId);
             // Drop the icon-drive propagateUT record at this segment->state-vector handoff too: the
             // drive patch now returns true (stock re-propagates the orbit at live UT), so the icon-drive
             // Prefix stops recording, and a record left from the pre-reseed segment frames would let the
@@ -2224,29 +2225,39 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Shared: apply an OrbitSegment's Keplerian elements to a ghost vessel's OrbitDriver.
-        /// Handles body resolution, orbit construction, SOI transitions, and logging.
+        /// Puts a map vessel's icon on the orbit it was given in this frame, before the frame is
+        /// drawn: created, or kept from the last launch and placed again. The five placements in
+        /// flight and in the Tracking Station end here; a chain repoint, an overlap copy and a plain
+        /// refresh go through <c>ApplyOrbitToVessel</c> alone.
+        ///
+        /// A loop-shifted ghost gets <paramref name="segment"/> with
+        /// <paramref name="loopEpochShiftSeconds"/> in its epoch and is driven at the live clock, as
+        /// the Director's drive does it. Two reasons:
+        /// - On a kept vessel the refresh just before this call drove once with the Director's seed of
+        ///   the last frame, so the orbit now holds the old leg, already moved by the shift. Driven at
+        ///   loop time it loses the shift twice.
+        /// - Stock's <c>Orbit.UpdateFromUT</c> turns the position by <c>Planetarium.ZupAtT</c> of the UT
+        ///   it is given while the body's frame rotates (<c>inverseRotation</c>), so the recorded epoch
+        ///   driven at loop time is off by the body's rotation over the shift.
+        /// A new vessel hides both, because stock's <c>OrbitDriver.Start</c> drives it again after the
+        /// Director seeded it; a kept vessel has no <c>Start</c>.
         /// </summary>
-        /// <summary>
-        /// Creation-frame icon fix (2026-06-12 retest): pv.Load positions the proto at the RAW
-        /// recorded-epoch orbit, and the per-frame effUT icon drive (GhostOrbitIconDrivePatch on
-        /// OrbitDriver.updateFromParameters) only repositions it on the NEXT OrbitDriver tick - so
-        /// the icon's first rendered frame sat up to ~143 degrees off its line (a visible blip at
-        /// high warp, flagged by the tracer's creation-frame icon-off-orbit/teleport anomalies).
-        /// One explicit drive call AFTER the orbit + loop epoch shift are registered routes through
-        /// the same Harmony patch and lands the icon at the loop effUT before the frame renders.
-        /// </summary>
-        private static void ForceImmediateIconDrive(Vessel vessel, string context)
+        private static void ForceImmediateIconDrive(
+            Vessel vessel, OrbitSegment segment, double loopEpochShiftSeconds, string context)
         {
             if (vessel == null || vessel.orbitDriver == null)
                 return;
+            uint pid = vessel.persistentId;
             // The orbit applied just now is this frame's; the Director's seed is still the last frame's.
-            Parsek.MapRender.ShadowRenderDriver.DropStockConicSeedOfEarlierFrame(vessel.persistentId, Time.frameCount);
+            Parsek.MapRender.ShadowRenderDriver.DropStockConicSeedOfEarlierFrame(pid, Time.frameCount);
+            bool live = SeedOrbitOnLiveClock(
+                pid, vessel.orbitDriver.orbit, segment, FindBodyByName(segment.bodyName),
+                loopEpochShiftSeconds, CurrentUTNow(), "first-drive");
             vessel.orbitDriver.updateFromParameters();
             ParsekLog.Verbose(Tag,
                 string.Format(ic,
-                    "Forced first icon drive after {0} create: pid={1}",
-                    context, vessel.persistentId));
+                    "Forced first icon drive after {0} create: pid={1} shift={2:F1} clock={3}",
+                    context, pid, loopEpochShiftSeconds, live ? "live" : "loop"));
         }
     }
 }

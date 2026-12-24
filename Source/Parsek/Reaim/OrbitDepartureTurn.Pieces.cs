@@ -15,22 +15,6 @@ namespace Parsek.Reaim
     /// </summary>
     internal static partial class OrbitDepartureTurn
     {
-        /// <summary>The bodies whose recorded orbits a turned window's launch side turns: the launch
-        /// planet and, on a flight that starts at one of its moons, that moon. A launch of a tour turns those of every
-        /// body but the one its arcs go round.</summary>
-        internal struct LaunchTurnBodies
-        {
-            public string Planet;
-            public string Moon;
-            public string AllBut;
-
-            internal bool Covers(string bodyName)
-                => !string.IsNullOrEmpty(bodyName)
-                    && ((AllBut != null && !string.Equals(bodyName, AllBut, StringComparison.Ordinal))
-                        || string.Equals(bodyName, Planet, StringComparison.Ordinal)
-                        || string.Equals(bodyName, Moon, StringComparison.Ordinal));
-        }
-
         /// <summary>
         /// Every member that has no window of its own (<paramref name="hasOwnWindow"/>: a Sun leg, so
         /// its window turns it) and every dropped stage holding an orbit about the launch planet the

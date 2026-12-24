@@ -394,9 +394,10 @@ namespace Parsek.InGameTests
 
                 // PHASE-MATCHED arm: intended seed == the rendered orbit's elements, reference built with the
                 // SAME loopShift the rendered conic was driven with. A faithful loop draw must read ~0 drift.
+                // The placement left the shift in the orbit's epoch, so the orbit is sampled at the live clock.
                 MapRenderProbe.SynthesizedConicParitySample phaseMatched =
                     MapRenderProbe.ComputeSynthesizedConicParity(
-                        renderedOrbit, kerbin, seg, KerbinBodyName, loopShift, liveUT, effUT);
+                        renderedOrbit, kerbin, seg, KerbinBodyName, loopShift, liveUT, liveUT);
                 InGameAssert.IsTrue(phaseMatched.Sampled,
                     "The phase-matched loop arm must yield a synthesized parity measurement (skipReason="
                     + (phaseMatched.SkipReason ?? "(none)") + ")");
@@ -417,7 +418,7 @@ namespace Parsek.InGameTests
                 // arm would pass green-but-blind.
                 MapRenderProbe.SynthesizedConicParitySample phaseMismatched =
                     MapRenderProbe.ComputeSynthesizedConicParity(
-                        renderedOrbit, kerbin, seg, KerbinBodyName, 0.0, liveUT, effUT);
+                        renderedOrbit, kerbin, seg, KerbinBodyName, 0.0, liveUT, liveUT);
                 InGameAssert.IsTrue(phaseMismatched.Sampled,
                     "The phase-mismatched control arm must still SAMPLE (it is a real diff, not a skip)");
                 InGameAssert.IsTrue(phaseMismatched.Result.HasMeasurement,

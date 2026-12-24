@@ -614,6 +614,71 @@ namespace Parsek
             return ghostOrbitEpochShift.TryGetValue(vesselPid, out double shift) ? shift : 0.0;
         }
 
+        /// <summary>
+        /// Per-pid: the epoch a loop-shifted ghost's orbit was given with the shift already in it
+        /// (recorded epoch + shift). Such an orbit is read at the live clock; a drive that read it at
+        /// loop time would take the shift off twice. An entry holds only while the orbit still carries
+        /// that very epoch (<see cref="IsOrbitOnLiveClock"/>), so a refresh that puts the recorded
+        /// epoch back needs no clear. Removed alongside <see cref="ghostOrbitEpochShift"/>.
+        /// </summary>
+        internal static readonly Dictionary<uint, double> ghostOrbitLiveClockEpoch =
+            new Dictionary<uint, double>();
+
+        /// <summary>
+        /// Notes that the orbit of <paramref name="vesselPid"/> now carries
+        /// <paramref name="epochShift"/> in its epoch. Without a shift the two clocks are one and
+        /// nothing is noted.
+        /// </summary>
+        internal static void MarkOrbitOnLiveClock(uint vesselPid, double orbitEpoch, double epochShift)
+        {
+            if (LoopTurnBack.IsUsableOffset(epochShift))
+                ghostOrbitLiveClockEpoch[vesselPid] = orbitEpoch;
+            else
+                ghostOrbitLiveClockEpoch.Remove(vesselPid);
+        }
+
+        /// <summary>
+        /// Does the orbit of <paramref name="vesselPid"/>, whose epoch is
+        /// <paramref name="orbitEpoch"/>, already carry the ghost's loop shift? Then it is propagated
+        /// and clipped at the live clock, else at loop time. Exact compare: stock's
+        /// <c>Orbit.SetOrbit</c> stores the epoch as given.
+        /// </summary>
+        internal static bool IsOrbitOnLiveClock(uint vesselPid, double orbitEpoch)
+        {
+            return ghostOrbitLiveClockEpoch.TryGetValue(vesselPid, out double marked)
+                && marked == orbitEpoch;
+        }
+
+        /// <summary>
+        /// The UT the icon drive propagates a ghost's orbit at when no fresh Director seed rewrites
+        /// it: <paramref name="liveDriveUT"/> for an orbit that carries the loop shift in its epoch
+        /// (a placement, or a Director drive whose seed has expired), <paramref name="loopDriveUT"/>
+        /// for the recorded epoch.
+        /// </summary>
+        internal static double ResolveUnseededPropagateUT(
+            uint vesselPid, double orbitEpoch, double loopDriveUT, double liveDriveUT)
+        {
+            return IsOrbitOnLiveClock(vesselPid, orbitEpoch) ? liveDriveUT : loopDriveUT;
+        }
+
+        /// <summary>
+        /// Puts <paramref name="segment"/> on a loop-shifted ghost's orbit the way the Director's
+        /// drive does (turned with the ground where the loop turns, the shift in the epoch, at
+        /// <paramref name="liveUT"/>) and marks the orbit. False, with the orbit untouched, for a
+        /// ghost without a shift.
+        /// </summary>
+        internal static bool SeedOrbitOnLiveClock(
+            uint vesselPid, Orbit orbit, OrbitSegment segment, CelestialBody body,
+            double epochShift, double liveUT, string site)
+        {
+            if (orbit == null || body == null || !LoopTurnBack.IsUsableOffset(epochShift))
+                return false;
+            OrbitSegment drawn = TurnDisplayedSegmentForGhost(vesselPid, segment, epochShift, body, site);
+            Parsek.MapRender.StockConicTreatment.SeedAndDriveLive(orbit, drawn, body, epochShift, liveUT);
+            MarkOrbitOnLiveClock(vesselPid, orbit.epoch, epochShift);
+            return true;
+        }
+
         // The loop units of the scene's latest map lifecycle pass, the ones the epoch shifts above
         // were resolved with: a conic seed reads its member's phasing knob from them
         // (ResolveMapConicTurnBack), the per-tick drive included, which has no units of its own.
@@ -1580,6 +1645,7 @@ namespace Parsek
             ghostOrbitLoopShiftedPids.Clear();
             loopShiftedEdgeSpentPids.Clear();
             ghostOrbitEpochShift.Clear();
+            ghostOrbitLiveClockEpoch.Clear();
             mapLoopUnits = null;
             ghostIconDrivePropagation.Clear();
             ClearPolylineOwningStampsForTesting();
@@ -1893,6 +1959,7 @@ namespace Parsek
             ghostOrbitLoopShiftedPids.Clear();
             loopShiftedEdgeSpentPids.Clear();
             ghostOrbitEpochShift.Clear();
+            ghostOrbitLiveClockEpoch.Clear();
             ghostIconDrivePropagation.Clear();
             vesselsByChainPid.Clear();
             vesselsByRecordingIndex.Clear();

@@ -114,6 +114,7 @@ namespace Parsek
             ghostBodyFrameOrbitBounds.Remove(pid);
             ghostOrbitLoopShiftedPids.Remove(pid);
             ghostOrbitEpochShift.Remove(pid);
+            ghostOrbitLiveClockEpoch.Remove(pid);
             ghostIconDrivePropagation.Remove(pid);
         }
     }

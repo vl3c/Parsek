@@ -71,37 +71,27 @@ namespace Parsek.Display
         /// <summary>
         /// PURE: the segment list a leg's conic anchor brackets with (todo
         /// MAP-REAIM-LANDING-LEG-UNTURNED). On a re-aim window that turned its target orbits
-        /// (<paramref name="landingTurned"/> non-null, from
-        /// <see cref="GhostMapPresence.ResolveLandingTurnedMapOrbitSegments"/>) a leg on the target
-        /// body <paramref name="landingTurnBody"/> brackets with the window's turned list, the conics
+        /// (<paramref name="turned"/> non-null, from
+        /// <see cref="GhostMapPresence.ResolveLandingTurnedMapOrbitSegments"/>) a leg on one
+        /// of <paramref name="bodies"/> (the target, a moon the flight ends at) brackets with the window's turned list, the conics
         /// the map draws there; the turn moves only the node, never a segment's span, so the bracket
         /// finds the same neighbours. Null (the recording's own segments) for every other leg and
         /// window, so their anchor is byte-identical.
         /// </summary>
         internal static List<OrbitSegment> SelectLegAnchorSegments(
-            List<OrbitSegment> landingTurned, string landingTurnBody, string legBodyName)
-            => landingTurned != null && !string.IsNullOrEmpty(landingTurnBody)
-               && string.Equals(legBodyName, landingTurnBody, StringComparison.Ordinal)
-                ? landingTurned
-                : null;
+            List<OrbitSegment> turned, TurnedBodies bodies, string legBodyName)
+            => bodies.Covers(legBodyName) ? turned : null;
 
-        /// <summary><see cref="SelectLegAnchorSegments(List{OrbitSegment}, string, string)"/> for both
-        /// ends of a window: the landing's list for a leg on its target, the departure's
+        /// <summary><see cref="SelectLegAnchorSegments(List{OrbitSegment}, TurnedBodies, string)"/>
+        /// for both ends of a window: the landing's list for a leg on its target, the departure's
         /// (<see cref="GhostMapPresence.ResolveLaunchTurnedMapOrbitSegments"/>) for a leg on its launch
         /// planet, or on the moon it starts at. PURE.</summary>
         internal static List<OrbitSegment> SelectLegAnchorSegments(
-            List<OrbitSegment> landingTurned, string landingTurnBody,
-            List<OrbitSegment> launchTurned, Parsek.Reaim.OrbitDepartureTurn.LaunchTurnBodies launchTurnBody,
+            List<OrbitSegment> landingTurned, TurnedBodies landingTurnBodies,
+            List<OrbitSegment> launchTurned, TurnedBodies launchTurnBody,
             string legBodyName)
-            => SelectLegAnchorSegments(landingTurned, landingTurnBody, legBodyName)
+            => SelectLegAnchorSegments(landingTurned, landingTurnBodies, legBodyName)
                 ?? SelectLegAnchorSegments(launchTurned, launchTurnBody, legBodyName);
-
-        /// <summary>The departure's list for a leg on one of <paramref name="launchTurnBody"/>, else null.
-        /// PURE.</summary>
-        internal static List<OrbitSegment> SelectLegAnchorSegments(
-            List<OrbitSegment> launchTurned, Parsek.Reaim.OrbitDepartureTurn.LaunchTurnBodies launchTurnBody,
-            string legBodyName)
-            => launchTurnBody.Covers(legBodyName) ? launchTurned : null;
 
         /// <summary>
         /// How far (degrees about the body's pole) the window turned the conics a leg is anchored between:

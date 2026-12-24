@@ -80,7 +80,7 @@ namespace Parsek.Tests
             string body = tour.Plan.Pieces.FirstOrDefault(p => !(ut < p.EntryUT) && !(ut > p.ExitUT))?.Planet ?? "Sun";
             world.StandAt(live, body);
             var state = new GhostPlaybackState { loopCycleIndex = 0 };
-            GhostPlaybackLogic.StampLoopTurnBack(state, bodies, live, ReaimedPieceTrajectory.TurnedConicBodyOf(drawn));
+            GhostPlaybackLogic.StampLoopTurnBack(state, bodies, live, ReaimedPieceTrajectory.TurnedConicBodiesOf(drawn));
             state.launchCut = path.Clock;
             return positioner.TryResolvePlaybackWorldPosition(member, drawn, state, ut, out Vector3d at)
                 ? at.xzy + world.BodyPos(body, live) : (Vector3d?)null;

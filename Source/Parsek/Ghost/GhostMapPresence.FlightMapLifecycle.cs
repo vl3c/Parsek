@@ -376,7 +376,8 @@ namespace Parsek
                             if (ghost != null && IsLoopSampleSegmentSource(toCreate[i].source)
                                 && WidenCoastHoldBounds(
                                     idx, toCreate[i].segment, currentUT, toCreate[i].effUT, loopUnits))
-                                ForceImmediateIconDrive(ghost, "create-in-coast-hold");
+                                ForceImmediateIconDrive(
+                                    ghost, toCreate[i].segment, pendingLoopEpochShift, "create-in-coast-hold");
                             // PR #574 review P2 (retry-later semantics): keep
                             // the pending entry alive when the active-Re-Fly
                             // suppression gate fires — otherwise a parent
