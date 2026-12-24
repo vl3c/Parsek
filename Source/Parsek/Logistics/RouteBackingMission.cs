@@ -2964,7 +2964,7 @@ namespace Parsek.Logistics
         /// <summary>
         /// Hands a run back to the start station, or on to one other station, to the ladder, which
         /// times each launch's waits (no fixed cut): the docked wait at the destination and, for a
-        /// run on, that every launch waits there for the trip's next station. A stay there with no
+        /// run on, the dock at the next station, which every launch waits there for. A stay there with no
         /// whole recorded lap can still wait, the clock holding while the docked pair goes round; a
         /// way back flies one as recorded.
         /// Changes nothing for every other plan. Pure.
@@ -2984,7 +2984,7 @@ namespace Parsek.Logistics
                     LapSeconds = wait.OnRailsLapSeconds,
                     HoldUT = plan.ReturnsToStart || wait.WholeLaps > 0 ? 0.0 : wait.OnRailsHoldUT,
                 };
-            mission.RouteWaitsForNextStation = !plan.ReturnsToStart;
+            mission.RouteNextDockUT = plan.ReturnsToStart ? double.NaN : plan.NextStation.DockUT;
         }
 
         /// <summary>

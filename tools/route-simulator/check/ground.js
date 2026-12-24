@@ -1,8 +1,5 @@
 // Ground launches of the detail view, checked with a second way to find the station: step along its orbit second by second.
-const fs = require("fs"),
-  path = require("path");
-const src = (f) => fs.readFileSync(path.join(__dirname, "..", "src", f), "utf8");
-eval((src("model.js") + src("ground.js")).replace(/^const /gm, "var ").replace(/^let /gm, "var "));
+eval(require("./rules.js")("model.js", "ground.js"));
 // place of a station: radius and angle by adding up equal areas, from the lowest point on
 function walk(c, seconds) {
   const e = c.eB,

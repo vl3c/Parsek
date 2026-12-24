@@ -292,12 +292,12 @@ namespace Parsek.Tests
             route.ExcludedIntervalKeys = RouteBackingMission.ComputeExcludedIntervalKeys(f.Tree, SecondDockUT, 471.57);
             route.DispatchInterval = route.TransitDuration = SecondDockUT - 471.57;
             Mission m = RouteBackingMission.BuildMission(route, 4201.57);
-            Assert.False(m.RouteWaitsForNextStation);
+            Assert.True(double.IsNaN(m.RouteNextDockUT));
             m.RouteLadderStay = new StationLadderStay
             {
                 StationPid = F.StationBPid, StartUT = 634.5, EndUT = 640.0, HoldUT = 637.0, LapSeconds = 1957.13,
             };
-            m.RouteWaitsForNextStation = true;
+            m.RouteNextDockUT = nextDockUT;
             m.KnownTrip.Stops.Add(new MissionTripStop
             {
                 Station = new MissionTripStation(nextPid, null), StationPid = nextPid, DockUT = nextDockUT,
@@ -330,13 +330,13 @@ namespace Parsek.Tests
             Assert.Contains(logLines, x => x.Contains("station ladder: base=") && x.Contains(" next=NoConstraint "));
 
             string sig = Signature(f, m);
-            Assert.Contains("NS:634.5+640/1957.13/637@", sig);
+            Assert.Contains("NS:958.55=634.5+640/1957.13/637@", sig);
             Assert.Contains(",s" + F.StationBPid + "//958.55@", sig);
-            m.RouteWaitsForNextStation = false;
+            m.RouteNextDockUT = double.NaN;
             Assert.DoesNotContain("NS:", Signature(f, m));
             Unit(f, m);
             Assert.False(StationLoopCancel.TryGetRouteBackingNextReading(m.Id, out _));
-            m.RouteWaitsForNextStation = true;
+            m.RouteNextDockUT = SecondDockUT;
             m.RouteLadderStay.HoldUT = 638.0;
             Assert.NotEqual(sig, Signature(f, m));
         }

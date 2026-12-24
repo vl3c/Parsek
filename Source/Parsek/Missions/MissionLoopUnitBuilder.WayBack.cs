@@ -178,15 +178,15 @@ namespace Parsek
             return first;
         }
 
-        // The signature token of a run on to a next station: its docked wait, and the live station's
+        // The signature token of a run on to a next station: the dock there, the docked wait before it, and the live station's
         // class and bias from the last build's reading. The station itself is in the known trip's.
         private static void AppendRouteNextStation(System.Text.StringBuilder sb, Mission mission, IBodyInfo bodyInfo)
         {
-            if (!mission.RouteWaitsForNextStation || !TripTiming.UsesTripStations(mission))
+            if (double.IsNaN(mission.RouteNextDockUT) || !TripTiming.UsesTripStations(mission))
                 return;
             var ic = CultureInfo.InvariantCulture;
             StationLadderStay stay = mission.RouteLadderStay;
-            sb.Append("NS:").Append(stay.StartUT.ToString("R", ic))
+            sb.Append("NS:").Append(mission.RouteNextDockUT.ToString("R", ic)).Append('=').Append(stay.StartUT.ToString("R", ic))
                 .Append('+').Append(stay.EndUT.ToString("R", ic)).Append('/').Append(stay.LapSeconds.ToString("R", ic))
                 .Append('/').Append(stay.HoldUT.ToString("R", ic));
             if (bodyInfo is IStationGeometrySource source)

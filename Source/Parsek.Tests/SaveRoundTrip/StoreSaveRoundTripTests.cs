@@ -120,7 +120,7 @@ namespace Parsek.Tests.SaveRoundTrip
                         .NotPersisted("cache of the docked time a looped mission leaves out, planned again by the next loop-unit build",
                             "StayCutPlan")
                         .NotPersisted("supply route docked wait and way back, set only on a route-owned Mission that is never stored",
-                            "RouteGoesBack", "RouteLadderStay", "RouteWaitsForNextStation")
+                            "RouteGoesBack", "RouteLadderStay", "RouteNextDockUT")
                         .NotPersisted("supply route station ladder base, copied from the route by BuildMission on a route-owned Mission that is never stored",
                             "RouteLadderBase", "RouteLadderNext", "RouteLadderNextSet", "RouteLadderBaseDeferred",
                             "RouteLadderBuildUT")

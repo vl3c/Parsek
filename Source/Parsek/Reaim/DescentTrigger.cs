@@ -673,7 +673,8 @@ namespace Parsek.Reaim
             bool arrivalIsStationDock,
             double compressedSpanSeconds,
             double launchHoldPeriodSeconds,
-            double cadenceSeconds)
+            double cadenceSeconds,
+            bool holdNeedsRoom = true)
         {
             if (!departsFromLaunchBodyCenter)
                 return DirectPathTriggerFence.ParkingPath;
@@ -688,6 +689,10 @@ namespace Parsek.Reaim
                     || (arrivalIsStationDock && !arrivalIsLanding && hold.IsStationHold));
             if (!alignsThisArrival)
                 return DirectPathTriggerFence.KeepNoHold;
+
+            // A landing whose every launch turns its way in to the ground (LandingAim) never waits.
+            if (!holdNeedsRoom)
+                return DirectPathTriggerFence.LeaveForHold;
 
             double tLaunch = double.IsNaN(launchHoldPeriodSeconds) || double.IsInfinity(launchHoldPeriodSeconds)
                 || launchHoldPeriodSeconds <= 0.0

@@ -22,76 +22,7 @@ const sc = (i) => (i < 5 ? `var(--s${i + 1})` : "var(--soft)"),
     s.g
       ? `${s.b == "Kerbin" && Math.abs(s.lat + 0.1) < 0.3 && Math.abs(s.lon + 74.6) < 0.6 ? "Kerbin, Space Center" : The(s.b) + ", ground"}`
       : `${The(s.b)}, ${km(s.h)}`;
-const nm = (p) => (p.own ? "the mother ship" : p.o.no ? "stop " + p.o.no : "a low orbit round " + the(p.b)),
-  KSC = { b: "Kerbin", g: 1, lat: -0.1, lon: -74.6 },
-  OR = (b, h, stay = 10) => ({ b, h, stay, lat: 0, lon: 0 }),
-  GD = (b, lat, lon, stay = 10) => ({ b, g: 1, lat, lon, h: O[b].lo, stay });
-const ksc = () => ({ ...KSC, h: 100, stay: 10 }),
-  KS = (h = 150) => OR("Kerbin", h),
-  MS = () => OR("Mun", 20),
-  MB = () => GD("Mun", 10, 20),
-  NS = () => OR("Minmus", 20),
-  NB = () => GD("Minmus", 0, 10),
-  DS = () => OR("Duna", 60),
-  DB = () => GD("Duna", 10, 40),
-  // The numbers are how the owner names a route when he gives feedback: a new one goes to the end of the last group.
-  EXR = [
-    ["From the Space Center (KSC)"],
-    ["KSC to Kerbin station", () => [ksc(), KS()]],
-    ["KSC to Kerbin base", () => [ksc(), GD("Kerbin", 20, 10)]],
-    ["KSC to Mun station", () => [ksc(), MS()]],
-    ["KSC to Mun base", () => [ksc(), MB()]],
-    ["KSC to Minmus station", () => [ksc(), NS()]],
-    ["KSC to Minmus base", () => [ksc(), NB()]],
-    ["KSC to Duna station", () => [ksc(), DS()]],
-    ["KSC to Duna base", () => [ksc(), DB()]],
-    ["KSC to Ike station", () => [ksc(), OR("Ike", 20)]],
-    ["From a Kerbin station at 150 km"],
-    ["Kerbin station to a higher station", () => [KS(), KS(500)]],
-    ["Kerbin station to a lower station", () => [KS(), KS(100)]],
-    ["Kerbin station to KSC", () => [KS(), ksc()]],
-    ["Kerbin station to Mun station", () => [KS(), MS()]],
-    ["Kerbin station to Mun base", () => [KS(), MB()]],
-    ["Kerbin station to Minmus station", () => [KS(), NS()]],
-    ["Kerbin station to Minmus base", () => [KS(), NB()]],
-    ["Kerbin station to Duna station", () => [KS(), DS()]],
-    ["Kerbin station to Duna base", () => [KS(), DB()]],
-    ["From other places"],
-    ["Mun base to Mun station", () => [MB(), MS()]],
-    ["Mun station to Mun base", () => [MS(), MB()]],
-    ["Mun station to Kerbin station", () => [MS(), KS()]],
-    ["Mun station to Minmus station", () => [MS(), NS()]],
-    ["Minmus base to Kerbin station", () => [NB(), KS()]],
-    ["Minmus station to Duna station", () => [NS(), DS()]],
-    ["Laythe base to Vall station", () => [GD("Laythe", 5, 60), OR("Vall", 20)]],
-    ["With stops on the way"],
-    ["KSC, Kerbin station, higher station", () => [ksc(), KS(), KS(500)]],
-    ["Three Kerbin stations", () => [KS(), KS(250), KS(500)]],
-    ["KSC, Kerbin station, Mun station", () => [ksc(), KS(), MS()]],
-    ["KSC, Mun station, Mun base", () => [ksc(), MS(), MB()]],
-    ["KSC, Minmus station, Minmus base", () => [ksc(), NS(), NB()]],
-    ["KSC, Kerbin station, Mun station, Mun base", () => [ksc(), KS(), MS(), MB()]],
-    ["KSC, Duna station, Duna base", () => [ksc(), DS(), DB()]],
-    ["KSC, Kerbin station, Duna station, Duna base", () => [ksc(), KS(), DS(), DB()]],
-    ["KSC, Kerbin station, Duna station, Ike base", () => [ksc(), KS(), DS(), GD("Ike", 0, 0)]],
-    ["Cases without a rule until now"],
-    ["Mun station to Ike station", () => [MS(), OR("Ike", 20)]],
-    ["KSC to a station round the Sun", () => [ksc(), { b: DOT, g: 1, lat: 0, lon: 0, h: 0, stay: 10 }]],
-    [
-      "KSC, Mun base and back, with a mother ship round the Mun",
-      () => [ksc(), { ...MS(), own: 1 }, MB(), { ...MS(), own: 1 }, ksc()],
-    ],
-    ["KSC past Tylo to Jool station", () => [ksc(), { ...OR("Jool", 3000), past: "Tylo" }]],
-    ["Slingshots and rare windows"],
-    ["KSC past Eve to Duna station", () => [ksc(), { ...DS(), tour: "eve-duna" }]],
-    ["KSC past Eve, Duna and Ike to Jool station", () => [ksc(), { ...OR("Jool", 3000), tour: "eve-duna-jool" }]],
-    ["KSC past Vall and Laythe to Tylo station", () => [ksc(), { ...OR("Tylo", 50), tour: "jool-moons" }]],
-    ["KSC, Jool station, Eeloo station", () => [ksc(), OR("Jool", 3000), OR("Eeloo", 50)]],
-    ["KSC to Moho base", () => [ksc(), GD("Moho", 5, 40)]],
-    ["Minmus station to Bop station", () => [NS(), OR("Bop", 30)]],
-  ];
-// examples that today's game view does not work out
-const only = () => R.P.some((p) => p.own || p.past || p.tour || p.b == DOT);
+const nm = (p) => (p.own ? "the mother ship" : p.o.no ? "stop " + p.o.no : "a low orbit round " + the(p.b));
 // ---- why a wait happens
 const inPlace = (l) => {
     const c = l.c;
@@ -102,7 +33,6 @@ const inPlace = (l) => {
         ? `${cap(nm(c.k1 ? l.Y : l.X))} and ${the(c.k1 || c.k2)} fit together`
         : `${the(c.k1 || c.k2)} is back at its recorded place`;
   },
-  list = (a) => a.slice(0, -1).join(", ") + " and " + a[a.length - 1],
   cap = (s) => s[0].toUpperCase() + s.slice(1),
   low = (s) => (/^(The|Stop|A) /.test(s) ? s[0].toLowerCase() + s.slice(1) : s);
 function why2(p) {
@@ -125,7 +55,7 @@ function why2(p) {
   if (p.k == "circ2")
     return r.hold
       ? `today the ship is held far out until ${l.c.m2 ? the(l.c.m2) + " is back at its recorded place" : Y.g ? "the landing site is under it" : nm(Y) + " comes round"}`
-      : Y.g && locked(Y.b)
+      : l.c && faces(l, Y)
         ? "once round before the landing"
       : Y.g
         ? r.at2 ? "until the landing site is under the ship" : "until the landing site has turned under the ship"
@@ -154,7 +84,7 @@ function what(p) {
     X = l.X,
     Y = l.Y,
     r = p.r;
-  if (p.k == "in" && r.way) return `Flies round Jool to ${the(Y.b)}`;
+  if (p.k == "in" && r.way) return `Flies round ${the(l.c.k2)} to ${the(Y.b)}`;
   if (p.k == "in") return `Falls towards ${the(l.c.k2)} and passes ${the(Y.b)}`;
   if (p.k == "trip" && l.tour) return `Flies ${l.from ? "on " : ""}from ${the(X.b)} to ${the(l.c.k2)}`;
   if (p.k == "trip" && l.from) return `Flies on from ${the(l.from)} to a low orbit round ${the(Y.b)}`;
@@ -279,9 +209,9 @@ const inside = (b, f) => {
 const bodiesIn = () => {
   const s = new Set();
   R.P.forEach((p) => s.add(p.b));
-  R.legs.forEach((l) => l.kind == "cross" && s.add(l.c.anc) && [l.c.k1, l.c.k2].forEach((k) => k && s.add(k)));
+  R.legs.forEach((l) => l.kind == "cross" && s.add(l.c.anc) && [l.c.k1, l.c.k2, ...[...l.c.C1, ...l.c.C2].map((q) => q.m)].forEach((k) => k && s.add(k)));
   R.P.forEach((p) => p.past && s.add(p.past));
-  R.legs.forEach((l) => l.tour && [...l.tour.q, ...(l.tour.M || []), ...(l.tour.q.includes("Duna") && l.tour.q.length > 3 ? ["Ike"] : [])].forEach((b) => s.add(b)));
+  R.legs.forEach((l) => l.tour && [...l.tour.q, ...(l.tour.M || []), ...(l.tour.by || [])].forEach((b) => s.add(b)));
   return [...NAMES, DOT].filter((n) => s.has(n));
 };
 function draw() {
@@ -317,7 +247,7 @@ function draw() {
     cy = H / 2,
     pr = (v) => [cx + k * v[0], cy - k * v[1]],
     far = 290 / k;
-  let s = `<text x="4" y="18" class="hd">Around ${the(b)}</text><circle cx="${cx}" cy="${cy}" r="${Math.max(b == "Sun" ? 6 : 4, k * O[b].R)}" fill="${COL[b]}"/>`,
+  let s = `<text x="4" y="18" class="hd">Around ${the(b)}</text><circle cx="${cx}" cy="${cy}" r="${Math.max(O[b].par ? 4 : 6, k * O[b].R)}" fill="${O[b].col}"/>`,
     top = "";
   const D = (pts) =>
     pts
@@ -334,7 +264,7 @@ function draw() {
   for (const n of bodiesIn())
     if (O[n].par == b && O[n].a < far * 1.02) {
       s += `<circle cx="${cx}" cy="${cy}" r="${k * O[n].a}" fill="none" stroke="var(--soft)" stroke-width="1.3" opacity=".7"/>`;
-      top += mark(pol(O[n].a, bang(n, T)), COL[n], n, k * O[n].a > 30 ? 7 : 4.5, -13);
+      top += mark(pol(O[n].a, bang(n, T)), O[n].col, n, k * O[n].a > 30 ? 7 : 4.5, -13);
     }
   R.ob.forEach((o, j) => {
     if (o.b != b) return;
@@ -447,9 +377,9 @@ function lines() {
     const b = bars(Q, y, 36, X, END, m == "old");
     s +=
       b.s +
-      `<text x="0" y="${sm ? y - 5 : y + 24}" style="font-size:${sm ? 14 : 15.5}px;font-weight:800">${n}</text><text x="${W}" y="${sm ? y - 5 : y + 24}" text-anchor="end" style="font-size:15px;font-weight:800">${c ? "every " + sh(c) : Q.length ? "once" : only() ? "" : "never"}</text>`;
+      `<text x="0" y="${sm ? y - 5 : y + 24}" style="font-size:${sm ? 14 : 15.5}px;font-weight:800">${n}</text><text x="${W}" y="${sm ? y - 5 : y + 24}" text-anchor="end" style="font-size:15px;font-weight:800">${c ? "every " + sh(c) : Q.length ? "once" : notToday(R) ? "" : "never"}</text>`;
     if (!Q.length)
-      s += `<text x="${x0 + 10}" y="${y + 23}">${m == "old" && only() ? "Not worked out for this example" : "No fitting launch in 4,096 days"}</text>`;
+      s += `<text x="${x0 + 10}" y="${y + 23}">${m == "old" && notToday(R) ? "Not worked out for this example" : "No fitting launch in 4,096 days"}</text>`;
     else if (Q[0].L > END)
       s += `<text x="${x0 + 10}" y="${y + 23}">First launch on ${ck(Q[0].L - T0).split(",")[0]}, after the end of this chart</text>`;
     y += rowsH;
@@ -519,7 +449,7 @@ function nums() {
   if (!Q.length) {
     f.innerHTML = "";
     E("rbad").textContent =
-      mo == "old" && only()
+      mo == "old" && notToday(R)
         ? "Today's game is not worked out for this example. Look at Ideal."
         : mo == "old" ? "Today no launch day fits: every place has to be right by itself." : "No launch found.";
     return;
@@ -586,7 +516,7 @@ function solve() {
     R.over = false;
     setEnds(R, ST);
     const n = runsNew(R, 6),
-      o = only() ? [] : runsOld(R, 6),
+      o = notToday(R) ? [] : runsOld(R, 6),
       L = (q) => (q.length ? q[Math.min(4, q.length - 1)].end : 0);
     T0 = R.end0;
     const base = L(n);
@@ -867,8 +797,8 @@ function edit() {
         sw = (n, t) =>
           `<label>${t}<select data-sw ${d(n)}><option value="1">Loiter orbit</option><option value="0">No loiter orbit</option></select></label>`;
       return `<li><div class="sh"><i style="background:${sc(R && R.P[i] ? R.P[i].o.no - 1 : i)}">${R && R.P[i] ? R.P[i].o.no : i + 1}</i><b>${i ? (last ? "Ends here" : "Stop") : "Starts here"}</b><span class="mv">${i ? `<button type="button" ${d("up")} aria-label="Move place ${i + 1} up">Up</button>` : ""}${ST.length > 2 ? `<button type="button" ${d("del")} aria-label="Remove place ${i + 1}">Remove</button>` : ""}</span></div>
-<div class="sf"><label>Body<select ${d("b")}>${GR.map((g) => g.map((n, z) => `<option value="${n}" ${n == s.b ? "selected" : ""}>${z ? "\u00a0\u00a0" : ""}${n}</option>`).join("")).join("")}${s.b == DOT ? `<option selected>${DOT}</option>` : ""}</select></label><label>Place<select ${d("g")}>${s.b == DOT ? "" : '<option value="0">Orbit</option>'}${hasGround(s.b) ? `<option value="1" ${s.g ? "selected" : ""}>${s.b == DOT ? "Docked" : "Ground"}</option>` : ""}</select></label></div>
-<div class="sf">${i || BK ? sw("arr", "On arrival") + sw("via", `On the way, round ${the(O[s.b].par)}`) : ""}${last ? "" : sw("dep", "Before leaving")}</div>
+<div class="sf"><label>Body<select ${d("b")}>${GR.map((g) => g.map((n) => `<option value="${n}" ${n == s.b ? "selected" : ""}>${"\u00a0\u00a0".repeat(Math.max(0, up(n).length - 2))}${n}</option>`).join("")).join("")}${s.b == DOT ? `<option selected>${DOT}</option>` : ""}</select></label><label>Place<select ${d("g")}>${s.b == DOT ? "" : '<option value="0">Orbit</option>'}${hasGround(s.b) ? `<option value="1" ${s.g ? "selected" : ""}>${s.b == DOT ? "Docked" : "Ground"}</option>` : ""}</select></label></div>
+<div class="sf">${i || BK ? sw("arr", "On arrival") + sw("via", `On the way, round ${the(up(s.b).slice(-2)[0])}`) : ""}${last ? "" : sw("dep", "Before leaving")}</div>
 ${s.b == DOT ? "" : s.g ? `<label class="l">Latitude: <output id="rla${i}">${lat(s.lat)}</output><input type="range" min="-85" max="85" step="1" value="${s.lat}" ${d("lat")}></label><label class="l">Longitude: <output id="rlo${i}">${lon(s.lon)}</output><input type="range" min="-180" max="180" step="1" value="${s.lon}" ${d("lon")}></label>${i || !rising() ? "" : `<label class="l">Your recorded flight waited in a low orbit: <output id="rwl0">${laps(s.wl)}</output><input type="range" min="0" max="10" step="1" value="${s.wl || 0}" ${d("wl")}></label>`}` : `<label class="l">Height: <output id="rh${i}">${km(s.h)}</output><input type="range" min="0" max="1000" step="any" value="${h2s(s.b, s.h)}" ${d("h")}></label>`}</li>`;
     }).join("") + `<li class="ad"><button type="button" id="radd">Add a stop</button></li>`;
   if (R) orbits();
@@ -899,6 +829,7 @@ const spot0 = (s) => {
   s.lon = k ? KSC.lon : 0;
 };
 // slingshots and mother ships belong to the examples: another list of stops is an ordinary route
+const special = (s) => s.past || s.tour || s.own || s.b == DOT;
 const plain = () => ST.forEach((z) => ((z.past = z.tour = z.own = null), z.b == DOT && Object.assign(z, OR("Kerbin", 100))));
 E("rst").onchange = (e) => {
   const q = e.target,
@@ -1080,7 +1011,7 @@ function toLink() {
   ).join(";");
   const two = [A.g ? [A.b, "g"] : [A.b, "o", num(A.h), num(A.hi)], [Z.b, "o", num(Z.h), num(Z.hi), num(Z.tilt), num(Z.turn)]].map((z) => z.join(",")).join(";");
   try {
-    history.replaceState(null, "", "#stops=" + encodeURIComponent(s).replace(/%2C/g, ",").replace(/%3B/g, ";") + (mo == "old" ? "&today" : "") + (tab == "s" ? "&two=" + two : ""));
+    history.replaceState(null, "", "#stops=" + encodeURIComponent(s).replace(/%2C/g, ",").replace(/%3B/g, ";") + (SYS == STOCK ? "" : "&" + SYS) + (mo == "old" ? "&today" : "") + (tab == "s" ? "&two=" + two : ""));
   } catch (e) {} // a page inside another one may not change its address
 }
 function fromLink() {
@@ -1091,9 +1022,17 @@ function fromLink() {
     return false;
   }
   if (!(m = /^#stops=([^&]+)/.exec(h))) return false;
+  const was = SYS;
+  system(Object.keys(SYSTEMS).find((k) => new RegExp(`&${k}(&|$)`).test(h)) || STOCK);
+  if (setup(m[1], h)) return true;
+  system(was);
+  return false;
+}
+// a setup from the address: the stops, then the marks for the planets and for today's game, then the two stations
+function setup(stops, h) {
   const lim = (v, a, b) => Math.min(b, Math.max(a, +v || 0)),
     bit = (v) => (v == "1" ? true : v == "0" ? false : null);
-  const S = m[1].split(";").slice(0, 8).map((t) => {
+  const S = stops.split(";").slice(0, 8).map((t) => {
     const [b, g, p, q, dep, arr, via, wl, past, tour, own] = t.split(",");
     if (!NAMES.includes(b) && b != DOT) return null;
     const s = g == "g" && hasGround(b) ? GD(b, lim(p, -85, 85), lim(q, -180, 180)) : OR(b, b == DOT ? +p || 0 : lim(p, hmin(b), hmax(b)));
@@ -1110,7 +1049,7 @@ function fromLink() {
   BK = false;
   vw = "auto";
   mo = /&today(&|$)/.test(h) ? "old" : "plan";
-  if (!ST.some((s) => s.past || s.tour || s.own || s.b == DOT)) fixS();
+  if (!ST.some(special)) fixS();
   solve();
   if (!R) {
     ST = old;
@@ -1131,7 +1070,7 @@ function fromLink() {
     };
     A = a[1] == "g" ? { b: a[0], g: true, h: O[a[0]].lo, hi: O[a[0]].lo } : { ...at(a), g: false };
     Z = { ...at(z), tilt: lim(z[4], 0, 180), turn: lim(z[5], 0, 355) };
-    if (!A.g && A.b == Z.b && A.h == Z.h && Z.hi == A.hi) Z.h = Z.hi = A.h == O[A.b].mid ? O[A.b].lo : O[A.b].mid;
+    apart();
     tab = "s";
   } else tab = "r";
   tabs();
@@ -1178,6 +1117,27 @@ const tabs = () =>
     tab,
     view,
   );
+// ---- the planet system: everything on the page that names or lists bodies follows it
+function system(name) {
+  if (name == SYS) return;
+  useSystem(name);
+  newBodies();
+  systems();
+}
+const systems = () =>
+  seg("sys", Object.entries(SYSTEMS), SYS, (v) => {
+    system(v);
+    // the route stays where all of its places exist there too
+    if (!ST.every((s) => O[s.b])) load(1);
+    else {
+      for (const s of ST) if (s.b != DOT) s.h = Math.min(hmax(s.b), Math.max(hmin(s.b), s.h || O[s.b].lo));
+      if (!ST.some(special)) fixS();
+      solve();
+      edit();
+    }
+    toLink();
+  });
+systems();
 tabs();
 changed = () => {
   if (toLink.on && tab == "s") toLink();

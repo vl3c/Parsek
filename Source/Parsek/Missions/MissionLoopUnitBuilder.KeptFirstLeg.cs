@@ -32,9 +32,10 @@ namespace Parsek
                 return false;
             }
             LaunchPlan trial = launch.Copy();
+            bool roomToWait = !LandsWithoutWaiting(request, true, launch);
             using (ParsekLog.SuppressScope())
             {
-                ApplyReaim(request, true, trial);
+                ApplyReaim(request, true, roomToWait, trial);
                 if (trial.Reaim.HasValue)
                     trial.Reaim = StampDepartureTurn(request, trial);
             }

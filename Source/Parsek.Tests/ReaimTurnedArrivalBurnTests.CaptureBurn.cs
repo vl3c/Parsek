@@ -103,6 +103,23 @@ namespace Parsek.Tests
             }
         }
 
+        /// <summary>The same at Moho on a trip whose windows leave no room for a Moho day: no launch waits there,
+        /// so none is asked for that room, every window is flown and the planet stands right for the landing.
+        /// (Asked for it, the clock stayed on the burn and the landing was 19 degrees off.)</summary>
+        [Theory]
+        [InlineData(false, 0.85)]
+        [InlineData(true, 0.75)]
+        public void ALowCaptureBurnAtMoho_DoesNotSetTheLandingsClock(bool cut, double flightTimeOfHohmann)
+        {
+            Fly(AirFlight.AirlessParkThenLands, cut, flightTimeOfHohmann: flightTimeOfHohmann, to: "Moho");
+            CutAtTheTarget();
+            Assert.True(u.Plan.LandingHold.EveryWindowTurns);
+            Assert.InRange(unit.CadenceSeconds, 2.8e6, 3.0e6);
+            Assert.Contains(logLines, l => l.Contains("destination loiter re-timed for the landing at="));
+            for (long k = 0; k <= 5; k++)
+                Assert.Equal(0.0, OffAt(k, chain.AirStartUTs[0]), 3);
+        }
+
         /// <summary>With a stage that fell to the ground in the burn the clock stays on the burn and nothing is
         /// shifted, the look of before; with no landing after the parking orbit nothing is cut
         /// (REAIM-AIRLESS-LOW-CAPTURE-ORBIT-JUMP).</summary>

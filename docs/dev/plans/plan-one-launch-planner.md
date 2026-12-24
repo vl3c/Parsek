@@ -106,7 +106,7 @@ is theirs.
 | 2b | Loops get the line-up of two stations | loops leave the real station; the turned ground launch and the turned Mun path for loops too | NEXT |
 | 3 | True transfer windows for routes (`trueWindowsFromUT`), for every route from its next launch, and routes that start on a moon; loops switched on before 1.0.6 take the new timing too | routes stop drifting off the window | open |
 | 4 | One result per launch between planets too; about 30 files read the two schedules | time between deliveries when a route is created | open |
-| 5 | The design rule in full (4.3) | no standing at the edge of a planet's space, except as the last resort; shorter waits | open |
+| 5 | The design rule in full (4.3) | no standing at the edge of a planet's space, except as the last resort; shorter waits | open; a landing on Moho or on a costly window turns its way in (part C, 2026-12-24) |
 | 6 | New arcs round the Sun between kept parts, for slingshot missions | slingshot missions loop and can be routes | open, the largest one |
 | 7 | Copies that overlap, moon tours (4.4) | far planets are served at every window | open |
 | 8 | Proving flights and documents (4.5) | - | runs beside the steps |
@@ -278,7 +278,8 @@ the `Mission trip:` log line until step 2b widens `TripTiming.UsesTripStations`,
 - A route also hands over the trip it knows from its cargo (`Mission.KnownTrip`, built by
   `RouteBackingMission.KnownTripFor`). It is used when no trip was read, when the read one has a
   problem, and when the read one leaves its start station or first docks at its destination at another
-  time than the route knows (`MissionTrip.OtherVisitThan`; the log line says `route=used: ...`). So a
+  time than the route knows, or does not have the dock at the station the route flies on to
+  (`MissionTrip.OtherVisitThan`; the log line says `route=used: ...`). So a
   route stays timed to the station it delivers to. Any other difference (a return dock, a later
   station) leaves the read trip in charge, and the log line says `route=differs: ...`. Both at Info.
 - The route's trip does give one thing to the read one: the pid and guid of a station at the same

@@ -970,7 +970,7 @@ namespace Parsek
             string memberId = committed[transferMemberIndex].RecordingId;
             IReadOnlyList<OrbitSegment> segments = committed[transferMemberIndex].OrbitSegments;
             return new GhostPlaybackLogic.ArrivalTurnSource(memberId, segments, key,
-                landing ? window => Decision(window).OrbitArrivalTurnDeg : (Func<long, double>)null,
+                landing ? LandingTurnAnswer(plan.LandingHold, Decision) : null,
                 targetBody: landing ? plan.TargetBody : null,
                 turnedRiderIds: landing ? plan.LandingTurnRiderIds : null,
                 launchTurnDegreesForWindow: launch
@@ -2102,7 +2102,8 @@ namespace Parsek
         /// applies only to the shapes <see cref="ClassifyWholeLoiterHoldShape"/> names, and only
         /// when its hold has room for a whole align period (<see cref="WholeAlignPeriodFits"/>):
         /// a hold the clock would clamp lands off the recorded spot, so a unit with no room keeps
-        /// today's answer and cuts. Every other unit returns <paramref name="hold"/> and
+        /// today's answer and cuts (without <paramref name="roomToWaitAtTarget"/> the flight alone has
+        /// to fit, <see cref="LandingFits"/>). Every other unit returns <paramref name="hold"/> and
         /// <paramref name="loiterCuts"/> unchanged. One Info line when the retry engages or is
         /// refused for room. Pure apart from the log.
         /// </summary>
@@ -2115,7 +2116,7 @@ namespace Parsek
             IBodyInfo bodyInfo, double effectiveCadence, double span,
             double launchHoldPeriodSeconds,
             bool parkingTriggerTimesArrival,
-            out IReadOnlyList<GhostPlaybackLogic.LoopCut> cutsUsed)
+            out IReadOnlyList<GhostPlaybackLogic.LoopCut> cutsUsed, bool roomToWaitAtTarget = true)
         {
             cutsUsed = loiterCuts;
             if (hold.Applied || loiterCuts == null || loiterCuts.Count == 0 || bodyInfo == null
@@ -2155,8 +2156,8 @@ namespace Parsek
                         "(today's cuts kept, no arrival hold)");
                 return hold;
             }
-            if (!WholeAlignPeriodFits(compressedWhole, retry.AlignPeriodSeconds,
-                    launchHoldPeriodSeconds, effectiveCadence))
+            if (!LandingFits(compressedWhole, retry.AlignPeriodSeconds,
+                    launchHoldPeriodSeconds, effectiveCadence, roomToWaitAtTarget))
             {
                 if (!SuppressLogging)
                     ParsekLog.Info("Reaim",

@@ -131,10 +131,11 @@ namespace Parsek
         public bool RouteGoesBack;
         public StationLadderStay RouteLadderStay;
 
-        // Route-owned backing missions only (never saved): every launch waits docked at the
-        // destination (RouteLadderStay) until the trip's next station lines up (Logistics/RouteStayCuts,
-        // only while StationLadder.NextStationWaitsEnabled). False = the run flies on as recorded.
-        public bool RouteWaitsForNextStation;
+        // Route-owned backing missions only (never saved): the recorded dock at the station the run flies
+        // on to. Every launch waits docked at the destination (RouteLadderStay) until that station lines
+        // up (Logistics/RouteStayCuts, only while StationLadder.NextStationWaitsEnabled). NaN = the run
+        // flies on as recorded.
+        public double RouteNextDockUT = double.NaN;
 
         // Collapsed = the Missions tab draws only this mission's two-line bar (title, values,
         // summary, buttons) and hides the rows below it (vessel, interval detail, chapter and

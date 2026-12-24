@@ -652,6 +652,16 @@ namespace Parsek.Tests
             for (long w = 0; w <= LastWindow + 1; w++)
                 f.Outcomes[w] = OrbitArrivalTurnFixtureTests.SolveWindow(
                     plan, k, t, w, sched.DepartureUTForWindow(w), sched.TofSeconds);
+            // A slow target's windows turn to the ground instead (LandingAim); their path round the Sun is
+            // ReaimResolverStockOrbitTests.DirectLanding_TurnsItsWayInToTheGround's.
+            if (plan.LandingHold.EveryWindowTurns)
+                for (long w = 0; w <= LastWindow + 1; w++)
+                    f.Outcomes[w] = new OrbitArrivalTurnFixtureTests.WindowOutcome
+                    {
+                        Window = w,
+                        Shell = new OrbitArrivalTurn.ShellResult { Turned = true, PsiDeg = plan.LandingHold.GroundTurn(w) },
+                        ArrivalGapMeters = 0.0,
+                    };
             string tmId = f.Tm.RecordingId;
             ReaimPlaybackResolver.Shared.ResetForTesting();
             ReaimPlaybackResolver.Shared.BuilderOverrideForTesting =
@@ -788,7 +798,7 @@ namespace Parsek.Tests
         [InlineData("eve-orbit-recorded", 1, 17)]
         [InlineData("dres-orbit-recorded", 3, 0)]
         [InlineData("eeloo-orbit-recorded", 3, 0)]
-        [InlineData("moho-orbit-recorded", 3, 10)]
+        [InlineData("moho-orbit-recorded", 3, 0)]
         public void DirectLanding_TurnedWindows_TouchDownOnTheRecordedSpot(string fixture, int parkRevs, int expectedDeclined)
         {
             Fixture f = Load(fixture, parkRevs);
@@ -1102,16 +1112,36 @@ namespace Parsek.Tests
             Assert.Null(u.Unit.ArrivalTurnSource);
         }
 
-        /// <summary>Moho's day (14 Kerbin days) needs the every-second-window cadence (W1 landings
-        /// PR M, owner ruling "Every second window"): on it the landing turns, and its windows are
-        /// in the theory above.</summary>
+        /// <summary>Moho's day is 56 Kerbin days: every launch turns its way in to the ground, so none waits
+        /// and none is skipped for the wait (LandingCadenceReserveTests).</summary>
         [Fact]
-        public void Moho_Landing_TurnsOnItsReservedCadence()
+        public void Moho_Landing_NeverWaits()
         {
             Fixture f = Load("moho-orbit-recorded", 3);
-            Assert.True(f.Unit.IsCadenceReserved);
+            Assert.False(f.Unit.IsCadenceReserved);
             Assert.True(f.Shape.U.Plan.LandingTurnEligible, f.Shape.U.Plan.LandingTurnDecline);
-            Assert.NotNull(f.Unit.ArrivalTurnSource);
+            for (long n = 0; n <= LastWindow; n++)
+                Assert.Equal(0.0, Read(f, f.Unit, n, "w" + n).WTurned);
+        }
+
+        /// <summary>A Moho window whose build fails draws the recorded way in, and its clock still takes the
+        /// turn that needs no wait: there is no room for one, and the way down replays over its ground.</summary>
+        [Fact]
+        public void AFailedMohoWindow_StillLandsOnTheSpotWithNoWait()
+        {
+            Fixture f = Load("moho-orbit-recorded", 3);
+            ReaimPlaybackResolver.Shared.ResetForTesting();
+            ReaimPlaybackResolver.Shared.BuilderOverrideForTesting =
+                (string id, IReadOnlyList<OrbitSegment> segs, ReaimMissionPlan p,
+                    ReaimWindowPlanner.ReaimWindowSchedule s, long w, out double shift) =>
+                    throw new InvalidOperationException("synthetic build failure");
+            for (long n = 0; n <= LastWindow; n++)
+            {
+                double psi = f.Unit.ArrivalTurnSource.TurnDegrees(n);
+                Assert.Equal(f.Shape.U.Plan.LandingHold.GroundTurn(n), psi);
+                double landed = DescentTriggerDirectPathHazardTests.ClockLiveAt(f.Unit, n, f.Shape.TouchdownUT, "w" + n) - f.Shape.TouchdownUT;
+                Assert.True(Math.Abs(DescentTriggerDirectPathHazardTests.WrapHalf(landed - psi / 360.0 * f.T, f.T)) < 1e-3, "w" + n);
+            }
         }
 
         // ================================================================== W' near 0 (review note)

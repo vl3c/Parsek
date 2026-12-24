@@ -14,15 +14,13 @@ namespace Parsek
         /// Pure.</summary>
         internal static string MemoKey(string missionId) => (missionId ?? "") + "|next";
 
-        /// <summary>The next station of <paramref name="trip"/> and its recorded dock, for a mission
-        /// whose launches wait for it (<see cref="Mission.RouteWaitsForNextStation"/>): the first one
-        /// after the docked wait. Unset for every other mission. Pure.</summary>
+        /// <summary>The station of <paramref name="trip"/> whose recorded dock the launches of
+        /// <paramref name="mission"/> wait for (<see cref="Mission.RouteNextDockUT"/>). Unset for every
+        /// other mission. Pure.</summary>
         internal static StationLockFocus FocusFor(Mission mission, MissionTrip trip)
         {
-            if (mission == null || trip == null || !mission.RouteWaitsForNextStation)
-                return StationLockFocus.None;
-            StationLadderStay stay = mission.RouteLadderStay;
-            return trip.NextFocusAfter(stay.IsSet ? stay.EndUT : double.NaN);
+            return mission == null || trip == null
+                ? StationLockFocus.None : trip.FocusAt(mission.RouteNextDockUT);
         }
 
         /// <summary>Reads the next station at its recorded dock (<paramref name="next"/>) against the

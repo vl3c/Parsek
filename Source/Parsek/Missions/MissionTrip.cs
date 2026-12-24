@@ -137,14 +137,12 @@ namespace Parsek
         internal StationLockFocus ReturnFocus => StartFocus.IsSet
             ? FocusOf(StartStationPid, StartStationGuid, ReturnDockUT) : StationLockFocus.None;
 
-        /// <summary>The first third station met after the destination and after
-        /// <paramref name="afterUT"/> (the wait before it); unset without one.</summary>
-        internal StationLockFocus NextFocusAfter(double afterUT)
+        /// <summary>The station in space whose stop begins with the dock at
+        /// <paramref name="dockUT"/>; unset without one.</summary>
+        internal StationLockFocus FocusAt(double dockUT)
         {
-            int d = DestinationIndex;
-            for (int i = d < 0 ? -1 : NextInSpace(d + 1, Stops[d].Station); i >= 0;
-                 i = NextInSpace(i + 1, Stops[d].Station))
-                if (!(Stops[i].DockUT <= afterUT))
+            for (int i = 0; i < Stops.Count; i++)
+                if (!Stops[i].OnGround && Math.Abs(Stops[i].DockUT - dockUT) <= StationOriginLock.UndockMatchSeconds)
                     return FocusOfStop(i);
             return StationLockFocus.None;
         }
@@ -260,16 +258,20 @@ namespace Parsek
         /// <summary>
         /// The visit that times a launch and is not the same in <paramref name="known"/> (null for a
         /// route that knows none): the undock from the start station or the first dock at the
-        /// destination, compared by when it was, since a station may have a new identity. Null when
-        /// both agree.
+        /// destination, or the dock at <paramref name="nextDockUT"/> when the launches wait for that
+        /// station too (NaN: they do not). Compared by when it was, since a station may have a new
+        /// identity. Null when both agree.
         /// </summary>
-        internal string OtherVisitThan(MissionTrip known)
+        internal string OtherVisitThan(MissionTrip known, double nextDockUT)
         {
             StationLockFocus start = known?.StartFocus ?? StationLockFocus.None;
             if (!SameVisit(StartFocus, start))
                 return "start " + Describe(start);
             StationLockFocus destination = known?.DestinationFocus ?? StationLockFocus.None;
-            return SameVisit(DestinationFocus, destination) ? null : "destination " + Describe(destination);
+            if (!SameVisit(DestinationFocus, destination))
+                return "destination " + Describe(destination);
+            StationLockFocus next = known?.FocusAt(nextDockUT) ?? StationLockFocus.None;
+            return SameVisit(FocusAt(nextDockUT), next) ? null : "next station " + Describe(next);
         }
 
         private static bool SameVisit(in StationLockFocus a, in StationLockFocus b)
@@ -281,9 +283,9 @@ namespace Parsek
         /// How this trip differs from the stations a supply route knows (<paramref name="known"/>,
         /// null for none), null when they agree. A route knows its stops from the cargo it moved, a
         /// trip from the recorded docks alone. The next station is compared only when the route
-        /// waits for it.
+        /// waits for it (<paramref name="nextDockUT"/>, NaN for none).
         /// </summary>
-        internal string DifferenceFrom(MissionTrip known, bool waitsForNext)
+        internal string DifferenceFrom(MissionTrip known, double nextDockUT)
         {
             known = known ?? new MissionTrip();
             if (Differ(StartStation, StartFocus, known.StartFocus))
@@ -293,9 +295,8 @@ namespace Parsek
                 return "destination " + Describe(known.DestinationFocus);
             if (!SameUT(ReturnDockUT, known.ReturnDockUT))
                 return $"return dock route={known.ReturnDockUT.ToString("F2", CultureInfo.InvariantCulture)}";
-            int n = NextStationIndex;
-            StationLockFocus next = known.NextFocusAfter(double.NaN);
-            if (waitsForNext && Differ(n >= 0 ? Stops[n].Station : null, NextFocusAfter(double.NaN), next))
+            StationLockFocus next = known.FocusAt(nextDockUT);
+            if (Differ(StopAt(nextDockUT)?.Station, FocusAt(nextDockUT), next))
                 return "next station " + Describe(next);
             return null;
         }
