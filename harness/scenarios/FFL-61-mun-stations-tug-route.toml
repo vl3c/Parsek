@@ -12,7 +12,7 @@ tier = "operator"
 # TWO-STATION-LAPS-BESIDE-A-LANDER).
 #
 # THE FLIGHT IS MADE UP. `mun-two-stations-tug` of `ForgedFlights`: undock from a station 20 km over the Mun, 13 laps at 60 km
-# of which the tug spends the middle at 150 km, dock at a station 200 km up, 10 LiquidFuel moved. 12 rows. The preset
+# of which the tug spends the middle at 150 km, dock at a station 200 km up, 10 LiquidFuel moved. 10 rows. The preset
 # `forged-mun-two-stations-tug` (`LoopRules/ForgedSave.cs`) writes it into `pad-runway-pair` and stands both stations in
 # the save, pids 2710512000 (20 km) and 2710513000 (200 km), each with 660 of 720 LiquidFuel.
 #
@@ -91,7 +91,7 @@ allowedAnomalies = []
 
 [expectations.recordings]
 # The rows of the injected flight; this lane records nothing.
-count = { min = 12, max = 12 }
+count = { min = 10, max = 10 }
 
 [expectations.logContracts]
 required = [
@@ -101,7 +101,7 @@ required = [
   "laps round Mun [0-9]+\\.\\.[0-9]+ laps=19 may change only in \\[[0-9]+\\.\\.107153 laps=1; 107153\\.\\.112039 laps=1; 131896\\.\\.148205 laps=4; 148205\\.\\.[0-9]+ laps=4\\] beside 7e132ac5",
   "Route station ladder: mission=[^ \\r\\n]+ cycle=0 due=[0-9.]+ rung=2 extraLaps=-2 [^\\r\\n]*launchUT=182041\\.[0-9]+ ",
   "tree=0c096e77f892e5671dfbf363ff4a696a station approach plan: mode=LiveApproach station=2710513000 [^\\r\\n]* dock=166901\\.[0-9]+ ",
-  "(?s)MISSIONMARK label=ffl61-out (?:(?!MISSIONMARK label=ffl61-away ).)*?\\[GhostCensus\\] ut=[0-9.]+ [^\\r\\n]*rows=(?:[^\\r\\n]*;)?[0-9]+:1b0f8428:(?:drawn:[1-9][0-9]*/[0-9]+/[0-9]+|hidden:-:distance)",
+  "(?s)MISSIONMARK label=ffl61-out (?:(?!MISSIONMARK label=ffl61-away ).)*?\\[GhostCensus\\] ut=[0-9.]+ [^\\r\\n]*rows=(?:[^\\r\\n]*;)?[0-9]+:037ff18d:(?:drawn:[1-9][0-9]*/[0-9]+/[0-9]+|hidden:-:distance)",
   "(?s)MISSIONMARK label=ffl61-away (?:(?!MISSIONMARK label=ffl61-back ).)*?\\[GhostCensus\\] ut=[0-9.]+ [^\\r\\n]*rows=(?:[^\\r\\n]*;)?[0-9]+:75c3ef78:(?:drawn:[1-9][0-9]*/[0-9]+/[0-9]+|hidden:-:distance);(?:[^\\r\\n]*;)?[0-9]+:7e132ac5:(?:drawn:[1-9][0-9]*/[0-9]+/[0-9]+|hidden:-:distance)",
   "(?s)MISSIONMARK label=ffl61-back (?:(?!MISSIONMARK label=ffl61-one ).)*?\\[GhostCensus\\] ut=[0-9.]+ [^\\r\\n]*rows=(?:[^\\r\\n]*;)?[0-9]+:75c3ef78:(?:drawn:[1-9][0-9]*/[0-9]+/[0-9]+|hidden:-:distance);(?:[^\\r\\n]*;)?[0-9]+:7e132ac5:(?:drawn:[1-9][0-9]*/[0-9]+/[0-9]+|hidden:-:distance)",
   "(?s)MISSIONMARK label=ffl61-one (?:(?!MISSIONMARK label=ffl61-station ).)*?\\[GhostCensus\\] ut=[0-9.]+ [^\\r\\n]*rows=(?:[^\\r\\n]*;)?[0-9]+:2ba620ee:(?:drawn:[1-9][0-9]*/[0-9]+/[0-9]+|hidden:-:distance)",
@@ -122,7 +122,7 @@ forbidden = [
   "cycle=cycle-1 FIRED",
   "StationApproach\\] station lost mid-cycle",
   "ghostToStation=[0-9]{3,}\\.",
-  "\\[GhostCensus\\] ut=[^\\r\\n]*[=;][0-9]+:(?:1b0f8428|75c3ef78|7e132ac5|2ba620ee):missing:",
+  "\\[GhostCensus\\] ut=[^\\r\\n]*[=;][0-9]+:(?:037ff18d|75c3ef78|7e132ac5|2ba620ee):missing:",
 ]
 
 [runtime]
