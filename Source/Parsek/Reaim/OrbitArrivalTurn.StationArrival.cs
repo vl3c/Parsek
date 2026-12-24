@@ -30,6 +30,9 @@ namespace Parsek.Reaim
             public double MissShare;
             /// <summary>The bodies whose air or ground the replayed recordings touch.</summary>
             public ICollection<string> Touched;
+            /// <summary>Every launch finds a turn that has the station and the target's ground in place
+            /// (<see cref="StationAndGround"/>), and the hold is one for that.</summary>
+            public bool MeetsTheGroundToo;
             /// <summary>Where the flown part ends: a stage dropped later belongs to a part nothing draws.</summary>
             public double FlownUntilUT;
         }
@@ -68,7 +71,7 @@ namespace Parsek.Reaim
                 return ReasonCutAtTarget;
             if (!HasRoomForATargetDay(i))
                 return ReasonNoRoom;
-            if (s.Touched == null || s.Touched.Contains(target))
+            if (s.Touched == null || (s.Touched.Contains(target) && !s.MeetsTheGroundToo))
                 return ReasonTouchesTarget;
             if (!(s.MissShare <= StationLap.MaxMissShare))
                 return ReasonStationOffTheTurn;

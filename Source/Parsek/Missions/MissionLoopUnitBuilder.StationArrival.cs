@@ -99,9 +99,12 @@ namespace Parsek
                 && request.TargetStation.Match.Class == StationOrbitClass.Match
                 && hold.AlignAnchorPid == request.TargetStation.Candidate.StationPid;
 
+        // hold: the wait for the station alone, changed to the one the launch takes when the flight comes down to the
+        // target's ground after its dock (StationAndGround).
         private static string DecideStationArrival(
-            in LaunchPlanRequest request, OrbitArrivalTurn.LandingEligibilityInputs unit,
-            OrbitArrivalTurn.LandingRiderOutcome outcome, ref ReaimMissionPlan plan, out ClockOfTheTurn clock)
+            in LaunchPlanRequest request, OrbitArrivalTurn.LandingEligibilityInputs unit, double firstShiftSeconds,
+            OrbitArrivalTurn.LandingRiderOutcome outcome, ref ReaimMissionPlan plan,
+            ref ArrivalHoldPlanner.ArrivalHoldResult hold, out ClockOfTheTurn clock)
         {
             StationLockResult read = request.TargetStation;
             var geometry = (IStationGeometrySource)request.Bodies;
@@ -110,18 +113,29 @@ namespace Parsek
             StationLiveOrbit live = geometry.ReadStationOrbit(pid, guid);
             TrajectoryMath.BoundaryFrame.BodyRotation? planet = geometry.BodyRotationOf(plan.TargetBody);
             HashSet<string> station = RecordingsOf(pid, guid, request.Committed);
+            HashSet<string> touched = SurfaceCoupledBodiesOf(
+                unit.Members, unit.LoopRiders, unit.MemberIndices, request.Committed, plan.TargetBody);
+            bool comesDown = touched.Contains(plan.TargetBody);
             unit.IsBesideItsStation = sec => sec.anchorVesselId == pid
                 || (sec.anchorRecordingId != null && station.Contains(sec.anchorRecordingId));
             StationLap lap = live.Found && planet.HasValue
-                ? StationLap.TryRead(live.Elements, planet.Value, read.Match.PassUT) : null;
+                ? StationLap.TryRead(live.Elements, planet.Value, read.Match.PassUT, comesDown) : null;
+            double daySeconds = request.Bodies.RotationPeriod(plan.TargetBody);
+            StationAndGround both = comesDown
+                ? StationAndGround.TryMake(
+                    lap, read.Match.PeriodSeconds, daySeconds, firstShiftSeconds, hold.HoldSeconds,
+                    OrbitArrivalTurn.RoomToWaitSeconds(unit)) : null;
+            if (both != null)
+                unit.HoldAlignPeriodSeconds = both.PeriodSeconds;
             clock = default(ClockOfTheTurn);
             string decline = OrbitArrivalTurn.DecideStationArrival(new OrbitArrivalTurn.StationArrivalInputs
             {
                 Unit = unit,
                 HoldIsForTheStation = true,
-                LapSeconds = read.Match.PeriodSeconds,
+                LapSeconds = both?.PeriodSeconds ?? read.Match.PeriodSeconds,
                 MissShare = lap?.MissShare ?? double.NaN,
-                Touched = SurfaceCoupledBodiesOf(unit.Members, unit.LoopRiders, unit.MemberIndices, request.Committed),
+                Touched = touched,
+                MeetsTheGroundToo = both != null,
                 FlownUntilUT = request.SpanEndUT,
             }, outcome);
             if (decline != null)
@@ -136,6 +150,12 @@ namespace Parsek
             plan.ArrivalStationAsRecorded = read.AsRecorded;
             clock.DegreesOf = (arrivalShift, psi) => lap.ClockDegrees(psi);
             clock.PathDegreesOf = lap.PathDegrees;
+            if (both == null)
+                return null;
+            hold.AlignPeriodSeconds = both.PeriodSeconds;
+            clock.DegreesOf = both.ClockDegrees;
+            clock.PathDegreesOf = both.PathDegrees;
+            clock.GroundDaySeconds = daySeconds;
             return null;
         }
 

@@ -661,14 +661,19 @@ namespace Parsek.Reaim
         /// cadence</c> (T_launch when the launch hold is engaged), the same fence the direct-path
         /// descent trigger uses, so the span clock never clamps a turned hold. Pure.</summary>
         private static bool HasRoomForATargetDay(in LandingEligibilityInputs i)
+            => i.TargetRotationPeriodSeconds <= RoomToWaitSeconds(i);
+
+        /// <summary>How long a launch may wait at the target before the next one needs the ghost; NaN when that cannot be
+        /// read. Pure.</summary>
+        internal static double RoomToWaitSeconds(in LandingEligibilityInputs i)
         {
             double tLaunch = double.IsNaN(i.LaunchHoldPeriodSeconds) || double.IsInfinity(i.LaunchHoldPeriodSeconds)
                 || i.LaunchHoldPeriodSeconds <= 0.0
                 ? 0.0 : i.LaunchHoldPeriodSeconds;
             if (double.IsNaN(i.CompressedSpanSeconds) || double.IsNaN(i.CadenceSeconds)
                 || double.IsInfinity(i.CadenceSeconds) || i.CadenceSeconds <= 0.0)
-                return false;
-            return i.CompressedSpanSeconds + i.TargetRotationPeriodSeconds + tLaunch <= i.CadenceSeconds;
+                return double.NaN;
+            return i.CadenceSeconds - i.CompressedSpanSeconds - tLaunch;
         }
 
         internal static bool IsMoonOf(string body, string target, Func<string, string> referenceBodyOf)

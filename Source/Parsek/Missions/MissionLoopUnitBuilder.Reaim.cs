@@ -1356,7 +1356,7 @@ namespace Parsek
                                     landingInputs, turnHold, memberIndices, committed, bodyInfo, memberWindowByIndex,
                                     riderOutcome, ref plan, out turnClock)
                                 : IsHeldForTheStation(request, turnHold)
-                                ? DecideStationArrival(request, landingInputs, riderOutcome, ref plan, out turnClock)
+                                ? DecideStationArrival(request, landingInputs, arrivalShift, riderOutcome, ref plan, ref turnHold, out turnClock)
                                 : Parsek.Reaim.OrbitArrivalTurn.DecideLandingEligibility(landingInputs, riderOutcome);
                             plan.LaterPieces = SettleLaterPieces(mission.Name, pieceSet, landingDecline == null,
                                 WouldLandingTurnTakePieces(landingInputs, landingDecline, pieceSet, committed));

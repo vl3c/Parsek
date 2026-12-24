@@ -23,6 +23,9 @@ namespace Parsek.Reaim
         private readonly double eccentricity, recordedMean, recordedTrue;
         private readonly int direction;
 
+        /// <summary>+1 when the station goes round with the axis the arrival turns about, -1 against it.</summary>
+        internal int Direction => direction;
+
         /// <summary>The normal of the station's own orbit, which a tilted one turns about; null for the planet's
         /// pole.</summary>
         internal LaunchTurnAxis Axis { get; private set; }
@@ -39,9 +42,11 @@ namespace Parsek.Reaim
 
         /// <summary>Reads the station from its live orbit (stored elements); null when that is no closed orbit.
         /// <paramref name="passUT"/> is when it passes the place the flight docked at. The planet's pole is asked first,
-        /// and an orbit it does not carry is turned about its own normal. Pure.</summary>
+        /// and an orbit it does not carry is turned about its own normal, unless <paramref name="aboutThePole"/>: an arrival
+        /// that comes down to the ground can turn no other way. Pure.</summary>
         internal static StationLap TryRead(
-            in OrbitSegment orbit, in TrajectoryMath.BoundaryFrame.BodyRotation planet, double passUT)
+            in OrbitSegment orbit, in TrajectoryMath.BoundaryFrame.BodyRotation planet, double passUT,
+            bool aboutThePole = false)
         {
             if (!(orbit.eccentricity < 1.0) || double.IsNaN(passUT)
                 || !TwoBodyOrbit.TryCreateFromSegmentStoredFrame(orbit, planet.GravParameter, out TwoBodyOrbit path)
@@ -50,7 +55,7 @@ namespace Parsek.Reaim
             double mean = orbit.meanAnomalyAtEpoch + 2.0 * Math.PI * ((passUT - orbit.epoch) / path.Period % 1.0);
             var pole = new StationLap(orbit.eccentricity, mean, Math.Cos(orbit.inclination * Degree) < 0.0 ? -1 : 1);
             pole.MissShare = pole.WorstMissShare(path, passUT, new Vector3d(0.0, 0.0, 1.0));
-            if (pole.MissShare <= LaunchStation.MaxMissShare)
+            if (aboutThePole || pole.MissShare <= LaunchStation.MaxMissShare)
                 return pole;
             Vector3d normal = TrajectoryMath.AxisTurn.OrbitNormal(orbit.inclination, orbit.longitudeOfAscendingNode);
             var own = new StationLap(orbit.eccentricity, mean, 1)
