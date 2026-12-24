@@ -133,6 +133,8 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.PlanetToTiltedMoon, Route, "sarnus-ovok-orbit").Refused("MissingRouteProof"),
         };
 
+        internal static IEnumerable<MatrixRow> AllRows => Rows;
+
         public static IEnumerable<object[]> Keys => Rows.Select(r => new object[] { r.Key });
 
         public OuterPlanetsMatrixTests(ITestOutputHelper output) : base(output, () => OuterPlanetsTable.World()) { }
