@@ -198,13 +198,8 @@ namespace Parsek
             MoonMeeting meeting = ReadMoonMeeting(
                 request, out MoonTrip trip, out PhaseConstraint station, out StationLockResult next, out string refusal,
                 out string reason);
-            // Time left out while docked would let the moon go on under what is flown afterwards.
-            if (meeting != null && request.LeavesDockedTimeOut)
-            {
-                refusal = LaunchRefusals.DockedTimeLeftOut;
-                reason = "docked time is left out of the run";
-                meeting = null;
-            }
+            // The schedule takes no docked time out: that would let the moon go on under what is flown
+            // afterwards. Such time is played in full (ApplyStayCuts says so), and the launch stays timed.
             if (meeting != null)
             {
                 double spacing = request.CadenceSeconds;

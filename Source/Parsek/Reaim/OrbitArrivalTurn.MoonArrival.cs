@@ -154,9 +154,16 @@ namespace Parsek.Reaim
                     outcome.DeclinedRiderId = rider.RecordingId;
                 return why == null ? ReasonDebrisUnlinked : ReasonDebrisAtTarget + ":" + why;
             }
-            if (several)
+            return DeclineOfTheAim(m, moon, outerMoon, several ? moons : null);
+        }
+
+        // Why the ships cannot be aimed at the moon, or at all of `several` (null for one); null when they can.
+        private static string DeclineOfTheAim(
+            in MoonArrivalInputs m, string moon, string outerMoon, IReadOnlyList<string> several)
+        {
+            if (several != null)
             {
-                string notMet = m.AimAtAll(moons);
+                string notMet = m.AimAtAll(several);
                 return notMet == null ? null : ReasonSeveralMoons + ":" + notMet;
             }
             if (outerMoon == null && m.OffTheTurnOf(moon) <= MoonOffTheTurnSoiFraction)

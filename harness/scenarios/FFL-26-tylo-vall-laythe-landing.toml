@@ -8,7 +8,7 @@ id = "FFL-26-tylo-vall-laythe-landing"
 # stand to each other as recorded; the path is turned to them, with one burn on the way at each moon that is not exactly
 # there. Here the path follows Laythe, whose ground is touched, and the ship is aimed at Vall and away from it again.
 #
-# THE FLIGHT IS MADE UP. `tylo-vall-laythe-landing` of `ForgedFlights`, 5 rows. The preset `forged-tylo-vall-laythe-landing`
+# THE FLIGHT IS MADE UP. `tylo-vall-laythe-landing` of `ForgedFlights`, 6 rows. The preset `forged-tylo-vall-laythe-landing`
 # (`LoopRules/ForgedSave.cs`) writes it into `pad-runway-pair` through the product's own writers.
 # A RED MEANS: at a moon, `verdict=jump` is a moon missed or a coast that does not meet the recorded path at its edge.
 #
@@ -125,7 +125,7 @@ allowedAnomalies = []
 
 [expectations.recordings]
 # Watching a loop records nothing.
-count = { min = 5, max = 5 }
+count = { min = 6, max = 6 }
 
 [expectations.logContracts]
 required = [

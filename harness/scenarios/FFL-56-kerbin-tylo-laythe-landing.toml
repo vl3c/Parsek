@@ -8,7 +8,7 @@ id = "FFL-56-kerbin-tylo-laythe-landing"
 # Jool's space. It arrives up to one lap of the slowest of its moons later, at a time when one turn of the whole way in
 # leads past both, with one burn on the way to each.
 #
-# THE FLIGHT IS MADE UP. `kerbin-tylo-laythe-landing` of `ForgedFlights`, 7 rows. The preset `forged-kerbin-tylo-laythe-landing`
+# THE FLIGHT IS MADE UP. `kerbin-tylo-laythe-landing` of `ForgedFlights`, 9 rows. The preset `forged-kerbin-tylo-laythe-landing`
 # (`LoopRules/ForgedSave.cs`) writes it into `pad-runway-pair` through the product's own writers.
 # A RED MEANS: at Jool, the ship standing at the edge again or a path that ends beside its turned way in; at a moon,
 # a moon missed or a coast that does not meet the recorded path at its edge; at Kerbin, the departure turn lost.
@@ -141,7 +141,7 @@ allowedAnomalies = []
 
 [expectations.recordings]
 # Watching a loop records nothing.
-count = { min = 7, max = 7 }
+count = { min = 9, max = 9 }
 
 [expectations.logContracts]
 required = [

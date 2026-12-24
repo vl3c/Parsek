@@ -9,7 +9,7 @@ id = "FFL-25-kerbin-mun-minmus-and-home"
 # there. Here the path turns with the ground of Kerbin, a launch is a time the Mun stands over the pad as recorded, and the
 # ship is aimed at Minmus and away from it again.
 #
-# THE FLIGHT IS MADE UP. `kerbin-mun-minmus-landings-and-home` of `ForgedFlights`, 14 rows with its dropped stages. The preset
+# THE FLIGHT IS MADE UP. `kerbin-mun-minmus-landings-and-home` of `ForgedFlights`, 17 rows with its dropped stages. The preset
 # `forged-kerbin-mun-minmus-landings-and-home` (`LoopRules/ForgedSave.cs`) writes it into `pad-runway-pair` through the
 # product's own writers.
 # A RED MEANS: at a moon, `verdict=jump` is a moon missed or a coast that does not meet the recorded path at its edge.
@@ -127,7 +127,7 @@ allowedAnomalies = []
 
 [expectations.recordings]
 # Watching a loop records nothing.
-count = { min = 14, max = 14 }
+count = { min = 17, max = 17 }
 
 [expectations.logContracts]
 required = [

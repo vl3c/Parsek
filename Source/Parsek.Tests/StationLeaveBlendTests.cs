@@ -70,6 +70,84 @@ namespace Parsek.Tests
             Assert.Equal(100.0, end, 6);
         }
 
+        private static readonly List<TrackSection> Blink = new List<TrackSection>
+        {
+            Beside("a1", 0, 3.2, 1.0), Own(3.2, 3.24), Beside("a1", 3.24, 60, 1.0), Own(60, 100),
+        };
+
+        // catches: the ship drawn on its own path, kilometres from the live station, for the frame or two the recorder
+        // lost the station (LOOP-SHIP-BLINKS-BESIDE-A-STATION).
+        [Theory]
+        [InlineData(3.1, 0)]
+        [InlineData(3.2, 0)]
+        [InlineData(3.21, 0)]
+        [InlineData(3.23, 2)]
+        [InlineData(3.24, 2)]
+        [InlineData(60.5, 3)]
+        [InlineData(101.0, -1)]
+        public void AMomentOnItsOwnPath_IsDrawnByTheNearerStretchBesideTheStation(double ut, int drawn)
+        {
+            Assert.Equal(drawn, StationLeaveBlend.DrawnSectionAt(Blink, ut));
+            var rec = new Recording { RecordingId = "ship", TrackSections = Blink };
+            Assert.Equal(drawn == 0 || drawn == 2, GhostPlaybackEngine.TryGetRelativeSectionAtUT(rec, ut, out RelativeSectionPlaybackTarget target));
+            if (drawn == 0 || drawn == 2)
+                Assert.Equal(drawn, target.SectionIndex);
+        }
+
+        [Fact]
+        public void ALongerPieceOrAnotherStation_IsDrawnWhereItWasRecorded()
+        {
+            Assert.Equal(1, StationLeaveBlend.DrawnSectionAt(
+                new List<TrackSection> { Beside("a1", 0, 3, 1.0), Own(3, 4.5), Beside("a1", 4.5, 60, 1.0) }, 3.1));
+            Assert.Equal(1, StationLeaveBlend.DrawnSectionAt(
+                new List<TrackSection> { Beside("a1", 0, 3, 1.0), Own(3, 3.04), Beside("b", 3.04, 60, 1.0) }, 3.01));
+            Assert.Equal(1, StationLeaveBlend.DrawnSectionAt(
+                new List<TrackSection> { Beside("", 0, 3, 1.0), Own(3, 3.04), Beside("", 3.04, 60, 1.0) }, 3.01));
+            // A stage beside its ship, and a ship laps away from its station, keep the recorded one.
+            Assert.Equal(1, GhostPlaybackEngine.DrawnSectionIndex(new Recording { TrackSections = Blink, ParentAnchorRecordingId = "a1" }, 3.21, false));
+            Assert.Equal(1, GhostPlaybackEngine.DrawnSectionIndex(new Recording { TrackSections = Blink }, 3.21, true));
+        }
+
+        // catches: the ship gone for that moment when the station has no pose, its last own sample being before the piece.
+        [Fact]
+        public void WithNoStation_TheMomentIsDrawnFromTheSamplesAroundIt()
+        {
+            TrackSection a = Beside("a1", 0, 3.2, 1.0), own = Own(3.2, 3.22), b = Beside("a1", 3.22, 60, 1.0);
+            a.bodyFixedFrames = new List<TrajectoryPoint> { new TrajectoryPoint { ut = 0 }, new TrajectoryPoint { ut = 1 } };
+            own.frames = new List<TrajectoryPoint> { new TrajectoryPoint { ut = 3.2 } };
+            b.bodyFixedFrames = new List<TrajectoryPoint> { new TrajectoryPoint { ut = 3.22 }, new TrajectoryPoint { ut = 5 } };
+            var sections = new List<TrackSection> { a, own, b };
+            Assert.True(StationLeaveBlend.TryGetSamplesAcross(sections, 0, 3.205, out TrajectoryPoint from, out TrajectoryPoint to));
+            Assert.Equal(3.2, from.ut);
+            Assert.Equal(3.22, to.ut);
+            Assert.True(StationLeaveBlend.TryGetSamplesAcross(sections, 2, 3.215, out _, out _));
+            Assert.False(StationLeaveBlend.TryGetSamplesAcross(sections, 2, 3.205, out _, out _));
+            Assert.False(StationLeaveBlend.TryGetSamplesAcross(sections, 0, 2.0, out _, out _));
+        }
+
+        // catches: the map marker left on the ship's own path for that moment while the ghost stands beside the station.
+        [Fact]
+        public void TheMarker_TurnsWithTheStationInThatMoment()
+        {
+            TrajectoryPoint P(double ut) => new TrajectoryPoint { ut = ut, bodyName = "Kerbin", altitude = 100000.0 };
+            TrackSection a = Beside("a1", 0, 3.2, 1.0), own = Own(3.2, 3.24), b = Beside("a1", 3.24, 60, 1.0);
+            a.bodyFixedFrames = new List<TrajectoryPoint> { P(0), P(3.2) };
+            own.frames = new List<TrajectoryPoint> { P(3.2), P(3.22), P(3.24) };
+            b.bodyFixedFrames = new List<TrajectoryPoint> { P(3.24), P(60) };
+            var rec = new Recording
+            {
+                RecordingId = "ship", TrackSections = new List<TrackSection> { a, own, b },
+                Points = new List<TrajectoryPoint> { P(0), P(3.2), P(3.22), P(3.24), P(60) },
+            };
+            int cached = 0;
+            foreach (double ut in new[] { 3.1, 3.21, 3.23, 3.3 })
+            {
+                GhostMapPlacementResolver.PlacementPlan plan = GhostMapPlacementResolver.Plan(rec, ut, ref cached);
+                Assert.True(plan.FromRelativeShadow, "ut=" + ut + " " + plan.Refusal);
+                Assert.Equal("a1", plan.ShadowAnchorRecordingId);
+            }
+        }
+
         [Fact]
         public void AStretchThatEndsTheRecording_OrMeetsAnotherStation_IsLeftAlone()
         {

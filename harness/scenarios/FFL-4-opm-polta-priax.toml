@@ -9,7 +9,7 @@ id = "FFL-4-opm-polta-priax"
 # two moons are. Polta and Priax share one orbit, 60 degrees apart, so they always stand to each other as recorded and
 # any time is a launch time (until 2026-12-24 it waited for a whole turn of theirs, 146,034 s). FLY IT FIRST of the Outer Planets lanes: it reads the numbers.
 #
-# THE FLIGHT IS MADE UP. `polta-priax` of `OuterPlanetsFlights`: from an orbit of Polta to one of Priax, 2 rows.
+# THE FLIGHT IS MADE UP. `polta-priax` of `OuterPlanetsFlights`: from an orbit of Polta to one of Priax, 3 rows (it leaves too low and too fast for an orbit, which is a row of its own).
 # The preset `forged-opm-polta-priax` (`LoopRules/ForgedSave.cs`) writes it into `gloops-airshow` through the product's own
 # writers: tree, sidecars, mission entry (loop off), the clock 100 s past its end.
 #
@@ -109,7 +109,7 @@ allowedAnomalies = []
 
 [expectations.recordings]
 # The rows of the injected flight: watching a loop records nothing.
-count = { min = 2, max = 2 }
+count = { min = 3, max = 3 }
 
 [expectations.logContracts]
 required = [

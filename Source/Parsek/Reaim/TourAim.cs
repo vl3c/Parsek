@@ -85,7 +85,7 @@ namespace Parsek.Reaim
                 Planets[i] = bodies.Find(p.Planet);
                 entrySpeed[i] = p.EntryVel.magnitude;
                 exitSpeed[i] = p.ExitVel.magnitude;
-                bend[i] = p.HasEntry && p.HasExit ? KeptFirstLeg.BendDegrees(p.EntryVel, p.ExitVel) : 0.0;
+                bend[i] = p.ComesIn && p.GoesOut ? KeptFirstLeg.BendDegrees(p.EntryVel, p.ExitVel) : 0.0;
                 Planets[i].StateAt(0.0, out Vector3d position, out Vector3d velocity);
                 normal[i] = Vector3d.Cross(position, velocity).normalized;
                 // A planet that goes round the other way: only the plane counts here, and TourArc.Prograde is said
@@ -129,6 +129,52 @@ namespace Parsek.Reaim
             return solved;
         }
 
+        // The speed, out of one per arc, at which the ship comes to what turns with this piece as one, or leaves it; none
+        // where that begins or ends the flight or stands on the ground.
+        private Vector3d? Into(int piece, Vector3d?[] arriving)
+        {
+            while (piece > 0 && Plan.TurnAsOne(piece - 1))
+                piece--;
+            return piece > 0 ? arriving[piece - 1] : null;
+        }
+
+        private Vector3d? OutOf(int piece, Vector3d?[] leaving)
+        {
+            while (piece < Plan.Arcs.Count && Plan.TurnAsOne(piece))
+                piece++;
+            return piece < Plan.Arcs.Count ? leaving[piece] : null;
+        }
+
+        /// <summary>True when every stay is at least as long as it has to be, and every arc takes some time.</summary>
+        internal bool InOrder(double[] anchors)
+        {
+            for (int a = 0; a < Plan.Arcs.Count; a++)
+                if (!(Plan.Arcs[a].Stay != null
+                        ? anchors[a + 1] - anchors[a] >= Plan.LeastGap(a) - StayRoundsSeconds : anchors[a + 1] > ExitUT(anchors, a)))
+                    return false;
+            return true;
+        }
+
+        /// <summary>How far off its flown time the arc that is furthest off is, as a share of it.</summary>
+        internal double WorstTimeShare(double[] anchors)
+        {
+            double worst = 0.0;
+            for (int a = 0; a < Plan.Arcs.Count; a++)
+                if (Plan.Arcs[a].Stay == null)
+                    worst = Math.Max(worst, Math.Abs((anchors[a + 1] - ExitUT(anchors, a)) / Plan.Arcs[a].Seconds - 1.0));
+            return worst;
+        }
+
+        /// <summary>The share of its flown time an arc may be off, infinity for no limit, and what more than that costs, m/s:
+        /// a slope back into it, for a time moved to where the ground stands right may lie a little outside.</summary>
+        internal double TimeShare = double.PositiveInfinity;
+        private const double SpeedPerShareTooMuch = 1e5;
+        internal double OffTimeCost(double[] anchors)
+            => double.IsPositiveInfinity(TimeShare) ? 0.0 : SpeedPerShareTooMuch * Math.Max(0.0, WorstTimeShare(anchors) - TimeShare);
+
+        // What late game times and whole laps leave of a second.
+        internal const double StayRoundsSeconds = 1e-3;
+
         private Vector3d Sweep(int arc) => Plan.Arcs[arc].Prograde ? normal[arc] : -normal[arc];
 
         /// <summary>The arc between two planets' centres as the search looks at it: one flat arc, or
@@ -162,13 +208,22 @@ namespace Parsek.Reaim
         /// has no solution.</summary>
         internal double RoughCost(double[] anchors, bool[] unrolled)
         {
-            double sum = 0.0;
             Vector3d? arriving = null;
+            if (!InOrder(anchors))
+                return double.PositiveInfinity;
+            double sum = OffTimeCost(anchors);
             for (int a = 0; a < Plan.Arcs.Count; a++)
             {
+                if (Plan.Arcs[a].Stay != null)
+                {
+                    if (Plan.TurnAsOne(a))
+                        continue;
+                    sum += RoughMisfit(a, unrolled[a - 1], arriving, null);
+                    arriving = null;
+                    continue;
+                }
                 double exitUT = ExitUT(anchors, a);
-                if (!(anchors[a + 1] > exitUT)
-                    || !SolveBetween(a, unrolled[a], PlaceOf(a, exitUT), PlaceOf(a + 1, anchors[a + 1]), anchors[a + 1] - exitUT,
+                if (!SolveBetween(a, unrolled[a], PlaceOf(a, exitUT), PlaceOf(a + 1, anchors[a + 1]), anchors[a + 1] - exitUT,
                         out Vector3d leaving, out Vector3d arrives, out double bendCost))
                     return double.PositiveInfinity;
                 sum += bendCost + RoughMisfit(a, unrolled[a], arriving, leaving);
@@ -192,11 +247,13 @@ namespace Parsek.Reaim
         {
             int arcs = Plan.Arcs.Count;
             var hinge = new Vector3d[arcs];
-            var leaving = new Vector3d?[arcs + 1];
-            var arriving = new Vector3d?[arcs + 1];
+            var leaving = new Vector3d?[arcs];
+            var arriving = new Vector3d?[arcs];
             for (int round = 0; round < 2; round++)
                 for (int a = 0; a < arcs; a++)
                 {
+                    if (Plan.Arcs[a].Stay != null)
+                        continue;
                     int arc = a;
                     double exitUT = ExitUT(anchors, a), seconds = anchors[a + 1] - exitUT;
                     Planets[a].StateAt(exitUT, out Vector3d r1, out Vector3d p1);
@@ -210,7 +267,7 @@ namespace Parsek.Reaim
                             || (p != Vector3d.zero && !BendsInTheCoast(legs.HingeSeconds, seconds)))
                             return false;
                         double cost = (legs.HingeVelOut - legs.HingeVelIn).magnitude
-                            + PieceMisfit(arc, arriving[arc], v1 - p1) + PieceMisfit(arc + 1, v2 - p2, leaving[arc + 1]);
+                            + PieceMisfit(arc, Into(arc, arriving), v1 - p1) + PieceMisfit(arc + 1, v2 - p2, OutOf(arc + 1, leaving));
                         if (!(cost < least))
                             return false;
                         least = cost;
@@ -245,7 +302,7 @@ namespace Parsek.Reaim
                         Try(Vector3d.zero);
                     hinge[a] = best;
                     leaving[a] = bestLeaving;
-                    arriving[a + 1] = bestArriving;
+                    arriving[a] = bestArriving;
                 }
             return hinge;
         }
@@ -266,8 +323,8 @@ namespace Parsek.Reaim
         {
             var aim = new TourAim((double[])anchors.Clone());
             int arcs = Plan.Arcs.Count;
-            var leaving = new Vector3d[arcs];
-            var arriving = new Vector3d[arcs];
+            var leaving = new Vector3d?[arcs];
+            var arriving = new Vector3d?[arcs];
             var from = new Vector3d[arcs + 1];
             var fromVel = new Vector3d[arcs + 1];
             var to = new Vector3d[arcs + 1];
@@ -288,14 +345,16 @@ namespace Parsek.Reaim
                 settled = !edgeToEdge || pass > 0;
                 for (int a = 0; a < arcs; a++)
                 {
+                    if (Plan.Arcs[a].Stay != null)
+                        continue;
                     Vector3d startWas = aim.StartPos[a], endWas = aim.EndPos[a];
                     aim.StartPos[a] = from[a];
                     aim.EndPos[a] = to[a + 1];
                     if (pass > 0)
                     {
-                        aim.StartPos[a] += EdgePoint(Plan.Pieces[a].ExitPos, aim.Turn[a], leaving[a], 1.0, out _);
+                        aim.StartPos[a] += EdgePoint(Plan.Pieces[a].ExitPos, aim.Turn[a], leaving[a].Value, 1.0, out _);
                         aim.EndPos[a] += EdgePoint(
-                            Plan.Pieces[a + 1].EntryPos, aim.Turn[a + 1], arriving[a], -1.0, out aim.JumpsIn[a + 1]);
+                            Plan.Pieces[a + 1].EntryPos, aim.Turn[a + 1], arriving[a].Value, -1.0, out aim.JumpsIn[a + 1]);
                     }
                     settled &= !edgeToEdge || ((aim.StartPos[a] - startWas).magnitude < EdgeSettledMetres
                         && (aim.EndPos[a] - endWas).magnitude < EdgeSettledMetres);
@@ -307,16 +366,18 @@ namespace Parsek.Reaim
                     arriving[a] = aim.EndVel[a] - toVel[a + 1];
                 }
                 for (int i = 0; i <= arcs; i++)
-                    aim.Turn[i] = Turn(i, i > 0 ? arriving[i - 1] : (Vector3d?)null, i < arcs ? leaving[i] : (Vector3d?)null, out aim.TurnDeg[i]);
+                    aim.Turn[i] = Turn(i, Into(i, arriving), OutOf(i, leaving), out aim.TurnDeg[i]);
             }
             if (arcs == 0)
                 aim.Turn[0] = AxisTurn.About(Pole, aim.TurnDeg[0] = TurnWithThePlanetDeg(anchors[0]));
             for (int a = 0; a < arcs; a++)
             {
+                if (Plan.Arcs[a].Stay != null)
+                    continue;
                 aim.SpeedMisfit += (aim.Bend[a].HingeVelOut - aim.Bend[a].HingeVelIn).magnitude;
                 aim.CornerDeg = Math.Max(aim.CornerDeg, aim.Bend[a].BendDeg);
-                Misfit(leaving[a], Plan.Pieces[a].ExitVel, aim.Turn[a], aim);
-                Misfit(arriving[a], Plan.Pieces[a + 1].EntryVel, aim.Turn[a + 1], aim);
+                Misfit(leaving[a].Value, Plan.Pieces[a].ExitVel, aim.Turn[a], aim);
+                Misfit(arriving[a].Value, Plan.Pieces[a + 1].EntryVel, aim.Turn[a + 1], aim);
             }
             return aim;
         }
@@ -413,7 +474,7 @@ namespace Parsek.Reaim
             if (!leaving.HasValue)
                 return arriving.HasValue ? Math.Abs(arriving.Value.magnitude - entrySpeed[piece]) : 0.0;
             if (!arriving.HasValue)
-                return Plan.Pieces[piece].HasEntry ? 0.0 : Math.Abs(leaving.Value.magnitude - exitSpeed[piece]);
+                return Plan.Pieces[piece].ComesIn ? 0.0 : Math.Abs(leaving.Value.magnitude - exitSpeed[piece]);
             double half = 0.5 * Math.Abs(KeptFirstLeg.BendDegrees(arriving.Value, leaving.Value) - bend[piece]) * Math.PI / 180.0;
             return Gap(arriving.Value.magnitude, entrySpeed[piece], half) + Gap(leaving.Value.magnitude, exitSpeed[piece], half);
         }

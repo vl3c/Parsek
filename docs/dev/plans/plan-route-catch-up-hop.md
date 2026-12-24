@@ -351,6 +351,9 @@ build's clock, `ILaunchClock`). Only the later launches are found again, never b
 station flies on to where the station would have been: it is not drawn across to it. Every load forgets a loop's launches and finds them again.
 LP-13's first flight showed the fault: every jump in time moved the loaded station along its orbit, and a ship in the air with it.
 
+**Docked time.** The schedule takes no docked time out: the moon would go on under what is flown afterwards. A loop that goes on to a base on
+the moon plays its time there in full, and stays timed to its station.
+
 **Lines.** `meets its station round <moon>: [...] firstLaunch=...` and `is not timed to a station round a moon: <reason>`.
 
 | Fixture | Before | Now |

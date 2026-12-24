@@ -282,7 +282,7 @@ namespace Parsek
             {
                 foreignMembers = MissionCrossTreeDock.MergeForeignMemberWindows(
                     mission, tree, trees, committed, indexById, memberWindowByIndex,
-                    out int _, out int _);
+                    out int _, out int _, supersedes);
             }
 
             // Everything below times the flight that counts. The windows above needed the raw
@@ -451,7 +451,8 @@ namespace Parsek
                 bodyInfo = StationsAsFlown.For(mission, settings, tree, trip, timingWindows, committed, realBodies);
                 ConstraintExtraction extraction = ExtractPeriodicityConstraints(
                     view, compRoots, committed, mission.ExcludedIntervalKeys, bodyInfo,
-                    mission.SpanStartFloorUT, routeFocus, supersedes, mission.RouteHiddenRecordingIds);
+                    mission.SpanStartFloorUT, routeFocus, supersedes, mission.RouteHiddenRecordingIds,
+                    leavesOutBases: !timing.EarlierRules);
                 departureExtraction = extraction;
                 stationConstraintState = ClassifyStationConstraintState(extraction, out emittedStationPid);
                 // The lock is focused only when the extraction was: a cross-parent route keeps
@@ -465,7 +466,8 @@ namespace Parsek
                 // drivers and the Missions window build the same unit. A station that does not
                 // match leaves the extraction untouched.
                 stationLock = StationPhaseLock.Apply(
-                    ref extraction, tree, timingWindows, committed, bodyInfo, bodyInfo as IStationGeometrySource, lockFocus);
+                    ref extraction, tree, timingWindows, committed, bodyInfo, bodyInfo as IStationGeometrySource, lockFocus,
+                    !timing.EarlierRules);
                 if (settings.CountsFromItsAnchor && routeFocus.IsSet && !TimesByDestination(extraction, stationLock, trip)
                     && !MeetsStationsOnATour(drawn))
                 {
@@ -476,10 +478,12 @@ namespace Parsek
                     bodyInfo = StationsAsFlown.For(mission, settings, tree, null, timingWindows, committed, realBodies);
                     extraction = departureExtraction = ExtractPeriodicityConstraints(
                         view, compRoots, committed, mission.ExcludedIntervalKeys, bodyInfo,
-                        mission.SpanStartFloorUT, routeFocus, supersedes, mission.RouteHiddenRecordingIds);
+                        mission.SpanStartFloorUT, routeFocus, supersedes, mission.RouteHiddenRecordingIds,
+                        leavesOutBases: !timing.EarlierRules);
                     stationConstraintState = ClassifyStationConstraintState(extraction, out emittedStationPid);
                     stationLock = StationPhaseLock.Apply(
-                        ref extraction, tree, timingWindows, committed, bodyInfo, bodyInfo as IStationGeometrySource);
+                        ref extraction, tree, timingWindows, committed, bodyInfo, bodyInfo as IStationGeometrySource,
+                        leavesOutBases: !timing.EarlierRules);
                 }
                 if (settings.ReadsStationsAsFlown)
                 {
@@ -712,7 +716,9 @@ namespace Parsek
                 arrivalCutShift: ResolveArrivalCutShift(
                     mission, committed, memberIndices, launch.Reaim, launch.LoiterCuts, launch.ArrivalHold,
                     launch.Descent.MemberIndices != null, bodyInfo, launch.RetimedForUT),
-                earlierRun: timing.EarlierRun);
+                earlierRun: timing.EarlierRun,
+                leavesOutBases: (departureExtraction.BasesLeftOut > 0 && departureExtraction.Constraints.Count > 0)
+                    || stationLock.BasesLeftOut > 0);
 
             LogMissionUnitSummary(
                 mission, tree, memberArray, skippedNotCommitted, spanStartUT, spanEndUT, span,
@@ -1529,7 +1535,8 @@ namespace Parsek
             double spanStartFloorUT = -1.0,
             StationLockFocus rendezvousFocus = default(StationLockFocus),
             IReadOnlyList<RecordingSupersedeRelation> supersedes = null,
-            ICollection<string> hiddenRecordingIds = null)
+            ICollection<string> hiddenRecordingIds = null,
+            bool leavesOutBases = true)
         {
             Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows = null;
             if (committed != null && bodyInfo != null)
@@ -1539,7 +1546,8 @@ namespace Parsek
                         MissionCountingFlight.BuildIndexById(committed, supersedes),
                         out _, out _, spanStartFloorUT, hiddenRecordingIds),
                     committed);
-            return MissionPeriodicity.ExtractConstraints(view, memberWindows, committed, bodyInfo, rendezvousFocus);
+            return MissionPeriodicity.ExtractConstraints(
+                view, memberWindows, committed, bodyInfo, rendezvousFocus, leavesOutBases);
         }
 
         /// <summary>
