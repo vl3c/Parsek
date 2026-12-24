@@ -35,6 +35,7 @@ import hlib
 import partparity
 import rendercompose
 import saveparse
+import statusdoc
 
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -8409,9 +8410,7 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
             "the multi-category specs on disk differ from the table in this test. "
             "A spec here but not on disk was removed or renamed; a spec on disk "
             "but not here is new and must be added to GROUP, to the enumeration "
-            "in docs/dev/autotest-ingame-category-inventory.md, and to the section "
-            "table + scenario total in docs/dev/autotest-status.md, in the same "
-            "commit")
+            "in docs/dev/autotest-ingame-category-inventory.md, in the same commit")
         self.assertEqual(
             len(self.GROUP), len(self.specs),
             "GROUP names %d spec(s) but only %d were loaded from %s"
@@ -12759,12 +12758,22 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         (the FORGE runs) - and each must be a recorded human call."""
         # Both on-request tiers count: a lane moved from `operator` to `longhaul`
         # (owner ruling 2026-10-14) owes the same recorded human call it did before.
-        mentions = sorted(n for n, (tier, tagged, m) in self._specs().items()
-                          if (m or tier in hlib.ON_REQUEST_TIERS) and not tagged)
-        self.assertEqual(sorted(self.REVIEWED_UNTAGGED), mentions,
+        mentions = {n for n, (tier, tagged, m) in self._specs().items()
+                    if (m or tier in hlib.ON_REQUEST_TIERS) and not tagged}
+        self.assertEqual([], sorted(set(self.REVIEWED_UNTAGGED) - mentions),
+                         "REVIEWED_UNTAGGED names specs that are no candidates any more; drop them")
+        self.assertEqual([], sorted(mentions - set(self.REVIEWED_UNTAGGED) - self._classified_by_their_row()),
                          "an untagged spec mentions PENDING-OPERATOR without a recorded "
-                         "classification; read its row in docs/dev/autotest-status.md, then "
-                         "either tag it (live debt) or add it to REVIEWED_UNTAGGED with why")
+                         "classification; read its status row, then either tag it (live debt), or "
+                         "say `calibration discipline` in the row's Tier cell (its file under "
+                         "docs/dev/autotest-status/), or add it to REVIEWED_UNTAGGED with why")
+
+    @staticmethod
+    def _classified_by_their_row():
+        """The lanes whose own status file records the call, so that a new lane needs no line in
+        the table above, where every branch adding a lane would write at the same place."""
+        return {lane + ".toml" for lane, rows in statusdoc.lane_rows(os.path.dirname(HARNESS_ROOT)).items()
+                for row in rows if row.path != statusdoc.STATUS_DOC and "calibration discipline" in row.cells[1]}
 
     def test_the_two_inventories_do_not_overlap(self):
         """A spec is in exactly one list. Overlap would mean the tag question was
@@ -16844,76 +16853,64 @@ class AnomalyGroundTruthEnumerationTests(unittest.TestCase):
                 "%s (%s) does not name an anomaly raise" % (reason, producer))
 
 
-class AutotestStatusScenarioCountTests(unittest.TestCase):
-    """`autotest-status.md` is the declared single status authority for this
-    system, so a count in it that its own table contradicts is the exact class of
-    error the doc rules exist to prevent.
+class AutotestStatusLaneRowTests(unittest.TestCase):
+    """`docs/dev/autotest-status.md` and the files of `docs/dev/autotest-status/` are the
+    single status authority, so every committed lane has exactly one row there and no row
+    names a lane that is gone.
 
-    It happened twice in one day: the live-proven section grew by two and the
-    not-yet-live-run header was decremented to 13 while its table still had 14
-    rows, which also broke the stated 30-scenario total. This cell re-derives all
-    of it - per-section header counts, their sum, and the sum against the number
-    of committed spec files - so the next drift reds here instead of in review."""
-
-    HEADER_RE = re.compile(r"^### (?P<name>.+?)\((?P<count>\d+)\)")
-    TOTAL_RE = re.compile(r"^## Test cases \(all (?P<count>\d+) committed scenarios\)")
-    SEPARATOR_RE = re.compile(r"^\|[\s\-|]+\|$")
+    Until 2026-12-24 the document stated how many lanes each table and the whole set hold,
+    and cells here compared those numbers. Every branch that added a lane rewrote them, so
+    any two such branches conflicted; the ids say more than the numbers did (a lane lost and
+    another counted twice kept the total)."""
 
     @classmethod
     def setUpClass(cls):
-        with open(AUTOTEST_STATUS_DOC, encoding="utf-8") as fh:
-            cls.lines = fh.read().split("\n")
+        cls.root = os.path.dirname(HARNESS_ROOT)
+        cls.rows = statusdoc.lane_rows(cls.root)
+        cls.lanes = {n[:-len(".toml")] for n in corpus.scenario_names()}
 
-    def _sections(self):
-        """{section header line: (declared count, counted table rows)}."""
-        out, current = {}, None
-        for line in self.lines:
-            header = self.HEADER_RE.match(line)
-            if line.startswith("## "):
-                # An H2 CLOSES the open H3 section. The doc carries non-scenario
-                # tables after the last counted section (`## Run telemetry`), and
-                # without this the EVA section swallowed all seven of its rows
-                # and read 11. Found by this cell on the 2026-07-26 merge, which
-                # is the first tree to hold both the counter and that section.
-                current = None
-                continue
-            if line.startswith("### "):
-                current = line if header else None
-                if header:
-                    out[line] = [int(header.group("count")), 0]
-                continue
-            if current is None or not line.startswith("| "):
-                continue
-            if line.startswith("| Test case") or self.SEPARATOR_RE.match(line):
-                continue
-            out[current][1] += 1
-        return out
+    def test_every_lane_has_a_row(self):
+        self.assertEqual(
+            [], sorted(self.lanes - set(self.rows)),
+            "committed lanes with no status row; write it in a new file of your own, "
+            "docs/dev/autotest-status/<YYYY-MM-DD>-<topic>.md (its README has the shape)")
 
-    def test_every_section_header_matches_its_table(self):
-        sections = self._sections()
-        self.assertGreaterEqual(len(sections), 3, "no counted sections parsed")
-        for header, (declared, counted) in sorted(sections.items()):
-            self.assertEqual(declared, counted,
-                             "%s declares %d but has %d table rows"
-                             % (header.strip(), declared, counted))
+    def test_no_lane_has_two_rows(self):
+        self.assertEqual(
+            {}, {lane: ["%s:%d" % (r.path, r.line) for r in rows]
+                 for lane, rows in self.rows.items() if len(rows) > 1},
+            "a lane's status stands in one place; keep the newer row")
 
-    def test_the_sections_sum_to_the_stated_total(self):
-        total = None
-        for line in self.lines:
-            m = self.TOTAL_RE.match(line)
-            if m:
-                total = int(m.group("count"))
-                break
-        self.assertIsNotNone(total, "the 'Test cases (all N ...)' header is missing")
-        self.assertEqual(total, sum(c for _, c in self._sections().values()))
+    def test_no_row_names_a_lane_that_is_gone(self):
+        self.assertEqual(
+            {}, {lane: "%s:%d" % (rows[0].path, rows[0].line)
+                 for lane, rows in self.rows.items() if lane not in self.lanes},
+            "no spec under harness/scenarios/ has this id: the lane was renamed, or removed "
+            "(then its row leaves with it)")
 
-    def test_the_stated_total_matches_the_committed_spec_files(self):
-        committed = [n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml")]
-        total = next(int(self.TOTAL_RE.match(l).group("count"))
-                     for l in self.lines if self.TOTAL_RE.match(l))
-        self.assertEqual(len(committed), total,
-                         "the status doc's scenario total disagrees with "
-                         "harness/scenarios/")
+    def test_the_status_document_states_no_lane_total(self):
+        # catches: a merge that brings a counted heading of an older branch back.
+        text = statusdoc.read_all(self.root)
+        self.assertEqual([], re.findall(
+            r"(?m)^## Test cases .*|^### (?:Live-proven|Expected-fail lanes|Committed, not yet green) .*", text))
+
+    def test_every_file_of_the_folder_can_stand_beside_another(self):
+        for path in statusdoc.entry_paths(self.root):
+            with self.subTest(path=path):
+                self.assertRegex(path.rsplit("/", 1)[1], statusdoc.ENTRY_NAME_RE)
+                with open(os.path.join(self.root, *path.split("/")), encoding="utf-8") as fh:
+                    text = fh.read()
+                self.assertTrue(text.startswith("# "), "the first line is the title")
+                self.assertNotRegex(text, r"(?m)^## ", "scripts/ci_docs_merge.py compares `## ` headings over a merge")
+
+    def test_the_reader_finds_rows_only_where_they_count(self):
+        text = "\n".join(["| A-0 | x |", "## Test cases", "### Live-proven", "| Test case | Tier |", "| --- | :-: |",
+                          "| A-1 | nightly |", "### Absorbed into a host", "| A-2 | nightly |", "### More",
+                          "| A-3 | daily |", "```", "| A-4 | daily |", "```", "## Next", "| A-5 | daily |"])
+        self.assertEqual([("A-1", 6), ("A-3", 10)],
+                         [(r.lane, r.line) for r in statusdoc.rows_of(text, "p", False)])
+        self.assertEqual(["A-0", "A-1", "A-2", "A-3", "A-5"],
+                         [r.lane for r in statusdoc.rows_of(text, "p", True)])
 
 
 # ---------------------------------------------------------------------------
