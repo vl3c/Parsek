@@ -3485,16 +3485,16 @@
    "helperSites": 1,
    "levels": {
     "ERROR": 4,
-    "INFO": 185,
+    "INFO": 187,
     "VERBOSE": 195,
-    "WARN": 81
+    "WARN": 82
    },
    "modules": {
     "Controllers": 4,
     "InGameTests": 1,
-    "Logistics": 460
+    "Logistics": 463
    },
-   "sites": 465
+   "sites": 468
   },
   "RouteEventLog": {
    "levels": {
@@ -4433,7 +4433,7 @@
  "totals": {
   "forwarders": 81,
   "nonLiteralSites": 241,
-  "sites": 13169,
+  "sites": 13172,
   "tags": 377
  }
 }

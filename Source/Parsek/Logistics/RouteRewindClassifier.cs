@@ -160,6 +160,7 @@ namespace Parsek.Logistics
             route.TrueWindowsFromUT = double.NaN;
             route.ShipsFromUT = double.NaN;
             route.OpenRuns = null;
+            route.DroppedRunIds = null;
             route.ClearLadderBase();
             route.ClearLaunchChecks();
             // Warp catch-up (plan-route-warp-catch-up.md 4.2, kind 2): the reset keeps the
@@ -707,6 +708,7 @@ namespace Parsek.Logistics
             route.TrueWindowsFromUT = double.NaN;
             route.ShipsFromUT = double.NaN;
             route.OpenRuns = null;
+            route.DroppedRunIds = null;
             route.ClearLadderBase();
             route.ClearLaunchChecks();
             route.CursorSeedPending = false;

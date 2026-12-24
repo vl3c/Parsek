@@ -288,6 +288,8 @@ namespace Parsek.Logistics
             bool handingOver = false;
             bool idle = route.Status == RouteStatus.Paused && !RouteOrchestrator.IsRunUnderWay(route);
             double windowedUT = 0.0;
+            // Before the first launch of a started route no window has passed, so all of them are owed from here on.
+            double owedFromUT = double.NaN;
             GhostPlaybackLogic.LoopUnit windowedUnit = default(GhostPlaybackLogic.LoopUnit);
             if (currentUT > 0.0 && route.IsLoopRoute)
             {
@@ -330,6 +332,8 @@ namespace Parsek.Logistics
                         windowedUnit, clockUT, out _, out _, out _);
                     windowedUT = clockUT;
                     handingOver = windowedRebase && !idle && unitOpt.Value.EarlierRun != null;
+                    if (!windowedRebase && !idle)
+                        owedFromUT = currentUT;
                 }
             }
 
@@ -394,13 +398,13 @@ namespace Parsek.Logistics
 
             // The cursors count launches the interval spaces, and no unit says which: they start over
             // (Activate and Send restart an idle route's clock; the seed below serves the rest).
+            RouteOrchestrator.DropOpenRuns(route);
             route.LastObservedLoopCycleIndex = -1;
             // The reset cursors count no clock (W1 landings PR M).
             route.ClearBackingClock();
             route.ClearLadderBase();
 
             RouteOrchestrator.ResetStopFireState(route);
-            route.OpenRuns = null;
 
             // M5 (D3): the modulo anchor resets alongside the cursor at every
             // rebase site (a no-op for the flat routes that dominate this path).
@@ -410,7 +414,7 @@ namespace Parsek.Logistics
             // kept, so a cursor of -1 would read every cycle since it as owed. The seed asks
             // for the newest crossing only (the -1 reset's first-observation result).
             if (route.IsLoopRoute)
-                RouteOrchestrator.MarkCursorSeedPending(route, "cadence-change");
+                RouteOrchestrator.MarkCursorSeedPending(route, "cadence-change", owedFromUT);
 
             ParsekLog.Info("Route",
                 $"RouteCadence: route {ShortId(route.Id)} cadence {oldN}x->{clamped}x " +

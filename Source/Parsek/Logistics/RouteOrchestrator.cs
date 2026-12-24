@@ -314,6 +314,7 @@ namespace Parsek.Logistics
         {
             if (!route.IsLoopRoute)
                 return;
+            DropOpenRuns(route);
             route.LastObservedLoopCycleIndex = -1;
             route.LoopAnchorUT = currentUT;
             // The reset cursors count no clock yet (W1 landings PR M): the first tick stamps
@@ -321,8 +322,6 @@ namespace Parsek.Logistics
             route.ClearBackingClock();
             route.TrueWindowsFromUT = double.NaN;
             route.ShipsFromUT = double.NaN;
-            // The next runs take over the ids of the ones dropped here, and so bring what those had still to bring.
-            route.OpenRuns = null;
             route.ClearLadderBase();
             // M4a A3 (OQ3): the per-stop fire sub-gates must reset alongside the
             // route-level cycle cursor, else a multi-stop route restarted after a

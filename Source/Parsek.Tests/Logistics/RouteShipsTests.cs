@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using Parsek.Logistics;
 using Parsek.Reaim;
 using Xunit;
@@ -767,6 +768,262 @@ namespace Parsek.Tests.Logistics
                         == Rows(RouteEventType.RouteDispatched).Count, at);
                     logLines.Clear();
                 }
+        }
+
+        // catches: runs under way that a changed interval no longer counts: a ship sent for room they will fill, or a
+        // pause that ends the route with them still between their stops.
+        [Theory]
+        [InlineData(1)]
+        [InlineData(2)]
+        [InlineData(3)]
+        public void StopsFarApart_AChangedIntervalStillCountsTheRunsUnderWay(int every)
+        {
+            world.Place(B, 800.0, 1000.0);
+            world.Place(C, 1e5, 1e6);
+            Route route = AddFarApart(600.0);
+            TickTo(1000.0, 1400.0);
+            Assert.Equal(2, route.OpenRuns.Count);
+            if (every > 1)
+                Assert.True(RouteCadence.ApplyMultiplier(route, every, 1400.0));
+            TickTo(1410.0, 1500.0);
+            Assert.True(RouteOrchestrator.TryPause(route, 1500.0));
+            TickTo(1510.0, 4000.0);
+            Assert.Equal(new[] { 1650.0, 1950.0 }, DocksOf());
+            Assert.Equal(RouteStatus.Paused, route.Status);
+            Assert.True(RouteOrchestrator.TryActivate(route, 4000.0));
+            TickTo(4010.0, 7000.0);
+            Assert.Equal(1000.0, world[B], 6);
+            Assert.Equal(1e5 - 200.0, world[C], 6);
+        }
+
+        // catches: a loop started over with a launch held among the runs under way: their cargo never comes, and the
+        // held launch's id is given to a run.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void StopsFarApart_ALostStationFoundAgain_GetsWhatTheRunsHadLoaded(bool held)
+        {
+            world.Place(B, 0.0, 1e6);
+            world.Place(C, 1e5, 1e6);
+            Route route = AddFarApart(640.0);
+            TickTo(1000.0, 1320.0);
+            if (held)
+                world[C] = 0.0;
+            TickTo(1330.0, 1640.0);
+            if (held)
+                world[C] = 99800.0;
+            Assert.Equal(held ? 2 : 3, route.OpenRuns.Count);
+            world.Lose(B);
+            TickTo(1650.0, 1690.0);
+            Assert.Equal(RouteStatus.EndpointLost, route.Status);
+            world.Place(B, 0.0, 1e6);
+            Assert.True(RouteOrchestrator.TryRecoverEndpointLostAfterRescan(route, 1700.0));
+            Assert.Equal(held ? 1 : 2, route.DroppedRunIds.Count);
+            var node = new ConfigNode("ROUTE");
+            RouteCodec.SerializeInto(route, node);
+            Assert.Equal(route.DroppedRunIds, RouteCodec.DeserializeFrom(node).DroppedRunIds);
+            TickTo(1700.0, 6000.0);
+            Assert.Null(route.DroppedRunIds);
+            // The first run is lost with the station.
+            Assert.Equal(1e5 - 100.0, world[C] + world[B] + 100.0 * route.OpenRuns.Count, 6);
+            Assert.Empty(Rows(RouteEventType.RouteHeld).Select(e => e.RouteCycleId)
+                .Intersect(Rows(RouteEventType.RouteDispatched).Select(e => e.RouteCycleId)));
+        }
+
+        // catches: any order of play that loads or brings a run's cargo twice, loses it, gives an id twice or leaves
+        // a run under way for ever.
+        [Fact]
+        public void StopsFarApart_RandomPlay_EveryRunBringsWhatItLoaded()
+        {
+            for (int seed = 1; seed <= 60; seed++)
+                RandomPlay(seed);
+        }
+
+        private void RandomPlay(int seed)
+        {
+            StartClean();
+            logLines.Clear();
+            ancestor = "Sun";
+            var random = new Random(seed);
+            world.Place(B, 0.0, 1e6);
+            world.Place(C, 1e6, 1e7);
+            Route route = AddFarApart(random.Next(10, 640));
+            double ut = 1000.0;
+            Tick(ut);
+            var played = new List<string>();
+            void Play(double seconds)
+            {
+                double until = ut + seconds, step = new[] { 10.0, 70.0, 1e6 }[random.Next(3)];
+                while (ut < until)
+                    Tick(ut = Math.Min(until, ut + step));
+            }
+            void Find()
+            {
+                world.Place(B, 0.0, 1e6);
+                if (route.Status == RouteStatus.EndpointLost)
+                    RouteOrchestrator.TryRecoverEndpointLostAfterRescan(route, ut);
+            }
+            for (int leg = 0; leg < 25; leg++)
+            {
+                Play(random.Next(5, 900));
+                int what = random.Next(0, 9);
+                played.Add(ut + ":" + what + " " + route.Status + RouteOrchestrator.FormatOpenRuns(route));
+                switch (what)
+                {
+                    case 0:
+                        RouteCadence.ApplyMultiplier(route, random.Next(1, 5), ut);
+                        break;
+                    case 1:
+                        var node = new ConfigNode("ROUTE");
+                        RouteCodec.SerializeInto(route, node);
+                        RouteStore.RemoveRoute(route.Id);
+                        route = RouteCodec.DeserializeFrom(node);
+                        RouteLoadReconcile.CountTodaysTimingFrom(new[] { route }, ut);
+                        RouteStore.AddRoute(route);
+                        break;
+                    case 2:
+                        if (route.Status == RouteStatus.Paused)
+                            RouteOrchestrator.TryActivate(route, ut);
+                        else
+                            RouteOrchestrator.TryPause(route, ut);
+                        break;
+                    case 3:
+                        RouteOrchestrator.TrySendOneCycleNow(route, ut);
+                        break;
+                    case 4:
+                        world[C] = random.Next(2) == 0 ? 1e6 : random.Next(0, 400);
+                        break;
+                    case 5:
+                    case 6:
+                        world.Lose(B);
+                        Play(random.Next(5, 700));
+                        Find();
+                        break;
+                    case 7:
+                        ancestor = ancestor == "Sun" ? "Kerbin" : "Sun";
+                        break;
+                    case 8:
+                        if (route.Status != RouteStatus.Active)
+                            break;
+                        route.TransitionTo(RouteStatus.MissingSourceRecording, "test");
+                        Play(random.Next(5, 2000));
+                        route.TransitionTo(RouteStatus.Active, "test");
+                        RouteOrchestrator.MarkCursorSeedPending(route, "source-recovered");
+                        break;
+                }
+                Tick(ut);
+            }
+            world[C] = 1e6;
+            if (route.Status == RouteStatus.Paused)
+                RouteOrchestrator.TryActivate(route, ut);
+            while (route.DroppedRunIds != null && ut < 1e5)
+                Tick(ut += 10.0);
+            RouteOrchestrator.TryPause(route, ut);
+            for (int i = 0; i < 400; i++)
+                Tick(ut += 10.0);
+
+            string at = "seed " + seed + " " + route.Status + RouteOrchestrator.FormatOpenRuns(route) + "\n" + string.Join("\n", played) + "\n";
+            Assert.True(route.Status == RouteStatus.Paused && route.OpenRuns == null && route.DroppedRunIds == null, at);
+            string[] Ids(RouteEventType type) => Rows(type).Select(e => e.RouteCycleId).ToArray();
+            string[] sent = Ids(RouteEventType.RouteDispatched), loads = Ids(RouteEventType.RouteCargoPickedUp),
+                drops = Ids(RouteEventType.RouteCargoDelivered);
+            // A run whose station is gone when it docks is lost with it.
+            string[] lost = logLines.Where(l => l.Contains(" lostUndelivered=1 "))
+                .Select(l => Regex.Match(l, @" cycle=(\S+) ").Groups[1].Value).ToArray();
+            Assert.True(sent.Distinct().Count() == sent.Length && loads.Distinct().Count() == loads.Length
+                && drops.Distinct().Count() == drops.Length, at + "twice");
+            Assert.True(!Ids(RouteEventType.RouteHeld).Intersect(sent).Any(), at + "a held launch's id flies");
+            Assert.True(!loads.Except(drops).Except(lost).Any(), at + "never brought: " + string.Join(" ", loads.Except(drops).Except(lost)));
+        }
+
+        // catches: a part of a damaged list read, which gives two runs one id.
+        [Fact]
+        public void ADamagedListOfRuns_IsLeftOutWhole()
+        {
+            world.Place(B, 0.0, 1e6);
+            world.Place(C, 1e5, 1e6);
+            Route route = AddFarApart(600.0);
+            TickTo(1000.0, 2000.0);
+            var node = new ConfigNode("ROUTE");
+            RouteCodec.SerializeInto(route, node);
+            ConfigNode[] runs = node.GetNodes("OPEN_RUN");
+            Assert.Equal(2, runs.Length);
+            Assert.Equal(route.OpenRuns, RouteCodec.DeserializeFrom(node).OpenRuns);
+            string first = runs[0].GetValue("cycle"), second = runs[1].GetValue("cycle");
+            runs[0].SetValue("cycle", "x");
+            Assert.Null(RouteCodec.DeserializeFrom(node).OpenRuns);
+            runs[0].SetValue("cycle", second);
+            Assert.Null(RouteCodec.DeserializeFrom(node).OpenRuns);
+            runs[1].SetValue("cycle", first);
+            Assert.Equal(route.OpenRuns.Select(r => r.Cycle), RouteCodec.DeserializeFrom(node).OpenRuns.Select(r => r.Cycle));
+        }
+
+        // catches: a dock of an older ship hiding why the newest one stayed home, or showing its own old reason.
+        [Fact]
+        public void TheReasonOfTheNewestHeldShip_StandsUntilTheNextLaunch()
+        {
+            world.Place(B, 800.0, 1000.0);
+            Route route = AddOneStop();
+            for (double ut = 1000.0; ut <= 4000.0; ut += 10.0)
+            {
+                Tick(ut);
+                HeldLaunch? newest = route.HeldLaunches?.Last();
+                bool home = newest.HasValue && !newest.Value.Passed && !newest.Value.Counted;
+                if (home)
+                    Assert.True(route.LastHoldKind == newest.Value.Hold.Kind && route.LastHoldDetail == newest.Value.Hold.Reason,
+                        ut + ": " + route.LastHoldKind + "/" + route.LastHoldDetail);
+            }
+            Assert.Equal(1000.0, world[B], 6);
+        }
+
+        // catches: an interval changed between Activate and the first launch, which a warp then leaves out.
+        [Theory]
+        [InlineData(10.0)]
+        [InlineData(3000.0)]
+        public void IntervalChangedBeforeTheFirstLaunch_TheFirstShipStillLeaves(double step)
+        {
+            world.Place(B, 0.0, 1e6);
+            Route route = AddOneStop();
+            Assert.True(RouteOrchestrator.TryPause(route, 1000.0));
+            Tick(1000.0);
+            Assert.True(RouteOrchestrator.TryActivate(route, 6148.0));
+            Tick(6148.0);
+            Assert.True(RouteCadence.ApplyMultiplier(route, 2, 6250.0));
+            TickTo(6250.0 + step, 9250.0, step);
+            Assert.Equal(new[] { 7050.0, 7650.0, 8250.0, 8850.0 }, DocksOf());
+        }
+
+        // catches: "every Nth window" naming a launch that flies empty, before the first dock or after a change.
+        [Theory]
+        [InlineData(2, 1000.0)]
+        [InlineData(3, 2000.0)]
+        public void TheCountdownNamesALaunchThatDelivers(int every, double from)
+        {
+            world.Place(B, 0.0, 1e6);
+            Route route = AddOneStop();
+            TickTo(1000.0, from);
+            RouteCadence.ApplyMultiplier(route, every, from);
+            var named = new List<double>();
+            for (double ut = from + 10.0; ut <= 5000.0; ut += 10.0)
+            {
+                Tick(ut);
+                Assert.True(RouteOrchestrator.TryComputeSecondsToNextDispatchWindow(route, ut, out double seconds, out _, out _));
+                named.Add(ut + seconds + Dock);
+            }
+            TickTo(5010.0, 9000.0);
+            Assert.Empty(named.Distinct().Except(DocksOf()).Where(d => d <= 9000.0));
+        }
+
+        // catches: a ship that is not sent, with "Send once" flying, drawn until the first tick after its launch.
+        [Fact]
+        public void SendOnce_TheShipNotSentIsNeverDrawn()
+        {
+            world.Place(B, 0.0, 1e6);
+            Route route = AddOneStop();
+            route.PauseAfterCurrentCycle = true;
+            for (double ut = 1000.0; ut < 1300.0; ut += 1.0)
+                Tick(ut);
+            Assert.Equal(new[] { 1 }, Hidden(Flight(route), route, 1300.4));
         }
 
         // catches: runs dropped by a restart of the loop losing the cargo they had loaded.

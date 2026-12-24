@@ -39,7 +39,8 @@ When referencing prior item numbers from source comments or plans, consult the r
 - What happened: such a route flew every window only when all its stops lay within about three quarters of a window; else every 2nd or 3rd one, or it kept one ship. It never was in a release.
 - Why: a run had no name of its own but the next number, `CompletedCycles + SkippedCycles`, so docks of two runs in turns would have mixed the two up. The ships were kept apart instead.
 - Fix: the route keeps a list of its runs under way (`Route.OpenRuns`, saved as `OPEN_RUN` nodes), each with its launch and its run id (`RouteOrchestrator.OpenRuns.cs`). A window at a later stop belongs to the run in the list with that launch; a launch that was not sent has none and passes. Where the cursors are renumbered (another clock, another interval) every run keeps the stops it still owes.
-- Tests: `RouteShipsTests` flies runs mixed between their stops at normal speed and under warp, over a save and a load at any moment, a pause, a changed interval, a full station and a restart.
+- Started over (Activate, Send, a lost station found again), the next runs take the ids of the dropped ones (`Route.DroppedRunIds`, saved as `droppedRun`), so what those had loaded is still brought, once.
+- Tests: `RouteShipsTests` flies runs mixed between their stops at normal speed and under warp, over a save and a load at any moment, a pause, a changed interval, a full station and a restart, and 60 random mixes of all of them. Lane FFL-52 (owed): three runs between a stop round Kerbin and one at Jool.
 
 ## ~~IVA-VIEW-IN-WATCH~~: V shows the cabin (IVA) of the watched ship [BUILT and FLOWN 2026-12-24 (1.0.6), PR 3681; watch and rewatch, owner request; IVA-1 green `2026-12-24_1345`]
 

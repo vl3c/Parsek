@@ -497,7 +497,7 @@ namespace Parsek.Logistics
         {
             if (route == null || string.IsNullOrEmpty(route.Id) || events == null)
                 return false;
-            foreach (string cycleId in RouteOrchestrator.OpenRunIds(route))
+            foreach (string cycleId in RouteOrchestrator.OpenRunIds(route, dropped: true))
                 if (TryReadOpenCycle(route, cycleId, events, out int debits, out int pickups, out _)
                     && debits + pickups > 0
                     && RouteRunCargo.FromRows(route, cycleId, events).AnythingAboard)
@@ -519,7 +519,7 @@ namespace Parsek.Logistics
                 return null;
             var ic = CultureInfo.InvariantCulture;
             var runs = new List<string>();
-            foreach (string cycleId in RouteOrchestrator.OpenRunIds(route))
+            foreach (string cycleId in RouteOrchestrator.OpenRunIds(route, dropped: true))
                 if (TryReadOpenCycle(route, cycleId, events, out int debits, out int pickups, out int deliveries))
                     runs.Add($"cycle={cycleId} originDebits={debits.ToString(ic)} pickups={pickups.ToString(ic)} " +
                         $"deliveries={deliveries.ToString(ic)}");

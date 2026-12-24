@@ -247,9 +247,12 @@ namespace Parsek.Logistics
                 k++;
 
             // Advance to the next DELIVERABLE window under the residual modulo. An unset
-            // anchor (-1) means the next crossing adopts and delivers (D3), so k stands as-is.
+            // anchor (-1) means the next crossing adopts and delivers (D3): with several ships that is the dock
+            // of one already on its way, else k stands as-is.
             int nResidual = RouteLoopClock.ResolveResidualCadence(
                 RouteWindowBasis.ReaimWindows, route.CadenceMultiplier);
+            if (nResidual > 1 && windowAnchor < 0)
+                windowAnchor = AnchorToCome(route, unit);
             if (nResidual > 1 && windowAnchor >= 0)
             {
                 long m = (k - windowAnchor) % nResidual;

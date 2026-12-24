@@ -187,6 +187,7 @@ namespace Parsek.Tests
                         + d.Launch.ToString(IC) + " mode=" + drawn.Unit.StationApproachOf(d.Event.Member).Mode + " origin=window-end dockUT=" + d.Event.UT.ToString("F2", IC)
                         + " positionUT=0 ghostToStation=" + (d.MissMeters + d.Event.StationDistance).ToString("F2", IC) + "m recorded=" + d.Event.StationDistance.ToString("F2", IC) + "m ");
                 dry.Env.Install();
+                if (drawn.Route.Stops.Count > 1) dry.Env.InstallEveryStop();
                 dry.Fly(steps);
                 stops = dry.Drawn?.Where(RouteStore.CommittedRoutes[0], 4) ?? "";
                 return string.Join("\n", lines) + "\n";
@@ -325,6 +326,8 @@ namespace Parsek.Tests
         [InlineData("FFL-50-jool-route-two-ships-under-way.toml", true)]
         [InlineData("FFL-51-jool-route-third-ship-stays-home.toml", false)]
         [InlineData("FFL-51-jool-route-third-ship-stays-home.toml", true)]
+        [InlineData("FFL-52-jool-route-two-stops-five-runs.toml", false)]
+        [InlineData("FFL-52-jool-route-two-stops-five-runs.toml", true)]
         public void ALaneFliesItsSteps_AndItsPatternsReadTheCodesOwnLines(string lane, bool late)
         {
             string spec = DepartureTurnLaneSyncTests.ReadSpec(lane);

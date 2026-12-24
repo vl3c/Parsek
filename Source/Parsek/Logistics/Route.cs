@@ -206,6 +206,11 @@ namespace Parsek.Logistics
         /// first; null when none is. Sparse in the codec (one <c>OPEN_RUN</c> node each; additive).</summary>
         internal List<OpenRouteRun> OpenRuns;
 
+        /// <summary>The ids of runs that were under way when the loop was started over, oldest first; null when none.
+        /// The next runs take them, and so bring what those had still to bring. Sparse in the codec
+        /// (<c>droppedRun</c>; additive).</summary>
+        internal List<string> DroppedRunIds;
+
         /// <summary>The id of the run whose window is being flown; null between windows. Never saved.</summary>
         internal string FlyingRunId;
 

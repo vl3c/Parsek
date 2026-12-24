@@ -235,7 +235,7 @@ namespace Parsek.Logistics
         // cycle-{Completed+Skipped} has its dispatch in the event log and some stops are behind the others.
         private static bool IsLoneCycleUnderWay(Route route)
         {
-            if (route.Stops == null || route.Stops.Count < 2)
+            if (route.Stops == null || route.Stops.Count < 2 || route.DroppedRunIds != null)
                 return false;
             long lowest = long.MaxValue;
             long highest = long.MinValue;

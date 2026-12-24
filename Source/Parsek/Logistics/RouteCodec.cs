@@ -288,6 +288,8 @@ namespace Parsek.Logistics
                 run.AddValue("cycle", route.OpenRuns[i].Cycle.ToString(ic));
                 run.AddValue("id", route.OpenRuns[i].CycleId);
             }
+            for (int i = 0; route.DroppedRunIds != null && i < route.DroppedRunIds.Count; i++)
+                node.AddValue("droppedRun", route.DroppedRunIds[i]);
             // Sparse cursor clock (W1 landings PR M, todo ROUTES-FINISH-1-0-6 C3): written once a
             // loop tick has stamped the clock the cursors count (additive keys; a route that
             // never ticked, or whose cursors were reset, writes neither).
@@ -565,17 +567,7 @@ namespace Parsek.Logistics
                     NotSent = notSent,
                 });
             }
-            foreach (ConfigNode run in node.GetNodes(OpenRunNode))
-            {
-                TryParseLong(run.GetValue("cycle"), ic, -1L, out long cycle);
-                string cycleId = run.GetValue("id");
-                // In order, or it cannot be told what each stop still owes.
-                if (cycle < 0 || string.IsNullOrEmpty(cycleId)
-                    || (route.OpenRuns != null && route.OpenRuns[route.OpenRuns.Count - 1].Cycle >= cycle))
-                    continue;
-                (route.OpenRuns = route.OpenRuns ?? new List<OpenRouteRun>()).Add(
-                    new OpenRouteRun { Cycle = cycle, CycleId = cycleId });
-            }
+            ReadOpenRuns(node, ic, route);
             // Missing (every route saved before the stamp, or reset) -> NaN: the cursors count
             // the unit's unreserved clock.
             TryParseDoubleWithDefault(node.GetValue("backingCadenceSeconds"), inv, ic, double.NaN,
@@ -1207,6 +1199,32 @@ namespace Parsek.Logistics
                 value = parsed;
             else
                 value = defaultValue;
+        }
+
+        // The runs under way and the ids of dropped ones. A damaged list is left out whole: a part of it would give two
+        // runs one id, and without it the one run the stops still tell of is found again (AdoptOpenRun).
+        private static void ReadOpenRuns(ConfigNode node, CultureInfo ic, Route route)
+        {
+            var runs = new List<OpenRouteRun>();
+            var ids = new HashSet<string>(StringComparer.Ordinal);
+            bool damaged = false;
+            foreach (ConfigNode run in node.GetNodes(OpenRunNode))
+            {
+                TryParseLong(run.GetValue("cycle"), ic, -1L, out long cycle);
+                string cycleId = run.GetValue("id");
+                damaged |= cycle < 0 || string.IsNullOrEmpty(cycleId) || !ids.Add(cycleId);
+                runs.Add(new OpenRouteRun { Cycle = cycle, CycleId = cycleId });
+            }
+            runs.Sort((a, b) => a.Cycle.CompareTo(b.Cycle));
+            for (int i = 1; i < runs.Count; i++)
+                damaged |= runs[i].Cycle == runs[i - 1].Cycle;
+            if (damaged)
+                ParsekLog.Warn(Tag, $"Route {RouteIds.Short(route.Id)}: the list of its {runs.Count.ToString(ic)} " +
+                    "runs under way is damaged and left out");
+            route.OpenRuns = damaged || runs.Count == 0 ? null : runs;
+            foreach (string cycleId in node.GetValues("droppedRun"))
+                if (!string.IsNullOrEmpty(cycleId) && ids.Add(cycleId))
+                    (route.DroppedRunIds = route.DroppedRunIds ?? new List<string>()).Add(cycleId);
         }
 
         private static void TryParseLong(string raw, CultureInfo ic, long defaultValue, out long value)

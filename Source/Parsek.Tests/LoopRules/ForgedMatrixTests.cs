@@ -146,6 +146,10 @@ namespace Parsek.Tests.LoopRules
                 .Gap(S5Stay, Wait(5.01e6)),
             Row(Situations.StationToPlanet, Route, "kerbin-ground-station-duna-station").Gap(S5Real, Dock(1.59e6), EdgeJump(1), Seen(20), Jump(1.59e6))
                 .Gap(S5Stay, Wait(5.01e6)),
+            Row(Situations.StationToPlanet, Loop, "kerbin-ground-station-jool-station").Gap(S5Real, Dock(1.59e6), EdgeJump(1.09), Seen(15), Jump(1.8e7))
+                .Gap(S5Stay, Wait(4.26e6)),
+            Row(Situations.StationToPlanet, Route, "kerbin-ground-station-jool-station").Gap(S5Real, Dock(1.59e6), EdgeJump(1.09), Seen(20), Jump(1.59e6))
+                .Gap(S5Stay, Wait(4.26e6)),
             Row(Situations.MoonToPlanet, Loop, "mun-ground-duna-orbit").Meets(),
             Row(Situations.MoonToPlanet, Route, "mun-ground-duna-orbit").Refused("MissingRouteProof"),
             Row(Situations.MoonToPlanet, Loop, "minmus-ground-duna-orbit").Meets(),

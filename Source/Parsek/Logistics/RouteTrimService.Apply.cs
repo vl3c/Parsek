@@ -652,6 +652,7 @@ namespace Parsek.Logistics
             to.TrueWindowsFromUT = from.TrueWindowsFromUT;
             to.ShipsFromUT = from.ShipsFromUT;
             to.OpenRuns = from.OpenRuns;
+            to.DroppedRunIds = from.DroppedRunIds;
             to.CopyLadderBaseFrom(from);
         }
 

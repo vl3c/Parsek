@@ -59,6 +59,14 @@ namespace Parsek.Tests
                 "cycle-" + (route.CompletedCycles + route.SkippedCycles).ToString(IC), 0, true);
         }
 
+        /// <summary>A route with several stops: the tick asks for each stop's delivery by its number and counts the run itself.</summary>
+        internal void InstallEveryStop()
+        {
+            RouteOrchestrator.DeliveryApplierForTesting = null;
+            RouteOrchestrator.DeliveryRowEmitterForTesting = (route, ut, e, cycleId, stop, completes) =>
+                Deliver(Pid(route.Stops[stop].Endpoint), route, ut, cycleId, stop, false);
+        }
+
         // The relay's own endpoints name the pids the rovers had when the recording was made,
         // which the game resolves by root part and place; the model is told the live rovers.
         internal void InstallMultiStop(uint pickup, uint delivery)

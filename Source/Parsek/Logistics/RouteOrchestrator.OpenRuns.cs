@@ -17,19 +17,26 @@ namespace Parsek.Logistics
     // cursor counts every launch that has passed the stop, and only an open run brings something there.
     internal static partial class RouteOrchestrator
     {
-        /// <summary>The id of the run being flown, or else of the one the route sends next: every run that began or
-        /// was held has taken one number.</summary>
+        /// <summary>The id of the run being flown, or else of the one the route sends next: that of a run the loop's
+        /// restart dropped, before a new one.</summary>
         internal static string NextCycleId(Route route) =>
-            route.FlyingRunId ?? "cycle-" + (route.CompletedCycles + route.SkippedCycles
-                + (route.OpenRuns?.Count ?? 0)).ToString(IC);
+            route.FlyingRunId ?? (route.DroppedRunIds != null ? route.DroppedRunIds[0] : NewCycleId(route));
+
+        /// <summary>An id no run has had: every run that began or was held has taken one number.</summary>
+        private static string NewCycleId(Route route) =>
+            "cycle-" + (route.CompletedCycles + route.SkippedCycles
+                + (route.OpenRuns?.Count ?? 0) + (route.DroppedRunIds?.Count ?? 0)).ToString(IC);
 
         /// <summary>
         /// The ids of the runs under way, oldest first; for a route none is noted on, the id it uses next, which is
-        /// that of the run a save from before the list has under way. Pure.
+        /// that of the run a save from before the list has under way. With <paramref name="dropped"/> the runs the
+        /// loop's restart dropped come first. Pure.
         /// </summary>
-        internal static List<string> OpenRunIds(Route route)
+        internal static List<string> OpenRunIds(Route route, bool dropped = false)
         {
             var ids = new List<string>();
+            if (dropped && route.DroppedRunIds != null)
+                ids.AddRange(route.DroppedRunIds);
             for (int i = 0; route.OpenRuns != null && i < route.OpenRuns.Count; i++)
                 ids.Add(route.OpenRuns[i].CycleId);
             if (ids.Count == 0)
@@ -47,9 +54,27 @@ namespace Parsek.Logistics
             return -1;
         }
 
-        private static void OpenRun(Route route, long cycle, string cycleId) =>
+        private static void OpenRun(Route route, long cycle, string cycleId)
+        {
             (route.OpenRuns = route.OpenRuns ?? new List<OpenRouteRun>()).Add(
                 new OpenRouteRun { Cycle = cycle, CycleId = cycleId });
+            if (route.DroppedRunIds != null && route.DroppedRunIds.Remove(cycleId) && route.DroppedRunIds.Count == 0)
+                route.DroppedRunIds = null;
+        }
+
+        /// <summary>The loop starts over: no run is under way any more, and the next ones take the ids of those that
+        /// were. Asked before the cursors are reset.</summary>
+        internal static void DropOpenRuns(Route route)
+        {
+            AdoptOpenRun(route);
+            if (HasOpenRuns(route))
+            {
+                ParsekLog.Info(Tag, $"Route runs: route {ShortIdForLog(route)} starts over, the next runs go on with " +
+                    FormatOpenRuns(route));
+                (route.DroppedRunIds = route.DroppedRunIds ?? new List<string>()).AddRange(OpenRunIds(route));
+            }
+            route.OpenRuns = null;
+        }
 
         // The last window of the run is flown. With no run left under way nothing is owed behind the first stop.
         private static void CloseRun(GhostPlaybackLogic.LoopUnit unit, Route route, long cycle)

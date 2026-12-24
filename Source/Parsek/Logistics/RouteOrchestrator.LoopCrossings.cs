@@ -417,7 +417,7 @@ namespace Parsek.Logistics
             // M6 hold reasons: the run is ELIGIBLE, so clear any prior hold NOW,
             // BEFORE EmitLoopCycle - ApplyDelivery can record an EndpointLost hold
             // INSIDE that call (endpoint lost at delivery).
-            route.ClearHold("crossing-eligible");
+            ClearHoldAtDock(route);
 
             // Eligible: emit the FULL cycle (must-fix #1). Returns false on the
             // event-log replay backstop (nothing emitted).
@@ -553,8 +553,10 @@ namespace Parsek.Logistics
 
             // Has this cycle's dispatch already fired (an earlier window of the cycle, or a run
             // the loop's restart dropped, whose id the next one takes over)? The dispatch rows
-            // carry the cycle-stable carrier stop index.
-            bool dispatchAlready = open || IsDispatchAlreadyLogged(route.Id, cycleId, dispatchCarrierStopIndex);
+            // carry the cycle-stable carrier stop index. A ship that stayed home takes over none.
+            bool dispatchAlready = open || (IsDispatchAlreadyLogged(route.Id, cycleId, dispatchCarrierStopIndex)
+                && !(route.DroppedRunIds != null
+                    && IsHeldLaunch(route, run.Unit, run.Unit.Launches.LaunchUT(cycle))));
 
             if (!dispatchAlready)
             {
@@ -572,7 +574,7 @@ namespace Parsek.Logistics
                 // Eligible + first commit of the cycle: clear any prior hold BEFORE
                 // emitting (a per-window endpoint loss can record an EndpointLost
                 // hold inside the delivery half; one clear here covers it).
-                route.ClearHold("crossing-eligible");
+                ClearHoldAtDock(route);
 
                 // Dispatch half (once per cycle): the RouteDispatched row under the carrier
                 // stop index. The origin pays at each stop, in the window's delivery half.
@@ -602,7 +604,7 @@ namespace Parsek.Logistics
                 // Cycle already committed (dispatch in the route event log): fire this
                 // window, no eligibility re-gate (a witnessed delivery is not discarded
                 // because a later re-check would fail).
-                route.ClearHold("crossing-eligible");
+                ClearHoldAtDock(route);
                 if (!open)
                     OpenRun(route, cycle, cycleId);
 
