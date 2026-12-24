@@ -236,6 +236,8 @@ Not released yet.
 
 ### Mission Rewatch
 
+- **A rewatch no longer ends when you warp over an undock** while another ship of the mission
+  still flies: the camera goes on with that ship. (REWATCH-ENDS-AT-A-WARPED-UNDOCK)
 - **Switching to another ship while you watch shows it the right way up at once,** with no camera
   turn after the switch. (REWATCH-SHIP-SWITCH-CAMERA-TURNS)
 - **After a crash in a rewatch, your save opens only once it is really put back;** a message says
