@@ -3851,8 +3851,9 @@ function waitsFor(l, Q) {
     of = (C) => C.map(({ T, m, s }) => ({ T, by: !s ? [m] : s.b == c.anc ? [s, m] : [s] }));
   if (l.kind == "hop") return [];
   if (l.kind == "same") {
-    // by a low orbit from the ground it is only that orbit that has to fit
+    // by a low orbit from the ground it is only that orbit that has to fit, and nothing when the station stays over the launch site
     const low = X.g && D;
+    if (low && TAU / Math.abs(X.o.w - Y.o.w) > 5 * KY) return [];
     return [{ T: TAU / Math.abs((low ? TAU / (4 * X.o.quarter) : X.o.w) - Y.o.w), by: low ? [Y] : [X, Y] }].filter((q) => q.T < 1e12);
   }
   if (own(l)) {
@@ -4492,7 +4493,12 @@ const ksc = () => ({ ...KSC, h: 100, stay: 10 }),
   NB = () => GD("Minmus", 0, 10),
   DS = () => OR("Duna", 60),
   DB = () => GD("Duna", 10, 40),
-  // The numbers are how the owner names a route when he gives feedback: a new one goes to the end of the last group.
+  // the loiter orbits of the recorded flight, where they are not what the rules say: with one before leaving, without one, without one on arrival
+  by = (s) => ({ ...s, dep: true }),
+  off = (s) => ({ ...s, dep: false }),
+  down = (s) => ({ ...s, arr: false }),
+  // The numbers are how the owner names a route when he gives feedback: a new one goes to the end. Third: the planet system it needs, when it
+  // cannot be flown among the stock planets. The others are there in every system.
   EXR = [
     ["From the Space Center (KSC)"],
     ["KSC to Kerbin station", () => [ksc(), KS()]],
@@ -4547,6 +4553,35 @@ const ksc = () => ({ ...KSC, h: 100, stay: 10 }),
     ["KSC, Jool station, Eeloo station", () => [ksc(), OR("Jool", 3000), OR("Eeloo", 50)]],
     ["KSC to Moho base", () => [ksc(), GD("Moho", 5, 40)]],
     ["Minmus station to Bop station", () => [NS(), OR("Bop", 30)]],
+    ["Flights players build"],
+    ["KSC to a relay station at 2,863 km, by a low orbit", () => [by(ksc()), KS(2863)]],
+    ["Minmus base to Kerbin station and back", () => [NB(), KS(), NB()]],
+    ["KSC to Mun base and back", () => [ksc(), MB(), ksc()]],
+    ["KSC to Kerbin station and back", () => [ksc(), KS(), ksc()]],
+    ["KSC to Duna base and back", () => [ksc(), DB(), ksc()]],
+    ["Kerbin station, Duna station, Ike base, Duna station", () => [KS(), DS(), GD("Ike", 0, 0), DS()]],
+    ["KSC, Laythe station, Vall station, Tylo station", () => [ksc(), OR("Laythe", 70), OR("Vall", 20), OR("Tylo", 50)]],
+    ["KSC straight to Duna base, without any orbit", () => [off(ksc()), down(DB())]],
+    ["KSC straight down to Moho base", () => [ksc(), down(GD("Moho", 5, 40))]],
+    ["Moho base straight to Kerbin station", () => [off(GD("Moho", 5, 40)), KS()]],
+    ["KSC to Ike station, by an orbit round Duna", () => [ksc(), { ...OR("Ike", 20), via: true }]],
+    ["KSC to Gilly base", () => [ksc(), GD("Gilly", 0, 30)]],
+    ["Minmus station to Mun base", () => [NS(), MB()]],
+    ["KSC to Mun station, by a low orbit", () => [by(ksc()), MS()]],
+    ["With Outer Planets Mod", null, "opm"],
+    ["KSC to Sarnus station", () => [ksc(), OR("Sarnus", 2000)], "opm"],
+    ["KSC straight to Tekto base, without an orbit", () => [off(ksc()), down(GD("Tekto", 10, 40))], "opm"],
+    ["KSC, Slate station, Eeloo base", () => [ksc(), OR("Slate", 25), GD("Eeloo", 0, 20)], "opm"],
+    ["Jool station to Eeloo base", () => [OR("Jool", 3000), GD("Eeloo", 0, 20)], "opm"],
+    ["KSC to Tal station", () => [ksc(), OR("Tal", 8)], "opm"],
+    ["Polta base to Priax base", () => [GD("Polta", 0, 20), GD("Priax", 0, 60)], "opm"],
+    ["KSC straight to Thatmo base, without an orbit", () => [off(ksc()), down(GD("Thatmo", 0, 20))], "opm"],
+    ["Neidon station to Thatmo station", () => [OR("Neidon", 310), OR("Thatmo", 45)], "opm"],
+    ["KSC, Nissee station and back", () => [ksc(), OR("Nissee", 10), ksc()], "opm"],
+    ["Karen station to Plock base", () => [OR("Karen", 15), GD("Plock", 0, 20)], "opm"],
+    ["KSC to Plock station", () => [ksc(), OR("Plock", 20)], "opm"],
+    ["Urlum station to Neidon station", () => [OR("Urlum", 380), OR("Neidon", 310)], "opm"],
+    ["Hale station to Ovok station", () => [OR("Hale", 5), OR("Ovok", 8)], "opm"],
   ];
 
 // ---- whole routes: the page part
@@ -5213,6 +5248,7 @@ function lineUp(l, by) {
   if (l.kind == "same" && !b) return `${cap(a)} stands right for a ship in the low orbit`;
   if (l.kind == "same" && l.X.g) return `${cap(b)} passes over ${a}`;
   if (l.kind == "same" && l.Y.g) return `${cap(a)} passes the place where the way down to ${b} begins`;
+  if (b && l.c.still) return `${cap(a)} and ${b} always stand in the same position to each other, so a ${loop() ? "copy" : "ship"} can leave on every lap round ${a},`;
   return b ? `${cap(a)} and ${b} line up` : `${cap(a)} is in the right place`;
 }
 // the sentence about the ships that are under way at once, or nothing when it is one at a time. Where all of Q are, there are more than Q shows
@@ -5221,7 +5257,7 @@ function atOnce(Q, flight, gap) {
     all = n == Q.length ? Math.max(n, Math.ceil(flight / gap)) : n;
   return n > 1 ? ` One flight takes ${dur(flight)}, so up to ${all} ${loop() ? "copies" : "ships"} are under way at once.` : "";
 }
-const nth = (n) => (n == 2 ? "second" : n == 3 ? "third" : n + "th");
+const nth = (n) => (n == 2 ? "second" : n == 3 ? "third" : n + (n % 100 > 10 && n % 100 < 14 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th"));
 function whyBetween(R, Q, old) {
   if (Q.length < 2) return "";
   const c = cad(Q),
@@ -5326,13 +5362,14 @@ function nums() {
     g = gaps(N),
     lo = Math.min(...g),
     hi = Math.max(...g),
+    circling = av((r) => sum(r, "circ", "circ2") - far(r)),
     one = copy1().toLowerCase().trim();
   f.innerHTML =
     `<div class="big"><b>${c ? dur(c) : "only once"}</b><span>between ${loop() ? "launches" : "deliveries"}, on average${c && hi > 1.5 * lo ? ` (from ${dur(lo)} to ${dur(hi)})` : ""}</span><p>${whyBetween(R, N, mo == "old")}</p></div>` +
     [
       [dur(av((r) => r.end - r.L)), `for one ${one}, from start to end`],
       [dur(av((r) => sum(r, "trip", "in", "out", "past", "up", "down"))), "of that is flying"],
-      [dur(av((r) => sum(r, "circ", "circ2") - far(r))), "is circling"],
+      [dur(circling < 30 ? 0 : circling), "is circling"],
       [dur(av((r) => sum(r, "wait") + far(r))), "is waiting: docked, on the ground or far out"],
       ...(loop()
         ? []
@@ -5852,23 +5889,27 @@ E("rst").onclick = (e) => {
   else ST.splice(i - 1, 0, ...ST.splice(i, 1));
   redo();
 };
-{
+const here = (e) => !e[2] || e[2] == SYS; // an example, or a group of them, that this planet system has
+function examples() {
   let n = 0;
   E("rex").innerHTML =
-    EXR.map(([t, f], i) =>
-      f
-        ? `<button type="button" data-i="${i}">${++n}. ${t}</button>`
-        : `${i ? "</div></div>" : ""}<div><p class="l">${t}</p><div class="exg">`,
-    ).join("") + "</div></div>";
+    EXR.map((e, i) => {
+      if (e[1]) return ++n && here(e) ? `<button type="button" data-i="${i}">${n}. ${e[0]}</button>` : "";
+      return here(e) ? `${i ? "</div></div>" : ""}<div><p class="l">${e[0]}</p><div class="exg">` : "";
+    }).join("") + "</div></div>";
 }
+examples();
 // ---- the name of what is shown, over the results
 const NUM = EXR.map((e, i) => (e[1] ? i : -1)).filter((i) => i >= 0),
   same1 = (S, Q) => S.length == Q.length && S.every((s, i) => keyOf(s) == keyOf(Q[i]) && ["past", "tour", "own", "wl"].every((k) => (s[k] || 0) == (Q[i][k] || 0))),
-  // the number of the example that the list of stops is, 0 for a route of one's own
-  number = () => 1 + NUM.findIndex((i) => EXR[i][0] && same1(ST, EXR[i][1]()));
+  ENDINGS = ["dep", "arr", "via"],
+  same2 = (S, Q) => same1(S, Q) && S.every((s, i) => ENDINGS.every((k) => (s[k] ?? null) == (Q[i][k] ?? null))),
+  // the number of the example that the list of stops is, with the same loiter orbits when there is one, 0 for a route of one's own
+  find = (f) => 1 + NUM.findIndex((i) => here(EXR[i]) && f(ST, EXR[i][1]())),
+  number = () => find(same2) || find(same1);
 function heading() {
   const n = BK ? 0 : number(),
-    changed = n && EXR[NUM[n - 1]][1]().some((s, i) => ["dep", "arr", "via"].some((k) => ST[i][k] != null && ST[i][k] != s[k]));
+    changed = n && !same2(ST, EXR[NUM[n - 1]][1]());
   E("rname").textContent = n
     ? `${n}. ${EXR[NUM[n - 1]][0]}${changed ? ", with other loiter orbits" : ""}`
     : R
@@ -5885,6 +5926,7 @@ function heading() {
 const go2 = (id) => E(id).scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" });
 E("rlist").onclick = () => go2("rexs");
 function load(i, show) {
+  if (!here(EXR[i])) system(EXR[i][2]);
   ST = EXR[i][1]();
   BK = false;
   vw = "auto";
@@ -5990,6 +6032,11 @@ function fromLink() {
     h = decodeURIComponent(location.hash);
   } catch (e) {
     return false;
+  }
+  // the number of an example alone, as in #59
+  if ((m = /^#(\d+)$/.exec(h)) && NUM[m[1] - 1]) {
+    load(NUM[m[1] - 1], true);
+    return true;
   }
   if (!(m = /^#stops=([^&]+)/.exec(h))) return false;
   const was = SYS;
@@ -6112,6 +6159,7 @@ function system(name) {
   useSystem(name);
   newBodies();
   systems();
+  examples();
 }
 const systems = () =>
   seg("sys", Object.entries(SYSTEMS), SYS, (v) => {

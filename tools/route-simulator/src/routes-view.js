@@ -662,6 +662,7 @@ function lineUp(l, by) {
   if (l.kind == "same" && !b) return `${cap(a)} stands right for a ship in the low orbit`;
   if (l.kind == "same" && l.X.g) return `${cap(b)} passes over ${a}`;
   if (l.kind == "same" && l.Y.g) return `${cap(a)} passes the place where the way down to ${b} begins`;
+  if (b && l.c.still) return `${cap(a)} and ${b} always stand in the same position to each other, so a ${loop() ? "copy" : "ship"} can leave on every lap round ${a},`;
   return b ? `${cap(a)} and ${b} line up` : `${cap(a)} is in the right place`;
 }
 // the sentence about the ships that are under way at once, or nothing when it is one at a time. Where all of Q are, there are more than Q shows
@@ -670,7 +671,7 @@ function atOnce(Q, flight, gap) {
     all = n == Q.length ? Math.max(n, Math.ceil(flight / gap)) : n;
   return n > 1 ? ` One flight takes ${dur(flight)}, so up to ${all} ${loop() ? "copies" : "ships"} are under way at once.` : "";
 }
-const nth = (n) => (n == 2 ? "second" : n == 3 ? "third" : n + "th");
+const nth = (n) => (n == 2 ? "second" : n == 3 ? "third" : n + (n % 100 > 10 && n % 100 < 14 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th"));
 function whyBetween(R, Q, old) {
   if (Q.length < 2) return "";
   const c = cad(Q),
@@ -775,13 +776,14 @@ function nums() {
     g = gaps(N),
     lo = Math.min(...g),
     hi = Math.max(...g),
+    circling = av((r) => sum(r, "circ", "circ2") - far(r)),
     one = copy1().toLowerCase().trim();
   f.innerHTML =
     `<div class="big"><b>${c ? dur(c) : "only once"}</b><span>between ${loop() ? "launches" : "deliveries"}, on average${c && hi > 1.5 * lo ? ` (from ${dur(lo)} to ${dur(hi)})` : ""}</span><p>${whyBetween(R, N, mo == "old")}</p></div>` +
     [
       [dur(av((r) => r.end - r.L)), `for one ${one}, from start to end`],
       [dur(av((r) => sum(r, "trip", "in", "out", "past", "up", "down"))), "of that is flying"],
-      [dur(av((r) => sum(r, "circ", "circ2") - far(r))), "is circling"],
+      [dur(circling < 30 ? 0 : circling), "is circling"],
       [dur(av((r) => sum(r, "wait") + far(r))), "is waiting: docked, on the ground or far out"],
       ...(loop()
         ? []
@@ -1301,23 +1303,27 @@ E("rst").onclick = (e) => {
   else ST.splice(i - 1, 0, ...ST.splice(i, 1));
   redo();
 };
-{
+const here = (e) => !e[2] || e[2] == SYS; // an example, or a group of them, that this planet system has
+function examples() {
   let n = 0;
   E("rex").innerHTML =
-    EXR.map(([t, f], i) =>
-      f
-        ? `<button type="button" data-i="${i}">${++n}. ${t}</button>`
-        : `${i ? "</div></div>" : ""}<div><p class="l">${t}</p><div class="exg">`,
-    ).join("") + "</div></div>";
+    EXR.map((e, i) => {
+      if (e[1]) return ++n && here(e) ? `<button type="button" data-i="${i}">${n}. ${e[0]}</button>` : "";
+      return here(e) ? `${i ? "</div></div>" : ""}<div><p class="l">${e[0]}</p><div class="exg">` : "";
+    }).join("") + "</div></div>";
 }
+examples();
 // ---- the name of what is shown, over the results
 const NUM = EXR.map((e, i) => (e[1] ? i : -1)).filter((i) => i >= 0),
   same1 = (S, Q) => S.length == Q.length && S.every((s, i) => keyOf(s) == keyOf(Q[i]) && ["past", "tour", "own", "wl"].every((k) => (s[k] || 0) == (Q[i][k] || 0))),
-  // the number of the example that the list of stops is, 0 for a route of one's own
-  number = () => 1 + NUM.findIndex((i) => EXR[i][0] && same1(ST, EXR[i][1]()));
+  ENDINGS = ["dep", "arr", "via"],
+  same2 = (S, Q) => same1(S, Q) && S.every((s, i) => ENDINGS.every((k) => (s[k] ?? null) == (Q[i][k] ?? null))),
+  // the number of the example that the list of stops is, with the same loiter orbits when there is one, 0 for a route of one's own
+  find = (f) => 1 + NUM.findIndex((i) => here(EXR[i]) && f(ST, EXR[i][1]())),
+  number = () => find(same2) || find(same1);
 function heading() {
   const n = BK ? 0 : number(),
-    changed = n && EXR[NUM[n - 1]][1]().some((s, i) => ["dep", "arr", "via"].some((k) => ST[i][k] != null && ST[i][k] != s[k]));
+    changed = n && !same2(ST, EXR[NUM[n - 1]][1]());
   E("rname").textContent = n
     ? `${n}. ${EXR[NUM[n - 1]][0]}${changed ? ", with other loiter orbits" : ""}`
     : R
@@ -1334,6 +1340,7 @@ function heading() {
 const go2 = (id) => E(id).scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" });
 E("rlist").onclick = () => go2("rexs");
 function load(i, show) {
+  if (!here(EXR[i])) system(EXR[i][2]);
   ST = EXR[i][1]();
   BK = false;
   vw = "auto";
@@ -1439,6 +1446,11 @@ function fromLink() {
     h = decodeURIComponent(location.hash);
   } catch (e) {
     return false;
+  }
+  // the number of an example alone, as in #59
+  if ((m = /^#(\d+)$/.exec(h)) && NUM[m[1] - 1]) {
+    load(NUM[m[1] - 1], true);
+    return true;
   }
   if (!(m = /^#stops=([^&]+)/.exec(h))) return false;
   const was = SYS;
@@ -1561,6 +1573,7 @@ function system(name) {
   useSystem(name);
   newBodies();
   systems();
+  examples();
 }
 const systems = () =>
   seg("sys", Object.entries(SYSTEMS), SYS, (v) => {

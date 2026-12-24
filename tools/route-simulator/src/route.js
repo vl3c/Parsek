@@ -861,8 +861,9 @@ function waitsFor(l, Q) {
     of = (C) => C.map(({ T, m, s }) => ({ T, by: !s ? [m] : s.b == c.anc ? [s, m] : [s] }));
   if (l.kind == "hop") return [];
   if (l.kind == "same") {
-    // by a low orbit from the ground it is only that orbit that has to fit
+    // by a low orbit from the ground it is only that orbit that has to fit, and nothing when the station stays over the launch site
     const low = X.g && D;
+    if (low && TAU / Math.abs(X.o.w - Y.o.w) > 5 * KY) return [];
     return [{ T: TAU / Math.abs((low ? TAU / (4 * X.o.quarter) : X.o.w) - Y.o.w), by: low ? [Y] : [X, Y] }].filter((q) => q.T < 1e12);
   }
   if (own(l)) {

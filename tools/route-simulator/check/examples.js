@@ -1,4 +1,4 @@
-// Every numbered example of the page, both views, against the launches written down in examples.json: what a change of the
+// Every numbered example of the page, Ideal as a supply route and as a looped mission and Today's game, against the launches written down in examples.json: what a change of the
 // rules moves shows up here. The numbers of the examples never change.
 //   node check/examples.js          compare (under 2 seconds)
 //   node check/examples.js --write  write examples.json again, after a change that was meant
@@ -21,19 +21,25 @@ const ship = (r) => ({
 });
 const out = {};
 let n = 0;
-for (const [name, stops] of EXR) {
+for (const [name, stops, system = STOCK] of EXR) {
   if (!stops) continue;
+  useSystem(system);
   const S = stops(),
-    R = build(S, false);
-  setEnds(R, S);
-  const how = methods(R).map((m) => m.id);
-  out[++n + ". " + name] = { how: how.join(", "), ideal: runsNew(R, RUNS).map(ship), today: notToday(R) ? [] : runsOld(R, RUNS).map(ship) };
+    fly = (replay) => {
+      useReplay(replay);
+      const R = build(S, false);
+      setEnds(R, S);
+      return R;
+    },
+    R = fly("route"),
+    e = { how: methods(R).map((m) => m.id).join(", "), ideal: runsNew(R, RUNS).map(ship), today: notToday(R) ? [] : runsOld(R, RUNS).map(ship) };
+  out[++n + ". " + name] = { ...e, loop: runsNew(fly("loop"), RUNS).map(ship) };
 }
 const line = (o) => JSON.stringify(o),
   text =
     "{\n" +
     Object.entries(out)
-      .map(([k, e]) => `${line(k)}: {"how": ${line(e.how)},\n${["ideal", "today"].map((v) => ` ${line(v)}: [${e[v].map((r) => "\n  " + line(r)).join(",")}]`).join(",\n")}}`)
+      .map(([k, e]) => `${line(k)}: {"how": ${line(e.how)},\n${["ideal", "loop", "today"].map((v) => ` ${line(v)}: [${e[v].map((r) => "\n  " + line(r)).join(",")}]`).join(",\n")}}`)
       .join(",\n") +
     "\n}\n";
 if (process.argv[2] == "--write") {
@@ -51,7 +57,7 @@ if (process.argv[2] == "--write") {
   const want = JSON.parse(fs.readFileSync(FILE, "utf8"));
   let bad = 0;
   for (const k of Object.keys({ ...want, ...out }))
-    for (const v of ["how", "ideal", "today"]) {
+    for (const v of ["how", "ideal", "loop", "today"]) {
       const a = (want[k] || {})[v],
         b = (out[k] || {})[v];
       if (a && b && same(a, b)) continue;

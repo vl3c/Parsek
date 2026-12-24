@@ -1,6 +1,6 @@
 // The Ideal launches of every numbered example as JSON, to compare them with the launches of the game or of another program.
 //   node check/launches.js [stock|opm] [route|loop]
-// The examples are missions of the stock planets; with opm the same ones are flown among the planets of Outer Planets Mod.
+// With stock the examples from "With Outer Planets Mod" on are left out. With opm all of them are flown among the planets of that mod.
 // For each example: every place in the order of the flight, and the first 6 ships. All times in seconds from the start of the game's clock.
 // start: the ship leaves its first place. For every trip: leaves, launch (the path to the next place begins), arrives (it ends), docks.
 require("./rules.js")();
@@ -12,15 +12,18 @@ if (!SYSTEMS[system] || !["route", "loop"].includes(replay)) {
 useSystem(system);
 useReplay(replay);
 const s = (t) => Math.round(t * 10) / 10,
-  stop = ({ b, g, h, lat, lon, own, past, tour }) => ({
+  stop = ({ b, g, h, lat, lon, own, past, tour, dep, arr, via }) => ({
     body: b,
     ...(g ? { ground: true, lat, lon } : { height: h }),
     ...(own ? { own: true } : {}),
     ...(past ? { past } : {}),
     ...(tour ? { tour } : {}),
+    // the loiter orbits that the example sets: before leaving, on arrival, and round the planet on the way to its moon
+    ...Object.fromEntries(Object.entries({ dep, arr, via }).filter(([, v]) => v != null)),
   }),
   name = (p) => (typeof p == "string" ? p : `stop ${p.no}`);
-const out = EXR.filter((e) => e[1]).map(([title, stops], i) => {
+const out = EXR.filter((e) => e[1]).flatMap(([title, stops, only], i) => {
+  if (only && only != system) return [];
   const S = stops(),
     R = build(S, false);
   setEnds(R, S);
