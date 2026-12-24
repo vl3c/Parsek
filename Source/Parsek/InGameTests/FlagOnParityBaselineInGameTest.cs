@@ -189,7 +189,7 @@ namespace Parsek.InGameTests
                     + "diff against (none stamped)");
                 MapRenderProbe.SynthesizedConicParitySample synth =
                     MapRenderProbe.ComputeSynthesizedConicParity(
-                        renderedOrbit, kerbin, seed, seedBody, loopShift, liveUT, effUT);
+                        renderedOrbit, kerbin, seed, seedBody, loopShift, liveUT, liveUT);
                 InGameAssert.IsTrue(synth.Sampled,
                     "SYNTHESIZED oracle must SAMPLE the rendered-vs-seed diff; skipReason="
                     + (synth.SkipReason ?? "(none)"));
