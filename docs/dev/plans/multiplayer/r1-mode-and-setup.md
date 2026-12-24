@@ -2266,6 +2266,8 @@ removed" answered minutes before.
   - Patches of parts alone do not make an unknown folder a gameplay mod, because players keep small patches of
     their own; what one changes in a counted part is found by R1-20. A patch that copies or makes a part
     (`+PART`) does.
+  - The mod page fits 1280x720 at every UI scale: its list is as high as the rest of the page leaves (220 units at most),
+    and where that is under 120 the rows stand in the scroll list that then holds the whole page.
   - The texts of R1-20 say "this game" where the game has a table of its own.
   - `content.cfg` that is gone from the shared folder together with `race.cfg` is put back with it, before it
     (`RaceSync.Heal`). One that is gone alone is not noticed; confirming the folder in Settings puts it back.

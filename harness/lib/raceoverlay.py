@@ -57,6 +57,8 @@ RACE_SHARED_TOKEN = "${raceShared}"
 NEWER_RACE_NODE: Tuple[str, ...] = (
     "SCENARIO", "{", "\tname = " + RACE_SCENARIO_NAME, "\tscene = 7, 5, 8, 6",
     "\traceLinkFormat = 99", "}")
+# Seven decimals and a Z, 2026-06-12T22:09:56.1981610Z; group 2 is the last digit.
+_TIMESTAMP_RE = _re.compile(r"(?m)^([ \t]*persistentTimestamp[ \t]*=[ \t]*[0-9T:.-]*)([0-9])(?=Z?[ \t]*\r?$)")
 _NAME_RE = _re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
 
 
@@ -157,13 +159,21 @@ def splice_race_node(save_text: str, node_lines: List[str]) -> str:
     return newline.join(lines)
 
 
+def with_other_timestamp(save_text: str) -> str:
+    """The save with the last digit of `persistentTimestamp` changed. KSPCommunityFixes
+    loads the last save the game wrote from memory while the file still has that save's
+    line, so an edit under a running game needs another one to be read at all."""
+    return _TIMESTAMP_RE.sub(lambda m: m.group(1) + str((int(m.group(2)) + 1) % 10), save_text, count=1)
+
+
 def add_newer_race(save_text: str) -> str:
-    """The save with a race mark of a format no Parsek has yet (NEWER_RACE_NODE)."""
-    return splice_race_node(save_text, list(NEWER_RACE_NODE))
+    """The save, edited under a running game, with a race mark of a format no Parsek has
+    yet (NEWER_RACE_NODE)."""
+    return with_other_timestamp(splice_race_node(save_text, list(NEWER_RACE_NODE)))
 
 
 def without_race(save_text: str) -> str:
-    """The save without its race mark: a single-player save."""
+    """The save, edited under a running game, without its race mark: a single-player save."""
     newline = "\r\n" if "\r\n" in save_text else "\n"
     lines = _split(save_text.lstrip("\ufeff"))
     game = find_node(lines, "GAME")
@@ -172,7 +182,7 @@ def without_race(save_text: str) -> str:
         raise RaceOverlayError("the save holds %d %s nodes, expected one"
                                % (len(nodes), RACE_SCENARIO_NAME))
     start, end = nodes[0]
-    return newline.join(lines[:start] + lines[end:])
+    return with_other_timestamp(newline.join(lines[:start] + lines[end:]))
 
 
 def check_handover(save_text: str, slot: int) -> None:

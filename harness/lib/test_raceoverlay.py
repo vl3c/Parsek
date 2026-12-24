@@ -18,7 +18,7 @@ import run  # noqa: E402
 
 NODE = ("SCENARIO\n{\n\tname = ParsekRaceScenario\n\tscene = 7, 8, 5, 6\n\traceId = r1\n"
         "\tplayerId = p1\n\tsiteSlot = 1\n\tRACE_FACTS\n\t{\n\t\tn = 2\n\t}\n}\n")
-SAVE = ("GAME\n{\n\tversion = 1.12.5\n\tPARAMETERS\n\t{\n\t}\n"
+SAVE = ("GAME\n{\n\tversion = 1.12.5\n\tpersistentTimestamp = 2026-06-12T22:09:56.1981610Z\n\tPARAMETERS\n\t{\n\t}\n"
         "\tSCENARIO\n\t{\n\t\tname = Funding\n\t\tfunds = 25000\n\t}\n"
         "\tSCENARIO\n\t{\n\t\tname = ParsekScenario\n\t\tSCENARIO\n\t\t{\n\t\t\tname = inner\n\t\t}\n\t}\n"
         "\tFLIGHTSTATE\n\t{\n\t\tUT = 12.5\n\t}\n}\n")
@@ -231,9 +231,26 @@ class StageTests(unittest.TestCase):
         self._write(save, "persistent.sfs", "\ufeff" + self._read(save, "persistent.sfs"))
         row = run.run_harness_step(step, 3, "0004", self.instance, self.logger, spec=spec)
         self.assertTrue(row["met"], row)
+        # Another timestamp, or KSPCommunityFixes loads the race save from memory.
+        self._write(self.template, "persistent.sfs", SAVE.replace("56.1981610Z", "56.1981611Z"))
         self.assertEqual(self._tree(self.template), self._tree(save))
         again = run.run_harness_step(step, 3, "0004", self.instance, self.logger, spec=spec)
         self.assertFalse(again["met"])
+
+    def test_the_timestamp_is_another_one_in_every_committed_save(self):
+        saves = os.path.join(run.FIXTURES_DIR, "saves")
+        for name in sorted(os.listdir(saves)):
+            path = os.path.join(saves, name, "persistent.sfs")
+            if not os.path.isfile(path):
+                continue
+            with open(path, "rb") as fh:
+                text = fh.read(4096).decode("utf-8", "ignore")
+            if "persistentTimestamp" in text:
+                old, new = text.splitlines(), ro.with_other_timestamp(text).splitlines()
+                changed = [(a, b) for a, b in zip(old, new) if a != b]
+                self.assertEqual((len(old), 1), (len(new), len(changed)), name)
+                self.assertIn("persistentTimestamp = ", changed[0][1])
+        self.assertEqual("GAME\n{\n}\n", ro.with_other_timestamp("GAME\n{\n}\n"))
 
     def test_a_plain_lane_is_untouched(self):
         for race in (False, True):

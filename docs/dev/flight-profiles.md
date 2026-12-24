@@ -2505,7 +2505,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | RACE-26-no-retakes-rewind | operator | cs-career-mc1 | b4_reentry_career | Kerbin | rewind-to-launch, save, warp, scene-change | - | LIVE-PROVEN 2026-12-24 |
 | RACE-27-refly-seen-by-rival | operator | cs-career-mun4 | seam | Kerbin, Mun | re-fly, reload, save, warp, scene-change +1 | - | LIVE-PROVEN 2026-12-24 |
 | RACE-28-older-saves-refused | operator | fresh-career | seam | Kerbin | warp, scene-change, new-game | RaceSaveLoad | AUTHORED 2026-12-24, NEVER FLOWN |
-| RACE-29-gameplay-mods | operator | fresh-sandbox | seam | Kerbin | reload, warp, scene-change, new-game | - | AUTHORED 2026-12-24, NEVER FLOWN |
+| RACE-29-gameplay-mods | operator | fresh-sandbox | seam | Kerbin | reload, warp, scene-change, new-game | - | AUTHORED 2026-12-24, NOT GREEN YET |
 | RACE-3-rival-ghosts-flight | operator | fresh-career | seam | Kerbin | rewind-to-launch, save, warp +2 | - | LIVE-PROVEN 2026-12-23 |
 | RACE-4-isolation-whole-save | operator | fresh-career | seam | Kerbin | reload, save, warp, scene-change, new-game | - | LIVE-PROVEN 2026-12-23 |
 | RACE-6-two-saves-in-turn | operator | fresh-career | seam | Kerbin | reload, save, warp, scene-change, new-game | - | LIVE-PROVEN 2026-12-24 |

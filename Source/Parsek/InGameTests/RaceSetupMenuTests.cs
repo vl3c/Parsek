@@ -226,6 +226,20 @@ namespace Parsek.InGameTests
                     yield return Click("Next");
                     CheckFits();
                     yield return Shot("r128-create-mods" + Suffix(scale));
+                    if (Shows(RaceSetupText.GameplayMods))
+                    {
+                        // With the refusal under the list the page is at its tallest.
+                        DialogGUIToggle first = Ticks()[0], relaxed = Toggle(RaceSetupText.OthersUnscored), strict = Toggle(RaceSetupText.OthersRefused);
+                        strict.toggle.isOn = true;
+                        first.toggle.isOn = false;
+                        yield return Click("Next");
+                        InGameAssert.AreEqual(RaceSetupPage.CreateMods, dialog.Page, "Next stays with a refusal");
+                        CheckFits();
+                        yield return Shot("r128-create-mods-refused" + Suffix(scale));
+                        first.toggle.isOn = true;
+                        relaxed.toggle.isOn = true;
+                        yield return Frames(3);
+                    }
                     yield return Click("Next");
                     CheckFits();
                     yield return Shot("r115-create-2" + Suffix(scale));

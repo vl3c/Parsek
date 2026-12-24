@@ -14,6 +14,8 @@ namespace Parsek
     {
         // One left edge for every field and switch of a page, also inside a scroll list.
         private const float RowWidth = 440f, FieldWidth = 300f;
+        /// <summary>The page of the mods without its list, with a refusal of three lines (RACE-21 measured 285 with a line that is empty).</summary>
+        private const float ModsPageRest = 315f;
         private const int MaxPathTyped = 400, PathShown = 46;
         internal const string PathEndsIn = "\nIt ends in ";
         // Stock's text on the picture of a career is longer and has a style of its own.
@@ -80,27 +82,40 @@ namespace Parsek
             return parts;
         }
 
+        /// <summary>
+        /// The height of the list of mods where the window has <paramref name="room"/> units of height; 0 when too little
+        /// is left for a list of its own, and the rows then stand in the page's (<see cref="ToFit"/>).
+        /// </summary>
+        internal static float ModListHeight(float room)
+        {
+            float left = room - ModsPageRest;
+            return left < 120f ? 0f : Math.Min(left, 220f);
+        }
+
         /// <summary>The gameplay mods of this install, a tick each, and who can play without them (multiplayer plan R1-28).</summary>
         private List<DialogGUIBase> CreateModsPage()
         {
+            float listHeight = ModListHeight(Room());
             var parts = new List<DialogGUIBase> { new DialogGUILabel("Gameplay mods of the game:", true) };
             if (create.Mods.Count == 0)
                 parts.Add(WhiteLabel(RaceSetupText.NoGameplayMods));
             else
             {
                 parts.Add(WhiteLabel(RaceSetupText.GameplayMods));
-                var rows = new List<DialogGUIBase>
-                {
-                    // First in the layout, as in stock's own lists.
-                    new DialogGUIContentSizer(ContentSizeFitter.FitMode.Unconstrained, ContentSizeFitter.FitMode.PreferredSize, true),
-                };
-                rows.AddRange(create.Mods.ConvertAll(mod => (DialogGUIBase)new DialogGUIToggle(create.HasMod(mod), () => create.ModLabel(mod), on =>
+                List<DialogGUIBase> rows = create.Mods.ConvertAll(mod => (DialogGUIBase)new DialogGUIToggle(create.HasMod(mod), () => create.ModLabel(mod), on =>
                 {
                     create.SetMod(mod, on);
                     createAnswer = " ";
-                }, RowWidth - 20f, 34f)));
-                parts.Add(new DialogGUIScrollList(new Vector2(480f, 220f), false, true,
-                    new DialogGUIVerticalLayout(10f, 100f, 4f, new RectOffset(6, 24, 10, 10), TextAnchor.UpperLeft, rows.ToArray())));
+                }, RowWidth - 20f, 34f));
+                if (listHeight == 0f)
+                    parts.AddRange(rows);
+                else
+                {
+                    // First in the layout, as in stock's own lists.
+                    rows.Insert(0, new DialogGUIContentSizer(ContentSizeFitter.FitMode.Unconstrained, ContentSizeFitter.FitMode.PreferredSize, true));
+                    parts.Add(new DialogGUIScrollList(new Vector2(480f, listHeight), false, true,
+                        new DialogGUIVerticalLayout(10f, 100f, 4f, new RectOffset(6, 24, 10, 10), TextAnchor.UpperLeft, rows.ToArray())));
+                }
             }
             parts.Add(WhiteLabel(RaceSetupText.NeverListed));
             parts.Add(new DialogGUILabel("Players who differ:", true));
@@ -460,6 +475,9 @@ namespace Parsek
             return field.GetComponent<TMP_InputField>().text;
         }
 
+        /// <summary>The height of the screen in the window's own units, which follow KSP's UI Scale.</summary>
+        private static float Room() => Screen.height / UIMasterController.Instance.uiScale;
+
         /// <summary>
         /// The parts as they are when a window of <paramref name="height"/> fits the screen at this UI
         /// scale; else all but the buttons in a list that scrolls, so they stay within reach.
@@ -467,7 +485,7 @@ namespace Parsek
         private static List<DialogGUIBase> ToFit(List<DialogGUIBase> parts, float height)
         {
             const float titleAndButtons = 90f;
-            float room = Screen.height / UIMasterController.Instance.uiScale;
+            float room = Room();
             if (height <= room)
                 return parts;
             DialogGUIBase buttons = parts[parts.Count - 1];

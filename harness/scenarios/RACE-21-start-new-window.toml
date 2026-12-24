@@ -9,7 +9,9 @@ tier = "operator"
 # "MenuNavigation" lock (todo MP-START-NEW-WINDOW); fixed. LIVE-PROVEN 2026-12-23
 # (`2026-12-23_1011` at 422c41a58b, 3 of 3 cells, 64 s, 27 pictures); the checks added since have not
 # flown: the notes on Continue, which save it picks, the free drive letter, and the room beside "Check again".
-# CHANGED 2026-12-24 for the mod page (R1-28), NOT FLOWN SINCE.
+# CHANGED 2026-12-24 for the mod page (R1-28). `2026-12-24_2204` PARSEK-FAIL, 2 of 3 cells: that page was
+# 758 px high at UI scale 1.5 on a 720 px screen. Its list is shorter there now, and gone into the page's own at 2;
+# NOT FLOWN SINCE.
 #
 # WHAT IT PROVES. At the live main menu, Start New opens Parsek's Singleplayer / Multiplayer
 # window; Singleplayer leads to stock's own new game window with stock's lock; Multiplayer to
@@ -35,7 +37,7 @@ tier = "operator"
 # r114-stock-new-game (does ours look like stock's: button row on the bottom edge, white
 # explanations?), r114-multiplayer, r114-continue and
 # r114-continue-end (readable rows, no note cut short; the game's name shows its angle brackets
-# as typed), r115-create-1, r128-create-mods, r128-create-mods-mixed and r128-create-mods-refused (are
+# as typed), r115-create-1, r128-create-mods, r128-create-mods-mixed and r128-create-mods-refused (the first and the last also at scale 1.5 and 2; are
 # names, versions and part counts readable, and is it plain what a tick does?), r115-create-2 (is it plain that this is your
 # color and suit?), r117-join-1, r117-join-2 (who has the
 # greyed suit? has "Check again" the room of the other buttons beside its text?), r117-start-over, r115-difficulty (stock's own; it may run off the screen), and
