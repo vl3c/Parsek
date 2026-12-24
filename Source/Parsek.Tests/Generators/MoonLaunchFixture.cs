@@ -57,6 +57,9 @@ namespace Parsek.Tests.Generators
             /// <summary>A capture burn low over a body with no air: the engine still runs when the ship is in
             /// orbit, so the second half of the burn is not Approach.</summary>
             internal bool BurnsOnInOrbit;
+            /// <summary>With <see cref="LandInTheEnd"/>: from the top of the descent on the ship brakes to a slow drop
+            /// over one place and stands there, instead of falling to the ground on its orbit.</summary>
+            internal bool BrakesOverTheSite;
             /// <summary>The trip's flight time as a fraction of the Hohmann time; NaN: the cheapest.</summary>
             internal double FlightTimeOfHohmann = double.NaN;
             /// <summary>Stock's rotation angle of the target at UT 0, which puts the air samples over the
@@ -77,6 +80,9 @@ namespace Parsek.Tests.Generators
             internal List<Arc> TargetArcs;
             /// <summary>The start and end of each stretch in the target's air.</summary>
             internal List<double> AirStartUTs = new List<double>(), AirEndUTs = new List<double>();
+            /// <summary>Set: from here on the ship is on no orbit but brakes to its landing place
+            /// (<see cref="Options.BrakesOverTheSite"/>).</summary>
+            internal double BrakesFromUT = double.NaN;
             /// <summary>The body the recording starts at; the launch moon unless a test cut the start off.</summary>
             internal string StartBody;
             /// <summary>Kerbin-relative hyperbolic excess velocity of the recorded departure (m/s).</summary>
@@ -538,7 +544,49 @@ namespace Parsek.Tests.Generators
             c.Segments.Add(Seg(fall, target, leave, air));
             c.AirStartUTs.Add(air);
             c.AirEndUTs.Add(leave + InboundOffset(fall, leave, halfFall, low + 20000.0));
+            if (c.Opt.BrakesOverTheSite)
+            {
+                c.BrakesFromUT = air;
+                c.AirEndUTs[c.AirEndUTs.Count - 1] = air + BrakeSeconds + SiteDropFrom / SiteDropSpeed;
+            }
             c.EndUT = c.AirEndUTs[c.AirEndUTs.Count - 1] + 30.0;
+        }
+
+        /// <summary>The braking descent: this long from the top of it to <see cref="SiteDropFrom"/> metres over the
+        /// landing place, then straight down at <see cref="SiteDropSpeed"/> to altitude 0.</summary>
+        internal const double BrakeSeconds = 120.0, SiteDropFrom = 8000.0, SiteDropSpeed = 50.0;
+
+        // Metres on the axes fixed to the target's ground.
+        private static Vector3d OnGroundAxes(TrajectoryPoint p, double bodyRadius)
+        {
+            double la = p.latitude * Math.PI / 180.0, lo = p.longitude * Math.PI / 180.0, r = bodyRadius + p.altitude;
+            return new Vector3d(r * Math.Cos(la) * Math.Cos(lo), r * Math.Cos(la) * Math.Sin(lo), r * Math.Sin(la));
+        }
+
+        // Over the ground: a cubic from the orbit's place and speed at the top of the descent to the drop, then down.
+        // The landing place lies where an even braking to a stop ends.
+        private static TrajectoryPoint Braking(Chain c, double ut)
+        {
+            double body = SplitRuleV4.BodyOf(c.Opt.Target).Radius, top = c.BrakesFromUT, t = ut - top;
+            Vector3d p0 = OnGroundAxes(OnTheArcs(c, top), body);
+            Vector3d v0 = OnGroundAxes(OnTheArcs(c, top + 0.05), body) - OnGroundAxes(OnTheArcs(c, top - 0.05), body);
+            v0 = v0 / 0.1;
+            Vector3d up = Unit(p0 + v0 * (0.5 * BrakeSeconds)), p1 = up * (body + SiteDropFrom), v1 = up * -SiteDropSpeed, r;
+            if (t >= BrakeSeconds)
+                r = up * (body + Math.Max(0.0, SiteDropFrom - SiteDropSpeed * (t - BrakeSeconds)));
+            else
+            {
+                double s = t / BrakeSeconds, s2 = s * s, s3 = s2 * s;
+                r = p0 * (2 * s3 - 3 * s2 + 1) + v0 * (BrakeSeconds * (s3 - 2 * s2 + s))
+                    + p1 * (3 * s2 - 2 * s3) + v1 * (BrakeSeconds * (s3 - s2));
+            }
+            double radius = Len(r);
+            return new TrajectoryPoint
+            {
+                ut = ut, latitude = Math.Asin(r.z / radius) * 180.0 / Math.PI, longitude = Math.Atan2(r.y, r.x) * 180.0 / Math.PI,
+                altitude = radius - body, bodyName = c.Opt.Target, rotation = UnityEngine.Quaternion.identity,
+                recordedGroundClearance = double.NaN,
+            };
         }
 
         // Seconds after fromUT at which the falling conic is down at radius, before its low point.
@@ -666,6 +714,9 @@ namespace Parsek.Tests.Generators
 
         /// <summary>Where the flight at the target was at <paramref name="ut"/>, over the ground it was over.</summary>
         internal static TrajectoryPoint OverTheGround(Chain c, double ut)
+            => ut > c.BrakesFromUT ? Braking(c, ut) : OnTheArcs(c, ut);
+
+        private static TrajectoryPoint OnTheArcs(Chain c, double ut)
         {
             Arc arc = c.TargetArcs[0];
             foreach (Arc a in c.TargetArcs)

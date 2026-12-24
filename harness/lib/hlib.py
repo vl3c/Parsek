@@ -408,6 +408,14 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # the flight's start. No RP. Consumer:
                                         # LCO-1-dres-low-capture-orbit-loop.
                                         "low-capture-orbit",
+                                        # low-capture-landing: the same flight, but it
+                                        # comes down after its 6.5 turns; one committed
+                                        # tree of FOUR rows, cut by the product's own
+                                        # commit. `--filter InjectLowCaptureLanding`;
+                                        # the injector refuses a target save past the
+                                        # flight's start. No RP. Consumer:
+                                        # LCO-2-dres-low-capture-landing-loop.
+                                        "low-capture-landing",
                                         # moho-direct-landing: ONE committed recording,
                                         # the real flight of `moho-orbit-recorded` up to
                                         # its last coast at Moho, then a computed descent
@@ -541,6 +549,17 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # Consumer:
                                         # RVR-28-old-route-drops-docked-wait.
                                         "old-ground-route",
+                                        # long-last-stay: no recording added. The
+                                        # recorded relay of rover-relay-c-recorded
+                                        # with its docked stay at rover A 20 s
+                                        # longer (81.14 s, the hop to it is
+                                        # 61.64 s): the times after it moved in
+                                        # the save and in four recordings' own
+                                        # sidecars. `--filter InjectLongLastStay`;
+                                        # the injector refuses a save whose times
+                                        # are not the committed ones. No RP.
+                                        # Consumer: RVR-31-route-long-last-stay.
+                                        "long-last-stay",
                                         # leaves-departure: ONE committed
                                         # single-recording tree on
                                         # eva2-lko-crewed: a probe (its own
