@@ -124,7 +124,7 @@ committed lane loads a refused save while a game runs.
   minutes earlier, and neither green run logs a Parsek line in it. Parsek's race sync starts later (`[RaceSync] own mirror`).
 - Not seen again: 13 editor loads on b583515ce the same day (SITES-3 three times, SITES-1 once), one flight beside two
   other games with 2.2 GB of RAM free. A watcher stood by to dump the thread stacks; run it beside SITES-3 again
-  when the lane flies next.
+  when the lane flies next. On 777fd0ede (2026-12-23) SITES-3 and SITES-1 went through again, watcher beside SITES-3, no stall.
 - Two of those SITES-3 flights logged stock's `[AlarmClockUIAddPane]: There are no alarm types loaded` and a
   NullReferenceException while the toolbar apps started, the step after the point where the frozen run stopped.
   Stock says so while no `AlarmClockScenario` runs yet. Both flights went on; no link shown.
@@ -1345,6 +1345,26 @@ through the same helper.
 
 Open: Alt+F12 can change a setting between two scene loads; the next load sets it back.
 
+## RACE-RUNWAY-START-AFTER-UPGRADE: a plane left on a lower-level runway's start spot at a race's site 1 to 3 comes back as a real ship once the runway is fully built [FILED and FIXED 2026-12-23, branch `mp/r2-17-runway-starts`, multiplayer; proven in flight, CLOSED]
+
+- Found by reading when main's fix for the stock KSC (PR 3560, archived as RUNWAY-CIRCLE-MISSES-LOWER-LEVEL-START-SPOTS) was
+  merged. That fix knows the first and second level's spots at the stock position alone. On a moved space center the runway circle
+  followed the spawn point stock has now, so on the fully built runway it stood 150 m (119 m) west of the planes that had started on a lower level.
+- Also wrong before the upgrade: a plane that landed or taxied onto the first level's spot was put away in a race and
+  stays in a single-player game.
+- Fix: a race's space center is the stock one turned about Kerbin's axis. `LiveHomeSpaceCenter.Resolve` recognises that (pad at
+  stock's latitude, runway start on one of the three levels' spots, all turned by one angle, 10 m), keeps the angle in
+  `HomeSpaceCenter.TurnedEastDegrees`, and takes the fully built runway's start at every level, as for the stock KSC;
+  `LaunchSiteExclusionZones.WithOwnRunwayStart` turns the two lower spots with it. A KSC Switcher site at another latitude or
+  heading is as before: the circle is the start spot of the level that stands.
+- Tests: `KscPadRetirementTests.Evaluate_RunwayStart_OnATurnedSpaceCenter_IsJudgedAsOnTheStockOne`,
+  `ModdedLaunchSiteTests.TurnedStockKsc_TakesTheFullRunwaysStart_AtEveryLevel`. Lane: SITES-3's runway part at site 1.
+- Flown 2026-12-23 (stock-tree, SITES-3): `2026-12-23_1654` on the build before the fix (25dcbf77a, DLL sha256 prefix bd3f5826)
+  PARSEK-FAIL(expectations) as expected, the plane came back 8 s after the upgrades; `2026-12-23_1707` with it (048de04d4,
+  02cc3404) PASS, the plane put away, one space center version through both upgrades.
+
+---
+
 ## MP-RACE-SITES: which space center stands when, `RaceSites` and the site table [BUILT 2026-12-22, multiplayer R2-01 (#3466), R2-03 (#3473), R2-04 (#3474), R2-06 (#3479), R2-07 (#3482), R2-05 (branch `mp/r2-05-home-position`), R2-09 and R2-11 (#3506) and R2-02 (#3507), design 7.3; open for the items at the end]
 
 What: at every scene request `ParsekRaceBoot` compares the sites that stand with the ones the game
@@ -1419,7 +1439,7 @@ Decided in it:
 **Flown 2026-12-23** by a throwaway spec per site (race, single player, race again): the in-game categories
 `RaceSites`, `RaceSitesFlight`, `RaceSitesTrackingStation` and `RaceSitesStock` pass at sites 1, 2 and 3, with
 pictures of the space center, both launch areas and every copy; a race save with an unknown site table is
-turned back at the main menu. Lanes that host them: RACE-9 and SITES-2 (R2-13, its first flight is owed);
+turned back at the main menu. Lanes that host them: RACE-9 and SITES-2 (R2-13, green on its first flight `2026-12-24_0051`);
 RACE-10 and RACE-11 will. Lane
 SITES-1 (R2-12), green the same day, launches, recovers and visits the Space Center at all four sites.
 
@@ -2081,7 +2101,8 @@ Decided in it:
 
 Flown: RACE-9 with `ContentProbeMatchesRnD` and `PhysicsChangeIsNamed` (`2026-12-23_1139`), the check at
 `result=pass differences=0` against `race-content-1` there and in RACE-1, on stock and with ReStock and ReStock+.
-Owed, on an install that differs: the second `Game.Start` after Continue at the main menu (SITES-2), the refused load (RACE-17, authored 2026-12-23), and the
+On an install that differs, SITES-2 (`2026-12-24_0051`) proved the second `Game.Start` after Continue at the main menu.
+Owed there: the refused load (RACE-17, authored 2026-12-23), and the
 question on the Create and Join pages (a step of RACE-19 on an install that differs).
 
 Gates: `RaceContentCheckTests`, `RaceWorldValuesTests`, `RaceContentGateTests`, `RaceContentSetupTests`, `RaceSetupDialogTests`.

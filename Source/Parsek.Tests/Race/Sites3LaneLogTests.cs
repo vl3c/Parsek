@@ -65,10 +65,44 @@ namespace Parsek.Tests.Race
             Write(TestCommandLaunchSiteProbe.FormatCompleteLine(LaunchSiteProbePath.Editor, "LaunchPad", "TestWarning", 2,
                 true, "1", "abort", "stayed", 1, 1, "Jumping Flea", false, 1.5));
             Write(TestCommandMissionMark.FormatMarkMessage("sites3-own-pads", 40.5));
+            LeaveAPlaneOnTheRunway();
             Enter(0);
             Write(TestCommandEditorRoute.FormatLaunchCompleteLine("Jumping Flea", 8, Desert, "PRELAUNCH", 9.0));
             Write(TestCommandMissionMark.FormatMarkMessage("sites3-open-sites", 12.5));
             return string.Join("\n", log) + "\n";
+        }
+
+        // At site 1, the runway's first level at the launch and its third when the replay ends.
+        private void LeaveAPlaneOnTheRunway()
+        {
+            const double radius = 600000.0;
+            LiveHomeSpaceCenter.ResetForTesting();
+            HomeSpaceCenter Stands(double runwayLatitude, double runwayLongitude) => LiveHomeSpaceCenter.Apply(
+                new LiveHomeSpaceCenter.Reading { PadLatitude = -0.0972082, PadLongitude = 106.7823115,
+                    RunwayLatitude = runwayLatitude, RunwayLongitude = runwayLongitude, BodyRadius = radius });
+            HomeSpaceCenter home = Stands(-0.0489099, 106.6298540);
+            Write(TestCommandEditorRoute.FormatLaunchCompleteLine("Jumping Flea", 9, "Runway", "PRELAUNCH", 8.0));
+            // The lines as TestCommandKscAction.LogApplied writes them.
+            foreach (string level in new[] { "1", "2" })
+                Write("kscaction action=upgrade-facility target=SpaceCenter/Runway applied=true manifestKind=facility-upgrade observedAfter=level=" + level);
+            Assert.Same(home, Stands(-0.0486060, 106.6155280));
+            // What the lane catches: the plane is outside a circle on the third level's own spot.
+            Assert.True(LaunchAreaGeometry.SurfaceDistanceMeters(-0.0489099, 106.6298540, -0.0486060, 106.6155280, radius)
+                > SpawnCollisionDetector.DefaultKscExclusionRadiusMeters);
+            Write(TestCommandMissionMark.FormatMarkMessage("sites3-runway-upgraded", 91.5));
+            var rec = new Recording { RecordingId = "plane", VesselName = "Jumping Flea", TerminalStateValue = TerminalState.Landed };
+            foreach (double ut in new[] { 101.0, 125.0 })
+                rec.Points.Add(new TrajectoryPoint { ut = ut, latitude = -0.0489099, longitude = 106.6298540, bodyName = "Kerbin" });
+            LiveHomeSpaceCenter.CurrentOverrideForTesting = () => home;
+            IList<LaunchSiteCircle> circles = LaunchSiteExclusionZones.WithOwnRunwayStart(null, rec, true, "Kerbin", radius);
+            LaunchSiteZoneHit hit = LaunchSiteExclusionZones.ClassifyOnBody("Kerbin", true, -0.0489099, 106.6298540, radius,
+                SpawnCollisionDetector.DefaultKscExclusionRadiusMeters, circles);
+            LiveHomeSpaceCenter.ResetForTesting();
+            Assert.Equal(KscExclusionZone.Runway, hit.Kind);
+            ParsekLog.Info("Spawner", "Spawn RETIRED for #0 (Jumping Flea): flight ended within "
+                + VesselSpawner.FormatRetirementZone(new VesselSpawner.KscRetirementDecision { Zone = hit.Kind, IsKsc = hit.IsKsc, SiteName = hit.SiteName })
+                + " - no vessel lat=-0.0489 lon=106.6299 body=Kerbin terminal=Landed rec=plane");
+            Write(TestCommandMissionMark.FormatMarkMessage("sites3-runway-settled", 150.5));
         }
 
         private static string[] Patterns(string key)
@@ -80,7 +114,7 @@ namespace Parsek.Tests.Race
         {
             string text = Fly();
             string[] required = Patterns("required"), forbidden = Patterns("forbidden");
-            Assert.Equal(8, required.Length);
+            Assert.Equal(10, required.Length);
             Assert.All(required, p => Assert.Matches(p, text));
             Assert.All(forbidden, p => Assert.DoesNotMatch(p, text));
         }
@@ -98,6 +132,9 @@ namespace Parsek.Tests.Race
         [InlineData("the own pads race at the stock place", "Sites applied: table=kerbin-equator-1 home=1", "Sites applied: table=kerbin-equator-1 home=0")]
         [InlineData("the race with the sites refuses one too", "MISSIONMARK label=sites3-open-sites",
             "Launch rules: launch refused site=Desert_Launch_Site\nMISSIONMARK label=sites3-open-sites")]
+        [InlineData("the plane back as a real ship", "Spawn RETIRED for #0 \\(Jumping Flea\\).*", "Vessel spawned for #0 \"Jumping Flea\" pid=9")]
+        [InlineData("no upgrade before the replay's end", ".*observedAfter=level=2.*\n", "")]
+        [InlineData("a space center that is not read as turned", "turnedEast=\\S+", "turnedEast=NaN")]
         [InlineData("the desert launch stands on the own pad", "site=Desert_Launch_Site situation", "site=LaunchPad situation")]
         public void ADefect_TurnsTheLaneRed(string defect, string line, string instead)
         {

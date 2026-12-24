@@ -247,7 +247,7 @@ went.
 | R2-10 | (conditional on S2) Biome override around t... | - | dropped: S2 shows no override is needed | - | - | - | - | - | - |
 | R2-11 | Every stock "home" surface at the home site | S-M | R2-04 | - | - | - | in-game | - | merged #3506 |
 | R2-12 | Harness lane SITES-1: a launch, a recovery... | M | R2-04, R2-05, R2-07, R2-08, R2-09, R2-11, R1-10, R1-11, T-03, T-07 | S1b | T-46 | - | flight | - | merged #3530 |
-| R2-13 | Harness lane SITES-2: back to stock Kerbin,... | M | R2-12, T-07, R1-20 | - | T-46 | - | flight | - | merged #3547 |
+| R2-13 | Harness lane SITES-2: back to stock Kerbin,... | M | R2-12, T-07, R1-20 | - | T-46 | - | flight | - | merged #3547, green 2026-12-24 |
 | R2-14 | Harness lane SITES-3: launch rules and the... | S-M | R2-08, R2-12 | - | - | - | flight | - | merged #3530 |
 | R2-15 | Fold the findings into the design and the p... | S | R2-04, R2-09 | S2 | - | - | no | - | merged #3530 |
 | R2-16 | Recolour the grass plates of a space center to its site | S | R2-07 | - | - | - | in-game | - | merged #3530 |
@@ -621,7 +621,7 @@ tasks in order. "The join" is the branch `mp/lead-land-2026-12-23`.
 | Sharing | - | R3E-20 | R3E-24 | no |
 | Facts and rules | R3E-09 with the debug completions of R6-01 and R6-05 | - | R6-11 | R3E-09 one batch |
 | Lanes and test tooling | T-21, T-39, T-41, T-42, T-48, `sync` of T-19 (the join) | T-35, T-36 (their other halves), T-46 | T-53's flights (T-50 is built), T-24, T-26, T-27, T-32, T-33, the rest of T-28 | a flight each; RACE-6, RACE-1 and RACE-9 |
-| Space centers | R1-27 (the join) | - | - | SITES-2, RACE-16, RACE-17 |
+| Space centers | R1-27 (the join) | - | - | RACE-16, RACE-17 |
 | Board | - | - | T-51 after T-21 | - |
 | Setup | R1-26 (the join) | the table of R1-19 (in the lead's next pull request) | - | RACE-19, RACE-21 |
 | Spikes | - | S10a (the owner's saves), S12 | S10b, S13 | D.1 |
@@ -693,7 +693,7 @@ both copies on one folder.
 
 | Wave | Tasks |
 |---|---|
-| owed by merged tasks | P2b-07 with P2b-08 (the eleven of playback 6.4), P2b-10 (the 18-lane set and three), T-13 (RACE-1 again after its fixed pattern), RACE-21 and RACE-19 with the checks added since, R4-12 (census), R2-13 (SITES-2) |
+| owed by merged tasks | P2b-07 with P2b-08 (the eleven of playback 6.4), P2b-10 (the 18-lane set and three), T-13 (RACE-1 again after its fixed pattern), RACE-21 and RACE-19 with the checks added since, R4-12 (census) |
 | 0 | P3b-02, T-35 (flight), T-36 (flight), T-39 (flight) |
 | 1 | P3b-03, T-24 (flight), T-26 (flight), T-27 (flight), T-28 (flight), T-32 (flight), T-33 (flight), T-34 (flight, whole machine), T-41 (flight), T-42 (flight) |
 | 2 | P3b-04, T-25 (flight), T-53 (flight), T-55 (flight), T-58 (flight) |
