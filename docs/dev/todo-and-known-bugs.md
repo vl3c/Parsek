@@ -22,6 +22,25 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~SUN-ORBIT-COAST-STARTS-A-RECORDING~~: a ship that only coasts on a round orbit, a level one or round the Sun starts a recording by itself [FILED and FIXED 2026-12-24 from lane SUN-1 `2026-12-24_0811`, branch `fix-round-orbit-auto-record`; recorder, auto-record after a switch, medium]
+
+Seen: a ship put on a round level Sun orbit of 25,000,000 km. `Post-switch orbit baseline moved to
+the new body` and, 4 ms later, `Post-switch trigger accepted ... trigger=OrbitChange
+decision=StartFreshRecording`, with nobody touching the ship.
+
+Cause. `HasMeaningfulOrbitChange` compared the elements with fixed limits: 5 m of semi-major axis,
+0.01 degree of LAN and of argument of periapsis. Off rails stock reads the orbit back from the
+part's single-precision velocity (`VesselPrecalculate`: `rb_velocity = rootPart.rb.GetPointVelocity`;
+`OrbitDriver.TrackRigidbody`), a step of 6e-5 m/s at 750 m/s. Round the Sun at 25,000,000 km that
+step is about 440 m of semi-major axis. And the periapsis of a round orbit, or the node of a level
+one, points anywhere, round any body.
+
+Fix. A semi-major axis change also has to be worth 1 mm/s at the ship's speed (vis-viva; round
+Kerbin 5 m is already 8 mm/s, so nothing changes there). The orbit's plane and its periapsis are
+compared as directions, and a turned periapsis counts only as far as the orbit is eccentric. The
+values are in the log when it fires (`Post-switch orbit change: pid= from=(...) to=(...)`).
+`PostSwitchPassiveChangeTests`; SUN-1 requires `startrecording ... already=false`.
+
 ## LP-8-ICON-JUMP-AFTER-TS-LOAD: a looped ship's map icon jumps once, two frames after the Tracking Station opens [FILED 2026-12-24 from lane LP-8 `2026-12-24_0512` at `f4288d9b9` (PR 3631); map, loops, low]
 
 Loop A of LP-8 (tree 400394de, on its way from Kerbin to the Mun) moved 1382 km in one frame at 1x, two frames after the load into the Tracking Station (`icon-teleport`), and was right from then on. V24W reads the same kind on main and tolerates it. For the player it is one frame at the wrong place.

@@ -719,6 +719,8 @@ Not released yet.
   during time warp, so a reload loses none of it. (BG-SECTIONS-NOT-SAVED-AT-ONSAVE)
 - **Leaving time warp no longer cuts the orbits of ships you are not flying into hundreds of tiny
   pieces**, which bloated recordings. (BG-CHECKPOINT-PER-FRAME-WARP-EVENT)
+- **A ship you only watch coast no longer starts recording by itself** on a round or level orbit, or
+  round the Sun. (SUN-ORBIT-COAST-STARTS-A-RECORDING)
 - **Switching between two nearby ships no longer leaves a backwards time jump in a recording.**
   (POST-SWITCH-BASELINE-SEED-BACKDATED)
 - **A flight that ends in orbit after a last burn no longer keeps the orbit from before that burn**

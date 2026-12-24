@@ -105,6 +105,53 @@ namespace Parsek.Tests
                 Orbit("Mun", 300000), Orbit("Mun", 300100)));
         }
 
+        private static ParsekFlight.PostSwitchOrbitSnapshot SunOrbit(
+            double sma, double ecc = 0, double inc = 0, double lan = 0, double arg = 0)
+            => new ParsekFlight.PostSwitchOrbitSnapshot
+            {
+                IsValid = true, BodyName = "Sun", SemiMajorAxis = sma, Eccentricity = ecc,
+                Inclination = inc, LongitudeOfAscendingNode = lan, ArgumentOfPeriapsis = arg,
+                GravParameter = 1.1723328e18, Speed = 6848,
+            };
+
+        // catches: a ship coasting round the Sun read as changed (lane SUN-1, 2026-12-24_0811). There
+        // 440 m of semi-major axis is 0.06 mm/s, one step of the velocity the orbit is read from.
+        [Theory]
+        [InlineData(440.0, false)]
+        [InlineData(5000.0, false)]
+        [InlineData(20000.0, true)]
+        [InlineData(-20000.0, true)]
+        public void OrbitChange_NeedsAChangeOfSpeed(double smaChange, bool expected)
+        {
+            Assert.Equal(expected, ParsekFlightPostSwitchAutoRecord.HasMeaningfulOrbitChange(
+                SunOrbit(2.5e10), SunOrbit(2.5e10 + smaChange)));
+        }
+
+        // catches: the node of a level orbit, or the periapsis of a round one, read as a change.
+        [Theory]
+        [InlineData(0.0, 1e-9, 0.0, 0.0, 170.0, false)]   // round: the periapsis points anywhere
+        [InlineData(0.1, 1e-6, 90.0, 60.0, -60.0, false)] // level: the node moves, the periapsis stays
+        [InlineData(0.1, 1e-6, 90.0, 60.0, -59.0, true)]  // the periapsis turned by 1 degree
+        [InlineData(0.1, 5.0, 90.0, 0.02, -0.02, false)]    // node moved, the plane by under 0.002 degree
+        [InlineData(0.1, 5.0, 90.0, 1.0, -1.0, true)]     // the plane tilted by 0.09 degree
+        public void OrbitChange_ReadsDirections_NotAnglesNothingFixes(
+            double ecc, double inc, double lan, double lanChange, double argChange, bool expected)
+        {
+            Assert.Equal(expected, ParsekFlightPostSwitchAutoRecord.HasMeaningfulOrbitChange(
+                SunOrbit(2.5e10, ecc, inc, lan, 30.0),
+                SunOrbit(2.5e10, ecc, inc, lan + lanChange, 30.0 + argChange)));
+        }
+
+        // catches: a plane change or a periapsis turn no longer noticed.
+        [Fact]
+        public void OrbitChange_StillSeesAPlaneChangeAndAPeriapsisTurn()
+        {
+            Assert.True(ParsekFlightPostSwitchAutoRecord.HasMeaningfulOrbitChange(
+                SunOrbit(2.5e10), SunOrbit(2.5e10, inc: 0.02)));
+            Assert.True(ParsekFlightPostSwitchAutoRecord.HasMeaningfulOrbitChange(
+                SunOrbit(2.5e10, ecc: 0.01, inc: 3), SunOrbit(2.5e10, ecc: 0.01, inc: 3, arg: 0.02)));
+        }
+
         // catches: the passive rules not wired, or wired after the measurement they guard, or
         // reaching tracked members.
         [Fact]
