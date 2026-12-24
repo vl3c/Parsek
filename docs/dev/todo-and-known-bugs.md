@@ -1212,9 +1212,10 @@ The map/TS render cutover is COMPLETE (see the DONE entry above): the modular Di
 
 ---
 
-## TODO — Compatibility [OPEN: a level bought after the rewind point does not come back by itself, with a mod that changes how many levels buildings have]
+## ~~TODO — Compatibility~~: a level bought after the rewind point did not come back by itself, with a mod that changes how many levels buildings have [FIXED 2026-12-24 (1.0.6); unit tests only]
 
-- The harm is stopped (2026-12-22): on a building without three levels a recalculation never undoes a paid level. Left: after a rewind a level bought later on the timeline does not come back by itself on such a building. It needs the stock level index and the level count as optional keys on the upgrade row (absent = today's three-level rule). Only installs with CustomBarnKit or the like.
+- The harm was stopped on 2026-12-22: on a building without three levels a recalculation never undoes a paid level.
+- **Fix:** the upgrade row of such a building also stores the building's own level and level count (`levelIndex`, `levelCount`; absent = the three-level rule, so stock rows and older saves are unchanged). The facility patch raises the building to exactly that level when the timeline reaches the row and the building has that many levels; it writes nothing otherwise and never lowers it. The purchase rule compares the exact level, because buying level 4 of 5 earlier after a rewind used to make the timeline's level 5 count as already bought. The Timeline and the reservation texts name the level the player sees. A level bought before this update has no keys and behaves as before.
 
 Full history: `done/todo-and-known-bugs-v13.md`.
 

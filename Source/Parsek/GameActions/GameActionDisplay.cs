@@ -234,7 +234,7 @@ namespace Parsek
                             ? "Downgrade {0} \u2192 Lv.{1} -{2:0}"
                             : "Upgrade {0} \u2192 Lv.{1} -{2:0}",
                         FacilityDisplayNames.ResolveBuildingDisplayName(action.FacilityId),
-                        action.ToLevel, action.FacilityCost);
+                        action.FacilityLevelNumber, action.FacilityCost);
 
                 case GameActionType.FacilityDestruction:
                     return FacilityDisplayNames.ResolveBuildingDisplayName(action.FacilityId) + " destroyed";

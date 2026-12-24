@@ -2044,9 +2044,9 @@ namespace Parsek
         /// handler takes an UpgradeableFacility and reads Planetarium, both absent headless).
         /// </summary>
         internal bool RecordFacilityLevelChangeForTesting(
-            string facilityId, float beforeNorm, float afterNorm, double ut)
+            string facilityId, float beforeNorm, float afterNorm, double ut, string ownLevelDetail = null)
         {
-            return facilityRecorder.RecordEventDrivenLevelChange(facilityId, beforeNorm, afterNorm, ut);
+            return facilityRecorder.RecordEventDrivenLevelChange(facilityId, beforeNorm, afterNorm, ut, ownLevelDetail);
         }
 
         #endregion

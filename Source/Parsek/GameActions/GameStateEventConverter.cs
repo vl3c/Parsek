@@ -791,12 +791,15 @@ namespace Parsek
                 clamped = true;
             }
 
+            int levelIndex, levelCount;
+            ReadOwnFacilityLevel(evt.detail, out levelIndex, out levelCount);
+
             ParsekLog.Verbose(Tag,
                 $"ConvertFacilityUpgraded: facility='{evt.key}' " +
                 $"valueBefore={evt.valueBefore.ToString("R", IC)} " +
                 $"valueAfter={evt.valueAfter.ToString("R", IC)} " +
                 $"toLevel={toLevel.ToString(IC)} clamped={clamped.ToString(IC)} " +
-                $"cost={cost.ToString("R", IC)}");
+                $"cost={cost.ToString("R", IC)} levels={levelCount.ToString(IC)}");
 
             return new GameAction
             {
@@ -805,8 +808,20 @@ namespace Parsek
                 RecordingId = recordingId,
                 FacilityId = evt.key,
                 ToLevel = toLevel,
+                FacilityLevelIndex = levelIndex,
+                FacilityLevelCount = levelCount,
                 FacilityCost = cost
             };
+        }
+
+        /// <summary>The level the recorder named on a building with its own number of levels
+        /// (<see cref="StockFacilityLevels.BuildOwnLevelDetail"/>), else 0 and 0.</summary>
+        private static void ReadOwnFacilityLevel(string detail, out int levelIndex, out int levelCount)
+        {
+            StockFacilityLevels.TryParseOwnLevel(
+                ExtractDetail(detail, StockFacilityLevels.OwnLevelIndexKey),
+                ExtractDetail(detail, StockFacilityLevels.OwnLevelCountKey),
+                out levelIndex, out levelCount);
         }
 
         /// <summary>
@@ -837,11 +852,14 @@ namespace Parsek
             if (toLevel < 1)
                 toLevel = 1;
 
+            int levelIndex, levelCount;
+            ReadOwnFacilityLevel(evt.detail, out levelIndex, out levelCount);
+
             ParsekLog.Verbose(Tag,
                 $"ConvertFacilityDowngraded: facility='{evt.key}' " +
                 $"valueBefore={evt.valueBefore.ToString("R", IC)} " +
                 $"valueAfter={evt.valueAfter.ToString("R", IC)} " +
-                $"toLevel={toLevel.ToString(IC)} cost={cost.ToString("R", IC)}");
+                $"toLevel={toLevel.ToString(IC)} cost={cost.ToString("R", IC)} levels={levelCount.ToString(IC)}");
 
             return new GameAction
             {
@@ -850,6 +868,8 @@ namespace Parsek
                 RecordingId = recordingId,
                 FacilityId = evt.key,
                 ToLevel = toLevel,
+                FacilityLevelIndex = levelIndex,
+                FacilityLevelCount = levelCount,
                 FacilityCost = cost,
                 FacilityDowngrade = true
             };

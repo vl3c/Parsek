@@ -1428,6 +1428,22 @@ namespace Parsek
         /// </summary>
         public bool FacilityDowngrade;
 
+        /// <summary>
+        /// On a <see cref="GameActionType.FacilityUpgrade"/> row of a building another mod gave
+        /// a different number of levels than <see cref="StockFacilityLevels.LevelCountOf"/>
+        /// (CustomBarnKit): how many levels it had, and <see cref="FacilityLevelIndex"/> the
+        /// 0-based one the row reached. <see cref="ToLevel"/> keeps the 1..3 tier, which several
+        /// of its levels share. 0 (keys absent) on every other row and in older saves: the tier
+        /// is the level.
+        /// </summary>
+        public int FacilityLevelCount;
+
+        /// <summary>See <see cref="FacilityLevelCount"/>; meaningless while that is 0.</summary>
+        public int FacilityLevelIndex;
+
+        /// <summary>The 1-based level the row reached, counted in the building's own levels.</summary>
+        internal int FacilityLevelNumber => FacilityLevelCount > 0 ? FacilityLevelIndex + 1 : ToLevel;
+
         // ---- Strategy fields ----
 
         /// <summary>Strategy identifier, e.g. "UnpaidResearch".</summary>
@@ -2595,6 +2611,11 @@ namespace Parsek
             n.AddValue("facilityCost", FacilityCost.ToString("R", IC));
             if (FacilityDowngrade)
                 n.AddValue(FacilityDowngradeKey, FacilityDowngrade.ToString());
+            if (FacilityLevelCount > 0)
+            {
+                n.AddValue(StockFacilityLevels.OwnLevelIndexKey, FacilityLevelIndex.ToString(IC));
+                n.AddValue(StockFacilityLevels.OwnLevelCountKey, FacilityLevelCount.ToString(IC));
+            }
         }
 
         private static void DeserializeFacilityUpgrade(ConfigNode n, GameAction a)
@@ -2605,6 +2626,9 @@ namespace Parsek
             string downgradeStr = n.GetValue(FacilityDowngradeKey);
             if (downgradeStr != null)
                 bool.TryParse(downgradeStr, out a.FacilityDowngrade);
+            StockFacilityLevels.TryParseOwnLevel(
+                n.GetValue(StockFacilityLevels.OwnLevelIndexKey), n.GetValue(StockFacilityLevels.OwnLevelCountKey),
+                out a.FacilityLevelIndex, out a.FacilityLevelCount);
         }
 
         /// <summary>Sparse ledger key of <see cref="FacilityDowngrade"/>.</summary>

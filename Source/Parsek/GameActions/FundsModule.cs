@@ -954,7 +954,7 @@ namespace Parsek
             action.Affordable = true;
             UncountPrePassSpending(cost);
             ParsekLog.InfoRateLimited(Tag, "purchase-owned-" + (action.ActionId ?? kind + "|" + key),
-                $"{action.Type} not charged: {PurchaseStateRule.DescribeItem(kind, key, action.ToLevel)} " +
+                $"{action.Type} not charged: {PurchaseStateRule.DescribeItem(kind, key, action.FacilityLevelNumber)} " +
                 $"is already owned at ut={action.UT.ToString("R", IC)} " +
                 $"cseq={action.CaptureSequence.ToString(IC)} (held by {holder}, captured after this row), " +
                 $"cost={cost.ToString("R", IC)}, recording={action.RecordingId ?? "(none)"}, " +

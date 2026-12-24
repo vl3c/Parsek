@@ -113,7 +113,7 @@ namespace Parsek.Tests.SaveRoundTrip
             [GameActionType.ResourceScanUnlocked] = new[] { "ScanBodyName", "ScanBiomeName" },
             [GameActionType.ScienceLabEarning] = new[] { "ScienceAwarded", "Method", "ScanBodyName" },
             [GameActionType.StockPoolAdjustment] = new[] { "AdjustmentPool", "AdjustmentAmount", "AdjustmentCarriedFrom" },
-            [GameActionType.FacilityUpgrade] = new[] { "FacilityId", "ToLevel", "FacilityCost", "FacilityDowngrade" },
+            [GameActionType.FacilityUpgrade] = new[] { "FacilityId", "ToLevel", "FacilityCost", "FacilityDowngrade", "FacilityLevelIndex", "FacilityLevelCount" },
             [GameActionType.FacilityDestruction] = new[] { "FacilityId" },
             [GameActionType.FacilityRepair] = new[] { "FacilityId", "FacilityCost" },
             [GameActionType.StrategyActivate] = new[]
