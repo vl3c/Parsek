@@ -290,6 +290,10 @@ line 5dbf94794825423a9ce75270d84b86ff/99c8206f73a74daca4997304aea5ac7a rows=3 sp
 line 5dbf94794825423a9ce75270d84b86ff/b7cfa5ffcd48484aac9e1c2bca865896 rows=3 span=[471.6,6543.4]
   edge 646.3 Orbit > Docked row
   edge 6530.5 Docked > Orbit row
+# harness/fixtures/saves/sun-orbit-dres-recorded edges=2 on-row=2
+line afb851098bf94496bc63976a1908d185/d26ffce9d46c43e88d8d721d2e4485af rows=3 span=[38716960.0,62081307.7]
+  edge 45087706.8 Orbit > Transfer row
+  edge 62081246.1 Transfer > Orbit row
 # Source/Parsek.Tests/Fixtures/FormatGolden/v2 edges=2 on-row=1
 line a10e0000000000000000000000000001/a10e0000000000000000000000000011 rows=3 span=[100.0,420.0]
   edge 140.0 Ascent > Circularization row
