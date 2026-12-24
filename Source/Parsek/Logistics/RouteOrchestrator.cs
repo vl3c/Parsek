@@ -337,6 +337,10 @@ namespace Parsek.Logistics
             // is really owed. A seed request left by an earlier anchor-keeping reset must not
             // survive it, or the seed would skip the runs between the press and the next tick.
             route.CursorSeedPending = false;
+            // An interval that waited for a run on an earlier timing (RouteIntervalSwitch) holds from here:
+            // this restart drops that run, and no run of the new count is under way.
+            if (RouteIntervalSwitch.IntervalIsStale(route))
+                route.DispatchInterval = RouteCadence.DeriveDispatchInterval(route.CadenceMultiplier, route.RunSeconds);
             // Deliberately NOT reset: ReaimWindowBasisEngaged. It is the D6
             // flip-detector's MEMORY, not cycle state - keeping it across a stop
             // lets the first tick after the restart still detect a basis flip that
