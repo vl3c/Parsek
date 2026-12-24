@@ -276,7 +276,7 @@ namespace Parsek.MapRender
             Sample s = sample;
             bool drawn = s.OnConic && !string.IsNullOrEmpty(s.Conic.bodyName);
             live.TryGetValue(s.Pid, out GhostTrack own);
-            GhostTrack st = Follow(s, output);
+            GhostTrack st = Follow(s, drawn, output);
             if (st == null)
             {
                 if (!drawn)
@@ -328,8 +328,10 @@ namespace Parsek.MapRender
         // --- the flight a frame belongs to ---
 
         // The flight this frame goes on with: this map vessel's own, else the one that last showed
-        // this recording, else the one whose vessel flies on into it. Null when it starts one.
-        private GhostTrack Follow(in Sample s, List<Crossing> output)
+        // this recording, else the one whose vessel flies on into it. Null when it starts one. A map vessel that
+        // is not drawn takes none over: the one of a later recording is kept, hidden, into the next launch, and
+        // reads as on that launch while the loop's clock stands.
+        private GhostTrack Follow(in Sample s, bool drawn, List<Crossing> output)
         {
             if (live.TryGetValue(s.Pid, out GhostTrack own))
             {
@@ -344,10 +346,10 @@ namespace Parsek.MapRender
             GhostTrack from = null;
             foreach (GhostTrack other in gone)
                 if (SameLaunch(other.Last, s) && (from == null || other.Last.HeadUT > from.Last.HeadUT)
-                    && (SameName(other.RecId, s.RecId) || FliesOnInto(other.RecId, s.RecId)))
+                    && (SameName(other.RecId, s.RecId) || (drawn && FliesOnInto(other.RecId, s.RecId))))
                     from = other;
             foreach (GhostTrack other in live.Values)
-                if (!other.HandedOver && !SameName(other.RecId, s.RecId) && SameLaunch(other.Last, s)
+                if (drawn && !other.HandedOver && !SameName(other.RecId, s.RecId) && SameLaunch(other.Last, s)
                     && (from == null || other.Last.HeadUT > from.Last.HeadUT)
                     && FliesOnInto(other.RecId, s.RecId))
                     from = other;

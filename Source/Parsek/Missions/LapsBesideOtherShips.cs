@@ -145,7 +145,8 @@ namespace Parsek
             if (!double.IsNaN(time.LapSeconds))
             {
                 double laps = LapsInPlace(run.PeriodSeconds, time.LapSeconds, time.TopSpeed);
-                if (laps < 1.0)
+                // A launch may also add laps, and how many is not known here.
+                if (laps < MissionPeriodicity.MaxExtraLoiterRevs)
                     return false;
                 // One lap is always flown, so this is the longest stretch that leaves out no more than those.
                 shared.EndUT = Math.Min(shared.EndUT, shared.StartUT + (laps + 1.0) * run.PeriodSeconds);
@@ -250,23 +251,40 @@ namespace Parsek
             Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows, double lastFlightUT)
         {
             foreach (int row in rows)
-                for (int s = 0; s < (committed[row].TrackSections?.Count ?? 0); s++)
+            {
+                Recording rec = committed[row];
+                double readUntil = windows[row].StartUT;
+                for (int s = 0; s < (rec.TrackSections?.Count ?? 0); s++)
                 {
-                    TrackSection stand = committed[row].TrackSections[s];
-                    double from = Math.Max(stand.startUT, windows[row].StartUT);
-                    double until = Math.Min(stand.endUT, windows[row].EndUT);
-                    if (stand.environment != SegmentEnvironment.SurfaceStationary || !(until > from) || from < lastFlightUT - SeamSeconds)
-                        continue;
-                    int before = ship.FreeTimes.Count - 1;
-                    Free time = ship.FreeTimes[before];
-                    if (before > 0 && time.TopSpeed == 0.0 && from - time.EndUT <= SeamSeconds)
-                    {
-                        time.EndUT = Math.Max(time.EndUT, until);
-                        ship.FreeTimes[before] = time;
-                    }
-                    else
-                        ship.FreeTimes.Add(new Free { StartUT = from, EndUT = until, LapSeconds = double.NaN });
+                    TrackSection stand = rec.TrackSections[s];
+                    readUntil = Math.Max(readUntil, stand.endUT);
+                    if (stand.environment == SegmentEnvironment.SurfaceStationary)
+                        AddStand(ship, Math.Max(stand.startUT, windows[row].StartUT), Math.Min(stand.endUT, windows[row].EndUT), lastFlightUT);
                 }
+                // A ship left standing far away keeps one place from there on, and no sections.
+                if (!rec.SurfacePos.HasValue)
+                    continue;
+                if (rec.Points != null && rec.Points.Count > 0)
+                    readUntil = Math.Max(readUntil, rec.Points[rec.Points.Count - 1].ut);
+                if (rec.OrbitSegments != null && rec.OrbitSegments.Count > 0)
+                    readUntil = Math.Max(readUntil, rec.OrbitSegments[rec.OrbitSegments.Count - 1].endUT);
+                AddStand(ship, readUntil, windows[row].EndUT, lastFlightUT);
+            }
+        }
+
+        private static void AddStand(Ship ship, double from, double until, double lastFlightUT)
+        {
+            if (!(until > from) || from < lastFlightUT - SeamSeconds)
+                return;
+            int before = ship.FreeTimes.Count - 1;
+            Free time = ship.FreeTimes[before];
+            if (before > 0 && time.TopSpeed == 0.0 && from - time.EndUT <= SeamSeconds)
+            {
+                time.EndUT = Math.Max(time.EndUT, until);
+                ship.FreeTimes[before] = time;
+            }
+            else
+                ship.FreeTimes.Add(new Free { StartUT = from, EndUT = until, LapSeconds = double.NaN });
         }
 
         // When the ship, or what it becomes by a dock or a split, last meets another drawn ship and last flies.

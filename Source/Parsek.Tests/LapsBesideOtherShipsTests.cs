@@ -92,6 +92,21 @@ namespace Parsek.Tests
             Assert.Equal("0..10 11..40", Free());
         }
 
+        // catches: a lander out of sight, of which only the place it stands at is kept, taken for one that may lift off.
+        [Fact]
+        public void ALanderKeptAsAPlaceAlone_LetsLapsChange()
+        {
+            Recording lander = Row("lander", 10.0, 40.0);
+            Section(lander, SegmentEnvironment.ExoPropulsive, 10.0, 11.0);
+            Section(lander, SegmentEnvironment.SurfaceStationary, 11.0, 11.5);
+            lander.SurfacePos = new SurfacePosition { body = "Mun" };
+            Assert.Equal("0..10 11..40", Free());
+
+            Section(Row("later", 40.0, 41.0), SegmentEnvironment.ExoPropulsive, 40.0, 41.0);
+            Branch(BranchPointType.EVA, 40.0, new[] { "lander" }, "later");
+            Assert.Equal("0..10", Free());
+        }
+
         [Fact]
         public void ALanderWhoseLaterRecordingLiftsOff_LetsNoneChange()
         {
@@ -104,7 +119,8 @@ namespace Parsek.Tests
         // A ship that is met again has to be back in its place after the laps.
         [Theory]
         [InlineData(1.0, true, "0..40")]
-        [InlineData(1.00001, true, "0..5")]
+        [InlineData(1.000002, true, "0..24")]
+        [InlineData(1.00001, true, "")] // four laps would do, but a launch may add up to ten
         [InlineData(1.01, true, "")]
         [InlineData(0.62996052494743658, true, "0..40")]
         [InlineData(1.58740105196819947, true, "")]

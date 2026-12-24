@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using Parsek.Reaim;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -59,6 +60,7 @@ namespace Parsek.Tests.LoopRules
             ["Gilly from Eve"] = (stay => S(Low("Eve", 150e3, 2), Low("Gilly", 10e3, 3), Down("Gilly", stay), Low("Gilly", 10e3, 3)), 2),
             ["Duna"] = (stay => S(Pad(), Low("Kerbin", 90e3, 3), Low("Duna", 80e3, 3), Down("Duna", stay), Low("Duna", 80e3, 3)), 3),
             ["Duna, many laps"] = (stay => S(Pad(), Low("Kerbin", 90e3, 30), Low("Duna", 80e3, 40), Down("Duna", stay), Low("Duna", 80e3, 3)), 3),
+            ["Duna, a long wait"] = (stay => S(Pad(), Low("Kerbin", 90e3, 3), Low("Duna", 80e3, 400), Down("Duna", stay), Low("Duna", 80e3, 3)), 3),
             ["Duna, tilted"] = (stay => S(Pad(), Low("Kerbin", 90e3, 3), Low("Duna", 80e3, 5, 40), Down("Duna", stay), Low("Duna", 80e3, 5, 40)), 3),
             ["Ike from Kerbin"] = (stay => S(Pad(), Low("Ike", 30e3, 3), Down("Ike", stay), Low("Ike", 30e3, 3)), 2),
             ["Laythe"] = (stay => S(Pad(), Low("Laythe", 60e3, 3), Down("Laythe", stay), Low("Laythe", 60e3, 3)), 2),
@@ -94,6 +96,8 @@ namespace Parsek.Tests.LoopRules
         [InlineData("Duna, many laps", Hour, 0.5)]
         [InlineData("Duna, many laps", Weeks, 0.02)]
         [InlineData("Duna, many laps", Weeks, 0.98)]
+        [InlineData("Duna, a long wait", Hour, 0.9)]
+        [InlineData("Duna, a long wait", Hour, 0.9965)]
         [InlineData("Duna, tilted", Hour, 0.5)]
         [InlineData("Ike from Kerbin", 28 * Hour, 0.02)]
         [InlineData("Laythe", 28 * Hour, 0.02)]
@@ -115,6 +119,51 @@ namespace Parsek.Tests.LoopRules
         {
             var (stops, moon) = Trips[trip];
             Check(trip, stops(0.0), moon, 0.5, false, sameWay);
+        }
+
+        // Something else is let go in the parking orbit and not met again, or a kerbal takes a walk, and then the ship lands.
+        // catches: only the laps after it re-timed for the landing and all the others flown, up to 398 of 400.
+        [Theory]
+        [InlineData(40, 0.5, false)]
+        [InlineData(40, 0.965, false)]
+        [InlineData(400, 0.9965, false)]
+        [InlineData(400, 0.993, false)]
+        [InlineData(4200, 0.99965, false)]
+        [InlineData(400, 0.995, true)]
+        [InlineData(40, 0.5, true)]
+        public void ASatelliteOrAWalkBeforeALanding_LeavesFewLapsOnEachSide(double laps, double share, bool walk)
+        {
+            ForgedFlight f = FlightForge.Forge(world, ForgedFlights.FromUT, Pad(), Low("Kerbin", 90e3, 3), Low("Duna", 80e3, laps), Down("Duna"));
+            f.Name = "let go";
+            FlightForge.Piece park = f.Pieces.Last(p => p.Body == "Duna" && p.Kind == FlightForge.PieceKind.Coast && p.Conic.Period > 0.0
+                && p.EndUT - p.StartUT > 0.99 * p.Conic.Period);
+            double ut = park.StartUT + share * (park.EndUT - park.StartUT), back = ut + 900.0;
+            List<Recording> mate = LandingCompanionTests.LetGo(f, ut);
+            if (walk)
+            {
+                foreach (Recording r in mate.Where(r => r.StartUT >= back).ToList()) LandingCompanionTests.Drop(f, r);
+                Recording kerbal = mate.Last(r => r.StartUT < back);
+                LandingCompanionTests.Until(kerbal, back);
+                kerbal.OrbitSegments.Clear();
+                kerbal.TerminalStateValue = TerminalState.Boarded;
+            }
+            else
+                LandingCompanionTests.StayInOrbit(f, mate, park.EndUT - 60.0);
+            f.PutInStore();
+            LoopFlight l = LoopFlight.FromStore(world, f.Name).Loop();
+            Assert.True(l.Refusal == null, l.Refusal);
+            foreach (LaunchTable.Launch la in LaunchTable.First(l.Unit, Launches))
+            {
+                List<GhostPlaybackLogic.LoopCut> cuts = LaunchTable.Cuts(l.Unit, la.Cycle).Where(c => c.StartUT >= park.StartUT - 1.0).ToList();
+                double left = (park.EndUT - park.StartUT - cuts.Sum(c => c.LengthSeconds)) / park.Conic.Period;
+                output.WriteLine(string.Format(IC, "launch {0}: {1:F1} laps left, out {2}", la.Cycle, left,
+                    string.Join(" ", cuts.Select(c => string.Format(IC, "{0:F0}..{1:F0}", c.StartUT, c.EndUT)))));
+                // One part is re-timed for the ground, up to ten laps; the other keeps one.
+                Assert.InRange(left, 1.0, DestinationLoiterTrim.DefaultMaxKeepRevs + 3.0 + 1e-6);
+                Assert.DoesNotContain(cuts, c => c.StartUT < ut - 1e-3 && c.EndUT > ut + 1e-3);
+                Assert.DoesNotContain(cuts, c => walk && c.StartUT < back - 1e-3 && c.EndUT > ut + 1e-3);
+            }
+            Assert.Empty(Situations.Judge(l, RuleAudit.Run(l, Launches)).Select(b => b.ToString()));
         }
 
         // catches: a flight of the catalogue whose stay on the ground no longer brings the ship back over the lander.
@@ -178,7 +227,11 @@ namespace Parsek.Tests.LoopRules
             }
 
             foreach (RuleBreak b in Situations.Judge(l, RuleAudit.Run(l, Launches)))
-                Assert.True(b.ToString().StartsWith("Wait:", StringComparison.Ordinal), trip + ": " + b);
+            {
+                output.WriteLine("BREAK " + b);
+                // Laps flown in a waiting orbit round a moon: step 5.4 of plan-one-launch-planner.md.
+                Assert.True(b.ToString().StartsWith("Wait:", StringComparison.Ordinal) && b.ToString().Contains(" s Laps at Mun in "), trip + ": " + b);
+            }
         }
 
         private static bool IsLander(Recording r) => r.VesselPersistentId == MotherShip.LanderPid;

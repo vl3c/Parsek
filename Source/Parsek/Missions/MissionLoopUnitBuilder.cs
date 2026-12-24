@@ -2277,6 +2277,11 @@ namespace Parsek
                 mode, DestinationLoiterTrim.DefaultMaxKeepRevs, bodyInfo);
         }
 
+        // The recorded start of the first part over the target's ground; NaN when it has none.
+        private static double FirstGroundUT(ConstraintExtraction extraction, string targetBody, double spanStartUT)
+            => TryFindTargetRotationConstraint(extraction.Constraints, targetBody, out PhaseConstraint rotation)
+                ? spanStartUT + rotation.PhaseOffsetSeconds : double.NaN;
+
         // The Rotation constraint on the target body (the landing rotation), or false. Mirrors the
         // DestRotation selection DestinationConstraintExtractor performs.
         private static bool TryFindTargetRotationConstraint(

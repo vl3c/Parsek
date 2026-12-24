@@ -23,6 +23,7 @@ namespace Parsek.Tests
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
 
         private readonly string dir, temporary;
+        private readonly SortedSet<int> seen = new SortedSet<int>();
         internal readonly LoopWorld World;
         internal readonly GhostPlaybackLogic.LoopUnit Unit;
         internal readonly bool Built;
@@ -188,7 +189,7 @@ namespace Parsek.Tests
             return found.Count == 1 ? found[0] : default(SeamCrossingTracker.Crossing);
         }
 
-        private void Observe(SeamCrossingTracker census, Recording rec, long cycle, double live, List<SeamCrossingTracker.Crossing> found)
+        private void Observe(SeamCrossingTracker census, Recording rec, long cycle, double live, List<SeamCrossingTracker.Crossing> found, bool hidden = false)
         {
             Assert.True(GhostPlaybackLogic.TryComputeUnitLoopUT(Unit, live, out double head, out long _));
             IReadOnlyList<OrbitSegment> segs = Drawn(rec, cycle);
@@ -204,8 +205,8 @@ namespace Parsek.Tests
             drawn.epoch += live - head - lead;
             census.Observe(SeamCrossingTracker.OnStandingClock(new SeamCrossingTracker.Sample
             {
-                Pid = 100000, RecId = rec.RecordingId, Cycle = "u" + cycle.ToString(IC), HeadUT = head + lead, Shift = live - head - lead,
-                Conic = drawn, Seed = leg, OnConic = true, Reaimed = Unit.IsReaim, Segments = GhostPlaybackLogic.AimedOrRecordedSegments(Unit, rec, live),
+                Pid = hidden ? 200000 + (uint)Committed.IndexOf(rec) : 100000, RecId = rec.RecordingId, Cycle = "u" + cycle.ToString(IC), HeadUT = head + lead, Shift = live - head - lead,
+                Conic = drawn, Seed = leg, OnConic = !hidden, Reaimed = Unit.IsReaim, Segments = GhostPlaybackLogic.AimedOrRecordedSegments(Unit, rec, live),
             }, Unit, live), found);
         }
 
@@ -275,6 +276,11 @@ namespace Parsek.Tests
                         && !GhostTrajectoryPolylineRenderer.IsSegmentExcludedFromOrbitOwnership(s, Surface)))
                     return found;
                 Observe(census, Committed[row], cycle, live, found);
+                // The map vessel of a later row stays, hidden, from the launch before, and reads as on the new launch while
+                // the loop's clock stands (FFL-23's first flight, 2026-12-24_1223).
+                foreach (int other in seen.Where(r => r != row))
+                    Observe(census, Committed[other], cycle, live, found, hidden: true);
+                seen.Add(row);
             }
             return found;
         }

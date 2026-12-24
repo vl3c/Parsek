@@ -82,6 +82,7 @@ namespace Parsek.Tests
             private double now;
             private bool watching;
             private int watched = -1;
+            private bool flightCensus; // the game writes it only while ghostRenderTracing is on
 
             /// <param name="labels">The launches named so far, shared by the loops of one lane.</param>
             internal DryFlight(ReplayLaneModel model, List<string> log, Dictionary<string, double> labels)
@@ -108,6 +109,7 @@ namespace Parsek.Tests
                 now = ut;
                 foreach (SeamCrossingTracker.Crossing c in m.ObserveAt(census, now))
                     log.Add("[Parsek][VERBOSE][MapRender] " + SeamCrossingTracker.FormatCrossing(c));
+                if (!flightCensus) return;
                 List<FlightGhostCensusRow> rows = m.RowsAt(now);
                 log.Add("[Parsek][VERBOSE][" + FlightGhostCensus.LogTag + "] "
                     + FlightGhostCensus.FormatLine(now, 1f, rows, FlightGhostCensus.FormatRows(rows), false));
@@ -131,6 +133,9 @@ namespace Parsek.Tests
                     {
                         case "MissionConfig":
                             if (s.Args["tree"] == m.Tree.Id) labels[s.Label] = m.Unit.PhaseAnchorUT;
+                            break;
+                        case "SetSetting":
+                            if (s.Args["name"] == "ghostRenderTracing") flightCensus = s.Args["value"] == "true";
                             break;
                         case "StartLoopPlayback":
                             if (s.Args["tree"] != m.Tree.Id) break;

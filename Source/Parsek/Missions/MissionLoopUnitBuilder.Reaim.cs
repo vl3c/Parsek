@@ -792,13 +792,17 @@ namespace Parsek
                     // M-MIS-2 P4: a Supported landing whose destination parking loiter would
                     // otherwise trip the ArrivalHoldPlanner refusal takes the joint trim+hold
                     // path - re-time the destination loiter (keepRevs) so the deorbit aligns,
-                    // and assemble the final cuts = launch-side cuts + the re-timed destination
-                    // cut. EVERY other shape (no destination loiter, station, orbit-only, Drop,
+                    // and assemble the final cuts = launch-side cuts, one lap of every other part
+                    // of that loiter (PartToRetime) + the re-timed destination cut. EVERY other shape (no destination loiter, station, orbit-only, Drop,
                     // unsupported, degenerate) returns None and falls through to the shipped
                     // ComputeArrivalHold with `loiterCuts == cuts`, byte-identical to today.
+                    List<ReaimLoiterCompressor.LoiterRun> partToRetime = PartToRetime(
+                        loiterRuns, freeLaps, launchSideCuts, committed, memberWindowByIndex, plan.TargetBody,
+                        plan.RecordedArrivalUT, FirstGroundUT(extraction, plan.TargetBody, spanStartUT),
+                        out List<GhostPlaybackLogic.LoopCut> cutsBeside);
                     DestinationLoiterTrim.DestinationLoiterTrimResult destTrim =
                         TrySolveDestinationLoiterTrim(
-                            extraction, plan, freeLaps, launchSideCuts, ArrivalAnchorUT(launch),
+                            extraction, plan, partToRetime, cutsBeside, ArrivalAnchorUT(launch),
                             spanStartUT, span, transitedBodyRotationMode, bodyInfo);
                     // The re-timer lines the planet up from its cut on. A flight that goes through the air and
                     // back to space is drawn over the ground on both sides of any cut
@@ -820,7 +824,7 @@ namespace Parsek
                     {
                         destTrim = ServeTheLanding(
                             mission.Name, destTrim, committed, memberIndices, memberWindowByIndex, extraction, plan,
-                            freeLaps, launchSideCuts, ArrivalAnchorUT(launch), spanStartUT, span, transitedBodyRotationMode,
+                            partToRetime, cutsBeside, ArrivalAnchorUT(launch), spanStartUT, span, transitedBodyRotationMode,
                             bodyInfo, ArrivalCadenceSeconds(launch), launch.LaunchHold.Engaged ? launch.LaunchHold.RotationPeriodSeconds : double.NaN,
                             parkingTriggerTimesArrival, roomToWaitAtTarget);
                         launch.RetimedForUT = destTrim.ServedUT;
@@ -830,9 +834,10 @@ namespace Parsek
                         // dest cut, the re-timed dest cut) starts at/after the SOI entry, hence
                         // after the departure, so it contributes 0 to CompressSpanUT(departureUT)
                         // and the shift is identical either way.
-                        var p4Cuts = new List<GhostPlaybackLogic.LoopCut>(launchSideCuts);
+                        var p4Cuts = new List<GhostPlaybackLogic.LoopCut>(cutsBeside);
                         if (destTrim.HasDestinationCut)
                             p4Cuts.Add(destTrim.DestinationCut);
+                        p4Cuts.Sort((a, b) => a.StartUT.CompareTo(b.StartUT));
                         launch.LoiterCuts = p4Cuts;
                         // None-based construction so the joint-hold fields keep their documented
                         // NaN/0 "not joint" sentinels (a bare object initializer would zero them).
