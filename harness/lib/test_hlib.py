@@ -11337,6 +11337,8 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
     # each classified by hand. A NEW one reds
     # `test_every_untagged_candidate_is_classified` until someone decides.
     REVIEWED_UNTAGGED = {
+        # ONE ORBITAL ROUTE OVER A REWIND, A RE-FLY AND LONG WARPS, 2026-12-24.
+        "LSD-20-route-orbital-rewind-to-launch.toml": "tier=operator by the calibration discipline (authored 2026-12-24, never flown, tag `pending-flight`), NOT debt; todo ROUTES-FINISH-1-0-6 B10 (plan T5.10) on bdock-redock-transfer-recorded: Rewind to Launch through a running route between two orbiting stations, the two later deliveries made again once each; its steps and lines are checked headless (RouteTimelineLaneTests); owed: the first flight, then the ordinary promotion call",
         # TWO LOOPS AND A ROUTE AT ONCE, 2026-12-24.
         "LP-8-two-loops-beside-a-mun-route.toml": "tier=operator by the calibration discipline (authored 2026-12-24, never flown, tag `pending-flight`), NOT debt; loops two missions of `interbody-route-recorded` while its Mun route runs; its stops and lines are checked headless (ReplayLaneSpecTests); owed: the first flight, then the ordinary promotion call",
         # REPLAYS OF RECORDED FLIGHTS, second batch, 2026-12-24: moons of Duna and Eve, and Eeloo, on three launches.

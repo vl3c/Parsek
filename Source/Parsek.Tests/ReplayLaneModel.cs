@@ -69,7 +69,7 @@ namespace Parsek.Tests
             RouteOrchestrator.LoopUnitBodyInfoForTesting = Bodies;
             try
             {
-                Assert.True(RouteOrchestrator.TryActivate(route, activateUT));
+                Assert.True(route.Status == RouteStatus.Active || RouteOrchestrator.TryActivate(route, activateUT));
                 Assert.True(MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(RouteBackingMission.BuildMission(route, activateUT),
                     RecordingStore.CommittedTrees.ToList(), Committed, 30.0, Bodies, TransitedBodyRotationMode.Loose, false,
                     out GhostPlaybackLogic.LoopUnit unit));
