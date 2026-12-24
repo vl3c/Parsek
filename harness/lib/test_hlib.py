@@ -11500,6 +11500,10 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "PP-59-part-parity-b9aero-states.toml": "tier=operator by PURPOSE, NOT debt: PP-31's and PP-15's shapes on modded-b9aero (todo B9-SXT-VEN-PARTS): PP-58's parts in every orbit state case and through their motion beside their Parsek ghosts in LKO over two PartParitySweep labels; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-24, never flown",
         "PP-60-part-parity-b9aero-fx.toml": "tier=operator by PURPOSE, NOT debt: PP-9's shape on modded-b9aero (todo B9-SXT-VEN-PARTS): the plumes, smoke, RCS puffs, glow and lamp light of PP-58's parts beside their Parsek ghosts in LKO over four resumable PartParitySweep fx=all steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-24, never flown",
         "PP-61-part-parity-b9aero-air.toml": "tier=operator by PURPOSE, NOT debt: PP-5's shape on modded-b9aero (todo B9-SXT-VEN-PARTS): the jets, propellers and parachutes of PP-58's parts beside their Parsek ghosts over the KSC from a pad host over three contexts=air PartParitySweep labels; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-24, never flown",
+        "PP-62-part-parity-stations-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-30's shape on modded-stations (todo STATION-PACKS): the parts of HabTech2, Planetside Exploration Technologies, Shuttle Orbiter Construction Kit and Universal Storage 2 stowed in every skin beside their Parsek ghosts in LKO over three resumable PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-24, never flown",
+        "PP-63-part-parity-stations-states.toml": "tier=operator by PURPOSE, NOT debt: PP-31's shape on modded-stations (todo STATION-PACKS): PP-62's packs in every orbit state case beside their Parsek ghosts in LKO over three resumable PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-24, never flown",
+        "PP-64-part-parity-stations-motion.toml": "tier=operator by PURPOSE, NOT debt: PP-15's shape on modded-stations (todo STATION-PACKS): PP-62's packs pressed for real and photographed through their motion beside their Parsek ghosts in LKO over two resumable PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-24, never flown",
+        "PP-65-part-parity-stations-fx.toml": "tier=operator by PURPOSE, NOT debt: PP-8's shape on modded-stations (todo STATION-PACKS): the plumes, thruster puffs, heat glow and lamp light of PP-62's packs beside their Parsek ghosts on a test stand in LKO over three resumable PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-24, never flown",
         "PP-46-part-parity-scansat-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-11's shape on modded-parts (todo SCANSAT-SCANNERS-AND-MAPS): the parts of SCANsat stowed in every skin beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-23 (run 2026-12-23_0134)",
         "HUL-1-hull-cameras-watch-rewatch.toml": "tier=operator by the calibration discipline, NOT debt: V through the HullcamVDS cameras of a watched ship on modded-parts (todo HULLCAM-CAMERAS-IN-WATCH, owner request 2026-12-24), in a Mission Rewatch and in a near watch. AUTHORED 2026-12-24; LIVE-PROVEN 2026-12-24 (run 2026-12-24_1258); owed: the ordinary promotion call",
         "SCN-1-scansat-map-across-rewind.toml": "tier=operator by PURPOSE, NOT debt: a SCANsat map across a Rewind-to-Launch (todo SCANSAT-SCANNERS-AND-MAPS, owner request 2026-12-22) on modded-parts: a strip of the Mun scanned in a pad flight is off the map at the rewind point and back on the date it was scanned at. LIVE-PROVEN 2026-12-23 (run 2026-12-23_0138)",
@@ -22514,8 +22518,9 @@ class PartParityPartModLanesShapeTests(unittest.TestCase):
 
 
 class PartParityPartPackLanesShapeTests(unittest.TestCase):
-    """PP-30 to PP-35 (todo PART-PACK-SUPPORT): one stowed and one states lane on each of
-    modded-planes, modded-rockets and modded-bluedog, PP-28's and PP-29's shape, report-only.
+    """PP-30 to PP-35 (todo PART-PACK-SUPPORT) and PP-62 / PP-63 (todo STATION-PACKS): one stowed
+    and one states lane on each of modded-planes, modded-rockets, modded-bluedog and
+    modded-stations, PP-28's and PP-29's shape, report-only.
     Bluedog Design Bureau is too large for one lane, so its lanes take a chosen subset."""
 
     PLANES = ("Mk2Expansion,Mk3Expansion,MarkIVSystem,AirplanePlus,Firespitter,"
@@ -22523,6 +22528,10 @@ class PartParityPartPackLanesShapeTests(unittest.TestCase):
     OPT = "OPT,OPT_Legacy,OPT_Reconfig"
     ROCKETS = ("Tantares,TantaresLV,TantaresSP,TantaresSAF,SpaceY,TundraExploration,"
                "TundraTechnologies,KerbalReusabilityExpansion")
+    STATIONS = ("HabTech2,htRobotics,Benjee10_sharedAssets,Benjee10_MMSEV,"
+                "Benjee10_shuttleOrbiter,UniversalStorage2")
+    NEVER_FLOWN = ("PP-62-part-parity-stations-stowed.toml",
+                   "PP-63-part-parity-stations-states.toml")
     BLUEDOG_FILTERS = {
         "pp34saf": "*.SAF", "pp34psm": "bluedog.PSM.*", "pp34sat": "bluedog.Saturn.*",
         "pp34gem": "bluedog.Gemini.*", "pp34sky": "bluedog.Skylab.*",
@@ -22547,6 +22556,10 @@ class PartParityPartPackLanesShapeTests(unittest.TestCase):
         "PP-35-part-parity-bluedog-states.toml": ("modded-bluedog", True, {
             "pp35": ({"source": "Bluedog_DB", "states": "all", "shard": "1/6"}, 3),
             "pp35two": ({"filter": "bluedog.Skylab.powerModuleSolar*", "states": "all"}, 1)}),
+        "PP-62-part-parity-stations-stowed.toml": ("modded-stations", False, {
+            "pp62": ({"source": STATIONS, "skins": "all"}, 3)}),
+        "PP-63-part-parity-stations-states.toml": ("modded-stations", True, {
+            "pp63": ({"source": STATIONS, "states": "all"}, 3)}),
     }
 
     def test_each_lane_sweeps_its_selection_in_resumable_steps(self):
@@ -22576,15 +22589,17 @@ class PartParityPartPackLanesShapeTests(unittest.TestCase):
                 self.assertGreaterEqual(spec["runtime"]["budgetSeconds"], total)
                 self.assertEqual("none", spec["retry"]["policy"])
                 self.assertEqual(0, spec["expectations"]["recordings"]["count"]["max"])
-                self.assertIn("flown", spec["tags"])
-                self.assertIn("LIVE-PROVEN", spec["description"])
+                flown = name not in self.NEVER_FLOWN
+                self.assertIn("flown" if flown else "pending-flight", spec["tags"])
+                self.assertIn("LIVE-PROVEN" if flown else "never flown", spec["description"])
 
     def test_the_lanes_cover_every_pinned_pack_that_ships_parts(self):
         pins = load_toml(os.path.join(HARNESS_ROOT, "provision", "pins.toml"))
         # Bundled resources, props and plugins: no parts of their own to sweep.
         no_parts = {"CommunityResourcePack", "NearFutureProps", "999_Scale_Redist.dll",
                     "SimpleAdjustableFairings", "KSPCommunityPartModules",
-                    "DMagicScienceAnimate", "DeployableEngines", "SystemHeat", "Waterfall"}
+                    "DMagicScienceAnimate", "DeployableEngines", "SystemHeat", "Waterfall",
+                    "HabTechProps"}
         base = self._pinned_folders("modded-restock", pins)
         installed, swept = set(), {True: set(), False: set()}
         for _name, (profile, states, labels) in self.LANES.items():
@@ -22618,6 +22633,40 @@ class PartParityPartPackLanesShapeTests(unittest.TestCase):
                                             for p in required))
                 counts = [p for p in required if "state cases:" in p]
                 self.assertEqual(1 if states else 0, len(counts), required)
+
+
+class PartParityStationMovingLanesShapeTests(unittest.TestCase):
+    """PP-64 and PP-65 (todo STATION-PACKS): PP-62's packs in motion and at work, report-only."""
+
+    LANES = {"PP-64-part-parity-stations-motion.toml": ("pp64", "motion", "motion cases", 2),
+             "PP-65-part-parity-stations-fx.toml": ("pp65", "fx", "fx cases", 3)}
+
+    def test_each_lane_sweeps_every_pack_in_resumable_steps(self):
+        source = PartParityPartPackLanesShapeTests.STATIONS
+        for name, (label, axis, counts, runs) in self.LANES.items():
+            with self.subTest(lane=name):
+                spec = load_spec(name)
+                self.assertEqual("modded-stations", spec["instanceProfile"])
+                self.assertEqual("operator", spec["tier"])
+                self.assertEqual((), tuple(hlib.validate_spec(spec, load_registry()).errors))
+                self.assertEqual([label], partparity.sweep_labels(spec))
+                self.assertFalse(partparity.gating_armed(spec["expectations"]))
+                sweeps = [s for s in spec["driver"]["steps"] if s["cmd"] == hlib.PARTPARITY_VERB]
+                self.assertEqual({"label": label, "op": "reset"}, sweeps[0]["args"])
+                self.assertEqual(runs, len(sweeps[1:]))
+                for step in sweeps[1:]:
+                    args = dict(step["args"])
+                    self.assertEqual(int(args.pop("maxSeconds")) + 60, step["budget"])
+                    self.assertEqual({"label": label, "op": "run", "controls": "true",
+                                      "source": source, axis: "all"}, args)
+                total = sum(int(s.get("budget", 0) or 0) for s in spec["driver"]["steps"])
+                self.assertGreaterEqual(spec["runtime"]["budgetSeconds"], total)
+                self.assertEqual("none", spec["retry"]["policy"])
+                self.assertEqual(0, spec["expectations"]["recordings"]["count"]["max"])
+                required = spec["expectations"]["logContracts"]["required"]
+                line = "[Parsek][INFO][PartParity] %s: %s=all contexts=none install=41 (" % (
+                    counts, axis)
+                self.assertEqual(1, sum(bool(re.search(p, line)) for p in required))
 
 
 class PartParityProceduralLanesShapeTests(unittest.TestCase):

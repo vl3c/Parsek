@@ -137,15 +137,18 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # of the hidden planet lane RBD-1 (todo RESEARCHBODIES-SUPPORT);
 # modded-procedural is modded-restock plus Procedural Parts, Procedural Fairings and B9
 # Procedural Wings, the host of the part parity lanes PP-49 and PP-50 (todo
-# PROCEDURAL-PART-SUPPORT);
+# PROCEDURAL-PART-SUPPORT).
 # modded-b9aero is modded-restock without ReStock, plus B9 Aerospace, SXT Continued and Ven's
 # Stock Revamp, the host of the part parity lanes PP-58 to PP-61 (todo B9-SXT-VEN-PARTS).
+# modded-stations is modded-restock plus HabTech2, Planetside Exploration Technologies, Shuttle
+# Orbiter Construction Kit and Universal Storage 2, the host of the part parity lanes PP-62 to
+# PP-65 (todo STATION-PACKS).
 INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-tree",
                                       "modded-restock", "c1-career", "steam-mirror",
                                       "modded-realchute", "modded-parts", "modded-planets",
                                       "modded-sites", "modded-planes", "modded-rockets",
                                       "modded-bluedog", "modded-discovery",
-                                      "modded-procedural", "modded-b9aero")
+                                      "modded-procedural", "modded-b9aero", "modded-stations")
 
 # v1 injectedRecordings value set (design S4). Any other value is rejected;
 # broad preset/corpus-scoped injection is DEFERRED to M-A4 / M-B5. Three named fixture
