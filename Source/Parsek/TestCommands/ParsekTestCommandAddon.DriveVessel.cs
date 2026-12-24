@@ -102,8 +102,7 @@ namespace Parsek.TestCommands
             Vessel v = FlightGlobals.ActiveVessel;
             bool hasVessel = v != null;
             bool unpacked = hasVessel && v.loaded && !v.packed;
-            bool onSurface = hasVessel
-                && (v.situation == Vessel.Situations.LANDED || v.situation == Vessel.Situations.SPLASHED);
+            bool onSurface = hasVessel && TestCommandDriveVessel.IsOnSurface((int)v.situation);
             int motors = 0;
             int readyPorts = 0;
             var portIds = new List<uint>();

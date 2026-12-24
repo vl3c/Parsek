@@ -581,7 +581,9 @@ namespace Parsek.Display
         /// <summary>PURE: a hash of the elements that fix an ellipse's shape and place (body,
         /// semi-major axis, eccentricity, inclination, node, argument of periapsis), the elements
         /// part of a stay ellipse's cache key (3.5). The anomaly and epoch move only where the
-        /// ghost is on the ellipse, never the ellipse.</summary>
+        /// ghost is on the ellipse, never the ellipse. The node is read to a hundredth of a degree,
+        /// as the arcs' turns are (<see cref="AppendForwardArcTurnToken"/>): a turned loop's comes
+        /// from the live clock and moves in its last bits from frame to frame.</summary>
         internal static long StayElementsHash(OrbitSegment e)
         {
             unchecked
@@ -591,7 +593,7 @@ namespace Parsek.Display
                 h = (h ^ BitConverter.DoubleToInt64Bits(e.semiMajorAxis)) * 1099511628211L;
                 h = (h ^ BitConverter.DoubleToInt64Bits(e.eccentricity)) * 1099511628211L;
                 h = (h ^ BitConverter.DoubleToInt64Bits(e.inclination)) * 1099511628211L;
-                h = (h ^ BitConverter.DoubleToInt64Bits(e.longitudeOfAscendingNode)) * 1099511628211L;
+                h = (h ^ (long)Math.Round(e.longitudeOfAscendingNode * 100.0)) * 1099511628211L;
                 h = (h ^ BitConverter.DoubleToInt64Bits(e.argumentOfPeriapsis)) * 1099511628211L;
                 return h;
             }

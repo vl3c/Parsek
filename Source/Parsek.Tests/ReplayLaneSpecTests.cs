@@ -5,14 +5,16 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
+using Parsek.InGameTests;
 using Parsek.MapRender;
+using Parsek.Tests.LoopRules;
 using Xunit;
 
 namespace Parsek.Tests
 {
     /// <summary>
-    /// The LP lanes flown dry: each spec's own steps are walked against the unit the real builder makes of its
-    /// fixture (<see cref="ReplayLaneModel"/>), the orbits the map draws go past the real crossing census at every stop,
+    /// The LP lanes, and the FFL lanes that loop a made-up flight, flown dry: each spec's own steps are walked against the
+    /// unit the real builder makes of its fixture (<see cref="ReplayLaneModel"/>), the orbits the map draws go past the real crossing census at every stop,
     /// and every log pattern runs over the lines the code writes. The stops are seconds after the launch
     /// <c>StartLoopPlayback</c> warps to, so a new launch time does not move them; when something in the flight itself
     /// moves, the failure prints where every edge and row now is.
@@ -55,9 +57,9 @@ namespace Parsek.Tests
             ParsekLog.ResetTestOverrides();
         }
 
-        private sealed class Step { internal string Cmd, Label; internal Dictionary<string, string> Args; }
+        internal sealed class Step { internal string Cmd, Label; internal Dictionary<string, string> Args; }
 
-        private static List<Step> Steps(string spec)
+        internal static List<Step> Steps(string spec)
         {
             string body = Regex.Match(spec, @"\nsteps = \[\n(.*?)\n\]", RegexOptions.Singleline).Groups[1].Value;
             return Regex.Matches(body, @"(?m)^  \{ cmd = ""(\w+)""(.*)$").Cast<Match>().Select(m => new Step
@@ -151,6 +153,12 @@ namespace Parsek.Tests
                             }
                             MoveTo(to, "a warp");
                             break;
+                        case "RunTests":
+                            Assert.Equal("OuterPlanetsReplay", s.Args["category"]);
+                            log.AddRange(BodyLines(OuterPlanetsTable.StockAndOuterPlanets()));
+                            log.Add("[Parsek][INFO][TestRunner] OuterPlanetsReplay (FLIGHT) bodies PASS: bodies=33 checked=3");
+                            log.Add("[Parsek][INFO][TestRunner] " + InGameTestRunner.FormatBatchCompleteLine(2, 1, 0, 1, s.Args["category"], "FLIGHT"));
+                            break;
                         case "FarWatch":
                             watching = s.Args["op"] != "stop";
                             watched = s.Args["op"] == "start" ? -1 : watched;
@@ -215,6 +223,10 @@ namespace Parsek.Tests
         [InlineData("LP-9-kerbin-duna-ike-three-launches.toml")]
         [InlineData("LP-10-kerbin-eve-gilly-three-launches.toml")]
         [InlineData("LP-11-kerbin-eeloo-three-launches.toml")]
+        [InlineData("FFL-3-kerbin-duna-burn-round-the-sun.toml")]
+        [InlineData("FFL-4-opm-polta-priax.toml")]
+        [InlineData("FFL-5-opm-neidon-thatmo-orbit.toml")]
+        [InlineData("FFL-6-opm-kerbin-tal-landing.toml")]
         public void ALaneFliesItsRecordedFlight_AndItsPatternsReadTheCodesOwnLines(string lane)
         {
             string spec = DepartureTurnLaneSyncTests.ReadSpec(lane);
@@ -227,12 +239,17 @@ namespace Parsek.Tests
             var where = new StringBuilder();
             var missing = new List<string>();
             var labels = new Dictionary<string, double>();
-            foreach (string tree in steps.Where(s => s.Cmd == "MissionConfig").Select(s => s.Args["tree"]).Distinct())
-                using (var m = new ReplayLaneModel(fixture, tree))
+            foreach (Step loop in steps.Where(s => s.Cmd == "MissionConfig").GroupBy(s => s.Args["tree"]).Select(g => g.First()))
+                using (var m = new ReplayLaneModel(fixture, loop.Args["tree"], double.NaN, Forged(spec), Interval(loop)))
                 {
-                    Assert.True(m.Built, "no loop unit for " + tree);
-                    if (!spec.Contains("count = { min = " + m.Committed.Count.ToString(IC) + ", max = " + m.Committed.Count.ToString(IC) + " }"))
-                        missing.Add("the save loads as " + m.Committed.Count + " rows");
+                    Assert.True(m.Built, "no loop unit for " + loop.Args["tree"]);
+                    // A load at the space center commits the open copy of the flight a save made in flight holds, and
+                    // the seconds the ship flew in it become one row more (LP-7's first flight, 2026-12-24_0522).
+                    int rows = m.Committed.Count + (steps[0].Args.TryGetValue("scene", out string scene) && scene == "spacecenter"
+                        && FixtureCorpus.ScenarioNode(Path.Combine(FixtureCorpus.HarnessSavesRoot(), fixture)).GetNodes("RECORDING_TREE")
+                            .Any(t => t.GetValue("isActive") == "True") ? 1 : 0);
+                    if (!spec.Contains("count = { min = " + rows.ToString(IC) + ", max = " + rows.ToString(IC) + " }"))
+                        missing.Add("the save loads as " + rows + " rows");
                     var dry = new DryFlight(m, lines, labels);
                     try { dry.Fly(steps); }
                     catch (Xunit.Sdk.XunitException e) { missing.Add(e.Message); }
@@ -261,6 +278,78 @@ namespace Parsek.Tests
             }
             Assert.True(missing.Count == 0, string.Join("\n", missing) + "\n" + where
                 + string.Join("\n", lines.Where(l => l.Contains("seam-crossing") || l.Contains("follow body") || l.Contains("retarget"))));
+        }
+
+        /// <summary>The made-up flight a lane injects, or null.</summary>
+        internal static string Forged(string spec)
+        {
+            Match m = Regex.Match(spec, @"(?m)^injectedRecordings\s*=\s*""(forged-[^""]+)""");
+            return m.Success ? m.Groups[1].Value : null;
+        }
+
+        private static double Interval(Step config)
+        {
+            if (!config.Args.TryGetValue("intervalSeconds", out string seconds)) return double.NaN;
+            Assert.Equal("sec", config.Args["unit"]);
+            return double.Parse(seconds, IC);
+        }
+
+        // The game's own format is read out of the cell that prints it.
+        private static IEnumerable<string> BodyLines(LoopWorldBody[] bodies)
+        {
+            string cell = SourceTextCache.ReadAllText(Path.Combine(SyntheticRecordingTests.ProjectRoot, "Source", "Parsek", "InGameTests", "OuterPlanetsInGameTests.cs"));
+            string format = Regex.Match(cell, @"""(body: name=\{0\} [^""]*)""").Groups[1].Value;
+            Assert.Contains("sma={8:R}", format);
+            return bodies.Select((b, i) => "[Parsek][INFO][TestRunner] OuterPlanetsReplay (FLIGHT) " + string.Format(IC, format, b.Name, i,
+                b.Parent ?? "(none)", b.Radius, b.AtmosphereDepth, b.Soi, b.Mu, b.RotationPeriod, b.Sma));
+        }
+
+        // The first Outer Planets lane holds the install to the table every made-up flight there is computed with. A number that
+        // is off by one part in a hundred thousand moves a crossing by hundreds of metres: it has to red.
+        [Fact]
+        public void TheNumbersOfEveryBodyTheLanesFlyTo_AreHeldToTheTable()
+        {
+            LoopWorldBody[] table = OuterPlanetsTable.StockAndOuterPlanets();
+            var touched = new HashSet<string>(StringComparer.Ordinal);
+            string[] lanes = Directory.GetFiles(Path.Combine(FixtureCorpus.RepoRoot(), "harness", "scenarios"), "*.toml")
+                .Select(f => SourceTextCache.ReadAllText(f).Replace("\r\n", "\n")).Where(s => Forged(s) != null && ForgedSave.IsOuterPlanets(Forged(s))).ToArray();
+            Assert.NotEmpty(lanes);
+            using (LoopWorld world = OuterPlanetsTable.World())
+                foreach (string lane in lanes)
+                {
+                    foreach (Recording r in ForgedSave.Flight(Forged(lane), world).Committed)
+                        touched.UnionWith(r.Points.Select(p => p.bodyName).Concat(r.OrbitSegments.Select(o => o.bodyName)));
+                    LoopFlight.ResetStores();
+                }
+            touched.IntersectWith(OuterPlanetsTable.Names);
+            string[] pins = lanes.SelectMany(s => DepartureTurnLaneSyncTests.Patterns(s, "required")).Where(p => p.Contains("body: name=")).ToArray();
+            var wrong = new List<string>();
+            foreach (string name in touched)
+            {
+                string pin = pins.SingleOrDefault(p => p.Contains("name=" + name + " "));
+                if (pin == null)
+                {
+                    wrong.Add("no lane reads the numbers of " + name);
+                    continue;
+                }
+                bool Fits(Action<LoopWorldBody> change)
+                {
+                    LoopWorldBody[] bodies = OuterPlanetsTable.StockAndOuterPlanets();
+                    change(bodies.Single(b => b.Name == name));
+                    return Regex.IsMatch(string.Join("\n", BodyLines(bodies)), pin);
+                }
+                string line = BodyLines(table).Single(l => l.Contains("name=" + name + " "));
+                if (!Fits(b => { })) wrong.Add(pin + " does not read " + line);
+                foreach (double off in new[] { 1.0 - 1e-5, 1.0 + 1e-5 })
+                    foreach ((string what, Action<LoopWorldBody> change) in new (string, Action<LoopWorldBody>)[]
+                    {
+                        ("radius", b => b.Radius *= off), ("mu", b => b.Mu *= off), ("sphere", b => b.Soi *= off),
+                        ("orbit", b => b.Sma *= off), ("spin", b => b.RotationPeriod *= off), ("air", b => b.AtmosphereDepth = b.AtmosphereDepth * off + (off - 1.0)),
+                        ("parent", b => b.Parent = "Jool"),
+                    })
+                        if (Fits(change)) wrong.Add("a wrong " + what + " passes for " + name + ": " + line);
+            }
+            Assert.True(wrong.Count == 0, string.Join("\n", wrong));
         }
 
         // LP-8's route: IR-5 flew its first launch at 96298494.21 and docked at 96453104.49.

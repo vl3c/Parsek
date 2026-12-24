@@ -289,6 +289,17 @@ namespace Parsek.Logistics
                 GhostPlaybackLogic.LoopUnit? unitOpt =
                     RouteOrchestrator.ResolveLoopUnit(route, currentUT);
                 MissionRelaunchSchedule ladder = unitOpt?.RelaunchSchedule;
+                if (ladder != null && ladder.IsStationLadder && unitOpt.Value.EarlierRun != null)
+                {
+                    // The cursors still count the clock the run under way was started on, whose interval stays
+                    // as it is until RouteOrchestrator.SettleHandOver; the chain has no launch of its own yet.
+                    ParsekLog.Info("Route",
+                        $"RouteCadence: route {ShortId(route.Id)} cadence {route.CadenceMultiplier}x->{clamped}x " +
+                        $"from the timing hand-over on, interval {FormatR(route.DispatchInterval)} kept until " +
+                        $"ut={FormatR(unitOpt.Value.EarlierRun.UntilUT)}");
+                    route.CadenceMultiplier = clamped;
+                    return true;
+                }
                 if (ladder != null && ladder.IsStationLadder)
                 {
                     ApplyMultiplierToLadder(route, clamped, ladder, currentUT);

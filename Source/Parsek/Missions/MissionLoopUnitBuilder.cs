@@ -1662,11 +1662,12 @@ namespace Parsek
                                 // last build found none.
                                 sb.Append("SO:").Append(StationLockMemo.SignatureToken(
                                     StationOriginLock.MemoKey(m.Id), stationSource)).Append('@');
-                                // The route's chain base (lock plan 4.6 item 5): the unit rebuilds
-                                // when the base is set, cleared or deferred, and every 4096 cycles,
-                                // re-based near now.
-                                sb.Append("LB:").Append(LadderBaseSignatureToken(m)).Append('@');
                             }
+                            // A route's launch chain base (lock plan 4.6 item 5), with or without a
+                            // station: the unit rebuilds when the base is set, cleared or deferred, and
+                            // every 4096 cycles, re-based near now.
+                            if (m.RouteCarriesLaunchChain)
+                                sb.Append("LB:").Append(LadderBaseSignatureToken(m)).Append('@');
                         }
                     }
                 }
