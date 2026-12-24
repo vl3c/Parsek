@@ -1018,6 +1018,8 @@ The marker menu grammar (FW-21, todo MAP-MARKER-GHOST-MENU): `op=markermenu (ind
 
 The pause-menu grammar (FW-32, 9.3): `op=pausemenu button=<revert|load|save|spacecenter|tracking|quit|mainmenu> [press=true]` opens stock's pause menu through `PauseMenu.Display()` (so the `draw` postfix wraps the buttons), finds the button by its label key and answers `button= labelIndex= interactable= farWatch= pressed=`; without a press it closes the menu again, with `press=true` it runs the button's own `onOptionSelected` (REJECTED `pausemenu-button-disabled` on a greyed one) and a scene exit answers once its scene settled (ERROR `pausemenu-timeout` after 120 s). Full contract: `design-autotest-command-seam.md`, "FarWatch op=pausemenu".
 
+The V key (FW-40, 7.7): `op=vkey` (a ghost must be watched, REJECTED `not-watching` otherwise; it reads no other key) runs the V key's own body, as `Rewatch op=probe check=vkey` does in a rewatch, and answers at once with `modeBefore=` and `modeAfter=` (`farwatch vkey state= modeBefore= modeAfter=`).
+
 V7M / V14M quote the `activeBody=` eligibility line; their log contracts are updated with `WatchModeController.cs:684 / 946`.
 
 ### 17.5 Mutation checks

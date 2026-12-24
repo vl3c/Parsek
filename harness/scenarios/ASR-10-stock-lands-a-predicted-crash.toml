@@ -1,0 +1,125 @@
+schema = 1
+id = "ASR-10-stock-lands-a-predicted-crash"
+# =====================================================================================
+# ASR-10: A STAGE COMMITTED AS A PREDICTED CRASH, WHICH STOCK THEN BRINGS DOWN IN ONE
+# PIECE, ENDS LANDED. AUTHORED 2026-12-24, NEVER FLOWN.
+# =====================================================================================
+#
+# WHAT IT PROVES (owner rulings P-STOCK / Q1b; todo ABANDONED-STAGE-LANES-OWED). A chute
+# that is not open at the commit counts for nothing (Q10b), so an in-flight commit predicts
+# a fall to the ground for the booster (Destroyed, `reason=crashed`). The player opens its
+# chutes after the commit, stock lands it inside physics range, and the crash reconciler
+# (Recording/PredictedCrashReconciler.cs, host Controllers/PredictedCrashReconcilerHost.cs)
+# finds the vessel still there past the predicted crash: it drops the prediction and the
+# committed ending becomes Landed.
+#
+# THE HOST. `gs1-low-chute-drop` (harness/tools/build_gs1_low_chute_drop.py): the GS1
+# Auto-Chute Booster at rest 1500 m above the pad at UT 25.34, on its side so the decoupler
+# throws the halves apart sideways. Drag-free it reaches the ground at UT 42.8.
+#
+# THE TIMELINE (UT, computed; `harness/lib/test_gs1_low_chute_drop.py` re-derives it).
+#   ~26  StartRecording, decouple (ASR-8 does both within 1.5 s of the load).
+#    31  the split's RewindPoint is written; CommitTree. 1.34 km up at 55 m/s.
+#   ~32  DiscardTree (see below), both chute presses.
+#   ~43  the predicted crash. The reconciler acts from 10 s after it, and waits while the
+#        booster is still in the air in physics (`stockStillSimulating`).
+#   200-240  touchdown under six Mk2-R (about 1000 m of full canopy at 5 to 6 m/s).
+#   290  the end of the wait: at 2x that leaves the reconciler 25 s or more of real time
+#        after the touchdown, and it needs at most 12.5 (a 10 s recheck, a 2.5 s confirm).
+#
+# WHY DiscardTree AFTER CommitTree. The commit resumes a recorder on the pod as a copy of the
+# committed tree, and the reconciler leaves a tree a live flight owns alone. DiscardTree
+# throws that copy away and keeps the pod idle; the committed tree stays (RDK-0's pair).
+#
+# RED READING. `Predicted crash confirmed by stock` for the booster means its chutes did not
+# save it (a host problem: read the booster's touchdown), not that the reconciler failed.
+#
+# FAST-LANE CHECKLIST. 1 No committed host leaves an unchuted stage in the air near the
+# ground. 2 Explicit-UT waits. 3 No dwell beyond the landing. 6 A press refusal is the step's
+# own reply. 7 count {2,3}, ASR-8's. 8 operator until its first flight (est. 3 to 4 min wall).
+# =====================================================================================
+tier = "operator"
+description = "Owner rulings P-STOCK / Q1b: on gs1-low-chute-drop the probe-cored booster is decoupled 1.4 km up and committed in flight with its chutes stowed, so it is committed as a predicted crash. Its chutes are opened after the commit, stock lands it in physics range, and the crash reconciler drops the prediction: the committed ending becomes Landed."
+instanceProfile = "stock-minimal"
+tags = ["ASR", "ASR-10", "Q1b", "predicted-tail", "parachute", "reconciler", "staging",
+        "controlled-child", "commit-in-flight", "kerbin", "sandbox", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/gs1-low-chute-drop"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "StartRecording",                                                          expect = "OK" },
+  { cmd = "PartAction",     args = { button = "decouple", part = "Decoupler.1", partPid = "1500054019" }, label = "dec", expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "31", maxRate = "1" },                     expect = "OK", budget = 120 },
+  # The commit with every chute stowed: a predicted crash.
+  { cmd = "CommitTree",                                                              expect = "OK", budget = 120 },
+  { cmd = "DiscardTree",                                                             expect = "OK" },
+  { cmd = "PartAction",     args = { button = "chute", part = "parachuteSingle" },   expect = "OK" },
+  { cmd = "PartAction",     args = { button = "chute", part = "parachuteRadial", pid = "${dec.newPid}", all = "true" }, expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "asr10-chutes-pressed" },               expect = "OK" },
+  # 1x while the canopies open, then ASR-7's 2x physics ladder down to the ground.
+  { cmd = "WarpToUT",       args = { ut = "45", maxRate = "1" },                     expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "290", maxRate = "2", ladder = "phys" },   expect = "OK", budget = 400 },
+  { cmd = "SaveGame",       args = { name = "persistent" },                          expect = "OK" },
+  { cmd = "FlushAndQuit",                                                            expect = "OK" },
+]
+
+[dimensionsCovered]
+D5  = ["controlled-decoupled-child"]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 2, max = 3 }
+
+[expectations.logContracts]
+required = [
+  "Recording started",
+  "partaction applied button=decouple pid=[0-9]+ part='Decoupler\\.1' partId=[0-9]+ event=Decouple newPid=[1-9][0-9]* ",
+  "RewindPoint begin: rp=\\S+ bp=\\S+ slots=2 controllablePids=2",
+  "CommitTreeFlight: starting tree commit at UT=",
+  "IsUnfinishedFlight=true rec=\\S+ reason=crashed terminal=Destroyed",
+  "CommitTree promoted rec=\\S+ vessel='GS1 Auto-Chute Booster Probe' slot=1 rp=\\S+ reason=crashed to CommittedProvisional",
+  # The six chutes of the booster pressed after the commit.
+  "committree committed=true[\\s\\S]*?partaction applied button=chute pid=[0-9]+ part='parachuteRadial' partId=[0-9]+ event=Deploy [^\\r\\n]* count=6 ",
+  # THE PROOF.
+  "MISSIONMARK label=asr10-chutes-pressed ut=[\\s\\S]*?\\[PredictedCrashReconcile\\] Predicted crash contradicted by stock: context=PredictedCrashReconcile:FLIGHT tree=\\S+ rec=\\S+ vessel='GS1 Auto-Chute Booster Probe' predictedCrashUT=[0-9.]+ nowUT=[0-9.]+ cutUT=[0-9.]+ coast=\\S+ newTerminal=Landed - ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "Predicted crash confirmed by stock: rec=\\S+ vessel='GS1 Auto-Chute Booster Probe'",
+  "Predicted crash contradiction not applied:",
+  "\\[Extrapolator\\] Chute descent predicted: ",
+  "reason=predictedTouchdown",
+]
+
+# Report-only until a reading run (no `gating`).
+[expectations.recordings.endings.vessels."GS1 Auto-Chute Booster Probe"]
+ended             = { min = 1, max = 1 }
+terminalStates    = ["Landed"]
+terminalPredicted = false
+
+[expectations.recordings.structure]
+trees          = { min = 1, max = 1 }
+committedTrees = { min = 1, max = 1 }
+terminalStates = { Landed = { min = 1 }, Destroyed = { max = 0 } }
+
+[runtime]
+# LoadGame 660 + SetSetting x2 240 + StartRecording / PartAction x3 / DiscardTree / MissionMark
+#   720 + CommitTree 180 + WarpToUT 240 + 240 + 520 + SaveGame 120 + FlushAndQuit 120 = 3040.
+budgetSeconds = 3200
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

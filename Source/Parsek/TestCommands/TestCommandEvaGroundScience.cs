@@ -457,6 +457,38 @@ namespace Parsek.TestCommands
                 && secondsSincePreviewUp < holdSeconds;
         }
 
+        /// <summary>Optional <c>then=</c> on place: <c>place</c> (the default) presses the confirm
+        /// key; <c>hold</c> ends the step with the part still in the kerbal's hand.</summary>
+        internal const string PlaceThenArg = "then";
+
+        /// <summary>Parses <see cref="PlaceThenArg"/>: absent, empty or <c>place</c> is false,
+        /// <c>hold</c> is true, anything else returns false with <c>place-then-unknown</c>. Case is
+        /// ignored, as on the detach's own <c>then=</c>.</summary>
+        internal static bool TryParsePlaceThen(string raw, out bool endHeld, out string error)
+        {
+            endHeld = false;
+            error = null;
+            if (string.IsNullOrEmpty(raw) || string.Equals(raw, "place", StringComparison.OrdinalIgnoreCase))
+                return true;
+            if (string.Equals(raw, "hold", StringComparison.OrdinalIgnoreCase))
+            {
+                endHeld = true;
+                return true;
+            }
+            error = "place-then-unknown";
+            return false;
+        }
+
+        /// <summary>The line a <c>then=hold</c> place writes when it ends with the part in the
+        /// hand.</summary>
+        internal static string FormatPlaceHeld(string part, int slot, double heldSeconds, string inventory)
+        {
+            return "evagroundscience place held part=" + part
+                + " slot=" + slot.ToString(CultureInfo.InvariantCulture)
+                + " heldSeconds=" + heldSeconds.ToString("F2", CultureInfo.InvariantCulture)
+                + " inventory=" + inventory;
+        }
+
         /// <summary>Parses the step's optional <c>bearing=</c>: absent or empty means no
         /// bearing (<paramref name="hasBearing"/> false, success). Present, it must be an
         /// unsigned InvariantCulture decimal in [0, 360); otherwise false with

@@ -39,6 +39,7 @@ namespace Parsek.Tests
             yield return new object[] { "rewind-crew-loss" };
             yield return new object[] { "refly-world-preservation" };
             yield return new object[] { "rewind-readback" };
+            yield return new object[] { "hold-copy-refly" };
         }
 
         private sealed class Corpus
@@ -84,6 +85,13 @@ namespace Parsek.Tests
                     c.BranchPointId = RewindReadbackFixture.BranchPointId;
                     c.RootId = RewindReadbackFixture.RootRecordingId;
                     c.ChildIds = new[] { RewindReadbackFixture.UpperRecordingId, RewindReadbackFixture.BoosterRecordingId };
+                    break;
+                case "hold-copy-refly":
+                    DriftDockPresets.PopulateHoldCopyReFly(writer);
+                    c.RewindPointId = DriftDockPresets.RewindPointId;
+                    c.BranchPointId = DriftDockPresets.BranchPointId;
+                    c.RootId = DriftDockPresets.RootRecordingId;
+                    c.ChildIds = new[] { DriftDockPresets.UpperRecordingId, DriftDockPresets.BoosterRecordingId };
                     break;
                 default:
                     throw new ArgumentException(preset);

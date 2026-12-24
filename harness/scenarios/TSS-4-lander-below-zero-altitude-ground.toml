@@ -1,0 +1,130 @@
+# =============================================================================
+# TSS-4: A LANDER LEFT ON MUN GROUND BELOW ZERO ALTITUDE COMES BACK ON THE GROUND.
+#
+# WHAT IT PROVES (todo FLIGHTS-OWED-BY-FINISHED-FIXES, row SPAWN-BELOW-ZERO-ALTITUDE, fixed
+# 2026-12-22). Stock `TerrainAltitude(lat, lon)` answers 0 for ground below the zero-altitude
+# datum unless `allowNegative` is passed, so the end spawn's landed floor (ground + 2 m) put a
+# ship left in a deep basin 2 m above the DATUM: hundreds of metres up, and it fell. Every such
+# read now goes through LiveGround.ReadAltitude.
+#
+# HOST: `gloops-airshow` (TSS-3's, save UT 21.16) plus the preset `spawn-below-zero`
+# (SyntheticRecordingTests.SpawnBelowZeroRecording): one committed recording, "Basin Lander",
+# an uncrewed OKTO core with a Spark, Landed on the Mun at 35.34, -76.64 from UT 81 to UT 681.
+#
+# THE HEIGHT TRICK. The ground's exact height there is not known off the game, so the recorded
+# height is -9000 m, below every ground of the Mun. The landed floor then always answers and logs
+# the ground height it read:
+#   FIXED:  `Clamped altitude for LANDED spawn #0 (Basin Lander): -9000.0 -> <g+2> (below-pqs-floor,
+#           delta=..., pqsTerrain=<g>)` with g negative: the ship is put 2 m above the ground;
+#   BEFORE: `... -9000.0 -> 2.0 (..., pqsTerrain=0.0)`.
+# SpawnBelowZero_TheGroundReadDecidesTheHeightAndTheLanesLine matches this spec's own pattern
+# against the line the product writes for both readings.
+# If the flight reads a POSITIVE pqsTerrain, the spot is wrong, not the fix: move the preset.
+#
+# THE FLIGHT: boot into the Tracking Station (its first pass latches the recording), warp to UT
+# 1000 past the end, save, load FLIGHT on the spawned lander, 8 s at 1x (a 2 m drop on the Mun
+# takes 1.6 s), then a settle check: `outcome=settled ... situation=LANDED` is stock's own word
+# that the ship touches ground. A ship put hundreds of metres up is still FLYING after 8 s
+# (310 m takes 19 s), so the verb refuses it (`not-on-surface`) or the settle fails.
+#
+# COUNT 2: flying a ship Parsek spawned continues its committed tree in a new segment (TSS-3).
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) TSS-3's host and shape, no flight to fly; not
+# added to TSS-3, whose four trees and placement cell are pinned exact; (2) explicit-UT waits;
+# (3) one 8 s dwell; (4)(5) no burns or coasts; (6) every verb refuses at once; (7) count exact;
+# (8) operator until flown; (9) owed.
+#
+# STATUS: AUTHORED 2026-12-24, NEVER FLOWN.
+# =============================================================================
+schema = 1
+id = "TSS-4-lander-below-zero-altitude-ground"
+tier = "operator"
+description = "TSS-4 (todo SPAWN-BELOW-ZERO-ALTITUDE): a lander recorded on Mun ground below zero altitude (35.34, -76.64) is spawned at its recording's end from the Tracking Station. The landed floor must read the ground's real, negative height and put the ship 2 m above it; visited in flight it stands, LANDED. Before the fix the ground read as 0 and the ship hung hundreds of metres up."
+instanceProfile = "stock-minimal"
+tags = ["TSS-4", "spawn", "end-spawn", "tracking-station", "ts-handoff", "mun", "terrain",
+        "injected-recordings", "sandbox", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/gloops-airshow"
+injectedRecordings = "spawn-below-zero"
+craft              = []
+# As TSS-3: stock's first Tracking Station visit would hold TIMEWARP.
+trackingStationIntroDone = true
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",    args = { save = "${runSave}", name = "persistent", scene = "trackstation" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",  args = { name = "autoRecordOnLaunch", value = "false" },          expect = "OK" },
+  { cmd = "SetSetting",  args = { name = "verboseLogging", value = "true" },               expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "c0",                      expect = "OK" },
+  { cmd = "MissionMark", args = { label = "tss4-ts-${c0.count}-${c0.rec0spawned}" },       expect = "OK" },
+  # Past the end at UT 681.
+  { cmd = "WarpToUT",    args = { ut = "1000" },                                           expect = "OK", budget = 300 },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "c1",                      expect = "OK" },
+  { cmd = "MissionMark", args = { label = "tss4-spawned-${c1.count}-${c1.rec0spawned}-${c1.rec0spawnedPid}" }, expect = "OK" },
+  { cmd = "SaveGame",    args = { name = "persistent" },                                   expect = "OK", budget = 120 },
+  { cmd = "LoadGame",    args = { save = "${runSave}", name = "persistent", focusPid = "${c1.rec0spawnedPid}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",    args = { ut = "1010", maxRate = "1" },                            expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "tss4-flight" },                                 expect = "OK" },
+  { cmd = "DriveVessel", args = { settleBelow = "0.1", seconds = "20" },                   expect = "OK" },
+  { cmd = "SaveGame",                                                                      expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+D6  = ["spawn-at-end-pid-dedup"]
+D14 = ["mun", "warp-rails", "scene-ts", "scene-flight", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 2, max = 2 }
+
+[expectations.recordings.structure]
+gating         = false
+trees          = { min = 1, max = 1 }
+committedTrees = { min = 1, max = 1 }
+spawnedVessels = { min = 1, max = 1 }
+vesselNames    = { "Basin Lander" = 1, "mk1-capsule" = 1 }
+
+[expectations.logContracts]
+required = [
+  "loadgame complete scene=TRACKSTATION save=.* game-loaded=true expected=TrackingStation",
+  "MISSIONMARK label=tss4-ts-1-false ",
+  # The ground read below zero, and the ship put 2 m above it.
+  "Clamped altitude for LANDED spawn #[-0-9]+ \\(Basin Lander\\): -9000\\.0 -> -[0-9]+\\.[0-9] \\(below-pqs-floor, delta=\\+[0-9]+\\.[0-9]m, pqsTerrain=-[0-9]+\\.[0-9]\\)",
+  "Tracking-station handoff spawned #[0-9]+ \"Basin Lander\" pid=[1-9][0-9]* [\\s\\S]*?warptout complete reachedUT=[0-9.]+ ut=1000 ",
+  "\\[Spawner\\] Vessel spawn for #[0-9]+ \\(Basin Lander\\) pid=[1-9][0-9]* sit=LANDED lat=35\\.34 lon=-76\\.64 alt=-[0-9]",
+  "MISSIONMARK label=tss4-spawned-1-true-[1-9][0-9]* ",
+  "loadgame complete scene=FLIGHT save=.* game-loaded=true expected=Flight",
+  # Stock's own situation, 8 s after the load.
+  "MISSIONMARK label=tss4-flight [\\s\\S]*?drivevessel settle end: outcome=settled vessel=Basin Lander pid=[1-9][0-9]* [^\\r\\n]*situation=LANDED",
+  "savegame name=persistent folder=\\S+ saved=true",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "Clamped altitude for LANDED spawn #[-0-9]+ \\(Basin Lander\\): [^\\r\\n]*pqsTerrain=[0-9]",
+  "Spawn-death detected",
+  "Spawn ABANDONED",
+  "Vessel spawn failed",
+  "Spawning vessel: \"Basin Lander\"[\\s\\S]*Spawning vessel: \"Basin Lander\"",
+  "warptout refused",
+  "drivevessel rejected",
+]
+
+[expectations.rewind]
+gating        = false
+rewindPoints  = { max = 0 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[runtime]
+budgetSeconds = 1500
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""
