@@ -851,6 +851,7 @@ for instructions, and the leaks of the headless ones (`*`):
 | Trajectory * | 411 | 15% | 12% | 3% | 28,602 | 18% | 8% | 80 |
 | Missions * | 2,457 | 12% | 3% | 9% | 201,006 | 24% | 3% | 198 |
 | Timeline * | 127 | 9% | 0% | 9% | 9,701 | 25% | 0% | 5 |
+| Reaim * | 936 | 11% | 5% | 6% | 63,016 | 31% | 14% | 95 |
 | GameActions | 2,959 | 20% | 9% | 11% | 207,785 | 31% | 16% |  |
 | SwitchIntent | 96 | 25% | 5% | 20% | 9,346 | 32% | 1% |  |
 | Logistics | 1,757 | 18% | 6% | 12% | 158,398 | 32% | 10% |  |
@@ -866,7 +867,7 @@ for instructions, and the leaks of the headless ones (`*`):
 | Controllers | 5,516 | 42% | 28% | 14% | 408,257 | 63% | 47% |  |
 | Config | 123 | 37% | 16% | 20% | 4,018 | 66% | 13% |  |
 | Patches | 1,314 | 66% | 48% | 17% | 58,727 | 79% | 64% |  |
-At the pin: 392 leaks in 188 methods, 101 seam calls.
+At the pin: 392 leaks in 188 methods, 106 seam calls.
 The live things leaked to most: `CelestialBody` 82, `Orbit` 67, `UnityEngine.Object` 59, `Vessel` 24, `Contracts.Contract` 13, `KSP.UI.Screens.MissionControl` 10, `ProtoVessel` 10, `VesselNaming` 9, `PatchedConicSolver` 6, `Planetarium` 6.
 
 **What is declared, and why.** The choice reads each module's description
