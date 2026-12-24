@@ -268,6 +268,25 @@ namespace Parsek.Tests
             Assert.Equal("b 100-400, c 450-", Stands());
         }
 
+        /// <summary>
+        /// A merged Re-Fly keeps the flight up to the rewind, without an ending of its own, and replaces the rest. After
+        /// a load that first piece has a snapshot again.
+        /// </summary>
+        // catches: a share after a load that shows rivals a ship left standing until the Re-Fly's first sample.
+        [Fact]
+        public void AFlightCutByAReFly_LeavesNothingAtTheRewind()
+        {
+            Recording head = Flight("head", 10, 60, null), rest = Flight("rest", 60, 100);
+            head.ChainId = rest.ChainId = "chain";
+            head.ChainIndex = 0;
+            rest.ChainIndex = 1;
+            Tree(head, rest, Flight("again", 61.4, 120));
+            ers.Remove(rest);
+            Assert.Equal("again 120-", Stands());
+            head.VesselSnapshot = null;
+            Assert.Equal("again 120-", Stands());
+        }
+
         [Fact]
         public void AFlightThatSplits_GoesOnInItsPieces()
         {

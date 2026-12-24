@@ -53,7 +53,7 @@ _ROW_RE = re.compile(r"^(?:ReachedSpace|Kerbin/Orbit|(?:Mun|Minmus)/(?:Flyby|Orb
 _PLAYER_ID_RE = re.compile(r"^p_[0-9a-f]{32}$")
 
 # A batch line of a lane that has not flown pins its total alone (harness/README.md).
-_BATCH_SPLIT_RE = re.compile(r"passed=\d+ failed=0 skipped=\d+ (?=category=)")
+BATCH_SPLIT_RE = re.compile(r"passed=\d+ failed=0 skipped=\d+ (?=category=)")
 
 SYNC_BUDGET = 120
 WARP_BUDGET = 180
@@ -247,7 +247,7 @@ def _is_int(value: Any, least: int) -> bool:
     return isinstance(value, int) and not isinstance(value, bool) and value >= least
 
 
-def _steps(spec: Dict) -> List[Dict]:
+def spec_steps(spec: Dict) -> List[Dict]:
     return list((spec.get("driver") or {}).get("steps") or [])
 
 
@@ -258,7 +258,7 @@ def _source_problems(sources: Sequence[str], specs_by_id: Mapping[str, Dict]) ->
         if spec is None:
             out.append("no committed spec %r" % sid)
             continue
-        steps = _steps(spec)
+        steps = spec_steps(spec)
         verbs = [s.get("cmd") for s in steps]
         flies = any(s.get("phase") == "mission" for s in steps)
         if hlib.spec_race_fixture(spec) is not None:
@@ -319,8 +319,8 @@ def board_views(schedule: Schedule) -> Dict[str, BoardView]:
 # One lane
 # ---------------------------------------------------------------------------
 
-_ANY = "[\\s\\S]*?"
-_MARK = "MISSIONMARK label=%s ut="
+ANY = "[\\s\\S]*?"
+MARK = "MISSIONMARK label=%s ut="
 
 # Nothing either of them shared is damaged, forked, refused or taken back, and no rival's
 # ghost is anything the game counts.
@@ -335,7 +335,7 @@ RACE_FORBIDDEN = (
 )
 
 
-def _seam(cmd: str, budget: int = 0, **args: str) -> Dict:
+def seam_step(cmd: str, budget: int = 0, **args: str) -> Dict:
     step: Dict[str, Any] = {"cmd": cmd}
     if args:
         step["args"] = args
@@ -345,11 +345,11 @@ def _seam(cmd: str, budget: int = 0, **args: str) -> Dict:
     return step
 
 
-def _exchange(mark: str) -> List[Dict]:
-    return [_seam("RaceCommand", SYNC_BUDGET, action="sync"),
-            _seam("ListHandles", kind="rivals"),
-            _seam("ListHandles", kind="board"),
-            _seam("MissionMark", label=mark)]
+def exchange_steps(mark: str) -> List[Dict]:
+    return [seam_step("RaceCommand", SYNC_BUDGET, action="sync"),
+            seam_step("ListHandles", kind="rivals"),
+            seam_step("ListHandles", kind="board"),
+            seam_step("MissionMark", label=mark)]
 
 
 def _first(steps: Sequence[Dict], verb: str) -> int:
@@ -359,7 +359,7 @@ def _first(steps: Sequence[Dict], verb: str) -> int:
 def _space_center_part(spec: Dict) -> Tuple[List[Dict], List[Dict]]:
     """(the load and the settings, what the stage does in the Space Center before its first
     editor visit)."""
-    head = _steps(spec)[:_first(_steps(spec), "GoToEditor")]
+    head = spec_steps(spec)[:_first(spec_steps(spec), "GoToEditor")]
     n = next((i for i, s in enumerate(head) if s.get("cmd") not in LEAD_IN_VERBS), len(head))
     return head[:n], head[n:]
 
@@ -367,25 +367,25 @@ def _space_center_part(spec: Dict) -> Tuple[List[Dict], List[Dict]]:
 def lane_steps(schedule: Schedule, lane: Lane, specs_by_id: Mapping[str, Dict]) -> List[Dict]:
     *folded, flight = [specs_by_id[s] for s in lane.sources]
     lead_in, actions = _space_center_part(flight)
-    out = list(lead_in) + _exchange(lane.mark + "-synced")
+    out = list(lead_in) + exchange_steps(lane.mark + "-synced")
     for spec in folded:
         out += _space_center_part(spec)[1]
-    out += actions + [_seam("WarpToUT", WARP_BUDGET, ut=str(lane.launch_ut))]
+    out += actions + [seam_step("WarpToUT", WARP_BUDGET, ut=str(lane.launch_ut))]
 
-    steps = _steps(flight)
+    steps = spec_steps(flight)
     commit = _commit_index(steps)
     truth = max((i for i, s in enumerate(steps) if s.get("cmd") == "MissionMark"), default=-1)
     for i in range(_first(steps, "GoToEditor"), len(steps)):
         if steps[i].get("cmd") == "SaveGame":
-            out.append(_seam("RaceCommand", SYNC_BUDGET, action="sync"))
+            out.append(seam_step("RaceCommand", SYNC_BUDGET, action="sync"))
         out.append(steps[i])
         if i == commit:
-            out += _exchange(lane.mark + "-shared")
+            out += exchange_steps(lane.mark + "-shared")
         if i == truth and lane.look_lane:
             ut = schedule.lane(lane.look_lane).launch_ut + lane.look_after
-            out += [_seam("WarpToUT", WARP_BUDGET, ut=str(ut)),
-                    _seam("ListHandles", kind="rivals"),
-                    _seam("MissionMark", label=lane.mark + "-looked")]
+            out += [seam_step("WarpToUT", WARP_BUDGET, ut=str(ut)),
+                    seam_step("ListHandles", kind="rivals"),
+                    seam_step("MissionMark", label=lane.mark + "-looked")]
     return out
 
 
@@ -393,7 +393,7 @@ def folded_patterns(spec: Dict) -> List[str]:
     """The required patterns of a stage's Space Center part: the CS specs list theirs in the
     order of the walk, so those before the first launch."""
     out: List[str] = []
-    for pattern in _patterns(spec, "required"):
+    for pattern in spec_patterns(spec, "required"):
         if pattern.startswith("launchfromeditor complete "):
             return out
         out.append(pattern)
@@ -401,15 +401,25 @@ def folded_patterns(spec: Dict) -> List[str]:
                         % spec.get("id"))
 
 
-def _patterns(spec: Dict, key: str) -> List[str]:
+def spec_patterns(spec: Dict, key: str) -> List[str]:
     return list(((spec.get("expectations") or {}).get("logContracts") or {}).get(key) or [])
+
+
+def shared_whole(until: str) -> str:
+    """A flight was shared and all of it is in the folder at the mark ``until``."""
+    # `of` counts every file the standing names, `files` those copied now, so only a player's first
+    # share has them equal. That none stays behind is the state the folder is in at the mark.
+    return ("\\[RaceSync\\] exported seq=(\\d+) flights=[1-9]\\d* [^\\n]*"
+            + ANY + "copied out seq=\\1 files=[1-9]\\d* of=[1-9]\\d*\\s" + ANY
+            + "shared folder: state=UpToDate left=0\\s(?:(?!shared folder: state=)[\\s\\S])*?"
+            + until)
 
 
 def race_patterns(schedule: Schedule, lane: Lane, view: BoardView) -> Dict[str, List[str]]:
     """By gate, what the race lines of a lane must say."""
     rivals = [p for p in schedule.players if p != lane.player]
     seen = {l.player.name for l in schedule.lanes[:schedule.lanes.index(lane)]}
-    synced, shared = _MARK % (lane.mark + "-synced"), _MARK % (lane.mark + "-shared")
+    synced, shared = MARK % (lane.mark + "-synced"), MARK % (lane.mark + "-shared")
     race = "\\[Race\\] Gate: race save raceId=\\S+ playerId=%s slot=%d " % (
         lane.player.player_id, lane.player.slot)
     sites = "\\[RaceSites\\] Sites applied: table=kerbin-equator-1 home=%d " % lane.player.slot
@@ -417,36 +427,31 @@ def race_patterns(schedule: Schedule, lane: Lane, view: BoardView) -> Dict[str, 
     def board(rows: Dict[str, Player], before: str, until: str) -> List[str]:
         out = [before + "listhandles kind=board count=%d truncated=false ladder=standard-1 "
                "testGame=true players=%d held=%d\\s" % (len(rows), len(schedule.players),
-                                                        len(rows)) + _ANY + until]
+                                                        len(rows)) + ANY + until]
         out += [before + "listhandles board row index=\\d+ id=%s holders=%s names='%s' "
-                % (row, by.player_id, by.name) + _ANY + until for row, by in rows.items()]
+                % (row, by.player_id, by.name) + ANY + until for row, by in rows.items()]
         return out
 
     def changed(changes, before: str, until: str) -> List[str]:
         return [before + "\\[RaceBoard\\] Holder changed: milestone=%s from=%s to=%s ut=[0-9.]+\\s"
-                % (row, had.player_id if had else "none", has.player_id) + _ANY + until
+                % (row, had.player_id if had else "none", has.player_id) + ANY + until
                 for row, had, has in changes]
 
     at_load = [race, sites]
     for rival in rivals:
         if rival.name in seen:
             at_load.append("racecommand sync: lastSync=\\S+ [^\\n]*=%s,[1-9]\\d*,[1-9]\\d*,"
-                           "([1-9]\\d*)/\\1\\s" % rival.player_id + _ANY + synced)
+                           "([1-9]\\d*)/\\1\\s" % rival.player_id + ANY + synced)
     at_load += board(view.synced, "", synced) + changed(view.synced_changes, "", synced)
-    # `of` counts every file the standing names, `files` those copied now, so only a player's first
-    # share has them equal. That none stays behind is the state the folder is in at the mark.
-    after = [synced + _ANY + "\\[RaceSync\\] exported seq=(\\d+) flights=[1-9]\\d* [^\\n]*"
-             + _ANY + "copied out seq=\\1 files=[1-9]\\d* of=[1-9]\\d*\\s" + _ANY
-             + "shared folder: state=UpToDate left=0\\s(?:(?!shared folder: state=)[\\s\\S])*?"
-             + shared]
-    after += board(view.shared, synced + _ANY, shared)
-    after += changed(view.shared_changes, synced + _ANY, shared)
+    after = [synced + ANY + shared_whole(shared)]
+    after += board(view.shared, synced + ANY, shared)
+    after += changed(view.shared_changes, synced + ANY, shared)
     if lane.look_lane:
         rival = schedule.lane(lane.look_lane).player
-        after.append(shared + _ANY + "listhandles kind=rivals [^\\n]*lane=on ghosts=[1-9][0-9]*\\s"
-                     + _ANY + "listhandles rivalGhost index=\\d+ rec=\\S+ player=%s body=Kerbin "
-                     "alt=[0-9]{5,6} " % re.escape(rival.short) + _ANY
-                     + _MARK % (lane.mark + "-looked"))
+        after.append(shared + ANY + "listhandles kind=rivals [^\\n]*lane=on ghosts=[1-9][0-9]*\\s"
+                     + ANY + "listhandles rivalGhost index=\\d+ rec=\\S+ player=%s body=Kerbin "
+                     "alt=[0-9]{5,6} " % re.escape(rival.short) + ANY
+                     + MARK % (lane.mark + "-looked"))
     return {GATE_SYNCED: at_load, GATE_SHARED: after}
 
 
@@ -483,11 +488,11 @@ def build_lane(schedule: Schedule, lane: Lane, view: BoardView,
     required = race[GATE_SYNCED] + (race[GATE_SHARED] if lane.gate == GATE_SHARED else [])
     for spec in folded:
         required += folded_patterns(spec)
-    required += _patterns(flight, "required")
+    required += spec_patterns(flight, "required")
     if lane.unflown:
-        required = [_BATCH_SPLIT_RE.sub("passed=[1-9][0-9]* failed=0 skipped=[0-9]+ ", p)
+        required = [BATCH_SPLIT_RE.sub("passed=[1-9][0-9]* failed=0 skipped=[0-9]+ ", p)
                     for p in required]
-    forbidden = _patterns(flight, "forbidden") + list(RACE_FORBIDDEN)
+    forbidden = spec_patterns(flight, "forbidden") + list(RACE_FORBIDDEN)
     changes = view.synced_changes + view.shared_changes
     for row in sorted({c[0] for c in changes}):
         times = max(sum(1 for c in part if c[0] == row)
@@ -501,7 +506,7 @@ def build_lane(schedule: Schedule, lane: Lane, view: BoardView,
     driver["steps"] = lane_steps(schedule, lane, specs_by_id)
     driver["missionParams"] = flight["driver"]["missionParams"]
     budget = flight["runtime"]["budgetSeconds"] + sum(
-        s.get("budget", 0) for s in driver["steps"] if s not in _steps(flight))
+        s.get("budget", 0) for s in driver["steps"] if s not in spec_steps(flight))
     tags = ["race", lane.short, "campaign"] + [
         t for t in flight.get("tags", []) if t not in ("campaign", "flown") and t[:3] != "CS-"]
     return {
@@ -572,6 +577,9 @@ def build_ladder(schedule: Schedule, specs: Mapping[str, Dict],
 # ---------------------------------------------------------------------------
 
 
+_BARE_KEY_RE = re.compile(r"^[A-Za-z0-9_-]+$")
+
+
 def _inline(value: Any) -> str:
     if isinstance(value, bool):
         return "true" if value else "false"
@@ -582,7 +590,9 @@ def _inline(value: Any) -> str:
             raise ScheduleError("not plain text: %r" % value)
         return '"%s"' % value.replace("\\", "\\\\").replace('"', '\\"')
     if isinstance(value, dict):
-        return "{ %s }" % ", ".join("%s = %s" % (k, _inline(v)) for k, v in value.items())
+        return "{ %s }" % ", ".join(
+            "%s = %s" % (k if _BARE_KEY_RE.match(k) else _inline(k), _inline(v))
+            for k, v in value.items())
     if isinstance(value, list):
         return "[%s]" % ", ".join(_inline(v) for v in value)
     raise ScheduleError("no TOML for %r" % (value,))
@@ -618,7 +628,7 @@ def write_toml(table: Mapping[str, Any], path: str = "") -> List[str]:
     return lines
 
 
-INLINE_TABLES = ("count", "args", "latestSeq", "latestComplete")
+INLINE_TABLES = ("count", "args", "latestSeq", "latestComplete", "milestoneDates")
 
 
 def _header(schedule: Schedule, lane: Lane, view: BoardView) -> List[str]:

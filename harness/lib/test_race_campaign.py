@@ -23,6 +23,7 @@ import racecampaign as rc  # noqa: E402
 FIRST, EARLIER, FLYBY = "RCA-1-first-orbit", "RCB-1-earlier-orbit", "RCA-2-mun-flyby"
 CS4, CS4B, CS5 = ("CS-4-career-orbit-return", "CS-4b-career-tracking-station",
                   "CS-5-career-mun-flyby")
+UNFLOWN = "AUTHORED 2026-12-23, NEVER FLOWN"
 
 
 def _table():
@@ -92,7 +93,9 @@ class FromTheCsSpecsTests(unittest.TestCase):
         _patterns(specs[CS4])[0] += "MOVED"
         specs[CS4]["expectations"]["recordings"]["count"] = {"min": 9, "max": 9}
         specs[CS5]["driver"]["missionParams"]["ascentTimeoutSeconds"] = 1
-        after = _build(specs=specs)[2]
+        table = _table()
+        table["lane"][1].update(status=UNFLOWN, countSlack=1)
+        after = _build(table, specs)[2]
         for lane_id, count in ((FIRST, {"min": 9, "max": 9}), (EARLIER, {"min": 8, "max": 10})):
             self.assertIn(_patterns(specs[CS4])[0], _patterns(after[lane_id]))
             self.assertEqual(count,
@@ -126,7 +129,8 @@ class FromTheCsSpecsTests(unittest.TestCase):
 
     def test_only_a_lane_that_has_not_flown_leaves_the_batch_split_open(self):
         table = _table()
-        table["lane"][0]["status"] = "GREEN 2026-12-24"
+        for lane in table["lane"][1:]:
+            lane["status"] = UNFLOWN
         lanes = _build(table)[2]
         batch = {i: [p for p in _patterns(s) if "BATCH_COMPLETE" in p] for i, s in lanes.items()}
         self.assertEqual([p for p in _patterns(_cs()[CS4]) if "BATCH_COMPLETE" in p], batch[FIRST])
@@ -281,8 +285,8 @@ class ScheduleRefusalTests(unittest.TestCase):
                 ("has ReachedSpace already", lane(2, takes=["ReachedSpace"])),
                 ("launches before " + FIRST, lane(2, day=1)),
                 ("less than a day from " + FIRST, lane(1, second=361)),
-                ("countSlack is a number", lane(1, countSlack=-1)),
-                ("goes with the first flight", lane(1, status="LIVE-PROVEN 2026-12-24")),
+                ("countSlack is a number", lane(1, status=UNFLOWN, countSlack=-1)),
+                ("goes with the first flight", lane(1, countSlack=1)),
                 ("look names an earlier lane", lane(1, look={"lane": FLYBY, "after": 1})),
                 ("look needs a rival's launch after its own",
                  lane(1, look={"lane": FIRST, "after": 400}, day=5))):

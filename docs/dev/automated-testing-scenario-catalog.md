@@ -163,6 +163,8 @@ report; headline values only here.
   the same save.
   RCA-1, RCB-1 and RCA-2 (T-50, T-53) claim `campaign`: two careers fly the scripted career's own
   flights in one race, in turn, and a first changes hands to the earlier day.
+  RCI-1 to RCI-9 (T-55) claim `integration`: single-player lanes with rewinds, Re-Flys, loads, a save
+  switch and a route keep every pin in a race with a rival in the air, and share what is committed.
 
 The existing 68 in-game test categories are the canary layer over these
 dimensions; the full list is in the mining report and in

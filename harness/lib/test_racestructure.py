@@ -70,13 +70,16 @@ class CleanFolderTests(_Base):
         result = self.judge(WHOLE, mirror=mirror)
         self.assertEqual((rs.STATUS_PASS, ()), (result.status, result.mismatches))
         (vera,) = result.players
-        self.assertEqual((VERA, 0, WHOLE), (vera.player, vera.slot, vera.values))
-        self.assertTrue(all(vera.read.values()), vera.read)
+        self.assertEqual((VERA, 0, dict(WHOLE, supersededShared=0)),
+                         (vera.player, vera.slot, vera.values))
+        self.assertEqual({"supersededShared"}, {f for f, n in vera.read.items() if n == 0})
 
     def test_every_committed_race_is_what_its_readme_says(self):
         # (slot, standings, latestSeq, latestComplete, links, behind, brokenLinks, unusable)
         want = {
             # Two have joined and nobody has shared a flight.
+            # Bob has flown three times, Ana not yet.
+            "campaign-rival": [(0, 0, 0, 0, 0, 0, 0, 0), (2, 3, 3, 3, 2, 0, 0, 0)],
             "campaign-start": [(0, 0, 0, 0, 0, 0, 0, 0), (2, 0, 0, 0, 0, 0, 0, 0)],
             "enddate-between": [(0, 1, 1, 1, 0, 0, 0, 0), (1, 2, 2, 2, 1, 0, 0, 0)],
             # Flown in a game (RCA-1): Ana shared three times, Bob has joined.
@@ -276,7 +279,8 @@ class NothingToReadTests(_Base):
             "missingFiles": {"player.cfg"},
             "changedFiles": {"player.cfg", FIRST, SECOND},
         }
-        self.assertEqual(set(rs.FAULT_FACETS) - {"mirrorDiffs"}, set(nothing))
+        self.assertEqual(set(rs.FAULT_FACETS) - {"mirrorDiffs", "supersededShared"},
+                         set(nothing))
         for facet, kept in nothing.items():
             with self.subTest(facet=facet):
                 self.assertEqual(rs.STATUS_PASS, self.judge({facet: 0}).status)
@@ -343,6 +347,62 @@ class NothingToReadTests(_Base):
                          rs.evaluate(block, folder, unread_saves=["race-b"]).status)
 
 
+class SaveAndDatesTests(_Base):
+    """What the newest standing says, against the save's Re-Flys and by achievement (T-55)."""
+
+    def _judge(self, row, superseded=(), own=None):
+        own = self.own if own is None else own
+        return rs.evaluate({"structure": {"gating": True, "player": [dict(row, slot=0)]}},
+                           {HOME + p: d for p, d in own.items()},
+                           mirrors=[rs.MirrorInput("save", VERA, own, tuple(superseded))])
+
+    def _newest(self):
+        return rs.read_standing(self.own[SECOND], VERA, 2)[0]
+
+    def test_a_flight_that_was_replaced_is_not_in_the_newest_share(self):
+        shared = self._newest().recordings[0][0]
+        self.assertEqual(rs.STATUS_PASS, self._judge({"supersededShared": 0}, ["gone"]).status)
+        bad = self._judge({"supersededShared": 0}, ["gone", shared])
+        self.assertEqual(rs.STATUS_FAIL, bad.status)
+        self.assertIn(shared, bad.mismatches[0])
+
+    def test_a_save_without_a_refly_and_a_player_without_a_share_say_nothing(self):
+        joined = {"player.cfg": self.own["player.cfg"]}
+        for result in (self._judge({"supersededShared": 0}),
+                       self._judge({"supersededShared": 0}, ["gone"], joined)):
+            self.assertEqual(rs.STATUS_FAIL, result.status)
+            self.assertIn("nothing to read (no recording a Re-Fly replaced", result.mismatches[0])
+
+    @staticmethod
+    def twice(folder):
+        """The newest standing with its first date written twice, as the reader answers for it."""
+        path = max(p for p in folder if "/standings/" in p)
+        text = folder[path].decode("utf-8")
+        row = re.search(r"\t*M\s*\{[^}]*\}\s*?\n", text).group(0)
+        lines = text.replace(row, row + row).splitlines(True)
+        body = "".join(lines[:-1]).encode("utf-8")
+        player, seq = path.split("/")[1], int(path.split("/")[-1].split(".")[0])
+        return rs.read_standing(rs.with_proof(body), player, seq)
+
+    def test_the_dates_of_an_achievement(self):
+        folder = read(os.path.join(FIXTURES, "rival-station"))
+
+        def judge(dates, files=folder):
+            return rs.evaluate({"structure": {"gating": True, "player": [
+                {"slot": 0, "milestoneDates": dates}]}}, files)
+
+        flown = {"Kerbin/Orbit": 1, "Mun/FlagPlant": 1, "Mun/Flyby": 1, "Mun/Landing": 1}
+        self.assertEqual(flown, rs.measure(folder)[0].dates)
+        self.assertEqual(rs.STATUS_PASS, judge(dict(flown, **{"Minmus/Flyby": 0})).status)
+        for window in (2, {"min": 2}, 0):
+            self.assertEqual(rs.STATUS_FAIL, judge({"Mun/Flyby": window}).status)
+        self.assertEqual((None, "duplicate:M"), self.twice(folder))
+        joined = {p: d for p, d in folder.items() if "/standings/" not in p}
+        for result in (judge({"Minmus/Flyby": {"max": 3}}), judge({"Mun/Flyby": 0}, joined)):
+            self.assertEqual(rs.STATUS_FAIL, result.status)
+            self.assertIn("nothing to read (0)", result.mismatches[0])
+
+
 class SpecBlockTests(unittest.TestCase):
     def test_a_whole_block(self):
         self.assertEqual([], rs.validate({"gating": True, "players": 2, "player": [
@@ -365,6 +425,10 @@ class SpecBlockTests(unittest.TestCase):
                 ({"player": [{"slot": 0}]}, "asserts nothing"),
                 ({"player": [{"slot": 0, "gap": 0}]}, "unknown key 'gap'"),
                 ({"player": [{"slot": 0, "gaps": {}}]}, "empty window"),
+                ({"player": [{"slot": 0, "milestoneDates": 2}]}, "must be a table of achievements"),
+                ({"player": [{"slot": 0, "milestoneDates": {"X": -1}}]}, "must be >= 0"),
+                ({"gating": True, "player": [{"slot": 0, "milestoneDates": {"X": {"min": 0}}}]},
+                 "can never red"),
                 ({"gating": True, "players": {"min": 0}}, "can never red"),
                 ({"gating": True, "player": [{"slot": 0, "behind": {"min": 0}}]},
                  "can never red")):

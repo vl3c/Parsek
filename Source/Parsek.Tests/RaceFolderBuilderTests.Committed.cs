@@ -96,6 +96,7 @@ namespace Parsek.Tests
         {
             Func<string, int, string> dates = (name, player) => string.Join(" ", RaceFixtureFolders.All[name]().Players[player].Newest.Milestones
                 .Select(m => m.MilestoneId + "@" + m.UT + ":" + m.RecordingId + "/" + m.Since));
+            Assert.Equal("Kerbin/Orbit@1200:bob-station/1 Mun/FlagPlant@70300:bob-lander/2 Mun/Landing@70200:bob-lander/2", dates("campaign-rival", 1));
             Assert.Equal("Kerbin/Orbit@1200:ada-orbit/1 Mun/Flyby@38513:ada-mun/2 ReachedSpace@1160:ada-orbit/1", dates("three-rivals", 0));
             Assert.Equal("Kerbin/Orbit@3200:bela-orbit/2 ReachedSpace@220:bela-hop/1", dates("three-rivals", 1));
             Assert.Equal("Kerbin/Orbit@20200:cora-orbit/3 ReachedSpace@220:cora-hop/1", dates("three-rivals", 2));

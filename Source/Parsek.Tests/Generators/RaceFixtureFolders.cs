@@ -15,6 +15,7 @@ namespace Parsek.Tests.Generators
         internal static readonly SortedDictionary<string, Func<RaceFolderBuilder>> All =
             new SortedDictionary<string, Func<RaceFolderBuilder>>(StringComparer.Ordinal)
         {
+            { "campaign-rival", CampaignRival },
             { "campaign-start", CampaignStart },
             { "enddate-between", EndDateBetween },
             { "holder-gen1", () => Holder(false) },
@@ -133,6 +134,23 @@ namespace Parsek.Tests.Generators
             RaceFolderBuilder race = Race();
             race.Player("Ana");
             race.Player("Bob", site: 2);
+            return race;
+        }
+
+        /// <summary>
+        /// The same race for the integration lanes (T-55): Ana has not flown, Bob has a station in orbit, a lander
+        /// with a flag on the Mun and a hop that is in the air from 185900 to 186300 s, while the lanes laid
+        /// over <c>cs-career-mun4</c> stand on their last pad.
+        /// </summary>
+        private static RaceFolderBuilder CampaignRival()
+        {
+            RaceFolderBuilder race = CampaignStart();
+            race.Players[1]
+                .Fly(ToOrbit(2, "bob-station", 1000, 9000, "Bob Station", VesselSnapshotBuilder.RelaySatellite("Bob Station", 7)))
+                .Reaches("Kerbin/Orbit", 1200, "bob-station").Share("2026-12-22T18:30:00Z")
+                .Fly(OntoTheMun("bob-lander", 70000, "Bob Lander", "Bob Kerman")).Reaches("Mun/Landing", 70200, "bob-lander")
+                .Reaches("Mun/FlagPlant", 70300, "bob-lander").Share("2026-12-22T19:00:00Z")
+                .Fly(Hop(2, "bob-hop", 185900, "Bob Hopper")).Share("2026-12-22T19:30:00Z");
             return race;
         }
 

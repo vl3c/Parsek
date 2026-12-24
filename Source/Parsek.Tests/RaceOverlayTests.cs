@@ -87,13 +87,15 @@ namespace Parsek.Tests
         }
 
         /// <summary>
-        /// The race campaign's saves and the folder its first lane is staged with are one race: the same
+        /// The race campaign's saves and the folders its lanes are staged with are one race: the same
         /// <c>race.cfg</c>, and each player's record there is the one in their save.
         /// </summary>
-        [Fact]
-        public void TheCampaignsSavesAndItsFirstFolder_AreOneRace()
+        [Theory]
+        [InlineData("campaign-start", 3)]
+        [InlineData("campaign-rival", 15)]
+        public void TheCampaignsSavesAndAFolderOfIts_AreOneRace(string name, int files)
         {
-            string folder = Path.Combine(FixtureCorpus.RepoRoot(), "harness", "fixtures", "race", "campaign-start");
+            string folder = Path.Combine(FixtureCorpus.RepoRoot(), "harness", "fixtures", "race", name);
             foreach (string slot in new[] { "slot0", "slot2" })
             {
                 ConfigNode mark;
@@ -104,7 +106,7 @@ namespace Parsek.Tests
                 Assert.Equal(File.ReadAllBytes(Path.Combine(folder, RacePaths.SharedPlayers, link.PlayerId, RaceManifestCodec.PlayerFileName)),
                     File.ReadAllBytes(Path.Combine(save, RaceSession.OwnPlayerPath)));
             }
-            Assert.Equal(3, Directory.GetFiles(folder, "*", SearchOption.AllDirectories).Length);
+            Assert.Equal(files, Directory.GetFiles(folder, "*", SearchOption.AllDirectories).Length);
         }
 
         internal static RaceLink Link(string name, out ConfigNode mark)

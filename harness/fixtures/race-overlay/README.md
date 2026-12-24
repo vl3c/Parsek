@@ -24,8 +24,9 @@ slot = 0                                  # the player's seat, 0 to 3
 - `career-no-unscored` (slot 1, RACE-16 and RACE-17): play without scoring is off.
   `sandbox` (slot 0, RACE-15): only the base game's parts count. Both name the content table
   `race-content-1`: a build without that table loads neither.
-- `cs-career` (slots 0 and 2, the race campaign's `RCA-k` and `RCB-k`): Ana and Bob in the race whose
-  folder is `fixtures/race/campaign-start`. It names no content table, so an install is not compared
+- `cs-career` (slots 0 and 2, the race campaign's `RCA-k` and `RCB-k`; slot 0 also the integration
+  lanes `RCI-k`): Ana and Bob in the race whose folder is `fixtures/race/campaign-start`, or with
+  flights of Bob `campaign-rival`. It names no content table, so an install is not compared
   with one. The save under it is a campaign fixture, so both players start with its flights:
   the leak scan does not count those as a rival's (`raceparse.host_flight_ids`).
 - No file here holds a machine path. Staging writes the lane's shared folder over the

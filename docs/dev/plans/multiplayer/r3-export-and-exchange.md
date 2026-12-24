@@ -2403,7 +2403,7 @@ session, or take the flight and its milestones off the board although the player
     | `files-dirty` | the next save writes it; also a mission just flown on or just re-flown | carried, without the flights that are out of ERS |
     | `not-merged` | flown on, waiting for its merge or discard, and its committed flights are away or one of them was lost at the load (below) | carried whole: which flights stay is not known before the merge |
     | `no-trajectory`, `no-ghost`, `file-missing`, `file-unread`, `write:...` | a file is not there, is held or could not be kept; can pass | carried, without the flights that are out of ERS |
-    | `trajectory-...` and `ghost-...` (unreadable, a bad number or orbit, no parts), `too-large`, `bad-time`, `bad-orbit`, `unsafe-id`, a tree file with a text or size no reader takes | damaged or unfit for good | the same, for good |
+    | `trajectory-...` and `ghost-...` (unreadable, a bad number or orbit, no parts), `too-large`, `bad-time`, `unsafe-id`, a tree file with a text or size no reader takes | damaged or unfit for good | the same, for good |
     | in no list | discarded, or not in the older save that was loaded | gone |
     | `re-fly` | an open Re-Fly; nobody knows what stays | the whole export waits (7.5), as before |
     | `no-race-file`, `own-mirror:...`, `frozen:...` | nothing can be written now | the whole export waits, as before |

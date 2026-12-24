@@ -29,8 +29,6 @@ namespace Parsek
         /// <summary>The flight names no snapshot by its content, neither its ghost's nor its craft's:
         /// a flight is never shared without its look.</summary>
         internal const string ReasonNoGhost = "no-ghost";
-        /// <summary>The orbit kept for after the flight's end is none that stock can answer for.</summary>
-        internal const string ReasonBadOrbit = "bad-orbit";
         /// <summary>The mission is flown on and waits to be merged. Its flights, or one whose file could not
         /// be read, are out of the committed ones meanwhile, though they are not gone.</summary>
         internal const string ReasonNotMerged = "not-merged";
@@ -125,7 +123,7 @@ namespace Parsek
 
         private bool TryBuildFile(RecordingTree tree, List<Recording> flights, RacePublicNames names, out byte[] bytes, out string reason)
         {
-            ConfigNode file = RaceTreeProjection.Build(tree, flights, names);
+            ConfigNode file = RaceTreeProjection.Build(tree, flights, names, rec => MayLeaveAShipInSpace(rec.TerminalStateValue) && CanSolveTerminalOrbit(rec));
             AddProofs(file, flights);
             return RaceCfgText.TryFormat(file, StandingCodec.MaxBytes, StandingCodec.MaxLines, out bytes, out reason);
         }
@@ -333,7 +331,15 @@ namespace Parsek
             return missions;
         }
 
-        // As the reader asks it of the tree file (RivalFlightLoader.CanSolveTerminalOrbit).
+        // Only such a flight's end orbit is of use to a reader. A load works one out for a predicted crash too,
+        // which would change the file of a mission that is shared already.
+        private static bool MayLeaveAShipInSpace(TerminalState? ending)
+        {
+            return !ending.HasValue || ending == TerminalState.Orbiting || ending == TerminalState.SubOrbital;
+        }
+
+        // As the reader asks it of the tree file (RivalFlightLoader.CanSolveTerminalOrbit). A part that comes off
+        // on the pad ends with a semi-major axis of 0, which the own game reads as no orbit too.
         private bool CanSolveTerminalOrbit(Recording rec)
         {
             return string.IsNullOrEmpty(rec.TerminalOrbitBody)
@@ -367,7 +373,6 @@ namespace Parsek
                     : rec.FilesDirty ? ReasonFilesDirty
                     : rec.SidecarLoadFailed || !SidecarContentHash.IsWellFormed(rec.PrecHash) ? ReasonNoTrajectory
                     : double.IsNaN(span) || double.IsInfinity(span) ? ReasonBadTime
-                    : !CanSolveTerminalOrbit(rec) ? ReasonBadOrbit
                     : ghostHash == null ? ReasonNoGhost
                     // Its rivals would see parts that this standing does not say.
                     : walk != null && PartsOf(rec) == null ? PublicPayloadJob.ReasonFileMissing
