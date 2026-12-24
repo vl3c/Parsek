@@ -270,7 +270,8 @@ STANDING = _allowed(STANDING=_allowed(
     FLAGS=_allowed(F=_allowed(
         "recordingId site placedBy plaque flagUrl body lat lon alt rot ut pickupUT")),
     NAMES=_allowed(VESSEL=_NAMED, MISSION=_NAMED),
-    DISCLOSURE=_allowed("testTooling contentDiffers", SAVE_MARK=_MARK, MOD_LIST=MOD_LIST, DIFFICULTY=DIFFICULTY),
+    DISCLOSURE=_allowed("testTooling contentDiffers", SAVE_MARK=_MARK, DEBUG_COMPLETION=_allowed("id ut"),
+                        MOD_LIST=MOD_LIST, DIFFICULTY=DIFFICULTY),
     SEEN=_allowed(RIVAL=_allowed("playerId seq hash"))))
 
 # RaceTreeFile.Shared and RaceExportSource.AddProofs.

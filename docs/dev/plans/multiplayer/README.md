@@ -114,8 +114,8 @@ merged tasks):
 - **MS-9, MS-10:** nothing of them is merged. T-51 (MS-10) comes after T-21, and S8 (MS-9) after T-28.
 - **MS-4:** the lanes T-27 and T-33. Owed flight: RACE-24, green.
 - **MS-5:** the lane T-32, and the camera half of R4-11, which is deferred.
-- **MS-6:** the test tooling of R3E-15 and R6-05, the debug completions of R6-01; R3E-09, R3E-25,
-  R6-12 and the lane T-41 (in review, not flown).
+- **MS-6:** the test tooling of R3E-15 and R6-05, R3E-25 and R6-12 are merged (#3582, #3599); R3E-09 with
+  the debug completions of R6-01 is in review; then the lane T-41 (in review, not flown).
 - **MS-7:** no task. Owed flights: H15, RACE-9 and RACE-10's `RaceLooksFlight` (T-35).
 
 The two scripted players (test-and-harness section 4b) are a track through the ladder, not one
@@ -522,7 +522,7 @@ the PC use:
 | Track | In review or built | Next | Why |
 |-------|-----|------|-----|
 | Sharing | - | R3E-20, then R3E-24 | what was changed or deleted is found and mended |
-| Facts and rules | - | R3E-09; R6-11 | the marks on the board and the end of a race |
+| Facts and rules | R3E-09 | R6-11 | the marks on the board and the end of a race |
 | Lanes and test tooling | T-21, T-39, T-41, T-42, T-48, T-19's `sync` (the join) | T-53's flights (T-50 is built), T-35, T-36, T-46 | the critical chain, and the proofs of MS-1d and MS-2 |
 | Space centers | R1-27 (the join) | - | the last of the four sites |
 | Board | - | T-51 after T-21 | the oracle of the board |

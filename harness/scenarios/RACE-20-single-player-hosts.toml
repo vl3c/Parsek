@@ -18,7 +18,9 @@ tier = "operator"
 # R3E-13 (2026-12-23) commit a recording of an unloaded copy of the pad craft and let stock
 # destroy the copy, and unload it: neither leaves a VesselEnded row here. In the Tracking Station
 # the RaceFactsTrackingStation batch deletes such a copy by stock's own confirm: main's
-# VesselTerminated row is the only one.
+# VesselTerminated row is the only one. Two of R3E-09 (2026-12-24) turn a stock cheat switch on and
+# right-click Max Progression during a recording: neither leaves a tool use or a kept milestone.
+# The second asks for the batch's flight baseline back, so one quickload follows it.
 #
 # This lane carries the tag `race`, so the lane-health rule that holds every single-player
 # lane to the same contract (`tools/run_index.py race-leaks`) skips it: the forbidden list
@@ -29,7 +31,7 @@ tier = "operator"
 # WHAT JOINS IT. It hosts the single-player halves of two race categories, each in its
 # scene (the cells that need a race save skip here). The first step is the one the batch cells
 # check; the second is pinned in the same pattern below and needs `batchVacuityOptOut`. A boot's
-# tally keeps every cell it has run: 4, then 5.
+# tally keeps every cell it has run: 6, then 7.
 #   RaceFacts                 FLIGHT        before ExitToSpaceCenter (race host RACE-10)
 #   RaceFactsTrackingStation  TRACKSTATION  after GoToTrackingStation (race host RACE-10)
 # RaceLooks (RACE-9) is not hosted: its cells write [RaceLooks] lines, which this lane refuses.
@@ -54,7 +56,7 @@ kind = "seam"
 steps = [
   { cmd = "LoadGame",            args = { save = "${runSave}", name = "persistent" },       expect = "OK", budget = 300 },
   { cmd = "SetSetting",          args = { name = "autoRecordOnLaunch", value = "false" },   expect = "OK" },
-  { cmd = "RunTests",            args = { category = "RaceFacts" },                         expect = "OK", budget = 120 },
+  { cmd = "RunTests",            args = { category = "RaceFacts" },                         expect = "OK", budget = 240 },
   { cmd = "ExitToSpaceCenter",                                                              expect = "OK", budget = 120 },
   { cmd = "GoToTrackingStation",                                                            expect = "OK", budget = 120 },
   { cmd = "RunTests",            args = { category = "RaceFactsTrackingStation" },          expect = "OK", budget = 120 },
@@ -79,10 +81,12 @@ required = [
   "\\[Parsek\\]\\[INFO\\]\\[Race\\] Gate: not a race save reason=no-mark scene=TRACKSTATION mark=False active=False",
   # In the order the lane visits them.
   "(?s)\\[Race\\] Gate: not a race save [^\\n]* scene=FLIGHT .*?\\[Race\\] Gate: not a race save [^\\n]* scene=SPACECENTER .*?\\[Race\\] Gate: not a race save [^\\n]* scene=TRACKSTATION ",
-  # Never flown: totals exact, the splits a regex until the first flight (3 / 1 and 1 / 0 predicted).
-  "(?s)BATCH_COMPLETE v1 total=4 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=RaceFacts scene=FLIGHT.*?BATCH_COMPLETE v1 total=5 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=RaceFactsTrackingStation scene=TRACKSTATION",
+  # Never flown: totals exact, the splits a regex until the first flight (5 / 1 and 1 / 0 predicted).
+  "(?s)BATCH_COMPLETE v1 total=6 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=RaceFacts scene=FLIGHT.*?BATCH_COMPLETE v1 total=7 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=RaceFactsTrackingStation scene=TRACKSTATION",
   # The cell read the single-player half, so the teleport itself was taken.
   "RaceFactsInGame: armed=0 uses=none",
+  "RaceFactsInGame: switch armed=0 uses=none",
+  "RaceFactsInGame: progression armed=0 open=[0-4] kept=0 uses=none",
   "RaceFactsInGame: leftover destroyed armed=0 destroyed=1 ended=0 terminated=0",
   "RaceFactsInGame: leftover unloaded armed=0 destroyed=0 ended=0 terminated=0",
   "RaceFactsInGame: leftover deleted armed=0 destroyed=[01] ended=0 terminated=1",

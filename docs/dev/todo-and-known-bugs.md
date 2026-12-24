@@ -1112,7 +1112,7 @@ S1.4 (42/40/0/2) and H11 (7/7), passed on the PC on 2026-12-22.
 
 A date flown with a part that does not count, or after a mark on the whole save, gets 0 points and a mark (`p`, `m`), and its
 hover says why. A player whose tech tree, physics settings or planets are not the game's, or whose game has come to a mark
-on the save, reads "not scoring", and the header counts the installed parts that do not count. The debug actions that mark a save come with R3E-09. As built:
+on the save, reads "not scoring", and the header counts the installed parts that do not count. The debug actions that mark a save are MP-DEBUG-TOOLS. As built:
 `docs/dev/plans/multiplayer/r4-r6-board-and-rules.md`, R6-12.
 
 ## MP-UNCOUNTED-IN-STANDING: a shared flight says which of its parts keep it from scoring [BUILT 2026-12-23, branch `mp/r3e-15b-race-facts`, the import check branch `mp/r3e-25-import-check`; multiplayer R3E-25, design 7.12; not seen in game]
@@ -2324,7 +2324,7 @@ The player's rules it builds:
   the mark; loading an older save of that time has none, as that game never saw them (branch
   `mp/r3e-15b-race-facts`).
 
-Owed: the milestones completed from the debug menu (R3E-09).
+The milestones completed from the debug menu came with MP-DEBUG-TOOLS.
 
 Gates: `RaceFactsNodeSaveRoundTripTests`, `RaceScenarioChildTests`, `RaceDisclosureTests`, `RaceSyncExportTests`, `StandingCodecTests`, `RaceDifficultyTests`.
 
@@ -2376,7 +2376,7 @@ messages: MP-RACE-END.
 Gates: `NoRetakesTests`, `RaceFinalTests`, `KeepRuleTests`, `RaceSyncPruneTests`, `TestCommandBoardReadbackTests`,
 `TooltipEchoBudgetTests`.
 
-## MP-TOOL-MARKS: a flight flown with a cheat, debug or test tool scores nothing [BUILT 2026-12-23, branch `mp/r6-01-tool-marks`; multiplayer R6-01 with R3E-10, design 7.12; nothing notes a tool yet]
+## MP-TOOL-MARKS: a flight flown with a cheat, debug or test tool scores nothing [BUILT 2026-12-23, branch `mp/r6-01-tool-marks`; multiplayer R6-01 with R3E-10, design 7.12]
 
 The player's rules it builds:
 
@@ -2386,8 +2386,8 @@ The player's rules it builds:
 - In a test game the test tools alone take nothing away. Any other tool does there too.
 - A tool only a newer Parsek knows counts as a tool.
 
-Owed: noting the tools as they are used (R3E-08, R3E-09), so until then no flight carries one, and the
-milestones completed from the debug menu (with R3E-09).
+The tools are noted by MP-TOOL-CAPTURE and MP-DEBUG-TOOLS, which also leaves out the milestones completed from
+the debug menu.
 
 Gates: `FlightToolsTests`, `RaceExportSourceTests`, `RaceSyncExportTests`, `TestCommandBoardReadbackTests`,
 `TooltipEchoBudgetTests`, harness `ListHandlesSourceSyncTests`.
@@ -2631,11 +2631,35 @@ Decided in it:
 - **A mark is compared at a recommit and kept by a sidecar repair**; both dropped it before.
 
 Owed: the first flight of the in-game category `RaceFacts` (lane RACE-20 for the single-player half,
-RACE-10 for the race half, not yet written); R3E-09 (the stock cheat switches, the debug actions and
-the save marks). R3E-15 keeps `TestToolingUsed` in the save.
+RACE-10 for the race half, not yet written). The stock cheat switches and the debug actions are
+MP-DEBUG-TOOLS. R3E-15 keeps `TestToolingUsed` in the save.
 
 Gates: `ToolUseDecisionTests`, `ToolUseCaptureTests`, `FactCaptureTests`, `ToolUseFactTests`,
 `TreeCommitServiceUnitTests`, `SplitRuleFrozenProofTests`.
+
+## MP-DEBUG-TOOLS: KSP's cheat switches and debug menu keep a multiplayer flight from scoring [BUILT 2026-12-24, branch `mp/r3e-09-debug-tools`; multiplayer R3E-09 with the debug completions of R6-01 and R6-05, design 7.12]
+
+The player's rules it builds:
+
+- A flight flown with a cheat switch on (infinite propellant, no crash damage and the like), or during which a button of
+  KSP's debug menu was pressed that changes something, scores nothing from that moment on. Part clipping, the biome
+  overlay, free attachment and "pause on unpack" cost nothing.
+- Max Tech, Max Facilities, Max XP, Max Progression and the console's `b4d455` pressed with no flight running mark the
+  whole save from that date, and so does money, science or reputation from the debug menu. A rewind to before such
+  money takes its mark back too.
+- A milestone that the debug menu completed is not on the board at all and blocks nobody. The player's hover says how
+  many were left out.
+- A difficulty setting changed in KSP's own settings window is no tool. The same one changed from the debug menu is.
+- What was switched on in teleport test mode is off again after it, so practice costs nothing.
+
+Single player looks at none of it and saves none of it. As built, with what is not seen:
+`docs/dev/plans/multiplayer/r3-export-and-exchange.md`, R3E-09.
+
+Owed: the first flight of the two new `RaceFacts` cells (RACE-20 single player, RACE-10 in a race, not yet written);
+a press of a comet button, which no copy we have can show.
+
+Gates: `DebugActionTests`, `DebugCompletionTests`, `FactCaptureTests`, `RaceExportSourceTests`, `RaceSyncExportTests`,
+`RaceFactsNodeSaveRoundTripTests`, `StandingCodecRoundTripTests`, harness `test_racefolder`.
 
 ## MP-VESSEL-END: a race save keeps when a leftover was destroyed outside a recording [BUILT 2026-12-23, branch `mp/r3e-13-unrecorded-end`; multiplayer R3E-13, design 6.2, 7.7, addition A2; no player-visible change, its reader is R3E-14]
 

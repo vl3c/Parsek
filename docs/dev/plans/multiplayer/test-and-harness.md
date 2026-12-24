@@ -1490,7 +1490,7 @@ so it is flown last, and only in such a window (2026-12-22).
   `race`) and has never flown. It was written with no `RunTests` step, because none of its three
   categories existed. R3E-08 added `RaceFacts` (pinned `total=2`, the split loose until the first
   flight; no `batchVacuityOptOut`, since one batch can be pinned as usual); R3E-13 added two
-  cells to it (`total=4`) and the `RaceFactsTrackingStation` step (`total=1`), so the lane now takes
+  cells to it (`total=4`, 6 since R3E-09) and the `RaceFactsTrackingStation` step (`total=1`), so the lane now takes
   the opt-out and requires both batch lines in one pattern; R5-14 adds the last.
 
 ### T-45 Race lane plumbing: `race` tag, `parallel_runner --tag`, CI push on `multiplayer`
@@ -2177,7 +2177,7 @@ T-12, T-19) and of every log literal a race lane pins as present or absent,
 | RaceSitesStock | SPACECENTER, single-player save after a race save | SITES-2 | R2-13 |
 | RaceSitesEditor | EDITOR | SITES-3 | R2-14 |
 | RaceExchange | SPACECENTER | RACE-9 | R3E-24 |
-| RaceFacts | FLIGHT | RACE-10; RACE-20 (single-player save) | R3E-08, R3E-13 |
+| RaceFacts | FLIGHT | RACE-10; RACE-20 (single-player save) | R3E-08, R3E-13, R3E-09 |
 | RaceFactsTrackingStation | TRACKSTATION | RACE-11; RACE-20 (single-player save) | R3E-13 |
 | RaceRivalLane | FLIGHT | RACE-10 | R3W |
 | RaceRivalIsolation | FLIGHT | RACE-10 | R3W-30 |
