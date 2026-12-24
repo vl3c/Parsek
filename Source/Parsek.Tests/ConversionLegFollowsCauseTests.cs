@@ -1338,7 +1338,7 @@ namespace Parsek.Tests
             int door = recorder.IndexOf("void OnCurrencyModified(", StringComparison.Ordinal);
             int resolve = recorder.IndexOf("string conversionCause = ResolveConversionCause(snapshot);", door, StringComparison.Ordinal);
             int write = recorder.IndexOf(
-                "LedgerOrchestrator.OnStrategyCurrencyConversion(ut, legs, snapshot.Reason, conversionCause);",
+                "ut, legs, snapshot.Reason, conversionCause, correctionOwner);",
                 door, StringComparison.Ordinal);
             Assert.True(door >= 0 && resolve > door && write > resolve,
                 "OnCurrencyModified must resolve the cause and hand it to the leg writer");

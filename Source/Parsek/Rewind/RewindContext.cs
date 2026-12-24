@@ -32,6 +32,7 @@ namespace Parsek
             internal double RewindSaveClockUT = double.NaN;
             internal double RewindSaveOwnClockUT = double.NaN;
             internal double RewindSaveLedgerHeldThroughUT = double.NaN;
+            internal ConfigNode RewindSaveLedger;
             internal IReadOnlyList<Logistics.RouteEvent> RewindSaveEvents;
             internal bool RewindGameWrittenToPersistent;
         }
@@ -134,6 +135,15 @@ namespace Parsek
         internal static double RewindSaveLedgerHeldThroughUT { get => state.RewindSaveLedgerHeldThroughUT; private set => state.RewindSaveLedgerHeldThroughUT = value; }
 
         /// <summary>
+        /// The rewind save's own <c>GAME_STATE/LEDGER</c> node, read from the parsed save before
+        /// the scene load, because the rewind's OnLoad node carries the session's ledger
+        /// (<c>RevertInterceptor.SpliceLiveParsekScenarioNode</c>): its timeline breaks name the
+        /// timeline the save was written on (<see cref="StockShadowTakeBack.NoteLoad"/>). Null
+        /// when the save has none or no save was parsed.
+        /// </summary>
+        internal static ConfigNode RewindSaveLedger { get => state.RewindSaveLedger; private set => state.RewindSaveLedger = value; }
+
+        /// <summary>
         /// The route events the rewind save's own <c>ROUTE_EVENT_LOG</c> holds, read with
         /// <see cref="RewindSaveRoutes"/>. Null when not read.
         /// </summary>
@@ -172,6 +182,7 @@ namespace Parsek
             RewindSaveClockUT = double.NaN;
             RewindSaveOwnClockUT = double.NaN;
             RewindSaveLedgerHeldThroughUT = double.NaN;
+            RewindSaveLedger = null;
             RewindSaveEvents = null;
             RewindReserved = reserved;
             RewindBaselineFunds = baselineFunds;
@@ -206,6 +217,7 @@ namespace Parsek
             RewindSaveClockUT = double.NaN;
             RewindSaveOwnClockUT = double.NaN;
             RewindSaveLedgerHeldThroughUT = double.NaN;
+            RewindSaveLedger = null;
             RewindSaveEvents = null;
             RewindGameWrittenToPersistent = false;
 
@@ -390,6 +402,15 @@ namespace Parsek
             ParsekLog.Verbose("RewindContext",
                 "SetRewindSaveLedgerHeldThroughUT: " +
                 (double.IsNaN(heldThroughUT) ? "none" : heldThroughUT.ToString("R", System.Globalization.CultureInfo.InvariantCulture)));
+        }
+
+        /// <summary>Keeps the parsed rewind save's own ledger node (see
+        /// <see cref="RewindSaveLedger"/>).</summary>
+        internal static void SetRewindSaveLedger(ConfigNode ledger)
+        {
+            RewindSaveLedger = ledger;
+            ParsekLog.Verbose("RewindContext",
+                "SetRewindSaveLedger: " + (ledger == null ? "none" : "present"));
         }
 
         /// <summary>
