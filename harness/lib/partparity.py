@@ -370,6 +370,7 @@ def is_four_row_case(sidecar: Optional[Dict]) -> bool:
 FAMILIES: Tuple[str, ...] = (
     "deployable", "gear", "ladder", "animation-group", "cargo-bay", "animate-generic",
     "airbrake", "light", "cabin-light", "parachute", "jettison", "fairing",
+    "module-pose",
 )
 # The setup statuses the press gate counts per family (PartParityStateRules.PressGateStatuses).
 PRESS_GATE_STATUSES: Tuple[str, ...] = (SETUP_ACTION_FAILED, SETUP_STATE_TIMEOUT)
@@ -976,13 +977,13 @@ def burst_colour_level(chroma_distance: Optional[float], hue_l1: Optional[float]
 # Families (H.1 table order); the motion= words; the last two families are reading-only.
 MOTION_FAMILIES: Tuple[str, ...] = (
     "deployable", "gear", "ladder", "animation-group", "cargo-bay", "animate-generic",
-    "airbrake", "parachute", "robotics", "control-surface", "light", "cabin-light",
+    "airbrake", "parachute", "robotics", "control-surface", "module-pose", "light", "cabin-light",
 )
-MOTION_ARG_WORDS: Tuple[str, ...] = MOTION_FAMILIES[:10]
+MOTION_ARG_WORDS: Tuple[str, ...] = MOTION_FAMILIES[:11]
 MOTION_ARG_LIGHT = "light"
 MOTION_ARG_KNOWN_WORDS: Tuple[str, ...] = MOTION_ARG_WORDS + (MOTION_ARG_LIGHT,)
 MOTION_ARG_ALL = "all"
-MOTION_KINDS: Tuple[str, ...] = ("clip", "servo", "surface", "canopy", "fade")
+MOTION_KINDS: Tuple[str, ...] = ("clip", "servo", "surface", "canopy", "fade", "pose")
 MOTION_KIND_SERVO = "servo"
 MOTION_STATE_PREFIX = "motion-"
 MOTION_STATES: Tuple[str, ...] = (

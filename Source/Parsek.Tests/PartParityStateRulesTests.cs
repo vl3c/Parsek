@@ -317,7 +317,7 @@ namespace Parsek.Tests
             Assert.Equal(TestCommandPartParitySweep.DefaultState, PartParityStateRules.StateStowed);
             Assert.Equal(TestCommandPartParitySweep.DefaultContext, PartParityStateRules.ContextAlone);
             Assert.Equal(PartParityStateRules.KnownStates.Length, PartParityStateRules.KnownStates.Distinct().Count());
-            Assert.Equal(12, PartParityStateRules.Families.Length);
+            Assert.Equal(13, PartParityStateRules.Families.Length);
             Assert.All(PartParityStateRules.ExclusionReasons, r => Assert.Equal(r.ToLowerInvariant(), r));
         }
 

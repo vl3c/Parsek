@@ -220,6 +220,7 @@ namespace Parsek.TestCommands
         internal const string FamilyParachute = PartParityStateRules.FamilyParachute;
         internal const string FamilyRobotics = "robotics";
         internal const string FamilyControlSurface = "control-surface";
+        internal const string FamilyModulePose = PartParityStateRules.FamilyModulePose;
         internal const string FamilyLight = PartParityStateRules.FamilyLight;
         internal const string FamilyCabinLight = PartParityStateRules.FamilyCabinLight;
 
@@ -228,7 +229,7 @@ namespace Parsek.TestCommands
         {
             FamilyDeployable, FamilyGear, FamilyLadder, FamilyAnimationGroup, FamilyCargoBay,
             FamilyAnimateGeneric, FamilyAirbrake, FamilyParachute, FamilyRobotics, FamilyControlSurface,
-            FamilyLight, FamilyCabinLight,
+            FamilyModulePose, FamilyLight, FamilyCabinLight,
         };
 
         /// <summary>The P6 families whose state P7 reaches by motion (their P6 cases map to
@@ -236,7 +237,7 @@ namespace Parsek.TestCommands
         internal static readonly string[] P6MotionFamilies =
         {
             FamilyDeployable, FamilyGear, FamilyLadder, FamilyAnimationGroup, FamilyCargoBay,
-            FamilyAnimateGeneric, FamilyAirbrake, FamilyParachute,
+            FamilyAnimateGeneric, FamilyAirbrake, FamilyParachute, FamilyModulePose,
         };
 
         // ----- the motion= words (H.1) -----
@@ -249,6 +250,7 @@ namespace Parsek.TestCommands
         {
             FamilyDeployable, FamilyGear, FamilyLadder, FamilyAnimationGroup, FamilyCargoBay,
             FamilyAnimateGeneric, FamilyAirbrake, FamilyParachute, FamilyRobotics, FamilyControlSurface,
+            FamilyModulePose,
         };
 
         /// <summary>Every word a <c>motion=</c> csv may name: the families and <c>light</c>
@@ -257,7 +259,7 @@ namespace Parsek.TestCommands
         {
             FamilyDeployable, FamilyGear, FamilyLadder, FamilyAnimationGroup, FamilyCargoBay,
             FamilyAnimateGeneric, FamilyAirbrake, FamilyParachute, FamilyRobotics, FamilyControlSurface,
-            ArgLight,
+            FamilyModulePose, ArgLight,
         };
 
         /// <summary>The <c>motion=</c> word that selects a family.</summary>
@@ -274,7 +276,10 @@ namespace Parsek.TestCommands
         /// <summary>A light's brightness ramp (a reading run only).</summary>
         internal const string KindFade = "fade";
 
-        internal static readonly string[] Kinds = { KindClip, KindServo, KindSurface, KindCanopy, KindFade };
+        /// <summary>A mod module's transform moved by code at a rate of its own (D.13).</summary>
+        internal const string KindPose = "pose";
+
+        internal static readonly string[] Kinds = { KindClip, KindServo, KindSurface, KindCanopy, KindFade, KindPose };
 
         internal const string StatePrefix = "motion-";
         internal const string StateDeployed = "motion-deployed";
@@ -581,7 +586,8 @@ namespace Parsek.TestCommands
                     continue;
                 }
                 string kind = s.Family == FamilyAirbrake ? KindSurface
-                    : s.Family == FamilyParachute ? KindCanopy : KindClip;
+                    : s.Family == FamilyParachute ? KindCanopy
+                    : s.Family == FamilyModulePose ? KindPose : KindClip;
                 cases.Add(FromP6(s, kind, k.Context, false));
             }
             foreach (PartParityStateExclusion e in p6.Exclusions)
@@ -695,7 +701,9 @@ namespace Parsek.TestCommands
                 r.Cases.Add(new PartParityCaseKey
                 {
                     Part = part, Source = source, Skin = skin, SkinOrdinal = 0,
-                    State = same > 1 ? PartParityStateRules.TiebreakWord(o.State, o.ModuleIndex) : o.State,
+                    State = same > 1
+                        ? PartParityStateRules.TiebreakWord(o.State, o.ModuleIndex) + PartParityPoseRules.TiebreakSuffix(o.StateOption?.Pose)
+                        : o.State,
                     Context = o.Context, MotionOption = o,
                 });
             }
