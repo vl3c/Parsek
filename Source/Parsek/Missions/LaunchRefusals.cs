@@ -28,6 +28,7 @@ namespace Parsek
         internal const string RarerThanWaiting = "rarer-than-waiting";
 
         // A longer low orbit on the way to the station.
+        internal const string OtherShipInOrbit = "another-ship-in-orbit";
         internal const string FliesOnToAnotherStation = "flies-on-to-another-station";
         internal const string NoSooner = "no-sooner-by-a-longer-low-orbit";
 

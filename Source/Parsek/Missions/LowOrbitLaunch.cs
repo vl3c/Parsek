@@ -31,6 +31,7 @@ namespace Parsek
         private const int MaxStepsPerDelay = 4096;
         private const int SettleSteps = 20;
         private const double SettledSeconds = 1e-6;
+        private const double SameArrivalSeconds = 1.0;
         // Which launches bring a landing place back changes from day to day.
         private const int LandingDelayDays = 200;
 
@@ -72,8 +73,8 @@ namespace Parsek
             this.daySeconds = daySeconds;
             Landing = landing ?? new LandingAfterLaps();
             Anywhere = IsMetAnywhere();
-            PeriodSeconds = start?.PeriodSeconds ?? (Anywhere ? AnywhereStepSeconds : passes.PeriodSeconds);
-            BiasSeconds = start?.BiasSeconds ?? (Anywhere ? 0.0 : passes.BiasSeconds);
+            PeriodSeconds = start?.LeaveStepSeconds ?? (Anywhere ? AnywhereStepSeconds : passes.PeriodSeconds);
+            BiasSeconds = start?.LeaveBiasSeconds ?? (Anywhere ? 0.0 : passes.BiasSeconds);
             PathTurnInOrbit = new LoopPathTurn(
                 new Dictionary<string, double>(StringComparer.Ordinal) { { lowOrbit.BodyName, 1.0 } }, OverTheGround)
                 .From(lowOrbit.LeaveUT);
@@ -151,11 +152,13 @@ namespace Parsek
         private bool TryReadFromStation(long step, out Launch launch)
         {
             launch = default;
-            if (!start.TryReadExactPass(step, out double leaves))
+            if (!start.TryReadLeave(step, out double leaves))
                 return false;
             double seconds = SecondsUntilMet(leaves);
-            // Leaving on the next pass it is there as soon, so it waits docked.
-            if (seconds >= PeriodSeconds && start.TryReadExactPass(step + 1, out _))
+            // Leaving on the next pass it is there as soon, so it waits docked. Two stations equally high wait as long
+            // on every pass.
+            if (seconds >= PeriodSeconds && start.TryReadLeave(step + 1, out double next)
+                && next + SecondsUntilMet(next) <= leaves + seconds + SameArrivalSeconds)
                 return false;
             launch.LeavesAfterSeconds = leaves;
             if (seconds > LoopTurnBack.MinSeconds && !TryWait(leaves, seconds, out launch.Wait))

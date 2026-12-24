@@ -44,14 +44,23 @@ namespace Parsek.Tests.LoopRules
                 case "tilted": return new[] { a, low, down, low, Stop.Station("B", "Mun", 200e3, 20.0) };
                 case "stretched": return new[] { a, low, down, low, Stop.Station("B", "Mun", 200e3, double.NaN, 0.2) };
                 case "tilted-way-up": return new[] { a, low, down, Stop.Orbit("Mun", 60e3, 2.3, 5.0), Stop.Station("B", "Mun", 200e3, 5.0) };
+                case "equally-high": return new[] { Stop.Station("A", "Mun", 100e3), low, down, low, Stop.Station("B", "Mun", 100e3) };
+                case "nearly-equally-high": return new[] { Stop.Station("A", "Mun", 100e3), low, down, low, Stop.Station("B", "Mun", 101e3) };
+                case "synchronous-start":
+                    Stop up = Stop.Orbit("Kerbin", 100e3, 2.3);
+                    return new[] { Stop.Station("A", "Kerbin", 2863.334e3), up, Stop.Ground("Kerbin", 0.0, 60.0, 3600.0), up, Stop.Station("B", "Kerbin", 300e3) };
+                case "both-tilted":
+                    Stop slant = Stop.Orbit("Kerbin", 100e3, 2.3, 10.0);
+                    return new[] { Stop.Station("A", "Kerbin", 150e3, 10.0), slant, Stop.Ground("Kerbin", 0.0, 60.0, 3600.0), slant, Stop.Station("B", "Kerbin", 300e3, 10.0) };
                 case "three": return new[] { a, low, b, low, down, low, Stop.Station("C", "Mun", 300e3) };
                 default: throw new ArgumentException(shape);
             }
         }
 
-        private LoopFlight Fly(string shape, bool route)
+        private LoopFlight Fly(string shape, bool route, Action<ForgedFlight> change = null)
         {
             ForgedFlight f = FlightForge.Forge(world, ForgedFlights.FromUT, Shape(shape));
+            change?.Invoke(f);
             f.PutInStore();
             f.AddStationsTo(world);
             ParsekLog.TestSinkForTesting = log.Add;
@@ -65,7 +74,7 @@ namespace Parsek.Tests.LoopRules
         private static LowOrbitLaunch LowOrbitOf(LoopFlight f) => f.Unit.RelaunchSchedule?.LadderGrid as LowOrbitLaunch;
 
         // catches: a launch that leaves Station A, lands or docks with Station B off its place, one that jumps on the
-        // way, one that waits a lap of Station A or longer in orbit, and launches with laps of Station A between them.
+        // way, one that waits two laps of Station A or longer in orbit, and launches with laps of Station A between them.
         // A stretched orbit passes the recorded place a little higher or lower: the ship stands beside it by that much
         // at the undock (todo LOOP-LEAVES-ITS-SECOND-STATION-WITH-A-STEP). A loop's landing after B waits as any landing
         // after a station does, whole laps to within 2% of the orbit (LandingAfterLaps).
@@ -92,7 +101,7 @@ namespace Parsek.Tests.LoopRules
             for (int i = 0; i < at.Count; i++)
             {
                 Assert.True(f.Unit.RelaunchSchedule.TryGetLadderLaunch(at[i].Cycle, out LadderLaunch l));
-                Assert.InRange(l.Circling?.Seconds ?? 0.0, 0.0, low.PeriodSeconds);
+                Assert.InRange(l.Circling?.Seconds ?? 0.0, 0.0, 2.0 * low.PeriodSeconds);
                 if (i > 0)
                     Assert.InRange(at[i].UT - at[i - 1].UT, 0.0, f.Unit.SpanEndUT - f.Unit.SpanStartUT + landingWait + 6.0 * low.PeriodSeconds);
             }
@@ -121,6 +130,108 @@ namespace Parsek.Tests.LoopRules
             List<LaunchTable.Launch> at = LaunchTable.First(f.Unit, 8);
             double mean = (at[7].UT - at[0].UT) / 7.0;
             Assert.True(mean < (oncePerTurn ? 1.1 : 0.8) * world.Bodies.RotationPeriod("Mun"), "a launch every " + mean + " s");
+        }
+
+        // catches: a loop or route that never leaves, or stops for months: two stations equally high, whose wait is as
+        // long on every pass and longer than a lap, and a start station that keeps its place over the ground.
+        [Theory]
+        [InlineData("equally-high", false, 60000.0)]
+        [InlineData("equally-high", true, 60000.0)]
+        [InlineData("nearly-equally-high", false, 60000.0)]
+        [InlineData("nearly-equally-high", true, 60000.0)]
+        [InlineData("synchronous-start", false, 120000.0)]
+        [InlineData("synchronous-start", true, 120000.0)]
+        public void StationsThatHardlyMoveAgainstEachOther_AreServedAllTheTime(string shape, bool route, double longest)
+        {
+            LoopFlight f = Fly(shape, route);
+            Assert.Contains(log, l => l.Contains("method=ground-between-stations"));
+            List<LaunchTable.Launch> at = LaunchTable.First(f.Unit, 30);
+            Assert.Equal(30, at.Count);
+            Assert.All(at.Zip(at.Skip(1), (a, b) => b.UT - a.UT), gap => Assert.InRange(gap, 0.0, longest));
+            AuditResult audit = RuleAudit.Run(f, 6);
+            foreach (LoopEventKind kind in new[] { LoopEventKind.Undock, LoopEventKind.Landing, LoopEventKind.Liftoff, LoopEventKind.Dock })
+                Assert.True(audit.Worst(kind) < 1.0, kind + "\n" + audit.Table());
+            Assert.True(audit.WorstJump < 5.0, audit.Table());
+        }
+
+        // catches: two tilted stations whose passes fit within one lap of the first one years apart.
+        [Fact]
+        public void TwoTiltedStations_WaitOnTheGroundForAsLongAsItTakes()
+        {
+            LoopFlight f = Fly("both-tilted", true);
+            Assert.IsType<GroundWaitLaunch>(f.Unit.RelaunchSchedule.LadderGrid);
+            List<LaunchTable.Launch> at = LaunchTable.First(f.Unit, 8);
+            // One launch in about 13 days; it was years.
+            Assert.True(at.Count == 8 && at[7].UT - at[0].UT < 100.0 * 21600.0, "8 launches in " + (at.Last().UT - at[0].UT) + " s");
+            AuditResult audit = RuleAudit.Run(f, 3);
+            Assert.True(audit.Worst(LoopEventKind.Landing) < 1.0 && audit.Worst(LoopEventKind.Dock) < 5.0 && audit.WorstJump < 1000.0, audit.Table());
+        }
+
+        // catches: a stage dropped in orbit that jumps with the ground as the ship's wait on it ends, and a stage that
+        // stands beside the landing place taken for the end of the way to the station.
+        [Theory]
+        [InlineData("tilted", "stage in orbit")]
+        [InlineData("level", "stage in orbit")]
+        [InlineData("tilted", "probe on the ground")]
+        [InlineData("level", "probe on the ground")]
+        public void WhatIsLeftBehind_StaysWhereItIs(string shape, string left)
+        {
+            var mates = new List<Recording>();
+            LoopFlight f = Fly(shape, false, x => LeaveBehind(x, left, mates));
+            Assert.Contains(log, l => l.Contains("method=ground-between-stations"));
+            AuditResult audit = RuleAudit.Run(f, 4);
+            foreach (LoopEventKind kind in new[] { LoopEventKind.Undock, LoopEventKind.Landing, LoopEventKind.Liftoff, LoopEventKind.Dock })
+                Assert.True(audit.Worst(kind) < 1.0, kind + "\n" + audit.Table());
+            Assert.True(audit.WorstJump < 5.0, audit.Table());
+        }
+
+        // catches: a mother ship left in the low orbit that jumps hundreds of km when the wait on the ground ends. Round
+        // it a level flight waits in orbit, where nothing jumps; a tilted one keeps the timing it had.
+        [Theory]
+        [InlineData("level", true)]
+        [InlineData("tilted", false)]
+        public void AShipLeftInOrbit_IsNeverTurnedByAWaitOnTheGround(string shape, bool taken)
+        {
+            LoopFlight f = Fly(shape, false, x => LeaveBehind(x, "ship in orbit", new List<Recording>()));
+            Assert.Equal(taken, log.Any(l => l.Contains("method=ground-between-stations")));
+            Assert.Equal(!taken, log.Any(l => l.Contains("is in orbit while the ship waits on the ground")));
+            if (taken)
+                Assert.True(RuleAudit.Run(f, 4).WorstJump < 5.0);
+            else
+                Assert.False(f.Unit.RelaunchSchedule?.LadderGrid is LowOrbitMeeting);
+        }
+
+        // With a decoupler: an undock may leave a station no dock was recorded for, and such a flight is not read.
+        private static List<Recording> Decouple(ForgedFlight f, double ut)
+        {
+            List<Recording> mates = LandingCompanionTests.LetGo(f, ut);
+            f.Tree.BranchPoints.Last().Type = BranchPointType.JointBreak;
+            return mates;
+        }
+
+        // Something that parts from the ship on its first low orbit and stays there, or on the ground and stands there.
+        private static void LeaveBehind(ForgedFlight f, string left, List<Recording> mates)
+        {
+            FlightForge.Piece ground = f.Pieces.Last(p => p.Kind == FlightForge.PieceKind.Ground);
+            FlightForge.Piece low = f.Pieces.Last(p => p.Kind == FlightForge.PieceKind.Coast && p.EndUT <= ground.StartUT && p.EndUT - p.StartUT > 6000.0);
+            if (left == "probe on the ground")
+            {
+                mates.AddRange(Decouple(f, ground.StartUT + 60.0));
+                foreach (Recording gone in mates.Skip(1))
+                    LandingCompanionTests.Drop(f, gone);
+                Recording stands = mates[0];
+                LandingCompanionTests.Until(stands, ground.EndUT - 60.0);
+                stands.ExplicitEndUT = f.EndUT;
+                TrackSection s = stands.TrackSections.Last();
+                s.endUT = f.EndUT;
+                stands.TrackSections[stands.TrackSections.Count - 1] = s;
+                stands.TerminalStateValue = TerminalState.Landed;
+                return;
+            }
+            mates.AddRange(Decouple(f, low.StartUT + 0.3 * (low.EndUT - low.StartUT)));
+            LandingCompanionTests.StayInOrbit(f, mates, low.EndUT - 60.0);
+            foreach (Recording m in mates)
+                m.IsDebris = left == "stage in orbit";
         }
 
         // catches: a third station left out.

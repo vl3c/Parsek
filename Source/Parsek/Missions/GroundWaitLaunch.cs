@@ -12,19 +12,24 @@ namespace Parsek
     {
         private readonly StationOverhead start;
         private readonly StationOverhead passes;
-        private readonly double daySeconds;
         private readonly double holdUT;
+        // The last pass found, for every leave from `soughtFrom` up to it.
+        private double soughtFrom = double.NaN;
+        private double foundAt = double.NaN;
+
+        // Passes of the station looked at for one launch; without a good one among them the launch is left out.
+        private const int PassesPerLaunch = 4096;
 
         /// <summary>Waits at <paramref name="holdUT"/>, a recorded instant of the stay on the ground.</summary>
-        internal GroundWaitLaunch(StationOverhead start, StationOverhead passes, double daySeconds, double holdUT)
-            : base(null, daySeconds, null)
+        internal GroundWaitLaunch(
+            StationOverhead start, StationOverhead passes, double daySeconds, double holdUT, LowOrbitCompanions companions)
+            : base(null, daySeconds, companions)
         {
             this.start = start;
             this.passes = passes;
-            this.daySeconds = Math.Abs(daySeconds);
             this.holdUT = holdUT;
-            PeriodSeconds = start.PeriodSeconds;
-            BiasSeconds = start.BiasSeconds;
+            PeriodSeconds = start.LeaveStepSeconds;
+            BiasSeconds = start.LeaveBiasSeconds;
             PathTurn = LoopPathTurn.StandingAt(holdUT);
         }
 
@@ -33,27 +38,40 @@ namespace Parsek
         internal override bool TryReadLaunch(long step, out Launch launch)
         {
             launch = default;
-            if (!start.TryReadExactPass(step, out double leaves))
+            if (!start.TryReadLeave(step, out double leaves) || !TryFindPass(leaves, out double arrives))
                 return false;
-            // Leaving on the next pass it is there as soon, so it waits docked.
-            double most = start.TryReadExactPass(step + 1, out double next) ? next - leaves : daySeconds;
-            for (long k = (long)Math.Floor((leaves + passes.BiasSeconds) / passes.PeriodSeconds); ; k++)
+            // Leaving on a later pass it is there as soon, so it waits docked.
+            for (long k = step + 1; k * PeriodSeconds - BiasSeconds <= arrives + PeriodSeconds; k++)
+                if (start.TryReadLeave(k, out double later) && later <= arrives)
+                    return false;
+            launch.LeavesAfterSeconds = launch.ArrivesAfterSeconds = leaves;
+            if (arrives - leaves > LoopTurnBack.MinSeconds)
             {
-                if (k * passes.PeriodSeconds - passes.BiasSeconds - leaves >= most + passes.PeriodSeconds)
-                    return false;
-                if (!passes.TryReadExactPass(k, out double arrives) || arrives < leaves)
-                    continue;
-                if (arrives - leaves >= most)
-                    return false;
-                launch.LeavesAfterSeconds = launch.ArrivesAfterSeconds = leaves;
-                if (arrives - leaves > LoopTurnBack.MinSeconds)
-                {
-                    TryWait(leaves, arrives - leaves, out launch.Wait);
-                    launch.ArrivesAfterSeconds = arrives;
-                }
-                launch.LeftoverSeconds = LeftoverOrNaN(launch.ArrivesAfterSeconds);
+                TryWait(leaves, arrives - leaves, out launch.Wait);
+                launch.ArrivesAfterSeconds = arrives;
+            }
+            launch.LeftoverSeconds = LeftoverOrNaN(launch.ArrivesAfterSeconds);
+            return true;
+        }
+
+        // The first pass of the station it goes to, at or after `from`.
+        private bool TryFindPass(double from, out double arrives)
+        {
+            if (from >= soughtFrom && from <= foundAt)
+            {
+                arrives = foundAt;
                 return true;
             }
+            long first = (long)Math.Floor((from + passes.BiasSeconds) / passes.PeriodSeconds);
+            for (long k = first; k < first + PassesPerLaunch; k++)
+                if (passes.TryReadExactPass(k, out arrives) && arrives >= from)
+                {
+                    soughtFrom = from;
+                    foundAt = arrives;
+                    return true;
+                }
+            arrives = double.NaN;
+            return false;
         }
 
         internal override bool TryWait(double leavesAfterSeconds, double seconds, out LadderCircling wait)

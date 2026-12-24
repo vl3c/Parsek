@@ -84,21 +84,52 @@ namespace Parsek
                 out reason, MissionPeriodicity.LateLimitSecondsFor(origin));
             if (start == null)
                 return null;
-            if (!(start.UsableShare > 0.0))
+            // The longest wait of any launch (owner ruling 2026-12-24): past it the flight keeps the timing it had.
+            if (!(start.MeanLeaveGapSeconds <= StationLadder.LoopLongestWaitSeconds))
             {
-                reason = $"the start station's orbit is too tilted or stretched to leave it over the recorded ground [{start}]";
+                reason = $"the start station hardly ever passes over the recorded ground as it did [{start}]";
                 return null;
             }
             LowOrbitLaunch low = ReadLowOrbitTo(request, station, liftoffUT, start, out refusal, out reason);
             if (low?.Anywhere == true)
                 return low;
-            if (passes?.UsableShare > 0.0)
-                return new GroundWaitLaunch(start, passes, source.BodyRotationOf(body).Value.RotationPeriod, standsUT);
+            if (passes != null && passes.MeanGapSeconds <= StationLadder.LoopLongestWaitSeconds)
+            {
+                if (TryReadShipsBesideTheStay(request, standsUT, out LowOrbitCompanions companions, out reason))
+                    return new GroundWaitLaunch(start, passes, source.BodyRotationOf(body).Value.RotationPeriod, standsUT, companions);
+                refusal = LaunchRefusals.OtherShipInOrbit;
+                return null;
+            }
             if (low == null)
                 return null;
             refusal = LaunchRefusals.StationOutOfReach;
             reason = $"the station it goes to is met at one place of its tilted or stretched orbit alone [{low}]";
             return null;
+        }
+
+        // What else is up while the ship waits on the ground. A dropped stage in orbit would go round with the ground: a
+        // launch that waits leaves it out. False for another ship in orbit (todo STATION-GROUND-STATION).
+        private static bool TryReadShipsBesideTheStay(
+            in LaunchPlanRequest request, double standsUT, out LowOrbitCompanions companions, out string reason)
+        {
+            companions = new LowOrbitCompanions();
+            reason = null;
+            IReadOnlyList<Recording> committed = request.Committed;
+            uint ship = ShipThatDocks(request).VesselPersistentId;
+            HashSet<int> hidden = HiddenAtTheStation(request);
+            bool IsUp(Recording rec) => rec.StartUT < standsUT && rec.EndUT > standsUT + 1.0
+                && !StandsOnTheGround(new List<int> { 0 }, standsUT, new[] { rec });
+            foreach (int m in request.MemberWindowByIndex.Keys)
+                if (!hidden.Contains(m) && !committed[m].IsDebris && committed[m].VesselPersistentId != ship && IsUp(committed[m]))
+                {
+                    reason = $"'{committed[m].VesselName}' is in orbit while the ship waits on the ground";
+                    return false;
+                }
+            var stages = new HashSet<Recording>(CollectLoopRiders(committed, request.MemberIndices, request.Tree));
+            for (int i = 0; i < committed.Count; i++)
+                if (stages.Contains(committed[i]) && IsUp(committed[i]))
+                    companions.AddComesDown(i);
+            return true;
         }
 
         // The recorded end of the last time the ship that docks was on the ground before `beforeUT`; negative
