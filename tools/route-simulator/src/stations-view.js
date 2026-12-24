@@ -319,8 +319,8 @@ function why() {
     }
     const m = RN.length > 1 ? (RN[RN.length - 1].dock - RN[0].dock) / (RN.length - 1) : 0,
       w = !c.tiltD && c.A0[0] == c.A0[1] && c.B0[0] == c.B0[1] ? whole.time(c) : 0;
-    if (m) s += ` One delivery every <b>${dur(m)}</b> on average.`;
-    if (w && Math.abs(w / m - 1) > 0.1) s += ` "Whole routes" also turns the path and gives one every ${dur(w)}.`;
+    if (m) s += ` Today's game makes one delivery every <b>${dur(m)}</b> on average.`;
+    if (w && w < 0.98 * m) s += ` The Ideal can also wait docked and turn the path (proposed): one every ${dur(w)}. "Whole routes" shows that, this tab does not.`;
   } else
     s =
       (RN.length > 1 ? `One delivery every <b>${dur((RN[RN.length - 1].dock - RN[0].dock) / (RN.length - 1))}</b> on average. ` : "") +
@@ -600,7 +600,8 @@ function axis(x0, x1, y, end, max, fs) {
 }
 // the ways to time the ship, by the names of the first part of the page
 const alone = (c) => (c.park ? "Straight up" : c.kind == "pad" ? "Without turning" : "Without circling"),
-  own1 = (c) => (c.park ? "By the low orbit" : "Ideal and today"),
+  // from the ground both ways are the same. Between two stations of one body this tab only circles, as today's game does: the ideal rules also turn the path
+  own1 = (c) => (c.park ? "By the low orbit" : c.kind == "pad" ? "Ideal and today" : "Today's game"),
   rows = (c) =>
     c.kind == "cross"
       ? [
@@ -950,7 +951,7 @@ function segs() {
   seg(
     "mode",
     [
-      ["new", cur.park ? "By the low orbit (proposed)" : "Ideal and today's game"],
+      ["new", cur.park ? "By the low orbit (proposed)" : cur.kind == "pad" ? "Ideal and today's game" : own1(cur)],
       ["ex", alone(cur)],
     ],
     mode,

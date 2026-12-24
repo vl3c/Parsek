@@ -676,7 +676,18 @@ function atOnce(Q, flight, gap) {
 }
 const nth = (n) => (n == 2 ? "second" : n == 3 ? "third" : n + (n % 100 > 10 && n % 100 < 14 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th"));
 function whyBetween(R, Q, old) {
-  if (Q.length < 2) return "";
+  return Q.length < 2 ? "" : whyOften(R, Q, old) + whyLate(R, Q, old);
+}
+// why the first launch is more than a year away
+function whyLate(R, Q, old) {
+  const s = Q[0].L - R.end0,
+    one = loop() ? "copy" : "ship";
+  if (s < KY) return "";
+  const w = old ? null : reason(R, Q);
+  if (w && (w.rare || !(w.beat > KY || R.legs[w.trip].tour))) return ` The first ${one} leaves ${dur(s)} after your flight.`;
+  return ` The first ${one} leaves ${dur(s)} after your flight, ${w && R.legs.slice(0, w.trip).some(windowed) ? `to be at ${nm(R.P[w.trip])} when` : "when"} that happens again.`;
+}
+function whyOften(R, Q, old) {
   const c = cad(Q),
     tot = Q.reduce((a, r) => a + r.end - r.L, 0) / Q.length,
     more = atOnce(Q, tot, c),
@@ -698,14 +709,21 @@ function whyBetween(R, Q, old) {
   }
   if (!w.between.length) return `A ${one} can leave at any time.${more || ` One flight takes ${dur(tot)}, and the next ${one} leaves when it is done.`}`;
   const say = lineUp(l, w.between);
-  if (w.beat > RARE) return `${say} only every ${dur(w.beat)}. A ${one} that would wait longer than ${YEARS / KY} years flies the best path of those years.${more}`;
+  if (w.beat > RARE)
+    return (
+      `${say} only every ${dur(w.beat)}. ` +
+      (w.rare ? `A ${one} that would wait longer than ${YEARS / KY} years flies the best path of those years.${more || (loop() ? "" : ` One ship at a time, and a flight takes ${dur(tot)}.`)}` : `One ${one} flies each time.${more}`)
+    );
   const k = c / w.beat,
     also = w.also.length ? ` ${cap(list(w.also.map(placeName)))} ${w.also.length > 1 ? "have" : "has"} to be in the right place too.` : "",
     start = `${say} every ${dur(w.beat)}.${also}`;
-  if (R.nth > 1) return `${start} One flight takes ${dur(tot)}. At most ${MOST} ${loop() ? "copies" : "ships"} are sent at the same time (proposed), so only every ${nth(Math.max(R.nth, Math.round(k)))} time is used.`;
+  if (R.nth > 1) return `${start} One flight takes ${dur(tot)}. At most ${MOST} ${loop() ? "copies" : "ships"} are under way at once (proposed), so only every ${nth(Math.max(R.nth, Math.round(k)))} time is used.`;
   if (more) return start + (k < 0.7 ? " Several launches fit around each of these moments." : "") + more;
   if (k > 3.5) return `${start} One flight takes ${dur(tot)}, and the next ${one} leaves as soon as it can after that.`;
-  if (k > 1.5) return `${start} One flight takes ${dur(tot)}, so ${Math.abs(k - Math.round(k)) < 0.1 ? "every" : "about every"} ${nth(Math.round(k))} time is used.`;
+  if (k > 1.5) return `${start} One flight takes ${dur(tot)}, so ${Math.abs(k - Math.round(k)) < 0.1 ? "every" : "about every"} ${nth(Math.round(k))} time is used.${
+    // between a planet and its moon: launches at every line-up are not decided
+    !loop() && w.longer && own(l) ? ` One ship at a time. With a ship at every line-up it would be every ${dur(w.beat)} (question 3).` : ""
+  }`;
   if (Math.abs(k - 1) < 0.06) return `${start} One ${one} flies each time.`;
   return k > 1
     ? `${start} With the ${dur(tot)} of a flight that makes ${dur(c)} on average.`
@@ -719,8 +737,12 @@ function whyOld(R, c, tot, more) {
     time = F && F.c.anc == "Sun" && F.c.turn ? [F.c.P, lineUp(F, [F.c.k1 || F.X, F.c.k2 || F.Y])] : pass ? [pass, lineUp({ kind: "same", X: R.P[0], Y: R.P[1] }, [R.P[0], R.P.find((p) => !p.g)])] : null;
   if (time) {
     const k = c / time[0],
-      start = `${time[1]} every ${dur(time[0])}.`;
+      start = `${time[1]} every ${dur(time[0])}.`,
+      day = l0.X.g && F && l0.X.o.T;
     if (more) return start + more;
+    // a launch day that is long beside the window (runsOld rounds to it)
+    if (day > 0.1 * time[0] && Math.abs(k - Math.round(k)) > 0.06)
+      return `${start} Today's game launches only after whole turns of ${the(l0.X.b)} (${dur(day)} each), so that makes ${dur(c)} on average.`;
     if (k > 1.5) return `${start} One flight takes ${dur(tot)}, so ${Math.abs(k - Math.round(k)) < 0.1 ? "every" : "about every"} ${nth(Math.round(k))} time is used.`;
     return start + (Math.abs(k - 1) < 0.06 ? " One ship flies each time." : ` With the waits that makes ${dur(c)} on average.`);
   }
@@ -753,6 +775,40 @@ function burnMore(r) {
 }
 // the burn that leaves the low orbit for the path from G to E, m/s
 const toLeave = ({ c, X }, G, E) => burn(X.b, c.rA, arcOf(c, G, E).out[0], c.anc);
+// the stops that the ships of today's game miss: always, or at least one of the ships
+function missed(Q) {
+  const m = new Set(),
+    bad = (r) => r.o.some((z) => z.miss || z.miss0);
+  for (const r of Q)
+    for (const z of r.o) {
+      if (z.miss0) m.add(nm(z.l.X));
+      if (z.miss) m.add(nm(z.l.Y));
+    }
+  return { names: [...m], all: Q.every(bad) };
+}
+// one line under the ideal numbers: how today's game does on the same route. c: the time between deliveries of the ideal
+function besideToday(c) {
+  if (noToday()) return "";
+  const Q = RU.old || [],
+    d = cad(RU.oldN || Q),
+    { names, all } = missed(Q),
+    but = names.length ? `, but ${all ? "misses" : "some ships miss"} ${list(names)}` : "";
+  if (!Q.length) return "Today's game finds no launch that fits.";
+  return d && c && Math.abs(d / c - 1) > 0.05 ? `Today's game: every ${dur(d)}${but}.` : `Today's game flies as often${but}.`;
+}
+// what the time between deliveries of the ideal rests on that is not decided yet
+function restsOn(R, Q) {
+  const o = [],
+    z = Q.flatMap((r) => r.o),
+    has = (f) => R.legs.some((l) => f(l));
+  if (has((l) => l.X.g && (l.kind == "same" || own(l)) && on(l, "dep") && !ends(l).dep[0])) o.push("the ship may leave its low orbit at any point of a lap");
+  if (!loop() && z.some(({ l, n, nb }) => !l.i && l.kind == "same" && !l.X.g && !l.Y.g && !n && !nb)) o.push("the ship may also wait docked and turn the path");
+  const out = z.find((q) => Math.abs(q.out) >= 1);
+  if (out) o.push(`the way out is turned at the edge of ${the(out.l.c.k1)}'s space`);
+  if (R.nth > 1) o.push(`at most ${MOST} ${loop() ? "copies" : "ships"} at once`);
+  if (SYS != STOCK && z.some((q) => q.rare)) o.push(`the best path of ${YEARS / KY} years where the window is rarer than that`);
+  return o.length ? `Rests on a proposal: ${o.join("; ")}.` : "";
+}
 function nums() {
   const Q = K(),
     f = E("rfig");
@@ -782,7 +838,9 @@ function nums() {
     circling = av((r) => sum(r, "circ", "circ2") - far(r)),
     one = copy1().toLowerCase().trim();
   f.innerHTML =
-    `<div class="big"><b>${c ? dur(c) : "only once"}</b><span>between ${loop() ? "launches" : "deliveries"}, on average${c && hi > 1.5 * lo ? ` (from ${dur(lo)} to ${dur(hi)})` : ""}</span><p>${whyBetween(R, N, mo == "old")}</p></div>` +
+    `<div class="big"><b>${c ? dur(c) : "only once"}</b><span>between ${loop() ? "launches" : "deliveries"}, on average${c && hi > 1.5 * lo ? ` (from ${dur(lo)} to ${dur(hi)})` : ""}</span>${mo == "plan" ? `<em>${restsOn(R, N)}</em>` : ""}<p>${whyBetween(R, N, mo == "old")}</p>${
+      mo == "plan" ? [besideToday(c), noteOf()].filter(Boolean).map((t) => `<p class="less">${t}</p>`).join("") : ""
+    }</div>` +
     [
       [dur(av((r) => r.end - r.L)), `for one ${one}, from start to end`],
       [dur(av((r) => sum(r, "trip", "in", "out", "past", "up", "down"))), "of that is flying"],
@@ -803,15 +861,9 @@ function nums() {
       ? `Longest wait on any of these flights: ${dur(W.b - W.a)}. ${what(W)}${why2(W) ? ", " + why2(W) : ""}.`
       : "No long waits inside the flight.";
   if (mo == "old") {
-    const m = new Set();
-    Q.forEach((r) =>
-      r.o.forEach((z) => {
-        if (z.miss) m.add(nm(z.l.Y));
-        if (z.miss0) m.add(nm(z.l.X));
-      }),
-    );
-    if (m.size)
-      s += ` The ship misses ${list([...m])} in at least one flight, because ${Q.some((r) => r.near) ? "today's game finds no launch where everything fits, so it takes the closest one" : "today's game does not check it"}.`;
+    const { names } = missed(Q);
+    if (names.length)
+      s += ` The ship misses ${list(names)} in at least one flight, because ${Q.some((r) => r.near) ? "today's game finds no launch where everything fits, so it takes the closest one" : "today's game does not check it"}.`;
   }
   E("rbad").textContent = s;
 }
@@ -937,6 +989,15 @@ function whyGrey(l, k) {
   if (k == "arr" && c.m2) return `${The(c.m2)} has to be in place first, then the ship circles until the station comes round.`;
   return "Cannot be changed on this route.";
 }
+// How far each pass turned the path of the recorded flight: by: [body, degrees]. That of the moons it passes too (rest) is not worked out.
+const WEAK = 5;
+function turnsBy(by, rest) {
+  const weak = by.filter(([, d]) => d < WEAK).map(([b]) => b);
+  return (
+    `In your flight ${list(by.map(([b, d], i) => `${b} ${i ? "" : "turned the path "}by ${some(Math.round(d), "degree")}`))}${rest.length ? ` (for ${list(rest.map(the))} it is not worked out)` : ""}. ` +
+    `Below ${WEAK} degrees the pass would be left out (proposed)${weak.length ? `: here that is the one by ${list(weak)}` : ""}.`
+  );
+}
 function orbits() {
   const z = R.legs[R.legs.length - 1],
     old = mo == "old",
@@ -974,9 +1035,12 @@ function orbits() {
         [r] = RU.plan || [];
       if (r && !l.tour.M) {
         const v = r.o[0].l,
-          at = r.o.filter((q) => q.near).map((q) => `passed ${the(q.l.Y.b)} ${lowKm(q.near, q.l.Y.b)} above the ground${Math.abs(q.near.burn) >= 20 ? ` with a burn of ${ms(Math.abs(q.near.burn))} there` : ""}`);
+          near = r.o.filter((q) => q.near),
+          at = near.map((q) => `passed ${the(q.l.Y.b)} ${lowKm(q.near, q.l.Y.b)} above the ground${Math.abs(q.near.burn) >= 20 ? ` with a burn of ${ms(Math.abs(q.near.burn))} there` : ""}`);
         say.push(`Your recorded flight ${list([`left the low orbit of ${the(v.X.b)} with a burn of ${ms(toLeave(v, ...l.tour.rec))}`, ...at])}.`);
-      }
+        const by = near.map((q, k) => [the(q.l.Y.b), Math.abs(l.tour.fly[k][2]) / RAD]);
+        say.push(turnsBy(by, l.tour.by || []));
+      } else if (r) say.push(turnsBy([[the(l.c.k2), (2 * Math.asin(1 / l.tour.way.e)) / RAD]], l.tour.M.slice(1)));
       say.push(
         `What does not fit is hidden at the edges of the planets' space: here corners of up to ${((n) => `${nf(n)} degree${n == 1 ? "" : "s"}`)(Math.round(Math.max(...Q.map((q) => q.tilt))))}, and speeds that differ by up to ${nf(Math.max(...Q.map((q) => q.speed)))} m/s in all.`,
       );
@@ -1190,7 +1254,12 @@ function mode(v) {
   show();
   toLink();
 }
-const modes = () => seg("rmo", MO, mo, mode);
+// today's game is worked out for supply routes only
+const modes = () => {
+  const l = REP == "loop";
+  seg("rmo", MO.map(([v, t]) => [v, t + (l && v == "old" ? " (only for supply routes)" : "")]), mo, mode);
+  E("rmo").querySelector('[value="old"]').disabled = l;
+};
 modes();
 // ---- the list of stops
 function edit() {
@@ -1324,6 +1393,11 @@ const NUM = EXR.map((e, i) => (e[1] ? i : -1)).filter((i) => i >= 0),
   // the number of the example that the list of stops is, with the same loiter orbits when there is one, 0 for a route of one's own
   find = (f) => 1 + NUM.findIndex((i) => here(EXR[i]) && f(ST, EXR[i][1]())),
   number = () => find(same2) || find(same1);
+// what the page says about this example alone
+const noteOf = () => {
+  const n = BK ? 0 : find(same2);
+  return (n && EXR[NUM[n - 1]][3]) || "";
+};
 function heading() {
   const n = BK ? 0 : number(),
     changed = n && !same2(ST, EXR[NUM[n - 1]][1]());
@@ -1444,15 +1518,30 @@ function toLink() {
   } catch (e) {} // a page inside another one may not change its address
 }
 function fromLink() {
-  let m, h;
+  let h;
   try {
     h = decodeURIComponent(location.hash);
   } catch (e) {
     return false;
   }
-  // the number of an example alone, as in #59
-  if ((m = /^#(\d+)$/.exec(h)) && NUM[m[1] - 1]) {
-    load(NUM[m[1] - 1], true);
+  return goTo(h);
+}
+// h: an address. The number of an example alone, as in #59, or with &loop, &today and &two=; or a whole setup
+function goTo(h) {
+  let m = /^#(\d+)(&|$)/.exec(h);
+  if (m && NUM[m[1] - 1]) {
+    REP = /&loop(&|$)/.test(h) ? "loop" : "route";
+    mo = REP == "route" && /&today(&|$)/.test(h) ? "old" : "plan";
+    tab = "r";
+    engine();
+    load(NUM[m[1] - 1]);
+    tab = pair(h) ? "s" : "r";
+    modes();
+    replays();
+    tabs();
+    view(tab);
+    if (tab == "s") top_();
+    else go2("res");
     return true;
   }
   if (!(m = /^#stops=([^&]+)/.exec(h))) return false;
@@ -1482,8 +1571,8 @@ function setup(stops, h) {
   ST = S;
   BK = false;
   vw = "auto";
-  mo = /&today(&|$)/.test(h) ? "old" : "plan";
   REP = /&loop(&|$)/.test(h) ? "loop" : "route";
+  mo = REP == "route" && /&today(&|$)/.test(h) ? "old" : "plan";
   replays();
   tab = "r"; // the route comes first, also when the other part of the page is opened after it
   engine();
@@ -1496,21 +1585,25 @@ function setup(stops, h) {
   }
   modes();
   edit();
-  const d = /&two=([^&]+)/.exec(h),
-    [a, z] = d ? d[1].split(";").map((t) => t.split(",")) : [];
-  if (d && z && NAMES.includes(a[0]) && NAMES.includes(z[0]) && (a[1] != "g" || (a[0] == z[0] && hasGround(a[0])))) {
-    const at = (s) => {
-      const q = lim(s[2], hmin(s[0]), hmax(s[0]));
-      return { b: s[0], h: q, hi: Math.max(q, lim(s[3], hmin(s[0]), hmax(s[0]))) };
-    };
-    A = a[1] == "g" ? { b: a[0], g: true, low: a[2] == "1", h: O[a[0]].lo, hi: O[a[0]].lo } : { ...at(a), g: false };
-    Z = { ...at(z), tilt: lim(z[4], 0, 180), turn: lim(z[5], 0, 355) };
-    apart();
-    tab = "s";
-  } else tab = "r";
+  tab = pair(h) ? "s" : "r";
   tabs();
   view(tab);
   toLink();
+  return true;
+}
+// the two stations of the other tab, when the address has them
+function pair(h) {
+  const lim = (v, a, b) => Math.min(b, Math.max(a, +v || 0)),
+    d = /&two=([^&]+)/.exec(h),
+    [a, z] = d ? d[1].split(";").map((t) => t.split(",")) : [];
+  if (!(d && z && NAMES.includes(a[0]) && NAMES.includes(z[0]) && (a[1] != "g" || (a[0] == z[0] && hasGround(a[0]))))) return false;
+  const at = (s) => {
+    const q = lim(s[2], hmin(s[0]), hmax(s[0]));
+    return { b: s[0], h: q, hi: Math.max(q, lim(s[3], hmin(s[0]), hmax(s[0]))) };
+  };
+  A = a[1] == "g" ? { b: a[0], g: true, low: a[2] == "1", h: O[a[0]].lo, hi: O[a[0]].lo } : { ...at(a), g: false };
+  Z = { ...at(z), tilt: lim(z[4], 0, 180), turn: lim(z[5], 0, 355) };
+  apart();
   return true;
 }
 addEventListener("hashchange", fromLink);
@@ -1541,6 +1634,8 @@ const engine = () => typeof useReplay == "function" && useReplay(loop() ? "loop"
       REP,
       (v) => {
         REP = v;
+        if (v == "loop") mo = "plan";
+        modes();
         engine();
         ri = -1;
         solve();
@@ -1594,6 +1689,14 @@ const systems = () =>
 systems();
 replays();
 tabs();
+E("rask").innerHTML = `<p class="l">Questions for you</p><ul>${ASK.map(([n, q, yes, see]) => `<li><b>${n}. ${q}</b> Recommended: ${yes}. See ${see}.</li>`).join("")}</ul>`;
+// a link to an example works again when the address still names it
+E("vR").addEventListener("click", (e) => {
+  const a = e.target.closest('a[href^="#"]');
+  if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  e.preventDefault();
+  goTo(a.getAttribute("href"));
+});
 changed = () => {
   if (toLink.on && tab == "s") toLink();
 };

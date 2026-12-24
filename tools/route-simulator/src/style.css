@@ -825,6 +825,48 @@ select:focus-visible {
   line-height: 1.4;
   max-width: 78ch;
 }
+#rfig .big em {
+  font-style: normal;
+  font-size: 15px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border: 1.5px dashed currentColor;
+}
+#rfig .big em:empty {
+  display: none;
+}
+#rfig .big p.less {
+  margin: 0 0 4px;
+  font-size: 17px;
+}
+#rfig a,
+#rask a {
+  color: inherit;
+  font-weight: 700;
+}
+#rask {
+  margin-top: 18px;
+  padding: 10px 14px 12px;
+  max-width: 1160px;
+  border: 1.5px solid color-mix(in srgb, var(--ink) 35%, transparent);
+}
+#rask p,
+#rask ul {
+  margin: 0;
+}
+#rask ul {
+  list-style: none;
+  padding: 0;
+}
+#rask li {
+  margin-top: 6px;
+  line-height: 1.4;
+}
+.seg input:disabled + span {
+  color: var(--soft);
+  cursor: default;
+  opacity: 0.7;
+}
 #rbad,
 #rswn {
   max-width: 1160px;
