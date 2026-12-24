@@ -80,11 +80,11 @@ namespace Parsek
             sched.FirstDepartureUT = pad.FirstDepartureUT;
         }
 
-        // How long a launch may wait at the target beside the flownSeconds it plays, when its windows are to keep room for
-        // that; a day of the target where the wait is not known yet.
+        // How long a launch may wait at the target beside the flownSeconds it plays, one launch every cadenceSeconds, when they
+        // are to keep room for that; a day of the target where the wait is not known yet.
         private static double WaitToKeepRoomFor(
             in LaunchPlanRequest request, ReaimMissionPlan plan, List<GhostPlaybackLogic.LoopCut> launchSideCuts,
-            LaunchPlan launch, double windowSeconds, bool roomToWaitAtTarget, out double flownSeconds)
+            LaunchPlan launch, double cadenceSeconds, bool roomToWaitAtTarget, out double flownSeconds)
         {
             DestinationConstraintExtractor.DestinationConstraintSet dest =
                 DestinationConstraintExtractor.ExtractDestinationConstraints(
@@ -92,7 +92,7 @@ namespace Parsek
             flownSeconds = SpanWithDestinationLoiterWhole(request.Span, launchSideCuts, launch.LoiterCuts);
             if (!(roomToWaitAtTarget && dest.HasLandingRotation) && !dest.HasStation && !(dest.ConstrainedMoonCount > 0))
                 return 0.0;
-            double wait = LongestArrivalWait(request, plan, dest, launchSideCuts, launch, windowSeconds, flownSeconds);
+            double wait = LongestArrivalWait(request, plan, dest, launchSideCuts, launch, cadenceSeconds, flownSeconds);
             return Math.Abs(double.IsNaN(wait) ? request.Bodies.RotationPeriod(plan.TargetBody) : wait);
         }
 

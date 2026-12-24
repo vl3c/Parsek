@@ -48,7 +48,7 @@ namespace Parsek
                     request.SpanStartUT, request.SpanEndUT, request.ReferenceUT, moonExitUT: request.SpanStartUT,
                     launchNotBeforeUT: request.ReferenceUT,
                     waitAtTargetSeconds: WaitToKeepRoomFor(
-                        request, plan, launchSideCuts, first, even.SynodicPeriodSeconds, roomToWaitAtTarget, out _),
+                        request, plan, launchSideCuts, first, even.CadenceSeconds, roomToWaitAtTarget, out _),
                     ground: new GroundLaunch(plan.LaunchBody, inputs.LaunchDaySeconds, OrbitDepartureTurn.IsLongDay(inputs)));
                 if (!sched.Valid)
                     decline = MoonLaunchPlanner.DeclineSchedule + sched.Reason;
