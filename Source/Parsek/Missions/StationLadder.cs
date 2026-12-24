@@ -63,6 +63,10 @@ namespace Parsek
         /// <summary>The same for a station behind the recording, a negative error
         /// (<see cref="MissionPeriodicity.LateLimitSecondsFor"/>).</summary>
         public double LateLimitSeconds;
+        /// <summary>The middle and the half width of the errors a launch may have, for a search that takes one
+        /// width to both sides (<see cref="StationLineUp"/>).</summary>
+        internal double MiddleSeconds => 0.5 * (ToleranceSeconds - LateLimitSeconds);
+        internal double HalfWidthSeconds => 0.5 * (ToleranceSeconds + LateLimitSeconds);
         /// <summary>The recorded meeting this station is timed to (the dock, or its approach).</summary>
         public double DockUT;
         /// <summary>How many of the ladder's later places (<see cref="StationLadderInput.Later"/>)
@@ -668,6 +672,8 @@ namespace Parsek
             {
                 input.Strict = new[] { input.Strict[0], ToStrict(next.Station, ut0, next.Passes) };
                 ApplyLegOn(input, next);
+                // No launch of a loop is refused for a later station: the ship then flies on as recorded.
+                input.MeetsNext &= !loopChain;
             }
             var candidate = new MissionRelaunchSchedule(
                 input, floorUT, minSpacingSeconds, ladderBase, committedLaunches, buildUT);

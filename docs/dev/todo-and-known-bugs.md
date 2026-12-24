@@ -98,15 +98,27 @@ Not known: whether it is the icon jump of a turned loop that came with PR #3625 
 - Rules: `docs/dev/route-and-loop-rules.md`, `ground-to-station`, `station-to-station`, `next-station`. One named setting holds all of it, `LaunchSettings.LoopsFollowStations`.
 - BUILT, ground to a station: a loop is timed by `MissionLoopUnitBuilder.TimeByStationOverhead` like a route, its launches counted from its own switch-on. LSD-13's loop leaves at 37087.64 (was 44519.10 with two laps added), LSD-1's at 9203.52 (was 86587.75), LSD-2's at 20220.17 (was 65039.35). No loop of a committed fixture adds a lap any more.
 - BUILT, Station A to Station B: `MissionLoopUnitBuilder.TimeLoopByBothStations` over `StationLadder.TryBuildLoopSchedule`. `stations-never-line-up` past one Kerbin year (`StationLadder.LoopLongestWaitSeconds`), `copies-overlap` for an interval the player set shorter than the flight, `more-than-two-stations-to-meet` for a landing or a moon on the way; the destination alone then times the loop, or nothing does, as before. `station-direct-recorded` and `station-phasing-recorded` line up in time; the pairs of `bdock-redock-transfer-recorded` (1.35 years) and `station-trio-recorded` (1.1 years) do not.
+- BUILT, from the ground over A to B: the ground launch's own passes, then the waits of `ReadWayOn`'s kind for B, read turned like a route's (`ReadGroundLegOn`), no circling and no launch refused for B. `kerbin-ground-two-stations` docks at B 52 m off instead of 1,440 km, after up to 6.8 hours docked at A.
+- BUILT, the late side: a launch takes a station behind its place only by as much as the ship is on its final approach, like a route (`StationLadderStrict.HalfWidthSeconds`), so the ship is within 200 m of the port when the run says docked. Before, it vanished up to 3.3 km short.
+- BUILT, the hand-over: a loop already running when the update arrives, or when a save of 1.0.5 or before is loaded, finishes its run on the old launches and takes the stations' from the next one (`MissionLoopUnitBuilder.HandOver`, `LaunchSettings.FollowsEarlierRules`, the same date as the transfer windows').
 - BUILT, on to Station C: `MissionLoopUnitBuilder.ReadWayOn`, the waits of a route's run on (docked at B, laps of the coast to C) without circling. The docked wait is read by `DockedOrbitReader`, which supply routes use too. C is left as recorded when it is gone or moved, when the ship docks elsewhere before it, and when the flight goes back to A. Between undock and dock the ship is drawn on its own; a long docked wait at B shows only the station.
 - Chosen 2026-12-24, the owner may change it: an interval nobody set (10 s, Auto 30 s) asks for no copies, so the stations time an untouched loop too. `MissionLoopUnitBuilder.UntouchedIntervalAsksForCopies`.
 - OPEN, the biggest gap left: a loop with Station A's own row left in, which is what the player gets when he loops such a flight without touching its rows, starts in space, not at A. Two stations and no start at one: nothing times it, and its docks miss by up to 1,400 km (the four `station-*-recorded` loop rows of `SituationMatrixTests`). Proposed: a flight that starts docked in A's own stack starts at A.
 - OPEN: where A and B line up too rarely, B alone times the loop and nothing waits for a third station: on `station-trio-recorded` Station C is then missed by up to 1,400 km. Proposed: keep the docked wait at B (`ReadWayOn`) for a loop timed by B alone.
-- Not covered: a flight that starts elsewhere, docks with A and flies on to B (it starts at no station).
-- OPEN, small: when Station A goes or is moved while a run between stations is on its way, the loop is timed by B alone from that moment and that run jumps to the new clock; the same the other way when A comes back. A later station that goes leaves the run as it was. Proposed, once the hand-over of loops running at an update is in (PR 3628): finish the run on the last unit built and start the new timing after it, `UnitTiming.From(end of the run, that unit)`. A memory of the one launch alone covers only the first direction and is lost on a load.
+- Not covered: a flight that starts in space away from a station, docks with A and flies on to B; and one that starts at a station and only lands (`mun-station-landing`, 493 km off its start station).
+- OPEN, small: when Station A goes or is moved while a run between stations is on its way, the loop is timed by B alone from that moment and that run jumps to the new clock; the same the other way when A comes back. A later station that goes leaves the run as it was. Proposed: finish the run on the last unit built and start the new timing after it, as the hand-over at an update does (`UnitTiming.From(end of the run, that unit)`). A memory of the one launch alone covers only the first direction and is lost on a load.
 - Cost: the first question to an old pad loop takes 3 to 4 ms whatever its age (it was 25 ms after 10 Kerbin years): its launches are kept in stretches of 256 spacings instead of 4,096, and only the stretches that touch the question are worked out. The Missions window builds its loops again only when `MissionLoopUnitBuilder.BuildSignature` moves, as the scenes do (the same lines as PR 3628) (0.05 to 0.3 ms a frame); it built them every frame.
 - Known limit: the flight arrives where the ground is right, so a station whose orbit is stretched stands up to its own height difference away from the recorded dock (LSD-2: up to 15 km). A recorded station-relative approach takes it up in the hand-over; a timing-only one does not.
 - Owed: flights of LSD-1, LSD-2 and LSD-13 with their new numbers, and the first flight of LSD-23 (Station A to Station B, launch 59762.79). On to a third station has no lane: the stations of `station-trio-recorded` line up too rarely.
+
+---
+
+## LOOP-LEAVES-ITS-SECOND-STATION-WITH-A-STEP: a looped ship that undocks from the second station of its flight steps 8 to 50 km onto its own path [FILED 2026-12-24 from the situation tests; computed, not looked at in the game; mission loops, low; OPEN]
+
+- What the player sees: docked, the ship is at the real Station B. At the undock it stands beside it by as much as the launch missed the line-up, 8.6 to 34.4 km on `station-direct-recorded` and `station-phasing-recorded`.
+- Cause: the launch has Station A exactly in place and B within a tolerance of seconds. `StationLeaveBlend` takes the ship from the live station to its own path over the stretch recorded beside it. These two recordings have no such stretch at B (time warp from the undock on), and on `kerbin-ground-two-stations` the station is 50.05 km from its place on one launch, past `StationLeaveBlend.MaxGapMeters` (50 km).
+- Proposed: for a stretch with no samples beside the station, let the ship leave on the station's own phase and take the error out over the next lap, as the approach does in the other direction. A supply route's run ends at its last dock and never shows it; at a stop before that one the wait has brought the next station into place, not this one.
+- Rows: `LeavesB` in `SituationMatrixTests` and `ForgedMatrixTests`.
 
 ---
 
@@ -158,23 +170,6 @@ Lane LP-3 reads the first line in the game on launch 0 and after ten years.
 
 ---
 
-## LOOP-HIDES-ITS-SHIP-AT-THE-FIRST-DOCK: a looped mission timed to a station is gone from its first dock on, with everything it flew afterwards [FILED 2026-12-24 from the made-up flights of `ForgedMatrixTests`; computed, not looked at in the game; mission loops, medium; OPEN]
-
-- What the player sees: the looped ship docks and disappears. The transfer, the undock and the way home are never shown; `kerbin-station-ground-station` leaves out 41,281 s, a landing and a second dock among them.
-- Cause: ruling Q4 of 2026-12-10 ("docks and disappears", for the first build of looped docking) is still in the code. The rules of 2026-12-23 say a loop never leaves a part out, and that a stop in orbit lasts about one lap.
-- It hides `LOOP-EXTRA-LAPS-MOVE-A-LATER-LANDING` in `kerbin-ground-orbit-station-landing`: with the hiding lifted, the landing is 1,079, 636, 0, 1,079 and 636 km off on launches 0 to 4 (a test of its own).
-- Rows: `GoneAtDock` in `ForgedMatrixTests`, `OuterPlanetsMatrixTests` and `SituationMatrixTests` (`bdock-recorded`).
-
----
-
-## ROUTE-GROUND-SECOND-STATION-NOT-TIMED: a supply route from the ground to one station and on to a second one misses the second by up to 1,941 km [FILED 2026-12-24 from `kerbin-ground-two-stations`; computed, not looked at in the game; supply routes, high; OPEN]
-
-- What the player sees: the first dock is right, the second is made in empty space.
-- Cause: a launch from the ground has two things to time, the turn of the ground and one station, and both go to the first station. A route that starts at a station waits docked until the next one is in place; this one does not.
-- Rows: `SecondStation` in `ForgedMatrixTests`.
-
----
-
 ## ~~ROUTE-LOW-STATION-READS-AS-GROUND~~: a supply route to a station in a very low orbit round an airless body is not timed to it [FILED 2026-12-24 from `mun-low-two-stations` (Mun, 20 km) and `slate-station-long-stay`; FIXED 2026-12-24 (1.0.6), lane FFL-2 not flown yet; supply routes and mission loops, medium]
 
 - What the player saw: with the station 20 km over the Mun the ship docked 19 km beside it. At 40 km the same flight docked exactly.
@@ -192,13 +187,6 @@ Lane LP-3 reads the first line in the game on launch 0 and after ten years.
 - Second half, seen at Slate: where the docking recording starts on the approach itself there is no way to blend in, the approach plan was dropped and the ship drawn at its recorded place. The plan is kept now with no lead (`StationHasNoLead`): the ladder takes only launches within 1 s and the ship is drawn on the live station from the start of that recording.
 - Left: the plain schedule (no ladder, a looped mission with one station) still takes an error to both sides.
 - Tests: `StationLateLimitTests`, rows `tekto-two-stations` and `slate-station-long-stay`.
-
----
-
-## ROUTE-GROUND-LAUNCH-ON-THE-OTHER-PASS: a supply route from the ground to a tilted station also launches when the station passes the other way [FILED 2026-12-24 from `kerbin-ground-station-tilted`; computed, not looked at in the game; supply routes, low; OPEN]
-
-- What the player sees: on some launches the ship steps 199 m. A tilted orbit passes over the pad twice a day, once going north and once south; the recorded climb fits one of them.
-- Rows: `OtherPass` in `ForgedMatrixTests`.
 
 ---
 

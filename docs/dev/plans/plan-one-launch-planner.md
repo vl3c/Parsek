@@ -104,7 +104,7 @@ is theirs.
 | P | The departure turn of flights that start in an orbit, a two-lane fix of the path solver | no jump when such a loop leaves its planet | MERGED 2026-12-23 (PR 3593) |
 | 1b | The station fields of `Mission.Route*` are replaced by the trip | nothing | BUILT 2026-12-24 (PR 3613), eight route lanes green |
 | 2a | The planner and its table (3.1), every launch as before; a `Launch plan:` line names the method and what the others refused | nothing | BUILT 2026-12-24, no lane flown yet |
-| 2b | Loops get the line-up of two stations | loops leave the real station; the turned ground launch for loops too | BUILT 2026-12-24, no lane flown yet (todo LOOPS-FOLLOW-STATIONS); a loop already running at the update finishes its run first. Chosen, the owner may change them: an interval nobody set asks for no ships side by side, so the stations time it (`UntouchedIntervalAsksForCopies = false`); past one Kerbin year between launches Station B alone is timed (`StationLadder.LoopLongestWaitSeconds`); a turned flight may stand up to 15 km from a station on a stretched orbit at the dock (LSD-2, as LSD-19 for routes). Open: a loop with Station A's own row left in; a loop from the ground over A to B |
+| 2b | Loops get the line-up of two stations | loops leave the real station; the turned ground launch for loops too | BUILT 2026-12-24, no lane flown yet (todo LOOPS-FOLLOW-STATIONS); a loop already running at the update finishes its run first. Chosen, the owner may change them: an interval nobody set asks for no ships side by side, so the stations time it (`UntouchedIntervalAsksForCopies = false`); past one Kerbin year between launches Station B alone is timed (`StationLadder.LoopLongestWaitSeconds`); a turned flight may stand up to 15 km from a station on a stretched orbit at the dock (LSD-2, as LSD-19 for routes). Open: a loop with Station A's own row left in |
 | 2c | Flights between a planet and its own moon are turned to where the moon is (`MoonTurn`, row `turned-to-moon`), loops and routes, without stations; then the tilted moons with one burn on the way | such loops and routes launch when the launch site and the moon line up | untilted moons BUILT 2026-12-24 (PR 3631); tilted moons NEXT |
 | 3 | True transfer windows for routes (`trueWindowsFromUT`), for every route from its next launch, and routes that start on a moon; loops switched on before 1.0.6 take the new timing too | routes stop drifting off the window | BUILT 2026-12-24, ten lanes green; a route from a moon takes the loops' rule, which still refuses a stop at the end |
 | 4 | One result per launch between planets too (section 7) | time between deliveries when a route is created | PR 1 to 5 and the time between deliveries of PR 6 BUILT 2026-12-24 |
@@ -188,13 +188,16 @@ Rules: `docs/dev/route-and-loop-rules.md`. The detail is in the plan named.
    Tilted moons (Minmus, Pol, Gilly, Bop) have their own rule: one burn on the way corrects the tilt,
    not in the low orbit (owner, 2026-12-23 21:52Z, "mid-flight correction burn?"). In the simulator's
    model it costs at most 41 m/s for Minmus, 130 Pol, 160 Gilly, 560 Bop from a low orbit round the planet.
+   A landing on the moon comes down up to 168 km beside its place after laps changed round the planet
+   (`kerbin-mun-landing` in `ForgedMatrixTests`): `LandingAfterLaps` moves landings on the planet only.
 4. Shorter waits, one lap for every kind: whole turns round the Sun left out
    (`plan-reaim-two-arc-trips.md` step 5, lane on `moho2-landing-stock`), and waits round one planet.
 5. Landings at the other planet for flights that leave a moon (`plan-reaim-moon-launch.md`; its
    section 10 is the route half: `RouteLoopClock`, `RouteOrchestrator.ReconcileCursorClock`).
 6. Docked stays in orbit cut to the station's lap in every shape, not only the round trip and A to B
    to C (T3.3), and a lane for a ground stop before a flight to orbit (its fixture is not recorded).
-7. The rest of a ground launch: up to 5.7 s off the pass of the station.
+7. The rest of a launch that fits its station within seconds, loops and routes: up to about 10 s late, so the
+   run says docked while the ship is still on its last 200 m, or up to 16 km off a stretched orbit.
 8. The day snap of the pad for flights that start in orbit (T4.1e).
 9. A moon of one planet to a moon of another (Mun to Ike): leave when the first moon is back in place,
    on a path aimed so that the second one is in place on arrival. Items 3 and 5 together.

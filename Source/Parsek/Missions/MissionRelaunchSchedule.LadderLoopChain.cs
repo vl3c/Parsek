@@ -141,14 +141,14 @@ namespace Parsek
             if (ladder.Overhead != null)
             {
                 for (; k < from + OverheadStepsPerSearch; k++)
-                    if (LadderStrictWithin(StationLadderGrid.Origin, k, 0.0, null))
+                    if (LadderStrictWithin(StationLadderGrid.Origin, k, 0.0, null, firstLeg: true))
                         return true;
                 return false;
             }
             StationLadderStrict destination = ladder.Strict[0];
             ladderProbes++;
             k = StationLineUp.FirstStep(from, ladder.OriginPeriodSeconds, destination.PeriodSeconds,
-                destination.BiasSeconds - ladder.OriginBiasSeconds, destination.ToleranceSeconds);
+                destination.BiasSeconds - ladder.OriginBiasSeconds - destination.MiddleSeconds, destination.HalfWidthSeconds);
             return k != StationLineUp.Never;
         }
 
@@ -205,13 +205,14 @@ namespace Parsek
         private bool LoopTryDockedLaps(int docked, double error, in StationLadderStrict station, out long n)
         {
             n = 0;
-            if (Math.Abs(error) <= station.ToleranceSeconds)
+            double off = error - station.MiddleSeconds, half = station.HalfWidthSeconds;
+            if (Math.Abs(off) <= half)
                 return true;
             if (docked < 0)
                 return false;
             LadderPlace p = ladder.Later[docked];
-            long more = StationLineUp.FirstStep(1, p.LapSeconds, station.PeriodSeconds, error, station.ToleranceSeconds);
-            long fewer = StationLineUp.FirstStep(1, p.LapSeconds, station.PeriodSeconds, -error, station.ToleranceSeconds);
+            long more = StationLineUp.FirstStep(1, p.LapSeconds, station.PeriodSeconds, off, half);
+            long fewer = StationLineUp.FirstStep(1, p.LapSeconds, station.PeriodSeconds, -off, half);
             bool canStay = more != StationLineUp.Never && more <= p.MaxSteps;
             bool canLeave = fewer != StationLineUp.Never && fewer <= -p.MinSteps;
             n = canLeave && (!canStay || fewer <= more) ? -fewer : more;

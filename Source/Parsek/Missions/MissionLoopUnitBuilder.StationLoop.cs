@@ -26,15 +26,17 @@ namespace Parsek
 
         /// <summary>
         /// The stations a loop's launches wait for: <paramref name="read"/> when the flight leaves a
-        /// station in orbit and docks with a second one, else null with <paramref name="refusal"/>
-        /// (null for a flight that is no such trip). A loop asked for more often than its flight is long
+        /// station in orbit, or the ground, and docks with two of them one after the other, else null with
+        /// <paramref name="refusal"/> (null for a flight that is no such trip; one from the ground to a
+        /// single station needs no trip to be timed). A loop asked for more often than its flight is long
         /// flies copies side by side, and launches that wait for the start station cannot overlap: it
         /// keeps its copies. Pure.
         /// </summary>
         internal static MissionTrip LoopTripOf(MissionTrip read, bool copiesOverlap, out string refusal)
         {
             refusal = null;
-            if (read == null || !read.StartFocus.IsSet || !read.DestinationFocus.IsSet)
+            if (read == null || !read.DestinationFocus.IsSet
+                || !read.StartFocus.IsSet && !WaitsForNext(read))
                 return null;
             refusal = read.Problem != null ? LaunchRefusals.TripNotRead
                 : copiesOverlap ? LaunchRefusals.CopiesOverlap : null;
@@ -44,13 +46,17 @@ namespace Parsek
         /// <summary>
         /// True when the reading of a loop's destination times it: the station is the one thing the
         /// flight waits for (a landing or a moon on the way needs more than two stations in place) and it
-        /// was read, matching or not (one that does not match cancels the loop). Pure.
+        /// was read, matching or not (one that does not match cancels the loop). A <paramref name="trip"/> that
+        /// starts at no station has to leave the ground, and waits for its launch site too. Pure.
         /// </summary>
-        internal static bool TimesByDestination(in ConstraintExtraction focused, in StationLockResult destination)
+        internal static bool TimesByDestination(
+            in ConstraintExtraction focused, in StationLockResult destination, MissionTrip trip = null)
         {
             if (focused.Support != Support.Supported || !focused.RendezvousFocusApplied
                 || (destination.State != StationLockState.Locked && destination.State != StationLockState.NotMatched))
                 return false;
+            if (trip != null && !trip.StartFocus.IsSet)
+                return StationOverhead.IsGroundLaunchToStation(focused.Constraints, focused.LaunchBodyName, out _);
             for (int i = 0; i < (focused.Constraints?.Count ?? 0); i++)
                 if (focused.Constraints[i].Kind != ConstraintKind.VesselOrbital)
                     return false;

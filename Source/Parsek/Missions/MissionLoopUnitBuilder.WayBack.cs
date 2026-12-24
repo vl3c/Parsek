@@ -184,8 +184,12 @@ namespace Parsek
             var leg = new StationLegOn
             {
                 Station = StationLadder.NextConstraint(reading, request.Extraction.UT0, next, out bool read),
-                Stay = LadderStayOf(mission, true, request.SpanStartUT, request.SpanEndUT),
             };
+            // A route knows its docked stay; a loop reads it from the recording.
+            if (!request.Settings.CountsFromItsAnchor)
+                leg.Stay = LadderStayOf(mission, true, request.SpanStartUT, request.SpanEndUT);
+            else if (request.StationLock.HaveMeeting)
+                ReadWaitAtDestination(request, out leg.Stay);
             string why = reading.State + " (" + reading.Reason + ")";
             if (read)
             {

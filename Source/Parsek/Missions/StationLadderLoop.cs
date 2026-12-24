@@ -39,7 +39,7 @@ namespace Parsek
             }
             StationLadderStrict destination = input.Strict[0];
             double longest = StationLineUp.LongestWaitSeconds(
-                input.OriginPeriodSeconds, destination.PeriodSeconds, destination.ToleranceSeconds);
+                input.OriginPeriodSeconds, destination.PeriodSeconds, destination.HalfWidthSeconds);
             var ic = CultureInfo.InvariantCulture;
             if (!(longest <= longestWaitSeconds))
             {
@@ -68,7 +68,7 @@ namespace Parsek
                 ParsekLog.Verbose("MissionPeriodicity",
                     $"station loop schedule: mission={input.Tag} origin={input.OriginPid.ToString(ic)} " +
                     $"T_S={input.OriginPeriodSeconds.ToString("F2", ic)}s dest={input.DestinationPid.ToString(ic)} " +
-                    $"T_D={input.DestinationPeriodSeconds.ToString("F2", ic)}s tolD={destination.ToleranceSeconds.ToString("F2", ic)}s " +
+                    $"T_D={input.DestinationPeriodSeconds.ToString("F2", ic)}s tolD={destination.ToleranceSeconds.ToString("F2", ic)}s late={destination.LateLimitSeconds.ToString("F2", ic)}s " +
                     $"longestWait={longest.ToString("F0", ic)}s stay=[{(stay.IsSet ? stay + " " + (input.StayReason ?? "used") : "none")}] " +
                     $"floor={floorUT.ToString("F2", ic)} minSpacing={schedule.MinSpacingSeconds.ToString("F2", ic)}s " +
                     $"era={schedule.LoopEraSeconds.ToString("F0", ic)}s firstLaunch={schedule.FirstLaunchUT.ToString("F2", ic)} " +

@@ -136,9 +136,8 @@ namespace Parsek
 
         private static double RunLaunchUT(in LoopUnit unit, double ut, long cycle)
         {
-            if (unit.RelaunchSchedule != null)
-                return unit.RelaunchSchedule.TryResolveActiveLaunch(ut, out double launchUT, out _)
-                    ? launchUT : double.NaN;
+            if (unit.Launches.IsListed)
+                return unit.Launches.TryGetActive(ut, out long launch) ? unit.Launches.LaunchUT(launch) : double.NaN;
             return unit.LaunchUTForCycle(cycle);
         }
 
