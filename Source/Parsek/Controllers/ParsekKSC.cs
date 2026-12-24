@@ -1251,7 +1251,7 @@ namespace Parsek
             // Every frame so the recorder holds the live unit set; the plan RECORD is signature-deduped
             // inside NotePlan. Instant no-op when the manifest env gate is unarmed.
             Parsek.MapRender.RenderCompositionRecorder.NotePlan(
-                "KSC", signature, cachedLoopUnits, committed, unioned);
+                "KSC", signature, cachedLoopUnits, committed, unioned, routeSelectUT);
             GhostPlaybackLogic.LoopUnitSet previousLoopUnits = currentLoopUnits;
             currentLoopUnits = MissionLoopUnitBuilder.ResolveLiveUnits(
                 "KSC", cachedLoopUnits, currentLoopUnits, routeSelectUT);

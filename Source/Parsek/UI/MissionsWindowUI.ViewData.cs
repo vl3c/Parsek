@@ -545,7 +545,8 @@ namespace Parsek
             return sequences;
         }
 
-        // Returns the REAL Mission LoopUnitSet, built at most once per frame, EXACTLY as the scene
+        // Returns the REAL Mission LoopUnitSet, looked at once per frame and built when the scene drivers'
+        // own signature (or a load's station readings) moved, EXACTLY as the scene
         // drivers build it (MissionLoopUnitBuilder.Build over MissionStore.Missions +
         // RecordingStore.CommittedTrees/CommittedRecordings, with the global auto-loop interval and
         // FlightGlobalsBodyInfo.Instance). The unit the engine actually relaunches on is read off
@@ -571,6 +572,15 @@ namespace Parsek
                 // it false), so the display mirror shows the faithful schedule when a harness
                 // run forces it.
                 bool forceFaithful = settings?.forceFaithfulLoopPlayback ?? false;
+                loopUnitSetCacheFrame = frame;
+                string signature = MissionLoopUnitBuilder.BuildSignature(
+                    MissionStore.Missions, RecordingStore.CommittedTrees,
+                    RecordingStore.CommittedRecordings, autoLoopIntervalSeconds,
+                    FlightGlobalsBodyInfo.Instance, tbrMode, forceFaithful);
+                int readingsEpoch = StationLoopCancel.ReadingsEpoch;
+                if (loopUnitSetCache != null && loopUnitSetReadingsEpoch == readingsEpoch
+                    && string.Equals(signature, loopUnitSetSignature, System.StringComparison.Ordinal))
+                    return loopUnitSetCache;
                 // MissionLoopUnitBuilder.Build internally rebuilds the mission structure, the
                 // composition (M-MIS-5), and runs the periodicity solver, so gate ALL FOUR
                 // pipeline diagnostic flags - not just the loop builder's own - or the inner
@@ -605,7 +615,8 @@ namespace Parsek
                     MissionLoopUnitBuilder.SuppressLogging = prevLoopSuppress;
                     MissionCrossTreeDock.SuppressLogging = prevCrossTreeSuppress;
                 }
-                loopUnitSetCacheFrame = frame;
+                loopUnitSetSignature = signature;
+                loopUnitSetReadingsEpoch = readingsEpoch;
             }
             return loopUnitSetCache ?? GhostPlaybackLogic.LoopUnitSet.Empty;
         }

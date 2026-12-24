@@ -324,7 +324,7 @@ namespace Parsek.Tests.Logistics
                     "arrivalHoldSeconds=200.5 arrivalHoldAtUT=600.25 arrivalHoldAlignPeriod=NaN "
                     + "launchBodyRotationPeriod=NaN launchHoldEngaged=1 soiExitAtUT=NaN "
                     + "arrivalJointSecondaryPeriod=NaN arrivalJointSecondaryTolerance=NaN "
-                    + "arrivalJointMaxWholeHoldPeriods=3 arrivalTurnSource=none",
+                    + "arrivalJointMaxWholeHoldPeriods=3 arrivalTurnSource=none moonLaunch=none",
                     described);
             }
             finally
@@ -349,7 +349,7 @@ namespace Parsek.Tests.Logistics
         // and the render clock have silently stopped being the unit's whole surface. This
         // cell is the completeness half: it reads the span clock's signature by reflection
         // and pins the optional-parameter NAMES against the set this file's contract says is
-        // forwarded - the schedule, the loiter cuts, and exactly the ten tokens
+        // forwarded - the schedule, the loiter cuts, and exactly the tokens
         // DescribeHoldArgs emits (the token names are the parameter names, deliberately, so
         // the log line and the signature cannot drift apart either).
         //
@@ -388,13 +388,11 @@ namespace Parsek.Tests.Logistics
                 "arrivalJointSecondaryTolerance",
                 "arrivalJointMaxWholeHoldPeriods",
                 "arrivalTurnSource",
-                // Not forwarded by the route clock: a mission behind a supply route is never timed to a
-                // moon (MoonLaunchPlanner.DeclineRoute), so its unit carries none.
                 "moonLaunch",
             };
             Assert.Equal(expected, optionalNames);
 
-            // And the ten hold tokens the log line emits ARE those ten parameter names,
+            // And the hold tokens the log line emits ARE those parameter names,
             // so DescribeHoldArgs cannot describe a clock the seam does not run.
             string[] pairs = RouteLoopClock.DescribeHoldArgs(BuildUnit(
                 HoldSpanStart, HoldSpanEnd, HoldCadence, HoldAnchor)).Split(' ');
@@ -405,7 +403,7 @@ namespace Parsek.Tests.Logistics
                 Assert.True(eq > 0, "hold-arg token is not key=value: " + pair);
                 described.Add(pair.Substring(0, eq));
             }
-            Assert.Equal(expected.GetRange(2, expected.Count - 3), described); // all but moonLaunch
+            Assert.Equal(expected.GetRange(2, expected.Count - 2), described);
         }
     }
 }

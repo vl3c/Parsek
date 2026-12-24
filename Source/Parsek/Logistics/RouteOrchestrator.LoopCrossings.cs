@@ -69,6 +69,9 @@ namespace Parsek.Logistics
             internal double LoopUT;
             internal long CycleIndex;
             internal bool IsInInterCycleTail;
+            /// <summary>The UT <see cref="Unit"/> is read at: the tick, or the end of the earlier run while
+            /// a hand-over is not settled (<see cref="CursorClock"/>).</summary>
+            internal double ClockUT;
             internal bool HasWindow;
             internal OwedWindow Window;
             internal int Flown;
@@ -139,7 +142,10 @@ namespace Parsek.Logistics
                     $"LoopRoute: route {ShortIdForLog(route)} no resolvable loop unit — skipped", 5.0);
                 return false;
             }
-            GhostPlaybackLogic.LoopUnit unit = unitOpt.Value;
+            if (SettleHandOver(route, unitOpt.Value, currentUT))
+                unitOpt = ResolveLoopUnit(route, currentUT) ?? unitOpt;
+            GhostPlaybackLogic.LoopUnit unit = CursorClock(unitOpt.Value, currentUT, out double clockUT);
+            bool handingOver = unitOpt.Value.EarlierRun != null;
 
             // W1 landings PR M: a looped landing whose arrival hold did not fit its cadence now
             // flies every k-th window. Cursors counted on another clock (a route saved before the
@@ -147,7 +153,16 @@ namespace Parsek.Logistics
             // reads them, so the route neither stalls nor owes a window twice. Cursors with no
             // stamp on a lattice unit (a 1.0.5 save) are clamped into this clock's current
             // cycle here too, before the basis transition and the crossing read them.
-            ReconcileCursorClock(route, unit, currentUT);
+            // Cursors of an earlier clock being finished already count it, and stay unstamped: a stamp
+            // would name that clock as today's to a load on the way.
+            if (handingOver)
+                ClampCursorsOntoEarlierClock(route, unit, clockUT);
+            else
+            {
+                ReconcileCursorClock(route, unit, clockUT);
+                if (route.HasBackingClock)
+                    route.TrueWindowsFromUT = double.NaN;
+            }
 
             // The resolve just read the backing mission's station (on a rebuild): one screen
             // message when the route enters or leaves its station hold (RouteStationOrbitGate).
@@ -172,7 +187,7 @@ namespace Parsek.Logistics
 
             // Span-clock state at the tick (the basis transition re-baselines against it).
             bool ok = RouteLoopClock.TryGetRouteLoopState(
-                unit, currentUT, out double loopUT, out long cycleIndex, out bool isInInterCycleTail);
+                unit, clockUT, out double loopUT, out long cycleIndex, out bool isInInterCycleTail);
             if (!ok)
             {
                 // Before the phase anchor, or a degenerate span: no cycle yet. Before the
@@ -204,17 +219,18 @@ namespace Parsek.Logistics
             // FlatInterval + marker false = steady-state None; no field writes,
             // no logs).
             RouteWindowBasis basis = RouteLoopClock.DeriveWindowBasis(unit);
-            ApplyWindowBasisTransition(route, basis, loopUT, cycleIndex, currentUT);
+            ApplyWindowBasisTransition(route, basis, loopUT, cycleIndex, clockUT);
 
             // Warp catch-up (plan 4.2): a reset that kept the anchor (a cadence change, a
             // rewind not restored, a basis flip, a recovery, a long stretch with no unit)
             // asked for a seed; the first tick with a unit applies it, after the basis
             // transition so a flip's request is served in the same tick. A run under way
             // defers it until that run is done (TrySeedPendingCursors).
-            TrySeedPendingCursors(route, unit, currentUT);
+            TrySeedPendingCursors(route, unit, clockUT);
 
             run.Route = route;
             run.Unit = unit;
+            run.ClockUT = clockUT;
             run.Basis = basis;
             // M5 (D2): the residual cadence modulo - live only when > 1, which
             // is only possible under the ReaimWindows basis (flat: N is fully
@@ -227,7 +243,6 @@ namespace Parsek.Logistics
             run.CycleIndex = cycleIndex;
             run.IsInInterCycleTail = isInInterCycleTail;
             run.HasWindow = false;
-            run.Flown = 0;
             return true;
         }
 
@@ -916,13 +931,16 @@ namespace Parsek.Logistics
         /// Clamps the route's and every stop's cursor to the newest cycle whose dock has passed at
         /// <paramref name="currentUT"/> or the one before it, so at most the current cycle is owed,
         /// and drops the window anchor when a cursor moved. Nothing moves when no stop's dock lies
-        /// in the unit's span. Returns how many cursors moved.
+        /// in the unit's span. The low end is read at <paramref name="countedUntilUT"/> when given: every
+        /// cycle after that UT stays owed. Returns how many cursors moved.
         /// </summary>
         private static int ClampCursorsIntoCurrentCycle(
-            Route route, GhostPlaybackLogic.LoopUnit unit, double currentUT, out long newest)
+            Route route, GhostPlaybackLogic.LoopUnit unit, double currentUT, out long newest,
+            double countedUntilUT = double.NaN)
         {
             newest = NewestPassedCycleDockIndex(route, unit, currentUT, out bool inSpan);
-            long lo = Math.Max(-1L, newest - 1);
+            long lo = Math.Max(-1L, (countedUntilUT < currentUT
+                ? NewestPassedCycleDockIndex(route, unit, countedUntilUT, out _) : newest) - 1);
             long hi = Math.Max(-1L, newest);
             int moved = 0;
             if (inSpan)
@@ -968,6 +986,13 @@ namespace Parsek.Logistics
         {
             if (route == null || route.HasBackingClock || !IsStampableClock(unit))
                 return false;
+            // Nothing consumed yet, nothing to clamp: the stamp must not wait for the first launch, or a
+            // save written before it would read as one of a build that ran another clock.
+            if (HasNoConsumedCursor(route))
+            {
+                StampCursorClock(route, unit);
+                return true;
+            }
             if (double.IsNaN(currentUT) || double.IsInfinity(currentUT) || currentUT <= 0.0
                 || !RouteLoopClock.TryGetRouteLoopState(unit, currentUT, out _, out _, out _))
             {

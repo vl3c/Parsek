@@ -311,7 +311,7 @@ namespace Parsek.Logistics
             for (int i = 0; i < runCount; i++)
             {
                 LoopRouteRun run = loopRunPool[i];
-                run.HasWindow = NextOwedWindow(run.Route, run.Unit, currentUT, out run.Window);
+                run.HasWindow = NextOwedWindow(run.Route, run.Unit, run.ClockUT, out run.Window);
                 if (!run.HasWindow)
                 {
                     skipped++;
@@ -402,8 +402,12 @@ namespace Parsek.Logistics
 
                 // A run under way may just have finished: a deferred seed applies now, before
                 // the route's next window is asked for.
-                TrySeedPendingCursors(route, best.Unit, currentUT);
-                best.HasWindow = NextOwedWindow(route, best.Unit, currentUT, out best.Window);
+                TrySeedPendingCursors(route, best.Unit, best.ClockUT);
+                best.HasWindow = NextOwedWindow(route, best.Unit, best.ClockUT, out best.Window);
+                // The last window of an earlier clock: the route goes on with today's in this tick.
+                if (!best.HasWindow && best.ClockUT < currentUT
+                    && PrepareLoopRoute(route, currentUT, best.Order, best, ref skipped))
+                    best.HasWindow = NextOwedWindow(route, best.Unit, best.ClockUT, out best.Window);
             }
 
             int carried = 0;

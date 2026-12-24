@@ -152,14 +152,13 @@ namespace Parsek.Tests
             }
         }
 
-        // A supply route counts its deliveries on the clock it was made with, and a player who forces the
-        // recorded flight gets it: both keep the unit they had before moon launches were timed.
-        // catches: a declined mission that is moved off its old clock, or that loses its log line.
+        // catches: a supply route from a moon kept off the loop's launches, or a player who forces the recorded
+        // flight not getting it.
         [Theory]
-        [InlineData("minmus-duna-recorded", false)]
-        [InlineData("minmus-kpark-duna-recorded", true)]
-        [InlineData("mun-duna-recorded", false)]
-        public void ARouteMission_AndAForcedFaithfulOne_KeepTheOldUnit(string fixture, bool aimedAsAKerbinLaunch)
+        [InlineData("minmus-duna-recorded")]
+        [InlineData("minmus-kpark-duna-recorded")]
+        [InlineData("mun-duna-recorded")]
+        public void ARouteMission_LaunchesAsTheLoopDoes_AndAForcedFaithfulOneKeepsTheRecordedFlight(string fixture)
         {
             OptimizerRepeatPassSweepTests.LoadFixture(
                 System.IO.Path.Combine(FixtureCorpus.HarnessSavesRoot(), fixture));
@@ -175,21 +174,11 @@ namespace Parsek.Tests
                     faithful, out GhostPlaybackLogic.LoopUnit unit));
                 return unit;
             }
-            GhostPlaybackLogic.LoopUnit route = Build("3f6e-backing", false);
             Assert.True(StationLoopCancel.IsRouteBackingMissionId("3f6e-backing"));
-            Assert.Null(route.MoonLaunch);
-            Assert.Equal(aimedAsAKerbinLaunch, route.IsReaim);
-            Assert.Contains(logLines, l => l.Contains("keeps today's look: reason=" + MoonLaunchPlanner.DeclineRoute));
-            if (aimedAsAKerbinLaunch)
-            {
-                Assert.Contains(logLines, l => l.Contains("PAD-ALIGN launch to Kerbin rotation"));
-                Assert.Equal(19653076.0, route.CadenceSeconds, 0);
-            }
-            else
-            {
-                Assert.Equal(route.SpanEndUT - route.SpanStartUT, route.CadenceSeconds, 3);
-                Assert.Equal(route.SpanEndUT, route.PhaseAnchorUT, 3);
-            }
+            GhostPlaybackLogic.LoopUnit route = Build("3f6e-backing", false), loop = Build("m-1", false);
+            Assert.NotNull(route.MoonLaunch);
+            for (long k = 0; k < 8; k++)
+                Assert.Equal(loop.LaunchUTForCycle(k), route.LaunchUTForCycle(k), 6);
 
             GhostPlaybackLogic.LoopUnit forced = Build("m-1", true);
             Assert.False(forced.IsReaim);
@@ -421,20 +410,19 @@ namespace Parsek.Tests
         public void DecideDecline_NamesTheFirstPartThatNeedsItsOwnTime()
         {
             bool padDay;
-            string D(bool route, double span, double line, string moon, double rot, out bool ground, params PhaseConstraint[] cs)
-                => MoonLaunchPlanner.DecideDecline(route, span, line, moon, "Kerbin", "Duna", 138984.377, rot, cs, out ground, out padDay);
-            Assert.Null(D(false, 10, 10, "Mun", 138984.377, out bool g, C(ConstraintKind.Orbital, "Duna"), C(ConstraintKind.Orbital, "Kerbin")));
+            string D(double span, double line, string moon, double rot, out bool ground, params PhaseConstraint[] cs)
+                => MoonLaunchPlanner.DecideDecline(span, line, moon, "Kerbin", "Duna", 138984.377, rot, cs, out ground, out padDay);
+            Assert.Null(D(10, 10, "Mun", 138984.377, out bool g, C(ConstraintKind.Orbital, "Duna"), C(ConstraintKind.Orbital, "Kerbin")));
             Assert.False(g);
-            Assert.Null(D(false, 10, 10, "Mun", 138984.377, out g, C(ConstraintKind.Rotation, "Mun")));
+            Assert.Null(D(10, 10, "Mun", 138984.377, out g, C(ConstraintKind.Rotation, "Mun")));
             Assert.True(g);
             Assert.False(padDay);
-            Assert.Null(D(false, 10, 10, "Minmus", 40400, out g, C(ConstraintKind.Rotation, "Minmus")));
+            Assert.Null(D(10, 10, "Minmus", 40400, out g, C(ConstraintKind.Rotation, "Minmus")));
             Assert.True(g && padDay);
-            Assert.Equal(MoonLaunchPlanner.DeclineRoute, D(true, 10, 10, "Mun", 1, out _));
-            Assert.Equal(MoonLaunchPlanner.DeclineEarlierFlight, D(false, 0, 10, "Mun", 1, out _));
-            Assert.Equal(MoonLaunchPlanner.DeclineStation, D(false, 10, 10, "Mun", 1, out _, C(ConstraintKind.VesselOrbital, "Duna")));
-            Assert.Equal("surface-part-at-Duna", D(false, 10, 10, "Mun", 1, out _, C(ConstraintKind.Rotation, "Duna")));
-            Assert.Equal("timed-to-Ike", D(false, 10, 10, "Mun", 1, out _, C(ConstraintKind.Orbital, "Ike")));
+            Assert.Equal(MoonLaunchPlanner.DeclineEarlierFlight, D(0, 10, "Mun", 1, out _));
+            Assert.Equal(MoonLaunchPlanner.DeclineStation, D(10, 10, "Mun", 1, out _, C(ConstraintKind.VesselOrbital, "Duna")));
+            Assert.Equal("surface-part-at-Duna", D(10, 10, "Mun", 1, out _, C(ConstraintKind.Rotation, "Duna")));
+            Assert.Equal("timed-to-Ike", D(10, 10, "Mun", 1, out _, C(ConstraintKind.Orbital, "Ike")));
         }
 
         // catches: a landing or an aerocapture the constraints do not name, looped by whole moon orbits

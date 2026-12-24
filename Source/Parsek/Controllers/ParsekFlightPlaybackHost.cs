@@ -2814,7 +2814,7 @@ namespace Parsek
             // RECORD itself is signature-deduped inside NotePlan, so it is appended once per builder
             // signature per host. Instant no-op when the manifest env gate is unarmed.
             Parsek.MapRender.RenderCompositionRecorder.NotePlan(
-                "Flight", signature, builtLoopUnits, committed, unioned);
+                "Flight", signature, builtLoopUnits, committed, unioned, routeSelectUT);
             // Publish the LIVE view: a unit before its first loop instance is left out, so its
             // members play their first run as ordinary recordings (operator ruling 2026-09-24).
             host.cachedLoopUnits = MissionLoopUnitBuilder.ResolveLiveUnits(

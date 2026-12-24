@@ -65,7 +65,7 @@ namespace Parsek.Logistics
                     5.0);
                 return false;
             }
-            GhostPlaybackLogic.LoopUnit unit = unitOpt.Value;
+            GhostPlaybackLogic.LoopUnit unit = CursorClock(unitOpt.Value, nowUT, out _);
 
             // Pure crossing-to-seconds math (gate-safe; reads only LoopUnit accessors).
             bool ok = RouteLoopClock.TryComputeSecondsToNextDockCrossing(
@@ -159,7 +159,7 @@ namespace Parsek.Logistics
             GhostPlaybackLogic.LoopUnit? unitOpt = ResolveLoopUnit(route, nowUT);
             if (!unitOpt.HasValue)
                 return false;
-            GhostPlaybackLogic.LoopUnit unit = unitOpt.Value;
+            GhostPlaybackLogic.LoopUnit unit = CountdownClock(route, unitOpt.Value, nowUT, out long windowAnchor);
 
             basis = RouteLoopClock.DeriveWindowBasis(unit);
             if (basis == RouteWindowBasis.ReaimWindows && unit.ReaimPlan.HasValue)
@@ -199,7 +199,7 @@ namespace Parsek.Logistics
 
                 case RouteWindowBasis.ReaimWindows:
                 {
-                    if (!TryResolveNextReaimLaunch(route, unit, nowUT,
+                    if (!TryResolveNextReaimLaunch(route, unit, windowAnchor, nowUT,
                             out long k, out double launchUT, out double earlySeconds))
                         return false;
                     seconds = launchUT - nowUT;
@@ -207,7 +207,7 @@ namespace Parsek.Logistics
                         $"NextDispatchWindow: route {ShortIdForLog(route)} basis=ReaimWindows " +
                         $"window={k.ToString(IC)} launchUT={launchUT.ToString("R", IC)} " +
                         $"seconds={seconds.ToString("R", IC)} earlySeconds={earlySeconds.ToString("R", IC)} " +
-                        $"(N={RouteLoopClock.ResolveResidualCadence(basis, route.CadenceMultiplier).ToString(IC)} anchor={route.WindowAnchorCycleIndex.ToString(IC)} " +
+                        $"(N={RouteLoopClock.ResolveResidualCadence(basis, route.CadenceMultiplier).ToString(IC)} anchor={windowAnchor.ToString(IC)} " +
                         $"target={targetBody ?? "<none>"}) at ut={nowUT.ToString("R", IC)}", 5.0);
                     return true;
                 }
@@ -228,7 +228,7 @@ namespace Parsek.Logistics
         /// see <see cref="TryComputeSecondsToNextDispatchWindow(Route, double, out double, out RouteWindowBasis, out string)"/>). Pure.
         /// </summary>
         private static bool TryResolveNextReaimLaunch(
-            Route route, in GhostPlaybackLogic.LoopUnit unit, double nowUT,
+            Route route, in GhostPlaybackLogic.LoopUnit unit, long windowAnchor, double nowUT,
             out long window, out double launchUT, out double earlySeconds)
         {
             window = 0;
@@ -239,17 +239,18 @@ namespace Parsek.Logistics
             if (double.IsNaN(cadence) || cadence <= 0.0)
                 return false;
 
-            long k = Math.Max(0L, (long)Math.Floor((nowUT - anchorUT) / cadence) + 1);
-            if (ReaimLaunchUT(unit, k) <= nowUT)
+            // A ship that starts at a moon leaves up to half a moon orbit to either side of the even step.
+            long k = Math.Max(0L, (long)Math.Floor((nowUT - anchorUT) / cadence) + (unit.MoonLaunch != null ? 0 : 1));
+            while (ReaimLaunchUT(unit, k) <= nowUT)
                 k++;
 
             // Advance to the next DELIVERABLE window under the residual modulo. An unset
             // anchor (-1) means the next crossing adopts and delivers (D3), so k stands as-is.
             int nResidual = RouteLoopClock.ResolveResidualCadence(
                 RouteWindowBasis.ReaimWindows, route.CadenceMultiplier);
-            if (nResidual > 1 && route.WindowAnchorCycleIndex >= 0)
+            if (nResidual > 1 && windowAnchor >= 0)
             {
-                long m = (k - route.WindowAnchorCycleIndex) % nResidual;
+                long m = (k - windowAnchor) % nResidual;
                 if (m < 0)
                     m += nResidual;
                 if (m != 0)
@@ -258,12 +259,14 @@ namespace Parsek.Logistics
 
             window = k;
             launchUT = ReaimLaunchUT(unit, k);
-            earlySeconds = anchorUT + k * cadence - launchUT;
+            earlySeconds = unit.MoonLaunch != null
+                ? unit.MoonLaunch.WindowAt(k).WaitSeconds : anchorUT + k * cadence - launchUT;
             return launchUT > nowUT;
         }
 
         private static double ReaimLaunchUT(in GhostPlaybackLogic.LoopUnit unit, long window)
-            => window == 0
+            => unit.MoonLaunch != null ? unit.LaunchUTForCycle(window)
+                : window == 0
                 ? GhostPlaybackLogic.ComputeFirstLoopInstanceStartUT(unit)
                 : unit.PhaseAnchorUT + window * unit.CadenceSeconds
                     - GhostPlaybackLogic.ComputeLoopInstanceLaunchAdvanceSeconds(unit, window, unit.CadenceSeconds);
@@ -282,8 +285,11 @@ namespace Parsek.Logistics
             if (!RouteStatusPolicy.GhostDriving(route.Status))
                 return route.RunSeconds;
             GhostPlaybackLogic.LoopUnit? unit = ResolveLoopUnit(route, nowUT);
+            long windowAnchor = -1;
+            if (unit.HasValue)
+                unit = CountdownClock(route, unit.Value, nowUT, out windowAnchor);
             if (unit.HasValue && RouteLoopClock.DeriveWindowBasis(unit.Value) == RouteWindowBasis.ReaimWindows
-                && TryResolveNextReaimLaunch(route, unit.Value, nowUT, out _, out _, out double earlySeconds))
+                && TryResolveNextReaimLaunch(route, unit.Value, windowAnchor, nowUT, out _, out _, out double earlySeconds))
                 return route.RunSeconds + earlySeconds;
             MissionRelaunchSchedule schedule = unit?.RelaunchSchedule;
             return schedule != null && schedule.IsStationLadder

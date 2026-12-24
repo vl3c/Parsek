@@ -404,6 +404,26 @@ namespace Parsek.Logistics
         }
 
         /// <summary>
+        /// Routes just read from a save: today's launch timing counts from the loaded clock, so a run under way
+        /// there is finished on the clock it was started with
+        /// (<see cref="Route.TrueWindowsFromUT"/>). An unreadable clock leaves the routes on today's timing.
+        /// </summary>
+        internal static void CountTodaysTimingFrom(IReadOnlyList<Route> routes, double loadedSaveUT)
+        {
+            int count = 0;
+            if (IsUsableCutoffUT(loadedSaveUT))
+                for (int i = 0; i < routes.Count; i++)
+                    if (routes[i] != null && routes[i].IsLoopRoute)
+                    {
+                        routes[i].TrueWindowsFromUT = loadedSaveUT;
+                        count++;
+                    }
+            ParsekLog.Verbose(LogTag,
+                $"Route timing hand-over: {count.ToString(IC)} loop route(s) count today's timing from " +
+                loadedSaveUT.ToString("R", IC));
+        }
+
+        /// <summary>
         /// After the shared reconcile, gives each kept route back the loop position the loaded
         /// save carries for it: <see cref="Route.LoopAnchorUT"/> (the index space) always, then
         /// <see cref="Route.LastObservedLoopCycleIndex"/>, <see cref="Route.WindowAnchorCycleIndex"/>
@@ -542,6 +562,8 @@ namespace Parsek.Logistics
                 // next tick converts them if the unit's clock is another.
                 kept.BackingCadenceSeconds = saved.BackingCadenceSeconds;
                 kept.BackingPhaseAnchorUT = saved.BackingPhaseAnchorUT;
+                if (kept.IsLoopRoute)
+                    kept.TrueWindowsFromUT = loadedSaveUT;
                 // So does the ladder chain those cursors count in (lock plan 4.6 item 4).
                 kept.CopyLadderBaseFrom(saved);
                 int stops = kept.Stops?.Count ?? 0;
