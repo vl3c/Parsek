@@ -10,6 +10,8 @@ Not released yet.
 
 ### Ghosts
 
+- **The Trajectories mod is off in a Watch and in a Mission Rewatch,** its button and keys too,
+  and comes back afterwards as you had it. (TRAJECTORIES-OFF-IN-WATCH)
 - **With HullcamVDS Continued, V also steps through the cameras on the ship you watch,** in a
   Watch and in a Mission Rewatch. (HULLCAM-CAMERAS-IN-WATCH)
 - **V also puts you in the cockpit of a crewed ship you watch, in the first kerbal's seat,** with
@@ -82,14 +84,18 @@ Not released yet.
   (CHAIN-MAP-GHOST-BEFORE-VESSEL-BORN)
 - **A looped ship's map line no longer goes out for a moment** where two parts of its path meet.
   (LOOP-MAP-LINE-DARK-AT-JOIN)
-- **A ghost ship no longer blinks out for a frame** in flight near a ship whose own recording
-  has already ended. (GHOST-BLINKS-IN-RELATIVE-SECTION-TAIL)
+- **A ghost ship no longer blinks out for a moment** near a ship whose own recording has ended,
+  in flight, on the map and at the Space Center. (GHOST-TAIL-LEFTOVERS)
 - **A ghost ship no longer shows two map icons** while its own recording is playing.
   (CHAIN-STAND-IN-BESIDE-RECORDING-GHOST)
 - **Removed ghosts no longer pile up in memory** over a long session, and the smoke a ghost
   leaves behind keeps its look until it fades. (GHOST-REMOVAL-LEAKS)
-- **A ghost coasting in orbit no longer bobs up and down beside a real ship:** it follows its
-  orbit's curve between recorded positions. (GHOST-COAST-CHORD-BOB)
+- **A ghost no longer bobs up and down beside a real ship,** coasting or with its engines on: it
+  follows the curve between its recorded positions. (GHOST-COAST-CHORD-BOB)
+- **A part with two folding solar panels or antennas now shows both open on its ghost,** such as
+  the double solar wing of Bluedog's Skylab. (SECOND-DEPLOYABLE-NOT-RECORDED)
+- **A flap that is open when its ship splits off now stays open to the right side** on the ghost.
+  (SPLIT-OFF-OPEN-FLAP-WRONG-SIDE)
 - **When a ship's next recorded part starts, its old ghost now goes in the same frame** in most
   cases, also under time warp, instead of staying beside the new one. (SEAM-DOUBLE-GHOST)
 - **A looped replay no longer offers to become a real ship:** Warp to Spawn is greyed for it and

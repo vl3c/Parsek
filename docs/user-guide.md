@@ -300,6 +300,8 @@ With the **HullcamVDS Continued** mod, **V** goes on after Horizon-Locked throug
 
 **The view from the cabin (IVA).** On a crewed ship **V** also shows each cabin from the seat of its first kerbal, after the hull cameras. The flight you watch is outside the windows, and the navball, speed, altitude, vertical speed and throttle show what the recording holds. Hold the right mouse button or use the camera arrow keys to look around, the mouse wheel to zoom. Fuel gauges and warning lights stay dark, the screens of cockpit mods stay blank, and the crew sit still. A kerbal who moved to another part inside the ship during the flight is still shown in the first one.
 
+The **Trajectories** mod is off while you watch: its line, window, keys and toolbar button. It would show the path of your own ship, not of the ship you watch. When the watch ends it is back the way you had it. The same goes for a Mission Rewatch.
+
 Clicking **W** on a group header cycles through the group's watchable vessels: each press advances to the next member with a ghost you can watch. While watching, the **W** key does the same across every mission: it steps to the next flying ghost near the camera.
 
 While watching, the **Watching:** box at the top of the screen shows the ghost's name, its distance from your ship and the camera mode. Drag it with the left mouse button to move it out of the way; it always stays fully on screen, clicks on it do not reach the game, and it keeps its spot across game restarts (stored in `GameData/Parsek/PluginData/settings.cfg`, not in your save). Double-click it to put it back in its default spot, just right of the time warp dial.
