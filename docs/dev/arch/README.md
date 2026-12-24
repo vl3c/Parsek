@@ -866,7 +866,7 @@ for instructions, and the leaks of the headless ones (`*`):
 | Config | 123 | 37% | 16% | 20% | 4,018 | 66% | 13% |  |
 | Patches | 1,314 | 66% | 48% | 17% | 58,727 | 79% | 64% |  |
 At the pin: 392 leaks in 188 methods, 97 seam calls.
-The live things leaked to most: `CelestialBody` 82, `Orbit` 67, `UnityEngine.Object` 59, `Vessel` 24, `Contracts.Contract` 13, `KSP.UI.Screens.MissionControl` 10, `ProtoVessel` 10, `VesselNaming` 9, `PatchedConicSolver` 6, `UnityEngine.UI.Button` 6.
+The live things leaked to most: `CelestialBody` 82, `Orbit` 67, `UnityEngine.Object` 59, `Vessel` 24, `Contracts.Contract` 13, `KSP.UI.Screens.MissionControl` 10, `ProtoVessel` 10, `VesselNaming` 9, `PatchedConicSolver` 6, `Planetarium` 6.
 
 **What is declared, and why.** The choice reads each module's description
 (`atlas.toml`) first and the share second: a module whose job is the live
