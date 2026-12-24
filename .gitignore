@@ -7,6 +7,9 @@ docs/dev/logs/
 # Generator scripts and intermediate data (kept locally for re-runs)
 docs/dev/scripts/
 
+# The generated lane catalog (python harness/tools/lane_catalog.py)
+docs/dev/flight-profiles.md
+
 # Build outputs
 bin/
 obj/

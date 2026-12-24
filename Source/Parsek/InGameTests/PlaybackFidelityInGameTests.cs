@@ -979,7 +979,7 @@ namespace Parsek.InGameTests
                 InGameAssert.IsLessThan(stowedDrift, 0.05f,
                     "S3 PRECEDENCE: a stowed panel must not track. '" + usedPart + "' drifted " +
                     stowedDrift + " degrees from neutral — check " +
-                    "IsDeployablePoseFullyDeployedForPart.");
+                    "IsDeployablePoseFullyDeployedForTracker.");
 
                 // ARM 2 — DEPLOYED. Now it must aim, and hold once aimed.
                 SetDeployedState(state, tracker.partPersistentId, deployed: true);
