@@ -36,7 +36,7 @@ namespace Parsek.Tests.LoopRules
                 .Gap(ArrivalTurn, EdgeJump(5.24), Seen(5)),
             Row(Situations.FitsNoRule, Loop, "kerbin-ground-sun-station").Gap(S6, Dock(3.11e10), EdgeJump(310), Jump(3.25e10)),
             Row(Situations.FitsNoRule, Route, "kerbin-ground-sun-station").Gap(S6, Dock(3.25e10), EdgeJump(310), Jump(3.22e10)),
-            Row(Situations.OrbitToLanding, Loop, "kerbin-station-landing").Gap(S2, Jump(1.5e6)),
+            Row(Situations.OrbitToLanding, Loop, "kerbin-station-landing").Gap(LoopStations, Jump(1.5e6)),
             Row(Situations.OrbitToLanding, Route, "kerbin-station-landing").Refused("UndockedStartOrigin"),
             Row(Situations.PlanetToOwnMoon, Loop, "kerbin-station-mun-base").Gap(BaseNotTimed, EdgeJump(6.44), Jump(1.49e6))
                 .Gap(S5Moon, EdgeJump(6.44), Jump(1.49e6)).Gap(BaseStay, Wait(600)),
@@ -50,9 +50,9 @@ namespace Parsek.Tests.LoopRules
                 .Gap(S5Moon, EdgeJump(19.9), Jump(1.48e6)),
             Row(Situations.StationToPlanet, Loop, "kerbin-station-duna-base").Gap(S5Real, EdgeJump(1), Jump(1.46e6)).Gap(BaseStay, Wait(600)),
             Row(Situations.StationToPlanet, Route, "kerbin-station-duna-base").Gap(S5Real, EdgeJump(1), Jump(1.46e6)).Gap(BaseNoLanding, EdgeWait(11400)),
-            Row(Situations.LongWait, Loop, "mun-base-mun-station").Gap(S2, Dock(4.33e5), Jump(4.35e5)),
+            Row(Situations.LongWait, Loop, "mun-base-mun-station").Gap(LoopStations, Dock(4.33e5), Jump(4.35e5)),
             Row(Situations.StationToStation, Route, "mun-base-mun-station").Meets(),
-            Row(Situations.StationToStation, Loop, "mun-station-mun-base").Gap(S2, Jump(2.91e5)).Gap(BaseNotTimed, Jump(2.91e5)).Gap(BaseStay, Wait(600)),
+            Row(Situations.StationToStation, Loop, "mun-station-mun-base").Gap(LoopStations, Jump(2.91e5)).Gap(BaseNotTimed, Jump(2.91e5)).Gap(BaseStay, Wait(600)),
             Row(Situations.StationToStation, Route, "mun-station-mun-base").Gap(BaseNotTimed, Jump(3.92e5)),
             Row(Situations.MoonToMoon, Loop, "mun-station-minmus-station").Gap(S7, Dock(1.52e5), EdgeJump(26), Jump(4.16e5)),
             Row(Situations.MoonToMoon, Route, "mun-station-minmus-station").Gap(S7, Dock(47.7), EdgeJump(0.931), Rare(430), Parts(19.8), Jump(4.31e5)),
@@ -70,7 +70,7 @@ namespace Parsek.Tests.LoopRules
                 .Gap(S5Waits, EdgeWait(4.33e5)),
             Row(Situations.MoonToPlanet, Route, "minmus-station-bop-station").Gap(S5MoonToMoon, Dock(1.73e5), EdgeJump(1.09), Seen(5), Jump(1.58e5))
                 .Gap(S5Waits, EdgeWait(4.33e5)),
-            Row(Situations.PlanetToOwnMoon, Loop, "kerbin-ground-station-mun-station").Gap(S2, Dock(1.48e6), Jump(1.5e6)),
+            Row(Situations.PlanetToOwnMoon, Loop, "kerbin-ground-station-mun-station").Gap(LoopStations, Dock(1.48e6), Jump(1.5e6)),
             Row(Situations.PlanetToOwnMoon, Route, "kerbin-ground-station-mun-station").Gap(S5Moon, EdgeJump(0.969))
                 .Gap(SecondStation, Dock(4.4e5), Jump(43200)).Gap(S5Stay, Wait(1730)),
             Row(Situations.PlanetToOwnMoon, Loop, "kerbin-ground-mun-station-base").Gap(BaseNotTimed, Dock(4.36e5), EdgeJump(6.88), Jump(1.37e6))
@@ -79,7 +79,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.PlanetToTiltedMoon, Loop, "kerbin-ground-minmus-station-base").Gap(BaseNotTimed, Dock(1.56e5), EdgeJump(24), Jump(1.36e6))
                 .Gap(BaseStay, Wait(600)),
             Row(Situations.PlanetToTiltedMoon, Route, "kerbin-ground-minmus-station-base").Gap(S5Moon, EdgeJump(0.402), Jump(6.15e5)).Gap(S5Stay, Wait(600)),
-            Row(Situations.PlanetToOwnMoon, Loop, "kerbin-ground-station-mun-station-base").Gap(S2, Dock(1.48e6), Jump(1.46e6))
+            Row(Situations.PlanetToOwnMoon, Loop, "kerbin-ground-station-mun-station-base").Gap(LoopStations, Dock(1.48e6), Jump(1.46e6))
                 .Gap(BaseNotTimed, Dock(1.48e6), Jump(1.46e6)).Gap(BaseStay, Wait(600)),
             Row(Situations.PlanetToOwnMoon, Route, "kerbin-ground-station-mun-station-base").Gap(S5Moon, EdgeJump(0.482))
                 .Gap(SecondStation, Dock(4.4e5), Jump(4.4e5)).Gap(S5Stay, Wait(1730)),
