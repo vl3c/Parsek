@@ -478,6 +478,8 @@ Not released yet.
 
 ### Rewind
 
+- **The fee a contract pack charges for accepting a contract is held back once after a rewind,**
+  not twice, and the Timeline names it. (MOD-CONTRACT-ACCEPT-FEE-NOT-HELD-BACK)
 - **A ship lost under time warp at the Space Center stays lost** after a later rewind.
   (SHIP-LOST-IN-WARP-OUTSIDE-FLIGHT-NOT-NOTED)
 - **A mod you installed after a launch now works after you rewind to that launch,** or re-fly it,

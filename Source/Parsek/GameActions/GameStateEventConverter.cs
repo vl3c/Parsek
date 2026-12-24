@@ -936,6 +936,7 @@ namespace Parsek
         {
             double deadlineUT = double.NaN;
             float advanceFunds = 0f;
+            float acceptFee = 0f;
             float fundsPenalty = 0f;
             float repPenalty = 0f;
             long stockContractId = 0;
@@ -981,6 +982,10 @@ namespace Parsek
             if (advanceStr != null)
                 float.TryParse(advanceStr, NumberStyles.Float, IC, out advanceFunds);
 
+            string feeStr = ExtractDetail(evt.detail, GameStateRecorder.AcceptFeeDetailKey);
+            if (feeStr != null)
+                float.TryParse(feeStr, NumberStyles.Float, IC, out acceptFee);
+
             string failFundsStr = ExtractDetail(evt.detail, "failFunds");
             if (failFundsStr != null)
                 float.TryParse(failFundsStr, NumberStyles.Float, IC, out fundsPenalty);
@@ -1015,6 +1020,7 @@ namespace Parsek
                 $"contractId='{evt.key}' title='{title}' type='{contractType ?? ""}' " +
                 $"typeSource={typeSource} deadlineAbsUT={deadlineUT.ToString("R", IC)} " +
                 $"deadlineSource={deadlineSource} advance={advanceFunds} " +
+                (acceptFee > 0f ? $"fee={acceptFee.ToString("R", IC)} " : "") +
                 $"failFunds={fundsPenalty} failRep={repPenalty} stockContractId={stockContractId.ToString(IC)} " +
                 $"goal={goalKey ?? "(none)"}");
 
@@ -1028,6 +1034,7 @@ namespace Parsek
                 ContractType = contractType,
                 DeadlineUT = deadlineUT,
                 AdvanceFunds = advanceFunds,
+                AcceptFeeCharged = acceptFee,
                 FundsPenalty = fundsPenalty,
                 RepPenalty = repPenalty,
                 ContractStockId = stockContractId,

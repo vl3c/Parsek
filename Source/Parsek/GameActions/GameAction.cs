@@ -1230,6 +1230,15 @@ namespace Parsek
         public float AdvanceFunds;
 
         /// <summary>
+        /// What stock took for accepting this contract (a contract pack's fee, a negative
+        /// <see cref="AdvanceFunds"/>; at most what the pool held, as stock stops at 0). 0 when
+        /// the accept cost nothing or the row does not know it (an older build's row, whose fee
+        /// is a <see cref="GameActionType.StockPoolAdjustment"/> row beside it), and then the
+        /// walk charges nothing.
+        /// </summary>
+        public float AcceptFeeCharged;
+
+        /// <summary>
         /// ABSOLUTE expiration UT (stock <c>Contract.DateDeadline</c>). NaN when the
         /// contract carries no deadline (stock <c>DeadlineType.None</c>).
         ///
@@ -2195,6 +2204,8 @@ namespace Parsek
             if (ContractType != null) n.AddValue("contractType", ContractType);
             if (ContractTitle != null) n.AddValue("contractTitle", ContractTitle);
             n.AddValue("advanceFunds", AdvanceFunds.ToString("R", IC));
+            if (AcceptFeeCharged > 0f)
+                n.AddValue(AcceptFeeChargedKey, AcceptFeeCharged.ToString("R", IC));
             // An absolute UT; absent means no deadline.
             if (!double.IsNaN(DeadlineUT))
                 n.AddValue(ContractDeadlineAbsoluteKey, DeadlineUT.ToString("R", IC));
@@ -2211,12 +2222,16 @@ namespace Parsek
         /// <summary>ConfigNode key carrying an ABSOLUTE contract deadline UT.</summary>
         internal const string ContractDeadlineAbsoluteKey = "deadlineAbsUT";
 
+        /// <summary>ConfigNode key of <see cref="AcceptFeeCharged"/>; absent means not known or none.</summary>
+        internal const string AcceptFeeChargedKey = "acceptFeeCharged";
+
         private static void DeserializeContractAccept(ConfigNode n, GameAction a)
         {
             a.ContractId = n.GetValue("contractId");
             a.ContractType = n.GetValue("contractType");
             a.ContractTitle = n.GetValue("contractTitle");
             TryParseFloat(n, "advanceFunds", out a.AdvanceFunds);
+            TryParseFloat(n, AcceptFeeChargedKey, out a.AcceptFeeCharged);
 
             a.DeadlineUT = double.NaN;
             string deadlineStr = n.GetValue(ContractDeadlineAbsoluteKey);

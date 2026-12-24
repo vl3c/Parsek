@@ -977,6 +977,10 @@ namespace Parsek
             // same delta, so the upgrade row's cost equals the FundsChanged event below. It
             // ignores every other reason and does nothing outside a scope.
             FacilityUpgradeCapture.ObserveFundsChange(reason, oldFunds, newFunds);
+            // Stock pays the advance, or takes a contract pack's fee, right before it fires the
+            // accept (Contract.SetState: AwardAdvance, OnAccepted, onAccepted).
+            if (reason == TransactionReasons.ContractAdvance)
+                lastAdvanceChange = new AdvanceChange { UT = ReadFundsChangedUT(), Before = oldFunds, After = newFunds };
 
             if (SuppressResourceEvents)
             {

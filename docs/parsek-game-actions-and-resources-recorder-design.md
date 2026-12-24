@@ -1755,7 +1755,7 @@ OFFERED → ACCEPTED → COMPLETED
 
 Each transition has resource effects:
 
-- **Accept**: advance payment (funds earning), contract slot consumed. A contract pack may charge for the accept instead (a negative advance): the walk does not charge it, the stock pool reference files what stock took as an adjustment at that date (todo MOD-CONTRACT-ACCEPT-FEE-NOT-HELD-BACK).
+- **Accept**: advance payment (funds earning), contract slot consumed. A contract pack may charge for the accept instead (a negative advance): the row carries what stock took (`acceptFeeCharged`; less than the contract's fee when the pool ran out, since stock stops at 0) and the walk charges it once, as a spending like a purchase, so after a rewind it is held back until its date. An accept row with a negative advance and no `acceptFeeCharged` (an older save) moves nothing: the stock pool reference filed its fee as an adjustment at that date. Accepting is never refused for its fee (todo MOD-CONTRACT-FEE-SPENDS-RESERVED-FUNDS).
 - **Complete**: reward (funds + reputation + sometimes science earning).
 - **Fail**: penalty (funds + reputation loss).
 - **Cancel**: partial penalty (funds + reputation loss). Stock scales it with time: with `t` the share of the accept-to-deadline span that had passed at the cancel, the funds penalty runs from the advance (`t = 0`) to the fail penalty (`t = 1`) and the reputation penalty from the career's decline loss to the fail loss (`Contract.PenalizeCancellation`, KSP 1.12.5). A contract with no deadline is charged at `t = 0`. The ledger records exactly that amount, never the full fail penalty.

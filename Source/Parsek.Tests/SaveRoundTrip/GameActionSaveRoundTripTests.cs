@@ -77,7 +77,7 @@ namespace Parsek.Tests.SaveRoundTrip
             [GameActionType.ContractAccept] = new[]
             {
                 "ContractId", "ContractType", "ContractTitle", "ContractStockId", "ContractGoalKey",
-                "AdvanceFunds", "DeadlineUT", "FundsPenalty", "RepPenalty",
+                "AdvanceFunds", "AcceptFeeCharged", "DeadlineUT", "FundsPenalty", "RepPenalty",
             },
             [GameActionType.ContractComplete] = ContractOutcome.Concat(new[] { "FundsReward", "RepReward", "ScienceReward" }).ToArray(),
             [GameActionType.ContractParameterComplete] = ContractOutcome

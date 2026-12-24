@@ -189,7 +189,7 @@ namespace Parsek
                         FundsLeg = CreateExpectationLeg(
                             GameStateEventType.FundsChanged,
                             "ContractAdvance",
-                            action.AdvanceFunds)
+                            FundsModule.HasAcceptFee(action) ? -action.AcceptFeeCharged : action.AdvanceFunds)
                     };
 
                 case GameActionType.StrategyActivate:

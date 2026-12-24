@@ -484,7 +484,7 @@ namespace Parsek
                     // FundsChanged(ContractAdvance) delta had no emitted-side
                     // counterpart and every accepted contract whose UT fell
                     // inside a commit window produced a spurious funds WARN.
-                    deltas.EmittedFundsDelta += a.AdvanceFunds;
+                    deltas.EmittedFundsDelta += FundsModule.HasAcceptFee(a) ? -a.AcceptFeeCharged : a.AdvanceFunds;
                     deltas.ContractAcceptCount++;
                     break;
                 case GameActionType.FacilityUpgrade:
