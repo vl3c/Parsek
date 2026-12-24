@@ -46,7 +46,7 @@ namespace Parsek
                 };
                 if (animated.colors.Count == 0) empty++;
                 lamps.TryGetValue(animated.moduleId, out float level);
-                GhostPulseEngines.WriteColor(animated, level);
+                GhostPlaybackLogic.WriteAnimatedColor(animated, level);
                 ThrottleGlowDriver driver = FindThrottleGlowDriver(drivers, animated.moduleId);
                 if (driver == null)
                 {

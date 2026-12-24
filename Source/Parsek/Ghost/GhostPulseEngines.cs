@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Runtime.CompilerServices;
 using UnityEngine;
 
 namespace Parsek
@@ -26,6 +25,9 @@ namespace Parsek
         public int sequence = -1;
         public List<WaterfallCurveKey> curve;
         public float peak;
+
+        internal bool Feeds(string moduleId, bool isFirst)
+            => waterfallModuleId.Length > 0 ? waterfallModuleId == moduleId : isFirst;
     }
 
     /// <summary>
@@ -163,6 +165,8 @@ namespace Parsek
         public Light light;
         public GhostAnimatedColor emissive;
         public EngineGhostInfo engine;
+        /// <summary>The part's other pulse engines, whose clip moves the same transforms.</summary>
+        public List<GhostPulseEngine> others = new List<GhostPulseEngine>();
 
         public bool running;
         /// <summary>Seconds into the pulse; 0 means the next frame starts one.</summary>
@@ -173,148 +177,5 @@ namespace Parsek
         public float clipRate;
         /// <summary>Burning at the brightest of every curve, in all steps of the sequence at once.</summary>
         public bool steady;
-    }
-
-    /// <summary>Drives the pulse engines of a ghost: <c>ModulePulseEngineAnimator.LateUpdate</c>, with the
-    /// recorded engine power as the throttle and the plumes' clock.</summary>
-    internal static class GhostPulseEngines
-    {
-        /// <summary>A frame longer than this share of a whole cycle no longer shows separate pulses: the
-        /// engine then burns at the brightest of each curve, as steady flames do at every warp.</summary>
-        internal const float SteadyShare = 0.25f;
-
-        internal static bool Feeds(this PulseEffectPlan effect, string waterfallModuleId, bool isFirst)
-            => effect.waterfallModuleId.Length > 0 ? effect.waterfallModuleId == waterfallModuleId : isFirst;
-
-        /// <summary>Points the ghost's pulse engines at their engine infos.</summary>
-        internal static void Bind(GhostPlaybackState state)
-        {
-            List<GhostPulseEngine> pulses = state.waterfallPlumes.pulses;
-            for (int p = 0; p < pulses.Count; p++)
-                if (pulses[p].engineModuleIndex >= 0 && state.engineInfos != null)
-                    state.engineInfos.TryGetValue(FlightRecorder.EncodeEngineKey(
-                        pulses[p].partPersistentId, pulses[p].engineModuleIndex), out pulses[p].engine);
-        }
-
-        internal static void Update(GhostPulseEngine pulse, float deltaTime)
-        {
-            pulse.clipSeconds += pulse.clipRate * deltaTime;
-            float throttle = pulse.engine != null ? pulse.engine.currentPower : 0f;
-            if (throttle > 0f) Burn(pulse, throttle, deltaTime);
-            else if (pulse.running) Stop(pulse);
-            WriteClip(pulse);
-        }
-
-        private static void Burn(GhostPulseEngine pulse, float throttle, float deltaTime)
-        {
-            pulse.running = true;
-            float stretch = WaterfallLightFxPlan.EvaluateCurve(pulse.plan.speed, throttle);
-            if (!(stretch > 0f)) stretch = 1f;
-            float length = stretch * pulse.plan.duration;
-            float cycle = length + Math.Max(WaterfallLightFxPlan.EvaluateCurve(pulse.plan.interval, throttle), 0f);
-            if (deltaTime > cycle * SteadyShare)
-            {
-                pulse.progress = 0f;
-                SetClip(pulse, 0f);
-                if (!pulse.steady) Apply(pulse, 0f, wholeSequence: true, brightest: true);
-                pulse.steady = true;
-                return;
-            }
-            if (pulse.steady) Darken(pulse);
-
-            float at = pulse.progress / stretch;
-            int sequence = pulse.sequence;
-            if (pulse.progress == 0f)
-            {
-                SetClip(pulse, 1f / stretch);
-                pulse.progress = deltaTime;
-            }
-            else if (pulse.progress < cycle)
-            {
-                if (pulse.progress >= length) SetClip(pulse, 0f);
-                pulse.progress += deltaTime;
-            }
-            else
-            {
-                SetClip(pulse, 0f);
-                sequence = sequence < pulse.plan.lastSequence ? sequence + 1 : 0;
-                pulse.progress = 0f;
-            }
-            pulse.sequence = sequence;
-            Apply(pulse, at, wholeSequence: false, brightest: false);
-        }
-
-        /// <summary>The engine went out: dark at once, while the clip runs on to its end. A second mode
-        /// of the part shares the same materials, so an engine that is off writes this once.</summary>
-        private static void Stop(GhostPulseEngine pulse)
-        {
-            pulse.running = false;
-            pulse.progress = 0f;
-            Darken(pulse);
-        }
-
-        private static void Darken(GhostPulseEngine pulse)
-        {
-            pulse.steady = false;
-            Apply(pulse, 0f, wholeSequence: true, brightest: false);
-        }
-
-        /// <summary>The next frame of a running engine starts a pulse; one that is out stays dark.</summary>
-        internal static void Restart(GhostPulseEngine pulse)
-        {
-            if (pulse.running) Stop(pulse);
-            pulse.sequence = 0;
-            SetClip(pulse, 0f);
-            WriteClip(pulse);
-        }
-
-        // To the clip's start, playing at a rate.
-        private static void SetClip(GhostPulseEngine pulse, float rate)
-        {
-            pulse.clipSeconds = 0f;
-            pulse.clipRate = rate;
-        }
-
-        private static void WriteClip(GhostPulseEngine pulse)
-        {
-            if (pulse.clip == null) return;
-            double position = Math.Min(pulse.clipSeconds / pulse.clip.seconds, 1.0);
-            if (position == pulse.clip.writtenPosition) return;
-            GhostPlaybackLogic.WriteModClip(pulse.clip, position);
-            if (pulse.lookAtConstraints != null) GhostPlaybackLogic.ApplyLookAtConstraints(pulse.lookAtConstraints);
-        }
-
-        private static void Apply(GhostPulseEngine pulse, float at, bool wholeSequence, bool brightest)
-        {
-            for (int e = 0; e < pulse.effects.Count; e++)
-            {
-                GhostPulseEffect effect = pulse.effects[e];
-                if (!wholeSequence && effect.plan.sequence >= 0 && effect.plan.sequence != pulse.sequence) continue;
-                float value = brightest ? effect.plan.peak : WaterfallLightFxPlan.EvaluateCurve(effect.plan.curve, at);
-                for (int c = 0; c < effect.controllers.Count; c++) effect.controllers[c].pushed = value;
-                for (int c = 0; c < effect.colors.Count; c++) WriteColor(effect.colors[c], value);
-            }
-            float flash = brightest ? pulse.plan.lightPeak : WaterfallLightFxPlan.EvaluateCurve(pulse.plan.lightCurve, at);
-            if (pulse.emissive != null) WriteColor(pulse.emissive, flash);
-            if (!ReferenceEquals(pulse.light, null)) WriteLight(pulse.light, flash);
-        }
-
-        /// <summary>Sets a ModuleColorAnimator's materials to a level. The animators the pulses drive
-        /// all move at 100 a second, so the level counts at once.</summary>
-        internal static void WriteColor(GhostAnimatedColor color, float level)
-        {
-            level = Math.Min(Math.Max(level, 0f), 1f);
-            if (level == color.writtenLevel) return;
-            color.writtenLevel = level;
-            if (color.colors.Count > 0) GhostPlaybackLogic.WriteNozzleGlowColors(color.colors, null, level);
-        }
-
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        private static void WriteLight(Light light, float intensity)
-        {
-            if (light == null || light.intensity == intensity) return;
-            light.intensity = intensity;
-            light.enabled = intensity > 0f;
-        }
     }
 }

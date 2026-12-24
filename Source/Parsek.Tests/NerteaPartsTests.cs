@@ -87,7 +87,7 @@ namespace Parsek.Tests
             {
                 Engine.currentPower = power;
                 int frames = (int)Math.Round(seconds / step);
-                for (int i = 0; i < frames; i++) GhostPulseEngines.Update(Pulse, step);
+                for (int i = 0; i < frames; i++) GhostPlaybackLogic.UpdatePulseEngine(Pulse, step);
             }
         }
 
@@ -174,6 +174,25 @@ namespace Parsek.Tests
             Assert.Equal(0.0, rig.Pulse.clip.writtenPosition);
         }
 
+        // fft-fusion-inertial-magnetic-1 has two modes on one clip.
+        [Fact]
+        public void TheOtherMode_TakesTheClipOver()
+        {
+            var first = new Rig(LaserModule());
+            var second = new Rig(LaserModule());
+            second.Pulse.clip = first.Pulse.clip;
+            first.Pulse.others.Add(second.Pulse);
+            second.Pulse.others.Add(first.Pulse);
+            first.Run(1f, 1.1f);
+            first.Run(0f, 0.1f);
+            second.Run(1f, 0.1f);
+            Assert.Equal(0.0, first.Pulse.clip.writtenPosition);
+            first.Run(0f, 0.5f);
+            Assert.Equal(0.0, first.Pulse.clip.writtenPosition);
+            second.Run(1f, 1f);
+            Near(0.5, first.Pulse.clip.writtenPosition);
+        }
+
         // Two modes of one part share their glows: the one that is not running must not darken them.
         [Fact]
         public void AnEngineThatNeverRan_WritesNothing()
@@ -208,7 +227,7 @@ namespace Parsek.Tests
             var rig = new Rig(LaserModule());
             rig.Run(1f, 3.2f);
             Assert.Equal(1, rig.Pulse.sequence);
-            GhostPulseEngines.Restart(rig.Pulse);
+            GhostPlaybackLogic.RestartPulseEngine(rig.Pulse);
             Assert.Equal(0, rig.Pulse.sequence);
             Assert.Equal(0.0, rig.Pulse.clip.writtenPosition);
             Assert.All(rig.Lasers, l => Assert.Equal(0f, l.writtenLevel));

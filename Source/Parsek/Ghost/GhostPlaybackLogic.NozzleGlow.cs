@@ -150,10 +150,6 @@ namespace Parsek
         /// taken at once: every FXModuleThrottleEffects ReStock ships answers in two physics steps.
         /// </summary>
         internal static float ComputeNozzleGlowRamp(
-            float startRamp, float targetLevel, float ratePerSecond, double elapsedSeconds)
-            => MoveNozzleGlowRamp(startRamp, NozzleGlowRampEnd(targetLevel), ratePerSecond, elapsedSeconds);
-
-        private static float MoveNozzleGlowRamp(
             float startRamp, float end, float ratePerSecond, double elapsedSeconds)
         {
             if (double.IsNaN(elapsedSeconds) || elapsedSeconds <= 0.0 || !(ratePerSecond > 0f))
@@ -621,7 +617,7 @@ namespace Parsek
 
         internal static float NozzleGlowRampAt(NozzleGlowInfo glow, double ut)
             => glow.ramps
-                ? MoveNozzleGlowRamp(glow.startRamp, NozzleGlowRampEnd(glow), glow.rampRate, ut - glow.startUT)
+                ? ComputeNozzleGlowRamp(glow.startRamp, NozzleGlowRampEnd(glow), glow.rampRate, ut - glow.startUT)
                 : 0f;
 
         /// <summary>
@@ -732,7 +728,7 @@ namespace Parsek
                 {
                     rest = 0f;
                     level = writer.rampsToLevel
-                        ? MoveNozzleGlowRamp(level, 0f, writer.rampRate, circling.LeadSeconds)
+                        ? ComputeNozzleGlowRamp(level, 0f, writer.rampRate, circling.LeadSeconds)
                         : ComputeNozzleGlowLevel(level, 0f, writer.approachRate, circling.LeadSeconds);
                 }
                 if (g.writtenBy != writer) g.writtenLevel = float.NaN;

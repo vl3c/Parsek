@@ -75,7 +75,7 @@ namespace Parsek.InGameTests
 
         private static bool Frame(GhostWaterfallPlumes plumes, GhostPulseEngine pulse)
         {
-            GhostPulseEngines.Update(pulse, Step);
+            GhostPlaybackLogic.UpdatePulseEngine(pulse, Step);
             bool lit = false;
             for (int s = 0; s < plumes.sets.Count; s++)
             {

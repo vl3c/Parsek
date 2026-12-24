@@ -302,14 +302,14 @@ Todo NERTEA-PARTS-2. Read from the configs and the decompiled plugins of Far Fut
 
 | Mod module | On the ghost | Code |
 |---|---|---|
-| `ModulePulseEngineAnimator` (6 engines) | Each pulse runs the mod's clip, light, lasers and Waterfall plumes, stretched and spaced by the recorded throttle; the lasers of a sequence take turns. When the engine goes out everything is dark at once and the clip runs on to its end. | `GhostPulseEngines.cs`, `GhostVisualBuilder.PulseEngines.cs` |
+| `ModulePulseEngineAnimator` (6 engines) | Each pulse runs the mod's clip, light, lasers and Waterfall plumes, stretched and spaced by the recorded throttle; the lasers of a sequence take turns. When the engine goes out everything is dark at once and the clip runs on to its end. | `GhostPulseEngines.cs`, `GhostPlaybackLogic.PulseEngines.cs`, `GhostVisualBuilder.PulseEngines.cs` |
 | `ModuleColorAnimator` | One named by an `FXModuleThrottleEffects` is a bell glow that moves to the throttle at the mod's own rate (`NozzleGlowInfo.rampsToLevel`; a stock colour changer runs to one end or the other). One a pulse engine names follows the pulses. The rest stand at their rest colour. | `GhostVisualBuilder.ColorAnimators.cs` |
 | `ModuleAntimatterTank` (7 tanks) | Green lamp while the tank holds fuel and its containment is on, else the red one. | same |
 | `FusionReactor`, `ModuleFusionEngine` | Recorded as a light. Green lamp while it runs; else red, with one blue lamp more a step of its charge; the lamp of its fuel mode in that mode's colour. | `AppendFusionReactorLamps`, two `ModPartModuleTable` rows |
 | `ModuleSpaceDustHarvester`, `...Scanner`, `...Telescope` | Recorded as deploys; the harvester's fan turns while it works and stops where it stands. | three `ModPartModuleTable` rows |
 
 - **Waterfall's `custom` controllers.** The plumes of the pulsed engines hang on controllers Waterfall leaves to other modules. The plume reader draws them only when a pulse engine of the part names them (`WaterfallPlumeInput.Pushed`); any other custom controller still leaves its effect out.
-- **High warp.** When one frame covers more than a quarter of a cycle the pulses cannot be seen apart, and the engine burns steadily at the brightest of each curve (`GhostPulseEngines.SteadyShare`), as every steady flame does under warp.
+- **High warp.** When one frame covers more than a quarter of a cycle the pulses cannot be seen apart, and the engine burns steadily at the brightest of each curve (`GhostPlaybackLogic.PulseSteadyShare`), as every steady flame does under warp.
 
 Known gaps, all small:
 

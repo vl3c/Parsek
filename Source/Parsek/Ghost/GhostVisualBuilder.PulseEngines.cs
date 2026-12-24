@@ -58,6 +58,12 @@ namespace Parsek
                         GhostPlaybackLogic.WriteModClip(pulse.clip, 0.0);
                     }
                 }
+                for (int o = pulseEngines.Count - 1; o >= 0 && pulseEngines[o].partPersistentId == persistentId; o--)
+                {
+                    if (pulseEngines[o].plan.animationName == plan.animationName) pulse.clip = pulseEngines[o].clip;
+                    pulse.others.Add(pulseEngines[o]);
+                    pulseEngines[o].others.Add(pulse);
+                }
                 pulseEngines.Add(pulse);
                 ParsekLog.VerboseRateLimited("GhostVisual", $"pulse-engine-{partName}-{plan.engineId}",
                     string.Format(CultureInfo.InvariantCulture,
