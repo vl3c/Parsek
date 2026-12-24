@@ -27,6 +27,13 @@ namespace Parsek
         public bool isPredicted;
 
         /// <summary>
+        /// On an arc aimed for one launch of a loop: the live clock less the recorded one, in seconds. A cut or a wait
+        /// of the loop clock in the arc leaves two halves of one orbit with another value each, so readers that join
+        /// equal orbits must keep them apart. 0 on every recorded orbit; never saved.
+        /// </summary>
+        internal double aimedClockSeconds;
+
+        /// <summary>
         /// Vessel rotation relative to the orbital velocity frame; identity = prograde.
         /// Default (0,0,0,0) = no data (old recordings).
         /// </summary>
