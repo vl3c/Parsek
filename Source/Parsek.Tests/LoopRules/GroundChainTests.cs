@@ -20,6 +20,7 @@ namespace Parsek.Tests.LoopRules
 
         public GroundChainTests()
         {
+            ParsekLog.ResetTestOverrides(); // a class before this one may have used up a rate-limited line
             LoopFlight.ResetProduct();
             world = LoopWorld.Stock();
         }
@@ -28,6 +29,7 @@ namespace Parsek.Tests.LoopRules
         {
             world.Dispose();
             LoopFlight.ResetProduct();
+            ParsekLog.ResetTestOverrides();
         }
 
         private static Stop Pad() => Stop.Ground("Kerbin", -0.0972, -74.5577);

@@ -47,6 +47,10 @@ namespace Parsek.Reaim
         public string Decline;
         public string Detail;
         public double PsiDeg;
+        /// <summary>The departure turns, but the arrival of this window, which may turn, does not.</summary>
+        public bool ArrivalJumps;
+        /// <summary>How much this window's path changes course: at both edges and at its fold, m/s.</summary>
+        public double BendMetersPerSecond;
     }
 
     /// <summary>The launches a pad on a turning moon allows: whole steps from the recorded launch.</summary>
@@ -84,6 +88,7 @@ namespace Parsek.Reaim
         private readonly Func<double, MoonTurnAnswer> solveAt;
         private readonly MoonGroundSteps ground;
         private readonly MoonLaunchAim aim;
+        private readonly GroundLaunch planetGround;
         private readonly Func<long, double> wholeShift;
         private readonly Dictionary<long, MoonWindowTurn> byWindow = new Dictionary<long, MoonWindowTurn>();
 
@@ -116,13 +121,26 @@ namespace Parsek.Reaim
             this.solveAt = solveAt;
         }
 
+        /// <summary>The launches of a flight from the ground of its planet (<see cref="GroundLaunch"/>).</summary>
+        internal MoonLaunchTurns(
+            Func<long, double> wholeDepartureUT, Func<long, double> wholeOffBestSeconds,
+            GroundLaunch planetGround, Func<double, MoonTurnAnswer> solveFromTheGroundAt)
+        {
+            this.wholeDepartureUT = wholeDepartureUT;
+            this.wholeOffBestSeconds = wholeOffBestSeconds;
+            this.planetGround = planetGround;
+            solveAt = solveFromTheGroundAt;
+        }
+
         internal MoonWindowTurn For(long window)
         {
             if (window < 0)
                 return default(MoonWindowTurn);
             if (!byWindow.TryGetValue(window, out MoonWindowTurn turn))
             {
-                turn = aim != null
+                turn = planetGround != null
+                    ? planetGround.Settle(wholeDepartureUT(window), wholeOffBestSeconds(window), solveAt)
+                    : aim != null
                     ? aim.Settle(wholeDepartureUT(window), wholeOffBestSeconds(window), wholeShift(window), solveAt)
                     : Settle(wholeDepartureUT(window), wholeOffBestSeconds(window), moonPeriodSeconds, solveAt);
                 if (ground != null && turn.Decline == null)
