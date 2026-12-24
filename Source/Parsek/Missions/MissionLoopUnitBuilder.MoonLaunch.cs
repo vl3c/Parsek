@@ -92,14 +92,15 @@ namespace Parsek
             var segments = new List<OrbitSegment>(committed[memberIndex].OrbitSegments);
             segments.Sort((a, b) => a.startUT.CompareTo(b.startUT));
             ReaimMissionPlan moonPlan = ownPlan ? plan : shape.Plan;
-            double moonPeriod = bodyInfo.OrbitPeriod(shape.LaunchMoon);
+            var orbits = new MoonOrbits(bodyInfo.OrbitPeriod(shape.LaunchMoon),
+                shape.OuterMoon == null ? 0.0 : bodyInfo.OrbitPeriod(shape.OuterMoon));
             bool groundLaunch = false, needsPadDay = false;
             if (decline == null)
                 decline = MoonLaunchPlanner.DecideDecline(
                     spanStartUT, lineStartUT,
                     shape.LaunchMoon, moonPlan.LaunchBody, moonPlan.TargetBody,
-                    moonPeriod, bodyInfo.RotationPeriod(shape.LaunchMoon),
-                    extraction.Constraints, bodyInfo.ReferenceBodyName, out groundLaunch, out needsPadDay)
+                    orbits.InnerSeconds, bodyInfo.RotationPeriod(shape.LaunchMoon),
+                    extraction.Constraints, bodyInfo.ReferenceBodyName, out groundLaunch, out needsPadDay, shape.OuterMoon)
                     ?? arrivalRefusal;
             MoonPadWait pad = null;
             if (decline == null && needsPadDay)
@@ -116,6 +117,10 @@ namespace Parsek
                 // and the wait), so the parking between them is not cut.
                 if (groundLaunch)
                     cuts.RemoveAll(c => c.StartUT < moonExitUT);
+                // From a moon of a moon the ship leaves two: a lap cut between them moves the first exit off its place.
+                else if (shape.OuterMoon != null)
+                    cuts.RemoveAll(c => c.StartUT < moonExitUT
+                        && c.StartUT >= segments.Find(s => s.bodyName == shape.OuterMoon).startUT);
                 if (GhostPlaybackLogic.TotalCutLength(cuts) >= spanEndUT - spanStartUT)
                     cuts.Clear();
                 double cutBeforeDeparture = moonPlan.RecordedDepartureUT
@@ -123,7 +128,7 @@ namespace Parsek
                 double cutBeforeMoonExit = shape.MoonExitUT
                     - GhostPlaybackLogic.CompressSpanUT(shape.MoonExitUT, cuts);
                 sched = MoonLaunchPlanner.Plan(
-                    shape.LaunchMoon, moonPeriod,
+                    shape.LaunchMoon, orbits,
                     bodyInfo.OrbitPeriod(moonPlan.LaunchBody), bodyInfo.OrbitPeriod(moonPlan.TargetBody),
                     moonPlan.RecordedDepartureUT, moonPlan.RecordedTransferTofSeconds,
                     cutBeforeDeparture, Math.Max(0.0, cutBeforeDeparture - cutBeforeMoonExit),
@@ -308,6 +313,7 @@ namespace Parsek
             string detail = null;
             LaunchTurnAxis axis = null;
             string decline = !OrbitDepartureTurn.IsSwitchOn ? "switch-off"
+                : timing.Orbits.OuterSeconds > 0.0 ? MoonLaunchPlanner.DeclineTwoMoons
                 : OrbitDepartureTurn.DecideEligibility(inputs, out detail);
             if (decline == null)
                 decline = ReaimPlaybackResolver.MoonTurnMissesTheMoon(
