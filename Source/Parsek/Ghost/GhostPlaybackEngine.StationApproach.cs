@@ -8,11 +8,13 @@ namespace Parsek
     // Looped station dock step 5 (LoopStationAnchor): the engine side of a station-locked mission
     // unit's approach. The carrier member is drawn at a skewed recorded UT (lead stretch) and,
     // inside its foreign-anchored section, blended onto the live station (hand-over) and held on
-    // it to the dock (final); the members after the dock stay undrawn while the live station
-    // exists. A unit with no StationApproach plan never reaches any of this.
+    // it to the dock (final) and, docked, to its undock (GhostPlaybackEngine.StationDockedHold.cs);
+    // the members after the dock stay undrawn while the live station exists. A unit with no
+    // StationApproach plan never reaches any of this.
     // The watch hand-off and the end of a watched line read the same hide
-    // (IsUnitMemberHiddenByStationApproach): a member the rule hides is not live for the camera,
-    // so a watch on the docking ship ends at the dock and takes the ordinary end hold.
+    // (IsUnitMemberHiddenByStationApproach): a member the rule hides is not live for the camera, so
+    // a watch on the docking ship stays on it while it is held docked, and takes the ordinary end
+    // hold where the hold ends with no drawn piece of the ship after it.
     internal partial class GhostPlaybackEngine : IStationApproachLiveQuery
     {
         /// <summary>Per carrier recording: the stretch and measures of the cycle being drawn.</summary>
@@ -43,6 +45,10 @@ namespace Parsek
             internal Vector3d PrevOffset;
             internal double MaxFinalStepExcessMeters = double.NaN;
             internal int FinalStepFrames;
+            /// <summary>The docked hold of this cycle (GhostPlaybackEngine.StationDockedHold.cs).</summary>
+            internal bool HoldActive;
+            internal bool HoldRefusalLogged;
+            internal double HoldLingerUntilUT = double.NaN;
 
             internal void ResetForCycle(long cycle, double launchUT)
             {
@@ -62,6 +68,9 @@ namespace Parsek
                 HavePrevStep = false;
                 MaxFinalStepExcessMeters = double.NaN;
                 FinalStepFrames = 0;
+                HoldActive = false;
+                HoldRefusalLogged = false;
+                HoldLingerUntilUT = double.NaN;
             }
 
             /// <summary>True when this runtime belongs to cycle <paramref name="cycle"/> of the
@@ -208,8 +217,8 @@ namespace Parsek
         /// <summary>
         /// True when the watched carrier's line ends at the station dock this frame: the station
         /// approach rule hides it (timing only, docked early), or the loop clock reached the dock
-        /// while the live station exists. Its end hold then keeps the ship undrawn (it docked and
-        /// disappears) with the camera where the ship was last drawn, instead of redrawing it at
+        /// while the live station exists (asked once no docked hold draws it any more). Its end hold
+        /// then keeps the ship undrawn with the camera where the ship was last drawn, instead of redrawing it at
         /// the recorded dock spot, which the live station need not be near.
         /// </summary>
         internal bool IsWatchedLineEndAtStationDock(
@@ -297,13 +306,15 @@ namespace Parsek
 
         /// <summary>
         /// Before step (3): the carrier's frame (a timing-only ship whose skewed clock reached the
-        /// dock hides as docked), the dock line when the carrier's window closes, and the
-        /// after-dock hide of the members that descend from the dock while the live station
-        /// exists. Leaves <paramref name="decision"/> untouched on a unit with no plan.
+        /// dock hides as docked), the dock line when the carrier's window closes, the docked hold
+        /// after it (<see cref="TryHoldOnStation"/>: the carrier renders on at its dock instant, which
+        /// <paramref name="spanLoopUT"/> then reads), and the after-dock hide of the members that
+        /// descend from the dock while the live station exists. Leaves
+        /// <paramref name="decision"/> untouched on a unit with no plan.
         /// </summary>
         private LoopStationApproachFrame ApplyStationApproachBeforeHide(
             int i, IPlaybackTrajectory traj, in GhostPlaybackLogic.LoopUnit unit, FrameContext ctx,
-            long unitCycle, double spanLoopUT,
+            long unitCycle, ref double spanLoopUT,
             ref GhostPlaybackLogic.UnitMemberRenderDecision decision)
         {
             var frame = new LoopStationApproachFrame
@@ -332,6 +343,7 @@ namespace Parsek
                 if (decision == GhostPlaybackLogic.UnitMemberRenderDecision.Render)
                 {
                     frame = ResolveStationApproachFrame(unit, i, ctx.currentUT, spanLoopUT, out double launchUT);
+                    EndDockedHold(i, traj, plan, rt, spanLoopUT);
                     if (!rt.IsCycleOf(unitCycle, launchUT))
                         rt.ResetForCycle(unitCycle, launchUT);
                     // Docked early (timing only): hidden while the live station exists; with the
@@ -346,6 +358,11 @@ namespace Parsek
                         LogStationDockReached(i, traj, plan, rt, "skewed-clock");
                         decision = GhostPlaybackLogic.UnitMemberRenderDecision.HiddenOutsideWindow;
                     }
+                }
+                else if (TryHoldOnStation(i, traj, unit, plan, rt, ctx, unitCycle, spanLoopUT, decision, ref frame))
+                {
+                    spanLoopUT = plan.DockUT;
+                    decision = GhostPlaybackLogic.UnitMemberRenderDecision.Render;
                 }
                 else if (rt.Cycle == unitCycle && !rt.DockLogged
                          && rt.Stretch != StationApproachStretch.None
@@ -785,7 +802,7 @@ namespace Parsek
             long unitCycle, double spanLoopUT, GhostPlaybackState state, out LoopStationApproachFrame frame)
         {
             var decision = GhostPlaybackLogic.UnitMemberRenderDecision.Render;
-            frame = ApplyStationApproachBeforeHide(i, traj, unit, ctx, unitCycle, spanLoopUT, ref decision);
+            frame = ApplyStationApproachBeforeHide(i, traj, unit, ctx, unitCycle, ref spanLoopUT, ref decision);
             if (decision != GhostPlaybackLogic.UnitMemberRenderDecision.Render || !frame.IsActive)
                 return false;
             bool drawn;

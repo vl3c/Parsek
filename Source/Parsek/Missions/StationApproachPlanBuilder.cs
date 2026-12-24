@@ -242,6 +242,7 @@ namespace Parsek
             plan.HiddenAfterDockMembers = CollectAfterDockMembers(
                 tree, dock.BranchPointId, memberWindows, committed, carrierIndex,
                 shipFliesOn, plan.StationPid, stationGuid);
+            StationDockedHoldBuilder.SetHold(plan, tree, memberWindows, committed);
             return plan;
         }
 
@@ -667,7 +668,7 @@ namespace Parsek
             return result.ToArray();
         }
 
-        private static BranchPoint FindBranchPoint(RecordingTree tree, string id)
+        internal static BranchPoint FindBranchPoint(RecordingTree tree, string id)
         {
             for (int i = 0; i < tree.BranchPoints.Count; i++)
             {
@@ -678,7 +679,7 @@ namespace Parsek
             return null;
         }
 
-        private static int FindMemberIndex(
+        internal static int FindMemberIndex(
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows,
             IReadOnlyList<Recording> committed, string recordingId)
         {

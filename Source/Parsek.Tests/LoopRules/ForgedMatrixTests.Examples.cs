@@ -27,7 +27,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.PlanetToFarMoon, Route, "kerbin-ground-gilly-base").Gap(ArrivalTurn, EdgeJump(1), Seen(10)),
             Row(Situations.GroundToStation, Loop, "kerbin-ground-orbit-synchronous-station").Gap(GoneAtDock, Parts(660), Seen(10)),
             Row(Situations.GroundToStation, Route, "kerbin-ground-orbit-synchronous-station").Meets(),
-            Row(Situations.PlanetToOwnMoon, Loop, "kerbin-ground-orbit-mun-station").Gap(S5Moon, Dock(51.7), EdgeJump(0.537))
+            Row(Situations.PlanetToOwnMoon, Loop, "kerbin-ground-orbit-mun-station").Gap(S5Moon, EdgeJump(0.537))
                 .Gap(GoneAtDock, Parts(681), Seen(10)),
             Row(Situations.PlanetToOwnMoon, Route, "kerbin-ground-orbit-mun-station").Gap(S5Moon, Dock(51.6), EdgeJump(0.537), Parts(20.6)),
             Row(Situations.PlanetToFarMoon, Loop, "kerbin-duna-orbit-ike-station").Gap(S5Real, Dock(2.45e5), Jump(3e5))

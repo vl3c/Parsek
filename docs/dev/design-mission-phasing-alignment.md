@@ -579,7 +579,8 @@ geometry source (`IStationGeometrySource`), after the extraction, with one live 
 **Replaced for loops by the owner on 2026-12-24 (11:08, 11:16 and 11:17Z), not built yet:** the stop of Q2 and
 of 5.8, and "docks and disappears" of Q4. A loop is timed to the real station and docks with it while that one still flies where the
 recording left it; when it was moved or is gone the loop goes on with a ghost of the station, without a wait, a stop or a message. Near the
-station the ship is drawn relative to it coming, docked and going, and then flies on to its end. A supply route keeps the hold (5.9): it
+station the ship is drawn relative to it coming, docked and going, and then flies on to its end. (Built: the docked time, the ship stands on the
+station's port up to its undock, `parsek-ghost-trajectory-rendering-design.md` 7.10.1.) A supply route keeps the hold (5.9): it
 needs the real station, because the cargo has to arrive there. The rule and its cases: "Ghosts for loops, real ships for routes" in
 `route-and-loop-rules.md`. What follows describes what is built.
 

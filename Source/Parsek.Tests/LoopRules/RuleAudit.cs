@@ -395,6 +395,9 @@ namespace Parsek.Tests.LoopRules
             internal bool Any;
             internal int Member;
             internal double ReplayUT;
+            /// <summary>Held docked on the live station: the clock runs on, so it is no wait of its own. The time docked is
+            /// read between the dock and the undock.</summary>
+            internal bool Held;
             internal double Offset => Live - ReplayUT;
         }
 
@@ -451,6 +454,7 @@ namespace Parsek.Tests.LoopRules
                 var s = new Shown { Live = live, Any = Ship(cycle, live, out ProbeGhost g, clockOnly: true) };
                 s.Member = s.Any ? g.Member : -1;
                 s.ReplayUT = g.ReplayUT;
+                s.Held = g.Held;
                 return s;
             }
 
@@ -636,7 +640,7 @@ namespace Parsek.Tests.LoopRules
                     // Going round a parking orbit once more reads its recorded lap again; nothing else goes back.
                     if (n > 0 && track[n - 1].Any && s.ReplayUT < track[n - 1].ReplayUT - 1.0 && !OnOrbit(s))
                         launch.OutOfOrder = true;
-                    bool still = n > 0 && track[n - 1].Any && Math.Abs(s.ReplayUT - track[n - 1].ReplayUT) < 1e-6;
+                    bool still = n > 0 && track[n - 1].Any && !s.Held && Math.Abs(s.ReplayUT - track[n - 1].ReplayUT) < 1e-6;
                     if (still && double.IsNaN(waitFrom))
                         waitFrom = track[n - 1].Live;
                     if (still)
@@ -774,7 +778,13 @@ namespace Parsek.Tests.LoopRules
                 if (circles)
                     WhenShown(track, e.UT, e.Member, out first, out _);
                 row.LiveUT = circles || e.Kind == LoopEventKind.Dock || e.Kind == LoopEventKind.Landing || e.Kind == LoopEventKind.End ? first : last;
-                if (!Ship(cycle, row.LiveUT, out ProbeGhost g) || !g.Placed)
+                // The piece a liftoff starts has its first own sample a tick or two later, and the scene draws nothing until then:
+                // the liftoff is read at the next frame.
+                const double NextFrame = 0.1;
+                bool shown = Ship(cycle, row.LiveUT, out ProbeGhost g);
+                if (!shown && e.Kind == LoopEventKind.Liftoff && (shown = Ship(cycle, row.LiveUT + NextFrame, out g)))
+                    row.LiveUT += NextFrame;
+                if (!shown || !g.Placed)
                 {
                     row.Reason = g.Reason ?? "hidden";
                     return row;

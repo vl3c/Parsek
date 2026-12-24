@@ -81,6 +81,7 @@ namespace Parsek
             state.coastLeadSeconds = 0.0;
             state.circling = null;
             state.shadowSections = false;
+            state.dockedHold = null;
             state.launchCut = null;
             if (bodies == null)
                 state.loopReplayOffsetSeconds = 0.0;

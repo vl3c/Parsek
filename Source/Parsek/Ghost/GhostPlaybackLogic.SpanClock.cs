@@ -3225,8 +3225,7 @@ namespace Parsek
             TryExtendRenderIntoFall(
                 unit, i, liveUT, memberStartUT, memberEndUT, unitCycle, ref decision, ref loopUT);
 
-            // Station approach (looped station dock, owner ruling Q4: the ghost docks and
-            // disappears): the members after the dock, and a timing-only carrier docked early, are
+            // Station approach: the members after the dock, and a timing-only carrier docked early, are
             // hidden while the live station exists, the flight engine's own rule
             // (IsUnitMemberHiddenByStationApproach), so no map, Tracking Station or Space Center
             // surface draws them beside the live station. Inert on a unit with no plan.

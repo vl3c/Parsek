@@ -331,6 +331,8 @@ Not released yet.
   park around the Sun; a docking after a long orbit waits too. (REAIM-LANDING-HOLD-EVERY-LANDING)
 - **A looped landing with no time to wait for its spot in every window now flies every second one**
   and lands on the spot each time; its supply routes deliver then. (REAIM-LANDING-HOLD-NO-ROOM)
+- **A looped or route ship that docks with your station now stays on its port until it undocks,**
+  instead of vanishing while docked. (LEAVING-SHIP-RECORDED-ON-ITS-OWN-PATH)
 - **A looped ship or route ship that leaves a station no longer jumps** a few km, a minute and a
   half after the undock. (LOOP-LEAVING-A-STATION-ENDS-IN-A-STEP)
 - **A route that flies back to its first station now comes in beside it,** not 6 km off until just

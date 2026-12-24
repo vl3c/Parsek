@@ -196,7 +196,8 @@ namespace Parsek
             return null;
         }
 
-        private static HashSet<uint> PartsOf(Recording rec)
+        /// <summary>The part ids of a recording's two snapshots; empty when it has none.</summary>
+        internal static HashSet<uint> PartsOf(Recording rec)
         {
             var parts = new HashSet<uint>(VesselSnapshotOps.CollectPartPersistentIds(rec?.GhostVisualSnapshot));
             parts.UnionWith(VesselSnapshotOps.CollectPartPersistentIds(rec?.VesselSnapshot));
