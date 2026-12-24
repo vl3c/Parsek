@@ -58,6 +58,8 @@ namespace Parsek.Tests.LoopRules
         internal double LiveUT, Seconds, ReplayUT;
         internal string Body;
         internal WaitWhere Where;
+        /// <summary>At an edge: of the body the ship is leaving, not of the one it comes to.</summary>
+        internal bool Leaving;
     }
 
     /// <summary>What one launch did as a whole.</summary>
@@ -535,8 +537,10 @@ namespace Parsek.Tests.LoopRules
                 if (seconds < WaitFloorSeconds)
                     return;
                 Recording rec = f.Committed[last.Member];
+                LoopEvent edge = events.Where(e => e.Kind == LoopEventKind.Edge && Math.Abs(e.UT - last.ReplayUT) < 120.0)
+                    .OrderBy(e => Math.Abs(e.UT - last.ReplayUT)).FirstOrDefault();
                 WaitWhere where = probe.Circling(last.Member, last.Live - 0.5 * seconds, last.ReplayUT) ? WaitWhere.Circling
-                    : events.Any(e => e.Kind == LoopEventKind.Edge && Math.Abs(e.UT - last.ReplayUT) < 120.0) ? WaitWhere.Edge
+                    : edge != null ? WaitWhere.Edge
                     : OnGround(rec, last.ReplayUT) == true ? WaitWhere.Ground
                     : events.Any(e => (e.Kind == LoopEventKind.Dock && last.ReplayUT >= e.UT - 1.0) && last.ReplayUT <= e.UT + 30.0) ? WaitWhere.Docked
                     : OnOrbit(last) ? WaitWhere.Orbit : WaitWhere.Elsewhere;
@@ -544,6 +548,7 @@ namespace Parsek.Tests.LoopRules
                 {
                     Launch = launch.Cycle, LiveUT = from, Seconds = seconds, ReplayUT = last.ReplayUT,
                     Body = ReplayProbe.BodyAt(rec, last.ReplayUT), Where = where,
+                    Leaving = edge != null && !edge.Entering,
                 });
             }
 
