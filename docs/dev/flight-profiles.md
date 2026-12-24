@@ -815,7 +815,7 @@ Lanes per family (rows) per timeline operation (columns).
 | forge_station | 7 | FORGE-b17-duna-pad, FORGE-b18-dres-pad, FORGE-bdock-station, FORGE-eva3-pad +3 |
 | gs1_auto_chute_booster_career | 7 | L13-career-ground-truth-after-refly-and-f9 +6 |
 | ast_klaw_grab | 6 | AST-1-klaw-grab-rewind, AST-2-klaw-release, AST-3-klaw-mine-route +3 |
-| gs2_orbital_probe_deploy | 6 | DKN-7-one-key-decouple-and-undock, GS-2-orbital-probe-deploy +4 |
+| gs2_orbital_probe_deploy | 6 | DKN-9-one-key-decouple-and-undock, GS-2-orbital-probe-deploy +4 |
 | b17_duna_direct | 5 | B17-duna-direct-orbit, B17A-duna-aerocapture-orbit, B17L-duna-direct-landing +2 |
 | b2_lko_ascent | 5 | B18-dres-lko-ascent, DV-1-ascent-deltav-snapshots, PWR-1-physwarp-ascent-low +2 |
 | b23_ike_orbit | 4 | B23-ike-orbit, B36-duna-ike-continuation, DSI-1-duna-station-ike-orbit-record +1 |
@@ -1500,8 +1500,8 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | DKN-4-two-background-ships-dock | operator | dkn-drift-dock-lko | dkn4_background_dock | Kerbin | save | - | LIVE-PROVEN 2026-12-23 |
 | DKN-5-control-leaves-a-dead-depot | operator | dkn-drift-dock-depot | seam | Kerbin | save, warp | - | LIVE-PROVEN 2026-12-23 |
 | DKN-6-undock-first-thing-after-the-switch | operator | dkn-drift-dock-lko | seam | Kerbin | reload, save, warp | - | LIVE-PROVEN 2026-12-23 |
-| DKN-7-one-key-decouple-and-undock | operator | docked-pair-one-key-lko | gs2_orbital_probe_deploy | Kerbin | save | - | AUTHORED 2026-12-24, NEVER FLOWN. |
 | DKN-8-undone-dock-ship-comes-back | operator | dkn-drift-dock-lko | seam | Kerbin | rewind-to-launch, reload, save, warp +1 | - | AUTHORED 2026-12-24, NEVER FLOWN. |
+| DKN-9-one-key-decouple-and-undock | operator | docked-pair-one-key-lko | gs2_orbital_probe_deploy | Kerbin | save | - | AUTHORED 2026-12-24, NEVER FLOWN. |
 
 ### DSI (2)
 

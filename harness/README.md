@@ -1784,7 +1784,7 @@ Provisioning refuses `EC-10` while any slot lock is live. Contract:
 stock-tree 50020, modded-compat 50040, modded-restock 50060, c1-career 50080, steam-mirror
 50100, modded-realchute 50120, modded-parts 50140, modded-planets 50160, modded-sites 50180,
 modded-planes 50200, modded-rockets 50220, modded-bluedog 50240, modded-discovery 50300,
-modded-procedural 50320, modded-b9aero 50360, modded-stations 50380, stock-nofixes 50400; copy k uses
+modded-procedural 50320, modded-b9aero 50360, modded-stations 50380, stock-nofixes 50420; copy k uses
 `base + 2*(k-1)` for RPC and the next port for the stream. Before EVERY launch
 (serial or slot) run.py
 writes the instance's `GameData/kRPC/PluginData/settings.cfg` with its slot's

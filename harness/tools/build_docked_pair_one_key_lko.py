@@ -2,7 +2,7 @@
 """Derive the committed `docked-pair-one-key-lko` fixture from `bdock-second-dock-recorded` BY
 CONSTRUCTION: two docked Kerbal X in LKO whose `Custom01` key fires a decoupler and an undock.
 
-WHY THIS FIXTURE EXISTS (DKN-7, todo SAME-FRAME-SEPARATION-DROPPED). One action group that fires
+WHY THIS FIXTURE EXISTS (DKN-9, todo SAME-FRAME-SEPARATION-DROPPED). One action group that fires
 a decoupler and a docking port splits a ship twice in one frame. No committed craft has such a
 group, and no other committed save holds a docked pair.
 

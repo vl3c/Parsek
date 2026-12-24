@@ -422,7 +422,7 @@ worktree before a campaign flight, since two worktrees' builds never hash the sa
 four libraries Parsek needs in `devSourcedMods` (Harmony, ModuleManager, ClickThroughBlocker,
 ToolbarControl): no `KSPCommunityFixes`, which every other profile carries and which replaces stock code
 Parsek reads, and none of the config-only mods. Every other key is stock-minimal's, which
-`test_provlib.StockNoFixesProfileTests` asserts. kRPC port base 50400. Lanes NCF-1 to NCF-3 (never
+`test_provlib.StockNoFixesProfileTests` asserts. kRPC port base 50420. Lanes NCF-1 to NCF-3 (never
 flown). Provision it with `provision.py --profile stock-nofixes` from the same worktree as
 `stock-minimal`, as `stock-tree` above.
 
@@ -966,7 +966,7 @@ a SLOT; the contract (names, ports, lock paths) is `harness/lib/slots.py`.
   modded-realchute 50120, modded-parts 50140, modded-planets 50160,
   modded-sites 50180, modded-planes 50200, modded-rockets 50220,
   modded-bluedog 50240, modded-discovery 50300, modded-procedural 50320,
-  modded-b9aero 50360, modded-stations 50380, stock-nofixes 50400) + `2*(K-1)` for RPC and the next port for the stream.
+  modded-b9aero 50360, modded-stations 50380, stock-nofixes 50420) + `2*(K-1)` for RPC and the next port for the stream.
   Copy 1 of stock-minimal keeps 50000/50001. run.py stamps the same bytes
   before every launch, so copy 1 of stock-tree and modded-compat moves to
   50020 / 50040 on its next provision or its next run, with no re-provision

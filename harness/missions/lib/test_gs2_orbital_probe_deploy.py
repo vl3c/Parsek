@@ -190,7 +190,7 @@ class Gs2NominalTests(unittest.TestCase):
         self.assertEqual(5, st.deploy_baseline_vessel_count)
 
     def test_a_deploy_action_group_is_pressed_instead_of_the_stage(self):
-        """DKN-7: one key fires a decoupler and an undock; the stage is never touched."""
+        """DKN-9: one key fires a decoupler and an undock; the stage is never touched."""
         params = dict(NOMINAL_PARAMS, deployActionGroup=1)
         st = mlib.gs2_initial_state(mlib.gs2_params_from_dict(params))
         frames = [orbiting(0.0)] + [orbiting(float(i), vessel_count=5) for i in (1, 2, 3)]

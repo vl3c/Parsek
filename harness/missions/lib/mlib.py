@@ -28656,7 +28656,7 @@ class Gs2Params:
     # wasted flight. GS-2 reads the name first.
     sibling_vessel_name: str = ""
     # The custom action group (1 to 10) the deploy presses instead of the stage; 0 = the stage.
-    # DKN-7 fires a decoupler and an undock with one key.
+    # DKN-9 fires a decoupler and an undock with one key.
     deploy_action_group: int = 0
 
 

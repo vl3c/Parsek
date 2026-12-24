@@ -1,5 +1,5 @@
 # =============================================================================
-# DKN-7: ONE KEY FIRES A DECOUPLER AND AN UNDOCK IN THE SAME FRAME; BOTH PIECES ARE RECORDED.
+# DKN-9: ONE KEY FIRES A DECOUPLER AND AN UNDOCK IN THE SAME FRAME; BOTH PIECES ARE RECORDED.
 #
 # WHAT IT PROVES (todo FLIGHTS-OWED-BY-FINISHED-FIXES, row SAME-FRAME-SEPARATION-DROPPED, fixed
 # 2026-11-20). An action group bound to a decoupler and a docking port splits the recorded ship
@@ -30,11 +30,11 @@
 # STATUS: AUTHORED 2026-12-24, NEVER FLOWN.
 # =============================================================================
 schema = 1
-id = "DKN-7-one-key-decouple-and-undock"
+id = "DKN-9-one-key-decouple-and-undock"
 tier = "operator"
-description = "DKN-7 (todo SAME-FRAME-SEPARATION-DROPPED): two docked Kerbal X in orbit, recording; one press of an action group bound to a decoupler and a docking port lets go of the active half's service stage and of the other ship in the same frame. Both pieces must get a recording: a JointBreak with the stage, then the Undock. Before the fix the stage was never recorded."
+description = "DKN-9 (todo SAME-FRAME-SEPARATION-DROPPED): two docked Kerbal X in orbit, recording; one press of an action group bound to a decoupler and a docking port lets go of the active half's service stage and of the other ship in the same frame. Both pieces must get a recording: a JointBreak with the stage, then the Undock. Before the fix the stage was never recorded."
 instanceProfile = "stock-minimal"
-tags = ["DKN-7", "undock", "decouple", "action-group", "same-frame", "coalescer", "kerbin",
+tags = ["DKN-9", "undock", "decouple", "action-group", "same-frame", "coalescer", "kerbin",
         "sandbox", "pending-flight"]
 
 [fixture]

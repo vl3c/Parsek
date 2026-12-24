@@ -1,4 +1,4 @@
-"""Drift and shape gates for the `docked-pair-one-key-lko` fixture (DKN-7's host), derived from
+"""Drift and shape gates for the `docked-pair-one-key-lko` fixture (DKN-9's host), derived from
 `bdock-second-dock-recorded` by `harness/tools/build_docked_pair_one_key_lko.py`."""
 import os
 import re

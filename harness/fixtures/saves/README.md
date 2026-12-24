@@ -829,7 +829,7 @@ half's Decoupler.2 (part 2) and to the undock of the other ship's port (part 28)
 names the leaving ship `Docked Kerbal X`. Built and drift-gated by
 `harness/tools/build_docked_pair_one_key_lko.py` (`--check`) and
 `harness/lib/test_docked_pair_one_key_lko.py`; no `AddOns/`. Host of
-`DKN-7-one-key-decouple-and-undock`.
+`DKN-9-one-key-decouple-and-undock`.
 
 ## kerbin-splashdown-pod-in-air / kerbin-splashdown-pod-suborbital (GAME Mode = SANDBOX, derived from kerbin-splashdown-recorded)
 

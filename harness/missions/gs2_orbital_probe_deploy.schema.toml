@@ -124,7 +124,7 @@ required = false
 type = "string"
 
 # The custom action group (1 to 10) the deploy presses instead of the next stage. 0 or absent
-# presses the stage. DKN-7: one key fires a decoupler and an undock in the same frame.
+# presses the stage. DKN-9: one key fires a decoupler and an undock in the same frame.
 [params.deployActionGroup]
 required = false
 type = "int"

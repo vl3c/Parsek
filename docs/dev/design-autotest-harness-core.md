@@ -1178,7 +1178,7 @@ ours stops the selection `INVALID(slot-locked)`.
 
 **kRPC ports, stamped.** Ports are derived, never parsed: profile base
 (stock-minimal 50000, stock-tree 50020, modded-compat 50040, modded-restock
-50060, c1-career 50080, steam-mirror 50100, modded-realchute 50120, modded-parts 50140, modded-planets 50160, modded-sites 50180, modded-planes 50200, modded-rockets 50220, modded-bluedog 50240, modded-discovery 50300, modded-procedural 50320, modded-b9aero 50360, modded-stations 50380, stock-nofixes 50400) + `2*(k-1)` for RPC, + 1 for the stream. Before EVERY launch, serial or slot, run.py writes the
+50060, c1-career 50080, steam-mirror 50100, modded-realchute 50120, modded-parts 50140, modded-planets 50160, modded-sites 50180, modded-planes 50200, modded-rockets 50220, modded-bluedog 50240, modded-discovery 50300, modded-procedural 50320, modded-b9aero 50360, modded-stations 50380, stock-nofixes 50420) + `2*(k-1)` for RPC, + 1 for the stream. Before EVERY launch, serial or slot, run.py writes the
 golden kRPC settings with the instance's slot ports (`provlib.stamp_krpc_settings`,
 the bytes provisioning stamps; written only when they differ) and passes the
 same ports to the mission. It then refuses `INVALID(port-busy)` when either
