@@ -74,6 +74,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.MoonToMoon, Loop, "vall-transfer-recorded").Meets(),
             Row(Situations.PlanetToPlanet, Loop, "duna-direct-recorded").Meets(),
             Row(Situations.PlanetToPlanet, Loop, "dres-orbit-recorded").Meets(),
+            Row(Situations.PlanetToPlanet, Loop, "duna-slow-trip-recorded").Gap(S6, EdgeJump(322)).Gap(S5Laps, Wait(2.1e7)), // 1.6 turns round the Sun
             Row(Situations.PlanetToPlanet, Loop, "eeloo-orbit-recorded").Meets(),
             Row(Situations.PlanetToPlanet, Loop, "jool-orbit-recorded").Meets(),
             Row(Situations.PlanetToPlanet, Loop, "duna-direct-landing-recorded").Meets(),

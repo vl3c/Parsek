@@ -2007,6 +2007,13 @@ ground to a station round Minmus (60 LiquidFuel delivered) and off it again: one
 recordings in one committed tree, no route. The first recorded flight to a station round a tilted moon.
 Harvested with `--keep-parsek`.
 
+### duna-slow-trip-recorded (GAME Mode = SANDBOX, flown and recorded)
+
+Recorded by lane `TOF-1-slow-duna-trip-record` on `kerbin-park-nerv-duna`: a nuclear ship leaves an orbit
+round Kerbin on a computed burn, goes 1.6 times round the Sun (21 million s) and into orbit round Duna. One
+recording in one committed tree; the save also holds the tree's in-flight copy. The first recorded trip of
+more than one and a half turns, which the re-aim does not fly yet. Harvested with `--keep-parsek`.
+
 ### sun-orbit-dres-recorded (GAME Mode = SANDBOX, flown and recorded)
 
 Recorded by lane `SUN-1-sun-orbit-dres-record`: a nuclear ship on a round, level orbit round the Sun

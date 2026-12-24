@@ -726,7 +726,8 @@ namespace Parsek.Tests
             // 156 since duna-station-landing-recorded (pad-snapped, turns).
             // 157 since ike-first-station (the flight to Ike with a station beside the ship).
             // 158 since sun-orbit-dres-recorded (it starts round the Sun: no planet to leave, so neither).
-            Assert.Equal("158 units, 18 pad-snapped (uniform 2), 10 held",
+            // 159 since duna-slow-trip-recorded (it starts in orbit and is not aimed: neither).
+            Assert.Equal("159 units, 18 pad-snapped (uniform 2), 10 held",
                 string.Format(IC, "{0} units, {1} pad-snapped (uniform {3}), {2} held", units, snapped, held, uniform));
             // The units that launch early and may not turn: DepartureHoldSeamTests flies each.
             Assert.Equal("duna-park-recorded, eve-gilly-recorded, eve-orbit-recorded", string.Join(", ", unturned));
