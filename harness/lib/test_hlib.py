@@ -16680,7 +16680,8 @@ class AnomalyGroundTruthEnumerationTests(unittest.TestCase):
         # 184 -> 196 (2026-12-22) when the other-level-count skip landed above it.
         # The raise site itself is unchanged.
         # 196 -> 197 (2026-12-23) with main's own level cap beside it.
-        self.assertIn("Source/Parsek/GameActions/FacilityStatePatcher.cs:197",
+        # 197 -> 202 (2026-12-24) when the building's own level count landed above it.
+        self.assertIn("Source/Parsek/GameActions/FacilityStatePatcher.cs:202",
                       self.raised.get("ledger-vs-truth", []))
         # The LedgerTrace `resource` argument is also hyphenated on two call sites;
         # positional resolution must not mistake it for a reason.
