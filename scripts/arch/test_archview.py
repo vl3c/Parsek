@@ -4634,8 +4634,8 @@ class RealTreeSmokeTests(unittest.TestCase):
         for dropped in ("LoopUnit", "MissionPeriodicity", "MissionRelaunchSchedule"):
             self.assertIn(dropped, first["droppedReferences"])
         self.assertEqual(second["sink"], "ParsekFlight")
-        self.assertEqual(second["sizeBefore"], 495)
-        self.assertEqual(second["sizeAfter"], 459)
+        self.assertEqual(second["sizeBefore"], 497)
+        self.assertEqual(second["sizeAfter"], 461)
         for service in ("ParsekFlightGhostPositioner", "ParsekFlightMapMarkers", "ParsekWindowSet",
                         "ParsekFlightMergeFlow",
                         "ParsekFlightPlaybackHost", "ParsekFlightPostSwitchAutoRecord",
@@ -4669,13 +4669,13 @@ class RealTreeSmokeTests(unittest.TestCase):
         # The Route Trim window (see above) puts the route third (419 -> 399) and the
         # scenario module fourth (399 -> 380).
         self.assertEqual(third["sink"], "ParsekScenario")
-        self.assertEqual(third["sizeBefore"], 459)
-        self.assertEqual(third["sizeAfter"], 436)
+        self.assertEqual(third["sizeBefore"], 461)
+        self.assertEqual(third["sizeAfter"], 438)
         self.assertIn("CommittedListOptimizer", third["droppedReferences"])
         fourth = self.model["knots"][0]["cuts"][3]
         self.assertEqual(fourth["sink"], "Route")
-        self.assertEqual(fourth["sizeBefore"], 436)
-        self.assertEqual(fourth["sizeAfter"], 418)
+        self.assertEqual(fourth["sizeBefore"], 438)
+        self.assertEqual(fourth["sizeAfter"], 420)
         self.assertEqual(
             fourth["droppedReferences"], ["RouteCodec", "RouteDispatchEvaluator", "RouteIds"])
 
