@@ -94,7 +94,7 @@ namespace Parsek.Reaim
                     thrustTurnDeg = TrajectoryMath.ComputeQuaternionAngleDegrees(Quaternion.identity, thrustTurn);
                 }
             }
-            if (reason == null && KeptFirstLeg.BendsTooFar(burnTurn, flight.RecordedBurnTurnDeg))
+            if (reason == null && !plan.KeptLeg.EndsWithoutABurn && KeptFirstLeg.BendsTooFar(burnTurn, flight.RecordedBurnTurnDeg))
                 reason = KeptFirstLeg.ReasonBurnTurn;
             if (reason == null)
             {
