@@ -102,6 +102,8 @@ namespace Parsek.Tests.LoopRules
 
             foreach (Recording r in f.Committed)
             {
+                // The flight that is true here is the lander's.
+                if (r.RecordingId == f.WaitingRowId) continue;
                 double end = double.NegativeInfinity;
                 ForgedStation own = f.Stations.Find(x => x.Pid == r.VesselPersistentId);
                 foreach (TrackSection s in r.TrackSections)
