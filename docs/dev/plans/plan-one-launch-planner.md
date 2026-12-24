@@ -198,8 +198,11 @@ Rules: `docs/dev/route-and-loop-rules.md`. The detail is in the plan named.
    (`plan-reaim-moon-launch.md` section 15); a recorded flight of that shape and its lanes are owed.
 6. Docked stays in orbit cut to the station's lap in every shape, not only the round trip and A to B
    to C (T3.3), and a lane for a ground stop before a flight to orbit (its fixture is not recorded).
-7. The rest of a launch that fits its station within seconds, loops and routes: up to about 10 s late, so the
-   run says docked while the ship is still on its last 200 m, or up to 16 km off a stretched orbit.
+7. ~~The rest of a launch that fits its station within seconds, loops and routes: up to about 10 s late, so the
+   run says docked while the ship is still on its last 200 m, or up to 16 km off a stretched orbit.~~ Built 2026-12-24:
+   the coast before the dock is aimed at the station for each launch (`Missions/StationApproachCoast.cs`), and a
+   station counts as moved against the orbit the flight left it on (`Missions/StationLeftOrbit.cs`). Left: a
+   later dock of a launch with laps added on the way.
 8. The day snap of the pad for flights that start in orbit (T4.1e).
 9. A moon of one planet to a moon of another (Mun to Ike): leave when the first moon is back in place,
    on a path aimed so that the second one is in place on arrival. Items 3 and 5 together.

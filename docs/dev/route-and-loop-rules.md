@@ -146,15 +146,16 @@ parts, must be there, so a station without a tank can still supply parts. Only t
 itself did to it, a push while docked or a station flown back onto the ship, is part of the flight and never holds a route. Only what happens after the recordings
 counts: more than about 500 m in low orbit (more in higher ones), 2 m/s (12-10, 12-12) or 2% of its speed. No number of its own is needed for a recorded push: the ship is
 drawn relative to the real station, and the coast before the approach is made to reach the orbit the station has now. A large recorded push (a ship that raises
-the station by many km) is fitted the same way, by the coast, not by a faster approach. Follows from his answers of 11:11, 11:16 and 11:17; not built: today the orbit at the dock
-is compared, so a flight that pushed its station by more than 2 m/s holds its route from the start (the one recorded case passes at 1.91 m/s; the first
-station of `station-stay-recorded` reads 544 m off by the flight's own doing).
+the station by many km) is fitted the same way, by the coast, not by a faster approach. Follows from his answers of 11:11, 11:16 and 11:17. BUILT 2026-12-24, for loops and routes (`StationLeftOrbit.cs`,
+`StationApproachCoast.cs`), no lane flown with a large push yet. A coast is aimed when that changes the ship's speed by at most 100 m/s (the small rule of 11:15); beyond
+that the ship slides over to the station in the last two kilometres, as before.
 
 For the build (found in the code and the committed recordings, 12-24): the station's last recorded orbit equals its orbit in the save in every recording that
 could be matched. "The recordings" are those of the flight that the route or loop repeats: a later Fly adds pieces to the same tree, and those are the
-player's own pushes. A station without crew or command part gets no piece after the undock; then the last orbit of the docked pair counts. The coast has to
-be fitted first: today the ship slides from its recorded path to the live station between 2,300 m and 200 m whatever the distance, so 500 m
-off is about 37 m/s of slide, and a push of 10 m/s in low orbit (up to 12.5 km off) about 940 m/s.
+player's own pushes. A station without crew or command part gets no piece after the undock; then the last orbit of the docked pair counts, and the 2% share of G8
+is left out, because the push of the undock is not in that orbit. The coast had to be fitted first: a slide from the recorded path to the live station
+between 2,300 m and 200 m is about 37 m/s for 500 m, and about 940 m/s for a push of 10 m/s in low orbit (up to 12.5 km off).
+In all 23 recorded docks in orbit whose station is in the save, the station nobody touched is still on the orbit it was left on (`StationLeftOrbitTests`).
 
 Worked out from that, case by case:
 
@@ -173,7 +174,8 @@ Worked out from that, case by case:
 In the sections below, what a loop does about a station (wait, line up, leave the real one) counts only while the real one is in place. What this replaces:
 the loop that stops while its station is moved or gone, with its message (12-10 and 12-12).
 
-**Today** (BUILT 2026-12-24, no lane flown yet): a loop times its launches to the real station and docks with it. The docked pair is hidden while the real station
+**Today** (BUILT 2026-12-24, no lane flown yet): a loop times its launches to the real station and docks with it. For loops and routes, the coast before the dock is aimed for each launch
+at the place its station has then, so the ship arrives on time and where the station is. The docked pair is hidden while the real station
 stands there, and the ship is drawn again after its undock. While the station is moved or gone the loop keeps its launches, timed by the station's recorded
 orbit, and docks at the recorded place; nothing stops and there is no message. No loop draws a ghost of a station from another mission before the dock; only the
 docked pair is in the recording of the ship. Routes do what the table says, apart from the cargo of ships that are already under way.

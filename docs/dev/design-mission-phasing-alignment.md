@@ -742,7 +742,11 @@ fills is the real one, whose tanks the player uses, so the route has to go where
 and waits while it is somewhere else (5.9).
 
 **The one question a loop asks the real station**: is it still on the orbit its recording left
-it on (`StationOrbitMatch.Classify`, class Match, the limits of Q5)?
+it on (`StationOrbitMatch.Classify`, class Match, the limits of Q5)? Routes ask the same. The orbit at
+the meeting is compared first; a station off that one is compared with the last orbit the repeated
+pieces of the flight hold of it (`StationLeftOrbit`, at the end of the repeated part or 60 s after the
+undock): the station's own piece, or the docked pair when it has none. So a push by the recorded
+flight is part of the flight, and a later Fly in the same tree is the player's own.
 
 | The real station | The loop is timed by | At the dock |
 |---|---|---|
@@ -762,6 +766,12 @@ it on (`StationOrbitMatch.Classify`, class Match, the limits of Q5)?
   pass the meetings and is not read. A station with no recorded orbit is put on the orbit
   through its recorded place and velocity at the meeting; with neither, the loop is not timed by
   it and flies on.
+- **The ship arrives where the station is** (loops and routes): a launch fits its station within some
+  seconds, and a turned launch or a pushed station leaves a gap of up to many km. The coast before the
+  approach is aimed anew for each launch so that it ends beside the station of that second, and the
+  braking burn and the approach move along with it (`StationApproachCoast`, drawn through
+  `IAimedLaunch` like an aimed trip to a moon). It changes the ship's speed by at most 100 m/s, all
+  aimed coasts together; with no coast, or beyond that, the approach's hand-over takes up what it can.
 - **A vessel the flight brought along** and parted from on the way to another body (the ship a lander
   comes back to) is no station once the real one is gone or elsewhere: the loop replays it on the
   ship's own clock and turns it with the ship, so nothing waits for it and a landing after or before

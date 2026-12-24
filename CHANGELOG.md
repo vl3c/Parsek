@@ -571,8 +571,10 @@ Not released yet.
   a dock that moved nothing no longer blocks the route. (ROUTES-FINISH-1-0-6)
 - **Flying the station itself back onto your ship now counts as the same route stop,** not a stop
   at your own ship. (ROUTES-FINISH-1-0-6)
-- **A supply route no longer waits forever because it misread the station's speed** right after a
-  recorded dock and took it as moved. (ROUTE-STATION-FLOWN-IN-THE-RECORDING-READS-MOVED)
+- **A supply route no longer waits forever because the recorded flight itself pushed its station**
+  or it misread its speed. (ROUTE-STATION-FLOWN-IN-THE-RECORDING-READS-MOVED)
+- **A supply ship or looped ship now docks right at its station,** not up to 15 km beside it: its
+  last coast is bent to where the station is. (LOOPS-FOLLOW-STATIONS)
 - **A supply ship between two stations circles on the way until the other station is in place,** for
   at most a little extra fuel, which the first station pays. (ROUTES-FINISH-1-0-6)
 - **A supply ship from the ground now leaves whenever its station passes over the launch site,**
