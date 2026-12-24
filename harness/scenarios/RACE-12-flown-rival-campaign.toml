@@ -1,0 +1,210 @@
+schema = 1
+id = "RACE-12-flown-rival-campaign"
+tier = "operator"
+# =====================================================================================
+# A RIVAL WHOSE FLIGHT WAS REALLY FLOWN: LAUNCH, STAGING, ORBIT, REENTRY AND LANDING IN THIS PLAYER'S GAME
+# (multiplayer T-33; docs/dev/plans/multiplayer/test-and-harness.md; design
+# docs/dev/design-competitive-multiplayer.md 7.4, 7.7, 15.10). AUTHORED 2026-12-24, NEVER FLOWN.
+#
+# WHAT IT PROVES. RACE-2 and RACE-3 play folders that a generator wrote. Here the shared folder is the one
+# RCA-1-first-orbit left (`2026-12-24_0054`, `fixtures/race/flown-orbit`): what KSP recorded, Parsek cut and
+# shared by itself, with dropped stages, engine events and a chain of three pieces. Dan joins Ana's race,
+# has all sixteen files, and flies on a pad on the other side of Kerbin while her ship
+#   43580 - 43605 s   climbs, and drops its boosters at 43585.5 s, at normal speed
+#   43738 - 43750 s   goes over from the first piece of its recording to the second at 43742.0 s
+#   44000 s           is in its orbit, 80 km up (a picture of the map is taken here)
+#   44200 - 44215 s   goes over to the third piece at 44208.7 s, on its way down
+#   44690 s           hangs on its parachute over the mountains
+#   44900 s           is gone: Ana recovered it at 44716.9 s, and nothing of it stays behind.
+# Each change of pieces is played at normal speed, so a ship that is gone or stands twice for a moment
+# would throw or be read. The board shows Ana with the first orbit and the first flight to space from the join on.
+#
+# WHAT IT DOES NOT PROVE. The ship is thousands of kilometres away, so its picture is not looked at
+# (RACE-23, RACE-24). The debris is not on the map by design; `flights=7` counts it.
+#
+# HOW THE PATTERNS WERE CHECKED BEFORE A FLIGHT. Race12LaneLogTests (xUnit) joins a copy of the same folder
+# through the game's own join, exchange and import, opens every flight, takes its place from its own data and
+# writes the seam's lines; every pattern below is matched against that, and each kind of defect turns it red.
+#
+# PRE-REGISTERED READINGS:
+#   - `rival's standing withdrawn`: the check of a rival's parts (R3E-25) accuses an honest flown share. A
+#     product defect.
+#   - `lane=stopped` or `engine frame threw`: a flown recording breaks the rival lane. A product defect.
+#   - a ghost missing at its date with `lane=on`: read its `lane verdict` lines; `pending` means the seconds
+#     after the warp were too short for the files, `unplayable` is a product defect.
+#   - an altitude outside its window by a few hundred metres on the climb: the warp ended late; the lane's own.
+#
+# TIME. One boot, one new game, one launch, warps of 43000 s at the fastest rate the ground allows and about
+# 80 s at normal speed: 170 to 200 s expected.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) reuse - the flight is RCA-1's, nothing is flown again;
+# (2) explicit UTs, each at least 5 s after its event; (3)-(5) no burns or coasts, normal speed only around
+# the changes of pieces and 5 s before each reading; (6) retry none; (7) recordings {0,0}: the save the lane
+# was staged with stays as it was; (8) operator, as every race lane; (9) flight_efficiency.py is owed after
+# the first flight.
+# =====================================================================================
+description = "A rival's really flown orbit from a shared race folder in this player's game (multiplayer T-33): Dan joins the race Ana flew in, holds none of her firsts, and sees her ship climb, circle Kerbin, come down and go when it was recovered, each piece of its recording taking over from the one before."
+instanceProfile = "stock-tree"
+tags = ["race", "RACE-12", "career", "new-game", "editor", "rivals", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/fresh-career"
+injectedRecordings = "none"
+craft              = []
+snapshotSaves      = ["${runSave}-d"]
+
+[fixture.race]
+sharedFolder = "fixtures/race/flown-orbit"
+
+[driver]
+kind = "seam"
+# Budgets: LoadGame and RaceSetup 300 each, GoToEditor 120, LaunchFromEditor 180, 12 WarpToUT 120, 2 RaceCommand
+# sync 60, EnterMapView 60, ExitToSpaceCenter 120, SaveGame 120 = 2760; runtime 3100 adds the reads and FlushAndQuit.
+steps = [
+  { cmd = "LoadGame",         args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+
+  # ---- Dan joins, and has everything Ana shared ----
+  { cmd = "RaceSetup",        args = { action = "join", folder = "${raceShared}", name = "Dan", as = "fresh-career-d" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",       args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "RaceCommand",      args = { action = "sync" },                                    expect = "OK", budget = 60 },
+  { cmd = "ListHandles",      args = { kind = "rivals" },                                    expect = "OK" },
+  { cmd = "ListHandles",      args = { kind = "board" },                                     expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race12-joined" },                            expect = "OK" },
+
+  # ---- on his runway; the climb with its staging at normal speed ----
+  { cmd = "GoToEditor",       args = { facility = "SPH", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                                                expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",         args = { ut = "43580" },                                       expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",         args = { ut = "43592", maxRate = "1" },                        expect = "OK", budget = 120 },
+  { cmd = "ListHandles",      args = { kind = "rivals" },                                    expect = "OK" },
+  { cmd = "WarpToUT",         args = { ut = "43605", maxRate = "1" },                        expect = "OK", budget = 120 },
+  { cmd = "ListHandles",      args = { kind = "rivals" },                                    expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race12-climb" },                             expect = "OK" },
+
+  # ---- the second piece of the recording takes over at 43742.0 ----
+  { cmd = "WarpToUT",         args = { ut = "43738" },                                       expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",         args = { ut = "43750", maxRate = "1" },                        expect = "OK", budget = 120 },
+  { cmd = "ListHandles",      args = { kind = "rivals" },                                    expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race12-space" },                             expect = "OK" },
+
+  # ---- in orbit, on the map ----
+  { cmd = "WarpToUT",         args = { ut = "43995" },                                       expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",         args = { ut = "44000", maxRate = "1" },                        expect = "OK", budget = 120 },
+  { cmd = "ListHandles",      args = { kind = "rivals" },                                    expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race12-orbit" },                             expect = "OK" },
+  { cmd = "EnterMapView",                                                                    expect = "OK", budget = 60 },
+  { cmd = "MapCamera",        args = { focus = "Kerbin" },                                   expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "race12-orbit-on-map" },                     expect = "OK" },
+  { cmd = "ExitMapView",                                                                     expect = "OK" },
+
+  # ---- the third piece takes over at 44208.7, on the way down ----
+  { cmd = "WarpToUT",         args = { ut = "44200" },                                       expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",         args = { ut = "44215", maxRate = "1" },                        expect = "OK", budget = 120 },
+  { cmd = "ListHandles",      args = { kind = "rivals" },                                    expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race12-reentry" },                           expect = "OK" },
+
+  # ---- on the parachute, and gone after its recovery ----
+  { cmd = "WarpToUT",         args = { ut = "44685" },                                       expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",         args = { ut = "44690", maxRate = "1" },                        expect = "OK", budget = 120 },
+  { cmd = "ListHandles",      args = { kind = "rivals" },                                    expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race12-parachute" },                         expect = "OK" },
+  { cmd = "WarpToUT",         args = { ut = "44900" },                                       expect = "OK", budget = 120 },
+  { cmd = "ListHandles",      args = { kind = "rivals" },                                    expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race12-gone" },                              expect = "OK" },
+
+  # ---- back at the space center (no exchange runs in a flight), and the race is as it was ----
+  { cmd = "ExitToSpaceCenter",                                                               expect = "OK", budget = 120 },
+  { cmd = "RaceCommand",      args = { action = "sync" },                                    expect = "OK", budget = 60 },
+  { cmd = "ListHandles",      args = { kind = "board" },                                     expect = "OK" },
+  { cmd = "SaveGame",         args = { name = "race12-with-rivals" },                        expect = "OK", budget = 120 },
+  { cmd = "MissionMark",      args = { label = "race12-end" },                               expect = "OK" },
+  { cmd = "FlushAndQuit",                                                                    expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["career", "scene-ksc", "scene-editor", "scene-flight"]
+D19 = ["join", "rival-ghosts"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.race]
+gating = true
+
+# Ana's folder is as RCA-1 left it, and Dan's own holds together. Bob has joined and shared nothing.
+[expectations.race.structure]
+gating = false
+players = 3
+[[expectations.race.structure.player]]
+slot = 0
+standings = 3
+latestSeq = 3
+latestComplete = 3
+links = 2
+behind = 0
+brokenLinks = 0
+gaps = 0
+unusable = 0
+missingFiles = 0
+changedFiles = 0
+[[expectations.race.structure.player]]
+slot = 1
+latestSeq = { min = 1 }
+latestComplete = { min = 1 }
+behind = 0
+gaps = 0
+unusable = 0
+mirrorDiffs = 0
+
+[expectations.logContracts]
+required = [
+  # ---- he sits beside her and has all of it: two missions of seven flights, sixteen files ----
+  "\\[Race\\] Join: raceId=race_0123456789abcdef0123456789abcdef playerId=p_[0-9a-f]{32} save=fresh-career-d slot=1 look=2 [\\s\\S]*?\\[RaceSync\\] rival's standing applied: player=p_1{32} seq=3 flights=7 [\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=1 ownFlights=0 rivals=1 rival1=p_1{32},3,7,16/16\\s[\\s\\S]*?listhandles kind=rivals count=1 truncated=false lane=none ghosts=0\\s[\\s\\S]*?MISSIONMARK label=race12-joined ut=",
+
+  # ---- the board has her two firsts at the seconds she flew them, and he has none ----
+  # (The board lists the players by id, and his is a new one in every run.)
+  "listhandles board player index=\\d id=\\S+ name='Dan' seq=1 points=0\\.00 held=0\\s[\\s\\S]*?MISSIONMARK label=race12-joined ut=",
+  "listhandles kind=board count=2 truncated=false ladder=standard-1 testGame=true players=3 held=2\\s[\\s\\S]*?board player index=\\d id=p_1{32} name='Ana' seq=3 points=2\\.00 held=2\\s[\\s\\S]*?board row index=\\d id=ReachedSpace holders=p_1{32} names='Ana' ut=43742\\.0\\d* [\\s\\S]*?board row index=\\d id=Kerbin/Orbit holders=p_1{32} names='Ana' ut=43820\\.4\\d* [\\s\\S]*?MISSIONMARK label=race12-joined ut=",
+
+  # ---- in the flight all seven are known; the ship climbs, its boosters gone ----
+  "MISSIONMARK label=race12-joined ut=[\\s\\S]*?\\[RivalStore\\] built rivals=1 flights=7 unplayable=0 [^\\n]* leftovers=0 flags=0\\s[\\s\\S]*?\\[RivalLane\\] lane built flights=7 [\\s\\S]*?listhandles rivalGhost index=\\d rec=dc4c3950030e4d019d1587c1079fa457 player=p_111111 body=Kerbin alt=[34]\\d{3} verdict=play [^\\n]*vessel=false colliders=0 commNet=false\\s[\\s\\S]*?MISSIONMARK label=race12-climb ut=",
+  "MISSIONMARK label=race12-joined ut=[\\s\\S]*?\\[RivalLane\\] Payload loaded: player=p_1{32} rec=e907f522a42b40308cb0ae28bacf481a [\\s\\S]*?MISSIONMARK label=race12-climb ut=",
+
+  # ---- each piece takes over from the one before ----
+  "MISSIONMARK label=race12-climb ut=[\\s\\S]*?\\[RivalLane\\] map vessel built player=p_1{32} rec=4167efbc10ad4d7e9fc23674393635fd pid=\\d+ place=\\S+ body=Kerbin [\\s\\S]*?listhandles rivalGhost index=\\d rec=4167efbc10ad4d7e9fc23674393635fd player=p_111111 body=Kerbin alt=7[23]\\d{3} verdict=play [\\s\\S]*?MISSIONMARK label=race12-space ut=",
+  "MISSIONMARK label=race12-space ut=[\\s\\S]*?listhandles rivalGhost index=\\d rec=4167efbc10ad4d7e9fc23674393635fd player=p_111111 body=Kerbin alt=80[56]\\d{2} verdict=play [\\s\\S]*?MISSIONMARK label=race12-orbit ut=",
+  "MISSIONMARK label=race12-orbit ut=[\\s\\S]*?\\[RivalLane\\] map vessel built player=p_1{32} rec=c38e2052fffb4d009de7004b66b228a5 pid=\\d+ place=\\S+ body=Kerbin [\\s\\S]*?listhandles rivalGhost index=\\d rec=c38e2052fffb4d009de7004b66b228a5 player=p_111111 body=Kerbin alt=69\\d{3} verdict=play [\\s\\S]*?MISSIONMARK label=race12-reentry ut=",
+  "MISSIONMARK label=race12-reentry ut=[\\s\\S]*?listhandles rivalGhost index=\\d rec=c38e2052fffb4d009de7004b66b228a5 player=p_111111 body=Kerbin alt=1[12]\\d{2} verdict=play [^\\n]*vessel=false colliders=0 commNet=false\\s[\\s\\S]*?MISSIONMARK label=race12-parachute ut=",
+
+  # ---- recovered: nothing of it is in the air or on the ground ----
+  "MISSIONMARK label=race12-parachute ut=[\\s\\S]*?listhandles kind=rivals count=1 truncated=false lane=on ghosts=0\\s[\\s\\S]*?MISSIONMARK label=race12-gone ut=",
+
+  # ---- and she still has everything ----
+  "MISSIONMARK label=race12-gone ut=[\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=\\d+ ownFlights=0 rivals=1 rival1=p_1{32},3,7,16/16\\s[\\s\\S]*?listhandles kind=board count=2 truncated=false ladder=standard-1 testGame=true players=3 held=2\\s[\\s\\S]*?board player index=\\d id=p_1{32} name='Ana' seq=3 points=2\\.00 held=2\\s[\\s\\S]*?MISSIONMARK label=race12-end ut=",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # A ghost is no vessel, touches nothing and relays nothing; the lane never gives up.
+  "listhandles rivalGhost [^\\n]*(?:vessel=true|colliders=[1-9]|commNet=true)",
+  "listhandles kind=rivals [^\\n]*lane=stopped",
+  "\\[RivalLane\\] (?:open threw|map vessel not built|map tick threw)",
+  # Two pieces of one ship are never read at once.
+  "rivalGhost index=\\d rec=dc4c3950030e4d019d1587c1079fa457 [^\\n]*\\n[^\\n]*rivalGhost index=\\d rec=4167efbc10ad4d7e9fc23674393635fd ",
+  "rivalGhost index=\\d rec=4167efbc10ad4d7e9fc23674393635fd [^\\n]*\\n[^\\n]*rivalGhost index=\\d rec=c38e2052fffb4d009de7004b66b228a5 ",
+  # Nothing of hers is refused, damaged, accused or taken back.
+  "\\[RaceSync\\] rival: player=p_1{32} outcome=(?!Applied |KeptPrevious )",
+  "\\[RaceSync\\] rival's standing withdrawn: ",
+]
+
+[runtime]
+budgetSeconds = 3100
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
