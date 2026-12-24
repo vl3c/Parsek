@@ -188,6 +188,8 @@ Rules: `docs/dev/route-and-loop-rules.md`. The detail is in the plan named.
    Tilted moons (Minmus, Pol, Gilly, Bop) have their own rule: one burn on the way corrects the tilt,
    not in the low orbit (owner, 2026-12-23 21:52Z, "mid-flight correction burn?"). In the simulator's
    model it costs at most 41 m/s for Minmus, 130 Pol, 160 Gilly, 560 Bop from a low orbit round the planet.
+   A landing on the moon comes down up to 168 km beside its place after laps changed round the planet
+   (`kerbin-mun-landing` in `ForgedMatrixTests`): `LandingAfterLaps` moves landings on the planet only.
 4. Shorter waits, one lap for every kind: whole turns round the Sun left out
    (`plan-reaim-two-arc-trips.md` step 5, lane on `moho2-landing-stock`), and waits round one planet.
 5. Landings at the other planet for flights that leave a moon (`plan-reaim-moon-launch.md`; its

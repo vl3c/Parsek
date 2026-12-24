@@ -35,23 +35,21 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.GroundToStation, Loop, "kerbin-ground-orbit-station").Gap(S2, Dock(81.7)).Gap(GoneAtDock, Parts(678), Seen(10)),
             Row(Situations.GroundToStation, Route, "kerbin-ground-orbit-station").Meets(),
             Row(Situations.GroundToStation, Loop, "kerbin-ground-station-tilted").Gap(GoneAtDock, Parts(660), Seen(10)),
-            Row(Situations.GroundToStation, Route, "kerbin-ground-station-tilted").Gap(OtherPass, Jump(199)),
+            Row(Situations.GroundToStation, Route, "kerbin-ground-station-tilted").Meets(),
             Row(Situations.GroundToStation, Loop, "kerbin-ground-station-polar").Gap(GoneAtDock, Parts(660), Seen(10)),
             Row(Situations.GroundToStation, Route, "kerbin-ground-station-polar").Meets(),
             Row(Situations.GroundToStation, Loop, "kerbin-ground-station-stretched").Gap(S2, Dock(5140)).Gap(GoneAtDock, Parts(691), Seen(10)),
-            Row(Situations.GroundToStation, Route, "kerbin-ground-station-stretched").Gap(S5Ground, Dock(5480), Parts(31.9)),
+            Row(Situations.GroundToStation, Route, "kerbin-ground-station-stretched").Gap(S5Ground, Dock(234), Parts(6.67)),
             Row(Situations.GroundToStation, Loop, "kerbin-ground-synchronous-station").Gap(GoneAtDock, Parts(660), Seen(10)),
             Row(Situations.GroundToStation, Route, "kerbin-ground-synchronous-station").Meets(),
             Row(Situations.GroundToStation, Loop, "kerbin-ground-station-100-500").Gap(S2, Dock(1240)).Gap(GoneAtDock, Parts(680), Seen(10)),
-            Row(Situations.GroundToStation, Route, "kerbin-ground-station-100-500").Gap(S5Ground, Dock(1700), Parts(22.1)),
-            Row(Situations.GroundToStation, Loop, "kerbin-ground-orbit-station-landing").Gap(S2, Dock(81.5)).Gap(GoneAtDock, Parts(4010), Seen(15))
-                .Gap(MovedLanding, Seen(15)),
+            Row(Situations.GroundToStation, Route, "kerbin-ground-station-100-500").Gap(S5Ground, Dock(116), Parts(6.08)),
+            Row(Situations.GroundToStation, Loop, "kerbin-ground-orbit-station-landing").Gap(S2, Dock(81.5)).Gap(GoneAtDock, Parts(4010), Seen(15)),
             Row(Situations.GroundToStation, Route, "kerbin-ground-orbit-station-landing").Meets(),
             Row(Situations.GroundToStation, Loop, "mun-ground-station").Gap(GoneAtDock, Parts(660), Seen(10)),
             Row(Situations.GroundToStation, Route, "mun-ground-station").Refused("UndockedStartOrigin"),
             Row(Situations.GroundToStation, Loop, "kerbin-ground-two-stations").Gap(S2, Dock(1.44e6), Jump(2e6)),
-            Row(Situations.GroundToStation, Route, "kerbin-ground-two-stations").Gap(SecondStation, Dock(1.94e6)).Gap(S5Stay, Wait(600)).Gap(S5Ground, Parts(4.18))
-                .Gap(Leaving, Jump(23200)),
+            Row(Situations.GroundToStation, Route, "kerbin-ground-two-stations").Gap(S5Stay, Wait(7120)),
             Row(Situations.GroundToStation, Route, "kerbin-station-ground-station").Meets(),
             Row(Situations.StationToStation, Loop, "kerbin-two-stations").Gap(S2, Dock(1.99e6), Jump(1.83e6)),
             Row(Situations.StationToStation, Route, "kerbin-two-stations").Meets(),
@@ -79,7 +77,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.OrbitToLanding, Route, "mun-ground-to-ground").Refused("MissingRouteProof"),
             Row(Situations.PlanetToOwnMoon, Loop, "kerbin-mun-orbit").Gap(S5Moon, EdgeJump(0.902)),
             Row(Situations.PlanetToOwnMoon, Route, "kerbin-mun-orbit").Refused("MissingRouteProof"),
-            Row(Situations.PlanetToOwnMoon, Loop, "kerbin-mun-landing").Gap(MovedLanding, Ground(1.68e5), Jump(1.93e5)).Gap(S5Moon, EdgeJump(0.0183)),
+            Row(Situations.PlanetToOwnMoon, Loop, "kerbin-mun-landing").Gap(S5Moon, Ground(1.68e5), EdgeJump(0.0183), Jump(854)),
             Row(Situations.PlanetToOwnMoon, Route, "kerbin-mun-landing").Refused("MissingRouteProof"),
             Row(Situations.PlanetToOwnMoon, Loop, "kerbin-mun-direct-landing").Gap(S5Moon, EdgeJump(0.0192), Jump(813)),
             Row(Situations.PlanetToOwnMoon, Route, "kerbin-mun-direct-landing").Refused("MissingRouteProof"),
@@ -117,7 +115,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.PlanetToPlanet, Loop, "kerbin-duna-direct-landing").Meets(),
             Row(Situations.PlanetToPlanet, Route, "kerbin-duna-direct-landing").Refused("MissingRouteProof"),
             Row(Situations.PlanetToPlanet, Loop, "kerbin-ground-duna-station").Gap(S5Real, EdgeJump(1), Seen(15)).Gap(S5Waits, EdgeWait(1750)),
-            Row(Situations.PlanetToPlanet, Route, "kerbin-ground-duna-station").Gap(S5Real, EdgeJump(1), Seen(20)).Gap(S5Waits, EdgeWait(2520)),
+            Row(Situations.PlanetToPlanet, Route, "kerbin-ground-duna-station").Gap(S5Real, EdgeJump(1), Seen(20)).Gap(S5Waits, EdgeWait(1750)),
             Row(Situations.PlanetToPlanet, Loop, "kerbin-eve-orbit").Meets(),
             Row(Situations.PlanetToPlanet, Route, "kerbin-eve-orbit").Refused("MissingRouteProof"),
             Row(Situations.PlanetToPlanet, Loop, "kerbin-eve-direct-landing").Meets(),
@@ -215,8 +213,9 @@ namespace Parsek.Tests.LoopRules
         [MemberData(nameof(Keys))]
         public void AFlight_BreaksOnlyTheRulesItsRowNames(string key) => Check(AllRows.Single(r => r.Key == key));
 
-        // A loop never shows its ship again after a dock, so its rows cannot say where a later landing is. This one shows it: the
-        // laps added in the parking orbit to meet the station (4, 2, 0, 4 and 2 of them) turn the landing with them.
+        // A loop never shows its ship again after a dock, so its rows cannot say where a later landing is. This one shows it, on its place
+        // after 4, 2, 0, 4 and 2 laps added in the parking orbit to meet the station.
+        // Its jump, at the undock, comes from showing the docked pair where it was recorded and not beside the live station.
         private static readonly MatrixRow AfterTheDock = new MatrixRow
         {
             Situation = Situations.GroundToStation, Mode = Loop, Name = "kerbin-ground-orbit-station-landing, shown after the dock",
@@ -227,7 +226,7 @@ namespace Parsek.Tests.LoopRules
                     p.HiddenAfterDockMembers = new int[0];
                 return f;
             },
-        }.Gap(MovedLanding, Ground(1.08e6)).Gap(S2, Dock(81.5), Parts(17.8)).Gap(Leaving, Jump(38600));
+        }.Gap(S2, Dock(81.5), Parts(17.8)).Gap(GoneAtDock, Jump(38600));
 
         [Fact]
         public void ALandingAfterADockWithAddedLaps_IsBesideItsPlace() => Check(AfterTheDock);

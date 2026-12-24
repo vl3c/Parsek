@@ -139,16 +139,8 @@ Lane LP-3 reads the first line in the game on launch 0 and after ten years.
 
 - What the player sees: the looped ship docks and disappears. The transfer, the undock and the way home are never shown; `kerbin-station-ground-station` leaves out 41,281 s, a landing and a second dock among them.
 - Cause: ruling Q4 of 2026-12-10 ("docks and disappears", for the first build of looped docking) is still in the code. The rules of 2026-12-23 say a loop never leaves a part out, and that a stop in orbit lasts about one lap.
-- It hides `LOOP-EXTRA-LAPS-MOVE-A-LATER-LANDING` in `kerbin-ground-orbit-station-landing`: with the hiding lifted, the landing is 1,079, 636, 0, 1,079 and 636 km off on launches 0 to 4 (a test of its own).
+- With the hiding lifted, the landing of `kerbin-ground-orbit-station-landing` is on its place on every launch (a test of its own).
 - Rows: `GoneAtDock` in `ForgedMatrixTests`, `OuterPlanetsMatrixTests` and `SituationMatrixTests` (`bdock-recorded`).
-
----
-
-## ROUTE-GROUND-SECOND-STATION-NOT-TIMED: a supply route from the ground to one station and on to a second one misses the second by up to 1,941 km [FILED 2026-12-24 from `kerbin-ground-two-stations`; computed, not looked at in the game; supply routes, high; OPEN]
-
-- What the player sees: the first dock is right, the second is made in empty space.
-- Cause: a launch from the ground has two things to time, the turn of the ground and one station, and both go to the first station. A route that starts at a station waits docked until the next one is in place; this one does not.
-- Rows: `SecondStation` in `ForgedMatrixTests`.
 
 ---
 
@@ -169,13 +161,6 @@ Lane LP-3 reads the first line in the game on launch 0 and after ten years.
 - Second half, seen at Slate: where the docking recording starts on the approach itself there is no way to blend in, the approach plan was dropped and the ship drawn at its recorded place. The plan is kept now with no lead (`StationHasNoLead`): the ladder takes only launches within 1 s and the ship is drawn on the live station from the start of that recording.
 - Left: the plain schedule (no ladder, a looped mission with one station) still takes an error to both sides.
 - Tests: `StationLateLimitTests`, rows `tekto-two-stations` and `slate-station-long-stay`.
-
----
-
-## ROUTE-GROUND-LAUNCH-ON-THE-OTHER-PASS: a supply route from the ground to a tilted station also launches when the station passes the other way [FILED 2026-12-24 from `kerbin-ground-station-tilted`; computed, not looked at in the game; supply routes, low; OPEN]
-
-- What the player sees: on some launches the ship steps 199 m. A tilted orbit passes over the pad twice a day, once going north and once south; the recorded climb fits one of them.
-- Rows: `OtherPass` in `ForgedMatrixTests`.
 
 ---
 

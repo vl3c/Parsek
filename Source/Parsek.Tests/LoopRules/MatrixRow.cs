@@ -174,22 +174,10 @@ namespace Parsek.Tests.LoopRules
             S5FromMoon = "step 5.5", S5Stay = "step 5.6", S5Ground = "step 5.7", S5MoonToMoon = "step 5.9", S5Landing = "step 5.12", S6 = "step 6", S7 = "step 7";
 
         // Entries of docs/dev/todo-and-known-bugs.md.
-        internal const string ArrivalTurn = "REAIM-LANDING-ARRIVAL-TURN",
-            MovedLanding = "LOOP-EXTRA-LAPS-MOVE-A-LATER-LANDING";
+        internal const string ArrivalTurn = "REAIM-LANDING-ARRIVAL-TURN";
 
-        // A ship is drawn beside a live station as long as it was recorded beside it, and
-        // then on its own recorded path, with a step of as far as the station is from its recorded place: only an approach is
-        // blended.
-        internal const string Leaving = "LOOP-LEAVING-A-STATION-ENDS-IN-A-STEP";
-        // Back at the station it started from, the ship is drawn beside where that station's phase at the undock puts it, but
-        // the undock itself had changed the station's orbit.
-        internal const string Return = "ROUTE-RETURN-TO-START-STATION-OLD-PHASE";
         // The ruling Q4 of 2026-12-10 ("docks and disappears") is older than the design rule that no part is left out.
         internal const string GoneAtDock = "LOOP-HIDES-ITS-SHIP-AT-THE-FIRST-DOCK";
-        // Both timed parts of the launch are the first station's; the second one is never waited for.
-        internal const string SecondStation = "ROUTE-GROUND-SECOND-STATION-NOT-TIMED";
-        // The station passes over the pad twice a day, once going north and once going south; the flight fits one of them.
-        internal const string OtherPass = "ROUTE-GROUND-LAUNCH-ON-THE-OTHER-PASS";
         // MoonLaunchTiming refuses them by name: launch-from-the-ground-of-a-turning-moon-with-no-parking-orbit, and
         // moon-orbit-not-round. Both fly as recorded.
         internal const string MinmusGround = "LOOP-FROM-A-MOON-NOT-TIMED";
