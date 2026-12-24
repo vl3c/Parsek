@@ -41,7 +41,7 @@ Not released yet.
 - **The map icon of a looped ship no longer jumps away for a moment** as it leaves a planet for
   another one, or a moon on the way home. (LOOP-FROM-A-MOON-NOT-TIMED)
 - **Loops and routes to a moon, or home from it, launch about once a day,** when it stands over the
-  launch site as recorded. Minmus and other tilted moons take one small burn on the way. (MOON-TURN)
+  launch site or their station there fits; to Minmus with one small burn on the way. (MOON-TURN)
 - **A looped flight to another planet starts with a fresh launch when you switch it on,** never
   with a first ship that is already on its way. (REAIM-LAUNCH-BEFORE-LOOP-ANCHOR)
 - **A looped flight that burns hard on its way round the Sun now meets its target planet,** in orbit

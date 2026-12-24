@@ -240,7 +240,6 @@ namespace Parsek.Tests.LoopRules
 
         private static void GoesHigherLater(ForgedFlight f, List<Recording> mate)
         {
-
             Recording last = mate.Last(r => f.Tree.Recordings.ContainsKey(r.RecordingId));
             OrbitSegment on = last.OrbitSegments.Last(), higher = on;
             double burn = 0.5 * (on.startUT + on.endUT);
