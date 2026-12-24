@@ -88,11 +88,24 @@ tier = "nightly"
 # CHECKED 2026-12-22 (todo ROUTE-DOCKED-TIME-IN-RUN): the untrimmed route now runs 116.02 s, and
 # the trim to depot B leaves no docked stay inside the run, so `transit=61.64` and every other
 # pin here stays. New lines to expect: `Route run length: ... site=create` before the trim.
+#
+# 2026-12-24 (todo RESIDUALS-OF-ENTRIES-ARCHIVED-2026-11-07, not flown since): THE LOGISTICS BATCH
+# RUNS LAST, because this fixture is the only one whose recordings hold a ROUTE_ORIGIN_PROOF: the
+# cell RouteOriginProof_StartedDockedToNonKsc_ProducerLandsProof skips in RVR-1, H35, H38, H39,
+# H40, H73, H76 and H78 for want of one. The ordinary batch path (H35's), so 8 of the 47 cells
+# execute. Read off the fixture: recordings 39ac117a (origin C) and b9df0ee0 (origin A) both hold
+# a proof with bindState BoundAtUndock and both transport manifests; window 1 is initiator-shaped
+# (target 90564594 is its recording's own pid) and window 2 target-shaped with its partner
+# 2123618197 committed in another tree, so all three RouteProof_* cells have a subject here, which
+# no other host gives. Only RouteOriginProof_StartedOnRunway skips (no recording started
+# Prelaunch). Predicted: passed=7 skipped=40 (39 by attribute); pin it whole after the flight.
+# The batch runs after SaveGame, and its teardown puts that save back, so the armed routes block
+# reads the same bytes as before. About 5 s of wall.
 # =====================================================================================
 description = "RVR-24 (todo ROUTE-LOOP-TRIM, plan Step E): on rover-relay-c-recorded create RVR-7's two-stop relay route, trim it to start at the first depot (RouteCommand action=trim start=stop:1), send one cycle and jump to UT 1100: the route now runs from B to A only, B is debited 154.4 LiquidFuel and three stored parts, A is credited the same 154.4 (not the untrimmed 200) and three stored units, nothing is taken from the space center. RE-PINNED 2026-12-23 (owner ruling: an origin vessel pays at each stop only what lands there): no amount moves, the payment is read from the OriginPayment line. FLOWN GREEN `2026-12-23_1352`; live-proven before it on 2026-12-13_1402."
 instanceProfile = "stock-minimal"
 tags = ["seam-verbs", "logistics", "route-create", "route-trim", "route-delivery",
-        "recorded-fixture", "RVR-24"]
+        "recorded-fixture", "ingame-batch", "RVR-24"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/rover-relay-c-recorded"
@@ -119,6 +132,7 @@ steps = [
   { cmd = "ReadVesselResources", args = { pid = "4280917262", resources = "LiquidFuel", expect = "LiquidFuel:354.4", tolerance = "0.01" }, expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "90564594,4280917262", resources = "LiquidFuel", expect = "LiquidFuel:400", tolerance = "0.01" }, expect = "OK" },
   { cmd = "SaveGame",                                                         expect = "OK", budget = 120 },
+  { cmd = "RunTests",     args = { category = "Logistics" },                  expect = "OK", budget = 540 },
   { cmd = "FlushAndQuit",                                                     expect = "OK" },
 ]
 
@@ -167,6 +181,13 @@ required  = [
   "readvesselresources expect resource=LiquidFuel expected=45\\.6000 actual=45\\.6000 diff=-?0\\.0000 tolerance=0\\.0100 match=true",
   "readvesselresources expect resource=LiquidFuel expected=354\\.4000 actual=354\\.4000 diff=-?0\\.0000 tolerance=0\\.0100 match=true",
   "readvesselresources expect resource=LiquidFuel expected=400\\.0000 actual=400\\.0000 diff=-?0\\.0000 tolerance=0\\.0100 match=true",
+  # The Logistics batch: the docked-start proof cell, and the three window cells one host never had
+  # together. INTERIM split until the flight (header).
+  "BATCH_COMPLETE v1 total=47 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=Logistics scene=FLIGHT",
+  "PASSED: LogisticsRouteProducerRuntimeTests\\.RouteOriginProof_StartedDockedToNonKsc_ProducerLandsProof",
+  "RouteOriginProof_NonKsc: tree=88c012a6eed94bf09ff73397a4a31410 rec=(?:39ac117a8a8b4d61b1296983e7d538a8|b9df0ee00fd84831a0d9619b4e34fc97) partnerPid=[0-9]+ originRoot=(?:3466447829|701791207) bindState=BoundAtUndock pickup=Carried startRes=1 ",
+  "RouteProof_active-as-initiator: tree=88c012a6eed94bf09ff73397a4a31410 recording=39ac117a8a8b4d61b1296983e7d538a8 ",
+  "RouteProof_active-as-target: tree=88c012a6eed94bf09ff73397a4a31410 recording=b9df0ee00fd84831a0d9619b4e34fc97 ",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
