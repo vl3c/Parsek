@@ -216,10 +216,10 @@ namespace Parsek.Tests.LoopRules
             }
         }
 
-        private static string Method(string file, string signature)
+        private static string Method(string file, string signature, string folder = "Ghost")
         {
             string root = Path.Combine(FixtureCorpus.HarnessSavesRoot(), "..", "..", "..", "Source", "Parsek");
-            string text = SourceTextCache.ReadAllText(Path.GetFullPath(Path.Combine(root, "Ghost", file)));
+            string text = SourceTextCache.ReadAllText(Path.GetFullPath(Path.Combine(root, folder, file)));
             int from = text.IndexOf(signature, StringComparison.Ordinal);
             Assert.True(from >= 0, signature);
             int end = text.IndexOf("\n        }", from, StringComparison.Ordinal);
@@ -228,13 +228,11 @@ namespace Parsek.Tests.LoopRules
 
         // ------------------------------------------------------------------ places the game reads other than it draws
 
-        // OPEN PRODUCT BUG, pinned as it is. A loop that waits at the edge of its target holds the recorded time on the joint
-        // of two orbits. The draw takes the later orbit (TrajectoryMath.FindOrbitSegmentIndex, half open); the world position
-        // that the far watch, the zone distance and the near-ghost rule read takes the earlier one, the way round the Sun
-        // (ParsekFlightGhostPositioner.TryResolveOrbitWorldPosition, closed), which leaves the planet behind.
-        // When it is mended the distance is 0 and this cell is turned round.
+        // A loop that waits at the edge of its target holds the recorded time on the joint of two orbits. The draw takes the
+        // later orbit (TrajectoryMath.FindOrbitSegmentIndex, half open), and so does the world position that the far watch, the
+        // zone distance and the near-ghost rule read: the earlier one, the way round the Sun, leaves the planet behind.
         [Fact]
-        public void HeldAtTheEdge_TheReadPlaceDriftsFromTheDrawnOne()
+        public void HeldAtTheEdge_TheReadPlaceIsTheDrawnOne()
         {
             LoopFlight f = LoopFlight.Fixture(world, "duna-one-recorded").Loop();
             AuditWait w = RuleAudit.Run(f, 5).Launches.SelectMany(l => l.Waits).Where(x => x.Where == WaitWhere.Edge && x.Body == "Duna")
@@ -245,18 +243,19 @@ namespace Parsek.Tests.LoopRules
             {
                 ProbeGhost g = probe.Flight(w.LiveUT + after).Single(x => !x.NextCopy && x.Member == ship);
                 Assert.True(probe.ReadAtJoint(g.Member, w.LiveUT + after, g.ReplayUT, out Vector3d read));
-                return (read - g.Pos).magnitude / world.Row("Duna").Soi;
+                Assert.InRange((read - world.BodyPos("Duna", w.LiveUT + after)).magnitude, 0.0, 1.01 * world.Row("Duna").Soi);
+                return (read - g.Pos).magnitude;
             }
-            double late = Off(w.Seconds - 60.0);
-            output.WriteLine(w.Seconds + " s: " + Off(60.0) + " to " + late + " spheres");
-            Assert.True(late > 1.0, late + " spheres");
+            double early = Off(60.0), late = Off(w.Seconds - 60.0);
+            output.WriteLine(w.Seconds + " s: " + early + " to " + late + " m");
+            Assert.True(early < 1.0 && late < 1.0, early + " to " + late + " m");
         }
 
-        // OPEN PRODUCT BUG, pinned as it is. A ship that circles inside the stretch of its approach to a station is drawn
-        // carried round the orbit (GhostPlaybackEngine.SetCirclingScope), but the read asks HasCircledAwayFromStation first
-        // (ResolveQueryCircling), which is false from the start of that stretch on, so it reads the ship as standing still.
+        // A ship that circles inside the stretch of its approach to a station is drawn carried round the orbit
+        // (GhostPlaybackEngine.SetCirclingScope). It has not circled away from a station there, so the read must not make that
+        // its condition. The read takes the game's clock, which no test has: the one line that decides is held to its source.
         [Fact]
-        public void CirclingDuringAnApproach_IsReadAsNotCircling()
+        public void CirclingDuringAnApproach_IsReadAsCircling()
         {
             LoopFlight f = LoopFlight.Fixture(world, "station-trio-recorded").AsRoute();
             AuditWait w = RuleAudit.Run(f, 3).Launches.SelectMany(l => l.Waits).Where(x => x.Where == WaitWhere.Circling)
@@ -265,6 +264,8 @@ namespace Parsek.Tests.LoopRules
             ProbeGhost g = new ReplayProbe(f).Flight(live).First(x => Math.Abs(x.ReplayUT - w.ReplayUT) < 1.0);
             Assert.True(GhostPlaybackLogic.TryGetCirclingOrbit(g.Member, f.Committed[g.Member], live, g.ReplayUT, f.Units, out _));
             Assert.False(GhostPlaybackLogic.HasCircledAwayFromStation(g.Member, f.Committed[g.Member], live, g.ReplayUT, f.Units));
+            string read = Method("ParsekFlightGhostPositioner.Circling.cs", "private LoopCircling ResolveQueryCircling(", "Controllers");
+            Assert.Contains("return GhostPlaybackLogic.TryGetCirclingOrbit(", read);
         }
 
         // Station A, B and back to A: the undock from A changed A's orbit, so A's phase at the undock (StartStationPhase.BiasSeconds)

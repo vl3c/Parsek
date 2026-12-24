@@ -44,6 +44,12 @@ When referencing prior item numbers from source comments or plans, consult the r
 - Left: the map draws the recorded place and the flight scene the live station's side, so they differ by how far the live station is from its recorded place: at most 48 m (`station-direct-recorded`), 7.8 km (`station-stay-recorded`) and 11 km (`station-trio-recorded`).
 - Test: `ReplayProbeTests.BesideAStationOfTheSameFlight_TheMarkerStandsWithTheGhost`. To fly: LSD-12, LSD-14 or LSD-18 with a map geometry dump after the undock.
 
+## ~~FAR-WATCH-READS-ANOTHER-PLACE-IN-A-WAIT~~: during a wait the far watch reads the looped ship at another place than it is drawn [FILED from the situation tests and FIXED 2026-12-24 (1.0.6), branch `local/seams`; far watch, zone distances, medium; no flight yet]
+
+- Cause A: a wait at the edge of a planet's space holds the clock on the joint of two orbits. The drawing takes the later orbit, the read place took the earlier one, round the Sun, and stayed behind by more than the planet's sphere in the 56,697 s wait of `duna-one-recorded`. `TryResolveOrbitWorldPosition` now asks `FindOrbitSegmentIndex` first, like the drawing.
+- Cause B: a ship that circles inside its approach to a station is drawn carried round its orbit, but the read asked `HasCircledAwayFromStation` first and took it as standing still. `ResolveQueryCircling` now returns what `TryGetCirclingOrbit` says.
+- Tests: `ReplayProbeTests.HeldAtTheEdge_TheReadPlaceIsTheDrawnOne` (0 m) and `CirclingDuringAnApproach_IsReadAsCircling`.
+
 ## LOOP-SHIP-BLINKS-BESIDE-A-STATION: about 3 s after an undock a replayed ship stands km away for a frame or two [FILED 2026-12-24 from the situation tests; computed, not looked at in the game; mission loops and supply routes, low]
 
 The recorder writes one 0.04 s piece of the ship's own path about 3.3 s after an undock, between two pieces recorded beside the station (`station-direct-recorded`, `station-trio-recorded`, `station-stay-recorded`). That piece is drawn on the ship's own path, 0.3 to 13 km from the live station, and the next one beside it again. `StationLeaveBlend` only reads over it to find the end of the stretch. Proposed: draw a piece shorter than `LoopStationAnchor.RunGapToleranceSeconds` between two pieces beside the same station beside that station too.

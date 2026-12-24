@@ -311,6 +311,8 @@ Not released yet.
   before the dock. (ROUTE-RETURN-TO-START-STATION-OLD-PHASE)
 - **The map icon of a looped ship beside a station now stays with the ship,** no longer up to
   1,400 km away. (LOOP-MAP-MARKER-OFF-BESIDE-A-STATION)
+- **Watching a looped ship from afar now follows it through its waits,** at a planet's edge and
+  while it circles toward a station. (FAR-WATCH-READS-ANOTHER-PLACE-IN-A-WAIT)
 - **A looped mission that starts in orbit and docks with one station now launches on a schedule of
   that station's passes,** meeting the station where it is on every run.
 - **Some looped landings flown straight to another planet no longer jump where they arrive,**

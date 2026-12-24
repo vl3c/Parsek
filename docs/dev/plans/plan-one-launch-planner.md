@@ -146,6 +146,7 @@ Each is a todo entry of that name in `docs/dev/todo-and-known-bugs.md`, which ho
 | ~~`LOOP-LEAVING-A-STATION-ENDS-IN-A-STEP`~~ | BUILT 2026-12-24 (`local/seams`): the ship goes over from the live station to its own path in 20 s or more |
 | ~~`ROUTE-RETURN-TO-START-STATION-OLD-PHASE`~~ | BUILT 2026-12-24 (`local/seams`): back at Station A the ship reads its phase at that dock |
 | ~~`LOOP-MAP-MARKER-OFF-BESIDE-A-STATION`~~ | BUILT 2026-12-24 (`local/seams`): the marker beside a station of the same flight turns with the loop |
+| ~~`FAR-WATCH-READS-ANOTHER-PLACE-IN-A-WAIT`~~ | BUILT 2026-12-24 (`local/seams`): in a wait the far watch reads the drawn place |
 | `LOOP-SHIP-BLINKS-BESIDE-A-STATION` | a frame or two on its own path 3 s after an undock; open |
 | `REAIM-LANDING-CONTROLLED-CHILD-TURN`, `REAIM-LATER-PIECE-TURN`, `REAIM-LANDING-ARRIVAL-TURN` | the landing shapes that still jump at the target's edge |
 | ~~`FAR-WATCH-LOOPED-DEBRIS-HELD-AT-END`~~ | done: the watch reads a dropped stage's place from its ship's loop clock; lane FW-39 green |

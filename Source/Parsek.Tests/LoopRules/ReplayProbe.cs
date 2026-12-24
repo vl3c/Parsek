@@ -272,26 +272,15 @@ namespace Parsek.Tests.LoopRules
                     CarryRound(ref g, live, circling, state);
                 return g;
             }
-            if (positioner.TryResolvePlaybackWorldPosition(i, drawn, state, DrawnSideOfJoint(drawn, ut), out Vector3d at))
+            if (positioner.TryResolvePlaybackWorldPosition(i, drawn, state, ut, out Vector3d at))
                 g.Pos = at.xzy + world.BodyPos(g.Body, live);
             else
                 g.Reason = Unplaced;
             return g;
         }
 
-        /// <summary>
-        /// The draw takes the later of two orbits that meet at an instant (<c>FindOrbitSegmentIndex</c>), and a wait at the
-        /// edge of a sphere stands exactly on that instant. The world-position read takes the earlier one, so it is asked a
-        /// moment later there: this class says where the ghost is drawn. <see cref="ReadAtJoint"/> is the read's own answer.
-        /// </summary>
-        private static double DrawnSideOfJoint(IPlaybackTrajectory drawn, double ut)
-        {
-            int k = TrajectoryMath.FindOrbitSegmentIndex(drawn.OrbitSegments, ut);
-            return k > 0 && drawn.OrbitSegments[k].startUT == ut && drawn.OrbitSegments[k - 1].endUT >= ut ? ut + 1e-6 : ut;
-        }
-
         /// <summary>What the far watch, the zone distance and the near-ghost rule read for a member with no wait or
-        /// approach of its own, relative to the Sun, unmoved off an orbit joint. False when refused.</summary>
+        /// approach of its own, relative to the Sun. False when refused.</summary>
         internal bool ReadAtJoint(int i, double live, double ut, out Vector3d pos)
         {
             pos = Vector3d.zero;
