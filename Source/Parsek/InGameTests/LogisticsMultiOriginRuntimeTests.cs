@@ -281,6 +281,11 @@ namespace Parsek.InGameTests
                         $">= {PickupAmountB.ToString("R", IC)}); cannot exercise the short-source hold");
                 double depotAStoredBefore = new LiveOriginCargoProbe(depotA, false).ProbeResourceStored(LiquidFuelName);
 
+                // The station needs room: with none, the run is held as "destination full" and
+                // no source is asked. Taken last, so no skip above leaves its tanks drained.
+                var deliveryTankSnap = SnapshotAndClearDeliveryTarget(
+                    deliveryTarget, PickupAmountA + PickupAmountB);
+
                 string treeId = "ingame-mo-short-tree-" + Guid.NewGuid().ToString("N").Substring(0, 8);
                 string routeId = "ingame-mo-short-id-" + Guid.NewGuid().ToString("N").Substring(0, 8);
 
@@ -298,6 +303,7 @@ namespace Parsek.InGameTests
                     {
                         RestoreProtoLiquidFuel(protoSnapA);
                         RestoreProtoLiquidFuel(protoSnapB);
+                        RestoreLoadedLiquidFuel(deliveryTankSnap);
                     },
                     assertions: capturedLog =>
                     {

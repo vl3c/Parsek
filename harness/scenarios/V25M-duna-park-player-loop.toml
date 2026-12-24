@@ -556,58 +556,11 @@ D14 = ["duna", "scene-flight", "sandbox"]
 # PLACEMENT IS LOAD-BEARING (hlib.validate_spec rejects a bare allowedAnomalies written
 # after any [expectations.<sub>] header).
 #
-# THE SWEEP SHIPPED FULLY ARMED, ON PURPOSE, AND THIS LANE RED BECAUSE OF IT. V24W -
-# same fixture family, same tracers, a multi-window drive - measured
-# `hitCounts {icon-teleport: 65, icon-off-orbit: 2, loop-seam-teleport: 2}` and red on a
-# list that had shipped empty; that red is the reason those three counts are known at all.
-# Pre-tolerating anything here would have destroyed the same measurement on a subject whose
-# geometry (a heliocentric park, then a 136 s burn gap, then a cross-parent arrival) had
-# never been sampled. The S1.4 rule is explicit: a token is re-added WITH the flight that
-# shows it - and `2026-08-26_1744` is that flight. It measured
-# `hitCounts = {icon-teleport: 4, icon-off-orbit: 2}` and NOTHING ELSE: this shape does
-# NOT raise `loop-seam-teleport` at all, which is a real difference from V24W and is why
-# that token is deliberately absent below rather than copied across from a sibling.
-#
-# THE COUNTS ARE TINY - 4 and 2, against V24W's 65 - and that is the expected direction:
-# this lane's clock moves in three instantaneous TimeJumps rather than a commanded rails
-# stair, so the probe's filed above-warp1000 over-sensitivity is barely exercised.
-#
-# CEILING ARITHMETIC, recorded as prose per the V24W convention because the ceilings
-# CANNOT BE DECLARED while the whole-suite inert-budget invariant stands (V24W header
-# section 6 carries that argument in full and it is unchanged): at 2x measured the
-# ceilings would be `icon-teleport` 8 and `icon-off-orbit` 4. 2x, not V24W's 4x on the
-# small tokens, precisely BECAUSE these counts are small and single-sourced - a 4x band
-# on a count of 2 tolerates almost any regression, whereas 2x still reds a doubling.
-# Reading 2 either reproduces 4 / 2 or the ceiling arithmetic is re-derived off the pair.
-# READING 2 (`2026-08-26_1817`) MEASURED 4 / 1 - both inside the ceilings, so 8 / 4 stand
-# off the pair. It also raised ONE NEW token, `line-blink` x1, and red on it: the S1.4
-# rule doing to this lane exactly what it did to V24W. Tolerated below WITH that flight.
-allowedAnomalies = [
-  # 4 raises, `2026-08-26_1744`. The probe's icon-jump/icon-teleport threshold has a
-  # FILED, unfixed over-sensitivity above warp1000; this lane reaches it only through
-  # its three TimeJump windows, hence 4 rather than V24W's 65. Ceiling 8 (2x measured)
-  # pending the budget-mechanism allowlist move.
-  "icon-teleport",
-  # 2 raises, `2026-08-26_1744`. The ghost-proto creation-frame trigger the
-  # V14T/V15T/V16T family measured as parent-independent - and this lane measures the
-  # SAME count of 2 as V24W on a completely different departure class, which is the
-  # first cross-class corroboration that the trigger is per-creation and not per-shape.
-  # Ceiling 4 (2x measured) pending the same move.
-  "icon-off-orbit",
-  # 1 raise, `2026-08-26_1817` (reading 2; reading 1 with the IDENTICAL jump triple
-  # raised zero - the shape is timing-dependent, not deterministic). Mechanism read
-  # straight off the trace: the third arrival jump landed currentUT 43 s past the
-  # APPLIED segment's end bound, the proto line went dark with
-  # reason=stale-segment-awaiting-reseed (which stamps NO RenderWindowCoverage BY
-  # CONTRACT - its 'outside bounds' is the applied bounds LAGGING inside the window,
-  # not a window measurement), and 3 frames later the reseed landed and the line relit
-  # via director-stockconic-visible. The windowTransitionExempt half-proof therefore
-  # CANNOT apply (priorToggleVerdict=Other) and the raise is the instrument working:
-  # a real ~3-frame dark gap at a discontinuous clock step. Filed as todo
-  # RESEED-LAG-DARK-GAP-AT-CLOCK-JUMP (genuine minor render transient; also reachable
-  # by high-warp overrun in free play). Ceiling 2 (2x measured) pending the same move.
-  "line-blink",
-]
+# NOTHING IS TOLERATED. The list held icon-teleport, icon-off-orbit and line-blink from
+# August to 2026-12-24 (measured 4 / 2 / 1 then). The archive reads zero of all three in
+# the six flights from `2026-12-22_1106` to `2026-12-23_2030`; before that one
+# icon-teleport a flight, and none of the other two since November.
+allowedAnomalies = []
 
 [expectations.recordings]
 # A BRACKET, NOT A PIN. The fixture ships 14 `.prec` sidecars and 14 RECORDING nodes,
