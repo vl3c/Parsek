@@ -6,6 +6,7 @@ id = "LP-13-minmus-station-three-launches"
 # air. The save's ship flies nearly on the station's orbit; at launch 1 it had the station loaded, and every jump in
 # time carried both along it. Since then a launch that has left keeps its time and its wait (`MoonStationTests.
 # AShipOnItsWay_FliesOnAsItLeft_WhenItsStationIsMoved`), and the player's ship here is a Jumping Flea on the pad, as in LP-7.
+# LIVE-PROVEN `2026-12-24_1413` (attempt 1, 261 s, 2e05f0e47).
 #
 # RULES (docs/dev/route-and-loop-rules.md sections 6 and 16): a flight that flew a round, level low orbit may
 # leave it at any point of the lap (owner, 2026-12-24 10:57Z). So the launch is timed to the station and to the
@@ -35,12 +36,12 @@ id = "LP-13-minmus-station-three-launches"
 #   2 waits: explicit-UT.                      3 dwells: 12 s at 1x a stop.
 #   4/5 not applicable.                        6 fail fast: retry "none", deterministic.
 #   7 windows: exact recording count.          8 tier: operator; expected wall about 420 s.
-#   9 flight_efficiency.py owed.
+#   9 flight_efficiency.py owed; first green wall 261 s.
 # =====================================================================================
 tier = "operator"
-description = "NOT GREEN YET. Loops the recorded flight from the pad to a station round Minmus (minmus-station-recorded) for three launches running: each waits a part of a lap in the ship's low orbit and then reaches Minmus with no step, where the loop used to miss it by 0.06 to 0.23 of its space."
+description = "Loops the recorded flight from the pad to a station round Minmus (minmus-station-recorded) for three launches running: each waits a part of a lap in the ship's low orbit and then reaches Minmus with no step, where the loop used to miss it by 0.06 to 0.23 of its space."
 instanceProfile = "stock-minimal"
-tags = ["LP-13", "player-loop", "loop-playback", "zero-drift", "seam-census", "station", "low-orbit", "kerbin", "minmus", "map-render", "pending-flight"]
+tags = ["LP-13", "player-loop", "loop-playback", "zero-drift", "seam-census", "station", "low-orbit", "kerbin", "minmus", "map-render", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/minmus-station-recorded"
