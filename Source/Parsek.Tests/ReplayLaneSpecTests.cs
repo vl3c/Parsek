@@ -7,6 +7,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Parsek.InGameTests;
 using Parsek.MapRender;
+using Parsek.Reaim;
 using Parsek.Tests.LoopRules;
 using Xunit;
 
@@ -265,6 +266,9 @@ namespace Parsek.Tests
                             .Append((m.LiveAt(cycle, e.UT) - at).ToString("F1", IC)).Append(' ').Append(c.Verdict).Append(' ')
                             .Append(c.Ratio.ToString("F4", IC));
                     }
+                    foreach (KeptFirstLeg.LeftOutTurns cut in m.Unit.ReaimPlan?.KeptLeg?.Cuts ?? Array.Empty<KeptFirstLeg.LeftOutTurns>())
+                        o.Append("\n  ").Append(label).Append(" turns left out +").Append((m.LiveAt(cycle, cut.StartUT - 0.1) - at).ToString("F1", IC))
+                            .Append(" of ").Append(cut.LengthSeconds.ToString("F1", IC));
                     // A window that lifts off early is a launch of its own on this clock until the ship leaves the planet.
                     double from = m.Unit.FliesAimedOrbits ? m.Edges()[0].UT : double.NegativeInfinity;
                     foreach (int i in m.ShipRows().Where(r => m.Committed[r].EndUT > from))

@@ -110,7 +110,7 @@ is theirs.
 | 2e | A flight from one station by the ground to another round the same body (row `ground-between-stations`) leaves when the first one passes over the recorded ground (`StationOverhead.TryReadExactPass`) and waits for the second in its low orbit after the climb (`LowOrbitLaunch` with a start station), or on the ground (`GroundWaitLaunch`), loops and routes | such a flight leaves the real A, lands on its place and docks with the real B; it jumped 170 to 990 km | BUILT 2026-12-24, lane FFL-41 (made-up flight, a loop) written, not flown (todo STATION-GROUND-STATION). Not timed: a third station, or the same one twice |
 | 3 | True transfer windows for routes (`trueWindowsFromUT`), for every route from its next launch, and routes that start on a moon; loops switched on before 1.0.6 take the new timing too | routes stop drifting off the window | BUILT 2026-12-24, ten lanes green; a route or loop from a moon that ends at a station, on the ground or at moons of the target BUILT the same day, its own lanes green; starts on the ground of Minmus without an orbit there, and on moons with a stretched orbit, BUILT the same day; from a moon of a moon (Outer Planets Tal) the ship is aimed past both moons, BUILT the same day, lanes FFL-14 and FFL-15 owed |
 | 4 | One result per launch between planets too (section 7) | time between deliveries when a route is created | PR 1 to 5 and the time between deliveries of PR 6 BUILT 2026-12-24 |
-| 5 | The design rule in full (4.3) | no standing at the edge of a planet's space, except as the last resort; shorter waits | open; a landing on Moho or on a costly window turns its way in, other planet landings arrive later instead of waiting, with the other ships of the mission there, and a flight to one moon of the target arrives when that moon has come round, aimed at it once more on its last coast (part C, 2026-12-24), at both of them for a moon of a moon (Tal, the same day; lane FFL-6 green); stations, several moons and the few launches that cannot arrive as late as the moon needs still wait there |
+| 5 | The design rule in full (4.3) | no standing at the edge of a planet's space, except as the last resort; shorter waits | open; whole turns of a wait round the Sun before a big burn are left out (2026-12-24); a landing on Moho or on a costly window turns its way in, other planet landings arrive later instead of waiting, with the other ships of the mission there, and a flight to one moon of the target arrives when that moon has come round, aimed at it once more on its last coast (part C, 2026-12-24), at both of them for a moon of a moon (Tal, the same day; lane FFL-6 green); stations, several moons and the few launches that cannot arrive as late as the moon needs still wait there |
 | 6 | New arcs round the Sun between kept parts, for slingshot missions | slingshot missions loop and can be routes | the pieces, the search, the launches and the drawing of one are built (`Reaim/Tour*.cs`, `Missions/MissionTour.cs`, `plan-slingshot-missions.md`) and loops fly them, as the row `tour` of the table of launch methods; next are waits in an orbit or on the ground for a moon and a landing place, then docks, so that routes get it |
 | 7 | Copies that overlap, moon tours (4.4) | far planets are served at every window | open |
 | 8 | Proving flights and documents (4.5) | - | runs beside the steps |
@@ -199,8 +199,9 @@ Rules: `docs/dev/route-and-loop-rules.md`. The detail is in the plan named.
    model it costs at most 41 m/s for Minmus, 130 Pol, 160 Gilly, 560 Bop from a low orbit round the planet.
    A landing on the moon comes down up to 168 km beside its place after laps changed round the planet
    (`kerbin-mun-landing` in `ForgedMatrixTests`): `LandingAfterLaps` moves landings on the planet only.
-4. Shorter waits, one lap for every kind: whole turns round the Sun left out
-   (`plan-reaim-two-arc-trips.md` step 5, lane on `moho2-landing-stock`), and waits round one planet.
+4. Shorter waits, one lap for every kind: ~~whole turns round the Sun left out~~ built 2026-12-24, for a wait
+   before a big burn (`plan-reaim-two-arc-trips.md` step 5, lanes LH-3 and LP-6) and for a trip of more than a
+   turn with no burn (step 6 there, lane LP-15); waits round one planet are open.
 5. ~~Landings, stations and moons at the other planet for flights that leave a moon.~~ Built 2026-12-24
    (`plan-reaim-moon-launch.md` section 15); a recorded flight of that shape and its lanes are owed.
 6. Docked stays in orbit cut to the station's lap in every shape, not only the round trip and A to B
@@ -238,9 +239,8 @@ Stops in orbit of a looped mission stay as recorded apart from item 4 (row L5).
 - Step 6 (design: `plan-slingshot-missions.md`): slingshot missions (`FLYBY-SEAM-CENSUS-MISSES-JUMPS`), and steps 6 to 8 of
   `plan-reaim-two-arc-trips.md`: transfers of more than 1.5 turns, fast open paths round the Sun,
   flights that start round the Sun. The last three each need a recording lane first, authored
-  2026-12-24 and all three recorded: TOF-1 (Duna in 1.6 turns, `duna-slow-trip-recorded`: the re-aim
-  refuses it as more than one turn, so the loop repeats the recorded path and steps 322 spheres at
-  Kerbin's edge), TOF-2 (Jool on an open Sun path in 0.36 of the usual time, `jool-fast-trip-recorded`:
+  2026-12-24 and all three recorded: TOF-1 (Duna in 1.6 turns, `duna-slow-trip-recorded`: built
+  the same day, its whole turn is left out and the rest is aimed, 4.3 item 4), TOF-2 (Jool on an open Sun path in 0.36 of the usual time, `jool-fast-trip-recorded`:
   the re-aim takes it but throws away every open path, so three launches of five step 96 to 255 spheres
   at Kerbin's edge and the other two are aimed on a stretched closed path, corners of 118 to 164 degrees;
   0.3 asks for more than the ship holds) and SUN-1 (from a Sun orbit to Dres,
