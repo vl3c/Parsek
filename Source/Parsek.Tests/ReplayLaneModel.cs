@@ -47,6 +47,7 @@ namespace Parsek.Tests
             ReaimPlaybackResolver.Shared.ClearOverridesForTesting();
             OptimizerRepeatPassSweepTests.Reset();
             OptimizerRepeatPassSweepTests.LoadFixture(dir);
+            VesselNameStore.Load(FixtureCorpus.ScenarioNode(dir)); // the links from a recorded vessel to the one it is now
             // The game loads the save through the optimizer: a row it cuts plays under a new id.
             CommittedListOptimizer.RunOptimizationPass();
             Committed = RecordingStore.CommittedRecordings.ToList();

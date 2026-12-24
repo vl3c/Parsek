@@ -1,0 +1,123 @@
+schema = 1
+id = "DSI-2-ike-station-dock-record"
+tier = "operator"
+# =====================================================================================
+# DSI-2: A SHIP FROM KERBIN'S GROUND THAT CALLED AT A DUNA STATION AND WENT ON TO IKE DOCKS WITH
+# A STATION THERE (plan-routes-1-0-6.md T5.0d; DSI-1 is the flight before it).
+#
+# AUTHORED 2026-12-24, NEVER FLOWN.
+#
+# WHY. No recorded flight docks at a moon of another planet: the "station round a far moon" rows
+# of the rule tables stand on made-up flights alone. `ike-first-station`
+# (harness/tools/build_second_station.py) is `duna-station-ike-recorded`, the ship DSI-1 left in
+# a 47 km Ike orbit, plus `Ike Station`, whose port drifts onto the ship's free one: 8 m at
+# 0.15 m/s, as in MDK-1 and DSS-1. The ship's RCS switch is off in the save (it was on).
+#
+# THE CARGO is MonoPropellant. DSI-1's ship staged its engine and tanks away, so a capsule with
+# 30 units is all that is left; 20 go into a side tank of the station with room for just that.
+#
+# THE ROUTE, no mission, is MDK-1's. The save holds the committed tree and the copy its ship was
+# still recording into (`isActive = True`), so the load itself takes the copy up again, in the
+# last recording `e20bd4f7`; the commit keeps that row and appends the later flight as the
+# chain's next piece (split rules version 4). New against MDK-1: that row already ends in a
+# branch of its own (the stage it dropped), and the dock gives the later piece a second one. No
+# StopRecording / DiscardTree before the dock: that would drop the copy. Harvest it as
+# `ike-station-recorded`:
+#   python tools/harvest_bdock_station.py --save-dir results/<runId>_save \
+#     --target-name ike-station-recorded --expect-situation ORBITING --keep-parsek
+# Readers: a route and a loop from Kerbin's ground to a station round a moon of another planet,
+# with a stop at that planet's own station on the way.
+#
+# FAST-LANE CHECKLIST: (1) no committed host holds a dock at Ike; (2) explicit-UT waits; (3)
+# 105 s of 1x, about 53 of them the drift; (4-5) no burn, no coast; (6) with no dock the transfer
+# finds no tank `2710033003` aboard and the lane is driver INVALID at once; (7) wide counts until
+# the first green flight; (8) about 3 to 4 min of wall, as MDK-1.
+#
+# DRY-CHECKED: harness/lib/test_second_station.py (the geometry and the tide from the committed
+# bytes, and every pattern below against lines built from their C# format strings).
+# =====================================================================================
+description = "DSI-2: the ship that flew from Kerbin's ground to a Duna station and on to Ike meets an Ike station, docks by drift, hands over 20 MonoPropellant and undocks, all in the one tree. A fixture producer."
+instanceProfile = "stock-minimal"
+tags = ["dock", "undock", "ike", "logistics", "tree-continuation", "fixture-producer", "pending-flight", "DSI-2"]
+
+[fixture]
+saveTemplate = "fixtures/saves/ike-first-station"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",            args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "SetSetting",          args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  # The saved tree goes on; no new one starts.
+  { cmd = "StartRecording",                                                               expect = "OK", budget = 180 },
+  { cmd = "RecordingState",                                                               expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "dsi2-drift" },                         expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "72365455", maxRate = "1" },                 expect = "OK", budget = 240 },
+  # The station's tank (build_second_station.py prints it), a side one, 20 short of full.
+  { cmd = "PartAction",          args = { button = "transfer", part = "rcsTankRadialLong", partPid = "2710033003", resource = "MonoPropellant" }, expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "dsi2-undock" },                        expect = "OK" },
+  { cmd = "PartAction",          args = { button = "undock" }, label = "und",             expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "72365470", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "ReadVesselResources", args = { pid = "${und.newPid}", resources = "MonoPropellant", expect = "MonoPropellant:50", tolerance = "0.01" }, expect = "OK" },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "CommitTree",                                                                   expect = "OK", budget = 120 },
+  # CommitTree re-takes the committed tree for the still-active ship (a clone); drop it.
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "DiscardTree",                                                                  expect = "OK" },
+  { cmd = "ListHandles",         args = { kind = "committed" }, label = "c0",             expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "dsi2-committed-${c0.count}" },         expect = "OK" },
+  { cmd = "SaveGame",            args = { name = "persistent" },                          expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                 expect = "OK" },
+]
+
+[dimensionsCovered]
+# Boot facts only (CLAIM-IS-NOT-GATE) before the first flight.
+D14 = ["ike", "sandbox", "scene-flight", "warp-1x"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The host's 18 plus the piece up to the dock, the docked pair, the ship and the station after
+# it: 22. Pinned after flight 1.
+count = { min = 21, max = 23 }
+
+[expectations.recordings.structure]
+# Report-only until the first green flight is read.
+trees          = { min = 1, max = 1 }
+committedTrees = { min = 1, max = 1 }
+recordings     = { min = 21, max = 23 }
+branchPoints   = { Dock = { min = 2, max = 2 }, Undock = { min = 2, max = 2 } }
+
+[expectations.logContracts]
+required = [
+  # The saved copy of the tree goes on, in the ship's last recording.
+  "OnLoad: re-armed the save's committed-tree restore attempt for tree 'Duna Supply 1' id=3daf0cff159d413794c626137cd81002 from the save's committed copy \\(committedRecordings=18 ",
+  "RestoreActiveTreeFromPending: resumed recording tree 'Duna Supply 1' activeRec='e20bd4f72c2743118d5508dbc2061140' vessel='Duna Supply 1' pid=1567898946 at UT=723653[67][0-9]\\.[0-9]",
+  "startrecording recordingId=e20bd4f72c2743118d5508dbc2061140 already=true",
+  # The dock is the station's, and the route proof of the stop is whole.
+  "Route proof dock window captured: child=[\\w-]+ window=[^ \\r\\n]+ targetPid=2710533000 kind=DockingPort transportParts=7 endpointParts=5 ",
+  "partaction applied button=transfer pid=1567898946 part='rcsTankRadialLong' partId=1710033003 [^\\r\\n]* resource=MonoPropellant moved=20\\.0000 sources=[1-9] destBefore=30\\.0000 destAfter=50\\.0000 destMax=50\\.0000",
+  "(?s)MISSIONMARK label=dsi2-undock .*?Route proof dock window completed on undock: parent=[\\w-]+ ut=723654[567][0-9]",
+  # The commit keeps the flown rows and appends the new flight to their chain.
+  "CommitTree: split rules v4 append: later flight of 'e20bd4f72c2743118d5508dbc2061140' \\(tree=3daf0cff159d413794c626137cd81002\\) appended as '[0-9a-f]{32}' chain=c2cabc12727d4417acb08c24f15733d6:4 ",
+  "committree committed=true",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "startrecording recordingId=[\\w-]+ already=false",
+  "partaction rejected",
+]
+
+[runtime]
+# LoadGame 300, the start 180, the waits 240 and 120, the commit and the save 120 each.
+budgetSeconds = 1800
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

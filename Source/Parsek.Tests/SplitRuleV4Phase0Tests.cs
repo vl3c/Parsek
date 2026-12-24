@@ -1019,7 +1019,7 @@ namespace Parsek.Tests
         /// <summary>The fixtures where the Re-Fly cut itself spaces a kept L1 out (accepted, 3.2).</summary>
         private static readonly HashSet<string> SpacedFromTheReFlyCut = new HashSet<string>(StringComparer.Ordinal)
         {
-            "interbody-route-recorded", "minmus-dock-ship-recorded", "minmus-first-station",
+            "interbody-route-recorded", "minmus-dock-ship-recorded", "minmus-first-station", "minmus-station-recorded",
         };
 
         [Fact]

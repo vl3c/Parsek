@@ -129,7 +129,7 @@ count = { min = 1, max = 8 }
 
 [expectations.logContracts]
 required = [
-  "cheatteleport direct: [^\\r\\n]*body=Sun ",
+  "cheatteleport direct: [^\\r\\n]*to=Sun bodyIndex=0 sma=25000000000 ",
   "startrecording recordingId=[\\w-]+ already=false",
   "SOI change boundary suppressed in tree mode: Sun to Dres",
   "CommitTreeFlight: starting tree commit at UT=",
