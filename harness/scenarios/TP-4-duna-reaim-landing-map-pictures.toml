@@ -139,7 +139,10 @@ steps = [
   { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "true" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
   { cmd = "EnterMapView", expect = "OK", budget = 60 },
-  { cmd = "MissionConfig", args = { tree = "ced7848157674b8ea19311377c0f6fbc", loop = "true" }, expect = "OK" },
+  # olderClock: the loop as a save from before the true transfer windows holds it, which is also the clock a
+  # supply route flies. It keeps the descent trigger, which a loop switched on
+  # now no longer flies on this fixture (LH-3 flies that one).
+  { cmd = "MissionConfig", args = { tree = "ced7848157674b8ea19311377c0f6fbc", loop = "true", olderClock = "true" }, expect = "OK" },
   { cmd = "StartLoopPlayback", args = { tree = "ced7848157674b8ea19311377c0f6fbc" }, expect = "OK", budget = 300 },
   # INSTANT c1-transfer at UT 5355451927: mid heliocentric transfer, the midpoint of V25M's departure D0 5,350,759,909.58 and the recorded-map Duna SOI entry 5,360,143,945.17
   { cmd = "TimeJump", args = { ut = "5355451927" }, expect = "OK", budget = 300 },

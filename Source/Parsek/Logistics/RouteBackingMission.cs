@@ -1919,6 +1919,12 @@ namespace Parsek.Logistics
                 CopyLadderChain(route, mission, currentUT);
                 mission.RouteReturnDockUT = ResolveReturnDockUT(route, destination.StopIndex);
             }
+            else if (destination.Found && StationLadder.GroundLaunchesTurn && route.Stops.Count == 1
+                && (route.IsKscOrigin || route.Origin.IsSurface))
+            {
+                CopyLadderChain(route, mission, currentUT);
+                mission.RouteLaunchesFromGround = true;
+            }
 
             // The docked time the loop leaves out. Handed over only while the route runs the cut
             // run: an unswitched route keeps its recorded timing until RouteStaySwitch moves it.

@@ -14,27 +14,37 @@ namespace Parsek
     // phasing knob uses (GhostPlaybackState.bodyFixedShiftSeconds): at the launch side that knob's own
     // formula, (live - launch) - (loopUT - spanStart), is exactly minus the removed time.
     //
-    // Before the first cut (the climb) the removed time is 0, so the launch stays on its pad. Past the
-    // sphere-of-influence exit nothing is shifted: destination-side cuts and holds have their own rule.
+    // Before the first cut (the climb) the removed time is 0, so the launch stays on its pad. From the
+    // sphere-of-influence exit to the arrival at the target nothing is shifted.
+    //
+    // At the target the same thing happens the other way round (todo REAIM-LANDING-CAPTURE-BURN-STEP):
+    // the re-timer (DestinationLoiterTrim) stands the planet right for the landing, after the cut, so it is
+    // the samples BEFORE the cut that are off their orbits, by the time still to be cut (ArrivalCutShift).
     internal static partial class GhostPlaybackLogic
     {
         /// <summary>
         /// The body-fixed shift (seconds) of recorded time <paramref name="loopUT"/> on the launch side of
         /// cycle <paramref name="cycle"/> of <paramref name="unit"/>: minus the loiter time cut before it,
         /// plus that cycle's wait in the parking orbit of a launch moon; 0 before either, past
-        /// <see cref="LoopUnit.LaunchCutShiftEndUT"/> and on every unit without one. Pure.
+        /// <see cref="LoopUnit.LaunchCutShiftEndUT"/> and on every unit without one; at the target of a landing
+        /// that cuts its parking orbit there, plus the time still to be cut, unless the recording at
+        /// <paramref name="index"/> is left out of that one (-1: the ship). Pure.
         /// </summary>
-        internal static double ResolveLaunchCutShiftSeconds(in LoopUnit unit, double loopUT, long cycle)
+        internal static double ResolveLaunchCutShiftSeconds(
+            in LoopUnit unit, double loopUT, long cycle, int index = -1)
         {
-            LaunchCutClock cut = unit.LaunchCutForCycle(cycle);
+            LaunchCutClock cut = unit.LaunchCutForCycle(cycle)?.ForIndex(index);
             return cut != null ? cut.ShiftAt(loopUT) : 0.0;
         }
 
-        /// <summary>The unit's cuts and shift end as one object; null for a NaN end (no shift). Pure.</summary>
-        private static LaunchCutClock BuildLaunchCutClock(IReadOnlyList<LoopCut> cuts, double shiftEndUT)
+        /// <summary>The unit's cuts and shift end as one object; null for a NaN end (no shift) without a
+        /// shift at the target. Pure.</summary>
+        private static LaunchCutClock BuildLaunchCutClock(
+            IReadOnlyList<LoopCut> cuts, double shiftEndUT, ArrivalCutShift arrivalCut)
         {
             if (double.IsNaN(shiftEndUT))
-                return null;
+                return arrivalCut == null ? null
+                    : new LaunchCutClock(new double[0], new double[0], double.NegativeInfinity) { ArrivalCut = arrivalCut };
             int count = cuts != null ? cuts.Count : 0;
             var ends = new double[count];
             var lengths = new double[count];
@@ -43,7 +53,7 @@ namespace Parsek
                 ends[i] = cuts[i].EndUT;
                 lengths[i] = cuts[i].LengthSeconds;
             }
-            return new LaunchCutClock(ends, lengths, shiftEndUT);
+            return new LaunchCutClock(ends, lengths, shiftEndUT) { ArrivalCut = arrivalCut };
         }
 
         /// <summary>
@@ -60,9 +70,16 @@ namespace Parsek
             private readonly double shiftEndUT;
             private readonly Dictionary<long, LaunchCutClock> byRevolutions = new Dictionary<long, LaunchCutClock>();
 
+            private readonly MoonTurnClocks turned;
+            private readonly ArrivalCutShift arrivalCut;
+
+            /// <param name="turned">The clocks of the windows that turn and so do not wait, or null.</param>
             internal MoonWaitClocks(
-                Parsek.Reaim.MoonLaunchTiming timing, IReadOnlyList<LoopCut> cuts, double launchCutShiftEndUT)
+                Parsek.Reaim.MoonLaunchTiming timing, IReadOnlyList<LoopCut> cuts, double launchCutShiftEndUT,
+                MoonTurnClocks turned = null, ArrivalCutShift arrivalCut = null)
             {
+                this.arrivalCut = arrivalCut;
+                this.turned = turned;
                 this.timing = timing;
                 bool hasCut = !double.IsNaN(launchCutShiftEndUT);
                 this.cuts = hasCut ? cuts : null;
@@ -72,6 +89,8 @@ namespace Parsek
             internal LaunchCutClock ForCycle(long cycle)
             {
                 Parsek.Reaim.MoonWindow window = timing.WindowAt(cycle);
+                if (turned != null && window.TurnDegrees != 0.0)
+                    return turned.ForCycle(cycle);
                 if (byRevolutions.TryGetValue(window.WaitRevolutions, out LaunchCutClock clock))
                     return clock;
                 int count = cuts != null ? cuts.Count : 0;
@@ -85,7 +104,7 @@ namespace Parsek
                 ends[count] = timing.Pad.ParkEndUT;
                 lengths[count] = -window.WaitSeconds;
                 clock = new LaunchCutClock(ends, lengths, shiftEndUT)
-                    { InertialConicBody = timing.LaunchMoon };
+                    { InertialConicBody = timing.LaunchMoon, ArrivalCut = arrivalCut };
                 byRevolutions[window.WaitRevolutions] = clock;
                 return clock;
             }
@@ -104,12 +123,13 @@ namespace Parsek
             private readonly Dictionary<long, LaunchCutClock> byCycle = new Dictionary<long, LaunchCutClock>();
 
             internal MoonTurnClocks(Parsek.Reaim.MoonLaunchTiming timing, Func<double, LaunchSideTurn> turnOf,
-                IReadOnlyList<LoopCut> cuts, double launchCutShiftEndUT, LaunchCutClock cut)
+                IReadOnlyList<LoopCut> cuts, double launchCutShiftEndUT, LaunchCutClock cut,
+                ArrivalCutShift arrivalCut = null)
             {
                 this.timing = timing;
                 this.turnOf = turnOf;
                 this.cut = cut;
-                newClock = () => BuildLaunchCutClock(cuts, launchCutShiftEndUT)
+                newClock = () => BuildLaunchCutClock(cuts, launchCutShiftEndUT, arrivalCut)
                     ?? new LaunchCutClock(new double[0], new double[0], double.NegativeInfinity);
             }
 
@@ -123,6 +143,9 @@ namespace Parsek
                 {
                     clock = newClock();
                     clock.Turn = turnOf(degrees);
+                    // From the moon's ground its orbits are handed out turned as far as that ground has.
+                    if (timing.Pad != null)
+                        clock.InertialConicBody = timing.LaunchMoon;
                 }
                 byCycle[cycle] = clock;
                 return clock;
@@ -132,27 +155,33 @@ namespace Parsek
         /// <summary>
         /// The shift clocks of a re-aimed loop whose windows end in orbit round the target and turn that
         /// orbit (todo REAIM-MAP-LEG-TURN-LEFTOVERS): the launch side's clock with the window's
-        /// <see cref="LaunchCutClock.ArrivalTurn"/>. A window that does not turn keeps the launch side's
-        /// own clock, and is asked again each time: only a turned answer is kept.
+        /// <see cref="LaunchCutClock.ArrivalTurn"/>, and, on a loop that turns its launch where it stands
+        /// (<c>ReaimMissionPlan.DepartureTurnInPlace</c>), its <see cref="LaunchCutClock.Turn"/>. A window that does
+        /// not turn keeps the launch side's own clock, and is asked again each time: only a turned answer is
+        /// kept.
         /// </summary>
         internal sealed class ArrivalTurnClocks
         {
-            private readonly Func<long, LaunchSideTurn> turnOf;
+            private readonly Func<long, LaunchSideTurn> turnOf, launchTurnOf;
             private readonly Dictionary<long, LaunchCutClock> byCycle = new Dictionary<long, LaunchCutClock>();
 
-            internal ArrivalTurnClocks(Func<long, LaunchSideTurn> turnOf)
+            internal ArrivalTurnClocks(Func<long, LaunchSideTurn> turnOf, Func<long, LaunchSideTurn> launchTurnOf = null)
             {
                 this.turnOf = turnOf;
+                this.launchTurnOf = launchTurnOf;
             }
 
             internal LaunchCutClock ForCycle(long cycle, LaunchCutClock launchSide)
             {
                 if (byCycle.TryGetValue(cycle, out LaunchCutClock clock))
                     return clock;
-                LaunchSideTurn turn = cycle >= 0 ? turnOf(cycle) : null;
-                if (turn == null)
+                LaunchSideTurn turn = cycle >= 0 ? turnOf?.Invoke(cycle) : null;
+                LaunchSideTurn launchTurn = cycle >= 0 ? launchTurnOf?.Invoke(cycle) : null;
+                if (turn == null && launchTurn == null)
                     return launchSide;
                 clock = LaunchCutClock.WithArrivalTurn(launchSide, turn);
+                if (launchTurn != null)
+                    clock.Turn = launchTurn;
                 byCycle[cycle] = clock;
                 return clock;
             }
@@ -173,8 +202,8 @@ namespace Parsek
                 return null;
             if (units.TryGetUnitForMember(index, out LoopUnit unit)
                 || (loopSyncParentIdx >= 0 && units.TryGetUnitForMember(loopSyncParentIdx, out unit)))
-                return liveUT != null && unit.LaunchCutVariesByCycle
-                    ? unit.LaunchCutAt(liveUT()) : unit.LaunchCut;
+                return (liveUT != null && unit.LaunchCutVariesByCycle
+                    ? unit.LaunchCutAt(liveUT()) : unit.LaunchCut)?.ForIndex(index);
             return null;
         }
 
@@ -258,5 +287,102 @@ namespace Parsek
             reason = null;
             return soiExitUT;
         }
+
+        /// <summary>
+        /// The shift of a re-aimed landing's samples before a cut of its parking orbit at the target
+        /// (<see cref="ArrivalCutShift"/>), or null (today's look) with <paramref name="reason"/>: no cut there
+        /// (<c>no-cut-at-target</c>); a clock that does not stand the planet right for the landing after the
+        /// cut (<c>descent-trigger</c>, whose landing is timed on its own, or <c>no-rotation-hold</c>); or
+        /// something drawn on this clock, a dropped stage included, in the air or on the ground of the
+        /// target or its moons before the last cut ends, or low over it unless it is the target's own and the
+        /// recording does not come down there before that (<c>ground-before-cut</c>), which stays on its recorded
+        /// ground; or a clock that stands the planet right for a part before that end
+        /// (<paramref name="clockSetForUT"/>, NaN when unknown; <c>clock-set-before-cut</c>). A recording that has data then near another body the mission touches is left out
+        /// by its index. Pure.
+        /// </summary>
+        internal static ArrivalCutShift DecideArrivalCutShift(
+            IReadOnlyList<LoopCut> cuts, double arrivalUT, string target, bool descentTrigger, bool holdsForTheGround,
+            IReadOnlyList<Recording> committed, IReadOnlyList<int> memberIndices, Func<string, string> referenceBodyOf,
+            out double removedSeconds, out string reason, double clockSetForUT = double.NaN)
+        {
+            removedSeconds = 0.0;
+            reason = "no-cut-at-target";
+            var ends = new List<double>();
+            var lengths = new List<double>();
+            double lastEnd = double.NegativeInfinity;
+            for (int i = 0; cuts != null && i < cuts.Count; i++)
+            {
+                if (!(cuts[i].StartUT >= arrivalUT) || !(cuts[i].LengthSeconds > 0.0))
+                    continue;
+                ends.Add(cuts[i].EndUT);
+                lengths.Add(cuts[i].LengthSeconds);
+                removedSeconds += cuts[i].LengthSeconds;
+                lastEnd = Math.Max(lastEnd, cuts[i].EndUT);
+            }
+            if (ends.Count == 0)
+                return null;
+            reason = descentTrigger ? "descent-trigger" : !holdsForTheGround ? "no-rotation-hold" : null;
+            if (reason != null)
+                return null;
+
+            var members = new HashSet<int>(memberIndices ?? Array.Empty<int>());
+            var drawn = new List<int>();
+            var touched = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; committed != null && i < committed.Count; i++)
+            {
+                if (committed[i] == null || !(members.Contains(i) || members.Contains(committed[i].LoopSyncParentIdx)))
+                    continue;
+                drawn.Add(i);
+                CollectSurfaceCoupledBodies(committed[i], touched);
+            }
+            HashSet<int> untouched = null;
+            foreach (int i in drawn)
+            {
+                Recording rec = committed[i];
+                // Points no section describes: nothing says they are clear of the ground.
+                if ((rec.TrackSections == null || rec.TrackSections.Count == 0) && rec.Points != null
+                    && rec.Points.Exists(p => p.ut >= arrivalUT && p.ut < lastEnd))
+                    (untouched ?? (untouched = new HashSet<int>())).Add(i);
+                for (int s = 0; rec.TrackSections != null && s < rec.TrackSections.Count; s++)
+                {
+                    TrackSection section = rec.TrackSections[s];
+                    if (section.endUT <= arrivalUT || section.startUT >= lastEnd)
+                        continue;
+                    string body = SectionBody(section);
+                    if (body == null)
+                        continue; // holds nothing that is drawn
+                    bool atTarget = string.Equals(body, target, StringComparison.Ordinal);
+                    if (atTarget
+                        || string.Equals(referenceBodyOf?.Invoke(body), target, StringComparison.Ordinal))
+                    {
+                        if (!IsSurfaceCoupledEnvironment(section.environment)
+                            || (atTarget && section.environment == SegmentEnvironment.Approach
+                                && !ComesDownBy(rec, lastEnd)))
+                            continue;
+                        reason = "ground-before-cut rec=" + rec.RecordingId + " env=" + section.environment
+                            + " at=" + section.startUT.ToString("F0", CultureInfo.InvariantCulture);
+                        return null;
+                    }
+                    if (touched.Contains(body))
+                        (untouched ?? (untouched = new HashSet<int>())).Add(i);
+                }
+            }
+            if (clockSetForUT < lastEnd)
+            {
+                reason = "clock-set-before-cut at=" + clockSetForUT.ToString("F0", CultureInfo.InvariantCulture);
+                return null;
+            }
+            return new ArrivalCutShift(arrivalUT, ends.ToArray(), lengths.ToArray(), untouched);
+        }
+
+        // A recording that ends on the ground, crashed or landed, no later than ut.
+        private static bool ComesDownBy(Recording rec, double ut)
+            => rec.EndUT <= ut && (rec.TerminalStateValue == TerminalState.Destroyed
+                || rec.TerminalStateValue == TerminalState.Landed || rec.TerminalStateValue == TerminalState.Splashed);
+
+        internal static string SectionBody(in TrackSection section)
+            => section.frames != null && section.frames.Count > 0 ? section.frames[0].bodyName
+                : section.bodyFixedFrames != null && section.bodyFixedFrames.Count > 0 ? section.bodyFixedFrames[0].bodyName
+                : section.checkpoints != null && section.checkpoints.Count > 0 ? section.checkpoints[0].bodyName : null;
     }
 }

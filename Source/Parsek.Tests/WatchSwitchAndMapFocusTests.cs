@@ -239,7 +239,7 @@ namespace Parsek.Tests
                 + "lastFocusGone: IsMapFocusGone(lastSeenMapFocus, lastSeenMapFocusIsVessel), "
                 + "activeVesselChanged: activePid != lastSeenMapFocusActivePid, activeIsDrone: activeIsDrone, "
                 + "parsekMovedIt: automaticMoves != lastSeenAutomaticMapFocusMoves, onWatchedVessel: onWatched);", track);
-            Assert.Contains("if (move == WatchMapFocusMove.TakenByDroneSwitch) { camera.SetTarget(lastSeenMapFocus); "
+            Assert.Contains("if (move == WatchMapFocusMove.TakenByDroneSwitch) { MapCameraZoom.SetTargetKeepingZoom(camera, lastSeenMapFocus, \"player-focus-put-back\"); "
                 + "focus = camera.target;", track);
             Assert.Contains("playerHoldsMapFocus = holds; mapFocusSeen = true; lastSeenMapFocus = focus; "
                 + "lastSeenMapFocusIsVessel = focus != null && focus.vessel != null; lastSeenMapFocusActivePid = activePid; "
@@ -261,7 +261,7 @@ namespace Parsek.Tests
             int track = restore.IndexOf("TrackPlayerMapFocus();", StringComparison.Ordinal);
             int advance = restore.IndexOf("AdvanceMapFocusRestoreState(", StringComparison.Ordinal);
             int drop = restore.IndexOf("if (DropMapFocusRestoreForPlayer(ghostVessel.vesselName)) return;", StringComparison.Ordinal);
-            int move = restore.IndexOf("planetariumCamera.SetTarget(ghostVessel.mapObject);", StringComparison.Ordinal);
+            int move = restore.IndexOf("MapCameraZoom.SetTargetKeepingZoom(planetariumCamera, ghostVessel.mapObject, \"watch-focus-restore\");", StringComparison.Ordinal);
             Assert.True(track >= 0 && advance > track && drop > advance && move > drop,
                 $"track={track} advance={advance} drop={drop} move={move}");
         }
@@ -272,9 +272,9 @@ namespace Parsek.Tests
         public void ParseksOwnFocusMoves_AreCounted()
         {
             string retarget = Squash(FarWatchSource.Strip(FarWatchSource.Read("Ghost", "GhostMapPresence.CameraRetarget.cs")));
-            Assert.Contains("camera.SetTarget(newTarget); AutomaticMapFocusMoves++;", retarget);
+            Assert.Contains("MapCameraZoom.SetTargetKeepingZoom(camera, newTarget, reason); AutomaticMapFocusMoves++;", retarget);
             string handoff = Squash(FarWatchSource.Strip(FarWatchSource.Read("Ghost", "GhostMapPresence.TargetingAndSelection.cs")));
-            Assert.Matches(@"\(\) => camera\.SetTarget\(carrier\.mapObject\), out string mapObjectName, out _\)\) \{ AutomaticMapFocusMoves\+\+;", handoff);
+            Assert.Matches(@"\(\) => MapCameraZoom\.SetTargetKeepingZoom\(camera, carrier\.mapObject, safeReason\), out string mapObjectName, out _\)\) \{ AutomaticMapFocusMoves\+\+;", handoff);
         }
 
         // ---- the end hold's camera frame (todo WATCH-END-HOLD-CAMERA-EASE-STOPS)

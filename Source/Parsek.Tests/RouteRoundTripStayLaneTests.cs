@@ -205,6 +205,70 @@ namespace Parsek.Tests
             .Where(e => e.Type == RouteEventType.RouteDispatched || e.Type == RouteEventType.RouteCargoDelivered)
             .Select(e => N(e.RunUT) + ":" + e.Type.ToString().Replace("Route", "") + "@" + e.RouteStopIndex));
 
+        // Both circlings of a run are paid by Station A at once, when the ship docks at B, out of
+        // what the recorded tug weighs and flies with; a held run pays nothing.
+        [Fact]
+        public void WithCircling_StationAPaysTheFuelOnceARun()
+        {
+            StationLadder.CirclingEnabledForTesting = true;
+            RouteCirclingFuel.DensityForTesting = name => name == "MonoPropellant" ? 0.004 : name == "ElectricCharge" ? 0.0 : 0.005;
+            var asked = new HashSet<string>();
+            RouteCirclingFuel.EngineForTesting = module =>
+            {
+                asked.Add(module.PartName + (module.Rcs ? " rcs" : ""));
+                var engine = new RouteCirclingFuel.EngineFacts { VacuumIsp = 240.0, Thrust = 1.0 };
+                engine.Propellants.Add(new RouteCirclingFuel.EnginePropellant { Name = "MonoPropellant", Ratio = 1.0, Density = 0.004 });
+                return engine;
+            };
+            try
+            {
+                F.Loaded f = LoadLane();
+                string sidecars = Path.Combine(FixtureCorpus.HarnessSavesRoot(), Fixture, "Parsek", "Recordings");
+                foreach (Recording rec in f.Committed)
+                    if (SnapshotSidecarCodec.TryLoad(Path.Combine(sidecars, rec.RecordingId + "_vessel.craft"), out ConfigNode craft, out _))
+                        rec.VesselSnapshot = craft;
+                MoveB(f, f.Source.Live[StationBPid], 50.0);
+                Route route = CreateAndActivate(f);
+                GhostPlaybackLogic.LoopUnit unit = Build(f, route, ActivateUT);
+                double dockB = route.Stops[0].RecordedDockUT;
+                LadderLaunch l = Launch(unit, 0);
+                Assert.NotNull(l.Circling);
+                Assert.NotNull(l.CirclingBack);
+
+                Dictionary<string, double> fuel = RouteCirclingFuel.ForRun(route, unit, 0);
+                Assert.Equal(new[] { "RCSBlock.v2 rcs" }, asked);
+                double exhaust = 240.0 * RouteCirclingFuel.StandardGravity, expected = 0.0;
+                foreach ((LadderCircling c, CirclingDeparture table) in new[]
+                    { (l.Circling, unit.RelaunchSchedule.LadderCirclingTable), (l.CirclingBack, unit.RelaunchSchedule.LadderCirclingBackTable) })
+                {
+                    Assert.True(RouteCirclingFuel.TryReadShip(table, c.AtUT, out double mass, out var fired, out string why), why);
+                    Assert.InRange(mass, 0.8, 1.1);
+                    Assert.All(fired, m => Assert.True(m.Rcs));
+                    expected += mass * (1.0 - Math.Exp(-c.DeltaV / exhaust)) / 0.004;
+                }
+                Assert.Equal(expected, Assert.Single(fuel, kv => kv.Key == "MonoPropellant").Value, 6);
+
+                double dock = DockAt(unit, dockB, 0, l.LaunchUT);
+                Tick(ActivateUT, dock - 5.0, dock);
+                Assert.DoesNotContain(RouteEventLog.Events, e => e.Type == RouteEventType.RouteFuelDebited);
+                Tick(dock - 5.0, dock + 60.0, dock);
+                RouteEvent paid = Assert.Single(RouteEventLog.Events, e => e.Type == RouteEventType.RouteFuelDebited);
+                Assert.Equal(expected, paid.RouteResourceManifest["MonoPropellant"], 6);
+                Assert.Equal(StationAPid, paid.RouteOriginVesselPid);
+                Assert.Equal(RouteEventLog.Events.Single(e => e.Type == RouteEventType.RouteDispatched).RouteCycleId, paid.RouteCycleId);
+                Assert.Null(route.PendingCirclingFuel);
+                Assert.False(route.CostManifest.ContainsKey("MonoPropellant")
+                    && RouteEventLog.Events.Any(e => e.Type == RouteEventType.RouteCargoDebited
+                        && e.RouteResourceManifest != null && e.RouteResourceManifest.ContainsKey("MonoPropellant")
+                        && e.RouteResourceManifest["MonoPropellant"] > route.CostManifest["MonoPropellant"] + 1e-6));
+            }
+            finally
+            {
+                StationLadder.CirclingEnabledForTesting = null;
+                RouteCirclingFuel.ResetForTesting();
+            }
+        }
+
         // Rung 3 (plan-route-catch-up-hop.md) on the recorded round trip: wherever Station B is, the
         // runs circle until it is in place, wait at it until Station A is, and meet both.
         [Theory]

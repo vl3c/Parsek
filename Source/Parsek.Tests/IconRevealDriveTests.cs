@@ -310,6 +310,24 @@ namespace Parsek.Tests
             Assert.False(ShadowRenderDriver.TryGetFreshStockConicSeed(Pid, 50, out _, out _));
         }
 
+        // A looped recording's kept map vessel is placed again when the next launch starts: the drive right after
+        // must read the orbit just applied, not the last launch's seed (lane LH-3, a stage left in Kerbin orbit).
+        [Fact]
+        public void PlacingAMapVesselAgain_DropsTheSeedOfAnEarlierFrame_BeforeTheFirstDrive()
+        {
+            var seg = new OrbitSegment { semiMajorAxis = 1584504.0, bodyName = "Kerbin" };
+            ShadowRenderDriver.SetStockConicSeedForTesting(Pid, 50, seg, "Kerbin");
+            ShadowRenderDriver.DropStockConicSeedOfEarlierFrame(Pid, 50);
+            Assert.True(ShadowRenderDriver.TryGetFreshStockConicSeed(Pid, 50, out _, out _));
+            ShadowRenderDriver.DropStockConicSeedOfEarlierFrame(Pid, 51);
+            Assert.False(ShadowRenderDriver.TryGetFreshStockConicSeed(Pid, 51, out _, out _));
+
+            string source = ReadParsekSource("Ghost/GhostMapPresence.StateVectors.cs");
+            string body = source.Substring(source.IndexOf("void ForceImmediateIconDrive(", StringComparison.Ordinal));
+            int drop = body.IndexOf("DropStockConicSeedOfEarlierFrame(", StringComparison.Ordinal);
+            Assert.InRange(drop, 1, body.IndexOf("orbitDriver.updateFromParameters();", StringComparison.Ordinal));
+        }
+
         // ---- helpers (mirror GhostOrbitLineCascadeDeleteGateTests) ----
 
         private static int CountOf(string text, string token)

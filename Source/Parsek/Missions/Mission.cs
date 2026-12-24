@@ -57,7 +57,8 @@ namespace Parsek
         // REAIM-PAD-ALIGNED-WINDOWS-DRIFT): MissionStore.SetLoopEnabled stamps the enable's own
         // LoopAnchorUT here. It counts only while the two are equal, so a loop from before the key,
         // and one an older build switched on again (that build keeps this key and writes a new
-        // anchor), keeps the whole-day windows it already flies. NaN = never asked; saved sparse as
+        // anchor), keeps the whole-day windows it already flies. Code that moves the anchor of a running loop
+        // moves this with it while the two are equal (RestampLoopsAheadOfClock). NaN = never asked; saved sparse as
         // "loopTrueWindowsFromUT". A route's backing mission never carries it.
         public double LoopTrueWindowsFromUT = double.NaN;
         internal bool LoopFliesTrueWindows => LoopTrueWindowsFromUT == LoopAnchorUT;
@@ -118,6 +119,11 @@ namespace Parsek
         // The game UT the route's backing mission was made at (each tick makes it anew); NaN
         // without a usable one. The ladder build re-derives no launch before it.
         public double RouteLadderBuildUT = double.NaN;
+
+        // Route-owned backing missions only (never saved): the route launches from the ground and
+        // docks at one orbiting station, so its launches are counted from the chain base above when
+        // they follow the station's passes (MissionLoopUnitBuilder.TryApplyStationOverhead).
+        public bool RouteLaunchesFromGround;
 
         // Route-owned backing missions only (RouteBackingMission.BuildMission; never saved):
         // the route's span floor (Route.SpanStartFloorUT), the UT a mining-site start's loop

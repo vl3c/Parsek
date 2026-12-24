@@ -2,7 +2,7 @@
 """Build the committed `miner-rover-full` and `miner-rover-starved` fixtures BY CONSTRUCTION.
 
 WHY THESE FIXTURES EXIST. The mining program's lane MINE-11
-(`docs/dev/research/mining-isru-test-program-2026-10-17.md`) needs V's real miner in two
+(`docs/dev/done/research/mining-isru-test-program-2026-10-17.md`) needs V's real miner in two
 edge states that `miner-rover-landed` (tanks empty, four RTGs, 1800 EC) cannot reach in a
 short flight: tanks nearly full, so the drills reach capacity and stop producing while
 still switched on, and no power at all, so every converter is switched on and makes

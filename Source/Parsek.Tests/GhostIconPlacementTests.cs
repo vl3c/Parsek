@@ -965,6 +965,37 @@ namespace Parsek.Tests
             Assert.Contains("if (outPoints == null || outPoints.Length < 2)", sampler);
             Assert.Contains("sampleBufferLength: renderer.OrbitPoints?.Length ?? 0", pass);
             Assert.Contains("|| sampleBufferLength < 2)", patch);
+            Assert.Contains("lineFadedOut: clip && StockLineOpacity.TryRead(renderer, out float opacity) && opacity <= 0f", pass);
+        }
+
+        /// <summary>
+        /// A map looking at another planet fades every orbit there to opacity 0. A conic that dips
+        /// under the ground is then held (no line to clip) but named apart from one no clip can
+        /// draw, and the seam measure still reads the ghost on it, as it does for an orbit above the
+        /// ground (V3S `2026-12-23_1641`: the wait beside Duna was held for its whole length and the
+        /// crossing into Duna's sphere went unmeasured).
+        /// </summary>
+        [Fact]
+        public void FadedOutLine_IsHeldButStillOnItsConic()
+        {
+            GhostStockLineRule Rule(bool above, bool clip, bool carrier, bool faded)
+                => GhostIconPlacement.ResolveLineRule(true, above, clip, carrier, faded);
+
+            Assert.Equal(GhostStockLineRule.HeldFadedOut, Rule(false, true, false, true));
+            Assert.Equal(GhostStockLineRule.Clipped, Rule(false, true, false, false));
+            Assert.Equal(GhostStockLineRule.HeldUnderground, Rule(false, false, false, true));
+            Assert.Equal(GhostStockLineRule.AboveSurface, Rule(true, true, false, true));
+            Assert.Equal(GhostStockLineRule.Carrier, Rule(false, true, true, true));
+            Assert.False(GhostIconPlacement.IsConicAfterLineRule(true, GhostStockLineRule.HeldFadedOut));
+            Assert.Equal("held-faded-out", GhostIconPlacement.LineRuleToken(GhostStockLineRule.HeldFadedOut));
+
+            // placed, standIn, iconSuppressed, lineActive, heldFadedOut
+            Assert.True(MapRenderProbe.IsOnConic(false, false, true, false, true));
+            Assert.False(MapRenderProbe.IsOnConic(false, false, true, false, false));
+            Assert.True(MapRenderProbe.IsOnConic(false, false, true, true, false));
+            Assert.True(MapRenderProbe.IsOnConic(false, false, false, false, false));
+            Assert.False(MapRenderProbe.IsOnConic(true, false, true, false, true));
+            Assert.False(MapRenderProbe.IsOnConic(false, true, true, false, true));
         }
 
         /// <summary>
@@ -978,7 +1009,7 @@ namespace Parsek.Tests
         public void PredictClip_RefusesAMissingSampleBuffer(int bufferLength)
         {
             Assert.False(GhostOrbitArcPatch.PredictClipThisFrame(42u, null, 100.0, 7,
-                OrbitRendererBase.DrawMode.REDRAW_AND_RECALCULATE, false, bufferLength));
+                OrbitRendererBase.DrawMode.REDRAW_AND_RECALCULATE, bufferLength));
         }
 
         /// <summary>

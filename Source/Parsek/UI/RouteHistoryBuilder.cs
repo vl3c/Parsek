@@ -75,6 +75,7 @@ namespace Parsek
             // What the origin paid over the run (one debit row per stop it paid at), keyed by
             // RouteCycleId, folded into the run's Sent row below.
             var debitByRun = new Dictionary<string, RouteEvent>(StringComparer.Ordinal);
+            var fuelByRun = new Dictionary<string, RouteEvent>(StringComparer.Ordinal);
             for (int i = 0; i < els.Count; i++)
             {
                 RouteEvent d = els[i];
@@ -83,6 +84,10 @@ namespace Parsek
                     && string.Equals(d.RouteId, routeId, StringComparison.Ordinal))
                     debitByRun[d.RouteCycleId] = debitByRun.TryGetValue(d.RouteCycleId, out RouteEvent paid)
                         ? SumDebits(paid, d) : d;
+                else if (d != null && d.Type == RouteEventType.RouteFuelDebited
+                    && !string.IsNullOrEmpty(d.RouteCycleId)
+                    && string.Equals(d.RouteId, routeId, StringComparison.Ordinal))
+                    fuelByRun[d.RouteCycleId] = d;
             }
 
             CatchUpRuns[] catchUps = FindSummarizedCatchUps(els, routeId, out List<CatchUpRuns> summaries);
@@ -126,12 +131,15 @@ namespace Parsek
                 {
                     case RouteEventType.RouteDispatched:
                     {
-                        RouteEvent debit = null;
+                        RouteEvent debit = null, fuel = null;
                         if (!string.IsNullOrEmpty(a.RouteCycleId))
+                        {
                             debitByRun.TryGetValue(a.RouteCycleId, out debit);
+                            fuelByRun.TryGetValue(a.RouteCycleId, out fuel);
+                        }
                         step = Row(a.HistoryUT, StructureStepKind.Launch,
                             RunPrefix(runOrdinal, a.RouteCycleId) + (a.RouteSendOnce ? "Sent once" : "Sent")
-                                + SentCostSuffix(debit),
+                                + SentCostSuffix(debit) + ExtraFuelSuffix(fuel),
                             Or(originPlace), Or(originVessel));
                         break;
                     }
@@ -245,6 +253,14 @@ namespace Parsek
                 return "";
             string cargo = DebitedCargo(debit.RouteResourceManifest, debit.RouteInventoryManifest);
             return string.IsNullOrEmpty(cargo) ? "" : ", cost " + cargo;
+        }
+
+        /// <summary>What a run that circled burned on top of its recorded flight, from its
+        /// RouteFuelDebited row: ", extra fuel 1.2 LiquidFuel, 1.5 Oxidizer", or "".</summary>
+        internal static string ExtraFuelSuffix(RouteEvent fuel)
+        {
+            string burned = fuel == null ? null : DebitedCargo(fuel.RouteResourceManifest, null);
+            return string.IsNullOrEmpty(burned) ? "" : ", extra fuel " + burned;
         }
 
         // The cargo a run took from its origin vessel; null when it took nothing.

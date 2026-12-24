@@ -384,6 +384,27 @@ namespace Parsek.Tests
             Assert.DoesNotContain(logLines, l => l.Contains("Coast attitude plan rebuilt"));
         }
 
+        [Theory]
+        [InlineData(40.0, 0.0, 95.0, 0.0)]   // two departure turns
+        [InlineData(0.0, 40.0, 0.0, 95.0)]   // two arrival turns
+        [InlineData(0.0, 0.0, 0.0, 95.0)]    // an unturned launch beside a turned one
+        public void PlanCache_TwoLaunchesOfOneRecordingInFlight_KeepTheirOwnPlans(
+            double departA, double arriveA, double departB, double arriveB)
+        {
+            var raw = Traj("rec", Absolute(EastboundFrames(0.0, 1.0)), Checkpoint(Segment(10.0, 100.0, 0.9)));
+            Parsek.Reaim.ReaimedTrajectory Launch(double depart, double arrive)
+                => new Parsek.Reaim.ReaimedTrajectory(raw, new List<OrbitSegment> { Segment(10.0, 400.0, -0.9) },
+                    null, arrive, "Duna", null, double.NaN, 10.0, depart);
+            var seams = new GhostAttitudeSeams();
+            for (int i = 0; i < 4; i++)
+            {
+                // The resolver hands out a new wrapper on every call.
+                seams.ResolveCoastRun(Launch(departA, arriveA), NoseUp, 50.0, Segment(10.0, 400.0, -0.9), KerbinRadius, Periods);
+                seams.ResolveCoastRun(Launch(departB, arriveB), NoseUp, 50.0, Segment(10.0, 400.0, -0.9), KerbinRadius, Periods);
+            }
+            Assert.Equal(2, seams.PlanBuildsForTesting);
+        }
+
         // ---------------- rule 2a: inertial direction of motion ----------------
 
         /// <summary>

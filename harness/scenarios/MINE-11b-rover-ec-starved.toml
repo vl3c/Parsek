@@ -2,7 +2,7 @@ schema = 1
 id = "MINE-11b-rover-ec-starved"
 tier = "nightly"
 # THE MINING PROGRAM, lane MINE-11, second half (plan
-# `docs/dev/research/mining-isru-test-program-2026-10-17.md`; the first half, full tanks, is
+# `docs/dev/done/research/mining-isru-test-program-2026-10-17.md`; the first half, full tanks, is
 # `MINE-11a-rover-full-tanks` on its own fixture). NEVER FLOWN: its first flight is a READING
 # run, and the brackets below are tightened after it.
 #

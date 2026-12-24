@@ -1,0 +1,148 @@
+# V3A-duna-aerocapture-loop - the looped flight B17A recorded: Kerbin to Duna, slowed down by Duna's air on
+# one pass, then parked in orbit (fixture `duna-aerocapture-recorded`). LIVE-PROVEN 2026-12-23 (`2026-12-23_1609`).
+# todo REAIM-AEROCAPTURE-ARRIVAL-JUMP, docs/dev/plans/plan-reaim-moon-launch.md section 9.
+#
+# WHAT IT PROVES:
+#   - the build aims it as a landing that goes back up: `landing turn ELIGIBLE` ending in ` airPassUT=`, and the
+#     row that holds the pass and the orbit after it is turned with the arrival in both windows;
+#   - no jump at Duna's edge (a step of one sphere radius before the turn), both ends of the wait there drawn;
+#   - beside the ship from before its last trim, down through the air, back out, over the top of the orbit and
+#     through the burn that parks it: no step between a recorded stretch and the orbit next to it. The orbits
+#     are turned by the window's angle, the samples in the air stay over their ground, so a wrong turn on
+#     either is a jump of hundreds of km, which the watch logs (forbidden below).
+# WHAT IT DOES NOT PROVE: the Kerbin departures (as V3L2), the Tracking Station, launch 1 beyond its lines.
+#
+# STOPS: `DunaAirLoopLaneSpecTests` recomputes each from the unit the real builder makes of the fixture;
+# `ArrivalHoldSeamTests` flies the edge steps past the crossing census; `DepartureTurnLaneSyncTests` reads the
+# turn lines. Launch 0 (live UT): Duna's edge 28,780,775.3, on again 28,793,028.4, edge burn 28,808,252 to
+# 28,808,528, trims 28,826,561 and 28,833,302, air 28,834,756 to 28,835,038, parking burn 28,841,101 to 28,841,117,
+# end 28,841,178. The span ends at 48,507,025 on launch 1.
+#
+# FAST-LANE CHECKLIST (harness/README.md): 1 reuse: V3L2 lands and never leaves the air again. 2 explicit UTs.
+# 3 each slow stretch covers one event, 2 minutes or less of real time. 6 retry "none", deterministic. 8 expected
+# wall about 600 s (V3L2: 577). 9 flight_efficiency.py owed after the first green flight.
+
+schema = 1
+id = "V3A-duna-aerocapture-loop"
+tier = "operator"
+description = "Loops B17A's recorded flight (duna-aerocapture-recorded): the ship is slowed down by Duna's air and goes on into an orbit. From a Jumping Flea on the pad, the map over Duna's edge, the wait and the burns on the way in, then a far watch through the last trim, the pass through the air, the climb and the parking burn. Gates the landing turn with its air pass, the turned later row on both launches, a clean crossing at Duna's edge and no jump beside the ship."
+instanceProfile = "stock-minimal"
+tags = ["V3A", "reaim", "landing-turn", "aerocapture", "later-piece", "loop-playback", "interplanetary", "duna", "map-render", "scene-map", "far-watch", "editor-route"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/duna-aerocapture-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", expect = "OK", budget = 180 },
+  { cmd = "MissionConfig", args = { tree = "70723b19fd68431cba04d119167988c9", loop = "true" }, expect = "OK" },
+  { cmd = "StartLoopPlayback", args = { tree = "70723b19fd68431cba04d119167988c9" }, expect = "OK", budget = 300 },
+  # Past launch 0's Kerbin departure, tracers off.
+  { cmd = "WarpToUT", args = { ut = "24600000", maxRate = "100000" }, expect = "OK", budget = 540 },
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "true" }, expect = "OK" },
+  # Duna's edge and the end of the wait beside it, 300 s to each side at 50x.
+  { cmd = "WarpToUT", args = { ut = "28770000", maxRate = "100000" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "28780475", maxRate = "10000" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "28781075", maxRate = "50" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "28792728", maxRate = "10000" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "28793328", maxRate = "50" }, expect = "OK", budget = 120 },
+  # On the map: the burn that slows the arrival, with a short orbit between its two parts, then the first trim.
+  { cmd = "WarpToUT", args = { ut = "28808192", maxRate = "10000" }, expect = "OK", budget = 240 },
+  { cmd = "WarpToUT", args = { ut = "28808588", maxRate = "50" }, expect = "OK", budget = 60 },
+  { cmd = "WarpToUT", args = { ut = "28826501", maxRate = "10000" }, expect = "OK", budget = 240 },
+  { cmd = "WarpToUT", args = { ut = "28826623", maxRate = "50" }, expect = "OK", budget = 60 },
+  { cmd = "WarpToUT", args = { ut = "28833242", maxRate = "10000" }, expect = "OK", budget = 240 },
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "ExitMapView", expect = "OK", budget = 60 },
+  # Beside the ship: the last trim, the pass, the climb, the burn that parks it.
+  { cmd = "FarWatch", args = { op = "start", tree = "70723b19fd68431cba04d119167988c9", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "28834600", maxRate = "50" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "28835140", maxRate = "10" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "28841040", maxRate = "100" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "28841166", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
+  # Off before launch 1 leaves Kerbin; launch 1 is read by its log lines alone.
+  { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "false" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "48507300", maxRate = "100000" }, expect = "OK", budget = 540 },
+  { cmd = "RecordingState", expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["duna", "kerbin", "scene-flight", "scene-map", "scene-ksc", "scene-editor", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# 5 in the fixture; the load commits the point the save's in-flight copy holds past the last row as a sixth
+# (2026-12-23_1511), turned with the pass it follows (so `turned=2`, one without it).
+count = { min = 6, max = 6 }
+
+[expectations.logContracts]
+required = [
+  "launchfromeditor complete scene=FLIGHT vessel=Jumping Flea pid=[0-9]+ site=LaunchPad situation=PRELAUNCH",
+  "missionconfig applied:",
+  "startloopplayback initiated:",
+  "\\[Reaim\\] MissionLoopUnit: mission='[^']*' Kerbin->Duna flies the TRUE WINDOWS: every 19645697\\.2[0-9]*s",
+  "\\[Reaim\\] MissionLoopUnit: mission='[^']*' later pieces use=landing .* turned=[12] .*switch=on",
+  "\\[Reaim\\] MissionLoopUnit: mission='[^']*' landing turn ELIGIBLE \\(Kerbin->Duna\\)[^\\r\\n]* airPassUT=9169426\\.97",
+  "\\[ReaimPlayback\\] member=[\\w-]+ window=0 landing turn engaged: psi=55\\.52[0-9]deg .* gap=0\\.0m twoBodyGap=0\\.00[0-9]m ",
+  "\\[ReaimPlayback\\] member=[\\w-]+ window=1 landing turn engaged: psi=112\\.98[0-9]deg .* gap=0\\.0m twoBodyGap=0\\.00[0-9]m ",
+  "departure turn engaged member=[\\w-]+ window=0 psiD=81\\.1[0-9]{2} left=0\\.[78][0-9] advance=1669[0-9]\\.[0-9]",
+  "departure turn engaged member=[\\w-]+ window=1 psiD=135\\.0[0-9]{2} left=0\\.[67][0-9] advance=608[0-9]\\.[0-9]",
+  "transfer plane: member=[\\w-]+ window=0 legs=one reason=corners-small foldUT=NaN mid=0\\.00 arrive=0\\.0[0-9] depart=0\\.[78][0-9]",
+  # The row with the pass and the orbit after it, turned by the arrival's own angle on both launches.
+  "\\[Reaim\\] later piece turned: piece=bcfd8682d34f48baade1a27e60f068ef use=landing window=0 psi=54\\.7[89]",
+  "\\[Reaim\\] later piece turned: piece=bcfd8682d34f48baade1a27e60f068ef use=landing window=1 psi=112\\.42",
+  "re-aim later piece=[0-9]+ id=bcfd8682d34f48baade1a27e60f068ef window=0 turned with the arrival",
+  "\\[MapRenderTrace\\] seam-endpoint summary evaluated=1 outsideSoi=0",
+  "seam-crossing pid=\\d+ recId=[\\w-]+ cycle=[uo]0 from=Sun to=Duna verdict=clean ratio=0\\.00[0-5][0-9] [^\\r\\n]*readAt=frame reaimed=true",
+  "\\[FarWatch\\] direct far start entered watch mode rec=#[0-9]+ ok=True",
+  "\\[CameraFollow\\] unit watch retarget owner=[0-9]+ member #[0-9]+->#[0-9]+ at loopUT=916942[0-9]\\.",
+  "\\[FarWatch\\] follow body=Duna recordingBody=Duna match=True rec=#[0-9]+",
+  "\\[FarWatch\\] ghost deviation over the watch samples=[1-9][0-9]* skips=[0-9]+ maxGhostDevM=[0-9]{1,4}\\.[0-9] ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "landing turn not eligible reason=",
+  "landing turn declined: member=[\\w-]+",
+  "departure turn declined: member=[\\w-]+",
+  "later piece not turned: ",
+  "later pieces not switched on: ",
+  "window=[01] window not turned: drawn as recorded",
+  "reaim window fell back faithful: member=[\\w-]+",
+  "seam-endpoint summary evaluated=[0-9]+ outsideSoi=[1-9]",
+  "from=Sun to=Duna verdict=(jump|unmeasured)",
+  "maxGhostDevM=[0-9]{5,}",
+  "drone follow target jumped kind=SameBody",
+  "FORCED FAITHFUL",
+  "farwatch rejected reason=",
+  "timejump refused",
+  "warptout refused",
+  "cut-at-target",
+  "reason=not-landing",
+  "target parking orbit cut by",
+]
+
+[runtime]
+budgetSeconds = 2700
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

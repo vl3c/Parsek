@@ -61,15 +61,14 @@ namespace Parsek
 
     internal static partial class StationLadder
     {
-        private const bool CirclingByDefault = false;
+        private const bool CirclingByDefault = true;
 
         /// <summary>Test seam: overrides <see cref="CirclingEnabled"/>.</summary>
         internal static bool? CirclingEnabledForTesting;
 
         /// <summary>
         /// Whether a route between two stations may circle on the way until the destination is in
-        /// place (rung 3). Off until the drawing reads <see cref="LoopInsert.Circling"/>: one that
-        /// does not leaves the ship at P for all the laps.
+        /// place (rung 3; owner ruling 2026-12-23). Off, the ladder is rungs 1, 2 and 4 alone.
         /// </summary>
         internal static bool CirclingEnabled => CirclingEnabledForTesting ?? CirclingByDefault;
     }

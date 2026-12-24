@@ -375,6 +375,104 @@ namespace Parsek
             return SectionSurfaceReachesUT(last, endUT);
         }
 
+        /// <summary>
+        /// True when <paramref name="playbackUT"/> lies inside the Relative section
+        /// <paramref name="sectionIndex"/> but past its last body-fixed sample (or before its
+        /// first), and the neighbouring section carries on from there: its own samples already
+        /// cover the UT (most sections start with the previous one's last sample, and the neighbour
+        /// draws that same stretch from its start on; <paramref name="neighbourCovers"/>), or its
+        /// nearest sample is at most <see cref="SectionSeamMaxGapSeconds"/> away. The neighbour comes
+        /// back in <paramref name="neighbourIndex"/>, the two body-fixed samples around the UT in
+        /// <paramref name="before"/> and <paramref name="after"/>. The recorder may
+        /// close a section up to a sample interval after its last sample. An anchor that has a
+        /// pose covers that stretch; once the anchor's recording has ended, the body-fixed samples
+        /// are the only surface and they stop short (todo GHOST-BLINKS-IN-RELATIVE-SECTION-TAIL).
+        /// An orbit-only neighbour has no sample and is no seam. Pure.
+        /// </summary>
+        internal static bool TryGetRelativeSectionEdgeSeam(
+            IList<TrackSection> sections, int sectionIndex, double playbackUT,
+            out int neighbourIndex, out bool neighbourCovers,
+            out TrajectoryPoint before, out TrajectoryPoint after)
+        {
+            neighbourIndex = -1;
+            neighbourCovers = false;
+            before = default(TrajectoryPoint);
+            after = default(TrajectoryPoint);
+            if (sections == null || sectionIndex < 0 || sectionIndex >= sections.Count
+                || !DebrisRelativeCoveragePrimitives.IsFiniteUT(playbackUT))
+            {
+                return false;
+            }
+
+            TrackSection section = sections[sectionIndex];
+            List<TrajectoryPoint> own = section.bodyFixedFrames;
+            if (section.referenceFrame != ReferenceFrame.Relative
+                || own == null || own.Count < 2
+                || playbackUT < section.startUT - DebrisRelativeCoveragePrimitives.UtEpsilon
+                || playbackUT > section.endUT + DebrisRelativeCoveragePrimitives.UtEpsilon)
+            {
+                return false;
+            }
+
+            bool found = false;
+            if (playbackUT > own[own.Count - 1].ut)
+            {
+                before = own[own.Count - 1];
+                neighbourIndex = sectionIndex + 1;
+                List<TrajectoryPoint> next = SurfaceSamples(sections, neighbourIndex);
+                neighbourCovers = next != null && next.Count > 0 && next[0].ut <= playbackUT;
+                for (int i = 0; next != null && i < next.Count && !found; i++)
+                {
+                    if (next[i].ut >= playbackUT)
+                    {
+                        after = next[i];
+                        found = true;
+                    }
+                    else if (next[i].ut > before.ut)
+                    {
+                        before = next[i];
+                    }
+                }
+            }
+            else if (playbackUT < own[0].ut)
+            {
+                after = own[0];
+                neighbourIndex = sectionIndex - 1;
+                List<TrajectoryPoint> previous = SurfaceSamples(sections, neighbourIndex);
+                neighbourCovers = previous != null && previous.Count > 0
+                    && previous[previous.Count - 1].ut >= playbackUT;
+                for (int i = previous != null ? previous.Count - 1 : -1; i >= 0 && !found; i--)
+                {
+                    if (previous[i].ut <= playbackUT)
+                    {
+                        before = previous[i];
+                        found = true;
+                    }
+                    else if (previous[i].ut < after.ut)
+                    {
+                        after = previous[i];
+                    }
+                }
+            }
+
+            return found
+                && (neighbourCovers
+                    || after.ut - before.ut
+                        <= SectionSeamMaxGapSeconds + DebrisRelativeCoveragePrimitives.UtEpsilon);
+        }
+
+        // The body-fixed samples of a section, or null when it has none.
+        internal static List<TrajectoryPoint> SurfaceSamples(
+            IList<TrackSection> sections, int index)
+        {
+            if (index < 0 || index >= sections.Count)
+                return null;
+            TrackSection section = sections[index];
+            return section.referenceFrame == ReferenceFrame.Relative
+                ? section.bodyFixedFrames
+                : section.referenceFrame == ReferenceFrame.Absolute ? section.frames : null;
+        }
+
         private static bool SectionSurfaceReachesUT(TrackSection section, double edgeUT)
         {
             if (section.referenceFrame != ReferenceFrame.Relative)

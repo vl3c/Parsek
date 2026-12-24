@@ -123,6 +123,14 @@ namespace Parsek
         private WatchCameraEaseState modeEase;
         private Transform modeEaseTarget;
 
+        // The watch switched to another ship (7.7): the drone, whose place gives stock the horizon,
+        // reaches it only at its next follow write, so until then the picture is turned to the
+        // ghost's horizon. The first such picture's view in that horizon, for the log.
+        private bool ghostSwitchFramePending;
+        private int ghostSwitchTurnedFrames;
+        private float ghostSwitchTurnDeg;
+        private Quaternion ghostSwitchFirstView;
+
         // The camera as the last LateUpdate left it, for a V press: the near watch's own toggle
         // restore moves the camera before the far watch sees the press.
         private bool viewSampleValid;
@@ -156,6 +164,7 @@ namespace Parsek
             toggleViewFreeValid = toggleViewLockedValid = false;
             viewSampleValid = false;
             holdStartCarryPending = false;
+            ghostSwitchFramePending = false;
             freeNearGround = false;
             stillRefValid = false;
             soiSwingLastBody = null;
@@ -209,7 +218,7 @@ namespace Parsek
                     // In Free the frame changes here: the view on screen is carried into it.
                     if (watchMode == WatchCameraMode.Free)
                     {
-                        holdCarryEasesRoll = !holdStartCarryPending;
+                        holdCarryEasesRoll = !holdStartCarryPending && !ghostSwitchFramePending;
                         holdStartCarryPending = true;
                     }
                 }
@@ -276,10 +285,11 @@ namespace Parsek
         /// <see cref="FarWatchCameraCarry.ToggleTargetAngles"/>). The zoom stays the player's.
         /// With <paramref name="carryView"/> (stock's rule on the ghost, owner report 2026-12-21)
         /// the view on screen stays whatever <paramref name="to"/> had saved, and only the part of
-        /// it outside stock's pitch range eases.
+        /// it outside stock's pitch range eases. With <paramref name="cut"/> (the watch just
+        /// switched to another ship) nothing eases: the angles apply at once.
         /// False (nothing written) outside a held far watch.
         /// </summary>
-        internal bool ApplyWatchCameraModeToggle(WatchCameraMode from, WatchCameraMode to, bool carryView)
+        internal bool ApplyWatchCameraModeToggle(WatchCameraMode from, WatchCameraMode to, bool carryView, bool cut)
         {
             if (!IsRunning || !droneFrameHoldActive || !host.IsWatchingGhost)
                 return false;
@@ -365,7 +375,7 @@ namespace Parsek
             // The read above may have flipped the near-ground frame (the first frame on another
             // ghost): the view is written for that frame here, so no carry may stop the ease.
             holdStartCarryPending = false;
-            bool eased = viewRead && !WatchCameraModeEase.IsNegligible(onScreenPitch, onScreenHdg, toPitch, toHdg);
+            bool eased = !cut && viewRead && !WatchCameraModeEase.IsNegligible(onScreenPitch, onScreenHdg, toPitch, toHdg);
             float sharpness = cam.orientationSharpness;
             if (eased)
             {
@@ -386,13 +396,115 @@ namespace Parsek
                 cam.SetDistance(dist);
             viewSampleValid = false;
             ParsekLog.Info(CameraTag, string.Format(CultureInfo.InvariantCulture,
-                "far watch camera mode toggle: from={0} to={1} frame={9} view={2} fromSource={3} fromPitch={4:F1} fromHdg={5:F1} toPitch={6:F1} toHdg={7:F1} dist={8:F1} applied=True eased={10}",
+                "far watch camera mode toggle: from={0} to={1} frame={9} view={2} fromSource={3} fromPitch={4:F1} fromHdg={5:F1} toPitch={6:F1} toHdg={7:F1} dist={8:F1} applied=True eased={10} cut={11}",
                 from, to, carried ? "carried" : (remembered ? "remembered" : (onScreen ? "on-screen" : "default")), sampled ? "last-frame" : "camera",
                 fromPitch * Mathf.Rad2Deg, fromHdg * Mathf.Rad2Deg, toPitch * Mathf.Rad2Deg, toHdg * Mathf.Rad2Deg, dist,
-                FarWatchCameraCarry.FrameToken(toFrame), eased));
+                FarWatchCameraCarry.FrameToken(toFrame), eased, cut));
             if (eased)
                 ParsekLog.Info(CameraTag, WatchCameraModeEase.FormatStartLine(modeEase, sharpness, true));
             return true;
+        }
+
+        /// <summary>Before the watch switches to another ship: a mode ease under way counts as done
+        /// (the near watch has written its last angles), and the mode keeps the view it was going to.</summary>
+        internal void SettleModeEaseForGhostSwitch()
+        {
+            if (!modeEase.Active)
+                return;
+            if (viewSampleValid && viewSampleMode == modeEase.ToMode)
+            {
+                viewSamplePitch = modeEase.ToPitch;
+                viewSampleHdg = modeEase.ToHdg;
+            }
+            StopModeEase("ghost-switch");
+            MarkCameraSetPoint();
+        }
+
+        /// <summary>
+        /// The watch is on another ship, the drone not yet (7.7, owner 2026-12-23: the camera is
+        /// right from the first picture, nothing turns). An SOI turn is for the ghost flying into
+        /// another body's space, not for a switch to a ship that is there. In Free, a held frame
+        /// that differs at the new ship (near the ground against in space) applies now with the
+        /// line of sight kept.
+        /// </summary>
+        internal void PlaceViewForGhostSwitch()
+        {
+            FlightCamera cam = FlightCamera.fetch;
+            Vessel active = FlightGlobals.ActiveVessel;
+            if (!IsRunning || !droneFrameHoldActive || cam == null || active == null || !CameraDrone.Is(active))
+                return;
+            bool soiTurnDropped = soiSwingActive;
+            soiSwingActive = false;
+            soiSwingLastBody = null;
+            ghostSwitchFramePending = true;
+            ghostSwitchTurnedFrames = 0;
+            Vector3 sight = FarWatchCameraCarry.ComposeDirection(
+                FlightGlobals.GetFoR(cam.autoMode == FlightCamera.Modes.ORBITAL ? FoRModes.OBT_ABS : FoRModes.SRF_NORTH),
+                cam.camPitch, cam.camHdg);
+            FlightCamera.GetAutoModeForVessel(active); // reads the new ship's height, may flip the held frame
+            bool frameChanged = holdStartCarryPending;
+            if (frameChanged)
+            {
+                holdStartCarryPending = false;
+                FarWatchCameraFrame frame;
+                string autoMode;
+                float p, h, d;
+                TryWriteCarriedView(cam, active, sight * cam.Distance, out frame, out autoMode, out p, out h, out d);
+            }
+            MarkCameraSetPoint();
+            ParsekLog.Info(CameraTag, string.Format(CultureInfo.InvariantCulture,
+                "far watch camera set for the new ghost: rec=#{0} mode={1} autoMode={2} frameChanged={3} soiTurnDropped={4} pitch={5:F1} hdg={6:F1}",
+                host.WatchedRecordingIndex, host.WatchCameraModeForFarWatch, cam.autoMode, frameChanged, soiTurnDropped,
+                cam.camPitch * Mathf.Rad2Deg, cam.camHdg * Mathf.Rad2Deg));
+        }
+
+        /// <summary>
+        /// Right after stock's <c>FlightCamera.UpdateCameraTransform</c>. Stock composes the
+        /// horizon view in <c>FlightGlobals.GetFoR(SRF_NORTH)</c>, whose up is the active vessel's
+        /// (decompiled 1.12.5). After a switch to another ship the drone is still at the last one
+        /// for a picture or more, up to half a planet away, so the pivot is turned from the drone's
+        /// horizon to the ghost's until the two agree. The stars Free holds are the same anywhere.
+        /// </summary>
+        internal void TurnPivotToGhostFrame(FlightCamera cam, Transform pivot)
+        {
+            if (!ghostSwitchFramePending)
+                return;
+            Vessel active = FlightGlobals.ActiveVessel;
+            if (!IsRunning || !droneFrameHoldActive || !host.IsWatchingGhost || active == null || !CameraDrone.Is(active)
+                || cam.mode != FlightCamera.Modes.AUTO)
+            {
+                ghostSwitchFramePending = false;
+                return;
+            }
+            Quaternion atDrone = FlightGlobals.GetFoR(FoRModes.SRF_NORTH);
+            Quaternion atGhost = FlightGlobals.GetFoR(FoRModes.SRF_NORTH, pivot);
+            float turnDeg = FarWatchCameraCarry.AngleBetweenDeg(atDrone * Vector3.up, atGhost * Vector3.up);
+            bool arrived = !(turnDeg > FarWatchCameraCarry.GhostSwitchFrameDeg);
+            if (cam.autoMode != FlightCamera.Modes.FREE)
+            {
+                // The stars: nothing to turn, but the new ghost's first reading may still bring
+                // the horizon before the drone is there.
+                ghostSwitchFramePending = !arrived;
+                return;
+            }
+            if (!arrived)
+                pivot.rotation = atGhost * Quaternion.Inverse(atDrone) * pivot.rotation;
+            Quaternion view = Quaternion.Inverse(atGhost) * pivot.rotation;
+            if (!arrived)
+            {
+                if (ghostSwitchTurnedFrames++ == 0)
+                {
+                    ghostSwitchFirstView = view;
+                    ghostSwitchTurnDeg = turnDeg;
+                }
+                return;
+            }
+            ghostSwitchFramePending = false;
+            ParsekLog.Info(CameraTag, string.Format(CultureInfo.InvariantCulture,
+                "far watch camera drone at the new ghost: rec=#{0} turnedFrames={1} turnDeg={2:F1} viewStepDeg={3}",
+                host.WatchedRecordingIndex, ghostSwitchTurnedFrames, ghostSwitchTurnedFrames > 0 ? ghostSwitchTurnDeg : turnDeg,
+                ghostSwitchTurnedFrames > 0
+                    ? Quaternion.Angle(ghostSwitchFirstView, view).ToString("F1", CultureInfo.InvariantCulture) : "none"));
         }
 
         /// <summary>

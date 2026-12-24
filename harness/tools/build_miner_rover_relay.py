@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build the committed `miner-rover-relay` fixture BY CONSTRUCTION (an Ore shuttle between two depots).
 
-WHY THIS FIXTURE EXISTS. Lane MINE-4 (`docs/dev/research/mining-isru-test-program-2026-10-17.md`,
+WHY THIS FIXTURE EXISTS. Lane MINE-4 (`docs/dev/done/research/mining-isru-test-program-2026-10-17.md`,
 todo MINING-ISRU-UNTESTED-END-TO-END) needs a supply route whose ORIGIN is a landed Ore depot
 the transport docks to and loads from (the mid-tree docked origin, logistics design 19.2.5 /
 M-MIS-5 P2b), delivering to a second landed vessel. The same host serves IR-9 (a visitor docked

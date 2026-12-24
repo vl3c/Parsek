@@ -1,11 +1,14 @@
 # A route ship circles until Station B is in place
 
+Open steps of this page are ordered in `plan-one-launch-planner.md` section 4 (2026-12-23), the one plan
+for loops and routes; this page keeps the detail.
+
 Status: OWNER RULING 2026-12-23 11:31Z (card, "Yes, extra fuel up to 2%"): every supply route between two stations
 round one body flies this way. Task T2.7, sequence row R9. It replaces, for such routes, the rulings of 2026-12-19
 "lookahead, else fly at once" (R-1) and "at most +10% or 5 m/s", and it makes rung 4 a last resort. The first design
 of this file (a small hop for stations on nearly one orbit) is in the git history (cb1cf05a); its fuel section is
-carried over below. Steps G1 to G3 and the way back (section 7) are built, with the switch
-`StationLadder.CirclingEnabled` off; G4 to G6 are open. The player's rules are in the design doc,
+carried over below. Steps G1 to G5 and the way back (section 7) are built and switched on
+(`StationLadder.CirclingEnabled`); G6 (lanes) is under way. Section 9, launches from the ground, is built. The player's rules are in the design doc,
 `docs/parsek-logistics-supply-routes-design.md` 8.3 and 8.4. Second ruling 2026-12-23 14:00Z (card "Yes, after the
 same-planet routes"): the same rule for routes between planets and moons, section 8.
 
@@ -68,9 +71,9 @@ Rung 4 only when no circling orbit exists at all (named refusal on the build lin
 | G1 | The departure table: the recorded instants of the first leg with their orbit, lap, radius, speed; for a T_p the best P, cost, orbit, refusal. Pure | `Missions/CirclingDeparture.cs` (replaces `CatchUpHop.cs`, whose sums it reuses) |
 | G2 | Rung 3 in the ladder: the pick, spacing, event shifts, pins, save node, signature, log line; later waits (A to B to A, A to B to C) solved after the circling with its seconds as the first leg | `MissionRelaunchSchedule.Ladder.cs`, `StationLadder*.cs`, `MissionLoopUnitBuilder.cs`, `RouteCodec.cs`, `RouteLadderChain.cs` |
 | G3 | Drawing the held ship on the circling orbit in flight, map, Tracking Station, Space Center; engines off while it circles | `GhostPlaybackLogic.LaunchInserts.cs` / `.CoastLead.cs`, `GhostMapPresence.*`, `ParsekFlightGhostPositioner.*`, `ParsekKSC.Playback.cs`, `ShadowRenderDriver.cs` |
-| G4 | The fuel charge (section 5) | `Logistics/RouteCirclingFuel.cs`, debit planner, gate, event row |
-| G5 | Switch on, re-pin the headless numbers of the route lanes, docs, CHANGELOG | |
-| G6 | Lanes: higher, lower, stretched, tilted, almost equal; save and load while circling; warp over the whole wait | |
+| G4 | The fuel charge (section 5) | `Logistics/RouteCirclingFuel.cs`, the run's gate and payment (`RouteOrchestrator.Debits.cs`), row `RouteFuelDebited` |
+| G5 | Switch on, re-pin the headless numbers of the route lanes, docs, CHANGELOG | `StationLadderCircling.cs`; lanes LSD-6, -7, -8, -10, -11, -12, RDK-1, -2, -5, -6 |
+| G6 | Lanes: higher, lower, stretched, tilted, almost equal; save and load while circling; warp over the whole wait | LSD-7 (almost equal, two laps, warp over the wait), LSD-11 (lower, three laps, save and load on the second). LSD-7's Station A is staged with a MonoPropellant tank and pays 3.02 units (section 5). Stretched and tilted are headless only (`RouteStationLadderCirclingFixtureTests`) |
 
 **The interface between G2 and G3**: a launch's `LoopInsert` with `Holds = true`, `AtUT = P`, `Seconds = n * T_p`,
 `LapSeconds = T_p` and `Circling = true` with `Orbit`, an `OrbitSegment` in the recording's stored element frame whose
@@ -109,20 +112,25 @@ As built (G3; `GhostPlaybackLogic.Circling.cs`, `LoopCircling.cs`, one `.Circlin
 
 ## 5. Fuel
 
-Not built. It waits for PR 3557 (a stop is filled until it is full and the origin pays for each stop when the ship arrives
-there); agreed with that work on 2026-12-23.
+BUILT (step G4). The rule in player words is design 8.3 rule 7. `RouteCirclingFuel` works out the amount:
 
-Only a lap with a cost is charged; the recorded flight's own fuel stays free, as today. `v_e` = vacuum Isp (from the
-installed part) * 9.80665 over the parts that fired on the leg, `m0` = dry mass of the leg's snapshot plus its start
-manifest, extra propellant = `m0 * (1 - exp(-cost / v_e))`, split as the leg burned it.
-
-- Paid once a run, at its first dock, beside the origin's first share. A run that is held pays nothing.
-- Never in `Route.CostManifest` and never in a row's resource manifest: it has an optional key of its own on the row, which
-  the readers of the manifests skip and a retired row takes along.
-- The gate counts it: `LiveRouteRuntimeEnvironment.OriginHasCargo` adds it to what the first stop asks of the origin, and
-  the escrow reserves it. A source short of it holds the run like short cargo.
+- Only a lap with a cost is charged; the recorded flight's own fuel stays free, as today. Both circlings of a run (the way
+  out and the leg after it, section 7) are one charge.
+- `m0` = the dry parts of the ship's snapshot plus its start manifest, from the ship's recording of that leg
+  (`CirclingDeparture.Ship`; a row the optimizer cut has no manifest, the row before it does). `v_e` = vacuum Isp of the
+  installed part * 9.80665, over the engines that fired between the undock and the approach (RCS only when no engine did),
+  weighted by thrust. Extra propellant = `m0 * (1 - exp(-cost / v_e))`, split by the engines' mass flow and mixture. A
+  propellant without mass (electric charge) and an amount under 0.01 units are not charged.
+- Paid once a run, beside its Sent row, which is written when the run's first dock fires (`PayCirclingFuel`). A run that is
+  held pays nothing. The payment comes before the run's cargo is reserved, so the reservation needs no change.
+- It is a row of its own, `RouteFuelDebited`, never part of `Route.CostManifest` and never of a cargo row: `RouteRunCargo`
+  counts a cargo payment as cargo aboard. A rewind retires and stashes it like a cargo payment (`RetiredRouteCargoStore`).
+  The Route History adds ", extra fuel ..." to the run's Sent row.
+- The gate counts it: `CheckRunEligibility` puts it on `Route.PendingCirclingFuel` and
+  `LiveRouteRuntimeEnvironment.OriginHasCargo` adds it to what the origin has to hold. A source short of it holds the run
+  like short cargo.
 - A source with no tank for that resource, or an engine that does not resolve: the ship flies on what it had aboard and
-  nothing is charged (as the recorded fuel is not).
+  nothing is charged (as the recorded fuel is not); one log line says so.
 
 ## 6. Saves and commitment
 
@@ -147,6 +155,9 @@ from its own undock:
 - `MissionRelaunchSchedule.LadderCirclingBack.cs`: whole laps alone (docked, coast) are searched as before; circling is
   taken where it meets the next station at least one pass sooner. Within a pass: least fuel, fewest laps, longest docked
   wait. It applies to every rung, because the docked wait is the same on all of them.
+- With no docked laps and no coast to change, the circling orbit alone is a place with no laps of its own, so the next
+  dock is still timed. With none of the three the return is not timed and is flown as recorded: beside a circling way
+  out it would hold every launch until both stations stand as recorded (`StationLadder.TryBuildInput`).
 - `LadderLaunch.CirclingBack` beside `Circling`; two circling inserts on one launch's clock.
 - Drawing: the stop of section 4 reads the insert at the drawn instant, so it holds for both. After the second P the
   sections recorded against Station B come from the shadow until the next approach
@@ -164,10 +175,103 @@ Player's rules: design doc 8.4. What it needs here, after G6:
 
 | Step | What |
 |---|---|
-| H1 | The window of the pair as the base of the grid: re-aimed windows (two planets, two moons of one planet) or the moon back in place (a planet and its own moon). Station A must become a constraint of these flights; today only the destination is one |
+| H1 | The window of the pair as the base of the grid: re-aimed windows (two planets), the moon back in place (a planet and its own moon) or both moons back in place (two moons of one planet). Station A must become a constraint of these flights; today only the destination is one |
 | H2 | Circling at A: the laps between A's undock and the departure, so that the ship leaves the real A and departs at the window. Free: a longer wait has a longer lap to choose from |
 | H3 | Circling at B: the same between the arrival and the dock |
 | H4 | A trip from or to a moon of another planet: departure and arrival a little early or late, within 2% of the trip's fuel, so that the moon is in place. Belongs to the re-aim solver (track S) |
 | H5 | Drawing at both ends, fuel, lanes |
 
+A planet and its own moon: section 10 replaces the "moon back in place" base of H1.
+
 The calculated cadence of all 289 pairs of bodies is on the station page (project files `routes-loops/station-pairs-page/`).
+
+## 9. From the ground: launch when the station passes (built)
+
+Rulings of 2026-12-23: 17:13Z "No, wait for the exact moment" (no circling from the ground: a trial build moved a dropped
+stage of `depot-route-recorded` 806 to 1,230 km off its recorded ground in 39 of 200 launches), 17:31Z "Yes, launch when it
+passes". The player's rule is design doc 8.5.
+
+**The sums** (`Missions/StationOverhead.cs`, pure). A launch `x` seconds after the recorded one flies every recorded point
+turned about the planet's axis by `360 x / T_planet`. The station passes the turned meeting point every
+`1 / |1/T_station - 1/T_planet|` seconds (minus becomes plus for a station that goes round backwards). For each pass the live
+station's orbit is stepped to its nearest point: how early or late it is there (the leftover), and how far beside the turned
+point it passes (the miss). Taken when the leftover is inside the station's own margin (`StationLockResult.ToleranceSeconds`)
+and the miss is at most the larger of the station lock's own moved limit and `0.02 * speed * lead / 1.5`, where the lead is
+the recorded approach (`StationLockResult.LeadSeconds`; 1.5 is the steepest part of the smooth curve the ship is moved over
+on). On `depot-route-recorded` the lead is 2,434 s and the limit 67.3 km; the real misses there are 0.2 to 13.9 km.
+
+**Which flights** (`MissionLoopUnitBuilder.Overhead.cs`, `ReadStationOverhead`): the only constraints are the launch body's turn
+and one locked station round it; no recorded orbit round another body; no docked time left out; and the mean wait for a good
+pass is no longer than the mean wait of today's windows, `T_planet * max(1, T_station / (2 * margin))`. Everything else keeps
+its windows, with one log line naming why. Only routes ask (`Mission.RouteLaunchesFromGround`); for loops see
+`docs/dev/route-and-loop-rules.md`, `ground-to-station`. The switch is `StationLadder.GroundLaunchesTurn`.
+
+**The schedule** is a station ladder whose start grid is the station's passes (`StationLadder.TryBuildOverheadSchedule`,
+`MissionRelaunchSchedule.LadderResolveOverhead`), with only rung 1. Base, pins, the run under way and the cadence work as for
+every other ladder. With no good pass in 4,096 the chain parks and searches on.
+
+**The drawing.** Ground-fixed samples need nothing. Every conic is turned by the planet's spin over the replay offset, as ruling
+R4b already did for a predicted path that ends on the ground: `LoopTurnBack` names the unit
+(`GhostPlaybackLogic.UnitTurnsWithGround`), and flight, map, Tracking Station and Space Center ask it for each orbit. A state
+query on such a conic goes through `GroundTurnedQueryState`.
+
+**What is left over at the dock.** A flight with a recorded approach against the station closes on the live port as on every
+station route. One without (`mode=TimingOnly`) ends beside the station by its miss: up to 13.9 km on the depot route, where
+the old windows left up to about 42 km.
+
+Not done: the leftover (up to 5.7 s on the depot route) could be made zero, because every launch instant is valid here. A run
+under way on the old windows is dropped when a save is first loaded with this rule; the next one leaves on the next pass.
+A landing after ADDED laps moves off its ground (LOOP-EXTRA-LAPS-MOVE-A-LATER-LANDING); this track owns that fix.
+
+**Split with the path solver track** (agreed 2026-12-23): it builds the timing of trips between planets (H1, H2, H4 of section
+8) in `Reaim/`, for routes and loops. This track builds everything round one planet, the landing after added laps included,
+and the turned moon paths of section 10, with fuel, ledger, gates and the drawing of circling.
+
+## 10. A planet and its own moons: turned paths (ruled 2026-12-23 17:08Z, card "Yes, turned paths"; not built)
+
+The player's rule: the ship leaves when launch place and moon stand to each other as in the recorded flight, and the whole
+path is turned round the planet to where the moon is now. No waiting for the moon's old place, no extra fuel, the same shape.
+Two stations round one body keep the 2% rule of section 1; at a station at the end of the trip the ship circles as in H3.
+
+**Ground stays exact** (Vlad, 2026-12-23 17:10Z: "make sure that we keep the exact ground origin and destination points, for
+accurate landing recording playback"). Every takeoff, landing, ground stay and fallen stage is replayed over the ground it
+was recorded over. A launch at which that is not possible is not offered.
+
+The sums. A launch `d` seconds after the recorded one finds the moon turned by `theta = 360 d / T_moon`. The path turned by
+`theta` starts over the launch place when that has turned by the same: `d (1/T_A - 1/T_moon)` is a whole number, `T_A` the
+planet's turn or station A's lap. Orbits round the planet and round the moon get `theta` on their node. The Mun, Laythe, Vall
+and Tylo always show their planet the same side, so their ground turns by `theta` too and a base stays under the landing.
+
+| Trip (calculated) | Exact ground | Steps |
+|---|---|---|
+| Ground to a Mun base | both ends | 25,504 s, 66.06 degrees |
+| Station to a Mun base | the landing; the start only from a round, untilted station (at 5 degrees up to 122 km off A) | 1,986 s at 100 km |
+| Mun base to a landing on Kerbin | only at whole steps of 25,504 s; 1 h off is 532 km | 25,504 s |
+| Round trip | if the stay is as recorded, or longer by whole steps | 25,504 s |
+| Ground to a Minmus base | **no** | - |
+
+What the build must hold:
+1. The step counts every ground touched on a body that turns against the moon, the landing planet included, not only the
+   launch place.
+2. A changed stay or circling before a landing on Kerbin is a whole step, or whole laps before the deorbit make it up.
+3. Each leg has its own turn: circling at a Mun station changes the angle for the leg down to the base.
+4. The turn is about the planet's axis and only for round, untilted orbits. Other stations and moons wait as in H1.
+5. Minmus is out: turned round Kerbin's axis the path misses it by up to 9,826 km (its area is 2,247), turned about its own
+   orbit the launch site is up to 126 km off. It waits for its place (every 50 turns of Kerbin it is 44 km off), then the
+   ship circles low until the base is under the descent, because Minmus turns by itself (40,400 s).
+6. Tests measure every ground contact and every fallen stage in metres against the recorded ground.
+
+| Trip (simulator) | Today | Moon back in place | Turned |
+|---|---|---|---|
+| Space Center to a 20 km Mun station | 94 d | 6.4 d | 2.4 d |
+| Station at 100 km to a 20 km Mun station | 6.4 d | 6.4 d | 1.5 d |
+| Space Center, Mun station, Mun base | 2.4 y | 6.4 d | 2.4 d |
+
+Moon to moon of one planet: both ends move; that is a re-aimed window (H1, H4), not a turn. The turning code belongs to
+track S (`MoonLaunchTurns`, `LaunchCutClock.TurnAt`, PR 3551). Agreed with its thread 2026-12-23: this track builds it, after
+PR 3551, and shows them any diff in `Source/Parsek/Reaim`. What to use:
+- `LaunchCutClock.Turn`, one per run, turns the recorded ground-fixed samples; its `EndUT` is infinity for a trip that never
+  leaves the planet's area. Bodies the flight stood on must be named as surface-coupled in `LoopTurnBack`, so they stay put.
+- Orbits are not turned by that clock. A trip that is not re-aimed needs its own trajectory wrapper that hands turned
+  `OrbitSegments` to flight, map, Tracking Station and Space Center (re-aimed trips have `ReaimedTrajectory`).
+- `ReaimPlaybackResolver.MoonTurnMissesTheMoon` says whether a moon can be turned about the planet's pole. The Mun first.
