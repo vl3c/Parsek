@@ -204,8 +204,12 @@ Rules: `docs/dev/route-and-loop-rules.md`. The detail is in the plan named.
 8. The day snap of the pad for flights that start in orbit (T4.1e).
 9. A moon of one planet to a moon of another (Mun to Ike): leave when the first moon is back in place,
    on a path aimed so that the second one is in place on arrival. Items 3 and 5 together.
-10. Two ships of one mission that part and meet again (a lander and its mother ship): they stay together
-    as recorded, so laps are added or trimmed for both at once.
+10. ~~Two ships of one mission that part and meet again (a lander and its mother ship): they stay together
+    as recorded, so laps are added or trimmed for both at once.~~ Built 2026-12-24
+    (`Missions/LapsBesideOtherShips.cs`, todo LOOP-CUTS-A-LANDING-BESIDE-ITS-MOTHER-SHIP); lane FFL-23
+    is green. A new place that changes laps read from recorded orbits asks
+    `MissionLoopUnitBuilder.LapsEveryShipLetsChange`; trips between two stations do not yet (todo
+    TWO-STATION-LAPS-BESIDE-A-LANDER).
 
 11. A direct landing on a moon of another planet: the Mun, Ike and Jool's five moons always show their
     planet the same side, so once the moon is in place its landing place is too. Gilly and Minmus turn on
