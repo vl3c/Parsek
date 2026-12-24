@@ -431,7 +431,14 @@ namespace Parsek
                     GhostPlaybackLogic.TurnBackAnchorKey(section));
             }
 
-            // 3. RELATIVE sections: recorded anchor only.
+            // 3. RELATIVE sections: recorded anchor only. A stretch beside a station recorded the wrong way
+            // round is drawn as one (StationLeaveInversion).
+            if ((state == null || !state.shadowSections)
+                && TryGetStationLeaveTarget(traj, playbackUT, out RelativeSectionPlaybackTarget leaving))
+            {
+                sectionIdx = leaving.SectionIndex;
+                section = leaving.Section;
+            }
             if (hasSection && section.referenceFrame == ReferenceFrame.Relative)
                 return TryResolveRelativeAttitudeForTrace(
                     traj, sectionIdx, section, playbackUT, turnBack, out expected, out rotRef);

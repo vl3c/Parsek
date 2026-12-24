@@ -236,11 +236,7 @@ namespace Parsek.Tests
                     List<BranchPoint> undocks = tree.BranchPoints.FindAll(b => b.Type == BranchPointType.Undock);
                     if (undocks.Count == 0)
                         continue;
-                    foreach (Recording rec in tree.Recordings.Values)
-                    {
-                        rec.GhostVisualSnapshot = LoadSnapshot(dir, rec, "_ghost.craft");
-                        rec.VesselSnapshot = LoadSnapshot(dir, rec, "_vessel.craft");
-                    }
+                    LoadSnapshots(dir, tree);
                     foreach (BranchPoint bp in undocks)
                     {
                         if (!tree.Recordings.TryGetValue(bp.ParentRecordingIds[0], out Recording parent)
@@ -275,6 +271,16 @@ namespace Parsek.Tests
                 "rover-route-recorded-career: A <- B" + dock,
                 "rover-route-recorded: A <- B" + dock
             }, shipFlown);
+        }
+
+        /// <summary>The craft files the fixture loader leaves out, on every recording of a loaded tree.</summary>
+        internal static void LoadSnapshots(string saveDir, RecordingTree tree)
+        {
+            foreach (Recording rec in tree.Recordings.Values)
+            {
+                rec.GhostVisualSnapshot = LoadSnapshot(saveDir, rec, "_ghost.craft");
+                rec.VesselSnapshot = LoadSnapshot(saveDir, rec, "_vessel.craft");
+            }
         }
 
         private static ConfigNode LoadSnapshot(string saveDir, Recording rec, string suffix)

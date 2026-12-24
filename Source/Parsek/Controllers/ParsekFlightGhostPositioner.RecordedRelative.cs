@@ -32,7 +32,7 @@ namespace Parsek
             if (host.loggedRecordedRelativeStart.Add(relKey))
             {
                 string sectionUt = sectionIdx >= 0
-                    ? $"[{traj.TrackSections[sectionIdx].startUT:F1},{traj.TrackSections[sectionIdx].endUT:F1}]"
+                    ? $"[{section.startUT:F1},{section.endUT:F1}]"
                     : "[fallback]";
                 ParsekLog.Info("Playback",
                     $"RELATIVE playback started: recording #{index} \"{traj.VesselName}\" " +

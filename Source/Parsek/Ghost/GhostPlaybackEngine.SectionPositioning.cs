@@ -297,7 +297,7 @@ namespace Parsek
             }
 
             if (!TryGetRelativeSectionAtUT(traj, playbackUT, out RelativeSectionPlaybackTarget target))
-                return false;
+                return !parentAnchored && TryPositionBesideLeftStation(index, traj, state, playbackUT, suppressFx);
 
             if (parentAnchored
                 && !loopAnchoredDebrisChain
@@ -370,6 +370,25 @@ namespace Parsek
                 usedBodyFixedPrimary = true;
             }
             return true;
+        }
+
+        /// <summary>
+        /// Draws a ship beside the live station it leaves where its recording holds that stretch the wrong
+        /// way round (<see cref="StationLeaveInversion"/>). False when it does not, the station is not in the
+        /// world, or the loop reads the ship's own samples (<see cref="LoopTurnBack.ShadowSections"/>): the
+        /// caller then draws the ship as recorded.
+        /// </summary>
+        private bool TryPositionBesideLeftStation(
+            int index, IPlaybackTrajectory traj, GhostPlaybackState state, double playbackUT, bool suppressFx)
+        {
+            if (state == null || state.shadowSections || !(positioner is IStationLeavePositioner leaving)
+                || !leaving.TryGetStationLeaveSection(traj, playbackUT, out int sectionIndex, out TrackSection section))
+                return false;
+            positioner.InterpolateAndPositionRelative(index, traj, state, playbackUT, suppressFx,
+                new RelativeSectionPlaybackTarget(traj.RecordingId, sectionIndex, section));
+            bool placed = !state.anchorRetiredThisFrame;
+            state.anchorRetiredThisFrame = false;
+            return placed;
         }
 
         /// <summary>

@@ -183,7 +183,7 @@ namespace Parsek
         }
 
         // A later piece of a recording cut by the optimizer names no branch point; the piece before it does.
-        private static Recording ChainPredecessor(RecordingTree tree, Recording rec)
+        internal static Recording ChainPredecessor(RecordingTree tree, Recording rec)
         {
             if (string.IsNullOrEmpty(rec.ChainId) || rec.ChainIndex <= 0)
                 return null;

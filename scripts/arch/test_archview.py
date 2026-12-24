@@ -4309,12 +4309,15 @@ class RealTreeSmokeTests(unittest.TestCase):
         # The leg on to the next station (StationLegOn) joins: 538.
         # The rule for which half of an undock is the station (UndockStationHalf), which reads the tree
         # both recorders hand it, joins: 539.
+        # A ship's way out turned round on replay (StationLeaveInversion), which reads
+        # that rule and the tree for the flight positioner, joins: 540. Its result type and the
+        # positioner's side interface stay out.
         # It was [301, 7, 4, 2, 2] on 2026-09-25,
         # [286, 4, 2, 2] on 2026-09-22 and [391, 4, 2] before the 2026-09-14
         # arch PRs shrank the kernel.
         # It is a canary: when it reds, re-derive it and the README numbers
         # from a fresh run in the same commit as whatever moved them.
-        self.assertEqual([knot["size"] for knot in self.model["knots"]], [539, 9, 4, 3, 2])
+        self.assertEqual([knot["size"] for knot in self.model["knots"]], [540, 9, 4, 3, 2])
 
     def test_phase_two_catch_all_count(self):
         # Phase 2's revised placement policy (R1 name families first, then
@@ -4616,13 +4619,15 @@ class RealTreeSmokeTests(unittest.TestCase):
         # and StationLegOn (538 -> 493).
         first, second, third = self.model["knots"][0]["cuts"][:3]
         self.assertEqual(first["sink"], "GhostPlaybackLogic")
-        self.assertEqual(first["sizeBefore"], 539)
+        self.assertEqual(first["sizeBefore"], 540)
         # UndockStationHalf stays after the four cuts (539 -> 494 -> 458 -> 435 -> 417).
-        self.assertEqual(first["sizeAfter"], 494)
+        # StationLeaveInversion goes with the flight controller, whose positioner alone asks it
+        # (540 -> 495 -> 458).
+        self.assertEqual(first["sizeAfter"], 495)
         for dropped in ("LoopUnit", "MissionPeriodicity", "MissionRelaunchSchedule"):
             self.assertIn(dropped, first["droppedReferences"])
         self.assertEqual(second["sink"], "ParsekFlight")
-        self.assertEqual(second["sizeBefore"], 494)
+        self.assertEqual(second["sizeBefore"], 495)
         self.assertEqual(second["sizeAfter"], 458)
         for service in ("ParsekFlightGhostPositioner", "ParsekFlightMapMarkers", "ParsekWindowSet",
                         "ParsekFlightMergeFlow",

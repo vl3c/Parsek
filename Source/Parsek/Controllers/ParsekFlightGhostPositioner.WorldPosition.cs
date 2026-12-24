@@ -121,6 +121,12 @@ namespace Parsek
                 if (sectionIdx >= 0)
                 {
                     var section = traj.TrackSections[sectionIdx];
+                    if (!shadowSections
+                        && TryGetStationLeaveTarget(traj, playbackUT, out RelativeSectionPlaybackTarget leaving)
+                        && TryResolveRelativeWorldPosition(
+                            leaving.Section.frames, playbackUT, leaving, traj.RecordingFormatVersion, out worldPos,
+                            WorldPositionLoopTurnBack(state, playbackUT, unstampedCut: unstampedCut)))
+                        return true;
                     if (section.referenceFrame == ReferenceFrame.Relative)
                     {
                         var target = new RelativeSectionPlaybackTarget(

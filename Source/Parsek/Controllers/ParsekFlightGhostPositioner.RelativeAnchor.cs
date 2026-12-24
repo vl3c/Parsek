@@ -134,15 +134,16 @@ namespace Parsek
             var context = ParsekFlight.BuildFlightRelativeAnchorResolverContext(
                 focusTree,
                 recordingId,
-                ParsekScenario.Instance?.ActiveReFlySessionMarker);
+                ParsekScenario.Instance?.ActiveReFlySessionMarker,
+                liveAnchorPose: LiveAnchorPoseForTesting);
             // Default, so never a Relative one, when the caller names no section.
             TrackSection focusSection = default(TrackSection);
             Recording focusRecording = null;
-            if (focusTree.Recordings != null
-                && focusTree.Recordings.TryGetValue(recordingId, out focusRecording)
-                && focusRecording?.TrackSections != null
-                && sectionIndex >= 0 && sectionIndex < focusRecording.TrackSections.Count)
-                focusSection = focusRecording.TrackSections[sectionIndex];
+            focusTree.Recordings?.TryGetValue(recordingId, out focusRecording);
+            int focusIndex = sectionIndex;
+            List<TrackSection> focusSections = SectionsOf(focusRecording, ref focusIndex);
+            if (focusSections != null && focusIndex >= 0 && focusIndex < focusSections.Count)
+                focusSection = focusSections[focusIndex];
             HashSet<string> visited = recordedRelativeAnchorVisited;
             visited.Clear();
             bool resolved;
@@ -212,7 +213,7 @@ namespace Parsek
             TurnRecordedAnchorPoseBack(turnBack, anchorPose, recordingId,
                 ref pose.worldPos, ref pose.worldRotation);
             if (anchorPose.IsLiveVessel)
-                HandBackToOwnPath(focusTree, focusRecording, sectionIndex, targetUT, turnBack, ref pose);
+                HandBackToOwnPath(focusTree, recordingId, focusSections, focusIndex, targetUT, turnBack, ref pose);
             pose.fromRecordedTrajectory = true;
             GhostRenderTrace.EmitRelativeResolver(
                 recordingId,
@@ -240,10 +241,10 @@ namespace Parsek
         /// lie too far off.
         /// </summary>
         private void HandBackToOwnPath(
-            RecordingTree focusTree, Recording focusRecording, int sectionIndex, double targetUT,
+            RecordingTree focusTree, string recordingId, List<TrackSection> sections, int sectionIndex, double targetUT,
             LoopTurnBack turnBack, ref ParsekFlight.RelativeAnchorPose pose)
         {
-            if (!StationLeaveBlend.TryFindHandOver(focusRecording?.TrackSections, sectionIndex, focusTree.Recordings,
+            if (!StationLeaveBlend.TryFindHandOver(sections, sectionIndex, focusTree.Recordings,
                     out double startUT, out double endUT))
                 return;
             double weight = StationLeaveBlend.LiveWeight(targetUT, startUT, endUT);
@@ -251,12 +252,12 @@ namespace Parsek
                 return;
             double gap = double.NaN;
             string outcome = "no samples of its own path, stays on the live station";
-            if (TryResolveOwnPathAnchor(focusRecording.TrackSections[sectionIndex], targetUT, turnBack,
+            if (TryResolveOwnPathAnchor(sections[sectionIndex], targetUT, turnBack,
                     out Vector3d place, out Quaternion attitude))
                 outcome = StationLeaveBlend.TryApply(weight, place, attitude, ref pose.worldPos, ref pose.worldRotation, out gap)
                     ? "handing over to its own path" : "the station is too far from its recorded place, stays beside it";
             if (ParsekLog.IsVerboseEnabled)
-                LogHandBack(focusRecording.RecordingId, targetUT, startUT, endUT, weight, gap, outcome);
+                LogHandBack(recordingId, targetUT, startUT, endUT, weight, gap, outcome);
         }
 
         // Every frame of a hand-over asks; the text is built only for the line that is written.

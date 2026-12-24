@@ -562,7 +562,8 @@ namespace Parsek
             RecordingTree focusTree,
             string focusedRecordingId,
             ReFlySessionMarker marker,
-            bool drawCoastArc = true)
+            bool drawCoastArc = true,
+            Func<Recording, double, (Vector3d pos, Quaternion rot)?> liveAnchorPose = null)
         {
             return new RelativeAnchorResolverContext(
                 focusTree,
@@ -574,7 +575,7 @@ namespace Parsek
                 bodyWorldRotationResolver: ParsekFlightPlaybackHost.ResolveAnchorResolverBodyWorldRotation,
                 orbitalCheckpointPoseResolver: TryResolveOrbitalCheckpointAnchorPose,
                 tryResolveLiveAnchorTransform: TryGetLiveAnchorTransformDelegate(),
-                tryResolveLiveLaunchMatchedAnchorPose: TryResolveLiveLaunchMatchedAnchorPoseForResolver,
+                tryResolveLiveLaunchMatchedAnchorPose: liveAnchorPose ?? TryResolveLiveLaunchMatchedAnchorPoseForResolver,
                 coastArcBodies: drawCoastArc ? CoastArcBodies : null);
         }
 
