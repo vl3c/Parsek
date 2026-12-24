@@ -400,12 +400,17 @@ namespace Parsek.Tests
             SplitRuleV4.Body kerbin = SplitRuleV4.BodyOf("Kerbin");
             bodies.Add("Kerbin", "Sun", kerbin.GravParameter, kerbin.SoiRadius, kerbin.RotationPeriod,
                 kerbin.Sma, kerbin.Ecc, 176.0, kerbin.Lan, kerbin.ArgPe, kerbin.MeanAnomalyAtEpoch);
-            List<OrbitSegment> flown = TourForge.StraightToDuna(bodies);
-            TourPlan plan = Plan(flown);
-            double recorded = plan.Pieces[0].AnchorUT;
-            TourAim aim = new TourSearch(plan, bodies).Next(recorded - 5.0 * Day, 10.0 * Day);
-            Assert.InRange(aim.SpeedMisfit, 0.0, 200.0);
-            Assert.InRange(aim.AnchorUT[0] - recorded, -5.0 * Day, 5.0 * Day);
+            // To Moho, whose orbit is tilted: an arc that bends has to go the way round it was flown, not Kerbin's.
+            TourPlan plan = Plan(TourForge.Fly(bodies, new[] { "Kerbin", "Moho" }, new[] { 161.7 * Day, 259.7 * Day }));
+            Assert.True(plan.Arcs[0].Prograde);
+            var aimer = new TourAimer(plan, bodies);
+            double[] times = { 460.0 * Day, 570.0 * Day };
+            Vector3d[] hinges = aimer.ChooseHinges(times, everyArcBends: true);
+            Assert.NotEqual(Vector3d.zero, hinges[0]);
+            TourAim aim = aimer.Aim(times, hinges, false);
+            Assert.True(Vector3d.Cross(aim.StartPos[0], aim.StartVel[0]).z > 0.0);
+            // Of the 13 km/s it takes to leave Kerbin that way.
+            Assert.InRange(aim.SpeedMisfit, 0.0, 2000.0);
         }
 
         [Fact]

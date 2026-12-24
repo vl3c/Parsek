@@ -282,16 +282,41 @@ namespace Parsek.Reaim
 
         // ------------------------------------------------------------------ one launch made exact
 
-        // Ends with the launch, or with null when it comes to nothing; null too after each part of the work.
+        // Ends with the launch, or with null when it comes to nothing; null too after each part of the work. What an arc
+        // costs on the grid is a guess, so while nothing fits the other kinds of arc are tried from the same times.
         private IEnumerator<TourAim> Refine(Way way, double fromUT)
         {
             int n = way.Times.Length;
-            var times = new double[n];
-            for (int i = 0; i < n; i++)
-                times[i] = way.Times[i] * step[i];
+            TourAim found = null;
+            for (int others = 0; others < 1 << (n - 1) && !(found != null && Fits(found)); others++)
+            {
+                var unrolled = (bool[])way.Unrolled.Clone();
+                var times = new double[n];
+                for (int i = 0; i < n; i++)
+                    times[i] = way.Times[i] * step[i];
+                for (int a = 0; a < unrolled.Length; a++)
+                    unrolled[a] ^= (others >> a & 1) != 0;
+                foreach (bool _ in Descend(times, t => aimer.RoughCost(t, unrolled), new bool[n], 1.0, fromUT))
+                    yield return null;
+                // On a flight past others only a launch that fits is worth the work: this one is one of many.
+                double rough = aimer.RoughCost(times, unrolled);
+                if (others > 0 && (plan.PassesOthers && rough > FitsSpeed || found != null && rough >= Score(found)))
+                    continue;
+                foreach (TourAim part in MakeExact(times, fromUT))
+                    if (part == null)
+                        yield return null;
+                    else if (found == null || Score(part) < Score(found))
+                        found = part;
+            }
+            if (found != null)
+                yield return found;
+        }
+
+        // Ends with the launch near these times, if there is one; null after each part of the work.
+        private IEnumerable<TourAim> MakeExact(double[] times, double fromUT)
+        {
+            int n = times.Length;
             var held = new bool[n];
-            foreach (bool _ in Descend(times, t => aimer.RoughCost(t, way.Unrolled), held, 1.0, fromUT))
-                yield return null;
             Vector3d[] hinges = aimer.ChooseHinges(times);
             foreach (bool _ in Descend(times, t => Cost(t, hinges, false), held, 0.25, fromUT))
                 yield return null;
@@ -327,15 +352,6 @@ namespace Parsek.Reaim
                     (double[])times.Clone(), bent == 0 ? hinges : aimer.ChooseHinges(times, everyArcBends: true)))
                     if ((aim = part) == null)
                         yield return null;
-            if (aim != null && aim.AnchorUT[0] < fromUT && held[0])
-            {
-                // The last turn put the ground right just too early: a day (or for a moon a little) later.
-                times = (double[])aim.AnchorUT.Clone();
-                times[0] = fromUT + ToTies(0, fromUT, aim.TurnDeg[0], fromUT + 1.0);
-                foreach (TourAim part in OntoTheGround(times, aim.Hinge))
-                    if ((aim = part) == null)
-                        yield return null;
-            }
             if (aim == null || aim.AnchorUT[0] < fromUT)
                 yield break;
             for (int i = 0; i < n; i++)
