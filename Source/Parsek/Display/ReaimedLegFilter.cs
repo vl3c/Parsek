@@ -22,7 +22,7 @@ namespace Parsek.Display
             => IsLegSupersededByReaimedConic(
                     Transfer, recorded, TransferBody, legBodyName, legStartUT, legEndUT)
                 || (Coasts != null && IsLegSupersededByReaimedConic(
-                    Coasts, recorded, Coasts[0].bodyName, legBodyName, legStartUT, legEndUT));
+                    Coasts, recorded, legBodyName, legBodyName, legStartUT, legEndUT));
 
         /// <summary>
         /// PURE (todo LOOP-SUN-LEG-DRAWN-OFF-PATH): is this recorded non-orbital leg replaced by a
