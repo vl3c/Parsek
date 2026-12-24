@@ -463,6 +463,21 @@ namespace Parsek.Tests.Logistics
                 RouteTrimPresentation.SummaryLine("Now", empty, null));
         }
 
+        // The player sees the time between two deliveries before he creates the route (design rule 4 of
+        // docs/dev/route-and-loop-rules.md).
+        [Fact]
+        public void SummaryLine_SaysHowFarApartTheRunsAre()
+        {
+            RouteTrimPreview p = Preview();
+            p.RunGapSeconds = p.LongestRunGapSeconds = 7200.0;
+            Assert.EndsWith(" One run takes 1h 0m. Runs about every 2h 0m.", RouteTrimPresentation.SummaryLine("Route", p, null));
+            p.LongestRunGapSeconds = 18000.0;
+            Assert.EndsWith(" Runs about every 2h 0m, at times only after 5h 0m.", RouteTrimPresentation.SummaryLine("Route", p, null));
+            p.RunGapSeconds = p.LongestRunGapSeconds = double.NaN;
+            p.NoLaunchFound = true;
+            Assert.EndsWith(" No launch that meets its station was found yet.", RouteTrimPresentation.SummaryLine("Route", p, null));
+        }
+
         [Fact]
         public void ResultLine_PrefixPerFormAndRefusals()
         {

@@ -679,6 +679,11 @@ namespace Parsek.Logistics
         /// started. Sparse in the codec.</summary>
         public double BackingPhaseAnchorUT = double.NaN;
 
+        /// <summary>The launches of the unit that clock was read from, for the ones that do not leave on its
+        /// step (<c>RouteLadderChain.StampedLaunchUT</c>). Never saved: null after a load until the next
+        /// stamp, and null for a listed unit, whose launches do not carry the clock's numbers.</summary>
+        internal LaunchTimings BackingLaunches;
+
         /// <summary>
         /// The UT today's launch timing counts from (<c>Mission.LoopTrueWindowsFromUT</c> of the backing
         /// mission): the loaded clock for a route whose loop position came from a save, so a run under way
@@ -706,6 +711,7 @@ namespace Parsek.Logistics
         {
             BackingCadenceSeconds = double.NaN;
             BackingPhaseAnchorUT = double.NaN;
+            BackingLaunches = null;
         }
 
         /// <summary>

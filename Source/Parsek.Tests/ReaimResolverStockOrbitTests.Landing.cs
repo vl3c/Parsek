@@ -92,7 +92,7 @@ namespace Parsek.Tests
                 double entry = before + 1.0;
                 for (double live = entry - 100.0; live < entry + flown - 1e-3; live += Math.Max(50.0, flown / 40.0))
                 {
-                    GhostPlaybackLogic.SpanLoopFrame f = GhostPlaybackLogic.ComputeUnitSpanLoopFrame(unit, live);
+                    GhostPlaybackLogic.SpanLoopFrame f = GhostPlaybackLogic.ComputeUnitLoopFrame(unit, live);
                     double lead = GhostPlaybackLogic.ComputeUnitCoastLeadSeconds(unit, live, f.LoopUT);
                     Assert.True(f.LoopUT < p.RecordedArrivalUT, at);
                     Assert.InRange(f.LoopUT + lead - (p.RecordedArrivalUT + live - entry), -0.01, 0.01);

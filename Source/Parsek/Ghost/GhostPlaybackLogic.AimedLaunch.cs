@@ -3,7 +3,7 @@ using System.Collections.Generic;
 namespace Parsek
 {
     // The launches of a loop or route whose ships are aimed again at a moon on the way
-    // (MissionRelaunchSchedule.TryGetAimedLaunch): each has orbits of its own on the coasts there, as every
+    // (LaunchTimings.TryGetAimedLaunch): each has orbits of its own on the coasts there, as every
     // window of a re-aimed transfer does. Flight and map ask here, so both draw the same ones.
     internal static partial class GhostPlaybackLogic
     {
@@ -17,11 +17,11 @@ namespace Parsek
             moon = null;
             offsetSeconds = double.NaN;
             cycle = copyCycle;
-            if (unit.RelaunchSchedule == null || !unit.RelaunchSchedule.AimsItsCoasts)
+            if (!unit.Launches.AimsItsCoasts)
                 return false;
             if (copyCycle == PrimaryCopyCycle && !TryComputeUnitLoopUT(unit, liveUT, out double _, out cycle))
                 return false;
-            return unit.RelaunchSchedule.TryGetAimedLaunch(cycle, out moon, out offsetSeconds);
+            return unit.Launches.TryGetAimedLaunch(cycle, out moon, out offsetSeconds);
         }
 
         /// <summary>The orbits of <paramref name="rec"/> on the launch in the air, about the unturned planet:
@@ -34,7 +34,7 @@ namespace Parsek
         /// <summary>True when the unit's launches have orbits of their own: what is drawn is not measured
         /// against the recorded ones.</summary>
         internal static bool DrawsOwnOrbits(in LoopUnit unit)
-            => unit.IsReaim || (unit.RelaunchSchedule != null && unit.RelaunchSchedule.AimsItsCoasts);
+            => unit.IsReaim || unit.Launches.AimsItsCoasts;
 
         /// <summary>True when the member's launches are aimed at a moon on the way. Pure.</summary>
         internal static bool AimsItsCoasts(LoopUnitSet units, int memberIndex)

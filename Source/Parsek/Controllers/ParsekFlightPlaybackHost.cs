@@ -2646,7 +2646,7 @@ namespace Parsek
         internal static IPlaybackTrajectory SelectReaimCopyTrajectory(
             in GhostPlaybackLogic.LoopUnit unit, int index, IPlaybackTrajectory slotTraj, double currentUT, long copyCycle)
         {
-            if (slotTraj != null && unit.RelaunchSchedule != null && unit.RelaunchSchedule.AimsItsCoasts)
+            if (slotTraj != null && unit.Launches.AimsItsCoasts)
                 return GhostPlaybackLogic.AimedCopyTrajectory(unit, slotTraj, currentUT, copyCycle);
             if (slotTraj == null || !unit.IsReaim)
                 return slotTraj;

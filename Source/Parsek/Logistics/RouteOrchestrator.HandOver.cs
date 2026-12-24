@@ -44,8 +44,8 @@ namespace Parsek.Logistics
             RestartLoopObservation(route, earlier.LaunchesFromUT);
             // A launch chain goes on with the launches it has had since: built again at this tick it would
             // own none before it, and a time jump over the hand-over would lose their cargo.
-            MissionRelaunchSchedule chain = unit.RelaunchSchedule;
-            if (chain != null && chain.IsStationLadder && chain.ResolvedStationLaunches != null)
+            MissionRelaunchSchedule chain = unit.Launches.StationLadder;
+            if (chain != null && chain.ResolvedStationLaunches != null)
             {
                 chain.TryGetLadderLaunchAfter(currentUT, out _);
                 StationLaunchCommitment.Publish(

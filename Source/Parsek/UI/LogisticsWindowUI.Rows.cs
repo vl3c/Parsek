@@ -472,7 +472,7 @@ namespace Parsek
             // never reads it, so a windowed row should not pay the string.Format.
             string nxTooltip = LogisticsIntervalPresentation.BuildNxCellTooltip(
                 windowed, n, leg.BasisLabel ?? string.Empty,
-                windowed ? null : FormatDuration(route.RunSeconds));
+                windowed ? null : FormatDuration(route.RunSeconds), leg.RunGapText);
             GUILayout.Label(
                 new GUIContent(
                     string.Format(CultureInfo.InvariantCulture, "{0}x", n),
