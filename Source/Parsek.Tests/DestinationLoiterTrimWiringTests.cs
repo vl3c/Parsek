@@ -37,7 +37,7 @@ namespace Parsek.Tests
             Assert.Contains("return ArrivalHoldPlanner.ComputeArrivalHold(", src);
             // And the full keepRevs=1 cut set, of the laps every ship of the mission lets change, is still
             // computed as the fallback loiterCuts.
-            Assert.Contains("OutsideTheStay(KeepOneLapEach(freeLaps), plan.KeptLeg)", src);
+            Assert.Contains("WithTheStaysOwn(KeepOneLapEach(freeLaps), plan.KeptLeg)", src);
         }
     }
 }

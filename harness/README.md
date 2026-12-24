@@ -1863,6 +1863,13 @@ a run that died is restored before the next run snapshots. Slot children never
 touch the key. A prefs failure is one Warn and never costs a run. By hand:
 `python tools/unity_prefs.py {begin|end}`.
 
+**Sound.** Every copy is silent. The profiles set `MASTER_VOLUME = 0`, but a mod can
+play past the game's own volume (steam-mirror did, 2026-12-24), so `run.py` also
+mutes each KSP it starts in Windows' volume mixer until it exits
+(`tools/audio_mute.py`, log lines `[Audio]`). Windows keeps that mute per program, so
+it holds for the copy's own `KSP_x64.exe` and never for the Steam or dev install.
+Parsek's own audio path runs as before. A failure is one Warn and never costs a run.
+
 **Window placement.** `--window desktop` hands KSP `PARSEK_AUTOMATION_DESKTOP_ID`
 (the target virtual desktop) and, when the foreground window at launch is not a
 harness KSP (one under `<umbrella>/automation/`; the owner's own KSP elsewhere

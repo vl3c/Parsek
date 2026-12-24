@@ -11854,6 +11854,33 @@ namespace Parsek.Tests
         }
 
         /// <summary>
+        /// Injects ONLY <see cref="LowCaptureLandingFixture"/> (the <c>low-capture-landing</c> preset behind
+        /// <c>LCO-2-dres-low-capture-landing-loop</c>): one committed flight to Dres in four rows, at the UTs it was
+        /// computed for, so a target save whose clock is past the flight's start is refused.
+        /// </summary>
+        [Trait("Category", "Manual")]
+        [InjectTargetFact("low-capture-landing-fixture")]
+        public void InjectLowCaptureLanding()
+        {
+            string targetSave = System.Environment.GetEnvironmentVariable("PARSEK_INJECT_TARGET_SAVE") ?? "1.sfs";
+            string kspRoot = ResolveKspRoot(), saveDir = Path.Combine(kspRoot, "saves",
+                System.Environment.GetEnvironmentVariable("PARSEK_INJECT_SAVE_NAME") ?? "low-capture-landing-fixture");
+            string cleanEnv = System.Environment.GetEnvironmentVariable("PARSEK_INJECT_CLEAN_START");
+            bool cleanStart = cleanEnv == null || IsTruthy(cleanEnv);
+            string[] targets = { "persistent.sfs", targetSave };
+            double saveUT = ReadUTFromSave(Path.Combine(saveDir, targetSave));
+            Assert.True(saveUT < LowCaptureLandingFixture.BuildChain().LaunchUT,
+                "low-capture-landing flies after the host's clock; target save UT is " + saveUT.ToString("R", CultureInfo.InvariantCulture));
+            if (!new ScenarioWriter().TryPurgeRecordingSidecarsForInject(cleanStart ? saveDir : null,
+                    Path.Combine(kspRoot, "KSP.log"), out string refusalMessage))
+                throw new Xunit.Sdk.SkipException(refusalMessage);
+            if (cleanStart)
+                foreach (string file in targets.Select(t => Path.Combine(saveDir, t)).Where(File.Exists))
+                    CleanSaveStart(file);
+            LowCaptureLandingFixture.Inject(saveDir, targets);
+        }
+
+        /// <summary>
         /// Injects the made-up flight that PARSEK_INJECT_PRESET names, <c>forged-NAME</c> or <c>forged-opm-NAME</c>
         /// (<see cref="LoopRules.ForgedSave"/>): one preset family, so a new entry in the flight lists needs no code here.
         /// The host save's clock is moved past the flight's end.
@@ -12977,6 +13004,24 @@ namespace Parsek.Tests
                 ?? "1.sfs";
             string saveDir = Path.Combine(ResolveKspRoot(), "saves", saveName);
             Logistics.OldGroundRouteLaneTests.AddOldRouteToSave(saveDir, targetSave);
+        }
+
+        /// <summary>
+        /// The <c>long-last-stay</c> preset behind <c>RVR-31-route-long-last-stay</c>: the docked
+        /// pair of the host's recorded relay stands 20 s longer at its last stop
+        /// (<see cref="Logistics.LongLastStayLaneTests"/>). Edits the host's own recordings, adds
+        /// none, and never cleans or purges, so <c>PARSEK_INJECT_CLEAN_START</c> is ignored.
+        /// </summary>
+        [Trait("Category", "Manual")]
+        [InjectTargetFact("long-last-stay-fixture")]
+        public void InjectLongLastStay()
+        {
+            string saveName = System.Environment.GetEnvironmentVariable("PARSEK_INJECT_SAVE_NAME")
+                ?? "long-last-stay-fixture";
+            string targetSave = System.Environment.GetEnvironmentVariable("PARSEK_INJECT_TARGET_SAVE")
+                ?? "1.sfs";
+            Logistics.LongLastStayLaneTests.LengthenLastStay(
+                Path.Combine(ResolveKspRoot(), "saves", saveName), targetSave);
         }
 
         /// <summary>

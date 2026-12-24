@@ -175,7 +175,7 @@ RealChute replaces stock `ModuleParachute` with its own `RealChuteModule` (one o
 
 A RealChute version whose live shape differs (no `parachutes` field, no `depState`) logs `RealChute module not readable: ... reason=<why>` (Warn, rate-limited) and its canopies read as not open, the pre-fix behaviour. Stock installs carry no `RealChuteModule`, so nothing here runs there.
 
-**Status:** Field names read from RealChute's source (`Parachute.cs`, `RealChuteModule.cs`, github.com/StupidChris/RealChute master 5a2824c); xUnit-proven over stand-in types (`RealChuteLiveReadTests`). Not flown: one in-game check is owed (todo ABANDONED-STAGE-REALCHUTE-LOADED); RealChute is on the `modded-realchute` install only. Recorded canopies and their ghosts: next section.
+**Status:** Field names read from RealChute's source (`Parachute.cs`, `RealChuteModule.cs`, github.com/StupidChris/RealChute master 5a2824c); xUnit-proven over stand-in types (`RealChuteLiveReadTests`). Not flown: lane ASR-11 on `modded-realchute`, the only install with RealChute, owes its first flight (todo ABANDONED-STAGE-REALCHUTE-LOADED). Recorded canopies and their ghosts: next section.
 
 ## RealChute - recorded canopies and ghosts
 A RealChute part (`RealChuteModule`, no `ModuleParachute`; RealChute's own parts and the stock chutes its patch converts) records and replays each canopy on its own. The canopy's index in the module's `parachutes` list is the part event's `moduleIndex` (a stock chute's events keep 0, so stock recordings are byte-identical and no save format changes).
