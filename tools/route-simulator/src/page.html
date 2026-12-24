@@ -6,7 +6,7 @@
     <title>Supply route simulator</title>
     <meta
       name="description"
-      content="Builds supply routes in the stock Kerbal system and shows every flight phase, every wait and the time between deliveries."
+      content="Builds supply routes in the stock Kerbal system, or with Outer Planets Mod, and shows every flight phase, every wait and the time between deliveries."
     />
     <style>
       /*STYLE*/
@@ -15,7 +15,16 @@
   <body>
     <section class="band sea" style="padding-bottom: 0">
       <h1>Supply route simulator</h1>
-      <div class="seg" id="tabs" role="group" aria-label="What to show"></div>
+      <div class="ctl top">
+        <fieldset>
+          <legend>What to show</legend>
+          <div class="seg" id="tabs"></div>
+        </fieldset>
+        <fieldset>
+          <legend>Planets</legend>
+          <div class="seg" id="sys"></div>
+        </fieldset>
+      </div>
     </section>
     <div id="vR">
       <section class="band sea">
@@ -111,6 +120,10 @@
             <h3>What is simplified here</h3>
             <ul>
               <li>All orbits are round and lie in one plane.</li>
+              <li>
+                With Outer Planets Mod: Thatmo flies backwards round Neidon. Here it is drawn forwards, and its ground
+                turns the other way. The real orbits of Nissee and Plock are far from round.
+              </li>
               <li>Takeoff and landing take a quarter of a low orbit.</li>
               <li>Docked stops last 10 seconds, unless the ship has to wait.</li>
               <li>The time to enter or leave a planet's area is not counted.</li>
@@ -269,7 +282,7 @@
           </li>
           <li>
             <b>Simplified:</b> between bodies all orbits are round and lie in one plane, and each trip is the cheapest
-            one between them. Moho, Dres and Eeloo have stretched and tilted orbits, so their real numbers will differ.
+            one between them. Moho, Dres and Eeloo, and with the mod Nissee and Plock, have stretched and tilted orbits, so their real numbers will differ.
             The time a ship needs to leave or enter a planet's area is not counted.
           </li>
           <li>

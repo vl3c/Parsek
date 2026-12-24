@@ -66,6 +66,8 @@ namespace Parsek.Reaim
             /// window's arrival (<see cref="TurnArrival"/>): <see cref="SolveJoint"/> may fold the leg,
             /// which turns it. Needs the entry state.</summary>
             public bool ArrivalMayTurn;
+            /// <summary><see cref="OrbitArrivalTurn.ShellInputs.FixedPsiDeg"/>.</summary>
+            public double? ArriveFixedPsiDeg;
             /// <summary>Which windows <see cref="SolveJoint"/> may fold (default: none).</summary>
             public TransferFoldPolicy Fold;
             /// <summary>Launch body centre position at any UT, for the outside-radius gate.</summary>
@@ -212,7 +214,7 @@ namespace Parsek.Reaim
             {
                 if (!OrbitArrivalTurn.TryBearing(v2 - i.TargetVel, out double arriveBearing, out _))
                     return Decline(r, ReasonSolver, "arrival bearing");
-                psiA = OrbitArrivalTurn.Wrap180(arriveBearing - entryBearing);
+                psiA = i.ArriveFixedPsiDeg ?? OrbitArrivalTurn.Wrap180(arriveBearing - entryBearing);
             }
 
             BallisticExtrapolator.TwoBodyOrbit conic = default(BallisticExtrapolator.TwoBodyOrbit);
@@ -234,7 +236,7 @@ namespace Parsek.Reaim
                 {
                     if (!OrbitArrivalTurn.TryBearing(v2 - i.TargetVel, out double ab, out _))
                         return Decline(r, ReasonSolver, "arrival bearing");
-                    psiA = OrbitArrivalTurn.Wrap180(ab - entryBearing);
+                    psiA = i.ArriveFixedPsiDeg ?? OrbitArrivalTurn.Wrap180(ab - entryBearing);
                 }
             }
             r.V1 = v1;
@@ -257,6 +259,17 @@ namespace Parsek.Reaim
             r.EndMissSoi = endMiss / i.TargetSoi;
             if (!(endMiss <= shell * (1.0 + OrbitArrivalTurn.EndpointToleranceSoiFraction)))
                 return Decline(r, ReasonEndpoint, "endMissSoi=" + r.EndMissSoi.ToString("F4", CultureInfo.InvariantCulture));
+            // A turn that meets the leg's own bearing comes in by construction; a given one may not.
+            if (turnArrival && i.ArriveFixedPsiDeg.HasValue)
+            {
+                string refusal = OrbitArrivalTurn.EntryRefusal(new OrbitArrivalTurn.ShellInputs
+                {
+                    EntryPos = i.EntryPos, TargetVel = i.TargetVel, DepartureUT = i.DepartureUT,
+                    TofSeconds = i.TofSeconds, TargetPositionAtUT = i.TargetPositionAtUT,
+                }, r.ArrivePsiDeg, v2, conic);
+                if (refusal != null)
+                    return Decline(r, refusal, "arrivePsi=" + r.ArrivePsiDeg.ToString("F3", CultureInfo.InvariantCulture));
+            }
             r.Turned = true;
             return r;
         }

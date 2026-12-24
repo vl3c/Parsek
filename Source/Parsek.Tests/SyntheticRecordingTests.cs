@@ -11548,6 +11548,31 @@ namespace Parsek.Tests
         }
 
         /// <summary>
+        /// Injects ONLY <see cref="MohoDirectLandingFixture"/> (the <c>moho-direct-landing</c> preset behind
+        /// <c>V3M-moho-landing-loop</c>): one committed recording at the UTs the real flight had, so a target
+        /// save whose clock is past the flight's start is refused.
+        /// </summary>
+        [Trait("Category", "Manual")]
+        [InjectTargetFact("moho-direct-landing-fixture")]
+        public void InjectMohoDirectLanding()
+        {
+            InjectSingleSubjectPreset("moho-direct-landing-fixture",
+                (writer, baseUT) =>
+                {
+                    double startUT = MohoDirectLandingFixture.FlownSections()[0].startUT;
+                    Assert.True(baseUT < startUT, "moho-direct-landing flies after the host's clock, from UT "
+                        + startUT.ToString("R", CultureInfo.InvariantCulture) + "; the target save reads UT="
+                        + baseUT.ToString("R", CultureInfo.InvariantCulture));
+                    MohoDirectLandingFixture.PopulateWriter(writer);
+                },
+                content =>
+                {
+                    Assert.Contains(MohoDirectLandingFixture.RecordingId, content);
+                    Assert.Contains("vesselName = " + MohoDirectLandingFixture.VesselName, content);
+                });
+        }
+
+        /// <summary>
         /// The shared body of the two single-subject presets above: the env contract, the
         /// guarded purge, an optional clean start, the save-clock read, and the inject into
         /// both <c>persistent.sfs</c> and the target save with a per-preset content probe.

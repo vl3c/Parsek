@@ -663,9 +663,13 @@ namespace Parsek
                         transitedBodyRotationMode, forceFaithful, spanStartUT, spanEndUT, referenceUT, extraction,
                         departureExtraction, span, tree, fallMembers,
                         phaseAnchorUT, effectiveCadence, effectiveOverlapCadence);
+                    bool roomToWait = !LandsWithoutWaiting(
+                        mission, structure, committed, bodyInfo, memberIndices, memberWindowByIndex,
+                        transitedBodyRotationMode, forceFaithful, keepFirstLeg, spanStartUT, spanEndUT, referenceUT,
+                        extraction, span, tree, fallMembers, phaseAnchorUT, effectiveCadence, effectiveOverlapCadence);
                     ApplyReaim(
                         mission, structure, committed, bodyInfo, memberIndices, memberWindowByIndex,
-                        transitedBodyRotationMode, forceFaithful, keepFirstLeg,
+                        transitedBodyRotationMode, forceFaithful, keepFirstLeg, roomToWait,
                         spanStartUT, spanEndUT, referenceUT, extraction, span, tree, fallMembers,
                         ref phaseAnchorUT, ref effectiveCadence, ref effectiveOverlapCadence,
                         ref relaunchSchedule, ref reaimPlan, ref reaimSchedule, ref loiterCuts,
@@ -1141,7 +1145,7 @@ namespace Parsek
             string memberId = committed[transferMemberIndex].RecordingId;
             IReadOnlyList<OrbitSegment> segments = committed[transferMemberIndex].OrbitSegments;
             return new GhostPlaybackLogic.ArrivalTurnSource(memberId, segments, key,
-                landing ? window => Decision(window).OrbitArrivalTurnDeg : (Func<long, double>)null,
+                landing ? LandingTurnAnswer(plan.LandingHold, Decision) : null,
                 targetBody: landing ? plan.TargetBody : null,
                 turnedRiderIds: landing ? plan.LandingTurnRiderIds : null,
                 launchTurnDegreesForWindow: launch
@@ -1307,7 +1311,7 @@ namespace Parsek
             List<GhostPlaybackLogic.LoopCut> launchSideCuts, IReadOnlyList<GhostPlaybackLogic.LoopCut> appliedCuts,
             double span, double launchRotationPeriod,
             ref ReaimWindowPlanner.ReaimWindowSchedule sched, ref ReaimWindowPlanner.PadAlignResult pad,
-            ref double phaseAnchorUT, out string keepsLine)
+            ref double phaseAnchorUT, out string keepsLine, bool roomToWaitAtTarget)
         {
             keepsLine = null;
             if (!pad.Applied)
@@ -1323,7 +1327,7 @@ namespace Parsek
                 DestinationConstraintExtractor.DestinationConstraintSet dest =
                     DestinationConstraintExtractor.ExtractDestinationConstraints(
                         extraction.Constraints, plan.TargetBody, bodyInfo);
-                bool waitsThere = dest.HasLandingRotation || dest.HasStation || dest.ConstrainedMoonCount > 0;
+                bool waitsThere = (roomToWaitAtTarget && dest.HasLandingRotation) || dest.HasStation || dest.ConstrainedMoonCount > 0;
                 needs = SpanWithDestinationLoiterWhole(span, launchSideCuts, appliedCuts) + Math.Abs(launchRotationPeriod)
                     + (waitsThere ? Math.Abs(bodyInfo.RotationPeriod(plan.TargetBody)) : 0.0);
                 if (!(needs <= trueSpacing))
@@ -2068,6 +2072,7 @@ namespace Parsek
             TransitedBodyRotationMode transitedBodyRotationMode,
             bool forceFaithful,
             bool keepFirstLeg,
+            bool roomToWaitAtTarget,
             double spanStartUT,
             double spanEndUT,
             double referenceUT,
@@ -2358,7 +2363,7 @@ namespace Parsek
                     TryFlyTrueWindows(
                         mission, tree, committed, memberIndices, extraction, bodyInfo, plan, transferMemberIndex,
                         spanStartUT, spanEndUT, fallMembers, launchSideCuts, loiterCuts, span,
-                        launchRotationPeriod, ref sched, ref pad, ref phaseAnchorUT, out string keepsWholeDays);
+                        launchRotationPeriod, ref sched, ref pad, ref phaseAnchorUT, out string keepsWholeDays, roomToWaitAtTarget);
 
                     // Landing room reserve (W1 landings PR M, owner ruling 2026-12-19): a looped
                     // landing on the rotation hold whose whole wait (one target day, plus the
@@ -2373,7 +2378,7 @@ namespace Parsek
                     ReaimWindowPlanner.PadAlignResult preReservePad = pad;
                     double preReserveAnchorUT = phaseAnchorUT;
                     double preReserveCadence = effectiveCadence;
-                    if (!moonLaunchEngaged) TryReserveLandingHoldRoom(
+                    if (!moonLaunchEngaged && roomToWaitAtTarget) TryReserveLandingHoldRoom(
                         mission.Name, extraction, plan, transitedBodyRotationMode, bodyInfo,
                         launchSideCuts, loiterCuts, span, spanStartUT, referenceUT,
                         launchRotationPeriod, ref sched, ref pad, ref phaseAnchorUT,
@@ -2612,7 +2617,7 @@ namespace Parsek
                             loiterCuts, launchSideCuts, transitedBodyRotationMode, phaseAnchorUT, spanStartUT,
                             spanEndUT, bodyInfo, effectiveCadence, span,
                             launchHoldEngaged ? launchHoldRotationPeriod : double.NaN,
-                            descDirectPath, descentDecision.Engage,
+                            descDirectPath, descentDecision.Engage, roomToWaitAtTarget,
                             out ArrivalHoldPlanner.ArrivalHoldResult wholeHold,
                             out IReadOnlyList<GhostPlaybackLogic.LoopCut> wholeCuts))
                     {
@@ -2625,7 +2630,7 @@ namespace Parsek
                             mission.Name, destTrim, committed, memberIndices, memberWindowByIndex, extraction, plan,
                             loiterRuns, launchSideCuts, phaseAnchorUT, spanStartUT, span, transitedBodyRotationMode,
                             bodyInfo, effectiveCadence, launchHoldEngaged ? launchHoldRotationPeriod : double.NaN,
-                            parkingTriggerTimesArrival);
+                            parkingTriggerTimesArrival, roomToWaitAtTarget);
                         retimedForUT = destTrim.ServedUT;
                         // Reassigning loiterCuts here is consistent with the cutBeforeDeparture
                         // phase-anchor shift already computed from the full `cuts`: every cut that
@@ -2681,7 +2686,7 @@ namespace Parsek
                             effectiveCadence, span,
                             launchHoldEngaged ? launchHoldRotationPeriod : double.NaN,
                             parkingTriggerTimesArrival,
-                            out loiterCuts);
+                            out loiterCuts, roomToWaitAtTarget);
                         if (arrivalHold.Applied && !SuppressLogging)
                         {
                             var aic = CultureInfo.InvariantCulture;
@@ -2790,7 +2795,7 @@ namespace Parsek
                         }
                         descFence = Parsek.Reaim.DescentTrigger.DecideDirectPathTrigger(
                             true, descentDecision.Engage, arrivalHold, fenceLanding, fenceStationDock,
-                            descFenceCompressedSpan, descFenceLaunchPeriod, effectiveCadence);
+                            descFenceCompressedSpan, descFenceLaunchPeriod, effectiveCadence, roomToWaitAtTarget);
                         if (!Parsek.Reaim.DescentTrigger.KeepsGeometricShift(descFence))
                         {
                             descCaptureShift = 0.0;
@@ -3114,6 +3119,9 @@ namespace Parsek
                                 WouldLandingTurnTakePieces(landingInputs, landingDecline, pieceSet, committed));
                             plan.LandingTurnEligible = landingDecline == null;
                             plan.LandingTurnDecline = landingDecline;
+                            plan.LandingHold = landingDecline == null
+                                ? LandingHoldTerms(arrivalHold, effectiveCadence)
+                                : default(Parsek.Reaim.LandingTurnHold.Terms);
                             plan.LandingTurnRiderIds = landingDecline == null && riderOutcome.TurnedRiderIds.Count > 0
                                 ? riderOutcome.TurnedRiderIds.ToArray()
                                 : null;
@@ -4061,7 +4069,8 @@ namespace Parsek
         /// applies only to the shapes <see cref="ClassifyWholeLoiterHoldShape"/> names, and only
         /// when its hold has room for a whole align period (<see cref="WholeAlignPeriodFits"/>):
         /// a hold the clock would clamp lands off the recorded spot, so a unit with no room keeps
-        /// today's answer and cuts. Every other unit returns <paramref name="hold"/> and
+        /// today's answer and cuts (without <paramref name="roomToWaitAtTarget"/> the flight alone has
+        /// to fit, <see cref="LandingFits"/>). Every other unit returns <paramref name="hold"/> and
         /// <paramref name="loiterCuts"/> unchanged. One Info line when the retry engages or is
         /// refused for room. Pure apart from the log.
         /// </summary>
@@ -4074,7 +4083,7 @@ namespace Parsek
             IBodyInfo bodyInfo, double effectiveCadence, double span,
             double launchHoldPeriodSeconds,
             bool parkingTriggerTimesArrival,
-            out IReadOnlyList<GhostPlaybackLogic.LoopCut> cutsUsed)
+            out IReadOnlyList<GhostPlaybackLogic.LoopCut> cutsUsed, bool roomToWaitAtTarget = true)
         {
             cutsUsed = loiterCuts;
             if (hold.Applied || loiterCuts == null || loiterCuts.Count == 0 || bodyInfo == null
@@ -4114,8 +4123,8 @@ namespace Parsek
                         "(today's cuts kept, no arrival hold)");
                 return hold;
             }
-            if (!WholeAlignPeriodFits(compressedWhole, retry.AlignPeriodSeconds,
-                    launchHoldPeriodSeconds, effectiveCadence))
+            if (!LandingFits(compressedWhole, retry.AlignPeriodSeconds,
+                    launchHoldPeriodSeconds, effectiveCadence, roomToWaitAtTarget))
             {
                 if (!SuppressLogging)
                     ParsekLog.Info("Reaim",
