@@ -444,7 +444,7 @@ Each fix below is on main with unit tests, and no flight log of the 2,159 runs a
 
 | Fix | What to fly | Proof in KSP.log |
 | --- | --- | --- |
-| DOCK-MARK-SURVIVES-UNDONE-DOCK | dock with an earlier mission's ship, Revert to Launch, rewind to that earlier mission | `is no longer superseded by`, and the ship is back at the end of its flight |
+| DOCK-MARK-SURVIVES-UNDONE-DOCK | lane DKN-8, first flight (stock-minimal, 2 to 3 min) | `OnLoad PlainRewind: ... vessel='DKN Tug' is no longer superseded by`, then `Tracking-station handoff spawned ... "DKN Tug"` |
 | CUT-BRINGS-BACK-REMOVED-PARTS | remove a part with EVA construction, fly on from takeoff to space, watch the replay | `Seeded N removed part(s) at the cut` |
 | SAME-FRAME-SEPARATION-DROPPED | lane DKN-7, first flight (stock-minimal, 2 to 3 min) | `Feeding 1 unprocessed decouple capture(s) to coalescer (CreateSplitBranch:Undock)`, four recordings |
 | SPAWN-BELOW-ZERO-ALTITUDE | lane TSS-4, first flight (stock-minimal, 2 to 3 min) | `Clamped altitude for LANDED spawn ... (Basin Lander)` with a negative `pqsTerrain`, the lander settles LANDED |
@@ -453,7 +453,7 @@ Each fix below is on main with unit tests, and no flight log of the 2,159 runs a
 | ABANDONED-STAGE-REALCHUTE-LOADED | a loaded RealChute stage left under its open canopy (RealChute install) | the stage is judged as under chutes |
 | ROUTE-LONG-LAST-STAY-CUTS-HOP | a route whose last stay is longer than the hop to it; needs a recorded flight of that shape | both stops deliver in one run |
 | REAIM-AIRLESS-CAPTURE-SETS-LANDING-CLOCK | a landing at Dres, Moho or Eeloo whose capture burn is low, under 120 s and ends as the orbit closes, then more than two laps; looped | the two lines its entry names, the ship on its orbit through both burns |
-| LOOPED-DOCK-LIVE-STATION | LSD-1 with a map dump just before and after its dock; LSD-2 | the docking ship's icon on the station, then no marker and no ghost map vessel; LSD-2 reads `speedFrom=SectionSamples` |
+| LOOPED-DOCK-LIVE-STATION | LSD-1 again (7 min; it now dumps the map just before and after its dock) and LSD-2 again (11 min) | `protoGhosts=0 ... markersDrawn=0` right after the dock, the icon on the station in the picture before it; LSD-2 reads `speedFrom=SectionSamples` (LSD-0 read it once on the same recording, `2026-12-12_2322`) |
 
 ---
 
