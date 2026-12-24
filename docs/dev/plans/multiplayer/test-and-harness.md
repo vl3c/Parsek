@@ -1293,6 +1293,22 @@ so it is flown last, and only in such a window (2026-12-22).
 - **Registers:** none.
 - **Size:** S. **Depends on:** T-31, R3E-19, R3E-20, R6-03. **PC:** no.
 - **Risk:** low.
+- **As built** (branch `mp/t-37-late-changes`), where the text above is wrong or says less:
+  - **Three players, not two.** Ana owns the folder, Ben saw the real standing, Cy comes late. The receipt that Cy's game
+    disagrees with has to be a third player's, and it is also what lets Cy's game take the real standing when it is back.
+  - **Builder files, the real exchange.** The standings come from `RaceFolderBuilder`, and the player's own game
+    (`RaceSimMachine`) sends them and puts them back. Such a save has none of the flights, so its game prunes nothing: the
+    test deletes by `KeepRule` itself, and when a game deletes stays with `RaceSyncPruneTests`.
+  - **Every player shares before the first look.** A game that has shared nothing shares an empty standing 1 at its first look.
+  - **The mutations** are planted in the files of Ben's PC between two looks (`witness.cfg`, the kept standings), not in
+    production code: one forgets what was seen, one gives every refusal a file proof that no file has.
+  - **The bad file** is drawn: a trajectory, a ghost or a tree file of the newest flight; the same with one or two more
+    shares while it is bad; or an older standing itself.
+  - **After the end:** 23 shares, of which only the first reaches anything. A standing in which a date first was is kept,
+    so a player who reaches something in each keeps them all. The last share before the end reaches nothing and its flight goes on
+    afterwards: otherwise other clauses of `KeepRule` keep it and its files too, and nothing is proven.
+  - **Found, not fixed:** without anybody's receipt, a game whose first look finds an edited last standing before the end
+    keeps another final board than the others (todo MP-WITNESS, known limits).
 
 ### T-38 `raceParse` verifier row with the gated leak scan (early half of T-21)
 
