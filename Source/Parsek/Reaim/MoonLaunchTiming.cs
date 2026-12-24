@@ -55,6 +55,11 @@ namespace Parsek.Reaim
                 seconds = Math.Round(seconds / OuterSeconds) * OuterSeconds;
             return Math.Round(seconds / InnerSeconds) * InnerSeconds;
         }
+
+        /// <summary>The same counted from a launch that already is <paramref name="fromSeconds"/> of such times after
+        /// the recorded one, where the outer moon may stand off its place: its misses never add up. Pure.</summary>
+        internal double NearestFrom(double fromSeconds, double seconds)
+            => OuterSeconds > 0.0 ? Nearest(fromSeconds + seconds) - fromSeconds : Nearest(seconds);
     }
 
     /// <summary>
@@ -151,7 +156,7 @@ namespace Parsek.Reaim
         internal MoonPadWait Pad { get; }
 
         /// <summary>Whole moon orbits (seconds) from the recorded moon exit to window 0's, before its turn;
-        /// read only with a <see cref="Pad"/>.</summary>
+        /// read only with a <see cref="Pad"/> or two moons.</summary>
         internal double FirstExitShiftSeconds { get; }
 
         /// <summary>The recorded instant the ship leaves the moon's SOI; NaN when nobody said.</summary>
@@ -264,7 +269,7 @@ namespace Parsek.Reaim
         // What moves the even step of a window onto the whole moon orbit nearest its best day.
         private double ToWholeOrbits(long window)
             => window == 0 ? 0.0
-                : Orbits.Nearest(FirstWindowBestMinusFlownSeconds + window * CadenceSeconds) - window * CadenceSeconds;
+                : Orbits.NearestFrom(FirstExitShiftSeconds, FirstWindowBestMinusFlownSeconds + window * CadenceSeconds) - window * CadenceSeconds;
 
         /// <summary>The wait and turn of a window that starts on the ground of a turning moon, and how long
         /// after the recorded launch it lifts off. Pure.</summary>
@@ -579,7 +584,7 @@ namespace Parsek.Reaim
         {
             MoonLaunchTiming t = schedule.MoonLaunch;
             double best = t.FirstWindowBestMinusFlownSeconds + schedule.SynodicPeriodSeconds;
-            double step = t.Orbits.Nearest(best);
+            double step = t.Orbits.NearestFrom(t.FirstExitShiftSeconds, best);
             schedule.FirstDepartureUT += step;
             schedule.PhaseAnchorUT += step;
             schedule.MoonLaunch = new MoonLaunchTiming(t.LaunchMoon, t.Orbits, t.CadenceSeconds,

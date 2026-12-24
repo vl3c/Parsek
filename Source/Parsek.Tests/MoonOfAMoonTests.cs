@@ -140,5 +140,79 @@ namespace Parsek.Tests
                 Assert.NotNull(r.AmberReason);
             }
         }
+
+        private static List<OrbitSegment> Line(params string[] bodies) => bodies.Select((b, k) => new OrbitSegment
+        {
+            bodyName = b, startUT = 1000.0 * k, endUT = 1000.0 * (k + 1), eccentricity = 0.1,
+            semiMajorAxis = b == "Sun" ? 2.0e10 : 1.0e6,
+        }).ToList();
+
+        [Fact]
+        public void AFlightFromTal_IsReadFromUrlumOn_AndNamesBothMoons()
+        {
+            using (LoopWorld w = OuterPlanetsTable.World())
+            {
+                MoonLaunchShape shape = ReaimClassifier.ClassifyMoonLaunch(Line("Tal", "Wal", "Urlum", "Sun", "Kerbin"), Bodies(w));
+                Assert.True(shape.Found, shape.Reason);
+                Assert.Equal(("Tal", "Wal", "Urlum"), (shape.LaunchMoon, shape.OuterMoon, shape.Planet));
+                Assert.Equal(("Urlum", "Kerbin"), (shape.Plan.LaunchBody, shape.Plan.TargetBody));
+                Assert.Equal(2000.0, shape.MoonExitUT); // out of Wal: both moons are behind it
+
+                shape = ReaimClassifier.ClassifyMoonLaunch(Line("Wal", "Urlum", "Sun", "Kerbin"), Bodies(w));
+                Assert.True(shape.Found, shape.Reason);
+                Assert.Equal(("Wal", null, "Urlum"), (shape.LaunchMoon, shape.OuterMoon, shape.Planet));
+            }
+        }
+
+        [Theory]
+        [InlineData("comes back to the launch moon", "Tal", "Wal", "Urlum", "Wal", "Urlum", "Sun", "Kerbin")]
+        [InlineData("passes Polta before leaving the planet", "Tal", "Wal", "Urlum", "Polta", "Urlum", "Sun", "Kerbin")]
+        [InlineData("never leaves the moon for its planet", "Tal", "Wal", "Tal")]
+        public void AFlightFromTalThatMeetsAMoonAgain_IsRefused(string reason, params string[] bodies)
+        {
+            using (LoopWorld w = OuterPlanetsTable.World())
+            {
+                MoonLaunchShape shape = ReaimClassifier.ClassifyMoonLaunch(Line(bodies), Bodies(w));
+                Assert.False(shape.Found);
+                Assert.Equal(reason, shape.Reason);
+            }
+        }
+
+        // catches: a launch that has the outer moon in place and leaves the inner one anywhere on its way round.
+        [Fact]
+        public void TheLaunchesFromTal_HaveTalInPlaceExactly_AndWalWithinHalfARoundOfTal()
+        {
+            using (LoopWorld w = OuterPlanetsTable.World())
+            {
+                IBodyInfo b = Bodies(w);
+                double tal = b.OrbitPeriod("Tal"), wal = b.OrbitPeriod("Wal");
+                const double departure = 5.0e6;
+                ReaimWindowPlanner.ReaimWindowSchedule s = MoonLaunchPlanner.Plan(
+                    "Tal", new MoonOrbits(tal, wal), b.OrbitPeriod("Urlum"), b.OrbitPeriod("Kerbin"),
+                    departure, 1.2e8, 0.0, 0.0, 4.0e6, 1.3e8, 1.4e8);
+                Assert.True(s.Valid, s.Reason);
+                for (long k = 0; k < 100; k++)
+                {
+                    double shift = s.FirstDepartureUT + k * s.CadenceSeconds + s.MoonLaunch.LaunchOffsetSeconds(k) - departure;
+                    Assert.True(MissionPeriodicity.CircularPhaseError(shift, tal) < 0.01, "Tal, launch " + k);
+                    Assert.True(MissionPeriodicity.CircularPhaseError(shift, wal) <= 0.5 * tal + 0.01, "Wal, launch " + k);
+                    Assert.InRange(Math.Abs(s.MoonLaunch.OffBestSeconds(k)), 0.0, 0.5 * s.MoonLaunch.SpreadSeconds);
+                    if (k > 0)
+                        Assert.True(s.CadenceSeconds + s.MoonLaunch.LaunchOffsetSeconds(k) - s.MoonLaunch.LaunchOffsetSeconds(k - 1)
+                            >= 1.26e8, "a launch before the one ahead of it has ended, launch " + k);
+                }
+            }
+        }
+
+        [Fact]
+        public void FromTheGroundOfAMoonOfAMoonThatTurnsUnderItsPad_IsRefused()
+        {
+            var turns = new[] { new PhaseConstraint { Kind = ConstraintKind.Rotation, BodyName = "Tal", PeriodSeconds = 500.0 } };
+            string Decide(double day, string outer) => MoonLaunchPlanner.DecideDecline(0.0, 0.0, "Tal", "Urlum", "Kerbin",
+                1000.0, day, turns, x => null, out _, out _, outer);
+            Assert.Equal(MoonLaunchPlanner.DeclineTurningInnerMoon, Decide(500.0, "Wal"));
+            Assert.Null(Decide(1000.0, "Wal"));
+            Assert.Null(Decide(500.0, null));
+        }
     }
 }

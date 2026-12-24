@@ -101,7 +101,7 @@ namespace Parsek.Reaim
                 h = Mix(h, schedule.MoonLaunch.LaunchMoon);
                 h = Mix(h, schedule.MoonLaunch.MoonPeriodSeconds);
                 if (schedule.MoonLaunch.Orbits.OuterSeconds > 0.0)
-                    h = Mix(h, schedule.MoonLaunch.Orbits.OuterSeconds);
+                    h = Mix(Mix(h, schedule.MoonLaunch.Orbits.OuterSeconds), schedule.MoonLaunch.FirstExitShiftSeconds);
                 h = Mix(h, schedule.MoonLaunch.CadenceSeconds);
                 h = Mix(h, schedule.MoonLaunch.FirstWindowBestMinusFlownSeconds);
                 h = Mix(h, plan.MoonTurnEligible);

@@ -16,8 +16,8 @@ namespace Parsek.Tests.LoopRules
     [Collection("Sequential")]
     public class OuterPlanetsMatrixTests : MatrixTests
     {
-        // From a moon of a moon to another planet: ReaimClassifier.MoonLaunch declines it, so the launches follow each
-        // other without waiting for anything.
+        // From a moon of a moon to another planet: both moons are in place, and no window turns (a turn would have to
+        // follow two orbits at once), so the ship leaves the planet's edge the way it was recorded.
         private const string FromMoonOfMoon = "OPM-MOON-OF-A-MOON-NOT-TIMED";
         // MoonLaunchTiming refuses it as it refuses Ike: moon-orbit-not-round.
         private const string TektoOval = "LOOP-FROM-A-MOON-NOT-TIMED";
