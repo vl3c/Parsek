@@ -27,9 +27,8 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.PlanetToFarMoon, Route, "kerbin-ground-gilly-base").Gap(ArrivalTurn, EdgeJump(1), Seen(10)),
             Row(Situations.GroundToStation, Loop, "kerbin-ground-orbit-synchronous-station").Gap(GoneAtDock, Parts(660), Seen(10)),
             Row(Situations.GroundToStation, Route, "kerbin-ground-orbit-synchronous-station").Meets(),
-            Row(Situations.PlanetToOwnMoon, Loop, "kerbin-ground-orbit-mun-station").Gap(S5Moon, Dock(51.7), EdgeJump(0.537))
-                .Gap(GoneAtDock, Parts(681), Seen(10)),
-            Row(Situations.PlanetToOwnMoon, Route, "kerbin-ground-orbit-mun-station").Gap(S5Moon, Dock(51.6), EdgeJump(0.537), Parts(20.6)),
+            Row(Situations.PlanetToOwnMoon, Loop, "kerbin-ground-orbit-mun-station").Gap(GoneAtDock, Parts(681), Seen(10)),
+            Row(Situations.PlanetToOwnMoon, Route, "kerbin-ground-orbit-mun-station").Meets(),
             Row(Situations.PlanetToFarMoon, Loop, "kerbin-duna-orbit-ike-station").Gap(S5Real, Dock(2.45e5), Jump(3e5))
                 .Gap(ArrivalTurn, EdgeJump(5.24), Seen(5)),
             Row(Situations.PlanetToFarMoon, Route, "kerbin-duna-orbit-ike-station").Gap(S5Real, Dock(2.45e5), Jump(2.98e5))
@@ -73,7 +72,7 @@ namespace Parsek.Tests.LoopRules
                 .Gap(SecondStation, Dock(4.4e5), Jump(43200)).Gap(S5Stay, Wait(1730)),
             Row(Situations.PlanetToOwnMoon, Loop, "kerbin-ground-mun-station-base").Gap(BaseNotTimed, Dock(4.36e5), EdgeJump(6.88), Jump(1.37e6))
                 .Gap(BaseStay, Wait(600)),
-            Row(Situations.PlanetToOwnMoon, Route, "kerbin-ground-mun-station-base").Gap(S5Moon, EdgeJump(0.74), Jump(33000)).Gap(S5Stay, Wait(600)),
+            Row(Situations.PlanetToOwnMoon, Route, "kerbin-ground-mun-station-base").Gap(S5Moon, Jump(3070)).Gap(S5Stay, Wait(600)),
             Row(Situations.PlanetToTiltedMoon, Loop, "kerbin-ground-minmus-station-base").Gap(BaseNotTimed, Dock(1.56e5), EdgeJump(24), Jump(1.36e6))
                 .Gap(BaseStay, Wait(600)),
             Row(Situations.PlanetToTiltedMoon, Route, "kerbin-ground-minmus-station-base").Gap(S5Moon, EdgeJump(0.402), Jump(6.15e5)).Gap(S5Stay, Wait(600)),
@@ -119,6 +118,10 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.FitsNoRule, Route, "kerbin-past-tylo-jool-station").Gap(S6, EdgeJump(12.5), Seen(25)),
             Row(Situations.FitsNoRule, Loop, "kerbin-past-eve-duna-station").Gap(S6, Dock(7.24e5), EdgeJump(262), Jump(1.33e6)),
             Row(Situations.FitsNoRule, Route, "kerbin-past-eve-duna-station").Gap(S6, Dock(7.11e5), EdgeJump(647), Jump(1.36e6)),
+            Row(Situations.PlanetToOwnMoon, Loop, "kerbin-mun-lander-mother-ship-and-back").Meets(),
+            Row(Situations.PlanetToOwnMoon, Route, "kerbin-mun-lander-mother-ship-and-back").Refused("MissingRouteProof"),
+            Row(Situations.PlanetToPlanet, Loop, "kerbin-duna-lander-mother-ship").Meets(),
+            Row(Situations.PlanetToPlanet, Route, "kerbin-duna-lander-mother-ship").Refused("MissingRouteProof"),
         };
     }
 }

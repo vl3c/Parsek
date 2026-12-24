@@ -320,8 +320,9 @@ class PinnedModArtifactTests(unittest.TestCase):
         names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
         holders = {n for n in names for o in _load("profiles/" + n).get("optionalMods", [])
                    if o.get("pin") in want}
-        self.assertEqual({"modded-planes.toml", "modded-rockets.toml", "modded-bluedog.toml"},
-                         holders)
+        # modded-b9aero holds one of them, Firespitter, which SXT Continued needs.
+        self.assertEqual({"modded-planes.toml", "modded-rockets.toml", "modded-bluedog.toml",
+                          "modded-b9aero.toml"}, holders)
 
     def test_the_procedural_part_pins_carry_ckans_digests(self):
         # Downloaded 2026-12-23, each hashing to CKAN's recorded digest.
@@ -345,6 +346,59 @@ class PinnedModArtifactTests(unittest.TestCase):
         holders = {n for n in names for o in _load("profiles/" + n).get("optionalMods", [])
                    if o.get("pin") in want}
         self.assertEqual({"modded-procedural.toml"}, holders)
+
+    def test_the_b9_sxt_and_ven_pins_carry_ckans_digests(self):
+        # Downloaded 2026-12-24, each hashing to CKAN's recorded digest.
+        want = {
+            "b9aerospace": ("6.6.0", "1383d7112f6599f6948dc74f70d282d3b9006dd5b6341b0781e5cc7b58aca936",
+                            ["B9_Aerospace"]),
+            "b9aerospacehx": ("6.6.0", "4105c9983b732a232b00e3e36530aa441298b10ec6a57f6d49cd035ae6ea49d0",
+                              ["B9_Aerospace_HX"]),
+            "b9aerospacelegacy": ("6.6.0", "81b02cbda62266d13b022d2d9878864dd1ec451ad19dc61305ebf031edf0a7fb",
+                                  ["B9_Aerospace_Legacy"]),
+            "b9animationmodules": ("1.7.0", "965e7a3cd2df309367f1c3e8bcb172173213beee71645fe007b50ad07335a01f",
+                                   ["B9AnimationModules"]),
+            "smokescreen": ("2.9.1.0", "a10162ad87ec4b58846a6863921a97bf1d4c19aa09bbf016b9d30d890db61bb1",
+                            ["SmokeScreen"]),
+            "rasterpropmonitor": ("1.1.0.1", "a1f3b414e11afa9fef7f132c7ddaa45e2fe84f35fa5db93dbcc65b2fade8c897",
+                                  ["JSI/RasterPropMonitor", "JSI/RPMPodPatches"]),
+            "sxtcontinued": ("0.3.31.1", "9746f5a8e060c134cdcf487470e068b91e8e469a0ff596ded4df533e3f137790",
+                             ["SXT"]),
+            "retractableliftingsurface": ("0.2.1.2", "97fe391cfdedb26348a966ff0fb5564bf38b854e54bd67b923e51f0baa1102aa",
+                                          ["RetractableLiftingSurface"]),
+            "venstockrevamp": ("1.16.1", "d6501ec31ba2e110415bf1e7648c0781d2ee8afdcc8eb409e35d0dd58644df03",
+                               ["VenStockRevamp"]),
+        }
+        for key, (version, sha, folders) in want.items():
+            pin = self.pins[key]
+            self.assertEqual((version, sha, folders),
+                             (pin["version"], pin["sha256"], pin["gamedataFolders"]), key)
+        names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
+        holders = {n for n in names for o in _load("profiles/" + n).get("optionalMods", [])
+                   if o.get("pin") in want}
+        self.assertEqual({"modded-b9aero.toml"}, holders)
+
+    def test_the_station_pack_pins_carry_ckans_digests(self):
+        # Downloaded 2026-12-24, each hashing to CKAN's recorded digest.
+        want = {
+            "habtech2": ("1.1.0", "e65ce8aae91d3ca276a5aff55a47ab15b8b75e1d4bc5b8eb52edc49b95e8a6da",
+                         ["HabTech2", "htRobotics", "HabTechProps", "Benjee10_sharedAssets",
+                          "CommunityResourcePack"]),
+            "planetsideexploration": ("1.0.2", "8ad873b5fbea13c614a29249ed5563cf27fdac7259e70ad295a2e333ec7a3d29",
+                                      ["Benjee10_MMSEV"]),
+            "shuttleorbiterkit": ("1.1.8", "6193b8997b6adf581c90b423a04f6940fcb43e111be65734d5bcc2ba26a2062b",
+                                  ["Benjee10_shuttleOrbiter"]),
+            "universalstorage2": ("4.0.4", "2d738229c7d727305b0a853c0d79f659a1ffeb103186ac9e48680f6f6a34989c",
+                                  ["UniversalStorage2"]),
+        }
+        for key, (version, sha, folders) in want.items():
+            pin = self.pins[key]
+            self.assertEqual((version, sha, folders),
+                             (pin["version"], pin["sha256"], pin["gamedataFolders"]), key)
+        names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
+        holders = {n for n in names for o in _load("profiles/" + n).get("optionalMods", [])
+                   if o.get("pin") in want}
+        self.assertEqual({"modded-stations.toml"}, holders)
 
     def test_the_launch_site_pins_carry_ckans_digests(self):
         # Downloaded 2026-12-22, each hashing to CKAN's recorded digest.

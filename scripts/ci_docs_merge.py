@@ -124,9 +124,8 @@ def changelog_problems(text):
     return problems
 
 
-# autotest-status.md's lane count: two branches that each add a lane both say
-# N+1 and the right merge says N+2, so the number is left out here. The harness
-# job, which always runs, compares it with the specs on disk (`test_hlib.py`).
+# autotest-status.md stated its lane total in this heading until 2026-12-24. A
+# branch from before still carries it, so it reads as the heading without it.
 _LANE_COUNT_HEAD = re.compile(r"^## Test cases \(all \d+ committed scenarios\)$")
 
 
@@ -136,7 +135,7 @@ def _headings(text):
         if line.startswith("## "):
             key = line.rstrip()
             if _LANE_COUNT_HEAD.match(key):
-                key = "## Test cases (all N committed scenarios)"
+                key = "## Test cases"
             counts[key] = counts.get(key, 0) + 1
     return counts
 
@@ -172,6 +171,8 @@ def open_and_struck_ids(text):
 def doc_file_problem(path, base_text, ours_text, theirs_text, merged_text):
     """None when a resolved doc file is safe to leave to the skipped xUnit run."""
     if merged_text is None:
+        if base_text is not None and theirs_text is None:
+            return None  # the base branch deleted it, and its own CI ran without it
         return "%s was deleted by the merge" % path
     if has_conflict_marker(merged_text):
         return "%s still has a conflict marker" % path
