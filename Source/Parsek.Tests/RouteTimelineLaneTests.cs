@@ -22,6 +22,7 @@ namespace Parsek.Tests
     {
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
         private readonly List<string> lines = new List<string>();
+        private string stops = "";
 
         public RouteTimelineLaneTests()
         {
@@ -156,6 +157,13 @@ namespace Parsek.Tests
 
                 var dry = new RouteLaneDryFlight((F.Loaded)null, m.SwitchOnUT - 5.0, lines) { Source = m.Tree, BootSeconds = boot, SceneSeconds = late ? 30.0 : 4.0 };
                 dry.Env.Resource = "LiquidFuel";
+                if (drawn.Ships > 1)
+                {
+                    dry.Drawn = new RouteShipsLaneScene(m, lines);
+                    dry.Env.Vessels = new Logistics.RouteFillUntilFullTests.World();
+                }
+                Assert.All(Regex.Matches(spec, @"\[\[fixture\.liveState\]\]\npid = (\d+)\n").Cast<Match>(),
+                    p => Assert.Contains(m.FlightState.GetNodes("VESSEL"), v => v.GetValue("persistentId") == p.Groups[1].Value));
                 foreach (ConfigNode v in m.FlightState.GetNodes("VESSEL"))
                 {
                     uint pid = uint.Parse(v.GetValue("persistentId"), IC);
@@ -180,6 +188,7 @@ namespace Parsek.Tests
                         + " positionUT=0 ghostToStation=" + (d.MissMeters + d.Event.StationDistance).ToString("F2", IC) + "m recorded=" + d.Event.StationDistance.ToString("F2", IC) + "m ");
                 dry.Env.Install();
                 dry.Fly(steps);
+                stops = dry.Drawn?.Where(RouteStore.CommittedRoutes[0], 4) ?? "";
                 return string.Join("\n", lines) + "\n";
             }
         }
@@ -312,6 +321,10 @@ namespace Parsek.Tests
         [InlineData("FFL-2-forged-low-mun-stations-route.toml", true)]
         [InlineData("OPM-2-tekto-stations-supply-route.toml", false)]
         [InlineData("OPM-2-tekto-stations-supply-route.toml", true)]
+        [InlineData("FFL-50-jool-route-two-ships-under-way.toml", false)]
+        [InlineData("FFL-50-jool-route-two-ships-under-way.toml", true)]
+        [InlineData("FFL-51-jool-route-third-ship-stays-home.toml", false)]
+        [InlineData("FFL-51-jool-route-third-ship-stays-home.toml", true)]
         public void ALaneFliesItsSteps_AndItsPatternsReadTheCodesOwnLines(string lane, bool late)
         {
             string spec = DepartureTurnLaneSyncTests.ReadSpec(lane);
@@ -335,7 +348,7 @@ namespace Parsek.Tests
                 }
                 // Without the line it ends on, a pattern must not find its proof elsewhere.
                 int end = m.Index + m.Length - 1, from = all.LastIndexOf('\n', end) + 1, to = all.IndexOf('\n', end) + 1;
-                string many = new[] { "GhostNearVessel", "BLOCKED kind=WaitingForPartner" }.FirstOrDefault(p.Contains); // written over and over
+                string many = new[] { "GhostNearVessel", "BLOCKED kind=WaitingForPartner", " flies ships=" }.FirstOrDefault(p.Contains); // written over and over
                 string rest = many != null ? Regex.Replace(all, "[^\n]*" + many + "[^\n]*\n", "") : all.Remove(from, to - from);
                 if (Regex.IsMatch(rest, p)) missing.Add("also matches another line: " + p);
             }
@@ -345,7 +358,7 @@ namespace Parsek.Tests
             Assert.True(back >= 0);
             foreach (Match fired in Regex.Matches(all.Substring(back), @"[^\n]* FIRED full cycle [^\n]*\n"))
                 if (!forbidden.Any(p => Regex.IsMatch(all + fired.Value, p))) missing.Add("a second one passes: " + fired.Value);
-            Assert.True(missing.Count == 0, string.Join("\n", missing) + "\n" + string.Join("\n", lines.Where(l => Regex.IsMatch(l,
+            Assert.True(missing.Count == 0, string.Join("\n", missing) + "\n" + stops + string.Join("\n", lines.Where(l => Regex.IsMatch(l,
                 "MISSIONMARK|FIRED|listhandles|expect res|ladder base|go-back|rewind|Delivery write"))));
         }
 

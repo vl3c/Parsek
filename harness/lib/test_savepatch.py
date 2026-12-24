@@ -1563,7 +1563,20 @@ class CommittedSpecUsageTests(unittest.TestCase):
         "eva-construct-pad": (
             1871615455,   # `rover fuel 0`, 16 parts, LANDED ~153 m from the pad
         ),
+        # A `forged-*` preset stands its stations in the save before the patch runs, so
+        # its row is under the preset's name. FFL-51 leaves room for two loads.
+        "forged-kerbin-ground-jool-station": (
+            2710512000,   # `Forged Station J`
+        ),
     }
+
+    @staticmethod
+    def _patched_save(fixture):
+        """What the patch finds: the forged preset's save, or the committed one."""
+        preset = fixture.get("injectedRecordings") or ""
+        if preset.startswith("forged-"):
+            return preset
+        return (fixture.get("saveTemplate") or "").rsplit("/", 1)[-1]
 
     def _specs(self):
         scenarios = os.path.join(HARNESS_ROOT, "scenarios")
@@ -1575,7 +1588,7 @@ class CommittedSpecUsageTests(unittest.TestCase):
             fixture = spec.get("fixture") or {}
             if not savepatch.declared_live_state(fixture):
                 continue
-            template = (fixture.get("saveTemplate") or "").rsplit("/", 1)[-1]
+            template = self._patched_save(fixture)
             self.assertIn(
                 template, self.LIVE_STATE_FIXTURE_PIDS,
                 "%s declares [[fixture.liveState]] against a save whose vessel "
@@ -1600,7 +1613,9 @@ class CommittedSpecUsageTests(unittest.TestCase):
             entries = savepatch.declared_live_state(fixture)
             if not entries:
                 continue
-            template = (fixture.get("saveTemplate") or "").rsplit("/", 1)[-1]
+            template = self._patched_save(fixture)
+            if template.startswith("forged-"):
+                continue  # no committed bytes; `RouteTimelineLaneTests` reads the written save
             if template not in cache:
                 with open(os.path.join(saves, template, "persistent.sfs"),
                           "rb") as fh:

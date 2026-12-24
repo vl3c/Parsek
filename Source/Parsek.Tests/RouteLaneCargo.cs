@@ -27,12 +27,23 @@ namespace Parsek.Tests
         /// <summary>Root part to vessel, for a station that has another pid since it was recorded: the game finds it by its root part first.</summary>
         internal readonly Dictionary<uint, uint> ByRootPart = new Dictionary<uint, uint>();
 
+        /// <summary>The same tanks as vessels of the game, for a lane whose launches count the cargo already on its way: that check
+        /// reads the vessel itself. Null leaves every vessel unread.</summary>
+        internal Logistics.RouteFillUntilFullTests.World Vessels;
+
         internal uint Pid(RouteEndpoint e) => ByRootPart.TryGetValue(e.RootPartUId, out uint now) ? now : e.VesselPersistentId;
 
         internal void Stage(uint pid, double amount, double max)
         {
             Amount[pid] = amount;
             capacity[pid] = max;
+            Vessels?.Place(pid, amount, max);
+        }
+
+        internal void Hold(uint pid, double amount)
+        {
+            Amount[pid] = amount;
+            if (Vessels != null) Vessels[pid] = amount;
         }
 
         internal void Install()
@@ -81,7 +92,7 @@ namespace Parsek.Tests
             if (resource == Resource)
             {
                 double held = Amount[pid];
-                Amount[pid] = held + amount;
+                Hold(pid, held + amount);
                 Moved?.Invoke(pid, resource, amount, held);
                 return;
             }
@@ -133,7 +144,7 @@ namespace Parsek.Tests
         {
             vessel = null;
             reason = "";
-            return true;
+            return Vessels == null || Vessels.TryResolveEndpointVessel(new RouteEndpoint { VesselPersistentId = Pid(endpoint) }, out vessel, out reason);
         }
         // The space center has everything.
         public bool OriginHasCargo(Route route, out string lackingResource, out double shortfall) =>

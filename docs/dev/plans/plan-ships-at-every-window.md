@@ -4,8 +4,9 @@ Step 7 of `plan-one-launch-planner.md` (section 4.4). Rules: `docs/dev/route-and
 a route sends a ship" and G6 (owner, 2026-12-24): only trips from one planet to another overlap, one ship per
 window, at most 20 of one flight at once; everything round one planet stays one ship at a time.
 
-State: loops BUILT 2026-12-24 (todo LOOPS-SHIP-AT-EVERY-WINDOW), lanes FFL-28 to FFL-30 not flown yet. Routes
-keep one ship at a time until the second part below is built.
+State: loops and supply routes BUILT 2026-12-24 (todo LOOPS-SHIP-AT-EVERY-WINDOW). Lanes owed: FFL-28 to FFL-30
+for loops, FFL-50 and up for routes. Open: a route whose stops lie far apart still leaves windows out (todo
+ROUTE-STOPS-FAR-APART-SKIP-WINDOWS), see "Next" below.
 
 ## What the game did without it
 
@@ -25,12 +26,11 @@ time, so every hold, turn, aim and landing wait works in it unchanged (`MissionL
   (`UnitTiming.From(..).AsTrial()`). It is not a shifted copy of ship 0's result: aims, holds and the pad day are
   worked out for its own windows.
 - Launch number of the whole flight: `g = n * ships + j` for launch n of ship j (`FlightShips`). It is unique
-  and grows with time. A route needs it for its cursors, cycle ids and cargo under way (part 2).
+  and grows with time. A route counts by it (part 2).
 - k above 20: every m-th window is flown, m = ceil(k / 20), with ceil(k / m) ships.
-- Ships beside the first exist only on today's rules (`LaunchSettings.LaunchesFromEveryWindow`), only for a
-  flight that may have several at once (`OneShipAtATime` off: every loop, no route yet) and only for a unit
-  aimed anew between planets with a fixed window spacing. A flight past several planets draws each launch anew
-  and a faithful one has no windows: both keep one ship.
+- Ships beside the first exist only on today's rules, only for a unit aimed anew between planets with a fixed
+  window spacing (`WindowsPerLaunch`), and for a route only once it has said from when they count (part 2). A
+  flight past several planets draws each launch anew and a faithful one has no windows: both keep one ship.
 - A ship whose build fails or disagrees with ship 0 on cadence, members or window leaves the flight with ONE
   ship, and one log line says why. Fewer ships would leave at uneven distances and count wrong.
 - A loop that ran before today's timing began had one ship. Its further ships leave from the change of timing
@@ -58,22 +58,58 @@ What it costs: the 18 ships of the Moho flight are 216 rows; the loop clock answ
 whole pass (one answer kept per unit), and a rebuild of the units takes about 0.4 s, which happens when a loop
 is switched on or changed and after a commit.
 
-## Routes (part 2, not built)
+## Routes (part 2, built)
 
-The route clock reads all ships of its unit and counts launches by `g`:
+Which routes: `RouteBackingMission.MayHaveFurtherShips`. The trip has to go round the Sun, from one planet or one of
+its moons to another. Everything round one planet keeps one ship, a trip between two of its moons too, although that
+one is aimed anew at windows as well (owner, 2026-12-24).
 
-- the last dock reached = the highest g such that every earlier g has docked too;
-- a window's dock, launch, undock and end come from ship `g mod ships`, launch `g div ships`;
-- crossings of several ships in one tick are taken in time order;
-- cycle ids use `g`; a saved cursor counted in ship 0's launches is multiplied by the number of ships at the
-  hand-over, as the reserve change did it before (`RouteOrchestrator.ReconcileCursorClock`);
-- "every N" counts windows, so N = 2 on a flight of 3 windows has two ships under way;
-- a launch is checked for room at its own launch time, with every ship under way counted
-  (the full destination rule).
+**From when.** The further ships of a route wait for a word from the one who counts the launches
+(`LaunchSettings.ShipsFollowTheFirst`): `Route.ShipsFromUT`, saved as `shipsFromUT`, set by
+`RouteOrchestrator.CountFurtherShips` once the unit runs today's timing.
 
-Until the clock does this a route keeps one ship (`LaunchSettings.OneShipAtATime`).
+- A route that starts: its loop anchor, so the ships follow the first launch.
+- A route that ran with one ship until now, or is loaded from an older save: from the change or the load on. Its ship
+  under way finishes first. The cursors are settled on the clock of the one ship before they count in `g`
+  (`ReconcileCursorClock`), so no window is paid twice.
+- A launch number from before that has no ship (`RouteLoopClock.HasShip`). Its windows pass and bring nothing.
+
+**The clock.** The unit that a route counts by is that of the whole flight (`LoopUnit.OfFlight`, built by
+`TryBuildFlightForSelection`); the scenes draw the units of the single ships.
+
+- The last dock reached is the highest g such that every earlier g has docked there too
+  (`RouteLoopClock.NewestDockedShipLaunch`). A ship that docks before an earlier one waits for it.
+- A window's launch, hold, descent and dock are asked of the ship that flies it (`UnitOfLaunch`).
+- Docks and launches of all ships and routes are taken in time order in one queue, at any warp.
+- "Every N" counts the windows of all ships together: N = 2 delivers at every second window. The ships between fly
+  empty, as on a route with one ship.
+
+**Who leaves** (`RouteOrchestrator.Launches.cs`). Each launch is checked at its own time: some stop has to have room
+that the cargo of every ship under way will not fill, and the start station has to have the cargo.
+
+- A ship that stays home is remembered by its launch time (`HeldLaunch`) until its own next launch, k windows later.
+  Until then the scenes leave out that ship's unit alone (`RouteLaunchGate.HoldsBack`, `Mission.StayedHome`,
+  `MissionLoopUnitBuilder.WaitingOwners`); the others stay drawn.
+- "Send once" and a pause after this run end with the first ship to dock. While it flies, a launch that comes up is
+  not sent (`HeldLaunch.NotSent`): its window counts neither as held nor as delivered, also when the player takes the
+  pause back.
+- A changed "every N" owes the windows after the change, at any warp, also with a run under way
+  (`Route.CursorSeedFromUT`). A run that was not flown counts as done at all its stops, so none starts at a later stop.
+
+**Limit: stops far apart.** A run is known by one id, `cycle-(completed + skipped)`, so the docks of two runs must not
+come in turns. A route with several stops therefore keeps its ships apart by the time from its first to its last
+recorded dock, rounded up to whole windows with a quarter of one to spare for docks that move a little
+(`PlannedShips`, `Mission.RouteStopsApartSeconds`). With all stops within about three quarters of a window a ship leaves
+at every window; else at every 2nd or 3rd, or the route keeps one ship.
+
+## Next: a list of runs under way
+
+The route keeps a list of its runs under way, each with its cycle number and its run id, instead of one run id from
+Completed + Skipped. The docks of several runs may then come in any order, and `PlannedShips` needs no limit for the
+stops (todo ROUTE-STOPS-FAR-APART-SKIP-WINDOWS).
 
 ## Order of the work
 
 1. The ships in the builder, their rows, all scenes: loops between planets. BUILT.
-2. Routes: the clock in g, deliveries, hold, countdown.
+2. Routes: the clock in g, deliveries, hold, countdown. BUILT.
+3. The list of runs under way.

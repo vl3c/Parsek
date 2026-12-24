@@ -97,7 +97,20 @@ function oldPlanet({ syn, span, due, first = due, day = 0, year = Infinity, turn
   let W = k > 1 ? j : whole(j);
   W += Math.max(0, Math.floor((due - W) / P)) * P;
   while (W - early(W) < due - 1) W += P;
-  return { L: W - early(W), W, exact };
+  const at = (W) => ({ L: W - early(W), W, exact, k, after: (n) => at(W + n * syn) });
+  return at(W);
+}
+// The ships of a route to another planet that takes k windows (MissionLoopUnitBuilder.PlannedShips): one leaves at every window, or at
+// every second or third where more than MOST would be under way. While a ship is between its first and its last stop the game sends no other
+// one of the same route, with a quarter of a window to spare, so with stops far apart it leaves windows out too (stops: that is why).
+// Each ship flies again after k windows.
+function oldShips(R, { k, syn }) {
+  const most = Math.ceil(k / MOST - 1e-9),
+    ships = Math.ceil(k / most - 1e-9),
+    apart = R.legs[R.legs.length - 1].e0 - R.legs[0].e0;
+  if (ships < 2 || apart <= 0) return { k, every: most, ships, apart: 0 };
+  const every = Math.min(k, Math.max(most, Math.ceil(apart / syn + 0.25)));
+  return { k, every, ships: Math.floor(k / every), apart, stops: every > most };
 }
 // a landing on a planet that turns once in more than 24 hours (Moho): its recorded way in is turned to its place, with no wait
 const oldTurnsIn = ({ c, Y }) => c.anc == "Sun" && !c.m2 && Y.g && !locked(Y.b) && Y.o.T > 86400;
@@ -223,6 +236,9 @@ function runsOld(R, N = 12) {
     // a run to a station waits there for the next one; a run to a moon is flown as recorded
     circled = circles || (pass && R.cr < 0),
     sun = F && F.c.turn && F.c.anc == "Sun" ? planetTrip(R) : null;
+  // to another planet: the first launch, and the ships that follow it (R.fleet, for the words on the page)
+  let fleet = null,
+    first = null;
   for (let i = 0; i < N; i++) {
     if (pass && !circled) {
       const sh = Math.ceil((d - l0.s0) / pass - 1e-9) * pass,
@@ -269,7 +285,11 @@ function runsOld(R, N = 12) {
         Y = F.Y;
       at = parked;
       if (sun) {
-        const { L: at, W } = oldPlanet({ ...sun, due });
+        if (!i) {
+          first = oldPlanet({ ...sun, due });
+          fleet = oldShips(R, { k: first.k, syn: sun.syn });
+        }
+        const { L: at, W } = fleet.ships > 1 ? first.after(Math.floor(i / fleet.ships) * fleet.k + (i % fleet.ships) * fleet.every) : oldPlanet({ ...sun, due });
         L = at;
         out = W - L;
         // aimed at the planet, then a wait at its edge: for its moon, else for the place on or round it
@@ -439,6 +459,7 @@ function runsOld(R, N = 12) {
     o.push(r);
     d = r.end;
   }
+  R.fleet = fleet;
   return o;
 }
 // a long trip that today's game does not aim: its target is somewhere else when the ship gets there

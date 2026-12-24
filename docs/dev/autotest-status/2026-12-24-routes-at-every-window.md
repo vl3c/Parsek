@@ -1,0 +1,17 @@
+# FFL-50 and FFL-51: supply routes between planets send a ship at every window
+
+Branch `ships-routes`, plan `docs/dev/plans/plan-ships-at-every-window.md`, 2026-12-24. Never flown yet. Both lanes run
+one made-up route from the pad to a station 3000 km over Jool (preset `forged-kerbin-ground-jool-station`, new): its
+flight is longer than three transfer windows, so four ships fly it. No committed save has such a route: the one
+between planets goes to Duna and is shorter than a window. `RouteTimelineLaneTests` flies the steps of both lanes with
+no game: the production tick, launch check, unit build and map census, with every ship drawn as the scenes draw it.
+
+Neither lane reads the drawn arrival at Jool: the aim steps at Jool's edge, waits there and leaves the ship undrawn
+for 20 s at the dock, for one ship as for four (planner steps 5.1 and 5.2, `docs/dev/plans/plan-one-launch-planner.md`).
+The switch from the older one-ship clock is not a lane: no committed save holds a route on it with a flight longer than
+its window. `RouteShipsTests` and `RouteTimingHandOverTests` cover it with no game.
+
+| Test case | Tier | Parsek surface verified | Coverage cells |
+| --- | --- | --- | --- |
+| FFL-50-jool-route-two-ships-under-way | operator by the calibration discipline (stock-minimal, `pad-runway-pair` + preset `forged-kerbin-ground-jool-station`; tag `pending-flight`) | **AUTHORED 2026-12-24, NEVER FLOWN**. A supply route to Jool sends ships at two consecutive windows: each crosses Kerbin's edge clean, the Tracking Station draws both at once, a save and a load with both under way keep them, and each docks under its own cycle id and leaves 10 LiquidFuel, none twice. | D10 delivery, resource-cargo, dispatch-cadence, ksc-origin; D11 reaim-lambert; D14 kerbin, sandbox, scene-flight, scene-ts |
+| FFL-51-jool-route-third-ship-stays-home | operator by the calibration discipline (stock-minimal, `pad-runway-pair` + preset `forged-kerbin-ground-jool-station`; tag `pending-flight`) | **AUTHORED 2026-12-24, NEVER FLOWN**. The same route with room for two loads: the third launch is held as DestinationFull for the cargo on its way, that ship alone is not drawn (Tracking Station, and in flight before and after a load), the other two fill the tank, and the held run is counted once and brings nothing. | D10 delivery, resource-cargo, dispatch-cadence, destination-full-gate, hold-reasons; D11 reaim-lambert; D14 kerbin, sandbox, scene-flight, scene-ts |

@@ -43,6 +43,9 @@ namespace Parsek.Tests
         /// <c>GhostPlaybackEngine.LogStationDockReached</c> writes of each.</summary>
         internal Func<double, double, IEnumerable<string>> Docked;
 
+        /// <summary>What the scenes draw of the routes, for a lane that reads it.</summary>
+        internal RouteShipsLaneScene Drawn;
+
         /// <summary>The vessel the player is in, 0 for none.</summary>
         internal uint Loaded => loaded;
 
@@ -56,6 +59,7 @@ namespace Parsek.Tests
         private Save launch, split, quick;
         private uint loaded;
         private bool tracing;
+        private string scene = "Flight";
 
         /// <summary>A save: its routes and route rows, and what the stations held.</summary>
         internal sealed class Save
@@ -90,7 +94,7 @@ namespace Parsek.Tests
             StationLoopCancel.ResetForTesting();
             RouteOrchestrator.FreezeCatchUpClockForTesting();
             foreach (KeyValuePair<uint, double> t in s.Tanks)
-                env.Amount[t.Key] = t.Value;
+                env.Hold(t.Key, t.Value);
         }
 
         /// <summary>Returns the clock the player lands on: 15 s before the launch.</summary>
@@ -166,6 +170,32 @@ namespace Parsek.Tests
                 Typed("Ghost/GhostPlaybackEngine.StationApproach.cs", "StationApproach", line,
                     "dock reached: member=#", " cycle=", " mode=", " origin=", " dockUT=", " positionUT=", " ghostToStation=", " recorded=");
             Now = ut;
+            Drawn?.Look(Now, scene);
+        }
+
+        // The clock is set and the next tick finds everything the jump passed.
+        private void JumpTo(double ut)
+        {
+            Assert.True(ut > Now, "a jump back: " + ut.ToString("R", IC) + " from " + Now.ToString("R", IC));
+            ParsekLog.ResetRateLimitsForTesting(); // the stop before a jump lasts longer than any of them
+            RouteOrchestrator.NoteTimeJump("epoch-shift", Now, ut);
+            Now = ut;
+            RouteOrchestrator.Tick(Now, Env);
+            Drawn?.Look(Now, scene);
+        }
+
+        // An in-session load: into the scene the step asks for.
+        private void SceneLoaded(string into)
+        {
+            if (Drawn == null) return;
+            Drawn.NewScene();
+            scene = into == null ? "Flight" : into == "trackstation" ? "TrackingStation" : throw new ArgumentException(into);
+            Drawn.Look(Now, scene);
+            if (into != null)
+                Typed("Controllers/ParsekTrackingStation.cs", "TrackingStation", "ParsekTrackingStation initialized: created " + Drawn.OnTheMap(Now).ToString(IC)
+                    + " ghost vessel(s), fixed 0 orbit renderer(s), ", "ParsekTrackingStation initialized: created ", " ghost vessel(s), ");
+            Typed("TestCommands/ParsekTestCommandAddon.cs", "TestCommands", "loadgame complete scene=" + (into == null ? "FLIGHT" : "TRACKSTATION")
+                + " save=s game-loaded=true expected=" + scene, "loadgame complete scene=", " game-loaded=true expected=");
         }
 
         private void Relocated(double clock)
@@ -189,6 +219,7 @@ namespace Parsek.Tests
                             RouteStore.LoadRoutesFrom(quick.Node);
                             NewScene(quick, Env);
                             Now = quick.UT;
+                            SceneLoaded(Arg("scene"));
                             To(Now + SceneSeconds, 1.0);
                             break;
                         }
@@ -238,6 +269,9 @@ namespace Parsek.Tests
                         break;
                     case "WarpToUT":
                         To(double.Parse(Arg("ut"), IC), double.Parse(Arg("maxRate"), IC));
+                        break;
+                    case "TimeJump":
+                        JumpTo(double.Parse(Arg("ut"), IC));
                         break;
                     case "SetVesselOrbit":
                         MoveStation(uint.Parse(Arg("pid"), IC), Arg("op"), Arg("dDeg"));

@@ -44,8 +44,8 @@ Not released yet.
   they leave, not hours before it. (REAIM-UNTURNED-WAIT-LEAVES-PLANET)
 - **Loops and routes between planets launch at the true transfer windows,** from their next launch
   on. A ship already on its way finishes as it started. (REAIM-PAD-ALIGNED-WINDOWS-DRIFT)
-- **A looped flight to a far planet now sends a ship at every transfer window,** so several of its
-  ships can be on their way at once, 20 at most. (LOOPS-SHIP-AT-EVERY-WINDOW)
+- **Loops and supply routes to a far planet now send a ship at every transfer window,** so several
+  can be on their way at once, 20 at most. (LOOPS-SHIP-AT-EVERY-WINDOW)
 - **Loops and routes from a moon to another planet leave with that moon,** Ike, Gilly, Bop and Pol
   included, and meet the station, base or moon at the end. (REAIM-MOON-LAUNCH)
 - **The map icon of a looped ship no longer jumps away for a moment** as it leaves a planet for

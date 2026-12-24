@@ -104,7 +104,7 @@ Plans:
 | `docs/dev/plans/plan-one-launch-planner.md` | THE PLAN: one planner for loops and routes, every open step, its order, open bugs, owed lanes. |
 | `docs/dev/plans/plan-1-0-6-loops-and-routes-sequence.md` | History: what tracks R, S and L built, by row number. Its open rows are in the plan above. |
 | `docs/dev/plans/plan-routes-1-0-6.md` | History: the route tasks T1.x to T7.x and their states. Its open tasks are in the plan above. |
-| `docs/dev/plans/plan-ships-at-every-window.md` | Detail: several ships of one flight between planets (planner step 7). Loops built 2026-12-24; routes open, part 2 of the plan. |
+| `docs/dev/plans/plan-ships-at-every-window.md` | Detail: several ships of one flight between planets (planner step 7). Loops and routes built 2026-12-24; open: every window for a route with stops far apart (todo `ROUTE-STOPS-FAR-APART-SKIP-WINDOWS`). |
 | `docs/dev/plans/plan-one-wait-schedule.md` | Detail: one schedule over every wait place. Commits 1 to 4 built, 5 and 6 open (planner step 5). |
 | `docs/dev/plans/plan-route-catch-up-hop.md` | Detail: circling (built), ground launches (section 9, built), planets and moons (sections 8 and 10, open, planner step 5). |
 | `docs/dev/plans/plan-reaim-two-arc-trips.md`, `plan-reaim-moon-launch.md`, `plan-reaim-departure-restitch.md`, `plan-reaim-transfer-plane.md`, `plan-reaim-fixed-vinf-transfer-search.md` | Detail: paths between planets. Open parts are planner steps P, 5 and 6. |
@@ -154,6 +154,8 @@ Project files (outside git):
 Open bugs of loops and routes, in the order to take them: `plans/plan-one-launch-planner.md` 4.2. The
 route entries besides those:
 
+- `LOOPS-SHIP-AT-EVERY-WINDOW`: a ship at every transfer window; built for loops and routes, lanes owed.
+- `ROUTE-STOPS-FAR-APART-SKIP-WINDOWS`: a route between planets whose stops lie far apart still leaves windows out.
 - `ROUTES-FINISH-1-0-6`: the 1.0.6 list (above).
 - `ROUTE-DOCKED-TIME-IN-RUN`: instant docks; ground stops built 2026-12-22, stops in orbit open (round trip core built, inert).
 - ~~`ROUTE-VISIT-ORIGIN-REDOCK-SPAN`~~: a depot origin docked to twice before leaving built no route

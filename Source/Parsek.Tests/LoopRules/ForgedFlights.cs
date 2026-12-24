@@ -130,6 +130,8 @@ namespace Parsek.Tests.LoopRules
             Add("kerbin-duna-tilted-orbit-landing", "planet-to-planet orbit-to-landing", () => S(Pad(), Low("Kerbin", 100e3, 2), Stop.Orbit("Duna", 80e3, 3, 40), Down("Duna")));
             Add("kerbin-duna-direct-landing", "planet-to-planet", () => S(Pad(), Stop.Ground("Duna", 0.0, 30.0)));
             Add("kerbin-ground-duna-station", "planet-to-planet", () => S(Pad(), Stop.Station("D", "Duna", 100e3)));
+            // Longer than three of its windows, so four ships are under way at once: the route of FFL-50 and FFL-51.
+            Add("kerbin-ground-jool-station", "planet-to-planet", () => S(Pad(), Stop.Station("J", "Jool", 3000e3)));
             Add("kerbin-eve-orbit", "planet-to-planet", () => S(Pad(), Low("Kerbin", 100e3), Low("Eve", 150e3, 2)));
             Add("kerbin-eve-direct-landing", "planet-to-planet", () => S(Pad(), Down("Eve")));
             Add("kerbin-moho-direct-landing", "planet-to-planet", () => S(Pad(), Down("Moho")));

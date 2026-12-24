@@ -22,14 +22,23 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
-## LOOPS-SHIP-AT-EVERY-WINDOW: a flight between planets that is longer than its window skipped windows [FILED 2026-12-24 as planner step 7; the loop part BUILT the same day, branch `agent/project-thread-z0wxk8`; routes open; lanes FFL-28, FFL-29, FFL-30 authored, never flown]
+## LOOPS-SHIP-AT-EVERY-WINDOW: a flight between planets that is longer than its window skipped windows [FILED 2026-12-24 as planner step 7; loops BUILT the same day, branch `agent/project-thread-z0wxk8`, supply routes too, branch `ships-routes`; lanes FFL-28, FFL-29, FFL-30 (loops) and FFL-50 and up (routes) owed]
 
 - Before: a flight longer than the time between two transfer windows left at every 2nd (Dres), 3rd (Jool) or 5th (Eeloo) window, with one ship at a time. Owner, 2026-12-24: one ship for each window, at most 20 of one flight at once, only for trips from one planet to another.
 - Loops: BUILT. Every further ship is a loop unit of its own on rows of its own after the committed ones (`MissionLoopUnitBuilder.Ships.cs`, `PlaybackRows`, `docs/dev/plans/plan-ships-at-every-window.md`). A ship whose build disagrees leaves the flight with one ship and a `keeps ONE ship` line. The flight matrix judges the recorded, the second and the last ship of every looped flight.
 - Cost, measured on the cloud machine with the 18 ships of the Moho flight (216 rows): about 0.5 ms for a pass of the loop clock over all rows, about 0.4 s for a rebuild of the units (switching the loop on or changing it, a commit). FFL-30 reads the frame times in the game.
 - Left as it is: a flight past several planets keeps one ship, because each of its launches is searched for by itself and has no fixed window.
-- OPEN: routes. The route clock, its cycle ids and `RouteLaunchGate.ShowsNoShip` know one ship (part 2 of the plan).
-- Owed flights: FFL-28, FFL-29, FFL-30, and nineteen older loop lanes whose patterns now judge the recorded ship by itself (`docs/dev/autotest-status/2026-12-24-ships-at-every-window.md`).
+- Supply routes: BUILT (part 2 of the plan). A route from one planet, or one of its moons, to another sends a ship at every window. Its clock counts the launches of all its ships (`RouteLoopClock`), each launch is checked for room with every ship under way counted, and a ship that stays home is not drawn until its own next launch. "Every N" counts the windows of all ships. "Send once" and a pause after this run send no further ship while one flies. Everything round one planet, two of its moons too, keeps one ship at a time.
+- A route that ran with one ship until now finishes the ship under way; the further ones leave from `Route.ShipsFromUT` on (saved key `shipsFromUT`), and no window is paid twice.
+- ~~Two older faults of an "Every N" change on a route between planets, fixed with it.~~ Changed between two docks of a run that was not flown, it started a run at the second stop with nothing aboard. Changed while a run was under way, it lost the windows after the change under high warp; they are owed now (`Route.CursorSeedFromUT`).
+- Limit: a route whose stops lie far apart leaves windows out, ROUTE-STOPS-FAR-APART-SKIP-WINDOWS.
+- Owed flights: the route lanes FFL-50 and up, FFL-28, FFL-29, FFL-30, and nineteen older loop lanes whose patterns now judge the recorded ship by itself (`docs/dev/autotest-status/2026-12-24-ships-at-every-window.md`).
+
+## ROUTE-STOPS-FAR-APART-SKIP-WINDOWS: a supply route between planets with stops far apart leaves transfer windows out [FILED 2026-12-24 with the route part of LOOPS-SHIP-AT-EVERY-WINDOW; supply routes, low to medium]
+
+- What happens: such a route keeps its ships as far apart as its first and its last dock are, rounded up to whole windows with a quarter of a window to spare. It flies every window only when all its stops lie within about three quarters of a window; else every 2nd or 3rd one, or it keeps one ship. A route with one stop, or with all its stops at one planet a short time apart, is not touched.
+- Why: a run has no name of its own but the next number, `CompletedCycles + SkippedCycles`, and the cursors take all docks of a run before those of the next one. Docks of two runs in turns would mix the two up. `MissionLoopUnitBuilder.PlannedShips` (`stopsApartSeconds`, from `RouteBackingMission.StopsApartSeconds`) keeps the ships apart instead.
+- Fix: the route keeps a list of its runs under way, each with its cycle number and its run id, in place of the one id worked out from the two counts. `PlannedShips` then needs no `stopsApartSeconds`, and "Today's game" of the simulator (`oldShips` in `tools/route-simulator/src/today.js`) loses the same limit.
 
 ## ~~IVA-VIEW-IN-WATCH~~: V shows the cabin (IVA) of the watched ship [BUILT and FLOWN 2026-12-24 (1.0.6), PR 3681; watch and rewatch, owner request; IVA-1 green `2026-12-24_1345`]
 
