@@ -78,7 +78,7 @@ tier = "daily"
 #
 # RE-PINNED 2026-12-24 from 30 / 18 / 12 (main into `multiplayer`): GHOST-ICON-WRONG-CLOCK-WHEN-PLACED-AGAIN
 # put a created loop ghost on its recorded phase, so FreshLoopGhostIcon_OnRecordedPhaseAtCreation passes
-# instead of skipping (flown green on main, 26 / 16 / 10, 2026-12-24_0701). DERIVED here, not yet flown.
+# instead of skipping (flown green on main, 26 / 16 / 10, 2026-12-24_0701). Flown green here too: 2026-12-24_0952, token for token.
 # 30 / 18 / 12 was 29 / 17 / 12 until 2026-12-23 (multiplayer R3W-18): StyledGhostMapVesselKeepsColor is one
 # more FLIGHT pass.
 #
