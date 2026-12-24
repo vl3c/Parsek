@@ -65,6 +65,7 @@ namespace Parsek.Tests.LoopRules
     internal sealed class ReplayProbe
     {
         internal const string Unplaced = "the positioner refused";
+        private const string NoPlaceAsked = "no place was asked for";
 
         private readonly LoopWorld world;
         private readonly GhostPlaybackLogic.LoopUnitSet units;
@@ -109,6 +110,23 @@ namespace Parsek.Tests.LoopRules
                 Member(i, live, shown);
             return shown;
         }
+
+        /// <summary>The same ghosts as <see cref="Member"/>'s with no place: which copy shows which recorded time. The places are
+        /// nearly the whole cost of a probe, and most instants of an audit only look for where the clock turns.</summary>
+        internal void MemberClock(int i, double live, List<ProbeGhost> shown)
+        {
+            clockOnly = true;
+            try
+            {
+                Member(i, live, shown);
+            }
+            finally
+            {
+                clockOnly = false;
+            }
+        }
+
+        private bool clockOnly;
 
         /// <summary>One member's ghosts: none, the running copy, the early next one, or both.</summary>
         internal void Member(int i, double live, List<ProbeGhost> shown)
@@ -252,6 +270,11 @@ namespace Parsek.Tests.LoopRules
             if (g.Body == null)
             {
                 g.Reason = "no recorded body at " + ut.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+                return g;
+            }
+            if (clockOnly)
+            {
+                g.Reason = NoPlaceAsked;
                 return g;
             }
             world.StandAt(live, g.Body);

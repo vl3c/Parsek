@@ -421,14 +421,17 @@ namespace Parsek.Tests.LoopRules
             }
 
             // The ship of one launch at a live time: the last recording of the line that is drawn.
-            private bool Ship(long cycle, double live, out ProbeGhost ghost)
+            private bool Ship(long cycle, double live, out ProbeGhost ghost, bool clockOnly = false)
             {
                 ghost = default(ProbeGhost);
                 bool any = false;
                 foreach ((int m, _, _) in line)
                 {
                     scratch.Clear();
-                    probe.Member(m, live, scratch);
+                    if (clockOnly)
+                        probe.MemberClock(m, live, scratch);
+                    else
+                        probe.Member(m, live, scratch);
                     foreach (ProbeGhost g in scratch)
                         if (g.Cycle == cycle)
                         {
@@ -443,7 +446,7 @@ namespace Parsek.Tests.LoopRules
 
             private Shown At(long cycle, double live)
             {
-                var s = new Shown { Live = live, Any = Ship(cycle, live, out ProbeGhost g) };
+                var s = new Shown { Live = live, Any = Ship(cycle, live, out ProbeGhost g, clockOnly: true) };
                 s.Member = s.Any ? g.Member : -1;
                 s.ReplayUT = g.ReplayUT;
                 return s;
