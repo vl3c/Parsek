@@ -91,6 +91,9 @@ namespace Parsek
         /// <summary>True when the stations of the flight have to be in place at every launch.</summary>
         internal bool MeetsStations => tour != null && tour.MeetsStations;
 
+        /// <summary>When it was at the last of them, negative infinity for none.</summary>
+        internal double LastStationUT => tour?.LastStationUT ?? double.NegativeInfinity;
+
         /// <summary>How many steps one search for a launch takes, null for the schedule's own number.</summary>
         internal long? StepsPerSearch => MeetsStations
             ? (long)(MaxTourSilentSeconds / PeriodSeconds) + 1 : (long?)null;

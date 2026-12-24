@@ -39,18 +39,18 @@ planet-to-far-moon loop duna-ike-recorded: LeavingEdge=20249
 planet-to-far-moon loop duna-station-ike-recorded: LeavingEdge=19691
 planet-to-far-moon loop ike-station-recorded: LeavingEdge=19578
 planet-to-far-moon loop jool-bop-recorded: LeavingEdge=13096 EveryWindow=3
-planet-to-far-moon loop jool-laythe-bop-recorded: LeavingEdge=13429 EveryWindow=3
+planet-to-far-moon loop jool-laythe-bop-recorded: LeavingEdge=13240 EveryWindow=3
 planet-to-far-moon loop jool-laythe-recorded: LeavingEdge=13296 EveryWindow=3
-planet-to-far-moon loop jool-pol-recorded: LeavingEdge=13088 EveryWindow=3
-planet-to-far-moon loop jool-tour-recorded: LeavingEdge=13429 EveryWindow=3
+planet-to-far-moon loop jool-pol-recorded: LeavingEdge=13089 EveryWindow=3
+planet-to-far-moon loop jool-tour-recorded: LeavingEdge=13291 EveryWindow=3
 planet-to-far-moon loop jool-tylo-recorded: LeavingEdge=13273 EveryWindow=3
 planet-to-far-moon loop jool-vall-recorded: LeavingEdge=13300 EveryWindow=3
 planet-to-far-moon loop kerbin-bop-tylo-landing: EveryWindow=3
 planet-to-far-moon loop kerbin-duna-orbit-ike: LeavingEdge=18961
 planet-to-far-moon loop kerbin-duna-orbit-ike-station: LeavingEdge=18927
 planet-to-far-moon loop kerbin-eeloo-orbit: LeavingEdge=21241 EveryWindow=5
-planet-to-far-moon loop kerbin-gilly-direct-landing: LeavingEdge=8546
-planet-to-far-moon loop kerbin-ground-gilly-base: LeavingEdge=8546
+planet-to-far-moon loop kerbin-gilly-direct-landing: LeavingEdge=8554
+planet-to-far-moon loop kerbin-ground-gilly-base: LeavingEdge=8554
 planet-to-far-moon loop kerbin-ground-ike-station: LeavingEdge=19014
 planet-to-far-moon loop kerbin-ground-laythe-vall-tylo-stations: LeavingEdge=13557 EveryWindow=3
 planet-to-far-moon loop kerbin-ground-slate-station: LeavingEdge=21316 EveryWindow=5
@@ -66,7 +66,7 @@ planet-to-far-moon loop kerbin-tylo-direct-landing: LeavingEdge=17140 EveryWindo
 planet-to-far-moon loop kerbin-tylo-laythe-landing: LeavingEdge=13551 EveryWindow=3
 planet-to-far-moon route ike-station-recorded: LeavingEdge=19578
 planet-to-far-moon route kerbin-duna-orbit-ike-station: LeavingEdge=18927
-planet-to-far-moon route kerbin-ground-gilly-base: LeavingEdge=8546
+planet-to-far-moon route kerbin-ground-gilly-base: LeavingEdge=8554
 planet-to-far-moon route kerbin-ground-ike-station: LeavingEdge=19014
 planet-to-far-moon route kerbin-ground-laythe-vall-tylo-stations: LeavingEdge=13557 EveryWindow=3
 planet-to-far-moon route kerbin-ground-slate-station: LeavingEdge=21316 EveryWindow=5

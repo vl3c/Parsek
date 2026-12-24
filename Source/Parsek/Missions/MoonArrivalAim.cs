@@ -26,7 +26,8 @@ namespace Parsek
         private readonly TwoBodyOrbit moon;
         private readonly double eccentricity, cosInclination, argumentOfPeriapsis, recordedMean, recordedRound;
         private readonly int direction;
-        // The flight touches the moon, so its part there turns with the moon's lap (MoonExtraDegrees).
+        // The flight touches a moon that keeps one side to its planet, so its part there turns with the moon's
+        // lap (MoonExtraDegrees).
         private readonly bool groundTurnsWithMoon;
         private readonly BodyRotation planet;
         private readonly MoonBends bends;
@@ -66,12 +67,12 @@ namespace Parsek
         /// <summary>
         /// The aim at the moon on <paramref name="moonOrbit"/> for the flight whose ships pass its edge as
         /// <paramref name="trip"/> says, or null with <paramref name="reason"/>. <paramref name="pieces"/> is
-        /// every recording drawn after the arrival. <paramref name="touchesMoon"/>: the flight is on the
-        /// moon's ground, which then turns with the moon's lap. Pure.
+        /// every recording drawn after the arrival. <paramref name="groundTurnsWithMoon"/>: the flight is on the
+        /// ground of a moon that keeps one side to its planet. Pure.
         /// </summary>
         internal static MoonArrivalAim TryRead(
             in MoonTrip trip, IReadOnlyList<MoonTrip.Piece> pieces, in StationLiveOrbit moonOrbit, in BodyRotation planet,
-            double moonGravParameter, double moonReachMeters, bool touchesMoon, out string reason)
+            double moonGravParameter, double moonReachMeters, bool groundTurnsWithMoon, out string reason)
         {
             if (trip.CrossingUTs == null || trip.CrossingUTs.Length == 0)
             {
@@ -91,7 +92,7 @@ namespace Parsek
                 reason = "the moon goes round over the planet's poles";
                 return null;
             }
-            var aim = new MoonArrivalAim(trip.MoonName, moon, moonOrbit.Elements, planet, touchesMoon, trip, pieces,
+            var aim = new MoonArrivalAim(trip.MoonName, moon, moonOrbit.Elements, planet, groundTurnsWithMoon, trip, pieces,
                 moonGravParameter, moonReachMeters, out reason);
             return aim.bends == null ? null : aim;
         }
@@ -142,8 +143,9 @@ namespace Parsek
             => clockDeg == 0.0 || double.IsNaN(clockDeg) || double.IsInfinity(clockDeg)
                 ? 0.0 : direction * Near(RoundAt(recordedMean + clockDeg * Degree) - recordedRound) / Degree;
 
-        /// <summary>How many degrees further than the path the part at the moon turns: its ground has turned as
-        /// long as the clock ran; a flight that never touches it turns along with the path. Pure.</summary>
+        /// <summary>How many degrees further than the path the part at the moon turns: the ground of a moon that
+        /// keeps its side has turned as long as the clock ran; every other flight turns along with the path, and
+        /// one down to a moon that turns by itself takes a turn its ground has made. Pure.</summary>
         internal double MoonExtraDegrees(double pathDeg)
             => groundTurnsWithMoon ? Math.IEEERemainder(ClockDegrees(pathDeg) - pathDeg, 360.0) : 0.0;
 
@@ -199,6 +201,12 @@ namespace Parsek
                 => owner.MetLaterBy != null ? owner.MetLaterBy(arrivalShiftSeconds, pathDeg)
                     : owner.ClockDegrees(pathDeg) / 360.0 * owner.moon.Period;
 
+            public override bool Meets(double pathDeg)
+            {
+                MoonBend.Aim[] aimed = AimsAt(pathDeg);
+                return aimed != null && Array.TrueForAll(aimed, a => Bends.Limit.Allow(a));
+            }
+
             protected override MoonBend.Aim[] AimsAt(double pathDeg)
             {
                 if (double.IsNaN(pathDeg) || double.IsInfinity(pathDeg))
@@ -215,8 +223,7 @@ namespace Parsek
                 {
                     owner.moon.GetStateAtUT(Bends.All[i].CrossingUT + later, out Vector3d position, out Vector3d velocity);
                     if (!Bends.All[i].TryAim(pathDeg * Degree, (pathDeg + owner.MoonExtraDegrees(pathDeg)) * Degree,
-                            position, velocity, out found[i])
-                        || !Bends.Limit.Allow(found[i]))
+                            position, velocity, out found[i]))
                         found = null;
                 }
                 return aims[pathDeg] = found;

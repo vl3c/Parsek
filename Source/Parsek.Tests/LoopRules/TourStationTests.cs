@@ -125,20 +125,23 @@ namespace Parsek.Tests.LoopRules
             Assert.True(after[left].UT > now);
         }
 
-        // A loop goes on without its station, so the moons alone say when it leaves.
+        // catches: a loop between stations of two moons that asks for more than its route does, and one that stops or
+        // jumps to the live station when that was moved: it goes on by the recorded orbit.
         [Theory]
         [InlineData("mun-station-minmus-station")]
         [InlineData("minmus-station-mun-base")]
         [InlineData("laythe-base-vall-station")]
-        public void ALoop_FollowsTheMoonsAlone(string name)
+        public void ALoop_LeavesWhenItsStationsAndMoonsLineUp_AlsoWhenARealStationIsGoneFromItsOrbit(string name)
         {
             LoopFlight f = Play(name, false);
-            Assert.Contains(lines, l => l.Contains("method=turned-to-moon"));
-            List<LaunchTable.Launch> launches = LaunchTable.First(f.Unit, 40);
-            double apart = launches[1].UT - launches[0].UT;
-            Assert.InRange(apart / 21600.0, 0.0, 15.0);
-            for (int i = 1; i < launches.Count; i++)
-                Assert.Equal(apart, launches[i].UT - launches[i - 1].UT, 3);
+            Assert.Contains(lines, l => l.Contains("method=turned-to-moon") || l.Contains("method=moon-station"));
+            List<LaunchTable.Launch> before = LaunchTable.First(f.Unit, 20);
+            Assert.InRange((before[19].UT - before[0].UT) / 19.0 / 21600.0, 0.0, 60.0);
+            world.RemoveStation(world.StationPids.First(p => !world.StationOnSurface(p)));
+            f.BuildAgain(f.NowUT);
+            Assert.True(f.Refusal == null, f.Refusal);
+            List<LaunchTable.Launch> after = LaunchTable.First(f.Unit, 20);
+            Assert.Equal(before.Select(l => Math.Round(l.UT, 3)), after.Select(l => Math.Round(l.UT, 3)));
         }
 
         /// <summary>The marker on the map stands where the flight scene draws the ship, at the moon whose part of the path

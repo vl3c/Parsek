@@ -93,7 +93,7 @@ namespace Parsek
             OnPath = onPath;
         }
 
-        internal MoonTour With(HashSet<string> onPath) => new MoonTour(Moons, onPath) { MeetsStations = MeetsStations };
+        internal MoonTour With(HashSet<string> onPath) => new MoonTour(Moons, onPath) { MeetsStations = MeetsStations, LastStationUT = LastStationUT };
 
         /// <summary>The moons of <paramref name="trip"/>, or null with <paramref name="reason"/>. Pure apart from
         /// the reads of the bodies.</summary>

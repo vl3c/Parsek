@@ -7,7 +7,8 @@ namespace Parsek.Reaim
 {
     // The windows of a flight that ends at a moon a turn alone does not lead to (IMoonAim): each is
     // drawn with the ships' last coast aimed at that moon again, and a window whose own turn leaves the moon
-    // out of the ships' reach takes the nearest turn that does not.
+    // out of the ships' reach takes the nearest turn that does not. On a moon that turns by itself a landing
+    // takes the nearest turn that has the landing place under it as well.
     internal sealed partial class ReaimPlaybackResolver
     {
         // The turns tried on such a window, either side of its own, and how finely the first one in reach is
@@ -23,12 +24,16 @@ namespace Parsek.Reaim
         // Only a turn that was asked for is refused; the one a window comes to by itself is not known yet.
         private static bool IsOutOfReachOfItsMoon(in ReaimMissionPlan plan, long window, double? psiDeg, out string why)
         {
-            why = psiDeg.HasValue && !MeetsItsMoon(plan, window, psiDeg.Value) ? ReasonOutOfReach : null;
+            why = psiDeg.HasValue && !MeetsItsMoon(plan, window, psiDeg.Value, true) ? ReasonOutOfReach : null;
             return why != null;
         }
 
-        private static bool MeetsItsMoon(in ReaimMissionPlan plan, long window, double psiDeg)
-            => plan.MoonAimIn(window)?.Meets(psiDeg) != false;
+        // anyBurn: also where only a burn no ship makes otherwise leads there.
+        private static bool MeetsItsMoon(in ReaimMissionPlan plan, long window, double psiDeg, bool anyBurn = false)
+        {
+            IMoonWindowAim aim = plan.MoonAimIn(window);
+            return aim == null || (anyBurn ? aim.Reaches(psiDeg) : aim.Meets(psiDeg));
+        }
 
         private static IPlaybackTrajectory AimedAtItsMoon(
             in ReaimMissionPlan plan, long window, IPlaybackTrajectory recorded, double psiDeg)
@@ -46,15 +51,26 @@ namespace Parsek.Reaim
             return aim.PutInto(built, memberId, psiDeg);
         }
 
-        // The turns that leave the moon in reach, the nearest to the window's own first.
-        private static List<double> TurnsThatMeetTheMoon(IMoonWindowAim aim, double ownPsiDeg)
+        // The turns that leave the moon in reach, and have its ground in place, the nearest to the window's own
+        // first. anyBurn: in reach for a burn no ship makes otherwise.
+        private static List<double> TurnsThatMeetTheMoon(ReaimMissionPlan plan, long window, double ownPsiDeg, bool anyBurn)
         {
             // The soonest, as long as the path can come round to it; the others by how nearly it does.
-            if (aim.OnlyTurns != null)
-                return aim.OnlyTurns.OrderBy(psi => Away(psi) <= HiddenCornerDeg ? 0.0 : Away(psi)).ToList();
-            var turns = new List<double> { NextToNoTurnDeg };
-            AddSide(1.0);
-            AddSide(-1.0);
+            IReadOnlyList<double> only = plan.MoonAimIn(window)?.OnlyTurns;
+            if (only != null)
+                return only.OrderBy(psi => Away(psi) <= HiddenCornerDeg ? 0.0 : Away(psi)).ToList();
+            List<double> turns;
+            if (plan.LandingHold.GroundTurnsByItself)
+            {
+                turns = plan.LandingHold.TurnsOntoItsGround(window);
+                turns.RemoveAll(psi => !MeetsItsMoon(plan, window, psi, anyBurn));
+            }
+            else
+            {
+                turns = new List<double> { NextToNoTurnDeg };
+                AddSide(1.0);
+                AddSide(-1.0);
+            }
             turns.Sort((a, b) => Away(a).CompareTo(Away(b)));
             return turns;
 
@@ -67,7 +83,7 @@ namespace Parsek.Reaim
                 while (away <= 180.0)
                 {
                     double psi = OrbitArrivalTurn.Wrap180(ownPsiDeg + side * away);
-                    bool meets = aim.Meets(psi);
+                    bool meets = MeetsItsMoon(plan, window, psi, anyBurn);
                     if (meets)
                         turns.Add(psi);
                     away += meets ? MoonTurnStepDeg : MoonReachStepDeg;
@@ -80,20 +96,23 @@ namespace Parsek.Reaim
         private delegate bool FlyTo(double? psiDeg, double laterSeconds);
 
         // The window's own answer leaves the moon out of reach, or turns the way in to where its path does not
-        // lead: that would jump at the edge, where another turn can have both. To a moon of a moon it may also leave a wait:
+        // lead: that would jump at the edge, where another turn can have both. Where the ground turns by itself the
+        // window's own turn has the landing place under it only by chance. To a moon of a moon it may also leave a wait:
         // no one turn has both moons in place at any instant.
         private static bool NeedsAnotherWayToTheMoon(
             in ReaimMissionPlan plan, long window, in LandingAim.Window landing, bool aimed, double turnDeg)
-            => plan.MoonAim != null && (!MeetsItsMoon(plan, window, turnDeg)
-                || (landing.TurnsTheWayIn && (!aimed || plan.LandingHold.HoldSeconds(window, turnDeg) > 0.0)));
+            => plan.LandingHold.GroundTurnsByItself
+                || plan.MoonAim != null && (!MeetsItsMoon(plan, window, turnDeg)
+                    || (landing.TurnsTheWayIn && (!aimed || plan.LandingHold.HoldSeconds(window, turnDeg) > 0.0)));
 
         /// <summary>
-        /// Settles a window whose own turn leaves the moon out of reach: the nearest turn that does not, on a
-        /// path that arrives when the moon stands there, for no more than any aimed arrival may cost; else
-        /// the nearest one on a path of the window's own length, which waits for the moon at the edge; else
-        /// next to no turn on the path the window has, which jumps to its recorded way in there. A window for several
-        /// moons has its few turns only, and jumps to one of those (rules file, section 7). The wait of
-        /// the clock follows the turn every time (<see cref="LandingTurnHold.Terms"/>).
+        /// Settles a window whose own turn leaves the moon out of reach or its landing place somewhere else:
+        /// the nearest turn that does not, on a path that arrives when the moon stands there, for no more than
+        /// any aimed arrival may cost; else the nearest one on a path of the window's own length, which waits
+        /// for the moon at the edge; else the nearest one on the path the window has, which jumps to its
+        /// way in there: next to no turn, or where the ground turns by itself one that has it in place. A window
+        /// for several moons has its few turns only, and jumps to one of those (rules file, section 7). The wait
+        /// of the clock follows the turn every time (<see cref="LandingTurnHold.Terms"/>).
         /// </summary>
         private static void MeetTheMoon(
             in ReaimMissionPlan plan, long window, bool met, double ownPsiDeg, OrbitArrivalTurn.ShellInputs inputs,
@@ -102,52 +121,61 @@ namespace Parsek.Reaim
         {
             landing.TurnsTheWayIn = false;
             laterSeconds = 0.0;
-            IMoonWindowAim aim = plan.MoonAimIn(window);
-            List<double> turns = TurnsThatMeetTheMoon(aim, met ? ownPsiDeg : 0.0);
-            foreach (double psi in turns)
+            bool groundTurns = plan.LandingHold.GroundTurnsByItself;
+            IReadOnlyList<double> only = plan.MoonAimIn(window)?.OnlyTurns;
+            double nearest = double.NaN;
+            foreach (bool anyBurn in new[] { false, true })
             {
-                double later = plan.LandingHold.HoldSeconds(window, psi);
-                double cost = CostOfArriving(later);
-                if (!(cost <= LandingAim.MaxAimExtraMetersPerSecond) || !fly(psi, later))
-                    continue;
-                landing = new LandingAim.Window { PsiDeg = psi, WaitSeconds = later, AimCost = cost };
-                arrivalTurnDeg = psi;
-                laterSeconds = later;
-                return;
-            }
-            // Of several moons only these few turns lead to all, whatever side the path comes in from. Where it
-            // cannot come round to any of them it keeps its own way to the edge, and the way in is turned there.
-            if (aim.OnlyTurns != null)
-                foreach (double psi in aim.OnlyTurns)
+                List<double> turns = TurnsThatMeetTheMoon(plan, window, met ? ownPsiDeg : 0.0, anyBurn);
+                if (double.IsNaN(nearest) && turns.Count > 0)
+                    nearest = turns[0];
+                foreach (double psi in turns)
                 {
                     double later = plan.LandingHold.HoldSeconds(window, psi);
                     double cost = CostOfArriving(later);
-                    if (!(cost <= LandingAim.MaxAimExtraMetersPerSecond) || !fly(null, later))
+                    if (!(cost <= LandingAim.MaxAimExtraMetersPerSecond) || !fly(psi, later))
                         continue;
-                    landing = new LandingAim.Window { TurnsTheWayIn = true, PsiDeg = psi, WaitSeconds = later, AimCost = cost };
+                    landing = new LandingAim.Window { PsiDeg = psi, WaitSeconds = later, AimCost = cost };
                     arrivalTurnDeg = psi;
                     laterSeconds = later;
                     return;
                 }
-            if (met && aim.Meets(ownPsiDeg))
-            {
-                arrivalTurnDeg = ownPsiDeg;
-                return;
-            }
-            foreach (double psi in turns)
-                if (fly(psi, 0.0))
+                // Of several moons only these few turns lead to all, whatever side the path comes in from. Where it
+                // cannot come round to any of them it keeps its own way to the edge, and the way in is turned there.
+                for (int i = 0; only != null && i < only.Count; i++)
                 {
-                    arrivalTurnDeg = psi;
+                    double later = plan.LandingHold.HoldSeconds(window, only[i]);
+                    double cost = CostOfArriving(later);
+                    if (!(cost <= LandingAim.MaxAimExtraMetersPerSecond) || !fly(null, later))
+                        continue;
+                    landing = new LandingAim.Window { TurnsTheWayIn = true, PsiDeg = only[i], WaitSeconds = later, AimCost = cost };
+                    arrivalTurnDeg = only[i];
+                    laterSeconds = later;
                     return;
                 }
-            if (aim.OnlyTurns != null && turns.Count > 0)
+                if (!groundTurns && met && MeetsItsMoon(plan, window, ownPsiDeg))
+                {
+                    arrivalTurnDeg = ownPsiDeg;
+                    return;
+                }
+                foreach (double psi in turns)
+                    if (fly(psi, 0.0))
+                    {
+                        arrivalTurnDeg = psi;
+                        return;
+                    }
+                // What they ask of the ships is settled already.
+                if (only != null)
+                    break;
+            }
+            if (only?.Count > 0)
             {
                 landing.TurnsTheWayIn = true;
-                arrivalTurnDeg = landing.PsiDeg = aim.OnlyTurns[0];
+                arrivalTurnDeg = landing.PsiDeg = only[0];
                 return;
             }
-            arrivalTurnDeg = NextToNoTurnDeg;
-            if (aim.OnlyTurns != null)
+            arrivalTurnDeg = groundTurns && !double.IsNaN(nearest) ? nearest : NextToNoTurnDeg;
+            if (only != null)
                 ParsekLog.InfoRateLimited("Reaim", "moons-out-of-reach-" + plan.TargetBody,
                     "no arrival leads to every moon of " + plan.TargetBody + ": window="
                     + window.ToString(CultureInfo.InvariantCulture) + " flies the recorded way in");

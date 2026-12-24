@@ -226,13 +226,13 @@ namespace Parsek.Tests.LoopRules
                 checkpoints = new List<OrbitSegment>(), source = TrackSectionSource.Active,
             };
 
-        // Where a cut falls between two samples SplitAtSection blends them into a new one and never asks whose they are. The
-        // blend ends in UnityEngine.Quaternion.Slerp, which no test host has, so the throw is the proof that it is reached.
-        // With the sample on each body at the edge, as the recorder writes them (PhysicsSoiSectionSplitTests), nothing is blended.
+        // A cut between a sample over Kerbin and one over the Mun makes no sample that belongs to neither: each half ends at
+        // its own. (The blend ends in UnityEngine.Quaternion.Slerp, which no test host has, so reaching it throws here.) With
+        // the sample on each body at the edge, as the recorder writes them (PhysicsSoiSectionSplitTests), nothing is blended.
         [Theory]
         [InlineData(false)]
         [InlineData(true)]
-        public void ACutAtTheEdge_BlendsTheSamplesOfTwoBodies_UnlessEachHasOneThere(bool sampledAtTheEdge)
+        public void ACutAtTheEdge_NeverBlendsTheSamplesOfTwoBodies(bool sampledAtTheEdge)
         {
             var kerbin = new List<TrajectoryPoint> { At(100, "Kerbin", 0.0, 10.0, 11000000.0), At(140, "Kerbin", 0.0, 10.0, 11000000.0) };
             var mun = new List<TrajectoryPoint> { At(160, "Mun", 40.0, 70.0, 2200000.0), At(200, "Mun", 40.0, 70.0, 2200000.0) };
@@ -251,18 +251,36 @@ namespace Parsek.Tests.LoopRules
                     Part(ReferenceFrame.Absolute, SegmentEnvironment.ExoPropulsive, 150, 200, mun.ToArray()),
                 },
             };
-            Recording second = null;
-            Exception blend = Record.Exception(() => second = RecordingOptimizer.SplitAtSection(rec, 1));
-            if (!sampledAtTheEdge)
+            Recording second = RecordingOptimizer.SplitAtSection(rec, 1);
+            Assert.Equal(sampledAtTheEdge ? 3 : 2, second.Points.Count);
+            Assert.All(rec.Points, p => Assert.Equal(("Kerbin", 11000000.0), (p.bodyName, p.altitude)));
+            Assert.All(second.Points, p => Assert.Equal(("Mun", 2200000.0), (p.bodyName, p.altitude)));
+        }
+
+        // Two places on one body blend, and so do two offsets from one vessel; a place and an offset, or offsets from two
+        // vessels, do not.
+        [Theory]
+        [InlineData(null, null, true)]
+        [InlineData("station", "station", true)]
+        [InlineData("station", null, false)]
+        [InlineData(null, "station", false)]
+        [InlineData("station", "tug", false)]
+        public void ACut_BlendsOnlySamplesOfOneKind(string beforeAnchor, string afterAnchor, bool blends)
+        {
+            TrajectoryPoint before = At(140, "Mun", 1.0, 2.0, 3.0), after = At(160, "Mun", 4.0, 5.0, 6.0);
+            TrackSection Side(string anchor, double from, double to, TrajectoryPoint p)
             {
-                Assert.NotNull(blend);
-                Assert.Contains("Slerp", blend.ToString());
-                return;
+                TrackSection s = Part(anchor == null ? ReferenceFrame.Absolute : ReferenceFrame.Relative,
+                    SegmentEnvironment.ExoPropulsive, from, to, p);
+                s.anchorRecordingId = anchor;
+                return s;
             }
-            Assert.Null(blend);
-            Assert.All(rec.Points, p => Assert.Equal("Kerbin", p.bodyName));
-            Assert.Equal(11000000.0, rec.Points.Last().altitude);
-            Assert.Equal(2200000.0, second.Points.Last().altitude);
+            var sections = new List<TrackSection> { Side(beforeAnchor, 100, 150, before), Side(afterAnchor, 150, 200, after) };
+            Assert.Equal(blends, RecordingOptimizer.CanBlendSamplesAcrossCut(sections, before, after, out string reason));
+            Assert.Equal(blends, reason == null);
+            after.bodyName = "Kerbin";
+            Assert.False(RecordingOptimizer.CanBlendSamplesAcrossCut(sections, before, after, out reason));
+            Assert.Contains("two bodies", reason);
         }
     }
 }

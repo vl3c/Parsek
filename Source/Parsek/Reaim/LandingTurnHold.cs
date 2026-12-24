@@ -8,7 +8,7 @@ namespace Parsek.Reaim
     /// clock and the window's path both read these formulas; the type names no other, so neither pulls the
     /// other in. Pure.
     /// </summary>
-    internal static class LandingTurnHold
+    internal static partial class LandingTurnHold
     {
         /// <summary>A target whose day is longer than this always turns its way in: its landing place can be
         /// weeks away, so neither a wait nor an aimed arrival is asked for (owner, 2026-12-23, "Moho turns too
@@ -18,7 +18,7 @@ namespace Parsek.Reaim
         /// <summary>The clock terms the turned way in has to cancel, stamped on the plan by the loop unit's
         /// build: the unit's first arrival hold, its cadence and the target's day. A default value (no day)
         /// is a unit whose windows wait.</summary>
-        internal struct Terms
+        internal partial struct Terms
         {
             public double FirstHoldSeconds;
             public double CadenceSeconds;

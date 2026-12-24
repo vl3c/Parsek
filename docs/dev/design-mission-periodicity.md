@@ -1219,7 +1219,7 @@ round the moon is timed to that station, once per lap of it, and waits the rest,
 flew first (`MoonMeeting`, `plans/plan-route-catch-up-hop.md` section 11). The joint window below still times the way back
 from such a station and every flight that `TimeByMoonMeeting` and `TimeByMoonTurn` decline. To a tilted or oval orbit
 the ship makes one burn on the way, so it still meets the moon (`MoonBends`). A flight that visits several moons of
-one planet is timed by two of them in the same way (`MoonTour`); when its stations time it (a supply route), by the laps
+one planet is timed by two of them in the same way (`MoonTour`); when its stations time it, by the laps
 of its stations (`MoonTour.Stations.cs`).
 Rules: `docs/parsek-logistics-supply-routes-design.md` 8.6.
 

@@ -54,14 +54,16 @@ namespace Parsek
 
         public abstract IReadOnlyList<double> OnlyTurns { get; }
 
-        public bool Meets(double pathDeg) => AimsAt(pathDeg) != null;
+        public virtual bool Meets(double pathDeg) => Reaches(pathDeg);
+
+        public bool Reaches(double pathDeg) => AimsAt(pathDeg) != null;
 
         public abstract TurnedBodies BodiesAt(string planet, double pathDeg);
 
         public abstract string Describe(double pathDeg);
 
         /// <summary>Every coast on a path turned by <paramref name="pathDeg"/>, in the order of
-        /// <see cref="Bends"/>; null when one asks too much of its ship.</summary>
+        /// <see cref="Bends"/>; null when one leads nowhere.</summary>
         protected abstract MoonBend.Aim[] AimsAt(double pathDeg);
 
         /// <summary>

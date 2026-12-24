@@ -31,6 +31,10 @@ namespace Parsek.Reaim
         /// burn it may make.</summary>
         bool Meets(double pathDeg);
 
+        /// <summary>Whether they can for any burn at all: for a launch that would jump at the planet's edge
+        /// otherwise.</summary>
+        bool Reaches(double pathDeg);
+
         /// <summary>The bodies whose orbits turn on such a path, <paramref name="planet"/> and its moons, each by its
         /// own angle.</summary>
         TurnedBodies BodiesAt(string planet, double pathDeg);

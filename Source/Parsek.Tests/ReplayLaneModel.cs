@@ -54,7 +54,8 @@ namespace Parsek.Tests
             Committed = RecordingStore.CommittedRecordings.ToList();
             CommittedListOptimizer.PopulateLoopSyncParentIndices(Committed);
             List<RecordingTree> trees = RecordingStore.CommittedTrees.ToList();
-            Tree = treeId == null ? trees.Single() : trees.Single(t => t.Id == treeId);
+            Tree = treeId == null ? trees.Single() : trees.SingleOrDefault(t => t.Id == treeId)
+                ?? throw new ArgumentException("no tree " + treeId + ", the save holds " + string.Join(" ", trees.Select(t => t.Id)));
             SwitchOnUT = double.IsNaN(switchOnUT) ? SaveUT(dir) + 5.0 : switchOnUT;
             ConfigNode saved = FixtureCorpus.ScenarioNode(dir).GetNodes("MISSION").FirstOrDefault(n => n.GetValue("treeId") == Tree.Id);
             Mission = saved != null ? Mission.Load(saved) : new Mission("m-" + Tree.Id, Tree.Id, Tree.TreeName);
@@ -148,7 +149,8 @@ namespace Parsek.Tests
                     Unit.ResolveReaimMemberKey(rec.RecordingId, rec.OrbitSegments), rec.OrbitSegments,
                     Unit.ReaimPlan.Value, Unit.ReaimSchedule.Value, cycle, out List<OrbitSegment> segs, out _))
                 return segs;
-            // A later recording of the ship at the target turns with the arrival (GhostMapPresence.ResolveEffectiveMapOrbitSegments).
+            // A row of the launch or the arrival that turns with the transfer's window, and a later recording of the
+            // ship at the target, read as the map reads them (GhostMapPresence.ResolveEffectiveMapOrbitSegments).
             if (Unit.IsReaim && Unit.ReaimPlan.Value.SubstitutesPieces && Unit.LaterPieceTransferSegments != null
                 && ReaimPlaybackResolver.Shared.TryResolvePieceWindowSegments(
                     Unit.ResolveReaimMemberKey(Unit.LaterPieceTransferRecordingId, Unit.LaterPieceTransferSegments),

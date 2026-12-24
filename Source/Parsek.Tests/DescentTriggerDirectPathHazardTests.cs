@@ -595,6 +595,11 @@ namespace Parsek.Tests
                 Fence(true, true, Hold(100.0, 7211.0, station: true, joint: true), true, true));
             Assert.Equal(DescentTrigger.DirectPathTriggerFence.LeaveForHold,
                 Fence(true, true, Hold(100.0, 7211.0, station: true), true, true));
+            // An orbit on the way to one of the planet's moons: nothing comes down there.
+            ArrivalHoldPlanner.ArrivalHoldResult toAMoon = Hold(100.0, 388587.0, config: true);
+            toAMoon.ConfigMoonCount = 1;
+            Assert.Equal(DescentTrigger.DirectPathTriggerFence.LeaveForHold, Fence(true, true, toAMoon, false, false));
+            Assert.Equal(DescentTrigger.DirectPathTriggerFence.KeepNoHold, Fence(true, true, toAMoon, true, false));
             // The wrong kind, a joint or moon configuration hold, no hold, a zero hold, an orbit-only arrival.
             Assert.Equal(DescentTrigger.DirectPathTriggerFence.KeepNoHold,
                 Fence(true, true, Hold(100.0, 7211.0, station: true), true, false));

@@ -92,6 +92,8 @@ namespace Parsek
 
             public bool Meets(double pathDeg) => outer.Meets(pathDeg) && inner.Meets(pathDeg);
 
+            public bool Reaches(double pathDeg) => outer.Reaches(pathDeg) && inner.Reaches(pathDeg);
+
             // What was flown round the outer moon turns with the path.
             public TurnedBodies BodiesAt(string planet, double pathDeg)
             {

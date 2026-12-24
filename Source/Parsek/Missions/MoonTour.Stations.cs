@@ -105,6 +105,9 @@ namespace Parsek
         /// <summary>True when a station times some of its moons.</summary>
         internal bool MeetsStations { get; private set; }
 
+        /// <summary>The last recorded meeting with one of them, negative infinity for none.</summary>
+        internal double LastStationUT { get; private set; } = double.NegativeInfinity;
+
         /// <summary>Has the part of the flight at each moon of <paramref name="stops"/> turn with its station.
         /// False with <paramref name="reason"/> when one turn cannot fit all a moon asks for. Pure.</summary>
         internal bool TryTimeTo(IReadOnlyList<StationStop> stops, out string reason)
@@ -113,6 +116,7 @@ namespace Parsek
             for (int i = 0; i < stops.Count; i++)
             {
                 StationStop stop = stops[i];
+                LastStationUT = Math.Max(LastStationUT, stop.Meeting.UT);
                 VisitedMoon moon = Find(stop.Moon);
                 if (moon == null)
                     reason = "the station round " + stop.Moon + " is not at a moon of the flight";

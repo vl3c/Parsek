@@ -57,7 +57,11 @@ namespace Parsek.Tests
             double ecc, double inclination, bool touchesMoon, out Recording ship, out string reason, double size = 4e7)
         {
             OrbitSegment moon = MoonOrbit(ecc, inclination, size);
-            ship = Ship(moon);
+            return Aim(moon, ship = Ship(moon), touchesMoon, out reason);
+        }
+
+        private static MoonArrivalAim Aim(OrbitSegment moon, Recording ship, bool touchesMoon, out string reason)
+        {
             var pieces = new List<MoonTrip.Piece>
                 { new MoonTrip.Piece { Recording = ship, FromUT = 0.0, ToUT = double.PositiveInfinity } };
             return MoonArrivalAim.TryRead(MoonTrip.ReadNear(pieces, "Planet", "Moon"), pieces,
@@ -112,6 +116,55 @@ namespace Parsek.Tests
                 Assert.True(hold.HoldSeconds(window) > 1.0);
                 Assert.Equal(0.0, hold.HoldSeconds(window, hold.GroundTurn(window)));
             }
+        }
+
+        // catches: a small moon flown into and down to under power, with no orbit recorded there, that is never met.
+        [Fact]
+        public void AShipFlownThroughTheEdgeUnderPower_IsAimedLikeOneOnAnOrbit()
+        {
+            OrbitSegment moon = MoonOrbit(0.55, 12.0);
+            Recording onOrbit = Ship(moon), powered = Ship(moon);
+            powered.OrbitSegments.RemoveAt(1);
+            powered.TrackSections.Add(new TrackSection
+            {
+                referenceFrame = ReferenceFrame.Absolute, startUT = Crossing, endUT = Crossing + 2000.0,
+                frames = new List<TrajectoryPoint>
+                    { new TrajectoryPoint { ut = Crossing, bodyName = "Moon" }, new TrajectoryPoint { ut = Crossing + 2000.0, bodyName = "Moon" } },
+            });
+            MoonArrivalAim a = Aim(moon, onOrbit, false, out _), b = Aim(moon, powered, false, out string reason);
+            Assert.True(b != null, reason);
+            double[] turns = Enumerable.Range(-60, 120).Select(i => 3.0 * i).ToArray();
+            Assert.All(turns, psi => Assert.Equal(a.InWindow(0.0).Meets(psi), b.InWindow(0.0).Meets(psi)));
+            Assert.Contains(turns, psi => psi != 0.0 && b.InWindow(0.0).Meets(psi));
+
+            // The last orbit before the edge says where the ship is there only while it coasts.
+            OrbitSegment coast = powered.OrbitSegments[0];
+            coast.endUT = Crossing - 200.0;
+            powered.OrbitSegments[0] = coast;
+            Assert.NotNull(Aim(moon, powered, false, out _));
+            powered.TrackSections.Insert(0, new TrackSection
+            {
+                referenceFrame = ReferenceFrame.Absolute, environment = SegmentEnvironment.ExoPropulsive,
+                startUT = Crossing - 200.0, endUT = Crossing,
+                frames = new List<TrajectoryPoint>
+                    { new TrajectoryPoint { ut = Crossing - 200.0, bodyName = "Planet" }, new TrajectoryPoint { ut = Crossing - 1.0, bodyName = "Planet" } },
+            });
+            Assert.Null(Aim(moon, powered, false, out reason));
+            Assert.Contains("burns", reason);
+
+            powered.OrbitSegments.Clear();
+            Assert.Null(Aim(moon, powered, false, out _));
+        }
+
+        // catches: a launch that jumps at the planet's edge where a larger burn would have met the moon, and one
+        // that makes it where it need not.
+        [Fact]
+        public void ATurnBeyondTheBurnLimit_StillReachesTheMoon()
+        {
+            MoonArrivalAim aim = Aim(0.55, 12.0);
+            double[] turns = Enumerable.Range(-60, 120).Select(i => 3.0 * i).ToArray();
+            Assert.All(turns.Where(psi => aim.InWindow(0.0).Meets(psi)), psi => Assert.True(aim.InWindow(0.0).Reaches(psi)));
+            Assert.Contains(turns, psi => aim.InWindow(0.0).Reaches(psi) && !aim.InWindow(0.0).Meets(psi));
         }
 
         // catches: a landing on such a moon beside its recorded spot: its ground turns with the clock, not with the path.
