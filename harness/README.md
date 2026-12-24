@@ -4616,7 +4616,7 @@ added here in the same commit.
 
 `UnityStackScanTests.test_quit_markers_are_the_literals_the_mod_writes` reads `Source/Parsek/TestCommands/ParsekTestCommandAddon.cs` and `Source/Parsek/InGameTests/InGameTestRunner.cs` for the `flushandquit: Application.Quit` / `autorun exit: teardown+export complete` literals `hlib.UNITY_QUIT_MARKERS` matches (reword either and `afterQuit` silently reads 0 on every run).
 
-`ListHandlesSourceSyncTests` reads `Source/Parsek/TestCommands/TestCommandListHandles.cs` (comment-stripped) to keep `hlib.LISTHANDLES_KIND_VALUES` equal to the kinds `ParseKind` accepts and the `expectDigest` key and its two `expect-digest-*` refusal reasons byte-equal.
+`ListHandlesSourceSyncTests` reads `Source/Parsek/TestCommands/TestCommandListHandles.cs` (comment-stripped) to keep `hlib.LISTHANDLES_KIND_VALUES` equal to the kinds `ParseKind` accepts and the `expectDigest` key and its two `expect-digest-*` refusal reasons byte-equal, `TestCommandListHandlesSitesCheck.cs` for the `expectSite` / `tolerance` keys, their refusal reasons and the compared facts, and `Source/Parsek/RaceCore/SiteTable.cs` for the slots `expectSite` takes.
 
 `test_gui_mirror.StockPairingTests.test_the_exempt_kinds_are_members_of_the_csharp_enum` reads `Source/Parsek/UI/StockUiDecorationQuery.cs` so the GUI mirror's pairing exemptions (`STOCK_INFORMATIONAL_KINDS` / `STOCK_BLOCK_ONLY_KINDS`) stay members of `StockUiDecorationKind` (rename one and the mirror would report its every mark as a pairing problem).
 

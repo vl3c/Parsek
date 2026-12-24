@@ -48,7 +48,7 @@ namespace Parsek.Tests.Race
                 // The race's game starts before its first scene is asked for (ParsekRaceBoot.RefuseStart).
                 RaceSites.Reconcile(wanted, "start-SPACECENTER");
                 RaceSites.Reconcile(wanted, "SPACECENTER");
-                SitesLaneReadings.Write(home);
+                SitesLaneReadings.Write(home, tolerance: 3.0);
                 RaceSites.Reconcile(wanted, "EDITOR");
                 RaceSites.Reconcile(wanted, "FLIGHT");
                 ParsekLog.Info("TestCommands", TestCommandEditorRoute.FormatLaunchCompleteLine(
@@ -59,11 +59,11 @@ namespace Parsek.Tests.Race
                     RaceSites.Reconcile(wanted, "FLIGHT");
                     ParsekLog.Info("TestCommands", TestCommandRevertToLaunch.FormatCompleteLine(7, "Jumping Flea", "PRELAUNCH", 6.0));
                 }
-                SitesLaneReadings.Write(home);
+                SitesLaneReadings.Write(home, tolerance: 3.0);
                 RaceSites.Reconcile(wanted, "SPACECENTER");
                 // Stock's own line (VesselRecovery.OnVesselRecovered).
                 log.Add("[VesselRecovery]: Jumping Flea recovered At LaunchPad. Recovery Value: 100.0% ");
-                SitesLaneReadings.Write(home);
+                SitesLaneReadings.Write(home, tolerance: 3.0);
                 ParsekLog.Info("TestCommands", TestCommandMissionMark.FormatMarkMessage("sites1-" + letter, 20.5));
             }
             return string.Join("\n", log) + "\n";
@@ -78,7 +78,7 @@ namespace Parsek.Tests.Race
         {
             string text = Fly();
             string[] required = Patterns("required"), forbidden = Patterns("forbidden");
-            Assert.Equal(26, required.Length);
+            Assert.Equal(27, required.Length);
             Assert.All(required, p => Assert.Matches(p, text));
             Assert.All(forbidden, p => Assert.DoesNotMatch(p, text));
         }
@@ -89,9 +89,11 @@ namespace Parsek.Tests.Race
         [InlineData("recovery measured from the stock KSC", "recovery lat=(\\S+) lon=106\\.\\d+", "recovery lat=$1 lon=-74.6296850")]
         [InlineData("a pad one metre off", "name='LaunchPad' (.*) lon=106\\.78231\\d+", "name='LaunchPad' $1 lon=106.7824150")]
         [InlineData("a pad one metre high", "alt=717\\.700", "alt=718.700")]
-        [InlineData("the runway of another site", "name='Runway' (.*) lon=-166\\.\\d+", "name='Runway' $1 lon=18.7155350")]
+        [InlineData("the runway of another site", "point='Runway' (.*) lon=-166\\.\\d+", "point='Runway' $1 lon=18.7155350")]
         [InlineData("natural ground at a site", "name=siteTwoPad (.*) height=\\S+", "name=siteTwoPad $1 height=531.204")]
         [InlineData("ground of the stock KSC gone", "name=pad (.*) height=\\S+", "name=pad $1 height=61.002")]
+        [InlineData("a fact off the site's row", "result=ok", "result=mismatch")]
+        [InlineData("a reading that compares nothing", "checked site=2 (.*)", "")]
         [InlineData("another player's site", "home=3 ", "home=2 ")]
         [InlineData("sites kept at the main menu", ".*Reconcile: scene=MAINMENU.*", "")]
         [InlineData("a recovery off the pad", "At LaunchPad", "4.1 km from KSC")]
