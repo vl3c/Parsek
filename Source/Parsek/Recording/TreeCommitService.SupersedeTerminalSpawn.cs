@@ -404,9 +404,11 @@ namespace Parsek
 
             // Guid-gate the craft-baked-pid identity (reusable across relaunches of the
             // same craft); a unique spawn pid cannot collide so it stays pid-only. A
-            // null/unknown guid is not conclusive -> falls back to pid-only.
+            // null/unknown guid is not conclusive -> falls back to pid-only. The identity links
+            // are read: a ship resumed after Parsek spawned it keeps its pid under a fresh guid
+            // and is still the absorbed vessel.
             if (!uniqueSpawnMatch
-                && VesselLaunchIdentity.GuidsConclusivelyDiffer(
+                && VesselLaunchIdentity.GuidsConclusivelyDifferAllowingLinks(
                     prior.RecordedVesselGuid, absorbedLaunchGuid))
                 return false;
             return true;
@@ -435,11 +437,12 @@ namespace Parsek
             // case (real spawns use a KSP-unique spawn pid that cannot collide). A relaunch then
             // falls through to the identity+UT-contiguity branch below, which rejects it (its
             // launch guid differs, and its tree starts after prior ends). Null/unknown guid keeps
-            // today's pid-only behavior.
+            // today's pid-only behavior. A guid that continues the prior's through an identity
+            // link (the spawned ship resumed) is the same ship, not a relaunch.
             bool spawnedPidMatch = prior.SpawnedVesselPersistentId == continued.VesselPersistentId;
             bool adoptionRelaunchCollision = spawnedPidMatch
                 && prior.SpawnedVesselPersistentId == prior.VesselPersistentId
-                && VesselLaunchIdentity.GuidsConclusivelyDiffer(
+                && VesselLaunchIdentity.GuidsConclusivelyDifferAllowingLinks(
                     prior.RecordedVesselGuid, continued.RecordedVesselGuid);
             if (spawnedPidMatch && !adoptionRelaunchCollision)
             {
