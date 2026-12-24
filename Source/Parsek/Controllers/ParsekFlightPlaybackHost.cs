@@ -98,8 +98,9 @@ namespace Parsek
         }
 
         /// <summary>The same at a camera's pre-cull, once a frame; the last reader of the frame's
-        /// entries, so they are dropped here.</summary>
-        internal void ReapplyGhostsAtCameraPreCull(
+        /// entries, so they are dropped here. False while the frame's LateUpdate is still to come: the
+        /// ghosts do not stand at their final place yet.</summary>
+        internal bool ReapplyGhostsAtCameraPreCull(
             Camera camera, ParsekFlightPlaybackLane lane, ParsekFlightGhostPositioner positioner)
         {
             int frame = Time.frameCount;
@@ -123,15 +124,16 @@ namespace Parsek
                             camera != null ? camera.name : "<null>"),
                         5.0);
                 }
-                return;
+                return false;
             }
             if (action != ParsekFlight.GhostCameraPreCullAction.RunAndConsume)
-                return;
+                return true;
 
             lane.ghostPreCullReapplyFrame = frame;
             ApplyGhostPosEntries(ParsekFlight.GhostPositionReapplyPhase.CameraPreCull, lane, positioner);
             ClampGhostsToTerrain(ParsekFlight.GhostPositionReapplyPhase.CameraPreCull, lane);
             lane.ghostPosEntries.Clear();
+            return true;
         }
 
         /// <summary>

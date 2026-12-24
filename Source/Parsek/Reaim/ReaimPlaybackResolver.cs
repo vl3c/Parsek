@@ -445,7 +445,7 @@ namespace Parsek.Reaim
                 // also names the member's recorded post-arrival sections on the target, so the flight
                 // ghost is placed where no assembled segment covers the UT (todo
                 // REAIM-SUBSTITUTED-MEMBER-FLIGHT-GHOST-STALLS).
-                return new ReaimedTrajectory(AimedAtItsMoon(plan, inner, resolved.OrbitArrivalTurnDeg), resolved.Segments,
+                return new ReaimedTrajectory(AimedAtItsMoon(plan, inner, windowIndex, resolved.OrbitArrivalTurnDeg), resolved.Segments,
                     retimedPartEvents, resolved.OrbitArrivalTurnDeg, plan.ArrivalBodiesAt(resolved.OrbitArrivalTurnDeg),
                     SampledArrivalBodies(plan, resolved),
                     resolved.RecordedArrivalUT, plan.RecordedSoiExitUT, resolved.DepartureTurnDeg,
@@ -590,7 +590,7 @@ namespace Parsek.Reaim
                         built = BuildWindowSegments(
                             memberId, memberSegments, plan, schedule, window, out captureShiftSeconds,
                             out arrivalRestitchRotationDeg, out orbitArrivalTurnDeg, out departureTurnDeg, out _,
-                            out thrustTurn, out arrivesLaterSeconds);
+                            out thrustTurn, out arrivesLaterSeconds, out _);
                         if (built == null)
                             built = TurnOnlyTheWayIn(memberId, memberSegments, plan, window, ref orbitArrivalTurnDeg);
                         built = TrajectoryMath.CloseEdgeHoles(built);
@@ -726,9 +726,10 @@ namespace Parsek.Reaim
             ReaimWindowPlanner.ReaimWindowSchedule schedule, long windowIndex,
             out double captureShiftSeconds, out double arrivalRestitchRotationDeg,
             out double orbitArrivalTurnDeg, out double departureTurnDeg, out string departureDecline,
-            out UnityEngine.Quaternion thrustTurn, out double arrivesLaterSeconds)
+            out UnityEngine.Quaternion thrustTurn, out double arrivesLaterSeconds, out double bendMetersPerSecond)
         {
             thrustTurn = default(UnityEngine.Quaternion);
+            bendMetersPerSecond = 0.0;
             arrivesLaterSeconds = 0.0;
             var ic = CultureInfo.InvariantCulture;
             // Default 0 for every fail/decline/miss return below (definite-assignment-safe); set on the
@@ -1045,7 +1046,7 @@ namespace Parsek.Reaim
                 arrivalTurned = true;
                 arrivalTurnDeg = landing.PsiDeg;
             }
-            if (NeedsAnotherWayToTheMoon(plan, landing, aimed, arrivalTurned ? arrivalTurnDeg : 0.0))
+            if (NeedsAnotherWayToTheMoon(plan, windowIndex, landing, aimed, arrivalTurned ? arrivalTurnDeg : 0.0))
             {
                 MeetTheMoon(
                     memberId, windowIndex, plan, schedule, launchBody, targetBody, departureUT, usedTofSeconds,
@@ -1149,7 +1150,7 @@ namespace Parsek.Reaim
             List<OrbitSegment> assembled = AssembleWindowArrival(
                 exit?.Segments(memberId, memberSegments) ?? memberSegments, transferSeg, plan, renderStartUT, renderEndUT, parkDeltaLonDeg,
                 captureShift, hasDepartureOverride, arrivalTurned, arrivalTurnDeg, restitchDeg, departureTurnDeg,
-                secondArc, shell.Shell.FoldUT + shift, plan.MoonTurnEligible ? schedule.MoonLaunch?.LaunchMoon : null);
+                secondArc, shell.Shell.FoldUT + shift, schedule.MoonLaunch?.LaunchMoon);
             if (assembled == null || assembled.Count == 0)
             {
                 ParsekLog.Warn("ReaimPlayback",
@@ -1192,6 +1193,7 @@ namespace Parsek.Reaim
             captureShiftSeconds = captureShift; // success: the capture leg moved by this; PartEvents re-time the same
             arrivalRestitchRotationDeg = restitchDeg; // success: the arrival chain turned by this; the trigger offset reads it back
             orbitArrivalTurnDeg = arrivalTurned ? arrivalTurnDeg : 0.0;
+            bendMetersPerSecond = shell.BendMetersPerSecond;
             if (landingTurn)
                 LogLandingWindow(memberId, windowIndex, plan, landing, aimed, arriveDecline == null, orbitArrivalTurnDeg, cornerDeg, shell, notAimed);
             // ENGAGED is logged only on the fully-successful path (after ReplaceHeliocentricLeg), so
@@ -1232,8 +1234,8 @@ namespace Parsek.Reaim
                     ? plan.ArrivalBodiesAt(arrivalTurned ? arrivalTurnDeg : 0.0) : default(TurnedBodies),
                 arrivalTurned ? arrivalTurnDeg : restitchDeg,
                 includePredictedArrivalSegments: arrivalTurned,
-                launchBody: plan.LaunchBody, departureTurnDeg: departureTurnDeg,
-                secondArc: secondArc, foldUT: foldUT, launchMoon: launchMoon,
+                launchBodies: plan.LaunchBodies(launchMoon), departureTurnDeg: departureTurnDeg,
+                secondArc: secondArc, foldUT: foldUT,
                 launchTurnAxis: plan.MoonTurnEligible ? plan.MoonTurnAxis : null,
                 keptFirstLeg: keptFirstLeg);
 
@@ -1278,6 +1280,8 @@ namespace Parsek.Reaim
             /// <summary>Why the window's departure does not turn (<see cref="ApplyDepartureTurn"/>), null
             /// when it does.</summary>
             public string DepartureDecline;
+            /// <summary>See <see cref="MoonTurnAnswer.BendMetersPerSecond"/>; 0 when the departure does not turn.</summary>
+            public double BendMetersPerSecond;
         }
 
         // The second arc in recorded-span time, or null on a one-arc leg.

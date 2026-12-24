@@ -619,6 +619,9 @@ namespace Parsek
         internal List<RouteConnectionWindow> RouteConnectionWindows;
         internal RouteOriginProof RouteOriginProof;
 
+        /// <summary>Root part id of the vessel the flight started docked to, 0 when it did not.</summary>
+        internal uint StartDockedOriginRootPartUId => RouteOriginProof?.StartDockedOriginRootPartUId ?? 0u;
+
         // The game's own delta-v readout at launch, burns, staging, separations and the end
         // (design-mission-profile.md section 8.1), in UT order; null = none (an old flight,
         // a background-only recording, or the stock Delta-V calculation off). Display data
@@ -634,6 +637,13 @@ namespace Parsek
         // straight into the tree recording; saved as the optional SCIENCE_DATA metadata node
         // (ScienceDataMoveCodec).
         internal List<ScienceDataMove> ScienceDataMoves;
+
+        // Who sat in which seat, one entry per change, in UT order; null = none (an old flight, or
+        // never a crew). Read by the cabin view of a watched ship alone (owner ruling 2026-12-24):
+        // playback, the idle-visit check, the trims, the spawn at the end and the ledger never read
+        // it. The crew seating tracker writes it straight into the tree recording; saved as the
+        // optional CREW_SEATS metadata node (CrewSeatingCodec).
+        internal List<CrewSeating> CrewSeatings;
 
         // Full-run transport-scoped cargo manifest (M2 / plan D3). null = no
         // data (pre-M2 recording, BG-voided leg, or optimizer-split half) -
@@ -1462,6 +1472,7 @@ namespace Parsek
                 ? new List<DeltaVSnapshot>(source.DeltaVSnapshots)
                 : null;
             ScienceDataMoves = ScienceDataMoveList.Copy(source.ScienceDataMoves);
+            CrewSeatings = CrewSeatingList.Copy(source.CrewSeatings);
             // The foreign anchors name the pids the copied track sections carry.
             // Value-type entries: a new list is an independent copy (empty -> null, as the codec reads it).
             ForeignAnchors = source.ForeignAnchors != null && source.ForeignAnchors.Count > 0

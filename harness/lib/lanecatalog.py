@@ -1,11 +1,11 @@
 """Flight profile catalog: what every harness lane flies, derived from its spec.
 
-Pure library behind ``harness/tools/lane_catalog.py``, which writes the GENERATED
-``docs/dev/flight-profiles.md``. Every function here takes already-read data
+Pure library behind ``harness/tools/lane_catalog.py``, which writes
+``docs/dev/flight-profiles.md`` on request. That file is GENERATED and never
+committed: its counts would conflict between any two branches that add a lane. Every function here takes already-read data
 (parsed spec dicts, the status doc's text, the registry dict, the declared in-game
 categories) and returns values or markdown text; the shell does all file I/O. The
-output is deterministic (sorted, no timestamps) because ``test_lanecatalog`` pins
-the committed doc byte-for-byte against a fresh generation.
+output is deterministic (sorted, no timestamps).
 
 What is derived, per lane (``derive_lane``):
   - family: the id's first dash token up to its first digit (``B11-mun-orbit`` ->
@@ -26,8 +26,9 @@ What is derived, per lane (``derive_lane``):
   - expectation blocks present and the dotted paths that declare
     ``gating = true``, ``dimensionsCovered`` as ``D<n>:<value>`` tokens, the
     ``expectedFail`` bug id;
-  - status: from the lane's row(s) in ``docs/dev/autotest-status.md`` (the
-    status authority; this catalog only quotes it), see ``derive_status``.
+  - status: from the lane's row in ``docs/dev/autotest-status.md`` or the files
+    of ``docs/dev/autotest-status/`` (the status authority; this catalog only
+    quotes it), see ``derive_status``.
 """
 
 from __future__ import annotations
@@ -504,10 +505,9 @@ def _render_header(lanes: Sequence[Lane]) -> List[str]:
     out = [
         "# Flight profiles (harness lane catalog)",
         "",
-        "GENERATED FILE - do not hand-edit. Regenerate with `%s` after changing a "
-        "lane spec (`harness/scenarios/*.toml`), `harness/coverage/registry.toml`, an "
-        "`[InGameTest]` category, or a lane's row in `docs/dev/autotest-status.md`; "
-        "`harness/lib/test_lanecatalog.py` reds while this file is stale."
+        "GENERATED FILE, not committed: `%s` writes it from the lane specs "
+        "(`harness/scenarios/*.toml`), `harness/coverage/registry.toml`, the "
+        "`[InGameTest]` categories and the lane status rows of this checkout."
         % REGENERATE_COMMAND,
         "",
         "One row per harness lane, derived from its spec, for finding gaps in what the "

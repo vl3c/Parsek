@@ -722,6 +722,19 @@ namespace Parsek
         internal const string ConversionCauseKey = "conversionCause";
 
         /// <summary>
+        /// On a StrategyScienceDebit / StrategyScienceCredit row: a mod's own correction of the
+        /// science award named by <see cref="ConversionCause"/>, made while stock was paying it
+        /// (DMagic Orbital Science's asteroid science), not a strategy's share. It scales with
+        /// its award like a strategy leg. The recorder files it from the currency query and
+        /// drops its ScienceChanged event, so no reconcile may gross an event up by it.
+        /// Additive key <see cref="AwardCorrectionKey"/>, written only when true.
+        /// </summary>
+        public bool AwardCorrection;
+
+        /// <summary>ConfigNode key for <see cref="AwardCorrection"/>; absent reads false.</summary>
+        internal const string AwardCorrectionKey = "awardCorrection";
+
+        /// <summary>
         /// Live-only rows (design 3.15 step 9): the stock transaction reason of an earning no
         /// ledger channel converts (a mod's own reason, a Making History mission reward) and of
         /// every cheat change of funds, science or reputation, up or down (owner ruling
@@ -1286,6 +1299,19 @@ namespace Parsek
         public float AdvanceFunds;
 
         /// <summary>
+        /// What stock took for accepting this contract (a contract pack's fee, a negative
+        /// <see cref="AdvanceFunds"/>; at most what the pool held, as stock stops at 0). 0 when
+        /// the accept cost nothing or the row does not know it (an older build's row, whose fee
+        /// is a <see cref="GameActionType.StockPoolAdjustment"/> row beside it), and then the
+        /// walk charges nothing.
+        /// </summary>
+        public float AcceptFeeCharged;
+
+        /// <summary>A contract accept that names the fee stock took for it: a cost the player
+        /// chose, like a purchase.</summary>
+        internal bool HasAcceptFee => Type == GameActionType.ContractAccept && AcceptFeeCharged > 0f;
+
+        /// <summary>
         /// ABSOLUTE expiration UT (stock <c>Contract.DateDeadline</c>). NaN when the
         /// contract carries no deadline (stock <c>DeadlineType.None</c>).
         ///
@@ -1475,6 +1501,22 @@ namespace Parsek
         /// passes read it. Sparse key <c>facilityDowngrade</c>, absent = false.
         /// </summary>
         public bool FacilityDowngrade;
+
+        /// <summary>
+        /// On a <see cref="GameActionType.FacilityUpgrade"/> row of a building another mod gave
+        /// a different number of levels than <see cref="StockFacilityLevels.LevelCountOf"/>
+        /// (CustomBarnKit): how many levels it had, and <see cref="FacilityLevelIndex"/> the
+        /// 0-based one the row reached. <see cref="ToLevel"/> keeps the 1..3 tier, which several
+        /// of its levels share. 0 (keys absent) on every other row and in older saves: the tier
+        /// is the level.
+        /// </summary>
+        public int FacilityLevelCount;
+
+        /// <summary>See <see cref="FacilityLevelCount"/>; meaningless while that is 0.</summary>
+        public int FacilityLevelIndex;
+
+        /// <summary>The 1-based level the row reached, counted in the building's own levels.</summary>
+        internal int FacilityLevelNumber => FacilityLevelCount > 0 ? FacilityLevelIndex + 1 : ToLevel;
 
         // ---- Strategy fields ----
 
@@ -1684,6 +1726,8 @@ namespace Parsek
             // Design 3.15 steps 7 and 9: additive, written only when set, any row type.
             if (!string.IsNullOrEmpty(ConversionCause))
                 node.AddValue(ConversionCauseKey, ConversionCause);
+            if (AwardCorrection)
+                node.AddValue(AwardCorrectionKey, AwardCorrection.ToString());
             if (!string.IsNullOrEmpty(IncomeReason))
                 node.AddValue(IncomeReasonKey, IncomeReason);
             if (!string.IsNullOrEmpty(TakeoverId))
@@ -1893,6 +1937,9 @@ namespace Parsek
                 bool.TryParse(parsekAuthoredStr, out a.ParsekAuthored);
             string causeStr = node.GetValue(ConversionCauseKey);
             a.ConversionCause = string.IsNullOrEmpty(causeStr) ? null : causeStr;
+            string correctionStr = node.GetValue(AwardCorrectionKey);
+            if (correctionStr != null)
+                bool.TryParse(correctionStr, out a.AwardCorrection);
             string incomeStr = node.GetValue(IncomeReasonKey);
             a.IncomeReason = string.IsNullOrEmpty(incomeStr) ? null : incomeStr;
             string takeoverStr = node.GetValue(TakeoverIdKey);
@@ -2276,6 +2323,8 @@ namespace Parsek
             if (ContractType != null) n.AddValue("contractType", ContractType);
             if (ContractTitle != null) n.AddValue("contractTitle", ContractTitle);
             n.AddValue("advanceFunds", AdvanceFunds.ToString("R", IC));
+            if (AcceptFeeCharged > 0f)
+                n.AddValue(AcceptFeeChargedKey, AcceptFeeCharged.ToString("R", IC));
             // An absolute UT; absent means no deadline.
             if (!double.IsNaN(DeadlineUT))
                 n.AddValue(ContractDeadlineAbsoluteKey, DeadlineUT.ToString("R", IC));
@@ -2292,12 +2341,16 @@ namespace Parsek
         /// <summary>ConfigNode key carrying an ABSOLUTE contract deadline UT.</summary>
         internal const string ContractDeadlineAbsoluteKey = "deadlineAbsUT";
 
+        /// <summary>ConfigNode key of <see cref="AcceptFeeCharged"/>; absent means not known or none.</summary>
+        internal const string AcceptFeeChargedKey = "acceptFeeCharged";
+
         private static void DeserializeContractAccept(ConfigNode n, GameAction a)
         {
             a.ContractId = n.GetValue("contractId");
             a.ContractType = n.GetValue("contractType");
             a.ContractTitle = n.GetValue("contractTitle");
             TryParseFloat(n, "advanceFunds", out a.AdvanceFunds);
+            TryParseFloat(n, AcceptFeeChargedKey, out a.AcceptFeeCharged);
 
             a.DeadlineUT = double.NaN;
             string deadlineStr = n.GetValue(ContractDeadlineAbsoluteKey);
@@ -2655,6 +2708,11 @@ namespace Parsek
             n.AddValue("facilityCost", FacilityCost.ToString("R", IC));
             if (FacilityDowngrade)
                 n.AddValue(FacilityDowngradeKey, FacilityDowngrade.ToString());
+            if (FacilityLevelCount > 0)
+            {
+                n.AddValue(StockFacilityLevels.OwnLevelIndexKey, FacilityLevelIndex.ToString(IC));
+                n.AddValue(StockFacilityLevels.OwnLevelCountKey, FacilityLevelCount.ToString(IC));
+            }
         }
 
         private static void DeserializeFacilityUpgrade(ConfigNode n, GameAction a)
@@ -2665,6 +2723,9 @@ namespace Parsek
             string downgradeStr = n.GetValue(FacilityDowngradeKey);
             if (downgradeStr != null)
                 bool.TryParse(downgradeStr, out a.FacilityDowngrade);
+            StockFacilityLevels.TryParseOwnLevel(
+                n.GetValue(StockFacilityLevels.OwnLevelIndexKey), n.GetValue(StockFacilityLevels.OwnLevelCountKey),
+                out a.FacilityLevelIndex, out a.FacilityLevelCount);
         }
 
         /// <summary>Sparse ledger key of <see cref="FacilityDowngrade"/>.</summary>

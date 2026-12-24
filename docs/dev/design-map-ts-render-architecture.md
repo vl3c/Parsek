@@ -400,6 +400,9 @@ PlaybackResolver.RunFrame(ghost):                       (= ShadowRenderDriver.Ru
   (`GhostOrbitLinePatch.cs:396`), because KSP — not Parsek — owns the icon-drive site, so the patch
   prefix is the only interception point. The cutover **renames** this read into the documented
   MANAGED-treatment contract; it does **not** remove it, and the ±2-frame freshness coupling persists.
+  Both stamps outlive their frame by that tolerance and the readers ask for the traced one first, so
+  a conic decision also removes the ghost's traced stamp (`ShadowRenderDriver.StampIntent`): in the frame a
+  burn ends, the stale one left the ghost with no line and no icon (todo GHOST-ICON-OUT-ONE-FRAME-AT-BURN-END).
   "Full collapse" applies only to the OWNED surfaces (TracedPath, markers), which lose their
   side-channels entirely.
 
@@ -1835,7 +1838,13 @@ compared with the current frame by `IsMeshPoseFresh`; the engine positions in
 `ParsekFlight.Update`, the placement pass reads in `LateUpdate` and the plain marker in `OnGUI`
 of the same frame. A stale model, which in the rotating world frame is millions of metres off
 far from the planet, is refused and the recorded pose kept; todo
-MAP-ICON-STALE-FLIGHT-MESH-POSE). The Tracking Station used to answer the lower bracket
+MAP-ICON-STALE-FLIGHT-MESH-POSE). In a loop or route whose launch is aimed again (a transfer, a moon's
+course change, a cut transfer) the recorded samples lie on the path of the recorded flight, so where
+the launch in the air has an orbit at that time the marker is on it instead (source `AimedOrbit`,
+pure `OnAimedOrbit`; the caller finds the orbit with `GhostMapPresence.AimedOrbitAt`, the list the map
+line draws, for an overlapping copy on that copy's own launch). It never replaces a refused checkpoint
+(the stock icon is on the same orbit) nor the recording's own tail. `MarkerMatrixTests` holds the
+marker to the flight ghost over every situation row (todo MAP-MARKER-OFF-THE-AIMED-COAST). The Tracking Station used to answer the lower bracket
 sample (a stepping icon) and to fall back to the nearest section; the flight marker used to clamp
 inside a docking stretch's body-fixed frames. The marker ride (`TryAnchorMarkerToPolyline`) is
 unchanged; the polyline decide pass's published head joins as a source ahead of the samples in
@@ -1866,7 +1875,9 @@ The map's turn carries the map's own body-fixed shift (`MapBodyFixedShiftSeconds
 knob's shift (`LoopTurnBack.KnobShiftSeconds`, the only part a fall's own body takes), never both.
 A Relative section takes its anchor's turn; an anchor that is a station the loop is timed to takes
 the ship's own, named by live pid or by the station's recording in the same tree
-(`FillLoopTurnBackDrawnWith`, todo LOOP-MAP-MARKER-OFF-BESIDE-A-STATION).
+(`FillLoopTurnBackDrawnWith`, todo LOOP-MAP-MARKER-OFF-BESIDE-A-STATION). Past an arrival timed for a
+moon it takes the ship's own turn whatever the anchor, as the later pieces of that launch read it over
+the ground (`WithLaunchTurn`, `OrbitArrivalTurn.ReadRelativeOverTheGround`).
 So the conics, the markers, the polyline fill and the flight mesh agree. A surface that takes the
 knob by parameter (the markers' samples) must not add the struct's. Stored segments,
 seeds and every identity comparison stay raw. Orbiting tails are unchanged.

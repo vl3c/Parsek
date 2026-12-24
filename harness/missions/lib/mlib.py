@@ -28685,6 +28685,9 @@ class Gs2Params:
     # `SimulateStockSwitchClick`, and a name that does not resolve is a whole
     # wasted flight. GS-2 reads the name first.
     sibling_vessel_name: str = ""
+    # The custom action group (1 to 10) the deploy presses instead of the stage; 0 = the stage.
+    # DKN-9 fires a decoupler and an undock with one key.
+    deploy_action_group: int = 0
 
 
 def gs2_params_from_dict(params: Dict) -> Gs2Params:
@@ -28703,6 +28706,7 @@ def gs2_params_from_dict(params: Dict) -> Gs2Params:
         post_deploy_timeout=float(params.get("postDeployTimeoutSeconds", 180)),
         min_safe_periapsis=float(params.get("minSafePeriapsisMeters", 75000)),
         sibling_vessel_name=str(params.get("siblingVesselName", "") or ""),
+        deploy_action_group=int(params.get("deployActionGroup", 0) or 0),
     )
 
 
@@ -28877,7 +28881,8 @@ def gs2_decide(state: Gs2State, snapshot: TelemetrySnapshot
                                deploy_split_streak=0,
                                sibling_seen_before_deploy=st.sibling_seen_present,
                                stage_activations=st.stage_activations + 1),
-                    [Action(ACTION_ACTIVATE_STAGE)])
+                    [Action(ACTION_TOGGLE_ACTION_GROUP, value=float(p.deploy_action_group))
+                     if p.deploy_action_group else Action(ACTION_ACTIVATE_STAGE)])
         if _gs2_over_budget(st, snapshot):
             return _gs2_flake(st, (
                 "phase %s: the loaded fixture never settled in %s with periapsis "

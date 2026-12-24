@@ -70,6 +70,10 @@ namespace Parsek
         /// <summary>FacilityUpgrade only: the level the row reaches (1-based), else 0. For a
         /// Rebuild (<see cref="FacilityDowngrade"/>) that is the LOWER level.</summary>
         internal readonly int FacilityToLevel;
+        /// <summary>FacilityUpgrade only: the same level as the player counts it, which differs
+        /// on a building with its own number of levels
+        /// (<see cref="GameAction.FacilityLevelNumber"/>), else 0.</summary>
+        internal readonly int FacilityLevelNumber;
         /// <summary>The row's cost: science for a tech, funds for a facility, hire or part.</summary>
         internal readonly float Amount;
         /// <summary>Contract rows: the recorded title, or null.</summary>
@@ -144,7 +148,8 @@ namespace Parsek
             int sequence = 0,
             long stockContractId = 0,
             string goalKey = null,
-            bool ownedNotCounted = false)
+            bool ownedNotCounted = false,
+            int facilityLevelNumber = 0)
         {
             Kind = kind;
             Key = key ?? "";
@@ -152,6 +157,7 @@ namespace Parsek
             RecordingId = string.IsNullOrEmpty(recordingId) ? null : recordingId;
             RecordingName = string.IsNullOrEmpty(recordingName) ? null : recordingName;
             FacilityToLevel = facilityToLevel;
+            FacilityLevelNumber = facilityLevelNumber > 0 ? facilityLevelNumber : facilityToLevel;
             Amount = amount;
             Title = string.IsNullOrEmpty(title) ? null : title;
             DeadlineUT = deadlineUT;
@@ -173,7 +179,8 @@ namespace Parsek
             return new CommittedFutureEntry(
                 Kind, Key, UT, RecordingId, RecordingName, FacilityToLevel, Amount, Title,
                 DeadlineUT, AutoAccept, agentTitle, DeadlineExpiry, FacilityDowngrade,
-                RequirementsLost, CaptureSequence, Sequence, StockContractId, GoalKey, OwnedNotCounted);
+                RequirementsLost, CaptureSequence, Sequence, StockContractId, GoalKey, OwnedNotCounted,
+                FacilityLevelNumber);
         }
     }
 
@@ -443,6 +450,7 @@ namespace Parsek
                     index.Add(new CommittedFutureEntry(
                         kind, key, a.UT, a.RecordingId, name,
                         facilityToLevel: kind == CommittedFutureKind.FacilityUpgrade ? a.ToLevel : 0,
+                        facilityLevelNumber: kind == CommittedFutureKind.FacilityUpgrade ? a.FacilityLevelNumber : 0,
                         amount: amount,
                         title: a.ContractTitle,
                         deadlineUT: isAccept ? a.DeadlineUT : double.NaN,

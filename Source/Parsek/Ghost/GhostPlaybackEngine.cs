@@ -636,6 +636,7 @@ namespace Parsek
             bool suppressVisualFx,
             ref int ghostsProcessed)
         {
+            PlaybackEntryFailurePause.ThrowIfArmedForTesting(traj?.RecordingId);
             EndLoopTurnBackScope();
             // Disabled/suppressed: destroy any active ghost before skipping.
             // Bug #433: only the PlaybackEnabled=false cause is career-neutral, so

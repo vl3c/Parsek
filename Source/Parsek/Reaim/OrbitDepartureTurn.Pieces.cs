@@ -28,13 +28,14 @@ namespace Parsek.Reaim
             Func<string, bool> turnedAtTarget)
         {
             var candidates = new HashSet<Recording>();
-            string planet = i.LaunchBody, moon = i.LaunchMoon;
+            string planet = i.LaunchBody, moon = i.LaunchMoon, outer = i.LaunchOuterMoon;
             double from = i.SpanStartUT;
             foreach (IReadOnlyList<Recording> list in new[] { i.Members, i.LoopRiders })
                 for (int k = 0; list != null && k < list.Count; k++)
                     if (list[k] != null && !ReferenceEquals(list[k], i.TransferMember)
                         && (HoldsLaunchConic(list[k], planet, from)
-                            || (!string.IsNullOrEmpty(moon) && HoldsLaunchConic(list[k], moon, from)))
+                            || (!string.IsNullOrEmpty(moon) && HoldsLaunchConic(list[k], moon, from))
+                            || (!string.IsNullOrEmpty(outer) && HoldsLaunchConic(list[k], outer, from)))
                         && !hasOwnWindow(list[k]))
                         candidates.Add(list[k]);
             var ids = new List<string>();
@@ -50,12 +51,14 @@ namespace Parsek.Reaim
             }
             if (ids.Count == 0)
                 return LaterPieceSet.None;
+            // The clock carries the turn whichever way the planet turns; only the length of its day is asked for.
+            double day = Math.Abs(i.LaunchDaySeconds);
             string both = turnedAtTarget != null ? ids.Find(id => turnedAtTarget(id)) : null;
             if (both != null)
                 return new LaterPieceSet(LaterPieceUse.Launch, indices.ToArray(), null, null, null, null, null,
-                    ReasonPieceNotTurnable, both, i.LaunchDaySeconds, false, null);
+                    ReasonPieceNotTurnable, both, day, false, null);
             return new LaterPieceSet(LaterPieceUse.Launch, indices.ToArray(), ids.ToArray(), indices.ToArray(),
-                ids.ToArray(), indices.ToArray(), recordings.ToArray(), null, null, i.LaunchDaySeconds,
+                ids.ToArray(), indices.ToArray(), recordings.ToArray(), null, null, day,
                 IsSwitchOn, IsSwitchOn ? new ulong[ids.Count] : null);
         }
 

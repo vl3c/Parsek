@@ -222,7 +222,7 @@ namespace Parsek
 
             // A coasting ghost follows its orbit's curve between recorded positions. A pair whose
             // ends turn back by different amounts in a loop has no single curve.
-            if (coastScope.IsCoast && !splineApplied && !hermiteApplied && shiftBefore == shiftAfter
+            if (coastScope.HasCurve && !splineApplied && !hermiteApplied && shiftBefore == shiftAfter
                 && TryPlaceOnCoastArc(ref entry, coastScope, cachedIndex, before, after, out Vector3d arcPos))
                 interpolatedPos = arcPos;
 
@@ -335,18 +335,18 @@ namespace Parsek
 
         /// <summary>
         /// Whether two samples of <paramref name="scope"/> are drawn on their coast arc
-        /// (<see cref="CoastArc.IsCoastPair"/>), judged on the recorded positions: a loop turns a
+        /// (<see cref="CoastArc.IsCurvedPair"/>), judged on the recorded positions: a loop turns a
         /// whole pair by one angle, which changes neither the dip nor the neighbours' answer.
         /// </summary>
         private bool IsCoastArcPair(CoastArcScope scope, int cachedIndex, TrajectoryPoint before,
-            TrajectoryPoint after, CelestialBody body)
+            TrajectoryPoint after, CelestialBody body, out CoastArcKick kick)
         {
             if (coastArcPointWorldPosition == null)
                 coastArcPointWorldPosition = ResolveCoastArcPointWorldPosition;
             coastArcPointBody = body;
-            return CoastArc.IsCoastPair(scope, cachedIndex, before, after,
+            return CoastArc.IsCurvedPair(scope, cachedIndex, before, after,
                 ResolveCoastArcPointWorldPosition(before), ResolveCoastArcPointWorldPosition(after),
-                ParsekFlight.ReadCoastArcBody(body), coastArcPointWorldPosition, out _);
+                ParsekFlight.ReadCoastArcBody(body), coastArcPointWorldPosition, out kick, out _);
         }
 
         /// <summary>
@@ -359,9 +359,10 @@ namespace Parsek
         {
             position = Vector3d.zero;
             if (!ReferenceEquals(entry.bodyBefore, entry.bodyAfter)
-                || !IsCoastArcPair(scope, cachedIndex, before, after, entry.bodyBefore))
+                || !IsCoastArcPair(scope, cachedIndex, before, after, entry.bodyBefore, out CoastArcKick kick))
                 return false;
             entry.coastArc = true;
+            entry.coastArcKick = kick;
             position = ResolvePointPairPosition(entry);
             return true;
         }
@@ -415,7 +416,7 @@ namespace Parsek
                 entry.latAfter, entry.lonAfter, entry.altAfter);
             Vector3d position = entry.coastArc
                 && CoastArc.TryEvaluate(posBefore, posAfter, entry.pointDeltaTimeSeconds, entry.t,
-                    ParsekFlight.ReadCoastArcBody(entry.bodyBefore), out Vector3d arcPosition)
+                    ParsekFlight.ReadCoastArcBody(entry.bodyBefore), entry.coastArcKick, out Vector3d arcPosition)
                 ? arcPosition
                 : Vector3d.Lerp(posBefore, posAfter, entry.t);
             return entry.pairTurn.Tilts

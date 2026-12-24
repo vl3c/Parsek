@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Parsek.Reaim
 {
@@ -35,7 +36,7 @@ namespace Parsek.Reaim
         {
             engagedLine = null;
             cornerDeg = double.NaN;
-            if (IsOutOfReachOfItsMoon(plan, psiDeg, out why))
+            if (IsOutOfReachOfItsMoon(plan, windowIndex, psiDeg, out why))
                 return false;
             why = TrySolveOrbitArrivalShell(memberId, windowIndex, plan, launchBody, targetBody, departureUT,
                 tofSeconds, prograde, usedCandidateIndex, hasDepartureOverride, centreTiltRepinned,
@@ -139,14 +140,14 @@ namespace Parsek.Reaim
             laterSeconds = 0.0;
             cornerDeg = double.NaN;
             LiveShell found = shell;
-            if (!TryAimFromBurn(memberSegments, plan, tofSeconds + landing.WaitSeconds, launchBody, targetBody, burnUT,
+            if (!TryAimFromBurn(memberSegments, plan, window, tofSeconds + landing.WaitSeconds, launchBody, targetBody, burnUT,
                     flight, null, ref found, out _, out why))
                 return false;
             double turn = found.Shell.PsiDeg;
             if (LeavesTheSun(found, out why)
                 || !landing.TrySettle(plan.LandingHold.HoldSeconds(window, turn), shell.Inputs,
                     t => targetBody.orbit.getOrbitalVelocityAtUT(t).xzy, EndAt(null), EndAt(targetBody), out why)
-                || !TryAimFromBurn(memberSegments, plan, tofSeconds + landing.WaitSeconds, launchBody, targetBody,
+                || !TryAimFromBurn(memberSegments, plan, window, tofSeconds + landing.WaitSeconds, launchBody, targetBody,
                     burnUT, flight, turn, ref shell, out cornerDeg, out why))
                 return false;
             arrivalTurnDeg = turn;
@@ -156,12 +157,12 @@ namespace Parsek.Reaim
 
         // The same as TryAimAtTurnedEntry for a flight aimed from its burn round the Sun, which has no launch side to solve.
         private static bool TryAimFromBurn(
-            IReadOnlyList<OrbitSegment> memberSegments, in ReaimMissionPlan plan, double tofSeconds,
+            IReadOnlyList<OrbitSegment> memberSegments, in ReaimMissionPlan plan, long window, double tofSeconds,
             CelestialBody launchBody, CelestialBody targetBody, double burnUT, in KeptLegFlight flight,
             double? psiDeg, ref LiveShell shell, out double cornerDeg, out string why)
         {
             cornerDeg = double.NaN;
-            if (IsOutOfReachOfItsMoon(plan, psiDeg, out why))
+            if (IsOutOfReachOfItsMoon(plan, window, psiDeg, out why))
                 return false;
             why = SolveFromBurn(memberSegments, plan, tofSeconds, launchBody, targetBody, burnUT, flight,
                 out LiveShell aimed, psiDeg);
@@ -178,15 +179,18 @@ namespace Parsek.Reaim
             return true;
         }
 
-        // A window that got no new path round the Sun, on a unit that leaves its launches no room to wait
-        // (LandingTurnHold.Terms.EveryWindowTurns): the recorded segments with the way in turned to its ground.
+        // A window that got no new path round the Sun, on a unit whose clock does not wait for the landing place
+        // (LandingTurnHold.Terms.TurnsWithoutAPath): the recorded segments with the way in turned to its ground.
         // Null for every other unit, whose clock waits such a window out.
         private static List<OrbitSegment> TurnOnlyTheWayIn(string memberId, IReadOnlyList<OrbitSegment> memberSegments,
             in ReaimMissionPlan plan, long window, ref double arrivalTurnDeg)
         {
-            if (!plan.LandingHold.EveryWindowTurns || !ShouldSolveLandingTurn(plan) || memberSegments == null)
+            if (!plan.LandingHold.TurnsWithoutAPath || !ShouldSolveLandingTurn(plan) || memberSegments == null)
                 return null;
-            double psi = plan.LandingHold.GroundTurn(window);
+            double psi = plan.LandingHold.TurnWithoutAPath(window);
+            if (plan.LandingHold.GroundTurnsByItself)
+                psi = TurnsThatMeetTheMoon(plan, window, 0.0, false).Concat(TurnsThatMeetTheMoon(plan, window, 0.0, true))
+                    .DefaultIfEmpty(psi).First();
             List<OrbitSegment> turned = ReaimSegmentAssembler.TurnArrivalChain(
                 memberSegments, plan.ArrivalBodiesAt(psi), plan.RecordedArrivalUT, psi);
             if (turned == null)

@@ -41,7 +41,8 @@ class PortTests(unittest.TestCase):
         # E.6, the next free 20-port block after modded-compat; c1-career the block
         # after that; steam-mirror the next; modded-realchute the one after;
         # then modded-parts, modded-planets, modded-sites, modded-planes, modded-rockets,
-        # modded-bluedog and, after a gap, modded-discovery and modded-procedural).
+        # modded-bluedog and, after a gap, modded-discovery and modded-procedural;
+        # modded-b9aero and modded-stations at the bases their brief of 2026-12-24 gave them, stock-nofixes above them).
         self.assertEqual(slots.PROFILE_PORT_BASE,
                          {"stock-minimal": 50000, "stock-tree": 50020,
                           "modded-compat": 50040, "modded-restock": 50060,
@@ -50,7 +51,8 @@ class PortTests(unittest.TestCase):
                           "modded-planets": 50160, "modded-sites": 50180,
                           "modded-planes": 50200, "modded-rockets": 50220,
                           "modded-bluedog": 50240, "modded-discovery": 50300,
-                          "modded-procedural": 50320})
+                          "modded-procedural": 50320, "modded-b9aero": 50360,
+                          "modded-stations": 50380, "stock-nofixes": 50420})
         for profile, base in (("modded-planes", 50200), ("modded-rockets", 50220),
                               ("modded-bluedog", 50240)):
             self.assertEqual(slots.krpc_ports(profile, 1), (base, base + 1))
@@ -65,6 +67,8 @@ class PortTests(unittest.TestCase):
         self.assertEqual(slots.parse_slot_name("modded-sites-2"), ("modded-sites", 2))
         self.assertEqual(slots.krpc_ports("modded-discovery", 1), (50300, 50301))
         self.assertEqual(slots.parse_slot_name("modded-discovery-2"), ("modded-discovery", 2))
+        self.assertEqual(slots.krpc_ports("stock-nofixes", 1), (50420, 50421))
+        self.assertEqual(slots.parse_slot_name("stock-nofixes-2"), ("stock-nofixes", 2))
         self.assertEqual(slots.krpc_ports("modded-restock", 1), (50060, 50061))
         self.assertEqual(slots.parse_slot_name("modded-restock-2"), ("modded-restock", 2))
         self.assertEqual(slots.krpc_ports("c1-career", 1), (50080, 50081))

@@ -4,7 +4,7 @@ In progress. The plan is of 2026-11-14, with the owner's answers and the milesto
 2026-11-15; work was paused after the first 47 tasks and resumed on 2026-12-21, when main (1.0.x)
 was merged into the branch (#3396). A full review on 2026-12-22 checked every open task against
 today's code, a second and deeper one the same day and the owner's answers changed more;
-`task-index.md` E.3 lists what. As of 2026-12-24 (`multiplayer` 06282ec5b) 225 tasks are merged and
+`task-index.md` E.3 lists what. As of 2026-12-24 (`multiplayer` cd2c89842) 226 tasks are merged and
 11 spikes flown; 16 are left, in 15 pull requests, 8 of them deferred, conditional or optional.
 All of it lands on the branch `multiplayer`, not on main (section 3, rule 10).
 The multiplayer mode ships as version 1.1.0 (owner, 2026-11-14), and 1.1.0 holds
@@ -88,7 +88,7 @@ Counts and waves as of 2026-12-24; a wave counts from today (section 5).
 | MS-3 Edit evidence and self-heal | 7 (7) | - | A changed or deleted standing is caught by the witness log; offline exports copy out later; a foreign edit of the own subfolder heals; a new PC gets the player's own history back. | R3E-19, R3E-20 and R3E-29 tests; R3E-24's cell on RACE-9 and RACE-8 (T-25); RCI-1 to RCI-9 (T-55); RACE-13a and RACE-13b (T-34) |
 | MS-4 The rival world beyond flight | 30 (30) | - | Rivals everywhere outside the one flight: leftovers, map and Tracking Station objects, labels, flags, plaques and the ghost budget, none leaking into the career. | RACE-4 (T-27); the rival-lane and isolation cells on RACE-10 and RACE-11; RACE-2's Tracking Station step; RACE-12 over a harvested folder (T-33) |
 | MS-5 Messages and the finished window | 6 (5) | 0 | Each change of a first is told once, also one that happened while the game was closed; a cell says when to rewind to see that flight; every state of the window is photographed. | RACE-7 (T-32); `SpaceRace` and `SpaceRaceFlight` on RACE-9 and RACE-10; the message tests; the census step (R4-12) |
-| MS-6 Scoring rules | 14 (13) | 0 | The board marks tools, debug completions, save marks, uncounted parts, a differing content table and locked settings; a game is played with the gameplay mods its creator ticked; a test game's test-tools mark alone still scores. | R3E-08, R3E-09, R1-19 to R1-22, R6-01, R6-05, R6-06, R6-12 tests; `RaceFacts` on RACE-10; RACE-15 (T-41); RACE-29 (R1-28) |
+| MS-6 Scoring rules | 14 (14) | 0 | The board marks tools, debug completions, save marks, uncounted parts, a differing content table and locked settings; a game is played with the gameplay mods its creator ticked; a test game's test-tools mark alone still scores. | R3E-08, R3E-09, R1-19 to R1-22, R6-01, R6-05, R6-06, R6-12 tests; `RaceFacts` on RACE-10; RACE-15 (T-41); RACE-29 (R1-28) |
 | MS-7 Looks | 7 (7) | - | Kerbals and EVA ghosts wear their player's look; a rival's look shows without Making History; the suit choice is blocked in a race save. | `RaceLooks` on RACE-9; `RaceLooksFlight` on RACE-10; the `GhostVisuals` cells on H15; the zip-listing cell; R5-11's single-player half on RACE-20 (its log contract) |
 | MS-8 End date and no retakes | 10 (10) | - | No retakes, the end date with a final board and joint winners, late standings and the keep rule; a scripted player retakes by rewind and flies a Re-Fly against a rival. | the R6 and R3E-21 tests; T-37; RACE-14 (T-40); RACE-25 to RACE-27 (T-56, stage S4) |
 | MS-9 Sync tuning (S8, last) | 4 (0) | 0 to 2 | The poll numbers are tuned on real sync clients; the copy worker exists only with the owner's yes. | S8a and S8b; R6-10's tests and diagnostics budget; R3E-23's worker tests |
@@ -100,7 +100,7 @@ What each milestone still misses:
 - **MS-1a:** the spikes S10a (the owner's saves), S10b and S12, the close-out S13.
 - **MS-1e:** the owner's evening with a second person.
 - **MS-5:** the camera half of R4-11, deferred.
-- **MS-6:** R1-28, built 2026-12-24: its merge and the flights of RACE-29, RACE-17, RACE-19, RACE-21 and SITES-2.
+- **MS-6:** R1-28, merged 2026-12-24: the flights of RACE-29, RACE-17, RACE-19, RACE-21 and SITES-2.
 - **MS-9:** S8, which runs last, then R6-10 and R3E-23.
 - **MS-10:** nothing; T-58 is optional.
 - **MS-1b, MS-1c, MS-2, MS-3, MS-4, MS-7, MS-8:** nothing.

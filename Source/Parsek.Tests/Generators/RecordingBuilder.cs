@@ -65,6 +65,7 @@ namespace Parsek.Tests.Generators
         private List<ToolUse> toolUses;
         private List<DeltaVSnapshot> deltaVSnapshots;
         private List<ScienceDataMove> scienceDataMoves;
+        private List<CrewSeating> crewSeatings;
         private List<ForeignAnchorRecord> foreignAnchors;
 
         // Default rotation for points that don't specify one explicitly
@@ -806,6 +807,16 @@ namespace Parsek.Tests.Generators
         /// <summary>Returns the science data moves (may be null).</summary>
         internal List<ScienceDataMove> GetScienceDataMoves() => scienceDataMoves;
 
+        /// <summary>Notes who sits where from <paramref name="ut"/> on; a builder with none writes no
+        /// <c>CREW_SEATS</c> node.</summary>
+        internal RecordingBuilder AddCrewSeating(double ut, params CabinSeat[] seats)
+        {
+            CrewSeatingList.Record(ref crewSeatings, ut, new List<CabinSeat>(seats));
+            return this;
+        }
+
+        internal List<CrewSeating> GetCrewSeatings() => crewSeatings;
+
         /// <summary>
         /// Adds a FOREIGN_ANCHOR entry (a live vessel outside the tree the recorder anchored a
         /// pid-only Relative section to), written through the production codec.
@@ -1203,6 +1214,7 @@ namespace Parsek.Tests.Generators
 
             // Science data moves (sparse, through the production codec)
             ScienceDataMoveCodec.Serialize(node, scienceDataMoves);
+            CrewSeatingCodec.Serialize(node, crewSeatings);
 
             // Foreign anchors (sparse, through the production codec)
             ForeignAnchorList.Serialize(node, foreignAnchors);
@@ -1437,6 +1449,7 @@ namespace Parsek.Tests.Generators
 
             // Science data moves (sparse, through the production codec)
             ScienceDataMoveCodec.Serialize(node, scienceDataMoves);
+            CrewSeatingCodec.Serialize(node, crewSeatings);
 
             // Foreign anchors (sparse, through the production codec)
             ForeignAnchorList.Serialize(node, foreignAnchors);
