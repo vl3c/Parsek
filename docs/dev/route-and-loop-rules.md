@@ -226,7 +226,8 @@ is turned as a whole, or it is an arc round the Sun or a planet that is aimed an
   loops and trips from one planet to another overlap at all.
 - **G7. The flight time stays near the recorded one** (decided 12-24 11:04). Of each window the cheapest path is taken that takes within 20% of the flown time.
   It may cost as much more than the cheapest path of its window as the recorded flight did, and always 10% of the trip; when it would cost
-  more, the path nearest to the flown time that stays within that. So a flight that was fast on purpose stays fast, and a normal one flies the cheapest path or one close to it.
+  more, the path nearest to the flown time that stays within that. On top of that a ship that lands comes up to one
+  day of the target later, so that its place is under it, and one that goes on to a moon up to one lap of the moon later. So a flight that was fast on purpose stays fast, and a normal one flies the cheapest path or one close to it.
   BUILT 2026-12-24 for loops and routes that start on the ground of a planet or in an orbit round it (section 8 names what does not have it yet).
 - **G8. No rule names a body.** It asks for its day, its lap, its size and what it goes round. Two limits in m/s are also a
   share, and the smaller one counts, because a small moon needs that: aiming (100 m/s, or 10% of the trip) and when a station counts as
