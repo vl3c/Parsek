@@ -143,7 +143,7 @@ namespace Parsek
             bool hasBefore = false, hasAfter = false;
             for (int k = piece - 1; k <= piece + 1; k++)
             {
-                List<TrajectoryPoint> samples = DebrisRelativePlaybackPolicy.SurfaceSamples(sections, k);
+                List<TrajectoryPoint> samples = k == piece ? sections[k].frames : sections[k].bodyFixedFrames;
                 for (int i = 0; samples != null && i < samples.Count; i++)
                 {
                     if (samples[i].ut <= ut && (!hasBefore || samples[i].ut > before.ut))
