@@ -1,8 +1,7 @@
 """Tests for the flight profile catalog (`lanecatalog.py` + `tools/lane_catalog.py`).
 
-The pure derivations are pinned on hand-built spec dicts. One sync cell
-regenerates `docs/dev/flight-profiles.md` from the committed tree and asserts the
-committed copy is byte-equal, so the generated doc cannot go stale.
+The pure derivations are pinned on hand-built spec dicts. One cell builds the whole
+document from the committed tree, which holds no copy of it, and finds every lane in it.
 """
 
 import importlib.util
@@ -182,7 +181,7 @@ class RenderTests(unittest.TestCase):
         text = self.render()
         self.assertEqual(text, self.render())
         text.encode("ascii")
-        self.assertIn("GENERATED FILE - do not hand-edit", text)
+        self.assertIn("GENERATED FILE, not committed", text)
         self.assertIn(lc.REGENERATE_COMMAND, text)
         self.assertTrue(text.endswith("\n") and not text.endswith("\n\n"))
 
@@ -214,24 +213,23 @@ class RenderTests(unittest.TestCase):
         self.assertEqual("a - b -> c", lc.cell("a \u2014 b \u2192 c"))
 
 
-class CommittedDocSyncTests(unittest.TestCase):
-    def test_the_committed_catalog_is_current(self):
+class CommittedTreeTests(unittest.TestCase):
+    def test_the_catalog_of_this_tree_names_every_lane_once(self):
+        # catches: a spec, registry or status shape the tool cannot read, and a lane left
+        # out of the tables, which the committed copy used to show as a diff.
         spec = importlib.util.spec_from_file_location("lane_catalog_tool", TOOL_PATH)
         tool = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(tool)
         corpus.share_toml(tool)
-        expected = tool.build_document(REPO_ROOT)
-        path = os.path.join(REPO_ROOT, *lc.DOC_RELPATH.split("/"))
-        with open(path, "rb") as fh:
-            committed = fh.read()
-        # A core.autocrlf checkout turns LF into CRLF on disk; the content is what is
-        # pinned, not the platform's line endings.
-        committed = committed.replace(b"\r\n", b"\n")
-        self.assertTrue(
-            committed == expected.encode("ascii"),
-            "%s is stale (a spec, the registry, an [InGameTest] category or an "
-            "autotest-status.md row changed); regenerate it with: %s"
-            % (lc.DOC_RELPATH, lc.REGENERATE_COMMAND))
+        text = tool.build_document(REPO_ROOT)
+        text.encode("ascii")
+        firsts = [line.split("|")[1].strip() for line in text.split("\n") if line.startswith("| ")]
+        lanes = [n[:-len(".toml")] for n in corpus.scenario_names()]
+        self.assertGreater(len(lanes), 1000)
+        self.assertEqual([], [n for n in lanes if firsts.count(n) != 1])
+        self.assertIn("| lanes | %d |" % len(lanes), text)
+        self.assertNotIn(lc.NO_STATUS_ROW, [line.split("|")[-2].strip() for line in text.split("\n")
+                                            if line.startswith("| ")])
 
 
 if __name__ == "__main__":

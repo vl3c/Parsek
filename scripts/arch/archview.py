@@ -397,7 +397,7 @@ def references(source, type_modules, from_module):
         target = type_modules.get(ident)
         if target is None or target == from_module or ident in seen:
             continue
-        if _is_plain_call(source, match.start(), match.end()):
+        if _is_plain_call(source, match.start(), match.end()) or _is_stock_enum_member(source, match.start()):
             continue
         seen.add(ident)
         found.append((ident, target))
@@ -739,6 +739,8 @@ MEMBER_DECL_RE = re.compile(r"\b([A-Za-z_][\w<>\[\],.?]*)\s+([A-Z]\w*)\s*(?:;|=(
 ENUM_MEMBER_RE = re.compile(r"(^|[{,])(\s*(?:\[[^\]]*\]\s*)*)([A-Za-z_]\w*)")
 # What precedes a `.` right before an identifier.
 MEMBER_ACCESS_QUALIFIER_RE = re.compile(r"([A-Za-z_]\w*|\)|\])\s*\.\s*$")
+# KSP enums whose members share names with Parsek types (`VesselType.Ship`).
+STOCK_ENUMS = frozenset(["VesselType"])
 
 
 def declared_member_names(text):
@@ -773,6 +775,11 @@ def _member_access_qualifier(text, start):
     return match.group(1) if match else None
 
 
+def _is_stock_enum_member(text, start):
+    """True for the `Ship` of `VesselType.Ship`."""
+    return _member_access_qualifier(text, start) in STOCK_ENUMS
+
+
 def type_references(source, declarations, type_table):
     """Return {declared type name: set of other in-table names its body references}.
 
@@ -780,14 +787,16 @@ def type_references(source, declarations, type_table):
     the outer type's scan skips the nested declaration's whole range, header
     included. Duplicate names in one call are merged.
 
-    Three member-name rules keep a member that shares a type's name from
+    Four member-name rules keep a member that shares a type's name from
     reading as a reference to that type (the false positives that held
     GameAction in the knot on 2026-11-01):
     - an enum body's member names are not references (`Milestone,`);
     - `x.Name` where `x` is a lowercase name, `)` or `]` is member access on a
       value, not a type (`Type.Name` and `Namespace.Name` still count);
     - inside a type that declares a field or property `Name`, a bare `Name`
-      is that member; only `Parsek.Name` reaches the type.
+      is that member; only `Parsek.Name` reaches the type;
+    - a member of a KSP enum in STOCK_ENUMS (`VesselType.Ship`) is not a
+      reference.
     """
     result = defaultdict(set)
     by_parent = declarations_by_parent(declarations)
@@ -810,6 +819,8 @@ def type_references(source, declarations, type_table):
                     continue
                 qualifier = _member_access_qualifier(text, match.start())
                 if qualifier is not None and not re.fullmatch(r"[A-Z]\w*", qualifier):
+                    continue
+                if qualifier in STOCK_ENUMS:
                     continue
                 if ident in members and qualifier != "Parsek":
                     continue
@@ -894,7 +905,8 @@ def file_type_references(source, type_table):
     found = set()
     for match in IDENT_RE.finditer(source):
         ident = match.group(0)
-        if ident in type_table and not _is_plain_call(source, match.start(), match.end()):
+        if ident in type_table and not _is_plain_call(source, match.start(), match.end()) \
+                and not _is_stock_enum_member(source, match.start()):
             found.add(ident)
     return found
 

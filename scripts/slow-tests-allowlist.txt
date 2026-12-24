@@ -4,6 +4,11 @@
 # which the `tests (xUnit)` CI job runs after the suite: a test over the budget
 # that is not listed here fails the job.
 #
+# Owner, 2026-12-24: the limit stays 10 s in the full run; a test over it that is
+# run again on its own may take up to 15 s on a slow machine; a test that cannot
+# be split may take up to 20 s, and that is what a pin here is for. A pin over
+# 20 s fails test_ci_test_timings.py.
+#
 # One test per line: its full display name as the xUnit results give it (a
 # Theory case carries its arguments, so each case is listed on its own), a TAB,
 # and the seconds it measured when it was pinned. The seconds are
@@ -26,10 +31,11 @@
 # The last four pins (split rule version 4 sweeps, one pinned again on 2026-12-22 at 11 s on
 # a GitHub hosted runner) went the same day: the encounter test and the snapshot copies
 # got cheaper (todo SPLIT-RULE-V4-ENCOUNTER-COST).
-# The multiplayer line's two sweeps of every committed trajectory file stay pinned: each
-# decodes the whole corpus itself on purpose, so FixtureCorpus cannot share the work.
-Parsek.Tests.RecordingTrajectoryPayloadTests.Decode_EveryCommittedFixture_EqualsRead_CoveringHealRebuildAndDrop	26.24
+# The multiplayer line's sweep of every committed trajectory file against its manifest stays
+# pinned: it decodes the whole corpus itself on purpose, so FixtureCorpus cannot share the work.
 Parsek.Tests.TrajectoryCodecFixtureIdentityTests.EveryCommittedTrajectoryFixture_DecodesAsTheManifestPins	14.72
+# 2026-12-24: one play of the lane RACE-6 waits for the exchange's own seconds, and the second share adds a sync.
+Parsek.Tests.Race.Race6LaneLogTests.ASecondShareOfTheFlight_IsGreenOnlyWhenItsFilesWereCopied	10.4
 # 2026-12-24: a flight past Eve to Moho is searched over 20 years of launches for each of its rows.
 Parsek.Tests.LoopRules.ForgedSaveTests.TheSave_ReadBack_PlaysAsTheFlightInMemory(preset: "forged-kerbin-past-eve-moho", host: "pad-runway-pair", route: False)	19.5
 Parsek.Tests.LoopRules.ForgedMatrixTests.AFlight_BreaksOnlyTheRulesItsRowNames(key: "fits-no-rule loop kerbin-past-eve-moho")	13.2

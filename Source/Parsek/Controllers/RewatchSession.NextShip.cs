@@ -8,6 +8,8 @@ namespace Parsek
     internal enum RewatchNextShipPhase
     {
         None,
+        /// <summary>A ship that could take the camera has no ghost yet: 1x, the warp raise blocked, until the ghosts are built.</summary>
+        WaitGhosts,
         /// <summary>"Next: &lt;ship&gt; in N" counts down at 1x; the warp raise is blocked.</summary>
         Counting,
         /// <summary>The camera was handed over (the jump, or a player's step that dropped a countdown); waiting for the far watch to follow it.</summary>
@@ -41,6 +43,11 @@ namespace Parsek
         private static bool nextShipCountingAt1x;
         private static int nextShipShown;
         private static int nextShipWarpDrops;
+        // The count runs past the old line's end (design 14.1 rule 3): no deadline any more.
+        private static bool nextShipPastEnd;
+        private static float nextShipWaitStartReal;
+        // The real time the clock has been at 1x since (NaN: warping, paused or not read yet).
+        private static float nextShipAt1xSinceReal = float.NaN;
         private static float nextShipRekeyStartReal;
         private static string nextShipRekeyReason;
         // The line end the approach decided has no next ship (watched recording, line, end UT):
@@ -71,8 +78,11 @@ namespace Parsek
         /// </summary>
         private static bool TickNextShip()
         {
+            NoteNextShipWarp();
             switch (nextShipPhase)
             {
+                case RewatchNextShipPhase.WaitGhosts:
+                    return TickNextShipWait();
                 case RewatchNextShipPhase.Counting:
                     TickNextShipCountdown();
                     return true;
@@ -81,6 +91,87 @@ namespace Parsek
                 default:
                     return false;
             }
+        }
+
+        /// <summary>How long the clock has run at 1x, for the ghosts the warp hide held back.</summary>
+        private static void NoteNextShipWarp()
+        {
+            int rateIndex;
+            float rate;
+            ReadWarp(out rateIndex, out rate);
+            if (ReadPaused() || !RewatchDecisions.IsWarpAt1x(rateIndex, rate))
+                nextShipAt1xSinceReal = float.NaN;
+            else if (float.IsNaN(nextShipAt1xSinceReal))
+                nextShipAt1xSinceReal = RealNow();
+        }
+
+        private static double NextShipSecondsAt1x()
+        {
+            int rateIndex;
+            float rate;
+            ReadWarp(out rateIndex, out rate);
+            return float.IsNaN(nextShipAt1xSinceReal) || !RewatchDecisions.IsWarpAt1x(rateIndex, rate)
+                ? 0.0 : Math.Max(0.0, RealNow() - nextShipAt1xSinceReal);
+        }
+
+        /// <summary>
+        /// The wait before the pick (design 14.1 rule 2): time warp to 1x (the raise is blocked),
+        /// then the decision again each Update until every ship that could take the camera has a
+        /// placed ghost, or the ghosts had their <see cref="RewatchDecisions.NextShipGhostSettleRealSeconds"/>
+        /// at 1x. True while the wait, or the countdown that follows it, owns the Update.
+        /// </summary>
+        private static bool TickNextShipWait()
+        {
+            if (ReadPaused())
+                return true;
+            int rateIndex;
+            float rate;
+            ReadWarp(out rateIndex, out rate);
+            if (!RewatchDecisions.IsWarpAt1x(rateIndex, rate))
+            {
+                nextShipWarpDrops++;
+                ParsekLog.InfoRateLimited(Tag, "next-ship-wait-warp", string.Format(ic,
+                    "NextShip wait: time warp to 1x from rateIndex={0} rate={1} (drop {2})",
+                    rateIndex, rate.ToString("0.##", ic), nextShipWarpDrops), 1.0);
+                DropWarpTo1x();
+                return true;
+            }
+            string from = nextShipFromRecordingId;
+            string source = nextShipSource;
+            RewatchLineEnd end = ReadWatchedLineEnd(from);
+            bool farWatchEnded = string.Equals(source, NextShipSourceFarWatchEnd, StringComparison.Ordinal);
+            RewatchLineEndDecision d = DecideNextShipNow(end, farWatchEnded, from);
+            if (d.Step == RewatchLineEndStep.WaitForGhosts)
+                return true;
+            ParsekLog.Info(Tag, string.Format(ic,
+                "NextShip wait over source={0} from={1} now={2} realS={3} at1xS={4} ghostsPending={5} warpDrops={6}",
+                source, from ?? "(none)", RewatchDecisions.FormatUT(NowUT()),
+                Math.Max(0.0, RealNow() - nextShipWaitStartReal).ToString("0.00", ic),
+                NextShipSecondsAt1x().ToString("0.00", ic), d.Pick.GhostsPending, nextShipWarpDrops));
+            ResetNextShipFields();
+            if (ApplyNextShipDecision(d, end, from, source))
+                return true;
+            // No ship: the end runs from the state that asked, as without the wait. A far watch
+            // that ended during it asked for the end once and was ignored (RequestEnd).
+            if (farWatchEnded || string.IsNullOrEmpty(ReadWatchedRecordingId()))
+            {
+                BeginEnding(RewatchLeaveReason.MissionEnded);
+                return true;
+            }
+            MarkNextShipEndDecided(end);
+            ApplyEndingWarpLock(RewatchDecisions.EndingBlocksWarpRaise(state), "next-ship-wait-over");
+            return false;
+        }
+
+        /// <summary>
+        /// The old ship's own real spawn waits while the camera is being handed over (design 14.1
+        /// rule 3): a count that runs past its end must not let it turn real under the camera.
+        /// </summary>
+        internal static bool HoldsRealSpawnOf(string recordingId)
+        {
+            return state == RewatchState.Watching && nextShipPhase != RewatchNextShipPhase.None
+                && !string.IsNullOrEmpty(recordingId)
+                && string.Equals(recordingId, nextShipFromRecordingId, StringComparison.Ordinal);
         }
 
         private static bool TickNextShipRekey()
@@ -173,12 +264,12 @@ namespace Parsek
         /// clock reaches <see cref="RewatchDecisions.NextShipCutShortLeadSeconds"/> before its end
         /// (a warp the count dropped, a late decision) the jump happens at once; inside
         /// <see cref="RewatchDecisions.NextShipMinJumpLeadSeconds"/> no jump can land in time, so
-        /// the end countdown runs instead and blocks the old ship's real spawn under the camera.
-        /// True when the countdown's Update was taken.
+        /// the count runs on past the end while <see cref="HoldsRealSpawnOf"/> keeps the old ship
+        /// from turning real under the camera. True when the countdown's Update was taken.
         /// </summary>
         private static bool TickNextShipDeadline()
         {
-            if (!string.Equals(nextShipSource, NextShipSourceApproach, StringComparison.Ordinal)
+            if (nextShipPastEnd || !string.Equals(nextShipSource, NextShipSourceApproach, StringComparison.Ordinal)
                 || !RewatchEndApproach.HasEnd(nextShipFromEndUT))
                 return false;
             double now = NowUT();
@@ -192,16 +283,14 @@ namespace Parsek
                         secondsToOldEnd.ToString("0.00", ic), nextShipShown, nextShipCounted.ToString("0.0", ic)));
                     DoNextShipJump();
                     return true;
-                case RewatchNextShipDeadline.EndInstead:
+                case RewatchNextShipDeadline.PastEnd:
+                    nextShipPastEnd = true;
                     ParsekLog.Info(Tag, string.Format(ic,
-                        "NextShip countdown too late target={0} from={1} secondsToOldEnd={2} minLeadS={3}: no jump lands before the old line's end; the end countdown runs",
+                        "NextShip countdown runs past the old end target={0} from={1} secondsToOldEnd={2} minLeadS={3}: no jump lands before it; the old ship's real spawn waits for the jump",
                         nextShipTarget.RecordingId ?? "(none)", nextShipFromRecordingId ?? "(none)",
                         secondsToOldEnd.ToString("0.00", ic),
                         RewatchDecisions.NextShipMinJumpLeadSeconds.ToString("0.0", ic)));
-                    ClearVisitMessage();
-                    ResetNextShipFields();
-                    BeginEnding(RewatchLeaveReason.MissionEnded);
-                    return true;
+                    return false;
                 default:
                     return false;
             }
@@ -209,20 +298,50 @@ namespace Parsek
 
         /// <summary>
         /// The next-ship decision at the watched line's end (design 14): from the approach (the
-        /// decision point before the end) or the far watch's end. True when a countdown started.
+        /// decision point before the end) or the far watch's end. True when a countdown, or the
+        /// wait for the ghosts before it, started.
         /// </summary>
         private static bool DecideNextShipAtLineEnd(RewatchLineEnd end, bool farWatchEnded, string source)
         {
             string from = ReadWatchedRecordingId();
+            return ApplyNextShipDecision(DecideNextShipNow(end, farWatchEnded, from), end, from, source);
+        }
+
+        private static RewatchLineEndDecision DecideNextShipNow(RewatchLineEnd end, bool farWatchEnded, string from)
+        {
+            return RewatchDecisions.DecideLineEnd(end.EndsInExplosion, farWatchEnded, jumpRunning || jumpPending,
+                CollectNextShipRows(end.LineId, from), ReadNextShipWatchedBody(), RewatchDecisions.EndCountdownSeconds,
+                NowUT(), NextShipPickEndUT(end), NextShipSecondsAt1x());
+        }
+
+        // The old line's end the pick measures from: its end, or its explosion's UT.
+        private static double NextShipPickEndUT(RewatchLineEnd end)
+        {
+            return RewatchEndApproach.HasEnd(end.EndUT) ? end.EndUT
+                : (end.EndsInExplosion ? end.ExplosionUT : double.NaN);
+        }
+
+        private static bool ApplyNextShipDecision(RewatchLineEndDecision d, RewatchLineEnd end, string from, string source)
+        {
             double now = NowUT();
             string body = ReadNextShipWatchedBody();
-            List<RewatchNextShipCandidate> rows = CollectNextShipRows(end.LineId, from);
-            double lineEnd = RewatchEndApproach.HasEnd(end.EndUT) ? end.EndUT
-                : (end.EndsInExplosion ? end.ExplosionUT : double.NaN);
-            RewatchLineEndDecision d = RewatchDecisions.DecideLineEnd(end.EndsInExplosion, farWatchEnded,
-                jumpRunning || jumpPending, rows, body, RewatchDecisions.EndCountdownSeconds, now, lineEnd);
+            double lineEnd = NextShipPickEndUT(end);
             switch (d.Step)
             {
+                case RewatchLineEndStep.WaitForGhosts:
+                    nextShipPhase = RewatchNextShipPhase.WaitGhosts;
+                    nextShipSource = source;
+                    nextShipFromRecordingId = from;
+                    nextShipFromLineId = end.LineId;
+                    nextShipWaitStartReal = RealNow();
+                    ParsekLog.Info(Tag, string.Format(ic,
+                        "NextShip wait source={0} step=WaitForGhosts why={1} from={2} line={3} lineEndUT={4} now={5} candidates={6} {7} ghostsPending={8} at1xS={9}: 1x until the ghosts are built, then the pick",
+                        source, d.Why ?? "(none)", from ?? "(none)", end.LineId ?? "(none)", FormatUTOrNone(lineEnd),
+                        RewatchDecisions.FormatUT(now), d.Pick.Candidates, RewatchDecisions.FormatNextShipSkips(d.Pick),
+                        d.Pick.GhostsPending, NextShipSecondsAt1x().ToString("0.00", ic)));
+                    ApplyEndingWarpLock(true, "next-ship-wait");
+                    DropWarpTo1x();
+                    return true;
                 case RewatchLineEndStep.WaitForExplosion:
                     NoteNextShipWaitForExplosion(end, now);
                     return false;
@@ -271,6 +390,7 @@ namespace Parsek
             nextShipCountingAt1x = false;
             nextShipShown = 0;
             nextShipWarpDrops = 0;
+            nextShipPastEnd = false;
             nextShipRekeyReason = null;
             nextShipCountdowns++;
             ParsekLog.Info(Tag, string.Format(ic,
@@ -357,7 +477,8 @@ namespace Parsek
         {
             // The player's step wins over a Profile jump's follow too (13.9).
             DropJumpFollow("player-step", false);
-            if (state != RewatchState.Watching || nextShipPhase != RewatchNextShipPhase.Counting)
+            if (state != RewatchState.Watching || (nextShipPhase != RewatchNextShipPhase.Counting
+                    && nextShipPhase != RewatchNextShipPhase.WaitGhosts))
                 return;
             ParsekLog.Info(Tag, string.Format(ic,
                 "NextShip countdown dropped why={0} target={1} from={2} ({3} s counted)",
@@ -436,7 +557,7 @@ namespace Parsek
             List<RewatchNextShipCandidate> raw = NextShipRowsForTesting != null
                 ? NextShipRowsForTesting()
                 : CollectNextShipRowsCore(missionTreeId, ReadNextShipWatchedBody());
-            return RewatchDecisions.JoinMemberLines(raw, endApproachEnd.MemberLines, watchedLineId, watchedRecordingId);
+            return RewatchDecisions.JoinMemberLines(raw, endApproachEnd.MemberLines, watchedLineId, watchedRecordingId, NowUT());
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -516,6 +637,8 @@ namespace Parsek
             nextShipCountingAt1x = false;
             nextShipShown = 0;
             nextShipWarpDrops = 0;
+            nextShipPastEnd = false;
+            nextShipWaitStartReal = 0f;
             nextShipRekeyStartReal = 0f;
             nextShipRekeyReason = null;
         }
@@ -527,6 +650,7 @@ namespace Parsek
                 ParsekLog.Info(Tag, string.Format(ic,
                     "NextShip visit summary countdowns={0} jumps={1}", NextShipCountdowns, NextShipJumps));
             ResetNextShipFields();
+            nextShipAt1xSinceReal = float.NaN;
             nextShipEndDecidedKey = null;
             nextShipWaitLoggedKey = null;
             nextShipJumps = 0;

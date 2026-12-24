@@ -66,6 +66,12 @@ namespace Parsek
         public double BodyRadius;
         public bool BodyHasAtmosphere;
         public double BodyAtmosphereDepth;
+        /// <summary>When it was read; 0 when that is not known.</summary>
+        public double ReadUT;
+        /// <summary>Not a live reading: the orbit the recordings left the station on, given to a loop whose
+        /// real station is not there any more (<see cref="StationsAsFlown"/>). With <see cref="Found"/> off,
+        /// no recorded orbit was found either.</summary>
+        public bool AsRecorded;
     }
 
     /// <summary>The numbers of one classification. NaN where a stage did not run.</summary>

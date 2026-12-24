@@ -1,9 +1,8 @@
 # Multiplayer implementation - task index
 
-In progress: work resumed on 2026-12-21. 224 tasks are merged into `multiplayer` and 11 spikes are
-flown; 18 are left, in 17 pull requests. One of the 18 is merged in part (R4-11; section A), and one is
-new: R1-28, the gameplay mods of a game (owner, 2026-12-24), built and not merged.
-Counts, waves and chains are of 2026-12-24, `multiplayer` f3c1382f7 and #3636, worked out by script from the
+In progress: work resumed on 2026-12-21. 226 tasks are merged into `multiplayer` and 11 spikes are
+flown; 17 are left, in 16 pull requests. One of the 17 is merged in part (R4-11; section A).
+Counts, waves and chains are of 2026-12-24, `multiplayer` cd2c89842 (#3724), worked out by script from the
 rows of section A and the merged pull requests.
 
 This index joins the eleven task plans in this folder into one dependency graph. It lists every
@@ -20,25 +19,25 @@ plan's `Depends on` lines, not from hand counting.
 | `r0b-prep-small.md` | small | 11 | 2 | 9 | 9 | 0 | 0 |
 | `r0b-prep-playback.md` | playback | 21 | 0 | 21 | 20 | 0 | 0 |
 | `r0b-prep-map-watch-codec.md` | map | 14 | 0 | 14 | 10 | 4 | 3 |
-| `r1-mode-and-setup.md` | r1 | 29 | 2 | 27 | 26 | 1 | 1 |
+| `r1-mode-and-setup.md` | r1 | 29 | 2 | 27 | 27 | 0 | 0 |
 | `r2-sites.md` | r2 | 16 | 1 | 15 | 15 | 0 | 0 |
 | `r3-export-and-exchange.md` | r3e | 30 | 1 | 29 | 28 | 1 | 1 |
 | `r3-rival-world.md` | r3w | 33 | 1 | 32 | 31 | 1 | 1 |
 | `r4-r6-board-and-rules.md` | r4 | 26 | 2 | 24 | 22 | 2 | 2 |
 | `r5-looks.md` | r5 | 14 | 1 | 13 | 12 | 1 | 1 |
 | `test-and-harness.md` | T | 60 | 7 | 53 | 52 | 1 | 1 |
-| Total | | 271 | 17 | 254 | 236 | 17 | 16 |
+| Total | | 271 | 17 | 254 | 237 | 16 | 15 |
 
 A live task is a heading that is not dropped. P2a-01 is live but is a specification with no pull
-request of its own, so it is in neither of the last three columns. 1 of the 17 tasks left lands
+request of its own, so it is in neither of the last three columns. 1 of the 16 tasks left lands
 inside another task's pull request; the group still open, and the only one (README rule 2), is:
 
 - P3b-03 carries P3b-01
 
-Eight of the 16 are deferred, conditional or optional: P3b-02, P3b-03 (with P3b-01), P3b-04, R3W-26
+Eight of the 15 are deferred, conditional or optional: P3b-02, P3b-03 (with P3b-01), P3b-04, R3W-26
 and R5-06 wait for the owner to schedule the Watch camera on rivals (map 10.2, answered 2026-11-14:
 later), as does the camera half of R4-11, all that is left of it; R3E-23 and T-58 land only on
-an owner answer or as an option. That leaves 8 firm pull requests: R1-28, 6 spikes (S8a, S8b, S10a, S10b,
+an owner answer or as an option. That leaves 7 firm pull requests: 6 spikes (S8a, S8b, S10a, S10b,
 S12, S13) and R6-10.
 
 **Merged on 2026-12-22 and 2026-12-23.** Section A names the pull request of each task. Merged on
@@ -206,7 +205,7 @@ went.
 | P6-04 | `TryValidatePayload` decodes without a `Rec... | S | P6-03 | - | - | - | no | - | merged #2686 |
 | P6-05 | A production entry to load a trajectory fro... | S | P6-04 | - | - | - | no | - | merged #2691 |
 
-### A.5 `r1-mode-and-setup.md` (29 tasks, 2 dropped, 26 merged, 1 pull requests left)
+### A.5 `r1-mode-and-setup.md` (29 tasks, 2 dropped, 27 merged, 0 pull requests left)
 
 | id | title (short) | size | hard dependencies | spikes | soft (not counted) | owner gate | PC | lands in PR of | wave |
 |---|---|---|---|---|---|---|---|---|---|
@@ -237,7 +236,7 @@ went.
 | R1-25 | The race freeze: nothing is written during a Mission Rewatch or while Parsek is off | S-M | R1-04, R1-06 | - | - | - | no | - | merged #3447 |
 | R1-26 | The Continue page | M | R1-14 | - | - | - | in-game | - | merged #3587 |
 | R1-27 | The later of two same-moment joiners moves | S | R1-09, R2-04, R3E-18, T-18 | - | - | r1 Q4 (answered 2026-12-22: a) | in-game | - | merged #3587 |
-| R1-28 | The creator picks the gameplay mods of a game | L | R1-15, R1-17, R1-19, R1-20 | - | - | - | flight (RACE-29, and RACE-17, 19, 21, SITES-2 again) | - | built 2026-12-24, not merged |
+| R1-28 | The creator picks the gameplay mods of a game | L | R1-15, R1-17, R1-19, R1-20 | - | - | - | flight (RACE-29, and RACE-17, 19, 21, SITES-2 again) | - | merged #3724 |
 | R1-29 | Only a flight that is not merged yet can be loaded | S | R1-04 | - | - | r1 Q8 (answered 2026-12-24: a) | RACE-28 | - | merged #3722 |
 
 ### A.6 `r2-sites.md` (16 tasks, 1 dropped, 15 merged, 0 pull requests left)
@@ -590,7 +589,7 @@ PRs at the same time unless the row says the edits are disjoint.
 | `TestCommandVerbs.cs`, hlib verb tables, `design-autotest-command-seam.md` | P11-01 (seam doc), T-07, R1-08, R1-10, R1-11, R1-19 (`parts=`, `unscored=`), R1-20 (`unscoredConfirm` on `RaceSetup` and `LoadGame`), T-12, T-19, T-20, T-30 | small :736-737; r1 :836-838; T :713-716 |
 | `harness/lib/test_hlib.py`, `hlib.py` | P10-01, P11-01, T-03, T-04, T-07, then every lane and verb task | small :733-735; T :707-709 |
 | `.claude/CLAUDE.md`, `AGENTS.md` | P10-01, R1-07, P2a-02, P2b-02, P3-04, R1-14, R2-03, R2-04, R2-07, R2-08, R3E-23, R5-14, R3W-25 (only if S7 fails), the R3W key-file line | small :738-740; playback :885-887; map :720; r1 :963; r2 :829-830; r3e :926; r3w :1145; one mirror copy per PR |
-| generated `docs/dev/flight-profiles.md`, `harness/coverage/registry.toml`, `docs/dev/autotest-status.md` | every task that adds an in-game category or a lane (R5-01 and T-07 in wave 0); P3-01 does not change the catalog (map :269-273) | T :717-721; regenerate after merging `origin/multiplayer`, never by hand |
+| `harness/coverage/registry.toml`, `docs/dev/autotest-status/` (one new file per branch) | every task that adds an in-game category or a lane (R5-01 and T-07 in wave 0); P3-01 does not change the catalog (map :269-273) | T :717-721; the lane catalog is generated on request and not committed since 2026-12-24 |
 | the RACE-9, RACE-10, RACE-11 spec tallies (T-29, T-35, T-36) | every task that adds a test in a hosted category re-pins its host's `total=` | r2 :738-740; T :632 |
 | `GrepAuditTests.Race.cs`, `scripts/race-loader-files-allowlist.txt`, `RaceLogTags` | R1-06 (creates the test file and `RaceLogTags`, seeded with `Race` and R3W-06's `RivalLane`); the allowlist file is created by R3W-02 or R1-06, whichever lands first (a data file with no reader breaks no rule); then R3W-03, R3W-04, R3W-27 | r1 R1-06; r3w R3W-02, R3W-06 |
 | `scripts/ers-els-audit-allowlist.txt` | P2a-05, P3b-02 | append-only |
@@ -1215,7 +1214,7 @@ Exit proof: lane RACE-7-holder-change-folder-update (T-32); R4-13's `SpaceRace` 
 | R4-11 | Click to watch | 0 (hover half merged #3536; camera half deferred) |
 | T-32 | Lane RACE-7-holder-change-folder-update | merged #3622 |
 
-### F.10 MS-6 Scoring rules (14 tasks, 13 merged; left: R1-28, built)
+### F.10 MS-6 Scoring rules (14 tasks, 14 merged; left: the flights of R1-28)
 
 DO / SEE: the board marks what it should: tool use and debug completions (except the test-tools
 mark in a test game), save marks, parts outside the counted sets, a content table or
@@ -1233,7 +1232,7 @@ RACE-29-gameplay-mods (R1-28).
 
 | Id | Title | Wave |
 |---|---|---|
-| R1-28 | The creator picks the gameplay mods of a game | 0 (built, lanes not flown) |
+| R1-28 | The creator picks the gameplay mods of a game | merged #3724 (lanes not flown) |
 | R1-21 | The progression settings are held | merged #3534 |
 | R1-22 | The launch warning | merged #3534 |
 | R3E-07 | The tool-use fact on a recording (A3 data) | merged #2661 |

@@ -98,7 +98,7 @@ Comprehensive redesign of the recording and playback systems. Multi-vessel sessi
 **Design:** `docs/parsek-flight-recorder-design.md` (consolidated design document)
 
 **Recording model:**
-- Segment boundary rule — only physical structural separation creates new segments; controller changes, part destruction without splitting, and crew transfers are SegmentEvents within a continuing segment
+- Segment boundary rule — only physical structural separation creates new segments; controller changes and part destruction without splitting are SegmentEvents within a continuing segment, and crew moves are noted for the cabin view alone
 - Crash coalescing — rapid split events grouped into single BREAKUP events
 - Environment taxonomy — classification (Atmospheric, ExoPropulsive, ExoBallistic, SurfaceMobile, SurfaceStationary) with hysteresis
 - TrackSections — typed trajectory chunks tagged with environment, reference frame, and data source
@@ -744,11 +744,12 @@ Done:
   replays find none, and the mod's money is counted once (1.0.6).
 - **Startup notices** - a failed Harmony patch or a wrong install folder is reported once.
 - **Test installs** - `modded-compat`, `modded-restock`, `modded-realchute`, `modded-parts`,
-  `modded-planets`, `modded-sites`, `modded-discovery`, `modded-planes`, `modded-rockets`, `modded-bluedog`, `modded-procedural`, and `steam-mirror`, a copy of
+  `modded-planets`, `modded-sites`, `modded-discovery`, `modded-planes`, `modded-rockets`, `modded-bluedog`, `modded-procedural`, `modded-b9aero`, `modded-stations`, and `steam-mirror`, a copy of
   the owner's own modded game.
 
-Later, no date: Extraplanetary Launchpads and Simple Construction, colony mods, other planet packs
-and star systems, Textures Unlimited, interstellar engines.
+Later, no date: Kerbal Atomics, Cryo Engines, Cryo Tanks and Far Future Technologies (to measure),
+Extraplanetary Launchpads and Simple Construction, colony mods, other planet packs and star systems,
+Textures Unlimited, interstellar engines.
 
 Not supported: KIS (Parsek stays close to stock systems), VesselMover, Kerbal Konstructs hangars.
 

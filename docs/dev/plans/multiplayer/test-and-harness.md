@@ -197,8 +197,8 @@ expansions, for R5-09), the older-build check of edge 22 (an older DLL through `
   `:7807` the multi-category `GROUP`.
 - `harness/lib/test_saveparse.py:4188` `test_fixture_set_is_exactly_the_committed_set` pins
   the directories under `harness/fixtures/saves/`.
-- `harness/lib/test_lanecatalog.py:217` `test_the_committed_catalog_is_current`: a new spec
-  regenerates `docs/dev/flight-profiles.md` in the same commit.
+- `harness/lib/test_hlib.py` `AutotestStatusLaneRowTests`: a new spec has one status row, in the
+  branch's own file under `docs/dev/autotest-status/` (the lane catalog is no longer committed).
 - `harness/coverage/registry.toml`: dimensions D1 to D18; a new feature adds its values in the
   same PR.
 - `harness/fixtures/saves/fresh-career` is the boot save `CS-0-new-career-game` uses for

@@ -147,6 +147,9 @@ namespace Parsek
         /// </summary>
         internal static Func<string, double> MemberLineEndUT;
 
+        /// <summary>The recording whose ship the camera is leaving for the next one: its real spawn waits (design 14.1 rule 3).</summary>
+        internal static Func<string, bool> HoldsRealSpawnOf;
+
         /// <summary>
         /// A recording a Profile jump's follow is about to watch (design 13.9): built at any warp
         /// like the watched successor.
@@ -244,9 +247,10 @@ namespace Parsek
         }
 
         /// <summary>The next-ship reads (design 14), installed by the session.</summary>
-        internal static void InstallNextShip(Func<string, double> memberLineEndUT)
+        internal static void InstallNextShip(Func<string, double> memberLineEndUT, Func<string, bool> holdsRealSpawnOf)
         {
             MemberLineEndUT = memberLineEndUT;
+            HoldsRealSpawnOf = holdsRealSpawnOf;
         }
 
         /// <summary>The leftover return point's read (design 5.2), installed by the session.</summary>
@@ -284,6 +288,11 @@ namespace Parsek
         internal static double CallMemberLineEndUT(string recordingId)
         {
             return MemberLineEndUT != null ? MemberLineEndUT(recordingId) : double.NaN;
+        }
+
+        internal static bool CallHoldsRealSpawnOf(string recordingId)
+        {
+            return HoldsRealSpawnOf != null && HoldsRealSpawnOf(recordingId);
         }
 
         /// <summary>The jump facts for a tree; not in the visit until the session installs them.</summary>

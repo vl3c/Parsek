@@ -356,32 +356,6 @@ namespace Parsek.Tests
             }
         }
 
-        // catches: the looped station dock's cancel reason (step 6, StationLoopCancel; composed
-        // at runtime from the station's name and reading, so the literal scan cannot see it)
-        // outgrowing the single-line Recordings strip the Missions tab's summary hover echoes
-        // in. Worst case: a 40-character station name, the widest miss in every class, the
-        // speed cause, docked or met (the reason names no mission: it sits on the mission's row).
-        [Fact]
-        public void StationLoopCancelReason_FitsTheRecordingsStrip()
-        {
-            int budget = BudgetChars(1355f, TooltipEchoBox.SingleLine);
-            string name = new string('W', 40);
-            foreach (StationOrbitClass cls in new[] { StationOrbitClass.Gone, StationOrbitClass.NotAnOrbit,
-                                                      StationOrbitClass.OtherBody, StationOrbitClass.Moved })
-            foreach (bool bySpeed in new[] { false, true })
-            foreach (bool docked in new[] { false, true })
-            {
-                foreach (long miss in new[] { -1L, 99999L })
-                {
-                    string tip = StationLoopCancel.FormatStandingReason(name, cls, miss, bySpeed, docked);
-                    Assert.DoesNotContain("\n", tip);
-                    Assert.True(tip.Length <= budget,
-                        string.Format("the station loop cancel reason is {0} chars, over the {1}-char "
-                            + "single-line Recordings help-strip budget: \"{2}\"", tip.Length, budget, tip));
-                }
-            }
-        }
-
         // catches: the looped station dock's cause-specific route hold clauses (owner request
         // 2026-12-12), or the saved-flight holds, outgrowing the Logistics window's single-line
         // strip the Status-cell hover echoes in, with the longest compact date in front.

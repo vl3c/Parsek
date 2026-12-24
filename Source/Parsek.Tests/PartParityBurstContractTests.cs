@@ -308,7 +308,7 @@ namespace Parsek.Tests
             }
             // The reason token stays in its place for a build without the driver.
             var reasons = TestCommandPartParitySweep.Reasons.ToList();
-            Assert.Equal(reasons.IndexOf("maxseconds-arg-invalid") + 1, reasons.IndexOf("burst-dust-runs-not-built"));
+            Assert.Equal(reasons.IndexOf("settleprobe-arg-invalid") + 1, reasons.IndexOf("burst-dust-runs-not-built"));
             Assert.Equal(reasons.IndexOf("burst-dust-runs-not-built") + 1, reasons.IndexOf("no-active-vessel"));
         }
 

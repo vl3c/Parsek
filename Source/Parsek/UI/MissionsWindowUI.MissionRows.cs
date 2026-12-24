@@ -264,7 +264,7 @@ namespace Parsek
 
                 string nextLaunchNote = !loopAuthoring ? null
                     : MissionPresentation.BuildNextLaunchCellTooltip(
-                        cellText, warning, periodicity.StationCancelReason);
+                        cellText, warning);
                 tooltip = MissionPresentation.BuildSummaryTooltip(
                     summary.DetailTooltip ?? MissionPresentation.MissionSummaryTooltip,
                     nextLaunchNote);
@@ -296,10 +296,6 @@ namespace Parsek
         // tolerance-only case that used to be tint alone.
         private static string NextLaunchWarningText(MissionPeriodicityDisplay periodicity)
         {
-            // A cancelled station loop (step 6) has no unit and no launch: its reason is the
-            // warning, and the countdown-less line reads it on hover.
-            if (!string.IsNullOrEmpty(periodicity.StationCancelReason))
-                return periodicity.StationCancelReason;
             bool amber = ShouldTintTMinusAmber(
                 periodicity.IsPhaseLockedConstrained || (periodicity.IsReaim && periodicity.IsScheduled),
                 periodicity.IsScheduled,

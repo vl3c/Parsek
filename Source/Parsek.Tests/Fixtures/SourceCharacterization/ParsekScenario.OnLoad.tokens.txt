@@ -328,6 +328,7 @@ C:LedgerHeldWindow.ResolveLedgerNowUT
 C:KerbalsModule.ReadLoadedSaveUT
 C:StockShadowTakeBack.NoteLoad
 C:CaptureSequence.CurrentHighWater
+C:SavedLedgerNode
 C:LiveOnlyIncome.DropAfterTimeTravelLoad
 C:ResolveRowsHeldByLoadedState
 C:ReconcileVesselEndsAtLoad

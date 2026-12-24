@@ -71,13 +71,16 @@ namespace Parsek.Tests
             return list;
         }
 
-        [Fact]
-        public void EveryCommittedReaimLoop_SwitchedOnAtAnyTime_LaunchesItsFirstCopyAfterThat()
+        // In halves: one walk of every fixture is over the time one test may take.
+        [Theory]
+        [InlineData(0)]
+        [InlineData(1)]
+        public void EveryCommittedReaimLoop_SwitchedOnAtAnyTime_LaunchesItsFirstCopyAfterThat(int half)
         {
             var bad = new List<string>();
             int units = 0, early = 0;
             using (new StockReaimBodies())
-                foreach (string fx in FixtureCorpus.FixturesWithTrees())
+                foreach (string fx in FixtureCorpus.FixturesWithTrees().Where((_, i) => i % 2 == half))
                 {
                     OptimizerRepeatPassSweepTests.Reset();
                     OptimizerRepeatPassSweepTests.LoadFixture(Path.Combine(FixtureCorpus.HarnessSavesRoot(), fx));
@@ -122,7 +125,7 @@ namespace Parsek.Tests
                             + " aWindowLaterNow=" + moved.ToString(IC));
                     }
                 }
-            Assert.True(units >= 20, units.ToString(IC));
+            Assert.True(units >= 10, units.ToString(IC));
             Assert.True(early > 0, "no anchor of the census falls in the gap");
             Assert.True(bad.Count == 0, bad.Count.ToString(IC) + " of them:\n" + string.Join("\n", bad.Take(60)));
         }
@@ -152,7 +155,9 @@ namespace Parsek.Tests
                         Assert.False(old.ReaimPlan.Value.ParkingKeepsRecordedFlightTime, fx);
                         Assert.True(TryUnit(tree, trees, committed, anchor, true, out GhostPlaybackLogic.LoopUnit now));
                         // A flight from a moon goes to one of that moon's orbits instead of the planet's window.
-                        double off = now.MoonLaunch != null ? 1.5 * now.MoonLaunch.MoonPeriodSeconds : 0.01;
+                        // A flight that starts in orbit has no pad, so it no longer waits for a whole day of the planet.
+                        double off = now.MoonLaunch != null ? 1.5 * now.MoonLaunch.MoonPeriodSeconds
+                            : now.ReaimPlan.Value.DepartureTurnInPlace ? 21549.425183 : 0.01;
                         Assert.True(Math.Abs(now.PhaseAnchorUT - old.PhaseAnchorUT) < off, fx + " "
                             + old.PhaseAnchorUT.ToString("R", IC) + " -> " + now.PhaseAnchorUT.ToString("R", IC));
                     }

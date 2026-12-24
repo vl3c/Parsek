@@ -126,6 +126,34 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The orbit the drawn launch of member <paramref name="committedIndex"/> flies at recorded time
+        /// <paramref name="sampleUT"/> when that launch is aimed again and has an orbit there: the one the map
+        /// line and the flight ghost take, whatever was recorded. A plain marker reads it before the recorded
+        /// samples, which lie on the path the recorded flight took (todo MAP-MARKER-OFF-THE-AIMED-COAST).
+        /// <paramref name="copyCycle"/> is an overlapping copy's own launch. Null for every launch drawn as
+        /// recorded, and where the aimed one has no orbit (a climb, a burn, a landing), which is drawn from the
+        /// samples. A ship that circles between burns answers null: its marker is carried round that orbit
+        /// by the loop turn-back (<see cref="LoopTurnBack.Circling"/>).
+        /// </summary>
+        internal static OrbitSegment? AimedOrbitAt(
+            int committedIndex, Recording rec, double sampleUT, double liveUT,
+            GhostPlaybackLogic.LoopUnitSet loopUnits, long copyCycle = GhostPlaybackLogic.PrimaryCopyCycle)
+        {
+            if (rec == null || loopUnits == null
+                || !loopUnits.TryGetUnitForMember(committedIndex, out GhostPlaybackLogic.LoopUnit unit)
+                || !GhostPlaybackLogic.DrawsOwnOrbits(unit))
+                return null;
+            List<OrbitSegment> drawn = ResolveEffectiveMapOrbitSegments(
+                committedIndex, rec.RecordingId, rec.OrbitSegments, liveUT, loopUnits, out long _, copyCycle);
+            if (drawn == null || ReferenceEquals(drawn, rec.OrbitSegments)
+                || (copyCycle == GhostPlaybackLogic.PrimaryCopyCycle
+                    && GhostPlaybackLogic.TryGetCirclingOrbit(committedIndex, rec, liveUT, sampleUT, loopUnits, out LoopCircling _)))
+                return null;
+            int i = TrajectoryMath.FindOrbitSegmentIndex(drawn, sampleUT);
+            return i >= 0 && TrajectoryMath.HasUsableOrbitSegmentElements(drawn[i]) ? drawn[i] : (OrbitSegment?)null;
+        }
+
+        /// <summary>
         /// The re-aimed segment list of committed member <paramref name="committedIndex"/> when its
         /// window this frame turned its target conics by psi, for a landing or for an arrival that stays
         /// in orbit (<c>ReaimPlaybackResolver.LandingTurnSectionsBodies</c>), with
@@ -232,8 +260,7 @@ namespace Parsek
                     || decision.DepartureTurnDeg == 0.0)
                     return null;
             }
-            launchBodies.Planet = plan.LaunchBody;
-            launchBodies.Moon = plan.MoonTurnEligible ? unit.MoonLaunch?.LaunchMoon : null;
+            launchBodies = plan.LaunchBodies(unit.MoonLaunch?.LaunchMoon);
             return turned;
         }
 

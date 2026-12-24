@@ -4,11 +4,12 @@ id = "FFL-6-opm-kerbin-tal-landing"
 # OUTER PLANETS: A LOOPED LANDING ON TAL, THE MOON OF URLUM'S MOON WAL, MEETS TAL (TODO
 # OPM-MOON-OF-A-MOON-NOT-TIMED).
 # AUTHORED 2026-12-24, LIVE-PROVEN
-# the same day: `2026-12-24_0733` PASS (PR #3649 at 9fbd7a2d4d).
+# the same day: `2026-12-24_0733` PASS (PR #3649 at 9fbd7a2d4d), with a step at Wal, which the aim past both moons
+# took away: PASS again, `2026-12-24_1257` (86eaff8c8).
 #
 # RULES (docs/dev/route-and-loop-rules.md): a landing on a moon of another planet meets that moon. Nothing in the
-# stock system is a moon of a moon. The wait at Urlum is for Tal exactly, then whole rounds of Tal until Wal
-# is as near its recorded place as they bring it; each launch searches for itself.
+# stock system is a moon of a moon. The ship arrives later, by up to one lap of Wal: when Tal stands over the turned
+# way in, in the lap of Tal that has Wal nearest to its own place there. One small burn meets each of the two.
 #
 # THE FLIGHT IS MADE UP. `kerbin-tal-landing` of `OuterPlanetsFlights`: pad, orbit, Sun, Urlum, Wal, down on
 # Tal, 4 rows.
@@ -21,16 +22,15 @@ id = "FFL-6-opm-kerbin-tal-landing"
 # the real crossing census, runs every log pattern below over the lines the code writes, and prints the new
 # stops when they move.
 #
-# WHAT IT READS, on launch 0, 1 and 2 (130,462,960 s apart, 14 Kerbin years):
+# WHAT IT READS, on launch 0, 1 and 2 (about 130.4 million s apart, 14 Kerbin years):
 #   1. Kerbin's edge has no step: the aim works.
 #   2. Tal is there when the ship reaches it, within 1 m by the headless replay (13, 21 and 43 of its spheres
-#      off before the fix): the wait works.
-#   3. TODAY'S READING, not the rule: at Wal's edge the ship steps 0.10, 0.17 and 0.44 of Wal's sphere, since
-#      no wait has both moons exactly in place (todo REAIM-LANDING-ARRIVAL-TURN, the turn of the way in).
-# NOT PINNED: the crossing Sun to Urlum, where the ghost stands at the edge while it waits (as LP-4).
+#      off before the fix): the ships arrive with it.
+#   3. Wal's edge has no step either (0.10, 0.17 and 0.44 of its sphere until 2026-12-24): the aim works.
+# NOT PINNED: the crossing Sun to Urlum (as LP-4): no stop is near it.
 #
-# A RED MEANS: at Kerbin or Tal, the aim or the wait at Urlum broke; at Wal, `clean` is good news (turn the
-# three patterns round) and `unmeasured` a ship that is not drawn there. FFL-4's `body:` lines for Wal and Tal come first.
+# A RED MEANS: at Kerbin, the aim round the Sun broke; at Wal or Tal, the later arrival or the aim at that moon;
+# `unmeasured` is a ship that is not drawn there. FFL-4's `body:` lines for Wal and Tal come first.
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: OPM-1 replays three orbiters and crosses no edge.
@@ -41,7 +41,7 @@ id = "FFL-6-opm-kerbin-tal-landing"
 #   9 flight_efficiency.py owed.
 # =====================================================================================
 tier = "operator"
-description = "A made-up flight (preset forged-opm-kerbin-tal-landing) from the pad to a landing on Tal, a moon of a moon of the Outer Planets Mod, looped for three launches running: no step at the edge of Kerbin or at that of Tal, and today a small one at that of Wal (todo OPM-MOON-OF-A-MOON-NOT-TIMED)."
+description = "A made-up flight (preset forged-opm-kerbin-tal-landing) from the pad to a landing on Tal, a moon of a moon of the Outer Planets Mod, looped for three launches running: no step at the edges of Kerbin, Wal and Tal (todo OPM-MOON-OF-A-MOON-NOT-TIMED)."
 instanceProfile = "modded-planets"
 tags = ["FFL-6", "forged-flight", "planet-pack", "outer-planets", "modded-planets", "player-loop", "loop-playback", "re-aim", "arrival-hold", "moon-of-a-moon", "seam-census", "kerbin", "map-render", "flown"]
 
@@ -64,54 +64,54 @@ steps = [
   # "Warp to...": the first launch, from the pad.
   { cmd = "StartLoopPlayback", args = { tree = "8c30f890854cadff6838c91f75361aa1" }, label = "s0", expect = "OK", budget = 300 },
   # Launch 0: 60 s before the edge Kerbin to Sun, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+44685}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+44697}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+44925}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+44937}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+44596}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+44608}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+44836}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+44848}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 0: 60 s before the edge Urlum to Wal, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+123793303}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+123793315}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+123793543}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+123793555}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+123998156}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+123998168}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+123998396}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+123998408}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 0: 60 s before the edge Wal to Tal, then 40 s after it (it brakes 131 s after it).
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+123807472}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+123807484}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+123807572}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+123807584}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+124012325}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+124012337}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+124012425}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+124012437}", maxRate = "1" }, expect = "OK", budget = 180 },
   # "Warp to...": the next launch.
   { cmd = "StartLoopPlayback", args = { tree = "8c30f890854cadff6838c91f75361aa1" }, label = "s1", expect = "OK", budget = 300 },
   # Launch 1: 60 s before the edge Kerbin to Sun, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+43753}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+43765}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+43993}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+44005}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+43686}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+43698}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+43926}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+43938}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 1: 60 s before the edge Urlum to Wal, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+123531035}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+123531047}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+123531275}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+123531287}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+123940690}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+123940702}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+123940930}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+123940942}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 1: 60 s before the edge Wal to Tal, then 40 s after it (it brakes 131 s after it).
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+123545204}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+123545216}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+123545304}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+123545316}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+123954858}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+123954870}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+123954958}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+123954970}", maxRate = "1" }, expect = "OK", budget = 180 },
   # "Warp to...": and the one after it.
   { cmd = "StartLoopPlayback", args = { tree = "8c30f890854cadff6838c91f75361aa1" }, label = "s2", expect = "OK", budget = 300 },
   # Launch 2: 60 s before the edge Kerbin to Sun, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+43239}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+43251}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+43479}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+43491}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+43180}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+43192}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+43420}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+43432}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 2: 60 s before the edge Urlum to Wal, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+123269184}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+123269196}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+123269424}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+123269436}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+123833803}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+123833815}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+123834043}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+123834055}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 2: 60 s before the edge Wal to Tal, then 40 s after it (it brakes 131 s after it).
-  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+123283353}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+123283365}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+123283453}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+123283465}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+123847972}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+123847984}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+123848072}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+123848084}", maxRate = "1" }, expect = "OK", budget = 180 },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
 
@@ -134,15 +134,16 @@ required = [
   "startloopplayback initiated:",
   "FastForwardToEventUT: jumping to UT=",
   "ENGAGED re-aim Kerbin->Urlum via Sun; ",
+  "MissionLoopUnit: the ships are aimed at ",
   "ARRIVAL HOLD dest=Urlum kind=joint ",
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Kerbin to=Sun verdict=clean ",
-  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Urlum to=Wal verdict=jump ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Urlum to=Wal verdict=clean ",
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Wal to=Tal verdict=clean ",
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Kerbin to=Sun verdict=clean ",
-  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Urlum to=Wal verdict=jump ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Urlum to=Wal verdict=clean ",
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Wal to=Tal verdict=clean ",
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]2 from=Kerbin to=Sun verdict=clean ",
-  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]2 from=Urlum to=Wal verdict=jump ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]2 from=Urlum to=Wal verdict=clean ",
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]2 from=Wal to=Tal verdict=clean ",
 ]
 forbidden = [
@@ -150,7 +151,7 @@ forbidden = [
   "timejump refused reason=",
   "FORCED FAITHFUL",
   "from=Kerbin to=Sun verdict=(jump|unmeasured)",
-  "from=Urlum to=Wal verdict=unmeasured",
+  "from=Urlum to=Wal verdict=(jump|unmeasured)",
   "from=Wal to=Tal verdict=(jump|unmeasured)",
   "reaim window fell back faithful",
 ]

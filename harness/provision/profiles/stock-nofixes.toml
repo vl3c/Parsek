@@ -1,0 +1,50 @@
+schema = 1
+name = "stock-nofixes"
+baseInstall = "Kerbal Space Program"        # dev install, relative to repo umbrella root
+instanceDir = "automation/stock-nofixes"    # created by CLONE
+
+# stock-nofixes = the smallest install a Parsek player can have: stock KSP, the libraries
+# Parsek needs and the test stack (todo NEXT-TESTS-TO-BUILD-2026-11-11). Every other profile
+# carries KSPCommunityFixes, which replaces stock code Parsek reads or patches: the strategy
+# duration and expiry, ModuleColorChanger.Update, FloatingOrigin.setOffset, the part and
+# texture loader. A build that works only beside those fixes reds here.
+#
+# LEFT OUT of stock-minimal's list: KSPCommunityFixes, and the three config-only mods
+# (CommunityDeltaVMaps, CommunityTechTree, ProbesBeforeCrew). EVERY other key is
+# stock-minimal's: test_provlib.StockNoFixesProfileTests asserts it. A career host saved on
+# stock-minimal's tech tree therefore reads the stock tree here, as on stock-tree.
+#
+# The boot is expected to be slower (no fast loader) and is not measured yet, so the
+# boot-stall watchdog gives it 600 s to the main menu (hlib.BOOT_MAINMENU_DEADLINE_BY_PROFILE).
+devSourcedMods = [
+  "000_Harmony", "ModuleManager.4.2.3.dll",
+  "000_ClickThroughBlocker", "001_ToolbarControl",
+]
+
+stackComponents = ["krpc", "testingtools", "mechjeb2", "krpc_mechjeb", "parsek"]
+
+# Same settings as stock-minimal; see that profile for the reasons.
+[settings]
+PHYSICS_FRAME_DT_LIMIT = "0.03"
+FRAMERATE_LIMIT = "60"
+QUALITY_PRESET = "0"
+TEXTURE_QUALITY = "3"
+SHADOWS_QUALITY = "0"
+AERO_FX_QUALITY = "0"
+TERRAIN_SHADER_QUALITY = "0"
+UI_SCALE = "1.0"
+FULLSCREEN = "False"
+SCREEN_RESOLUTION_WIDTH = "1280"
+SCREEN_RESOLUTION_HEIGHT = "720"
+SIMULATE_IN_BACKGROUND = "True"
+AUTOSTRUT_SYMMETRY = "False"
+CONIC_PATCH_DRAW_MODE = "3"
+CHECK_FOR_UPDATES = "False"
+MASTER_VOLUME = "0"
+SHIP_VOLUME = "1"
+AMBIENCE_VOLUME = "0"
+MUSIC_VOLUME = "0"
+UI_VOLUME = "0"
+VOICE_VOLUME = "0"
+MAX_VESSELS_BUDGET = "250"
+DECLUTTER_KSC = "True"

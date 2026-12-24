@@ -14,8 +14,8 @@ install `test career` save (KSP 1.12.5), reset per the M-B3 operator checklist i
 
 Each fixture is `persistent.sfs` + `persistent.loadmeta` + `AddOns/DistantObject/Settings.cfg`
 (the derived-by-construction fixtures `coalescer-pad`, `career-earned-ksc`,
-`mun-escape-probe-stack`, `graze-high-probe-stack`, `graze-low-probe-stack` and
-`gs1-armed-chute-drop` carry no
+`mun-escape-probe-stack`, `graze-high-probe-stack`, `graze-low-probe-stack`,
+`satellite-carrier-lko`, `docked-pair-one-key-lko`, `eva2-lko-descent`, `gs1-armed-chute-drop` and `gs1-low-chute-drop` carry no
 `AddOns/`; nothing in the harness reads it).
 No craft in flight, no active/offered contracts, no completed milestones, no unlocked
 tech beyond the mode default `start` node, all facilities at level 0, no Parsek footprint
@@ -781,6 +781,17 @@ such an orbit without a deorbit burn the harness has no verb for. Built and drif
 committed elements; no `AddOns/` and no `Ships/VAB` overlay (the lanes launch nothing).
 Hosts of `ASR-3-graze-above-1kpa-stays-orbiting` / `ASR-4-graze-below-1kpa-destroyed`.
 
+## satellite-carrier-lko (GAME Mode = SANDBOX, 1 VESSEL + 1 asteroid + pad debris, derived from gs2-orbital-stack)
+
+`gs2-orbital-stack` with four satellites on the `Kerbal X` stack in its ~100 km orbit: each
+a `radialDecoupler1-2`, an empty `fuelTank` and a `probeCoreOcto2.v2`, 90 degrees apart round
+the middle Rockomax32 tank, all four decouplers alone in the next stage (`stg = 4`), so one
+stage press releases four controllable vessels. The twelve parts are lifted from
+`eva-construct-pad` and `gs1-two-stage-pad`; crew, orbit and everything else are the
+source's. Built and drift-gated by `harness/tools/build_satellite_carrier_lko.py` (`--check`)
+and `harness/lib/test_satellite_carrier_lko.py`; no `AddOns/` and no `Ships/VAB` overlay.
+Host of `SAT-1-four-satellites-one-stage`.
+
 ## gs1-armed-chute-drop (GAME Mode = SANDBOX, 1 VESSEL + 1 asteroid, derived from gs1-two-stage-pad)
 
 `gs1-two-stage-pad`'s `persistent.sfs` and `persistent.loadmeta` byte for byte, except
@@ -798,6 +809,37 @@ the harness has no verb for an ascent there. Built and drift-gated by
 `harness/tools/build_gs1_armed_chute_drop.py` (`--check`) and
 `harness/lib/test_gs1_armed_chute_drop.py`; no `AddOns/` and no `Ships/VAB` overlay (the
 lane launches nothing). Host of `ASR-8-armed-chute-stage-falls-drag-free`.
+
+## gs1-low-chute-drop (GAME Mode = SANDBOX, 1 VESSEL + 1 asteroid, derived from gs1-two-stage-pad)
+
+`gs1-armed-chute-drop`'s derivation with a 1500 m lift in place of 62 km, and `rot` turned a
+quarter turn so the craft lies on its side, nose west: the decoupler throws the two halves
+apart sideways, so neither lands on the other's canopy. At rest at UT 25.34 it reaches the
+ground no earlier than UT 42.8. Built and drift-gated by
+`harness/tools/build_gs1_low_chute_drop.py` (`--check`) and
+`harness/lib/test_gs1_low_chute_drop.py`; no `AddOns/` and no `Ships/VAB` overlay. Host of
+`ASR-10-stock-lands-a-predicted-crash` and, on `modded-realchute`, of
+`ASR-11-realchute-stage-ends-landed`.
+
+## docked-pair-one-key-lko (GAME Mode = SANDBOX, derived from bdock-second-dock-recorded)
+
+The source's docked `Kerbal X` pair at about 102 km (pid 3620499050, 56 parts, both crews
+aboard) with its other ships, and the inert ParsekScenario node of `gs2-orbital-stack` in place
+of the source's recorded tree, so it holds no recording. `Custom01` is bound to the active
+half's Decoupler.2 (part 2) and to the undock of the other ship's port (part 28); that port
+names the leaving ship `Docked Kerbal X`. Built and drift-gated by
+`harness/tools/build_docked_pair_one_key_lko.py` (`--check`) and
+`harness/lib/test_docked_pair_one_key_lko.py`; no `AddOns/`. Host of
+`DKN-9-one-key-decouple-and-undock`.
+
+## eva2-lko-descent (GAME Mode = SANDBOX, derived from eva2-lko-crewed)
+
+The source's `Kerbal X` (pid 3620499050, 28 parts, active) and its crewless `Kerbal X Probe`
+(pid 2614652043) 60 m ahead of it, both on a 100 x 30 km ellipse on the way down: 84 km at the save
+UT 421.19, 70 km at UT 546.2. The other seat holds engineer Bill Kerman in place of Bob, with an
+empty inventory. Built and drift-gated by `harness/tools/build_eva2_lko_descent.py` (`--check`)
+and `harness/lib/test_eva2_lko_descent.py`; no `AddOns/`. Host of
+`EVA-25-cut-keeps-removed-part-off`.
 
 ## kerbin-splashdown-pod-in-air / kerbin-splashdown-pod-suborbital (GAME Mode = SANDBOX, derived from kerbin-splashdown-recorded)
 
@@ -1241,6 +1283,19 @@ along world up, so the approach is a straight line on the port axis. Part bodies
 byte for byte (`lab-lko-sandbox`, `bdock-recorded`, `miner-rover-full`); positions and
 identities are invented. All three flew 2026-12-22: the claw took hold and the ports docked by
 the drift alone. Drift-gated by `--check` and `harness/lib/test_dock_neighbours_fixtures.py`.
+
+## collision-pair-lko (GAME Mode = SANDBOX, 1 VESSEL ORBITING, derived from lab-lko-sandbox)
+
+`COL Pair` (active, type Ship, pid 2710541000, 13 parts), one upright ship made of two on a
+decoupler with no ejection force, 70 s before the descending node of the base's orbit (save UT
+355.83). Each half is an OKTO on a full FL-T400, with empty FL-T200 tanks beside it that lie over the
+other half's FL-T400. The empty tanks carry the pieces: a full FL-T200 per half and two nose cones on
+the upper one, whose first tank to strike carries its FL-T200 and a cone. Turned off
+its orbit and back, the upper half lands on the lower one and only the empty tanks break. Part
+bodies are donor text (`lab-lko-sandbox`, `bdock-recorded`, `gs1-two-stage-pad`) but for the tank
+amounts and the ejection force; positions and identities are invented. Never loaded in the game
+yet. Built and drift-gated by `harness/tools/build_collision_pair_lko.py` (`--check`) and
+`harness/lib/test_collision_pair_lko.py`. Host of `COL-1-two-ships-shed-in-one-collision`.
 
 ## lab-pad-career (GAME Mode = CAREER, 1 VESSEL PRELAUNCH, derived from strategy-career + lab-pad-seeded)
 
@@ -1993,6 +2048,14 @@ two MonoPropellant side tanks more, one with room for 20 units, because the ship
 fuel tank left. The ship's RCS switch is off (it was on); nothing else of the source changes. Same
 builder, same test.
 
+### ike-station-recorded (GAME Mode = SANDBOX, flown and recorded)
+
+Recorded by lane `DSI-2-ike-station-dock-record` on `ike-first-station`. One flight from Kerbin's ground to
+`Depot Station Duna I` (cargo delivered), on to Ike, a dock with `Ike Station` (20 MonoPropellant delivered)
+and off it again. Two docks, two undocks, 22 recordings in one committed tree, no route, one rewind point
+(the last undock), so a route needs a `SealSlot` first. Nobody recorded the ship for 188 s after the first
+undock, as in `duna-station-ike-recorded`. Harvested with `--keep-parsek`.
+
 ### minmus-first-station (GAME Mode = SANDBOX, derived from minmus-dock-ship-recorded)
 
 The host of `MDK-1-minmus-station-dock-record`: `minmus-dock-ship-recorded` (the docking Kerbal X that
@@ -2006,6 +2069,21 @@ Recorded by lane `MDK-1-minmus-station-dock-record` on `minmus-first-station`. O
 ground to a station round Minmus (60 LiquidFuel delivered) and off it again: one dock, one undock, 16
 recordings in one committed tree, no route. The first recorded flight to a station round a tilted moon.
 Harvested with `--keep-parsek`.
+
+### duna-slow-trip-recorded (GAME Mode = SANDBOX, flown and recorded)
+
+Recorded by lane `TOF-1-slow-duna-trip-record` on `kerbin-park-nerv-duna`: a nuclear ship leaves an orbit
+round Kerbin on a computed burn, goes 1.6 times round the Sun (21 million s) and into orbit round Duna. One
+recording in one committed tree; the save also holds the tree's in-flight copy. The first recorded trip of
+more than one and a half turns, which the re-aim does not fly yet. Harvested with `--keep-parsek`.
+
+### jool-fast-trip-recorded (GAME Mode = SANDBOX, flown and recorded)
+
+Recorded by lane `TOF-2-fast-jool-trip-record` on `kerbin-park-nerv-jool`: a nuclear ship leaves an orbit
+round Kerbin on a computed burn, crosses to Jool in 8.8 million s on a path that never comes back to the
+Sun, and brakes into a long ellipse. One recording in one committed tree; the save also holds the tree's
+in-flight copy. The first recorded open path round the Sun: a loop finds a closed path only for some
+launches and jumps on the others. Harvested with `--keep-parsek`.
 
 ### sun-orbit-dres-recorded (GAME Mode = SANDBOX, flown and recorded)
 

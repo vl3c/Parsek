@@ -137,7 +137,7 @@ namespace Parsek.Tests
             .Add("the flown path, by time",
                 CutFate.Divided, JoinFate.Combined,
                 "Points", "OrbitSegments", "TrackSections", "PartEvents", "FlagEvents", "SegmentEvents",
-                "DeltaVSnapshots", "ScienceDataMoves", "RouteConnectionWindows", "ToolUses")
+                "DeltaVSnapshots", "ScienceDataMoves", "CrewSeatings", "RouteConnectionWindows", "ToolUses")
             .Add("mining runs, by time; a row that has one is not joined",
                 CutFate.Divided, JoinFate.NotJoined,
                 "RouteHarvestWindows")
@@ -364,6 +364,7 @@ namespace Parsek.Tests
             Date(rec.OrbitSegments, early, late, (e, ut) => { e.startUT = ut; e.endUT = ut + 5; e.bodyName = "Kerbin"; return e; });
             Date(rec.ScienceDataMoves, early, late, (e, ut) => { e.UT = ut; return e; });
             Date(rec.ToolUses, early, late, (e, ut) => { e.FirstUT = ut; return e; });
+            Date(rec.CrewSeatings, early, late, (e, ut) => { e.UT = ut; return e; });
             Date(rec.RouteConnectionWindows, early, late, (e, ut) => { e.DockUT = ut; e.UndockUT = ut + 5; return e; });
             Date(rec.RouteHarvestWindows, early, late, (e, ut) => { e.StartUT = ut; e.EndUT = ut + 5; return e; });
             Date(rec.DeltaVSnapshots, early, late, (e, ut) => new DeltaVSnapshot(
@@ -378,6 +379,8 @@ namespace Parsek.Tests
             rec.SplitRuleVersion = RecordingOptimizer.SplitRuleVersionPassRules;
             rec.SettingsHold = (int)SettingsHoldKind.Merge;
             rec.VesselDestroyed = true;
+            // Not what the path gives, which would read as a kept value.
+            rec.EndpointPhase = RecordingEndpointPhase.SurfacePosition;
             return rec;
         }
 

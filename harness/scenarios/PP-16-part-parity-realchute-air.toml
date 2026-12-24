@@ -106,6 +106,8 @@ required = [
   # The in-game category, whole off `2026-12-21_0057`: the patched-stock cell skips because
   # ReStock's patch names no library.
   "BATCH_COMPLETE v1 total=7 passed=6 failed=0 skipped=1 category=RealChuteGhostVisual scene=FLIGHT",
+  # Both sides' canopy at the capture frame (todo REALCHUTE-OPEN-CANOPY-PARITY).
+  "\\[PartParity\\] case [^\\n]*: RealChute canopy poses canopy=[0-9] transform=[^\\n]* real=\\[pos=[^\\n]* ghost=\\[pos=",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
