@@ -547,6 +547,13 @@ namespace Parsek.Tests
             }
         }
 
+        // The time between two runs at its longest: years and days on both numbers.
+        private static string LongRunGap()
+        {
+            const double year = 426.0 * 6.0 * 3600.0;
+            return LogisticsRoutePresentation.FormatRunGap(50.0 * year - 1.0, 100.0 * year - 1.0);
+        }
+
         // catches: any of the Logistics window's runtime-composed tooltips growing past
         // its SINGLE-line strip (the source scan cannot see these - they are builders,
         // not literals). The Nx cadence tooltip is the longest composed text in the
@@ -559,7 +566,9 @@ namespace Parsek.Tests
             string flatNx = LogisticsIntervalPresentation.BuildNxCellTooltip(
                 windowedBasis: false, multiplier: 4, basisLabel: null, formattedTransit: "99y 425d 5h 59m 59s");
             string windowedNx = LogisticsIntervalPresentation.BuildNxCellTooltip(
-                windowedBasis: true, multiplier: 3, basisLabel: "Kerbin-Mun synodic", formattedTransit: "12.5d");
+                windowedBasis: true, multiplier: 3, basisLabel: "Kerbin-Mun synodic", formattedTransit: "12.5d",
+                runGap: LongRunGap());
+            Assert.Contains(LongRunGap(), windowedNx);
             Assert.DoesNotContain("\n", flatNx);
             Assert.DoesNotContain("\n", windowedNx);
             Assert.True(flatNx.Length <= budget,
@@ -657,6 +666,7 @@ namespace Parsek.Tests
                 LogisticsRoutePresentation.UpdatePartsInFlightReason,
                 "Sending one run. " + LogisticsRoutePresentation.FormatDeliveringTooltip(1.0, 2.0, date),
                 LogisticsRoutePresentation.EveryTooltip(true, "(launch window schedule)"),
+                LogisticsRoutePresentation.EveryTooltip(true, "(launch window schedule)", LongRunGap()),
                 LogisticsRoutePresentation.FormatNextTooltip(
                     LogisticsCountdownPresentation.CountdownBranch.RechecksIn, 100.0, true, true, date),
                 LogisticsRoutePresentation.FormatNextTooltip(

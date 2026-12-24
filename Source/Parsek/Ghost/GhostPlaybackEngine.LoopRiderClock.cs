@@ -121,17 +121,8 @@ namespace Parsek
             out double loopUT, out long cycle, out bool inInterCycleTail, out bool fallPlays)
         {
             fallPlays = false;
-            if (!GhostPlaybackLogic.TryComputeSpanLoopUT(
-                    currentUT, unit.PhaseAnchorUT, unit.SpanStartUT,
-                    unit.SpanEndUT, unit.CadenceSeconds, out loopUT,
-                    out cycle, out inInterCycleTail, unit.RelaunchSchedule,
-                    unit.LoiterCuts, unit.ArrivalHoldSeconds, unit.ArrivalHoldAtUT,
-                    unit.ArrivalAlignPeriodSeconds,
-                    unit.LaunchBodyRotationPeriodSeconds, unit.LaunchHoldEngaged,
-                    unit.RecordedSoiExitUT,
-                    unit.ArrivalJointSecondaryPeriodSeconds,
-                    unit.ArrivalJointSecondaryToleranceSeconds,
-                    unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource, unit.MoonLaunch))
+            if (!GhostPlaybackLogic.TryComputeUnitLoopUT(
+                    unit, currentUT, out loopUT, out cycle, out inInterCycleTail))
                 return false;
             if (inInterCycleTail && debrisHasFall
                 && GhostPlaybackLogic.TryComputeFallLoopUT(unit, cycle, currentUT, out double fallUT))

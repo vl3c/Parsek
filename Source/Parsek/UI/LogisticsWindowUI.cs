@@ -426,6 +426,9 @@ namespace Parsek
             public string BasisLabel;
             // The read-only Every cell ("4m 42s" / "2nd window") and its hover.
             public string EveryText;
+            // The time between two runs, for the Every hovers ("about every 2y 42d"); null for a
+            // flat route, whose cell names it.
+            public string RunGapText;
             public string EveryTooltip;
 
             // Realized deliveries from the route event log: whether any, the latest run's line and

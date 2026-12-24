@@ -310,7 +310,9 @@ namespace Parsek
             bool windowed = RouteWindowBasisPresentation.IsWindowedBasis(basis);
             leg.EveryText = LogisticsRoutePresentation.FormatEveryReadOnly(
                 windowed, route.CadenceMultiplier, FormatDuration(route.DispatchInterval));
-            leg.EveryTooltip = LogisticsRoutePresentation.EveryTooltip(windowed, leg.BasisLabel);
+            leg.RunGapText = windowed && RouteOrchestrator.TryGetRunGaps(route, currentUT, out double gap, out double longestGap)
+                ? LogisticsRoutePresentation.FormatRunGap(gap, longestGap) : null;
+            leg.EveryTooltip = LogisticsRoutePresentation.EveryTooltip(windowed, leg.BasisLabel, leg.RunGapText);
 
             // Realized deliveries: one event-log scan -> the latest run, its shortfall flag and
             // the cumulative total. (The route's runs themselves are the Route History

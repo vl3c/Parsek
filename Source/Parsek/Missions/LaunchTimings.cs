@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace Parsek
 {
     /// <summary>
@@ -9,6 +11,11 @@ namespace Parsek
     /// <para>A launch is named by the number the span clock counts it with: the ghost states, the
     /// routes' saved cursors and the re-aim window index are that number. It starts at 0, except on a
     /// station ladder, whose chain keeps its absolute cycles over a rebuild.</para>
+    ///
+    /// <para>A list need not have a period, and its next launch may still be being worked out: NaN then,
+    /// with <see cref="TryGetRecheckUT"/>. A reader draws or counts nothing until it is known. It never
+    /// waits for it and never asks for launches further ahead than it needs, since each may cost a
+    /// search.</para>
     /// </summary>
     internal abstract class LaunchTimings
     {
@@ -16,6 +23,10 @@ namespace Parsek
         /// steps of the unit's cadence (a launch hold or a moon may still move each one). The number of a
         /// listed launch cannot be converted to another clock's by arithmetic.</summary>
         internal virtual bool IsListed => false;
+
+        /// <summary>True when every launch is one step after the last and plays the recording from its
+        /// first moment on: no list, no early departure, no launch of a moon's own.</summary>
+        internal virtual bool EvenlySpaced => false;
 
         /// <summary>The newest launch that is up at <paramref name="ut"/>. False before the first. The
         /// next one may already have left early while this one still flies (the launch hold).</summary>
@@ -48,11 +59,90 @@ namespace Parsek
             return false;
         }
 
+        /// <summary>When launch <paramref name="launch"/> has played its recorded flight to the end, its
+        /// waits and cuts counted; NaN when there is no such launch. An early departure does not move it:
+        /// what it borrows is waited out on the way.</summary>
+        internal abstract double EndUT(long launch);
+
+        /// <summary>When launch <paramref name="launch"/> plays recorded time <paramref name="recordedUT"/>,
+        /// the waits before it counted. False where that has to be searched for on the clock.</summary>
+        internal virtual bool TryGetEventUT(long launch, double recordedUT, out double liveUT)
+        {
+            liveUT = double.NaN;
+            return false;
+        }
+
+        /// <summary>How much longer than recorded the next launch after <paramref name="nowUT"/> plays
+        /// (negative = shorter): the laps it adds or leaves out and its circling. The docked time left out
+        /// of every launch is not counted, a route's run length has it. 0 before a launch is known and
+        /// without a list (<c>RouteOrchestrator.NextRunTransitSeconds</c> adds a window's early
+        /// departure).</summary>
+        internal virtual double NextExtraSeconds(double nowUT) => 0.0;
+
+        /// <summary>The circling orbit launch <paramref name="launch"/> burns onto, on its way out or on
+        /// the leg after its first dock (<paramref name="later"/>), with the recorded departure it was
+        /// worked out from. False when that leg flies its orbit as recorded.</summary>
+        internal virtual bool TryGetCircling(
+            long launch, bool later, out LadderCircling circling, out CirclingDeparture departure)
+        {
+            circling = null;
+            departure = null;
+            return false;
+        }
+
+        /// <summary>True when the launches of a list leave out a stop's docked time. Without a list the
+        /// cuts are the unit's (<c>GhostPlaybackLogic.CarriesStaticCuts</c>).</summary>
+        internal virtual bool CarriesStayCuts => false;
+
+        /// <summary>Why the launches of a list cannot leave out <paramref name="cuts"/>, by the rule the
+        /// builder makes the list with; null when they can. Without a list the builder decides, so nobody
+        /// asks.</summary>
+        internal virtual string RefuseStayCuts(IReadOnlyList<GhostPlaybackLogic.LoopCut> cuts, int leadCuts) => null;
+
+        /// <summary>The list when it is a station ladder, whose launches a supply route numbers and keeps
+        /// over a rebuild (its saved base); null for every other kind.</summary>
+        internal virtual MissionRelaunchSchedule StationLadder => null;
+
+        /// <summary>The launch up at <paramref name="ut"/> and by how much time it misses the station it
+        /// docks at: the one it is timed to, or the one its way back ends at
+        /// (<paramref name="laterDock"/>). False when the launch meets no station there, which costs
+        /// nothing to ask without a list.</summary>
+        internal virtual bool TryGetActiveStationLeftover(
+            double ut, bool laterDock, out long launch, out double leftoverSeconds)
+        {
+            launch = 0;
+            leftoverSeconds = double.NaN;
+            return false;
+        }
+
+        /// <summary>The real station the launches start from, with where the recording had it on its orbit
+        /// (<c>MissionRelaunchSchedule.TryGetLadderStartStation</c>). False without one.</summary>
+        internal virtual bool TryGetStartStation(out uint pid, out double biasSeconds, out double periodSeconds)
+        {
+            pid = 0u;
+            biasSeconds = periodSeconds = double.NaN;
+            return false;
+        }
+
+        /// <summary>
+        /// How much later than recorded the launch up at <paramref name="ut"/> plays recorded time
+        /// <paramref name="loopUT"/>, which is how long the planet has turned on under what is fixed to it.
+        /// 0 for a launch flown as recorded, unless <paramref name="onStationClock"/>: a ship drawn on a
+        /// station approach's clock is off its recorded place by the skew there too. Always 0 without a
+        /// list: there the shift belongs to each member (<c>LoopUnit.LaunchCutForCycle</c>).
+        /// </summary>
+        internal virtual double PlanetTurnSeconds(double ut, double loopUT, bool onStationClock) => 0.0;
+
         /// <summary>How the path of every launch is turned; null when each is flown as recorded.</summary>
         internal virtual LoopPathTurn PathTurn => null;
 
+        /// <summary>The time from one launch to the next, on the average and at the longest. A list says it
+        /// of the launches it resolved when it was made and resolves none for the question; steps name
+        /// their step. False while a list knows fewer than two launches.</summary>
+        internal abstract bool TryGetGaps(out double typicalSeconds, out double longestSeconds);
+
         /// <summary>The shortest and longest gap of the first launches of a list; NaN for even steps,
-        /// whose gap is the unit's cadence.</summary>
+        /// whose gap is the unit's cadence, and for a list that does not know them.</summary>
         internal virtual double MinIntervalSeconds => double.NaN;
         internal virtual double MaxIntervalSeconds => double.NaN;
 
@@ -65,10 +155,16 @@ namespace Parsek
     internal sealed class ListedLaunches : LaunchTimings
     {
         private readonly MissionRelaunchSchedule schedule;
+        private readonly double spanStartUT;
+        private readonly double spanEndUT;
+        private readonly double spanSeconds;
 
-        internal ListedLaunches(MissionRelaunchSchedule schedule)
+        internal ListedLaunches(MissionRelaunchSchedule schedule, double spanStartUT, double spanEndUT)
         {
             this.schedule = schedule;
+            this.spanStartUT = spanStartUT;
+            this.spanEndUT = spanEndUT;
+            spanSeconds = spanEndUT - spanStartUT;
         }
 
         internal override bool IsListed => true;
@@ -92,6 +188,87 @@ namespace Parsek
             timing = default;
             return schedule.TryResolveActiveLaunch(ut, out _, out launch)
                 && schedule.TryGetLaunchTiming(launch, out timing);
+        }
+
+        internal override double EndUT(long launch)
+        {
+            if (!(spanSeconds > 0.0) || launch < 0 || !schedule.TryGetLaunchUT(launch, out double launchUT))
+                return double.NaN;
+            return launchUT + (schedule.TryGetLaunchTiming(launch, out LaunchTimingEntry timing)
+                ? GhostPlaybackLogic.EffectiveLaunchSpanSeconds(timing, spanSeconds) : spanSeconds);
+        }
+
+        internal override bool TryGetEventUT(long launch, double recordedUT, out double liveUT)
+        {
+            liveUT = double.NaN;
+            if (!schedule.TryGetLadderLaunch(launch, out LadderLaunch l))
+                return false;
+            liveUT = l.LaunchUT + (recordedUT - spanStartUT) + schedule.LadderEventShiftSeconds(l, recordedUT);
+            return !double.IsNaN(liveUT) && !double.IsInfinity(liveUT);
+        }
+
+        internal override double NextExtraSeconds(double nowUT)
+        {
+            if (schedule.IsStationLadder)
+                return schedule.TryGetLadderLaunchAfter(nowUT, out LadderLaunch next)
+                    ? schedule.LadderExtraSeconds(next.Cycle) : 0.0;
+            if (double.IsNaN(schedule.NextLaunchAfter(nowUT)))
+                return 0.0;
+            // By number: asking which launch is up at the next one's own time would resolve one more.
+            long launch = schedule.TryResolveActiveLaunch(nowUT, out _, out long active) ? active + 1 : 0;
+            return schedule.TryGetLaunchTiming(launch, out LaunchTimingEntry timing)
+                ? GhostPlaybackLogic.EffectiveLaunchSpanSeconds(timing, spanSeconds) - spanSeconds
+                    + schedule.StayCutSecondsBefore(spanEndUT)
+                : 0.0;
+        }
+
+        internal override bool TryGetCircling(
+            long launch, bool later, out LadderCircling circling, out CirclingDeparture departure)
+        {
+            circling = !schedule.TryGetLadderLaunch(launch, out LadderLaunch l) ? null
+                : later ? l.CirclingBack : l.Circling;
+            departure = later ? schedule.LadderCirclingBackTable : schedule.LadderCirclingTable;
+            return circling != null;
+        }
+
+        internal override bool CarriesStayCuts => schedule.CarriesStayCuts;
+
+        internal override string RefuseStayCuts(IReadOnlyList<GhostPlaybackLogic.LoopCut> cuts, int leadCuts)
+            => MissionRelaunchSchedule.StayCuts.Refuse(
+                cuts, leadCuts, schedule.RefusesStayCuts, schedule.LastTimedEventUT, spanStartUT, spanEndUT);
+
+        internal override MissionRelaunchSchedule StationLadder => schedule.IsStationLadder ? schedule : null;
+
+        internal override bool TryGetGaps(out double typicalSeconds, out double longestSeconds)
+        {
+            typicalSeconds = schedule.AverageIntervalSeconds;
+            longestSeconds = schedule.MaxIntervalSeconds;
+            return schedule.GapsMeasured;
+        }
+
+        internal override bool TryGetActiveStationLeftover(
+            double ut, bool laterDock, out long launch, out double leftoverSeconds)
+        {
+            leftoverSeconds = double.NaN;
+            return schedule.TryResolveActiveLaunch(ut, out _, out launch)
+                && (laterDock
+                    ? schedule.TryGetLaterStationLeftoverSeconds(launch, out leftoverSeconds)
+                    : schedule.TryGetStationLeftoverSeconds(launch, out leftoverSeconds));
+        }
+
+        internal override bool TryGetStartStation(out uint pid, out double biasSeconds, out double periodSeconds)
+            => schedule.TryGetLadderStartStation(out pid, out biasSeconds, out periodSeconds);
+
+        internal override double PlanetTurnSeconds(double ut, double loopUT, bool onStationClock)
+        {
+            if (!schedule.TryResolveActiveLaunch(ut, out double launchUT, out long launch))
+                return 0.0;
+            bool retimed = schedule.LaunchRetimesCoast(launch);
+            if (!retimed && !onStationClock)
+                return 0.0;
+            double shift = GhostPlaybackLogic.ComputeScheduledBodyFixedShiftSeconds(
+                schedule, ut, launchUT, loopUT, spanStartUT);
+            return retimed || LoopTurnBack.IsUsableOffset(shift) ? shift : 0.0;
         }
 
         internal override LoopPathTurn PathTurn => schedule.PathTurn;

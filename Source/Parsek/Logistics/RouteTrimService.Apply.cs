@@ -39,6 +39,14 @@ namespace Parsek.Logistics
         public double SpanStartUT;
         public double SpanEndUT;
 
+        /// <summary>The time between two runs, on the average and at the longest; NaN when not known
+        /// (<see cref="RouteTrimService.FillRunGaps"/>).</summary>
+        public double RunGapSeconds = double.NaN;
+        public double LongestRunGapSeconds = double.NaN;
+
+        /// <summary>The run has to meet a station and no launch that does was found yet.</summary>
+        public bool NoLaunchFound;
+
         /// <summary>The docked time the loop leaves out. Null when it is not known what the loop
         /// does with the docked time.</summary>
         public List<RouteStayCut> LeftOut;
@@ -223,6 +231,55 @@ namespace Parsek.Logistics
                     && !string.Equals(kept.Reason, RouteStayCuts.KeptShort, StringComparison.Ordinal))
                     preview.KeptStays.Add(kept.Stay);
             }
+        }
+
+        /// <summary>
+        /// How far apart the runs of <paramref name="preview"/>'s route would be, were it switched on at
+        /// <paramref name="currentUT"/>: the launches of the loop unit the route itself would build
+        /// (<see cref="RouteOrchestrator.ResolveLoopUnit"/>). A whole build, so asked for by the window
+        /// that shows it, once per change of the ticks. The scratch route is left as it was and the
+        /// station readings of the build are dropped.
+        /// </summary>
+        internal static void FillRunGaps(RouteTrimPreview preview, double currentUT)
+        {
+            if (preview == null || !preview.Eligible || preview.Scratch == null
+                || !RouteLadderChain.IsUsableUT(currentUT))
+                return;
+            Route scratch = preview.Scratch;
+            string missionId = RouteBackingMission.MissionIdFor(scratch);
+            double runLength = scratch.RunLengthSeconds, interval = scratch.DispatchInterval, anchor = scratch.LoopAnchorUT;
+            StationLoopCancel.ForgetTrialBuild(missionId);
+            GhostPlaybackLogic.LoopUnit? unit;
+            try
+            {
+                using (ParsekLog.SuppressScope())
+                {
+                    // The run it settles on, and the anchor RouteOrchestrator.RestartLoopObservation sets.
+                    scratch.RunLengthSeconds = preview.TransitSeconds < scratch.TransitDuration
+                        ? preview.TransitSeconds : double.NaN;
+                    scratch.DispatchInterval = RouteCadence.DeriveDispatchInterval(scratch.CadenceMultiplier, scratch.RunSeconds);
+                    scratch.LoopAnchorUT = currentUT;
+                    unit = RouteOrchestrator.ResolveLoopUnit(scratch, currentUT);
+                }
+            }
+            finally
+            {
+                scratch.RunLengthSeconds = runLength;
+                scratch.DispatchInterval = interval;
+                scratch.LoopAnchorUT = anchor;
+                StationLoopCancel.ForgetTrialBuild(missionId);
+            }
+            if (unit.HasValue && !RouteOrchestrator.TryGetRunGaps(unit.Value, scratch.CadenceMultiplier,
+                    out preview.RunGapSeconds, out preview.LongestRunGapSeconds))
+                preview.NoLaunchFound = unit.Value.Launches.IsListed
+                    && double.IsNaN(unit.Value.Launches.NextLaunchUT(currentUT));
+            ParsekLog.Info(Tag, $"Trim run gaps: tree={RouteIds.Short(scratch.BackingMissionTreeId)} " +
+                $"{RouteTrimChoice.Describe(preview.Choice)} " +
+                (unit.HasValue
+                    ? $"basis={RouteLoopClock.DeriveWindowBasis(unit.Value)} typical={preview.RunGapSeconds.ToString("F0", IC)}s " +
+                      $"longest={preview.LongestRunGapSeconds.ToString("F0", IC)}s noLaunchFound={(preview.NoLaunchFound ? "1" : "0")}"
+                    : "no loop unit") +
+                $" at ut={currentUT.ToString("F0", IC)}");
         }
 
         /// <summary>
@@ -580,6 +637,7 @@ namespace Parsek.Logistics
             to.CursorSeedPending = from.CursorSeedPending;
             to.BackingCadenceSeconds = from.BackingCadenceSeconds;
             to.BackingPhaseAnchorUT = from.BackingPhaseAnchorUT;
+            to.BackingLaunches = from.BackingLaunches;
             to.TrueWindowsFromUT = from.TrueWindowsFromUT;
             to.CopyLadderBaseFrom(from);
         }

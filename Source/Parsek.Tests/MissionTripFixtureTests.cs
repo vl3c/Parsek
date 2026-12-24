@@ -38,6 +38,7 @@ namespace Parsek.Tests
 
         private static void ResetAll()
         {
+            ParsekTimeFormat.ResetForTesting();
             RecordingStore.ResetForTesting();
             RouteStore.ResetForTesting();
             RouteOrchestrator.LoopUnitBodyInfoForTesting = null;
@@ -131,6 +132,74 @@ namespace Parsek.Tests
                     Assert.EndsWith(MissionTripReader.ProblemDockPartner + " route=used", knownLine);
                 }
             Assert.True(built > 0);
+        }
+
+        // catches: the time between runs told before the route exists that is not the one the created
+        // route flies, and a look at it that leaves something behind for the next build.
+        [Theory]
+        [MemberData(nameof(RouteFlights))]
+        public void TheTimeBetweenRunsInTheCreateWindow_IsTheCreatedRoutes(string fixture, string treePrefix, bool snapshots)
+        {
+            F.Loaded f = Load(fixture, treePrefix, snapshots);
+            RecordingStore.AddCommittedTreeForTesting(f.Tree);
+            f.Committed.ForEach(RecordingStore.AddCommittedInternal);
+            RouteOrchestrator.LoopUnitBodyInfoForTesting = f.Source;
+            double now = f.Committed.Max(r => r.EndUT) + 100.0;
+            RouteTrimPreview preview = RouteTrimService.Preview(f.Tree, null);
+            Assert.True(preview.Eligible, preview.Sentence);
+            Route scratch = preview.Scratch;
+            var before = (scratch.RunLengthSeconds, scratch.DispatchInterval, scratch.LoopAnchorUT);
+            string scratchMission = RouteBackingMission.MissionIdFor(scratch);
+
+            RouteTrimService.FillRunGaps(preview, now);
+
+            string line = lines.Last(l => l.Contains("Trim run gaps: "));
+            output.WriteLine(RouteTrimPresentation.SummaryLine("Route", preview, null) + " | " + line);
+            Assert.Equal(before, (scratch.RunLengthSeconds, scratch.DispatchInterval, scratch.LoopAnchorUT));
+            Assert.Null(StationLaunchCommitment.LaunchesForTesting(scratchMission));
+            Assert.False(StationLoopCancel.TryGetRouteBackingReading(scratchMission, out _)
+                || StationLoopCancel.TryGetRouteBackingOriginReading(scratchMission, out _)
+                || StationLoopCancel.TryGetRouteBackingNextReading(scratchMission, out _));
+
+            // The route itself, switched on at that moment, on the run length it settles on.
+            Route route = RouteBuilder.BuildRoute(RouteAnalysisEngine.AnalyzeTree(f.Tree), f.Tree,
+                new RouteBuilder.RouteCreationInputs { Name = "Trip", DispatchIntervalSeconds = 1.0 },
+                Game.Modes.SANDBOX, () => "route-trip", RouteStatus.Active, allowIntervalBelowTransit: true).Route;
+            if (preview.TransitSeconds < route.TransitDuration)
+                route.RunLengthSeconds = preview.TransitSeconds;
+            route.DispatchInterval = RouteCadence.DeriveDispatchInterval(route.CadenceMultiplier, route.RunSeconds);
+            route.LoopAnchorUT = now;
+            RouteStore.AddRoute(route);
+            LaunchTimings launches = RouteOrchestrator.ResolveLoopUnit(route, now).Value.Launches;
+            double first = launches.NextLaunchUT(now - 1.0), at = first, longest = 0.0;
+            Assert.False(double.IsNaN(first));
+            for (int i = 0; i < 8; i++)
+            {
+                double next = launches.NextLaunchUT(at + 1.0);
+                longest = Math.Max(longest, next - at);
+                at = next;
+            }
+            Assert.False(preview.NoLaunchFound);
+            Assert.InRange(preview.RunGapSeconds, (at - first) / 8.0 - 1.0, (at - first) / 8.0 + 1.0);
+            Assert.InRange(preview.LongestRunGapSeconds, longest - 1.0, longest + 1.0);
+        }
+
+        // A flight between planets, over the stock planets the save itself does not name.
+        [Fact]
+        public void TheTimeBetweenRunsOfATransferRoute_IsItsWindow()
+        {
+            F.Loaded f = Load("interbody-route-recorded", "3daf0cff", false);
+            RecordingStore.AddCommittedTreeForTesting(f.Tree);
+            f.Committed.ForEach(RecordingStore.AddCommittedInternal);
+            RouteOrchestrator.LoopUnitBodyInfoForTesting = new OrbitArrivalTurnFixtureTests.RotatingStockBodies();
+            RouteTrimPreview preview = RouteTrimService.Preview(f.Tree, null);
+
+            RouteTrimService.FillRunGaps(preview, f.Committed.Max(r => r.EndUT) + 100.0);
+
+            ParsekTimeFormat.KerbinTimeOverrideForTesting = true;
+            Assert.Contains("basis=ReaimWindows", lines.Last(l => l.Contains("Trim run gaps: ")));
+            Assert.InRange(preview.RunGapSeconds, 19.6e6, 19.7e6); // the Kerbin to Duna synodic period
+            Assert.EndsWith(" Runs about every 2y 57d.", RouteTrimPresentation.SummaryLine("Route", preview, null));
         }
 
         // The loop unit and the station readings of the route a trim makes, null when it makes none.

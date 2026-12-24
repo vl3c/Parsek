@@ -574,7 +574,8 @@ namespace Parsek.Tests
             var s = Build(Pair(-278.96), Direct());
             double launch = Get(s, 0).LaunchUT;
             GhostPlaybackLogic.LoopApproachTimeline At(double ut, double loopUT, double lead)
-                => GhostPlaybackLogic.ResolveLaunchApproachTimeline(s, 0, ut, launch, UndockUT, DockUT, loopUT, lead);
+                => GhostPlaybackLogic.ResolveLaunchApproachTimeline(
+                    new ListedLaunches(s, UndockUT, DockUT), ut, UndockUT, DockUT, loopUT, lead);
             GhostPlaybackLogic.SpanLoopFrame f = Frame(s, 10400.0);
             GhostPlaybackLogic.LoopApproachTimeline t = At(10400.0, f.LoopUT, f.CoastLeadSeconds);
             Assert.True(t.Active);
