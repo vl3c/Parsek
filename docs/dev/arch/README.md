@@ -848,25 +848,25 @@ for instructions, and the leaks of the headless ones (`*`):
 | Core * | 314 | 5% | 2% | 3% | 15,842 | 6% | 2% | 14 |
 | LogIO | 298 | 6% | 3% | 3% | 10,703 | 12% | 7% |  |
 | Trajectory * | 400 | 16% | 12% | 3% | 27,855 | 19% | 8% | 80 |
-| Missions * | 1,800 | 10% | 3% | 6% | 158,522 | 21% | 3% | 181 |
+| Missions * | 1,851 | 10% | 3% | 6% | 161,444 | 21% | 3% | 185 |
 | Timeline * | 127 | 9% | 0% | 9% | 9,678 | 26% | 0% | 5 |
+| Reaim * | 703 | 9% | 6% | 3% | 49,724 | 26% | 16% | 87 |
 | GameActions | 2,938 | 20% | 9% | 10% | 206,367 | 31% | 16% |  |
-| Reaim * | 589 | 11% | 7% | 4% | 41,324 | 32% | 19% | 87 |
 | SwitchIntent | 96 | 25% | 5% | 20% | 9,346 | 32% | 1% |  |
-| Logistics | 1,721 | 18% | 6% | 12% | 154,148 | 32% | 10% |  |
+| Logistics | 1,723 | 18% | 6% | 12% | 154,240 | 32% | 10% |  |
 | Recording | 4,643 | 22% | 14% | 8% | 364,359 | 33% | 19% |  |
 | MapRender | 856 | 15% | 7% | 8% | 36,099 | 34% | 19% |  |
 | Rewind | 1,438 | 21% | 8% | 13% | 124,920 | 35% | 12% |  |
 | Crew | 425 | 24% | 17% | 6% | 34,279 | 36% | 21% |  |
 | Rendering | 219 | 24% | 15% | 9% | 17,554 | 44% | 20% |  |
-| Display | 390 | 23% | 18% | 5% | 34,701 | 48% | 42% |  |
-| Ghost | 4,833 | 33% | 24% | 9% | 372,773 | 56% | 45% |  |
+| Display | 391 | 23% | 18% | 5% | 34,789 | 48% | 42% |  |
+| Ghost | 4,841 | 33% | 24% | 9% | 372,915 | 56% | 45% |  |
 | UI | 2,454 | 36% | 23% | 13% | 137,843 | 56% | 41% |  |
-| Controllers | 5,365 | 42% | 28% | 13% | 399,800 | 63% | 47% |  |
+| Controllers | 5,365 | 42% | 28% | 13% | 399,814 | 63% | 47% |  |
 | Config | 123 | 37% | 16% | 20% | 4,018 | 66% | 13% |  |
 | Patches | 1,290 | 66% | 49% | 17% | 58,337 | 79% | 64% |  |
-At the pin: 367 leaks in 171 methods, 61 seam calls.
-The live things leaked to most: `CelestialBody` 74, `Orbit` 61, `UnityEngine.Object` 58, `Vessel` 24, `Contracts.Contract` 13, `KSP.UI.Screens.MissionControl` 10, `ProtoVessel` 10, `VesselNaming` 9, `PatchedConicSolver` 6, `UnityEngine.UI.Button` 6.
+At the pin: 371 leaks in 174 methods, 64 seam calls.
+The live things leaked to most: `CelestialBody` 76, `Orbit` 63, `UnityEngine.Object` 58, `Vessel` 24, `Contracts.Contract` 13, `KSP.UI.Screens.MissionControl` 10, `ProtoVessel` 10, `VesselNaming` 9, `PatchedConicSolver` 6, `UnityEngine.UI.Button` 6.
 
 **What is declared, and why.** The choice reads each module's description
 (`atlas.toml`) first and the share second: a module whose job is the live

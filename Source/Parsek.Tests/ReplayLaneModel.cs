@@ -38,6 +38,7 @@ namespace Parsek.Tests
             Bodies = new World();
             Bodies.AddStations(FixtureCorpus.LoadTextNode(Path.Combine(dir, "persistent.sfs")).GetNode("GAME").GetNode("FLIGHTSTATE"));
             ReaimPlaybackResolver.Shared.ResetForTesting();
+            ReaimPlaybackResolver.Shared.ClearOverridesForTesting();
             OptimizerRepeatPassSweepTests.Reset();
             OptimizerRepeatPassSweepTests.LoadFixture(dir);
             // The game loads the save through the optimizer: a row it cuts plays under a new id.
