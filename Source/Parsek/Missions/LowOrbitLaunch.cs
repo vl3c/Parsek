@@ -25,6 +25,8 @@ namespace Parsek
         private const int PlaceSamples = 36;
         private const int DelaySamples = 24;
         private const int MaxStepsPerDelay = 4096;
+        // Which launches bring a landing place back changes from day to day.
+        private const int LandingDelayDays = 200;
 
         private readonly StationOverhead passes;
         private readonly double toleranceSeconds;
@@ -164,14 +166,15 @@ namespace Parsek
             => passes.LeftoverOrNaN(offsetSeconds, TurnForArrival(offsetSeconds));
 
         /// <summary>How long after it could leave a ship is at the station, on the average over the starts of
-        /// one day, less the flight as recorded; with a landing after it, how long until the ship is down.
+        /// one day, less the flight as recorded; with a landing after it, how long until the ship is down, over the starts of many days.
         /// Pure.</summary>
         internal double MeanDelaySeconds()
         {
-            double sum = 0.0, day = Math.Abs(daySeconds);
-            for (int i = 0; i < DelaySamples; i++)
+            int samples = Landing.Wait == null ? DelaySamples : 8 * DelaySamples;
+            double sum = 0.0, days = Math.Abs(daySeconds) * (Landing.Wait == null ? 1 : LandingDelayDays);
+            for (int i = 0; i < samples; i++)
             {
-                double from = i * day / DelaySamples;
+                double from = i * days / samples;
                 long k = PhaseGrid.Ceil(from, -BiasSeconds, PeriodSeconds), last = k + MaxStepsPerDelay;
                 Launch launch;
                 while (!TryReadLaunch(k, out launch) || !(launch.LeavesAfterSeconds >= from))
@@ -179,7 +182,7 @@ namespace Parsek
                         return double.PositiveInfinity;
                 sum += launch.ArrivesAfterSeconds - from + launch.LandingSeconds;
             }
-            return sum / DelaySamples;
+            return sum / samples;
         }
 
         public override string ToString()

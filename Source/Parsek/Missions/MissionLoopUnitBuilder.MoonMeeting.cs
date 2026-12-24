@@ -127,8 +127,8 @@ namespace Parsek
                 Recording rec = committed[member.Key];
                 if (hidden.Contains(member.Key))
                     continue;
-                if (landing?.Stands(member.Key) != true && landing?.ConicsTurnFromUT(member.Key) == null
-                    && ComesDownAfter(rec, wait, committed))
+                if (landing?.Stands(member.Key) != true
+                    && ComesDownAfter(rec, wait, committed, landing?.ConicsTurnFromUT(member.Key)))
                 {
                     reason = $"'{rec.VesselName}' comes down on {wait.BodyName} after the low orbit [{wait}]";
                     return false;
@@ -186,10 +186,12 @@ namespace Parsek
             => landing != null && landing.TryGetDropped(index, out DroppedStage stage) && !double.IsNaN(stage.ContactUT)
                 && landing.TryFindStretch(stage.Parent, stage.ContactUT, out _);
 
-        private static bool ComesDownAfter(Recording rec, LowOrbitWait wait, IReadOnlyList<Recording> committed)
+        // On the ground between the low orbit and `untilUT`, from where on it flies over the recorded ground.
+        private static bool ComesDownAfter(
+            Recording rec, LowOrbitWait wait, IReadOnlyList<Recording> committed, double? untilUT = null)
         {
             var touched = new HashSet<string>(StringComparer.Ordinal);
-            GhostPlaybackLogic.CollectSurfaceCoupledBodies(rec, touched, committed, wait.LeaveUT);
+            GhostPlaybackLogic.CollectSurfaceCoupledBodies(rec, touched, committed, wait.LeaveUT, untilUT ?? double.PositiveInfinity);
             return touched.Contains(wait.BodyName);
         }
 
