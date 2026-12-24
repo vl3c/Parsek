@@ -66,9 +66,20 @@ namespace Parsek.Tests.LoopRules
                 LoopPlayback = true, LoopTimeUnit = LoopTimeUnit.Auto, LoopIntervalSeconds = 0.0, LoopAnchorUT = EndUT, LoopTrueWindowsFromUT = EndUT,
             };
             if (Itinerary[0].Kind == ForgedEventKind.Dock)
-                m.ExcludedIntervalKeys.UnionWith(RouteBackingMission.ComputeStartExcludedIntervalKeys(Tree,
-                    Itinerary.First(e => e.Kind == ForgedEventKind.Undock).UT, Itinerary.Last(e => e.Kind == ForgedEventKind.Dock).UT));
+                LeaveOutBefore(MissionCompositionBuilder.Build(MissionStructureBuilder.Build(Tree)), Itinerary.First(e => e.Kind == ForgedEventKind.Undock).UT, m);
             return m;
+        }
+
+        // What the player unticks in the mission: every part that ends at the first undock, and the station's own seconds after it.
+        private void LeaveOutBefore(IEnumerable<MissionCompositionNode> nodes, double undock, Mission m)
+        {
+            foreach (MissionCompositionNode n in nodes)
+            {
+                bool stationAfter = Math.Abs(n.StartUT - undock) < 0.01 && Tree.Recordings.TryGetValue(n.HeadLegId ?? "", out Recording r)
+                    && r.VesselPersistentId == Stations[0].Pid;
+                if (n.IsSelectable && (n.EndUT <= undock + 0.01 || stationAfter)) m.ExcludedIntervalKeys.Add(n.HeadLegId);
+                LeaveOutBefore(n.Children, undock, m);
+            }
         }
 
         /// <summary>The supply route the route window would offer for the flight, switched on at the recording's end; null with

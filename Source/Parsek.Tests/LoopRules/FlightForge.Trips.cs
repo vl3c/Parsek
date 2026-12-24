@@ -8,7 +8,7 @@ namespace Parsek.Tests.LoopRules
     /// way (<see cref="ForgeTransfer"/>).</summary>
     internal sealed partial class FlightForge
     {
-        private const int LeaveSteps = 60, FlightSteps = 14, MoonSteps = 16;
+        private const int LeaveSteps = 60, FlightSteps = 14, MoonSteps = 16, MoonPlaces = 36;
 
         private void GoTo(int i, int j)
         {
@@ -126,8 +126,10 @@ namespace Parsek.Tests.LoopRules
             List<ForgeTransfer.Node> nodes = NodesOf(orbit, i, j);
             int n = nodes.Count;
             var way = new ForgeTransfer(sky, nodes);
-            string common = sky.CommonParent(nodes[0].Body, nodes[1].Body), lastCommon = sky.CommonParent(nodes[n - 2].Body, nodes[n - 1].Body);
-            bool freeStart = common == body;
+            bool pastOnWayOut = n > 2 && sky.CommonParent(body, nodes[1].Body) == body;
+            bool[] beside = nodes.Select((x, k) => PassesMoonBeside(nodes, k)).ToArray();
+            string common = sky.CommonParent(nodes[0].Body, nodes[beside.Skip(1).TakeWhile(x => x).Count() + 1].Body), lastCommon = sky.CommonParent(nodes[n - 2].Body, nodes[n - 1].Body);
+            bool freeStart = common == body && !beside.Any(x => x);
             double lap = orbit.Period;
             var tries = new List<double[]>();
             string why = null;
@@ -142,7 +144,12 @@ namespace Parsek.Tests.LoopRules
                 return double.PositiveInfinity;
             }
 
-            if (freeStart && nodes[n - 1].Body != common)
+            if (beside.Any(x => x))
+            {
+                tries.Add(planned != null ? (double[])planned.Clone() : PastMoons(orbit, i, j, from, nodes, beside, Cost));
+                if (planned != null && pastOnWayOut) LeaveToMoon(orbit, nodes[1].Body, 0.0, tries[0], from);
+            }
+            else if (freeStart && nodes[n - 1].Body != common)
                 tries = planned == null ? Coarse(nodes, common, from, double.NaN, double.NaN)
                     // The same place of the orbit against the other body, on a lap the ship can still use.
                     : Coarse(nodes, common, from, 1.1 * lap, planned[1] - planned[0]);
@@ -185,7 +192,8 @@ namespace Parsek.Tests.LoopRules
             double[] step = new double[n];
             for (int k = 0; k < n; k++) step[k] = 0.04 * (best[n - 1] - best[0]);
             if (!freeStart && planned != null) step[0] = 0.0;
-            if (freeStart) step[0] = 0.02 * Math.Min(lap, orbit.Period);
+            if (freeStart || pastOnWayOut) step[0] = 0.02 * lap;
+            for (int k = 1; k < n; k++) if (beside[k]) step[k] = 0.01 * sky.OrbitOf(nodes[k].Body).Period;
             if (nodes[n - 1].Body == lastCommon) step[n - 1] = 0.0;
             for (int round = 0; round < 7; round++)
             {
@@ -203,13 +211,88 @@ namespace Parsek.Tests.LoopRules
             if (double.IsInfinity(cost)) throw Cannot("no way from " + body + " to " + nodes[n - 1].Body + ": " + why);
 
             Stop to = stops[j];
-            Cost(best);
             if (arcs != null && to.Kind == StopKind.Ground && !double.IsNaN(to.Lon)) TurnToSite(way, nodes[n - 1], to, best, Cost);
             // The ship cannot burn before it is there; the same place comes round a lap later.
-            if (nodes[0].UT < from && !freeStart) { best[0] = nodes[0].UT + lap; Cost(best); }
+            if (!freeStart && nodes[0].UT < from)
+            {
+                double first = nodes[0].UT;
+                for (int k = 1; k <= 6; k++)
+                {
+                    best[0] = first + k * lap;
+                    if (!double.IsInfinity(Cost(best)) && nodes[0].UT >= from) break;
+                }
+            }
             for (int k = 0; k < n; k++) nodes[k].UT = best[k];
             if (!way.Solve(arcs)) throw Cannot(way.Why);
             return way;
+        }
+
+        // A pass by a moon of the planet the ship is leaving or reaching.
+        private bool PassesMoonBeside(List<ForgeTransfer.Node> nodes, int k)
+        {
+            if (nodes[k].Kind != ForgeTransfer.NodeKind.Pass) return false;
+            string planet = sky.Parent(nodes[k].Body);
+            return planet != sky.World.Root && (sky.Chain(nodes[k - 1].Body).Contains(planet) || sky.Chain(nodes[k + 1].Body).Contains(planet))
+                && sky.CommonParent(nodes[k - 1].Body, nodes[k + 1].Body) != planet;
+        }
+
+        /// <summary>The way without those passes is timed first; then each such moon is looked for along the path near its
+        /// planet over one of its laps, with the trip's end (or start) moved so that the moon is there.</summary>
+        private double[] PastMoons(ForgeConic orbit, int i, int j, double from, List<ForgeTransfer.Node> nodes, bool[] beside, Func<double[], double> cost)
+        {
+            Stop[] all = stops;
+            var plain = new List<Stop>(all);
+            int left = j;
+            for (int k = nodes.Count - 2; k >= 1; k--)
+                if (beside[k]) { plain.RemoveAt(i + k - 1); left--; }
+            ForgeTransfer direct;
+            try { stops = plain.ToArray(); direct = Search(orbit, i, left, from, null, null); }
+            finally { stops = all; }
+
+            var t = new double[nodes.Count];
+            for (int k = 0, d = 0; k < t.Length; k++) if (!beside[k]) t[k] = direct.Nodes[d++].UT;
+            for (int k = 1; k < t.Length - 1; k++)
+            {
+                if (!beside[k]) continue;
+                bool leaving = sky.Chain(nodes[k - 1].Body).Contains(sky.Parent(nodes[k].Body));
+                ForgeConic moon = sky.OrbitOf(nodes[k].Body);
+                double best = double.PositiveInfinity, fall = moon.Sma / Math.Sqrt(2.0 * moon.Mu / moon.Sma), first = t[0];
+                double fast = leaving ? direct.Nodes[0].VOut.magnitude : 0.0;
+                double[] found = null;
+                int places = leaving ? MoonPlaces : MoonPlaces / 2;
+                for (int s = 0; s < places; s++)
+                    for (int f = 0; f < 3; f++)
+                    {
+                        double[] u = (double[])t.Clone();
+                        if (leaving)
+                        {
+                            u[k] = first + moon.Period * s / places;
+                            LeaveToMoon(orbit, nodes[k].Body, fast * (0.8 + 0.2 * f), u, from);
+                        }
+                        else
+                        {
+                            u[k + 1] += moon.Period * s / places;
+                            u[k] = u[k + 1] - fall * (0.35 + 0.3 * f);
+                        }
+                        double c = cost(u);
+                        if (c < best) { best = c; found = u; }
+                    }
+                if (found == null) throw Cannot("no way past " + nodes[k].Body);
+                t = found;
+            }
+            return t;
+        }
+
+        // The burn for the pass of t[1]: where the way up to the moon starts that has its lowest point on the orbit and this speed
+        // left at the planet's edge.
+        private void LeaveToMoon(ForgeConic orbit, string moonBody, double edgeSpeed, double[] t, double from)
+        {
+            ForgeConic moon = sky.OrbitOf(moonBody);
+            double r = moon.Pos(t[1]).magnitude, edge = sky.Soi(sky.Parent(moonBody));
+            ForgeSky.Pass up = ForgeSky.PassOf(orbit.Mu, orbit.Sma, r, Math.Sqrt(edgeSpeed * edgeSpeed + 2.0 * orbit.Mu * (1.0 / r - 1.0 / edge)));
+            Vector3d to = ForgeSky.NormalThrough(moon.Pos(t[1]), orbit.W), back = Vector3d.Cross(orbit.W, to);
+            double at = TimeAt(orbit, Math.Cos(up.EdgeAnomaly) * to - Math.Sin(up.EdgeAnomaly) * back, t[1] - up.Seconds - 0.5 * orbit.Period);
+            t[0] = Math.Max(at, at + orbit.Period * Math.Ceiling((from - at) / orbit.Period));
         }
 
         // A direct landing at a named place: the body turns it under the way in, so the arrival moves by that turn.

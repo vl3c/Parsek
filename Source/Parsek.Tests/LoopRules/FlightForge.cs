@@ -109,7 +109,7 @@ namespace Parsek.Tests.LoopRules
         private readonly List<Piece> pieces = new List<Piece>();
         private readonly List<ForgedEvent> events = new List<ForgedEvent>();
         private readonly List<ForgedStation> stations = new List<ForgedStation>();
-        private readonly Stop[] stops;
+        private Stop[] stops;
 
         private At at;
         private double now;
@@ -121,12 +121,12 @@ namespace Parsek.Tests.LoopRules
         private double[] plan; // the times of the next trip's nodes, when the stay before it was timed for its window
 
         private const double MaxAcceleration = 12.0;
-        private const double ApproachStartMeters = 2000.0;
+        private const double ApproachStartMeters = 2000.0, TrailSeconds = 150.0;
         private static readonly Vector3d Up = new Vector3d(0.0, 0.0, 1.0);
 
         private FlightForge(LoopWorld world, Stop[] stops) { this.world = world; sky = new ForgeSky(world); this.stops = stops; }
 
-        /// <summary>The flight, its first stop not before <paramref name="notBeforeUT"/>. Its rows are cut by the product's own
+        /// <summary>The flight, in its first window from <paramref name="notBeforeUT"/> on. Its rows are cut by the product's own
         /// commit pass, which needs an empty <see cref="RecordingStore"/> and leaves it empty.</summary>
         internal static ForgedFlight Forge(LoopWorld world, double notBeforeUT, params Stop[] stops)
         {
@@ -149,7 +149,8 @@ namespace Parsek.Tests.LoopRules
                 case StopKind.Ground:
                     at = At.Ground; lat = first.Lat; lon = first.Lon; alt = first.Altitude;
                     if (double.IsNaN(lat)) { lat = 0.0; lon = 0.0; }
-                    Stay(1, first.WaitSeconds);
+                    now = ReadyBy(1, now + first.WaitSeconds) - first.WaitSeconds;
+                    Stay(1, first.WaitSeconds, timed: true);
                     break;
                 case StopKind.Orbit:
                     conic = StartOrbitConic(first, sky.Radius(body) + first.Altitude);
@@ -161,9 +162,12 @@ namespace Parsek.Tests.LoopRules
                 case StopKind.Station:
                     // A flight that starts at a station has its own dock with it on record, as the route fixtures do.
                     conic = StartOrbitConic(first, sky.Radius(body) + first.Altitude);
-                    at = At.Orbit; least = now;
+                    at = At.Orbit;
+                    now = ReadyBy(1, now + TrailSeconds + first.WaitSeconds) - TrailSeconds - first.WaitSeconds;
+                    conic = StartOrbitConic(first, sky.Radius(body) + first.Altitude);
+                    least = now;
                     Trail(first);
-                    Stay(1, first.WaitSeconds);
+                    Stay(1, first.WaitSeconds, timed: true);
                     break;
                 default: throw Cannot("it starts with " + first.Kind);
             }
@@ -198,9 +202,10 @@ namespace Parsek.Tests.LoopRules
         private ForgedStation Known(string name) => stations.Find(x => x.Name == name);
 
         // The stay at the stop just reached: the wait asked for, and for a trip that needs a window the wait for it.
-        private void Stay(int next, double wait)
+        // The first stay is timed before the recording starts, so a recording never opens with the wait for its window.
+        private void Stay(int next, double wait, bool timed = false)
         {
-            double until = ReadyBy(next, now + wait);
+            double until = timed ? now + wait : ReadyBy(next, now + wait);
             if (at == At.Ground)
                 Add(new Piece { Kind = PieceKind.Ground, Body = body, StartUT = now, EndUT = until, Lat = lat, Lon = lon, Alt = alt });
             else
@@ -257,13 +262,12 @@ namespace Parsek.Tests.LoopRules
             ForgedStation known = s.Kind == StopKind.Station ? Known(s.Name) : null;
             if (at == At.Ground)
             {
-                Stop up = s;
                 double low = LowOrbit(body);
                 double r = s.Kind == StopKind.Orbit ? rp
                     : s.Kind == StopKind.Station ? sky.Radius(body) + Math.Max(low, 0.8 * (known != null ? known.Conic.PeR - sky.Radius(body) : s.Altitude))
                     : sky.Radius(body) + low;
                 if (known != null) ClimbInto(known.Conic.W, r);
-                else Climb(r, up.IncDeg);
+                else Climb(r, s.Kind == StopKind.Ground && !double.IsNaN(s.Lat) ? Math.Abs(s.Lat) + 0.5 : s.IncDeg);
                 if (s.Kind == StopKind.Orbit)
                 {
                     least = now + s.Laps * conic.Period;
@@ -439,7 +443,7 @@ namespace Parsek.Tests.LoopRules
         private void Dock(ForgedStation st, double meetUT)
         {
             ForgeConic ship = conic, goal = st.Conic;
-            double start = now, seconds = 150.0;
+            double start = now, seconds = TrailSeconds;
             if (!double.IsNaN(meetUT))
             {
                 double lo = Math.Max(now, meetUT - 0.25 * ship.Period), hi = meetUT;
@@ -609,12 +613,12 @@ namespace Parsek.Tests.LoopRules
             if (!double.IsNaN(s.Lat))
             {
                 double step = from.Period / 90.0, bestT = t, best = double.PositiveInfinity;
-                double spin = sky.SpinRate(body), limit = Math.Max(3.0 * from.Period, 1.1 * 2.0 * Math.PI / Math.Max(1e-12, Math.Abs(spin)));
+                double spin = sky.SpinRate(body), limit = Math.Max(3.0 * from.Period, 12.0 * Math.PI / Math.Max(1e-12, Math.Abs(spin)));
                 for (double u = t; u < t + Math.Min(limit, 400.0 * from.Period); u += step)
                 {
                     double b = Beside(u);
                     if (b < best) { best = b; bestT = u; }
-                    else if (best < 0.05 && b > 2.0 * best) break;
+                    else if (best < 0.03 && b > 0.06) break;
                 }
                 double unused = 0.0;
                 Refine(ref bestT, ref unused, step, 0.0, (x, _) => Beside(x));
