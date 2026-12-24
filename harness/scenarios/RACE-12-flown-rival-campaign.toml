@@ -4,7 +4,8 @@ tier = "operator"
 # =====================================================================================
 # A RIVAL WHOSE FLIGHT WAS REALLY FLOWN: LAUNCH, STAGING, ORBIT, REENTRY AND LANDING IN THIS PLAYER'S GAME
 # (multiplayer T-33; docs/dev/plans/multiplayer/test-and-harness.md; design
-# docs/dev/design-competitive-multiplayer.md 7.4, 7.7, 15.10). AUTHORED 2026-12-24, NEVER FLOWN.
+# docs/dev/design-competitive-multiplayer.md 7.4, 7.7, 15.10). AUTHORED 2026-12-24, LIVE-PROVEN
+# the same day on its first flight (`2026-12-24_0232`, 200 s, at a2be6fe8f).
 #
 # WHAT IT PROVES. RACE-2 and RACE-3 play folders that a generator wrote. Here the shared folder is the one
 # RCA-1-first-orbit left (`2026-12-24_0054`, `fixtures/race/flown-orbit`): what KSP recorded, Parsek cut and
@@ -33,10 +34,16 @@ tier = "operator"
 #   - a ghost missing at its date with `lane=on`: read its `lane verdict` lines; `pending` means the seconds
 #     after the warp were too short for the files, `unplayable` is a product defect.
 #   - an `iconAlt` outside its window by a few hundred metres on the climb: the warp ended late; the lane's own.
-#     `alt` is not pinned: 50 km and more away a ghost is not placed in every frame, and it reads an old height.
+#     `alt` is not pinned, and an `alt` that stands still while `iconAlt` climbs is by design. `alt` is the height
+#     at which the ghost itself was last placed, and a ghost hidden for its distance (50 km and more) is not
+#     placed (GhostPlaybackEngine.InRangeRender.cs, the `hiddenByZone` return). It is placed while the game warps
+#     and just before a part event that changes its look, so each reading can be older by another amount: 890 m
+#     beside an icon at 1496 m and then 3535 m on the climb, in the first flight. `mesh=true` far away is its
+#     model kept loaded, hidden, after a warp. Its distance comes from the recording in every frame, so it is
+#     placed again as soon as somebody is near.
 #
 # TIME. One boot, one new game, one launch, warps of 43000 s at the fastest rate the ground allows and about
-# 80 s at normal speed: 170 to 200 s expected.
+# 80 s at normal speed: 200 s measured.
 #
 # FAST-LANE CHECKLIST (harness/README.md): (1) reuse - the flight is RCA-1's, nothing is flown again;
 # (2) explicit UTs, each at least 5 s after its event; (3)-(5) no burns or coasts, normal speed only around
@@ -46,7 +53,7 @@ tier = "operator"
 # =====================================================================================
 description = "A rival's really flown orbit from a shared race folder in this player's game (multiplayer T-33): Dan joins the race Ana flew in, holds none of her firsts, and sees her ship climb, circle Kerbin, come down and go when it was recovered, each piece of its recording taking over from the one before."
 instanceProfile = "stock-tree"
-tags = ["race", "RACE-12", "career", "new-game", "editor", "rivals", "pending-flight"]
+tags = ["race", "RACE-12", "career", "new-game", "editor", "rivals"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/fresh-career"

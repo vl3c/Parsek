@@ -1202,7 +1202,7 @@ the B2 shape (B2 has 1 PASS in 11 index rows and needs a pad craft a created rac
   its own was needed, and the lane is the other half: a third player joins that race and has Ana's
   ship in his own game from its climb to its recovery, seam-only. The structure facets
   are declared and report-only. `Race12LaneLogTests` holds the lane's patterns to the game's own join,
-  import and flight data.
+  import and flight data. Green on its first flight, `2026-12-24_0232` (200 s).
 - **Proof:** the lane; T-59's cells.
 - **Registers:** catalog, fixtures README, status.
 - **Size:** S. **Depends on:** R1-10, T-21, R3E-16, T-59. **PC:** yes.
