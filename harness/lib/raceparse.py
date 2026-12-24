@@ -61,8 +61,8 @@ from __future__ import annotations
 import fnmatch
 import os
 import re
-from dataclasses import dataclass
-from typing import Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, Union
+from dataclasses import dataclass, replace
+from typing import Dict, FrozenSet, Iterable, List, Mapping, Optional, Sequence, Tuple, Union
 
 import racefolder
 import racestructure
@@ -954,6 +954,7 @@ _SAVE_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
 # and RaceLinkCodec.KeyPlayerId (test_raceparse.RaceMarkSourceSyncTests).
 RACE_MARK_SCENARIO = "ParsekRaceScenario"
 RACE_MARK_PLAYER_KEY = "playerId"
+RACE_MARK_RACE_KEY = "raceId"
 
 # Save-relative directories the HARNESS writes into a produced save (the offline
 # analyzer's analysis/ folder). Never the game's output, so the scan skips them; a
@@ -1027,10 +1028,11 @@ def _same_session_problems(where: str, pair) -> List[str]:
 def own_player_id(save_text: Optional[str]) -> Tuple[Optional[str], str]:
     """``(own player id, problem)`` from a produced save's persistent.sfs text.
 
-    No race mark: ``(None, "")``, a save that is in no race, so every player of the
-    shared folder is a rival to it. One mark with one non-empty ``playerId``: that
-    id. Anything else (no file, a file that does not parse, two marks, a mark with no
-    or two ids) is a problem: the scan cannot tell own ids from rival ids."""
+    No race mark, or a node that names neither a race nor a player:
+    ``(None, "")``, a save that is in no race, so every player of the shared folder is a
+    rival to it. One mark with one non-empty ``playerId``: that
+    id. Anything else (no file, a file that does not parse, two marks, a mark of a race
+    with no id, an empty one or two) is a problem: the scan cannot tell own ids from rival ids."""
     if save_text is None:
         return None, "no %s" % SAVE_FILE
     parsed = saveparse.parse_sfs(save_text)
@@ -1043,6 +1045,8 @@ def own_player_id(save_text: Optional[str]) -> Tuple[Optional[str], str]:
         return None, ""
     if len(marks) > 1:
         return None, "%d SCENARIO nodes named %s" % (len(marks), RACE_MARK_SCENARIO)
+    if not any(marks[0].values_named(key) for key in (RACE_MARK_PLAYER_KEY, RACE_MARK_RACE_KEY)):
+        return None, ""
     ids = [v for v in marks[0].values_named(RACE_MARK_PLAYER_KEY) if v]
     if len(ids) != 1:
         return None, ("the %s node carries %d non-empty %s values"
@@ -1189,11 +1193,15 @@ def read_witness(files: Mapping[str, bytes],
 @dataclass(frozen=True)
 class RaceSaveInput:
     """One produced save as the shell read it: ``files`` from ``read_save_tree``
-    (None when the save could not be read at all) and every read problem."""
+    (None when the save could not be read at all) and every read problem. ``host_ids``
+    are the recordings and missions of the campaign fixture a race was laid over
+    (``host_flight_ids``): every player who starts from that fixture has them, so in such
+    a race they are nobody's own and no sign of a leak."""
 
     label: str
     files: Optional[Mapping[str, bytes]]
     problems: Tuple[str, ...] = ()
+    host_ids: FrozenSet[str] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -1340,6 +1348,11 @@ def _scan_one_save(save: RaceSaveInput, folder_listing: Sequence[str]) -> RaceSa
                               errors=tuple(save.problems) + ("own player: " + problem,))
     scanned = {p: d for p, d in files.items() if not is_harness_written_path(p)}
     rivals = collect_rival_ids(folder_listing, own)
+    if save.host_ids:
+        rivals = replace(
+            rivals,
+            recording_ids=tuple(i for i in rivals.recording_ids if i not in save.host_ids),
+            tree_ids=tuple(i for i in rivals.tree_ids if i not in save.host_ids))
     res = leak_scan_files(scanned, rivals, read_errors=save.problems)
     return RaceSaveReport(save.label, res.status, own_player=own,
                           ids_scanned=res.ids_scanned, files_scanned=res.files_scanned,
@@ -1358,7 +1371,26 @@ def save_facts_of(save: RaceSaveInput) -> Optional[racefolder.SaveFacts]:
     own, problem = own_player_id(text)
     if problem:
         return None
-    return racefolder.save_facts(save.label, own, saveparse.parse_sfs(text).root, own_mirror(files))
+    return replace(
+        racefolder.save_facts(save.label, own, saveparse.parse_sfs(text).root, own_mirror(files)),
+        host=frozenset(save.host_ids))
+
+
+def host_flight_ids(spec: Mapping, harness_root: str) -> FrozenSet[str]:
+    """The committed recording and mission ids in the fixture a spec's
+    ``[fixture.raceOverlay]`` is laid over (``RaceSaveInput.host_ids``). A chained lane's
+    fixture is a later save of the same campaign, so it has the first one's too. Empty for a
+    spec without an overlay, whose race began as a new game."""
+    fixture = spec.get("fixture") or {}
+    if "raceOverlay" not in fixture:
+        return frozenset()
+    path = os.path.join(harness_root, str(fixture.get("saveTemplate") or ""), SAVE_FILE)
+    try:
+        with open(path, "r", encoding="utf-8", errors="replace") as fh:
+            root = saveparse.parse_sfs(fh.read()).root
+    except OSError:
+        return frozenset()
+    return racefolder.save_facts("", None, root).committed if root is not None else frozenset()
 
 
 def own_mirror(files: Mapping[str, bytes]) -> Dict[str, bytes]:

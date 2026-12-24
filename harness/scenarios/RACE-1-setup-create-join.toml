@@ -4,8 +4,12 @@ tier = "operator"
 # =====================================================================================
 # A RACE IS CREATED, THREE PLAYERS JOIN IT, AND THE GAME GOES BACK TO SINGLE PLAYER
 # (multiplayer T-13, docs/dev/plans/multiplayer/test-and-harness.md; design
-# docs/dev/design-competitive-multiplayer.md 7.2). AUTHORED 2026-12-22, FLOWN RED ONCE
-# (`2026-12-23_0626`, on the Reconcile pattern alone: it was older than R2-02's move at the start).
+# docs/dev/design-competitive-multiplayer.md 7.2). LIVE-PROVEN 2026-12-23: `2026-12-23_1005`
+# at 422c41a58, and `2026-12-23_1147` (90 s) with the race content table race-content-1; the same
+# lane with ReStock and ReStock+ in the copy, `2026-12-23_1149`. Red before that on a pattern older than
+# R2-02 (`2026-12-23_0626`) and on the seam (todo SEAM-NEWGAME-BEFORE-START-SAVE);
+# red since (`2026-12-23_1936`) on patterns older than the sharing right after a create or a join,
+# corrected below: a green flight with them is owed.
 #
 # WHAT IT PROVES, in the live game and on a real shared folder (`${raceShared}`):
 #   create     A race save is made and started, and the race is in the folder. The save comes
@@ -50,9 +54,9 @@ tier = "operator"
 # step is deterministic, retry none; (7) recordings {0,0}; (8) operator, as every race lane;
 # (9) flight_efficiency.py is owed after the first flight.
 # =====================================================================================
-description = "A race created and joined (multiplayer T-13, AUTHORED, NEVER FLOWN): from a career save the race is created as A, joined as B, C and D with sites 1 to 3 and four looks, refused for a fifth player, a taken name, a taken look, a second race and an empty folder; B starts over in its seat; then the career save loads with no race mark and A's race save with its race."
+description = "A race created and joined (multiplayer T-13, LIVE-PROVEN 2026-12-23): from a career save the race is created as A, joined as B, C and D with sites 1 to 3 and four looks, refused for a fifth player, a taken name, a taken look, a second race and an empty folder; B starts over in its seat; then the career save loads with no race mark and A's race save with its race."
 instanceProfile = "stock-tree"
-tags = ["race", "RACE-1", "career", "main-menu", "new-game", "save-switch", "pending-flight"]
+tags = ["race", "RACE-1", "career", "main-menu", "new-game", "save-switch"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/fresh-career"
@@ -139,10 +143,10 @@ required = [
   # and no recording. The mods of one install do not differ from themselves. Each game shares an
   # empty standing soon after it starts, so every joiner comes to somebody who has shared
   # (`late=true`), and Ana's name is no longer one that `nothing-shared` is said of.
-  "\\[Race\\] Create: raceId=race_[0-9a-f]{32} playerId=(p_[0-9a-f]{32}) save=fresh-career-a slot=0 look=0 mode=CAREER partSets=none contentTable=\\S+ unscored=on wrote=save,players/\\1/player\\.cfg,race\\.cfg testGame=true",
-  "\\[Race\\] Join: raceId=race_[0-9a-f]{32} playerId=(p_[0-9a-f]{32}) save=fresh-career-b slot=1 look=1 mode=CAREER partSets=none contentTable=\\S+ unscored=on wrote=save,players/\\1/player\\.cfg late=true onlyUntouchedFirsts=false setsMissing=none modsMissing=none modsExtra=none modsChanged=none",
-  "\\[Race\\] Join: raceId=race_[0-9a-f]{32} playerId=(p_[0-9a-f]{32}) save=fresh-career-c slot=2 look=2 mode=CAREER partSets=none contentTable=\\S+ unscored=on wrote=save,players/\\1/player\\.cfg late=true onlyUntouchedFirsts=false ",
-  "\\[Race\\] Join: raceId=race_[0-9a-f]{32} playerId=(p_[0-9a-f]{32}) save=fresh-career-d slot=3 look=3 mode=CAREER partSets=none contentTable=\\S+ unscored=on wrote=save,players/\\1/player\\.cfg late=true onlyUntouchedFirsts=false ",
+  "\\[Race\\] Create: raceId=race_[0-9a-f]{32} playerId=(p_[0-9a-f]{32}) save=fresh-career-a slot=0 look=0 mode=CAREER partSets=none contentTable=race-content-[0-9]+ unscored=on wrote=save,players/\\1/player\\.cfg,race\\.cfg testGame=true",
+  "\\[Race\\] Join: raceId=race_[0-9a-f]{32} playerId=(p_[0-9a-f]{32}) save=fresh-career-b slot=1 look=1 mode=CAREER partSets=none contentTable=race-content-[0-9]+ unscored=on wrote=save,players/\\1/player\\.cfg late=true onlyUntouchedFirsts=false setsMissing=none modsMissing=none modsExtra=none modsChanged=none",
+  "\\[Race\\] Join: raceId=race_[0-9a-f]{32} playerId=(p_[0-9a-f]{32}) save=fresh-career-c slot=2 look=2 mode=CAREER partSets=none contentTable=race-content-[0-9]+ unscored=on wrote=save,players/\\1/player\\.cfg late=true onlyUntouchedFirsts=false ",
+  "\\[Race\\] Join: raceId=race_[0-9a-f]{32} playerId=(p_[0-9a-f]{32}) save=fresh-career-d slot=3 look=3 mode=CAREER partSets=none contentTable=race-content-[0-9]+ unscored=on wrote=save,players/\\1/player\\.cfg late=true onlyUntouchedFirsts=false ",
   "newgame complete action=create [^\\n]* save=fresh-career-a scene=SPACECENTER [\\s\\S]*?listhandles kind=committed count=0 [\\s\\S]*?MISSIONMARK label=race1-a ut=",
   "newgame complete action=join [^\\n]* save=fresh-career-b scene=SPACECENTER [\\s\\S]*?listhandles kind=committed count=0 [\\s\\S]*?MISSIONMARK label=race1-b ut=",
   "newgame complete action=join [^\\n]* save=fresh-career-c scene=SPACECENTER [\\s\\S]*?listhandles kind=committed count=0 [\\s\\S]*?MISSIONMARK label=race1-c ut=",
@@ -167,7 +171,7 @@ required = [
   "MISSIONMARK label=race1-d ut=[\\s\\S]*?racesetup rejected reason=race-full[\\s\\S]*?MISSIONMARK label=race1-full ut=",
 
   # ---- B starts over: the same seat, a new save, and still four players ----
-  "\\[Race\\] Join: raceId=(race_[0-9a-f]{32}) playerId=(p_[0-9a-f]{32}) save=fresh-career-b [\\s\\S]*?\\[Race\\] StartOver: raceId=\\1 playerId=\\2 save=fresh-career-b2 slot=1 look=1 mode=CAREER partSets=none contentTable=\\S+ unscored=on wrote=save late=true onlyUntouchedFirsts=false [\\s\\S]*?racecommand status: [^\\n]* playerId=\\2 slot=1 session=true race=Mun or Bust testGame=true name=Bob look=1 lastSync=(?:none|\\d{4}-\\S+Z) folder=ok seats=4 [\\s\\S]*?MISSIONMARK label=race1-b2 ut=",
+  "\\[Race\\] Join: raceId=(race_[0-9a-f]{32}) playerId=(p_[0-9a-f]{32}) save=fresh-career-b [\\s\\S]*?\\[Race\\] StartOver: raceId=\\1 playerId=\\2 save=fresh-career-b2 slot=1 look=1 mode=CAREER partSets=none contentTable=race-content-[0-9]+ unscored=on wrote=save late=true onlyUntouchedFirsts=false [\\s\\S]*?racecommand status: [^\\n]* playerId=\\2 slot=1 session=true race=Mun or Bust testGame=true name=Bob look=1 lastSync=(?:none|\\d{4}-\\S+Z) folder=ok seats=4 [\\s\\S]*?MISSIONMARK label=race1-b2 ut=",
 
   # ---- single player again, then A's race again: the same race and the same player ----
   "MISSIONMARK label=race1-b2 ut=[\\s\\S]*?\\[Race\\] Gate: not a race save reason=no-mark scene=SPACECENTER mark=False active=False[\\s\\S]*?racecommand status: mark=false active=false reason=no-mark session=false[\\s\\S]*?MISSIONMARK label=race1-single ut=",

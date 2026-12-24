@@ -33,6 +33,8 @@ namespace Parsek
         /// <summary>Most track sections and orbit segments together. Playback walks the lists of a flight
         /// in every frame it is drawn; the largest recording of the committed fixture saves holds 376.</summary>
         internal const int MaxSpans = 5000;
+        /// <summary>Most flights of one mission.</summary>
+        internal const int MaxTreeFlights = 2000;
         /// <summary>
         /// The most that loading one flight may cost its reader, about a third of a second at the worst. A
         /// unit is one visit of a section, a segment, a sample or a time span, up to about a hundred

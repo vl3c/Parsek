@@ -333,6 +333,8 @@ namespace Parsek
             timeLeft = null;
             view = board == null ? null
                 : RaceBoardPresentation.Build(board, rules, race.Session.Link.PlayerId, race.IsRivalShown, race.Final, !showNow);
+            if (view != null)
+                view.UncountedInstalled = race.UncountedInstalledParts;
             // Last, so that a fault in it is seen in every frame and not as a race without a board.
             viewOf = board;
         }
@@ -355,6 +357,9 @@ namespace Parsek
                 SpaceRaceText.ByMilestone, SpaceRaceText.ByMilestoneHover);
             DrawTabButton(new Rect(0f, RowHeight, ViewButtonWidth, RowHeight), SpaceRaceTab.Dates,
                 SpaceRaceText.ByDate, SpaceRaceText.ByDateHover);
+            Text(new Rect(0f, (HeaderLines - 2) * RowHeight, SpaceRaceColumns.MilestoneWidth, RowHeight),
+                new GUIContent(SpaceRaceText.UncountedInstalled(view.UncountedInstalled),
+                    SpaceRaceText.UncountedInstalledHover(view.UncountedInstalled)), cell);
             Text(new Rect(0f, (HeaderLines - 1) * RowHeight, SpaceRaceColumns.MilestoneWidth, RowHeight),
                 SpaceRaceText.OpenFirsts(view.OpenFirsts), cell);
             Text(new Rect(columns.PointsX, (HeaderLines - 1) * RowHeight, SpaceRaceColumns.PointsWidth, RowHeight),
@@ -405,7 +410,7 @@ namespace Parsek
             line.y += RowHeight;
             Text(line, SpaceRaceText.Score(player), cell);
             line.y += RowHeight;
-            Text(line, new GUIContent(SpaceRaceText.Frontier(player), SpaceRaceText.FrontierHover), cell);
+            Text(line, new GUIContent(SpaceRaceText.Frontier(player), SpaceRaceText.FrontierHover(player)), cell);
             line.y += RowHeight;
             Text(line, new GUIContent(SpaceRaceText.Site(player), SpaceRaceText.SiteHover), cell);
         }

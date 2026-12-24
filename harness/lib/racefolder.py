@@ -270,7 +270,7 @@ STANDING = _allowed(STANDING=_allowed(
     FLAGS=_allowed(F=_allowed(
         "recordingId site placedBy plaque flagUrl body lat lon alt rot ut pickupUT")),
     NAMES=_allowed(VESSEL=_NAMED, MISSION=_NAMED),
-    DISCLOSURE=_allowed(SAVE_MARK=_MARK, MOD_LIST=MOD_LIST, DIFFICULTY=DIFFICULTY),
+    DISCLOSURE=_allowed("testTooling contentDiffers", SAVE_MARK=_MARK, MOD_LIST=MOD_LIST, DIFFICULTY=DIFFICULTY),
     SEEN=_allowed(RIVAL=_allowed("playerId seq hash"))))
 
 # RaceTreeFile.Shared and RaceExportSource.AddProofs.
@@ -284,7 +284,7 @@ TREE = _allowed(
             "tOrbLan tOrbArgPe tOrbMna tOrbEpoch tOrbBody terrainHeightAtEnd "
             "recordingFormatVersion recordingSchemaGeneration chainId chainIndex chainBranch "
             "isDebris parentAnchorRecordingId splitRuleVersion parentBranchPointId "
-            "childBranchPointId vesselPersistentId switchSegmentSessionId",
+            "childBranchPointId vesselPersistentId switchSegmentSessionId recordedVesselGuid",
             TERMINAL_POSITION=_POSITION, SURFACE_POSITION=_POSITION),
         BRANCH_POINT=_allowed("id ut type parentId childId")),
     PROOFS=_allowed(P=_allowed("id prec ghost")))
@@ -588,6 +588,8 @@ class SaveFacts:
     # Of missions that were committed once and are in the save only as flown on.
     flown_on: FrozenSet[str] = frozenset()
     shared: int = 0                             # standings the save says are in the folder
+    # Flights of the campaign fixture the race was laid over, which every player starts with.
+    host: FrozenSet[str] = frozenset()
 
 
 def _nodes_deep(node: saveparse.SfsNode, name: str) -> Iterable[saveparse.SfsNode]:
@@ -968,6 +970,8 @@ class _Scan:
             if facts.player:
                 for own in facts.committed | facts.uncommitted | facts.flown_on | {facts.player}:
                     self.owners.setdefault(own, set()).add(facts.player)
+        for own in frozenset().union(*(facts.host for facts in saves)):
+            self.owners.setdefault(own, set()).update(self.players)
         for player in self.players:
             self.owners.setdefault(player, set()).add(player)
         self.foreign: Dict[str, Optional["re.Pattern[str]"]] = {}

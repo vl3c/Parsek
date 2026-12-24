@@ -157,6 +157,8 @@ report; headline values only here.
   dates, are no vessels, and are still there after a rewind.
   RACE-4 (T-27) claims `isolation`: one session played from one save without rivals and with them leaves
   the same save.
+  RCA-1, RCB-1 and RCA-2 (T-50, T-53) claim `campaign`: two careers fly the scripted career's own
+  flights in one race, in turn, and a first changes hands to the earlier day.
 
 The existing 68 in-game test categories are the canary layer over these
 dimensions; the full list is in the mining report and in

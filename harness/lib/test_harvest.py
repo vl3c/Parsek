@@ -20,6 +20,7 @@ import gzip
 import os
 import sys
 import unittest
+from unittest import mock
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _TOOLS = os.path.join(os.path.dirname(_HERE), "tools")
@@ -878,6 +879,20 @@ class RaceFolderHarvestTests(_RaceHarvestBase):
         # the name the harvest wrote is one [fixture.race] can stage
         self.assertEqual([], hlib.validate_race_fixture(
             {"race": {"sharedFolder": "fixtures/race/flown-a"}}, ["flown-a"]))
+
+    def test_every_race_file_is_reached_by_its_long_path(self):
+        """On Windows `_io_path` gives the extended-length form; here a second slash stands for it."""
+        folder = self.make_race_folder()
+        os.makedirs(os.path.join(self.race_out, "deep"))
+        with mock.patch.object(harvest, "_io_path", lambda p: "/" + os.path.abspath(p)), \
+                mock.patch.object(harvest.shutil, "copy2", wraps=shutil.copy2) as copy, \
+                mock.patch.object(harvest.shutil, "rmtree", wraps=shutil.rmtree) as remove, \
+                mock.patch.object(harvest, "_digest", wraps=harvest._digest) as digest:
+            harvest.write_race_folder(harvest.check_race_folder(folder, "deep", False))
+        paths = [a for c in copy.call_args_list for a in c.args]
+        paths += [remove.call_args.args[0]] + [c.args[0] for c in digest.call_args_list]
+        self.assertGreater(copy.call_count, 3)
+        self.assertEqual([], [p for p in paths if not p.startswith("//")])
 
     def test_a_second_harvest_replaces_the_first(self):
         save = self.make_race_save()

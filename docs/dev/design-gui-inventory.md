@@ -3,6 +3,11 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2026-12-23, what does not score (owner rulings 2026-11-15, multiplayer R6-12, todo
+MP-NOT-SCORING-IN-WINDOW): the Space Race window (3.7d) marks a date with `p` (parts that do not count) and `m` (after
+something done to the whole save), says `not scoring` under a player whose KSP is not the game's, and counts the
+installed parts that do not count. No window, dialog, overlay or message.
+
 SURFACE CHANGE 2026-12-23, looped replays (owner, todo LOOP-REPLAY-OFFERS-WARP-TO-SPAWN): the
 Tracking Station ghost popup's `Warp to Spawn` is greyed on a looped mission's, supply route's or
 looped recording's replay, and its line reads `Recording: looped replay`; Real Spawn Control does not
@@ -1938,8 +1943,8 @@ Top to bottom:
 |---|---|
 | title line | the game's name, `<name> - Test game` for a test game; like the players' names it stands as typed, `<` and `>` included, for this window reads no rich text. At the right the real time left, `12d 4h left`, for a game with an end date; then `Ended`, and `Final` once the final board is worked out. Its hover gives the end in this PC's time: `Ends 10 Jan 2027, 22:00, your time.` |
 | the result (only with a final board) | `Ana wins with 14.00 points.`, `Joint winners: Ana and Carol, 9.50 points each.` or `Nobody holds a first.`, and two buttons: `Final board` (the window opens on it) and `Now`, which show the one or the other board below |
-| first column of the header | `By milestone` above `By date` (the chosen one stays pressed), and how many firsts nobody holds (`41 firsts open`) |
-| one block per player, in the player's color | the name, for a rival as the label of a switch that shows or hides that rival's flights (from the next scene on; greyed with a reason while race writes are held), after a `!` when that player's game has other mods or difficulty settings than the multiplayer game was made with, or when there is something to say about their shared files; `12.50 points, 5 firsts`; `at day 61`; `site 2, 520 m` (the stock site reads `KSC`) |
+| first column of the header | `By milestone` above `By date` (the chosen one stays pressed), and how many firsts nobody holds (`41 firsts open`). Between them, where there are any, `12 parts do not count`: the installed parts of the editor's tabs outside the part sets of the game, or with other values. Its hover gives the titles of the first ten: `Installed here, and a flight with one gets 0 points: LV-X2 Engine, Mk5 Pod +10.` |
+| one block per player, in the player's color | the name, for a rival as the label of a switch that shows or hides that rival's flights (from the next scene on; greyed with a reason while race writes are held), after a `!` when that player's game has other mods or difficulty settings than the multiplayer game was made with, or when there is something to say about their shared files; `12.50 points, 5 firsts`; `at day 61`, or `day 61, not scoring` while the player's tech tree, physics settings or planets are not the ones the game was made for, or once their game has come to a mark on the whole save, and the hover then says which: `Flights recorded in it now get 0 points: it has another tech tree.`, `Nothing scores from day 32 on: research under another tech tree.`; `site 2, 520 m` (the stock site reads `KSC`) |
 | by milestone | every first of the ladder under its body's name, one cell per player, and what the first is worth |
 | by date | every date of every player in the order of game time: date, player, milestone, points; `No milestone reached yet.` when there is none |
 | hover strip | two lines (`TooltipEchoBox`), then `Close` |
@@ -1953,15 +1958,22 @@ not read, `The rules of this game could not be read, so there is no board.`
 A cell reads `day 31`, with the time of day (`day 31, 2:14:05`) when another player's date in the row
 is on the same day, and `+2` when the player has two more dates there. The date that holds the first
 stands in black on the player's color, and in white on a pale one when the first is shared. A date that does not count is grey. Marks:
-`?` nothing shared proves it, `!` flown with a cheat, debug or test tool, `~` written by a newer Parsek and
+`?` nothing shared proves it, `!` flown with a cheat, debug or test tool or while the player's KSP was not the game's, `p` flown with parts that do not
+count, `m` after a mark on the whole save, `~` written by a newer Parsek and
 not checked here, `*` cannot be watched here because this game lacks the body; in a game with "No
 retakes" `s` flown after the player's game had seen a rival's (0 points) and `#` cannot be checked for that; after
 the end `>` first shared after it, and `<` shared before it but here more than an hour after it (it counts). (SURFACE CHANGE 2026-12-23:
-`!`, with the hover `0 points: flown with changed gravity.` and the like, multiplayer R6-01.)
+`!`, with the hover `0 points: flown with changed gravity.` and the like, multiplayer R6-01; `p` and `m`, multiplayer R6-12:
+`0 points: flown with parts outside this game's list: mod.engine.`, `0 points: flown with changed values: fuelTank.` and
+`0 points: after research under another tech tree on day 15.`, or `after a debug action outside a flight`. The parts are
+named as far as the strip holds them, the rest is a count; a flight's list holds the four earliest parts, so a full
+one ends with `or more`.)
 
 The hover of a player's name says when they shared last and names what differs (SURFACE CHANGE
 2026-12-23, multiplayer R6-05): `Other settings: reentry heat, CommNet. Other mods: MechJeb2 added, FAR
-missing, Parsek other version.`, and a count for what does not fit. Before that it says what is known of their
+missing, Parsek other version.`, and a count for what does not fit. Before them `Parsek's test tools ran in this
+game.` where they did (multiplayer R3E-15). First of all, because they decide points (multiplayer R6-12), `Nothing scores
+from day 15 on: research under another tech tree.` and `Has another tech tree, changed part values.` After these it says what is known of their
 shared files (multiplayer R6-06): `Files in Ana's folder were changed: a file is not what it was. The last good share
 counts.` (or `one share has two versions, as from two computers`, `the newest share is gone`, `two shares do not fit
 together`), `Saw another version of Bogdan's share 5 than you.` and `Plays with a newer Parsek: update yours to see

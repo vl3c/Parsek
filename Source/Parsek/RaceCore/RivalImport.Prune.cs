@@ -23,8 +23,29 @@ namespace Parsek
             int left = MostDeleted;
             foreach (RivalState rival in rivals.Values)
             {
+                DeleteStrayCopies(rival);
                 if (rival.Shared != null && rival.Record != null && IsOfThisRace(rival))
                     left -= Prune(rival, left);
+            }
+        }
+
+        /// <summary>
+        /// A standing or a join record that got here as the scene ended was never judged, and it is asked for again
+        /// only while it is of use. A rival has a few of them at the most.
+        /// </summary>
+        private void DeleteStrayCopies(RivalState rival)
+        {
+            string[] names;
+            if (!ports.Local.TryList(RacePaths.RivalIncoming(rival.CacheDir, "").TrimEnd('/'), OwnMirror.MaxEntries, out names, out _))
+                return;
+            foreach (string name in names)
+            {
+                RaceFileKind kind;
+                string whole = KeepRule.WholeName(name);
+                string shared = whole == RaceManifestCodec.PlayerFileName ? RacePaths.SharedPlayer(rival.PlayerId) + "/" + whole
+                    : KeepRule.IsOurs(name, out kind) && kind == RaceFileKind.Standing ? RacePaths.SharedStandings(rival.PlayerId) + "/" + whole : null;
+                if (shared != null && !open.ContainsKey(shared) && Discard(RacePaths.RivalIncoming(rival.CacheDir, name)) == null)
+                    ParsekLog.Info("RaceSync", "rival's stray copy deleted: player=" + rival.PlayerId + " file=" + name);
             }
         }
 

@@ -15,6 +15,11 @@ namespace Parsek
         /// Who saw a file only after it was changed cannot tell, and by this he takes the real one when it is back.
         /// </summary>
         internal string OtherProof;
+        /// <summary>
+        /// Its files were held against it, and none shows a part that it leaves out (RivalImport.Parts.cs). It never changes,
+        /// so it is not done again.
+        /// </summary>
+        internal bool PartsChecked;
     }
 
     /// <summary>A standing of a rival that is not used, and why.</summary>
@@ -41,6 +46,8 @@ namespace Parsek
         internal const string NodeSeen = "SEEN_STANDING";
         internal const string KeyFirstSeen = "firstSeenUtc";
         internal const string KeyOtherProof = "otherProof";
+        /// <summary>There only when it is true.</summary>
+        internal const string KeyPartsChecked = "partsChecked";
         /// <summary>By number and proof; other bytes under the number are judged anew.</summary>
         internal const string NodeRefused = "REFUSED";
         internal const string KeyReason = "reason";
@@ -61,6 +68,11 @@ namespace Parsek
         internal const string WordChain = "chain";
         /// <summary>The newest standing is gone.</summary>
         internal const string WordBackwards = "backwards";
+        /// <summary>
+        /// The player's own files show a part that keeps a flight from scoring, and the standing does not say it. The
+        /// right bytes of the standing do not settle it, only another one does.
+        /// </summary>
+        internal const string WordParts = "uncounted-parts-disagree";
 
         /// <summary>Of each kind of row in the file, which keeps it far under what its reader takes. The lowest numbers go first.</summary>
         internal const int MaxRows = 2000;
@@ -80,6 +92,9 @@ namespace Parsek
             SeenStanding seen;
             return Seen.TryGetValue(seq, out seen) ? seen.Proof : null;
         }
+
+        /// <summary>It is refused for what it says, so its own bytes being right does not settle it.</summary>
+        internal static bool IsForParts(RefusedStanding row) => row.Reason == Mark(WordParts);
 
         internal RefusedStanding RefusalOf(int seq)
         {
@@ -149,7 +164,11 @@ namespace Parsek
             foreach (ConfigNode row in node.GetNodes(NodeSeen))
             {
                 int seq;
-                var seen = new SeenStanding { Proof = row.GetValue(StandingCodec.KeyProof), OtherProof = row.GetValue(KeyOtherProof) };
+                var seen = new SeenStanding
+                {
+                    Proof = row.GetValue(StandingCodec.KeyProof), OtherProof = row.GetValue(KeyOtherProof),
+                    PartsChecked = row.GetValue(KeyPartsChecked) == "True",
+                };
                 if (TryReadSeq(row, out seq) && RaceHash.IsProof256(seen.Proof) && (seen.OtherProof == null || RaceHash.IsProof256(seen.OtherProof))
                     && RaceTimestamp.TryParse(row.GetValue(KeyFirstSeen), out seen.FirstSeenUtc))
                     log.See(seq, seen);
@@ -197,6 +216,8 @@ namespace Parsek
                 ConfigNode row = AddRow(node, NodeSeen, seen.Key, seen.Value.Proof);
                 if (seen.Value.OtherProof != null)
                     row.AddValue(KeyOtherProof, seen.Value.OtherProof);
+                if (seen.Value.PartsChecked)
+                    row.AddValue(KeyPartsChecked, "True");
                 row.AddValue(KeyFirstSeen, RaceTimestamp.Format(seen.Value.FirstSeenUtc));
             }
             over = Refused.Count - MaxRows;

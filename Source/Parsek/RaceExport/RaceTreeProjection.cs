@@ -88,6 +88,7 @@ namespace Parsek
                 ParentBranchPointId = rec.ParentBranchPointId,
                 ChildBranchPointId = rec.ChildBranchPointId,
                 VesselPersistentId = rec.VesselPersistentId,
+                RecordedVesselGuid = rec.RecordedVesselGuid,
                 SwitchSegmentSessionId = rec.SwitchSegmentSessionId,
                 // Kept when that recording is not shared too: it is what makes the reader draw this
                 // one by its own positions.

@@ -132,9 +132,15 @@ namespace Parsek.TestCommands
         /// <c>MainMenu.Start</c> (which nulls the current game) has long run.</summary>
         internal const int MinMenuSettlePolls = 5;
 
-        /// <summary>Consecutive polls the settled Space Center must hold the ready conjuncts
-        /// before OK.</summary>
-        internal const int MinReadyPolls = 3;
+        /// <summary>Frames stock waits in the Space Center of a save with no flight state before it
+        /// saves "persistent" into <c>HighLogic.SaveFolder</c> (decompiled
+        /// <c>SpaceCenterMain.Start</c>, KSP 1.12.5). A command that names another save inside
+        /// that wait gets this game written over the other save's file.</summary>
+        internal const int StockStartSaveFrames = 10;
+
+        /// <summary>Consecutive polls (one per frame) the settled Space Center must hold the ready
+        /// conjuncts before OK: past stock's own save, so the next command may change saves.</summary>
+        internal const int MinReadyPolls = StockStartSaveFrames + 2;
 
         // ---- REJECTED reasons (no side effect) ----
         internal const string ModeArgMissingReason = "newgame-mode-arg-missing";

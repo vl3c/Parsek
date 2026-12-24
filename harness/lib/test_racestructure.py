@@ -76,9 +76,12 @@ class CleanFolderTests(_Base):
     def test_every_committed_race_is_what_its_readme_says(self):
         # (slot, standings, latestSeq, latestComplete, links, behind, brokenLinks, unusable)
         want = {
+            # Two have joined and nobody has shared a flight.
+            "campaign-start": [(0, 0, 0, 0, 0, 0, 0, 0), (2, 0, 0, 0, 0, 0, 0, 0)],
             "enddate-between": [(0, 1, 1, 1, 0, 0, 0, 0), (1, 2, 2, 2, 1, 0, 0, 0)],
             "holder-gen1": [(0, 1, 1, 1, 0, 0, 0, 0), (1, 1, 1, 1, 0, 0, 0, 0)],
             "holder-gen2": [(0, 1, 1, 1, 0, 0, 0, 0), (1, 2, 2, 2, 1, 0, 0, 0)],
+            "noretakes-seen-first": [(0, 1, 1, 1, 0, 0, 0, 0), (1, 2, 2, 2, 1, 0, 0, 0)],
             "pair-handshake": [],
             "rival-station": [(0, 3, 3, 3, 2, 0, 0, 0)],
             "three-rivals": [(0, 2, 2, 2, 1, 0, 0, 0), (1, 2, 2, 2, 1, 0, 0, 0),
@@ -98,7 +101,8 @@ class CleanFolderTests(_Base):
                 self.assertEqual(rows, [(p.slot,) + tuple(p.values[k] for k in keys)
                                         for p in players])
                 for player in players:
-                    self.assertGreater(player.read["changedFiles"], 0)
+                    self.assertEqual(player.values["standings"] > 0,
+                                     player.read["changedFiles"] > 0)
                     self.assertEqual((0, 0, 0), tuple(player.values[k] for k in (
                         "gaps", "missingFiles", "changedFiles")), player.faults)
 

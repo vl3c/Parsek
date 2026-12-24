@@ -622,6 +622,8 @@ namespace Parsek
         internal void OnEvaConstructionPartAttached(Vessel vessel, Part part)
         {
             RecordForeignConstructionChange(vessel, part, attached: true);
+            // After it, because it may take the ship into the tree.
+            FlightRecorder.NoteChangedPartsOfMember(host.activeTree, vessel, Planetarium.GetUniversalTime());
         }
 
         /// <summary>

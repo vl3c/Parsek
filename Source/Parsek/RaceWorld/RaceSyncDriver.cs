@@ -114,12 +114,14 @@ namespace Parsek
         /// </summary>
         /// <param name="start">All but <see cref="SyncInputs.Mirror"/>, which is read here.</param>
         /// <param name="transport">To the shared folder; null when none is named.</param>
-        internal void OnSessionStart(IPublicStateSource source, IRaceClock clock, IRaceTransport transport, SyncInputs start)
+        /// <param name="payload"><see cref="SyncPorts.Payload"/>.</param>
+        internal void OnSessionStart(IPublicStateSource source, IRaceClock clock, IRaceTransport transport, SyncInputs start,
+            IPayloadPathNodes payload = null)
         {
             if (inputs != null)
                 return;
             inputs = start;
-            ports = new SyncPorts { Local = folder, Clock = clock, Own = source, Transport = transport };
+            ports = new SyncPorts { Local = folder, Clock = clock, Own = source, Transport = transport, Payload = payload };
             inputs.Memory.SharedThrough = Math.Max(inputs.Memory.SharedThrough, inputs.SharedThrough);
             Guarded(() =>
             {
@@ -648,9 +650,21 @@ namespace Parsek
                 ParsekLog.Info(BoardTag, line);
             else
                 ParsekLog.Verbose(BoardTag, line);
+            LogPartsAndSaveMarks(isNew);
             line = final != null ? "Final board: " + final.Describe() + " held " + final.Board.HoldersText() : null;
             if (IsNews("final", line))
                 ParsekLog.Info(BoardTag, line);
+        }
+
+        private void LogPartsAndSaveMarks(bool isNew)
+        {
+            for (int player = 0; isNew && player < Board.Players.Count; player++)
+            {
+                int uncounted = Board.CountOf(ClaimStatus.UncountedParts, player), saveMarked = Board.CountOf(ClaimStatus.AfterSaveMark, player);
+                if (uncounted + saveMarked > 0)
+                    ParsekLog.Verbose(BoardTag, string.Format(CultureInfo.InvariantCulture,
+                        "Parts and save marks: player={0} uncounted={1} saveMarked={2}", Board.Players[player].PlayerId, uncounted, saveMarked));
+            }
         }
 
         private void LogPublicState(PublicState state)

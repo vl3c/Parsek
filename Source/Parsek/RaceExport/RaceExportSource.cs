@@ -47,9 +47,12 @@ namespace Parsek
         /// <param name="gravParameterOf">Of a body by its name; 0 for one this install does not have.</param>
         /// <param name="flownTree">The mission that is being flown, or null.</param>
         /// <param name="hasOwnVessel"><see cref="HasVessel"/>.</param>
+        /// <param name="content">The race's content table; null in a race that names none, where every part counts.</param>
+        /// <param name="partSets">The part sets that count in the race.</param>
         internal RaceExportSource(OwnMirrorIndex files, Func<string, double> gravParameterOf, Func<RecordingTree> flownTree,
-            Func<bool> hasOwnVessel)
+            Func<bool> hasOwnVessel, RaceContentTable content = null, ICollection<string> partSets = null)
         {
+            walk = content != null ? new UncountedPathWalk(content, partSets ?? new string[0]) : null;
             this.files = files;
             this.gravParameterOf = gravParameterOf;
             this.flownTree = flownTree;
@@ -71,7 +74,7 @@ namespace Parsek
             }
         }
 
-        /// <summary>The missions of one moment, and the tree files made of them so far.</summary>
+        /// <summary>The missions of one moment, and what was made of them so far.</summary>
         private sealed class Reading
         {
             internal IReadOnlyList<Recording> Visible;
@@ -79,6 +82,8 @@ namespace Parsek
             internal Dictionary<RecordingTree, List<Recording>> Missions;
             internal RacePublicNames Names;
             internal readonly Dictionary<RecordingTree, byte[]> Files = new Dictionary<RecordingTree, byte[]>();
+            internal readonly Dictionary<RecordingTree, Dictionary<string, List<StandingMark>>> Uncounted =
+                new Dictionary<RecordingTree, Dictionary<string, List<StandingMark>>>();
             internal Queue<RecordingTree> Left;
         }
 
@@ -110,7 +115,10 @@ namespace Parsek
                 List<Recording> flights = reading.Missions[tree];
                 byte[] bytes;
                 if (NotReadyReason(tree, flights, out _) == null && TryBuildFile(tree, flights, reading.Names, out bytes, out _))
+                {
                     reading.Files[tree] = bytes;
+                    reading.Uncounted[tree] = Uncounted(tree);
+                }
             }
             return reading.Left.Count > 0;
         }
@@ -144,12 +152,15 @@ namespace Parsek
                     notReady.Add(new PublicTreeNotReady { TreeId = tree.Id, Reason = ReasonNotMerged, CanPass = true });
                     continue;
                 }
-                List<PublicRecording> rows = flights.ConvertAll(rec => Public(rec, tree, names));
                 byte[] bytes = null;
                 bool canPass;
                 string reason = NotReadyReason(tree, flights, out canPass);
                 if (reason == null && !reading.Files.TryGetValue(tree, out bytes))
                     TryBuildFile(tree, flights, names, out bytes, out reason);
+                Dictionary<string, List<StandingMark>> uncounted = null;
+                if (reason == null && !reading.Uncounted.TryGetValue(tree, out uncounted))
+                    uncounted = Uncounted(tree);
+                List<PublicRecording> rows = flights.ConvertAll(rec => Public(rec, tree, names, MarksOf(uncounted, rec)));
                 if (reason != null)
                 {
                     notReady.Add(new PublicTreeNotReady
@@ -264,7 +275,7 @@ namespace Parsek
             return PublicPayloadJob.From(source, hash);
         }
 
-        private PublicRecording Public(Recording rec, RecordingTree tree, RacePublicNames names)
+        private PublicRecording Public(Recording rec, RecordingTree tree, RacePublicNames names, StandingMark[] uncounted)
         {
             string ghostHash, precName, ghostName;
             bool ghostFromVessel = GhostSource(rec, out ghostHash);
@@ -273,16 +284,17 @@ namespace Parsek
             return new PublicRecording(rec.RecordingId, tree.Id, rec.StartUT, rec.EndUT,
                 names.OfVessel(rec, rec.VesselName), rec.ParentAnchorRecordingId != null,
                 rec.PrecHash, precName, ghostHash, ghostFromVessel, ghostName,
-                RaceFormat.RecordingLayout, RecordingSchema.CurrentRecordingSchemaGeneration, Tools(rec));
+                RaceFormat.RecordingLayout, RecordingSchema.CurrentRecordingSchemaGeneration, Tools(rec), uncounted);
         }
 
         /// <summary>
         /// By the name of the kind. One this build does not know goes by its number: it marks the flight
-        /// all the same.
+        /// all the same. A changed part is no tool, whose mark is on the whole mission: it is on the way of the
+        /// vessels that had it (<see cref="Uncounted"/>).
         /// </summary>
         private static StandingMark[] Tools(Recording rec)
         {
-            return rec.ToolUses == null ? new StandingMark[0] : rec.ToolUses.ConvertAll(use => new StandingMark
+            return rec.ToolUses == null ? NoMarks : rec.ToolUses.FindAll(use => !IsChangedPart(use)).ConvertAll(use => new StandingMark
                 { MarkKind = use.Kind.ToString(), Detail = string.IsNullOrEmpty(use.Detail) ? null : use.Detail, UT = use.FirstUT }).ToArray();
         }
 
@@ -355,6 +367,8 @@ namespace Parsek
                     : double.IsNaN(span) || double.IsInfinity(span) ? ReasonBadTime
                     : !CanSolveTerminalOrbit(rec) ? ReasonBadOrbit
                     : ghostHash == null ? ReasonNoGhost
+                    // Its rivals would see parts that this standing does not say.
+                    : walk != null && PartsOf(rec) == null ? PublicPayloadJob.ReasonFileMissing
                     : failures.Of(rec.RecordingId, PrecFrom(rec), out canPass) ?? failures.Of(rec.RecordingId, GhostFrom(rec), out canPass);
                 if (reason != null)
                 {

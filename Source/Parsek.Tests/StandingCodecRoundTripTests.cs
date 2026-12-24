@@ -51,6 +51,38 @@ namespace Parsek.Tests
         }
 
         /// <summary>
+        /// Each stage of a ship repeats the ship's parts. A share that no game can read would be the last of
+        /// the race.
+        /// </summary>
+        [Fact]
+        public void ALongCareerOfModShips_IsStillShared()
+        {
+            var ship = new List<PathNode>();
+            for (int i = 0; i < 3500; i++)
+            {
+                var node = new PathNode { Id = RecId(100 + i), VesselPid = 7 };
+                for (int part = 0; part < 40; part++)
+                    node.Parts.Add(new PathPart { Name = "mod.part" + part, FromUT = i });
+                if (i % 15 != 0)
+                {
+                    node.ParentIds = new[] { RecId(99 + i) };
+                    node.ParentUT = i;
+                }
+                ship.Add(node);
+            }
+            Dictionary<string, List<StandingMark>> marks =
+                new UncountedPathWalk(SyntheticRaceContent.Table(), new[] { RacePartSets.MakingHistory }).Run(ship);
+            Standing standing = Full();
+            foreach (PathNode node in ship)
+            {
+                var row = new StandingRecording { Id = node.Id, TreeId = TreeId, EndUT = node.ParentUT, Prec = Name, FormatVersion = 2, SchemaGeneration = 1 };
+                row.Uncounted.AddRange(marks[node.Id]);
+                standing.Recordings.Add(row);
+            }
+            Assert.Equal(standing.Recordings.Count, Read(StandingCodec.Write(standing, 1)).Recordings.Count);
+        }
+
+        /// <summary>
         /// What the player had of the others: by their ids, whatever the order they came in, and not part of what
         /// makes a standing new. Two games that see each other's news would else answer each other for ever.
         /// </summary>

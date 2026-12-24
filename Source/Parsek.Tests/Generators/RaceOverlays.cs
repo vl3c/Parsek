@@ -1,13 +1,14 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 
 namespace Parsek.Tests.Generators
 {
     /// <summary>
     /// The committed race overlays under <c>harness/fixtures/race-overlay/</c> (multiplayer T-48), by
-    /// <c>&lt;race&gt;/slot&lt;seat&gt;</c>: what a player's save has of a race and a single-player save has not,
+    /// <c>&lt;race&gt;/slot&lt;site&gt;</c>: what a player's save has of a race and a single-player save has not,
     /// made by the code that seats a player who starts over (<see cref="RaceJoinPlan"/>).
     /// </summary>
     internal static class RaceOverlays
@@ -37,6 +38,9 @@ namespace Parsek.Tests.Generators
         {
             // RACE-16, RACE-17: the creator turned "allow play without scoring" off.
             { "career-no-unscored/slot1", () => Files(Race("CAREER", false), 1) },
+            // RCA-k and RCB-k, the race campaign: they say what its first folder, campaign-start, says.
+            { "cs-career/slot0", () => Files(RaceFixtureFolders.CampaignStart(), 0) },
+            { "cs-career/slot2", () => Files(RaceFixtureFolders.CampaignStart(), 2) },
             // RACE-15: no part set but the base game's counts.
             { "sandbox/slot0", () => Files(Race("SANDBOX", true), 0) },
         };
@@ -52,14 +56,14 @@ namespace Parsek.Tests.Generators
             return race;
         }
 
-        private static SortedDictionary<string, byte[]> Files(RaceFolderBuilder race, int seat)
+        private static SortedDictionary<string, byte[]> Files(RaceFolderBuilder race, int slot)
         {
             var shared = new InMemoryRaceFolder();
             race.WriteTo(shared);
             RaceJoinView view;
             RaceJoinPlan plan;
             string reason;
-            var request = new RaceJoinRequest { SharedFolderPath = Folder, StartOverPlayerId = race.Players[seat].Id, SaveName = "race" };
+            var request = new RaceJoinRequest { SharedFolderPath = Folder, StartOverPlayerId = race.Players.Single(p => p.Look.SiteSlot == slot).Id, SaveName = "race" };
             if (!RaceJoinView.TryRead(shared, out view, out reason)
                 || !RaceJoinPlan.TryBuild(request, view, RaceSetupInstall(race), taken => false, out plan, out reason))
                 throw new InvalidOperationException(reason);

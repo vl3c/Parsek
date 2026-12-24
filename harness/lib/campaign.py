@@ -18,7 +18,8 @@ This module owns:
   ``fixture``: stage the committed fixture, with the reason the edge cannot be
   replayed yet), ``carryCraft`` (builder-made craft copied from the stage's own
   committed fixture into its chained save), the harvest flags, and ``after``
-  (a cross-chain dependency, for two pipelined chains).
+  (a cross-chain dependency, for two pipelined chains) and ``raceFrom`` (the stage
+  whose shared race folder this one starts from, in either chain; a dependency too).
 - Which craft every chained stage launches and whether it reaches the staged
   save (``craft_reach_problems``).
 - The range a run flies (``select_range``), the stage records, the stages ready
@@ -59,6 +60,12 @@ STAGE_RECORD_FILE = "stage.json"
 LEASE_RUNNER_LOCK_FILE = ".lease-runner.lock"
 IN_DIRNAME = "in"
 OUT_DIRNAME = "out"
+# The shared race folder a stage left (``out-race/race``, harvested beside its save) and
+# the copy the stage naming it in ``raceFrom`` is handed (``race``), with its own marker:
+# a chain head takes a folder and no save.
+RACE_OUT_DIRNAME = "out-race"
+RACE_IN_DIRNAME = "race"
+RACE_HANDOVER_FILE = "race-handover.json"
 
 HANDOVER_CHAIN = "chain"
 HANDOVER_FIXTURE = "fixture"
@@ -87,7 +94,8 @@ EXIT_STOPPED = 3
 _NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 _CRAFT_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9 _.-]{0,79}$")
 
-STAGE_KEYS = ("id", "label", "handover", "reason", "carryCraft", "harvest", "after")
+STAGE_KEYS = ("id", "label", "handover", "reason", "carryCraft", "harvest", "after",
+              "raceFrom")
 CHAIN_KEYS = ("name", "stage")
 LADDER_KEYS = ("schema", "name", "description", "harvest", "chain")
 HARVEST_KEYS = ("keepParsek", "allowNoVessel", "expectMode", "expectSituation")
@@ -133,6 +141,7 @@ class Stage:
     carry_craft: Tuple[str, ...]
     harvest: HarvestFlags
     after: Tuple[str, ...]     # spec ids of other chains that must be green first
+    race_from: str = ""        # the spec id whose shared race folder this stage gets
 
     @property
     def ref(self) -> str:
@@ -318,11 +327,18 @@ def parse_ladder(obj: Any, specs_by_id: Dict[str, Dict]) -> Ladder:
             if not isinstance(after, list) or not all(isinstance(a, str) for a in after):
                 problems.append("%s: after is a list of stage ids" % where)
                 after = []
+            race_from = rs.get("raceFrom", "")
+            if not isinstance(race_from, str):
+                problems.append("%s: raceFrom is a stage id" % where)
+                race_from = ""
+            if spec and bool(race_from) != hlib.spec_takes_race_handover(spec):
+                problems.append("%s: raceFrom and the spec's [fixture.race] sharedFolder = %r "
+                                "go together" % (where, hlib.RACE_SHARED_HANDOVER))
             flags = _flags(rs.get("harvest"), base, where, problems)
             stages.append(Stage(cname, si, sid, label, template_leaf(spec),
                                 str(spec.get("instanceProfile") or ""), handover,
                                 reason if handover == HANDOVER_FIXTURE else "",
-                                tuple(carry), flags, tuple(after)))
+                                tuple(carry), flags, tuple(after), race_from))
         chains.append(Chain(cname, tuple(stages)))
     ladder = Ladder(name, str(obj.get("description") or ""), tuple(chains))
     by_id = {s.spec_id: s for s in ladder.stages()}
@@ -335,15 +351,21 @@ def parse_ladder(obj: Any, specs_by_id: Dict[str, Dict]) -> Ladder:
             elif d.chain == s.chain:
                 problems.append("chain %s stage %s: after names %s of its own chain (the "
                                 "chain order already holds it)" % (s.chain, s.spec_id, dep))
+        if s.race_from and s.race_from not in by_id:
+            problems.append("chain %s stage %s: raceFrom names %r, not a stage of this ladder"
+                            % (s.chain, s.spec_id, s.race_from))
+        elif s.race_from and hlib.spec_race_fixture(specs_by_id.get(s.race_from)) is None:
+            problems.append("chain %s stage %s: raceFrom names %s, which has no race folder"
+                            % (s.chain, s.spec_id, s.race_from))
     if not problems and _has_cycle(ladder):
-        problems.append("the after dependencies and the chain order form a cycle")
+        problems.append("the after and raceFrom dependencies and the chain order form a cycle")
     if problems:
         raise LadderError("; ".join(problems))
     return ladder
 
 
 def _predecessors(ladder: Ladder, stage: Stage) -> List[str]:
-    out = list(stage.after)
+    out = list(stage.after) + ([stage.race_from] if stage.race_from else [])
     chain = ladder.chain(stage.chain)
     pos = [s.spec_id for s in chain.stages].index(stage.spec_id) if chain else 0
     if chain and pos > 0:
@@ -441,7 +463,8 @@ def select_range(ladder: Ladder, from_ref: Optional[str], to_ref: Optional[str])
     """The ladder a run flies. Without ``--from`` / ``--to``: every chain whole.
     With either: one chain, the stages from..to inclusive (by spec id or label;
     both in the same chain); the first selected stage stages its committed
-    fixture, and a cross-chain ``after`` outside the range is dropped."""
+    fixture, and a cross-chain ``after`` outside the range is dropped. A range that
+    leaves out a stage's ``raceFrom`` is refused: nothing else has that folder."""
     if not from_ref and not to_ref:
         return ladder
     first = resolve_ref(ladder, from_ref) if from_ref else None
@@ -463,6 +486,11 @@ def select_range(ladder: Ladder, from_ref: Optional[str], to_ref: Optional[str])
                           % (from_ref, to_ref, chain_name))
     picked = list(chain.stages[lo:hi + 1])
     kept = set(s.spec_id for s in picked)
+    orphans = [s for s in picked if s.race_from and s.race_from not in kept]
+    if orphans:
+        raise LadderError("; ".join(
+            "stage %s starts from the race folder of %s, which this range leaves out (a range "
+            "is one chain): fly the whole ladder" % (s.spec_id, s.race_from) for s in orphans))
     out = []
     for i, s in enumerate(picked):
         s = replace(s, after=tuple(a for a in s.after if a in kept))
@@ -662,27 +690,42 @@ def stage_from_refusal(stage_from: str, campaign_root: str, selected_ids: Sequen
     against the leased runner's own lock, one selected lane, a directory named
     ``in`` inside ``results/campaign/``, whose stage folder holds the runner's
     handover marker naming that lane and the runner token, and a save in it."""
+    return _handover_refusal("--stage-from", IN_DIRNAME, HANDOVER_FILE, "persistent.sfs",
+                             stage_from, campaign_root, selected_ids, runner_child, env_token,
+                             marker, has_persistent_sfs)
+
+
+def race_from_refusal(race_from: str, campaign_root: str, selected_ids: Sequence[str],
+                      runner_child: bool, env_token: Optional[str], marker: Any,
+                      has_race_file: bool) -> Optional[str]:
+    """Why ``run.py --race-from <dir>`` must refuse, or None: ``stage_from_refusal``'s
+    rules for a stage's ``race`` folder and its own marker."""
+    return _handover_refusal("--race-from", RACE_IN_DIRNAME, RACE_HANDOVER_FILE, "race.cfg",
+                             race_from, campaign_root, selected_ids, runner_child, env_token,
+                             marker, has_race_file)
+
+
+def _handover_refusal(flag: str, dirname: str, marker_file: str, needed_file: str, path: str,
+                      campaign_root: str, selected_ids: Sequence[str], runner_child: bool,
+                      env_token: Optional[str], marker: Any, has_file: bool) -> Optional[str]:
     if not runner_child:
-        return "--stage-from is accepted only in a campaign runner's --slot child or " \
-               "--lease child"
+        return "%s is accepted only in a campaign runner's --slot child or --lease child" % flag
     if len(selected_ids) != 1:
-        return "--stage-from takes exactly one selected lane (got %d)" % len(selected_ids)
-    root = campaign_root.rstrip("/")
-    path = stage_from.rstrip("/")
-    if not path.startswith(root + "/"):
-        return "--stage-from %s is not inside %s" % (stage_from, campaign_root)
-    if path.split("/")[-1] != IN_DIRNAME:
-        return "--stage-from %s is not a stage's %s/ folder" % (stage_from, IN_DIRNAME)
+        return "%s takes exactly one selected lane (got %d)" % (flag, len(selected_ids))
+    if not path.rstrip("/").startswith(campaign_root.rstrip("/") + "/"):
+        return "%s %s is not inside %s" % (flag, path, campaign_root)
+    if path.rstrip("/").split("/")[-1] != dirname:
+        return "%s %s is not a stage's %s/ folder" % (flag, path, dirname)
     if not isinstance(marker, dict) or marker.get("schema") != HANDOVER_SCHEMA:
-        return "no readable %s beside %s" % (HANDOVER_FILE, stage_from)
+        return "no readable %s beside %s" % (marker_file, path)
     if marker.get("forStage") != selected_ids[0]:
         return "the handover is for %r, not the selected lane %r" % (
             marker.get("forStage"), selected_ids[0])
     token = (env_token or "").strip()
     if not token or marker.get("token") != token:
         return "the handover token is not this runner's token"
-    if not has_persistent_sfs:
-        return "--stage-from %s holds no persistent.sfs" % stage_from
+    if not has_file:
+        return "%s %s holds no %s" % (flag, path, needed_file)
     return None
 
 

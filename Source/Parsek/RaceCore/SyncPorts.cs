@@ -18,6 +18,8 @@ namespace Parsek
         internal IPublicStateSource Own;
         /// <summary>To the shared folder; null while the player has named none that can be used.</summary>
         internal IRaceTransport Transport;
+        /// <summary>For the check of the parts a rival's flights had; null in a race without a content table.</summary>
+        internal IPayloadPathNodes Payload;
     }
 
     /// <summary>
@@ -125,6 +127,8 @@ namespace Parsek
         internal ICollection<string> KnownBodies;
         internal StandingLook Look;
         internal StandingGame Game;
+        /// <summary><see cref="Standing.SaveMarks"/>, in one order.</summary>
+        internal IReadOnlyList<StandingMark> SaveMarks = new StandingMark[0];
         /// <summary>
         /// The digest of the last standing this PC wrote. Asked only when that one does not read, else it says for
         /// itself what was shared. Null: this player never shared (<see cref="RaceSync.DigestNotKnown"/>).

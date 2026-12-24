@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 
@@ -41,16 +42,18 @@ namespace Parsek
         private RaceSession session;
         private List<IRaceScenarioChild> childHandlers = new List<IRaceScenarioChild>();
         private RaceSharedMark shared = new RaceSharedMark();
+        private RaceFactsNode facts = new RaceFactsNode();
 
-        /// <summary>The parsed race mark, or null when the mark is held verbatim (inert, newer, invalid).</summary>
+        /// <summary>The parsed race mark, or null when the mark itself does not count (inert, newer, invalid).</summary>
         internal RaceLink Link => link;
 
         public override void OnAwake()
         {
             // The children of the race scenario node register here, one handler each with its own
-            // LoadReconcilePolicy row (R3E-15 adds RACE_FACTS).
+            // LoadReconcilePolicy row.
             shared = new RaceSharedMark();
-            childHandlers = new List<IRaceScenarioChild> { shared };
+            facts = new RaceFactsNode();
+            childHandlers = new List<IRaceScenarioChild> { shared, facts };
         }
 
         public override void OnLoad(ConfigNode node)
@@ -78,10 +81,28 @@ namespace Parsek
                 LogHeld(reason);
                 return;
             }
+            // Held until every handler has its child: one that fails has a part of it at most, and the next save
+            // must not write that part over the whole.
+            held = true;
+            int handled;
+            try
+            {
+                handled = RaceScenarioChildren.DispatchLoad(keptNode, childHandlers);
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Error(Tag, "A child of the mark did not load: " + ex);
+                LogHeld("child-failed");
+                return;
+            }
             held = false;
-            int handled = RaceScenarioChildren.DispatchLoad(keptNode, childHandlers);
             if (session != null)
+            {
                 session.SharedThrough = shared.Through;
+                session.TestToolingInSave = facts.TestTooling;
+                session.SaveMarksInSave = facts.SaveMarks;
+                ParsekRaceBoot.TakeFactsOfSave(session);
+            }
             ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
                 "Mark loaded: raceId={0} playerId={1} slot={2} format={3} children={4} handled={5}",
                 link.RaceId, link.PlayerId, link.SiteSlot, link.RaceLinkFormat,
@@ -138,6 +159,7 @@ namespace Parsek
         {
             bool verbatim = ParsekGameModeGate.CheckInert("ParsekRaceScenario.OnSave") || held;
             shared.Note(RaceSession.Current?.Sync.SharedThrough ?? 0);
+            facts.Note(ParsekRaceBoot.TestToolingUsed, ParsekRaceBoot.SaveMarks());
             int handlerWritten;
             int written = RaceScenarioChildren.WriteBack(
                 keptNode, node, verbatim ? null : childHandlers, out handlerWritten);

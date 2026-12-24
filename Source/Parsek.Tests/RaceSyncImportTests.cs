@@ -38,6 +38,8 @@ namespace Parsek.Tests
         private bool cacheIsDamaged;
         /// <summary>The save's own <c>race.cfg</c> does not read.</summary>
         private bool withoutRaceFile;
+        /// <summary>Null in a race without a content table.</summary>
+        private CountedReader payload;
 
         public RaceSyncImportTests()
         {
@@ -174,12 +176,13 @@ namespace Parsek.Tests
                 Look = new StandingLook { DisplayName = look.DisplayName, Look = local.Look, SiteSlot = look.SiteSlot },
                 LastStandingDigest = local.LastStandingDigest, FirstImportDone = local.FirstImportDone, Told = RaceTold.Read(local.Told),
                 Race = withoutRaceFile ? null : race.Manifest, InFlight = inFlight,
-            });
+            }, payload);
             return driver;
         }
 
         /// <summary>What Settings says of the sharing once the last look is over.</summary>
         private string line;
+        private RaceBoard board;
 
         /// <summary>So many looks at the shared folder, each stayed in until everything is done.</summary>
         private void Poll(int polls = 1, int secondsApart = 60)
@@ -195,6 +198,7 @@ namespace Parsek.Tests
                 }
                 last = RaceSimMachine.ResultOf(driver);
                 line = RaceSettingsText.Sync(driver.Report, clock.UtcNow);
+                board = driver.Board;
                 driver.Stop();
                 clock.AdvanceReal(TimeSpan.FromSeconds(secondsApart));
                 AssertCacheIsSound();
@@ -828,6 +832,20 @@ namespace Parsek.Tests
             Poll(2);
             Assert.Equal(deletions, logLines.Count(l => l.Contains("old files deleted")));
             Assert.Equal(0, Warnings());
+        }
+
+        /// <summary>The scene ended, or the game, before anybody judged them.</summary>
+        [Fact]
+        public void ACopyThatNobodyTook_IsGoneAfterTheNextLook()
+        {
+            WriteShared();
+            Poll();
+            foreach (string name in new[] { "000002.pstd", "000003.pstd" + RaceFileNames.PartSuffix, "player.cfg", "notes.txt" })
+                folder.Files[AnaCache + "incoming/" + name] = SharedBytes("players/" + Ana + "/player.cfg");
+            Poll();
+            Assert.Equal(new[] { "incoming/notes.txt" }, Cached(AnaCache).Where(p => p.StartsWith("incoming/")));
+            Assert.Equal("Applied 3 11/11", Said(Ana));
+            Assert.Equal(3, logLines.Count(l => l.Contains("[INFO][RaceSync] rival's stray copy deleted: player=" + Ana + " file=")));
         }
 
         /// <summary>The last before the end stays with its files, however many follow; what came after the end goes.</summary>
