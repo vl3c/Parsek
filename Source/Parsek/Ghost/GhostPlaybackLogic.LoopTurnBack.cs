@@ -318,7 +318,7 @@ namespace Parsek
         {
             return units != null
                 && units.TryGetUnitForMember(ResolveKnobClockIndex(index, trajectories, units), out LoopUnit unit)
-                && unit.RelaunchSchedule != null && unit.RelaunchSchedule.TurnsWithGround;
+                && unit.Launches.TurnsWithGround;
         }
 
         /// <summary>

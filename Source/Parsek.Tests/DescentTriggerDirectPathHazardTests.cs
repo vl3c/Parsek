@@ -541,8 +541,7 @@ namespace Parsek.Tests
                 ReaimSegmentAssembler.DecideDepartureAnchor(false, 0.0, 1.0, 1.0, 1.0).Mode);
 
             string root = FixtureCorpus.RepoRoot();
-            string builder = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(
-                Path.Combine(root, "Source", "Parsek", "Missions", "MissionLoopUnitBuilder.cs")));
+            string builder = MissionLoopUnitBuilderSourceFiles.ReadStripped();
             string assembler = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(
                 Path.Combine(root, "Source", "Parsek", "Reaim", "ReaimSegmentAssembler.cs")));
             Assert.Contains("ReaimSegmentAssembler.DepartsFromLaunchBodyCenter(\n", builder.Replace("\r\n", "\n"));
