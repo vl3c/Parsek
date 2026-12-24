@@ -88,6 +88,32 @@ namespace Parsek.Reaim
             return last;
         }
 
+        /// <summary>
+        /// True when the unit has something to line up with the ground of the target: the ship ends on it, lands
+        /// and lifts off again, brakes in the air and stays in orbit, or stays in orbit while another ship of the
+        /// unit comes down. <paramref name="noCutAfterUT"/>: the turn is right only if no loiter cut ends after it
+        /// (infinity: the cuts are asked about per recording, or have the ship's own rule). Pure.
+        /// </summary>
+        private static bool SomethingComesDown(
+            in LandingEligibilityInputs i, IReadOnlyList<Recording> pieces, out double noCutAfterUT)
+        {
+            Recording tm = i.TransferMember;
+            string target = i.TargetBody;
+            double arr = i.RecordedArrivalUT;
+            noCutAfterUT = double.PositiveInfinity;
+            if (LineEndsOnTargetSurface(tm, pieces, target))
+                return true;
+            if (i.TurnsCompanions && LineLiftsOffAgain(tm, pieces, target, arr, out double groundUT))
+            {
+                noCutAfterUT = groundUT;
+                return true;
+            }
+            if (i.TurnsCompanions && AnotherShipComesDown(tm, pieces, i.Members, target, arr))
+                return true;
+            noCutAfterUT = arr;
+            return LineEndsInOrbitAfterAirPass(tm, pieces, target, arr, out _);
+        }
+
         /// <summary>True when a member that is not part of the ship's own line flies through the air of
         /// <paramref name="target"/>, low over it or on its ground after <paramref name="arrivalUT"/>: the
         /// rotation hold serves that part, and the ship itself may stay in orbit. Pure.</summary>

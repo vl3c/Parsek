@@ -64,7 +64,7 @@ namespace Parsek.Tests.LoopRules
         {
             Recording r = Recording.DeepClone(row);
             r.RecordingId = id;
-            r.ExplicitStartUT = ut;
+            r.ExplicitStartUT = Math.Max(ut, row.StartUT);
             r.OrbitSegments = r.OrbitSegments.Where(s => s.endUT > ut).Select(s => { s.startUT = Math.Max(s.startUT, ut); return s; }).ToList();
             r.Points = r.Points.Where(p => p.ut >= ut).ToList();
             r.TrackSections = r.TrackSections.Where(s => s.endUT > ut).Select(s =>

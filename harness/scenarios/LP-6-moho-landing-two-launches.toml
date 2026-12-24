@@ -7,7 +7,7 @@ id = "LP-6-moho-landing-two-launches"
 # RULES (docs/dev/route-and-loop-rules.md section 8, planet to planet, and the design rule: a landing stays on
 # its ground): so the ghost needs Moho's ground turned as recorded. Moho turns once in
 # 1,210,000 s, the slowest ground in the game, so a turn worked out wrong shows most here. The lander does
-# not wait beside Moho: its recorded way in is turned to its landing place, and so is the stage it drops.
+# not wait beside Moho: its recorded way in is turned to its landing place, and so are the two stages it drops.
 #
 # HOST: `moho2-landing-stock`, the owner's Moho lander (7 rows of the ship: pad, climb, 49 million seconds
 # on rails, three descent rows, the last one landed at UT 199309719.5). The save holds no vessel, so the lane
@@ -112,7 +112,7 @@ required = [
   "launchfromeditor complete scene=FLIGHT vessel=Jumping Flea pid=[0-9]+ site=LaunchPad situation=PRELAUNCH",
   "ENGAGED re-aim Kerbin->Moho via Sun; ",
   "ARRIVAL HOLD dest=Moho kind=rotation Talign=1210000s ",
-  "landing turn ELIGIBLE \\(Kerbin->Moho\\)[^\\r\\n]* turnedRiders=1 ",
+  "landing turn ELIGIBLE \\(Kerbin->Moho\\)[^\\r\\n]* turnedRiders=2 ",
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Kerbin to=Sun verdict=clean ",
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Kerbin to=Sun verdict=clean ",
   "\\[FarWatch\\] follow body=Moho recordingBody=Moho match=True rec=#10 ",

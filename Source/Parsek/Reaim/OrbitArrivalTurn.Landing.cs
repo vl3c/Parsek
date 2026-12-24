@@ -216,15 +216,7 @@ namespace Parsek.Reaim
             string target = i.TargetBody;
             double arr = i.RecordedArrivalUT;
             List<Recording> pieces = LaterLinePieces(tm, i.Members, arr);
-            bool endsOnTheGround = LineEndsOnTargetSurface(tm, pieces, target);
-            // The ship may stay in orbit while another ship of the unit comes down, or fly on after its landing.
-            double groundUT = double.NaN;
-            bool anotherLands = i.TurnsCompanions && !endsOnTheGround
-                && AnotherShipComesDown(tm, pieces, i.Members, target, arr);
-            bool liftsOff = i.TurnsCompanions && !endsOnTheGround
-                && LineLiftsOffAgain(tm, pieces, target, arr, out groundUT);
-            if (!endsOnTheGround && !anotherLands && !liftsOff
-                && !LineEndsInOrbitAfterAirPass(tm, pieces, target, arr, out _))
+            if (!SomethingComesDown(i, pieces, out double noCutAfterUT))
                 return ReasonNotLanding;
             if (i.HasStation)
                 return ReasonStation;
@@ -242,8 +234,7 @@ namespace Parsek.Reaim
                 return ReasonNoRotationHold;
             if (i.DescentTriggerEngaged)
                 return ReasonDescentTrigger;
-            if (!endsOnTheGround && !anotherLands
-                && AnyCutEndsAfter(i.LoiterCutEndUTs, liftsOff ? groundUT : arr))
+            if (AnyCutEndsAfter(i.LoiterCutEndUTs, noCutAfterUT))
                 return ReasonCutAtTarget;
             if (!HasRoomForATargetDay(i) && !(i.TargetRotationPeriodSeconds > LandingTurnHold.SlowTargetDaySeconds))
                 return ReasonNoRoom;
