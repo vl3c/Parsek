@@ -879,7 +879,9 @@ namespace Parsek
             for (int c = 0; extraction.Constraints != null && c < extraction.Constraints.Count && !station; c++)
                 station = extraction.Constraints[c].Kind == ConstraintKind.VesselOrbital
                     && string.Equals(extraction.Constraints[c].BodyName, plan.LaunchBody, StringComparison.Ordinal)
-                    && (start == null || extraction.Constraints[c].AnchorVesselPid != start.Pid);
+                    && (start == null || !IsStartOrMember(extraction.Constraints[c].AnchorVesselPid));
+            // A mission that begins docked counts as its station's, and names the ship that left as the vessel it meets.
+            bool IsStartOrMember(uint pid) => pid == start.Pid || members.Exists(r => r.VesselPersistentId == pid);
             HashSet<string> coupled = SurfaceCoupledBodiesOf(members, riders, memberIndices, committed);
             inputs = new Parsek.Reaim.OrbitDepartureTurn.EligibilityInputs
             {
