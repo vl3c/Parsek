@@ -148,8 +148,8 @@ rw = `rewind`, rt = `routes`.
 - st+rt (4 lanes): H74, H75, MINE-4, MINE-5b
 - rw+st+rt (1 lanes): AST-3
 
-Second pass, 2026-12-24 (23 blocks of 17 lanes, armed off two matching green runs each, named in
-the spec): ASR-8b (rw, st), LSD-5 (rw, st, rt), RDK-2 (three blocks), SPL-1 (two blocks), and one
+Second pass, 2026-12-24 (23 blocks of 17 lanes, armed off two matching runs each, named in
+the spec; all green but SPL-1's `2026-12-22_2117`, red on its recording count alone): ASR-8b (rw, st), LSD-5 (rw, st, rt), RDK-2 (three blocks), SPL-1 (two blocks), and one
 block each in AIR-3, BDOCK-1, EVA-19, KSS-2, LSD-6, MINE-16, RDK-0, RDK-1, RS-2, RSQ-5, RVR-23,
 SWL-2 and TSS-1.
 
