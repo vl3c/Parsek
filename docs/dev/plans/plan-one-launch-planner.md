@@ -166,7 +166,8 @@ Rules: `docs/dev/route-and-loop-rules.md`. The detail is in the plan named.
    last. This takes in commits 5 and 6 of `plan-one-wait-schedule.md` (rows R7 and S6). S6 is only the
    mapping from a mission to `WaitPlanInput`; `WaitPlan.cs` and `WaitPlanSolver.cs` are reused, there
    is no second search. Commit 6 needs a recorded planet trip with a docked stop (T5.0d; since
-   2026-12-24 `duna-two-stations-recorded`, which has two).
+   2026-12-24 `duna-two-stations-recorded`, which has two, and `duna-station-ike-recorded`, which goes on
+   to Ike and as a loop misses it by 1.2 to 6.1 spheres).
    A direct landing that cannot be aimed for its ground (Moho, costly windows) does not wait at the edge:
    the recorded way in is turned until it ends at its landing place, "basically identical to how it was
    recorded, but rotated to align" (owner, 2026-12-23 21:15Z). `OrbitArrivalTurn.SolveShell` already aims
