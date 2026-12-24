@@ -14,29 +14,46 @@ namespace Parsek
     {
         internal const string ReasonNoShip = "no-ship-flies-round-the-sun";
         internal const string ReasonTwoShips = "two-ships-fly-round-the-sun";
+        internal const string ReasonCutsAnother = "cuts-another-ship-short";
 
         internal TourPlan Plan { get; private set; }
         /// <summary>The bodies it was read against, for its search.</summary>
-        internal ITourBodies Bodies { get; private set; }
+        internal TourBodyMemo Bodies { get; private set; }
         /// <summary>The recordings of the ship, as indices into the committed list, in the order flown.</summary>
         internal IReadOnlyList<int> Line { get; private set; }
+        /// <summary>The same for two tours that fly the same launches: of the same orbits, ground and recordings.</summary>
+        internal ulong Digest { get; private set; }
         private List<Leg> legs;
+        private Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> drawn;
 
         // A recording of the ship. One of a ship it came with may go on when it has left: it is the ship's until then.
         private struct Leg
         {
             internal int Index;
+            internal string Id;
             internal double FromUT, UntilUT;
         }
 
         /// <summary>The recorded time up to which recording <paramref name="index"/> is the ship's own: past its end for a
         /// whole one, negative infinity for one of another ship.</summary>
-        internal double LineUntilUT(int index)
+        internal double LineUntilUT(int index) => LineUntilUT(leg => leg.Index == index);
+
+        internal double LineUntilUT(string recordingId) => LineUntilUT(leg => leg.Id == recordingId);
+
+        private double LineUntilUT(Predicate<Leg> which)
         {
-            foreach (Leg leg in legs)
-                if (leg.Index == index)
-                    return leg.UntilUT;
-            return double.NegativeInfinity;
+            int at = legs.FindIndex(which);
+            return at >= 0 ? legs[at].UntilUT : double.NegativeInfinity;
+        }
+
+        /// <summary>What of member <paramref name="index"/> of the mission a launch draws (<see cref="TourPlan.Clip"/>). False
+        /// when that is nothing, and for a recording that is no member.</summary>
+        internal bool TryGetWindow(int index, out double fromUT, out double untilUT)
+        {
+            bool any = drawn.TryGetValue(index, out GhostPlaybackLogic.LoopUnit.MemberWindow window);
+            fromUT = window.StartUT;
+            untilUT = window.EndUT;
+            return any;
         }
 
         /// <summary>
@@ -51,13 +68,13 @@ namespace Parsek
             reason = ReasonNoShip;
             if (view == null || committed == null || windows == null || bodies == null)
                 return null;
-            bodies = new TourBodyMemo(bodies);
+            var known = new TourBodyMemo(bodies);
             var ways = new List<List<Leg>>();
             List<Leg> line = null;
             double last = double.NegativeInfinity;
             foreach (MissionThroughLine ship in view.ByHeadId.Values)
             {
-                double left = LastRoundTheRootUT(OrbitsOf(LegsOf(ship, committed, windows, double.PositiveInfinity), committed, windows), bodies);
+                double left = LastRoundTheRootUT(OrbitsOf(LegsOf(ship, committed, windows, double.PositiveInfinity), committed, windows), known);
                 if (double.IsNegativeInfinity(left))
                     continue;
                 List<Leg> way = WayOf(ship, view, committed, windows);
@@ -71,17 +88,60 @@ namespace Parsek
             if (line == null)
                 return null;
             foreach (List<Leg> way in ways)
-                if (!double.IsNegativeInfinity(LastRoundTheRootUT(OrbitsOf(Without(way, line), committed, windows), bodies)))
+                if (!double.IsNegativeInfinity(LastRoundTheRootUT(OrbitsOf(Without(way, line), committed, windows), known)))
                 {
                     reason = ReasonTwoShips;
                     return null;
                 }
-            TourPlan plan = TourPlan.Read(OrbitsOf(line, committed, windows), GroundOf(line, committed, windows), bodies,
-                spanStartUT, spanEndUT, out reason);
-            return plan == null ? null : new MissionTour
+            List<OrbitSegment> orbits = OrbitsOf(line, committed, windows);
+            // The other ships of the mission are turned and timed with this one, so where they stood counts as well.
+            List<Leg> others = OthersOf(line, committed, windows);
+            List<KeyValuePair<string, double>> ground = GroundOf(line, committed, windows);
+            ground.AddRange(GroundOf(others, committed, windows));
+            List<KeyValuePair<string, double>> moons = MoonsOf(others, committed, windows, known);
+            TourPlan plan = TourPlan.Read(orbits, ground, known, spanStartUT, spanEndUT, out reason, moons);
+            if (plan == null)
+                return null;
+            foreach (Leg other in others)
+                if (LosesMoreThanAStay(plan, other, committed[other.Index], windows[other.Index].EndUT))
+                {
+                    reason = ReasonCutsAnother;
+                    return null;
+                }
+            var drawn = new Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow>();
+            var tour = new MissionTour
             {
-                Plan = plan, Bodies = bodies, Line = line.ConvertAll(leg => leg.Index), legs = line,
+                Plan = plan, Bodies = known, Line = line.ConvertAll(leg => leg.Index), legs = line,
+                Digest = DigestOf(orbits, ground, moons, line, spanStartUT, spanEndUT),
+                drawn = drawn,
             };
+            var members = new List<int>(windows.Keys);
+            members.Sort();
+            foreach (int index in members)
+            {
+                double from = windows[index].StartUT, until = windows[index].EndUT;
+                tour.Digest = ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(tour.Digest, index), from), until);
+                if (plan.Clip(tour.LineUntilUT(index), ref from, ref until))
+                    drawn[index] = new GhostPlaybackLogic.LoopUnit.MemberWindow(from, until);
+            }
+            return tour;
+        }
+
+        private static ulong DigestOf(List<OrbitSegment> orbits, List<KeyValuePair<string, double>> ground,
+            List<KeyValuePair<string, double>> moons, List<Leg> line, double spanStartUT, double spanEndUT)
+        {
+            ulong h = ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(ReaimWindowDigest.OffsetBasis, spanStartUT), spanEndUT);
+            foreach (OrbitSegment s in orbits)
+                h = ReaimWindowDigest.MixSegment(h, s);
+            foreach (KeyValuePair<string, double> on in ground)
+                h = ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(h, on.Key), on.Value);
+            h = ReaimWindowDigest.Mix(h, ground.Count);
+            foreach (KeyValuePair<string, double> met in moons)
+                h = ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(h, met.Key), met.Value);
+            foreach (Leg leg in line)
+                h = ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(ReaimWindowDigest.Mix(h, leg.Index),
+                    leg.Id), leg.UntilUT);
+            return h;
         }
 
         // The recordings a ship came by, in the order flown: its own, and before it left another ship that one's.
@@ -112,7 +172,7 @@ namespace Parsek
             foreach (int index in windows.Keys)
                 if (index >= 0 && index < committed.Count && committed[index] != null
                     && ship.MemberLegIds.Contains(committed[index].RecordingId) && windows[index].StartUT < untilUT)
-                    legs.Add(new Leg { Index = index, FromUT = windows[index].StartUT, UntilUT = untilUT });
+                    legs.Add(new Leg { Index = index, Id = committed[index].RecordingId, FromUT = windows[index].StartUT, UntilUT = untilUT });
             legs.Sort((a, b) => a.FromUT.CompareTo(b.FromUT));
             return legs;
         }
@@ -130,6 +190,80 @@ namespace Parsek
                 rest.Add(left);
             }
             return rest;
+        }
+
+        // What the mission's other ships flew: their recordings, and of one the ship left the rest. Debris is nobody's.
+        private static List<Leg> OthersOf(List<Leg> line, IReadOnlyList<Recording> committed,
+            IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows)
+        {
+            var others = new List<Leg>();
+            foreach (int index in windows.Keys)
+            {
+                if (index < 0 || index >= committed.Count || committed[index] == null || committed[index].IsDebris)
+                    continue;
+                int own = line.FindIndex(leg => leg.Index == index);
+                double from = own >= 0 ? line[own].UntilUT : windows[index].StartUT;
+                if (from < windows[index].EndUT)
+                    others.Add(new Leg { Index = index, Id = committed[index].RecordingId, FromUT = from, UntilUT = double.PositiveInfinity });
+            }
+            others.Sort((a, b) => a.FromUT != b.FromUT ? a.FromUT.CompareTo(b.FromUT) : a.Index.CompareTo(b.Index));
+            return others;
+        }
+
+        // The moons the ships came to: each entry into the space of one.
+        private static List<KeyValuePair<string, double>> MoonsOf(List<Leg> ships, IReadOnlyList<Recording> committed,
+            IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows, ITourBodies bodies)
+        {
+            var moons = new List<KeyValuePair<string, double>>();
+            foreach (Leg ship in ships)
+            {
+                string at = null;
+                foreach (OrbitSegment s in OrbitsOf(new List<Leg> { ship }, committed, windows))
+                {
+                    TourBody body = bodies.Find(s.bodyName);
+                    if (s.bodyName != at && body?.Parent != null && bodies.Find(body.Parent)?.Parent != null)
+                        moons.Add(new KeyValuePair<string, double>(s.bodyName, s.startUT));
+                    at = s.bodyName;
+                }
+            }
+            return moons;
+        }
+
+        // A launch draws another ship until this one leaves that planet. One that goes on round the orbit it is on, or
+        // stands where it stands, may end there; one that still flies somewhere may not. Pure.
+        private static bool LosesMoreThanAStay(TourPlan plan, Leg other, Recording rec, double endUT)
+        {
+            double from = other.FromUT, until = endUT;
+            bool any = plan.Clip(double.NegativeInfinity, ref from, ref until);
+            if (!any)
+                from = until = other.FromUT;
+            if (from > other.FromUT)
+                return true;
+            if (!(until < endUT))
+                return false;
+            OrbitSegment? on = null;
+            for (int i = 0; rec.OrbitSegments != null && i < rec.OrbitSegments.Count; i++)
+            {
+                OrbitSegment s = rec.OrbitSegments[i];
+                if (any ? s.startUT <= until && s.endUT > until : !on.HasValue && s.endUT > until)
+                    on = s;
+            }
+            for (int i = 0; rec.OrbitSegments != null && i < rec.OrbitSegments.Count; i++)
+            {
+                OrbitSegment s = rec.OrbitSegments[i];
+                if (s.startUT > until && s.startUT < endUT
+                    && !(on.HasValue && TrajectoryMath.AreOrbitSegmentsEquivalentForMapDisplay(on.Value, s)))
+                    return true;
+            }
+            for (int i = 0; rec.TrackSections != null && i < rec.TrackSections.Count; i++)
+            {
+                TrackSection section = rec.TrackSections[i];
+                if (section.endUT > until && section.startUT < endUT
+                    && section.environment != SegmentEnvironment.SurfaceStationary
+                    && !(section.environment == SegmentEnvironment.ExoBallistic && on.HasValue))
+                    return true;
+            }
+            return false;
         }
 
         // Two recordings of one ship may share the moment they were cut at: the later one begins where the earlier ends.

@@ -2959,14 +2959,20 @@ namespace Parsek
                     RecordingId = r.RecordingId,
                     Name = r.VesselName,
                     Body = body,
-                    Distance = drawn && s.lastDistance > 0.0 ? s.lastDistance : double.NaN,
+                    // double.MaxValue is the engine's "no mesh to measure to".
+                    Distance = drawn && s.lastDistance > 0.0 && s.lastDistance < double.MaxValue
+                        ? s.lastDistance : double.NaN,
                     LineEndUT = double.NaN,
                     LineStartUT = double.NaN,
                     Debris = r.IsDebris,
                     HasGhost = drawn,
                 });
             }
-            ParsekLog.Verbose(RewatchDecisions.Tag, string.Format(CultureInfo.InvariantCulture,
+            // The wait for the ghosts reads the rows every Update; a changed count prints at once.
+            ParsekLog.VerboseRateLimited(RewatchDecisions.Tag,
+                "next-ship-rows|" + rows.Count.ToString(CultureInfo.InvariantCulture)
+                    + "|" + ghosts.ToString(CultureInfo.InvariantCulture),
+                string.Format(CultureInfo.InvariantCulture,
                 "NextShip rows tree={0} rows={1} drawnShips={2} watchedBody={3}",
                 rewatchTreeId, rows.Count, ghosts, watchedBody ?? "(none)"));
             return rows;
