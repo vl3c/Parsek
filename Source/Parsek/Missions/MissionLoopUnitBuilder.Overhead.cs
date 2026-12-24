@@ -59,7 +59,8 @@ namespace Parsek
                 stationLock.Candidate.StationPid, stationLock.Candidate.StationGuid);
             StationOverhead overhead = StationOverhead.TryBuild(
                 stationLock.Meeting, live, body.Value, stationLock.BiasSeconds,
-                stationLock.ToleranceSeconds, stationLock.LeadSeconds, out reason);
+                stationLock.ToleranceSeconds, stationLock.LeadSeconds, out reason,
+                MissionPeriodicity.LateLimitSecondsFor(station));
             if (overhead == null)
             {
                 refusal = LaunchRefusals.NoPassOverTheSite;

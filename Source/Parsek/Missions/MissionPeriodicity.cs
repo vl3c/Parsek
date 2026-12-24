@@ -116,6 +116,15 @@ namespace Parsek
         /// <see cref="StationLocked"/>.</summary>
         public double StationToleranceSeconds;
 
+        /// <summary>How long before the dock the recorded ship came close to the locked station
+        /// (<see cref="StationApproachPlanBuilder.ReadFinalSeconds"/>); 0 when not read, and the
+        /// tolerance alone decides.</summary>
+        public double StationFinalSeconds;
+
+        /// <summary>The recording that docks with the locked station starts on its approach run, so
+        /// the ship cannot take up an error on its way there. Read by the station ladder.</summary>
+        public bool StationHasNoLead;
+
         /// <summary>The station's part in a supply route's station ladder (lock plan gap 1):
         /// <see cref="StationRole.None"/> everywhere else, which every non-ladder rule ignores.</summary>
         public StationRole Role;
@@ -127,7 +136,9 @@ namespace Parsek
                 return $"VesselOrbital({AnchorVesselPid.ToString(ic)}@{BodyName ?? "?"}) " +
                        $"P={PeriodSeconds.ToString("R", ic)} off={PhaseOffsetSeconds.ToString("R", ic)}" +
                        (StationLocked
-                           ? $" bias={LivePhaseBiasSeconds.ToString("R", ic)} tol={StationToleranceSeconds.ToString("R", ic)}"
+                           ? $" bias={LivePhaseBiasSeconds.ToString("R", ic)} tol={StationToleranceSeconds.ToString("R", ic)}" +
+                             (StationFinalSeconds > 0.0 ? $" final={StationFinalSeconds.ToString("R", ic)}" : "") +
+                             (StationHasNoLead ? " no-lead" : "")
                            : "") +
                        (Role != StationRole.None ? " role=" + Role.ToString() : "");
             string rel = Kind == ConstraintKind.Orbital
@@ -2134,6 +2145,22 @@ namespace Parsek
             if (!double.IsNaN(absorbable))
                 bound = Math.Min(bound, absorbable);
             return Math.Max(bound, MinStationToleranceSeconds);
+        }
+
+        /// <summary>
+        /// How far a locked station may be behind the recording (seconds of a negative phase error).
+        /// The ship is then slowed on its way to it and reaches the port that long after the run's
+        /// clock says it docks (a station ahead only makes it wait at the port), so by the dock it
+        /// must at least be on its recorded final approach (todo ROUTE-ENDS-BEFORE-ITS-DOCK). Never
+        /// past the tolerance, never under its floor, and the tolerance itself when the approach
+        /// was not read. Pure.
+        /// </summary>
+        internal static double LateLimitSecondsFor(PhaseConstraint c)
+        {
+            double tolerance = ToleranceSecondsFor(c, null);
+            return c.StationLocked && c.StationFinalSeconds > 0.0
+                ? Math.Min(tolerance, Math.Max(c.StationFinalSeconds, MinStationToleranceSeconds))
+                : tolerance;
         }
 
         internal static double ToleranceSecondsFor(PhaseConstraint c, IBodyInfo bodyInfo)

@@ -124,7 +124,7 @@ namespace Parsek
                     if (!m.Strict)
                         continue;
                     if (!Finite(m.PeriodSeconds) || m.PeriodSeconds <= 0.0 || !Finite(m.BiasSeconds)
-                        || !(m.ToleranceSeconds >= 0.0) || m.AfterPlace < 0 || m.AfterPlace >= placeCount)
+                        || !(m.ToleranceSeconds >= 0.0) || !(m.LateLimitSeconds >= 0.0) || m.AfterPlace < 0 || m.AfterPlace >= placeCount)
                         return MeetingNotRead;
                     moon |= m.Kind == WaitObject.MoonConfiguration;
                     station |= m.Kind == WaitObject.Station;
@@ -592,7 +592,7 @@ namespace Parsek
                 for (int i = leg.Solve >= 0 ? 1 : 0; i < leg.Meetings.Length; i++)
                 {
                     WaitMeeting m = input.Meetings[leg.Meetings[i]];
-                    if (!(Math.Abs(ErrorAt(sum, m)) <= m.ToleranceSeconds))
+                    if (!m.Takes(ErrorAt(sum, m), 0.0))
                         return false;
                 }
                 return true;
@@ -682,7 +682,7 @@ namespace Parsek
                     WaitMeeting m = input.Meetings[j];
                     choice.Errors[j] = j == exact ? 0.0
                         : m.AfterPlace < 0 || m.AfterPlace >= placeCount ? double.NaN : ErrorAt(sums[m.AfterPlace], m);
-                    if (m.Strict && !(Math.Abs(choice.Errors[j]) <= m.ToleranceSeconds + WaitSlackSeconds))
+                    if (m.Strict && !m.Takes(choice.Errors[j], WaitSlackSeconds))
                         choice.Within = false;
                 }
                 return choice;

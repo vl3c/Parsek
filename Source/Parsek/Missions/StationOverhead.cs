@@ -40,6 +40,7 @@ namespace Parsek
         private readonly double meetingUT;
         private readonly double turnRate;
         private readonly double toleranceSeconds;
+        private readonly double lateLimitSeconds;
 
         /// <summary>The seconds between two passes over the turned meeting point.</summary>
         public double PeriodSeconds { get; private set; }
@@ -54,27 +55,31 @@ namespace Parsek
         public double UsableShare { get; private set; }
 
         private StationOverhead(
-            in TwoBodyOrbit orbit, in StationMeetingPoint meeting, double turnRate, double toleranceSeconds)
+            in TwoBodyOrbit orbit, in StationMeetingPoint meeting, double turnRate, double toleranceSeconds,
+            double lateLimitSeconds)
         {
             this.orbit = orbit;
             this.meeting = meeting.Inertial;
             meetingUT = meeting.UT;
             this.turnRate = turnRate;
             this.toleranceSeconds = toleranceSeconds;
+            this.lateLimitSeconds = lateLimitSeconds;
         }
 
         /// <summary>
         /// The passes of the live station (<paramref name="live"/>) over the turned meeting point,
         /// or null with <paramref name="reason"/>. <paramref name="biasSeconds"/> is how far ahead
         /// of the recording the station is (<see cref="StationOrbitMatchResult.BiasSeconds"/>),
-        /// <paramref name="toleranceSeconds"/> how early or late it may pass, and
+        /// <paramref name="toleranceSeconds"/> how early or late it may pass
+        /// (<paramref name="lateLimitSeconds"/>: how late, when that is less), and
         /// <paramref name="leadSeconds"/> the stretch before the meeting the ship has to move
         /// across to it. Pure.
         /// </summary>
         internal static StationOverhead TryBuild(
             in StationMeetingPoint meeting, in StationLiveOrbit live,
             in TrajectoryMath.BoundaryFrame.BodyRotation body,
-            double biasSeconds, double toleranceSeconds, double leadSeconds, out string reason)
+            double biasSeconds, double toleranceSeconds, double leadSeconds, out string reason,
+            double lateLimitSeconds = double.NaN)
         {
             reason = null;
             if (!live.Found || live.OnSurface || !string.Equals(live.Elements.bodyName, meeting.BodyName, StringComparison.Ordinal))
@@ -97,7 +102,8 @@ namespace Parsek
             if (!Finite(period))
                 return Refuse("the station keeps its place over the ground", out reason);
 
-            var overhead = new StationOverhead(orbit, meeting, turnRate, toleranceSeconds)
+            var overhead = new StationOverhead(orbit, meeting, turnRate, toleranceSeconds,
+                double.IsNaN(lateLimitSeconds) ? toleranceSeconds : lateLimitSeconds)
             {
                 PeriodSeconds = period,
                 BiasSeconds = biasSeconds * (stationRate / rate),
@@ -179,7 +185,7 @@ namespace Parsek
             for (int i = 0; i < ShareSamples; i++)
             {
                 double leftover = LeftoverOrNaN(PassOffset(i));
-                if (Math.Abs(leftover) <= toleranceSeconds)
+                if (leftover <= toleranceSeconds && -leftover <= lateLimitSeconds)
                     good++;
             }
             return good / (double)ShareSamples;
@@ -193,7 +199,7 @@ namespace Parsek
         /// <summary>
         /// The mean wait of a flight that does not turn: it leaves once a turn of the planet, and
         /// the station is in place within <paramref name="toleranceSeconds"/> on one such day in
-        /// so many. Pure.
+        /// so many. The windows ask no more, so the late limit is not read here. Pure.
         /// </summary>
         internal static double UnturnedMeanGapSeconds(double rotationSeconds, double stationPeriodSeconds, double toleranceSeconds)
             => Math.Abs(rotationSeconds) * Math.Max(1.0, stationPeriodSeconds / (2.0 * toleranceSeconds));

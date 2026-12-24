@@ -17,8 +17,8 @@ namespace Parsek
         /// The station approach plan of a station-locked mission unit, or null with
         /// <paramref name="reason"/> when the unit carries none: the lock is not Locked, the
         /// schedule is not station-locked, no Dock branch point with the locked station sits in a
-        /// member window, or the docking member has no lead stretch. A supply route's lock names
-        /// its destination dock (<see cref="StationLockResult.Dock"/>, lock plan gap 9): the plan
+        /// member window, or the docking member has no lead stretch and no approach run. A supply
+        /// route's lock names its destination dock (<see cref="StationLockResult.Dock"/>, lock plan gap 9): the plan
         /// docks there, in the tree or out of it, with the carrier the lock found; every other
         /// unit takes the first foreign dock with the station. The docking member (the
         /// carrier) is that dock's parent that is not the station; a run of foreign-anchored Relative sections of the
@@ -212,6 +212,11 @@ namespace Parsek
                 ? plan.MeetingUT - lead
                 : win.StartUT;
             plan.RampStartUT = Math.Max(rampStart, win.StartUT);
+            // A docking recording that starts on the approach run (a body's low-orbit edge cut the
+            // flight there) has nowhere to take up the launch's error, but its hand-over still
+            // takes the ship onto the live station.
+            if (plan.Mode == StationApproachMode.LiveApproach && plan.RampStartUT == plan.MeetingUT)
+                return plan;
             if (!(plan.MeetingUT - plan.RampStartUT > 0.0))
             {
                 reason = "no lead stretch before the meeting instant";
@@ -290,6 +295,38 @@ namespace Parsek
             firstSection = first;
             lastSection = last;
             return true;
+        }
+
+        /// <summary>
+        /// How long before its dock the docking ship was last farther from the station than
+        /// <see cref="LoopStationAnchor.DockingApproachMeters"/>, on the approach run the plan at
+        /// that dock is drawn from. 0 when the ship has no such run or never was that far on it.
+        /// <paramref name="hasNoLead"/>: its recording starts on that run, so the plan has no
+        /// stretch to take up a launch's error in. Pure apart from the installed link rule.
+        /// </summary>
+        internal static double ReadFinalSeconds(
+            in StationMeetingCandidate dock,
+            IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows,
+            IReadOnlyList<Recording> committed, out bool hasNoLead)
+        {
+            hasNoLead = false;
+            int index = FindMemberIndex(windows, committed, dock.Carrier?.RecordingId);
+            if (index < 0)
+                return 0.0;
+            GhostPlaybackLogic.LoopUnit.MemberWindow win = windows[index];
+            double dockUT = Math.Min(dock.UT, win.EndUT);
+            if (!FindApproachRun(committed[index], win, dock.StationPid, dock.StationGuid, dockUT,
+                    out int first, out int last))
+                return 0.0;
+            hasNoLead = committed[index].TrackSections[first].startUT <= win.StartUT;
+            List<TrajectoryPoint> frames =
+                LoopStationAnchor.CollectRunFrames(committed[index].TrackSections, first, last);
+            for (int i = frames.Count - 1; i >= 0; i--)
+                if (frames[i].ut <= dockUT
+                    && new Vector3d(frames[i].latitude, frames[i].longitude, frames[i].altitude).magnitude
+                        >= LoopStationAnchor.DockingApproachMeters)
+                    return dockUT - frames[i].ut;
+            return 0.0;
         }
 
         /// <summary>How far past the dock the station's first anchor-local frame may sit (the
