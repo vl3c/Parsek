@@ -223,6 +223,7 @@ namespace Parsek
             ReaimMissionPlan stamped = plan.Value;
             stamped.LaterPieces = StampPieceDigests(committed, plan.Value.LaterPieces, plan.Value, schedule.Value);
             stamped.LaunchPieces = StampPieceDigests(committed, plan.Value.LaunchPieces, plan.Value, schedule.Value);
+            stamped.ClimbPieces = StampPieceDigests(committed, plan.Value.ClimbPieces, plan.Value, schedule.Value);
             return stamped;
         }
 

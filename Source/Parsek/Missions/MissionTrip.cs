@@ -125,9 +125,16 @@ namespace Parsek
         /// a flight that begins docked stands for it too (<see cref="StartDockUT"/> tells them apart). Itself
         /// for every other start, for a first station on the ground and for one it never leaves. Pure.
         /// </summary>
-        internal MissionTrip FromFirstStation()
+        internal MissionTrip FromFirstStation() => Start == MissionTripStart.Space ? LeavingTheFirstStation() : this;
+
+        /// <summary>The same for a flight that goes up from the ground to its first station: the flight on from there
+        /// begins at that station. Itself for every other start. Pure.</summary>
+        internal MissionTrip FromFirstStationAboveTheGround()
+            => Start == MissionTripStart.Ground ? LeavingTheFirstStation() : this;
+
+        private MissionTrip LeavingTheFirstStation()
         {
-            if (Start != MissionTripStart.Space || Stops.Count == 0 || Stops[0].OnGround || double.IsNaN(Stops[0].UndockUT))
+            if (Stops.Count == 0 || Stops[0].OnGround || double.IsNaN(Stops[0].UndockUT))
                 return this;
             MissionTripStop first = Stops[0];
             var trip = new MissionTrip

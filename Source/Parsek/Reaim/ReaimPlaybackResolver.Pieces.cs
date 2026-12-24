@@ -81,6 +81,13 @@ namespace Parsek.Reaim
             if (piece == null || !plan.TryGetSubstitutedPiece(
                     piece.RecordingId, out LaterPieceSet set, out ulong pieceDigest, out Recording _))
                 return false;
+            if (ReferenceEquals(set, plan.ClimbPieces))
+            {
+                double ground = window >= 0 ? schedule.MoonLaunch.ClimbTurnDegrees(window) : 0.0;
+                windowIndex = window;
+                return ground != 0.0 && TryGetOrBuildPieceEntry(piece, set, plan, CombinePieceDigest(pieceDigest, transfer.Digest),
+                    window, ground, null, null, out entry);
+            }
             if (!TryResolveWindowEntry(transfer, transferSegments, plan, schedule,
                     window, out CacheEntry transferEntry, out windowIndex)
                 || transferEntry.Segments == null)

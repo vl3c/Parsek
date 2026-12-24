@@ -123,6 +123,8 @@ namespace Parsek
             double lead = ComputeUnitCoastLeadSeconds(unit, currentUT, loopUT);
             if (lead == 0.0)
                 lead = PlayOnLeadSeconds(unit, currentUT, loopUT, traj);
+            if (lead == 0.0)
+                lead = ClimbLeadSeconds(unit, currentUT, loopUT, traj);
             return MemberTakesCoastLead(unit, currentUT, loopUT, traj, lead) ? lead : 0.0;
         }
 
@@ -266,6 +268,8 @@ namespace Parsek
                 && TryGetAimedArrivalHold(unit, currentUT, out LoopInsert arrival))
                 return WidenBoundsByHolds(
                     new[] { arrival }, segment.startUT, segment.endUT, loopUT, ref startUT, ref endUT);
+            if (TryGetClimbBounds(unit, segment, currentUT, loopUT, ref startUT, ref endUT))
+                return true;
             if (!TryGetActiveCoastHolds(unit, currentUT, out IReadOnlyList<LoopInsert> inserts))
                 return false;
             if (unit.Launches.PlaysOnAfterWait(recordingId, out double waitUT))

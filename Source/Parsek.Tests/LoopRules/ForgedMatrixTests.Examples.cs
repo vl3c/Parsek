@@ -82,12 +82,12 @@ namespace Parsek.Tests.LoopRules
                 .Gap(SecondStation, Dock(4.4e5), Jump(4.4e5)).Gap(S5Stay, Wait(1730)),
             Row(Situations.PlanetToPlanet, Loop, "kerbin-ground-duna-station-base").Gap(BaseStay, Wait(600)),
             Row(Situations.PlanetToPlanet, Route, "kerbin-ground-duna-station-base").Gap(S5Stay, Wait(600)),
-            Row(Situations.StationToPlanet, Loop, "kerbin-ground-station-duna-station-base").Gap(S5Real, Dock(1.46e6), EdgeJump(1), Jump(1.46e6)).Gap(S5Stay, Wait(5.02e6)),
-            Row(Situations.StationToPlanet, Route, "kerbin-ground-station-duna-station-base").Gap(S5Real, Dock(1.46e6), EdgeJump(1), Jump(1.46e6)).Gap(S5Stay, Wait(5.02e6)),
+            Row(Situations.StationToPlanet, Loop, "kerbin-ground-station-duna-station-base").Gap(BaseStay, Wait(600)),
+            Row(Situations.StationToPlanet, Route, "kerbin-ground-station-duna-station-base").Gap(S5Stay, Wait(600)),
             Row(Situations.PlanetToFarMoon, Loop, "kerbin-ground-station-duna-station-ike-base")
-                .Gap(S5Real, Dock(1.46e6), EdgeJump(1), Seen(15), Jump(1.46e6)).Gap(S5Waits, EdgeWait(11400)).Gap(S5Stay, Wait(5.02e6)),
+                .Gap(S5Real, EdgeJump(1), Seen(15), Jump(7.6e5)).Gap(S5Waits, EdgeWait(48300)).Gap(BaseStay, Wait(600)),
             Row(Situations.PlanetToFarMoon, Route, "kerbin-ground-station-duna-station-ike-base")
-                .Gap(S5Real, Dock(1.46e6), EdgeJump(1), Seen(15), Jump(1.46e6)).Gap(S5Waits, EdgeWait(11400)).Gap(S5Stay, Wait(5.02e6)),
+                .Gap(S5Real, EdgeJump(1), Seen(15), Jump(7.6e5)).Gap(S5Waits, EdgeWait(48300)).Gap(S5Stay, Wait(1580)),
             Row(Situations.BurnRoundTheSun, Loop, "kerbin-ground-jool-station-eeloo-station").Gap(S6, Dock(4.65e5), EdgeJump(56), Rare(52.6), Jump(1.8e7), EdgeWait(8210)).Gap(S5Real, Seen(15)).Gap(S5Stay, Wait(3.23e8)),
             Row(Situations.BurnRoundTheSun, Route, "kerbin-ground-jool-station-eeloo-station").Gap(S6, Dock(4.65e5), EdgeJump(56), Rare(52.6), Jump(1.8e7), EdgeWait(8210)).Gap(S5Real, Seen(15)).Gap(S5Stay, Wait(3.23e8)),
             Row(Situations.PlanetToFarMoon, Loop, "kerbin-ground-laythe-vall-tylo-stations").Gap(ArrivalTurn, EdgeJump(1), Seen(5))

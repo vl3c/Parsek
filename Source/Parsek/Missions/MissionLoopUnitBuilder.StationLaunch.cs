@@ -26,11 +26,14 @@ namespace Parsek
         /// </summary>
         private static ReaimWindowPlanner.ReaimWindowSchedule? ResolveStationLaunch(
             in LaunchPlanRequest request, in ReaimMissionPlan plan, IReadOnlyList<OrbitSegment> transferSegments,
-            bool roomToWaitAtTarget, out List<GhostPlaybackLogic.LoopCut> cuts)
+            int transferMemberIndex, bool roomToWaitAtTarget, out List<GhostPlaybackLogic.LoopCut> cuts)
         {
             cuts = null;
-            if (!plan.Supported || !(request.Bodies is IStationGeometrySource geometry)
-                || !TryReadStartStation(request, geometry, out StationLockResult start))
+            if (!plan.Supported || !(request.Bodies is IStationGeometrySource geometry))
+                return null;
+            MissionTrip upFirst = null;
+            if (!TryReadStartStation(request, geometry, out StationLockResult start)
+                && !TryReadStationAboveTheGround(request, geometry, plan, out upFirst, out start))
                 return null;
             ReaimWindowPlanner.ReaimWindowSchedule sched = default(ReaimWindowPlanner.ReaimWindowSchedule);
             string decline = plan.KeptLeg != null ? StationLaunchDeclineKeptLeg
@@ -42,11 +45,16 @@ namespace Parsek
             if (decline == null)
             {
                 LaunchStation station = ReadLaunchStation(geometry, start, plan.LaunchBody);
+                ClimbToStation climb = null;
                 if (station == null)
                     decline = StationLaunchDeclineOrbit;
-                else
+                else if (upFirst != null)
+                    climb = ReadClimb(request, geometry, plan, station, upFirst, transferMemberIndex, out decline);
+                if (decline == null)
                 {
                     cuts = ReaimLoiterCompressor.ComputeCuts(transferSegments, request.Bodies.GravParameter);
+                    if (climb != null)
+                        LeaveOutTheStay(cuts, climb);
                     if (GhostPlaybackLogic.TotalCutLength(cuts) >= request.Span)
                         cuts.Clear();
                     double cutBeforeDeparture = plan.RecordedDepartureUT
@@ -60,9 +68,16 @@ namespace Parsek
                         request.SpanStartUT, request.SpanEndUT, request.ReferenceUT, null, station.UndockUT,
                         launchNotBeforeUT: request.ReferenceUT,
                         waitAtTargetSeconds: LongestWaitAtTarget(request, plan.TargetBody, roomToWaitAtTarget),
-                        station: station);
+                        station: station, climb: climb);
                     if (!sched.Valid)
                         decline = MoonLaunchPlanner.DeclineSchedule + sched.Reason;
+                    else if (climb != null)
+                    {
+                        ReaimMissionPlan turned = DecideDepartureTurn(
+                            request, request.Extraction, plan, transferMemberIndex, sched, out _, out _);
+                        if (!turned.MoonTurnEligible)
+                            decline = ClimbDeclineTurn + turned.MoonTurnDecline;
+                    }
                 }
             }
             if (!SuppressLogging)

@@ -1,0 +1,94 @@
+using System;
+using System.Collections.Generic;
+
+namespace Parsek
+{
+    // How a loop is drawn that goes up from the ground to a station, waits docked there and then flies on to
+    // another planet (Reaim.ClimbToStation). Two shifts of time make one launch: everything recorded before the
+    // undock is flown at the launch's own, everything after it at the undock's, later or earlier by the docked wait.
+    // The ground carries the climb, so its samples ride it and its orbits are handed out turned as far
+    // (ReaimMissionPlan.ClimbPieces). What follows the undock turns with the transfer.
+    internal static partial class GhostPlaybackLogic
+    {
+        /// <summary>
+        /// The body-fixed shift clocks of such a loop: the unit's own cuts, and from the wait on the shift that turns a
+        /// sample at the launch planet as far as the departure's orbits, whatever the ground has turned. Built when
+        /// first asked for.
+        /// </summary>
+        internal sealed class ClimbClocks
+        {
+            private readonly Parsek.Reaim.MoonLaunchTiming timing;
+            private readonly IReadOnlyList<LoopCut> cuts;
+            private readonly double shiftEndUT, cutBeforeTheWait;
+            private readonly ArrivalCutShift arrivalCut;
+            private readonly Dictionary<long, LaunchCutClock> byCycle = new Dictionary<long, LaunchCutClock>();
+
+            internal ClimbClocks(Parsek.Reaim.MoonLaunchTiming timing, IReadOnlyList<LoopCut> cuts, double shiftEndUT,
+                ArrivalCutShift arrivalCut)
+            {
+                this.timing = timing;
+                this.cuts = cuts ?? new LoopCut[0];
+                this.shiftEndUT = shiftEndUT;
+                this.arrivalCut = arrivalCut;
+                cutBeforeTheWait = timing.Climb.HoldUT - CompressSpanUT(timing.Climb.HoldUT, cuts);
+            }
+
+            internal LaunchCutClock ForCycle(long cycle)
+            {
+                if (byCycle.TryGetValue(cycle, out LaunchCutClock clock))
+                    return clock;
+                int count = cuts.Count;
+                var ends = new double[count + 1];
+                var lengths = new double[count + 1];
+                for (int i = 0; i < count; i++)
+                {
+                    ends[i] = cuts[i].EndUT;
+                    lengths[i] = cuts[i].LengthSeconds;
+                }
+                double day = timing.Climb.DaySeconds;
+                double turned = timing.WindowAt(cycle).TurnDegrees / 360.0 * day;
+                ends[count] = timing.Climb.HoldUT;
+                lengths[count] = -(cutBeforeTheWait + (timing.UndockShiftSeconds(cycle) - turned) % day);
+                return byCycle[cycle] = new LaunchCutClock(ends, lengths, shiftEndUT) { ArrivalCut = arrivalCut };
+            }
+        }
+
+        /// <summary>
+        /// How far ahead of the loop clock an orbit flown before the undock is read: the ship on its way up, the docked
+        /// ship and what was left in orbit go on by the live time since the launch, through the time left out of the stay
+        /// and through the wait. 0 on every other unit, recording and instant. Pure.
+        /// </summary>
+        private static double ClimbLeadSeconds(in LoopUnit unit, double currentUT, double loopUT, IPlaybackTrajectory traj)
+        {
+            Parsek.Reaim.ClimbToStation climb = unit.MoonLaunch?.Climb;
+            if (climb == null || !climb.IsFlownBefore(traj.StartUT))
+                return 0.0;
+            SpanLoopFrame frame = ComputeUnitLoopFrame(unit, currentUT);
+            if (!frame.Resolved || Math.Abs(frame.LoopUT - loopUT) > CoastLeadAgreeSeconds)
+                return 0.0;
+            double lead = currentUT - (unit.LaunchUTForCycle(frame.CycleIndex) - unit.SpanStartUT) - loopUT;
+            return Math.Abs(lead) > CoastLeadAgreeSeconds ? lead : 0.0;
+        }
+
+        /// <summary>The live time launch <paramref name="cycle"/> of such a loop reaches <paramref name="recordedUT"/>.
+        /// Pure.</summary>
+        private static double ClimbLiveUT(in LoopUnit unit, long cycle, double recordedUT)
+            => unit.LaunchUTForCycle(cycle) + CompressSpanUT(recordedUT, unit.LoiterCuts) - unit.SpanStartUT
+                + (recordedUT > unit.MoonLaunch.Climb.HoldUT ? unit.MoonLaunch.WindowAt(cycle).WaitSeconds : 0.0);
+
+        /// <summary>The live bounds of an orbit read with <see cref="ClimbLeadSeconds"/>. False for every other. Pure.</summary>
+        private static bool TryGetClimbBounds(
+            in LoopUnit unit, in OrbitSegment segment, double currentUT, double loopUT, ref double startUT, ref double endUT)
+        {
+            Parsek.Reaim.ClimbToStation climb = unit.MoonLaunch?.Climb;
+            if (climb == null || !(loopUT >= segment.startUT && loopUT <= segment.endUT) || !climb.IsFlownBefore(segment.startUT))
+                return false;
+            SpanLoopFrame frame = ComputeUnitLoopFrame(unit, currentUT);
+            if (!frame.Resolved || Math.Abs(frame.LoopUT - loopUT) > CoastLeadAgreeSeconds)
+                return false;
+            startUT = ClimbLiveUT(unit, frame.CycleIndex, segment.startUT);
+            endUT = ClimbLiveUT(unit, frame.CycleIndex, segment.endUT);
+            return true;
+        }
+    }
+}

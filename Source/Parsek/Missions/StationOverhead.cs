@@ -29,6 +29,7 @@ namespace Parsek
         // stretch alone (seconds): a handful of steps settles it.
         private const int PassSteps = 12;
         private const double PassSettledSeconds = 1e-6;
+        private const double ExactPassSeconds = 1e-3;
 
         // A station farther round its orbit than this from the meeting point is first brought there by its
         // angle: the search along its speed would run to the far side as well. Only the station of a later
@@ -56,6 +57,8 @@ namespace Parsek
         private readonly Func<double, double> turn;
         private readonly double toleranceSeconds;
         private readonly double lateLimitSeconds;
+        // How much a launch has to move for each second the station is late: both the planet and the station go on.
+        private double passStepsPerSecondLate;
 
         /// <summary>The seconds between two passes over the turned meeting point.</summary>
         public double PeriodSeconds { get; private set; }
@@ -124,6 +127,7 @@ namespace Parsek
                 double.IsNaN(lateLimitSeconds) ? toleranceSeconds : lateLimitSeconds, turnRadians)
             {
                 PeriodSeconds = period,
+                passStepsPerSecondLate = stationRate / rate,
                 BiasSeconds = biasSeconds * (stationRate / rate),
                 MissLimitMeters = StationOrbitMatch.ComputeMoveLimitMeters(
                     live.Elements.semiMajorAxis, live.Elements.eccentricity, live.BodyGravParameter,
@@ -244,6 +248,49 @@ namespace Parsek
         }
 
         private double PassOffset(int i) => i * PeriodSeconds - BiasSeconds;
+
+        /// <summary>The launch offset of pass <paramref name="k"/> at which the station is exactly where the turned flight
+        /// meets it, and whether a launch can be taken on it. The even step is off by what the orbit's stretch does.
+        /// Pure.</summary>
+        internal double ExactPass(long k, out bool usable)
+        {
+            double offset = k * PeriodSeconds - BiasSeconds, late = double.NaN;
+            for (int i = 0; i < PassSteps && TryReadPass(offset, out late, out _) && Math.Abs(late) > ExactPassSeconds; i++)
+                offset -= late * passStepsPerSecondLate;
+            usable = Math.Abs(late) <= ExactPassSeconds && !double.IsNaN(LeftoverOrNaN(offset));
+            return usable ? offset : k * PeriodSeconds - BiasSeconds;
+        }
+
+        /// <summary>The offset of the last pass a launch can be taken on, at or before <paramref name="offsetSeconds"/>;
+        /// NaN when a whole turn of the planet has none. Pure.</summary>
+        internal double LastPassBefore(double offsetSeconds)
+        {
+            long k = (long)Math.Floor((offsetSeconds + BiasSeconds) / PeriodSeconds) + 1;
+            for (int back = 0; back <= ShareSamples; back++, k--)
+            {
+                double at = ExactPass(k, out bool usable);
+                if (usable && at <= offsetSeconds)
+                    return at;
+            }
+            return double.NaN;
+        }
+
+        /// <summary>The longest time between two passes a launch can be taken on, over a whole turn of the planet;
+        /// infinite when it has none. Pure.</summary>
+        internal double LongestGapSeconds()
+        {
+            double longest = 0.0, last = double.NaN;
+            for (long k = 0; k <= 2 * ShareSamples; k++)
+            {
+                double at = ExactPass(k, out bool usable);
+                if (!usable)
+                    continue;
+                if (!double.IsNaN(last))
+                    longest = Math.Max(longest, at - last);
+                last = at;
+            }
+            return longest > 0.0 ? longest : double.PositiveInfinity;
+        }
 
         /// <summary>The mean wait between two usable passes.</summary>
         internal double MeanGapSeconds => UsableShare > 0.0 ? PeriodSeconds / UsableShare : double.PositiveInfinity;

@@ -447,7 +447,8 @@ namespace Parsek
                     request, moonRefusal, roomToWaitAtTarget, ref plan, ref transferSegments, ref supportedMemberIndex, out moonCuts);
             // One that leaves a real station is timed to it the same way.
             if (!moonSchedule.HasValue && !request.ForceFaithful && !request.Settings.FollowsEarlierRules)
-                moonSchedule = ResolveStationLaunch(request, plan, transferSegments, roomToWaitAtTarget, out moonCuts);
+                moonSchedule = ResolveStationLaunch(
+                    request, plan, transferSegments, supportedMemberIndex, roomToWaitAtTarget, out moonCuts);
 
             // Diagnostic: dump the transfer member's segments + the classifier's transfer
             // measurement so a save reload reveals the recorded structure (which segment is the
@@ -537,7 +538,11 @@ namespace Parsek
                         OutsideTheStay(BuildLaunchSideKeepOneCuts(freeLaps, plan.RecordedArrivalUT), plan.KeptLeg);
                     // A launch from a moon's ground keeps its parking there whole.
                     if (moonSchedule.HasValue)
+                    {
                         launchSideCuts.RemoveAll(c => !cuts.Exists(kept => kept.StartUT == c.StartUT));
+                        ClimbToStation climb = moonSchedule.Value.MoonLaunch.Climb;
+                        launchSideCuts.InsertRange(0, cuts.FindAll(c => climb != null && c.EndUT <= climb.HoldUT));
+                    }
                     // Apply only when the cuts leave a POSITIVE compressed span. keepRevs >= 1
                     // already guarantees each cutLength < its run duration (so totalCut < span),
                     // but gate on it explicitly to match TryComputeSpanLoopUT's effectiveSpan
