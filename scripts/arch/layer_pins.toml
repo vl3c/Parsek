@@ -9,7 +9,7 @@
 # reds nothing. A count may fall without a re-pin; the slack is not enforced until
 # someone re-pins, so re-pin in the PR that lowers a count, and raise one only for a
 # deliberate change the PR explains.
-# 51 backward module pairs, 441 type pairs.
+# 51 backward module pairs, 442 type pairs.
 # Pinned from Parsek.dll 2026-12-24
 
 [[backward]]
@@ -72,9 +72,10 @@ pairs = [
 [[backward]]
 edge = "Recording -> Logistics"
 layers = "model -> features"
-count = 46
+count = 47
 pairs = [
     "BackgroundRecorder -> ResourceAmount",
+    "BackgroundRecorder -> RouteSplitStay",
     "ChainTipRouteCargo -> RetiredRouteCargoRow",
     "ChainTipRouteCargo -> RetiredRouteCargoSnapshotCapture",
     "ChainTipRouteCargo -> RetiredRouteCargoStore",

@@ -13,13 +13,14 @@ namespace Parsek
         internal static bool TryGetRelativeSectionAtUT(
             IPlaybackTrajectory traj,
             double playbackUT,
-            out RelativeSectionPlaybackTarget target)
+            out RelativeSectionPlaybackTarget target,
+            bool shadowSections = false)
         {
             target = default;
             if (traj?.TrackSections == null || traj.TrackSections.Count == 0)
                 return false;
 
-            int sectionIdx = TrajectoryMath.FindTrackSectionForUT(traj.TrackSections, playbackUT);
+            int sectionIdx = DrawnSectionIndex(traj, playbackUT, shadowSections);
             if (sectionIdx < 0)
                 return false;
 
@@ -52,6 +53,15 @@ namespace Parsek
             }
             return true;
         }
+
+        /// <summary>The section that draws <paramref name="playbackUT"/>
+        /// (<see cref="StationLeaveBlend.DrawnSectionAt"/>); a parent-anchored recording keeps its own coverage
+        /// contract and reads the one recorded there, and so does a ship laps away from its start station
+        /// (<see cref="LoopTurnBack.ShadowSections"/>), which is on its own path on both sides too. Pure.</summary>
+        internal static int DrawnSectionIndex(IPlaybackTrajectory traj, double playbackUT, bool shadowSections)
+            => shadowSections || traj.ParentAnchorRecordingId != null
+                ? TrajectoryMath.FindTrackSectionForUT(traj.TrackSections, playbackUT)
+                : StationLeaveBlend.DrawnSectionAt(traj.TrackSections, playbackUT);
 
         internal static bool ShouldRetireParentAnchoredDebrisOutsideRecordedRelativeCoverage(
             IPlaybackTrajectory traj,
@@ -302,7 +312,8 @@ namespace Parsek
                 return true;
             }
 
-            if (!TryGetRelativeSectionAtUT(traj, playbackUT, out RelativeSectionPlaybackTarget target))
+            if (!TryGetRelativeSectionAtUT(traj, playbackUT, out RelativeSectionPlaybackTarget target,
+                    state != null && state.shadowSections))
                 return false;
 
             if (parentAnchored

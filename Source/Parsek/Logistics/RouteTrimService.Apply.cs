@@ -638,6 +638,10 @@ namespace Parsek.Logistics
             to.BackingCadenceSeconds = from.BackingCadenceSeconds;
             to.BackingPhaseAnchorUT = from.BackingPhaseAnchorUT;
             to.BackingLaunches = from.BackingLaunches;
+            to.CountedLaunch = from.CountedLaunch;
+            to.CountedLaunchUT = from.CountedLaunchUT;
+            to.CountedDock = from.CountedDock;
+            to.CountedUntilUT = from.CountedUntilUT;
             to.TrueWindowsFromUT = from.TrueWindowsFromUT;
             to.CopyLadderBaseFrom(from);
         }

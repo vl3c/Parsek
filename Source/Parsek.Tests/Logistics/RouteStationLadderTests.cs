@@ -531,8 +531,11 @@ namespace Parsek.Tests.Logistics
 
             RouteOrchestrator.LoopUnitResolverForTesting = (r, ut) => RouteDockInstantTests.FlatUnit(cadence: 300.0);
             Route cadence = WithBase(LadderRoute(cursor: 9));
+            cadence.StaySwitch = new RouteStaySwitchState { IdleChecked = true };
             Assert.True(RouteCadence.ApplyMultiplier(cadence, 2, 12000.0));
             Assert.False(cadence.HasLadderBase);
+            // The next tick looks at a paused route again: its row reads the launches of that look.
+            Assert.False(cadence.StaySwitch.IdleChecked);
 
             GhostPlaybackLogic.LoopUnit reaim = RouteWindowBasisTests.BuildReaimUnit();
             RouteOrchestrator.LoopUnitResolverForTesting = (r, ut) => reaim;
@@ -748,6 +751,274 @@ namespace Parsek.Tests.Logistics
             logLines.Clear();
             Assert.False(RouteOrchestrator.ReconcileCursorClock(route, unit, ut + 1.0));
             Assert.DoesNotContain(logLines, l => l.Contains("cursors moved from the stamped clock"));
+        }
+
+        // ==================================================================
+        // ROUTE-DENSER-LAUNCH-LIST-OWES-OLD-LAUNCHES
+        // ==================================================================
+
+        private static GhostPlaybackLogic.LoopUnit ListedUnit(double everySeconds, double shiftSeconds = 0.0)
+        {
+            var schedule = new MissionRelaunchSchedule(
+                shiftSeconds, everySeconds, null, null, floorUT: 0.0, lookaheadMultiples: 100);
+            return new GhostPlaybackLogic.LoopUnit(
+                ownerIndex: 0, memberIndices: new[] { 0 }, spanStartUT: 0.0, spanEndUT: 50.0,
+                cadenceSeconds: everySeconds, phaseAnchorUT: schedule.FirstLaunchUT,
+                overlapCadenceSeconds: everySeconds, memberWindows: null, relaunchSchedule: schedule);
+        }
+
+        private static int Owed(Route route, GhostPlaybackLogic.LoopUnit unit, double ut)
+        {
+            int owed = 0;
+            for (long cycle = route.LastObservedLoopCycleIndex + 1;
+                RouteOrchestrator.IsWindowOwed(unit, 25.0, cycle, ut); cycle++)
+                owed++;
+            return owed;
+        }
+
+        // catches: a route whose launch list has more launches than before (a station whose orbit changed)
+        // delivering every one between its old place in the list and its new, or one it did owe dropped; the
+        // same after a load; and a launch that moved by seconds taken for another.
+        [Theory]
+        [InlineData(1000.0, 100.0, 0.0, 0)]
+        [InlineData(1000.0, 100.0, 0.0, 3)]
+        [InlineData(1000.0, 300.0, 0.0, 0)]
+        [InlineData(1000.0, 1000.0, 7.0, 0)]
+        [InlineData(1000.0, 1000.0, 0.0, 2)]
+        public void AListWithMoreLaunches_OwesWhatWasOwed(double every, double then, double shift, int behind)
+        {
+            const double ut = 20060.0;
+            GhostPlaybackLogic.LoopUnit before = ListedUnit(every), after = ListedUnit(then, shift);
+            long dock = RouteLoopClock.DockCycleIndexAt(before, 25.0, ut);
+            Assert.True(dock > 10);
+            Route route = LadderRoute(cursor: dock - behind);
+            route.RecordedDockUT = 25.0;
+            route.LoopAnchorUT = 0.0;
+            RouteOrchestrator.ReconcileCursorClock(route, before, ut);
+            Assert.Equal(behind, Owed(route, before, ut));
+            Assert.True(route.HasCountedLaunch);
+            var node = new ConfigNode("ROUTE");
+            route.SerializeInto(node);
+            Route loaded = Route.DeserializeFrom(node);
+            Assert.Equal(route.CountedLaunchUT, loaded.CountedLaunchUT);
+
+            foreach (Route r in new[] { route, loaded })
+            {
+                for (int tick = 0; tick < 2; tick++)
+                {
+                    RouteOrchestrator.ReconcileCursorClock(r, after, ut + tick);
+                    Assert.Equal(behind, Owed(r, after, ut + tick));
+                    Assert.Equal(r.LastObservedLoopCycleIndex, r.Stops[0].LastFiredCycleIndex);
+                }
+            }
+            Assert.Equal(every != then, logLines.Any(l => l.Contains("its launch list has more launches than before")));
+            // The next dock on the new list is owed.
+            double next = after.Launches.NextLaunchUT(ut);
+            Assert.Equal(behind + 1, Owed(route, after, next + 30.0));
+        }
+
+        // catches: launches of the denser list between the launch that was up and the change paid at once; the first
+        // run's cursor of -1 left behind, so that every new place before it is paid (on the later stop of a
+        // half-flown run too); a list with a launch before the first look; and a time jump after the change not paid.
+        [Theory]
+        [InlineData(20900.0, 0, 0, 0)]      // launch 20000 paid; the new list has nine more by now
+        [InlineData(20900.0, 1, 1, 1)]
+        [InlineData(20060.0, 0, 1, 0)]      // the first stop has fired, the second has not
+        [InlineData(1010.0, null, null, 0)] // the first run is in the air, nothing fired
+        [InlineData(910.0, null, null, 0)]  // no run had left on the old list
+        public void AListWithMoreLaunches_OwesNoneThatNeverFlew(double ut, int? behind0, int? behind1, int owed)
+        {
+            GhostPlaybackLogic.LoopUnit before = ListedUnit(1000.0, 1000.0), after = ListedUnit(100.0, 100.0);
+            long dock = RouteLoopClock.DockCycleIndexAt(before, 25.0, ut);
+            Route route = LadderRoute(cursor: behind0.HasValue ? dock - behind0.Value : -1);
+            route.RecordedDockUT = 25.0;
+            route.LoopAnchorUT = 0.0;
+            route.Stops[0].RecordedDockUT = 25.0;
+            route.Stops.Add(new RouteStop
+            {
+                RecordedDockUT = 40.0, LastFiredCycleIndex = behind1.HasValue ? dock - behind1.Value : -1,
+            });
+            RouteOrchestrator.ReconcileCursorClock(route, before, ut);
+            Assert.True(route.HasCountedLaunch);
+            var node = new ConfigNode("ROUTE");
+            route.SerializeInto(node);
+            Route loaded = Route.DeserializeFrom(node);
+            Assert.Equal((route.CountedLaunch, route.CountedLaunchUT, route.CountedDock, route.CountedUntilUT),
+                (loaded.CountedLaunch, loaded.CountedLaunchUT, loaded.CountedDock, loaded.CountedUntilUT));
+
+            foreach (Route r in new[] { route, loaded })
+            {
+                RouteOrchestrator.ReconcileCursorClock(r, after, ut + 1.0);
+                Assert.Equal(owed, Owed(r, after, ut + 1.0));
+                long second = r.Stops[1].LastFiredCycleIndex, first = r.Stops[0].LastFiredCycleIndex;
+                Assert.InRange(first - second, 0, 1);
+                Assert.Equal(first, r.LastObservedLoopCycleIndex);
+                // The run in the air docks once, and so does every launch after it.
+                double up = after.Launches.LaunchUT(RouteLoopClock.DockCycleIndexAt(after, 25.0, ut) + 1);
+                Assert.Equal(owed + 1, Owed(r, after, up + 30.0));
+                Assert.Equal(owed + 6, Owed(r, after, up + 530.0));
+            }
+        }
+
+        private static Route ListRoute(double dockUT, long first, long second)
+        {
+            Route route = LadderRoute(cursor: first);
+            route.RecordedDockUT = dockUT;
+            route.LoopAnchorUT = 0.0;
+            route.Stops[0].RecordedDockUT = dockUT;
+            route.Stops.Add(new RouteStop { RecordedDockUT = 49.0, LastFiredCycleIndex = second });
+            return route;
+        }
+
+        // catches, for a list that changes: launches put in after an unmoved one paid; a run in the air lost or paid
+        // twice, because the list has one launch fewer, because its launch or its dock moves by seconds across the
+        // tick, or because it had no launch for a while; the second stop of a run in the air left behind.
+        [Theory]
+        // The launch stays at its place and nine more follow it.
+        [InlineData(25.0, 0, 0, 1000, 0, 1900, 100, 900, 0, 1)]
+        // One launch fewer: the run in the air docks, the one that docked does not again, a backlog stays.
+        [InlineData(25.0, 17, 17, 1000, 0, 19010, 1000, 1000, 0, 1)]
+        [InlineData(25.0, 18, 18, 1000, 0, 19030, 1000, 1000, 0, 0)]
+        [InlineData(25.0, 15, 15, 1000, 0, 19030, 1000, 1000, 3, 3)]
+        // A launch moved by five seconds over the tick, in the air and docked.
+        [InlineData(25.0, 18, 18, 1000, 0, 20002, 1000, 5, 0, 1)]
+        [InlineData(25.0, 19, 19, 1000, 0, 20026, 1000, 5, 0, 0)]
+        [InlineData(25.0, 18, 18, 1000, 0, 20022, 1000, -5, 1, 1)]
+        // Back to back: the next launch has left, and the dock of the one before moved over the tick.
+        [InlineData(48.0, 18, 18, 50, 0, 1047, 50, -7, 1, 2)]
+        public void AListThatChanges_PaysTheRunInTheAirOnce(double dockUT, long first, long second,
+            double every, double shift, double ut, double then, double thenShift, int owedNow, int owedNext)
+        {
+            GhostPlaybackLogic.LoopUnit before = ListedUnit(every, shift), after = ListedUnit(then, thenShift);
+            Route route = ListRoute(dockUT, first, second);
+            RouteOrchestrator.ReconcileCursorClock(route, before, ut);
+            int OwedNow(double at)
+            {
+                int owed = 0;
+                while (RouteOrchestrator.IsWindowOwed(after, dockUT, route.LastObservedLoopCycleIndex + 1 + owed, at))
+                    owed++;
+                return owed;
+            }
+
+            RouteOrchestrator.ReconcileCursorClock(route, after, ut + 1.0);
+            Assert.Equal(owedNow, OwedNow(ut + 1.0));
+            Assert.Equal(owedNext, OwedNow(ut + 48.0));
+            Assert.Equal(first - second, route.LastObservedLoopCycleIndex - route.Stops[1].LastFiredCycleIndex);
+        }
+
+        // catches: a list without a launch yet noted as "none has left" while the cursors count the one before, so
+        // that they move on too far when it comes back and a dock is lost.
+        [Theory]
+        [InlineData(0L, 0L, 1900.0, 1990.0, 2010.0, 2026.0)]
+        [InlineData(18L, 17L, 19030.0, 19031.0, 19032.0, 20026.0)] // between its two docks
+        public void AListWithNoLaunchForAWhile_LosesNoDock(
+            long first, long second, double ut, double emptyUT, double backUT, double nextDockUT)
+        {
+            GhostPlaybackLogic.LoopUnit list = ListedUnit(1000.0), empty = ListedUnit(1000.0, 50000.0);
+            foreach (bool noted in new[] { true, false })
+            {
+                Route route = ListRoute(25.0, first, second);
+                if (noted)
+                    RouteOrchestrator.ReconcileCursorClock(route, list, ut);
+                RouteOrchestrator.ReconcileCursorClock(route, empty, emptyUT);
+                Assert.Equal(noted, route.HasCountedLaunch);
+                RouteOrchestrator.ReconcileCursorClock(route, list, backUT);
+                Assert.Equal((first, second),
+                    (route.LastObservedLoopCycleIndex, route.Stops[1].LastFiredCycleIndex));
+                Assert.Equal(1, Owed(route, list, nextDockUT));
+            }
+        }
+
+        // catches: a dock that was paid and then moved to later by the list read as not passed, so that the next
+        // list starts one place too far on and its first dock is lost.
+        [Fact]
+        public void AListThatChangesTwice_LosesNoDock()
+        {
+            Route route = ListRoute(25.0, 0, 0);
+            GhostPlaybackLogic.LoopUnit first = ListedUnit(1000.0), later = ListedUnit(1000.0, 20.0);
+            Assert.Equal((1000.0, 1020.0), (first.Launches.LaunchUT(0), later.Launches.LaunchUT(0)));
+            RouteOrchestrator.ReconcileCursorClock(route, first, 1026.0);
+            RouteOrchestrator.ReconcileCursorClock(route, later, 1027.0);
+            Assert.Equal((0L, 0L, 0L),
+                (route.LastObservedLoopCycleIndex, route.CountedLaunch, route.CountedDock));
+            GhostPlaybackLogic.LoopUnit last = ListedUnit(5000.0, -3500.0);
+            Assert.Equal(1500.0, last.Launches.LaunchUT(0));
+            RouteOrchestrator.ReconcileCursorClock(route, last, 1028.0);
+            RouteOrchestrator.ReconcileCursorClock(route, last, 1501.0);
+            Assert.Equal(1, Owed(route, last, 1530.0));
+        }
+
+        // catches: the run in the air paid more than once when launches after it have docked on the new list.
+        [Theory]
+        [InlineData(0L, -1L, 0L, 1L, 0L)]   // in the air, and the launch after it has docked
+        [InlineData(0L, -1L, 0L, 4L, 3L)]
+        [InlineData(19L, 18L, 19L, 19L, 18L)]
+        [InlineData(19L, 18L, 19L, 18L, 18L)]
+        [InlineData(19L, 19L, 19L, 18L, 19L)] // docked, and its dock moved to later
+        [InlineData(19L, 19L, 40L, 45L, 45L)]
+        [InlineData(19L, 18L, -1L, 7L, 7L)]
+        public void TheCaughtUpPlace_OwesTheRunInTheAirOnce(
+            long counted, long countedDock, long same, long dockPassed, long expected)
+        {
+            Assert.Equal(expected, RouteOrchestrator.CaughtUpPlaceOnNewList(counted, countedDock, same, dockPassed));
+        }
+
+        // catches: a run between its two docks while its cursors wait to be seeded, one stop moved without the other;
+        // and a route that has fired nothing moved before its seed.
+        [Theory]
+        [InlineData(0L, -1L, 8L, 7L)]
+        [InlineData(-1L, -1L, -1L, -1L)]
+        public void AListThatChangesBeforeTheSeed_MovesBothStopsOrNone(long first, long second, long to0, long to1)
+        {
+            GhostPlaybackLogic.LoopUnit after = ListedUnit(100.0, 100.0);
+            Route route = ListRoute(25.0, first, second);
+            RouteOrchestrator.ReconcileCursorClock(route, ListedUnit(1000.0), 1030.0);
+            route.CursorSeedPending = true;
+            RouteOrchestrator.ReconcileCursorClock(route, after, 1031.0);
+            Assert.Equal((to0, to1), (route.LastObservedLoopCycleIndex, route.Stops[1].LastFiredCycleIndex));
+        }
+
+        // catches: the note of the old list read against a new one after another "every N loops", a restart, or a
+        // stretch on a station chain, which counts its own launches: cursors moved up that nothing asked to move.
+        [Fact]
+        public void TheNotedLaunch_IsDroppedWithTheListItWasReadIn()
+        {
+            Route route = LadderRoute(cursor: 0);
+            route.Status = RouteStatus.Active;
+            route.RecordedDockUT = 25.0;
+            route.LoopAnchorUT = 0.0;
+            route.CadenceMultiplier = 6;
+            route.DispatchInterval = RouteCadence.DeriveDispatchInterval(6, route.RunSeconds);
+            GhostPlaybackLogic.LoopUnit Listed(Route r)
+            {
+                var schedule = new MissionRelaunchSchedule(
+                    r.LoopAnchorUT, r.DispatchInterval, null, null, floorUT: r.LoopAnchorUT, lookaheadMultiples: 100);
+                return new GhostPlaybackLogic.LoopUnit(
+                    ownerIndex: 0, memberIndices: new[] { 0 }, spanStartUT: 0.0, spanEndUT: 50.0,
+                    cadenceSeconds: r.DispatchInterval, phaseAnchorUT: schedule.FirstLaunchUT,
+                    overlapCadenceSeconds: r.DispatchInterval, memberWindows: null, relaunchSchedule: schedule);
+            }
+            RouteOrchestrator.LoopUnitResolverForTesting = (r, ut) => Listed(r);
+            double now = 3.0 * route.DispatchInterval + 100.0;
+            long up = RouteLoopClock.DockCycleIndexAt(Listed(route), 25.0, now);
+            Assert.True(up >= 2);
+            route.LastObservedLoopCycleIndex = up;
+            foreach (RouteStop stop in route.Stops)
+                stop.LastFiredCycleIndex = up;
+            RouteOrchestrator.ReconcileCursorClock(route, Listed(route), now);
+            Assert.Equal(up, route.CountedLaunch);
+
+            Assert.True(RouteCadence.ApplyMultiplier(route, 1, now));
+            Assert.Equal(RouteCadence.DeriveDispatchInterval(1, route.RunSeconds), route.DispatchInterval);
+            Assert.False(route.HasCountedLaunch);
+            long moved = route.LastObservedLoopCycleIndex;
+            RouteOrchestrator.ReconcileCursorClock(route, Listed(route), now + 1.0);
+            Assert.Equal(moved, route.LastObservedLoopCycleIndex);
+            Assert.True(route.HasCountedLaunch);
+            Assert.Equal(0, Owed(route, Listed(route), now + 1.0));
+
+            RouteOrchestrator.ReconcileCursorClock(route, BuildUnit(LadderRoute(), 1000.0), now + 2.0);
+            Assert.False(route.HasCountedLaunch);
         }
 
         // ==================================================================

@@ -102,7 +102,7 @@ namespace Parsek
             if (!underWay)
                 untilUT = fromUT;
             string finishes = underWay ? "run-under-way" : "none";
-            double nearSeconds = 0.5 * Math.Min(WindowSeconds(unit), WindowSeconds(earlier));
+            double nearSeconds = SameWindowSeconds(unit, earlier);
             double launchesFromUT = LaunchesFrom(untilUT, lastLaunchUT, nearSeconds);
             if (!underWay)
             {
@@ -321,6 +321,13 @@ namespace Parsek
             double synodic = unit.ReaimSchedule.HasValue ? unit.ReaimSchedule.Value.SynodicPeriodSeconds : double.NaN;
             return synodic > 0.0 && synodic < unit.CadenceSeconds ? synodic : unit.CadenceSeconds;
         }
+
+        // How far apart a launch of each clock may be and still be the same window's: half a window. A flight that
+        // now leaves whole turns round the Sun out has windows of its own, so none of them is an earlier one's.
+        private static double SameWindowSeconds(in GhostPlaybackLogic.LoopUnit unit, in GhostPlaybackLogic.LoopUnit earlier)
+            => unit.ReaimPlan?.KeptLeg?.LeftOutSeconds > 0.0
+                ? 0.0
+                : 0.5 * Math.Min(WindowSeconds(unit), WindowSeconds(earlier));
 
         // Half a window clear of the last earlier launch: the two clocks name the same window up to days
         // apart, and a window that has flown must not fly again.
