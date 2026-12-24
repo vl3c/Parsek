@@ -8,6 +8,7 @@ id = "IVA-2-kerbal-changes-cabin"
 # `docs/dev/design-far-watch.md` 7.9). First flight `2026-12-24_1450`:
 # every seat and cabin right, red only on time windows that opened at the warp's target: WarpToUT
 # answers up to about 0.1 s early, so each window opens a second before it.
+# LIVE-PROVEN on the second, `2026-12-24_1459` (PASS, 211 s wall).
 #
 # THE HOST. `lab-lko-science` (LAB-2's): the LABX Orbital Lab (pid 2200110055) in low Kerbin
 # orbit at UT 355.8, Valentina in seat 0 of its one-seat Mk1 pod (part 1700069453) and Bob in
@@ -29,13 +30,13 @@ id = "IVA-2-kerbal-changes-cabin"
 # FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): 1 no flown lane on a ship of two
 # cabins is watched, and IVA-1's ship has one. 2 explicit-UT WarpToUT only. 3 dwells: every wait
 # holds one press or one move. 4/5 no burns, no coasts. 6 retry "none". 7 exact count 1. 8 tier
-# operator until its first green flight. 9 flight_efficiency.py owed after it. No mouse, no focus.
+# operator (a promotion is a separate call). 9 flight_efficiency.py owed. No mouse, no focus.
 # =====================================================================================
 tier = "operator"
-description = "NOT YET GREEN (todo CREW-SEATS-IN-CABIN-VIEW). On lab-lko-science the orbiting lab ship is recorded while Valentina moves from the pod to the lab and Bob from the lab to the pod; a visit on which only Bob moves back is dropped as idle; in a Mission Rewatch the cabin view shows each of them in the seat they had at that moment, and an emptied cabin gives the normal view back."
+description = "LIVE-PROVEN 2026-12-24 (todo CREW-SEATS-IN-CABIN-VIEW). On lab-lko-science the orbiting lab ship is recorded while Valentina moves from the pod to the lab and Bob from the lab to the pod; a visit on which only Bob moves back is dropped as idle; in a Mission Rewatch the cabin view shows each of them in the seat they had at that moment, and an emptied cabin gives the normal view back."
 instanceProfile = "stock-minimal"
 tags = ["IVA-2", "iva", "cabin-view", "crew-seats", "crew-transfer", "watch-mode", "far-watch",
-        "rewatch", "watch-camera", "idle-visit", "kerbin"]
+        "rewatch", "watch-camera", "idle-visit", "flown", "kerbin"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/lab-lko-science"
@@ -95,7 +96,7 @@ steps = [
 ]
 
 [dimensionsCovered]
-# Boot facts only until the first green flight (the H35 claim-is-not-gate rule).
+D14 = ["kerbin", "science-mode", "scene-flight", "scene-ksc"]
 
 [expectations]
 allowedAnomalies = []
