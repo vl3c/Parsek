@@ -392,7 +392,7 @@ namespace Parsek.Tests.LoopRules
                 || GhostPlaybackLogic.HasCircledAwayFromStation(unit, live, g.ReplayUT))
                 return false; // laps on, it is drawn from its own body-fixed samples
             Recording anchor = committed.FirstOrDefault(r => r.RecordingId == sections[s].anchorRecordingId);
-            if (anchor == null || !InPlace(anchor) || !world.TryFindStation(anchor.VesselPersistentId, anchor.RecordedVesselGuid, out uint pid))
+            if (anchor == null || positioner.IsStationOfTurnedLeave(rec.RecordingId, anchor.RecordingId) || !InPlace(anchor) || !world.TryFindStation(anchor.VesselPersistentId, anchor.RecordedVesselGuid, out uint pid))
                 return false;
             if (!ParsekFlightGhostPositioner.TrySelectRelativeOffset(sections[s].frames, g.ReplayUT,
                     out double dx, out double dy, out double dz))

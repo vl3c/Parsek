@@ -135,7 +135,9 @@ namespace Parsek
                 focusTree,
                 recordingId,
                 ParsekScenario.Instance?.ActiveReFlySessionMarker,
-                liveAnchorPose: LiveAnchorPoseForTesting);
+                // Turned round, the ship stands beside its station: the station's own piece cannot stand beside the ship too.
+                liveAnchorPose: IsStationOfTurnedLeave(recordingId, anchorRecordingId) ? NoLiveAnchor : LiveAnchorPoseForTesting);
+            bool boundBefore = RelativeAnchorResolver.IsLiveBoundThisFrame(anchorRecordingId);
             // Default, so never a Relative one, when the caller names no section.
             TrackSection focusSection = default(TrackSection);
             Recording focusRecording = null;
@@ -216,8 +218,11 @@ namespace Parsek
             {
                 Recording station = null;
                 focusTree.Recordings?.TryGetValue(anchorRecordingId, out station);
-                SettleBesideLiveStation(focusTree.Recordings, recordingId, station, focusSections, focusIndex,
-                    targetUT, turnBack, ref pose.worldPos, ref pose.worldRotation);
+                // On its own path the ship leaves the recorded station, which must then be drawn: a bound anchor is
+                // hidden as a double of the live vessel (GhostPlaybackLogic.IsLiveAnchorDoubleSuppressed).
+                if (!SettleBesideLiveStation(focusTree.Recordings, recordingId, station, focusSections, focusIndex,
+                        targetUT, turnBack, ref pose.worldPos, ref pose.worldRotation) && !boundBefore)
+                    RelativeAnchorResolver.TakeBackLiveBind(anchorRecordingId);
             }
             pose.fromRecordedTrajectory = true;
             GhostRenderTrace.EmitRelativeResolver(

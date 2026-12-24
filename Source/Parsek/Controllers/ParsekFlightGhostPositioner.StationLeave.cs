@@ -58,6 +58,14 @@ namespace Parsek
                 : ParsekFlight.Instance != null && !ParsekFlight.IsReadAsRecorded(shipRecordingId, station)
                     && GhostPlaybackLogic.RealVesselExistsForRecording(station);
 
+        private static readonly Func<Recording, double, (Vector3d pos, Quaternion rot)?> NoLiveAnchor = (anchor, ut) => null;
+
+        /// <summary>Whether <paramref name="recordingId"/> is the station's piece that the leave of the ship
+        /// <paramref name="anchorRecordingId"/> was turned round with. It is recorded relative to that ship and stays where
+        /// it was recorded, whatever the ship's real vessel does: the turned ship is bound to the real station.</summary>
+        internal bool IsStationOfTurnedLeave(string recordingId, string anchorRecordingId)
+            => string.Equals(StationLeaveFor(anchorRecordingId)?.Station.RecordingId, recordingId, StringComparison.Ordinal);
+
         private static readonly Func<(string id, StationLeaveStretch stretch, double ut), string> FormatStationLeaveUse =
             s => "station leave drawn beside the live station: rec=" + ShortRecordingId(s.id)
                 + " station=" + ShortRecordingId(s.stretch.Station.RecordingId)
