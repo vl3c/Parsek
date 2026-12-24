@@ -359,7 +359,7 @@ namespace Parsek.Tests.LoopRules
         private bool BesideLiveStation(ref ProbeGhost g, double live, StartStationPhase startStation, GhostPlaybackState state)
         {
             Recording rec = committed[g.Member];
-            int s = rec.TrackSections == null ? -1 : TrajectoryMath.FindTrackSectionForUT(rec.TrackSections, g.ReplayUT);
+            int s = rec.TrackSections == null ? -1 : GhostPlaybackEngine.DrawnSectionIndex(rec, g.ReplayUT, false);
             if (s < 0 || rec.TrackSections[s].referenceFrame != ReferenceFrame.Relative
                 || GhostPlaybackLogic.HasCircledAwayFromStation(unit, live, g.ReplayUT))
                 return false; // laps on, it is drawn from its own body-fixed samples

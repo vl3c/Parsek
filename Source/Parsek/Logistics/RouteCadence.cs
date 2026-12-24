@@ -277,6 +277,9 @@ namespace Parsek.Logistics
                     $"RouteCadence.ApplyMultiplier: route {ShortId(route.Id)} N unchanged={clamped} — no-op");
                 return false;
             }
+            // A paused route's row reads the launches it was last looked at with: the next tick looks again.
+            if (route.StaySwitch != null)
+                route.StaySwitch.IdleChecked = false;
 
             // M5 (review C4): probe the window basis + loop state BEFORE mutating
             // the interval (the resolved unit is signature-cached and cheap; for
