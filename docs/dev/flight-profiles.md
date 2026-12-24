@@ -30,8 +30,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile modded-discovery | 1 |
 | autopilot (mission) lanes | 202 |
 | seam-only lanes | 833 |
-| LIVE-PROVEN date in status row | 910 |
-| no LIVE-PROVEN date | 125 |
+| LIVE-PROVEN date in status row | 913 |
+| no LIVE-PROVEN date | 122 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -105,7 +105,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | GWF | 1 | - | - | 1 | - | - | 1 |
 | H | 75 | 5 | 70 | - | - | - | 60 |
 | HC | 2 | - | 2 | - | - | 1 | 2 |
-| HUL | 1 | - | - | 1 | - | - | - |
+| HUL | 1 | - | - | 1 | - | - | 1 |
 | HV | 2 | - | 2 | - | - | - | 2 |
 | IR | 14 | - | 7 | 7 | - | - | 12 |
 | KB | 5 | 1 | 4 | - | - | - | 5 |
@@ -150,7 +150,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | PBR | 1 | - | - | 1 | - | - | 1 |
 | PHC | 2 | - | - | 2 | - | 2 | 2 |
 | PLH | 2 | - | - | 2 | - | - | 2 |
-| PP | 40 | - | - | 40 | - | - | 37 |
+| PP | 40 | - | - | 40 | - | - | 39 |
 | PPB | 4 | - | 1 | 3 | - | - | 4 |
 | PSP | 1 | - | - | 1 | - | - | 1 |
 | PSW | 1 | 1 | - | - | - | - | 1 |
@@ -524,7 +524,7 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 
 | body | lanes | autopilot | live-proven | families |
 |---|---|---|---|---|
-| Kerbin | 717 | 165 | 641 | PP 40, V 33, B 31, FW 30, QL 30, RF 29, RW 29, EVA 23 +144 |
+| Kerbin | 717 | 165 | 644 | PP 40, V 33, B 31, FW 30, QL 30, RF 29, RW 29, EVA 23 +144 |
 | Mun | 110 | 16 | 98 | RW 24, V 9, FW 8, B 6, MRW 6, RSQ 6, CS 5, SOI 5, CT 4 +28 |
 | Minmus | 27 | 9 | 22 | V 9, B 8, FFL 2, MDK 2, MRW 2, AP 1, GA 1, IR 1, TP 1 |
 | Moho | 6 | 1 | 5 | V 3, B 1, FFL 1, LP 1 |
@@ -1160,7 +1160,7 @@ Categories named by `RunTests` steps (`(all)`: a step with no category). 276 lan
 
 ## Dimension coverage (`dimensionsCovered`)
 
-Per registry dimension: values claimed by at least one lane, then the claimed values with their lane counts, thinnest first. Unclaimed values are listed under "Never used by any lane". 92 lanes declare no `dimensionsCovered`.
+Per registry dimension: values claimed by at least one lane, then the claimed values with their lane counts, thinnest first. Unclaimed values are listed under "Never used by any lane". 91 lanes declare no `dimensionsCovered`.
 
 | dimension | claimed | values by lane count (thinnest first) |
 |---|---|---|
@@ -1878,7 +1878,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 
 | lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
 |---|---|---|---|---|---|---|---|
-| HUL-1-hull-cameras-watch-rewatch | operator | eva2-lko-crewed | seam | Kerbin | rewind-to-launch, reload, save, warp +1 | HullcamCameras | NEVER FLOWN |
+| HUL-1-hull-cameras-watch-rewatch | operator | eva2-lko-crewed | seam | Kerbin | rewind-to-launch, reload, save, warp +1 | HullcamCameras | LIVE-PROVEN 2026-12-24 |
 
 ### HV (2)
 
@@ -2341,8 +2341,8 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | PP-49-part-parity-procedural-stowed | operator | eva2-lko-crewed | seam | Kerbin | warp | - | LIVE-PROVEN 2026-12-23 |
 | PP-5-part-parity-chutes-stock | operator | b1-pad-craft | seam | Kerbin | - | - | LIVE-PROVEN 2026-11-23 |
 | PP-50-part-parity-procedural-moving | operator | eva2-lko-crewed | seam | Kerbin | warp | - | LIVE-PROVEN 2026-12-23 |
-| PP-51-part-parity-hullcam-stowed | operator | eva2-lko-crewed | seam | Kerbin | warp | - | NEVER FLOWN |
-| PP-52-part-parity-hullcam-states | operator | eva2-lko-crewed | seam | Kerbin | warp | - | NEVER FLOWN |
+| PP-51-part-parity-hullcam-stowed | operator | eva2-lko-crewed | seam | Kerbin | warp | - | LIVE-PROVEN 2026-12-24 |
+| PP-52-part-parity-hullcam-states | operator | eva2-lko-crewed | seam | Kerbin | warp | - | LIVE-PROVEN 2026-12-24 |
 | PP-6-part-parity-chutes-modded | operator | b1-pad-craft | seam | Kerbin | - | - | LIVE-PROVEN 2026-11-23 |
 | PP-7-part-parity-fx-stock | operator | eva2-lko-crewed | seam | Kerbin | warp | - | LIVE-PROVEN 2026-11-23 |
 | PP-8-part-parity-fx-modded | operator | eva2-lko-crewed | seam | Kerbin | warp | - | LIVE-PROVEN 2026-11-23 |

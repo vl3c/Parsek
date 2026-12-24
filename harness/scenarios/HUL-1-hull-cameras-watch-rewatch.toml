@@ -4,7 +4,12 @@ id = "HUL-1-hull-cameras-watch-rewatch"
 # HUL-1: V STEPS THROUGH THE HULLCAMVDS CAMERAS OF THE WATCHED SHIP, IN A MISSION REWATCH
 # AND IN A NEAR WATCH, AND THE PICTURE IS TAKEN FROM THE CAMERA'S PLACE ON THE SHIP.
 # AUTHORED 2026-12-24 (branch `agent/project-thread-4cikn7`, todo HULLCAM-CAMERAS-IN-WATCH,
-# design `docs/dev/design-far-watch.md` 7.8). NEVER FLOWN.
+# design `docs/dev/design-far-watch.md` 7.8). LIVE-PROVEN on its first flight,
+# `2026-12-24_1258` (PASS attempt 1, 334 s wall): in both acts and again after the map the picture check
+# read 0.000 m and 0.00 degrees on all three cameras, and the batch 2 of 2 with 0.0000 m and
+# 0.000 degrees between the mod's own view and Parsek's place. The six pictures were looked at:
+# the NavCam ones show the docking filter and stars. The port faces away from Kerbin, so no
+# picture shows the planet through it; its turn rests on the logged planetsTurnErrDeg.
 #
 # THE HOST. GA-1's, act A only: on `eva2-lko-crewed` (Kerbal X, pid 3620499050, 93 x 106 km,
 # `Kerbal X Probe` pid 2614652043 16 m beside it) Kerbal X is recorded for 60 s at 1x and
@@ -27,14 +32,13 @@ id = "HUL-1-hull-cameras-watch-rewatch"
 # FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): 1 reuse: GA-1's build, one
 # recording; no host flies on an install with the mod. 2 explicit-UT WarpToUT only. 3 dwells:
 # 60 s recorded, since both acts press inside it. 4/5 no burns, no coasts. 6 retry "none".
-# 7 exact count 1. 8 tier operator (modded install). 9 flight_efficiency.py owed after the first
-# green flight. Takes no mouse and no focus.
+# 7 exact count 1. 8 tier operator (modded install). 9 flight_efficiency.py owed. Takes no mouse and no focus.
 # =====================================================================================
 tier = "operator"
-description = "NEVER FLOWN (todo HULLCAM-CAMERAS-IN-WATCH). On eva2-lko-crewed with HullcamVDS, Kerbal X is recorded for 60 s and committed; in a Mission Rewatch of it, then in a near watch from the probe beside it, three V presses go Horizon, the docking port's NavCam and Free. The HullcamCameras batch checks the camera's place against the mod's own view."
+description = "LIVE-PROVEN 2026-12-24 (todo HULLCAM-CAMERAS-IN-WATCH). On eva2-lko-crewed with HullcamVDS Continued, Kerbal X is recorded for 60 s and committed; in a Mission Rewatch of it, then in a near watch from the probe beside it, three V presses go Horizon, the docking port's NavCam and Free. The HullcamCameras batch checks the camera's place against the mod's own view."
 instanceProfile = "modded-parts"
 tags = ["HUL-1", "hullcam", "watch-mode", "far-watch", "rewatch", "watch-camera", "modded-parts",
-        "ingame-batch", "rewind-to-launch", "kerbin", "sandbox"]
+        "ingame-batch", "flown", "rewind-to-launch", "kerbin", "sandbox"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/eva2-lko-crewed"
@@ -111,7 +115,7 @@ steps = [
 ]
 
 [dimensionsCovered]
-# Boot facts only until the first green flight (the H35 claim-is-not-gate rule).
+D14 = ["kerbin", "sandbox", "scene-flight"]
 
 [expectations]
 allowedAnomalies = []
@@ -122,7 +126,8 @@ count = { min = 1, max = 1 }
 [expectations.logContracts]
 required = [
   "\\[Hullcam\\] HullcamVDS found: currentCamera=True restore=True filter=True dockingScreen=True version=",
-  "BATCH_COMPLETE v1 total=2 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=HullcamCameras scene=FLIGHT",
+  # Pinned whole off the green flight.
+  "BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=HullcamCameras scene=FLIGHT",
   "PASSED: HullcamInGameTests\\.EveryCameraPartIsRead ",
   "PASSED: HullcamInGameTests\\.TheModsOwnViewStandsWhereParsekPlacesIt ",
   "\\[Rewatch\\] Adopted drone=[0-9]+ member=[0-9a-z_]+",
