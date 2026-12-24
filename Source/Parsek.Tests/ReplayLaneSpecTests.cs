@@ -105,7 +105,10 @@ namespace Parsek.Tests
                     drawn.NowUT = now;
                     docking = drawn.Loop().Unit;
                     docks = RuleAudit.Run(drawn, 3).Of(LoopEventKind.Dock).Where(d => d.Event.StationPid == focus && docking.StationApproachOf(d.Event.Member) != null).ToList();
-                    log.RemoveRange(said, log.Count - said); // the audit's own lines are not the lane's
+                    // The audit's own lines are not the lane's, but the launches it searched are found for the lane too.
+                    List<string> found = log.Skip(said).Where(l => l.Contains("launch worked out: ")).ToList();
+                    log.RemoveRange(said, log.Count - said);
+                    log.AddRange(found);
                     ReaimPlaybackResolver.Shared.ResetForTesting(); // the windows it solved are solved again on the lane's steps
                 }
                 census = model.NewCensus();
@@ -316,7 +319,7 @@ namespace Parsek.Tests
                         missing.Add("nothing forbids " + verdict + " for " + l);
             }
             Assert.True(missing.Count == 0, string.Join("\n", missing) + "\n" + where
-                + string.Join("\n", lines.Where(l => l.Contains("seam-crossing") || l.Contains("launch worked out") || l.Contains("follow body") || l.Contains("retarget") || l.Contains("may change only"))));
+                + string.Join("\n", lines.Where(l => l.Contains("seam-crossing") || l.Contains("launch worked out") || l.Contains(" tour=") || l.Contains("[StationApproach]") || l.Contains("station approach plan") || l.Contains("follow body") || l.Contains("retarget") || l.Contains("may change only"))));
         }
 
         /// <summary>The made-up flight a lane injects, or null.</summary>
