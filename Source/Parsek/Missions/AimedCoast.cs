@@ -89,7 +89,7 @@ namespace Parsek
                 if (!reaches || section.referenceFrame == ReferenceFrame.Relative)
                     continue;
                 if (section.referenceFrame == ReferenceFrame.OrbitalCheckpoint)
-                    section.checkpoints = Replace(section.checkpoints, coasts, section.startUT, section.endUT);
+                    section = section.WithLaunchOrbits(Replace(section.checkpoints, coasts, section.startUT, section.endUT));
                 section.frames = Replace(section.frames, coasts, planet) ?? section.frames;
                 result = result ?? new List<TrackSection>(recorded);
                 result[i] = section;

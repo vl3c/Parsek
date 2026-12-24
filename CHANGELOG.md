@@ -20,6 +20,8 @@ Not released yet.
   windows and every kerbal in the seat they had at that moment. (IVA-VIEW-IN-WATCH)
 - **A looped or route ship that flies more or fewer laps than recorded now lands on its place,**
   after a wait in orbit, and so does its map line. (LOOP-EXTRA-LAPS-MOVE-A-LATER-LANDING)
+- **A ghost no longer stands still for up to three seconds where one recorded piece ends,** and
+  then jumps after its orbit. (GHOST-STANDS-STILL-AT-A-SECTION-END)
 - **Looping one piece of a flight no longer shows a second ghost of the ship** beside the real one
   while that ship still flies on. (SCENE-GHOST-RULE-ONE-PLACE)
 - **One broken recording no longer stops the other ghosts and their ships from appearing,** and
