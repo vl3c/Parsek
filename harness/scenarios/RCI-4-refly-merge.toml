@@ -2,7 +2,7 @@
 # RW-6-refly-science-discard-merge. Do not edit: change those and run the tool again.
 # What the flight and its patterns mean is written in the single-player spec.
 #
-# AUTHORED 2026-12-24, NEVER FLOWN. Exchanges after: load, rw6-h-committed, rw6-discarded1, rw6-merged, rw6-crossed.
+# AUTHORED 2026-12-24, LIVE-PROVEN 2026-12-24_0239. Exchanges after: load, rw6-h-committed, rw6-discarded1, rw6-merged, rw6-crossed.
 
 schema = 1
 id = "RCI-4-refly-merge"
@@ -160,7 +160,7 @@ allowedAnomalies = []
 count = { min = 39, max = 39 }
 
 [expectations.rewind]
-gating = false
+gating = true
 
 [expectations.rewind.rewindPoints]
 min = 1
@@ -307,7 +307,7 @@ required = [
   "MISSIONMARK label=rw6-crossed ut=[\\s\\S]*?savegame name=persistent folder=\\S+ saved=true",
   "ground-truth game mode=CAREER pools=funds,science,reputation",
   "result: hardFailures=0 ",
-  "BATCH_COMPLETE v1 total=3 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=LedgerGroundTruth scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=LedgerGroundTruth scene=FLIGHT",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

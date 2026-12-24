@@ -65,6 +65,7 @@ import krpcdocs  # noqa: E402  (hides kRPC's doc XML from the boot: about 4 s a 
 import provlib  # noqa: E402
 import raceoverlay  # noqa: E402  (the pure half of `[fixture.raceOverlay]`, multiplayer T-48)
 import raceparse  # noqa: E402  (the race evaluator behind the raceParse row, multiplayer T-38)
+import raceboard  # noqa: E402  (the board oracle behind the raceBoardOracle row, multiplayer T-51)
 import racestructure  # noqa: E402  (its structure facets, multiplayer T-21)
 import rendercompose  # noqa: E402  (the M-A7 pure sibling behind the renderCompose row)
 import savepatch  # noqa: E402  (the pure FLIGHTSTATE patcher behind [[fixture.liveState]])
@@ -1388,6 +1389,9 @@ class SelectionContext:
         # --race-from: the race folder an earlier campaign stage left, for
         # sharedFolder = "handover" (multiplayer T-50), checked by _race_from_refusal.
         self.race_from: Optional[str] = None
+        # What stock awarded in the lanes that led to that folder, from its marker
+        # (multiplayer T-51); None when a lane before has no raceBoardOracle row.
+        self.race_awards: Any = None
         # --pair-dir / --pair-shared (multiplayer T-54): a pair child's barrier folder
         # (results/parallel/<run>/pairs/<group>) and the pair's shared folder
         # (<umbrella>/automation/rs/<run>/<group>), checked by _pair_args_refusal.
@@ -5987,6 +5991,32 @@ def run_verifiers(spec: Dict, instance_dir: str, run_save_name: str,
             detail["raceParse"] = _race_parse_row(rp, drive)
             verifiers.update(raceparse.verdict_flags(rp))
 
+    # 7i. raceBoardOracle (multiplayer T-51): who should hold each first, from stock's own
+    # award lines in this log and those handed over with the shared folder, against the
+    # board readings the spec names. Runs only for a spec with [expectations.race.board];
+    # report-only unless its gating = true, then a wrong board reds PARSEK-FAIL(race-board)
+    # and one it cannot judge is INVALID(race-parse).
+    race_block = expectations.get(raceparse.RACE_BLOCK)
+    if raceboard.board_block(race_block) is not None:
+        if not driver_valid:
+            detail[raceboard.ROW_NAME] = {"status": "SKIPPED", "reason": "driver-invalid"}
+            logger.info("Verify", "verify raceBoardOracle status=SKIPPED reason=driver-invalid")
+        else:
+            board = raceboard.board_oracle(
+                race_block, log_text,
+                () if _CTX.race_from is None else _CTX.race_awards)
+            detail[raceboard.ROW_NAME] = board.to_dict()
+            verifiers.update(raceboard.verdict_flags(board))
+            verifiers[raceparse.FLAG_UNEVALUABLE] = \
+                verifiers.get(raceparse.FLAG_UNEVALUABLE, False) or board.unevaluable
+            logger.info("Verify", "verify raceBoardOracle status=%s gating=%s readings=%s "
+                                  "judged=%d awards=%d handed=%d"
+                        % (board.status, board.gating, ",".join(board.readings) or "-",
+                           board.judged, len(board.awards), len(board.handed)))
+            for line in board.errors + board.mismatches:
+                logger.warn("Verify", "raceBoardOracle%s: %s"
+                            % ("" if board.gating else " (report-only)", line))
+
     # 8. Ledger oracle (M-B2). Active iff the scenario declares [expectations.ledger]
     # OR [expectations.world]; else SKIPPED(no-ledger-block-declared), the reserved
     # contract. Runs after the analyzer (verifier 3) produced the .analysis.json
@@ -9256,6 +9286,11 @@ def print_dry_run_plan(selected: Sequence[Dict], instance_root_fn, logger: Harne
                                 "PARSEK-FAIL(%s))" % hlib.RACE_STRUCTURE_SUBKIND)
             elif racestructure.structure_block(exp.get(raceparse.RACE_BLOCK)) is not None:
                 verify_line += ", raceStructure(report-only windows)"
+            race_block = exp.get(raceparse.RACE_BLOCK)
+            if raceboard.board_block(race_block) is not None:
+                verify_line += ", raceBoardOracle(%s)" % (
+                    "armed: a wrong board -> PARSEK-FAIL(%s)" % hlib.RACE_BOARD_SUBKIND
+                    if raceboard.armed(race_block) else "report-only")
         print(verify_line)
         print("")
     print("=== end plan ===")
@@ -9573,7 +9608,7 @@ def _run_invocation(args, runtime, umbrella_root: str, logger, selected_ids: Lis
         if refusal:
             logger.error("Select", "refusing --race-from: %s" % refusal)
             return 2
-        _CTX.race_from = real
+        _CTX.race_from, _CTX.race_awards = real, _race_awards_beside(real)
         logger.info("Select", "campaign handover accepted: --race-from %s" % real)
 
     if _arg_str(args, "pair_dir"):
@@ -9678,6 +9713,16 @@ def _race_from_refusal(race_from: str, selected_ids: Sequence[str], runtime: Run
     """``_stage_from_refusal`` for ``--race-from``."""
     return _handover_refusal(campaign.race_from_refusal, campaign.RACE_HANDOVER_FILE,
                              "race.cfg", race_from, selected_ids, runtime, env)
+
+
+def _race_awards_beside(race_dir: str) -> Any:
+    """The ``awards`` of the marker beside a handed-over race folder."""
+    try:
+        with open(os.path.join(os.path.dirname(race_dir), campaign.RACE_HANDOVER_FILE), "r",
+                  encoding="utf-8") as fh:
+            return json.load(fh).get(campaign.RACE_AWARDS_KEY)
+    except (OSError, ValueError, AttributeError):
+        return None
 
 
 def _handover_refusal(decide, marker_file: str, needed_file: str, path: str,

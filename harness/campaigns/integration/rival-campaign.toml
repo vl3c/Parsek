@@ -101,7 +101,7 @@ dates = { "Kerbin/SurfaceEVA" = 0 }
 [[lane]]
 id = "RCI-4-refly-merge"
 from = "RW-6-refly-science-discard-merge"
-status = "AUTHORED 2026-12-24, NEVER FLOWN"
+status = "AUTHORED 2026-12-24, LIVE-PROVEN 2026-12-24_0239"
 exchange = [
   { after = "load", shares = true },
   { after = "rw6-h-committed", shares = true },
@@ -168,7 +168,7 @@ extra = [
 [[lane]]
 id = "RCI-9-route-rewind"
 from = "H79-route-rewind-to-launch-career"
-status = "AUTHORED 2026-12-24, NEVER FLOWN"
+status = "AUTHORED 2026-12-24, LIVE-PROVEN 2026-12-24_0241"
 exchange = [
   { after = "InvokeRewindToLaunch", shares = true },
 ]

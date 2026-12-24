@@ -796,6 +796,9 @@ class RunnerSmokeTests(CampaignBox):
                   + '[[chain]]\nname = "side"\n[[chain.stage]]\nid = "S-X"\nraceFrom = "S-A"\n')
         with open(os.path.join(self.harness, "campaigns", "race.toml"), "w") as fh:
             fh.write(ladder)
+        # What stock awarded goes along: S-B builds on S-X's folder and on S-A's save.
+        os.environ["FAKE_CHILD_AWARDS"] = json.dumps({"S-A": ["a"], "S-X": ["x", "a"], "S-B": ["b"]})
+        self.addCleanup(os.environ.pop, "FAKE_CHILD_AWARDS", None)
         code = self.main("run", "--ladder", "race", "--name", "r1", "--slots", "2")
         self.assertEqual(0, code, "\n".join(self.console))
         seen = {}
@@ -805,6 +808,8 @@ class RunnerSmokeTests(CampaignBox):
             seen[sid] = re.findall(r"flownBy = (\S+)", rec["raceStaged"] or "")
             self.assertEqual(sid in ("S-X", "S-B"), "--race-from" in rec["argv"], rec["argv"])
         self.assertEqual({"S-A": [], "S-X": ["S-A"], "S-B": ["S-A", "S-X"], "S-C": []}, seen)
+        self.assertEqual([["a"], ["x", "a"]],
+                         [self.flown(sid)[0]["raceAwards"] for sid in ("S-X", "S-B")])
         self.assertIn("STAGE = S-A", self.flown("S-B")[0]["staged"])
         side = os.path.join(self.run_dir("r1"), "side", "00-S-X")
         with open(os.path.join(side, C.RACE_HANDOVER_FILE)) as fh:

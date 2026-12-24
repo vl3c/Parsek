@@ -30,8 +30,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile modded-planets | 1 |
 | autopilot (mission) lanes | 198 |
 | seam-only lanes | 821 |
-| LIVE-PROVEN date in status row | 897 |
-| no LIVE-PROVEN date | 122 |
+| LIVE-PROVEN date in status row | 898 |
+| no LIVE-PROVEN date | 121 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -161,7 +161,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | RC | 3 | - | 2 | 1 | - | - | 3 |
 | RCA | 2 | - | - | 2 | - | 2 | 2 |
 | RCB | 1 | - | - | 1 | - | 1 | 1 |
-| RCI | 9 | - | - | 9 | - | - | 4 |
+| RCI | 9 | - | - | 9 | - | - | 5 |
 | RCN | 1 | - | 1 | - | - | - | 1 |
 | RCS | 1 | - | 1 | - | - | - | 1 |
 | RDK | 7 | - | - | 7 | - | 4 | 7 |
@@ -512,7 +512,7 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 | Pol | 4 | 2 | 4 | B 2, V 2 |
 | Eeloo | 4 | 1 | 1 | V 2, B 1, OPM 1 |
 | Sun | 13 | - | 9 | TP 6, V 5, ASR 1, WL 1 |
-| (none derived) | 197 | 9 | 171 | H 62, RVR 26, IR 9, CS 8, S 8, GUI 7, VN 7, L 5, CN 4 +42 |
+| (none derived) | 197 | 9 | 172 | H 62, RVR 26, IR 9, CS 8, S 8, GUI 7, VN 7, L 5, CN 4 +42 |
 
 ## Lanes per timeline operation
 
@@ -1134,7 +1134,7 @@ Categories named by `RunTests` steps (`(all)`: a step with no category). 294 lan
 |---|---|
 | recordings.structure | 217 |
 | rewind | 176 |
-| routes | 35 |
+| routes | 36 |
 | careerCompare | 29 |
 | race | 19 |
 | ghostLifecycle | 9 |
@@ -2432,7 +2432,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | RCI-6-refly-recover-pressed | operator | cs-career-mun4 | seam | Kerbin, Mun | rewind-to-launch, re-fly, save, warp +1 | LedgerGroundTruth | AUTHORED 2026-12-24, NEVER FLOWN |
 | RCI-7-warp-across-future | operator | cs-career-mun4 | seam | Kerbin, Mun | rewind-to-launch, save, warp, scene-change | LedgerGroundTruth | LIVE-PROVEN 2026-12-24 |
 | RCI-8-save-switch | operator | cs-career-mun4 | seam | Mun | reload, save, scene-change, new-game | LedgerGroundTruth | LIVE-PROVEN 2026-12-24 |
-| RCI-9-route-rewind | operator | rover-route-recorded-career | seam | - | rewind-to-launch, save, time-jump | - | AUTHORED 2026-12-24, NEVER FLOWN |
+| RCI-9-route-rewind | operator | rover-route-recorded-career | seam | - | rewind-to-launch, save, time-jump | - | LIVE-PROVEN 2026-12-24 |
 
 ### RCN (1)
 

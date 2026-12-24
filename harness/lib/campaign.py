@@ -42,6 +42,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
 import hlib
+import raceboard
 
 LADDER_SCHEMA = 1
 LADDERS_DIRNAME = "campaigns"
@@ -66,6 +67,9 @@ OUT_DIRNAME = "out"
 RACE_OUT_DIRNAME = "out-race"
 RACE_IN_DIRNAME = "race"
 RACE_HANDOVER_FILE = "race-handover.json"
+# In that marker: what stock awarded in the lanes before, for the board oracle
+# (raceboard.py, multiplayer T-51); null when one of them has no such row.
+RACE_AWARDS_KEY = "awards"
 
 HANDOVER_CHAIN = "chain"
 HANDOVER_FIXTURE = "fixture"
@@ -678,6 +682,21 @@ def handover_marker(campaign: str, stage: Stage, from_stage: str,
     return {"schema": HANDOVER_SCHEMA, "campaign": campaign, "chain": stage.chain,
             "forStage": stage.spec_id, "fromStage": from_stage,
             "fromRunIds": list(from_run_ids), "token": token}
+
+
+def race_awards(results: Sequence[Any]) -> Optional[List[Any]]:
+    """The awards that the result records of the lanes a stage builds on carry, each once: the
+    lane its race folder is from, and the one whose save it stages. None unless every one of
+    them has a ``raceBoardOracle`` row that lists them."""
+    out: List[Any] = []
+    for result in results:
+        verifiers = result.get("verifiers") if isinstance(result, dict) else None
+        row = verifiers.get(raceboard.ROW_NAME) if isinstance(verifiers, dict) else None
+        awards = row.get(RACE_AWARDS_KEY) if isinstance(row, dict) else None
+        if not isinstance(awards, list) or row.get("status") == raceboard.STATUS_ERROR:
+            return None
+        out.extend(a for a in awards if a not in out)
+    return out
 
 
 def stage_from_refusal(stage_from: str, campaign_root: str, selected_ids: Sequence[str],

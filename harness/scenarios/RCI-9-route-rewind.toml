@@ -2,7 +2,7 @@
 # H79-route-rewind-to-launch-career. Do not edit: change those and run the tool again.
 # What the flight and its patterns mean is written in the single-player spec.
 #
-# AUTHORED 2026-12-24, NEVER FLOWN. Exchanges after: InvokeRewindToLaunch.
+# AUTHORED 2026-12-24, LIVE-PROVEN 2026-12-24_0241. Exchanges after: InvokeRewindToLaunch.
 
 schema = 1
 id = "RCI-9-route-rewind"
@@ -60,7 +60,7 @@ D19 = ["integration"]
 allowedAnomalies = []
 
 [expectations.routes]
-gating = false
+gating = true
 count = { min = 1, max = 1 }
 
 [expectations.routes.dormant]

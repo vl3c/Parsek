@@ -2557,7 +2557,7 @@ Owed:
   flights the CS specs do not have, so the generator needs a step table for them first (T-55's variants
   took theirs from the RW lanes: MP-RACE-INTEGRATION-LANES).
 
-## MP-RACE-INTEGRATION-LANES: nine single-player lanes flown again inside a race, RCI-1 to RCI-9 [BUILT 2026-12-24, FOUR GREEN; multiplayer T-55; test only, no player-visible change]
+## MP-RACE-INTEGRATION-LANES: nine single-player lanes flown again inside a race, RCI-1 to RCI-9 [BUILT 2026-12-24, FIVE GREEN; multiplayer T-55; test only, no player-visible change]
 
 `harness/tools/build_race_campaign.py` writes them from `campaigns/integration/rival-campaign.toml` and
 the RW, SWS and H79 specs: the same steps and pins, with a rival's flights in the game, exchanges with
@@ -2567,7 +2567,7 @@ campaign").
 Owed:
 
 - **The flights of RCI-3 to RCI-6** on the build with RACE-PAD-PROBE-NEVER-SHARED fixed (`stock-tree`),
-  and RCI-9's on `stock-minimal`, each alone with `run.py --lease --id`. RCI-1, RCI-2, RCI-7 and RCI-8 are green.
+  each alone with `run.py --lease --id`. RCI-1, RCI-2, RCI-7, RCI-8 and RCI-9 are green.
 - **Then:** a green lane's `status` in the table is changed, which writes the single-player spec's own
   batch split and arms its windows, and its id leaves `INTERIM_PIN_IDS`. The structure facets are armed
   after two reading runs.
