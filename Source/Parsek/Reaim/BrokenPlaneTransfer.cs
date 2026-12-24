@@ -164,10 +164,12 @@ namespace Parsek.Reaim
         /// name="entryLatitudeDeg"/> is the recorded entry velocity's latitude above the target's
         /// equator. A caller that then moves r1 and r2 onto their SOI shells keeps the direction and
         /// solves again (<see cref="TrySolve"/> has no end margin and wider arc
-        /// limits): the hinge cannot hop between passes. Pure.
+        /// limits): the hinge cannot hop between passes. No hinge later than <paramref
+        /// name="latestSeconds"/> after the start, less the same margin. Pure.
         /// </summary>
         internal static bool TryChooseHinge(ITransferSolver solver, double mu, Vector3d r1, Vector3d r2,
-            double tofSeconds, Vector3d sweepNormal, Vector3d targetVel, double entryLatitudeDeg, out Choice choice)
+            double tofSeconds, Vector3d sweepNormal, Vector3d targetVel, double entryLatitudeDeg, out Choice choice,
+            double latestSeconds = double.PositiveInfinity)
         {
             choice = default(Choice);
             if (!TryUnit(sweepNormal, out Vector3d axis)
@@ -182,7 +184,7 @@ namespace Parsek.Reaim
                 if (!(secondArcDeg >= MinArcDeg) || !(secondArcDeg <= MaxArcDeg)
                     || !TrySolve(solver, mu, r1, r2, tofSeconds, sweepNormal, p, out Legs legs)
                     || legs.HingeSeconds < EndMarginFraction * tofSeconds
-                    || legs.HingeSeconds > (1.0 - EndMarginFraction) * tofSeconds)
+                    || legs.HingeSeconds > Math.Min(tofSeconds, latestSeconds) - EndMarginFraction * tofSeconds)
                     continue;
                 double kink = Math.Abs(LatitudeDeg(legs.V2 - targetVel) - entryLatitudeDeg);
                 double worst = Math.Max(legs.BendDeg, kink);

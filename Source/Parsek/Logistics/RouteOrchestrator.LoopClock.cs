@@ -239,8 +239,10 @@ namespace Parsek.Logistics
             if (double.IsNaN(cadence) || cadence <= 0.0)
                 return false;
 
-            // A ship that starts at a moon leaves up to half a moon orbit to either side of the even step.
-            long k = Math.Max(0L, (long)Math.Floor((nowUT - anchorUT) / cadence) + (unit.MoonLaunch != null ? 0 : 1));
+            // A ship that starts at a moon leaves up to half a moon orbit to either side of the even step, one on
+            // a path of its own up to a fifth of a window.
+            long k = Math.Max(0L, (long)Math.Floor((nowUT - anchorUT) / cadence)
+                + (unit.MoonLaunch != null || unit.PathClock != null ? 0 : 1));
             while (unit.Launches.LaunchUT(k) <= nowUT)
                 k++;
 
@@ -260,7 +262,7 @@ namespace Parsek.Logistics
             window = k;
             launchUT = unit.Launches.LaunchUT(k);
             earlySeconds = unit.MoonLaunch != null
-                ? unit.MoonLaunch.WindowAt(k).WaitSeconds : anchorUT + k * cadence - launchUT;
+                ? unit.MoonLaunch.WindowAt(k).WaitSeconds : unit.PhaseAnchorForCycle(k) + k * cadence - launchUT;
             return launchUT > nowUT;
         }
 

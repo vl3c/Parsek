@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using Parsek.Reaim;
 
 namespace Parsek.Tests.LoopRules
 {
@@ -258,8 +259,9 @@ namespace Parsek.Tests.LoopRules
                         break;
                     case WaitWhere.FlyingOn:
                         // "An arrival up to one day of the target later, never earlier": the way round the Sun takes that much
-                        // longer. For a flight to one of its moons the place that has to come round is the moon.
-                        if (w.Leaving || w.Seconds > ComesRoundIn(f, audit, w.EdgeBody) + StopSeconds)
+                        // longer. For a flight to one of its moons the place that has to come round is the moon. Before that,
+                        // the window's own path takes up to a fifth longer than the recorded flight, or what its cost asks for.
+                        if (w.Leaving || w.Seconds > LongerWay(f, w) + ComesRoundIn(f, audit, w.EdgeBody) + StopSeconds)
                             Break(LoopRule.EdgeWait, w.Seconds, wait);
                         break;
                     case WaitWhere.Elsewhere:
@@ -317,6 +319,17 @@ namespace Parsek.Tests.LoopRules
 
         private static double Period(LoopWorld world, double sma, string body)
             => 2.0 * Math.PI * Math.Sqrt(Math.Pow(sma, 3) / world[body].gravParameter);
+
+        // G7: how much longer than recorded the launch may fly between two planets.
+        private static double LongerWay(LoopFlight f, AuditWait w)
+        {
+            WindowPaths paths = f.Unit.ReaimSchedule?.Paths;
+            if (paths == null || w.EdgeBody != f.Unit.ReaimPlan.Value.TargetBody)
+                return 0.0;
+            WindowPath path = paths.At(w.Launch);
+            return path.Kind == WindowPathKind.NearTheRecordedTime
+                ? 0.2 * f.Unit.ReaimSchedule.Value.TofSeconds : path.FlightTimeChangeSeconds;
+        }
 
         // One lap of the orbit the ship waits in.
         private static double Lap(LoopFlight f, AuditWait w)

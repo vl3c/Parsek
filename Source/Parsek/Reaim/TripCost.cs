@@ -1,0 +1,65 @@
+using System;
+
+namespace Parsek.Reaim
+{
+    /// <summary>
+    /// What a trip between two bodies round the same one costs: the burns out of and into a low orbit, and the
+    /// bend on the way. The cheaper of one flat path and of one that leaves in the plane of the launch body's orbit
+    /// and bends a quarter lap before the target, which is where a small bend does the most: near half a lap the
+    /// flat path has to cross the poles, and no ship is drawn on it. PURE.
+    /// </summary>
+    internal static class TripCost
+    {
+        /// <summary>In m/s; positive infinity for no path. <paramref name="normal"/> is the unit normal of the launch
+        /// body's orbit, on the side it goes round. With <paramref name="mustClose"/> a path that leaves the
+        /// system counts as none.</summary>
+        internal static double MetersPerSecond(ITransferSolver solver, double mu, Vector3d r1, Vector3d launchVel,
+            Vector3d r2, Vector3d targetVel, double seconds, Vector3d normal, LandingAim.End launch, LandingAim.End target,
+            bool prograde = true, bool mustClose = false)
+        {
+            double cheaper = double.PositiveInfinity;
+            if (solver.Solve(mu, r1, r2, seconds, prograde, normal, out Vector3d v1, out Vector3d v2)
+                && !(mustClose && IsOpen(mu, r1, v1)))
+                cheaper = Ends(v1 - launchVel, v2 - targetVel, launch, target);
+
+            double up = Vector3d.Dot(r2, normal), distance = r2.magnitude;
+            double lat = Math.Asin(Math.Max(-1.0, Math.Min(1.0, up / distance)));
+            if (!prograde || Math.Abs(lat) < 1e-6)
+                return Finite(cheaper);
+            Vector3d inPlane = (r2 - normal * up).normalized, along = Vector3d.Cross(normal, inPlane);
+            if (solver.Solve(mu, r1, inPlane * distance, seconds, true, normal, out v1, out v2)
+                && !(mustClose && IsOpen(mu, r1, v1))
+                && BendsAfter(r1, -along, normal))
+            {
+                Vector3d bent = r2 * (Vector3d.Dot(v2, inPlane) / distance) + along * Vector3d.Dot(v2, along);
+                double bend = 2.0 * Math.Sin(0.5 * Math.Abs(lat)) * SpeedTowards(mu, r1, v1, -along);
+                cheaper = Math.Min(cheaper, Ends(v1 - launchVel, bent - targetVel, launch, target) + bend);
+            }
+            return Finite(cheaper);
+        }
+
+        private static double Ends(Vector3d leaving, Vector3d arriving, LandingAim.End launch, LandingAim.End target)
+            => LandingAim.BurnMetersPerSecond(leaving.magnitude, launch.Mu, launch.Radius)
+                + LandingAim.BurnMetersPerSecond(arriving.magnitude, target.Mu, target.Radius);
+
+        private static double Finite(double cost) => double.IsNaN(cost) ? double.PositiveInfinity : cost;
+
+        private static bool IsOpen(double mu, Vector3d r, Vector3d v) => 0.5 * v.sqrMagnitude - mu / r.magnitude >= 0.0;
+
+        // The quarter lap before the target is on the way only when the arc is longer than that.
+        private static bool BendsAfter(Vector3d r1, Vector3d hinge, Vector3d normal)
+        {
+            double sweep = Math.Atan2(Vector3d.Dot(Vector3d.Cross(r1, hinge), normal), Vector3d.Dot(r1, hinge));
+            return (sweep < 0.0 ? sweep + 2.0 * Math.PI : sweep) < 1.5 * Math.PI;
+        }
+
+        // How fast the ship is where its orbit passes the given direction.
+        private static double SpeedTowards(double mu, Vector3d r, Vector3d v, Vector3d direction)
+        {
+            Vector3d h = Vector3d.Cross(r, v);
+            Vector3d ecc = Vector3d.Cross(v, h) / mu - r.normalized;
+            double there = h.sqrMagnitude / mu / (1.0 + Vector3d.Dot(ecc, direction));
+            return Math.Sqrt(Math.Max(0.0, v.sqrMagnitude + 2.0 * mu * (1.0 / there - 1.0 / r.magnitude)));
+        }
+    }
+}

@@ -83,12 +83,10 @@ namespace Parsek.Reaim
             Vector3d targetVel, End launch, End target, out double cost)
         {
             cost = double.PositiveInfinity;
-            if (i.Solver == null || !(tof > 0.0)
-                || !i.Solver.Solve(i.Mu, i.R1, targetPos, tof, i.Prograde,
-                    Vector3d.Cross(i.R1, i.LaunchVelocity), out Vector3d v1, out Vector3d v2))
+            if (i.Solver == null || !(tof > 0.0))
                 return false;
-            cost = BurnMetersPerSecond((v1 - i.LaunchVelocity).magnitude, launch.Mu, launch.Radius)
-                + BurnMetersPerSecond((v2 - targetVel).magnitude, target.Mu, target.Radius);
+            cost = TripCost.MetersPerSecond(i.Solver, i.Mu, i.R1, i.LaunchVelocity, targetPos, targetVel, tof,
+                Vector3d.Cross(i.R1, i.LaunchVelocity).normalized, launch, target, i.Prograde);
             return !double.IsNaN(cost) && !double.IsInfinity(cost);
         }
 

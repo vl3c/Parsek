@@ -418,6 +418,10 @@ namespace Parsek.Reaim
             public Vector3d ExitVel;
             /// <summary>Which windows may fold (default: none).</summary>
             public TransferFoldPolicy Fold;
+            /// <summary>The latest the fold may be after the departure, null anywhere on the leg. A leg that
+            /// arrives later than recorded is flown on past this from one instant of its second arc
+            /// (<see cref="GhostPlaybackLogic.AimedArrivalStandSeconds"/>), so the fold lies before it.</summary>
+            public double? LatestFoldSeconds;
             /// <summary>The folded leg starts on the launch planet's SOI shell too
             /// (<see cref="OrbitDepartureTurn"/>): at the recorded exit point <see cref="ExitPos"/>
             /// turned about the pole. False: at its centre <see cref="R1"/>. The one-arc solve here

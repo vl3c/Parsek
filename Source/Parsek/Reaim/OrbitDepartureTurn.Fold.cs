@@ -41,7 +41,7 @@ namespace Parsek.Reaim
                 Mu = i.Mu, R1 = i.LaunchPos, LaunchVelocity = i.LaunchVel, DepartureUT = i.DepartureUT,
                 TofSeconds = i.TofSeconds, Prograde = i.Prograde, TargetPos = i.TargetPos, TargetVel = i.TargetVel,
                 EntryPos = i.EntryPos, EntryVel = i.EntryVel, TargetPositionAtUT = i.TargetPositionAtUT,
-                Solver = i.Solver, ExitVel = i.ExitVel, Fold = i.Fold,
+                Solver = i.Solver, ExitVel = i.ExitVel, Fold = i.Fold, LatestFoldSeconds = i.LatestFoldSeconds,
                 TurnDeparture = true, ExitFixed = i.ExitFixed, FixedPsiDeg = i.ArriveFixedPsiDeg, ExitPos = i.ExitPos, LaunchPositionAtUT = i.LaunchPositionAtUT,
             };
             if (!OrbitArrivalTurn.TryFold(shell, default(OrbitArrivalTurn.ShellResult),
