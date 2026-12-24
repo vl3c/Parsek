@@ -154,7 +154,7 @@ namespace Parsek.Tests
                 lines.AddRange(plans);
                 ParsekLog.ResetRateLimitsForTesting();
 
-                var dry = new RouteLaneDryFlight((F.Loaded)null, m.SwitchOnUT - 5.0, lines) { Source = m.Tree, BootSeconds = boot, SceneSeconds = late ? 30.0 : 4.0 };
+                var dry = new RouteLaneDryFlight((F.Loaded)null, m.SwitchOnUT - 5.0, lines) { Source = m.Tree, World = m.World, BootSeconds = boot, SceneSeconds = late ? 30.0 : 4.0 };
                 dry.Env.Resource = "LiquidFuel";
                 foreach (ConfigNode v in m.FlightState.GetNodes("VESSEL"))
                 {
@@ -202,7 +202,7 @@ namespace Parsek.Tests
 
         private string FlyBetweenPlanets(List<ReplayLaneSpecTests.Step> steps, bool late)
         {
-            using (var m = new ReplayLaneModel("interbody-route-recorded", "3daf0cff159d413794c626137cd81002"))
+            using (var m = new ReplayLaneModel("interbody-route-recorded", "3daf0cff159d413794c626137cd81002", gameSun: true))
             {
                 ConfigNode held = FixtureCorpus.ScenarioNode(System.IO.Path.Combine(FixtureCorpus.HarnessSavesRoot(), "interbody-route-recorded"));
                 StationLockMemo.ResetForTesting();

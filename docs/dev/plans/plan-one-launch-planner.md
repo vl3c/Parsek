@@ -107,9 +107,10 @@ is theirs.
 | 2b | Loops get the line-up of two stations | loops leave the real station; the turned ground launch for loops too | BUILT 2026-12-24 (PR 3684), six lanes green (todo LOOPS-FOLLOW-STATIONS); a loop already running at the update finishes its run first. Chosen, the owner may change them: an interval nobody set asks for no ships side by side, so the stations time it (`UntouchedIntervalAsksForCopies = false`); past one Kerbin year between launches Station B alone is timed (`StationLadder.LoopLongestWaitSeconds`); a turned flight may stand up to 15 km from a station on a stretched orbit at the dock (LSD-2, as LSD-19 for routes). A loop with Station A's own row left in is timed like the others. A station the player moved or lost is read as recorded and the loop goes on at the same launches (owner ruling 2026-12-24, `StationsAsFlown`, `LaunchSettings.ReadsStationsAsFlown`); a route holds |
 | 2c | Flights between a planet and its own moon are turned to where the moon is (`MoonTurn`, row `turned-to-moon`), loops and routes, without stations; then the tilted moons with one burn on the way | such loops and routes launch when the launch site and the moon line up | BUILT 2026-12-24: untilted moons (PR 3631), then tilted and oval ones (PR 3646); from the ground to a station round the moon, with a wait in the low orbit (row `moon-station`, `plan-route-catch-up-hop.md` section 11) |
 | 3 | True transfer windows for routes (`trueWindowsFromUT`), for every route from its next launch, and routes that start on a moon; loops switched on before 1.0.6 take the new timing too | routes stop drifting off the window | BUILT 2026-12-24, ten lanes green; a route or loop from a moon that ends at a station, on the ground or at moons of the target BUILT the same day, its own lanes green; starts on the ground of Minmus without an orbit there, and on moons with a stretched orbit, BUILT the same day; from a moon of a moon (Outer Planets Tal) the ship is aimed past both moons, BUILT the same day, lanes FFL-14 and FFL-15 owed |
+| 3b | Each window between planets flies its own path: the cheapest within 20% of the recorded flight time (rule G7) | launch days and flight times of loops and routes between planets; fast trips on an open path loop clean | BUILT 2026-12-24, about 35 lanes re-timed; not yet for starts on moons, burns or stops round the Sun, and landings timed from an orbit round the target |
 | 4 | One result per launch between planets too (section 7) | time between deliveries when a route is created | PR 1 to 5 and the time between deliveries of PR 6 BUILT 2026-12-24 |
 | 5 | The design rule in full (4.3) | no standing at the edge of a planet's space, except as the last resort; shorter waits | open; whole turns of a wait round the Sun before a big burn are left out (2026-12-24); a landing on Moho or on a costly window turns its way in, other planet landings arrive later instead of waiting, with the other ships of the mission there, and a flight to one moon of the target arrives when that moon has come round, aimed at it once more on its last coast (part C, 2026-12-24), at both of them for a moon of a moon (Tal, the same day; lane FFL-6 green), a station round that moon in place too; stations round the planet, several moons and the few launches that cannot arrive as late as the moon needs still wait there |
-| 6 | New arcs round the Sun between kept parts, for slingshot missions | slingshot missions loop and can be routes | the pieces, the search, the launches and the drawing of one are built (`Reaim/Tour*.cs`, `Missions/MissionTour.cs`, `plan-slingshot-missions.md`) and loops fly them, as the row `tour` of the table of launch methods; next are waits in an orbit or on the ground for a moon and a landing place, then docks, so that routes get it |
+| 6 | New arcs round the Sun between kept parts, for slingshot missions | slingshot missions loop and can be routes | the pieces, the search, the launches and the drawing of one are built (`Reaim/Tour*.cs`, `Missions/MissionTour.cs`, `plan-slingshot-missions.md`) and loops fly them, as the row `tour` of the table of launch methods; a stay on the way is as long as the way on needs; a pass that hardly turned the path is left out; where the ship stays at every planet each trip takes about its flown time; next are a moon on the way that is met exactly and docks, so that routes get it |
 | 7 | Copies that overlap, moon tours (4.4) | far planets are served at every window | open |
 | 8 | Proving flights and documents (4.5) | - | runs beside the steps |
 
@@ -136,7 +137,7 @@ Each is a todo entry of that name in `docs/dev/todo-and-known-bugs.md`, which ho
 
 | Todo | In short |
 |---|---|
-| ~~`LOOP-EXTRA-LAPS-MOVE-A-LATER-LANDING`~~ | BUILT 2026-12-24, not flown: after changed laps the ship waits in its last orbit until its place is under it, on a pass in the recorded direction (`LandingAfterLaps.cs`); a depot left in orbit flies on, a dock in orbit after the landing refuses changed laps; a running route's cursor comes down to the new launch list; a dropped stage that would come down beside its place is not drawn; left: `LOOP-LANDING-WAIT-MAP-LINE-JUMPS` |
+| ~~`LOOP-EXTRA-LAPS-MOVE-A-LATER-LANDING`~~ | BUILT 2026-12-24, not flown: after changed laps the ship waits in its last orbit until its place is under it, on a pass in the recorded direction (`LandingAfterLaps.cs`); a depot left in orbit flies on, a dock in orbit after the landing refuses changed laps; a running route's cursor comes down to the new launch list; a dropped stage that would come down beside its place is not drawn; its map line (`LOOP-LANDING-WAIT-MAP-LINE-JUMPS`) fixed the same day |
 | ~~`ROUTE-GROUND-PAUSE-PER-DOCK`~~ | BUILT 2026-12-24: a ground stop with several docks waits 10 s once; no fixture has the shape, its recording lane is described in the todo |
 | ~~`ROUTE-GROUND-SECOND-STATION-NOT-TIMED`~~, ~~`ROUTE-GROUND-LAUNCH-ON-THE-OTHER-PASS`~~ | fixed 2026-12-24 (step 0b); the recording lane is described in the todo |
 | `ROUTE-LATER-STATIONS-NOT-TIMED` | the fourth place of a run and later ones, and a run that comes back after the next station, are flown as recorded |
@@ -145,7 +146,7 @@ Each is a todo entry of that name in `docs/dev/todo-and-known-bugs.md`, which ho
 | ~~`LOOP-TIMED-FROM-REPLACED-ATTEMPT`~~ | fixed 2026-12-24: after a Re-Fly the loop, the tab and the Log read the attempt that counts; lane LX-3 green |
 | ~~`STATION-APPROACH-RUNTIME-DROPPED-BY-REBUILD`~~ | done: a rebuild just before a looped dock keeps the approach |
 | ~~`ROUTE-SPLIT-STAY-WINDOW-NEVER-CLOSED`~~ | fixed 2026-12-24: the undock closes the dock's window on the earlier recording; lane RDK-7 green |
-| `ROUTE-BACKGROUND-UNDOCK-NOT-READ` | an undock of a ship nobody flies closes no dock, so that flight is refused as a route |
+| ~~`ROUTE-BACKGROUND-UNDOCK-NOT-READ`~~ | fixed 2026-12-24: the undock of a ship nobody flies closes its dock like the flown ship's |
 | ~~`ROUTE-REDOCK-STATION-LEG-DRAWN`~~, ~~`ROUTE-TRIM-REDOCK-STATION-LINE-CUT`~~ | a ship that docks twice at a station on its way; fixed 2026-12-24; no fixture has the shape, its recording lane is described in the todo |
 | `REAIM-LATER-PIECE-TURN`, `REAIM-LANDING-ARRIVAL-TURN` | the arrival shapes that still jump at the target's edge: past a moon, at a station, on a moon, several ships that all stay in orbit |
 | `LOOP-MOON-TOUR-DRIFTS` | a moon may be a whole sphere off at a launch; steps 2, 5 and 7 |
@@ -156,7 +157,8 @@ Each is a todo entry of that name in `docs/dev/todo-and-known-bugs.md`, which ho
 | `MARKER-BESIDE-A-STATION-THAT-MOVED` | goes with "loops line up with stations": the marker stays at the recorded place while the ship is beside the live station |
 | ~~`FAR-WATCH-READS-ANOTHER-PLACE-IN-A-WAIT`~~ | BUILT 2026-12-24: in a wait the far watch reads the drawn place |
 | ~~`LOOP-DOCK-WITH-OWN-STATION-NOT-LINED-UP`~~ | BUILT 2026-12-24: a loop's dock with a station of its own flight is made at the live one; lane LSD-13 re-pinned, not flown |
-| `LOOP-SHIP-BLINKS-BESIDE-A-STATION` | a frame or two on its own path 3 s after an undock; open |
+| ~~`ROUTE-DENSER-LAUNCH-LIST-OWES-OLD-LAUNCHES`~~ | BUILT 2026-12-24: a launch list that gets more launches owes none of those that never flew; not flown |
+| ~~`LOOP-SHIP-BLINKS-BESIDE-A-STATION`~~ | BUILT 2026-12-24: the frame or two on its own path 3 s after an undock is drawn beside the station |
 | ~~`FAR-WATCH-LOOPED-DEBRIS-HELD-AT-END`~~ | done: the watch reads a dropped stage's place from its ship's loop clock; lane FW-39 green |
 | ~~`ROUTE-ENDS-BEFORE-ITS-DOCK`~~ | done 2026-12-24: a station may be behind only by the recorded final approach, so the ship is at its port when the run ends |
 | ~~`ROUTE-LOW-STATION-READS-AS-GROUND`~~, ~~`REAIM-LOW-BURN-DRAWN-OVER-THE-GROUND`~~ | done 2026-12-24: a low pass or orbit over a body without air is an orbit unless the mission comes down there |
@@ -242,7 +244,8 @@ Stops in orbit of a looped mission stay as recorded apart from item 4 (row L5).
   the same day, its whole turn is left out and the rest is aimed, 4.3 item 4), TOF-2 (Jool on an open Sun path in 0.36 of the usual time, `jool-fast-trip-recorded`:
   the re-aim takes it but throws away every open path, so three launches of five step 96 to 255 spheres
   at Kerbin's edge and the other two are aimed on a stretched closed path, corners of 118 to 164 degrees;
-  0.3 asks for more than the ship holds) and SUN-1 (from a Sun orbit to Dres,
+  0.3 asks for more than the ship holds; since rule G7, 2026-12-24, such a flight keeps an open path and
+  its loop flies clean) and SUN-1 (from a Sun orbit to Dres,
   `sun-orbit-dres-recorded`). The last loop already replays with no break: it leaves once per Dres year
   (5.2 Kerbin years), when Dres is back in its place, and flies the recorded path as it is. The
   re-aim would only let it leave more often.

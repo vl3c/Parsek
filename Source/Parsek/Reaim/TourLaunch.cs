@@ -44,7 +44,9 @@ namespace Parsek.Reaim
                 foreach (OrbitSegment s in plan.Recorded)
                     if (IsIn(piece, s))
                         drawn.Add(aim.Turn[i].Turn(s));
-                if (i < plan.Arcs.Count)
+                if (i < plan.Arcs.Count && plan.Arcs[i].Stay != null)
+                    AddStay(plan.Arcs[i].Stay, aim.AnchorUT[i + 1] - aim.AnchorUT[i] - plan.RecordedGap(i), cuts, waits);
+                else if (i < plan.Arcs.Count)
                     AddArc(plan, aim, i, cuts, waits, drawn);
             }
             if (plan.FreeEnd.Count > 0)
@@ -68,7 +70,22 @@ namespace Parsek.Reaim
         }
 
         private static bool IsIn(TourPiece piece, OrbitSegment s)
-            => !(piece.HasEntry && s.startUT < piece.EntryUT) && !(piece.HasExit && s.startUT >= piece.ExitUT);
+            => s.startUT >= piece.FromUT && s.startUT < piece.UntilUT;
+
+        // A stay made longer shows a lap, or a stretch of standing there, again and again; the ground turns under a clock that
+        // stands still, but what stands on it does not fall behind.
+        private static void AddStay(TourStay stay, double longer, List<LoopCut> cuts, List<LoopInsert> waits)
+        {
+            if (Math.Abs(longer) < LeastStayChangeSeconds)
+                return;
+            if (longer < 0.0)
+                cuts.Add(new LoopCut { StartUT = stay.OnTheGround ? stay.AtUT + 0.5 * longer : stay.FromUT, LengthSeconds = -longer });
+            else
+                waits.Add(new LoopInsert { AtUT = stay.AtUT, Seconds = longer, LapSeconds = stay.LapSeconds, Holds = stay.OnTheGround });
+        }
+
+        // A stay as recorded comes out of late game times a little off.
+        private const double LeastStayChangeSeconds = 1e-3;
 
         // An arc in the recorded time it takes the place of: the start of it as it is after the ship left, the end
         // as it is before the ship arrives, and between them a cut or a wait.

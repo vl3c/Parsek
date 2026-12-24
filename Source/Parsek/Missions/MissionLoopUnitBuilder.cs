@@ -282,7 +282,7 @@ namespace Parsek
             {
                 foreignMembers = MissionCrossTreeDock.MergeForeignMemberWindows(
                     mission, tree, trees, committed, indexById, memberWindowByIndex,
-                    out int _, out int _);
+                    out int _, out int _, supersedes);
             }
 
             // Everything below times the flight that counts. The windows above needed the raw
@@ -542,7 +542,8 @@ namespace Parsek
                     LeadCuts = leadCuts,
                     CadenceSeconds = cadence,
                     OverlapCadenceSeconds = overlapCadence,
-                    ReferenceUT = referenceUT,
+                    ReferenceUT = referenceUT - timing.WindowBeforeSeconds,
+                    LaunchNotBeforeUT = referenceUT,
                     Bodies = bodyInfo,
                     RotationMode = transitedBodyRotationMode,
                     ForceFaithful = forceFaithful,
@@ -630,6 +631,7 @@ namespace Parsek
             if (launch.Reaim.HasValue)
                 launch.Reaim = StampDepartureTurn(request, launch);
             EngageMoonTurn(mission.Name, committed, launch);
+            ChooseWindowPaths(request, launch);
 
             // 8. Build the unit (carrying the per-member trimmed render windows + the optional
             //    zero-drift schedule; null schedule => the existing uniform-cadence span clock; the
@@ -704,7 +706,8 @@ namespace Parsek
                 arrivalCutShift: ResolveArrivalCutShift(
                     mission, committed, memberIndices, launch.Reaim, launch.LoiterCuts, launch.ArrivalHold,
                     launch.Descent.MemberIndices != null, bodyInfo, launch.RetimedForUT),
-                earlierRun: timing.EarlierRun);
+                earlierRun: timing.EarlierRun,
+                windowPathMemberId: launch.ReaimSchedule?.Paths != null ? committed[launch.TransferMemberIndex].RecordingId : null);
 
             LogMissionUnitSummary(
                 mission, tree, memberArray, skippedNotCommitted, spanStartUT, spanEndUT, span,

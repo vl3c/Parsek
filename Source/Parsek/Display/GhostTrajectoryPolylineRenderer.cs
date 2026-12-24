@@ -3831,7 +3831,7 @@ namespace Parsek.Display
                 // forward pass consistent with the current-element decision.
                 //
                 // The BOUNDARY-OVERLAP SECONDARY bypasses the gap-hold gate: its visibility is governed by the
-                // DecideBoundaryOverlapSecondaryRender in-window decision at the call site, and its map ghost
+                // DecideUnitSecondaryRenderAt in-window decision at the call site, and its map ghost
                 // may not exist yet while its forward ascent already draws.
                 if (!boundaryOverlapSecondary
                     && ghostPid != 0
@@ -4119,7 +4119,11 @@ namespace Parsek.Display
                                 memberLaunchTurnSegs, memberLaunchTurnBody, leg.bodyName);
                             bool legInSpace = DecideLegInSpace(
                                 runWindow, legAnchorSegs ?? member.rec.OrbitSegments, leg.bodyName, leg.startUT, leg.endUT);
-                            double legSeamSpin = legInSpace ? 0.0 : ForwardLegSeamSpinSeconds(legSeamUT, headUT);
+                            // A way down that a wait brings back over its place is drawn as it is flown.
+                            GhostPlaybackLogic.PieceClock legClock = GhostPlaybackLogic.ResolvePieceClock(
+                                member.index, currentUT, headUT, leg.startUT, committed, loopUnits);
+                            double legSeamSpin = legInSpace
+                                ? 0.0 : legClock.Spin(ForwardLegSeamSpinSeconds(legSeamUT, headUT));
                             if (legSeamSpin != 0.0)
                                 // Per frame per turned leg: the interpolated key and message are
                                 // built only when the line emits.
@@ -4127,7 +4131,7 @@ namespace Parsek.Display
                                     System.Globalization.CultureInfo.InvariantCulture,
                                     $"Forward leg turned to its seam: rec={member.rec.RecordingId} leg={li} " +
                                     $"[{leg.startUT:F1},{leg.endUT:F1}] body={leg.bodyName} " +
-                                    $"seamUT={legSeamUT:F1} headUT={headUT:F1} spinS={legSeamSpin:F1} " +
+                                    $"seamUT={legSeamUT:F1} headUT={headUT:F1} spinS={legSeamSpin:F1} waitS={legClock.ExtraSeconds:F1} " +
                                     $"turnDeg={SeamTurnDegrees(legSeamSpin, legBody.rotationPeriod):F2}",
                                     5.0);
                             pendingDraws.Add(new PendingLegDraw
@@ -4142,15 +4146,15 @@ namespace Parsek.Display
                                 requireConicAnchor = false,
                                 seamSpinSeconds = legSeamSpin,
                                 inSpace = legInSpace,
-                                inSpaceHeadUT = headUT,
+                                inSpaceHeadUT = headUT - legClock.ExtraSeconds,
                                 hasClip = true,
                                 clipFromUT = fwdClip.From,
                                 clipToUT = fwdClip.To,
                                 turnBackSeconds = ResolveLegTurnBackSeconds(
                                     member.index, member.rec.RecordingId, leg.bodyName, legBody,
-                                    currentUT, headUT, committed, loopUnits, FlownAt(leg)),
+                                    legClock.LiveUT, legClock.DrawnUT, committed, loopUnits, FlownAt(leg)),
                                 turnBack = ResolveLegLoopTurnBack(
-                                    member.index, currentUT, headUT, committed, loopUnits, FlownAt(leg)),
+                                    member.index, legClock.LiveUT, legClock.DrawnUT, committed, loopUnits, FlownAt(leg)),
                                 anchorSegments = legAnchorSegs,
                             });
                             frameForwardLegs++;
@@ -4350,8 +4354,18 @@ namespace Parsek.Display
                     chainRunMemberReaimScratch.Add(memberReaimWindow);
                     chainRunMemberReaimDigestScratch.Add(GhostMapPresence.ResolveReaimWindowDigest(
                         member.index, member.rec.RecordingId, member.rec.OrbitSegments, loopUnits, memberReaimWindow));
-                    chainRunMemberTurnBackScratch.Add(
-                        ResolveLegLoopTurnBack(member.index, currentUT, headUT, committed, loopUnits));
+                    // The orbits of a way down turn with the ground from one recorded instant on, and no
+                    // other orbit of such a member turns: read there while the ship has yet to reach it.
+                    LoopTurnBack memberTurnBack =
+                        ResolveLegLoopTurnBack(member.index, currentUT, headUT, committed, loopUnits);
+                    if (memberTurnBack.ConicsTurnFromUT > headUT && !memberTurnBack.TurnsWithGround)
+                    {
+                        GhostPlaybackLogic.PieceClock wayDown = GhostPlaybackLogic.ResolvePieceClock(
+                            member.index, currentUT, headUT, memberTurnBack.ConicsTurnFromUT.Value, committed, loopUnits);
+                        memberTurnBack = ResolveLegLoopTurnBack(
+                            member.index, wayDown.LiveUT, wayDown.DrawnUT, committed, loopUnits);
+                    }
+                    chainRunMemberTurnBackScratch.Add(memberTurnBack);
                     if (memberCoalesced != null)
                         chainRunConcatScratch.AddRange(memberCoalesced);
                     // Re-aim descent trigger (Clamp B, applied PER-MEMBER): cap a NON-descent transfer/owner

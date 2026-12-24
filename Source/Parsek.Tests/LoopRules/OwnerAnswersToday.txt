@@ -1,6 +1,7 @@
 # Flights that break an answer of 2026-12-24 today (OwnerAnswers.cs), and by how much. Who builds what is missing:
 # FlightTime   plan-one-launch-planner.md step 6, flights past other planets: per cent off the flown time on a leg between two
-#              planets. Right only where every path within 20% costs too much (route-and-loop-rules.md G7), which no one has checked
+#              planets. A flight to one planet picks its path at every window (route-and-loop-rules.md G7) and is
+#              here only when its next launch leaves no room for one (step 7)
 # LeavingEdge  plan-one-launch-planner.md step 5.1: seconds a ship waits at the edge of the planet it leaves
 # EveryWindow  plan-one-launch-planner.md step 7: windows from one launch to the next, when the trip is longer than one
 burn-round-the-sun loop duna-park-recorded: LeavingEdge=16946
@@ -14,8 +15,10 @@ burn-round-the-sun loop moho2-landing-stock: LeavingEdge=18178 EveryWindow=3
 burn-round-the-sun route kerbin-ground-jool-station-eeloo-station: LeavingEdge=21078
 fits-no-rule loop duna-one-recorded: LeavingEdge=21171
 fits-no-rule loop duna3-landing-stock: LeavingEdge=4960 EveryWindow=2
-fits-no-rule loop kerbin-duna-and-back: FlightTime=35
 fits-no-rule loop kerbin-duna-base-and-back: LeavingEdge=20377
+fits-no-rule loop kerbin-duna-orbit-and-back: FlightTime=44
+fits-no-rule loop kerbin-duna-orbit-sun-orbit: EveryWindow=2
+fits-no-rule loop kerbin-eve-orbit-duna-ground-and-back: FlightTime=34
 fits-no-rule loop kerbin-past-eve-duna-airbrake-ike: FlightTime=104
 fits-no-rule loop kerbin-past-eve-moho: FlightTime=42
 fits-no-rule loop kerbin-past-jool-sarnus: FlightTime=117
@@ -102,6 +105,7 @@ planet-to-planet loop kerbin-ground-urlum-station: LeavingEdge=14236 EveryWindow
 planet-to-planet loop kerbin-jool-orbit: LeavingEdge=17205 EveryWindow=4
 planet-to-planet loop kerbin-moho-direct-base: LeavingEdge=21243
 planet-to-planet loop kerbin-moho-direct-landing: LeavingEdge=21243
+planet-to-planet loop kerbin-past-duna-dres: FlightTime=23
 planet-to-planet loop kerbin-plock-direct-landing: LeavingEdge=16092
 planet-to-planet loop kerbin-plock-landing: LeavingEdge=18443
 planet-to-planet loop kerbin-sarnus-orbit: LeavingEdge=21346 EveryWindow=5

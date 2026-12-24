@@ -249,7 +249,7 @@ namespace Parsek.Reaim
             return SolveShellLive(launchBody, targetBody, burnUT, tofSeconds, prograde, entryPos, entryVel,
                 Vector3d.zero, false, FoldPolicyOf(plan), out shell, (flight.BurnPos, flight.BurnVel),
                 toCentre: !MayTurnArrival(plan), fixedPsiDeg: fixedPsiDeg,
-                foldWithinSeconds: plan.RecordedArrivalUT - plan.KeptLeg.BurnUT);
+                latestFoldSeconds: plan.RecordedArrivalUT - plan.KeptLeg.BurnUT, mayLeave: plan.MayLeaveTheSun);
         }
 
         // The window's list in recorded time: the launch side turned by psi, the first leg, the solved arc

@@ -353,6 +353,7 @@ keys = [
     "Parsek.Reaim.ReaimTransferSynthesizer::FiredCorrectionCount",
     "Parsek.Reaim.ReaimTransferSynthesizer::RepinMissRetainedCount",
     "Parsek.Reaim.ReaimTransferSynthesizer::RetainedTiltCount",
+    "Parsek.Reaim.ReaimTransferSynthesizer::TransferSolver",
     "Parsek.Reaim.ReaimTransferSynthesizer::UnreachablePlaneDeclineCount",
     "Parsek.RecorderStateLog::s_recStateSeq",
     "Parsek.RecorderStateLog::t_lastSeenActiveRecId",

@@ -26,7 +26,7 @@ namespace Parsek.Reaim
         // without needing a degenerate-geometry fixture.
         // NOTE: process-wide mutable static. A test that overrides it MUST restore the default in its
         // teardown (try/finally or IDisposable), or it leaks into sibling tests and causes a flaky-test
-        // trap.
+        // trap. No test mutates it today (TransferSolverInterfaceTests only assert the default type).
         internal static ITransferSolver TransferSolver = UvLambertTransferSolver.Default;
 
         // Reject an absurd Lambert result before it reaches CalculatePatch (plan review M3): a sane
@@ -40,6 +40,17 @@ namespace Parsek.Reaim
                 return false;
             return eccentricity >= 0.0 && eccentricity < 1.0 && semiMajorAxis > 0.0;
         }
+
+        // Nearer to a parabola than this the elements lose the place of the ship.
+        private const double OpenPathEccentricityMargin = 1e-6;
+
+        /// <summary><see cref="IsSaneTransferConic(double, double)"/>, or with <paramref name="mayLeave"/> also a path
+        /// that would leave the Sun: a flight recorded that fast, or a window whose path was chosen by its cost
+        /// (<see cref="WindowPaths"/>).</summary>
+        internal static bool IsSaneTransferConic(double eccentricity, double semiMajorAxis, bool mayLeave)
+            => IsSaneTransferConic(eccentricity, semiMajorAxis)
+                || (mayLeave && eccentricity > 1.0 + OpenPathEccentricityMargin && !double.IsInfinity(eccentricity)
+                    && semiMajorAxis < 0.0 && !double.IsInfinity(semiMajorAxis));
 
         // --- Bug A (heliocentric transfer plane tilt) post-solve correction ---
         // A re-aimed Kerbin->Duna looping transfer renders the heliocentric leg TILTED out of plane:
@@ -490,7 +501,7 @@ namespace Parsek.Reaim
             out string failReason, out bool tiltRepinned,
             Vector3d departureOverridePosUnswizzled = default(Vector3d),
             Vector3d departureOverrideVelUnswizzled = default(Vector3d),
-            bool hasDepartureOverride = false)
+            bool hasDepartureOverride = false, bool mayLeave = false)
         {
             tiltRepinned = false;
             transferOrbit = null;
@@ -587,7 +598,7 @@ namespace Parsek.Reaim
             var transfer = new Orbit();
             transfer.UpdateFromStateVectors(r1.xzy, v1.xzy, parent, departureUT);
 
-            if (!IsSaneTransferConic(transfer.eccentricity, transfer.semiMajorAxis))
+            if (!IsSaneTransferConic(transfer.eccentricity, transfer.semiMajorAxis, mayLeave))
             {
                 failReason = $"degenerate transfer conic ecc={transfer.eccentricity.ToString("R", CultureInfo.InvariantCulture)} " +
                              $"sma={transfer.semiMajorAxis.ToString("R", CultureInfo.InvariantCulture)}";
@@ -698,7 +709,7 @@ namespace Parsek.Reaim
                 // Rebuild the conic from (r1, v1') and re-validate, IN ORDER: sane -> direction -> tilt.
                 transfer.UpdateFromStateVectors(r1.xzy, v1Corrected.xzy, parent, departureUT);
 
-                if (!IsSaneTransferConic(transfer.eccentricity, transfer.semiMajorAxis))
+                if (!IsSaneTransferConic(transfer.eccentricity, transfer.semiMajorAxis, mayLeave))
                 {
                     LogTiltCorrection(incBefore, tiltBound, targetInc, incAch, transfer.inclination,
                         "declined", "sane-fail");
