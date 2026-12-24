@@ -584,8 +584,12 @@ namespace Parsek
         internal static Func<Recording, double, (Vector3d pos, Quaternion rot)?> LiveLaunchMatchedAnchorFor(string focusedRecordingId)
         {
             uint[] asRecorded = Instance?.cachedLoopUnits?.StationsAsRecordedFor(focusedRecordingId, RecordingStore.CommittedRecordings);
-            if (asRecorded == null)
-                return TryResolveLiveLaunchMatchedAnchorPoseForResolver;
+            return asRecorded == null ? TryResolveLiveLaunchMatchedAnchorPoseForResolver : LiveLaunchMatchedAnchorExcept(asRecorded);
+        }
+
+        // Its own method: a lambda in the caller would allocate its closure for every ghost and frame, also when none is needed.
+        private static Func<Recording, double, (Vector3d pos, Quaternion rot)?> LiveLaunchMatchedAnchorExcept(uint[] asRecorded)
+        {
             return (anchor, ut) => anchor != null && Array.IndexOf(asRecorded, anchor.VesselPersistentId) >= 0
                 ? null : TryResolveLiveLaunchMatchedAnchorPoseForResolver(anchor, ut);
         }
