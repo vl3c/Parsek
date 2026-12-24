@@ -26,7 +26,7 @@ namespace Parsek.Tests
 
         private static KeyValuePair<string, double> Ground(string body, double ut) => new KeyValuePair<string, double>(body, ut);
 
-        private List<TourAim> Launches(TourPlan plan, List<OrbitSegment> flown, int count, double stepsPerLap = TourSearch.StepsPerLap)
+        private List<TourAim> Launches(TourPlan plan, List<OrbitSegment> flown, int count, double stepsPerLap = TourGrid.StepsPerLap)
         {
             var search = new TourSearch(plan, bodies, stepsPerLap);
             var found = new List<TourAim>();
@@ -341,7 +341,8 @@ namespace Parsek.Tests
         {
             List<OrbitSegment> flown = TourForge.Fly(bodies, new[] { "Kerbin", "Eeloo" }, new[] { leave * Day, (leave + 1110.48) * Day });
             TourPlan plan = Plan(flown);
-            var search = new TourSearch(plan, bodies);
+            // The examples are long waits, which the flown time would not allow.
+            var search = new TourSearch(plan, bodies, shares: TourSearch.AnyTime);
             TourAim aim = search.Next(from * Day, search.WaitSeconds(Year));
             TourLaunch launch = TourLaunch.Build(plan, aim, bodies);
             Assert.NotEqual(Vector3d.zero, aim.Hinge[0]);
@@ -372,6 +373,37 @@ namespace Parsek.Tests
                 Assert.InRange(aim.AnchorUT[0] - best, after * Day, (after + 2.0) * Day);
                 Assert.InRange(search.Aimer.GroundLagDeg(0, plan.Pieces[0].Ties[0], aim.AnchorUT[0], aim.TurnDeg[0]), -1e-3, 1e-3);
             }
+        }
+
+        // Ground touched after the laps holds the time the ship leaves; a day more for it is whole laps more, too.
+        [Fact]
+        public void LapsBeforeTheGround_AreWhole_AlsoWhenTheGroundComesRightTooEarly()
+        {
+            List<OrbitSegment> flown = TourForge.EveThenDuna(bodies);
+            int enters = flown.FindIndex(x => x.bodyName == "Eve");
+            double at = flown[enters + 1].startUT, length = 3.3 * ReaimLoiterCompressor.OrbitalPeriod(4e7, bodies.Find("Eve").Mu);
+            for (int i = enters + 1; i < flown.Count; i++)
+            {
+                OrbitSegment later = flown[i];
+                later.startUT += length;
+                later.endUT += length;
+                later.epoch += length;
+                flown[i] = later;
+            }
+            flown.Insert(enters + 1, new OrbitSegment { bodyName = "Eve", semiMajorAxis = 4e7, startUT = at, endUT = at + length, epoch = at });
+            TourPlan plan = TourPlan.Read(flown, new[] { Ground("Kerbin", flown[0].startUT), Ground("Eve", at + length + 100.0) }, bodies,
+                flown[0].startUT, flown[flown.Count - 1].endUT, out string reason, null, null, (from, until) => true);
+            Assert.Null(reason);
+            var search = new TourSearch(plan, bodies);
+            int least = 0;
+            foreach (int n in new[] { 0, 2, 8 })
+            {
+                TourAim aim = search.Next(2e7 + n * 2.3e8, search.WaitSeconds(Year));
+                double laps = (aim.AnchorUT[2] - aim.AnchorUT[1] - plan.RecordedGap(1)) / plan.Arcs[1].Stay.LapSeconds;
+                least += laps < 0.0 ? 1 : 0;
+                Assert.True(Math.Abs(laps - Math.Round(laps)) < 1e-4, n + ": " + laps + " laps more");
+            }
+            Assert.Equal(1, least);
         }
 
         [Fact]
