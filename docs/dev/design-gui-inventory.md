@@ -670,8 +670,8 @@ per-surface detail:
 
 | Research note | Holds |
 |---|---|
-| `docs/dev/research/gui-inventory-2026-09-11.md` | 5725 lines: every surface with its (a) kind, (b) class + draw method, (c) scenes + gate, (d) structure, (e) controls and backends, (f) state variants and pictures, (g) sizing. Appendix 1 the gate keys, appendix 2 all 95 screen messages, appendix 3 the tooltip-only information, appendix 4 the unphotographed variants with the cheapest route to a picture, appendix 5 a gate cross-check |
-| `docs/dev/research/gui-feature-exposure-2026-09-11.md` | 1155 lines: 580 capability rows across 9 subsystems, each classed EXPOSED / AUTOMATIC / HIDDEN / PROMISED-NOT-DELIVERED / DEAD, plus consolidated lists A (hidden), B (promised-not-delivered, P1-P22), C (dead, D1-D18) and D (UI information with no backend truth) |
+| `docs/dev/done/research/gui-inventory-2026-09-11.md` | 5725 lines: every surface with its (a) kind, (b) class + draw method, (c) scenes + gate, (d) structure, (e) controls and backends, (f) state variants and pictures, (g) sizing. Appendix 1 the gate keys, appendix 2 all 95 screen messages, appendix 3 the tooltip-only information, appendix 4 the unphotographed variants with the cheapest route to a picture, appendix 5 a gate cross-check |
+| `docs/dev/done/research/gui-feature-exposure-2026-09-11.md` | 1155 lines: 580 capability rows across 9 subsystems, each classed EXPOSED / AUTOMATIC / HIDDEN / PROMISED-NOT-DELIVERED / DEAD, plus consolidated lists A (hidden), B (promised-not-delivered, P1-P22), C (dead, D1-D18) and D (UI information with no backend truth) |
 
 Adjacent design authorities, which own their own slices and are not restated here:
 `design-ui-basic-advanced.md` (the complexity-mode decision), `design-gui-tree-dump.md` (the
@@ -2705,7 +2705,7 @@ resurrected-recovery retirement legitimately puts the target below both witnesse
 skip the whole economy/tech/contracts patch after the crew roster was already applied, and it
 never fired in 57 armed rewinds across 665 collected logs; the field is deleted and the WARN
 now states the measured meaning instead of "possible silent career corruption" (rationale:
-`docs/dev/ledger-state-reconstruction-audit.md` §8 rec #1). Still open:
+`docs/dev/done/ledger-state-reconstruction-audit.md` §8 rec #1). Still open:
 `LedgerOrchestrator.CanAffordFundsSpending:6500` has no production caller (the route dispatch
 gate of PR #2159 called it until logistics-without-money phase 1 removed that gate) while
 `Patches/FacilityUpgradePatch.cs:36` states that funds affordability is deliberately unchecked

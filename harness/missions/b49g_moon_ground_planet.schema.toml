@@ -1,0 +1,267 @@
+# Declared param schema for mission b49g_moon_ground_planet (lane B49G; plan
+# docs/dev/plans/plan-reaim-moon-launch.md section 11).
+#
+# First this flight's own keys: B14's landing tail, the ground, the climb, the coast. Then
+# b49_moon_kerbin_planet.schema.toml's keys unchanged (test_b49g_moon_ground_planet holds the
+# two files together). `legs` takes one table here; its keys are checked where they are read
+# (`mlib.mkg_params_from_dict`), and the committed test runs that parse over the spec.
+#
+# Every value is a tolerance / threshold / budget, never a golden trajectory.
+
+# --- the landing (B14's keys; its schema explains each) --------------------------
+[params.descentTimeoutSeconds]
+required = true
+type = "number"
+min = 60.0
+
+[params.landingTouchdownSpeedMps]
+required = false
+type = "number"
+min = 0.1
+max = 10.0
+
+[params.landingDeployGears]
+required = false
+type = "bool"
+
+[params.landingDeployChutes]
+required = false
+type = "bool"
+
+[params.landingRcsAdjustment]
+required = false
+type = "bool"
+
+[params.landingProgressWindowSeconds]
+required = false
+type = "number"
+min = 60.0
+max = 7200.0
+
+[params.landingProgressMinDropMeters]
+required = false
+type = "number"
+min = 1.0
+
+[params.landedSituations]
+required = false
+type = "list"
+
+[params.landedMaxVerticalSpeedMps]
+required = false
+type = "number"
+min = 0.01
+max = 20.0
+
+[params.landedMaxHorizontalSpeedMps]
+required = false
+type = "number"
+min = 0.01
+max = 20.0
+
+[params.landedDwellSeconds]
+required = true
+type = "number"
+min = 10.0
+
+[params.landedDebounceFrames]
+required = false
+type = "int"
+min = 1
+max = 100
+
+[params.landedTimeoutSeconds]
+required = true
+type = "number"
+min = 60.0
+
+[params.parkMaxAngularVelocityRadPerSec]
+required = false
+type = "number"
+min = 0.0
+max = 1.0
+
+# --- on the ground ------------------------------------------------------------
+# The seam TimeJump's target (absolute UT). The moon turns under the ship, so this date sets the
+# plane of the climb's orbit, and with it the way out to the planet.
+[params.groundJumpUt]
+required = true
+type = "number"
+min = 1.0
+
+[params.groundMaxTiltDeg]
+required = false
+type = "number"
+min = 1.0
+max = 90.0
+
+[params.groundSettleFrames]
+required = false
+type = "int"
+min = 1
+max = 100
+
+[params.groundTimeoutSeconds]
+required = false
+type = "number"
+min = 10.0
+
+[params.groundRecordDwellSeconds]
+required = false
+type = "number"
+min = 0.0
+max = 600.0
+
+# --- the climb ----------------------------------------------------------------
+[params.ascentAltitudeMeters]
+required = false
+type = "number"
+min = 1000.0
+
+[params.ascentMinPeriapsisMeters]
+required = false
+type = "number"
+min = 1000.0
+
+[params.ascentEngageConfirmFrames]
+required = false
+type = "int"
+min = 1
+max = 1000
+
+[params.ascentLiftoffWindowSeconds]
+required = false
+type = "number"
+min = 1.0
+
+[params.moonAscentTimeoutSeconds]
+required = false
+type = "number"
+min = 60.0
+
+[params.moonCircularizeTimeoutSeconds]
+required = false
+type = "number"
+min = 60.0
+
+# The lowest stage MechJeb's autostage may fire. Below the ship's own stage it drops the pod.
+[params.autostageLimit]
+required = false
+type = "int"
+min = 0
+max = 20
+
+# --- the coast on rails -------------------------------------------------------
+# The one warp ends here, or parkCoastRevolutions after the orbit is reached if that is later.
+[params.parkCoastEndUt]
+required = true
+type = "number"
+min = 1.0
+
+[params.parkCoastRevolutions]
+required = false
+type = "number"
+min = 1.0
+max = 20.0
+
+# The unbroken stretch on rails the coast must have held when it ends.
+[params.parkCoastMinRevolutions]
+required = false
+type = "number"
+min = 1.0
+max = 20.0
+
+# --- b49_moon_kerbin_planet, unchanged ------------------------------------------
+[params.departBodyName]
+required = true
+type = "string"
+
+[params.parentBodyName]
+required = false
+type = "string"
+
+# --- the moon-park gate (the fixture check before anything is planned) ---------
+[params.departParkMinPeriapsisMeters]
+required = false
+type = "number"
+min = 0.0
+
+[params.departParkMaxApoapsisMeters]
+required = false
+type = "number"
+min = 1.0
+
+[params.departParkMaxEccentricity]
+required = false
+type = "number"
+min = 0.0
+max = 1.0
+
+# --- the departure ------------------------------------------------------------
+# MechJeb OperationMoonReturn's target Kerbin periapsis ALTITUDE (m) and the window the
+# predicted and then the real periapsis must sit in. Outside it the attempt ends by
+# name (`parent-periapsis-out-of-window`): the escape node is sized for this window.
+[params.departPeriapsisMeters]
+required = false
+type = "number"
+min = 0.0
+
+[params.departPeriapsisMinMeters]
+required = false
+type = "number"
+min = 0.0
+
+[params.departPeriapsisMaxMeters]
+required = false
+type = "number"
+min = 0.0
+
+# The departure node's date window (absolute UT). One park orbit either side of the
+# computed burn is a different flight (B50: 100 to 150 m/s dearer), so a node outside
+# it is the named flake `depart-node-off-date`.
+[params.departNodeUtMin]
+required = true
+type = "number"
+min = 1.0
+
+[params.departNodeUtMax]
+required = true
+type = "number"
+min = 1.0
+
+[params.departMaxDvMps]
+required = true
+type = "number"
+min = 1.0
+max = 3000.0
+
+[params.departPlanTimeoutSeconds]
+required = false
+type = "number"
+min = 1.0
+
+[params.departPlanRetrySeconds]
+required = false
+type = "number"
+min = 1.0
+
+# Up to one park period of executor autowarp, MechJeb's 600 s hold, the burn.
+[params.departBurnTimeoutSeconds]
+required = false
+type = "number"
+min = 1.0
+
+[params.departCoastTimeoutSeconds]
+required = false
+type = "number"
+min = 1.0
+
+[params.departSoiLeadSeconds]
+required = false
+type = "number"
+min = 0.0
+max = 3600.0
+
+[params.legs]
+required = true
+type = "list"

@@ -270,6 +270,19 @@ namespace Parsek.MapRender
         }
 
         /// <summary>
+        /// Drops the seed <paramref name="pid"/> was given before <paramref name="currentFrame"/>, for a map
+        /// vessel placed again in this frame: a looped recording's kept vessel takes the next launch's orbit
+        /// there, and the old seed would draw the last launch's angle until the next drive.
+        /// </summary>
+        internal static void DropStockConicSeedOfEarlierFrame(uint pid, int currentFrame)
+        {
+            if (!seedByPid.TryGetValue(pid, out StockConicSeed s) || s.Frame >= currentFrame)
+                return;
+            seedByPid.Remove(pid);
+            seedLoopUnitByPid.Remove(pid);
+        }
+
+        /// <summary>
         /// The loop unit the ghost's fresh StockConic seed was sampled under (the scene's loop unit
         /// for the seed's committed index), or false off the loop path, with no fresh seed, or when the
         /// index belongs to no unit. Same freshness rule as <see cref="TryGetFreshStockConicSeed"/>.

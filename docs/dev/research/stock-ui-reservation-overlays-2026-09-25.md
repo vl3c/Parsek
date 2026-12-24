@@ -20,7 +20,7 @@ The follow-up todo entries point here: #640, #430 and `STOCK-UI-RESERVATION-OVER
 - todo #640 (overlay v2)
 - todo #430 (the "why is this blocked" explainer)
 - `docs/dev/design-gui-inventory.md`
-- `docs/dev/research/gui-feature-exposure-2026-09-11.md`
+- `docs/dev/done/research/gui-feature-exposure-2026-09-11.md`
 
 **Legend.** Claims are confirmed from source unless marked *(inferred)*. Section 12 lists every claim that was inferred at first, with its verification result.
 

@@ -94,7 +94,8 @@ namespace Parsek.MapRender
     /// debris cannot be produced in v1 scope, so a segment is always body-anchored. If scope later
     /// grows to multi-hop / gravity-assist re-aim where a child rides a parent's *generated*
     /// conic, widen this to a small discriminated frame type (body | parent-generated-conic) — the
-    /// assembler MUST never hand a parent-anchored child a re-aimed segment list (add the debug
+    /// assembler MUST never hand a parent-anchored child a generated segment list (its own orbits turned
+    /// with the window are no such list, <see cref="PhaseFactory.IsOwnListTurned"/>; add the debug
     /// assertion in ChainAssembler), so that failure stays loud rather than silently body-framed.
     /// </summary>
     internal readonly struct RenderSegment

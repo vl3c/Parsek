@@ -1,7 +1,7 @@
 schema = 1
 id = "LAB-10b-lab-refly-discard"
 tier = "operator"
-# THE SCIENCE-LAB PROGRAM, lane LAB-10b (plan `docs/dev/research/lab-test-program-2026-10-17.md`,
+# THE SCIENCE-LAB PROGRAM, lane LAB-10b (plan `docs/dev/done/research/lab-test-program-2026-10-17.md`,
 # "LAB-10 Re-Fly, supersede and Discard Re-fly", the DISCARD half).
 #
 # RESHAPED 2026-10-20 FOR DESIGN SECTION 2.12 (owner ruling 2026-10-19), NOT RE-FLOWN. The old

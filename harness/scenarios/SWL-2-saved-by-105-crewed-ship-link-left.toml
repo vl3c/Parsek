@@ -2,7 +2,7 @@ schema = 1
 id = "SWL-2-saved-by-105-crewed-ship-link-left"
 # =====================================================================================
 # SWL-2 (todo SWITCH-LINK-LOST-AT-COMMIT-OLD-SAVES, plan
-# docs/dev/plans/plan-switch-link-old-saves.md rev 2): a game saved by Parsek 1.0.5 whose
+# docs/dev/done/plans/plan-switch-link-old-saves.md rev 2): a game saved by Parsek 1.0.5 whose
 # crewed ship lost its switch link is loaded in a new process; the load-time repair finds the
 # lost link and LEAVES it, because a kerbal is aboard (owner Q2 = C), and touches nothing.
 # AUTHORED 2026-12-18. LIVE-PROVEN 2026-12-18: `2026-12-18_1944` PASS attempt 1 (72 s wall,

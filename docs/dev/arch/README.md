@@ -428,7 +428,7 @@ After B6 split `AnchorPropagator::Run` (2026-11-14): complexity 611 / 29 / 3
 (612 / 30 / 4 on the tree it started from), and `Run` left the watch band.
 Each of the 773 methods the roots do not reach at 24abf0dba (2026-11-14) carries a verdict
 (test hook, guards live logic, kept by design, really dead ...) in
-`docs/dev/research/test-only-methods-2026-11-14.tsv`, with the regenerate commands in the `.md`
+`docs/dev/done/research/test-only-methods-2026-11-14.tsv`, with the regenerate commands in the `.md`
 beside it (todo DEAD-CODE-TEST-ONLY-METHODS-PARKED).
 
 ### Coverage snapshot
@@ -862,28 +862,28 @@ for instructions, and the leaks of the headless ones (`*`):
 | RaceCore * | 1,013 | 0% | 0% | 0% | 59,715 | 2% | 0% | 0 |
 | Core * | 318 | 5% | 2% | 3% | 15,945 | 6% | 2% | 14 |
 | LogIO | 331 | 8% | 5% | 3% | 13,078 | 12% | 8% |  |
-| Trajectory * | 392 | 16% | 13% | 3% | 27,821 | 19% | 8% | 80 |
-| Missions * | 1,655 | 10% | 4% | 6% | 149,001 | 20% | 3% | 180 |
+| Trajectory * | 403 | 16% | 12% | 3% | 28,015 | 19% | 8% | 80 |
+| Missions * | 1,760 | 10% | 3% | 6% | 156,579 | 21% | 3% | 180 |
 | RaceExport | 140 | 11% | 1% | 10% | 9,628 | 24% | 0% |  |
 | Timeline * | 127 | 9% | 0% | 9% | 9,718 | 26% | 0% | 5 |
-| GameActions | 2,948 | 20% | 9% | 10% | 206,843 | 31% | 16% |  |
-| Reaim * | 501 | 10% | 5% | 5% | 35,746 | 31% | 16% | 63 |
-| Logistics | 1,687 | 17% | 6% | 11% | 150,935 | 31% | 10% |  |
+| GameActions | 2,950 | 20% | 9% | 10% | 206,974 | 31% | 16% |  |
+| Reaim * | 553 | 10% | 6% | 4% | 39,163 | 31% | 17% | 75 |
 | SwitchIntent | 96 | 25% | 5% | 20% | 9,346 | 32% | 1% |  |
+| Logistics | 1,711 | 18% | 6% | 12% | 153,059 | 32% | 10% |  |
 | Recording | 4,714 | 22% | 14% | 8% | 368,528 | 33% | 19% |  |
-| MapRender | 847 | 15% | 7% | 9% | 35,610 | 34% | 19% |  |
+| MapRender | 853 | 15% | 7% | 8% | 35,913 | 34% | 19% |  |
 | Rewind | 1,461 | 21% | 8% | 12% | 126,457 | 34% | 11% |  |
 | Crew | 425 | 24% | 17% | 6% | 34,279 | 36% | 21% |  |
 | RaceWorld | 583 | 27% | 19% | 8% | 29,645 | 37% | 23% |  |
 | Rendering | 218 | 24% | 15% | 9% | 17,441 | 44% | 21% |  |
-| Display | 389 | 23% | 18% | 5% | 34,644 | 48% | 42% |  |
-| Ghost | 4,867 | 33% | 24% | 9% | 370,429 | 56% | 45% |  |
-| UI | 2,755 | 37% | 25% | 12% | 153,295 | 57% | 43% |  |
+| Display | 391 | 23% | 18% | 5% | 34,720 | 48% | 42% |  |
+| Ghost | 4,898 | 33% | 24% | 9% | 372,523 | 56% | 45% |  |
+| UI | 2,756 | 37% | 25% | 12% | 153,425 | 57% | 42% |  |
 | Config | 146 | 31% | 14% | 17% | 4,559 | 58% | 11% |  |
-| Controllers | 5,560 | 43% | 29% | 14% | 406,263 | 64% | 47% |  |
-| Patches | 1,321 | 66% | 49% | 17% | 59,252 | 79% | 65% |  |
-At the pin: 342 leaks in 156 methods, 60 seam calls.
-The live things leaked to most: `CelestialBody` 62, `UnityEngine.Object` 54, `Orbit` 53, `Vessel` 24, `Contracts.Contract` 13, `KSP.UI.Screens.MissionControl` 10, `ProtoVessel` 10, `VesselNaming` 9, `PatchedConicSolver` 6, `UnityEngine.UI.Button` 6.
+| Controllers | 5,577 | 43% | 29% | 14% | 407,962 | 64% | 47% |  |
+| Patches | 1,321 | 66% | 49% | 17% | 59,249 | 79% | 65% |  |
+At the pin: 354 leaks in 163 methods, 68 seam calls.
+The live things leaked to most: `CelestialBody` 68, `UnityEngine.Object` 57, `Orbit` 56, `Vessel` 24, `Contracts.Contract` 13, `KSP.UI.Screens.MissionControl` 10, `ProtoVessel` 10, `VesselNaming` 9, `PatchedConicSolver` 6, `UnityEngine.UI.Button` 6.
 
 **What is declared, and why.** The choice reads each module's description
 (`atlas.toml`) first and the share second: a module whose job is the live

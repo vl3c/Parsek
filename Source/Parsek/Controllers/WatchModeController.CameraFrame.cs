@@ -168,10 +168,11 @@ namespace Parsek
         /// eases from the view on screen (<paramref name="viewOffset"/>, read before the change) to
         /// the angles just restored for it, one used for the first time keeps the view on screen.
         /// With <paramref name="carryView"/> (an automatic change) the view on screen is kept
-        /// whatever was saved; only the part outside stock's pitch range eases.
+        /// whatever was saved; only the part outside stock's pitch range eases. With
+        /// <paramref name="cut"/> (a switch to another ship) the restored angles apply at once.
         /// </summary>
         private void PlaceNearWatchViewAfterModeChange(bool remembered, bool hasViewOffset, Vector3 viewOffset,
-            WatchCameraMode fromMode, string context, bool carryView = false)
+            WatchCameraMode fromMode, string context, bool carryView = false, bool cut = false)
         {
             if (!nearFrameHoldActive || (host != null && host.IsFarWatchRunningForWatch))
                 return;
@@ -192,7 +193,7 @@ namespace Parsek
                 cam.autoMode = held;
                 SetNearForLerpDone(cam);
                 applied = true;
-                if (hasViewOffset)
+                if (hasViewOffset && !cut)
                     eased = TryStartNearModeEase(cam, viewOffset, fromMode, context);
             }
             else
@@ -206,10 +207,59 @@ namespace Parsek
                 }
             }
             ParsekLog.Info("CameraFollow", string.Format(CultureInfo.InvariantCulture,
-                "Watch camera frame follows the mode: context={0} mode={1} autoMode={2}>{3} view={4} pitch={5:F1} hdg={6:F1} applied={7} eased={8}",
+                "Watch camera frame follows the mode: context={0} mode={1} autoMode={2}>{3} view={4} pitch={5:F1} hdg={6:F1} applied={7} eased={8} cut={9}",
                 context, currentCameraMode, before, held,
                 remembered ? "remembered" : (!hasViewOffset ? "as-is" : (carryView ? "carried" : "on-screen")),
-                p * Mathf.Rad2Deg, h * Mathf.Rad2Deg, applied, eased));
+                p * Mathf.Rad2Deg, h * Mathf.Rad2Deg, applied, eased, cut));
+        }
+
+        /// <summary>
+        /// Before the watch switches to another ship (7.7, a cut): a mode ease under way, near or
+        /// far, is finished at the view it was going to, so the next ship starts from that view and
+        /// no ease runs on over it.
+        /// </summary>
+        private void SettleModeEaseForGhostSwitch()
+        {
+            FlightCamera cam = FlightCamera.fetch;
+            float p, h;
+            if (cam != null && TryGetModeEaseTarget(currentCameraMode, out p, out h))
+            {
+                cam.camPitch = p;
+                cam.camHdg = h;
+            }
+            StopNearModeEase("ghost-switch", log: true);
+            if (host != null)
+                host.SettleFarWatchModeEaseForGhostSwitch();
+        }
+
+        /// <summary>
+        /// After the watch switched to another ship with the mode kept: a held frame that differs
+        /// at the new ship (Free near the ground against Free in space) applies now, with the line
+        /// of sight kept and no roll ease. A mode change follows at the ship's first reading.
+        /// </summary>
+        private void PlaceViewForGhostSwitch()
+        {
+            if (host != null && host.IsFarWatchRunningForWatch)
+            {
+                host.PlaceFarWatchViewForGhostSwitch();
+                return;
+            }
+            FlightCamera cam = FlightCamera.fetch;
+            Vector3 sight;
+            if (cam == null || !TryReadNearHeldViewDirection(cam, out sight))
+                return;
+            RefreshNearGroundForFree();
+            FlightCamera.Modes held = ResolveNearHeldMode();
+            if (held == nearHeldMode)
+                return;
+            nearHeldMode = held;
+            lastNearHeldKey = currentCameraMode + ">" + held;
+            nearFrameCarryPending = false;
+            float p, h;
+            bool applied = WriteNearWatchViewInHeldFrame(cam, sight, out p, out h);
+            ParsekLog.Info("CameraFollow", string.Format(CultureInfo.InvariantCulture,
+                "Watch camera frame set for the new ghost: rec=#{0} mode={1} autoMode={2} pitch={3:F1} hdg={4:F1} applied={5}",
+                watchedRecordingIndex, currentCameraMode, held, p * Mathf.Rad2Deg, h * Mathf.Rad2Deg, applied));
         }
 
         /// <summary>

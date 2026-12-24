@@ -263,7 +263,8 @@ namespace Parsek
                 return 0.0;
             return GhostPlaybackLogic.ResolveTailPlanetTurnSeconds(
                 traj, seg, isReplay: true, playbackUT: ut, currentUT: Planetarium.GetUniversalTime(),
-                bodyFixedShiftSeconds: state.bodyFixedShiftSeconds);
+                bodyFixedShiftSeconds: state.bodyFixedShiftSeconds,
+                turnsWithGround: state.loopTurnBackBodies != null && state.loopTurnBackBodies.TurnsWithGround);
         }
 
         /// <summary>
@@ -495,6 +496,10 @@ namespace Parsek
             // on every orbit piece on the target: the R4b value, never added to it (both are the
             // replay offset at the drawn UT). Every orbit placement of a ghost comes here, the
             // continuation coast and the orbit-only placement included, so none can miss it.
+            // A loop that turns whole (LoopTurnBackBodies.TurnsWithGround) turns every orbit it is
+            // placed on, by the value its tail and its checkpoint sections take.
+            if (planetTurnSeconds == 0.0 && activeLoopTurnBack.TurnsWithGround)
+                planetTurnSeconds = ResolveCheckpointOrbitTurnSeconds(activeLoopTurnBack, segment.bodyName).Seconds;
             bool riderTurn = false;
             if (planetTurnSeconds == 0.0)
             {
@@ -745,8 +750,7 @@ namespace Parsek
                     out Vector3 noseLocal))
                 return false;
             coast = ResolveCoastPlacement(seams, traj, noseLocal, ut, segment);
-            Quaternion alignedOfr = GhostAttitudeAxes.ComposeRolledAlignedFrameRotation(
-                coast.Run.Lead < 0 ? reversedOfr : forwardOfr, coast.Run.RollDeg);
+            Quaternion alignedOfr = coast.Run.FrameRotation(forwardOfr, reversedOfr);
             attitudeSegment = GhostAttitudeAxes.ApplyAlignedSubstitute(segment, alignedOfr, out hasOfr, out spinning);
             return true;
         }
@@ -994,7 +998,7 @@ namespace Parsek
             if (!TrajectoryMath.HasUsableOrbitSegmentElements(segment))
                 return false;
 
-            body = FindBodyByNameOrNull(FlightGlobals.Bodies, segment.bodyName);
+            body = FindBodyByNameOrNull(ParsekFlight.PlaybackBodies(), segment.bodyName);
             if (body == null)
                 return false;
 
@@ -1181,7 +1185,7 @@ namespace Parsek
                 if (targetUT < seg.startUT || targetUT > seg.endUT)
                     continue;
 
-                CelestialBody body = FindBodyByNameOrNull(FlightGlobals.Bodies, seg.bodyName);
+                CelestialBody body = FindBodyByNameOrNull(ParsekFlight.PlaybackBodies(), seg.bodyName);
                 if (body == null)
                     return false;
 

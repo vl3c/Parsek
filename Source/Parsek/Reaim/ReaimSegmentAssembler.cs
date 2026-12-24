@@ -61,11 +61,13 @@ namespace Parsek.Reaim
 
         /// <summary>
         /// A recorded launch-side orbit turned by its window's <paramref name="turnDeg"/>: about the planet's
-        /// pole (<see cref="RotateLanForParkRephase"/>), or about <paramref name="axis"/> on a window that
-        /// starts at a moon with a tilted orbit. Pure.
+        /// pole (<see cref="RotateLanForParkRephase"/>), or by <paramref name="axis"/> on a window that
+        /// starts at a moon with a tilted orbit; round a moon whose ground the flight starts on it is the
+        /// moon's pole again. Pure.
         /// </summary>
         internal static OrbitSegment TurnLaunchConic(OrbitSegment seg, double turnDeg, LaunchTurnAxis axis)
-            => axis == null ? RotateLanForParkRephase(seg, turnDeg) : axis.Turn(turnDeg).Turn(seg);
+            => axis == null || axis.IsAboutPole(seg.bodyName)
+                ? RotateLanForParkRephase(seg, turnDeg) : axis.Turn(turnDeg, seg.bodyName).Turn(seg);
 
         /// <summary>
         /// The per-window park re-phase angle (degrees): how far the launch body's heliocentric longitude
@@ -399,7 +401,7 @@ namespace Parsek.Reaim
             bool includePredictedArrivalSegments = false,
             string launchBody = null, double departureTurnDeg = 0.0,
             OrbitSegment? secondArc = null, double foldUT = double.NaN, string launchMoon = null,
-            LaunchTurnAxis launchTurnAxis = null)
+            LaunchTurnAxis launchTurnAxis = null, IReadOnlyList<OrbitSegment> keptFirstLeg = null)
         {
             if (memberSegments == null || string.IsNullOrEmpty(commonAncestor))
                 return null;
@@ -424,9 +426,15 @@ namespace Parsek.Reaim
 
             var result = new List<OrbitSegment>(memberSegments.Count + 1);
             bool replaced = false;
+            if (keptFirstLeg != null)
+                result.AddRange(keptFirstLeg);
             for (int i = 0; i < memberSegments.Count; i++)
             {
                 OrbitSegment s = memberSegments[i];
+                // The kept first leg stands in for every recorded Sun orbit before the burn.
+                if (keptFirstLeg != null && !s.isPredicted && s.bodyName == commonAncestor
+                    && s.endUT <= recordedDepartureUT)
+                    continue;
                 bool isHelioInWindow = !s.isPredicted && s.bodyName == commonAncestor
                     && s.startUT < recordedArrivalUT && s.endUT > recordedDepartureUT;
                 if (isHelioInWindow)

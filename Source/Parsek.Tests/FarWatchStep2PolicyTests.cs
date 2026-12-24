@@ -324,6 +324,10 @@ namespace Parsek.Tests
             Assert.Equal(2, TestCommandFarWatch.ResolveTargetIndex(c, false));
             Assert.Equal(-1, TestCommandFarWatch.ResolveTargetIndex(null, false));
             Assert.Equal(-1, TestCommandFarWatch.ResolveTargetIndex(c.GetRange(0, 2), false));
+            // Lane V3S: a dropped stage lies before the ship in the list; the ship is watched.
+            c[2] = new TestCommandFarWatch.GhostCandidate { Index = 2, InScope = true, HasActiveGhost = true, IsDebris = true };
+            Assert.Equal(3, TestCommandFarWatch.ResolveTargetIndex(c, true));
+            Assert.Equal(2, TestCommandFarWatch.ResolveTargetIndex(c.GetRange(0, 3), true));
         }
 
         [Theory]
@@ -367,6 +371,7 @@ namespace Parsek.Tests
         [InlineData("AlarmJump", null, true)]
         [InlineData("EnterMapView", null, true)]
         [InlineData("ExitMapView", null, true)]
+        [InlineData("MapCamera", null, true)]
         [InlineData("EnterWatchMode", null, false)]
         [InlineData(null, null, false)]
         public void AllowedDuringFarWatch(string verb, string save, bool allowed)

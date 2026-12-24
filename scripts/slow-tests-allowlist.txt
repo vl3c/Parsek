@@ -30,3 +30,6 @@
 # decodes the whole corpus itself on purpose, so FixtureCorpus cannot share the work.
 Parsek.Tests.RecordingTrajectoryPayloadTests.Decode_EveryCommittedFixture_EqualsRead_CoveringHealRebuildAndDrop	26.24
 Parsek.Tests.TrajectoryCodecFixtureIdentityTests.EveryCommittedTrajectoryFixture_DecodesAsTheManifestPins	14.72
+# 2026-12-23: over 10 s on GitHub's hosted runner only (11.4 s in the suite, 10.1 s on its own; 3 s on
+# the PC runner): it loads every fixture three times and the fixtures have grown.
+Parsek.Tests.SplitRuleV4Phase0Tests.Phase0_R9_NoRowBoundaryInsideAPredictedTail	11.4

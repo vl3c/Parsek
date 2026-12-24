@@ -405,6 +405,8 @@ required  = [
   "\\[ChainWalker\\] Background-event scan: tree=400394de[0-9a-f]* left 9 recording\\(s\\) of its own vessels unclaimed ",
 ]
 forbidden = [
+  # A probe that left the ship takes its own turned orbits on the map (LAUNCH-PIECE-PROBE-MAP-LINE-UNTURNED).
+  "handed a re-aimed segment override",
   "\\[Parsek\\]\\[ERROR\\]",
 ]
 

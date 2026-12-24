@@ -3,7 +3,7 @@ id = "V32T-eve-gilly-continuation-ts-arrival"
 # =====================================================================================
 # AUTHORED 2026-11-07, NEVER FLOWN. Committed once `eve-gilly-recorded` was harvested from
 # B37's first green flight and V32M's reading filled the jump. Order and commands:
-# docs/dev/plans/moon-lane-drafts/README.md.
+# docs/dev/done/plans/moon-lane-drafts/README.md.
 #
 # THE TRACKING-STATION HALF (modelled on V15T): one TimeJump to just past the
 # replayed Gilly SOI entry, SaveGame, reload into the Tracking Station, and read the
