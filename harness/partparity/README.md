@@ -57,6 +57,10 @@ history: `docs/dev/design-part-ghost-parity.md`. The contracts of the two tools 
 | PP-69 | modded-usi | `pp69` (PP-66's mods, effects) | no |
 | PP-51 | modded-parts | `pp51` (HullcamVDS Continued, stowed, every skin) | no |
 | PP-52 | modded-parts | `pp52` (HullcamVDS Continued, deployed states) | no |
+| PP-62 | modded-stations | `pp62` (HabTech2, Planetside Exploration Technologies, Shuttle Orbiter Construction Kit, Universal Storage 2, stowed, every skin) | no, never flown |
+| PP-63 | modded-stations | `pp63` (PP-62's packs, deployed states) | no, never flown |
+| PP-64 | modded-stations | `pp64` (PP-62's packs, motion) | no, never flown |
+| PP-65 | modded-stations | `pp65` (PP-62's packs, plumes, thrusters, heat glow, lamps) | no, never flown |
 | FXC-1 | stock-minimal | screenshots only (reentry, splash) | no |
 | SPL-1 | stock-minimal | screenshots only (splash) | no |
 
