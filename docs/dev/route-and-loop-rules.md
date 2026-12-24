@@ -132,7 +132,7 @@ this replaces "docks and disappears" (12-10). Checked in the code and the record
 
 | | Coming | Going |
 |---|---|---|
-| Recorded | Relative to the station, also another mission's. Flights from before 12-11 are not: they get the timing only | Relative to the station when the player controlled the station at the undock. When he stayed with the ship it is the wrong way round: the ship on its own path, the station relative to it |
+| Recorded | Relative to the station, also another mission's. Flights from before 12-11 are not: they get the timing only | Relative to the station, whichever half the player keeps (from 12-24 on). In older flights where he stayed with the ship it is the wrong way round: the ship on its own path, the station relative to it. A station with no crew and no command part gets no recording, and the ship then stays on its own path |
 | Loop, today | At the real station, blended in | Not shown: the ship is hidden from its first dock on |
 | Route, today | At the real station, blended in | At the real station, then a step of 0.3 to 7 km a minute or two later, because nothing blends it out |
 | On the ground | The recorded ground path, right while the base stands where it stood | The same |

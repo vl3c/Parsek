@@ -17,6 +17,7 @@ fits-no-rule loop duna3-landing-stock: LeavingEdge=4960 EveryWindow=2
 fits-no-rule loop kerbin-duna-base-and-back: LeavingEdge=20377
 fits-no-rule loop kerbin-duna-orbit-and-back: FlightTime=44
 fits-no-rule loop kerbin-duna-orbit-sun-orbit: EveryWindow=2
+fits-no-rule loop kerbin-eve-orbit-duna-ground-and-back: FlightTime=34
 fits-no-rule loop kerbin-past-eve-duna-airbrake-ike: FlightTime=104
 fits-no-rule loop kerbin-past-eve-moho: FlightTime=42
 fits-no-rule loop kerbin-past-jool-sarnus: FlightTime=117

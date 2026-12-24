@@ -853,8 +853,8 @@ for instructions, and the leaks of the headless ones (`*`):
 | GameActions | 2,938 | 20% | 9% | 10% | 206,367 | 31% | 16% |  |
 | SwitchIntent | 96 | 25% | 5% | 20% | 9,346 | 32% | 1% |  |
 | Logistics | 1,763 | 18% | 6% | 12% | 159,015 | 32% | 10% |  |
-| Reaim * | 898 | 12% | 5% | 7% | 62,387 | 33% | 14% | 95 |
-| Recording | 4,645 | 22% | 14% | 8% | 364,436 | 33% | 19% |  |
+| Recording | 4,658 | 22% | 14% | 8% | 365,408 | 33% | 19% |  |
+| Reaim * | 899 | 12% | 5% | 7% | 62,627 | 33% | 14% | 95 |
 | MapRender | 860 | 16% | 7% | 9% | 36,481 | 34% | 19% |  |
 | Rewind | 1,438 | 21% | 8% | 13% | 124,920 | 35% | 12% |  |
 | Crew | 425 | 24% | 17% | 6% | 34,279 | 36% | 21% |  |
@@ -862,7 +862,7 @@ for instructions, and the leaks of the headless ones (`*`):
 | Display | 392 | 23% | 18% | 5% | 34,844 | 48% | 42% |  |
 | UI | 2,460 | 36% | 23% | 13% | 138,231 | 57% | 41% |  |
 | Ghost | 4,922 | 34% | 24% | 11% | 375,166 | 57% | 44% |  |
-| Controllers | 5,455 | 42% | 28% | 14% | 404,802 | 63% | 47% |  |
+| Controllers | 5,457 | 42% | 28% | 14% | 404,911 | 63% | 47% |  |
 | Config | 123 | 37% | 16% | 20% | 4,018 | 66% | 13% |  |
 | Patches | 1,304 | 66% | 49% | 17% | 58,519 | 79% | 64% |  |
 At the pin: 388 leaks in 184 methods, 85 seam calls.
@@ -1122,7 +1122,8 @@ later. It gates nothing: no check reads it, and no row can fail a PR.
   `flights/` folder holds the harness run index (flight results, published by
   `harness/tools/run_index.py publish`, commit subjects `flights: `); the
   metrics job commits only `metrics.jsonl` and never touches it
-  (harness/README.md, "The run index and lane health").
+  (harness/README.md, "The run index and lane health"). `badges/tests.json`
+  there is the README's tests badge (`docs/dev/ci.md`).
 - **What a row holds** (schema `parsek-metrics/1`; `scripts/arch/metrics.py`'s
   docstring lists every key): `commit` (sha, committer date in UTC),
   `measured` (which halves were measured), `text` (the text scan: production
