@@ -1986,7 +1986,8 @@ Decided in it:
 - **"Allow play without scoring" is on the second Create page,** ticked at first, and the Join page says
   what the creator picked. So far it is only written down: the check it governs is R1-20's.
 
-Left: the tree and part check (R1-20). Owed on
+Left, small: in a 1280x720 window at UI scale 2, stock's top bar in the game covers the title of "Your Name, Color
+and Suit" (its fields and buttons are free). Left: the tree and part check (R1-20). Owed on
 the PC: RACE-21, once also on an install without expansions (the color blocks), and stock's panel at
 UI scale 1.5 and 2 stays stock's own fault.
 
