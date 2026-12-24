@@ -2880,7 +2880,8 @@ python tools/campaign_runner.py run --lease --ladder race-mun --name <run>
 - **What a lane takes over loosened**, because another day and another site change it: the recording
   count is the player's count before plus what the CS stages add to their own hosts
   (`recording_counts`); the science left after a tech purchase is any number while the lane has not
-  flown; and a splashdown, which a CS spec forbids where an earlier stage had it, is allowed.
+  flown; a splashdown, which a CS spec forbids where an earlier stage had it, is allowed; and Bob may
+  recover from water without that milestone, which an earlier flight of his may have had.
 - **A change** of a CS spec or of the schedule reds `lib/test_race_campaign.py`, which compares every
   generated file byte for byte, until the command has run again. The keys are explained in the
   schedule itself. A schedule is refused with every problem named, among them two dates for one row

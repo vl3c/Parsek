@@ -145,7 +145,10 @@ class FromTheCsSpecsTests(unittest.TestCase):
     def test_the_last_turn_only_looks(self):
         spec = _build()[2][LAST]
         self.assertEqual("seam", spec["driver"]["kind"])
-        self.assertEqual(["LoadGame", "SetSetting", "SetSetting", "SetSetting", "RaceCommand",
+        self.assertFalse(hlib.spec_expects_live_recording(spec))
+        self.assertTrue(all(hlib.spec_expects_live_recording(s)
+                            for i, s in _build()[2].items() if i != LAST))
+        self.assertEqual(["LoadGame", "SetSetting", "SetSetting", "RaceCommand",
                           "ListHandles", "ListHandles", "MissionMark", "RaceCommand", "SaveGame",
                           "FlushAndQuit"], [s["cmd"] for s in spec["driver"]["steps"]])
         self.assertEqual(["rcb5-synced"], spec["expectations"]["race"]["board"]["readings"])
@@ -163,6 +166,15 @@ class FromTheCsSpecsTests(unittest.TestCase):
         left = [p for p in _patterns(lanes[SCIENCE]) if "target=advRocketry" in p]
         self.assertEqual([True], [p.endswith("observedAfter=science=[0-9.]+") for p in left])
         self.assertTrue(any("science=18\\.5" in p for p in _patterns(lanes[FIRST])))
+
+    def test_a_wet_landing_after_an_earlier_one_is_no_defect_at_another_site(self):
+        lanes = _build()[2]
+        wet = "recover pressed pid=1 vessel=CS Mun Flyby situation=SPLASHED "
+        for lane_id, passes in ((FLYBY, False), (LATER, True)):
+            landing = [p for p in _patterns(lanes[lane_id]) if "recover pressed" in p]
+            self.assertEqual(1, len(landing))
+            self.assertEqual(passes, bool(re.search(landing[0], wet)), lane_id)
+            self.assertTrue(re.search(landing[0], wet.replace("SPLASHED", "LANDED")))
 
     def test_the_launch_day_is_an_exact_warp_right_before_the_flight(self):
         for lane_id, ut in ((FIRST, "43560"), (EARLIER, "21960"), (FLYBY, "87800")):

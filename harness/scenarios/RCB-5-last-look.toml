@@ -29,7 +29,6 @@ slot = 2
 kind = "seam"
 steps = [
   { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
-  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "true" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "autoMerge", value = "true" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
   { cmd = "RaceCommand", args = { action = "sync" }, expect = "OK", budget = 120 },

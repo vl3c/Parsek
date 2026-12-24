@@ -60,6 +60,9 @@ SCIENCE_LEFT_RE = re.compile(r"(?<=observedAfter=science=)\d+\\\.\d+")
 # Where a capsule comes down hangs on the day of the flight, so a player whose flyby ended on land
 # reaches this one with a later flight.
 SPLASHDOWN_FORBIDDEN = "|Kerbin/Splashdown"
+# The other way round: a CS flight that is the first to reach water, or lands dry. Away from the stock
+# site an earlier flight may have been the first, and then a wet landing writes no milestone either.
+DRY_LANDING, ANY_LANDING = " situation=LANDED ", " situation=(?:LANDED|SPLASHED) "
 
 SYNC_BUDGET = 120
 WARP_BUDGET = 180
@@ -387,6 +390,9 @@ def _space_center_part(spec: Dict) -> Tuple[List[Dict], List[Dict]]:
 def lane_steps(schedule: Schedule, lane: Lane, specs_by_id: Mapping[str, Dict]) -> List[Dict]:
     *folded, flight = [specs_by_id[s] for s in lane.sources]
     lead_in, actions = _space_center_part(flight)
+    if not lane.flies:
+        # A lane that sets autoRecordOnLaunch owes the log validator a recording.
+        lead_in = [s for s in lead_in if s.get("args", {}).get("name") != "autoRecordOnLaunch"]
     out = list(lead_in) + exchange_steps(lane.mark + "-synced")
     if not lane.flies:
         steps = spec_steps(flight)
@@ -527,6 +533,8 @@ def build_lane(schedule: Schedule, lane: Lane, view: BoardView,
     if lane.unflown:
         required = [SCIENCE_LEFT_RE.sub("[0-9.]+", BATCH_SPLIT_RE.sub(
             "passed=[1-9][0-9]* failed=0 skipped=[0-9]+ ", p)) for p in required]
+    if lane.player.slot:
+        required = [p.replace(DRY_LANDING, ANY_LANDING) for p in required]
     forbidden = [p.replace(SPLASHDOWN_FORBIDDEN, "") for p in spec_patterns(flight, "forbidden")]
     forbidden += RACE_FORBIDDEN
     changes = view.synced_changes + view.shared_changes
