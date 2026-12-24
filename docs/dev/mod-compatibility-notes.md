@@ -497,6 +497,17 @@ Known gaps. A servo in rotor mode is recorded as positions four times a second f
 
 **Status:** xUnit-proven (`InfernalRoboticsServoTests`). In-game cell `InfernalRobotics` (1, FLIGHT, skips without the mod) on the `modded-parts` install, lane PP-47; the parts beside their ghosts, lane PP-48 (both green 2026-12-23). The two suspension legs differ slightly there while they still settle.
 
+## HullcamVDS - hull cameras in Watch and Rewatch
+Todo HULLCAM-CAMERAS-IN-WATCH, HullcamVDS Continued 0.2.2.6 (commit 92696bb3), read 2026-12-24 from its source (GPLv3: nothing of it is copied). What the player gets is `design-far-watch.md` 7.8.
+
+**What Parsek reads.** `HullcamBridge` finds `HullcamVDS.MuMechModuleHullCamera` and its subclasses (`MuMechModuleHullCameraZoom`, `EVACamera`) on the part prefab by reflection: `cameraName`, `cameraPosition`, `cameraForward`, `cameraUp`, `cameraTransformName` (when set, the place is a child of that model transform), `cameraFoVMax` / `cameraFoVMin`, `cameraZoomMult`, `cameraClip`, `cameraMode`. A kerbal's camera gets its place from the mod at runtime, so the bridge holds that place itself. The mod's ModuleManager patch gives docking ports a NavCam, which is read the same way.
+
+**What Parsek calls.** `MovieTimeFilter.SetMode` on the main camera shows the camera's own filter (black and white, night vision, docking); it is set back when the view ends. The docking numbers the mod draws belong to the player's ship and its target, so they are hidden while a watched ship's camera is on screen. An open hull camera of the player's ship is closed through the mod's `RestoreMainCamera` when a watch starts.
+
+**What is blocked.** The mod moves the same stock camera on the player's ship, so `CycleCamera`, `Activate` and `UpdateCamera` are skipped while a watch holds the camera (`HullcamWatchPatches`, optional: absent mod or renamed method, no patch).
+
+**Not shown.** Zoom, filter and camera choice are the watcher's own; what the pilot looked through on the flight is not recorded. The mod's telescope science is untouched.
+
 ## StageRecovery - recovered stages end Recovered
 StageRecovery (linuxgurugamer, assembly `StageRecovery`) listens on `onVesselWillDestroy`. When KSP deletes an unloaded stage in the home body's atmosphere (or StageRecovery pre-recovers a crewed one and then calls `Vessel.Die`), it pays the stage's value with `Funding.AddFunds(..., TransactionReasons.VesselRecovery)`, returns its crew to the roster and fires `onVesselRecovered(protoVessel, false)`, all before the vessel is gone.
 

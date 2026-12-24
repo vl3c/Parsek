@@ -60,6 +60,7 @@ namespace Parsek
             (new[] { "CameraDrone", "FarWatch", "FlightCameraTransform" }, "far watch camera"),
             (new[] { "Rewatch", "MainMenuLoadRewatch" }, "mission rewatch"),
             (new[] { "WatchWarpCap" }, "the watch time warp cap"),
+            (new[] { "Hullcam" }, "HullcamVDS cameras while watching"),
             (new[] { "PauseMenuEscapeSwallow", "SpaceCenterEscapeSwallow", "ImguiTextFieldFocus" }, "Esc closing Parsek windows"),
             (new[] { "StockInputSettingsPatches." }, "the Parsek menus key setting"),
         };

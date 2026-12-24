@@ -10,6 +10,8 @@ Not released yet.
 
 ### Ghosts
 
+- **With HullcamVDS, V also steps through the cameras on the ship you watch,** in a Watch and in a
+  Mission Rewatch. (HULLCAM-CAMERAS-IN-WATCH)
 - **Looping one piece of a flight no longer shows a second ghost of the ship** beside the real one
   while that ship still flies on. (SCENE-GHOST-RULE-ONE-PLACE)
 - **One broken recording no longer stops the other ghosts and their ships from appearing,** and
