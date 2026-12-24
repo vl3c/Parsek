@@ -30,8 +30,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile modded-planets | 1 |
 | autopilot (mission) lanes | 195 |
 | seam-only lanes | 791 |
-| LIVE-PROVEN date in status row | 870 |
-| no LIVE-PROVEN date | 116 |
+| LIVE-PROVEN date in status row | 871 |
+| no LIVE-PROVEN date | 115 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -213,7 +213,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | TSG | 1 | - | - | 1 | - | - | 1 |
 | TSS | 3 | - | - | 3 | - | - | 3 |
 | UIS | 1 | - | 1 | - | - | - | 1 |
-| V | 73 | - | 18 | 55 | - | 6 | 41 |
+| V | 73 | - | 18 | 55 | - | 6 | 42 |
 | VB | 1 | - | 1 | - | - | - | 1 |
 | VN | 16 | - | 16 | - | - | 6 | 16 |
 | W | 1 | - | 1 | - | - | - | - |
@@ -490,10 +490,10 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 
 | body | lanes | autopilot | live-proven | families |
 |---|---|---|---|---|
-| Kerbin | 681 | 161 | 612 | PP 38, V 33, B 31, QL 30, FW 29, RF 29, RW 29, EVA 23 +138 |
+| Kerbin | 681 | 161 | 613 | PP 38, V 33, B 31, QL 30, FW 29, RF 29, RW 29, EVA 23 +138 |
 | Mun | 106 | 16 | 96 | RW 24, V 9, FW 8, B 6, MRW 6, RSQ 6, CS 5, SOI 5, CT 4 +26 |
 | Minmus | 22 | 8 | 18 | V 9, B 8, MRW 2, AP 1, GA 1, TP 1 |
-| Moho | 4 | 1 | 2 | V 3, B 1 |
+| Moho | 4 | 1 | 3 | V 3, B 1 |
 | Eve | 12 | 4 | 6 | V 7, B 4, FAR 1 |
 | Gilly | 6 | 2 | 4 | V 3, B 2, FAR 1 |
 | Duna | 50 | 17 | 40 | V 20, B 11, FAR 4, TP 3, LH 2, AT 1, CN 1, DUP 1, FLY 1 +6 |
@@ -2919,7 +2919,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | V3F-flight-arrival-faithful | operator | duna-direct-recorded | m3_loop_arrival_dwell | Duna | - | - | LIVE-PROVEN 2026-08-07 |
 | V3L-eve3-landing-loop | nightly | eve3-landing-stock | seam | Kerbin, Eve | warp, scene-change | - | LIVE-PROVEN 2026-12-21 |
 | V3L2-duna-landing-loop | nightly | duna-direct-landing-recorded | seam | Kerbin, Duna | warp, scene-change | - | LIVE-PROVEN 2026-12-22 |
-| V3M-moho-landing-loop | operator | pad-runway-pair +inj moho-direc... | seam | Kerbin, Moho | warp, time-jump | - | AUTHORED 2026-12-24, NEVER FLOWN |
+| V3M-moho-landing-loop | operator | pad-runway-pair +inj moho-direc... | seam | Kerbin, Moho | warp, time-jump | - | LIVE-PROVEN 2026-12-24 |
 | V3P-duna-long-park-landing-loop | operator | duna-long-park-landing-recorded | seam | Kerbin, Duna | warp, scene-change | - | LIVE-PROVEN 2026-12-23 |
 | V3R-flight-arrival-reaim | operator | duna-direct-recorded | m3_loop_arrival_dwell | Duna | - | - | LIVE-PROVEN 2026-08-07 |
 | V3S-duna-sun-burn-landing-loop | operator | duna3-landing-stock | seam | Kerbin, Duna, Sun | warp, time-jump, scene-change | - | LIVE-PROVEN 2026-12-23 |

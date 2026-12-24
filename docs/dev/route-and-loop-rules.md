@@ -158,8 +158,10 @@ m/s for moving the arrival by up to half a turn of the target, then for moving t
 
 So the planner has to check the cost at every window, and take a nearby path or fall back where it is high. Moons of other
 planets were not checked with the real orbits. Aiming handles one target clock: a landing place or a station, not a landing
-place and a moon together. It is planned, not in the game: today the arrival is fixed on the loop clock,
-and both loops and routes still wait at the edge.
+place and a moon together. In the game since 2026-12-24 for a landing on a planet, loops and routes alike: the path
+round the Sun is aimed for an arrival up to one day of the target later, never earlier, so that the landing keeps its
+place on the loop's clock and no launch comes closer to the one before it. The limit is 100 m/s of extra fuel at each
+window; above it the recorded way in is turned to its place (line 5). Stations and moons still wait at the edge.
 
 The page (from PR 3594 on) has loiter orbit switches on every stop ("Loiter orbit" or "No loiter orbit", owner 12-23 22:33): on arrival, before leaving,
 and on the last trip round the planet on the way to its moon. They say what the recorded flight did. A grey switch cannot be changed on that route.
@@ -226,7 +228,7 @@ For Minmus see `planet-to-tilted-moon`.
 
 | | As flown (loops) | Ideal (routes) |
 |---|---|---|
-| **Today** | A new path for every transfer window. The ship leaves up to 6 hours early (from Kerbin) and waits at the edge of the launch planet's space, then waits at the target's edge for the landing place, the station or the moon. A landing on Moho, and one on a window where waiting costs more than 100 m/s, turns its recorded way in to its place and does not wait. | Same path, but the windows are rounded to whole Kerbin days, so they drift. |
+| **Today** | A new path for every transfer window. The ship leaves up to 6 hours early (from Kerbin) and waits at the edge of the launch planet's space, then waits at the target's edge for the station or the moon. A landing on a planet does not wait there: the ship arrives up to one day of the target later, when the landing place has come round. A landing on Moho, and one on a window where that costs more than 100 m/s, turns its recorded way in to its place. A landing that cannot be turned (one that drops a lander there, or passes a moon on the way in) still waits at the edge. | Same path, but the windows are rounded to whole Kerbin days, so they drift. |
 | **Decided** | Leaves with no jump (12-22 18:03). The wait is laps in an orbit that was flown, or a new path aimed for the ground. A direct landing that cannot be aimed turns its recorded way in (12-23 21:15). The edge is the last resort, when leaving for at most 6 hours (12-23 20:21 and 20:29, see "Where a wait goes"). A flight to a tilted planet may bend slightly on the way (12-22 18:04). Loops keep to the best windows (12-23 12:09), also those that already run (12-23 21:04). | A new path for every launch window, then circling at the target until the station or the landing place fits: confirmed on the simulator from the ground to a Duna station and a Duna base (examples 7 and 8, 12-23 20:17). The new path is not held to 2% (12-23 19:51). The circling at either end is (12-23 14:00). Exact windows, as loops have, for new routes and for those that already run (12-23 21:04). |
 
 ## 9. `station-to-planet`: from a station to another planet

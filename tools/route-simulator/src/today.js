@@ -76,6 +76,8 @@ function oldPlanet({ syn, span, due, day }) {
 }
 // a landing on a planet that turns once in more than 24 hours (Moho): its recorded way in is turned to its place, with no wait
 const oldTurnsIn = ({ c, Y }) => c.anc == "Sun" && !c.m2 && Y.g && !locked(Y.b) && Y.o.T > 86400;
+// a landing on any other planet: the path is aimed so that the ship arrives when the landing place has come round
+const oldComesLater = ({ c, Y }) => c.anc == "Sun" && !c.m2 && Y.g && !locked(Y.b) && Y.o.T <= 86400;
 const oldHold = (shift, T, Tb) => mod(-shift + (Tb ? (T * shift) / Tb : 0), T);
 // Between two stations round one body today's game circles as the ideal view does, and circles again on the leg to a
 // third station. Every place after those two is flown as recorded.
@@ -296,8 +298,10 @@ function runsOld(R, N = 12) {
         sh += ex;
       } else if (l === at) lab(r, ex, X.g ? lap : l.c.Tt);
       if (l === cl) lab(r, co, l.c.Tt);
+      const later = l === F && hold > 1 && oldComesLater(F);
+      if (later) sh += hold;
       r.E = l.kind == "cross" ? l.E0 + sh : l.e0 + sh - (l.kind == "hop" ? 0 : l.Y.dn);
-      if (l === F && hold > 1) {
+      if (l === F && hold > 1 && !later) {
         r.nb = hl || 1;
         r.Tb = hold / r.nb;
         r.hold = !hl;
@@ -438,6 +442,7 @@ function today(R, l, i, text) {
     return i || R.legs.every((z) => z.kind == "hop") ? text : "As recorded. The launch waits for a later trip.";
   if (F) {
     if (l === F && oldTurnsIn(l)) text = text.replace(/ Waits far out .*$/, " Its recorded way in is turned to the landing place, with no wait.");
+    if (l === F && oldComesLater(l)) text = text.replace(/ Waits far out .*$/, " Arrives up to a day of the target later, when the landing place has come round, with no wait.");
     if (l === F)
       return l.X.g || l.c.m1 || R.P.some((p) => p.o == l.X.o && fits(p)) ? text : text + " The station it leaves is not timed.";
     return fits(l.Y) ? `The launch also waits until ${l.Y.g ? "this ground" : "this station"} is back at its recorded place.` : none;

@@ -110,6 +110,8 @@ required = [
   "landing turn ELIGIBLE \\(Kerbin->Dres\\)[^\\r\\n]* airPassUT=20895583\\.4",
   "\\[ReaimPlayback\\] member=lowcaptureorbit0000000000000lco1 window=0 landing turn engaged: psi=-150\\.6[0-9]{2}deg .* gap=0\\.0m twoBodyGap=0\\.00[0-9]m ",
   "\\[ReaimPlayback\\] member=lowcaptureorbit0000000000000lco1 window=1 landing turn engaged: psi=-9\\.5[0-9]{2}deg .* gap=0\\.0m twoBodyGap=0\\.00[0-9]m ",
+  "landing place: member=[\\w-]+ window=0 way=arrives-later [^\\r\\n]*later=[0-9]",
+  "landing place: member=[\\w-]+ window=1 way=arrives-later [^\\r\\n]*later=[0-9]",
   "departure turn ELIGIBLE \\(Kerbin->Dres\\)[^\\r\\n]*, turns where it stands",
   # No jump at Kerbin's edge nor at Dres's, on both launches.
   "seam-crossing pid=\\d+ recId=[\\w-]+ cycle=[uo]0 from=Kerbin to=Sun verdict=clean [^\\r\\n]*reaimed=true",

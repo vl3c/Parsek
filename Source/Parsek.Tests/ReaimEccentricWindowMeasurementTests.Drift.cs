@@ -123,7 +123,7 @@ namespace Parsek.Tests
                         foreach (bool leaving in new[] { true, false })
                         {
                             OrbitSegment leg = leaving ? sun[0] : sun[sun.Count - 1];
-                            double at = leaving ? leg.startUT : leg.endUT;
+                            double at = leaving ? leg.startUT : leg.endUT + (u.ArrivalTurnSource?.ArrivesLaterSeconds(w) ?? 0.0);
                             Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(leg, SunMu, out var orbit));
                             orbit.GetStateAtUT(at, out Vector3d r, out Vector3d v);
                             (leaving ? launch : target).State(at + shift, out Vector3d rp, out Vector3d vp);

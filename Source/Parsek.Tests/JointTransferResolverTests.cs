@@ -107,9 +107,9 @@ namespace Parsek.Tests
             var w = new Drawn { Two = sunLeg.Count == 2 };
             Assert.InRange(sunLeg.Count, 1, 2);
             Edge(sunLeg[0], s.Sun, ReaimSegmentAssembler.RotateLanForParkRephase(plan.ParkingOrbit, d.DepartureTurnDeg),
-                s.Launch, exit, shift, out w.JumpOut, out w.BendOut);
+                s.Launch, exit, 0.0, shift, out w.JumpOut, out w.BendOut);
             Edge(sunLeg[sunLeg.Count - 1], s.Sun, ReaimSegmentAssembler.RotateLanForParkRephase(plan.ArrivalLeg, d.OrbitArrivalTurnDeg),
-                s.Target, entry, shift, out w.JumpIn, out w.BendIn);
+                s.Target, entry, d.ArrivesLaterSeconds, shift, out w.JumpIn, out w.BendIn);
             if (w.Two)
             {
                 double fold = sunLeg[0].endUT;
@@ -134,13 +134,15 @@ namespace Parsek.Tests
                 s.argumentOfPeriapsis, s.meanAnomalyAtEpoch, s.epoch, body);
 
         private static void Edge(OrbitSegment sunArc, CelestialBody sun, OrbitSegment local, CelestialBody planet,
-            double ut, double shift, out double jumpSoi, out double bendDeg)
+            double ut, double later, double shift, out double jumpSoi, out double bendDeg)
         {
+            // A landing that arrives later meets its planet that much after the recorded instant.
+            double met = ut + later;
             Orbit leg = Stock(sunArc, sun), ship = Stock(local, planet);
-            jumpSoi = (leg.getRelativePositionAtUT(ut) - planet.orbit.getRelativePositionAtUT(ut - shift)
+            jumpSoi = (leg.getRelativePositionAtUT(met) - planet.orbit.getRelativePositionAtUT(met - shift)
                 - ship.getRelativePositionAtUT(ut)).magnitude / planet.sphereOfInfluence;
             bendDeg = OrbitDepartureTurn.AngleDeg(
-                leg.getOrbitalVelocityAtUT(ut) - planet.orbit.getOrbitalVelocityAtUT(ut - shift),
+                leg.getOrbitalVelocityAtUT(met) - planet.orbit.getOrbitalVelocityAtUT(met - shift),
                 ship.getOrbitalVelocityAtUT(ut));
         }
 
@@ -150,7 +152,7 @@ namespace Parsek.Tests
         [Theory]
         [InlineData("duna-direct-recorded", 0, 0, 21, 21)]
         [InlineData("duna-direct-landing-recorded", 0, 0, 21, 21)]
-        [InlineData("eve3-landing-stock", 0, 20, 20, 21)]
+        [InlineData("eve3-landing-stock", 0, 21, 20, 21)]
         [InlineData("moho-orbit-recorded", 8, 20, 20, 21)]
         [InlineData("eeloo-orbit-recorded", 0, 15, 11, 21)]
         [InlineData("jool-orbit-recorded", 7, 19, 21, 21)]

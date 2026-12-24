@@ -48,7 +48,7 @@ id = "V3M-moho-landing-loop"
 tier = "operator"
 description = "Loops a flight that lands straight on Moho (preset moho-direct-landing): on two launches running the way in is turned to the recorded landing place and nothing waits at Moho's edge, which launch 0 crosses without a jump and launch 1 with the one step it is built with; a far watch from the last coast to the ground"
 instanceProfile = "stock-minimal"
-tags = ["V3M", "reaim", "landing-turn", "loop-playback", "interplanetary", "moho", "map-render", "scene-map", "far-watch", "synthetic", "pending-flight"]
+tags = ["V3M", "reaim", "landing-turn", "loop-playback", "interplanetary", "moho", "map-render", "scene-map", "far-watch", "synthetic"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/pad-runway-pair"
