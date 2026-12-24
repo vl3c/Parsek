@@ -4,8 +4,8 @@ In progress. The plan is of 2026-11-14, with the owner's answers and the milesto
 2026-11-15; work was paused after the first 47 tasks and resumed on 2026-12-21, when main (1.0.x)
 was merged into the branch (#3396). A full review on 2026-12-22 checked every open task against
 today's code, a second and deeper one the same day and the owner's answers changed more;
-`task-index.md` E.3 lists what. As of 2026-12-24 (`multiplayer` 479b4ef9a and #3629) 222 tasks are merged and
-11 spikes flown; 18 are left, in 17 pull requests, 9 of them deferred, conditional or optional.
+`task-index.md` E.3 lists what. As of 2026-12-24 (`multiplayer` f3c1382f7 and #3636) 223 tasks are merged and
+11 spikes flown; 17 are left, in 16 pull requests, 8 of them deferred, conditional or optional.
 All of it lands on the branch `multiplayer`, not on main (section 3, rule 10).
 The multiplayer mode ships as version 1.1.0 (owner, 2026-11-14), and 1.1.0 holds
 multiplayer only (owner, 2026-11-15); single-player fixes ship from main as 1.0.x.
@@ -85,7 +85,7 @@ Counts and waves as of 2026-12-24; a wave counts from today (section 5).
 | MS-1d Live skeleton: two games, one folder, one flight, one board | 35 (35) | - | Two real saves share one folder: A flies and exports, B syncs and sees A's ghost and A's row; the two scripted players trade a first and see each other's ghosts. | RACE-6 (T-28, T-39), RACE-3 (T-26), RACE-2 (T-24), RACE-10 (T-35); the P2b lanes; RCA-1, RCB-1, RCA-2 to its sync head (T-53), flown under a lease (T-60) |
 | MS-1e Two people, two PCs, one evening | 14 (14) | - | From Start New two friends create and join a game through screens that look like stock KSP, fly from the stock space center, see each other's ghosts, read the Space Race window and continue the next evening. | RACE-19 (T-43); the R1 form and model tests; the R4 presentation and claim tests; then the owner's play test, which gates nothing |
 | MS-2 The four sites | 18 (18) | - | Each player's space center sits at the player's site; launches, recoveries and the editor follow it; stock Kerbin comes back after a race; scripted player B flies from slot 2. | SITES-1 to SITES-3 (R2-12 to R2-14); RACE-11 (T-36); RACE-16, RACE-17 (T-42); the R2-12 / T-50 schedule row (stage S3, flown with or after T-53, wave 2) |
-| MS-3 Edit evidence and self-heal | 7 (6) | 0 | A changed or deleted standing is caught by the witness log; offline exports copy out later; a foreign edit of the own subfolder heals; a new PC gets the player's own history back. | R3E-19, R3E-20 and R3E-29 tests; R3E-24's cell on RACE-9 and RACE-8 (T-25); RCI-1 to RCI-9 (T-55) |
+| MS-3 Edit evidence and self-heal | 7 (7) | - | A changed or deleted standing is caught by the witness log; offline exports copy out later; a foreign edit of the own subfolder heals; a new PC gets the player's own history back. | R3E-19, R3E-20 and R3E-29 tests; R3E-24's cell on RACE-9 and RACE-8 (T-25); RCI-1 to RCI-9 (T-55); RACE-13a and RACE-13b (T-34) |
 | MS-4 The rival world beyond flight | 30 (30) | - | Rivals everywhere outside the one flight: leftovers, map and Tracking Station objects, labels, flags, plaques and the ghost budget, none leaking into the career. | RACE-4 (T-27); the rival-lane and isolation cells on RACE-10 and RACE-11; RACE-2's Tracking Station step; RACE-12 over a harvested folder (T-33) |
 | MS-5 Messages and the finished window | 6 (5) | 0 | Each change of a first is told once, also one that happened while the game was closed; a cell says when to rewind to see that flight; every state of the window is photographed. | RACE-7 (T-32); `SpaceRace` and `SpaceRaceFlight` on RACE-9 and RACE-10; the message tests; the census step (R4-12) |
 | MS-6 Scoring rules | 13 (13) | - | The board marks tools, debug completions, save marks, uncounted parts, a differing content table and locked settings; a test game's test-tools mark alone still scores. | R3E-08, R3E-09, R1-19 to R1-22, R6-01, R6-05, R6-06, R6-12 tests; `RaceFacts` on RACE-10; RACE-15 (T-41) |
@@ -100,11 +100,10 @@ What each milestone still misses:
 - **MS-1a:** the spikes S10a (the owner's saves), S10b and S12, the close-out S13.
 - **MS-1d:** no task. Owed flight: LT-1, the last of the 24 lanes of P2b.
 - **MS-1e:** the owner's evening with a second person.
-- **MS-3:** only the optional T-34 (two games at the same moment).
 - **MS-5:** the camera half of R4-11, deferred.
 - **MS-9:** S8, which runs last, then R6-10 and R3E-23.
 - **MS-10:** T-57, whose lanes are written and not flown; T-58 is optional.
-- **MS-1b, MS-1c, MS-2, MS-4, MS-6, MS-7, MS-8:** nothing.
+- **MS-1b, MS-1c, MS-2, MS-3, MS-4, MS-6, MS-7, MS-8:** nothing.
 
 The two scripted players (test-and-harness section 4b) are a track through the ladder, not one
 late milestone: player A replays the single-player career campaign on a race overlay, player B
@@ -495,7 +494,7 @@ The review of 2026-12-22 and the owner's rulings of that day changed these:
 
 ## 5. What starts first
 
-`task-index.md` puts the 17 pull requests that are left (18 tasks) into 5 waves: a task is in
+`task-index.md` puts the 16 pull requests that are left (17 tasks) into 5 waves: a task is in
 wave 0 when everything it needs is merged, and in wave N when everything it needs is in a lower
 wave. A wave is not a week; it only says what can run side by side. The milestones (section 2) say
 what to take first.
@@ -525,7 +524,7 @@ task that needs the PC, by wave. In short:
   after the second (owed), a representative set of 18 lanes and three more after the third (owed;
   question Q-05, answered 2026-11-14); the full run of every lane happens once, at release time.
 - **The race lanes:** every one tier operator with the tag `race`, flown on a leased copy
-  (`run.py --lease --tag race`). All but those of T-34, T-57 and T-58 have flown green.
+  (`run.py --lease --tag race`). All but those of T-57 and T-58 have flown green.
   The two scripted careers to the Mun (T-57, MS-10) take
   about 2.24 hours on two slots to player A's last lane, or about 3.7 hours in turn on one leased
   copy (T-60). `task-index.md` D.4 has the time per milestone.

@@ -1,8 +1,8 @@
 # Multiplayer implementation - task index
 
-In progress: work resumed on 2026-12-21. 222 tasks are merged into `multiplayer` and 11 spikes are
-flown; 18 are left, in 17 pull requests. One of the 18 is merged in part (R4-11; section A).
-Counts, waves and chains are of 2026-12-24, `multiplayer` 479b4ef9a and #3629, worked out by script from the
+In progress: work resumed on 2026-12-21. 223 tasks are merged into `multiplayer` and 11 spikes are
+flown; 17 are left, in 16 pull requests. One of the 17 is merged in part (R4-11; section A).
+Counts, waves and chains are of 2026-12-24, `multiplayer` f3c1382f7 and #3636, worked out by script from the
 rows of section A and the merged pull requests.
 
 This index joins the eleven task plans in this folder into one dependency graph. It lists every
@@ -25,18 +25,18 @@ plan's `Depends on` lines, not from hand counting.
 | `r3-rival-world.md` | r3w | 33 | 1 | 32 | 31 | 1 | 1 |
 | `r4-r6-board-and-rules.md` | r4 | 26 | 2 | 24 | 22 | 2 | 2 |
 | `r5-looks.md` | r5 | 14 | 1 | 13 | 12 | 1 | 1 |
-| `test-and-harness.md` | T | 60 | 7 | 53 | 50 | 3 | 3 |
-| Total | | 269 | 17 | 252 | 233 | 18 | 17 |
+| `test-and-harness.md` | T | 60 | 7 | 53 | 51 | 2 | 2 |
+| Total | | 269 | 17 | 252 | 234 | 17 | 16 |
 
 A live task is a heading that is not dropped. P2a-01 is live but is a specification with no pull
-request of its own, so it is in neither of the last three columns. 1 of the 18 tasks left lands
+request of its own, so it is in neither of the last three columns. 1 of the 17 tasks left lands
 inside another task's pull request; the group still open, and the only one (README rule 2), is:
 
 - P3b-03 carries P3b-01
 
-Nine of the 17 are deferred, conditional or optional: P3b-02, P3b-03 (with P3b-01), P3b-04, R3W-26
+Eight of the 16 are deferred, conditional or optional: P3b-02, P3b-03 (with P3b-01), P3b-04, R3W-26
 and R5-06 wait for the owner to schedule the Watch camera on rivals (map 10.2, answered 2026-11-14:
-later), as does the camera half of R4-11, all that is left of it; R3E-23, T-34 and T-58 land only on
+later), as does the camera half of R4-11, all that is left of it; R3E-23 and T-58 land only on
 an owner answer or as an option. That leaves 8 firm pull requests: 6 spikes (S8a, S8b, S10a, S10b,
 S12, S13) and 2 others (T-57, R6-10).
 
@@ -52,7 +52,7 @@ Merged on 2026-12-24: the rest of the four sites with SITES-2 (#3606), the rival
 and RACE-10 (#3607), RACE-12 over a flown campaign (#3621), the setup screens' last notes, the parts table and
 the lanes RACE-6, RACE-15, RACE-16 and RACE-17 (#3587), the debug completions (#3609), T-37 (#3610), T-46 (#3612),
 the board oracle (#3619), RACE-7 (#3622), the first change of hands and the nine integration lanes (#3620), RACE-8 with the in-game exchange cell (#3615) RACE-14 (#3626),
-the exchange simulator's new cases (#3624), the look at an older save (#3630), the rewatch in RACE-6 (#3634) and the retake lanes (T-56, #3629). Main came in with #3608.
+the exchange simulator's new cases (#3624), the look at an older save (#3630), the rewatch in RACE-6 (#3634), the retake lanes (T-56, #3629) and two games at once (T-34, #3636). Main came in with #3608.
 
 **The merge of main, proven on the PC** (1982e0536, 2026-12-22 11:17Z to 12:03Z, each lane once):
 `RaceMode` 2 passed, 0 failed, 2 skipped; `RaceRivalLane` 2 of 2; S1.6, H44, H15 (7 of 7), RACE-0,
@@ -418,7 +418,7 @@ went.
 | T-31 | "Same files, same board" (early half; T-37 is the late half) | M | T-16, T-18, R4-04 | - | each scoring task extends its generator | - | no | - | merged #3568 |
 | T-32 | Lane RACE-7-holder-change-folder-update | S | T-17, T-19, T-30, T-06, R4-07 | - | - | - | flight | - | merged #3622 |
 | T-33 | Lane RACE-12-flown-rival-campaign (harvest by T-59) | S | R1-10, T-21, R3E-16, T-59 | - | - | - | flight | - | merged #3621 |
-| T-34 | Lane RACE-13-paired-copies (optional; a spec on T-54) | S | T-54, T-21, T-30 | - | - | T Q3 (assumed a); optional | flight (whole machine) | - | 0 |
+| T-34 | Lane RACE-13-paired-copies (optional; a spec on T-54) | S | T-54, T-21, T-30 | - | - | T Q3 (assumed a); optional | flight (whole machine) | - | merged #3636 |
 | T-35 | Lane RACE-10-flight-batch (the FLIGHT host) | S | T-29 | - | R3W-09 (moves it onto the staged race), R3W-30 and the first test of each other FLIGHT category | - | flight | - | merged #3607 |
 | T-36 | Lane RACE-11-ts-batch (the TRACKSTATION host) | S | T-29 | - | R3W-20 (moves it onto the staged race), R3W-30 | - | flight | - | merged #3607 |
 | T-37 | The changed-file scenario and the keep rule after the end date (late half of T-31) | S | T-31, R3E-19, R3E-20, R6-03 | - | - | - | no | - | merged #3610 |
@@ -446,8 +446,8 @@ went.
 | T-59 | Race harvest flag on `harvest_bdock_station.py` | S | T-03, T-05 | - | T-21 (chain facets) | - | no | - | merged #2672 |
 | T-60 | Campaign ladders under a copy lease | S-M | T-49, T-54 | - | - | - | lanes (CS-4b) | - | merged #3402 |
 
-Total: 269 task headings in 11 plans, each listed once: 17 dropped, 252 live, 222 merged, 11 spikes
-flown, 18 left in 17 pull requests; the P2a-01 specification is the one that is none of these.
+Total: 269 task headings in 11 plans, each listed once: 17 dropped, 252 live, 223 merged, 11 spikes
+flown, 17 left in 16 pull requests; the P2a-01 specification is the one that is none of these.
 
 ## B. Waves
 
@@ -465,12 +465,12 @@ different plans can run in parallel unless section C names a shared file. Notes 
 
 ### B.1 Waves by plan
 
-**Wave 0** (8 tasks, 8 pull requests)
+**Wave 0** (7 tasks, 7 pull requests)
 
 - r0-spikes: S8a, S10a, S12
 - r0b-prep-map-watch-codec: P3b-02
 - r4-r6-board-and-rules: R4-11
-- test-and-harness: T-34, T-57, T-58
+- test-and-harness: T-57, T-58
 
 **Wave 1** (4 tasks, 3 pull requests)
 
@@ -509,7 +509,7 @@ below). A chain counts pull requests, both ends included. Milestones are signed 
 | MS-1d Live skeleton: two games, one folder, one flight, one board | 35 | 35 | 0 | - | - | - |
 | MS-1e Two people, two PCs, one evening | 14 | 14 | 0 | - | - | - |
 | MS-2 The four sites | 18 | 18 | 0 | - | - | - |
-| MS-3 Edit evidence and self-heal | 7 | 6 | 1 | 0 to 0 | 1 | 1 |
+| MS-3 Edit evidence and self-heal | 7 | 7 | 0 | - | - | - |
 | MS-4 The rival world beyond flight | 30 | 30 | 0 | - | - | - |
 | MS-5 Messages and the finished window | 6 | 5 | 1 | 0 to 0 | 1 | 1 |
 | MS-6 Scoring rules | 13 | 13 | 0 | - | - | - |
@@ -528,7 +528,7 @@ The chains (one of the longest where several tie; a name stands for its whole pu
 - MS-1d: all merged.
 - MS-1e: all merged.
 - MS-2: all merged.
-- MS-3: T-34.
+- MS-3: all merged.
 - MS-4: all merged.
 - MS-5: R4-11.
 - MS-6: all merged.
@@ -612,7 +612,7 @@ order.
 | Lanes | T-57 (both careers to the Mun) | - | about 2.24 h on two slots |
 | Spikes | S10a (the owner's saves), S12 | S10b, S13 | D.1 |
 | Last | S8a, when everything else is in | S8b, R6-10 and, on the owner's yes, R3E-23 | D.1 |
-| Optional | T-34 (two copies at once), T-58 | - | T-34 needs the whole machine |
+| Optional | T-58 | - | a flight |
 
 Nothing but S8's own followers waits for a spike any more.
 
@@ -665,13 +665,13 @@ From each open task's `PC` line (4 tasks).
 ### D.3 Harness lanes or a new lane flown
 
 From each open task's `PC` line. "(flight)" is a new lane's first flights; the rest re-fly existing
-lanes. Every new race lane is tier operator with the tag `race`. T-57 may be pipelined on two slots; only T-34 on T-54's paired lanes needs two at
-once, both copies on one folder.
+lanes. Every new race lane is tier operator with the tag `race`. T-57 may be pipelined on two slots; only T-34 on T-54's paired lanes needed two at
+once, both copies on one folder (flown 2026-12-24).
 
 | Wave | Tasks |
 |---|---|
 | owed by merged tasks | LT-1, the last of the 24 lanes of P2b (playback 6.4); the other 23 are green on this branch |
-| 0 | P3b-02, T-34 (flight, whole machine), T-57 (flight, about 2.24 h on two slots, whole machine), T-58 (flight) |
+| 0 | P3b-02, T-57 (flight, about 2.24 h on two slots, whole machine), T-58 (flight) |
 | 1 | P3b-03 |
 | 2 | P3b-04 |
 
@@ -697,14 +697,13 @@ the spike hours are D.1's):
 |---|---|---|---|---|---|
 | MS-1a | 1.7 | 0 | 0.12 | 0 | - |
 | MS-1d | 0.0 | 0 | 0.25 (P2b) | 0 | - |
-| MS-3 | 0.0 | 0 | 0.00 | 0 | T-34 |
 | MS-5 | 0.0 | 0 | 0.00 | 1 | - |
 | MS-9 | 3.0 | 0 | 0.00 | 2 | - |
 | MS-10 | 0.0 | 0 | 2.24 | 0 | T-58 |
 | unanchored | 0.0 | 0 | 0.00 | 1 | - |
 | total | 4.7 | 0 | 2.61 | 4 | - |
 
-MS-1b, MS-1c, MS-1e, MS-2, MS-4, MS-6, MS-7 and MS-8 owe the PC nothing.
+MS-1b, MS-1c, MS-1e, MS-2, MS-3, MS-4, MS-6, MS-7 and MS-8 owe the PC nothing.
 
 ## E. Findings
 
@@ -716,7 +715,7 @@ MS-1b, MS-1c, MS-1e, MS-2, MS-4, MS-6, MS-7 and MS-8 owe the PC nothing.
 - Each row's dependencies equal the ones its plan's `Depends on` line and spike field name
   (compared by script on 2026-12-24; the differences are soft ones and the two readings above).
 - The graph has no cycle: 251 nodes (the live tasks less the P2a-01 specification) in 223
-  pull requests; 222 tasks are merged and 11 spikes flown.
+  pull requests; 223 tasks are merged and 11 spikes flown.
 - Every live task is in exactly one milestone of section F or in its unanchored list
   (244 in milestones, 8 unanchored, 252 in all).
 
@@ -1122,7 +1121,7 @@ RACE-9; stage S3, player B at slot 2 in T-50's schedule. S3 flew with T-53 (RCB-
 | T-46 | Sites tolerance comparator (`ListHandles kind=sites ... tolerance=`) | merged #3612 |
 | T-42 | The refused-load lanes RACE-16, RACE-17 | merged #3587 |
 
-### F.7 MS-3 Edit evidence and self-heal (7 tasks, 6 merged; left: waves 0 to 0)
+### F.7 MS-3 Edit evidence and self-heal (7 tasks, all merged)
 
 DO / SEE: a changed or deleted standing shows as a receipt disagreement in the witness log; an
 offline export lands in the own mirror and copies out with continuous seq when back online; a
@@ -1131,15 +1130,14 @@ foreign edit of the own subfolder heals.
 Exit proof: `RaceSyncWitnessTests` and `RaceSyncLoopbackTests` (R3E-19) with T-21's witness facet;
 `RaceSyncRebuildTests` (R3E-29); R3E-20's heal tests; R3E-24's in-game `RaceExchange` cell on
 RACE-9; lane RACE-8-export-self-heal-offline (T-25); the integration lanes RCI-1 to RCI-9 (T-55),
-flown after MS-2; lane RACE-13-paired-copies when T-34 is taken (optional, needs the whole
-machine).
+flown after MS-2; lanes RACE-13a and RACE-13b (T-34), flown together on two copies.
 
 | Id | Title | Wave |
 |---|---|---|
 | R3E-19 | Witness log, chain, receipts and the neutra... | merged #3565 |
 | R3E-29 | The own shared history comes back from the folder | merged #3568 |
 | R3E-20 | Self-heal of the own subfolder | merged #3581 |
-| T-34 | Lane RACE-13-paired-copies (optional; a spec on T-54) | 0 |
+| T-34 | Lane RACE-13-paired-copies (optional; a spec on T-54) | merged #3636 |
 | R3E-24 | In-game exchange check | merged #3615 |
 | T-25 | Lane RACE-8-export-self-heal-offline | merged #3615 |
 | T-55 | Race integration variants (lanes RCI-1 to RCI-9) | merged #3620 |
