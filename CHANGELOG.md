@@ -18,6 +18,8 @@ Not released yet.
   off up to a day earlier and waits at that planet's edge. (REAIM-SOI-EDGE-DEPARTURE-JUMP)
 - **Looped flights from the ground of Eeloo, Moho or Plock straight to another planet now meet it.**
   From Moho the ship still jumps as it leaves. (LOOP-CUT-TRANSFER-NEVER-AIMED)
+- **A looped flight to a moon of a moon, such as Tal of the Outer Planets Mod, now meets it.** It
+  waits at the planet's edge until both moons are in place. (OPM-MOON-OF-A-MOON-NOT-TIMED)
 - **A looped ship that only passes low over an airless moon no longer waits for its ground** nor
   jumps at a low braking burn. (REAIM-LOW-BURN-DRAWN-OVER-THE-GROUND)
 - **A looped ship that brakes in another planet's air, or very low over one without air, and stays
@@ -26,16 +28,16 @@ Not released yet.
   way in is turned to its landing place, with a bend or a jump far out. (REAIM-LANDING-ARRIVAL-TURN)
 - **Looped landings on Duna, Eve and other planets no longer wait far out,** also with a lander or
   probe along: the ship arrives when its landing place has come round. (REAIM-LANDING-ARRIVES-LATER)
-- **Loops and routes to Laythe, Vall and Tylo no longer wait far out from Jool** and jump to it: the
-  ship arrives when the moon is where the flight left it. (REAIM-LANDING-ARRIVAL-TURN)
+- **Loops and routes to moons of other planets arrive when the moon is in place,** not far out from
+  the planet. Landings on Gilly and a few other launches still wait. (REAIM-LANDING-ARRIVAL-TURN)
 - **The few looped flights that still jump there now wait beside their planet** and jump once, when
   they leave, not hours before it. (REAIM-UNTURNED-WAIT-LEAVES-PLANET)
 - **Loops and routes between planets launch at the true transfer windows,** from their next launch
   on. A ship already on its way finishes as it started. (REAIM-PAD-ALIGNED-WINDOWS-DRIFT)
 - **Loops and routes from a moon to another planet leave with that moon** and meet the station,
   base or moon at the end. (REAIM-MOON-LAUNCH)
-- **Loops and routes to the Mun, or home from it, launch about once a day,** when the Mun stands
-  over the launch site as recorded: the whole path turns to where the Mun is now. (MOON-TURN)
+- **Loops and routes to a moon, or home from it, launch about once a day,** when it stands over the
+  launch site as recorded. Minmus and other tilted moons take one small burn on the way. (MOON-TURN)
 - **A looped flight to another planet starts with a fresh launch when you switch it on,** never
   with a first ship that is already on its way. (REAIM-LAUNCH-BEFORE-LOOP-ANCHOR)
 - **A looped flight that burns hard on its way round the Sun now meets its target planet,** in orbit

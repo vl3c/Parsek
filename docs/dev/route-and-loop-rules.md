@@ -303,7 +303,7 @@ recorded, confirmed on the simulator (example 2, 12-23 19:59).
 
 | | As flown (loops) | Ideal (routes) |
 |---|---|---|
-| **Today** | From the ground: leaves when the moon stands over the launch site as recorded, with the whole flight turned; to the Mun every 7 hours. A flight from orbit leaves at any time, or at each lap of the moon when several of its ships fly at once or when the moon's orbit is oval (Ike). A flight that meets a station waits until the moon is back at its recorded place and the launch site fits. | Same. Station A is not timed. |
+| **Today** | From the ground: leaves when the moon stands over the launch site as recorded, with the whole flight turned; to the Mun every 7 hours. A flight from orbit leaves at any time, or at each lap of the moon when several of its ships fly at once. To a moon on an oval orbit (Ike) the ship makes one burn on the way. A flight that meets a station waits until the moon is back at its recorded place and the launch site fits. | Same. Station A is not timed. |
 | **Decided** | Same as routes, without circling (12-23 21:04). Built without stations. | Turn the whole path to where the moon is now (12-23 17:08). The 2% rule holds here too (12-23 14:00). Confirmed on the simulator from the ground to a Mun station and a Mun base (examples 3 and 4, 12-23 19:59). Built without stations. |
 
 For Minmus see `planet-to-tilted-moon`.
@@ -341,7 +341,7 @@ For Minmus see `planet-to-tilted-moon`.
 
 | | As flown (loops) | Ideal (routes) |
 |---|---|---|
-| **Today** | To Laythe, Vall or Tylo, on the ground or in orbit, with or without an orbit round Jool on the way: arrives up to one lap of the moon later, when the moon is in place, and the whole way from the edge of Jool's space down is turned to it (2026-12-24). To every other moon, to several moons in one flight, or with a stop at a station: aimed at the planet, then waits at its edge for the moon. When the moon and a landing place on it cannot both be in place (Gilly), the moon is. A station round that moon is not timed. | Same. |
+| **Today** | To one moon, on the ground or in orbit, with or without an orbit round its planet on the way: arrives up to one lap of the moon later, when the moon is in place, and the whole way from the edge of the planet's space down is turned to it (2026-12-24). To a moon on a stretched or tilted orbit (Ike, Bop, Pol, Gilly) the ship makes one burn on its last way there, with the limits of section 16. A launch whose path comes in from a side where that burn would cost more takes the nearest side where it does not, with a corner at the edge; when that cannot be flown either, it waits at the edge for the moon (of the recorded flights one launch in five to Gilly, none to the others). A flight with no room for a lap of the moon before its next launch leaves one window less often (Pol: every fourth, not every third). Down to the ground of Gilly, to several moons in one flight, or with a stop at a station: aimed at the planet, then waits at its edge for the moon (for a moon of a moon until both are there: the inner one exactly, the outer one within half a lap of the inner one). When the moon and a landing place on it cannot both be in place (Gilly), the moon is. A station round that moon is not timed. | Same. |
 | **Decided** | Straight to the moon: the new path is aimed so that the moon is in place on arrival. With an orbit round the planet on the way: it waits there for the moon (12-23 20:36). A station round that moon is timed too, as for routes (12-23 21:04). Not built. | Straight to the moon: the cheapest path of each window that has the moon in place, then laps until the station comes round (12-23 20:36). With an orbit round the planet on the way: it keeps that orbit and circles there until the moon is in place (12-23 20:44). Not built. |
 
 ## 12. `past-a-moon`: a flight that passes a moon of its launch planet on the way out
@@ -439,14 +439,20 @@ degrees per window (1.1 years); it is within 15 degrees every 13 years on averag
 
 | | As flown (loops) | Ideal (routes) |
 |---|---|---|
-| **Today** | Waits until the moon is back at its recorded place, about 50 days. | Same. |
-| **Decided** | Same as routes (12-23 21:04). Not built. | "Add an inclination change step after reaching circular orbit, and then going directly to Minmus, then circle in orbit to meet the station" (12-23 20:02). The 2% limit does not count here: "its an ideal route path" (12-23 20:04). The plane is changed on the way to Minmus, for at most 41 m/s, not in the low orbit, where it costs 235 m/s (12-23 20:07). The way back from Minmus follows the same rule (12-23 20:07). Not built. |
-| **Decided** | Same as routes. | Gilly, Bop and Pol the same way, with one burn on the way: "mid-flight correction burn?" (12-23 21:52). Not built. |
+| **Today** | Leaves when the moon stands over the launch site as recorded, for Minmus every 6 hours. The whole flight is turned, and one burn on the way meets the moon where it is. Several ships at once from orbit (Bop, Pol): each lap of the moon, as recorded. A flight that meets a station waits until the moon is back at its recorded place, about 50 days for Minmus. | Same. |
+| **Decided** | Same as routes (12-23 21:04). Built without stations. | "Add an inclination change step after reaching circular orbit, and then going directly to Minmus, then circle in orbit to meet the station" (12-23 20:02). The 2% limit does not count here: "its an ideal route path" (12-23 20:04). The plane is changed on the way to Minmus, for at most 41 m/s, not in the low orbit, where it costs 235 m/s (12-23 20:07). The way back from Minmus follows the same rule (12-23 20:07). Built without stations. |
+| **Decided** | Same as routes. | Gilly, Bop and Pol the same way, with one burn on the way: "mid-flight correction burn?" (12-23 21:52). Built without stations. |
 
 What that burn costs, on round orbits (page's model): from a low orbit round the planet at most 41 m/s for Minmus, 130 for Pol,
 160 for Gilly and 560 for Bop, and nearly nothing when the moon crosses the level of the ship's orbit on arrival. Straight from
 another planet it is only a few m/s (an estimate; the page does not show it), because a small push halfway moves the arrival
 point a long way. The orbits of Gilly, Bop and Pol are also stretched: the path is aimed at where the moon really is then.
+
+**As built** (12-24). The turned path is flown as recorded up to one new burn on the way, at the place where that burn is cheapest over a lap of the
+moon. From there a new coast, as long as the recorded one, reaches the edge of the moon's space at the recorded instant and place;
+round the moon all is as recorded. The way back is the same the other way round. On the real orbits and on recorded flights the burn was at most 32 m/s for Minmus, 46 for Ike, 102 for Pol, 203 for Gilly and 226 for Bop.
+The game leaves a launch out when its burn is above the change of plane plus 100 m/s: 143 for Minmus, 239 for Pol, 259 for Gilly, 676 for Bop.
+The 100 is for an oval orbit and is a choice of the build, not a ruling.
 
 ## Coverage check
 

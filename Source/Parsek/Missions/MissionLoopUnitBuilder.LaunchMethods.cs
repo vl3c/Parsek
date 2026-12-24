@@ -18,7 +18,7 @@ namespace Parsek
             new LaunchMethod("turned-ground-launch", TimeByStationOverhead,
                 "ground-to-station"),
             new LaunchMethod("turned-to-moon", TimeByMoonTurn,
-                "planet-to-own-moon"),
+                "planet-to-own-moon", "planet-to-tilted-moon"),
             new LaunchMethod("whole-periods", TimeByWholePeriods,
                 "ground-to-orbit", "ground-to-station", "station-to-station", "next-station", "orbit-to-landing",
                 "planet-to-own-moon", "moon-to-moon", "planet-to-tilted-moon"),

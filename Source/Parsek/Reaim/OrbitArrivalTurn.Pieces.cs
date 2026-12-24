@@ -584,7 +584,7 @@ namespace Parsek.Reaim
         private static OrbitSegment TurnIfTarget(
             OrbitSegment seg, TurnedBodies bodies, double psiDeg, LaunchTurnAxis launchTurnAxis)
             => bodies.Covers(seg.bodyName)
-                ? ReaimSegmentAssembler.TurnLaunchConic(seg, psiDeg, launchTurnAxis)
+                ? ReaimSegmentAssembler.TurnLaunchConic(seg, bodies.DegreesOn(seg.bodyName, psiDeg), launchTurnAxis)
                 : seg;
 
         private static bool SectionsNeedTurn(List<TrackSection> sections, TurnedBodies bodies, bool shift)

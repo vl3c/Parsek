@@ -15,94 +15,8 @@ namespace Parsek.Tests
     /// <see cref="MissionLoopUnitBuilder"/> TimeByMoonTurn).
     /// </summary>
     [Collection("Sequential")]
-    public class MoonTurnLoopTests : IDisposable
+    public class MoonTurnLoopTests : MoonLoopTestBase
     {
-        private const double Tau = 2.0 * Math.PI;
-        private readonly MoonSystemBodies bodies = new MoonSystemBodies();
-        private readonly List<string> lines = new List<string>();
-
-        public MoonTurnLoopTests() => Reset();
-
-        public void Dispose()
-        {
-            Reset();
-            ParsekLog.SuppressLogging = true;
-        }
-
-        private static void Reset()
-        {
-            OptimizerRepeatPassSweepTests.Reset();
-            StationLaunchCommitment.ResetForTesting();
-            StationLockMemo.ResetForTesting();
-            StationLoopCancel.ResetForTesting();
-            VesselNameStore.ResetForTesting();
-            TrajectoryMath.FrameTransform.ResetForTesting();
-            ParsekLog.ResetTestOverrides();
-            ParsekLog.SuppressLogging = true;
-            RecordingStore.SuppressLogging = true;
-        }
-
-        private sealed class Loop
-        {
-            public Mission Mission;
-            public RecordingTree Tree;
-            public List<Recording> Committed;
-            public GhostPlaybackLogic.LoopUnit Unit;
-            public GhostPlaybackLogic.LoopUnitSet Units;
-            public MissionRelaunchSchedule Schedule => Unit.RelaunchSchedule;
-            public MoonTurn Moon => Schedule?.LadderGrid as MoonTurn;
-        }
-
-        private Loop Load(string fixture, string treePrefix = null, Action<Mission> change = null)
-        {
-            Assert.True(OptimizerRepeatPassSweepTests.LoadFixture(Path.Combine(FixtureCorpus.HarnessSavesRoot(), fixture)) > 0);
-            List<RecordingTree> trees = RecordingStore.CommittedTrees.ToList();
-            var loop = new Loop
-            {
-                Tree = treePrefix == null ? trees[0] : trees.Single(t => t.Id.StartsWith(treePrefix, StringComparison.Ordinal)),
-                Committed = RecordingStore.CommittedRecordings.ToList(),
-            };
-            loop.Mission = new Mission("m", loop.Tree.Id, fixture)
-            {
-                LoopPlayback = true, LoopTimeUnit = LoopTimeUnit.Auto,
-            };
-            change?.Invoke(loop.Mission);
-            Rebuild(loop);
-            return loop;
-        }
-
-        private void Rebuild(Loop loop)
-        {
-            ParsekLog.TestSinkForTesting = l => lines.Add(l);
-            ParsekLog.VerboseOverrideForTesting = true;
-            Assert.True(MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(
-                loop.Mission, RecordingStore.CommittedTrees.ToList(), loop.Committed, 30.0, bodies,
-                TransitedBodyRotationMode.Loose, false, out loop.Unit));
-            GhostPlaybackLogic.LoopUnit unit = loop.Unit;
-            loop.Units = new GhostPlaybackLogic.LoopUnitSet(
-                new Dictionary<int, GhostPlaybackLogic.LoopUnit> { [unit.OwnerIndex] = unit },
-                unit.MemberIndices.ToDictionary(i => i, i => unit.OwnerIndex));
-        }
-
-        private static void OneAtATime(Mission mission)
-        {
-            mission.LoopTimeUnit = LoopTimeUnit.Sec;
-            mission.LoopIntervalSeconds = 5.0e6;
-        }
-
-        private string Why() => string.Join("\n", lines.Where(l => l.Contains("MissionLoopUnit")));
-
-        private static List<double> Launches(Loop loop, int count)
-        {
-            var launches = new List<double>();
-            for (long cycle = 0; cycle < count; cycle++)
-            {
-                Assert.True(loop.Schedule.TryGetLadderLaunch(cycle, out LadderLaunch launch));
-                launches.Add(launch.LaunchUT);
-            }
-            return launches;
-        }
-
         // catches: a loop to the Mun still waiting for Kerbin and the Mun to stand as recorded in the
         // sky. It leaves on the first step there is time for, one flight after another.
         [Theory]
@@ -129,16 +43,6 @@ namespace Parsek.Tests
             }
             Assert.Contains(lines, l => l.Contains(" turns to Mun round Kerbin: ") && l.Contains("firstLaunch="));
         }
-
-        private static Vector3d At(OrbitSegment seg, double mu, double ut)
-        {
-            Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(
-                seg, mu, out BallisticExtrapolator.TwoBodyOrbit orbit));
-            return orbit.GetPositionAtUT(ut);
-        }
-
-        private static Vector3d Turned(Vector3d v, double angle)
-            => new Vector3d(v.x * Math.Cos(angle) - v.y * Math.Sin(angle), v.x * Math.Sin(angle) + v.y * Math.Cos(angle), v.z);
 
         // The whole drawn flight, launch by launch: every orbit of every ship is the recorded one turned
         // by the launch's one angle, every body-fixed sample turns with it, every ground that was touched
@@ -234,15 +138,10 @@ namespace Parsek.Tests
             Assert.True(orbits > 0 && samples > 0 && crossings > 0 && (ground > 0) == (trip.TouchesPlanet || trip.TouchesMoon), orbits + " " + samples + " " + ground + " " + crossings);
         }
 
-        // catches: a flight that meets a station, a tilted moon, a trip to another planet or a hop between
+        // catches: a flight that meets a station, a trip to another planet or a hop between
         // two moons taken for one. They keep the windows they had.
         [Theory]
         [InlineData("interbody-route-recorded", "cannot be timed", "02382fcd")]
-        [InlineData("minmus-orbit-recorded", "too tilted or stretched")]
-        [InlineData("gilly-orbit-recorded", "only a whole lap")]
-        [InlineData("bop-orbit-recorded", "only a whole lap")]
-        [InlineData("pol-orbit-recorded", "only a whole lap")]
-        [InlineData("ike-orbit-recorded", "only a whole lap")]
         [InlineData("mun-minmus-recorded", "not between two bodies")]
         [InlineData("duna-ike-recorded", "")]
         public void EveryOtherFlight_KeepsItsWindows(string fixture, string why, string tree = null)
@@ -351,32 +250,6 @@ namespace Parsek.Tests
 
         // ---- supply routes: the same launches, counted from the route's own chain ----
 
-        // A route that carries cargo from the pad to a base on the Mun, over the recorded landing.
-        private Route MunBaseRoute(Loop loop)
-        {
-            double landedUT = loop.Committed.Where(r => r.TreeId == loop.Tree.Id && !r.IsDebris).Max(r => r.EndUT) - 1.0;
-            return new Route
-            {
-                Id = "11112222-3333-4444-5555-666677778888", Name = "Mun base", IsKscOrigin = true,
-                BackingMissionTreeId = loop.Tree.Id, RecordedDockUT = landedUT,
-                DispatchInterval = 1.0, TransitDuration = loop.Unit.SpanEndUT - loop.Unit.SpanStartUT,
-                Stops = new List<RouteStop>
-                {
-                    new RouteStop
-                    {
-                        Endpoint = new RouteEndpoint { IsSurface = true, BodyName = "Mun", VesselPersistentId = 77u },
-                        RecordedDockUT = landedUT,
-                    },
-                },
-            };
-        }
-
-        private void BuildRoute(Loop loop, Route route, double nowUT)
-        {
-            loop.Mission = RouteBackingMission.BuildMission(route, nowUT);
-            Rebuild(loop);
-        }
-
         private static LadderLaunch LaunchOf(Loop loop, long cycle)
         {
             Assert.True(loop.Schedule.TryGetLadderLaunch(cycle, out LadderLaunch launch));
@@ -390,7 +263,7 @@ namespace Parsek.Tests
         {
             Loop loop = Load("mun-landing-recorded");
             List<double> asLoop = Launches(loop, 60);
-            Route route = MunBaseRoute(loop);
+            Route route = GroundRoute(loop, "Mun");
             BuildRoute(loop, route, loop.Unit.SpanEndUT);
             Assert.True(loop.Moon != null, Why());
             Assert.Equal(asLoop, Launches(loop, 60));
@@ -404,7 +277,7 @@ namespace Parsek.Tests
         public void ARoute_KeepsItsRunAndItsCount_OverARebuild()
         {
             Loop loop = Load("mun-landing-recorded");
-            Route route = MunBaseRoute(loop);
+            Route route = GroundRoute(loop, "Mun");
             BuildRoute(loop, route, loop.Unit.SpanEndUT);
             LadderLaunch third = LaunchOf(loop, 3), fourth = LaunchOf(loop, 4);
             double now = third.LaunchUT + 5000.0;

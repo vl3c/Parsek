@@ -1236,7 +1236,9 @@ Status 2026-12-23: built. Sums, drawing and tests: `docs/dev/plans/plan-route-ca
 3. Every place it stood on stays exactly in place: the planet's because the path turns with its ground, the moon's because such a moon always shows its planet the same side.
 4. What qualifies is read from the numbers of the two bodies, never from their names: the moon must be within a fifth of the reach of its gravity from its place on the turned path, at a quarter of the launches or more, for the next hundred years of the game. Launches at which it is not are left out.
 5. A run under way when the timing changed is finished on the clock it was started with. A changed interval counts from the next launch: a ship already in the air delivers at its own time, also when the player goes back in time over the change.
-6. Everything else keeps its windows: a flight that meets or leaves a station in orbit, a tilted moon (Minmus, Gilly, Bop, Pol), a moon whose ground turns by itself, and flights from orbit where a whole lap of the moon fits exactly (Ike).
+6. A moon on a tilted or oval orbit (Minmus, Gilly, Bop, Pol, Ike) is not where the turned path leads. There the ship makes one burn on the way, where it is cheapest, and reaches the edge of the moon's space at the recorded instant and place; everything round the moon is as recorded (owner, 2026-12-23 20:02Z to 21:52Z). On the way home it burns once on the coast back to the planet and is on its recorded way in from there. The 2% limit does not count for this burn. A launch that would need more than the change of plane plus 100 m/s is left out. The ghost, the map, the Tracking Station and the Space Center all draw the changed coast.
+7. Two ships of one mission that part on the way and meet again are aimed together, so they stay together as recorded.
+8. Everything else keeps its windows: a flight that meets or leaves a station in orbit, a landing on a moon whose ground turns by itself, and a loop that already flies several ships at once from orbit, one from each lap of the moon.
 
 Status 2026-12-24: built. Sums and drawing: `docs/dev/plans/plan-route-catch-up-hop.md` section 10.
 

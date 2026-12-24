@@ -1,0 +1,256 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using Parsek.Reaim;
+using BodyRotation = Parsek.TrajectoryMath.BoundaryFrame.BodyRotation;
+using TwoBodyOrbit = Parsek.BallisticExtrapolator.TwoBodyOrbit;
+
+namespace Parsek
+{
+    /// <summary>
+    /// The moon a flight round the Sun ends at, when its orbit is so stretched or tilted that turning the
+    /// recorded arrival does not lead to it (Ike, Bop, Pol, Gilly). The arrival is turned by one angle (the
+    /// path's) while the moon goes on by another (the clock's): the moon stands over the turned path when it
+    /// has come round as far as the path has turned, which its uneven way round makes a little more or less
+    /// than its share of the lap. What is left, its height over the path and its distance, the ship makes up
+    /// with one small burn on the way there and one on the way back (<see cref="MoonBends"/>).
+    /// <para>All angles are degrees about the planet's axis from the recorded flight. Plain numbers in the
+    /// stored element frame; nothing here names a body. Pure but for its log lines.</para>
+    /// </summary>
+    internal sealed class MoonArrivalAim
+    {
+        private const double TwoPi = 2.0 * Math.PI, Degree = Math.PI / 180.0;
+        // Nearer to the axis than this the moon has no side of the planet it stands on.
+        private const double OverThePolesDeg = 5.0;
+        private const int AnswersKept = 128;
+
+        private readonly TwoBodyOrbit moon;
+        private readonly double eccentricity, cosInclination, argumentOfPeriapsis, recordedMean, recordedRound;
+        private readonly int direction;
+        private readonly BodyRotation planet;
+        private readonly bool groundTurnsWithMoon;
+        private readonly MoonBends bends;
+        private readonly Dictionary<double, MoonBend.Aim[]> aims = new Dictionary<double, MoonBend.Aim[]>();
+        private readonly Dictionary<KeyValuePair<string, double>, Surface> surfaces =
+            new Dictionary<KeyValuePair<string, double>, Surface>();
+
+        internal string MoonName { get; }
+        internal MoonBends Bends => bends;
+
+        private sealed class Surface
+        {
+            internal List<OrbitSegment> Coasts;
+            internal IPlaybackTrajectory Recorded, Aimed;
+        }
+
+        private MoonArrivalAim(
+            string moonName, in TwoBodyOrbit moon, in OrbitSegment elements, in BodyRotation planet, bool groundTurnsWithMoon,
+            in MoonTrip trip, IReadOnlyList<MoonBends.Piece> pieces, double moonGravParameter, double moonReachMeters,
+            out string reason)
+        {
+            MoonName = moonName;
+            this.moon = moon;
+            this.planet = planet;
+            this.groundTurnsWithMoon = groundTurnsWithMoon;
+            eccentricity = elements.eccentricity;
+            cosInclination = Math.Abs(Math.Cos(elements.inclination * Degree));
+            direction = Math.Cos(elements.inclination * Degree) < 0.0 ? -1 : 1;
+            argumentOfPeriapsis = elements.argumentOfPeriapsis * Degree;
+            recordedMean = elements.meanAnomalyAtEpoch + TwoPi * ((trip.CrossingUTs[0] - elements.epoch) / moon.Period % 1.0);
+            recordedRound = RoundAt(recordedMean);
+            bends = MoonBends.TryRead(trip, pieces, planet.GravParameter,
+                name => string.Equals(name, moonName, StringComparison.Ordinal) ? moonGravParameter : double.NaN,
+                moonReachMeters,
+                MoonBends.BurnLimitFor(elements.inclination, TwoPi * elements.semiMajorAxis / moon.Period), PlaceOnLap, out reason);
+        }
+
+        /// <summary>
+        /// The aim at the moon on <paramref name="moonOrbit"/> for the flight whose ships pass its edge as
+        /// <paramref name="trip"/> says, or null with <paramref name="reason"/>. <paramref name="pieces"/> is
+        /// every recording drawn after the arrival. <paramref name="touchesMoon"/>: the flight is on the
+        /// moon's ground, which then turns with the moon's lap. Pure.
+        /// </summary>
+        internal static MoonArrivalAim TryRead(
+            in MoonTrip trip, IReadOnlyList<MoonBends.Piece> pieces, in StationLiveOrbit moonOrbit, in BodyRotation planet,
+            double moonGravParameter, double moonReachMeters, bool touchesMoon, out string reason)
+        {
+            if (trip.CrossingUTs == null || trip.CrossingUTs.Length == 0)
+            {
+                reason = "the flight's way to the moon is not known";
+                return null;
+            }
+            if (!moonOrbit.Found || !string.Equals(moonOrbit.Elements.bodyName, planet.BodyName, StringComparison.Ordinal)
+                || !(moonOrbit.Elements.eccentricity < 1.0)
+                || !TwoBodyOrbit.TryCreateFromSegmentStoredFrame(moonOrbit.Elements, planet.GravParameter, out TwoBodyOrbit moon)
+                || !(moon.Period > 0.0))
+            {
+                reason = "the moon's orbit does not propagate";
+                return null;
+            }
+            if (Math.Abs(moonOrbit.Elements.inclination - 90.0) < OverThePolesDeg)
+            {
+                reason = "the moon goes round over the planet's poles";
+                return null;
+            }
+            var aim = new MoonArrivalAim(trip.MoonName, moon, moonOrbit.Elements, planet, touchesMoon, trip, pieces,
+                moonGravParameter, moonReachMeters, out reason);
+            return aim.bends == null ? null : aim;
+        }
+
+        // ------------------------------------------------------------------ the two angles
+
+        /// <summary>How far the clock lets the moon go on (its share of a lap, in degrees) for it to stand over
+        /// a path turned by <paramref name="pathDeg"/>. 0 for 0. Pure.</summary>
+        internal double ClockDegrees(double pathDeg)
+        {
+            if (pathDeg == 0.0 || double.IsNaN(pathDeg) || double.IsInfinity(pathDeg))
+                return 0.0;
+            double round = recordedRound + direction * pathDeg * Degree;
+            double node = round + Near(Math.Atan2(Math.Sin(round), cosInclination * Math.Cos(round)) - round);
+            double from = node - argumentOfPeriapsis;
+            double ecc = from + Near(2.0 * Math.Atan2(
+                Math.Sqrt(1.0 - eccentricity) * Math.Sin(from / 2.0), Math.Sqrt(1.0 + eccentricity) * Math.Cos(from / 2.0)) - from);
+            return Near(ecc - eccentricity * Math.Sin(ecc) - recordedMean) / Degree;
+        }
+
+        /// <summary>The other way round: the turn of the path that has the moon over it once the clock has let
+        /// it go on by <paramref name="clockDeg"/>, in (-180, 180]. Pure.</summary>
+        internal double PathDegrees(double clockDeg)
+            => clockDeg == 0.0 || double.IsNaN(clockDeg) || double.IsInfinity(clockDeg)
+                ? 0.0 : direction * Near(RoundAt(recordedMean + clockDeg * Degree) - recordedRound) / Degree;
+
+        /// <summary>How many degrees further than the path the part at the moon turns: its ground has turned as
+        /// long as the clock ran; a flight that never touches it turns along with the path. Pure.</summary>
+        internal double MoonExtraDegrees(double pathDeg)
+            => groundTurnsWithMoon ? Math.IEEERemainder(ClockDegrees(pathDeg) - pathDeg, 360.0) : 0.0;
+
+        // How far round the planet's axis the moon stands from its node, counted its own way (radians).
+        private double RoundAt(double mean)
+        {
+            // Newton from a start that converges for every ellipse.
+            double m = Near(mean), e = m + 0.85 * eccentricity * Math.Sign(m);
+            for (int i = 0; i < 50; i++)
+            {
+                double step = (e - eccentricity * Math.Sin(e) - m) / (1.0 - eccentricity * Math.Cos(e));
+                e -= step;
+                if (Math.Abs(step) < 1e-15)
+                    break;
+            }
+            double node = argumentOfPeriapsis + 2.0 * Math.Atan2(
+                Math.Sqrt(1.0 + eccentricity) * Math.Sin(e / 2.0), Math.Sqrt(1.0 - eccentricity) * Math.Cos(e / 2.0));
+            return Math.Atan2(cosInclination * Math.Sin(node), Math.Cos(node));
+        }
+
+        private static double Near(double radians) => Math.IEEERemainder(radians, TwoPi);
+
+        private void PlaceOnLap(
+            double crossingUT, double shareOfLap, out Vector3d position, out Vector3d velocity, out double turnRadians)
+        {
+            moon.GetStateAtUT(crossingUT + shareOfLap * moon.Period, out position, out velocity);
+            turnRadians = PathDegrees(shareOfLap * 360.0) * Degree;
+        }
+
+        // ------------------------------------------------------------------ the aimed coasts
+
+        /// <summary>Whether every ship can be aimed at the moon on a path turned by
+        /// <paramref name="pathDeg"/>, for a burn it may make.</summary>
+        internal bool Meets(double pathDeg) => AimsAt(pathDeg) != null;
+
+        private MoonBend.Aim[] AimsAt(double pathDeg)
+        {
+            if (double.IsNaN(pathDeg) || double.IsInfinity(pathDeg))
+                return null;
+            if (aims.TryGetValue(pathDeg, out MoonBend.Aim[] known))
+                return known;
+            if (aims.Count >= AnswersKept)
+                aims.Clear();
+            double later = ClockDegrees(pathDeg) / 360.0 * moon.Period;
+            var found = new MoonBend.Aim[bends.All.Count];
+            for (int i = 0; found != null && i < bends.All.Count; i++)
+            {
+                moon.GetStateAtUT(bends.All[i].CrossingUT + later, out Vector3d position, out Vector3d velocity);
+                if (!bends.All[i].TryAim(pathDeg * Degree, (pathDeg + MoonExtraDegrees(pathDeg)) * Degree,
+                        position, velocity, out found[i])
+                    || !MoonBends.Allows(found[i], bends.BurnLimit))
+                    found = null;
+            }
+            return aims[pathDeg] = found;
+        }
+
+        /// <summary>
+        /// The orbits <paramref name="turned"/> of recording <paramref name="recordingId"/>, already turned by
+        /// <paramref name="pathDeg"/>, with its coasts to and from the moon aimed again; or the list itself.
+        /// </summary>
+        internal List<OrbitSegment> PutInto(List<OrbitSegment> turned, string recordingId, double pathDeg)
+        {
+            List<OrbitSegment> coasts = CoastsOf(recordingId, pathDeg)?.Coasts;
+            return turned == null || coasts == null ? turned
+                : AimedCoast.Replace(turned, coasts.ConvertAll(c => ReaimSegmentAssembler.RotateLanForParkRephase(c, pathDeg)),
+                    double.NegativeInfinity, double.PositiveInfinity);
+        }
+
+        /// <summary>The recording as it is before that turn, its samples on those coasts moved onto them; or
+        /// itself.</summary>
+        internal IPlaybackTrajectory TrajectoryOf(IPlaybackTrajectory recorded, double pathDeg)
+        {
+            Surface surface = recorded == null ? null : CoastsOf(recorded.RecordingId, pathDeg);
+            if (surface?.Coasts == null)
+                return recorded;
+            if (!ReferenceEquals(surface.Recorded, recorded))
+            {
+                surface.Recorded = recorded;
+                surface.Aimed = new ReaimedPieceTrajectory(recorded, new OrbitArrivalTurn.TurnedPieceSurface
+                {
+                    Segments = AimedCoast.Replace(
+                        recorded.OrbitSegments, surface.Coasts, double.NegativeInfinity, double.PositiveInfinity),
+                    Sections = AimedCoast.Replace(recorded.TrackSections, surface.Coasts, planet),
+                    Points = AimedCoast.Replace(recorded.Points, surface.Coasts, planet),
+                }, 0.0, default(TurnedBodies));
+            }
+            return surface.Aimed;
+        }
+
+        // Null for a recording that draws none of them; no coasts when this window flies the recorded ones.
+        private Surface CoastsOf(string recordingId, double pathDeg)
+        {
+            if (recordingId == null || pathDeg == 0.0 || !bends.TryGetBendsOf(recordingId, out MoonBends.Drawn drawn))
+                return null;
+            var key = new KeyValuePair<string, double>(recordingId, pathDeg);
+            if (surfaces.TryGetValue(key, out Surface surface))
+                return surface;
+            if (surfaces.Count >= AnswersKept)
+                surfaces.Clear();
+            surface = new Surface();
+            MoonBend.Aim[] aimed = AimsAt(pathDeg);
+            if (aimed != null)
+            {
+                var coasts = new List<OrbitSegment>();
+                foreach (int b in drawn.Bends)
+                    if (bends.All[b].TryWriteSegment(aimed[b], planet.BodyName, out OrbitSegment coast))
+                    {
+                        coast.startUT = Math.Max(coast.startUT, drawn.StartUT);
+                        coast.endUT = Math.Min(coast.endUT, drawn.EndUT);
+                        coasts.Add(coast);
+                    }
+                if (coasts.Count == drawn.Bends.Count)
+                    surface.Coasts = coasts;
+            }
+            return surfaces[key] = surface;
+        }
+
+        /// <summary>The words that say what a window turned by <paramref name="pathDeg"/> asks of its ships.</summary>
+        internal string Describe(double pathDeg)
+        {
+            var ic = CultureInfo.InvariantCulture;
+            MoonBend.Aim[] aimed = AimsAt(pathDeg);
+            var parts = new List<string>();
+            for (int i = 0; aimed != null && i < aimed.Length; i++)
+                parts.Add((bends.All[i].Arrives ? "to" : "from") + " burn=" + aimed[i].BurnMetersPerSecond.ToString("F1", ic)
+                    + "m/s edgeStep=" + aimed[i].EdgeStep.ToString("F2", ic));
+            return "moon=" + MoonName + " psi=" + pathDeg.ToString("F3", ic) + " clock=" + ClockDegrees(pathDeg).ToString("F3", ic)
+                + " aimed=[" + string.Join("; ", parts.ToArray()) + "]" + (aimed == null ? " out-of-reach" : "");
+        }
+
+        public override string ToString() => MoonName + " aimed=[" + bends + "]";
+    }
+}

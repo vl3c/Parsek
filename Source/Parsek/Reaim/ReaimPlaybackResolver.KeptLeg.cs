@@ -62,6 +62,7 @@ namespace Parsek.Reaim
                 {
                     landing = DecideLandingWindow(plan, window, null, targetBody, true, shell);
                     string notLater = null;
+                    double ownTurnDeg = arrivalTurnDeg;
                     if (landing.ArrivesLater)
                     {
                         aimed = TryArriveLaterFromBurn(memberSegments, plan, window, schedule.TofSeconds, launchBody,
@@ -77,6 +78,12 @@ namespace Parsek.Reaim
                             burnUT, flight, landing.PsiDeg, ref shell, out cornerDeg, out notAimed);
                     }
                     notAimed = notLater ?? notAimed;
+                    if (plan.MoonAim != null && !plan.MoonAim.Meets(arrivalTurnDeg))
+                    {
+                        MeetTheMoonFromBurn(memberSegments, plan, window, schedule.TofSeconds, launchBody, targetBody,
+                            burnUT, flight, ownTurnDeg, ref shell, ref landing, ref arrivalTurnDeg, out arrivesLaterSeconds, ref cornerDeg);
+                        aimed = arrivesLaterSeconds > 0.0;
+                    }
                 }
                 if (shell.Shell.Turned)
                 {

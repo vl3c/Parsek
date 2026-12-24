@@ -37,6 +37,10 @@ namespace Parsek.Reaim
         /// <summary>The recorded piece this window wraps.</summary>
         internal IPlaybackTrajectory Inner => inner;
 
+        /// <summary>The conics over the piece's unrecorded holes, when the window has its own
+        /// (<see cref="CoastBridgePlayback"/>); null when the piece has none.</summary>
+        internal List<OrbitSegment> CoastBridges { get; set; }
+
         /// <summary>The transfer window's angle this window turned the piece's inertial data by.</summary>
         internal double TurnDeg => turnDeg;
 

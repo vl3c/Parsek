@@ -316,6 +316,12 @@ namespace Parsek
                         oneOwnerPerChain: true);
                     trackingStationStateVectorCachedIndices[i] = cachedStateVectorIndex;
                     if (source == TrackingStationGhostSource.None) continue;
+                    // A turned or aimed launch starts on its own orbit, as the flight map's create does; where
+                    // it draws none (a trim gap) the member waits.
+                    if (source == TrackingStationGhostSource.Segment
+                        && !TryResolveReaimedCoveringSegment(
+                            i, rec.RecordingId, rec.OrbitSegments, currentUT, effUT, loopUnits, segment, out segment))
+                        continue;
 
                     // Loop-shift the orbit + body-frame cache at create-time so the orbit-line
                     // and arc-clip patches see correctly-shifted bounds on the very first frame.
@@ -347,7 +353,7 @@ namespace Parsek
                     {
                         if (IsLoopSampleSegmentSource(source)
                             && WidenCoastHoldBounds(i, segment, currentUT, effUT, loopUnits))
-                            ForceImmediateIconDrive(v, "create-in-coast-hold");
+                            ForceImmediateIconDrive(v, segment, tsLoopEpochShift, "create-in-coast-hold");
                         lifecycleCreated++;
                         if (IsStateVectorGhostSource(source))
                             trackingStationStateVectorOrbitTrajectories[i] = rec;
@@ -1096,16 +1102,17 @@ namespace Parsek
                 return hasFutureOrbitSegment
                     ? "gap-between-orbit-segments"
                     : "tracking-station-expired";
-            // For loop members the stored bounds are shifted into the live frame while
-            // seg.Value carries the raw recorded UTs, so this comparison stays true and the
-            // orbit re-applies each tick (re-snapping the per-cycle shift); for non-loop members
-            // (shift 0) it skips an unchanged orbit exactly as before.
+            // A loop member's orbit re-applies each tick: its launch may fly the segment turned or aimed
+            // with the recorded bounds, so equal bounds do not say that the same orbit stands (the
+            // vessel made at scene entry stands on the recorded one). A non-loop member (shift 0)
+            // skips an unchanged orbit.
             // A coast a direct hop holds in is stored with the whole hold in its bounds, so it
             // re-applies each tick too.
             double currentUT = effUT + tsLoopEpochShift;
             double segmentShift = ResolveMapLoopEpochShift(
                 idx, rec, orbitUpdateSource, currentUT, effUT, loopUnits);
-            if (bounds.startUT != seg.Value.startUT + segmentShift
+            if (segmentShift != 0.0
+                || bounds.startUT != seg.Value.startUT + segmentShift
                 || bounds.endUT != seg.Value.endUT + segmentShift)
                 DriveGhostOrbitForLoopSample(
                     idx, rec, seg.Value, orbitUpdateSource, currentUT, effUT, loopUnits,
@@ -1998,7 +2005,7 @@ namespace Parsek
                     {
                         if (IsLoopSampleSegmentSource(source)
                             && WidenCoastHoldBounds(i, segment, currentUT, effUT, loopUnits))
-                            ForceImmediateIconDrive(v, "create-in-coast-hold");
+                            ForceImmediateIconDrive(v, segment, tsLoopEpochShift, "create-in-coast-hold");
                         created++;
                         if (IsStateVectorGhostSource(source))
                         {
