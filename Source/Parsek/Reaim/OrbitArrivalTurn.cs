@@ -275,14 +275,23 @@ namespace Parsek.Reaim
             return string.IsNullOrEmpty(parent) || string.Equals(parent, body, StringComparison.Ordinal);
         }
 
+        // Deeper than any planet pack's body graph; ends the walk on one with a loop in it.
+        private const int MaxBodyDepth = 32;
+
+        /// <summary>True for <paramref name="target"/> itself and every body that goes round it, moons of its
+        /// moons too. Pure.</summary>
         internal static bool InDestinationSystem(string body, string target, Func<string, string> referenceBodyOf)
         {
-            if (string.IsNullOrEmpty(body))
-                return false;
-            if (string.Equals(body, target, StringComparison.Ordinal))
-                return true;
-            string parent = referenceBodyOf != null ? referenceBodyOf(body) : null;
-            return string.Equals(parent, target, StringComparison.Ordinal);
+            for (int depth = 0; !string.IsNullOrEmpty(body) && depth < MaxBodyDepth; depth++)
+            {
+                if (string.Equals(body, target, StringComparison.Ordinal))
+                    return true;
+                string parent = referenceBodyOf?.Invoke(body);
+                if (string.Equals(parent, body, StringComparison.Ordinal))
+                    return false;
+                body = parent;
+            }
+            return false;
         }
 
         /// <summary>True when <paramref name="rec"/> holds any data on the target or one of its

@@ -3,7 +3,8 @@ id = "FFL-7-minmus-ground-duna-orbit"
 # =====================================================================================
 # A LOOPED FLIGHT FROM THE GROUND OF MINMUS STRAIGHT TO DUNA, WITH NO ORBIT ROUND MINMUS FIRST: ALL THREE EDGES ON
 # THREE LAUNCHES RUNNING.
-# AUTHORED 2026-12-24, NOT FLOWN YET.
+# AUTHORED 2026-12-24, LIVE-PROVEN
+# the same day: `2026-12-24_0727` PASS (6e5d7b508, first flight).
 #
 # RULES (docs/dev/route-and-loop-rules.md, section 10): the ship leaves when Minmus stands where the path needs it, one
 # launch per window. The ground of Minmus turns under the pad (40,400 s) while Minmus goes round Kerbin (1,077,311 s),
@@ -38,7 +39,7 @@ id = "FFL-7-minmus-ground-duna-orbit"
 tier = "operator"
 description = "NOT FLOWN YET. A made-up flight (preset forged-minmus-ground-duna-orbit) from the ground of Minmus straight to Duna, with no orbit round Minmus to wait in, looped for three launches running: no step at the edge of Minmus, of Kerbin or of Duna."
 instanceProfile = "stock-minimal"
-tags = ["FFL-7", "forged-flight", "player-loop", "loop-playback", "re-aim", "moon-launch", "seam-census", "minmus", "kerbin", "duna", "map-render", "pending-flight"]
+tags = ["FFL-7", "forged-flight", "player-loop", "loop-playback", "re-aim", "moon-launch", "seam-census", "minmus", "kerbin", "duna", "map-render", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/pad-runway-pair"

@@ -3,7 +3,8 @@ id = "FFL-8-minmus-orbit-duna-landing"
 # =====================================================================================
 # A LOOPED FLIGHT FROM AN ORBIT ROUND MINMUS TO THE GROUND OF DUNA: BOTH EDGES AND THE LANDING ON THREE LAUNCHES
 # RUNNING.
-# AUTHORED 2026-12-24, NOT FLOWN YET.
+# AUTHORED 2026-12-24, LIVE-PROVEN
+# the same day: PASS (6e5d7b508, attempt 1 of its first flight, the same batch as FFL-7).
 #
 # RULES (docs/dev/route-and-loop-rules.md, sections 9 and 10): the ship leaves when Minmus stands where the path needs
 # it, one launch per window, and lands on the recorded place: it goes round Duna until that place has turned under it.
@@ -39,7 +40,7 @@ id = "FFL-8-minmus-orbit-duna-landing"
 tier = "operator"
 description = "NOT FLOWN YET. A made-up flight (preset forged-minmus-orbit-duna-landing) from an orbit round Minmus to a landing on Duna, looped for three launches running: no step at the edge of Minmus or of Kerbin, and a far watch beside the ship down to its recorded place each time, after a wait of its own."
 instanceProfile = "stock-minimal"
-tags = ["FFL-8", "forged-flight", "player-loop", "loop-playback", "re-aim", "moon-launch", "seam-census", "minmus", "kerbin", "duna", "landing", "far-watch", "map-render", "pending-flight"]
+tags = ["FFL-8", "forged-flight", "player-loop", "loop-playback", "re-aim", "moon-launch", "seam-census", "minmus", "kerbin", "duna", "landing", "far-watch", "map-render", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/pad-runway-pair"

@@ -837,7 +837,8 @@ with a drop out of warp inside, or something on the ground after it) is taken al
 
 - The build line says `parkOrbit=none` in place of the orbit and its laps.
 - A later window that does not solve launches on the moon day nearest its whole moon orbit and waits for nothing: right
-  over its pad, off Minmus by at most half a day of its travel, for that launch only. None of the first 21 windows of `minmus-ground-duna-orbit` does; of 150 windows 2 to 5 do on
-  trips to Moho, to the ground of Duna and to Laythe and Vall (review of PR 3653).
+  over its pad, off Minmus by at most half a day of its travel, for that launch only. None of the first 21 windows of
+  `minmus-ground-duna-orbit` does; of 150 windows, 2 to 5 do on trips to Moho, to the ground of Duna and to Laythe and
+  Vall (review of PR 3653).
 - Measured (`minmus-ground-duna-orbit` of `ForgedFlights`, three launches): 0.8 m at Minmus's edge, 3.1 m at Kerbin's,
   0.9 m at Duna's; it was 293 spheres off at Duna. Lane FFL-7.

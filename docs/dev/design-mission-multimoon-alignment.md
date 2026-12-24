@@ -126,6 +126,15 @@ joint-secondary fields (those stay the D8 landing+station dual's). A zero base h
 one whole T_config to keep the clock's hold>0 gate engaged (the shipped joint-hold trick; the
 per-loop formula mods it back to the true zero base, so no spurious dead time).
 
+**D9 - two moons with no common period wait per launch (2026-12-24, todo OPM-MOON-OF-A-MOON-NOT-TIMED).**
+When the D1 scan or the D6 window gate refuses and the participants are exactly two distinct periods (Tal and
+Wal, the moon it goes round), `ArrivalHoldPlanner.TryComputeTwoPeriodMoonHold` runs the per-launch search of the
+landing and station dual instead: the smallest-duty moon exactly, then whole periods of it until the other is
+within half a period of the first (within its own SOI tolerance when half a period is wider or does not fit the
+budget). Nothing adds up over the launches. The `PlanJointHoldLattice` gate and the loop slack bound the wait; a miss keeps the
+amber of D6. The unit then carries the joint-secondary fields D8 leaves out, with `IsStationHold` false. A moon
+is any body below the target, at any depth.
+
 ## 4. Reuse map (the no-new-solver mandate)
 
 | Need | Reused primitive |
