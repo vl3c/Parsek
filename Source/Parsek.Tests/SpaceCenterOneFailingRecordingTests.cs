@@ -138,6 +138,8 @@ namespace Parsek.Tests
             Assert.DoesNotMatch(new Regex(@"\b(for|foreach|while)\s*\("), turn);
             // Every spawn asks the spawn half of the rule (a loop does not lift it), the ghost the other.
             Assert.Contains("rec, currentLoopUnits.IsMember(i) || rec.LoopPlayback, currentUT,", turn);
+            // The fault injector of the in-game category OneFailingRecording runs before anything else.
+            Assert.Matches(new Regex(@"^[^;]*\{\s*PlaybackEntryFailurePause\.ThrowIfArmedForTesting\(rec\.RecordingId\);"), turn);
             Assert.Contains("TryLoopFirstRunSpawnKsc(i, rec, currentUT, replayScope.HoldsSpawn);", turn);
             Assert.Contains("if (currentUT > rec.EndUT && !replayScope.HoldsSpawn)", turn);
             Assert.Equal(1, Regex.Matches(turn, @"replayScope\.HidesGhost").Count);

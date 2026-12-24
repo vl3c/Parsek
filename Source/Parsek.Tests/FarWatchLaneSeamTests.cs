@@ -167,6 +167,17 @@ namespace Parsek.Tests
                 TestCommandFarWatch.TryParseArgs("cleanship", null, null, null, null, null, "5", out TestCommandFarWatch.Args _));
         }
 
+        // FW-40: vkey runs the V key's body on the watched ghost and reads no other key.
+        [Fact]
+        public void Parse_VKey_ReadsNoOtherKey()
+        {
+            Assert.Null(TestCommandFarWatch.TryParseArgs("vkey", null, null, null, null, null, null, out TestCommandFarWatch.Args a));
+            Assert.Equal("VKey", a.Op.ToString());
+            Assert.Contains("vkey", TestCommandFarWatch.OpValues);
+            Assert.Equal(TestCommandFarWatch.LoseShipArgUnreadReason,
+                TestCommandFarWatch.TryParseArgs("vkey", "1", null, null, null, null, null, out TestCommandFarWatch.Args _));
+        }
+
         // catches: the op calling Die (which fires onVesselWillDestroy) instead of stock's Clean,
         // which would prove the old destroy path, not the liveness check.
         [Fact]

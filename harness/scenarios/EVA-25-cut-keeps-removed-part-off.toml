@@ -1,0 +1,165 @@
+# =============================================================================
+# EVA-25: A PART TAKEN OFF IN SPACE STAYS OFF THE GHOST AFTER THE CUT AT THE ATMOSPHERE.
+#
+# WHAT IT PROVES (todo FLIGHTS-OWED-BY-FINISHED-FIXES, row CUT-BRINGS-BACK-REMOVED-PARTS, fixed
+# 2026-12-22). A part an engineer takes off a recorded ship is one `InventoryPartRemoved` event on
+# the ship's recording; the ghost is built from the ship as it was before and the event hides the
+# part. The commit cuts the ship's recording where it falls into the atmosphere, both halves keep
+# the old ship picture, and the event stays in the first half.
+#   BEFORE: the second half's ghost had the part back.
+#   FIXED:  the cut restates the removal at the start of the second half
+#           (RecordingOptimizer.SeedRemovedInventoryParts): `Seeded 1 removed part(s) at the cut`.
+#
+# HOST: `eva2-lko-descent` (by construction): the 28-part Kerbal X with Valentina and engineer
+# Bill (empty pockets), falling on a 100 x 30 km ellipse, save UT 421.19 at 84 km, 70 km at UT
+# 546.2. The crewless Kerbal X Probe falls 60 m ahead of it.
+#
+# WHOSE RECORDING, AND WHY TWO PANELS. Only a ship that joined the kerbal's flight through his
+# work gets the `InventoryPartRemoved` event (ForeignInventoryTransfer.Evaluate: AppendToMember).
+# So Bill goes out UNRECORDED and the recording starts on him (EVA-11's shape): his first detach
+# brings the ship into his tree, with its picture taken after the change, and the second is the
+# event under test, on the SHIP's recording. Going out of a ship that is being recorded does not
+# do it: that ship is an ordinary member (ChangedVesselIsTreeMember), and the part it loses is
+# written as a broken joint (`Decoupled`), which other code carries over the cut.
+#
+# WHY NO MISSION. The ship is a background member of Bill's tree and falls through 70 km by itself
+# in his physics range, so its recording gets an air section (DKN-3 flew that), and the split
+# rules cut a stretch entered from space at its first entry. Focus stays on Bill.
+#
+# THE REPLAY: Rewind-to-Launch, save, load FLIGHT with the probe in focus (EVA-17's road). It falls
+# beside the ghosts, so both halves are drawn in range. The removal must be applied on two
+# recordings: the first half before the mark at UT 510, the second half after it.
+#
+# READING A RED. No `Seeded` line but `Split recording 'Kerbal X'`: the defect. No split at all: the
+# mark `eva25-committed-count-` and the ship's sections say why. `detach-target-not-found`: Bill
+# drifted out of the 7 m reach; shorten the settle. A red before `eva25-panels-off`: nothing about
+# the cut.
+#
+# A GUESS UNTIL THE FIRST FLIGHT: EVA construction by a floating kerbal (stock allows it from its
+# floating idle state; every flown construction lane stood on the ground), and whether Bill's own
+# recording is cut at 70 km too (count 4) or not (count 3).
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) no committed lane cuts a recording after a removal;
+# (2) explicit-UT waits; (3) the fall itself, about 100 s at 1x while recording, 5x on the replay;
+# (4)(5) no burn, no b5 coast; (6) every verb refuses at once; (7) count 3..4, tighten on the first
+# flight; (8) operator until flown; (9) owed.
+#
+# STATUS: AUTHORED 2026-12-24, NEVER FLOWN.
+# =============================================================================
+schema = 1
+id = "EVA-25-cut-keeps-removed-part-off"
+tier = "operator"
+description = "EVA-25 (todo CUT-BRINGS-BACK-REMOVED-PARTS): engineer Bill, recorded, takes two solar panels off the Kerbal X in space, and the ship falls into the atmosphere, where the commit cuts its recording. The cut must restate the second removal on the second half, and on the replay that panel must be off the ghost in both halves."
+instanceProfile = "stock-minimal"
+tags = ["EVA-25", "eva", "eva-construction", "recording-cut", "atmosphere-entry", "ghost-render",
+        "rewind-to-launch", "kerbin", "sandbox", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/eva2-lko-descent"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent" },           expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "DiscardTree",                                                                   expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnEva", value = "false" },          expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  # LOAD-BEARING: the part-event lines of the replay are Verbose.
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  # EVA-17's wait after the load, on the same save clock.
+  { cmd = "WarpToUT",       args = { ut = "424", maxRate = "1" },                          expect = "OK", budget = 120 },
+  # ---- Bill out, unrecorded; then the recording, on him ----
+  { cmd = "EvaExit",        args = { kerbal = "Bill Kerman", release = "true", settleSeconds = "3" }, expect = "OK", budget = 120 },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  # ---- two panels off: the first brings the ship into the tree, the second is the event ----
+  { cmd = "EvaGroundScience", args = { action = "detach", target = "solarPanels5" },       expect = "OK", budget = 120 },
+  { cmd = "EvaGroundScience", args = { action = "detach", target = "solarPanels5" },       expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "eva25-panels-off" },                         expect = "OK" },
+  # ---- the fall: 70 km at UT 546.2, 20 s past it ----
+  { cmd = "WarpToUT",       args = { ut = "566", maxRate = "1" },                          expect = "OK", budget = 240 },
+  { cmd = "MissionMark",    args = { label = "eva25-crossed" },                            expect = "OK" },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  # CommitTree re-takes the committed tree for the still-active kerbal; drop that.
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "DiscardTree",                                                                   expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "committed" }, label = "c0",                   expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "eva25-committed-count-${c0.count}-a-${c0.rec0pid}-b-${c0.rec1pid}-c-${c0.rec2pid}" }, expect = "OK" },
+  # ---- the replay, from the probe falling beside the ghosts ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                              expect = "OK", budget = 300 },
+  { cmd = "SaveGame",       args = { name = "eva25-rewound" },                             expect = "OK", budget = 120 },
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "eva25-rewound", focusPid = "2614652043" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "DiscardTree",                                                                   expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "eva25-replay" },                             expect = "OK" },
+  # The first half, past the removal.
+  { cmd = "WarpToUT",       args = { ut = "510", maxRate = "5" },                          expect = "OK", budget = 240 },
+  { cmd = "MissionMark",    args = { label = "eva25-before-cut" },                         expect = "OK" },
+  # Into the second half.
+  { cmd = "WarpToUT",       args = { ut = "560", maxRate = "1" },                          expect = "OK", budget = 180 },
+  { cmd = "MissionMark",    args = { label = "eva25-after-cut" },                          expect = "OK" },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+D9  = ["rewind-to-launch"]
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-ksc", "warp-1x"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The ship in two halves, Bill in one piece or two.
+count = { min = 3, max = 4 }
+
+[expectations.logContracts]
+required = [
+  "startrecording recordingId=[0-9a-f]+ already=false",
+  "Captured rewind save at UT [0-9.]+: vessel \"Bill Kerman\" in [A-Z_]+ ",
+  # THE FIRST PANEL brings the ship into Bill's tree ...
+  "evagroundscience detach start kerbal=Bill Kerman target=solarPanels5 partPid=([0-9]+) vessel='Kerbal X' vesselPid=3620499050 vesselParts=28 [\\s\\S]*?Foreign inventory transfer: vessel joined the tree vesselPid=3620499050 name='Kerbal X' rec=[0-9a-f]+ [^\\r\\n]*event=PartRemoved details='construction part=solarPanels5 action=detach pid=\\1' snapshot=True",
+  # ... THE SECOND is the removal event on that member, tied by the panel's pid.
+  "vessel joined the tree vesselPid=3620499050 name='Kerbal X' rec=([0-9a-f]+) [\\s\\S]*?evagroundscience detach start kerbal=Bill Kerman target=solarPanels5 partPid=([0-9]+) vessel='Kerbal X' vesselPid=3620499050 vesselParts=27 [\\s\\S]*?Foreign inventory transfer: event appended to cargo partner rec=\\1 vesselPid=3620499050 [^\\r\\n]*event=PartRemoved details='construction part=solarPanels5 action=detach pid=\\2' [\\s\\S]*?Construction ghost shape: rec=\\1 vesselPid=3620499050 change=detach part='solarPanels5' livePid=\\2 ghostPid=\\2 action=Removed event=InventoryPartRemoved ut=[0-9.]+ ghostParts=27[\\s\\S]*?MISSIONMARK label=eva25-panels-off ",
+  # THE EDGE: the ship, a background member, goes into the air after it.
+  "MISSIONMARK label=eva25-panels-off [\\s\\S]*?TrackSection started: env=Atmospheric ref=[A-Za-z]+ source=Background pid=3620499050 [\\s\\S]*?MISSIONMARK label=eva25-crossed ",
+  # THE FIX: the cut of the ship's recording restates the removal of the second panel.
+  "evagroundscience detach start kerbal=Bill Kerman target=solarPanels5 partPid=([0-9]+) vessel='Kerbal X' vesselPid=3620499050 vesselParts=27 [\\s\\S]*?MISSIONMARK label=eva25-crossed [\\s\\S]*?Seeded 1 removed part\\(s\\) at the cut UT=54[4-9]\\.[0-9]: \\[InventoryPartRemoved:solarPanels5#\\1\\][\\s\\S]*?Split recording 'Kerbal X' at section [0-9]+ [\\s\\S]*?committree committed=true",
+  "invokerewindtolaunch complete rec=[0-9a-f]{32} tree=[0-9a-f]{32} adjustedUT=",
+  "loadgame focus pid=2614652043 idx=[0-9]+ name='Kerbal X Probe' ",
+  # THE REPLAY: the panel is hidden on the first half's ghost, and hidden again on another
+  # recording's ghost, the second half's, after the mark before the cut.
+  "evagroundscience detach start kerbal=Bill Kerman target=solarPanels5 partPid=([0-9]+) vessel='Kerbal X' vesselPid=3620499050 vesselParts=27 [\\s\\S]*?MISSIONMARK label=eva25-replay [\\s\\S]*?\\[GhostPartEvents\\] apply family=InventoryPartRemoved surface=inventory rec=([0-9]+) pid=\\1 applied=1 skipped=0 reason=applied[\\s\\S]*?MISSIONMARK label=eva25-before-cut [\\s\\S]*?\\[GhostPartEvents\\] apply family=InventoryPartRemoved surface=inventory rec=(?!\\2 )[0-9]+ pid=\\1 applied=1 skipped=0 reason=applied[\\s\\S]*?MISSIONMARK label=eva25-after-cut ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "evagroundscience failed",
+  "evagroundscience refused",
+  "evagroundscience detach panel left open",
+  "Foreign construction change not recorded",
+  "Construction ghost shape: [^\\r\\n]*event=none",
+  "lost its member recording",
+  # One join only, and a detach is no split of the ship.
+  "vessel joined the tree vesselPid=3620499050 [\\s\\S]*vessel joined the tree vesselPid=3620499050 ",
+  "Background vessel split detected: parentPid=3620499050 ",
+  "apply family=InventoryPart(?:Placed|Removed) surface=inventory [^\\r\\n]*skipped=[1-9]",
+  "invokerewindtolaunch refused",
+  "warptout refused",
+]
+
+[runtime]
+# Two loads and the rewind 300 each, start 180, exit and two detaches 120 each, the waits, the commit
+# and a save.
+budgetSeconds = 2700
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

@@ -114,11 +114,11 @@ def drop_elements(apoapsis_radius: float):
     return sma, ecc
 
 
-def derive_persistent_sfs(source_bytes: bytes) -> bytes:
+def derive_persistent_sfs(source_bytes: bytes, lift_meters: float = LIFT_METERS) -> bytes:
     text = source_bytes.decode("utf-8")
     start, end = _vessel_span(text, VESSEL_NAME)
     vessel = text[start:end]
-    ra = source_apoapsis_radius(vessel) + LIFT_METERS
+    ra = source_apoapsis_radius(vessel) + lift_meters
     sma, ecc = drop_elements(ra)
 
     vessel = _replace_one(vessel, r"\n\t\t\tsit = PRELAUNCH\n", "\n\t\t\tsit = FLYING\n")

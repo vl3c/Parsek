@@ -1,0 +1,146 @@
+# =============================================================================
+# DKN-8: A SHIP DOCKED TO IN A FLIGHT THAT IS THROWN AWAY COMES BACK AFTER THE REWIND.
+#
+# WHAT IT PROVES (todo FLIGHTS-OWED-BY-FINISHED-FIXES, row DOCK-MARK-SURVIVES-UNDONE-DOCK, fixed
+# 2026-12-22). A dock that absorbs an earlier mission's ship marks that mission's end spawn as
+# taken over by the joined ship's recording, at the moment of the dock.
+#   BEFORE: the mark outlived the docking flight. Discard the flight, rewind to the earlier
+#           mission, and its ship was never put back at the end of its recording.
+#   FIXED:  the rewind lands before the docking and the recording the mark names is gone, so
+#           ParsekScenario.ClearDockMarksUndoneByRewind drops the mark (`is no longer superseded
+#           by`), and the Tracking Station spawns the ship.
+#
+# HOST: `dkn-drift-dock-lko` (DKN-2's, save UT 355.83, no recording). `DKN Tug` (2710524000, a
+# Probe) drifts at 0.15 m/s onto the port of `DKN Station` (2710523000, a Ship); the ports meet
+# at about UT 405 with nobody flying. Stock keeps the higher vessel type, so the tug is absorbed.
+#
+# THE FLIGHT, two missions and no input:
+#   1. the EARLIER MISSION: the tug recorded UT ~358 to 366 and committed;
+#   2. save, load with the station in focus, record it: the tug docks at UT ~405, which marks the
+#      tug's recording; stop at UT 420 and discard the flight. The joined ship stays, as in any
+#      discard, and the mark must stay with it (no line before the rewind);
+#   3. Rewind to Launch of the tug's mission: the mark goes;
+#   4. the Space Center past the tug's end (it leaves orbital ships to other scenes), then the
+#      Tracking Station: one real `DKN Tug` again, beside an undocked `DKN Station`.
+# The report was a stock Revert to Launch in place of the discard; a revert drops the mark by
+# another call (ClearDockMarksUndoneByLoad) which xUnit covers. The rewind is the half that also
+# heals an old save.
+#
+# READING A RED. No `superseded by dock-merge continuation` line and the couple before
+# `dkn8-station`: the setup took longer than the drift; nothing about Parsek, shorten step 1.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) DKN-2's host, another flight: DKN-2 must record
+# neither ship; (2) explicit-UT waits; (3) no dwell but the drift, about 35 s; (4)(5) no burn, no
+# coast; (6) no retry, the drift is deterministic; (7) one recording, two when the recorder
+# CommitTree re-takes got two frames in (ASR-9); (8) operator until flown; (9) owed.
+#
+# STATUS: AUTHORED 2026-12-24, NEVER FLOWN.
+# =============================================================================
+schema = 1
+id = "DKN-8-undone-dock-ship-comes-back"
+tier = "operator"
+description = "DKN-8 (todo DOCK-MARK-SURVIVES-UNDONE-DOCK): a tug is recorded and committed, then drifts onto a station that is being recorded and is absorbed; that flight is discarded and the tug's mission rewound. The mark the dock put on the tug's recording must go, and the tug must be a real ship again at the end of its flight."
+instanceProfile = "stock-minimal"
+tags = ["DKN-8", "dock", "discard", "rewind", "end-spawn", "tracking-station", "kerbin", "sandbox",
+        "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/dkn-drift-dock-lko"
+injectedRecordings = "none"
+craft              = []
+# As TSS-3: stock's first Tracking Station visit would hold TIMEWARP.
+trackingStationIntroDone = true
+
+[driver]
+kind = "seam"
+steps = [
+  # ---- 1: the earlier mission, the tug ----
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", focusPid = "2710524000" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",       args = { ut = "366", maxRate = "1" },                          expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  # CommitTree re-takes the committed tree for the still-active ship; stop it (RC-6).
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "DiscardTree",                                                                   expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "persistent" },                                expect = "OK", budget = 120 },
+  # ---- 2: the docking flight, the station, thrown away ----
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", focusPid = "2710523000" }, expect = "OK", budget = 300 },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "MissionMark",    args = { label = "dkn8-station" },                             expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "420", maxRate = "1" },                          expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "dkn8-joined" },                              expect = "OK" },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "DiscardTree",                                                                   expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "dkn8-discarded" },                           expect = "OK" },
+  # ---- 3: the rewind of the earlier mission ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                              expect = "OK", budget = 300 },
+  { cmd = "MissionMark",    args = { label = "dkn8-rewound" },                             expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  # ---- 4: past the tug's end ----
+  { cmd = "WarpToUT",       args = { ut = "430", maxRate = "10" },                         expect = "OK", budget = 120 },
+  { cmd = "GoToTrackingStation",                                                           expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "445", maxRate = "1" },                          expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "dkn8-ts" },                                  expect = "OK" },
+  { cmd = "SaveGame",                                                                      expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+D5  = ["cross-tree-foreign-dock"]
+D9  = ["rewind-to-launch"]
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-ksc", "scene-ts", "warp-1x"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 1, max = 2 }
+
+[expectations.recordings.structure]
+gating         = false
+trees          = { min = 1, max = 1 }
+committedTrees = { min = 1, max = 1 }
+branchPoints   = { Dock = { min = 0, max = 0 } }
+spawnedVessels = { min = 1, max = 1 }
+vesselNames    = { "DKN Tug" = { min = 1, max = 1 }, "DKN Station" = { min = 1, max = 1 }, "DKN Watcher" = { min = 1, max = 1 } }
+
+[expectations.logContracts]
+required = [
+  "CommitTreeFlight terminal: rec=[\\w-]+ terminalState=Orbiting terminalOrbitBody=Kerbin\\b",
+  # 2: the dock comes while the station is recorded, absorbs the tug and marks its recording.
+  "MISSIONMARK label=dkn8-station [\\s\\S]*?OnPartCouple producer classified: kind=[A-Za-z]+ fromPart=dockingPort3 toPart=dockingPort3 involvesEva=False[\\s\\S]*?CreateMergeBranch: terminal spawn for recording '[\\w-]+' vessel='DKN Tug' superseded by dock-merge continuation '[0-9a-f]+' absorbedPid=2710524000 mergedPid=2710523000 match=(?:baked|spawn)-pid [\\s\\S]*?MISSIONMARK label=dkn8-joined ",
+  "MISSIONMARK label=dkn8-joined [\\s\\S]*?discardtree discarded=true[\\s\\S]*?MISSIONMARK label=dkn8-discarded ",
+  # 3: THE FIX, the mark that names the discarded recording goes on the rewind and not before.
+  "superseded by dock-merge continuation '([0-9a-f]+)'[\\s\\S]*?MISSIONMARK label=dkn8-discarded [\\s\\S]*?Rewind-to-Launch initiated to UT [\\s\\S]*?OnLoad PlainRewind: terminal spawn of recording '[\\w-]+' vessel='DKN Tug' is no longer superseded by '\\1': that recording is gone and the loaded world is older than the docking[\\s\\S]*?MISSIONMARK label=dkn8-rewound ",
+  # 4: THE SHIP IS BACK.
+  "MISSIONMARK label=dkn8-rewound [\\s\\S]*?Tracking-station handoff spawned #[0-9]+ \"DKN Tug\" pid=[1-9][0-9]* [\\s\\S]*?MISSIONMARK label=dkn8-ts ",
+  "savegame name=persistent folder=\\S+ saved=true",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "is no longer superseded by [\\s\\S]*MISSIONMARK label=dkn8-discarded ",
+  "Tracking-station handoff spawned #[0-9]+ \"DKN Tug\"[\\s\\S]*Tracking-station handoff spawned #[0-9]+ \"DKN Tug\"",
+  "Tracking-station handoff skipped duplicate spawn for #[0-9]+ \"DKN Tug\"",
+  "Spawn-death detected",
+  "Spawn ABANDONED",
+]
+
+[expectations.rewind]
+gating        = false
+rewindPoints  = { max = 0 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[runtime]
+# Two loads 300 each, the rewind 300, two starts 180, the waits, the commit and the saves.
+budgetSeconds = 2700
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

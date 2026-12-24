@@ -132,6 +132,8 @@ namespace Parsek
                         out GhostPlaybackLogic.LoopUnit unit, out int[] memberArray))
                     continue;
 
+                unit = unit.WithStationsAsRecorded(StationsAsFlown.ReadAsRecorded(mission.Id));
+
                 // Owner-index collision across units: only reachable if two looping Missions share a
                 // tree (one-per-tree violated upstream). The earlier unit wins its owner slot.
                 if (unitsByOwner.ContainsKey(unit.OwnerIndex))
@@ -363,12 +365,16 @@ namespace Parsek
 
             LaunchSettings settings = LaunchSettings.For(mission, timing);
             // The trip, read once from the final member windows and handed to everything below that
-            // needs a station. A looped mission's is only written to the log, so a build that logs
-            // nothing (the Missions window's, every frame) does not read it.
-            MissionTrip readTrip = bodyInfo != null && (settings.UsesTripStations || !SuppressLogging)
+            // needs a station. A tree without a dock names none, and a build that writes no log does
+            // not read it.
+            MissionTrip readTrip = bodyInfo != null
+                && (!SuppressLogging || (settings.UsesTripStations && (TripTiming.KnowsItsStations(mission) || HasDock(tree))))
                 ? TripTiming.Read(mission, tree, memberWindowByIndex, committed)
                 : null;
-            MissionTrip trip = TripTiming.Deciding(mission, readTrip);
+            string tripRefusal = null;
+            MissionTrip trip = TripTiming.KnowsItsStations(mission) ? TripTiming.Deciding(mission, readTrip)
+                : settings.UsesTripStations ? LoopTripOf(readTrip, CopiesOverlap(
+                    mission, overlapCadence, span, UntouchedIntervalAsksForCopies), out tripRefusal) : null;
 
             // 7. Owner = earliest-start member (first after the StartUT sort).
             int ownerIndex = memberIndices[0];
@@ -431,10 +437,14 @@ namespace Parsek
             }
             else if (bodyInfo != null)
             {
-                // A supply route's destination (todo ROUTES-FINISH-1-0-6 C3): the extraction and the
-                // lock consider that station alone. None for a trip without one and for every other
-                // mission (today's rules).
+                // The destination of a trip between stations (todo ROUTES-FINISH-1-0-6 C3): the
+                // extraction and the lock consider that station alone. None for a trip without one and
+                // for every other mission.
                 StationLockFocus routeFocus = trip?.DestinationFocus ?? StationLockFocus.None;
+                var timingWindows = MissionMemberWindows.ComputeTimingMemberWindows(memberWindowByIndex, committed);
+                // From here on a loop has its stations as its flight knows them, a route the live ones.
+                IBodyInfo realBodies = bodyInfo;
+                bodyInfo = StationsAsFlown.For(mission, settings, tree, trip, timingWindows, committed, realBodies);
                 ConstraintExtraction extraction = ExtractPeriodicityConstraints(
                     view, compRoots, committed, mission.ExcludedIntervalKeys, bodyInfo,
                     mission.SpanStartFloorUT, routeFocus, supersedes, mission.RouteHiddenRecordingIds);
@@ -451,9 +461,28 @@ namespace Parsek
                 // drivers and the Missions window build the same unit. A station that does not
                 // match leaves the extraction untouched.
                 stationLock = StationPhaseLock.Apply(
-                    ref extraction, tree, MissionMemberWindows.ComputeTimingMemberWindows(memberWindowByIndex, committed),
-                    committed, bodyInfo, bodyInfo as IStationGeometrySource, lockFocus);
-                StationLockMemo.Remember(mission.Id, stationLock);
+                    ref extraction, tree, timingWindows, committed, bodyInfo, bodyInfo as IStationGeometrySource, lockFocus);
+                if (settings.CountsFromItsAnchor && routeFocus.IsSet && !TimesByDestination(extraction, stationLock, trip))
+                {
+                    // A loop that needs more than its two stations in place is read again without them.
+                    trip = null;
+                    tripRefusal = LaunchRefusals.MoreThanTwoStations;
+                    routeFocus = StationLockFocus.None;
+                    bodyInfo = StationsAsFlown.For(mission, settings, tree, null, timingWindows, committed, realBodies);
+                    extraction = departureExtraction = ExtractPeriodicityConstraints(
+                        view, compRoots, committed, mission.ExcludedIntervalKeys, bodyInfo,
+                        mission.SpanStartFloorUT, routeFocus, supersedes, mission.RouteHiddenRecordingIds);
+                    stationConstraintState = ClassifyStationConstraintState(extraction, out emittedStationPid);
+                    stationLock = StationPhaseLock.Apply(
+                        ref extraction, tree, timingWindows, committed, bodyInfo, bodyInfo as IStationGeometrySource);
+                }
+                if (settings.ReadsStationsAsFlown)
+                {
+                    if (!timing.IsTrial)
+                        StationsAsFlown.Remember(mission, bodyInfo, !SuppressLogging);
+                }
+                else
+                    StationLockMemo.Remember(mission.Id, stationLock);
                 if (routeFocus.IsSet)
                     LogRouteDestinationLock(mission, tree, routeFocus, extraction, stationLock);
                 // The origin half of the route station hold: a route that starts docked at an
@@ -467,7 +496,8 @@ namespace Parsek
                     originLock = StationOriginLock.Read(
                         trip, tree, bodyInfo as IStationGeometrySource);
                     originRead = true;
-                    StationLockMemo.Remember(StationOriginLock.MemoKey(mission.Id), originLock);
+                    if (!settings.ReadsStationsAsFlown)
+                        StationLockMemo.Remember(StationOriginLock.MemoKey(mission.Id), originLock);
                     StationLoopCancel.ObserveRouteBackingOrigin(mission, originLock, committed);
                 }
                 else
@@ -483,25 +513,9 @@ namespace Parsek
                     StationLoopCancel.ForgetRouteBackingNext(mission);
                     StationLockMemo.Forget(StationNextLock.MemoKey(mission.Id));
                 }
-                // Looped station dock step 6 (StationLoopCancel): the one station outside the
-                // mission no longer passes the recorded meeting point (Gone / NotAnOrbit /
-                // OtherBody / Moved), so the mission's loop is cancelled: no unit, no ghost,
-                // nothing scheduled. Derived on every build (no save key, LoopPlayback untouched);
-                // the loop comes back by itself when the station matches again. A route's backing
-                // mission (the Logistics read side owns it) and a meeting recorded on the ground
-                // are not cancelled here.
-                if (StationLoopCancel.Observe(mission, stationLock, committed))
-                {
-                    if (!SuppressLogging)
-                        ParsekLog.Verbose("Mission",
-                            $"MissionLoopUnit: mission='{mission.Name}' tree={tree.Id} station loop cancelled " +
-                            $"(station={stationLock.Candidate.StationPid.ToString(CultureInfo.InvariantCulture)} " +
-                            $"class={stationLock.Match.Class}); no unit");
-                    LogStationMeeting(
-                        mission, tree, memberWindowByIndex, committed, bodyInfo, stationConstraintState,
-                        emittedStationPid, false, baseAnchorUT, spanStartUT, null, stationLock, readTrip, trip);
-                    return false;
-                }
+                // The Logistics read side holds a route while its station is moved or gone. The unit is
+                // built all the same: the route's loop clock consumes its dock crossings as held runs.
+                StationLoopCancel.ObserveRouteBacking(mission, stationLock, committed);
                 // Reference time for "the next window at or after the loop was enabled": the
                 // loop-enable UT (LoopAnchorUT), so the snap is stable across frames (it does not
                 // drift with the live clock). NaN anchor -> reference the span start (cycle-0 lands
@@ -520,6 +534,7 @@ namespace Parsek
                     Tree = tree,
                     Structure = structure,
                     Trip = trip,
+                    TripRefusal = tripRefusal,
                     Committed = committed,
                     MemberIndices = memberIndices,
                     MemberWindowByIndex = memberWindowByIndex,
@@ -608,6 +623,9 @@ namespace Parsek
                 }
                 stationApproach = AddLaterApproach(
                     stationApproach, launch.LaterDockLock, mission, tree, memberWindowByIndex, committed);
+                if (request.OriginRead && launch.RelaunchSchedule.IsLoopChain)
+                    stationApproach = AddStartStation(
+                        stationApproach, request.Trip, request.OriginLock.AsRecorded, mission, tree, memberWindowByIndex, committed);
             }
 
             // 7h. Departure turn (OrbitDepartureTurn): decided after ApplyReaim has settled every
@@ -1304,7 +1322,7 @@ namespace Parsek
                 (stationLock.HaveCandidate ? stationLock.Candidate.StationPid.ToString(ic) : "-") + "|" +
                 (extraction.RendezvousFocusApplied ? "focused" : "unfocused");
             ParsekLog.InfoRateLimited("Mission", "route-destination-lock|" + mission.Id + "|" + decision,
-                $"Route destination lock: mission='{mission.Name}' tree={tree?.Id ?? "?"} focus {focus.Describe()}" +
+                $"{(TripTiming.KnowsItsStations(mission) ? "Route" : "Loop")} destination lock: mission='{mission.Name}' tree={tree?.Id ?? "?"} focus {focus.Describe()}" +
                 (extraction.RendezvousFocusApplied
                     ? ""
                     : " (not applied: cross-parent, today's extraction and lock)") +
@@ -1653,22 +1671,26 @@ namespace Parsek
                         // same-parent shapes, arrival hold on cross-parent shapes), so a boosted
                         // or vanished station must move the signature or the cached unit keeps a
                         // stale T_station.
-                        AppendStationAnchorDigest(sb, loopTree, committed, bodyInfo, ic);
+                        AppendStationAnchorDigest(
+                            sb, loopTree, committed, bodyInfo, ic, LaunchSettings.For(m).ReadsStationsAsFlown ? m.Id : null);
                         // Looped station dock step 3: the live station's class and bias (on
                         // rails) from what the last build of this mission read, so a station that
                         // moves, vanishes or shifts phase rebuilds the locked schedule.
                         var stationSource = bodyInfo as IStationGeometrySource;
                         if (stationSource != null)
                         {
-                            sb.Append("SL:").Append(StationLockMemo.SignatureToken(m.Id, stationSource)).Append('@');
-                            if (TripTiming.UsesTripStations(m))
-                            {
-                                // The start station: a class change rebuilds the unit, and the
-                                // build reads that station again (StationOriginLock). "-" while the
-                                // last build found none.
-                                sb.Append("SO:").Append(StationLockMemo.SignatureToken(
-                                    StationOriginLock.MemoKey(m.Id), stationSource)).Append('@');
-                            }
+                            if (LaunchSettings.For(m).ReadsStationsAsFlown)
+                                // Whether each station a loop met is still where it was recorded.
+                                StationLockMemo.AppendFlown(sb.Append("SL:"), m.Id, stationSource);
+                            else
+                                // The destination, and the start station: a class change rebuilds the
+                                // unit, and the build reads that station again (StationOriginLock). "-"
+                                // while the last build found none. The next station's token names its
+                                // dock too (AppendRouteNextStation).
+                                sb.Append("SL:").Append(StationLockMemo.SignatureToken(m.Id, stationSource))
+                                    .Append("@SO:").Append(StationLockMemo.SignatureToken(
+                                        StationOriginLock.MemoKey(m.Id), stationSource));
+                            sb.Append('@');
                             // A route's launch chain base (lock plan 4.6 item 5), with or without a
                             // station: the unit rebuilds when the base is set, cleared or deferred, and
                             // every 4096 cycles, re-based near now.
@@ -1821,7 +1843,8 @@ namespace Parsek
             RecordingTree loopTree,
             IReadOnlyList<Recording> committed,
             IBodyInfo bodyInfo,
-            CultureInfo ic)
+            CultureInfo ic,
+            string flownMissionId = null)
         {
             sb.Append("S:");
             if (loopTree == null || loopTree.Recordings == null)
@@ -1887,6 +1910,13 @@ namespace Parsek
             for (int i = 0; i < pids.Count; i++)
             {
                 uint pid = pids[i];
+                // What the real station of a loop does once it left its recorded orbit is nobody's business.
+                if (flownMissionId != null
+                    && StationLockMemo.IsReadAsRecorded(flownMissionId, pid, anchorGuids[pid], bodyInfo as IStationGeometrySource))
+                {
+                    sb.Append(pid.ToString(ic)).Append("=R;");
+                    continue;
+                }
                 bool found = bodyInfo.TryGetVesselOrbit(
                     pid, anchorGuids[pid], out double period, out string body);
                 sb.Append(pid.ToString(ic)).Append('=')

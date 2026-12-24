@@ -88,6 +88,21 @@ namespace Parsek
                 && currentUT - lastRefreshUT >= Math.Max(0.0, intervalUT);
         }
 
+        /// <summary>
+        /// Stages dropped together come due on the same physics step, and one refresh takes
+        /// about 4 ms in the game. A periodic refresh whose step already carried one waits for
+        /// the next step. A state change is never delayed.
+        /// </summary>
+        internal static bool PeriodicRefreshWaitsForNextStep(
+            double lastPeriodicBuildUT,
+            double currentUT,
+            string previousDigest,
+            string currentDigest)
+        {
+            return currentUT == lastPeriodicBuildUT
+                && string.Equals(previousDigest, currentDigest, StringComparison.Ordinal);
+        }
+
         internal static bool TryBuildFromLiveVessel(
             Recording recording,
             Vessel vessel,
