@@ -13,6 +13,10 @@ tier = "operator"
 # one built from the deployed snapshot, and the stowed reference. Owner ruling R2: base skin
 # only.
 #
+# THE CLOSING BATCH. No sweep presses a pulse engine, a fusion reactor or an antimatter tank, so
+# the in-game category NerteaParts builds one ghost of every loaded part that carries such a
+# module and checks its lamps, its bell and a run of its pulses.
+#
 # SIZING. About 60 parts have such a module, at 2.2 to 4 s per case, plus 150 s of boot, load
 # and controls. A run step stops itself after its `maxSeconds` and the next one resumes where
 # it stopped; a step after the sweep is done answers at once. If the last step answers
@@ -55,6 +59,8 @@ steps = [
   { cmd = "PartParitySweep", args = { label = "pp54", op = "reset" }, expect = "OK", budget = 120 },
   { cmd = "PartParitySweep", args = { label = "pp54", op = "run", source = "KerbalAtomics,CryoEngines,CryoTanks,FarFutureTechnologies,SpaceDust", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
   { cmd = "PartParitySweep", args = { label = "pp54", op = "run", source = "KerbalAtomics,CryoEngines,CryoTanks,FarFutureTechnologies,SpaceDust", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  # What the sweep cannot press: engines in pulses, bells, tank and reactor lamps.
+  { cmd = "RunTests",   args = { category = "NerteaParts" }, expect = "OK", budget = 300 },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
 
@@ -80,15 +86,17 @@ required = [
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp54 elapsed=[0-9.]+s label=pp54 done=(true|false) ",
   # The step planned an orbit state run (design D.2, PartParityStateRules.FormatCounts).
   "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] state cases: states=all contexts=none install=[1-9][0-9]* \\(",
+  # Every mod is installed, so no cell should skip; the split is pinned from the green flight.
+  "BATCH_COMPLETE v1 total=5 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=NerteaParts scene=FLIGHT",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
 ]
 
 [runtime]
-# The step budgets (LoadGame 300, the warp 120, the reset 120, 2 run steps) come to 1620 s; the
-# rest is the slower boot of the modded install.
-budgetSeconds = 1800
+# The step budgets (LoadGame 300, the warp 120, the reset 120, 2 run steps, the in-game batch 300)
+# come to 1920 s; the rest is the slower boot of the modded install.
+budgetSeconds = 2100
 
 [retry]
 policy = "none"

@@ -10,8 +10,8 @@ tier = "operator"
 # distribution over 16 samples per view. Base skin only (owner ruling R2).
 #
 # KNOWN BEFORE THE FIRST FLIGHT. Far Future Technologies' six pulsed engines flash in time
-# with their own plugin, which the ghost does not replay yet, so their cases are expected to
-# differ.
+# with their own clock. The ghost runs the same pulses from its own start, so the two are not
+# in step and single samples differ; the spread over the samples is what counts.
 #
 # SIZING. 54 engine and RCS modules: about 140 cases at about 7.6 s (PP-8's measured rate), so
 # about 1060 s in three steps, and two steps of margin. A run step stops itself after its

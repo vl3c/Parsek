@@ -98,7 +98,8 @@ namespace Parsek.Tests
                     Assert.True(row.deployedTime == 0f || row.deployedTime == 1f, row.moduleName);
                     Assert.Equal(1f, row.deployedTime + row.StowedTime);
                 }
-                if (row.family == ModPartStateFamily.Light)
+                // A fusion reactor's lamps have a builder of their own.
+                if (row.family == ModPartStateFamily.Light && !ModPartModuleTable.IsFusionReactor(row.moduleName))
                     Assert.True(row.shaderProperty != null && (row.transformName != null || row.lamps != null), row.moduleName);
             }
             Assert.False(ModPartModuleTable.Covers("ModuleAnimateGeneric"));

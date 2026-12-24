@@ -5249,9 +5249,13 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # HUL-1-hull-cameras-watch-rewatch ENTERED on 2026-12-24 (todo HULLCAM-CAMERAS-IN-WATCH: the new
     # HullcamCameras category, `total=2` literal with the split regexed; every cell skips without
     # the mod). Not an H-series id. LEFT the same day (`_1258`), pinned whole.
+    # PP-54-part-parity-nertea-states ENTERED on 2026-12-24 (todo NERTEA-PARTS-2: the new
+    # NerteaParts category, `total=5` literal with the split regexed; every cell skips without its
+    # mod). Not an H-series id. It leaves on its first green flight.
     INTERIM_PIN_IDS: set = {
         "FFL-4-opm-polta-priax",
         "FGV-1-fairing-ghost-visual",
+        "PP-54-part-parity-nertea-states",
         "RW-28-cheat-rows-kept-on-rewind",
     }
 
@@ -22764,6 +22768,9 @@ class PartParityNerteaLanesShapeTests(unittest.TestCase):
                     "label=%s done=true next=78" % (label, label)]
                 if counts:
                     lines.append("[Parsek][INFO][PartParity] " + counts)
+                if name.startswith("PP-54"):
+                    lines.append("BATCH_COMPLETE v1 total=5 passed=5 failed=0 skipped=0 "
+                                 "category=NerteaParts scene=FLIGHT")
                 required = spec["expectations"]["logContracts"]["required"]
                 self.assertEqual(len(lines), len(required))
                 for line, pattern in zip(lines, required):

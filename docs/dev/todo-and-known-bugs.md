@@ -27,7 +27,7 @@ When referencing prior item numbers from source comments or plans, consult the r
 Read from the mods' configs and decompiled plugins. The engines, tanks and radiators of the first three packs use modules Parsek already covers; SpaceDust and Far Future Technologies bring their own.
 
 - Done: the install `modded-nertea` and the picture lanes PP-53 to PP-56 (stowed, deployed, effects, motion), not flown yet. The sweeps press a mod's own deploying module when its table row names the button (family `mod-deploy`, `design-part-ghost-parity.md` D.1). SpaceDust's harvester (and its fan), scanner and telescope are recorded and replayed.
-- Left: Far Future Technologies' six pulsed engines (flash, moving nozzle, lasers and light follow the mod's own pulse clock), the throttle and laser colours of its `ModuleColorAnimator`, the lights of its antimatter tanks, reactors and fusion engines.
+- Done: Far Future Technologies' six pulsed engines (flash, plume, moving nozzle and lasers run the mod's own pulses from the recorded throttle), the bell and throttle glow of its `ModuleColorAnimator`, the lamps of its antimatter tanks, reactors and fusion engines. Contract and known gaps: `mod-compatibility-notes.md`, "Far Future Technologies".
 - Left: fly the four lanes, look at every picture that warns or fails, fix it or write it down; then the README, `mod-compatibility-notes.md` and the plan's section 8.
 
 ---
