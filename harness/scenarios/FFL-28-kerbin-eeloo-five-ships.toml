@@ -35,7 +35,7 @@ id = "FFL-28-kerbin-eeloo-five-ships"
 tier = "operator"
 description = "Loops the recorded flight from Kerbin to Eeloo (eeloo-orbit-recorded), which now leaves at every window: five ships are under way at once, each crosses the edges without a step, one is watched, and a save and an F9 keep them."
 instanceProfile = "stock-minimal"
-tags = ["FFL-28", "player-loop", "loop-playback", "re-aim", "ships-at-every-window", "seam-census", "far-watch", "quickload", "kerbin", "eeloo", "map-render"]
+tags = ["FFL-28", "player-loop", "loop-playback", "re-aim", "ships-at-every-window", "seam-census", "far-watch", "quickload", "kerbin", "eeloo", "map-render", "pending-flight"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/eeloo-orbit-recorded"

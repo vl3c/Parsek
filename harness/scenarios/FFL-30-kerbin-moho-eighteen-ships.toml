@@ -35,7 +35,7 @@ id = "FFL-30-kerbin-moho-eighteen-ships"
 tier = "operator"
 description = "Loops the recorded landing on Moho (moho2-landing-stock), which now leaves at every window: 18 ships are under way at once in the flight map, the flight view, the Space Center and the Tracking Station, and the first and last cross the edge of Kerbin without a step."
 instanceProfile = "stock-minimal"
-tags = ["FFL-30", "player-loop", "loop-playback", "re-aim", "ships-at-every-window", "performance", "seam-census", "ksc-scene", "tracking-station", "kerbin", "moho", "map-render"]
+tags = ["FFL-30", "player-loop", "loop-playback", "re-aim", "ships-at-every-window", "performance", "seam-census", "ksc-scene", "tracking-station", "kerbin", "moho", "map-render", "pending-flight"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/moho2-landing-stock"

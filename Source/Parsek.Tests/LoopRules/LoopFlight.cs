@@ -180,15 +180,15 @@ namespace Parsek.Tests.LoopRules
         private LoopFlight Build()
         {
             World.BuildUT = NowUT;
-            Units = MissionLoopUnitBuilder.Build(new List<Mission> { Mission }, Trees, Committed, 30.0, World.Bodies);
-            PlaybackRows.Publish(Units.Ships?.Rows);
+            GhostPlaybackLogic.LoopUnitSet all = MissionLoopUnitBuilder.Build(new List<Mission> { Mission }, Trees, Committed, 30.0, World.Bodies);
+            PlaybackRows.Publish(all.Ships?.Rows);
             ships = null;
-            List<GhostPlaybackLogic.LoopUnit> recorded = Units.UnitsByOwner.Values.Where(u => u.OwnerIndex < Committed.Count).ToList();
+            List<GhostPlaybackLogic.LoopUnit> recorded = all.UnitsByOwner.Values.Where(u => u.OwnerIndex < Committed.Count).ToList();
             Refusal = recorded.Count != 1 ? "the builder made " + recorded.Count + " loop units" : null;
             if (Refusal == null)
             {
                 SetUnit(recorded[0]);
-                Units.Ships?.TryGet(Unit.OwnerIndex, out ships);
+                all.Ships?.TryGet(Unit.OwnerIndex, out ships);
             }
             return this;
         }

@@ -120,10 +120,10 @@ namespace Parsek.Tests
                 Assert.Contains("injectedRecordings = \"low-capture-orbit\"", spec);
                 Assert.Equal(2, Regex.Matches(spec, Regex.Escape("{ cmd = \"FarWatch\", args = { op = \"start\", tree = \"" + LowCaptureOrbitFixture.TreeId + "\", mode = \"follow\" }")).Count);
                 Check(spec, 11,
-                    "seam-crossing pid=1 recId=x cycle=u1 from=Kerbin to=Sun verdict=jump ratio=1.0",
+                    "seam-crossing pid=1 recId=0a cycle=u1 from=Kerbin to=Sun verdict=jump ratio=1.0",
                     "departure turn declined: member=x",
-                    "seam-crossing pid=1 recId=x cycle=u1 from=Sun to=Dres verdict=jump ratio=1.0",
-                    "seam-crossing pid=1 recId=x cycle=u0 from=Sun to=Dres verdict=unmeasured ratio=",
+                    "seam-crossing pid=1 recId=0a cycle=u1 from=Sun to=Dres verdict=jump ratio=1.0",
+                    "seam-crossing pid=1 recId=0a cycle=u0 from=Sun to=Dres verdict=unmeasured ratio=",
                     "MissionLoopUnit: mission='x' orbit-arrival cut-at-target",
                     "landing turn not eligible reason=not-landing (Kerbin->Dres)",
                     "MissionLoopUnit: mission='x' target parking orbit cut by 160316.0s",
