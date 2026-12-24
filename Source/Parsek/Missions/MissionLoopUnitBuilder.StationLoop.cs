@@ -26,7 +26,8 @@ namespace Parsek
 
         /// <summary>
         /// The stations a loop's launches wait for: <paramref name="read"/> when the flight leaves a
-        /// station in orbit or a base, or the ground, and docks with two of them one after the other, else null with
+        /// station in orbit or a base, or the ground, and docks with two of them one after the other, or leaves
+        /// a station in orbit and comes back to it, else null with
         /// <paramref name="refusal"/> (null for a flight that is no such trip; one from the ground to a
         /// single station needs no trip to be timed). A flight that begins in space and docks with Station A
         /// first, as one does whose rows the player left alone, starts there
@@ -38,7 +39,7 @@ namespace Parsek
         {
             refusal = null;
             read = read?.FromFirstStation();
-            if (read == null || !read.DestinationFocus.IsSet
+            if (read == null || !read.DestinationFocus.IsSet && !read.ReturnFocus.IsSet
                 || !read.StartFocus.IsSet && !read.StartOnGround && !WaitsForNext(read))
                 return null;
             refusal = read.Problem != null ? LaunchRefusals.TripNotRead
@@ -67,12 +68,14 @@ namespace Parsek
         }
 
         /// <summary>
-        /// True when a loop between a planet's station and one round its moon can be timed by both and the
-        /// moon (<see cref="ReadMoonMeeting"/>); <paramref name="read"/> has everything but the start station.
+        /// True when a loop between a planet's station and one round its moon, or from a planet's station to the
+        /// moon and back to it, can be timed by every station it docks with and the moon
+        /// (<see cref="ReadMoonMeeting"/>); <paramref name="read"/> has everything but the start station.
         /// </summary>
         private static bool MeetsBothRoundAMoon(LaunchPlanRequest read)
         {
-            if (read.Settings.FollowsEarlierRules || !read.Trip.StartFocus.IsSet || !read.Extraction.RendezvousFocusApplied)
+            if (read.Settings.FollowsEarlierRules || !read.Trip.StartFocus.IsSet
+                || !read.Extraction.RendezvousFocusApplied)
                 return false;
             read.OriginLock = StationOriginLock.Read(read.Trip, read.Tree, read.Bodies as IStationGeometrySource);
             read.OriginRead = true;

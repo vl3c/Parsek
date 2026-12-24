@@ -435,7 +435,7 @@ namespace Parsek
                 // The destination of a trip between stations (todo ROUTES-FINISH-1-0-6 C3): the
                 // extraction and the lock consider that station alone. None for a trip without one and
                 // for every other mission.
-                StationLockFocus routeFocus = trip?.DestinationFocus ?? StationLockFocus.None;
+                StationLockFocus routeFocus = trip?.LockFocus ?? StationLockFocus.None;
                 var timingWindows = MissionMemberWindows.ComputeTimingMemberWindows(memberWindowByIndex, committed);
                 // From here on a loop has its stations as its flight knows them, a route the live ones.
                 IBodyInfo realBodies = bodyInfo;
@@ -459,7 +459,8 @@ namespace Parsek
                 stationLock = StationPhaseLock.Apply(
                     ref extraction, tree, timingWindows, committed, bodyInfo, bodyInfo as IStationGeometrySource, lockFocus,
                     !timing.EarlierRules);
-                if (settings.CountsFromItsAnchor && routeFocus.IsSet && !TimesByDestination(extraction, stationLock, trip)
+                if (settings.CountsFromItsAnchor && routeFocus.IsSet
+                    && !(trip.DestinationFocus.IsSet && TimesByDestination(extraction, stationLock, trip))
                     && !MeetsBothRoundAMoon(new LaunchPlanRequest
                     {
                         Mission = mission, Settings = settings, Tree = tree, Trip = trip, Committed = committed,
@@ -468,8 +469,8 @@ namespace Parsek
                     }))
                 {
                     // A loop that needs more than its two stations in place is read again without them.
+                    tripRefusal = trip.DestinationFocus.IsSet ? LaunchRefusals.MoreThanTwoStations : null;
                     trip = null;
-                    tripRefusal = LaunchRefusals.MoreThanTwoStations;
                     routeFocus = StationLockFocus.None;
                     bodyInfo = StationsAsFlown.For(mission, settings, tree, null, timingWindows, committed, realBodies);
                     extraction = departureExtraction = ExtractPeriodicityConstraints(

@@ -390,8 +390,14 @@ the moon plays its time there in full, and stays timed to its station.
 any other loop that needs more than its two stations in place is read again without them, as before. A route to a base is timed to the station it starts at.
 A landing on the moon between the two stations changes nothing: from a station round the planet by the Mun's ground to a station
 round the Mun or the planet, or from one round the Mun by its ground to one round the planet.
+A loop from a station round the planet to the moon and back to the same station (`kerbin-station-mun-ground-and-back`, `-mun-orbit-and-back`,
+`kerbin-station-minmus-ground-and-back`) is a trip without a destination: `MissionTrip.LockFocus` holds the reading to that station at the return dock, and
+the start and the return are read as the two ends round the planet. Launches 182708.4, 265230.4 and 347752.4, one flight after the other.
+
+**What a launch is late for** (`MetLaunch.LeftoverSeconds`). The station the flight docks with: the one round the moon, or the one its way home ends at
+(`MoonMeeting.DocksAtHome`). It is 0 as launched. A ship whose station was moved after it left reads as late, and so is not drawn across to it.
 
 **Not built.** A station round the planet between two visits to the moon, and one on the way to
-the moon. From a station to the moon's ground and back to the same station, and between two stations round
+the moon. From a station round the moon to its planet and back to it, and between two stations round
 one moon with a landing in between. A base on a moon whose ground turns by itself after the station (Minmus).
 The recorded dock of the Mun route is up to 1.2 km off: todo MOON-STATION-DOCK-OFF-WITH-AN-OLD-RECORDING.

@@ -428,6 +428,9 @@ after it, everything is turned with the moon. The wait is less than one lap, cos
 - A station round the planet stands on an orbit that does not turn, so its end of the path is not turned at all. When the wait alone does not
   bring the ship to it in time, up to 8 more laps in the low orbit are tried, and the coast up to 5% longer or shorter.
 - Home from the moon is the same the other way round: the wait is in the low orbit before the landing or the dock.
+- A loop from a station round the planet to the moon and back to the same station is timed to that station twice, when it leaves and when
+  it docks. No route does this: it would bring nothing anywhere.
+- When the station a ship is on its way to is moved, that ship flies on to the place it left for; the next launches go where the station is now.
 - Without a low orbit only the coast changes, by at most 5% of its time and with a burn within the limit of section 16. It turns the
   path up to 20 degrees to its launch site, or brings it to its station some minutes sooner or later. A launch that neither fits is left out, so from a Mun station to a
   Kerbin station a ship leaves every 6 Kerbin days in the example flown here, not at every lap.

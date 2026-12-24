@@ -361,9 +361,9 @@ namespace Parsek.Tests.LoopRules
         }
 
         /// <summary>Every station <paramref name="seconds"/> further along its own orbit than it was.</summary>
-        internal void PushStationsAlong(double seconds)
+        internal void PushStationsAlong(double seconds, uint onlyPid = 0)
         {
-            foreach (Station s in stations.Where(x => !x.OnSurface))
+            foreach (Station s in stations.Where(x => !x.OnSurface && (onlyPid == 0 || x.Pid == onlyPid)))
             {
                 OrbitSegment o = s.Orbit;
                 o.meanAnomalyAtEpoch += Math.Sqrt(this[o.bodyName].gravParameter / Math.Pow(o.semiMajorAxis, 3)) * seconds;

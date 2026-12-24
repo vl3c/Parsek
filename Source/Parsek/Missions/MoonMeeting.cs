@@ -37,6 +37,7 @@ namespace Parsek
             public readonly MoonWay.FlownWay Out, Home;
             /// <summary>What its ships are aimed by.</summary>
             public readonly MoonLaunch Aim;
+            /// <summary>How late it is at the station it docks with, else at the moon.</summary>
             public readonly double LeftoverSeconds;
             /// <summary>What it adds and leaves out, in the order it is flown.</summary>
             public readonly PathChange[] Changes;
@@ -50,7 +51,7 @@ namespace Parsek
                 ArrivesAfterSeconds = arrivesAfterSeconds;
                 LeavesAfterSeconds = arrivesAfterSeconds - way.Seconds;
                 Aim = new MoonLaunch(arrivesAfterSeconds, way.Way, home.Way);
-                LeftoverSeconds = leftoverSeconds;
+                LeftoverSeconds = meeting.DocksAtHome ? meeting.homeWay.LateAtStation(arrivesAfterSeconds, home) : leftoverSeconds;
                 var changes = new List<PathChange>();
                 meeting.OutWay?.AddChanges(way, changes);
                 meeting.homeWay?.AddChanges(home, changes);
@@ -94,6 +95,9 @@ namespace Parsek
 
         internal MoonTurn Moon => moon;
 
+        /// <summary>The station it docks with is the one its way home ends at.</summary>
+        internal bool DocksAtHome { get; private set; }
+
         /// <summary>False for a flight that meets no station there.</summary>
         internal bool MeetsAtTheMoon => met is StationOverhead;
 
@@ -127,7 +131,7 @@ namespace Parsek
         /// </summary>
         internal static MoonMeeting TryBuild(
             MoonTurn moon, StationOverhead station, in MoonTrip trip, MoonWay outWay, MoonWay homeWay, out string reason,
-            LowOrbitCompanions companions = null)
+            LowOrbitCompanions companions = null, bool docksAtHome = false)
         {
             reason = null;
             if (moon == null || (station != null && !moon.AnyTime))
@@ -138,6 +142,7 @@ namespace Parsek
             var meeting = new MoonMeeting(moon, station ?? (ITurnedLaunchGrid)moon, trip, outWay, homeWay)
             {
                 Companions = companions ?? LowOrbitCompanions.None,
+                DocksAtHome = docksAtHome,
             };
             int good = 0, asked = 0;
             while (asked < StepsProbed && (asked < StepsWanted || good == 0))

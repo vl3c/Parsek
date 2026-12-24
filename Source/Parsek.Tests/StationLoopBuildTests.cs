@@ -430,5 +430,31 @@ namespace Parsek.Tests
             Assert.Null(MissionLoopUnitBuilder.LoopTripOf(new MissionTrip(), true, out refusal));
             Assert.Null(refusal);
         }
+
+        // From a station and back to it with no other on the way: the reading is held to that station at the return dock.
+        // One that never comes back, and one left on the ground, has nothing in space to wait for.
+        [Fact]
+        public void BackToTheStationItLeft_IsATrip_HeldToTheReturnDock()
+        {
+            MissionTrip Trip(uint docksWith, bool onGround = false)
+            {
+                var station = new MissionTripStation(1u, null);
+                var trip = new MissionTrip
+                {
+                    Start = MissionTripStart.Station, StartStation = station, StartStationPid = 1u, StartUndockUT = 100, StartOnGround = onGround,
+                };
+                trip.AddStop(docksWith, null, 500, false);
+                return trip;
+            }
+            MissionTrip back = Trip(1u);
+            Assert.Same(back, MissionLoopUnitBuilder.LoopTripOf(back, false, out string refusal));
+            Assert.Null(refusal);
+            Assert.False(back.DestinationFocus.IsSet);
+            Assert.Equal((1u, 500.0), (back.LockFocus.StationPid, back.LockFocus.DockUT));
+            Assert.Equal(2u, Trip(2u).LockFocus.StationPid);
+            Assert.Null(MissionLoopUnitBuilder.LoopTripOf(Trip(1u, onGround: true), false, out refusal));
+            Assert.Null(MissionLoopUnitBuilder.LoopTripOf(back, true, out refusal));
+            Assert.Equal(LaunchRefusals.CopiesOverlap, refusal);
+        }
     }
 }

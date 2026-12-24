@@ -510,6 +510,9 @@ namespace Parsek.Tests.LoopRules
         [InlineData("kerbin-ground-mun-station", 3.0, 30.0)]
         [InlineData("kerbin-station-mun-station", 1.5, 900.0)]
         [InlineData("kerbin-station-mun-station", 3.0, -900.0)]
+        [InlineData("kerbin-station-mun-ground-and-back", 0.5, 900.0)]
+        [InlineData("kerbin-station-mun-ground-and-back", 1.5, -900.0)]
+        [InlineData("kerbin-station-mun-ground-and-back", 3.0, 900.0)]
         public void AShipOnItsWay_FliesOnAsItLeft_WhenItsStationIsMoved(string name, double when, double aheadSeconds)
         {
             LoopFlight l = Play(name, false);
@@ -553,6 +556,40 @@ namespace Parsek.Tests.LoopRules
                     Assert.True(next.LaunchUT >= now + again && next.LaunchUT >= LaunchOf(l, c - 1).LaunchUT + l.Unit.SpanEndUT - l.Unit.SpanStartUT);
                 }
             }
+        }
+
+        /// <summary>The same for a station round the planet that the ship is on its way home to: moved while the ship is at the
+        /// moon, it draws no ship across to it, and the launches to come dock with it where it is now.</summary>
+        [Theory]
+        [InlineData("mun-station-kerbin-station", 900.0)]
+        [InlineData("mun-station-kerbin-station", -400.0)]
+        [InlineData("kerbin-station-mun-ground-and-back", 900.0)]
+        [InlineData("kerbin-station-minmus-ground-and-back", -900.0)]
+        public void AShipOnItsWayHome_FliesOnAsItLeft_WhenItsStationIsMoved(string name, double aheadSeconds)
+        {
+            LoopFlight l = Play(name, false);
+            Meeting(l);
+            LadderLaunch before = LaunchOf(l, 1);
+            LaunchTable.Launch flight = LaunchTable.First(l.Unit, 2).Last();
+            double now = flight.UT + 0.4 * (flight.EndUT - flight.UT);
+            uint ship = l.Committed[l.Unit.StationApproach.CarrierIndex].VesselPersistentId, station = l.Unit.StationApproach.StationPid;
+            Vector3d[] Way(LoopFlight f) => Enumerable.Range(1, 60).Select(k => now + (flight.EndUT - now) * k / 61.0)
+                .Select(t => new ReplayProbe(f).Flight(t).Where(x => x.Placed && x.Cycle == 1 && f.Committed[x.Member].VesselPersistentId == ship)
+                    .Select(x => x.Pos).FirstOrDefault()).ToArray();
+            Vector3d[] was = Way(l);
+            Assert.True(l.Unit.RelaunchSchedule.TryGetStationLeftoverSeconds(1, out double late) && Math.Abs(late) < 2e-3);
+
+            world.PushStationsAlong(aheadSeconds, station);
+            l.BuildAgain(now);
+            Assert.True(l.Refusal == null, l.Refusal);
+            Meeting(l);
+            Assert.Equal(before.LaunchUT, LaunchOf(l, 1).LaunchUT);
+            Vector3d[] isNow = Way(l);
+            for (int i = 0; i < was.Length; i++)
+                Assert.True((isNow[i] - was[i]).magnitude < 5.0, string.Format(IC, "moved by {0:F0} m at {1} of 60", (isNow[i] - was[i]).magnitude, i + 1));
+            Assert.False(l.Unit.RelaunchSchedule.TryGetStationLeftoverSeconds(1, out _));
+            for (long c = 2; c < 5; c++)
+                Assert.InRange(LaunchOf(l, c).DestinationErrorSeconds, -1e-3, 1e-3);
         }
 
         /// <summary>The same for a loop of an older save that still finished a run of its earlier clock when it was first

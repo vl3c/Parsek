@@ -51,12 +51,14 @@ namespace Parsek
             StationOverhead passes = null;
             if (met != null && (passes = PassesAtTheMoon(request, met, moon, moonName, geometry, out reason)) == null)
                 return null;
-            MoonMeeting meeting = MoonMeeting.TryBuild(moon, passes, trip, outWay, homeWay, out reason, companions);
+            // The station it docks with: the one round the moon, unless the flight only starts there.
+            bool docksAtHome = back != null && (met == null || met.IsStart);
+            MoonMeeting meeting = MoonMeeting.TryBuild(moon, passes, trip, outWay, homeWay, out reason, companions, docksAtHome);
             if (meeting == null)
                 return null;
             refusal = null;
             // What a launch is late for: a station the flight docks with, else the moon itself.
-            station = (met ?? back)?.Timing ?? new PhaseConstraint
+            station = (docksAtHome ? back : met)?.Timing ?? new PhaseConstraint
             {
                 Kind = ConstraintKind.VesselOrbital, BodyName = moonName, StationLocked = true,
                 PeriodSeconds = moon.PeriodSeconds, LivePhaseBiasSeconds = moon.BiasSeconds,

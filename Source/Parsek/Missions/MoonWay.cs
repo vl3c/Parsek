@@ -154,6 +154,14 @@ namespace Parsek
             return isHome || left == 0.0 ? left : tie.LapSeconds - left;
         }
 
+        /// <summary>How many seconds after the station a launch that changes <paramref name="flown"/> on this way
+        /// comes to its place there, negative before it: 0 as launched, not once the station was moved.</summary>
+        internal double LateAtStation(double offsetSeconds, in FlownWay flown)
+        {
+            double left = tie.SecondsToPlace(EndOffset(offsetSeconds, flown.Seconds));
+            return left <= 0.5 * tie.LapSeconds ? -left : tie.LapSeconds - left;
+        }
+
         private bool TryFlyFromLowOrbit(double offsetSeconds, out FlownWay flown)
         {
             flown = default;

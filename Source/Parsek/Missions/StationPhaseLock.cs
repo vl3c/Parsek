@@ -109,7 +109,7 @@ namespace Parsek
     /// counts only that station as the mission's rendezvous and the station lock picks that dock
     /// by its UT, in or out of the tree; <see cref="None"/> keeps today's rules for every other
     /// mission. A trip hands out its stations in this shape
-    /// (<see cref="MissionTrip.DestinationFocus"/>). Pure value.
+    /// (<see cref="MissionTrip.LockFocus"/>). Pure value.
     /// </summary>
     internal struct StationLockFocus
     {
