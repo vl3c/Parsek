@@ -311,7 +311,8 @@ namespace Parsek.Tests
             Assert.Equal(new[]
             {
                 "duna-depot-undocked (descent-trigger)", "duna-long-park-landing-recorded shifted", "duna-park-recorded shifted",
-                "duna-second-station (descent-trigger)", "duna3-landing-stock shifted", "interbody-route-recorded (descent-trigger)",
+                "duna-second-station (descent-trigger)", "duna-two-stations-recorded (no-rotation-hold)", "duna3-landing-stock shifted",
+                "interbody-route-recorded (descent-trigger)",
             }, cutThere);
         }
     }

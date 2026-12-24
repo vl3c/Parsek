@@ -2,11 +2,12 @@ schema = 1
 id = "LP-1-vall-tylo-three-launches-reload"
 # =====================================================================================
 # A LOOPED FLIGHT FROM VALL TO TYLO MEETS BOTH MOONS ON THREE LAUNCHES RUNNING, WITH A SAVE AND A LOAD
-# IN THE MIDDLE OF THE FIRST. AUTHORED 2026-12-24, NOT FLOWN YET.
+# IN THE MIDDLE OF THE FIRST. AUTHORED 2026-12-24, LIVE-PROVEN the same day:
+# `2026-12-24_0525` PASS on main 7b138e620.
 #
 # RULES (docs/dev/route-and-loop-rules.md section 7, moon to moon round one planet): the launch waits until
 # the moons stand as recorded. Vall and Tylo circle Jool at one to two, so every fourth Vall orbit fits.
-# V43M switches this loop on and quits; no lane has flown past an edge of it or to its second launch.
+# V43M switches this loop on and quits; no other lane has flown past an edge of it or to its second launch.
 #
 # HOST: B43's `vall-tylo-recorded`: three rows, from a parking orbit round Vall to one round Tylo.
 #
@@ -35,12 +36,12 @@ id = "LP-1-vall-tylo-three-launches-reload"
 #     frame it is drawn and counted every 5 s, between two stops under 600 s apart.
 #   4/5 not applicable.                        6 fail fast: retry "none", deterministic.
 #   7 windows: exact recording count.          8 tier: operator; expected wall about 330 s.
-#   9 flight_efficiency.py owed after the first green flight.
+#   9 flight_efficiency.py owed.
 # =====================================================================================
 tier = "operator"
-description = "NOT FLOWN YET. Loops B43's recorded flight from Vall to Tylo (vall-tylo-recorded) for three launches running and stops on both sides of each edge, with a save and an F9 between the two edges of launch 0: both moons are in place every time."
+description = "Loops B43's recorded flight from Vall to Tylo (vall-tylo-recorded) for three launches running and stops on both sides of each edge, with a save and an F9 between the two edges of launch 0: both moons are in place every time."
 instanceProfile = "stock-minimal"
-tags = ["LP-1", "player-loop", "loop-playback", "moon-to-moon", "zero-drift", "seam-census", "quickload", "vall", "tylo", "jool", "map-render", "pending-flight"]
+tags = ["LP-1", "player-loop", "loop-playback", "moon-to-moon", "zero-drift", "seam-census", "quickload", "vall", "tylo", "jool", "map-render", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/vall-tylo-recorded"
@@ -141,7 +142,7 @@ forbidden = [
 ]
 
 [expectations.rewind]
-# Reported, not gated, until the first flight.
+# Reported, not gated.
 rewindPoints  = { max = 0 }
 supersedeRows = { max = 0 }
 tombstones    = { max = 0 }

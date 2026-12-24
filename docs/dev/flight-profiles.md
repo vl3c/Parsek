@@ -30,8 +30,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile modded-discovery | 1 |
 | autopilot (mission) lanes | 202 |
 | seam-only lanes | 816 |
-| LIVE-PROVEN date in status row | 874 |
-| no LIVE-PROVEN date | 144 |
+| LIVE-PROVEN date in status row | 878 |
+| no LIVE-PROVEN date | 140 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -77,7 +77,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | DKN | 6 | - | - | 6 | - | 2 | 6 |
 | DSI | 1 | - | - | 1 | - | 1 | - |
 | DSL | 1 | - | - | 1 | - | 1 | - |
-| DSS | 1 | - | - | 1 | - | - | - |
+| DSS | 1 | - | - | 1 | - | - | 1 |
 | DUP | 1 | - | 1 | - | - | - | 1 |
 | DV | 1 | - | 1 | - | - | 1 | 1 |
 | ESC | 1 | 1 | - | - | - | - | 1 |
@@ -123,16 +123,16 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | LFH | 1 | - | - | 1 | - | - | 1 |
 | LGT | 2 | - | 2 | - | - | - | 2 |
 | LH | 3 | - | - | 3 | - | - | 3 |
-| LP | 11 | - | - | 11 | - | - | - |
+| LP | 11 | - | - | 11 | - | - | 1 |
 | LS | 3 | - | 3 | - | - | - | 3 |
-| LSD | 21 | - | - | 21 | - | 1 | 18 |
+| LSD | 21 | - | - | 21 | - | 1 | 19 |
 | LT | 5 | - | 5 | - | - | - | 4 |
 | LX | 3 | - | - | 3 | - | - | 3 |
 | M | 3 | 2 | 1 | - | - | 1 | 3 |
 | MAPBR | 1 | - | - | 1 | - | 1 | 1 |
 | MC | 7 | - | 4 | 3 | - | 1 | 6 |
 | MCI | 4 | - | 1 | 3 | - | - | 4 |
-| MDK | 1 | - | - | 1 | - | 1 | - |
+| MDK | 1 | - | - | 1 | - | 1 | 1 |
 | MF | 1 | - | 1 | - | - | - | 1 |
 | MFL | 1 | - | - | 1 | - | - | 1 |
 | MINE | 16 | - | 15 | 1 | - | - | 15 |
@@ -510,19 +510,19 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 
 | body | lanes | autopilot | live-proven | families |
 |---|---|---|---|---|
-| Kerbin | 703 | 165 | 616 | PP 38, V 33, B 31, FW 30, QL 30, RF 29, RW 29, EVA 23 +143 |
+| Kerbin | 703 | 165 | 618 | PP 38, V 33, B 31, FW 30, QL 30, RF 29, RW 29, EVA 23 +143 |
 | Mun | 109 | 16 | 96 | RW 24, V 9, FW 8, B 6, MRW 6, RSQ 6, CS 5, SOI 5, CT 4 +28 |
-| Minmus | 23 | 9 | 18 | V 9, B 8, MRW 2, AP 1, GA 1, MDK 1, TP 1 |
+| Minmus | 23 | 9 | 19 | V 9, B 8, MRW 2, AP 1, GA 1, MDK 1, TP 1 |
 | Moho | 5 | 1 | 3 | V 3, B 1, LP 1 |
 | Eve | 13 | 4 | 6 | V 7, B 4, FAR 1, LP 1 |
 | Gilly | 7 | 2 | 4 | V 3, B 2, FAR 1, LP 1 |
-| Duna | 58 | 20 | 40 | V 20, B 11, FAR 4, TP 3, LH 2, LP 2, AT 1, CN 1, DSI 1 +13 |
+| Duna | 58 | 20 | 41 | V 20, B 11, FAR 4, TP 3, LH 2, LP 2, AT 1, CN 1, DSI 1 +13 |
 | Ike | 15 | 4 | 13 | FAR 3, V 3, B 2, CHEAT 1, DSI 1, DUP 1, FLY 1, FW 1, LP 1 +1 |
 | Dres | 10 | 7 | 4 | B 5, FORGE 1, LCO 1, LH 1, SUN 1, V 1 |
-| Jool | 55 | 20 | 42 | V 24, B 18, LP 5, SPW 2, FAR 1, OC 1, S 1, SUN 1, TOF 1 +1 |
+| Jool | 55 | 20 | 43 | V 24, B 18, LP 5, SPW 2, FAR 1, OC 1, S 1, SUN 1, TOF 1 +1 |
 | Laythe | 31 | 16 | 28 | B 14, V 10, LP 2, FAR 1, LAY 1, SPW 1, SUN 1, TP 1 |
-| Vall | 13 | 5 | 11 | B 5, V 5, LP 2, TP 1 |
-| Tylo | 16 | 6 | 13 | B 6, V 6, LP 3, SPW 1 |
+| Vall | 13 | 5 | 12 | B 5, V 5, LP 2, TP 1 |
+| Tylo | 16 | 6 | 14 | B 6, V 6, LP 3, SPW 1 |
 | Bop | 9 | 4 | 8 | B 4, V 4, LP 1 |
 | Pol | 4 | 2 | 4 | B 2, V 2 |
 | Eeloo | 5 | 1 | 1 | V 2, B 1, LP 1, OPM 1 |
@@ -1479,7 +1479,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 
 | lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
 |---|---|---|---|---|---|---|---|
-| DSS-1-second-duna-station-dock-record | operator | duna-second-station | seam | Duna | save, warp | - | stock-minimal, duna-second-station; AUTHO... |
+| DSS-1-second-duna-station-dock-record | operator | duna-second-station | seam | Duna | save, warp | - | LIVE-PROVEN 2026-12-24 |
 
 ### DUP (1)
 
@@ -2024,7 +2024,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 
 | lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
 |---|---|---|---|---|---|---|---|
-| LP-1-vall-tylo-three-launches-reload | operator | vall-tylo-recorded | seam | Jool, Vall, Tylo | reload, save, warp, time-jump | - | AUTHORED 2026-12-24, NEVER FLOWN. |
+| LP-1-vall-tylo-three-launches-reload | operator | vall-tylo-recorded | seam | Jool, Vall, Tylo | reload, save, warp, time-jump | - | LIVE-PROVEN 2026-12-24 |
 | LP-10-kerbin-eve-gilly-three-launches | operator | eve-gilly-recorded | seam | Kerbin, Eve, Gilly | reload, save, warp, time-jump | - | AUTHORED 2026-12-24, NEVER FLOWN. |
 | LP-11-kerbin-eeloo-three-launches | operator | eeloo-orbit-recorded | seam | Kerbin, Eeloo | warp, time-jump | - | AUTHORED 2026-12-24, NEVER FLOWN. |
 | LP-2-laythe-tylo-warp-over-edges-ts | operator | laythe-tylo-recorded | seam | Jool, Laythe, Tylo | reload, save, warp, time-jump, scene-change | - | AUTHORED 2026-12-24, NEVER FLOWN. |
@@ -2062,7 +2062,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | LSD-2-looped-dock-timing-only | operator | bdock-recorded | seam | - | warp | - | LIVE-PROVEN 2026-12-11 |
 | LSD-20-route-orbital-rewind-to-launch | operator | bdock-redock-transfer-recorded | seam | Kerbin | rewind-to-launch, save, warp, scene-change | - | AUTHORED 2026-12-24, NEVER FLOWN. |
 | LSD-21-route-orbital-refly-merge | operator | bdock-redock-transfer-recorded | seam | Kerbin | re-fly, save, warp, scene-change | - | AUTHORED 2026-12-24, NEVER FLOWN. |
-| LSD-22-route-orbital-later-runs-long-warp | operator | bdock-redock-transfer-recorded | seam | Kerbin | save, warp, scene-change | - | AUTHORED 2026-12-24, NEVER FLOWN. |
+| LSD-22-route-orbital-later-runs-long-warp | operator | bdock-redock-transfer-recorded | seam | Kerbin | save, warp, scene-change | - | LIVE-PROVEN 2026-12-24 |
 | LSD-3-looped-dock-station-moved | operator | bdock-relative-recorded | seam | - | warp | - | LIVE-PROVEN 2026-12-22 |
 | LSD-5-route-start-station-moved | operator | station-pair-lko | station_pair_dock | Kerbin | save, warp, time-jump | - | LIVE-PROVEN 2026-12-19 |
 | LSD-6-route-destination-lock | operator | bdock-redock-transfer-recorded | seam | Kerbin | save, warp, time-jump | - | LIVE-PROVEN 2026-12-19 |
@@ -2127,7 +2127,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 
 | lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
 |---|---|---|---|---|---|---|---|
-| MDK-0-minmus-docking-ship-record | operator | bdock-station-pad | b12_minmus_orbit | Kerbin, Minmus | - | - | stock-minimal, bdock-station-pad; AUTHORE... |
+| MDK-0-minmus-docking-ship-record | operator | bdock-station-pad | b12_minmus_orbit | Kerbin, Minmus | - | - | LIVE-PROVEN 2026-12-24 |
 
 ### MF (1)
 

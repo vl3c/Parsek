@@ -17483,8 +17483,8 @@ GAME
 				Stage = False, 0
 				Gear = False, 0
 				Light = False, 0
-				RCS = False, 83758416.4146897
-				SAS = True, 83758005.9135751
+				RCS = False, 0
+				SAS = True, 0
 				Brakes = False, 0
 				Abort = False, 0
 				Custom01 = False, 0
