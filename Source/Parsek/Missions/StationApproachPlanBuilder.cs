@@ -463,7 +463,7 @@ namespace Parsek
             if (string.IsNullOrEmpty(sec.anchorRecordingId))
                 return false;
             if (tree.Recordings == null
-                || !tree.Recordings.TryGetValue(sec.anchorRecordingId, out Recording anchor) || anchor == null)
+                || !tree.TryGetNamed(sec.anchorRecordingId, out Recording anchor))
                 return false;
             return IsStationRecording(anchor, stationPid, stationGuid);
         }

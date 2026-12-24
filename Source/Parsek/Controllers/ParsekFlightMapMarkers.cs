@@ -433,7 +433,9 @@ namespace Parsek
                         // C1: do NOT skip the active descent-icon carrier (the in-window descent-set member) -
                         // its descent leg is the one drawn this frame, so its icon must ride it even though it is
                         // not the chain index-tip. -1 for non-descent units, so this is byte-identical there.
-                        && kvp.Key != descentIconCarrier)
+                        && kvp.Key != descentIconCarrier
+                        && !(committed[kvp.Key].ShipRowOf != null && GhostPlaybackLogic.IsDescentIconCarrierOfItsShip(
+                            committed, kvp.Key, currentUT, flight.Engine.CurrentLoopUnits)))
                     {
                         summary.ChainNonTip++;
                         decOutcome = MapRenderTrace.MarkerOutcome.SkippedChainNonTip;

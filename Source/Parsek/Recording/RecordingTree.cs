@@ -107,6 +107,18 @@ namespace Parsek
             return clone;
         }
 
+        // The ship this tree belongs to (ForShip), 0 for every stored one.
+        [NonSerialized] internal int Ship;
+
+        /// <summary>The recording of this tree that recorded data names, such as a section's anchor: a ship's
+        /// tree answers with that ship's row.</summary>
+        internal bool TryGetNamed(string recordedId, out Recording recording)
+        {
+            recording = null;
+            return recordedId != null && Recordings.TryGetValue(ShipRowId.Of(recordedId, Ship), out recording)
+                && recording != null;
+        }
+
         /// <summary>This tree as ship <paramref name="ship"/> of its flight sees it
         /// (<see cref="PlaybackRows"/>): the same id and branch points, over the ship's rows
         /// (<paramref name="rowOf"/> a recording). For one loop unit build, never stored.</summary>
@@ -114,6 +126,8 @@ namespace Parsek
         {
             var of = new RecordingTree
             {
+                Ship = ship,
+                MergePartnerCoastEvidence = MergePartnerCoastEvidence,
                 Id = Id,
                 TreeName = TreeName,
                 RootRecordingId = ShipRowId.Of(RootRecordingId, ship),
