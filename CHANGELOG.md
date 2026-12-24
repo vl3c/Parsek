@@ -60,6 +60,8 @@ Not released yet.
   planet they pass.** Launches can be years apart. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
 - **A looped flight that burns hard on its way round the Sun now meets its target planet,** in orbit
   or landing there, also when it burns far out on the way to Jool. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
+- **Loops and routes leave out whole turns round the Sun:** they fly only the last part of a turn,
+  so they launch more often, and a slow trip now meets its target planet. (REAIM-SUN-STAY-CUT)
 - **A looped ship on its way to another planet now coasts the way round it was flown,** so it is
   already turned when its next burn starts. (GHOST-ATTITUDE-FOLLOW-RECORDING)
 - **A looped landing that first waits in orbit around the Sun keeps its ship in view** all the way
