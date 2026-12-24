@@ -70,7 +70,7 @@ namespace Parsek
         /// <summary>This install has gameplay mods the creator did not tick. Followed by their names.</summary>
         internal const string ModsNotAllowed = "mods-not-allowed";
         /// <summary>
-        /// Of a create: gameplay mods here are not ticked, and the tree or the counted parts are not stock's. Followed
+        /// Of a create others may play without scoring: some of the gameplay mods here are ticked and some are not. Followed
         /// by the names of the unticked ones.
         /// </summary>
         internal const string ModsMixed = "mods-mixed";

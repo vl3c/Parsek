@@ -320,7 +320,7 @@ namespace Parsek.InGameTests
             ParsekLog.Info(Tag, "JoinPagesOpen: both pages opened, the taken suit was greyed and starting over asked first");
         }
 
-        /// <summary>A tick for each gameplay mod of this install; one that is off is held against the creator only by the strict rule.</summary>
+        /// <summary>A tick for each gameplay mod of this install; with every one off the creator is refused only by the strict rule.</summary>
         private static IEnumerator CheckMods(RaceSetupDialog dialog)
         {
             List<RaceInstalledMod> mods = RaceModProbe.Read().FindAll(m => m.IsGameplay && !m.IsTestTool);

@@ -707,8 +707,8 @@ the updates below record how each verb arrived.
 > `content-not-confirmed`. Contract below (`#### LoadGame and RaceSetup unscoredConfirm=`).
 
 > Update (`mods=`, 2026-12-24): no new verb. `RaceSetup action=create` takes the gameplay mods of the game
-> (multiplayer R1-28), `all` when left out. New refusals `mods-missing`, `mods-not-allowed` and
-> `content-table-missing`, new payload keys `mods` and, of a join, `gameModsChanged`. Contract in
+> (multiplayer R1-28), `all` when left out. New refusals `mods-missing`, `mods-not-allowed`, `mods-mixed`
+> and `content-table-missing`, new payload keys `mods` and, of a join, `gameModsChanged`. Contract in
 > `#### RaceSetup`.
 
 > Update (CycleVessel, 2026-10-22): one ADDITIVE verb, taking the table to **54 implemented / 4
@@ -6568,7 +6568,7 @@ when the name is taken).
   `file-not-readable`,
   `folder-path-unsafe`, `folder-characters`, `folder-path-too-long`, `folder-missing`,
   `folder-not-writable`, `folder-unreadable`, `folder-has-race`, `folder-has-players`,
-  `mods-missing <names>`, `mods-not-allowed <names>` (before anything is compared, whatever `unscored` says),
+  `mods-missing <names>`, `mods-not-allowed <names>` (with `unscored=off`), `mods-mixed <names>` (without it, some mods ticked and some not), each before anything is compared,
   `content-differs <what differs>`, `content-not-confirmed`, `install-unreadable`, `save-path-too-long`, `save-name-unusable`, `save-exists`, `race-frozen`.
 - REJECTED, of a join: `folder-no-race`, `race-unreadable <why>` (still arriving, or damaged),
   `race-format-newer`, `difficulty-unreadable <key or digest>`, `ladder-unknown`,
