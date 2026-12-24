@@ -75,10 +75,21 @@ Lane LP-3 reads the first line in the game on launch 0 and after ten years.
 
 - What happened: everything recorded against the ground after changed laps was drawn turned with them (`ComputeScheduledBodyFixedShiftSeconds`), a landing included. On an authored flight (pad, laps at 100 km, dock, undock, orbit, landing) 343 km beside its place per lap, up to 2,740 km. A Mun landing after changed laps round Kerbin was turned the same way, by the Mun's own turn.
 - Fix: `Missions/LandingAfterLaps.cs` + `MissionLoopUnitBuilder.KeepLandingInPlace`. At the end of the last whole orbit before the way down the launch holds its clock (the ladder's coast lead, `LoopInsert.Holds`) until the place where the way down begins is under the ship, within 2% of the orbit's radius; from there every scene draws points and orbits over the recorded ground (`GroundRestoredSeconds`, `ConicsTurnFromUT`). Laps that no wait makes good are not flown. A stay at a moon takes no shift. Contract: `docs/parsek-missions-design.md`.
-- Launches with only their recorded laps, so rarer: no whole orbit after the laps or the last undock, landings at two bodies, something timed after the landing, another ship flying on beside it. Logged `landing after its laps: ...` (Mission).
-- Dropped stages: one that comes down after the laps began, and came off before the wait, is not drawn by a launch that would bring it down beside its place (`MissionRelaunchSchedule.LeavesOutDroppedStage`; only the flight scene draws loop-synced debris).
+- The wait ends on a pass that flies the way it was flown: within 5 degrees of the recorded course (`LandingWait.MaxTurnDegrees`). A tilted orbit also passes the place on the other half of its lap; ending there turned the ship by up to 53 degrees.
+- A ship or stage left in one orbit that nothing meets again (a depot after the undock) does not forbid the wait: it goes round beside the ship and simply flies on (`LandingAfterLaps.PlaysOn`, `GhostPlaybackLogic.PlayOnLeadSeconds`). A two-station depot route keeps 132 launches in 1,000 days (16 when it was refused, 133 before). A base standing on the ground all the time is drawn on its place throughout (`LandingAfterLaps.Stands`).
+- Launches with only their recorded laps, so rarer: no whole orbit after the laps or the last undock, no pass within 24 hours, landings at two bodies, something timed after the landing, a dock or undock in orbit after the landing (it was missed by up to 141 km), another ship beside the wait that burns, docks or comes down. Logged `landing after its laps: ...` (Mission).
+- Dropped stages: one that comes down after the laps began, and came off before the wait, is not drawn by a launch that would bring it down beside its place, nor is one that cannot play on beside a wait (`MissionRelaunchSchedule.LeavesOutDroppedStage`; only the flight scene draws loop-synced debris).
+- A route that ran on the old launch list keeps delivering: a cursor ahead of the new list comes down to its newest docked launch (`RouteOrchestrator.LowerCursorsAheadOfSchedule`, log `cursors were ahead of its launches`). Before, a route with cursor 39 on day 200 would have waited 2,332 days for its next delivery.
 - Left: the map line ahead jumps when the wait ends (LOOP-LANDING-WAIT-MAP-LINE-JUMPS). No recorded flight of the shape: a lane needs launch, dock, undock, at least one orbit on rails, landing at home, as a supply route.
-- Tests: `LandingAfterLapsTests`; `LandingAfterLapsLiveStationTests` (the whole loop build with a live station, a rebuild in mid-flight, dropped stages).
+- Tests: `LandingAfterLapsTests`; `LandingAfterLapsLiveStationTests` (the whole loop build with a live station, a rebuild in mid-flight, dropped stages, a depot left in orbit).
+
+---
+
+## ROUTE-DENSER-LAUNCH-LIST-OWES-OLD-LAUNCHES: a running route delivers launches that never flew when its launch list becomes denser [FILED 2026-12-24, read from code, not run; routes with a launch list, low; not built]
+
+- What happens: a route's cursor on a launch list is a place in that list, with no note of which list. When the list gets more launches than before (another game version, a station whose orbit changed), the cursor lies behind the launch that is up and the catch-up delivers every place between at once.
+- The other direction is handled (`RouteOrchestrator.LowerCursorsAheadOfSchedule`, LOOP-EXTRA-LAPS-MOVE-A-LATER-LANDING); a route whose station was moved away and back goes over the plain clock and is clamped (`ClampStampedCursorsIntoSchedule`).
+- Fix idea: save the launch time the cursor counts beside it (an additional key, no format step); when the list no longer has that time at that place, set the cursor to the newest launch before it. Belongs with the hand-over of runs under way.
 
 ---
 

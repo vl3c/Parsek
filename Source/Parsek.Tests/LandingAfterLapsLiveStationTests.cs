@@ -298,6 +298,9 @@ namespace Parsek.Tests
             Assert.Equal(9500.0, f.Clock(ctx.currentUT), 3);
             Assert.True(engine.TryResolveCensusExpectedUT(stays, all, ctx, out _));
             Assert.False(engine.TryResolveCensusExpectedUT(between, all, ctx, out _));
+            // The clock the watch camera and the far watch follow says the same.
+            Assert.True(engine.TryResolveLoopRiderPlaybackUT(stays, all, ctx.currentUT, 30.0, -1, out _, out _));
+            Assert.False(engine.TryResolveLoopRiderPlaybackUT(between, all, ctx.currentUT, 30.0, -1, out _, out _));
             engine.DestroyGhostResourcesOverrideForTesting = _ => { };
             var state = new GhostPlaybackState { vesselName = "stage", loopCycleIndex = 0 };
             engine.ghostStates[between] = state;
@@ -307,6 +310,68 @@ namespace Parsek.Tests
                 8860.0, true, true, false, false, ref state, ref active));
             Assert.False(engine.ghostStates.ContainsKey(between));
             Assert.Contains(lines, l => l.Contains("dropped stage #" + between) && l.Contains("not drawn"));
+        }
+
+        // The recorded depot route (lane LSD-13): the ship brings its depot, docks another ship at it, leaves
+        // it in orbit. Here it also flies home after the undock, or stays up.
+        private static long DepotRouteLaunches(bool flyHome, double depotSeenFor, out MissionRelaunchSchedule schedule)
+        {
+            RouteDestinationLockTests.Loaded f = RouteDestinationLockTests.Load(
+                "depot-route-recorded", "c9ef80ee91b34de2b3717a4fb8bd1226");
+            Recording ship = f.Committed.Single(r => r.RecordingId.StartsWith("efb9be71", StringComparison.Ordinal));
+            Recording depot = f.Committed.Single(r => r.RecordingId.StartsWith("ef23bb0d", StringComparison.Ordinal));
+            OrbitSegment on = depot.OrbitSegments[0];
+            on.semiMajorAxis = 809204.0;
+            on.eccentricity = 0.0072;
+            on.inclination = 0.11;
+            on.startUT = 17650.0;
+            on.endUT = 21650.0;
+            ship.OrbitSegments.Add(on);
+            if (flyHome)
+            {
+                foreach (TrackSection s in new[]
+                {
+                    Section(SegmentEnvironment.Atmospheric, 22000.0, 22500.0),
+                    Section(SegmentEnvironment.SurfaceStationary, 22500.0, 22600.0),
+                })
+                {
+                    ship.TrackSections.Add(s);
+                    ship.Points.AddRange(s.frames);
+                }
+                ship.TerminalStateValue = TerminalState.Landed;
+            }
+            ship.ExplicitEndUT = 22600.0;
+            if (depotSeenFor > 0.0)
+            {
+                on.endUT = 17623.0 + depotSeenFor;
+                depot.OrbitSegments.Add(on);
+                depot.ExplicitEndUT = on.endUT;
+            }
+            var mission = new Mission("m", f.Tree.Id, "depot")
+            {
+                LoopPlayback = true, LoopTimeUnit = LoopTimeUnit.Auto, LoopAnchorUT = 23000.0,
+            };
+            GhostPlaybackLogic.LoopUnitSet set = MissionLoopUnitBuilder.Build(
+                new List<Mission> { mission }, new[] { f.Tree }, f.Committed, 30.0, f.Source);
+            schedule = Assert.Single(set.UnitsByOwner.Values).RelaunchSchedule;
+            Assert.True(schedule.TryResolveActiveLaunch(23000.0 + 1000.0 * 21549.425, out _, out long last));
+            return last + 1;
+        }
+
+        // catches: a route that brings its own depot launching 16 times in 1000 days instead of 133, because the
+        // depot left in orbit was recorded on past the ship's wait.
+        [Fact]
+        public void ADepotLeftInOrbit_DoesNotForbidTheWait()
+        {
+            long up = DepotRouteLaunches(false, 0.0, out _);
+            long gone = DepotRouteLaunches(true, 0.0, out MissionRelaunchSchedule without);
+            long seen = DepotRouteLaunches(true, 4970.0, out MissionRelaunchSchedule with);
+            output.WriteLine("launches in 1000 days: no landing " + up + ", landing " + gone + ", with the depot beside " + seen);
+            Assert.NotNull(without.Landing?.Wait);
+            Assert.NotNull(with.Landing?.Wait);
+            Assert.Contains("playsOn=1", with.Landing.ToString());
+            Assert.True(up > 100);
+            Assert.True(seen >= 0.95 * up);
         }
 
         private static int AddStage(Flight f, double start, double end, bool lands = true)

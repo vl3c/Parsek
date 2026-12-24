@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using TwoBodyOrbit = Parsek.BallisticExtrapolator.TwoBodyOrbit;
 
 namespace Parsek
 {
@@ -26,14 +27,13 @@ namespace Parsek
                 return null;
             var landing = new LandingAfterLaps();
             AddMoonStays(landing, run, extraction, windows, committed);
-            AddDroppedStages(landing, run, extraction.LaunchBodyName, windows, committed);
             var hidden = new HashSet<int>();
             if (stationLock.State == StationLockState.Locked && stationLock.HaveDock)
                 hidden.UnionWith(StationApproachPlanBuilder.CollectAfterDockMembers(
                     tree, stationLock.Dock.BranchPointId, windows, committed, -1,
                     stationLock.RouteFocus, stationLock.Candidate.StationPid, stationLock.Candidate.StationGuid));
             string refusal = ReadLanding(
-                landing, run, tree, extraction, windows, committed, bodyInfo, hidden, out bool drawn);
+                landing, run, tree, extraction, windows, committed, bodyInfo, hidden);
             IReadOnlyList<GhostPlaybackLogic.LoopCut> leftOut = run.StaticCuts;
             if (landing.Wait != null
                 && !landing.Resolve(1 - run.RecordedRevs, MissionPeriodicity.MaxExtraLoiterRevs, run.PeriodSeconds,
@@ -42,15 +42,19 @@ namespace Parsek
                 leftOut = null;
                 landing.Resolve(1 - run.RecordedRevs, MissionPeriodicity.MaxExtraLoiterRevs, run.PeriodSeconds, 0.0);
             }
-            bool keepsRun = refusal == null || !drawn;
+            if (landing.Wait != null && !(leftOut?.Count > 0) && !landing.LandsWithChangedLaps())
+                refusal = "no changed number of laps brings its place back within "
+                    + (LandingWait.MaxWaitSeconds / 3600.0).ToString("F0", CultureInfo.InvariantCulture)
+                    + " hours, flying the way it was flown";
+            AddDroppedStages(landing, run, extraction.LaunchBodyName, tree, windows, committed, bodyInfo);
             if (!SuppressLogging && (refusal != null || landing.Wait != null))
                 ParsekLog.VerboseRateLimited("Mission", "landing-after-laps|" + mission.Id,
                     $"MissionLoopUnit: mission='{mission.Name}' tree={tree?.Id ?? "?"} landing after its laps: " +
                     (refusal == null
                         ? $"[{landing}] earlierLapsLeftOut={(leftOut?.Count ?? 0).ToString(CultureInfo.InvariantCulture)}"
-                        : refusal + (keepsRun ? "; not drawn, laps change as before" : "; every launch flies its recorded laps")),
+                        : refusal + "; every launch flies its recorded laps"),
                     60.0);
-            if (!keepsRun)
+            if (refusal != null)
                 return null;
             if (landing.IsEmpty)
                 return run;
@@ -67,39 +71,142 @@ namespace Parsek
             };
         }
 
-        // The dropped stages that ride a member and come down after the laps begin. A stage cut into several
-        // rows is one stage: it goes whole or not at all.
+        // The dropped stages that ride a member and come down after the laps begin or fly on beside the
+        // ship's wait. A stage cut into several rows is one stage: it goes whole or not at all.
         private static void AddDroppedStages(
-            LandingAfterLaps landing, PhasingKnobInput run, string launchBody,
-            Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows, IReadOnlyList<Recording> committed)
+            LandingAfterLaps landing, PhasingKnobInput run, string launchBody, RecordingTree tree,
+            Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows, IReadOnlyList<Recording> committed,
+            IBodyInfo bodyInfo)
         {
-            var stages = new Dictionary<string, DroppedStage>(StringComparer.Ordinal);
-            var rows = new List<int>();
+            var stages = new Dictionary<string, List<int>>(StringComparer.Ordinal);
             for (int i = 0; i < committed.Count; i++)
+                if (committed[i] != null && committed[i].IsDebris && !windows.ContainsKey(i)
+                    && windows.ContainsKey(committed[i].LoopSyncParentIdx))
+                    AddRow(stages, committed[i], i);
+            foreach (List<int> rows in stages.Values)
             {
-                Recording rec = committed[i];
-                if (rec == null || !rec.IsDebris || windows.ContainsKey(i) || !windows.ContainsKey(rec.LoopSyncParentIdx))
-                    continue;
-                rows.Add(i);
-                string key = StageKey(rec, i);
-                if (!stages.TryGetValue(key, out DroppedStage stage))
-                    stage = new DroppedStage { StartUT = double.PositiveInfinity, ContactUT = double.NaN };
-                stage.StartUT = Math.Min(stage.StartUT, rec.StartUT);
-                if (TryFindContact(rec, new GhostPlaybackLogic.LoopUnit.MemberWindow(rec.StartUT, rec.EndUT),
-                        run, run.RunStartUT, launchBody, out double contactUT, out _)
-                    && !(stage.ContactUT <= contactUT))
+                var stage = new DroppedStage
                 {
-                    stage.ContactUT = contactUT;
-                    stage.Parent = rec.LoopSyncParentIdx;
+                    Parent = committed[rows[0]].LoopSyncParentIdx,
+                    StartUT = double.PositiveInfinity, ContactUT = double.NaN, EndUT = double.NegativeInfinity,
+                };
+                foreach (int i in rows)
+                {
+                    Recording rec = committed[i];
+                    stage.StartUT = Math.Min(stage.StartUT, rec.StartUT);
+                    stage.EndUT = Math.Max(stage.EndUT, rec.EndUT);
+                    if (TryFindContact(rec, new GhostPlaybackLogic.LoopUnit.MemberWindow(rec.StartUT, rec.EndUT),
+                            run, run.RunStartUT, launchBody, out double contactUT, out _)
+                        && !(stage.ContactUT <= contactUT))
+                    {
+                        stage.ContactUT = contactUT;
+                        stage.Parent = rec.LoopSyncParentIdx;
+                    }
                 }
-                stages[key] = stage;
+                bool besideTheWait = landing.Wait != null
+                    && stage.StartUT < landing.Wait.HoldUT && stage.EndUT > landing.Wait.HoldUT + 1.0;
+                bool comesDown = !double.IsNaN(stage.ContactUT);
+                bool playsOn = besideTheWait && !comesDown
+                    && GoesOnAlone(rows, landing.Wait, tree, committed, bodyInfo);
+                foreach (int i in rows)
+                    if (playsOn)
+                        landing.AddPlaysOn(i, committed[i].RecordingId);
+                    else if (comesDown || besideTheWait)
+                        landing.AddDropped(i, stage);
             }
+        }
+
+        // One vessel's rows, however often its recording was cut.
+        private static void AddRow(Dictionary<string, List<int>> vessels, Recording rec, int index)
+        {
+            string key = StageKey(rec, index);
+            if (!vessels.TryGetValue(key, out List<int> rows))
+                vessels[key] = rows = new List<int>();
+            rows.Add(index);
+        }
+
+        /// <summary>
+        /// True when the vessel recorded in <paramref name="rows"/> only goes round one orbit from the ship's
+        /// wait to its own end, and nothing meets it, leaves it or breaks off it there. Such a vessel needs no place at any time: it can go on by itself while the ship waits. Pure.
+        /// </summary>
+        private static bool GoesOnAlone(
+            List<int> rows, LandingWait wait, RecordingTree tree, IReadOnlyList<Recording> committed, IBodyInfo bodyInfo)
+        {
+            var ids = new HashSet<string>(StringComparer.Ordinal);
+            foreach (int i in rows)
+                ids.Add(committed[i].RecordingId ?? "");
+            for (int i = 0; i < (tree?.BranchPoints?.Count ?? 0); i++)
+            {
+                BranchPoint bp = tree.BranchPoints[i];
+                if (bp != null && bp.UT > wait.HoldUT
+                    && (ids.Overlaps(bp.ParentRecordingIds) || ids.Overlaps(bp.ChildRecordingIds)))
+                    return false;
+            }
+            return GoesRoundOneOrbit(rows, wait, committed, bodyInfo);
+        }
+
+        private static bool StandsOnTheGround(List<int> rows, double fromUT, IReadOnlyList<Recording> committed)
+        {
             foreach (int i in rows)
             {
-                DroppedStage stage = stages[StageKey(committed[i], i)];
-                if (!double.IsNaN(stage.ContactUT))
-                    landing.AddDropped(i, stage);
+                Recording rec = committed[i];
+                if (rec.EndUT <= fromUT)
+                    continue;
+                double at = Math.Max(rec.StartUT, fromUT);
+                for (int s = 0; s < (rec.TrackSections?.Count ?? 0); s++)
+                {
+                    TrackSection sec = rec.TrackSections[s];
+                    if (sec.endUT <= at)
+                        continue;
+                    if (sec.startUT > at + 1.0 || (sec.environment != SegmentEnvironment.SurfaceStationary
+                            && sec.environment != SegmentEnvironment.SurfaceMobile))
+                        return false;
+                    at = sec.endUT;
+                }
+                if (at < rec.EndUT - 1.0)
+                    return false;
             }
+            return true;
+        }
+
+        private static bool GoesRoundOneOrbit(
+            List<int> rows, LandingWait wait, IReadOnlyList<Recording> committed, IBodyInfo bodyInfo)
+        {
+            OrbitSegment first = default;
+            bool found = false;
+            foreach (int i in rows)
+                found = found || GhostPlaybackLogic.TryFindFlownOrbitAt(committed[i], wait.HoldUT, out first);
+            if (!found || !TwoBodyOrbit.TryCreateFromSegmentStoredFrame(
+                    first, bodyInfo.GravParameter(first.bodyName), out TwoBodyOrbit orbit))
+                return false;
+            foreach (int i in rows)
+            {
+                // Every instant of it reads a recorded orbit, and the same one: its lead runs along that.
+                double at = Math.Max(committed[i].StartUT, wait.HoldUT);
+                double end = committed[i].EndUT - 1.0;
+                while (at < end)
+                {
+                    if (!GhostPlaybackLogic.TryFindFlownOrbitAt(committed[i], at, out OrbitSegment seg))
+                    {
+                        // The seam between two pieces belongs to neither.
+                        at += 1.0;
+                        if (!GhostPlaybackLogic.TryFindFlownOrbitAt(committed[i], at, out seg))
+                            return false;
+                    }
+                    if (seg.bodyName != first.bodyName || !TwoBodyOrbit.TryCreateFromSegmentStoredFrame(
+                            seg, bodyInfo.GravParameter(seg.bodyName), out TwoBodyOrbit piece))
+                        return false;
+                    foreach (double ut in new[] { at, at + LandingWait.MaxWaitSeconds })
+                    {
+                        piece.GetStateAtUT(ut, out Vector3d there, out _);
+                        orbit.GetStateAtUT(ut, out Vector3d expected, out _);
+                        if (!((there - expected).magnitude <= wait.MaxGapMeters))
+                            return false;
+                    }
+                    at = Math.Max(seg.endUT, at + 1.0);
+                }
+            }
+            return true;
         }
 
         private static string StageKey(Recording rec, int index)
@@ -158,15 +265,15 @@ namespace Parsek
         }
 
         // Finds the landing on the launch body, or on the body the run goes round, after the run, and the
-        // last whole orbit before it. Null with landing.Wait set, null without it when nothing lands there,
-        // else why the wait cannot be read. `drawn` = some such landing is drawn.
+        // last whole orbit before it. Null with landing.Wait set, null without it when no landing is drawn
+        // there, else why the wait cannot be read.
         private static string ReadLanding(
             LandingAfterLaps landing, PhasingKnobInput run, RecordingTree tree, in ConstraintExtraction extraction,
             Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows, IReadOnlyList<Recording> committed,
-            IBodyInfo bodyInfo, HashSet<int> hidden, out bool drawn)
+            IBodyInfo bodyInfo, HashSet<int> hidden)
         {
-            drawn = false;
             string body = null;
+            bool drawn = false, twoBodies = false;
             var landers = new List<KeyValuePair<double, int>>(); // contact UT, member
             foreach (var kv in windows)
             {
@@ -176,14 +283,15 @@ namespace Parsek
                     || !TryFindContact(
                         rec, kv.Value, run, run.RunEndUT, extraction.LaunchBodyName, out double contactUT, out string at))
                     continue;
-                if (body != null && body != at)
-                    return "it lands at two bodies";
+                twoBodies |= body != null && body != at;
                 body = at;
                 landers.Add(new KeyValuePair<double, int>(contactUT, kv.Key));
                 drawn |= !hidden.Contains(kv.Key);
             }
-            if (landers.Count == 0)
+            if (!drawn)
                 return null;
+            if (twoBodies)
+                return "it lands at two bodies";
             landers.Sort((a, b) => a.Key != b.Key ? a.Key.CompareTo(b.Key) : a.Value.CompareTo(b.Value));
 
             BodyOrbitLimits? limits = OrbitLimitsOf(bodyInfo, body);
@@ -201,10 +309,14 @@ namespace Parsek
             foreach (double ut in CollectDockEventUTs(tree, shipIds))
                 if (ut > last.startUT + 1.0 && ut < landers[0].Key)
                     return "it docks or undocks after its last whole orbit began";
+                // The station there is where the time says, not where the ground is.
+                else if (ut >= landers[0].Key && ShipIsUpAt(ut, shipIds, windows, committed))
+                    return "it docks or undocks in orbit after the landing";
             for (int i = 0; i < extraction.Constraints.Count; i++)
                 if (extraction.UT0 + extraction.Constraints[i].PhaseOffsetSeconds > wait.HoldUT)
                     return "it is timed to something after the landing";
             bool coasts = false;
+            var others = new Dictionary<string, List<int>>(StringComparer.Ordinal);
             foreach (int m in members)
             {
                 Recording rec = committed[m];
@@ -213,17 +325,38 @@ namespace Parsek
                 bool ship = shipIds.Contains(rec.RecordingId ?? "");
                 if (ship)
                     coasts |= GhostPlaybackLogic.MemberFliesOrbitAt(rec, wait.HoldUT);
-                // The other pieces would jump back by the wait when the clock goes on.
-                else if (!rec.IsDebris && !hidden.Contains(m)
-                    && windows[m].StartUT < wait.HoldUT - 1.0 && windows[m].EndUT > wait.HoldUT + 1.0)
+                else if (!rec.IsDebris && !hidden.Contains(m))
+                    AddRow(others, rec, m);
+            }
+            // Another ship would jump back by the wait when the clock goes on, unless it can play on.
+            var beside = new HashSet<int>();
+            foreach (List<int> rows in others.Values)
+            {
+                bool before = false, after = false;
+                foreach (int m in rows)
+                {
+                    before |= windows[m].StartUT < wait.HoldUT - 1.0;
+                    after |= windows[m].EndUT > wait.HoldUT + 1.0;
+                }
+                if (!before || !after)
+                    continue;
+                bool stands = StandsOnTheGround(rows, run.RunStartUT, committed);
+                if (!stands && !GoesOnAlone(rows, wait, tree, committed, bodyInfo))
                     return "another ship of the mission flies on beside it";
+                beside.UnionWith(rows);
+                foreach (int m in rows)
+                    if (stands)
+                        landing.AddStands(m);
+                    else
+                        landing.AddPlaysOn(m, committed[m].RecordingId);
             }
             if (!coasts)
                 return "the last whole orbit is not on rails";
             foreach (int m in members)
             {
                 Recording rec = committed[m];
-                if (rec != null && (shipIds.Contains(rec.RecordingId ?? "") || windows[m].StartUT >= wait.HoldUT - 1.0))
+                if (rec != null && !beside.Contains(m)
+                    && (shipIds.Contains(rec.RecordingId ?? "") || windows[m].StartUT >= wait.HoldUT - 1.0))
                     landing.Add(m, new GroundStretch
                     {
                         FromUT = wait.HoldUT + 0.5 * LandingWait.HoldBeforeEndSeconds,
@@ -233,6 +366,25 @@ namespace Parsek
             }
             landing.Wait = wait;
             return null;
+        }
+
+        // True when a drawn piece of the ship is off the ground at `ut`.
+        private static bool ShipIsUpAt(
+            double ut, HashSet<string> shipIds,
+            Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows, IReadOnlyList<Recording> committed)
+        {
+            foreach (var kv in windows)
+            {
+                Recording rec = committed[kv.Key];
+                if (rec == null || !shipIds.Contains(rec.RecordingId ?? "")
+                    || ut < kv.Value.StartUT - 1.0 || ut > kv.Value.EndUT + 1.0)
+                    continue;
+                int s = rec.TrackSections != null ? TrajectoryMath.FindTrackSectionForUT(rec.TrackSections, ut) : -1;
+                if (s < 0 || (rec.TrackSections[s].environment != SegmentEnvironment.SurfaceStationary
+                        && rec.TrackSections[s].environment != SegmentEnvironment.SurfaceMobile))
+                    return true;
+            }
+            return false;
         }
 
         // Where a piece is on the ground after `afterUT`, at the launch body or the one the run goes round:

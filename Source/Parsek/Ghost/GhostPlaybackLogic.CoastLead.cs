@@ -121,7 +121,29 @@ namespace Parsek
             in LoopUnit unit, double currentUT, double loopUT, IPlaybackTrajectory traj)
         {
             double lead = ComputeUnitCoastLeadSeconds(unit, currentUT, loopUT);
+            if (lead == 0.0)
+                lead = PlayOnLeadSeconds(unit, currentUT, loopUT, traj);
             return MemberTakesCoastLead(unit, currentUT, loopUT, traj, lead) ? lead : 0.0;
+        }
+
+        /// <summary>
+        /// The lead of a ship or stage left in orbit after the wait before another ship's landing
+        /// (<see cref="LandingAfterLaps.PlaysOn(string)"/>): the whole wait, so it goes on from where the
+        /// wait's own lead left it. 0 up to the wait's end, for everything else, and when the clock does not
+        /// read <paramref name="loopUT"/> now. Pure.
+        /// </summary>
+        internal static double PlayOnLeadSeconds(
+            in LoopUnit unit, double currentUT, double loopUT, IPlaybackTrajectory traj)
+        {
+            LandingAfterLaps landing = unit.RelaunchSchedule?.Landing;
+            if (landing?.Wait == null || !(loopUT > landing.Wait.HoldUT) || !landing.PlaysOn(traj.RecordingId)
+                || !unit.Launches.TryGetActiveTiming(currentUT, out _, out LaunchTimingEntry timing))
+                return 0.0;
+            SpanLoopFrame frame = ComputeUnitLoopFrame(unit, currentUT);
+            if (!frame.Resolved || Math.Abs(frame.LoopUT - loopUT) > CoastLeadAgreeSeconds)
+                return 0.0;
+            double wait = unit.RelaunchSchedule.LandingWaitSeconds(timing);
+            return wait > 0.0 ? wait : 0.0;
         }
 
         /// <summary>True when a member drawn at <paramref name="loopUT"/> reads its own recorded orbit
@@ -229,7 +251,30 @@ namespace Parsek
                     new[] { arrival }, segment.startUT, segment.endUT, loopUT, ref startUT, ref endUT);
             if (!TryGetActiveCoastHolds(unit, currentUT, out IReadOnlyList<LoopInsert> inserts))
                 return false;
+            LandingAfterLaps landing = unit.RelaunchSchedule?.Landing;
+            if (landing?.Wait != null && landing.PlaysOn(committedIndex))
+                return WidenBoundsByPlayOn(
+                    inserts, landing.Wait.HoldUT, segment.startUT, segment.endUT, loopUT, ref startUT, ref endUT);
             return WidenBoundsByHolds(inserts, segment.startUT, segment.endUT, loopUT, ref startUT, ref endUT);
+        }
+
+        /// <summary>The bounds of <see cref="TryWidenCoastHoldBounds"/> for a ship that plays on after the
+        /// wait at <paramref name="holdUT"/>: its epoch shift stays the one from before the wait, so
+        /// whatever ends or starts after the hold does so later by the wait. Pure.</summary>
+        internal static bool WidenBoundsByPlayOn(
+            IReadOnlyList<LoopInsert> inserts, double holdUT, double segmentStartUT, double segmentEndUT,
+            double loopUT, ref double startUT, ref double endUT)
+        {
+            if (!(loopUT >= segmentStartUT && loopUT <= segmentEndUT) || !(segmentEndUT > holdUT))
+                return false;
+            double seconds = 0.0;
+            for (int i = 0; i < inserts.Count; i++)
+                if (inserts[i].Holds && inserts[i].Applies && inserts[i].AtUT == holdUT)
+                    seconds += inserts[i].Seconds;
+            if (segmentStartUT > holdUT)
+                startUT += seconds;
+            endUT += seconds;
+            return seconds > 0.0;
         }
 
         /// <summary>The bounds of <see cref="TryWidenCoastHoldBounds"/> over a launch's waits: a hold

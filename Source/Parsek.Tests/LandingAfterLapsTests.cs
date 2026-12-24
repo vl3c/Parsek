@@ -16,7 +16,7 @@ namespace Parsek.Tests
     /// time, the recorded instant and the planet's day, never the product's.
     /// </summary>
     [Collection("Sequential")]
-    public class LandingAfterLapsTests : IDisposable
+    public partial class LandingAfterLapsTests : IDisposable
     {
         private const double Day = 21549.425, Mu = StationMeetingPointTests.KerbinMu, Radius = 600000.0;
         private const double RunStart = 500.0, DockUT = 13000.0, UndockUT = 13500.0,
@@ -132,9 +132,9 @@ namespace Parsek.Tests
 
         private static PhasingKnobInput Keep(
             List<Recording> committed, PhasingKnobInput run, ConstraintExtraction extraction,
-            Dictionary<int, MemberWindow> windows = null)
+            Dictionary<int, MemberWindow> windows = null, RecordingTree tree = null)
             => MissionLoopUnitBuilder.KeepLandingInPlace(
-                run, new Mission("m", "t", "laps"), new RecordingTree { Id = "t" }, extraction, default(StationLockResult),
+                run, new Mission("m", "t", "laps"), tree ?? new RecordingTree { Id = "t" }, extraction, default(StationLockResult),
                 windows ?? Enumerable.Range(0, committed.Count).ToDictionary(
                     i => i, i => new MemberWindow(committed[i].StartUT, committed[i].EndUT)),
                 committed, new Bodies());

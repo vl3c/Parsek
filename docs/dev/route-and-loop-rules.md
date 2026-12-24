@@ -295,7 +295,7 @@ recorded, confirmed on the simulator (example 2, 12-23 19:59).
 
 | | As flown (loops) | Ideal (routes) |
 |---|---|---|
-| **Today** | Waits for whole turns of the body, with the station it leaves also back near its recorded place (when the undock is in the replayed part; not flown yet). After added or left out laps it circles once more in its last orbit, less than one lap from a round level orbit, a few laps from a slightly stretched one (2.5 seen) and at most 24 hours from a tilted one, and lands on its place (built 12-24, not flown yet). Without such an orbit it flies only the recorded laps. A dropped stage that would come down beside its place is not drawn on that launch. | Same. |
+| **Today** | Waits for whole turns of the body, with the station it leaves also back near its recorded place (when the undock is in the replayed part; not flown yet). After added or left out laps it circles once more in its last orbit, less than one lap from a round level orbit, a few laps from a slightly stretched one (2.5 seen) and at most 24 hours from a tilted one, and lands on its place (built 12-24, not flown yet). The wait ends on a pass in the recorded direction, at most 5 degrees off. Without such an orbit or pass, or with a dock in orbit after the landing, it flies only the recorded laps. A depot left in orbit simply flies on. A dropped stage that would come down beside its place is not drawn on that launch. | Same. |
 | **Decided** | Landing stays exactly on its recorded ground (general rule). | Landings stay exact (12-23 17:10 and 19:12). |
 | **Open** | "Within one lap" (12-23 23:15) is true for low orbits. Exactly it is once per beat of the lap and the day: 2.9 laps at 2,000 km over Kerbin, 36 laps (35 days) at 2,800 km. | The same. |
 

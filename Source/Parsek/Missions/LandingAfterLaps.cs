@@ -27,6 +27,11 @@ namespace Parsek
         /// The landing itself is exact at any value.</summary>
         internal const double MaxGapShare = 0.02;
 
+        /// <summary>How far the course of the ship may lie off the course its recorded way down begins with.
+        /// A tilted orbit passes every place twice a lap, northbound and southbound; only one of the two is
+        /// the way it was flown. The limit costs hardly a launch down from ten degrees and up to three.</summary>
+        internal const double MaxTurnDegrees = 5.0;
+
         /// <summary>The hold sits this long before the orbit's recorded end: the clock must still read the
         /// orbit while it waits.</summary>
         internal const double HoldBeforeEndSeconds = 1e-3;
@@ -39,6 +44,7 @@ namespace Parsek
 
         private readonly TwoBodyOrbit orbit;
         private readonly Vector3d place;
+        private readonly Vector3d course;
         private readonly double turnRate;
         private readonly double shipRate;
 
@@ -46,10 +52,12 @@ namespace Parsek
         internal readonly double LapSeconds;
         internal readonly double MaxGapMeters;
 
-        private LandingWait(in TwoBodyOrbit orbit, double holdUT, Vector3d place, double turnRate, double shipRate)
+        private LandingWait(
+            in TwoBodyOrbit orbit, double holdUT, Vector3d place, Vector3d course, double turnRate, double shipRate)
         {
             this.orbit = orbit;
             this.place = place;
+            this.course = course;
             this.turnRate = turnRate;
             this.shipRate = shipRate;
             HoldUT = holdUT;
@@ -84,13 +92,14 @@ namespace Parsek
                 reason = "the last orbit keeps its place over the ground";
                 return null;
             }
-            return new LandingWait(orbit, holdUT, position, turnRate, shipRate);
+            return new LandingWait(orbit, holdUT, position, velocity, turnRate, shipRate);
         }
 
         /// <summary>
         /// How long a ship that is <paramref name="shiftSeconds"/> later than recorded (negative = earlier)
         /// goes on round its last orbit: the first pass within <see cref="MaxGapMeters"/> of the place its
-        /// way down begins, which the planet carries along. 0 for a ship on time. False with the best pass's
+        /// way down begins, which the planet carries along, and within <see cref="MaxTurnDegrees"/> of the
+        /// course it left there on. 0 for a ship on time. False with the best pass's
         /// <paramref name="gapMeters"/> when no pass within <see cref="MaxWaitSeconds"/> is near enough. Pure.
         /// </summary>
         internal bool TryRead(double shiftSeconds, out double waitSeconds, out double gapMeters)
@@ -113,10 +122,10 @@ namespace Parsek
                 first += between;
             for (double guess = first; guess <= MaxWaitSeconds; guess += between)
             {
-                double wait = SettlePass(turned, guess, out double gap);
+                double wait = SettlePass(turned, guess, out double gap, out double turnDegrees);
                 if (!(wait >= 0.0) || wait > MaxWaitSeconds)
                     continue;
-                if (gap <= MaxGapMeters)
+                if (gap <= MaxGapMeters && turnDegrees <= MaxTurnDegrees)
                 {
                     waitSeconds = wait;
                     gapMeters = gap;
@@ -128,16 +137,18 @@ namespace Parsek
             return false;
         }
 
-        // The instant near `wait` at which ship and place are closest; not a number when it does not settle.
-        private double SettlePass(double turned, double wait, out double gap)
+        // The instant near `wait` at which ship and place are closest, with how far apart they and their
+        // courses are then; not a number when it does not settle.
+        private double SettlePass(double turned, double wait, out double gap, out double turnDegrees)
         {
             gap = double.NaN;
+            turnDegrees = double.NaN;
             for (int i = 0; i < PassSteps; i++)
             {
                 orbit.GetStateAtUT(HoldUT + wait, out Vector3d p, out Vector3d v);
                 double angle = turned + turnRate * wait;
                 double c = Math.Cos(angle), s = Math.Sin(angle);
-                var target = new Vector3d(c * place.x - s * place.y, s * place.x + c * place.y, place.z);
+                Vector3d target = Turn(place, c, s);
                 Vector3d off = target - p;
                 var closing = new Vector3d(v.x + turnRate * target.y, v.y - turnRate * target.x, v.z);
                 double speedSquared = Vector3d.Dot(closing, closing);
@@ -147,12 +158,17 @@ namespace Parsek
                 if (Math.Abs(step) <= PassSettledSeconds)
                 {
                     gap = Length(off);
+                    double cosine = Vector3d.Dot(Turn(course, c, s), v) / (Length(course) * Length(v));
+                    turnDegrees = Math.Acos(Math.Max(-1.0, Math.Min(1.0, cosine))) * 180.0 / Math.PI;
                     return wait;
                 }
                 wait += step;
             }
             return double.NaN;
         }
+
+        private static Vector3d Turn(Vector3d v, double cos, double sin)
+            => new Vector3d(cos * v.x - sin * v.y, sin * v.x + cos * v.y, v.z);
 
         private static double Length(Vector3d v) => Math.Sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
 
@@ -177,15 +193,18 @@ namespace Parsek
         public bool TurnsConics;
     }
 
-    /// <summary>A dropped stage that comes down after the laps begin. It cannot wait for its place, and it
-    /// leaves the ship where the ship is, so it is drawn only by launches that bring it down on its
-    /// place.</summary>
+    /// <summary>A dropped stage that comes down after the laps begin, or that flies on beside the ship while
+    /// it waits and cannot go on by itself. It cannot wait for its place, and it leaves the ship where the
+    /// ship is, so it is drawn only by launches that bring it down on its place and do not wait beside
+    /// it.</summary>
     internal struct DroppedStage
     {
         /// <summary>The member it rides, whose stretches it is drawn on.</summary>
         public int Parent;
         public double StartUT;
+        /// <summary>Not a number for one that does not come down.</summary>
         public double ContactUT;
+        public double EndUT;
     }
 
     /// <summary>What the flight after a schedule's changed laps does with the ground: the stretches that
@@ -195,6 +214,11 @@ namespace Parsek
         private readonly Dictionary<int, List<GroundStretch>> stretches = new Dictionary<int, List<GroundStretch>>();
 
         private readonly Dictionary<int, DroppedStage> dropped = new Dictionary<int, DroppedStage>();
+
+        // By committed index and by recording id: a drawing asks with what it has at hand.
+        private readonly HashSet<int> playsOn = new HashSet<int>();
+        private readonly HashSet<string> playsOnIds = new HashSet<string>(StringComparer.Ordinal);
+        private readonly HashSet<int> stands = new HashSet<int>();
 
         /// <summary>Null when the flight does not land where its laps count.</summary>
         internal LandingWait Wait;
@@ -208,6 +232,26 @@ namespace Parsek
         internal void AddDropped(int index, DroppedStage stage) => dropped[index] = stage;
 
         internal bool TryGetDropped(int index, out DroppedStage stage) => dropped.TryGetValue(index, out stage);
+
+        /// <summary>A ship or stage left on one orbit, which nothing meets again: while the ship waits it
+        /// goes round with it, and afterwards it stays ahead of its recording by that wait
+        /// (<see cref="GhostPlaybackLogic.PlayOnLeadSeconds"/>).</summary>
+        internal void AddPlaysOn(int index, string recordingId)
+        {
+            playsOn.Add(index);
+            if (!string.IsNullOrEmpty(recordingId))
+                playsOnIds.Add(recordingId);
+        }
+
+        /// <summary>A ship that stands on the ground through the changed laps and the wait: it stands where
+        /// it was recorded at every instant, however late the launch is.</summary>
+        internal void AddStands(int member) => stands.Add(member);
+
+        internal bool Stands(int member) => stands.Contains(member);
+
+        internal bool PlaysOn(int index) => playsOn.Contains(index);
+
+        internal bool PlaysOn(string recordingId) => recordingId != null && playsOnIds.Contains(recordingId);
 
         internal void Add(int member, GroundStretch stretch)
         {
@@ -232,6 +276,15 @@ namespace Parsek
 
         /// <summary>True when a launch with <paramref name="changedLaps"/> comes down in place. Pure.</summary>
         internal bool LandsWith(long changedLaps) => !double.IsNaN(WaitSeconds(changedLaps));
+
+        /// <summary>True when some launch may change its laps and still come down in place. Pure.</summary>
+        internal bool LandsWithChangedLaps()
+        {
+            for (long i = 0; i < (waits?.Length ?? 0); i++)
+                if (firstShift + i != 0 && !double.IsNaN(waits[i]))
+                    return true;
+            return false;
+        }
 
         /// <summary>The wait before the landing of such a launch: 0 without a landing. Pure.</summary>
         internal double WaitSeconds(long changedLaps)
@@ -270,7 +323,9 @@ namespace Parsek
         public override string ToString()
             => "landingWait=[" + (Wait != null ? Wait.ToString() : "none") + "] groundStretches="
                 + stretches.Count.ToString(CultureInfo.InvariantCulture)
-                + " droppedStages=" + dropped.Count.ToString(CultureInfo.InvariantCulture);
+                + " droppedStages=" + dropped.Count.ToString(CultureInfo.InvariantCulture)
+                + " playsOn=" + playsOn.Count.ToString(CultureInfo.InvariantCulture)
+                + " stands=" + stands.Count.ToString(CultureInfo.InvariantCulture);
     }
 
     internal sealed partial class MissionRelaunchSchedule
@@ -332,12 +387,18 @@ namespace Parsek
             if (Landing == null || !Landing.TryGetDropped(index, out DroppedStage stage)
                 || !TryGetLaunchTiming(cycleIndex, out LaunchTimingEntry timing))
                 return false;
-            double beside = ChangedSecondsBefore(timing, stage.ContactUT)
-                - GroundRestoredSeconds(stage.Parent, stage.ContactUT, cycleIndex);
+            bool lands = !double.IsNaN(stage.ContactUT);
             bool acrossTheWait = Landing.Wait != null
-                && stage.StartUT < Landing.Wait.HoldUT && stage.ContactUT > Landing.Wait.HoldUT
-                && Landing.WaitSeconds(timing.KeptRevs - knob.RecordedRevs) > 0.0;
-            return acrossTheWait || LoopTurnBack.IsUsableOffset(beside);
+                && stage.StartUT < Landing.Wait.HoldUT
+                && (lands ? stage.ContactUT : stage.EndUT) > Landing.Wait.HoldUT
+                && LandingWaitSeconds(timing) > 0.0;
+            return acrossTheWait
+                || (lands && LoopTurnBack.IsUsableOffset(ChangedSecondsBefore(timing, stage.ContactUT)
+                    - GroundRestoredSeconds(stage.Parent, stage.ContactUT, cycleIndex)));
         }
+
+        /// <summary>The wait before the landing of a launch with <paramref name="timing"/>. Pure.</summary>
+        internal double LandingWaitSeconds(in LaunchTimingEntry timing)
+            => Landing != null ? Landing.WaitSeconds(timing.KeptRevs - knob.RecordedRevs) : 0.0;
     }
 }
