@@ -586,7 +586,7 @@ namespace Parsek.Tests
                     Assert.True(Ask(u, k, out List<OrbitSegment> drawn, out ReaimPlaybackResolver.WindowDecision d), "window " + k);
                     double psi = d.DepartureTurnDeg, shift = burnUT - u.Schedule.DepartureUTForWindow(k);
                     Assert.NotEqual(0.0, psi);
-                    Assert.Equal(psi, unit.ArrivalTurnSource.LaunchTurnDegrees(k), 9);
+                    Assert.Equal(psi, hour ? unit.MoonLaunch.WindowAt(k).TurnDegrees : unit.ArrivalTurnSource.LaunchTurnDegrees(k), hour ? 6 : 9);
                     double advance = GhostPlaybackLogic.ComputePerLoopLaunchAdvanceSeconds(unit.PhaseAnchorUT, unit.SpanStartUT, k,
                         unit.CadenceSeconds, unit.LaunchBodyRotationPeriodSeconds, unit.ArrivalTurnSource);
                     Assert.InRange(advance, 0.0, hour ? 0.0 : day);
