@@ -195,6 +195,9 @@ namespace Parsek
         /// stands on the turned path. The start grid is then that of its passes, and no other rung is
         /// flown. Null for a run that is not turned.</summary>
         public ITurnedLaunchGrid Overhead;
+        /// <summary>A mission loop's chain: counted from its anchor for good, never from a saved base, and
+        /// nothing is owed for a run that is not flown.</summary>
+        public bool IsLoop;
         /// <summary>With no good launch in reach the chain parks and searches on.</summary>
         public bool Parks => MeetsNext || Overhead != null;
         /// <summary>The launches are counted from the floor alone, with no saved base: the ship waits
@@ -546,7 +549,7 @@ namespace Parsek
             return true;
         }
 
-        private static StationLadderStrict ToStrict(PhaseConstraint c, double ut0, StationOverhead passes = null)
+        private static StationLadderStrict ToStrict(PhaseConstraint c, double ut0, ITurnedLaunchGrid passes = null)
         {
             // With no lead stretch the ship cannot take up an error, and a ladder always has a
             // launch without one (the destination's own grid at the latest).
@@ -637,14 +640,17 @@ namespace Parsek
         /// The schedule of a flight from the ground to <paramref name="station"/>: every launch on a
         /// pass of <paramref name="overhead"/>, spaced and numbered like every other chain;
         /// <paramref name="next"/> is the leg on to one more station, null for none, and
-        /// <paramref name="loopChain"/> counts them as a loop's (<see cref="StationLadderInput.LoopChain"/>). False
+        /// <paramref name="loopChain"/> counts them as a loop's (<see cref="StationLadderInput.LoopChain"/>).
+        /// <paramref name="spanSeconds"/> is the recorded run's length, asked for only when a launch can wait
+        /// before its dock (<see cref="MoonMeeting"/>). False
         /// when the input is degenerate. Pure apart from one Verbose line.
         /// </summary>
         internal static bool TryBuildOverheadSchedule(
-            in PhaseConstraint station, StationOverhead overhead, double ut0, double floorUT,
+            in PhaseConstraint station, ITurnedLaunchGrid overhead, double ut0, double floorUT,
             out MissionRelaunchSchedule schedule, double minSpacingSeconds,
             IReadOnlyList<StationCommittedLaunch> committedLaunches, StationLadderBase ladderBase,
-            string tag, double buildUT = double.NaN, StationLegOn next = null, bool loopChain = false)
+            string tag, double buildUT = double.NaN, StationLegOn next = null, double spanSeconds = double.NaN,
+            bool isLoop = false, bool loopChain = false)
         {
             schedule = null;
             if (overhead == null || !IsValidLadderStation(station)
@@ -664,6 +670,8 @@ namespace Parsek
                 Overhead = overhead,
                 LoopChain = loopChain,
                 LoopSearchSeconds = LoopLongestWaitSeconds,
+                IsLoop = isLoop,
+                SpanSeconds = spanSeconds,
                 CapSeconds = WaitCapSeconds,
                 Rule = LaunchRule,
                 Tag = string.IsNullOrEmpty(tag) ? "?" : tag,

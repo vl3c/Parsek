@@ -48,7 +48,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.OrbitToLanding, Route, "karen-ground-to-ground").Refused("MissingRouteProof"),
             Row(Situations.PlanetToOwnMoon, Loop, "plock-karen-landing").Meets(),
             Row(Situations.PlanetToOwnMoon, Route, "plock-karen-landing").Refused("MissingRouteProof"),
-            Row(Situations.MoonToMoon, Loop, "hale-ovok-eeloo").Gap(S7, EdgeJump(506), Jump(96300)),
+            Row(Situations.MoonToMoon, Loop, "hale-ovok-eeloo").Gap(S7, EdgeJump(9.55)),
             Row(Situations.MoonToMoon, Route, "hale-ovok-eeloo").Refused("MissingRouteProof"),
             Row(Situations.MoonToMoon, Loop, "slate-station-tekto-station").Gap(S7, Dock(7.84e5), EdgeJump(19.5), Jump(1.23e6)),
             Row(Situations.MoonToMoon, Route, "slate-station-tekto-station").Gap(S7, EdgeJump(0.949), Jump(1.24e6)),
@@ -120,6 +120,8 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.PlanetToTiltedMoon, Loop, "sarnus-ovok-orbit").Meets(),
             Row(Situations.PlanetToTiltedMoon, Route, "sarnus-ovok-orbit").Refused("MissingRouteProof"),
         };
+
+        internal static IEnumerable<MatrixRow> AllRows => Rows;
 
         public static IEnumerable<object[]> Keys => Rows.Select(r => new object[] { r.Key });
 

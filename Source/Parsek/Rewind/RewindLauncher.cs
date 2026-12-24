@@ -886,6 +886,11 @@ namespace Parsek
                 RewindContext.SetRewindSaveLedgerHeldThroughUT(
                     LedgerHeldWindow.ReadSavedFromScenarios(game.scenarios));
 
+                // Same reason: the splice below puts the session's ledger in the node OnLoad
+                // reads, and only the rewind save's own names the timeline it was written on.
+                RewindContext.SetRewindSaveLedger(ParsekScenario.SavedLedgerNode(
+                    RevertInterceptor.FindParsekScenarioProtoNode(game)));
+
                 // The replay-scope latch the rewind save carries: a recording that replayed when
                 // that save was written replays again from its UT, even after a load since
                 // reset memory's latch (archived todo REPLAY-SCOPE-LOST-ON-SAVE-LOAD). Memory's is kept.

@@ -34,10 +34,10 @@ namespace Parsek
         /// start it is another flight, and an old launch would leave the wrong place. The list is the last
         /// published schedule's own, read-only here.</summary>
         internal static IReadOnlyList<StationCommittedLaunch> For(
-            string missionId, double minSpacingSeconds, double recordedStartUT = double.NaN)
+            string missionId, double minSpacingSeconds, double recordedStartUT = double.NaN, string chain = null)
         {
             if (string.IsNullOrEmpty(missionId)
-                || !byMission.TryGetValue(missionId, out Entry entry))
+                || !byMission.TryGetValue(KeyOf(missionId, chain), out Entry entry))
                 return null;
             if (!entry.RecordedStartUT.Equals(recordedStartUT))
                 return null;
@@ -63,11 +63,11 @@ namespace Parsek
         /// launches follow from the prefix's last one by the spacing alone.</summary>
         internal static void Publish(
             string missionId, double minSpacingSeconds, List<StationCommittedLaunch> resolvedLaunches,
-            double recordedStartUT = double.NaN)
+            double recordedStartUT = double.NaN, string chain = null)
         {
             if (string.IsNullOrEmpty(missionId) || resolvedLaunches == null)
                 return;
-            byMission[missionId] = new Entry
+            byMission[KeyOf(missionId, chain)] = new Entry
             {
                 MinSpacingSeconds = minSpacingSeconds,
                 RecordedStartUT = recordedStartUT,
@@ -114,10 +114,29 @@ namespace Parsek
                 runs.Remove(missionId);
         }
 
+        /// <summary>Names a loop's chain of launches by what its flights are counted from: the start of the
+        /// recorded run and the earliest launch. A loop has no saved base, so launches kept as they left are
+        /// only its own while both are the same, and a loop that changed its timing rules builds two chains
+        /// on every rebuild.</summary>
+        internal static string LoopChain(double recordedStartUT, double floorUT)
+            => recordedStartUT.ToString("R", CultureInfo.InvariantCulture) + "|" + floorUT.ToString("R", CultureInfo.InvariantCulture);
+
+        // A mission id holds no line break.
+        private static string KeyOf(string missionId, string chain)
+            => string.IsNullOrEmpty(chain) ? missionId : missionId + "\n" + chain;
+
         /// <summary>Drops one mission's launches (<see cref="StationLoopCancel.ForgetTrialBuild"/>).</summary>
         internal static void Forget(string missionId)
         {
-            byMission.Remove(missionId);
+            if (string.IsNullOrEmpty(missionId))
+                return;
+            var gone = new List<string>();
+            foreach (string key in byMission.Keys)
+                if (string.Equals(key, missionId, StringComparison.Ordinal)
+                    || key.StartsWith(missionId + "\n", StringComparison.Ordinal))
+                    gone.Add(key);
+            foreach (string key in gone)
+                byMission.Remove(key);
             ForgetRun(missionId);
         }
 

@@ -452,6 +452,42 @@ namespace Parsek.Tests
             Assert.Equal(200.0, slide.LastPointUT, 9);
         }
 
+        [Theory]
+        // where the recording has samples, or none that cover the time, the aimed orbit places the marker
+        [InlineData("Samples", "None", "AimedOrbit", "None")]
+        [InlineData("None", "NoSamples", "AimedOrbit", "None")]
+        [InlineData("None", "OutsideSamples", "AimedOrbit", "None")]
+        [InlineData("None", "RelativeNotCovered", "AimedOrbit", "None")]
+        [InlineData("None", "RelativeEndpointWithoutShadow", "AimedOrbit", "None")]
+        // the recording's own tail stays, and so does the stock icon on a conic and a time outside the flight
+        [InlineData("OrbitTail", "None", "OrbitTail", "None")]
+        [InlineData("TailSlide", "None", "TailSlide", "None")]
+        [InlineData("None", "CheckpointSection", "None", "CheckpointSection")]
+        [InlineData("None", "OutsideRecording", "None", "OutsideRecording")]
+        [InlineData("None", "RecordingNull", "None", "RecordingNull")]
+        public void OnAimedOrbit_TakesThePlaceOfTheRecordedSamplesOnly(
+            string source, string refusal, string expectedSource, string expectedRefusal)
+        {
+            // catches: a marker left on the path of the recorded flight over a coast that is aimed again.
+            var recorded = new GhostMapPlacementResolver.PlacementPlan
+            {
+                Source = (GhostMapPlacementResolver.PlacementSource)Enum.Parse(typeof(GhostMapPlacementResolver.PlacementSource), source),
+                Refusal = (GhostMapPlacementResolver.PlacementRefusal)Enum.Parse(typeof(GhostMapPlacementResolver.PlacementRefusal), refusal),
+                BodyName = "Kerbin",
+            };
+            var aimed = new OrbitSegment { bodyName = "Sun", startUT = 100, endUT = 200, semiMajorAxis = 2e10 };
+
+            GhostMapPlacementResolver.PlacementPlan plan = GhostMapPlacementResolver.OnAimedOrbit(recorded, aimed);
+            Assert.Equal(expectedSource, plan.Source.ToString());
+            Assert.Equal(expectedRefusal, plan.Refusal.ToString());
+            Assert.Equal(expectedSource == "AimedOrbit" ? "Sun" : "Kerbin", plan.BodyName);
+
+            // Drawn as recorded, or held at the end of a landing: untouched.
+            Assert.Equal(source, GhostMapPlacementResolver.OnAimedOrbit(recorded, null).Source.ToString());
+            recorded.SurfaceHold = true;
+            Assert.Equal(source, GhostMapPlacementResolver.OnAimedOrbit(recorded, aimed).Source.ToString());
+        }
+
         [Fact]
         public void Plan_NullRecordingOrNonFiniteUT_Refuses()
         {
@@ -817,13 +853,21 @@ namespace Parsek.Tests
             foreach (string text in new[] { flight, trackingStation })
             {
                 Assert.Contains("new GhostMapPlacementResolver(", text);
-                Assert.Contains("placementResolver.TryResolve(", text);
                 Assert.DoesNotContain("GetWorldSurfacePosition(", text);
                 Assert.DoesNotContain("BracketPointAtUT(", text);
                 Assert.DoesNotContain("InterpolatePoints(", text);
                 Assert.DoesNotContain("TryGetTailWorldPosition(", text);
                 Assert.DoesNotContain("TryGetTailSlideWorldPosition(", text);
             }
+            Assert.Contains("placementResolver.TryResolve(", trackingStation);
+            // The flight map's two heads, the plain marker's and an overlapping copy's.
+            Assert.Equal(2, Regex.Matches(flight, @"\breturn resolver\.TryResolve\(").Count);
+            Assert.Contains("TryResolvePrimaryHead(\n                placementResolver,", flight.Replace("\r", ""));
+            // Every one of them, and the stock icon's pass, asks for the orbit of a launch that is aimed again.
+            Assert.Equal(2, Regex.Matches(flight, @"GhostMapPresence\.AimedOrbitAt\(").Count);
+            Assert.Equal(2, Regex.Matches(trackingStation, @"GhostMapPresence\.AimedOrbitAt\(").Count);
+            Assert.Single(Regex.Matches(StripComments(File.ReadAllText(Path.Combine(
+                root, "Source", "Parsek", "Controllers", "GhostIconPlacementPass.cs"))), @"GhostMapPresence\.AimedOrbitAt\("));
             Assert.Contains("placementResolver.TryResolveMeshPose(", flight);
             // A refusal rides the drawn polyline through the shared decision in both scenes.
             Assert.Contains("GhostMapPlacementResolver.ShouldAttemptPolylineRide(", flight);

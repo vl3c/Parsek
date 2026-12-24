@@ -82,7 +82,7 @@ tier = "operator"
 description = "LSD-9 (todo ROUTES-FINISH-1-0-6 C3, lock plan step 2a, owner ruling Q6), LIVE-PROVEN 2026-12-20: on bdock-redock-transfer-recorded the tree's mission trimmed to its one tug leg (undock from Station B, dock with B again) is looped; its only constraint is Station B, so it builds the lone station schedule (scheduled=yes, zeroDrift=yes, leftover 0.00 s at the first launch) and runs on Station B's windows: the first launch about UT 4554.84, the next one station lap (1957.13 s) later."
 instanceProfile = "stock-minimal"
 tags = ["missions", "loop", "station-phase-lock", "lone-station", "dock", "LSD-9",
-        "pending-flight"]
+        "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/bdock-redock-transfer-recorded"

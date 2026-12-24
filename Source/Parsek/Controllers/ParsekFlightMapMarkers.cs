@@ -552,27 +552,13 @@ namespace Parsek
                         sampleUT = effUT;
                     }
 
-                    // M4b: derotate body-fixed marker sampling by the member's per-launch shift
-                    // (0 for non-members / knob-less schedules).
-                    double markerBodyFixedShift =
-                        GhostPlaybackLogic.ComputeUnitMemberBodyFixedShiftSeconds(
-                            kvp.Key, currentUT, sampleUT, flight.Engine.CurrentLoopUnits);
-
-                    // Loop turn-back: a looping recording's body-fixed stretch on an orbit-only
-                    // body is turned back by the replay offset, as the flight positioner draws it.
-                    LoopTurnBack markerTurnBack =
-                        GhostPlaybackLogic.ResolveSampleLoopTurnBack(
-                            kvp.Key, currentUT, sampleUT, committed,
-                            flight.Engine.CurrentLoopUnits, markerLoopTurnBackCache);
-
                     bool placed = TryComputeGhostWorldPosition(
                         kvp.Key,
                         committed,
                         sampleUT,
+                        currentUT,
                         out markerPos,
-                        out GhostMapPlacementResolver.PlacementRefusal refusal,
-                        markerBodyFixedShift,
-                        markerTurnBack);
+                        out GhostMapPlacementResolver.PlacementRefusal refusal);
 
                     // Ride the conic-anchored polyline: while the trajectory polyline owns this phase, the
                     // labeled marker (icon + label) sits ON the drawn burn line instead of the body-fixed
@@ -701,15 +687,10 @@ namespace Parsek
                     double headUT = GhostPlaybackLogic.ResolveTrackingStationSampleUT(
                         kvp.Key, recDiag.StartUT, recDiag.EndUT, currentUT,
                         flight.Engine.CurrentLoopUnits, out bool _);
-                    // The shifts the marker and the flight ghost take: without them the gap of a
+                    // With the turns the marker and the flight ghost take: without them the gap of a
                     // loop with added or cut laps reads the knob's own turn.
                     if (TryComputeGhostWorldPosition(
-                            kvp.Key, committed, headUT, out Vector3 trajPos, out _,
-                            GhostPlaybackLogic.ComputeUnitMemberBodyFixedShiftSeconds(
-                                kvp.Key, currentUT, headUT, flight.Engine.CurrentLoopUnits),
-                            GhostPlaybackLogic.ResolveSampleLoopTurnBack(
-                                kvp.Key, currentUT, headUT, committed,
-                                flight.Engine.CurrentLoopUnits, markerLoopTurnBackCache)))
+                            kvp.Key, committed, headUT, currentUT, out Vector3 trajPos, out _))
                     {
                         Vector3 meshXform = state.ghost.transform.position;
                         double meshVsTraj = (meshXform - trajPos).magnitude;
@@ -885,7 +866,7 @@ namespace Parsek
             bool placed = TryResolveOverlapInstanceHead(
                 placementResolver, committed, recordingIndex, headUT, currentUT,
                 flight.Engine.CurrentLoopUnits, markerLoopTurnBackCache, ref cachedIdx,
-                out GhostMapPlacementResolver.GhostMapPlacement placement);
+                out GhostMapPlacementResolver.GhostMapPlacement placement, cycle);
             mapMarkerCachedIndices[recordingIndex] = cachedIdx;
             if (!placed
                 && !GhostMapPlacementResolver.ShouldRidePolylineOnRefusal(placement.Refusal, true))
@@ -933,7 +914,9 @@ namespace Parsek
         /// (<see cref="GhostPlaybackLogic.ResolveSampleLoopTurnBack"/>: offset
         /// <c>liveUT - headUT</c> over the replay set's bodies), the call the Tracking Station's
         /// overlap marker makes, so a looped ground-ending predicted tail is turned with the
-        /// planet in both scenes. Pure apart from the resolver's body reads.
+        /// planet in both scenes, and on the orbit of its own launch <paramref name="copyCycle"/>
+        /// where that is aimed again (<see cref="GhostMapPresence.AimedOrbitAt"/>). Pure apart
+        /// from the resolver's body reads.
         /// </summary>
         internal static bool TryResolveOverlapInstanceHead(
             GhostMapPlacementResolver resolver,
@@ -944,7 +927,8 @@ namespace Parsek
             GhostPlaybackLogic.LoopUnitSet units,
             LoopTurnBackBodiesCache turnBackCache,
             ref int cachedIndex,
-            out GhostMapPlacementResolver.GhostMapPlacement placement)
+            out GhostMapPlacementResolver.GhostMapPlacement placement,
+            long copyCycle)
         {
             placement = default(GhostMapPlacementResolver.GhostMapPlacement);
             Recording rec = committed != null && recordingIndex >= 0 && recordingIndex < committed.Count
@@ -960,7 +944,39 @@ namespace Parsek
             return resolver.TryResolve(
                 rec, recordingIndex, headUT,
                 GhostPlaybackLogic.ResolveCopyMarkerShiftSeconds(recordingIndex, headUT, units),
-                ref cachedIndex, out placement, turnBack);
+                ref cachedIndex, out placement, turnBack,
+                GhostMapPresence.AimedOrbitAt(recordingIndex, rec, headUT, liveUT, units, copyCycle));
+        }
+
+        /// <summary>
+        /// The head placement of the plain marker of recording <paramref name="recordingIndex"/> at
+        /// recorded time <paramref name="headUT"/>: its body-fixed samples turned by the launch's own
+        /// shift (<see cref="GhostPlaybackLogic.ComputeUnitMemberBodyFixedShiftSeconds"/>, 0 outside a
+        /// loop unit) and by the loop turn-back, as the flight positioner draws them, or the orbit of a launch
+        /// that is aimed again (<see cref="GhostMapPresence.AimedOrbitAt"/>). Pure apart from the
+        /// resolver's body reads.
+        /// </summary>
+        internal static bool TryResolvePrimaryHead(
+            GhostMapPlacementResolver resolver,
+            IReadOnlyList<Recording> committed,
+            int recordingIndex,
+            double headUT,
+            double liveUT,
+            GhostPlaybackLogic.LoopUnitSet units,
+            LoopTurnBackBodiesCache turnBackCache,
+            ref int cachedIndex,
+            out GhostMapPlacementResolver.GhostMapPlacement placement)
+        {
+            Recording rec = committed != null && recordingIndex >= 0 && recordingIndex < committed.Count
+                ? committed[recordingIndex]
+                : null;
+            return resolver.TryResolve(
+                rec, recordingIndex, headUT,
+                GhostPlaybackLogic.ComputeUnitMemberBodyFixedShiftSeconds(recordingIndex, liveUT, headUT, units),
+                ref cachedIndex, out placement,
+                GhostPlaybackLogic.ResolveSampleLoopTurnBack(
+                    recordingIndex, liveUT, headUT, committed, units, turnBackCache),
+                GhostMapPresence.AimedOrbitAt(recordingIndex, rec, headUT, liveUT, units));
         }
 
         /// <summary>
@@ -973,21 +989,18 @@ namespace Parsek
             int recordingIndex,
             IReadOnlyList<Recording> committed,
             double ut,
+            double liveUT,
             out Vector3 worldPos,
-            out GhostMapPlacementResolver.PlacementRefusal refusal,
-            double bodyFixedShiftSeconds,
-            LoopTurnBack turnBack)
+            out GhostMapPlacementResolver.PlacementRefusal refusal)
         {
             worldPos = Vector3.zero;
-            Recording rec = committed != null && recordingIndex >= 0 && recordingIndex < committed.Count
-                ? committed[recordingIndex]
-                : null;
             if (!mapMarkerCachedIndices.TryGetValue(recordingIndex, out int cachedIdx))
                 cachedIdx = -1;
-            bool placed = placementResolver.TryResolve(
-                rec, recordingIndex, ut, bodyFixedShiftSeconds, ref cachedIdx,
-                out GhostMapPlacementResolver.GhostMapPlacement placement, turnBack);
-            if (rec != null)
+            bool placed = TryResolvePrimaryHead(
+                placementResolver, committed, recordingIndex, ut, liveUT,
+                flight.Engine.CurrentLoopUnits, markerLoopTurnBackCache, ref cachedIdx,
+                out GhostMapPlacementResolver.GhostMapPlacement placement);
+            if (placement.Refusal != GhostMapPlacementResolver.PlacementRefusal.RecordingNull)
                 mapMarkerCachedIndices[recordingIndex] = cachedIdx;
             refusal = placement.Refusal;
             if (!placed)

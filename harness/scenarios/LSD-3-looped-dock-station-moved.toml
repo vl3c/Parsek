@@ -7,7 +7,7 @@ tier = "operator"
 # the stop this lane was flown green on, `2026-12-22_2212`). A supply route in the same place holds:
 # LSD-6 / LSD-5.
 #
-# RE-PINNED 2026-12-24, NOT FLOWN with the new gates.
+# Re-pinned and flown green with the new gates 2026-12-24.
 #
 # THE HOST is `bdock-relative-recorded`, LSD-1's: the looped mission is the chaser's tree
 # 55111233, whose station (recorded pid 3620499050) came back from its undock as pid

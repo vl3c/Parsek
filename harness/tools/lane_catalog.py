@@ -1,22 +1,21 @@
 #!/usr/bin/env python3
-"""Write the generated flight profile catalog, `docs/dev/flight-profiles.md`.
+"""Write the flight profile catalog, `docs/dev/flight-profiles.md` (generated, gitignored).
 
 Thin I/O shell over ``harness/lib/lanecatalog.py`` (every derivation lives there):
 reads every lane spec under ``harness/scenarios/*.toml``, the dimension registry,
-the lane rows of ``docs/dev/autotest-status.md`` and the ``[InGameTest]``
+the lane status rows (``lib/statusdoc.py``) and the ``[InGameTest]``
 categories declared under ``Source/Parsek``, and writes one markdown page with
 gap-hunting summary tables and one row per lane. It flies nothing and reads no
 run results.
 
 Usage::
 
-    python harness/tools/lane_catalog.py            # rewrite docs/dev/flight-profiles.md
-    python harness/tools/lane_catalog.py --check    # exit 1 when the committed doc is stale
+    python harness/tools/lane_catalog.py            # write docs/dev/flight-profiles.md
     python harness/tools/lane_catalog.py --json -   # the per-lane data as JSON on stdout
 
-``harness/lib/test_lanecatalog.py`` regenerates the doc in memory and reds while
-the committed copy differs, so rerun this after changing a spec, the registry, an
-in-game category or a lane's status row.
+The file is not committed: its counts would conflict between any two branches that
+add a lane. ``harness/lib/test_lanecatalog.py`` builds it in memory from the committed
+tree and reds when a lane is missing from it.
 """
 
 from __future__ import annotations
@@ -35,6 +34,7 @@ sys.path.insert(0, os.path.join(HARNESS_ROOT, "lib"))
 
 import hlib  # noqa: E402
 import lanecatalog  # noqa: E402
+import statusdoc  # noqa: E402
 
 
 def _read_text(path: str) -> str:
@@ -71,7 +71,7 @@ def declared_categories(repo_root: str):
 def build(repo_root: str):
     """``(lanes, document_text)`` for the tree at ``repo_root``."""
     specs = load_specs(repo_root)
-    status_text = _read_text(os.path.join(repo_root, "docs", "dev", "autotest-status.md"))
+    status_text = statusdoc.read_all(repo_root)
     with open(os.path.join(repo_root, "harness", "coverage", "registry.toml"), "rb") as fh:
         registry = tomllib.load(fh)
     lanes = lanecatalog.build_catalog(specs, status_text)
@@ -87,8 +87,6 @@ def build_document(repo_root: str) -> str:
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n", 1)[0])
     parser.add_argument("--repo-root", default=REPO_ROOT)
-    parser.add_argument("--check", action="store_true",
-                        help="compare with the committed doc instead of writing it")
     parser.add_argument("--json", metavar="PATH",
                         help="also write the per-lane data as JSON ('-' for stdout)")
     args = parser.parse_args(argv)
@@ -103,17 +101,6 @@ def main(argv=None) -> int:
         else:
             with open(args.json, "w", encoding="utf-8", newline="\n") as fh:
                 fh.write(payload + "\n")
-    if args.check:
-        try:
-            current = _read_text(out_path).replace("\r\n", "\n")
-        except OSError:
-            current = None
-        if current != text:
-            print("%s is stale; run: %s" % (lanecatalog.DOC_RELPATH,
-                                             lanecatalog.REGENERATE_COMMAND), file=sys.stderr)
-            return 1
-        print("%s is current (%d lanes)" % (lanecatalog.DOC_RELPATH, len(lanes)))
-        return 0
     if args.json == "-":
         return 0
     with open(out_path, "w", encoding="utf-8", newline="\n") as fh:

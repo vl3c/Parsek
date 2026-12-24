@@ -6,7 +6,7 @@ tier = "operator"
 # FLIGHT NEEDS THEM, THEN DOCKS WITH THE REAL SECOND ONE (rule "station-to-station" of
 # docs/dev/route-and-loop-rules.md; todo LOOPS-FOLLOW-STATIONS).
 #
-# Authored 2026-12-24, NEVER FLOWN.
+# Authored 2026-12-24, flown green the same day on its first flight (`2026-12-24_1532`).
 #
 # THE FIXTURE: `station-direct-recorded` (lane PHC-1; LSD-12 flies it as a supply route), tree
 # 52781a54, seven recordings. The tug left Station A (pid 2710512000) at UT 1044.95, met Station B
@@ -45,7 +45,7 @@ tier = "operator"
 # =====================================================================================
 description = "LSD-23 mission loop between two stations (rule station-to-station): on station-direct-recorded the tug's flight from Station A to Station B is looped, waits docked until both stations are where the flight needs them, leaves at 59762.79 and docks with the live Station B next to the player."
 instanceProfile = "stock-minimal"
-tags = ["LSD-23", "missions", "loop-playback", "docking", "station", "two-stations", "pending-flight"]
+tags = ["LSD-23", "missions", "loop-playback", "docking", "station", "two-stations", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/station-direct-recorded"
