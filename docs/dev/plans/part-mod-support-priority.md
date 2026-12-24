@@ -6,7 +6,7 @@ rank 4, rank 5 and rank 7 (todo KPBS-BASE-MODULES). Rank 3 (RealChute) built 202
 lanes flew 2026-12-21, a recorded flight is owed. Owner's go of 2026-12-22: the rest of the list
 except Textures Unlimited and the procedural parts; in work since 2026-12-23 (ranks 2, 4 Station
 Science, 6, 8, 9, 10 and 11), all done 2026-12-23. Owner's go of 2026-12-23 for rank 12, all three mods, built the same day
-(todo PROCEDURAL-PART-SUPPORT). Left: Textures Unlimited of rank 11. The ranking below is the owner's order of 2026-12-16 (13:46Z to
+(todo PROCEDURAL-PART-SUPPORT). Left: Textures Unlimited of rank 11, and Kerbal Atomics, Cryo Engines and Cryo Tanks of rank 5 (found 2026-12-24: no test install has them). The ranking below is the owner's order of 2026-12-16 (13:46Z to
 13:56Z); the per-mod gaps of the rows not yet built are read from Parsek's code and notes plus the mods' public pages, and are
 not yet checked in the mods' source or in game. Working copy of the same list:
 https://claude.ai/artifact/CzNgq5CMoBiUfzQ3iweqVF
@@ -63,7 +63,7 @@ Downloads are CKAN lifetime totals (section 6).
 | 2 | KAS | 0.61M | DONE, checked in game 2026-12-23, nothing to fix: an attached link reads as nothing, a link in docked mode as a dock, as KSP itself sees them. The pipes and cables themselves are not drawn on replays | Done; drawing the pipes and routes over a docked pipe are open ideas |
 | 3 | RealChute | 0.99M | DONE, flown 2026-12-21, lanes PP-16 and PP-17 (canopies replay per canopy, case size, VAB looks); an open canopy sits a little off its lines (todo REALCHUTE-OPEN-CANOPY-PARITY) | Small |
 | 4 | DMagic Orbital Science, Station Science | 0.76M / 0.19M + 0.14M | DMagic DONE, flown 2026-12-22; Station Science checked 2026-12-23, nothing to fix: its parts have no deploy to replay and its science reaches the timeline | Small to medium |
-| 5 | Near Future family and Nertea's other packs (Kerbal Atomics, Cryo Engines and Tanks, Station Parts Expansion Redux, SystemHeat) | 0.46M to 1.51M each | DONE, flown 2026-12-22 (habitats, centrifuges, curved panels, radiator glow, engine shrouds, propellers, reactor panels, cabin light); gaps in the compatibility notes | Medium |
+| 5 | Near Future family and Nertea's other packs (Kerbal Atomics, Cryo Engines and Tanks, Station Parts Expansion Redux, SystemHeat) | 0.46M to 1.51M each | DONE for Near Future, Station Parts Expansion Redux and SystemHeat, flown 2026-12-22; Kerbal Atomics (0.94M), Cryo Engines (0.84M) and Cryo Tanks (0.72M) are on no test install and were never measured (habitats, centrifuges, curved panels, radiator glow, engine shrouds, propellers, reactor panels, cabin light); gaps in the compatibility notes | Medium |
 | 6 | Spaceplane and rocket part packs (Mk2 and Mk3 Expansion, OPT, AirplanePlus, Mk IV, Bluedog Design Bureau, Tantares, SpaceY, Tundra) | 0.23M to 0.51M each | DONE, flown 2026-12-23, lanes PP-30 to PP-35 (adjustable fairings, shrouds and scuppers, nozzle extensions, propellers, legs and doors with their own modules); gaps in the compatibility notes | Medium: most packs also bring modules of their own |
 | 7 | Kerbal Planetary Base Systems | 0.95M | DONE, flown 2026-12-22, lanes PP-28 and PP-29 (modules fold out and light up, garage models and doors, corridor arms) | Medium |
 | 8 | Waterfall-style engine plumes on replays | Waterfall 1.36M, Stock Waterfall Effects 0.44M | DONE, flown 2026-12-23 (engines and thrusters show the Waterfall plume of the real part in flight) | Large; covers every Waterfall user |
