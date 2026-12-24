@@ -74,6 +74,9 @@ namespace Parsek.TestCommands
         private string loopPlaybackMissionName;
         private string loopPlaybackTreeId;
         private int loopPlaybackSettleFramesRemaining;
+        // The loop whose next launch is still being worked out (a flight past several planets searches for it a few
+        // milliseconds a frame); null once the jump to it has started.
+        private GhostPlaybackLogic.LoopUnit? loopPlaybackAwaiting;
 
         private void StartLoopPlaybackImpl(ParsedCommand cmd)
         {
@@ -132,6 +135,21 @@ namespace Parsek.TestCommands
                 return;
             }
 
+            loopPlaybackMissionName = mission.Name ?? string.Empty;
+            loopPlaybackTreeId = treeArg;
+            if (JumpToNextLaunch(flight, unit, out string verdict, out string why))
+                SetExecResult(PendingVerdict, null, null);
+            else
+                SetExecResult(verdict, null, why);
+        }
+
+        // Starts the jump to the unit's next launch, or waits for the launch to be known. False, with the
+        // verdict, when there is nothing to jump to.
+        private bool JumpToNextLaunch(ParsekFlight flight, GhostPlaybackLogic.LoopUnit unit, out string verdict, out string why)
+        {
+            verdict = why = null;
+            string treeArg = loopPlaybackTreeId;
+            loopPlaybackAwaiting = null;
             // nowUt is sampled ONCE and reused for the relaunch solve, the lead, and
             // the forward-jump check. Same benign sub-frame double-read race the
             // TimeJump verb documents: the clock may tick between this read and
@@ -141,10 +159,16 @@ namespace Parsek.TestCommands
             double relaunchUt = MissionsWindowUI.ComputeNextRelaunchUT(unit, nowUt);
             if (!TestCommandStartLoopPlayback.IsUsableRelaunchUt(relaunchUt))
             {
+                if (unit.Launches.IsBeingWorkedOut(nowUt))
+                {
+                    loopPlaybackAwaiting = unit;
+                    return true;
+                }
                 ParsekLog.Warn(Tag,
                     $"startloopplayback error reason=no-next-window tree={treeArg}");
-                SetExecResult("ERROR", null, "no-next-window");
-                return;
+                verdict = "ERROR";
+                why = "no-next-window";
+                return false;
             }
 
             // The LANDED target: what FastForwardToEventUT will actually jump to.
@@ -161,19 +185,20 @@ namespace Parsek.TestCommands
                     "relaunchUt={1} nowUt={2}",
                     treeArg, relaunchUt.ToString("R", CultureInfo.InvariantCulture),
                     nowUt.ToString("R", CultureInfo.InvariantCulture)));
-                SetExecResult("REJECTED", null, "window-not-forward");
-                return;
+                verdict = "REJECTED";
+                why = "window-not-forward";
+                return false;
             }
 
             // Mirrors ShowMissionWarpToWindowConfirmation's in-flight branch exactly:
             // the same label string, the same single FastForwardToEventUT call, and
             // NO lead applied here (the double-lead trap).
             string label = string.Format(CultureInfo.InvariantCulture,
-                "next launch of \"{0}\"", mission.Name);
+                "next launch of \"{0}\"", loopPlaybackMissionName);
 
             ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
                 "startloopplayback initiated: mission='{0}' tree={1} relaunchUt={2} nowUt={3}",
-                mission.Name, treeArg,
+                loopPlaybackMissionName, treeArg,
                 relaunchUt.ToString("R", CultureInfo.InvariantCulture),
                 nowUt.ToString("R", CultureInfo.InvariantCulture)));
 
@@ -181,20 +206,34 @@ namespace Parsek.TestCommands
 
             loopPlaybackRelaunchUt = relaunchUt;
             loopPlaybackTargetUt = landedTargetUt;
-            loopPlaybackMissionName = mission.Name ?? string.Empty;
-            loopPlaybackTreeId = treeArg;
             loopPlaybackSettleFramesRemaining = TestCommandTimeJump.SettleFrames;
-            SetExecResult(PendingVerdict, null, null);
+            return true;
         }
 
         private void TryCompleteStartLoopPlayback(double now)
         {
             double elapsed = now - completionStartedAt;
             double budget = DeferralBudget.BudgetSeconds("StartLoopPlayback");
+            if (loopPlaybackAwaiting.HasValue && elapsed < budget)
+            {
+                string awaitingId = completionId; long awaitingSeq = completionSeq; string awaitingVerb = completionVerb;
+                ParsekFlight flight = ParsekFlight.Instance;
+                string verdict = "ERROR", why = "no-flight-instance";
+                if (flight != null && JumpToNextLaunch(flight, loopPlaybackAwaiting.Value, out verdict, out why))
+                    return;
+                ClearTwoPhase();
+                EmitExecutedTerminal(awaitingId, awaitingSeq, awaitingVerb, verdict, null, why, dequeueHead: true);
+                return;
+            }
             if (loopPlaybackSettleFramesRemaining > 0)
                 loopPlaybackSettleFramesRemaining--;
 
             double currentUt = SafeUniversalTime();
+            if (loopPlaybackAwaiting.HasValue)
+            {
+                loopPlaybackAwaiting = null;
+                loopPlaybackTargetUt = double.PositiveInfinity;
+            }
             // REUSED from the TimeJump verb: same one-sided reached-latch + settle
             // window + budget catch-all (see the class doc).
             JumpCompletionDecision decision = TestCommandTimeJump.DecideJumpCompletion(

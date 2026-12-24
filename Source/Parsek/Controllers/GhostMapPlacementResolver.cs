@@ -634,7 +634,9 @@ namespace Parsek
             ref int cachedIndex, out GhostMapPlacement placement,
             LoopTurnBack turnBack = default(LoopTurnBack), OrbitSegment? aimedOrbit = null)
         {
-            PlacementPlan plan = OnAimedOrbit(Plan(rec, ut, ref cachedIndex), aimedOrbit);
+            PlacementPlan plan = Plan(rec, ut, ref cachedIndex);
+            plan.Segment = turnBack.InSpace(plan.Segment);
+            plan = OnAimedOrbit(plan, aimedOrbit);
             placement = new GhostMapPlacement
             {
                 Source = plan.Source,

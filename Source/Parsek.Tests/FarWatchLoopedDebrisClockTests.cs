@@ -132,7 +132,7 @@ namespace Parsek.Tests
             {
                 Assert.True(engine.TryUpdateLoopSyncedDebris(
                     index, rows[index], default(TrajectoryPlaybackFlags), ctx, rows, false, false,
-                    rows[index].StartUT, true, true, false, false, ref state, ref active));
+                    rows[index].StartUT, true, ref state, ref active));
             }
             catch (OperationCanceledException) { }
             engine.ghostStates.Remove(index);

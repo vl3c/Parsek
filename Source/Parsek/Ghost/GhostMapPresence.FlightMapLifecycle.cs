@@ -321,7 +321,7 @@ namespace Parsek
                     // position every frame while the refresh removed it (the SOI-boundary icon flicker).
                     if (source == TrackingStationGhostSource.Segment
                         && !GhostMapPresence.TryResolveReaimedCoveringSegment(
-                            idx, traj.RecordingId, traj.OrbitSegments, currentUT, effUT, loopUnits,
+                            idx, traj.RecordingId, Parsek.Reaim.ReaimedTrajectory.UnwrapRecorded(traj).OrbitSegments, currentUT, effUT, loopUnits,
                             segment, out segment))
                         continue;
 

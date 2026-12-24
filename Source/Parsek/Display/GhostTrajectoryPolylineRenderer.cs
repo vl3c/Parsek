@@ -4067,7 +4067,7 @@ namespace Parsek.Display
                             out ReaimedLegFilter memberReaimLegs, runCopyCycle);
                         if (loopUnits != null
                             && loopUnits.TryGetUnitForMember(member.index, out GhostPlaybackLogic.LoopUnit memberUnit)
-                            && memberUnit.IsReaim && memberUnit.ReaimPlan.HasValue)
+                            && memberUnit.FliesAimedOrbits)
                         {
                             // An arrival-turned window's target-body legs anchor on its turned conics
                             // (todo MAP-REAIM-LANDING-LEG-UNTURNED).

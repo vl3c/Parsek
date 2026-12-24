@@ -159,11 +159,18 @@ namespace Parsek
         internal static bool MemberTakesCoastLead(
             in LoopUnit unit, double currentUT, double loopUT, IPlaybackTrajectory traj, double leadSeconds)
             => leadSeconds != 0.0
-                && (StandsForAimedArrival(unit, loopUT)
+                && (unit.DrawsEachLaunch ? FliesAnArcAt(unit, currentUT, traj, loopUT)
+                    : StandsForAimedArrival(unit, loopUT)
                     ? traj.RecordingId == unit.ArrivalTurnSource.MemberId
                     : MemberFliesOrbitAt(traj, loopUT))
                 && !(TryFindCirclingWait(unit, currentUT, loopUT, out LoopInsert circling)
                     && RidesCirclingOrbit(traj, circling));
+
+        /// <summary>True when the launch of a tour active at <paramref name="currentUT"/> has the recording on one of its
+        /// own orbits between two planets at <paramref name="loopUT"/>, open or closed. False on every other unit.
+        /// Pure.</summary>
+        internal static bool FliesAnArcAt(in LoopUnit unit, double currentUT, IPlaybackTrajectory traj, double loopUT)
+            => unit.PathOf(ResolveReaimWindow(unit, currentUT))?.FliesAnArcAt(traj.RecordingId, loopUT) ?? false;
 
         /// <summary>
         /// True when a recording stands on a recorded closed orbit at <paramref name="ut"/>: an
@@ -252,7 +259,7 @@ namespace Parsek
             LoopUnitSet units, ref double startUT, ref double endUT, string recordingId)
         {
             if (units == null || !units.TryGetUnitForMember(committedIndex, out LoopUnit unit)
-                || !IsClosedRecordedOrbit(segment))
+                || !(IsClosedRecordedOrbit(segment) || unit.DrawsEachLaunch))
                 return false;
             if (unit.ArrivalTurnSource != null && recordingId == unit.ArrivalTurnSource.MemberId && unit.ArrivalHoldAtUT - AimedArrivalStandSeconds <= segment.endUT
                 && unit.ArrivalHoldAtUT - AimedArrivalStandSeconds >= segment.startUT
