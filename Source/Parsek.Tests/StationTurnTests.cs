@@ -251,6 +251,21 @@ namespace Parsek.Tests
                 1e6, best, lap, ut => new MoonTurnAnswer { Decline = "not-outbound" }, round, ut => default(MoonTurnAnswer)).Decline);
         }
 
+        // catches: a launch taken where the path the turn leads to gives way to another: the turn jumps over the station's
+        // place there, and the ship would leave turned to a place the station is not at.
+        [Fact]
+        public void ALaunchTurn_ThatJumpsOverTheStation_IsNoLaunch()
+        {
+            const double lap = 3000.0;
+            StationLap round = StationLap.TryRead(Orbit(0.0, 0.0), Planet, PassUT);
+            MoonTurnAnswer Solve(double ut)
+                => new MoonTurnAnswer { PsiDeg = 360.0 * (ut - 1e6) / lap + (ut - 1e6 < 130.0 ? 8.0 : -8.0) };
+            MoonWindowTurn turn = MoonLaunchTurns.SettleAnywhere(1e6, 0.0, lap, Solve, round, ut => default(MoonTurnAnswer));
+            Assert.Null(turn.Decline);
+            Assert.True(turn.ExitFixed);
+            Assert.Equal(0.0, OrbitArrivalTurn.Wrap180(turn.TurnDegrees - 360.0 * turn.ShiftSeconds / lap), 6);
+        }
+
         // catches: a window off a station with no launch at all, or one off its laps, where no turn follows the station.
         [Theory]
         [InlineData(true, true)]

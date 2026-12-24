@@ -221,6 +221,8 @@ namespace Parsek.Reaim
         }
 
         private const int Looks = 24, Halvings = 30;
+        // How far, in laps, the station may stand from the turn of a launch that meets it.
+        private const double SettledLaps = 1e-5;
 
         /// <summary>
         /// The same launch looked for all the way round, nearest the best day first, for a station so steep that the
@@ -272,8 +274,10 @@ namespace Parsek.Reaim
                         else
                             high = middle;
                     }
-                    if (Math.Abs(high - low) <= SettledSeconds)
-                        return new MoonWindowTurn { TurnDegrees = psi, ShiftSeconds = 0.5 * (low + high) };
+                    // The turn asked for can jump between two looks, and the halving ends on a jump too: no launch there.
+                    double met = 0.5 * (low + high);
+                    if (Math.Abs(high - low) <= SettledSeconds && Math.Abs(Off(met, out psi)) < SettledLaps)
+                        return new MoonWindowTurn { TurnDegrees = psi, ShiftSeconds = met };
                 }
             return double.IsNaN(nearest) || solveFixedAt(wholeDepartureUT + nearest).Decline != null
                 ? new MoonWindowTurn { Decline = MoonWindowTurn.ReasonNotSettled }

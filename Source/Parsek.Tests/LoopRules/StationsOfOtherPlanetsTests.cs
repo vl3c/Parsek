@@ -109,6 +109,7 @@ namespace Parsek.Tests.LoopRules
         [InlineData("Kerbin", 200e3, 45.0, 0.0, "Duna", 100e3, 0.0)]
         [InlineData("Kerbin", 200e3, 60.0, 0.0, "Duna", 100e3, 0.0)]
         [InlineData("Kerbin", 200e3, 150.0, 0.01, "Duna", 100e3, 30.0)]
+        [InlineData("Kerbin", 200e3, 0.0, 0.0, "Jool", 3000e3, 0.0)]
         [InlineData("Kerbin", 200e3, 170.0, 0.0, "Duna", 100e3, 0.0)]
         [InlineData("Kerbin", 200e3, 180.0, 0.0, "Duna", 100e3, 0.0)]
         [InlineData("Duna", 100e3, 30.0, 0.0, "Kerbin", 200e3, 40.0)]
@@ -121,6 +122,20 @@ namespace Parsek.Tests.LoopRules
             Assert.InRange(audit.Worst(LoopEventKind.Dock), 0.0, 5.0);
             Assert.True(audit.WorstEdgeFraction < Situations.EdgeStepSpheres, string.Join(" ", audit.Of(LoopEventKind.Edge).Select(r =>
                 r.Launch + ":" + r.Event.Name + "=" + (r.MissMeters / 1000.0).ToString("F0", IC) + "km/" + r.CornerDeg.ToString("F0", IC) + "deg")));
+        }
+
+        // catches: a ship whose later path to the station is refused, turned to it on the path that cannot reach the turned way in,
+        // with a jump at the planet's edge: also on a flight aimed from its burn round the Sun.
+        [Fact]
+        public void AfterABurnRoundTheSun_ARefusedLaterPathWaitsAtTheEdge_WithoutAJump()
+        {
+            LoopFlight f = Fly(false, Stop.Ground("Kerbin", -0.0972, -74.5577), Stop.Orbit("Sun", 9e9, 0.1), Station("D", "Moho", 50e3, 0.0, 0.0));
+            AuditResult audit = Audit(f, 13);
+            Assert.NotNull(f.Unit.ReaimPlan.Value.KeptLeg);
+            Assert.NotEqual(0u, f.Unit.ReaimPlan.Value.ArrivalStationPid);
+            Assert.Contains(log, l => l.Contains("way=edge-wait"));
+            Assert.DoesNotContain(log, l => l.Contains("edge-jump"));
+            Assert.InRange(audit.Worst(LoopEventKind.Dock), 0.0, 5.0);
         }
 
         // The ground turns about the pole alone, so a flight that comes down past a tilted or stretched station cannot have both.
