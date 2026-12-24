@@ -79,7 +79,7 @@ namespace Parsek.Tests
             Assert.Equal("7, 5, 8, 6", mark.GetValue("scene"));
             Assert.True(session.Manifest.TestGame);
             Assert.Equal(link.SiteSlot == 0 ? "Ana" : "Bob", session.DisplayName);
-            string table = name.StartsWith("cs-career/", StringComparison.Ordinal) ? null : RaceOverlays.ContentTableId;
+            string table = name.StartsWith("cs-career", StringComparison.Ordinal) ? null : RaceOverlays.ContentTableId;
             Assert.Equal(new object[] { table, session.Manifest.AllowUnscoredPlay, session.Manifest.GameMode },
                 new object[] { link.ContentTableId, link.AllowUnscoredPlay, link.GameMode });
             string local = Encoding.UTF8.GetString(folder.Files[RaceManifestCodec.LocalFileName]);
