@@ -221,15 +221,16 @@ What the player sees: the watched ship is gone from the picture during a wait, a
 
 ---
 
-## OPM-MOON-OF-A-MOON-NOT-TIMED: looped flights to and from Tal, the moon of a moon of the Outer Planets Mod, miss it [FILED 2026-12-24 from `OuterPlanetsMatrixTests`; to Tal, and from Tal to a moon of the same planet, BUILT 2026-12-24 (1.0.6), not flown in the game; from Tal to another planet OPEN; Outer Planets Mod, medium]
+## OPM-MOON-OF-A-MOON-NOT-TIMED: looped flights to and from Tal, the moon of a moon of the Outer Planets Mod, miss it [FILED 2026-12-24 from `OuterPlanetsMatrixTests`; to Tal, from Tal to a moon of the same planet, and from Tal to another planet BUILT 2026-12-24 (1.0.6); the edges of Wal and Urlum OPEN; Outer Planets Mod, medium]
 
 - BUILT, to Tal: a body belongs to a planet's system at any depth (`OrbitArrivalTurn.InDestinationSystem`; three places in `DestinationConstraintExtractor` and one in `MissionPeriodicity` looked one level up), so the wait at Urlum counts Wal and Tal. The two never come back together often enough for one fixed wait, so each launch searches for itself (`ArrivalHoldPlanner.TwoPeriods.cs`): Tal exactly, then whole rounds of Tal until Wal is as near as they bring it. `kerbin-tal-landing` meets Tal within 1 m on every launch; it was up to 43 of its spheres off. The same search runs for any two moons whose fixed wait is refused, when the time between two launches has room for it.
 - BUILT, from Tal to a moon of the same planet: the launch schedule counts from the nearest body above that holds the whole trip (`MissionPeriodicity.ResolveMoonRootedFrameParent`), here Urlum with Tal, Wal and Polta. `tal-ground-polta-landing` meets all three within 0.262 of a sphere (it was 42); two of its launches lie 21 years apart. Both are the schedule of LOOP-MOON-TOUR-DRIFTS.
 - LEFT, at Wal's edge: a step of up to 0.55 of Wal's sphere, since no wait has both moons exactly in place. The turn of the way in takes it away (REAIM-LANDING-ARRIVAL-TURN).
-- OPEN, from Tal to another planet: `tal-ground-kerbin-orbit` leaves as if nothing had to line up, up to 306 spheres off. `ReaimClassifier.ClassifyMoonLaunch` refuses it with "starts at a moon of a moon". Row: `FromMoonOfMoon`.
+- BUILT, from Tal to another planet: `ReaimClassifier.ClassifyMoonLaunch` reads the start one level deeper (`MoonLaunchShape.OuterMoon`; its planet is the outer moon's), and `MoonLaunchTiming` counts from two orbits (`MoonOrbits`): a launch is whole rounds of Tal after the first one, and among those within half a round of Wal from the best way home it takes the one that finds Wal nearest its place. `tal-ground-kerbin-orbit` was 306 spheres off at Kerbin; it now meets Kerbin on every launch and leaves Tal without a step.
+- OPEN, the way out from Tal: at Wal's edge a step of up to 0.55 of Wal's sphere, and at Urlum's a step of one sphere, since no turn of the way out counts two orbits (`MoonLaunchTiming.DeclineTwoMoons`). A way to build it: turn the whole escape about Urlum's axis by Wal's angle and launch when Tal, as a launch site whose day is its round, lies under it again. Row: `FromMoonOfMoon`.
 - OPEN, a station round Tal: both moons are waited for, the station is not (a station round a moon of the target is not timed at all yet, `DestinationConstraintExtractor`).
 - Between Wal and Tal alone every rule is met; such a flight never leaves Wal, so Wal's own place is not waited for.
-- Tests: `MoonOfAMoonTests`, `OuterPlanetsMatrixTests`. Lane: `FFL-6-opm-kerbin-tal-landing` (never flown), turned round: clean at Tal on three launches, today's step at Wal.
+- Tests: `MoonOfAMoonTests`, `OuterPlanetsMatrixTests`. Lanes: `FFL-6-opm-kerbin-tal-landing` (green on its first flight, `2026-12-24_0733`: clean at Tal on three launches, today's step at Wal), `FFL-10-opm-tal-kerbin-orbit` (never flown).
 
 ---
 
