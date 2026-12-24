@@ -1230,7 +1230,10 @@ def admit_instance_dir(profile: Optional[str], instance_dir: str, umbrella_root:
                       if manifest else None)
     # A copy that shares a folder or a file with a game elsewhere would change that
     # game: KSP writes below GameData at every start.
-    outside = (outsidelinks.find(instance_dir, [umbrella_root, instance_dir])
+    # A copy kept elsewhere may hold its own files, but not a folder it is only a
+    # link to.
+    own = [] if outsidelinks.is_linked_path(instance_dir) else [instance_dir]
+    outside = (outsidelinks.find(instance_dir, [umbrella_root] + own)
                if manifest else [])
     if outside:
         logger.warn("Admit", "admit refused: instance=%s %s; re-provision it"

@@ -98,6 +98,45 @@ class FindTests(_Tree):
         _link_dir(self.copy, os.path.join(self.copy, "GameData", "Loop"))
         self.assertEqual(self._find(), [])
 
+    def test_a_copy_that_is_itself_a_link_out_is_found(self):
+        link = os.path.join(self.um, "automation", "linked")
+        _link_dir(os.path.dirname(self.other), link)
+        links = outsidelinks.find(link, [self.um], names_of=self._names)
+        self.assertEqual(self._rel(links), [("junction", "automation/linked")])
+        # The same when a folder above the copy is the link.
+        inner = os.path.join(link, "GameData")
+        self.assertEqual(self._rel(outsidelinks.find(inner, [self.um], names_of=self._names)),
+                         [("junction", "automation/linked/GameData")])
+        self.assertTrue(outsidelinks.is_linked_path(inner))
+        self.assertFalse(outsidelinks.is_linked_path(self.copy))
+        self.assertFalse(outsidelinks.stays_inside(inner, [self.um]))
+        self.assertTrue(outsidelinks.stays_inside(os.path.join(self.copy, "not", "there"), [self.um]))
+
+    def test_a_link_to_a_file_is_judged_by_the_files_other_names(self):
+        inside = os.path.join(self.dev, "Squad", "a.cfg")
+        os.link(os.path.join(self.other, "Mod", "a.cfg"), inside)
+        link = os.path.join(self.copy, "GameData", "Mod", "b.cfg")
+        if os.name != "nt":
+            os.symlink(inside, link)
+            self.assertEqual(self._rel(self._find()), [("hard-link", "automation/copy/GameData/Mod/b.cfg")])
+            return
+        # Windows gives file symlinks to administrators only: play one.
+        _write(link)
+        lstat, realpath = os.lstat, os.path.realpath
+
+        def plain(p):
+            return os.path.normcase(p[4:] if p.startswith("\\\\?\\") else p)
+
+        class Linked:
+            st_mode, st_file_attributes, st_nlink = 0o100666, outsidelinks.FILE_ATTRIBUTE_REPARSE_POINT, 1
+
+        with mock.patch.object(outsidelinks.os, "lstat",
+                               lambda p: Linked if plain(p) == plain(link) else lstat(p)), \
+                mock.patch.object(outsidelinks.os.path, "realpath",
+                                  lambda p, **k: inside if plain(p) == plain(link) else realpath(p, **k)):
+            links = self._find(names_of=outsidelinks.hard_link_names)
+        self.assertEqual(self._rel(links), [("hard-link", "automation/copy/GameData/Mod/b.cfg")])
+
     def test_the_limit(self):
         for i in range(4):
             os.link(os.path.join(self.other, "Mod", "a.cfg"), os.path.join(self.copy, "%d.cfg" % i))
@@ -132,12 +171,12 @@ class FindTests(_Tree):
 
 class AdmitTests(_Tree):
 
-    def _admit(self):
+    def _admit(self, copy=None):
         with mock.patch.object(run, "read_manifest", return_value=({"components": {}}, False)), \
                 mock.patch.object(run, "build_expected_from_manifest", return_value={}), \
                 mock.patch.object(run, "_reference_dll_drift", return_value=None), \
                 mock.patch.object(run.provlib, "compare_manifest", return_value=[]):
-            return run.admit_instance_dir("steam-mirror", self.copy, self.um, mock.Mock())
+            return run.admit_instance_dir("steam-mirror", copy or self.copy, self.um, mock.Mock())
 
     def test_run_refuses_a_copy_that_leads_out(self):
         self.assertTrue(self._admit()[0].admitted)
@@ -147,6 +186,13 @@ class AdmitTests(_Tree):
         self.assertEqual(admission.subkind, "drift")
         self.assertEqual(len(diff), 1)
         self.assertTrue(diff[0]["field"].startswith("outsideLink."))
+
+    def test_run_refuses_a_copy_folder_that_is_a_link_out(self):
+        link = os.path.join(self.um, "automation", "linked")
+        _link_dir(os.path.dirname(self.other), link)
+        self.assertFalse(self._admit(link)[0].admitted)
+        # A real folder kept elsewhere is its own copy.
+        self.assertTrue(self._admit(os.path.dirname(self.other))[0].admitted)
 
 
 if __name__ == "__main__":

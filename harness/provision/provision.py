@@ -543,6 +543,15 @@ def phase_preflight(ctx: ProvisionContext) -> None:
               % (alias.reason, ctx.instance_dir, ctx.dev_install))
         return
 
+    # The same guard by where the folders REALLY lead: with the instance dir, a folder
+    # above it, or its GameData linked out of the umbrella, every write below (the log
+    # file first) would land in another game. CLONE and VERIFY judge the entries.
+    for folder in (ctx.instance_dir, os.path.join(ctx.instance_dir, "GameData"), ctx.parsek_gamedata):
+        if os.path.lexists(folder) and not outsidelinks.stays_inside(folder, _allowed_roots(ctx)):
+            abort(ctx, "Preflight", "EC-16", "%s leads out of the umbrella to %s"
+                  % (folder, os.path.realpath(folder)))
+            return
+
     # SF2: EC-16 passed -- the instance target is safe. Open the provision-log
     # file and flush every buffered PREFLIGHT line into it now.
     _enable_and_flush_log_file(ctx)
@@ -1396,6 +1405,7 @@ def phase_settings(ctx: ProvisionContext) -> Dict[str, str]:
     if not ctx.dry_run:
         os.makedirs(ctx.instance_dir, exist_ok=True)
         out_path = os.path.join(ctx.instance_dir, "settings.cfg")
+        _unlink_existing_file(out_path)  # never write through a link an older rule made
         # newline="\n": suppress the platform CRLF translation Python's text mode
         # applies by default on Windows, so the on-disk bytes match final_text.
         with open(out_path, "w", encoding="utf-8", newline="\n") as fh:

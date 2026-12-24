@@ -571,8 +571,8 @@ them behaves exactly as before:
   except the Squad / SquadExpansion junction targets of a read-only base (below).
 - `baseInstallReadOnly = true`: the base is never written and shares no file with the
   copy: a hard link makes the two names ONE file, and .NET `File.WriteAll*`,
-  `StreamWriter` and `ConfigNode.Save` rewrite a file in place. The KSP data dir's shared Unity asset files are copied and the SF9
-  relink pass is skipped (`provlib.profile_links_shared_assets`). The provision run also
+  `StreamWriter` and `ConfigNode.Save` rewrite a file in place. The KSP data dir's
+  shared Unity asset files are copied and the SF9 relink pass is skipped (`provlib.profile_links_shared_assets`). The provision run also
   never clears an attribute of a file that has more than one name
   (`provision._unlink_existing_file`: the read-only attribute belongs to the FILE, so
   clearing it through an instance name would change the base's file); such a refusal
@@ -615,13 +615,16 @@ entry and in total, the bytes the clone would copy. In no cadence tier.
 file, so a copy that shares either with a game outside the umbrella changes that game when
 it flies. `lib/outsidelinks.py` lists every such path of a copy, also inside the folders
 its junctions lead to (a copy is only as safe as the dev install's Squad), about 1 s per
-copy. It holds for EVERY profile, three times:
+copy. It holds for EVERY profile, at four places:
 
-- CLONE, before its first write, refuses a junction target that lies outside the umbrella
+- PREFLIGHT, before the provision log opens inside the copy, refuses a copy whose own
+  folder, a folder above it, its GameData or its GameData/Parsek is a link out (EC-16).
+- CLONE, before it writes, refuses a junction target that lies outside the umbrella
   or leads out of it (EC-16, `provision._check_clone_sources`).
 - CLONE places every entry that leads out again although its content hash matches, and
   removes one the profile no longer has; VERIFY then drifts `outsideLink.<path>` for
-  whatever is left, which no targeted repair converges.
+  whatever is left, which no targeted repair converges. SETTINGS unlinks `settings.cfg`
+  before it writes it, since CLONE leaves that file to it.
 - `run.py` ADMIT refuses the copy as drift (`INVALID`, no launch), so a link made after the
   provision does not fly either.
 

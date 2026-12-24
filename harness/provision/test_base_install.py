@@ -290,6 +290,17 @@ class BaseInstallShellTests(unittest.TestCase):
         self.assertIs(ctx.profile, before)
         self.assertEqual(ctx.log_lines, [])
 
+    @staticmethod
+    def _tree(root):
+        """Every folder and file below ``root``, a file with its date and bytes."""
+        out = {}
+        for r, dirs, names in os.walk(root):
+            out.update({os.path.join(r, d): None for d in dirs})
+            for n in names:
+                with open(os.path.join(r, n), "rb") as fh:
+                    out[os.path.join(r, n)] = (os.stat(fh.name).st_mtime_ns, fh.read())
+        return out
+
     def _base(self, *parts):
         return os.path.join(self.base, *parts)
 
@@ -421,6 +432,36 @@ class BaseInstallShellTests(unittest.TestCase):
             ctx = self._ctx()
             self.assertFalse(provision._check_clone_sources(ctx, {"GameData/Squad": target}))
         self.assertIn("a.cfg", ctx.abort_reason)
+
+    def test_preflight_refuses_a_copy_that_is_a_link_out_before_any_write(self):
+        """Every profile, and also when only its GameData is the link: the provision log
+        is the first write and lies below it."""
+        self._stock()
+        self.profile = {"instanceDir": "automation/stock-minimal", "baseInstall": "Kerbal Space Program"}
+        before = self._tree(self.base)
+        for name, rel, target in (("a", "", self.base), ("b", "GameData", os.path.join(self.base, "GameData"))):
+            self.profile["instanceDir"] = "automation/" + name
+            ctx = self._ctx()
+            self._link_dir(target, os.path.normpath(os.path.join(ctx.instance_dir, rel)))
+            provision.phase_preflight(ctx)
+            self.assertTrue(ctx.aborted)
+            self.assertIn("EC-16", ctx.abort_reason)
+            self.assertIn("leads out of the umbrella", ctx.abort_reason)
+        self.assertEqual(self._tree(self.base), before)
+
+    def test_settings_are_never_written_through_a_link(self):
+        _write(self._base("settings.cfg"), b"OWNER = 1\n")
+        ctx = self._ctx()
+        os.makedirs(ctx.instance_dir)
+        out = os.path.join(ctx.instance_dir, "settings.cfg")
+        os.link(self._base("settings.cfg"), out)
+        ctx.profile["settings"] = {"SCREEN": "0"}
+        provision.phase_settings(ctx)
+        self.assertFalse(ctx.aborted, ctx.abort_reason)
+        with open(self._base("settings.cfg"), "rb") as fh:
+            self.assertEqual(fh.read(), b"OWNER = 1\n")
+        with open(out, "rb") as fh:
+            self.assertIn(b"SCREEN = 0", fh.read())
 
     def test_verify_sees_a_junction_and_a_hard_link_out_of_the_umbrella(self):
         ctx = self._ctx()

@@ -56,6 +56,21 @@ def is_link(st: os.stat_result) -> bool:
             or bool(getattr(st, "st_file_attributes", 0) & FILE_ATTRIBUTE_REPARSE_POINT))
 
 
+def is_linked_path(path: str) -> bool:
+    """Is ``path``, or a folder above it, a junction or a symlink?"""
+    path = os.path.abspath(path)
+    while True:
+        try:
+            if is_link(os.lstat(_long(path))):
+                return True
+        except OSError:
+            pass
+        parent = os.path.dirname(path)
+        if parent == path:
+            return False
+        path = parent
+
+
 def hard_link_names(path: str) -> Optional[List[str]]:
     """Every full path that names the file at ``path`` (Windows). None where the
     system cannot list them (not Windows, or the call failed)."""
@@ -90,6 +105,11 @@ def hard_link_names(path: str) -> Optional[List[str]]:
         close(handle)
 
 
+def stays_inside(path: str, allowed_roots: Sequence[str]) -> bool:
+    """Does ``path`` itself, with every link on the way resolved, lie in the roots?"""
+    return _within(_plain(os.path.realpath(_long(path))), [_key(r) for r in allowed_roots])
+
+
 def leads_outside(target: str, allowed_roots: Sequence[str],
                   names_of: Optional[NamesOf] = None) -> List[OutsideLink]:
     """``find`` for a link that is about to be made to ``target``: the target itself
@@ -104,14 +124,19 @@ def find(start: str, allowed_roots: Sequence[str], limit: Optional[int] = 50,
          names_of: Optional[NamesOf] = None) -> List[OutsideLink]:
     """Every way a write below ``start`` could land outside ``allowed_roots`` (the
     umbrella, and the copy itself when it was put elsewhere), at most ``limit``
-    (None = all). ``start`` itself is followed when it is a link.
+    (None = all). ``start`` is judged first: a copy whose own folder, or a folder
+    above it, is a link out of the roots leads outside as a whole.
 
     A link whose target is allowed is followed, once per target. A file with more
-    than one name is judged by all of them. On Windows a file whose names, or a
+    than one name is judged by all of them, also when a link leads to it. On Windows a file whose names, or a
     folder whose content, cannot be read is reported too: not knowing is not safe.
     Off Windows the names cannot be listed, and no game is flown there."""
     names_of = names_of or hard_link_names
     roots = [_key(r) for r in allowed_roots]
+    if os.path.lexists(_long(start)):
+        real = _plain(os.path.realpath(_long(start)))
+        if not _within(real, roots):
+            return [OutsideLink(start, real, "junction")]
     out: List[OutsideLink] = []
     seen = set()
     todo = [start]
@@ -128,7 +153,7 @@ def find(start: str, allowed_roots: Sequence[str], limit: Optional[int] = 50,
                 out.append(OutsideLink(folder, UNREADABLE, "unknown"))
             continue
         for name in children:
-            path = os.path.join(folder, name)
+            path = file = os.path.join(folder, name)
             try:
                 st = os.lstat(_long(path))
             except FileNotFoundError:
@@ -140,12 +165,16 @@ def find(start: str, allowed_roots: Sequence[str], limit: Optional[int] = 50,
                 target = _plain(os.path.realpath(_long(path)))
                 if not _within(target, roots):
                     out.append(OutsideLink(path, target, "junction"))
-                elif os.path.isdir(target):
-                    todo.append(target)
-            elif stat.S_ISDIR(st.st_mode):
-                todo.append(path)
+                    continue
+                file = target
+                try:
+                    st = os.stat(_long(target))
+                except OSError:
+                    continue  # it leads to nothing
+            if stat.S_ISDIR(st.st_mode):
+                todo.append(file)
             elif st.st_nlink > 1:
-                names = names_of(path)
+                names = names_of(file)
                 if names is None:
                     if os.name == "nt":
                         out.append(OutsideLink(path, UNREADABLE, "unknown"))
