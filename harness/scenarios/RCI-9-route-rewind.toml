@@ -97,12 +97,12 @@ slot = 0
 latestSeq = { min = 1 }
 latestComplete = { min = 1 }
 behind = 0
-brokenLinks = 0
 gaps = 0
 unusable = 0
 missingFiles = 0
 changedFiles = 0
 mirrorDiffs = 0
+links = 0
 
 [[expectations.race.structure.player]]
 slot = 2

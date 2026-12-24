@@ -228,7 +228,10 @@ def read_standing(data: bytes, player: str, seq: int) -> Tuple[Optional[Standing
             ids.add(rec)
         milestones: List[Tuple[str, float]] = []
         for row in _rows(node, "MILESTONES", "M"):
-            milestones.append((_text(row, "id"), _number(row, "ut")))
+            date = (_text(row, "id"), _number(row, "ut"))
+            if date in milestones:
+                raise _Refused("duplicate:M")
+            milestones.append(date)
             _int(row, "since", 1, seq)
     except _Refused as refused:
         return None, str(refused)

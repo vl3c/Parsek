@@ -2,7 +2,7 @@
 # RW-18-ksc-warp-across-committed-future. Do not edit: change those and run the tool again.
 # What the flight and its patterns mean is written in the single-player spec.
 #
-# AUTHORED 2026-12-24, NEVER FLOWN. Exchanges after: load, rw18-r4, rw18-stop3.
+# AUTHORED 2026-12-24, LIVE-PROVEN 2026-12-24_0226. Exchanges after: load, rw18-r4, rw18-stop3.
 
 schema = 1
 id = "RCI-7-warp-across-future"
@@ -108,8 +108,8 @@ players = 2
 
 [[expectations.race.structure.player]]
 slot = 0
-latestSeq = { min = 1 }
-latestComplete = { min = 1 }
+latestSeq = { min = 2 }
+latestComplete = { min = 2 }
 behind = 0
 brokenLinks = 0
 gaps = 0
@@ -147,7 +147,7 @@ required = [
   "\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=(\\S+) science=(\\S+) rep=(\\S+) (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=rw18-r3 ut=[\\s\\S]*\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=\\1 science=\\2 rep=\\3 (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=rw18-stop2 ut=",
   "MISSIONMARK label=rw18-stop2 ut=(?:(?!MISSIONMARK label=rw18-stop3 )[\\s\\S])*?Clock-crossing reached committed-future rows: crossed=[1-9][0-9]* ",
   "\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=(\\S+) science=(\\S+) rep=(\\S+) (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=rw18-r4 ut=[\\s\\S]*\\[LedgerTrace\\] phase=Structural recalcSeq=[0-9]+ funds=\\1 science=\\2 rep=\\3 (?:(?!\\[LedgerTrace\\] phase=Structural )[\\s\\S])*?MISSIONMARK label=rw18-stop3 ut=",
-  "BATCH_COMPLETE v1 total=3 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=LedgerGroundTruth scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=LedgerGroundTruth scene=FLIGHT",
   "result: hardFailures=0 ",
 ]
 forbidden = [

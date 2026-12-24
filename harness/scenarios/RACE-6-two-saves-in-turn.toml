@@ -167,7 +167,7 @@ count = { min = 0, max = 0 }
 [expectations.race]
 gating = true
 
-# Report-only until its reading runs (T-21). Ana shares three times or more: the empty save, the flight,
+# Ana shares three times or more: the empty save, the flight,
 # and what is left without it. Bob shares once, his empty save: no link to follow and no file named.
 [expectations.race.structure]
 gating = true

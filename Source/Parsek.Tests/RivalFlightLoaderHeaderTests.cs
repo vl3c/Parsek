@@ -66,7 +66,7 @@ namespace Parsek.Tests
             foreach (Recording rec in recs)
                 tree.AddOrReplaceRecording(rec);
             return RaceTreeProjection.Build(tree, recs.ToList(),
-                new RacePublicNames(new[] { tree }, (tag, args) => tag));
+                new RacePublicNames(new[] { tree }, (tag, args) => tag), rec => true);
         }
 
         private static ConfigNode NodeOf(ConfigNode file, string id)

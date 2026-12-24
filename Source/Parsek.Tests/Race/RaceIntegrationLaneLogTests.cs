@@ -43,6 +43,7 @@ namespace Parsek.Tests.Race
             string spec = File.ReadAllText(Race1LaneLogTests.Repo("harness", "scenarios", lane + ".toml"));
             string overlay = Regex.Match(spec, "from = \"fixtures/race-overlay/([^\"]*)\"").Groups[1].Value;
             string fixture = Regex.Match(spec, "saveTemplate = \"fixtures/saves/([^\"]*)\"").Groups[1].Value;
+            string craft = null;
             bool flying = false, loaded = false;
             double ut = 185740;
             foreach (Match line in Regex.Matches(spec, "^  \\{ cmd = \"(\\w+)\".*$", RegexOptions.Multiline))
@@ -61,13 +62,16 @@ namespace Parsek.Tests.Race
                             Scene(true);
                         loaded = true;
                         break;
+                    case "GoToEditor":
+                        craft = Arg(step, "craft");
+                        break;
                     case "LaunchFromEditor":
                         Scene(flying = true);
                         break;
                     case "CommitTree":
                     // A Re-Fly kept as the flight that stands.
                     case "AnswerMergeDialog":
-                        CommitHop(ut);
+                        CommitHop(ut, craft == "CS Flea Probe");
                         break;
                     case "KscAction":
                         break;

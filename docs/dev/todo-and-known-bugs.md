@@ -2532,7 +2532,8 @@ private, and the job encodes a new file. `PublicRecording.PrecName` is its name.
   part twice). A crew transfer's text names the kerbal, so it goes; the event stays. A flag keeps who
   planted it (design 7.6).
 - **Held back, with a reason:** a value that is no number or above 1e18, an orbit stock cannot solve
-  (`StockOrbitLimits`, also for the orbit after the end in the tree file: `bad-orbit`), a sample without a
+  (`StockOrbitLimits`; an orbit after the end that it cannot solve is left out of the tree file instead,
+  RACE-PAD-PROBE-NEVER-SHARED), a sample without a
   body, over 5000 sections and orbits, no sample at all, and a flight dearer to load than a rival's Parsek
   pays for (`LoadWork`, never less than the loader's own count).
 
@@ -2556,7 +2557,7 @@ Owed:
   flights the CS specs do not have, so the generator needs a step table for them first (T-55's variants
   took theirs from the RW lanes: MP-RACE-INTEGRATION-LANES).
 
-## MP-RACE-INTEGRATION-LANES: nine single-player lanes flown again inside a race, RCI-1 to RCI-9 [BUILT 2026-12-24, NEVER FLOWN; multiplayer T-55; test only, no player-visible change]
+## MP-RACE-INTEGRATION-LANES: nine single-player lanes flown again inside a race, RCI-1 to RCI-9 [BUILT 2026-12-24, FOUR GREEN; multiplayer T-55; test only, no player-visible change]
 
 `harness/tools/build_race_campaign.py` writes them from `campaigns/integration/rival-campaign.toml` and
 the RW, SWS and H79 specs: the same steps and pins, with a rival's flights in the game, exchanges with
@@ -2565,11 +2566,22 @@ campaign").
 
 Owed:
 
-- **The nine flights,** each alone with `run.py --lease --id`; RCI-9 on `stock-minimal`, the others on
-  `stock-tree`, about 40 minutes together.
+- **The flights of RCI-3 to RCI-6** on the build with RACE-PAD-PROBE-NEVER-SHARED fixed (`stock-tree`),
+  and RCI-9's on `stock-minimal`, each alone with `run.py --lease --id`. RCI-1, RCI-2, RCI-7 and RCI-8 are green.
 - **Then:** a green lane's `status` in the table is changed, which writes the single-player spec's own
   batch split and arms its windows, and its id leaves `INTERIM_PIN_IDS`. The structure facets are armed
   after two reading runs.
+
+## ~~RACE-PAD-PROBE-NEVER-SHARED: a mission that let a part go on the pad was never shared~~ [FIXED 2026-12-24, found by RCI-4 and RCI-3 on their first flights, `2026-12-24_0217` and `2026-12-24_0220`; race saves only]
+
+A probe decoupled on the pad that stays there is committed as SubOrbital with an end orbit of semi-major
+axis 0 (`CaptureTerminalOrbit` stores what the vessel's orbit holds). The save's own ghosts read that as no
+orbit. The exporter asked it of `StockOrbitLimits`, called it `bad-orbit` and held the whole mission for
+good: no rival ever got it, and nothing told the player.
+
+**Fix:** `RaceTreeProjection` leaves out an end orbit that stock cannot solve, and the flight is shared
+without it. No reader could have drawn it. The reader still refuses one that arrives. Gate:
+`RaceExportSourceTests.AnEndOrbitNobodyCanSolve_IsLeftOut_AndItsMissionIsShared`.
 
 ## MP-RACE6-SECOND-FORM: the lane in which two players' saves exchange a flight, RACE-6 [FIRST FORM AND THE MILESTONE BUILT 2026-12-23, LIVE-PROVEN 2026-12-24, branch `mp/t-28-race-6`; multiplayer T-39 and T-19's `sync`; test only, no player-visible change; the rest of the SECOND FORM (T-28) is OPEN]
 
@@ -2593,9 +2605,8 @@ date carries the teleport's mark, so nobody holds the row and it gives no points
   which may score in a test game. That is a flown orbit (the kRPC mission of CS-4).
 - Bob's ledger against stock's own save (`RunTests LedgerGroundTruth`).
 - A Mission Rewatch in Ana's save, a refused `action=sync` in it (`race-frozen`) and a share after it (R1-25).
-- The structure facets of the race evaluator (T-21): declared, report-only; to be armed after two reading runs (one read,
-  `2026-12-24_0014`). The host
-  save, which is in no race, no longer counts as a save that could not be read (`raceparse._structure_of`).
+- ~~The structure facets of the race evaluator (T-21)~~ Armed 2026-12-24 after two reading runs
+  (`2026-12-24_0014`, `2026-12-24_0205`). The host save, which is in no race, no longer counts as a save that could not be read (`raceparse._structure_of`).
 - ~~`RaceCommand action=offline|online` (T-19's other half) is not built~~ Built 2026-12-23 on
   `mp/t-26-rival-lanes`; RACE-8 (T-25) and RACE-4 (T-27) use it.
 

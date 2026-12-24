@@ -30,8 +30,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile modded-planets | 1 |
 | autopilot (mission) lanes | 198 |
 | seam-only lanes | 821 |
-| LIVE-PROVEN date in status row | 893 |
-| no LIVE-PROVEN date | 126 |
+| LIVE-PROVEN date in status row | 897 |
+| no LIVE-PROVEN date | 122 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -161,7 +161,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | RC | 3 | - | 2 | 1 | - | - | 3 |
 | RCA | 2 | - | - | 2 | - | 2 | 2 |
 | RCB | 1 | - | - | 1 | - | 1 | 1 |
-| RCI | 9 | - | - | 9 | - | - | - |
+| RCI | 9 | - | - | 9 | - | - | 4 |
 | RCN | 1 | - | 1 | - | - | - | 1 |
 | RCS | 1 | - | 1 | - | - | - | 1 |
 | RDK | 7 | - | - | 7 | - | 4 | 7 |
@@ -495,8 +495,8 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 
 | body | lanes | autopilot | live-proven | families |
 |---|---|---|---|---|
-| Kerbin | 710 | 164 | 633 | PP 38, V 32, B 31, QL 30, FW 29, RF 29, RW 29, EVA 23 +144 |
-| Mun | 115 | 17 | 97 | RW 24, V 9, FW 8, RCI 8, B 6, MRW 6, RSQ 6, CS 5, SOI 5 +28 |
+| Kerbin | 710 | 164 | 636 | PP 38, V 32, B 31, QL 30, FW 29, RF 29, RW 29, EVA 23 +144 |
+| Mun | 115 | 17 | 101 | RW 24, V 9, FW 8, RCI 8, B 6, MRW 6, RSQ 6, CS 5, SOI 5 +28 |
 | Minmus | 22 | 8 | 18 | V 9, B 8, MRW 2, AP 1, GA 1, TP 1 |
 | Moho | 3 | 1 | 2 | V 2, B 1 |
 | Eve | 12 | 4 | 6 | V 7, B 4, FAR 1 |
@@ -2424,14 +2424,14 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 
 | lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
 |---|---|---|---|---|---|---|---|
-| RCI-1-earlier-milestone | operator | cs-career-mun4 | seam | Kerbin, Mun | rewind-to-launch, save, warp, scene-change | LedgerGroundTruth | AUTHORED 2026-12-24, NEVER FLOWN |
-| RCI-2-save-reload | operator | cs-career-mun4 | seam | Kerbin, Mun | rewind-to-launch, reload, save, warp +1 | LedgerGroundTruth | AUTHORED 2026-12-24, NEVER FLOWN |
-| RCI-3-refly-discard | operator | cs-career-mun4 | seam | Kerbin, Mun | rewind-to-launch, re-fly, revert, save +2 | LedgerGroundTruth | AUTHORED 2026-12-24, NEVER FLOWN |
-| RCI-4-refly-merge | operator | cs-career-mun4 | seam | Kerbin, Mun | rewind-to-launch, re-fly, revert, reload +3 | LedgerGroundTruth | AUTHORED 2026-12-24, NEVER FLOWN |
+| RCI-1-earlier-milestone | operator | cs-career-mun4 | seam | Kerbin, Mun | rewind-to-launch, save, warp, scene-change | LedgerGroundTruth | LIVE-PROVEN 2026-12-24 |
+| RCI-2-save-reload | operator | cs-career-mun4 | seam | Kerbin, Mun | rewind-to-launch, reload, save, warp +1 | LedgerGroundTruth | LIVE-PROVEN 2026-12-24 |
+| RCI-3-refly-discard | operator | cs-career-mun4 | seam | Kerbin, Mun | rewind-to-launch, re-fly, revert, save +2 | LedgerGroundTruth | FLOWN 2026-12-24_0220 PARSEK-FAIL, A REAL... |
+| RCI-4-refly-merge | operator | cs-career-mun4 | seam | Kerbin, Mun | rewind-to-launch, re-fly, revert, reload +3 | LedgerGroundTruth | FLOWN 2026-12-24_0217 PARSEK-FAIL, A REAL... |
 | RCI-5-refly-debris-recovery | operator | cs-career-mun4 | seam | Kerbin, Mun | rewind-to-launch, re-fly, save, warp +1 | LedgerGroundTruth | AUTHORED 2026-12-24, NEVER FLOWN |
 | RCI-6-refly-recover-pressed | operator | cs-career-mun4 | seam | Kerbin, Mun | rewind-to-launch, re-fly, save, warp +1 | LedgerGroundTruth | AUTHORED 2026-12-24, NEVER FLOWN |
-| RCI-7-warp-across-future | operator | cs-career-mun4 | seam | Kerbin, Mun | rewind-to-launch, save, warp, scene-change | LedgerGroundTruth | AUTHORED 2026-12-24, NEVER FLOWN |
-| RCI-8-save-switch | operator | cs-career-mun4 | seam | Mun | reload, save, scene-change, new-game | LedgerGroundTruth | AUTHORED 2026-12-24, NEVER FLOWN |
+| RCI-7-warp-across-future | operator | cs-career-mun4 | seam | Kerbin, Mun | rewind-to-launch, save, warp, scene-change | LedgerGroundTruth | LIVE-PROVEN 2026-12-24 |
+| RCI-8-save-switch | operator | cs-career-mun4 | seam | Mun | reload, save, scene-change, new-game | LedgerGroundTruth | LIVE-PROVEN 2026-12-24 |
 | RCI-9-route-rewind | operator | rover-route-recorded-career | seam | - | rewind-to-launch, save, time-jump | - | AUTHORED 2026-12-24, NEVER FLOWN |
 
 ### RCN (1)

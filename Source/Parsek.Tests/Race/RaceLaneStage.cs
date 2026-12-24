@@ -197,7 +197,8 @@ namespace Parsek.Tests.Race
         }
 
         /// <summary><c>CommitTree</c>: a short hop is flown and committed.</summary>
-        protected void CommitHop(double startUT)
+        /// <param name="letGoOnThePad">It ends as a probe that was let go there: with an orbit of no size.</param>
+        protected void CommitHop(double startUT, bool letGoOnThePad = false)
         {
             string id = "rec_" + flown.Count.ToString("x32");
             string file = Path.Combine(SaveDirectory, "Parsek", "Recordings", id);
@@ -206,6 +207,14 @@ namespace Parsek.Tests.Race
                 RecordingId = id, TreeId = "tree_" + flown.Count.ToString("x32"), VesselName = "Jumping Flea", ExplicitStartUT = startUT,
                 ExplicitEndUT = startUT + 5, MergeState = MergeState.Immutable,
             };
+            if (letGoOnThePad)
+            {
+                rec.TerminalStateValue = TerminalState.SubOrbital;
+                rec.TerminalOrbitBody = "Kerbin";
+                rec.TerminalOrbitEccentricity = 1;
+                rec.TerminalOrbitInclination = 90.0973405621808;
+                rec.TerminalOrbitEpoch = rec.ExplicitEndUT;
+            }
             for (int i = 0; i <= 5; i++)
                 rec.Points.Add(new TrajectoryPoint { ut = startUT + i, altitude = 70, bodyName = "Kerbin" });
             TrajectorySidecarV2.Write(file + ".prec", rec, 1);

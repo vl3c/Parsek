@@ -58,7 +58,7 @@ ReachedSpace = "Ana"
 [[lane]]
 id = "RCI-1-earlier-milestone"
 from = "RW-15-earlier-milestone"
-status = "AUTHORED 2026-12-24, NEVER FLOWN"
+status = "AUTHORED 2026-12-24, LIVE-PROVEN 2026-12-24_0214"
 exchange = [
   { after = "load", shares = true },
   { after = "rw15-f-committed", shares = true },
@@ -72,7 +72,7 @@ dates = { "Kerbin/SurfaceEVA" = 2 }
 [[lane]]
 id = "RCI-2-save-reload"
 from = "RW-3-save-reload-takeback"
-status = "AUTHORED 2026-12-24, NEVER FLOWN"
+status = "AUTHORED 2026-12-24, LIVE-PROVEN 2026-12-24_0223"
 exchange = [
   { after = "load", shares = true },
   { after = "rw3-h-committed", shares = true },
@@ -141,7 +141,7 @@ silent = [["rw25-refly-started", "rw25-before-recover"]]
 [[lane]]
 id = "RCI-7-warp-across-future"
 from = "RW-18-ksc-warp-across-committed-future"
-status = "AUTHORED 2026-12-24, NEVER FLOWN"
+status = "AUTHORED 2026-12-24, LIVE-PROVEN 2026-12-24_0226"
 exchange = [
   { after = "load", shares = true },
   { after = "rw18-r4", shares = true },
@@ -153,7 +153,7 @@ look = { after = "WarpToUT", rec = "bob-hop" }
 [[lane]]
 id = "RCI-8-save-switch"
 from = "SWS-1-save-switch-through-main-menu"
-status = "AUTHORED 2026-12-24, NEVER FLOWN"
+status = "AUTHORED 2026-12-24, LIVE-PROVEN 2026-12-24_0212"
 exchange = [
   { after = "load", shares = true },
   { after = "sws1-a-back" },

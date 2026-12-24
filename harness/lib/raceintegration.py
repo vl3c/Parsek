@@ -255,8 +255,13 @@ def structure_block(table: Table, lane: Lane) -> Dict:
     Re-Fly replaced."""
     clean = dict.fromkeys(("behind", "brokenLinks", "gaps", "unusable", "missingFiles",
                            "changedFiles"), 0)
-    own: Dict[str, Any] = {"slot": table.player.slot, "latestSeq": {"min": 1},
-                           "latestComplete": {"min": 1}, **clean, "mirrorDiffs": 0}
+    shares = sum(e.shares for e in lane.exchanges)
+    own: Dict[str, Any] = {"slot": table.player.slot, "latestSeq": {"min": shares},
+                           "latestComplete": {"min": shares}, **clean, "mirrorDiffs": 0}
+    if shares == 1:
+        # A first share names none before it, and a fault read from nothing is a mismatch.
+        del own["brokenLinks"]
+        own["links"] = 0
     if lane.dates:
         own["milestoneDates"] = dict(lane.dates)
     if any(a.split("-")[-1] == "merged" for a in (e.after for e in lane.exchanges)):

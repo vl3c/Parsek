@@ -367,6 +367,17 @@ class SaveAndDatesTests(_Base):
             self.assertEqual(rs.STATUS_FAIL, result.status)
             self.assertIn("nothing to read (no recording a Re-Fly replaced", result.mismatches[0])
 
+    @staticmethod
+    def twice(folder):
+        """The newest standing with its first date written twice, as the reader answers for it."""
+        path = max(p for p in folder if "/standings/" in p)
+        text = folder[path].decode("utf-8")
+        row = re.search(r"\t*M\s*\{[^}]*\}\s*?\n", text).group(0)
+        lines = text.replace(row, row + row).splitlines(True)
+        body = "".join(lines[:-1]).encode("utf-8")
+        player, seq = path.split("/")[1], int(path.split("/")[-1].split(".")[0])
+        return rs.read_standing(rs.with_proof(body), player, seq)
+
     def test_the_dates_of_an_achievement(self):
         folder = read(os.path.join(FIXTURES, "rival-station"))
 
@@ -379,6 +390,7 @@ class SaveAndDatesTests(_Base):
         self.assertEqual(rs.STATUS_PASS, judge(dict(flown, **{"Minmus/Flyby": 0})).status)
         for window in (2, {"min": 2}, 0):
             self.assertEqual(rs.STATUS_FAIL, judge({"Mun/Flyby": window}).status)
+        self.assertEqual((None, "duplicate:M"), self.twice(folder))
         joined = {p: d for p, d in folder.items() if "/standings/" not in p}
         for result in (judge({"Minmus/Flyby": {"max": 3}}), judge({"Mun/Flyby": 0}, joined)):
             self.assertEqual(rs.STATUS_FAIL, result.status)

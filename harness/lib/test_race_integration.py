@@ -90,8 +90,20 @@ class FromTheSinglePlayerLanesTests(unittest.TestCase):
         self.assertEqual(43, _build(sources=sources)[1][EARLIER]
                          ["expectations"]["recordings"]["count"]["max"])
 
+    def test_the_newest_share_is_at_least_the_last_one_the_lane_asks_for(self):
+        own = {i: s["expectations"]["race"]["structure"]["player"][0]
+               for i, s in _build()[1].items()}
+        self.assertEqual({"min": 4}, own[MERGE]["latestSeq"])
+        self.assertEqual(0, own[MERGE]["brokenLinks"])
+        # One share: no link to read.
+        for lane in (SWITCH, ROUTE):
+            self.assertEqual(({"min": 1}, 0, False), (own[lane]["latestSeq"], own[lane]["links"],
+                                                      "brokenLinks" in own[lane]))
+
     def test_an_unflown_lane_arms_no_window_and_no_batch_split(self):
         obj = _obj()
+        for row in obj["lane"]:
+            row["status"] = "NEVER FLOWN"
         obj["lane"][3]["status"] = "GREEN 2026-12-24"
         table, specs, sources = _build(obj)
         flown = specs[MERGE]

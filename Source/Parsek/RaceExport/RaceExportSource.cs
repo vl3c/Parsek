@@ -29,8 +29,6 @@ namespace Parsek
         /// <summary>The flight names no snapshot by its content, neither its ghost's nor its craft's:
         /// a flight is never shared without its look.</summary>
         internal const string ReasonNoGhost = "no-ghost";
-        /// <summary>The orbit kept for after the flight's end is none that stock can answer for.</summary>
-        internal const string ReasonBadOrbit = "bad-orbit";
         /// <summary>The mission is flown on and waits to be merged. Its flights, or one whose file could not
         /// be read, are out of the committed ones meanwhile, though they are not gone.</summary>
         internal const string ReasonNotMerged = "not-merged";
@@ -125,7 +123,7 @@ namespace Parsek
 
         private bool TryBuildFile(RecordingTree tree, List<Recording> flights, RacePublicNames names, out byte[] bytes, out string reason)
         {
-            ConfigNode file = RaceTreeProjection.Build(tree, flights, names);
+            ConfigNode file = RaceTreeProjection.Build(tree, flights, names, CanSolveTerminalOrbit);
             AddProofs(file, flights);
             return RaceCfgText.TryFormat(file, StandingCodec.MaxBytes, StandingCodec.MaxLines, out bytes, out reason);
         }
@@ -365,7 +363,6 @@ namespace Parsek
                     : rec.FilesDirty ? ReasonFilesDirty
                     : rec.SidecarLoadFailed || !SidecarContentHash.IsWellFormed(rec.PrecHash) ? ReasonNoTrajectory
                     : double.IsNaN(span) || double.IsInfinity(span) ? ReasonBadTime
-                    : !CanSolveTerminalOrbit(rec) ? ReasonBadOrbit
                     : ghostHash == null ? ReasonNoGhost
                     // Its rivals would see parts that this standing does not say.
                     : walk != null && PartsOf(rec) == null ? PublicPayloadJob.ReasonFileMissing

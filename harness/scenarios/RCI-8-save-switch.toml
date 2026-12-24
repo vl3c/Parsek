@@ -2,7 +2,7 @@
 # SWS-1-save-switch-through-main-menu. Do not edit: change those and run the tool again.
 # What the flight and its patterns mean is written in the single-player spec.
 #
-# AUTHORED 2026-12-24, NEVER FLOWN. Exchanges after: load, sws1-a-back.
+# AUTHORED 2026-12-24, LIVE-PROVEN 2026-12-24_0212. Exchanges after: load, sws1-a-back.
 
 schema = 1
 id = "RCI-8-save-switch"
@@ -77,12 +77,12 @@ slot = 0
 latestSeq = { min = 1 }
 latestComplete = { min = 1 }
 behind = 0
-brokenLinks = 0
 gaps = 0
 unusable = 0
 missingFiles = 0
 changedFiles = 0
 mirrorDiffs = 0
+links = 0
 
 [[expectations.race.structure.player]]
 slot = 2
@@ -116,7 +116,7 @@ required = [
   "MISSIONMARK label=sws1-a-back ut=[\\s\\S]*?listhandles kind=committed count=34 ",
   "MISSIONMARK label=sws1-launched ut=[\\s\\S]*?ground-truth game mode=CAREER pools=funds,science,reputation",
   "result: hardFailures=0 ",
-  "BATCH_COMPLETE v1 total=3 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=LedgerGroundTruth scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=LedgerGroundTruth scene=FLIGHT",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

@@ -121,8 +121,8 @@ players = 2
 
 [[expectations.race.structure.player]]
 slot = 0
-latestSeq = { min = 1 }
-latestComplete = { min = 1 }
+latestSeq = { min = 2 }
+latestComplete = { min = 2 }
 behind = 0
 brokenLinks = 0
 gaps = 0

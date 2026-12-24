@@ -18,7 +18,12 @@ namespace Parsek
         /// The file's contents: one <see cref="RaceTreeFile.NodeTree"/> with the given recordings of the tree and
         /// the branch points between them. A branch point that names any other recording is left out.
         /// </summary>
-        internal static ConfigNode Build(RecordingTree tree, List<Recording> visible, RacePublicNames names)
+        /// <param name="canSolveTerminalOrbit">
+        /// Whether a flight's end orbit is one the reader takes. One that is not is left out: a part that comes
+        /// off on the pad ends with a semi-major axis of 0, which the own game reads as no orbit too.
+        /// </param>
+        internal static ConfigNode Build(RecordingTree tree, List<Recording> visible, RacePublicNames names,
+            Predicate<Recording> canSolveTerminalOrbit)
         {
             var ordered = new List<Recording>(visible);
             ordered.Sort((a, b) =>
@@ -28,7 +33,7 @@ namespace Parsek
             });
             var copy = new RecordingTree { Id = tree.Id, TreeName = names.Of(tree.TreeName) };
             for (int i = 0; i < ordered.Count; i++)
-                copy.AddOrReplaceRecording(CopyShared(ordered[i], tree.Id, i, names));
+                copy.AddOrReplaceRecording(CopyShared(ordered[i], tree.Id, i, names, canSolveTerminalOrbit(ordered[i])));
             // A reader drops a tree whose root is not in it.
             copy.RootRecordingId = copy.Recordings.ContainsKey(tree.RootRecordingId ?? "")
                 ? tree.RootRecordingId : ordered[0].RecordingId;
@@ -53,7 +58,7 @@ namespace Parsek
             return file;
         }
 
-        private static Recording CopyShared(Recording rec, string treeId, int order, RacePublicNames names)
+        private static Recording CopyShared(Recording rec, string treeId, int order, RacePublicNames names, bool withTerminalOrbit)
         {
             var copy = new Recording
             {
@@ -68,14 +73,6 @@ namespace Parsek
                 QuietDestroyedEnd = rec.QuietDestroyedEnd,
                 EndpointPhase = rec.EndpointPhase,
                 EndpointBodyName = rec.EndpointBodyName,
-                TerminalOrbitInclination = rec.TerminalOrbitInclination,
-                TerminalOrbitEccentricity = rec.TerminalOrbitEccentricity,
-                TerminalOrbitSemiMajorAxis = rec.TerminalOrbitSemiMajorAxis,
-                TerminalOrbitLAN = rec.TerminalOrbitLAN,
-                TerminalOrbitArgumentOfPeriapsis = rec.TerminalOrbitArgumentOfPeriapsis,
-                TerminalOrbitMeanAnomalyAtEpoch = rec.TerminalOrbitMeanAnomalyAtEpoch,
-                TerminalOrbitEpoch = rec.TerminalOrbitEpoch,
-                TerminalOrbitBody = rec.TerminalOrbitBody,
                 TerminalPosition = rec.TerminalPosition,
                 TerrainHeightAtEnd = rec.TerrainHeightAtEnd,
                 SurfacePos = rec.SurfacePos,
@@ -94,6 +91,17 @@ namespace Parsek
                 // one by its own positions.
                 ParentAnchorRecordingId = rec.ParentAnchorRecordingId,
             };
+            if (withTerminalOrbit)
+            {
+                copy.TerminalOrbitInclination = rec.TerminalOrbitInclination;
+                copy.TerminalOrbitEccentricity = rec.TerminalOrbitEccentricity;
+                copy.TerminalOrbitSemiMajorAxis = rec.TerminalOrbitSemiMajorAxis;
+                copy.TerminalOrbitLAN = rec.TerminalOrbitLAN;
+                copy.TerminalOrbitArgumentOfPeriapsis = rec.TerminalOrbitArgumentOfPeriapsis;
+                copy.TerminalOrbitMeanAnomalyAtEpoch = rec.TerminalOrbitMeanAnomalyAtEpoch;
+                copy.TerminalOrbitEpoch = rec.TerminalOrbitEpoch;
+                copy.TerminalOrbitBody = rec.TerminalOrbitBody;
+            }
             copy.SetRecordedVesselName(names.OfVessel(rec, rec.RecordedName));
             return copy;
         }

@@ -333,13 +333,38 @@ namespace Parsek.Tests
             AddTree("good", alias, own, vesselOnly);
             PublicState state = Snapshot();
             Assert.Equal("bad:no-ghost", Held(state));
-            // The orbit after the end, which the tree file says and no trajectory file does.
-            own.TerminalOrbitBody = "Kerbin";
-            own.TerminalOrbitSemiMajorAxis = -700000;
-            own.TerminalOrbitEccentricity = 0.5;
-            Assert.Equal("bad:no-ghost good:bad-orbit", Held(Snapshot()));
             Assert.Equal("alias aa00aa00aa00aa00 True|own " + Hash + " False|vessel-only aa00aa00aa00aa00 True",
                 string.Join("|", state.Recordings.Select(r => r.Id + " " + r.GhostHash + " " + r.GhostFromVessel)));
+        }
+
+        /// <summary>
+        /// A probe let go on the pad ends SubOrbital with a semi-major axis of 0 (lane RCI-4, 2026-12-24_0217).
+        /// Its mission was never shared.
+        /// </summary>
+        [Theory]
+        [InlineData(0, 1)]
+        [InlineData(-700000, 0.5)]
+        [InlineData(double.NaN, 0)]
+        public void AnEndOrbitNobodyCanSolve_IsLeftOut_AndItsMissionIsShared(double sma, double ecc)
+        {
+            Recording ship = Rec("ship"), probe = Rec("probe");
+            foreach (Recording rec in new[] { ship, probe })
+            {
+                rec.TerminalStateValue = TerminalState.SubOrbital;
+                rec.TerminalOrbitBody = "Kerbin";
+                rec.TerminalOrbitSemiMajorAxis = 700000;
+                rec.TerminalOrbitInclination = 90.097;
+            }
+            probe.TerminalOrbitSemiMajorAxis = sma;
+            probe.TerminalOrbitEccentricity = ecc;
+            AddTree("t1", ship, probe);
+            PublicState state = Snapshot();
+            Assert.Empty(state.NotReadyTrees);
+            ConfigNode[] nodes = TreeNode(state.Trees[0]).GetNodes("RECORDING");
+            Assert.Equal(new[] { "ship 700000 Kerbin", "probe  " }, nodes.OrderByDescending(n => n.GetValue("recordingId"))
+                .Select(n => n.GetValue("recordingId") + " " + n.GetValue("tOrbSma") + " " + n.GetValue("tOrbBody")));
+            Assert.All(nodes, n => Assert.Equal(((int)TerminalState.SubOrbital).ToString(), n.GetValue("terminalState")));
+            Assert.Equal("Kerbin", probe.TerminalOrbitBody);
         }
 
         /// <summary>A flight with its two files.</summary>
