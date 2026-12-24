@@ -223,6 +223,7 @@ namespace Parsek.Tests
         [InlineData("LP-9-kerbin-duna-ike-three-launches.toml")]
         [InlineData("LP-10-kerbin-eve-gilly-three-launches.toml")]
         [InlineData("LP-11-kerbin-eeloo-three-launches.toml")]
+        [InlineData("LP-12-sun-orbit-dres-three-launches.toml")]
         [InlineData("LP-14-tylo-bop-three-launches.toml")]
         [InlineData("FFL-25-kerbin-mun-minmus-and-home.toml")]
         [InlineData("FFL-26-tylo-vall-laythe-landing.toml")]
@@ -240,6 +241,7 @@ namespace Parsek.Tests
         [InlineData("FFL-12-kerbin-sun-orbit.toml")]
         [InlineData("FFL-13-kerbin-jool-burn-round-the-sun.toml")]
         [InlineData("FFL-14-opm-tal-kerbin-orbit.toml")]
+        [InlineData("FFL-15-opm-tal-orbit-kerbin-orbit.toml")]
         public void ALaneFliesItsRecordedFlight_AndItsPatternsReadTheCodesOwnLines(string lane)
         {
             string spec = DepartureTurnLaneSyncTests.ReadSpec(lane);

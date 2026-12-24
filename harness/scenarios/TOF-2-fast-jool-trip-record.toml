@@ -5,7 +5,7 @@ tier = "operator"
 # TOF-2: A FAST TRIP TO JOOL ON AN OPEN PATH ROUND THE SUN
 # (plan-one-launch-planner.md section 4.4 step 6; plan-reaim-two-arc-trips.md step 7).
 #
-# AUTHORED 2026-12-24, NEVER FLOWN.
+# AUTHORED 2026-12-24, LIVE-PROVEN the same day: `2026-12-24_1117` PASS on attempt 1 (1,926 s), harvested.
 #
 # WHY. The re-aimed loop accepts closed Sun arcs alone, and every committed Jool recording takes
 # the usual half turn (24.3 million s). This one leaves the Sun for good (eccentricity about 1.09)
@@ -32,11 +32,11 @@ tier = "operator"
 #
 # FAST-LANE CHECKLIST: (1) no host flies it; (2) the node is an explicit UT; (3-4) the 60 s park
 # dwell; (5) 9.6 million s at 100,000x are about 2 min; (6) the machine's named give-ups; (7)
-# wide counts until the first green flight; (8) about 20 min of wall, half of it burns at 1x to 4x.
+# exact count; (8) about 20 min of wall, half of it burns at 1x to 4x.
 # =====================================================================================
-description = "TOF-2: a nuclear ship leaves an orbit round Kerbin on a computed burn, crosses to Jool on an open path round the Sun in 0.39 of the usual time and brakes into a long ellipse. A fixture producer: the first recorded open Sun path. NEVER FLOWN."
+description = "TOF-2: a nuclear ship leaves an orbit round Kerbin on a computed burn, crosses to Jool on an open path round the Sun in 0.39 of the usual time and brakes into a long ellipse. A fixture producer: the first recorded open Sun path."
 instanceProfile = "stock-minimal"
-tags = ["orbit-start", "jool", "fast-transfer", "hyperbolic", "mechjeb", "cross-soi", "capture", "commit-in-foreign-soi", "fixture-producer", "pending-flight", "TOF-2"]
+tags = ["orbit-start", "jool", "fast-transfer", "hyperbolic", "mechjeb", "cross-soi", "capture", "commit-in-foreign-soi", "fixture-producer", "flown", "TOF-2"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/kerbin-park-nerv-jool"
@@ -128,8 +128,8 @@ D14 = ["kerbin", "jool", "warp-rails", "warp-high", "scene-flight", "sandbox"]
 allowedAnomalies = []
 
 [expectations.recordings]
-# B33 to B35 read 3 for an orbit start with one SOI hop; this one has two. Pinned after flight 1.
-count = { min = 1, max = 10 }
+# B33 to B35 read 3 for an orbit start with one SOI hop; this one flew as one.
+count = { min = 1, max = 1 }
 
 [expectations.logContracts]
 required = [

@@ -106,9 +106,9 @@ is theirs.
 | 2a | The planner and its table (3.1), every launch as before; a `Launch plan:` line names the method and what the others refused | nothing | BUILT 2026-12-24, no lane flown yet |
 | 2b | Loops get the line-up of two stations | loops leave the real station; the turned ground launch for loops too | NEXT |
 | 2c | Flights between a planet and its own moon are turned to where the moon is (`MoonTurn`, row `turned-to-moon`), loops and routes, without stations; then the tilted moons with one burn on the way | such loops and routes launch when the launch site and the moon line up | BUILT 2026-12-24: untilted moons (PR 3631), then tilted and oval ones |
-| 3 | True transfer windows for routes (`trueWindowsFromUT`), for every route from its next launch, and routes that start on a moon; loops switched on before 1.0.6 take the new timing too | routes stop drifting off the window | BUILT 2026-12-24, ten lanes green; a route or loop from a moon that ends at a station, on the ground or at moons of the target BUILT the same day, its own lanes green; starts on the ground of Minmus without an orbit there, and on moons with a stretched orbit, BUILT the same day |
+| 3 | True transfer windows for routes (`trueWindowsFromUT`), for every route from its next launch, and routes that start on a moon; loops switched on before 1.0.6 take the new timing too | routes stop drifting off the window | BUILT 2026-12-24, ten lanes green; a route or loop from a moon that ends at a station, on the ground or at moons of the target BUILT the same day, its own lanes green; starts on the ground of Minmus without an orbit there, and on moons with a stretched orbit, BUILT the same day; from a moon of a moon (Outer Planets Tal) the ship is aimed past both moons, BUILT the same day, lanes FFL-14 and FFL-15 owed |
 | 4 | One result per launch between planets too (section 7) | time between deliveries when a route is created | PR 1 to 5 and the time between deliveries of PR 6 BUILT 2026-12-24 |
-| 5 | The design rule in full (4.3) | no standing at the edge of a planet's space, except as the last resort; shorter waits | open; a landing on Moho or on a costly window turns its way in, other planet landings arrive later instead of waiting, with the other ships of the mission there, and a flight to one moon of the target arrives when that moon has come round, aimed at it once more on its last coast (part C, 2026-12-24); stations, several moons, a landing on Gilly and the launches that cannot reach the moon still wait there |
+| 5 | The design rule in full (4.3) | no standing at the edge of a planet's space, except as the last resort; shorter waits | open; a landing on Moho or on a costly window turns its way in, other planet landings arrive later instead of waiting, with the other ships of the mission there, and a flight to one moon of the target arrives when that moon has come round, aimed at it once more on its last coast (part C, 2026-12-24), at both of them for a moon of a moon (Tal, the same day; lane FFL-6 green); stations, several moons, a landing on Gilly and the launches that cannot reach the moon still wait there |
 | 6 | New arcs round the Sun between kept parts, for slingshot missions | slingshot missions loop and can be routes | the pieces, the search, the launches and the drawing of one are built (`Reaim/Tour*.cs`, `Missions/MissionTour.cs`, `plan-slingshot-missions.md`) and loops fly them, as the row `tour` of the table of launch methods; next are waits in an orbit or on the ground for a moon and a landing place, then docks, so that routes get it |
 | 7 | Copies that overlap, moon tours (4.4) | far planets are served at every window | moon tours round one planet without a station BUILT 2026-12-24 (`Missions/MoonTour.cs`); tours with stations, tours after a flight from another planet, and copies that overlap are open |
 | 8 | Proving flights and documents (4.5) | - | runs beside the steps |
@@ -222,9 +222,13 @@ Stops in orbit of a looped mission stay as recorded apart from item 4 (row L5).
 - Step 6 (design: `plan-slingshot-missions.md`): slingshot missions (`FLYBY-SEAM-CENSUS-MISSES-JUMPS`), and steps 6 to 8 of
   `plan-reaim-two-arc-trips.md`: transfers of more than 1.5 turns, fast open paths round the Sun,
   flights that start round the Sun. The last three each need a recording lane first, authored
-  2026-12-24: TOF-1 (Duna in 1.6 turns) and TOF-2 (Jool on an open Sun path in 0.39 of the usual time;
-  0.3 asks for more than the ship holds), not flown yet, and SUN-1 (from a Sun orbit to Dres), recorded
-  as `sun-orbit-dres-recorded`. That loop already replays with no break: it leaves once per Dres year
+  2026-12-24 and all three recorded: TOF-1 (Duna in 1.6 turns, `duna-slow-trip-recorded`: the re-aim
+  refuses it as more than one turn, so the loop repeats the recorded path and steps 322 spheres at
+  Kerbin's edge), TOF-2 (Jool on an open Sun path in 0.36 of the usual time, `jool-fast-trip-recorded`:
+  the re-aim takes it but throws away every open path, so three launches of five step 96 to 255 spheres
+  at Kerbin's edge and the other two are aimed on a stretched closed path, corners of 118 to 164 degrees;
+  0.3 asks for more than the ship holds) and SUN-1 (from a Sun orbit to Dres,
+  `sun-orbit-dres-recorded`). The last loop already replays with no break: it leaves once per Dres year
   (5.2 Kerbin years), when Dres is back in its place, and flies the recorded path as it is. The
   re-aim would only let it leave more often.
   Until step 6 a loop that passes the Mun first waits beside Kerbin and jumps once.

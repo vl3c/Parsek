@@ -717,6 +717,18 @@ downloadUrl = "https://github.com/ihsoft/KAS/releases/download/1.12/KAS_v1.12.zi
 sha256 = "364afce908d952be3db7e311e2f78ddcef98b06b4a4a4789fe344b64edd95eb6"
 gamedataFolders = ["KAS"]
 
+[hullcamvds]
+# HullcamVDS Continued 0.2.2.6 (linuxgurugamer, GPLv3): cameras mounted on parts, and a NavCam on
+# stock's docking ports (todo HULLCAM-CAMERAS-IN-WATCH). It needs ModuleManager (dev install).
+# Nothing of it is committed here. The owner approved the download on 2026-12-24.
+# 6842498 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.2.2.6"
+downloadUrl = "https://github.com/linuxgurugamer/HullcamVDSContinued/releases/download/0.2.2.6/HullcamVDSContinued-1.12.5-0.2.2.6.zip"
+sha256 = "0b2ff0a51113c04db6a97e13581ad270dd4881ed230cc135341340631a3cdfa0"
+gamedataFolders = ["HullCameraVDS"]
+
 [stationscience]
 # Station Science 2.6.2.1 (linuxgurugamer, CKAN MOARStationScience): labs and long experiments.
 # It needs SpaceTuxLibrary, pinned here at 0.0.9, for KSP_Log only. 7081830 bytes.
@@ -808,3 +820,55 @@ version = "1.0.1"
 downloadUrl = "https://github.com/Phantomical/KSPSerializationFix/releases/download/v1.0.1/KSPSerializationFix.zip"
 sha256 = "8232add723a443545c729b5d48e36806ed90d70576030e29b2f7436dac2c9445"
 gamedataFolders = ["000_SerializationFix"]
+
+# ---------------------------------------------------------------------------
+# Station, shuttle and surface part packs of modded-stations (2026-12-24, todo STATION-PACKS).
+# Every zip hashed to CKAN's recorded digest when it was downloaded. None of their files is ever
+# committed here. The B9PartSwitch and ModuleManager copies the zips bundle stay in the zips.
+# ---------------------------------------------------------------------------
+
+[habtech2]
+# HabTech2 1.1.0 (benjee10): space station parts. All rights reserved. This pin also owns the
+# folders its zip bundles, each byte-identical to its own newest release: htRobotics 1.0.1,
+# HabTechProps 0.2.0 and Benjee10_sharedAssets 0.3.0, which the Planetside and SOCK zips carry
+# in older versions. CommunityResourcePack 1.12.0.1 is the bundled one too: the mk2expansion pin
+# would bring 100 spaceplane parts with it. 117697353 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.1.0"
+downloadUrl = "https://github.com/benjee10/HabTech2/releases/download/1.1.0/HabTech2_v1.1.0.zip"
+sha256 = "e65ce8aae91d3ca276a5aff55a47ab15b8b75e1d4bc5b8eb52edc49b95e8a6da"
+gamedataRoot = "HabTech2_v1.1.0/GameData"
+gamedataFolders = ["HabTech2", "htRobotics", "HabTechProps", "Benjee10_sharedAssets", "CommunityResourcePack"]
+
+[planetsideexploration]
+# Planetside Exploration Technologies 1.0.2 (benjee10): surface base and MMSEV lander parts,
+# folder Benjee10_MMSEV. All rights reserved. 74742651 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.0.2"
+downloadUrl = "https://github.com/benjee10/Benjee10_MMSEV/releases/download/v1.0.2/Planetside_v1.0.2.zip"
+sha256 = "8ad873b5fbea13c614a29249ed5563cf27fdac7259e70ad295a2e333ec7a3d29"
+gamedataRoot = "Planetside_v1.0.2/GameData"
+gamedataFolders = ["Benjee10_MMSEV"]
+
+[shuttleorbiterkit]
+# Shuttle Orbiter Construction Kit 1.1.8 (benjee10), folder Benjee10_shuttleOrbiter. All rights
+# reserved. Its bundled Waterfall 0.6.1 stays in the zip. 155077900 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.1.8"
+downloadUrl = "https://github.com/benjee10/Shuttle-Orbiter-Construction-Kit/releases/download/v1.1.8/Shuttle-Orbiter-Construction-Kit_1.1.8.zip"
+sha256 = "6193b8997b6adf581c90b423a04f6940fcb43e111be65734d5bcc2ba26a2062b"
+gamedataRoot = "Shuttle-Orbiter-Construction-Kit_1.1.8/GameData"
+gamedataFolders = ["Benjee10_shuttleOrbiter"]
+
+[universalstorage2]
+# Universal Storage 2 4.0.4 (linuxgurugamer's build): wedge parts for service bays. Restricted
+# licence. 110449119 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "4.0.4"
+downloadUrl = "https://github.com/linuxgurugamer/universal-storage-2/releases/download/4.0.4/UniversalStorage2-1.12.5-4.0.4.zip"
+sha256 = "2d738229c7d727305b0a853c0d79f659a1ffeb103186ac9e48680f6f6a34989c"
+gamedataFolders = ["UniversalStorage2"]

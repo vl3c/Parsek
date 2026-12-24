@@ -663,6 +663,7 @@ namespace Parsek
                 return false;
             }
             FarWatchSafetyVerdict admission = check.Verdict;
+            host.ReleaseShipHullCameraForFarWatch();
 
             Vessel active = FlightGlobals.ActiveVessel;
             // Follow needs the ghost camera; a hold watch keeps the camera on the drone beside

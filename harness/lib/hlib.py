@@ -124,8 +124,8 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # pack lane OPM-1 (todo PLANET-MOD-SUPPORT-PRIORITY);
 # modded-parts is modded-restock plus TweakScale Rescaled, Station Parts Expansion
 # Redux, SystemHeat, the Near Future packs, DMagic Orbital Science, Kerbal Planetary Base
-# Systems, SCANsat, KAS, Station Science and Infernal Robotics Next, the host of the mod part
-# parity lanes PP-20 to PP-29 and PP-46 to PP-48 and of SCN-1 to SCN-3
+# Systems, SCANsat, KAS, Station Science, Infernal Robotics Next and HullcamVDS, the host of the mod part
+# parity lanes PP-20 to PP-29, PP-46 to PP-48, PP-51 and PP-52, of SCN-1 to SCN-3 and of HUL-1
 # (todo PART-MOD-SUPPORT-PRIORITY);
 # modded-sites is stock-minimal plus Kerbal Konstructs, KSC Switcher and a folder of test
 # sites, the host of the launch-site lanes KKS-1 and KSW-1 (todo
@@ -138,12 +138,15 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # modded-procedural is modded-restock plus Procedural Parts, Procedural Fairings and B9
 # Procedural Wings, the host of the part parity lanes PP-49 and PP-50 (todo
 # PROCEDURAL-PART-SUPPORT).
+# modded-stations is modded-restock plus HabTech2, Planetside Exploration Technologies, Shuttle
+# Orbiter Construction Kit and Universal Storage 2, the host of the part parity lanes PP-62 to
+# PP-65 (todo STATION-PACKS).
 INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-tree",
                                       "modded-restock", "c1-career", "steam-mirror",
                                       "modded-realchute", "modded-parts", "modded-planets",
                                       "modded-sites", "modded-planes", "modded-rockets",
                                       "modded-bluedog", "modded-discovery",
-                                      "modded-procedural")
+                                      "modded-procedural", "modded-stations")
 
 # v1 injectedRecordings value set (design S4). Any other value is rejected;
 # broad preset/corpus-scoped injection is DEFERRED to M-A4 / M-B5. Three named fixture

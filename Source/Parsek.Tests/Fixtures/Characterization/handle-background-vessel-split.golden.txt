@@ -126,6 +126,7 @@
       endUT=0
       epoch=0
       inclination=0
+      isAimedCoast=False
       isPredicted=False
       longitudeOfAscendingNode=0
       meanAnomalyAtEpoch=0
@@ -658,6 +659,7 @@
       endUT=0
       epoch=0
       inclination=0
+      isAimedCoast=False
       isPredicted=False
       longitudeOfAscendingNode=0
       meanAnomalyAtEpoch=0
@@ -807,6 +809,7 @@
       endUT=0
       epoch=0
       inclination=0
+      isAimedCoast=False
       isPredicted=False
       longitudeOfAscendingNode=0
       meanAnomalyAtEpoch=0
