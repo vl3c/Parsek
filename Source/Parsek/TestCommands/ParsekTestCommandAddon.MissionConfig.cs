@@ -53,10 +53,12 @@ namespace Parsek.TestCommands
     /// </para>
     ///
     /// <para>
-    /// OLDER CLOCK. Optional <c>olderClock=&lt;true|false&gt;</c>, applied only on an enable:
-    /// <c>true</c> leaves the loop as a save from before the true transfer windows holds it (no
-    /// <c>Mission.LoopTrueWindowsFromUT</c>), so a lane can fly what such a loop and a supply route
-    /// still fly. No player path sets it.
+    /// OLDER CLOCK. Optional <c>olderClock=&lt;ut|true|false&gt;</c>, applied only on an enable, for the
+    /// hand-over of a loop that ran before the true transfer windows. A UT is the loop as after the
+    /// first load of such a save at that UT (<c>Mission.LoopTrueWindowsFromUT</c>): the run under way
+    /// there is flown to its end on the clock it was started with, the later ones on today's.
+    /// <c>true</c> is the loop as such a save holds it, with no UT yet: a SaveGame and a LoadGame after
+    /// it make the hand-over at the load. No player path sets it.
     /// </para>
     ///
     /// <para>
@@ -111,9 +113,8 @@ namespace Parsek.TestCommands
             }
 
             string olderClockArg = ArgOrNull(cmd, "olderClock");
-            bool olderClock = false;
-            if (!string.IsNullOrEmpty(olderClockArg)
-                && !TestCommandMissionConfig.TryParseLoopArg(olderClockArg, out olderClock))
+            if (!TestCommandMissionConfig.TryParseOlderClockArg(
+                    olderClockArg, out bool olderClock, out double todaysClockFromUT))
             {
                 ParsekLog.Warn(Tag,
                     $"missionconfig rejected reason=older-clock-arg-invalid olderClock={olderClockArg}");
@@ -150,8 +151,10 @@ namespace Parsek.TestCommands
                 RecordingStore.CommittedTrees);
             if (loopOn && olderClock)
             {
-                mission.LoopTrueWindowsFromUT = double.NaN;
-                ParsekLog.Info(Tag, $"missionconfig olderClock=true tree={treeArg}: the loop flies the older windows");
+                mission.LoopTrueWindowsFromUT = todaysClockFromUT;
+                ParsekLog.Info(Tag,
+                    $"missionconfig olderClock={olderClockArg} tree={treeArg}: the loop hands over to today's launches at " +
+                    (double.IsNaN(todaysClockFromUT) ? "the next load of a save of it" : "that UT"));
             }
 
             // Build the loop unit through the PRODUCTION single-selection door
@@ -223,6 +226,7 @@ namespace Parsek.TestCommands
                     out GhostPlaybackLogic.LoopUnit unit);
                 if (unitBuilt)
                 {
+                    unit = unit.At(currentUT);
                     phaseAnchorUt = unit.PhaseAnchorUT;
                     spanStartUt = unit.SpanStartUT;
                     cadenceSeconds = unit.CadenceSeconds;
@@ -311,6 +315,20 @@ namespace Parsek.TestCommands
             if (raw == "true") { loopOn = true; return true; }
             if (raw == "false") { return true; }
             return false;
+        }
+
+        /// <summary>Optional <c>olderClock</c>: absent, "true", "false", or the finite positive
+        /// InvariantCulture UT today's clock counts from (NaN for "true": the next load sets it).</summary>
+        internal static bool TryParseOlderClockArg(string raw, out bool older, out double todaysClockFromUT)
+        {
+            todaysClockFromUT = double.NaN;
+            older = false;
+            if (string.IsNullOrEmpty(raw) || TryParseLoopArg(raw, out older))
+                return true;
+            older = TryParseIntervalArg(raw, out double ut);
+            if (older)
+                todaysClockFromUT = ut;
+            return older;
         }
 
         /// <summary>Optional positive interval: null/empty means "leave the

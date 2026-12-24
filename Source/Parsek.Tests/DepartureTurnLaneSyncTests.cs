@@ -55,7 +55,7 @@ namespace Parsek.Tests
 
         // The loop as a lane switches it on. earlierRules: the clock a loop from before 1.0.6 had.
         internal static GhostPlaybackLogic.LoopUnit Unit(string fixture, double loopAnchorUT, out Recording transfer,
-            Action<Recording> edit = null, bool earlierRules = false)
+            Action<Recording> edit = null, bool earlierRules = false, double timedFromUT = double.NaN)
         {
             OptimizerRepeatPassSweepTests.Reset();
             OptimizerRepeatPassSweepTests.LoadFixture(Path.Combine(FixtureCorpus.HarnessSavesRoot(), fixture));
@@ -74,6 +74,8 @@ namespace Parsek.Tests
                     LoopPlayback = true, LoopTimeUnit = LoopTimeUnit.Auto, LoopIntervalSeconds = 0.0,
                 };
                 mission.LoopTrueWindowsFromUT = mission.LoopAnchorUT = Math.Max(1.0, loopAnchorUT);
+                if (!double.IsNaN(timedFromUT))
+                    mission.LoopTrueWindowsFromUT = timedFromUT;
                 var bodies = new OrbitArrivalTurnFixtureTests.RotatingStockBodies(gameYears: true);
                 GhostPlaybackLogic.LoopUnit unit;
                 if ((earlierRules

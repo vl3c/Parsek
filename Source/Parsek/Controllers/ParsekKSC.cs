@@ -1255,8 +1255,17 @@ namespace Parsek
             GhostPlaybackLogic.LoopUnitSet previousLoopUnits = currentLoopUnits;
             currentLoopUnits = MissionLoopUnitBuilder.ResolveLiveUnits(
                 "KSC", cachedLoopUnits, currentLoopUnits, routeSelectUT);
-            if (!ReferenceEquals(previousLoopUnits, currentLoopUnits))
-                loopPartMaskGeneration++;
+            if (ReferenceEquals(previousLoopUnits, currentLoopUnits))
+                return;
+            loopPartMaskGeneration++;
+            foreach (int member in GhostPlaybackLogic.MembersHandedOver(previousLoopUnits, currentLoopUnits))
+            {
+                if (!kscGhosts.TryGetValue(member, out GhostPlaybackState flown) || flown == null)
+                    continue;
+                DestroyKscGhost(flown, member);
+                kscGhosts.Remove(member);
+                loggedGhostSpawn.Remove(member);
+            }
         }
 
         /// <summary>

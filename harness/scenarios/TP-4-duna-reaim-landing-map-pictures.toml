@@ -139,10 +139,10 @@ steps = [
   { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "true" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
   { cmd = "EnterMapView", expect = "OK", budget = 60 },
-  # olderClock: the loop as a save from before the true transfer windows holds it, which is also the clock a
-  # supply route flies. It keeps the descent trigger, which a loop switched on
+  # olderClock: the loop as a save from before 1.0.6, first loaded at this UT, holds it: the run under way
+  # there is finished on the clock it was started with. That run keeps the descent trigger, which a loop switched on
   # now no longer flies on this fixture (LH-3 flies that one).
-  { cmd = "MissionConfig", args = { tree = "ced7848157674b8ea19311377c0f6fbc", loop = "true", olderClock = "true" }, expect = "OK" },
+  { cmd = "MissionConfig", args = { tree = "ced7848157674b8ea19311377c0f6fbc", loop = "true", olderClock = "5345000000" }, expect = "OK" },
   { cmd = "StartLoopPlayback", args = { tree = "ced7848157674b8ea19311377c0f6fbc" }, expect = "OK", budget = 300 },
   # INSTANT c1-transfer at UT 5355451927: mid heliocentric transfer, the midpoint of V25M's departure D0 5,350,759,909.58 and the recorded-map Duna SOI entry 5,360,143,945.17
   { cmd = "TimeJump", args = { ut = "5355451927" }, expect = "OK", budget = 300 },
@@ -240,6 +240,7 @@ count = { min = 14, max = 14 }
 required  = [
   "entermapview ok mapOpen=true",
   "missionconfig applied:",
+  "MissionLoopUnit: mission='[^']*' timing hand-over from=5345000000\\.0 finishes=run-under-way .* until=536024781[23]\\.[0-9] ",
   "startloopplayback initiated:",
   "mapcamera ok focus=Sun pitch=",
   "mapcamera ok focus=Duna pitch=",

@@ -84,10 +84,10 @@ steps = [
   # line are both VERBOSE.
   { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "true" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" }, expect = "OK" },
-  # olderClock: the loop as a save from before the true transfer windows holds it, which is also the clock a
-  # supply route flies. It keeps the descent trigger, which a loop switched on
+  # olderClock: the loop as a save from before 1.0.6, first loaded at this UT, holds it: the run under way
+  # there is finished on the clock it was started with. That run keeps the descent trigger, which a loop switched on
   # now no longer flies on this fixture (LH-3 flies that one).
-  { cmd = "MissionConfig", args = { tree = "ced7848157674b8ea19311377c0f6fbc", loop = "true", olderClock = "true" }, expect = "OK" },
+  { cmd = "MissionConfig", args = { tree = "ced7848157674b8ea19311377c0f6fbc", loop = "true", olderClock = "5345000000" }, expect = "OK" },
   { cmd = "StartLoopPlayback", args = { tree = "ced7848157674b8ea19311377c0f6fbc" }, expect = "OK", budget = 300 },
   # L - inside the loiter: entry 5,357,371,357.65 < L < trigger 5,357,413,107.27.
   { cmd = "TimeJump", args = { ut = "5357371500" }, expect = "OK", budget = 300 },
@@ -126,9 +126,9 @@ count = { min = 14, max = 14 }
 [expectations.logContracts]
 required = [
   "missionconfig applied:",
+  "MissionLoopUnit: mission='[^']*' timing hand-over from=5345000000\\.0 finishes=run-under-way .* until=536024781[23]\\.[0-9] ",
   "SetLoopEnabled: loop ON",
   "startloopplayback initiated:",
-  "DESCENT TRIGGER engaged dest=Duna members=\\[9,10,12,13\\]",
   "engine descent trigger member=12 cycle=0 phase=Loiter render=False liveUT=5357371500\\.",
   # member 12's window is [2570542381.03, 2570542620.24]; the head regex spans it.
   "engine descent trigger member=12 cycle=0 phase=Descent render=True liveUT=[0-9.E+]+ head=2570542(38[1-9]|39[0-9]|[45][0-9]{2}|60[0-9]|61[0-9])\\.",

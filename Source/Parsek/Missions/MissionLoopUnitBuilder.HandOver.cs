@@ -102,7 +102,7 @@ namespace Parsek
             if (!underWay)
                 untilUT = fromUT;
             string finishes = underWay ? "run-under-way" : "none";
-            double nearSeconds = 0.5 * Math.Min(unit.CadenceSeconds, earlier.CadenceSeconds);
+            double nearSeconds = 0.5 * Math.Min(WindowSeconds(unit), WindowSeconds(earlier));
             double launchesFromUT = LaunchesFrom(untilUT, lastLaunchUT, nearSeconds);
             if (!underWay)
             {
@@ -171,6 +171,14 @@ namespace Parsek
                 && unit.HasDescentTrigger == earlier.HasDescentTrigger
                 && Math.Abs(unit.ArrivalHoldSeconds - earlier.ArrivalHoldSeconds) <= SameClockSeconds
                 && Math.Abs(unit.SpanEndUT - earlier.SpanEndUT) <= SameClockSeconds;
+
+        // The spacing of the windows a unit may launch in: a run longer than one flies only every second or
+        // third of them.
+        private static double WindowSeconds(in GhostPlaybackLogic.LoopUnit unit)
+        {
+            double synodic = unit.ReaimSchedule.HasValue ? unit.ReaimSchedule.Value.SynodicPeriodSeconds : double.NaN;
+            return synodic > 0.0 && synodic < unit.CadenceSeconds ? synodic : unit.CadenceSeconds;
+        }
 
         // Half a window clear of the last earlier launch: the two clocks name the same window up to days
         // apart, and a window that has flown must not fly again.
