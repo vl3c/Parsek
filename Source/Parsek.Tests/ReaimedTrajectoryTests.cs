@@ -185,13 +185,14 @@ namespace Parsek.Tests
             Assert.Equal(4, b);
             Assert.True(window.TryFindLandingTurnSection(1768.0, out int c));
             Assert.Equal(6, c);
-            // Never a checkpoint (the turned conics carry it), the pre-arrival stretch, or a UT no
-            // section covers (the gap before the short checkpoint).
+            // The short hole before a checkpoint belongs to the section before it (SectionEndFramesTests).
+            Assert.True(window.TryFindLandingTurnSection(1345.5, out int hole));
+            Assert.Equal(2, hole);
+            // Never a checkpoint (the turned conics carry it) or the pre-arrival stretch.
             Assert.False(window.TryFindLandingTurnSection(1100.0, out _));
             Assert.False(window.TryFindLandingTurnSection(1346.0, out _));
             Assert.False(window.TryFindLandingTurnSection(1700.0, out _));
             Assert.False(window.TryFindLandingTurnSection(25.0, out _));
-            Assert.False(window.TryFindLandingTurnSection(1345.5, out _));
             // The engine-facing surfaces stay empty (the turn-back unwrap and the chain read that).
             IPlaybackTrajectory traj = window;
             Assert.Empty(traj.Points);
