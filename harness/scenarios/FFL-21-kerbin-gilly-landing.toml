@@ -1,0 +1,189 @@
+schema = 1
+id = "FFL-21-kerbin-gilly-landing"
+# =====================================================================================
+# A LOOPED FLIGHT FROM KERBIN STRAIGHT DOWN TO GILLY: EVE'S EDGE, THE MOON AND THE LANDING PLACE ON IT, ON THREE
+# LAUNCHES RUNNING. AUTHORED 2026-12-24, LIVE-PROVEN
+# the same day: `2026-12-24_1419` PASS (9185b752a, first flight, 333 s).
+# RE-TIMED 2026-12-24 (each window flies its own path, rule G7), RE-FLIGHT OWED.
+#
+# RULES (docs/dev/route-and-loop-rules.md, "Where a wait goes" and section 11): the ship arrives when the moon is in
+# place. Gilly turns by itself, 13.8 times while it goes round Eve once, so its ground is not where it was just because
+# the moon is: each launch takes a turn of the whole path that has both in place (`LandingTurnHold.Ground.cs`).
+#
+# THE FLIGHT IS MADE UP. `kerbin-gilly-direct-landing` of `ForgedFlights`: the pad, Eve's edge, and down to Gilly under
+# power with no orbit round either, 4 rows. No recording of ours lands on Gilly. The preset
+# `forged-kerbin-gilly-direct-landing` (`LoopRules/ForgedSave.cs`) writes it into `pad-runway-pair` through the
+# product's own writers.
+#
+# WHAT IT PROVES, on launch 0, 1 and 2:
+#   1. No step at the edge of Kerbin nor at Eve's.
+#   2. The far watch goes with the ship over the last change of rows, 24 s above Gilly's ground, 4,439,381, 4,458,553
+#      and 4,446,154 s after the launch. The row before it is flown over Eve's frame and the row after it over Gilly's
+#      ground, so a moon or a ground out of place is a camera that jumps.
+# All three arrive later, when the moon is in place, and none waits at Eve's edge (until each window flew its own path
+# launches 0 and 1 waited there, 100 and 56 hours).
+# The `gap` of launch 2 at Eve is read 180 s after the edge: 260.6 km, 1,453 m for every second since the ship turned there,
+# and 0 at the edge itself. Launches 0 and 1 wait there and read 0.
+# NOT READ: the edge of Gilly. The ship flies through it under power, and the crossing count reads orbits.
+# A RED MEANS: at Kerbin or Eve, the path of that window; at the last change of rows, the turn of that launch does not
+# have the moon or its ground in place.
+#
+# STOPS: seconds after the launch each `StartLoopPlayback` warps to (`${sN.relaunchUt}`), so a change of launch
+# times does not move them; only a change inside the flight does. `ReplayLaneSpecTests` injects the same flight,
+# flies these steps dry over the unit the real builder makes of it, runs every log pattern below over the lines the
+# code writes, and prints the new stops when they move.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: no recording has this shape; one boot, three launches.
+#   2 waits: explicit-UT.                      3 dwells: 12 s at 1x a stop: a crossing is read on the
+#     frame it is drawn and counted every 5 s, between two stops under 600 s apart.
+#   4/5 not applicable.                        6 fail fast: retry "none", deterministic.
+#   7 windows: exact recording count.          8 tier: operator; 333 s measured.
+#   9 flight_efficiency.py owed.
+# =====================================================================================
+tier = "operator"
+description = "A made-up flight (preset forged-kerbin-gilly-direct-landing) from the pad straight down to Gilly, a moon that turns by itself, looped for three launches running: no step at the edge of Kerbin or of Eve, and a far watch beside the ship onto its recorded place each time."
+instanceProfile = "stock-minimal"
+tags = ["FFL-21", "forged-flight", "player-loop", "loop-playback", "re-aim", "arrival-hold", "seam-census", "kerbin", "eve", "gilly", "landing", "far-watch", "map-render", "flown"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/pad-runway-pair"
+injectedRecordings = "forged-kerbin-gilly-direct-landing"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "MissionConfig", args = { tree = "fd3bf6a79b14533d10c83476466eb735", loop = "true" }, label = "mc", expect = "OK" },
+  # "Warp to...": the first launch, from the pad.
+  { cmd = "StartLoopPlayback", args = { tree = "fd3bf6a79b14533d10c83476466eb735" }, label = "s0", expect = "OK", budget = 300 },
+  # Launch 0: 60 s before the edge Kerbin to Sun, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+81650}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+81662}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+81890}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+81902}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 0: 60 s before the edge Sun to Eve, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+4394577}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+4394589}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+4394817}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+4394829}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 0: beside the ship from 300 s before its last change of rows above Gilly.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+4439081}" }, expect = "OK", budget = 300 },
+  { cmd = "ExitMapView", expect = "OK", budget = 60 },
+  { cmd = "FarWatch", args = { op = "start", tree = "fd3bf6a79b14533d10c83476466eb735", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+4439393}", maxRate = "10" }, expect = "OK", budget = 300 },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  # "Warp to...": the next launch, from the pad.
+  { cmd = "StartLoopPlayback", args = { tree = "fd3bf6a79b14533d10c83476466eb735" }, label = "s1", expect = "OK", budget = 300 },
+  # Launch 1: 60 s before the edge Kerbin to Sun, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+81079}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+81091}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+81319}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+81331}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 1: 60 s before the edge Sun to Eve, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+4413749}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+4413761}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+4413989}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+4414001}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 1: beside the ship from 300 s before its last change of rows above Gilly.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+4458253}" }, expect = "OK", budget = 300 },
+  { cmd = "ExitMapView", expect = "OK", budget = 60 },
+  { cmd = "FarWatch", args = { op = "start", tree = "fd3bf6a79b14533d10c83476466eb735", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+4458565}", maxRate = "10" }, expect = "OK", budget = 300 },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  # "Warp to...": the next launch, from the pad.
+  { cmd = "StartLoopPlayback", args = { tree = "fd3bf6a79b14533d10c83476466eb735" }, label = "s2", expect = "OK", budget = 300 },
+  # Launch 2: 60 s before the edge Kerbin to Sun, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+80395}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+80407}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+80635}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+80647}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 2: 60 s before the edge Sun to Eve, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+4401350}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+4401362}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+4401590}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+4401602}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 2: beside the ship from 300 s before its last change of rows above Gilly.
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+4445855}" }, expect = "OK", budget = 300 },
+  { cmd = "ExitMapView", expect = "OK", budget = 60 },
+  { cmd = "FarWatch", args = { op = "start", tree = "fd3bf6a79b14533d10c83476466eb735", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+4446167}", maxRate = "10" }, expect = "OK", budget = 300 },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D9 = ["fast-forward"]
+D11 = ["reaim-lambert"]
+D14 = ["kerbin", "eve", "gilly", "scene-flight", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows of the injected flight: watching a loop records nothing.
+count = { min = 4, max = 4 }
+
+[expectations.logContracts]
+required = [
+  "missionconfig applied: mission='[^']*' tree=fd3bf6a79b14533d10c83476466eb735 loop=True [^\\r\\n]*unitBuilt=True ",
+  "SetLoopEnabled: loop ON",
+  "startloopplayback initiated:",
+  "FastForwardToEventUT: jumping to UT=",
+  "ENGAGED re-aim Kerbin->Eve via Sun; ",
+  "ARRIVAL HOLD dest=Eve kind=config [^\\r\\n]*moons=1 ",
+  "the ships are aimed at ",
+  "landing turn ELIGIBLE \\(Kerbin->Eve\\)[^\\r\\n]* moon=Gilly\\)",
+  "last coast aimed: member=[0-9a-f]+ window=0 ",
+  "last coast aimed: member=[0-9a-f]+ window=1 ",
+  "last coast aimed: member=[0-9a-f]+ window=2 ",
+  "\\[FarWatch\\] follow body=Gilly recordingBody=Gilly match=True rec=#[0-9]+ ",
+  "(?:at loopUT=1686951[2-9]\\.[\\s\\S]*?){3}",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Kerbin to=Sun verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Sun to=Eve verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Kerbin to=Sun verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Sun to=Eve verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]2 from=Kerbin to=Sun verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]2 from=Sun to=Eve verdict=clean ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "timejump refused reason=",
+  "FORCED FAITHFUL",
+  "departure turn declined: member=",
+  "from=Kerbin to=Sun verdict=(jump|unmeasured)",
+  "from=Sun to=Eve verdict=(jump|unmeasured)",
+  "drone follow target jumped kind=SameBody",
+  "farwatch rejected reason=",
+  "ghost deviation over the watch samples=0 ",
+  "maxGhostDevM=[0-9]{5,}",
+  "reaim window fell back faithful",
+]
+
+[expectations.rewind]
+# Reported, not gated.
+rewindPoints  = { max = 0 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

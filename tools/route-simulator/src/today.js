@@ -507,7 +507,7 @@ const GAME = {
     st: "Built, with the wait far out for a station.",
   },
   "planet-to-far-moon": {
-    old: "A new path for every launch window, aimed at the planet, the cheapest one within 20% of the recorded flight time. Arrives when the moon is in place, and one small burn on the way meets a moon on a tilted or stretched orbit; where that burn would cost too much, and for a stop at a station, waits far out until the moon is in place. A station round that moon is not timed.",
+    old: "A new path for every launch window, aimed at the planet, the cheapest one within 20% of the recorded flight time. Arrives when the moon is in place, and one burn on the way meets a moon on a tilted or stretched orbit. Down to Gilly the landing place is in place too. A few launches, and a flight with a stop at a station, wait far out until the moon is in place. A station round that moon is not timed.",
     st: "Built without the station, and without the wait in an orbit round the planet on the way.",
   },
   "ground-to-ground": {
