@@ -186,7 +186,7 @@ it, and manual installs from SpaceDock or CurseForge are not counted.
 
 Found while checking the README against CKAN's download totals of 2026-12-24. No test install has them
 and none was tried; the last column is a guess from what each mod does, not a reading of its code. Not
-ranked: the owner has not picked any.
+ranked: the owner has not picked any. Far Future Technologies has its own section below.
 
 | Mods | CKAN downloads | Guess |
 | --- | --- | --- |
@@ -196,3 +196,28 @@ ranked: the owner has not picked any.
 | Ferram Aerospace Research, Kerbal Joint Reinforcement | 1.05M / 1.46M | Replays follow the recorded path; Ferram's own control surfaces would stand still, and the predicted fall of an abandoned stage reads stock drag |
 | RealPlume | 1.10M | SmokeScreen plumes on replays: to measure |
 | RemoteTech | 0.69M | Replayed relays stand down (built in, not tried in game) |
+
+### Far Future Technologies (Nertea)
+
+Added 2026-12-24 after the owner asked about Nertea's mods. 0.36M CKAN downloads (its companion
+SpaceDust 0.38M). On no test install, never measured.
+
+- **What it is.** Engines for travel between planets: exotic fission, thermal and pulsed fusion,
+  antimatter-catalysed and torch drives, with their tanks and reactors.
+- **Depends on** (from web search summaries, not the mod's own metadata; check before pinning):
+  ModuleManager, B9PartSwitch, Community Resource Pack, Cryo Tanks, Deployable Engines, Dynamic Battery
+  Storage, SystemHeat, SpaceDust and Waterfall. Of these, Cryo Tanks and SpaceDust are on no test
+  install either.
+- **Probably works already,** because Parsek handles the shared part: Waterfall plumes, engine parts
+  that unfold with Deployable Engines, SystemHeat radiator glow, B9PartSwitch looks, and moving its
+  resources on a supply route.
+- **To measure.** Whether an engine runs on a module of the mod's own that Parsek's engine recording
+  misses (it reads stock engine modules and their subclasses); the flashes of pulsed engines, since a
+  replay has only the recorded engine power; charge-up and reactor lights and moving parts; and
+  Waterfall effects driven by a controller Parsek does not know, which are left out and named in the log.
+- **Beyond looks.** Long burns: thrust during time warp is not recorded while a ship is on rails (planet
+  plan, rank 9), if the mod or a companion adds it. Antimatter tanks that leak or explode were not read.
+
+Suggested round, not approved yet: Far Future Technologies, Kerbal Atomics, Cryo Engines and Cryo Tanks
+on one test install (the part parity sweeps, stowed, deployed and effects), plus one whole recorded and
+replayed mission with a Near Future ship, which no lane has flown.
