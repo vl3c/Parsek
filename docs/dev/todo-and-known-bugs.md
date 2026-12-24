@@ -22,6 +22,33 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~HULLCAM-CAMERAS-IN-WATCH~~: V steps through the HullcamVDS Continued cameras of the watched ship [BUILT and FLOWN 2026-12-24 (1.0.6), PR 3676; watch and rewatch, owner request; HUL-1 green `2026-12-24_1258`]
+
+Owner, 2026-12-24: "we need to add support for Hullcam during Watch / Rewatch; we would switch through the cameras using V key". Built: V goes Free, Horizon, each hull camera on the watched ghost, Free, in the near watch, the far watch and a rewatch (`design-far-watch.md` 7.8, `mod-compatibility-notes.md` "HullcamVDS Continued"). `WatchMountedCameraTests` cover the order, the view decision, the zoom and the module reading. HUL-1 presses V through a docking port's NavCam in a rewatch and in a near watch: the picture stood 0.000 m and 0.00 degrees from the camera's place each time, and the mod's own view agrees with it. PP-51 / PP-52 compare the mod's 21 parts with their ghosts (24 of 24 cases pass). Not flown: a camera inside the far watch of a current flight, a zooming camera, and a picture with the planet in it (the port faced the sky).
+
+## ~~REWATCH-ENDS-AT-A-WARPED-UNDOCK~~: a rewatch warped over an undock ends within seconds although the ship flies on for hours [FILED 2026-12-24 from lane MRW-16 `2026-12-24_1139` on `ab95babb1a`; Mission Rewatch; FIXED 2026-12-24 (1.0.6), branch `agent/project-thread-p7991l`; MRW-16 green `2026-12-24_1234`]
+
+- Seen: "Mun 9 - CL2", the watched lander taken at 125x over its dock (3402852) and its undock (3402957). The camera follows the lander's own piece `1bcae28b`, which lasts 10 s and stays in orbit. The ship `bce61cff` flies on to 3430615.
+- `NextShip none source=approach step=EndRewatch why=none-flying ... candidates=32 watched=1 debris=5 noGhost=26 ... rate=125`, then `State Watching -> Ending (end:MissionEnded)`, all within 0.04 s of the undock.
+- Cause: the next ship is picked among ships with a DRAWN ghost (`RewatchDecisions.NextShip.cs`, design-mission-rewatch 14 item 2). At 125x the warp hide builds only the watched ghost and its successor, so the ship that flies on counts as not flying. 14 item 8 keeps a LOST watch alive in the same place (`its ship still flies`); this path does not ask that question.
+- The lane met it because this run was fast enough to build every short recording's ghost. In the green run of 2026-12-15 (`2026-12-15_2240`) two were skipped and the watch was lost, so item 8 caught it. The outcome depends on the frame rate.
+- Fix: a ship that flies at the clock but has no placed ghost yet is no longer read as gone: time drops to 1x and the pick waits for the ghosts, 3 s at 1x at most (design-mission-rewatch 14.1 rule 2). In the same family, a next-ship count too late for a jump before the watched ship's end ended the rewatch too: it now runs on past that end while the watched ship's real spawn waits for the camera to leave (rule 3). Tests: `MissionRewatchNextShipTests` S1c and S15.
+- The lane's verdict is INVALID(driver-verdict-mismatch): its warp step raises the rate again every frame while the end countdown lowers it, so it never arrives (9216 ledger recalculations in 9 minutes). A player cannot do that, his warp keys are locked during the countdown. `WarpToUT` now asks for no rate while a rewatch count holds 1x, and MRW-16 requires the camera on the ship after the undock and forbids the rewatch ending by itself.
+
+## ~~H40-SHORT-SOURCE-TEST-FULL-STATION~~: the in-game test of a route with one empty depot failed because its station was full [FILED and FIXED 2026-12-24 from lane H40 `2026-12-24_0821`, branch `backlog-night-docs`; supply route tests, low]
+
+`MultiOrigin_OneSourceShort_HoldsNamingSource` failed (34 of 35 tests of the lane passed): the hold named `LiquidFuel` (destination full), not the empty depot. The station of the test has no room, and since PR 3557 (owner ruling 2026-12-23) a run whose cargo fits nowhere is held as "destination full" and no depot is asked. The rule is right; the test now makes room first, as its sibling tests do. Green `2026-12-24_1132`.
+
+## ROUTE-INTERVAL-KEPT-AFTER-HAND-OVER: "every N loops" set on a route whose old run is still finishing never reaches the route's stored interval [FILED 2026-12-24 from lane IR-18 `2026-12-24_1023` at `3801b513f`; supply routes, low; OPEN]
+
+- Seen: `interbody-route-recorded`, the Duna route, whose run under way still finishes on the timing it was started with. Route off, every 2nd loop, on. `routecommand complete action=set-cadence ... cadence=2 intervalBefore=8527534.18 intervalSeconds=8527534.18`, and the save at the end of the lane still has `cadenceMultiplier = 2` with `dispatchInterval = 8527534.18` (17055068.36 wanted).
+- Deliveries are right all the same: docks at 111640952.05 and 150933474.74, the window at 131287213.40 let go. Between planets the windows are counted by N, not by the interval.
+- Cause: `RouteCadence.ApplyMultiplier` keeps the interval while an earlier run is finishing, and `RouteOrchestrator.SettleHandOver` is to set the new one. Turning the route on (`TryActivate`) moves the loop anchor from -1 to now; five seconds later the route already reads today's clock, and the settling line ("earlier clock done at") is never logged.
+- Fix idea: set the interval where turning a route on drops the earlier run, or when a route has no earlier run and its interval is not N runs. Not checked: a route whose interval is its clock (from a moon), which would launch too often.
+- The lane is red on this line alone. Its pin is the value wanted.
+
+---
+
 ## TWO-STATION-LAPS-BESIDE-A-LANDER: a trip from one station to another that also lets a lander go and meets it again may change laps while the lander is away [FILED 2026-12-24 from reading the code, not seen; loops and routes, low]
 
 `MissionLoopUnitBuilder.StationLadder.cs` and `ReadCoastBack` (`.WayBack.cs`) take the coast whose laps line a trip up with two
@@ -49,7 +76,7 @@ cut by its own check (`MissionTour`, `ReasonCutsAnother`). Where other ships lea
 part with the most laps (counted up to ten) is timed for the landing and the others keep one lap (`PartToRetime`). One log line, `laps round X a..b laps=n may change only in [...] beside <ship>`.
 A mission of one ship, or whose other ships are only dropped stages, is timed as before (the rule tables did not move).
 
-Tests: `LapsBesideOtherShipsTests` (the pure rule), `MotherShipTests` (42 made-up missions at 7 bodies, four launches
+Tests: `LapsBesideOtherShipsTests` (the pure rule), `MotherShipTests` (44 made-up missions at 7 bodies, four launches
 each, drawn distance against the recorded one; a satellite let go or a walk before a landing), two flights in `ForgedMatrixTests`, example 37 of the simulator.
 
 Also fixed, found by the lane's first flight (2026-12-24_1223): the check for jumps on the map (`SeamCrossingTracker`) wrote no line
@@ -58,29 +85,6 @@ passed for the ship of the new one and took its flight over. A marker that is no
 
 Left as they are: a ship left behind in orbit that is never met again still steps along its orbit where laps are left out; a
 stay on the ground of a planet or a moon is not shortened when the ship flies on after it (plan-one-launch-planner 4.3, step 5).
-
-## ~~REWATCH-ENDS-AT-A-WARPED-UNDOCK~~: a rewatch warped over an undock ends within seconds although the ship flies on for hours [FILED 2026-12-24 from lane MRW-16 `2026-12-24_1139` on `ab95babb1a`; Mission Rewatch; FIXED 2026-12-24 (1.0.6), branch `agent/project-thread-p7991l`; MRW-16 green `2026-12-24_1234`]
-
-- Seen: "Mun 9 - CL2", the watched lander taken at 125x over its dock (3402852) and its undock (3402957). The camera follows the lander's own piece `1bcae28b`, which lasts 10 s and stays in orbit. The ship `bce61cff` flies on to 3430615.
-- `NextShip none source=approach step=EndRewatch why=none-flying ... candidates=32 watched=1 debris=5 noGhost=26 ... rate=125`, then `State Watching -> Ending (end:MissionEnded)`, all within 0.04 s of the undock.
-- Cause: the next ship is picked among ships with a DRAWN ghost (`RewatchDecisions.NextShip.cs`, design-mission-rewatch 14 item 2). At 125x the warp hide builds only the watched ghost and its successor, so the ship that flies on counts as not flying. 14 item 8 keeps a LOST watch alive in the same place (`its ship still flies`); this path does not ask that question.
-- The lane met it because this run was fast enough to build every short recording's ghost. In the green run of 2026-12-15 (`2026-12-15_2240`) two were skipped and the watch was lost, so item 8 caught it. The outcome depends on the frame rate.
-- Fix: a ship that flies at the clock but has no placed ghost yet is no longer read as gone: time drops to 1x and the pick waits for the ghosts, 3 s at 1x at most (design-mission-rewatch 14.1 rule 2). In the same family, a next-ship count too late for a jump before the watched ship's end ended the rewatch too: it now runs on past that end while the watched ship's real spawn waits for the camera to leave (rule 3). Tests: `MissionRewatchNextShipTests` S1c and S15.
-- The lane's verdict is INVALID(driver-verdict-mismatch): its warp step raises the rate again every frame while the end countdown lowers it, so it never arrives (9216 ledger recalculations in 9 minutes). A player cannot do that, his warp keys are locked during the countdown. `WarpToUT` now asks for no rate while a rewatch count holds 1x, and MRW-16 requires the camera on the ship after the undock and forbids the rewatch ending by itself.
-
-## ~~H40-SHORT-SOURCE-TEST-FULL-STATION~~: the in-game test of a route with one empty depot failed because its station was full [FILED and FIXED 2026-12-24 from lane H40 `2026-12-24_0821`, branch `backlog-night-docs`; supply route tests, low]
-
-`MultiOrigin_OneSourceShort_HoldsNamingSource` failed (34 of 35 tests of the lane passed): the hold named `LiquidFuel` (destination full), not the empty depot. The station of the test has no room, and since PR 3557 (owner ruling 2026-12-23) a run whose cargo fits nowhere is held as "destination full" and no depot is asked. The rule is right; the test now makes room first, as its sibling tests do. Green `2026-12-24_1132`.
-
-## ROUTE-INTERVAL-KEPT-AFTER-HAND-OVER: "every N loops" set on a route whose old run is still finishing never reaches the route's stored interval [FILED 2026-12-24 from lane IR-18 `2026-12-24_1023` at `3801b513f`; supply routes, low; OPEN]
-
-- Seen: `interbody-route-recorded`, the Duna route, whose run under way still finishes on the timing it was started with. Route off, every 2nd loop, on. `routecommand complete action=set-cadence ... cadence=2 intervalBefore=8527534.18 intervalSeconds=8527534.18`, and the save at the end of the lane still has `cadenceMultiplier = 2` with `dispatchInterval = 8527534.18` (17055068.36 wanted).
-- Deliveries are right all the same: docks at 111640952.05 and 150933474.74, the window at 131287213.40 let go. Between planets the windows are counted by N, not by the interval.
-- Cause: `RouteCadence.ApplyMultiplier` keeps the interval while an earlier run is finishing, and `RouteOrchestrator.SettleHandOver` is to set the new one. Turning the route on (`TryActivate`) moves the loop anchor from -1 to now; five seconds later the route already reads today's clock, and the settling line ("earlier clock done at") is never logged.
-- Fix idea: set the interval where turning a route on drops the earlier run, or when a route has no earlier run and its interval is not N runs. Not checked: a route whose interval is its clock (from a moon), which would launch too often.
-- The lane is red on this line alone. Its pin is the value wanted.
-
----
 
 ## ~~ROUTE-GROUND-SECOND-STATION-NOT-TIMED~~: a supply route from the ground to station A and on to station B docks at B up to 1,941 km from it [FILED and FIXED 2026-12-24, found by the forged flight matrix; supply routes, high; no flight yet]
 
