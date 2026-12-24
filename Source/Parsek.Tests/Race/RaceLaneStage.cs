@@ -270,6 +270,27 @@ namespace Parsek.Tests.Race
                 ParsekLog.Info(Seam, line);
         }
 
+        /// <summary><c>RaceCommand action=status</c>.</summary>
+        protected void Status()
+        {
+            ParsekLog.Info(Seam, TestCommandRaceCommand.FormatLine(TestCommandRaceCommand.BuildStatusPayload(RaceGate.HasRaceMark,
+                RaceGate.IsRaceActive, RaceGate.CurrentReason, RaceGate.CurrentLink, session, session.Runtime.ReadStatus(false),
+                ParsekRaceBoot.OwnDisclosure(0))));
+        }
+
+        /// <summary>
+        /// <c>UiAction op=state window=spacerace key=racePlayers</c> over the window as it opens: after the race's end on
+        /// the final board. Names are never cut.
+        /// </summary>
+        protected void ReadPlayers(string want)
+        {
+            SpaceRaceView view = RaceBoardPresentation.Build(session.Runtime.Board, session.Manifest, session.Link.PlayerId,
+                session.Runtime.IsRivalShown, session.Runtime.Final, true);
+            string after = SpaceRaceWindowUI.PlayersLine(view, SpaceRaceText.HeaderName);
+            ParsekLog.Info(Seam, "uiaction state window=" + TestCommandUiAction.SpaceRaceWindow + " key=" + TestCommandUiWindowState.RacePlayersKey
+                + " want=" + want + " after=" + after + " changed=false frames=2");
+        }
+
         /// <summary>The Tracking Station at that date: every rival's flight under way has its map vessel.</summary>
         protected void Station(double ut)
         {

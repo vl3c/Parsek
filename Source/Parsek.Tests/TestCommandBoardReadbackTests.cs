@@ -79,6 +79,35 @@ namespace Parsek.Tests
                 + "ana@900:after-the-end bogdan@950.5:after-the-end'", lines[3]);
         }
 
+        /// <summary>The parts there were by then, each once; the save's first mark; and what this PC saw more than an hour after the end.</summary>
+        [Fact]
+        public void PartsASaveMark_AndALateArrival_AreNamed()
+        {
+            var end = new System.DateTime(2026, 12, 22, 20, 0, 0, System.DateTimeKind.Utc);
+            BoardFixture race = new BoardFixture().Reached(Ana, "Mun/Orbit", 900).Reached(Bogdan, "Mun/Orbit", 950).Reached(Bogdan, "Mun/Landing", 990);
+            race.Of(Ana).Recordings.Last().Uncounted.AddRange(new[]
+            {
+                new StandingMark { MarkKind = UncountedPathWalk.WhyOutside, Detail = "mod.engine", UT = 800 },
+                new StandingMark { MarkKind = UncountedPathWalk.WhyChanged, Detail = "tank", UT = 900 },
+                new StandingMark { MarkKind = UncountedPathWalk.WhyOutside, Detail = "taken.on.later", UT = 901 },
+            });
+            race.Of(Bogdan).SaveMarks.Add(new StandingMark { MarkKind = "later", UT = 991 });
+            race.Of(Bogdan).SaveMarks.Add(new StandingMark { MarkKind = FactCapture.DebugProgression, Detail = "funds", UT = 960.5 });
+            RaceBoard board = race.Board();
+            foreach (RacePlayerRecord player in board.Players)
+            {
+                player.BeforeEnd = player.Applied;
+                bool late = player.PlayerId == Bogdan;
+                player.SeenFrom = seq => end.AddMinutes(late ? 61 : 60);
+            }
+            RaceFinal.NoteShares(board, end);
+            string[] lines = TestCommandBoardReadback.LogLines(TestCommandBoardReadback.BuildPayload(board, null), ListHandlesKind.Board).ToArray();
+            Assert.Equal("listhandles board row index=0 id=Mun/Orbit holders=bogdan names='Bogdan' ut=950 points=2.00 "
+                + "marks='ana@900:parts:mod.engine,tank=changed bogdan@950:arrived-late'", lines[2]);
+            Assert.Equal("listhandles board row index=1 id=Mun/Landing holders=none names='' ut=none points=0.00 "
+                + "marks='bogdan@990:save-mark:debug-progression@960.5 bogdan@990:arrived-late'", lines[3]);
+        }
+
         [Fact]
         public void NoBoard_IsAnAnswerToo()
         {

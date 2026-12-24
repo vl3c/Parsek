@@ -38,24 +38,25 @@ namespace Parsek.Tests
 
             // Every other window in the seam's own table answers "no scalar state", which is
             // what makes the ABSENCE meaningful: op=state against it is a typed REJECTED
-            // naming the three that do, not a silent no-op.
+            // naming those that do, not a silent no-op.
             foreach (UiWindowSpec spec in TestCommandUiAction.Windows)
             {
                 if (spec.Name == TestCommandUiAction.TimelineWindow
                     || spec.Name == TestCommandUiAction.MissionsWindow
-                    || spec.Name == TestCommandUiAction.SettingsWindow)
+                    || spec.Name == TestCommandUiAction.SettingsWindow
+                    || spec.Name == TestCommandUiAction.SpaceRaceWindow)
                     continue;
                 Assert.Null(TestCommandUiWindowState.StateKeysFor(spec.Name));
             }
         }
 
         [Fact]
-        public void TheStatefulWindowNamesListNamesExactlyTheThree()
+        public void TheStatefulWindowNamesListNamesExactlyThose()
         {
             string[] named = TestCommandUiWindowState.StatefulWindowNames.Split(',');
             Assert.Equal(
                 new[] { TestCommandUiAction.TimelineWindow, TestCommandUiAction.MissionsWindow,
-                        TestCommandUiAction.SettingsWindow },
+                        TestCommandUiAction.SettingsWindow, TestCommandUiAction.SpaceRaceWindow },
                 named);
         }
 
@@ -188,6 +189,16 @@ namespace Parsek.Tests
             Assert.True(TestCommandUiWindowState.IsReadOnlyKey(key));
             Assert.False(TestCommandUiWindowState.TryResolveKey(
                 TestCommandUiAction.MissionsWindow, key, out UiStateKeySpec _, out string _));
+        }
+
+        [Fact]
+        public void ThePlayersOfTheSpaceRaceWindow_AreAReadOnlyValueOfItAlone()
+        {
+            Assert.True(TestCommandUiWindowState.TryResolveKey(TestCommandUiAction.SpaceRaceWindow,
+                TestCommandUiWindowState.RacePlayersKey, out UiStateKeySpec spec, out string reject), reject);
+            Assert.Equal(UiStateKeyKind.Value, spec.Kind);
+            Assert.True(TestCommandUiWindowState.IsReadOnlyKey(spec.Key));
+            Assert.False(TestCommandUiWindowState.TryResolveKey(TestCommandUiAction.SettingsWindow, spec.Key, out _, out _));
         }
 
         [Fact]

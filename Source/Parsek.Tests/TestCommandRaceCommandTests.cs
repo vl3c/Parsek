@@ -41,10 +41,10 @@ namespace Parsek.Tests
         }
 
         private static string Line(bool mark, bool active, string reason, RaceLink link, RaceSession session,
-            RaceStatus status)
+            RaceStatus status, RaceDisclosure here = null)
         {
             List<KeyValuePair<string, string>> payload =
-                TestCommandRaceCommand.BuildStatusPayload(mark, active, reason, link, session, status);
+                TestCommandRaceCommand.BuildStatusPayload(mark, active, reason, link, session, status, here ?? new RaceDisclosure());
             Assert.Equal("status", payload[0].Value);
             Assert.All(payload, f => Assert.False(string.IsNullOrEmpty(f.Value), f.Key));
             Assert.Equal(payload.Count, payload.Select(f => f.Key).Distinct().Count());
@@ -122,6 +122,9 @@ namespace Parsek.Tests
         private const string Marked = "racecommand status: mark=true active=true reason=race raceId=" + RaceId
             + " playerId=" + LocalPlayerId + " slot=2 session=true race=Mun or Bust testGame=false name=Vera look=1 ";
 
+        /// <summary>The race of <see cref="Marked"/> names no content table, and nothing is known against its game.</summary>
+        private const string Clean = " content=unchecked notScoring=false saveMark=none debugCompleted=0";
+
         [Fact]
         public void ASinglePlayerSave()
         {
@@ -141,7 +144,7 @@ namespace Parsek.Tests
         public void ARaceWithNoFolder()
         {
             RaceSession session = Session(LocalCfg(sharedFolder: null));
-            Assert.Equal(Marked + "lastSync=none folder=missing",
+            Assert.Equal(Marked + "lastSync=none folder=missing" + Clean,
                 Line(true, true, "race", session.Link, session, session.Runtime.ReadStatus(null)));
         }
 
@@ -160,7 +163,7 @@ namespace Parsek.Tests
         public void ARaceWithNoFilesAtAll()
         {
             RaceSession session = RaceSession.Open(RaceSessionTests.Link(), new InMemoryRaceFolder());
-            Assert.EndsWith("session=true race=none testGame=none name=none look=-1 lastSync=none folder=missing",
+            Assert.EndsWith("session=true race=none testGame=none name=none look=-1 lastSync=none folder=missing" + Clean,
                 Line(true, true, "race", session.Link, session, session.Runtime.ReadStatus(null)));
         }
 
@@ -180,7 +183,7 @@ namespace Parsek.Tests
                 + " seat1=" + PlayerId('a') + ",2,1,Bob, Jr seat2=" + LocalPlayerId + ",2,1,Vera"
                 + " ignored=none otherRace=" + PlayerId('c') + " refused=1 firstRefused=" + PlayerId('b') + ":empty freeSlot=3 freeLooks=2,3"
                 + " seated=true sameSiteAs=" + PlayerId('a') + " laterAtSite=true moveToSlot=1 settledLook=0 lookChanged=true"
-                + " nameTaken=false", line);
+                + " nameTaken=false" + Clean, line);
         }
 
         [Fact]
@@ -188,10 +191,10 @@ namespace Parsek.Tests
         {
             RaceSession session = Session(LocalCfg());
             InMemoryRaceFolder shared = new InMemoryRaceFolder().With("race.cfg", RaceCfg());
-            Assert.EndsWith("folder=ok players=not-found",
+            Assert.EndsWith("folder=ok players=not-found" + Clean,
                 Line(true, true, "race", session.Link, session, session.Runtime.ReadStatus(shared)));
             shared.With("race.cfg", RaceCfg("race_ffffffffffffffffffffffffffffffff"));
-            Assert.EndsWith("folder=other-race",
+            Assert.EndsWith("folder=other-race" + Clean,
                 Line(true, true, "race", session.Link, session, session.Runtime.ReadStatus(shared)));
         }
 
@@ -203,6 +206,31 @@ namespace Parsek.Tests
                 .WithPlayer(PlayerCfg(PlayerId('a'), "Bob", 1, 0));
             string line = Line(true, true, "race", session.Link, session, session.Runtime.ReadStatus(shared));
             Assert.Contains("seated=false nameTaken=false", line);
+        }
+
+        // ------------------------------------------------------------------ what is known against this game
+
+        /// <summary>The words of a rival's header, for the player's own game: nothing of it has to be shared first.</summary>
+        [Theory]
+        [InlineData(null, double.NaN, 0, " content=same notScoring=false saveMark=none debugCompleted=0")]
+        [InlineData("tree,parts", double.NaN, 0, " content=tree,parts notScoring=true saveMark=none debugCompleted=0")]
+        [InlineData("parts", double.NaN, 2, " content=parts notScoring=false saveMark=none debugCompleted=2")]
+        [InlineData(null, 900.5, 0, " content=same notScoring=true saveMark=debug-progression@900.5 debugCompleted=0")]
+        [InlineData(null, 1000.5, 0, " content=same notScoring=false saveMark=debug-progression@1000.5 debugCompleted=0")]
+        public void WhatIsKnownAgainstThisGame(string differs, double markUT, int completed, string tail)
+        {
+            var standing = new Standing { FrontierUT = 1000, Game = new StandingGame { ContentDiffers = differs } };
+            if (!double.IsNaN(markUT))
+                standing.SaveMarks.Add(new StandingMark { MarkKind = FactCapture.DebugProgression, Detail = "funds", UT = markUT });
+            for (int i = 0; i < completed; i++)
+                standing.DebugCompletions.Add(new StandingDebugCompletion { MilestoneId = "Kerbin/Orbit", UT = i });
+            ConfigNode mark = RaceLinkCodecTests.BuildLinkNode();
+            mark.AddValue(RaceLinkCodec.KeyContentTableId, "race-content-1");
+            RaceLink link;
+            Assert.True(RaceLinkCodec.TryRead(mark, out link, out _));
+            RaceSession session = RaceSession.Open(link, new InMemoryRaceFolder().With("local.cfg", LocalCfg(sharedFolder: null)).With("race.cfg", RaceCfg()));
+            Assert.EndsWith(" folder=missing" + tail, Line(true, true, "race", session.Link, session, session.Runtime.ReadStatus(null),
+                RaceDisclosure.Of(standing, new RaceManifest())));
         }
     }
 }

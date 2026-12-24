@@ -2151,7 +2151,7 @@ The digest exists so the D18 `chain-state-rederived` readback can be compared
   the session's last run of the exchange worked it out (`RaceRuntime.Board`); the read computes
   nothing. Players are in player id order, this PC's own among them; `seq` is the share whose dates
   they are listed with. A row is a ladder milestone that some player has a date for, in ladder order;
-  `held` counts the rows that have a holder. The marks today: `bad-date`, `unverified:<why>`
+  `held` counts the rows that have a holder. The marks: `bad-date`, `unverified:<why>`
   (`no-flight`, `flight-not-listed`, `not-covered`), `tool:<kind>` (a `ToolKind` name; R6-01),
   `parts:<part names, comma-joined, "=changed" behind one with changed values>` and
   `save-mark:<kind>@<its ut>` (R6-12), and
@@ -3802,6 +3802,10 @@ section drew last. `raceFolder` is `set` or `none` (never the path), `raceStatus
 after one drawn frame; another one, or no section, is ERROR `state-not-applied want= after=`. The
 section's buttons are pressed by `op=setup`. `settings` also takes `scrollY` (2026-12-23): its
 sections scroll only while the window is taller than the screen, and elsewhere it reads back 0.
+
+`window=spacerace` HAS ONE READ-ONLY KEY (2026-12-24, multiplayer T-40): `racePlayers`, the players
+of the window's header as it drew them last, joined with `; `: `! ` before a name with a disclosure
+mark, the name, then the header's own words, as in `! Ada, day 4, not scoring; Bela, at day 1`.
 
 `scrollY` AND `scrollX` ARE THE TWO KEYS WHOSE `after=` MAY DIFFER FROM `want=`. A scroll
 view clamps its offset to its own content during the draw, so `want=9000 after=412` is the
@@ -6439,8 +6443,8 @@ OK payload, in this order; a field with nothing to say reads `none`:
 | `testGame` | session | whether the race is a test game, from the same copy (`none` without one) |
 | `name` `look` | session | this player's display name and look (0 to 3, -1 unknown) |
 | `lastSync` | session | the stamp of the last sync |
-| `folder` | session | `ok`, `missing` (none named, or its path is not safe), `other-race`, `no-race:<why>` (its `race.cfg` does not read); `missing` and `other-race` end the payload |
-| `players` | only when `players/` cannot be listed | why; ends the payload |
+| `folder` | session | `ok`, `missing` (none named, or its path is not safe), `other-race`, `no-race:<why>` (its `race.cfg` does not read); after `missing` and `other-race` come the last four fields |
+| `players` | only when `players/` cannot be listed | why; the last four fields follow |
 | `seats` | folder | how many of the four seats are taken |
 | `seat1` .. `seat4` | one per taken seat, in join order | `<player id>,<site>,<look>,<name>`; the name is last and may hold a comma |
 | `ignored` | folder | ids of players who joined a full race at the same moment |
@@ -6451,6 +6455,13 @@ OK payload, in this order; a field with nothing to say reads `none`:
 | `sameSiteAs` `laterAtSite` `moveToSlot` | seated | the player on the same site, whether this one joined later, and the site he moves to before his first launch (-1: he stays). The move is made at the next sync and shows in `slot` from the next scene on |
 | `settledLook` `lookChanged` | seated | this player's look once clashes are settled, and whether it is not the chosen one |
 | `nameTaken` | folder | whether another seat has this display name |
+| `content` | session | the race's content table against this install: `unchecked` (the race names no table), `same`, or what differs, comma-joined |
+| `notScoring` | session | whether this game scores nothing as it is now (R1-20) |
+| `saveMark` | session | `<kind>@<ut>` of the first debug action that marks this save (R3E-09), else `none` |
+| `debugCompleted` | session | how many contracts were completed through the debug menu |
+
+The last four (multiplayer T-40, 2026-12-24) are what this player's next share would say of the
+game (`ParsekRaceBoot.OwnDisclosure`); nothing is shared to read them.
 
 This player's own seat shows the save's site and the name and look he has now, not the ones of
 his join record. The log line is `racecommand status:` and the same fields as `key=value`. Pure

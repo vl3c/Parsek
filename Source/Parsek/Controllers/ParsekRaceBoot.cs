@@ -440,6 +440,18 @@ namespace Parsek
         }
 
         /// <summary>
+        /// What the race would say against this game if it were shared now: for the automation seam. The mods and the
+        /// difficulty are left out.
+        /// </summary>
+        internal static RaceDisclosure OwnDisclosure(double ut)
+        {
+            var now = new Standing { FrontierUT = ut, Game = new StandingGame { TestTooling = TestToolingUsed, ContentDiffers = ContentDiffers() } };
+            now.SaveMarks.AddRange(RaceExportSource.SaveMarks(EffectiveState.ComputeELS()));
+            now.DebugCompletions.AddRange(RaceExportSource.DebugCompletions());
+            return RaceDisclosure.Of(now, new RaceManifest());
+        }
+
+        /// <summary>
         /// Adds what the loaded save knows of the player's game to what this game knows. Once as the race module
         /// loads and again after the load, for the same reason as the switch: the reset in between forgets it.
         /// </summary>

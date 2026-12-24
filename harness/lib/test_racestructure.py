@@ -84,6 +84,9 @@ class CleanFolderTests(_Base):
             "noretakes-seen-first": [(0, 1, 1, 1, 0, 0, 0, 0), (1, 2, 2, 2, 1, 0, 0, 0)],
             "pair-handshake": [],
             "rival-station": [(0, 3, 3, 3, 2, 0, 0, 0)],
+            # Cora's first share is gone: her one gap.
+            "scoring-marks": [(0, 2, 2, 2, 1, 0, 0, 0), (1, 3, 3, 3, 2, 0, 0, 0),
+                              (2, 1, 2, 2, 0, 0, 0, 0)],
             "three-rivals": [(0, 2, 2, 2, 1, 0, 0, 0), (1, 2, 2, 2, 1, 0, 0, 0),
                              (2, 3, 3, 3, 2, 0, 0, 0)],
             # Ada's conflict copies are no part of the exchange. Bela's newest is half there.
@@ -101,9 +104,10 @@ class CleanFolderTests(_Base):
                 self.assertEqual(rows, [(p.slot,) + tuple(p.values[k] for k in keys)
                                         for p in players])
                 for player in players:
+                    gap = int((name, player.slot) == ("scoring-marks", 2))
                     self.assertEqual(player.values["standings"] > 0,
                                      player.read["changedFiles"] > 0)
-                    self.assertEqual((0, 0, 0), tuple(player.values[k] for k in (
+                    self.assertEqual((gap, 0, 0), tuple(player.values[k] for k in (
                         "gaps", "missingFiles", "changedFiles")), player.faults)
 
 

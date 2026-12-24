@@ -52,6 +52,9 @@ namespace Parsek.TestCommands
         /// <summary>The value of a field with nothing to say.</summary>
         internal const string None = "none";
 
+        /// <summary>The values of <c>content</c> that are no list of what differs.</summary>
+        internal const string ContentUnchecked = "unchecked", ContentSame = "same";
+
         /// <summary>Null when <paramref name="action"/> is known, else the REJECTED reason.</summary>
         internal static string ParseAction(string action)
         {
@@ -66,8 +69,9 @@ namespace Parsek.TestCommands
         /// <paramref name="session"/>, and the seats only when its shared folder is this race's.
         /// Paths are left out: they hold the player's PC user name.
         /// </summary>
-        internal static List<KeyValuePair<string, string>> BuildStatusPayload(
-            bool hasMark, bool active, string gateReason, RaceLink link, RaceSession session, RaceStatus status)
+        /// <param name="here">What is known against this game as it is now, whether or not it was shared.</param>
+        internal static List<KeyValuePair<string, string>> BuildStatusPayload(bool hasMark, bool active, string gateReason,
+            RaceLink link, RaceSession session, RaceStatus status, RaceDisclosure here)
         {
             var fields = new List<KeyValuePair<string, string>>();
             Action<string, string> add = (key, value) =>
@@ -93,12 +97,26 @@ namespace Parsek.TestCommands
             add("lastSync", session.Local != null && session.Local.LastSyncRealTime != null
                 ? session.Local.LastSyncRealTime : None);
             add("folder", status.Folder);
+            AddSeats(add, status);
+
+            // Last, so that they stand there whatever the folder is.
+            add("content", session.Link.ContentTableId == null ? ContentUnchecked
+                : here.ContentDiffers.Length == 0 ? ContentSame : string.Join(",", here.ContentDiffers));
+            add("notScoring", Bool(here.NotScoring));
+            add("saveMark", here.SaveMark == null ? None
+                : here.SaveMark.Value.MarkKind + "@" + here.SaveMark.Value.UT.ToString("R", CultureInfo.InvariantCulture));
+            add("debugCompleted", Int(here.DebugCompleted));
+            return fields;
+        }
+
+        private static void AddSeats(Action<string, string> add, RaceStatus status)
+        {
             if (status.Folder == RaceStatus.FolderMissing || status.Folder == RaceSession.ReasonOtherRace)
-                return fields;
+                return;
             if (status.PlayersReason != null)
             {
                 add("players", status.PlayersReason);
-                return fields;
+                return;
             }
 
             add("seats", Int(status.Seats.Count));
@@ -121,7 +139,6 @@ namespace Parsek.TestCommands
                 add("lookChanged", Bool(status.Clash.LookChanged));
             }
             add("nameTaken", Bool(status.NameTaken));
-            return fields;
         }
 
         /// <summary>The OK payload of <c>action=set-folder</c>. The path is left out, as above.</summary>
