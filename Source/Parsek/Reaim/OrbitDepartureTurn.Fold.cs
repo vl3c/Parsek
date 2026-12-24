@@ -1,3 +1,5 @@
+using System;
+
 namespace Parsek.Reaim
 {
     internal static partial class OrbitDepartureTurn
@@ -79,6 +81,17 @@ namespace Parsek.Reaim
             r.ArriveDeg = f.ArriveDeg;
             r.DepartDeg = f.DepartDeg;
             return r;
+        }
+
+        /// <summary>How much the ship of a turned window changes course where the drawn pieces meet: at the edge it
+        /// leaves by, at the fold, and at the edge it comes in by, m/s. Pure.</summary>
+        internal static double BendMetersPerSecond(in Inputs i, in Result r)
+        {
+            Vector3d leaves = r.V1 - i.LaunchVel - OrbitArrivalTurn.RotateAboutPole(i.ExitVel, r.DepartPsiDeg);
+            Vector3d comesIn = r.V2 - i.TargetVel
+                - OrbitArrivalTurn.RotateAboutPole(i.EntryVel, r.ArrivalTurned ? r.ArrivePsiDeg : 0.0);
+            double fold = r.Folded ? 2.0 * r.HingeVelOut.magnitude * Math.Sin(r.MidDeg * Math.PI / 360.0) : 0.0;
+            return leaves.magnitude + fold + comesIn.magnitude;
         }
     }
 }

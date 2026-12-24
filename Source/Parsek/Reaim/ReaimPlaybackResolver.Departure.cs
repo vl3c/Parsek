@@ -26,6 +26,7 @@ namespace Parsek.Reaim
             public double ArrivePsiDeg;
             /// <summary>The bend left at the SOI edge.</summary>
             public double ResidualDeg;
+            public double BendMetersPerSecond;
         }
 
         // The window build's departure step: on a turned window replaces the leg (both arcs of a folded
@@ -53,10 +54,13 @@ namespace Parsek.Reaim
                 if (settled.Decline != null)
                 {
                     shell.DepartureDecline = settled.Decline;
+                    if (moon.Ground != null)
+                        departureTurnDeg = settled.TurnDegrees;
                     ParsekLog.Info("Reaim",
                         $"departure turn declined: member={memberId} window={windowIndex.ToString(ic)} " +
                         $"reason={settled.Decline} ({settled.Detail ?? "<none>"}) - " +
-                        $"leaves {moon.LaunchMoon} on a whole orbit of it this window");
+                        (moon.Ground != null ? $"leaves {moon.StartsAt} on its best day, with a jump at the edge"
+                            : $"leaves {moon.StartsAt} on a whole orbit of it this window"));
                     return null;
                 }
             }
@@ -65,7 +69,7 @@ namespace Parsek.Reaim
             // settled launch time has brought to nothing. From the ground of a turning moon the launch days
             // come in steps, so what is left stays, as a bend at the exit.
             // Ships aimed on the way leave the whole turn to the solve.
-            bool exitFixed = plan.MoonExitAim == null && (moon?.Turns != null ? moon.Pad != null : plan.MoonTurnFixed);
+            bool exitFixed = plan.MoonExitAim == null && (moon?.Turns != null ? moon.ExitIsFixed : plan.MoonTurnFixed);
             LaunchTurnAxis axis = plan.MoonTurnEligible ? plan.MoonTurnAxis : null;
             double withTheMoon = moon?.Turns != null ? moon.Turns.For(windowIndex).TurnDegrees : plan.MoonStandsDegrees;
             if (axis != null || exitFixed)
@@ -82,6 +86,9 @@ namespace Parsek.Reaim
                     ParsekLog.Info("Reaim",
                         $"departure turn declined: member={memberId} window={windowIndex.ToString(ic)} " +
                         $"reason={decline} ({detail ?? "<none>"}) - today's departure look this window");
+                // The clock launches it at the hour its ground turned to, whatever became of the way round the Sun.
+                if (moon?.Ground != null)
+                    departureTurnDeg = withTheMoon;
                 return null;
             }
             transferOrbit = turn.Transfer;
@@ -96,6 +103,7 @@ namespace Parsek.Reaim
                     transferOrbit, targetBody, departureUT, departureUT + tofSeconds);
             shell.First = turn.Transfer;
             shell.Second = turn.Second;
+            shell.BendMetersPerSecond = turn.BendMetersPerSecond;
             if (turn.Solve.PlaneReason != null)
             {
                 // What is drawn, for the window's transfer plane line and the second arc's bounds.
@@ -111,7 +119,7 @@ namespace Parsek.Reaim
                 (arrivalTurned ? $" arrivePsi={arrivalTurnDeg.ToString("F3", ic)}deg" : ""));
             if (plan.MoonTurnEligible)
                 return FormatMoonTurnEngaged(memberId, windowIndex, departureTurnDeg, turn.ResidualDeg,
-                    moon?.LaunchMoon, moon?.OffBestSeconds(windowIndex) ?? 0.0);
+                    moon?.LaunchMoon, moon?.OffBestSeconds(windowIndex) ?? 0.0, moon?.Ground?.Planet);
             return FormatDepartureTurnEngaged(memberId, windowIndex, turn.DepartPsiDeg, turn.ResidualDeg,
                 DepartureTurnAdvanceSeconds(
                     plan, schedule, windowIndex, turn.DepartPsiDeg, launchBody.rotationPeriod));
@@ -282,6 +290,7 @@ namespace Parsek.Reaim
                 solution.DepartPsiDeg = r.DepartPsiDeg;
                 solution.ArrivePsiDeg = r.ArrivalTurned ? r.ArrivePsiDeg : 0.0;
                 solution.ResidualDeg = r.ResidualDeg;
+                solution.BendMetersPerSecond = OrbitDepartureTurn.BendMetersPerSecond(inputs, r);
                 return null;
             }
             catch (Exception ex)
