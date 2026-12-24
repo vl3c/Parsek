@@ -6458,10 +6458,11 @@ OK payload, in this order; a field with nothing to say reads `none`:
 | `content` | session | the race's content table against this install: `unchecked` (the race names no table), `same`, or what differs, comma-joined |
 | `notScoring` | session | whether this game scores nothing as it is now (R1-20) |
 | `saveMark` | session | `<kind>@<ut>` of the first debug action that marks this save (R3E-09), else `none` |
-| `debugCompleted` | session | how many contracts were completed through the debug menu |
+| `debugCompleted` | session | how many milestones were completed through the debug menu |
 
-The last four (multiplayer T-40, 2026-12-24) are what this player's next share would say of the
-game (`ParsekRaceBoot.OwnDisclosure`); nothing is shared to read them.
+The last four (multiplayer T-40, 2026-12-24) are read from the same places as a share
+(`ParsekRaceBoot.OwnDisclosure`), for the game as it is now: a share looks at the end of its last
+flight, so what was done after that flight can stand here first. Nothing is shared to read them.
 
 This player's own seat shows the save's site and the name and look he has now, not the ones of
 his join record. The log line is `racecommand status:` and the same fields as `key=value`. Pure

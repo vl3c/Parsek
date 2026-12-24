@@ -112,7 +112,7 @@ required = [
   "listhandles board row index=5 id=Mun/SurfaceEVA holders=none names='' ut=none points=0\\.00 marks='p_1{32}@70300:save-mark:debug-progression@60000 p_1{32}@70300:arrived-late'\\s",
 
   # ---- the end: the standings from before it, and who won ----
-  "\\[RaceBoard\\] Final board: winners=p_1{32},p_3{32} cutoffs=p_1{32}:2,p_2{32}:2,p_3{32}:2 held ReachedSpace=p_3{32}@760 Kerbin/Orbit=p_1{32}@3200 [\\s\\S]*?\\[RaceSync\\] Message posted: The race is over: Ada and Cora are joint winners\\s[\\s\\S]*?MISSIONMARK label=race14-board ut=",
+  "\\[RaceBoard\\] Final board: winners=p_1{32},p_3{32} cutoffs=p_1{32}:2,p_2{32}:2,p_3{32}:2 held ReachedSpace=p_3{32}@760 Kerbin/Orbit=p_1{32}@3200\\s[\\s\\S]*?\\[RaceSync\\] Message posted: The race is over: Ada and Cora are joint winners\\s[\\s\\S]*?MISSIONMARK label=race14-board ut=",
 
   # ---- the header of the window ----
   "MISSIONMARK label=race14-board ut=[\\s\\S]*?uiaction state window=spacerace key=racePlayers want=! Ada, day 4, not scoring; Bela, at day 1; ! Cora, day 2, not scoring after=! Ada, day 4, not scoring; Bela, at day 1; ! Cora, day 2, not scoring changed=false [\\s\\S]*?MISSIONMARK label=race14-window ut=",
