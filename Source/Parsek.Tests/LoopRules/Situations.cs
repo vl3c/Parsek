@@ -183,6 +183,13 @@ namespace Parsek.Tests.LoopRules
             return longest > 0.5 * (line[line.Count - 1].To - line[0].From);
         }
 
+        // The target's day, or the way round it of the one moon the flight goes to.
+        private static double ComesRoundIn(LoopFlight f, AuditResult audit, string body)
+        {
+            List<string> moons = audit.Events.Select(e => e.Body).Where(b => b != null && f.World.ParentOf(b) == body).Distinct().ToList();
+            return moons.Count == 1 ? f.World.Bodies.OrbitPeriod(moons[0]) : Math.Abs(f.World[body].rotationPeriod);
+        }
+
         /// <summary>Every rule the launches break, one line each with the worst launch.</summary>
         internal static List<RuleBreak> Judge(LoopFlight f, AuditResult audit)
         {
@@ -250,8 +257,9 @@ namespace Parsek.Tests.LoopRules
                             Break(LoopRule.Wait, w.Seconds, wait);
                         break;
                     case WaitWhere.FlyingOn:
-                        // "An arrival up to one day of the target later, never earlier": the way round the Sun takes that much longer.
-                        if (w.Leaving || w.Seconds > Math.Abs(f.World[w.EdgeBody].rotationPeriod) + StopSeconds)
+                        // "An arrival up to one day of the target later, never earlier": the way round the Sun takes that much
+                        // longer. For a flight to one of its moons the place that has to come round is the moon.
+                        if (w.Leaving || w.Seconds > ComesRoundIn(f, audit, w.EdgeBody) + StopSeconds)
                             Break(LoopRule.EdgeWait, w.Seconds, wait);
                         break;
                     case WaitWhere.Elsewhere:
