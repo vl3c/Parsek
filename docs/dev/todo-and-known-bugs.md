@@ -974,9 +974,10 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
-## ABANDONED-STAGE-MANY-BOOSTERS-COST: the cost of many abandoned boosters at once is not measured [FILED 2026-11-18 (review edge case "Many staged boosters"); OPEN]
+## ABANDONED-STAGE-MANY-BOOSTERS-COST: the cost of many abandoned boosters at once is not measured in the game [FILED 2026-11-18 (review edge case "Many staged boosters"); OPEN: one log search on the PC, no flight]
 
-Each background vessel refreshes its cache (a full tail guess) every 5 s, now with the moon-band search and the peaks scan. One measurement on a many-booster craft (frame time and the refresh summary counts) settles it.
+- Measured headless 2026-12-24 (mono, Kerbin and the Mun, terrain answered at once): one tail guess costs 0.05 ms for a booster that falls back (33 to 39 terrain lookups) and 1.1 ms for one whose orbit dips low enough for the peaks scan (721 lookups). Ten falling boosters are 0.5 ms every 5 s plus the terrain lookups.
+- The game already logs the real number: `scene-exit finalization applied to '<rec>' (... elapsedMs=<ms>)` times the same guess, terrain included, for each vessel at every scene exit. Left: read those values from the archived logs (`zgrep -ho "scene-exit finalization applied.*elapsedMs=[0-9.]*" automation/results-archive/*/KSP.log.gz`). Close this when a booster costs under 2 ms; else spread the refreshes over several frames.
 
 ---
 
