@@ -916,7 +916,7 @@ keeps the structure facets.
     over it (T-24).
   - RACE-8 (T-25): `gaps = 0`, `brokenLinks = 0`, `latestSeq` exact (nothing exported by the
     second sync), and after the heal `changedFiles = 0`, `missingFiles = 0`, `mirrorDiffs = 0`.
-  - RACE-6 (T-28), declared since 2026-12-23, report-only until its reading runs: slot 0 (Ana) every
+  - RACE-6 (T-28), declared since 2026-12-23, armed 2026-12-24 after two reading runs: slot 0 (Ana) every
     facet, three shares or more and no fault; slot 1 (Bob) one share, so `links = 0`, no `brokenLinks`
     and no payload facet (nothing to read). `mirrorDiffs` reads the `-a` and `-b` `snapshotSaves`. Every
     window holds over the folder and the saves that `Race6LaneLogTests` makes with the game's own exchange.
@@ -1199,6 +1199,15 @@ after the end date are T-37 (wave 12).
 - **Registers:** catalog, D19 `holder-change`, status.
 - **Size:** S. **Depends on:** T-17, T-19, T-30, T-06, R4-07. **PC:** yes.
 - **Risk:** low.
+- **As built (2026-12-24, not flown):** the lane's own player is Ada, who starts over in the race, because a
+  message is posted only for a first that is or was the player's own (design 7.13): a third player would
+  see the board change and no message. A new save takes nothing back until something is done in it, so
+  Ada holds the row until Bela's newer share comes, and the lane writes no standing.
+  - `RaceCommand action=sync` only waits. A scene looks at the shared folder as it begins and then once a
+    minute, so after the folder step the lane presses "Sync now" (`UiAction op=setup setupFrom=settingsSync`).
+    The dry play found this: without the press the wait ends before Bela's share is seen.
+  - Then a second press with nothing new, and still one message and one `Holder changed:`.
+  - Dry-checked by `Race7LaneLogTests`, on the stage of RACE-2 to RACE-4 (`RaceLaneStage`).
 
 ### T-33 Lane RACE-12-flown-rival-campaign (harvest by T-59)
 
@@ -1212,6 +1221,11 @@ the B2 shape (B2 has 1 PASS in 11 index rows and needs a pad craft a created rac
   `harness/fixtures/race/flown-<name>/`. In a test game its flights score, so the fixture
   serves import, ghosts and the board. When T-53 has landed, its RCA-1 is this flight and
   this lane is a spec on the same generator output.
+- **Built (2026-12-24):** the folder is RCA-1's (`flown-orbit`, run `2026-12-24_0054`), so no flight of
+  its own was needed, and the lane is the other half: a third player joins that race and has Ana's
+  ship in his own game from its climb to its recovery, seam-only. The structure facets
+  are declared and report-only. `Race12LaneLogTests` holds the lane's patterns to the game's own join,
+  import and flight data. Green on its first flight, `2026-12-24_0232` (200 s).
 - **Proof:** the lane; T-59's cells.
 - **Registers:** catalog, fixtures README, status.
 - **Size:** S. **Depends on:** R1-10, T-21, R3E-16, T-59. **PC:** yes.
@@ -1794,6 +1808,10 @@ Landed with R3E-11 (2026-12-23), whose table it proves; it needs no simulator.
   warps to 400 s after A's launch and wants A's ship in the air. What is left is to fly them, on one
   leased copy of `stock-tree`: `python tools/campaign_runner.py run --lease --ladder race-mun --name
   <run>`; then the batch splits are pinned whole and the structure facets read.
+- **As flown (2026-12-24, at 2a847a267):** all three green on their first flight, 932, 985 and 839 s.
+  Bob reached space at UT 22141.06 and the orbit at 22219.65, Ana flew by the Mun at 104493.62; the last board
+  reads Bob 2.00 points and Ana 1.00. Two ghosts of Ana's flight were over Bob's pad, no vessel, no
+  collider, no antenna. Funds and science sufficed at site 2, so no extra hop.
 - **Proof:** the lanes; T-38's leak scan gated; the board rows exact (section 4b) up to
   RCA-2's sync head.
 - **Registers:** catalog, D19 `campaign`, status, tag `race`.
@@ -1902,6 +1920,20 @@ In MS-3, not MS-1d (2026-12-22): the variants say more once rivals live in the w
 - **Size:** M. **Depends on:** T-48, T-50, T-21, T-19; soft: T-20. **PC:** yes.
 - **Risk:** medium; the RW lanes are the most defect-dense single-player lanes, so a red here
   may be a single-player defect first; it is filed as such.
+- **As built (2026-12-24; all green that night):** the table `campaigns/integration/rival-campaign.toml`, the rules
+  `lib/raceintegration.py`, written by `tools/build_race_campaign.py`; `harness/README.md` "The race
+  campaign" has the contract. Different from the plan:
+  - The folder is a new one, `campaign-rival`: the campaign's Bob with three flights, one of them in the
+    air at the dates the lanes fly (day 9). `rival-station` has another race's players.
+  - No `save_equivalence` here. RACE-4 holds the whole-save equality; two runs of a lane that flies differ
+    by the flight. What a rival may not move is the single-player lane's own pins, all kept.
+  - The structure facets gained `supersededShared` (RCI-4) and `milestoneDates` (RCI-1 to RCI-3).
+  - RCI-1: its achievement is no row of the ladder, so the standing's two dates are read, not the board.
+  - RCI-2: the load is one of a save that holds the shared flights, so nothing leaves the game; what was
+    shared must stay.
+  - RCI-8 asks nothing of an exchange in the other save but silence, and the gate's three answers.
+  - RCI-9 has no look (a scene draws the rivals it knows when it begins, and the lane's one flight begins
+    before its first exchange) and no `unscoredConfirm`: its overlay names no parts table.
 
 ### T-56 Retake, no retakes, Re-Fly against a rival (stage S4)
 
@@ -2134,23 +2166,22 @@ the first live change of hands has a headless twin.
 From S2 on the same pair doubles as the integration suite: race variants (T-55) of the
 single-player lanes most likely to be disturbed by multiplayer, each on a race overlay of its
 own campaign host with a rival folder staged (B's harvested folder, or T-17's
-`rival-station`), the same pins, plus a gated leak scan, a `sync` after load and after each
-commit, and one extra race assertion. "Does not disturb" is T-05's `save_equivalence`
-between each variant and its single-player lane's snapshot under the pinned mask;
-"interacts correctly" is the extra column. `LedgerGroundTruth` runs in every one of them, as
+`rival-station`; as built, `campaign-rival`), the same pins, plus a gated leak scan, a `sync` after
+load and after each commit, and one extra race assertion. "Does not disturb" is that every pin of
+the single-player lane holds; "interacts correctly" is the extra column. `LedgerGroundTruth` runs in every one of them, as
 in every campaign stage.
 
 | Lane | Single-player lane | Host | Extra race assertion |
 |---|---|---|---|
-| RCI-1 | RW-15-earlier-milestone | cs-career-mun4 | `MILESTONES` lists both dates; the board takes the earlier |
-| RCI-2 | RW-3-save-reload-takeback | cs-career-mun4 | "shared flights left the game" once; the next standing drops the flight |
+| RCI-1 | RW-15-earlier-milestone | cs-career-mun4 | `MILESTONES` lists both dates |
+| RCI-2 | RW-3-save-reload-takeback | cs-career-mun4 | after the load the standing still has what was shared; nothing leaves the game |
 | RCI-3 | RW-5-rewind-refly-discard | cs-career-mun4 | `sync` during the session exports nothing (`notReady`) |
 | RCI-4 | RW-6-refly-science-discard-merge | cs-career-mun4 | after the merge the superseded recording is absent from the standing |
 | RCI-5 | RW-11-refly-cheap-debris-recovery | cs-career-mun4 | the ledger is unchanged by the rival |
 | RCI-6 | RW-25-refly-recover-pressed | cs-career-mun4 | the ledger is unchanged by the rival |
 | RCI-7 | RW-18-ksc-warp-across-committed-future | cs-career-mun4 | rival ghosts do not cross into the local timeline (no ledger row, no vessel) |
 | RCI-8 | SWS-1-save-switch-through-main-menu | cs-career-mun4 | race save, single-player save, race save: gate on, cleared, on |
-| RCI-9 | H79-route-rewind-to-launch-career | rover-route-recorded-career (`stock-minimal`; the lane answers R1-20's warning with `unscoredConfirm=continue`, since its race assertion needs no score) | the route event log is never exported (leak scan over `ROUTE_EVENT_LOG`) |
+| RCI-9 | H79-route-rewind-to-launch-career | rover-route-recorded-career (`stock-minimal`) | the route event log is never exported (leak scan over `ROUTE_EVENT_LOG`) |
 
 RF-21-refly-sibling-crosses-mun-soi, once listed here, is dropped: its host
 `gs2-orbital-stack` is a Sandbox save on `stock-minimal`, so it cannot carry a career race
@@ -2298,10 +2329,10 @@ that to run `LedgerGroundTruth` beside a race category; per-site values still co
 | RACE-3-rival-ghosts-flight | T-26 | operator | no (launch) | 150 s | Rival ghosts in flight are no vessel, collider or CommNet node (seam view); a rewind keeps them |
 | RACE-4-isolation-whole-save | T-27 | operator | no (pad) | 300 s | 6.4 whole-save isolation (the one whole-save lane) |
 | RACE-6-two-saves-in-turn | T-39, T-28 | operator | no (launch) | 145 s (without the ghost) | Real exporter to real importer; quickload drops a shared flight |
-| RACE-7-holder-change-folder-update | T-32 | operator | yes | 90 s | Holder change and its message |
+| RACE-7-holder-change-folder-update | T-32 | operator | yes | 58 s | Holder change and its message |
 | RACE-8-export-self-heal-offline | T-25 | operator (stock-tree) | no (launch) | 139 s | Offline export, seq continuity, self-heal |
 | RACE-9 / 10 / 11 batch hosts | T-29, T-35, T-36 | operator | yes | 3 x 90 s | The race in-game categories |
-| RACE-12-flown-rival-campaign | T-33 | operator | no (kRPC) | 400 s | A flown rival folder fixture |
+| RACE-12-flown-rival-campaign | T-33 | operator | no (launch) | 200 s | A flown rival folder (RCA-1's) in another player's game: staging, orbit, reentry, recovery |
 | RACE-13-paired-copies | T-34 | operator (two slots) | yes | unestimated | Two live writers on one folder |
 | RACE-14-scoring-marks | T-40 | operator | yes | unestimated | Every board mark and the header marks |
 | RACE-15-content-check-launch-warning | T-41 | operator (stock-tree) | no (launch) | about 60 s | The launch warning |

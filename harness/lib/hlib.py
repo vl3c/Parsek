@@ -3735,6 +3735,7 @@ LISTHANDLES_RIVALS_GHOST_LOG_PREFIX = "listhandles rivalGhost"
 LISTHANDLES_RIVALS_LOG_KEYS: Tuple[str, ...] = ("slot", "look", "seq", "recs", "files", "ghosts")
 LISTHANDLES_RIVALS_GHOST_LOG_KEYS: Tuple[str, ...] = (
     "player", "body", "alt", "verdict", "mesh", "vessel", "colliders", "commNet",
+    "iconBody", "iconAlt",
 )
 # `lane=` on the summary line: why there are, or are no, rival ghosts.
 LISTHANDLES_RIVALS_LANE_TOKENS: Tuple[str, ...] = ("no-race", "none", "on", "stopped")
@@ -16406,7 +16407,7 @@ PARSEK_FAIL_SUBKINDS: Tuple[str, ...] = (
     RACE_FOLDER_LEAK_SUBKIND,
     # Multiplayer T-21: an ARMED structure window over the shared race folder does not hold.
     # Only [expectations.race.structure] gating = true can raise it (RACE_STRUCTURE_ARMED_SPECS
-    # in test_hlib.py pins that set, empty today).
+    # in test_hlib.py pins that set).
     RACE_STRUCTURE_SUBKIND,
     # Multiplayer T-51: the ARMED board oracle found another holder than stock's awards give.
     # Only [expectations.race.board] gating = true can raise it (RACE_BOARD_ARMED_SPECS in

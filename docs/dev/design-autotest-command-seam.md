@@ -2127,19 +2127,24 @@ The digest exists so the D18 `chain-state-rederived` readback can be compared
   id> rival<i>slot=<site slot> rival<i>look=<look> rival<i>seq=<share number> rival<i>recs=<recordings>
   rival<i>files=<here>/<all> rival<i>ghosts=<m> ghosts=<total> ghost<j>=<recording id>
   ghost<j>player=<first 8> ghost<j>body=<body> ghost<j>alt=<m> ghost<j>verdict=<verdict>
-  ghost<j>mesh=<b> ghost<j>vessel=<b> ghost<j>colliders=<n> ghost<j>commNet=<b>`
+  ghost<j>mesh=<b> ghost<j>vessel=<b> ghost<j>colliders=<n> ghost<j>commNet=<b> ghost<j>iconBody=<body>
+  ghost<j>iconAlt=<m>`
   (`TestCommandListHandlesRivals.cs`, pure `TestCommandRivalsReadback`; multiplayer T-20). The rivals
   this PC knows, read from its own files now (never the shared folder), by player id, at most 8, and the
   rival flights that have a ghost in the flight scene, by player id then recording id, at most 16.
   `slot` and `look` come from the standing in effect, else the join record, else `none`; `seq` is 0 with
   no standing in effect. `lane` is `no-race` in a save with no running race, `none` in a scene that
   draws no rivals, `stopped` after a fault. `verdict` is what the lane decided about the flight this
-  frame (`play`, `not-drawn`, ...); `body` and `alt` are `none` until the ghost is placed. What a rival's
+  frame (`play`, `not-drawn`, ...); `body` and `alt` are `none` until the ghost is placed, and those of a
+  ghost too far to be drawn (50 km and more) can be old: it is placed only around some events and, on a
+  recorded orbit, under warp. `iconBody` and `iconAlt` are where its icon stands on the map now, `none` without
+  one (debris): a lane that reads a far flight's height pins these. What a rival's
   ghost must never be: `vessel` (a vessel hangs on it, or one that is no map marker stands exactly where
   it is), `colliders` (enabled ones), `commNet` (it relays). Any scene. The summary line gains
   ` lane=<token> ghosts=<n>`, and the read writes `listhandles rival index=<i> player=.. slot=..
   look=.. seq=.. recs=.. files=.. ghosts=..` per listed rival and `listhandles rivalGhost index=<j>
-  rec=.. player=.. body=.. alt=.. verdict=.. mesh=.. vessel=.. colliders=.. commNet=..` per listed ghost,
+  rec=.. player=.. body=.. alt=.. verdict=.. mesh=.. vessel=.. colliders=.. commNet=.. iconBody=.. iconAlt=..`
+  per listed ghost,
   mirrored in `hlib.LISTHANDLES_RIVALS_*` (`ListHandlesSourceSyncTests`). First consumer: RACE-3 (T-26).
 
 - `kind=board count=<rows> truncated=false ladder=<ladder id or none> testGame=<b> players=<p>

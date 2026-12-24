@@ -470,9 +470,15 @@ namespace Parsek
             }
             if (derivedToken == sharedToken)
             {
-                // Each file is there or has failed, and a failed one holds its mission back.
+                // Each file is there or has failed, and a failed one holds its mission back. So a save wrote a
+                // recording anew while its files were made.
                 derivedToken = null;
-                ParsekLog.Warn(Tag, "not shared: files are missing after deriving them");
+                // There is no poll in a flight that would try it again.
+                if (inputs.InFlight)
+                    sharedToken = null;
+                // The next look comes in a second.
+                if (inputs.Memory.Warned.Add("missing files"))
+                    ParsekLog.Warn(Tag, "not shared: files are missing after deriving them");
                 return;
             }
             derivedToken = sharedToken;

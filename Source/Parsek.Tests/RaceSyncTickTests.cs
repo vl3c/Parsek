@@ -385,6 +385,25 @@ namespace Parsek.Tests
             Assert.True(Said("shared folder: state=UpToDate left=0"));
         }
 
+        // catches: a mission that waits for the end of the flight because the save rewrote its trajectory while
+        // its files were made.
+        [Fact]
+        public void FilesThatAreMissingInAFlight_AreMadeAtTheNextLook()
+        {
+            Scene();
+            RaceSyncDriver driver = Begin(inFlight: true);
+            Finish(driver);
+            source.Flights.Add(b);
+            source.DerivesNothing = true;
+            After(driver, 1);
+            After(driver, 1);
+            Assert.Equal("1: a", Newest());
+            Assert.Single(logLines, l => l.Contains("[WARN][RaceSync] not shared: files are missing after deriving them"));
+            source.DerivesNothing = false;
+            After(driver, 1);
+            Assert.Equal("2: a b", Newest());
+        }
+
         /// <summary>There is no poll in a flight that would try it again.</summary>
         [Fact]
         public void ARunThatFailsInAFlight_IsTriedAgainAtTheNextLook()

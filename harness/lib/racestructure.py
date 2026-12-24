@@ -55,7 +55,10 @@ FAULT_FACETS: Tuple[str, ...] = (
     "missingFiles",     # files a usable standing names that are not there
     "changedFiles",     # files it names that are there with other bytes
     "mirrorDiffs",      # differences between the save's own copy and the shared folder
+    "supersededShared", # recordings the save has replaced (Re-Fly) that the newest one still has
 )
+# Per achievement: on how many dates the newest usable standing has it. 0 is as for a count.
+DATES_KEY = "milestoneDates"
 FACETS: Tuple[str, ...] = COUNT_FACETS + FAULT_FACETS
 
 STATUS_REPORT = saveparse.STATUS_REPORT
@@ -111,6 +114,7 @@ class Standing:
     files: Tuple[str, ...] = ()        # every file it names, by its path in the player's folder
     tree_proofs: Mapping[str, str] = field(default_factory=dict)   # tree file -> SHA-256
     recordings: Tuple[Tuple[str, str, str, str], ...] = ()         # id, tree id, prec, ghost
+    milestones: Tuple[Tuple[str, float], ...] = ()                 # id, date
 
 
 class _Refused(Exception):
@@ -222,14 +226,17 @@ def read_standing(data: bytes, player: str, seq: int) -> Tuple[Optional[Standing
             if rec in ids:
                 raise _Refused("duplicate:REC")
             ids.add(rec)
+        milestones: List[Tuple[str, float]] = []
         for row in _rows(node, "MILESTONES", "M"):
-            _text(row, "id")
-            _number(row, "ut")
+            date = (_text(row, "id"), _number(row, "ut"))
+            if date in milestones:
+                raise _Refused("duplicate:M")
+            milestones.append(date)
             _int(row, "since", 1, seq)
     except _Refused as refused:
         return None, str(refused)
     return Standing(seq, prev_seq, prev_hash, slot, newer, tuple(files), proofs,
-                    tuple(recordings)), ""
+                    tuple(recordings), tuple(milestones)), ""
 
 
 # ---------------------------------------------------------------------------
@@ -239,11 +246,13 @@ def read_standing(data: bytes, player: str, seq: int) -> Tuple[Optional[Standing
 
 @dataclass(frozen=True)
 class MirrorInput:
-    """The own copy in one produced save: ``files`` by their path under ``Parsek/Race/own/``."""
+    """The own copy in one produced save: ``files`` by their path under ``Parsek/Race/own/``.
+    ``superseded``: the recordings that save's Re-Flys replaced (RECORDING_SUPERSEDES)."""
 
     save: str
     player: str
     files: Mapping[str, bytes]
+    superseded: Tuple[str, ...] = ()
 
 
 @dataclass
@@ -256,6 +265,8 @@ class PlayerFacts:
     faults: Dict[str, List[str]] = field(default_factory=lambda: {f: [] for f in FAULT_FACETS})
     # Standings whose predecessor is gone: pruned, or never copied out. Seen in `gaps`.
     unlinked: int = 0
+    # Of the newest usable standing: achievement -> on how many dates.
+    dates: Dict[str, int] = field(default_factory=dict)
 
     def fault(self, facet: str, what: str) -> None:
         self.values[facet] += 1
@@ -264,6 +275,7 @@ class PlayerFacts:
     def to_dict(self) -> Dict:
         return {"player": self.player, "slot": self.slot, "facets": dict(self.values),
                 "read": dict(self.read), "unlinked": self.unlinked,
+                DATES_KEY: dict(sorted(self.dates.items())),
                 "faults": {f: v[:ROW_CAP] for f, v in self.faults.items() if v}}
 
 
@@ -273,6 +285,7 @@ READ_FROM: Mapping[str, str] = {
     "missingFiles": "file named by a usable standing",
     "changedFiles": "file named by a usable standing that is there",
     "mirrorDiffs": "file in the own copy of a save of this player",
+    "supersededShared": "recording a Re-Fly replaced in a save of this player",
 }
 
 
@@ -437,9 +450,16 @@ def measure(folder_files: Mapping[str, bytes],
                 facts.faults["gaps"].append("%d to %d" % (previous + 1, seq - 1))
             previous = seq
         _measure_payload(facts, files, usable)
+        newest = usable[-1] if usable else None
+        for milestone, _ in newest.milestones if newest else ():
+            facts.dates[milestone] = facts.dates.get(milestone, 0) + 1
+        shared = {rec for rec, _, _, _ in newest.recordings} if newest else set()
         for mirror in mirrors:
             if mirror.player == player:
                 _measure_mirror(facts, files, mirror)
+                facts.read["supersededShared"] += len(mirror.superseded) if newest else 0
+                for rec in sorted(shared.intersection(mirror.superseded)):
+                    facts.fault("supersededShared", "%s: %s" % (mirror.save, rec))
         out.append(facts)
     return tuple(out)
 
@@ -491,10 +511,20 @@ def validate(block: Any, prefix: str) -> List[str]:
             errors.append("%s: a second row for slot %d" % (where, slot))
         else:
             seen.add(slot)
-        errors += ["%s: unknown key %r (known: %s)" % (where, k, ", ".join((SLOT_KEY,) + FACETS))
-                   for k in sorted(map(str, row)) if k != SLOT_KEY and k not in FACETS]
+        known_keys = (SLOT_KEY,) + FACETS + (DATES_KEY,)
+        errors += ["%s: unknown key %r (known: %s)" % (where, k, ", ".join(known_keys))
+                   for k in sorted(map(str, row)) if k not in known_keys]
         declared = [f for f in FACETS if f in row]
-        if not declared:
+        dates = row.get(DATES_KEY, {})
+        if DATES_KEY in row and not (isinstance(dates, dict) and dates):
+            errors.append("%s.%s must be a table of achievements and how many dates each has"
+                          % (where, DATES_KEY))
+            continue
+        for milestone, window in dates.items():
+            errors += saveparse._validate_window("%s.%s.%s" % (where, DATES_KEY, milestone), window)
+        errors += saveparse._validate_armed_unreddable(
+            "%s.%s" % (where, DATES_KEY), dict(dates, **{GATING_KEY: is_armed}), tuple(dates))
+        if not declared and not dates:
             errors.append("%s: asserts nothing - declare at least one of %s"
                           % (where, ", ".join(FACETS)))
         for facet in declared:
@@ -590,11 +620,17 @@ def evaluate(race_block: Any, folder_files: Optional[Mapping[str, bytes]],
             if facet not in row:
                 continue
             label = "%s.%s" % (where, facet)
-            if facet == "mirrorDiffs" and unread_saves:
+            if facet in ("mirrorDiffs", "supersededShared") and unread_saves:
                 errors += ["%s: save not read: %s" % (label, s) for s in unread_saves]
                 if found[0].read[facet] == 0:
                     continue
             _check(label, facet, row[facet], found[0], mismatches)
+        for milestone, window in row.get(DATES_KEY, {}).items():
+            label, value = "%s.%s.%s" % (where, DATES_KEY, milestone), found[0].dates.get(milestone, 0)
+            if not found[0].values["standings"] or (value == 0 and not _says_zero(window)):
+                mismatches.append("%s: nothing to read (0)" % label)
+            else:
+                saveparse._check_window(label, window, value, mismatches)
     status = (STATUS_REPORT if not gating else STATUS_FAIL if mismatches
               else STATUS_ERROR if errors else STATUS_PASS)
     return StructureResult(status, gating, block is not None, players,
@@ -613,5 +649,6 @@ def folder_problems(folder_files: Mapping[str, bytes]) -> Tuple[List[str], str]:
                 for facet in ("brokenLinks", "unusable", "missingFiles", "changedFiles")
                 for fault in p.faults[facet]]
     summary = " ".join("%s:%s" % (p.player, ",".join(
-        "%s=%d" % (f, p.values[f]) for f in FACETS if f != "mirrorDiffs")) for p in players)
+        "%s=%d" % (f, p.values[f]) for f in FACETS if f not in ("mirrorDiffs", "supersededShared")))
+        for p in players)
     return problems, summary or "no player folder"

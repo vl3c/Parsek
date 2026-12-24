@@ -9949,7 +9949,8 @@ class RaceParseRowSmokeTests(unittest.TestCase):
                                               row["structure"]["gating"],
                                               row["structure"]["mismatches"]))
         (player,) = row["structure"]["players"]
-        self.assertTrue(all(player["read"].values()), player["read"])
+        # No flight of the golden folder was flown again, so that one count has nothing to read.
+        self.assertEqual(["supersededShared"], [k for k, n in player["read"].items() if not n])
 
     def test_an_armed_structure_window_that_does_not_hold_reds_race_structure(self):
         result = self._attempt(self._structure(behind=0, mirrorDiffs=0), self.TORN)
