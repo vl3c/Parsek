@@ -145,9 +145,12 @@ from the recording alone, so a run under way keeps it. Log: `laps of <row> asked
 Tests: `ALanderLetGoBetweenTwoStations_MeetsItsShip` (13), `AWalkBetweenTwoStations_IsShownWhole` (4), `TheDockedPair_IsNoOtherShip`
 (2); with the question switched off four of the first 17 fail.
 
+A stop of a route on the ground asks too, as a loop's does: its docked time stays whole while another drawn ship of the launch
+drives, flies, comes or goes (`MissionStayCuts.AnotherShip`, `Docked stay cuts: ... another-ship-moves ship=<row>`,
+`AnotherShipDuringTheStay_KeepsItWhole`).
+
 Left: a loop from a station that lands on the way to another station is not timed (`method=none`, `station-not-usable`), and the
-same trip as a route misses its Mun liftoff by up to 223 km, with one ship as with two. The stop of a route on the
-ground (`RouteStayCuts`) does not ask about a mother ship that is never met again.
+same trip as a route misses its Mun liftoff by up to 223 km, with one ship as with two.
 
 ## ~~LOOP-CUTS-A-LANDING-BESIDE-ITS-MOTHER-SHIP~~: a loop to another planet leaves out the lander's landing when its mother ship waits in orbit [FILED and FIXED 2026-12-24 from made-up flights (`MotherShipTests`), 1.0.6; lane FFL-23 green; loops and routes, high]
 
