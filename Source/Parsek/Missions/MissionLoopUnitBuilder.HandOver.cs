@@ -53,7 +53,8 @@ namespace Parsek
                 return false;
             double fromUT = mission.LoopTrueWindowsFromUT;
             if (!RanBefore(mission, unit, fromUT) || !TimingRulesMatter(unit)
-                || (mission.HasEarlierClock && IsClock(unit, mission.EarlierCadenceSeconds, mission.EarlierPhaseAnchorUT))
+                || (mission.HasEarlierClock && unit.PathClock == null
+                    && IsClock(unit, mission.EarlierCadenceSeconds, mission.EarlierPhaseAnchorUT))
                 || !BuildUnseen(UnitTiming.Earlier(), out GhostPlaybackLogic.LoopUnit earlier))
                 return true;
             if (mission.HasEarlierClock && !IsClock(earlier, mission.EarlierCadenceSeconds, mission.EarlierPhaseAnchorUT)
