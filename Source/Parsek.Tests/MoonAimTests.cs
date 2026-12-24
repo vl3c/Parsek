@@ -155,12 +155,16 @@ namespace Parsek.Tests
                     for (int i = 0; i < rec.Points.Count; i++)
                     {
                         TrajectoryPoint p = drawn.Points[i];
-                        bool onCoast = coasts.Any(c => p.ut > c.startUT && p.ut < c.endUT);
+                        // The samples in the hole at a coast's end are on it too.
+                        int near = coasts.FindIndex(c => p.ut >= c.startUT - TrajectoryMath.EdgeHoleSeconds
+                            && p.ut <= c.endUT + TrajectoryMath.EdgeHoleSeconds && p.bodyName == c.bodyName);
+                        bool onCoast = near >= 0;
                         if (!onCoast)
                             Assert.Equal(rec.Points[i].latitude, p.latitude);
                         else
                         {
-                            OrbitSegment coast = turned.First(o => p.ut >= o.startUT && p.ut <= o.endUT);
+                            OrbitSegment coast = turned[onMap.FindIndex(o => o.bodyName == p.bodyName
+                                && p.ut >= o.startUT - TrajectoryMath.EdgeHoleSeconds && p.ut <= o.endUT + TrajectoryMath.EdgeHoleSeconds)];
                             State(coast, p.ut, out Vector3d want, out _);
                             Assert.InRange((Drawn(loop, m, p, offset, cache) - want).magnitude, 0.0, 20.0);
                             moved++;

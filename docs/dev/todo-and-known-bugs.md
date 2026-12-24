@@ -203,12 +203,13 @@ What the player sees: the watched ship is gone from the picture during a wait, a
 
 ---
 
-## LOOP-CUT-TRANSFER-NEVER-AIMED: a looped trip between planets whose way out is cut in two recordings is not aimed at its target [FILED 2026-12-24 from `moho-ground-kerbin-orbit` and `kerbin-jool-burn-round-the-sun`; the cut at the planet's edge FIXED 2026-12-24 (1.0.6), the stop round the Sun OPEN; computed, not looked at in the game; mission loops, medium]
+## ~~LOOP-CUT-TRANSFER-NEVER-AIMED: a looped trip between planets whose way there is recorded in several rows is not aimed at its target~~ DONE 2026-12-24 (1.0.6; filed the same day from `moho-ground-kerbin-orbit` and `kerbin-jool-burn-round-the-sun`; flown in the game with FFL-13; mission loops, medium)
 
-- What the player sees: the ship flies the recorded path round the Sun while the planet is somewhere else, and jumps to it at the edge: 319 of its spheres.
-- FIXED, a take-off from an airless planet straight into the transfer: the label Approach lasts to the edge of its space, so the split rules cut there. `MissionLoopUnitBuilder.TryReadCutTransfer` reads the transfer over consecutive rows of one ship when no single row holds it, and the row with the leg round the Sun is the transfer member. A committed flight is never re-cut. Only between planets: between two moons the periods time the flight as recorded. From Eeloo every rule is met; Moho and Plock have entries of their own below. Tests: `CutTransferTests`.
-- OPEN, a stop in an orbit round the Sun 30 million km out on the way to Jool (Sarnus, Urlum): cut at its burns, so the leg round the Sun is in two rows and more. At 17 and 20 million km, to Duna and Dres, it stays one recording and is right.
-- Rows: `SplitAtSunBurn` in `ForgedMatrixTests` and `OuterPlanetsMatrixTests`.
+- What the player saw: the ship flew the recorded path round the Sun while the planet was somewhere else, and jumped to it at the edge: 319 of its spheres.
+- A take-off from an airless planet straight into the transfer: the label Approach lasts to the edge of its space, so the split rules cut there. `MissionLoopUnitBuilder.TryReadCutTransfer` reads the transfer over consecutive rows of one ship when no single row holds it. A committed flight is never re-cut. Only between planets: between two moons the periods time the flight as recorded. From Eeloo every rule is met; Moho and Plock have entries of their own below.
+- A stop in an orbit round the Sun far out on the way to Jool, Sarnus or Urlum: cut at its burns, so the way round the Sun is in three rows. The rows that hold it share one plan (`ReaimMissionPlan.FlightRows`, `Reaim/ReaimFlightRows.cs`): each builds its window from the whole flight and draws its own part, so the burn, the map lines and the ship agree; the last of them is the transfer member.
+- The last orbit of such a flight, and of one home from Tekto, Plock or past Wal, is a row too: it turns with the arrival (`OrbitArrivalTurn.IsPieceSwitchOn(LaterPieceSet)`), where the whole arrival was refused before (`member-at-target`).
+- Tests: `CutTransferTests`, `LaterPieceTurnTests`, the rows `kerbin-jool-burn-round-the-sun` (its long wait is step 5.4 of the plan) and `kerbin-sarnus-burn-round-the-sun`. Lane: `FFL-13-kerbin-jool-burn-round-the-sun` (green on its first flight, `2026-12-24_0853`).
 
 ---
 
@@ -238,25 +239,30 @@ What the player sees: the watched ship is gone from the picture during a wait, a
 
 ---
 
-## ~~LOOP-FROM-A-MOON-NOT-TIMED~~: looped flights from three kinds of moon to another planet leave without waiting for it [FILED 2026-12-24 from `minmus-ground-duna-orbit`, `ike-ground-kerbin-orbit`, `tekto-ground-kerbin-orbit`; FIXED 2026-12-24 (1.0.6); lanes FFL-7 and FFL-8 green, FFL-17 and FFL-18 never flown; mission loops, medium]
+## ~~LOOP-FROM-A-MOON-NOT-TIMED~~: looped flights from three kinds of moon to another planet leave without waiting for it [FILED 2026-12-24 from `minmus-ground-duna-orbit`, `ike-ground-kerbin-orbit`, `tekto-ground-kerbin-orbit`; FIXED 2026-12-24 (1.0.6); lanes FFL-7 and FFL-8 green, FFL-17 red once on the map icon, fixed and to fly again, FFL-18 never flown; mission loops, medium]
 
 - From the ground of a moon that turns, with no orbit before the transfer (Minmus): 293 spheres off at Duna. Fixed: only a window that does not turn needs an orbit to wait in, so the flight is timed when its windows turn (`MoonPadWait.WithoutParking`). `minmus-ground-duna-orbit` meets Minmus and Duna within 5 m on every launch.
-- From a moon no turn carries along: a stretched orbit (Ike, Gilly, Bop, Pol, Outer Planets' Tekto), or a tilted one over ground a tilted turn would move. It launched on whole laps of the moon and jumped by one sphere at the planet's edge. Fixed: the way past the planet turns about the planet's pole, and each ship is aimed on the way from the moon's edge to the planet's by one course change (`Reaim/MoonLaunchAim.cs`, on `MoonBends` of todo MOON-TURN). Plan `plan-reaim-moon-launch.md` 17, rules file section 16.
-- Rows: `ike-ground-kerbin-orbit` and five new flights (`ike-orbit-kerbin-landing`, `gilly-ground-kerbin-orbit`, `gilly-orbit-duna-orbit`, `bop-ground-kerbin-orbit`, `pol-orbit-kerbin-orbit`) read `Meets()`. `tekto-ground-kerbin-orbit` leaves right and keeps a jump at Kerbin's edge: its orbit round Kerbin is in a second row, so the arrival does not turn (`member-at-target`, todo REAIM-LANDING-ARRIVAL-TURN).
+- From a moon no turn carries along: a stretched orbit (Ike, Gilly, Bop, Pol, Outer Planets' Tekto), or a tilted one over ground a tilted turn would move. It launched on whole laps of the moon and jumped by one sphere at the planet's edge. Fixed: the way past the planet turns about the planet's pole, and each ship is aimed on the way from the moon's edge to the planet's by one course change (`Reaim/MoonLaunchAim.cs`, on `MoonBends` of todo MOON-TURN). Plan `plan-reaim-moon-launch.md` 18, rules file section 16.
+- Three faults of the first build, found by 48 computed flights of 150 launches each: a third of the launches from Bop to Dres still jumped (their step at Bop's edge is up to 0.87 of the ship's speed, the limit was 0.75, now 1); a launch could lie 0.54 of a lap from its best day and overlap the one before it; a launch that keeps a whole lap lost the aimed way in of its landing.
+- The map icon jumped away for one frame at a sphere's edge (FFL-17, 2026-12-24_1008): the recorder ends one orbit a physics frame before it starts the next, and the ship was drawn at the recorded samples in that hole. Older than this fix: every re-aimed launch had it at its planet's edge, and so did an aimed way back from a moon. The drawn orbits now meet there (`TrajectoryMath.CloseEdgeHoles`).
+- Gilly's course change is up to 1,660 m/s, far above the limit of the flights to a moon. Why, and what was tried instead: rules file section 16.
+- Rows: `ike-ground-kerbin-orbit` and five new flights (`ike-orbit-kerbin-landing`, `gilly-ground-kerbin-orbit`, `gilly-orbit-duna-orbit`, `bop-ground-kerbin-orbit`, `pol-orbit-kerbin-orbit`) read `Meets()`. `tekto-ground-kerbin-orbit` reads `Meets()` too, now that an orbit in a second row turns (PR 3657).
 - A flight with a big burn round the Sun on the way is not aimed from such a moon (`it is aimed from its burn round the Sun`) and keeps its whole laps, with one `moon turn not eligible` line.
 - The seam census counted a step in the ship's speed at the moon's edge as a jump when the game clock jumped past it; it now reads the two orbits where they meet too (`SeamCrossingTracker.MeasureReaimed`).
 
 ---
 
-## OPM-MOON-OF-A-MOON-NOT-TIMED: looped flights to and from Tal, the moon of a moon of the Outer Planets Mod, miss it [FILED 2026-12-24 from `OuterPlanetsMatrixTests`; to Tal, and from Tal to a moon of the same planet, BUILT 2026-12-24 (1.0.6), not flown in the game; from Tal to another planet OPEN; Outer Planets Mod, medium]
+## OPM-MOON-OF-A-MOON-NOT-TIMED: looped flights to and from Tal, the moon of a moon of the Outer Planets Mod, miss it [FILED 2026-12-24 from `OuterPlanetsMatrixTests`; to Tal, from Tal to a moon of the same planet, and from Tal to another planet BUILT 2026-12-24 (1.0.6); the edges of Wal and Urlum OPEN; Outer Planets Mod, medium]
 
 - BUILT, to Tal: a body belongs to a planet's system at any depth (`OrbitArrivalTurn.InDestinationSystem`; three places in `DestinationConstraintExtractor` and one in `MissionPeriodicity` looked one level up), so the wait at Urlum counts Wal and Tal. The two never come back together often enough for one fixed wait, so each launch searches for itself (`ArrivalHoldPlanner.TwoPeriods.cs`): Tal exactly, then whole rounds of Tal until Wal is as near as they bring it. `kerbin-tal-landing` meets Tal within 1 m on every launch; it was up to 43 of its spheres off. The same search runs for any two moons whose fixed wait is refused, when the time between two launches has room for it.
 - BUILT, from Tal to a moon of the same planet: the launch schedule counts from the nearest body above that holds the whole trip (`MissionPeriodicity.ResolveMoonRootedFrameParent`), here Urlum with Tal, Wal and Polta. `tal-ground-polta-landing` meets all three within 0.262 of a sphere (it was 42); two of its launches lie 21 years apart. Both are the schedule of LOOP-MOON-TOUR-DRIFTS.
 - LEFT, at Wal's edge: a step of up to 0.55 of Wal's sphere, since no wait has both moons exactly in place. The turn of the way in takes it away (REAIM-LANDING-ARRIVAL-TURN).
-- OPEN, from Tal to another planet: `tal-ground-kerbin-orbit` leaves as if nothing had to line up, up to 306 spheres off. `ReaimClassifier.ClassifyMoonLaunch` refuses it with "starts at a moon of a moon". Row: `FromMoonOfMoon`.
+- BUILT, from Tal to another planet: `ReaimClassifier.ClassifyMoonLaunch` reads the start one level deeper (`MoonLaunchShape.OuterMoon`; its planet is the outer moon's), and `MoonLaunchTiming` counts from two orbits (`MoonOrbits`): a launch is whole rounds of Tal after the first one, and among those within half a round of Wal from the best way home it takes the one that finds Wal nearest its place. `tal-ground-kerbin-orbit` was 306 spheres off at Kerbin; it now meets Kerbin on every launch and leaves Tal without a step.
+- OPEN, the way out from Tal: at Wal's edge a step of up to 0.55 of Wal's sphere, and at Urlum's a step of one sphere, since no turn of the way out counts two orbits (`MoonLaunchTiming.DeclineTwoMoons`). A way to build it: turn the whole escape about Urlum's axis by Wal's angle and launch when Tal, as a launch site whose day is its round, lies under it again. Row: `FromMoonOfMoon`.
+- OPEN, a station round Wal met on the way out from Tal: not timed, and not refused either.
 - OPEN, a station round Tal: both moons are waited for, the station is not (a station round a moon of the target is not timed at all yet, `DestinationConstraintExtractor`).
 - Between Wal and Tal alone every rule is met; such a flight never leaves Wal, so Wal's own place is not waited for.
-- Tests: `MoonOfAMoonTests`, `OuterPlanetsMatrixTests`. Lane: `FFL-6-opm-kerbin-tal-landing` (never flown), turned round: clean at Tal on three launches, today's step at Wal.
+- Tests: `MoonOfAMoonTests`, `OuterPlanetsMatrixTests`. Lanes: `FFL-6-opm-kerbin-tal-landing` (green on its first flight, `2026-12-24_0733`: clean at Tal on three launches, today's step at Wal), `FFL-14-opm-tal-kerbin-orbit` (green on its first flight, `2026-12-24_0908`: clean at Tal and Kerbin).
 
 ---
 
@@ -569,7 +575,8 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ## REAIM-LATER-PIECE-TURN: a ship parked at the target and flown again later is not turned with a looped arrival [the landing half BUILT and flown green, V3L2 `2026-12-22_0006` and `2026-12-23_1105`; OPEN: the re-fly half and a Moho lane; re-aim, loops, map, medium]
 
-- Left: the re-fly use is off (`ParkedReflyPieceSwitch`, owner Q5: wait for a recorded flight). Before it goes on, a re-fly piece's point velocities must turn with its longitude (a state-vector reseed from a shifted point would build a wrong orbit).
+- Since 2026-12-24 a later row that holds orbits alone turns with the arrival (`OrbitArrivalTurn.HoldsOrbitsAlone`): the last orbit of a flight that was cut, or a parked ship that only coasted.
+- Left: the re-fly use with samples is off (`ParkedReflyPieceSwitch`, owner Q5: wait for a recorded flight). Before it goes on, a re-fly piece's point velocities must turn with its longitude (a state-vector reseed from a shifted point would build a wrong orbit).
 - Left: a Moho lane. It needs a Moho landing that departs from a Kerbin orbit (or the multi-rev solar park rule) and a transfer stage that stays at Moho or is not recorded leaving it.
 
 Full history: `done/todo-and-known-bugs-v13.md`.
@@ -587,7 +594,7 @@ These arrivals do not turn and keep today's look:
 - a landing after a parking path round the Sun in an older loop or a route (A3), or at a station;
 - a flight to a moon of the target that is not round and level (Ike, Gilly, Bop, Pol: `moon-off-the-turn`), to several moons (`several-moons`), or that also touches the air or ground of the target itself (`touches-target`). Laythe, Vall and Tylo turn since 2026-12-24 (`Reaim/OrbitArrivalTurn.MoonArrival.cs`; design doc, "Arrival at a moon of the target");
 - a landing whose other ship the turn does not reach: it visits a moon of the target, came to the target by itself, or leaves it again;
-- several ships that all stay in orbit at the target (`member-at-target`, `debris-at-target` of the orbit turn), and one ship whose orbit there is in a second row (`tekto-ground-kerbin-orbit`);
+- several ships that all stay in orbit at the target (`member-at-target`, `debris-at-target` of the orbit turn);
 - a low pass over a planet with no air, a pass of a moon of the target, and a flight straight from the Mun or Minmus that touches air or ground at the target.
 
 The ship also stands still at the target through every burn of a launch that does not turn (widened 2026-12-24, computed over the recorded flights, not looked at in the game). Watched at the target, it stops where the burn begins and jumps to where it ends; the map marker flies on, because it is placed from the recording. Loops and routes alike:
