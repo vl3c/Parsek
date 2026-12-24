@@ -729,6 +729,8 @@ the updates below record how each verb arrived.
 > (85 views). Follow-up (flown green the same day, runs `2026-11-11_2236` .. `_2250`): `MapCamera hold=<seconds>` holds the head after the
 > settle so stock's orbit-line fade finishes before the picture, and an orbit line in the dump is
 > drawn only at stock fade opacity above 0 (additive `opacity` / `drawMode` keys).
+> 2026-12-24, for lane FW-41: `MapCamera recording=<id> [copy=oldest|newest]` focuses a ghost's map
+> vessel instead of a body.
 
 > Update (NewGame, 2026-10-25): one ADDITIVE verb, taking the table to **59 implemented / 4
 > reserved**, so stage CS-0 of the scripted campaign program can start from a genuine stock New
@@ -4354,7 +4356,7 @@ The verb drives the stock player actions that make stock fire those events. It f
 GameEvent itself.
 
 **Grammar.** `cmd=EvaGroundScience action=<place|pickup|take> part=<name> [faceAway=true]` (place also
-takes `[holdSeconds=<0..20>]`), or
+takes `[holdSeconds=<0..20>] [then=<place|hold>]`), or
 `cmd=EvaGroundScience action=step anchor=<vessel pid> distance=<metres> [bearing=<degrees>]` (no `part`).
 `cmd=EvaGroundScience action=attach part=<name> target=<part name> node=<attach node id> [heldNode=<attach node id>]`, or
 `cmd=EvaGroundScience action=detach target=<part name> [then=<stow|drop>]` (no `part`), or
@@ -4379,7 +4381,15 @@ which honours the binding's input lock and is installed only for the press (neve
 `[HarmonyPatch]` class, so it is absent from every other run); up to five presses 10 frames
 apart. With `holdSeconds=<s>` (place only; invariant seconds, 0 to 20, else refused
 `hold-seconds-invalid`) the first press waits until the preview has been up that long in
-real time, so the kerbal visibly holds the part (the held-part lane check, EVA-5). Stock then runs `DeployGroundPart` -> `HighLogic.CurrentGame.AddVessel`, and the new
+real time, so the kerbal visibly holds the part (the held-part lane check, EVA-5). With `then=hold`
+(place only; the default is `place`, anything else is refused `place-then-unknown`) the verb never
+presses the key: it answers OK once the preview is built and placeable and the hold is over, and
+leaves the placement open with the part in the kerbal's hand, logging `evagroundscience place held
+part=.. slot=.. heldSeconds=.. inventory=..` (payload `partPid` is the preview's, `vesselPid` and
+`presses` are 0). Stock keeps the part in its inventory slot until the confirm, so a save written
+then holds it in the inventory and no open placement (lane EVA-26, F5 with a part in the hand). A
+construction-mode hold has no such option: stock's own F5 puts that part back first
+(`onGameAboutToQuicksave`), which the seam's `SaveGame` does not fire. Without `then=hold` stock runs `DeployGroundPart` -> `HighLogic.CurrentGame.AddVessel`, and the new
 vessel's `ModuleGroundSciencePart.OnStart` fires `onGroundSciencePartDeployed` (not for a
 Central Station). OK once the preview is gone, the slot is empty and the new vessel is
 loaded, held 30 frames; payload `action part partPid vesselPid slot presses distance`.
@@ -4616,6 +4626,7 @@ comes from the harness liveState key `vesselType = "Debris"` (`harness/lib/savep
 post-mission role `outcome`.
 
 **Refusals.** REJECTED `bad-action`, `missing-part`, `not-eva`, `no-inventory`,
+`hold-seconds-invalid`, `place-then-unknown`,
 `part-not-in-inventory`, `not-deployable`, `no-ground-part`, `no-retrieve-event`,
 `out-of-range`, `inventory-full`, and for a take `not-stored-nearby`, `over-capacity`,
 `no-stored-snapshot`, `take-store-refused`, and for a step `step-anchor-invalid`,
@@ -6562,7 +6573,7 @@ half `TestCommandDumpMapGeometry`, applier `ParsekTestCommandAddon.DumpMapGeomet
 `MapGeometryRecorder` + pure writer `MapGeometryJson`; mirrored by
 `MapGeometrySeamVerbSourceSyncTests`, harvested by `ARTIFACT_SHOTS_SUFFIXES` (`.map.json`).
 
-#### MapCamera (additive; frame the stock map camera on a body)
+#### MapCamera (additive; frame the stock map camera on a body or a ghost)
 
 **Why.** A map picture is only comparable across runs when the camera is in the same place; the
 player's last framing (or stock's default) is not.
@@ -6582,19 +6593,27 @@ orbit-size ratio, so a full fade takes 4 s at 1x. A picture taken on the settle 
 line the new framing shows still fading in (or one it hides still fading out). Details:
 `docs/dev/design-map-geometry-dump.md` -> "Stock's orbit-line fade".
 
-**Grammar.** `cmd=MapCamera focus=<body> [pitch=<deg>] [heading=<deg>] [distance=<metres>]
-[hold=<seconds>]`. `focus` is REQUIRED: a `FlightGlobals.Bodies` name, exact match first, else
-the single case-insensitive match. `pitch` in [-90, 90] (90 = looking straight down, 0 =
+**Grammar.** `cmd=MapCamera (focus=<body> | recording=<id> [copy=oldest|newest]) [pitch=<deg>]
+[heading=<deg>] [distance=<metres>] [hold=<seconds>]`. Exactly one of `focus` / `recording` is
+REQUIRED. `focus` is a `FlightGlobals.Bodies` name, exact match first, else the single
+case-insensitive match. `recording` is a committed recording's id (`ListHandles kind=committed`,
+`rec<i>`): the camera goes onto that recording's ghost map vessel, as a double click on its icon
+does. A looped mission that overlaps itself has one map vessel per launch still flying; `copy`
+takes the `newest` launch (the default) or the `oldest`, picked once at the apply. `pitch` in [-90, 90] (90 = looking straight down, 0 =
 edge-on), `heading` in [-360, 360], `distance` in (0, 1e13] metres from the body's centre, `hold`
 in [0, 10] real seconds (default 0); each optional (absent keeps the camera's current value),
-invariant-culture, finite. The first failing arg in the order focus, pitch, heading, distance,
-hold decides the refusal.
+invariant-culture, finite. The first failing arg in the order focus, recording, copy, pitch,
+heading, distance, hold decides the refusal.
 
 **Behavior.** Dispatcher class `RequiresMapScene` (as `DumpMapGeometry`). REJECTED (nothing
-moved): `mapcamera-focus-arg-missing`, `mapcamera-unknown-body`, `mapcamera-pitch-invalid`,
+moved): `mapcamera-focus-arg-missing`, `mapcamera-unknown-body`, `mapcamera-recording-invalid`
+(blank, or beside `focus`), `mapcamera-copy-invalid` (another word, or without `recording`),
+`mapcamera-pitch-invalid`,
 `mapcamera-pitch-out-of-range`, `mapcamera-heading-invalid`, `mapcamera-heading-out-of-range`,
 `mapcamera-distance-invalid`, `mapcamera-distance-out-of-range`, `mapcamera-hold-invalid`,
-`mapcamera-hold-out-of-range`, `map-view-closed`, `not-in-map-scene`. ERROR at apply: `mapcamera-no-camera` (no `PlanetariumCamera.fetch`),
+`mapcamera-hold-out-of-range`, `map-view-closed`, `not-in-map-scene`,
+`mapcamera-no-ghost-vessel` (the recording has no ghost map vessel now: an unknown id, no launch in
+flight, or a stretch the map draws no orbit for). ERROR at apply: `mapcamera-no-camera` (no `PlanetariumCamera.fetch`),
 `mapcamera-focus-not-targetable` (no `MapObject`), `mapcamera-focus-not-applied` (stock did not
 take the target). The applier then sets `camPitch` / `camHdg` (radians) and `SetDistance(metres /
 ScaledSpace.ScaleFactor)`.
@@ -6614,7 +6633,9 @@ hold. The settle gets the 60 s budget MINUS the hold
 the harness sizes the step by. OK `focus= pitch= heading= distance= pitchClamped=
 distanceClamped= frames= hold=` with the values stock HOLDS after its clamps (degrees, metres)
 and whether each differs from the request; logged `mapcamera ok ...` with stock's `minPitch` /
-`maxPitch` and the hold. ERROR `mapcamera-scene-lost` (the map closed or the scene left, while
+`maxPitch` and the hold; `focus` is then the ghost's vessel name (`Ghost: <ship>`) for a
+`recording=` request, which also logs `mapcamera ghost focus recording= copy= cycle= pid= copies=
+vessel=` before the move. ERROR `mapcamera-scene-lost` (the map closed or the scene left, while
 settling or holding) or `mapcamera-not-settled`. Pure half `TestCommandMapCamera`, applier
 `ParsekTestCommandAddon.MapCamera.cs`, mirrored by `MapGeometrySeamVerbSourceSyncTests`.
 
@@ -6628,18 +6649,20 @@ pair and measures the difference. Full contract (cases, capture, files, measures
 
 **Grammar.** `cmd=PartParitySweep label=<label> [op=reset|run] [filter=<glob>] [source=<csv>]
 [skins=default|all] [states=none|all|<csv>] [contexts=none|<csv>] [fx=none|all|<csv>]
-[views=required|all|<csv>] [tile=256..1024] [shard=<k>/<n>] [limit=<n>] [controls=true|false] [maxSeconds=60..480]`. `label`
+[views=required|all|<csv>] [tile=256..1024] [shard=<k>/<n>] [limit=<n>] [controls=true|false] [maxSeconds=60..480]
+[settleProbe=true|false]`. `label`
 is REQUIRED and filename-safe, `CaptureScreenshot`'s rule by delegation. `states=` / `contexts=`
 (both default `none`) select the deployed-state and context cases instead of the stowed sweep
 (part ghost parity design, Appendix D.2; `air` stands alone in `contexts=`). `fx=` (default
 `none`; words `plume`, `rcs`, `heat`, `plate`) selects the visual-effect cases instead (Appendix
-E.5) and names no `states=` and at most `contexts=air` beside it. Every present arg
+E.5) and names no `states=` and at most `contexts=air` beside it. `settleProbe=true` (default false)
+adds the report-only settle measurement to the log (4.1 of that design). Every present arg
 that does not parse is REJECTED with its own token, never clamped: `label-arg-missing`,
 `label-arg-invalid`, `op-arg-invalid`, `filter-arg-invalid`, `source-arg-invalid`,
 `skins-arg-invalid`, `states-arg-invalid`, `contexts-arg-invalid`, `fx-arg-invalid`,
 `views-arg-invalid`,
 `tile-arg-invalid`, `shard-arg-invalid`, `limit-arg-invalid`, `controls-arg-invalid`,
-`maxseconds-arg-invalid` (the parse order). A well-formed `contexts=air` step parses like any
+`maxseconds-arg-invalid`, `settleprobe-arg-invalid` (the parse order). A well-formed `contexts=air` step parses like any
 other (the interim `air-runs-not-built` refusal was dropped when design D.10 S7 built the air
 context), and so does an `fx=` one, in orbit or with `contexts=air` (the interim
 `fx-runs-not-built` refusal was dropped once Appendix E.9 pieces F3 and F7 built both).

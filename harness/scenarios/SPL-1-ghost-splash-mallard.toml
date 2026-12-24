@@ -150,14 +150,18 @@ forbidden = [
   "FXMonger\\.Splash threw",
 ]
 
-# Report-only reading of the produced save: nothing writes a rewind row, and the committed
+# Reading of the produced save: nothing writes a rewind row, and the committed
 # tree leaves as it came in.
 [expectations.rewind]
+# ARMED 2026-12-24 (second reading) off `2026-12-22_2117`, `2026-12-22_2316`.
+gating = true
 rewindPoints  = { max = 0 }
 supersedeRows = { max = 0 }
 tombstones    = { max = 0 }
 
 [expectations.recordings.structure]
+# ARMED 2026-12-24 (second reading) off `2026-12-22_2117`, `2026-12-22_2316`.
+gating = true
 committedTrees = { min = 1, max = 1 }
 trees          = { min = 1, max = 1 }
 recordings     = { min = 3, max = 3 }

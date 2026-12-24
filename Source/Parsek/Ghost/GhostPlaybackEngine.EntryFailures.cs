@@ -19,7 +19,7 @@ namespace Parsek
     {
         // Recordings whose entry threw, keyed by recording id (never by committed index, so a
         // removal or insertion earlier in the list cannot move a pause to another recording).
-        private readonly PlaybackEntryFailurePause entryFailurePause = new PlaybackEntryFailurePause();
+        private readonly PlaybackEntryFailurePause entryFailurePause = PlaybackEntryFailurePause.ForSceneLoop();
 
         // This frame's contained entries, for the one summary line after the loop.
         private int frameEntriesFailed;

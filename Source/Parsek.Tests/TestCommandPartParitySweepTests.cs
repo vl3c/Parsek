@@ -74,7 +74,7 @@ namespace Parsek.Tests
         {
             var a = Parse("op", "reset", "filter", "mk1*", "source", "Squad,ReStock,squad", "skins", "all",
                 "views", "top,side-a,top,hero", "tile", "1024", "shard", "3/4", "limit", "20",
-                "controls", "false", "maxSeconds", "60");
+                "controls", "false", "maxSeconds", "60", "settleProbe", "true");
             Assert.Equal(PartParitySweepOp.Reset, a.Op);
             Assert.Equal("mk1*", a.Filter);
             Assert.Equal(new[] { "Squad", "ReStock" }, a.Sources);
@@ -86,6 +86,14 @@ namespace Parsek.Tests
             Assert.Equal(20, a.Limit);
             Assert.False(a.Controls);
             Assert.Equal(60, a.MaxSeconds);
+            Assert.True(a.SettleProbe);
+        }
+
+        [Fact]
+        public void TheSettleProbeIsOffUnlessAsked()
+        {
+            Assert.False(Parse("op", "run").SettleProbe);
+            Assert.False(Parse("settleProbe", "false").SettleProbe);
         }
 
         [Fact]
@@ -127,6 +135,8 @@ namespace Parsek.Tests
         [InlineData("controls", "True", "controls-arg-invalid")]
         [InlineData("maxSeconds", "59", "maxseconds-arg-invalid")]
         [InlineData("maxSeconds", "481", "maxseconds-arg-invalid")]
+        [InlineData("settleProbe", "yes", "settleprobe-arg-invalid")]
+        [InlineData("settleProbe", "", "settleprobe-arg-invalid")]
         public void BadArgs_AreRejectedNeverClamped(string key, string value, string expectedReason)
         {
             Assert.False(TestCommandPartParitySweep.TryParseArgs(Args(key, value), out var a, out string reason, out string detail));
