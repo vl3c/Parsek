@@ -5,7 +5,7 @@ tier = "operator"
 # FOUNDRIES-PARTS). USI Exploration Pack, Freight Transport Technologies, Karbonite and
 # Kerbal Foundries: every transforming part deployed, open or lit beside its Parsek ghosts
 # in LKO on the modded-usi install (harness/provision/profiles/modded-usi.toml). PP-33's
-# shape without the PartPacks batch.
+# shape with the UsiParts batch.
 #
 # The sweep's `source=` filter is the first path segment of a part's model url. The Freight
 # Transport install brings the USI core parts (Kontainers, ReactorPack), so they are swept
@@ -15,7 +15,9 @@ tier = "operator"
 # module families the sweep knows (animations, animation groups such as Karbonite's drills
 # and scoops, cargo bays, wheels, lights, panels, control surfaces) and no stowed one. A
 # module it does not know gets no case and no line: KSPWheel's, which move everything of
-# Kerbal Foundries, and USITools' (airbags, floats, life raft, landing frame).
+# Kerbal Foundries, and USITools' (airbags, floats, life raft, landing frame). The closing
+# UsiParts batch checks those, one ghost of every loaded part that carries one, and logs what a
+# dozen of each wheel cost per frame beside KSP's own wheels (`UsiParts wheel cost`).
 #
 # SIZING. About 90 parts have such a module; at 2.2 to 4 s per case that is 3 to 6 minutes,
 # plus 150 s of boot, load and controls. A run step stops itself after its `maxSeconds` and
@@ -62,6 +64,7 @@ steps = [
   { cmd = "PartParitySweep", args = { label = "pp67", op = "reset" }, expect = "OK", budget = 120 },
   { cmd = "PartParitySweep", args = { label = "pp67", op = "run", source = "UmbraSpaceIndustries,KerbalFoundries", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
   { cmd = "PartParitySweep", args = { label = "pp67", op = "run", source = "UmbraSpaceIndustries,KerbalFoundries", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "RunTests",   args = { category = "UsiParts" }, expect = "OK", budget = 300 },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
 
@@ -87,6 +90,8 @@ required = [
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp67 elapsed=[0-9.]+s label=pp67 done=(true|false) ",
   # Proof that the step planned a run of this kind.
   "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] state cases: states=all contexts=none install=[1-9][0-9]* \\(",
+  # INTERIM: `total=` literal, the split regexed until the first flight; no cell may fail.
+  "BATCH_COMPLETE v1 total=4 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=UsiParts scene=FLIGHT",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
@@ -95,7 +100,7 @@ forbidden = [
 [runtime]
 # The step budgets (LoadGame 300, the warp 120, the reset 120, 2 run steps) come to 1620 s;
 # the rest is the slower boot of the modded install.
-budgetSeconds = 1800
+budgetSeconds = 2100
 
 [retry]
 policy = "none"

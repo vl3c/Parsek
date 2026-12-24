@@ -5249,9 +5249,13 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # HUL-1-hull-cameras-watch-rewatch ENTERED on 2026-12-24 (todo HULLCAM-CAMERAS-IN-WATCH: the new
     # HullcamCameras category, `total=2` literal with the split regexed; every cell skips without
     # the mod). Not an H-series id. LEFT the same day (`_1258`), pinned whole.
+    # PP-67-part-parity-usi-states ENTERED on 2026-12-24 (todo USI-FOUNDRIES-PARTS: the UsiParts
+    # category, `total=4` literal with the split regexed; every cell skips without the mods). Not
+    # an H-series id. It leaves on its first green flight.
     INTERIM_PIN_IDS: set = {
         "FFL-4-opm-polta-priax",
         "FGV-1-fairing-ghost-visual",
+        "PP-67-part-parity-usi-states",
         "RW-28-cheat-rows-kept-on-rewind",
     }
 
@@ -22688,7 +22692,9 @@ class PartParityUsiLanesShapeTests(unittest.TestCase):
                 if counts is not None:
                     self.assertEqual(1, sum(bool(re.search(p, "[Parsek][INFO][PartParity] " + counts))
                                             for p in required))
-                self.assertEqual(2 if counts is None else 3, len(required))
+                batch = [s["args"]["category"] for s in steps if s["cmd"] == "RunTests"]
+                self.assertEqual(["UsiParts"] if label == "pp67" else [], batch)
+                self.assertEqual((2 if counts is None else 3) + len(batch), len(required))
 
 
 class PartParityStationMovingLanesShapeTests(unittest.TestCase):
