@@ -1068,7 +1068,7 @@ Install `modded-stations`, lanes PP-62 (stowed), PP-63 (deployed, then the in-ga
 - Known gaps: the wind's strength is not recorded, so a rotor turns at one rate, and a head does not follow a turn of the wind; the roll-out array itself stays rolled up (its panel is a module the mod adds at run time); a returned sample stays drawn; the two micro satellites have a stock antenna, so their doors and instruments are not recorded beside it; HabTech2's `ModuleB9DisableTransform` (two end caps) is to be looked at in PP-62, as is `ACDSmall`, whose clip is set to play by itself when the part loads.
 - Tests: `StationPackModuleTests`; in game `StationParts` (6 cells).
 
-**Next:** fly the four lanes, look at the picture of every warn and fail, fix or list each.
+**Next:** fly the four lanes, look at the picture of every warn and fail, fix or list each. The README row and the notes (`mod-compatibility-notes.md`, "Station, shuttle and surface part packs") are written; PR 3699 merges only once the pictures are read.
 
 ## SECOND-DEPLOYABLE-NOT-RECORDED: a part with two stock deployables records only the first [BUILT 2026-12-24; OPEN: one flight, PP-35]
 
