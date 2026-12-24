@@ -198,7 +198,8 @@ namespace Parsek
                             traj.TrackSections,
                             sectionIdx,
                             out List<TrajectoryPoint> bodyFixedFrames,
-                            out _))
+                            out _,
+                            anchorUT))
                     {
                         int absoluteCachedIndex = 0;
                         if (TryResolvePointWorldPosition(

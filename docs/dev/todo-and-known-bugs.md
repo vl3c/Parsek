@@ -609,11 +609,13 @@ Between that recording's leaf check line and the next one's there is no file rea
 
 ---
 
-## GHOST-STANDS-STILL-AT-A-SECTION-END: past a section's last sample the ghost stands still over the ground for up to 3 seconds, then jumps [FOUND 2026-12-24 with MarkerMatrixTests at 400 instants a row; computed, not looked at in the game; ghosts, low; OPEN]
+## ~~GHOST-STANDS-STILL-AT-A-SECTION-END~~: past a section's last sample the ghost stood still over the ground for up to 3 seconds, then jumped [FOUND 2026-12-24 with MarkerMatrixTests; FIXED 2026-12-24 (1.0.6); ghosts, low]
 
-- What the player sees, in a loop and in a plain replay: far from a planet the ground sweeps the ghost sideways (106 km in 1 s near Jool, `jool-pol-recorded`, 89 km in the other Jool flights), in low orbit it falls behind (5.5 km after 3 s, `depot-route-recorded`; `eve3-landing-stock` 7 km, `jool-laythe-bop-recorded` 1.4 km, `eve-gilly-recorded` 1.1 km). The map marker goes on and is right.
-- Cause: `ParsekFlight.TryGetAbsoluteSectionPlaybackFramesForPlayback` lends the section one sample of the next one. It finds none when the next section is an orbit checkpoint, and one that is still seconds before the section's end when the two overlap.
-- Fix idea: lend samples until the section's end is covered, and look past orbit checkpoints of a few seconds.
+- What the player saw, in a loop and in a plain replay: far from a planet the ground swept the ghost sideways (up to 167 km near Jool), in low orbit it fell behind (5.3 km in `depot-route-recorded`, 7.6 km at Eve in `eve3-landing-stock`), then it jumped onto the next piece. The map marker went on and was right.
+- Cause: an Absolute section borrowed one sample of the next one. It found none when an orbit checkpoint came next, and one still seconds before the section's end when the two overlapped. A re-aimed window also had no place for the ship in the hole of about a second between a section and the orbit after it.
+- Fix: `ParsekFlightGhostPositioner.FramesPastSectionEnd` lends samples until the section's end is covered and, before an orbit, moves the last sample on as the recorded orbit moves (`TrackSection.recordedCheckpoints` keeps it on a piece turned for one launch, whose samples are not turned with its orbits); `ReaimedTrajectory.TryFindLandingTurnSection` gives a hole under 8 s to the section before it. Recordings do not change.
+- Left: a recording's own last section still holds its last sample to its end (1 to 3 s in about 40 fixture recordings), and a stretch of 8 s or more without samples before an orbit is still held (one old debris recording, 22 s).
+- Tests: `SectionEndFramesTests`; `MarkerMatrixTests` reads every such stretch of every row and holds the ship to the speed it came in with.
 
 ---
 
