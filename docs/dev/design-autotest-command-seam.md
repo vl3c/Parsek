@@ -5769,7 +5769,8 @@ is a finite invariant-culture float in [-1, 1] and not 0 (`drivevessel-throttle-
 `-invalid`). All four arg refusals are deterministic.
 
 **Behavior.** Refuses with no active vessel (`drivevessel-no-active-vessel`), a packed or unloaded
-one (`drivevessel-vessel-packed`), one not LANDED / SPLASHED (`drivevessel-not-on-surface`) and one
+one (`drivevessel-vessel-packed`), one not LANDED / SPLASHED / PRELAUNCH
+(`drivevessel-not-on-surface`; PRELAUNCH since 2026-12-24, for a rolled-out rover, MINE-17) and one
 with no `ModuleWheelMotor` (`drivevessel-no-wheel-motor`); these are gate-class. Otherwise it
 releases the Brakes action group when it is on, subscribes a `Vessel.OnFlyByWire` callback that
 sets `FlightCtrlState.wheelThrottle` every physics frame (stock's `FlightInputHandler` feeds the

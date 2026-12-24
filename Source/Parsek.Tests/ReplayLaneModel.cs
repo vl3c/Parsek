@@ -3,40 +3,46 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Runtime.Serialization;
+using Parsek.Display;
 using Parsek.Logistics;
 using Parsek.MapRender;
 using Parsek.Reaim;
+using Parsek.Tests.LoopRules;
 using Xunit;
-using BodyRotation = Parsek.TrajectoryMath.BoundaryFrame.BodyRotation;
 
 namespace Parsek.Tests
 {
     /// <summary>
     /// A committed flight looped the way a lane's <c>MissionConfig loop=true</c> loops it, with no game: the save's
-    /// own mission entry, the real optimizer pass and unit builder, all seventeen stock bodies as KSP's own
-    /// <c>Orbit</c> objects, and the real crossing census fed the orbits the map draws. It has no timing of its own:
-    /// every instant is asked of the unit's clock.
+    /// own mission entry, the real optimizer pass and unit builder, the stock bodies of <see cref="LoopWorld"/>, and
+    /// the real crossing census fed the orbits the map draws. It has no timing of its own: every instant is asked of the
+    /// unit's clock.
     /// </summary>
     internal sealed class ReplayLaneModel : IDisposable
     {
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
 
-        private readonly string dir;
-        internal readonly World Bodies;
+        private readonly string dir, temporary;
+        internal readonly LoopWorld World;
         internal readonly GhostPlaybackLogic.LoopUnit Unit;
         internal readonly bool Built;
         internal readonly Mission Mission;
         internal readonly RecordingTree Tree;
         internal readonly List<Recording> Committed;
         internal readonly double SwitchOnUT;
+        /// <summary>The save's vessels.</summary>
+        internal readonly ConfigNode FlightState;
 
         /// <param name="switchOnUT">When the lane switches the loop on; NaN is 5 s after the save's own clock.</param>
-        internal ReplayLaneModel(string fixture, string treeId = null, double switchOnUT = double.NaN)
+        /// <param name="forged">The forged flight the lane injects into the fixture, by its preset name.</param>
+        /// <param name="interval">The seconds between launches the lane asks for; NaN is as often as it can.</param>
+        internal ReplayLaneModel(string fixture, string treeId = null, double switchOnUT = double.NaN, string forged = null, double interval = double.NaN)
         {
             dir = Path.Combine(FixtureCorpus.HarnessSavesRoot(), fixture);
-            Bodies = new World();
-            Bodies.AddStations(FixtureCorpus.LoadTextNode(Path.Combine(dir, "persistent.sfs")).GetNode("GAME").GetNode("FLIGHTSTATE"));
+            if (forged != null) dir = temporary = ForgedSave.InjectIntoCopy(forged, dir);
+            World = forged != null ? ForgedSave.World(forged) : LoopWorld.Stock();
+            FlightState = FixtureCorpus.LoadTextNode(Path.Combine(dir, "persistent.sfs")).GetNode("GAME").GetNode("FLIGHTSTATE");
+            World.AddStationsFromSave(FlightState);
             ReaimPlaybackResolver.Shared.ResetForTesting();
             ReaimPlaybackResolver.Shared.ClearOverridesForTesting();
             OptimizerRepeatPassSweepTests.Reset();
@@ -51,8 +57,13 @@ namespace Parsek.Tests
             ConfigNode saved = FixtureCorpus.ScenarioNode(dir).GetNodes("MISSION").FirstOrDefault(n => n.GetValue("treeId") == Tree.Id);
             Mission = saved != null ? Mission.Load(saved) : new Mission("m-" + Tree.Id, Tree.Id, Tree.TreeName);
             Mission.LoopPlayback = true;
+            if (!double.IsNaN(interval))
+            {
+                Mission.LoopTimeUnit = LoopTimeUnit.Sec;
+                Mission.LoopIntervalSeconds = interval;
+            }
             Mission.LoopAnchorUT = Mission.LoopTrueWindowsFromUT = SwitchOnUT;
-            Built = MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(Mission, trees, Committed, 30.0, Bodies,
+            Built = MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(Mission, trees, Committed, 30.0, World.Bodies,
                 TransitedBodyRotationMode.Loose, false, out Unit);
         }
 
@@ -60,23 +71,19 @@ namespace Parsek.Tests
         {
             ReaimPlaybackResolver.Shared.ResetForTesting();
             OptimizerRepeatPassSweepTests.Reset();
-            Bodies.Dispose();
+            World.Dispose();
+            if (temporary != null) Directory.Delete(temporary, true);
         }
 
         /// <summary>The unit a route of the save runs on once <c>RouteCommand action=activate</c> activates it.</summary>
         internal GhostPlaybackLogic.LoopUnit RouteUnit(string routeId, double activateUT, out Route route)
         {
             route = Route.DeserializeFrom(Named(FixtureCorpus.LoadTextNode(Path.Combine(dir, "persistent.sfs")), "ROUTE", routeId));
-            RouteOrchestrator.LoopUnitBodyInfoForTesting = Bodies;
-            try
-            {
-                Assert.True(RouteOrchestrator.TryActivate(route, activateUT));
-                Assert.True(MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(RouteBackingMission.BuildMission(route, activateUT),
-                    RecordingStore.CommittedTrees.ToList(), Committed, 30.0, Bodies, TransitedBodyRotationMode.Loose, false,
-                    out GhostPlaybackLogic.LoopUnit unit));
-                return unit;
-            }
-            finally { RouteOrchestrator.LoopUnitBodyInfoForTesting = null; }
+            Assert.True(route.Status == RouteStatus.Active || RouteOrchestrator.TryActivate(route, activateUT));
+            Assert.True(MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(RouteBackingMission.BuildMission(route, activateUT),
+                RecordingStore.CommittedTrees.ToList(), Committed, 30.0, World.Bodies, TransitedBodyRotationMode.Loose, false,
+                out GhostPlaybackLogic.LoopUnit unit));
+            return unit;
         }
 
         private static ConfigNode Named(ConfigNode n, string name, string id)
@@ -219,6 +226,15 @@ namespace Parsek.Tests
             return -1;
         }
 
+        private bool Surface(string body, out GhostTrajectoryPolylineRenderer.BodySurfaceInfo info)
+        {
+            info = new GhostTrajectoryPolylineRenderer.BodySurfaceInfo
+            {
+                radius = World.Bodies.Radius(body), gravParameter = World.Bodies.GravParameter(body),
+            };
+            return true;
+        }
+
         /// <summary>What the census says of that vessel on one drawn frame.</summary>
         internal List<SeamCrossingTracker.Crossing> ObserveAt(SeamCrossingTracker census, double live)
         {
@@ -226,7 +242,13 @@ namespace Parsek.Tests
             int row = WatchedRowAt(live, out _, out _);
             if (row >= 0 && Committed[row].OrbitSegments?.Count > 0)
             {
-                GhostPlaybackLogic.TryComputeUnitLoopUT(Unit, live, out _, out long cycle);
+                GhostPlaybackLogic.TryComputeUnitLoopUT(Unit, live, out double head, out long cycle);
+                // Between two recorded orbits, and along an ellipse that dips below the ground, the map draws
+                // the recorded path instead of an orbit, which the census does not measure (LP-7's first
+                // flight, 2026-12-24_0522).
+                if (!Drawn(Committed[row], cycle).Any(s => s.startUT <= head + 1.0 && head < s.endUT
+                        && !GhostTrajectoryPolylineRenderer.IsSegmentExcludedFromOrbitOwnership(s, Surface)))
+                    return found;
                 Observe(census, Committed[row], cycle, live, found);
             }
             return found;
@@ -240,8 +262,8 @@ namespace Parsek.Tests
             private Vector3d Place(OrbitSegment s, double ut, double liveUT)
             {
                 Vector3d at = new Orbit(s.inclination, s.eccentricity, s.semiMajorAxis, s.longitudeOfAscendingNode,
-                    s.argumentOfPeriapsis, s.meanAnomalyAtEpoch, s.epoch, m.Bodies[s.bodyName]).getRelativePositionAtUT(ut);
-                return at + m.Bodies.PositionAt(s.bodyName, liveUT);
+                    s.argumentOfPeriapsis, s.meanAnomalyAtEpoch, s.epoch, m.World[s.bodyName]).getRelativePositionAtUT(ut);
+                return at + m.World.BodyPos(s.bodyName, liveUT);
             }
 
             public bool TryGapMeters(OrbitSegment a, double aUT, OrbitSegment b, double bUT, double liveUT, out double meters)
@@ -249,11 +271,11 @@ namespace Parsek.Tests
                 meters = (Place(a, aUT, liveUT) - Place(b, bUT, liveUT)).magnitude;
                 return true;
             }
-            public double SoiRadius(string b) => m.Bodies.SoiRadius(b);
+            public double SoiRadius(string b) => m.World.Bodies.SoiRadius(b);
             public double PhaseLockAllowance(string body, double shift)
             {
                 SeamEndpointOracle.RatioToleranceDecision d = MapRenderProbe.ResolveSeamRatioTolerance(
-                    faithfulSeed: true, shiftedClock: true, loopShiftSeconds: shift, destinationBodyName: body, bodyInfo: m.Bodies);
+                    faithfulSeed: true, shiftedClock: true, loopShiftSeconds: shift, destinationBodyName: body, bodyInfo: m.World.Bodies);
                 return d.Source == SeamEndpointOracle.ToleranceSourcePhaseLock
                     ? d.Tolerance - SeamEndpointOracle.DefaultRatioTolerance : 0.0;
             }
@@ -266,113 +288,6 @@ namespace Parsek.Tests
                 legs = n?.OrbitSegments;
                 return n != null;
             }
-        }
-
-        /// <summary>The stock bodies, moons included, as stock objects and as the builder's body source over the same
-        /// numbers (the frozen <c>SplitRuleV4</c> table).</summary>
-        internal sealed class World : IBodyInfo, IStationGeometrySource, IDisposable
-        {
-            private readonly Dictionary<string, CelestialBody> bodies = new Dictionary<string, CelestialBody>(StringComparer.Ordinal);
-            private readonly StockReaimBodies seams = new StockReaimBodies();
-            private readonly Func<string, CelestialBody> prior = ReaimPlaybackResolver.BodyLookupForTesting;
-
-            internal World()
-            {
-                for (int i = 0; i < 17; i++)
-                {
-                    SplitRuleV4.Body f = SplitRuleV4.BodyOf(SplitRuleV4.BodyNameOfIndex(i));
-                    CelestialBody b = StateVectorOrbitUpdateCharacterizationTests.Alive(TestBodyRegistry.CreateBody(f.Name, f.Radius, f.GravParameter));
-                    b.sphereOfInfluence = f.SoiRadius;
-                    b.rotationPeriod = f.Name == "Kerbin" ? 21549.425183089825 : f.RotationPeriod;
-                    b.initialRotation = StockReaimBodies.InitialRotationDeg(f.Name);
-                    bodies[f.Name] = b;
-                }
-                foreach (string name in bodies.Keys.Where(n => n != "Sun").ToList())
-                {
-                    SplitRuleV4.Body f = SplitRuleV4.BodyOf(name);
-                    var driver = StateVectorOrbitUpdateCharacterizationTests.Alive((OrbitDriver)FormatterServices.GetUninitializedObject(typeof(OrbitDriver)));
-                    driver.orbit = new Orbit(f.Inc, f.Ecc, f.Sma, f.Lan, f.ArgPe, f.MeanAnomalyAtEpoch, 0.0, bodies[f.Parent]);
-                    bodies[name].orbitDriver = driver;
-                    if (name == "Mun" || name == "Ike" || f.Parent == "Jool") // tidally locked in stock
-                        bodies[name].rotationPeriod = driver.orbit.period;
-                }
-                ReaimPlaybackResolver.BodyLookupForTesting = n => n != null && bodies.TryGetValue(n, out CelestialBody b) ? b : null;
-            }
-
-            public void Dispose()
-            {
-                ReaimPlaybackResolver.BodyLookupForTesting = prior;
-                seams.Dispose();
-            }
-
-            internal CelestialBody this[string n] => bodies[n];
-            private bool Has(string n) => n != null && bodies.ContainsKey(n);
-            internal Vector3d PositionAt(string n, double ut)
-            {
-                Vector3d p = Vector3d.zero;
-                for (string b = n; ReferenceBodyName(b) != null; b = ReferenceBodyName(b))
-                    p += bodies[b].orbitDriver.orbit.getRelativePositionAtUT(ut);
-                return p;
-            }
-            public double RotationPeriod(string n) => Has(n) ? bodies[n].rotationPeriod : double.NaN;
-            public double OrbitPeriod(string n) => ReferenceBodyName(n) != null ? bodies[n].orbitDriver.orbit.period : double.NaN;
-            public string ReferenceBodyName(string n) => Has(n) ? SplitRuleV4.BodyOf(n).Parent : null;
-            public double SoiRadius(string n) => Has(n) ? bodies[n].sphereOfInfluence : double.NaN;
-            public double OrbitalVelocity(string n) => ReferenceBodyName(n) != null
-                ? 2.0 * Math.PI * bodies[n].orbitDriver.orbit.semiMajorAxis / OrbitPeriod(n) : double.NaN;
-            public double GravParameter(string n) => Has(n) ? bodies[n].gravParameter : double.NaN;
-            public double Radius(string n) => Has(n) ? bodies[n].Radius : double.NaN;
-
-            private readonly List<TestLiveVessel> stations = new List<TestLiveVessel>();
-            private readonly List<OrbitSegment> stationOrbits = new List<OrbitSegment>();
-            private readonly LiveStationIdentityCache identities = new LiveStationIdentityCache("Test", "replay-lane");
-
-            /// <summary>The vessels the save holds in orbit, where they are.</summary>
-            internal void AddStations(ConfigNode flightState)
-            {
-                foreach (ConfigNode v in flightState.GetNodes("VESSEL").Where(v => v.GetValue("sit") == "ORBITING"))
-                {
-                    ConfigNode o = v.GetNode("ORBIT");
-                    double N(string k) => double.Parse(o.GetValue(k), IC);
-                    stations.Add(TestLiveVessel.Of(uint.Parse(v.GetValue("persistentId"), IC), v.GetValue("pid")));
-                    stationOrbits.Add(new OrbitSegment
-                    {
-                        bodyName = SplitRuleV4.BodyNameOfIndex((int)N("REF")), semiMajorAxis = N("SMA"), eccentricity = N("ECC"),
-                        inclination = N("INC"), longitudeOfAscendingNode = N("LAN"), argumentOfPeriapsis = N("LPE"),
-                        meanAnomalyAtEpoch = N("MNA"), epoch = N("EPH"),
-                    });
-                }
-            }
-
-            public BodyRotation? BodyRotationOf(string n)
-            {
-                if (!Has(n))
-                    return null;
-                var r = new BodyRotation
-                {
-                    BodyName = n, Radius = bodies[n].Radius, GravParameter = bodies[n].gravParameter,
-                    RotationPeriod = bodies[n].rotationPeriod, InitialRotationDeg = bodies[n].initialRotation, Rotates = true,
-                };
-                return TrajectoryMath.BoundaryFrame.IsUsable(r) ? r : (BodyRotation?)null;
-            }
-
-            public StationLiveOrbit ReadStationOrbit(uint pid, string guid)
-            {
-                LiveStationMatch match = TestLiveVesselSet.Resolve(identities.For(pid, guid), stations, out int at, out _);
-                if (pid == 0 || at < 0)
-                    return default(StationLiveOrbit);
-                OrbitSegment o = stationOrbits[at];
-                return new StationLiveOrbit
-                {
-                    Found = true, Match = match, LaunchGuid = stations[at].Guid?.ToString("N"), VesselName = "station", Packed = true, Elements = o,
-                    BodyGravParameter = bodies[o.bodyName].gravParameter, BodyRadius = bodies[o.bodyName].Radius,
-                    BodyHasAtmosphere = SplitRuleV4.BodyOf(o.bodyName).AtmosphereDepth > 0.0,
-                    BodyAtmosphereDepth = SplitRuleV4.BodyOf(o.bodyName).AtmosphereDepth,
-                };
-            }
-
-            public bool TryGetVesselOrbit(uint pid, string guid, out double period, out string body)
-                => FlightGlobalsBodyInfo.TryAsPhaseAnchor(ReadStationOrbit(pid, guid), out period, out body);
         }
     }
 }

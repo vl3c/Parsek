@@ -1,0 +1,199 @@
+schema = 1
+id = "LSD-20-route-orbital-rewind-to-launch"
+tier = "operator"
+# =====================================================================================
+# LSD-20: REWIND TO LAUNCH THROUGH A RUNNING SUPPLY ROUTE BETWEEN TWO ORBITING STATIONS. A route
+# delivers three times; the player goes back to a launch made between the first and the second
+# delivery; the second and the third happen again, once each, at the same instants (todo
+# ROUTES-FINISH-1-0-6 B10, plan docs/dev/plans/plan-routes-1-0-6.md T5.10, the Rewind half).
+#
+# AUTHORED 2026-12-24, never flown.
+#
+# WHAT IS NEW HERE. IR-12, IR-14 and H58 rewind through a route on the GROUND, whose launches come
+# from a fixed cadence. An orbital route's come from the stations' orbits and from the stored base
+# of its launches, which the rewind has to take back too. LSD-17 is the same host under an F9 and a
+# cold load. The Re-Fly half is LSD-21.
+#
+# THE FIXTURE is LSD-10's and LSD-17's `bdock-redock-transfer-recorded`: Station A (pid 2710512000)
+# 150 Ore, Station B (pid 2710513000) 45 Ore, save UT 3900.37; the route takes 45 Ore from A to B
+# in 162.38 s.
+#
+# NO TIME JUMP (LSD-10's header): rails warp only, at the Space Center and, for the future that is
+# taken back, on the pad.
+#
+# THE DRIVE:
+#   1. LoadGame focused on Station A, create "LSD20 Ore Run", activate (about UT 3960), Space Center.
+#   2. 100x to 6390: run 1 (launch 4385.25) delivers at 4547.63; run 2 is 48 s old. Launch a Kerbal X
+#      and record and commit it on the pad (IR-14's act 2): its rewind save holds run 2 under way.
+#   3. 50x to 8480: runs 2 and 3 deliver at 6504.46 and 8461.28. A 15, B 180.
+#   4. Rewind to Launch: the Space Center, 15 s before the launch. One run booked, A 105, B 90.
+#   5. 50x to 6520 and 100x to 8480: the same two deliveries. A 15, B 180.
+#
+# THE NUMBERS come from flying these steps with no game (`RouteTimelineLaneTests`): the production
+# create, tick and rewind reconcile over the fixture's own route and stations.
+#   Launches 4385.25 / 6342.08 / 8298.90 / 10255.72, all rung 1 (as recorded); docks 4547.63 /
+#        6504.46 / 8461.28, the same before and after the rewind.
+#   The pins take LSD-17's +-3 s: Station A is in physics while it is focused and its reading can move
+#        by a fraction of a second.
+#   Ore: A + B = 195 throughout. Recordings: the fixture's 10 and the Kerbal X = 11.
+#
+# FIRST-FLIGHT WATCH ITEMS (not verified here):
+#   - the launch is about 100 s before run 2's dock: a slow scene load is covered at 1x up to a rewind
+#     save at UT 6500 (the pin's end), after that the lane reds although nothing is wrong;
+#   - the reads after the rewind come at about 6381, 123 s before the dock;
+#   - at a Space Center warp the tick can come seconds after the dock: `runUT=` is the dock itself.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: LSD-17's host and route, IR-14's launch and rewind. Not folded into LSD-17, whose clock
+#     has passed the launch this lane needs.
+#   2 explicit-UT waits only (6390 / 8480 / 6520 / 8480). 3 no dwell.
+#   4 about 6,600 game s at 50x to 100x (about 100 s wall). 5 no burn, no coast.
+#   6 a seam lane; retry once. 7 tight windows: recordings 11..11, Ore by `expect` reads, the counters
+#     exact. 8 tier operator until the first green flight (expected wall about 5 min).
+#   9 flight_efficiency.py owed after it.
+# =====================================================================================
+description = "LSD-20 Rewind to Launch through a running orbital supply route (todo ROUTES-FINISH-1-0-6 B10, plan T5.10): on bdock-redock-transfer-recorded the route from Station A to Station B delivers at 4547.63, a Kerbal X is launched and recorded 48 s into its second run, runs 2 and 3 deliver at 6504.46 and 8461.28, and the Rewind to Launch takes both back (A 105, B 90, one run booked); they then deliver again at the same instants, once each: three runs and three deliveries on the books, A 15, B 180."
+instanceProfile = "stock-minimal"
+tags = ["logistics", "route", "station-ladder", "rewind-to-launch", "timeline-ops", "LSD-20", "pending-flight"]
+
+[fixture]
+saveTemplate = "fixtures/saves/bdock-redock-transfer-recorded"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",               args = { save = "${runSave}", name = "persistent", focusPid = "2710512000" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",          expect = "OK" },
+  { cmd = "DiscardTree",            expect = "OK" },
+  { cmd = "SetSetting",             args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",             args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "ReadVesselResources",    args = { pid = "2710512000", resources = "Ore", expect = "Ore:150", tolerance = "0.01" }, label = "r0a", expect = "OK" },
+  { cmd = "ReadVesselResources",    args = { pid = "2710513000", resources = "Ore", expect = "Ore:45", tolerance = "0.01" }, label = "r0b", expect = "OK" },
+  { cmd = "ListHandles",            args = { kind = "committed" }, label = "c0", expect = "OK" },
+  { cmd = "SealSlot",               args = { tree = "${c0.rec0tree}" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand",           args = { action = "create", tree = "${c0.rec0tree}", name = "LSD20 Ore Run" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand",           args = { action = "activate", route = "LSD20 Ore Run" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark",            args = { label = "lsd20-active" }, expect = "OK" },
+  { cmd = "SetSetting",             args = { name = "autoMerge", value = "true" }, expect = "OK" },
+  { cmd = "ExitToSpaceCenter",      expect = "OK", budget = 120 },
+  { cmd = "SetSetting",             args = { name = "autoMerge", value = "false" }, expect = "OK" },
+  # 2: run 1 delivers; 48 s into run 2 a Kerbal X is launched and recorded.
+  { cmd = "WarpToUT",               args = { ut = "6390", maxRate = "100" }, expect = "OK", budget = 300 },
+  { cmd = "GoToEditor",             args = { facility = "VAB", craft = "Kerbal X" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",       expect = "OK", budget = 180 },
+  { cmd = "StartRecording",         expect = "OK", budget = 180 },
+  { cmd = "StopRecording",          expect = "OK" },
+  { cmd = "CommitTree",             expect = "OK", budget = 120 },
+  { cmd = "StopRecording",          expect = "OK" },
+  { cmd = "MissionMark",            args = { label = "lsd20-launched" }, expect = "OK" },
+  { cmd = "ListHandles",            args = { kind = "routes" }, expect = "OK" },
+  { cmd = "ReadVesselResources",    args = { pid = "2710512000", resources = "Ore", expect = "Ore:105", tolerance = "0.01" }, label = "r1a", expect = "OK" },
+  { cmd = "ReadVesselResources",    args = { pid = "2710513000", resources = "Ore", expect = "Ore:90", tolerance = "0.01" }, label = "r1b", expect = "OK" },
+  # 3: the future that the rewind takes back: runs 2 and 3 deliver.
+  { cmd = "WarpToUT",               args = { ut = "8480", maxRate = "50" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark",            args = { label = "lsd20-future" }, expect = "OK" },
+  { cmd = "ListHandles",            args = { kind = "routes" }, expect = "OK" },
+  { cmd = "ReadVesselResources",    args = { pid = "2710512000", resources = "Ore", expect = "Ore:15", tolerance = "0.01" }, label = "r2a", expect = "OK" },
+  { cmd = "ReadVesselResources",    args = { pid = "2710513000", resources = "Ore", expect = "Ore:180", tolerance = "0.01" }, label = "r2b", expect = "OK" },
+  # 4: Rewind to Launch, landing at the Space Center 15 s before the launch, run 2 under way.
+  { cmd = "InvokeRewindToLaunch",   args = { tree = "latest" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark",            args = { label = "lsd20-rewound" }, expect = "OK" },
+  { cmd = "ListHandles",            args = { kind = "routes" }, expect = "OK" },
+  { cmd = "ReadVesselResources",    args = { pid = "2710512000", resources = "Ore", expect = "Ore:105", tolerance = "0.01" }, label = "r3a", expect = "OK" },
+  { cmd = "ReadVesselResources",    args = { pid = "2710513000", resources = "Ore", expect = "Ore:90", tolerance = "0.01" }, label = "r3b", expect = "OK" },
+  # 5: the same two deliveries again.
+  { cmd = "WarpToUT",               args = { ut = "6520", maxRate = "50" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark",            args = { label = "lsd20-again1" }, expect = "OK" },
+  { cmd = "ListHandles",            args = { kind = "routes" }, expect = "OK" },
+  { cmd = "ReadVesselResources",    args = { pid = "2710512000", resources = "Ore", expect = "Ore:60", tolerance = "0.01" }, label = "r4a", expect = "OK" },
+  { cmd = "ReadVesselResources",    args = { pid = "2710513000", resources = "Ore", expect = "Ore:135", tolerance = "0.01" }, label = "r4b", expect = "OK" },
+  { cmd = "WarpToUT",               args = { ut = "8480", maxRate = "100" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark",            args = { label = "lsd20-again2" }, expect = "OK" },
+  { cmd = "ListHandles",            args = { kind = "routes" }, expect = "OK" },
+  { cmd = "ReadVesselResources",    args = { pid = "2710512000", resources = "Ore", expect = "Ore:15", tolerance = "0.01" }, label = "r5a", expect = "OK" },
+  { cmd = "ReadVesselResources",    args = { pid = "2710513000", resources = "Ore", expect = "Ore:180", tolerance = "0.01" }, label = "r5b", expect = "OK" },
+  { cmd = "SaveGame",               expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",           expect = "OK" },
+]
+
+[dimensionsCovered]
+D10 = ["delivery", "resource-cargo", "dispatch-cadence"]
+D14 = ["kerbin", "sandbox", "scene-flight", "warp-rails"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The fixture's committed tree of 10 and the Kerbal X on the pad.
+count = { min = 11, max = 11 }
+
+[expectations.routes]
+# Report-only until the first green flight.
+count                 = { min = 1, max = 1 }
+dormant               = { max = 0 }
+stops                 = { min = 1, max = 1 }
+completedCycles       = { min = 3, max = 3 }
+skippedCycles         = { min = 0, max = 0 }
+statuses              = { Active = { min = 1, max = 1 } }
+connectionKinds       = { DockingPort = { min = 1, max = 1 } }
+destinationVesselPids = ["2710513000"]
+
+[expectations.logContracts]
+required = [
+  "routecommand complete action=create tree=[0-9a-f]{32} route=[^ \\r\\n]+ name='LSD20 Ore Run' status=Paused ",
+  "routecommand complete action=activate route=[^ \\r\\n]+ name='LSD20 Ore Run' match=[^ \\r\\n]+ statusBefore=Paused status=Active",
+  # Run 1 before the launch; run 2 under way in the rewind save.
+  "(?s)MISSIONMARK label=lsd20-active (?:(?!MISSIONMARK label=lsd20-launched ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-0 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=1 runUT=454[4-9]\\.[0-9]+",
+  "(?s)MISSIONMARK label=lsd20-active (?:(?!MISSIONMARK label=lsd20-launched ).)*?Route ladder base: route [^ \\r\\n]+ base cycle=1 rung=1 laps=0 ut=634[0-5]\\.[0-9]+ \\(was [^)\\r\\n]*\\) next cycle=2 rung=1 laps=0 ut=(?:829[5-9]\\.[0-9]+|830[0-2]\\.[0-9]+) consumed=0 at ut=",
+  "(?s)MISSIONMARK label=lsd20-active (?:(?!MISSIONMARK label=lsd20-launched ).)*?Captured rewind save at UT 6(?:39[0-9]|4[0-9]{2})\\b",
+  "(?s)MISSIONMARK label=lsd20-launched (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='LSD20 Ore Run' status=Active completed=1 skipped=0 cursor=0 [^\\r\\n]* dispatched=1 debited=1 pickedUp=0 delivered=1 ",
+  # The future to take back.
+  "(?s)MISSIONMARK label=lsd20-launched (?:(?!MISSIONMARK label=lsd20-future ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-1 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=2 runUT=650[1-7]\\.[0-9]+",
+  "(?s)MISSIONMARK label=lsd20-launched (?:(?!MISSIONMARK label=lsd20-future ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-2 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=3 runUT=84(?:5[89]|6[0-4])\\.[0-9]+",
+  "(?s)MISSIONMARK label=lsd20-launched (?:(?!MISSIONMARK label=lsd20-future ).)*?Route ladder base: route [^ \\r\\n]+ base cycle=2 rung=1 laps=0 ut=(?:829[5-9]\\.[0-9]+|830[0-2]\\.[0-9]+) \\(was [^)\\r\\n]*\\) next cycle=3 rung=1 laps=0 ut=1025[2-9]\\.[0-9]+ consumed=1 at ut=",
+  "(?s)MISSIONMARK label=lsd20-future (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='LSD20 Ore Run' status=Active completed=3 skipped=0 cursor=2 [^\\r\\n]* dispatched=3 debited=3 pickedUp=0 delivered=3 ",
+  # THE REWIND: cutoff = the rewind save's UT, the two later runs' rows go, the loop position is
+  # the save's.
+  "invokerewindtolaunch complete ",
+  "OnLoad: go-back route reconcile at cutoff=6(?:39[0-9]|4[0-9]{2})[0-9.]* retiredRouteRows=[1-9][0-9]* committedRoutes=1 dormantRoutes=0 cutoffSource=rewind-save-ut ",
+  "OnLoad go-back: loop position restored from the loaded save at cutoff=\\S+ loadedSaveUT=\\S+ keptRoutes=1 savedRoutes=1 loopPositionsRestored=1 ",
+  "(?s)MISSIONMARK label=lsd20-rewound (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='LSD20 Ore Run' status=Active completed=1 skipped=0 cursor=0 [^\\r\\n]* dispatched=1 debited=1 pickedUp=0 delivered=1 ",
+  # THE SAME FUTURE AGAIN: run 2 flies on from its own launch, run 3 is launched where it was, and
+  # each delivers once.
+  "(?s)MISSIONMARK label=lsd20-future (?:(?!MISSIONMARK label=lsd20-again1 ).)*?station ladder schedule: [^\\r\\n]* base=\\[cycle=1 rung=1 laps=0 ut=634[0-5]\\.[0-9]+\\] firstCycle=1 firstLaunch=634[0-5]\\.[0-9]{2} firstRung=1 ",
+  "(?s)MISSIONMARK label=lsd20-rewound (?:(?!MISSIONMARK label=lsd20-again1 ).)*?Delivery write: route=[^ \\r\\n]+ dest=Station B pid=2710513000 resource=Ore requested=(?:45|44\\.9[0-9]*|45\\.0[0-9]*) written=(?:45|44\\.9[0-9]*|45\\.0[0-9]*) tankBefore=(?:90|89\\.9[0-9]*|90\\.0[0-9]*) tankAfter=(?:135|134\\.9[0-9]*|135\\.0[0-9]*) ",
+  "(?s)MISSIONMARK label=lsd20-rewound (?:(?!MISSIONMARK label=lsd20-again1 ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-1 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=2 runUT=650[1-7]\\.[0-9]+",
+  "(?s)MISSIONMARK label=lsd20-again1 (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='LSD20 Ore Run' status=Active completed=2 skipped=0 cursor=1 [^\\r\\n]* dispatched=2 debited=2 pickedUp=0 delivered=2 ",
+  "(?s)MISSIONMARK label=lsd20-rewound (?:(?!MISSIONMARK label=lsd20-again2 ).)*?Route ladder base: route [^ \\r\\n]+ base cycle=2 rung=1 laps=0 ut=(?:829[5-9]\\.[0-9]+|830[0-2]\\.[0-9]+) \\(was [^)\\r\\n]*\\) next cycle=3 rung=1 laps=0 ut=1025[2-9]\\.[0-9]+ consumed=1 at ut=",
+  "(?s)MISSIONMARK label=lsd20-again1 (?:(?!MISSIONMARK label=lsd20-again2 ).)*?Delivery write: route=[^ \\r\\n]+ dest=Station B pid=2710513000 resource=Ore requested=(?:45|44\\.9[0-9]*|45\\.0[0-9]*) written=(?:45|44\\.9[0-9]*|45\\.0[0-9]*) tankBefore=(?:135|134\\.9[0-9]*|135\\.0[0-9]*) tankAfter=(?:180|179\\.9[0-9]*|180\\.0[0-9]*) ",
+  "(?s)MISSIONMARK label=lsd20-again1 (?:(?!MISSIONMARK label=lsd20-again2 ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-2 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=3 runUT=84(?:5[89]|6[0-4])\\.[0-9]+",
+  "(?s)MISSIONMARK label=lsd20-again2 (?:(?!listhandles route |MISSIONMARK ).)*listhandles route index=0 id=\\S+ name='LSD20 Ore Run' status=Active completed=3 skipped=0 cursor=2 [^\\r\\n]* dispatched=3 debited=3 pickedUp=0 delivered=3 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "routecommand rejected",
+  "routecommand refused",
+  "warptout refused",
+  "readvesselresources expect [^\\r\\n]*match=false",
+  "LoopRoute: route [^ \\r\\n]+ cycle=cycle-[0-9]+ BLOCKED",
+  # A run booked before and flown again.
+  "LoopRoute: route [^ \\r\\n]+ cycle=cycle-[0-9]+ replay backstop",
+  "(?s)cycle=cycle-0 FIRED full cycle.*cycle=cycle-0 FIRED full cycle",
+  "(?s)MISSIONMARK label=lsd20-future .*cycle=cycle-1 FIRED full cycle.*cycle=cycle-1 FIRED full cycle",
+  "(?s)MISSIONMARK label=lsd20-future .*cycle=cycle-2 FIRED full cycle.*cycle=cycle-2 FIRED full cycle",
+  "cycle=cycle-3 FIRED",
+  "Route catch-up: flew (?:[2-9]|[1-9][0-9]+) window",
+  # A load that turned the route off or held it.
+  "SourceChanged/[a-z-]+-drift id=",
+  "station-off-orbit",
+]
+
+[runtime]
+# One LoadGame (300 s), the walk and launch 420, four warps 1080, the recording and commit 300,
+# the rewind 300, a seal, a route create, twelve tank reads and a save.
+budgetSeconds = 2700
+
+[retry]
+policy = "once"
