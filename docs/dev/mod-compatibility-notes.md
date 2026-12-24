@@ -497,6 +497,31 @@ Known gaps. A servo in rotor mode is recorded as positions four times a second f
 
 **Status:** xUnit-proven (`InfernalRoboticsServoTests`). In-game cell `InfernalRobotics` (1, FLIGHT, skips without the mod) on the `modded-parts` install, lane PP-47; the parts beside their ghosts, lane PP-48 (both green 2026-12-23). The two suspension legs differ slightly there while they still settle.
 
+## USI Exploration Pack, Freight Transport Technologies, Karbonite and Kerbal Foundries - airbags, floats and every KSPWheel part
+Todo USI-FOUNDRIES-PARTS, install `modded-usi`: the three USI packs 112.0.1 with USITools, Kerbal Foundries 2.4.8.18 with KSPWheel 0.16.14.33. Read 2026-12-24 from their part configs and the decompiled plugins. Most USI parts run on stock modules, Firespitter's animations and propellers, or stock animation groups (Karbonite's drills and scoops), which other sections cover.
+
+| Module | Recorded | On the replay |
+|---|---|---|
+| `ModuleAirbag`, `FloaterModule`, `LifeBoat`, `USIAnimation` (USITools) | `isDeployed`, at the press | the clip; an airbag empties four times slower than it fills |
+| `KSPWheelBase` of a part with `KSPWheelDeployment` or `KSPWheelAdjustableGear` | `persistentState`: folds and unfolds; BROKEN as a broken wheel | the fold clip, or the landing gear's own pose (doors, strut, wheel, reach) |
+| `KSPWheelRotation`, `KSPWheelSteering`, `KSPWheelTracks` | nothing | wheels roll, steer and belts run by the path over the ground |
+| `KSPWheelSuspension` | nothing | the wheel is pressed in as at rest on the ground, and hangs free above it |
+| `KSPWheelAdjustableDeployment`, `KSPWheelSidedModel`, the base module's `scale` | nothing | the saved slider, mirrored model and part size |
+| `KSPWheelConstraints`, `FXModuleConstrainPosition` (on a KSPWheel part) | nothing | the linkages follow the parts they hold on to |
+
+The KSPWheel rules serve every part that carries a `KSPWheelBase`, of any mod. The module names the recorder reads are in `Recording/KspWheelModule.cs`, the config reader and the arithmetic in `Ghost/KspWheelSpec.cs` (pure), the ghost side in `Ghost/GhostKspWheel.cs` and `Ghost/GhostVisualBuilder.KspWheel.cs`.
+
+- Driving records nothing: only a fold, an unfold, a break and a repair are events. A rover's recording is as long with these wheels as with stock ones.
+- Rolling. The ground speed at a wheel is the ghost's own plus what its turning adds there, so tracks turning on the spot run against each other. A wheel stands still when broken, folded or off the ground.
+- Steering turns a wheel the way it travels, up to the part's own angle and the player's limit; a wheel with locked steering stays straight. It is worked out from the path, not from the keys, so a wheel turned while the rover stands still is not seen.
+- Pressed in at rest. The library sizes each spring to its craft (`KSPWheelBase.updateSuspension`), so mass and gravity drop out, and all wheels on one floor take the same share of their travel: 1 over the sum of `loadShare * springRating`.
+- A landing gear has no clip. `KspWheelSpec.GearPoseAt` follows `KSPWheelAdjustableGear.updateAnimation` and every pose starts from the model's own, so nothing adds up over a loop.
+- A belt moves the texture of its own copy of the tread's material.
+
+Known gaps. Bumps are not seen (no spring motion between resting and hanging), nor dust, the repulsors' effects, the auxiliary power unit's smoke, Textures Unlimited recolours, or a KSPWheel slider moved in flight. A float only partly pumped up is drawn full, at full speed. Replays at the Space Center drive no wheels, as with stock wheels.
+
+**Status:** xUnit-proven (`KspWheelTests`, `ModPartModuleTests`). The picture sweeps PP-66 to PP-69 cover the parts' stock, Firespitter and size cases; they press none of the modules in the table, so those are checked by the in-game cells `UsiParts` (4, FLIGHT, lane PP-67) only: every inflatable and folding wheel moves its part, every wheel rolls, and the frame time per part beside KSP's own wheels. None has flown yet.
+
 ## HullcamVDS Continued - hull cameras in Watch and Rewatch
 Todo HULLCAM-CAMERAS-IN-WATCH, HullcamVDS Continued 0.2.2.6 (commit 92696bb3), read 2026-12-24 from its source (GPLv3: nothing of it is copied). What the player gets is `design-far-watch.md` 7.8.
 

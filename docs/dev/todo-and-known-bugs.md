@@ -41,10 +41,11 @@ Owner, 2026-12-24: "start work on these" (his row: "Check, then small builds"); 
 
 - Install `modded-usi` and the picture lanes PP-66 (stowed), PP-67 (deployed), PP-68 (motion) and PP-69 (effects): authored, never flown.
 - Read from the configs and the decompiled plugins, not seen in game. Already covered: stock modules, Firespitter's animations and propellers, Karbonite's drills and scoops (stock animation groups).
-- Not covered, USITools: `ModuleAirbag` (3 parts), `FloaterModule` (5), `LifeBoat` (1) and `USIAnimation` (1), each a clip behind a saved `isDeployed`.
-- Not covered, KSPWheel (all 26 parts of Kerbal Foundries but the power unit): wheels do not roll or steer, legs and landing gear do not fold, track belts stand still, a wheel sits at the prefab's height and not where its spring held it, a scaled part and a mirrored model replay at the default.
-- Left out: spring bounce, dust, the repulsors' effects, the power unit's smoke, Textures Unlimited recolours.
-- Owed: the builds, their cost in recording size and frame time against stock wheels on a rover with many wheels and tracks, and the flights.
+- Built, USITools: `ModuleAirbag` (3 parts), `FloaterModule` (5), `LifeBoat` (1) and `USIAnimation` (1) are rows of `ModPartModuleTable`.
+- Built, KSPWheel, for every part of any mod that carries a `KSPWheelBase`, in three steps that each stand alone: wheels and legs (roll, steer, pressed in at rest, linkages, sliders, size, mirrored model, fold), landing gear, track belts. Rules and gaps: `docs/dev/mod-compatibility-notes.md`, the section on these packs.
+- Recording size: driving records nothing, as with stock wheels; a fold, an unfold, a break and a repair are one event each.
+- Left out: spring bounce, dust, the repulsors' effects, the power unit's smoke, Textures Unlimited recolours, a slider moved in flight.
+- Owed: the flights, and the frame time beside stock wheels, which the `UsiParts` cell `WheelsCostLittleBesideStockWheels` writes to the log. A step that costs much more than stock wheels is taken out again.
 
 ## KER-SWITCH-TO-TARGET-SKIPS-GATES: Kerbal Engineer's "Switch to Target" button skips Parsek's switch rules [FILED 2026-12-24 from reading the source of Kerbal Engineer Redux 1.1.9.5 (jrbudda/KerbalEngineer 54b8b73) after the owner's question; not tried in game; mod support, low]
 
