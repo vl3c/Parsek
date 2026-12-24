@@ -1749,7 +1749,7 @@ def clone_toplevel_disposition(name: str, ksp_data_dir_name: str = "KSP_x64_Data
 
 # ---------------------------------------------------------------------------
 # External, read-only base installs (profile keys ``baseInstall`` absolute,
-# ``baseInstallReadOnly``, ``baseInstallLinkAssets``, ``baseGameDataCopy = "all"``,
+# ``baseInstallReadOnly``, ``baseGameDataCopy = "all"``,
 # ``baseGameDataExclude``, ``cloneSkipTopLevel``). Pure; the shell lists the base
 # GameData and hands the names in. Every profile that sets none of these keys
 # behaves as before.
@@ -1790,6 +1790,17 @@ def resolve_base_install(umbrella_root: str, base_install: Optional[str]) -> Tup
         return value, True
     import os.path as _osp
     return _osp.join(umbrella_root, value), False
+
+
+def stock_payload_install(umbrella_root: str, profile: Dict) -> str:
+    """The install Squad / SquadExpansion are junctioned to. A junction makes every
+    write below it a write to its target, and KSP does write there: each start
+    rewrites ``Squad/squadcorefx.ksp`` and ``Squad/KSPedia/squadcorefx.ksp``, and the
+    editor saves part pictures under ``Parts/@thumbs``. So a ``baseInstallReadOnly``
+    profile (steam-mirror) takes the stock payload from the umbrella's dev install,
+    like every other profile, never from its own base."""
+    base = None if profile.get("baseInstallReadOnly") else profile.get("baseInstall")
+    return resolve_base_install(umbrella_root, base)[0]
 
 
 def base_gamedata_exclusion_reason(name: str, profile_excludes: Sequence[str] = ()) -> Optional[str]:
@@ -1850,11 +1861,8 @@ def validate_base_install_profile(profile: Dict) -> Optional[str]:
     ro = profile.get("baseInstallReadOnly")
     if ro is not None and not isinstance(ro, bool):
         return "baseInstallReadOnly must be a bool"
-    link = profile.get("baseInstallLinkAssets")
-    if link is not None and not isinstance(link, bool):
-        return "baseInstallLinkAssets must be a bool"
-    if link and not ro:
-        return "baseInstallLinkAssets needs baseInstallReadOnly = true"
+    if "baseInstallLinkAssets" in profile:
+        return "baseInstallLinkAssets is gone: a read-only base shares no file with a copy"
     return None
 
 
@@ -1876,7 +1884,6 @@ def expand_base_gamedata_profile(profile: Dict, base_entries: Sequence[str],
         "folders": list(copied),
         "excluded": dict(sorted(excluded.items())),
         "profileExclude": list(profile.get("baseGameDataExclude") or []),
-        "linkAssets": profile_links_base_gamedata_assets(profile),
     }
     return out
 
@@ -1891,71 +1898,10 @@ def base_gamedata_enumeration_drift(recorded: Sequence[str], current: Sequence[s
 
 def profile_links_shared_assets(profile: Dict) -> bool:
     """Whether CLONE hard-links the KSP data dir's shared asset files from the
-    base install. True for every profile on the dev install (as always) and for a
-    ``baseInstallReadOnly`` profile that sets ``baseInstallLinkAssets``; False for a
-    read-only base without it, which is then copied whole. A hard link makes the
-    instance file and the base file ONE file (a write through either name is a
-    write to the other), so only files the game never writes are linked."""
-    if not profile.get("baseInstallReadOnly"):
-        return True
-    return bool(profile.get("baseInstallLinkAssets"))
-
-
-def profile_links_base_gamedata_assets(profile: Dict) -> bool:
-    """True when CLONE hard-links the read-only asset files of the copied GameData
-    entries from a read-only base (``baseInstallReadOnly`` and
-    ``baseInstallLinkAssets``), under base_gamedata_file_link_decision. False for
-    every other profile: their dev-sourced mods are copied, as always."""
-    return bool(profile.get("baseInstallReadOnly")) and bool(profile.get("baseInstallLinkAssets"))
-
-
-# Read-only base, linked: the file types a hard link may carry. Each is an asset
-# the game and its mods only READ after install (textures, models, sounds, asset
-# bundles, compiled plugins and their symbols, a shipped archive). Everything else
-# (``*.cfg`` and every other text or settings type, binary data a mod may write,
-# extensionless files) is a real copy, because a mod rewriting a file in place
-# (.NET File.WriteAll*, StreamWriter, ConfigNode.Save all truncate and rewrite the
-# SAME file) would write through a link into the base install. ``.cfg`` is copied
-# on purpose although part configs are read-only in stock play: Scatterer, EVE and
-# TUFX save their in-game editors' settings into their own ``*.cfg`` files, no
-# rule tells those apart from part configs, and all ``.cfg`` files together are
-# about 12 MB.
-BASE_LINK_FILE_EXTENSIONS: Tuple[str, ...] = (
-    ".argb32", ".bundle", ".dds", ".dll", ".jpeg", ".jpg", ".mdb", ".mp3", ".mu",
-    ".ogg", ".pdb", ".png", ".r8", ".shab", ".tga", ".truecolor", ".unity3d",
-    ".wav", ".zip")
-
-# Link decision vocabulary (log + tests).
-BASE_LINK = "link"
-BASE_LINK_COPY_CACHE = "copy-cache"
-BASE_LINK_COPY_TYPE = "copy-type"
-BASE_LINK_COPY_READONLY_ATTR = "copy-readonly-attr"
-
-
-def base_gamedata_file_link_decision(rel_path: str, read_only_attr: bool = False) -> str:
-    """How CLONE places one file of a read-only base's GameData entry (``rel_path``
-    relative to GameData, either separator) when the profile links assets:
-    ``link`` (hard link to the base file) or the reason it is a real copy.
-
-    - any path segment (directory or file name) containing ``cache``, case
-      insensitive: a cache a mod regenerates (KSPCommunityFixes' TextureCache,
-      Kopernicus/Cache, ScattererAtmosphereCache), whatever its type;
-    - a file with the read-only attribute: removing a name of such a file needs
-      the attribute cleared, and the attribute belongs to the FILE, so clearing it
-      would change the base install's file;
-    - a type outside BASE_LINK_FILE_EXTENSIONS.
-    """
-    norm = (rel_path or "").replace("\\", "/")
-    segs = [x for x in norm.split("/") if x]
-    if any("cache" in x.lower() for x in segs):
-        return BASE_LINK_COPY_CACHE
-    if read_only_attr:
-        return BASE_LINK_COPY_READONLY_ATTR
-    name = segs[-1] if segs else ""
-    ext = posixpath.splitext(name)[1].lower()
-    if ext in BASE_LINK_FILE_EXTENSIONS:
-        return BASE_LINK
-    return BASE_LINK_COPY_TYPE
+    base install. True for every profile on the dev install, False for a
+    ``baseInstallReadOnly`` one: a hard link makes the instance file and the base
+    file ONE file, so a write through either name would be a write to the base."""
+    return not profile.get("baseInstallReadOnly")
 
 
 def ksp_data_entry_is_junction(name: str) -> bool:
@@ -2447,16 +2393,10 @@ def build_action_plan(pins: Dict, profile: Dict) -> List[PlannedAction]:
     instance_dir = profile.get("instanceDir", "?")
     plan.append(PlannedAction("CLONE", "CLONE",
         "copy dev install -> %s (mutable surface)" % instance_dir))
-    if profile_links_base_gamedata_assets(profile):
-        plan.append(PlannedAction("CLONE", "LINK",
-            "read-only base %s: KSP data dir shared asset files and GameData asset files "
-            "(%s) hard-linked; caches, read-only-attribute files and every other type "
-            "copied; nothing in the base is written"
-            % (profile.get("baseInstall"), " ".join(BASE_LINK_FILE_EXTENSIONS))))
-    elif profile.get("baseInstallReadOnly"):
+    if profile.get("baseInstallReadOnly"):
         plan.append(PlannedAction("CLONE", "COPY",
-            "read-only base %s: KSP data dir shared asset files copied, never hard-linked"
-            % profile.get("baseInstall")))
+            "read-only base %s: every file is a real copy, never hard-linked; Squad / "
+            "SquadExpansion from the dev install" % profile.get("baseInstall")))
     if profile.get("cloneSkipTopLevel"):
         plan.append(PlannedAction("CLONE", "SKIP",
             "top-level %s (cloneSkipTopLevel)" % ", ".join(profile.get("cloneSkipTopLevel"))))
