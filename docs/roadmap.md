@@ -744,11 +744,12 @@ Done:
   replays find none, and the mod's money is counted once (1.0.6).
 - **Startup notices** - a failed Harmony patch or a wrong install folder is reported once.
 - **Test installs** - `modded-compat`, `modded-restock`, `modded-realchute`, `modded-parts`,
-  `modded-planets`, `modded-sites`, `modded-discovery`, `modded-planes`, `modded-rockets`, `modded-bluedog`, `modded-procedural`, and `steam-mirror`, a copy of
+  `modded-planets`, `modded-sites`, `modded-discovery`, `modded-planes`, `modded-rockets`, `modded-bluedog`, `modded-procedural`, `modded-stations`, and `steam-mirror`, a copy of
   the owner's own modded game.
 
-Later, no date: Extraplanetary Launchpads and Simple Construction, colony mods, other planet packs
-and star systems, Textures Unlimited, interstellar engines.
+Later, no date: Kerbal Atomics, Cryo Engines, Cryo Tanks and Far Future Technologies (to measure),
+Extraplanetary Launchpads and Simple Construction, colony mods, other planet packs and star systems,
+Textures Unlimited, interstellar engines.
 
 Not supported: KIS (Parsek stays close to stock systems), VesselMover, Kerbal Konstructs hangars.
 
