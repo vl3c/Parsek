@@ -410,6 +410,8 @@ namespace Parsek
                     int anchorIdx = cache != null ? cache.IndexOfRecording(anchorId, trajectories) : -1;
                     if (anchorIdx >= 0 && IsLoopDrawnIndex(anchorIdx, trajectories, units))
                         anchorBodies = ResolveLoopTurnBackBodies(cache, anchorIdx, trajectories, units);
+                    if (anchorBodies == null && anchorIdx >= 0 && IsLockedStation(trajectories[anchorIdx], map))
+                        anchorBodies = built;
                     map[anchorId] = anchorBodies;
                     if (anchorBodies == null || ReferenceEquals(anchorBodies, built))
                         continue;
@@ -464,6 +466,13 @@ namespace Parsek
                 if (run[s].referenceFrame == ReferenceFrame.Relative)
                     MapLockedStation(run[s].anchorVesselId, built, map);
         }
+
+        // A station of the flight's own tree is named by its recording, not by its pid. Its recording is
+        // drawn on no loop clock, but the live station stands where that recording had it in space.
+        private static bool IsLockedStation(
+            IPlaybackTrajectory anchor, Dictionary<string, LoopTurnBackBodies> map)
+            => UnwrapForTurnBack(anchor) is Recording rec && rec.VesselPersistentId != 0u
+                && map.ContainsKey(LoopTurnBack.LiveAnchorKey(rec.VesselPersistentId));
 
         private static void MapLockedStation(
             uint pid, LoopTurnBackBodies built, Dictionary<string, LoopTurnBackBodies> map)

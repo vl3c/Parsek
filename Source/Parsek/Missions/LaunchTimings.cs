@@ -116,8 +116,10 @@ namespace Parsek
         }
 
         /// <summary>The real station the launches start from, with where the recording had it on its orbit
-        /// (<c>MissionRelaunchSchedule.TryGetLadderStartStation</c>). False without one.</summary>
-        internal virtual bool TryGetStartStation(out uint pid, out double biasSeconds, out double periodSeconds)
+        /// (<c>MissionRelaunchSchedule.TryGetLadderStartStation</c>), as read for a ship that flies to its
+        /// dock at <paramref name="dockUT"/> (NaN: the first). False without one.</summary>
+        internal virtual bool TryGetStartStation(
+            out uint pid, out double biasSeconds, out double periodSeconds, double dockUT = double.NaN)
         {
             pid = 0u;
             biasSeconds = periodSeconds = double.NaN;
@@ -256,8 +258,9 @@ namespace Parsek
                     : schedule.TryGetStationLeftoverSeconds(launch, out leftoverSeconds));
         }
 
-        internal override bool TryGetStartStation(out uint pid, out double biasSeconds, out double periodSeconds)
-            => schedule.TryGetLadderStartStation(out pid, out biasSeconds, out periodSeconds);
+        internal override bool TryGetStartStation(
+            out uint pid, out double biasSeconds, out double periodSeconds, double dockUT = double.NaN)
+            => schedule.TryGetLadderStartStation(out pid, out biasSeconds, out periodSeconds, dockUT);
 
         internal override double PlanetTurnSeconds(double ut, double loopUT, bool onStationClock)
         {

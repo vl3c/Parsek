@@ -22,6 +22,45 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~LOOP-LEAVING-A-STATION-ENDS-IN-A-STEP~~: a replayed ship that leaves a station jumps a minute and a half after the undock [FILED from the situation tests and FIXED 2026-12-24 (1.0.6); mission loops and supply routes, medium; no flight yet]
+
+- Seen in the replay tests: 84 to 108 s after the undock the ship stepped 0.3 km (`station-direct-recorded`), 5.8 km (`station-stay-recorded`) and 8.4 to 10.9 km (`station-trio-recorded`).
+- Cause: beside a station of its own flight the ship is drawn beside the live station, and after that stretch on its own recorded path. The live station is never exactly at its recorded place, and only an arrival was blended.
+- Fix: `StationLeaveBlend` runs the arrival's hand-over backwards: from the last instant within 200 m of the station, at least 20 s, to the end of the stretch, the anchor goes over from the live station to the ship's own body-fixed samples. It is made where the anchor is bound (`TryResolveRecordedRelativeAnchorPose`), so the drawing, the far watch and the distance checks read one place. A station more than 50 km from its recorded place is kept to the end, as before. Log: `[StationApproach] leaving a station:`.
+- Tests: `StationLeaveBlendTests`, `ReplayProbeTests.LeavingAStation_TheShipComesOntoItsOwnPath` (worst unevenness of the way 0.2 to 1.3 m per 0.1 s).
+- To fly: LSD-12, LSD-14, LSD-18 (they undock); a `gap=` of the size above, then no step.
+
+## ~~ROUTE-RETURN-TO-START-STATION-OLD-PHASE~~: a route ship back at Station A is drawn 6.5 km beside it for 180 s before the dock [FILED from the situation tests and FIXED 2026-12-24 (1.0.6); supply routes, medium; no flight yet]
+
+- Cause: the drawing moves Station A by its phase at the undock (-3.1 s on `station-stay-recorded`). The undock itself had changed A's orbit, so at the return the phase is 0.0004 s.
+- Fix: `StationLadderInput` keeps the return's own reading (`StationOriginLock.ReadReturn`) and `MissionRelaunchSchedule.TryGetLadderStartStation` answers with it for the return dock and later. That is the one place that chooses, for every launch schedule that times a start station.
+- Test: `ReplayProbeTests.BackAtStationA_TheShipIsDrawnBesideTheStation`: 93 m from the station 170 s before the dock, recorded 110 m.
+- To fly: LSD-14 (round trip).
+
+## ~~LOOP-MAP-MARKER-OFF-BESIDE-A-STATION~~: the map marker of a looped ship beside a station stands up to 1,400 km from the ship [FILED from the situation tests and FIXED 2026-12-24 (1.0.6); map view, Tracking Station and Space Center, medium; no flight yet]
+
+- Cause: a stretch beside a station the loop is timed to turns with the loop. The list of those stations knew them by vessel pid only, and a station of the flight's own tree is named by its recording id, so its stretch stayed over the ground.
+- Fix: `GhostPlaybackLogic.FillLoopTurnBackDrawnWith` maps the recording id of a locked station too, when that recording is not drawn on a loop clock of its own.
+- Left: the map draws the recorded place and the flight scene the live station's side, so they differ by how far the live station is from its recorded place: at most 48 m (`station-direct-recorded`), 7.8 km (`station-stay-recorded`) and 11 km (`station-trio-recorded`).
+- Test: `ReplayProbeTests.BesideAStationOfTheSameFlight_TheMarkerStandsWithTheGhost`. To fly: LSD-12, LSD-14 or LSD-18 with a map geometry dump after the undock.
+
+## ~~FAR-WATCH-READS-ANOTHER-PLACE-IN-A-WAIT~~: during a wait the far watch reads the looped ship at another place than it is drawn [FILED from the situation tests and FIXED 2026-12-24 (1.0.6); far watch, zone distances, medium; no flight yet]
+
+- Cause A: a wait at the edge of a planet's space holds the clock on the joint of two orbits. The drawing takes the later orbit, the read place took the earlier one, round the Sun, and stayed behind by more than the planet's sphere in the 56,697 s wait of `duna-one-recorded`. `TryResolveOrbitWorldPosition` now asks `FindOrbitSegmentIndex` first, like the drawing.
+- Cause B: a ship that circles inside its approach to a station is drawn carried round its orbit, but the read asked `HasCircledAwayFromStation` first and took it as standing still. `ResolveQueryCircling` now returns what `TryGetCirclingOrbit` says.
+- Tests: `ReplayProbeTests.HeldAtTheEdge_TheReadPlaceIsTheDrawnOne` (0 m) and `CirclingDuringAnApproach_IsReadAsCircling`.
+
+## ~~LOOP-DOCK-WITH-OWN-STATION-NOT-LINED-UP~~: a loop docks 5 to 32 km beside a station of the same flight [FILED from the situation tests and FIXED 2026-12-24 (1.0.6); mission loops, medium; no flight yet]
+
+- Cause: the plan that lines a looped dock up with the live station was built only for a station of another mission (`FindForeignDocks`). A route finds its destination by the dock's time, so it had one for the same flight.
+- Fix: `StationApproachPlanBuilder` falls back to `StationMeetingDiagnostic.TryFindDockWithStation`, by time as for a route. As on a route the live station stands in for the docked pair and for its own piece after the undock, and the ship is drawn again when it flies on. Nothing in a save changes; the timing of the launches is as before.
+- Numbers (`RuleAudit`): the loop of `depot-route-recorded` 31,809.5 -> 41.6 m; the Mun trip of `interbody-route-recorded` 12,172.8 -> 86.1 m on launch 0 and at most 18.9 m on the next four.
+- Left: when the ship is late, a timing-only dock hides it for the rest (28 s on launch 0 of that Mun trip), as on the route. And until the dock the station's own recorded piece is drawn too, as before, so a second Depot flies up to 11 km beside the live one on `depot-route-recorded`.
+- Tests: `ReplayProbeTests.ADockWithAStationOfTheSameFlight_IsMadeAtTheLiveStation`, `RouteDestinationLockTests` (Q6), `MissionLoopAddedLapsLaneTests`. To fly: LSD-13, whose pins are the new numbers.
+
+## LOOP-SHIP-BLINKS-BESIDE-A-STATION: about 3 s after an undock a replayed ship stands km away for a frame or two [FILED 2026-12-24 from the situation tests; computed, not looked at in the game; mission loops and supply routes, low]
+
+The recorder writes one 0.04 s piece of the ship's own path about 3.3 s after an undock, between two pieces recorded beside the station (`station-direct-recorded`, `station-trio-recorded`, `station-stay-recorded`). That piece is drawn on the ship's own path, 0.3 to 13 km from the live station, and the next one beside it again. `StationLeaveBlend` only reads over it to find the end of the stretch. Proposed: draw a piece shorter than `LoopStationAnchor.RunGapToleranceSeconds` between two pieces beside the same station beside that station too.
 ## LP-8-ICON-JUMP-AFTER-TS-LOAD: a looped ship's map icon jumps once, two frames after the Tracking Station opens [FILED 2026-12-24 from lane LP-8 `2026-12-24_0512` at `f4288d9b9` (PR 3631); map, loops, low]
 
 Loop A of LP-8 (tree 400394de, on its way from Kerbin to the Mun) moved 1382 km in one frame at 1x, two frames after the load into the Tracking Station (`icon-teleport`), and was right from then on. V24W reads the same kind on main and tolerates it. For the player it is one frame at the wrong place.
@@ -58,58 +97,6 @@ One moon from the planet's own ground has the same cause (added 2026-12-24, matr
 Not this bug, checked 2026-12-24: the 0.026 spheres at Pol are the test bodies (`SplitRuleV4` rounds Pol's eccentricity to 0.171; with 0.17085 two recordings meet to 233 m), and the 0.009 to 0.023 at Moho and 0.0058 to 0.0064 where a trip to Eeloo leaves Kerbin are a change of speed, not a step: the paths meet to 3 m, and the crossing census compares them up to 180 s after the edge. Tests: `LoopDefectPinsTests` (tolerance, Duna's days, Pol).
 
 Lane LP-3 reads the first line in the game on launch 0 and after ten years.
-
-## LOOP-LEAVING-A-STATION-ENDS-IN-A-STEP: a looped or route ship that leaves a station jumps, by 300 m to 7 km, a minute or two after the undock [FILED 2026-12-24 from the headless replays (`RuleAudit`, `SituationMatrixTests`); computed, not looked at in the game; loops and supply routes, flight scene, medium; OPEN]
-
-- What the player sees, standing at the station or watching the ship: it backs off cleanly, then steps sideways in one frame. `station-direct-recorded` route 292 m, 108 s after the undock (only in a launch that does not circle there; one that circles steps 22 m); `station-trio-recorded` route, leaving B, 7.3 km in launch 0 and 1.5 km in the next four, 84 s after the undock; `station-stay-recorded` route, leaving B, 2.9 km. A loop that is not lined up with the station (plan step 2) steps over 1,000 km there.
-- Cause: a stretch recorded beside a station is drawn beside the live one (`Recording/RelativeAnchorResolver.cs:230-257`, `ParsekFlight.TimelinePlayback.cs:604`), and the next stretch on the ship's own recorded path. Where the live station is not exactly where the recording had it, the change of footing is a step. An approach is blended from one to the other (`ParsekFlightGhostPositioner.StationApproach.cs:246`); a departure is not.
-- Mirror: arrivals are right (docks miss by 0 to 0.7 m, no step).
-- Smallest fix: the approach blend run backwards: from the undock to the end of the stretch beside the station the weight goes from the live station to the ship's own path.
-- Rows: `Leaving` in `SituationMatrixTests` (three routes).
-
----
-
-## LOOP-MAP-MARKER-OFF-BESIDE-A-STATION: while a looped or route ship is beside a station, its map marker stands hundreds of kilometres away [FILED 2026-12-24 from the headless replays; computed over the placement code, not looked at in the game; map and Tracking Station, medium; OPEN]
-
-- What the player sees: in the Tracking Station, and on the flight map when the ship is far away, the ship's icon jumps along the orbit when it undocks, stays 390 to 1,400 km from the station for one to three minutes, and jumps back. `station-direct-recorded` 1,280 km, `station-phasing-recorded`, `station-trio-recorded` and `station-stay-recorded` the same. Close to the ship the flight map uses the 3D ghost's own place and is right.
-- Cause: the marker of such a stretch comes from its body-fixed samples (`Controllers/GhostMapPlacementResolver.cs:311-322`) and must be turned from the ground to the station's place in space. `MapLockedStations` (`Ghost/GhostPlaybackLogic.LoopTurnBack.cs:413-455`) gives that turn only to a station named by its vessel id; a station that was in the same recording is named by its recording id, so the marker stays over the ground it flew over.
-- For the last few hundredths of a second of such a stretch the marker has no place at all (`RelativeNotCovered`): the samples end just before the stretch does.
-- Also off, by 2 km growing to 1,400 km, while the ship circles inside the first approach (FAR-WATCH-READS-ANOTHER-PLACE-IN-A-WAIT, second part); not traced further.
-- Smallest fix: map the recording ids of a locked station too, as `MapApproachStation` does for its pids.
-- Test: `LoopDefectPinsTests.BesideAStationOfTheSameFlight_TheMapMarkerStandsFarFromTheShip`.
-
----
-
-## ROUTE-RETURN-TO-START-STATION-OLD-PHASE: a route that comes back to the station it started from is drawn about 6.5 km beside it until just before the dock [FILED 2026-12-24 from the headless replays; computed, not looked at in the game; supply routes, flight scene, medium; OPEN]
-
-- What the player sees at Station A when the ship returns (`station-stay-recorded`, A to B and back): 180 s before the dock the ship jumps 6.5 km, flies beside a place where the station is not, and is brought onto the port by the approach blend at the end. The dock itself is exact. Every launch, 6,499 to 6,537 m.
-- Cause: the shift that puts A where the recording had it is one number, read at the undock (`Missions/StationOriginLock.cs:56`, handed out by `MissionRelaunchSchedule.Ladder.cs:67`, used by `GhostPlaybackEngine.StationApproach.cs:290` and `ParsekFlightGhostPositioner.RelativeAnchor.cs:246`): -3.101 s here. The undocking itself had changed A's orbit (lap 1,956.664 s before the return dock, 1,956.188 s after it and today), so on the way back the shift should be about 0. Routes that do not come back read -0.02 to -0.05 s and are right.
-- Mirror: leaving A is right with this number. Loops have no such shift yet; plan step 2 gives them one and with it this bug.
-- Smallest fix: after the first dock use the return dock's own reading, which already exists for the timing (`StationOriginLock.ReadReturn`, `MissionLoopUnitBuilder.cs:1742`).
-- Tests: `ReplayProbeTests.BackAtStationA_TheShipIsDrawnBesideAPlaceTheStationIsNotAt`, `LoopDefectPinsTests.TheReturnToStationA_StillUsesThePhaseReadAtTheUndock`; `Return` in `SituationMatrixTests`.
-
----
-
-## LOOP-DOCK-WITH-OWN-STATION-NOT-LINED-UP: a looped mission docks 5 to 32 km beside its station when the station was flown in the same recording [FILED 2026-12-24 from the headless replays; computed, not looked at in the game; mission loops, medium; plan-one-launch-planner.md step 2 owns the timing; OPEN]
-
-- What the player sees: the looped ship makes its dock in empty space. `interbody-route-recorded` (station at the Mun) 12.2, 7.7, 6.7, 6.7 and 5.3 km off on launches 0 to 4; `depot-route-recorded` up to 31.8 km. The same flights as supply routes dock to 0.4 m (the Mun one 86 and 19 m in launches 0 and 4, which leave out the last 28 and 12 s).
-- Cause: `StationMeetingDiagnostic.FindForeignDocks` (`Missions/StationMeetingDiagnostic.cs:369`) takes only docks with one parent recording. A station that is in the recording is the second parent, so the loop finds no dock and gets no approach (`StationApproachPlanBuilder.cs:73-89`, "no Dock branch point with station pid="), although its launch is timed to that station. A route finds its dock by the recorded time and is not affected.
-- Same shape, not reached today because these flights loop without a lock: second docks at one station (`bdock-origin-redock`, `bdock-redock-transfer`, `bdock-station-flown`), the return dock of `station-stay-recorded`, the Duna trip of `interbody-route-recorded`.
-- Smallest fix: let a loop take the dock by time the way route focus does, or accept two parents when the second one is the target's own recording. The step 1 measurement reads the same list, so its numbers change with it.
-- Test: `LoopDefectPinsTests.ADockWithAStationOfTheSameFlight_GivesTheRouteAnApproachAndTheLoopNone`; the loop row of the Mun trip in `SituationMatrixTests`.
-
----
-
-## FAR-WATCH-READS-ANOTHER-PLACE-IN-A-WAIT: while a looped ship waits, the far watch goes to a place where the ship is not [FILED 2026-12-24 from the headless replays; computed, not looked at in the game; far watch, loops and supply routes, medium; OPEN]
-
-What the player sees: the watched ship is gone from the picture during a wait, and is back when the wait ends. The 3D ghost and the map marker stand right; only the read of the place is wrong. The far watch, the zone distance and the near-ghost rule use it. Two causes:
-
-- Waiting at the edge of the target. The clock stands on the instant where two orbits meet. The draw takes the later one (`TrajectoryMath.FindOrbitSegmentIndex`), the read the earlier one, round the Sun (`ParsekFlightGhostPositioner.Orbit.cs:1194`, both ends closed), and the planet moves on without it. Up to 7.7 spheres of Duna, 1.25 of Jool (3 million km), 857 of Moho in a wait of 33 Kerbin days. The Duna trip of `interbody-route-recorded` 1.15 spheres, as a loop and as a route. Mirror: waits before leaving home read right, since they stand a minute before the joint.
-- Circling a planet inside the approach to a station. The draw carries the ship round the orbit (`GhostPlaybackEngine.LoopTurnBack.cs`, `SetCirclingScope`); the read asks `HasCircledAwayFromStation` first (`ParsekFlightGhostPositioner.Circling.cs:71-75`), which is false from the start of the approach on (`GhostPlaybackLogic.Circling.cs:201`). 25 to 1,412 km off on the routes `station-stay-recorded`, `station-trio-recorded` and `bdock-station-flown-recorded`. Mirror: circling after leaving a station and on the way back reads right.
-- Smallest fix: the read picks its orbit with `FindOrbitSegmentIndex`; `ResolveQueryCircling` asks `TryGetCirclingOrbit` whatever the first answer is, as the draw does. `PositionGhostFromOrbitOnly` (`Orbit.cs:963`) has the same closed ends, but draws no loop.
-- Tests: `ReplayProbeTests.HeldAtTheEdge_TheReadPlaceDriftsFromTheDrawnOne`, `CirclingDuringAnApproach_IsReadAsNotCircling`; `LoopDefectPinsTests.HeldBeforeLeavingHome_TheReadPlaceIsTheDrawnOne`.
-
----
 
 ## OPTIMIZER-SPLIT-POINT-MIXES-TWO-BODIES: cutting a recording between samples of two planets makes a sample that belongs to neither [FILED 2026-12-24 by code read; recordings, low, no recording known that has one; OPEN]
 

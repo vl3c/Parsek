@@ -311,6 +311,16 @@ Not released yet.
   park around the Sun; a docking after a long orbit waits too. (REAIM-LANDING-HOLD-EVERY-LANDING)
 - **A looped landing with no time to wait for its spot in every window now flies every second one**
   and lands on the spot each time; its supply routes deliver then. (REAIM-LANDING-HOLD-NO-ROOM)
+- **A looped ship or route ship that leaves a station no longer jumps** a few km, a minute and a
+  half after the undock. (LOOP-LEAVING-A-STATION-ENDS-IN-A-STEP)
+- **A route that flies back to its first station now comes in beside it,** not 6 km off until just
+  before the dock. (ROUTE-RETURN-TO-START-STATION-OLD-PHASE)
+- **The map icon of a looped ship beside a station now stays with the ship,** no longer up to
+  1,400 km away. (LOOP-MAP-MARKER-OFF-BESIDE-A-STATION)
+- **Watching a looped ship from afar now follows it through its waits,** at a planet's edge and
+  while it circles toward a station. (FAR-WATCH-READS-ANOTHER-PLACE-IN-A-WAIT)
+- **A loop that docks with a station from its own flight now docks at the real one,** not 5 to 32 km
+  beside it. (LOOP-DOCK-WITH-OWN-STATION-NOT-LINED-UP)
 - **A looped mission that starts in orbit and docks with one station now launches on a schedule of
   that station's passes,** meeting the station where it is on every run.
 - **Some looped landings flown straight to another planet no longer jump where they arrive,**

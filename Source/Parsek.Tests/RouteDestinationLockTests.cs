@@ -1364,12 +1364,12 @@ namespace Parsek.Tests
             Assert.Contains(lines, l => l.Contains("[INFO][Mission]")
                 && l.Contains("tree=" + TreeId + " lone station schedule: station=2710513000 period=1957.13s")
                 && l.Contains("firstLaunch=4554.84 leftover=0.00s source=relative"));
-            // No approach plan yet: the leg's dock with B (958.55) has two parents (B was in the
-            // tree since the first visit), and the plan builder reads foreign docks only. Plan gap
-            // 9 (step 3: the lock's chosen dock) flips this.
-            Assert.Null(unit.StationApproach);
+            // The leg's dock with B (958.55) has two parents (B was in the tree since the first
+            // visit): found by its time, and drawn on the live B like the route's.
+            Assert.NotNull(unit.StationApproach);
+            Assert.Equal(958.55, unit.StationApproach.DockUT, 2);
             Assert.Contains(lines, l => l.Contains("[StationApproach]") && l.Contains("mission='Q6 tug'")
-                && l.Contains("no station approach: no Dock branch point with station pid=2710513000 in a member window"));
+                && l.Contains("station approach plan: ") && l.Contains("station=2710513000"));
             MissionLoopUnitBuilder.SuppressLogging = true;
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = true;

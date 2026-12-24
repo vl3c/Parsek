@@ -148,6 +148,9 @@ namespace Parsek
         public uint OriginPid;
         public double OriginPeriodSeconds;
         public double OriginBiasSeconds;
+        /// <summary>The start station read at the dock the way back ends at (its recorded meeting there and
+        /// its phase and period then); NaN without one. Kept where the launches do not wait for it.</summary>
+        public double ReturnUT = double.NaN, ReturnBiasSeconds = double.NaN, ReturnPeriodSeconds = double.NaN;
         public uint DestinationPid;
         public double DestinationPeriodSeconds;
         public double DestinationBiasSeconds;
@@ -505,6 +508,13 @@ namespace Parsek
                 Rule = LaunchRule,
                 Tag = string.IsNullOrEmpty(tag) ? "?" : tag,
             };
+            foreach (StationLadderStrict back in input.Strict)
+                if (back.Role == StationRole.Return && back.StationPid == input.OriginPid)
+                {
+                    input.ReturnUT = back.DockUT;
+                    input.ReturnBiasSeconds = back.BiasSeconds;
+                    input.ReturnPeriodSeconds = back.PeriodSeconds;
+                }
             if (coast != null)
                 input.SpanSeconds = coast.SpanSeconds;
             else if (circling != null)
