@@ -1,5 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
 
 namespace Parsek.Tests.Generators
 {
@@ -52,6 +56,38 @@ namespace Parsek.Tests.Generators
                 Sma = f.Sma, Ecc = ecc, Inc = inc, Lan = lan, ArgPe = argPe, MeanAnomaly = mean,
             };
         }
+
+        /// <summary>Stock with Outer Planets Mod's bodies added or put in the place of stock's, read from the
+        /// route simulator's body list (tools/route-simulator/src/bodies.json).</summary>
+        internal static MoonSystemBodies WithOuterPlanets()
+        {
+            string file = Path.Combine(FixtureCorpus.HarnessSavesRoot(), "..", "..", "..",
+                "tools", "route-simulator", "src", "bodies.json");
+            string text = File.ReadAllText(file);
+            text = text.Substring(text.IndexOf("\"opm\"", StringComparison.Ordinal));
+            var system = new MoonSystemBodies();
+            foreach (Match m in Regex.Matches(text, "\"(\\w+)\": \\{([^{}]+)\\}"))
+            {
+                Dictionary<string, string> f = Regex.Matches(m.Groups[2].Value, "\"(\\w+)\": (\"[^\"]*\"|[^,]+)").Cast<Match>()
+                    .ToDictionary(x => x.Groups[1].Value, x => x.Groups[2].Value.Trim('"', ' ', '\r', '\n'));
+                double Num(string key) => f.TryGetValue(key, out string v) && v != "null"
+                    ? double.Parse(v, CultureInfo.InvariantCulture) : 0.0;
+                var body = new Body
+                {
+                    Name = m.Groups[1].Value, Parent = f["par"], Radius = Num("R"), Sma = Num("a"), Ecc = Num("e"),
+                    Inc = Num("inc"), Lan = Num("lan"), ArgPe = Num("arg"), RotationPeriod = Num("rot"),
+                    Locked = f["rot"] == "null", GravParameter = f.ContainsKey("gm") ? Num("gm") : Num("g") * 9.80665 * Num("R") * Num("R"),
+                };
+                system.With(body);
+                double parent = system[body.Parent].GravParameter;
+                body.SoiRadius = f.ContainsKey("soi") ? Num("soi") : body.Sma * Math.Pow(body.GravParameter / parent, 0.4);
+                body.MeanAnomaly = Num("M0") - 2.0 * Math.PI * Num("epoch") / system.OrbitPeriod(body.Name);
+            }
+            return system;
+        }
+
+        internal IEnumerable<string> Moons
+            => bodies.Values.Where(b => b.Parent != null && b.Parent != "Sun").Select(b => b.Name);
 
         internal MoonSystemBodies With(Body body)
         {

@@ -158,6 +158,62 @@ namespace Parsek.Tests
             Assert.InRange(miss, 0.0, 5.0);
         }
 
+        // Every moon of Outer Planets Mod, by its numbers: moons of the ringed planet, two that share an
+        // orbit, a moon of a moon, one that goes round backwards and one that hangs over its planet.
+        // Those over the equator qualify whatever they go round.
+        [Theory]
+        [InlineData("Slate", true, true)]
+        [InlineData("Polta", true, true)]
+        [InlineData("Wal", true, true)]
+        [InlineData("Tal", true, true)]
+        [InlineData("Karen", true, false, "hangs almost still")]
+        [InlineData("Karen", false, true)]
+        [InlineData("Hale", true, false, "too tilted")]
+        [InlineData("Hale", false, false, "too tilted")]
+        [InlineData("Slate", false, true)]
+        [InlineData("Eeloo", true, false, "too tilted")]
+        [InlineData("Ovok", true, false, "too tilted")]
+        [InlineData("Tekto", true, false, "too tilted")]
+        [InlineData("Priax", true, false, "too tilted")]
+        [InlineData("Thatmo", true, false, "same side")]
+        [InlineData("Nissee", true, false, "same side")]
+        public void EveryOuterMoon_IsReadByItsNumbers(string moon, bool planetGround, bool qualifies, string why = null)
+        {
+            MoonSystemBodies bodies = MoonSystemBodies.WithOuterPlanets();
+            MoonTrip trip = Trip(bodies, moon, planetGround, true);
+            MoonTurn turn = Read(bodies, trip, out string reason);
+            Assert.True((turn != null) == qualifies, turn?.ToString() ?? reason);
+            if (!qualifies)
+            {
+                Assert.Contains(why, reason);
+                return;
+            }
+            int good = 0;
+            for (int k = 1; k <= 500; k++)
+            {
+                double offset = k * turn.PeriodSeconds;
+                if (double.IsNaN(turn.LeftoverOrNaN(offset)))
+                    continue;
+                good++;
+                Assert.InRange(GroundSlip(bodies, turn, moon, offset), 0.0, 1.0);
+                if (planetGround)
+                    Assert.InRange(GroundSlip(bodies, turn, trip.PlanetName, offset), 0.0, 1.0);
+            }
+            Assert.InRange(good, 100, 500);
+        }
+
+        // catches: a pair that drifts round once in decades taken for one with a step of decades. It keeps
+        // its windows, which use the years the moon is in place.
+        [Fact]
+        public void AMoonThatDriftsRoundOnceInDecades_KeepsItsWindows()
+        {
+            MoonSystemBodies bodies = Outer("Partner", 4.0e7, 0.0, 0.0, 3.0e6, true);
+            bodies["Outer"].RotationPeriod = bodies.OrbitPeriod("Partner") * (1.0 + 2.0e-4);
+            Assert.Contains("hangs almost still", Declines(bodies, Trip(bodies, "Partner", true, true)));
+            // From orbit round the planet there is no ground for it to hang over.
+            Assert.True(Build(bodies, Trip(bodies, "Partner", false, true)).AnyTime);
+        }
+
         // ---- made-up systems, in the shapes the planet packs have ----
 
         private static MoonSystemBodies Outer(string moon, double sma, double inc, double ecc, double soi, bool locked,

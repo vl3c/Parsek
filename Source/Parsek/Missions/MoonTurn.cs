@@ -120,6 +120,11 @@ namespace Parsek
             double turnRate = trip.TouchesPlanet ? planetRate : moonRate;
             double rate = moonRate - turnRate;
             bool anyTime = Math.Abs(rate) <= SamePeriod * Math.Abs(turnRate);
+            double missLimit = MissShareOfReach * moonReachMeters;
+            // A moon that all but hangs over the ground, and comes round it once in many years: it is in
+            // place for whole laps on end, which launches a whole turn of it apart would let pass.
+            if (!anyTime && missLimit / (moonOrbit.Elements.semiMajorAxis * Math.Abs(rate)) > moon.Period)
+                return Refuse("the moon hangs almost still over the planet's ground", out reason);
             var shares = new Dictionary<string, double>(StringComparer.Ordinal);
             if (!trip.TouchesPlanet)
                 shares[trip.PlanetName] = turnRate / planetRate;
@@ -130,7 +135,7 @@ namespace Parsek
                 AnyTime = anyTime,
                 PathTurn = shares.Count > 0 ? new LoopPathTurn(shares) : LoopPathTurn.WithGround,
                 PeriodSeconds = anyTime ? moon.Period / AnyTimeSteps : TwoPi / Math.Abs(rate),
-                MissLimitMeters = MissShareOfReach * moonReachMeters,
+                MissLimitMeters = missLimit,
             };
             turn.UsableShare = turn.ReadUsableShare();
             if (!(turn.UsableShare >= MinUsableShare))
@@ -181,12 +186,13 @@ namespace Parsek
         /// <paramref name="offsetSeconds"/> after the recorded one is turned by. Pure.</summary>
         internal double TurnRadians(double offsetSeconds) => turnRate * offsetSeconds;
 
-        // Read at even turns, one whole turn of the path in all.
+        // Read at the first launches of the grid, or over one lap of the moon when any time is one.
         private double ReadUsableShare()
         {
             int good = 0;
+            double every = AnyTime ? PeriodSeconds * AnyTimeSteps / ShareSamples : PeriodSeconds;
             for (int i = 0; i < ShareSamples; i++)
-                if (!double.IsNaN(LeftoverOrNaN(i * PeriodSeconds)))
+                if (!double.IsNaN(LeftoverOrNaN(i * every)))
                     good++;
             return good / (double)ShareSamples;
         }
