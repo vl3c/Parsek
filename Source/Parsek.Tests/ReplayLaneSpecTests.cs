@@ -212,7 +212,7 @@ namespace Parsek.Tests
                             .Append(c.Ratio.ToString("F4", IC));
                     }
                     // A window that lifts off early is a launch of its own on this clock until the ship leaves the planet.
-                    double from = m.Unit.IsReaim ? m.Edges()[0].UT : double.NegativeInfinity;
+                    double from = m.Unit.FliesAimedOrbits ? m.Edges()[0].UT : double.NegativeInfinity;
                     foreach (int i in m.ShipRows().Where(r => m.Committed[r].EndUT > from))
                         o.Append("\n  ").Append(label).Append(" row #").Append(i).Append(' ').Append(GhostPlaybackEngine.FormatRecordingIdShort(m.Committed[i].RecordingId)).Append(" ends +")
                             .Append((m.LiveAt(cycle, m.Committed[i].EndUT - 0.1) - at).ToString("F1", IC)).Append(" after ")
@@ -246,6 +246,10 @@ namespace Parsek.Tests
         [InlineData("FFL-4-opm-polta-priax.toml")]
         [InlineData("FFL-5-opm-neidon-thatmo-orbit.toml")]
         [InlineData("FFL-6-opm-kerbin-tal-landing.toml")]
+        [InlineData("FFL-9-kerbin-past-eve-moho.toml")]
+        [InlineData("FFL-10-kerbin-past-eve-duna-ike.toml")]
+        [InlineData("FFL-11-kerbin-duna-and-back.toml")]
+        [InlineData("FFL-12-kerbin-sun-orbit.toml")]
         [InlineData("FFL-13-kerbin-jool-burn-round-the-sun.toml")]
         [InlineData("FFL-14-opm-tal-kerbin-orbit.toml")]
         [InlineData("FFL-23-duna-lander-mother-ship.toml")]

@@ -503,7 +503,7 @@ const GAME = {
     st: "Not built.",
   },
   "to-sun-orbit": {
-    st: "Not built.",
+    st: "Built for looped missions that end there. Not built for routes.",
   },
   "own-ship": {
     st: "Built: no lap is left out or added while the lander is away.",
@@ -513,7 +513,7 @@ const GAME = {
   },
   "fits-no-rule": {
     old: "Not aimed: flown as recorded, again and again, with the planets where they happen to be. The ship jumps from one path to the next.",
-    st: "Not built.",
+    st: "Built for looped missions, without the waits in an orbit. Not built for routes.",
   },
   "moons-of-jool": {
     old: "Waits far out from Jool, at most 9.8 days, until the three moons are in place, then flies the recorded path.",

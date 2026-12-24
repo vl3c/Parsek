@@ -372,6 +372,32 @@ namespace Parsek.Tests
             Assert.Equal(400, visibleEndUT);
         }
 
+        // An arc aimed for a launch, a small bend and then a cut of 50 s: the pieces are one orbit to the map, and joined
+        // over the cut the ship would be drawn 50 s of flight off its place.
+        [Fact]
+        public void HalvesOfAnAimedArc_StayApart_AndShowTheWholeArcOnOneClock()
+        {
+            OrbitSegment before = MakeSegment(100, 200, "Sun"), bent = MakeSegment(200, 300, "Sun"), after = MakeSegment(350, 450, "Sun");
+            before.aimedClockSeconds = bent.aimedClockSeconds = 1000;
+            bent.meanAnomalyAtEpoch += 1e-5;
+            after.meanAnomalyAtEpoch = bent.meanAnomalyAtEpoch;
+            after.epoch = bent.epoch + 50;
+            after.aimedClockSeconds = 950;
+            Assert.True(TrajectoryMath.CanCoalesceOrbitFragments(before, bent));
+            Assert.False(TrajectoryMath.CanCoalesceOrbitFragments(before, after));
+            Assert.False(TrajectoryMath.CanCoalesceOrbitFragments(bent, after));
+
+            var arc = new List<OrbitSegment> { before, bent, after };
+            Assert.True(TrajectoryMath.TryGetOrbitSegmentForMapDisplay(arc, 400, out OrbitSegment drawn, out double from, out double until));
+            Assert.Equal(after.epoch, drawn.epoch);
+            Assert.Equal(150, from);
+            Assert.Equal(450, until);
+            Assert.True(TrajectoryMath.TryGetOrbitSegmentForMapDisplay(arc, 150, out drawn, out from, out until));
+            Assert.Equal(before.epoch, drawn.epoch);
+            Assert.Equal(100, from);
+            Assert.Equal(400, until);
+        }
+
         [Fact]
         public void FindOrbitSegmentForMapDisplay_UTInSameBodyDifferentOrbitGap_ReturnsNull()
         {

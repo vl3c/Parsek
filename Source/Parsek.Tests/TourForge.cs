@@ -44,6 +44,8 @@ namespace Parsek.Tests
             return this;
         }
 
+        public string HomeName => "Kerbin";
+
         public TourBody Find(string name)
         {
             if (string.IsNullOrEmpty(name))
