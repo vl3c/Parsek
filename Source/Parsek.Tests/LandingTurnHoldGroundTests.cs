@@ -18,13 +18,13 @@ namespace Parsek.Tests
             => new LandingTurnHold.Terms
             {
                 FirstHoldSeconds = first, CadenceSeconds = 14687035.0, TargetDaySeconds = lap, IsMoonOrbit = true,
-                GroundDaySeconds = day, FirstLaterSeconds = 31234567.8,
+                GroundDaySeconds = day, FirstArrivalShiftSeconds = 31234567.8,
             };
 
         // The ground's own turn since the recorded landing, against the turn of the path.
         private static double GroundMiss(in LandingTurnHold.Terms t, long window, double offset, double psi)
         {
-            double later = t.FirstLaterSeconds + window * t.CadenceSeconds + offset + t.HoldSeconds(window, psi);
+            double later = t.FirstArrivalShiftSeconds + window * t.CadenceSeconds + offset + t.HoldSeconds(window, psi);
             return Math.Abs(Math.IEEERemainder(360.0 * later / t.GroundDaySeconds - psi, 360.0));
         }
 
@@ -66,7 +66,7 @@ namespace Parsek.Tests
         {
             LandingTurnHold.Terms t = Terms(GillyLap, GillyDay);
             t.WindowOffsetSeconds = w => 1234.5 * w;
-            t.ClockDegreesOf = psi => psi + 20.0 * Math.Sin(psi * Math.PI / 180.0);
+            t.ClockDegreesOf = (_, psi) => psi + 20.0 * Math.Sin(psi * Math.PI / 180.0);
             t.PathDegreesOf = clock =>
             {
                 double psi = clock = Math.IEEERemainder(clock, 360.0);
@@ -82,7 +82,7 @@ namespace Parsek.Tests
         public void AFlightThatArrivesLater_FindsTheTurnsOfThatArrival()
         {
             LandingTurnHold.Terms t = Terms(GillyLap, GillyDay), later = t.ArrivingLater(5000.0);
-            Assert.Equal(t.FirstLaterSeconds + 5000.0, later.FirstLaterSeconds);
+            Assert.Equal(t.FirstArrivalShiftSeconds + 5000.0, later.FirstArrivalShiftSeconds);
             Assert.All(later.TurnsOntoItsGround(3), psi => Assert.InRange(GroundMiss(later, 3, 0.0, psi), 0.0, 1e-3));
             // The moon stands where it stood, so the later ship waits that much less for the same turn.
             double same = later.TurnsOntoItsGround(3).First(psi => t.HoldSeconds(3, psi) > 5000.0);
@@ -135,6 +135,7 @@ namespace Parsek.Tests
         {
             LandingTurnHold.Terms t = Terms(lap, stationLap, 0.4 * lap);
             t.GroundKeepsItsDirection = true;
+            t.GroundAheadSeconds = 700.0;
             Assert.True(t.GroundTurnsByItself);
             for (long window = 0; window < 40; window++)
             {
@@ -143,7 +144,7 @@ namespace Parsek.Tests
                 Assert.NotEmpty(turns);
                 foreach (double psi in turns)
                 {
-                    double later = t.FirstLaterSeconds + window * t.CadenceSeconds + t.HoldSeconds(window, psi);
+                    double later = t.GroundAheadSeconds + t.ArrivalShiftSeconds(window) + t.HoldSeconds(window, psi);
                     Assert.InRange(Math.Abs(Math.IEEERemainder(later, stationLap)), 0.0, 1e-2);
                 }
             }
@@ -152,14 +153,16 @@ namespace Parsek.Tests
         [Fact]
         public void TheWindowsDigest_TellsAStationFromGround()
         {
-            ulong Digest(bool station)
+            ulong Digest(bool station, double ahead = 0.0)
             {
                 LandingTurnHold.Terms t = Terms(GillyLap, GillyDay);
                 t.GroundKeepsItsDirection = station;
+                t.GroundAheadSeconds = ahead;
                 return ReaimWindowDigest.Compute(null, new ReaimMissionPlan { LandingTurnEligible = true, LandingHold = t },
                     new ReaimWindowPlanner.ReaimWindowSchedule());
             }
             Assert.NotEqual(Digest(false), Digest(true));
+            Assert.NotEqual(Digest(true), Digest(true, 100.0));
         }
 
         // catches: a running loop that keeps the angles of another moon day after its ships changed.
@@ -169,7 +172,7 @@ namespace Parsek.Tests
             ulong Digest(double day, double later)
             {
                 LandingTurnHold.Terms t = Terms(GillyLap, day);
-                t.FirstLaterSeconds = later;
+                t.FirstArrivalShiftSeconds = later;
                 return ReaimWindowDigest.Compute(null,
                     new ReaimMissionPlan { LandingTurnEligible = true, LandingHold = t },
                     new ReaimWindowPlanner.ReaimWindowSchedule());
@@ -181,21 +184,13 @@ namespace Parsek.Tests
 
         // catches: a hold for the moon and its ground together, laps long, left on a launch that needs the moon only.
         [Fact]
-        public void TheHoldForTheMoonAlone_IsTheSameArrival_ShorterThanALap()
+        public void TheHoldForTheMoonAlone_IsShorterThanALap()
         {
-            var both = ArrivalHoldPlanner.ArrivalHoldResult.None;
-            both.Applied = both.IsConfigHold = true;
-            both.ConfigMoonCount = 1;
-            both.HoldAtUT = 5000.0;
-            both.FirstLaterSeconds = 3.25 * GillyLap;
-            both.AlignPeriodSeconds = 7.0 * GillyLap;
-            both.HoldSeconds = 4.0 * GillyLap;
-            ArrivalHoldPlanner.ArrivalHoldResult alone = ArrivalHoldPlanner.ForOneMoon(both, GillyLap);
+            ArrivalHoldPlanner.ArrivalHoldResult alone = ArrivalHoldPlanner.HoldForOneMoon(5000.0, 3.25 * GillyLap, GillyLap);
             Assert.True(alone.Applied && alone.IsConfigHold);
             Assert.Equal(1, alone.ConfigMoonCount);
             Assert.Equal(5000.0, alone.HoldAtUT);
             Assert.Equal(GillyLap, alone.AlignPeriodSeconds);
-            Assert.Equal(both.FirstLaterSeconds, alone.FirstLaterSeconds);
             Assert.Equal(0.75 * GillyLap, alone.HoldSeconds, 3);
         }
     }

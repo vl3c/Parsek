@@ -168,6 +168,17 @@ namespace Parsek.Tests.LoopRules
             Assert.False(l.Unit.ReaimPlan.Value.LandingHold.GroundTurnsByItself);
         }
 
+        // catches: a run launched by 1.0.5 that gets the wait for the moon halfway, which it was not launched with.
+        [Fact]
+        public void ARunLaunchedByAnEarlierVersion_KeepsNoWait()
+        {
+            LoopFlight l = Played(new[] { Pad, Stop.Orbit("Ike", 30e3, 2), Stop.Station("A", "Ike", 45e3) }, false);
+            Assert.True(MissionLoopUnitBuilder.TryBuildEarlierLoopUnitForTesting(
+                l.Mission, l.Trees, l.Committed, 30.0, world.Bodies, TransitedBodyRotationMode.Loose, false, out GhostPlaybackLogic.LoopUnit earlier));
+            Assert.Equal(0.0, earlier.ArrivalHoldSeconds);
+            Assert.Contains("a moon of destination 'Duna'", earlier.ArrivalAmberReason);
+        }
+
         // catches: units that go on as built after the station round the moon was moved, the first of several.
         [Fact]
         public void TheStationsPlace_IsInTheBuildSignature()

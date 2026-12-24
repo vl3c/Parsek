@@ -243,7 +243,7 @@ namespace Parsek.Reaim
             // The path to one moon is turned until its station is there too, unless ground or a station of the
             // target itself has to be in place as well.
             if (moonStation.HasValue && moonConfigs.Count == 1 && moonConfigs[0].BodyName == moonStation.Value.BodyName
-                && station == null && destRotation == null)
+                && station == null && destRotation == null && !moonStation.Value.MoonStationClosesArrival)
                 moonStationReason = null;
             else
                 moonStation = null;

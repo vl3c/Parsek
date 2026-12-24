@@ -61,7 +61,7 @@ namespace Parsek.Tests
         }
 
         private static string Decide(in OrbitArrivalTurn.MoonArrivalInputs m, OrbitArrivalTurn.LandingRiderOutcome outcome = null)
-            => OrbitArrivalTurn.DecideMoonArrival(m, outcome ?? new OrbitArrivalTurn.LandingRiderOutcome(), out _);
+            => OrbitArrivalTurn.DecideMoonArrival(m, outcome ?? new OrbitArrivalTurn.LandingRiderOutcome(), out _, out _);
 
         private static Recording Stage(params OrbitSegment[] segments)
         {
@@ -74,8 +74,9 @@ namespace Parsek.Tests
         [Fact]
         public void AFlightToOneMoon_IsTaken_AndTheMoonNamed()
         {
-            Assert.Null(OrbitArrivalTurn.DecideMoonArrival(Inputs(), new OrbitArrivalTurn.LandingRiderOutcome(), out string moon));
+            Assert.Null(OrbitArrivalTurn.DecideMoonArrival(Inputs(), new OrbitArrivalTurn.LandingRiderOutcome(), out string moon, out string outerMoon));
             Assert.Equal("Laythe", moon);
+            Assert.Null(outerMoon);
         }
 
         [Fact]
@@ -112,13 +113,50 @@ namespace Parsek.Tests
             Assert.Equal(OrbitArrivalTurn.ReasonSeveralMoons, Decide(Inputs(Stage(On("Vall", 1300.0, 2000.0)))));
         }
 
-        [Fact]
-        public void AMoonOfTheMoon_IsNotPassedOver()
+        // The ship goes on from Laythe to a moon of Laythe's, held for Laythe's round.
+        private static OrbitArrivalTurn.MoonArrivalInputs ToAMoonOfTheMoon(params Recording[] others)
         {
-            var m = Inputs();
+            var m = Inputs(others);
             m.Unit.TransferMember.OrbitSegments.Add(On("Speck", 2500.0, 2600.0));
-            Assert.NotNull(Decide(m));
-            Assert.NotNull(Decide(Inputs(Row("probe", On("Laythe", 1600.0, 1700.0), On("Speck", 1700.0, 2000.0)))));
+            m.OrbitPeriodOf = m.RotationPeriodOf = b => b == "Laythe" ? Month : 2000.0;
+            m.AimAt = (moon, outer) => null;
+            return m;
+        }
+
+        // catches: a moon of a moon turned as if the outer moon alone counted, or without both being aimed at.
+        [Fact]
+        public void AMoonOfTheMoon_IsAimedAt_WithTheMoonItGoesRound()
+        {
+            var m = ToAMoonOfTheMoon(Row("probe", On("Laythe", 1600.0, 1700.0), On("Speck", 1700.0, 2000.0)));
+            string asked = null;
+            m.AimAt = (b, outer) => { asked = b + " round " + outer; return null; };
+            Assert.Null(OrbitArrivalTurn.DecideMoonArrival(m, new OrbitArrivalTurn.LandingRiderOutcome(), out string moon, out string outerMoon));
+            Assert.Equal("Speck round Laythe", asked);
+            Assert.Equal("Speck", moon);
+            Assert.Equal("Laythe", outerMoon);
+
+            m.AimAt = null;
+            Assert.Equal(OrbitArrivalTurn.ReasonMoonOffTheTurn, Decide(m));
+            m = ToAMoonOfTheMoon();
+            m.Unit.HoldAlignPeriodSeconds = 2000.0; // held for the inner moon's round, not the outer one's
+            Assert.Equal(OrbitArrivalTurn.ReasonNoMoonHold, Decide(m));
+        }
+
+        [Fact]
+        public void AMoonOfTheMoon_GroundAndThirdMoons()
+        {
+            var m = ToAMoonOfTheMoon();
+            m.Touched = new HashSet<string> { "Kerbin", "Speck" };
+            Assert.Null(Decide(m));
+            m.RotationPeriodOf = b => b == "Laythe" ? Month : 1900.0;
+            Assert.Equal(OrbitArrivalTurn.ReasonMoonSpins, Decide(m));
+            m = ToAMoonOfTheMoon();
+            m.Touched = new HashSet<string> { "Kerbin", "Laythe" };
+            Assert.Equal(OrbitArrivalTurn.ReasonTouchesOuterMoon, Decide(m));
+            m = ToAMoonOfTheMoon();
+            m.RotationPeriodOf = b => b == "Laythe" ? 0.0 : 2000.0;
+            Assert.Equal(OrbitArrivalTurn.ReasonBodyStandsStill, Decide(m));
+            Assert.Equal(OrbitArrivalTurn.ReasonSeveralMoons, Decide(ToAMoonOfTheMoon(Row("probe", On("Jool", 1200.0, 1300.0), On("Vall", 1300.0, 2000.0)))));
         }
 
         // catches: a moon on a stretched or tilted orbit taken for one a turn leads to, and one refused that the ships can
@@ -129,14 +167,14 @@ namespace Parsek.Tests
             var m = Inputs();
             m.OffTheTurnOf = b => 1.01 * OrbitArrivalTurn.MoonOffTheTurnSoiFraction;
             string asked = null;
-            m.AimAt = b => { asked = b; return null; };
+            m.AimAt = (b, outer) => { asked = b; return null; };
             Assert.Null(Decide(m));
             Assert.Equal("Laythe", asked);
-            m.AimAt = b => "no orbit on both sides";
+            m.AimAt = (b, outer) => "no orbit on both sides";
             Assert.Equal(OrbitArrivalTurn.ReasonMoonOffTheTurn + ":no orbit on both sides", Decide(m));
 
             m = Inputs();
-            m.AimAt = b => throw new InvalidOperationException("a level round moon needs no aim");
+            m.AimAt = (b, outer) => throw new InvalidOperationException("a level round moon needs no aim");
             Assert.Null(Decide(m));
         }
 
@@ -147,13 +185,13 @@ namespace Parsek.Tests
             var m = Inputs();
             m.StationLapSeconds = 5000.0;
             string asked = null;
-            m.AimAt = b => { asked = b; return null; };
+            m.AimAt = (b, outer) => { asked = b; return null; };
             Assert.Null(Decide(m)); // also at a level, round moon: the part there is not turned
             Assert.Equal("Laythe", asked);
-            m.AimAt = b => "no orbit on both sides";
+            m.AimAt = (b, outer) => "no orbit on both sides";
             Assert.Equal(OrbitArrivalTurn.ReasonMoonOffTheTurn + ":no orbit on both sides", Decide(m));
 
-            m.AimAt = b => null;
+            m.AimAt = (b, outer) => null;
             TrackSection Beside(string body) => new TrackSection
             {
                 referenceFrame = ReferenceFrame.Relative, startUT = 2400.0, endUT = 2500.0,
