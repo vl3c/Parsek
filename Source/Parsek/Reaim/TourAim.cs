@@ -59,7 +59,7 @@ namespace Parsek.Reaim
         internal readonly ITourBodies Bodies;
         internal readonly TourBody[] Planets;
         private readonly double[] entrySpeed, exitSpeed, bend;
-        // The normal of each planet's orbit, and per arc the turn that lays the second planet's orbit into the
+        // The normal of each planet's orbit, all on the side of the first one's, and per arc the turn that lays the second planet's orbit into the
         // plane of the first.
         private readonly Vector3d[] normal;
         private readonly AxisTurn[] unroll, rollBack;
@@ -90,6 +90,9 @@ namespace Parsek.Reaim
                 normal[i] = Vector3d.Cross(position, velocity).normalized;
                 if (i == 0)
                     continue;
+                // A planet that goes round the other way: only the plane counts here.
+                if (Vector3d.Dot(normal[i - 1], normal[i]) < 0.0)
+                    normal[i] = -normal[i];
                 unroll[i - 1] = AxisTurn.Shortest(normal[i], normal[i - 1]);
                 tilt[i - 1] = KeptFirstLeg.BendDegrees(normal[i - 1], normal[i]) * Math.PI / 180.0;
                 rollBack[i - 1] = AxisTurn.Shortest(normal[i - 1], normal[i]);
@@ -181,9 +184,10 @@ namespace Parsek.Reaim
 
         /// <summary>
         /// For each arc the direction it had best bend in, zero for none: the one that leaves the least over at the two
-        /// pieces next to it, its own bend counted.
+        /// pieces next to it, its own bend counted. With <paramref name="everyArcBends"/> zero is no choice where a
+        /// bend can be had: for a launch whose edges do not settle (<see cref="Aim"/>).
         /// </summary>
-        internal Vector3d[] ChooseHinges(double[] anchors)
+        internal Vector3d[] ChooseHinges(double[] anchors, bool everyArcBends = false)
         {
             int arcs = Plan.Arcs.Count;
             var hinge = new Vector3d[arcs];
@@ -216,7 +220,8 @@ namespace Parsek.Reaim
                     }
                     Vector3d At(double round_, double up) => AxisTurn.About(axis, round_).Rotate(start) * Math.Cos(up * Math.PI / 180.0)
                         + axis * Math.Sin(up * Math.PI / 180.0);
-                    Try(Vector3d.zero);
+                    if (!everyArcBends)
+                        Try(Vector3d.zero);
                     double d = 90.0, u = 0.0;
                     for (double at = 10.0; at < 180.0; at += 20.0)
                         if (Try(At(at, 0.0)))
@@ -235,6 +240,8 @@ namespace Parsek.Reaim
                                 nearer = true;
                             }
                         }
+                    if (double.IsPositiveInfinity(least))
+                        Try(Vector3d.zero);
                     hinge[a] = best;
                     leaving[a] = bestLeaving;
                     arriving[a + 1] = bestArriving;

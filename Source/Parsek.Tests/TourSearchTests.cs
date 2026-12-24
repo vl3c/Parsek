@@ -33,7 +33,7 @@ namespace Parsek.Tests
             double from = flown[flown.Count - 1].endUT;
             for (int i = 0; i < count; i++)
             {
-                TourAim aim = search.Next(from, TourSearch.WaitSeconds(plan, Year));
+                TourAim aim = search.Next(from, search.WaitSeconds(Year));
                 Assert.NotNull(aim);
                 Assert.True(aim.AnchorUT[0] >= from - 1.0);
                 found.Add(aim);
@@ -143,7 +143,7 @@ namespace Parsek.Tests
             double from = flown[flown.Count - 1].endUT;
             for (int i = 0; i < 4; i++)
             {
-                TourAim aim = search.Next(from, TourSearch.WaitSeconds(plan, Year));
+                TourAim aim = search.Next(from, search.WaitSeconds(Year));
                 Assert.True(TourSearch.Fits(aim));
                 Assert.InRange((aim.AnchorUT[0] - from) / Year, 0.0, 7.0);
                 from = aim.AnchorUT[2];
@@ -155,8 +155,8 @@ namespace Parsek.Tests
         {
             List<OrbitSegment> flown = TourForge.EveThenDuna(bodies);
             TourPlan plan = Plan(flown);
-            double from = 24.0 * Year, wait = TourSearch.WaitSeconds(plan, Year);
             var search = new TourSearch(plan, bodies);
+            double from = 33.0 * Year, wait = search.WaitSeconds(Year);
             TourAim whole = search.Next(from, wait);
             search.Start(from, wait);
             int steps = 1;
@@ -289,16 +289,41 @@ namespace Parsek.Tests
             double start = flown[0].startUT, end = flown[flown.Count - 1].endUT;
             TourAim aim = Launches(plan, flown, 1)[0];
             Assert.InRange(LargestJump(TourLaunch.Build(plan, aim, flown, bodies, start, end), start, end), 0.0, 20.0);
+
+            // Its arc to Jool is so near half a lap that a flat one never settles between the turned edges: the same
+            // window is flown with a bend.
+            var search = new TourSearch(plan, bodies);
+            double[] recorded = plan.Pieces.Select(p => p.AnchorUT).ToArray();
+            Assert.Null(search.Aimer.Aim(recorded, new Vector3d[2], true));
+            TourAim again = search.Next(recorded[0] - 10.0 * Day, 20.0 * Day);
+            Assert.NotNull(again);
+            Assert.Contains(again.Bend, b => b.BendDeg > 0.0);
         }
 
         [Fact]
-        public void TheYearsToWait_AreTwentyAndThirtyForEeloo()
+        public void APlanetThatGoesRoundBackwards_IsReached()
+        {
+            SplitRuleV4.Body duna = SplitRuleV4.BodyOf("Duna");
+            bodies.Add("Duna", "Sun", duna.GravParameter, duna.SoiRadius, duna.RotationPeriod,
+                duna.Sma, duna.Ecc, 178.0, duna.Lan, duna.ArgPe, duna.MeanAnomalyAtEpoch);
+            List<OrbitSegment> flown = TourForge.StraightToDuna(bodies);
+            TourPlan plan = Plan(flown);
+            double start = flown[0].startUT, end = flown[flown.Count - 1].endUT;
+            foreach (TourAim aim in Launches(plan, flown, 3))
+            {
+                Assert.InRange(aim.CornerDeg, 0.0, 20.0);
+                Assert.InRange(LargestJump(TourLaunch.Build(plan, aim, flown, bodies, start, end), start, end), 0.0, 20.0);
+            }
+        }
+
+        [Fact]
+        public void TheYearsToWait_AreTwenty_AndThirtyForAPlanetAsSlowAsEeloo()
         {
             TourPlan duna = Plan(TourForge.StraightToDuna(bodies));
-            Assert.Equal(20.0 * Year, TourSearch.WaitSeconds(duna, Year));
+            Assert.Equal(20.0 * Year, new TourSearch(duna, bodies).WaitSeconds(Year));
             TourPlan eeloo = Plan(TourForge.Fly(bodies, new[] { "Kerbin", "Eve", "Eeloo" },
                 new[] { 16326.54 * Day, 16431.15 * Day, 17577.38 * Day }));
-            Assert.Equal(30.0 * Year, TourSearch.WaitSeconds(eeloo, Year));
+            Assert.Equal(30.0 * Year, new TourSearch(eeloo, bodies).WaitSeconds(Year));
         }
     }
 }

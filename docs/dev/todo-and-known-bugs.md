@@ -318,7 +318,8 @@ Fix: the placement drops a seed of an earlier frame first (`ShadowRenderDriver.D
 
 - Built 2026-12-23, step 4, the flight that parks round the Sun first (`duna-park-recorded`): in a loop switched on from 1.0.6 on it flies its orbit round the Sun turned with Kerbin and takes the recorded time to Duna (33 days were left out before). Kerbin's edge 8 m (20,700 to 167,000 km before), the burn joined, Duna's edge one sphere as before (a crew member stands on Duna, so its arrival may not turn), the landing over the recorded ground, the same launches. Older loops and routes keep the parking rule and its descent trigger, guarded by AT-1, TP-4, TP-9, V25M and LH-1 with the seam's new `olderClock`; LH-3 flies the new look. Tests: `ReaimKeptFirstLegTests`, `ReaimKeptFirstLegLaneSpecTests`.
 - Left: steps 5 to 8 of `docs/dev/plans/plan-reaim-two-arc-trips.md`.
-- Then the crossing census can gate the lanes that loop these shapes. Test set: the owner's Moho, Dres and Jool-Tylo fly-bys of 2026-12-19 (evidence on his PC only, `logs\analysis\2026-12-19_w1-flyby\report.md`, never upload it). Gravity assists (W3f: Jool-Tylo, Moho by way of another planet) stay out of scope by ruling.
+- Slingshots (Eve on the way to Duna, there and back in one recording): the search for their launches is built (`Reaim/Tour*.cs`, design `docs/dev/plans/plan-slingshot-missions.md`, tests `TourPlanTests`, `TourSearchTests`) and not called yet; such a loop still plays as recorded until the drawing is built.
+- Then the crossing census can gate the lanes that loop these shapes. Test set: the owner's Moho, Dres and Jool-Tylo fly-bys of 2026-12-19 (evidence on his PC only, `logs\analysis\2026-12-19_w1-flyby\report.md`, never upload it). Gravity assists (W3f: Jool-Tylo, Moho by way of another planet) are in scope since 2026-12-23 (`docs/dev/route-and-loop-rules.md` section 14).
 
 Full history: `done/todo-and-known-bugs-v13.md`.
 

@@ -9,7 +9,7 @@
 # watch band of 5, so a compiler that counts a method a decision or two higher
 # cannot red); a method not listed here reds when it reaches 50. A listed method
 # may grow without a red, and a rename or a move into another type needs a re-pin.
-# Pinned from Parsek.dll 2026-12-23
+# Pinned from Parsek.dll 2026-12-24
 
 [crossTypeStaticWrites]
 bound = 56
@@ -73,7 +73,7 @@ keys = [
 ]
 
 [uncalledInAssembly]
-bound = 395
+bound = 407
 keys = [
     "Parsek.BackgroundRecorder::GetOnRailsHasOpenSegment(uint32)",
     "Parsek.BackgroundRecorder::GetOnRailsIsLanded(uint32)",
@@ -346,6 +346,19 @@ keys = [
     "Parsek.Reaim.OrbitDepartureTurn::DecideEligibility(Parsek.Reaim.OrbitDepartureTurn/EligibilityInputs&)",
     "Parsek.Reaim.ReaimTransferSynthesizer::ProjectOntoPlane(Vector3d,Vector3d)",
     "Parsek.Reaim.ReaimedPieceTrajectory::get_TurnDeg()",
+    "Parsek.Reaim.TourPlan::CommonParent(System.Collections.Generic.List`1<Parsek.OrbitSegment>,Parsek.Reaim.ITourBodies)",
+    "Parsek.Reaim.TourPlan::GoesRound(string,string,Parsek.Reaim.ITourBodies)",
+    "Parsek.Reaim.TourPlan::MayCut(Parsek.Reaim.TourPiece,System.Collections.Generic.List`1<Parsek.OrbitSegment>,Parsek.GhostPlaybackLogic/LoopCut)",
+    "Parsek.Reaim.TourPlan::OneOrbitEach(System.Collections.Generic.List`1<Parsek.OrbitSegment>)",
+    "Parsek.Reaim.TourPlan::PassesAMoon(System.Collections.Generic.List`1<Parsek.OrbitSegment>,System.Collections.Generic.List`1<Parsek.Reaim.TourPiece>,Parsek.Reaim.ITourBodies)",
+    "Parsek.Reaim.TourPlan::PlanetOf(string,string,Parsek.Reaim.ITourBodies)",
+    "Parsek.Reaim.TourPlan::Read(System.Collections.Generic.IReadOnlyList`1<Parsek.OrbitSegment>,System.Collections.Generic.IReadOnlyList`1<System.Collections.Generic.KeyValuePair`2<string,float64>>,Parsek.Reaim.ITourBodies,string&)",
+    "Parsek.Reaim.TourPlan::ReadArc(System.Collections.Generic.List`1<Parsek.OrbitSegment>,float64,float64)",
+    "Parsek.Reaim.TourPlan::ReadTiesAndCuts(Parsek.Reaim.TourPiece,System.Collections.Generic.List`1<Parsek.OrbitSegment>,System.Collections.Generic.IReadOnlyList`1<System.Collections.Generic.KeyValuePair`2<string,float64>>,Parsek.Reaim.ITourBodies)",
+    "Parsek.Reaim.TourPlan::Refuse(string,string&)",
+    "Parsek.Reaim.TourPlan::TryEdge(Parsek.OrbitSegment,string,float64,Parsek.Reaim.ITourBodies,Vector3d&,Vector3d&)",
+    "Parsek.Reaim.TourSearch::WaitSeconds(float64)",
+    "Parsek.Reaim.TourSearch::get_Aimer()",
     "Parsek.Recording::ApplyParentAnchorContract(Parsek.Recording,Parsek.Recording)",
     "Parsek.Recording::CapturePreReFlyAnchorTrajectory(string)",
     "Parsek.RecordingEndpointResolver::GetPreferredEndpointBodyName(Parsek.Recording)",
@@ -454,7 +467,6 @@ keys = [
     "Parsek.UnfinishedFlightClassifier::Qualifies(Parsek.Recording,Parsek.ChildSlot,Parsek.RewindPoint)",
     "Parsek.UnfinishedFlightClassifier::ResolveSlotListIndexForRecording(Parsek.RewindPoint,Parsek.Recording)",
     "Parsek.UnrecordedDepartures::ShouldRecord(uint32,string,string,bool,bool,bool,bool)",
-    "Parsek.UvLambert::Solve(float64,Vector3d,Vector3d,float64,bool,Vector3d&,Vector3d&)",
     "Parsek.VesselGhoster::get_GhostedCount()",
     "Parsek.VesselNameStore::TryGetDockAbsorb(uint32,Parsek.DockAbsorbRow&)",
     "Parsek.VesselNameStore::get_DockAbsorbCount()",

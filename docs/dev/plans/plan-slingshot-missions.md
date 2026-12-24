@@ -15,10 +15,16 @@ The ship's recorded orbits are walked once and give, in order, piece, arc, piece
 - **Piece**: all that happened inside the sphere of one child of the Sun, its moons included. Held:
   the planet, the recorded entry and exit times, and place and velocity against the planet at both.
   Everything in a piece is replayed at its recorded pace and shape. A launch turns the whole piece
-  about the planet's pole by one angle, `psi`, which is free.
+  about the planet's pole by one angle, `psi`, which is free. A pass that touches no ground and no moon may be
+  tipped over as well: nothing ties it to the pole. That matters, because Eve's orbit is tilted by 2
+  degrees: with turns about the pole alone Eve then Duna fits about every 19 years, with tipped passes
+  every 6 to 19.
 - **Arc**: what was flown round the Sun between two pieces. Only its length is kept as a hint. Whole
   turns are left out ("only the last part of a turn", section 15), so an arc of 1.6 turns is aimed
-  as one of 0.6. Burns on it are not repeated: the arc is one aimed path, as rule 2 says.
+  as one of 0.6. Burns on it are not repeated: the arc is one aimed path, as rule 2 says. It may bend once on
+  its way ("may bend slightly", section 8; `BrokenPlaneTransfer`), because one flat arc between two tilted
+  orbits stands almost upright when they are half a lap apart. The bend counts as a corner and as speed
+  that does not fit, like an edge. It is up to about 6 degrees on the way to Moho, else 0 to 4.
 - **What ties a piece to a time**: the ground it takes off from or lands on (the planet's, or a moon's
   own), the moons it goes to or passes, later the stations it docks with. Turned by `psi`, each has to stand
   `psi` further round than it did. For ground that is `t = tRecorded + psi / 360 * day`, whole days
@@ -42,8 +48,10 @@ loops fly), a piece whose edges cannot be read, a cross-tree partner, "faithful"
 Unknown: the exit time of the first piece and the length of each arc. All other times follow
 from the length of each piece.
 
-1. **Grid.** Exit times over the next 20 years (30 when the trip goes to Eeloo), and arc lengths around the
-   recorded one. For each pair a Lambert solve between the planets on their real orbits. Arcs are
+1. **Grid.** Exit times over the next 20 years (30 when the trip goes to a planet as slow as Eeloo, by the length of its
+   lap and not by its name), and arc lengths around the
+   recorded one. For each pair two Lambert solves between the planets on their real orbits: a flat arc, and one
+   with both orbits laid into one plane plus what the bend between the planes costs. Arcs are
    taken in flight order: only a start whose first arc fits its two ends within a bound is
    carried on to the next arc, which keeps the number of solves near that of the first arc. The
    bound is raised only when no launch comes out.
@@ -98,8 +106,26 @@ they ask one new question instead, true for both kinds. A window trajectory of a
 1. This page. 2. `Reaim/Tour*.cs`: the reader, the search, the launch; pure, with tests on the real
 stock orbits. 3. The schedule mode, the unit and the drawing, after parts A and C. 4. Lanes.
 After that: docks and routes, a start round the Sun, the Outer Planets bodies in a
-test (nothing in the design names a stock body, apart from the 30 years of Eeloo).
+test (nothing in the code names a body).
 
 ## 5. Measured
 
-Filled in with the code of step 2.
+`TourSearchTests` and a probe on the stock orbits, mono, one core of the cloud machine. Recorded flights are made for
+the test on real conics (`TourForge`); flown at their recorded times they fit to 0 m/s and 0 degrees.
+
+| Recorded flight | Clean launches found | One search |
+|---|---|---|
+| Kerbin, Duna | every window (2.1 years) | 0.1 s |
+| Kerbin, Moho | every window, 1 to 8 degrees of corner | 0.1 s |
+| Kerbin, Jool | every window | 0.05 s |
+| Kerbin, Eve, Duna | every 6 to 19 years; about 6 on flat round orbits, as the rules count | 1 to 2 s |
+| Kerbin, Eve, Jool | every 3 to 16 years | 0.1 to 2 s |
+| Kerbin, Duna, Jool | seldom: one in 40 years, else the best of 20 | 0.1 to 2 s |
+| Kerbin, Eve, Eeloo | mostly within the 30 years | 1 to 3 s |
+| Kerbin, Eve, Kerbin, Jool | about every 20 years | 2 to 6 s |
+| Kerbin, Duna, Kerbin, the ship flying past Duna | every 2 to 9 years | 0.1 to 0.6 s |
+| Kerbin, Jool, a planet like Sarnus | every 15 to 30 years | 0.1 to 1.3 s |
+
+The search runs in steps (`TourSearch.Step`) of about 1 ms, seldom over 10, so a frame does a few of them. Two time grids, 45 and 90 steps a lap,
+find the same launches. On the loop's own clock no launch jumps by more than 20 m, at the edges, the
+bends, the cuts and the waits (`TourSearchTests.LargestJump`).

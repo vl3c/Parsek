@@ -19,8 +19,9 @@ namespace Parsek.Reaim
         /// (route-and-loop-rules.md, "Rare alignments" line 4).</summary>
         internal const double FitsCornerDeg = 10.0, FitsSpeed = 1000.0;
 
-        /// <summary>The years a loop may wait for a launch that fits, and those of a trip to Eeloo.</summary>
-        internal const double WaitYears = 20.0, WaitYearsEeloo = 30.0;
+        /// <summary>The years a loop may wait for a launch that fits, and those of a trip to a planet as slow as
+        /// Eeloo, which goes round once in 17 years (Jool: 11).</summary>
+        internal const double WaitYears = 20.0, WaitYearsSlow = 30.0, SlowLapYears = 15.0;
 
         /// <summary>A ground tie is met when the ground stands this near, degrees: a metre or so at Kerbin's equator.</summary>
         internal const double GroundExactDeg = 1e-4;
@@ -96,12 +97,12 @@ namespace Parsek.Reaim
         }
 
         /// <summary>How long a loop of the plan waits for a launch that fits, seconds.</summary>
-        internal static double WaitSeconds(TourPlan plan, double homeYearSeconds)
+        internal double WaitSeconds(double homeYearSeconds)
         {
-            bool eeloo = false;
-            foreach (TourPiece p in plan.Pieces)
-                eeloo |= p.Planet == "Eeloo";
-            return (eeloo ? WaitYearsEeloo : WaitYears) * homeYearSeconds;
+            bool slow = false;
+            foreach (TourBody planet in aimer.Planets)
+                slow |= planet.LapSeconds >= SlowLapYears * homeYearSeconds;
+            return (slow ? WaitYearsSlow : WaitYears) * homeYearSeconds;
         }
 
         // The search under way: what it was asked, and how far it is.
@@ -111,6 +112,8 @@ namespace Parsek.Reaim
         private double[] cost;
         private Way[] ways;
         private TourAim best;
+        // The launch being made exact, a piece of the work at a time.
+        private IEnumerator<TourAim> refining;
 
         /// <summary>The launch found, null while the search runs and when no path exists at all.</summary>
         internal TourAim Found { get; private set; }
@@ -138,18 +141,20 @@ namespace Parsek.Reaim
             bound = plan.PassesOthers ? FirstBound : double.PositiveInfinity;
             at = 0;
             best = Found = null;
+            refining = null;
         }
 
-        /// <summary>One time of leaving looked at, a few milliseconds of work. True when the search is over.</summary>
+        /// <summary>A few milliseconds of work: one time of leaving looked at, or a part of what makes a launch exact.
+        /// True when the search is over.</summary>
         internal bool Step()
         {
-            if (at < cost.Length)
-                cost[at] = Chain(first + at, bound, out ways[at]);
-            // A time is judged once all those near it are known.
-            int judged = at++ - near;
-            if (judged >= 0 && !double.IsPositiveInfinity(cost[judged]) && IsLowest(cost, judged, near))
+            if (refining != null)
             {
-                TourAim aim = Refine(ways[judged], fromUT);
+                bool ended = !refining.MoveNext();
+                TourAim aim = ended ? null : refining.Current;
+                if (!ended && aim == null)
+                    return false;
+                refining = null;
                 if (aim != null && plan.PassesOthers && Fits(aim))
                 {
                     Found = aim;
@@ -157,6 +162,18 @@ namespace Parsek.Reaim
                 }
                 if (aim != null && (best == null || aim.SpeedMisfit < best.SpeedMisfit))
                     best = aim;
+            }
+            else
+            {
+                if (at < cost.Length)
+                    cost[at] = Chain(first + at, bound, out ways[at]);
+                // A time is judged once all those near it are known.
+                int judged = at++ - near;
+                if (judged >= 0 && !double.IsPositiveInfinity(cost[judged]) && IsLowest(cost, judged, near))
+                {
+                    refining = Refine(ways[judged], fromUT);
+                    return false;
+                }
             }
             if (at < cost.Length + near)
                 return false;
@@ -259,16 +276,19 @@ namespace Parsek.Reaim
 
         // ------------------------------------------------------------------ one launch made exact
 
-        private TourAim Refine(Way way, double fromUT)
+        // Ends with the launch, or with null when it comes to nothing; null too after each part of the work.
+        private IEnumerator<TourAim> Refine(Way way, double fromUT)
         {
             int n = way.Times.Length;
             var times = new double[n];
             for (int i = 0; i < n; i++)
                 times[i] = way.Times[i] * step[i];
             var held = new bool[n];
-            Descend(times, t => aimer.RoughCost(t, way.Unrolled), held, 1.0, fromUT);
+            foreach (bool _ in Descend(times, t => aimer.RoughCost(t, way.Unrolled), held, 1.0, fromUT))
+                yield return null;
             Vector3d[] hinges = aimer.ChooseHinges(times);
-            Descend(times, t => Cost(t, hinges), held, 0.25, fromUT);
+            foreach (bool _ in Descend(times, t => Cost(t, hinges), held, 0.25, fromUT))
+                yield return null;
             bool tied = false;
             for (int i = 0; i < n; i++)
                 tied |= plan.Pieces[i].Ties.Count > 0;
@@ -279,23 +299,27 @@ namespace Parsek.Reaim
                     {
                         TourAim now = aimer.Aim(times, hinges, false);
                         if (now == null)
-                            return null;
+                            yield break;
                         times[i] += ToTies(i, times[i], now.TurnDeg[i]);
                         held[i] = true;
                     }
+                yield return null;
                 hinges = aimer.ChooseHinges(times);
-                Descend(times, t => Cost(t, hinges), held, 0.25, fromUT);
+                foreach (bool _ in Descend(times, t => Cost(t, hinges), held, 0.25, fromUT))
+                    yield return null;
             }
-            TourAim aim = OntoTheGround(times, hinges);
-            if (aim == null || times[0] < fromUT - step[0])
-                return null;
+            TourAim aim = OntoTheGround((double[])times.Clone(), hinges)
+                ?? OntoTheGround(times, aimer.ChooseHinges(times, everyArcBends: true));
+            if (aim == null || aim.AnchorUT[0] < fromUT - step[0])
+                yield break;
             for (int i = 0; i < n; i++)
-                aim.CornerDeg = Math.Max(aim.CornerDeg, aimer.WorstMoonMissDeg(i, times[i], aim.TurnDeg[i]));
-            return aim;
+                aim.CornerDeg = Math.Max(aim.CornerDeg, aimer.WorstMoonMissDeg(i, aim.AnchorUT[i], aim.TurnDeg[i]));
+            yield return aim;
         }
 
-        // Moves one time after the other by a share of its grid step that halves, as long as less is left over.
-        private void Descend(double[] times, Func<double[], double> costOf, bool[] held, double from, double fromUT)
+        // Moves one time after the other by a share of its grid step that halves, as long as less is left over; stops
+        // for a breath after each round.
+        private IEnumerable<bool> Descend(double[] times, Func<double[], double> costOf, bool[] held, double from, double fromUT)
         {
             double cost = costOf(times);
             for (double s = from; s > 5e-4; s *= 0.5)
@@ -313,6 +337,7 @@ namespace Parsek.Reaim
                             else
                                 times[i] = was;
                         }
+                    yield return true;
                     if (!(cost < before))
                         break;
                 }
