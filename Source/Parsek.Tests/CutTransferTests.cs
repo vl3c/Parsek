@@ -147,6 +147,24 @@ namespace Parsek.Tests
             Assert.NotEqual(Digest(a), Digest(b));
         }
 
+        // catches: a slingshot cut in rows, aimed at the planet it only swings past.
+        [Theory]
+        [InlineData(1.4, false)]
+        [InlineData(0.2, true)]
+        public void APlanetTheShipOnlyPasses_IsNoTarget(double eccentricityThere, bool read)
+        {
+            OrbitSegment There(double start, double end)
+            {
+                OrbitSegment s = Seg("Duna", start, end);
+                s.eccentricity = eccentricityThere;
+                return s;
+            }
+            Assert.Equal(read, Read(out _, out _, out _,
+                Row("way-out", "c", "g", Seg("Kerbin", 100, 200), Seg("Sun", 200, 250)),
+                Row("in", "c", "g", Seg("Sun", 250, 300), There(300, 320)),
+                Row("on", "c", "g", There(320, 340), Seg("Sun", 340, 500))));
+        }
+
         [Fact]
         public void RowsOfTwoShips_AreNeverJoined()
         {
