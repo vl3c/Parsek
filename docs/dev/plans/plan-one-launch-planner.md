@@ -126,7 +126,7 @@ Each is a todo entry of that name in `docs/dev/todo-and-known-bugs.md`, which ho
 | `ROUTE-REDOCK-STATION-LEG-DRAWN`, `ROUTE-TRIM-REDOCK-STATION-LINE-CUT` | map lines of a ship that docks twice |
 | `REAIM-LANDING-CONTROLLED-CHILD-TURN`, `REAIM-LATER-PIECE-TURN`, `REAIM-LANDING-ARRIVAL-TURN` | the landing shapes that still jump at the target's edge |
 | ~~`FAR-WATCH-LOOPED-DEBRIS-HELD-AT-END`~~ | done: the watch reads a dropped stage's place from its ship's loop clock |
-| `RENDERCOMPOSE-DESCENT-ON-EVEN-STEPS` | harness only |
+| ~~`RENDERCOMPOSE-DESCENT-ON-EVEN-STEPS`~~ | done: the render check reads a moon launch's own window; harness only |
 
 ### 4.3 What step 5 holds
 

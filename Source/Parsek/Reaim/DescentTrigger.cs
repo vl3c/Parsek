@@ -782,7 +782,7 @@ namespace Parsek.Reaim
             string unitKey, int member, long cycle, DescentTrigger.DescentHeadPhase phase,
             double currentUT, double entryUT, double triggerUT, double recordedDeorbitUT, double descentEndUT,
             double cadenceSeconds, double rotationPeriod, double captureShiftSeconds = double.NaN,
-            double siteAlignOffsetSeconds = 0.0)
+            double siteAlignOffsetSeconds = 0.0, double windowOffsetSeconds = double.NaN)
         {
             if (string.IsNullOrEmpty(unitKey))
                 return;
@@ -833,10 +833,11 @@ namespace Parsek.Reaim
             // the window's applied shift, not the plan unit's build value, so the verifier's leg-2
             // recompute reads it from the event (detailE) instead of from the plan.
             // siteAlignOffsetSeconds rides the same way (detailF): it is the window's resolver answer,
-            // which the plan does not carry.
+            // which the plan does not carry. So does windowOffsetSeconds (detailG), what this window's
+            // launch adds to the even step; NaN, and no key, on a unit that launches on even steps.
             Parsek.MapRender.RenderCompositionRecorder.NoteDescentPhaseEvent(
                 member, cycle, currentUT, phase.ToString(), triggerUT, entryUT, rotResidualDeg, headUT,
-                captureShiftSeconds, siteAlignOffsetSeconds);
+                captureShiftSeconds, siteAlignOffsetSeconds, windowOffsetSeconds);
             switch (ev)
             {
                 case DescentTrigger.DescentRenderEvent.WindowOpened:

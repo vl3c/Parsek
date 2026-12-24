@@ -328,10 +328,10 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
-## RENDERCOMPOSE-DESCENT-ON-EVEN-STEPS: the render manifest check computes a descent trigger from the even step, so a moon launch with a timed landing would read red [FILED 2026-12-23; harness, small]
+## ~~RENDERCOMPOSE-DESCENT-ON-EVEN-STEPS~~: the render manifest check computes a descent trigger from the even step, so a moon launch with a timed landing would read red [FILED 2026-12-23, FIXED 2026-12-24; harness, small]
 
-- `harness/lib/rendercompose.py` (the descent trigger function, `entry_ut = phase_anchor_ut + n * cadence + entry_offset`) does not know the per-window launch of `LoopUnit.PhaseAnchorForCycle`. A moon launch with a landing at the target is refused today, so no lane can hit it.
-- Fix: print the window's own launch in the manifest and read it, in the PR that turns landings on for moon launches.
+- `harness/lib/rendercompose.py` counted a descent window from `phaseAnchorUT + cycle * cadence` and did not know the per-window launch of `LoopUnit.PhaseAnchorForCycle`. The manifest did not print it.
+- Fix: the `descent-phase` event of a moon launch carries what its window adds to the even step (`detailG`, `LoopUnit.WindowAnchorOffsetSeconds`), and the check counts from there; without the key it is the even step as before. A moon launch with a landing at the target is still refused, so no lane writes the key yet: the PR that turns those landings on proves it in the game.
 
 ---
 

@@ -363,6 +363,9 @@ namespace Parsek.Tests
             Assert.Contains("ResolveDescentCaptureShiftSeconds(unit, unitCycle)", src.Substring(i, k - i));
             // The S4 site-align offset (detailF) is in the same trigger, so it rides the same way.
             Assert.Contains("ResolveDescentSiteAlignOffsetSeconds(unit, unitCycle)", src.Substring(i, k - i));
+            // And a moon launch's own window (detailG), on such a unit only.
+            Assert.Contains("unit.MoonLaunch != null ? unit.WindowAnchorOffsetSeconds(unitCycle) : double.NaN",
+                src.Substring(i, k - i));
         }
 
         [Fact]

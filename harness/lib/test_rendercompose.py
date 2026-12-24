@@ -2173,9 +2173,10 @@ class DescentWindowCaptureShiftTests(unittest.TestCase):
         self.assertNotAlmostEqual(14400.0, entry)
         return entry, trigger
 
-    def _event(self, entry, trigger, detail_e=None, detail_f=None):
+    def _event(self, entry, trigger, detail_e=None, detail_f=None, detail_g=None):
         tail = "" if detail_e is None else "\t\t\tdetailE = %r\n" % detail_e
         tail += "" if detail_f is None else "\t\t\tdetailF = %r\n" % detail_f
+        tail += "" if detail_g is None else "\t\t\tdetailG = %r\n" % detail_g
         return ("\t\t\tcycleIndex = 1\n\t\t\tut = %r\n\t\t\tdetailA = %r\n"
                 "\t\t\tdetailB = %r\n\t\t\tdetailC = 0.0\n\t\t\tdetailS = Descent\n"
                 "\t\t\tdetailD = 1700.0\n%s" % (trigger, trigger, entry, tail))
@@ -2278,6 +2279,55 @@ class DescentWindowCaptureShiftTests(unittest.TestCase):
                    if e.kind == "descent-phase"}
         self.assertAlmostEqual(140.25, descent[1].detail_f)
         self.assertTrue(math.isnan(descent[0].detail_f))
+
+    # What the window's launch adds to the even step (detailG): a launch from a moon goes
+    # when that moon is in place, so the whole window, trigger included, starts later.
+    WINDOW_OFFSET = 700.0
+
+    def _moon_window_timing(self):
+        snap = rc.parse_render_manifest(fill(POSITIVE_MANIFEST))
+        unit = [u for u in snap.units if 1 in u.descent_member_indices][0]
+        args = (unit.cadence_seconds, unit.span_start_ut, unit.recorded_deorbit_ut,
+                unit.destination_body_rotation_period_seconds,
+                unit.capture_shift_seconds, unit.loiter_cuts)
+        _c, entry, trigger = rc.compute_descent_timing(
+            1, unit.phase_anchor_ut + self.WINDOW_OFFSET, *args)
+        _c, even_entry, _t = rc.compute_descent_timing(1, unit.phase_anchor_ut, *args)
+        self.assertAlmostEqual(self.WINDOW_OFFSET, entry - even_entry)
+        return entry, trigger
+
+    def test_a_moon_window_timed_on_the_even_step_reds(self):
+        entry, trigger = self._moon_window_timing()
+        _s, (findings, _u, _m) = rules_for(variant(
+            (CYCLE1_DESCENT_ANCHOR, self._event(entry, trigger))))
+        descent = fails(findings, rc.RULE_DESCENT)
+        self.assertTrue(any("entryUT" in f.message for f in descent),
+                        [f.message for f in descent])
+
+    def test_the_events_own_window_makes_the_moon_window_pass(self):
+        entry, trigger = self._moon_window_timing()
+        _s, (findings, _u, _m) = rules_for(variant(
+            (CYCLE1_DESCENT_ANCHOR,
+             self._event(entry, trigger, detail_g=self.WINDOW_OFFSET))))
+        self.assertEqual([], fails(findings, rc.RULE_DESCENT))
+
+    def test_the_events_window_still_reds_a_real_drift(self):
+        entry, trigger = self._moon_window_timing()
+        _s, (findings, _u, _m) = rules_for(variant(
+            (CYCLE1_DESCENT_ANCHOR,
+             self._event(entry, trigger + 50.0, detail_g=self.WINDOW_OFFSET))))
+        descent = fails(findings, rc.RULE_DESCENT)
+        self.assertEqual(1, len(descent), [f.message for f in descent])
+        self.assertIn("triggerUT", descent[0].message)
+
+    def test_detail_g_parses_and_is_nan_when_absent(self):
+        snap = rc.parse_render_manifest(fill(variant(
+            (CYCLE1_DESCENT_ANCHOR,
+             self._event(14400.0, 16700.0, detail_g=700.25)))))
+        descent = {e.cycle_index: e for e in snap.clock_events
+                   if e.kind == "descent-phase"}
+        self.assertAlmostEqual(700.25, descent[1].detail_g)
+        self.assertTrue(math.isnan(descent[0].detail_g))
 
 
 # ---------------------------------------------------------------------------
