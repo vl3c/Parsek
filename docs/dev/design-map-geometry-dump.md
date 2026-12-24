@@ -233,8 +233,9 @@ Grammar, refusals and phases are specified in `design-autotest-command-seam.md`;
   `map-view-closed`, `not-in-map-scene`; ERROR `map-geometry-capture-failed reason=<token>`
   (`scene-changed`, `map-view-closed`, `threw-<ExceptionType>`), `map-geometry-timeout`. OK
   payload `label path scene bytes frame ghosts lines points truncated`.
-- `MapCamera focus=<body> [pitch=<deg>] [heading=<deg>] [distance=<metres>] [hold=<seconds>]`:
-  pitch [-90, 90], heading [-360, 360], distance (0, 1e13], hold [0, 10] real seconds (default
+- `MapCamera (focus=<body> | recording=<id> [copy=oldest|newest]) [pitch=<deg>] [heading=<deg>]
+  [distance=<metres>] [hold=<seconds>]` (`recording=` since 2026-12-24: the ghost map vessel of a
+  recording, one launch of several; its refusals are in the seam doc): pitch [-90, 90], heading [-360, 360], distance (0, 1e13], hold [0, 10] real seconds (default
   0); REJECTED `mapcamera-focus-arg-missing`, `mapcamera-unknown-body`,
   `mapcamera-pitch-invalid`, `mapcamera-pitch-out-of-range`, `mapcamera-heading-invalid`,
   `mapcamera-heading-out-of-range`, `mapcamera-distance-invalid`,

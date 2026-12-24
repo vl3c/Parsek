@@ -119,6 +119,9 @@ namespace Parsek.TestCommands
 
         internal bool Controls = true;
         internal int MaxSeconds = TestCommandPartParitySweep.DefaultMaxSeconds;
+
+        /// <summary>The report-only settle measurement (<see cref="PartParitySettleProbe"/>), off by default.</summary>
+        internal bool SettleProbe;
     }
 
     /// <summary>The identity of one case before it has an id: part, skin, state, context
@@ -188,7 +191,8 @@ namespace Parsek.TestCommands
     /// [filter=&lt;glob&gt;] [source=&lt;csv&gt;] [skins=default|all|scaled]
     /// [states=none|all|&lt;csv&gt;] [contexts=none|&lt;csv&gt;] [fx=none|all|&lt;csv&gt;]
     /// [motion=none|all|&lt;csv&gt;] [frames=4..16] [views=required|all|&lt;csv&gt;] [tile=256..1024] [shard=&lt;k&gt;/&lt;n&gt;]
-    /// [limit=&lt;n&gt;] [controls=true|false] [maxSeconds=60..480]</c>. Every present arg
+    /// [limit=&lt;n&gt;] [controls=true|false] [maxSeconds=60..480]
+    /// [settleProbe=true|false]</c>. Every present arg
     /// that does not parse is REJECTED with its own reason, never clamped or defaulted: a
     /// silently widened sweep would run past its step budget, a silently narrowed one would
     /// read as complete.</para>
@@ -503,6 +507,7 @@ namespace Parsek.TestCommands
         internal const string LimitArgInvalidReason = "limit-arg-invalid";
         internal const string ControlsArgInvalidReason = "controls-arg-invalid";
         internal const string MaxSecondsArgInvalidReason = "maxseconds-arg-invalid";
+        internal const string SettleProbeArgInvalidReason = "settleprobe-arg-invalid";
 
         /// <summary>REJECTED: a well-formed burst or dust run (design G.7) on a build whose live
         /// burst and dust driver (piece X4) is not built; the grammar alone is <see cref="TryParseGrammar"/>.
@@ -534,7 +539,7 @@ namespace Parsek.TestCommands
             FilterArgInvalidReason, SourceArgInvalidReason, SkinsArgInvalidReason,
             StatesArgInvalidReason, ContextsArgInvalidReason, FxArgInvalidReason,
             MotionArgInvalidReason, FramesArgInvalidReason, ViewsArgInvalidReason, TileArgInvalidReason, ShardArgInvalidReason,
-            LimitArgInvalidReason, ControlsArgInvalidReason, MaxSecondsArgInvalidReason,
+            LimitArgInvalidReason, ControlsArgInvalidReason, MaxSecondsArgInvalidReason, SettleProbeArgInvalidReason,
             BurstDustRunsNotBuiltReason, NoActiveVesselReason, HostNotOrbitingReason, HostNotAtPadReason,
         };
 
@@ -542,7 +547,7 @@ namespace Parsek.TestCommands
         internal static readonly string[] ArgKeys =
         {
             "label", "op", "filter", "source", "skins", "states", "contexts", "fx", "motion", "frames",
-            "views", "tile", "shard", "limit", "controls", "maxSeconds",
+            "views", "tile", "shard", "limit", "controls", "maxSeconds", "settleProbe",
         };
 
         // ----- states= and contexts= (design D.2) -----
@@ -747,6 +752,14 @@ namespace Parsek.TestCommands
                 if (!TryParseIntInRange(raw, MinMaxSeconds, MaxMaxSeconds, out int maxSeconds))
                 { rejectReason = MaxSecondsArgInvalidReason; return Reject("maxSeconds", raw, out rejectDetail); }
                 a.MaxSeconds = maxSeconds;
+            }
+
+            raw = Get(args, "settleProbe");
+            if (raw != null)
+            {
+                if (raw == "true") a.SettleProbe = true;
+                else if (raw == "false") a.SettleProbe = false;
+                else { rejectReason = SettleProbeArgInvalidReason; return Reject("settleProbe", raw, out rejectDetail); }
             }
 
             parsed = a;

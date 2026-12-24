@@ -18,7 +18,7 @@ namespace Parsek
     public partial class ParsekKSC
     {
         // Recordings whose turn threw, keyed by recording id (a committed-list shift cannot move it).
-        private readonly PlaybackEntryFailurePause kscFailurePause = new PlaybackEntryFailurePause();
+        private readonly PlaybackEntryFailurePause kscFailurePause = PlaybackEntryFailurePause.ForSceneLoop();
 
         // Recordings whose ghost build made no ghost, keyed by recording id, until the committed
         // list changes; a new scene builds a new ParsekKSC and forgets them.

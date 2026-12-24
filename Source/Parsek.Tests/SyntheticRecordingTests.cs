@@ -9063,6 +9063,287 @@ namespace Parsek.Tests
                 });
         }
 
+        // ----- spawn-below-zero: one lander on Mun ground below zero altitude -----
+        //
+        // The subject of TSS-4 (todo SPAWN-BELOW-ZERO-ALTITUDE). One committed single-recording
+        // tree, "Basin Lander", Landed on the Mun at 35.34, -76.64, ground that lies below the
+        // zero-altitude datum. The ground's exact height is not known headless, so the recorded
+        // height is put far below any ground: the end spawn then raises the ship to the ground
+        // height it reads plus 2 m and logs that height. Read with stock's clamped call it is 0
+        // and the ship hangs in the air at 2 m; read as it is, it is negative.
+
+        internal const string SpawnBelowZeroVesselName = "Basin Lander";
+        internal const string SpawnBelowZeroRecordingId = "spawn-below-zero-a";
+        internal const double SpawnBelowZeroLat = 35.34;
+        internal const double SpawnBelowZeroLon = -76.64;
+        /// <summary>Below every ground height of the Mun, so the landed floor always answers.</summary>
+        internal const double SpawnBelowZeroAlt = -9000.0;
+        internal const int MunFlightGlobalsIndex = 2;
+        internal const double SpawnBelowZeroStartOffsetSeconds = 60.0;
+        internal const double SpawnBelowZeroWindowSeconds = 600.0;
+
+        internal static RecordingBuilder SpawnBelowZeroRecording(double baseUT)
+        {
+            const string id = SpawnBelowZeroRecordingId;
+            double t0 = baseUT + SpawnBelowZeroStartOffsetSeconds;
+            double tEnd = t0 + SpawnBelowZeroWindowSeconds;
+            var b = new RecordingBuilder(SpawnBelowZeroVesselName)
+                .WithRecordingId(id)
+                .WithRecordedVesselGuid(ScenarioWriter.DeriveVesselLaunchGuid(id))
+                .WithRecordingGroup("Synthetic");
+            b.AddPoint(t0, SpawnBelowZeroLat, SpawnBelowZeroLon, SpawnBelowZeroAlt + 20.0, "Mun");
+            b.AddPoint((t0 + tEnd) * 0.5, SpawnBelowZeroLat, SpawnBelowZeroLon, SpawnBelowZeroAlt + 2.0, "Mun");
+            b.AddPoint(tEnd, SpawnBelowZeroLat, SpawnBelowZeroLon, SpawnBelowZeroAlt, "Mun");
+            b.WithTerminalState((int)TerminalState.Landed);
+            b.WithTerminalPosition("Mun", SpawnBelowZeroLat, SpawnBelowZeroLon, SpawnBelowZeroAlt);
+            b.WithTerrainHeightAtEnd(SpawnBelowZeroAlt - 2.0);
+            b.WithGhostVisualSnapshot(SpawnBelowZeroShip());
+            b.WithVesselSnapshot(SpawnBelowZeroShip());
+            return b;
+        }
+
+        private static VesselSnapshotBuilder SpawnBelowZeroShip() =>
+            VesselSnapshotBuilder.FlatProbeLander(SpawnBelowZeroVesselName,
+                    pid: ScenarioWriter.DeriveVesselPersistentId(SpawnBelowZeroRecordingId))
+                .WithLaunchGuid(ScenarioWriter.DeriveVesselLaunchGuid(SpawnBelowZeroRecordingId))
+                .AsLanded(SpawnBelowZeroLat, SpawnBelowZeroLon, SpawnBelowZeroAlt, MunFlightGlobalsIndex);
+
+        [Theory]
+        [InlineData(-310.0, true)]
+        [InlineData(0.0, false)]
+        public void SpawnBelowZero_TheGroundReadDecidesTheHeightAndTheLanesLine(double groundRead, bool matches)
+        {
+            var logLines = new List<string>();
+            ParsekLog.TestSinkForTesting = line => logLines.Add(line);
+            ParsekLog.VerboseOverrideForTesting = true;
+            try
+            {
+                Recording rec = MaterializeSpawnSafetyRecording(
+                    SpawnBelowZeroRecording(21.16), SpawnBelowZeroRecordingId);
+                Assert.Equal(TerminalState.Landed, rec.TerminalStateValue);
+                Assert.Equal("Mun", rec.TerminalPosition.Value.body);
+                Assert.Equal("2", rec.VesselSnapshot.GetNode("ORBIT").GetValue("REF"));
+
+                VesselSpawner.SpawnCoordinateSource source = VesselSpawner.SelectSpawnCoordinates(
+                    rec, rec.Points[rec.Points.Count - 1], out string body, out _, out _, out double alt);
+                Assert.Equal(VesselSpawner.SpawnCoordinateSource.Snapshot, source);
+                Assert.Equal("Mun", body);
+                double put = VesselSpawner.ClampAltitudeForLanded(alt, groundRead, 0, rec.VesselName);
+                Assert.Equal(groundRead + 2.0, put);
+
+                string spec = File.ReadAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
+                    "..", "..", "..", "..", "..", "harness", "scenarios",
+                    "TSS-4-lander-below-zero-altitude-ground.toml"));
+                Match pin = Regex.Match(spec, "\"(Clamped altitude for LANDED spawn [^\\r\\n]*)\",");
+                Assert.True(pin.Success, "the lane pins the clamp line");
+                string line = Assert.Single(logLines, l => l.Contains("Clamped altitude for LANDED spawn"));
+                Assert.Equal(matches, Regex.IsMatch(line, pin.Groups[1].Value.Replace("\\\\", "\\")));
+            }
+            finally
+            {
+                ParsekLog.ResetTestOverrides();
+            }
+        }
+
+        /// <summary>
+        /// Injects the <c>spawn-below-zero</c> preset behind <c>TSS-4</c>:
+        /// <see cref="SpawnBelowZeroRecording"/> as one committed single-recording tree, no
+        /// RewindPoint sidecar. Same env contract and guarded purge as every sibling injector.
+        /// </summary>
+        [Trait("Category", "Manual")]
+        [InjectTargetFact("spawn-below-zero-fixture")]
+        public void InjectSpawnBelowZero()
+        {
+            InjectSingleSubjectPreset("spawn-below-zero-fixture",
+                (writer, baseUT) => writer.AddRecordingAsTree(SpawnBelowZeroRecording(baseUT)),
+                content =>
+                {
+                    Assert.Contains("vesselName = " + SpawnBelowZeroVesselName, content);
+                    Assert.Contains(SpawnBelowZeroRecordingId, content);
+                });
+        }
+
+        // ----- resumed-spawn-dock (CI-14) and hold-copy-refly (CI-15): DriftDockPresets -----
+
+        /// <summary>
+        /// Injects the <c>resumed-spawn-dock</c> preset behind <c>CI-14</c>
+        /// (<see cref="DriftDockPresets.PopulateResumedSpawnDock"/>), then turns the save's CommNet
+        /// on. Authored on dkn-drift-dock-lko's ships, so any other clock is refused.
+        /// </summary>
+        [Trait("Category", "Manual")]
+        [InjectTargetFact("resumed-spawn-dock-fixture")]
+        public void InjectResumedSpawnDock()
+        {
+            InjectSingleSubjectPreset("resumed-spawn-dock-fixture",
+                (writer, baseUT) =>
+                {
+                    AssertDriftDockHost(baseUT);
+                    DriftDockPresets.PopulateResumedSpawnDock(writer);
+                },
+                content =>
+                {
+                    Assert.Contains("vesselName = " + DriftDockPresets.TugName, content);
+                    Assert.Contains("to = " + DriftDockPresets.OriginalLaunchGuid, content);
+                    Assert.Contains("pid = " + DriftDockPresets.TugGuid, content);
+                });
+
+            string saveDir = Path.Combine(ResolveKspRoot(), "saves",
+                System.Environment.GetEnvironmentVariable("PARSEK_INJECT_SAVE_NAME") ?? "resumed-spawn-dock-fixture");
+            string targetSave = System.Environment.GetEnvironmentVariable("PARSEK_INJECT_TARGET_SAVE") ?? "1.sfs";
+            foreach (string file in new[] { "persistent.sfs", targetSave }.Distinct())
+            {
+                string savePath = Path.Combine(saveDir, file);
+                if (File.Exists(savePath))
+                    File.WriteAllText(savePath, DriftDockPresets.EnableCommNet(File.ReadAllText(savePath)));
+            }
+        }
+
+        /// <summary>
+        /// Injects the <c>hold-copy-refly</c> preset behind <c>CI-15</c>
+        /// (<see cref="DriftDockPresets.PopulateHoldCopyReFly"/>): the split tree and its rewind
+        /// point, whose quicksave must hold the host's own tug.
+        /// </summary>
+        [Trait("Category", "Manual")]
+        [InjectTargetFact("hold-copy-refly-fixture")]
+        public void InjectHoldCopyReFly()
+        {
+            InjectSingleSubjectPreset("hold-copy-refly-fixture",
+                (writer, baseUT) =>
+                {
+                    AssertDriftDockHost(baseUT);
+                    DriftDockPresets.PopulateHoldCopyReFly(writer);
+                },
+                content => Assert.Contains("rewindPointId = " + DriftDockPresets.RewindPointId, content));
+
+            string rpSidecar = Path.Combine(ResolveKspRoot(), "saves",
+                System.Environment.GetEnvironmentVariable("PARSEK_INJECT_SAVE_NAME") ?? "hold-copy-refly-fixture",
+                "Parsek", "RewindPoints", DriftDockPresets.RewindPointId + ".sfs");
+            Assert.True(File.Exists(rpSidecar), "rewind point quicksave missing: " + rpSidecar);
+            Assert.Contains(DriftDockPresets.TugGuid, File.ReadAllText(rpSidecar));
+        }
+
+        private static void AssertDriftDockHost(double baseUT) =>
+            Assert.True(Math.Abs(baseUT - DriftDockPresets.HostSaveUT) < 1e-3,
+                "this preset is authored on dkn-drift-dock-lko (UT="
+                + DriftDockPresets.HostSaveUT.ToString("R", CultureInfo.InvariantCulture)
+                + "); the target save reads UT=" + baseUT.ToString("R", CultureInfo.InvariantCulture));
+
+        // ----- ksc-missing-part-loop: a looped craft made only of a part no install has -----
+        //
+        // The subject of KSG-1 (todo PAT-4). Two committed single-recording trees beside the
+        // Launch Pad, each 8 s long and looped every 10 s: "Removed Mod Probe", whose one part has
+        // a name no part config has, so its ghost can never be built, and "Ordinary Probe", which
+        // builds. Neither carries an end snapshot, so no real vessel comes of the first runs.
+
+        internal const string KscMissingPartLoopVesselName = "Removed Mod Probe";
+        internal const string KscMissingPartLoopRecordingId = "ksc-missing-part-loop-a";
+        internal const string KscOrdinaryLoopVesselName = "Ordinary Probe";
+        internal const string KscOrdinaryLoopRecordingId = "ksc-missing-part-loop-b";
+        internal const double KscMissingPartLoopDurationSeconds = 8.0;
+        internal const double KscMissingPartLoopPeriodSeconds = 10.0;
+
+        internal static RecordingBuilder KscMissingPartLoopRecording(double baseUT)
+            => KscLoopedProbe(baseUT, KscMissingPartLoopRecordingId, KscMissingPartLoopVesselName,
+                SpawnControlTargetLat, ship => ship.AddPart(SpawnMissingPartPartName));
+
+        internal static RecordingBuilder KscOrdinaryLoopRecording(double baseUT)
+            => KscLoopedProbe(baseUT, KscOrdinaryLoopRecordingId, KscOrdinaryLoopVesselName,
+                SpawnControlOverlapLat, null);
+
+        private static RecordingBuilder KscLoopedProbe(
+            double baseUT, string id, string vesselName, double lat, Action<VesselSnapshotBuilder> onlyParts)
+        {
+            double t0 = baseUT + SpawnControlTargetStartOffsetSeconds;
+            double tEnd = t0 + KscMissingPartLoopDurationSeconds;
+            var b = new RecordingBuilder(vesselName)
+                .WithRecordingId(id)
+                .WithRecordedVesselGuid(ScenarioWriter.DeriveVesselLaunchGuid(id))
+                .WithDefaultRotation(KscRotX, KscRotY, KscRotZ, KscRotW)
+                .WithSegmentPhase("surface")
+                .WithLoopPlayback(true, KscMissingPartLoopPeriodSeconds)
+                .WithRecordingGroup("Synthetic");
+            for (int i = 0; i <= 8; i++)
+                b.AddPoint(t0 + i * (KscMissingPartLoopDurationSeconds / 8), lat,
+                    SpawnControlTargetLon, SpawnControlTargetAlt);
+            b.AddTrackSection(
+                SegmentEnvironment.SurfaceStationary, ReferenceFrame.Absolute,
+                TrackSectionSource.Active, t0, tEnd, sampleRateHz: 1.0f);
+            b.WithTerminalState((int)TerminalState.Landed);
+            b.WithTerrainHeightAtEnd(SpawnControlTargetAlt - 2.0);
+            uint pid = ScenarioWriter.DeriveVesselPersistentId(id);
+            VesselSnapshotBuilder ship = onlyParts == null
+                ? VesselSnapshotBuilder.ProbeShip(vesselName, pid: pid)
+                : new VesselSnapshotBuilder().WithName(vesselName).WithPersistentId(pid);
+            onlyParts?.Invoke(ship);
+            b.WithGhostVisualSnapshot(ship
+                .WithLaunchGuid(ScenarioWriter.DeriveVesselLaunchGuid(id))
+                .AsLanded(lat, SpawnControlTargetLon, SpawnControlTargetAlt));
+            return b;
+        }
+
+        [Fact]
+        public void KscMissingPartLoop_OneProbeCannotBeBuilt_BothLoopWithAGap_AndTheLaneReadsTheProductsLine()
+        {
+            const double saveUT = 21.16;
+            Recording gone = MaterializeSpawnSafetyRecording(
+                KscMissingPartLoopRecording(saveUT), KscMissingPartLoopRecordingId);
+            Recording ordinary = MaterializeSpawnSafetyRecording(
+                KscOrdinaryLoopRecording(saveUT), KscOrdinaryLoopRecordingId);
+
+            ConfigNode part = Assert.Single(gone.GhostVisualSnapshot.GetNodes("PART"));
+            Assert.Equal(SpawnMissingPartPartName, part.GetValue("name"));
+            Assert.DoesNotContain(ordinary.GhostVisualSnapshot.GetNodes("PART"),
+                p => p.GetValue("name") == SpawnMissingPartPartName);
+            foreach (Recording rec in new[] { gone, ordinary })
+            {
+                Assert.Null(rec.VesselSnapshot);
+                Assert.True(GhostPlaybackEngine.ShouldLoopPlayback(rec));
+                Assert.True(ParsekKSC.ShouldShowInKSC(rec));
+                double duration = GhostPlaybackEngine.EffectiveLoopDuration(rec);
+                Assert.Equal(KscMissingPartLoopDurationSeconds, duration, 3);
+                Assert.False(GhostPlaybackLogic.IsOverlapLoop(KscMissingPartLoopPeriodSeconds, duration));
+            }
+
+            var logLines = new List<string>();
+            ParsekLog.TestSinkForTesting = line => logLines.Add(line);
+            try
+            {
+                ParsekKSC.RememberFailedKscGhostBuild(new PlaybackEntryFailurePause(), 0, gone, 3);
+                string spec = File.ReadAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
+                    "..", "..", "..", "..", "..", "harness", "scenarios",
+                    "KSG-1-looped-craft-of-a-missing-part.toml"));
+                Match pin = Regex.Match(spec, "\"(Ghost #[^\r\n]*its build made no ghost[^\r\n]*)\",");
+                Assert.True(pin.Success, "the lane pins the memo's line");
+                Assert.Matches(pin.Groups[1].Value.Replace("\\\\", "\\"), Assert.Single(logLines));
+            }
+            finally
+            {
+                ParsekLog.ResetTestOverrides();
+            }
+        }
+
+        /// <summary>
+        /// Injects the <c>ksc-missing-part-loop</c> preset behind <c>KSG-1</c>:
+        /// <see cref="KscMissingPartLoopRecording"/> and <see cref="KscOrdinaryLoopRecording"/> as two
+        /// committed single-recording trees, no RewindPoint sidecar. Same env contract and guarded
+        /// purge as every sibling injector.
+        /// </summary>
+        [Trait("Category", "Manual")]
+        [InjectTargetFact("ksc-missing-part-loop-fixture")]
+        public void InjectKscMissingPartLoop()
+        {
+            InjectSingleSubjectPreset("ksc-missing-part-loop-fixture",
+                (writer, baseUT) => writer
+                    .AddRecordingAsTree(KscMissingPartLoopRecording(baseUT))
+                    .AddRecordingAsTree(KscOrdinaryLoopRecording(baseUT)),
+                content =>
+                {
+                    Assert.Contains("vesselName = " + KscMissingPartLoopVesselName, content);
+                    Assert.Contains("vesselName = " + KscOrdinaryLoopVesselName, content);
+                    Assert.Contains("loopPlayback = True", content);
+                });
+        }
+
         // ----- future-recording-map: one recording that starts well after the save's clock -----
         //
         // The subject of FRM-1-future-recording-draws-nothing-early (todo
@@ -11573,6 +11854,33 @@ namespace Parsek.Tests
         }
 
         /// <summary>
+        /// Injects ONLY <see cref="LowCaptureLandingFixture"/> (the <c>low-capture-landing</c> preset behind
+        /// <c>LCO-2-dres-low-capture-landing-loop</c>): one committed flight to Dres in four rows, at the UTs it was
+        /// computed for, so a target save whose clock is past the flight's start is refused.
+        /// </summary>
+        [Trait("Category", "Manual")]
+        [InjectTargetFact("low-capture-landing-fixture")]
+        public void InjectLowCaptureLanding()
+        {
+            string targetSave = System.Environment.GetEnvironmentVariable("PARSEK_INJECT_TARGET_SAVE") ?? "1.sfs";
+            string kspRoot = ResolveKspRoot(), saveDir = Path.Combine(kspRoot, "saves",
+                System.Environment.GetEnvironmentVariable("PARSEK_INJECT_SAVE_NAME") ?? "low-capture-landing-fixture");
+            string cleanEnv = System.Environment.GetEnvironmentVariable("PARSEK_INJECT_CLEAN_START");
+            bool cleanStart = cleanEnv == null || IsTruthy(cleanEnv);
+            string[] targets = { "persistent.sfs", targetSave };
+            double saveUT = ReadUTFromSave(Path.Combine(saveDir, targetSave));
+            Assert.True(saveUT < LowCaptureLandingFixture.BuildChain().LaunchUT,
+                "low-capture-landing flies after the host's clock; target save UT is " + saveUT.ToString("R", CultureInfo.InvariantCulture));
+            if (!new ScenarioWriter().TryPurgeRecordingSidecarsForInject(cleanStart ? saveDir : null,
+                    Path.Combine(kspRoot, "KSP.log"), out string refusalMessage))
+                throw new Xunit.Sdk.SkipException(refusalMessage);
+            if (cleanStart)
+                foreach (string file in targets.Select(t => Path.Combine(saveDir, t)).Where(File.Exists))
+                    CleanSaveStart(file);
+            LowCaptureLandingFixture.Inject(saveDir, targets);
+        }
+
+        /// <summary>
         /// Injects the made-up flight that PARSEK_INJECT_PRESET names, <c>forged-NAME</c> or <c>forged-opm-NAME</c>
         /// (<see cref="LoopRules.ForgedSave"/>): one preset family, so a new entry in the flight lists needs no code here.
         /// The host save's clock is moved past the flight's end.
@@ -12696,6 +13004,24 @@ namespace Parsek.Tests
                 ?? "1.sfs";
             string saveDir = Path.Combine(ResolveKspRoot(), "saves", saveName);
             Logistics.OldGroundRouteLaneTests.AddOldRouteToSave(saveDir, targetSave);
+        }
+
+        /// <summary>
+        /// The <c>long-last-stay</c> preset behind <c>RVR-31-route-long-last-stay</c>: the docked
+        /// pair of the host's recorded relay stands 20 s longer at its last stop
+        /// (<see cref="Logistics.LongLastStayLaneTests"/>). Edits the host's own recordings, adds
+        /// none, and never cleans or purges, so <c>PARSEK_INJECT_CLEAN_START</c> is ignored.
+        /// </summary>
+        [Trait("Category", "Manual")]
+        [InjectTargetFact("long-last-stay-fixture")]
+        public void InjectLongLastStay()
+        {
+            string saveName = System.Environment.GetEnvironmentVariable("PARSEK_INJECT_SAVE_NAME")
+                ?? "long-last-stay-fixture";
+            string targetSave = System.Environment.GetEnvironmentVariable("PARSEK_INJECT_TARGET_SAVE")
+                ?? "1.sfs";
+            Logistics.LongLastStayLaneTests.LengthenLastStay(
+                Path.Combine(ResolveKspRoot(), "saves", saveName), targetSave);
         }
 
         /// <summary>
