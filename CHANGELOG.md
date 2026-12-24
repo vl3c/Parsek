@@ -88,8 +88,8 @@ Not released yet.
   or that you terminated or recovered. (TS-GHOSTS-OF-DOCKED-AND-EVA-LEGS)
 - **A rewatch or rewind no longer shows a ship's map icon before that ship has separated.**
   (CHAIN-MAP-GHOST-BEFORE-VESSEL-BORN)
-- **A looped ship's map line no longer goes out for a moment** where two parts of its path meet.
-  (LOOP-MAP-LINE-DARK-AT-JOIN)
+- **A looped ship's map line no longer goes out for a moment** where two parts of its path meet,
+  nor flashes its whole orbit as it docks. (MAP-LINE-FLASH-AT-A-DOCK)
 - **A ghost ship no longer blinks out for a moment** near a ship whose own recording has ended,
   in flight, on the map and at the Space Center. (GHOST-TAIL-LEFTOVERS)
 - **A ghost ship no longer shows two map icons** while its own recording is playing.

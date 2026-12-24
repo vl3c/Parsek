@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using Parsek.MapRender;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -151,6 +152,22 @@ namespace Parsek.Tests.LoopRules
             LoopFlight f = LoopFlight.Fixture(world, "ike-station-recorded");
             Meets(Said(() => route ? f.AsRoute() : f.Loop()), IkeStation, "Ike", from == 0 ? 1 : 0, 5, from);
             Assert.Contains(log, s => s.Contains("station=2710533000 round Ike timed: "));
+        }
+
+        // Lane LP-17: the piece from the dock on starts 0.04 s before its first sample, and the map drew the ship's
+        // whole orbit for those frames before its flown path took over.
+        [Fact]
+        public void TheDockedShip_IsOnItsFlownPathFromItsFirstInstant()
+        {
+            LoopFlight f = LoopFlight.Fixture(world, "ike-station-recorded");
+            int i = Enumerable.Range(0, f.Committed.Count).Single(n => f.Committed[n].RecordingId == "d2b057503c054cbdaafbff96d0d3dce2");
+            Recording docked = f.Committed[i];
+            PhaseChain chain = PhaseFactory.BuildPhaseChain(docked, i, 0, docked.StartUT, docked.EndUT);
+            Assert.InRange(chain.Phases[0].StartUt - docked.StartUT, 0.02, 0.1);
+            GhostRenderIntent intent = GhostRenderDirector.Decide(
+                ChainSampler.Sample(chain, docked.StartUT, GhostPlaybackLogic.LoopUnitSet.Empty), default(GhostRenderIntent), "x");
+            Assert.True(intent.Visible);
+            Assert.Equal(Treatment.TracedPath, intent.Treatment);
         }
 
         private LoopFlight WithTheFirstStationMoved(params Stop[] stops)

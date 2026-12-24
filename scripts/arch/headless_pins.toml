@@ -39,7 +39,7 @@ modules = [
     { name = "SwitchIntent", headless = false, methods = 96, reachMethods = 24, directMethods = 5, instructions = 9346, reachInstructions = 2963, directInstructions = 115 },
     { name = "Logistics", headless = false, methods = 1757, reachMethods = 312, directMethods = 103, instructions = 158398, reachInstructions = 50847, directInstructions = 15285 },
     { name = "Recording", headless = false, methods = 4689, reachMethods = 1037, directMethods = 673, instructions = 367844, reachInstructions = 120670, directInstructions = 71464 },
-    { name = "MapRender", headless = false, methods = 861, reachMethods = 135, directMethods = 57, instructions = 36506, reachInstructions = 12447, directInstructions = 6937 },
+    { name = "MapRender", headless = false, methods = 862, reachMethods = 135, directMethods = 57, instructions = 36558, reachInstructions = 12447, directInstructions = 6937 },
     { name = "Rewind", headless = false, methods = 1441, reachMethods = 299, directMethods = 119, instructions = 124953, reachInstructions = 43165, directInstructions = 14431 },
     { name = "Crew", headless = false, methods = 425, reachMethods = 100, directMethods = 73, instructions = 34279, reachInstructions = 12507, directInstructions = 7250 },
     { name = "Rendering", headless = false, methods = 219, reachMethods = 52, directMethods = 32, instructions = 17555, reachInstructions = 7745, directInstructions = 3570 },

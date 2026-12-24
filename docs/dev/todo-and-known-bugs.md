@@ -60,6 +60,14 @@ When referencing prior item numbers from source comments or plans, consult the r
 - Round a moon the step is smaller: 1.4 km at a station round the Mun, 1.0 km round Minmus. Rows: `LeavesB` in `SituationMatrixTests` and `ForgedMatrixTests`.
 
 ---
+## ~~MAP-LINE-FLASH-AT-A-DOCK~~: a replayed ship's whole orbit flashes on the map for 3 to 4 frames as it docks [FILED and FIXED 2026-12-24 (1.0.6), PR 3718; map view and Tracking Station, low; found by LP-17 `2026-12-24_2245`, re-flight owed]
+
+- What happened: the piece of a flight from a dock (or an undock) on starts at the branch point, and its first sample follows 0.02 to 0.06 s later. In that gap `ChainSampler` answered "gap", the Director had no earlier decision to hold, and the line patch fell to its `terminal-visible` branch: the full orbit the piece ends on. At 1x that is 3 to 4 frames, then the flown path took over. The `line-blink` check was right.
+- Not new with PR 3718, and not only with the map closed: any replayed dock at 1x does it. LP-17 is the first lane that watches one from a far watch at 1x.
+- Fix: before its first phase, when that is a traced one at most 0.5 s ahead, a piece is already on it (`ChainSampler.TrySampleTracedLeadIn`). A piece that starts on an orbit keeps the old answer: its orbit has no bounds at that instant, so claiming it would turn the line off instead.
+- Tests: `ChainSamplerTests.PhaseChain_JustBeforeItsFirstPhase_IsOnItOnlyWhenTraced`, `FarMoonStationTests.TheDockedShip_IsOnItsFlownPathFromItsFirstInstant` (LP-17's own recording).
+
+---
 ## ~~IVA-VIEW-IN-WATCH~~: V shows the cabin (IVA) of the watched ship [BUILT and FLOWN 2026-12-24 (1.0.6), PR 3681; watch and rewatch, owner request; IVA-1 green `2026-12-24_1345`]
 
 Owner, 2026-12-24: "investigate if there is any way to add support for IVA view", then "build IVA view in parallel now". Built: after the hull cameras, V shows each crewed cabin from its first seat (`design-far-watch.md` 7.9). Stock's own IVA always shows the active vessel, so Parsek copies the part's interior prefab without its scripts (`GhostCabin`), seats the snapshot's crew, drives the instruments from the recording (`GhostCabinInstrument`) and draws it with a camera of its own over the flight picture (`WatchCabinView`). The owner accepted the limits the same day: no fuel gauges or warning lights, a mod's cockpit screens stay blank, the other crew sit still. (A kerbal who changed parts showed in the old one until CREW-SEATS-IN-CABIN-VIEW.) `GhostCabinRulesTests` cover the list, the speed switch and the gauges; the in-game category `CabinView` holds the cabin against stock's own IVA.

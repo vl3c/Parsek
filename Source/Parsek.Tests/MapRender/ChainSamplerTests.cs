@@ -178,6 +178,29 @@ namespace Parsek.Tests
             Assert.Equal(Treatment.None, s.Treatment);
         }
 
+        // A recording that starts at a dock has its first sample a physics tick or more later. The ghost has no
+        // earlier decision to hold there, so a gap would leave it to the stock line of its end orbit.
+        [Theory]
+        [InlineData(0.06, true, (int)Coverage.InSegment)]
+        [InlineData(0.5, true, (int)Coverage.InSegment)]
+        [InlineData(0.51, true, (int)Coverage.InInteriorGap)]
+        [InlineData(0.06, false, (int)Coverage.InInteriorGap)]
+        public void PhaseChain_JustBeforeItsFirstPhase_IsOnItOnlyWhenTraced(double ahead, bool traced, int expected)
+        {
+            var anchor = new Parsek.MapRender.AnchorFrame.BodyAnchor("Kerbin");
+            var id = new PhaseId("rec-L", 0, 0);
+            TrajectoryPhase first = traced
+                ? (TrajectoryPhase)new AscentPhase(id, SegmentProvenance.Recorded, anchor, 101, 110)
+                : new DepartureLoiterPhase(id, SegmentProvenance.Recorded, anchor, 101, 110,
+                    new OrbitSegment { startUT = 101, endUT = 110, bodyName = "Kerbin", semiMajorAxis = 700000 });
+            var chain = new PhaseChain("rec-L", 0, 0, new List<TrajectoryPhase> { first }, windowStartUt: 100, windowEndUt: 110);
+
+            GhostSample s = ChainSampler.Sample(chain, 101 - ahead, NonLooped);
+            Assert.Equal((Coverage)expected, s.Coverage);
+            GhostRenderIntent intent = GhostRenderDirector.Decide(s, default(GhostRenderIntent), "x");
+            Assert.Equal((Coverage)expected == Coverage.InSegment, intent.Visible && intent.Treatment == Treatment.TracedPath);
+        }
+
         [Fact]
         public void PhaseChain_PastEnd_IsOutside()
         {
