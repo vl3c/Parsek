@@ -304,7 +304,7 @@ namespace Parsek
                 return cached;
             LoopTurnBackBodies built = BuildLoopTurnBackBodies(
                 scratch, trajectories, UnitGroundTarget(index, trajectories, units));
-            built.TurnsWithGround = UnitTurnsWithGround(index, trajectories, units);
+            built.PathTurn = UnitPathTurn(index, trajectories, units);
             int[] members = scratch.ToArray();
             // Stored before the anchors resolve, so an anchor whose own set names this one back
             // (two vessels recorded relative to each other) reads it instead of recursing.
@@ -329,16 +329,16 @@ namespace Parsek
         }
 
         /// <summary>
-        /// True when the loop unit that times <paramref name="index"/> (its own, or the one of the
+        /// How the path turns when the loop unit that times <paramref name="index"/> (its own, or the one of the
         /// member it rides as loop-synced debris) flies every launch turned with the planet
-        /// (<see cref="LoopTurnBackBodies.TurnsWithGround"/>). Pure.
+        /// (<see cref="LoopTurnBackBodies.PathTurn"/>); null when it does not. Pure.
         /// </summary>
-        internal static bool UnitTurnsWithGround(
+        internal static LoopPathTurn UnitPathTurn(
             int index, IReadOnlyList<IPlaybackTrajectory> trajectories, LoopUnitSet units)
         {
             return units != null
                 && units.TryGetUnitForMember(ResolveKnobClockIndex(index, trajectories, units), out LoopUnit unit)
-                && unit.Launches.TurnsWithGround;
+                ? unit.Launches.PathTurn : null;
         }
 
         /// <summary>

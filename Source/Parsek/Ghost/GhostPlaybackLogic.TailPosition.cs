@@ -525,24 +525,24 @@ namespace Parsek
         /// (<paramref name="isReplay"/>), 0 otherwise or when the leg is not turned
         /// (<see cref="ResolveTailTurnBody"/>). <paramref name="bodyFixedShiftSeconds"/> is the replay's phasing derotation
         /// of its recorded points (identity at 0), added so the turned tail stays on the points
-        /// it continues. <paramref name="turnsWithGround"/>: the loop turns the whole flight
-        /// (<see cref="LoopTurnBackBodies.TurnsWithGround"/>), so every leg does, a recorded orbit
-        /// included. Pure apart from the moon read.
+        /// it continues. <paramref name="pathTurn"/>: the loop turns the whole flight
+        /// (<see cref="LoopTurnBackBodies.PathTurn"/>), so every leg does, a recorded orbit
+        /// included, by the share the path takes at the leg's body. Pure apart from the moon read.
         /// </summary>
         internal static double ResolveTailPlanetTurnSeconds(
             IPlaybackTrajectory traj, OrbitSegment segment, bool isReplay,
             double playbackUT, double currentUT, double bodyFixedShiftSeconds = 0.0,
-            bool turnsWithGround = false)
+            LoopPathTurn pathTurn = null)
         {
             if (!isReplay)
                 return 0.0;
-            double offset = playbackUT - currentUT
+            double offset = (playbackUT - currentUT) * (pathTurn != null ? pathTurn.ShareAt(segment.bodyName) : 1.0)
                 + (double.IsNaN(bodyFixedShiftSeconds) || double.IsInfinity(bodyFixedShiftSeconds)
                     ? 0.0 : bodyFixedShiftSeconds);
             if (double.IsNaN(offset) || double.IsInfinity(offset)
                 || System.Math.Abs(offset) < TailPlanetTurnMinSeconds)
                 return 0.0;
-            return turnsWithGround || ResolveTailTurnBody(traj, segment) != null ? offset : 0.0;
+            return pathTurn != null || ResolveTailTurnBody(traj, segment) != null ? offset : 0.0;
         }
 
         /// <summary>A rigid turn about the planet's spin axis through its centre.</summary>

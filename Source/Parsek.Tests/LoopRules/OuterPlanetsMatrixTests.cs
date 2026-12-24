@@ -37,7 +37,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.GroundToOrbit, Route, "tal-ground-orbit").Refused("MissingRouteProof"),
             Row(Situations.GroundToOrbit, Loop, "hale-ground-orbit").Meets(),
             Row(Situations.GroundToOrbit, Route, "hale-ground-orbit").Refused("MissingRouteProof"),
-            Row(Situations.GroundToStation, Loop, "slate-ground-station").Gap(S2, Jump(32500)),
+            Row(Situations.GroundToStation, Loop, "slate-ground-station").Gap(GoneAtDock, Parts(660), Seen(10)),
             Row(Situations.GroundToStation, Route, "slate-ground-station").Refused("UndockedStartOrigin"),
             Row(Situations.GroundToStation, Loop, "tekto-ground-station-tilted").Gap(GoneAtDock, Parts(660), Seen(10)),
             Row(Situations.GroundToStation, Route, "tekto-ground-station-tilted").Refused("UndockedStartOrigin"),
