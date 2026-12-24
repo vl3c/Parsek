@@ -69,7 +69,7 @@ namespace Parsek.Logistics
 
             // Pure crossing-to-seconds math (gate-safe; reads only LoopUnit accessors).
             bool ok = RouteLoopClock.TryComputeSecondsToNextDockCrossing(
-                unit, nowUT, route.RecordedDockUT, route.LastObservedLoopCycleIndex, out seconds);
+                unit, nowUT, route.RecordedDockUT, LastCycleWithoutDelivery(route, unit), out seconds);
             if (!ok)
             {
                 ParsekLog.VerboseRateLimited(Tag, "next-cross-" + route.Id,

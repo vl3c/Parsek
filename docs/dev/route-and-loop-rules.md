@@ -78,6 +78,13 @@ Loops and routes that already run take new timing at once, from their next launc
 | **Decided** | A flight that went off directly from the launch or landed directly on arrival gets a path between the planets that is aimed for its ground (12-23 20:29). Where that cannot be done for a landing, the recorded way in is turned to its place (12-23 21:15). No wait at the edge of a planet's space on either side: for a direct landing the turned way in replaced it (12-23 21:15), for a start straight from the launch the launch time and the turned way out did (12-24 11:12 and 11:15). | Same as loops (12-23 21:04). "If we can remove the SOI wait then it should be replaced": the ship circles at the planet it leaves and at its target instead (12-23 20:21). |
 | **Open** | | What the 2% is measured on. Today it is 2% of the speed of Station A's orbit, per trip. |
 
+When a route ship leaves (routes only; a loop delivers nothing):
+
+| | |
+|---|---|
+| **Decided** | "make sure that sending stops when the destination is full of delivered resources; the point of supply routes is to keep it topped up" (12-24 11:02). |
+| **Today** | A ship leaves only when some stop has room that the ships already on the way will not fill, of this route or of others. Nor does it leave when the start station has less than the stops have room for, or needs it for a ship that left earlier. Otherwise that run is held, no ship is drawn for it, and the next one is checked again. On arrival the station takes what fits then, and the depot pays only for that. |
+
 One launch planner serves both (12-23 19:09). Recordings themselves are never changed.
 
 ## How often a route sends a ship
@@ -101,8 +108,8 @@ i actually prefer one ship at a time for the Mun, it looks better on the map". G
 - A player can make a route rarer still with "Every N" (Advanced mode).
 - Loops are not affected: a loop starts a copy at every launch that fits.
 
-**Today**: one ship at a time everywhere, and a run is held while nothing it brings fits anywhere. Ships that overlap between planets are not
-built, so neither is counting what is under way on the same route.
+**Today**: one ship at a time everywhere. Every launch is checked against the room that ships under way leave and against what the start station
+has (since 12-24); the ship of a held run is not shown. Ships that overlap between planets are not built.
 
 ## Ghosts for loops, real ships for routes
 
@@ -179,7 +186,7 @@ the loop that stops while its station is moved or gone, with its message (12-10 
 at the place its station has then, so the ship arrives on time and where the station is. The docked pair is hidden while the real station
 stands there, and the ship is drawn again after its undock. While the station is moved or gone the loop keeps its launches, timed by the station's recorded
 orbit, and docks at the recorded place; nothing stops and there is no message. No loop draws a ghost of a station from another mission before the dock; only the
-docked pair is in the recording of the ship. Routes do what the table says, apart from the cargo of ships that are already under way.
+docked pair is in the recording of the ship. Routes do what the table says, and no ship leaves for a full station.
 
 ## One general rule (2026-12-24)
 

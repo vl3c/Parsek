@@ -734,7 +734,7 @@ namespace Parsek
             Parsek.MapRender.RenderCompositionRecorder.NotePlan(
                 "TrackingStation", signature, builtLoopUnits, committed, unioned, routeSelectUT);
             cachedLoopUnits = MissionLoopUnitBuilder.ResolveLiveUnits(
-                "TrackingStation", builtLoopUnits, cachedLoopUnits, routeSelectUT, committed);
+                "TrackingStation", builtLoopUnits, cachedLoopUnits, routeSelectUT, committed, unioned);
         }
 
         void OnGUI()

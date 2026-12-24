@@ -168,7 +168,7 @@ namespace Parsek.Tests.Logistics
                 ReadSource("Source/Parsek/Logistics/LiveRouteRuntimeEnvironment.cs"),
                 "private bool OriginProvenanceHasCargo(");
             Assert.Contains("RoutePickupSourceGate.OriginCoversNetOfOtherRoutes(", body);
-            Assert.Contains("RouteStore.OtherRoutesReservedFor(routeId, originPid, name)", body);
+            Assert.Contains("RouteStore.OtherRoutesReservedFor(routeId, originPid, name, runId)", body);
             Assert.DoesNotContain("RouteOriginCargoCheck.HasRequired(", body);
         }
 
