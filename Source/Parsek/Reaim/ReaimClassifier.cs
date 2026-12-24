@@ -54,6 +54,10 @@ namespace Parsek.Reaim
         // RecordedDepartureUT is then the burn. Null on every other plan.
         public KeptFirstLeg KeptLeg;
 
+        // Set by MissionLoopUnitBuilder when the flight round the common ancestor is in more than one recording
+        // (TryReadCutTransfer): the recordings that share it. Null on every other plan.
+        public ReaimFlightRows FlightRows;
+
         // True on a parking-orbit departure whose arrival no descent trigger times: the clock then plays the
         // arrival at its recorded times, so each window solves its transfer for the recorded flight time
         // first and the drawn arrival stays in step with it. Stamped by MissionLoopUnitBuilder

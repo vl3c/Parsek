@@ -541,6 +541,7 @@ namespace Parsek.Reaim
             FlushPendingLogLinesIfVisible();
 
             string memberId = member.MemberId;
+            memberSegments = ReaimFlightRows.BuiltFrom(plan.FlightRows, memberId, memberSegments);
             var key = (memberId, member.Digest, window);
             if (cacheByKey.TryGetValue(key, out entry) && entry.Resolved)
             {
@@ -594,6 +595,7 @@ namespace Parsek.Reaim
                             built = TurnOnlyTheWayIn(memberId, memberSegments, plan, window, ref orbitArrivalTurnDeg);
                     }
                     built = AimedAtItsMoon(memberId, built, plan, window, orbitArrivalTurnDeg);
+                    built = ReaimFlightRows.PartOf(plan.FlightRows, memberId, built);
                 }
             }
             catch (Exception ex)
