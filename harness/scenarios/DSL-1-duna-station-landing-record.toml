@@ -1,0 +1,167 @@
+schema = 1
+id = "DSL-1-duna-station-landing-record"
+# =====================================================================================
+# DSL-1: the last part of a flight between planets with a docked stop (plan row T5.0d,
+# docs/dev/plans/plan-routes-1-0-6.md; situation "dock then landing at a planet" of
+# docs/dev/plans/plan-one-wait-schedule.md commit 6). THE RECORDING IS THE PRODUCT.
+#
+# THE WHOLE FLIGHT, one tree: ground at Kerbin -> Duna -> dock with `Depot Station Duna I`
+# (cargo delivered, UT 72353218.8) -> undock (UT 72353267.2) -> ONE MORE LAP ROUND DUNA ->
+# LANDING ON DUNA. Everything up to the undock is the owner's own recorded flight
+# (`interbody-route-recorded`, tree 3daf0cff); this lane flies only the part in capitals.
+#
+# THE HOST `duna-depot-undocked` (harness/tools/build_duna_depot_undocked.py) is that save
+# at UT 72353500 with that one flight in it: the ship 117 m from the station it left,
+# active, its tree committed and finished. As in B36, the seam sends NO StopRecording and
+# NO DiscardTree: OnFlightReady's committed-spawned restore takes the tree back and
+# StartRecording answers `already=true`, so the new part joins the flight.
+#
+# HARVEST, right after a green flight, from the run's own snapshot, never `--force`:
+#   python tools/harvest_bdock_station.py --save-dir results/<runId>_save
+#       --target-name duna-station-landing-recorded --expect-situation LANDED --keep-parsek
+# READ BY: the one-schedule tests for a docked stop before a landing at another planet
+# (plan-one-wait-schedule commit 6), the route planner's "delivers, goes on, lands" row
+# (T5.0d / T5.12 family) and the loop lanes on them.
+#
+# THE FLIGHT. b51_park_landing: the B5 machine's start gate, its park dwell on rails (4900 s,
+# one 4,795 s lap, so the recording holds a real lap between the undock and the deorbit) and
+# B17L's landing tail with its flown values (MechJeb untargeted, rails down to 60 km, a
+# settled hold, the commit on the ground).
+#
+# DELTA-V. The ship is a Kerbal X upper stage: 8.33 t without propellant, Poodle, Isp 350 s.
+# As saved it holds 1.43 t, 547 m/s, which is not a landing. [[fixture.liveState]] fills its
+# Rockomax8BW (360 / 440, 4.0 t): 1,346 m/s. Needed from the 240 km orbit: about 130 to
+# deorbit, then between 780 (drag of a 3,300 kg/m2 craft on a 17 degree entry) and 1,180
+# (no drag at all, 100 of it gravity). The tank ends below what it held at the undock, so
+# the recorded trip reads as burning fuel, not as gaining any.
+#
+# THE CRAFT HAS NO LEGS AND NO CHUTES: it sits down on the Poodle's bell (2.5 m wide,
+# at MechJeb's 0.5 m/s), as B17L's DD1 did on its Terrier. An antenna torn off in the air
+# is a debris row, which the windows below allow. If it tips over after touchdown the
+# settled gate still passes once it lies still, and the recording is as good.
+#
+# DRY-CHECKED: the orbit against the gate (a = 559.9 km: periapsis 234.9 km, apoapsis
+# 244.9 km, e 0.0089), the propellant above, and every required pattern against its line in
+# archived logs of B36 and B17L (harness/missions/lib/test_b51_park_landing.py holds them).
+# EXPECTATIONS are a reading flight's: windows wide, structure report-only.
+# =====================================================================================
+tier = "operator"
+description = "AUTHORED 2026-12-24, NEVER FLOWN. Flies the last part of the owner's recorded Kerbin -> Duna supply flight: from the host `duna-depot-undocked` (just undocked from Depot Station Duna I) the committed tree is taken up again, the ship waits one lap on rails and MechJeb lands it on Duna. One recorded flight then reads ground, docked delivery round another planet, landing there. Produces the `duna-station-landing-recorded` fixture (plan-routes-1-0-6 T5.0d)."
+instanceProfile = "stock-minimal"
+tags = ["DSL-1", "duna", "station", "landing", "orbit-start", "tree-continuation", "commit", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/duna-depot-undocked"
+injectedRecordings = "none"
+craft              = []
+
+[[fixture.liveState]]
+pid = 1567898946
+partResources = [{ part = "Rockomax8BW", resources = { LiquidFuel = 360, Oxidizer = 440 } }]
+
+[driver]
+kind    = "autopilot"
+mission = "b51_park_landing"
+
+# No StopRecording / DiscardTree (B36): they would suppress the restore this lane needs.
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
+  { cmd = "StartRecording",                                                      expect = "OK" },
+  { phase = "mission",  expect = "MISSION-OK", budget = 2700 },
+  { cmd = "FlushAndQuit",                                                        expect = "OK" },
+]
+
+[driver.missionParams]
+homeBodyName                    = "Duna"
+targetBodyName                  = "Duna"
+startInOrbit                    = true
+startInPark                     = true
+startInOrbitMinPeriapsisMeters  = 200000
+startInOrbitMaxApoapsisMeters   = 280000
+startInOrbitMaxEccentricity     = 0.05
+startInOrbitSituations          = ["ORBITING"]
+startInOrbitDebounceFrames      = 3
+startInOrbitSettleSeconds       = 120
+captureEnabled                  = true
+parkMinPeriapsisMeters          = 120000
+parkMaxApoapsisMeters           = 400000
+parkMaxEccentricity             = 0.1
+parkMaxAngularVelocityRadPerSec = 0.05
+parkSituations                  = ["ORBITING"]
+parkDwellSeconds                = 4900
+parkDwellOnRails                = true
+parkDebounceFrames              = 3
+parkTimeoutSeconds              = 6000
+commitTimeoutSeconds            = 300
+frozenTelemetrySamples          = 10
+# B17L's landing tail.
+landingEnabled                  = true
+descentTimeoutSeconds           = 8000
+landingTouchdownSpeedMps        = 0.5
+landingDeployGears              = false
+landingDeployChutes             = false
+landingRcsAdjustment            = false
+descentAirRailsFloorMeters      = 60000
+landingProgressWindowSeconds    = 1800
+landingProgressMinDropMeters    = 5000
+landedSituations                = ["LANDED", "SPLASHED"]
+landedMaxVerticalSpeedMps       = 1.0
+landedMaxHorizontalSpeedMps     = 0.5
+landedDwellSeconds              = 30
+landedDebounceFrames            = 3
+landedTimeoutSeconds            = 600
+landedSurfaceClassMark          = true
+
+[dimensionsCovered]
+D1  = ["commit-in-foreign-soi", "commit-landed-foreign-body"]
+D4  = ["atmospheric", "exo-propulsive", "exo-ballistic"]
+D14 = ["duna", "warp-rails", "scene-flight", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The host's 13 plus what the new part adds (its resumed row split into coast, deorbit,
+# descent and surface, and a torn-off part or two). Pinned after the first green flight.
+count = { min = 13, max = 26 }
+
+[expectations.logContracts]
+required = [
+  "TryRestoreCommittedTreeForSpawnedActiveVessel: restored tree 'Duna Supply 1'",
+  "startrecording recordingId=[\\w-]+ already=true",
+  "CommitTreeFlight: starting tree commit at UT=",
+  # Over 20 recordings the commit prints one line for the root instead of one per recording.
+  "CommitTreeFlight terminal: rec=[\\w-]+ terminalState=(?:Landed terminalOrbitBody=Duna|\\w+ terminalOrbitBody=\\w+ \\(root; summary of )",
+]
+forbidden = [
+  "startrecording recordingId=[\\w-]+ already=false",
+  "discardtree discarded=true",
+  "SOI change boundary suppressed in tree mode: Duna to \\w+",
+  "\\[Parsek\\]\\[ERROR\\]",
+]
+
+[expectations.rewind]
+rewindPoints  = { max = 0 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[expectations.recordings.structure]
+# Report-only until the first green flight is read.
+trees          = { min = 1, max = 1 }
+committedTrees = { min = 1, max = 1 }
+recordings     = { min = 13, max = 26 }
+terminalStates = { Landed = { min = 1 } }
+branchPoints   = { Dock = { min = 1, max = 1 }, Undock = { min = 1, max = 1 } }
+
+[runtime]
+# LoadGame 300 + mission 2700 (a rails lap, a deorbit coast on rails, about ten minutes of
+# air and touchdown at 1x, the hold) + the fast verbs.
+budgetSeconds = 3300
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""
