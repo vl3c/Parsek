@@ -50,7 +50,7 @@ namespace Parsek
         private Transform viewerEye;
         private bool readingsSeen;
 
-        internal string Key { get; private set; }
+        internal GhostCabinSpec Spec { get; private set; }
         internal string InteriorName { get; private set; }
         internal bool Alive => root != null && interior != null && viewerEye != null;
 
@@ -72,7 +72,7 @@ namespace Parsek
             if (InternalSpace.Instance == null) { reason = "no-internal-space"; return null; }
             InternalModel prefab = PartLoader.GetInternalPart(spec.InteriorName);
             if (prefab == null) { reason = "no-interior"; return null; }
-            var cabin = new GhostCabin { Key = spec.Key, InteriorName = spec.InteriorName };
+            var cabin = new GhostCabin { Spec = spec, InteriorName = spec.InteriorName };
             try
             {
                 reason = cabin.BuildCore(spec, prefab);

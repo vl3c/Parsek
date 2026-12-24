@@ -509,7 +509,7 @@ Todo HULLCAM-CAMERAS-IN-WATCH, HullcamVDS Continued 0.2.2.6 (commit 92696bb3), r
 **Not shown.** Zoom, filter and camera choice are the watcher's own; what the pilot looked through on the flight is not recorded. The mod's telescope science is untouched.
 
 ## Cockpit mods in the cabin (IVA) view of a Watch
-Todo IVA-VIEW-IN-WATCH, `design-far-watch.md` 7.9. A cabin whose interior a mod replaces or adds is shown like a stock one, by the interior's name in the part config. Parsek removes every script of its copy, because those of RasterPropMonitor, MOARdV's Avionics Systems and Free IVA read the active vessel, so their screens stay blank and their switches do nothing. Props placed in a part's own `INTERNAL` node (not in the interior's config) are left out.
+Todo IVA-VIEW-IN-WATCH, `design-far-watch.md` 7.9. A cabin whose interior a mod replaces or adds is shown like a stock one, by the interior's name in the part config. Parsek removes every script of its copy, because those of RasterPropMonitor, MOARdV's Avionics Systems and Free IVA read the active vessel, so their screens stay blank and their switches do nothing. Props, offset or scale written in a part's own `INTERNAL` node (not in the interior's config) are ignored; no pack looked at uses them.
 
 ## StageRecovery - recovered stages end Recovered
 StageRecovery (linuxgurugamer, assembly `StageRecovery`) listens on `onVesselWillDestroy`. When KSP deletes an unloaded stage in the home body's atmosphere (or StageRecovery pre-recovers a crewed one and then calls `Vessel.Die`), it pays the stage's value with `Funding.AddFunds(..., TransactionReasons.VesselRecovery)`, returns its crew to the roster and fires `onVesselRecovered(protoVessel, false)`, all before the vessel is gone.

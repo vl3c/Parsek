@@ -52,6 +52,15 @@ namespace Parsek
             count = usable.Count;
         }
 
+        /// <summary>Turns the head in the shown cabin as far as it goes; false with no cabin chosen
+        /// or another word than up, down, left, right, ahead.</summary>
+        internal bool TryTurnCabinHeadForSeam(string direction, out float pitch, out float yaw)
+        {
+            pitch = yaw = 0f;
+            return mountedChoice != null && mountedChoice.Cabin != null
+                && cabinView.TryTurnHeadToLimit(direction, out pitch, out yaw);
+        }
+
         /// <summary>
         /// V's step among the mounted cameras. False when this press is the plain Free / Horizon
         /// toggle, which the caller then does.
@@ -261,7 +270,10 @@ namespace Parsek
             }
             StepMountedZoom();
             if (!WriteMountedView(part))
+            {
+                cabinView.SetShown(false); // no cabin over a picture that is not its own
                 return;
+            }
             mountedFrame = Time.frameCount;
             if (!mountedShown)
             {

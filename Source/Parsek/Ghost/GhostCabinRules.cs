@@ -17,8 +17,15 @@ namespace Parsek
         /// <summary>Whose eyes the view uses: a place in <see cref="Crew"/>, and the seat of that number.</summary>
         internal int Viewer;
 
-        /// <summary>Two specs of one key show the same cabin with the same crew.</summary>
-        internal string Key => PartPid.ToString(CultureInfo.InvariantCulture) + "|" + InteriorName + "|" + string.Join("|", Crew.ToArray());
+        /// <summary>The same cabin with the same crew, so the one that is built can stay.</summary>
+        internal bool SameCabin(GhostCabinSpec other)
+        {
+            if (ReferenceEquals(this, other)) return true;
+            if (other == null || PartPid != other.PartPid || InteriorName != other.InteriorName || Crew.Count != other.Crew.Count) return false;
+            for (int i = 0; i < Crew.Count; i++)
+                if (Crew[i] != other.Crew[i]) return false;
+            return true;
+        }
     }
 
     /// <summary>

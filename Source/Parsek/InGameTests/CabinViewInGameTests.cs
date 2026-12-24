@@ -65,7 +65,10 @@ namespace Parsek.InGameTests
             InternalModel stock = part.internalModel;
             int seated = stock.seats.FindIndex(s => s.kerbalRef != null);
             Kerbal viewer = stock.seats[seated].kerbalRef;
-            if (viewer.state != Kerbal.States.ALIVE) InGameAssert.Skip("the kerbal is not ready");
+            // Stock's kerbal answers a few seconds after its start (Kerbal.Start, the portrait's static).
+            for (float until = Time.realtimeSinceStartup + 20f; viewer != null && viewer.state != Kerbal.States.ALIVE && Time.realtimeSinceStartup < until;)
+                yield return null;
+            InGameAssert.IsTrue(viewer != null && viewer.state == Kerbal.States.ALIVE, "the kerbal in the seat is ready");
             var spec = new GhostCabinSpec { PartPid = part.persistentId, PartName = part.partInfo.name, InteriorName = GhostCabin.InteriorOfPart(part.partInfo.name), Viewer = seated };
             foreach (InternalSeat seat in stock.seats)
                 spec.Crew.Add(seat.crew != null ? seat.crew.name : null);
@@ -76,8 +79,8 @@ namespace Parsek.InGameTests
             {
                 cabin = GhostCabin.Build(spec, out string reason);
                 InGameAssert.IsTrue(cabin != null, "the cabin builds: " + reason);
-                float until = Time.realtimeSinceStartup + 3f; // stock's hands ease in
-                while (Time.realtimeSinceStartup < until) yield return null;
+                float eased = Time.realtimeSinceStartup + 3f; // stock's hands ease in
+                while (Time.realtimeSinceStartup < eased) yield return null;
                 yield return new WaitForEndOfFrame();
                 GhostCabinReadings readings = WatchCabinView.ReadingsAt(ship.mainBody, part.transform.position, part.transform.rotation,
                     (Vector3)ship.srf_velocity, FlightInputHandler.state.mainThrottle);

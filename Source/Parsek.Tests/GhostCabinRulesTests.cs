@@ -54,9 +54,9 @@ namespace Parsek.Tests
         {
             GhostCabinSpec One(string pid, params string[] crew) =>
                 GhostCabinRules.ReadCabins(Ship(PartNode("pod", pid, crew)), name => name, Interior)[0];
-            Assert.Equal(One("1", "A", "B").Key, One("1", "A", "B").Key);
-            Assert.NotEqual(One("1", "A", "B").Key, One("2", "A", "B").Key);
-            Assert.NotEqual(One("1", "A", "B").Key, One("1", "A").Key);
+            Assert.True(One("1", "A", "B").SameCabin(One("1", "A", "B")));
+            Assert.False(One("1", "A", "B").SameCabin(One("2", "A", "B")));
+            Assert.False(One("1", "A", "B").SameCabin(One("1", "A")));
         }
 
         [Fact]

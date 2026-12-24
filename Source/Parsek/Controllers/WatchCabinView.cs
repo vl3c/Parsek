@@ -98,7 +98,7 @@ namespace Parsek
         internal bool Ensure(WatchMountedCamera entry)
         {
             GhostCabinSpec spec = entry.Cabin;
-            if (cabin != null && cabin.Alive && camera != null && cabin.Key == spec.Key)
+            if (cabin != null && cabin.Alive && camera != null && spec.SameCabin(cabin.Spec))
             {
                 SetShown(true);
                 return true;
@@ -182,6 +182,24 @@ namespace Parsek
                 if (GameSettings.CAMERA_RESET.GetKeyDown(true)) ResetLook();
             }
             TurnHead(pitchStep, yawStep);
+        }
+
+        internal bool TryTurnHeadToLimit(string direction, out float newPitch, out float newYaw)
+        {
+            const float Far = 360f;
+            bool known = true;
+            switch (direction)
+            {
+                case "up": TurnHead(-Far, 0f); break;
+                case "down": TurnHead(Far, 0f); break;
+                case "left": TurnHead(0f, -Far); break;
+                case "right": TurnHead(0f, Far); break;
+                case "ahead": ResetLook(); break;
+                default: known = false; break;
+            }
+            newPitch = pitch;
+            newYaw = yaw;
+            return known;
         }
 
         internal void TurnHead(float pitchStep, float yawStep)

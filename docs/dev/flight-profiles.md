@@ -1905,7 +1905,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 
 | lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
 |---|---|---|---|---|---|---|---|
-| IVA-1-cabin-view-watch-rewatch | operator | eva2-lko-crewed | seam | Kerbin | rewind-to-launch, reload, save, warp +1 | CabinView | NEVER FLOWN |
+| IVA-1-cabin-view-watch-rewatch | operator | eva2-lko-crewed | seam | Kerbin | rewind-to-launch, reload, save, warp +1 | CabinView | NOT YET GREEN |
 
 ### KB (5)
 
