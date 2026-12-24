@@ -1,6 +1,6 @@
 // Random routes: every place is worked out again, by itself, at every launch and dock.
 //   node check/random-routes.js 300 [stock|opm] [seed]
-eval(require("./rules.js")());
+require("./rules.js")();
 useSystem(process.argv[3] || "stock");
 
 const f = (s) =>

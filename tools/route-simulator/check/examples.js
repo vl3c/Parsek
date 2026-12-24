@@ -4,7 +4,7 @@
 //   node check/examples.js --write  write examples.json again, after a change that was meant
 const fs = require("fs"),
   path = require("path");
-eval(require("./rules.js")());
+require("./rules.js")();
 const FILE = path.join(__dirname, "examples.json"),
   RUNS = 4,
   one = (v) => Math.round(v * 10) / 10;

@@ -5,7 +5,7 @@ const fs = require("fs"),
   path = require("path"),
   FILE = path.join(__dirname, "..", "src", "pairs.json"),
   all = JSON.parse(fs.readFileSync(FILE, "utf8"));
-eval(require("./rules.js")("model.js"));
+require("./rules.js")("model.js");
 useSystem(process.argv[2] || "stock");
 const circling = [],
   exactWindow = [];

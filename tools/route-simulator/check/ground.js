@@ -1,5 +1,5 @@
 // Ground launches of the detail view, checked with a second way to find the station: step along its orbit second by second.
-eval(require("./rules.js")("model.js", "ground.js"));
+require("./rules.js")("model.js", "ground.js");
 // place of a station: radius and angle by adding up equal areas, from the lowest point on
 function walk(c, seconds) {
   const e = c.eB,
