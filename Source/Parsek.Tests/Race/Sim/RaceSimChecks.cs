@@ -431,7 +431,8 @@ namespace Parsek.Tests.Race.Sim
             foreach (int seq in r.Own.Keys.ToArray())
             {
                 string name = RaceFileNames.Standing(seq), path = RacePaths.SharedStandings(r.Machine.PlayerId) + "/" + name;
-                if (r.Lost.Contains(RacePaths.OwnStanding(seq)) || r.Machine.Files.Files.ContainsKey(RacePaths.OwnStanding(seq)) || deletes && !IsSharedSeat(path) && !IsOfUse(path))
+                if (r.Lost.Contains(RacePaths.OwnStanding(seq)) || r.Machine.Files.Files.ContainsKey(RacePaths.OwnStanding(seq))
+                    || deletes && r.Sent.Contains(path) && !IsSharedSeat(path) && !IsOfUse(path))
                     continue;
                 if (r.Sent.Contains(path) && !r.WasKilled)
                     throw new SimFailure("renumbered", r.Machine.Name + " took back " + name + ", which is out");
@@ -635,7 +636,7 @@ namespace Parsek.Tests.Race.Sim
                 string shared = RacePaths.SharedPlayer(verdict.PlayerId);
                 string[] named = Named(verdict.Shared).Distinct().ToArray();
                 int here = named.Count(path => m.Files.Files.ContainsKey(verdict.CacheDir + path.Substring(shared.Length)));
-                // What came in the last frame is counted in the next.
+                // What came in is counted in the next frame, which can be in the next scene.
                 bool isRight = verdict.FilesDone == here || m.IsAtWork && verdict.FilesDone < here;
                 if (!isRight || verdict.FilesTotal != named.Length)
                     throw new SimFailure("count", string.Format(CultureInfo.InvariantCulture, "{0} counts {1} of {2} files of {3}, and {4} of {5} are there",
