@@ -258,7 +258,7 @@ namespace Parsek.Tests.LoopRules
             ParsekLog.TestSinkForTesting = log.Add;
             LoopFlight l = LoopFlight.FromStore(world, f.Name).Loop();
             Assert.True(l.Refusal == null, l.Refusal);
-            Assert.Contains(log, s => s.Contains("stay=["));
+            Assert.Contains(log, s => s.Contains("stay=[") && !s.Contains("stay=[none"));
             Assert.DoesNotContain(log, s => s.Contains("asked beside"));
         }
 

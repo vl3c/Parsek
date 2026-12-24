@@ -153,12 +153,12 @@ namespace Parsek.Tests
             Assert.Equal("0..5 7.5..40", Free());
         }
 
-        private LapsBesideOtherShips Read()
+        private LapsBesideOtherShips Read(params int[] own)
         {
             var windows = new Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow>();
             for (int i = 0; i < rows.Count; i++)
                 windows[i] = new GhostPlaybackLogic.LoopUnit.MemberWindow(rows[i].StartUT, rows[i].EndUT);
-            return LapsBesideOtherShips.Read(rows, windows, new HashSet<int> { 0 }, branches, _ => Mu);
+            return LapsBesideOtherShips.Read(rows, windows, new HashSet<int>(own.Concat(new[] { 0 })), branches, _ => Mu);
         }
 
         private void ATugLeavesInTheOrbitAndComesBack()
@@ -184,6 +184,37 @@ namespace Parsek.Tests
             ATugLeavesInTheOrbitAndComesBack();
             Assert.Equal(expected, (Read().WaitNear(at * Lap, 0.0, 40.0 * Lap, laps * Lap, 30) / Lap).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture));
             Assert.Equal(double.NaN, Read().WaitNear(16.0 * Lap, 15.0 * Lap, 27.0 * Lap, laps * Lap, 30));
+        }
+
+        // catches: the clock held at the very end of a piece of the coast, where the ship is on physics again and would
+        // stand still for all its extra laps.
+        [Theory]
+        [InlineData(false, 0.44)]
+        [InlineData(true, 0.20)]
+        public void ACoastATugLeavesFrom_IsHeldWhereTheShipGoesRound(bool tug, double expected)
+        {
+            rows.Clear();
+            Recording first = Row("first", 0.0, 0.21), then = Row("then", 0.21, 0.95);
+            first.OrbitSegments.Add(Orbit(0.0, 0.20));
+            then.OrbitSegments.Add(Orbit(0.22, 0.88));
+            Section(first, SegmentEnvironment.ExoBallistic, 0.20, 0.21);
+            Section(then, SegmentEnvironment.ExoBallistic, 0.21, 0.22);
+            if (tug)
+            {
+                Row("tug", 0.21, 0.90).OrbitSegments.Add(Orbit(0.23, 0.88, 1.3 * Sma));
+                Branch(BranchPointType.JointBreak, 0.21, new[] { "first" }, "then", "tug");
+                Branch(BranchPointType.Dock, 0.90, new[] { "then", "tug" });
+            }
+            StationLadderCoast coast = StationLadderCoast.FromDirect(new DirectCoastQuery
+            {
+                Segments = new[] { first.OrbitSegments[0], then.OrbitSegments[0] }, UndockUT = -10.0, MeetingUT = 0.94 * Lap, StationBody = "Mun",
+                Limits = new BodyOrbitLimits { BodyName = "Mun", Radius = 200000.0, GravParameter = Mu, SoiRadius = 2429559.0 },
+                OriginPeriodSeconds = 0.9 * Lap, OriginToleranceSeconds = 10.0, DestinationPeriodSeconds = 1.31 * Lap,
+                DestinationToleranceSeconds = 10.0, SpanSeconds = 2.0 * Lap, Beside = tug ? Read(1) : null
+            }, out DirectCoastRefusal refusal, out string detail);
+            Assert.True(coast != null, refusal + " " + detail);
+            Assert.InRange(coast.HoldUT, expected * Lap - 2.0, expected * Lap + 1e-6);
+            Assert.Contains(rows.Take(2), r => GhostPlaybackLogic.MemberFliesOrbitAt(r, coast.HoldUT));
         }
 
         // Four laps of another lap are in place, thirty are not.

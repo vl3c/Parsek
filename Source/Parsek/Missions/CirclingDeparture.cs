@@ -192,7 +192,7 @@ namespace Parsek
         // Beside other ships the clock may wait only where each of them lets it.
         private void KeepOnly(List<(double StartUT, double EndUT)> parts)
         {
-            int kept = 0, part = 0, previous = -1;
+            int kept = 0, part = 0, previous = -1, previousPart = -1;
             for (int i = 0; i < instants.Count; i++)
             {
                 CirclingInstant instant = instants[i];
@@ -200,8 +200,10 @@ namespace Parsek
                     part++;
                 if (part == parts.Count || instant.UT < parts[part].StartUT)
                     continue;
-                instant.LinkedToPrevious &= previous == i - 1;
+                // Between two parts another ship comes, goes or burns.
+                instant.LinkedToPrevious &= previous == i - 1 && previousPart == part;
                 previous = i;
+                previousPart = part;
                 instants[kept++] = instant;
             }
             instants.RemoveRange(kept, instants.Count - kept);

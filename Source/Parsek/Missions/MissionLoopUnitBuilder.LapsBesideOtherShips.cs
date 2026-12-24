@@ -72,6 +72,15 @@ namespace Parsek
                     ids.UnionWith(bp.ParentRecordingIds ?? new List<string>());
                     ids.UnionWith(bp.ChildRecordingIds ?? new List<string>());
                 }
+            // A docked pair left alone and come back to goes on in another row.
+            for (int before = -1; before != ids.Count;)
+            {
+                before = ids.Count;
+                foreach (BranchPoint bp in request.Tree.BranchPoints)
+                    if (bp?.Type == BranchPointType.VesselSwitchContinuation && bp.ParentRecordingIds != null && bp.ChildRecordingIds != null
+                        && ids.Overlaps(bp.ParentRecordingIds))
+                        ids.UnionWith(bp.ChildRecordingIds);
+            }
             IReadOnlyList<Recording> committed = request.Committed;
             var vessels = new HashSet<string>();
             foreach (Recording rec in committed)

@@ -246,13 +246,15 @@ namespace Parsek
         private static OrbitSegment ChooseBesideOthers(
             in DirectCoastQuery q, in BodyOrbitLimits limits, int first, int last, ref double holdUT)
         {
+            // Inside the piece: at its very end the ship is on physics again and would stand still for all its laps.
+            const double insideSeconds = 1.0;
             double middle = holdUT;
             holdUT = double.NaN;
             OrbitSegment held = q.Segments[first];
             for (int i = first; i <= last; i++)
             {
                 OrbitSegment piece = q.Segments[i];
-                double near = q.Beside.WaitNear(middle, piece.startUT, piece.endUT,
+                double near = q.Beside.WaitNear(middle, piece.startUT + insideSeconds, piece.endUT - insideSeconds,
                     ReaimLoiterCompressor.OrbitalPeriod(piece.semiMajorAxis, limits.GravParameter), StationLadder.MaxExtraLaps);
                 if (double.IsNaN(near) || (!double.IsNaN(holdUT) && Math.Abs(near - middle) >= Math.Abs(holdUT - middle)))
                     continue;
