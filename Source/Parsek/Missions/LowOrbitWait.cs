@@ -178,7 +178,55 @@ namespace Parsek
             => ((MostMoreLaps(turnRate) + 1) * TwoPi + 4.0 * Tilt) / Math.Abs(Rate - turnRate);
 
         /// <summary>A lap of the circle, seconds.</summary>
-        internal double LapSeconds => TwoPi / Math.Abs(Rate);
+        internal double LapSeconds => recorded.HasValue
+            ? TwoPi * Math.Sqrt(recorded.Value.semiMajorAxis * recorded.Value.semiMajorAxis * recorded.Value.semiMajorAxis / gravParameter)
+            : TwoPi / Math.Abs(Rate);
+
+        /// <summary>True for a stretched or tilted orbit, which the ship leaves at the recorded place alone.</summary>
+        internal bool WholeLaps => recorded.HasValue;
+
+        // The orbit it goes round then.
+        private OrbitSegment? recorded;
+
+        /// <summary>The wait of whole laps at the end of <paramref name="orbit"/>, whatever its shape. Null when it does not
+        /// propagate. Pure.</summary>
+        internal static LowOrbitWait InWholeLaps(in OrbitSegment orbit, uint ship, double gravParameter)
+        {
+            LowOrbitWait wait = AtTheEndOf(orbit, ship, gravParameter);
+            if (wait != null)
+                wait.recorded = orbit;
+            return wait;
+        }
+
+        /// <summary>So many laps of the recorded orbit, for a wait in whole laps. Pure.</summary>
+        internal LadderCircling Laps(int laps)
+        {
+            OrbitSegment round = recorded.Value;
+            round.startUT = LeaveUT;
+            round.endUT = LeaveUT + laps * LapSeconds;
+            return new LadderCircling(LeaveUT, laps, LapSeconds, 0.0, round);
+        }
+
+        /// <summary>
+        /// The fewest laps of which one always ends with the ground within half of <paramref name="gapDeg"/> of any place it is
+        /// asked for, where it turns by <paramref name="degPerLap"/> in each; -1 when <paramref name="most"/> are not enough. Pure.
+        /// </summary>
+        internal static int LapsForEveryPlace(double degPerLap, double gapDeg, int most)
+        {
+            var stands = new List<double>();
+            for (int laps = 0; laps <= most; laps++)
+            {
+                double at = laps * degPerLap % 360.0;
+                stands.Add(at < 0.0 ? at + 360.0 : at);
+                stands.Sort();
+                double widest = stands[0] + 360.0 - stands[laps];
+                for (int i = 1; i <= laps; i++)
+                    widest = Math.Max(widest, stands[i] - stands[i - 1]);
+                if (widest <= gapDeg)
+                    return laps;
+            }
+            return -1;
+        }
 
         private double Tilt => Math.Acos(Math.Min(1.0, Math.Abs(normal.z)));
 

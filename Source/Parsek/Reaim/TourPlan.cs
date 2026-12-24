@@ -158,6 +158,10 @@ namespace Parsek.Reaim
         /// says when it leaves that orbit, and the ground it came from when it launches: the ship goes on round for the part
         /// of a lap between them.</summary>
         internal LowOrbitWait LowOrbit { get; private set; }
+        /// <summary>For a wait in whole laps: the most of them, and how much earlier or later than the moon alone says the ship then
+        /// leaves, so that both the moon and the launch site are exact.</summary>
+        internal int MostLowOrbitLaps { get; private set; }
+        internal double MostSiteShiftSeconds { get; private set; }
         /// <summary>The ground the wait is for, null without one.</summary>
         internal TourTie? LaunchGround { get; private set; }
 
@@ -295,7 +299,8 @@ namespace Parsek.Reaim
                     if (at == 0 && piece.HasExit && segments[0].bodyName == planet && run.Exists(s => s.bodyName != planet))
                     {
                         plan.PassesAMoonAtHome = true;
-                        plan.LowOrbit = LowOrbitBeforeTheMoon(piece, run, groundTouches, moonsMetByOthers, alone, bodies);
+                        plan.LowOrbit = LowOrbitBeforeTheMoon(piece, run, groundTouches, moonsMetByOthers, alone, bodies)
+                            ?? plan.LapsBeforeTheMoon(piece, run, groundTouches, moonsMetByOthers, alone, bodies);
                         if (plan.LowOrbit != null)
                         {
                             plan.LaunchGround = GroundTie(FirstIn(groundTouches, piece));
@@ -645,35 +650,72 @@ namespace Parsek.Reaim
             return rest;
         }
 
-        // The wait in the round, level orbit the ship left for the first moon it passes, where it came up from the ground of
-        // its planet before and stood nowhere since. Null without one, and where another ship flies there with it.
+        // The wait in the round, level orbit the ship left for the first moon it passes. Null without one.
         private static LowOrbitWait LowOrbitBeforeTheMoon(TourPiece piece, List<OrbitSegment> run,
             IReadOnlyList<KeyValuePair<string, double>> groundTouches, IReadOnlyList<KeyValuePair<string, double>> moonsMetByOthers,
             Func<double, double, bool, bool> alone, ITourBodies bodies)
         {
             int moon = run.FindIndex(s => s.bodyName != piece.Planet);
-            int low = run.FindLastIndex(moon - 1, s => LowOrbitWait.IsRound(s) && LowOrbitWait.IsLevel(s));
-            if (low < 0 || groundTouches == null || alone == null)
+            int low = moon <= 0 ? -1 : run.FindLastIndex(moon - 1, s => LowOrbitWait.IsRound(s) && LowOrbitWait.IsLevel(s));
+            if (low < 0 || !MayWaitAtTheEndOf(run[low], piece, groundTouches, moonsMetByOthers, alone, bodies))
                 return null;
-            double leaves = run[low].endUT;
+            TourBody planet = bodies.Find(piece.Planet);
+            LowOrbitWait wait = LowOrbitWait.AtTheEndOf(run[low], 0u, planet.Mu);
+            return wait != null && wait.MostSeconds(2.0 * Math.PI / planet.DaySeconds) <= MostLapsInLowOrbit * wait.LapSeconds ? wait : null;
+        }
+
+        // From a stretched or tilted orbit the ship leaves at the recorded place alone, so it goes round in whole laps, and what the
+        // launch site then still lacks is shared: the ship leaves a little off the best time, with all of it turned to
+        // where the moon is by then. The shortest lap it flew clear of the planet is the one it waits in.
+        private LowOrbitWait LapsBeforeTheMoon(TourPiece piece, List<OrbitSegment> run,
+            IReadOnlyList<KeyValuePair<string, double>> groundTouches, IReadOnlyList<KeyValuePair<string, double>> moonsMetByOthers,
+            Func<double, double, bool, bool> alone, ITourBodies bodies)
+        {
+            int moon = run.FindIndex(s => s.bodyName != piece.Planet), low = -1;
+            TourBody planet = bodies.Find(piece.Planet);
+            for (int i = 0; i < moon; i++)
+                if (!run[i].isPredicted && run[i].eccentricity < 1.0 && run[i].semiMajorAxis * (1.0 - run[i].eccentricity) > planet.ClearRadius
+                    && (low < 0 || run[i].semiMajorAxis <= SameLap * run[low].semiMajorAxis))
+                    low = i;
+            if (low < 0 || !(planet.ClearRadius > 0.0) || run.Exists(s => s.bodyName != piece.Planet && s.bodyName != run[moon].bodyName)
+                || !MayWaitAtTheEndOf(run[low], piece, groundTouches, moonsMetByOthers, alone, bodies))
+                return null;
+            LowOrbitWait wait = LowOrbitWait.InWholeLaps(run[low], 0u, planet.Mu);
+            double groundRate = 360.0 / planet.DaySeconds, moonRate = TourAimer.BearingRateDeg(bodies.Find(run[moon].bodyName));
+            double gap = 2.0 * MostOffForTheSiteDeg * Math.Abs(1.0 - groundRate / moonRate);
+            MostLowOrbitLaps = wait == null ? -1 : LowOrbitWait.LapsForEveryPlace(groundRate * wait.LapSeconds, gap, (int)MostLapsInLowOrbit);
+            MostSiteShiftSeconds = MostOffForTheSiteDeg / Math.Abs(moonRate);
+            return MostLowOrbitLaps >= 0 ? wait : null;
+        }
+
+        // How far the way out may be off its best direction for the launch site: a part of the corner a launch may have.
+        private const double MostOffForTheSiteDeg = 4.0;
+        // Orbits of one coast differ a little where the warp changed.
+        private const double SameLap = 1.0001;
+
+        // The ship came up from the ground of its planet before that orbit and stood nowhere since, no other ship met a moon before,
+        // and nothing else of the mission is there as it leaves. What stands on the ground counts: after the wait it would be
+        // turned off its place with the way out.
+        private static bool MayWaitAtTheEndOf(in OrbitSegment orbit, TourPiece piece,
+            IReadOnlyList<KeyValuePair<string, double>> groundTouches, IReadOnlyList<KeyValuePair<string, double>> moonsMetByOthers,
+            Func<double, double, bool, bool> alone, ITourBodies bodies)
+        {
+            if (groundTouches == null || alone == null)
+                return false;
             bool stood = false;
             foreach (KeyValuePair<string, double> touch in groundTouches)
             {
                 if (!(touch.Value >= piece.FromUT && touch.Value <= piece.UntilUT))
                     continue;
-                if (touch.Key != piece.Planet || touch.Value > run[low].startUT)
-                    return null;
+                if (touch.Key != piece.Planet || touch.Value > orbit.startUT)
+                    return false;
                 stood = true;
             }
             for (int i = 0; moonsMetByOthers != null && i < moonsMetByOthers.Count; i++)
-                if (moonsMetByOthers[i].Value <= leaves)
-                    return null;
-            // What stands on the ground counts here: after the wait it would be turned off its place with the way out.
-            TourBody planet = bodies.Find(piece.Planet);
-            if (!stood || !(Math.Abs(planet.DaySeconds) > 0.0) || !alone(leaves - AloneSeconds, leaves + AloneSeconds, false))
-                return null;
-            LowOrbitWait wait = LowOrbitWait.AtTheEndOf(run[low], 0u, planet.Mu);
-            return wait != null && wait.MostSeconds(2.0 * Math.PI / planet.DaySeconds) <= MostLapsInLowOrbit * wait.LapSeconds ? wait : null;
+                if (moonsMetByOthers[i].Value <= orbit.endUT)
+                    return false;
+            return stood && Math.Abs(bodies.Find(piece.Planet).DaySeconds) > 0.0
+                && alone(orbit.endUT - AloneSeconds, orbit.endUT + AloneSeconds, false);
         }
 
         // High up the ship hardly moves over the ground, and the place it waits for takes days to come: then the days of

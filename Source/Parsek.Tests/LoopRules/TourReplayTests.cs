@@ -48,6 +48,7 @@ namespace Parsek.Tests.LoopRules
         [InlineData("kerbin-duna-orbit-sun-orbit")]
         [InlineData("kerbin-eve-orbit-duna-orbit-and-back")]
         [InlineData("kerbin-past-mun-duna")]
+        [InlineData("kerbin-tilted-past-mun-duna")]
         public void EveryLaunch_KeepsTheRules(string name)
         {
             LoopFlight flight = Looped(name);
@@ -150,7 +151,7 @@ namespace Parsek.Tests.LoopRules
             JoinsTheTwoHalves(Looped(name), stays);
         }
 
-        private void JoinsTheTwoHalves(LoopFlight flight, int stays)
+        private void JoinsTheTwoHalves(LoopFlight flight, int stays, bool wholeLaps = false)
         {
             var probe = new ReplayProbe(flight);
             var first = LaunchTable.First(flight.Unit, 3);
@@ -158,10 +159,14 @@ namespace Parsek.Tests.LoopRules
             {
                 Assert.True(flight.Unit.RelaunchSchedule.TryGetLaunchTiming(launch, out LaunchTimingEntry timing));
                 var parts = timing.Inserts.Where(w => w.Circling).ToList();
-                Assert.Equal(stays, parts.Count);
+                Assert.InRange(parts.Count, wholeLaps ? 0 : stays, stays);
                 foreach (LoopInsert part in parts)
                 {
-                    Assert.InRange(part.Seconds, 0.0, part.LapSeconds);
+                    double laps = part.Seconds / part.LapSeconds;
+                    if (wholeLaps)
+                        Assert.Equal(Math.Round(laps), laps, 9);
+                    else
+                        Assert.InRange(laps, 0.0, 1.0);
                     double begins = first[launch].UT + GhostPlaybackLogic.CompressSpanUT(part.AtUT, timing.Cuts) - flight.Unit.SpanStartUT
                         + timing.Inserts.Where(w => w.AtUT < part.AtUT).Sum(w => w.Seconds);
                     double speed = Math.Sqrt(flight.World.Bodies.GravParameter(part.Orbit.bodyName) / part.Orbit.semiMajorAxis);
@@ -184,11 +189,14 @@ namespace Parsek.Tests.LoopRules
 
         // Past the Mun on the way to Duna: the ship leaves at every window, within half a lap of the Mun of the best time, on the day the Mun
         // stands right; it launches from its own ground and goes on round its low orbit until the Mun is met.
-        [Fact]
-        public void PastTheMun_EveryWindowHasALaunchThatMeetsIt()
+        // Out of a tilted orbit it goes round in whole laps, and leaves a little off the best direction.
+        [Theory]
+        [InlineData("kerbin-past-mun-duna", false)]
+        [InlineData("kerbin-tilted-past-mun-duna", true)]
+        public void PastTheMun_EveryWindowHasALaunchThatMeetsIt(string name, bool wholeLaps)
         {
-            LoopFlight flight = Looped("kerbin-past-mun-duna");
-            JoinsTheTwoHalves(flight, 1);
+            LoopFlight flight = Looped(name);
+            JoinsTheTwoHalves(flight, 1, wholeLaps);
             double Lap(string body) => flight.World.Bodies.OrbitPeriod(body);
             double window = 1.0 / (1.0 / Lap("Kerbin") - 1.0 / Lap("Duna"));
             var at = LaunchTable.First(flight.Unit, 6);

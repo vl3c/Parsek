@@ -101,6 +101,10 @@ from the length of each piece.
    (`TourSearch.IsItsOnlyTie`); its orbit may be stretched, for the turn only asks where it stands seen from the planet.
    A tilted low orbit has no smooth circle for a wait of about half a lap: the ship then goes round a few laps more, as
    the ground turns on with each (`LowOrbitWait.TryWaitOutTurn`), so no launch is lost for it.
+   Out of a stretched or tilted orbit the ship can only leave at the recorded place, so it goes round in whole laps
+   (`TourPlan.LapsBeforeTheMoon`). What the ground then still lacks is closed by turning the way out by up to 4 degrees
+   off its best direction: with the Mun in place that moves the launch by about 270 s a degree, and the ground under it by
+   5.4 degrees (`TourSearch.OntoTheSite`). It counts in the corner a launch may have.
    A flight with no arc to aim (past the Mun and out round the Sun) goes from one day at which its ground is right to the
    next until its moons fit too.
 4. **Which one flies**: the first launch with a corner of at most 10 degrees and at most 1,000 m/s in all;
@@ -192,7 +196,7 @@ loops of made-up flights held to the rules (`TourReplayTests`: every edge met, t
 5. Stays that give time: to Duna and back, by orbit or landing, to Vall and home, to an orbit of Eve, the ground of Duna and home
 (`TourReplayTests.ThereAndBack_LeavesAtTheFirstWindowAfterItIsHome`, `ForgedMatrixTests`).
 6. Weak passes left out (`MissionTourTests`, `TourReplayTests` with `kerbin-past-duna-jool`), lane `FFL-33`.
-7. A moon of the first planet passed on the way out (`TourPlanTests.AMoonAtHome_IsMetOutOfARoundLevelOrbit`,
+7. A moon of the first planet passed on the way out (`TourPlanTests.AMoonAtHome_IsMetOutOfItsLowOrbit`,
    `TourReplayTests.PastTheMun_EveryWindowHasALaunchThatMeetsIt`).
 
 After that: a moon met exactly together with a ground or another moon (Ike with a landing is up to 0.36 of its sphere off); docks and routes; a start round the Sun.

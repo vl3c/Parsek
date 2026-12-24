@@ -141,7 +141,7 @@ namespace Parsek.Reaim
                 if (plan.Arcs.Count == 0)
                 {
                     // That was the best of one lap of the slowest moon.
-                    double nextUT = aim != null ? aim.AnchorUT[0] + 1.0 : double.PositiveInfinity;
+                    double nextUT = aim != null ? aim.AnchorUT[0] + plan.MostSiteShiftSeconds + 1.0 : double.PositiveInfinity;
                     if (nextUT < lastUT)
                     {
                         refining = MakeExact(new[] { nextUT }, nextUT).GetEnumerator();
@@ -316,12 +316,46 @@ namespace Parsek.Reaim
                         if ((aim = part) == null)
                             yield return null;
                 }
-            if (aim == null || aim.AnchorUT[0] < fromUT || !aimer.InOrder(aim.AnchorUT)
+            if (aim != null && plan.LowOrbit != null && plan.LowOrbit.WholeLaps)
+                foreach (TourAim part in OntoTheSite(aim))
+                    if ((aim = part) == null)
+                        yield return null;
+            if (aim == null || aim.AnchorUT[0] < fromUT - plan.MostSiteShiftSeconds || !aimer.InOrder(aim.AnchorUT)
                 || aimer.WorstTimeShare(aim.AnchorUT) > shares[share] || !aimer.TryWaitInLowOrbit(aim))
                 yield break;
             for (int i = 0; i < n; i++)
                 aim.CornerDeg = Math.Max(aim.CornerDeg, aimer.WorstMoonMissDeg(i, aim.AnchorUT[i], aim.TurnDeg[i]));
             yield return aim;
+        }
+
+        // Ends with a launch whose whole laps in the low orbit end just as the ship has to leave it, or with null: the way out is
+        // turned a little off its best direction and flown when the moon stands there, which moves the ground several times as far.
+        private IEnumerable<TourAim> OntoTheSite(TourAim aim)
+        {
+            TourBody planet = aimer.Bodies.Find(plan.LaunchGround.Value.Body), moon = aimer.Bodies.Find(plan.Pieces[0].Ties[0].Body);
+            double moonRate = TourAimer.BearingRateDeg(moon), slope = 1.0 - 360.0 / planet.DaySeconds / moonRate;
+            double turned = 0.0;
+            int laps = -1;
+            double off = aimer.SiteOffDeg(aim, ref laps);
+            for (int pass = 0; pass < 20 && Math.Abs(off) > GroundExactDeg; pass++)
+            {
+                double by = -off / slope, was = off;
+                turned += by;
+                var times = (double[])aim.AnchorUT.Clone();
+                times[0] += by / moonRate;
+                Vector3d[] hinges = aim.Hinge;
+                aim = null;
+                foreach (TourAim part in OntoTheGround(times, hinges, turned))
+                    if ((aim = part) == null)
+                        yield return null;
+                if (aim == null)
+                    yield break;
+                off = aimer.SiteOffDeg(aim, ref laps);
+                if (off != was)
+                    slope = (off - was) / by;
+            }
+            aim.LowOrbit = laps > 0 ? plan.LowOrbit.Laps(laps) : null;
+            yield return Math.Abs(off) <= GroundExactDeg ? aim : null;
         }
 
         // The earliest a piece may be flown: the first one when the loop allows it, one after a stay when that is as
@@ -468,7 +502,7 @@ namespace Parsek.Reaim
         // null when that cannot be reached. The turn of a
         // piece hardly changes within one of its days, so a step by the ground's lag comes nearer each time.
         // On a body that turns about as slowly as the turn itself changes the step is taken from the last two.
-        private IEnumerable<TourAim> OntoTheGround(double[] times, Vector3d[] hinges)
+        private IEnumerable<TourAim> OntoTheGround(double[] times, Vector3d[] hinges, double homeOffDeg = 0.0)
         {
             int n = times.Length;
             var lastTime = new double[n];
@@ -478,7 +512,7 @@ namespace Parsek.Reaim
                 gap[a] = times[a + 1] - times[a];
             for (int pass = 0; pass < 40; pass++)
             {
-                TourAim aim = aimer.Aim(times, hinges, true);
+                TourAim aim = aimer.Aim(times, hinges, true, homeOffDeg);
                 if (aim == null)
                     yield break;
                 bool exact = true;

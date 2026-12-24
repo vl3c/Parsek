@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Parsek.Reaim;
@@ -109,16 +110,18 @@ namespace Parsek.Tests
             Assert.Equal(new[] { false, true }, duna.Ties.Select(t => t.Ground));
         }
 
-        // The Mun says when the ship leaves its low orbit, and the ground when it launches: only a low, round, level orbit between the two
-        // gives a wait that lets both be right.
+        // The Mun says when the ship leaves its low orbit, and the ground when it launches: a low, round, level orbit between the two is
+        // left at any point of a lap, any other low one after whole laps.
         [Theory]
         [InlineData(7e5, 0.01, 0.5, true)]
         [InlineData(7e5, 0.01, 0.5, false, true)]
-        [InlineData(7e5, 0.05, 0.5, false)]
-        [InlineData(7e5, 0.01, 5.0, false)]
+        [InlineData(7.5e5, 0.05, 0.5, true, false, true)]
+        [InlineData(7e5, 0.01, 5.0, true, false, true)]
+        [InlineData(7e5, 0.01, 5.0, false, true)]
+        [InlineData(7e5, 0.2, 0.5, false)]
         [InlineData(3.453e6, 0.0, 0.0, false)]
-        public void AMoonAtHome_IsMetOutOfARoundLevelOrbit(double radius, double eccentricity, double inclination, bool waits,
-            bool somethingStands = false)
+        public void AMoonAtHome_IsMetOutOfItsLowOrbit(double radius, double eccentricity, double inclination, bool waits,
+            bool somethingStands = false, bool wholeLaps = false)
         {
             List<OrbitSegment> flown = TourForge.StraightToDuna(bodies);
             OrbitSegment way = flown[0];
@@ -135,8 +138,24 @@ namespace Parsek.Tests
             Assert.False(plan.PassesOthers);
             Assert.Equal(waits, plan.LowOrbit != null);
             Assert.Equal(waits ? new[] { false } : new[] { true, false }, plan.Pieces[0].Ties.Select(t => t.Ground));
-            if (waits)
-                Assert.Equal(leaves, plan.LowOrbit.LeaveUT);
+            if (!waits)
+                return;
+            Assert.Equal(leaves, plan.LowOrbit.LeaveUT);
+            Assert.Equal(wholeLaps, plan.LowOrbit.WholeLaps);
+
+            // Every launch has the site and the Mun in place and is clean.
+            var search = new TourSearch(plan, bodies);
+            for (double from = 3e7; from < 1.2e8; from += 2e7)
+            {
+                TourAim aim = search.Next(from, 20.0 * 426.0 * Day);
+                Assert.True(TourSearch.Fits(aim), aim.CornerDeg + " degrees");
+                double wait = aim.LowOrbit?.Seconds ?? 0.0;
+                Assert.InRange(wait, 0.0, search.Aimer.MostInLowOrbitSeconds);
+                if (wholeLaps)
+                    Assert.Equal(Math.Round(wait / plan.LowOrbit.LapSeconds), wait / plan.LowOrbit.LapSeconds, 9);
+                Assert.InRange(Math.Abs(search.Aimer.MoonLagDeg(0, plan.Pieces[0].Ties[0], aim.AnchorUT[0], aim.TurnDeg[0])), 0.0, 1e-4);
+                Assert.InRange(Math.Abs(search.Aimer.GroundLagDeg(0, plan.LaunchGround.Value, aim.AnchorUT[0] - wait, aim.TurnDeg[0] - aim.LowOrbitDeg)), 0.0, 2e-4);
+            }
         }
 
         [Fact]
@@ -221,7 +240,7 @@ namespace Parsek.Tests
 
         private static OrbitSegment Later(OrbitSegment s, double by) { s.startUT += by; s.endUT += by; s.epoch += by; return s; }
 
-        private TourPlan Read(IReadOnlyList<OrbitSegment> flown, System.Func<double, double, bool, bool> alone,
+        private TourPlan Read(IReadOnlyList<OrbitSegment> flown, Func<double, double, bool, bool> alone,
             GhostPlaybackLogic.LoopUnit.MemberWindow[] stands, params KeyValuePair<string, double>[] grounds)
         {
             TourPlan plan = TourPlan.Read(flown, grounds, bodies, double.NegativeInfinity, double.PositiveInfinity, out string reason, null, stands, alone);

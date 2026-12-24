@@ -15,6 +15,8 @@ namespace Parsek.Reaim
         /// <summary>The body it goes round, null for the root of the system.</summary>
         internal string Parent;
         internal double Mu, SoiRadius;
+        /// <summary>From here on out an orbit is clear of its air and its mountains.</summary>
+        internal double ClearRadius;
         /// <summary>How long one turn against the stars takes; negative on a body that spins backwards, 0 or
         /// NaN on one that does not spin.</summary>
         internal double DaySeconds;

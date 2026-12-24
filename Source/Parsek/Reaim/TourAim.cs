@@ -327,7 +327,7 @@ namespace Parsek.Reaim
         /// the turned recorded points on the edges, else between the centres, which is much the same speeds for a
         /// fraction of the work. Null when an arc has no solution, or the edges do not settle.
         /// </summary>
-        internal TourAim Aim(double[] anchors, Vector3d[] hinges, bool edgeToEdge)
+        internal TourAim Aim(double[] anchors, Vector3d[] hinges, bool edgeToEdge, double homeOffDeg = 0.0)
         {
             var aim = new TourAim((double[])anchors.Clone());
             int arcs = Plan.Arcs.Count;
@@ -375,12 +375,14 @@ namespace Parsek.Reaim
                 }
                 for (int i = 0; i <= arcs; i++)
                     aim.Turn[i] = Turn(i, Into(i, arriving), OutOf(i, leaving), out aim.TurnDeg[i]);
+                if (homeOffDeg != 0.0 && arcs > 0)
+                    aim.Turn[0] = AxisTurn.About(Pole, aim.TurnDeg[0] += homeOffDeg);
                 for (int a = 0; a < arcs; a++)
                     if (Plan.Arcs[a].Stay?.Round != null)
                         TurnApart(aim, a, arriving[a - 1].Value, leaving[a + 1].Value);
             }
             if (arcs == 0)
-                aim.Turn[0] = AxisTurn.About(Pole, aim.TurnDeg[0] = TurnWithThePlanetDeg(anchors[0]));
+                aim.Turn[0] = AxisTurn.About(Pole, aim.TurnDeg[0] = TurnWithThePlanetDeg(anchors[0]) + homeOffDeg);
             for (int a = 0; a < arcs; a++)
             {
                 if (Plan.Arcs[a].Stay != null)
@@ -551,7 +553,7 @@ namespace Parsek.Reaim
         /// False when no circle near the orbit takes it there; true without such an orbit.</summary>
         internal bool TryWaitInLowOrbit(TourAim aim)
         {
-            if (Plan.LowOrbit == null)
+            if (Plan.LowOrbit == null || Plan.LowOrbit.WholeLaps)
                 return true;
             double ground = 2.0 * Math.PI / Bodies.Find(Plan.LaunchGround.Value.Body).DaySeconds;
             double behind = GroundLagDeg(0, Plan.LaunchGround.Value, aim.AnchorUT[0], aim.TurnDeg[0]) * Math.PI / 180.0;
@@ -561,8 +563,32 @@ namespace Parsek.Reaim
             return waits;
         }
 
+        /// <summary>
+        /// For a wait in whole laps: how many of them bring the ground nearest to where <paramref name="aim"/> needs it at the
+        /// launch, or <paramref name="laps"/> where that is known, and how far it is off after them, degrees.
+        /// </summary>
+        internal double SiteOffDeg(TourAim aim, ref int laps)
+        {
+            double behind = GroundLagDeg(0, Plan.LaunchGround.Value, aim.AnchorUT[0], aim.TurnDeg[0]);
+            double perLap = 360.0 * Plan.LowOrbit.LapSeconds / Bodies.Find(Plan.LaunchGround.Value.Body).DaySeconds;
+            if (laps >= 0)
+                return Wrap180(behind + laps * perLap);
+            for (int k = 0; k <= Plan.MostLowOrbitLaps; k++)
+                if (laps < 0 || Math.Abs(Wrap180(behind + k * perLap)) < Math.Abs(Wrap180(behind + laps * perLap)))
+                    laps = k;
+            return Wrap180(behind + laps * perLap);
+        }
+
+        /// <summary>How fast the bearing of the moon the first piece passes changes, degrees per second.</summary>
+        internal static double BearingRateDeg(TourBody moon)
+        {
+            moon.StateAt(moon.Orbit.Epoch, out Vector3d position, out Vector3d velocity);
+            return 360.0 / moon.LapSeconds * (Vector3d.Cross(position, velocity).z < 0.0 ? -1.0 : 1.0);
+        }
+
         /// <summary>The longest such wait, 0 without one.</summary>
         internal double MostInLowOrbitSeconds => Plan.LowOrbit == null ? 0.0
+            : Plan.LowOrbit.WholeLaps ? Plan.MostLowOrbitLaps * Plan.LowOrbit.LapSeconds + Plan.MostSiteShiftSeconds
             : Plan.LowOrbit.MostSeconds(2.0 * Math.PI / Bodies.Find(Plan.LaunchGround.Value.Body).DaySeconds);
 
         /// <summary>
