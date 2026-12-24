@@ -349,7 +349,8 @@ a re-aimed window never draws samples round the Sun.
 - What the ship left behind goes on over the turns left out (`KeptFirstLeg.RunOnOverTheCuts`): a probe or stage in orbit
   round the launch planet has the ship's clock, and the turns are no whole laps of its orbit. Its orbit is drawn as two
   pieces that meet at the cut, like the ship's. Lane LH-3 found it (`2026-12-24_1336`): a probe round Kerbin moved
-  2,554 km on the map in one frame. A piece with no orbit round the launch planet, such as a probe left at the Mun, is
+  2,554 km on the map in one frame. Its icon in that frame is driven at the live clock
+  (`GhostMapPresence.ReplaceSeedOfAnotherClock`; `2026-12-24_1448` stood 1,066 km off). A piece with no orbit round the launch planet, such as a probe left at the Mun, is
   not covered.
 - Not touched: a flight the loop does not aim from its burn (`kept first leg: ... loop=refused`, `leftOut=0.0`), a small
   course correction inside the wait (two orbits, each cut by its own whole turns, so up to two part turns are flown).

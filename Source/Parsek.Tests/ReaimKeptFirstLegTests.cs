@@ -7,6 +7,7 @@ using System.Linq;
 using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
+using Parsek.MapRender;
 using Parsek.Reaim;
 using Xunit;
 using Xunit.Abstractions;
@@ -853,6 +854,72 @@ namespace Parsek.Tests
                 }
                 output.WriteLine(fixture + " pieces over the cut: " + seen);
                 Assert.True(seen >= leastPieces);
+            }
+        }
+
+        // The frame of lane LH-3 (2026-12-24_1448) in which the clock leaves the turn out, with its numbers: the probe
+        // left round Kerbin, watched from a ship on Kerbin (its frame turns). The refresh dropped the last frame's seed
+        // and drove the orbit at loop time: the icon stood off its own orbit by Kerbin's turn over the new shift
+        // (52.41 degrees, 1066 km) until the next drive.
+        [Theory]
+        [InlineData(true, 52.41)]
+        [InlineData(false, 0.0)]
+        public void WhereTheClockJumps_TheIconOfTheProbeStaysOnItsOrbit(bool rotatingFrame, double offBefore)
+        {
+            const uint pid = 2556235248;
+            const double live = 5367465844.542, oldShift = 2817989703.5, newShift = 2808302677.55;
+            using (var stock = new StockReaimBodies())
+            {
+                // The orbit up to the jump, and the same one running on over the time left out.
+                OrbitSegment Half(double epoch, double clock) => new OrbitSegment
+                {
+                    bodyName = "Kerbin", startUT = epoch, endUT = epoch + 2e7, epoch = epoch, aimedClockSeconds = clock,
+                    semiMajorAxis = 1584504.009, eccentricity = 0.486425, inclination = 0.2586,
+                    longitudeOfAscendingNode = 352.168, argumentOfPeriapsis = 159.348, meanAnomalyAtEpoch = 4.9371843489,
+                };
+                const double epochBefore = 2547281419.766;
+                OrbitSegment before = Half(epochBefore, 0.0),
+                    after = Half(epochBefore + (oldShift - newShift), oldShift - newShift);
+                CelestialBody kerbin = stock["Kerbin"];
+                kerbin.inverseRotation = rotatingFrame;
+                kerbin.rotPeriodRecip = 1.0 / kerbin.rotationPeriod;
+                Planetarium.ZupAtT(live, kerbin, ref Planetarium.Zup);
+                ShadowRenderDriver.Reset();
+                GhostMapPresence.ResetForTesting();
+                try
+                {
+                    // The place on the drawn orbit, and that of the frame before the jump beside it.
+                    Vector3d onOrbit = At(after, kerbin, live - newShift);
+                    Assert.InRange((At(before, kerbin, live - oldShift) - onOrbit).magnitude, 0.0, 1000.0);
+                    Assert.InRange(onOrbit.magnitude, 1206500.0, 1207700.0);
+                    Vector3d Icon(Orbit orbit)
+                    {
+                        orbit.UpdateFromUT(GhostMapPresence.ResolveUnseededPropagateUT(pid, orbit.epoch, live - newShift, live));
+                        return orbit.pos;
+                    }
+
+                    Orbit asBefore = OrbitOf(after, kerbin);
+                    Assert.InRange(Vector3d.Angle(Icon(asBefore), onOrbit), offBefore - 0.01, offBefore + 0.01);
+
+                    ShadowRenderDriver.SetStockConicSeedForTesting(pid, 10939, before, "Kerbin");
+                    Orbit applied = OrbitOf(after, kerbin);
+                    Assert.True(GhostMapPresence.ReplaceSeedOfAnotherClock(
+                        pid, 10940, applied, after, kerbin, oldShift, newShift, live));
+                    Assert.False(ShadowRenderDriver.TryGetFreshStockConicSeed(pid, 10940, out _, out _));
+                    Assert.InRange((Icon(applied) - onOrbit).magnitude, 0.0, 1.0);
+
+                    // A clock that stands still keeps the seed, and the orbit as it was applied.
+                    ShadowRenderDriver.SetStockConicSeedForTesting(pid, 10939, before, "Kerbin");
+                    Orbit kept = OrbitOf(after, kerbin);
+                    Assert.False(GhostMapPresence.ReplaceSeedOfAnotherClock(
+                        pid, 10940, kept, after, kerbin, newShift, newShift, live));
+                    Assert.Equal(after.epoch, kept.epoch);
+                }
+                finally
+                {
+                    ShadowRenderDriver.Reset();
+                    GhostMapPresence.ResetForTesting();
+                }
             }
         }
 
