@@ -260,9 +260,9 @@ namespace Parsek
                     ? new ArrivalTurnClocks(arrivalOrbitTurnOf, launchOrbitTurnOf) : null;
                 EarlierRun = earlierRun;
                 this.windowPathMemberId = windowPathMemberId;
-                PathClock = relaunchSchedule == null && MoonLaunch == null && reaimPlan.HasValue
+                PathClock = relaunchSchedule == null && (MoonLaunch == null || MoonLaunch.Ground != null) && reaimPlan.HasValue
                     && reaimSchedule.HasValue && reaimSchedule.Value.Paths != null
-                    ? new WindowPathLaunches(reaimSchedule.Value.Paths) : null;
+                    ? new WindowPathLaunches(reaimSchedule.Value.Paths, MoonLaunch) : null;
                 Launches = relaunchSchedule != null ? new ListedLaunches(relaunchSchedule, spanStartUT, spanEndUT)
                     : PathClock != null ? PathClock
                     : MoonLaunch != null ? new MoonLaunches(MoonLaunch, phaseAnchorUT, cadenceSeconds)
