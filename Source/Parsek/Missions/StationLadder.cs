@@ -719,7 +719,7 @@ namespace Parsek
             MoonTurn moon, double ut0, double floorUT, out MissionRelaunchSchedule schedule, double minSpacingSeconds,
             MissionRelaunchSchedule.StayCuts stayCuts, double lastTimedEventUT,
             IReadOnlyList<StationCommittedLaunch> committedLaunches, StationLadderBase ladderBase,
-            string tag, double buildUT = double.NaN, uint destinationPid = 0u, StationRole? laterDock = null)
+            string tag, double buildUT = double.NaN, uint destinationPid = 0u, StationRole? laterDock = null, bool isLoop = false)
         {
             schedule = null;
             double startUT = MissionRelaunchSchedule.StayCuts.StartLater(ut0, stayCuts);
@@ -742,6 +742,7 @@ namespace Parsek
                     },
                 },
                 Overhead = moon,
+                IsLoop = isLoop,
                 CapSeconds = WaitCapSeconds,
                 Rule = LaunchRule,
                 Tag = string.IsNullOrEmpty(tag) ? "?" : tag,

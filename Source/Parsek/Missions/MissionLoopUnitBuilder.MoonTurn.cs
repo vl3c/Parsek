@@ -347,7 +347,8 @@ namespace Parsek
                         buildUT,
                         moon.MeetsStations ? request.StationLock.Candidate.StationPid : 0u,
                         !next.HaveCandidate ? default(StationRole?) : request.Trip.ReturnFocus.IsSet && double.IsNaN(mission.RouteNextDockUT)
-                            ? StationRole.Return : StationRole.Next))
+                            ? StationRole.Return : StationRole.Next,
+                        isLoop: request.Settings.CountsFromItsAnchor))
                 {
                     if (request.Settings.AnnouncesLaunches && !double.IsNaN(buildUT)
                         && (!chainGoesOn || double.IsNaN(mission.LoopTrueWindowsFromUT)))
