@@ -16,6 +16,28 @@ function walk(c, seconds) {
 }
 let bad = 0,
   n = 0;
+// the low orbit first: the ship stands over its launch site at the start and where the path begins at the end, the station is at the
+// recorded place, and the wait there is less than a lap
+for (const [body, orbit, turn] of [
+  ["Kerbin", [100, 500], 30],
+  ["Kerbin", [250, 3000], 200],
+  ["Mun", [20, 200], 0],
+  ["Duna", [60, 60], 0],
+]) {
+  const c = pad(body, orbit, 0, turn, true),
+    ph = c.tau + 0.3 * c.TB;
+  let end = 0;
+  for (const r of chain((d) => padGen(c, d, ph), 8)) {
+    const site = -Math.PI / 2 + (TAU * r.L) / c.TA,
+      off = [near(r.at(r.L + c.up) - site - Math.PI / 2, TAU), near(r.at(r.G), TAU), near(r.dock - ph, c.TB) / c.TB, r.dock - r.G - c.tau + c.up];
+    n++;
+    if (r.L < end || off.some((x) => Math.abs(x) > 1e-5) || r.G - r.L - c.up > 4.4 * c.up || r.L - end > 1.1 * c.TB + 4.4 * c.up) {
+      bad++;
+      console.log("BAD low orbit", body, orbit, off, r.L - end);
+    }
+    end = r.dock;
+  }
+}
 for (const [body, orbit, tilt, turn] of [
   ["Kerbin", [150, 150], 0, 0],
   ["Kerbin", [203, 215], 0.1, 90],

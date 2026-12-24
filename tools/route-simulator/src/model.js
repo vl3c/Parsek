@@ -180,6 +180,11 @@ function sameExact(c, due, ph) {
   return null;
 }
 // ---- stations round two bodies
+// the part of a lap that is left to go; what is a hair short of a whole lap is there already
+const part = (f) => {
+  const a = mod(f, TAU);
+  return TAU - a < 1e-6 ? 0 : a;
+};
 // laps that fill a wait: w = d + j*T seconds, laps between lo and hi seconds long
 function fit(T, lo, hi, d) {
   d = mod(d, T);

@@ -2,11 +2,6 @@
 // stop: {b, g: on the ground, h km, lat, lon, stay s}
 // wl, only at the start: the laps this recording waited in a low orbit before it flew up to a station round the same body.
 const keyOf = (s) => (s.g ? `${s.b} g ${s.lat} ${s.lon}` : `${s.b} o ${s.h}`);
-// the part of a lap that is left to go; what is a hair short of a whole lap is there already
-const part = (f) => {
-  const a = mod(f, TAU);
-  return TAU - a < 1e-6 ? 0 : a;
-};
 // seconds until an angle that is f now, and changes by d a second, is 0
 const until = (f, d) => mod(d > 0 ? -f : f, TAU) / Math.abs(d);
 const waits = (S) => (S[0].g && S[1] && !S[1].g && S[1].b == S[0].b ? S[0].wl || 0 : 0);
