@@ -1,5 +1,11 @@
 schema = 1
 id = "TP-2-mun-loop-ts-pictures"
+# 2026-12-24 RE-TIMED FOR THE MOON TURN, RE-FLIGHT OWED
+# (`docs/dev/plans/plan-route-catch-up-hop.md` section 10): a loop between Kerbin and the
+# Mun now has one launch every 25503.765 s, when the pad stands under the Mun again, and
+# the whole flight is drawn turned about Kerbin's axis. PREDICTED: L1 = 25538.185 (was
+# 280176.947). Each jump keeps its old number of seconds after its own launch and is
+# written `${slp.relaunchUt+N}`. The recorded instants in the pictures are unchanged.
 # =====================================================================================
 # TP-2: PICTURES OF THE LOOPED MUN MISSION IN THE TRACKING STATION.
 #
@@ -15,13 +21,13 @@ id = "TP-2-mun-loop-ts-pictures"
 # Tracking Station (`LoadGame name=tp2-<instant> scene=trackstation`), which is V6T's
 # observation repeated. The loop arming persists in each save (V6T relies on the same).
 #
-# MODEL LANE FACTS RELIED ON: V6T's setup and its measured jump 296,690; the other two
-# instants are TP-1's (header there): 289,177 transfer and 301,792 park.
+# MODEL LANE FACTS RELIED ON: V6T's setup and its jump at L1 + 16,513; the other two
+# instants are TP-1's (header there): L1 + 9,000 transfer and L1 + 21,615 park.
 #
 # INSTANTS AND VIEWS (label tp2-<instant>-<view>):
-#   c1-transfer 289,177   sys-top (Sun, 90, 3.5e10), kerbin-top / kerbin-edge (Kerbin, 2.8e7)
-#   c1-arrival  296,690   kerbin-top, mun-top / mun-edge (Mun, 5.4e6)
-#   c1-park     301,792   mun-low-top / mun-low-edge (Mun, 7.5e5), kerbin-top
+#   c1-transfer 34,538    sys-top (Sun, 90, 3.5e10), kerbin-top / kerbin-edge (Kerbin, 2.8e7)
+#   c1-arrival  42,051    kerbin-top, mun-top / mun-edge (Mun, 5.4e6)
+#   c1-park     47,153    mun-low-top / mun-low-edge (Mun, 7.5e5), kerbin-top
 #
 # FIRST-FLIGHT RISK: three TS boots in one process. A TS -> TS LoadGame is the seam's
 # documented boot route (any scene), but no committed lane has booted the Tracking
@@ -84,19 +90,19 @@ steps = [
   { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "true" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
   { cmd = "MissionConfig", args = { tree = "d18969d6121444c1a30e4a55ae87a442", loop = "true" }, expect = "OK" },
-  { cmd = "StartLoopPlayback", args = { tree = "d18969d6121444c1a30e4a55ae87a442" }, expect = "OK", budget = 300 },
-  # FLIGHT half of c1-transfer at UT 289177: TP-1's cycle-1 transfer instant
-  { cmd = "TimeJump", args = { ut = "289177" }, expect = "OK", budget = 300 },
+  { cmd = "StartLoopPlayback", args = { tree = "d18969d6121444c1a30e4a55ae87a442" }, label = "slp", expect = "OK", budget = 300 },
+  # FLIGHT half of c1-transfer at UT 34538: TP-1's cycle-1 transfer instant
+  { cmd = "TimeJump", args = { ut = "${slp.relaunchUt+9000}" }, expect = "OK", budget = 300 },
   { cmd = "SaveGame", args = { name = "tp2-c1-transfer" }, expect = "OK" },
-  # FLIGHT half of c1-arrival at UT 296690: V6T's measured jump (= V6M's cycle-1 arrival)
-  { cmd = "TimeJump", args = { ut = "296690" }, expect = "OK", budget = 300 },
+  # FLIGHT half of c1-arrival at UT 42051: V6T's jump (= V6M's cycle-1 arrival)
+  { cmd = "TimeJump", args = { ut = "${slp.relaunchUt+16513}" }, expect = "OK", budget = 300 },
   { cmd = "SaveGame", args = { name = "tp2-c1-arrival" }, expect = "OK" },
-  # FLIGHT half of c1-park at UT 301792: TP-1's cycle-1 park instant
-  { cmd = "TimeJump", args = { ut = "301792" }, expect = "OK", budget = 300 },
+  # FLIGHT half of c1-park at UT 47153: TP-1's cycle-1 park instant
+  { cmd = "TimeJump", args = { ut = "${slp.relaunchUt+21615}" }, expect = "OK", budget = 300 },
   { cmd = "SaveGame", args = { name = "tp2-c1-park" }, expect = "OK" },
   { cmd = "StopRecording", expect = "OK" },
   { cmd = "DiscardTree", expect = "OK" },
-  # TRACKING STATION at c1-transfer (UT 289177), booted from its own save
+  # TRACKING STATION at c1-transfer (UT 34538), booted from its own save
   { cmd = "LoadGame", args = { save = "${runSave}", name = "tp2-c1-transfer", scene = "trackstation" }, expect = "OK", budget = 300 },
   { cmd = "RecordingState", expect = "OK" },
   { cmd = "RecordingState", expect = "OK" },
@@ -112,7 +118,7 @@ steps = [
   { cmd = "MapCamera", args = { focus = "Kerbin", pitch = "0", heading = "0", distance = "28000000", hold = "4.5" }, expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "tp2-c1-transfer-kerbin-edge" }, expect = "OK" },
   { cmd = "DumpMapGeometry", args = { label = "tp2-c1-transfer-kerbin-edge" }, expect = "OK" },
-  # TRACKING STATION at c1-arrival (UT 296690), booted from its own save
+  # TRACKING STATION at c1-arrival (UT 42051), booted from its own save
   { cmd = "LoadGame", args = { save = "${runSave}", name = "tp2-c1-arrival", scene = "trackstation" }, expect = "OK", budget = 300 },
   { cmd = "RecordingState", expect = "OK" },
   { cmd = "RecordingState", expect = "OK" },
@@ -128,7 +134,7 @@ steps = [
   { cmd = "MapCamera", args = { focus = "Mun", pitch = "0", heading = "0", distance = "5400000", hold = "4.5" }, expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "tp2-c1-arrival-mun-edge" }, expect = "OK" },
   { cmd = "DumpMapGeometry", args = { label = "tp2-c1-arrival-mun-edge" }, expect = "OK" },
-  # TRACKING STATION at c1-park (UT 301792), booted from its own save
+  # TRACKING STATION at c1-park (UT 47153), booted from its own save
   { cmd = "LoadGame", args = { save = "${runSave}", name = "tp2-c1-park", scene = "trackstation" }, expect = "OK", budget = 300 },
   { cmd = "RecordingState", expect = "OK" },
   { cmd = "RecordingState", expect = "OK" },

@@ -23,6 +23,14 @@ namespace Parsek
         internal const string NoPassOverTheSite = "no-pass-over-the-site";
         internal const string RarerThanWaiting = "rarer-than-waiting";
 
+        // Turned to a moon.
+        internal const string TimedAsBefore = "timed-as-before";
+        internal const string StartsAtStation = "starts-at-a-station";
+        internal const string MeetsStationInOrbit = "meets-a-station-in-orbit";
+        internal const string NotAPlanetAndItsMoon = "not-a-planet-and-its-moon";
+        internal const string MoonOutOfPlace = "moon-out-of-place";
+        internal const string SeveralAtOnce = "several-at-once";
+
         // Whole periods.
         internal const string ToAnotherPlanet = "to-another-planet";
         internal const string StationNotUsable = "station-not-usable";
