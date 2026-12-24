@@ -67,6 +67,7 @@ namespace Parsek.Tests.LoopRules
         [InlineData("Jool", 1000e3, "Tylo", true)]
         [InlineData("Jool", 1000e3, "Bop", false)]
         [InlineData("Jool", 1000e3, "Pol", true)]
+        [InlineData("Duna", 1000e3, "Ike", false)]
         public void TheShipWaitsForTheMoonInThatOrbit_AndNowhereElse(string planet, double height, string moon, bool lands)
         {
             LoopFlight l = ByWayOfALevelOrbit(planet, height, moon, lands);
@@ -129,6 +130,18 @@ namespace Parsek.Tests.LoopRules
             Assert.Null(AimOf(l));
             Assert.Equal("Tylo", l.Unit.ReaimPlan.Value.ArrivalMoon);
             Assert.Contains(log, s => s.Contains("no wait for Tylo in an orbit round Jool: "));
+        }
+
+        // catches: a high orbit from which some launches come by the way to the moon less than once in its lap, and
+        // jump inside the planet's space when their wait ends.
+        [Theory]
+        [InlineData("Duna", 1800e3, "Ike")]
+        [InlineData("Jool", 16000e3, "Laythe")]
+        public void FromAnOrbitAsSlowAsTheMoon_TheShipDoesNotWaitThere(string planet, double height, string moon)
+        {
+            LoopFlight l = ByWayOfALevelOrbit(planet, height, moon, false);
+            Assert.Null(AimOf(l));
+            Assert.Contains(log, s => s.Contains("no wait for " + moon + " in an orbit round " + planet + ": the ship goes round too slowly"));
         }
 
         [Fact]

@@ -53,6 +53,9 @@ namespace Parsek
         internal string MoonName { get; }
         internal double LapSeconds => moon.Period;
 
+        /// <summary>How fast the moon goes round where it is nearest its planet, as a share of its mean rate.</summary>
+        internal double FastestShareOfItsRate => (1.0 + eccentricity) * (1.0 + eccentricity) / Math.Pow(1.0 - eccentricity * eccentricity, 1.5);
+
         /// <summary>1 where the moon goes round with the planet's spin axis, -1 against it.</summary>
         internal int Direction => direction;
 

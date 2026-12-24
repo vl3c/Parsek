@@ -23,7 +23,7 @@ namespace Parsek
         private const double Degree = Math.PI / 180.0;
         private const int AnswersKept = 128;
         // How often the turn of the far side is asked again for the wait it gives; it moves by a small share of that.
-        private const int Settlings = 6;
+        private const int Settlings = 40;
 
         private readonly MoonArrivalAim moon;
         private readonly LowOrbitWait orbit;
@@ -51,6 +51,11 @@ namespace Parsek
             LowOrbitWait orbit = LowOrbitWait.TryFind(pieces, ship, planet, crossingUT, out reason);
             if (orbit == null)
                 return null;
+            if (!GainsALapOn(moon, orbit.Rate))
+            {
+                reason = "the ship goes round too slowly there to come by the moon's path once in every lap of the moon";
+                return null;
+            }
             double standUT = orbit.LeaveUT - GhostPlaybackLogic.AimedArrivalStandSeconds;
             Recording there = null;
             foreach (MoonTrip.Piece piece in pieces)
@@ -69,7 +74,8 @@ namespace Parsek
                 }
                 there = rec;
             }
-            if (there == null || !GhostPlaybackLogic.MemberFliesOrbitAt(there, standUT))
+            if (there == null || !GhostPlaybackLogic.MemberFliesOrbitAt(there, standUT)
+                || !Circles(there.OrbitSegments, planet.BodyName, standUT, orbit.LeaveUT - TrajectoryMath.EdgeHoleSeconds))
             {
                 reason = "the ship is not on that orbit just before it leaves it";
                 return null;
@@ -77,6 +83,11 @@ namespace Parsek
             reason = null;
             return new OrbitWaitArrivalAim(moon, orbit, planet, there.RecordingId);
         }
+
+        // Seen from the moon the ship must go a whole lap round in each lap of the moon, or some launches find no
+        // moment to leave at; and as fast as the moon is at its fastest, or the search for that moment does not settle.
+        private static bool GainsALapOn(MoonArrivalAim moon, double shipRate)
+            => Math.Abs(shipRate * moon.LapSeconds / (2.0 * Math.PI) - moon.Direction) >= moon.FastestShareOfItsRate;
 
         /// <summary>The recording of the ship while it waits.</summary>
         internal string ShipRecordingId { get; }
@@ -216,9 +227,11 @@ namespace Parsek
         }
 
         // Whether the ship is on these orbits when the clock stands: a later one starts with the wait behind it.
-        private bool Circles(List<OrbitSegment> orbits)
-            => orbits != null && orbits.Exists(o => !o.isPredicted && o.startUT < StandUT && o.endUT >= FarSideUT
-                && string.Equals(o.bodyName, planet.BodyName, StringComparison.Ordinal));
+        private bool Circles(List<OrbitSegment> orbits) => Circles(orbits, planet.BodyName, StandUT, FarSideUT);
+
+        private static bool Circles(List<OrbitSegment> orbits, string planet, double standUT, double farSideUT)
+            => orbits != null && orbits.Exists(o => !o.isPredicted && o.startUT < standUT && o.endUT >= farSideUT
+                && string.Equals(o.bodyName, planet, StringComparison.Ordinal));
 
         private double StandUT => LeaveUT - GhostPlaybackLogic.AimedArrivalStandSeconds;
         private double FarSideUT => LeaveUT - TrajectoryMath.EdgeHoleSeconds;
