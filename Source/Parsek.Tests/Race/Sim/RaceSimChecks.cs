@@ -605,18 +605,18 @@ namespace Parsek.Tests.Race.Sim
         }
 
         /// <summary>
-        /// A flight that cannot be read for good keeps nobody waiting, and a newcomer takes in first what was there before him.
+        /// A flight that cannot be read for good keeps nobody waiting.
         /// </summary>
         private static bool IsNotOut(Record r, FakePublicState.Flight flight)
         {
             string held;
-            return (r.Own.Count > 0 || r.Sent.Count > 0) && !r.Own.Values.Any(o => o.Value.Recordings.Exists(x => x.Id == flight.Id && x.EndUT >= flight.EndUT))
+            return !r.Own.Values.Any(o => o.Value.Recordings.Exists(x => x.Id == flight.Id && x.EndUT >= flight.EndUT))
                 && (!r.Machine.Held.TryGetValue(flight.Tree, out held) || held == "files-dirty");
         }
 
         /// <summary>
         /// "Receiving: n of m files are here" (<see cref="RaceSettingsText"/>): of what each rival's standing names, those that are on
-        /// this PC, and never more than there are.
+        /// this PC, and in all their sum.
         /// </summary>
         private static void LookAtCounts(RaceSimMachine m)
         {
@@ -634,7 +634,8 @@ namespace Parsek.Tests.Race.Sim
                         m.Name, verdict.FilesDone, verdict.FilesTotal, verdict.PlayerId, here, named.Length));
                 done += here;
             }
-            if (result.FilesDone < done || result.FilesDone > result.FilesTotal)
+            // No game here has an end date, so no file is counted but those of the standings in effect.
+            if (result.FilesDone != done || result.FilesDone > result.FilesTotal)
                 throw new SimFailure("count", string.Format(CultureInfo.InvariantCulture, "{0} says {1} of {2}, and {3} are there",
                     m.Name, result.FilesDone, result.FilesTotal, done));
         }

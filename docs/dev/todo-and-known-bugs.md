@@ -2732,6 +2732,10 @@ for days marks an honest player), seeds 460 and 517 of `LongRace` (`clutter`: `r
 stays), and seed 60176 of `TwoPcsOneSeat` (a copied save goes by a rival's standing before a file of it is there). All belong to the
 import (MP-WITNESS, MP-RIVAL-CLEANUP).
 
+Also seed 3292 of `Meddled` (`look`, found 2026-12-24): the player took a flight back and looks at an older save that has it, this PC's
+own copy of the standing with the flight is damaged at that moment, and the shared folder does not answer. Nothing on
+this PC says any more that the flight was ever out, so it is shared again, until the player loads the save of today.
+
 Not measured: what the write times of the own subfolder's listing cost on KSP's mono in a long race.
 
 Sync now (`RaceSyncDriver.EndPauses`) ends the stop, and in a copy says that this is the save to go on with: `local.cfg` gets its
