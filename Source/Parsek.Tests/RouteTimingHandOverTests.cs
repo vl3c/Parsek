@@ -135,6 +135,8 @@ namespace Parsek.Tests
                 for (long c = Math.Max(0L, RouteLoopClock.DockCycleIndexAt(unit, dock, fromUT) + 1);
                     RouteLoopClock.DockCycleIndexAt(unit, dock, toUT) >= c; c++)
                 {
+                    if (!RouteLoopClock.HasShip(unit, c))
+                        continue;
                     double lo = fromUT, hi = toUT;
                     while (hi - lo > 1e-4)
                     {
@@ -207,7 +209,7 @@ namespace Parsek.Tests
         public void EveryDockIsPaidOnce_TheRunUnderWayOnTheOlderClock_ThenTheTrueWindows(string fixture, double[] stopsAt)
         {
             var bad = new List<string>();
-            int underWay = 0;
+            int underWay = 0, several = 0;
             Route seed = EarlierRoute(fixture, stopsAt);
             GhostPlaybackLogic.LoopUnit old = Earlier(seed);
             double first = GhostPlaybackLogic.NextLoopLaunchUT(old, old.SpanEndUT), cadence = old.CadenceSeconds;
@@ -221,17 +223,7 @@ namespace Parsek.Tests
                 foreach (string way in new[] { "ticks", "one-jump", "reloads" })
                 {
                     Route route = SaveAt105AndLoad(seed, old, loadUT);
-                    if (expected == null)
-                    {
-                        GhostPlaybackLogic.LoopUnit unit = RouteOrchestrator.ResolveLoopUnit(route, loadUT).Value;
-                        double untilUT = unit.EarlierRun?.UntilUT ?? loadUT;
-                        if (untilUT > loadUT)
-                            underWay++;
-                        List<double> due = DockInstants(route, old, loadUT, untilUT);
-                        due.AddRange(DockInstants(route, unit, untilUT, endUT));
-                        expected = Show(due);
-                        Assert.True(due.Count >= stopsAt.Length, expected);
-                    }
+                    double untilUT = RouteOrchestrator.ResolveLoopUnit(route, loadUT).Value.EarlierRun?.UntilUT ?? loadUT;
                     double step = way == "one-jump" ? endUT - loadUT : 0.013 * cadence;
                     RouteOrchestrator.SetClockRate(1000.0);
                     RouteOrchestrator.Tick(loadUT, env);
@@ -246,6 +238,19 @@ namespace Parsek.Tests
                     for (int i = 0; i < 20; i++)
                         RouteOrchestrator.Tick(endUT, env);
                     RouteOrchestrator.SetClockRate(1.0);
+                    if (expected == null)
+                    {
+                        // Today's clock with the ships of every window, which count from the load or the hand-over.
+                        GhostPlaybackLogic.LoopUnit unit = RouteOrchestrator.ResolveLoopUnit(route, endUT).Value;
+                        if (untilUT > loadUT)
+                            underWay++;
+                        if (unit.Ships != null)
+                            several++;
+                        List<double> due = DockInstants(route, old, loadUT, untilUT);
+                        due.AddRange(DockInstants(route, unit, untilUT, endUT));
+                        expected = Show(due);
+                        Assert.True(due.Count >= stopsAt.Length, expected);
+                    }
                     string got = Show(Delivered());
                     if (got != expected)
                         bad.Add(way + " load=launch+" + at.ToString("F0", IC) + "\n  got      " + got + "\n  expected " + expected);
@@ -253,7 +258,7 @@ namespace Parsek.Tests
                         bad.Add(way + " load=launch+" + at.ToString("F0", IC) + " is not settled on today's clock");
                 }
             }
-            output.WriteLine(fixture + " under way at the load: " + underWay.ToString(IC));
+            output.WriteLine(fixture + " under way at the load: " + underWay.ToString(IC) + ", with several ships: " + several.ToString(IC));
             Assert.Equal(fixture != "eve-orbit-recorded", underWay > 0);
             Assert.True(bad.Count == 0, string.Join("\n", bad.Take(12)));
         }

@@ -104,9 +104,15 @@ namespace Parsek.Logistics
                 route, unit, LoopUnitBodyInfoForTesting ?? FlightGlobalsBodyInfo.Instance))
                 route.ShipsFromUT = double.NaN;
             else if (double.IsNaN(before))
-                route.ShipsFromUT = !HasNoConsumedCursor(route) || route.HasBackingClock
-                    || route.TrueWindowsFromUT > route.LoopAnchorUT
+            {
+                bool ran = !HasNoConsumedCursor(route) || route.HasBackingClock;
+                // Its cursors count the launches of one ship: a save that does not say so is settled on that clock
+                // first, or a window it was paid for would count as one of another ship's.
+                if (ran)
+                    ReconcileCursorClock(route, unit, currentUT);
+                route.ShipsFromUT = ran || route.TrueWindowsFromUT > route.LoopAnchorUT
                     ? (double.IsNaN(route.TrueWindowsFromUT) ? currentUT : route.TrueWindowsFromUT) : route.LoopAnchorUT;
+            }
             if (SameUT(before, route.ShipsFromUT))
                 return false;
             ParsekLog.Info(Tag,

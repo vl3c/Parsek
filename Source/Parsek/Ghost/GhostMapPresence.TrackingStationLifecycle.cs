@@ -1788,13 +1788,14 @@ namespace Parsek
                 Parsek.Logistics.RouteStore.CommittedRoutes;
             int committedRouteCount = committedRoutes != null ? committedRoutes.Count : 0;
             IReadOnlyList<Mission> routeMissions;
+            double routeSelectUT = double.NaN;
             if (committedRouteCount == 0)
             {
                 routeMissions = System.Array.Empty<Mission>();
             }
             else
             {
-                double routeSelectUT = CurrentUTNow();
+                routeSelectUT = CurrentUTNow();
                 routeMissions =
                     Parsek.Logistics.RouteGhostDriverSelector.SelectGhostDrivingBackingMissions(
                         committedRoutes, routeSelectUT);
@@ -1844,7 +1845,7 @@ namespace Parsek
                 tbrMode,
                 forceFaithful,
                 supersedes: EffectiveState.CurrentSupersedesOrEmpty()).WithFallCopies().WithStandaloneLoopSource(committed);
-            waitingOwners = MissionLoopUnitBuilder.WaitingOwners(built, missions, CurrentUTNow());
+            waitingOwners = MissionLoopUnitBuilder.WaitingOwners(built, routeMissions, routeSelectUT);
             return built;
         }
 
