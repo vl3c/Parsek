@@ -32,6 +32,7 @@ namespace Parsek.Tests.LoopRules
 
         internal static void ResetProduct()
         {
+            ReaimPlaybackResolver.Shared.ClearOverridesForTesting();
             OptimizerRepeatPassSweepTests.Reset();
             ReaimPlaybackResolver.Shared.ResetForTesting();
             RouteStore.ResetForTesting();
