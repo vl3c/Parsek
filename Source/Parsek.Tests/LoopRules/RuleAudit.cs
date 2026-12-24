@@ -788,9 +788,10 @@ namespace Parsek.Tests.LoopRules
                     WhenShown(track, e.UT, e.Member, out first, out _);
                 row.LiveUT = circles || e.Kind == LoopEventKind.Dock || e.Kind == LoopEventKind.Landing || e.Kind == LoopEventKind.End ? first : last;
                 // The optimizer cuts a recording at the touchdown, and rounding can put the instant between the two rows.
-                if (!Ship(cycle, row.LiveUT, out ProbeGhost g) && e.Kind == LoopEventKind.Landing && Ship(cycle, row.LiveUT + 1e-3, out g))
-                    row.LiveUT += 1e-3;
-                if (!g.Placed)
+                bool shown = Ship(cycle, row.LiveUT, out ProbeGhost g);
+                if (!shown && e.Kind == LoopEventKind.Landing)
+                    shown = Ship(cycle, row.LiveUT += 1e-3, out g);
+                if (!shown || !g.Placed)
                 {
                     row.Reason = g.Reason ?? "hidden";
                     return row;
