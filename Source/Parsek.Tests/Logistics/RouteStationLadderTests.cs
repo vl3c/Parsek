@@ -370,6 +370,60 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(new[] { 1950.0, next + DockOffset }, DeliveredRunUTs());
         }
 
+        private sealed class DepotEnv : IRouteRuntimeEnvironment
+        {
+            internal bool Dry;
+
+            public bool TryResolveEndpoint(RouteEndpoint endpoint, out string reason)
+            {
+                reason = string.Empty;
+                return true;
+            }
+
+            public bool TryResolveEndpointVessel(RouteEndpoint endpoint, out Vessel vessel, out string reason)
+            {
+                vessel = null;
+                return TryResolveEndpoint(endpoint, out reason);
+            }
+
+            public bool OriginHasCargo(Route route, out string lackingResource, out double shortfall)
+            {
+                lackingResource = Dry ? "LiquidFuel" : string.Empty;
+                shortfall = Dry ? 100.0 : 0.0;
+                return !Dry;
+            }
+
+            public bool DestinationHasCapacity(Route route, out string fullResource)
+            {
+                fullResource = string.Empty;
+                return true;
+            }
+
+            public bool RouteHasValidSourcesInErs(Route route) => true;
+        }
+
+        // catches: the first launch of a ladder that goes on at a later number (the station came back to its
+        // orbit) never checked, so its ship leaves a dry depot and delivers.
+        [Theory]
+        [InlineData(-1L)]
+        [InlineData(5L)]
+        public void TheFirstLaunchOfALadderIsCheckedWhateverItsNumber(long cursor)
+        {
+            var env = new DepotEnv { Dry = true };
+            InstallLadderResolver();
+            InstallFakeDelivery();
+            Route route = LadderRoute(cursor: cursor);
+            route.LaunchesCheckedUT = 1500.0;
+            RouteStore.AddRoute(route);
+            RouteOrchestrator.Tick(1500.0, env);
+            double launch = Live().LadderNextUT;
+            for (double ut = 1501.0; ut <= launch + 5.0; ut += 1.0)
+                RouteOrchestrator.Tick(ut, env);
+            env.Dry = false;
+            RouteOrchestrator.Tick(launch + DockOffset + 1.0, env);
+            Assert.Empty(DeliveredRunUTs());
+        }
+
         // catches: a run that left early (a flight between planets waits for its pad and turns the wait
         // into an earlier launch) taken for one still to come until its step's own time, so its run was
         // never owed once the route's unit became a ladder. Cycle 5 of this clock steps at 16000 and
