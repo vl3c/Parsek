@@ -1,0 +1,150 @@
+using System;
+using System.Collections.Generic;
+
+namespace Parsek.Reaim
+{
+    /// <summary>
+    /// The other ships of a turned landing (todos REAIM-LANDING-CONTROLLED-CHILD-TURN and
+    /// REAIM-LANDING-ARRIVAL-TURN): a lander that leaves its mother ship in orbit, a probe or relay let go at
+    /// the target, a kerbal outside, a later row of the ship itself that the line rule cannot follow. The clock
+    /// waits the window's turn, so whatever is recorded over the ground needs nothing, and every orbit round the
+    /// target has to turn by the same angle as the ship's. The per-window substitution of the later pieces does
+    /// that for any recording of the unit (<see cref="LaterPieceSet"/>), as the launch pieces already do at the
+    /// other end, on the map and in flight. This file says which recordings it can carry. Stored data only, pure.
+    /// </summary>
+    internal static partial class OrbitArrivalTurn
+    {
+        internal const string CompanionLoopAnchor = "loop-anchor";
+        /// <summary>It came to the target by itself (it left the ship before the arrival), so its way in is
+        /// its own recorded one, which no window aims.</summary>
+        internal const string CompanionReleasedBeforeArrival = "released-before-arrival";
+        internal const string CompanionMoon = "moon";
+        internal const string CompanionLeavesTarget = "leaves-target";
+        internal const string CompanionRelativeAnchor = "relative-anchor";
+        internal const string CompanionCoastHole = "coast-hole";
+        /// <summary>Recorded over the ground before a cut of the parking orbit ends, on a clock that does not
+        /// take the cut back for it (<see cref="LandingEligibilityInputs.CutIsTakenBackFor"/>).</summary>
+        internal const string CompanionBeforeLoiterCut = "before-loiter-cut";
+
+        /// <summary>
+        /// Whether a turned landing can carry <paramref name="r"/>, a member of the unit other than the transfer
+        /// member: null when it can, else the first failing reason. <paramref name="turned"/>: it holds orbits
+        /// (or anything drawn against another ship) at the target, so it has to be turned with the ship; false
+        /// for one recorded over the ground alone, which the planet carries. Pure.
+        /// </summary>
+        internal static string ClassifyLandingCompanion(Recording r, in LandingEligibilityInputs i, out bool turned)
+        {
+            turned = false;
+            string target = i.TargetBody;
+            double arr = i.RecordedArrivalUT;
+            Func<string, string> refOf = i.ReferenceBodyOf;
+            if (r == null || !HoldsDestinationDataAfter(r, target, arr, refOf)
+                && !HoldsInertialDataAfter(r, target, arr, refOf))
+                return null;
+            if (r.LoopAnchorVesselId != 0)
+                return CompanionLoopAnchor;
+            if (AnyBodyAfter(r, arr, b => IsMoonOf(b, target, refOf)))
+                return CompanionMoon;
+            if (StartsBeforeDestinationCutEnds(FirstDataUT(r), arr, i.LoiterCutEndUTs)
+                && HasSamplesBefore(r, LastCutEndAfter(i.LoiterCutEndUTs, arr))
+                && (i.CutIsTakenBackFor == null || !i.CutIsTakenBackFor(r)))
+                return CompanionBeforeLoiterCut;
+            if (!HoldsInertialDataAfter(r, target, arr, refOf))
+                return null;
+            double first = FirstDataUT(r);
+            if (double.IsNaN(first) || first <= arr + RiderReleaseAfterArrivalSlackSeconds)
+                return CompanionReleasedBeforeArrival;
+            if (AnyBodyAfter(r, arr, b => !string.IsNullOrEmpty(b) && !InDestinationSystem(b, target, refOf)))
+                return CompanionLeavesTarget;
+            if (!RelativeSectionsAreBodyFixed(r, arr, i.Members, i.LoopRiders))
+                return CompanionRelativeAnchor;
+            if (HasUnrecordedCoastAfter(r, target, arr, refOf))
+                return CompanionCoastHole;
+            turned = true;
+            return null;
+        }
+
+        // A sample drawn over the ground (a point, a section's own or body-fixed frame) before ut.
+        private static bool HasSamplesBefore(Recording r, double ut)
+        {
+            if (r.Points != null && r.Points.Count > 0 && r.Points[0].ut < ut)
+                return true;
+            for (int t = 0; r.TrackSections != null && t < r.TrackSections.Count; t++)
+            {
+                TrackSection sec = r.TrackSections[t];
+                if ((sec.frames != null && sec.frames.Count > 0 && sec.frames[0].ut < ut)
+                    || (sec.bodyFixedFrames != null && sec.bodyFixedFrames.Count > 0 && sec.bodyFixedFrames[0].ut < ut))
+                    return true;
+            }
+            return false;
+        }
+
+        private static double LastCutEndAfter(IReadOnlyList<double> cutEndUTs, double ut)
+        {
+            double last = double.NegativeInfinity;
+            for (int c = 0; cutEndUTs != null && c < cutEndUTs.Count; c++)
+                if (cutEndUTs[c] > ut)
+                    last = Math.Max(last, cutEndUTs[c]);
+            return last;
+        }
+
+        /// <summary>True when a member that is not part of the ship's own line flies through the air of
+        /// <paramref name="target"/>, low over it or on its ground after <paramref name="arrivalUT"/>: the
+        /// rotation hold serves that part, and the ship itself may stay in orbit. Pure.</summary>
+        internal static bool AnotherShipComesDown(Recording tm, IReadOnlyList<Recording> line,
+            IReadOnlyList<Recording> members, string target, double arrivalUT)
+        {
+            for (int m = 0; members != null && m < members.Count; m++)
+            {
+                Recording r = members[m];
+                if (r == null || ReferenceEquals(r, tm) || ListHolds(line, r))
+                    continue;
+                if (!double.IsNaN(FirstPartOverTheGround(r, target, arrivalUT, false)))
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>The start of the first section of <paramref name="r"/> over the ground of
+        /// <paramref name="target"/> that ends after <paramref name="arrivalUT"/> (in the air, low over it or on
+        /// it; with <paramref name="standsOnly"/> on it alone), NaN when there is none. Pure.</summary>
+        internal static double FirstPartOverTheGround(Recording r, string target, double arrivalUT, bool standsOnly)
+        {
+            double first = double.NaN;
+            for (int t = 0; r?.TrackSections != null && t < r.TrackSections.Count; t++)
+            {
+                TrackSection sec = r.TrackSections[t];
+                bool stands = sec.environment == SegmentEnvironment.SurfaceMobile
+                    || sec.environment == SegmentEnvironment.SurfaceStationary;
+                bool low = sec.environment == SegmentEnvironment.Atmospheric
+                    || sec.environment == SegmentEnvironment.Approach;
+                if (sec.endUT > arrivalUT && (stands || (low && !standsOnly)) && IsRecordedOver(sec, target)
+                    && !(first <= sec.startUT))
+                    first = sec.startUT;
+            }
+            return first;
+        }
+
+        /// <summary>True when the ship's line stands on the ground of <paramref name="target"/> and ends in orbit
+        /// there: it landed and lifted off again. <paramref name="groundUT"/>: its first moment on the ground.
+        /// The clock's wait stands the planet right for the whole stay as long as no time is cut after that
+        /// moment. Pure.</summary>
+        internal static bool LineLiftsOffAgain(Recording tm, IReadOnlyList<Recording> pieces,
+            string target, double arrivalUT, out double groundUT)
+        {
+            groundUT = double.NaN;
+            int count = 1 + (pieces?.Count ?? 0);
+            for (int k = 0; k < count; k++)
+            {
+                double ut = FirstPartOverTheGround(LineRecording(tm, pieces, k), target, arrivalUT, true);
+                if (!(groundUT <= ut) && !double.IsNaN(ut))
+                    groundUT = ut;
+            }
+            if (double.IsNaN(groundUT))
+                return false;
+            Recording last = LastOfLine(tm, pieces);
+            return TerminalOrbitIsFlown(last)
+                && string.Equals(FlownEndBodyOf(last), target, StringComparison.Ordinal);
+        }
+    }
+}

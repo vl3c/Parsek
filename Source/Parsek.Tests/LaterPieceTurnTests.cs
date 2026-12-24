@@ -1240,8 +1240,9 @@ namespace Parsek.Tests
                 TurnedLinePieces = MissionLoopUnitBuilder.LandingTurnLinePieces(set, committed),
             };
             var rider = new OrbitArrivalTurn.LandingRiderOutcome();
-            Assert.Equal(OrbitArrivalTurn.ReasonDebrisLeavesTarget, OrbitArrivalTurn.DecideLandingEligibility(Inputs(), rider));
-            Assert.StartsWith("b3f026e6", rider.DeclinedRiderId);
+            // Its dropped stage leaves Moho again; it turns with the ship as long as it is there.
+            Assert.Null(OrbitArrivalTurn.DecideLandingEligibility(Inputs(), rider));
+            Assert.Contains(rider.TurnedRiderIds, id => id.StartsWith("b3f026e6"));
             OrbitArrivalTurn.LandingPieceSwitchOffForTesting = true;
             Assert.Equal(OrbitArrivalTurn.ReasonPieceHasConic, OrbitArrivalTurn.DecideLandingEligibility(Inputs()));
         }

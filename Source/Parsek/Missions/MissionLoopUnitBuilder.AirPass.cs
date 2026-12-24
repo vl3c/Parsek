@@ -74,7 +74,8 @@ namespace Parsek
                     plan, destSet, mode, bodyInfo, wholeHold, wholeCuts, spanStartUT, spanEndUT, effectiveCadence,
                     launchHoldPeriodSeconds, triggerStays, memberIndices, tm, members,
                     CollectLoopRiders(committed, memberIndices, mission.TreeId));
-                // The same ship flown on later is part of the line the turn takes along.
+                // The same ship flown on later is part of the line the turn takes along. Another ship at the
+                // target is not asked for (TurnsCompanions stays off): the cut serves its way down.
                 asked.TurnedLinePieces = LandingTurnLinePieces(IdentifyUnitLaterPieces(
                     mission.Name, structure, committed, memberIndices, tm, plan, bodyInfo, quiet: true), committed);
                 string decline = OrbitArrivalTurn.DecideLandingEligibility(asked);

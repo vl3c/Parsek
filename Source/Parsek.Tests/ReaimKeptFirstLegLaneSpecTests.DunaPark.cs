@@ -32,6 +32,8 @@ namespace Parsek.Tests
                 {
                     Assert.True(GhostPlaybackLogic.TryResolveLiveUTAtLoopUT(unit, unit.LaunchUTForCycle(w) + 1.0, recordedUT, out double live));
                     double at = Math.Round(live - unit.PhaseAnchorUT);
+                    // Duna's edge is where the ship gets there, not where the recording's clock stands for it.
+                    if (recordedUT == plan.RecordedArrivalUT - 1.0) at = Math.Round(at + unit.ArrivalTurnSource.ArrivesLaterSeconds(w));
                     jumps.Add(at + by); untils.Add(at + until);
                     if (body == null) return; // beside the ship, off the map
                     onMap.Add((at + by, body, w)); onMap.Add((at + until, body, w));
@@ -52,14 +54,15 @@ namespace Parsek.Tests
                 Fly(unit, rec, stock, onMap);
                 foreach (string l in lines.Where(l => l.Contains("seam-"))) output.WriteLine(l);
 
-                // The descent starts over the ground it was flown over: Duna stands as it stood then.
+                // The descent starts over the ground it was flown over: Duna has turned as far as the ship's way in.
                 double duna = new OrbitArrivalTurnFixtureTests.RotatingStockBodies(true).RotationPeriod("Duna");
                 foreach (long w in new[] { 0L, 1L })
                 {
                     Assert.True(GhostPlaybackLogic.TryResolveLiveUTAtLoopUT(unit, unit.LaunchUTForCycle(w) + 1.0, air, out double live));
-                    double off = (live - air) % duna;
-                    output.WriteLine("w" + w + " Duna is " + Math.Min(off, duna - off).ToString("F2", IC) + "s of its day off at the descent");
-                    Assert.InRange(Math.Min(off, duna - off), 0.0, 1.0);
+                    double psi = unit.ArrivalTurnSource.TurnDegrees(w), off = OrbitArrivalTurn.Wrap180((live - air) / duna * 360.0 - psi);
+                    output.WriteLine("w" + w + " turned " + psi.ToString("F3", IC) + ", Duna is " + off.ToString("F6", IC) + " degrees off that at the descent");
+                    Assert.NotEqual(0.0, psi);
+                    Assert.InRange(Math.Abs(off), 0.0, 0.006); // 1 s of its day
                     Assert.True(GhostPlaybackLogic.TryResolveLiveUTAtLoopUT(unit, unit.LaunchUTForCycle(w) + 1.0, down, out double landed));
                     Assert.Equal(down - air, landed - live, 3);
                 }
@@ -77,7 +80,7 @@ namespace Parsek.Tests
                 Assert.Equal(2, Regex.Matches(spec, Regex.Escape("{ cmd = \"FarWatch\", args = { op = \"start\", rec = \"aa48920e43fb4bf483940e0d8191a1ce\", mode = \"follow\" }")).Count);
                 List<string> want = DepartureTurnLaneSyncTests.Patterns(spec, "required").Skip(SwitchOnPatterns).Where(p => !FlightOnly.Any(p.StartsWith)).ToList(),
                     forbidden = DepartureTurnLaneSyncTests.Patterns(spec, "forbidden");
-                Assert.Equal(12, want.Count);
+                Assert.Equal(14, want.Count);
                 foreach (string p in want)
                     Assert.True(lines.Any(l => Regex.IsMatch(l, p)), "no line for " + p);
                 foreach (string p in forbidden)
@@ -87,7 +90,8 @@ namespace Parsek.Tests
                     "kept first leg: member=x window=1 verdict=refused reason=burn-turn psi=1.000",
                     "kept first leg: mission='x' member=y loop=refused reason=not-asked exitUT=1",
                     "seam-crossing pid=1 recId=x cycle=u1 from=Kerbin to=Sun verdict=jump ratio=1.0",
-                    "seam-crossing pid=1 recId=x cycle=u0 from=Sun to=Duna verdict=jump ratio=1.250 ",
+                    "seam-crossing pid=1 recId=x cycle=u0 from=Sun to=Duna verdict=jump ratio=1.000 ",
+                    "landing place: member=x window=1 way=edge-wait psi=1.000",
                     "seam-join pid=1 recId=x cycle=u0 body=Sun verdict=gap gap=5000m",
                     "drone follow target jumped kind=SameBody",
                 })

@@ -58,9 +58,6 @@ namespace Parsek.Reaim
         /// <summary>The rider has data on a moon of the target after the arrival (the moon is not
         /// turned).</summary>
         internal const string ReasonDebrisMoon = "debris-moon";
-        /// <summary>The rider has data outside the destination system after the arrival (an
-        /// escape would leave a turned conic).</summary>
-        internal const string ReasonDebrisLeavesTarget = "debris-leaves-target";
         /// <summary>A Relative section of the rider after the arrival is not covered by its
         /// body-fixed frames and its anchor's data over it is not body-fixed (the anchor-local
         /// fallback resolves the raw recorded anchor, which the planet turn does not reach).</summary>
@@ -97,6 +94,11 @@ namespace Parsek.Reaim
         {
             internal readonly List<string> TurnedRiderIds = new List<string>();
             internal string DeclinedRiderId;
+
+            /// <summary>The other ships that turn with the ship, in member order, and the one that
+            /// declined the unit.</summary>
+            internal readonly List<Recording> TurnedCompanions = new List<Recording>();
+            internal string DeclinedCompanionId;
         }
 
         /// <summary>The rotation hold must sit at the recorded SOI entry (the turn's wait is added
@@ -146,6 +148,13 @@ namespace Parsek.Reaim
             /// while that switch is on; null otherwise. A listed piece is not a
             /// <see cref="ReasonPieceHasConic"/> blocker.</summary>
             public IReadOnlyList<Recording> TurnedLinePieces;
+            /// <summary>The other ships of the unit turn with the landing
+            /// (<see cref="ClassifyLandingCompanion"/>); false keeps the landing of a unit that has any at
+            /// the target as it is recorded.</summary>
+            public bool TurnsCompanions;
+            /// <summary>True for a recording whose samples before the end of a cut parking orbit at the
+            /// target the clock shifts back onto their orbit. Null: for none.</summary>
+            public Func<Recording, bool> CutIsTakenBackFor;
         }
 
         /// <summary>
@@ -187,7 +196,10 @@ namespace Parsek.Reaim
         {
             string reason = DecideLandingEligibilityCore(i, riders);
             if (reason != null && riders != null)
+            {
                 riders.TurnedRiderIds.Clear();
+                riders.TurnedCompanions.Clear();
+            }
             return reason;
         }
 
@@ -205,7 +217,14 @@ namespace Parsek.Reaim
             double arr = i.RecordedArrivalUT;
             List<Recording> pieces = LaterLinePieces(tm, i.Members, arr);
             bool endsOnTheGround = LineEndsOnTargetSurface(tm, pieces, target);
-            if (!endsOnTheGround && !LineEndsInOrbitAfterAirPass(tm, pieces, target, arr, out _))
+            // The ship may stay in orbit while another ship of the unit comes down, or fly on after its landing.
+            double groundUT = double.NaN;
+            bool anotherLands = i.TurnsCompanions && !endsOnTheGround
+                && AnotherShipComesDown(tm, pieces, i.Members, target, arr);
+            bool liftsOff = i.TurnsCompanions && !endsOnTheGround
+                && LineLiftsOffAgain(tm, pieces, target, arr, out groundUT);
+            if (!endsOnTheGround && !anotherLands && !liftsOff
+                && !LineEndsInOrbitAfterAirPass(tm, pieces, target, arr, out _))
                 return ReasonNotLanding;
             if (i.HasStation)
                 return ReasonStation;
@@ -223,7 +242,8 @@ namespace Parsek.Reaim
                 return ReasonNoRotationHold;
             if (i.DescentTriggerEngaged)
                 return ReasonDescentTrigger;
-            if (!endsOnTheGround && AnyCutEndsAfter(i.LoiterCutEndUTs, arr))
+            if (!endsOnTheGround && !anotherLands
+                && AnyCutEndsAfter(i.LoiterCutEndUTs, liftsOff ? groundUT : arr))
                 return ReasonCutAtTarget;
             if (!HasRoomForATargetDay(i) && !(i.TargetRotationPeriodSeconds > LandingTurnHold.SlowTargetDaySeconds))
                 return ReasonNoRoom;
@@ -236,7 +256,8 @@ namespace Parsek.Reaim
             for (int p = 0; p < pieces.Count; p++)
             {
                 if (HoldsInertialDataAfter(pieces[p], target, arr, i.ReferenceBodyOf)
-                    && !ListHolds(i.TurnedLinePieces, pieces[p]))
+                    && !ListHolds(i.TurnedLinePieces, pieces[p])
+                    && !TakeCompanion(pieces[p], i, riders, out _))
                     return ReasonPieceHasConic;
             }
             if (tm.TrackSections != null)
@@ -257,8 +278,8 @@ namespace Parsek.Reaim
                     Recording other = i.Members[m];
                     if (other == null || ReferenceEquals(other, tm) || ContainsReference(pieces, other))
                         continue;
-                    if (HoldsDestinationDataAfter(other, target, arr, i.ReferenceBodyOf))
-                        return ReasonMemberAtTarget;
+                    if (!TakeCompanion(other, i, riders, out string why))
+                        return why == null ? ReasonMemberAtTarget : ReasonMemberAtTarget + ":" + why;
                 }
             }
             if (i.LoopRiders != null)
@@ -280,6 +301,22 @@ namespace Parsek.Reaim
                 }
             }
             return null;
+        }
+
+        // One other recording of the unit: true when the landing may turn with it, listed in outcome when it
+        // turns too.
+        private static bool TakeCompanion(
+            Recording other, in LandingEligibilityInputs i, LandingRiderOutcome outcome, out string reason)
+        {
+            reason = null;
+            if (!i.TurnsCompanions)
+                return !HoldsDestinationDataAfter(other, i.TargetBody, i.RecordedArrivalUT, i.ReferenceBodyOf);
+            reason = ClassifyLandingCompanion(other, i, out bool turned);
+            if (reason != null && outcome != null)
+                outcome.DeclinedCompanionId = other.RecordingId;
+            if (turned && outcome != null)
+                outcome.TurnedCompanions.Add(other);
+            return reason == null;
         }
 
         /// <summary>
@@ -326,13 +363,11 @@ namespace Parsek.Reaim
                     reason = ReasonDebrisNotTurnable;
                 else if (first <= arr + RiderReleaseAfterArrivalSlackSeconds)
                     reason = ReasonDebrisReleasedBeforeArrival;
-                else if (StartsBeforeDestinationCutEnds(first, arr, i.LoiterCutEndUTs))
+                else if (StartsBeforeDestinationCutEnds(first, arr, i.LoiterCutEndUTs)
+                    && (i.CutIsTakenBackFor == null || !i.CutIsTakenBackFor(rider)))
                     reason = ReasonDebrisBeforeLoiterCut;
                 else if (AnyBodyAfter(rider, arr, b => IsMoonOf(b, target, refOf)))
                     reason = ReasonDebrisMoon;
-                else if (AnyBodyAfter(rider, arr, b => !string.IsNullOrEmpty(b)
-                        && !InDestinationSystem(b, target, refOf)))
-                    reason = ReasonDebrisLeavesTarget;
                 else if (!RelativeSectionsAreBodyFixed(rider, arr, i.Members, i.LoopRiders))
                     reason = ReasonDebrisRelativeAnchor;
             }

@@ -127,7 +127,6 @@ namespace Parsek.Tests
                     return r;
                 }),
                 (OrbitArrivalTurn.ReasonDebrisMoon, () => { var r = OrbitStage(); r.OrbitSegments.Add(Seg("Ike", 1900.0, 2500.0)); return r; }),
-                (OrbitArrivalTurn.ReasonDebrisLeavesTarget, () => { var r = OrbitStage(); r.OrbitSegments.Add(Seg("Sun", 1900.0, 2500.0)); return r; }),
                 (OrbitArrivalTurn.ReasonDebrisRelativeAnchor, () =>
                 {
                     // Anchored on the transfer member over its Duna conic: the anchor-local
@@ -424,8 +423,8 @@ namespace Parsek.Tests
         public void DroppedStage_TurnedWindows_FollowTheShip_AndLandOnTheRecordedGround(string fixture, int parkRevs)
         {
             // A destination loiter cut (the P4 re-timer keeps whole parking revolutions out of the
-            // clock) leaves the planet short of psi until it ends: a stage released before it
-            // declines the unit (debris-before-loiter-cut), so the stage here leaves after it.
+            // clock) leaves the planet short of psi until it ends: a stage released before it follows
+            // the ship, and what is recorded over the ground is shifted back by the clock.
             Fixture plain = Load(fixture, parkRevs);
             double notBefore = double.NegativeInfinity;
             if (plain.Unit.LoiterCuts != null)
@@ -434,13 +433,15 @@ namespace Parsek.Tests
                         notBefore = Math.Max(notBefore, cut.EndUT);
             if (!double.IsNegativeInfinity(notBefore))
             {
-                Fixture early = Load(fixture, parkRevs, afterArrival: DropStageInPark);
-                Assert.False(early.Shape.U.Plan.LandingTurnEligible, fixture + ": a stage released before the cut");
-                Assert.Equal(OrbitArrivalTurn.ReasonDebrisBeforeLoiterCut, early.Shape.U.Plan.LandingTurnDecline);
-                Assert.Null(early.Unit.ArrivalTurnSource);
+                Fixture early = Load(fixture, parkRevs, assemble: true, afterArrival: DropStageInPark);
+                TheStageFollowsTheShip(fixture, early, overItsGround: false);
             }
-            Fixture f = Load(fixture, parkRevs, assemble: true,
-                afterArrival: (c, i, sh) => DropStageInPark(c, i, sh, notBefore));
+            TheStageFollowsTheShip(fixture, Load(fixture, parkRevs, assemble: true,
+                afterArrival: (c, i, sh) => DropStageInPark(c, i, sh, notBefore)), overItsGround: true);
+        }
+
+        private void TheStageFollowsTheShip(string fixture, Fixture f, bool overItsGround)
+        {
             DescentTriggerDirectPathHazardTests.Shape s = f.Shape;
             ReaimMissionPlan plan = s.U.Plan;
             Assert.True(plan.LandingTurnEligible, fixture + ": " + plan.LandingTurnDecline);
@@ -467,6 +468,10 @@ namespace Parsek.Tests
             };
             double mu = rot.GravParameter;
             ReaimMemberKey key = f.Unit.ResolveReaimMemberKey(f.Tm.RecordingId, f.Tm.OrbitSegments);
+
+            var units = new GhostPlaybackLogic.LoopUnitSet(
+                new Dictionary<int, GhostPlaybackLogic.LoopUnit> { [f.Unit.OwnerIndex] = f.Unit },
+                f.Unit.MemberIndices.ToDictionary(i => i, i => f.Unit.OwnerIndex));
 
             var rows = new List<string>();
             var probedPsi = new List<double>();
@@ -505,7 +510,10 @@ namespace Parsek.Tests
                     }
                     turned++;
                     Assert.Equal(target, riderBody);
-                    double shift = GhostPlaybackLogic.ResolveLandingRiderTurnSeconds(riderBody, target, drawnUT, live);
+                    double cutShift = GhostPlaybackLogic.ComputeUnitMemberBodyFixedShiftSeconds(
+                        stage.LoopSyncParentIdx, live, drawnUT, units, s.U.Committed.IndexOf(stage));
+                    Assert.Equal(overItsGround, cutShift == 0.0);
+                    double shift = GhostPlaybackLogic.ResolveLandingRiderTurnSeconds(riderBody, target, drawnUT, live, cutShift);
                     Assert.NotEqual(0.0, shift);
                     Vector3d placed = StoredFrameTurn(rot, shift, live).Apply(Vector3d.zero, stageAt);
 
@@ -519,7 +527,7 @@ namespace Parsek.Tests
                     double unturnedMiss = (stageAt - ship).magnitude;
                     rows.Add(string.Format(IC, "w{0} f{1:F2} psi={2:F3} ground={3:G3}m ship={4:G3}m unturned={5:G3}m",
                         n, frac, psi, groundMiss, shipMiss, unturnedMiss));
-                    Assert.True(groundMiss < 1.0, at + ": the stage stands " + groundMiss.ToString("R", IC)
+                    Assert.True(!overItsGround || groundMiss < 1.0, at + ": the stage stands " + groundMiss.ToString("R", IC)
                         + " m off its recorded ground (psi " + psi.ToString("R", IC) + ")");
                     Assert.True(shipMiss < 1.0, at + ": the stage is " + shipMiss.ToString("R", IC)
                         + " m from the ship (psi " + psi.ToString("R", IC) + ")");

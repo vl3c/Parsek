@@ -148,8 +148,9 @@ namespace Parsek.Reaim
                     psi, holdDeltaSeconds, set.TargetRotationPeriodSeconds);
                 surface = OrbitArrivalTurn.TurnPieceSurface(piece.OrbitSegments, piece.TrackSections, piece.Points,
                     turnBody, psi, bodyFixedTurn,
-                    // The playback turns a launch-side fall with the planet already (R4b).
-                    launch ? OrbitArrivalTurn.GroundTailBody(piece.TerminalStateValue, piece.OrbitSegments) : null,
+                    // The playback turns a fall to the ground with the planet already (R4b), and the clock of
+                    // a launch or a landing carries that turn.
+                    OrbitArrivalTurn.ClockCarriesTurn(set.Use) ? OrbitArrivalTurn.GroundTailBody(piece.TerminalStateValue, piece.OrbitSegments) : null,
                     launch && plan.MoonTurnEligible ? plan.MoonTurnAxis : null);
                 // From a moon, what the piece flew round that moon turns by the same angle.
                 if (launch && launchMoon != null)
