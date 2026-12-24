@@ -26,6 +26,7 @@ namespace Parsek
                 return null;
             var landing = new LandingAfterLaps();
             AddMoonStays(landing, run, extraction, windows, committed);
+            AddDroppedStages(landing, run, extraction.LaunchBodyName, windows, committed);
             var hidden = new HashSet<int>();
             if (stationLock.State == StationLockState.Locked && stationLock.HaveDock)
                 hidden.UnionWith(StationApproachPlanBuilder.CollectAfterDockMembers(
@@ -51,7 +52,7 @@ namespace Parsek
                     60.0);
             if (!keepsRun)
                 return null;
-            if (landing.Wait == null && !landing.HasStretches)
+            if (landing.IsEmpty)
                 return run;
             return new PhasingKnobInput
             {
@@ -65,6 +66,45 @@ namespace Parsek
                 Landing = landing,
             };
         }
+
+        // The dropped stages that ride a member and come down after the laps begin. A stage cut into several
+        // rows is one stage: it goes whole or not at all.
+        private static void AddDroppedStages(
+            LandingAfterLaps landing, PhasingKnobInput run, string launchBody,
+            Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> windows, IReadOnlyList<Recording> committed)
+        {
+            var stages = new Dictionary<string, DroppedStage>(StringComparer.Ordinal);
+            var rows = new List<int>();
+            for (int i = 0; i < committed.Count; i++)
+            {
+                Recording rec = committed[i];
+                if (rec == null || !rec.IsDebris || windows.ContainsKey(i) || !windows.ContainsKey(rec.LoopSyncParentIdx))
+                    continue;
+                rows.Add(i);
+                string key = StageKey(rec, i);
+                if (!stages.TryGetValue(key, out DroppedStage stage))
+                    stage = new DroppedStage { StartUT = double.PositiveInfinity, ContactUT = double.NaN };
+                stage.StartUT = Math.Min(stage.StartUT, rec.StartUT);
+                if (TryFindContact(rec, new GhostPlaybackLogic.LoopUnit.MemberWindow(rec.StartUT, rec.EndUT),
+                        run, run.RunStartUT, launchBody, out double contactUT, out _)
+                    && !(stage.ContactUT <= contactUT))
+                {
+                    stage.ContactUT = contactUT;
+                    stage.Parent = rec.LoopSyncParentIdx;
+                }
+                stages[key] = stage;
+            }
+            foreach (int i in rows)
+            {
+                DroppedStage stage = stages[StageKey(committed[i], i)];
+                if (!double.IsNaN(stage.ContactUT))
+                    landing.AddDropped(i, stage);
+            }
+        }
+
+        private static string StageKey(Recording rec, int index)
+            => !string.IsNullOrEmpty(rec.ChainId) ? rec.ChainId + "/" + rec.ChainBranch.ToString(CultureInfo.InvariantCulture)
+                : "#" + index.ToString(CultureInfo.InvariantCulture);
 
         // A stay at another body than the launch body that begins after the run: the launch is timed so that
         // the body is back where the recording had it with the changed laps counted, so nothing there turns.
@@ -133,7 +173,8 @@ namespace Parsek
                 Recording rec = committed[kv.Key];
                 // A dropped stage follows the ship it fell from; it asks for no wait of its own.
                 if (rec == null || rec.IsDebris
-                    || !TryFindContact(rec, kv.Value, run, extraction.LaunchBodyName, out double contactUT, out string at))
+                    || !TryFindContact(
+                        rec, kv.Value, run, run.RunEndUT, extraction.LaunchBodyName, out double contactUT, out string at))
                     continue;
                 if (body != null && body != at)
                     return "it lands at two bodies";
@@ -194,11 +235,11 @@ namespace Parsek
             return null;
         }
 
-        // Where a member is on the ground after the run, at the launch body or the one the run goes round:
+        // Where a piece is on the ground after `afterUT`, at the launch body or the one the run goes round:
         // its first stretch on the surface, else its end there (landed, or crashed out of the air).
         private static bool TryFindContact(
-            Recording rec, in GhostPlaybackLogic.LoopUnit.MemberWindow window, PhasingKnobInput run, string launchBody,
-            out double contactUT, out string body)
+            Recording rec, in GhostPlaybackLogic.LoopUnit.MemberWindow window, PhasingKnobInput run, double afterUT,
+            string launchBody, out double contactUT, out string body)
         {
             contactUT = double.NaN;
             body = null;
@@ -212,7 +253,7 @@ namespace Parsek
                     || sec.environment == SegmentEnvironment.SurfaceStationary;
                 lastLow = ground || sec.environment == SegmentEnvironment.Atmospheric
                     || sec.environment == SegmentEnvironment.Approach;
-                if (!ground || sec.startUT < run.RunEndUT)
+                if (!ground || sec.startUT < afterUT)
                     continue;
                 body = MissionPeriodicity.ResolveSectionBody(rec, sec);
                 contactUT = Math.Max(sec.startUT, window.StartUT);
@@ -220,7 +261,7 @@ namespace Parsek
                     return true;
             }
             TerminalState? end = rec.TerminalStateValue;
-            if (window.EndUT < rec.EndUT - 1.0 || rec.EndUT <= run.RunEndUT)
+            if (window.EndUT < rec.EndUT - 1.0 || rec.EndUT <= afterUT)
                 return false;
             List<OrbitSegment> orbits = rec.OrbitSegments;
             bool falls = orbits != null && orbits.Count > 0 && orbits[orbits.Count - 1].isPredicted;

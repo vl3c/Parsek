@@ -231,6 +231,23 @@ namespace Parsek
                             CountFrameSkip(GhostPlaybackSkipReason.LoopSyncFailed);
                             return true;
                         }
+                        if (GhostPlaybackLogic.LeavesOutDroppedStage(parentUnit, i, parentCycle))
+                        {
+                            // Its landing place is not under it after the laps this launch changed.
+                            ParsekLog.VerboseOnChange(
+                                "Engine", "dropped-stage-left-out-" + i.ToString(CultureInfo.InvariantCulture),
+                                parentCycle.ToString(CultureInfo.InvariantCulture),
+                                "dropped stage #" + i.ToString(CultureInfo.InvariantCulture)
+                                    + " rec=" + (traj.RecordingId ?? "?")
+                                    + " parent #" + parentIdx.ToString(CultureInfo.InvariantCulture)
+                                    + " launch=" + parentCycle.ToString(CultureInfo.InvariantCulture)
+                                    + " not drawn: after its changed laps it would come down beside its place");
+                            GhostRenderTrace.EmitGuardSkip(traj, i, ctx.currentUT, "dropped-stage-beside-its-place");
+                            if (state != null)
+                                DestroyGhost(i, traj, f, reason: "dropped stage would come down beside its place");
+                            CountFrameSkip(GhostPlaybackSkipReason.MissionLoopUnitInactive);
+                            return true;
+                        }
                         parentPaused = parentInInterCycleTail; // parked between launches -> hide debris
                         if (parentInInterCycleTail && debrisHasFall
                             && GhostPlaybackLogic.TryComputeFallLoopUT(

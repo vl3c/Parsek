@@ -257,5 +257,49 @@ namespace Parsek.Tests
                 Assert.Equal(clock, f.Clock(now), 6);
             }
         }
+
+        // catches: a stage that comes down beside its place after changed laps, one that stops in the air
+        // while the ship waits, and one left out that lands where it did.
+        [Fact]
+        public void ADroppedStage_IsDrawnOnlyByLaunchesThatBringItDownOnItsPlace()
+        {
+            Flight f = Fly(route: true);
+            int ascent = f.F.Committed.FindIndex(r => r.IsDebris && r.StartUT > 400.0 && r.StartUT < 410.0);
+            f.F.Committed[ascent].LoopSyncParentIdx = f.F.Committed.FindIndex(r => r.RecordingId.StartsWith("0f8785cf", StringComparison.Ordinal));
+            int between = AddStage(f, 8860.0, 10500.0), across = AddStage(f, 8860.0, f.LastEnd + 300.0),
+                after = AddStage(f, f.LastEnd + 50.0, f.LastEnd + 600.0), stays = AddStage(f, 8860.0, 10500.0, lands: false);
+            f.Build();
+            int left = 0;
+            for (long k = 0; k < 6; k++)
+            {
+                f.Schedule.TryGetLaunchTiming(k, out LaunchTimingEntry t);
+                f.Schedule.TryGetLaunchEventShiftSeconds(k, 9000.0, out double moved);
+                bool changed = Math.Abs(moved) > 1.0;
+                left += changed ? 1 : 0;
+                Assert.Equal(changed, GhostPlaybackLogic.LeavesOutDroppedStage(f.Unit, between, k));
+                Assert.Equal(changed, GhostPlaybackLogic.LeavesOutDroppedStage(f.Unit, across, k));
+                foreach (int drawn in new[] { after, stays, ascent })
+                    Assert.False(GhostPlaybackLogic.LeavesOutDroppedStage(f.Unit, drawn, k));
+                double live = f.LiveAfterWait(k, f.LastEnd + 600.0);
+                Assert.Equal(0.0, GhostPlaybackLogic.ComputeUnitMemberBodyFixedShiftSeconds(
+                    f.Ship, live, f.LastEnd + 600.0, f.Units, after), 3);
+            }
+            Assert.True(left > 0, "some launch changes its laps");
+        }
+
+        private static int AddStage(Flight f, double start, double end, bool lands = true)
+        {
+            var stage = new Recording
+            {
+                RecordingId = "stage" + f.F.Committed.Count, VesselName = "stage", IsDebris = true,
+                LoopSyncParentIdx = f.Ship, ExplicitStartUT = start, ExplicitEndUT = end,
+                TerminalStateValue = lands ? TerminalState.Destroyed : TerminalState.Orbiting,
+            };
+            TrackSection s = Section(lands ? SegmentEnvironment.Atmospheric : SegmentEnvironment.ExoBallistic, start, end);
+            stage.TrackSections.Add(s);
+            stage.Points.AddRange(s.frames);
+            f.F.Committed.Add(stage);
+            return f.F.Committed.Count - 1;
+        }
     }
 }

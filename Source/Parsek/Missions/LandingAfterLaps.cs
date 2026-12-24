@@ -177,11 +177,24 @@ namespace Parsek
         public bool TurnsConics;
     }
 
+    /// <summary>A dropped stage that comes down after the laps begin. It cannot wait for its place, and it
+    /// leaves the ship where the ship is, so it is drawn only by launches that bring it down on its
+    /// place.</summary>
+    internal struct DroppedStage
+    {
+        /// <summary>The member it rides, whose stretches it is drawn on.</summary>
+        public int Parent;
+        public double StartUT;
+        public double ContactUT;
+    }
+
     /// <summary>What the flight after a schedule's changed laps does with the ground: the stretches that
     /// keep their place over it, and the wait that brings a landing place back.</summary>
     internal sealed class LandingAfterLaps
     {
         private readonly Dictionary<int, List<GroundStretch>> stretches = new Dictionary<int, List<GroundStretch>>();
+
+        private readonly Dictionary<int, DroppedStage> dropped = new Dictionary<int, DroppedStage>();
 
         /// <summary>Null when the flight does not land where its laps count.</summary>
         internal LandingWait Wait;
@@ -190,7 +203,11 @@ namespace Parsek
         private double[] waits;
         private long firstShift;
 
-        internal bool HasStretches => stretches.Count > 0;
+        internal bool IsEmpty => Wait == null && stretches.Count == 0 && dropped.Count == 0;
+
+        internal void AddDropped(int index, DroppedStage stage) => dropped[index] = stage;
+
+        internal bool TryGetDropped(int index, out DroppedStage stage) => dropped.TryGetValue(index, out stage);
 
         internal void Add(int member, GroundStretch stretch)
         {
@@ -252,7 +269,8 @@ namespace Parsek
 
         public override string ToString()
             => "landingWait=[" + (Wait != null ? Wait.ToString() : "none") + "] groundStretches="
-                + stretches.Count.ToString(CultureInfo.InvariantCulture);
+                + stretches.Count.ToString(CultureInfo.InvariantCulture)
+                + " droppedStages=" + dropped.Count.ToString(CultureInfo.InvariantCulture);
     }
 
     internal sealed partial class MissionRelaunchSchedule
@@ -288,14 +306,38 @@ namespace Parsek
             if (Landing == null || !Landing.TryFindStretch(member, ut, out GroundStretch stretch)
                 || !TryGetLaunchTiming(cycleIndex, out LaunchTimingEntry timing))
                 return 0.0;
-            double seconds = StayCutSecondsBefore(stretch.FromUT);
+            return ChangedSecondsBefore(timing, stretch.FromUT);
+        }
+
+        // How much later than recorded a launch gets to a recorded instant, docked time left out not counted.
+        private double ChangedSecondsBefore(in LaunchTimingEntry timing, double ut)
+        {
+            double seconds = StayCutSecondsBefore(ut);
             for (int i = 0; i < (timing.Inserts?.Count ?? 0); i++)
-                if (timing.Inserts[i].Applies && timing.Inserts[i].AtUT < stretch.FromUT)
+                if (timing.Inserts[i].Applies && timing.Inserts[i].AtUT < ut)
                     seconds += timing.Inserts[i].Seconds;
             for (int i = 0; i < (timing.Cuts?.Count ?? 0); i++)
-                if (timing.Cuts[i].StartUT < stretch.FromUT)
+                if (timing.Cuts[i].StartUT < ut)
                     seconds -= timing.Cuts[i].LengthSeconds;
             return seconds;
+        }
+
+        /// <summary>
+        /// True when the launch <paramref name="cycleIndex"/> does not draw the dropped stage
+        /// <paramref name="index"/>: the laps it changed would bring the stage down beside its place, or
+        /// the wait before the ship's landing would stop it on its way down. Pure.
+        /// </summary>
+        internal bool LeavesOutDroppedStage(int index, long cycleIndex)
+        {
+            if (Landing == null || !Landing.TryGetDropped(index, out DroppedStage stage)
+                || !TryGetLaunchTiming(cycleIndex, out LaunchTimingEntry timing))
+                return false;
+            double beside = ChangedSecondsBefore(timing, stage.ContactUT)
+                - GroundRestoredSeconds(stage.Parent, stage.ContactUT, cycleIndex);
+            bool acrossTheWait = Landing.Wait != null
+                && stage.StartUT < Landing.Wait.HoldUT && stage.ContactUT > Landing.Wait.HoldUT
+                && Landing.WaitSeconds(timing.KeptRevs - knob.RecordedRevs) > 0.0;
+            return acrossTheWait || LoopTurnBack.IsUsableOffset(beside);
         }
     }
 }

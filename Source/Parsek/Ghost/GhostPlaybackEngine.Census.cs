@@ -265,7 +265,7 @@ namespace Parsek
             }
             else if (IsRidingLoopingParent(traj, trajectories))
             {
-                resolved = TryResolveCensusRiderUT(traj, trajectories, ctx, out sampleUT);
+                resolved = TryResolveCensusRiderUT(i, traj, trajectories, ctx, out sampleUT);
             }
             else
             {
@@ -329,7 +329,7 @@ namespace Parsek
         /// parent's flight the mission shows.
         /// </summary>
         private bool TryResolveCensusRiderUT(
-            IPlaybackTrajectory traj, IReadOnlyList<IPlaybackTrajectory> trajectories, FrameContext ctx,
+            int i, IPlaybackTrajectory traj, IReadOnlyList<IPlaybackTrajectory> trajectories, FrameContext ctx,
             out double sampleUT)
         {
             int parentIdx = traj.LoopSyncParentIdx;
@@ -356,13 +356,14 @@ namespace Parsek
                     keepCadence: falls, out sampleUT);
             return GhostPlaybackLogic.DecideUnitMemberRender(
                     ctx.currentUT, unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT, unit.CadenceSeconds,
-                    traj.StartUT, traj.EndUT, out sampleUT, out _, out _, unit.RelaunchSchedule,
+                    traj.StartUT, traj.EndUT, out sampleUT, out long launch, out _, unit.RelaunchSchedule,
                     unit.LoiterCuts, unit.ArrivalHoldSeconds, unit.ArrivalHoldAtUT,
                     unit.ArrivalAlignPeriodSeconds, unit.LaunchBodyRotationPeriodSeconds,
                     unit.LaunchHoldEngaged, unit.RecordedSoiExitUT, unit.ArrivalJointSecondaryPeriodSeconds,
                     unit.ArrivalJointSecondaryToleranceSeconds, unit.ArrivalJointMaxWholeHoldPeriods,
                     unit.ArrivalTurnSource)
-                == GhostPlaybackLogic.UnitMemberRenderDecision.Render;
+                == GhostPlaybackLogic.UnitMemberRenderDecision.Render
+                && !GhostPlaybackLogic.LeavesOutDroppedStage(unit, i, launch);
         }
 
         /// <summary>
