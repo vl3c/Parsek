@@ -125,7 +125,7 @@ namespace Parsek.Reaim
         internal MoonPadWait Pad { get; }
 
         /// <summary>Whole moon orbits (seconds) from the recorded moon exit to window 0's, before its turn;
-        /// read only with a <see cref="Pad"/>.</summary>
+        /// read with a <see cref="Pad"/> or an aimed launch (<see cref="MoonLaunchAim"/>).</summary>
         internal double FirstExitShiftSeconds { get; }
 
         /// <summary>The recorded instant the ship leaves the moon's SOI; NaN when nobody said.</summary>
@@ -160,13 +160,18 @@ namespace Parsek.Reaim
         /// <paramref name="firstWholeDepartureUT"/> when it is on a whole moon orbit;
         /// <paramref name="solveAt"/> answers the departure turn wanted for a planet departure at a live UT,
         /// and, asked with true, whether the window solves as the moon stands then. Pure.</summary>
-        internal MoonLaunchTurns TurnsFrom(double firstWholeDepartureUT, Func<double, bool, MoonTurnAnswer> solveAt)
-            => new MoonLaunchTurns(
-                k => firstWholeDepartureUT + k * CadenceSeconds + ToWholeOrbits(k),
-                k => ToWholeOrbits(k) - FirstWindowBestMinusFlownSeconds,
-                MoonPeriodSeconds, ut => solveAt(ut, false),
-                Pad == null ? null : new MoonGroundSteps(Pad.TurnStepSeconds(MoonPeriodSeconds),
-                    k => FirstExitShiftSeconds + k * CadenceSeconds + ToWholeOrbits(k), ut => solveAt(ut, true)));
+        /// <param name="aim">Set when the ships are aimed on the way to the planet's edge, else null.</param>
+        internal MoonLaunchTurns TurnsFrom(
+            double firstWholeDepartureUT, Func<double, bool, MoonTurnAnswer> solveAt, MoonLaunchAim aim = null)
+        {
+            double Departure(long k) => firstWholeDepartureUT + k * CadenceSeconds + ToWholeOrbits(k);
+            double OffBest(long k) => ToWholeOrbits(k) - FirstWindowBestMinusFlownSeconds;
+            double Shift(long k) => FirstExitShiftSeconds + k * CadenceSeconds + ToWholeOrbits(k);
+            if (aim != null)
+                return new MoonLaunchTurns(Departure, OffBest, Shift, aim, ut => solveAt(ut, false));
+            return new MoonLaunchTurns(Departure, OffBest, MoonPeriodSeconds, ut => solveAt(ut, false),
+                Pad == null ? null : new MoonGroundSteps(Pad.TurnStepSeconds(MoonPeriodSeconds), Shift, ut => solveAt(ut, true)));
+        }
 
         /// <summary>The same launches with their turns; <see cref="MoonLaunchPlanner.WithTurns"/> moves the
         /// anchor and first departure with them (<see cref="WindowAt"/> counts from there). Pure.</summary>

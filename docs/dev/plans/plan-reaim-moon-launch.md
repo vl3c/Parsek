@@ -842,3 +842,56 @@ with a drop out of warp inside, or something on the ground after it) is taken al
   Vall (review of PR 3653).
 - Measured (`minmus-ground-duna-orbit` of `ForgedFlights`, three launches): 0.8 m at Minmus's edge, 3.1 m at Kerbin's,
   0.9 m at Duna's; it was 293 spheres off at Duna. Lane FFL-7.
+
+## 17. From a moon no turn carries along (2026-12-24)
+
+Sections 13 to 16 turn the whole launch side, moon and all, by one angle. That needs a moon that goes round at an even
+pace at one distance. On a stretched orbit (Ike 0.03, Gilly 0.55, Bop 0.24, Pol 0.17, Tekto) it does not, and on a
+tilted orbit over ground a tilted turn would move the turn is refused too. Such a flight launched on whole orbits of its
+moon and jumped at the planet's edge. `MoonLaunchAim` replaces that, with the coasts of `MoonBends` (todo MOON-TURN):
+
+- **The path past the planet turns** about the planet's pole by psi, the angle the departure solve asks for. The solve
+  has all of the turn to itself (`exitFixed` false).
+- **The part at the moon turns** by psi too from an orbit, and by the turn of the moon's own ground since the recorded
+  launch when the flight touched that ground.
+- **Between the moon's edge and the planet's** each ship flies a new coast, as long as the recorded one, that starts
+  where the moon really is and ends on the turned path. One course change where they meet; a step in speed, not in
+  place, at the moon's edge.
+- **The launch time is free**: nothing but the cost ties it to psi. `Settle` takes the cheapest time within half a lap
+  of the best day, asks the solve again for that time, and so on until the time moves by less than a second (at most
+  six rounds; the turn flown is always the one of the time flown).
+- **What it may cost**: three quarters of the ship's speed at the planet's edge, as for the step at the moon's
+  (`MoonBends.MaxEdgeStep`). The limit of the moon paths, the change of plane plus 100 m/s, decides whether a launch is
+  taken; here a window has no other launch, and the alternative is a jump of one sphere.
+- **How low the coast may dip**: two radii of the planet (`MoonBend.ClearRadius`). A moon path may not go under 0.9 of
+  the recorded low point; past Bop and Pol that point is virtual, far above Jool, and refused good launches.
+
+A window's coasts are written into the recorded surfaces, pre-turned by what the moon's part turns more than the path
+(`AimedMoonExit`), and then turned with everything else by psi. So the assembler, the pieces, the map and the watch know
+one turn, as before. A window that cannot be aimed (`launch-aim-too-dear`) or solved launches on a whole orbit.
+
+What else of the flight is drawn there:
+
+- **A stage dropped at the moon** turns with the moon's part, and so does the orbit it is left in. A predicted fall to
+  that ground stays as recorded (`OrbitArrivalTurn.GroundTailBody`): whoever draws it turns it with the ground.
+- **A second ship that leaves the moon with the first** is aimed too, and the map takes its orbits as the flight does
+  (`GhostPlaybackLogic.AimsItsCoasts`). An orbit about the Sun that is not the recorded one is still refused for it.
+- **Samples recorded on an aimed coast** are not drawn on the map: `ReaimedLegFilter` holds the aimed coasts next to the
+  transfer. Samples between the orbits past the course change stay.
+
+Read from numbers alone, never from a moon's name. A flight kept up to a burn round the Sun (`KeptLeg`) is refused.
+
+Measured over 200 launches each (`ForgedFlights`, `OuterPlanetsFlights`):
+
+| Flight | Dearest course change | Largest step at the moon's edge |
+|---|---|---|
+| Ike to Kerbin, ground / orbit | 4 / 4 m/s | 0.03 / 0.03 |
+| Tekto to Kerbin, ground | 23 m/s | 0.25 |
+| Pol to Kerbin, orbit | 59 m/s | 0.18 |
+| Bop to Kerbin, ground | 75 m/s | 0.61 |
+| Gilly to Kerbin, ground | 727 m/s | 0.37 |
+| Gilly to Duna, orbit | 1,064 m/s | 0.47 |
+
+One launch of the 1,400 (Tekto, number 117) finds no flight time and leaves on a whole orbit. Gilly's cost is the
+recorded coast time: Gilly stands 14 to 48 million metres from Eve, and the ship covers the rest in the same time.
+Tests `MoonLaunchAimTests`, rows in the loop rule matrices. Lanes FFL-13 (Bop's ground) and FFL-14 (Gilly's orbit).

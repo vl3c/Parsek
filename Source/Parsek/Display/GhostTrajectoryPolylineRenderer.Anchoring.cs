@@ -97,7 +97,7 @@ namespace Parsek.Display
         /// How far (degrees about the body's pole) the window turned the conics a leg is anchored between:
         /// the node of <paramref name="turned"/>, the window's piece before the leg, less that of the
         /// recorded piece it was made from (the window joins pieces of one orbit and keeps the first one's
-        /// start and elements). The samples take it before the fit, which is then left with next to nothing: the fit
+        /// elements; it cuts the one an aimed coast ends on). The samples take it before the fit, which is then left with next to nothing: the fit
         /// swings each end along the shortest arc, which is not the way round the pole, so on its own it
         /// carries the middle of a long leg, or of any leg on an inclined orbit, off its path (todo
         /// REAIM-MAP-LEG-TURN-LEFTOVERS). 0 for a leg anchored to the recording's own segments, and for a
@@ -110,7 +110,8 @@ namespace Parsek.Display
             for (int i = 0; recorded != null && i < recorded.Count; i++)
             {
                 OrbitSegment was = recorded[i];
-                if (was.startUT != turned.startUT
+                if (!(was.startUT <= turned.startUT && turned.startUT < was.endUT)
+                    || was.semiMajorAxis != turned.semiMajorAxis || was.eccentricity != turned.eccentricity
                     || !string.Equals(was.bodyName, turned.bodyName, StringComparison.Ordinal))
                     continue;
                 double degrees = turned.longitudeOfAscendingNode - was.longitudeOfAscendingNode;
@@ -175,70 +176,26 @@ namespace Parsek.Display
         }
 
         /// <summary>
-        /// PURE (todo LOOP-SUN-LEG-DRAWN-OFF-PATH): is this recorded non-orbital leg replaced by a
-        /// RE-AIMED conic? A re-aim loop unit swaps the recorded heliocentric stretch (its coasts AND
-        /// the course-correction burns between them) for one synthesized transfer segment aimed at the
-        /// target's current position. The burn legs inside that stretch are recorded geometry of the
-        /// replaced transfer: drawn, they land where the RECORDED transfer went (the Duna supply ship's
-        /// two Sun legs, 12.4 Gm off its icon), and anchored they meet only the recorded conics. True
-        /// when <paramref name="effective"/> is a re-aimed list (not the recorded list by reference),
-        /// the leg is on the re-aimed body <paramref name="reaimedBodyName"/>, and same-body effective
-        /// segments that touch end to start span the whole leg (a folded transfer is two of them, and
-        /// its fold may lie inside a recorded burn). A gap of any length between them is not spanned.
-        /// Reads the list in its start order. A faithful member (effective == recorded by reference)
-        /// and a leg on any other body answer false, so their drawing is unchanged. xUnit-testable.
-        /// </summary>
-        internal static bool IsLegSupersededByReaimedConic(
-            List<OrbitSegment> effective, List<OrbitSegment> recorded, string reaimedBodyName,
-            string legBodyName, double legStartUT, double legEndUT)
-        {
-            if (effective == null || ReferenceEquals(effective, recorded))
-                return false;
-            if (string.IsNullOrEmpty(reaimedBodyName)
-                || !string.Equals(legBodyName, reaimedBodyName, StringComparison.Ordinal))
-                return false;
-            if (double.IsNaN(legStartUT) || double.IsNaN(legEndUT) || legEndUT < legStartUT)
-                return false;
-            double coveredToUT = legStartUT;
-            for (int i = 0; i < effective.Count; i++)
-            {
-                OrbitSegment s = effective[i];
-                if (s.endUT <= s.startUT) continue;
-                if (!string.Equals(s.bodyName, reaimedBodyName, StringComparison.Ordinal)) continue;
-                if (s.startUT > coveredToUT || s.endUT < coveredToUT) continue;
-                coveredToUT = s.endUT;
-                if (coveredToUT >= legEndUT)
-                    return true;
-            }
-            return false;
-        }
-
-        /// <summary>
-        /// The re-aimed effective segments of committed member <paramref name="recordingIndex"/> this
-        /// frame and the re-aimed body (the plan's common ancestor), or a launch's coasts aimed at a moon and
-        /// the planet they are round. False, with nulls, for a member outside such a unit or a window the resolver keeps faithful (the effective list is the
-        /// recorded one by reference), so callers skip the superseded-leg test entirely there.
+        /// The <see cref="ReaimedLegFilter"/> of committed member <paramref name="recordingIndex"/> this frame.
+        /// False, with an empty one, for a member of no such unit or a window the resolver keeps faithful (the
+        /// effective list is the recorded one by reference), so callers skip the superseded-leg test there.
         /// </summary>
         internal static bool TryResolveReaimedLegFilter(
             int recordingIndex, Recording rec, double currentUT,
-            GhostPlaybackLogic.LoopUnitSet loopUnits,
-            out List<OrbitSegment> effective, out string reaimedBodyName,
+            GhostPlaybackLogic.LoopUnitSet loopUnits, out ReaimedLegFilter filter,
             long copyCycle = GhostPlaybackLogic.PrimaryCopyCycle)
         {
-            effective = null;
-            reaimedBodyName = null;
+            filter = default(ReaimedLegFilter);
             if (rec == null || loopUnits == null)
                 return false;
             if (!loopUnits.TryGetUnitForMember(recordingIndex, out GhostPlaybackLogic.LoopUnit unit))
                 return false;
-            // Only the aimed coasts of a launch replace what was recorded, not the orbits beside them.
             if (GhostPlaybackLogic.TryGetAimedLaunch(
                     unit, currentUT, copyCycle, out MoonTurn moon, out double offsetSeconds, out _)
                 && moon.TryGetAimedSegments(
                     rec.RecordingId, rec.OrbitSegments, offsetSeconds, out _, out List<OrbitSegment> coasts))
             {
-                effective = coasts;
-                reaimedBodyName = coasts[0].bodyName;
+                filter.Coasts = coasts;
                 return true;
             }
             if (!unit.IsReaim || !unit.ReaimPlan.HasValue)
@@ -247,12 +204,16 @@ namespace Parsek.Display
                 recordingIndex, rec.RecordingId, rec.OrbitSegments, currentUT, loopUnits, out long _, copyCycle);
             if (resolved == null || ReferenceEquals(resolved, rec.OrbitSegments))
                 return false;
-            effective = resolved;
-            reaimedBodyName = unit.ReaimPlan.Value.CommonAncestor;
-            return !string.IsNullOrEmpty(reaimedBodyName);
+            if (!string.IsNullOrEmpty(unit.ReaimPlan.Value.CommonAncestor))
+            {
+                filter.Transfer = resolved;
+                filter.TransferBody = unit.ReaimPlan.Value.CommonAncestor;
+            }
+            filter.Coasts = unit.ReaimPlan.Value.MoonAim?.AimedPartOf(rec.RecordingId, resolved);
+            return filter.Any;
         }
 
-        /// <summary>Rate-limited log for a leg <see cref="IsLegSupersededByReaimedConic"/> hid.</summary>
+        /// <summary>Rate-limited log for a leg <see cref="ReaimedLegFilter"/> hid.</summary>
         internal static void LogLegSupersededByReaimedConic(
             string pass, string recordingId, int legIndex, double legStartUT, double legEndUT,
             string bodyName)

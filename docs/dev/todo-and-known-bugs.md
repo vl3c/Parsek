@@ -228,11 +228,13 @@ What the player sees: the watched ship is gone from the picture during a wait, a
 
 ---
 
-## LOOP-FROM-A-MOON-NOT-TIMED: looped flights from three kinds of moon to another planet leave without waiting for it [FILED 2026-12-24 from `minmus-ground-duna-orbit`, `ike-ground-kerbin-orbit`, `tekto-ground-kerbin-orbit`; the refusals are written in the code; computed, not looked at in the game; mission loops, medium; the ground of a turning moon FIXED 2026-12-24 (1.0.6), OPEN for moons on stretched orbits]
+## ~~LOOP-FROM-A-MOON-NOT-TIMED~~: looped flights from three kinds of moon to another planet leave without waiting for it [FILED 2026-12-24 from `minmus-ground-duna-orbit`, `ike-ground-kerbin-orbit`, `tekto-ground-kerbin-orbit`; FIXED 2026-12-24 (1.0.6); lanes FFL-7 and FFL-8 green, FFL-13 and FFL-14 never flown; mission loops, medium]
 
-- ~~From the ground of a moon that turns, with no orbit before the transfer (Minmus): 293 spheres off at Duna.~~ Fixed: only a window that does not turn needs an orbit to wait in, so the flight is timed when its windows turn (`MoonPadWait.WithoutParking`). `minmus-ground-duna-orbit` meets Minmus and Duna within 5 m on every launch. Lane: `FFL-7-minmus-ground-duna-orbit` (never flown).
-- From a moon whose orbit is not round (Ike 0.03, Outer Planets' Tekto): `moon-orbit-not-round`, one sphere off at the planet's edge.
-- Rows: `IkeOval`, `TektoOval`.
+- From the ground of a moon that turns, with no orbit before the transfer (Minmus): 293 spheres off at Duna. Fixed: only a window that does not turn needs an orbit to wait in, so the flight is timed when its windows turn (`MoonPadWait.WithoutParking`). `minmus-ground-duna-orbit` meets Minmus and Duna within 5 m on every launch.
+- From a moon no turn carries along: a stretched orbit (Ike, Gilly, Bop, Pol, Outer Planets' Tekto), or a tilted one over ground a tilted turn would move. It launched on whole laps of the moon and jumped by one sphere at the planet's edge. Fixed: the way past the planet turns about the planet's pole, and each ship is aimed on the way from the moon's edge to the planet's by one course change (`Reaim/MoonLaunchAim.cs`, on `MoonBends` of todo MOON-TURN). Plan `plan-reaim-moon-launch.md` 17, rules file section 16.
+- Rows: `ike-ground-kerbin-orbit` and five new flights (`ike-orbit-kerbin-landing`, `gilly-ground-kerbin-orbit`, `gilly-orbit-duna-orbit`, `bop-ground-kerbin-orbit`, `pol-orbit-kerbin-orbit`) read `Meets()`. `tekto-ground-kerbin-orbit` leaves right and keeps a jump at Kerbin's edge: its orbit round Kerbin is in a second row, so the arrival does not turn (`member-at-target`, todo REAIM-LANDING-ARRIVAL-TURN).
+- A flight with a big burn round the Sun on the way is not aimed from such a moon (`it is aimed from its burn round the Sun`) and keeps its whole laps, with one `moon turn not eligible` line.
+- The seam census counted a step in the ship's speed at the moon's edge as a jump when the game clock jumped past it; it now reads the two orbits where they meet too (`SeamCrossingTracker.MeasureReaimed`).
 
 ---
 
@@ -575,7 +577,7 @@ These arrivals do not turn and keep today's look:
 - a landing after a parking path round the Sun in an older loop or a route (A3), or at a station;
 - a flight to a moon of the target that is not round and level (Ike, Gilly, Bop, Pol: `moon-off-the-turn`), to several moons (`several-moons`), or that also touches the air or ground of the target itself (`touches-target`). Laythe, Vall and Tylo turn since 2026-12-24 (`Reaim/OrbitArrivalTurn.MoonArrival.cs`; design doc, "Arrival at a moon of the target");
 - a landing whose other ship the turn does not reach: it visits a moon of the target, came to the target by itself, or leaves it again;
-- several ships that all stay in orbit at the target (`member-at-target`, `debris-at-target` of the orbit turn);
+- several ships that all stay in orbit at the target (`member-at-target`, `debris-at-target` of the orbit turn), and one ship whose orbit there is in a second row (`tekto-ground-kerbin-orbit`);
 - a low pass over a planet with no air, a pass of a moon of the target, and a flight straight from the Mun or Minmus that touches air or ground at the target.
 
 The ship also stands still at the target through every burn of a launch that does not turn (widened 2026-12-24, computed over the recorded flights, not looked at in the game). Watched at the target, it stops where the burn begins and jumps to where it ends; the map marker flies on, because it is placed from the recording. Loops and routes alike:

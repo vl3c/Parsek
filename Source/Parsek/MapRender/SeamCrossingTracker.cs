@@ -72,6 +72,10 @@ namespace Parsek.MapRender
         /// Under a thousandth of the map's icon-jump floor.</summary>
         internal const double JoinToleranceMeters = 1000.0;
 
+        /// <summary>How far apart in time (seconds) two drawn orbits may end and start and still hand over to
+        /// each other.</summary>
+        internal const double MaxHandOverSeconds = 1.0;
+
         internal const string VerdictGap = "gap";
 
         /// <summary>One ghost on one frame.</summary>
@@ -492,13 +496,27 @@ namespace Parsek.MapRender
                     : st.DrawnLeg != st.Leg ? NotMeasured(st, s, change, WhyOldLeg)
                     : s.HeadUT - st.Drawn.HeadUT > MaxReadPastLegSeconds
                         ? NotMeasured(st, s, change, WhyReaimed)
-                    : Measure(st, s, change, s.HeadUT, atSeam: false), output);
+                    : MeasureReaimed(st, s, change), output);
             }
             else
             {
                 CountUnmeasured(st, s, at, WhySeveralSeams, output);
             }
             Arrive(st, s, at, readable);
+        }
+
+        // Read on the frame the change is drawn on, a step in the ship's speed at the edge (an aimed coast has
+        // one) counts as a gap that grows with the time since: what is no jump at the instant one drawn orbit
+        // hands over to the other is none.
+        private Crossing MeasureReaimed(GhostTrack st, in Sample s, int change)
+        {
+            Crossing c = Measure(st, s, change, s.HeadUT, atSeam: false);
+            if (c.Verdict != VerdictJump || !st.Drawn.Seed.HasValue || !s.Seed.HasValue
+                || s.ArrivesLater || s.LeadSeconds != 0.0 || st.Drawn.LeadSeconds != 0.0
+                || Math.Abs(st.Drawn.Seed.Value.endUT - s.Seed.Value.startUT) > MaxHandOverSeconds)
+                return c;
+            Crossing there = Measure(st, s, change, s.Seed.Value.startUT, atSeam: true);
+            return there.Verdict == VerdictClean ? there : c;
         }
 
         // The orbit went on from one built arc to the next around the same body: how far apart are the two

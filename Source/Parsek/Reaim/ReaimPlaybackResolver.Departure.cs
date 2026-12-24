@@ -64,7 +64,8 @@ namespace Parsek.Reaim
             // about its orbit: the solve is asked for what is left to turn about the planet's pole, which the
             // settled launch time has brought to nothing. From the ground of a turning moon the launch days
             // come in steps, so what is left stays, as a bend at the exit.
-            bool exitFixed = moon?.Turns != null ? moon.Pad != null : plan.MoonTurnFixed;
+            // Ships aimed on the way leave the whole turn to the solve.
+            bool exitFixed = plan.MoonAim == null && (moon?.Turns != null ? moon.Pad != null : plan.MoonTurnFixed);
             LaunchTurnAxis axis = plan.MoonTurnEligible ? plan.MoonTurnAxis : null;
             double withTheMoon = moon?.Turns != null ? moon.Turns.For(windowIndex).TurnDegrees : plan.MoonStandsDegrees;
             if (axis != null || exitFixed)

@@ -1,0 +1,155 @@
+schema = 1
+id = "FFL-14-gilly-orbit-duna-orbit"
+# =====================================================================================
+# A LOOPED FLIGHT FROM AN ORBIT ROUND GILLY TO DUNA: THE MOST STRETCHED ORBIT OF ANY STOCK MOON, WITH THE SMALLEST
+# SPHERE. ALL THREE EDGES ON THREE LAUNCHES RUNNING.
+# AUTHORED 2026-12-24, NOT FLOWN YET.
+#
+# RULES (docs/dev/route-and-loop-rules.md, sections 10 and 16): the ship leaves its moon where the moon is, one launch
+# per window, and changes its course once on the way to the edge of the planet's space. Gilly stands between 14 and 48
+# million metres from Eve (orbit stretched by 0.55, tilted by 12 degrees), so the new coast out covers another distance
+# in the recorded time on each launch, and its course change is the dearest of all moons: up to 1,064 m/s of the
+# 2,058 m/s the ship leaves Eve with. FFL-13 is the same rule from the ground.
+#
+# THE FLIGHT IS MADE UP. `gilly-orbit-duna-orbit` of `ForgedFlights`: two laps round Gilly, Duna, two laps, 1 row. The
+# preset `forged-gilly-orbit-duna-orbit` (`LoopRules/ForgedSave.cs`) writes it into `pad-runway-pair` through the
+# product's own writers.
+#
+# WHAT IT PROVES, on launch 0, 1 and 2:
+#   1. Gilly's edge has no step. Its sphere is 126 km across the radius, so a small error shows.
+#   2. Eve's edge has none: the new coast ends on the way out as turned, and the transfer starts there.
+#   3. Duna is there when the ship reaches it.
+# A RED MEANS: at Gilly, the new coast does not start at the ship's place beside the moon; at Eve, it does not end on the
+# turned way out; on `moon exit aimed`, the launch was not aimed at all.
+#
+# STOPS: seconds after the launch each `StartLoopPlayback` warps to (`${sN.relaunchUt}`), so a change of launch
+# times does not move them; only a change inside the flight does. `ReplayLaneSpecTests` injects the same flight,
+# flies these steps dry over the unit the real builder makes of it, runs every log pattern below over the lines the
+# code writes, and prints the new stops when they move.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: no recording has this shape; one boot, three launches.
+#   2 waits: explicit-UT.                      3 dwells: 20 s at 1x over each edge. The count reads both
+#     orbits on the frame the change is drawn on, and this ship changes its speed at the moon's edge: read by a jump
+#     180 s past it, as FFL-7 does, that alone would be up to 1.2 spheres of Gilly.
+#   4/5 not applicable.                        6 fail fast: retry "none", deterministic.
+#   7 windows: exact recording count.          8 tier: operator; expected wall about 380 s.
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+tier = "operator"
+description = "NOT FLOWN YET. A made-up flight (preset forged-gilly-orbit-duna-orbit) from an orbit round Gilly, whose own orbit is the most stretched of any stock moon, to Duna, looped for three launches running: the ship is aimed on its way out each time, with no step at the edge of Gilly, of Eve or of Duna."
+instanceProfile = "stock-minimal"
+tags = ["FFL-14", "forged-flight", "player-loop", "loop-playback", "re-aim", "moon-launch", "seam-census", "gilly", "eve", "duna", "map-render", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/pad-runway-pair"
+injectedRecordings = "forged-gilly-orbit-duna-orbit"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "MissionConfig", args = { tree = "72d5f3814e13d5c45dec27c4be6f9a4e", loop = "true" }, label = "mc", expect = "OK" },
+  # "Warp to...": the first launch.
+  { cmd = "StartLoopPlayback", args = { tree = "72d5f3814e13d5c45dec27c4be6f9a4e" }, label = "s0", expect = "OK", budget = 300 },
+  # Launch 0: over the edge Gilly to Eve at 1x.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+13499}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+13519}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 0: over the edge Eve to Sun at 1x.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+49493}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+49513}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 0: over the edge Sun to Duna at 1x.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+6231538}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+6231558}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # "Warp to...": the next launch.
+  { cmd = "StartLoopPlayback", args = { tree = "72d5f3814e13d5c45dec27c4be6f9a4e" }, label = "s1", expect = "OK", budget = 300 },
+  # Launch 1: over the edge Gilly to Eve at 1x.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+13499}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+13519}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 1: over the edge Eve to Sun at 1x.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+49493}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+49513}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 1: over the edge Sun to Duna at 1x.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+6231538}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+6231558}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # "Warp to...": the next launch.
+  { cmd = "StartLoopPlayback", args = { tree = "72d5f3814e13d5c45dec27c4be6f9a4e" }, label = "s2", expect = "OK", budget = 300 },
+  # Launch 2: over the edge Gilly to Eve at 1x.
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+13499}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+13519}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 2: over the edge Eve to Sun at 1x.
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+49493}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+49513}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Launch 2: over the edge Sun to Duna at 1x.
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+6231538}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+6231558}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D9 = ["fast-forward"]
+D11 = ["reaim-lambert"]
+D14 = ["gilly", "eve", "duna", "scene-flight", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows of the injected flight: watching a loop records nothing.
+count = { min = 1, max = 1 }
+
+[expectations.logContracts]
+required = [
+  "missionconfig applied: mission='[^']*' tree=72d5f3814e13d5c45dec27c4be6f9a4e loop=True [^\\r\\n]*unitBuilt=True ",
+  "SetLoopEnabled: loop ON",
+  "startloopplayback initiated:",
+  "FastForwardToEventUT: jumping to UT=",
+  "ENGAGED re-aim Eve->Duna via Sun; ",
+  "moon launch Gilly->Eve->Duna TIMED to the moon \\(moonExit=[0-9.]+\\): ",
+  "moon turn ELIGIBLE \\(Gilly, aimed on the way \\[from ship=\\d+ burnUT=[0-9.]+ edgeUT=[0-9.]+ burn<=[0-9.]+m/s\\]\\): window 0 turn=",
+  "moon exit aimed member=[0-9a-f]{32} window=0 moon=Gilly moonSide=[-0-9.]+deg from ship=\\d+ ",
+  "moon exit aimed member=[0-9a-f]{32} window=1 moon=Gilly moonSide=[-0-9.]+deg from ship=\\d+ ",
+  "moon exit aimed member=[0-9a-f]{32} window=2 moon=Gilly moonSide=[-0-9.]+deg from ship=\\d+ ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Gilly to=Eve verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Eve to=Sun verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Sun to=Duna verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Gilly to=Eve verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Eve to=Sun verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Sun to=Duna verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]2 from=Gilly to=Eve verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]2 from=Eve to=Sun verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]2 from=Sun to=Duna verdict=clean ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "timejump refused reason=",
+  "FORCED FAITHFUL",
+  "moon turn not eligible reason=",
+  "departure turn declined: member=",
+  "from=Gilly to=Eve verdict=(jump|unmeasured)",
+  "from=Eve to=Sun verdict=(jump|unmeasured)",
+  "from=Sun to=Duna verdict=(jump|unmeasured)",
+  "reaim window fell back faithful",
+]
+
+[expectations.rewind]
+# Reported, not gated, until the first flight.
+rewindPoints  = { max = 0 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

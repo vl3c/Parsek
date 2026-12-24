@@ -37,16 +37,6 @@ namespace Parsek
         internal delegate void PlaceOnLap(
             double crossingUT, double shareOfLap, out Vector3d position, out Vector3d velocity, out double turnRadians);
 
-        /// <summary>A recording the flight draws, and the part of it that is drawn.</summary>
-        internal struct Piece
-        {
-            public Recording Recording;
-            public double FromUT;
-            public double ToUT;
-            /// <summary>The conics drawn over its unrecorded holes; null for none.</summary>
-            public List<OrbitSegment> Bridges;
-        }
-
         private struct ShipOrbit
         {
             public OrbitSegment Segment;
@@ -94,12 +84,13 @@ namespace Parsek
 
         /// <summary>
         /// Reads the aimed coasts of <paramref name="trip"/>, one for every ship at every crossing. Null with
-        /// <paramref name="reason"/> when one of them cannot be aimed.
+        /// <paramref name="reason"/> when one of them cannot be aimed. <paramref name="clearRadius"/> is
+        /// <see cref="MoonBend.ClearRadius"/>.
         /// </summary>
         internal static MoonBends TryRead(
-            in MoonTrip trip, IReadOnlyList<Piece> pieces, double planetGravParameter,
+            in MoonTrip trip, IReadOnlyList<MoonTrip.Piece> pieces, double planetGravParameter,
             Func<string, double> gravParameterOf, double moonReachMeters, double burnLimit, PlaceOnLap place,
-            out string reason)
+            out string reason, double clearRadius = double.PositiveInfinity)
         {
             reason = null;
             if (trip.ShipCrossings == null || trip.ShipCrossings.Length == 0 || pieces == null
@@ -129,7 +120,7 @@ namespace Parsek
                     reason = "a ship passes the moon's edge without a recorded orbit on both sides";
                 else
                     bend = Aimed(crossing, ship, before, orbits, flown, beside, result.bends, planetGravParameter,
-                        moonReachMeters, burnLimit, place, out reason);
+                        moonReachMeters, burnLimit, place, clearRadius, out reason);
                 if (bend == null)
                     return null;
                 result.bends.Add(bend);
@@ -144,7 +135,7 @@ namespace Parsek
         }
 
         // False for a recording placed against another ship on a coast that is aimed again.
-        private bool TryAddDrawn(in Piece piece)
+        private bool TryAddDrawn(in MoonTrip.Piece piece)
         {
             Recording rec = piece.Recording;
             if (rec?.RecordingId == null || drawnBy.ContainsKey(rec.RecordingId))
@@ -168,7 +159,7 @@ namespace Parsek
         }
 
         private static void Collect(
-            in Piece piece, in MoonTrip trip, double planetGravParameter, double moonGravParameter,
+            in MoonTrip.Piece piece, in MoonTrip trip, double planetGravParameter, double moonGravParameter,
             Dictionary<uint, List<ShipOrbit>> orbits, Dictionary<uint, List<KeyValuePair<double, double>>> flown,
             List<KeyValuePair<uint, TrackSection>> beside)
         {
@@ -215,7 +206,7 @@ namespace Parsek
         private static MoonBend Aimed(
             in MoonTrip.Crossing crossing, List<ShipOrbit> ship, int before,
             Dictionary<uint, List<ShipOrbit>> orbits, Dictionary<uint, List<KeyValuePair<double, double>>> flown,
-            List<KeyValuePair<uint, TrackSection>> beside, IReadOnlyList<MoonBend> aimed, double gravParameter, double moonReachMeters, double burnLimit, PlaceOnLap place, out string reason)
+            List<KeyValuePair<uint, TrackSection>> beside, IReadOnlyList<MoonBend> aimed, double gravParameter, double moonReachMeters, double burnLimit, PlaceOnLap place, double clearRadius, out string reason)
         {
             bool arrives = !ship[before].AtMoon;
             ShipOrbit atPlanet = ship[arrives ? before : before + 1], atMoon = ship[arrives ? before + 1 : before];
@@ -261,7 +252,7 @@ namespace Parsek
                     asked = true;
                     ship[i].Orbit.GetStateAtUT(jointUT, out Vector3d jointPosition, out Vector3d jointVelocity);
                     var bend = new MoonBend(crossing.Ship, arrives, crossing.UT, jointUT, gravParameter,
-                        jointPosition, jointVelocity, edgePosition, edgeVelocity);
+                        jointPosition, jointVelocity, edgePosition, edgeVelocity) { ClearRadius = clearRadius };
                     if (!bend.TryAim(0.0, 0.0, moonPosition, MoonVelocity(place, crossing.UT), out MoonBend.Aim aim)
                         || !Allows(aim, burnLimit))
                         continue;

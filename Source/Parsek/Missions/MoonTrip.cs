@@ -33,6 +33,16 @@ namespace Parsek
             public double UT;
         }
 
+        /// <summary>A recording the flight draws, and the part of it that is drawn.</summary>
+        internal struct Piece
+        {
+            public Recording Recording;
+            public double FromUT;
+            public double ToUT;
+            /// <summary>The conics drawn over its unrecorded holes; null for none.</summary>
+            public List<OrbitSegment> Bridges;
+        }
+
         // A stretch of one ship round one body.
         private struct Stretch
         {
@@ -47,31 +57,22 @@ namespace Parsek
         private const double JoinSeconds = 1.0;
 
         /// <summary>
-        /// Reads the flight drawn by <paramref name="memberWindows"/> (committed index to the drawn
-        /// part of it) and <paramref name="riders"/>. False with <paramref name="reason"/> when it is
-        /// not one between a planet and its moon.
+        /// Reads the flight the loop draws as <paramref name="pieces"/>, which has to stay over the ground of
+        /// <paramref name="touched"/>. False with <paramref name="reason"/> when it is not one between a planet
+        /// and its moon.
         /// </summary>
         internal static bool TryRead(
-            IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows,
-            IReadOnlyList<Recording> committed, IReadOnlyList<Recording> riders, IBodyInfo bodyInfo,
+            IReadOnlyList<Piece> pieces, HashSet<string> touched, IBodyInfo bodyInfo,
             out MoonTrip trip, out string reason)
         {
             trip = default;
             var stretches = new List<Stretch>();
             var crossings = new List<Crossing>();
-            var touched = new HashSet<string>(StringComparer.Ordinal);
             bool coasts = false;
-            foreach (KeyValuePair<int, GhostPlaybackLogic.LoopUnit.MemberWindow> member in memberWindows)
+            for (int i = 0; i < pieces.Count; i++)
             {
-                Recording rec = committed[member.Key];
-                AddStretches(rec, member.Value.StartUT, member.Value.EndUT, stretches, crossings);
-                coasts |= rec?.OrbitSegments?.Count > 0;
-                GhostPlaybackLogic.CollectSurfaceCoupledBodies(rec, touched, committed);
-            }
-            for (int i = 0; riders != null && i < riders.Count; i++)
-            {
-                AddStretches(riders[i], double.NegativeInfinity, double.PositiveInfinity, stretches, crossings);
-                GhostPlaybackLogic.CollectSurfaceCoupledBodies(riders[i], touched, committed);
+                AddStretches(pieces[i].Recording, pieces[i].FromUT, pieces[i].ToUT, stretches, crossings);
+                coasts |= pieces[i].Recording?.OrbitSegments?.Count > 0;
             }
 
             var bodies = new HashSet<string>(touched, StringComparer.Ordinal);
@@ -111,6 +112,37 @@ namespace Parsek
             trip.CrossingUTs = Distinct(crossings);
             reason = null;
             return true;
+        }
+
+        /// <summary>Every passing of a ship between <paramref name="moon"/> and <paramref name="planet"/> up to
+        /// <paramref name="untilUT"/>, read from the recorded orbits of <paramref name="pieces"/>, sorted. Pure.</summary>
+        internal static Crossing[] CrossingsBetween(
+            string moon, string planet, double untilUT, IReadOnlyList<Piece> pieces)
+        {
+            var ships = new Dictionary<uint, List<Stretch>>();
+            for (int i = 0; pieces != null && i < pieces.Count; i++)
+            {
+                Recording rec = pieces[i].Recording;
+                if (rec?.OrbitSegments == null)
+                    continue;
+                if (!ships.TryGetValue(rec.VesselPersistentId, out List<Stretch> own))
+                    ships[rec.VesselPersistentId] = own = new List<Stretch>();
+                foreach (OrbitSegment s in rec.OrbitSegments)
+                    Add(own, s.bodyName, s.startUT, s.endUT, pieces[i].FromUT, Math.Min(pieces[i].ToUT, untilUT));
+            }
+            var crossings = new List<Crossing>();
+            foreach (KeyValuePair<uint, List<Stretch>> ship in ships)
+            {
+                ship.Value.Sort((a, b) => a.StartUT.CompareTo(b.StartUT));
+                for (int i = 1; i < ship.Value.Count; i++)
+                {
+                    string from = ship.Value[i - 1].Body, to = ship.Value[i].Body;
+                    if ((from == moon && to == planet) || (from == planet && to == moon))
+                        crossings.Add(new Crossing { Ship = ship.Key, UT = ship.Value[i].StartUT });
+                }
+            }
+            crossings.Sort((a, b) => a.UT.CompareTo(b.UT));
+            return crossings.ToArray();
         }
 
         private static bool IsParent(string planet, string moon, IBodyInfo bodyInfo)

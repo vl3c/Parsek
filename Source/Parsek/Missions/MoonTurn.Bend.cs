@@ -39,7 +39,7 @@ namespace Parsek
         /// <paramref name="pieces"/> is every recording the flight draws. Pure.
         /// </summary>
         internal static MoonTurn TryBuildAimed(
-            in MoonTrip trip, IReadOnlyList<MoonBends.Piece> pieces, in StationLiveOrbit moonOrbit,
+            in MoonTrip trip, IReadOnlyList<MoonTrip.Piece> pieces, in StationLiveOrbit moonOrbit,
             in TrajectoryMath.BoundaryFrame.BodyRotation planet, double moonGravParameter,
             double moonSpinSeconds, double moonReachMeters, out string reason)
         {

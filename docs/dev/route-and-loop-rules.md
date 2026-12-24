@@ -335,7 +335,7 @@ For Minmus see `planet-to-tilted-moon`.
 
 | | As flown (loops) | Ideal (routes) |
 |---|---|---|
-| **Today** | Leaves when the moon is back in place near a window, one launch per window. The path is turned. From the ground of a moon that turns under it (Minmus) it leaves when that ground is back too, whether or not it circles the moon first. At the other planet it then waits for what it meets there, as in section 9: a station, one or more of its moons, or its landing place. A dock and then a landing have both in place where a wait of up to 64 laps of the station allows it, else the station. A flight that passes a third planet or moon on the way is not timed to its moon. A station it leaves at the moon, or one round the first planet, is not timed. | Same. |
+| **Today** | Leaves when the moon is back in place near a window, one launch per window. The path is turned. From the ground of a moon that turns under it (Minmus) it leaves when that ground is back too, whether or not it circles the moon first. From a moon on a stretched orbit (Ike, Gilly, Bop, Pol) the ship is aimed on its way out instead: one burn between the moon and the edge of the planet's space (section 16). At the other planet it then waits for what it meets there, as in section 9: a station, one or more of its moons, or its landing place. A dock and then a landing have both in place where a wait of up to 64 laps of the station allows it, else the station. A flight that passes a third planet or moon on the way is not timed to its moon. A station it leaves at the moon, or one round the first planet, is not timed. | Same. |
 | **Decided** | From Minmus: leaves when Minmus is back in place, one launch per window (12-22 18:03). | Same as loops (12-23 21:04). Built. |
 
 ## 11. `planet-to-far-moon`: to a moon of another planet
@@ -454,6 +454,17 @@ moon. From there a new coast, as long as the recorded one, reaches the edge of t
 round the moon all is as recorded. The way back is the same the other way round. On the real orbits and on recorded flights the burn was at most 32 m/s for Minmus, 46 for Ike, 102 for Pol, 203 for Gilly and 226 for Bop.
 The game leaves a launch out when its burn is above the change of plane plus 100 m/s: 143 for Minmus, 239 for Pol, 259 for Gilly, 676 for Bop.
 The 100 is for an oval orbit and is a choice of the build, not a ruling.
+
+**As built, from such a moon to another planet** (12-24). There is one launch per window and no other one to take, so the ship is aimed
+at every window: the way out turns to the side the trip needs, the climb turns with the moon's own ground (or with the way out, from an
+orbit), and between the moon's edge and the edge of the planet's space the ship flies a new coast, as long as the recorded one, with one
+burn at the place where it is cheapest. Of the times within half a lap of the moon from the best day, the ship leaves at the one where
+that burn and the change of speed at the moon's edge cost least together. Over 200 launches each, the burn was at most 4 m/s from Ike,
+23 from Tekto (Outer Planets Mod), 59 from Pol and 75 from Bop, but 727 from Gilly's ground to Kerbin and 1,064 from its orbit to Duna: Gilly stands between 14 and
+48 million metres from Eve, and the coast out takes the recorded time whatever its length.
+A window is flown the old way, on a whole lap of the moon with a jump at the planet's edge, when its burn is above three quarters of the
+speed the ship leaves the planet with (none of those launches was). Both that limit and paying Gilly's burns rather than leaving such
+launches out are choices of the build, not rulings.
 
 ## Coverage check
 

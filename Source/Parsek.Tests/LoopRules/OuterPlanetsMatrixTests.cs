@@ -19,8 +19,6 @@ namespace Parsek.Tests.LoopRules
         // From a moon of a moon to another planet: ReaimClassifier.MoonLaunch declines it, so the launches follow each
         // other without waiting for anything.
         private const string FromMoonOfMoon = "OPM-MOON-OF-A-MOON-NOT-TIMED";
-        // MoonLaunchTiming refuses it as it refuses Ike: moon-orbit-not-round.
-        private const string TektoOval = "LOOP-FROM-A-MOON-NOT-TIMED";
         // From the fourth launch on Plock is too far out for the flown time ("degenerate transfer conic").
         private const string OvalPlanet = "LOOP-FROM-AN-OVAL-PLANET-TIME-DOES-NOT-FIT";
 
@@ -75,7 +73,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.PlanetToPlanet, Route, "kerbin-ground-urlum-station").Gap(S5Real, EdgeJump(1.13), Seen(20)).Gap(S5Waits, EdgeWait(7970)),
             Row(Situations.StationToPlanet, Loop, "kerbin-station-sarnus-station").Gap(S5Real, EdgeJump(1.26), Seen(15), Jump(1.35e7)),
             Row(Situations.StationToPlanet, Route, "kerbin-station-sarnus-station").Gap(S5Real, EdgeJump(1.26), Seen(20), Jump(1.57e6)),
-            Row(Situations.MoonToPlanet, Loop, "tekto-ground-kerbin-orbit").Gap(TektoOval, EdgeJump(1), Seen(5)),
+            Row(Situations.MoonToPlanet, Loop, "tekto-ground-kerbin-orbit").Gap(ArrivalTurn, EdgeJump(1), Seen(5)),
             Row(Situations.MoonToPlanet, Route, "tekto-ground-kerbin-orbit").Refused("MissingRouteProof"),
             Row(Situations.MoonToPlanet, Loop, "tal-ground-kerbin-orbit").Gap(FromMoonOfMoon, EdgeJump(306), Jump(51900)),
             Row(Situations.MoonToPlanet, Route, "tal-ground-kerbin-orbit").Refused("MissingRouteProof"),

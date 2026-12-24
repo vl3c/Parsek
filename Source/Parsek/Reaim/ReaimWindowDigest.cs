@@ -118,6 +118,9 @@ namespace Parsek.Reaim
                         }
                     }
                 }
+                if (plan.MoonAim != null)
+                    foreach (double value in plan.MoonAim.DigestValues())
+                        h = Mix(h, value);
                 h = Mix(h, schedule.MoonLaunch.Turns != null);
                 MoonPadWait pad = schedule.MoonLaunch.Pad;
                 if (pad != null)
