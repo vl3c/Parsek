@@ -930,6 +930,10 @@ ACTION_MJ_PLAN_PARK_TRIM = "mj_plan_park_trim"              # value = None
 ACTION_AP_POINT_RETROGRADE = "ap_point_retrograde"         # value = None, or the kRPC
                                                            # AutoPilot stopping_time (s)
 ACTION_AP_DISENGAGE = "ap_disengage"                       # value = None
+# The attitude of a reentry: the heat shield (the bottom of the pod) into the airflow. The
+# same AutoPilot in vessel.surface_velocity_reference_frame, whose y axis is the velocity
+# over the ground, target_direction (0, -1, 0).
+ACTION_AP_POINT_SHIELD_FORWARD = "ap_point_shield_forward"  # value = None
 # The prograde sibling of AP_POINT_RETROGRADE (SOI-1): kRPC's native AutoPilot in
 # vessel.orbital_reference_frame, target_direction (0, 1, 0). That frame is rebuilt
 # from the vessel's CURRENT orbit, so after an SOI change it tracks the new body's
@@ -5218,6 +5222,13 @@ class B4Params:
                                            # after the cutoff too (it polled at 1x
                                            # until vspd < 0). No spec key.
     chute_deploy_alt: float = 3000.0       # deploy chutes at/below this altitude
+    # Turn the heat shield into the airflow before the first hop down, and hold it there to
+    # the chute. No spec key: every Mun return sets it (return_tail_param_kwargs). At 3 km/s
+    # a pod that comes in nose first lives only when the air turns it in time: RCA-2 lost
+    # one at 52 km (2026-12-24_0630) and landed the next, which turned two seconds sooner.
+    shield_forward: bool = False
+    shield_max_error_deg: float = 10.0
+    shield_turn_seconds: float = 60.0      # game time; then the hops start whatever it reads
     deorbit_timeout: float = 300.0
     reentry_timeout: float = 3600.0        # game-time; rails hops advance it fast
     descent_timeout: float = 600.0
@@ -12606,6 +12617,9 @@ class B4State:
     # first one). See B4Params.stage_settle_seconds / reentry_stage_count.
     stages_owed: int = 0
     last_stage_ut: float = 0.0
+    # B4Params.shield_forward: when the turn was commanded, and that the hops may start.
+    shield_turn_ut: Optional[float] = None
+    shield_turned: bool = False
     phases_reached: Tuple[str, ...] = (B4_PRELAUNCH,)
     verdict: Optional[str] = None
     flake_phase: Optional[str] = None
@@ -12950,10 +12964,26 @@ def b4_decide(state: B4State, snapshot: TelemetrySnapshot) -> Tuple[B4State, Lis
         alt_finite = _is_finite(snapshot.altitude)
         if alt_finite and snapshot.altitude <= state.params.chute_deploy_alt:
             entered = _b4_enter(state, B4_SPLASHDOWN, snapshot.ut, peak)
-            return replace(entered, chute_deployed=True), [Action(ACTION_DEPLOY_CHUTE)]
+            release = [Action(ACTION_AP_DISENGAGE)] if state.shield_turn_ut is not None else []
+            return (replace(entered, chute_deployed=True),
+                    release + [Action(ACTION_DEPLOY_CHUTE)])
         stayed = _b4_stay_or_flake(state, snapshot, peak)
         if stayed.done:
             return stayed, []
+        if state.params.shield_forward and not state.shield_turned:
+            # At 1x, because a vessel on rails does not turn. The AutoPilot stays engaged
+            # through the hops and corrects what is left when the vessel comes off rails.
+            if state.shield_turn_ut is None:
+                if not _is_finite(snapshot.ut):
+                    return stayed, []
+                return (replace(stayed, shield_turn_ut=snapshot.ut),
+                        [Action(ACTION_AP_POINT_SHIELD_FORWARD)])
+            waited = snapshot.ut - state.shield_turn_ut if _is_finite(snapshot.ut) else 0.0
+            if not (waited >= state.params.shield_turn_seconds
+                    or (waited > 0.0 and _is_finite(snapshot.ap_error)
+                        and abs(snapshot.ap_error) <= state.params.shield_max_error_deg)):
+                return stayed, []
+            stayed = replace(stayed, shield_turned=True)
         actions: List[Action] = []
         if (alt_finite and snapshot.altitude > state.params.warp_above_alt
                 and _is_finite(snapshot.ut)
@@ -36202,7 +36232,7 @@ def evaluate_rcr_assertions(frames, params: RcrParams,
 #           by several km at that altitude.
 #   HOME    b4_decide verbatim [HOME-<B4 phase>], entered at B4's REENTRY with
 #           the service-stage drop OWED (what B4's own DEORBIT cutoff hands its
-#           REENTRY), then the exo hops, the chute at returnChuteDeployAltMeters
+#           REENTRY), then the turn that brings the heat shield forward, the exo hops, the chute at returnChuteDeployAltMeters
 #           and the SPLASHDOWN terminal.
 #   FALL    [HOME-FALL] once B4 has paid the stage drop, ONE native warp to
 #           returnFallLeadSeconds before periapsis (B4's 120 s hops would take
@@ -36326,7 +36356,7 @@ def return_tail_param_kwargs(params: Dict) -> Dict:
     dataclasses, which carry these field names verbatim. Pure."""
     params = params or {}
     return dict(
-        home=b4_params_from_dict(mfr_home_param_dict(params)),
+        home=replace(b4_params_from_dict(mfr_home_param_dict(params)), shield_forward=True),
         ascent_type=(int(params["ascentType"])
                      if params.get("ascentType") is not None else None),
         autostage_limit=(int(params["autostageLimit"])

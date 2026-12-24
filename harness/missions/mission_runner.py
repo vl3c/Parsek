@@ -1873,6 +1873,13 @@ class KrpcMissionControl(MissionControl):
             except Exception:
                 pass  # tuning is best-effort; the machine reads ap_error
             ap.engage()
+        elif kind == mlib.ACTION_AP_POINT_SHIELD_FORWARD:
+            # kRPC's own tuning: what turns here is a pod on its reaction wheel, not the
+            # heavy stack the two above are tuned for.
+            ap = v.auto_pilot
+            ap.reference_frame = v.surface_velocity_reference_frame
+            ap.target_direction = (0.0, -1.0, 0.0)
+            ap.engage()
         elif kind == mlib.ACTION_AP_DISENGAGE:
             v.auto_pilot.disengage()
         elif kind == mlib.ACTION_AP_SET_PITCH_HEADING:

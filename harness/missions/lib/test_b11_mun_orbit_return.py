@@ -82,7 +82,10 @@ PARAMS = dict(PLAIN_PARAMS, **CAREER_PARAMS)
 # to the previous pin 7d8d6abf...2e70.
 # Re-pinned 2026-12-21 for new fields only (B5Params descent_air_floor, park_rails_dwell): with their
 # default repr removed the trace hashes to the previous pin 1d3c3940...aaef.
-MFR_TRACE_DIGEST = "4c668df5db806784d602ede6c045f2fbc48524e05163e6f7fd627ba375c11d7d"
+# Re-pinned 2026-12-24 for the reentry turn (B4Params.shield_forward, set on every Mun
+# return): with it off and its fields' reprs removed the trace hashes to the previous pin
+# 4c668df5...1d7d.
+MFR_TRACE_DIGEST = "66b85687f6fd5de0c712e7057d00d61ed2349f99f4008c5e85b4860a7def1676"
 
 _PARK_EXIT_UT = 48_200.0
 

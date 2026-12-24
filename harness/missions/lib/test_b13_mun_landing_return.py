@@ -1230,7 +1230,10 @@ B5_LANDING_TRACE_DIGEST = "bf0df79b3ddc4f1f43c8fdd0f176b8b6bfc7ad6fd5facdcecdb56
 # to the previous pin 5ddd95e5...8c75.
 # Re-pinned 2026-12-21 for new fields only (B5Params descent_air_floor, park_rails_dwell): with their
 # default repr removed the trace hashes to the previous pin dc848442...e34b.
-MOR_TRACE_DIGEST = "8227a4eb1fc1066db544e75292fc3c064b180d7752ab5a912f619d5c3a7a0d4a"
+# Re-pinned 2026-12-24 for the reentry turn (B4Params.shield_forward, set on every Mun
+# return): with it off and its fields' reprs removed the trace hashes to the previous pin
+# 8227a4eb...0d4a.
+MOR_TRACE_DIGEST = "7d6a142434f53914256c84c123ba2519080833ab74b3b0114b6ea90ee1a7b64e"
 # Re-pinned 2026-11-15 for one new field only (B5Params escape_extra_park_orbits): with
 # its default repr removed the trace hashes to the previous pin 048c388f...90ae.
 # Re-pinned 2026-11-17 for new fields only (B4Params start_in_orbit, start_body,
@@ -1240,9 +1243,15 @@ MOR_TRACE_DIGEST = "8227a4eb1fc1066db544e75292fc3c064b180d7752ab5a912f619d5c3a7a
 # to the previous pin e6849f99...2221.
 # Re-pinned 2026-12-21 for new fields only (B5Params descent_air_floor, park_rails_dwell): with their
 # default repr removed the trace hashes to the previous pin dc49c7fc...c258.
-MSC_TRACE_DIGEST = "2400a0f8cc03c43122714e914f19aa9f505742c92edd2981c0787a48716fabd9"
+# Re-pinned 2026-12-24 for the reentry turn (B4Params.shield_forward, set on every Mun
+# return): with it off and its fields' reprs removed the trace hashes to the previous pin
+# 2400a0f8...abd9.
+MSC_TRACE_DIGEST = "5c21993c10f4c942a2cd1760bc23c8c6d90f53050fa6df1f45acc2506fbb4b16"
+# Re-pinned 2026-12-24 for the reentry turn (B4Params.shield_forward, set on every Mun
+# return): with it off and its fields' reprs removed the trace hashes to the previous pin
+# 19c29a55...2f67.
 MLR_RELEASE_OFF_ACTIONS_DIGEST = (
-    "19c29a559fca2e2e26938935b0eb6d27d4a583846d1ad4f5a5da6609d2d82f67")
+    "a6073a99fa2b14a28e32db58ee24675e4a7cd5828dd85331404a04c4f4c90dac")
 
 _COAST_TARGET = 80000.0
 RELEASE_PARAMS = {"ascentCoastWheelRelease": True, "ascentCoastWheelFloorMeters": 40000,
