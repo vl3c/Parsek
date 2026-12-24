@@ -819,7 +819,7 @@ Fix: `LoopStationApproachPlan.SameLeadFraction`: two ramp starts within 1 percen
 - What: when a docked pair in the background undocked (a kerbal outside clicks Undock), `BackgroundRecorder` wrote a `JointBreak` branch point with the cause `UNDOCK` and completed no cargo window, so the flight was refused as a route ("Cargo gained with no recorded source").
 - Fix: the background recorder writes what the flown ship's undock writes: type `Undock` with the undocked port, the cargo window closed through `RouteSplitStay.TryCompleteWindowAtUndock`, and the origin of a recording that started docked bound through `RouteSplitStay.TryBindStartDockedOrigin` (shared with the flown ship). Every reader that asks for the type `Undock` therefore sees it, with no second form to accept.
 - A port built onto the ship in the editor still writes `JointBreak` + `UNDOCK` in both recorders: no dock came before it. Flights recorded before the fix keep their rows and stay refused (committed recordings do not change).
-- Tests: `RouteSplitStayTests.UndockOfAShipNobodyFlies_BothStopsAreOnTheRoute`, `BackgroundSplitTests`. Lane: `DKN-7-undock-of-a-pair-nobody-flies`, not flown yet.
+- Tests: `RouteSplitStayTests.UndockOfAShipNobodyFlies_BothStopsAreOnTheRoute`, `BackgroundSplitTests`. Lane: `DKN-7-undock-of-a-pair-nobody-flies`, green 2026-12-24.
 
 ---
 
