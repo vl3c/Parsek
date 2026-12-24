@@ -56,6 +56,25 @@ namespace Parsek
         }
     }
 
+    /// <summary>
+    /// The leg a run flies on from its destination: the station it ends at and where the ship can wait
+    /// for it. The same for a run from a station and one from the ground.
+    /// </summary>
+    internal sealed class StationLegOn
+    {
+        /// <summary>The station's timing (<see cref="StationLadder.NextConstraint"/>).</summary>
+        public PhaseConstraint Station;
+        /// <summary>How it passes the turned meeting point of a run from the ground; null while it is not
+        /// read, and no launch meets it then.</summary>
+        public StationOverhead Passes;
+        /// <summary>The docked wait at the destination, unset for none.</summary>
+        public StationLadderStay Stay;
+        /// <summary>The leg's coast, null for none.</summary>
+        public StationLadderCoast Coast;
+        /// <summary>Where the leg can circle, null while it cannot.</summary>
+        public CirclingDeparture Circling;
+    }
+
     internal static partial class StationLadder
     {
         internal const string StayUnusable = "stay-unusable";
@@ -139,6 +158,21 @@ namespace Parsek
                     return false;
             }
             return true;
+        }
+
+        // Puts the waits of the leg after the first dock on the input. With nowhere to wait before it the
+        // next station cannot be met on purpose (its dock is then flown as recorded): what the recording
+        // holds decides that, never the stations.
+        private static void ApplyLegOn(StationLadderInput input, StationLegOn leg)
+        {
+            if (leg.Stay.IsSet || leg.Coast != null || leg.Circling != null)
+                ApplyLaterPlaces(input, leg.Stay, leg.Coast, leg.Circling);
+            // Also while the later dock is not timed: a run under way keeps the laps it was launched with.
+            if (input.Later.Length > 0)
+                input.CirclingBack = leg.Circling;
+            input.MeetsNext = Array.Exists(input.Strict, s => s.Role == StationRole.Next && s.LaterPlaces > 0);
+            if (!input.MeetsNext)
+                input.Strict = Array.FindAll(input.Strict, s => s.Role != StationRole.Next);
         }
 
         // Puts the places a run can wait at after its first dock on the input, in recorded order,

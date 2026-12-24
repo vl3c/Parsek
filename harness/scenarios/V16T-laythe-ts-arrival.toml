@@ -437,7 +437,9 @@ D14 = ["laythe", "scene-ts", "sandbox"]
 # and does not need tolerating; adding it here would be arming a tolerance for something
 # that is not currently a gate, which is the wrong direction. If the sweep's classification
 # ever changes, revisit this WITH the run that shows it.
-allowedAnomalies = ["icon-off-orbit"]
+# 2026-12-24: THE TOLERANCE IS GONE. No flight of this lane has raised `icon-off-orbit` since
+# 2026-10-15; the text above is history.
+allowedAnomalies = []
 
 [expectations.recordings]
 # THE ARITHMETIC, identical to V16M's - read that spec's block for the full
