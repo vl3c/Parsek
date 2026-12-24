@@ -190,8 +190,8 @@ forbidden = [
   "station-off-orbit",
   "Station route reading changed: [^\\r\\n]* notMatched=true ",
   # Every run of both phases is rung 1 (the stations stay in step).
-  "Route station ladder: [^\\r\\n]* rung=4 ",
-  "station ladder schedule: [^\\r\\n]* firstRung=4 ",
+  "Route station ladder: [^\\r\\n]* rung=[34] ",
+  "station ladder schedule: [^\\r\\n]* firstRung=[34] ",
   # Phase 1 is one window per tick.
   "(?s)MISSIONMARK label=lsd8-warp (?:(?!MISSIONMARK label=lsd8-warped ).)*?Route catch-up: flew (?:[2-9]|[1-9][0-9]+) window",
   # Cycle 3 docks at 10418.10, after both phases.

@@ -152,15 +152,32 @@ namespace Parsek
         {
             public string RecordingId;
             public Type Kind;
+            // A re-aimed launch plans its own coasts (its turns); 0 on every other trajectory.
+            public double DepartureTurnDeg;
+            public double ArrivalTurnDeg;
+
+            public static PlanKey Of(string recordingId, IPlaybackTrajectory traj)
+            {
+                var window = traj as Reaim.ReaimedTrajectory;
+                return new PlanKey
+                {
+                    RecordingId = recordingId,
+                    Kind = traj.GetType(),
+                    DepartureTurnDeg = window?.DepartureTurnDeg ?? 0.0,
+                    ArrivalTurnDeg = window?.ArrivalTurnDeg ?? 0.0,
+                };
+            }
 
             public bool Equals(PlanKey o)
-                => string.Equals(RecordingId, o.RecordingId, StringComparison.Ordinal) && Kind == o.Kind;
+                => string.Equals(RecordingId, o.RecordingId, StringComparison.Ordinal) && Kind == o.Kind
+                    && DepartureTurnDeg.Equals(o.DepartureTurnDeg) && ArrivalTurnDeg.Equals(o.ArrivalTurnDeg);
 
             public override bool Equals(object obj) => obj is PlanKey o && Equals(o);
 
             public override int GetHashCode()
-                => ((RecordingId != null ? StringComparer.Ordinal.GetHashCode(RecordingId) : 0) * 397)
-                    ^ (Kind != null ? Kind.GetHashCode() : 0);
+                => ((((RecordingId != null ? StringComparer.Ordinal.GetHashCode(RecordingId) : 0) * 397)
+                    ^ (Kind != null ? Kind.GetHashCode() : 0)) * 397
+                    ^ DepartureTurnDeg.GetHashCode()) * 397 ^ ArrivalTurnDeg.GetHashCode();
         }
 
         private sealed class PlanEntry
@@ -282,7 +299,7 @@ namespace Parsek
                 return GhostCoastAttitudePlan.Build(null, noseLocal, bodyRadius, bodyRotationPeriod)
                     .Resolve(placementUT, placementSegment);
             string id = traj.RecordingId ?? "<none>";
-            var key = new PlanKey { RecordingId = id, Kind = traj.GetType() };
+            PlanKey key = PlanKey.Of(id, traj);
             if (!plans.TryGetValue(key, out PlanEntry entry) || !entry.plan.IsCurrentFor(traj, noseLocal))
             {
                 bool rebuilt = entry != null;

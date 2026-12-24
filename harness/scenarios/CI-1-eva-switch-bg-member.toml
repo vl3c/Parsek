@@ -15,7 +15,7 @@ tier = "daily"
 # re-flown.
 # =====================================================================================
 # ADDED 2026-09-15 BY THE REGISTRY-DECISIONS PR (operator ruling B3, memo s3 of
-# docs/dev/research/wave-0910-open-decisions-2026-09-11.md): the D1
+# docs/dev/done/research/wave-0910-open-decisions-2026-09-11.md): the D1
 # `switch-backgrounds-recording` claim - the registry value RENAMED in the same commit
 # from the phantom `stop-on-switch` - and its one gating token (the
 # `Transitioned to background` line at the bottom of [expectations.logContracts]).

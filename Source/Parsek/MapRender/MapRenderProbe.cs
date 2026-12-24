@@ -1204,7 +1204,7 @@ namespace Parsek
                             justReset: justReset,
                             bodyChanged: bodyChanged,
                             suppressionLifted: iconRevealed)
-                        && !frameRegimeChanged
+                        && !frameRegimeChanged && !MapRenderTrace.IsJumpStepInTurningFrame(framePair, frame, timeJumpFrame)
                         // Skip a HIDDEN icon: its proto position may still jump (stock propagates a
                         // phantom orbit) but it is not DRAWN, so it is not a visible teleport - only flag
                         // teleports the user can actually see (matches the icon-off-orbit guard).
@@ -1977,7 +1977,8 @@ namespace Parsek
                 return FaithfulParitySample.Skip("no-recording-or-segments");
 
             double lookupUT = ResolveFaithfulLookupUT(currentUT, loopShift);
-            OrbitSegment? coveringMaybe = TrajectoryMath.FindOrbitSegment(rec.OrbitSegments, lookupUT);
+            // Looked up among the legs the map draws, so a leg stored in pieces compares equal to its seed.
+            OrbitSegment? coveringMaybe = TrajectoryMath.FindOrbitSegment(DrawnLegs(rec), lookupUT);
             if (!coveringMaybe.HasValue)
                 return FaithfulParitySample.Skip("no-covering-segment"); // re-aim / trim gap -> skip
             OrbitSegment covering = coveringMaybe.Value;
@@ -2452,7 +2453,8 @@ namespace Parsek
         ///
         /// <para>Skips cleanly (no anomaly) on: no rendered orbit / recId, no recording or segments, no
         /// covering segment, a covering segment on a different body than the rendered conic, a
-        /// same-body-only remainder (no cross-body successor - the ordinary in-SOI case), a non-finite
+        /// same-body-only remainder (no cross-body successor - the ordinary in-SOI case), a recorded
+        /// leg the ship leaves by a burn before the seam (<see cref="OrbitChangesBefore"/>), a non-finite
         /// or backwards seam UT, an unresolvable destination body, a re-timed re-aimed arrival (above),
         /// and any propagation throw. A sample that reaches the oracle with no usable ratio - a
         /// non-finite endpoint DISTANCE (degenerate rendered elements can make
@@ -2492,10 +2494,11 @@ namespace Parsek
             double shift = (double.IsNaN(loopShift) || double.IsInfinity(loopShift)) ? 0.0 : loopShift;
             double lookupUT = ResolveFaithfulLookupUT(currentUT, loopShift);
 
-            int coveringIndex = FindCoveringOrbitSegmentIndex(rec.OrbitSegments, lookupUT);
+            List<OrbitSegment> legs = DrawnLegs(rec);
+            int coveringIndex = FindCoveringOrbitSegmentIndex(legs, lookupUT);
             if (coveringIndex < 0)
                 return SeamEndpointSample.Skip("no-covering-segment");
-            OrbitSegment covering = rec.OrbitSegments[coveringIndex];
+            OrbitSegment covering = legs[coveringIndex];
             if (string.IsNullOrEmpty(covering.bodyName))
                 return SeamEndpointSample.Skip("no-covering-body");
             // Frame guard: the rendered conic must be framed about the same body as the recorded leg,
@@ -2503,12 +2506,11 @@ namespace Parsek
             if (!string.Equals(covering.bodyName, renderedBody.bodyName, System.StringComparison.Ordinal))
                 return SeamEndpointSample.Skip("body-mismatch");
 
-            int nextIndex = FindCrossBodySuccessorIndex(
-                rec.OrbitSegments, coveringIndex, covering.bodyName);
+            int nextIndex = FindCrossBodySuccessorIndex(legs, coveringIndex, covering.bodyName);
             OrbitSegment next;
             if (nextIndex >= 0)
             {
-                next = rec.OrbitSegments[nextIndex];
+                next = legs[nextIndex];
             }
             else
             {
@@ -2541,10 +2543,15 @@ namespace Parsek
                 renderedOrbit.epoch, covering.epoch, shift, recordedSeamUT, out string clockConvention);
 
             string seedKind = ResolveSeamSeedKind(
-                intendedSeed, covering, rec.OrbitSegments, seedMayBeReaimed);
-            // The orbit still shows another recorded leg, not the one that leads into the seam.
+                intendedSeed, covering, legs, seedMayBeReaimed);
+            // The orbit still shows another recorded leg, not the one at the ghost's clock.
             if (seedKind == null)
                 return SeamEndpointSample.Skip("seed-not-at-clock");
+            // The recorded ship burned before the seam, so this leg never led there. A re-aimed arc
+            // stands for the whole trip and is measured.
+            if ((seedKind == SeamSeedKindFaithful || seedKind == SeamSeedKindAdjusted)
+                && OrbitChangesBefore(legs, coveringIndex, nextIndex))
+                return SeamEndpointSample.Skip(SkipOrbitChangesBeforeSeam);
 
             // RE-TIMED ARRIVAL GUARD (see the doc's RE-TIMED ARRIVALS paragraph). The clock mapping
             // above relocates the recorded seam instant; it cannot discover that the producer moved
@@ -2721,7 +2728,8 @@ namespace Parsek
         /// <paramref name="successor"/> when it is around another body and starts within
         /// <see cref="Parsek.MapRender.SeamCrossingTracker.MaxReadPastLegSeconds"/> of the end of this
         /// recording's last orbit; else the skip reason. A next recording still around the same body
-        /// is asked about its own changes when its own ghost replays it.
+        /// is asked about its own changes when its own ghost replays it; one with no orbit (a docked
+        /// stack, a stay on the ground) is around the body of its first point.
         /// </summary>
         internal static string ResolveNextRecordingSeam(
             Recording rec, string fromBody, Recording successor, out OrbitSegment next)
@@ -2730,7 +2738,10 @@ namespace Parsek
             if (successor == null)
                 return "no-cross-body-successor";
             if (successor.OrbitSegments == null || successor.OrbitSegments.Count == 0)
-                return "next-recording-no-orbit";
+                return successor.Points != null && successor.Points.Count > 0 && !string.IsNullOrEmpty(fromBody)
+                    && string.Equals(successor.Points[0].bodyName, fromBody, System.StringComparison.Ordinal)
+                    ? "next-recording-same-body"
+                    : "next-recording-no-orbit";
             next = successor.OrbitSegments[0];
             if (string.IsNullOrEmpty(next.bodyName)
                 || string.Equals(next.bodyName, fromBody, System.StringComparison.Ordinal))
@@ -2817,6 +2828,34 @@ namespace Parsek
                     return i;
             }
             return -1;
+        }
+
+        /// <summary>Skip reason: the ghost is on an orbit it leaves by a burn before the seam.</summary>
+        internal const string SkipOrbitChangesBeforeSeam = "orbit-changes-before-seam";
+
+        /// <summary>
+        /// The recorded legs as the map draws them: pieces of one coast joined under the first piece's
+        /// epoch (<see cref="TrajectoryMath.CoalesceSameOrbitFragments"/>, what <c>ChainAssembler</c>
+        /// feeds the drive). Compared piece by piece, a ghost on a later piece reads as drawn on
+        /// another leg. Read-only, like the list it wraps.
+        /// </summary>
+        internal static List<OrbitSegment> DrawnLegs(Recording rec) =>
+            TrajectoryMath.CoalesceSameOrbitFragments(rec.OrbitSegments);
+
+        /// <summary>
+        /// Pure: does a leg after <paramref name="fromIndex"/> and before <paramref name="seamIndex"/>
+        /// (negative: to the end of the list, the seam being in the next recording) follow another
+        /// orbit? Unnamed legs are skipped, as in <see cref="FindCrossBodySuccessorIndex"/>.
+        /// </summary>
+        internal static bool OrbitChangesBefore(
+            IReadOnlyList<OrbitSegment> legs, int fromIndex, int seamIndex)
+        {
+            int end = seamIndex < 0 ? legs.Count : seamIndex;
+            for (int i = fromIndex + 1; i < end; i++)
+                if (!string.IsNullOrEmpty(legs[i].bodyName)
+                    && !TrajectoryMath.AreOrbitSegmentsEquivalentForMapDisplay(legs[fromIndex], legs[i]))
+                    return true;
+            return false;
         }
 
         /// <summary>
@@ -2917,7 +2956,7 @@ namespace Parsek
 
             string cycle = ResolveSeamCycle(pid, currentUT, seedUnit);
             bool reaimed = seedUnit.HasValue && seedUnit.Value.IsReaim;
-            SeamEndpointSample sample = reaimed && renderedOrbit != null
+            SeamEndpointSample sample = renderedOrbit != null
                 && WaitsForSeedOrbit(pid, renderedOrbit.epoch, intendedSeed, loopShift)
                 ? SeamEndpointSample.Skip("orbit-behind-seed")
                 : ComputeSeamEndpointGeometry(

@@ -1,0 +1,277 @@
+# Plan: one launch planner for looped missions and supply routes
+
+Written 2026-12-23. Owner decision of the same day (card "Yes, one planner"): one planner decides
+when a looped flight launches, how it waits and how its path is turned, for looped missions and
+supply routes alike. The rules of every situation are in `docs/dev/route-and-loop-rules.md`, kept
+with the simulator; this page is how the code gets there.
+
+## 1. The decision (owner, 2026-12-23)
+
+One planner, one design rule for loops and routes: **the player's own flight is the design**. "isn't
+it really most accurate for what we want to achieve gameplay-wise to set an optimized version of
+'as-flown' as the default for routes? if the player doesn't like how long it takes, they can fly a
+different profile" (20:43Z), "yes, lets make it a clear design rule" (20:44Z).
+
+- **Kept from the recording, in the same order:** launch, landing, docks, and every orbit, slingshot
+  or air braking on the way.
+- **Adjusted by Parsek:** each part is turned to fit, waits are added or trimmed, and the arcs
+  between the parts are aimed so that everything is in place on arrival.
+- **Never:** a part left out, or another route invented.
+
+**Ideal** is his word for the direction of these adjustments (2026-12-23 20:59Z, instead of
+"Optimized"): "Ideal is basically the direction certain abstract paths can be optimized, and we try to
+adjust the as-flown paths in that direction, per mission segment" (21:00Z). So the planner takes each
+segment of the flown mission, knows the ideal path or timing for that kind of segment, and moves the
+flown one toward it as far as the rule of that segment allows. Ideal is never a second path to choose.
+What it may change, in his words (21:02Z): "we should be trying to keep the mission profile largely the
+same but adjust and add/remove parameters, correction burns, orbit loiter counts, wait times etc."
+
+What a supply route has on top of a looped mission: between stations it may circle for up to 2% more
+fuel, where a loop waits until the stations line up. The 2% belongs to such segments; a newly aimed
+trip between planets is a separate rule, "which can use more or less fuel than what the flown
+mission did; i consider them separate" (19:51Z). The player sees the time between deliveries when
+creating a route: a slingshot route may have a window only every 6 years.
+
+This replaces three rulings of the same evening: that new routes start on a separate cleaner path
+(19:51Z), that a drop-down per route picks between the two (19:49Z), and that a route skips the orbit
+round Duna on the way to Ike (20:36Z).
+
+The rules of each situation, with their dates and what is still open, are in
+`docs/dev/route-and-loop-rules.md` and only there. For the code this means:
+
+- One method and one set of rules. What differs, the circling, is a setting of the trip, never "is a
+  route" or "is a loop".
+- No cleaner path of its own and no drop-down: "this way we don't need to add both optimized and
+  as-flown in a dropdown, we just optimize the as-flown mission" (20:45Z).
+- Fuel, cargo, holding a run and the announced launch belong to the route. A loop pays no fuel.
+- Loops and routes that already run take the new timing from their next launch (21:04Z, section 6
+  question 2): no old clock is kept for loops switched on before 1.0.6, nor a new key on routes to
+  tell old from new. A run already under way is finished as it was started.
+- The simulator shows today's game and the planned path of a route. A change of a looped mission
+  that the simulator does not show is described to the owner in words before it is built (19:25Z).
+
+## 2. What is shared today and what is not
+
+A route builds a `Mission` (`RouteBackingMission.BuildMission`) that goes through the same
+`MissionLoopUnitBuilder.TryBuildMissionUnit`, the same `LoopUnit`, the same playback and the same
+transfer solver as a loop. The choice of the launch is not shared: it is made in about ten steps
+in a fixed order, several of them behind a route-only or a loop-only check, and it ends in one of
+two results, a `RelaunchSchedule` round one planet or a `ReaimSchedule` between planets. A unit
+carries only one of them.
+
+## 3. Target
+
+1. One description of the trip (`MissionTrip`), read from the recording for any mission.
+2. One planner with one ordered table: the kind of segment, then the method that moves it toward its ideal. Its row names are the
+   ones of the rules file; a row says where the circling setting changes it.
+3. Two calculation methods inside it: round one planet (`Missions/`) and between planets (`Reaim/`).
+4. One result per launch: launch time, waits, cuts, turn and extra fuel. `LaunchTimingEntry` is the
+   one to extend. Its fields are the planner's only settings, those of the table "What the planner may
+   change" in the rules file: launch time and turn, laps in each flown orbit, the aim of each transfer,
+   a small correction burn, circling between stations, waits and stop times.
+
+The replay, the unit builder's member work and the path mathematics are not rewritten.
+
+## 4. Steps
+
+This is the one order of every loop and route step that is still open in 1.0.6. It replaces the order
+in `plan-1-0-6-loops-and-routes-sequence.md` (tracks R, S and L) and `plan-routes-1-0-6.md`. Those two
+and the plan of each feature stay as the detail of what was built; a number such as T5.7 or R9b below
+is theirs.
+
+| Step | Work | What the player sees | State |
+|---|---|---|---|
+| 0 | PR 3584, ground launches of routes leave when the station passes over the launch site | route launches from the ground | MERGED 2026-12-23 |
+| 1a | `MissionTripReader` reads the trip; each loop-unit build writes it as a `Mission trip:` line and says whether it agrees with the route | nothing | MERGED 2026-12-23 (PR 3595) |
+| P | The departure turn of flights that start in an orbit, a two-lane fix of the path solver | no jump when such a loop leaves its planet | MERGED 2026-12-23 (PR 3593) |
+| 1b | The station fields of `Mission.Route*` are replaced by the trip | nothing | NEXT |
+| 2 | The planner and its table; loops get the line-up of two stations | loops leave the real station; the turned ground launch and the turned Mun path for loops too | open |
+| 3 | True transfer windows for routes (`trueWindowsFromUT`), for every route from its next launch, and routes that start on a moon; loops switched on before 1.0.6 take the new timing too | routes stop drifting off the window | open |
+| 4 | One result per launch between planets too; about 30 files read the two schedules | time between deliveries when a route is created | open |
+| 5 | The design rule in full (4.3) | no standing at the edge of a planet's space, except as the last resort; shorter waits | open |
+| 6 | New arcs round the Sun between kept parts, for slingshot missions | slingshot missions loop and can be routes | open, the largest one |
+| 7 | Copies that overlap, moon tours (4.4) | far planets are served at every window | open |
+| 8 | Proving flights and documents (4.5) | - | runs beside the steps |
+
+Every step that changes a time follows the owner's order: simulator, design docs, game. The bugs of
+4.2 touch little else and may go between the steps, the exact landing first.
+
+### 4.1 Order and reasons
+
+- Step 1b comes before 2, so that the planner reads one description of the trip. Kept on `Mission`:
+  `RouteLaunchesFromGround`, which `StationLadder.GroundLaunchesTurn` reads.
+- Step 4 comes before planet trips from a real station: such a trip needs the station timing and the
+  transfer window in one launch, and today a unit carries only one of the two results.
+- Aimed arrivals (step 5) need step 4 too: today the arrival is fixed on the loop clock.
+- Overlapping copies (step 7) read the launches of step 4.
+- Step 3 ends the old clock of loops switched on before 1.0.6 (section 6, answer 2). What guards it
+  changes in the same PR: `EngageDepartureTurnClock` in `MissionLoopUnitBuilder.cs`, the descent trigger,
+  `ReaimKeptFirstLegLaneSpecTests`, and the lanes AT-1, TP-4, TP-9, V25M and LH-1 (`olderClock=true`).
+- To check in steps 3 and 7, read in the code and never seen in a flight: with two copies in the air, the
+  marker of an early second copy takes the turn of the launch that is flying.
+- Step 6 waits for the owner's answer on how far the planets may be off.
+
+### 4.2 Open bugs of this area
+
+Each is a todo entry of that name in `docs/dev/todo-and-known-bugs.md`, which holds the detail.
+
+| Todo | In short |
+|---|---|
+| `LOOP-EXTRA-LAPS-MOVE-A-LATER-LANDING` | after added laps a landing comes down beside its place; loops and routes alike; first |
+| `ROUTE-GROUND-PAUSE-PER-DOCK` | a ground stop with several docks waits 10 s at each, ruled once per stop (2026-12-19) |
+| `ROUTE-STATION-FLOWN-IN-THE-RECORDING-READS-MOVED` | the ceiling for a station the flight itself pushed; the owner's number is asked when it is built |
+| `ROUTE-COUNTDOWN-IGNORES-EARLY-LAUNCH` | the ladder half; goes with step 4 |
+| `LOOP-TIMED-FROM-REPLACED-ATTEMPT` | after a Re-Fly the loop still reads the replaced attempt |
+| `STATION-APPROACH-RUNTIME-DROPPED-BY-REBUILD` | a rebuild just before a looped dock forgets the approach |
+| `ROUTE-SPLIT-STAY-WINDOW-NEVER-CLOSED` | a docked stay split by an EVA cannot become a route |
+| `ROUTE-REDOCK-STATION-LEG-DRAWN`, `ROUTE-TRIM-REDOCK-STATION-LINE-CUT` | map lines of a ship that docks twice |
+| `REAIM-LANDING-CONTROLLED-CHILD-TURN`, `REAIM-LATER-PIECE-TURN`, `REAIM-LANDING-ARRIVAL-TURN` | the landing shapes that still jump at the target's edge |
+| `FAR-WATCH-LOOPED-DEBRIS-HELD-AT-END` | a watched dropped stage stands at the end of its path |
+| `RENDERCOMPOSE-DESCENT-ON-EVEN-STEPS` | harness only |
+
+### 4.3 What step 5 holds
+
+Rules: `docs/dev/route-and-loop-rules.md`. The detail is in the plan named.
+
+1. Waits between planets in the ruled order: turn, laps in a flown orbit, aim the arrival, the edge
+   last. This takes in commits 5 and 6 of `plan-one-wait-schedule.md` (rows R7 and S6). S6 is only the
+   mapping from a mission to `WaitPlanInput`; `WaitPlan.cs` and `WaitPlanSolver.cs` are reused, there
+   is no second search. Commit 6 needs a recorded planet trip with a docked stop (T5.0d).
+   A direct landing that cannot be aimed for its ground (Moho, costly windows) does not wait at the edge:
+   the recorded way in is turned until it ends at its landing place, "basically identical to how it was
+   recorded, but rotated to align" (owner, 2026-12-23 21:15Z). `OrbitArrivalTurn.SolveShell` already aims
+   at a turned entry point; the turn then comes from the ground instead of the arriving path, and the hold
+   is 0. A corner at the edge is left and costs no extra fuel: "there's really no line which continues, so
+   its easy to hide" (21:20Z). Every window keeps its cheapest path. When the ship comes from the opposite
+   side (the code refuses such a window today: `not-inbound`, `inside-entry-radius`), its path round the
+   Sun ends where it meets the edge and the icon moves to the point where the turned way in begins: "we
+   just teleport / change the position of the icon to the acceptable place at SOI entry" (21:22Z, after
+   21:21Z "don't accept ones which go through the planet"). Reading, not his words: only above about 90
+   degrees of corner, below that the path is aimed at that point.
+2. Planet trips from the real start station and to a real station (`plan-route-catch-up-hop.md`
+   section 8, H1 to H5, row R9b). For H2: leave the real A at most one A lap before the window; the
+   rest of a lap is no longer spent at the edge.
+3. A planet and its own moon: the whole path turned (same plan, section 10, its six conditions).
+   Minmus has its own rule: the tilt is corrected on the way.
+4. Shorter waits, one lap for every kind: whole turns round the Sun left out
+   (`plan-reaim-two-arc-trips.md` step 5, lane on `moho2-landing-stock`), and waits round one planet.
+5. Landings at the other planet for flights that leave a moon (`plan-reaim-moon-launch.md`; its
+   section 10 is the route half: `RouteLoopClock`, `RouteOrchestrator.ReconcileCursorClock`).
+6. Docked stays in orbit cut to the station's lap in every shape, not only the round trip and A to B
+   to C (T3.3), and a lane for a ground stop before a flight to orbit (its fixture is not recorded).
+7. The rest of a ground launch: up to 5.7 s off the pass of the station.
+8. The day snap of the pad for flights that start in orbit (T4.1e).
+
+Stops in orbit of a looped mission stay as recorded apart from item 4 (row L5).
+
+### 4.4 What steps 6 and 7 hold
+
+- Step 6: slingshot missions (`FLYBY-SEAM-CENSUS-MISSES-JUMPS`), and steps 6 to 8 of
+  `plan-reaim-two-arc-trips.md`: transfers of more than 1.5 turns, fast open paths round the Sun,
+  flights that start round the Sun. The last three each need a recording lane first: a slow Duna
+  trip of 1.6 turns, a fast Jool trip in 0.3 of the usual time, a ship on a Sun orbit that burns for
+  Dres. Until step 6 a loop that passes the Mun first waits beside Kerbin and jumps once.
+- Step 7: a mission longer than its window launches at every window (row S7: Dres is every 2nd
+  today, Jool every 3rd, Eeloo every 5th). It is a large build in all three scenes. Then moon tours
+  (row S9), with new paths aimed between the moons
+  (question 3, answered yes).
+
+### 4.5 Proving flights and documents
+
+Fixtures to record: a depot and two stations (T5.0a), a planet trip with a docked stop (T5.0d), a
+miner launched from the pad (T5.0e, for T5.11).
+
+Lanes, each after the step it proves:
+
+- T5.7a to T5.7d: a Duna route with a real delivery, a Minmus depot, a Duna or Ike station, a career
+  twin. After steps 3 and 4. T5.8: a linked pair that takes turns.
+- T5.9: route lanes on the modded installs. T5.10: Rewind and Re-Fly through a running orbital route.
+- T5.14: GUI-26 and V18M. T5.15: a live claw route, `ROUTE-ORIGIN-PROOF-PRODUCER-UNREACHABLE`,
+  `ROUTE-DELIVERY-IGNORES-DESCENT-TRIGGER`.
+- Row S2: a controlled child, the re-fly half of a later piece, Moho, the parking path. Row S11: what
+  is proven only in a model. LSD-1 and LSD-13 get new numbers when loops turn their ground launch.
+- T2.0c: read one old reject reason in LSD-5's archived log (low).
+- Read again before T5.7 and T5.10: `INTEGRATION-COVERAGE-LOGISTICS-REWIND-LEDGER`,
+  `HARNESS-LEDGER-ORACLE-ROUTES-AND-REWIND`, `FIXTURE-CAREER-ROUTE-WITH-REWIND-POINTS`,
+  `FIXTURE-DEPOT-ROUTE-RECORDED-LANE-PENDING`, `FIXTURE-DUNA-PARK-RECORDED-LANE-PENDING`,
+  `FIXTURE-MOON-AND-INTERBODY-ROUTE-DISPATCH`, `TEST-GAP-AUDIT-2026-10-31-RESIDUE`.
+
+Documents and close-out (T7.1 to T7.3, row R13): the two design docs, the user guide, the design PDFs
+(todo `ROUTES-FINISH-1-0-6` D4), its other small items of section D, the owner's own career play (A6).
+
+### 4.6 Who works on it
+
+One thread, "Build one planner for loops and routes", builds every step above and keeps this page, the
+handoff `docs\handoff\one-launch-planner\` on the owner's PC and the index. The thread "Route and loop
+simulator" decides rules with the owner and keeps the simulator and the rules file. One leased KSP
+copy at a time.
+
+## 5. The trip (step 1)
+
+`MissionTripReader.Read` takes the tree and the windows in which each recording is drawn, and
+gives where the drawn part starts, each station stop in order, and a problem when part of it could
+not be read. Nothing is saved.
+
+- Every recording is given its contents: the mission's own ships, stations, or both while docked.
+  The tree's root is the mission's own. A dock joins the contents of both sides.
+- An undock divides them by the parts in the recorded snapshots: the ship's parts are those its
+  recordings had while it flew alone, the rest of the stack is the station's. The half with most of
+  the station's parts is the station; another craft that leaves it is another vessel.
+- Without the snapshots it divides them by vessel identity (pid and launch guid). When no half has
+  the station's identity, the half that flew as the mission's ship before the dock is the ship; the
+  other is the station under a new identity, and stays the same station from then on.
+- A Re-Fly's recording names its branch point without being in the branch point's list, and counts
+  as the half it replaces.
+- Docks in a row with one station are one stop. A dock counts only when the ship that flew into it
+  is drawn at that time.
+- The first stop in space that is not the start station is the destination, the next one at a third
+  station is the next station, and a later dock at the start station is the return dock. These are
+  the route's own rules.
+
+State: built, and read only by the `Mission trip:` log line. On all 21 committed flights a route can
+be made from, the trip names the same stations and times as the route, which knows them from its
+cargo, with the snapshots and without them.
+
+A trip with a `Problem` must not decide a launch: step 2 falls back to today's rules for it. The
+problems are an undock whose halves cannot be told apart (two stations in one stack, or a second
+craft leaving with no snapshots), an undock with no recorded dock in a flight not known to begin on
+the ground, a start in a stack with several stations, a dock that names no vessel, a dock with the
+mission's own debris, a vessel recorded twice at once that held different things (a flight and the
+Re-Fly that replaced it), and recordings that name each other as parents.
+
+Known limits:
+
+- A station is known by its docks. A flight that starts docked to a station and has no recorded
+  dock with it does not start at the station: the undock is an undock of an own ship when the flight
+  began on the ground, and a problem otherwise.
+- A stop without a Dock branch point (an old recording, or a claw) is no stop.
+- A dock between two ships the mission itself launched is no stop, also when the player thinks of
+  one of them as a station.
+
+## 6. Answers and open questions
+
+The four questions asked by card on 2026-12-23 are all answered (21:04 to 21:05Z):
+
+1. 21:04Z, "Yes, the same rules everywhere": loops and routes follow the same rules in every
+   situation, apart from circling, the 10 s stops and one ship at a time. So loops get the turned
+   ground launch and the turned Mun path, routes get true windows and the cut of long waits.
+2. 21:04Z, "At once, from the next launch": loops and routes that already run take the new
+   timing too, from their next launch. This replaces the ruling of 2026-12-23 12:09Z that a loop to
+   another planet switched on before 1.0.6 keeps its old clock.
+3. 21:05Z, "Yes, like between planets": a new path may be aimed between two moons. This
+   replaces the ruling of 2026-11-07 against it.
+4. 21:05Z, "Yes, keep the flown path": a wasteful flight up to a station is replayed as it was
+   flown, which is what is built. No cleaner path is drawn; laps, waits and small burns may change.
+
+Asked when their step starts: how far the planets may be off for a slingshot (6), the ceiling for a
+pushed station (4.2), what the 2% is measured on, what an aimed path may cost before Parsek falls back
+(the simulator uses 100 m/s), how far a ground launch may shift sideways for a tilted station (16 km
+today), a start station without a tank, whether a station round a far moon is timed.
+
+**Aimed arrivals, checked** with a Lambert solve on the real orbits, 6 windows per planet: half a turn
+of the target costs 0.1 m/s at Duna, under 0.3 at Jool and Eeloo, 1 to 3 at Eve, under 0.1 at Dres; a
+launch 3 h off as well stays under 3. One window each at Eve (27), Jool (39) and Dres (3,800) is far
+worse, so the cost is checked per window. Moho fails; moons are not checked.
+
+Every decision of the owner on loops and routes, with what replaced it, is in
+`docs/dev/supply-routes-index.md` section 5.

@@ -166,7 +166,7 @@ namespace Parsek.Reaim
                 refusal = PlaneNoFold;
                 return false;
             }
-            if (Math.Abs(centreLat) > MaxVinfLatitudeDeg)
+            if (!i.ToCentre && Math.Abs(centreLat) > MaxVinfLatitudeDeg)
             {
                 refusal = FoldGateReason(ReasonVinfLatitude);
                 return false;
@@ -182,10 +182,10 @@ namespace Parsek.Reaim
                     refusal = FoldGateReason(DepartureGates.ReasonVinfLatitude);
                     return false;
                 }
-                psiD = Wrap180(departBearing - exitBearing);
+                psiD = i.ExitFixed ? 0.0 : Wrap180(departBearing - exitBearing);
             }
 
-            double psi = Wrap180(centreBearing - entryVelBearing), psiBuilt = psi;
+            double psi = i.ToCentre ? 0.0 : Wrap180(centreBearing - entryVelBearing), psiBuilt = psi;
             f.CentreVinfLatitudeDeg = centreLat;
             f.FirstPsiDeg = psi;
             Vector3d r1 = i.R1, r2 = i.TargetPos;
@@ -193,7 +193,7 @@ namespace Parsek.Reaim
             for (int pass = 0; pass < ShellPasses; pass++)
             {
                 psiBuilt = psi;
-                r2 = i.TargetPos + RotateAboutPole(i.EntryPos, psiBuilt);
+                r2 = i.ToCentre ? i.TargetPos : i.TargetPos + RotateAboutPole(i.EntryPos, psiBuilt);
                 psiDBuilt = psiD;
                 if (i.TurnDeparture)
                     r1 = i.R1 + RotateAboutPole(i.ExitPos, psiDBuilt);
@@ -204,7 +204,7 @@ namespace Parsek.Reaim
                     refusal = FoldGateReason(ReasonSolver);
                     return false;
                 }
-                psi = Wrap180(b - entryVelBearing);
+                psi = i.ToCentre ? 0.0 : Wrap180(b - entryVelBearing);
                 f.LastStepDeg = Math.Abs(Wrap180(psi - psiBuilt));
                 if (!i.TurnDeparture)
                     continue;
@@ -213,7 +213,7 @@ namespace Parsek.Reaim
                     refusal = FoldGateReason(DepartureGates.ReasonVinfLatitude);
                     return false;
                 }
-                psiD = Wrap180(d - exitBearing);
+                psiD = i.ExitFixed ? 0.0 : Wrap180(d - exitBearing);
             }
             if (legs.BendDeg < MinFoldBendDeg)
             {
@@ -242,13 +242,13 @@ namespace Parsek.Reaim
             f.RepinPlaneAngleDeg = double.NaN;
             f.EndpointGapMeters = (second.GetPositionAtUT(i.DepartureUT + i.TofSeconds).xzy - r2).magnitude;
             f.InboundDot = InboundAt(i, psiBuilt, legs.V2);
-            if (!(f.InboundDot < 0.0))
+            if (!i.ToCentre && !(f.InboundDot < 0.0))
             {
                 refusal = FoldGateReason(ReasonNotInbound);
                 return false;
             }
             f.MinEntryRadiusRatio = MinEntryRatio(i, first, second, foldUT);
-            if (f.MinEntryRadiusRatio < 1.0 - InsideRadiusMargin)
+            if (!i.ToCentre && f.MinEntryRadiusRatio < 1.0 - InsideRadiusMargin)
             {
                 refusal = FoldGateReason(ReasonInsideEntryRadius);
                 return false;

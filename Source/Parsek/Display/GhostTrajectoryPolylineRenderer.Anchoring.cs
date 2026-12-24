@@ -130,6 +130,19 @@ namespace Parsek.Display
             return 0.0;
         }
 
+        /// <summary>
+        /// <see cref="AnchorPoleTurnDegrees"/> for the piece before a leg, whoever turned it: the window's
+        /// list (<paramref name="anchorSegments"/>, null for a leg anchored to the recording's own
+        /// segments), or the turn with the planet <see cref="AnchorSeamSegment"/> gives the recorded piece
+        /// (<paramref name="before"/> as listed, <paramref name="drawnBefore"/> as drawn). A loop launched
+        /// from the ground when its station passes turns by any angle. Pure.
+        /// </summary>
+        internal static double LegPoleTurnDegrees(
+            Recording rec, List<OrbitSegment> anchorSegments, OrbitSegment before, OrbitSegment drawnBefore)
+            => anchorSegments != null
+                ? AnchorPoleTurnDegrees(rec, before)
+                : drawnBefore.longitudeOfAscendingNode - before.longitudeOfAscendingNode;
+
         /// <summary>Finite-component guard for a Vector3d (KSP's Vector3d has no instance IsFinite).</summary>
         private static bool IsFiniteVec(Vector3d v)
             => !double.IsNaN(v.x) && !double.IsInfinity(v.x)
@@ -619,8 +632,8 @@ namespace Parsek.Display
                 return false;
             }
 
-            if (!TryConicWorldAtUT(AnchorSeamSegment(rec, segs, beforeIdx, body, turnBack, "anchor-seam"),
-                    body, leg.startUT, out Vector3d cBeforeWorld)
+            OrbitSegment drawnBefore = AnchorSeamSegment(rec, segs, beforeIdx, body, turnBack, "anchor-seam");
+            if (!TryConicWorldAtUT(drawnBefore, body, leg.startUT, out Vector3d cBeforeWorld)
                 || !TryConicWorldAtUT(AnchorSeamSegment(rec, segs, afterIdx, body, turnBack, "anchor-seam"),
                     body, leg.endUT, out Vector3d cAfterWorld))
                 return false;
@@ -693,7 +706,7 @@ namespace Parsek.Display
             double rotationPeriod = body.rotationPeriod;
             Vector3d bodyPos = body.position;
             double invScale = ScaledSpace.InverseScaleFactor;
-            double poleTurn = anchorSegments != null ? AnchorPoleTurnDegrees(rec, segB) : 0.0;
+            double poleTurn = LegPoleTurnDegrees(rec, anchorSegments, segB, drawnBefore);
             for (int i = 0; i < m; i++)
             {
                 double basisUT = ResolveAnchoredPointBasisUT(leg.recordedUTs, i, m, leg.startUT);

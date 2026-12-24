@@ -43,14 +43,20 @@ Not released yet.
   while that ship still flies on. (SCENE-GHOST-RULE-ONE-PLACE)
 - **One broken recording no longer stops the other ghosts and their ships from appearing,** and
   a flight whose part mod you removed no longer stutters the Space Center. (PAT-4)
-- **A looped flight to another planet no longer jumps where it leaves home:** it lifts off up to a
-  day earlier and waits at the edge of that planet's space. (REAIM-SOI-EDGE-DEPARTURE-JUMP)
+- **A looped flight to another planet no longer jumps where it leaves home.** From the pad it lifts
+  off up to a day earlier and waits at that planet's edge. (REAIM-SOI-EDGE-DEPARTURE-JUMP)
+- **A looped ship that brakes in another planet's air, or very low over one without air, and stays
+  in orbit no longer jumps** as it reaches that planet. (REAIM-AEROCAPTURE-ARRIVAL-JUMP)
 - **The few looped flights that still jump there now wait beside their planet** and jump once, when
   they leave, not hours before it. (REAIM-UNTURNED-WAIT-LEAVES-PLANET)
 - **A loop to Moho, Eve or Duna that you switch on now keeps to the true transfer windows.** Older
   loops do after you switch them off and on; routes do not. (REAIM-PAD-ALIGNED-WINDOWS-DRIFT)
 - **A looped flight to another planet that you switch on now starts with a fresh launch,** never
   with a first ship that is already on its way. (REAIM-LAUNCH-BEFORE-LOOP-ANCHOR)
+- **A looped flight that burns hard on its way round the Sun now meets its target planet,** in orbit
+  or landing there. Switch the loop off and on to get this. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
+- **A looped ship on its way to another planet now coasts the way round it was flown,** so it is
+  already turned when its next burn starts. (GHOST-ATTITUDE-FOLLOW-RECORDING)
 - **A looped landing that first waits in orbit around the Sun keeps its ship in view** all the way
   down on the missions where it vanished before landing. (REAIM-PARKING-APPROACH-GAPS)
 - **A looped landing no longer waits in open space and jumps to its planet** on the few missions
@@ -61,10 +67,22 @@ Not released yet.
   its ghost and its map icon stay. (LOOP-LANDING-HIDES-THE-OTHER-SHIPS)
 - **A looped flight to another planet burns on its parking orbit,** not hundreds of km off it, when
   the loop skips part of a long wait there. (REAIM-CUT-PARKING-BURN-OFF-ORBIT)
+- **A looped landing on a planet with no air no longer jumps on its way down** when the ship
+  braked into orbit low over the ground. (REAIM-AIRLESS-CAPTURE-SETS-LANDING-CLOCK)
+- **A ship coming in to a planet on a path aimed at the ground no longer vanishes from the map**
+  between the edge of that planet's space and its next burn. (MAP-APPROACH-AIMED-UNDERGROUND-HIDDEN)
+- **Watching a ship around the Sun from the launch pad now keeps the camera with it.**
+  (FAR-WATCH-FROM-THE-PAD-STOPS-FOLLOWING)
+- **Opening the Tracking Station while replays fly now puts their map icons in the right place,**
+  with one icon per ship. (TS-GHOST-MISSING-FROM-ID-TABLE)
 - **The Tracking Station no longer shows ghosts of ships that docked, undocked or flew on later,**
   or that you terminated or recovered. (TS-GHOSTS-OF-DOCKED-AND-EVA-LEGS)
 - **A rewatch or rewind no longer shows a ship's map icon before that ship has separated.**
   (CHAIN-MAP-GHOST-BEFORE-VESSEL-BORN)
+- **A looped ship's map line no longer goes out for a moment** where two parts of its path meet.
+  (LOOP-MAP-LINE-DARK-AT-JOIN)
+- **A ghost ship no longer blinks out for a frame** in flight near a ship whose own recording
+  has already ended. (GHOST-BLINKS-IN-RELATIVE-SECTION-TAIL)
 - **A ghost ship no longer shows two map icons** while its own recording is playing.
   (CHAIN-STAND-IN-BESIDE-RECORDING-GHOST)
 - **Removed ghosts no longer pile up in memory** over a long session, and the smoke a ghost
@@ -191,8 +209,8 @@ Not released yet.
   taken to be still at its old one. (WATCH-REFUSED-ON-STALE-BODY-50-120-KM)
 - **The watch camera and the map keep time with a ghost on the Auto loop** while a mission loops
   beside it.
-- **A looped ship no longer stands still in its capture burn at another planet,** and the map draws
-  its burns on their orbits, also after a loop is turned off and on. (REAIM-MAP-LEG-TURN-LEFTOVERS)
+- **A looped ship no longer stands still in its capture burn at another planet,** or jumps into it
+  before landing, and its burns are on their orbits on the map. (REAIM-MAP-LEG-TURN-LEFTOVERS)
 - **Esc now closes the ghost popup in the Tracking Station,** which came straight back.
 - **Picking docking mode on the map while watching a ghost no longer unlocks your ship's controls.**
 - **A part a kerbal held before an F5 still shows in the replay after an F9.** (FLT-2)
@@ -221,6 +239,8 @@ Not released yet.
 
 ### Mission Rewatch
 
+- **Switching to another ship while you watch shows it the right way up at once,** with no camera
+  turn after the switch. (REWATCH-SHIP-SWITCH-CAMERA-TURNS)
 - **After a crash in a rewatch, your save opens only once it is really put back;** a message says
   which file another program is using. (REWATCH-RESTORE-LOCKED-FILE-WAITS-A-START)
 - **What you played on after a crash in a rewatch is kept, and so is your save from before it:**
@@ -239,6 +259,10 @@ Not released yet.
   Kerbin's parachutes after a trip to Duna. (REWATCH-RETURN-TERRAIN-REBUILD)
 - **No short hitch in flight when the clock passes the deadline of a contract done long ago,**
   as at a rewatch's reentry; a rewatch's career updates cost less. (REWATCH-ATMO-ENTRY-RECALC)
+- **The map keeps your zoom while you watch a flight:** it no longer jumps far out when a ship
+  leaves for another planet or moon, or when you press Tab. (WATCH-MAP-ZOOMS-OUT-AT-SOI)
+- **A rewatch no longer stutters each time it passes a science result or a reward** of your
+  career. (LEDGER-CLOCK-CROSSING-STALL)
 - **Science parts a kerbal placed now stand on the ground when they turn real** in a rewatch,
   instead of floating up to half a metre above it. (PLACED-PART-SPAWN-HOVERS)
 - **Ghost kerbals and landed ghost ships on hills and slopes stand where they stood,** instead of
@@ -310,8 +334,10 @@ Not released yet.
   where the descent starts: it lands on its recorded spot. (REAIM-LATER-PIECE-TURN)
 - **Watching a looped landing on another planet from far away now follows the ship down,** instead
   of staying behind where it parked. (FARWATCH-REAIMED-LANDING-NEVER-FOLLOWS)
-- **A looped trip from the Mun or Minmus orbit into orbit at another planet now meets it** and
-  leaves Kerbin with no jump; landings there and routes stay. (REAIM-MOON-LAUNCH)
+- **A looped trip from the Mun or Minmus into orbit at another planet now meets it,** from orbit or
+  from the ground, and no longer jumps where it leaves Kerbin. (REAIM-MOON-LAUNCH)
+- **Watch on a looped mission far away now follows the ship that is flying,** not a part of the
+  flight that is already over. (WATCH-PICKS-ENDED-LOOP-ROW)
 - **The Mission Log's science hover names a renamed ship by its new name** where data went with
   a part or moved to another ship. (MISSION-LOG-SCIENCE-HOVER-OLD-NAME)
 - **The Timeline no longer shows a Separation row each time you switch to a ship;** a staging
@@ -518,8 +544,10 @@ Not released yet.
   at your own ship. (ROUTES-FINISH-1-0-6)
 - **A supply route no longer waits forever because it misread the station's speed** right after a
   recorded dock and took it as moved. (ROUTE-STATION-FLOWN-IN-THE-RECORDING-READS-MOVED)
-- **A supply route between orbiting stations waits for the line-up that docks soonest,** as flown or
-  with extra laps of any coast; with none in 2 days it leaves at once. (ROUTES-FINISH-1-0-6)
+- **A supply ship between two stations circles on the way until the other station is in place,** for
+  at most a little extra fuel, which the first station pays. (ROUTES-FINISH-1-0-6)
+- **A supply ship from the ground now leaves whenever its station passes over the launch site,**
+  often within the hour, not once every few days. (ROUTE-GROUND-LAUNCH-WAITS-DAYS)
 - **A route that flies from one station to another and back picks its wait there for each trip,** so
   both docks line up when they can, not repeating yours. (ROUTE-DOCKED-TIME-IN-RUN)
 - **A supply route on to a third station waits docked at the second one** until the third lines up,

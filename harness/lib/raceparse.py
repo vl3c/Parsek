@@ -1406,9 +1406,9 @@ def _structure_of(expectations: Optional[Mapping], folder_files: Optional[Mappin
     unread: List[str] = []
     for save, report in zip(saves, reports):
         files = {_norm_path(p): data for p, data in (save.files or {}).items()}
-        if report.own_player is None or save.problems:
+        if save.files is None or save.problems or report.errors:
             unread.append(save.label)
-        else:
+        elif report.own_player is not None:  # a save in no race (the lane's host save) has no mirror
             mirrors.append(racestructure.MirrorInput(save.label, report.own_player,
                                                      own_mirror(files)))
     block = expectations.get(RACE_BLOCK) if isinstance(expectations, Mapping) else None

@@ -59,6 +59,19 @@ namespace Parsek.Reaim
             h = Mix(h, plan.DepartureTurnLaunchOffsetSeconds);
             h = Mix(h, plan.DepartureTurnHoldUT);
 
+            // Only a flight aimed from a burn round the Sun carries these, so every other digest is unchanged.
+            if (plan.KeptLeg != null)
+            {
+                h = Mix(h, plan.KeptLeg.ExitUT);
+                h = Mix(h, plan.KeptLeg.BurnUT);
+                h = Mix(h, plan.DepartureTurnInPlace);
+                h = Mix(h, plan.KeptLeg.Orbits.Count);
+                for (int i = 0; i < plan.KeptLeg.Orbits.Count; i++)
+                    h = MixSegment(h, plan.KeptLeg.Orbits[i]);
+            }
+            else if (plan.DepartureTurnInPlace)
+                h = Mix(h, plan.DepartureTurnInPlace);
+
             h = Mix(h, schedule.Valid);
             h = Mix(h, schedule.Reason);
             h = Mix(h, schedule.FirstDepartureUT);
@@ -82,6 +95,16 @@ namespace Parsek.Reaim
                     h = Mix(h, plan.MoonTurnAxis.Normal.x);
                     h = Mix(h, plan.MoonTurnAxis.Normal.y);
                     h = Mix(h, plan.MoonTurnAxis.Normal.z);
+                    if (plan.MoonTurnAxis.GroundMoon != null)
+                    {
+                        h = Mix(h, plan.MoonTurnAxis.GroundMoon);
+                        foreach (Vector3d at in new[] { plan.MoonTurnAxis.MoonAtExit, plan.MoonTurnAxis.ShipAtExit })
+                        {
+                            h = Mix(h, at.x);
+                            h = Mix(h, at.y);
+                            h = Mix(h, at.z);
+                        }
+                    }
                 }
                 h = Mix(h, schedule.MoonLaunch.Turns != null);
                 MoonPadWait pad = schedule.MoonLaunch.Pad;
@@ -92,6 +115,7 @@ namespace Parsek.Reaim
                     h = Mix(h, pad.ParkPeriodSeconds);
                     h = Mix(h, pad.ParkEndUT);
                     h = Mix(h, pad.MoonExitUT);
+                    h = Mix(h, pad.MaxExitMissSeconds);
                 }
             }
             return h;

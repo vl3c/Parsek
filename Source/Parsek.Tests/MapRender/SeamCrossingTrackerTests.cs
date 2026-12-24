@@ -1066,8 +1066,10 @@ namespace Parsek.Tests.MapRender
             // The raise names the launch from the loop unit it has just read.
             Assert.Contains("string cycle = ResolveSeamCycle(pid, currentUT, seedUnit);", probe);
             // An orbit with only a stand-in shift is never one to read.
-            Assert.Contains("OnConic = !placed && !standIn && ",
+            Assert.Contains("OnConic = IsOnConic(placed, standIn, ",
                 SourceTextCache.ReadAllText(Path.Combine(folder, "MapRenderProbe.SeamCrossing.cs")));
+            Assert.False(MapRenderProbe.IsOnConic(
+                placed: false, standIn: true, iconSuppressed: false, lineActive: true, heldFadedOut: true));
         }
 
         // ------------------------------------------------------------ launch tokens
@@ -1215,8 +1217,8 @@ namespace Parsek.Tests.MapRender
             { LoopPlayback = true, LoopTimeUnit = LoopTimeUnit.Sec, LoopIntervalSeconds = interval };
             Assert.True(MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(
                 mission, RecordingStore.CommittedTrees.ToList(), RecordingStore.CommittedRecordings.ToList(), 30.0,
-                new OrbitArrivalTurnFixtureTests.RotatingStockBodies(), TransitedBodyRotationMode.Loose, false,
-                out GhostPlaybackLogic.LoopUnit unit));
+                new OrbitArrivalTurnFixtureTests.RotatingStockBodies(), TransitedBodyRotationMode.Loose,
+                forceFaithful: true, out GhostPlaybackLogic.LoopUnit unit));
             return unit;
         }
 

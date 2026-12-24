@@ -3,7 +3,7 @@ id = "LT-2-long-tail-spacecenter"
 tier = "nightly"
 # =====================================================================================
 # ADDED 2026-09-15 BY THE REGISTRY-DECISIONS PR (operator ruling B1, memo s1 of
-# docs/dev/research/wave-0910-open-decisions-2026-09-11.md): the D4
+# docs/dev/done/research/wave-0910-open-decisions-2026-09-11.md): the D4
 # `persistence-graze-suppression` claim and its one gating token (the `Split summary`
 # line at the bottom of [expectations.logContracts]).
 #

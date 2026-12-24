@@ -53,6 +53,13 @@ namespace Parsek.TestCommands
     /// </para>
     ///
     /// <para>
+    /// OLDER CLOCK. Optional <c>olderClock=&lt;true|false&gt;</c>, applied only on an enable:
+    /// <c>true</c> leaves the loop as a save from before the true transfer windows holds it (no
+    /// <c>Mission.LoopTrueWindowsFromUT</c>), so a lane can fly what such a loop and a supply route
+    /// still fly. No player path sets it.
+    /// </para>
+    ///
+    /// <para>
     /// UNKNOWN-TREE AFTER A MID-SESSION COMMIT. The default Mission for a committed tree is
     /// seeded by <c>MissionStore.EnsureDefaultsForTrees</c>, which runs from the Missions
     /// window's draw and from one OnLoad phase that not every load path reaches. This verb
@@ -103,6 +110,17 @@ namespace Parsek.TestCommands
                 return;
             }
 
+            string olderClockArg = ArgOrNull(cmd, "olderClock");
+            bool olderClock = false;
+            if (!string.IsNullOrEmpty(olderClockArg)
+                && !TestCommandMissionConfig.TryParseLoopArg(olderClockArg, out olderClock))
+            {
+                ParsekLog.Warn(Tag,
+                    $"missionconfig rejected reason=older-clock-arg-invalid olderClock={olderClockArg}");
+                SetExecResult("REJECTED", null, "older-clock-arg-invalid");
+                return;
+            }
+
             if (!TryResolveTreeHandleArg("missionconfig", treeArg, out treeArg))
                 return;
 
@@ -130,6 +148,11 @@ namespace Parsek.TestCommands
             double currentUT = Planetarium.GetUniversalTime();
             MissionStore.SetLoopEnabled(mission, loopOn, currentUT,
                 RecordingStore.CommittedTrees);
+            if (loopOn && olderClock)
+            {
+                mission.LoopTrueWindowsFromUT = double.NaN;
+                ParsekLog.Info(Tag, $"missionconfig olderClock=true tree={treeArg}: the loop flies the older windows");
+            }
 
             // Build the loop unit through the PRODUCTION single-selection door
             // (TryBuildLoopUnitForSelection: same pipeline the render seams

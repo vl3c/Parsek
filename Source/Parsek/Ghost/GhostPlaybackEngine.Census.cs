@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace Parsek
 {
-    // The flight-scene ghost census (docs/dev/plans/flight-ghost-census.md): expected against drawn,
+    // The flight-scene ghost census (docs/dev/done/plans/flight-ghost-census.md): expected against drawn,
     // four times a real second while ghostRenderTracing is on, written on a change and every 10 s.
     internal partial class GhostPlaybackEngine
     {

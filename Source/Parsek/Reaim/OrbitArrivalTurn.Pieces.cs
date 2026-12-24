@@ -11,7 +11,8 @@ namespace Parsek.Reaim
         /// <summary>No later piece of the transfer member's vessel line.</summary>
         None = 0,
         /// <summary>The line ends Landed or Splashed on the target: the pieces of the same landing
-        /// flight (a deorbit row, an atmosphere row, a surface row). The landing turn's clock waits
+        /// flight (a deorbit row, an atmosphere row, a surface row); or it ends in orbit there after an air
+        /// pass (<see cref="OrbitArrivalTurn.LineEndsInOrbitAfterAirPass"/>). The landing turn's clock waits
         /// psi / 360 of a target day, so body-fixed data needs no turn; only inertial data does.</summary>
         Landing = 1,
         /// <summary>The line stays in orbit at the target: a ship parked there and flown again
@@ -247,7 +248,8 @@ namespace Parsek.Reaim
         /// landing difference). Candidates are the unit's members other than the transfer member on
         /// the same vessel line (<see cref="IsSameVesselLine"/>) with data after the recorded
         /// arrival; none gives <see cref="LaterPieceSet.None"/>. The use is
-        /// <see cref="LaterPieceUse.Landing"/> when the line ends Landed or Splashed on the target,
+        /// <see cref="LaterPieceUse.Landing"/> when the line ends Landed or Splashed on the target or in
+        /// orbit there after an air pass (<see cref="LineIsTimedToTheGround"/>),
         /// else <see cref="LaterPieceUse.ParkedRefly"/>. Every candidate, in start order, must pass
         /// (the first failure declines the whole line, its reason and piece named): later (starts
         /// no earlier than 1 s before the transfer member ends); reached from the transfer member
@@ -287,7 +289,7 @@ namespace Parsek.Reaim
             var candidateRecs = new List<Recording>(candidates.Count);
             for (int k = 0; k < candidates.Count; k++)
                 candidateRecs.Add(committed[candidates[k]]);
-            LaterPieceUse use = LineEndsOnTargetSurface(tm, candidateRecs, target)
+            LaterPieceUse use = LineIsTimedToTheGround(tm, candidateRecs, target, arr)
                 ? LaterPieceUse.Landing : LaterPieceUse.ParkedRefly;
 
             HashSet<string> reached = WalkLineForward(tm.RecordingId, i.Forward, committed.Count, out string fence);

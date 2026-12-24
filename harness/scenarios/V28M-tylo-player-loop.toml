@@ -67,6 +67,8 @@ steps = [
   { cmd = "StartLoopPlayback", args = { tree = "f1f73e8a500c442d892872c3d70c9fe5" }, expect = "OK", budget = 300 },
   { cmd = "TimeJump", args = { ut = "30278253" }, expect = "OK", budget = 300 },
   { cmd = "TimeJump", args = { ut = "30278373" }, expect = "OK", budget = 300 },
+  # 6 s at 1x: the copy is drawn about ten frames after a jump, and the seam check needs it on its last leg.
+  { cmd = "WarpToUT", args = { ut = "30278379", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "TimeJump", args = { ut = "30278573" }, expect = "OK", budget = 300 },
   { cmd = "TimeJump", args = { ut = "30289056" }, expect = "OK", budget = 300 },
   # 1x FLIGHT time to UT 30289062: the park dwell, 6 s after the jump, census pacing (20 inert steps before 2026-10-07: since PR #2017 one costs a

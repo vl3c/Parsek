@@ -253,6 +253,12 @@ namespace Parsek
         }
 
         /// <summary>
+        /// After a switch to another ship: the drone's horizon and the ghost's count as one under
+        /// this angle (a drone at its ghost is metres away; at a high warp it can trail by more).
+        /// </summary>
+        internal const float GhostSwitchFrameDeg = 0.5f;
+
+        /// <summary>
         /// Degrees the held camera may turn from its last set point before the still check logs
         /// it (7.7): stock's own frame-to-frame float noise stays far under it.
         /// </summary>

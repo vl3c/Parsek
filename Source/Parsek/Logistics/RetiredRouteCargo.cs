@@ -172,12 +172,13 @@ namespace Parsek.Logistics
             return (routeId ?? "") + "|" + stopIndex.ToString(IC) + "|" + ((int)type).ToString(IC);
         }
 
-        /// <summary>The three route row types that move cargo physically.</summary>
+        /// <summary>The route row types that change a vessel's tanks.</summary>
         internal static bool IsCargoRowType(RouteEventType t)
         {
             return t == RouteEventType.RouteCargoDelivered
                 || t == RouteEventType.RouteCargoPickedUp
-                || t == RouteEventType.RouteCargoDebited;
+                || t == RouteEventType.RouteCargoDebited
+                || t == RouteEventType.RouteFuelDebited;
         }
 
         /// <summary>
@@ -211,7 +212,7 @@ namespace Parsek.Logistics
 
             if (route != null)
             {
-                if (retired.Type == RouteEventType.RouteCargoDebited)
+                if (retired.Type == RouteEventType.RouteCargoDebited || retired.Type == RouteEventType.RouteFuelDebited)
                 {
                     if (!route.IsKscOrigin)
                     {

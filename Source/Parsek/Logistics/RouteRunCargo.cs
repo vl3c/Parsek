@@ -151,7 +151,9 @@ namespace Parsek.Logistics
         {
             // A one-stop run's sent and paid rows carry no stop index (-1).
             int stop = e.RouteStopIndex >= 0 ? e.RouteStopIndex : 0;
-            if (stop >= StopCount || !RetiredRouteCargoStore.IsCargoRowType(e.Type))
+            // Propellant a circling run burned is no cargo aboard.
+            if (stop >= StopCount || e.Type == RouteEventType.RouteFuelDebited
+                || !RetiredRouteCargoStore.IsCargoRowType(e.Type))
                 return;
             lastStopWithRow = Math.Max(lastStopWithRow, stop);
             foreach (CargoLine line in lines)
@@ -582,6 +584,19 @@ namespace Parsek.Logistics
         internal readonly List<InventoryPayloadItem> Parts = new List<InventoryPayloadItem>();
 
         internal bool IsEmpty => Resources.Count == 0 && Parts.Count == 0;
+
+        /// <summary>These amounts plus <paramref name="more"/> (null = nothing), as a new object.</summary>
+        internal RouteCargoAmounts With(Dictionary<string, double> more)
+        {
+            var sum = new RouteCargoAmounts();
+            sum.Parts.AddRange(Parts);
+            foreach (KeyValuePair<string, double> kv in Resources)
+                sum.Resources[kv.Key] = kv.Value;
+            if (more != null)
+                foreach (KeyValuePair<string, double> kv in more)
+                    sum.Resources[kv.Key] = (sum.Resources.TryGetValue(kv.Key, out double had) ? had : 0.0) + kv.Value;
+            return sum;
+        }
     }
 
     /// <summary>

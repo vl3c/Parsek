@@ -18,6 +18,11 @@ namespace Parsek
         // Passes whose later waits were searched in vain.
         private const int MaxCirclingLaterMisses = 4;
 
+        /// <summary>The legs the circling of a launch is picked from: the way out and the leg after
+        /// the docked wait; null where the ladder has none.</summary>
+        internal CirclingDeparture LadderCirclingTable => ladder?.Circling;
+        internal CirclingDeparture LadderCirclingBackTable => ladder?.CirclingBack;
+
         // One launch that docks on a pass.
         private struct PassLaunch
         {

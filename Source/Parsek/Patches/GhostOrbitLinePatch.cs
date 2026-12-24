@@ -1905,23 +1905,23 @@ namespace Parsek.Patches
         }
 
         /// <summary>
-        /// Will the Prefix clip <paramref name="pid"/>'s line this frame? Asked by the placement pass
+        /// Will the Prefix clip <paramref name="pid"/>'s line if stock draws it this frame? Asked by the placement pass
         /// (execution order -45) before stock draws (order 0), from the same plan the Prefix samples
         /// (<see cref="PlanArcClip"/>) and the sampler's own anomaly test, so the answer is the
         /// Prefix's. Stock recomputes the spline (and so runs the Prefix) only in
         /// <c>REDRAW_AND_RECALCULATE</c> (decompiled <c>OrbitRendererBase.DrawOrbit</c>), the mode
         /// the renderer will draw in, <paramref name="drawModeAtStock"/>, and only while the zoom fade
-        /// has not taken the line's opacity to 0 (<paramref name="lineFadedOut"/>: DrawOrbit returns
-        /// before it recomputes the spline then). <paramref name="sampleBufferLength"/> is the length
+        /// has not taken the line's opacity to 0; the caller reads the fade itself
+        /// (<see cref="GhostStockLineRule.HeldFadedOut"/>). <paramref name="sampleBufferLength"/> is the length
         /// of the renderer's <c>OrbitPoints</c> buffer, which stock allocates in
         /// <c>OrbitRendererBase.Start</c>: the sampler refuses a buffer shorter than two points and
         /// the Prefix then hands the line to stock unclipped, so the prediction refuses it too.
         /// </summary>
         internal static bool PredictClipThisFrame(
             uint pid, Orbit orbit, double currentUT, int frame, OrbitRendererBase.DrawMode drawModeAtStock,
-            bool lineFadedOut, int sampleBufferLength)
+            int sampleBufferLength)
         {
-            if (drawModeAtStock != OrbitRendererBase.DrawMode.REDRAW_AND_RECALCULATE || lineFadedOut
+            if (drawModeAtStock != OrbitRendererBase.DrawMode.REDRAW_AND_RECALCULATE
                 || sampleBufferLength < 2)
                 return false;
             ArcClipPlan p = PlanArcClip(pid, orbit, currentUT, frame);

@@ -22,7 +22,7 @@ tier = "operator"
 # loaded). The tree id is read with `ListHandles kind=committed` (the fixture holds one
 # tree), so no id is pinned before the harvest.
 #
-# THE DRIVE: seal the tree, `RouteCommand create`, `send-once`, TimeJump to UT 7000, read
+# THE DRIVE: seal the tree, `RouteCommand create`, `send-once`, TimeJump of two Station B laps, read
 # both stations back.
 #
 # WHAT IT GATES:
@@ -45,12 +45,12 @@ tier = "operator"
 #   after). The TimeJump target: the save is at UT >= 3900 (RDK-0's WarpToUT); the route's
 #   span (A undock -> B1 dock: the switch, 20 s of back-off and coast and MechJeb's approach
 #   from about 80 m, about 100 to 400 s, LSD-5 measured 222 s) puts at least one crossing
-#   inside 3900 -> 7000. The send-once leaves the route Paused after its run (LSD-5's
+#   inside the jump (about 3960 -> 7870). The send-once leaves the route Paused after its run (LSD-5's
 #   delivered-then-paused).
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: RDK-0's recorded flight is the host; no flight here.
-#   2 explicit-UT waits only (TimeJump 7000).
+#   2 explicit-UT waits only (TimeJump of 3914.26).
 #   3 no dwells.
 #   4 the one long wait is an instant TimeJump.
 #   5 no coast lead.
@@ -90,7 +90,10 @@ steps = [
   { cmd = "RouteCommand",        args = { action = "create", tree = "${c0.rec0tree}", name = "RDK1 Ore Run" }, expect = "OK", budget = 120 },
   { cmd = "MissionMark",         args = { label = "rdk1-send" },                          expect = "OK" },
   { cmd = "RouteCommand",        args = { action = "send-once", route = "RDK1 Ore Run" }, expect = "OK", budget = 120 },
-  { cmd = "TimeJump",            args = { ut = "7000" },                                  expect = "OK", budget = 300 },
+  # Two whole Station B laps: a jump leaves the focused Station B where it is, so any other
+  # length would put it out of step with Station A and the run would circle.
+  { cmd = "MissionMark",         args = { label = "rdk1-jump" }, label = "ja",            expect = "OK" },
+  { cmd = "TimeJump",            args = { ut = "${ja.ut+3914.26}" },                      expect = "OK", budget = 300 },
   { cmd = "MissionMark",         args = { label = "rdk1-sent" },                          expect = "OK" },
   # The net 45 moved: A 105, B 90.
   { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "Ore", expect = "Ore:105", tolerance = "0.01" }, label = "rsa", expect = "OK" },
