@@ -4,7 +4,8 @@ tier = "operator"
 # =====================================================================================
 # STOCK KERBIN COMES BACK, AND ONE RACE GAME FOLLOWS ANOTHER (multiplayer R2-13,
 # docs/dev/plans/multiplayer/r2-sites.md; design docs/dev/design-competitive-multiplayer.md 7.1 to 7.3, cases
-# 23 and 31). AUTHORED 2026-12-23, NEVER FLOWN.
+# 23 and 31). AUTHORED 2026-12-23, LIVE-PROVEN on its first flight
+# `2026-12-24_0051` (PASS attempt 1, 87 s, DLL sha256 prefix c2c5711f).
 #
 # WHAT IT PROVES.
 #   The sites, read by `ListHandles kind=sites` after every way from one game to the next:
@@ -36,8 +37,8 @@ tier = "operator"
 #
 # FAST-LANE CHECKLIST (harness/README.md): (1) reuse - SITES-1 only goes through the main menu and flies on
 # stock-tree, where nothing differs; (2)-(5) no waits, dwells, burns or coasts; (6) every step is
-# deterministic, retry none; (7) recordings {0,0}; (8) operator, as every race lane; (9) owed after the
-# first flight.
+# deterministic, retry none; (7) recordings {0,0}; (8) operator, as every race lane; (9) flight_efficiency.py
+# on 2026-12-24_0051: 87 s, 37 s of it seam steps, 33 s boot, nothing to cut.
 # =====================================================================================
 description = "The way back from a race (multiplayer R2-13): after a new single-player game and after a load straight from a race game stock Kerbin reads as RACE-0 measured it, one race game loaded from another puts its own site up, and on an install whose tech tree differs the race asks before each game, once, and starts nothing without a yes."
 instanceProfile = "stock-minimal"
@@ -133,7 +134,7 @@ required = [
   # ---- (d) from Bob's game straight into the single-player one ----
   "MISSIONMARK label=sites2-after-cancel (?:(?!Content check: )[\\s\\S])*?\\[RaceSites\\] Reconcile: scene=SPACECENTER applied=kerbin-equator-1/1 wanted=stock action=Restore[\\r\\n](?:(?!Content check: )[\\s\\S])*?\\[RaceSites\\] Sites restored to stock: scene=SPACECENTER (?:(?!Content check: )[\\s\\S])*?loadgame complete scene=SPACECENTER save=fresh-career-d game-loaded=true(?:(?!Content check: )[\\s\\S])*?listhandles sites spaceCenter body=Kerbin lat=-0\\.0917[0-9]{3} lon=-74\\.629(6[4-9]|7[0-3])[0-9]{2} alt=(67\\.2[2-9][0-9]|67\\.[3-7][0-9]{2}|67\\.8[0-3][0-9])(?:(?!Content check: )[\\s\\S])*?listhandles sites recovery lat=-0\\.0917[0-9]{3} lon=-74\\.629(6[4-9]|7[0-3])[0-9]{2}(?:(?!Content check: )[\\s\\S])*?listhandles sites launchSite index=0 name='LaunchPad' point='LaunchPad' kind=facility editor=VAB lat=-0\\.097(1[5-9]|2[0-4])[0-9]{2} lon=-74\\.557(6[2-9]|7[0-1])[0-9]{2} alt=(?:6[78]|72)\\.(?:(?!Content check: )[\\s\\S])*?MISSIONMARK label=sites2-stock ",
   "MISSIONMARK label=sites2-after-cancel [\\s\\S]*?listhandles sites terrain index=0 name=pad lat=-0\\.0972000 lon=-74\\.5575000 height=64\\.(7[3-9]|8[0-2])[0-9][\\s\\S]*?listhandles sites terrain index=1 name=runwayWest lat=-0\\.0502000 lon=-74\\.7300000 height=64\\.(7[3-9]|8[0-2])[0-9][\\s\\S]*?listhandles sites terrain index=2 name=runwayEast lat=-0\\.0502000 lon=-74\\.5000000 height=60\\.(3[1-9]|40)[0-9][\\s\\S]*?listhandles sites terrain index=3 name=siteOnePad lat=-0\\.0972000 lon=106\\.7825000 height=99\\.(8[1-9]|90)[0-9][\\s\\S]*?listhandles sites terrain index=4 name=siteTwoPad lat=-0\\.0972000 lon=18\\.8825000 height=540\\.(0[2-9]|1[0-1])[0-9][\\s\\S]*?listhandles sites terrain index=5 name=siteThreePad lat=-0\\.0972000 lon=-166\\.4775000 height=744\\.(1[6-9]|2[0-5])[0-9][\\s\\S]*?MISSIONMARK label=sites2-stock ",
-  "MISSIONMARK label=sites2-stock [\\s\\S]*?BATCH_COMPLETE v1 total=5 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=RaceSitesStock scene=SPACECENTER",
+  "MISSIONMARK label=sites2-stock [\\s\\S]*?BATCH_COMPLETE v1 total=5 passed=5 failed=0 skipped=0 category=RaceSitesStock scene=SPACECENTER",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
