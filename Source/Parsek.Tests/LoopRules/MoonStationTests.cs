@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using Parsek.Logistics;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -329,6 +330,78 @@ namespace Parsek.Tests.LoopRules
             LoopFlight.ResetProduct();
             taken = Of(() => ForgedFlights.Play(world, "kerbin-station-mun-station", true));
             Refuses("starts-at-a-station", (ref LaunchPlanRequest r) => { });
+        }
+
+        // ------------------------------------------------------------------ what a route pays
+
+        /// <summary>A route that lands on the moon before its station there counts its launches on from the ones it has
+        /// flown, as one whose first stop is the station: when a push moves the station a little, no run is paid that never
+        /// flew, and none twice.</summary>
+        [Theory]
+        [InlineData(0.0)]
+        [InlineData(30.0)]
+        [InlineData(-30.0)]
+        [InlineData(100.0)]
+        public void ARouteThatLandsBeforeItsStation_PaysEachRunOnce_WhenTheStationIsPushed(double higherMeters)
+        {
+            const uint StationPid = 2710513000u;
+            RouteEventLog.ResetForTesting();
+            RouteOrchestrator.FreezeCatchUpClockForTesting();
+            try
+            {
+                ForgedFlight flight = FlightForge.Forge(world, ForgedFlights.FromUT,
+                    Stop.Ground("Kerbin", -0.0972, -74.5577), Stop.AtBase("B", "Mun"), Stop.Station("M", "Mun", 50e3));
+                flight.Name = "mun-base-station";
+                LoopFlight l = ForgedFlights.Play(world, flight, true);
+                Assert.True(l.Refusal == null, l.Refusal);
+                Meeting(l);
+                Assert.Equal(2, l.Route.Stops.Count);
+                RouteOrchestrator.LoopUnitBodyInfoForTesting = world.Bodies;
+                RouteOrchestrator.OriginDebitApplierForTesting = (r, ut, env, owed) => new RouteOrchestrator.OriginDebitOutcome
+                    { ActualDebited = new Dictionary<string, double>(owed.Resources), OriginVesselPid = 0 };
+                RouteOrchestrator.DeliveryRowEmitterForTesting = (r, ut, env, cycle, stop, completes) => RouteEventLog.Add(
+                    new RouteEvent { Type = RouteEventType.RouteCargoDelivered, UT = ut, RouteId = r.Id, RouteCycleId = cycle, RouteStopIndex = stop });
+                double span = l.Unit.SpanEndUT - l.Unit.SpanStartUT, pushed = l.NowUT + 42.0 * span, until = pushed + 6.0 * span;
+                bool told = false;
+                for (double ut = l.NowUT; ut < until; ut += 1500.0)
+                {
+                    if (!told && ut >= pushed)
+                    {
+                        told = true;
+                        world.TellStationsAnewAt(ut);
+                        OrbitSegment orbit = world.StationOrbit(StationPid);
+                        orbit.semiMajorAxis += higherMeters;
+                        world.AddStation(StationPid, "5a7a00010010004e0102030405060708", "M", orbit);
+                    }
+                    RouteOrchestrator.Tick(ut, new OpenRoute());
+                }
+                foreach (IGrouping<int, RouteEvent> stop in RouteEventLog.Events
+                    .Where(e => e.Type == RouteEventType.RouteCargoDelivered).GroupBy(e => e.RouteStopIndex))
+                {
+                    List<double> runs = stop.Select(e => e.HistoryUT).OrderBy(x => x).ToList();
+                    Assert.True(runs.Count >= 40, "stop " + stop.Key + ": " + runs.Count + " runs");
+                    for (int i = 1; i < runs.Count; i++)
+                        Assert.True(runs[i] - runs[i - 1] > 0.98 * span, string.Format(
+                            IC, "stop {0}: a run at {1:F0} and one {2:F0} s later, of {3:F0} s each", stop.Key, runs[i - 1], runs[i] - runs[i - 1], span));
+                }
+            }
+            finally
+            {
+                RouteOrchestrator.LoopUnitBodyInfoForTesting = null;
+                RouteOrchestrator.DeliveryRowEmitterForTesting = null;
+                RouteOrchestrator.OriginDebitApplierForTesting = null;
+                RouteEventLog.ResetForTesting();
+                Ledger.ResetForTesting();
+            }
+        }
+
+        private sealed class OpenRoute : IRouteRuntimeEnvironment
+        {
+            public bool TryResolveEndpoint(RouteEndpoint endpoint, out string reason) { reason = ""; return true; }
+            public bool TryResolveEndpointVessel(RouteEndpoint endpoint, out Vessel vessel, out string reason) { vessel = null; reason = ""; return true; }
+            public bool OriginHasCargo(Route route, out string lacking, out double shortfall) { lacking = ""; shortfall = 0.0; return true; }
+            public bool DestinationHasCapacity(Route route, out string full) { full = ""; return true; }
+            public bool RouteHasValidSourcesInErs(Route route) => true;
         }
     }
 }
