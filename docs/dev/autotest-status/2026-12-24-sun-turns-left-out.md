@@ -6,7 +6,7 @@
 
 - LP-15 `2026-12-24_1456`, LH-1 `2026-12-24_1503`, FFL-3 `2026-12-24_1505`, FFL-13 `2026-12-24_1509` and LP-6 `2026-12-24_1516` PASS at 2eaee987c; LH-3 `2026-12-24_2201` PASS at 528604e93.
 - Red before that: LP-6 `2026-12-24_1325` on the last digit of its own `leftOut=` pattern. LH-3 `2026-12-24_1336` and `2026-12-24_1448` on two real faults, both fixed: a probe left round Kerbin moved 2,554 km on the map at that instant, and then its icon stood 1,066 km off its orbit for that one frame.
-- LH-3 has one stop more since, over the instant laps round Duna are left out (todo LEFT-BEHIND-SHIPS-MOVE-AT-A-LAP-CUT): FLIGHT OWED.
+- LH-3 has one stop more since, over the instant laps round Duna are left out (todo LEFT-BEHIND-SHIPS-MOVE-AT-A-LAP-CUT): PASS `2026-12-24_2309` attempt 1 (471 s, e70329b4e), both launches clean.
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
