@@ -1,0 +1,143 @@
+# =====================================================================================
+# FW-41: THE MAP CAMERA SITS ON AN OLDER COPY OF A LOOPED MISSION UNTIL THAT COPY ENDS.
+#
+# WHAT IT PROVES (todo FLIGHTS-OWED-BY-FINISHED-FIXES, row MAP-COPY-BOOKKEEPING, fixed
+# 2026-12-22). A looped mission that overlaps itself has one ghost map vessel per launch still
+# flying. When a launch ends its map vessel is destroyed (`RemoveOverlapInstance`); before the
+# fix a map camera centred on it was destroyed along with it (the camera is parented to its
+# target) and stock's map threw every frame. Now the camera is handed to the active ship first.
+#
+# HOST AND MISSION: FW-31's, step for step (its header explains the tail, the Probe that is
+# taken out, and the numbers): `eva2-lko-crewed`, Kerbal X recorded in orbit from UT 424 to
+# 1224, looped every 490 s, so A = `${mc.phaseAnchorUt}` is the span start + 980 and copy k
+# launches at A + 490 k and ends about 800 s later.
+#
+# TIMELINE:
+#   A+550   copies 0 and 1 are both on their recorded orbit. Map open, `MapCamera recording=
+#           copy=oldest` (new, 2026-12-24) puts the camera on copy 0's map vessel.
+#   A+790   the camera has stayed on it for 240 s, 230 of them at 50x.
+#   A+800   copy 0 ends: the camera goes to Kerbal X, then the map vessel is destroyed.
+#   A+808   a map dump: one ghost map vessel left, copy 1's. The dump lists
+#           `GhostMapPresence.ghostMapVesselPids`, the set a forgotten copy would stay in.
+#   then    the loop is switched off: copy 1 goes too, and a second dump finds none.
+#
+# WHY copy 0's end is the only thing that moves the camera: a copy is never given the icon
+# pass's Hidden mode (`TryDescribeIconCarrierMember` answers for a recording's own map vessel
+# only), nothing is watched, and the copy's 1x end stretch keeps its last orbit.
+#
+# READ FROM THE CODE, NOT FLOWN: every new token. GUESSED: that both copies have their map
+# vessel at A+550 (FW-31 `2026-12-22_0952` drew copy 1 at its own 42x to 49x s) and that the
+# recording shows no map ghost of its own once the loop is off (the ship itself flies on).
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) FW-31's flight up to its loop; not added to it,
+# because its far watch owns the camera and the copy ends inside its near-watch stretch;
+# (2) explicit-UT waits, 50x (copies collapse only above it); (3) 1x: 10 s before the focus,
+# 28 s round the end (780 to 808: the recording's own end may fall 1 to 2 s either way);
+# (4)(5) no burns or coasts; (6) retry none; (7) cycles, copies and map vessels exact;
+# (8) operator until flown; (9) owed.
+#
+# STATUS: AUTHORED 2026-12-24, NEVER FLOWN. Needs a DLL with `MapCamera recording=`.
+# =====================================================================================
+schema = 1
+id = "FW-41-map-focus-on-the-ending-copy"
+tier = "operator"
+description = "FW-41 (todo MAP-COPY-BOOKKEEPING): FW-31's looped orbit mission with two launches in flight and the map camera on the older one. When that launch ends the camera must be handed to the ship before its map vessel is destroyed, stock's map must not throw, and the map must hold one ghost vessel after it and none once the loop is off."
+instanceProfile = "stock-minimal"
+tags = ["FW-41", "map-view", "map-camera", "loop-playback", "overlap", "kerbin", "sandbox", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft              = []
+
+# Kerbal X Probe, 16 m beside Kerbal X: with it the mission is timed to it and never overlaps
+# (FW-31, WITHOUT THE PROBE).
+[[fixture.liveState]]
+pid    = 2614652043
+remove = true
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
+  # The mission, as FW-31 flies it.
+  { cmd = "WarpToUT",   args = { ut = "424", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "StartRecording",                                                  expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",   args = { ut = "434", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",   args = { ut = "1202", maxRate = "50" },               expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",   args = { ut = "1212", maxRate = "1" },                expect = "OK", budget = 120 },
+  { cmd = "PartAction", args = { button = "retract", part = "mediumDishAntenna" }, expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "1224", maxRate = "1" },                expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "CommitTree",                                                      expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "DiscardTree",                                                     expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "ca",        expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "1390", maxRate = "50" },               expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",   args = { ut = "1401.5", maxRate = "1" },              expect = "OK", budget = 120 },
+  { cmd = "MissionConfig", args = { tree = "${ca.rec0tree}", loop = "true", intervalSeconds = "490", unit = "sec" }, label = "mc", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "fw41-loop-${mc.phaseAnchorUt}-count-${ca.count}-end" }, expect = "OK" },
+  # Two launches in flight; the map camera goes onto the older one.
+  { cmd = "WarpToUT",   args = { ut = "${mc.phaseAnchorUt+540}", maxRate = "50" }, expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",   args = { ut = "${mc.phaseAnchorUt+550}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "EnterMapView",                                                    expect = "OK", budget = 60 },
+  { cmd = "MapCamera",  args = { recording = "${ca.rec0}", copy = "oldest", pitch = "60", heading = "0", distance = "3000000" }, expect = "OK", budget = 60 },
+  { cmd = "DumpMapGeometry", args = { label = "fw41-both" },                 expect = "OK", budget = 60 },
+  # The older launch's last seconds, then its end about A+800.
+  { cmd = "WarpToUT",   args = { ut = "${mc.phaseAnchorUt+780}", maxRate = "50" }, expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",   args = { ut = "${mc.phaseAnchorUt+790}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "fw41-last-seconds" },             expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "${mc.phaseAnchorUt+808}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "DumpMapGeometry", args = { label = "fw41-one" },                  expect = "OK", budget = 60 },
+  { cmd = "MissionMark", args = { label = "fw41-ended" },                    expect = "OK" },
+  # Loop off: the last copy goes too.
+  { cmd = "MissionConfig", args = { tree = "${ca.rec0tree}", loop = "false" }, expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "${mc.phaseAnchorUt+813}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "DumpMapGeometry", args = { label = "fw41-none" },                 expect = "OK", budget = 60 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D6  = ["ghost-map-presence"]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.logContracts]
+required = [
+  "MissionLoopUnit: mission='[^']*' tree=[0-9a-f]+ members=[1-9] [^\\r\\n]*overlapCadence=490 overlaps=yes ",
+  # The older of two launches is the focus, and the camera settled on it.
+  "(?s)mapcamera ghost focus recording=\\S+ copy=oldest cycle=0 pid=[1-9][0-9]* copies=2 vessel='Ghost: Kerbal X'.*?mapcamera ok focus=[^\\r\\n]*Kerbal X[^\\r\\n]* pitch=.*?protoGhosts=2 [^\\r\\n]*[\\r\\n].*?dumpmapgeometry ok label=fw41-both scene=FLIGHT ",
+  # THE FIX: still on that very vessel in its last seconds, the camera is handed to the ship
+  # first, then the vessel goes.
+  "(?s)mapcamera ghost focus [^\\r\\n]* cycle=0 pid=([0-9]+) .*?MISSIONMARK label=fw41-last-seconds .*?Planetarium camera retargeted off dying ghost 'Ghost: Kerbal X' pid=\\1 to ActiveVessel 'Kerbal X' before overlap-cycle-expired \\(sceneTeardown=False\\).*?Removed overlap per-instance map vessel rec=#[0-9]+ cycle=0 pid=\\1 reason=overlap-cycle-expired.*?MISSIONMARK label=fw41-ended ",
+  # No copy left behind: copy 1 alone, then none.
+  "(?s)MISSIONMARK label=fw41-last-seconds (?:(?!MISSIONMARK label=fw41-ended ).)*?capture frame=[0-9]+ scene=FLIGHT [^\\r\\n]* protoGhosts=1 [^\\r\\n]*[\\r\\n](?:(?!capture frame=).)*?dumpmapgeometry ok label=fw41-one scene=FLIGHT ",
+  "(?s)MISSIONMARK label=fw41-ended .*?Removed overlap per-instance map vessel rec=#[0-9]+ cycle=1 pid=[0-9]+ reason=overlap-no-longer-per-instance.*?capture frame=[0-9]+ scene=FLIGHT [^\\r\\n]* protoGhosts=0 [^\\r\\n]*[\\r\\n](?:(?!capture frame=).)*?dumpmapgeometry ok label=fw41-none scene=FLIGHT ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # The defect: stock's map throws once the camera went down with its target.
+  "(?s)MISSIONMARK label=fw41-last-seconds (?:(?!MISSIONMARK label=fw41-ended ).)*?\\[EXC [0-9:.]+\\]",
+  "Planetarium camera targets dying ghost ",
+  "Planetarium camera retarget before .* threw ",
+  "RemoveOverlapInstance: Die\\(\\) threw ",
+  "Hidden ghost handoff: map focus ",
+  "mapcamera (?:rejected|not settled|scene lost)",
+  "missionconfig rejected",
+  # FW-31's flight 2: the coast cut to its first seconds, so nothing overlaps.
+  "TrimBoringTail: trimmed 'Kerbal X' \\([0-9a-f]+\\) from endUT=[0-9.]+ to ([0-9]{1,3}|1[01][0-9]{2})\\.",
+]
+
+[runtime]
+budgetSeconds = 1500
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
