@@ -315,7 +315,7 @@ namespace Parsek.Tests
             Assert.Equal("Far", VerdictAt(flight, 200.1, false));
             Assert.Equal("Far", VerdictAt(flight, 200.1, null));
             Assert.Equal("Pending", VerdictAt(flight, 200.1, true));
-            Assert.Equal("Window", VerdictAt(flight, Until + 1, true));
+            Assert.Equal("OutsideWindow", VerdictAt(flight, Until + 1, true));
             Open(flight, new List<OrbitSegment>(), At(100, 10, 20), At(200, 10, 20));
             Assert.Equal("Play", VerdictAt(flight, 5000, false));
             Assert.Equal("Play", VerdictAt(flight, Until + 1, false));
