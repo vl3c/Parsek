@@ -242,6 +242,7 @@ namespace Parsek
             GravityHackDetector.CheckBodyGravity(
                 isPromotion ? "recording-start-promotion" : "recording-start", out string gravityDetail);
             NoteToolsOnAtStart(gravityDetail, Planetarium.GetUniversalTime());
+            NoteChangedParts(v, Planetarium.GetUniversalTime());
             ArmReFlyPostLoadSettleIfNeeded(v, isPromotion);
 
             // Check if vessel is already on rails (e.g. started recording during time warp)

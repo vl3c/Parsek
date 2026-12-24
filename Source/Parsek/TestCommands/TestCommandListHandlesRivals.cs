@@ -39,7 +39,7 @@ namespace Parsek.TestCommands
         /// <summary>What the rival lane decided about the flight this frame.</summary>
         internal string Verdict;
 
-        /// <summary>The ghost has its mesh (a far ghost is without one).</summary>
+        /// <summary>The ghost has its mesh, drawn or not (a far ghost loses it, some seconds after a warp at the earliest).</summary>
         internal bool HasMesh;
 
         /// <summary>A vessel hangs on the ghost, or a vessel of the game that is no map marker of

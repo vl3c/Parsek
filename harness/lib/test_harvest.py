@@ -20,6 +20,7 @@ import gzip
 import os
 import sys
 import unittest
+from unittest import mock
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _TOOLS = os.path.join(os.path.dirname(_HERE), "tools")
@@ -879,6 +880,20 @@ class RaceFolderHarvestTests(_RaceHarvestBase):
         self.assertEqual([], hlib.validate_race_fixture(
             {"race": {"sharedFolder": "fixtures/race/flown-a"}}, ["flown-a"]))
 
+    def test_every_race_file_is_reached_by_its_long_path(self):
+        """On Windows `_io_path` gives the extended-length form; here a second slash stands for it."""
+        folder = self.make_race_folder()
+        os.makedirs(os.path.join(self.race_out, "deep"))
+        with mock.patch.object(harvest, "_io_path", lambda p: "/" + os.path.abspath(p)), \
+                mock.patch.object(harvest.shutil, "copy2", wraps=shutil.copy2) as copy, \
+                mock.patch.object(harvest.shutil, "rmtree", wraps=shutil.rmtree) as remove, \
+                mock.patch.object(harvest, "_digest", wraps=harvest._digest) as digest:
+            harvest.write_race_folder(harvest.check_race_folder(folder, "deep", False))
+        paths = [a for c in copy.call_args_list for a in c.args]
+        paths += [remove.call_args.args[0]] + [c.args[0] for c in digest.call_args_list]
+        self.assertGreater(copy.call_count, 3)
+        self.assertEqual([], [p for p in paths if not p.startswith("//")])
+
     def test_a_second_harvest_replaces_the_first(self):
         save = self.make_race_save()
         folder = self.make_race_folder()
@@ -1114,8 +1129,9 @@ def scan_local_cfg_offenses(root):
         text = harvest._read_latin1(path)
         rel = os.path.relpath(path, root)
         if harvest.blank_race_folder_path(text)[1]:
-            offenses.append("%s: %s is not %s" % (rel, harvest.RACE_FOLDER_PATH_KEY,
-                                                 harvest.RACE_FOLDER_PATH_PLACEHOLDER))
+            offenses.append("%s: %s is not %s, or %s is there"
+                            % (rel, harvest.RACE_FOLDER_PATH_KEY,
+                               harvest.RACE_FOLDER_PATH_PLACEHOLDER, harvest.RACE_SAVE_FOLDER_KEY))
         offenses.extend("%s:%s" % (rel, o) for o in harvest.race_local_absolute_paths(text))
     return sorted(offenses)
 
@@ -1128,6 +1144,15 @@ class RaceLocalFolderPathTests(_RaceHarvestBase):
             "C:\\Users\\someone\\KSP\\automation\\stock-tree\\rs\\0",
             harvest.RACE_FOLDER_PATH_PLACEHOLDER), text)
         self.assertEqual((text, 0), harvest.blank_race_folder_path(text))
+
+    def test_the_saves_own_folder_name_is_dropped(self):
+        # A staged copy that kept it would read as the copy of another save and pause.
+        text = "a = 1\r\nsaveFolder = race flown here\r\nsaveFolderNote = 2\r\n"
+        self.assertEqual(("a = 1\r\nsaveFolderNote = 2\r\n", 1),
+                         harvest.blank_race_folder_path(text))
+        root = os.path.join(self.root, "corpus")
+        _write(os.path.join(root, "fx", "Parsek", "Race", "local.cfg"), text)
+        self.assertEqual(1, len(scan_local_cfg_offenses(root)))
 
     def test_absolute_path_shapes(self):
         for value in ("C:\\x", "d:/x", "/home/x", "\\\\server\\share", "~/x"):
@@ -1198,4 +1223,6 @@ class CommittedFixtureRaceLocalTests(unittest.TestCase):
         if not os.path.isfile(codec):
             self.skipTest("no local.cfg codec yet (multiplayer R1-08)")
         with open(codec, encoding="utf-8") as fh:
-            self.assertIn('"%s"' % harvest.RACE_FOLDER_PATH_KEY, fh.read())
+            text = fh.read()
+        self.assertIn('"%s"' % harvest.RACE_FOLDER_PATH_KEY, text)
+        self.assertIn('"%s"' % harvest.RACE_SAVE_FOLDER_KEY, text)

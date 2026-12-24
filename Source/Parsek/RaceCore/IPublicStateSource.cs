@@ -40,6 +40,9 @@ namespace Parsek
         /// <summary>A craft of the player is in the world, whether or not a flight of it was kept.</summary>
         bool HasVessel();
 
+        /// <summary>Whether the files of a flight that counts are not saved yet. Its mission is not shared before they are.</summary>
+        bool HasUnsavedFlight();
+
         /// <summary>
         /// Another number when the player threw such a mission away. The same when the game dropped one that had
         /// changed nothing.

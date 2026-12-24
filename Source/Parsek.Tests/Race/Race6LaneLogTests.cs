@@ -212,7 +212,7 @@ namespace Parsek.Tests.Race
             for (int ut = 20; ut <= 120; ut += 10)
                 rec.Points.Add(new TrajectoryPoint { ut = ut, altitude = 70, bodyName = "Kerbin" });
             TrajectorySidecarV2.Write(Path.Combine(folder, id + ".prec"), rec, 1);
-            SnapshotSidecarCodec.Write(Path.Combine(folder, id + "_ghost.craft"), VesselSnapshotBuilder.ProbeShip("Jumping Flea", 7).Build());
+            SnapshotSidecarCodec.Write(Path.Combine(folder, id + "_ghost.craft"), VesselSnapshotBuilder.FleaRocket("Jumping Flea", "Jebediah Kerman", 7).Build());
             rec.PrecHash = SidecarContentHash.ComputeFile(Path.Combine(folder, id + ".prec"));
             rec.GhostSnapshotHash = SidecarContentHash.ComputeFile(Path.Combine(folder, id + "_ghost.craft"));
             return rec;

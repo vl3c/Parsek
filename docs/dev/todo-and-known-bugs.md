@@ -1108,6 +1108,28 @@ Proof: truth-table rows and a 16-fixture sweep against a verbatim copy of the de
 and the no-tree answer of the three reads). In-game `GhostPlayback` and `Pipeline-Anchor`, lanes
 S1.4 (42/40/0/2) and H11 (7/7), passed on the PC on 2026-12-22.
 
+## MP-NOT-SCORING-IN-WINDOW: the Space Race window says which dates, players and installed parts do not score [BUILT 2026-12-23, branch `mp/r3e-15b-race-facts`; multiplayer R6-12, design 7.2, 7.8, 7.12, 7.13]
+
+A date flown with a part that does not count, or after a mark on the whole save, gets 0 points and a mark (`p`, `m`), and its
+hover says why. A player whose tech tree, physics settings or planets are not the game's, or whose game has come to a mark
+on the save, reads "not scoring", and the header counts the installed parts that do not count. The debug actions that mark a save come with R3E-09. As built:
+`docs/dev/plans/multiplayer/r4-r6-board-and-rules.md`, R6-12.
+
+## MP-UNCOUNTED-IN-STANDING: a shared flight says which of its parts keep it from scoring [BUILT 2026-12-23, branch `mp/r3e-15b-race-facts`, the import check branch `mp/r3e-25-import-check`; multiplayer R3E-25, design 7.12; not seen in game]
+
+Each flight a player shares lists the four earliest parts on the way to its vessel that are outside the race's
+part sets or have changed values, each from its first date (`RaceCore/UncountedPathWalk.cs`,
+`RaceExport/RaceExportSource.Uncounted.cs`). A flight recorded while the tree, the physics settings or the
+planets differ carries a `ContentDiffers` tool use, and a node bought under another tree marks the save.
+Single player records none of it. As built: `docs/dev/plans/multiplayer/r3-export-and-exchange.md`, R3E-25.
+A rival's game walks the same way over the files it copied (`RaceCore/RivalImport.Parts.cs`,
+`RaceExport/PayloadPathNodes.cs`). When they show a part before the first date the standing lists for that flight,
+the standing is withdrawn and the player gets the "files were changed" note until the next right share.
+- Not seen by that check: stowed parts, replaced flights, changed values, and the craft of a flight whose chain of
+  recordings is not all there. The plan names each case.
+- Open: a launch clamp of a mod whose module is not named `LaunchClamp` counts as a part of the ship in the list,
+  though the warning before the flight knows it by its class.
+
 ## MP-SUIT-CHOICE-BLOCKED: in a race save stock's suit window offers no other suit [BUILT 2026-12-23, branch `mp/r5-14-suit-picker`; multiplayer R5-14, design 7.4]
 
 The window opens as always and the helmet, neck ring and suit light stay the player's. The suit buttons
@@ -1976,7 +1998,20 @@ UI scale 1.5 and 2 stays stock's own fault.
 
 Gates: `RaceSetupFormTests`, `RaceJoinFormTests`, `RaceSetupTextTests`, `RaceSetupFlowTests`; in game `RaceSetupMenu`.
 
-## MP-RACE-CONTENT-TABLE: what counts as a stock part in a race [BUILT 2026-12-22 but for the table itself, branch `mp/r1-19-content-table`; multiplayer R1-19, design 6.1, 7.2, 7.15; no player-visible change; OWED: the three dumps on the PC]
+## ~~SEAM-NEWGAME-BEFORE-START-SAVE: the test tools changed saves before stock had saved the new game~~ FIXED 2026-12-23 [branch `mp/r1-19-content-table`; test tools only, no player-visible change]
+
+RACE-1 read `PARSEK-FAIL(expectations)` twice on 2026-12-23 (`2026-12-23_1138`, `2026-12-23_1140`; logs on the
+PC under `logs/flights/RACE-1-2026-12-23_1138` and `_1140`), with four mismatches of one cause: the single-player
+save loaded after B's new race save came up with B's race mark. Stock's `SpaceCenterMain.Start` (decompiled, KSP
+1.12.5) waits 10 frames in the first Space Center of a save with no flight state and then saves "persistent" into
+`HighLogic.SaveFolder`. The `RaceSetup` verb answered after 3 frames, the next `LoadGame` changed the folder inside
+that wait, and stock wrote B's game over the single-player save. The flight of 06:26 that day was 27 ms on the
+right side of it. A player has to open the pause menu and pick another save within the same 10 frames.
+
+Fix: `TestCommandNewGame.MinReadyPolls` is stock's 10 frames plus 2, for `NewGame` and `RaceSetup` alike
+(`TestCommandNewGameTests.Poll_Starting_AnswersOnlyAfterStocksOwnStartSave`).
+
+## MP-RACE-CONTENT-TABLE: what counts as a stock part in a race [DONE 2026-12-23, branch `mp/r1-19-content-table`; multiplayer R1-19, design 6.1, 7.2, 7.15; the table is `race-content-1`; no player-visible change]
 
 What: a race can name a table of the stock tech tree and of every countable part with its gameplay
 values. `RaceCore/GameplayFingerprint.cs` reads the values, `RaceContentTable` / `RaceContentTables`
@@ -1988,15 +2023,19 @@ Decided in it:
 - **Every known version of a part counts** (owner, 2026-12-22, Q-27): stock's, ReStock's, ReStock+'s,
   each taken whole. A module missing from a part is a change, and so is one more of a kind it
   has; a module of a new kind is only named.
-- **A build without a table names none.** Create leaves `contentTableId` out, and such a race is
-  compared with nothing for good. Nothing can name an id before its file is frozen.
+- **A race made before the first table names none** and is compared with nothing, for good. Every race
+  made since names `race-content-1`, which is frozen.
+- **A variant listed twice with the same values counts once** (ReStock+ does it in five structural
+  tubes); two of one name with different values are refused by the script.
+- **Drag shapes stay in the value list.** ReStock's models give 52 stock parts others, so most of its 79
+  second versions are only that, and both versions count.
 - **Dumps hold numbers and hashes, no config text:** they are committed and the repository is public.
 - **Only KSP's own modules are in a table,** or the tools of the dumped install would be asked of
   every player.
 
-Owed: fly RACE-22 on stock-tree without ReStock, with it, and with ReStock+, run the script and commit
-the four files (`docs/dev/plans/multiplayer/r1-mode-and-setup.md`, R1-19 "Making the table"). These
-joined the list of values since the first build: an engine's
+Made from three RACE-22 dumps of build 422c41a58b (stock, with ReStock, with ReStock+), as the plan's
+"Making the table" says (`docs/dev/plans/multiplayer/r1-mode-and-setup.md`, R1-19): 63 nodes, 10
+resources, 598 parts with 690 versions, 145 KB. These joined the list of values since the first build: an engine's
 propellants and a gimbal's range (2026-12-22), and the flow, lift, parachute, heat shield, decoupler and
 antenna values and the upgrade blocks (2026-12-23), then, on `mp/r1-19b-value-list` after a review, how a
 part holds heat, breaks, floats and passes fuel, intakes, radiators, motors, command modules, what a part
@@ -2012,7 +2051,7 @@ The comparison at Create, Join and load is R1-20 (MP-RACE-CONTENT-CHECK).
 
 Gates: `GameplayFingerprintTests`, `RaceContentTableTests`, `scripts/race/test_build_content_table.py`.
 
-## MP-UNCOUNTED-PARTS-WARNING: a flight with parts that do not count says so while Revert still works [BUILT 2026-12-23, branch `mp/r1-20-content-check`; multiplayer R1-22, design 7.12; idle until the first content table is committed (MP-RACE-CONTENT-TABLE); in-game proof owed]
+## MP-UNCOUNTED-PARTS-WARNING: a flight with parts that do not count says so while Revert still works [BUILT 2026-12-23, branch `mp/r1-20-content-check`; multiplayer R1-22, design 7.12; live since the content table `race-content-1` (2026-12-23); in-game proof owed]
 
 What: `RaceCore/UncountedParts.cs` sorts a vessel's parts into the ones outside the game's part sets and
 the counted ones with other values; `RaceWorld/UncountedPartsWarning.cs` posts one screen message with
@@ -2024,12 +2063,14 @@ Not told: a game whose tech tree differs says so before it loads (MP-RACE-CONTEN
 do not repeat it; and what a kerbal carries in his own inventory is not read, like in the design's
 rule, which goes by the ghost snapshot.
 
-Owed: the first flight of RACE-15 (a launch with an uncounted part; authored 2026-12-23), once a table is
-committed; a dock with another such part, which no lane has.
+Owed: the first flight of RACE-15 (a launch with an uncounted part; authored 2026-12-23); a dock with
+another such part, which no lane has.
 
 Gates: `UncountedPartsTests`, `UncountedPartsWarningTests`, `SinglePlayerInertnessTests`.
+- A kerbal in a command seat is a part of the ship and has no row in `race-content-1`: stock's kerbal parts and
+  the flag count by name (`UncountedParts.IsBuiltIn`), so driving off with one no longer says the flight will not score.
 
-## MP-RACE-CONTENT-CHECK: a multiplayer game knows whether this KSP's tree, parts, physics and planets are its own [BUILT 2026-12-23, branch `mp/r1-20-content-check`; multiplayer R1-20, design 7.2, 7.3; idle until the first content table is committed (MP-RACE-CONTENT-TABLE); in-game proof owed]
+## MP-RACE-CONTENT-CHECK: a multiplayer game knows whether this KSP's tree, parts, physics and planets are its own [BUILT 2026-12-23, branch `mp/r1-20-content-check`; multiplayer R1-20, design 7.2, 7.3; live since the content table `race-content-1` (2026-12-23); the refusal and the question owe their in-game proof]
 
 What: `RaceCore/RaceContentCheck.cs` compares the tech tree, upgrades, experiments, science
 multipliers, resources and counted parts that `RaceWorld/ContentProbe.cs` reads, once per process, with
@@ -2058,8 +2099,9 @@ Decided in it:
   loaded values at every question, `RaceContentCheck.WithWorld` compares within 0.1 percent, in Sandbox too.
   Not caught: drag shapes edited in `PartDatabase.cfg`, terrain, a slider moved during a flight (spike S9).
 
-RACE-9 has flown green with these two cells (`ContentProbeMatchesRnD`, `PhysicsChangeIsNamed`, `2026-12-23_1006`). Owed: once a table is committed, the second `Game.Start` after
-Continue at the main menu (SITES-2), the refused load (RACE-17, authored 2026-12-23), and the
+Flown: RACE-9 with `ContentProbeMatchesRnD` and `PhysicsChangeIsNamed` (`2026-12-23_1139`), the check at
+`result=pass differences=0` against `race-content-1` there and in RACE-1, on stock and with ReStock and ReStock+.
+Owed, on an install that differs: the second `Game.Start` after Continue at the main menu (SITES-2), the refused load (RACE-17, authored 2026-12-23), and the
 question on the Create and Join pages (a step of RACE-19 on an install that differs).
 
 Gates: `RaceContentCheckTests`, `RaceWorldValuesTests`, `RaceContentGateTests`, `RaceContentSetupTests`, `RaceSetupDialogTests`.
@@ -2122,6 +2164,9 @@ The rest of R1-26 (2026-12-23, branch `mp/r1-26-continue-notes`):
 
 - **The page itself picked the save without its files** (RACE-19 and RACE-21, `2026-12-23_1007` and
   `_1011`): it took the last played save that loads. It takes the last played one without a note, or none.
+- **It also picked a save whose shared folder is gone** (RACE-21, 2026-12-23): it picked before the folders
+  answered, and the pick stayed. It picks again after the last answer, unless the player has picked a row
+  himself (`RaceSetupDialog.AskFolder`; `RaceSetupDialogTests`). In-game proof: RACE-21, re-flight owed.
 - **Two notes joined:** the shared folder is not found, and two saves of the same game and player. The
   folder is asked for once per row, one a frame, after the rows are up. No file says which of two such
   saves is the copy, so each names the other; the paused sharing is R3E-20's.
@@ -2295,11 +2340,13 @@ The player's rules it builds:
 - A `!` stands before the name of a player whose mods or settings are not those the multiplayer game was
   made with, and the hover names them. It blocks nothing and changes no points.
 - Only stock's difficulty settings count, never those of Parsek or another mod.
+- A game in which Parsek's own test tools ever ran says so there too. A rewind to before they ran keeps
+  the mark; loading an older save of that time has none, as that game never saw them (branch
+  `mp/r3e-15b-race-facts`).
 
-Owed: that the test tools ran in the save (with R3E-08, PR 3520), the milestones completed from the debug menu
-(R3E-09), parts this game does not have and a newer Parsek (R6-06, after the import).
+Owed: the milestones completed from the debug menu (R3E-09).
 
-Gates: `RaceDisclosureTests`, `RaceSyncExportTests`, `StandingCodecTests`, `RaceDifficultyTests`.
+Gates: `RaceFactsNodeSaveRoundTripTests`, `RaceScenarioChildTests`, `RaceDisclosureTests`, `RaceSyncExportTests`, `StandingCodecTests`, `RaceDifficultyTests`.
 
 ## MP-RACE-END: the Space Race window and a message name the winner when the end date has passed [BUILT 2026-12-23, branch `mp/r6-07-final-board`; multiplayer R6-07, R6-08, design 7.10, 7.13]
 
@@ -2312,7 +2359,7 @@ Owed: a look at both sample boards in the game (GUI-4, RACE-9), a race that ends
 
 Gates: `RaceMessagesTests`, `RaceBoardPresentationTests`, `RaceSyncPruneTests`.
 
-## MP-RACE-NOTES: the board says what is wrong with a player's shared files, and what came late [BUILT 2026-12-23, branch `mp/r6-04-notes`; multiplayer R6-04, R6-06, design 7.10, 7.12, 7.15]
+## MP-RACE-NOTES: the board says what is wrong with a player's shared files, and what came late [MERGED 2026-12-23, PR 3574; multiplayer R6-04, R6-06, design 7.10, 7.12, 7.15]
 
 What: at a player's name, after a `!`: files in the folder were changed and how it was noticed, who saw another version of
 whose share, a newer Parsek, and the parts this game lacks (`RaceCore/RacePlayerNotes.cs`, `UI/SpaceRaceText.cs`). On a date
@@ -2490,6 +2537,11 @@ Decided in it:
 - **A player in the shared folder is who his newest standing says** (since MP-LATER-JOINER-MOVES): the name,
   look and site of a seat come from it (`RacePlayerFolders.Read`), from `player.cfg` where none reads.
 
+~~A joiner to a "no retakes" game reads "The others have already flown", also when nobody has: every game shares an empty
+standing soon after it starts.~~ Done 2026-12-23: the note says "The others may have flown already". A joiner stays late as
+soon as somebody has shared, because `late` is only text and a word in the log; the points go by what a player had seen
+(design 7.4, "What a late joiner gets"). RACE-1 pins `late=true`.
+
 Owed: the in-game proof, lane RACE-1 (T-13).
 
 Gates: `RaceJoinPlanTests`, `RaceJoinRunTests`, `RaceSlotsTests`, `RaceTextTests`, `RaceModDiffTests`,
@@ -2570,9 +2622,8 @@ Decided in it:
   quickload in a race changes nothing and logs nothing. During a Mission Rewatch it stays armed;
   the return is a Cold load of the save made before the visit.
 
-Owed: R3E-15 (facts restored before the Cold reset), under R3E-06 "As built" in
-`docs/dev/plans/multiplayer/r3-export-and-exchange.md`. The command seam, armed before any save is
-loaded, is settled by MP-TOOL-CAPTURE.
+The command seam, armed before any save is loaded, is settled by MP-TOOL-CAPTURE; the facts restored before
+the Cold reset by R3E-15 (`ParsekRaceBoot.TakeFactsOfSave`, asked again after the load).
 
 Gates: `FactCaptureTests` (with the order in the source), `SaveScopedSessionResetTests`,
 `GrepAuditTests.RaceNoWriter_EverySaveLifetimeTypeIsDenied`.
@@ -2601,7 +2652,7 @@ Decided in it:
 
 Owed: the first flight of the in-game category `RaceFacts` (lane RACE-20 for the single-player half,
 RACE-10 for the race half, not yet written); R3E-09 (the stock cheat switches, the debug actions and
-the save marks); R3E-15 (keeping `TestToolingUsed` in the save).
+the save marks). R3E-15 keeps `TestToolingUsed` in the save.
 
 Gates: `ToolUseDecisionTests`, `ToolUseCaptureTests`, `FactCaptureTests`, `ToolUseFactTests`,
 `TreeCommitServiceUnitTests`, `SplitRuleFrozenProofTests`.
@@ -2774,6 +2825,25 @@ private, and the job encodes a new file. `PublicRecording.PrecName` is its name.
 Gates: `PublicTrajectoryProjectionTests`, `PublicPayloadRoundTripTests` (the loaded flight plays as the one
 loaded from the save's own files; every number field of every row is judged alike by writer and loader).
 
+## MP-RACE-CAMPAIGN: two scripted careers in one race, lanes RCA-k and RCB-k [GENERATOR AND THE FIRST THREE LANES BUILT 2026-12-23, NEVER FLOWN, branch `mp/t-50-campaign-generator`; multiplayer T-50, T-53; test only, no player-visible change]
+
+`harness/tools/build_race_campaign.py` writes the lanes and their ladder from a schedule and the CS
+specs (`harness/README.md` "The race campaign"). Ana orbits Kerbin on day 3, Bob on day 2, so both
+rows of that flight change hands, and Ana reads it at the start of her Mun flyby.
+
+Owed:
+
+- **The flights (T-53):** `campaign_runner.py run --lease --ladder race-mun --name <run>` on one leased
+  `stock-tree` copy, about 50 minutes (860 + 860 + 1195 s from the CS p50s, and the exchanges).
+  Watch for: Bob's money and science at site 2, whose margins were measured at site 0; stock's pad
+  name at the moved site; and the ghost read of RCB-1, 400 s after Ana's launch.
+- **Then:** a green lane's `status` in `campaigns/schedules/race-mun.toml` is changed, which writes the
+  CS spec's own batch split, and its id leaves `INTERIM_PIN_IDS`; the structure facets are armed after
+  two reading runs.
+- **The later lanes:** RCB-2 to RCB-5 and RCA-3 to RCA-5 (T-57) are rows of the schedule; RCA-2's
+  patterns after its flight are armed there (`gate`). T-56's rewinds and Re-Flys and T-55's
+  variants are flights the CS specs do not have, so the generator needs a step table for them first.
+
 ## MP-RACE6-SECOND-FORM: the lane in which two players' saves exchange a flight, RACE-6 [FIRST FORM AND THE MILESTONE BUILT 2026-12-23, NEVER FLOWN, branch `mp/t-28-race-6`; multiplayer T-39 and T-19's `sync`; test only, no player-visible change; the rest of the SECOND FORM (T-28) is OPEN]
 
 `RACE-6-two-saves-in-turn` lets the game's own exporter feed its own importer for the first time: Ana
@@ -2799,10 +2869,11 @@ date carries the teleport's mark, so nobody holds the row and it gives no points
 - The structure facets of the race evaluator (T-21): declared, report-only; to be armed after two reading runs.
 - `RaceCommand action=offline|online` (T-19's other half) is not built: RACE-8 (T-25) needs it, RACE-6 does not.
 
-## MP-RACE6-FINDINGS: a message in flight about flights that have not left yet, and a saved flight that waits [OPEN, found 2026-12-23 with RACE-6; multiplayer R3E-17, R3E-22; race saves only]
+## MP-RACE6-FINDINGS: a message in flight about flights that have not left yet, and a saved flight that waits [FIXED 2026-12-23, branch `mp/r3e-20-heal`, #3581; found with RACE-6; multiplayer R3E-17, R3E-22; race saves only]
 
-Both are pinned as they are today by a `Today_...` test in `RaceSyncImportTests.Joined.cs`, to be turned round
-with the fix.
+Both were fixed in #3581: `SyncMemory.Left` keeps what left until the flight is over, and `HasUnsavedFlight` shares a
+flight a second after its files are saved (`RaceSyncImportTests.WhatLeftDuringAFlight_IsSaidAfterIt` and
+`AFlightWhoseFilesAreSavedLater_IsSharedASecondAfterTheSave`). As found:
 
 1. **"N shared flights left the game" is shown in a flight.** `RaceSync.Export.cs` adds it whenever a new own
    standing without them is written, and `RaceSyncDriver.Post` shows every message in every scene. A player who
@@ -2839,6 +2910,8 @@ Decided in it:
 - **While the file of the newest own standing does not read and rivals can have it, nothing is shared that could
   take a flight from them** (`own-newest:<file>`): not in a save that is as it was loaded, nor while a mission cannot be
   read. The file is read again at every run. Before, one locked file and one unreadable mission withdrew a flight.
+- **A flight that waits for its files goes out within a second after the save that writes them** (`HasUnsavedFlight`), also in a flight,
+  which has no polls. The content number does not move with it: a look at an older save can write files too.
 - **A flight writes the own mirror only**, in parts of 2 ms a frame, and touches nothing of the shared folder.
   In the first scene after the main menu even that waits (`not-asked`): the folder may hold a newer number.
 - **What a rival sent may not be taken in before the own flight is out** (`SyncResult.ImportHold`,
@@ -2853,16 +2926,68 @@ Decided in it:
 Known limits: when the game ends within a second after a discard, the next start holds that withdrawal until
 the player does something new. A look at an older save that holds a flight which could never be shared passes for playing on. Both would
 end with the number of the newest standing kept in the save. An own standing that is damaged for good holds the
-sharing for as long as a mission is unreadable for good too (R3E-20). The largest mission's tree file is made in one frame (7 ms of the 11 ms for 110
+sharing for as long as a mission is unreadable for good too. The largest mission's tree file is made in one frame (7 ms of the 11 ms for 110
 recordings, on the build machine).
 
-Owed: R3E-20 (puts a damaged own standing right from the shared folder); R4-09 (Sync now, the
+Owed: R4-09 (Sync now, the
 status text, the last sync's time, which is in `local.cfg` as `lastSyncRealTime`); R6-10 (the minute); S8a and the
 first race lane (that the handlers run in this order in the game, and what a frame of a flight costs there).
 
 Gates: `RaceSyncTickTests`, `RaceSyncCopyOutTests`, `RaceExportSourceTests` (the token, the parts, the kept flight, a
 flight discarded in its quicksave, twelve ends of a loaded mission by the player and by Parsek, and where his discards are
 counted), `RaceSyncSimulatorTests` (rules `look` and `vanished`).
+
+## MP-SELF-HEAL: a player's files in the shared folder are put back when somebody changes or deletes them [BUILT 2026-12-23, branch `mp/r3e-20-heal`; multiplayer R3E-20, design 6.3, 7.15, 8 cases 3 and 3a, 9; no change outside a race save]
+
+What: each poll holds this player's subfolder of the shared folder against the own mirror (`RaceSync.Heal.cs`, `OwnHeal.cs`). A kept
+file that is gone or has other bytes goes there again, and so do the join record and a missing `race.cfg`. A standing that another
+computer wrote in this player's name is followed by a fresh one at once (note `replaces <a>..<b>`), and an own one whose number
+was taken before it went out gets a later number. A copy of the save under another name on the same PC shares nothing.
+
+Decided in it:
+
+- **Two polls, 45 seconds apart, have to find the same** before a file is put back, and none is while the folder is still filling.
+- **A file is read only when its size or write time changed** (`RequestProof`, `rightAt` in `own/index.cfg`), and one
+  that is kept online is never opened for it.
+- **Two computers on one seat come to an end:** a file put back twice and wrong again within ten polls each time stops the
+  sharing until the player presses Sync now or loads the save again (`two-computers`). One message says so, and how to go on.
+- **An own number that rivals can have seen is never given to another standing.**
+- **While the player has done nothing in a loaded save and this game has written no standing, an unknown newer one is its own
+  history** when it goes on from the newest own one that was here at the first look, or from a later one, however late and in
+  whatever order it comes: an older backup must not withdraw what came after it.
+  One that goes on from an older one, or from another file, is another computer's and is answered at once.
+- **Own standings get other numbers with the newest first**, so a game that is killed in between keeps its newest content newest.
+- **An own standing that was passed over and whose number is taken stays behind** when a later one is out.
+- **An unknown standing that is there at the load and does not fit the own history** holds the sharing (`shared-newer:`), as
+  before. It can be the player's own newer one.
+- **`race.cfg` put back is a log line, no message**: every player's game does it.
+
+Log: `put back into the shared folder: files= first=`, `own standings renumbered: from= to= because=`,
+`sharing stopped, two computers write as this player: file=`, `own shared file is gone or changed and cannot be put back: file= reason=`,
+`own standings not renumbered: file= reason=`, `this save is a copy, nothing is shared from it: of=`, `this save has a new name: before=`,
+`sharing goes on after the stop for two computers`, `this save is no copy any more: of=`.
+
+Known limits: a file that is kept online and has wrong bytes stays wrong until the sync program brings it to this PC. A damaged
+`race.cfg` holds the sharing and is not written over. A standing that went out in a game that was killed before it noted that, and
+was changed since, is taken for another computer's: the own one gets a second number. When both computers of a seat stop, sharing
+goes on with the next load. A rival who took the other computer's file of a number goes by the right ones again from the second
+standing after it.
+
+Open, found by the simulator, and there without this change too: seeds 1765 and 70296 of `LostDirectory` (`accused`: a file that stayed half
+for days marks an honest player), seeds 460 and 517 of `LongRace` (`clutter`: `rivals/<id>/incoming/<seq>.pstd` of a second look that was cut off
+stays), and seed 60176 of `TwoPcsOneSeat` (a copied save goes by a rival's standing before a file of it is there). All belong to the
+import (MP-WITNESS, MP-RIVAL-CLEANUP).
+
+Not measured: what the write times of the own subfolder's listing cost on KSP's mono in a long race.
+
+Sync now (`RaceSyncDriver.EndPauses`) ends the stop, and in a copy says that this is the save to go on with: `local.cfg` gets its
+name. The line in Settings says both pauses (`RaceSettingsText.Waits`).
+
+Owed: R1-26 (the Continue page's note for a copy); T-25 (the lane); T-37.
+
+Gates: `RaceSyncHealTests`, `RaceMainThreadTransportTests.ThePort_SaysWhetherAFileIsRight_AndWritesOverOneOnlyWhenTold`,
+`RaceSyncLoopbackTests.ATakenOrChangedFile_IsPutBackByItsPlayersGame_AndTheMarkGoes`, `RaceSyncSimulatorTests` (all shapes; what people changed
+is no longer put back by hand), `harness/lib/test_harvest.py` (`saveFolder` leaves a harvested save).
 
 ## MP-WITNESS: a changed file in a rival's folder is noticed, marked and not used [BUILT 2026-12-23, branch `mp/r3e-19-witness`; multiplayer R3E-19, design 6.1, 7.15, edge cases 3, 7b, 7c; shown by MP-RACE-NOTES; no player-visible change outside a race save]
 
@@ -2895,9 +3020,9 @@ minutes, under the file's own name, marks its player until the rest is there.
 In a race with an end date, a game that took an edited standing as its first sight of that number keeps the marks `two-versions` and
 `chain` after the repair, beside the right newest standing: the walk goes on to the last standing before the end and finds the pair again.
 
-Owed: R3E-20 (the writer's game puts the file back; `RequestProof` can spare the copies); R3E-21 (nothing is pruned from
+Owed: ~~R3E-20 (the writer's game puts the file back)~~ (MP-SELF-HEAL; its `RequestProof` can spare the copies); R3E-21 (nothing is pruned from
 `rivals/`); T-37 (the changed-file scenario on the simulator); T-21 (windows to
-arm the `witness` facet of `raceparse.py`, report-only today); T-17's `noretakes-seen-first` folder, whose receipts can be written now.
+arm the `witness` facet of `raceparse.py`, report-only today).
 
 Gates: `RaceSyncWitnessTests`, `RaceSyncLoopbackTests`, `RaceSyncImportTests` (all faults, each read twice from the cache alone),
 `RaceSyncSimulatorTests` (rule `accused`), `test_raceparse.WitnessFacetTests`.
@@ -2972,8 +3097,8 @@ Decided in it:
 - The setup keeps its own port (`IRaceSharedFolder`); the plan had folded the two.
 
 Owed: ~~R3E-29 (the end of `shared-newer:`
-for a save that lost its history)~~ (MP-OWN-HISTORY); R3E-20 (`conflict:`, a second
-computer, a file that was changed there while its name stayed, which nothing notices today); R4-09 (the status text); S8a (whether KSP's mono passes the
+for a save that lost its history)~~ (MP-OWN-HISTORY); ~~R3E-20 (`conflict:`, a second
+computer, a file that was changed there while its name stayed)~~ (MP-SELF-HEAL); R4-09 (the status text); S8a (whether KSP's mono passes the
 "always keep on this device" bit to Windows, and which programs obey it).
 
 Gates: `RaceSyncCopyOutTests`, `RaceMainThreadTransportTests`,
@@ -2989,7 +3114,7 @@ itself remembers how many standings were in the shared folder (`SHARED` in the r
 save learns it from the folder.
 
 Left: a player whose files are gone from the shared folder too begins anew after these three days, with new dates: nobody has the old ones. Another PC on
-the same save is still R3E-20's.
+the same save is MP-SELF-HEAL's.
 
 Gates: `RaceSyncRebuildTests`; the simulator's `LostDirectory` runs have to agree at rest like any other.
 
@@ -3001,7 +3126,10 @@ one. The rest is deleted once per look at the shared folder, never in a flight, 
 Nothing of a rival goes while one of the shares that decide cannot be read. The board gets the older shares
 with it, which "no retakes" and the final board read. A PC that never had them fetches them.
 
-Log: `[RaceSync] rival's old files deleted: player=.. standings=N others=M first=..`.
+A share that got here as the scene or the game ended was never judged, and nothing asked for it again: it stayed in
+`rivals/<id>/incoming/` for good. It goes at the next look now (2026-12-23, branch `mp/r3e-21-incoming`).
+
+Log: `[RaceSync] rival's old files deleted: player=.. standings=N others=M first=..`, `rival's stray copy deleted: player=.. file=..`.
 
 Gates: `RaceSyncImportTests`, `SameFilesSameBoardPropertyTests`; the simulator's `LongRace` runs, in which weeks pass, look for old files on every PC.
 
@@ -3025,7 +3153,7 @@ Fixed in MP-OWN-HISTORY.
 
 Since MP-WITNESS `RaceSim.Rival` answers with the import's own verdict.
 
-Owed: R3E-20 (ends what `RaceSimChecks.WhatIsOpen` leaves out: one seat on two PCs).
+Owed: ~~R3E-20 (one seat on two PCs)~~ (MP-SELF-HEAL).
 
 Gates: `RaceSyncSimulatorTests` (with six planted defects that the rules have to find), `FakeSyncedStoreTests`,
 `RaceSyncCopyOutTests.ADamagedNewestStanding_IsSaidAgain_OnlyWhenItNeverWentOut`.
@@ -3080,8 +3208,10 @@ Decided in it:
   (`shared-tree:<reason>:<file>:<fault>`).
 - An open Re-Fly holds the whole export, as before.
 
-Owed: R3E-20 (a file of the own mirror that is gone is put back from the shared folder; until then it and an
-unreadable mission together stop this player's sharing); R3E-11 and R3E-14 (their blocks' rows of a carried
+A file of the own mirror that is gone comes back from the shared folder at the next load (MP-OWN-HISTORY). One that is damaged
+does not: it and an unreadable mission together stop this player's sharing.
+
+Owed: R3E-11 and R3E-14 (their blocks' rows of a carried
 flight).
 
 A save made while a mission is flown on holds that mission twice, and a load that cannot read an older file drops

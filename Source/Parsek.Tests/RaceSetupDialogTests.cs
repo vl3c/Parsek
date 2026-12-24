@@ -107,6 +107,7 @@ namespace Parsek.Tests
             internal ulong LockWhenStockOpened;
             internal bool HasArt;
             internal string Saves;
+            internal RaceSaveScan Scan;
             internal readonly List<string> Continued = new List<string>();
             internal InMemoryRaceFolder Shared;
             internal readonly List<string> Asked = new List<string>();
@@ -121,7 +122,7 @@ namespace Parsek.Tests
 
             public RaceSaveScan FindSaves()
             {
-                return new RaceSaveScan(Saves, path =>
+                return Scan = new RaceSaveScan(Saves, path =>
                 {
                     Asked.Add(path);
                     return IsThere(path);
@@ -217,6 +218,11 @@ namespace Parsek.Tests
                 if (searches)
                     Search();
                 return window;
+            }
+
+            protected override bool AskedToLoad()
+            {
+                return false;
             }
 
             internal string Question;
@@ -497,7 +503,7 @@ namespace Parsek.Tests
             Assert.False(dialog.AsksFolders);
         }
 
-        /// <summary>The pick stays: a game whose folder is away can be played, and its sharing waits.</summary>
+        /// <summary>With none in order the pick stays: a game whose folder is away can be played, and its sharing waits.</summary>
         [Fact]
         public void EachFolderIsAskedForOnce_AfterTheRowsAreUp_AndThePickStays()
         {
@@ -523,6 +529,34 @@ namespace Parsek.Tests
             Assert.Same(rows, dialog.Popup);
             dialog.Press(RaceSetupAct.Load);
             Assert.Equal("a", Assert.Single(host.Continued));
+        }
+
+        /// <summary>The good game is played before one whose folder is away and one whose files are.</summary>
+        [Theory]
+        [InlineData(null, "good")]
+        [InlineData("older", "older")]
+        public void OnceTheFoldersAnswered_AGameInOrderIsPicked_UnlessThePlayerPicked(string byPlayer, string loaded)
+        {
+            WriteSave("away", null);
+            WriteSave("no-files", null, 1, files: false);
+            WriteSave("good", null, 2);
+            WriteSave("older", null, 3);
+            int asked = 0;
+            var host = new Host { IsThere = path => asked++ > 0 };
+            Shown dialog = OnContinue(host);
+            while (dialog.Busy)
+                dialog.Search();
+            PopupDialog rows = dialog.Popup;
+            dialog.AskFolder();
+            Assert.Same(rows, dialog.Popup);
+            if (byPlayer != null)
+                dialog.OnRow(host.Scan.Rows.Single(r => r.Save == byPlayer), true);
+            while (dialog.AsksFolders)
+                dialog.AskFolder();
+            Assert.Same(dialog.Popup, Assert.Single(dialog.Standing));
+            Assert.Equal(byPlayer == "older", ReferenceEquals(rows, dialog.Popup));
+            dialog.Press(RaceSetupAct.Load);
+            Assert.Equal(loaded, Assert.Single(host.Continued));
         }
 
         [Fact]

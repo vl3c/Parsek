@@ -112,10 +112,12 @@ from typing import Dict, List, NamedTuple, Optional, Sequence, Tuple
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _HARNESS_ROOT = os.path.dirname(_HERE)                       # harness/
 _HARNESS_LIB = os.path.join(_HARNESS_ROOT, "lib")
-if _HARNESS_LIB not in sys.path:
-    sys.path.insert(0, _HARNESS_LIB)
+for _dir in (os.path.join(_HARNESS_ROOT, "provision"), _HARNESS_LIB):
+    if _dir not in sys.path:
+        sys.path.insert(0, _dir)
 
 import hlib  # noqa: E402
+import provlib  # noqa: E402
 import raceparse  # noqa: E402
 import racestructure  # noqa: E402
 
@@ -294,10 +296,15 @@ def scrub_env_launch_args(text: str):
 # same treatment as the envInfo launch arguments above. The game reads a folder it
 # cannot use as "ask for the folder again" (design 15.7), and a staging overlay can
 # substitute the token with the staged folder.
+# `saveFolder` names the save the file was last played in (R3E-20). A staged copy that
+# keeps it would read as the copy of a save that is still there and share nothing, so
+# the harvest drops the line; the game writes its own name when it is absent.
 RACE_LOCAL_PARTS = ("Parsek", "Race", "local.cfg")
 RACE_FOLDER_PATH_KEY = "sharedFolderPath"
+RACE_SAVE_FOLDER_KEY = "saveFolder"
 RACE_FOLDER_PATH_PLACEHOLDER = hlib.RACE_SHARED_TOKEN
 _RACE_FOLDER_PATH_RE = re.compile(r"^(\s*%s\s*=\s*)(.*?)\s*$" % RACE_FOLDER_PATH_KEY)
+_RACE_SAVE_FOLDER_RE = re.compile(r"^\s*%s\s*=" % RACE_SAVE_FOLDER_KEY)
 _ABSOLUTE_PATH_RE = re.compile(r"^(?:[A-Za-z]:[\\/]|[\\/]|~)")
 _CFG_VALUE_RE = re.compile(r"^\s*([^=]+?)\s*=\s*(.*?)\s*$")
 
@@ -309,12 +316,15 @@ def looks_like_absolute_path(value: str) -> bool:
 
 
 def blank_race_folder_path(text: str):
-    """Reset every `sharedFolderPath = <value>` line to the placeholder; returns
-    (text, blanked). Only that key's value changes: every other byte, the line
-    endings included, stays."""
+    """Reset every `sharedFolderPath = <value>` line to the placeholder and drop
+    every `saveFolder` line; returns (text, changed lines). Every other byte, the
+    line endings included, stays."""
     out, blanked = [], 0
     for line in text.split("\n"):
         body, cr = (line[:-1], "\r") if line.endswith("\r") else (line, "")
+        if _RACE_SAVE_FOLDER_RE.match(body):
+            blanked += 1
+            continue
         m = _RACE_FOLDER_PATH_RE.match(body)
         if m and m.group(2) != RACE_FOLDER_PATH_PLACEHOLDER:
             out.append(m.group(1) + RACE_FOLDER_PATH_PLACEHOLDER + cr)
@@ -781,16 +791,17 @@ def harvest(save_dir: str, target_name: str, title: str, force: bool,
         _restore_named_versions(save_dir, target, normalized)
 
     # 3c) --keep-parsek, race saves only: the shared-folder path in local.cfg is
-    # the flying machine's path; reset it (see RACE_FOLDER_PATH_KEY).
+    # the flying machine's path; reset it, and drop the save's own folder name
+    # (see RACE_LOCAL_PARTS).
     local_cfg = os.path.join(target, *RACE_LOCAL_PARTS)
     if keep_parsek and os.path.isfile(local_cfg):
         new_text, blanked = blank_race_folder_path(_read_latin1(local_cfg))
         if blanked:
             with open(local_cfg, "wb") as fh:
                 fh.write(new_text.encode("latin-1"))
-            log("reset %s in %s to %s (%d line(s); the flying machine's folder path)"
+            log("reset %s in %s to %s and dropped %s (%d line(s); the flying machine's names)"
                 % (RACE_FOLDER_PATH_KEY, "/".join(RACE_LOCAL_PARTS),
-                   RACE_FOLDER_PATH_PLACEHOLDER, blanked))
+                   RACE_FOLDER_PATH_PLACEHOLDER, RACE_SAVE_FOLDER_KEY, blanked))
 
     # 4) belt-and-braces prune of any Parsek/backup dir that slipped in (e.g. at
     # the save root, not under a kept dir). In --keep-parsek mode only the
@@ -846,6 +857,14 @@ def harvest(save_dir: str, target_name: str, title: str, force: bool,
     if race_check is not None:
         write_race_folder(race_check)
     return 0
+
+
+def _io_path(path: str) -> str:
+    """``path`` for a file-system call: on Windows the extended-length form, since a race
+    folder under a campaign's run directory goes past MAX_PATH (as in run.py)."""
+    if os.name == "nt":
+        return provlib.to_extended_length_path(os.path.abspath(path))
+    return path
 
 
 def _digest(path: str) -> str:
@@ -1158,15 +1177,15 @@ def check_race_folder(folder: str, name: str, force: bool) -> RaceFolderCheck:
     if problem:
         raise SystemExit("harvest: race folder refused: " + problem)
     real = os.path.realpath(os.path.abspath(folder))
-    links = race_folder_links(real)
+    links = race_folder_links(_io_path(real))
     if links:
         raise SystemExit("harvest: race folder refused: %s holds link(s): %s"
                          % (real, ", ".join(links)))
-    listing, walk_problems = raceparse.walk_folder(real)
+    listing, walk_problems = raceparse.walk_folder(_io_path(real))
     if walk_problems:
         raise SystemExit("harvest: race folder refused: cannot be read whole: %s"
                          % "; ".join(walk_problems))
-    actual = _race_rows(real, listing)
+    actual = _race_rows(_io_path(real), listing)
     problems: List[str] = []
     suffix = hlib.RACE_SNAPSHOT_DIR_SUFFIX
     listing_path = real[:-len(suffix)] + hlib.RACE_LISTING_SUFFIX
@@ -1180,7 +1199,7 @@ def check_race_folder(folder: str, name: str, force: bool) -> RaceFolderCheck:
                         "race snapshot)" % listing_path)
     grammar, skipped, summary = race_folder_problems(listing)
     problems.extend(grammar)
-    chain, chain_summary = race_chain_facets(real)
+    chain, chain_summary = race_chain_facets(_io_path(real))
     problems.extend(chain)
     log("race folder %s: files=%d %s" % (real, len(actual), summary))
     log("race folder chain: %s" % chain_summary)
@@ -1197,10 +1216,11 @@ def check_race_folder(folder: str, name: str, force: bool) -> RaceFolderCheck:
                            summary=summary)
 
 
-def write_race_folder(check: RaceFolderCheck) -> str:
-    """Write ``harness/fixtures/race/<name>/``: exactly the checked files, byte for
-    byte, replacing an earlier harvest of the same name. Returns the target."""
-    root = _FIXTURES_RACE
+def write_race_folder(check: RaceFolderCheck, target_root: Optional[str] = None) -> str:
+    """Write ``harness/fixtures/race/<name>/`` (or ``<target_root>/<name>/``, the campaign
+    runner's): exactly the checked files, byte for byte, replacing an earlier harvest of
+    the same name. Returns the target."""
+    root = target_root or _FIXTURES_RACE
     target = os.path.join(root, check.name)
     if os.path.lexists(target):
         if os.path.islink(target) or not _strictly_inside(os.path.realpath(target),
@@ -1208,14 +1228,15 @@ def write_race_folder(check: RaceFolderCheck) -> str:
             raise SystemExit("harvest: race fixture %s is a link or resolves outside %s; "
                              "not replacing it" % (target, root))
         log("removing existing race fixture %s" % target)
-        shutil.rmtree(target)
-    os.makedirs(target)
+        shutil.rmtree(_io_path(target))
+    source, base = _io_path(check.source), _io_path(target)
+    os.makedirs(base)
     for rel in sorted(check.rows):
-        dst = os.path.join(target, *rel.split("/"))
+        dst = os.path.join(base, *rel.split("/"))
         os.makedirs(os.path.dirname(dst), exist_ok=True)
-        shutil.copy2(os.path.join(check.source, *rel.split("/")), dst)
-    written, _problems = raceparse.walk_folder(target)
-    if _race_rows(target, written) != check.rows:
+        shutil.copy2(os.path.join(source, *rel.split("/")), dst)
+    written, _problems = raceparse.walk_folder(base)
+    if _race_rows(base, written) != check.rows:
         raise SystemExit("harvest: the race fixture %s differs from the checked folder "
                          "after the copy" % target)
     log("race folder harvested -> %s (%d file(s), %s)"

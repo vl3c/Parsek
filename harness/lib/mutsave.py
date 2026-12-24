@@ -1434,7 +1434,7 @@ def mutate_race_leak(expectations: Dict, folder_files: Dict[str, bytes], saves) 
         target = sidecars[0] if sidecars else RACE_PLANT_FILE
         files[target] = files.get(target, b"") + b"\n// " + rival.encode("utf-8") + b"\n"
         planted = list(saves)
-        planted[index] = raceparse.RaceSaveInput(save.label, files, save.problems)
+        planted[index] = raceparse.RaceSaveInput(save.label, files, save.problems, save.host_ids)
         res, verdict = _race_verdict(expectations, folder_files, planted)
         killed = (verdict.verdict == "PARSEK-FAIL"
                   and verdict.subkind == "race-isolation")
@@ -1456,7 +1456,8 @@ def mutate_race_leak(expectations: Dict, folder_files: Dict[str, bytes], saves) 
     first = dict(saves[0].files or {}) if saves else {}
     first.pop(raceparse.SAVE_FILE, None)
     if saves:
-        torn[0] = raceparse.RaceSaveInput(saves[0].label, first, saves[0].problems)
+        torn[0] = raceparse.RaceSaveInput(saves[0].label, first, saves[0].problems,
+                                           saves[0].host_ids)
         res, verdict = _race_verdict(expectations, folder_files, torn)
         killed = (verdict.verdict == "INVALID" and verdict.subkind == "race-parse")
         record("%s:no-persistent-sfs" % RACE_LEAK_MUTATOR, KIND_FAULT,

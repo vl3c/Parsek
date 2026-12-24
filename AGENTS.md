@@ -60,7 +60,7 @@ python scripts/release.py                 # Release build + Debug and Release te
 - **CI steps.** One that needs sudo, a loopback TCP port, a private-range address or the system message bus fails on the PC runners; keep it on the hosted jobs.
 - **Two `gh` traps.** `gh run watch --exit-status` exits 0 on a CANCELLED run (confirm `conclusion == "success"` via `gh run view --json`), and "no checks reported" on a fresh PR usually means the PR conflicts with a moved `main` (check `gh pr view --json mergeable` before waiting on CI).
 
-On the long-lived `multiplayer` branch (`docs/dev/plans/multiplayer/README.md`, rule 10), `tests` also runs for every push to `multiplayer`; the metrics row and the `metrics` job stay main only. Every race lane carries the spec tag `race` (`test_hlib.RaceTagConventionTests`) and flies with `python harness/tools/parallel_runner.py run --name <run> --tag race --slots 2`.
+On the long-lived `multiplayer` branch (`docs/dev/plans/multiplayer/README.md`, rule 10), `tests` also runs for every push to `multiplayer`; the metrics row and the `metrics` job stay main only. Every race lane carries the spec tag `race` (`test_hlib.RaceTagConventionTests`) and flies in a leased copy: `cd harness && python run.py --lease --tag race`.
 
 The `tests (arch map)` job also runs the refactor tools' suite (`python3 -m unittest discover -s scripts/refactor -q`), the proof every fold-proven move rests on (`docs/dev/ci.md`).
 

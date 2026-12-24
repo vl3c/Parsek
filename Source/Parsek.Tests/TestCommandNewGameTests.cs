@@ -226,7 +226,7 @@ namespace Parsek.Tests
 
         private static NewGamePollOutcome Starting(
             TestCommandScene scene = TestCommandScene.SpaceCenter, bool game = true, bool scenario = true,
-            bool save = true, bool mode = true, bool preset = true, bool pools = true, int readyPolls = 3,
+            bool save = true, bool mode = true, bool preset = true, bool pools = true, int readyPolls = TestCommandNewGame.MinReadyPolls,
             bool expired = false)
             => TestCommandNewGame.DecidePoll(NewGamePhase.Starting, scene, false, 0, game, scenario, save,
                 mode, preset, pools, readyPolls, expired);
@@ -244,6 +244,16 @@ namespace Parsek.Tests
             Assert.Equal(NewGamePollOutcome.CreateNow,
                 Exiting(TestCommandScene.MainMenu, true, TestCommandNewGame.MinMenuSettlePolls, expired: true));
             Assert.Equal(NewGamePollOutcome.ExitTimedOut, Exiting(TestCommandScene.SpaceCenter, false, 0, expired: true));
+        }
+
+        // Stock saves a new game's "persistent" 10 frames into its first Space Center, into whatever
+        // save folder is current then: an answer before that lets the next command's save be overwritten.
+        [Fact]
+        public void Poll_Starting_AnswersOnlyAfterStocksOwnStartSave()
+        {
+            Assert.Equal(10, TestCommandNewGame.StockStartSaveFrames);
+            for (int polls = 0; polls <= TestCommandNewGame.StockStartSaveFrames; polls++)
+                Assert.Equal(NewGamePollOutcome.NotYet, Starting(readyPolls: polls));
         }
 
         [Fact]

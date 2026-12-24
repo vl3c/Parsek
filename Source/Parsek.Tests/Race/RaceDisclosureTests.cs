@@ -67,6 +67,14 @@ namespace Parsek.Tests.Race
         }
 
         [Fact]
+        public void TestToolsAreSaid_BeforeTheDifferences()
+        {
+            RaceDisclosure tools = RaceDisclosure.Of(
+                new Standing { Game = new StandingGame { TestTooling = true, Mods = Mods("Parsek 1.1.0") } }, Race());
+            Assert.Equal("You. Shared just now. Parsek's test tools ran in this game. Other mods: FAR missing.", Hover(tools));
+        }
+
+        [Fact]
         public void OtherModsAreNamed()
         {
             Assert.Equal("You. Shared just now. Other mods: MechJeb2 added, FAR missing, Parsek other version.",

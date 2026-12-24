@@ -38,7 +38,7 @@ namespace Parsek
         private readonly Dictionary<string, string> loggedVerdicts = new Dictionary<string, string>(StringComparer.Ordinal);
 
         /// <summary>Whether a step can come by something before the next poll, apart from what the transport does.</summary>
-        internal bool HasWork => Poll != null && !offline && (arrivals.Count > 0 || mayAsk || IsSettled && !isConcluded);
+        internal bool HasWork => Poll != null && !offline && (arrivals.Count > 0 || mayAsk || IsSettled && !isConcluded || HasPartsWork);
 
         /// <summary>The rivals' results are in as of this look at the shared folder.</summary>
         internal bool IsConcludedAt(SharedOwnFiles poll)
@@ -91,6 +91,8 @@ namespace Parsek
             }
             if (isConcluded && !isPruned)
                 Prune();
+            if (HasPartsWork && !offline)
+                CheckParts();
             bool isIdle = !HasWork && !ports.Transport.HasWork;
             if (isIndexDue && (isConcluded || isIdle))
                 WriteIndex();

@@ -38,6 +38,8 @@ namespace Parsek.Tests
         private bool cacheIsDamaged;
         /// <summary>The save's own <c>race.cfg</c> does not read.</summary>
         private bool withoutRaceFile;
+        /// <summary>Null in a race without a content table.</summary>
+        private CountedReader payload;
 
         public RaceSyncImportTests()
         {
@@ -174,12 +176,13 @@ namespace Parsek.Tests
                 Look = new StandingLook { DisplayName = look.DisplayName, Look = local.Look, SiteSlot = look.SiteSlot },
                 LastStandingDigest = local.LastStandingDigest, FirstImportDone = local.FirstImportDone, Told = RaceTold.Read(local.Told),
                 Race = withoutRaceFile ? null : race.Manifest, InFlight = inFlight,
-            });
+            }, payload);
             return driver;
         }
 
         /// <summary>What Settings says of the sharing once the last look is over.</summary>
         private string line;
+        private RaceBoard board;
 
         /// <summary>So many looks at the shared folder, each stayed in until everything is done.</summary>
         private void Poll(int polls = 1, int secondsApart = 60)
@@ -195,6 +198,7 @@ namespace Parsek.Tests
                 }
                 last = RaceSimMachine.ResultOf(driver);
                 line = RaceSettingsText.Sync(driver.Report, clock.UtcNow);
+                board = driver.Board;
                 driver.Stop();
                 clock.AdvanceReal(TimeSpan.FromSeconds(secondsApart));
                 AssertCacheIsSound();
@@ -828,6 +832,20 @@ namespace Parsek.Tests
             Poll(2);
             Assert.Equal(deletions, logLines.Count(l => l.Contains("old files deleted")));
             Assert.Equal(0, Warnings());
+        }
+
+        /// <summary>The scene ended, or the game, before anybody judged them.</summary>
+        [Fact]
+        public void ACopyThatNobodyTook_IsGoneAfterTheNextLook()
+        {
+            WriteShared();
+            Poll();
+            foreach (string name in new[] { "000002.pstd", "000003.pstd" + RaceFileNames.PartSuffix, "player.cfg", "notes.txt" })
+                folder.Files[AnaCache + "incoming/" + name] = SharedBytes("players/" + Ana + "/player.cfg");
+            Poll();
+            Assert.Equal(new[] { "incoming/notes.txt" }, Cached(AnaCache).Where(p => p.StartsWith("incoming/")));
+            Assert.Equal("Applied 3 11/11", Said(Ana));
+            Assert.Equal(3, logLines.Count(l => l.Contains("[INFO][RaceSync] rival's stray copy deleted: player=" + Ana + " file=")));
         }
 
         /// <summary>The last before the end stays with its files, however many follow; what came after the end goes.</summary>
@@ -1775,6 +1793,58 @@ namespace Parsek.Tests
             source.Flights.RemoveAt(0);
             Poll();
             Assert.Equal("1 shared flight left the game", messages[1]);
+        }
+
+        /// <summary>In a flight the shared folder still has them. One that comes back before its end never left.</summary>
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void WhatLeftDuringAFlight_IsSaidAfterIt(bool oneComesBack)
+        {
+            Joined(true);
+            foreach (int i in new[] { 1, 2, 3 })
+                source.Flights.Add(new FakePublicState.Flight { Id = "v" + i, Tree = "t" + i });
+            WriteShared();
+            Poll();
+            FakePublicState.Flight back = source.Flights[1];
+            source.Flights.RemoveRange(1, 2);
+            RaceSyncDriver driver = Begin(inFlight: true);
+            source.Flights.Add(new FakePublicState.Flight { Id = "v4", Tree = "t4" });
+            int before = Exported();
+            Seconds(driver, 3);
+            Assert.Equal(before + 1, Exported());
+            Assert.Empty(messages);
+            if (oneComesBack)
+                source.Flights.Add(back);
+            Seconds(driver, 3);
+            driver.Stop();
+            Assert.Empty(messages);
+            Poll();
+            Assert.Equal(new[] { oneComesBack ? "1 shared flight left the game" : "2 shared flights left the game" }, messages);
+            Poll();
+            Assert.Single(messages);
+        }
+
+        /// <summary>A flight has no polls, and a save changes nothing that the player has.</summary>
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void AFlightWhoseFilesAreSavedLater_IsSharedASecondAfterTheSave(bool inFlight)
+        {
+            Joined(true);
+            WriteShared();
+            Poll();
+            RaceSyncDriver driver = Begin(inFlight);
+            source.Held["t1"] = "files-dirty";
+            source.Flights.Add(new FakePublicState.Flight { Id = "v1", Tree = "t1" });
+            Seconds(driver, 5);
+            int before = Exported(), snapshots = source.Snapshots;
+            Seconds(driver, 5);
+            Assert.Equal(snapshots, source.Snapshots);
+            source.Held.Clear();
+            Seconds(driver, 2);
+            Assert.Equal(before + 1, Exported());
+            driver.Stop();
         }
 
         [Fact]

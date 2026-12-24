@@ -735,6 +735,8 @@ namespace Parsek
             };
             Emit(ref evt, "TechResearched");
             ParsekLog.Info("GameStateRecorder", $"Game state: TechResearched '{techId}' (cost={data.host.scienceCost})");
+            if (FactCapture.ContentTreeDiffers)
+                FactCapture.NoteSaveMark(FactCapture.ResearchUnderOtherTree, techId, evt.ut);
 
             // Write directly to ledger when there is no recording owner.
             // #553 follow-up: gate on the same ShouldForwardDirectLedgerEvent predicate

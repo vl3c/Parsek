@@ -66,10 +66,10 @@ namespace Parsek.Tests.Generators
                 New("probeCore", "Squad/Parts/Command/f", "start", 0, 300,
                     "mass = 0.05; skinMaxTemp = 1200; MODULE { name = ModuleCommand } MODULE { name = ModuleReactionWheel; PitchTorque = 0.3; YawTorque = 0.3; RollTorque = 0.3 }"
                     + " MODULE { name = ModuleDataTransmitter; antennaType = INTERNAL; antennaPower = 5000; antennaCombinable = True; antennaCombinableExponent = 0.8 } MODULE { name = ModKrpcHook }"),
-                // Two paint jobs, and one that is heavier; ReStock+ adds a third shape.
+                // Two paint jobs, and one that is heavier; ReStock+ adds a third shape, and lists it twice as it does on five tubes.
                 New("adapter", "Squad/Parts/Structural/g", "general", 100, 50,
                     "mass = 0.1; MODULE { name = ModulePartVariants; VARIANT { name = White; mass = 0.0; cost = 0 } VARIANT { name = Orange } VARIANT { name = Solid; mass = 0.05; cost = 25 } "
-                    + (plus ? "VARIANT { name = Truss; mass = -0.02 }" : "") + " }"),
+                    + (plus ? "VARIANT { name = Truss; mass = -0.02 } VARIANT { name = Truss; mass = -0.02 }" : "") + " }"),
                 New("rotor", "SquadExpansion/Serenity/Parts/Rotor/h", "heavy", 8000, 900,
                     "mass = 0.4; MODULE { name = ModuleRoboticServoRotor }"),
                 New("rtg", "Squad/Parts/Electrical/i", "heavy", 12000, 23300,

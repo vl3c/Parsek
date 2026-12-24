@@ -14,9 +14,11 @@ namespace Parsek.Tests.Generators
         internal static readonly SortedDictionary<string, Func<RaceFolderBuilder>> All =
             new SortedDictionary<string, Func<RaceFolderBuilder>>(StringComparer.Ordinal)
         {
+            { "campaign-start", CampaignStart },
             { "enddate-between", EndDateBetween },
             { "holder-gen1", () => Holder(false) },
             { "holder-gen2", () => Holder(true) },
+            { "noretakes-seen-first", NoRetakesSeenFirst },
             { "rival-station", RivalStation },
             { "three-rivals", ThreeRivals },
             { "three-rivals-faults", ThreeRivalsWithFaults },
@@ -119,6 +121,19 @@ namespace Parsek.Tests.Generators
 
         // ------------------------------------------------------------------ the folders
 
+        /// <summary>
+        /// The race campaign (T-50) before anybody flew: Ana, the creator, at the stock space center and Bob at
+        /// site 2. The overlays <c>cs-career</c> are their saves. It names no content table, so an install is not
+        /// compared with one.
+        /// </summary>
+        internal static RaceFolderBuilder CampaignStart()
+        {
+            RaceFolderBuilder race = Race();
+            race.Player("Ana");
+            race.Player("Bob", site: 2);
+            return race;
+        }
+
         /// <summary>Three rivals with eight flights; Bela and Cora reach space in the same second.</summary>
         private static RaceFolderBuilder ThreeRivals()
         {
@@ -168,6 +183,14 @@ namespace Parsek.Tests.Generators
         {
             RaceFolderBuilder race = Holder(true);
             return race.EndsAt("2026-12-22T19:00:00Z");
+        }
+
+        /// <summary>No retakes: Bela's game had Ada's orbit when Bela shared an earlier one, so Bela's does not count.</summary>
+        private static RaceFolderBuilder NoRetakesSeenFirst()
+        {
+            RaceFolderBuilder race = Holder(true).NoRetakes();
+            race.Players[1].Saw(race.Players[0]);
+            return race;
         }
 
         /// <summary>A station in orbit of Kerbin, a flight into the Mun's sphere of influence, and a lander with a flag beside it.</summary>

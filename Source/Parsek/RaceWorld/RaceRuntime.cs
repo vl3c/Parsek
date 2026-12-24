@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
+using System.Runtime.CompilerServices;
 
 namespace Parsek
 {
@@ -133,6 +135,53 @@ namespace Parsek
                 }
             }
             return new List<string>(found);
+        }
+
+        // The parts of an install do not change while the game runs, nor what counts in a race.
+        private IReadOnlyList<string> uncountedInstalled;
+
+        /// <summary>
+        /// The titles of the installed parts that keep a flight from scoring, in the order of the title: those outside
+        /// the race's part sets and those with changed values. Empty in a race without a content table.
+        /// </summary>
+        internal IReadOnlyList<string> UncountedInstalledParts
+        {
+            get { return uncountedInstalled ?? (uncountedInstalled = UncountedOf(Session.Link.ContentTableId, Session.Link.PartSets, InstalledParts, () => Session.ContentDiff)); }
+        }
+
+        internal static IReadOnlyList<string> UncountedOf(string tableId, ICollection<string> partSets,
+            Func<List<FlownPart>> installed, Func<RaceContentDiff> diff)
+        {
+            RaceContentTable table;
+            if (tableId == null || !RaceContentTables.TryGet(tableId, out table))
+                return new string[0];
+            List<FlownPart> uncounted, changed;
+            UncountedParts.Classify(installed(), table, partSets, diff().Changed, out uncounted, out changed);
+            var titles = uncounted.Concat(changed).Select(p => RaceText.CleanTitle(p.Title)).ToList();
+            titles.Sort(StringComparer.Ordinal);
+            return titles;
+        }
+
+        /// <summary>
+        /// What the player can build with. Stock has kerbals, flags, asteroids and retired parts in the same list
+        /// under the category <c>none</c>, for which the editor has no tab (decompiled KSP 1.12.5,
+        /// <c>PartCategorizer</c>), and it leaves out what is under no tech node (<c>EditorLogic</c>).
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static List<FlownPart> InstalledParts()
+        {
+            var parts = new List<FlownPart>();
+            foreach (AvailablePart part in PartLoader.LoadedPartsList)
+            {
+                if (part?.name == null || part.category == PartCategories.none || part.TechRequired == "Unresearcheable")
+                    continue;
+                parts.Add(new FlownPart
+                {
+                    Name = part.name, Title = string.IsNullOrEmpty(part.title) ? part.name : part.title,
+                    IsClamp = part.partPrefab != null && part.partPrefab.FindModuleImplementing<LaunchClamp>() != null,
+                });
+            }
+            return parts;
         }
 
         /// <summary>The scene that asked for the rivals ends.</summary>

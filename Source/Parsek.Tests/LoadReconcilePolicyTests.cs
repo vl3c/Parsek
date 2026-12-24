@@ -546,6 +546,23 @@ namespace Parsek.Tests
             Assert.DoesNotContain(LoadStateCategory.RaceSharedMark, LoadReconcilePolicy.StagingNodeCategories.Values);
         }
 
+        /// <summary>Another save has another history; every other load goes on with the player's own (design 15.7).</summary>
+        [Fact]
+        public void RaceFactsCells_AreTheSavesOnAColdLoad_AndTheUnionElsewhere()
+        {
+            foreach (LoadKind kind in AllKinds())
+            {
+                var d = LoadReconcilePolicy.Decide(kind, LoadStateCategory.RaceFacts);
+                Assert.Equal(kind == LoadKind.Cold ? LoadReconcileAction.Save : LoadReconcileAction.Union, d.Action);
+                Assert.False(d.IsKnownGap, kind + " x RaceFacts");
+                Assert.StartsWith(LoadReconcilePolicy.RaceFactsFromSave, d.Reason);
+            }
+            Assert.Contains(nameof(RaceFactsNode) + "." + nameof(RaceFactsNode.Load), LoadReconcilePolicy.RaceFactsFromSave);
+            Assert.Contains(nameof(ParsekRaceBoot) + "." + nameof(ParsekRaceBoot.TakeFactsOfSave), LoadReconcilePolicy.RaceFactsFromSave);
+            Assert.True(LoadReconcilePolicy.IsConsumedEarly(LoadStateCategory.RaceFacts));
+            Assert.DoesNotContain(LoadStateCategory.RaceFacts, LoadReconcilePolicy.StagingNodeCategories.Values);
+        }
+
         [Fact]
         public void QuickloadFlightColumn_IsDocumentedAsUnreachedByStockF9()
         {

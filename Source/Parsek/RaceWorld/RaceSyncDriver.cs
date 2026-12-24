@@ -60,6 +60,8 @@ namespace Parsek
         private ulong? sharedToken;
         /// <summary><see cref="IPublicStateSource.HasPendingFlight"/> at the last run.</summary>
         private bool sharedPending;
+        /// <summary>A flight's files were not saved yet then.</summary>
+        private bool sharedUnsaved;
         /// <summary>What the last run could not share for want of files; null when it wanted none.</summary>
         private ulong? derivedToken;
         /// <summary>The shared folder is being asked, and local.cfg does not say so yet.</summary>
@@ -91,7 +93,8 @@ namespace Parsek
 
         /// <summary>
         /// Looks at the shared folder as soon as nothing is at work any more, instead of within a minute. In a flight it
-        /// takes in what the save holds and leaves the folder alone, as every tick there.
+        /// takes in what the save holds and leaves the folder alone, as every tick there. It also ends a pause that
+        /// waits for the player's word.
         /// </summary>
         internal void RequestSyncNow()
         {
@@ -111,12 +114,14 @@ namespace Parsek
         /// </summary>
         /// <param name="start">All but <see cref="SyncInputs.Mirror"/>, which is read here.</param>
         /// <param name="transport">To the shared folder; null when none is named.</param>
-        internal void OnSessionStart(IPublicStateSource source, IRaceClock clock, IRaceTransport transport, SyncInputs start)
+        /// <param name="payload"><see cref="SyncPorts.Payload"/>.</param>
+        internal void OnSessionStart(IPublicStateSource source, IRaceClock clock, IRaceTransport transport, SyncInputs start,
+            IPayloadPathNodes payload = null)
         {
             if (inputs != null)
                 return;
             inputs = start;
-            ports = new SyncPorts { Local = folder, Clock = clock, Own = source, Transport = transport };
+            ports = new SyncPorts { Local = folder, Clock = clock, Own = source, Transport = transport, Payload = payload };
             inputs.Memory.SharedThrough = Math.Max(inputs.Memory.SharedThrough, inputs.SharedThrough);
             Guarded(() =>
             {
@@ -126,6 +131,8 @@ namespace Parsek
                 LogOwnMirror(inputs.Mirror);
                 ReadFiles();
                 inputs.Mirror.History.Add(inputs.Memory.Files.History);
+                if (inputs.NewSaveFolder != null)
+                    NoteLocal(RaceManifestCodec.KeySaveFolder, inputs.NewSaveFolder);
                 Poll();
             });
         }
@@ -196,8 +203,9 @@ namespace Parsek
             // These two end in a run, which reads the newest state.
             if (preparing || derive != null || IsAsking)
                 return;
-            // The end of a mission can leave the content as it was, and it frees what waited for it.
-            if (ports.Own.ChangeToken() != sharedToken || sharedPending && !ports.Own.HasPendingFlight())
+            // The end of a mission and a save can leave the content as it was, and they free what waited for them.
+            if (ports.Own.ChangeToken() != sharedToken || sharedPending && !ports.Own.HasPendingFlight()
+                || sharedUnsaved && !ports.Own.HasUnsavedFlight())
                 BeginRun();
             else if (!inputs.InFlight && !HasWork && IsPast(lastPoll, PollEvery))
                 Poll();
@@ -206,6 +214,8 @@ namespace Parsek
         /// <summary>A poll begins: the folder is asked anew, and what failed is tried again.</summary>
         private void Poll()
         {
+            if (requested)
+                EndPauses();
             requested = false;
             lastLook = lastPoll = ports.Clock.UtcNow;
             ports.Own.RetryFailed();
@@ -213,6 +223,27 @@ namespace Parsek
                 inputs.Memory.Shared = null;
             noteSync = !inputs.InFlight && ports.Transport != null;
             BeginRun();
+        }
+
+        /// <summary>
+        /// The two pauses that wait for the player's word: two computers wrote as this player, and the save is a copy
+        /// of another. Sync now says that this is the game to go on with (design 7.15).
+        /// </summary>
+        private void EndPauses()
+        {
+            SyncMemory memory = inputs.Memory;
+            if (memory.Heal.IsStopped)
+            {
+                memory.Heal = new OwnHeal();
+                // Should it stop once more, that is news again.
+                memory.Warned.Remove(RaceSync.ReasonTwoComputers);
+                ParsekLog.Info(Tag, "sharing goes on after the stop for two computers");
+            }
+            if (memory.CopyOf == null)
+                return;
+            ParsekLog.Info(Tag, "this save is no copy any more: of=" + memory.CopyOf);
+            memory.CopyOf = null;
+            NoteLocal(RaceManifestCodec.KeySaveFolder, inputs.SaveFolder);
         }
 
         private void BeginRun()
@@ -403,6 +434,7 @@ namespace Parsek
                 ReadFiles();
                 inputs.Mirror.History.Add(inputs.Memory.Files.History);
             }
+            sharedUnsaved = ports.Own.HasUnsavedFlight();
             SyncResult result = last = RaceSync.Run(ports, inputs);
             if (result.Outcome == SyncOutcome.Asking)
                 return;
@@ -618,9 +650,21 @@ namespace Parsek
                 ParsekLog.Info(BoardTag, line);
             else
                 ParsekLog.Verbose(BoardTag, line);
+            LogPartsAndSaveMarks(isNew);
             line = final != null ? "Final board: " + final.Describe() + " held " + final.Board.HoldersText() : null;
             if (IsNews("final", line))
                 ParsekLog.Info(BoardTag, line);
+        }
+
+        private void LogPartsAndSaveMarks(bool isNew)
+        {
+            for (int player = 0; isNew && player < Board.Players.Count; player++)
+            {
+                int uncounted = Board.CountOf(ClaimStatus.UncountedParts, player), saveMarked = Board.CountOf(ClaimStatus.AfterSaveMark, player);
+                if (uncounted + saveMarked > 0)
+                    ParsekLog.Verbose(BoardTag, string.Format(CultureInfo.InvariantCulture,
+                        "Parts and save marks: player={0} uncounted={1} saveMarked={2}", Board.Players[player].PlayerId, uncounted, saveMarked));
+            }
         }
 
         private void LogPublicState(PublicState state)

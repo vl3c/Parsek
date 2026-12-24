@@ -57,6 +57,10 @@ namespace Parsek
         /// <summary>What the loaded save's <see cref="RaceSharedMark"/> says; set by the race scenario as it loads.</summary>
         internal int SharedThrough;
 
+        /// <summary>The same of its <see cref="RaceFactsNode"/>.</summary>
+        internal bool TestToolingInSave;
+        internal IReadOnlyList<StandingMark> SaveMarksInSave = new StandingMark[0];
+
         /// <summary>
         /// How this install's tech tree and parts differ from the race's: what the player accepted to
         /// play with, since no other game with a difference starts. Asked of the install in every process,
@@ -102,9 +106,14 @@ namespace Parsek
         /// <param name="game"><see cref="SyncInputs.Game"/>.</param>
         /// <param name="inFlight">The scene is a flight.</param>
         /// <param name="loadedSave"><see cref="SyncInputs.LoadedSave"/>.</param>
+        /// <param name="saveFolder">The loaded save's folder name.</param>
+        /// <param name="saveMarks"><see cref="SyncInputs.SaveMarks"/>; null for none.</param>
+        /// <param name="payload"><see cref="SyncPorts.Payload"/>.</param>
         internal void StartSync(IPublicStateSource source, IRaceTransport transport, SyncMemory memory, ICollection<string> knownBodies,
-            StandingGame game, bool inFlight, bool loadedSave)
+            StandingGame game, bool inFlight, bool loadedSave, string saveFolder, IReadOnlyList<StandingMark> saveMarks = null,
+            IPayloadPathNodes payload = null)
         {
+            string newSaveFolder = RaceSaveCopy.Check(folder, Link, Local, saveFolder, memory, RaceSaveScan.Read);
             isSharing = true;
             sharesIn = transport != null ? Local.SharedFolderPath : null;
             Sync.OnSessionStart(source, new RaceClock(), transport, new SyncInputs
@@ -114,16 +123,19 @@ namespace Parsek
                 InFlight = inFlight,
                 SharedThrough = SharedThrough,
                 LoadedSave = loadedSave,
+                SaveFolder = saveFolder,
+                NewSaveFolder = newSaveFolder,
                 RaceFormat = Manifest != null ? Manifest.RaceFormat : 0,
                 Race = Manifest,
                 KnownBodies = knownBodies,
                 Look = new StandingLook { DisplayName = DisplayName ?? "", Look = Look, SiteSlot = Link.SiteSlot },
                 Game = game,
+                SaveMarks = saveMarks ?? new StandingMark[0],
                 LastStandingDigest = Local != null ? Local.LastStandingDigest : RaceSync.DigestNotKnown,
                 Told = RaceTold.Read(Local?.Told),
                 FirstImportDone = Local?.FirstImportDone,
                 Memory = memory,
-            });
+            }, payload);
         }
 
         private RaceSession(RaceLink link, IRaceFolder folder)

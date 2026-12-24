@@ -3717,7 +3717,7 @@ LISTHANDLES_BOARD_ROW_LOG_KEYS: Tuple[str, ...] = (
 )
 LISTHANDLES_BOARD_MARKS: Tuple[str, ...] = (
     "bad-date", "unverified", "not-checked-here", "seen-first", "history-incomplete", "after-the-end", "arrived-late",
-    "cannot-watch-here", "tool", "test-tools",
+    "cannot-watch-here", "tool", "test-tools", "parts", "save-mark",
 )
 
 # arg key -> (the ONLY verb that reads it, its closed value set). Iterated by
@@ -12122,6 +12122,10 @@ RACE_SHARED_EMPTY = "empty"
 # wipes at the pair's dispatch and hands each half as `run.py --pair-shared`. The
 # lane stages nothing and wipes nothing itself; it needs a `[pair]` block.
 RACE_SHARED_PAIR = "pair"
+# `sharedFolder = "handover"` (multiplayer T-50): the folder an earlier lane of the race
+# campaign left, which only a campaign runner can hand over (`run.py --race-from`, the
+# ladder's `raceFrom`). Flown any other way the lane is INVALID(staging) before the boot.
+RACE_SHARED_HANDOVER = "handover"
 RACE_FIXTURE_PREFIX = "fixtures/race/"
 # One fixture folder name: a letter or digit, then letters, digits, dash, underscore.
 # No dots and no separators, so a name can never step out of fixtures/race/.
@@ -12180,6 +12184,11 @@ def spec_race_fixture(spec: Optional[Dict]) -> Optional[Dict]:
     return table if isinstance(table, dict) else {}
 
 
+def spec_takes_race_handover(spec: Optional[Dict]) -> bool:
+    race = spec_race_fixture(spec)
+    return race is not None and race.get(RACE_SHARED_FOLDER_KEY) == RACE_SHARED_HANDOVER
+
+
 def validate_race_fixture(fixture: Dict,
                           race_fixtures: Optional[Iterable[str]] = None) -> List[str]:
     """Errors for ``[fixture.race]`` (none when the table is absent).
@@ -12201,14 +12210,14 @@ def validate_race_fixture(fixture: Dict,
         errors.append("%s.%s: required (%r or %s<name>)"
                       % (where, RACE_SHARED_FOLDER_KEY, RACE_SHARED_EMPTY,
                          RACE_FIXTURE_PREFIX))
-    elif value in (RACE_SHARED_EMPTY, RACE_SHARED_PAIR):
+    elif value in (RACE_SHARED_EMPTY, RACE_SHARED_PAIR, RACE_SHARED_HANDOVER):
         pass
     elif not is_race_fixture_path(value):
-        errors.append("%s.%s: %r must be %r, %r or %s<name> (a plain folder name of "
+        errors.append("%s.%s: %r must be %r, %r, %r or %s<name> (a plain folder name of "
                       "letters, digits, dash, underscore; forward slashes; nothing "
                       "outside harness/fixtures/race/)"
                       % (where, RACE_SHARED_FOLDER_KEY, value, RACE_SHARED_EMPTY,
-                         RACE_SHARED_PAIR, RACE_FIXTURE_PREFIX))
+                         RACE_SHARED_PAIR, RACE_SHARED_HANDOVER, RACE_FIXTURE_PREFIX))
     elif race_fixtures is not None and race_fixture_name(value) not in set(race_fixtures):
         errors.append("%s.%s: %r names no committed race fixture under "
                       "harness/fixtures/race/" % (where, RACE_SHARED_FOLDER_KEY, value))

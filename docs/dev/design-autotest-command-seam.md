@@ -2132,11 +2132,13 @@ The digest exists so the D18 `chain-state-rederived` readback can be compared
   nothing. Players are in player id order, this PC's own among them; `seq` is the share whose dates
   they are listed with. A row is a ladder milestone that some player has a date for, in ladder order;
   `held` counts the rows that have a holder. The marks today: `bad-date`, `unverified:<why>`
-  (`no-flight`, `flight-not-listed`, `not-covered`), `tool:<kind>` (a `ToolKind` name; R6-01) and
+  (`no-flight`, `flight-not-listed`, `not-covered`), `tool:<kind>` (a `ToolKind` name; R6-01),
+  `parts:<part names, comma-joined, "=changed" behind one with changed values>` and
+  `save-mark:<kind>@<its ut>` (R6-12), and
   `seen-first:<rival's player id>@<the rival's ut>` (no retakes; R6-02), which
   take the score from that date, and `test-tools` (the test tools in a test game), `history-incomplete`
   (no retakes cannot be checked), `after-the-end` (R6-03), `arrived-late` (R6-04), `not-checked-here`
-  and `cannot-watch-here`, which do not; T-40 adds the rest. Outside a race, before
+  and `cannot-watch-here`, which do not. Outside a race, before
   the first run and for an unknown ladder the answer is `ladder=none` with no players and no rows.
   Any scene, no defer. The summary line gains ` ladder=.. testGame=.. players=.. held=..`, and the
   read writes one Info line per player, `listhandles board player index=<i> id=.. name='..' seq=..
@@ -6655,7 +6657,9 @@ current game, a `MainMenu` object) for 5 consecutive settled polls, then deletes
 menu's `DefaultFlagURL` (fallback `Squad/Flags/default`), runs stock's calls (the analytics call
 skipped, it is internal) and moves to Starting. Starting: OK once the Space Center is loaded with a
 game whose save folder, mode and preset match, ParsekScenario present and the mode's pools up
-(Funding, R&D and Reputation in CAREER, R&D in SCIENCE_SANDBOX), held 3 consecutive polls. A
+(Funding, R&D and Reputation in CAREER, R&D in SCIENCE_SANDBOX), held 12 consecutive polls: stock's
+`SpaceCenterMain.Start` saves a game with no flight state 10 frames into its first Space Center, into
+whatever save folder is current then, so an earlier OK lets the next command's save be overwritten. A
 return to the main menu is ERROR `newgame-returned-to-menu`, a game of another mode or preset
 `newgame-mismatch`; other failures are `newgame-delete-failed`, `newgame-create-failed`,
 `newgame-exit-timeout` and `newgame-start-timeout`. `ParsekScenario.OnMainMenuTransition` resets the

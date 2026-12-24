@@ -948,7 +948,7 @@ Logging (tag `RaceSites`, design section 10):
 - **The schedule row:** this task and T-50 (the race campaign generator) each name the other:
   whichever lands second adds the row of T-50's schedule table that puts player B at slot 2,
   so from MS-2 on the campaign's player B flies from a moved site (stage S3,
-  test-and-harness section 4b). The generated specs do not change.
+  test-and-harness section 4b). Done by T-50 (2026-12-23): its first table has player B at slot 2.
 - **Sample points:** this task extends T-07's sample-point table of `ListHandles kind=sites`
   with the four patches of `SiteTable` (T-07 ships only the KSC pad and runway ends), and
   re-pins RACE-0's expected lines for the added points.
@@ -1008,8 +1008,8 @@ Logging (tag `RaceSites`, design section 10):
 - **PC:** yes.
 - **Risk:** low.
 
-- **As built** (2026-12-23, never flown): it needs a committed race content table (R1-19); until then a race
-  names none and nothing is compared. Where it differs from the text above:
+- **As built** (2026-12-23, never flown): it needs a race content table (R1-19), which the build has: without one a
+  race names none and nothing is compared. Where it differs from the text above:
   - "Unchanged `persistent.sfs`" is not read: the seam's `LoadGame` writes that file before it starts the
     game. The lane proves that the refusal comes with no site applied, and that Bob's game still opens.
   - The two refused creates come first, on the empty folder that the real one needs.
