@@ -35,7 +35,7 @@ modules = [
     { name = "Missions", headless = true, methods = 2334, reachMethods = 251, directMethods = 68, instructions = 192405, reachInstructions = 45317, directInstructions = 5216, leaks = 196 },
     { name = "Timeline", headless = true, methods = 127, reachMethods = 11, directMethods = 0, instructions = 9701, reachInstructions = 2472, directInstructions = 0, leaks = 5 },
     { name = "GameActions", headless = false, methods = 2959, reachMethods = 579, directMethods = 268, instructions = 207785, reachInstructions = 63559, directInstructions = 32818 },
-    { name = "Reaim", headless = true, methods = 891, reachMethods = 102, directMethods = 45, instructions = 60511, reachInstructions = 19080, directInstructions = 8515, leaks = 95 },
+    { name = "Reaim", headless = true, methods = 891, reachMethods = 102, directMethods = 45, instructions = 60493, reachInstructions = 19080, directInstructions = 8515, leaks = 95 },
     { name = "SwitchIntent", headless = false, methods = 96, reachMethods = 24, directMethods = 5, instructions = 9346, reachInstructions = 2963, directInstructions = 115 },
     { name = "Logistics", headless = false, methods = 1763, reachMethods = 312, directMethods = 103, instructions = 159060, reachInstructions = 50870, directInstructions = 15285 },
     { name = "Recording", headless = false, methods = 4659, reachMethods = 1031, directMethods = 667, instructions = 365575, reachInstructions = 120113, directInstructions = 70913 },

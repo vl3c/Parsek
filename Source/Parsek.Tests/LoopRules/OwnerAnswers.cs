@@ -53,8 +53,9 @@ namespace Parsek.Tests.LoopRules
                 foreach (AuditLaunch l in audit.Launches)
                 {
                     double Live(LoopEvent e) => audit.Rows.First(r => r.Launch == l.Cycle && ReferenceEquals(r.Event, e)).LiveUT;
-                    double off = Math.Abs((Live(enters) - Live(leaves)) / (enters.UT - leaves.UT) - 1.0);
-                    if (off > FlightTimeShare)
+                    double recorded = enters.UT - leaves.UT, longer = Live(enters) - Live(leaves) - recorded;
+                    double off = Math.Abs(longer) / recorded;
+                    if (off > FlightTimeShare && !IsTheWindowsPath(f, audit, l.Cycle, leaves.Body, enters.Body, longer))
                         Break(OwnerAnswer.FlightTime, 100.0 * off);
                 }
             }
@@ -82,6 +83,27 @@ namespace Parsek.Tests.LoopRules
             return broken;
         }
 
+        /// <summary>Whether the launch flies the path its window chose, and that path is one the answer allows (G7): within 20%,
+        /// or the nearest to it that is not too dear. On top of the path a ship that lands comes up to one day of the
+        /// target later, so that the place it lands on has turned to where it was, and one that goes on to a moon of the target up
+        /// to one lap of that moon.</summary>
+        private static bool IsTheWindowsPath(LoopFlight f, AuditResult audit, long launch, string from, string to, double longer)
+        {
+            ReaimMissionPlan? plan = f.Unit.ReaimPlan;
+            WindowPaths paths = f.Unit.ReaimSchedule?.Paths;
+            if (paths == null || !plan.HasValue || plan.Value.LaunchBody != from || plan.Value.TargetBody != to)
+                return false;
+            WindowPath path = paths.At(launch);
+            double turn = longer - path.FlightTimeChangeSeconds, most = Math.Abs(f.World[to].rotationPeriod);
+            foreach (LoopEvent e in audit.Events.Where(e => e.Kind == LoopEventKind.Edge && e.Entering && f.World.ParentOf(e.Body) == to))
+                most = Math.Max(most, f.World.Bodies.OrbitPeriod(e.Body));
+            if (turn < -1.0 || turn > most + 1.0)
+                return false;
+            return path.Kind == WindowPathKind.NearestAffordable ? path.Cost <= path.Allowed
+                : path.Kind == WindowPathKind.NearTheRecordedTime
+                    && Math.Abs(path.FlightTimeChangeSeconds) <= FlightTimeShare * f.Unit.ReaimSchedule.Value.TofSeconds + 1.0;
+        }
+
         /// <summary>One line of <see cref="OwnerAnswersToday"/>, without the flight.</summary>
         internal static string Line(SortedDictionary<OwnerAnswer, double> broken)
             => string.Join(" ", broken.Select(b => string.Format(CultureInfo.InvariantCulture, "{0}={1:0}", b.Key, b.Value)));
@@ -99,7 +121,7 @@ namespace Parsek.Tests.LoopRules
         private static readonly string Header = string.Join("\n",
             "# Flights that break an answer of 2026-12-24 today (OwnerAnswers.cs), and by how much. Who builds what is missing:",
             "# FlightTime   plan-one-launch-planner.md step 6, flights past other planets: per cent off the flown time on a leg between two",
-            "#              planets. Right only where every path within 20% costs too much (route-and-loop-rules.md G7), which no one has checked",
+            "#              planets. A flight to one planet picks its path at every window (route-and-loop-rules.md G7) and is not here",
             "# LeavingEdge  plan-one-launch-planner.md step 5.1: seconds a ship waits at the edge of the planet it leaves",
             "# EveryWindow  plan-one-launch-planner.md step 7: windows from one launch to the next, when the trip is longer than one") + "\n";
 

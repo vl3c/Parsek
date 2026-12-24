@@ -262,9 +262,7 @@ namespace Parsek.Reaim
             if (double.IsNaN(recordedExtra))
             {
                 // The player bent the recorded one wherever that was cheaper.
-                Terms.Launch.StateAt(Terms.RecordedDepartureUT, out Vector3d r1, out Vector3d from);
-                double flown = Cost(r1, from, Terms.RecordedDepartureUT + Terms.RecordedFlightSeconds,
-                    Terms.RecordedFlightSeconds, false, mayBend: true);
+                double flown = Cost(Terms.RecordedDepartureUT, Terms.RecordedFlightSeconds, mustClose: false, mayBend: true);
                 double extra = flown - CheapestCost(Terms.RecordedDepartureUT);
                 recordedExtra = extra > 0.0 && !double.IsInfinity(extra) ? extra : 0.0;
             }
@@ -280,12 +278,12 @@ namespace Parsek.Reaim
         /// leaves the Sun where a window may not: when the recorded flight did not, and when it flies longer than
         /// recorded, because the ghost is drawn on it past its recorded arrival, which only a closed orbit allows. Pure.
         /// </summary>
-        internal double Cost(double departureUT, double seconds, bool mustClose)
+        internal double Cost(double departureUT, double seconds, bool mustClose, bool mayBend = true)
         {
             if (!(seconds > 0.0))
                 return double.PositiveInfinity;
             Terms.Launch.StateAt(departureUT, out Vector3d r1, out Vector3d from);
-            return Cost(r1, from, departureUT + seconds, seconds, mustClose, Terms.MayBend);
+            return Cost(r1, from, departureUT + seconds, seconds, mustClose, mayBend);
         }
 
         private double Cost(Vector3d r1, Vector3d from, double arrivalUT, double seconds, bool mustClose, bool mayBend)
