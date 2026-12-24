@@ -192,10 +192,6 @@ missingFiles = 0
 changedFiles = 0
 mirrorDiffs = 0
 
-[expectations.race.board]
-gating = false
-readings = ["race25-synced", "race25-late", "race25-shared", "race25-crossed"]
-
 [expectations.logContracts]
 required = [
   # ---- Bob, at his own site ----

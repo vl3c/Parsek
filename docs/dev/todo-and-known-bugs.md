@@ -2589,11 +2589,12 @@ campaign").
 
 Owed:
 
-- **A merged Re-Fly that cuts a flight is not read by any structure facet.** The merge keeps the old id
+- ~~**A merged Re-Fly that cuts a flight is not read by any structure facet.**~~ Done 2026-12-24 (T-56): the
+  facet `cutFlights` counts the flights the newest standing ends earlier than one before it did, and
+  RACE-27 declares it. RCI-3 to RCI-5 can declare it too. The merge keeps the old id
   for the part before the rewind and gives the replaced rest a new id, which no share ever held, so
   `supersededShared` (the replaced ids) reads 0 there whatever the exporter does. RCI-4's `2026-12-24_0239`
   did it right: the kept flight went from 185796.93 to 185786.73 in the next standing, beside the Re-Fly.
-  A facet that holds each shared flight's end time against the save's own recording would see it.
 - The structure facets report until each lane has two clean readings.
 
 ## ~~RACE-PAD-PROBE-NEVER-SHARED: a mission that let a part go on the pad was never shared~~ [FIXED 2026-12-24, found by RCI-4 and RCI-3 on their first flights, `2026-12-24_0217` and `2026-12-24_0220`; race saves only]

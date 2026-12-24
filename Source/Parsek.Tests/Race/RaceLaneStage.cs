@@ -326,8 +326,6 @@ namespace Parsek.Tests.Race
         {
             session.Sync.Stop();
             session.Runtime.SceneExit();
-            // lastSyncRealTime counts whole seconds, and between two scenes of the game there is more than one.
-            Thread.Sleep(1000 - DateTime.UtcNow.Millisecond);
         }
 
         /// <summary>A scene of the save begins; the one before it ends.</summary>
@@ -380,6 +378,9 @@ namespace Parsek.Tests.Race
         protected void Sync()
         {
             Assert.Null(TestCommandRaceCommand.DecideSyncStart(true, session.HasFolder, inFlight, null));
+            // The stamp counts whole seconds, and between two exchanges of the game there is more than one.
+            while (session.Runtime.ReadLastSync() == RaceTimestamp.Format(DateTime.UtcNow))
+                Thread.Sleep(5);
             DateTime began = DateTime.UtcNow;
             string lastSync;
             do

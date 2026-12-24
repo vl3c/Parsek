@@ -88,6 +88,7 @@ namespace Parsek.Tests.Race
         {
             LayFolder("campaign-rival");
             Overlay("cs-career/slot0", "cs-career-mun4");
+            Read("race27-before");
             Scene(true);
             Mark("race27-split");
             CommitHop(185801, true);
@@ -126,7 +127,7 @@ namespace Parsek.Tests.Race
         [Theory]
         [InlineData(Retake, 14)]
         [InlineData(NoRetakes, 8)]
-        [InlineData(ReFly, 8)]
+        [InlineData(ReFly, 9)]
         public void EveryPattern_ReadsWhatTheGameWrites(string lane, int required)
         {
             string text = Play(lane);
@@ -147,6 +148,7 @@ namespace Parsek.Tests.Race
         [InlineData(NoRetakes, "the mark names another flight", "seen-first:(p_1{32})@43760", "seen-first:$1@43761")]
         [InlineData(NoRetakes, "one date is passed over", "seenFirst=2", "seenFirst=1")]
         [InlineData(NoRetakes, "he has a point", "(seenFirst=2[\\s\\S]*name='Bob' .*)held=0", "$1held=1")]
+        [InlineData(ReFly, "the flight waits for the merge", "(race27-before[\\s\\S]*?exported seq=\\d+ )flights=\\d+( [\\s\\S]*?racecommand sync: .*ownFlights=)35", "$1flights=34${2}34")]
         [InlineData(ReFly, "nothing says that the Re-Fly holds the share back", "reason=re-fly", "reason=recording")]
         [InlineData(ReFly, "the merged flight is not shared", "(race27-flown[\\s\\S]*?)exported seq=", "$1nothing new: seq=")]
         [InlineData(ReFly, "it goes out under the old number", "(ownSeq=\\d+ ownFlights=\\d+)( [\\s\\S]*race27-a-shared[\\s\\S]*race27-flown[\\s\\S]*)ownSeq=\\d+ ownFlights=\\d+( .*\\n(?:.*\\n)*?.*race27-merged)", "$1$2$1$3")]

@@ -34506,9 +34506,11 @@ class RaceParseRowSpecTests(unittest.TestCase):
 
     # The committed specs that arm the board oracle (`[expectations.race.board] gating = true`,
     # T-51), in the same way after two reading runs; and the ones that have it.
-    RACE_BOARD_ARMED_SPECS = set()
+    # The campaign (one generator, one block): RCA-1 2026-12-24_0324, RCB-1 _0340 and RCA-2 _0356 read
+    # two, four and five awards and four changes of hands without a mismatch.
+    RACE_BOARD_ARMED_SPECS = {"RCA-1-first-orbit.toml", "RCA-2-mun-flyby.toml",
+                              "RCB-1-earlier-orbit.toml"}
     RACE_BOARD_SPECS = {"RCA-1-first-orbit.toml", "RCA-2-mun-flyby.toml",
-                        "RACE-25-retake-by-rewind.toml",
                         "RCB-1-earlier-orbit.toml"}
 
     def _spec(self, race_exp=None, race_fixture=True):

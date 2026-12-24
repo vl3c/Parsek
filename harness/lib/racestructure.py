@@ -45,6 +45,7 @@ COUNT_FACETS: Tuple[str, ...] = (
     "latestSeq",        # the highest share number of any standing file, 0 with none
     "latestComplete",   # the highest usable standing with every file it names, 0 with none
     "links",            # standings that name the one before them with the bytes it has
+    "cutFlights",       # flights the newest one ends earlier than one before it did (a merged Re-Fly)
 )
 # Counts of what is wrong. Each needs something it was read from.
 FAULT_FACETS: Tuple[str, ...] = (
@@ -115,6 +116,7 @@ class Standing:
     tree_proofs: Mapping[str, str] = field(default_factory=dict)   # tree file -> SHA-256
     recordings: Tuple[Tuple[str, str, str, str], ...] = ()         # id, tree id, prec, ghost
     milestones: Tuple[Tuple[str, float], ...] = ()                 # id, date
+    ends: Mapping[str, float] = field(default_factory=dict)        # recording id -> its end
 
 
 class _Refused(Exception):
@@ -208,12 +210,13 @@ def read_standing(data: bytes, player: str, seq: int) -> Tuple[Optional[Standing
                 raise _Refused("duplicate:TREE")
             ids.add(tree)
         recordings: List[Tuple[str, str, str, str]] = []
+        ends: Dict[str, float] = {}
         ids = set()
         for row in _rows(node, "RECORDINGS", "REC"):
             rec = _match(row, "id", _SAFE_ID_RE, "unsafe-id")
             tree = _match(row, "tree", _SAFE_ID_RE, "unsafe-id")
             _number(row, "startUT")
-            _number(row, "endUT")
+            ends[rec] = _number(row, "endUT")
             _int(row, "recordingFormatVersion", 0, MAX_SEQ)
             _int(row, "recordingSchemaGeneration", 0, MAX_SEQ)
             prec = "payload/%s.%s.prec" % (rec, _match(row, "prec", _NAME64_RE, "bad-value"))
@@ -236,7 +239,7 @@ def read_standing(data: bytes, player: str, seq: int) -> Tuple[Optional[Standing
     except _Refused as refused:
         return None, str(refused)
     return Standing(seq, prev_seq, prev_hash, slot, newer, tuple(files), proofs,
-                    tuple(recordings), tuple(milestones)), ""
+                    tuple(recordings), tuple(milestones), ends), ""
 
 
 # ---------------------------------------------------------------------------
@@ -451,6 +454,9 @@ def measure(folder_files: Mapping[str, bytes],
             previous = seq
         _measure_payload(facts, files, usable)
         newest = usable[-1] if usable else None
+        facts.values["cutFlights"] = sum(
+            any(end < older.ends.get(rec, end) for older in usable[:-1])
+            for rec, end in (newest.ends.items() if newest else ()))
         for milestone, _ in newest.milestones if newest else ():
             facts.dates[milestone] = facts.dates.get(milestone, 0) + 1
         shared = {rec for rec, _, _, _ in newest.recordings} if newest else set()

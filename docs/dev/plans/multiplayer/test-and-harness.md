@@ -1779,7 +1779,9 @@ In MS-10, not MS-1d (2026-12-22): T-57 is the first run that cannot be checked b
   - It judges the points of each row and each player's sum too, not the holder alone.
   - It does not know rewinds, no retakes, the end date or a tool's mark. T-56's lanes and an end-date
     lane do without it, or it learns the rule first. T-57's stages have it through the generator, which
-    writes the block, report-only, into every campaign lane.
+    writes the block into every campaign lane.
+  - Armed 2026-12-24 in the three campaign lanes, after `_0324` (RCA-1), `_0340` (RCB-1) and `_0356` (RCA-2)
+    read two, four and five awards with four changes of hands and no mismatch.
   - `PARSEK-FAIL(race-board)` for a wrong board; no verdict of its own for one it cannot judge
     (`INVALID(race-parse)`).
 
@@ -1978,6 +1980,9 @@ In MS-3, not MS-1d (2026-12-22): the variants say more once rivals live in the w
     Ana's flight there is built and clean.
   - RACE-27 is seam-only, on CS Flea Probe's pad split: Ana's save, Cora's save (she joins in the lane),
     Ana's again and Cora's again. A Re-Fly is started from the flight scene, as the `InvokeRewind` verb wants.
+    A share before the flight shows that the flight itself is shared, and the new structure facet
+    `cutFlights` that the merge leaves of it only the part before the separation (`supersededShared`
+    cannot see that).
   - Dry-checked by `RaceRetakeLaneLogTests`, with the exchange, the board and the driver's "re-fly" hold.
 
 ### T-57 Both careers to the Mun (stage S5)

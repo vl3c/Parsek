@@ -1142,6 +1142,7 @@ Categories named by `RunTests` steps (`(all)`: a step with no category). 295 lan
 | renderComposition | 7 |
 | flightCensus | 6 |
 | recordings.points | 5 |
+| race.board | 3 |
 | recordings.sampling | 3 |
 | race.sameSession | 1 |
 | race.structure | 1 |
