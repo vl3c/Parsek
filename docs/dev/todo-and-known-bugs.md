@@ -252,11 +252,21 @@ Fix: `LoopStationApproachPlan.SameLeadFraction`: two ramp starts within 1 percen
 
 ---
 
-## ROUTE-SPLIT-STAY-WINDOW-NEVER-CLOSED: a dock whose stay an EVA or another departure split never gets its undock recorded, so the flight cannot become a route [FILED 2026-12-22 with ROUTE-SPLIT-STAY-FREE-CARGO; code read, not seen in a game; OPEN; logistics, medium]
+## ~~ROUTE-SPLIT-STAY-WINDOW-NEVER-CLOSED~~: a dock whose stay an EVA or another departure split never got its undock recorded, so the flight could not become a route [FILED 2026-12-22 with ROUTE-SPLIT-STAY-FREE-CARGO; FIXED 2026-12-24, xUnit `RouteSplitStayTests`, lane RDK-7 authored and never flown; logistics, medium]
 
-- What: `ParsekFlightSplitBrancher` stores a dock's window on the dock's merged recording and completes it at an undock only when that same recording ends there (`RouteProofCapture.TryCompleteLatestRouteConnectionWindow`). After an EVA, a boarding or another ship's undock during the stay, the recording at the undock is a later one with no window.
-- Fix direction: at the undock, walk back the same vessel's ancestry to the newest open window whose two part sets the undock now separates, and complete that one with the undock's time and cargo. It helps new recordings only, so the refusal of ROUTE-SPLIT-STAY-FREE-CARGO stays for old ones.
-- Owed with it: a flight that docks, sends a kerbal out and in, transfers, undocks, delivers at a second vessel and undocks, then reads the route's two stops in Logistics.
+- Cause as filed: the window sits on the dock's merged recording, and only the recording that ends at the undock was looked at. After an EVA, a boarding or another ship's undock that is a later one with no window.
+- Fix: `Logistics/RouteSplitStay.cs` walks back from the undock over the branch points to the newest open window whose two part sets it parts and completes that one (rules: `dock-undock-recording-structure.md` 6.2.1). What a ship that left during the stay took with it is no delivery. The origin bind of a run that starts docked reads the same window, so a delivery at a split stop names no false origin. The analysis, the harvest start and the middle-stop drawing read a window whose undock lies past its recording's end.
+- Still refused, each with a log line: a window whose recording is already committed, a window behind a later dock (a third ship docked during the stay), a part that could hold cargo and left unrecorded, and every flight recorded before the fix. The undock of a ship nobody flies is ROUTE-BACKGROUND-UNDOCK-NOT-READ.
+- For the owner: a landed split stay is played as recorded and not cut to 10 seconds (`split-stay`); no rule covers it.
+- Owed: the first flight of RDK-7.
+
+---
+
+## ROUTE-BACKGROUND-UNDOCK-NOT-READ: the undock of a docked ship the player is not flying closes no dock and reads as no undock [FILED 2026-12-24 with ROUTE-SPLIT-STAY-WINDOW-NEVER-CLOSED; code read, not seen in a game; OPEN; logistics and missions, low]
+
+- What: when a docked pair in the background undocks (the player flies a third ship, or a kerbal outside), `BackgroundRecorder` writes a `JointBreak` branch point with the cause `UNDOCK`. It completes no cargo window, split stay or not, and `RouteBackingMission`, `MissionTripReader`, `MissionStayCuts`, `StationOriginLock` and `VesselIdentity` ask for the type `Undock` only.
+- Seen by the player: such a flight is refused as a route ("Cargo gained with no recorded source"). Nothing is given for free.
+- Fix direction: one question "is this branch an undock" that all these readers ask and that accepts both forms (recorded rows keep theirs), then `RouteSplitStay.TryCompleteWindowAtUndock` at the background split. Closing the window alone would offer a route whose other readers miss the undock.
 
 ---
 

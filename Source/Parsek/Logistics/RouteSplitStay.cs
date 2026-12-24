@@ -1,0 +1,343 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+
+namespace Parsek.Logistics
+{
+    /// <summary>
+    /// A docked stay recorded as several legs. An EVA, a boarding or another ship's undock ends
+    /// the recording that carries the dock's connection window and starts a new one, so the undock
+    /// that ends the stay closes a later leg. This type finds the stay's legs back from that undock
+    /// and completes the window on the leg that carries it. Pure over the tree.
+    ///
+    /// <para>The legs are told by the branch points, never by vessel pid or guid: the merged vessel
+    /// may change both at a split. The way back ends at the first Dock merge, because the pair that
+    /// parts belongs to the newest dock. Past a later dock the cargo of the two sides is no longer
+    /// the dock's own exchange (a payload the ship carried on to a station, a third ship that
+    /// brought or took cargo), so such an older window stays open and the route analysis refuses
+    /// the flight.</para>
+    /// </summary>
+    internal static class RouteSplitStay
+    {
+        private const string Tag = "Flight";
+
+        /// <summary>A window's undock time and its branch point's are one value; the slack covers a
+        /// text round trip.</summary>
+        private const double SameInstantSeconds = 1e-3;
+
+        /// <summary>
+        /// Completes the connection window the undock of <paramref name="undocked"/> (the recording
+        /// it ends) closes: the recording's own open window as always, else the open window on the
+        /// earlier leg of the same docked stay. An undock that does not part the window's two sides
+        /// leaves it open. A window on a committed recording (<paramref name="isCommitted"/>) is
+        /// never written: committed rows do not change. Parts that left the pair during the stay
+        /// count with what they held when they left; when that was not recorded and they could hold
+        /// cargo the window stays open. Returns the recording whose window was completed, else null.
+        /// </summary>
+        internal static Recording TryCompleteWindowAtUndock(
+            RecordingTree tree, Recording undocked, double undockUT,
+            Func<string, bool> isCommitted, params ConfigNode[] undockSnapshots)
+        {
+            if (undocked == null)
+                return null;
+            if (FindOpenWindow(undocked) != null)
+                return RouteProofCapture.TryCompleteLatestRouteConnectionWindow(undocked, undockUT, undockSnapshots)
+                    ? undocked : null;
+
+            List<Recording> legs = CollectLegsBack(tree, undocked, out string end);
+            Recording carrier = null;
+            RouteConnectionWindow window = null;
+            for (int i = 1; i < legs.Count && window == null; i++)
+            {
+                carrier = legs[i];
+                window = FindOpenWindow(carrier);
+            }
+            if (window == null)
+            {
+                ParsekLog.Verbose(Tag,
+                    $"Route window undock completion skipped: no open window recording={undocked.RecordingId ?? "<none>"} " +
+                    $"legsBack={legs.Count - 1} end={end}");
+                return null;
+            }
+
+            string where = $"window={window.WindowId ?? "<none>"} carrier={carrier.RecordingId ?? "<none>"} " +
+                $"undocked={undocked.RecordingId ?? "<none>"} ut={undockUT.ToString("R", CultureInfo.InvariantCulture)}";
+            if (!RouteProofCapture.TryVerifyRoutePartSetsSeparated(undockSnapshots,
+                    window.TransportPartPersistentIds, window.EndpointPartPersistentIds,
+                    out _, out _, out _))
+            {
+                ParsekLog.Verbose(Tag, $"Route window of a split stay stays open: undock does not part its two sides {where}");
+                return null;
+            }
+            if (isCommitted != null && isCommitted(carrier.RecordingId))
+            {
+                ParsekLog.Info(Tag, $"Route window of a split stay stays open: its recording is committed {where}");
+                return null;
+            }
+            if (!TryCollectDepartedParts(tree, legs, carrier, window, undockSnapshots,
+                    out HashSet<uint> missing, out ConfigNode[] departed, out uint unknownPart))
+            {
+                ParsekLog.Info(Tag,
+                    $"Route window of a split stay stays open: a part that could hold cargo left unrecorded {where} " +
+                    $"part={unknownPart.ToString(CultureInfo.InvariantCulture)}");
+                return null;
+            }
+            if (!RouteProofCapture.CompleteRouteConnectionWindow(window, undockUT, undockSnapshots, departed, missing))
+                return null;
+            carrier.MarkFilesDirty();
+            ParsekLog.Info(Tag,
+                $"Route window of a split stay completed: {where} legs={legs.IndexOf(carrier) + 1} " +
+                $"partsLeftDuringStay={missing.Count} departures={departed.Length}");
+            return carrier;
+        }
+
+        /// <summary>
+        /// The windows that witnessed the dock of the pair the undock of <paramref name="undocked"/>
+        /// parts: the recording's own, else the ones of the nearest earlier leg of the stay that were
+        /// open until this undock. Null when none. The start-docked origin bind reads them, because
+        /// a leg after a split opens already docked and would read a delivery as an unknown pickup.
+        /// </summary>
+        internal static List<RouteConnectionWindow> WindowsOfStay(
+            RecordingTree tree, Recording undocked, double undockUT)
+        {
+            if (undocked?.RouteConnectionWindows != null && undocked.RouteConnectionWindows.Count > 0)
+                return undocked.RouteConnectionWindows;
+            List<Recording> legs = CollectLegsBack(tree, undocked, out _);
+            for (int i = 1; i < legs.Count; i++)
+            {
+                List<RouteConnectionWindow> open = legs[i].RouteConnectionWindows?.FindAll(
+                    w => w != null && (!w.IsComplete || Math.Abs(w.UndockUT - undockUT) <= SameInstantSeconds));
+                if (open != null && open.Count > 0)
+                    return open;
+            }
+            return null;
+        }
+
+        // The newest window of rec that has no undock yet.
+        private static RouteConnectionWindow FindOpenWindow(Recording rec)
+        {
+            List<RouteConnectionWindow> windows = rec?.RouteConnectionWindows;
+            for (int i = (windows?.Count ?? 0) - 1; i >= 0; i--)
+            {
+                if (windows[i] != null && !windows[i].IsComplete)
+                    return windows[i];
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// The recordings of one vessel back from <paramref name="last"/> (first in the list) to the
+        /// one a Dock started, or to the first whose predecessor cannot be told. At a merge that is
+        /// no dock (a boarding) the way back is the one parent that is not a kerbal on EVA.
+        /// <paramref name="end"/> names why it stopped.
+        /// </summary>
+        internal static List<Recording> CollectLegsBack(RecordingTree tree, Recording last, out string end)
+        {
+            var legs = new List<Recording>();
+            end = "no-tree";
+            if (tree?.Recordings == null || last == null)
+                return legs;
+            var seen = new HashSet<Recording>();
+            Recording current = last;
+            while (true)
+            {
+                if (!seen.Add(current))
+                {
+                    end = "cycle";
+                    return legs;
+                }
+                legs.Add(current);
+                Recording previous;
+                if (string.IsNullOrEmpty(current.ParentBranchPointId))
+                {
+                    previous = RouteHarvestAnalysis.FindChainPredecessor(tree, current);
+                    end = "first-leg";
+                }
+                else
+                {
+                    BranchPoint bp = tree.BranchPoints?.Find(
+                        b => b != null && string.Equals(b.Id, current.ParentBranchPointId, StringComparison.Ordinal));
+                    if (bp != null && bp.Type == BranchPointType.Dock)
+                    {
+                        end = "dock";
+                        return legs;
+                    }
+                    previous = SingleShipParent(tree, bp);
+                    end = "parent-unknown";
+                }
+                if (previous == null)
+                    return legs;
+                current = previous;
+            }
+        }
+
+        private static Recording SingleShipParent(RecordingTree tree, BranchPoint bp)
+        {
+            Recording found = null;
+            for (int i = 0; bp?.ParentRecordingIds != null && i < bp.ParentRecordingIds.Count; i++)
+            {
+                string id = bp.ParentRecordingIds[i];
+                if (string.IsNullOrEmpty(id) || !tree.Recordings.TryGetValue(id, out Recording parent)
+                    || parent == null || !string.IsNullOrEmpty(parent.EvaCrewName))
+                    continue;
+                if (found != null)
+                    return null;
+                found = parent;
+            }
+            return found;
+        }
+
+        // The parts of the window's two sides that are in neither half of the undock (another ship
+        // that was docked there left, a tank was dropped), each as it was when it left. False when
+        // one of them could hold cargo and no recording of the tree holds it as it left.
+        private static bool TryCollectDepartedParts(
+            RecordingTree tree, List<Recording> legs, Recording carrier, RouteConnectionWindow window,
+            ConfigNode[] undockSnapshots, out HashSet<uint> missing, out ConfigNode[] departed, out uint unknownPart)
+        {
+            unknownPart = 0u;
+            missing = new HashSet<uint>(window.TransportPartPersistentIds);
+            missing.UnionWith(window.EndpointPartPersistentIds);
+            for (int i = 0; i < undockSnapshots.Length; i++)
+                missing.ExceptWith(VesselSnapshotOps.CollectPartPersistentIds(undockSnapshots[i]) ?? new List<uint>());
+            departed = Array.Empty<ConfigNode>();
+            if (missing.Count == 0)
+                return true;
+
+            var legIds = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < legs.Count; i++)
+                legIds.Add(legs[i].RecordingId ?? "");
+            var splits = tree.BranchPoints.FindAll(bp => bp?.ParentRecordingIds != null
+                && bp.ChildRecordingIds != null && bp.UT >= window.DockUT && legIds.Overlaps(bp.ParentRecordingIds));
+            splits.Sort((a, b) => b.UT.CompareTo(a.UT));
+
+            var left = new HashSet<uint>(missing);
+            var found = new List<ConfigNode>();
+            foreach (BranchPoint bp in splits)
+            {
+                foreach (string childId in bp.ChildRecordingIds)
+                {
+                    if (left.Count == 0 || string.IsNullOrEmpty(childId) || legIds.Contains(childId)
+                        || !tree.Recordings.TryGetValue(childId, out Recording child))
+                        continue;
+                    ConfigNode parts = TakeParts(child?.GhostVisualSnapshot, left);
+                    if (parts != null)
+                        found.Add(parts);
+                }
+            }
+            departed = found.ToArray();
+            foreach (uint pid in left)
+            {
+                if (!CouldHoldCargo(carrier.GhostVisualSnapshot, pid))
+                    continue;
+                unknownPart = pid;
+                return false;
+            }
+            return true;
+        }
+
+        // The parts of the snapshot that are in wanted, taken out of wanted; null when none.
+        private static ConfigNode TakeParts(ConfigNode snapshot, HashSet<uint> wanted)
+        {
+            if (snapshot == null)
+                return null;
+            ConfigNode taken = null;
+            foreach (ConfigNode part in snapshot.GetNodes("PART"))
+            {
+                if (!VesselSnapshotOps.TryGetPartPersistentId(part, out uint pid) || !wanted.Remove(pid))
+                    continue;
+                if (taken == null)
+                    taken = new ConfigNode("VESSEL");
+                taken.AddNode(part);
+            }
+            return taken;
+        }
+
+        // Read from the docked pair as it was at the dock; a pair or a part it does not hold is
+        // told as one that could.
+        private static bool CouldHoldCargo(ConfigNode dockedPair, uint pid)
+        {
+            var one = new HashSet<uint> { pid };
+            List<uint> parts = VesselSnapshotOps.CollectPartPersistentIds(dockedPair);
+            if (parts == null || !parts.Contains(pid))
+                return true;
+            return RouteHarvestAnalysis.HasResourceStorage(VesselSnapshotOps.ExtractResourceManifest(dockedPair, one))
+                || (VesselSnapshotOps.ExtractInventoryPayloadItems(dockedPair, one)?.Count ?? 0) > 0;
+        }
+
+        /// <summary>
+        /// True when <paramref name="window"/>, carried by <paramref name="carrier"/>, was closed by
+        /// an undock of the flight whose recordings are <paramref name="path"/>. A window whose
+        /// undock lies past its recording's end was closed on a later leg; when that leg is not on
+        /// the path (a Re-Fly from the middle of the stay replaced it) the undock never happened in
+        /// this flight and the window reads as open. True when the tree holds no undock at that time
+        /// to tell by. Pure.
+        /// </summary>
+        internal static bool IsClosedOnPath(
+            RecordingTree tree, ICollection<string> path, Recording carrier, RouteConnectionWindow window)
+        {
+            if (window == null || !window.IsComplete)
+                return false;
+            if (tree?.BranchPoints == null || path == null || carrier == null
+                || carrier.EndUT >= window.UndockUT - SameInstantSeconds)
+                return true;
+            bool sawUndock = false;
+            foreach (BranchPoint bp in tree.BranchPoints)
+            {
+                if (!IsUndockAt(bp, window.UndockUT))
+                    continue;
+                sawUndock = true;
+                foreach (string parentId in bp.ParentRecordingIds)
+                {
+                    if (parentId != null && path.Contains(parentId))
+                        return true;
+                }
+            }
+            return !sawUndock;
+        }
+
+        /// <summary>
+        /// The legs of the docked stay the window of <paramref name="dockUT"/> records, in time
+        /// order, with the undock that ended it; null when the stay was not split
+        /// (<paramref name="docked"/>, the dock's own recordings, reach that undock), when it has no
+        /// recorded undock, or when the legs cannot be followed back to <paramref name="docked"/>.
+        /// Pure.
+        /// </summary>
+        internal static List<Recording> FindSplitStayLegs(
+            RecordingTree tree, List<Recording> docked, double dockUT, out BranchPoint undock)
+        {
+            undock = null;
+            if (tree?.BranchPoints == null || docked == null)
+                return null;
+            foreach (Recording rec in docked)
+            {
+                RouteConnectionWindow window = rec?.RouteConnectionWindows?.Find(
+                    w => w != null && w.IsComplete && Math.Abs(w.DockUT - dockUT) <= SameInstantSeconds);
+                if (window == null)
+                    continue;
+                foreach (BranchPoint bp in tree.BranchPoints)
+                {
+                    if (!IsUndockAt(bp, window.UndockUT))
+                        continue;
+                    foreach (string parentId in bp.ParentRecordingIds)
+                    {
+                        if (string.IsNullOrEmpty(parentId)
+                            || !tree.Recordings.TryGetValue(parentId, out Recording parent)
+                            || docked.Contains(parent))
+                            continue;
+                        List<Recording> legs = CollectLegsBack(tree, parent, out _);
+                        if (!legs.Contains(rec))
+                            continue;
+                        legs.Reverse();
+                        undock = bp;
+                        return legs;
+                    }
+                }
+            }
+            return null;
+        }
+
+        private static bool IsUndockAt(BranchPoint bp, double ut)
+            => bp != null && bp.Type == BranchPointType.Undock && bp.ParentRecordingIds != null
+                && Math.Abs(bp.UT - ut) <= SameInstantSeconds;
+    }
+}

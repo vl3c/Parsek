@@ -151,6 +151,10 @@ namespace Parsek.Logistics
         /// a landed stay, in degrees; NaN when it was not or could not be measured.</summary>
         public double TurnedDegrees = double.NaN;
 
+        /// <summary>Another event (an EVA, another ship leaving) split a landed stay into several
+        /// recordings (<see cref="RouteSplitStay"/>). Its movement is not measured.</summary>
+        public bool Split;
+
         /// <summary>The section 4 row the stay falls in (a <c>Row*</c> token), "-" when none.</summary>
         public string Row = "-";
 
@@ -188,7 +192,10 @@ namespace Parsek.Logistics
     /// <para>Where the tree holds a stay: the window is captured on the dock-merged child, the
     /// combined vessel's recording, which runs from the dock to the undock (an optimizer cut
     /// inside the stay leaves the earlier part on a chain sibling and moves the window to the
-    /// later one), so the stay's pieces are the window's carrier and its chain siblings.</para>
+    /// later one), so the stay's pieces are the window's carrier and its chain siblings. An EVA or
+    /// another ship leaving ends that recording before the undock; the later legs are not read:
+    /// a landed stay is then kept as recorded (<see cref="RouteDockedStay.Split"/>), and in orbit
+    /// the lap and the laps on rails come from the first leg alone.</para>
     /// </summary>
     internal static class RouteDockedStays
     {
@@ -223,6 +230,10 @@ namespace Parsek.Logistics
         /// <summary>A landed stay's movement is only known when its recorded places start and end
         /// within this many seconds of the dock and the undock: half the pause of a stop.</summary>
         internal const double MovementEdgeSeconds = 5.0;
+
+        /// <summary>A stay whose recordings end at least this many seconds before its undock went on
+        /// in other recordings; a sampling gap at the undock is shorter.</summary>
+        internal const double SplitStayGapSeconds = 1.0;
 
         internal const string RowNone = "-";
         internal const string RowLandedGround = "landed-ground";
@@ -772,11 +783,17 @@ namespace Parsek.Logistics
         /// NaN, which keeps the stay, when the body's radius is unknown, when the recorded places
         /// do not reach from near the dock to near the undock (<see cref="MovementEdgeSeconds"/>),
         /// when a stretch holds only offsets from another vessel, which say nothing about the
-        /// ground, or when a place or a rotation is no number.
+        /// ground, when a place or a rotation is no number, or when the stay is split.
         /// </summary>
         private static void MeasureMovement(
             List<Recording> pieces, RouteDockedStay stay, Func<string, double> bodyRadius)
         {
+            double lastEndUT = double.NegativeInfinity;
+            for (int p = 0; p < pieces.Count; p++)
+                lastEndUT = Math.Max(lastEndUT, pieces[p].EndUT);
+            stay.Split = lastEndUT > stay.DockUT && lastEndUT < stay.UndockUT - SplitStayGapSeconds;
+            if (stay.Split)
+                return;
             if (!TryLookup(bodyRadius, stay.BodyName, out double radius) || !(radius > 0.0))
                 return;
             var places = new List<TrajectoryPoint>();

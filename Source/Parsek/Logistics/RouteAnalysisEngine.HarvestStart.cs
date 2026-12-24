@@ -173,7 +173,8 @@ namespace Parsek.Logistics
                 for (int i = 0; i < rec.RouteConnectionWindows.Count; i++)
                 {
                     RouteConnectionWindow open = rec.RouteConnectionWindows[i];
-                    if (open == null || open.IsComplete || double.IsNaN(open.DockUT))
+                    if (open == null || double.IsNaN(open.DockUT)
+                        || RouteSplitStay.IsClosedOnPath(tree, carrierLine, rec, open))
                         continue;
                     RouteConnectionWindow later = ordered.Find(
                         w => w.Window.DockUT > open.DockUT && CameFromOpenDock(open, w.Window)).Window;

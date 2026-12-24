@@ -2676,6 +2676,12 @@ namespace Parsek.Logistics
                 }
                 cur = FindChainSuccessor(tree, cur);
             }
+            List<Recording> splitStay = RouteSplitStay.FindSplitStayLegs(tree, docked, dockUT, out BranchPoint lastUndock);
+            if (splitStay != null)
+            {
+                docked = splitStay;
+                undock = lastUndock;
+            }
 
             // Station parts the docked stretch hides.
             HashSet<uint> stationParts = FindStationPartPids(
@@ -2689,8 +2695,35 @@ namespace Parsek.Logistics
                 }
             }
 
-            // The station's leg after the undock.
+            // A ship that was docked at the station and left during the stay is made of parts the
+            // docked stretch hides, so its own flight is not drawn either.
             int stationLegs = 0;
+            for (int d = 0; splitStay != null && stationParts != null && d < docked.Count - 1; d++)
+            {
+                BranchPoint left = FindChildBranchPoint(tree, docked[d]);
+                if (left == null || left.Type != BranchPointType.Undock || left.ChildRecordingIds == null)
+                    continue;
+                var leavingLegs = new HashSet<string>(StringComparer.Ordinal);
+                for (int c = 0; c < left.ChildRecordingIds.Count; c++)
+                {
+                    string childId = left.ChildRecordingIds[c];
+                    if (string.IsNullOrEmpty(childId) || transporterLine.Contains(childId))
+                        continue;
+                    List<uint> parts = VesselSnapshotOps.CollectPartPersistentIds(
+                        FindRecording(tree, childId)?.GhostVisualSnapshot);
+                    if (parts == null || parts.Count == 0 || !stationParts.IsSupersetOf(parts))
+                        continue;
+                    CollectDescendantRecordingIds(tree, childId, leavingLegs, transporterLine);
+                    stationLegs++;
+                }
+                if (leavingLegs.Count > 0)
+                {
+                    result.StationLegRecordingIds.UnionWith(leavingLegs);
+                    stationLegsByUndock.Add(new KeyValuePair<double, HashSet<string>>(left.UT, leavingLegs));
+                }
+            }
+
+            // The station's leg after the undock.
             if (undock != null && undock.ChildRecordingIds != null)
             {
                 bool transporterContinues = false;

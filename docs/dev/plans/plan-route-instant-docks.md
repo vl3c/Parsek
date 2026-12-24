@@ -618,7 +618,8 @@ measured per landed stay (`RouteDockedStay.MovedMeters`), and past `RouteStayCut
 the `Docked stay cuts:` line. A pair that turned on the spot is kept the same way: its heading would snap
 over the cut. The farthest it turned from its rotation at the dock is `RouteDockedStay.TurnedDegrees`, the
 limit `RouteStayCuts.MaxDockedTurnDegrees` (5 degrees; the relay fixture's parked pair settles by 1.5).
-A stay whose places or rotations were not recorded over the ground is `movement-unread`.
+A stay whose places or rotations were not recorded over the ground is `movement-unread`. A landed stay an EVA
+or another departure split is played as recorded, `split-stay`; the owner has not ruled on it.
 
 **When the stays cannot be read.** The plan is asked for every rendered frame. A body that does not resolve
 (not loaded yet, or its planet pack removed) leaves the plan unknown and is remembered with the plan's key:

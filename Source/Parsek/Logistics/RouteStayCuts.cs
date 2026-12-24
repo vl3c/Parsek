@@ -127,6 +127,8 @@ namespace Parsek.Logistics
         internal const string KeptOverlap = "overlaps-another-stay";
         internal const string KeptMoved = "moved-while-docked";
         internal const string KeptMovementUnread = "movement-unread";
+        // A loop plays such a stay as recorded too: the kerbal or the other ship is seen in it.
+        internal const string KeptSplit = "split-stay";
         internal const string KeptPerLaunch = "timed-per-launch";
         internal const string KeptOtherStation = "not-the-timed-station";
         internal const string KeptFlightAround = "flight-before-and-after";
@@ -256,6 +258,8 @@ namespace Parsek.Logistics
                 return KeptOutsideRun;
             if (stay.DockUT < freeFromUT)
                 return KeptOverlap;
+            if (stay.Split)
+                return KeptSplit;
             if (double.IsNaN(stay.MovedMeters) || double.IsNaN(stay.TurnedDegrees))
                 return KeptMovementUnread;
             if (stay.MovedMeters > MaxDockedMovementMeters || stay.TurnedDegrees > MaxDockedTurnDegrees)

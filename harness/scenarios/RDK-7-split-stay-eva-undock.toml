@@ -1,0 +1,137 @@
+# =============================================================================
+# RDK-7: A DOCKED STAY SPLIT BY A KERBAL WHO WENT OUT AND CAME BACK IS CLOSED BY THE
+# UNDOCK (todo ROUTE-SPLIT-STAY-WINDOW-NEVER-CLOSED; before it the dock's window stayed
+# open and the flight was refused as a route).
+#
+# NOT YET FLOWN (authored 2026-12-24). Every log pattern was dry-checked against a line
+# built from its C# format string.
+#
+# THE HOST AND THE DOCK: SD-1's. `bdock-second-dock-recorded` boots on the docked Station +
+# Kerbal X pair (pid 3620499050); mission `d5_redock` undocks it and docks the halves
+# together again, so the dock and its cargo window are recorded in this flight, on a
+# recording no committed tree holds.
+#
+# AFTER THE MISSION, a player's steps:
+#   (a) Bob leaves the Station's pod and boards it again: an EVA and a Board branch, so the
+#       undock below ends the THIRD leg of the stay and the window sits on the first.
+#   (b) 50 LiquidFuel from the Station's Rockomax16.BW (704 aboard, the only other tank with
+#       any) into the Kerbal X's (part pid 1883198940, 426 of 720).
+#   (c) The undock.
+# The recorder flew the Station's half into the dock, so the Station is the window's
+# transport side: transport -50, endpoint +50.
+#
+# WHAT IT GATES: the window's recording named at the dock is the one completed at the undock
+# (a back-reference), over legs=3, with the 50 units on both sides, and the undock's own line.
+# The two-stop route such a flight makes is covered by RouteSplitStayTests; a second
+# station would add a rendezvous to this lane and prove nothing more about the capture.
+#
+# FAST-LANE CHECKLIST: 1 reuse: SD-1's host and mission; the steps are not added to SD-1
+#   because its armed structure windows and its Docked / Orbiting endings are that lane's
+#   claim. 2 no idle waits (the RecordingState steps after the undock are the frame settle the
+#   deferred undock branch needs, as in CX-1). 3 minimal dwells: EvaExit's 5 s settle. 4-5 no
+#   burns, no coasts. 6 the mission fails fast by itself. 7 count is a window until the first
+#   flight: SD-1's 34 plus the EVA's two, the Board's one and the undock's two is 39.
+#   8 tier operator until the first green flight. 9 flight_efficiency.py owed.
+# =============================================================================
+schema = 1
+id = "RDK-7-split-stay-eva-undock"
+tier = "operator"
+description = "RDK-7 (todo ROUTE-SPLIT-STAY-WINDOW-NEVER-CLOSED): SD-1's docked pair is undocked and docked together again, Bob goes out and boards the Station again, 50 LiquidFuel go to the other half and the pair undocks; the dock's cargo window, three recordings back, must be completed with that undock's time and cargo."
+instanceProfile = "stock-minimal"
+tags = ["RDK-7", "dock", "undock", "redock", "eva", "board", "logistics", "route-proof", "mechjeb",
+        "kerbin", "sandbox", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/bdock-second-dock-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind    = "autopilot"
+mission = "d5_redock"
+
+# `steps` MUST stay in the [driver] table, ABOVE the [driver.missionParams] header.
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  # LOAD-BEARING: an undock that leaves the window open logs why at Verbose.
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },     expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnEva", value = "true" },    expect = "OK" },
+  { phase = "mission",      expect = "MISSION-OK", budget = 2400 },
+  { cmd = "MissionMark",    args = { label = "rdk7-docked" },                       expect = "OK" },
+  # (a) Out and back in.
+  { cmd = "EvaExit",        args = { kerbal = "Bob Kerman", settleSeconds = "5" },  expect = "OK", budget = 120 },
+  { cmd = "EvaBoard",       args = { targetPid = "3620499050" },                    expect = "OK", budget = 120 },
+  { cmd = "RecordingState",                                                         expect = "OK" },
+  # (b) The transfer into the Kerbal X's tank.
+  { cmd = "PartAction",     args = { button = "transfer", part = "Rockomax16.BW", partPid = "1883198940", resource = "LiquidFuel", amount = "50" }, label = "tr", expect = "OK" },
+  # (c) The undock, and the frames its deferred branch needs.
+  { cmd = "PartAction",     args = { button = "undock" }, label = "und",            expect = "OK" },
+  { cmd = "RecordingState",                                                         expect = "OK" },
+  { cmd = "RecordingState",                                                         expect = "OK" },
+  { cmd = "RecordingState",                                                         expect = "OK" },
+  { cmd = "RecordingState",                                                         expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "rdk7-undocked" },                     expect = "OK" },
+  { cmd = "CommitTree",                                                             expect = "OK", budget = 120 },
+  { cmd = "RecordingState",                                                         expect = "OK" },
+  { cmd = "FlushAndQuit",                                                           expect = "OK" },
+]
+
+[driver.missionParams]
+# SD-1's values, unchanged.
+craftName              = "Kerbal X"
+startSettleSeconds     = 10
+startTimeoutSeconds    = 60
+undockTimeoutSeconds   = 120
+backoffSeconds         = 20
+targetTimeoutSeconds   = 60
+settleSeconds          = 10
+dockSpeedMetersPerSec  = 0.5
+dockTimeoutSeconds     = 1800
+dockNoProgressSeconds  = 120
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 37, max = 41 }
+
+[expectations.recordings.structure]
+# REPORT-ONLY until the windows are read off the first green run. SD-1's branch points plus the
+# EVA, the Board and the second undock.
+gating       = false
+trees        = { min = 3, max = 3 }
+branchPoints = { Dock = { min = 3, max = 3 }, Undock = { min = 3, max = 3 }, EVA = { min = 1, max = 1 }, Board = { min = 1, max = 1 } }
+
+[expectations.logContracts]
+required = [
+  # The redock's window, the trip outside, and the undock that closes that very window.
+  "(?s)Route proof dock window captured: child=([0-9a-f]+) window=(\\S+) .*?MISSIONMARK label=rdk7-docked .*?Tree branch created: type=EVA, .*?Tree merge created: type=Board, .*?Route window of a split stay completed: window=\\2 carrier=\\1 undocked=[0-9a-f]+ ut=[0-9.]+ legs=3 partsLeftDuringStay=0 departures=0",
+  "Route window delta: .* transportDelta=\\[[^\\]]*LiquidFuel=-50\\.0",
+  "Route window delta: .* endpointDelta=\\[[^\\]]*LiquidFuel=\\+50\\.0",
+  "Route proof dock window completed on undock: parent=[0-9a-f]+ ut=[0-9.]+ windowRecording=[0-9a-f]+",
+  "evaboard complete kerbal=Bob Kerman boardedPid=3620499050",
+  "partaction applied button=transfer pid=3620499050 [^\\r\\n]* resource=LiquidFuel moved=50\\.0000 ",
+  "partaction applied button=undock pid=3620499050 ",
+  "committree committed=true",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "Route window of a split stay stays open",
+  "partaction rejected",
+  "evaboard refused",
+  "evaexit refused",
+]
+
+[runtime]
+# SD-1's 3600 plus two SetSetting / MissionMark steps, EvaExit and EvaBoard at 120, the transfer,
+# the undock and the state reads on the default budget.
+budgetSeconds = 5400
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""
