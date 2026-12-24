@@ -2576,6 +2576,13 @@ Owed:
   (`_0054`, `_0110`, `_0127`, at 2a847a267). Bob's money and science at site 2 were enough, and the capsule
   gave as many recordings as at the stock site.
 - **Next:** the structure facets are armed after a second reading run.
+- **A capsule lost on the way home from the Mun (mission script, not Parsek):** RCA-2 `2026-12-24_0630` lost
+  its pod at 52 km and landed the next one (`_0641_a2`); the only loss in 34 archived returns. After the
+  service stage is dropped nothing held the pod's attitude, so it met the air nose first (166 degrees off)
+  and lived only when the air turned it in time: 120 degrees off at 52.06 km in the lost run, 48 degrees at
+  51.8 km in the landed one. Every Mun return (CS-5, CS-6, CS-6c, CS-7 and their RCA / RCB lanes) now turns
+  the heat shield forward above the atmosphere, before the first hop down, and holds it to the chute
+  (`B4Params.shield_forward`). Owed: a flight with it.
 - **The later lanes:** RCB-2 to RCB-5 and RCA-3 to RCA-5 (T-57) are written 2026-12-24 and not flown;
   RCA-2's patterns after its flight are armed with them (`gate`). The whole ladder is about 3.5 hours in
   turn on one leased stock-tree copy. T-56's rewind and Re-Fly
@@ -2781,8 +2788,8 @@ was changed since, is taken for another computer's: the own one gets a second nu
 goes on with the next load. A rival who took the other computer's file of a number goes by the right ones again from the second
 standing after it.
 
-Open, found by the simulator, and there without this change too: seeds 460 and 517 of `LongRace` (`clutter`:
-`rivals/<id>/incoming/<seq>.pstd` of a second look that was cut off stays; the import's, MP-RIVAL-CLEANUP).
+~~Seeds 460 and 517 of `LongRace` (`clutter`: `rivals/<id>/incoming/<seq>.pstd` of a second look that was cut off
+stays)~~: fixed 2026-12-23 by the import (MP-RIVAL-CLEANUP); both seeds run in `WhateverHappens_TheRulesHold` and pass.
 
 ~~Seeds 3292 (`look`) and 6574 (`vanished`) of `Meddled`~~ FIXED 2026-12-24 (branch `mp/fix-older-save-look`): the player looked at an
 older save while this PC's own copy of an earlier standing was damaged. That standing alone said that the flights of the older save

@@ -61,7 +61,8 @@ class _FakeAutoPilot(object):
 def _perform(action, refuse=False):
     ap = _FakeAutoPilot(refuse)
     vessel = types.SimpleNamespace(auto_pilot=ap, control=types.SimpleNamespace(),
-                                   orbital_reference_frame="ORBITAL")
+                                   orbital_reference_frame="ORBITAL",
+                                   surface_velocity_reference_frame="AIRFLOW")
     c = mission_runner.KrpcMissionControl()
     c._conn = types.SimpleNamespace(
         space_center=types.SimpleNamespace(active_vessel=vessel))
@@ -87,6 +88,13 @@ class RetroSlewTests(unittest.TestCase):
         self.assertEqual((15.0, 15.0, 15.0), ap.deceleration_time)
         self.assertEqual((0.0, -1.0, 0.0), ap.target_direction)
         self.assertTrue(any("stopping_time=3.00 s" in l for l in lines))
+
+    def test_the_reentry_turn_points_the_shield_along_the_airflow(self):
+        ap, lines = _perform(Action(mlib.ACTION_AP_POINT_SHIELD_FORWARD))
+        self.assertEqual("AIRFLOW", ap.reference_frame)
+        self.assertEqual((0.0, -1.0, 0.0), ap.target_direction)
+        self.assertEqual("default", ap.engaged_with)
+        self.assertEqual([], lines)
 
     def test_without_the_key_krpcs_default_is_left_alone(self):
         ap, lines = _perform(Action(mlib.ACTION_AP_POINT_RETROGRADE))

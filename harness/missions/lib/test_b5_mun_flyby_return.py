@@ -435,7 +435,56 @@ class FallAndHomeTests(unittest.TestCase):
         st, a = mlib.mfr_decide(st, snap(ut=1003.0, altitude=9.0e6, vertical_speed=-50.0))
         self.assertTrue(st.fall_done)
         self.assertIn("unreadable", st.fall_skip_reason)
+        self.assertEqual([mlib.ACTION_AP_POINT_SHIELD_FORWARD], _kinds(a))
+        st, a = mlib.mfr_decide(st, snap(ut=1004.0, altitude=9.0e6, vertical_speed=-50.0,
+                                         ap_error=1.0))
         self.assertEqual([mlib.ACTION_WARP_TO], _kinds(a))
+
+    def _fallen(self):
+        """Just off the fall, 900 km up, with the shield turn commanded at UT 1003."""
+        st, a = mlib.mfr_decide(_at(mlib.MFR_HOME, fall_done=True),
+                                snap(ut=1003.0, altitude=900000.0, vertical_speed=-2000.0))
+        self.assertEqual([Action(mlib.ACTION_AP_POINT_SHIELD_FORWARD)], a)
+        return st
+
+    def _falling(self, st, ut, **kw):
+        kw.setdefault("altitude", 890000.0)
+        return mlib.mfr_decide(st, snap(ut=ut, vertical_speed=-2000.0, **kw))
+
+    def test_no_hop_starts_before_the_shield_is_forward(self):
+        st = self._fallen()
+        # The frame that commanded the turn still reads the error from before it.
+        st, a = self._falling(st, 1003.0, ap_error=0.0)
+        self.assertEqual([], a)
+        for ut, error in ((1004.0, 166.0), (1010.0, -80.0), (1015.0, float("nan"))):
+            st, a = self._falling(st, ut, ap_error=error)
+            self.assertEqual([], a)
+        st, a = self._falling(st, 1020.0, ap_error=-9.0)
+        self.assertEqual([Action(mlib.ACTION_WARP_TO, 1020.0 + st.home.params.warp_hop_seconds)],
+                         a)
+        # Once turned, a later reading never holds the hops again.
+        st, a = self._falling(st, 1140.0, altitude=600000.0, ap_error=40.0)
+        self.assertEqual([mlib.ACTION_WARP_TO], _kinds(a))
+
+    def test_a_pod_that_will_not_turn_hops_after_the_bound(self):
+        st = self._fallen()
+        st, a = self._falling(st, 1062.0, ap_error=120.0)
+        self.assertEqual([], a)
+        st, a = self._falling(st, 1063.0, ap_error=120.0)
+        self.assertEqual([mlib.ACTION_WARP_TO], _kinds(a))
+
+    def test_the_hold_lasts_to_the_chute(self):
+        st, _ = self._falling(self._fallen(), 1010.0, ap_error=2.0)
+        st, a = self._falling(st, 1400.0, altitude=40000.0, situation="FLYING")
+        self.assertEqual([], a)
+        low = st.home.params.chute_deploy_alt - 1.0
+        st, a = self._falling(st, 1500.0, altitude=low, situation="FLYING")
+        self.assertEqual([mlib.ACTION_AP_DISENGAGE, mlib.ACTION_DEPLOY_CHUTE], _kinds(a))
+
+    def test_a_plain_b4_return_does_not_turn(self):
+        self.assertTrue(_params().home.shield_forward)
+        self.assertFalse(mlib.b4_params_from_dict(
+            mlib.mfr_home_param_dict(PARAMS)).shield_forward)
 
     def test_b4s_splashdown_is_the_clean_terminal(self):
         st = _at(mlib.MFR_HOME, fall_done=True)
