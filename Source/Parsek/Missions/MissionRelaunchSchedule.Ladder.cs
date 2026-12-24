@@ -522,10 +522,11 @@ namespace Parsek
 
         // True when every strict station is inside its tolerance at step k of a grid with a first leg
         // `firstLegSeconds` longer than recorded and the later waits; with `firstLeg` only those no
-        // later wait moves are asked, with `laterOnly` only the others.
+        // later wait moves are asked, with `laterOnly` only the others. A launch `announced` before
+        // keeps its time inside the whole tolerance.
         private bool LadderStrictWithin(
             StationLadderGrid grid, long k, double firstLegSeconds, long[] later, bool firstLeg = false,
-            bool laterOnly = false, LadderCircling back = null)
+            bool laterOnly = false, LadderCircling back = null, bool announced = false)
         {
             StationLadderStrict[] strict = ladder.Strict;
             for (int j = 0; j < strict.Length; j++)
@@ -534,7 +535,8 @@ namespace Parsek
                     continue;
                 ladderProbes++;
                 double err = LadderStrictError(grid, k, firstLegSeconds, later, strict[j], back);
-                if (double.IsNaN(err) || Math.Abs(err) > strict[j].ToleranceSeconds)
+                if (!(err <= strict[j].ToleranceSeconds)
+                    || !(-err <= (announced ? strict[j].ToleranceSeconds : strict[j].LateLimitSeconds)))
                     return false;
             }
             return true;
@@ -811,7 +813,7 @@ namespace Parsek
                     return noCircling;
             }
             double firstLeg = LadderFirstLegSeconds(laps, circling);
-            if (!onD && !LadderStrictWithin(grid, kNew, firstLeg, null, firstLeg: true))
+            if (!onD && !LadderStrictWithin(grid, kNew, firstLeg, null, firstLeg: true, announced: true))
                 return "a strict station is out of tolerance under the new reading";
             long[] later = null;
             LadderCircling back = null;
@@ -822,7 +824,7 @@ namespace Parsek
                 if (announcedBack != null)
                     back = LadderRetimeCirclingBack(announcedBack, grid, kNew, firstLeg, later);
                 if (announcedBack != null && back == null
-                    || !LadderStrictWithin(grid, kNew, firstLeg, later, back: back))
+                    || !LadderStrictWithin(grid, kNew, firstLeg, later, back: back, announced: true))
                 {
                     back = null;
                     if (LadderSearchLeg(grid, kNew, firstLeg, out long[] again, out LadderCircling againBack))

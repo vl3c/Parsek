@@ -2095,6 +2095,7 @@ namespace Parsek
         bool IPlaybackTrajectory.PlaybackEnabled => GhostVisible;
         bool IPlaybackTrajectory.IsDebris => IsDebris;
         string IPlaybackTrajectory.ParentAnchorRecordingId => ParentAnchorRecordingId;
+        string IPlaybackTrajectory.StartSituation => StartSituation;
         string IPlaybackTrajectory.TerminalOrbitBody => TerminalOrbitBody;
         double IPlaybackTrajectory.TerminalOrbitSemiMajorAxis => TerminalOrbitSemiMajorAxis;
         double IPlaybackTrajectory.TerminalOrbitEccentricity => TerminalOrbitEccentricity;

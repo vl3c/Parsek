@@ -82,7 +82,8 @@ namespace Parsek.Tests
                 foreach (double w in waits)
                 {
                     double sum = s.Sum + laps + rest + w;
-                    if (met.Skip(solve >= 0 ? 1 : 0).Any(m => Math.Abs(Wrap(sum + m.BiasSeconds - bias, m.PeriodSeconds)) > m.ToleranceSeconds))
+                    if (met.Skip(solve >= 0 ? 1 : 0).Any(m => Wrap(sum + m.BiasSeconds - bias, m.PeriodSeconds) > m.ToleranceSeconds
+                            || Wrap(sum + m.BiasSeconds - bias, m.PeriodSeconds) < -m.LateLimitSeconds))
                         continue;
                     var next = new State { Sum = sum, Steps = (long[])s.Steps.Clone(), Seconds = (double[])s.Seconds.Clone() };
                     next.Key.AddRange(s.Key);
@@ -292,7 +293,7 @@ namespace Parsek.Tests
                     meetings.Add(new WaitMeeting
                     {
                         Role = leg == 0 && j == 0 ? WaitRole.Destination : r.Next(2) == 0 ? WaitRole.Return : WaitRole.Next,
-                        UT = ut, PeriodSeconds = Num(100, 400), BiasSeconds = Num(-150, 150), ToleranceSeconds = Num(5, met == 2 ? 60 : 25),
+                        UT = ut, PeriodSeconds = Num(100, 400), BiasSeconds = Num(-150, 150), ToleranceSeconds = Num(5, met == 2 ? 60 : 25), LateLimitSeconds = Num(0, 30),
                         Strict = true, AfterPlace = places.Count - 1,
                     });
             }
@@ -362,7 +363,7 @@ namespace Parsek.Tests
                     double played = Enumerable.Range(1, m.AfterPlace).Sum(i => c.Steps[i] * input.Places[i].StepSeconds + c.Seconds[i]);
                     double error = Wrap(ut - input.UT0 + played + m.BiasSeconds, m.PeriodSeconds);
                     Assert.True(Math.Abs(Wrap(error - c.Errors[j], m.PeriodSeconds)) < 1e-6, at + "error " + j);
-                    Assert.True(rung4 || Math.Abs(error) <= m.ToleranceSeconds + 1e-6, at + "meeting " + j + " missed");
+                    Assert.True(rung4 || error <= m.ToleranceSeconds + 1e-6 && -error <= m.LateLimitSeconds + 1e-6, at + "meeting " + j + " missed");
                 }
             }
             Assert.True(solved > 80 && none > 10 && free > 5 && onDestination > 10 && laterLegs > 30 && unmet > 0,
@@ -396,7 +397,7 @@ namespace Parsek.Tests
                 Meetings = ladder.Strict.Select(s => new WaitMeeting
                 {
                     Role = s.Role == StationRole.Return ? WaitRole.Return : WaitRole.Destination, Pid = s.StationPid, UT = s.DockUT,
-                    PeriodSeconds = s.PeriodSeconds, BiasSeconds = s.BiasSeconds, ToleranceSeconds = s.ToleranceSeconds,
+                    PeriodSeconds = s.PeriodSeconds, BiasSeconds = s.BiasSeconds, ToleranceSeconds = s.ToleranceSeconds, LateLimitSeconds = s.LateLimitSeconds,
                     Strict = true, AfterPlace = places.Count - 1,
                 }).ToList(),
             };

@@ -543,7 +543,7 @@ Derived from seam verbs: rewind-to-launch `InvokeRewindToLaunch`; re-fly `Invoke
 | warp | 558 | V 36, FW 35, PP 33, RW 29, LSD 21, MRW 21, LAB 19, QL 19, EVA 18 +127 |
 | physics-warp | 25 | QL 5, ASR 4, MRW 4, PWR 3, RF 2, CA 1, FAR 1, FXC 1, L 1, SPW 1 +2 |
 | time-jump | 199 | V 50, RVR 19, FW 13, LP 10, RF 9, TP 8, IR 7, QL 7, MINE 6, GUI 5 +36 |
-| scene-change | 323 | V 32, RW 29, QL 16, MRW 15, CS 11, RF 11, IR 9, LAB 9, RLH 9 +92 |
+| scene-change | 322 | V 32, RW 29, QL 16, MRW 15, CS 11, RF 11, IR 9, LAB 9, RLH 9 +91 |
 | vessel-switch | 45 | FLY 7, S 5, CI 3, EVA 3, FW 3, RLH 3, ASR 2, MINE 2, RSQ 2, SWC 2 +12 |
 | new-game | 3 | CS 2, SWS 1 |
 | (none) | 251 | H 70, B 40, GUI 22, L 16, V 12, GS 7, S 7, MC 5, PP 5, EVA 4, LT 4 +37 |
@@ -555,7 +555,7 @@ Lanes per body (rows) per timeline operation (columns). `-` is zero: a body neve
 | body | lanes | rewind-to-launch | re-fly | revert | reload | save | warp | physics-warp | time-jump | scene-change | vessel-switch | new-game |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Kerbin | 703 | 147 | 62 | 21 | 214 | 355 | 455 | 23 | 96 | 267 | 39 | - |
-| Mun | 109 | 42 | 12 | 7 | 28 | 68 | 83 | - | 24 | 65 | 2 | 1 |
+| Mun | 109 | 42 | 12 | 7 | 28 | 68 | 83 | - | 24 | 64 | 2 | 1 |
 | Minmus | 23 | - | - | - | 2 | 4 | 11 | 1 | 13 | 2 | - | - |
 | Moho | 5 | - | - | - | - | 1 | 3 | - | 3 | 1 | - | - |
 | Eve | 13 | - | - | - | 4 | 4 | 4 | - | 7 | 4 | 1 | - |
@@ -619,7 +619,7 @@ Lanes per family (rows) per timeline operation (columns).
 | EX | 2 | 1 | - | - | 1 | 1 | 2 | - | - | - | - | - |
 | FAR | 6 | 2 | - | 1 | 3 | 4 | 4 | 1 | - | 3 | 1 | - |
 | FFC | 1 | 1 | - | - | - | 1 | 1 | - | 1 | 1 | - | - |
-| FFL | 6 | - | - | - | 1 | 1 | 6 | - | 4 | 1 | - | - |
+| FFL | 6 | - | - | - | 1 | 1 | 6 | - | 4 | - | - | - |
 | FGV | 1 | - | - | - | - | - | 1 | - | - | - | - | - |
 | FLG | 2 | 2 | - | - | 1 | 1 | 2 | - | - | 1 | - | - |
 | FLY | 7 | - | - | - | - | - | - | - | - | - | 7 | - |
@@ -857,7 +857,7 @@ Lanes per family (rows) per timeline operation (columns).
 | ListHandles | 276 | QL 23, RF 23, EVA 17, LSD 15, MINE 14, CI 13, IR 11, SPW 11, VN 11 +65 |
 | RunTests | 275 | H 71, RW 27, CS 10, V 10, PP 9, SPW 9, L 8, CN 6, LT 5, S 5, FAR 4 +69 |
 | TimeJump | 199 | V 50, RVR 19, FW 13, LP 10, RF 9, TP 8, IR 7, QL 7, MINE 6, GUI 5 +36 |
-| ExitToSpaceCenter | 170 | RW 19, MRW 15, QL 10, RLH 9, LAB 8, RF 8, IR 7, S 6, ASR 5, EVA 5 +47 |
+| ExitToSpaceCenter | 169 | RW 19, MRW 15, QL 10, RLH 9, LAB 8, RF 8, IR 7, S 6, ASR 5, EVA 5 +46 |
 | InvokeRewindToLaunch | 165 | RW 28, EVA 16, MINE 10, SPW 9, RSQ 6, L 5, CT 4, IR 4, PADX 3 +55 |
 | MissionConfig | 159 | V 65, FW 29, LP 11, TP 7, LSD 6, LF 5, FFL 4, GUI 3, LH 3, LX 3 +20 |
 | GoToEditor | 141 | RW 29, CS 11, RLH 7, RSQ 6, CI 5, FW 5, V 5, CT 4, EVA 4, IR 4 +42 |
@@ -1556,7 +1556,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
 |---|---|---|---|---|---|---|---|
 | FFL-1-forged-synchronous-station-route | operator | pad-runway-pair +inj forged-ker... | seam | Kerbin | warp | - | AUTHORED 2026-12-24, NEVER FLOWN. |
-| FFL-2-forged-low-mun-stations-route | operator | pad-runway-pair +inj forged-mun... | seam | Mun | reload, save, warp, scene-change | - | AUTHORED 2026-12-24, NEVER FLOWN |
+| FFL-2-forged-low-mun-stations-route | operator | pad-runway-pair +inj forged-mun... | seam | Mun | reload, save, warp | - | AUTHORED 2026-12-24, NEVER FLOWN; turned... |
 | FFL-3-kerbin-duna-burn-round-the-sun | operator | pad-runway-pair +inj forged-ker... | seam | Kerbin, Duna, Sun | warp, time-jump | - | AUTHORED 2026-12-24, NEVER FLOWN. |
 | FFL-4-opm-polta-priax | operator | gloops-airshow +inj forged-opm-... | seam | - | warp, time-jump | OuterPlanetsReplay | AUTHORED 2026-12-24, NEVER FLOWN. Fly it... |
 | FFL-5-opm-neidon-thatmo-orbit | operator | gloops-airshow +inj forged-opm-... | seam | - | warp, time-jump | - | AUTHORED 2026-12-24, NEVER FLOWN. |

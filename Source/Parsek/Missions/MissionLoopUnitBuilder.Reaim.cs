@@ -386,6 +386,15 @@ namespace Parsek
                 }
             }
 
+            if (!plan.Supported && TryReadCutTransfer(committed, memberIndices, bodyInfo, keepFirstLeg,
+                    out ReaimMissionPlan cutPlan, out List<OrbitSegment> cutSegments, out int cutMemberIndex))
+            {
+                plan = cutPlan;
+                transferSegments = cutSegments;
+                supportedMemberIndex = cutMemberIndex;
+                LogCutTransfer(mission, committed, plan, supportedMemberIndex);
+            }
+
             // A flight that starts at a moon (todo REAIM-MOON-LAUNCH): the classifier refuses one whose
             // whole flight is a single recording, and aims one cut at the planet without knowing the
             // moon has to be in place.
