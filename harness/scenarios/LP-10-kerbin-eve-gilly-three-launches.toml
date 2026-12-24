@@ -1,0 +1,134 @@
+schema = 1
+id = "LP-10-kerbin-eve-gilly-three-launches"
+# =====================================================================================
+# A LOOPED FLIGHT FROM KERBIN THROUGH EVE TO GILLY FINDS GILLY IN PLACE ON THREE LAUNCHES RUNNING. AUTHORED
+# 2026-12-24, NOT FLOWN YET.
+#
+# RULES (docs/dev/route-and-loop-rules.md section 11, a moon of another planet, and section 16, a tilted moon):
+# the ship arrives when the moon stands where it stood. Gilly has the smallest sphere in the game (126 km), an
+# orbit 0.55 out of round and 12 degrees of tilt, so an arrival a minute off misses it whole. V32T looks at
+# launch 0 in the Tracking Station; no lane has looked at Gilly on a later launch.
+#
+# HOST: `eve-gilly-recorded`: the pad, a pass by the Mun on the way out, Eve, an orbit round Gilly.
+#
+# STOPS: seconds after the launch each `StartLoopPlayback` warps to (`${sN.relaunchUt}`), so a change of
+# launch times does not move them; only a change inside the flight does. `ReplayLaneSpecTests` flies these
+# steps dry over the unit the real builder makes of this fixture, puts the drawn orbits past the real
+# crossing census, runs every log pattern below over the lines the code writes, and prints the new stops
+# when they move.
+#
+# WHAT IT PROVES: Gilly is there when the ship reaches it on launch 0, 1 and 2, the third after a save and
+# an F9.
+# NOT PINNED: everything before Eve. The recording passes the Mun on its way out (rules section 12), and today
+# the loop jumps there once and waits beside Kerbin, then again at Eve's edge; step 6 of the planner removes
+# the first and step 5 the second. No stop is made at them.
+#
+# WHAT WILL CHANGE IT: `plan-one-launch-planner.md` steps 5 and 6 move the stops at Gilly; its crossing must
+# stay clean.
+# A RED MEANS: a hold at Eve worked out for the wrong instant, or a launch lost over the F9.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: V32T opens launch 0 in the Tracking Station, on this host.
+#   2 waits: explicit-UT.                      3 dwells: 12 s at 1x a stop: a crossing is read on the
+#     frame it is drawn and counted every 5 s, between two stops under 600 s apart.
+#   4/5 not applicable.                        6 fail fast: retry "none", deterministic.
+#   7 windows: exact recording count.          8 tier: operator; expected wall about 230 s.
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+tier = "operator"
+description = "NOT FLOWN YET. Loops the recorded flight from Kerbin through Eve to Gilly (eve-gilly-recorded) for three launches running and stops on both sides of Gilly's edge, with a save and an F9 after the second: Gilly is in place each time."
+instanceProfile = "stock-minimal"
+tags = ["LP-10", "player-loop", "loop-playback", "re-aim", "arrival-hold", "seam-census", "quickload", "kerbin", "eve", "gilly", "map-render", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/eve-gilly-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "MissionConfig", args = { tree = "16af6b5e546a4bef86fcd8cde1ddc924", loop = "true" }, label = "mc", expect = "OK" },
+  # "Warp to...": the first launch, from the pad.
+  { cmd = "StartLoopPlayback", args = { tree = "16af6b5e546a4bef86fcd8cde1ddc924" }, label = "s0", expect = "OK", budget = 300 },
+  # Launch 0: 60 s before the edge Eve to Gilly, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+4139449}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+4139461}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+4139689}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+4139701}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # The next launch.
+  { cmd = "StartLoopPlayback", args = { tree = "16af6b5e546a4bef86fcd8cde1ddc924" }, label = "s1", expect = "OK", budget = 300 },
+  # Launch 1: 60 s before the edge Eve to Gilly, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+4300223}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+4300235}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+4300463}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+4300475}", maxRate = "1" }, expect = "OK", budget = 180 },
+  # Save and load with the ship at Gilly: the loop keeps its next launch.
+  { cmd = "SaveGame", args = { name = "quicksave" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "quicksave", playerLoad = "true" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  # And the one after it.
+  { cmd = "StartLoopPlayback", args = { tree = "16af6b5e546a4bef86fcd8cde1ddc924" }, label = "s2", expect = "OK", budget = 300 },
+  # Launch 2: 60 s before the edge Eve to Gilly, then 180 s after it.
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+4072410}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+4072422}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+4072650}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+4072662}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D9  = ["fast-forward"]
+D11 = ["reaim-lambert", "arrival-hold"]
+D14 = ["eve", "gilly", "scene-flight", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows the save holds: watching a loop records nothing.
+count = { min = 9, max = 9 }
+
+[expectations.logContracts]
+required = [
+  "missionconfig applied: mission='[^']*' tree=16af6b5e546a4bef86fcd8cde1ddc924 loop=True [^\\r\\n]*unitBuilt=True ",
+  "SetLoopEnabled: loop ON",
+  "startloopplayback initiated:",
+  "FastForwardToEventUT: jumping to UT=",
+  "ENGAGED re-aim Kerbin->Eve via Sun; ",
+  "ARRIVAL HOLD dest=Eve kind=config [^\\r\\n]*moons=1 ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Eve to=Gilly verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Eve to=Gilly verdict=clean ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Eve to=Gilly verdict=clean [\\s\\S]*?loadgame [\\s\\S]*?seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]2 from=Eve to=Gilly verdict=clean ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "timejump refused reason=",
+  "FORCED FAITHFUL",
+  "from=Eve to=Gilly verdict=(jump|unmeasured)",
+  "reaim window fell back faithful",
+]
+
+[expectations.rewind]
+# Reported, not gated, until the first flight.
+rewindPoints  = { max = 0 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[runtime]
+budgetSeconds = 1500
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

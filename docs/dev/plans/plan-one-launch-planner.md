@@ -88,8 +88,8 @@ is theirs.
 | 2 | The planner and its table; loops get the line-up of two stations | loops leave the real station; the turned ground launch and the turned Mun path for loops too | NEXT |
 | 3 | True transfer windows for routes (`trueWindowsFromUT`), for every route from its next launch, and routes that start on a moon; loops switched on before 1.0.6 take the new timing too | routes stop drifting off the window | open |
 | 4 | One result per launch between planets too; about 30 files read the two schedules | time between deliveries when a route is created | open |
-| 5 | The design rule in full (4.3) | no standing at the edge of a planet's space, except as the last resort; shorter waits | open; a landing on Moho or on a costly window turns its way in (part C, 2026-12-24) |
-| 6 | New arcs round the Sun between kept parts, for slingshot missions | slingshot missions loop and can be routes | open, the largest one |
+| 5 | The design rule in full (4.3) | no standing at the edge of a planet's space, except as the last resort; shorter waits | open; a landing on Moho or on a costly window turns its way in, other planet landings arrive later instead of waiting (part C, 2026-12-24); stations and moons still wait there |
+| 6 | New arcs round the Sun between kept parts, for slingshot missions | slingshot missions loop and can be routes | the pieces, the search and the launches are built (`Reaim/Tour*.cs`, `plan-slingshot-missions.md`), nothing calls them yet; the unit and the drawing are next |
 | 7 | Copies that overlap, moon tours (4.4) | far planets are served at every window | open |
 | 8 | Proving flights and documents (4.5) | - | runs beside the steps |
 
@@ -181,11 +181,12 @@ Stops in orbit of a looped mission stay as recorded apart from item 4 (row L5).
 
 ### 4.4 What steps 6 and 7 hold
 
-- Step 6: slingshot missions (`FLYBY-SEAM-CENSUS-MISSES-JUMPS`), and steps 6 to 8 of
+- Step 6 (design: `plan-slingshot-missions.md`): slingshot missions (`FLYBY-SEAM-CENSUS-MISSES-JUMPS`), and steps 6 to 8 of
   `plan-reaim-two-arc-trips.md`: transfers of more than 1.5 turns, fast open paths round the Sun,
-  flights that start round the Sun. The last three each need a recording lane first: a slow Duna
-  trip of 1.6 turns, a fast Jool trip in 0.3 of the usual time, a ship on a Sun orbit that burns for
-  Dres. Until step 6 a loop that passes the Mun first waits beside Kerbin and jumps once.
+  flights that start round the Sun. The last three each need a recording lane first, authored
+  2026-12-24 and not flown yet: TOF-1 (Duna in 1.6 turns), TOF-2 (Jool on an open Sun path in 0.39 of
+  the usual time; 0.3 asks for more than the ship holds), SUN-1 (from a Sun orbit to Dres).
+  Until step 6 a loop that passes the Mun first waits beside Kerbin and jumps once.
   A station or ship in an orbit round the Sun, at either end of the trip, is timed like a planet, with a
   new path for every window (example 36). A slingshot past a moon, such as Tylo on arrival at Jool, needs
   that moon in place too, like a slingshot past a planet (example 38). A loop whose planets or moons

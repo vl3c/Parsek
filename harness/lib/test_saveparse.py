@@ -785,6 +785,10 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         # exist. (5 is the number to watch for in the produced save: it is what
         # `jool-orbit-recorded`, the save this was stripped from, carries.)
         "jool-park-nerv": True,
+        # TOF-1's and TOF-2's hosts: its ship alone, round Kerbin half an hour before a computed
+        # burn (tools/build_kerbin_park_nerv.py, gated by lib/test_kerbin_park_nerv.py).
+        "kerbin-park-nerv-duna": True,
+        "kerbin-park-nerv-jool": True,
         # THE FOURTH PARSEK-STRIPPED DERIVED FIXTURE, and the one that shows the
         # strip recipe is "excise every child" rather than "excise these five
         # names". `laythe-park-nerv` is `laythe-orbit-recorded` (B25's
@@ -915,6 +919,9 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         # (the miner without drills, ports facing) 1.5 m ahead of it
         # (harness/tools/build_miner_rover_depot.py, the MINE-5b host). Inherits the node.
         "miner-rover-depot": True,
+        # `miner-rover-depot` with the miner PRELAUNCH and 20 Ore in each of its tanks
+        # (harness/tools/build_miner_rover_pad.py, the MINE-17 host). Inherits the node.
+        "miner-rover-pad": True,
         # `miner-rover-depot` with a second port on the miner's rear, the depot's Ore full,
         # ballast in the miner's fuel tank and an empty Ore Silo 4 m behind it, ports
         # facing (harness/tools/build_miner_rover_relay.py, the MINE-4 host). Inherits the node.
@@ -4125,6 +4132,35 @@ class CommittedFixtureSweepTests(unittest.TestCase):
                 "destinationVesselPids": ["4277041026", "1413036399"],
                 "dismissedCandidates": 2, "promptedCandidates": 0,
             },
+        },
+        # DSL-1's and DSI-1's host: interbody-route-recorded's `Duna Supply 1` tree alone,
+        # at the UT of its undock from the Duna station (tools/build_duna_depot_undocked.py,
+        # gated by lib/test_duna_depot_undocked.py).
+        "duna-depot-undocked": {
+            "trees": 1, "committedTrees": 1, "recordings": 13,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 0,
+            "rewind_retirements": 0,
+            "terminalStates": {"Destroyed": 6, "Docked": 2, "Orbiting": 3},
+            "branchPoints": {"Dock": 1, "JointBreak": 5, "Launch": 1, "Undock": 1},
+            "minAuthoritativeSidecars": 50,
+            "recordingIds": ["d23e453bc982482b850ce717ba83bffd",
+                             "caa6190c37f74e928bfcdc8652ef3910",
+                             "1331a21bddfb49418be6ebec99dabf98"],
+            "schemaGeneration": 4,
+        },
+        # DSS-1's host: duna-depot-undocked with a second station on the ship's free port
+        # (tools/build_second_station.py, gated by lib/test_second_station.py).
+        "duna-second-station": {
+            "trees": 1, "committedTrees": 1, "recordings": 13,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 0,
+            "rewind_retirements": 0,
+            "terminalStates": {"Destroyed": 6, "Docked": 2, "Orbiting": 3},
+            "branchPoints": {"Dock": 1, "JointBreak": 5, "Launch": 1, "Undock": 1},
+            "minAuthoritativeSidecars": 50,
+            "recordingIds": ["d23e453bc982482b850ce717ba83bffd",
+                             "caa6190c37f74e928bfcdc8652ef3910",
+                             "1331a21bddfb49418be6ebec99dabf98"],
+            "schemaGeneration": 4,
         },
         "rover-route-recorded": {
             "trees": 2, "committedTrees": 2, "recordings": 5,
