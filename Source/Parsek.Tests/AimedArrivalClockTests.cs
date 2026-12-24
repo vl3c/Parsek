@@ -151,13 +151,25 @@ namespace Parsek.Tests
         // catches: the seed of a stage that stands on its orbit dropped at every refresh of a wait, because the
         // map asks with one recorded piece of the orbit and the seed holds them joined: its icon ran at live time
         // for a frame each half second (LH-3 2026-12-24_0442, 3,215 km to the other side of its orbit and back).
-        [Fact]
-        public void AStageLeftBehind_KeepsItsSeedThroughTheWait()
+        // Its pieces carry one epoch there; a coast flown under warp carries one per piece.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void AStageLeftBehind_KeepsItsSeedThroughTheWait(bool ownEpochs)
         {
             const uint pid = 4243;
             OrbitSegment stay = StageStandingInTheWait(out Recording stage, out int left,
                 out GhostPlaybackLogic.LoopUnitSet all, out double live, out double shift);
             GhostPlaybackLogic.LoopUnit parked = all.UnitsByOwner.Values.Single();
+            for (int i = 0; ownEpochs && i < stage.OrbitSegments.Count; i++)
+            {
+                OrbitSegment s = stage.OrbitSegments[i];
+                double turns = Math.Sqrt(3.5316e12 / Math.Pow(s.semiMajorAxis, 3)) * (s.startUT - s.epoch);
+                s.meanAnomalyAtEpoch = (s.meanAnomalyAtEpoch + turns) % (2.0 * Math.PI);
+                s.epoch = s.startUT;
+                stage.OrbitSegments[i] = s;
+            }
+            stay = TrajectoryMath.FindOrbitSegment(stage.OrbitSegments, live - shift).Value;
             GhostRenderIntent drawn = ShadowRenderDriver.DecideForGhost(
                 stage, left, parked.SpanStartUT, parked.SpanEndUT, live, all, null, default(GhostRenderIntent));
             Assert.True(drawn.Payload.HasConic);

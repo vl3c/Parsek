@@ -229,7 +229,7 @@ namespace Parsek
         /// </summary>
         internal static bool TryWidenCoastHoldBounds(
             int committedIndex, in OrbitSegment segment, double currentUT, double loopUT,
-            LoopUnitSet units, ref double startUT, ref double endUT, string recordingId = null)
+            LoopUnitSet units, ref double startUT, ref double endUT, string recordingId)
         {
             if (units == null || !units.TryGetUnitForMember(committedIndex, out LoopUnit unit)
                 || !IsClosedRecordedOrbit(segment))
