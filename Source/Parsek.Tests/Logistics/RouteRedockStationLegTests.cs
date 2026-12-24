@@ -443,7 +443,7 @@ namespace Parsek.Tests.Logistics
 
             MissionStructure structure = MissionStructureBuilder.Build(tree);
             var windows = MissionsWindowUI.ComputeRouteWatchMemberWindows(mission,
-                MissionThroughLineBuilder.Build(structure), MissionCompositionBuilder.Build(structure), committed);
+                MissionThroughLineBuilder.Build(structure), MissionCompositionBuilder.Build(structure), committed, null);
             Assert.DoesNotContain(committed.FindIndex(r => r.RecordingId == "stationB0"), windows.Keys);
             Assert.Contains(committed.FindIndex(r => r.RecordingId == "stack1"), windows.Keys);
 
