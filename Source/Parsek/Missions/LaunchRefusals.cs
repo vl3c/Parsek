@@ -8,6 +8,11 @@ namespace Parsek
         internal const string NoDestinationStation = "no-destination-station";
         internal const string StartsAtNoStation = "starts-at-no-station";
         internal const string StationsNotTimed = "stations-not-timed";
+        // The same for a loop.
+        internal const string TripNotRead = "trip-not-read";
+        internal const string CopiesOverlap = "copies-overlap";
+        internal const string MoreThanTwoStations = "more-than-two-stations-to-meet";
+        internal const string StationsNeverLineUp = "stations-never-line-up";
 
         // Both kinds of launch that count from a route's chain base.
         internal const string BaseDeferred = "base-deferred";

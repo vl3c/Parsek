@@ -8,9 +8,10 @@ namespace Parsek
     internal static partial class MissionLoopUnitBuilder
     {
         /// <summary>
-        /// The station ladder of a supply route between two orbiting stations (lock plan 4.1 and
-        /// 4.6): on a copy of the focused extraction, marks the destination and appends the
-        /// start station (<see cref="StationLadder.TryApplyLadderRoles"/>), then builds the
+        /// A flight between two orbiting stations: a loop's (<see cref="TimeLoopByBothStations"/>), or
+        /// the station ladder of a supply route (lock plan 4.1 and 4.6): on a copy of the focused
+        /// extraction, marks the destination and appends the start station
+        /// (<see cref="StationLadder.TryApplyLadderRoles"/>), then builds the
         /// ladder schedule from the route's chain base (<see cref="Mission.RouteLadderBase"/>),
         /// the commitment the last build of this session published or else the route's
         /// announced launch (<see cref="Mission.RouteLadderNext"/>), and the mission id as its
@@ -24,9 +25,11 @@ namespace Parsek
         internal static string TimeByBothStations(in LaunchPlanRequest request, LaunchPlan launch)
         {
             if (!request.HasDestinationStation)
-                return LaunchRefusals.NoDestinationStation;
+                return request.TripRefusal ?? LaunchRefusals.NoDestinationStation;
             if (!request.OriginRead)
                 return LaunchRefusals.StartsAtNoStation;
+            if (request.Settings.CountsFromItsAnchor)
+                return TimeLoopByBothStations(request, launch);
             Mission mission = request.Mission;
             MissionTrip trip = request.Trip;
             RecordingTree tree = request.Tree;

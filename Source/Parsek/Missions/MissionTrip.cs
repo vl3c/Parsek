@@ -78,6 +78,9 @@ namespace Parsek
         public string StartStationGuid;
         /// <summary>The start station stood on the ground.</summary>
         public bool StartOnGround;
+        /// <summary>The dock with the start station when the drawn part flies up to it first
+        /// (<see cref="FromFirstStation"/>); NaN when it begins there.</summary>
+        public double StartDockUT = double.NaN;
         /// <summary>The recorded undock from the start station, NaN when it never undocks.</summary>
         public double StartUndockUT = double.NaN;
         public readonly List<MissionTripStop> Stops = new List<MissionTripStop>();
@@ -116,6 +119,31 @@ namespace Parsek
             }
         }
 
+        /// <summary>
+        /// This trip as one that starts at its first station: a flight that begins in space and docks with a
+        /// station in orbit before anything else is on its way there from the first moment, so what stands for
+        /// a flight that begins docked stands for it too (<see cref="StartDockUT"/> tells them apart). Itself
+        /// for every other start, for a first station on the ground and for one it never leaves. Pure.
+        /// </summary>
+        internal MissionTrip FromFirstStation()
+        {
+            if (Start != MissionTripStart.Space || Stops.Count == 0 || Stops[0].OnGround || double.IsNaN(Stops[0].UndockUT))
+                return this;
+            MissionTripStop first = Stops[0];
+            var trip = new MissionTrip
+            {
+                Start = MissionTripStart.Station,
+                StartStation = first.Station,
+                StartStationPid = first.StationPid,
+                StartStationGuid = first.StationGuid,
+                StartDockUT = first.DockUT,
+                StartUndockUT = first.UndockUT,
+                Problem = Problem,
+            };
+            trip.Stops.AddRange(Stops.GetRange(1, Stops.Count - 1));
+            return trip;
+        }
+
         private int NextInSpace(int from, MissionTripStation not)
         {
             for (int i = from; i < Stops.Count; i++)
@@ -130,8 +158,16 @@ namespace Parsek
         internal StationLockFocus StartFocus => StartStation == null || StartOnGround
             ? StationLockFocus.None : FocusOf(StartStationPid, StartStationGuid, StartUndockUT);
 
+        /// <summary>The start station and the dock with it the drawn part flies up to first; unset for a
+        /// trip that begins there.</summary>
+        internal StationLockFocus StartDockFocus => StartFocus.IsSet
+            ? FocusOf(StartStationPid, StartStationGuid, StartDockUT) : StationLockFocus.None;
+
         /// <summary>The station the launch is timed to and the first dock with it.</summary>
         internal StationLockFocus DestinationFocus => FocusOfStop(DestinationIndex);
+
+        /// <summary>The third station the ship flies on to and the first dock with it.</summary>
+        internal StationLockFocus NextFocus => FocusOfStop(NextStationIndex);
 
         /// <summary>The start station again at the return dock; unset when the trip has none.</summary>
         internal StationLockFocus ReturnFocus => StartFocus.IsSet
@@ -196,6 +232,7 @@ namespace Parsek
                 StartStationPid = StartStationPid,
                 StartStationGuid = StartStationGuid,
                 StartOnGround = StartOnGround,
+                StartDockUT = StartDockUT,
                 StartUndockUT = StartUndockUT,
                 Problem = Problem,
             };
