@@ -57,6 +57,21 @@ namespace Parsek.Tests
                     GameScenes.EDITOR, hasCurrentGame: true, hasSaveFolder: true, hasActiveVessel: false));
         }
 
+        /// <summary>The in-game contract NoEditorSceneTestsExistContract, here so that CI reds and not only lane LT-1.</summary>
+        [Fact]
+        public void EveryEditorSceneTest_IsKnownToLeaveNothing()
+        {
+            Assert.Empty(IncompleteBallisticRuntimeTests.EditorTestsNotReviewed());
+            foreach (string known in IncompleteBallisticRuntimeTests.EditorTestsThatLeaveNothing)
+            {
+                string[] name = known.Split('.');
+                System.Reflection.MethodInfo method = typeof(IncompleteBallisticRuntimeTests).Assembly
+                    .GetType("Parsek.InGameTests." + name[0], true).GetMethod(name[1]);
+                var attribute = (InGameTestAttribute)Attribute.GetCustomAttribute(method, typeof(InGameTestAttribute));
+                Assert.Equal(GameScenes.EDITOR, attribute.Scene);
+            }
+        }
+
         [Fact]
         public void Classify_MainMenu_IsNone()
         {
