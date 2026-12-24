@@ -33,8 +33,18 @@ namespace Parsek.Reaim
 
             /// <summary>On a flight to a moon that does not go round evenly (<c>MoonArrivalAim</c>): how far the
             /// clock's day has to go on for a turn of the way in, and the turn for a clock. Null where the two
-            /// are one angle.</summary>
-            public Func<double, double> ClockDegreesOf, PathDegreesOf;
+            /// are one angle. The clock of a moon of a moon also hangs on the window
+            /// (<see cref="ArrivalShiftSeconds"/>, the first argument).</summary>
+            public Func<double, double, double> ClockDegreesOf;
+            public Func<double, double> PathDegreesOf;
+
+            /// <summary>How much later than recorded the first window reaches the target's edge.</summary>
+            public double FirstArrivalShiftSeconds;
+
+            /// <summary>The same for window <paramref name="window"/>, before any wait.</summary>
+            internal double ArrivalShiftSeconds(long window)
+                => FirstArrivalShiftSeconds + window * CadenceSeconds
+                    + (WindowOffsetSeconds == null ? 0.0 : WindowOffsetSeconds(window));
 
             internal bool Usable
                 => FirstHoldSeconds > 0.0 && TargetDaySeconds > 0.0 && !double.IsInfinity(TargetDaySeconds)
@@ -57,6 +67,7 @@ namespace Parsek.Reaim
             {
                 Terms moved = this;
                 moved.FirstHoldSeconds = HoldArrivingLater(FirstHoldSeconds, laterSeconds, TargetDaySeconds);
+                moved.FirstArrivalShiftSeconds += laterSeconds;
                 return moved;
             }
 
@@ -71,7 +82,12 @@ namespace Parsek.Reaim
             /// <summary>The wait of an arrival turned by <paramref name="psiDeg"/>.</summary>
             internal double HoldSeconds(long window, double psiDeg)
                 => TurnedHoldSeconds(
-                    HoldSeconds(window), ClockDegreesOf == null ? psiDeg : ClockDegreesOf(psiDeg), TargetDaySeconds);
+                    HoldSeconds(window), ClockDegrees(window, psiDeg), TargetDaySeconds);
+
+            /// <summary>How far the clock's day goes on in window <paramref name="window"/> for a turn of its way
+            /// in.</summary>
+            internal double ClockDegrees(long window, double psiDeg)
+                => ClockDegreesOf == null ? psiDeg : ClockDegreesOf(ArrivalShiftSeconds(window), psiDeg);
         }
 
         /// <summary>The clock's hold of window <paramref name="window"/> without a turn
