@@ -31,6 +31,7 @@ def build():
         "(() => {",
         "const TOURS = " + text("tours.json").strip() + ";",
         text("route.js"),
+        text("today.js"),
         text("methods.js"),
         text("examples.js"),
         text("routes-view.js"),

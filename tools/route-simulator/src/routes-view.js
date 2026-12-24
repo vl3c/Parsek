@@ -23,8 +23,6 @@ const sc = (i) => (i < 5 ? `var(--s${i + 1})` : "var(--soft)"),
       ? `${s.b == "Kerbin" && Math.abs(s.lat + 0.1) < 0.3 && Math.abs(s.lon + 74.6) < 0.6 ? "Kerbin, Space Center" : The(s.b) + ", ground"}`
       : `${The(s.b)}, ${km(s.h)}`;
 const nm = (p) => (p.own ? "the mother ship" : p.o.no ? "stop " + p.o.no : "a low orbit round " + the(p.b));
-// examples that today's game view does not work out
-const only = () => R.P.some((p) => p.own || p.past || p.tour || p.b == DOT);
 // ---- why a wait happens
 const inPlace = (l) => {
     const c = l.c;
@@ -380,9 +378,9 @@ function lines() {
     const b = bars(Q, y, 36, X, END, m == "old");
     s +=
       b.s +
-      `<text x="0" y="${sm ? y - 5 : y + 24}" style="font-size:${sm ? 14 : 15.5}px;font-weight:800">${n}</text><text x="${W}" y="${sm ? y - 5 : y + 24}" text-anchor="end" style="font-size:15px;font-weight:800">${c ? "every " + sh(c) : Q.length ? "once" : only() ? "" : "never"}</text>`;
+      `<text x="0" y="${sm ? y - 5 : y + 24}" style="font-size:${sm ? 14 : 15.5}px;font-weight:800">${n}</text><text x="${W}" y="${sm ? y - 5 : y + 24}" text-anchor="end" style="font-size:15px;font-weight:800">${c ? "every " + sh(c) : Q.length ? "once" : notToday(R) ? "" : "never"}</text>`;
     if (!Q.length)
-      s += `<text x="${x0 + 10}" y="${y + 23}">${m == "old" && only() ? "Not worked out for this example" : "No fitting launch in 4,096 days"}</text>`;
+      s += `<text x="${x0 + 10}" y="${y + 23}">${m == "old" && notToday(R) ? "Not worked out for this example" : "No fitting launch in 4,096 days"}</text>`;
     else if (Q[0].L > END)
       s += `<text x="${x0 + 10}" y="${y + 23}">First launch on ${ck(Q[0].L - T0).split(",")[0]}, after the end of this chart</text>`;
     y += rowsH;
@@ -452,7 +450,7 @@ function nums() {
   if (!Q.length) {
     f.innerHTML = "";
     E("rbad").textContent =
-      mo == "old" && only()
+      mo == "old" && notToday(R)
         ? "Today's game is not worked out for this example. Look at Ideal."
         : mo == "old" ? "Today no launch day fits: every place has to be right by itself." : "No launch found.";
     return;
@@ -519,7 +517,7 @@ function solve() {
     R.over = false;
     setEnds(R, ST);
     const n = runsNew(R, 6),
-      o = only() ? [] : runsOld(R, 6),
+      o = notToday(R) ? [] : runsOld(R, 6),
       L = (q) => (q.length ? q[Math.min(4, q.length - 1)].end : 0);
     T0 = R.end0;
     const base = L(n);

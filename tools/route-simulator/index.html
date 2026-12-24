@@ -3427,16 +3427,11 @@ function runsNew(R0, N = 12) {
   R0.over = o.some((r, i) => i && r.L < o[i - 1].end - 1);
   return o;
 }
-// a long trip that today's game does not aim: its target is somewhere else when the ship gets there
-function lost(l, F, sh) {
-  const c = l.c;
-  if (l.kind != "cross") return false;
-  if (l !== F && (c.m1 || c.m2)) return true;
-  if (c.turn) return l !== F && !(F.c.turn && [c.k1, c.k2].sort().join() == [F.c.k1, F.c.k2].sort().join());
-  const m = c.k1 || c.k2;
-  return Math.abs(near(sh, O[m].T)) > O[m].soi / ((TAU * O[m].a) / O[m].T);
-}
-// ---- what the game does today: checked against real flights in lanes.js
+
+// ---- Today's game: how the route scheduler on `main` times a route. This file is all of it: the launches (runsOld), the words
+// about them (GAME, today) and the routes that are not worked out (notToday). A PR that changes the timing in the game changes
+// this file, and what check/flown-lanes.js read from the flights. The ideal rules are in route.js, which reads nothing from here.
+// ---- the launches, checked against real flights by check/flown-lanes.js
 // from a station: whole laps of A, then laps of the trip (B in place), then a shorter or longer stay and laps on the way to C
 function oldLadder({ TA, TB, tolB, lap, due, b0 = 0, nx }) {
   const k0 = Math.ceil(due / TA - 1e-9);
@@ -3772,121 +3767,88 @@ function runsOld(R, N = 12) {
   }
   return o;
 }
-
-// ---- how each trip of a route is timed: the situation it is, today's rule and the ideal one, in the words and under the
-// names of docs/dev/route-and-loop-rules.md. Change both together.
-const HOW = {
+// a long trip that today's game does not aim: its target is somewhere else when the ship gets there
+function lost(l, F, sh) {
+  const c = l.c;
+  if (l.kind != "cross") return false;
+  if (l !== F && (c.m1 || c.m2)) return true;
+  if (c.turn) return l !== F && !(F.c.turn && [c.k1, c.k2].sort().join() == [F.c.k1, F.c.k2].sort().join());
+  const m = c.k1 || c.k2;
+  return Math.abs(near(sh, O[m].T)) > O[m].soi / ((TAU * O[m].a) / O[m].T);
+}
+// ---- the same in words, under the names of docs/dev/route-and-loop-rules.md. old: what today's game does; left out where that is
+// not worked out. st: how much of the ideal rule is built.
+const GAME = {
   "ground-to-station": {
     old: "Launches when the station passes over the launch site. The whole flight is turned, as recorded with its waiting laps.",
-    plan: "Launches when the station passes over the launch site. Launch, climb and coast to the station as recorded, without the waiting laps.",
     st: "Built. Leaving out the waiting laps is not built.",
   },
   "station-to-station": {
     old: "Leaves the real station and circles until the next one is in place, with up to 2% extra fuel.",
-    plan: "Leaves the real station and circles until the next one is in place, with up to 2% extra fuel.",
     st: "Built for the first two trips of a route round one body.",
   },
   "next-station": {
     old: "Waits docked, then circles until the next station is in place, with up to 2% extra fuel.",
-    plan: "Waits docked, then circles until the next station is in place, with up to 2% extra fuel.",
     st: "Built for the first two trips of a route round one body.",
   },
   "orbit-to-landing": {
     old: "Waits until the station and the ground below are both back near their recorded places. Read from the code, not flown.",
-    plan: "Leaves when the ship and the landing place are the right distance apart. The path is turned with the ground.",
     st: "Not built.",
   },
   "planet-to-own-moon": {
     old: "Waits until the moon is back at its recorded place.",
-    plan: "Turns the whole path to where the moon is now.",
     st: "Not built.",
   },
   "planet-to-tilted-moon": {
     old: "Waits until the moon is back at its recorded place.",
-    plan: "Launches at once. Changes its plane on the way to the moon, and circles there until the station or the base is in place.",
     st: "Not built.",
   },
   "moon-to-moon": {
     old: "Waits until both moons are back at their recorded places.",
-    plan: "A new path each time both moons are in position, as between planets. Circles until the stations are in place.",
     st: "Not built.",
   },
   "planet-to-planet": {
     old: "A new path for every launch window, rounded to whole days of the launch site. Waits far out from the target until the place there fits.",
-    plan: "A new path for every launch window. Circles at the target until the place there fits, with up to 2% extra fuel.",
     st: "Not built.",
   },
   "station-to-planet": {
     old: "A new path for every launch window. Waits far out from the target until the place there fits.",
-    plan: "Leaves the real station: circles beside it until the window opens, with up to 2% extra fuel.",
     st: "Not built.",
   },
   "moon-to-planet": {
     old: "A new path for every launch window. The place of the moon it leaves is not timed.",
-    plan: "A new path for every launch window, the cheapest one with the moon in place. Circles until the stations are in place.",
     st: "Not built.",
   },
   "planet-to-far-moon": {
     old: "A new path for every launch window, aimed at the planet. Waits far out until the moon is back at its recorded place. A station round that moon is not timed.",
-    plan: "A new path for every launch window, the cheapest one with the moon in place. Circles until the stations are in place.",
     st: "Not built.",
   },
   "ground-to-ground": {
     old: "Leaves at once, as recorded.",
-    plan: "Leaves at once, as recorded.",
     st: "Built.",
   },
-};
-// The four cases that had no rule until the coverage check of 12-23.
-Object.assign(HOW, {
   "moon-to-far-moon": {
     old: "A new path for every launch window, aimed at the planet. The moon it leaves is not timed. Waits far out until the other moon is back at its recorded place.",
-    plan: "Leaves when the first moon is back in place, on a new path aimed so that the second moon is in place on arrival. Circles until the stations are in place.",
     st: "Not built.",
   },
   "to-sun-orbit": {
-    old: "Not worked out.",
-    plan: "The station is timed like a planet: a new path for every launch window.",
     st: "Not built.",
   },
   "own-ship": {
-    old: "Not worked out.",
-    plan: "The two ships of the mission stay together as recorded. Laps are added or left out for both at once.",
     st: "Not built.",
   },
   "past-a-far-moon": {
-    old: "Not worked out.",
-    plan: "Launches when the planet and the moon it passes are both in place. The path near the moon keeps its shape, then the ship circles until the station is in place.",
     st: "Not built. The picture shows the path past the moon in a simple form.",
   },
   "fits-no-rule": {
     old: "Not aimed: flown as recorded, again and again, with the planets where they happen to be. The ship jumps from one path to the next.",
-    plan: "Keeps every pass as recorded and aims new arcs between them. Flies every launch with corners of at most 10 degrees and speeds within 1,000 m/s, or the best one of 20 years.",
     st: "Not built.",
   },
   "moons-of-jool": {
     old: "Waits far out from Jool, at most 9.8 days, until the three moons are in place, then flies the recorded path.",
-    plan: "Arrives when the three moons are in place, which is every 9.8 days, so the pass is flown as recorded. Takes the windows that arrive from nearly the same side.",
     st: "Built, except the choice of the windows and the arrival without a wait. That choice is a proposal.",
   },
-});
-const TILTED = {
-  back: "Leaves when the station and the moon stand as in the flight. The whole path is turned to where the moon is now, with a change of plane on the way.",
 };
-function situation(l, i) {
-  const { X, Y, c } = l;
-  if (l.kind == "hop") return "ground-to-ground";
-  if (X.own || Y.own) return "own-ship";
-  if (l.past) return "past-a-far-moon";
-  if (l.tour) return l.tour.M ? "moons-of-jool" : "fits-no-rule";
-  if (c && c.k2 == DOT) return "to-sun-orbit";
-  if (l.kind == "same")
-    return X.g ? "ground-to-station" : Y.g ? "orbit-to-landing" : i ? "next-station" : "station-to-station";
-  if (c.anc == "Sun")
-    return c.m1 && c.m2 ? "moon-to-far-moon" : c.m1 ? "moon-to-planet" : c.m2 ? "planet-to-far-moon" : X.g ? "planet-to-planet" : "station-to-planet";
-  if (c.turn) return "moon-to-moon";
-  return EVEN[c.k1 || c.k2] ? "planet-to-own-moon" : "planet-to-tilted-moon";
-}
 // Today's game times only a part of a route: the trip to the first other body, else the first station, or the first two trips
 // between stations. The rest is flown as recorded. This says for one trip what runsOld does.
 function today(R, l, i, text) {
@@ -3916,6 +3878,78 @@ function today(R, l, i, text) {
     return X.g ? (oldTurned(R) ? text : windows) : "Leaves after whole laps of the first station, and adds laps until this station is in place.";
   return i == ti && both(l) && !X.g ? "Waits docked, then adds laps until the next station is in place." : none;
 }
+// what the table of the page says about trip i: today's rule, and how much of the ideal one is built
+function game(R, l, i, id) {
+  const { old = "Not worked out.", st } = GAME[id];
+  return {
+    old: !GAME[id].old || l.tour ? old : today(R, l, i, old),
+    st:
+      id == "ground-to-station" && !oldTurned(R)
+        ? "Built only for a route with one station that stays round this body. Leaving out the waiting laps is not built."
+        : st,
+  };
+}
+// routes that this view does not work out
+const notToday = (R) => R.P.some((p) => p.own || p.past || p.tour || p.b == DOT);
+
+// ---- how each trip of a route is timed: the situation it is and the ideal rule, in the words and under the names of
+// docs/dev/route-and-loop-rules.md. Change both together. Today's rule: today.js.
+const HOW = {
+  "ground-to-station":
+    "Launches when the station passes over the launch site. Launch, climb and coast to the station as recorded, without the waiting laps.",
+  "station-to-station":
+    "Leaves the real station and circles until the next one is in place, with up to 2% extra fuel.",
+  "next-station":
+    "Waits docked, then circles until the next station is in place, with up to 2% extra fuel.",
+  "orbit-to-landing":
+    "Leaves when the ship and the landing place are the right distance apart. The path is turned with the ground.",
+  "planet-to-own-moon":
+    "Turns the whole path to where the moon is now.",
+  "planet-to-tilted-moon":
+    "Launches at once. Changes its plane on the way to the moon, and circles there until the station or the base is in place.",
+  "moon-to-moon":
+    "A new path each time both moons are in position, as between planets. Circles until the stations are in place.",
+  "planet-to-planet":
+    "A new path for every launch window. Circles at the target until the place there fits, with up to 2% extra fuel.",
+  "station-to-planet":
+    "Leaves the real station: circles beside it until the window opens, with up to 2% extra fuel.",
+  "moon-to-planet":
+    "A new path for every launch window, the cheapest one with the moon in place. Circles until the stations are in place.",
+  "planet-to-far-moon":
+    "A new path for every launch window, the cheapest one with the moon in place. Circles until the stations are in place.",
+  "ground-to-ground":
+    "Leaves at once, as recorded.",
+  // the cases that had no rule until the coverage check of 12-23
+  "moon-to-far-moon":
+    "Leaves when the first moon is back in place, on a new path aimed so that the second moon is in place on arrival. Circles until the stations are in place.",
+  "to-sun-orbit":
+    "The station is timed like a planet: a new path for every launch window.",
+  "own-ship":
+    "The two ships of the mission stay together as recorded. Laps are added or left out for both at once.",
+  "past-a-far-moon":
+    "Launches when the planet and the moon it passes are both in place. The path near the moon keeps its shape, then the ship circles until the station is in place.",
+  "fits-no-rule":
+    "Keeps every pass as recorded and aims new arcs between them. Flies every launch with corners of at most 10 degrees and speeds within 1,000 m/s, or the best one of 20 years.",
+  "moons-of-jool":
+    "Arrives when the three moons are in place, which is every 9.8 days, so the pass is flown as recorded. Takes the windows that arrive from nearly the same side.",
+};
+const TILTED = {
+  back: "Leaves when the station and the moon stand as in the flight. The whole path is turned to where the moon is now, with a change of plane on the way.",
+};
+function situation(l, i) {
+  const { X, Y, c } = l;
+  if (l.kind == "hop") return "ground-to-ground";
+  if (X.own || Y.own) return "own-ship";
+  if (l.past) return "past-a-far-moon";
+  if (l.tour) return l.tour.M ? "moons-of-jool" : "fits-no-rule";
+  if (c && c.k2 == DOT) return "to-sun-orbit";
+  if (l.kind == "same")
+    return X.g ? "ground-to-station" : Y.g ? "orbit-to-landing" : i ? "next-station" : "station-to-station";
+  if (c.anc == "Sun")
+    return c.m1 && c.m2 ? "moon-to-far-moon" : c.m1 ? "moon-to-planet" : c.m2 ? "planet-to-far-moon" : X.g ? "planet-to-planet" : "station-to-planet";
+  if (c.turn) return "moon-to-moon";
+  return EVEN[c.k1 || c.k2] ? "planet-to-own-moon" : "planet-to-tilted-moon";
+}
 // what a loiter orbit switch of a stop changes on the trip there or the trip on
 const SWITCHED = {
   dep: [" Flown without a loiter orbit before leaving: leaves straight from its start when that is in the right place.", " Flown with a loiter orbit before leaving: sets off at once and circles until it can leave."],
@@ -3930,14 +3964,10 @@ function methods(R) {
     return {
       l,
       id,
-      ...HOW[id],
-      ...(tilt(l) && l.c.k1 ? { plan: TILTED.back } : {}),
-      old: HOW[id].old == "Not worked out." || l.tour ? HOW[id].old : today(R, l, i, HOW[id].old),
-      ...(id == "ground-to-station" && !oldTurned(R)
-        ? { st: "Built only for a route with one station that stays round this body. Leaving out the waiting laps is not built." }
-        : {}),
+      plan: (tilt(l) && l.c.k1 ? TILTED.back : HOW[id]) + switched(l),
+      ...game(R, l, i, id),
     };
-  }).map((m) => ({ ...m, plan: m.plan + switched(m.l) }));
+  });
 }
 
 // ---- the examples of the page, by their numbers, and the short ways to write a stop. No page parts here: check/examples.js
@@ -4035,8 +4065,6 @@ const sc = (i) => (i < 5 ? `var(--s${i + 1})` : "var(--soft)"),
       ? `${s.b == "Kerbin" && Math.abs(s.lat + 0.1) < 0.3 && Math.abs(s.lon + 74.6) < 0.6 ? "Kerbin, Space Center" : The(s.b) + ", ground"}`
       : `${The(s.b)}, ${km(s.h)}`;
 const nm = (p) => (p.own ? "the mother ship" : p.o.no ? "stop " + p.o.no : "a low orbit round " + the(p.b));
-// examples that today's game view does not work out
-const only = () => R.P.some((p) => p.own || p.past || p.tour || p.b == DOT);
 // ---- why a wait happens
 const inPlace = (l) => {
     const c = l.c;
@@ -4392,9 +4420,9 @@ function lines() {
     const b = bars(Q, y, 36, X, END, m == "old");
     s +=
       b.s +
-      `<text x="0" y="${sm ? y - 5 : y + 24}" style="font-size:${sm ? 14 : 15.5}px;font-weight:800">${n}</text><text x="${W}" y="${sm ? y - 5 : y + 24}" text-anchor="end" style="font-size:15px;font-weight:800">${c ? "every " + sh(c) : Q.length ? "once" : only() ? "" : "never"}</text>`;
+      `<text x="0" y="${sm ? y - 5 : y + 24}" style="font-size:${sm ? 14 : 15.5}px;font-weight:800">${n}</text><text x="${W}" y="${sm ? y - 5 : y + 24}" text-anchor="end" style="font-size:15px;font-weight:800">${c ? "every " + sh(c) : Q.length ? "once" : notToday(R) ? "" : "never"}</text>`;
     if (!Q.length)
-      s += `<text x="${x0 + 10}" y="${y + 23}">${m == "old" && only() ? "Not worked out for this example" : "No fitting launch in 4,096 days"}</text>`;
+      s += `<text x="${x0 + 10}" y="${y + 23}">${m == "old" && notToday(R) ? "Not worked out for this example" : "No fitting launch in 4,096 days"}</text>`;
     else if (Q[0].L > END)
       s += `<text x="${x0 + 10}" y="${y + 23}">First launch on ${ck(Q[0].L - T0).split(",")[0]}, after the end of this chart</text>`;
     y += rowsH;
@@ -4464,7 +4492,7 @@ function nums() {
   if (!Q.length) {
     f.innerHTML = "";
     E("rbad").textContent =
-      mo == "old" && only()
+      mo == "old" && notToday(R)
         ? "Today's game is not worked out for this example. Look at Ideal."
         : mo == "old" ? "Today no launch day fits: every place has to be right by itself." : "No launch found.";
     return;
@@ -4531,7 +4559,7 @@ function solve() {
     R.over = false;
     setEnds(R, ST);
     const n = runsNew(R, 6),
-      o = only() ? [] : runsOld(R, 6),
+      o = notToday(R) ? [] : runsOld(R, 6),
       L = (q) => (q.length ? q[Math.min(4, q.length - 1)].end : 0);
     T0 = R.end0;
     const base = L(n);

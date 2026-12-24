@@ -26,10 +26,8 @@ for (const [name, stops] of EXR) {
   const S = stops(),
     R = build(S, false);
   setEnds(R, S);
-  const how = methods(R).map((m) => m.id),
-    // the examples that the page does not work out for today's game
-    none = S.some((s) => s.own || s.past || s.tour || s.b == DOT);
-  out[++n + ". " + name] = { how: how.join(", "), ideal: runsNew(R, RUNS).map(ship), today: none ? [] : runsOld(R, RUNS).map(ship) };
+  const how = methods(R).map((m) => m.id);
+  out[++n + ". " + name] = { how: how.join(", "), ideal: runsNew(R, RUNS).map(ship), today: notToday(R) ? [] : runsOld(R, RUNS).map(ship) };
 }
 const line = (o) => JSON.stringify(o),
   text =

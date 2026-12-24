@@ -7,7 +7,7 @@ system, flies it again and again, and shows every flight phase, every wait and t
 - **Online:** https://vl3c.github.io/Parsek/ (GitHub Pages, only this one file, `.github/workflows/route-simulator-page.yml`).
 
 It is a planning tool: all numbers are calculated, none are flown. Timing rules of routes and loops are decided here
-first and kept, situation by situation, in `docs/dev/route-and-loop-rules.md`, then written in the design docs, then built. A PR that changes them in the game updates this page.
+first and kept, situation by situation, in `docs/dev/route-and-loop-rules.md`, then written in the design docs, then built. A PR that changes them in the game updates this page, in `src/today.js` only.
 
 | Choice in the page | What it is |
 |---|---|
@@ -26,8 +26,9 @@ Edit `src/`, then run `python tools/route-simulator/build.py` and commit `index.
 |---|---|
 | `src/model.js` | The bodies, the trips and the 2% circling rule for one pair of places |
 | `src/ground.js` | From the ground to a station of any shape and tilt round the same body |
-| `src/route.js` | Whole routes: the recorded flight, the ideal rules, today's rules |
-| `src/methods.js` | How each trip is timed, today and ideal, under the names of `docs/dev/route-and-loop-rules.md` |
+| `src/route.js` | Whole routes: the recorded flight and the ideal rules |
+| `src/today.js` | All of "Today's game": its launches, the words about them, and the routes it is not worked out for |
+| `src/methods.js` | How each trip is timed in the ideal view, under the names of `docs/dev/route-and-loop-rules.md` |
 | `src/examples.js` | The numbered examples of the page |
 | `src/routes-view.js` | The list of stops, the animation and the timelines of a route |
 | `src/stations-view.js` | "Two stations in detail" and the table of every pair of bodies |
