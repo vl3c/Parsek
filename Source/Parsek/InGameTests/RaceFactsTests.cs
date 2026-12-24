@@ -1,6 +1,9 @@
 using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
+using KSP.UI.Screens.DebugToolbar.Screens.Cheats;
+using UnityEngine;
+using UnityEngine.EventSystems;
 
 namespace Parsek.InGameTests
 {
@@ -15,6 +18,8 @@ namespace Parsek.InGameTests
         private const string Category = "RaceFacts";
         private const string Tag = "RaceFactsInGame";
         private const float FirstPointTimeoutSeconds = 10f;
+        // Two looks of the recorder.
+        private const float LookSeconds = 2.5f;
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
 
         // The date the test's own recording started at.
@@ -90,6 +95,91 @@ namespace Parsek.InGameTests
             }
             finally
             {
+                RuntimeTests.DiscardActiveTreeForRuntimeTest(flight, "RaceFacts test cleanup");
+            }
+        }
+
+        [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
+            Description = "A cheat switch of KSP turned on during a recording: a race save marks the flight with it "
+                + "at the next look, a single-player save keeps nothing.")]
+        public IEnumerator ACheatSwitchMarksARaceFlightOnly()
+        {
+            if (CheatOptions.UnbreakableJoints)
+            {
+                InGameAssert.Skip("requires KSP's unbreakable joints switch to be off");
+                yield break;
+            }
+            IEnumerator start = StartOwnRecording("ACheatSwitchMarksARaceFlightOnly");
+            while (start.MoveNext())
+                yield return start.Current;
+            ParsekFlight flight = ParsekFlight.Instance;
+            try
+            {
+                Recording rec = ActiveRecording(flight);
+                InGameAssert.IsFalse(Has(rec, ToolKind.CheatOption, "UnbreakableJoints", double.MaxValue), "a switch that is off marks nothing");
+                CheatOptions.UnbreakableJoints = true;
+                float until = Time.realtimeSinceStartup + LookSeconds;
+                while (Time.realtimeSinceStartup < until)
+                    yield return null;
+                string uses = Describe(rec.ToolUses);
+                ParsekLog.Info("TestRunner", Tag + ": switch armed=" + (FactCapture.Armed ? "1" : "0") + " uses=" + uses);
+                if (FactCapture.Armed)
+                    InGameAssert.IsTrue(Has(rec, ToolKind.CheatOption, "UnbreakableJoints", Planetarium.GetUniversalTime()),
+                        "the switch must mark the flight: " + uses);
+                else
+                    AssertNothingKept(rec, uses);
+            }
+            finally
+            {
+                CheatOptions.UnbreakableJoints = false;
+                RuntimeTests.DiscardActiveTreeForRuntimeTest(flight, "RaceFacts test cleanup");
+            }
+        }
+
+        [InGameTest(Category = Category, Scene = GameScenes.FLIGHT, RestoreBatchFlightBaselineAfterExecution = true,
+            Description = "A right click on the debug menu's Max Progression during a recording: a race save keeps the "
+                + "milestones it completed and marks the flight, a single-player save keeps nothing.")]
+        public IEnumerator MaxProgressionMarksARaceFlightOnly()
+        {
+            if (ProgressTracking.Instance == null)
+            {
+                InGameAssert.Skip("requires a game with stock's progress tracking");
+                yield break;
+            }
+            IEnumerator start = StartOwnRecording("MaxProgressionMarksARaceFlightOnly");
+            while (start.MoveNext())
+                yield return start.Current;
+            ParsekFlight flight = ParsekFlight.Instance;
+            var button = new GameObject("RaceFactsMaxProgression");
+            try
+            {
+                Recording rec = ActiveRecording(flight);
+                // The four that stock's right click completes (decompiled ProgressTracking.CheatEarlyProgression).
+                ProgressTracking progress = ProgressTracking.Instance;
+                KSPAchievements.CelestialBodySubtree home = progress.GetBodyTree(FlightGlobals.GetHomeBody());
+                int open = 0;
+                foreach (ProgressNode node in new ProgressNode[] { progress.firstLaunch, progress.reachSpace, home.orbit, home.science })
+                    open += node.IsComplete ? 0 : 1;
+                int before = FactCapture.DebugCompletions().Count;
+                double pressUT = Planetarium.GetUniversalTime();
+                button.AddComponent<MaxProgression>().OnPointerClick(
+                    new PointerEventData(EventSystem.current) { button = PointerEventData.InputButton.Right });
+                int kept = FactCapture.DebugCompletions().Count - before;
+                string uses = Describe(rec.ToolUses);
+                ParsekLog.Info("TestRunner", Tag + ": progression armed=" + (FactCapture.Armed ? "1" : "0")
+                    + " open=" + open.ToString(IC) + " kept=" + kept.ToString(IC) + " uses=" + uses);
+                if (!FactCapture.Armed)
+                {
+                    InGameAssert.AreEqual(0, kept, "a single-player save keeps no completion");
+                    AssertNothingKept(rec, uses);
+                    yield break;
+                }
+                InGameAssert.AreEqual(open, kept, "one fact for each milestone that was still open");
+                InGameAssert.IsTrue(Has(rec, ToolKind.DebugAction, DebugActions.MaxProgression, pressUT), "the press must mark the flight: " + uses);
+            }
+            finally
+            {
+                UnityEngine.Object.Destroy(button);
                 RuntimeTests.DiscardActiveTreeForRuntimeTest(flight, "RaceFacts test cleanup");
             }
         }

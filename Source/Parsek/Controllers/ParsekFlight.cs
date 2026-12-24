@@ -1231,6 +1231,8 @@ namespace Parsek
             MergeDialog.OnTreeCommitted += OnTreeCommittedFromMergeDialog;
             GameEvents.afterFlagPlanted.Add(OnAfterFlagPlanted);
             GameEvents.onGamePause.Add(OnGamePause);
+            GameEvents.OnDifficultySettingsShown.Add(OnDifficultySettingsShown);
+            GameEvents.OnDifficultySettingsDismiss.Add(OnDifficultySettingsDismissed);
             GameEvents.onGameUnpause.Add(OnGameUnpause);
             Camera.onPreCull += OnCameraPreCull;
             StartCoroutine(PostPhysicsPoseCaptureLoop());
@@ -1347,6 +1349,7 @@ namespace Parsek
             // Real time since the previous Update over 2 s warns with the GC and playback
             // flags pass numbers of the gap (todo PLAYBACK-FLAGS-STALL-UNTIMED).
             frameGapWatchdog.Tick(FlightRecorder.GetFrameCount(), PlaybackHost.LastPlaybackFlagsPass);
+            recorder?.TickToolLook(Time.realtimeSinceStartup);
 
             // Far watch per-frame waits and the camera net (design-far-watch.md 7.5).
             farWatch?.Update();
@@ -1787,6 +1790,8 @@ namespace Parsek
             MergeDialog.OnTreeCommitted -= OnTreeCommittedFromMergeDialog;
             GameEvents.afterFlagPlanted.Remove(OnAfterFlagPlanted);
             GameEvents.onGamePause.Remove(OnGamePause);
+            GameEvents.OnDifficultySettingsShown.Remove(OnDifficultySettingsShown);
+            GameEvents.OnDifficultySettingsDismiss.Remove(OnDifficultySettingsDismissed);
             GameEvents.onGameUnpause.Remove(OnGameUnpause);
         }
 

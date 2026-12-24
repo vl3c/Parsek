@@ -34,6 +34,8 @@ namespace Parsek.Tests
             s.Recordings[0].StartUT = -1234567.0000001;
             s.ShareNote = "clock-set-right";
             s.Signature = "later";
+            var completed = new[] { new StandingDebugCompletion { MilestoneId = "Mun/Orbit", UT = 0.1 + 0.2 }, new StandingDebugCompletion { MilestoneId = "FirstLaunch", UT = 5 } };
+            s.DebugCompletions.AddRange(completed);
             byte[] bytes = StandingCodec.Write(s, 1);
             Standing back = Read(bytes);
             Assert.Equal(StandingCodec.Digest(s), StandingCodec.Digest(back));
@@ -45,6 +47,7 @@ namespace Parsek.Tests
             Assert.Equal("clock-set-right later", back.ShareNote + " " + back.Signature);
             Assert.Equal("infinite-fuel mun-landing", back.Recordings[1].Tools[0].Detail + " " + back.Recordings[1].Uncounted[0].Detail);
             Assert.Equal("unwatched", back.SaveMarks[0].MarkKind);
+            Assert.Equal(completed, back.DebugCompletions);
             Assert.Equal("Mun Rocket", back.VesselNames[RecId(1)]);
             Assert.Equal(new[] { new StandingMilestone { MilestoneId = "Mun/Landing", UT = 99.5, RecordingId = RecId(1), Since = 1 },
                 new StandingMilestone { MilestoneId = "ReachedSpace", UT = 0.1 + 0.2, RecordingId = "", Since = 7 } }, back.Milestones);

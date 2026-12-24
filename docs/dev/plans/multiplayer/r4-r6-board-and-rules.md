@@ -875,8 +875,10 @@ Dropped: replaced by T-28 and T-32 (OV-07).
   - The date's `BoardEntry.Tool` is the use that marks it, for the hover and `ListHandles kind=board`.
     In a test game a date flown with the test tools alone carries it without `ToolMarked`.
   - `RaceBoard.Compute` takes the race's `RaceManifest` in place of the ladder id.
-  - **Owed with R3E-09:** the debug completions. No fact, no `DEBUG_COMPLETION` row and no
-    `Standing.DebugCompletions` exists yet, so `DebugCompletionTests` and the drop go with it.
+  - **The debug completions** came with R3E-09 (branch `mp/r3e-09-debug-tools`): `RaceBoard.Enter` leaves out a
+    date whose milestone and whole second a `Standing.DebugCompletions` entry of the same player names, before any
+    other rule sees it. By the second, because a milestone's date is compared to the second everywhere on the board.
+    `RaceBoard.DebugDrops` counts them per player for the log line.
 
 ### R6-02 No retakes
 
@@ -1013,7 +1015,9 @@ Carries R6-06 (2026-12-22).
   settings: reentry heat, CommNet.` and `Other mods: MechJeb2 added, FAR missing, Parsek other
   version.` within the strip's 248 characters, the rest as a count. The names of the settings are
   `UI/RaceSettingNames.cs`. Test tooling came with R3E-15's second half (`Parsek's test tools ran in this
-  game.`, before the settings; the `! ` too). The debug completions are open: they wait for R3E-09.
+  game.`, before the settings; the `! ` too). The debug completions came with R3E-09
+  (`392 milestones from the debug menu are left out.`, the `! ` too), and a save mark from the ledger says which
+  currency was cheated.
 - **Size:** S. **Depends on:** R4-10, R6-01, R3E-15 (the `DISCLOSURE` block). **PC:** no.
   **Risk:** low.
 

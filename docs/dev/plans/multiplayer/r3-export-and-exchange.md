@@ -857,8 +857,8 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
     again at the start of the next recording, so it is marked again; a cheated currency change in the
     tail is left to its ledger row, that is to the save mark. The debug menu's contract completion and
     Create kerbal rows carry the reason `Cheating` too but mark no flight here: they are debug actions.
-  - For R3E-13 and R3E-15: `RaceFacts` has two cells (four since R3E-13). RACE-20 runs both (sandbox: the funds cell
-    skips), pinned `total=2`; RACE-10 is not committed yet. R3E-15 persists `TestToolingUsed`, which
+  - For R3E-13 and R3E-15: `RaceFacts` has two cells (four since R3E-13, six since R3E-09). RACE-20 runs both (sandbox: the funds cell
+    skips), pinned `total=2` (6 since R3E-09); RACE-10 is not committed yet. R3E-15 persists `TestToolingUsed`, which
     needs a way to set it from the save that holds in both module orders.
 
 ### R3E-09 Stock cheat switches and debug actions (A3)
@@ -970,6 +970,42 @@ S9 flew on 2026-12-23 (`r0-spikes.md`, "As flown"); this text is written to its 
   left-click it only after a flight shows that it is fast in that save: its 392 milestones once made
   Parsek queue 1176 full recalculations of 4 to 5 s each (S9). Since #3569 one burst shares its
   recalculations (`CHEAT-4`, 2026-12-23: 392 milestones, two walks, 80 ms at most).
+- **As built** (branch `mp/r3e-09-debug-tools`; todo id `MP-DEBUG-TOOLS`). `Patches/DebugActionPatches.cs` (the
+  hooks), `Recording/DebugActions.cs` (what a press marks), `Recording/CheatOptionsWatch.cs` with
+  `FlightRecorder.CheatOptions.cs` (the look once a second), `Recording/CheatSwitchMemory.cs` (the switches around
+  the test mode), `RaceExport/RaceExportSource.Disclosure.cs` (what is shared). Where the text above is wrong or silent:
+  - The looks: at a recording's start, once a second of real time (a switch pressed in a paused game counts), before
+    stock's settings window opens, and at both ends of a recording (the stop and the vessel switch), so what was
+    switched on after the last look is not lost. The recorder listens to the settings window through `ParsekFlight`,
+    not `ParsekRaceBoot`: only a recorded flight is marked by it.
+  - The Physics page's sliders are read in the same look, not only at the start and the end. When one of the 43
+    settings moved, the whole comparison with the race content table runs again, and a difference is R3E-25's
+    `ContentDiffers` `physics` from that date. Only a race with a content table asks.
+  - A press is a bracket around the button's handler (`DebugActions.Enter` / `Exit`): the outermost one names what
+    happens inside, also when stock throws. A press that did nothing marks nothing: Max Tech without a tech tree,
+    or a contract row whose state did not change because Parsek refused it.
+  - The object thrower's and the heat switch's presses are followed in every save, because KSP keeps both until it is
+    closed, also into a race, and at the main menu, where there is no clock: a press there has no date and no mark. The
+    return from the test mode puts the heat back; a thrower that practice armed stays
+    armed in KSP, so it goes on marking until it is disarmed.
+  - The switches are kept around the test mode only in a race save. KSP's own menu goes on showing the box of a
+    switch that was put back as ticked until its page is built again.
+  - A completion made while no flight is recorded has the date of its ledger row, which is later than the clock for
+    some seconds after a rewind to a launch (`LedgerHeldWindow`): the board finds the milestone by that date.
+  - Outside a recording only the five that add technology, facilities, experience or progress mark the save. Every
+    other press writes one Verbose line.
+  - The marks from the ledger are one per currency at its first cheated row (`funds`, `science`, `reputation`), and
+    `contract` for what a contract completed by the debug menu paid. The wage row of a kerbal made by the debug menu
+    is none.
+  - `SyncInputs.SaveMarks` is gone: marks and completions are part of `PublicState`, read when the flights are, and the
+    export's change token counts the kept ones, so a press in the Space Center is shared without a flight.
+  - At most 2000 completions are kept in a save (`FactCapture.MaxDebugCompletions`), each milestone and date once.
+    Past that a Warn says so and the mark of the press still stands.
+  - R6-01's drop and R6-05's note are built with it: see their "As built" in `r4-r6-board-and-rules.md`.
+  - Cells: `DebugActionTests`, `DebugCompletionTests`, more in `FactCaptureTests`, `RaceExportSourceTests` and the
+    standing's codec tests. `RaceFacts` has two more (`ACheatSwitchMarksARaceFlightOnly`,
+    `MaxProgressionMarksARaceFlightOnly`): the single-player half is green on RACE-20 (`2026-12-24_0143`), the race half waits for RACE-10. No
+    in-game cell presses a comet button: no copy we have shows the page, so the comet tools stay not proven.
 - **Registers:** log tags. The design's 7.12 already has the out-of-reach list (S9's report).
 - **Size:** S-M. **Depends on:** R3E-08, R3E-15 (S9 is done). **PC:** yes. **Risk:** low.
 
