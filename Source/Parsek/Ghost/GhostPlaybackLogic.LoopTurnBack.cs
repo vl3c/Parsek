@@ -270,12 +270,14 @@ namespace Parsek
 
         /// <summary>
         /// Builds the surface-coupled body set of the replay set <paramref name="members"/>
-        /// (indices into <paramref name="trajectories"/>). Pure.
+        /// (indices into <paramref name="trajectories"/>), with <paramref name="timedToTheGroundOf"/>: a
+        /// body whose ground the unit's clock waits for (<see cref="UnitGroundTarget"/>). Pure.
         /// </summary>
         internal static LoopTurnBackBodies BuildLoopTurnBackBodies(
-            IReadOnlyList<int> members, IReadOnlyList<IPlaybackTrajectory> trajectories)
+            IReadOnlyList<int> members, IReadOnlyList<IPlaybackTrajectory> trajectories, string timedToTheGroundOf = null)
         {
             var coupled = new HashSet<string>(StringComparer.Ordinal);
+            AddBody(timedToTheGroundOf, coupled);
             int count = members != null ? members.Count : 0;
             var ids = new string[count];
             var sections = new object[count];
@@ -312,7 +314,8 @@ namespace Parsek
             CollectLoopReplayedSet(index, trajectories, units, scratch, children);
             if (cache.TryGet(index, out LoopTurnBackBodies cached) && cached.Matches(scratch, trajectories))
                 return cached;
-            LoopTurnBackBodies built = BuildLoopTurnBackBodies(scratch, trajectories);
+            LoopTurnBackBodies built = BuildLoopTurnBackBodies(
+                scratch, trajectories, UnitGroundTarget(index, trajectories, units));
             built.TurnsWithGround = UnitTurnsWithGround(index, trajectories, units);
             int[] members = scratch.ToArray();
             // Stored before the anchors resolve, so an anchor whose own set names this one back
@@ -320,6 +323,21 @@ namespace Parsek
             cache.Store(index, built);
             FillLoopTurnBackDrawnWith(built, members, cache, trajectories, units);
             return built;
+        }
+
+        /// <summary>
+        /// The planet whose ground the clock of <paramref name="index"/>'s loop unit waits for, each window's orbits
+        /// there turned by that wait (the landing turn, which also takes a low pass that goes back to space): what was
+        /// flown low there is drawn over the ground, which has turned as far as the orbits. Null on every other unit.
+        /// Pure.
+        /// </summary>
+        private static string UnitGroundTarget(
+            int index, IReadOnlyList<IPlaybackTrajectory> trajectories, LoopUnitSet units)
+        {
+            return units != null
+                && units.TryGetUnitForMember(ResolveKnobClockIndex(index, trajectories, units), out LoopUnit unit)
+                && unit.ReaimPlan.HasValue && unit.ReaimPlan.Value.LandingTurnEligible
+                ? unit.ReaimPlan.Value.TargetBody : null;
         }
 
         /// <summary>

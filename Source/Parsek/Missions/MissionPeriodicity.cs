@@ -461,7 +461,8 @@ namespace Parsek
         ///    another body, whether or not it went on rails first. The off-rails Exo sections feed
         ///    ONLY this comparison, never the SOI rules (rule 4) or the rotation hand-off (rule 2).
         /// 2. a surface/atmospheric segment on body B (a low pass counts only where the mission also
-        ///    meets that ground, <see cref="IsOnlyPassedLow"/>) emits Rotation(B) ONLY when the included set
+        ///    meets that ground, <see cref="IsOnlyPassedLow"/>, or over a planet reached from another one,
+        ///    <see cref="IsPlanetReachedRoundTheSun"/>) emits Rotation(B) ONLY when the included set
         ///    ALSO contains an inertial-orbit segment of B (the ascent->orbit / orbit->descent
         ///    hand-off). The phase offset = segment start UT - UT0. The rotation phase only matters
         ///    to line a surface segment's hand-off up to an inertial orbit of the same body; a pure
@@ -633,7 +634,8 @@ namespace Parsek
                 // constraint (faithful at any time).
                 if (!earliestOrbitStartByBody.ContainsKey(rb.Key))
                     continue;
-                if (IsOnlyPassedLow(committed, memberWindows, rb.Key, ref metGround))
+                if (!IsPlanetReachedRoundTheSun(rb.Key, launchBody, bodyInfo)
+                    && IsOnlyPassedLow(committed, memberWindows, rb.Key, ref metGround))
                     continue;
                 double rotPeriod = bodyInfo.RotationPeriod(rb.Key);
                 // Guard zero / NaN / negative (a non-rotating or degenerate body imposes no
@@ -2269,6 +2271,31 @@ namespace Parsek
                     earliestSurfaceStartByBody, body, segStart,
                     ref earliestSurfaceStartGlobal, ref earliestSurfaceBody);
             }
+        }
+
+        // A planet the mission reaches from another planet. Its arrival waits at the edge of its sphere so that a low
+        // burn replays over its recorded ground, and every orbit there turns by the same angle
+        // (OrbitArrivalTurn.LineEndsInOrbitAfterAirPass), so a low pass keeps its rotation constraint there.
+        private static bool IsPlanetReachedRoundTheSun(string body, string launchBody, IBodyInfo bodyInfo)
+        {
+            string planet = PlanetOf(body, bodyInfo);
+            return planet != null && string.Equals(planet, body, StringComparison.Ordinal)
+                && !string.Equals(planet, PlanetOf(launchBody, bodyInfo), StringComparison.Ordinal);
+        }
+
+        // The body itself or the one above it that goes round the root; null for the root and an unknown body.
+        private static string PlanetOf(string body, IBodyInfo bodyInfo)
+        {
+            for (int guard = 0; !string.IsNullOrEmpty(body) && guard < 16; guard++)
+            {
+                string parent = bodyInfo.ReferenceBodyName(body);
+                if (string.IsNullOrEmpty(parent))
+                    return null;
+                if (string.IsNullOrEmpty(bodyInfo.ReferenceBodyName(parent)))
+                    return body;
+                body = parent;
+            }
+            return null;
         }
 
         // True when the mission flies low over body and never meets its ground (todo ROUTE-LOW-STATION-READS-AS-GROUND):
