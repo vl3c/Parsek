@@ -10,10 +10,10 @@ namespace Parsek.TestCommands
         /// <summary>Keep waiting.</summary>
         Wait,
 
-        /// <summary>No real-part Animation plays and the minimum settle has passed.</summary>
+        /// <summary>No playing Animation can move the real part and the minimum settle has passed.</summary>
         Settled,
 
-        /// <summary>The settle cap passed with an Animation still playing: capture anyway, tag it.</summary>
+        /// <summary>The settle cap passed with an Animation still moving: capture anyway, tag it.</summary>
         StillAnimating,
     }
 
@@ -107,10 +107,10 @@ namespace Parsek.TestCommands
 
         /// <summary>The settle rule for one case, <paramref name="sinceReadySeconds"/> after it
         /// first read <c>loaded &amp;&amp; !packed</c>.</summary>
-        internal static PartParitySettle DecideSettle(double sinceReadySeconds, bool anyAnimationPlaying)
+        internal static PartParitySettle DecideSettle(double sinceReadySeconds, bool animationMoves)
         {
             if (sinceReadySeconds < MinSettleSeconds) return PartParitySettle.Wait;
-            if (!anyAnimationPlaying) return PartParitySettle.Settled;
+            if (!animationMoves) return PartParitySettle.Settled;
             return sinceReadySeconds >= MaxSettleSeconds ? PartParitySettle.StillAnimating : PartParitySettle.Wait;
         }
 

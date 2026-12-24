@@ -189,6 +189,20 @@ class Gs2NominalTests(unittest.TestCase):
         self.assertEqual([mlib.ACTION_ACTIVATE_STAGE], emitted[-1])
         self.assertEqual(5, st.deploy_baseline_vessel_count)
 
+    def test_a_deploy_action_group_is_pressed_instead_of_the_stage(self):
+        """DKN-9: one key fires a decoupler and an undock; the stage is never touched."""
+        params = dict(NOMINAL_PARAMS, deployActionGroup=1)
+        st = mlib.gs2_initial_state(mlib.gs2_params_from_dict(params))
+        frames = [orbiting(0.0)] + [orbiting(float(i), vessel_count=5) for i in (1, 2, 3)]
+        pressed = []
+        for frame in frames:
+            st, actions = mlib.gs2_decide(st, frame)
+            pressed += [a for a in actions if a.kind in (
+                mlib.ACTION_TOGGLE_ACTION_GROUP, mlib.ACTION_ACTIVATE_STAGE)]
+        self.assertEqual(mlib.GS2_DEPLOY, st.phase)
+        self.assertEqual([mlib.Action(mlib.ACTION_TOGGLE_ACTION_GROUP, value=1.0)], pressed)
+        self.assertEqual(1, st.stage_activations)
+
     def test_the_split_latch_and_its_ut_are_carried(self):
         _p, st = fresh()
         st, _ = fly_nominal(st)
