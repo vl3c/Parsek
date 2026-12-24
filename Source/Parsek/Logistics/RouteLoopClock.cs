@@ -273,7 +273,7 @@ namespace Parsek.Logistics
         /// </summary>
         internal static CycleIndexKind DeriveCycleIndexKind(GhostPlaybackLogic.LoopUnit unit)
         {
-            return unit.RelaunchSchedule != null ? CycleIndexKind.Scheduled : CycleIndexKind.Flat;
+            return unit.Launches.IsListed ? CycleIndexKind.Scheduled : CycleIndexKind.Flat;
         }
 
         /// <summary>
@@ -1100,7 +1100,7 @@ namespace Parsek.Logistics
         /// </summary>
         internal static RouteWindowBasis DeriveWindowBasis(GhostPlaybackLogic.LoopUnit unit)
         {
-            if (unit.RelaunchSchedule != null)
+            if (unit.Launches.IsListed)
                 return RouteWindowBasis.ZeroDriftSchedule;
             if (unit.ReaimPlan.HasValue && unit.ReaimPlan.Value.Supported
                 && unit.ReaimSchedule.HasValue && unit.ReaimSchedule.Value.Valid)

@@ -72,6 +72,8 @@ namespace Parsek.Tests.SaveRoundTrip
                         r.RunLengthSeconds = 0.5 * r.TransitDuration;
                         r.DispatchInterval = RouteCadence.DeriveDispatchInterval(r.CadenceMultiplier, r.RunLengthSeconds);
                     }),
+                // The cached loop unit's launches, runtime state as the unit is.
+                new FieldSpec(typeof(GhostPlaybackLogic.LoopUnit)).Fill("Launches", () => new EvenLaunches()),
                 new FieldSpec(typeof(LadderCircling))
                     .Fill("Laps", () => 7L)
                     .NotPersisted("the build finds the orbit again from the recording", "Orbit"),

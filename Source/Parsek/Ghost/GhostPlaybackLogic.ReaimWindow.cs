@@ -25,7 +25,7 @@ namespace Parsek
                 return -1;
             if (copyCycle != PrimaryCopyCycle)
                 return copyCycle >= 0 ? copyCycle : -1;
-            return TryComputeUnitLoopUT(unit, liveUT, out double _, out long cycle) ? cycle : -1;
+            return unit.Launches.TryGetActive(liveUT, out long cycle) ? cycle : -1;
         }
 
         /// <summary>
