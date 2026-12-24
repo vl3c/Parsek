@@ -106,8 +106,6 @@ namespace Parsek
         internal const string SliderModuleName = "KSPWheelAdjustableDeployment";
         internal const string TracksModuleName = "KSPWheelTracks";
         internal const string ConstraintsModuleName = "KSPWheelConstraints";
-        internal const string SidedModelModuleName = "KSPWheelSidedModel";
-        internal const string ScaleField = "scale";
 
         /// <summary>The wheels of each KSPWheelBase, in module order.</summary>
         internal readonly List<List<KspWheelColliderSpec>> bases = new List<List<KspWheelColliderSpec>>();
@@ -355,23 +353,6 @@ namespace Parsek
                     : retractedPosition + (down - retractedPosition)
                         * (deployFraction - deployStart) / (deployEnd - deployStart);
             return travel * down + offset;
-        }
-
-        /// <summary>
-        /// Pure: the angle that points a wheel the way it travels, in degrees, positive to the right.
-        /// <paramref name="forwardSpeed"/> and <paramref name="sideSpeed"/> are the ground speed at the
-        /// wheel along the part's own forward and right; a wheel rolling backwards points its line, not
-        /// its nose.
-        /// </summary>
-        internal static float SteeringDegrees(float forwardSpeed, float sideSpeed, float maxDegrees)
-        {
-            if (maxDegrees <= 0f
-                || forwardSpeed * forwardSpeed + sideSpeed * sideSpeed
-                    < GhostPlaybackLogic.MinWheelSteeringGroundSpeed * GhostPlaybackLogic.MinWheelSteeringGroundSpeed)
-                return 0f;
-            double degrees = forwardSpeed == 0f ? (sideSpeed > 0f ? 90.0 : -90.0)
-                : Math.Atan(sideSpeed / forwardSpeed) * (180.0 / Math.PI);
-            return (float)Math.Max(-maxDegrees, Math.Min(maxDegrees, degrees));
         }
 
         /// <summary>

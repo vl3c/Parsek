@@ -198,7 +198,7 @@ started the same day.
 | --- | --- | --- |
 | Kerbal Engineer Redux, Kerbal Alarm Clock, Docking Port Alignment Indicator, RasterPropMonitor, FreeIva | 0.68M to 2.08M | Displays, sound and cabins: probably nothing to build, one check together |
 | B9 Aerospace, SXT Continued, Ven's Stock Revamp, HabTech2, Shuttle Orbiter Construction Kit, Planetside Exploration Technologies, Universal Storage 2 | 0.15M to 1.19M | Part packs: measure like rank 6 |
-| USI Exploration Pack, Freight Transport Technologies, Karbonite; Kerbal Foundries with KSPWheel | 0.38M to 0.55M | Parts with modules of their own: measure, then likely rows of `ModPartModuleTable` |
+| USI Exploration Pack, Freight Transport Technologies, Karbonite; Kerbal Foundries with KSPWheel | 0.38M to 0.55M | Built 2026-12-24 (todo USI-FOUNDRIES-PARTS): rows of `ModPartModuleTable`, and the KSPWheel parts of any mod roll, steer and fold; flights owed |
 | Ferram Aerospace Research, Kerbal Joint Reinforcement | 1.05M / 1.46M | Replays follow the recorded path; Ferram's own control surfaces would stand still, and the predicted fall of an abandoned stage reads stock drag |
 | RealPlume | 1.10M | SmokeScreen plumes on replays: to measure |
 | RemoteTech | 0.69M | Replayed relays stand down (built in, not tried in game) |

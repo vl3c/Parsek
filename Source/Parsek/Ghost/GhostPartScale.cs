@@ -294,7 +294,7 @@ namespace Parsek
             // KSPWheelBase.setScale puts its own size choice on every child of the model.
             if (wheel != null)
                 result = Times(result, ClassifyLogged(snapshotPart, KspWheelModule.BaseModuleName,
-                    GhostPartScaleFields.ReadSavedFactor(wheel, KspWheelSpec.ScaleField)));
+                    GhostPartScaleFields.ReadSavedFactor(wheel, KspWheelModule.ScaleField)));
             return result;
         }
 

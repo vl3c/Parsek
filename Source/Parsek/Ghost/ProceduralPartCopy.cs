@@ -241,7 +241,7 @@ namespace Parsek
         /// the other model file.</summary>
         private static void SwapSidedModel(Part copy)
         {
-            var path = Get(Required(copy, KspWheelSpec.SidedModelModuleName), "symmetryModel") as string;
+            var path = Get(Required(copy, KspWheelModule.SidedModelModuleName), "symmetryModel") as string;
             GameObject source = string.IsNullOrEmpty(path) ? null : GameDatabase.Instance.GetModelPrefab(path);
             Transform model = copy.transform.Find("model");
             if (source == null || model == null) throw new MissingMemberException("symmetryModel '" + path + "'");

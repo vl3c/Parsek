@@ -237,10 +237,10 @@ namespace Parsek.Tests
         [InlineData(0f, 5f, 30f)]
         [InlineData(0.001f, 0.001f, 0f)]
         public void AWheel_SteersAlongItsPath(float forward, float side, float expected)
-            => Assert.Equal((double)expected, KspWheelSpec.SteeringDegrees(forward, side, 30f), 2);
+            => Assert.Equal((double)expected, GhostPlaybackLogic.KspWheelSteeringDegrees(forward, side, 30f), 2);
 
         [Fact]
-        public void ALockedWheel_NeverSteers() => Assert.Equal(0f, KspWheelSpec.SteeringDegrees(5f, 5f, 0f));
+        public void ALockedWheel_NeverSteers() => Assert.Equal(0f, GhostPlaybackLogic.KspWheelSteeringDegrees(5f, 5f, 0f));
 
         private static Quaternion AboutUp(double degrees)
         {

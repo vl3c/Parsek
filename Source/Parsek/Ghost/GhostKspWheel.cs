@@ -298,7 +298,7 @@ namespace Parsek
                 if (rolls)
                 {
                     Vector3 at = velocity + Vector3.Cross(turn, arm + s.position);
-                    target = KspWheelSpec.SteeringDegrees(Vector3.Dot(at, s.forward), Vector3.Dot(at, s.right), s.maxDegrees);
+                    target = KspWheelSteeringDegrees(Vector3.Dot(at, s.forward), Vector3.Dot(at, s.right), s.maxDegrees);
                 }
                 float next = SlewTowardDegrees(s.writtenDegrees, target, WheelSteeringSlewDegPerSec, dt);
                 if (next == s.writtenDegrees || s.t == null) continue;
@@ -335,6 +335,23 @@ namespace Parsek
                 material.SetTextureOffset("_BumpMap", offset);
             }
             return moved;
+        }
+
+        /// <summary>
+        /// Pure: the angle that points a wheel the way it travels, in degrees, positive to the right.
+        /// <paramref name="forwardSpeed"/> and <paramref name="sideSpeed"/> are the ground speed at the
+        /// wheel along the part's own forward and right; a wheel rolling backwards points its line, not
+        /// its nose.
+        /// </summary>
+        internal static float KspWheelSteeringDegrees(float forwardSpeed, float sideSpeed, float maxDegrees)
+        {
+            if (maxDegrees <= 0f
+                || forwardSpeed * forwardSpeed + sideSpeed * sideSpeed
+                    < MinWheelSteeringGroundSpeed * MinWheelSteeringGroundSpeed)
+                return 0f;
+            double degrees = forwardSpeed == 0f ? (sideSpeed > 0f ? 90.0 : -90.0)
+                : Math.Atan(sideSpeed / forwardSpeed) * (180.0 / Math.PI);
+            return (float)Math.Max(-maxDegrees, Math.Min(maxDegrees, degrees));
         }
 
         /// <summary>The part as built, hanging free.</summary>

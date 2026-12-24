@@ -4,13 +4,15 @@ namespace Parsek
 {
     /// <summary>
     /// The names KSPWheel (the wheel library of Kerbal Foundries and other packs) saves a part's state
-    /// under. The recorder reads these; what the modules move is <c>KspWheelSpec</c>.
+    /// under, which the recorder and the part size readers ask for. What the modules move is <c>KspWheelSpec</c>.
     /// </summary>
     internal static class KspWheelModule
     {
         internal const string BaseModuleName = "KSPWheelBase";
         internal const string DeploymentModuleName = "KSPWheelDeployment";
         internal const string GearModuleName = "KSPWheelAdjustableGear";
+        internal const string SidedModelModuleName = "KSPWheelSidedModel";
+        internal const string ScaleField = "scale";
         internal const string StateField = "persistentState";
         private const string BrokenState = "BROKEN";
 

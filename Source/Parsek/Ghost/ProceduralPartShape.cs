@@ -59,7 +59,7 @@ namespace Parsek
                 case FairingBaseModuleName: return ProceduralPartKind.FairingBase;
                 case FairingSideModuleName: return ProceduralPartKind.FairingSide;
                 case WingModuleName: return ProceduralPartKind.Wing;
-                case KspWheelSpec.SidedModelModuleName: return ProceduralPartKind.SidedModel;
+                case KspWheelModule.SidedModelModuleName: return ProceduralPartKind.SidedModel;
                 default: return ProceduralPartKind.None;
             }
         }
@@ -96,7 +96,7 @@ namespace Parsek
             if (modules == null || kind == ProceduralPartKind.None) return null;
             // The prefab carries the plain side's model already.
             if (kind == ProceduralPartKind.SidedModel
-                && GhostPartScale.FindModule(partNode, KspWheelSpec.SidedModelModuleName)?.GetValue(MirroredKey) != "True")
+                && GhostPartScale.FindModule(partNode, KspWheelModule.SidedModelModuleName)?.GetValue(MirroredKey) != "True")
                 return null;
             var key = new StringBuilder(partName).Append('|').Append(kind);
             bool any = false;
