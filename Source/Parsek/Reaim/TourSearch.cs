@@ -64,7 +64,7 @@ namespace Parsek.Reaim
         }
 
         // The search under way: what it was asked, and how far it is.
-        private double fromUT, lastUT, bound;
+        private double fromUT, lastUT, untilUT, bound;
         private long first;
         private int near, at;
         // The times of one window are looked at after another, each with the shares of the flown time in turn.
@@ -85,12 +85,13 @@ namespace Parsek.Reaim
         /// <summary>
         /// Asks for the next launch that leaves the first planet at or after <paramref name="fromUT"/>: on a flight that
         /// passes others the first that fits, else the best within <paramref name="waitSeconds"/>; on any other the
-        /// best of the first window. <see cref="Step"/> does the work.
+        /// best of the first window that has one. <see cref="Step"/> does the work.
         /// </summary>
         internal void Start(double fromUT, double waitSeconds)
         {
             double lap = aimer.Planets[0].LapSeconds;
             betweenWindows = plan.IsDirect && !plan.PassesOthers ? TourGrid.Synodic(lap, aimer.Planets[1].LapSeconds) : 0.0;
+            untilUT = fromUT + waitSeconds;
             if (betweenWindows > 0.0)
                 waitSeconds = Math.Min(waitSeconds, 1.05 * betweenWindows);
             this.fromUT = fromUT;
@@ -186,6 +187,14 @@ namespace Parsek.Reaim
                     LookAt(0, cost.Length, shares.Length - 1);
                 if (at < windowEnd)
                     return false;
+            }
+            if (best == null && betweenWindows > 0.0 && lastUT < untilUT)
+            {
+                // No launch of this window can be made exact: on to the next one, over the last times once more, whose
+                // neighbours were not known.
+                double onwardUT = lastUT - Math.Min(near * grid.Step[0], 0.5 * (lastUT - fromUT));
+                Start(onwardUT, untilUT - onwardUT);
+                return false;
             }
             Found = best;
             if (best != null || double.IsPositiveInfinity(bound))

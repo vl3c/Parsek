@@ -178,7 +178,7 @@ code for a single transfer window runs. Readers ask one of three questions:
 | Are the body-fixed samples shifted by the launch's own turns? | `TakesLaunchCut`, `LaunchCutForCycle` |
 
 - **Who takes it**: the row `tour` of `MissionLoopUnitBuilder.LaunchMethods`, before the whole periods, which would time such a
-  flight by its first part alone. It refuses a flight between two planets and no further (`direct`), one that meets a station, a
+  flight by its first part alone. It refuses a flight between two planets and no further (`direct`) unless its path round the Sun was open, one that meets a station, a
   run that finishes on earlier rules and a "faithful" loop; those go on to the rows after it, as before.
 - **The launches found are shared** by every scene and window of the session, by flight, start and interval
   (`tourLaunches`). They are not saved: after a load they are searched again from the start of the loop, one after the other.
