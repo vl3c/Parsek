@@ -422,6 +422,39 @@ namespace Parsek.Tests
             finally { LiveHomeSpaceCenter.CurrentOverrideForTesting = null; }
         }
 
+        // A race's space center is the stock one turned about Kerbin's axis (pad and first-level runway read in
+        // game at site 1, lane SITES-1), and it answers like the stock one whatever level stands: with the
+        // runway of the flight's day, after an upgrade, and for a plane that only taxied there.
+        [Theory]
+        [InlineData(Level1Lat, Level1Lon)]
+        [InlineData(Level2Lat, Level2Lon)]
+        [InlineData(-0.048685, -74.724506)]
+        public void Evaluate_RunwayStart_OnATurnedSpaceCenter_IsJudgedAsOnTheStockOne(double levelLat, double levelLon)
+        {
+            const double turned = 106.7 + 74.64;
+            HomeSpaceCenter home = LiveHomeSpaceCenter.Resolve(new LiveHomeSpaceCenter.Reading
+            {
+                PadLatitude = -0.0972078, PadLongitude = 106.782320,
+                RunwayLatitude = levelLat, RunwayLongitude = levelLon + turned, BodyRadius = KerbinRadius,
+            }, HomeSpaceCenter.Stock, 1);
+            LiveHomeSpaceCenter.CurrentOverrideForTesting = () => home;
+            try
+            {
+                bool Retires(double startLat, double startLon, double lat, double lon)
+                    => VesselSpawner.EvaluateKscEndOfFlightRetirement(MakeParked("rec-race", lat, lon + turned,
+                        startLat: startLat, startLon: startLon + turned)).Retire;
+
+                Assert.True(Retires(Level1Lat, Level1Lon, Level1Lat, Level1Lon));
+                Assert.True(Retires(Level2Lat, Level2Lon, Level2Lat, Level2Lon));
+                Assert.True(Retires(-0.048685, -74.724506, -0.048685, -74.724506));
+                Assert.False(Retires(-0.048685, -74.724506, Level1Lat, Level1Lon));
+                Assert.False(Retires(1.0, -70.0, Level2Lat, Level2Lon));
+                // The stock KSC's own spots are open ground in this save.
+                Assert.False(Retires(Level1Lat, Level1Lon - turned, Level1Lat, Level1Lon - turned));
+            }
+            finally { LiveHomeSpaceCenter.CurrentOverrideForTesting = null; }
+        }
+
         [Fact]
         public void Evaluate_PadCoordinatesOnTheMun_IsNotRetired()
         {

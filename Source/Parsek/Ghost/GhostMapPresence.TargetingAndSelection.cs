@@ -577,7 +577,8 @@ namespace Parsek
             if (MapView.MapIsEnabled && PlanetariumCamera.fetch != null && spawned.mapObject != null
                 && TrySetReadyMapObjectTarget(
                     () => spawned.mapObject.GetName(),
-                    () => PlanetariumCamera.fetch.SetTarget(spawned.mapObject),
+                    () => MapCameraZoom.SetTargetKeepingZoom(
+                        PlanetariumCamera.fetch, spawned.mapObject, reason),
                     out string mapObjectName,
                     out string mapObjectError))
             {
@@ -643,7 +644,8 @@ namespace Parsek
             {
                 if (TrySetReadyMapObjectTarget(
                         () => spawned.mapObject.GetName(),
-                        () => PlanetariumCamera.fetch.SetTarget(spawned.mapObject),
+                        () => MapCameraZoom.SetTargetKeepingZoom(
+                            PlanetariumCamera.fetch, spawned.mapObject, reason),
                         out string mapObjectName,
                         out string mapObjectError))
                 {
@@ -742,7 +744,7 @@ namespace Parsek
                     && carrier.mapObject != null
                     && TrySetReadyMapObjectTarget(
                         () => carrier.mapObject.GetName(),
-                        () => camera.SetTarget(carrier.mapObject),
+                        () => MapCameraZoom.SetTargetKeepingZoom(camera, carrier.mapObject, safeReason),
                         out string mapObjectName,
                         out _))
                 {

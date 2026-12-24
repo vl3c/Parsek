@@ -7,7 +7,7 @@ orbiting probe: nothing in FLIGHT is near enough to draw the ghost's drill pose 
 converter loop, to press Real Spawn Control (its row needs the active vessel within 250 m of
 the ghost) or to switch to the spawned rover while it is loaded. This fixture parks a
 crewless rover 120 m north of the miner as that neighbour (the mining program, lanes
-MINE-6, MINE-7 and MINE-9; `docs/dev/research/mining-isru-test-program-2026-10-17.md`).
+MINE-6, MINE-7 and MINE-9; `docs/dev/done/research/mining-isru-test-program-2026-10-17.md`).
 
 WHAT IS COPIED AND WHAT IS DERIVED.
   BASE, verbatim apart from the edits below: the committed

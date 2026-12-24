@@ -2,7 +2,7 @@ schema = 1
 id = "MINE-7-rover-spawn-then-mines-on"
 tier = "nightly"
 # THE MINING PROGRAM, lane MINE-7 (loaded spawn catch-up; plan
-# `docs/dev/research/mining-isru-test-program-2026-10-17.md`). NEVER FLOWN: its first
+# `docs/dev/done/research/mining-isru-test-program-2026-10-17.md`). NEVER FLOWN: its first
 # flight is a READING run, and the production brackets below are tightened after it.
 #
 # HOST: `miner-rover-watched` (harness/tools/build_miner_rover_watched.py), MINE-9's host:

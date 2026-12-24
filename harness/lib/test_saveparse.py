@@ -1315,6 +1315,69 @@ class CommittedFixtureSweepTests(unittest.TestCase):
             "recordingIds": ["8b69e55795574189baf7b11636cbf412"],
             "schemaGeneration": 4,
         },
+        # PROVENANCE: minmus-ground-duna-recorded <- B49G-minmus-ground-duna-transfer,
+        # run 2026-12-23_0726, MISSION-OK attempt 2 (2082 s; attempt 1, _0712, tipped
+        # over landing), head 27d2ae2e12, automation DLL sha256 prefix b8f0fc407206081e,
+        # --keep-parsek --expect-situation ORBITING from attempt 2's own `_save`
+        # snapshot. The same ship, recorded from standing on the ground of Minmus: ground,
+        # climb, then one row Minmus orbit > Kerbin > Sun > Duna orbit. Its one whole
+        # revolution round Minmus on rails before the burn is what the loop repeats
+        # until Minmus is back in place.
+        "minmus-ground-duna-recorded": {
+            "trees": 1, "committedTrees": 1, "recordings": 3,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 0,
+            "rewind_retirements": 0,
+            "terminalStates": {"Orbiting": 1},
+            "branchPoints": {},
+            "minAuthoritativeSidecars": 11,
+            "recordingIds": ["79330180febb4ca182aebc1562e2607e",
+                             "845b89eec5944c059fa29715edc0e9ef",
+                             "ca5992f5b331415b9e306ac49ce7a5a4"],
+            "schemaGeneration": 4,
+        },
+        # --- THE AIR-BRAKED ARRIVAL: A PASS THROUGH DUNA'S AIR, THEN AN ORBIT --
+        # PROVENANCE: duna-aerocapture-recorded <- B17A-duna-aerocapture-orbit, run
+        # 2026-12-23_1218, PASS attempt 1 (1317 s), head a30cd268fa, automation DLL
+        # sha256 prefix 42b2abb639ee, --keep-parsek --expect-situation ORBITING from the
+        # run's own `_save` snapshot. B17's DD1 probe, one pass, lowest 20.1 km. The commit cut
+        # it at the air into 95dbb062 / 6ec91e0f / a307eab9 (launch to the entry) and
+        # bcfd8682 (the pass, the burn after it and the parked orbit); bcb3b583 is the booster.
+        "duna-aerocapture-recorded": {
+            "trees": 1, "committedTrees": 1, "recordings": 5,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 0,
+            "rewind_retirements": 0,
+            "terminalStates": {"Orbiting": 1, "Destroyed": 1},
+            "branchPoints": {"JointBreak": 1},
+            "minAuthoritativeSidecars": 17,
+            "recordingIds": ["95dbb062f9864525b2f8ac5d41cb84dc",
+                             "bcb3b58306004cfab6d313a46e4aada3",
+                             "6ec91e0f117d4aa7b770e957d6cb284f",
+                             "a307eab9c2e24e31b0426fae58e5bceb",
+                             "bcfd8682d34f48baade1a27e60f068ef"],
+            "schemaGeneration": 4,
+        },
+        # --- THE LANDING AFTER A LONG PARK: ITS LOOP CUTS THE PARKING ORBIT AT THE TARGET --
+        # PROVENANCE: duna-long-park-landing-recorded <- B17P-duna-long-park-landing, run
+        # 2026-12-23_1240, PASS attempt 1 (1170 s), head a30cd268fa, automation DLL sha256
+        # prefix 42b2abb639ee, --keep-parsek --expect-situation LANDED from the run's own
+        # `_save` snapshot. B17L's flight with 24 whole turns round Duna (359,980 s) between
+        # the capture burn and the deorbit burn; 325a853d is the booster.
+        "duna-long-park-landing-recorded": {
+            "trees": 1, "committedTrees": 1, "recordings": 7,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 0,
+            "rewind_retirements": 0,
+            "terminalStates": {"Landed": 1, "Destroyed": 1},
+            "branchPoints": {"JointBreak": 1},
+            "minAuthoritativeSidecars": 17,
+            "recordingIds": ["85289d2462444f2491369f97e529deae",
+                             "325a853dc5f94a5d8fa170858e4ea905",
+                             "818860928da642e3998abc1e0eda6a44",
+                             "7aa69f3796c44ac58b1891ca7da8caa9",
+                             "74a0cbecbf614cf99cfa3f3ee5e5589c",
+                             "8bd8550519744f5180d68bb984ad3e98",
+                             "5bb2b984579e4182a78be8c1e318263b"],
+            "schemaGeneration": 4,
+        },
         # --- THE LONE-MOON ARRIVAL HOLD SUBJECT: DUNA + IKE IN ONE TREE --
         # PROVENANCE: duna-ike-recorded <- B36-duna-ike-continuation, run
         # 2026-12-01_1917, PASS attempt 1 (wall 326 s, main 1dddb9ef2, automation

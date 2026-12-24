@@ -86,6 +86,44 @@ namespace Parsek.Tests
                 "ClampPitchRad(onScreenPitch, cam.minPitch, cam.maxPitch)", "SetFrameBlendDone(cam);", "WatchCameraModeEase.Start(");
         }
 
+        // catches: a switch to another ship turning the camera again (owner 2026-12-23), a late
+        // first reading cutting a view the player already looks at, or V losing its ease.
+        [Theory]
+        [InlineData(true, 0, true)]
+        [InlineData(true, 30, true)]
+        [InlineData(true, 31, false)]
+        [InlineData(false, 0, false)]
+        public void AFirstReadingRightAfterASwitch_IsACut(bool firstReading, int frames, bool expected)
+        {
+            Assert.Equal(expected, WatchCameraOrbitSwitch.IsGhostSwitchCut(firstReading, frames));
+        }
+
+        [Fact]
+        public void SourceGate_ACutEasesNothing_NearAndFar()
+        {
+            string watch = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "WatchModeController.cs"));
+            InOrder(FarWatchSource.Body(watch, "private void StepWatchOrbitClass("),
+                "int framesSinceSwitch = ReadRollFrameCore() - watchStepFrame;",
+                "bool cut = WatchCameraOrbitSwitch.IsGhostSwitchCut(steppedGhost, framesSinceSwitch);", "carryView: !steppedGhost, cut: cut);");
+            InOrder(FarWatchSource.Body(watch, "private void ChangeWatchCameraMode("), "if (cut)",
+                "StopWatchCameraRoll(\"ghost-switch\");", "else", "ArmWatchCameraRoll(");
+            string near = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "WatchModeController.CameraFrame.cs"));
+            Assert.Contains("if (hasViewOffset && !cut)", FarWatchSource.Body(near, "private void PlaceNearWatchViewAfterModeChange("));
+            string far = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "FarWatchController.CameraCarry.cs"));
+            Assert.Contains("bool eased = !cut && viewRead", FarWatchSource.Body(far, "internal bool ApplyWatchCameraModeToggle("));
+            // The far watch: no SOI turn for a switch to a ship in another body's space, no roll at
+            // a near-ground flip on the way, and the ghost's horizon until the drone is there.
+            InOrder(FarWatchSource.Body(far, "internal void PlaceViewForGhostSwitch()"), "soiSwingActive = false;",
+                "soiSwingLastBody = null;", "ghostSwitchFramePending = true;", "FlightCamera.GetAutoModeForVessel(active);");
+            Assert.Contains("!holdStartCarryPending && !ghostSwitchFramePending", far);
+            InOrder(FarWatchSource.Body(far, "internal void TurnPivotToGhostFrame("), "GetFoR(FoRModes.SRF_NORTH);",
+                "GetFoR(FoRModes.SRF_NORTH, pivot);", "pivot.rotation = atGhost * Quaternion.Inverse(atDrone) * pivot.rotation;");
+            // The turn comes before the roll and before the view on screen is sampled.
+            InOrder(FarWatchSource.Body(FarWatchSource.Strip(FarWatchSource.Read("Controllers", "WatchModeController.CameraRoll.cs")),
+                "internal void OnStockCameraTransformWritten("), "host.TurnFarWatchPivotToGhostFrame(cam, pivot);",
+                "bool begins = rollEase.Pending;", "shownViewForward = pivot.forward;");
+        }
+
         // catches: the ease's lowered FlightCamera.minPitch outliving the ease.
         [Fact]
         public void SourceGate_EveryEndOfAnEase_GivesStocksPitchRangeBack()

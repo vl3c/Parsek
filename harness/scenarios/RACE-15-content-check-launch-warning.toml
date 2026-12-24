@@ -1,7 +1,7 @@
 # =====================================================================================
 # RACE-15: A CRAFT WITH A PART THAT DOES NOT COUNT (multiplayer T-41,
 # docs/dev/plans/multiplayer/test-and-harness.md; the warning is R1-22's, r1-mode-and-setup.md).
-# AUTHORED 2026-12-23, never flown.
+# AUTHORED 2026-12-23, LIVE-PROVEN 2026-12-24_0053.
 #
 # IT NEEDS THE REAL PARTS TABLE, which is in the build. The race names `race-content-1`: a build without that table
 # refuses the load with `content-table-unknown`.

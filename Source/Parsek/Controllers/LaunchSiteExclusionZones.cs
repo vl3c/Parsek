@@ -78,22 +78,6 @@ namespace Parsek
                 Latitude = -1.5178, Longitude = -71.9103, Source = "fallback" },
         };
 
-        /// <summary>
-        /// Where stock starts a plane while the KSC Runway stands at its first or second level.
-        /// Not part of the KSC pair: on a higher level these are places in the middle of the
-        /// runway, where a plane that taxied there is an ordinary parked ship, so each one counts
-        /// only for a flight that began on it (<see cref="WithOwnRunwayStart"/>).
-        /// </summary>
-        private static readonly LaunchSiteCircle[] LowerLevelRunwayStarts =
-        {
-            new LaunchSiteCircle { SiteName = KscSiteName, Kind = KscExclusionZone.Runway,
-                Latitude = HomeSpaceCenter.FirstLevelRunwayStartLatitude,
-                Longitude = HomeSpaceCenter.FirstLevelRunwayStartLongitude, Source = "stock" },
-            new LaunchSiteCircle { SiteName = KscSiteName, Kind = KscExclusionZone.Runway,
-                Latitude = HomeSpaceCenter.SecondLevelRunwayStartLatitude,
-                Longitude = HomeSpaceCenter.SecondLevelRunwayStartLongitude, Source = "stock" },
-        };
-
         /// <summary>Test seam: replaces the runtime read + fallback merge.</summary>
         internal static Func<IList<LaunchSiteCircle>> AltSiteCirclesOverrideForTesting;
 
@@ -206,22 +190,30 @@ namespace Parsek
         /// <paramref name="rec"/>'s flight began on, when <paramref name="rec"/> itself began on one
         /// too; the same list otherwise. Where the flight began decides, not the level that
         /// stands now: the runway may have been upgraded since, and the answer for a committed flight
-        /// must not change with it. Only while the KSC stands at its stock position: on a moved one
-        /// these spots are open ground.
+        /// must not change with it. On a higher level these spots are places in the middle of the runway,
+        /// where a plane that taxied there is an ordinary parked ship, so they are no part of the KSC
+        /// pair. A KSC turned about the planet's axis (a race's site) has them turned with it; on one
+        /// moved in any other way they are open ground.
         /// </summary>
         internal static IList<LaunchSiteCircle> WithOwnRunwayStart(
             IList<LaunchSiteCircle> circles, Recording rec, bool bodyIsHomeWorld, string bodyName, double bodyRadius)
         {
-            if (!bodyIsHomeWorld || LiveHomeSpaceCenter.Current.Version != 0)
+            double turnedEast = LiveHomeSpaceCenter.Current.TurnedEastDegrees;
+            if (!bodyIsHomeWorld || double.IsNaN(turnedEast))
                 return circles;
-            if (LowerLevelRunwayStartOf(rec, bodyName, bodyRadius) < 0)
+            if (LowerLevelRunwayStartOf(rec, bodyName, bodyRadius, turnedEast) < 0)
                 return circles;
             // The last recording of a flight can begin in mid-flight (an EVA, an undock): a plane that
             // taxied to one of these spots and let a kerbal out there began somewhere else.
-            int own = LowerLevelRunwayStartOf(FlightStartRecording(rec), bodyName, bodyRadius);
+            int own = LowerLevelRunwayStartOf(FlightStartRecording(rec), bodyName, bodyRadius, turnedEast);
             if (own < 0)
                 return circles;
-            var extended = new List<LaunchSiteCircle>((circles?.Count ?? 0) + 1) { LowerLevelRunwayStarts[own] };
+            (double latitude, double longitude) = HomeSpaceCenter.LowerLevelRunwayStarts[own];
+            var extended = new List<LaunchSiteCircle>((circles?.Count ?? 0) + 1)
+            {
+                new LaunchSiteCircle { SiteName = KscSiteName, Kind = KscExclusionZone.Runway,
+                    Latitude = latitude, Longitude = longitude + turnedEast, Source = "stock" },
+            };
             if (circles != null)
                 extended.AddRange(circles);
             return extended;
@@ -245,7 +237,8 @@ namespace Parsek
         /// Index of the lower-level runway start spot <paramref name="rec"/> began on, or -1. The
         /// nearest one: the two circles overlap (the spots are 32 m apart).
         /// </summary>
-        private static int LowerLevelRunwayStartOf(Recording rec, string bodyName, double bodyRadius)
+        private static int LowerLevelRunwayStartOf(
+            Recording rec, string bodyName, double bodyRadius, double turnedEast)
         {
             // The first flat point of a parent-anchored recording is an offset in metres.
             if (rec == null || rec.Points == null || rec.Points.Count == 0
@@ -255,11 +248,12 @@ namespace Parsek
                 return -1;
             int nearest = -1;
             double nearestDistance = SpawnCollisionDetector.DefaultKscExclusionRadiusMeters;
-            for (int i = 0; i < LowerLevelRunwayStarts.Length; i++)
+            for (int i = 0; i < HomeSpaceCenter.LowerLevelRunwayStarts.Length; i++)
             {
                 double distance = LaunchAreaGeometry.SurfaceDistanceMeters(
                     start.latitude, start.longitude,
-                    LowerLevelRunwayStarts[i].Latitude, LowerLevelRunwayStarts[i].Longitude, bodyRadius);
+                    HomeSpaceCenter.LowerLevelRunwayStarts[i].Latitude,
+                    HomeSpaceCenter.LowerLevelRunwayStarts[i].Longitude + turnedEast, bodyRadius);
                 if (distance < nearestDistance)
                 {
                     nearest = i;

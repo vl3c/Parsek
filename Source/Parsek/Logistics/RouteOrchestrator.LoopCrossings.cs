@@ -356,7 +356,7 @@ namespace Parsek.Logistics
             // (plan 4.5): every earlier window of every route already wrote its state, so a
             // full destination, a dry source or a partner that has not run holds THIS run.
             RouteDispatchEvaluator.EligibilityResult elig =
-                RouteDispatchEvaluator.CheckEligibility(route, runUT, env);
+                CheckRunEligibility(route, run.Unit, dockCycleIndex, runUT, env);
 
             if (!elig.Eligible)
             {
@@ -511,7 +511,7 @@ namespace Parsek.Logistics
             if (!dispatchAlready)
             {
                 RouteDispatchEvaluator.EligibilityResult elig =
-                    RouteDispatchEvaluator.CheckEligibility(route, runUT, env);
+                    CheckRunEligibility(route, run.Unit, cycle, runUT, env);
 
                 if (!elig.Eligible)
                 {
@@ -548,6 +548,9 @@ namespace Parsek.Logistics
                 // stop index. The origin pays at each stop, in the window's delivery half.
                 EmitDispatchDebit(route, currentUT, cycleId,
                     payWholeCostNow: false, dispatchStopIndex: dispatchCarrierStopIndex);
+
+                // Before the reservation, which so covers only what is still to be taken.
+                PayCirclingFuel(route, currentUT, env, cycleId, dispatchCarrierStopIndex);
 
                 // M4b B3 (plan D11 / OQ7): RESERVE the cargo this cycle still takes from its
                 // pickup sources and its origin, against other routes' runs.

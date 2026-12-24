@@ -90,8 +90,8 @@ namespace Parsek.Tests
         // the bracketed fallback after a failed Newton solve) and version 4 keeps the frozen solve,
         // so a coast may differ only where the frozen measurement refused and the live one measured
         // an escaping (hyperbolic) flyby: four fast moon flybys in the Jool fixtures and the Duna
-        // arrival coast of duna-direct-landing-recorded, whose pair Newton never converged on. Any other difference is drift.
-        private const int FallbackGainedCoasts = 5;
+        // arrival coasts of duna-direct-landing-recorded and duna-long-park-landing-recorded, whose pairs Newton never converged on. Any other difference is drift.
+        private const int FallbackGainedCoasts = 6;
 
         [Fact]
         public void MeasuredTier_FrozenCopyEqualsTheLiveMeasurementOnEveryFixtureCoast()

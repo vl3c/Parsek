@@ -780,7 +780,7 @@ namespace Parsek.Tests
         // so the applied end follows the live clock and read as a crossing on every frame, which
         // ran the whole map lifecycle every frame at 1x for the hold.
         [Fact]
-        public void AnyGhostHeadCrossedAppliedSegmentEdge_HeldLoopMember_NeverFires()
+        public void AnyGhostHeadCrossedAppliedSegmentEdge_HeldLoopMember_FiresOnce()
         {
             const uint pid = 7;
             GhostMapPresence.ghostOrbitLoopShiftedPids.Add(pid);
@@ -789,12 +789,29 @@ namespace Parsek.Tests
             {
                 // What a re-apply with effUT frozen at the segment end (300) writes.
                 GhostMapPresence.ghostOrbitBounds[pid] = (100.0 + live - 300.0, live);
-                Assert.False(GhostMapPresence.AnyGhostHeadCrossedAppliedSegmentEdge(live, live + 0.02));
+                Assert.Equal(frame == 0,
+                    GhostMapPresence.AnyGhostHeadCrossedAppliedSegmentEdge(live, live + 0.02));
                 live += 0.02;
             }
             // The same bounds on a ghost that is not loop-shifted do cross.
             GhostMapPresence.ghostOrbitLoopShiftedPids.Remove(pid);
             Assert.True(GhostMapPresence.AnyGhostHeadCrossedAppliedSegmentEdge(live - 0.02, live + 0.02));
+        }
+
+        // catches (todo LOOP-MAP-LINE-DARK-AT-JOIN, lane LH-3 run 2026-12-23_2022): a loop's map
+        // line dark at 1x from the join of two conics to the next timed reseed, up to half a second.
+        [Fact]
+        public void AnyGhostHeadCrossedAppliedSegmentEdge_LoopMember_FiresAtEveryJoin()
+        {
+            const uint pid = 7;
+            GhostMapPresence.ghostOrbitLoopShiftedPids.Add(pid);
+            GhostMapPresence.ghostOrbitBounds[pid] = (1000.0, 2000.0);
+            Assert.False(GhostMapPresence.AnyGhostHeadCrossedAppliedSegmentEdge(1500.0, 1500.02));
+            Assert.True(GhostMapPresence.AnyGhostHeadCrossedAppliedSegmentEdge(1999.99, 2000.01));
+            // The crossing frame applies the next conic; its own end fires too.
+            GhostMapPresence.ghostOrbitBounds[pid] = (2000.0, 3000.0);
+            Assert.False(GhostMapPresence.AnyGhostHeadCrossedAppliedSegmentEdge(2000.01, 2000.03));
+            Assert.True(GhostMapPresence.AnyGhostHeadCrossedAppliedSegmentEdge(2999.99, 3000.01));
         }
 
         [Fact]

@@ -63,11 +63,12 @@ namespace Parsek
         /// <summary>
         /// The unit's later pieces (<see cref="OrbitArrivalTurn.IdentifyLaterPieces"/>) with the
         /// structure walk as the forward step, and one Verbose line naming the result when the line
-        /// has any. Pure apart from the log.
+        /// has any (<paramref name="quiet"/>: asked ahead of the build's own call, no line). Pure apart from the log.
         /// </summary>
         internal static LaterPieceSet IdentifyUnitLaterPieces(
             string missionName, MissionStructure structure, IReadOnlyList<Recording> committed,
-            IReadOnlyList<int> memberIndices, Recording transferMember, ReaimMissionPlan plan, IBodyInfo bodyInfo)
+            IReadOnlyList<int> memberIndices, Recording transferMember, ReaimMissionPlan plan, IBodyInfo bodyInfo,
+            bool quiet = false)
         {
             IBodyInfo bodies = bodyInfo;
             var inputs = new OrbitArrivalTurn.LaterPieceInputs
@@ -83,7 +84,7 @@ namespace Parsek
                     ? bodies.RotationPeriod(plan.TargetBody) : double.NaN,
             };
             LaterPieceSet set = OrbitArrivalTurn.IdentifyLaterPieces(inputs);
-            if (set.Use != LaterPieceUse.None && !SuppressLogging)
+            if (set.Use != LaterPieceUse.None && !quiet && !SuppressLogging)
                 ParsekLog.Verbose("Reaim",
                     $"MissionLoopUnit: mission='{missionName}' later pieces " +
                     $"use={OrbitArrivalTurn.PieceUseToken(set.Use)} " +

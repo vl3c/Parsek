@@ -224,6 +224,28 @@ namespace Parsek.Tests
             Assert.Equal(0.0, FarWatchDecisions.FollowTargetJumpMeters(new Vector3d(9e9, 0, 0), prev, v, double.NaN));
         }
 
+        /// <summary>Lane V3S: from the launch pad to a ship 13.6 Gm out round the Sun. The first write stops Kerbin's
+        /// frame, and the next tick's target lies where the ship's own speed puts it, not 79 km off.</summary>
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void AFrameThatStopsOrStartsTurning_IsNoJumpOfTheTarget(bool stops)
+        {
+            const double dt = 0.02;
+            var omega = new Vector3d(0, 2.0 * Math.PI / 21549.425, 0);
+            var r = new Vector3d(13.6e9, 0, 0);
+            var vObt = new Vector3d(0, 0, 9300.0);
+            Vector3d turning = FarWatchDecisions.FrameRotationVelocity(true, omega, r);
+            Vector3d before = stops ? turning : Vector3d.zero, now = stops ? Vector3d.zero : turning;
+            Vector3d last = vObt - before, next = r + (vObt - now) * dt;
+            double raw = FarWatchDecisions.FollowTargetJumpMeters(next, r, last, dt);
+            Assert.InRange(raw, 79000.0, 79600.0);
+            Assert.True(FarWatchDecisions.IsFollowTargetJump(raw, dt));
+            Assert.Equal(0.0, FarWatchDecisions.FollowTargetJumpMeters(
+                next, r, FarWatchDecisions.LastVelocityInFrame(last, vObt, now, true), dt), 3);
+            Assert.Equal(last.z, FarWatchDecisions.LastVelocityInFrame(last, vObt, now, false).z);
+        }
+
         [Theory]
         // jumpM, dt, jump?
         [InlineData(999.0, 0.02, false)]

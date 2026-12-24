@@ -61,14 +61,16 @@ namespace Parsek.Reaim
             }
             // Leaving a moon with a tilted orbit, everything up to the exit has turned with the moon already,
             // about its orbit: the solve is asked for what is left to turn about the planet's pole, which the
-            // settled launch time has brought to nothing.
+            // settled launch time has brought to nothing. From the ground of a turning moon the launch days
+            // come in steps, so what is left stays, as a bend at the exit.
+            bool exitFixed = moon?.Turns != null ? moon.Pad != null : plan.MoonTurnFixed;
             LaunchTurnAxis axis = plan.MoonTurnEligible ? plan.MoonTurnAxis : null;
             double withTheMoon = moon?.Turns != null ? moon.Turns.For(windowIndex).TurnDegrees : plan.MoonStandsDegrees;
-            if (axis != null)
-                plan.ParkingOrbit = axis.Turn(withTheMoon).Turn(plan.ParkingOrbit);
+            if (axis != null || exitFixed)
+                plan.ParkingOrbit = ReaimSegmentAssembler.TurnLaunchConic(plan.ParkingOrbit, withTheMoon, axis);
             string decline = TrySolveDepartureTurn(
                 windowIndex, plan, launchBody, targetBody, departureUT, tofSeconds, prograde,
-                usedCandidateIndex, centreTiltRepinned, oneArcDecline == null,
+                usedCandidateIndex, centreTiltRepinned, oneArcDecline == null, exitFixed,
                 out DepartureTurnSolution turn, out string detail);
             shell.DepartureDecline = decline;
             if (decline != null)
@@ -81,7 +83,7 @@ namespace Parsek.Reaim
                 return null;
             }
             transferOrbit = turn.Transfer;
-            departureTurnDeg = axis == null ? turn.DepartPsiDeg
+            departureTurnDeg = exitFixed ? withTheMoon : axis == null ? turn.DepartPsiDeg
                 : moon?.Turns != null ? withTheMoon : withTheMoon + turn.DepartPsiDeg;
             bool arrivalTurned = turn.Solve.ArrivalTurned;
             arriveDecline = arrivalTurned ? null : oneArcDecline;
@@ -118,7 +120,7 @@ namespace Parsek.Reaim
         private static string TrySolveDepartureTurn(
             long windowIndex, ReaimMissionPlan plan, CelestialBody launchBody, CelestialBody targetBody,
             double departureUT, double tofSeconds, bool prograde, int usedCandidateIndex,
-            bool centreTiltRepinned, bool oneArcTurnsArrival,
+            bool centreTiltRepinned, bool oneArcTurnsArrival, bool exitFixed,
             out DepartureTurnSolution solution, out string detail)
         {
             solution = default(DepartureTurnSolution);
@@ -144,7 +146,7 @@ namespace Parsek.Reaim
                 arrivalMayTurn = false;
             }
             return SolveDepartureTurn(launchBody, targetBody, departureUT, tofSeconds, prograde,
-                exitPos, exitVel, oneArcTurnsArrival, entryPos, entryVel, centreTiltRepinned,
+                exitPos, exitVel, exitFixed, oneArcTurnsArrival, entryPos, entryVel, centreTiltRepinned,
                 arrivalMayTurn, FoldPolicyOf(plan), out solution, out detail);
         }
 
@@ -182,7 +184,7 @@ namespace Parsek.Reaim
         /// stock conic, or both of a folded leg, which must end where the solve says; a fold the stock
         /// conics do not confirm is solved again as one arc. <paramref name="exitPos"/> /
         /// <paramref name="exitVel"/> are the recorded escape's launch-planet-relative state at its SOI
-        /// exit, <paramref name="entryPos"/> / <paramref name="entryVel"/> the recorded arrival's
+        /// exit (turned already with <paramref name="exitFixed"/>), <paramref name="entryPos"/> / <paramref name="entryVel"/> the recorded arrival's
         /// target-relative state at its SOI entry (read only with <paramref name="turnArrival"/>, which
         /// says today's own one-arc solve turned this window's arrival, or with
         /// <paramref name="arrivalMayTurn"/>, which says the unit's arrival may turn, so the leg may fold
@@ -192,7 +194,7 @@ namespace Parsek.Reaim
         /// </summary>
         internal static string SolveDepartureTurn(
             CelestialBody launchBody, CelestialBody targetBody, double departureUT, double tofSeconds,
-            bool prograde, Vector3d exitPos, Vector3d exitVel,
+            bool prograde, Vector3d exitPos, Vector3d exitVel, bool exitFixed,
             bool turnArrival, Vector3d entryPos, Vector3d entryVel, bool centreTiltRepinned,
             bool arrivalMayTurn, TransferFoldPolicy fold,
             out DepartureTurnSolution solution, out string detail)
@@ -224,6 +226,7 @@ namespace Parsek.Reaim
                     TargetSoi = targetBody.sphereOfInfluence,
                     ExitPos = exitPos,
                     ExitVel = exitVel,
+                    ExitFixed = exitFixed,
                     TurnArrival = turnArrival,
                     EntryPos = entryPos,
                     EntryVel = entryVel,
@@ -305,7 +308,8 @@ namespace Parsek.Reaim
                 ? 0.0
                 : OrbitDepartureTurn.UnturnedLaunchAdvanceSeconds(
                     plan.DepartureTurnLaunchOffsetSeconds, 0.0, window, schedule.CadenceSeconds, launchDaySeconds);
-            return OrbitDepartureTurn.TurnedLaunchAdvanceSeconds(raw, departPsiDeg, launchDaySeconds);
+            return plan.DepartureTurnInPlace ? raw
+                : OrbitDepartureTurn.TurnedLaunchAdvanceSeconds(raw, departPsiDeg, launchDaySeconds);
         }
     }
 }

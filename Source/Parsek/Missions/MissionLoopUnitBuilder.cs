@@ -380,6 +380,8 @@ namespace Parsek
             ReaimWindowPlanner.ReaimWindowSchedule? reaimSchedule = null;
             IReadOnlyList<GhostPlaybackLogic.LoopCut> loiterCuts = null;
             ArrivalHoldPlanner.ArrivalHoldResult arrivalHold = ArrivalHoldPlanner.ArrivalHoldResult.None;
+            // The recorded instant a re-timed destination loiter lines the planet up with; NaN without one.
+            double retimedForUT = double.NaN;
             // Per-loop launch alignment (docs/dev/design-reaim-launch-hold-seam.md, borrow-at-launch /
             // repay-at-SOI-exit): launch delta_N EARLIER so the in-SOI replay runs at the recorded launch-body
             // rotation (the launch->escape seam closes), and repay delta_N as a coast hold at the SOI-exit
@@ -543,7 +545,11 @@ namespace Parsek
                     routeFocus.IsSet, originRead, mission, tree, extraction, originLock, stationLock,
                     memberWindowByIndex, committed, memberIndices, spanStartUT, spanEndUT,
                     referenceUT, bodyInfo, cadence, span, transitedBodyRotationMode, ref relaunchSchedule,
-                    ref phaseAnchorUT, ref effectiveCadence, ref effectiveOverlapCadence, out laterDockLock);
+                    ref phaseAnchorUT, ref effectiveCadence, ref effectiveOverlapCadence, out laterDockLock)
+                    || TryApplyStationOverhead(
+                        mission, tree, extraction, stationLock, committed, memberIndices,
+                        dockedCuts != null && dockedCuts.Count > 0, referenceUT, bodyInfo, cadence, span,
+                        ref relaunchSchedule, ref phaseAnchorUT, ref effectiveCadence, ref effectiveOverlapCadence);
                 if (!phaseLocked && SolveLocksPhase(solution))
                 {
                     phaseAnchorUT = solution.NextWindowUT;
@@ -652,13 +658,18 @@ namespace Parsek
                 //      varies between windows; the Hohmann tof (hence the recorded span) is constant.
                 if (!phaseLocked)
                 {
+                    bool keepFirstLeg = KeepsFirstLeg(
+                        mission, structure, committed, bodyInfo, memberIndices, memberWindowByIndex,
+                        transitedBodyRotationMode, forceFaithful, spanStartUT, spanEndUT, referenceUT, extraction,
+                        departureExtraction, span, tree, fallMembers,
+                        phaseAnchorUT, effectiveCadence, effectiveOverlapCadence);
                     ApplyReaim(
                         mission, structure, committed, bodyInfo, memberIndices, memberWindowByIndex,
-                        transitedBodyRotationMode, forceFaithful,
+                        transitedBodyRotationMode, forceFaithful, keepFirstLeg,
                         spanStartUT, spanEndUT, referenceUT, extraction, span, tree, fallMembers,
                         ref phaseAnchorUT, ref effectiveCadence, ref effectiveOverlapCadence,
                         ref relaunchSchedule, ref reaimPlan, ref reaimSchedule, ref loiterCuts,
-                        ref arrivalHold, ref launchHoldEngaged, ref launchHoldRotationPeriod,
+                        ref arrivalHold, ref retimedForUT, ref launchHoldEngaged, ref launchHoldRotationPeriod,
                         ref launchHoldSoiExitUT, ref descentMemberIndices, ref descentRecordedDeorbitUT,
                         ref descentEndUT, ref descentRotationPeriod, ref descentLoiterPeriod,
                         ref descentCaptureShift, ref descentParkingConicEndUT, ref transferMemberIndex,
@@ -806,8 +817,13 @@ namespace Parsek
                 launchSideTurnOf: LaunchSideTurnOf(reaimPlan, reaimSchedule, bodyInfo),
                 arrivalOrbitTurnOf: ArrivalOrbitTurnOf(
                     committed, transferMemberIndex, reaimPlan, reaimSchedule, reaimMemberKeys, bodyInfo),
+                launchOrbitTurnOf: LaunchOrbitTurnOf(
+                    committed, transferMemberIndex, reaimPlan, reaimSchedule, reaimMemberKeys, bodyInfo),
                 launchSideMemberIndices: SelectLaunchSideMembers(
-                    committed, memberIndices, descentMemberIndices, reaimPlan, bodyInfo));
+                    committed, memberIndices, descentMemberIndices, reaimPlan, bodyInfo),
+                arrivalCutShift: ResolveArrivalCutShift(
+                    mission, committed, memberIndices, reaimPlan, loiterCuts, arrivalHold,
+                    descentMemberIndices != null, bodyInfo, retimedForUT));
 
             LogMissionUnitSummary(
                 mission, tree, memberArray, skippedNotCommitted, spanStartUT, spanEndUT, span,
@@ -885,6 +901,36 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The shift of a re-aimed landing's samples before the cut of its parking orbit at the target
+        /// (<see cref="GhostPlaybackLogic.DecideArrivalCutShift"/>), null on every other unit. One Info line per
+        /// build of a unit that cuts a parking orbit there.
+        /// </summary>
+        private static ArrivalCutShift ResolveArrivalCutShift(
+            Mission mission, IReadOnlyList<Recording> committed, IReadOnlyList<int> memberIndices,
+            ReaimMissionPlan? plan, IReadOnlyList<GhostPlaybackLogic.LoopCut> cuts,
+            in ArrivalHoldPlanner.ArrivalHoldResult hold, bool descentTrigger, IBodyInfo bodyInfo,
+            double retimedForUT)
+        {
+            if (!plan.HasValue || bodyInfo == null)
+                return null;
+            string target = plan.Value.TargetBody;
+            bool holdsForTheGround = hold.Applied && !hold.IsStationHold && !hold.IsJointHold && !hold.IsConfigHold
+                && hold.AlignPeriodSeconds == bodyInfo.RotationPeriod(target);
+            ArrivalCutShift shift = GhostPlaybackLogic.DecideArrivalCutShift(
+                cuts, plan.Value.RecordedArrivalUT, target, descentTrigger, holdsForTheGround, committed,
+                memberIndices, bodyInfo.ReferenceBodyName, out double removed, out string reason, retimedForUT);
+            if (removed > 0.0 && !SuppressLogging)
+                ParsekLog.Info("Reaim",
+                    $"MissionLoopUnit: mission='{mission.Name}' target parking orbit cut by " +
+                    removed.ToString("F1", CultureInfo.InvariantCulture) + "s: recorded samples before it " +
+                    (reason == null
+                        ? "shifted to stay on their orbit from arrival="
+                            + shift.StartUT.ToString("F1", CultureInfo.InvariantCulture)
+                        : "drawn as before (" + reason + ")"));
+            return shift;
+        }
+
+        /// <summary>
         /// The departure turn's unit decision (OrbitDepartureTurn.DecideEligibility, plan
         /// plan-reaim-departure-restitch.md section 6) stamped on <paramref name="plan"/>, with one
         /// Info line per build naming the first failing reason. Pure apart from the log.
@@ -899,12 +945,12 @@ namespace Parsek
                 mission, tree, committed, memberIndices, extraction, bodyInfo, plan, transferMemberIndex,
                 spanStartUT, spanEndUT, fallMembers, schedule,
                 out Parsek.Reaim.OrbitDepartureTurn.EligibilityInputs inputs, out string detail);
-            plan.DepartureTurnNoRoomBeforeFirst = plan.DepartureTurnEligible
+            plan.DepartureTurnNoRoomBeforeFirst = plan.DepartureTurnEligible && !TurnsInPlace(plan)
                 && !Parsek.Reaim.OrbitDepartureTurn.FirstCopyHasRoom(phaseAnchorUT, spanEndUT, inputs.LaunchDaySeconds);
             plan.DepartureTurnLaunchOffsetSeconds = launchHoldEngaged ? phaseAnchorUT - spanStartUT : double.NaN;
             plan.DepartureTurnHoldUT = double.NaN;
             string noWait = null;
-            if (plan.DepartureTurnEligible || launchHoldEngaged)
+            if ((plan.DepartureTurnEligible && !TurnsInPlace(plan)) || launchHoldEngaged)
                 plan.DepartureTurnHoldUT = Parsek.Reaim.OrbitDepartureTurn.LaunchHoldUT(inputs, out noWait);
             string wait = !double.IsNaN(plan.DepartureTurnHoldUT)
                 ? ", waits " + (plan.RecordedSoiExitUT - plan.DepartureTurnHoldUT)
@@ -924,7 +970,7 @@ namespace Parsek
                           plan.LaunchPieces.TurnedIds.Length.ToString(CultureInfo.InvariantCulture) +
                           (plan.LaunchPieces.TurnedIds.Length > 0
                               ? $" [{string.Join(",", plan.LaunchPieces.TurnedIds)}]" : "") +
-                          wait + $" switch={(Parsek.Reaim.OrbitDepartureTurn.IsSwitchOn ? "on" : "off")}"
+                          wait + (TurnsInPlace(plan) ? ", turns where it stands" : "") + $" switch={(Parsek.Reaim.OrbitDepartureTurn.IsSwitchOn ? "on" : "off")}"
                         : $"not eligible reason={plan.DepartureTurnDecline}" +
                           (detail != null ? $" at={detail}" : "") +
                           $" ({plan.LaunchBody}->{plan.TargetBody}): today's departure look" + wait));
@@ -973,6 +1019,7 @@ namespace Parsek
                 LaunchDaySeconds = bodyInfo.RotationPeriod(plan.LaunchBody),
                 HasLaunchStation = station,
                 LaunchOrbitOnly = !coupled.Contains(plan.LaunchBody ?? ""),
+                KeepsFirstLeg = plan.KeptLeg != null,
                 FallsPastSpan = falls,
                 TransferMember = transferMemberIndex >= 0 && transferMemberIndex < committed.Count
                     ? committed[transferMemberIndex] : null,
@@ -997,6 +1044,7 @@ namespace Parsek
                 detail = plan.LaunchPieces.DeclinedPieceId;
             }
             plan.DepartureTurnEligible = plan.DepartureTurnDecline == null;
+            plan.DepartureTurnInPlace = plan.DepartureTurnEligible && inputs.LaunchOrbitOnly;
             if (schedule.HasValue && schedule.Value.MoonLaunch != null)
                 StampMoonTurn(mission.Name, inputs, committed, schedule.Value, coupled, ref plan);
             return plan;
@@ -1012,14 +1060,17 @@ namespace Parsek
         /// there would cost a tight unit its arrival hold. Returns true when the unit is pad-snapped,
         /// so a window with no turn launches at its nominal start exactly
         /// (<see cref="GhostPlaybackLogic.ArrivalTurnSource.UnturnedLaunchIsAligned"/>). Changes
-        /// nothing for a unit that neither holds nor may turn, or while the switch is off. Pure.
+        /// nothing for a unit that neither holds nor may turn, or while the switch is off. A unit that turns
+        /// where it stands needs no hold, but one an older loop's clock already holds waits before the exit
+        /// like any other: at the exit the Sun leg is drawn. Pure.
         /// </summary>
         private static bool EngageDepartureTurnClock(
             ReaimMissionPlan? reaimPlan, IBodyInfo bodyInfo,
             ref bool launchHoldEngaged, ref double launchHoldRotationPeriod, ref double launchHoldSoiExitUT)
         {
             if (!Parsek.Reaim.OrbitDepartureTurn.IsSwitchOn || !reaimPlan.HasValue
-                || !(launchHoldEngaged || reaimPlan.Value.DepartureTurnEligible))
+                || !(launchHoldEngaged || reaimPlan.Value.DepartureTurnEligible)
+                || (TurnsInPlace(reaimPlan.Value) && !launchHoldEngaged))
                 return false;
             ReaimMissionPlan plan = reaimPlan.Value;
             launchHoldSoiExitUT = double.IsNaN(plan.DepartureTurnHoldUT)
@@ -1077,7 +1128,8 @@ namespace Parsek
             if (!reaimPlan.HasValue || !reaimSchedule.HasValue)
                 return null;
             bool landing = Parsek.Reaim.ReaimPlaybackResolver.ShouldSolveLandingTurn(reaimPlan.Value);
-            bool launch = Parsek.Reaim.OrbitDepartureTurn.IsSwitchOn && reaimPlan.Value.DepartureTurnEligible;
+            bool launch = Parsek.Reaim.OrbitDepartureTurn.IsSwitchOn && reaimPlan.Value.DepartureTurnEligible
+                && !TurnsInPlace(reaimPlan.Value);
             if (!landing && !launch)
                 return null;
             Func<long, Parsek.Reaim.ReaimPlaybackResolver.WindowDecision> Decision = WindowDecisionOf(
@@ -1219,7 +1271,8 @@ namespace Parsek
         /// or after <paramref name="referenceUT"/>, the later of the switch-on and the flight's own end
         /// (<see cref="ReaimWindowPlanner.DepartureNotBeforeUT"/>). An older loop has that copy under way
         /// or behind it, and a supply route has announced its launch: both keep the floor they were timed
-        /// with, <paramref name="referenceUT"/> itself. Pure.
+        /// with, <paramref name="referenceUT"/> itself. A launch side that turns where it stands never
+        /// leaves early, so it needs no day of room. Pure.
         /// </summary>
         private static double FirstDepartureNotBeforeUT(
             Mission mission, in ReaimMissionPlan plan, IBodyInfo bodyInfo,
@@ -1231,7 +1284,8 @@ namespace Parsek
                 ? GhostPlaybackLogic.CompressSpanUT(plan.RecordedDepartureUT, cuts)
                 : plan.RecordedDepartureUT;
             return ReaimWindowPlanner.DepartureNotBeforeUT(
-                referenceUT, departure - spanStartUT, bodyInfo.RotationPeriod(plan.LaunchBody));
+                referenceUT, departure - spanStartUT,
+                TurnsInPlace(plan) ? 0.0 : bodyInfo.RotationPeriod(plan.LaunchBody));
         }
 
         /// <summary>
@@ -1337,7 +1391,7 @@ namespace Parsek
                 && !double.IsInfinity(plan.RecordedSoiExitUT)
                 && plan.RecordedSoiExitUT > spanStartUT
                 && plan.RecordedSoiExitUT < plan.RecordedArrivalUT;
-            bool launchHoldPossible = plan.Supported && soiExitValid;
+            bool launchHoldPossible = plan.Supported && soiExitValid && !TurnsInPlace(plan);
             double baseCadence = pad.Applied ? pad.CadenceSeconds : effectiveCadence;
             double baseAnchor = pad.Applied ? pad.PhaseAnchorUT : phaseAnchorUT;
 
@@ -1366,7 +1420,7 @@ namespace Parsek
             sched.CadenceSeconds = reserve.CadenceSeconds;
             effectiveCadence = Math.Max(span, reserve.CadenceSeconds);
             effectiveOverlapCadence = effectiveCadence;
-            pad = ReaimWindowPlanner.PadAlignLaunch(
+            pad = TurnsInPlace(plan) ? default(ReaimWindowPlanner.PadAlignResult) : ReaimWindowPlanner.PadAlignLaunch(
                 phaseAnchorUT, effectiveCadence,
                 sched.FirstDepartureUT, sched.SynodicPeriodSeconds,
                 spanStartUT, launchRotationPeriod, referenceUT);
@@ -1572,6 +1626,8 @@ namespace Parsek
                         source, StationPhaseLock.RouteFocusFor(mission));
                 if (line != null)
                     ParsekLog.Verbose(StationMeetingDiagnostic.Tag, line);
+                ParsekLog.Verbose("Mission", MissionTrip.FormatLine(
+                    mission, MissionTripReader.Read(tree, memberWindowByIndex, committed)));
             }
             catch (Exception ex)
             {
@@ -2011,6 +2067,7 @@ namespace Parsek
             Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindowByIndex,
             TransitedBodyRotationMode transitedBodyRotationMode,
             bool forceFaithful,
+            bool keepFirstLeg,
             double spanStartUT,
             double spanEndUT,
             double referenceUT,
@@ -2025,7 +2082,7 @@ namespace Parsek
             ref ReaimMissionPlan? reaimPlan,
             ref ReaimWindowPlanner.ReaimWindowSchedule? reaimSchedule,
             ref IReadOnlyList<GhostPlaybackLogic.LoopCut> loiterCuts,
-            ref ArrivalHoldPlanner.ArrivalHoldResult arrivalHold,
+            ref ArrivalHoldPlanner.ArrivalHoldResult arrivalHold, ref double retimedForUT,
             ref bool launchHoldEngaged,
             ref double launchHoldRotationPeriod,
             ref double launchHoldSoiExitUT,
@@ -2088,7 +2145,7 @@ namespace Parsek
                 gatheredCount += mrec.OrbitSegments.Count;
                 var msegs = new List<OrbitSegment>(mrec.OrbitSegments);
                 msegs.Sort((a, b) => a.startUT.CompareTo(b.startUT));
-                ReaimMissionPlan mp = ReaimClassifier.Classify(msegs, bodyInfo);
+                ReaimMissionPlan mp = ReaimClassifier.Classify(msegs, bodyInfo, keepFirstLeg);
                 if (diagEnabled)
                     memberVerdicts.Add(new ReaimMemberVerdict
                     {
@@ -2190,11 +2247,28 @@ namespace Parsek
 
                 List<GhostPlaybackLogic.LoopCut> cuts = moonSchedule.HasValue
                     ? moonCuts
-                    : ReaimLoiterCompressor.ComputeCuts(transferSegments, bodyInfo.GravParameter);
+                    : OutsideTheStay(
+                        ReaimLoiterCompressor.ComputeCuts(transferSegments, bodyInfo.GravParameter), plan.KeptLeg);
                 ReaimWindowPlanner.ReaimWindowSchedule sched = ReaimWindowPlanner.Plan(
                     pOrigin, pTarget, plan.RecordedDepartureUT, plan.RecordedTransferTofSeconds,
                     spanStartUT, spanEndUT,
                     FirstDepartureNotBeforeUT(mission, plan, bodyInfo, cuts, spanStartUT, span, referenceUT));
+
+                // A loop on the true windows whose launch turns where it stands has nothing to line up with
+                // the planet's spin: no day of room before its first launch, no pad snap, no early launch. An
+                // older loop keeps its clock and takes the turn alone (StampDepartureTurn).
+                if (sched.Valid && !moonSchedule.HasValue && mission.LoopFliesTrueWindows
+                    && Parsek.Reaim.OrbitDepartureTurn.IsSwitchOn)
+                {
+                    plan.DepartureTurnInPlace = DecideDepartureTurn(
+                        mission, tree, committed, memberIndices, extraction, bodyInfo, plan, supportedMemberIndex,
+                        spanStartUT, spanEndUT, fallMembers, sched, out _, out _).DepartureTurnInPlace;
+                    if (TurnsInPlace(plan))
+                        sched = ReaimWindowPlanner.Plan(
+                            pOrigin, pTarget, plan.RecordedDepartureUT, plan.RecordedTransferTofSeconds,
+                            spanStartUT, spanEndUT,
+                            FirstDepartureNotBeforeUT(mission, plan, bodyInfo, cuts, spanStartUT, span, referenceUT));
+                }
 
                 if (sched.Valid)
                 {
@@ -2230,7 +2304,7 @@ namespace Parsek
                     List<ReaimLoiterCompressor.LoiterRun> loiterRuns =
                         ReaimLoiterCompressor.DetectRuns(transferSegments, bodyInfo.GravParameter);
                     List<GhostPlaybackLogic.LoopCut> launchSideCuts =
-                        BuildLaunchSideKeepOneCuts(loiterRuns, plan.RecordedArrivalUT);
+                        OutsideTheStay(BuildLaunchSideKeepOneCuts(loiterRuns, plan.RecordedArrivalUT), plan.KeptLeg);
                     // Apply only when the cuts leave a POSITIVE compressed span. keepRevs >= 1
                     // already guarantees each cutLength < its run duration (so totalCut < span),
                     // but gate on it explicitly to match TryComputeSpanLoopUT's effectiveSpan
@@ -2272,7 +2346,9 @@ namespace Parsek
                     // by the same delta so the window-index <-> launch mapping the resolver uses is
                     // preserved. Identity for a non-rotating launch body.
                     double launchRotationPeriod = bodyInfo.RotationPeriod(plan.LaunchBody);
-                    ReaimWindowPlanner.PadAlignResult pad = moonLaunchEngaged
+                    // A kept first leg launches on the exact best day: the early launch lines it up. A launch
+                    // that turns where it stands has no pad.
+                    ReaimWindowPlanner.PadAlignResult pad = moonLaunchEngaged || plan.KeptLeg != null || TurnsInPlace(plan)
                         ? default(ReaimWindowPlanner.PadAlignResult)
                         : ReaimWindowPlanner.PadAlignLaunch(
                             phaseAnchorUT, effectiveCadence,
@@ -2348,7 +2424,7 @@ namespace Parsek
                         && !double.IsInfinity(plan.RecordedSoiExitUT)
                         && plan.RecordedSoiExitUT > spanStartUT
                         && plan.RecordedSoiExitUT < plan.RecordedArrivalUT;
-                    if (!pad.Applied && !moonLaunchEngaged && plan.Supported && soiExitValid)
+                    if (!pad.Applied && !moonLaunchEngaged && !TurnsInPlace(plan) && plan.Supported && soiExitValid)
                     {
                         launchHoldEngaged = true;
                         launchHoldRotationPeriod = launchRotationPeriod;
@@ -2367,7 +2443,7 @@ namespace Parsek
                                 $"cadence={effectiveCadence.ToString("R", lic)}");
                         }
                     }
-                    else if (!pad.Applied && !moonLaunchEngaged && plan.Supported && !SuppressLogging)
+                    else if (!pad.Applied && !moonLaunchEngaged && !TurnsInPlace(plan) && plan.Supported && !SuppressLogging)
                     {
                         var lic = CultureInfo.InvariantCulture;
                         ParsekLog.Verbose("Reaim",
@@ -2527,8 +2603,30 @@ namespace Parsek
                         TrySolveDestinationLoiterTrim(
                             extraction, plan, loiterRuns, launchSideCuts, phaseAnchorUT,
                             spanStartUT, span, transitedBodyRotationMode, bodyInfo);
-                    if (destTrim.Applied)
+                    // The re-timer lines the planet up from its cut on. A flight that goes through the air and
+                    // back to space is drawn over the ground on both sides of any cut
+                    // (OrbitArrivalTurn.AirPass.cs), so every parking orbit there stays whole where the cadence
+                    // has room for it (one that stays in orbit after a low pass: only where the turn takes it).
+                    if (KeepLoiterAfterAirPassWhole(
+                            mission, structure, committed, memberIndices, transferMemberIndex, extraction, plan, destTrim,
+                            loiterCuts, launchSideCuts, transitedBodyRotationMode, phaseAnchorUT, spanStartUT,
+                            spanEndUT, bodyInfo, effectiveCadence, span,
+                            launchHoldEngaged ? launchHoldRotationPeriod : double.NaN,
+                            descDirectPath, descentDecision.Engage,
+                            out ArrivalHoldPlanner.ArrivalHoldResult wholeHold,
+                            out IReadOnlyList<GhostPlaybackLogic.LoopCut> wholeCuts))
                     {
+                        arrivalHold = wholeHold;
+                        loiterCuts = wholeCuts;
+                    }
+                    else if (destTrim.Applied)
+                    {
+                        destTrim = ServeTheLanding(
+                            mission.Name, destTrim, committed, memberIndices, memberWindowByIndex, extraction, plan,
+                            loiterRuns, launchSideCuts, phaseAnchorUT, spanStartUT, span, transitedBodyRotationMode,
+                            bodyInfo, effectiveCadence, launchHoldEngaged ? launchHoldRotationPeriod : double.NaN,
+                            parkingTriggerTimesArrival);
+                        retimedForUT = destTrim.ServedUT;
                         // Reassigning loiterCuts here is consistent with the cutBeforeDeparture
                         // phase-anchor shift already computed from the full `cuts`: every cut that
                         // differs between `cuts` and `p4Cuts` (the dropped post-arrival keepRevs=1
@@ -2629,7 +2727,7 @@ namespace Parsek
                         UndoLandingCadenceReserve(
                             mission.Name, plan.TargetBody, preReserveSched, preReservePad,
                             preReserveAnchorUT, preReserveCadence,
-                            plan.Supported && soiExitValid, launchRotationPeriod, plan.RecordedSoiExitUT,
+                            plan.Supported && soiExitValid && !TurnsInPlace(plan), launchRotationPeriod, plan.RecordedSoiExitUT,
                             ref sched, ref phaseAnchorUT, ref effectiveCadence, ref effectiveOverlapCadence,
                             ref launchHoldEngaged, ref launchHoldRotationPeriod, ref launchHoldSoiExitUT,
                             ref unreservedCadenceSeconds, ref unreservedPhaseAnchorUT);
@@ -3001,38 +3099,14 @@ namespace Parsek
                         // says why here, once per build.
                         if (!plan.OrbitArrivalTurnEligible)
                         {
-                            double turnCompressedSpan =
-                                GhostPlaybackLogic.CompressSpanUT(spanEndUT, loiterCuts)
-                                - GhostPlaybackLogic.CompressSpanUT(spanStartUT, loiterCuts);
-                            var landingInputs = new Parsek.Reaim.OrbitArrivalTurn.LandingEligibilityInputs
-                            {
-                                TargetBody = plan.TargetBody,
-                                CommonAncestor = plan.CommonAncestor,
-                                RecordedArrivalUT = plan.RecordedArrivalUT,
-                                DepartedFromHeliocentricPark = plan.DepartedFromHeliocentricPark,
-                                DescentTriggerEngaged = descentEngage || plan.ArrivalRestitchEligible,
-                                HasStation = turnDestSet.HasStation,
-                                ConstrainedMoonCount = turnDestSet.ConstrainedMoonCount,
-                                DropMode = transitedBodyRotationMode == TransitedBodyRotationMode.Drop,
-                                HoldApplied = arrivalHold.Applied,
-                                HoldIsPlainRotation = !arrivalHold.IsStationHold && !arrivalHold.IsJointHold
-                                    && !arrivalHold.IsConfigHold,
-                                HoldSeconds = arrivalHold.HoldSeconds,
-                                HoldAlignPeriodSeconds = arrivalHold.AlignPeriodSeconds,
-                                HoldAtUT = arrivalHold.HoldAtUT,
-                                TargetRotationPeriodSeconds = bodyInfo.RotationPeriod(plan.TargetBody),
-                                CompressedSpanSeconds = turnCompressedSpan,
-                                CadenceSeconds = effectiveCadence,
-                                LaunchHoldPeriodSeconds = launchHoldEngaged
-                                    ? Math.Abs(launchHoldRotationPeriod) : double.NaN,
-                                TransferMember = turnInputs.TransferMember,
-                                Members = turnMembers,
-                                LoopRiders = turnRiders,
-                                MemberIndices = memberIndices,
-                                ReferenceBodyOf = turnInputs.ReferenceBodyOf,
-                                LoiterCutEndUTs = LoiterCutEndUTs(loiterCuts),
-                                TurnedLinePieces = LandingTurnLinePieces(pieceSet, committed),
-                            };
+                            Parsek.Reaim.OrbitArrivalTurn.LandingEligibilityInputs landingInputs =
+                                LandingTurnInputs(
+                                    plan, turnDestSet, transitedBodyRotationMode, bodyInfo, arrivalHold, loiterCuts,
+                                    spanStartUT, spanEndUT, effectiveCadence,
+                                    launchHoldEngaged ? launchHoldRotationPeriod : double.NaN,
+                                    descentEngage || plan.ArrivalRestitchEligible,
+                                    memberIndices, turnInputs.TransferMember, turnMembers, turnRiders);
+                            landingInputs.TurnedLinePieces = LandingTurnLinePieces(pieceSet, committed);
                             var riderOutcome = new Parsek.Reaim.OrbitArrivalTurn.LandingRiderOutcome();
                             string landingDecline =
                                 Parsek.Reaim.OrbitArrivalTurn.DecideLandingEligibility(landingInputs, riderOutcome);
@@ -3054,11 +3128,12 @@ namespace Parsek
                                           $"{plan.TargetBody} SOI shell and the arrival hold waits the turn " +
                                           $"(hold={arrivalHold.HoldSeconds.ToString("R", lic)}s " +
                                           $"Trot={landingInputs.TargetRotationPeriodSeconds.ToString("R", lic)}s " +
-                                          $"room={(effectiveCadence - turnCompressedSpan).ToString("R", lic)}s " +
+                                          $"room={(effectiveCadence - landingInputs.CompressedSpanSeconds).ToString("R", lic)}s " +
                                           $"turnedRiders={riderOutcome.TurnedRiderIds.Count.ToString(lic)}" +
                                           (riderOutcome.TurnedRiderIds.Count > 0
                                               ? $" [{string.Join(",", riderOutcome.TurnedRiderIds)}]"
-                                              : "") + ")"
+                                              : "") +
+                                          AirPassClause(turnInputs.TransferMember, turnMembers, plan) + ")"
                                         : $"not eligible reason={landingDecline}" +
                                           (riderOutcome.DeclinedRiderId != null
                                               ? $" rider={riderOutcome.DeclinedRiderId}"
@@ -3513,7 +3588,7 @@ namespace Parsek
                             // A two-station route's ladder chain base (lock plan 4.6 item 5): the
                             // unit rebuilds when the base is set, cleared or deferred, and every
                             // 4096 cycles, re-based near now.
-                            if (routeFocus.IsSet && StationOriginLock.HasOriginStation(m))
+                            if (routeFocus.IsSet && (m.RouteLaunchesFromGround || StationOriginLock.HasOriginStation(m)))
                                 sb.Append("LB:").Append(LadderBaseSignatureToken(m)).Append('@');
                             // A round trip's return dock: a route that starts or stops coming
                             // back to its start station rebuilds.
@@ -4071,13 +4146,14 @@ namespace Parsek
         // Resolves the destination rotation constraint (its phase offset carries the recorded deorbit
         // anchor) and the destination constraint set, then defers to the pure DestinationLoiterTrim
         // solver. Returns None (the caller falls through to the shipped ComputeArrivalHold) when the
-        // target has no landing rotation constraint or the solver declines.
+        // target has no landing rotation constraint or the solver declines. surfaceUT: the recorded instant
+        // to line up with; NaN for the constraint's own, the first part over the target's ground.
         private static DestinationLoiterTrim.DestinationLoiterTrimResult TrySolveDestinationLoiterTrim(
             ConstraintExtraction extraction, ReaimMissionPlan plan,
             IReadOnlyList<ReaimLoiterCompressor.LoiterRun> loiterRuns,
             IReadOnlyList<GhostPlaybackLogic.LoopCut> launchSideCuts,
             double phaseAnchorUT, double spanStartUT, double spanSeconds,
-            TransitedBodyRotationMode mode, IBodyInfo bodyInfo)
+            TransitedBodyRotationMode mode, IBodyInfo bodyInfo, double surfaceUT = double.NaN)
         {
             if (bodyInfo == null || string.IsNullOrEmpty(plan.TargetBody))
                 return DestinationLoiterTrim.DestinationLoiterTrimResult.None;
@@ -4092,7 +4168,8 @@ namespace Parsek
             // derive from the same ComputeTrimmedMemberWindows span (extraction.UT0 is hard-asserted
             // within 1s of spanStartUT in BuildPhasingKnobInput rule 5), so adding spanStartUT recovers
             // the recorded surface UT.
-            double recordedDestSurfaceUT = spanStartUT + destRotation.PhaseOffsetSeconds;
+            double recordedDestSurfaceUT = double.IsNaN(surfaceUT)
+                ? spanStartUT + destRotation.PhaseOffsetSeconds : surfaceUT;
             return DestinationLoiterTrim.SolveTrimAndHold(
                 loiterRuns, launchSideCuts, destSet, destRotation, extraction.LaunchBodyName,
                 plan.TargetBody, plan.RecordedArrivalUT, recordedDestSurfaceUT,

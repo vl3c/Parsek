@@ -76,11 +76,13 @@ namespace Parsek.MapRender
             }
 
             // Loud-assertion carry-forward (RenderSegment.cs:94-98 / AnchorFrame.cs): a parent-anchored
-            // child is NEVER handed a re-aimed/generated segment list. Keep that failure loud rather than
-            // silently body-framing it, so the §11.3 transfer-leg-debris fail-closed (Phase 7) degrades
-            // loudly. The factory/PlaybackResolver already skips IsDebris (it never reaches here), but a
-            // controlled-decoupled child (IsDebris=false, ParentAnchorRecordingId!=null) DOES render, so
-            // guard it explicitly.
+            // child is NEVER handed a GENERATED segment list (a solved Sun arc). Keep that failure loud
+            // rather than silently body-framing it, so the 11.3 transfer-leg-debris fail-closed (Phase 7)
+            // degrades loudly. The factory/PlaybackResolver already skips IsDebris (it never reaches here),
+            // but a controlled-decoupled child (IsDebris=false, ParentAnchorRecordingId!=null) DOES render,
+            // so guard it explicitly. Its own orbits turned with the window's launch or arrival
+            // (Reaim/OrbitDepartureTurn.Pieces.cs, OrbitArrivalTurn.Pieces.cs) are no such list: the flight
+            // draws the ghost on them, so the map must too.
             // A coast-bridged list (the recorded segments plus playback-only conics over unrecorded
             // holes, CoastBridgePlayback) is a faithful member's own geometry, not a re-aim: it
             // differs from traj.OrbitSegments by reference only because it carries the bridges.
@@ -88,7 +90,8 @@ namespace Parsek.MapRender
                 orbitSegmentsOverride != null
                 && !overrideIsCoastBridge
                 && !ReferenceEquals(orbitSegmentsOverride, traj.OrbitSegments);
-            if (isReaimedMember && !string.IsNullOrEmpty(traj.ParentAnchorRecordingId))
+            if (isReaimedMember && !string.IsNullOrEmpty(traj.ParentAnchorRecordingId)
+                && !IsOwnListTurned(orbitSegmentsOverride, traj.OrbitSegments, reaimAncestorBody))
             {
                 ParsekLog.Warn("MapRender", string.Format(CultureInfo.InvariantCulture,
                     "PhaseFactory: parent-anchored child rec={0} handed a re-aimed segment override " +
@@ -140,6 +143,33 @@ namespace Parsek.MapRender
             return new PhaseChain(
                 traj.RecordingId, committedIndex, instanceKey, phases,
                 geometry.WindowStartUT, geometry.WindowEndUT, geometry.IsFaithfulFallback);
+        }
+
+        /// <summary>
+        /// True when <paramref name="drawn"/> is <paramref name="recorded"/> with some of its orbits turned
+        /// as a whole: segment for segment the same span, body, size, shape and place along the orbit, only
+        /// the plane and the direction of the periapsis moved, and none about
+        /// <paramref name="ancestorBody"/> (the Sun) moved at all. A solved transfer arc never is. Pure.
+        /// </summary>
+        internal static bool IsOwnListTurned(
+            IReadOnlyList<OrbitSegment> drawn, IReadOnlyList<OrbitSegment> recorded, string ancestorBody)
+        {
+            if (drawn == null || recorded == null || drawn.Count != recorded.Count)
+                return false;
+            for (int i = 0; i < drawn.Count; i++)
+            {
+                OrbitSegment d = drawn[i], r = recorded[i];
+                if (d.startUT != r.startUT || d.endUT != r.endUT || d.isPredicted != r.isPredicted
+                    || d.semiMajorAxis != r.semiMajorAxis || d.eccentricity != r.eccentricity
+                    || d.meanAnomalyAtEpoch != r.meanAnomalyAtEpoch || d.epoch != r.epoch
+                    || !string.Equals(d.bodyName, r.bodyName, StringComparison.Ordinal))
+                    return false;
+                if (string.Equals(d.bodyName, ancestorBody, StringComparison.Ordinal)
+                    && (d.inclination != r.inclination || d.longitudeOfAscendingNode != r.longitudeOfAscendingNode
+                        || d.argumentOfPeriapsis != r.argumentOfPeriapsis))
+                    return false;
+            }
+            return true;
         }
 
         /// <summary>

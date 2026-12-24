@@ -34,9 +34,11 @@ namespace Parsek
             foreach (double ut in CollectDockEventUTs(tree, shipRecordingIds))
                 if (ut > start + 1.0 && ut < end)
                     end = ut;
+            List<Recording> ship = SelfLineRecordings(committed, memberIndices, shipRecordingIds);
             return CirclingDeparture.Build(new CirclingDepartureQuery
             {
-                Sections = SelfLineSections(committed, memberIndices, shipRecordingIds),
+                Ship = ship,
+                Sections = SectionsOf(ship),
                 Segments = segments,
                 UndockUT = start,
                 ApproachStartUT = end,
@@ -65,9 +67,11 @@ namespace Parsek
                     out List<OrbitSegment> segments, out HashSet<string> shipRecordingIds, out _,
                     out double undockUT, out double meetingUT))
                 return null;
+            List<Recording> ship = SelfLineRecordings(committed, memberIndices, shipRecordingIds);
             return CirclingDeparture.Build(new CirclingDepartureQuery
             {
-                Sections = SelfLineSections(committed, memberIndices, shipRecordingIds),
+                Ship = ship,
+                Sections = SectionsOf(ship),
                 Segments = segments,
                 UndockUT = undockUT,
                 ApproachStartUT = meetingUT,
@@ -79,16 +83,25 @@ namespace Parsek
             }, out refusal);
         }
 
-        private static List<TrackSection> SelfLineSections(
+        private static List<Recording> SelfLineRecordings(
             IReadOnlyList<Recording> committed, IReadOnlyList<int> memberIndices, HashSet<string> shipRecordingIds)
         {
-            var sections = new List<TrackSection>();
+            var ship = new List<Recording>();
             for (int i = 0; i < (memberIndices?.Count ?? 0); i++)
             {
                 Recording rec = memberIndices[i] >= 0 && memberIndices[i] < committed.Count ? committed[memberIndices[i]] : null;
-                if (rec?.TrackSections != null && rec.RecordingId != null && shipRecordingIds.Contains(rec.RecordingId))
-                    sections.AddRange(rec.TrackSections);
+                if (rec?.RecordingId != null && shipRecordingIds.Contains(rec.RecordingId))
+                    ship.Add(rec);
             }
+            return ship;
+        }
+
+        private static List<TrackSection> SectionsOf(List<Recording> ship)
+        {
+            var sections = new List<TrackSection>();
+            foreach (Recording rec in ship)
+                if (rec.TrackSections != null)
+                    sections.AddRange(rec.TrackSections);
             return sections;
         }
 

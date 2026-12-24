@@ -1,7 +1,7 @@
 # =====================================================================================
 # RACE-17: PLAY WITHOUT SCORING OFF, ANOTHER TECH TREE (multiplayer T-42,
 # docs/dev/plans/multiplayer/test-and-harness.md; the check is R1-20's, design case 32).
-# AUTHORED 2026-12-23, never flown.
+# AUTHORED 2026-12-23, LIVE-PROVEN 2026-12-24_0045.
 #
 # IT NEEDS THE REAL PARTS TABLE, which is in the build. The race names `race-content-1`: a build without that table
 # refuses the load as well, but with `content-table-unknown`, and the lane is red.

@@ -1133,6 +1133,23 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void HiddenIconOutlastsGap_OnlyAfterAQuarterSecondOfEveryLookHidden()
+        {
+            var gap = default(WatchModeController.HiddenIconGap);
+            // One frame without an icon, a slow one: the focus stays.
+            Assert.False(WatchModeController.HiddenIconOutlastsGap(ref gap, 7u, true, 10f));
+            Assert.False(WatchModeController.HiddenIconOutlastsGap(ref gap, 7u, false, 10.9f));
+            // Hidden for good: it leaves once, after the time.
+            Assert.False(WatchModeController.HiddenIconOutlastsGap(ref gap, 7u, true, 11f));
+            Assert.False(WatchModeController.HiddenIconOutlastsGap(ref gap, 7u, true, 11.2f));
+            Assert.True(WatchModeController.HiddenIconOutlastsGap(ref gap, 7u, true, 11.25f));
+            Assert.False(WatchModeController.HiddenIconOutlastsGap(ref gap, 7u, true, 11.3f));
+            // Another ghost (the next recording's) starts its own time.
+            Assert.False(WatchModeController.HiddenIconOutlastsGap(ref gap, 8u, true, 12f));
+            Assert.True(WatchModeController.HiddenIconOutlastsGap(ref gap, 8u, true, 12.3f));
+        }
+
+        [Fact]
         public void ClassifyMapFocusRestore_ReturnsSpecificMissingReason()
         {
             Assert.Equal("no-ghost-pid",

@@ -34,6 +34,12 @@ namespace Parsek
         /// <summary>A re-read that moved less than this is the same position (float noise).</summary>
         internal const double SamePositionMeters = 2.0;
 
+        /// <summary>
+        /// A pad and runway this close to the stock ones turned about the planet's axis are the stock KSC
+        /// at another longitude (a race's site). The measured points lie up to 3 m from the constants.
+        /// </summary>
+        internal const double TurnedWithinMeters = 10.0;
+
         /// <summary>Frames to wait after a read that found no spawn point.</summary>
         private const int RetryFrames = 60;
 
@@ -92,11 +98,11 @@ namespace Parsek
             if (resolved.Version > lastVersion)
                 lastVersion = resolved.Version;
             ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
-                "Home space center {0}: pad={1:F4},{2:F4} runway={3:F4},{4:F4} version={5} was={6}",
+                "Home space center {0}: pad={1:F4},{2:F4} runway={3:F4},{4:F4} version={5} was={6} turnedEast={7:F4}",
                 resolved.Version == 0 ? "at the stock position" : "moved",
                 resolved.PadLatitude, resolved.PadLongitude,
                 resolved.RunwayStartLatitude, resolved.RunwayStartLongitude,
-                resolved.Version, current.Version));
+                resolved.Version, current.Version, resolved.TurnedEastDegrees));
             current = resolved;
             return current;
         }
@@ -104,7 +110,9 @@ namespace Parsek
         /// <summary>
         /// Pure: the home space center for one reading. No pad position keeps
         /// <paramref name="previous"/>; a missing runway leaves that circle empty (NaN is inside
-        /// no circle) on a moved KSC and is ignored on an unmoved one.
+        /// no circle) on a moved KSC and is ignored on an unmoved one. Stock starts a plane at another spot
+        /// on each level of the Runway; on a turned stock KSC the fully built one's is taken whatever
+        /// level stands, as on the unmoved one, so an upgrade moves no circle.
         /// </summary>
         internal static HomeSpaceCenter Resolve(Reading r, HomeSpaceCenter previous, int newVersion)
         {
@@ -114,6 +122,13 @@ namespace Parsek
             bool haveRunway = !double.IsNaN(r.RunwayLatitude) && !double.IsNaN(r.RunwayLongitude);
             if (IsWithin(r, HomeSpaceCenter.Stock, haveRunway, KeepStockWithinMeters))
                 return HomeSpaceCenter.Stock;
+            double turnedEast = haveRunway ? TurnedEastDegrees(r) : double.NaN;
+            if (!double.IsNaN(turnedEast))
+            {
+                r.RunwayLatitude = HomeSpaceCenter.StockRunwayStartLatitude;
+                r.RunwayLongitude = LaunchAreaGeometry.WrappedDeltaLongitudeDegrees(
+                    HomeSpaceCenter.StockRunwayStartLongitude + turnedEast, 0.0);
+            }
             bool previousHasRunway = !double.IsNaN(previous.RunwayStartLatitude);
             if (previous.Version != 0 && previousHasRunway == haveRunway
                 && IsWithin(r, previous, haveRunway, SamePositionMeters))
@@ -122,7 +137,28 @@ namespace Parsek
                 r.PadLatitude, r.PadLongitude,
                 haveRunway ? r.RunwayLatitude : double.NaN,
                 haveRunway ? r.RunwayLongitude : double.NaN,
-                newVersion);
+                newVersion, turnedEast);
+        }
+
+        /// <summary>
+        /// How far east the stock KSC is turned about the planet's axis when the reading is one: the pad at
+        /// its stock latitude and the runway start at one of the three levels' spots, both turned by
+        /// the same angle. NaN otherwise.
+        /// </summary>
+        private static double TurnedEastDegrees(Reading r)
+        {
+            double shift = LaunchAreaGeometry.WrappedDeltaLongitudeDegrees(
+                r.PadLongitude, HomeSpaceCenter.StockPadLongitude);
+            bool At(double latitude, double longitude, double stockLatitude, double stockLongitude)
+                => LaunchAreaGeometry.SurfaceDistanceMeters(latitude, longitude,
+                    stockLatitude, stockLongitude + shift, r.BodyRadius) < TurnedWithinMeters;
+            if (!At(r.PadLatitude, r.PadLongitude, HomeSpaceCenter.StockPadLatitude, HomeSpaceCenter.StockPadLongitude))
+                return double.NaN;
+            bool runway = At(r.RunwayLatitude, r.RunwayLongitude,
+                HomeSpaceCenter.StockRunwayStartLatitude, HomeSpaceCenter.StockRunwayStartLongitude);
+            foreach ((double latitude, double longitude) in HomeSpaceCenter.LowerLevelRunwayStarts)
+                runway |= At(r.RunwayLatitude, r.RunwayLongitude, latitude, longitude);
+            return runway ? shift : double.NaN;
         }
 
         private static bool IsWithin(Reading r, HomeSpaceCenter home, bool withRunway, double meters)

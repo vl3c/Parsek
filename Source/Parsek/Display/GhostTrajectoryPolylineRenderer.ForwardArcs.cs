@@ -70,7 +70,8 @@ namespace Parsek.Display
         /// first ORBIT that begins after <paramref name="headUT"/>, or <paramref name="runStopUT"/>
         /// when that comes first or none exists. Two kinds of later segment are not a new orbit and
         /// never stop the line: a conic whose periapsis is below the surface (a suborbital coast or
-        /// descent heading for the ground, recorded or predicted alike), and a segment that is the
+        /// descent heading for the ground, recorded or predicted alike; not the recorded hyperbola the map
+        /// draws as an orbit, <see cref="IsRecordedHyperbolaAboveSurface"/>), and a segment that is the
         /// same orbit as the one the head is on (a predicted continuation of the current coast,
         /// which coalescing keeps apart from the recorded fragment). Assumes a time-sorted list. A
         /// NaN head leaves the run stop unchanged.
@@ -97,7 +98,8 @@ namespace Parsek.Display
                     continue;
                 }
                 if (seg.startUT >= runStopUT) break;
-                if (IsOrbitSegmentBelowSurface(seg, surface)) continue; // heading for the ground
+                // Heading for the ground; an approach or escape drawn as an orbit is a new orbit.
+                if (IsOrbitSegmentBelowSurface(seg, surface) && !IsRecordedHyperbolaAboveSurface(seg, surface)) continue;
                 if (haveCurrent && TrajectoryMath.AreOrbitSegmentsEquivalentForMapDisplay(current, seg))
                 {
                     current = seg; // the same orbit continues

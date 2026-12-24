@@ -9,7 +9,7 @@ id = "L3-career-science-recover"
 # owed: autopilot driver, no RequiresFlight verb, no human judgement in the loop.
 tier = "nightly"
 # WHAT THIS IS. The career-ledger lane's POST-FIX CAREER FORGE - Route A of
-# `docs/dev/plans/career-ledger-coverage.md` section 4d, wave 2.
+# `docs/dev/done/plans/career-ledger-coverage.md` section 4d, wave 2.
 #
 # It is the first committed spec in the suite that makes a career EARN. Every
 # career surface the harness could drive before the 2026-08-19 capability wave was

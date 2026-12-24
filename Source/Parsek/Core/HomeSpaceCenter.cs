@@ -51,11 +51,18 @@ namespace Parsek
         /// <summary>Second-level Runway start spot longitude in degrees.</summary>
         internal const double SecondLevelRunwayStartLongitude = -74.713163;
 
+        /// <summary>The start spots of a first and second level Runway at the stock KSC.</summary>
+        internal static readonly (double Latitude, double Longitude)[] LowerLevelRunwayStarts =
+        {
+            (FirstLevelRunwayStartLatitude, FirstLevelRunwayStartLongitude),
+            (SecondLevelRunwayStartLatitude, SecondLevelRunwayStartLongitude),
+        };
+
         /// <summary>The stock Kerbin KSC, version 0.</summary>
         internal static readonly HomeSpaceCenter Stock = new HomeSpaceCenter(
             StockPadLatitude, StockPadLongitude,
             StockRunwayStartLatitude, StockRunwayStartLongitude,
-            0);
+            0, 0.0);
 
         /// <summary>Launch pad latitude in degrees.</summary>
         internal readonly double PadLatitude;
@@ -72,16 +79,26 @@ namespace Parsek
         /// <summary>Identity of this position set for cache keys; 0 for <see cref="Stock"/>.</summary>
         internal readonly int Version;
 
+        /// <summary>
+        /// How far the whole space center stands turned about the planet's axis from the stock spot,
+        /// in degrees east: 0 for <see cref="Stock"/>, a race's site shift, NaN for a space center that
+        /// stands in any other way. Turned, every stock point keeps its latitude and has its
+        /// longitude shifted by this much, and the runway start is the fully built level's, as in
+        /// <see cref="Stock"/>.
+        /// </summary>
+        internal readonly double TurnedEastDegrees;
+
         internal HomeSpaceCenter(
             double padLatitude, double padLongitude,
             double runwayStartLatitude, double runwayStartLongitude,
-            int version)
+            int version, double turnedEastDegrees = double.NaN)
         {
             PadLatitude = padLatitude;
             PadLongitude = padLongitude;
             RunwayStartLatitude = runwayStartLatitude;
             RunwayStartLongitude = runwayStartLongitude;
             Version = version;
+            TurnedEastDegrees = turnedEastDegrees;
         }
     }
 }

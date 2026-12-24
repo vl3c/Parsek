@@ -51,6 +51,9 @@ namespace Parsek.Reaim
             /// <summary>The recorded escape's launch-body-relative state at the recorded SOI exit.</summary>
             public Vector3d ExitPos;
             public Vector3d ExitVel;
+            /// <summary>The exit state is handed over where the ship really leaves (its launch time fixes the
+            /// turn), so psiD stays 0 and only the bend at the exit answers the window.</summary>
+            public bool ExitFixed;
             /// <summary>Turn the arrival too (the unit's arrival turn is eligible).</summary>
             public bool TurnArrival;
             public Vector3d EntryPos;
@@ -203,7 +206,7 @@ namespace Parsek.Reaim
                 || Math.Abs(lat) > DepartureGates.MaxVinfLatitudeDeg)
                 return Decline(r, ReasonVinfLatitude, "lat=" + lat.ToString("F1", CultureInfo.InvariantCulture));
             r.CentreVinfLatitudeDeg = lat;
-            double psiD = OrbitArrivalTurn.Wrap180(bearing - exitBearing);
+            double psiD = i.ExitFixed ? 0.0 : OrbitArrivalTurn.Wrap180(bearing - exitBearing);
             double psiA = 0.0;
             if (turnArrival)
             {
@@ -226,7 +229,7 @@ namespace Parsek.Reaim
                 vInf = v1 - i.LaunchVel;
                 if (!OrbitArrivalTurn.TryBearing(vInf, out bearing, out _))
                     return Decline(r, ReasonVinfLatitude, "polar");
-                psiD = OrbitArrivalTurn.Wrap180(bearing - exitBearing);
+                psiD = i.ExitFixed ? 0.0 : OrbitArrivalTurn.Wrap180(bearing - exitBearing);
                 if (turnArrival)
                 {
                     if (!OrbitArrivalTurn.TryBearing(v2 - i.TargetVel, out double ab, out _))
