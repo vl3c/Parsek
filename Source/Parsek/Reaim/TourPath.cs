@@ -72,7 +72,7 @@ namespace Parsek.Reaim
                     if (string.Equals(s.bodyName, plan.Root, StringComparison.Ordinal))
                         Add(segments, s, from, until);
             segments.Sort((a, b) => a.startUT.CompareTo(b.startUT));
-            return new ReaimedTrajectory(recorded, this, segments, EventsOf(recorded.PartEvents), from, until);
+            return new ReaimedTrajectory(recorded, Clock, segments, EventsOf(recorded.PartEvents), from, until);
         }
 
         private static void Add(List<OrbitSegment> to, OrbitSegment s, double from, double until)

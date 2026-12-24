@@ -55,7 +55,9 @@ namespace Parsek.Tests
             Assert.True(aim != null && (TourSearch.Fits(aim) || !tour.Plan.PassesOthers));
             launch = TourLaunch.Build(tour.Plan, aim, tour.Bodies);
             path = new TourPath(tour.Plan, launch, tour.Bodies);
-            bodies = new LoopTurnBackBodies(null, flight.Committed.Select(r => r.RecordingId).ToArray(),
+            // As if it had landed or flown through the air everywhere, which would keep any other loop to the ground.
+            bodies = new LoopTurnBackBodies(new HashSet<string>(flight.Committed.SelectMany(r => r.OrbitSegments.Select(x => x.bodyName)
+                .Concat(r.Points.Select(x => x.bodyName)))), flight.Committed.Select(r => r.RecordingId).ToArray(),
                 flight.Committed.Select(r => (object)r.TrackSections).ToArray()) { DrawnInSpace = true };
         }
 
@@ -255,6 +257,7 @@ namespace Parsek.Tests
                 TerminalOrbitLAN = last.longitudeOfAscendingNode, TerminalOrbitArgumentOfPeriapsis = last.argumentOfPeriapsis,
                 TerminalOrbitSemiMajorAxis = last.semiMajorAxis, TerminalOrbitEccentricity = last.eccentricity,
             };
+            rec.OrbitSegments.Add(tour.Plan.Recorded[0]);
             rec.OrbitSegments.Add(last);
             ReaimedTrajectory drawn = path.Of(rec, onLine: true);
             OrbitSegment turned = drawn.OrbitSegments.Last();
@@ -285,6 +288,10 @@ namespace Parsek.Tests
                 over = next.LaunchUT + next.Timing.EffectiveSpanSeconds;
             }
             Assert.False(launches.WorkOut(launches[2].LaunchUT, () => throw new InvalidOperationException("nothing is owed")));
+            // Switched on just after a launch: that one is gone, though its ship has not left the first planet yet.
+            var late = new TourLaunches(tour, launches[0].LaunchUT + 10.0, Year);
+            Assert.True(late.WorkOut(launches[0].LaunchUT + 10.0, () => true));
+            Assert.True(late[0].LaunchUT >= launches[0].LaunchUT + 9.0);
             Assert.Same(launches.PathOf(2), launches.PathOf(2));
             Assert.NotSame(launches.PathOf(2), launches.PathOf(1));
         }

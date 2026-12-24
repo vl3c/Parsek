@@ -61,7 +61,7 @@ namespace Parsek.Reaim
     // path is right on the turned and the solved orbits too.
     //
     // TOUR (docs/dev/plans/plan-slingshot-missions.md): a launch of a flight past several planets has more than
-    // one such stretch. Its window names the recorded stretches flown near a planet (TourPath.IsNearAPlanet)
+    // one such stretch. Its window names the recorded stretches flown near a planet (LaunchCutClock.TurnAt)
     // where a launch side names one; between them it has the aimed arcs alone.
     internal sealed class ReaimedTrajectory : IPlaybackTrajectory, IBorrowedPayloadStart
     {
@@ -84,7 +84,7 @@ namespace Parsek.Reaim
         // The end of the burn a kept first leg is aimed from (NaN: none) and KeptFirstLeg.ThrustTurn there.
         private readonly double aimedBurnUT;
         private readonly Quaternion aimedBurnTurn;
-        private readonly TourPath tour; // null on every window but a tour's
+        private readonly LaunchCutClock tour; // the turns of a tour's launch, null on every other window
         private readonly double terminalInclination = double.NaN, terminalLan, terminalArgPe; // a tour's, NaN: as recorded
         private static readonly List<TrajectoryPoint> EmptyPoints = new List<TrajectoryPoint>();
         private static readonly List<TrackSection> EmptySections = new List<TrackSection>();
@@ -178,26 +178,27 @@ namespace Parsek.Reaim
         }
 
         /// <summary>
-        /// Overload for one recording of a launch of a tour: <paramref name="path"/> says where the recording's own
+        /// Overload for one recording of a launch of a tour: <paramref name="turns"/> say where the recording's own
         /// samples are drawn, <paramref name="segments"/> are its orbits near the planets, turned, and the aimed arcs.
         /// </summary>
-        internal ReaimedTrajectory(IPlaybackTrajectory inner, TourPath path, List<OrbitSegment> segments,
+        internal ReaimedTrajectory(IPlaybackTrajectory inner, LaunchCutClock turns, List<OrbitSegment> segments,
             List<PartEvent> events, double startUT, double endUT)
         {
             this.inner = inner;
             this.segments = segments;
             partEventsOverride = events;
-            tour = path;
+            tour = turns;
             spanStartUT = startUT;
             spanEndUT = endUT;
             aimedBurnUT = double.NaN;
             landingTurnArrivalUT = double.NaN;
-            if (path.TryGetTurnAt(endUT, out TrajectoryMath.AxisTurn turn) && !string.IsNullOrEmpty(inner.TerminalOrbitBody))
+            LaunchSideTurn atEnd = turns.TurnAt(endUT);
+            if (atEnd != null && !string.IsNullOrEmpty(inner.TerminalOrbitBody))
             {
                 terminalInclination = inner.TerminalOrbitInclination;
                 terminalLan = inner.TerminalOrbitLAN;
                 terminalArgPe = inner.TerminalOrbitArgumentOfPeriapsis;
-                turn.TurnElements(ref terminalInclination, ref terminalLan, ref terminalArgPe);
+                atEnd.Whole.TurnElements(ref terminalInclination, ref terminalLan, ref terminalArgPe);
             }
         }
 
@@ -289,7 +290,7 @@ namespace Parsek.Reaim
         }
 
         // The launch side, or, on a tour, near any of its planets.
-        private bool IsOnBorrowedStretch(double ut) => tour != null ? tour.IsNearAPlanet(ut) : ut < launchSideEndUT;
+        private bool IsOnBorrowedStretch(double ut) => tour != null ? tour.TurnAt(ut) != null : ut < launchSideEndUT;
 
         private bool DrawsRecordedLaunchAt(double ut)
         {

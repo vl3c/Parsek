@@ -24,10 +24,11 @@ namespace Parsek
         private readonly string planet, moon;
         private readonly double planetDaySeconds, moonDaySeconds;
         private readonly LaunchTurnAxis axis;
-        private readonly TrajectoryMath.AxisTurn whole;
         private readonly Func<string, double, double> groundAngleDeg; // null on every turn but one OfPiece
 
         internal double Degrees { get; }
+        /// <summary>The turn of a tour's part in the frame stored elements live in; none on any other turn.</summary>
+        internal TrajectoryMath.AxisTurn Whole { get; }
         /// <summary>The recorded instant the turn begins: the arrival at the target on a turn made
         /// <see cref="AtArrival"/>, else the start of the flight.</summary>
         internal double StartUT { get; private set; } = double.NegativeInfinity;
@@ -62,7 +63,7 @@ namespace Parsek
         private LaunchSideTurn(TrajectoryMath.AxisTurn turn, double startUT, double endUT, string planet,
             Func<string, double, double> groundAngleDeg)
         {
-            whole = turn;
+            Whole = turn;
             StartUT = startUT;
             EndUT = endUT;
             this.planet = planet;
@@ -87,7 +88,7 @@ namespace Parsek
             if (groundAngleDeg != null)
             {
                 double stands = groundAngleDeg(bodyName, ut);
-                turn = whole.InFrameAt(stands);
+                turn = Whole.InFrameAt(stands);
                 return !double.IsNaN(stands);
             }
             if (axis == null)
