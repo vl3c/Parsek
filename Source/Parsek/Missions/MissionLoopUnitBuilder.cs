@@ -465,7 +465,8 @@ namespace Parsek
                     routeFocus = StationLockFocus.None;
                     bodyInfo = StationsAsFlown.For(mission, settings, tree, null, timingWindows, committed, realBodies);
                     extraction = departureExtraction = ExtractPeriodicityConstraints(
-                        view, compRoots, committed, mission.ExcludedIntervalKeys, bodyInfo, mission.SpanStartFloorUT, routeFocus);
+                        view, compRoots, committed, mission.ExcludedIntervalKeys, bodyInfo,
+                        mission.SpanStartFloorUT, routeFocus, supersedes, mission.RouteHiddenRecordingIds);
                     stationConstraintState = ClassifyStationConstraintState(extraction, out emittedStationPid);
                     stationLock = StationPhaseLock.Apply(
                         ref extraction, tree, timingWindows, committed, bodyInfo, bodyInfo as IStationGeometrySource);
