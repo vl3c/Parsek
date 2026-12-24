@@ -140,10 +140,15 @@ namespace Parsek
                 && !(fromUT <= mission.LoopAnchorUT);
 
         /// <summary>True for a unit whose launches today's rules time differently from the earlier ones: a
-        /// flight between planets, one that turns to a planet's moon, and a loop its stations time. Every other
-        /// unit keeps the one clock it has always had. Pure.</summary>
+        /// flight between planets, one that turns to a planet's moon, a loop its stations time, and one whose
+        /// changed laps are followed by a landing. Every other unit keeps the one clock it has always had. Pure.</summary>
         private static bool TimingRulesMatter(in GhostPlaybackLogic.LoopUnit unit)
-            => unit.ReaimPlan.HasValue || TurnsToMoon(unit) || IsTimedByItsStations(unit);
+            => unit.ReaimPlan.HasValue || TurnsToMoon(unit) || IsTimedByItsStations(unit) || IsTimedForItsLanding(unit);
+
+        // Its run waits before the way down, or flies its recorded laps alone; the earlier rules do neither.
+        private static bool IsTimedForItsLanding(in GhostPlaybackLogic.LoopUnit unit)
+            => unit.RelaunchSchedule != null
+                && (unit.RelaunchSchedule.Landing != null || unit.RelaunchSchedule.KeepsLapsForItsLanding);
 
         // Its launches are not evenly spaced, so one equal launch and spacing never makes it another clock's equal.
         private static bool IsTimedByItsStations(in GhostPlaybackLogic.LoopUnit unit)
@@ -161,7 +166,7 @@ namespace Parsek
         private static bool FliesAlike(in GhostPlaybackLogic.LoopUnit unit, in GhostPlaybackLogic.LoopUnit earlier)
             => IsClock(unit, earlier.CadenceSeconds, earlier.PhaseAnchorUT)
                 && unit.ArrivalTurnSource == null && unit.MoonLaunch == null && !TurnsToMoon(unit)
-                && !IsTimedByItsStations(unit)
+                && !IsTimedByItsStations(unit) && !IsTimedForItsLanding(unit)
                 && unit.ReaimPlan?.KeptLeg == null
                 && unit.LaunchHoldEngaged == earlier.LaunchHoldEngaged
                 && unit.HasDescentTrigger == earlier.HasDescentTrigger

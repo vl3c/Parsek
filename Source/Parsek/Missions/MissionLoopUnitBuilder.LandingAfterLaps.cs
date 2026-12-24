@@ -28,10 +28,9 @@ namespace Parsek
             var landing = new LandingAfterLaps();
             AddMoonStays(landing, run, extraction, windows, committed);
             var hidden = new HashSet<int>();
-            if (stationLock.State == StationLockState.Locked && stationLock.HaveDock)
-                hidden.UnionWith(StationApproachPlanBuilder.CollectAfterDockMembers(
-                    tree, stationLock.Dock.BranchPointId, windows, committed, -1,
-                    stationLock.Candidate.StationPid, stationLock.Candidate.StationGuid));
+            LoopStationApproachPlan approach = StationApproachPlanBuilder.Read(stationLock, tree, windows, committed, out _);
+            if (approach != null)
+                hidden.UnionWith(approach.HiddenAfterDockMembers);
             string refusal = ReadLanding(
                 landing, run, tree, extraction, windows, committed, bodyInfo, hidden);
             IReadOnlyList<GhostPlaybackLogic.LoopCut> leftOut = run.StaticCuts;
@@ -110,7 +109,7 @@ namespace Parsek
                     && GoesOnAlone(rows, landing.Wait, tree, committed, bodyInfo);
                 foreach (int i in rows)
                     if (playsOn)
-                        landing.AddPlaysOn(i, committed[i].RecordingId);
+                        landing.AddPlaysOn(committed[i].RecordingId);
                     else if (comesDown || besideTheWait)
                         landing.AddDropped(i, stage);
             }
@@ -325,30 +324,35 @@ namespace Parsek
                 bool ship = shipIds.Contains(rec.RecordingId ?? "");
                 if (ship)
                     coasts |= GhostPlaybackLogic.MemberFliesOrbitAt(rec, wait.HoldUT);
-                else if (!rec.IsDebris && !hidden.Contains(m))
+                else if (!rec.IsDebris)
                     AddRow(others, rec, m);
             }
             // Another ship would jump back by the wait when the clock goes on, unless it can play on.
             var beside = new HashSet<int>();
             foreach (List<int> rows in others.Values)
             {
-                bool before = false, after = false;
+                // One the live station stands for goes on alone when it can, and forbids nothing when not.
+                bool before = false, after = false, drawnBeside = false;
                 foreach (int m in rows)
                 {
                     before |= windows[m].StartUT < wait.HoldUT - 1.0;
                     after |= windows[m].EndUT > wait.HoldUT + 1.0;
+                    drawnBeside |= !hidden.Contains(m);
                 }
                 if (!before || !after)
                     continue;
                 bool stands = StandsOnTheGround(rows, run.RunStartUT, committed);
-                if (!stands && !GoesOnAlone(rows, wait, tree, committed, bodyInfo))
+                bool goesOn = stands || GoesOnAlone(rows, wait, tree, committed, bodyInfo);
+                if (!goesOn && drawnBeside)
                     return "another ship of the mission flies on beside it";
+                if (!goesOn)
+                    continue;
                 beside.UnionWith(rows);
                 foreach (int m in rows)
                     if (stands)
                         landing.AddStands(m);
                     else
-                        landing.AddPlaysOn(m, committed[m].RecordingId);
+                        landing.AddPlaysOn(committed[m].RecordingId);
             }
             if (!coasts)
                 return "the last whole orbit is not on rails";

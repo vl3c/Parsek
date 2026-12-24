@@ -74,9 +74,11 @@ namespace Parsek
             PhasingKnobInput knobInput = BuildPhasingKnobInput(
                 request.Committed, memberIndices, memberIndices[0], extraction, spanStartUT, spanEndUT,
                 bodyInfo, mission.Name);
-            knobInput = KeepLandingInPlace(
-                knobInput, mission, tree, extraction, stationLock, request.MemberWindowByIndex,
-                request.Committed, bodyInfo);
+            bool changesLaps = knobInput != null;
+            if (!request.Settings.FollowsEarlierRules)
+                knobInput = KeepLandingInPlace(
+                    knobInput, mission, tree, extraction, stationLock, request.MemberWindowByIndex,
+                    request.Committed, bodyInfo);
             // A station-locked schedule keeps the launches the last build resolved while
             // they are still admissible under this build's reading (StationLaunchCommitment).
             if (MissionPeriodicity.TryBuildRelaunchSchedule(
@@ -86,6 +88,7 @@ namespace Parsek
                     StationLaunchCommitment.For(LaunchesKeyOf(mission, request.Settings.FollowsEarlierRules), minSpacing), loneStation,
                     stayCuts: stayCuts))
             {
+                sched.KeepsLapsForItsLanding = changesLaps && knobInput == null;
                 if (sched.IsStationLocked && request.Settings.AnnouncesLaunches)
                     StationLaunchCommitment.Publish(mission.Id, minSpacing, sched.ResolvedStationLaunches);
                 LogLoneStationSchedule(mission, tree, stationLock, extraction.Constraints, sched);

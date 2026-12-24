@@ -212,20 +212,40 @@ namespace Parsek.Tests
             public bool IsStationLive(LoopStationApproachPlan plan, double frameUT) => true;
         }
 
-        // catches: a loop, whose landing after the dock is not drawn, slowed down or held for it.
+        // catches: a loop held for a landing that needs no wait: it leaves when the station passes over the pad, turned
+        // with the ground and with its recorded laps. And its landing not drawn, or beside its place.
         [Fact]
-        public void ALoop_HidesTheLandingBehindTheStation_AndKeepsItsLaps()
+        public void ALoop_LeavesUnderTheStation_AndLandsOnItsPlaceWithoutAWait()
         {
             Flight f = Fly(route: false);
             f.Build();
-            Assert.True(f.Schedule.HasPhasingKnob);
+            Assert.True(f.Schedule.IsLoopChain);
+            Assert.Null(f.Schedule.Landing);
             for (long k = 0; k < 4; k++)
             {
-                double live = f.LiveAfterWait(k, f.TouchdownUT);
+                double live = f.Launch(k) + f.TouchdownUT - f.Unit.SpanStartUT;
                 Assert.Equal(f.TouchdownUT, f.Clock(live), 3);
-                Assert.True(GhostPlaybackLogic.IsUnitMemberHiddenByStationApproach(
+                Assert.Equal(0.0, f.ShiftAt(live, f.TouchdownUT), 3);
+                Assert.False(GhostPlaybackLogic.IsUnitMemberHiddenByStationApproach(
                     f.Unit, f.Ship, live, f.TouchdownUT, new AlwaysLive()));
             }
+        }
+
+        // catches: a run finished on the clock of 1.0.5 given a wait it was not started with.
+        [Fact]
+        public void TheEarlierRules_WaitForNoLanding()
+        {
+            Flight f = Fly(route: true);
+            Assert.True(MissionLoopUnitBuilder.TryBuildEarlierLoopUnitForTesting(
+                f.Mission, new[] { f.F.Tree }, f.F.Committed, 30.0, f.F.Source, TransitedBodyRotationMode.Loose, false,
+                out GhostPlaybackLogic.LoopUnit earlier));
+            Assert.True(earlier.RelaunchSchedule.HasPhasingKnob);
+            Assert.Null(earlier.RelaunchSchedule.Landing);
+            Assert.False(earlier.Launches.PlaysOnAfterWait(f.F.Committed[f.Carrier].RecordingId, out _));
+            Assert.Null(earlier.Launches.ConicsTurnFromUT(f.Ship));
+            f.Build();
+            Assert.Equal(f.Schedule.Landing.ConicsTurnFromUT(f.Ship), f.Unit.Launches.ConicsTurnFromUT(f.Ship));
+            Assert.True(f.Unit.Launches.ConicsTurnFromUT(f.Ship) > f.Schedule.Landing.Wait.HoldUT);
         }
 
         // catches: a rebuild in the middle of a launch that times it anew, before, in or after its wait,
@@ -258,6 +278,42 @@ namespace Parsek.Tests
             }
         }
 
+        // catches: a launch in the air when the wait before a landing arrives with a new version getting that wait added
+        // to its flight, and a first launch of the new timing that does not wait.
+        [Theory]
+        [InlineData(0.3)]
+        [InlineData(0.9)]
+        public void ARunUnderWay_WhenTheWaitArrives_IsFinishedWithoutIt(double share)
+        {
+            Flight f = Fly(route: true);
+            Assert.True(MissionLoopUnitBuilder.TryBuildEarlierLoopUnitForTesting(
+                f.Mission, new[] { f.F.Tree }, f.F.Committed, 30.0, f.F.Source, TransitedBodyRotationMode.Loose, false,
+                out GhostPlaybackLogic.LoopUnit old));
+            Assert.True(old.RelaunchSchedule.TryGetLaunchUT(2, out double launch));
+            double from = launch + share * (old.SpanEndUT - old.SpanStartUT);
+            Assert.True(GhostPlaybackLogic.TryGetRunUnderWay(old, from, out double flying, out double until));
+            Assert.Equal(launch, flying, 3);
+            StationLockMemo.ResetForTesting();
+            StationLaunchCommitment.ResetForTesting();
+            StationLoopCancel.ResetForTesting();
+            f.Mission.LoopTrueWindowsFromUT = from;
+            f.Build();
+            Assert.NotNull(f.Schedule.Landing?.Wait);
+            Assert.NotNull(f.Unit.EarlierRun);
+            Assert.Equal(until, f.Unit.EarlierRun.UntilUT, 3);
+            for (int i = 0; i < 40; i++)
+            {
+                double ut = from + (until - from - 0.01) * i / 40.0;
+                Assert.True(GhostPlaybackLogic.TryComputeUnitLoopUT(old, ut, out double was, out long wasCycle));
+                GhostPlaybackLogic.LoopUnit now = f.Unit.At(ut);
+                Assert.True(GhostPlaybackLogic.TryComputeUnitLoopUT(now, ut, out double at, out long cycle));
+                Assert.Equal((was, wasCycle), (at, cycle));
+            }
+            Assert.True(f.Launch(0) >= until - 0.01);
+            for (long k = 0; k < 3; k++)
+                Assert.Equal(0.0, f.ShiftAt(f.LiveAfterWait(k, f.TouchdownUT), f.TouchdownUT), 3);
+        }
+
         // catches: a stage that comes down beside its place after changed laps, one that stops in the air
         // while the ship waits, and one left out that lands where it did.
         [Fact]
@@ -276,10 +332,10 @@ namespace Parsek.Tests
                 f.Schedule.TryGetLaunchEventShiftSeconds(k, 9000.0, out double moved);
                 bool changed = Math.Abs(moved) > 1.0;
                 left += changed ? 1 : 0;
-                Assert.Equal(changed, GhostPlaybackLogic.LeavesOutDroppedStage(f.Unit, between, k));
-                Assert.Equal(changed, GhostPlaybackLogic.LeavesOutDroppedStage(f.Unit, across, k));
+                Assert.Equal(changed, f.Unit.Launches.LeavesOutDroppedStage(between, k));
+                Assert.Equal(changed, f.Unit.Launches.LeavesOutDroppedStage(across, k));
                 foreach (int drawn in new[] { after, stays, ascent })
-                    Assert.False(GhostPlaybackLogic.LeavesOutDroppedStage(f.Unit, drawn, k));
+                    Assert.False(f.Unit.Launches.LeavesOutDroppedStage(drawn, k));
                 double live = f.LiveAfterWait(k, f.LastEnd + 600.0);
                 Assert.Equal(0.0, GhostPlaybackLogic.ComputeUnitMemberBodyFixedShiftSeconds(
                     f.Ship, live, f.LastEnd + 600.0, f.Units, after), 3);
@@ -347,9 +403,11 @@ namespace Parsek.Tests
                 depot.OrbitSegments.Add(on);
                 depot.ExplicitEndUT = on.endUT;
             }
-            var mission = new Mission("m", f.Tree.Id, "depot")
+            BranchPoint dock = f.Tree.BranchPoints.Single(b => b.Type == BranchPointType.Dock);
+            var mission = new Mission("r" + StationLoopCancel.RouteBackingIdSuffix, f.Tree.Id, "depot")
             {
                 LoopPlayback = true, LoopTimeUnit = LoopTimeUnit.Auto, LoopAnchorUT = 23000.0,
+                KnownTrip = MissionTripTestSupport.Trip(0u, double.NaN, (dock.TargetVesselPersistentId, dock.UT)),
             };
             GhostPlaybackLogic.LoopUnitSet set = MissionLoopUnitBuilder.Build(
                 new List<Mission> { mission }, new[] { f.Tree }, f.Committed, 30.0, f.Source);

@@ -128,22 +128,29 @@ namespace Parsek
 
         /// <summary>
         /// The lead of a ship or stage left in orbit after the wait before another ship's landing
-        /// (<see cref="LandingAfterLaps.PlaysOn(string)"/>): the whole wait, so it goes on from where the
+        /// (<see cref="LandingAfterLaps.PlaysOn"/>): the whole wait, so it goes on from where the
         /// wait's own lead left it. 0 up to the wait's end, for everything else, and when the clock does not
         /// read <paramref name="loopUT"/> now. Pure.
         /// </summary>
         internal static double PlayOnLeadSeconds(
             in LoopUnit unit, double currentUT, double loopUT, IPlaybackTrajectory traj)
         {
-            LandingAfterLaps landing = unit.RelaunchSchedule?.Landing;
-            if (landing?.Wait == null || !(loopUT > landing.Wait.HoldUT) || !landing.PlaysOn(traj.RecordingId)
+            if (!unit.Launches.PlaysOnAfterWait(traj.RecordingId, out double waitUT) || !(loopUT > waitUT)
                 || !unit.Launches.TryGetActiveTiming(currentUT, out _, out LaunchTimingEntry timing))
                 return 0.0;
             SpanLoopFrame frame = ComputeUnitLoopFrame(unit, currentUT);
             if (!frame.Resolved || Math.Abs(frame.LoopUT - loopUT) > CoastLeadAgreeSeconds)
                 return 0.0;
-            double wait = unit.RelaunchSchedule.LandingWaitSeconds(timing);
-            return wait > 0.0 ? wait : 0.0;
+            return HoldSecondsAt(timing.Inserts, waitUT);
+        }
+
+        private static double HoldSecondsAt(IReadOnlyList<LoopInsert> inserts, double holdUT)
+        {
+            double seconds = 0.0;
+            for (int i = 0; i < (inserts?.Count ?? 0); i++)
+                if (inserts[i].Holds && inserts[i].Applies && inserts[i].AtUT == holdUT)
+                    seconds += inserts[i].Seconds;
+            return seconds;
         }
 
         /// <summary>True when a member drawn at <paramref name="loopUT"/> reads its own recorded orbit
@@ -254,10 +261,9 @@ namespace Parsek
                     new[] { arrival }, segment.startUT, segment.endUT, loopUT, ref startUT, ref endUT);
             if (!TryGetActiveCoastHolds(unit, currentUT, out IReadOnlyList<LoopInsert> inserts))
                 return false;
-            LandingAfterLaps landing = unit.RelaunchSchedule?.Landing;
-            if (landing?.Wait != null && landing.PlaysOn(committedIndex))
+            if (unit.Launches.PlaysOnAfterWait(recordingId, out double waitUT))
                 return WidenBoundsByPlayOn(
-                    inserts, landing.Wait.HoldUT, segment.startUT, segment.endUT, loopUT, ref startUT, ref endUT);
+                    inserts, waitUT, segment.startUT, segment.endUT, loopUT, ref startUT, ref endUT);
             return WidenBoundsByHolds(inserts, segment.startUT, segment.endUT, loopUT, ref startUT, ref endUT);
         }
 
@@ -270,10 +276,7 @@ namespace Parsek
         {
             if (!(loopUT >= segmentStartUT && loopUT <= segmentEndUT) || !(segmentEndUT > holdUT))
                 return false;
-            double seconds = 0.0;
-            for (int i = 0; i < inserts.Count; i++)
-                if (inserts[i].Holds && inserts[i].Applies && inserts[i].AtUT == holdUT)
-                    seconds += inserts[i].Seconds;
+            double seconds = HoldSecondsAt(inserts, holdUT);
             if (segmentStartUT > holdUT)
                 startUT += seconds;
             endUT += seconds;
