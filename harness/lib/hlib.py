@@ -124,8 +124,9 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # pack lane OPM-1 (todo PLANET-MOD-SUPPORT-PRIORITY);
 # modded-parts is modded-restock plus TweakScale Rescaled, Station Parts Expansion
 # Redux, SystemHeat, the Near Future packs, DMagic Orbital Science, Kerbal Planetary Base
-# Systems, SCANsat, KAS, Station Science, Infernal Robotics Next and HullcamVDS, the host of the mod part
-# parity lanes PP-20 to PP-29, PP-46 to PP-48, PP-51 and PP-52, of SCN-1 to SCN-3 and of HUL-1
+# Systems, SCANsat, KAS, Station Science, Infernal Robotics Next, HullcamVDS and Trajectories, the
+# host of the mod part parity lanes PP-20 to PP-29, PP-46 to PP-48, PP-51 and PP-52, of SCN-1 to
+# SCN-3, of HUL-1 and of TRJ-1
 # (todo PART-MOD-SUPPORT-PRIORITY);
 # modded-sites is stock-minimal plus Kerbal Konstructs, KSC Switcher and a folder of test
 # sites, the host of the launch-site lanes KKS-1 and KSW-1 (todo
