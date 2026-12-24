@@ -170,6 +170,118 @@ namespace Parsek.Tests
             Assert.Empty(Read(flown, out _).FreeEnd);
         }
 
+        // Out to Duna, some laps there and home.
+        private List<OrbitSegment> ThereAndBack(double lapsSeconds, out int round)
+        {
+            double leave = 5.0e6, there = leave + 6.5e6, back = there + lapsSeconds + 6.0e6;
+            Assert.True(bodies.Find("Duna") != null);
+            List<OrbitSegment> flown = TourForge.Fly(bodies, new[] { "Kerbin", "Duna", "Kerbin" }, new[] { leave, there, back });
+            int enters = flown.FindIndex(s => s.bodyName == "Duna");
+            OrbitSegment pass = flown[enters];
+            double mid = 0.5 * (pass.startUT + pass.endUT);
+            for (int i = enters + 1; i < flown.Count; i++)
+                flown[i] = Later(flown[i], lapsSeconds);
+            OrbitSegment leaves = Later(From(pass, mid), lapsSeconds);
+            flown[enters] = Until(pass, mid);
+            flown.Insert(enters + 1, Orbit("Duna", 400000.0, 0.0, mid, mid + lapsSeconds));
+            flown.Insert(enters + 2, leaves);
+            round = enters + 1;
+            return flown;
+        }
+
+        private static OrbitSegment Later(OrbitSegment s, double by) { s.startUT += by; s.endUT += by; s.epoch += by; return s; }
+
+        private TourPlan Read(IReadOnlyList<OrbitSegment> flown, System.Func<double, double, bool> alone,
+            GhostPlaybackLogic.LoopUnit.MemberWindow[] stands, params KeyValuePair<string, double>[] grounds)
+        {
+            TourPlan plan = TourPlan.Read(flown, grounds, bodies, double.NegativeInfinity, double.PositiveInfinity, out string reason, null, stands, alone);
+            Assert.Null(reason);
+            return plan;
+        }
+
+        [Fact]
+        public void LapsAtAPlanetItLeavesAgain_AreAStayOfWholeLaps()
+        {
+            List<OrbitSegment> flown = ThereAndBack(10 * Day, out int round);
+            double lap = ReaimLoiterCompressor.OrbitalPeriod(400000.0, bodies.Find("Duna").Mu);
+            TourPlan plan = Read(flown, (from, until) => true, null);
+
+            Assert.Equal(new[] { "Kerbin", "Duna", "Duna", "Kerbin" }, plan.Pieces.Select(p => p.Planet));
+            Assert.Equal(new[] { "Kerbin", "Duna", "Kerbin" }, plan.Planets);
+            Assert.True(plan.TurnAsOne(1));
+            TourStay stay = plan.Arcs[1].Stay;
+            Assert.Equal(lap, stay.LapSeconds, 6);
+            Assert.Equal(flown[round].startUT, stay.AtUT);
+            // One lap is always flown, and the laps are the launch's to leave out, not the piece's.
+            Assert.Equal(System.Math.Floor(10 * Day / lap) - 1.0, stay.MostCutSeconds / lap, 6);
+            Assert.Empty(plan.Pieces[1].Cuts);
+            Assert.Empty(plan.Pieces[2].Cuts);
+            Assert.Equal(plan.RecordedGap(1) - stay.MostCutSeconds, plan.LeastGap(1), 6);
+            Assert.Equal(plan.Pieces[2].ExitUT - plan.Pieces[1].EntryUT, plan.RecordedGap(1), 3);
+            // The two halves turn as one, and nothing holds them to the pole.
+            Assert.All(new[] { plan.Pieces[1], plan.Pieces[2] }, p => Assert.True(p.ComesIn && p.GoesOut && p.TurnsFreely));
+        }
+
+        [Fact]
+        public void GroundBeforeTheLaps_TurnsBothHalvesWithIt()
+        {
+            List<OrbitSegment> flown = ThereAndBack(10 * Day, out int round);
+            TourPlan plan = Read(flown, (from, until) => true, null, Ground("Duna", flown[round].startUT - 60.0));
+            Assert.True(plan.TurnAsOne(1));
+            Assert.Single(plan.Pieces[1].Ties);
+            Assert.False(plan.Pieces[1].TurnsFreely);
+            Assert.False(plan.Pieces[2].TurnsFreely);
+        }
+
+        // Less than 5 degrees is left out; a burn on the way past is a reason to have been there.
+        [Theory]
+        [InlineData(4.9, 1.0, true)]
+        [InlineData(5.1, 1.0, false)]
+        [InlineData(1.0, 1.05, true)]
+        [InlineData(1.0, 0.85, false)]
+        [InlineData(1.0, 1.2, false)]
+        public void APass_IsWeak_WhenItHardlyTurnedThePath(double degrees, double faster, bool weak)
+        {
+            var entry = new Vector3d(800.0, 300.0, 40.0);
+            Assert.Equal(weak, TourPlan.IsWeak(entry, TourAimer.RotateZ(entry, degrees) * faster));
+        }
+
+        [Theory]
+        [InlineData("another ship is flown then")]
+        [InlineData("ground on both sides")]
+        [InlineData("a pass")]
+        public void AStayThatHasToBeAsRecorded_IsNone(string why)
+        {
+            List<OrbitSegment> flown = why == "a pass" ? TourForge.EveThenDuna(bodies) : ThereAndBack(10 * Day, out _);
+            OrbitSegment at = flown.Find(s => s.bodyName == "Duna" && s.eccentricity == 0.0);
+            var grounds = why == "ground on both sides"
+                ? new[] { Ground("Duna", at.startUT - 60.0), Ground("Duna", at.endUT + 60.0) } : new KeyValuePair<string, double>[0];
+            TourPlan plan = Read(flown, (from, until) => why != "another ship is flown then", null, grounds);
+            Assert.All(plan.Arcs, arc => Assert.Null(arc.Stay));
+            Assert.Equal(3, plan.Pieces.Count);
+        }
+
+        [Theory]
+        [InlineData(5.0, false)]
+        [InlineData(9000.0, true)]
+        public void AStandOnTheGround_IsAStayWhenItIsLongerThanWhatIsAlwaysShown(double seconds, bool isStay)
+        {
+            List<OrbitSegment> flown = ThereAndBack(10 * Day, out int round);
+            double from = flown[round].startUT + 100.0;
+            TourPlan plan = Read(flown, null, new[] { new GhostPlaybackLogic.LoopUnit.MemberWindow(from, from + seconds) },
+                Ground("Duna", from), Ground("Duna", from + seconds));
+            Assert.Equal(isStay ? 4 : 3, plan.Pieces.Count);
+            if (!isStay)
+                return;
+            TourStay stay = plan.Arcs[1].Stay;
+            Assert.True(stay.OnTheGround);
+            Assert.False(plan.TurnAsOne(1));
+            Assert.Equal(from + 0.5 * seconds, stay.AtUT, 6);
+            Assert.Equal(seconds - TourStay.KeptOnTheGroundSeconds, stay.MostCutSeconds, 6);
+            // Each half has the ground on its own side.
+            Assert.All(new[] { plan.Pieces[1], plan.Pieces[2] }, p => Assert.True(Assert.Single(p.Ties).Ground));
+        }
+
         private static OrbitSegment Until(OrbitSegment s, double ut) { s.endUT = ut; return s; }
         private static OrbitSegment From(OrbitSegment s, double ut) { s.startUT = ut; return s; }
     }

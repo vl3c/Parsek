@@ -14,8 +14,9 @@ burn-round-the-sun loop moho2-landing-stock: LeavingEdge=20586 EveryWindow=18
 burn-round-the-sun route kerbin-ground-jool-station-eeloo-station: LeavingEdge=21078
 fits-no-rule loop duna-one-recorded: LeavingEdge=21171
 fits-no-rule loop duna3-landing-stock: LeavingEdge=4960 EveryWindow=2
-fits-no-rule loop kerbin-duna-and-back: FlightTime=35
 fits-no-rule loop kerbin-duna-base-and-back: LeavingEdge=20377
+fits-no-rule loop kerbin-duna-orbit-and-back: FlightTime=44
+fits-no-rule loop kerbin-duna-orbit-sun-orbit: EveryWindow=2
 fits-no-rule loop kerbin-past-eve-duna-airbrake-ike: FlightTime=104
 fits-no-rule loop kerbin-past-eve-moho: FlightTime=42
 fits-no-rule loop kerbin-past-jool-sarnus: FlightTime=117
@@ -101,6 +102,7 @@ planet-to-planet loop kerbin-ground-urlum-station: LeavingEdge=14236 EveryWindow
 planet-to-planet loop kerbin-jool-orbit: LeavingEdge=17205 EveryWindow=4
 planet-to-planet loop kerbin-moho-direct-base: LeavingEdge=21243
 planet-to-planet loop kerbin-moho-direct-landing: LeavingEdge=21243
+planet-to-planet loop kerbin-past-duna-dres: FlightTime=23
 planet-to-planet loop kerbin-plock-direct-landing: LeavingEdge=16092
 planet-to-planet loop kerbin-plock-landing: LeavingEdge=18443
 planet-to-planet loop kerbin-sarnus-orbit: LeavingEdge=21346 EveryWindow=5

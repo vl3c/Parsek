@@ -4311,12 +4311,13 @@ class RealTreeSmokeTests(unittest.TestCase):
         # (ISearchedLaunches), the reader of the mission (MissionTour) and the seven Reaim/Tour* types behind it,
         # which cut time in the ghost playback's LoopCut and LaunchTimingEntry, join: 547.
         # The route's move to another interval (RouteIntervalSwitch) joins: 548.
+        # The times a flight past several planets can take (TourGrid, taken out of TourSearch) join: 549.
         # It was [301, 7, 4, 2, 2] on 2026-09-25,
         # [286, 4, 2, 2] on 2026-09-22 and [391, 4, 2] before the 2026-09-14
         # arch PRs shrank the kernel.
         # It is a canary: when it reds, re-derive it and the README numbers
         # from a fresh run in the same commit as whatever moved them.
-        self.assertEqual([knot["size"] for knot in self.model["knots"]], [548, 9, 4, 3, 2])
+        self.assertEqual([knot["size"] for knot in self.model["knots"]], [549, 9, 4, 3, 2])
 
     def test_phase_two_catch_all_count(self):
         # Phase 2's revised placement policy (R1 name families first, then
@@ -4618,9 +4619,10 @@ class RealTreeSmokeTests(unittest.TestCase):
         # and StationLegOn (538 -> 493),
         # and the nine tour types (547 -> 493).
         # RouteIntervalSwitch stays after all four (548 -> 494, 494 -> 458, 458 -> 435, 435 -> 417).
+        # TourGrid goes with the first cut like the other tour types (549 -> 494).
         first, second, third = self.model["knots"][0]["cuts"][:3]
         self.assertEqual(first["sink"], "GhostPlaybackLogic")
-        self.assertEqual(first["sizeBefore"], 548)
+        self.assertEqual(first["sizeBefore"], 549)
         self.assertEqual(first["sizeAfter"], 494)
         for dropped in ("LoopUnit", "MissionPeriodicity", "MissionRelaunchSchedule"):
             self.assertIn(dropped, first["droppedReferences"])
