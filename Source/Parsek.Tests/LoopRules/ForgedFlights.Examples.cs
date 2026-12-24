@@ -1,0 +1,68 @@
+namespace Parsek.Tests.LoopRules
+{
+    /// <summary>
+    /// Flights made for the numbered examples of the supply route simulator that no flight of the main list has the shape of:
+    /// most of them end or stop at a base on the ground, where the ship docks and hands over cargo as it does at a station.
+    /// <see cref="SimulatorExamplesTests"/> holds the whole table. Places on the ground are the example's own when it matters for
+    /// the way down; else a base stands where the flight comes down.
+    /// </summary>
+    internal static partial class ForgedFlights
+    {
+        private static Stop At(string name, string body, double altitude) => Stop.Station(name, body, altitude);
+        private static Stop Base(string body, double lat = double.NaN, double lon = double.NaN) => Stop.AtBase(body + " Base", body, lat, lon);
+
+        private static void AddExamples()
+        {
+            // From the space center.
+            Add("kerbin-ground-base", "long-wait ground-to-station", () => S(Pad(), Base("Kerbin", 20.0, 10.0)));
+            Add("kerbin-ground-mun-base", "planet-to-own-moon", () => S(Pad(), Base("Mun")));
+            Add("kerbin-ground-minmus-base", "planet-to-tilted-moon", () => S(Pad(), Base("Minmus")));
+            Add("kerbin-ground-duna-base", "planet-to-planet", () => S(Pad(), Low("Kerbin", 100e3), Low("Duna", 60e3, 2), Base("Duna")));
+            Add("kerbin-duna-direct-base", "planet-to-planet", () => S(Pad(), Base("Duna")));
+            Add("kerbin-ground-moho-base", "planet-to-planet", () => S(Pad(), Low("Kerbin", 100e3), Low("Moho", 50e3, 2), Base("Moho")));
+            Add("kerbin-moho-direct-base", "planet-to-planet", () => S(Pad(), Base("Moho")));
+            Add("kerbin-ground-gilly-base", "planet-to-far-moon", () => S(Pad(), Base("Gilly")));
+            Add("kerbin-ground-orbit-synchronous-station", "ground-to-station", () => S(Pad(), Low("Kerbin", 100e3), At("A", "Kerbin", 2863.33e3)));
+            Add("kerbin-ground-orbit-mun-station", "planet-to-own-moon", () => S(Pad(), Low("Kerbin", 100e3), At("M", "Mun", 20e3)));
+            Add("kerbin-duna-orbit-ike-station", "planet-to-far-moon", () => S(Pad(), Low("Duna", 80e3, 2), At("I", "Ike", 20e3)));
+            Add("kerbin-ground-sun-station", "fits-no-rule", () => S(Pad(), At("S", "Sun", 16e9)));
+
+            // From a station or a base.
+            Add("kerbin-station-landing", "orbit-to-landing", () => S(At("K", "Kerbin", 150e3), Pad()));
+            Add("kerbin-station-mun-base", "planet-to-own-moon", () => S(At("K", "Kerbin", 150e3), Base("Mun")));
+            Add("kerbin-station-minmus-station", "planet-to-tilted-moon", () => S(At("K", "Kerbin", 150e3), At("N", "Minmus", 20e3)));
+            Add("kerbin-station-minmus-base", "planet-to-tilted-moon", () => S(At("K", "Kerbin", 150e3), Base("Minmus")));
+            Add("kerbin-station-duna-base", "station-to-planet", () => S(At("K", "Kerbin", 150e3), Base("Duna")));
+            Add("mun-base-mun-station", "station-to-station long-wait", () => S(Base("Mun", 10.0, 20.0), At("M", "Mun", 20e3)));
+            Add("mun-station-mun-base", "station-to-station", () => S(At("M", "Mun", 20e3), Base("Mun")));
+            Add("mun-station-minmus-station", "moon-to-moon", () => S(At("M", "Mun", 20e3), At("N", "Minmus", 20e3)));
+            Add("minmus-base-kerbin-station", "planet-to-tilted-moon", () => S(Base("Minmus", 0.0, 10.0), At("K", "Kerbin", 150e3)));
+            Add("minmus-station-duna-station", "moon-to-planet", () => S(At("N", "Minmus", 20e3), At("D", "Duna", 60e3)));
+            Add("laythe-base-vall-station", "moon-to-moon", () => S(Base("Laythe", 5.0, 60.0), At("V", "Vall", 20e3)));
+            Add("moho-base-kerbin-station", "station-to-planet", () => S(Base("Moho", 5.0, 40.0), At("K", "Kerbin", 150e3)));
+            Add("minmus-station-mun-base", "moon-to-moon", () => S(At("N", "Minmus", 20e3), Base("Mun")));
+            Add("minmus-station-bop-station", "moon-to-planet", () => S(At("N", "Minmus", 20e3), At("B", "Bop", 30e3)));
+
+            // With stops on the way.
+            Add("kerbin-ground-station-mun-station", "planet-to-own-moon", () => S(Pad(), At("K", "Kerbin", 150e3), At("M", "Mun", 20e3)));
+            Add("kerbin-ground-mun-station-base", "planet-to-own-moon", () => S(Pad(), At("M", "Mun", 20e3), Base("Mun")));
+            Add("kerbin-ground-minmus-station-base", "planet-to-tilted-moon", () => S(Pad(), At("N", "Minmus", 20e3), Base("Minmus")));
+            Add("kerbin-ground-station-mun-station-base", "planet-to-own-moon", () => S(Pad(), At("K", "Kerbin", 150e3), At("M", "Mun", 20e3), Base("Mun")));
+            Add("kerbin-ground-duna-station-base", "planet-to-planet", () => S(Pad(), At("D", "Duna", 60e3), Base("Duna")));
+            Add("kerbin-ground-station-duna-station-base", "station-to-planet", () => S(Pad(), At("K", "Kerbin", 150e3), At("D", "Duna", 60e3), Base("Duna")));
+            Add("kerbin-ground-station-duna-station-ike-base", "planet-to-far-moon", () => S(Pad(), At("K", "Kerbin", 150e3), At("D", "Duna", 60e3), Base("Ike")));
+            Add("kerbin-ground-jool-station-eeloo-station", "burn-round-the-sun", () => S(Pad(), At("J", "Jool", 3000e3), At("E", "Eeloo", 50e3)));
+            Add("kerbin-ground-laythe-vall-tylo-stations", "planet-to-far-moon", () => S(Pad(), At("L", "Laythe", 70e3), At("V", "Vall", 20e3), At("T", "Tylo", 50e3)));
+
+            // There and back.
+            Add("minmus-base-kerbin-station-and-back", "planet-to-tilted-moon", () => S(Base("Minmus", 0.0, 10.0), At("K", "Kerbin", 150e3), Stop.AgainAtBase("Minmus Base")));
+            Add("kerbin-mun-base-and-back", "planet-to-own-moon", () => S(Pad(), Base("Mun"), Down("Kerbin")));
+            Add("kerbin-duna-base-and-back", "fits-no-rule planet-to-planet", () => S(Pad(), Base("Duna"), Down("Kerbin")));
+            Add("kerbin-duna-station-ike-base-duna-station", "station-to-planet", () => S(At("K", "Kerbin", 150e3), At("D", "Duna", 60e3), Base("Ike"), Stop.Again("D")));
+
+            // Past other bodies.
+            Add("kerbin-past-tylo-jool-station", "fits-no-rule", () => S(Pad(), Stop.FlyBy("Tylo", 50e3), At("J", "Jool", 3000e3)));
+            Add("kerbin-past-eve-duna-station", "fits-no-rule", () => S(Pad(), Stop.FlyBy("Eve", 120e3), At("D", "Duna", 60e3)));
+        }
+    }
+}

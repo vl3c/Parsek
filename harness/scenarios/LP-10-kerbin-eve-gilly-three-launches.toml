@@ -2,7 +2,8 @@ schema = 1
 id = "LP-10-kerbin-eve-gilly-three-launches"
 # =====================================================================================
 # A LOOPED FLIGHT FROM KERBIN THROUGH EVE TO GILLY FINDS GILLY IN PLACE ON THREE LAUNCHES RUNNING. AUTHORED
-# 2026-12-24, NOT FLOWN YET.
+# 2026-12-24, LIVE-PROVEN
+# the same day: `2026-12-24_0705` PASS (PR #3650).
 #
 # RULES (docs/dev/route-and-loop-rules.md section 11, a moon of another planet, and section 16, a tilted moon):
 # the ship arrives when the moon stands where it stood. Gilly has the smallest sphere in the game (126 km), an
@@ -33,12 +34,12 @@ id = "LP-10-kerbin-eve-gilly-three-launches"
 #     frame it is drawn and counted every 5 s, between two stops under 600 s apart.
 #   4/5 not applicable.                        6 fail fast: retry "none", deterministic.
 #   7 windows: exact recording count.          8 tier: operator; expected wall about 230 s.
-#   9 flight_efficiency.py owed after the first green flight.
+#   9 flight_efficiency.py owed.
 # =====================================================================================
 tier = "operator"
-description = "NOT FLOWN YET. Loops the recorded flight from Kerbin through Eve to Gilly (eve-gilly-recorded) for three launches running and stops on both sides of Gilly's edge, with a save and an F9 after the second: Gilly is in place each time."
+description = "Loops the recorded flight from Kerbin through Eve to Gilly (eve-gilly-recorded) for three launches running and stops on both sides of Gilly's edge, with a save and an F9 after the second: Gilly is in place each time."
 instanceProfile = "stock-minimal"
-tags = ["LP-10", "player-loop", "loop-playback", "re-aim", "arrival-hold", "seam-census", "quickload", "kerbin", "eve", "gilly", "map-render", "pending-flight"]
+tags = ["LP-10", "player-loop", "loop-playback", "re-aim", "arrival-hold", "seam-census", "quickload", "kerbin", "eve", "gilly", "map-render", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/eve-gilly-recorded"
@@ -122,7 +123,7 @@ forbidden = [
 ]
 
 [expectations.rewind]
-# Reported, not gated, until the first flight.
+# Reported, not gated.
 rewindPoints  = { max = 0 }
 supersedeRows = { max = 0 }
 tombstones    = { max = 0 }

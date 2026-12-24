@@ -2,7 +2,8 @@ schema = 1
 id = "LP-11-kerbin-eeloo-three-launches"
 # =====================================================================================
 # A LOOPED FLIGHT FROM KERBIN TO EELOO LEAVES AND ARRIVES WITH NO STEP ON THREE LAUNCHES RUNNING. AUTHORED
-# 2026-12-24, NOT FLOWN YET.
+# 2026-12-24, LIVE-PROVEN
+# the same day: `2026-12-24_0646` PASS (main 2c8b7fb490).
 #
 # RULES (docs/dev/route-and-loop-rules.md section 8, planet to planet): a new path for every window. Eeloo has
 # the most tilted orbit after Moho's (6 degrees) and the most oval one with it (0.26), so its windows differ
@@ -32,12 +33,12 @@ id = "LP-11-kerbin-eeloo-three-launches"
 #     frame it is drawn and counted every 5 s, between two stops under 600 s apart.
 #   4/5 not applicable.                        6 fail fast: retry "none", deterministic.
 #   7 windows: exact recording count.          8 tier: operator; expected wall about 330 s.
-#   9 flight_efficiency.py owed after the first green flight.
+#   9 flight_efficiency.py owed.
 # =====================================================================================
 tier = "operator"
-description = "NOT FLOWN YET. Loops the recorded flight from Kerbin to Eeloo (eeloo-orbit-recorded) for three launches running, 5.3 Kerbin years apart, and stops on both sides of Kerbin's edge and of Eeloo's: the path of each window leaves and arrives with no step."
+description = "Loops the recorded flight from Kerbin to Eeloo (eeloo-orbit-recorded) for three launches running, 5.3 Kerbin years apart, and stops on both sides of Kerbin's edge and of Eeloo's: the path of each window leaves and arrives with no step."
 instanceProfile = "stock-minimal"
-tags = ["LP-11", "player-loop", "loop-playback", "re-aim", "seam-census", "tilted-target", "kerbin", "eeloo", "map-render", "pending-flight"]
+tags = ["LP-11", "player-loop", "loop-playback", "re-aim", "seam-census", "tilted-target", "kerbin", "eeloo", "map-render", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/eeloo-orbit-recorded"
@@ -133,7 +134,7 @@ forbidden = [
 ]
 
 [expectations.rewind]
-# Reported, not gated, until the first flight.
+# Reported, not gated.
 rewindPoints  = { max = 0 }
 supersedeRows = { max = 0 }
 tombstones    = { max = 0 }

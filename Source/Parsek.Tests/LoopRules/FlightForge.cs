@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace Parsek.Tests.LoopRules
 {
-    internal enum StopKind { Ground, Orbit, Station, FlyBy, AirBrake, End }
+    internal enum StopKind { Ground, Orbit, Station, FlyBy, AirBrake, End, Base }
 
     /// <summary>One thing a forged flight does, in order. Heights are metres above the body's radius.</summary>
     internal sealed class Stop
@@ -38,6 +38,14 @@ namespace Parsek.Tests.LoopRules
 
         internal static Stop Again(string name, double waitSeconds = 600.0)
             => new Stop { Kind = StopKind.Station, Name = name, WaitSeconds = waitSeconds };
+
+        /// <summary>A base on the ground the ship docks with, and undocks from again. The first stop with a name places it: with no
+        /// place asked for, where the way in comes down.</summary>
+        internal static Stop AtBase(string name, string body, double lat = double.NaN, double lon = double.NaN, double waitSeconds = 600.0)
+            => new Stop { Kind = StopKind.Base, Name = name, Body = body, Lat = lat, Lon = lon, WaitSeconds = waitSeconds, Altitude = 70.0 };
+
+        /// <summary>Back down to a base of an earlier stop.</summary>
+        internal static Stop AgainAtBase(string name, double waitSeconds = 600.0) => AtBase(name, null, waitSeconds: waitSeconds);
 
         /// <summary>A pass without a stop. Its lowest point is where the bend needs it, not below <paramref name="leastAltitude"/>.
         /// </summary>
@@ -73,12 +81,19 @@ namespace Parsek.Tests.LoopRules
             + FormattableString.Invariant($" lat={Lat:F2} lon={Lon:F2} alt={Alt:F0}");
     }
 
+    /// <summary>A vessel the flight docks with: a station in orbit, or a base on the ground.</summary>
     internal sealed class ForgedStation
     {
         internal string Name, Body, LaunchGuid;
         internal uint Pid;
+        /// <summary>Where it is at a time, relative to its body in the stored frame.</summary>
+        internal Func<double, Vector3d> At;
+        /// <summary>Of a station in orbit.</summary>
         internal ForgeConic Conic;
         internal OrbitSegment Orbit;
+        /// <summary>Of a base (degrees, metres).</summary>
+        internal bool OnGround;
+        internal double Lat, Lon, Alt;
     }
 
     /// <summary>
@@ -89,9 +104,9 @@ namespace Parsek.Tests.LoopRules
     /// </summary>
     internal sealed partial class FlightForge
     {
-        internal enum PieceKind { Ground, Climb, Coast, Air, Descent, Approach, Docked }
+        internal enum PieceKind { Ground, Climb, Coast, Air, Descent, Approach, Docked, Drive }
 
-        /// <summary>One stretch of the flight round one body. <see cref="Path"/> is null on a coast and on the ground.</summary>
+        /// <summary>One stretch of the flight round one body. <see cref="Path"/> is null on a coast and at rest on the ground.</summary>
         internal sealed class Piece
         {
             internal PieceKind Kind;
@@ -99,6 +114,7 @@ namespace Parsek.Tests.LoopRules
             internal double StartUT, EndUT;
             internal ForgeConic Conic;
             internal Func<double, Vector3d> Path;
+            /// <summary>The station it is docked to or closes in on; the base it comes down to or climbs from.</summary>
             internal ForgedStation Station;
             /// <summary>The place on the ground (degrees, metres).</summary>
             internal double Lat, Lon, Alt;
@@ -174,6 +190,7 @@ namespace Parsek.Tests.LoopRules
                     Trail(first);
                     Stay(1, first.WaitSeconds, timed: true);
                     break;
+                case StopKind.Base: StartAtBase(first); break;
                 default: throw Cannot("it starts with " + first.Kind);
             }
 
@@ -181,7 +198,12 @@ namespace Parsek.Tests.LoopRules
             {
                 Stop s = stops[i];
                 if (s.Kind == StopKind.End) { End(s); return; }
-                if (s.Name != null && s.Body == null) s.Body = Known(s.Name)?.Body ?? throw Cannot("no earlier station " + s.Name);
+                if (s.Name != null && s.Body == null)
+                {
+                    ForgedStation known = Known(s.Name) ?? throw Cannot("no earlier station " + s.Name);
+                    s.Body = known.Body;
+                    if (s.Kind == StopKind.Base) { s.Lat = known.Lat; s.Lon = known.Lon; }
+                }
                 if (s.Kind == StopKind.FlyBy)
                 {
                     int j = i;
@@ -192,7 +214,8 @@ namespace Parsek.Tests.LoopRules
                 }
                 else if (s.Body != body) GoTo(i, i);
                 else SameBody(i);
-                if (s.Kind == StopKind.Ground || s.Kind == StopKind.Station) Stay(i + 1, s.WaitSeconds);
+                if (s.Kind == StopKind.Base) DriveTo(s);
+                if (Lands(s) || s.Kind == StopKind.Station) Stay(i + 1, s.WaitSeconds);
             }
             End(Stop.End());
         }
@@ -211,6 +234,7 @@ namespace Parsek.Tests.LoopRules
         private void Stay(int next, double wait, bool timed = false)
         {
             double until = timed ? now + wait : ReadyBy(next, now + wait);
+            if (atBase != null) { StayAtBase(until); return; }
             if (at == At.Ground)
                 Add(new Piece { Kind = PieceKind.Ground, Body = body, StartUT = now, EndUT = until, Lat = lat, Lon = lon, Alt = alt });
             else
@@ -272,7 +296,7 @@ namespace Parsek.Tests.LoopRules
                     : s.Kind == StopKind.Station ? sky.Radius(body) + Math.Max(low, 0.8 * (known != null ? known.Conic.PeR - sky.Radius(body) : s.Altitude))
                     : sky.Radius(body) + low;
                 if (known != null) ClimbInto(known.Conic.W, r);
-                else Climb(r, s.Kind == StopKind.Ground && !double.IsNaN(s.Lat) ? Math.Abs(s.Lat) + 0.5 : s.IncDeg);
+                else Climb(r, Lands(s) && !double.IsNaN(s.Lat) ? Math.Abs(s.Lat) + 0.5 : s.IncDeg);
                 if (s.Kind == StopKind.Orbit)
                 {
                     least = now + s.Laps * conic.Period;
@@ -289,7 +313,8 @@ namespace Parsek.Tests.LoopRules
                     break;
                 case StopKind.Station when known == null: ToNewStation(s, rp); break;
                 case StopKind.Station: ToStation(known); break;
-                case StopKind.Ground: Deorbit(s); break;
+                case StopKind.Ground:
+                case StopKind.Base: Deorbit(s); break;
                 default: throw Cannot(s.Kind + " at the body the ship is already at");
             }
         }
@@ -341,7 +366,8 @@ namespace Parsek.Tests.LoopRules
             double meet = t + 0.5 * conic.Period;
             Vector3d there = conic.Pos(meet).normalized;
             Vector3d n = turnsPlane ? ForgeSky.TiltedNormalThrough(there, s.IncDeg, true) : conic.W;
-            Dock(NewStation(s, ForgeConic.FromPeriapsis(conic.Mu, rp / (1.0 - s.Ecc), s.Ecc, there, Vector3d.Cross(n, there), meet)), meet);
+            ForgeConic goes = ForgeConic.FromPeriapsis(conic.Mu, rp / (1.0 - s.Ecc), s.Ecc, there, Vector3d.Cross(n, there), meet);
+            Dock(NewStation(s, goes.Pos, goes), meet);
         }
 
         private double NextLevelCrossing(double from)
@@ -373,16 +399,16 @@ namespace Parsek.Tests.LoopRules
             Coast(Math.Max(now, least));
             ForgeConic c = conic;
             c.PeriapsisUT -= 1000.0 / c.Vel(now).magnitude;
-            Dock(NewStation(s, c), double.NaN);
+            Dock(NewStation(s, c.Pos, c), double.NaN);
         }
 
-        private ForgedStation NewStation(Stop s, ForgeConic c)
+        private ForgedStation NewStation(Stop s, Func<double, Vector3d> place, ForgeConic c = default(ForgeConic))
         {
             int k = stations.Count;
             var st = new ForgedStation
             {
                 Name = s.Name, Body = body, Pid = 2710512000u + 1000u * (uint)k,
-                LaunchGuid = new Guid(0x5a7a0000 + k, 0x10, 0x4e, 1, 2, 3, 4, 5, 6, 7, 8).ToString("N"), Conic = c,
+                LaunchGuid = new Guid(0x5a7a0000 + k, 0x10, 0x4e, 1, 2, 3, 4, 5, 6, 7, 8).ToString("N"), At = place, Conic = c,
             };
             stations.Add(st);
             return st;
@@ -536,7 +562,7 @@ namespace Parsek.Tests.LoopRules
             AddEvent(ForgedEventKind.Liftoff, now, 0);
             Add(new Piece
             {
-                Kind = PieceKind.Climb, Body = b, StartUT = t0, EndUT = t1, Conic = c, Lat = lat, Lon = lon, Alt = alt,
+                Kind = PieceKind.Climb, Body = b, StartUT = t0, EndUT = t1, Conic = c, Lat = lat, Lon = lon, Alt = alt, Station = leaving,
                 Path = ut =>
                 {
                     double x = (ut - t0) / seconds, on = t0 + 0.5 * seconds * (1.0 + x * x), ease = 1.0 - x * x * (3.0 - 2.0 * x);
@@ -544,6 +570,7 @@ namespace Parsek.Tests.LoopRules
                     return sky.ToSky(b, dir, ut) * Radial(rise, x);
                 },
             });
+            leaving = null;
             now = t1;
             at = At.Orbit;
             conic = c;
@@ -645,7 +672,7 @@ namespace Parsek.Tests.LoopRules
             }
             ForgeConic down = Down(t);
             Burn(t, down);
-            lat = s.Lat; lon = s.Lon;
+            Site(s);
             Descend(t + 0.5 * down.Period, s.Altitude);
         }
 
@@ -666,7 +693,7 @@ namespace Parsek.Tests.LoopRules
 
         private void AddEvent(ForgedEventKind kind, double ut, uint station, double burn = 0.0, ForgeConic? on = null)
         {
-            Vector3d place = at == At.Ground ? sky.ToSky(body, ForgeSky.Dir(lat, lon), ut) * (sky.Radius(body) + alt) : (on ?? conic).Pos(ut);
+            Vector3d place = at == At.Ground ? OnTheGround(body, lat, lon, alt)(ut) : (on ?? conic).Pos(ut);
             Vector3d ground = sky.ToGround(body, place, ut);
             events.Add(new ForgedEvent
             {

@@ -2,7 +2,8 @@ schema = 1
 id = "FFL-3-kerbin-duna-burn-round-the-sun"
 # =====================================================================================
 # A LOOPED TRIP TO DUNA THAT BURNS A SECOND TIME ROUND THE SUN: BOTH EDGES ON THREE LAUNCHES RUNNING.
-# AUTHORED 2026-12-24, NOT FLOWN YET.
+# AUTHORED 2026-12-24, LIVE-PROVEN
+# the same day: `2026-12-24_0747` PASS (main 2c8b7fb490).
 #
 # RULES (docs/dev/route-and-loop-rules.md): a wait inside the flight is trimmed. This ship leaves Kerbin, goes
 # round the Sun for 4.6 turns, burns 60% of the way there and arrives at Duna.
@@ -36,12 +37,12 @@ id = "FFL-3-kerbin-duna-burn-round-the-sun"
 #     frame it is drawn and counted every 5 s, between two stops under 600 s apart.
 #   4/5 not applicable.                        6 fail fast: retry "none", deterministic.
 #   7 windows: exact recording count.          8 tier: operator; expected wall about 330 s.
-#   9 flight_efficiency.py owed after the first green flight.
+#   9 flight_efficiency.py owed.
 # =====================================================================================
 tier = "operator"
-description = "NOT FLOWN YET. A made-up flight (preset forged-kerbin-duna-burn-round-the-sun) from the pad to Duna with a second burn round the Sun, looped for three launches running: no step at the edge of Kerbin or at that of Duna. Its 4.6 turns round the Sun are flown out today and trimmed after planner step 5.4."
+description = "A made-up flight (preset forged-kerbin-duna-burn-round-the-sun) from the pad to Duna with a second burn round the Sun, looped for three launches running: no step at the edge of Kerbin or at that of Duna. Its 4.6 turns round the Sun are flown out today and trimmed after planner step 5.4."
 instanceProfile = "stock-minimal"
-tags = ["FFL-3", "forged-flight", "player-loop", "loop-playback", "re-aim", "sun-burn", "seam-census", "kerbin", "duna", "map-render", "pending-flight"]
+tags = ["FFL-3", "forged-flight", "player-loop", "loop-playback", "re-aim", "sun-burn", "seam-census", "kerbin", "duna", "map-render", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/pad-runway-pair"
@@ -135,7 +136,7 @@ forbidden = [
 ]
 
 [expectations.rewind]
-# Reported, not gated, until the first flight.
+# Reported, not gated.
 rewindPoints  = { max = 0 }
 supersedeRows = { max = 0 }
 tombstones    = { max = 0 }

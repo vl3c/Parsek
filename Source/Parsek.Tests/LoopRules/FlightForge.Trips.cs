@@ -42,10 +42,11 @@ namespace Parsek.Tests.LoopRules
                 if (k < arcs.Count - 1) Coast(a.EndUT);
             }
 
-            lat = end.Lat; lon = end.Lon;
+            Site(end);
             switch (end.Kind)
             {
-                case StopKind.Ground: Descend(last.UT, end.Altitude); break;
+                case StopKind.Ground:
+                case StopKind.Base: Descend(last.UT, end.Altitude); break;
                 case StopKind.AirBrake: Brake(last, end); break;
                 default:
                     Coast(last.UT);
@@ -105,7 +106,8 @@ namespace Parsek.Tests.LoopRules
             var end = new ForgeTransfer.Node { Kind = ForgeTransfer.NodeKind.End, Body = b, IncDeg = s.IncDeg };
             switch (s.Kind)
             {
-                case StopKind.Ground: end.Lands = true; end.Rp = LandingPeriapsis(b); break;
+                case StopKind.Ground:
+                case StopKind.Base: end.Lands = true; end.Rp = LandingPeriapsis(b); break;
                 case StopKind.AirBrake: end.Lands = true; end.Rp = sky.Radius(b) + s.Altitude; break;
                 case StopKind.Station when known != null:
                     end.Rp = sky.Radius(b) + LowOrbit(b);
@@ -211,7 +213,7 @@ namespace Parsek.Tests.LoopRules
             if (double.IsInfinity(cost)) throw Cannot("no way from " + body + " to " + nodes[n - 1].Body + ": " + why);
 
             Stop to = stops[j];
-            if (arcs != null && to.Kind == StopKind.Ground && !double.IsNaN(to.Lon)) TurnToSite(way, nodes[n - 1], to, best, Cost);
+            if (arcs != null && Lands(to) && !double.IsNaN(to.Lon)) TurnToSite(way, nodes[n - 1], to, best, Cost);
             // The ship cannot burn before it is there; the same place comes round a lap later.
             if (!freeStart && nodes[0].UT < from)
             {

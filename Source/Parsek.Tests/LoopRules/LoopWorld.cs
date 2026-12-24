@@ -282,6 +282,14 @@ namespace Parsek.Tests.LoopRules
             return new Vector3d(Math.Cos(la) * Math.Cos(lo), Math.Cos(la) * Math.Sin(lo), Math.Sin(la)) * (b.Radius + alt);
         }
 
+        /// <summary>How a body's ground stands, as the rotation of its body-fixed axes in Unity's order (north second).</summary>
+        internal UnityEngine.Quaternion GroundAttitude(string body, double ut)
+        {
+            Vector3d x = SurfaceOffset(body, 0.0, 0.0, 0.0, ut);
+            double half = -0.5 * Math.Atan2(x.y, x.x);
+            return new UnityEngine.Quaternion(0f, (float)Math.Sin(half), 0f, (float)Math.Cos(half));
+        }
+
         // ------------------------------------------------------------------ orbits
 
         private Orbit OrbitOf(in OrbitSegment s)
