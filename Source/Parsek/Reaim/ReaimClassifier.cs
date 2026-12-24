@@ -98,15 +98,26 @@ namespace Parsek.Reaim
         // the target's, and the clock waits by the moon's own way round instead of the target's day. Set only
         // with LandingTurnEligible; null on a flight that ends at the target itself.
         public string ArrivalMoon;
+        // The moon of the target that ArrivalMoon goes round, on a flight that ends at a moon of a moon; else null.
+        public string ArrivalOuterMoon;
 
         // The ships' last coasts are aimed at that moon, or at all of several, again in every window; null for a
         // moon a turn alone leads to.
         internal IMoonAim MoonAim;
 
+        /// <summary>That aim in loop window <paramref name="window"/>; null without one.</summary>
+        internal IMoonWindowAim MoonAimIn(long window) => MoonAim?.InWindow(LandingHold.ArrivalShiftSeconds(window));
+
         /// <summary>The bodies whose orbits an arrival of loop window <paramref name="window"/> turned by
         /// <paramref name="psiDeg"/> turns.</summary>
         internal TurnedBodies ArrivalBodiesAt(long window, double psiDeg)
-            => MoonAim?.InWindow(window).BodiesAt(TargetBody, psiDeg) ?? new TurnedBodies(TargetBody, ArrivalMoon);
+            => MoonAimIn(window)?.BodiesAt(TargetBody, psiDeg) ?? new TurnedBodies(TargetBody, ArrivalMoon);
+
+        /// <summary>The bodies whose orbits a turned launch turns: the planet, on a flight that starts at
+        /// <paramref name="launchMoon"/> that moon, and the one it goes round itself.</summary>
+        internal TurnedBodies LaunchBodies(string launchMoon)
+            => new TurnedBodies(LaunchBody, MoonTurnEligible ? launchMoon : null,
+                outerMoon: MoonTurnEligible && MoonExitAim?.Inner != null ? MoonExitAim.MoonName : null);
 
         // The first failing reason when LandingTurnEligible is false after the stamp ran (null
         // when it never ran). Diagnostic only.

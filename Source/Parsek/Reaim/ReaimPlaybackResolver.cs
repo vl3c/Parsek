@@ -1149,7 +1149,7 @@ namespace Parsek.Reaim
             List<OrbitSegment> assembled = AssembleWindowArrival(
                 exit?.Segments(memberId, memberSegments) ?? memberSegments, transferSeg, plan, windowIndex, renderStartUT, renderEndUT, parkDeltaLonDeg,
                 captureShift, hasDepartureOverride, arrivalTurned, arrivalTurnDeg, restitchDeg, departureTurnDeg,
-                secondArc, shell.Shell.FoldUT + shift, plan.MoonTurnEligible ? schedule.MoonLaunch?.LaunchMoon : null);
+                secondArc, shell.Shell.FoldUT + shift, schedule.MoonLaunch?.LaunchMoon);
             if (assembled == null || assembled.Count == 0)
             {
                 ParsekLog.Warn("ReaimPlayback",
@@ -1232,8 +1232,8 @@ namespace Parsek.Reaim
                     ? plan.ArrivalBodiesAt(window, arrivalTurned ? arrivalTurnDeg : 0.0) : default(TurnedBodies),
                 arrivalTurned ? arrivalTurnDeg : restitchDeg,
                 includePredictedArrivalSegments: arrivalTurned,
-                launchBody: plan.LaunchBody, departureTurnDeg: departureTurnDeg,
-                secondArc: secondArc, foldUT: foldUT, launchMoon: launchMoon,
+                launchBodies: plan.LaunchBodies(launchMoon), departureTurnDeg: departureTurnDeg,
+                secondArc: secondArc, foldUT: foldUT,
                 launchTurnAxis: plan.MoonTurnEligible ? plan.MoonTurnAxis : null,
                 keptFirstLeg: keptFirstLeg);
 

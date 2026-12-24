@@ -157,17 +157,19 @@ namespace Parsek
         /// <summary>
         /// The part of a longer flight that <paramref name="pieces"/> draw near <paramref name="planet"/> up to
         /// <paramref name="untilUT"/>, read as a trip to or from <paramref name="moon"/> of it: when each ship
-        /// passes between the two. Nothing else of
-        /// the answer is set but the names, and no crossing when no ship does. Pure.
+        /// passes between the two. A ship at <paramref name="moonOfTheMoon"/>, which goes round that moon, is at the
+        /// moon. Nothing else of the answer is set but the names, and no crossing when no ship does. Pure.
         /// </summary>
         internal static MoonTrip ReadNear(
-            IReadOnlyList<Piece> pieces, string planet, string moon, double untilUT = double.PositiveInfinity)
+            IReadOnlyList<Piece> pieces, string planet, string moon, double untilUT = double.PositiveInfinity,
+            string moonOfTheMoon = null)
         {
             var stretches = new List<Stretch>();
             var crossings = new List<Crossing>();
             foreach (Piece piece in pieces)
                 AddStretches(piece.Recording, piece.FromUT, Math.Min(piece.ToUT, untilUT), stretches, crossings, body =>
-                    string.Equals(body, planet, StringComparison.Ordinal) || string.Equals(body, moon, StringComparison.Ordinal));
+                    string.Equals(body, planet, StringComparison.Ordinal) || string.Equals(body, moon, StringComparison.Ordinal) ? body
+                    : moonOfTheMoon != null && string.Equals(body, moonOfTheMoon, StringComparison.Ordinal) ? moon : null);
             AddCrossingsBetweenRecordings(stretches, crossings);
             crossings.Sort((a, b) => a.UT.CompareTo(b.UT));
             return new MoonTrip
@@ -196,7 +198,7 @@ namespace Parsek
         // The recording's stretches, in order; a change of body inside it is a crossing.
         private static void AddStretches(
             Recording rec, double fromUT, double toUT, List<Stretch> into, List<Crossing> crossings,
-            Predicate<string> near = null)
+            Func<string, string> placeOf = null)
         {
             if (rec == null)
                 return;
@@ -214,8 +216,11 @@ namespace Parsek
             if (rec.TrackSections == null || rec.TrackSections.Count == 0)
                 for (int i = 0; rec.Points != null && i < rec.Points.Count; i++)
                     Add(own, rec.Points[i].bodyName, rec.Points[i].ut, rec.Points[i].ut, fromUT, toUT);
-            if (near != null)
-                own.RemoveAll(s => !near(s.Body));
+            if (placeOf != null)
+            {
+                own = own.ConvertAll(s => new Stretch { Ship = s.Ship, Body = placeOf(s.Body), StartUT = s.StartUT, EndUT = s.EndUT });
+                own.RemoveAll(s => s.Body == null);
+            }
             own.Sort((a, b) => a.StartUT.CompareTo(b.StartUT));
             int first = into.Count;
             for (int i = 0; i < own.Count; i++)

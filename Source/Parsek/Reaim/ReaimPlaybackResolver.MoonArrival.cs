@@ -23,23 +23,27 @@ namespace Parsek.Reaim
         // Only a turn that was asked for is refused; the one a window comes to by itself is not known yet.
         private static bool IsOutOfReachOfItsMoon(in ReaimMissionPlan plan, long window, double? psiDeg, out string why)
         {
-            why = plan.MoonAim != null && psiDeg.HasValue && !plan.MoonAim.InWindow(window).Meets(psiDeg.Value) ? ReasonOutOfReach : null;
+            why = psiDeg.HasValue && !MeetsItsMoon(plan, window, psiDeg.Value) ? ReasonOutOfReach : null;
             return why != null;
         }
 
+        private static bool MeetsItsMoon(in ReaimMissionPlan plan, long window, double psiDeg)
+            => plan.MoonAimIn(window)?.Meets(psiDeg) != false;
+
         private static IPlaybackTrajectory AimedAtItsMoon(
             in ReaimMissionPlan plan, long window, IPlaybackTrajectory recorded, double psiDeg)
-            => plan.MoonAim == null ? recorded : plan.MoonAim.InWindow(window).TrajectoryOf(recorded, psiDeg);
+            => plan.MoonAimIn(window)?.TrajectoryOf(recorded, psiDeg) ?? recorded;
 
         // The same for the orbits of the flight's own recording, already turned.
         private static List<OrbitSegment> AimedAtItsMoon(
             string memberId, List<OrbitSegment> built, in ReaimMissionPlan plan, long window, double psiDeg)
         {
-            if (plan.MoonAim == null || built == null || psiDeg == 0.0)
+            IMoonWindowAim aim = plan.MoonAimIn(window);
+            if (aim == null || built == null || psiDeg == 0.0)
                 return built;
             ParsekLog.Info("Reaim", "last coast aimed: member=" + memberId + " window="
-                + window.ToString(CultureInfo.InvariantCulture) + " " + plan.MoonAim.InWindow(window).Describe(psiDeg));
-            return plan.MoonAim.InWindow(window).PutInto(built, memberId, psiDeg);
+                + window.ToString(CultureInfo.InvariantCulture) + " " + aim.Describe(psiDeg));
+            return aim.PutInto(built, memberId, psiDeg);
         }
 
         // The turns that leave the moon in reach, the nearest to the window's own first.
@@ -76,10 +80,12 @@ namespace Parsek.Reaim
         private delegate bool FlyTo(double? psiDeg, double laterSeconds);
 
         // The window's own answer leaves the moon out of reach, or turns the way in to where its path does not
-        // lead: that would jump at the edge, where another turn can have both.
+        // lead: that would jump at the edge, where another turn can have both. To a moon of a moon it may also leave a wait:
+        // no one turn has both moons in place at any instant.
         private static bool NeedsAnotherWayToTheMoon(
             in ReaimMissionPlan plan, long window, in LandingAim.Window landing, bool aimed, double turnDeg)
-            => plan.MoonAim != null && (!plan.MoonAim.InWindow(window).Meets(turnDeg) || (landing.TurnsTheWayIn && !aimed));
+            => plan.MoonAim != null && (!MeetsItsMoon(plan, window, turnDeg)
+                || (landing.TurnsTheWayIn && (!aimed || plan.LandingHold.HoldSeconds(window, turnDeg) > 0.0)));
 
         /// <summary>
         /// Settles a window whose own turn leaves the moon out of reach: the nearest turn that does not, on a
@@ -96,7 +102,7 @@ namespace Parsek.Reaim
         {
             landing.TurnsTheWayIn = false;
             laterSeconds = 0.0;
-            IMoonWindowAim aim = plan.MoonAim.InWindow(window);
+            IMoonWindowAim aim = plan.MoonAimIn(window);
             List<double> turns = TurnsThatMeetTheMoon(aim, met ? ownPsiDeg : 0.0);
             foreach (double psi in turns)
             {

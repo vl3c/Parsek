@@ -12,7 +12,8 @@ namespace Parsek.Reaim
     /// shows its planet the same side has turned by psi with it, so a landing comes down on its spot.
     /// <para>One angle carries a moon that goes round evenly, near the plane of the planet's equator. At any
     /// other the ships' last coast is aimed at the moon again in every window (<see cref="IMoonAim"/>).
-    /// Several moons go round at their own pace each, so no one angle and no one wait carries them: there every
+    /// So are those of a flight that ends at a moon of a moon, at both of them.
+    /// Several moons of the planet go round at their own pace each, so no one angle and no one wait carries them: there every
     /// coast between two of them is aimed again and the clock waits for a moment that has all of them in reach
     /// (<see cref="MoonArrivalInputs.AimAtAll"/>).
     /// This file says which flights and which moons those are. Stored data and plain numbers only, pure.</para>
@@ -21,7 +22,8 @@ namespace Parsek.Reaim
     {
         /// <summary>The arrival hold is not one for a single moon's orbit at the recorded arrival.</summary>
         internal const string ReasonNoMoonHold = "no-moon-hold";
-        /// <summary>More than one moon of the target was flown to, and the ships cannot be aimed at them all.</summary>
+        /// <summary>More than one moon of the target was flown to, they are not a moon and its own moon, and the ships
+        /// cannot be aimed at them all.</summary>
         internal const string ReasonSeveralMoons = "several-moons";
         /// <summary>The moon's orbit is stretched or tilted, so after a turn it stands beside the arrival, and
         /// the ships cannot be aimed at it.</summary>
@@ -33,6 +35,9 @@ namespace Parsek.Reaim
         internal const string ReasonBodyStandsStill = "body-stands-still";
         /// <summary>The flight touches the target's own air or ground, which turns by its day.</summary>
         internal const string ReasonTouchesTarget = "touches-target";
+        /// <summary>The flight touches the moon that the moon it ends at goes round, and that one is only near its
+        /// place.</summary>
+        internal const string ReasonTouchesOuterMoon = "touches-outer-moon";
 
         /// <summary>How far a moon may stand from where a turn puts it, as a share of its sphere of influence:
         /// the step the ship is drawn to make at the edge of that sphere. Tylo's tilt gives 0.55%.</summary>
@@ -54,8 +59,9 @@ namespace Parsek.Reaim
             /// puts it, as a share of its sphere of influence; NaN when that cannot be read.</summary>
             public Func<string, double> OffTheTurnOf;
             /// <summary>For a moon further off than a turn may leave it: aims the ships at it on the way. Null
-            /// when that works, else why it does not.</summary>
-            public Func<string, string> AimAt;
+            /// when that works, else why it does not. The second name is the moon that one goes round, on a flight
+            /// to a moon of a moon, which is always aimed: at both.</summary>
+            public Func<string, string, string> AimAt;
             /// <summary>For a flight to several moons whose hold leaves time for them: aims the ships at every one.
             /// Null when that works, else why it does not. No delegate: only one moon is asked for.</summary>
             public Func<IReadOnlyList<string>, string> AimAtAll;
@@ -66,16 +72,17 @@ namespace Parsek.Reaim
         /// <summary>
         /// Null when every window of the unit may turn its arrival at a moon of its target
         /// (<paramref name="moon"/>, the last one of several), else the first failing reason: the landing rule's own conditions
-        /// (<see cref="DecideLandingEligibility(in LandingEligibilityInputs)"/>) with the moon's orbit in the
-        /// place of the target's day, one moon only or several the ships are aimed at, nothing in the target's own air or on its ground, a moon
+        /// (<see cref="DecideLandingEligibility(in LandingEligibilityInputs)"/>) with the moon's orbit (that of
+        /// <paramref name="outerMoon"/>, the one it goes round, on a flight to a moon of a moon) in the
+        /// place of the target's day, no other moon unless the ships are aimed at them all, nothing in the target's own air or on its ground, a moon
         /// a turn carries. The other recordings with orbits there turn along
         /// (<see cref="ClassifyLandingCompanion"/>, into <paramref name="outcome"/>). Pure.
         /// </summary>
-        internal static string DecideMoonArrival(in MoonArrivalInputs m, LandingRiderOutcome outcome, out string moon)
+        internal static string DecideMoonArrival(
+            in MoonArrivalInputs m, LandingRiderOutcome outcome, out string moon, out string outerMoon)
         {
             LandingEligibilityInputs i = m.Unit;
-            Func<string, double> rotationOf = m.RotationPeriodOf;
-            moon = null;
+            moon = outerMoon = null;
             Recording tm = i.TransferMember;
             if (tm == null || string.IsNullOrEmpty(i.TargetBody))
                 return ReasonNoTransferMember;
@@ -94,14 +101,15 @@ namespace Parsek.Reaim
             List<string> moons = MoonsAfterArrival(i);
             if (moons.Count == 0)
                 return ReasonNoMoonHold;
-            moon = moons[moons.Count - 1];
-            bool several = moons.Count > 1;
-            // A moon of a moon goes its own way round.
+            bool several = !TryFindMoon(i, moons, out moon, out outerMoon);
+            // A moon of one of several goes its own way round.
             if (several && (m.AimAtAll == null || moons.Exists(b => !IsMoonOf(b, target, i.ReferenceBodyOf))))
                 return ReasonSeveralMoons;
+            if (several)
+                moon = moons[moons.Count - 1];
             // The landing rule's clock facts, with the moon's way round as the day; the hold for several has a
             // length of its own.
-            i.TargetRotationPeriodSeconds = several ? i.HoldAlignPeriodSeconds : m.OrbitPeriodOf(moon);
+            i.TargetRotationPeriodSeconds = several ? i.HoldAlignPeriodSeconds : m.OrbitPeriodOf(outerMoon ?? moon);
             i.HoldIsPlainRotation = several || m.HoldIsForOneMoon;
             if (!HoldIsTargetDayAtArrival(i))
                 return ReasonNoMoonHold;
@@ -112,14 +120,9 @@ namespace Parsek.Reaim
             if (!HasRoomForATargetDay(i))
                 return ReasonNoRoom;
 
-            if (m.Touched == null || m.Touched.Contains(target))
-                return ReasonTouchesTarget;
-            if (!Turns(m.RotationPeriodOf(target)) || moons.Exists(b => !Turns(rotationOf(b))))
-                return ReasonBodyStandsStill;
-            // Of several, the part at each turns with its own ground.
-            if (!several && m.Touched.Contains(moon)
-                && !(Math.Abs(i.TargetRotationPeriodSeconds / m.RotationPeriodOf(moon) - 1.0) * 180.0 <= MoonGroundDriftDeg))
-                return ReasonMoonSpins;
+            string ground = DeclineOfTheGround(m, target, moon, outerMoon, moons);
+            if (ground != null)
+                return ground;
 
             List<Recording> pieces = LaterLinePieces(tm, i.Members, arr);
             if (LineLeavesDestination(tm, pieces, target, arr, i.ReferenceBodyOf))
@@ -153,14 +156,56 @@ namespace Parsek.Reaim
                 string notMet = m.AimAtAll(moons);
                 return notMet == null ? null : ReasonSeveralMoons + ":" + notMet;
             }
-            if (m.OffTheTurnOf(moon) <= MoonOffTheTurnSoiFraction)
+            if (outerMoon == null && m.OffTheTurnOf(moon) <= MoonOffTheTurnSoiFraction)
                 return null;
-            string notAimed = m.AimAt == null ? string.Empty : m.AimAt(moon);
+            string notAimed = m.AimAt == null ? string.Empty : m.AimAt(moon, outerMoon);
             return notAimed == null ? null : ReasonMoonOffTheTurn + (notAimed.Length == 0 ? notAimed : ":" + notAimed);
+        }
+
+        // Why what the flight touched after the arrival, or how the bodies there turn, keeps it from turning; else null.
+        private static string DeclineOfTheGround(
+            in MoonArrivalInputs m, string target, string moon, string outerMoon, List<string> moons)
+        {
+            if (m.Touched == null || m.Touched.Contains(target))
+                return ReasonTouchesTarget;
+            if (outerMoon != null && m.Touched.Contains(outerMoon))
+                return ReasonTouchesOuterMoon;
+            Func<string, double> rotationOf = m.RotationPeriodOf;
+            if (!Turns(rotationOf(target)) || moons.Exists(b => !Turns(rotationOf(b))))
+                return ReasonBodyStandsStill;
+            // Of several, the part at each turns with its own ground.
+            bool several = moons.Count > 1 && outerMoon == null;
+            if (!several && m.Touched.Contains(moon)
+                && !(Math.Abs(m.OrbitPeriodOf(moon) / m.RotationPeriodOf(moon) - 1.0) * 180.0 <= MoonGroundDriftDeg))
+                return ReasonMoonSpins;
+            return null;
         }
 
         private static bool Turns(double periodSeconds)
             => periodSeconds != 0.0 && !double.IsNaN(periodSeconds) && !double.IsInfinity(periodSeconds);
+
+        /// <summary>The one moon of the target the unit has data at after the arrival, or the moon of a moon it ends
+        /// at with <paramref name="outerMoon"/>, the one that goes round, which it passes on the way. False with a
+        /// name for several others, and with a null one for none. Pure.</summary>
+        internal static bool TryFindMoon(in LandingEligibilityInputs i, out string moon, out string outerMoon)
+            => TryFindMoon(i, MoonsAfterArrival(i), out moon, out outerMoon);
+
+        private static bool TryFindMoon(
+            in LandingEligibilityInputs i, List<string> found, out string moon, out string outerMoon)
+        {
+            Func<string, string> refOf = i.ReferenceBodyOf;
+            moon = found.Count > 0 ? found[0] : null;
+            outerMoon = null;
+            if (found.Count != 2)
+                return found.Count == 1;
+            int last = string.Equals(refOf(found[0]), found[1], StringComparison.Ordinal) ? 0 : 1;
+            if (!string.Equals(refOf(found[last]), found[1 - last], StringComparison.Ordinal)
+                || !string.Equals(refOf(found[1 - last]), i.TargetBody, StringComparison.Ordinal))
+                return false;
+            moon = found[last];
+            outerMoon = found[1 - last];
+            return true;
+        }
 
         /// <summary>The bodies near the target, but for itself, that the unit has data at after the arrival, as they
         /// come. Pure.</summary>

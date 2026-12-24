@@ -280,7 +280,7 @@ namespace Parsek.MapRender
             Sample s = sample;
             bool drawn = s.OnConic && !string.IsNullOrEmpty(s.Conic.bodyName);
             live.TryGetValue(s.Pid, out GhostTrack own);
-            GhostTrack st = Follow(s, output);
+            GhostTrack st = Follow(s, drawn, output);
             if (st == null)
             {
                 if (!drawn)
@@ -332,8 +332,10 @@ namespace Parsek.MapRender
         // --- the flight a frame belongs to ---
 
         // The flight this frame goes on with: this map vessel's own, else the one that last showed
-        // this recording, else the one whose vessel flies on into it. Null when it starts one.
-        private GhostTrack Follow(in Sample s, List<Crossing> output)
+        // this recording, else the one whose vessel flies on into it. Null when it starts one. A map vessel that
+        // is not drawn takes none over: the one of a later recording is kept, hidden, into the next launch, and
+        // reads as on that launch while the loop's clock stands.
+        private GhostTrack Follow(in Sample s, bool drawn, List<Crossing> output)
         {
             if (live.TryGetValue(s.Pid, out GhostTrack own))
             {
@@ -348,10 +350,10 @@ namespace Parsek.MapRender
             GhostTrack from = null;
             foreach (GhostTrack other in gone)
                 if (SameLaunch(other.Last, s) && (from == null || other.Last.HeadUT > from.Last.HeadUT)
-                    && (SameName(other.RecId, s.RecId) || FliesOnInto(other.RecId, s.RecId)))
+                    && (SameName(other.RecId, s.RecId) || (drawn && FliesOnInto(other.RecId, s.RecId))))
                     from = other;
             foreach (GhostTrack other in live.Values)
-                if (!other.HandedOver && !SameName(other.RecId, s.RecId) && SameLaunch(other.Last, s)
+                if (drawn && !other.HandedOver && !SameName(other.RecId, s.RecId) && SameLaunch(other.Last, s)
                     && (from == null || other.Last.HeadUT > from.Last.HeadUT)
                     && FliesOnInto(other.RecId, s.RecId))
                     from = other;
@@ -528,7 +530,7 @@ namespace Parsek.MapRender
         // leaves no such instant. The lead is a difference of two clocks, so on a launch that arrived later it is
         // never quite 0 again.
         private bool IsReadAtMoonEdge(in Sample from, in Sample to, double edgeUT)
-            => from.Seed.HasValue && Math.Abs(from.Seed.Value.endUT - edgeUT) <= 1e-3
+            => from.Seed.HasValue && Math.Abs(from.Seed.Value.endUT - edgeUT) <= TrajectoryMath.EdgeHoleSeconds
                 && Math.Abs(from.Shift - to.Shift) <= 1.0
                 && Math.Abs(from.LeadSeconds) <= 1.0 && Math.Abs(to.LeadSeconds) <= 1.0
                 && Usable(geometry.SoiRadius(from.Conic.bodyName)) && Usable(geometry.SoiRadius(to.Conic.bodyName));

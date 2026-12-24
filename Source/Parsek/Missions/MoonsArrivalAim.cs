@@ -37,13 +37,13 @@ namespace Parsek
         private readonly MoonBends bends;
         private readonly BodyRotation planet;
         private readonly double firstOffsetSeconds, cadenceSeconds, withinSeconds, lapSeconds, stepSeconds, stretchSeconds;
-        private readonly Func<long, double> waitUnaimed;
+        private readonly Func<double, double> waitUnaimed;
         private readonly double[][] reach = new double[MoonTour.Prices][];
-        private readonly Dictionary<long, Window> windows = new Dictionary<long, Window>();
+        private readonly Dictionary<double, Window> windows = new Dictionary<double, Window>();
 
         private MoonsArrivalAim(
             MoonTour tour, MoonBends bends, in BodyRotation planet, double firstOffsetSeconds, double cadenceSeconds,
-            double withinSeconds, Func<long, double> waitUnaimed)
+            double withinSeconds, Func<double, double> waitUnaimed)
         {
             this.tour = tour;
             this.bends = bends;
@@ -64,15 +64,15 @@ namespace Parsek
 
         /// <summary>
         /// The aim at every moon of <paramref name="trip"/>, or null with <paramref name="reason"/>.
-        /// <paramref name="pieces"/> is every recording drawn after the arrival. Window N arrives
-        /// <paramref name="firstOffsetSeconds"/> + N * <paramref name="cadenceSeconds"/> after the recorded flight did
-        /// when nothing waits; a window without an answer waits <paramref name="waitUnaimed"/>. Pure apart from the
-        /// reads of the bodies.
+        /// <paramref name="pieces"/> is every recording drawn after the arrival. The windows arrive
+        /// <paramref name="firstOffsetSeconds"/> and every <paramref name="cadenceSeconds"/> from there after the recorded
+        /// flight did when nothing waits; one without an answer waits <paramref name="waitUnaimed"/> of that shift. Pure
+        /// apart from the reads of the bodies.
         /// </summary>
         internal static MoonsArrivalAim TryRead(
             in MoonTrip trip, IReadOnlyList<MoonTrip.Piece> pieces, IMoonOrbitSource orbits, IStationGeometrySource geometry,
             IBodyInfo bodies, double firstOffsetSeconds, double cadenceSeconds, double withinSeconds,
-            Func<long, double> waitUnaimed, out string reason)
+            Func<double, double> waitUnaimed, out string reason)
         {
             BodyRotation? planet = geometry?.BodyRotationOf(trip.PlanetName);
             if (orbits == null || !planet.HasValue)
@@ -94,8 +94,8 @@ namespace Parsek
                 yield return firstOffsetSeconds;
                 yield return cadenceSeconds;
                 yield return withinSeconds;
-                yield return waitUnaimed(0);
-                yield return waitUnaimed(1);
+                yield return waitUnaimed(firstOffsetSeconds);
+                yield return waitUnaimed(firstOffsetSeconds + cadenceSeconds);
                 foreach (MoonTour.VisitedMoon moon in tour.Moons)
                     yield return moon.Touched ? 1.0 : 0.0;
                 foreach (MoonBend bend in bends.All)
@@ -106,24 +106,23 @@ namespace Parsek
             }
         }
 
-        public IMoonWindowAim InWindow(long window) => Of(window);
+        public IMoonWindowAim InWindow(double arrivalShiftSeconds) => Of(arrivalShiftSeconds);
 
-        /// <summary>How long after its own arrival window <paramref name="window"/> is at the planet's edge with its
-        /// way in turned by <paramref name="pathDeg"/>; what it waits without an aim for any other turn.</summary>
-        internal double WaitSeconds(long window, double pathDeg)
+        /// <summary>How long after its own arrival a window is at the planet's edge with its way in turned by <paramref name="pathDeg"/>; what it waits without an aim for any other turn.</summary>
+        internal double WaitSeconds(double arrivalShiftSeconds, double pathDeg)
         {
-            Meeting meeting = Of(window).Find(pathDeg);
-            return meeting == null ? Math.Min(waitUnaimed(window), withinSeconds - stepSeconds) : meeting.WaitSeconds;
+            Meeting meeting = Of(arrivalShiftSeconds).Find(pathDeg);
+            return meeting == null ? Math.Min(waitUnaimed(arrivalShiftSeconds), withinSeconds - stepSeconds) : meeting.WaitSeconds;
         }
 
-        private Window Of(long window)
+        private Window Of(double arrivalShiftSeconds)
         {
-            if (windows.TryGetValue(window, out Window known))
+            if (windows.TryGetValue(arrivalShiftSeconds, out Window known))
                 return known;
             if (windows.Count >= WindowsKept)
                 windows.Clear();
-            var found = new Window(this, window, MeetingsIn(window));
-            return windows[window] = found;
+            var found = new Window(this, arrivalShiftSeconds, MeetingsIn(arrivalShiftSeconds));
+            return windows[arrivalShiftSeconds] = found;
         }
 
         /// <summary>One turn of the way in that leads to every moon.</summary>
@@ -136,16 +135,15 @@ namespace Parsek
 
         // By turn, for the lowest price that has any. A moment is asked only where the moons stand near enough to one
         // turn of the recorded path for every coast (MoonTour.ReachOf).
-        private List<Meeting> MeetingsIn(long window)
+        private List<Meeting> MeetingsIn(double arrives)
         {
-            List<Meeting> soon = MeetingsIn(window, 0.0, Math.Min(lapSeconds, withinSeconds));
-            return soon.Count > 0 ? soon : MeetingsIn(window, lapSeconds, withinSeconds);
+            List<Meeting> soon = MeetingsIn(arrives, 0.0, Math.Min(lapSeconds, withinSeconds));
+            return soon.Count > 0 ? soon : MeetingsIn(arrives, lapSeconds, withinSeconds);
         }
 
-        private List<Meeting> MeetingsIn(long window, double fromSeconds, double toSeconds)
+        private List<Meeting> MeetingsIn(double arrives, double fromSeconds, double toSeconds)
         {
             var found = new SortedDictionary<int, Meeting>();
-            double arrives = firstOffsetSeconds + window * cadenceSeconds;
             for (int price = 0; price < MoonTour.Prices && found.Count == 0; price++)
             {
                 double[] near = reach[price] ?? (reach[price] = tour.ReachOf(bends, price));
@@ -217,12 +215,11 @@ namespace Parsek
             private readonly List<double> turns = new List<double>();
             private readonly Dictionary<double, TurnedBodies> bodies = new Dictionary<double, TurnedBodies>();
 
-            internal Window(MoonsArrivalAim owner, long window, List<Meeting> meetings) : base(owner.planet)
+            internal Window(MoonsArrivalAim owner, double arrivesOffset, List<Meeting> meetings) : base(owner.planet, owner.bends)
             {
                 this.owner = owner;
                 this.meetings = meetings;
-                arrivesOffset = owner.firstOffsetSeconds + window * owner.cadenceSeconds;
-                Bends = owner.bends;
+                this.arrivesOffset = arrivesOffset;
                 foreach (Meeting meeting in meetings)
                     turns.Add(meeting.PathDeg);
             }
@@ -251,7 +248,7 @@ namespace Parsek
                 for (int i = 0; i < others.Length; i++)
                     others[i] = new KeyValuePair<string, double>(moons[i].Name, FurtherOn(moons[i], meeting));
                 MoonTour.VisitedMoon last = moons[moons.Count - 1];
-                return bodies[pathDeg] = new TurnedBodies(planet, last.Name, FurtherOn(last, meeting), others);
+                return bodies[pathDeg] = new TurnedBodies(planet, last.Name, FurtherOn(last, meeting), otherMoons: others);
             }
 
             // The part at a moon the flight touches turns with that moon's ground, which has turned as long as the

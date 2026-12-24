@@ -60,6 +60,12 @@ namespace Parsek.Tests.LoopRules
             Add("kerbin-duna-base-and-back", "fits-no-rule planet-to-planet", () => S(Pad(), Base("Duna"), Down("Kerbin")));
             Add("kerbin-duna-station-ike-base-duna-station", "station-to-planet", () => S(At("K", "Kerbin", 150e3), At("D", "Duna", 60e3), Base("Ike"), Stop.Again("D")));
 
+            // A lander that leaves its mother ship and comes back to it.
+            AddWithLander("kerbin-mun-lander-mother-ship-and-back", "fits-no-rule planet-to-own-moon", 3, 0.9, () => S(Pad(), Low("Kerbin", 90e3, 3), Low("Mun", 30e3, 3),
+                Down("Mun", 3730.748285), Low("Mun", 30e3, 3), Down("Kerbin")));
+            AddWithLander("kerbin-duna-lander-mother-ship", "fits-no-rule planet-to-planet", 3, 0.9, () => S(Pad(), Low("Kerbin", 90e3, 3), Low("Duna", 80e3, 5),
+                Down("Duna", 203013.5002868), Low("Duna", 80e3, 3)));
+
             // Past other bodies.
             Add("kerbin-past-tylo-jool-station", "fits-no-rule", () => S(Pad(), Stop.FlyBy("Tylo", 50e3), At("J", "Jool", 3000e3)));
             Add("kerbin-past-eve-duna-station", "fits-no-rule", () => S(Pad(), Stop.FlyBy("Eve", 120e3), At("D", "Duna", 60e3)));

@@ -46,10 +46,12 @@ namespace Parsek
                     decided.LandingTurnDecline, trial.Descent.MemberIndices != null, out string keepsPlace),
                 decided.DepartureTurnEligible ? null : decided.DepartureTurnDecline ?? "not-decided",
                 trial.ReaimSchedule?.MoonLaunch != null, cutEnd);
+            // Only the words of the line below: at several moons each launch asked costs a tenth of a second and more.
+            bool count = reason == null && trial.ReaimSchedule.HasValue && !(decided.MoonAim is MoonsArrivalAim);
             if (!SuppressLogging)
                 ParsekLog.Info("Reaim", KeptFirstLeg.FormatLoopLine(
                     mission.Name, committed[trial.TransferMemberIndex].RecordingId, decided.KeptLeg, reason,
-                    reason == null && trial.ReaimSchedule.HasValue
+                    count
                         ? ReaimPlaybackResolver.CountRefusedKeptLaunches(
                             ReaimFlightRows.BuiltFrom(decided.FlightRows, committed[trial.TransferMemberIndex].RecordingId,
                                 committed[trial.TransferMemberIndex].OrbitSegments), decided, trial.ReaimSchedule.Value,

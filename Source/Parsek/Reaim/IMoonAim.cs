@@ -4,14 +4,15 @@ namespace Parsek.Reaim
 {
     /// <summary>
     /// How the windows of a flight round the Sun are aimed at the moons of its target that a turn alone does not lead
-    /// to: what the resolver asks of it. Those that read it out of the recordings are <c>MoonArrivalAim</c> (one moon)
-    /// and <c>MoonsArrivalAim</c> (several); the re-aim code names only this, so it does not come to depend on the
+    /// to: what the resolver asks of it. Those that read it out of the recordings are <c>MoonArrivalAim</c> (one moon),
+    /// <c>MoonOfAMoonArrivalAim</c> and <c>MoonsArrivalAim</c> (several); the re-aim code names only this, so it does not come to depend on the
     /// recordings through its plan.
     /// </summary>
     internal interface IMoonAim
     {
-        /// <summary>The aim of loop window <paramref name="window"/>.</summary>
-        IMoonWindowAim InWindow(long window);
+        /// <summary>The aim of the window that reaches the planet's edge so much later than recorded
+        /// (<see cref="LandingTurnHold.Terms.ArrivalShiftSeconds"/>).</summary>
+        IMoonWindowAim InWindow(double arrivalShiftSeconds);
 
         /// <summary>Everything the answers hang on that differs between two plans of the same recordings, for the
         /// name a window's result is kept under (<see cref="ReaimWindowDigest"/>).</summary>

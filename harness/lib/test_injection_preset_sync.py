@@ -87,7 +87,7 @@ class ForgedPresetFamilyTests(unittest.TestCase):
         folder = os.path.join(_REPO, "Source", "Parsek.Tests", "LoopRules")
         text = "\n".join(_read(os.path.join(folder, f)) for f in sorted(os.listdir(folder))
                          if f == name + ".cs" or (f.startswith(name + ".") and f.endswith(".cs")))
-        return set(re.findall(r"(?m)^\s+Add\(\"([a-z0-9-]+)\"", text))
+        return set(re.findall(r"(?m)^\s+Add(?:WithLander)?\(\"([a-z0-9-]+)\"", text))
 
     def test_every_forged_lane_names_a_flight_of_its_install(self):
         stock, packed = self._flights("ForgedFlights"), self._flights("OuterPlanetsFlights")

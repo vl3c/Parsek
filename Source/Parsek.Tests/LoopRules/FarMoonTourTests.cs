@@ -44,11 +44,12 @@ namespace Parsek.Tests.LoopRules
         }
 
         // edgeWaits: the launches whose path cannot arrive later for the price an arrival may cost, which wait for their
-        // moment at the planet's edge, as a flight to one moon does.
+        // moment at the planet's edge, as a flight to one moon does. edgeJumps: the windows whose path comes in from another
+        // side than the turned way in, so the icon jumps to it at the edge (route-and-loop-rules.md section 7).
         [Theory]
-        [InlineData("jool-tour-recorded", 0, "Laythe", "Vall", "Tylo")]
-        [InlineData("jool-laythe-bop-recorded", 2, "Laythe", "Bop")]
-        public void ARecordedTour_MeetsEveryMoonAtTwentyLaunches(string fixture, int edgeWaits, params string[] moons)
+        [InlineData("jool-tour-recorded", 0, 12, "Laythe", "Vall", "Tylo")]
+        [InlineData("jool-laythe-bop-recorded", 2, 9, "Laythe", "Bop")]
+        public void ARecordedTour_MeetsEveryMoonAtTwentyLaunches(string fixture, int edgeWaits, int edgeJumps, params string[] moons)
         {
             LoopFlight l = LoopFlight.Fixture(world, fixture).Loop();
             ReaimMissionPlan plan = l.Unit.ReaimPlan.Value;
@@ -62,21 +63,24 @@ namespace Parsek.Tests.LoopRules
             foreach (AuditRow r in audit.Rows.Where(r => r.Event.Kind == LoopEventKind.Edge && moons.Contains(r.Event.Body)))
                 Assert.True(r.SphereFraction < 0.0001, r.Event.Name + " misses by " + r.MissMeters.ToString("F0", IC) + " m");
             Assert.Equal(edgeWaits, audit.Launches.Count(a => a.Waits.Any(w => w.Where == WaitWhere.Edge && !w.Leaving && w.Seconds > 10.0)));
+            Assert.Equal(edgeJumps, log.Where(line => line.Contains("way=turned-way-in-edge-jump"))
+                .Select(line => line.Substring(line.IndexOf("window=", StringComparison.Ordinal)).Split(' ')[0]).Distinct().Count());
             double lap = moons.Max(m => world.Bodies.OrbitPeriod(m));
             Assert.All(audit.Launches.SelectMany(a => a.Waits), w => Assert.True(w.Seconds <= lap + 10.0, w.Seconds.ToString("R", IC)));
 
             // The same numbers give the same answer: the clock and the drawn path ask on their own, and so does a rebuilt unit.
             LoopFlight again = LoopFlight.Fixture(world, fixture).Loop();
-            IMoonAim other = again.Unit.ReaimPlan.Value.MoonAim;
+            ReaimMissionPlan otherPlan = again.Unit.ReaimPlan.Value;
+            IMoonAim other = otherPlan.MoonAim;
             Assert.NotSame(aim, other);
             Assert.Equal(aim.TellsApart, other.TellsApart);
             for (long window = 0; window < 4; window++)
             {
-                IReadOnlyList<double> turns = aim.InWindow(window).OnlyTurns;
+                IReadOnlyList<double> turns = plan.MoonAimIn(window).OnlyTurns;
                 Assert.NotEmpty(turns);
-                Assert.Equal(turns, other.InWindow(window).OnlyTurns);
-                Assert.All(turns, psi => Assert.True(aim.InWindow(window).Meets(psi) && psi != 0.0));
-                Assert.Equal(turns.Select(psi => aim.WaitSeconds(window, psi)).OrderBy(w => w), turns.Select(psi => aim.WaitSeconds(window, psi)));
+                Assert.Equal(turns, otherPlan.MoonAimIn(window).OnlyTurns);
+                Assert.All(turns, psi => Assert.True(plan.MoonAimIn(window).Meets(psi) && psi != 0.0));
+                Assert.Equal(turns.Select(psi => aim.WaitSeconds(plan.LandingHold.ArrivalShiftSeconds(window), psi)).OrderBy(w => w), turns.Select(psi => aim.WaitSeconds(plan.LandingHold.ArrivalShiftSeconds(window), psi)));
             }
         }
 
@@ -87,7 +91,7 @@ namespace Parsek.Tests.LoopRules
             var hold = new LandingTurnHold.Terms
             {
                 FirstHoldSeconds = 5000.0, CadenceSeconds = 12345.0, TargetDaySeconds = 5000.0, IsMoonOrbit = true,
-                WaitSecondsOf = (window, psi) => psi == 0.0 ? 0.0 : 100.0 * window + psi,
+                WaitSecondsOf = (shift, psi) => psi == 0.0 ? 0.0 : shift / 123.45 + psi,
             };
             for (long window = 0; window < 20; window++)
                 foreach (double psi in new[] { 0.0, 0.01, 40.0 })
@@ -101,7 +105,7 @@ namespace Parsek.Tests.LoopRules
         [Fact]
         public void EachOfSeveralMoons_TurnsByItsOwnAngle()
         {
-            var turned = new TurnedBodies("Planet", "Last", 7.0, new[] { new KeyValuePair<string, double>("First", -3.0) });
+            var turned = new TurnedBodies("Planet", "Last", 7.0, otherMoons: new[] { new KeyValuePair<string, double>("First", -3.0) });
             Assert.True(turned.Covers("Planet") && turned.Covers("Last") && turned.Covers("First") && !turned.Covers("Third"));
             Assert.Equal(new[] { 10.0, 17.0, 7.0 }, new[] { "Planet", "Last", "First" }.Select(b => turned.DegreesOn(b, 10.0)));
             LaunchSideTurn turn = LaunchSideTurn.AtArrival(10.0, 0.0, turned, b => b == "First" ? 3600.0 : 360.0);

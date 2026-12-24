@@ -12,16 +12,18 @@ namespace Parsek
         // them from the unit.
         private static LandingTurnHold.Terms LandingHoldTerms(
             in ArrivalHoldPlanner.ArrivalHoldResult hold, double cadenceSeconds, MoonLaunchTiming moonLaunch,
-            bool atAMoon, MoonArrivalAim one, MoonsArrivalAim several)
+            bool atAMoon, in ClockOfTheTurn clock,
+            double firstArrivalShiftSeconds)
             => new LandingTurnHold.Terms
             {
                 FirstHoldSeconds = hold.HoldSeconds,
                 CadenceSeconds = cadenceSeconds,
                 TargetDaySeconds = hold.AlignPeriodSeconds,
                 IsMoonOrbit = atAMoon,
-                ClockDegreesOf = one == null ? (Func<double, double>)null : one.ClockDegrees,
-                PathDegreesOf = one == null ? (Func<double, double>)null : one.PathDegrees,
-                WaitSecondsOf = several == null ? (Func<long, double, double>)null : several.WaitSeconds,
+                ClockDegreesOf = clock.DegreesOf,
+                PathDegreesOf = clock.PathDegreesOf,
+                WaitSecondsOf = clock.WaitSecondsOf,
+                FirstArrivalShiftSeconds = firstArrivalShiftSeconds,
                 WindowOffsetSeconds = moonLaunch == null ? (Func<long, double>)null : moonLaunch.DepartureOffsetSeconds,
             };
 

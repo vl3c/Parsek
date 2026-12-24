@@ -16,7 +16,7 @@ namespace Parsek
         protected const int AnswersKept = 128;
 
         protected readonly BodyRotation Planet;
-        protected MoonBends Bends;
+        protected readonly MoonBends Bends;
         private readonly Dictionary<Turned, Surface> surfaces = new Dictionary<Turned, Surface>();
 
         // One recording on one turned path. Looked up for every drawn ghost on every frame, so it hashes itself:
@@ -46,7 +46,11 @@ namespace Parsek
             internal IPlaybackTrajectory Recorded, Aimed;
         }
 
-        protected MoonArrivalCoasts(in BodyRotation planet) => Planet = planet;
+        protected MoonArrivalCoasts(in BodyRotation planet, MoonBends bends)
+        {
+            Planet = planet;
+            Bends = bends;
+        }
 
         public abstract IReadOnlyList<double> OnlyTurns { get; }
 

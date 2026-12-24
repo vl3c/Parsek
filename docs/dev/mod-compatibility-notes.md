@@ -149,7 +149,7 @@ the part, turns off its colliders and renderers. Not checked on a modded install
 ## CustomBarnKit
 CustomBarnKit modifies facility upgrade costs and tier counts. Parsek's FacilitiesModule stores facility levels as integers from KSP's normalized values. The dynamic slot limit mapping in LedgerOrchestrator assumes stock 3-tier progression (levels 0/1/2). CustomBarnKit compatibility requires verifying that the normalized-to-integer level conversion still produces correct values with non-standard tier counts.
 
-**Status:** Untested. The conversion formula `(int)Math.Round(valueAfter * 2)` may produce incorrect levels with CustomBarnKit's modified tier structure.
+**Status:** Not tried in game. Guarded since 1.0.6 (2026-12-22): on a building without three levels a recalculation never undoes a paid level (`FacilityStatePatcher`). Left: a level bought later on the timeline does not come back by itself after a rewind on such a building.
 
 ## Strategia
 Strategia completely replaces the stock strategy system. StrategiesModule tracks strategy activate/deactivate actions and applies contract reward transforms. If Strategia uses different strategy IDs or transform mechanics, the module may produce incorrect results.
@@ -315,7 +315,7 @@ Todo DMAGIC-SCIENCE-REPLAY, version 1.4.3, read 2026-12-22 from the decompiled D
 | `DMBathymetry` | the deploy events, and `lightsOn`: LightOn / LightOff | the clip, the red and blue lamps and their lights |
 | `DMSeismicHammer` | the deploy events, and ModuleClipPlayed -1 per blow | the arm, and the hammer clip once per blow |
 
-`ModuleClipPlayed` (51) is additive: no format bump, and an older Parsek ignores it. `moduleIndex` is the clip's slot in its table row, so a new clip goes last in the row. A split seeds a one-shot clip as already run (value 1). A stock install has none of these modules: the recorders cache nothing and the ghost builder builds nothing.
+`ModuleClipPlayed` (51) is additive: no format bump, and an older Parsek ignores it. `moduleIndex` is the clip's slot in its table row, so a new clip goes last in the row (pinned by `AModulesClipSlots_StartAsTheyWereSaved`). The event names no module, so on a part with several deploy modules only the first one's clips are recorded and shown (`ModPartModulePoll.HoldsPartClips`); the log names the other. A split seeds a one-shot clip as already run (value 1). A stock install has none of these modules: the recorders cache nothing and the ghost builder builds nothing.
 
 NEVER read `IScalarModule.OnStop` on `DMSoilMoisture` or `DMUniversalStorageSoilMoisture`: the getter returns itself, and the stack overflow kills KSP. `ModPartMember.IsForbidden` refuses that member by name for every module.
 
@@ -496,6 +496,19 @@ A Breaking Ground servo turns a transform inside its part. An Infernal Robotics 
 Known gaps. A servo in rotor mode is recorded as positions four times a second for as long as it spins, not as a speed: a fast one looks wrong and its recording grows. A servo that tracks the sun is not recorded while the ship is on rails. A servo that is the ship's root part has no parent to move against and stands still. A part attached to the side of a servo that stays still is swung with it on the replay (the mod's two attach nodes make that rare). The latching parts of IR-ConnectionSystem were not tested. The old Infernal Robotics (`MuMechToggle`) is another module and is not covered.
 
 **Status:** xUnit-proven (`InfernalRoboticsServoTests`). In-game cell `InfernalRobotics` (1, FLIGHT, skips without the mod) on the `modded-parts` install, lane PP-47; the parts beside their ghosts, lane PP-48 (both green 2026-12-23). The two suspension legs differ slightly there while they still settle.
+
+## HullcamVDS Continued - hull cameras in Watch and Rewatch
+Todo HULLCAM-CAMERAS-IN-WATCH, HullcamVDS Continued 0.2.2.6 (commit 92696bb3), read 2026-12-24 from its source (GPLv3: nothing of it is copied). What the player gets is `design-far-watch.md` 7.8.
+
+**What Parsek reads.** `HullcamBridge` finds `HullcamVDS.MuMechModuleHullCamera` and its subclasses (`MuMechModuleHullCameraZoom`, `EVACamera`) on the part prefab by reflection: `cameraName`, `cameraPosition`, `cameraForward`, `cameraUp`, `cameraTransformName` (when set, the place is a child of that model transform), `cameraFoVMax` / `cameraFoVMin`, `cameraZoomMult`, `cameraClip`, `cameraMode`. A kerbal's camera gets its place from the mod at runtime, so the bridge holds that place itself. The mod's ModuleManager patch gives docking ports a NavCam, which is read the same way.
+
+**What Parsek calls.** `MovieTimeFilter.SetMode` on the main camera shows the camera's own filter (black and white, night vision, docking); it is set back when the view ends. The docking numbers the mod draws belong to the player's ship and its target, so they are hidden while a watched ship's camera is on screen. An open hull camera of the player's ship is closed through the mod's `RestoreMainCamera` when a watch starts.
+
+**What is blocked.** The mod moves the same stock camera on the player's ship, so `CycleCamera`, `Activate` and `UpdateCamera` are skipped while a watch holds the camera (`HullcamWatchPatches`, optional: absent mod or renamed method, no patch).
+
+**Not shown.** Zoom, filter and camera choice are the watcher's own; what the pilot looked through on the flight is not recorded. The mod's telescope science is untouched.
+
+**Status:** xUnit-proven (`WatchMountedCameraTests`), in-game cells `HullcamCameras` (2, FLIGHT, skip without the mod); lanes HUL-1, PP-51 and PP-52 on the `modded-parts` install, green 2026-12-24.
 
 ## StageRecovery - recovered stages end Recovered
 StageRecovery (linuxgurugamer, assembly `StageRecovery`) listens on `onVesselWillDestroy`. When KSP deletes an unloaded stage in the home body's atmosphere (or StageRecovery pre-recovers a crewed one and then calls `Vessel.Die`), it pays the stage's value with `Funding.AddFunds(..., TransactionReasons.VesselRecovery)`, returns its crew to the roster and fires `onVesselRecovered(protoVessel, false)`, all before the vessel is gone.

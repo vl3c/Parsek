@@ -15,18 +15,25 @@ namespace Parsek
         public string AllBut;
         /// <summary>How many degrees further the orbits round the moon are turned than the planet's.</summary>
         public double MoonExtraDegrees;
-
+        /// <summary>The moon <see cref="Moon"/> goes round, on a flight that starts or ends at a moon of a moon;
+        /// else null.</summary>
+        public string OuterMoon;
+        /// <summary>The same as <see cref="MoonExtraDegrees"/>, round <see cref="OuterMoon"/>.</summary>
+        public double OuterExtraDegrees;
         /// <summary>The other moons of a flight that ends at several, each with its own such degrees; null for
         /// none.</summary>
         public KeyValuePair<string, double>[] OtherMoons;
 
-        internal TurnedBodies(string planet, string moon, double moonExtraDegrees = 0.0,
+        internal TurnedBodies(
+            string planet, string moon, double moonExtraDegrees = 0.0, string outerMoon = null, double outerExtraDegrees = 0.0,
             KeyValuePair<string, double>[] otherMoons = null)
         {
             Planet = planet;
             Moon = moon;
             AllBut = null;
             MoonExtraDegrees = moonExtraDegrees;
+            OuterMoon = outerMoon;
+            OuterExtraDegrees = outerExtraDegrees;
             OtherMoons = otherMoons;
         }
 
@@ -37,6 +44,7 @@ namespace Parsek
                 && ((AllBut != null && !string.Equals(bodyName, AllBut, StringComparison.Ordinal))
                     || string.Equals(bodyName, Planet, StringComparison.Ordinal)
                     || string.Equals(bodyName, Moon, StringComparison.Ordinal)
+                    || string.Equals(bodyName, OuterMoon, StringComparison.Ordinal)
                     || IndexOfOther(bodyName) >= 0);
 
         /// <summary>The turn on <paramref name="bodyName"/> where the planet's orbits are turned by
@@ -44,7 +52,9 @@ namespace Parsek
         internal double DegreesOn(string bodyName, double turnDeg)
         {
             if (string.Equals(bodyName, Moon, StringComparison.Ordinal))
-                return MoonExtraDegrees != 0.0 ? turnDeg + MoonExtraDegrees : turnDeg;
+                return turnDeg + MoonExtraDegrees;
+            if (OuterMoon != null && string.Equals(bodyName, OuterMoon, StringComparison.Ordinal))
+                return turnDeg + OuterExtraDegrees;
             int other = IndexOfOther(bodyName);
             return other < 0 ? turnDeg : turnDeg + OtherMoons[other].Value;
         }

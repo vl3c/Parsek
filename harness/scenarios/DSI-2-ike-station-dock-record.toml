@@ -5,7 +5,7 @@ tier = "operator"
 # DSI-2: A SHIP FROM KERBIN'S GROUND THAT CALLED AT A DUNA STATION AND WENT ON TO IKE DOCKS WITH
 # A STATION THERE (plan-routes-1-0-6.md T5.0d; DSI-1 is the flight before it).
 #
-# AUTHORED 2026-12-24, NEVER FLOWN.
+# AUTHORED 2026-12-24, LIVE-PROVEN the same day: `2026-12-24_1129` PASS on attempt 1, harvested.
 #
 # WHY. No recorded flight docks at a moon of another planet: the "station round a far moon" rows
 # of the rule tables stand on made-up flights alone. `ike-first-station`
@@ -38,7 +38,7 @@ tier = "operator"
 # =====================================================================================
 description = "DSI-2: the ship that flew from Kerbin's ground to a Duna station and on to Ike meets an Ike station, docks by drift, hands over 20 MonoPropellant and undocks, all in the one tree. A fixture producer."
 instanceProfile = "stock-minimal"
-tags = ["dock", "undock", "ike", "logistics", "tree-continuation", "fixture-producer", "pending-flight", "DSI-2"]
+tags = ["dock", "undock", "ike", "logistics", "tree-continuation", "fixture-producer", "flown", "DSI-2"]
 
 [fixture]
 saveTemplate = "fixtures/saves/ike-first-station"
@@ -82,14 +82,14 @@ allowedAnomalies = []
 
 [expectations.recordings]
 # The host's 18 plus the piece up to the dock, the docked pair, the ship and the station after
-# it: 22. Pinned after flight 1.
-count = { min = 21, max = 23 }
+# it: 22. As flown.
+count = { min = 22, max = 22 }
 
 [expectations.recordings.structure]
-# Report-only until the first green flight is read.
+# Report-only.
 trees          = { min = 1, max = 1 }
 committedTrees = { min = 1, max = 1 }
-recordings     = { min = 21, max = 23 }
+recordings     = { min = 22, max = 22 }
 branchPoints   = { Dock = { min = 2, max = 2 }, Undock = { min = 2, max = 2 } }
 
 [expectations.logContracts]
@@ -102,6 +102,8 @@ required = [
   "Route proof dock window captured: child=[\\w-]+ window=[^ \\r\\n]+ targetPid=2710533000 kind=DockingPort transportParts=7 endpointParts=5 ",
   "partaction applied button=transfer pid=1567898946 part='rcsTankRadialLong' partId=1710033003 [^\\r\\n]* resource=MonoPropellant moved=20\\.0000 sources=[1-9] destBefore=30\\.0000 destAfter=50\\.0000 destMax=50\\.0000",
   "(?s)MISSIONMARK label=dsi2-undock .*?Route proof dock window completed on undock: parent=[\\w-]+ ut=723654[567][0-9]",
+  # The player keeps the ship; it is recorded relative to the station it leaves.
+  "(?s)MISSIONMARK label=dsi2-undock .*?undock station half bp=[0-9a-f]+ focused=ship stationPid=([0-9]+) shipPid=1567898946 rule=dock-partner-outside-the-flight .*?RELATIVE mode entered: anchorRecordingId=[0-9a-f]{32} source=Live diagnosticPid=\\1 ",
   # The commit keeps the flown rows and appends the new flight to their chain.
   "CommitTree: split rules v4 append: later flight of 'e20bd4f72c2743118d5508dbc2061140' \\(tree=3daf0cff159d413794c626137cd81002\\) appended as '[0-9a-f]{32}' chain=c2cabc12727d4417acb08c24f15733d6:4 ",
   "committree committed=true",
