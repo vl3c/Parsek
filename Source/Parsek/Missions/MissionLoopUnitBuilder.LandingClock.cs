@@ -28,7 +28,8 @@ namespace Parsek
             IReadOnlyList<ReaimLoiterCompressor.LoiterRun> loiterRuns,
             IReadOnlyList<GhostPlaybackLogic.LoopCut> launchSideCuts,
             double phaseAnchorUT, double spanStartUT, double span, TransitedBodyRotationMode mode, IBodyInfo bodyInfo,
-            double effectiveCadence, double launchHoldPeriodSeconds, bool parkingTriggerTimesArrival)
+            double effectiveCadence, double launchHoldPeriodSeconds, bool parkingTriggerTimesArrival,
+            bool roomToWaitAtTarget)
         {
             if (!first.Applied || !first.HasDestinationCut || first.ServedUT >= first.DestinationCut.EndUT)
                 return first;
@@ -46,8 +47,8 @@ namespace Parsek
                 if (landing.HasDestinationCut)
                     cuts.Add(landing.DestinationCut);
                 keep = !landing.Applied ? "no-solution"
-                    : !WholeAlignPeriodFits(span - GhostPlaybackLogic.TotalCutLength(cuts),
-                        landing.AlignPeriodSeconds, launchHoldPeriodSeconds, effectiveCadence) ? "no-room"
+                    : !LandingFits(span - GhostPlaybackLogic.TotalCutLength(cuts),
+                        landing.AlignPeriodSeconds, launchHoldPeriodSeconds, effectiveCadence, roomToWaitAtTarget) ? "no-room"
                     : null;
                 if (keep == null && landing.HasDestinationCut)
                     GhostPlaybackLogic.DecideArrivalCutShift(cuts, plan.RecordedArrivalUT, plan.TargetBody,

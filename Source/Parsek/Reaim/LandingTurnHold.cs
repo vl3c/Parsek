@@ -1,0 +1,100 @@
+namespace Parsek.Reaim
+{
+    /// <summary>
+    /// The clock side of a looped landing's turn: how long the ship waits at the edge of its target's sphere
+    /// in each window, and the turn of its way in (<see cref="LandingAim"/>) that leaves no wait. The replay's
+    /// clock and the window's path both read these formulas; the type names no other, so neither pulls the
+    /// other in. Pure.
+    /// </summary>
+    internal static class LandingTurnHold
+    {
+        /// <summary>A target whose day is longer than this always turns its way in: its landing place can be
+        /// weeks away, so neither a wait nor an aimed arrival is asked for (owner, 2026-12-23, "Moho turns too
+        /// slowly for it"). 24 hours, the longest wait the rules allow.</summary>
+        internal const double SlowTargetDaySeconds = 86400.0;
+
+        /// <summary>The clock terms the turned way in has to cancel, stamped on the plan by the loop unit's
+        /// build: the unit's first arrival hold, its cadence and the target's day. A default value (no day)
+        /// is a unit whose windows wait.</summary>
+        internal struct Terms
+        {
+            public double FirstHoldSeconds;
+            public double CadenceSeconds;
+            public double TargetDaySeconds;
+
+            internal bool Usable
+                => FirstHoldSeconds > 0.0 && TargetDaySeconds > 0.0 && !double.IsInfinity(TargetDaySeconds)
+                    && !double.IsNaN(CadenceSeconds) && !double.IsInfinity(CadenceSeconds);
+
+            /// <summary>Every window turns its way in (<see cref="SlowTargetDaySeconds"/>).</summary>
+            internal bool EveryWindowTurns => Usable && TargetDaySeconds > SlowTargetDaySeconds;
+
+            /// <summary>The unturned arrival's wait at the edge in window <paramref name="window"/>, by the
+            /// clock's own formula.</summary>
+            internal double HoldSeconds(long window)
+                => PerLoopHoldSeconds(
+                    FirstHoldSeconds, window, CadenceSeconds, TargetDaySeconds);
+
+            /// <summary>The turn (<see cref="GroundTurnDegrees"/>) that leaves window <paramref name="window"/>
+            /// no wait.</summary>
+            internal double GroundTurn(long window)
+                => GroundTurnDegrees(HoldSeconds(window), TargetDaySeconds);
+
+            /// <summary>The wait of an arrival turned by <paramref name="psiDeg"/>.</summary>
+            internal double HoldSeconds(long window, double psiDeg)
+                => TurnedHoldSeconds(HoldSeconds(window), psiDeg, TargetDaySeconds);
+        }
+
+        /// <summary>The clock's hold of window <paramref name="window"/> without a turn
+        /// (<see cref="GhostPlaybackLogic.ComputePerLoopArrivalHoldSeconds"/> has the contract). Pure.</summary>
+        internal static double PerLoopHoldSeconds(double w0, long window, double cadence, double targetDaySeconds)
+        {
+            if (!(w0 > 0.0))
+                return w0;
+            if (double.IsNaN(targetDaySeconds) || double.IsInfinity(targetDaySeconds) || targetDaySeconds <= 0.0)
+                return w0;
+            double inner = (w0 - window * (cadence % targetDaySeconds)) % targetDaySeconds;
+            return (inner + targetDaySeconds) % targetDaySeconds;
+        }
+
+        /// <summary>How long the target takes to turn by <paramref name="turnDegrees"/> (signed); 0 for no
+        /// turn or a degenerate day. Pure.</summary>
+        internal static double TurnSeconds(double turnDegrees, double targetDaySeconds)
+        {
+            if (turnDegrees == 0.0 || double.IsNaN(turnDegrees) || double.IsInfinity(turnDegrees))
+                return 0.0;
+            if (double.IsNaN(targetDaySeconds) || double.IsInfinity(targetDaySeconds) || targetDaySeconds <= 0.0)
+                return 0.0;
+            return turnDegrees / 360.0 * targetDaySeconds;
+        }
+
+        /// <summary>A hold this close to 0 or to a whole target day is no hold: the turn that cancels the
+        /// wait rounds to either side of it, and a hair under a day would wait the whole day. Far under one
+        /// physics frame of planet turn.</summary>
+        internal const double HoldSnapSeconds = 1e-4;
+
+        /// <summary><c>(W_N + psi / 360 * day) mod day</c> in [0, day), 0 within
+        /// <see cref="HoldSnapSeconds"/> of either end; <paramref name="perLoopHold"/> bit-equal for no
+        /// turn or a degenerate day. Pure.</summary>
+        internal static double TurnedHoldSeconds(double perLoopHold, double turnDegrees, double targetDaySeconds)
+        {
+            double s = TurnSeconds(turnDegrees, targetDaySeconds);
+            if (s == 0.0)
+                return perLoopHold;
+            double inner = ((perLoopHold + s) % targetDaySeconds + targetDaySeconds) % targetDaySeconds;
+            return inner < HoldSnapSeconds || targetDaySeconds - inner < HoldSnapSeconds ? 0.0 : inner;
+        }
+
+        /// <summary>The turn (degrees, (-180, 180]) that needs no wait in a window whose unturned arrival
+        /// would wait <paramref name="holdSeconds"/>: the target stands that much short of the landing place,
+        /// so the way in turns back by it.</summary>
+        internal static double GroundTurnDegrees(double holdSeconds, double targetDaySeconds)
+        {
+            if (!(targetDaySeconds > 0.0) || double.IsInfinity(targetDaySeconds)
+                || double.IsNaN(holdSeconds) || double.IsInfinity(holdSeconds))
+                return 0.0;
+            double psi = -360.0 * (holdSeconds % targetDaySeconds) / targetDaySeconds;
+            return psi <= -180.0 ? psi + 360.0 : psi;
+        }
+    }
+}

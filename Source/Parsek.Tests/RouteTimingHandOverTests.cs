@@ -91,7 +91,7 @@ namespace Parsek.Tests
                     Id = RouteId, Name = fixture, Status = RouteStatus.Active, IsKscOrigin = true,
                     Origin = new RouteEndpoint { BodyName = "Kerbin", IsSurface = true },
                     BackingMissionTreeId = tree.Id, LoopAnchorUT = 1.0, CadenceMultiplier = 1,
-                    DispatchInterval = 1000.0, TransitDuration = 1000.0, ReaimWindowBasisEngaged = true,
+                    DispatchInterval = 1000.0, TransitDuration = 1000.0,
                     CostManifest = new Dictionary<string, double> { { "LiquidFuel", 10.0 } },
                     SourceRefs = new List<RouteSourceRef> { new RouteSourceRef { RecordingId = tree.Recordings.Keys.First(), TreeId = tree.Id } },
                 };
@@ -109,6 +109,7 @@ namespace Parsek.Tests
                     DeliveryManifest = new Dictionary<string, double> { { "LiquidFuel", 5.0 } },
                 }).ToList();
                 route.RecordedDockUT = docks[docks.Length - 1];
+                route.ReaimWindowBasisEngaged = RouteLoopClock.DeriveWindowBasis(Earlier(route)) == RouteWindowBasis.ReaimWindows;
                 return route;
             }
             throw new InvalidOperationException(fixture);
@@ -455,6 +456,126 @@ namespace Parsek.Tests
             for (double ut = loadUT + 20.0; ut < endUT; ut += 0.05 * unit.CadenceSeconds)
                 RouteOrchestrator.Tick(ut, env);
             Assert.Equal(Show(old1.Concat(next.Where((_, i) => i % 2 == 0))), Show(Delivered()));
+        }
+
+        // catches: the same on a flight from a moon, whose older clock ran at the route's own interval: going back
+        // to that save, with or without "every 2nd window" pressed since, dropped the ship under way.
+        [Theory]
+        [MemberData(nameof(Routes))]
+        public void GoingBackToASaveFromBeforeTheChange_PaysEveryShape_AlsoWithFewerTripsSince(string fixture, double[] stopsAt)
+        {
+            var bad = new List<string>();
+            Route seed = EarlierRoute(fixture, stopsAt);
+            GhostPlaybackLogic.LoopUnit old = Earlier(seed);
+            double first = GhostPlaybackLogic.NextLoopLaunchUT(old, old.SpanEndUT), run = old.SpanEndUT - old.SpanStartUT;
+            foreach (bool fewer in new[] { false, true })
+                foreach (double at in new[] { 0.02 * run, 0.4 * run, 5.0 * old.CadenceSeconds + 0.75 * run })
+                {
+                    double loadUT = first + at;
+                    Route route = SaveAt105AndLoad(seed, old, loadUT);
+                    Route saved = Route.DeserializeFrom(Saved(route));
+                    GhostPlaybackLogic.EarlierLoopRun earlier = RouteOrchestrator.ResolveLoopUnit(route, loadUT).Value.EarlierRun;
+                    if (earlier == null)
+                        continue;
+                    List<double> due = DockInstants(route, old, loadUT, earlier.UntilUT);
+                    double laterUT = earlier.UntilUT + 1.4 * old.CadenceSeconds;
+                    RouteOrchestrator.Tick(loadUT, env);
+                    TickAll(laterUT);
+                    if (fewer)
+                        Assert.True(RouteCadence.ApplyMultiplier(route, 2, laterUT));
+                    RouteEventLog.ResetForTesting();
+                    RouteRewindClassifier.ResetCycleStateForRewind(route, loadUT);
+                    RouteLoadReconcile.RestoreLoopPositionFromSave(new[] { route }, new[] { saved }, loadUT, loadUT, out _, out _);
+                    for (int i = 0; i <= 20; i++)
+                        RouteOrchestrator.Tick(loadUT + i / 20.0 * (earlier.UntilUT - loadUT), env);
+                    TickAll(earlier.UntilUT + 1.0);
+                    if (Show(Delivered()) != Show(due))
+                        bad.Add($"fewer={fewer} at={at.ToString("R", IC)} got {Show(Delivered())} due {Show(due)}");
+                }
+            Assert.True(bad.Count == 0, string.Join("\n", bad));
+        }
+
+        // catches: "every 2nd window" pressed with a ship on its way from a moon doubling the interval of the clock
+        // that ship was started on, so it vanished or landed at another date.
+        [Theory]
+        [MemberData(nameof(Routes))]
+        public void FewerTripsAskedForMidRun_EveryShapeLandsWhenItWasDue(string fixture, double[] stopsAt)
+        {
+            var bad = new List<string>();
+            Route seed = EarlierRoute(fixture, stopsAt);
+            GhostPlaybackLogic.LoopUnit old = Earlier(seed);
+            double first = GhostPlaybackLogic.NextLoopLaunchUT(old, old.SpanEndUT);
+            foreach (double at in new[] { 0.2, 1.2, 3.2 })
+                foreach (bool reload in new[] { false, true })
+                {
+                    double loadUT = first + at * old.CadenceSeconds;
+                    Route route = SaveAt105AndLoad(seed, old, loadUT);
+                    GhostPlaybackLogic.EarlierLoopRun earlier = RouteOrchestrator.ResolveLoopUnit(route, loadUT).Value.EarlierRun;
+                    if (earlier == null || !(earlier.UntilUT > loadUT + 100.0))
+                        continue;
+                    List<double> due = DockInstants(route, old, loadUT, earlier.UntilUT);
+                    RouteOrchestrator.Tick(loadUT, env);
+                    RouteCadence.ApplyMultiplier(route, 2, loadUT + 10.0);
+                    if (reload)
+                        route = Reload(loadUT + 20.0);
+                    for (int i = 1; i <= 20; i++)
+                        RouteOrchestrator.Tick(loadUT + 20.0 + i / 20.0 * (earlier.UntilUT - loadUT - 20.0), env);
+                    TickAll(earlier.UntilUT + 1.0);
+                    if (Show(Delivered()) != Show(due))
+                        bad.Add($"reload={reload} at={at.ToString("R", IC)} got {Show(Delivered())} due {Show(due)}");
+                    Assert.Equal(RouteCadence.DeriveDispatchInterval(2, route.RunSeconds), route.DispatchInterval, 3);
+                }
+            Assert.True(bad.Count == 0, string.Join("\n", bad));
+        }
+
+        // catches: a route whose recording went missing during the older run and came back years later paying every
+        // window in between; a route that stood still owes its newest dock alone.
+        [Theory]
+        [InlineData("duna-direct-recorded", 5.5)]
+        [InlineData("interbody-route-recorded", 5.5)]
+        [InlineData("duna-direct-recorded", 0.8)]
+        public void ASourceLostDuringTheOlderRun_OwesOneDockWhenItComesBack(string fixture, double cadencesLater)
+        {
+            Route seed = EarlierRoute(fixture, 0.8);
+            GhostPlaybackLogic.LoopUnit old = Earlier(seed);
+            double loadUT = GhostPlaybackLogic.NextLoopLaunchUT(old, old.SpanEndUT) + 0.4 * (old.SpanEndUT - old.SpanStartUT);
+            Route route = SaveAt105AndLoad(seed, old, loadUT);
+            RouteOrchestrator.Tick(loadUT, env);
+            route.TransitionTo(RouteStatus.MissingSourceRecording, "test");
+            double backUT = loadUT + cadencesLater * old.CadenceSeconds;
+            RouteOrchestrator.Tick(backUT - 1.0, env);
+            Assert.Empty(Delivered());
+            route.TransitionTo(RouteStatus.Active, "test");
+            RouteOrchestrator.MarkCursorSeedPending(route, "source-recovered");
+            TickAll(backUT);
+            Assert.Single(Delivered());
+            Assert.True(route.HasBackingClock && !route.CursorSeedPending);
+        }
+
+        // catches: a route from a moon paused in the older run and activated later dropping its first run when the
+        // game jumps over it: the marker of the older clock was still on.
+        [Theory]
+        [MemberData(nameof(Routes))]
+        public void PausedInTheOlderRunAndActivatedLater_PaysFromTheFirstNewLaunch(string fixture, double[] stopsAt)
+        {
+            Route seed = EarlierRoute(fixture, stopsAt);
+            GhostPlaybackLogic.LoopUnit old = Earlier(seed);
+            double loadUT = GhostPlaybackLogic.NextLoopLaunchUT(old, old.SpanEndUT) + 0.3 * (old.SpanEndUT - old.SpanStartUT);
+            Route route = SaveAt105AndLoad(seed, old, loadUT);
+            RouteOrchestrator.Tick(loadUT, env);
+            RouteOrchestrator.TryPause(route, loadUT + 1.0);
+            if (route.Status != RouteStatus.Paused)
+                return;
+            route = Reload(loadUT + 2.0);
+            double activeUT = loadUT + 2.3 * old.CadenceSeconds;
+            Assert.True(RouteOrchestrator.TryActivate(route, activeUT));
+            RouteOrchestrator.Tick(activeUT, env);
+            route = Reload(activeUT + 1.0);
+            GhostPlaybackLogic.LoopUnit unit = RouteOrchestrator.ResolveLoopUnit(route, activeUT + 1.0).Value;
+            Assert.Null(unit.EarlierRun);
+            double endUT = activeUT + 2.5 * unit.CadenceSeconds;
+            TickAll(endUT);
+            Assert.Equal(Show(DockInstants(route, unit, activeUT, endUT)), Show(Delivered()));
         }
     }
 }

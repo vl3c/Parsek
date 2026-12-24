@@ -11,7 +11,7 @@ namespace Parsek
     // own recording after it (else the docked stack around it), read by the same Missions rule as
     // the destination's dock (StationMeetingPointMath.TryFromDockBranchPoint,
     // StationOrbitMatch.Classify). It is read only for a route's backing mission that names its
-    // origin station (Mission.RouteOriginStationPid, set by RouteBackingMission.BuildMission), in
+    // start station (MissionTrip.StartFocus of the trip that times it, TripTiming.Deciding), in
     // every build of that mission's loop unit, beside the destination lock and independent of it
     // (a mission that meets two stations locks none, but each station still gets its reading). It
     // changes no timing: the reading only feeds the Logistics hold (StationLoopCancel keeps it,
@@ -33,19 +33,9 @@ namespace Parsek
             return (missionId ?? "") + "|origin";
         }
 
-        /// <summary>True when <paramref name="mission"/> names an origin station to read: a route
-        /// backing mission with a station pid and a finite undock UT. Pure.</summary>
-        internal static bool HasOriginStation(Mission mission)
-        {
-            return mission != null
-                && mission.RouteOriginStationPid != 0
-                && !double.IsNaN(mission.RouteOriginUndockUT)
-                && !double.IsInfinity(mission.RouteOriginUndockUT)
-                && StationLoopCancel.IsRouteBackingMissionId(mission.Id);
-        }
-
         /// <summary>
-        /// Reads the mission's origin station against the orbit it was on at the recorded undock.
+        /// Reads the start station of <paramref name="trip"/> against the orbit it was on at the
+        /// recorded undock.
         /// <see cref="StationLockState.NotEvaluated"/> without a live geometry source or an origin
         /// station; <see cref="StationLockState.NoMeetingPoint"/> (candidate set, not held) when the
         /// tree has no Undock branch point at the recorded undock or the recorded data does not
@@ -54,7 +44,7 @@ namespace Parsek
         /// schedule). Reads the live station at most once.
         /// </summary>
         internal static StationLockResult Read(
-            Mission mission, RecordingTree tree, IStationGeometrySource source)
+            MissionTrip trip, RecordingTree tree, IStationGeometrySource source)
         {
             var result = new StationLockResult
             {
@@ -63,21 +53,22 @@ namespace Parsek
                 ToleranceSeconds = double.NaN,
                 BiasSeconds = double.NaN,
             };
-            if (source == null || tree == null || !HasOriginStation(mission))
+            StationLockFocus start = trip?.StartFocus ?? StationLockFocus.None;
+            if (source == null || tree == null || !start.IsSet)
                 return result;
 
-            uint pid = mission.RouteOriginStationPid;
-            string guid = mission.RouteOriginStationGuid;
+            uint pid = start.StationPid;
+            string guid = start.StationGuid;
             result.HaveCandidate = true;
             result.Candidate = new StationMeetingCandidate
             {
                 Origin = StationMeetingOrigin.OriginUndock,
                 StationPid = pid,
                 StationGuid = guid,
-                UT = mission.RouteOriginUndockUT,
+                UT = start.DockUT,
             };
 
-            BranchPoint undock = FindOriginUndock(tree, mission.RouteOriginUndockUT);
+            BranchPoint undock = FindOriginUndock(tree, start.DockUT);
             if (undock == null)
             {
                 result.State = StationLockState.NoMeetingPoint;
@@ -121,10 +112,10 @@ namespace Parsek
 
         /// <summary>
         /// Reads the start station again at a round trip's return dock
-        /// (<see cref="Mission.RouteReturnDockUT"/>, lock plan 5.4): the recorded dock with it
+        /// (<see cref="MissionTrip.ReturnFocus"/>, lock plan 5.4): the recorded dock with it
         /// after the destination, found and read the way the destination's is
         /// (<see cref="StationMeetingDiagnostic.TryFindFocusedStation"/>), against the live
-        /// station. <see cref="StationLockState.NotEvaluated"/> when the route does not come back;
+        /// station. <see cref="StationLockState.NotEvaluated"/> when the trip does not come back;
         /// <see cref="StationLockState.NoStation"/> or <see cref="StationLockState.NoMeetingPoint"/>
         /// when the dock or its recorded data does not resolve;
         /// <see cref="StationLockState.NotMatched"/> when the live station does not pass it;
@@ -132,7 +123,7 @@ namespace Parsek
         /// constraint, <see cref="StationLadder.TryAppendReturnConstraint"/>).
         /// </summary>
         internal static StationLockResult ReadReturn(
-            Mission mission, RecordingTree tree,
+            MissionTrip trip, RecordingTree tree,
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> timingWindows,
             IReadOnlyList<Recording> committed, IStationGeometrySource source)
         {
@@ -143,17 +134,11 @@ namespace Parsek
                 ToleranceSeconds = double.NaN,
                 BiasSeconds = double.NaN,
             };
-            if (source == null || tree == null || !HasOriginStation(mission)
-                || double.IsNaN(mission.RouteReturnDockUT) || double.IsInfinity(mission.RouteReturnDockUT))
+            StationLockFocus back = trip?.ReturnFocus ?? StationLockFocus.None;
+            if (source == null || tree == null || !back.IsSet)
                 return result;
             return ReadDock(
-                new StationLockFocus
-                {
-                    StationPid = mission.RouteOriginStationPid,
-                    StationGuid = mission.RouteOriginStationGuid,
-                    DockUT = mission.RouteReturnDockUT,
-                },
-                "return dock point unresolved", tree, timingWindows, committed, source);
+                back, "return dock point unresolved", tree, timingWindows, committed, source);
         }
 
         /// <summary>The one live reading of a station at a recorded dock after the destination's:

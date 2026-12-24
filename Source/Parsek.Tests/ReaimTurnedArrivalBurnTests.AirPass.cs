@@ -34,10 +34,10 @@ namespace Parsek.Tests
             => f == AirFlight.LandsLater || f == AirFlight.ParkThenPassLandsLater || f >= AirFlight.ParkThenLands && f <= AirFlight.AirlessBurnOnThenLands;
 
         private void Fly(AirFlight flight, bool cut, double parkRevs = 3.3, Action<List<Recording>> mutate = null,
-            double flightTimeOfHohmann = double.NaN)
+            double flightTimeOfHohmann = double.NaN, string to = null)
         {
             StandUpTheBodies();
-            string target = flight >= AirFlight.AirlessParkThenLands ? "Dres" : "Duna";
+            string target = to ?? (flight >= AirFlight.AirlessParkThenLands ? "Dres" : "Duna");
             var opt = new MoonLaunchFixture.Options
             {
                 Moon = "Mun", Target = target, TargetGroundAtZeroDeg = GroundAtZero[target], StartFrom = MoonLaunchFixture.Start.MoonOrbit, KerbinParkRevs = 4.3,

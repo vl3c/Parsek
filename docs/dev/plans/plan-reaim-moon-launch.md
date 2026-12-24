@@ -413,7 +413,10 @@ lines of a headless replay, windows 0 and 1.
   changes from the span to the windows. `RouteOrchestrator.ReconcileCursorClock` carries cursors over
   only for the landing reserve. It needs the same service for this change, or the step must keep an
   EXISTING route on its old clock and aim only new ones. DECIDED (owner, 2026-12-23 21:04): a route
-  that already runs takes the new timing from its next launch, so it needs the service.
+  that already runs takes the new timing from its next launch, so it needs the service. BUILT
+  2026-12-24: `RouteLoopClock` forwards the moon launch, and the hand-over (missions design 7.5a)
+  finishes the run under way first. `DecideDecline` is the same for loops and routes; it refuses a
+  station or a landing at the end, which every route has, so step 4 for those is what is left.
 - Deliveries then come once per window, not once per recorded span. Uneven intervals must read well
   in the route's period text.
 

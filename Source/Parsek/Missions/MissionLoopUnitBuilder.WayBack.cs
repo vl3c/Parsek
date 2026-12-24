@@ -128,15 +128,17 @@ namespace Parsek
         // that, so a ladder that waited for it would never launch again and give no reason. That route
         // flies on as recorded.
         private static bool AppendNextStation(
-            Mission mission, RecordingTree tree, Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindowByIndex,
+            Mission mission, MissionTrip trip, RecordingTree tree,
+            Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindowByIndex,
             IReadOnlyList<Recording> committed, IBodyInfo bodyInfo, ref ConstraintExtraction ladderExtraction,
             out StationLockResult reading)
         {
             reading = default;
-            if (!StationNextLock.HasNextStation(mission))
+            StationLockFocus next = StationNextLock.FocusFor(mission, trip);
+            if (!next.IsSet)
                 return false;
             reading = StationNextLock.Read(
-                mission, tree, MissionMemberWindows.ComputeTimingMemberWindows(memberWindowByIndex, committed),
+                next, tree, MissionMemberWindows.ComputeTimingMemberWindows(memberWindowByIndex, committed),
                 committed, bodyInfo as IStationGeometrySource);
             StationLockMemo.Remember(StationNextLock.MemoKey(mission.Id), reading);
             StationLoopCancel.ObserveRouteBackingNext(mission, reading, committed);
@@ -145,13 +147,13 @@ namespace Parsek
                 if (!SuppressLogging)
                     ParsekLog.InfoRateLimited("Mission", "station-next-untold|" + mission.Id,
                         $"MissionLoopUnit: mission='{mission.Name}' tree={tree?.Id ?? "?"} next station " +
-                        $"pid={mission.RouteNextStation.StationPid.ToString(CultureInfo.InvariantCulture)} not told from the " +
+                        $"pid={next.StationPid.ToString(CultureInfo.InvariantCulture)} not told from the " +
                         $"recording: {reading.State} ({reading.Reason}); the ship flies on as recorded",
                         60.0);
                 reading = default;
                 return false;
             }
-            StationLadder.AppendNextConstraint(ref ladderExtraction, reading, mission.RouteNextStation);
+            StationLadder.AppendNextConstraint(ref ladderExtraction, reading, next);
             return true;
         }
 
@@ -176,22 +178,33 @@ namespace Parsek
             return first;
         }
 
-        // The signature token of a run on to a next station: everything of it that comes with the
-        // mission, and the live station's class and bias from the last build's reading.
+        // The signature token of a run on to a next station: the dock there, the docked wait before it, and the live station's
+        // class and bias from the last build's reading. The station itself is in the known trip's.
         private static void AppendRouteNextStation(System.Text.StringBuilder sb, Mission mission, IBodyInfo bodyInfo)
         {
-            if (!StationNextLock.HasNextStation(mission))
+            if (double.IsNaN(mission.RouteNextDockUT) || !TripTiming.UsesTripStations(mission))
                 return;
             var ic = CultureInfo.InvariantCulture;
-            StationLockFocus next = mission.RouteNextStation;
             StationLadderStay stay = mission.RouteLadderStay;
-            sb.Append("NS:").Append(next.StationPid.ToString(ic)).Append('/').Append(next.StationGuid)
-                .Append('/').Append(next.DockUT.ToString("R", ic)).Append('/').Append(stay.StartUT.ToString("R", ic))
+            sb.Append("NS:").Append(mission.RouteNextDockUT.ToString("R", ic)).Append('=').Append(stay.StartUT.ToString("R", ic))
                 .Append('+').Append(stay.EndUT.ToString("R", ic)).Append('/').Append(stay.LapSeconds.ToString("R", ic))
                 .Append('/').Append(stay.HoldUT.ToString("R", ic));
             if (bodyInfo is IStationGeometrySource source)
                 sb.Append('@').Append(StationLockMemo.SignatureToken(StationNextLock.MemoKey(mission.Id), source));
             sb.Append('|');
+        }
+
+        // The signature token of the stations a mission is timed by, without reading a trip: the
+        // recordings are in the committed-set tokens, which leaves the known trip and the identity
+        // link rows, by which the reader tells one vessel under two identities. Nothing for a mission
+        // that no station of its trip times.
+        private static void AppendKnownTrip(System.Text.StringBuilder sb, Mission mission)
+        {
+            if (!TripTiming.UsesTripStations(mission))
+                return;
+            sb.Append("KT:");
+            mission.KnownTrip?.AppendDigest(sb);
+            sb.Append('@').Append(VesselLaunchIdentity.LinkRowsVersion.ToString(CultureInfo.InvariantCulture)).Append('|');
         }
 
         // The signature token of a run that goes back; nothing for every other mission.

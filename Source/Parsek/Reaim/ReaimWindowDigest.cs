@@ -59,6 +59,14 @@ namespace Parsek.Reaim
             h = Mix(h, plan.DepartureTurnLaunchOffsetSeconds);
             h = Mix(h, plan.DepartureTurnHoldUT);
 
+            // Only a landing whose windows may turn their way in carries these.
+            if (plan.LandingHold.Usable)
+            {
+                h = Mix(h, plan.LandingHold.FirstHoldSeconds);
+                h = Mix(h, plan.LandingHold.CadenceSeconds);
+                h = Mix(h, plan.LandingHold.TargetDaySeconds);
+            }
+
             // Only a flight aimed from a burn round the Sun carries these, so every other digest is unchanged.
             if (plan.KeptLeg != null)
             {

@@ -29,7 +29,7 @@ namespace Parsek
             IReadOnlyList<GhostPlaybackLogic.LoopCut> launchSideCuts,
             TransitedBodyRotationMode mode, double phaseAnchorUT, double spanStartUT, double spanEndUT,
             IBodyInfo bodyInfo, double effectiveCadence, double span, double launchHoldPeriodSeconds,
-            bool descDirectPath, bool descentTriggerEngaged,
+            bool descDirectPath, bool descentTriggerEngaged, bool roomToWaitAtTarget,
             out ArrivalHoldPlanner.ArrivalHoldResult hold, out IReadOnlyList<GhostPlaybackLogic.LoopCut> cutsUsed)
         {
             hold = ArrivalHoldPlanner.ArrivalHoldResult.None;
@@ -53,7 +53,7 @@ namespace Parsek
             ArrivalHoldPlanner.ArrivalHoldResult wholeHold = RetryPlainHoldKeepingDestinationLoiterWhole(
                 mission.Name, extraction, plan, hold, loiterCuts, launchSideCuts, mode, phaseAnchorUT, spanStartUT,
                 bodyInfo, effectiveCadence, span, launchHoldPeriodSeconds, !descDirectPath && descentTriggerEngaged,
-                out IReadOnlyList<GhostPlaybackLogic.LoopCut> wholeCuts);
+                out IReadOnlyList<GhostPlaybackLogic.LoopCut> wholeCuts, roomToWaitAtTarget);
             if (!wholeHold.Applied)
                 return false;
             if (!throughTheAir)
@@ -69,7 +69,7 @@ namespace Parsek
                         true, true, wholeHold, destSet.HasLandingRotation,
                         destSet.HasStation && !destSet.HasLandingRotation,
                         cutSeconds > 0.0 && cutSeconds < span ? span - cutSeconds : span,
-                        launchHoldPeriodSeconds, effectiveCadence)));
+                        launchHoldPeriodSeconds, effectiveCadence, roomToWaitAtTarget)));
                 OrbitArrivalTurn.LandingEligibilityInputs asked = LandingTurnInputs(
                     plan, destSet, mode, bodyInfo, wholeHold, wholeCuts, spanStartUT, spanEndUT, effectiveCadence,
                     launchHoldPeriodSeconds, triggerStays, memberIndices, tm, members,

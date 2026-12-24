@@ -236,6 +236,8 @@ namespace Parsek.Tests
                     {
                         double entry = x.Entry(w), wait = x.Seconds(w);
                         longest = Math.Max(longest, wait);
+                        if (wait == 0.0)
+                            continue; // its way in is turned instead (ReaimResolverStockOrbitTests.DirectLanding_*)
                         left = Math.Max(left, wait * x.Planet.orbit.getOrbitalVelocityAtUT(entry).magnitude / x.Planet.sphereOfInfluence);
                         for (int k = 0; k <= 40; k++)
                             Assert.Equal(x.Arrival, x.Clock(entry + 1e-3 + (wait - 2e-3) * k / 40.0, out long c));
@@ -256,7 +258,8 @@ namespace Parsek.Tests
                     output.WriteLine(string.Format(IC, "{0} {1} period={2:F0} wait up to {3:F0} s, planet moves {4:F2} spheres in it | from planet {5:F5} to {6:F5}, moved {7:F6}, at the start {8:F5}, at the end {9:F5}",
                         x.Name, x.Plan.TargetBody, x.Unit.ArrivalAlignPeriodSeconds, longest, left, parking ? double.NaN : near, far, moved, into, outOf));
                     seen.Add(x.Name);
-                    if (parking)
+                    Assert.Equal(x.Plan.LandingHold.EveryWindowTurns, longest == 0.0);
+                    if (parking || longest == 0.0)
                         continue;
                     Assert.InRange(near, 0.9, 1.001);
                     Assert.InRange(far, 0.9, 1.001);

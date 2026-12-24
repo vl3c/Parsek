@@ -331,8 +331,8 @@ namespace Parsek.Tests
             // Wraps past T_rot, and a negative turn wraps below 0.
             Assert.Equal(600.0 + 175.0 - Trot, GhostPlaybackLogic.ApplyArrivalTurnToHold(600.0, Source(_ => 90.0), 0, Trot), 9);
             Assert.Equal(100.0 - 175.0 + Trot, GhostPlaybackLogic.ApplyArrivalTurnToHold(100.0, Source(_ => -90.0), 0, Trot), 9);
-            Assert.Equal(175.0, GhostPlaybackLogic.ComputeArrivalTurnHoldSeconds(90.0, Trot), 9);
-            Assert.Equal(0.0, GhostPlaybackLogic.ComputeArrivalTurnHoldSeconds(90.0, 0.0));
+            Assert.Equal(175.0, Parsek.Reaim.LandingTurnHold.TurnSeconds(90.0, Trot), 9);
+            Assert.Equal(0.0, Parsek.Reaim.LandingTurnHold.TurnSeconds(90.0, 0.0));
         }
 
         // catches: a change key by reference identity (every unit rebuild would read as a hold change).

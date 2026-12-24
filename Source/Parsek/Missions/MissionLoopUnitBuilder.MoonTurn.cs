@@ -85,7 +85,8 @@ namespace Parsek
         /// (<see cref="Mission.LoopTrueWindowsFromUT"/>) it announces no launch.
         /// </summary>
         private static bool TryTimeMoonTurn(
-            Mission mission, RecordingTree tree, in ConstraintExtraction extraction, in StationLockResult stationLock,
+            Mission mission, MissionTrip stations, RecordingTree tree, in ConstraintExtraction extraction,
+            in StationLockResult stationLock,
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows,
             IReadOnlyList<Recording> committed, IReadOnlyList<int> memberIndices,
             IReadOnlyList<GhostPlaybackLogic.LoopCut> dockedCuts, int leadCuts,
@@ -95,7 +96,7 @@ namespace Parsek
             timing = default;
             bool chainGoesOn = mission.RouteCarriesLaunchChain && !rules.StartsOver;
             string reason = null;
-            if (StationOriginLock.HasOriginStation(mission))
+            if (stations?.StartFocus.IsSet == true)
                 reason = "the flight starts at a station in orbit";
             else if (chainGoesOn && mission.RouteLadderBaseDeferred)
                 reason = "base deferred (no usable UT for the chain's cursors yet)";

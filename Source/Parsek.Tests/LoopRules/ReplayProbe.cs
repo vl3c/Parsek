@@ -1,0 +1,511 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using System.Runtime.Serialization;
+using Parsek.Reaim;
+using UnityEngine;
+
+namespace Parsek.Tests.LoopRules
+{
+    /// <summary>One ghost of a loop unit at a live instant.</summary>
+    internal struct ProbeGhost
+    {
+        /// <summary>The committed index and the copy (launch) it belongs to.</summary>
+        internal int Member;
+        internal long Cycle;
+        /// <summary>The recorded time it is drawn at.</summary>
+        internal double ReplayUT;
+        /// <summary>Whose sphere it was recorded in at that time.</summary>
+        internal string Body;
+        /// <summary>Where it is, relative to the Sun (<see cref="LoopWorld"/>'s frame). Read only when <see cref="Reason"/>
+        /// is null.</summary>
+        internal Vector3d Pos;
+        /// <summary>Why it has no place: never a guess.</summary>
+        internal string Reason;
+        internal StationApproachStretch Approach;
+        /// <summary>The live station it is drawn beside, 0 when on its own place: then only its distance from the station is
+        /// known, not the side it is on (<see cref="ReplayProbe.StationAttitude"/>).</summary>
+        internal uint Beside;
+        /// <summary>The early next copy a unit draws beside the running one.</summary>
+        internal bool NextCopy;
+
+        internal bool Placed => Reason == null;
+    }
+
+    /// <summary>
+    /// What a loop unit shows at a live time: which members, at which recorded time, in which copy, and where. It holds
+    /// no rule of its own; every answer is a product function's, asked in the order the scene asks them.
+    ///
+    /// <para><b>Flight scene</b> (<see cref="Flight"/>), <c>GhostPlaybackEngine.UpdateUnitMemberPlayback</c>:
+    /// <c>GhostPlaybackLogic.DecideUnitMemberRender</c> is the clock and the member's window;
+    /// <c>ApplyDescentMemberRenderOverride</c>, <c>ApplyDescentHandoffHide</c> and
+    /// <c>ClampTransferMemberHeadToLoiterGap</c> the landing trigger; <c>DecideUnitMemberBoundarySecondary</c> the early
+    /// next copy; <c>IsStartStationPieceHiddenByCircling</c>, <c>ResolveStationApproachFrame</c> and
+    /// <c>IsAfterDockMemberHiddenByStation</c> the live station's part; <c>ParsekFlightPlaybackHost.SelectReaimCopyTrajectory</c>
+    /// the window's own re-aimed trajectory; <c>StampLoopTurnBack</c>, <c>ComputeScheduledBodyFixedShiftSeconds</c>,
+    /// <c>ResolveLaunchCutShiftSeconds</c> and <c>ResolveCarrierStartStationPhase</c> the stamps. The place is
+    /// <c>ParsekFlightGhostPositioner.TryResolvePlaybackWorldPosition</c>, which the far watch, the zone distance and the
+    /// near-ghost rule read (added laps and circling included), blended onto the live station by
+    /// <c>LoopStationAnchor.ResolveLiveAnchoredPose</c> / <c>BlendPosition</c> as
+    /// <c>ApplyStationApproachBlendCore</c> does. The engine method itself needs live GameObjects, so
+    /// <c>ReplayProbeTests</c> holds this order to its source.</para>
+    ///
+    /// <para><b>Map, Tracking Station</b> (<see cref="Map"/>): <c>ResolveTrackingStationSampleUT</c> is the whole clock;
+    /// on an orbit the icon rides <c>GhostMapPresence.ResolveEffectiveMapOrbitSegments</c> +
+    /// <c>FindOrbitSegmentForMapDisplay</c>, turned by <c>TurnMapTailSegment</c>; elsewhere the marker is
+    /// <c>ParsekFlightMapMarkers.TryResolveOverlapInstanceHead</c>.</para>
+    ///
+    /// <para>Copies that overlap (<c>UnitMemberOverlaps</c>) run <c>UpdateOverlapPlayback</c>'s clock, each its own.</para>
+    ///
+    /// <para>Not reached without a running game: the attitude of the live station, a Unity transform. It is taken as
+    /// <see cref="StationAttitude"/>, which decides on which side of the station the recorded offset stands, never how
+    /// far from it. Not modelled: a dropped stage that falls on after its unit has moved on (<c>MemberHasLoopFall</c>).</para>
+    /// </summary>
+    internal sealed class ReplayProbe
+    {
+        internal const string Unplaced = "the positioner refused";
+
+        private readonly LoopWorld world;
+        private readonly GhostPlaybackLogic.LoopUnitSet units;
+        private readonly GhostPlaybackLogic.LoopUnit unit;
+        private readonly List<Recording> committed;
+        private readonly List<IPlaybackTrajectory> recorded;
+        private readonly LoopTurnBackBodiesCache turnBodies = new LoopTurnBackBodiesCache();
+        private readonly LoopTurnBackBodiesCache mapTurnBodies = new LoopTurnBackBodiesCache();
+        private readonly ParsekFlightGhostPositioner positioner;
+        private readonly ParsekFlight host;
+        private readonly GhostMapPlacementResolver marker;
+
+        internal Quaternion StationAttitude = Quaternion.identity;
+
+        internal ReplayProbe(LoopFlight flight) : this(flight.World, flight.Units, flight.Committed) { }
+
+        internal ReplayProbe(LoopWorld world, GhostPlaybackLogic.LoopUnitSet units, List<Recording> committed)
+        {
+            this.world = world;
+            this.units = units;
+            this.committed = committed;
+            unit = units.UnitsByOwner.Values.Single();
+            recorded = committed.Cast<IPlaybackTrajectory>().ToList();
+            host = StateVectorOrbitUpdateCharacterizationTests.Alive(
+                (ParsekFlight)FormatterServices.GetUninitializedObject(typeof(ParsekFlight)));
+            host.orbitCache = new Dictionary<long, Orbit>();
+            typeof(ParsekFlight).GetField("orbitCacheSources", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+                .SetValue(host, new Dictionary<long, OrbitCacheElements>());
+            host.cachedLoopUnits = units;
+            positioner = new ParsekFlightGhostPositioner(host);
+            marker = new GhostMapPlacementResolver("GhostMap", "Map marker", "replay-probe-", null, n => world.Has(n) ? world[n] : null);
+            GhostMapPresence.NoteMapLoopUnits(units);
+        }
+
+        internal GhostPlaybackLogic.LoopUnit Unit => unit;
+
+        /// <summary>Every ghost the flight scene draws of the unit at <paramref name="live"/>.</summary>
+        internal List<ProbeGhost> Flight(double live)
+        {
+            var shown = new List<ProbeGhost>();
+            foreach (int i in unit.MemberIndices)
+                Member(i, live, shown);
+            return shown;
+        }
+
+        /// <summary>One member's ghosts: none, the running copy, the early next one, or both.</summary>
+        internal void Member(int i, double live, List<ProbeGhost> shown)
+        {
+            Recording rec = committed[i];
+            double start = unit.MemberStartUT(i, rec.StartUT), end = unit.MemberEndUT(i, rec.EndUT);
+            if (GhostPlaybackLogic.UnitMemberOverlaps(unit))
+            {
+                Overlapping(i, live, start, end, shown);
+                return;
+            }
+            var decision = GhostPlaybackLogic.DecideUnitMemberRender(
+                live, unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT, unit.CadenceSeconds, start, end,
+                out double loopUT, out long cycle, out _, unit.RelaunchSchedule, unit.LoiterCuts,
+                unit.ArrivalHoldSeconds, unit.ArrivalHoldAtUT, unit.ArrivalAlignPeriodSeconds,
+                unit.LaunchBodyRotationPeriodSeconds, unit.LaunchHoldEngaged, unit.RecordedSoiExitUT,
+                unit.ArrivalJointSecondaryPeriodSeconds, unit.ArrivalJointSecondaryToleranceSeconds,
+                unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource, unit.MoonLaunch);
+            if (decision == GhostPlaybackLogic.UnitMemberRenderDecision.SpanClockUnresolved)
+                return;
+
+            const GhostPlaybackLogic.UnitMemberRenderDecision Render = GhostPlaybackLogic.UnitMemberRenderDecision.Render;
+            var ctx = new FrameContext { currentUT = live };
+            bool descent = unit.HasDescentTrigger && unit.IsDescentMember(i);
+            if (descent)
+                GhostPlaybackEngine.ApplyDescentMemberRenderOverride(i, unit, ctx, cycle, start, end, ref loopUT, ref decision);
+            bool handoff = false, landed = false;
+            if (!descent && decision == Render && unit.HasDescentTrigger)
+                GhostPlaybackEngine.ApplyDescentHandoffHide(i, unit, ctx, cycle, loopUT, ref decision, ref handoff, ref landed);
+            if (!descent && decision == Render)
+                loopUT = GhostPlaybackLogic.ClampTransferMemberHeadToLoiterGap(unit, i, loopUT, cycle);
+
+            if (GhostPlaybackEngine.DecideUnitMemberBoundarySecondary(unit, live, start, end, descent, out double nextUT, out long nextCycle)
+                == GhostPlaybackLogic.BoundaryOverlapSecondaryDecision.Render)
+                shown.Add(NextCopy(i, live, nextUT, nextCycle));
+
+            LoopStationApproachFrame approach = BeforeHide(i, live, loopUT, ref decision);
+            if (decision == Render)
+                shown.Add(Running(i, live, loopUT, cycle, descent, approach));
+        }
+
+        // GhostPlaybackEngine.UpdateUnitMemberSelfOverlap and UpdateOverlapPlayback: a mission launched again before it is
+        // over, every copy on its own clock and ended at its own end.
+        private void Overlapping(int i, double live, double start, double end, List<ProbeGhost> shown)
+        {
+            double duration = end - start;
+            double schedule = GhostPlaybackLogic.ComputeMemberOverlapScheduleStartUT(unit.PhaseAnchorUT, unit.SpanStartUT, start);
+            if (duration <= 0 || live < schedule)
+                return;
+            double cadence = OverlapCadence(duration);
+            GhostPlaybackLogic.GetActiveCycles(live, schedule, schedule + duration, cadence,
+                GhostPlayback.MaxOverlapGhostsPerRecording, out long first, out long last);
+            for (long c = first; c <= last; c++)
+                if (!GhostPlaybackLogic.HasOverlapCopyEnded(live, c, schedule, cadence, duration))
+                    shown.Add(Place(i, live, GhostPlaybackLogic.ComputeOverlapCyclePlaybackUT(live, schedule, start, duration, cadence, c),
+                        c, c, 0.0, null, default(StartStationPhase)));
+        }
+
+        private double OverlapCadence(double duration)
+            => Math.Max(GhostPlaybackLogic.ResolveOverlapCadence(unit.OverlapCadenceSeconds, duration, false), LoopTiming.MinCycleDuration);
+
+        /// <summary>Whether a ghost whose recorded time stands still goes round an orbit meanwhile.</summary>
+        internal bool Circling(int i, double live, double ut)
+            => GhostPlaybackLogic.TryGetCirclingOrbit(i, committed[i], live, ut, units, out _);
+
+        // GhostPlaybackEngine.ApplyStationApproachBeforeHide, less its logs and its per-carrier runtime.
+        private LoopStationApproachFrame BeforeHide(
+            int i, double live, double loopUT, ref GhostPlaybackLogic.UnitMemberRenderDecision decision)
+        {
+            var none = new LoopStationApproachFrame { Stretch = StationApproachStretch.None, PositionUT = loopUT, SectionIndex = -1, LastSectionIndex = -1 };
+            if (decision != GhostPlaybackLogic.UnitMemberRenderDecision.Render)
+                return none;
+            const GhostPlaybackLogic.UnitMemberRenderDecision Hidden = GhostPlaybackLogic.UnitMemberRenderDecision.HiddenOutsideWindow;
+            if (GhostPlaybackLogic.IsStartStationPieceHiddenByCircling(unit, i, live, loopUT))
+            {
+                decision = Hidden;
+                return none;
+            }
+            IStationApproachLiveQuery stations = GhostPlaybackLogic.StationApproachLiveQueryOverrideForTesting;
+            LoopStationApproachPlan plan = unit.StationApproach == null ? null : unit.StationApproachOf(i);
+            if (plan != null)
+            {
+                LoopStationApproachFrame frame = GhostPlaybackEngine.ResolveStationApproachFrame(unit, i, live, loopUT);
+                if (frame.Stretch == StationApproachStretch.Docked && stations.IsStationLive(plan, live))
+                    decision = Hidden;
+                return frame;
+            }
+            if (unit.StationApproach != null
+                && GhostPlaybackLogic.IsAfterDockMemberHiddenByStation(
+                    GhostPlaybackLogic.FindAfterDockApproach(unit, i, live), i, live, stations))
+                decision = Hidden;
+            return none;
+        }
+
+        // The running copy, steps (4a') to (6) of the engine's method.
+        private ProbeGhost Running(int i, double live, double loopUT, long cycle, bool descent, LoopStationApproachFrame approach)
+        {
+            double shift = 0.0;
+            LaunchCutClock cut = null;
+            if (!descent && unit.RelaunchSchedule != null
+                && unit.RelaunchSchedule.TryResolveActiveLaunch(live, out double launchUT, out long launchCycle)
+                && unit.RelaunchSchedule.LaunchRetimesCoast(launchCycle))
+                shift = GhostPlaybackLogic.ComputeScheduledBodyFixedShiftSeconds(
+                    unit.RelaunchSchedule, live, launchUT, loopUT, unit.SpanStartUT);
+            else if (!descent && unit.RelaunchSchedule == null)
+            {
+                cut = unit.LaunchCutForCycle(cycle)?.ForIndex(i);
+                shift = GhostPlaybackLogic.ResolveLaunchCutShiftSeconds(unit, loopUT, cycle, i);
+            }
+            double at = loopUT;
+            if (approach.IsActive)
+            {
+                approach.KnobShiftSeconds = shift;
+                shift = approach.BodyFixedShiftSeconds;
+                cut = null;
+                at = approach.PositionUT;
+            }
+            ProbeGhost g = Place(i, live, at, cycle, GhostPlaybackLogic.PrimaryCopyCycle, shift, cut,
+                GhostPlaybackEngine.ResolveCarrierStartStationPhase(unit, i, live), approach.IsActive ? approach.CoastLeadSeconds : double.NaN);
+            g.Approach = approach.Stretch;
+            if (approach.IsActive && approach.Weight > 0.0 && g.Placed)
+                Blend(ref g, live, approach);
+            return g;
+        }
+
+        // GhostPlaybackEngine.UpdateBoundaryOverlapSecondary.
+        private ProbeGhost NextCopy(int i, double live, double loopUT, long cycle)
+        {
+            ProbeGhost g = Place(i, live, loopUT, cycle, cycle,
+                unit.RelaunchSchedule == null ? GhostPlaybackLogic.ResolveLaunchCutShiftSeconds(unit, loopUT, cycle, i) : 0.0,
+                unit.LaunchCutForCycle(cycle)?.ForIndex(i), default(StartStationPhase));
+            g.NextCopy = true;
+            return g;
+        }
+
+        private ProbeGhost Place(int i, double live, double ut, long cycle, long copyCycle, double shift, LaunchCutClock cut,
+            StartStationPhase startStation, double approachLead = double.NaN)
+        {
+            IPlaybackTrajectory drawn = Trajectory(i, live, copyCycle);
+            var g = new ProbeGhost { Member = i, Cycle = cycle, ReplayUT = ut, Body = BodyAt(committed[i], ut) };
+            if (g.Body == null)
+            {
+                g.Reason = "no recorded body at " + ut.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+                return g;
+            }
+            world.StandAt(live, g.Body);
+            var state = new GhostPlaybackState { loopCycleIndex = cycle };
+            GhostPlaybackLogic.StampLoopTurnBack(state,
+                GhostPlaybackLogic.ResolveLoopTurnBackBodies(turnBodies, i, recorded, units), live,
+                ReaimedPieceTrajectory.TurnedConicBodyOf(drawn));
+            state.bodyFixedShiftSeconds = shift;
+            state.launchCut = cut;
+            state.startStationPhase = startStation;
+            LoopCircling circling = null;
+            bool rides = copyCycle == GhostPlaybackLogic.PrimaryCopyCycle && !unit.IsDescentMember(i)
+                && GhostPlaybackLogic.TryGetCirclingOrbit(unit, recorded[i], live, ut, out circling, approachLead)
+                && !GhostPlaybackLogic.HasCircledAwayFromStation(unit, live, ut);
+            if (BesideLiveStation(ref g, live, startStation))
+            {
+                if (rides && g.Placed)
+                    CarryRound(ref g, live, circling, state);
+                return g;
+            }
+            if (positioner.TryResolvePlaybackWorldPosition(i, drawn, state, DrawnSideOfJoint(drawn, ut), out Vector3d at))
+                g.Pos = at.xzy + world.BodyPos(g.Body, live);
+            else
+                g.Reason = Unplaced;
+            return g;
+        }
+
+        /// <summary>
+        /// The draw takes the later of two orbits that meet at an instant (<c>FindOrbitSegmentIndex</c>), and a wait at the
+        /// edge of a sphere stands exactly on that instant. The world-position read takes the earlier one, so it is asked a
+        /// moment later there: this class says where the ghost is drawn. <see cref="ReadAtJoint"/> is the read's own answer.
+        /// </summary>
+        private static double DrawnSideOfJoint(IPlaybackTrajectory drawn, double ut)
+        {
+            int k = TrajectoryMath.FindOrbitSegmentIndex(drawn.OrbitSegments, ut);
+            return k > 0 && drawn.OrbitSegments[k].startUT == ut && drawn.OrbitSegments[k - 1].endUT >= ut ? ut + 1e-6 : ut;
+        }
+
+        /// <summary>What the far watch, the zone distance and the near-ghost rule read for a member with no wait or
+        /// approach of its own, relative to the Sun, unmoved off an orbit joint. False when refused.</summary>
+        internal bool ReadAtJoint(int i, double live, double ut, out Vector3d pos)
+        {
+            pos = Vector3d.zero;
+            world.StandAt(live, "Sun");
+            var state = new GhostPlaybackState();
+            IPlaybackTrajectory drawn = Trajectory(i, live);
+            GhostPlaybackLogic.StampLoopTurnBack(state, GhostPlaybackLogic.ResolveLoopTurnBackBodies(turnBodies, i, recorded, units),
+                live, ReaimedPieceTrajectory.TurnedConicBodyOf(drawn));
+            if (!positioner.TryResolvePlaybackWorldPosition(i, drawn, state, ut, out Vector3d at))
+                return false;
+            pos = at.xzy + world.BodyPos("Sun", live);
+            return true;
+        }
+
+        // A stretch recorded beside a vessel of the flight's own tree is drawn beside that vessel itself while it is in
+        // the world (RelativeAnchorResolver.TryBindLiveLaunchMatchedAnchorPose), a route's start station where the
+        // recording had it (ApplyStartStationLead). Both read FlightGlobals, so the bind is made here from this world;
+        // the choice, the offset and the lead are the product's.
+        private bool BesideLiveStation(ref ProbeGhost g, double live, StartStationPhase startStation)
+        {
+            Recording rec = committed[g.Member];
+            int s = rec.TrackSections == null ? -1 : TrajectoryMath.FindTrackSectionForUT(rec.TrackSections, g.ReplayUT);
+            if (s < 0 || rec.TrackSections[s].referenceFrame != ReferenceFrame.Relative
+                || GhostPlaybackLogic.HasCircledAwayFromStation(unit, live, g.ReplayUT))
+                return false; // laps on, it is drawn from its own body-fixed samples
+            Recording anchor = committed.FirstOrDefault(r => r.RecordingId == rec.TrackSections[s].anchorRecordingId);
+            if (anchor == null || !world.TryFindStation(anchor.VesselPersistentId, anchor.RecordedVesselGuid, out uint pid))
+                return false;
+            if (!ParsekFlightGhostPositioner.TrySelectRelativeOffset(rec.TrackSections[s].frames, g.ReplayUT,
+                    out double dx, out double dy, out double dz))
+            {
+                g.Reason = "no recorded offset from the live station";
+                return true;
+            }
+            double lead = startStation.IsSet && startStation.Pid == pid ? startStation.LeadSeconds(g.ReplayUT, live) : 0.0;
+            Vector3d station = world.StationPos(pid, live + lead) + world.BodyPos(g.Body, live) - world.BodyPos(g.Body, live + lead);
+            g.Beside = pid;
+            g.Pos = station + ((Vector3d)(StationAttitude * new Vector3((float)dx, (float)dy, (float)dz))).xzy;
+            return true;
+        }
+
+        // ICirclingGhostPositioner.CarryRoundCirclingOrbit: from the held place round the circling orbit to now.
+        private void CarryRound(ref ProbeGhost g, double live, LoopCircling circling, GhostPlaybackState state)
+        {
+            CelestialBody body = world[circling.Orbit.bodyName];
+            GhostPlaybackLogic.TryResolveTailPlanetTurn(body, GhostPlaybackLogic.StateLoopTurnBack(state).CirclingOrbitTurn(circling.Orbit.bodyName),
+                out GhostPlaybackLogic.TailPlanetTurn turn);
+            if (!GhostPlaybackLogic.TryCreateCirclingCarry(circling, body.gravParameter, turn, out LoopCirclingCarry carry))
+            {
+                g.Reason = "no way round the circling orbit";
+                return;
+            }
+            Vector3d origin = world.BodyPos(g.Body, live);
+            g.Pos = carry.Place(Vector3d.zero, (g.Pos - origin).xzy).xzy + origin;
+        }
+
+        /// <summary>The trajectory one copy plays: <c>SubstituteReaimTrajectories</c> for the running copy,
+        /// <c>SelectReaimCopyTrajectory</c> for the next one.</summary>
+        internal IPlaybackTrajectory Trajectory(int i, double live, long copyCycle = GhostPlaybackLogic.PrimaryCopyCycle)
+        {
+            if (!unit.IsReaim)
+                return recorded[i];
+            long window = GhostPlaybackLogic.ResolveReaimWindow(unit, live, copyCycle);
+            var key = (i, window);
+            if (windowTrajectories.TryGetValue(key, out IPlaybackTrajectory known))
+                return known;
+            IPlaybackTrajectory drawn = ReaimPlaybackResolver.Shared.ResolveForFrame(
+                unit.ResolveReaimMemberKey(recorded[i].RecordingId, recorded[i].OrbitSegments), recorded[i],
+                unit.ReaimPlan.Value, unit.ReaimSchedule.Value, window, out _);
+            if (ReferenceEquals(drawn, recorded[i]) && copyCycle == GhostPlaybackLogic.PrimaryCopyCycle)
+            {
+                var list = new List<IPlaybackTrajectory>(recorded);
+                ParsekFlightPlaybackHost.SubstituteLaterPieces(unit, live, list);
+                drawn = list[i];
+            }
+            else if (ReferenceEquals(drawn, recorded[i]))
+                return ParsekFlightPlaybackHost.SelectReaimCopyTrajectory(unit, i, Trajectory(i, live), live, copyCycle);
+            return windowTrajectories[key] = drawn;
+        }
+
+        private readonly Dictionary<(int, long), IPlaybackTrajectory> windowTrajectories =
+            new Dictionary<(int, long), IPlaybackTrajectory>();
+
+        // ApplyStationApproachBlendCore, the live station's pose from this world.
+        private void Blend(ref ProbeGhost g, double live, in LoopStationApproachFrame frame)
+        {
+            if (!world.TryFindStation(frame.StationPid, frame.StationGuid, out uint pid))
+                return;
+            List<TrackSection> sections = committed[g.Member].TrackSections;
+            Vector3d offset;
+            Quaternion rot;
+            bool have = frame.IsReanchored
+                ? LoopStationAnchor.TryInterpolateRelativeOffset(frame.ReanchoredFrames, frame.PositionUT, out offset, out rot)
+                : LoopStationAnchor.TryInterpolateRunOffset(sections, frame.SectionIndex, frame.RunLastSectionIndex,
+                    frame.PositionUT, out offset, out rot);
+            if (!have)
+            {
+                g.Reason = "the approach has no recorded offset";
+                return;
+            }
+            g.Beside = pid;
+            Vector3d origin = world.BodyPos(g.Body, live);
+            LoopStationAnchor.ResolveLiveAnchoredPose((world.StationPos(pid, live) - origin).xzy, StationAttitude, offset, rot,
+                out Vector3d onStation, out _);
+            g.Pos = LoopStationAnchor.BlendPosition((g.Pos - origin).xzy, onStation, frame.Weight).xzy + origin;
+        }
+
+        // ------------------------------------------------------------------ the map
+
+        /// <summary>Where the map and the Tracking Station show member <paramref name="i"/>; false when they hide it.</summary>
+        internal bool Map(int i, double live, out ProbeGhost g)
+        {
+            Recording rec = committed[i];
+            double ut = GhostPlaybackLogic.ResolveTrackingStationSampleUT(i, rec.StartUT, rec.EndUT, live, units, out bool hidden);
+            g = new ProbeGhost { Member = i, ReplayUT = ut, Body = hidden ? null : BodyAt(rec, ut) };
+            if (hidden)
+                return false;
+            if (g.Body == null)
+            {
+                g.Reason = "no recorded body";
+                return true;
+            }
+            world.StandAt(live, g.Body);
+            List<OrbitSegment> segments = GhostMapPresence.ResolveEffectiveMapOrbitSegments(i, rec.RecordingId, rec.OrbitSegments, live, units);
+            OrbitSegment? on = OnRecordedSamples(rec, ut) ? null : TrajectoryMath.FindOrbitSegmentForMapDisplay(segments, ut);
+            if (on.HasValue)
+            {
+                OrbitSegment seg = GhostPlaybackLogic.TurnMapTailSegment(rec, on.Value, live - ut, world[on.Value.bodyName], "replay-probe",
+                    GhostMapPresence.ResolveMapConicTurnBack(i, on.Value, live - ut));
+                double lead = GhostPlaybackLogic.ComputeUnitMemberCoastLeadSeconds(i, live, ut, units, rec);
+                if (GhostPlaybackLogic.TryGetCirclingOrbit(i, rec, live, ut, units, out LoopCircling circling))
+                    lead = circling.LeadSeconds;
+                g.Body = seg.bodyName;
+                g.Pos = world.BodyPos(seg.bodyName, live) + world.OrbitPos(seg, ut + lead);
+                return true;
+            }
+            int cached = -1;
+            if (ParsekFlightMapMarkers.TryResolveOverlapInstanceHead(marker, committed, i, ut, live, units, mapTurnBodies,
+                    ref cached, out GhostMapPlacementResolver.GhostMapPlacement at))
+                g.Pos = at.WorldPos.xzy + world.BodyPos(g.Body, live);
+            else
+                g.Reason = "marker " + at.Refusal;
+            return true;
+        }
+
+        private static bool OnRecordedSamples(Recording rec, double ut)
+        {
+            int s = rec.TrackSections == null ? -1 : TrajectoryMath.FindTrackSectionForUT(rec.TrackSections, ut);
+            return s >= 0 && rec.TrackSections[s].referenceFrame != ReferenceFrame.OrbitalCheckpoint;
+        }
+
+        // ------------------------------------------------------------------ the recording
+
+        /// <summary>Where the recording had a member at a recorded time, by the same positioner with the world's clock
+        /// there and no loop. False with the reason when it has no place then.</summary>
+        internal bool Recorded(int i, double ut, out ProbeGhost g)
+        {
+            g = new ProbeGhost { Member = i, ReplayUT = ut, Body = BodyAt(committed[i], ut) };
+            if (g.Body == null)
+            {
+                g.Reason = "no recorded body";
+                return false;
+            }
+            world.StandAt(ut, g.Body);
+            GhostPlaybackLogic.LoopUnitSet loops = host.cachedLoopUnits;
+            host.cachedLoopUnits = null;
+            try
+            {
+                if (positioner.TryResolvePlaybackWorldPosition(i, recorded[i], new GhostPlaybackState(), ut, out Vector3d at))
+                    g.Pos = at.xzy + world.BodyPos(g.Body, ut);
+                else
+                    g.Reason = Unplaced;
+            }
+            finally
+            {
+                host.cachedLoopUnits = loops;
+            }
+            return g.Placed;
+        }
+
+        /// <summary>The body whose sphere the recording was in at a recorded time, null when it does not say.</summary>
+        internal static string BodyAt(Recording rec, double ut)
+        {
+            int s = rec.TrackSections == null ? -1 : TrajectoryMath.FindTrackSectionForUT(rec.TrackSections, ut);
+            if (s >= 0)
+            {
+                TrackSection sec = rec.TrackSections[s];
+                List<TrajectoryPoint> frames = sec.referenceFrame == ReferenceFrame.Relative ? sec.bodyFixedFrames : sec.frames;
+                if (sec.referenceFrame != ReferenceFrame.OrbitalCheckpoint && frames != null && frames.Count > 0)
+                    return Nearest(frames, ut).bodyName;
+            }
+            // Of two orbits that meet at an instant the later one, as the draw takes it.
+            OrbitSegment? on = TrajectoryMath.FindOrbitSegment(rec.OrbitSegments, ut);
+            if (on.HasValue)
+                return on.Value.bodyName;
+            foreach (OrbitSegment seg in rec.OrbitSegments ?? new List<OrbitSegment>())
+                if (ut >= seg.startUT - 1e-6 && ut <= seg.endUT + 1e-6)
+                    return seg.bodyName;
+            if (rec.Points != null && rec.Points.Count > 0)
+                return Nearest(rec.Points, ut).bodyName;
+            OrbitSegment? near = rec.OrbitSegments?.OrderBy(o => Math.Min(Math.Abs(o.startUT - ut), Math.Abs(o.endUT - ut)))
+                .Cast<OrbitSegment?>().FirstOrDefault();
+            return near?.bodyName ?? rec.SurfacePos?.body;
+        }
+
+        private static TrajectoryPoint Nearest(List<TrajectoryPoint> frames, double ut)
+        {
+            int lo = 0, hi = frames.Count - 1;
+            while (hi - lo > 1)
+            {
+                int mid = (lo + hi) / 2;
+                if (frames[mid].ut <= ut) lo = mid; else hi = mid;
+            }
+            return Math.Abs(frames[lo].ut - ut) <= Math.Abs(frames[hi].ut - ut) ? frames[lo] : frames[hi];
+        }
+    }
+}

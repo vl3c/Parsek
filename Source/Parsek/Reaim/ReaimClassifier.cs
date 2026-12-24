@@ -94,6 +94,10 @@ namespace Parsek.Reaim
         // when it never ran). Diagnostic only.
         public string LandingTurnDecline;
 
+        // Set with LandingTurnEligible: the clock terms a window's way in has to cancel when it is turned
+        // to its landing place and nothing waits (LandingAim). Default: every window waits at the edge.
+        public LandingTurnHold.Terms LandingHold;
+
         // Departure turn (OrbitDepartureTurn.DecideEligibility, plan-reaim-departure-restitch.md
         // section 6): stamped by MissionLoopUnitBuilder after every hold of the unit is settled, when
         // each window's launch-side orbits may turn by psiD about the launch planet's axis and the

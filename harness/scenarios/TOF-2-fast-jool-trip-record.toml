@@ -1,0 +1,158 @@
+schema = 1
+id = "TOF-2-fast-jool-trip-record"
+tier = "operator"
+# =====================================================================================
+# TOF-2: A FAST TRIP TO JOOL ON AN OPEN PATH ROUND THE SUN
+# (plan-one-launch-planner.md section 4.4 step 6; plan-reaim-two-arc-trips.md step 7).
+#
+# AUTHORED 2026-12-24, NEVER FLOWN.
+#
+# WHY. The re-aimed loop accepts closed Sun arcs alone, and every committed Jool recording takes
+# the usual half turn (24.3 million s). This one leaves the Sun for good (eccentricity about 1.09)
+# and passes Jool after 9.6 million s, 0.39 of the usual time. A trip of 0.3 needs 4,270 m/s to
+# leave and 3,100 to stay: more than this ship holds. Harvest it as `jool-fast-trip-recorded`:
+#   python tools/harvest_bdock_station.py --save-dir results/<runId>_save \
+#     --target-name jool-fast-trip-recorded --expect-situation ORBITING --keep-parsek
+# Readers: the re-aim classifier and the arc rows for an open Sun path.
+#
+# THE NODE is computed, not planned in the game: MechJeb answers with the usual half-turn trip
+# alone. `harness/lib/test_kerbin_park_nerv.py` flies the committed numbers through the park,
+# the burn, Kerbin's edge and the Sun orbit on every run.
+#
+# WARP TARGETS (that model): burn UT 34,533,351; Kerbin's edge 34,553,560; Jool 44,113,500, passing
+# 0.6 million km from its centre (its sphere is 2.5 million); the Mun stays 5.6 spheres away.
+#
+# DELTA-V: 3,198 out (gravity loss of the 13 min burn included); corrections 115 to 300 for a burn
+# 100 m/s or 3 degrees off (cap 900); capture 2,580 at 10,000 km into a long ellipse, 3,770 at
+# 50,000 km. About 6,000 of 7,480 m/s with full tanks.
+#
+# THE ELLIPSE (captureEllipticalApoapsisMeters) reaches past the moons; the recording ends
+# 60 s into it. A moon in the way on the approach is a chance of about one in ten, and a retry
+# meets the same one: move the date in LEGS if that happens.
+#
+# FAST-LANE CHECKLIST: (1) no host flies it; (2) the node is an explicit UT; (3-4) the 60 s park
+# dwell; (5) 9.6 million s at 100,000x are about 2 min; (6) the machine's named give-ups; (7)
+# wide counts until the first green flight; (8) about 20 min of wall, half of it burns at 1x to 4x.
+# =====================================================================================
+description = "TOF-2: a nuclear ship leaves an orbit round Kerbin on a computed burn, crosses to Jool on an open path round the Sun in 0.39 of the usual time and brakes into a long ellipse. A fixture producer: the first recorded open Sun path. NEVER FLOWN."
+instanceProfile = "stock-minimal"
+tags = ["orbit-start", "jool", "fast-transfer", "hyperbolic", "mechjeb", "cross-soi", "capture", "commit-in-foreign-soi", "fixture-producer", "pending-flight", "TOF-2"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/kerbin-park-nerv-jool"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind    = "autopilot"
+mission = "b52_planned_departure"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                       expect = "OK" },
+  { cmd = "DiscardTree",                                                         expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
+  { cmd = "StartRecording",                                                      expect = "OK" },
+  { phase = "mission",  expect = "MISSION-OK", budget = 3600 },
+  { cmd = "FlushAndQuit",                                                        expect = "OK" },
+]
+
+[driver.missionParams]
+startInOrbit                    = true
+startInOrbitMinPeriapsisMeters  = 690000
+startInOrbitMaxApoapsisMeters   = 710000
+startInOrbitMaxEccentricity     = 0.01
+startInOrbitSituations          = ["ORBITING"]
+startInOrbitDebounceFrames      = 3
+startInOrbitSettleSeconds       = 120
+homeBodyName               = "Kerbin"
+targetBodyName             = "Jool"
+returnBodyName             = "Sun"
+viaBodyNames               = ["Sun"]
+interplanetaryTransfer     = true
+# harness/tools/build_kerbin_park_nerv.py LEGS; the save starts 1,800 s before it.
+plannedNodeUt              = 34533351.5
+plannedNodeProgradeMps     = 3197.814
+transferMinApoapsisMeters  = 0
+ejectionEccFloor           = 1.05
+transferBurnTimeoutSeconds = 6000
+courseCorrectPeriapsisMeters = 10000000
+maxCorrectionDvMps         = 900
+correctionTriggerAltsMeters       = []
+correctionTriggerTimeToSoiSeconds = [50000000, 4000000, 500000]
+# GAME seconds at 100,000x (B19's reading: 300 expires inside one frame).
+planTimeoutSeconds         = 300000
+planRetrySeconds           = 10
+planWarpFactor             = 2
+coastTimeoutSeconds        = 13000000
+flybyTimeoutSeconds        = 2500000
+coastWarpFactor            = 7
+# B22's Jool approach; the native lead covers 4 polls at 100x (120 + 4 x 100 s).
+soiLeadSeconds             = 100000
+approachWindowSeconds      = 200000
+approachMaxWarpFactor      = 4
+soiNativeLeadSeconds       = 600
+flybyWarpFactor            = 3
+flybyMaxWarpFactor         = 4
+nodeArrivalMarginSeconds   = 15
+flipPhysicsWarpFactor      = 1
+targetPeriapsisFloorMeters = 1000000
+captureEnabled             = true
+captureEllipticalApoapsisMeters = 400000000
+capturePlanTimeoutSeconds  = 300000
+captureBurnTimeoutSeconds  = 3000000
+parkMinPeriapsisMeters     = 1000000
+parkMaxApoapsisMeters      = 2000000000
+parkMaxEccentricity        = 0.99
+parkMaxAngularVelocityRadPerSec = 0.05
+parkSituations             = ["ORBITING"]
+parkDwellSeconds           = 60
+parkDebounceFrames         = 3
+parkTimeoutSeconds         = 600
+commitTimeoutSeconds       = 300
+burnStagnantSeconds        = 240
+burnNoStartSeconds         = 1200
+correctionThrottle         = 0.25
+correctionCoarseThrottle   = 1.0
+correctionFineDvMps        = 30.0
+correctionCutDvMps         = 2.0
+correctionSettleSeconds    = 10
+maxAttitudeErrorDeg        = 30
+frozenTelemetrySamples     = 10
+
+[dimensionsCovered]
+D1  = ["commit-in-foreign-soi"]
+D14 = ["kerbin", "jool", "warp-rails", "warp-high", "scene-flight", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# B33 to B35 read 3 for an orbit start with one SOI hop; this one has two. Pinned after flight 1.
+count = { min = 1, max = 10 }
+
+[expectations.logContracts]
+required = [
+  "startrecording recordingId=[\\w-]+ already=false",
+  "SOI change boundary suppressed in tree mode: Kerbin to Sun",
+  "SOI change boundary suppressed in tree mode: Sun to Jool",
+  "CommitTreeFlight: starting tree commit at UT=",
+  "CommitTreeFlight terminal: rec=[\\w-]+ terminalState=Orbiting terminalOrbitBody=Jool",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "SOI change boundary suppressed in tree mode: Kerbin to (?:Mun|Minmus)",
+]
+
+[expectations.recordings.structure]
+trees          = { min = 1, max = 1 }
+committedTrees = { min = 1, max = 1 }
+
+[runtime]
+budgetSeconds = 4500
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

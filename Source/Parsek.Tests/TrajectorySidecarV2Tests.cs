@@ -65,7 +65,7 @@ namespace Parsek.Tests
             foreach (string name in new[]
             {
                 "storage-atmospheric", "storage-orbital-checkpoint", "storage-mixed-background",
-                "storage-optimizer-seed", "looped-interplanetary", "relative-loop-anchor",
+                "storage-optimizer-seed", "looped-interplanetary", "moho-direct-landing", "relative-loop-anchor",
                 "relative-loop-anchor-track", "debris-parent", "debris-child", "debris-loop-parent",
                 "synthetic-flat-events", "synthetic-relative-rule-b", "synthetic-relative-with-tail",
                 "synthetic-section-authoritative", "synthetic-special-values",
@@ -89,6 +89,8 @@ namespace Parsek.Tests
                     return RecordingStorageFixtures.MaterializeTrajectory(RecordingStorageFixtures.OptimizerBoundarySeed().Builder);
                 case "looped-interplanetary":
                     return RecordingStorageFixtures.MaterializeTrajectory(LoopedInterplanetaryFixture.BuildRecording());
+                case "moho-direct-landing":
+                    return RecordingStorageFixtures.MaterializeTrajectory(MohoDirectLandingFixture.BuildRecording());
                 case "relative-loop-anchor":
                     return RecordingStorageFixtures.MaterializeTrajectory(RelativeLoopAnchorFixture.BuildRecording(50000.0));
                 case "relative-loop-anchor-track":

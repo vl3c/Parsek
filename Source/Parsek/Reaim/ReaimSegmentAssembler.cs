@@ -331,6 +331,27 @@ namespace Parsek.Reaim
             return false;
         }
 
+        // A segment of the recorded arrival at the target, its predicted tail included.
+        private static bool IsArrivalChain(in OrbitSegment s, string targetBody, double recordedArrivalUT)
+            => !string.IsNullOrEmpty(targetBody) && s.bodyName == targetBody && s.startUT >= recordedArrivalUT - 1.0;
+
+        /// <summary>The recorded segments with the arrival at <paramref name="targetBody"/>, its predicted
+        /// tail included, turned by <paramref name="turnDeg"/> about that body's axis and everything else as
+        /// recorded. Null when there is no arrival. Pure.</summary>
+        internal static List<OrbitSegment> TurnArrivalChain(
+            IReadOnlyList<OrbitSegment> segments, string targetBody, double recordedArrivalUT, double turnDeg)
+        {
+            var turned = new List<OrbitSegment>(segments.Count);
+            bool any = false;
+            foreach (OrbitSegment s in segments)
+            {
+                bool arrives = IsArrivalChain(s, targetBody, recordedArrivalUT);
+                any |= arrives;
+                turned.Add(arrives ? RotateLanForParkRephase(s, turnDeg) : s);
+            }
+            return any ? turned : null;
+        }
+
         /// <summary>
         /// Returns a copy of <paramref name="memberSegments"/> with its heliocentric
         /// (<paramref name="commonAncestor"/>-bodied) leg(s) in the recorded transfer window
@@ -480,9 +501,8 @@ namespace Parsek.Reaim
                     // includePredictedArrivalSegments (the orbit-arrival turn, OrbitArrivalTurn): an
                     // orbit arrival ends on its predicted tail, so a turned window turns that tail too;
                     // the S4 landing path keeps the recorded-only filter (false, byte-identical).
-                    bool isArrivalChainSeg = !string.IsNullOrEmpty(targetBody)
-                        && (!s.isPredicted || includePredictedArrivalSegments) && s.bodyName == targetBody
-                        && s.startUT >= recordedArrivalUT - 1.0;
+                    bool isArrivalChainSeg = (!s.isPredicted || includePredictedArrivalSegments)
+                        && IsArrivalChain(s, targetBody, recordedArrivalUT);
                     if (isArrivalChainSeg
                         && (captureRetimeShiftSeconds != 0.0 || arrivalRestitchRotationDeg != 0.0))
                     {

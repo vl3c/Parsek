@@ -39,6 +39,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import textwrap
@@ -1207,6 +1208,23 @@ class FakeKspSmokeTests(unittest.TestCase):
         self.assertIs(True, gl["parsed"])
         # Non-PASS snapshots diagnostics.
         self.assertTrue(result["collectLogs"]["ran"])
+
+    def test_a_failed_collect_logs_says_why_in_the_harness_log(self):
+        spec = _make_spec(self.template, 1, 2)
+        rt = FakeRuntime("hang")
+        rt.run_collect_logs = lambda *a, **k: run.ToolResult(
+            1, False, stderr="first line\nERROR: Save directory not found: X\n\n")
+        path = os.path.join(self.tmp, "collect-failed.log")
+        logger = run.HarnessLogger(path)
+        result = run.run_attempt(spec, self.instance, self.tmp, rt, attempt=1,
+                                 prior_boot_crashed=False, logger=logger)
+        logger.close()
+        with open(path, encoding="utf-8") as fh:
+            lines = fh.read().splitlines()
+        self.assertFalse(result["collectLogs"]["ran"])
+        self.assertTrue(any("collect-logs failed: exit=1" in ln
+                            and "ERROR: Save directory not found: X" in ln for ln in lines),
+                        lines)
 
     def test_boot_crash_is_invalid_and_retryable(self):
         """INVALID(boot-crash): the stub exits during boot-wait with no response;
@@ -5705,6 +5723,58 @@ class RenderManifestFilenamePinTests(unittest.TestCase):
         source = self._read("scripts", "collect-logs.py")
         self.assertIn('"%s"' % run.RENDER_MANIFEST_FILENAME, source,
                       "collect-logs.py no longer names the manifest run.py reads")
+
+
+class CollectLogsReadsTheRunCopyTests(unittest.TestCase):
+    """collect-logs.py, run as the harness runs it: on a private copy of the run,
+    which is no KSP install, while KSPDIR names a real one holding a save of the
+    same name. The bundle must hold the copy's files."""
+
+    SCRIPT = os.path.join(HARNESS_ROOT, "..", "scripts", "collect-logs.py")
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="collect-run-copy-")
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.copy = self._game("copy", "RUN COPY")
+        self.install = self._game("install", "OTHER INSTALL")
+        managed = os.path.join(self.install, "KSP_x64_Data", "Managed")
+        os.makedirs(managed)
+        open(os.path.join(managed, "Assembly-CSharp.dll"), "wb").close()
+
+    def _game(self, name, text):
+        root = os.path.join(self.tmp, name)
+        save = os.path.join(root, "saves", "lane-save")
+        os.makedirs(save)
+        for path in (os.path.join(root, "KSP.log"), os.path.join(save, "persistent.sfs")):
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write(text)
+        return root
+
+    def _collect(self, ksp_dir):
+        out = os.path.join(self.tmp, "out")
+        env = dict(os.environ, KSPDIR=self.install)
+        res = subprocess.run(
+            [sys.executable, self.SCRIPT, "lane", "--save", "lane-save", "--ksp-dir", ksp_dir,
+             "--output-dir", out, "--skip-validation",
+             "--player-log", os.path.join(self.tmp, "none.log")],
+            capture_output=True, text=True, env=env, timeout=120)
+        return res, (os.listdir(out) if os.path.isdir(out) else [])
+
+    def test_the_bundle_holds_the_copy_not_the_install(self):
+        res, bundles = self._collect(self.copy)
+        self.assertEqual(0, res.returncode, res.stderr)
+        self.assertEqual(1, len(bundles))
+        bundle = os.path.join(self.tmp, "out", bundles[0])
+        for rel in ("KSP.log", os.path.join("saves", "lane-save", "persistent.sfs")):
+            with self.subTest(rel=rel), open(os.path.join(bundle, rel), encoding="utf-8") as fh:
+                self.assertEqual("RUN COPY", fh.read())
+
+    def test_an_absent_ksp_dir_is_an_error_not_another_install(self):
+        missing = os.path.join(self.tmp, "gone")
+        res, bundles = self._collect(missing)
+        self.assertEqual(1, res.returncode)
+        self.assertIn(missing, res.stderr)
+        self.assertEqual([], bundles)
 
 
 class TrackingStationIntroStageTests(unittest.TestCase):

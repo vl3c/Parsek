@@ -36,6 +36,7 @@ namespace Parsek.Tests
 
         public void Dispose()
         {
+            ReaimPlaybackResolver.Shared.BuilderOverrideForTesting = null;
             ReaimPlaybackResolver.Shared.ResetForTesting();
             OptimizerRepeatPassSweepTests.Reset();
             GhostPlaybackLogic.ResetForTesting();
@@ -234,13 +235,15 @@ namespace Parsek.Tests
             string expected = string.Join("\n", new[]
             {
                 "dres-orbit-recorded early=21135 short=33527 seconds=0",
-                "duna-one-recorded early=20969 short=59960 seconds=0",
-                "duna-park-recorded early=21382 short=269685 seconds=0",
+                "duna-depot-undocked early=21157 short=54632 seconds=0",
+                "duna-one-recorded early=21194 short=59735 seconds=0",
+                "duna-park-recorded early=20916 short=270150 seconds=0",
+                "duna-second-station early=21157 short=54632 seconds=0",
                 "eeloo-orbit-recorded early=20590 short=17134 seconds=0",
                 "eve-gilly-recorded early=21401 short=88558 seconds=0",
                 "eve-orbit-recorded early=21401 short=88558 seconds=0",
-                "eve3-landing-stock early=20689 short=83160 seconds=0",
-                "interbody-route-recorded early=20969 short=54820 seconds=0",
+                "eve3-landing-stock early=21525 short=82324 seconds=0",
+                "interbody-route-recorded early=21157 short=54632 seconds=0",
             }.Concat(new[] { "bop", "laythe-bop", "laythe", "orbit", "pol", "tour", "tylo", "vall" }
                 .Select(m => "jool-" + m + "-recorded early=21181 short=18354 seconds=0")));
             Assert.True(expected == string.Join("\n", rows), "early launches changed:\n" + string.Join("\n", rows));

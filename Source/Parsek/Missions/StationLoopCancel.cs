@@ -529,7 +529,7 @@ namespace Parsek
 
         /// <summary>
         /// Drops the ORIGIN station reading of a route backing mission whose route no longer
-        /// starts at an orbital station (<see cref="StationOriginLock.HasOriginStation"/> false at
+        /// starts at an orbital station (its trip has no <see cref="MissionTrip.StartFocus"/> at
         /// a build, e.g. the route was re-trimmed to another start), so a stale reading does not
         /// outlive the origin until the next load. A mission that is not a route's backing
         /// mission, or has no origin reading, changes nothing and logs nothing.

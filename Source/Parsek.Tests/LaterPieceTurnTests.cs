@@ -484,7 +484,7 @@ namespace Parsek.Tests
                 double[] holds = { 0.0, 0.9 * DunaTrot, 0.5 * DunaTrot };
                 foreach (double w in holds)
                 {
-                    double s = GhostPlaybackLogic.ComputeArrivalTurnHoldSeconds(psi, DunaTrot);
+                    double s = Parsek.Reaim.LandingTurnHold.TurnSeconds(psi, DunaTrot);
                     double wPrime = ((w + s) % DunaTrot + DunaTrot) % DunaTrot;
                     Assert.Equal(0.0, OrbitArrivalTurn.PieceBodyFixedTurnDeg(psi, wPrime - w, DunaTrot));
                 }
@@ -637,8 +637,8 @@ namespace Parsek.Tests
             OrbitArrivalTurn.TurnedPieceSurface s = OrbitArrivalTurn.TurnPieceSurface(
                 new List<OrbitSegment> { deorbit }, null, null, "Eve", psi,
                 OrbitArrivalTurn.PieceBodyFixedTurnDeg(psi,
-                    GhostPlaybackLogic.ComputeArrivalTurnHoldSeconds(psi, eve.RotationPeriod), eve.RotationPeriod));
-            double liveUT = seamUT + GhostPlaybackLogic.ComputeArrivalTurnHoldSeconds(psi, eve.RotationPeriod);
+                    Parsek.Reaim.LandingTurnHold.TurnSeconds(psi, eve.RotationPeriod), eve.RotationPeriod));
+            double liveUT = seamUT + Parsek.Reaim.LandingTurnHold.TurnSeconds(psi, eve.RotationPeriod);
 
             double Gap(OrbitSegment conic)
             {
@@ -1288,7 +1288,7 @@ namespace Parsek.Tests
                 double psi = -170.0 + 17.0 * n;
                 if (psi == 0.0)
                     continue;
-                double hold = GhostPlaybackLogic.ComputeArrivalTurnHoldSeconds(psi, target.RotationPeriod);
+                double hold = Parsek.Reaim.LandingTurnHold.TurnSeconds(psi, target.RotationPeriod);
                 Assert.Equal(0.0, OrbitArrivalTurn.PieceBodyFixedTurnDeg(psi, hold, target.RotationPeriod));
                 foreach (string id in set.TurnedIds)
                 {
@@ -1397,7 +1397,7 @@ namespace Parsek.Tests
             RecordingStore.SuppressLogging = true;
             List<Recording> committed = LoadMoho2(out Recording tm, out RecordingTree tree);
             LaterPieceSet set = IdentifyMoho2(committed, tm, tree);
-            double hold = GhostPlaybackLogic.ComputeArrivalTurnHoldSeconds(psi, MohoTrot);
+            double hold = Parsek.Reaim.LandingTurnHold.TurnSeconds(psi, MohoTrot);
             var coupled = new HashSet<string>(StringComparer.Ordinal);
             foreach (Recording r in committed)
                 GhostPlaybackLogic.CollectSurfaceCoupledBodies(r, coupled);
