@@ -54,8 +54,8 @@ When referencing prior item numbers from source comments or plans, consult the r
   - a station there on an orbit more than about 2.5% stretched (`station-off-the-turn`), and one tilted by more than about 2 degrees when the flight also lands there: the landing place turns about the pole, the station does not. Such a flight keeps its older timing: the landing in its place, and either a jump at the edge or a dock beside the station;
   - a start at a station on an orbit more than about 2.5% stretched: it leaves on whole laps, and more than half of the launches jump by the whole space of the launch planet at its edge. The same for some launches from a station tilted by more than about 60 degrees that the ship turned hard away from;
   - the second station at the other planet, and a station on a tilted or stretched orbit round the moon the flight starts at;
-  - a flight that comes up from the ground to a station first and goes on to the other planet: the first station is not timed, because the docked stay that would wait for the window is not built (step 5.6).
-- Owed: flights of FFL-34, FFL-35 and FFL-36 and new ones of IR-16 and IR-18, whose docks moved.
+  - a flight that comes up from the ground to a station first (built 2026-12-24: it launches when the station passes over its site and waits docked for the window) and docks twice before it leaves the planet, comes down there again, or has its way up and way on in one recording: the log says which, and it keeps its older timing.
+- Owed: flights of FFL-34 to FFL-38 and new ones of IR-16 and IR-18, whose docks moved.
 
 ---
 
@@ -63,19 +63,20 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 - The station has to be tilted by more than about 2 degrees, or its orbit stretched by more than about 2.5%. The landing place goes round the planet's pole and the station round its own orbit's normal, so no one turn of the way in puts both in place (`MissionLoopUnitBuilder.LeavesNoTurnToTheGround`). The flight keeps the timing it had before stations were met: it lands on its place, and docks beside the real station or jumps at the planet's edge.
 - A station that goes round nearly in step with the ground (the first turn takes more than 4 laps) is refused the same way.
-- Fix idea: a way in turned to the station, then a wait in the station's orbit until the landing place has come round, as after a dock at the launch planet (plan-one-launch-planner.md step 5.6 builds that wait).
+- Fix idea: a way in turned to the station, then a wait in the station's orbit until the landing place has come round, as after a dock at the launch planet (`Reaim/ClimbToStation.cs`).
 
 ---
 
 ## LOOP-STATION-THEN-ITS-MOON: a looped flight to a station of another planet that goes on to a moon there is not timed to the station [FILED 2026-12-24 with LOOP-STATIONS-OF-TWO-PLANETS; mission loops and supply routes, medium; OPEN]
 
 - Such a flight (`duna-station-ike-recorded`, the made-up `kerbin-duna-station-ike-base-duna-station`) keeps its earlier timing (`MissionLoopUnitBuilder.GoesToAMoonOf`): turned to the station, it would leave for a moon that stands elsewhere.
-- Proposed: meet the station as every other flight does, then stay docked until the moon stands where the turned way to it leads (step 5.6 of the plan).
+- Proposed: meet the station as every other flight does, then stay docked until the moon stands where the turned way to it leads (as `Reaim/ClimbToStation.cs` waits for the window).
 
 ---
 
-## LOOP-LEAVES-A-STRETCHED-STATION-ACROSS: a looped ship that undocks from a slightly stretched station of another planet drifts 25 to 38 km across to its own path [FILED 2026-12-24 with LOOP-STATIONS-OF-TWO-PLANETS from its unit tests; computed, not looked at in the game; mission loops, low; OPEN]
+## LOOP-LEAVES-A-STRETCHED-STATION-ACROSS: a looped ship that undocks from a slightly stretched station drifts 25 to 38 km across to its own path [FILED 2026-12-24 with LOOP-STATIONS-OF-TWO-PLANETS from its unit tests; computed, not looked at in the game; mission loops, low; OPEN]
 
+- The same at the station the flight starts from or goes up to: 27 to 34 km across about 10 s after the undock, from one stretched by 1 to 2% or tilted by 1 degree.
 - On an orbit 2% stretched the station stands lower or higher than the turned recording has it. The approach takes that up before the dock; after the undock `StationLeaveBlend` spreads it over the recorded stretch beside the station, which is short. Same cure as LOOP-LEAVES-ITS-SECOND-STATION-WITH-A-STEP.
 
 ---
