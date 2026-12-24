@@ -84,7 +84,8 @@ namespace Parsek
                 TrackSection section = recorded[i];
                 bool reaches = false;
                 for (int c = 0; c < coasts.Count; c++)
-                    reaches |= section.startUT < coasts[c].endUT && section.endUT > coasts[c].startUT;
+                    reaches |= section.startUT < coasts[c].endUT + TrajectoryMath.EdgeHoleSeconds
+                        && section.endUT > coasts[c].startUT - TrajectoryMath.EdgeHoleSeconds;
                 if (!reaches || section.referenceFrame == ReferenceFrame.Relative)
                     continue;
                 if (section.referenceFrame == ReferenceFrame.OrbitalCheckpoint)
@@ -97,7 +98,9 @@ namespace Parsek
         }
 
         /// <summary>The samples with those on a coast put onto it, over the ground the planet turns below it
-        /// at their own time; null when there is none.</summary>
+        /// at their own time; null when there is none. A sample in the hole at an end of the coast
+        /// (<see cref="TrajectoryMath.EdgeHoleSeconds"/>) is on it too: at the moon's edge the recorded place is
+        /// where the ship no longer passes.</summary>
         internal static List<TrajectoryPoint> Replace(
             IReadOnlyList<TrajectoryPoint> recorded, IReadOnlyList<OrbitSegment> coasts, in BodyRotation planet)
         {
@@ -111,7 +114,7 @@ namespace Parsek
                 for (int i = 0; i < recorded.Count; i++)
                 {
                     TrajectoryPoint p = recorded[i];
-                    if (!(p.ut > coast.startUT) || !(p.ut < coast.endUT)
+                    if (!(p.ut >= coast.startUT - TrajectoryMath.EdgeHoleSeconds) || !(p.ut <= coast.endUT + TrajectoryMath.EdgeHoleSeconds)
                         || !string.Equals(p.bodyName, coast.bodyName, StringComparison.Ordinal)
                         || !TrajectoryMath.BoundaryFrame.TryStoredFrameToBodyFixed(
                             orbit.GetPositionAtUT(p.ut), planet, p.ut, out double lat, out double lon, out double alt))
