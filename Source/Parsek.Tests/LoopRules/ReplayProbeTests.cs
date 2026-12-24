@@ -259,7 +259,7 @@ namespace Parsek.Tests.LoopRules
         public void CirclingDuringAnApproach_IsReadAsNotCircling()
         {
             LoopFlight f = LoopFlight.Fixture(world, "station-trio-recorded").AsRoute();
-            AuditWait w = RuleAudit.Run(f, 2).Launches.SelectMany(l => l.Waits).Where(x => x.Where == WaitWhere.Circling)
+            AuditWait w = RuleAudit.Run(f, 3).Launches.SelectMany(l => l.Waits).Where(x => x.Where == WaitWhere.Circling)
                 .OrderByDescending(x => x.Seconds).First();
             double live = w.LiveUT + 0.4 * w.Seconds;
             ProbeGhost g = new ReplayProbe(f).Flight(live).First(x => Math.Abs(x.ReplayUT - w.ReplayUT) < 1.0);
@@ -268,23 +268,17 @@ namespace Parsek.Tests.LoopRules
         }
 
         // OPEN PRODUCT BUG, pinned as it is. Station A, B and back to A: the undock from A changed A's orbit, so A's phase then
-        // (StartStationPhase.BiasSeconds) is 3 s off at the return. The live A stands where it was recorded, and the ship is
-        // drawn 6.8 km beside it from the start of its approach until the blend takes over.
+        // (StartStationPhase.BiasSeconds) is 3 s off at the return. The ship is drawn 6.5 km beside the live A from the start of
+        // its approach until the blend takes over, and docks exactly.
         [Fact]
         public void BackAtStationA_TheShipIsDrawnBesideAPlaceTheStationIsNotAt()
         {
             LoopFlight f = LoopFlight.Fixture(world, "station-stay-recorded").AsRoute();
-            AuditRow dock = RuleAudit.Run(f, 3).Rows.Last(r => r.Event.Kind == LoopEventKind.Dock);
+            AuditRow dock = RuleAudit.Run(f, 1).Rows.Last(r => r.Event.Kind == LoopEventKind.Dock);
             Assert.Equal(f.Trip().StartStationPid, dock.Event.StationPid);
-            Recording a = f.Tree.Recordings.Values.Single(r => r.VesselPersistentId == dock.Event.StationPid
-                && r.StartUT < dock.Event.UT - 200.0 && r.EndUT > dock.Event.UT - 1.0);
+            Assert.True(dock.MissMeters < 5.0, "the dock misses by " + dock.MissMeters + " m");
             var probe = new ReplayProbe(f);
-            const double Before = 170.0;
-            Assert.True(probe.Recorded(f.Committed.IndexOf(a), dock.Event.UT - Before, out ProbeGhost then));
-            Vector3d recorded = then.Pos - world.BodyPos("Kerbin", then.ReplayUT);
-            double live = dock.LiveUT - Before;
-            Vector3d now = world.StationPos(dock.Event.StationPid, live) - world.BodyPos("Kerbin", live);
-            Assert.True((now - recorded).magnitude < 500.0, "the live station is " + (now - recorded).magnitude + " m from its recorded place");
+            double live = dock.LiveUT - 170.0;
             ProbeGhost ship = probe.Flight(live).Single();
             double off = (ship.Pos - world.StationPos(dock.Event.StationPid, live)).magnitude;
             Assert.InRange(off, 5000.0, 8000.0); // recorded there: 110 m

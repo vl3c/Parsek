@@ -191,6 +191,7 @@ namespace Parsek
             journeyLegsCache.Clear();
             dockPartnerTextCache.Clear();
             summaryFactsCache.Clear();
+            countingFlightCache.Clear();
         }
 
         // The live tree's own entries, plus the two small caches keyed by link id or row key
@@ -203,6 +204,7 @@ namespace Parsek
             vesselRowsCache.Remove(liveTreeId);
             foreignLinksCache.Remove(liveTreeId);
             summaryFactsCache.Remove(liveTreeId);
+            countingFlightCache.Remove(liveTreeId);
             journeyLegsCache.Clear();
             dockPartnerTextCache.Clear();
         }
@@ -239,6 +241,44 @@ namespace Parsek
 
         internal List<MissionCompositionNode> GetCompositionRootsForTesting(RecordingTree tree)
             => GetCompositionRoots(tree);
+
+        /// <summary>
+        /// The flight that counts of a tree (<see cref="MissionCountingFlight"/>): what the vessel
+        /// rows, the summary and the digest tell after a merged Re-Fly. The windows of the loop
+        /// keep the raw view and roots, whose keys the mission stores. Cached like them (the cache
+        /// key holds the supersede version).
+        /// </summary>
+        private MissionCountingFlight GetCountingFlight(RecordingTree tree)
+        {
+            RefreshMissionCachesForFrame();
+            if (!countingFlightCache.TryGetValue(tree.Id, out MissionCountingFlight flight))
+            {
+                flight = MissionCountingFlight.Of(
+                    tree, GetMissionView(tree).structure, EffectiveState.CurrentSupersedesOrEmpty());
+                countingFlightCache[tree.Id] = flight;
+                if (flight.AnyReplaced)
+                    ParsekLog.VerboseRateLimited("Mission", "missions-counting-flight|" + tree.Id,
+                        () => $"Missions counting flight: tree={tree.Id} replaced={flight.ReplacedIds.Count} " +
+                              $"reflights={flight.Reflights.Count}", 5.0);
+            }
+            return flight;
+        }
+
+        // The committed index map without what a merged Re-Fly replaced, once per frame.
+        private Dictionary<string, int> GetCountingIndex(IReadOnlyList<Recording> committed)
+        {
+            RefreshMissionCachesForFrame();
+            if (countingIndexCache == null || !ReferenceEquals(committed, countingIndexSource)
+                || committed.Count != countingIndexCount || countingIndexFrame != missionViewCacheFrame)
+            {
+                countingIndexCache = MissionCountingFlight.BuildIndexById(
+                    committed, EffectiveState.CurrentSupersedesOrEmpty());
+                countingIndexSource = committed;
+                countingIndexCount = committed.Count;
+                countingIndexFrame = missionViewCacheFrame;
+            }
+            return countingIndexCache;
+        }
 
         // Returns the cached composition-over-time root nodes for a tree (built from the same
         // MissionStructure that GetMissionView caches, kept as long as it is).
@@ -412,6 +452,9 @@ namespace Parsek
                 : "with " + d.PartnerVesselName + " (mission '" + d.PartnerMissionName + "')";
         }
 
+        private MissionThroughLineView CountingView(RecordingTree tree, MissionCountingFlight flight)
+            => flight.AnyReplaced ? MissionThroughLineBuilder.Build(flight.Structure) : GetMissionView(tree).view;
+
         // Returns the cached T2.2 flattened per-vessel rows for a tree (built from the same
         // composition roots that GetCompositionRoots caches, kept as long as they are). The dock-partner
         // resolver names same-tree Dock / Board boundaries in the inline event phrase
@@ -422,7 +465,8 @@ namespace Parsek
             RefreshMissionCachesForFrame();
             if (!vesselRowsCache.TryGetValue(tree.Id, out var rows))
             {
-                var (structure, view) = GetMissionView(tree);
+                MissionCountingFlight flight = GetCountingFlight(tree);
+                MissionThroughLineView view = CountingView(tree, flight);
                 Dictionary<string, string> vesselNames = GetVesselNames(tree);
                 // The naming pass's partner legs: another mission's vessel that joined this
                 // flight, or its half after an undock, draws beside the vessel it joined or
@@ -431,7 +475,7 @@ namespace Parsek
                 HashSet<string> partnerLegIds = vesselNamingCache.PartnerLegIds(tree.Id);
                 // The one shared entry the Mission Profile builds its lines through too.
                 rows = MissionVesselRowBuilder.BuildForMission(
-                    GetCompositionRoots(tree), structure, view, vesselNames, partnerLegIds);
+                    flight.RowRoots(GetCompositionRoots(tree)), flight.Structure, view, vesselNames, partnerLegIds);
                 vesselRowsCache[tree.Id] = rows;
             }
             return rows;
@@ -479,10 +523,11 @@ namespace Parsek
             RefreshMissionCachesForFrame();
             if (!summaryFactsCache.TryGetValue(tree.Id, out MissionPresentation.MissionSummaryFacts facts))
             {
-                var (structure, view) = GetMissionView(tree);
-                var compRoots = GetCompositionRoots(tree);
+                MissionCountingFlight flight = GetCountingFlight(tree);
+                MissionThroughLineView view = CountingView(tree, flight);
+                List<MissionCompositionNode> compRoots = flight.RowRoots(GetCompositionRoots(tree));
                 GetVesselNames(tree); // primes the partner legs the vessel count leaves out
-                facts = MissionPresentation.ComputeSummaryFacts(structure, view, compRoots,
+                facts = MissionPresentation.ComputeSummaryFacts(flight.Structure, view, compRoots,
                     vesselNamingCache.PartnerLegIds(tree.Id));
                 // T2.1: the narrative body path, from the SAME primary vessel the terminal word
                 // came from (composition roots[0]) - deriving the two halves of one sentence
@@ -595,7 +640,8 @@ namespace Parsek
                     loopUnitSetCache = MissionLoopUnitBuilder.Build(
                         MissionStore.Missions, RecordingStore.CommittedTrees,
                         RecordingStore.CommittedRecordings, autoLoopIntervalSeconds,
-                        FlightGlobalsBodyInfo.Instance, tbrMode, forceFaithful);
+                        FlightGlobalsBodyInfo.Instance, tbrMode, forceFaithful,
+                        supersedes: EffectiveState.CurrentSupersedesOrEmpty());
                 }
                 finally
                 {
@@ -620,14 +666,16 @@ namespace Parsek
                 return null;
 
             DockEventGraph graph = GetDockEventGraph();
-            int fingerprint = ForeignLinkFingerprint(mission);
+            // The rows read the supersede state too; the graph and the links do not move with it.
+            int fingerprint = unchecked(
+                ForeignLinkFingerprint(mission) * 397 ^ EffectiveState.CurrentSupersedeStateVersion());
             if (digestCache.TryGetValue(mission.Id, out DigestCacheEntry entry)
                 && ReferenceEquals(entry.Graph, graph)
                 && entry.LinkFingerprint == fingerprint)
                 return entry.Rows;
 
             List<MissionEventRow> rows = MissionEventDigest.Build(
-                graph, tree, mission, ResolvePartnerMissionName, ResolvePartnerMissionId);
+                graph, tree, mission, ResolvePartnerMissionName, ResolvePartnerMissionId, GetCountingFlight(tree));
             digestCache[mission.Id] = new DigestCacheEntry
             {
                 Graph = graph,
@@ -731,7 +779,7 @@ namespace Parsek
 
             var windows = MissionMemberWindows.ComputeTrimmedMemberWindows(
                 view, GetCompositionRoots(tree), committed, mission.ExcludedIntervalKeys,
-                null, out _, out _);
+                GetCountingIndex(committed), out _, out _);
 
             double min = double.PositiveInfinity;
             foreach (var w in windows.Values)

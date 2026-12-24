@@ -159,9 +159,7 @@ route entries besides those:
   (`origin-span-mismatch`); filed with #3296, fixed 2026-12-21 (73af523d). Its lane is owed and needs a fixture whose transport docks twice
   at its depot origin (none committed).
 - ~~`ROUTE-VISIT-EARLY-DOCK-RENDER`~~: fixed 2026-12-21, the second docked stretch kept 2026-12-22.
-- `ROUTE-REDOCK-STATION-LEG-DRAWN`: the station's leg between two docks at it is drawn over the real
-  station when the station is the dominant vessel.
-- `ROUTE-TRIM-REDOCK-STATION-LINE-CUT`: a trimmed start still loses the second docked stretch there.
+- ~~`ROUTE-REDOCK-STATION-LEG-DRAWN`~~, ~~`ROUTE-TRIM-REDOCK-STATION-LINE-CUT`~~: fixed 2026-12-24.
 - ~~`ROUTE-LAST-LEG-CUT-BY-NEAREST-UNDOCK`~~: fixed 2026-12-22 as `ROUTE-LONG-LAST-STAY-CUTS-HOP`.
 - ~~`REAIM-S4-DELIVERY-OFFSET-COLD-CACHE`~~: fixed 2026-12-19 on branch
   `claude/reaim-turn-provider-1797695123` (the re-aim resolver builds an undrawn window's answer on
@@ -385,7 +383,7 @@ Instant docks (plan `plan-route-instant-docks.md` section 1, O1 to O11):
 
 - 2026-12-13: docked time does not count in a run, loading is instant; the window change first;
   docked time is a wait place the schedule may use.
-- 2026-12-19: the 10 s pause comes once per ground stop, not per dock (built per dock, todo
+- 2026-12-19: the 10 s pause comes once per ground stop, not per dock (built 2026-12-24, todo
   `ROUTE-GROUND-PAUSE-PER-DOCK`).
 - 2026-12-16: a ground stop pauses about 10 s (chosen over the recommended "leaves at once"); a
   station stop waits for the station's lap; a dock with no cargo is a stop like any other; every
