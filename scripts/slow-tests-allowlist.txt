@@ -34,6 +34,8 @@
 # The multiplayer line's sweep of every committed trajectory file against its manifest stays
 # pinned: it decodes the whole corpus itself on purpose, so FixtureCorpus cannot share the work.
 Parsek.Tests.TrajectoryCodecFixtureIdentityTests.EveryCommittedTrajectoryFixture_DecodesAsTheManifestPins	14.72
+# 2026-12-24: one play of the lane RACE-6 waits for the exchange's own seconds, and the second share adds a sync.
+Parsek.Tests.Race.Race6LaneLogTests.ASecondShareOfTheFlight_IsGreenOnlyWhenItsFilesWereCopied	10.4
 # 2026-12-24: a flight past Eve to Moho is searched over 20 years of launches for each of its rows.
 Parsek.Tests.LoopRules.ForgedSaveTests.TheSave_ReadBack_PlaysAsTheFlightInMemory(preset: "forged-kerbin-past-eve-moho", host: "pad-runway-pair", route: False)	19.5
 Parsek.Tests.LoopRules.ForgedMatrixTests.AFlight_BreaksOnlyTheRulesItsRowNames(key: "fits-no-rule loop kerbin-past-eve-moho")	13.2
