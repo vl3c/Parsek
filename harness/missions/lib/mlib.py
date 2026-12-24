@@ -29326,6 +29326,12 @@ class M3Params:
     depart_offset: float          # recorded seam-1 UT - recording start UT
     arrive_offset: float          # recorded seam-2 UT - recording start UT
     park_offset: float            # recorded parked-tail UT - recording start UT
+    # How much later than the even step launch 0 shows those moments: a loop between planets leaves some days
+    # off its even step and flies a little shorter or longer, each window its own (docs/dev/route-and-loop-rules.md,
+    # G7), and may wait at the target. 0 is a loop that keeps the even step.
+    departs_later: float = 0.0
+    arrives_later: float = 0.0
+    parks_later: float = 0.0
     loop_interval_seconds: float = 0.0   # 0 = leave the mission's interval alone
     dwell_lead: float = 120.0     # arrive this many game-s BEFORE each window
     dwell_hold: float = 300.0     # game-s of 1x; must SPAN the window
@@ -29385,6 +29391,9 @@ def m3_params_from_dict(params: Dict) -> M3Params:
         depart_offset=float(params.get("departOffsetSeconds", 0.0)),
         arrive_offset=float(params.get("arriveOffsetSeconds", 0.0)),
         park_offset=float(params.get("parkOffsetSeconds", 0.0)),
+        departs_later=float(params.get("departsLaterSeconds", 0.0)),
+        arrives_later=float(params.get("arrivesLaterSeconds", 0.0)),
+        parks_later=float(params.get("parksLaterSeconds", 0.0)),
         loop_interval_seconds=float(params.get("loopIntervalSeconds", 0.0)),
         dwell_lead=float(params.get("dwellLeadSeconds", 120.0)),
         dwell_hold=float(params.get("dwellHoldSeconds", 300.0)),
@@ -29488,9 +29497,15 @@ def _m3_window_ut(state: M3State, offset: float) -> float:
     uncompressed formula walks straight into the inter-cycle tail (V24W, run
     2026-08-25_1415: three windows, zero ghosts). Every window, every jump
     target and every stair guard goes through here, so there is exactly one
-    place where a recorded offset becomes a live UT."""
+    place where a recorded offset becomes a live UT.
+
+    On top of that come the seconds launch 0 shows that moment off its even step
+    (`departs_later` / `arrives_later` / `parks_later`), 0.0 for a loop on it."""
     compressed, _inside = m3_compress_offset(offset, state.loiter_cuts)
-    return (state.anchor_ut or 0.0) + compressed
+    later = (state.params.departs_later if offset < state.params.arrive_offset
+             else state.params.arrives_later if offset < state.params.park_offset
+             else state.params.parks_later)
+    return (state.anchor_ut or 0.0) + compressed + later
 
 
 def _m3_optional_seam_float(snapshot: TelemetrySnapshot, key: str
