@@ -267,7 +267,8 @@ it (and no other axis may be used: the path would leave its ground). So a hidden
 | Moho, landing directly | 84 and 176 | 10 and 42 |
 
 **What happens to a flight that is already running.** Decided for routes (12-19): while its station is moved, the run holds and no
-route ship is shown. A loop flies on, to a ghost of the station (12-24 11:16). Proposed: a ship under way keeps the plan it left with; when the station is back in
+route ship is shown. A loop flies on, to a ghost of the station (12-24 11:16). Proposed: a ship under way keeps the plan it left with (built for
+loops to a station round a moon: launch time and wait stay, and the ship flies to where the station would have been); when the station is back in
 time, it docks. Proposed too: a station is found by the part that was docked to, also when it hangs on a bigger ship. When a save is loaded with other
 planets, a flight whose bodies are missing or go round something else stops and says why; when only numbers differ, it is planned with the new ones.
 

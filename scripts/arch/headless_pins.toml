@@ -8,13 +8,13 @@
 # [coupling] records the facts.toml lists the leaks were measured under, and the
 # DLL-free suite reds when facts.toml differs or the declared modules change without
 # a re-pin, so widening the inert list is a deliberate diff here.
-# 388 leaks in 5 modules.
+# 390 leaks in 5 modules.
 # Pinned from Parsek.dll 2026-12-24
 
 # The measure at this pin, which the README section prints (not gated against a build).
 [measured]
-leaks = 388
-leaking_methods = 184
+leaks = 390
+leaking_methods = 186
 seams = 82
 top_things = [
     { thing = "game:CelestialBody", count = 82 },
@@ -32,11 +32,11 @@ modules = [
     { name = "Core", headless = true, methods = 315, reachMethods = 16, directMethods = 6, instructions = 15842, reachInstructions = 911, directInstructions = 264, leaks = 14 },
     { name = "LogIO", headless = false, methods = 298, reachMethods = 19, directMethods = 10, instructions = 10703, reachInstructions = 1323, directInstructions = 782 },
     { name = "Trajectory", headless = true, methods = 407, reachMethods = 63, directMethods = 50, instructions = 28083, reachInstructions = 5187, directInstructions = 2247, leaks = 80 },
-    { name = "Missions", headless = true, methods = 2282, reachMethods = 245, directMethods = 66, instructions = 187367, reachInstructions = 43002, directInstructions = 5208, leaks = 194 },
+    { name = "Missions", headless = true, methods = 2287, reachMethods = 247, directMethods = 68, instructions = 187555, reachInstructions = 43070, directInstructions = 5216, leaks = 196 },
     { name = "Timeline", headless = true, methods = 127, reachMethods = 11, directMethods = 0, instructions = 9678, reachInstructions = 2472, directInstructions = 0, leaks = 5 },
     { name = "GameActions", headless = false, methods = 2938, reachMethods = 576, directMethods = 268, instructions = 206367, reachInstructions = 63221, directInstructions = 32685 },
     { name = "SwitchIntent", headless = false, methods = 96, reachMethods = 24, directMethods = 5, instructions = 9346, reachInstructions = 2963, directInstructions = 115 },
-    { name = "Logistics", headless = false, methods = 1750, reachMethods = 309, directMethods = 103, instructions = 157776, reachInstructions = 50173, directInstructions = 15285 },
+    { name = "Logistics", headless = false, methods = 1750, reachMethods = 309, directMethods = 103, instructions = 157777, reachInstructions = 50174, directInstructions = 15285 },
     { name = "Recording", headless = false, methods = 4645, reachMethods = 1030, directMethods = 666, instructions = 364436, reachInstructions = 119826, directInstructions = 70626 },
     { name = "Reaim", headless = true, methods = 837, reachMethods = 102, directMethods = 45, instructions = 57673, reachInstructions = 19017, directInstructions = 8451, leaks = 95 },
     { name = "MapRender", headless = false, methods = 860, reachMethods = 135, directMethods = 57, instructions = 36481, reachInstructions = 12509, directInstructions = 7000 },
@@ -204,6 +204,7 @@ leaks = [
     "Parsek.FlightGlobalsBodyInfo::ReadStationOrbitCore -> game:Vessel",
     "Parsek.FlightGlobalsBodyInfo::ReadTourBodyCore -> game:CelestialBody",
     "Parsek.FlightGlobalsBodyInfo::ReadTourBodyCore -> game:Orbit",
+    "Parsek.FlightGlobalsBodyInfo::ReadUniversalTimeCore -> game:Planetarium",
     "Parsek.FlightGlobalsBodyInfo::ReferenceBodyName -> game:CelestialBody",
     "Parsek.FlightGlobalsBodyInfo::ReferenceBodyName -> game:UnityEngine.Object",
     "Parsek.FlightGlobalsBodyInfo::RotationPeriod -> game:CelestialBody",
@@ -217,6 +218,7 @@ leaks = [
     "Parsek.FlightGlobalsBodyInfo::TryGetVesselOrbit -> game:Vessel",
     "Parsek.FlightGlobalsBodyInfo::TryHoldBetweenScenes -> call:Parsek.LiveStationVessels::GameHasStation",
     "Parsek.FlightGlobalsBodyInfo::TryHoldBetweenScenes -> call:Parsek.LiveStationVessels::SceneHasVessels",
+    "Parsek.FlightGlobalsBodyInfo::get_NowUT -> game:Planetarium",
     "Parsek.ListedLaunches::PlanetTurnSeconds -> call:Parsek.GhostPlaybackLogic::ComputeScheduledBodyFixedShiftSeconds",
     "Parsek.Mission::Load -> call:Parsek.Recording::ResolveLocalizedName",
     "Parsek.MissionControlStockAnnotation::ComposeDetailText -> call:Parsek.StockUiText::ResolveStockKey",

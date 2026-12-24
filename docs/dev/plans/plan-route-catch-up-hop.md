@@ -344,6 +344,12 @@ it; a ship left on one orbit goes on alone; a stage that comes down on the plane
 **Drawing.** `LoopPathTurn.From(leaveUT)` changes the turn at the wait, and `PathWait` carries the ship round while the clock stands. A head placed for the time
 after the wait is turned back into one flown at the game's time, so map lines, markers, Tracking Station and flight view ask the same `LoopTurnBack`.
 
+**A launch that has left** keeps its launch time and its wait when the station's orbit reads differently, for routes by the
+chain's base and for loops by the launches of the last build (`StationLaunchCommitment`, told from those still to come by the
+build's clock, `ILaunchClock`). Only the later launches are found again, never before now. A ship that no longer meets the moved
+station flies on to where the station would have been: it is not drawn across to it. Every load forgets a loop's launches and finds them again.
+LP-13's first flight showed the fault: every jump in time moved the loaded station along its orbit, and a ship in the air with it.
+
 **Lines.** `meets its station round <moon>: [...] firstLaunch=...` and `is not timed to a station round a moon: <reason>`.
 
 | Fixture | Before | Now |

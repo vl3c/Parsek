@@ -189,7 +189,7 @@ namespace Parsek
             if (ladderLaunches.Count == 0 || LadderIsParked)
                 return false;
             // Only a route re-bases its chain; a player's loop counts from its anchor for good.
-            int cap = ladder.DestinationPid != 0u ? StationLadder.MaxLaunchesFromBase : MissionPeriodicity.MaxScheduleSteps;
+            int cap = ladder.DestinationPid != 0u && !ladder.IsLoop ? StationLadder.MaxLaunchesFromBase : MissionPeriodicity.MaxScheduleSteps;
             if (ladderLaunches.Count >= cap)
             {
                 if (!ladderCapWarned)
@@ -409,11 +409,12 @@ namespace Parsek
         // while the announced launches have all flown: the clock then jumped past the whole list
         // in one tick, and the runs that follow it are owed at their own times. A chain that can
         // park has no such list to tell from: past the announced launches it may have stood still
-        // for long, and no run is owed for that time.
+        // for long, and no run is owed for that time. A loop owes nothing: past its announced launches
+        // it goes on from the last one, as every later build from its anchor does.
         private double LadderEarliest(double due)
         {
             bool stillToCome = commitmentReleased || (committedLaunches == null && ladderBuiltBase.Set)
-                || (ladder.Parks && ladderPinIndex >= (committedLaunches?.Count ?? 0));
+                || (ladder.Parks && !ladder.IsLoop && ladderPinIndex >= (committedLaunches?.Count ?? 0));
             return stillToCome && ladderBuildUT > due ? ladderBuildUT : due;
         }
 
@@ -1125,6 +1126,11 @@ namespace Parsek
         {
             leftoverSeconds = double.NaN;
             if (!TryGetLadderLaunch(cycleIndex, out LadderLaunch l))
+                return false;
+            // A ship on its way when its station was moved round its orbit flies on to where the station
+            // would have been: it is not drawn across to a place it does not reach.
+            if (LadderMeeting != null
+                && !(Math.Abs(l.DestinationErrorSeconds) <= ladder.Strict[0].ToleranceSeconds + LaterDockMetSlackSeconds))
                 return false;
             leftoverSeconds = l.DestinationErrorSeconds;
             return true;

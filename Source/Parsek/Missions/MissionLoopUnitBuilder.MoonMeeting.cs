@@ -194,20 +194,32 @@ namespace Parsek
             {
                 double spacing = request.CadenceSeconds;
                 IReadOnlyList<StationCommittedLaunch> pins = null;
+                double nowUT = double.NaN;
+                string chain = null;
+                bool isLoop = !mission.IsRouteOwned;
                 if (chainGoesOn)
                 {
+                    nowUT = mission.RouteLadderBuildUT;
                     pins = StationLaunchCommitment.For(mission.Id, spacing);
                     if (pins == null && mission.RouteLadderNextSet)
                         pins = new[] { mission.RouteLadderNext };
                 }
+                else if (isLoop && request.Bodies is ILaunchClock clock && !double.IsNaN(clock.NowUT))
+                {
+                    // The station's reading changes when it is pushed: a ship that has left flies on as it
+                    // left, only the launches still to come are found again.
+                    nowUT = clock.NowUT;
+                    chain = StationLaunchCommitment.LoopChain(request.Extraction.UT0, request.ReferenceUT);
+                    pins = StationLaunchCommitment.For(mission.Id, spacing, chain);
+                }
                 if (StationLadder.TryBuildOverheadSchedule(
                         station, meeting, request.Extraction.UT0, request.ReferenceUT, out MissionRelaunchSchedule sched, spacing,
                         pins, chainGoesOn ? mission.RouteLadderBase : default, mission.Id,
-                        chainGoesOn ? mission.RouteLadderBuildUT : double.NaN, spanSeconds: request.Span))
+                        nowUT, spanSeconds: request.Span, isLoop: isLoop))
                 {
-                    if (request.Settings.AnnouncesLaunches && chainGoesOn && !double.IsNaN(mission.RouteLadderBuildUT)
-                        && double.IsNaN(mission.LoopTrueWindowsFromUT))
-                        StationLaunchCommitment.Publish(mission.Id, spacing, sched.ResolvedStationLaunches);
+                    if (request.Settings.AnnouncesLaunches && !double.IsNaN(nowUT)
+                        && (isLoop || double.IsNaN(mission.LoopTrueWindowsFromUT)))
+                        StationLaunchCommitment.Publish(mission.Id, spacing, sched.ResolvedStationLaunches, chain);
                     launch.PhaseLocked = true;
                     launch.RelaunchSchedule = sched;
                     launch.PhaseAnchorUT = sched.IsPendingNoLaunch ? sched.NoLaunchScannedUntilUT : sched.FirstLaunchUT;

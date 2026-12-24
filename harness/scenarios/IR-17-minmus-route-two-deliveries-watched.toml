@@ -7,7 +7,7 @@ tier = "operator"
 #
 # AUTHORED 2026-12-24. First flight `2026-12-24_1042` INVALID(driver-gate): the save's flight was not sealed,
 # so no route could be made of it. With the SealSlot step it passed the same day (`2026-12-24_1120`), on the launches
-# before the wait in the low orbit (todo MOON-TURN); owed again on the new ones.
+# before the wait in the low orbit (todo MOON-TURN), and `2026-12-24_1321` PASS on the new ones (38d14b4c9).
 #
 # WHAT IS NEW HERE. IR-5 pins a delivery to the Mun, whose orbit is round and level. Minmus goes round
 # at a tilt of 6 degrees, 25 times slower than Kerbin turns, and no lane delivers there. The route is
@@ -42,7 +42,7 @@ tier = "operator"
 # =====================================================================================
 description = "IR-17 a supply route from Kerbin's ground to a station round Minmus delivers twice (plan T5.7b, todo ROUTES-FINISH-1-0-6 B7): on minmus-station-recorded the route is made in the game, its first dock at UT 1342895.38 is watched from the station and its second at 2420684.31 comes at warp; 60 LiquidFuel each time, to a station whose pid changed at the recorded undock."
 instanceProfile = "stock-minimal"
-tags = ["logistics", "route-delivery", "live-state", "warp", "minmus", "station", "IR-17", "pending-flight"]
+tags = ["logistics", "route-delivery", "live-state", "warp", "minmus", "station", "IR-17", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/minmus-station-recorded"

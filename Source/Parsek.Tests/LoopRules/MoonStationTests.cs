@@ -395,6 +395,63 @@ namespace Parsek.Tests.LoopRules
             }
         }
 
+        // LP-13's first flight (2026-12-24_1308): the ship the player flew nearly on the station's orbit had the station loaded,
+        // and every jump in time moved both along it.
+        /// <summary>A station moved along its orbit moves no ship that has left: its launch, its wait and its place stay as they
+        /// were, before the wait, in it and after it. The launches still to come meet the station where it is now, and none
+        /// of them starts in the past.</summary>
+        [Theory]
+        [InlineData("minmus-station-recorded", 0.5, 1700.0)]
+        [InlineData("minmus-station-recorded", 1.5, -1700.0)]
+        [InlineData("minmus-station-recorded", 3.0, 400.0)]
+        [InlineData("kerbin-ground-mun-station", 0.5, -900.0)]
+        [InlineData("kerbin-ground-mun-station", 1.5, 900.0)]
+        [InlineData("kerbin-ground-mun-station", 3.0, 30.0)]
+        public void AShipOnItsWay_FliesOnAsItLeft_WhenItsStationIsMoved(string name, double when, double aheadSeconds)
+        {
+            LoopFlight l = Play(name, false);
+            MoonMeeting meeting = Meeting(l);
+            LadderLaunch before0 = LaunchOf(l, 0), before1 = LaunchOf(l, 1);
+            double wait = before1.Circling.Seconds, leave = before1.LaunchUT + meeting.LowOrbit.LeaveUT - l.Unit.SpanStartUT;
+            double rest = l.Unit.SpanEndUT - meeting.LowOrbit.LeaveUT;
+            // 0.5: on its way up; 1.5: in the middle of the wait; 3: on its way to the moon.
+            double now = when < 1.0 ? before1.LaunchUT + when * (leave - before1.LaunchUT)
+                : when < 2.0 ? leave + (when - 1.0) * wait : leave + wait + 0.4 * rest;
+            Vector3d Place(LoopFlight f, double ut)
+            {
+                ProbeGhost g = new ReplayProbe(f).Flight(ut).First(x => x.Placed && x.Cycle == 1
+                    && f.Committed[x.Member].VesselPersistentId == meeting.LowOrbit.Ship);
+                return g.Pos;
+            }
+            var times = new[] { now + 1.0, leave + wait - 1.0, leave + wait + 0.6 * rest }.Where(t => t > now).ToArray();
+            Vector3d[] was = times.Select(t => Place(l, t)).ToArray();
+
+            for (int again = 0; again < 3; again++)
+            {
+                world.PushStationsAlong(aheadSeconds);
+                l.BuildAgain(now + again);
+                Assert.True(l.Refusal == null, l.Refusal);
+                Meeting(l);
+                foreach (LadderLaunch old in new[] { before0, before1 })
+                {
+                    LadderLaunch kept = LaunchOf(l, old.Cycle);
+                    Assert.Equal(old.LaunchUT, kept.LaunchUT);
+                    Assert.Equal(old.Circling.Seconds, kept.Circling.Seconds);
+                }
+                for (int i = 0; i < times.Length; i++)
+                    Assert.InRange((Place(l, times[i]) - was[i]).magnitude, 0.0, 0.01);
+                // It does not slide across to a station it no longer meets.
+                if (Math.Abs(aheadSeconds) >= 400.0)
+                    Assert.False(l.Unit.RelaunchSchedule.TryGetStationLeftoverSeconds(1, out _));
+                for (long c = 2; c < 6; c++)
+                {
+                    LadderLaunch next = LaunchOf(l, c);
+                    Assert.InRange(next.DestinationErrorSeconds, -1e-3, 1e-3);
+                    Assert.True(next.LaunchUT >= now + again && next.LaunchUT >= LaunchOf(l, c - 1).LaunchUT + l.Unit.SpanEndUT - l.Unit.SpanStartUT);
+                }
+            }
+        }
+
         private sealed class OpenRoute : IRouteRuntimeEnvironment
         {
             public bool TryResolveEndpoint(RouteEndpoint endpoint, out string reason) { reason = ""; return true; }

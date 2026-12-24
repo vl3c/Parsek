@@ -217,8 +217,9 @@ namespace Parsek.Tests
                 dry.Env.Install();
                 lines.Clear(); // what reading the fixture wrote
                 dry.Fly(steps);
-                // The window planner's own diagnostics are half the log, and no route pattern reads them.
-                return string.Join("\n", lines.Where(l => !Regex.IsMatch(l, @"\[(?:VERBOSE|INFO)\]\[(?:Reaim|Mission)"))) + "\n";
+                // The window planner's own diagnostics and the chain bases of a Mun route's 320 runs are half the log,
+                // and no route pattern reads them.
+                return string.Join("\n", lines.Where(l => !Regex.IsMatch(l, @"\[(?:VERBOSE|INFO)\]\[(?:Reaim|Mission|Route\] (?:Route ladder base|PartnerGate):)"))) + "\n";
             }
         }
 
