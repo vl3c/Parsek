@@ -5,7 +5,8 @@ tier = "operator"
 # DKN-7: A RECORDED TUG DOCKS WITH A STATION, THE PLAYER GOES TO A THIRD SHIP, AND THE PAIR PARTS BY ITSELF
 # (todo ROUTE-BACKGROUND-UNDOCK-NOT-READ).
 #
-# AUTHORED 2026-12-24, NEVER FLOWN.
+# AUTHORED 2026-12-24. Run 2026-12-24_2231 stopped at a switch click to the tug 3 s after the load: stock
+# refuses one while the ship just loaded still reads an acceleration. The load now puts the player in the tug.
 #
 # THE DEFECT. The background recorder wrote every parting as a joint break. The undock of a pair nobody
 # flies was no Undock in the saved flight, the open window of the dock was never closed and no supply
@@ -16,7 +17,7 @@ tier = "operator"
 #   (pid 2710524000) drifting onto the station at 0.15 m/s; the ports close about UT 405 and the pair
 #   keeps the station's pid. DKN-2 records the watcher, DKN-3 and DKN-5 undock the ship they fly.
 #
-# THE ROUTE, no mission: switch to the tug and record it, wait at 1x to UT 425 (docked), switch to the
+# THE ROUTE, no mission: load into the tug and record it, wait at 1x to UT 425 (docked), switch to the
 # watcher, undock the pair beside it, wait 15 s, then the scene exit with autoMerge on commits.
 #
 # A RED MEANS: `type=JointBreak` or no `Background undock:`: the undock was not read as one.
@@ -39,7 +40,7 @@ craft = []
 [driver]
 kind = "seam"
 steps = [
-  { cmd = "LoadGame",                 args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "LoadGame",                 args = { save = "${runSave}", name = "persistent", focusPid = "2710524000" }, expect = "OK", budget = 300 },
   { cmd = "StopRecording",                                                                     expect = "OK" },
   { cmd = "DiscardTree",                                                                       expect = "OK" },
   { cmd = "SetSetting",               args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
@@ -47,7 +48,6 @@ steps = [
   { cmd = "SetSetting",               args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
   { cmd = "SetSetting",               args = { name = "autoMerge", value = "true" },           expect = "OK" },
   { cmd = "SetSetting",               args = { name = "verboseLogging", value = "true" },      expect = "OK" },
-  { cmd = "SimulateStockSwitchClick", args = { pid = "2710524000" },                           expect = "OK", budget = 120 },
   { cmd = "StartRecording",                                                                    expect = "OK", budget = 180 },
   { cmd = "WarpToUT",                 args = { ut = "425", maxRate = "1" },                    expect = "OK", budget = 240 },
   { cmd = "MissionMark",              args = { label = "dkn7-docked" },                        expect = "OK" },
@@ -100,7 +100,7 @@ forbidden = [
 ]
 
 [runtime]
-# LoadGame 300, the start 180, the three waits 480, two switches, the exit and the save 120 each, and the
+# LoadGame 300, the start 180, the three waits 480, the switch, the exit and the save 120 each, and the
 # synchronous steps' own allowance.
 budgetSeconds = 3000
 
