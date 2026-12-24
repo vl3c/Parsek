@@ -210,8 +210,10 @@ moves to 5.2.
 
 ### 5.1 Waiting for his answer
 
-Nothing that stops the work. The questions asked later, when their step starts, are at the end of
-`plans/plan-one-launch-planner.md` section 6; those of the paused design review stay in
+Four questions and one list of small confirmations, each with a recommendation: part B2 of
+`research/route-and-loop-edge-cases-2026-12-23.md` (worked out 2026-12-24). The recommended answers are written as
+"One general rule (proposed)" in `route-and-loop-rules.md` and flown by the simulator, marked "proposed" there. The other
+questions asked later, when their step starts, are at the end of `plans/plan-one-launch-planner.md` section 6; those of the paused design review stay in
 `plans/plan-design-review-2026-12-23.md`.
 
 ### 5.2 Replaced
