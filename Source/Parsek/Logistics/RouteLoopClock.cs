@@ -824,13 +824,13 @@ namespace Parsek.Logistics
                 || GhostPlaybackLogic.CarriesStaticCuts(unit);
         }
 
-        // Game seconds from a launch of a closed-form unit to its dock: the recorded distance
-        // less the static cuts before the dock. The recorded distance to the bit without cuts,
+        // Game seconds from a launch to its dock, holds not counted: the recorded distance
+        // less the cuts before the dock (whole turns round the Sun can be years). The recorded distance to the bit without cuts,
         // or when the cuts leave nothing to play (the span clock ignores those).
         private static double PlayedSecondsToDock(GhostPlaybackLogic.LoopUnit unit, double recordedDockUT)
         {
             double recorded = recordedDockUT - unit.SpanStartUT;
-            if (!GhostPlaybackLogic.CarriesStaticCuts(unit)
+            if (unit.LoiterCuts == null || unit.LoiterCuts.Count == 0
                 || GhostPlaybackLogic.TotalCutLength(unit.LoiterCuts) >= unit.SpanEndUT - unit.SpanStartUT)
                 return recorded;
             return GhostPlaybackLogic.CompressSpanUT(recordedDockUT, unit.LoiterCuts) - unit.SpanStartUT;

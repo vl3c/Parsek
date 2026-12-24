@@ -1,0 +1,80 @@
+schema = 1
+id = "NCF-3-database-reload-no-fixes"
+# STOCK KSP WITHOUT KSPCommunityFixes (todo NEXT-TESTS-TO-BUILD-2026-11-11). AUTHORED
+# 2026-12-24, NEVER FLOWN. The profile `stock-nofixes` carries only Harmony, ModuleManager,
+# ClickThroughBlocker, ToolbarControl, Parsek and the test stack; provision it from the same
+# worktree as stock-minimal (run.py admits it only on a byte-identical Parsek.dll).
+#
+# CHEATDB-1's steps, host and tokens, unchanged (a twin; when CHEATDB-1 moves, move this).
+# WHAT DIFFERS on this install: stock's own GameDatabase and PartLoader run the Alt+F12
+# Database reload to its end, where KSPCommunityFixes replaces the loader and stops stock's
+# with an exception it throws on purpose.
+#
+# READ ON THE FIRST FLIGHT: `otherExceptions=` (1 on CHEATDB-1, that intended stop; 0 is
+# expected here), `seconds=` (12.8 there; the cell waits up to 420) and the part count.
+#
+# THE INSTALL WITNESS: `Load(Assembly): KSPCommunityFixes` is KSP's own line for the plugin
+# it must NOT load; hit, the wrong install flew and the run proves nothing.
+#
+tier = "operator"
+description = "NCF-3 (todo NEXT-TESTS-TO-BUILD-2026-11-11): CHEATDB-1's Database reload with a Space Center ghost alive, on stock KSP without KSPCommunityFixes, so stock's own loader runs it."
+instanceProfile = "stock-nofixes"
+tags = ["NCF-3", "ingame-batch", "ksc-scene", "cheats", "database-reload", "no-community-fixes", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/kerbin-splashdown-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "DiscardTree",                                                     expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "MissionConfig", args = { tree = "c05c834cd2754892b4588e7ce9220c3f", loop = "true" }, expect = "OK" },
+  { cmd = "StartLoopPlayback", args = { tree = "c05c834cd2754892b4588e7ce9220c3f" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "21650" }, expect = "OK", budget = 300 },
+  { cmd = "SaveGame",   args = { name = "persistent" },                      expect = "OK" },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "DiscardTree",                                                     expect = "OK" },
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "21660", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "RunTests",   args = { category = "CheatMenuFollowUps" }, expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "scene-ksc", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 9, max = 10 }
+
+[expectations.logContracts]
+required = [
+  "missionconfig applied:",
+  "startloopplayback initiated:",
+  "loadgame complete scene=SPACECENTER save=.* game-loaded=true expected=SpaceCenter",
+  "ParsekKSC initialized, \\d+ committed recordings, [1-9]\\d* eligible for KSC ghost playback",
+  "BATCH_COMPLETE v1 total=2 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=CheatMenuFollowUps scene=SPACECENTER",
+  "\\[CheatMenuFollowUpsTest\\] Database reload done: .* parsekProblems=0 otherExceptions=[0-9]+",
+  "\\[CheatMenuFollowUpsTest\\] KSC ghosts rebuilt after reload: destroyed=[1-9][0-9]* rebuilt=[1-9]",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "Load\\(Assembly\\): [^\\r\\n]*KSPCommunityFixes",
+  "timejump refused reason=backward-jump",
+]
+
+[runtime]
+budgetSeconds = 1600
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

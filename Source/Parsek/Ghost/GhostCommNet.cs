@@ -66,6 +66,9 @@ namespace Parsek
         public bool SnapshotCanComm;
         /// <summary>The prefab transmitter is gated on a deploy animation (DeployFxModules).</summary>
         public bool DeployGated;
+        /// <summary>A deploy-gated antenna on a part with several deployables: the module index of the
+        /// events that move it (<see cref="PartStateSeeder.DeployEventModule"/>); null = every deploy event.</summary>
+        public int? DeployEventModule;
         /// <summary>Opaque range curve (a KSP DoubleCurve in the live shell; null in tests).</summary>
         public object RangeCurve;
         public object ScienceCurve;
@@ -690,14 +693,15 @@ namespace Parsek
         /// snapshot's own CanCommUnloaded decides.
         /// </summary>
         internal static bool DeployGatedCanCommAt(
-            uint partPid, IList<PartEvent> sortedEvents, double ut, bool snapshotCanComm)
+            uint partPid, IList<PartEvent> sortedEvents, double ut, bool snapshotCanComm, int? deployEventModule = null)
         {
             PartEventType? last = null;
             PartEventType? first = null;
             for (int i = 0; i < sortedEvents.Count; i++)
             {
                 PartEvent e = sortedEvents[i];
-                if (e.partPersistentId != partPid) continue;
+                if (e.partPersistentId != partPid
+                    || (deployEventModule.HasValue && e.moduleIndex != deployEventModule.Value)) continue;
                 if (e.eventType != PartEventType.DeployableExtended
                     && e.eventType != PartEventType.DeployableRetracted
                     && e.eventType != PartEventType.DeployableBroken)
@@ -724,7 +728,7 @@ namespace Parsek
                 GhostAntennaSpec a = spec.Antennas[i];
                 if (removed.Contains(a.PartPid)) continue;
                 bool canComm = a.DeployGated
-                    ? DeployGatedCanCommAt(a.PartPid, sortedEvents, ut, a.SnapshotCanComm)
+                    ? DeployGatedCanCommAt(a.PartPid, sortedEvents, ut, a.SnapshotCanComm, a.DeployEventModule)
                     : a.SnapshotCanComm;
                 if (!canComm) continue;
                 inputs.Add(new GhostAntennaPowerInput

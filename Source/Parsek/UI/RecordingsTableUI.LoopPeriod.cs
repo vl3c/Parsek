@@ -355,6 +355,7 @@ namespace Parsek
                         loopPeriodEditText = FormatLoopPeriodEditStartText(
                             rec.LoopIntervalSeconds, rec.LoopTimeUnit);
                         loopPeriodFocusedRi = ri;
+                        loopPeriodEditRecordingId = rec.RecordingId;
                         loopPeriodEditRect = default;
                         ParsekLog.Verbose("UI",
                             $"Recording '{rec.VesselName}' loop period edit started: " +
@@ -537,6 +538,16 @@ namespace Parsek
             }
             if (loopPeriodFocusedRi < 0 || loopPeriodFocusedRi >= committed.Count) { loopPeriodFocusedRi = -1; return; }
             var rec = committed[loopPeriodFocusedRi];
+            if (loopPeriodEditRecordingId != null && rec.RecordingId != loopPeriodEditRecordingId)
+            {
+                ParsekLog.Info("UI",
+                    $"Recording loop period edit dropped: row {loopPeriodFocusedRi} is now " +
+                    $"'{rec.VesselName}' ({rec.RecordingId}), opened on {loopPeriodEditRecordingId}");
+                loopPeriodFocusedRi = -1;
+                loopPeriodEditRect = default;
+                GUIUtility.keyboardControl = 0;
+                return;
+            }
             var ic = System.Globalization.CultureInfo.InvariantCulture;
             double parsed;
             bool storedUsable = !double.IsNaN(rec.LoopIntervalSeconds) && !double.IsInfinity(rec.LoopIntervalSeconds);

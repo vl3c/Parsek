@@ -4,7 +4,7 @@ Working with the tool (lanes, regenerating and viewing the pictures, what is saf
 
 Status: BUILT and in use since 2026-11-22. Phases P0 to P8 have flown; the lanes for stowed parts
 (PP-1, PP-2), states (PP-3, PP-4), stock plumes (PP-7) and motion (PP-14, PP-15) are armed. Of P9,
-reentry and splash have flown (FXC-1, SPL-1); the dust and burst lane PP-12 is not green yet and FXC-2
+reentry and splash have flown (FXC-1, SPL-1); the burst lane PP-12 is not green yet (its dust half was dropped, G.7 X7) and FXC-2
 was not made. `docs/dev/autotest-status.md` holds the state of every lane. The sections and appendices
 below keep the plan text they were built from. Rev 1 was reviewed by two clean-context reviewers
 (Opus 5.5 high, Fable 5.2 high); rev 2 folds their findings in (disposition table in Appendix A).
@@ -208,10 +208,30 @@ from `ShipConstruction.GetUniqueFlightID`, and vessel names `PartParity <caseId>
 `Part Showcase -` prefix, which switches on showcase-only ghost tweaks in `GhostVisualBuilder`).
 
 Per wave: spawn all; wait until each is `loaded && !packed` (20 s per case, else `spawn-timeout`);
-settle until no `Animation` on the real part is playing and 0.5 s has passed (cap 5 s, else
-`still-animating`, captured anyway and tagged); capture each case; destroy every ghost and its
+settle until no playing `Animation` can move the real part and 0.5 s has passed (cap 5 s, else
+`still-animating`, captured anyway and tagged; the held-animation rule is below); capture each case; destroy every ghost and its
 cloned materials; `Die()` every spawned vessel and wait until gone. Every K = 10 waves,
 `Resources.UnloadUnusedAssets()`, and one memory line in the wave log.
+
+Held animations (`PartParityAnimationHold`, 2026-12-24). `Animation.isPlaying` is true while any
+state is enabled, also one held at speed 0: stock's `ModuleAnimateGeneric`, `ModuleAnimateHeat`,
+`FXModuleAnimateThrottle` and `FXModuleAnimateRCS` keep theirs enabled at speed 0 for good and pose
+it by writing `normalizedTime`. Unity's pose is a function of the enabled states' clip, time, weight,
+layer, blend and wrap mode, so a playing animation counts as still when every enabled state has speed
+0 (or is a `ClampForever` one past the end it runs to) and all those inputs stayed identical for
+0.5 s and more than 5 frames. Speed 0 alone is not enough, because a module may still be moving the
+time. Anything else that plays keeps the 5 s cap. The state cases' settle after a press uses the same
+rule; the light, sun tracker and airbrake waits keep their own minimums. A release logs
+`settled on a held animation wait= ... states[...]` (Verbose), and the wave line counts
+`heldReleases=`.
+
+The settle probe (`settleProbe=true`, off by default, report-only) measures whether the cap could
+also end early for an animation that does move. For each case still moving it reads the part's local
+poses and material colours at 0.5 s and 0.7 s, photographs it at 0.7 s and again when the wait ends,
+and logs `settle probe <caseId>: ... sameLook= coverage=a/b maxShapeBlob=a/b ...` and per step
+`settle probe step label= cases= released= wrong= max...Delta= rendererDiffers=`. `released` counts
+the cases a "look unchanged for 0.2 s" rule would photograph at 0.7 s, `wrong` those whose look
+changed after it. It writes no file and changes no sidecar.
 
 A case vessel can die after it settled, while the cases before it in the wave capture (the
 mirrored `largepropeller` variant exploded on unpack in P3, a negative-scale collider). The capture
@@ -675,7 +695,7 @@ mismatches, every part case's verdict and reasons) beside each sweep.
 
 `PartParitySweep label=<label> [op=reset|run] [filter=<glob>] [source=<csv>] [skins=default|all|scaled]
 [views=required|all|<csv>] [tile=256..1024] [shard=<k>/<n>] [limit=<n>] [controls=true|false]
-[maxSeconds=<60..480>]`
+[maxSeconds=<60..480>] [settleProbe=true|false]`
 
 - Scene `RequiresFlight` with an orbiting active vessel (refusals for a landed or suborbital host).
 - In `DEFERRED_SEAM_VERBS`; the spec's step budget is at most 540 s (S8). A step answers OK
@@ -946,6 +966,8 @@ reference lane. The concrete P8 plan is Appendix E.
 | `Source/Parsek/TestCommands/PartParityImaging.cs` | Pure: the PNG encoder (`PartParityPng`), atlas and thumbnail (`PartParityImage`). |
 | `Source/Parsek/TestCommands/PartParityJsonReader.cs` | Pure: a minimal JSON reader, so each step rebuilds the manifest from the sidecars on disk. |
 | `Source/Parsek/TestCommands/PartParitySweepPlan.cs` | Pure: wave slots and the solo-wave cut, the settle rule, the controls' required outcomes and their judge, manifest summaries, the cleanup tokens. |
+| `Source/Parsek/TestCommands/PartParityAnimationHold.cs` | Pure: whether the animations a part still plays can move it (4.1). |
+| `Source/Parsek/TestCommands/PartParitySettleProbe.cs` | The report-only settle probe of 4.1 (`settleProbe=true`): pure timing, totals and lines + the live reading. |
 | `Source/Parsek/TestCommands/PartParityCaseAuthoring.cs` | Pure rules (`PartParityCaseRules`: exclusions, model urls, source, tags) + live enumeration, part node authoring (the variant in both keys, a B9 option's subtype) and the live skin read (`LiveSkinName`). |
 | `Source/Parsek/TestCommands/PartParitySkinRules.cs` | Pure (P3): the `skins=all` enumeration over ConfigNode part configs (`EnumerateSkinOptions`, `CaseKeys`), B9 authoring into the PART node, the snapshot read-back, the skin proof's request and flags (`skin-mismatch`, `skin-not-modelled:b9`, `skin-not-applied`), the reflection read of a B9 module's subtype, the per-step counts. |
 | `Source/Parsek/TestCommands/PartParityCapture.cs` | Live: camera, light rig, hide / render / read / restore (`PartParityCaptureMath` is its pure camera math). |
@@ -4628,7 +4650,15 @@ report-only, flown once on 2026-12-11 and not green yet), labels `pp12burst` (fx
 decouple, contexts = air, 2 run steps) and `pp12dust` (fx = dust, contexts = ground, 4 run
 steps), controls on, 480 s per step, `budgetSeconds = 4000`; step counts come from the throwaway
 P9-burst-dust flight of 2026-11-28 (`pb` 47 cases in one 220 s step, `pd` 117 cases over three
-steps of 250 to 320 s), each with one step of headroom. PP-13 (modded-restock) is not built. The
+steps of 250 to 320 s), each with one step of headroom. Changed 2026-12-24: `pp12dust` is gone from
+the lane and the budget is 1600 s. Its only flight read INVALID on `ctl-dust-real-vs-real`
+(`lateral`; the plateau capped with the coverage still moving 40569 to 54333 px), and that is the
+measure, not a short wait. Stock's `SurfaceFX` particles are few, faint and live about 15 s (10 s over
+water), so after one life the cloud is steady but its coverage at the 8/255 line still swings: in the
+rig's readings of 2026-11-28, 41 of 117 dust cases ended at the plateau cap. The window averages 16
+frames, 32 for that control, far less than one life, so two readings of the same dust are two
+different clouds. A repeatable reading needs about eight lives per wave, an hour for the label. The
+dust run stays in the seam for pictures (`contexts=ground fx=dust`). PP-13 (modded-restock) is not built. The
 module page, the regenerate tool and what is safe to delete: `harness/partparity/README.md`.
 
 Y1 design (2026-11-27; owner: "I would like if they looked like stock"; G.8 item 1, G.9 ruling 1).

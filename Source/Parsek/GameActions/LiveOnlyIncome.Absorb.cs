@@ -14,10 +14,12 @@ namespace Parsek
     //
     // Timelines. Every TimelineBreak (a time-travel load that kept the
     // ledger) starts a new timeline. A row belongs to the timeline it was captured on (the
-    // number of breaks captured before it) and to every later timeline whose break loaded a
-    // state at or after the moment it was earned (LedgerHeldWindow.CaptureMomentUT):
-    // a row earned before a break's loaded UT is history both sides share, one earned after it
-    // is that timeline's abandoned future.
+    // number of breaks captured before it) and to every later timeline whose loaded state was
+    // saved on it at or after the moment it was earned (LedgerHeldWindow.CaptureMomentUT), and
+    // to those made from that one the same way (TimelineBreak.IsOnTimeline): a row earned
+    // before the loaded UT is history both sides share, one earned after it is that timeline's
+    // abandoned future. A rewind to a save older than an earlier rewind goes back to the
+    // timeline that save was made on, and leaves out what was earned in between.
     //
     // The rule. Group the rows by reason and currency and walk them in walk order. Each
     // timeline keeps a running total of the rows that belong to it. A row credits the rise of
@@ -104,39 +106,6 @@ namespace Parsek
             }
         }
 
-        /// <summary>Pure: the timeline a row captured at <paramref name="captureSequence"/> was
-        /// captured on: the number of breaks recorded before it (0 when none).</summary>
-        internal static int TimelineOf(long captureSequence, IList<TimelineBreak> breaks)
-        {
-            int timeline = 0;
-            if (breaks == null)
-                return 0;
-            for (int i = 0; i < breaks.Count; i++)
-            {
-                if (breaks[i].CaptureHighWater < captureSequence)
-                    timeline = i + 1;
-            }
-            return timeline;
-        }
-
-        /// <summary>
-        /// Pure: a row captured on timeline <paramref name="own"/> and earned at
-        /// <paramref name="momentUT"/> belongs to timeline <paramref name="timeline"/>: it is
-        /// that timeline or a later one, and every break between them loaded a state at or
-        /// after the moment it was earned.
-        /// </summary>
-        internal static bool IsOnTimeline(double momentUT, int own, int timeline, IList<TimelineBreak> breaks)
-        {
-            if (timeline < own)
-                return false;
-            for (int j = own; j < timeline; j++)
-            {
-                if (breaks == null || j >= breaks.Count || !(momentUT <= breaks[j].UT))
-                    return false;
-            }
-            return true;
-        }
-
         /// <summary>
         /// Pure: the decision for every absorb row of <paramref name="sorted"/> (walk order) that
         /// does not credit its whole amount. Empty with no break: one timeline, every row
@@ -172,7 +141,7 @@ namespace Parsek
                     sums = new double[current + 1];
                     totals[key] = sums;
                 }
-                int own = TimelineOf(row.CaptureSequence, breaks);
+                int own = TimelineBreak.TimelineOf(row.CaptureSequence, breaks);
                 double moment = LedgerHeldWindow.CaptureMomentUT(row);
                 double before = MaxTotal(sums);
                 double otherBefore = MaxTotalExcept(sums, own);
@@ -185,7 +154,7 @@ namespace Parsek
                 bool opensPlan = isCost && paid[own] <= 0.0;
                 for (int t = own; t <= current; t++)
                 {
-                    if (!IsOnTimeline(moment, own, t, breaks))
+                    if (!TimelineBreak.IsOnTimeline(moment, own, t, breaks))
                         continue;
                     sums[t] += amount;
                     if (paid != null)
@@ -199,7 +168,7 @@ namespace Parsek
                 double absorbed = amount - credited;
                 if (!(absorbed > MinAmount))
                     continue;
-                bool paidOnThisTimeline = IsOnTimeline(moment, own, current, breaks)
+                bool paidOnThisTimeline = TimelineBreak.IsOnTimeline(moment, own, current, breaks)
                     && !row.ParsekAuthored && StockShadowTakeBack.IsInEra(row.CaptureSequence, eraStart);
                 decisions.Add(new LiveOnlyAbsorbDecision
                 {
@@ -209,7 +178,7 @@ namespace Parsek
                     Absorbed = absorbed,
                     TakeBack = paidOnThisTimeline ? absorbed : 0.0,
                     Timeline = own,
-                    OnCurrentTimeline = IsOnTimeline(moment, own, current, breaks),
+                    OnCurrentTimeline = TimelineBreak.IsOnTimeline(moment, own, current, breaks),
                     OwnTimelineTotal = sums[own],
                     OtherTimelineTotal = otherBefore,
                 });

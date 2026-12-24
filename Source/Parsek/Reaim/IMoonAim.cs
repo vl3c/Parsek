@@ -16,6 +16,10 @@ namespace Parsek.Reaim
         /// burn it may make.</summary>
         bool Meets(double arrivalShiftSeconds, double pathDeg);
 
+        /// <summary>Whether they can for any burn at all: for a launch that would jump at the planet's edge
+        /// otherwise.</summary>
+        bool Reaches(double arrivalShiftSeconds, double pathDeg);
+
         /// <summary>How many degrees further than the path the part at the moon turns.</summary>
         double MoonExtraDegrees(double pathDeg);
 
