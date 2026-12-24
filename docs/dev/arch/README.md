@@ -1122,7 +1122,8 @@ later. It gates nothing: no check reads it, and no row can fail a PR.
   `flights/` folder holds the harness run index (flight results, published by
   `harness/tools/run_index.py publish`, commit subjects `flights: `); the
   metrics job commits only `metrics.jsonl` and never touches it
-  (harness/README.md, "The run index and lane health").
+  (harness/README.md, "The run index and lane health"). `badges/tests.json`
+  there is the README's tests badge (`docs/dev/ci.md`).
 - **What a row holds** (schema `parsek-metrics/1`; `scripts/arch/metrics.py`'s
   docstring lists every key): `commit` (sha, committer date in UTC),
   `measured` (which halves were measured), `text` (the text scan: production
