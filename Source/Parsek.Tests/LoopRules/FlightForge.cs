@@ -459,7 +459,7 @@ namespace Parsek.Tests.LoopRules
                 seconds = 2.0 * (r0 - s0).magnitude / Math.Max(0.5, (v0 - w0).magnitude);
                 Coast(start);
             }
-            Vector3d off = ship.Pos(start) - goal.Pos(start), rate = double.IsNaN(meetUT) ? Vector3d.zero : ship.Vel(start) - goal.Vel(start);
+            Vector3d off = ship.Pos(start) - goal.Pos(start), rate = ship.Vel(start) - goal.Vel(start);
             Add(new Piece
             {
                 Kind = PieceKind.Approach, Body = body, StartUT = start, EndUT = start + seconds, Station = st, Conic = ship,
@@ -569,7 +569,21 @@ namespace Parsek.Tests.LoopRules
             double seconds = PathSeconds(b, ro.magnitude - sky.Radius(b), Math.Max(1.0, (vo - sky.SpinVelocity(b, ro)).magnitude));
             double t0 = Math.Max(now, overUT - 0.5 * seconds);
             seconds = 2.0 * (overUT - t0);
-            Coast(t0);
+            // Air is no coast: the ship is out of time warp there and the recorder samples it.
+            double top = sky.Radius(b) + sky.Air(b);
+            if (sky.Air(b) > 0.0 && c.Pos(t0).magnitude < top)
+            {
+                double lo = Math.Max(now, c.Ecc < 1.0 ? t0 - 0.4 * c.Period : now), hi = t0;
+                for (int i = 0; i < 80; i++)
+                {
+                    double mid = 0.5 * (lo + hi);
+                    if (c.Pos(mid).magnitude > top) lo = mid; else hi = mid;
+                }
+                Coast(lo);
+                if (t0 - lo > 1.0) Add(new Piece { Kind = PieceKind.Air, Body = b, StartUT = lo, EndUT = t0, Conic = c, Path = c.Pos });
+                now = t0 = Math.Max(t0, lo);
+            }
+            else Coast(t0);
             Vector3d last = sky.ToGround(b, ro, overUT).normalized;
             if (double.IsNaN(lat)) { lat = ForgeConic.Deg(Math.Asin(last.z)); lon = ForgeConic.Deg(Math.Atan2(last.y, last.x)); }
             Vector3d site = ForgeSky.Dir(lat, lon);
