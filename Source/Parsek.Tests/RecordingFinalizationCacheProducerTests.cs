@@ -55,6 +55,20 @@ namespace Parsek.Tests
             Assert.True(afterCadence);
         }
 
+        // catches: ten boosters dropped together all paying for their refresh on one frame, a
+        // state change being held back, and a step without a refresh holding the first one.
+        [Theory]
+        [InlineData(105.0, "same", true)]
+        [InlineData(105.0, "changed", false)]
+        [InlineData(104.98, "same", false)]
+        [InlineData(double.NaN, "same", false)]
+        public void PeriodicRefresh_WaitsOnlyBehindAnotherOfTheSameStep(
+            double lastPeriodicBuildUT, string currentDigest, bool waits)
+        {
+            Assert.Equal(waits, RecordingFinalizationCacheProducer.PeriodicRefreshWaitsForNextStep(
+                lastPeriodicBuildUT, 105.0, "same", currentDigest));
+        }
+
         [Fact]
         public void ShouldRefresh_ForceBypassesDigestAndCadence()
         {

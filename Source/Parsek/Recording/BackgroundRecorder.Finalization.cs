@@ -1035,6 +1035,12 @@ namespace Parsek
                     scoped.TerminalState?.ToString() ?? "(null)"));
         }
 
+        private const string PeriodicFinalizationRefreshReason = "background_periodic";
+
+        // The physics step (by UT) that last carried a periodic refresh, see
+        // RecordingFinalizationCacheProducer.PeriodicRefreshWaitsForNextStep.
+        private double lastPeriodicFinalizationBuildUT = double.NaN;
+
         private bool RefreshFinalizationCacheForVessel(
             Vessel vessel,
             string recordingId,
@@ -1088,6 +1094,22 @@ namespace Parsek
                     currentDigest,
                     requiresPeriodicRefresh);
                 return false;
+            }
+
+            if (reason == PeriodicFinalizationRefreshReason)
+            {
+                if (RecordingFinalizationCacheProducer.PeriodicRefreshWaitsForNextStep(
+                        lastPeriodicFinalizationBuildUT,
+                        ut,
+                        previous?.LastObservedOrbitDigest,
+                        currentDigest))
+                {
+                    ParsekLog.VerboseRateLimited("BgRecorder", "finalization-refresh-spread",
+                        "Finalization refresh waits for the next physics step: vesselPid=" + vesselPid +
+                        " recId=" + recordingId);
+                    return false;
+                }
+                lastPeriodicFinalizationBuildUT = ut;
             }
 
             // The finalizer reads recorded points from the recording's sections; a loaded
