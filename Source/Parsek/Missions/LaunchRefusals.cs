@@ -28,6 +28,13 @@ namespace Parsek
         internal const string NoPassOverTheSite = "no-pass-over-the-site";
         internal const string RarerThanWaiting = "rarer-than-waiting";
 
+        // A longer low orbit on the way to the station.
+        internal const string FliesOnToAnotherStation = "flies-on-to-another-station";
+        internal const string NoLowOrbit = "no-low-round-orbit";
+        internal const string AnotherShipBeside = "another-ship-beside-it";
+        internal const string LandingNotBack = "landing-not-back";
+        internal const string NoSooner = "no-sooner-by-a-longer-low-orbit";
+
         // Turned to a moon.
         internal const string TimedAsBefore = "timed-as-before";
         internal const string StartsAtStation = "starts-at-a-station";

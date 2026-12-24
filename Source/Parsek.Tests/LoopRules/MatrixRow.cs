@@ -180,6 +180,8 @@ namespace Parsek.Tests.LoopRules
         internal const string LoopStations = "LOOPS-FOLLOW-STATIONS";
         // The launch fits the second station within a tolerance, and after its undock there the ship is on its own path.
         internal const string LeavesB = "LOOP-LEAVES-ITS-SECOND-STATION-WITH-A-STEP";
+        // The low orbit is left at another place than recorded, and a turn about the axis does not turn its small tilt.
+        internal const string LowOrbitStep = "LOW-ORBIT-LEFT-WITH-A-SMALL-STEP";
         // A ship put in the past and flown on later: 188 s of its orbit lie between two of its recordings, in neither, and a
         // looped or route ship is hidden there. No bridge spans two recordings.
         internal const string NobodyRecorded = "LOOP-SHIP-HIDDEN-BETWEEN-TWO-RECORDINGS";

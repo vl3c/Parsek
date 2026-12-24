@@ -23,6 +23,11 @@ namespace Parsek.Tests.LoopRules
             Add("kerbin-moho-direct-base", "planet-to-planet", () => S(Pad(), Base("Moho")));
             Add("kerbin-ground-gilly-base", "planet-to-far-moon", () => S(Pad(), Base("Gilly")));
             Add("kerbin-ground-orbit-synchronous-station", "ground-to-station", () => S(Pad(), Low("Kerbin", 100e3), At("A", "Kerbin", 2863.33e3)));
+            // By a low, round orbit to a station that seldom passes the launch site as recorded.
+            Add("kerbin-ground-orbit-high-station", "ground-to-station", () => S(Pad(), Low("Kerbin", 100e3), At("A", "Kerbin", 2000e3)));
+            Add("kerbin-ground-orbit-stretched-station", "ground-to-station", () => S(Pad(), Low("Kerbin", 100e3), Stop.Station("A", "Kerbin", 150e3, double.NaN, 0.21)));
+            Add("kerbin-ground-orbit-tilted-station", "ground-to-station", () => S(Pad(), Low("Kerbin", 100e3), Stop.Station("A", "Kerbin", 200e3, 30.0)));
+            Add("kerbin-ground-orbit-stretched-station-landing", "ground-to-station orbit-to-landing", () => S(Pad(), Low("Kerbin", 100e3), Stop.Station("A", "Kerbin", 150e3, double.NaN, 0.21), Low("Kerbin", 100e3, 2), Pad()));
             Add("kerbin-ground-orbit-mun-station", "planet-to-own-moon", () => S(Pad(), Low("Kerbin", 100e3), At("M", "Mun", 20e3)));
             Add("kerbin-duna-orbit-ike-station", "planet-to-far-moon", () => S(Pad(), Low("Duna", 80e3, 2), At("I", "Ike", 20e3)));
             Add("kerbin-ground-sun-station", "fits-no-rule", () => S(Pad(), At("S", "Sun", 16e9)));

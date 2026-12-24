@@ -15,8 +15,9 @@ namespace Parsek
     //
     // Frame: the stored element frame of StationMeetingPoint (z = the body's axis). Pure.
 
-    /// <summary>The wait before a landing, as a function of how much later than recorded the ship gets
-    /// there.</summary>
+    /// <summary>The wait in an orbit until a place that turns with the ground is under the ship again, as a
+    /// function of how much later than recorded the ship gets there: before a landing, and before a station
+    /// in the low orbit a launch began with (<see cref="LowOrbitLaunch"/>).</summary>
     internal sealed class LandingWait
     {
         /// <summary>The longest wait for a landing place (rules file, "Where a wait goes": 24 hours).</summary>
@@ -103,6 +104,10 @@ namespace Parsek
         /// <paramref name="gapMeters"/> when no pass within <see cref="MaxWaitSeconds"/> is near enough. Pure.
         /// </summary>
         internal bool TryRead(double shiftSeconds, out double waitSeconds, out double gapMeters)
+            => TryRead(shiftSeconds, MaxWaitSeconds, out waitSeconds, out gapMeters);
+
+        /// <summary>The same with no wait longer than <paramref name="maxWaitSeconds"/>. Pure.</summary>
+        internal bool TryRead(double shiftSeconds, double maxWaitSeconds, out double waitSeconds, out double gapMeters)
         {
             waitSeconds = double.NaN;
             gapMeters = double.NaN;
@@ -120,10 +125,10 @@ namespace Parsek
             double first = turned / rate;
             if (first < 0.0)
                 first += between;
-            for (double guess = first; guess <= MaxWaitSeconds; guess += between)
+            for (double guess = first; guess <= maxWaitSeconds; guess += between)
             {
                 double wait = SettlePass(turned, guess, out double gap, out double turnDegrees);
-                if (!(wait >= 0.0) || wait > MaxWaitSeconds)
+                if (!(wait >= 0.0) || wait > maxWaitSeconds)
                     continue;
                 if (gap <= MaxGapMeters && turnDegrees <= MaxTurnDegrees)
                 {
@@ -136,6 +141,19 @@ namespace Parsek
             }
             return false;
         }
+
+        /// <summary>The angle (radians, about the body's axis) the ship goes round in a wait of
+        /// <paramref name="waitSeconds"/>. Pure.</summary>
+        internal double AngleFlown(double waitSeconds)
+        {
+            orbit.GetStateAtUT(HoldUT + waitSeconds, out Vector3d p, out _);
+            return Math.Atan2(place.x * p.y - place.y * p.x, place.x * p.x + place.y * p.y);
+        }
+
+        /// <summary>How fast the ship goes round and how fast the ground turns under it (radians per
+        /// second about the body's axis).</summary>
+        internal double ShipRate => shipRate;
+        internal double TurnRate => turnRate;
 
         // The instant near `wait` at which ship and place are closest, with how far apart they and their
         // courses are then; not a number when it does not settle.
@@ -331,7 +349,7 @@ namespace Parsek
     {
         /// <summary>What the flight after this schedule's changed laps does with the ground, null when it
         /// does nothing there.</summary>
-        internal LandingAfterLaps Landing => knob?.Landing;
+        internal LandingAfterLaps Landing => knob?.Landing ?? LowOrbit?.Landing;
 
         /// <summary>The flight could change its laps, but no wait would bring its landing back, so every
         /// launch flies the recorded ones.</summary>
@@ -387,6 +405,8 @@ namespace Parsek
         /// </summary>
         internal bool LeavesOutDroppedStage(int index, long cycleIndex)
         {
+            if (LowOrbit != null)
+                return LowOrbitLeavesOutStage(index, cycleIndex);
             if (Landing == null || !Landing.TryGetDropped(index, out DroppedStage stage)
                 || !TryGetLaunchTiming(cycleIndex, out LaunchTimingEntry timing))
                 return false;

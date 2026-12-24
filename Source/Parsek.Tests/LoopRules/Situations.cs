@@ -253,7 +253,7 @@ namespace Parsek.Tests.LoopRules
                             Break(LoopRule.Wait, w.Seconds, wait);
                         break;
                     case WaitWhere.Orbit:
-                        if (w.Seconds > Lap(f, w) * 1.01)
+                        if (w.Seconds > LapUnderway(f, w) * 1.01)
                             Break(LoopRule.Wait, w.Seconds, wait);
                         break;
                     case WaitWhere.FlyingOn:
@@ -317,6 +317,14 @@ namespace Parsek.Tests.LoopRules
 
         private static double Period(LoopWorld world, double sma, string body)
             => 2.0 * Math.PI * Math.Sqrt(Math.Pow(sma, 3) / world[body].gravParameter);
+
+        // The most a wait in an orbit takes. A launch that leaves its low orbit turned with its ground waits until the ship is
+        // over the same ground again at the most: a lap against the turning planet.
+        private static double LapUnderway(LoopFlight f, AuditWait w)
+        {
+            double lap = Lap(f, w);
+            return f.Unit.RelaunchSchedule?.LowOrbit == null ? lap : lap / (1.0 - lap / f.World[w.Body].rotationPeriod);
+        }
 
         // One lap of the orbit the ship waits in.
         private static double Lap(LoopFlight f, AuditWait w)

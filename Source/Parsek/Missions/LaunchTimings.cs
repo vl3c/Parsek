@@ -167,6 +167,10 @@ namespace Parsek
         /// <summary>How the path of every launch is turned; null when each is flown as recorded.</summary>
         internal virtual LoopPathTurn PathTurn => null;
 
+        /// <summary>The same for one member: a ship that stands on the ground, or stays in orbit where
+        /// another waits for its landing, can turn another way (<see cref="LowOrbitLaunch"/>).</summary>
+        internal virtual LoopPathTurn PathTurnOf(int member) => PathTurn;
+
         /// <summary>True when every launch's ships are aimed again at the planet's moon on the way, so
         /// each launch has orbits of its own.</summary>
         internal virtual bool AimsItsCoasts => false;
@@ -318,8 +322,12 @@ namespace Parsek
             bool retimed = schedule.LaunchRetimesCoast(launch);
             if (!retimed && !onStationClock)
                 return 0.0;
-            double shift = GhostPlaybackLogic.ComputeScheduledBodyFixedShiftSeconds(
-                schedule, member, launch, ut, launchUT, loopUT, spanStartUT);
+            // What a longer low orbit makes it later by is in the path's turn already.
+            double shift = schedule.LowOrbit != null
+                ? GhostPlaybackLogic.ComputeScheduledBodyFixedShiftSeconds(ut, launchUT, loopUT, spanStartUT)
+                    - schedule.LowOrbitClockSeconds(launch, ut)
+                : GhostPlaybackLogic.ComputeScheduledBodyFixedShiftSeconds(
+                    schedule, member, launch, ut, launchUT, loopUT, spanStartUT);
             return retimed || LoopTurnBack.IsUsableOffset(shift) ? shift : 0.0;
         }
 
@@ -336,6 +344,7 @@ namespace Parsek
             => schedule.LeavesOutDroppedStage(index, launch);
 
         internal override LoopPathTurn PathTurn => schedule.PathTurn;
+        internal override LoopPathTurn PathTurnOf(int member) => schedule.PathTurnOf(member);
         internal override bool AimsItsCoasts => schedule.AimsItsCoasts;
         internal override bool TryGetAimedLaunch(long launch, out MoonTurn moon, out double offsetSeconds)
             => schedule.TryGetAimedLaunch(launch, out moon, out offsetSeconds);

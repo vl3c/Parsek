@@ -46,6 +46,8 @@ Not released yet.
   as any landing there does, and no longer miss the moon. (LOOP-DOCK-AT-A-BASE-UNTIMES-THE-FLIGHT)
 - **Loops and routes to a moon, or home from it, launch about once a day,** when it stands over the
   launch site as recorded. Minmus and other tilted moons take one small burn on the way. (MOON-TURN)
+- **Loops and routes to a high, stretched or tilted station launch far more often:** the ship waits
+  in the low orbit you flew until the station is in place. (LOW-ORBIT-LEFT-WITH-A-SMALL-STEP)
 - **A looped flight to another planet starts with a fresh launch when you switch it on,** never
   with a first ship that is already on its way. (REAIM-LAUNCH-BEFORE-LOOP-ANCHOR)
 - **A looped flight that burns hard on its way round the Sun now meets its target planet,** in orbit

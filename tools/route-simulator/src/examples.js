@@ -111,7 +111,6 @@ const ksc = () => ({ ...KSC, h: 100, stay: 10 }),
   ];
 // ---- what the owner still has to decide, with the setups that show it. The numbers are those of docs/dev/research/route-and-loop-edge-cases-2026-12-23.md
 const ASK = [
-  ["1", "May the ship leave its low orbit at any point of a lap?", "yes", `${ex(58, "&loop")} against ${ex(3, "&loop")} as looped missions, ${ex(45)}, ${ex(45, "&two=Kerbin,g,1;Kerbin,o,100,500,0,30", "a stretched orbit")}`],
   ["2", "A pass that hardly bent the path: leave it out?", "yes, below 5 degrees", `${ex(39)}, a normal pass, and ${ex(40)}, where Duna turns the path by only 1 degree`],
   ["3a", "To the Mun: a ship at every line-up?", "yes, two to three times as many deliveries", `${ex(4)}, ${ex(47)}`],
   ["3b", "At most 20 ships at once?", "yes", `${ex(65)}, ${ex(69)}`],

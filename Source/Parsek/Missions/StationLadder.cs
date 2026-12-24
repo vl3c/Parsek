@@ -284,7 +284,12 @@ namespace Parsek
         public long[] LaterSteps;
         /// <summary>The circling of the leg after the docked wait, null for none.</summary>
         public LadderCircling CirclingBack;
-        /// <summary>Both as the route saves them.</summary>
+        /// <summary>How long the run stays in the low orbit it began with
+        /// (<see cref="LowOrbitLaunch"/>); 0 on every other schedule.</summary>
+        public double LowOrbitSeconds;
+        /// <summary>How long it then waits before its landing (<see cref="LowOrbitLaunch.LandingSeconds"/>).</summary>
+        public double LandingSeconds;
+        /// <summary>All of them as the route saves them.</summary>
         public LadderWait[] Later;
         public StationLadderGrid Grid;
         public long GridK;
@@ -546,7 +551,7 @@ namespace Parsek
             return true;
         }
 
-        private static StationLadderStrict ToStrict(PhaseConstraint c, double ut0, StationOverhead passes = null)
+        private static StationLadderStrict ToStrict(PhaseConstraint c, double ut0, ITurnedLaunchGrid passes = null)
         {
             // With no lead stretch the ship cannot take up an error, and a ladder always has a
             // launch without one (the destination's own grid at the latest).
@@ -641,10 +646,11 @@ namespace Parsek
         /// when the input is degenerate. Pure apart from one Verbose line.
         /// </summary>
         internal static bool TryBuildOverheadSchedule(
-            in PhaseConstraint station, StationOverhead overhead, double ut0, double floorUT,
+            in PhaseConstraint station, ITurnedLaunchGrid overhead, double ut0, double floorUT,
             out MissionRelaunchSchedule schedule, double minSpacingSeconds,
             IReadOnlyList<StationCommittedLaunch> committedLaunches, StationLadderBase ladderBase,
-            string tag, double buildUT = double.NaN, StationLegOn next = null, bool loopChain = false)
+            string tag, double buildUT = double.NaN, StationLegOn next = null, bool loopChain = false,
+            double spanSeconds = double.NaN)
         {
             schedule = null;
             if (overhead == null || !IsValidLadderStation(station)
@@ -662,6 +668,7 @@ namespace Parsek
                 DestinationBiasSeconds = station.LivePhaseBiasSeconds,
                 Strict = new[] { ToStrict(destination, ut0, overhead) },
                 Overhead = overhead,
+                SpanSeconds = spanSeconds,
                 LoopChain = loopChain,
                 LoopSearchSeconds = LoopLongestWaitSeconds,
                 CapSeconds = WaitCapSeconds,

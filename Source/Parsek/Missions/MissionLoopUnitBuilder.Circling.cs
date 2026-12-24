@@ -105,7 +105,7 @@ namespace Parsek
             return sections;
         }
 
-        private static BodyOrbitLimits? OrbitLimitsOf(IBodyInfo bodyInfo, string body)
+        internal static BodyOrbitLimits? OrbitLimitsOf(IBodyInfo bodyInfo, string body)
             => bodyInfo is IBodyOrbitLimitsSource source && source.TryGetOrbitLimits(body, out BodyOrbitLimits limits)
                 ? limits : (BodyOrbitLimits?)null;
     }

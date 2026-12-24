@@ -145,6 +145,16 @@ Cause: the Tracking Station made the map vessel of a re-aimed launch on the reco
 
 ---
 
+## LOW-ORBIT-LEFT-WITH-A-SMALL-STEP: a looped or route ship that waited in its low orbit for a high, stretched or tilted station steps up to 2.4 km as it leaves [FILED 2026-12-24 with the feature; computed, not looked at in the game; loops and supply routes, low; OPEN]
+
+- The feature (owner 12-24 10:57Z, "Yes, at any point"): `LowOrbitLaunch`, row `longer-low-orbit` of `MissionLoopUnitBuilder.LaunchMethods`. A flight from the ground by a low, round orbit to a station round the same body stays in that orbit until the station is in place, then flies the rest turned about the planet's axis. It is taken only where launches without the longer orbit come later on the average.
+- Cause of the step: a turn about the axis does not turn the low orbit's own small tilt. From the space center that is 0.1 degrees, so at the end of the wait the ship is up to 2.4 km beside the turned path, 700 km from the planet's center. The limit in the code is `LandingWait.MaxGapShare`, 2% of the radius (14 km over Kerbin at 100 km), and 5 degrees of direction; docks, launches and landings are exact.
+- Proposed: bend the arc after the wait onto the ship's place, as `MoonTurn` does with its one burn (`AimsItsCoasts`), or take the error out over the flown-on part of the wait.
+- Not timed this way: a flight that goes on to another station (`flies-on-to-another-station`), another ship of the mission in orbit beside the low orbit (`another-ship-beside-it`), and stations round a moon. A low orbit as tilted as its station gains nothing (once a day either way) and keeps its launches; the 8 laps are allowed for one that does.
+- Rows: `LowOrbitStep` in `ForgedMatrixTests`, `LowOrbitLaunchTests`. Owed: a lane; no recorded fixture has the shape.
+
+---
+
 ## LOOP-LEAVES-ITS-SECOND-STATION-WITH-A-STEP: a looped ship that undocks from the second station of its flight steps 8 to 50 km onto its own path [FILED 2026-12-24 from the situation tests; computed, not looked at in the game; mission loops, low; OPEN]
 
 - What the player sees: docked, the ship is at the real Station B. At the undock it stands beside it by as much as the launch missed the line-up, 8.6 to 34.4 km on `station-direct-recorded` and `station-phasing-recorded`.

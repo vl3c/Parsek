@@ -338,9 +338,9 @@ namespace Parsek
         internal static LoopPathTurn UnitPathTurn(
             int index, IReadOnlyList<IPlaybackTrajectory> trajectories, LoopUnitSet units)
         {
-            return units != null
-                && units.TryGetUnitForMember(ResolveKnobClockIndex(index, trajectories, units), out LoopUnit unit)
-                ? unit.Launches.PathTurn : null;
+            int member = ResolveKnobClockIndex(index, trajectories, units);
+            return units != null && units.TryGetUnitForMember(member, out LoopUnit unit)
+                ? unit.Launches.PathTurnOf(member) : null;
         }
 
         /// <summary><see cref="LoopTurnBackBodies.ConicsTurnFromUT"/> of <paramref name="index"/>, or of the

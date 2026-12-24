@@ -88,7 +88,7 @@ means that a decided line already gives the answer, so a yes is enough.
    high stations (every 1.5 h instead of 16 years) and the wait before a flight to another planet (at most one lap instead of up to a day).
    For a tilted station it is up to 8 laps, once a day. This replaces "whole laps, the rest at the edge" for loops (12-23 20:21), and "no circling" for a
    ground launch (17:13) only where the station is stretched, tilted, round a moon or hardly moves over the launch site. See it: examples 58 and 3 as
-   loops (every 47 minutes against 4 h 14), example 45.
+   loops (every 47 minutes against 4 h 14), example 45. **Owner, 12-24 10:57: "Yes, at any point."** Built for stations round the launch planet (case 13, high and tilted stations).
 2. **A flight went by a planet at a distance and was hardly bent.** Leave the pass out and fly every window (recommended), or keep it and launch once in 10 to 21 years?
    Leaving it out goes against "Parsek never leaves a part out", so only he can say it.
 3. **Ships at the same time.** (a) KSC to the Mun: a flight takes a little longer than the time between two line-ups (1.4 and 1.2 days). One

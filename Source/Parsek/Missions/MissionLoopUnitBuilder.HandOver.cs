@@ -236,10 +236,11 @@ namespace Parsek
                 && !(fromUT <= mission.LoopAnchorUT);
 
         /// <summary>True for a unit whose launches today's rules time differently from the earlier ones: a
-        /// flight between planets, one that turns to a planet's moon, a loop its stations time, and one whose
+        /// flight between planets, one that turns to a planet's moon, one that stays longer in its
+        /// low orbit, a loop its stations time, and one whose
         /// changed laps are followed by a landing. Every other unit keeps the one clock it has always had. Pure.</summary>
         private static bool TimingRulesMatter(in GhostPlaybackLogic.LoopUnit unit)
-            => unit.ReaimPlan.HasValue || TurnsToMoon(unit) || IsTimedByItsStations(unit) || IsTimedForItsLanding(unit);
+            => unit.ReaimPlan.HasValue || TurnsToMoon(unit) || StaysInItsLowOrbit(unit) || IsTimedByItsStations(unit) || IsTimedForItsLanding(unit);
 
         // Its run waits before the way down, or flies its recorded laps alone; the earlier rules do neither.
         private static bool IsTimedForItsLanding(in GhostPlaybackLogic.LoopUnit unit)
@@ -253,6 +254,9 @@ namespace Parsek
         private static bool TurnsToMoon(in GhostPlaybackLogic.LoopUnit unit)
             => unit.RelaunchSchedule?.LadderGrid is MoonTurn;
 
+        private static bool StaysInItsLowOrbit(in GhostPlaybackLogic.LoopUnit unit)
+            => unit.RelaunchSchedule?.LowOrbit != null;
+
         private static bool IsClock(in GhostPlaybackLogic.LoopUnit unit, double cadenceSeconds, double anchorUT)
             => Math.Abs(unit.CadenceSeconds - cadenceSeconds) <= SameClockSeconds
                 && Math.Abs(unit.PhaseAnchorUT - anchorUT) <= SameClockSeconds;
@@ -261,7 +265,7 @@ namespace Parsek
         // the pad hours from the untimed one, and a run under way would start over.
         private static bool FliesAlike(in GhostPlaybackLogic.LoopUnit unit, in GhostPlaybackLogic.LoopUnit earlier)
             => IsClock(unit, earlier.CadenceSeconds, earlier.PhaseAnchorUT)
-                && unit.ArrivalTurnSource == null && unit.MoonLaunch == null && !TurnsToMoon(unit)
+                && unit.ArrivalTurnSource == null && unit.MoonLaunch == null && !TurnsToMoon(unit) && !StaysInItsLowOrbit(unit)
                 && !IsTimedByItsStations(unit) && !IsTimedForItsLanding(unit)
                 && unit.ReaimPlan?.KeptLeg == null
                 && unit.LaunchHoldEngaged == earlier.LaunchHoldEngaged

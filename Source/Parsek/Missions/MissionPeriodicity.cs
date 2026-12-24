@@ -4269,12 +4269,13 @@ namespace Parsek
         /// the recording: every launch of a knob-engaged schedule (d = 0 included, today's rule)
         /// and a station ladder launch that circles or changes the laps of a coast or of its docked
         /// wait. The body-fixed shift is computed only
-        /// then, so every other launch keeps it at exactly 0.</summary>
+        /// then, so every other launch keeps it at exactly 0. A longer low orbit is no such change: the
+        /// path's own turn counts it (<see cref="LowOrbitLaunch"/>).</summary>
         internal bool LaunchRetimesCoast(long cycleIndex)
         {
             return knob != null
                 || (ladder != null && TryGetLadderLaunch(cycleIndex, out LadderLaunch l)
-                    && (l.Laps != 0 || l.Circling != null || l.Later != null));
+                    && (l.Laps != 0 || l.Circling != null || l.Later != null) && LowOrbit == null);
         }
 
         /// <summary>

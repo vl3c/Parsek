@@ -124,7 +124,7 @@ namespace Parsek
             else
             {
                 long from = LadderFirstStep(due, afterUT, ladder.OriginGridUT0, ladder.OriginPeriodSeconds);
-                if (!LoopTryFindStep(from, out long k))
+                if (!LoopTryFindStep(from, due, afterUT, out long k))
                     return false;
                 launch = LadderOnGrid(cycle, StationLadderGrid.Origin, k, 0, LoopLaterSteps(k), due, 1, LadderLaunchSource.Scan);
             }
@@ -135,13 +135,14 @@ namespace Parsek
         // The first step of the start grid at or after `from` that meets the first station as
         // recorded: the one thing a loop waits for before it leaves. It never circles, never
         // leaves the start station off its place and changes no lap on the way.
-        private bool LoopTryFindStep(long from, out long k)
+        private bool LoopTryFindStep(long from, double due, double afterUT, out long k)
         {
             k = from;
             if (ladder.Overhead != null)
             {
                 for (; k < from + OverheadStepsPerSearch; k++)
-                    if (LadderStrictWithin(StationLadderGrid.Origin, k, 0.0, null, firstLeg: true))
+                    if (LadderStrictWithin(StationLadderGrid.Origin, k, 0.0, null, firstLeg: true)
+                        && LadderLeavesFrom(k, due, afterUT))
                         return true;
                 return false;
             }

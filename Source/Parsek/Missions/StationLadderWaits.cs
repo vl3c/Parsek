@@ -95,8 +95,9 @@ namespace Parsek
         /// The laps of saved <paramref name="waits"/> per place, 0 for a place none names. A wait
         /// that cannot be flown (its place is gone, its lap is another one, or it is outside the
         /// place's limits) leaves its place as recorded and is named in <paramref name="problem"/>,
-        /// null when every wait was read. A circling is not
-        /// asked here (<see cref="ReadCirclingBack"/>). Pure.
+        /// null when every wait was read. A circling and the
+        /// seconds in a low orbit are not asked here (<see cref="ReadCirclingBack"/>,
+        /// <see cref="LowOrbitLaunch.ReadSaved"/>). Pure.
         /// </summary>
         internal static long[] ReadWaits(LadderPlace[] places, IReadOnlyList<LadderWait> waits, out string problem)
         {
@@ -105,7 +106,7 @@ namespace Parsek
             for (int w = 0; w < (waits?.Count ?? 0); w++)
             {
                 LadderWait wait = waits[w];
-                if (wait.Kind == WaitKind.CirclingLaps)
+                if (wait.Kind == WaitKind.CirclingLaps || wait.Kind == WaitKind.LowOrbit)
                     continue;
                 string why = WaitPlaceGone;
                 for (int i = 0; i < places.Length; i++)

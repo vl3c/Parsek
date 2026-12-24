@@ -4304,12 +4304,13 @@ class RealTreeSmokeTests(unittest.TestCase):
         # The aimed coasts of the moon turn (MoonBends) join: 540.
         # The run a station loop is on (LoopRun, which holds a LoopUnit) and its keeper
         # StationLaunchCommitment join: 542.
+        # The launches by a longer low orbit (LowOrbitLaunch, which holds a LandingAfterLaps) join: 543.
         # It was [301, 7, 4, 2, 2] on 2026-09-25,
         # [286, 4, 2, 2] on 2026-09-22 and [391, 4, 2] before the 2026-09-14
         # arch PRs shrank the kernel.
         # It is a canary: when it reds, re-derive it and the README numbers
         # from a fresh run in the same commit as whatever moved them.
-        self.assertEqual([knot["size"] for knot in self.model["knots"]], [542, 9, 4, 3, 2])
+        self.assertEqual([knot["size"] for knot in self.model["knots"]], [543, 9, 4, 3, 2])
 
     def test_phase_two_catch_all_count(self):
         # Phase 2's revised placement policy (R1 name families first, then
@@ -4608,10 +4609,11 @@ class RealTreeSmokeTests(unittest.TestCase):
         # controller and is first; the other three planner types stay after all four
         # (529 -> 493, 493 -> 457, 457 -> 434, 434 -> 416). The three launch types of step 4 go with
         # the first cut too (532 -> 493), and so do EarlierLoopRun and UnitTiming (534 -> 493)
-        # and StationLegOn (539 -> 493), LoopRun and StationLaunchCommitment (542 -> 493).
+        # and StationLegOn (539 -> 493), LoopRun and StationLaunchCommitment (542 -> 493),
+        # and LowOrbitLaunch (543 -> 493).
         first, second, third = self.model["knots"][0]["cuts"][:3]
         self.assertEqual(first["sink"], "GhostPlaybackLogic")
-        self.assertEqual(first["sizeBefore"], 542)
+        self.assertEqual(first["sizeBefore"], 543)
         self.assertEqual(first["sizeAfter"], 493)
         for dropped in ("LoopUnit", "MissionPeriodicity", "MissionRelaunchSchedule"):
             self.assertIn(dropped, first["droppedReferences"])

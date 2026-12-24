@@ -43,6 +43,8 @@ namespace Parsek
 
         // How many turned places the share of usable launches is read at.
         private const int ShareSamples = 360;
+        // The passes read for the mean wait: about 50 days for a low station.
+        private const int DelayPasses = 512;
 
         private const double TwoPi = 2.0 * Math.PI;
 
@@ -120,16 +122,23 @@ namespace Parsek
             {
                 PeriodSeconds = period,
                 BiasSeconds = biasSeconds * (stationRate / rate),
-                MissLimitMeters = StationOrbitMatch.ComputeMoveLimitMeters(
-                    live.Elements.semiMajorAxis, live.Elements.eccentricity, live.BodyGravParameter,
-                    Length(position), StationOrbitMatch.StationMoveToleranceDeltaV),
+                MissLimitMeters = MissLimitOf(live, position, velocity, leadSeconds),
             };
-            // The ship moves across along a smoothstep, whose steepest part is 1.5 times its mean.
-            double correction = MaxCorrectionShare * Length(velocity) * leadSeconds / LoopStationAnchor.SmoothstepPeakSlope;
-            if (correction > overhead.MissLimitMeters)
-                overhead.MissLimitMeters = correction;
             overhead.UsableShare = overhead.ReadUsableShare();
             return overhead;
+        }
+
+        /// <summary>How far from the recorded meeting, turned with the flight, a station may stand: what its
+        /// orbit may differ by, or more when the ship has the time to move across. Pure.</summary>
+        internal static double MissLimitOf(
+            in StationLiveOrbit live, in Vector3d position, in Vector3d velocity, double leadSeconds)
+        {
+            double limit = StationOrbitMatch.ComputeMoveLimitMeters(
+                live.Elements.semiMajorAxis, live.Elements.eccentricity, live.BodyGravParameter,
+                Length(position), StationOrbitMatch.StationMoveToleranceDeltaV);
+            // The ship moves across along a smoothstep, whose steepest part is 1.5 times its mean.
+            double correction = MaxCorrectionShare * Length(velocity) * leadSeconds / LoopStationAnchor.SmoothstepPeakSlope;
+            return correction > limit ? correction : limit;
         }
 
         private static StationOverhead Refuse(string why, out string reason)
@@ -241,6 +250,43 @@ namespace Parsek
 
         /// <summary>The mean wait between two usable passes.</summary>
         internal double MeanGapSeconds => UsableShare > 0.0 ? PeriodSeconds / UsableShare : double.PositiveInfinity;
+
+        /// <summary>
+        /// How long a flight waits for its next launch on the average, read off the first passes themselves:
+        /// at some orbits the good passes come far more or less evenly than their share says. Infinite when
+        /// fewer than two are good. Pure.
+        /// </summary>
+        internal double MeanDelaySeconds()
+            => MeanDelay(PassOffset, at =>
+            {
+                double leftover = LeftoverOrNaN(at);
+                return leftover <= toleranceSeconds && -leftover <= lateLimitSeconds;
+            });
+
+        /// <summary>The same for a flight that does not turn: it leaves on whole turns of the planet, and the
+        /// station, <paramref name="biasSeconds"/> ahead of the recording, is in place on those that are whole
+        /// laps of it within <paramref name="toleranceSeconds"/>. Pure.</summary>
+        internal static double UnturnedMeanDelaySeconds(
+            double rotationSeconds, double stationPeriodSeconds, double toleranceSeconds, double biasSeconds)
+            => MeanDelay(i => i * Math.Abs(rotationSeconds),
+                at => Math.Abs(Math.IEEERemainder(at + biasSeconds, stationPeriodSeconds)) <= toleranceSeconds);
+
+        private static double MeanDelay(Func<int, double> offsetOf, Func<double, bool> isGood)
+        {
+            double first = double.NaN, last = double.NaN, squares = 0.0;
+            for (int i = 0; i < DelayPasses; i++)
+            {
+                double at = offsetOf(i);
+                if (!isGood(at))
+                    continue;
+                if (double.IsNaN(first))
+                    first = at;
+                else
+                    squares += (at - last) * (at - last);
+                last = at;
+            }
+            return last > first ? 0.5 * squares / (last - first) : double.PositiveInfinity;
+        }
 
         /// <summary>
         /// The mean wait of a flight that does not turn: it leaves once a turn of the planet, and

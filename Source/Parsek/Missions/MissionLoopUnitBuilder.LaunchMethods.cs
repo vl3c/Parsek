@@ -8,6 +8,8 @@ namespace Parsek
         /// flight or time it by two stations stand before the whole periods, which would take the same
         /// flights and wait for each place on its own;
         /// between planets is last because only a flight nothing round one planet can time is aimed anew.
+        /// A longer low orbit stands before the turned ground launch, which would take the same flights, and
+        /// is refused where the launch as it was flown is there as soon.
         /// It stands here and not on the planner, which so needs nothing of the builder. How to add a
         /// row: docs/dev/plans/plan-one-launch-planner.md section 3.1.
         /// </summary>
@@ -15,6 +17,8 @@ namespace Parsek
         {
             new LaunchMethod("both-stations", TimeByBothStations,
                 "station-to-station", "next-station"),
+            new LaunchMethod("longer-low-orbit", TimeByLowOrbit,
+                "ground-to-station"),
             new LaunchMethod("turned-ground-launch", TimeByStationOverhead,
                 "ground-to-station"),
             new LaunchMethod("turned-to-moon", TimeByMoonTurn,

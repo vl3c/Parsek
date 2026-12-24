@@ -200,6 +200,16 @@ function stationPass(P) {
   const q = Math.abs(A.w - st[0].w) / TAU;
   return q * A.T < 1e-7 ? 0 : 1 / q;
 }
+// From the ground to one station round the same body, and down again or not, flown by a low orbit: when the station passes over the
+// launch site less often than every second lap of that orbit, the ship circles there until the station is in place (LowOrbitLaunch.cs).
+const oldLowOrbit = (R) => {
+  const l = R.legs[0],
+    pass = stationPass(R.P) || Infinity;
+  return (
+    R.P[0].g && !R.P[1].g && R.legs.length < 3 && R.P.every((p) => p.b == R.P[0].b) && (R.legs.length < 2 || R.P[2].g) &&
+    l.kind == "same" && on(l, "dep") && pass > 2 * per(O[l.X.b].mu, O[l.X.b].R + O[l.X.b].lo * 1e3)
+  );
+};
 function runsOld(R, N = 12) {
   const o = [],
     l0 = R.legs[0],
@@ -217,7 +227,19 @@ function runsOld(R, N = 12) {
     // a run to a station waits there for the next one; a run to a moon is flown as recorded
     circled = circles || (pass && R.cr < 0),
     sun = F && F.c.turn && F.c.anc == "Sun" ? planetTrip(R) : null;
+  const low = oldLowOrbit(R);
   for (let i = 0; i < N; i++) {
+    if (low) {
+      const o1 = [];
+      for (const [j, l] of R.legs.entries()) o1.push(fly(l, j ? o1[j - 1].dock + (l.X.stay || 0) : d));
+      if (o1.every(Boolean)) {
+        const r = pack(R, o1);
+        r.old = true;
+        o.push(r);
+        d = r.end;
+        continue;
+      }
+    }
     if (pass && !circled) {
       const sh = Math.ceil((d - l0.s0) / pass - 1e-9) * pass,
         r = pack(
@@ -449,7 +471,7 @@ function lost(l, F, sh) {
 const GAME = {
   "ground-to-station": {
     old: "Launches when the station passes over the launch site. The whole flight is turned, as recorded with its waiting laps.",
-    st: "Built, for looped missions too. Leaving out the waiting laps is not built.",
+    st: "Built, for looped missions too, also the wait in a low orbit for a station that seldom passes the launch site. Leaving out the waiting laps is not built.",
   },
   "station-to-station": {
     old: "Leaves the real station and circles until the next one is in place, with up to 2% extra fuel.",
@@ -551,6 +573,8 @@ function today(R, l, i, text) {
     }
     return fits(l.Y) ? `The launch also waits until ${l.Y.g ? "this ground" : "this station"} is back at its recorded place.` : none;
   }
+  if (oldLowOrbit(R))
+    return i ? "Circles in its last orbit until the landing place is under it." : "Takes off at once and circles in the low orbit of your flight until the station is in place.";
   if (both(l0) || (i && oldTurned(R)))
     return i < 2 && both(l) && (!i || oldNext(R))
       ? text
