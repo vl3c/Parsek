@@ -1,0 +1,183 @@
+schema = 1
+id = "SAT-1-four-satellites-one-stage"
+tier = "operator"
+# =====================================================================================
+# SAT-1: ONE STAGE PRESS LETS GO OF FOUR SATELLITES. AUTHORED 2026-12-24, NEVER FLOWN
+# (todo "Missions feature completion milestones").
+#
+# WHY. GS-2 releases one controllable child. A carrier that drops four at once goes through
+# the same breakup window with four children of one branch point: each needs its own row, its
+# own recording to the end, its own real ship after a rewind and its own ghost in a loop.
+# No lane checked more than two leaves of one split.
+#
+# THE HOST is `satellite-carrier-lko` (harness/tools/build_satellite_carrier_lko.py): GS-2's
+# Kerbal X stack in a ~100 km orbit with four probe cores on radial decouplers, alone in the
+# next stage. UT 416.91.
+#
+# THE FLIGHT:
+#   (a) Record; GS-2's mission presses one stage and watches 15 s at 1x. The four decouplers
+#       push outward in four directions, so nothing touches and the carrier is not turned.
+#   (b) Warp to UT 900: the five ships coast on rails, so every recording holds an orbit
+#       piece and the satellites are hundreds of metres apart at the end. Commit.
+#   (c) SPW-4's road: Rewind-to-Launch, reload into FLIGHT on a landed pad debris, warp past
+#       the end. Five end spawns, exactly four of them satellites; LeafVesselPlacement reads
+#       each against its recording.
+#   (d) Loop the mission every 1000 s (longer than its 480 s, so one copy flies at a time),
+#       jump 300 s into the next run and dump the flight map: five ghosts.
+#
+# CHILD-BRANCH-SINGLE-SLOT-OVERWRITE DOES NOT LIMIT THIS: it is about a SECOND split of the
+# same recording. One press is one breakup window, so the four children sit on one branch
+# point; `JointBreak` is pinned at exactly 1 and `slots=5` on its rewind point.
+#
+# PRE-REGISTERED READING: recordings 5 (the carrier continues in its own row); if the
+# recorder splits the carrier's row the count reads 6 and the pin moves, no defect.
+#
+# FAST-LANE CHECKLIST (harness/README.md): 1 reuse: GS-2's mission and SPW-4's road; no lane
+# has a host with four probes. 2 waits: explicit UTs. 3 dwells: the mission's 15 s and 3 s at
+# 1x before the dump. 4 burns: none. 5 SOI coasts: none. 6 fail fast: the mission flakes at
+# 60 s without a split. 7 counts: exact. 8 tier: operator until the first flights give a p50.
+# 9 flight_efficiency.py after the first green flight.
+# Wall time estimate: 5 minutes (SPW-4's shape plus the mission's 30 s and the map part).
+# =====================================================================================
+description = "One stage press lets go of four probes round a crewed carrier in orbit, while recording. On satellite-carrier-lko: record, stage, coast to UT 900, commit five recordings on one branch point; Rewind-to-Launch, reload on a landed debris and warp past the end: exactly four real satellites and the carrier, each on its recorded orbit; then a loop of the mission draws five ghosts on the flight map."
+instanceProfile = "stock-minimal"
+tags = ["SAT-1", "staging", "orbital", "controlled-child", "multi-child", "rewind-to-launch",
+        "end-spawn", "loop-playback", "ghost-map-presence", "ingame-batch", "crewed", "kerbin",
+        "sandbox", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/satellite-carrier-lko"
+injectedRecordings = "none"
+craft              = []
+
+# Ast. VPA-167, removed as in SPW-4: the reload focuses a pad debris by pid.
+[[fixture.liveState]]
+pid    = 1490391000
+remove = true
+
+[driver]
+kind    = "autopilot"
+mission = "gs2_orbital_probe_deploy"
+
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "StartRecording",                                                      expect = "OK" },
+  # (a) one stage press, four satellites.
+  { phase = "mission",                                                           expect = "MISSION-OK", budget = 300 },
+  # (b)
+  { cmd = "WarpToUT",   args = { ut = "900", maxRate = "50" },                   expect = "OK", budget = 180 },
+  { cmd = "StopRecording",                                                       expect = "OK" },
+  { cmd = "CommitTree",                                                          expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                       expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "c0",            expect = "OK" },
+  { cmd = "MissionMark", args = { label = "sat1-commit-count-${c0.count}" },     expect = "OK" },
+  # (c)
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                    expect = "OK", budget = 300 },
+  { cmd = "SaveGame",   args = { name = "sat1-rewound" },                        expect = "OK", budget = 120 },
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "sat1-rewound", focusPid = "1682860232" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                       expect = "OK" },
+  { cmd = "DiscardTree",                                                         expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "2000" },                                  expect = "OK", budget = 300 },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "c2",            expect = "OK" },
+  { cmd = "MissionMark", args = { label = "sat1-spawned-count-${c2.count}-${c2.rec0spawned}-${c2.rec1spawned}-${c2.rec2spawned}-${c2.rec3spawned}-${c2.rec4spawned}-end" }, expect = "OK" },
+  { cmd = "RunTests",   args = { category = "LeafVesselPlacement" },             expect = "OK", budget = 300 },
+  { cmd = "SaveGame",                                                            expect = "OK", budget = 120 },
+  # (d)
+  { cmd = "MissionConfig", args = { tree = "latest", loop = "true", unit = "sec", intervalSeconds = "1000" }, expect = "OK" },
+  { cmd = "StartLoopPlayback", args = { tree = "latest" }, label = "slp",        expect = "OK", budget = 300 },
+  { cmd = "MissionMark", args = { label = "sat1-loop" },                         expect = "OK" },
+  { cmd = "EnterMapView",                                                        expect = "OK", budget = 60 },
+  { cmd = "TimeJump",   args = { ut = "${slp.relaunchUt+300}" },                 expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",   args = { ut = "${slp.relaunchUt+303}", maxRate = "1" },  expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "sat1-loop-map" },               expect = "OK" },
+  { cmd = "DumpMapGeometry",   args = { label = "sat1-loop-map" },               expect = "OK" },
+  { cmd = "FlushAndQuit",                                                        expect = "OK" },
+]
+
+[driver.missionParams]
+# GS-2's values; `Kerbal X Probe` is the name KSP gives each of the four.
+settleSituations         = ["ORBITING"]
+settleDebounceFrames     = 3
+settleTimeoutSeconds     = 120
+deployTimeoutSeconds     = 60
+deployDebounceFrames     = 2
+postDeployDwellSeconds   = 15
+postDeployDebounceFrames = 3
+postDeployTimeoutSeconds = 180
+minSafePeriapsisMeters   = 75000
+siblingVesselName        = "Kerbal X Probe"
+
+[dimensionsCovered]
+D5  = ["controlled-decoupled-child"]
+D6  = ["ghost-map-presence"]
+D9  = ["rewind-to-launch"]
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-ksc", "warp-rails"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 5, max = 5 }
+
+[expectations.recordings.structure]
+trees          = { min = 1, max = 1 }
+committedTrees = { min = 1, max = 1 }
+recordings     = { min = 5, max = 5 }
+terminalStates = { Orbiting = { min = 5, max = 5 } }
+branchPoints   = { JointBreak = { min = 1, max = 1 } }
+spawnedVessels = { min = 5, max = 5 }
+vesselNames    = { "Kerbal X" = 1, "Kerbal X Probe" = 4, "Kerbal X Debris" = 4 }
+
+[expectations.logContracts]
+required = [
+  # (a) four children, one breakup, one rewind point with five slots.
+  "Controllable split children: \\[[0-9]+(?:,[0-9]+){4}\\]",
+  "(?:ProcessBreakupEvent: controlled child created: pid=[0-9]+, name='Kerbal X Probe'[^\\r\\n]*[\\s\\S]*?){4}committree committed=true",
+  "RewindPoint begin: rp=\\S+ bp=\\S+ slots=5 controllablePids=5 focusSlot=[0-4] ",
+  # (b)
+  "committree committed=true",
+  "MISSIONMARK label=sat1-commit-count-5 ",
+  # (c) all five end as real ships.
+  "invokerewindtolaunch complete rec=[0-9a-f]{32} tree=[0-9a-f]{32} adjustedUT=",
+  "loadgame focus pid=1682860232 idx=[0-9]+ name='Kerbal X Debris' ",
+  "invokerewindtolaunch complete [\\s\\S]*?(?:\\[Spawner\\] Orbital vessel spawn for #[0-9]+ \\(Kerbal X Probe\\) pid=[0-9]+ [^\\r\\n]*terminal=Orbiting[\\s\\S]*?){4}MISSIONMARK label=sat1-spawned-count-5-true-true-true-true-true-end ",
+  "\\[Spawner\\] Orbital vessel spawn for #[0-9]+ \\(Kerbal X\\) pid=[0-9]+ [^\\r\\n]*terminal=Orbiting",
+  "LeafPlacement summary: scene=FLIGHT compared=5 ok=5 bad=0 absent=[0-9]+ duplicate=0 unsupported=[0-9]+ bodies=\\[Kerbin\\]",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=LeafVesselPlacement scene=FLIGHT",
+  # (d) the carrier and its four satellites in one loop run.
+  "missionconfig applied: mission='[^'\\r\\n]*' tree=[0-9a-f]+ loop=True intervalSeconds=1000 [^\\r\\n]*unitBuilt=True ",
+  "startloopplayback initiated:",
+  "MISSIONMARK label=sat1-loop [\\s\\S]*?(?:Created ghost vessel 'Ghost: Kerbal X Probe' ghostPid=[0-9]+ [\\s\\S]*?){4}dumpmapgeometry ok label=sat1-loop-map ",
+  "dumpmapgeometry ok label=sat1-loop-map scene=FLIGHT [^\\r\\n]* ghosts=(?:[5-9]|[1-9][0-9]) lines=(?:[5-9]|[1-9][0-9]) ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # A fifth satellite, or a second carrier.
+  "(?:Orbital vessel spawn for #[0-9]+ \\(Kerbal X Probe\\)[\\s\\S]*?){5}",
+  "(?:Orbital vessel spawn for #[0-9]+ \\(Kerbal X\\)[\\s\\S]*?){2}",
+  "invokerewindtolaunch (?:refused|failed)",
+  "warptout refused",
+  "Spawn ABANDONED",
+  "Spawn RETIRED",
+  "Vessel spawn failed",
+  "Spawn-death detected",
+  "LeafPlacement: [^\\r\\n]*verdict=(?!ok)",
+  "missionconfig (?:rejected|error)",
+  "startloopplayback (?:rejected|error|timeout)",
+  "dumpmapgeometry (?:rejected|failed|timed out|capture threw)",
+]
+
+[runtime]
+budgetSeconds = 4800
+# The reload focuses pad debris: the stock KSC declutter would delete it (SPW-4).
+kspSettings = { DECLUTTER_KSC = false }
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

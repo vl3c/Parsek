@@ -1,0 +1,163 @@
+# =============================================================================
+# CI-14: A RESUMED SPAWN THAT A LATER FLIGHT DOCKED WITH STANDS ONCE AFTER THE REWIND.
+#
+# WHAT IT PROVES (todo RESIDUALS-OF-ENTRIES-ARCHIVED-2026-11-07, fixed 2026-12-24 in commit
+# 8858c43b9). A ship Parsek spawned and the player flew on has a fresh launch id; its recording
+# keeps the original one, and a link row joins the two. Two checks compared the ids bare:
+#   1. TreeCommitService.IsDockMergeAbsorbedLeaf: a later dock that absorbed the ship did not
+#      mark its recording's end spawn as taken over by the docked stack;
+#   2. ClaimedVesselHoldGhost.CoveredByRecording: after a rewind to before the dock, the ghost
+#      that stands in for the held ship was drawn beside the ghost of its own recording.
+#
+# RED BEFORE THE FIX, two required lines:
+#   1. at the dock: no `terminal spawn for recording 'rsd-resumed-tug' ... match=baked-pid` line,
+#      and `Dock-merge superseded 0 committed terminal spawn(s): absorbedPid=2710524000`
+#      (forbidden) in its place;
+#   2. after the rewind: `Claimed vessel hold ghost shown: pid=2710524000` with a UT inside the
+#      recording, 345 to 355.5 (forbidden), and so no new one after 355.5 (required).
+# `covered-by-recording-node` read the link before the fix as well. It is here as the proof that
+# the flight scene was entered while the recording played, without which 2 would say nothing.
+#
+# HOST: `dkn-drift-dock-lko` (DKN-2's, save UT 355.83), not CI-9's `eva2-lko-crewed`: here the
+# dock comes by itself. `DKN Tug` (2710524000, a Probe) drifts onto `DKN Station` (2710523000, a
+# Ship) at about UT 405 with nobody flying, and stock keeps the station and absorbs the tug.
+# PRESET `resumed-spawn-dock` (Generators/DriftDockPresets.cs): one committed recording of the
+# tug, UT 345 to 355.5, its launch id the original launch's, and the Resume link row that joins
+# the live tug's id to it. It also turns CommNet on, and its recorded ship carries a relay dish
+# the live tug does not have: only a ghost that can relay logs `covered-by-recording-node`.
+# The recording has no `spawnedPid` (a commit in flight writes one): the rewind would then take
+# the tug out of the world, as this recording starts after the landing, and nothing is held. It
+# ends before the save, so the first load reads it as history and spawns nothing from it.
+#
+# THE FLIGHT, no input:
+#   1. record the station: the tug docks at UT ~405; stop at UT 415, commit;
+#   2. Rewind to Launch of that flight: it lands 15 s before it, at UT ~343, and the tug is held
+#      for the dock;
+#   3. into flight on the watcher ship before UT 355: the tug's recording plays, alone;
+#   4. after it ends the stand-in ghost takes over until the replayed dock at ~405, and one
+#      docked stack is spawned at the end, ~415.
+#
+# READING A RED. No covered-by-recording-node line and `MISSIONMARK label=ci14-flight ut=` past
+# 355: the rewind, save and load took over 12 s of game time; nothing about Parsek, make the
+# recording longer (DriftDockPresets.ResumedStartUT cannot move: it must stay after the landing).
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) DKN-2 / DKN-8's host, another flight: neither has
+# the linked recording; (2) explicit-UT waits; (3) no dwell but the drift, about 50 s, flown
+# twice; (4)(5) no burn, no coast; (6) no retry, the drift is deterministic; (7) one injected
+# recording and the flight's two, three when the recorder CommitTree re-takes got two frames in
+# (ASR-9); (8) operator until flown; (9) owed.
+#
+# STATUS: AUTHORED 2026-12-24, NEVER FLOWN.
+# =============================================================================
+schema = 1
+id = "CI-14-resumed-spawn-docked-rewind"
+tier = "operator"
+description = "CI-14 (todo RESIDUALS-OF-ENTRIES-ARCHIVED-2026-11-07): a ship Parsek spawned and the player flew on is docked by a later flight, which is then rewound. Its recording must be marked as taken over by the docked stack, and after the rewind it plays without a second ghost beside it and one docked stack is spawned."
+instanceProfile = "stock-minimal"
+tags = ["CI-14", "dock", "rewind", "claimed-hold", "identity-link", "kerbin", "sandbox",
+        "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/dkn-drift-dock-lko"
+injectedRecordings = "resumed-spawn-dock"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  # ---- 1: the docking flight, the station ----
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", focusPid = "2710523000" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
+  { cmd = "MissionMark",    args = { label = "ci14-station" },                             expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "415", maxRate = "1" },                          expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  # CommitTree re-takes the committed tree for the still-active ship; stop it (RC-6).
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "DiscardTree",                                                                   expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "ci14-committed" },                           expect = "OK" },
+  # ---- 2, 3: the rewind, then flight on the watcher while the tug's recording plays ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                              expect = "OK", budget = 300 },
+  { cmd = "SaveGame",       args = { name = "ci14-rewound" },                              expect = "OK", budget = 120 },
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "ci14-rewound", focusPid = "2710522000" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark",    args = { label = "ci14-flight" },                              expect = "OK" },
+  # ---- 4: past the recording's end, the replayed dock and the stack's spawn ----
+  { cmd = "WarpToUT",       args = { ut = "425", maxRate = "1" },                          expect = "OK", budget = 180 },
+  { cmd = "MissionMark",    args = { label = "ci14-ended" },                               expect = "OK" },
+  { cmd = "SaveGame",                                                                      expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+D5  = ["cross-tree-foreign-dock"]
+D9  = ["rewind-to-launch"]
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-ksc", "warp-1x"]
+D18 = ["committed-interaction-claiming"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 3, max = 4 }
+
+[expectations.recordings.structure]
+gating         = false
+trees          = { min = 2, max = 2 }
+committedTrees = { min = 2, max = 2 }
+branchPoints   = { Dock = { min = 1, max = 1 } }
+spawnedVessels = { min = 1, max = 1 }
+vesselNames    = { "DKN Station" = { min = 1, max = 1 }, "DKN Tug" = { min = 0, max = 0 }, "DKN Watcher" = { min = 1, max = 1 } }
+
+[expectations.logContracts]
+required = [
+  "Loaded VESSEL_NAMES: decisions=0 skipped=0 nextSeq=[0-9]+ links=1 ",
+  # 1: THE FIRST HALF OF THE FIX, the dock marks the resumed recording through the link. The guid
+  # is the live tug's, so the match was not made on an unknown id.
+  "MISSIONMARK label=ci14-station [\\s\\S]*?CreateMergeBranch: terminal spawn for recording 'rsd-resumed-tug' vessel='DKN Tug' superseded by dock-merge continuation '[0-9a-f]+' absorbedPid=2710524000 mergedPid=2710523000 match=baked-pid guid=72491b530be9547e384fa412d838b946",
+  "Dock-merge superseded 1 committed terminal spawn\\(s\\): absorbedPid=2710524000 ",
+  "committree committed=true[\\s\\S]*?MISSIONMARK label=ci14-committed ",
+  # 2: the tug stays in the rewind save and is held for the dock.
+  "invokerewindtolaunch target resolved tree=[0-9a-f]{32} resolvedBy=LatestKeyword arg=latest committedTrees=2",
+  "Rewind-to-Launch initiated to UT [\\s\\S]*?Rewind held vessel for its committed future: pid=2710524000 name='DKN Tug' guid=72491b530be9547e384fa412d838b946 [^\\r\\n]*evidence=(?:chain|changes) [^\\r\\n]*snapshot=yes",
+  "invokerewindtolaunch complete [\\s\\S]*?loadgame focus pid=2710522000 ",
+  # 3: in flight while the tug's recording plays (the proof that the window was seen).
+  "invokerewindtolaunch complete [\\s\\S]*No ghost node for key=chain:2710524000 vessel=\"DKN Tug\": covered-by-recording-node",
+  # THE SECOND HALF OF THE FIX: the stand-in ghost comes only when the recording has ended.
+  "invokerewindtolaunch complete [\\s\\S]*Claimed vessel hold ghost shown: pid=2710524000 name='DKN Tug' [^\\r\\n]* UT=(?:355\\.[5-9]|35[6-9]\\.|3[6-9][0-9]\\.|40[0-9]\\.)[0-9]+ from=",
+  "MISSIONMARK label=ci14-flight [\\s\\S]*Claimed vessel hold ghost released: pid=2710524000 name='DKN Tug' reason=claimed ",
+  # 4: the docked stack comes back.
+  "MISSIONMARK label=ci14-flight [\\s\\S]*Chain tip spawn complete: #[0-9]+ \"DKN Station\" pid=[1-9][0-9]*[\\s\\S]*MISSIONMARK label=ci14-ended ",
+  "savegame name=persistent folder=\\S+ saved=true",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # Red before the fix, 1 and 2.
+  "Dock-merge superseded 0 committed terminal spawn\\(s\\): absorbedPid=2710524000 ",
+  "Claimed vessel hold ghost shown: pid=2710524000 [^\\r\\n]* UT=(?:34[6-9]\\.|35[0-4]\\.|355\\.[0-4])[0-9]+ from=",
+  "Claimed vessel hold ghost not drawn: pid=2710524000 ",
+  # A second docked stack, or the tug on its own beside it.
+  "Chain tip spawn complete: [\\s\\S]*Chain tip spawn complete: ",
+  "Chain tip spawn complete: #[0-9]+ \"DKN Tug\"",
+  "Rewind strip scope: strip (?:earlier spawn|spawned) pid=2710524000 ",
+  "Spawn-death detected",
+  "Spawn ABANDONED",
+]
+
+[expectations.rewind]
+gating        = false
+rewindPoints  = { max = 0 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[runtime]
+# Two loads 300 each, the rewind 300, the start 180, the waits, the commit and the saves.
+budgetSeconds = 2400
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

@@ -203,7 +203,7 @@ namespace Parsek.Tests
         [Fact]
         public void Runner_RechecksTheCaseVesselBeforePrepare()
         {
-            string capture = Body(RunnerSource(), "private static IEnumerator RunCaseCapture(");
+            string capture = Body(RunnerSource(), "internal static IEnumerator RunCaseCapture(");
             int lost = capture.IndexOf("CaseVesselLost(wc)", StringComparison.Ordinal);
             int prepare = capture.IndexOf("PartParityCaseCapture.Prepare(ctx, wc)", StringComparison.Ordinal);
             Assert.True(lost >= 0 && prepare > lost, "the case vessel must be rechecked before Prepare");

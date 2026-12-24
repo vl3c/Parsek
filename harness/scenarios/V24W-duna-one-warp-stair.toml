@@ -682,6 +682,9 @@ allowedAnomalies = [
   # 2 raises, `2026-08-25_1502`; 1 on `2026-12-24_0708`. The FLIGHT-scene loop-seam instrument,
   # raised at orbit-segment changes; this lane crosses 15 cataloged seams (rigid 11 /
   # flexible-soi 4). Ceiling 8 (4x measured), section 6.
+  # Read 2026-12-24: the one raise is the looped Duna landing, which jumps about 42,447 km at
+  # the edge of Duna's space (KSP.log: `orbit-arrival turn not eligible reason=landing`).
+  # Take the token out when that jump is gone.
   "loop-seam-teleport",
 ]
 

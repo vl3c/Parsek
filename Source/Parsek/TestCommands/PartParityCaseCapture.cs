@@ -55,8 +55,11 @@ namespace Parsek.TestCommands
             wc.SkinRealMember = realMember;
 
             if (wc.ControlId == TestCommandPartParitySweep.ControlGhostMissingMesh) PlantCube(ctx, wc, part);
-            RepairDepthMasks(wc, part);
-            RepairColorChangerLeaks(wc, part, null);
+            if (!wc.ProbeOnly)
+            {
+                RepairDepthMasks(wc, part);
+                RepairColorChangerLeaks(wc, part, null);
+            }
 
             var realRenderers = new List<Renderer>(part.GetComponentsInChildren<Renderer>(true));
             wc.RealRecords = Records(partT, realRenderers, wc.RealLayers, null,
