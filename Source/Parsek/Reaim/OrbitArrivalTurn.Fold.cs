@@ -160,7 +160,8 @@ namespace Parsek.Reaim
             Vector3d sweepNormal = Vector3d.Cross(i.R1, i.LaunchVelocity) * (i.Prograde ? 1.0 : -1.0);
             if (!TryBearing(i.EntryVel, out double entryVelBearing, out double entryLatitude)
                 || !BrokenPlaneTransfer.TryChooseHinge(i.Solver, i.Mu, i.R1, i.TargetPos, i.TofSeconds,
-                    sweepNormal, i.TargetVel, entryLatitude, out BrokenPlaneTransfer.Choice hinge)
+                    sweepNormal, i.TargetVel, entryLatitude, out BrokenPlaneTransfer.Choice hinge,
+                    i.FoldWithinSeconds ?? double.PositiveInfinity)
                 || !TryBearing(hinge.Legs.V2 - i.TargetVel, out double centreBearing, out double centreLat))
             {
                 refusal = PlaneNoFold;

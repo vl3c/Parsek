@@ -1341,7 +1341,8 @@ namespace Parsek.Reaim
             }
             return SolveShellLive(launchBody, targetBody, departureUT, tofSeconds, prograde,
                 entryPos, entryVel, RecordedExitVelocity(plan, launchBody), centreTiltRepinned,
-                FoldPolicyOf(plan), out live, fixedPsiDeg: fixedPsiDeg);
+                FoldPolicyOf(plan), out live, fixedPsiDeg: fixedPsiDeg,
+                foldWithinSeconds: plan.RecordedArrivalUT - plan.RecordedDepartureUT);
         }
 
         // What this unit's windows may fold: an orbit arrival, a landing, or (an arrival no turn
@@ -1390,7 +1391,7 @@ namespace Parsek.Reaim
             CelestialBody launchBody, CelestialBody targetBody, double departureUT, double tofSeconds,
             bool prograde, Vector3d entryPos, Vector3d entryVel, Vector3d exitVel, bool centreTiltRepinned,
             TransferFoldPolicy fold, out LiveShell live, (Vector3d Pos, Vector3d Vel)? fromBurn = null, bool toCentre = false,
-            double? fixedPsiDeg = null)
+            double? fixedPsiDeg = null, double? foldWithinSeconds = null)
         {
             var ic = CultureInfo.InvariantCulture;
             live = default(LiveShell);
@@ -1423,6 +1424,7 @@ namespace Parsek.Reaim
                     CentreTiltRepinned = centreTiltRepinned,
                     ExitVel = exitVel,
                     Fold = fold,
+                    FoldWithinSeconds = foldWithinSeconds,
                     ToCentre = toCentre,
                     FixedPsiDeg = fixedPsiDeg,
                 };
@@ -1431,7 +1433,7 @@ namespace Parsek.Reaim
                 if (shell.Folded)
                 {
                     string refusal = BuildFold(shell.StartPos, shell.V1, shell.HingePos, shell.HingeVelOut,
-                        shell.R2, parent, departureUT, shell.FoldUT, arrivalUT, soi, out live.First, out live.Second);
+                        shell.R2, parent, departureUT, shell.FoldUT, arrivalUT, foldWithinSeconds, soi, out live.First, out live.Second);
                     if (refusal != null)
                     {
                         live = default(LiveShell);
@@ -1481,7 +1483,7 @@ namespace Parsek.Reaim
         // (within the endpoint tolerance), or the assembler could not store them apart.
         private static string BuildFold(Vector3d r1, Vector3d v1, Vector3d hingePos, Vector3d hingeVelOut,
             Vector3d r2, CelestialBody parent, double departureUT, double foldUT, double arrivalUT,
-            double targetSoi, out Orbit first, out Orbit second)
+            double? foldWithinSeconds, double targetSoi, out Orbit first, out Orbit second)
         {
             first = StockConic(r1, v1, parent, departureUT);
             second = StockConic(hingePos, hingeVelOut, parent, foldUT);
@@ -1494,7 +1496,8 @@ namespace Parsek.Reaim
             return ReaimSegmentAssembler.FoldRefusal(
                 ReaimOrbitSegmentConverter.ToSegment(first, parent.bodyName),
                 ReaimOrbitSegmentConverter.ToSegment(second, parent.bodyName),
-                parent.bodyName, foldUT, departureUT, arrivalUT);
+                parent.bodyName, foldUT, departureUT,
+                Math.Min(arrivalUT, departureUT + (foldWithinSeconds ?? double.PositiveInfinity)));
         }
 
         // Live (Unity-bound) S4 arrival re-stitch rotation for one window: the signed spin-axis angle

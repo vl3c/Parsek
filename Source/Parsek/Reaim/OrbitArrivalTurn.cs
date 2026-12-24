@@ -418,6 +418,9 @@ namespace Parsek.Reaim
             public Vector3d ExitVel;
             /// <summary>Which windows may fold (default: none).</summary>
             public TransferFoldPolicy Fold;
+            /// <summary>The seconds the recorded leg lasts, which the fold must lie within: a ship that arrives later
+            /// is drawn on past the recorded arrival by its clock alone, on one orbit. Null: no limit.</summary>
+            public double? FoldWithinSeconds;
             /// <summary>The folded leg starts on the launch planet's SOI shell too
             /// (<see cref="OrbitDepartureTurn"/>): at the recorded exit point <see cref="ExitPos"/>
             /// turned about the pole. False: at its centre <see cref="R1"/>. The one-arc solve here
