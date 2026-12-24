@@ -352,13 +352,12 @@ namespace Parsek.Tests.Logistics
         // Mirror cases: changed clock, route created after the save, no save copy
         // ------------------------------------------------------------------
 
-        // catches: a saved cursor restored into another index space. A cadence change after the
-        // save rebases the cursors; the reset stays (the next crossing fires) while the anchor
-        // still goes back, as on the in-session load.
+        // catches: "every N runs" changed after the save paying the last dock before the save again: the
+        // save's cursors, anchor and interval go back together, and the N stays the player's.
         [Theory]
         [InlineData(Exit.GoBack)]
         [InlineData(Exit.ReFlyStart)]
-        public void ClockChangedAfterTheSave_CursorsStayReset_AnchorComesBack(Exit exit)
+        public void CadenceChangedAfterTheSave_TheLoopPositionComesBack_TheNStays(Exit exit)
         {
             var route = BuildLoopRoute();
             route.LastObservedLoopCycleIndex = 3;
@@ -373,10 +372,12 @@ namespace Parsek.Tests.Logistics
             RunExit(exit, 2400.0, new[] { saved }, 2400.0);
             Route live = Committed(route.Id);
 
-            Assert.Equal(-1, live.LastObservedLoopCycleIndex);
-            Assert.Equal(-1, live.Stops[0].LastFiredCycleIndex);
+            Assert.Equal(3, live.LastObservedLoopCycleIndex);
+            Assert.Equal(3, live.Stops[0].LastFiredCycleIndex);
             Assert.Equal(1000.0, live.LoopAnchorUT);
-            Assert.Contains(logLines, l => l.Contains("clockChanged=1"));
+            Assert.Equal(300.0, live.DispatchInterval);
+            Assert.Equal(2, live.CadenceMultiplier);
+            Assert.Contains(logLines, l => l.Contains("clockChanged=0"));
         }
 
         // catches: the restore reaching a route the save never held. A route created after the
