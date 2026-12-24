@@ -112,22 +112,19 @@ namespace Parsek.Tests
 
         // Every stock moon, by its numbers.
         [Theory]
-        [InlineData("Mun", true, 1.0)]
-        [InlineData("Mun", false, 1.0)]
-        [InlineData("Laythe", true, 1.0)]
-        [InlineData("Laythe", false, 1.0)]
-        [InlineData("Vall", false, 1.0)]
-        [InlineData("Tylo", false, 1.0)]
-        [InlineData("Ike", true, 0.4)]
-        [InlineData("Ike", false, 0.4)]
-        public void AMoonOverTheEquator_Qualifies(string moon, bool planetGround, double atLeast)
+        [InlineData("Mun", true)]
+        [InlineData("Mun", false)]
+        [InlineData("Laythe", true)]
+        [InlineData("Laythe", false)]
+        [InlineData("Vall", false)]
+        [InlineData("Tylo", false)]
+        public void AMoonOverTheEquator_Qualifies(string moon, bool planetGround)
         {
             var bodies = new MoonSystemBodies();
             MoonTrip trip = Trip(bodies, moon, planetGround, true);
             MoonTurn turn = Build(bodies, trip);
-            Assert.True(turn.UsableShare >= atLeast, turn.ToString());
-            if (atLeast == 1.0)
-                AssertEveryStepFits(bodies, turn, trip, 0.01 * bodies.SoiRadius(moon));
+            Assert.Equal(1.0, turn.UsableShare);
+            AssertEveryStepFits(bodies, turn, trip, 0.01 * bodies.SoiRadius(moon));
         }
 
         [Theory]
@@ -138,7 +135,7 @@ namespace Parsek.Tests
         public void ATiltedMoon_KeepsItsWindows(string moon)
         {
             var bodies = new MoonSystemBodies();
-            Assert.Contains("too tilted or stretched", Declines(bodies, Trip(bodies, moon, false, false)));
+            Assert.Contains("only a whole lap", Declines(bodies, Trip(bodies, moon, false, false)));
             Assert.Contains("too tilted or stretched", Declines(bodies, Trip(bodies, moon, true, false)));
         }
 
@@ -169,8 +166,10 @@ namespace Parsek.Tests
         [InlineData("Karen", true, false, "hangs almost still")]
         [InlineData("Karen", false, true)]
         [InlineData("Hale", true, false, "too tilted")]
-        [InlineData("Hale", false, false, "too tilted")]
-        [InlineData("Slate", false, true)]
+        [InlineData("Hale", false, false, "only a whole lap")]
+        [InlineData("Slate", false, false, "only a whole lap")]
+        [InlineData("Ike", true, false, "only a whole lap")]
+        [InlineData("Polta", false, false, "only a whole lap")]
         [InlineData("Eeloo", true, false, "too tilted")]
         [InlineData("Ovok", true, false, "too tilted")]
         [InlineData("Tekto", true, false, "too tilted")]
@@ -199,7 +198,7 @@ namespace Parsek.Tests
                 if (planetGround)
                     Assert.InRange(GroundSlip(bodies, turn, trip.PlanetName, offset), 0.0, 1.0);
             }
-            Assert.InRange(good, 100, 500);
+            Assert.InRange(good, turn.AnyTime ? 500 : 100, 500);
         }
 
         // catches: a pair that drifts round once in decades taken for one with a step of decades. It keeps

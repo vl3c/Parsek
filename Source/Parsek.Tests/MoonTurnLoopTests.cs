@@ -150,7 +150,6 @@ namespace Parsek.Tests
         [InlineData("cs-career-mun2", "25f3f598", true)]
         [InlineData("laythe-orbit-recorded", null, false)]
         [InlineData("tylo-orbit-recorded", null, false)]
-        [InlineData("ike-orbit-recorded", null, false)]
         [InlineData("jool-return-recorded", null, false)]
         public void EveryLaunch_IsTheRecordedFlightTurned_AndKeepsItsGround(string fixture, string tree, bool fromTheGround)
         {
@@ -239,9 +238,10 @@ namespace Parsek.Tests
         [Theory]
         [InlineData("interbody-route-recorded", "cannot be timed", "02382fcd")]
         [InlineData("minmus-orbit-recorded", "too tilted or stretched")]
-        [InlineData("gilly-orbit-recorded", "too tilted or stretched")]
-        [InlineData("bop-orbit-recorded", "too tilted or stretched")]
-        [InlineData("pol-orbit-recorded", "too tilted or stretched")]
+        [InlineData("gilly-orbit-recorded", "only a whole lap")]
+        [InlineData("bop-orbit-recorded", "only a whole lap")]
+        [InlineData("pol-orbit-recorded", "only a whole lap")]
+        [InlineData("ike-orbit-recorded", "only a whole lap")]
         [InlineData("mun-minmus-recorded", "not between two bodies")]
         [InlineData("duna-ike-recorded", "")]
         public void EveryOtherFlight_KeepsItsWindows(string fixture, string why, string tree = null)

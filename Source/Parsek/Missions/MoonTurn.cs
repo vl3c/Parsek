@@ -29,7 +29,7 @@ namespace Parsek
     //
     // Only a moon on a round orbit over the equator is on the turned path every time. On any other the
     // path misses it, so each launch is asked how far off the moon is whenever the flight is near it;
-    // a moon that is mostly out of reach declines. Nothing here names a body or knows a route. Pure.
+    // a moon that is mostly out of reach declines, and one that a whole lap would serve better. Nothing here names a body or knows a route. Pure.
     internal sealed class MoonTurn : ITurnedLaunchGrid
     {
         /// <summary>How far from its place on the turned path the moon may be, as a share of the reach
@@ -37,7 +37,8 @@ namespace Parsek
         internal const double MissShareOfReach = 0.2;
 
         /// <summary>The smallest share of launches the moon must be in place on: a moon off the
-        /// planet's equator is so twice a lap at best.</summary>
+        /// planet's equator is so twice a lap at best. Where any time is a launch time it is all of
+        /// them: there a whole lap of the moon fits exactly, so nothing is gained by a looser one.</summary>
         internal const double MinUsableShare = 0.25;
 
         // Two periods this close are one (GhostPlaybackLogic.IsStandingMoon reads the same).
@@ -138,6 +139,9 @@ namespace Parsek
                 MissLimitMeters = missLimit,
             };
             turn.UsableShare = turn.ReadUsableShare();
+            // One lap of the moon later it is exactly in place again, with nothing turned.
+            if (anyTime && turn.UsableShare < 1.0)
+                return Refuse($"only a whole lap of the moon brings it back to its place [{turn}]", out reason);
             if (!(turn.UsableShare >= MinUsableShare))
                 return Refuse($"the moon's orbit is too tilted or stretched to turn the flight [{turn}]", out reason);
             reason = null;
