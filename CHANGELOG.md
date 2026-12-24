@@ -292,7 +292,7 @@ Not released yet.
 ### Missions and Re-Fly
 
 - **A looped mission to a station now leaves when the real station is in place,** from the ground
-  or from another one that lines up at least once a year. (LOOPS-FOLLOW-STATIONS)
+  or from another station. (LOOPS-FOLLOW-STATIONS)
 - **A looped mission no longer stops when you move or lose its station:** it goes on and docks with
   a ghost of the station where it was. (LOOPED-DOCK-LIVE-STATION)
 - **After a Re-Fly a looped mission, the Missions tab and the Mission Log use the new flight only,**

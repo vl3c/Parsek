@@ -11,8 +11,8 @@ tier = "operator"
 # THE FIXTURE: `station-direct-recorded` (lane PHC-1; LSD-12 flies it as a supply route), tree
 # 52781a54, seven recordings. The tug left Station A (pid 2710512000) at UT 1044.95, met Station B
 # (pid 2710513000) at 2178.13 and docked with it at 2674.77; the recording ends at 7350.07. Save UT
-# 7350.27. LSD-6's stations cannot serve: they line up once in 1.35 Kerbin years, so a loop there is
-# timed by Station B alone.
+# 7350.27. LSD-6's stations cannot serve: they line up once in 1.35 Kerbin years, and a loop there
+# waits for that.
 #
 # THE DRIVE:
 #   1. LoadGame focused on Station B, so the dock is next to the player.

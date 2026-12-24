@@ -203,6 +203,9 @@ namespace Parsek
         public bool LoopChain;
         /// <summary>How far one search of a loop's chain goes.</summary>
         public double LoopSearchSeconds;
+        /// <summary>The stations of a loop line up less often than one search goes: with no line-up in
+        /// it, the launch with the smallest error at the first station is taken.</summary>
+        public bool LoopTakesClosest;
         public double CapSeconds;
         /// <summary>Which of several good launches a run takes.</summary>
         public LadderLaunchRule Rule;
@@ -663,7 +666,7 @@ namespace Parsek
                 Strict = new[] { ToStrict(destination, ut0, overhead) },
                 Overhead = overhead,
                 LoopChain = loopChain,
-                LoopSearchSeconds = LoopLongestWaitSeconds,
+                LoopSearchSeconds = LoopOverheadSearchSeconds,
                 CapSeconds = WaitCapSeconds,
                 Rule = LaunchRule,
                 Tag = string.IsNullOrEmpty(tag) ? "?" : tag,

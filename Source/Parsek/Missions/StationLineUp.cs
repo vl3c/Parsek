@@ -17,6 +17,9 @@ namespace Parsek
         // Kept clear of the tolerance's edge, so that the caller's own sum never lands outside it.
         private const double EdgeSeconds = 1e-6;
 
+        // Two errors this close are equal (ClosestStep).
+        private const double ClosestSeconds = 1e-3;
+
         // Two laps this close are one.
         private const double SameLapShare = 1e-15;
 
@@ -41,6 +44,42 @@ namespace Parsek
                 Mod(lapSeconds, periodSeconds), periodSeconds,
                 Mod(fromStep * lapSeconds + offsetSeconds + half, periodSeconds), 2.0 * half, 0);
             return steps >= 0.0 && steps <= MostSteps ? fromStep + (long)steps : Never;
+        }
+
+        /// <summary>
+        /// The step of <paramref name="fromStep"/> to <paramref name="toStep"/> with the smallest
+        /// <c>|k * lapSeconds + offsetSeconds|</c>, wrapped by <paramref name="periodSeconds"/>; the
+        /// earliest one where several are equal. No other step is closer by more than a
+        /// millisecond: over years of laps the sums themselves are not much finer. <see cref="Never"/>
+        /// for no step or an unusable value.
+        /// </summary>
+        internal static long ClosestStep(
+            long fromStep, long toStep, double lapSeconds, double periodSeconds, double offsetSeconds)
+        {
+            if (toStep < fromStep || !Usable(lapSeconds, periodSeconds, ClosestSeconds) || !IsFinite(offsetSeconds)
+                || Math.Abs((double)fromStep) > MostSteps)
+                return Never;
+            double ErrorAt(long k) => Math.Abs(PhaseGrid.SignedWrap(k * lapSeconds + offsetSeconds, periodSeconds));
+            long best = fromStep;
+            double none = 0.0, error = ErrorAt(best);
+            bool TryCloser(double within)
+            {
+                long k = FirstStep(fromStep, lapSeconds, periodSeconds, offsetSeconds, within);
+                if (k == Never || k > toStep)
+                    return false;
+                best = k;
+                error = ErrorAt(k);
+                return true;
+            }
+            // "Is any closer at all" is mostly answered at once: stations drifting apart are closest now.
+            // Halving in between ends it where each answer is only a little better than the last.
+            while (TryCloser(error - ClosestSeconds))
+            {
+                double middle = 0.5 * (none + error);
+                if (!TryCloser(middle))
+                    none = middle;
+            }
+            return best;
         }
 
         /// <summary>
