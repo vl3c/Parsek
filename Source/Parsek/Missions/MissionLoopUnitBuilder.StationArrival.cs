@@ -20,7 +20,8 @@ namespace Parsek
         private static void TimeToTheStationAtTheTarget(ref LaunchPlanRequest request)
         {
             if (request.Settings.FollowsEarlierRules || request.ForceFaithful || request.Extraction.Constraints == null
-                || !TryReadStationAtTarget(request, out StationLockResult read))
+                || !TryReadStationAtTarget(request, out StationLockResult read)
+                || GoesToAMoonOf(read.Meeting.BodyName, request))
                 return;
             request.TargetStation = read;
             bool timed = read.Match.Class == StationOrbitClass.Match;
@@ -72,6 +73,14 @@ namespace Parsek
             }
             read = default(StationLockResult);
             return false;
+        }
+
+        // A flight that also goes to a moon of that planet is timed to the moon, as it was before (todo
+        // LOOP-STATION-THEN-ITS-MOON): the docked wait that would bring both into place is not built.
+        private static bool GoesToAMoonOf(string planet, in LaunchPlanRequest request)
+        {
+            IBodyInfo bodies = request.Bodies;
+            return request.Extraction.Constraints.Exists(c => c.BodyName != planet && bodies.ReferenceBodyName(c.BodyName) == planet);
         }
 
         // A planet the flight did not start at, nor at a moon of it.
