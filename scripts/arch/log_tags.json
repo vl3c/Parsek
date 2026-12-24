@@ -971,6 +971,18 @@
    },
    "sites": 3
   },
+  "CrewSeats": {
+   "levels": {
+    "INFO": 1,
+    "VERBOSE": 2,
+    "WARN": 3
+   },
+   "modules": {
+    "Controllers": 5,
+    "Recording": 1
+   },
+   "sites": 6
+  },
   "CurrencyOverlay": {
    "levels": {
     "INFO": 2,
@@ -2984,7 +2996,7 @@
   },
   "Reaim": {
    "levels": {
-    "INFO": 55,
+    "INFO": 57,
     "VERBOSE": 21,
     "WARN": 3
    },
@@ -2992,10 +3004,10 @@
     "Controllers": 4,
     "Ghost": 9,
     "InGameTests": 3,
-    "Missions": 41,
+    "Missions": 43,
     "Reaim": 22
    },
-   "sites": 79
+   "sites": 81
   },
   "ReaimArrival": {
    "levels": {
@@ -4424,7 +4436,7 @@
  "totals": {
   "forwarders": 81,
   "nonLiteralSites": 241,
-  "sites": 13147,
-  "tags": 376
+  "sites": 13155,
+  "tags": 377
  }
 }
