@@ -137,13 +137,16 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # of the hidden planet lane RBD-1 (todo RESEARCHBODIES-SUPPORT);
 # modded-procedural is modded-restock plus Procedural Parts, Procedural Fairings and B9
 # Procedural Wings, the host of the part parity lanes PP-49 and PP-50 (todo
-# PROCEDURAL-PART-SUPPORT).
+# PROCEDURAL-PART-SUPPORT);
+# stock-nofixes is stock-minimal without KSPCommunityFixes and the config-only mods (only what
+# Parsek needs and the test stack), the host of the lanes NCF-1 to NCF-3 (todo
+# NEXT-TESTS-TO-BUILD-2026-11-11).
 INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-tree",
                                       "modded-restock", "c1-career", "steam-mirror",
                                       "modded-realchute", "modded-parts", "modded-planets",
                                       "modded-sites", "modded-planes", "modded-rockets",
                                       "modded-bluedog", "modded-discovery",
-                                      "modded-procedural")
+                                      "modded-procedural", "stock-nofixes")
 
 # v1 injectedRecordings value set (design S4). Any other value is rejected;
 # broad preset/corpus-scoped injection is DEFERRED to M-A4 / M-B5. Three named fixture
@@ -15166,8 +15169,10 @@ BOOT_STALL_NO_GROWTH_SECONDS = 90.0
 BOOT_MAINMENU_DEADLINE_SECONDS = 240.0
 # An install whose GameData is far larger than any measured one gets a longer deadline.
 # modded-bluedog adds 2.6 GB of textures and 1.4k parts; its boot is not measured yet, so
-# this is a bound and not a measurement (lower it after the first flights).
-BOOT_MAINMENU_DEADLINE_BY_PROFILE: Dict[str, float] = {"modded-bluedog": 600.0}
+# this is a bound and not a measurement (lower it after the first flights). stock-nofixes
+# loads through stock's own loader instead of KSPCommunityFixes', a boot nobody measured either.
+BOOT_MAINMENU_DEADLINE_BY_PROFILE: Dict[str, float] = {"modded-bluedog": 600.0,
+                                                       "stock-nofixes": 600.0}
 
 BOOT_STALL_RULE_NO_GROWTH = "no-growth"
 BOOT_STALL_RULE_NO_MAINMENU = "no-mainmenu"

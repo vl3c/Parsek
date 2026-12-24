@@ -240,11 +240,11 @@ on drift or partial failure.
   `Code\Parsek\Kerbal Space Program`. Never modified by this script (read-only
   source for cloning and for mod payloads).
 - **Automation instance**: a cloned KSP directory the harness launches.
-  Fifteen profiles: `stock-minimal`, `modded-compat`, `stock-tree`, `modded-restock`,
+  Sixteen profiles: `stock-minimal`, `modded-compat`, `stock-tree`, `modded-restock`,
   `c1-career`, `steam-mirror` (cloned from the owner's Steam install instead of
   the dev install, below), `modded-realchute`, `modded-parts`, `modded-planets`,
-  `modded-sites`, `modded-planes`, `modded-rockets`, `modded-bluedog`, `modded-discovery`
-  and `modded-procedural`.
+  `modded-sites`, `modded-planes`, `modded-rockets`, `modded-bluedog`, `modded-discovery`,
+  `modded-procedural` and `stock-nofixes`.
 - **Profile**: a declarative spec (a file) naming the mod set, settings deltas,
   and component pins that define one automation instance.
 - **Component**: a pinned installable (kRPC, TestingTools, MechJeb2,
@@ -417,6 +417,14 @@ decision is a stock tech tree; the per-node part listing it is checked against i
 `run.py` admits it only while its deployed `Parsek.dll` is byte-identical to
 `stock-minimal`'s (`hlib.decide_reference_dll_drift`): provision BOTH profiles from the same
 worktree before a campaign flight, since two worktrees' builds never hash the same.
+
+`stock-nofixes.toml` (2026-12-24, todo NEXT-TESTS-TO-BUILD-2026-11-11) is `stock-minimal` with only the
+four libraries Parsek needs in `devSourcedMods` (Harmony, ModuleManager, ClickThroughBlocker,
+ToolbarControl): no `KSPCommunityFixes`, which every other profile carries and which replaces stock code
+Parsek reads, and none of the config-only mods. Every other key is stock-minimal's, which
+`test_provlib.StockNoFixesProfileTests` asserts. kRPC port base 50400. Lanes NCF-1 to NCF-3 (never
+flown). Provision it with `provision.py --profile stock-nofixes` from the same worktree as
+`stock-minimal`, as `stock-tree` above.
 
 `modded-restock.toml` (2026-11-22, owner ruling R6) is `modded-compat` with the four
 Waterfall folders (`Waterfall`, `WaterfallRestock`, `RestockWaterfallExpansion`,
@@ -943,7 +951,8 @@ a SLOT; the contract (names, ports, lock paths) is `harness/lib/slots.py`.
   modded-compat 50040, modded-restock 50060, c1-career 50080, steam-mirror 50100,
   modded-realchute 50120, modded-parts 50140, modded-planets 50160,
   modded-sites 50180, modded-planes 50200, modded-rockets 50220,
-  modded-bluedog 50240, modded-discovery 50300, modded-procedural 50320) + `2*(K-1)`
+  modded-bluedog 50240, modded-discovery 50300, modded-procedural 50320,
+  stock-nofixes 50400) + `2*(K-1)`
   for RPC and the next port for the stream.
   Copy 1 of stock-minimal keeps 50000/50001. run.py stamps the same bytes
   before every launch, so copy 1 of stock-tree and modded-compat moves to

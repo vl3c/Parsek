@@ -5252,6 +5252,12 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # id. It leaves on its next flight.
     INTERIM_PIN_IDS: set = {
         "FFL-4-opm-polta-priax",
+        # NCF-1 to NCF-3 ENTERED on 2026-12-24 (todo NEXT-TESTS-TO-BUILD-2026-11-11: twins of
+        # S1.4, L3 and CHEATDB-1 on the new stock-nofixes install, total literal, split
+        # regexed). Not H-series ids. Each leaves on its first green flight.
+        "NCF-1-ghost-playback-no-fixes",
+        "NCF-2-strategies-no-fixes",
+        "NCF-3-database-reload-no-fixes",
         "FGV-1-fairing-ghost-visual",
         "RVR-24-rover-relay-c-depot-start",
         "RW-28-cheat-rows-kept-on-rewind",
@@ -8854,11 +8860,11 @@ class BootStallWatchdogTests(unittest.TestCase):
         self.assertIn(hlib.BOOT_HANG_SUBKIND, hlib.RETRYABLE_INVALID_SUBKINDS)
         self.assertNotIn(hlib.BOOT_HANG_SUBKIND, hlib.FLAKE_EXEMPT_INVALID_SUBKINDS)
 
-    def test_only_the_largest_install_has_a_longer_main_menu_deadline(self):
+    def test_only_the_unmeasured_slow_installs_have_a_longer_main_menu_deadline(self):
         base = hlib.BootWatchdogLimits()
         for profile in hlib.INSTANCE_PROFILES + (None,):
             got = hlib.boot_limits_for_profile(base, profile)
-            if profile == "modded-bluedog":
+            if profile in ("modded-bluedog", "stock-nofixes"):
                 self.assertEqual(600.0, got.mainmenu_deadline_seconds)
                 self.assertEqual(base.no_growth_seconds, got.no_growth_seconds)
             else:
@@ -11354,6 +11360,9 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "DKN-7-one-key-decouple-and-undock.toml": "tier=operator by the calibration discipline (authored 2026-12-24, never flown, tag `pending-flight`), NOT debt; todo FLIGHTS-OWED-BY-FINISHED-FIXES, row SAME-FRAME-SEPARATION-DROPPED; owed: the first flight",
         "DKN-8-undone-dock-ship-comes-back.toml": "tier=operator by the calibration discipline (authored 2026-12-24, never flown, tag `pending-flight`), NOT debt; todo FLIGHTS-OWED-BY-FINISHED-FIXES, row DOCK-MARK-SURVIVES-UNDONE-DOCK; owed: the first flight",
         "FW-40-far-watch-soi-turn-in-horizon.toml": "tier=operator by the calibration discipline (authored 2026-12-24, never flown, tag `pending-flight`), NOT debt; todo FLIGHTS-OWED-BY-FINISHED-FIXES, row WATCH-MODE-EASE-SNAPS-ROLL; owed: the first flight",
+        "NCF-1-ghost-playback-no-fixes.toml": "tier=operator by the calibration discipline (authored 2026-12-24, never flown, tag `pending-flight`), NOT debt; S1.4's injected corpus and GhostPlayback batch on the install without KSPCommunityFixes",
+        "NCF-2-strategies-no-fixes.toml": "tier=operator by the calibration discipline (authored 2026-12-24, never flown, tag `pending-flight`), NOT debt; L3's StrategyLifecycle batch on the install without KSPCommunityFixes",
+        "NCF-3-database-reload-no-fixes.toml": "tier=operator by the calibration discipline (authored 2026-12-24, never flown, tag `pending-flight`), NOT debt; CHEATDB-1's Database reload on the install without KSPCommunityFixes",
         "FFL-1-forged-synchronous-station-route.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day `2026-12-24_0612`, tag `flown`), NOT debt; a made-up flight from the pad to a station in a synchronous orbit of Kerbin, run as a supply route: the drawn ship at the live station and 10 LiquidFuel on two launches; its steps and lines are checked headless (RouteTimelineLaneTests); owed: the ordinary promotion call",
         "FFL-2-forged-low-mun-stations-route.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day `2026-12-24_1149`, tag `flown`), NOT debt; a made-up route between two Mun stations, the first 20 km up (todo ROUTE-LOW-STATION-READS-AS-GROUND, fixed): the ship leaves the low station and docks at the live high one on two launches; its steps and lines are checked headless (RouteTimelineLaneTests); owed: the ordinary promotion call",
         "FFL-3-kerbin-duna-burn-round-the-sun.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day `2026-12-24_0747`, tag `flown`), NOT debt; loops a made-up trip to Duna with a second burn round the Sun for three launches, both edges each time; its stops and lines are checked headless (ReplayLaneSpecTests); owed: the ordinary promotion call",
