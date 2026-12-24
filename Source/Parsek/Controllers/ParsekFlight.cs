@@ -1242,7 +1242,7 @@ namespace Parsek
         internal bool TryResolveLoopRiderPlaybackUTForWatch(
             int recordingIndex, double currentUT, long copyCycle, out double loopUT)
             => engine.TryResolveLoopRiderPlaybackUT(
-                recordingIndex, RecordingStore.CommittedRecordings, currentUT,
+                recordingIndex, PlaybackRows.All, currentUT,
                 ParsekSettings.Current?.autoLoopIntervalSeconds ?? LoopTiming.DefaultLoopIntervalSeconds,
                 copyCycle, out loopUT, out _);
         internal GhostPlaybackLogic.LoopUnitSet cachedLoopUnits = GhostPlaybackLogic.LoopUnitSet.Empty;
@@ -1338,6 +1338,7 @@ namespace Parsek
             }
 
             Instance = this;
+            PlaybackRows.Clear();
             Log("Parsek Flight loaded.");
 
             GameEvents.onGameSceneLoadRequested.Add(OnSceneChangeRequested);
@@ -2087,7 +2088,7 @@ namespace Parsek
         internal FarWatchEntryInputs BuildFarWatchEntryInputs(int recordingIndex, bool alreadyActive, bool follow)
         {
             Vessel active = FlightGlobals.ActiveVessel;
-            var committed = RecordingStore.CommittedRecordings;
+            IReadOnlyList<Recording> committed = PlaybackRows.All;
             bool ghostResolvable = recordingIndex >= 0 && recordingIndex < committed.Count
                 && committed[recordingIndex] != null
                 && engine != null && engine.ghostStates.ContainsKey(recordingIndex);
@@ -3320,7 +3321,7 @@ namespace Parsek
             if (d == FarWatchWatchRequest.RefusedNotRewatchMission)
             {
                 // The mission-only rule (design-mission-rewatch.md 2): one line per refused press.
-                var committedForLog = RecordingStore.CommittedRecordings;
+                IReadOnlyList<Recording> committedForLog = PlaybackRows.All;
                 string name = index >= 0 && index < committedForLog.Count && committedForLog[index] != null
                     ? committedForLog[index].VesselName : "(none)";
                 ParsekLog.Info(RewatchDecisions.Tag, string.Format(System.Globalization.CultureInfo.InvariantCulture,
@@ -3340,7 +3341,7 @@ namespace Parsek
         {
             hover = null;
             recordingId = null;
-            var committed = RecordingStore.CommittedRecordings;
+            IReadOnlyList<Recording> committed = PlaybackRows.All;
             bool inList = index >= 0 && index < committed.Count && committed[index] != null;
             if (inList)
                 recordingId = committed[index].RecordingId;
@@ -3877,7 +3878,7 @@ namespace Parsek
             onShipBody = false;
             if (farWatch == null)
                 return FarWatchWatchRequest.RefusedNoReading;
-            var committed = RecordingStore.CommittedRecordings;
+            IReadOnlyList<Recording> committed = PlaybackRows.All;
             bool resolvable = index >= 0 && index < committed.Count && committed[index] != null
                 && engine != null && engine.ghostStates.ContainsKey(index);
             onShipBody = resolvable && IsGhostOnShipBody(index);
