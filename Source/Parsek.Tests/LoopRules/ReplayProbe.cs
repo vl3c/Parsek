@@ -276,7 +276,7 @@ namespace Parsek.Tests.LoopRules
             {
                 approach.KnobShiftSeconds = shift;
                 shift = approach.BodyFixedShiftSeconds;
-                cut = null;
+                cut = cut?.TurnsAlone;
                 at = approach.PositionUT;
             }
             ProbeGhost g = Place(i, live, at, cycle, GhostPlaybackLogic.PrimaryCopyCycle, shift, cut,

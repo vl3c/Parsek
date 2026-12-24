@@ -360,10 +360,10 @@ namespace Parsek
 
             LaunchSettings settings = LaunchSettings.For(mission, timing);
             // The trip, read once from the final member windows and handed to everything below that
-            // needs a station. A tree without a dock names none, and a build that writes no log does
+            // needs a station. A tree without a dock or an undock names none, and a build that writes no log does
             // not read it.
             MissionTrip readTrip = bodyInfo != null
-                && (!SuppressLogging || (settings.UsesTripStations && (TripTiming.KnowsItsStations(mission) || HasDock(tree))))
+                && (!SuppressLogging || (settings.UsesTripStations && (TripTiming.KnowsItsStations(mission) || HasDock(tree, orUndock: true))))
                 ? TripTiming.Read(mission, tree, memberWindowByIndex, committed)
                 : null;
             string tripRefusal = null;
@@ -439,7 +439,7 @@ namespace Parsek
                 var timingWindows = MissionMemberWindows.ComputeTimingMemberWindows(memberWindowByIndex, committed);
                 // From here on a loop has its stations as its flight knows them, a route the live ones.
                 IBodyInfo realBodies = bodyInfo;
-                bodyInfo = StationsAsFlown.For(mission, settings, tree, trip, timingWindows, committed, realBodies);
+                bodyInfo = StationsAsFlown.For(mission, settings, tree, trip, readTrip, timingWindows, committed, realBodies);
                 ConstraintExtraction extraction = ExtractPeriodicityConstraints(
                     view, compRoots, committed, mission.ExcludedIntervalKeys, bodyInfo,
                     mission.SpanStartFloorUT, routeFocus, supersedes, mission.RouteHiddenRecordingIds);
@@ -463,7 +463,7 @@ namespace Parsek
                     trip = null;
                     tripRefusal = LaunchRefusals.MoreThanTwoStations;
                     routeFocus = StationLockFocus.None;
-                    bodyInfo = StationsAsFlown.For(mission, settings, tree, null, timingWindows, committed, realBodies);
+                    bodyInfo = StationsAsFlown.For(mission, settings, tree, null, readTrip, timingWindows, committed, realBodies);
                     extraction = departureExtraction = ExtractPeriodicityConstraints(
                         view, compRoots, committed, mission.ExcludedIntervalKeys, bodyInfo,
                         mission.SpanStartFloorUT, routeFocus, supersedes, mission.RouteHiddenRecordingIds);

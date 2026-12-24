@@ -91,6 +91,9 @@ namespace Parsek.Reaim
                 h = Mix(h, plan.ArrivalAxis.Normal.y);
                 h = Mix(h, plan.ArrivalAxis.Normal.z);
             }
+            if (plan.ArrivalLap != null)
+                foreach (double number in plan.ArrivalLap.TellsApart)
+                    h = Mix(h, number);
             if (plan.ArrivalOuterMoon != null)
                 h = Mix(h, plan.ArrivalOuterMoon);
             if (plan.MoonAim != null)

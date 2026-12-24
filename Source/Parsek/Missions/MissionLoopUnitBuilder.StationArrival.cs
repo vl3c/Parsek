@@ -90,7 +90,7 @@ namespace Parsek
 
         private static string DecideStationArrival(
             in LaunchPlanRequest request, OrbitArrivalTurn.LandingEligibilityInputs unit,
-            OrbitArrivalTurn.LandingRiderOutcome outcome, ref ReaimMissionPlan plan)
+            OrbitArrivalTurn.LandingRiderOutcome outcome, ref ReaimMissionPlan plan, out ClockOfTheTurn clock)
         {
             StationLockResult read = request.TargetStation;
             var geometry = (IStationGeometrySource)request.Bodies;
@@ -101,16 +101,15 @@ namespace Parsek
             HashSet<string> station = RecordingsOf(pid, guid, request.Committed);
             unit.IsBesideItsStation = sec => sec.anchorVesselId == pid
                 || (sec.anchorRecordingId != null && station.Contains(sec.anchorRecordingId));
-            LaunchTurnAxis axis = null;
-            double miss = live.Found && planet.HasValue
-                ? LaunchStation.MissShareOfATurn(live.Elements, planet.Value, read.Match.PeriodSeconds, read.Match.PassUT, out axis)
-                : double.NaN;
+            StationLap lap = live.Found && planet.HasValue
+                ? StationLap.TryRead(live.Elements, planet.Value, read.Match.PassUT) : null;
+            clock = default(ClockOfTheTurn);
             string decline = OrbitArrivalTurn.DecideStationArrival(new OrbitArrivalTurn.StationArrivalInputs
             {
                 Unit = unit,
                 HoldIsForTheStation = true,
                 LapSeconds = read.Match.PeriodSeconds,
-                MissShare = miss,
+                MissShare = lap?.MissShare ?? double.NaN,
                 Touched = SurfaceCoupledBodiesOf(unit.Members, unit.LoopRiders, unit.MemberIndices, request.Committed),
             }, outcome);
             if (decline != null)
@@ -119,8 +118,10 @@ namespace Parsek
                 return decline;
             }
             plan.ArrivalStationPid = pid;
-            plan.ArrivalAxis = axis;
-            return decline;
+            plan.ArrivalLap = lap;
+            clock.DegreesOf = (arrivalShift, psi) => lap.ClockDegrees(psi);
+            clock.PathDegreesOf = lap.PathDegrees;
+            return null;
         }
 
         /// <summary>What a flight between planets is drawn against at the real stations it is timed to: its dock

@@ -104,8 +104,10 @@ namespace Parsek.Reaim
         // The real station round the target the flight docks with (OrbitArrivalTurn.DecideStationArrival): the clock
         // waits by its lap instead of the target's day. Set only with LandingTurnEligible; 0 on every other flight.
         public uint ArrivalStationPid;
-        // What such an arrival turns about when that station's orbit is tilted: its normal; null for the target's pole.
-        public LaunchTurnAxis ArrivalAxis;
+        // That station's own orbit, set with ArrivalStationPid.
+        internal StationLap ArrivalLap;
+        // What such an arrival turns about when that orbit is tilted: its normal; null for the target's pole.
+        internal LaunchTurnAxis ArrivalAxis => ArrivalLap?.Axis;
 
         /// <summary>The arrival is timed to a moon of the target or a station round it, not to the target's own
         /// ground.</summary>

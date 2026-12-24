@@ -6,15 +6,15 @@ namespace Parsek.Reaim
     /// <summary>
     /// A flight round the Sun that docks with a real station round its target. It is timed like a landing, with the
     /// station's lap in the place of the target's day: every window turns the whole recorded arrival by its own angle
-    /// psi, and the ship comes up to one lap later, when the station has gone round by psi / 360 of its orbit and
-    /// stands where the turned arrival meets it. This file says which flights those are. Stored data and plain numbers
+    /// psi, and the ship comes up to one lap later, when the station has gone round by psi (<see cref="StationLap"/>)
+    /// and stands where the turned arrival meets it. This file says which flights those are. Stored data and plain numbers
     /// only, pure.
     /// </summary>
     internal static partial class OrbitArrivalTurn
     {
         /// <summary>The arrival hold is not one for the lap of the station.</summary>
         internal const string ReasonNoStationHold = "no-station-hold";
-        /// <summary>The station's orbit is stretched, or tilted, so a turned arrival misses it.</summary>
+        /// <summary>The station's orbit is so stretched that a turned arrival misses it.</summary>
         internal const string ReasonStationOffTheTurn = "station-off-the-turn";
 
         internal struct StationArrivalInputs
@@ -68,7 +68,7 @@ namespace Parsek.Reaim
                 return ReasonNoRoom;
             if (s.Touched == null || s.Touched.Contains(target))
                 return ReasonTouchesTarget;
-            if (!(s.MissShare <= LaunchStation.MaxMissShare))
+            if (!(s.MissShare <= StationLap.MaxMissShare))
                 return ReasonStationOffTheTurn;
 
             List<Recording> pieces = LaterLinePieces(tm, i.Members, arr);
