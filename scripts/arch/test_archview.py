@@ -4300,17 +4300,22 @@ class RealTreeSmokeTests(unittest.TestCase):
         # The turned moon flight (MoonTurn and MoonTrip, which the launch table asks) joins: 536.
         # What the launches without a list share (SteppedLaunches) joins: 537.
         # Its aimed coasts (MoonBends), which read the recordings, join: 538.
-        # The same for a flight that ends at a moon of its target (MoonArrivalAim) joins: 539. The re-aim
-        # plan carries it as IMoonAim; naming the class there would pull in eleven re-aim types.
+        # MoonTrip.TryRead takes the drawn pieces instead of the unit's member windows, so the moon
+        # trip and its aimed coasts (MoonBends) leave: 536.
+        # The same for a flight that ends at a moon of its target (MoonArrivalAim) takes the pieces too and
+        # stays out. The re-aim plan carries it as IMoonAim; naming the class there would pull in eleven
+        # re-aim types.
+        # The hand-over at the end of a stretch beside a station (StationLeaveBlend) joins: 537.
+        # The leg on to the next station (StationLegOn) joins: 538.
         # The launches of a flight past several planets (step 6): the search the relaunch schedule asks
         # (ISearchedLaunches), the reader of the mission (MissionTour) and the seven Reaim/Tour* types behind it,
-        # which cut time in the ghost playback's LoopCut and LaunchTimingEntry, join: 548.
+        # which cut time in the ghost playback's LoopCut and LaunchTimingEntry, join: 547.
         # It was [301, 7, 4, 2, 2] on 2026-09-25,
         # [286, 4, 2, 2] on 2026-09-22 and [391, 4, 2] before the 2026-09-14
         # arch PRs shrank the kernel.
         # It is a canary: when it reds, re-derive it and the README numbers
         # from a fresh run in the same commit as whatever moved them.
-        self.assertEqual([knot["size"] for knot in self.model["knots"]], [548, 9, 4, 3, 2])
+        self.assertEqual([knot["size"] for knot in self.model["knots"]], [547, 9, 4, 3, 2])
 
     def test_phase_two_catch_all_count(self):
         # Phase 2's revised placement policy (R1 name families first, then
@@ -4609,10 +4614,11 @@ class RealTreeSmokeTests(unittest.TestCase):
         # controller and is first; the other three planner types stay after all four
         # (529 -> 493, 493 -> 457, 457 -> 434, 434 -> 416). The three launch types of step 4 go with
         # the first cut too (532 -> 493), and so do EarlierLoopRun and UnitTiming (534 -> 493)
-        # and the ten tour and moon arrival types (548 -> 493).
+        # and StationLegOn (538 -> 493),
+        # and the nine tour types (547 -> 493).
         first, second, third = self.model["knots"][0]["cuts"][:3]
         self.assertEqual(first["sink"], "GhostPlaybackLogic")
-        self.assertEqual(first["sizeBefore"], 548)
+        self.assertEqual(first["sizeBefore"], 547)
         self.assertEqual(first["sizeAfter"], 493)
         for dropped in ("LoopUnit", "MissionPeriodicity", "MissionRelaunchSchedule"):
             self.assertIn(dropped, first["droppedReferences"])

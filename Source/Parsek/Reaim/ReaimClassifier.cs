@@ -139,6 +139,10 @@ namespace Parsek.Reaim
         // orbit's normal, not the planet's pole. Null everywhere else.
         public LaunchTurnAxis MoonTurnAxis;
 
+        // Set on an eligible unit whose moon no turn carries along: its windows turn about the planet's pole and
+        // its ships are aimed on the way from the moon's edge. Null everywhere else.
+        public MoonLaunchAim MoonExitAim;
+
         // With MoonTurnAxis, how far past its recorded place the moon stands for the departure being solved
         // (ReaimPlaybackResolver.SolveMoonTurnAt sets it on its own copy). Never on a unit's plan, so not in
         // the window digest.

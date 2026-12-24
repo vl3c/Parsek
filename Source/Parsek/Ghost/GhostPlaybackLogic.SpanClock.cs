@@ -1817,12 +1817,18 @@ namespace Parsek
         /// <summary>The same for a launch of <paramref name="schedule"/>, whose docked time left out
         /// before <paramref name="loopUT"/> is no shift: before the flight it is what the run starts
         /// later by, so the flight stands against the body as recorded, and the ground legs are
-        /// fixed to the body anyway. Pure.</summary>
+        /// fixed to the body anyway. Nor are the laps changed before a stretch of member
+        /// <paramref name="memberIndex"/> that keeps its place over the ground
+        /// (<see cref="MissionRelaunchSchedule.GroundRestoredSeconds"/>). Pure.</summary>
         internal static double ComputeScheduledBodyFixedShiftSeconds(
-            MissionRelaunchSchedule schedule, double currentUT, double launchUT, double loopUT, double spanStartUT)
+            MissionRelaunchSchedule schedule, int memberIndex, long launchCycle,
+            double currentUT, double launchUT, double loopUT, double spanStartUT)
         {
+            if (schedule.Landing != null && schedule.Landing.Stands(memberIndex))
+                return 0.0;
             return ComputeScheduledBodyFixedShiftSeconds(currentUT, launchUT, loopUT, spanStartUT)
-                + schedule.StayCutSecondsBefore(loopUT);
+                + schedule.StayCutSecondsBefore(loopUT)
+                - schedule.GroundRestoredSeconds(memberIndex, loopUT, launchCycle);
         }
 
         /// <summary>
@@ -1847,7 +1853,7 @@ namespace Parsek
             // A station approach's carrier is sampled on its skewed clock (ResolveStationApproachMapUT),
             // so its body-fixed samples turn back by the skew on a launch flown as recorded too.
             return unit.Launches.PlanetTurnSeconds(
-                currentUT, loopUT, onStationClock: unit.StationApproachOf(committedIndex) != null);
+                currentUT, loopUT, onStationClock: unit.StationApproachOf(committedIndex) != null, member: committedIndex);
         }
 
         /// <summary>

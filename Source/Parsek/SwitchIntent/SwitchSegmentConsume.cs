@@ -148,8 +148,10 @@ namespace Parsek
 
             /// <summary>Focused vessel is sitting on the surface (PRELAUNCH on
             /// the pad, LANDED on the ground, or SPLASHED on the water) and has
-            /// not started flying yet. Defer the switch-fly start to the normal
-            /// auto-record trigger; clear the marker with
+            /// not started flying yet. The click starts no segment: the
+            /// committed-tree restore (a vessel of a saved flight, no change
+            /// needed), the launch trigger or the post-switch watch does (design
+            /// 5.4 table); clear the marker with
             /// <c>on-surface-defer-to-trigger</c>.</summary>
             OnSurfaceDeferToTrigger = 9,
 
@@ -226,8 +228,8 @@ namespace Parsek
         /// <see cref="Vessel.Situations.PRELAUNCH"/> (on the pad/runway),
         /// <see cref="Vessel.Situations.LANDED"/> (on the ground), or
         /// <see cref="Vessel.Situations.SPLASHED"/> (on the water). Such a vessel
-        /// must follow the normal auto-record rules rather than starting a
-        /// switch-fly segment the instant you fly to it, so a fresh / matching
+        /// gets no segment from the click (design 5.4 "When recording starts after a
+        /// switch" names who starts it instead), so a fresh / matching
         /// marker is declined with <see cref="Outcome.OnSurfaceDeferToTrigger"/>.
         /// Covers a Parsek-spawned committed vessel (reported LANDED) and a saved
         /// landed craft, not just a fresh PRELAUNCH craft on the pad.</param>
@@ -293,11 +295,11 @@ namespace Parsek
 
             // On-surface defer: a vessel sitting on the surface (PRELAUNCH on the
             // pad, LANDED on the ground, or SPLASHED on the water) has not started
-            // flying yet, so the stock Fly / Switch-To click must not start a
-            // recording the instant you fly to it. Decline here and let the normal
-            // auto-record trigger (PRELAUNCH->FLYING / first staging / first
-            // modification after switch) own the start, matching how any other
-            // idle vessel reached this way behaves. This is placed after the
+            // flying yet, so the click starts no segment for it. Without a saved
+            // flight the start is left to PRELAUNCH->FLYING, the first staging or the
+            // first modification after the switch; a vessel of a committed tree is
+            // started by the committed-tree restore within about a second, changed or
+            // not (design 5.4 table, row 1). This is placed after the
             // staleness / target-mismatch / duplicate guards so those
             // diagnostic-relevant refusals keep precedence over the routine defer.
             if (targetIsOnSurface)

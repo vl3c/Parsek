@@ -19,8 +19,6 @@ namespace Parsek.Tests.LoopRules
         // From a moon of a moon to another planet: both moons are in place, and no window turns (a turn would have to
         // follow two orbits at once), so the ship leaves the planet's edge the way it was recorded.
         private const string FromMoonOfMoon = "OPM-MOON-OF-A-MOON-NOT-TIMED";
-        // MoonLaunchTiming refuses it as it refuses Ike: moon-orbit-not-round.
-        private const string TektoOval = "LOOP-FROM-A-MOON-NOT-TIMED";
         // From the fourth launch on Plock is too far out for the flown time ("degenerate transfer conic").
         private const string OvalPlanet = "LOOP-FROM-AN-OVAL-PLANET-TIME-DOES-NOT-FIT";
 
@@ -44,7 +42,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.StationToStation, Loop, "tal-two-stations").Gap(S2, Dock(1.34e5), Jump(1.34e5)),
             Row(Situations.StationToStation, Route, "tal-two-stations").Meets(),
             Row(Situations.NextStation, Loop, "thatmo-three-stations").Gap(S2, Dock(1.34e6), Jump(1.27e6)),
-            Row(Situations.NextStation, Route, "thatmo-three-stations").Gap(S5Stay, Wait(5570)).Gap(Leaving, Jump(21500)),
+            Row(Situations.NextStation, Route, "thatmo-three-stations").Gap(S5Stay, Wait(5570)),
             Row(Situations.OrbitToLanding, Loop, "tekto-orbit-landing").Gap(S5Landing, Wait(7330)),
             Row(Situations.OrbitToLanding, Route, "tekto-orbit-landing").Refused("MissingRouteProof"),
             Row(Situations.OrbitToLanding, Loop, "plock-tilted-orbit-landing").Gap(S5Laps, Wait(2.56e5)),
@@ -75,7 +73,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.PlanetToPlanet, Route, "kerbin-ground-urlum-station").Gap(S5Real, EdgeJump(1.13), Seen(20)).Gap(S5Waits, EdgeWait(7970)),
             Row(Situations.StationToPlanet, Loop, "kerbin-station-sarnus-station").Gap(S5Real, EdgeJump(1.26), Seen(15), Jump(1.35e7)),
             Row(Situations.StationToPlanet, Route, "kerbin-station-sarnus-station").Gap(S5Real, EdgeJump(1.26), Seen(20), Jump(1.57e6)),
-            Row(Situations.MoonToPlanet, Loop, "tekto-ground-kerbin-orbit").Gap(TektoOval, EdgeJump(1)),
+            Row(Situations.MoonToPlanet, Loop, "tekto-ground-kerbin-orbit").Meets(),
             Row(Situations.MoonToPlanet, Route, "tekto-ground-kerbin-orbit").Refused("MissingRouteProof"),
             Row(Situations.MoonToPlanet, Loop, "tal-ground-kerbin-orbit").Gap(FromMoonOfMoon, EdgeJump(0.9)),
             Row(Situations.MoonToPlanet, Route, "tal-ground-kerbin-orbit").Refused("MissingRouteProof"),

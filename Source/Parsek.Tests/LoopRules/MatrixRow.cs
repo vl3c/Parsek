@@ -174,27 +174,15 @@ namespace Parsek.Tests.LoopRules
             S5FromMoon = "step 5.5", S5Stay = "step 5.6", S5Ground = "step 5.7", S5MoonToMoon = "step 5.9", S5Landing = "step 5.12", S6 = "step 6", S7 = "step 7";
 
         // Entries of docs/dev/todo-and-known-bugs.md.
-        internal const string ArrivalTurn = "REAIM-LANDING-ARRIVAL-TURN",
-            MovedLanding = "LOOP-EXTRA-LAPS-MOVE-A-LATER-LANDING";
+        internal const string ArrivalTurn = "REAIM-LANDING-ARRIVAL-TURN";
 
-        // A ship is drawn beside a live station as long as it was recorded beside it, and
-        // then on its own recorded path, with a step of as far as the station is from its recorded place: only an approach is
-        // blended.
-        internal const string Leaving = "LOOP-LEAVING-A-STATION-ENDS-IN-A-STEP";
-        // Back at the station it started from, the ship is drawn beside where that station's phase at the undock puts it, but
-        // the undock itself had changed the station's orbit.
-        internal const string Return = "ROUTE-RETURN-TO-START-STATION-OLD-PHASE";
         // The ruling Q4 of 2026-12-10 ("docks and disappears") is older than the design rule that no part is left out.
         internal const string GoneAtDock = "LOOP-HIDES-ITS-SHIP-AT-THE-FIRST-DOCK";
         // A ship put in the past and flown on later: 188 s of its orbit lie between two of its recordings, in neither, and a
         // looped or route ship is hidden there. No bridge spans two recordings.
         internal const string NobodyRecorded = "LOOP-SHIP-HIDDEN-BETWEEN-TWO-RECORDINGS";
-        // Both timed parts of the launch are the first station's; the second one is never waited for.
-        internal const string SecondStation = "ROUTE-GROUND-SECOND-STATION-NOT-TIMED";
-        // The station passes over the pad twice a day, once going north and once going south; the flight fits one of them.
-        internal const string OtherPass = "ROUTE-GROUND-LAUNCH-ON-THE-OTHER-PASS";
-        // Ike's orbit is not round, so no turn carries it along: moon-orbit-not-round, launches on whole orbits.
-        internal const string IkeOval = "LOOP-FROM-A-MOON-NOT-TIMED";
+        // A next station is timed round one body alone; one round another body, or a later one, is flown to as recorded.
+        internal const string SecondStation = "ROUTE-LATER-STATIONS-NOT-TIMED";
         // The launch moves by whole days of the pad's planet, and Moho's day is 14 Kerbin days: the start is up to half a day
         // from the best one, and the departure is not turned either (launch-day).
         internal const string SlowPlanet = "LOOP-LAUNCH-FROM-A-SLOW-PLANET";

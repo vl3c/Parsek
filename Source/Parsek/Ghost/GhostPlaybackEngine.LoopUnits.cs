@@ -563,7 +563,8 @@ namespace Parsek
             // resolver path applies no such shift either, so this keeps engine/map parity).
             double bodyFixedShift = 0.0;
             if (!descentMember && !unit.TakesLaunchCut)
-                bodyFixedShift = unit.Launches.PlanetTurnSeconds(ctx.currentUT, spanLoopUT, onStationClock: false);
+                bodyFixedShift = unit.Launches.PlanetTurnSeconds(
+                    ctx.currentUT, spanLoopUT, onStationClock: false, member: i);
             // A re-aimed loop has no list; past its cut parking orbit the same derotation keeps
             // the recorded burn on the orbit it leaves (0 before the cut and past the SOI exit).
             else if (!descentMember && unit.TakesLaunchCut)

@@ -83,10 +83,10 @@ function situation(l, i) {
 }
 // what a loiter orbit switch of a stop changes on the trip there or the trip on
 const SWITCHED = {
-  dep: [" Flown without a loiter orbit before leaving: leaves straight from its start when that is in the right place.", " Flown with a loiter orbit before leaving: sets off at once and circles until it can leave, for any part of a lap (proposed)."],
+  dep: [" Flown without a loiter orbit before leaving: leaves straight from its start when that is in the right place.", " Flown with a loiter orbit before leaving: sets off at once and circles until it can leave, for any part of a lap."],
   arr: [" Flown without a loiter orbit on arrival: goes straight to its target, on a path aimed so that the target is in place.", " Flown with a loiter orbit on arrival: circles its target first."],
   // straight from the ground of a planet to another one, or straight down to it
-  out: " Where that costs more than 100 m/s, the recorded way out is turned with the launch site instead, with a corner of at most 90 degrees at the edge of its planet's space (proposed).",
+  out: " Where that costs more than 100 m/s, the recorded way out is turned with the launch site instead, with a corner of at most 90 degrees at the edge of its planet's space.",
   bend: " Where that costs more than 100 m/s, the recorded way in is turned to the landing place, with a corner at the edge of its planet's space.",
   via: " Flown by a low orbit round the planet: circles there until the moon is in place.",
 };
@@ -103,10 +103,11 @@ function besides(R, l, i) {
   const { c } = l;
   return [
     l.kind == "cross" && c.turn && tilt(l) ? " The change of plane between the two moons is flown on the way and counted as fuel." : "",
-    l.kind == "cross" && !l.tour && c.P > RARE ? ` Its launch window comes every ${Math.round(c.P / KY)} years. A ship that would wait for it longer than 30 years takes the cheapest path of those 30${SYS == STOCK ? "" : " (proposed)"}.` : "",
+    l.kind == "cross" && !l.tour && c.P > RARE ? ` Its launch window comes every ${Math.round(c.P / KY)} years. A ship that would wait for it longer than 30 years takes the cheapest path of those 30.` : "",
     !i && R.legs.some((q) => q.kind != "hop") && (R.legs.length > 1 || l.kind == "cross") ? " The start moves later as long as the delivery stays the same (proposed)." : "",
-    !i && loops() ? " A new copy leaves at every launch that fits, also when the one before is still under way (proposed)." : "",
-    !i && R.nth > 1 ? ` At most ${MOST} ships are under way at the same time, so only every ${R.nth == 2 ? "second" : R.nth == 3 ? "third" : R.nth + "th"} launch is used (proposed).` : "",
+    !i && loops() ? " A new copy leaves at every launch that fits, also when the one before is still under way." : "",
+    !i && loops() && R.legs.some((q) => (!q.X.g && !q.X.own) || (!q.Y.g && !q.Y.own)) ? " When a station was moved or is gone, the loop goes on with a ghost of it and does not wait for it (not shown here)." : "",
+    !i && R.nth > 1 ? ` At most ${MOST} ships are under way at the same time, so only every ${R.nth == 2 ? "second" : R.nth == 3 ? "third" : R.nth + "th"} launch is used.` : "",
   ].join("");
 }
 function methods(R) {
