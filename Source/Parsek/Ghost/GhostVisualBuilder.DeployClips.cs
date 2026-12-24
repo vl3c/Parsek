@@ -200,6 +200,63 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Joins the clips of a part's further deployables
+        /// (<see cref="PartStateSeeder.IsFurtherDeployable"/>, the recorder's choice) to the first
+        /// one's info, which keeps module 0, the index its events carry. Returns
+        /// <paramref name="info"/> as it is on a part without any.
+        /// </summary>
+        private static DeployableGhostInfo AddFurtherDeployables(
+            Part prefab, ModuleDeployablePart first, DeployableGhostInfo info,
+            Transform modelNode, uint persistentId, string partName)
+        {
+            List<DeployClipModule> further = null;
+            for (int m = 1; m < prefab.Modules.Count; m++)
+            {
+                if (!PartStateSeeder.IsFurtherDeployable(prefab.Modules, m) || ModPartModulePoll.OwnsDeploy(prefab)) continue;
+                if (further == null) further = new List<DeployClipModule>();
+                further.Add(new DeployClipModule
+                {
+                    moduleIndex = m, animationName = ((ModuleDeployablePart)prefab.Modules[m]).animationName,
+                });
+            }
+            if (further == null) return info;
+
+            string partKey = ProceduralPartCopy.CacheName(prefab);
+            var clips = new List<DeployableGhostInfo>();
+            if (info == null)
+                info = new DeployableGhostInfo
+                {
+                    partPersistentId = persistentId, transforms = new List<DeployableTransformState>(),
+                };
+            bool firstPosed = info.transforms.Count > 0;
+            further.Insert(0, new DeployClipModule { moduleIndex = 0, animationName = first.animationName });
+            // The part's own length key holds whichever clip was sampled last, so each is stamped by its own.
+            JoinDeployClip(clips, info, prefab, further[0]);
+            if (firstPosed) StampEndMarkedDeployMotion(info, partName, persistentId, "Deployable", 1f, 1f, 1f);
+            for (int i = 1; i < further.Count; i++)
+            {
+                string cacheKey = ClipLengthKey(partKey, further[i].animationName) + "|deployable";
+                if (!animationSampleCache.TryGetValue(cacheKey, out var sampled))
+                    animationSampleCache[cacheKey] = sampled = SampleAnimationStates(
+                        prefab, further[i].animationName, "Deployable", AnimLookup.ByClipSearch, null, 0f, 1f, false);
+                DeployableGhostInfo clip = ResolveSampledStatesToDeployableInfo(
+                    prefab, sampled, modelNode, persistentId, partName, "Deployable", logUnresolved: true)
+                    ?? new DeployableGhostInfo
+                    {
+                        partPersistentId = persistentId, transforms = new List<DeployableTransformState>(),
+                    };
+                JoinDeployClip(clips, clip, prefab, further[i]);
+                // Also with nothing to pose: its tracker starts by the end of the motion.
+                StampEndMarkedDeployMotion(clip, partName, persistentId, "Deployable", 1f, 1f, 1f);
+            }
+            GhostPlaybackLogic.BindSharedDeployTransforms(clips);
+            ParsekLog.VerboseRateLimited("GhostVisual", $"deployables-several-{partName}",
+                $"    Deployables '{partName}' pid={persistentId}: modules={clips.Count} " +
+                $"[{DescribeDeployClips(clips, further)}]", 60.0);
+            return info;
+        }
+
+        /// <summary>
         /// One info per control surface / airbrake module of a part with two or more, joined by
         /// <see cref="DeployableGhostInfo.clips"/> (a flap and its slat, a pair of brake plates);
         /// returns the first. Null on a part with one, or when none finds its transform.

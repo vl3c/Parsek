@@ -52,7 +52,7 @@ namespace Parsek.Tests
         [Fact]
         public void TheTable_IsInThisOrder()
         {
-            Assert.Equal(new[] { "both-stations", "turned-ground-launch", "turned-to-moon", "tour", "whole-periods", "between-planets" },
+            Assert.Equal(new[] { "both-stations", "turned-ground-launch", "moon-station", "turned-to-moon", "tour", "whole-periods", "between-planets" },
                 MissionLoopUnitBuilder.LaunchMethods.Select(m => m.Name));
         }
 
@@ -159,15 +159,15 @@ namespace Parsek.Tests
             StationLadder.GroundLaunchesTurnForTesting = false;
             BuildPadRoute();
             Assert.Contains("method=whole-periods refused=[both-stations: starts-at-no-station; "
-                + "turned-ground-launch: ground-launch-not-turned; turned-to-moon: not-a-planet-and-its-moon; tour: meets-a-station]", Line());
+                + "turned-ground-launch: ground-launch-not-turned; moon-station: no-destination-station; turned-to-moon: not-a-planet-and-its-moon; tour: meets-a-station]", Line());
             lines.Clear();
             BuildMunLoop();
             Assert.Contains("method=turned-to-moon refused=[both-stations: no-destination-station; "
-                + "turned-ground-launch: ground-launch-not-turned]", Line());
+                + "turned-ground-launch: ground-launch-not-turned; moon-station: no-destination-station]", Line());
             lines.Clear();
             BuildPlanetLoop();
             Assert.Contains("method=between-planets refused=[both-stations: no-destination-station; "
-                + "turned-ground-launch: ground-launch-not-turned; turned-to-moon: not-a-planet-and-its-moon; tour: no-ship-flies-round-the-sun; whole-periods: to-another-planet]", Line());
+                + "turned-ground-launch: ground-launch-not-turned; moon-station: no-destination-station; turned-to-moon: not-a-planet-and-its-moon; tour: no-ship-flies-round-the-sun; whole-periods: to-another-planet]", Line());
             lines.Clear();
             MissionLoopUnitBuilderTests.BuildFlownDunaDirectUnit(forceFaithful: true);
             Assert.Contains("method=none", Line());
@@ -176,9 +176,9 @@ namespace Parsek.Tests
 
         // ---- what each method refuses, one change to a request it takes ----
 
-        private delegate void Change(ref LaunchPlanRequest request);
+        internal delegate void Change(ref LaunchPlanRequest request);
 
-        private static void Refuses(LaunchMethod method, LaunchPlanRequest request, string token, Change change)
+        internal static void Refuses(LaunchMethod method, LaunchPlanRequest request, string token, Change change)
         {
             change(ref request);
             Assert.Equal(token, method.Apply(request, LaunchPlan.AsRecorded(1.0, 2.0, 3.0)));
@@ -358,7 +358,7 @@ namespace Parsek.Tests
 
         private static LaunchMethod Method(string name) => MissionLoopUnitBuilder.LaunchMethods.Single(m => m.Name == name);
 
-        private static void BuildStationRoute()
+        internal static void BuildStationRoute()
         {
             F.Loaded f = F.Load();
             Mission mission = RouteBackingMission.BuildMission(RouteStationLadderFixtureTests.Lsd6Route(f), 5000.0);
@@ -387,7 +387,7 @@ namespace Parsek.Tests
         private static void BuildPlanetLoop() => MissionLoopUnitBuilderTests.BuildFlownDunaDirectUnit(forceFaithful: false);
 
         // The request a real build makes, taken by a first row that refuses.
-        private static LaunchPlanRequest RequestOf(Action build)
+        internal static LaunchPlanRequest RequestOf(Action build)
         {
             LaunchPlanRequest taken = default;
             LaunchMethod first = MissionLoopUnitBuilder.LaunchMethods[0];
@@ -408,7 +408,7 @@ namespace Parsek.Tests
             return taken;
         }
 
-        private sealed class ChangedStations : IBodyInfo, IStationGeometrySource
+        internal class ChangedStations : IBodyInfo, IStationGeometrySource
         {
             private readonly IBodyInfo b;
             private readonly IStationGeometrySource s;

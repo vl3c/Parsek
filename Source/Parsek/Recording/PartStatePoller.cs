@@ -924,6 +924,8 @@ namespace Parsek
                 Part p = v.parts[i];
                 if (p == null) continue;
 
+                PollFurtherDeployables(p, deployedAnimateGenericModules, ut, sink, modPartModules);
+
                 // Avoid duplicate events for modules already tracked via dedicated handlers.
                 if (FlightRecorder.SkipsStandaloneAnimateGeneric(p, out int bayModuleIndex)) continue;
 
@@ -960,6 +962,29 @@ namespace Parsek
                             $"pid={evt.Value.partPersistentId} midx={evt.Value.moduleIndex}{sink.LabelSuffix("anim-generic")}");
                     }
                 }
+            }
+        }
+
+        /// <summary>
+        /// The deployables of a part after its first (<see cref="PartStateSeeder.IsFurtherDeployable"/>):
+        /// a deploy of its own module index in the ModuleAnimateGeneric set. Its break is not recorded.
+        /// </summary>
+        private static void PollFurtherDeployables(Part p, HashSet<ulong> deployedModules, double ut,
+            PartPollSink sink, List<ModPartModuleEntry> modPartModules)
+        {
+            for (int m = 1; m < p.Modules.Count; m++)
+            {
+                if (!PartStateSeeder.IsFurtherDeployable(p.Modules, m)
+                    || ModPartModulePoll.OwnsDeploy(modPartModules, p)
+                    || !PartStateSeeder.TryClassifyDeployable((ModuleDeployablePart)p.Modules[m], out bool extended))
+                    continue;
+                PartEvent? evt = FlightRecorder.CheckAnimationGroupTransition(
+                    FlightRecorder.EncodeEngineKey(p.persistentId, m), p.persistentId,
+                    p.partInfo?.name ?? "unknown", extended, deployedModules, ut, m);
+                if (!evt.HasValue) continue;
+                sink.Events.Add(evt.Value);
+                ParsekLog.Verbose(sink.Tag, $"Part event: {evt.Value.eventType} '{evt.Value.partName}' " +
+                    $"pid={evt.Value.partPersistentId} midx={evt.Value.moduleIndex}{sink.LabelSuffix("further-deployable")}");
             }
         }
 
