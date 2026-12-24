@@ -630,6 +630,29 @@ namespace Parsek.Tests
             Assert.Equal(new[] { "B0" }, members);
         }
 
+        // catches: the Mission Profile naming the undock of the replaced attempt, or a dock of a
+        // flight that was flown again from before it.
+        [Fact]
+        public void Profile_PartnerFlownAgain_ReadsTheFlightThatCounts()
+        {
+            List<ProfileOtherMissionDock> Docks(RecordingTree ta, params RecordingSupersedeRelation[] rows)
+            {
+                RecordingTree tb = CrossTreeDockFixture.PartnerTree();
+                var request = new MissionProfileRequest
+                {
+                    Tree = tb, CommittedTrees = new List<RecordingTree> { tb, ta }, SupersedeRelations = rows,
+                    BodyFacts = RecordingOptimizer.StockBodyFacts,
+                };
+                return MissionProfileLineBuilder.All(MissionProfileBuilder.BuildProfile(request).Lines).SelectMany(l => l.OtherMissionDocks).ToList();
+            }
+
+            Assert.Equal(new[] { false, true }, Docks(CrossTreeDockFixture.ControllerTree()).Select(d => d.IsUndock));
+            Assert.Equal(CrossTreeDockFixture.UndockUT,
+                Docks(ReflownPartnerHalf(), Replaced("B1", "B1new")).Single(d => d.IsUndock).UT);
+            Assert.False(Assert.Single(Docks(ReflownStackTail(),
+                Replaced("ABtail", "ABnew"), Replaced("A1", "ABnew"), Replaced("B1", "ABnew"))).IsUndock);
+        }
+
         private sealed class InertBodyInfo : IBodyInfo
         {
             public double RotationPeriod(string bodyName) => double.NaN;

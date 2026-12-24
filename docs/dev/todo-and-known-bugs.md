@@ -592,6 +592,7 @@ Small items, listed only here ("once" = read once, not checked again):
 
 - What: with a `Docked partner:` row ticked, a part of the partner's flight that was flown again was left out of the loop and the new attempt was not added, so the partner's ghost was missing for that stretch.
 - Fix: `MissionCrossTreeDock` walks the partner's flight that counts (`PartnerTreeView` over `MissionCountingFlight`), and where a leg was flown again it goes on with the new attempt. The row in the Missions window reads the same view. The keys a mission stores stay the raw ones, and `MissionStore.ReconcileSelections` keeps the keys of both shapes, so a mission saved before the Re-Fly loses no tick. Tests: `MissionCrossTreeDockTests`, `MissionStoreCrossTreeTests`.
+- The Mission Profile's "Docked / Undocked by another mission" rows read the same flight (`MissionProfileLineBuilder.AddOtherMissionDocks`): the undock of the new attempt, and no dock of a flight that was flown again from before it.
 
 ---
 
