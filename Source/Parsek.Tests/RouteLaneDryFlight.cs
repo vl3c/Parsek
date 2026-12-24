@@ -30,8 +30,8 @@ namespace Parsek.Tests
         internal readonly RouteLaneCargo Env = new RouteLaneCargo { Resource = "Ore" };
         internal readonly Dictionary<uint, string> Names = new Dictionary<uint, string>();
         internal readonly Dictionary<uint, double> Capacity = new Dictionary<uint, double>();
-        /// <summary>What the vessel held of every other resource when it was first read (one vessel reads them).</summary>
-        internal readonly Dictionary<string, double> Others = new Dictionary<string, double>();
+        /// <summary>What a vessel held of every other resource when it was first read.</summary>
+        internal readonly Dictionary<(uint, string), double> Others = new Dictionary<(uint, string), double>();
         internal double Now;
         /// <summary>A go-back that forgets the routes: only the clock and the tanks are the save's.</summary>
         internal bool RoutesKeepTheirFuture;
@@ -124,7 +124,7 @@ namespace Parsek.Tests
         {
             if (resource != Env.Resource)
             {
-                if (!Others.TryGetValue(resource, out double first)) return;
+                if (!Others.TryGetValue((pid, resource), out double first)) return;
                 before += first;
             }
             string id = RouteStore.CommittedRoutes.Single(r => r.Stops[0].Endpoint.VesselPersistentId == pid || r.Origin.VesselPersistentId == pid).Id,
@@ -205,11 +205,12 @@ namespace Parsek.Tests
                     case "ReadVesselResources":
                         string[] want = Arg("expect").Split(':');
                         double expected = double.Parse(want[1], IC), held;
-                        if (want[0] == Env.Resource) held = Env.Amount[uint.Parse(Arg("pid"), IC)];
+                        var tank = (uint.Parse(Arg("pid"), IC), want[0]);
+                        if (want[0] == Env.Resource) held = Env.Amount[tank.Item1];
                         else
                         {
-                            if (!Others.ContainsKey(want[0])) Others[want[0]] = expected; // the first read is the fixture's
-                            held = Others[want[0]] + (Env.Others.TryGetValue(want[0], out double net) ? net : 0.0);
+                            if (!Others.ContainsKey(tank)) Others[tank] = expected; // the first read is the fixture's
+                            held = Others[tank] + (Env.Others.TryGetValue(tank, out double net) ? net : 0.0);
                         }
                         Info(TestCommandReadVesselResources.FormatExpectLine(new ResourceComparison
                         {
@@ -218,7 +219,7 @@ namespace Parsek.Tests
                         }, double.Parse(Arg("tolerance"), IC)));
                         break;
                     case "RouteCommand":
-                        Command(Arg("action"), Arg("name") ?? Arg("route"));
+                        Command(Arg("action"), Arg("name") ?? Arg("route"), Arg("partner"));
                         break;
                     case "WarpToUT":
                         To(double.Parse(Arg("ut"), IC), double.Parse(Arg("maxRate"), IC));
@@ -269,7 +270,7 @@ namespace Parsek.Tests
                 "new", degrees, ahead));
         }
 
-        private void Command(string action, string name)
+        private void Command(string action, string name, string partner)
         {
             const string source = "TestCommands/ParsekTestCommandAddon.RouteCommand.cs";
             if (action == "create")
@@ -284,6 +285,15 @@ namespace Parsek.Tests
             }
             Route route = RouteStore.CommittedRoutes.Single(r => r.Name == name || r.Id == name);
             RouteStatus was = savedRoutes == null ? RouteStatus.Paused : route.Status;
+            if (action == "link")
+            {
+                Route other = RouteStore.CommittedRoutes.Single(r => r.Id == partner);
+                Assert.True(RouteStore.LinkRoutes(route.Id, other.Id));
+                Typed(source, "TestCommands", "routecommand complete action=link route=" + route.Id + " partner=" + other.Id + " partnerMatch=id linkedBefore=<none> linked="
+                    + route.LinkedRouteId + " partnerLinked=" + other.LinkedRouteId, "routecommand complete action=link route={0} partner={1} partnerMatch={2} ",
+                    "linkedBefore={3} linked={4} partnerLinked={5}");
+                return;
+            }
             if (savedRoutes != null)
                 Assert.True(action == "pause" ? RouteOrchestrator.TryPause(route, Now) : RouteOrchestrator.TryActivate(route, Now));
             Assert.Equal(action == "pause" ? RouteStatus.Paused : RouteStatus.Active, route.Status);

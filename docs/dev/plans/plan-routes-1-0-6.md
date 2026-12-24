@@ -191,7 +191,7 @@ cuts" (option D of the 2026-12-12 trim analysis) are this feature (owner card 20
 | T5.7b | B7 | A Minmus depot route. Recorded in two flights: MDK-0 (AUTHORED 2026-12-24, never flown) brings a ship with a free port into Minmus orbit; a station built onto its port by `build_second_station.py` then docks by drift (MDK-1, written after the first harvest) | T1.2b |
 | T5.7c | B7 | A Duna or Ike station route | T5.7a, T2.3 |
 | T5.7d | B7 | A career twin of the inter-body fixture | T5.7a |
-| T5.8 | B8 | A linked round-trip pair dispatching in turn ("every N loops" cadence live) | T1.2b; a fixture may be owed |
+| T5.8 | B8 | A linked round-trip pair dispatching in turn ("every N loops" cadence live). The turns: IR-16, AUTHORED 2026-12-24, never flown. Owed: A to B and back, which no fixture holds, and the cadence | T1.2b; a fixture may be owed |
 | T5.9 | B9 | Routes on the modded installs: re-fly MC-6 and the route lanes of RVR-7, IR-5 and LSD-1 on `modded-compat` and `modded-restock`, and RVR-7 plus one station lane on `steam-mirror` (the copy of the owner's game) | T1.2b, so the pins hold |
 | T5.10 | B10 | Rewind, Re-Fly, F9 and a cold load through a running ORBITAL route. The F9 and cold-load half: DONE, green `2026-12-23_0941`, `LSD-17-route-orbital-f9-and-cold-load`, on LSD-10's host with no jump. Rewind: `LSD-20-route-orbital-rewind-to-launch` on the same host, authored 2026-12-24. Re-Fly and merge: `LSD-21-route-orbital-refly-merge`, authored 2026-12-24 | a PC turn for LSD-17; the rest: T1.2b, T2.3 (or pins timing does not move), T6.3 for any lane that jumps |
 | T5.11 | B11 | The clamp half of the mining start: lane MINE-17, authored 2026-12-24 | first flight |

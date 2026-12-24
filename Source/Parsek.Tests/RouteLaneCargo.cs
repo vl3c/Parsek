@@ -16,7 +16,7 @@ namespace Parsek.Tests
         internal string Resource;
         internal readonly Dictionary<uint, double> Amount = new Dictionary<uint, double>();
         /// <summary>What was debited (negative) or delivered of every other resource.</summary>
-        internal readonly Dictionary<string, double> Others = new Dictionary<string, double>();
+        internal readonly Dictionary<(uint, string), double> Others = new Dictionary<(uint, string), double>();
         internal readonly Dictionary<uint, List<InventoryPayloadItem>> Stored =
             new Dictionary<uint, List<InventoryPayloadItem>>();
         internal readonly Dictionary<uint, int> FreeSlots = new Dictionary<uint, int>();
@@ -81,8 +81,8 @@ namespace Parsek.Tests
                 Moved?.Invoke(pid, resource, amount, held);
                 return;
             }
-            Others.TryGetValue(resource, out double was);
-            Others[resource] = was + amount;
+            Others.TryGetValue((pid, resource), out double was);
+            Others[(pid, resource)] = was + amount;
             Moved?.Invoke(pid, resource, amount, was);
         }
 

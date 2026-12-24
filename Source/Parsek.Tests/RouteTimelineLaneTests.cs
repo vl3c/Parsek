@@ -126,7 +126,7 @@ namespace Parsek.Tests
             return string.Join("\n", lines) + "\n";
         }
 
-        private const uint DunaStation = 1413036399u;
+        private const uint DunaStation = 1413036399u, MunStation = 4277041026u;
 
         private string FlyBetweenPlanets(List<ReplayLaneSpecTests.Step> steps, bool late)
         {
@@ -138,10 +138,13 @@ namespace Parsek.Tests
                 var dry = new RouteLaneDryFlight(held, m.SwitchOnUT - 5.0, lines) { BootSeconds = late ? 180.0 : 7.0, SceneSeconds = late ? 30.0 : 4.0 };
                 dry.Env.Resource = "LiquidFuel";
                 dry.Names[DunaStation] = "Depot Station Duna I";
-                dry.Capacity[DunaStation] = 1320.0;
+                dry.Names[MunStation] = "Depot";
+                dry.Capacity[DunaStation] = dry.Capacity[MunStation] = 1320.0;
+                dry.Env.Stage(MunStation, 300.0, 1080.0);
                 dry.Env.Stage(DunaStation, 443.825304, 1080.0);
                 dry.Near = ut => ShipsNearTheStation(m, ut);
                 dry.Env.Install();
+                lines.Clear(); // what reading the fixture wrote
                 dry.Fly(steps);
                 return string.Join("\n", lines) + "\n";
             }
@@ -215,8 +218,8 @@ namespace Parsek.Tests
                 }
                 // Without the line it ends on, a pattern must not find its proof elsewhere.
                 int end = m.Index + m.Length - 1, from = all.LastIndexOf('\n', end) + 1, to = all.IndexOf('\n', end) + 1;
-                string rest = p.Contains("GhostNearVessel") // a row a frame: all of them
-                    ? Regex.Replace(all, @"[^\n]*\[GhostNearVessel\][^\n]*\n", "") : all.Remove(from, to - from);
+                string many = new[] { "GhostNearVessel", "BLOCKED kind=WaitingForPartner" }.FirstOrDefault(p.Contains); // written over and over
+                string rest = many != null ? Regex.Replace(all, "[^\n]*" + many + "[^\n]*\n", "") : all.Remove(from, to - from);
                 if (Regex.IsMatch(rest, p)) missing.Add("also matches another line: " + p);
             }
             missing.AddRange(forbidden.Where(p => Regex.IsMatch(all, p)).Select(p => "a good run writes " + p));
