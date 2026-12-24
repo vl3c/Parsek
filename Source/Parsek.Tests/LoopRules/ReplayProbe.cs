@@ -482,12 +482,41 @@ namespace Parsek.Tests.LoopRules
                 return true;
             }
             int cached = -1;
-            if (ParsekFlightMapMarkers.TryResolveOverlapInstanceHead(marker, committed, i, ut, live, units, mapTurnBodies,
-                    ref cached, out GhostMapPlacementResolver.GhostMapPlacement at))
-                g.Pos = at.WorldPos.xzy + world.BodyPos(g.Body, live);
-            else
-                g.Reason = "marker " + at.Refusal;
+            Stand(ref g, live, ParsekFlightMapMarkers.TryResolvePrimaryHead(marker, committed, i, ut, live, units, mapTurnBodies,
+                ref cached, out GhostMapPlacementResolver.GhostMapPlacement at), at);
             return true;
+        }
+
+        /// <summary>Where the map's plain marker stands for the ghost <paramref name="shown"/>, at the time it replays: the
+        /// marker of an overlapping or early next copy, on that copy's own launch.</summary>
+        internal ProbeGhost Marker(ProbeGhost shown, double live)
+        {
+            var g = new ProbeGhost
+            {
+                Member = shown.Member, Cycle = shown.Cycle, ReplayUT = shown.ReplayUT, Body = BodyAt(committed[shown.Member], shown.ReplayUT),
+            };
+            if (g.Body == null)
+            {
+                g.Reason = "no recorded body";
+                return g;
+            }
+            world.StandAt(live, g.Body);
+            int cached = -1;
+            Stand(ref g, live, ParsekFlightMapMarkers.TryResolveOverlapInstanceHead(marker, committed, g.Member, g.ReplayUT, live, units,
+                mapTurnBodies, ref cached, out GhostMapPlacementResolver.GhostMapPlacement at, shown.Cycle), at);
+            return g;
+        }
+
+        // The world stands at the recorded body, where the marker's place is counted from.
+        private void Stand(ref ProbeGhost g, double live, bool placed, GhostMapPlacementResolver.GhostMapPlacement at)
+        {
+            if (!placed)
+            {
+                g.Reason = "marker " + at.Refusal;
+                return;
+            }
+            g.Pos = at.WorldPos.xzy + world.BodyPos(g.Body, live);
+            g.Body = at.Body.bodyName;
         }
 
         private static bool OnRecordedSamples(Recording rec, double ut)

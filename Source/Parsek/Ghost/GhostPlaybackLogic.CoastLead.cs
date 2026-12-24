@@ -164,7 +164,7 @@ namespace Parsek
                     ? traj.RecordingId == unit.AimedArrivalMemberId
                     : MemberFliesOrbitAt(traj, loopUT))
                 && !(TryFindCirclingWait(unit, currentUT, loopUT, out LoopInsert circling)
-                    && RidesCirclingOrbit(traj, circling));
+                    && RidesCirclingOrbit(unit, traj, circling));
 
         /// <summary>True when the launch of a tour active at <paramref name="currentUT"/> has the recording on one of its
         /// own orbits between two planets at <paramref name="loopUT"/>, open or closed. False on every other unit.

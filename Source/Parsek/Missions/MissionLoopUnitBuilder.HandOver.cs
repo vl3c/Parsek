@@ -155,7 +155,7 @@ namespace Parsek
             => unit.ReaimPlan.HasValue || unit.DrawsEachLaunch || TurnsToMoon(unit);
 
         private static bool TurnsToMoon(in GhostPlaybackLogic.LoopUnit unit)
-            => unit.RelaunchSchedule?.LadderGrid is MoonTurn;
+            => unit.RelaunchSchedule?.LadderGrid is MoonTurn || unit.RelaunchSchedule?.LadderGrid is MoonMeeting;
 
         private static bool IsClock(in GhostPlaybackLogic.LoopUnit unit, double cadenceSeconds, double anchorUT)
             => Math.Abs(unit.CadenceSeconds - cadenceSeconds) <= SameClockSeconds
