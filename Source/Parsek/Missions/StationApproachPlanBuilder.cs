@@ -152,6 +152,81 @@ namespace Parsek
             return plan;
         }
 
+        /// <summary>
+        /// The start station of a loop whose launches stand on that station's laps: the approach at the
+        /// dock the ship flies up to it at (<see cref="MissionTrip.StartDockUT"/>), else, for a flight that
+        /// begins docked or after its undock, a plan no member flies that only hides what the recording
+        /// has of the station. Null with <paramref name="reason"/> when there is neither.
+        /// Pure apart from the installed link rule.
+        /// </summary>
+        internal static LoopStationApproachPlan TryBuildStart(
+            MissionTrip trip, RecordingTree tree,
+            IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows,
+            IReadOnlyList<Recording> committed, out string reason)
+        {
+            reason = "no tree or no start station";
+            StationLockFocus start = trip?.StartFocus ?? StationLockFocus.None;
+            if (tree == null || memberWindows == null || committed == null || !start.IsSet)
+                return null;
+            LoopStationApproachPlan plan = null;
+            if (trip.StartDockFocus.IsSet
+                && StationMeetingDiagnostic.TryFindFocusedStation(
+                    tree, memberWindows, committed, trip.StartDockFocus, out _, out StationMeetingCandidate dock, out _, out reason))
+                plan = BuildForDock(
+                    dock, start.StationPid, !string.IsNullOrEmpty(start.StationGuid) ? start.StationGuid : dock.StationGuid,
+                    double.NaN, tree, memberWindows, committed, out reason);
+            if (plan == null)
+            {
+                int[] hidden = CollectStationMembers(
+                    tree, DockedBefore(tree, StationOriginLock.FindOriginUndock(tree, start.DockUT)), memberWindows,
+                    committed, -1, start.StationPid, start.StationGuid);
+                if (hidden.Length == 0)
+                {
+                    reason = "nothing of the start station is drawn";
+                    return null;
+                }
+                plan = new LoopStationApproachPlan
+                {
+                    Mode = StationApproachMode.TimingOnly,
+                    StationPid = start.StationPid,
+                    StationGuid = start.StationGuid,
+                    HiddenAfterDockMembers = hidden,
+                };
+            }
+            plan.IsStartDock = true;
+            return plan;
+        }
+
+        // The docked stack an undock splits, with its pieces before that one: the recording is cut where a
+        // kerbal goes out and where the optimizer splits it.
+        private static List<string> DockedBefore(RecordingTree tree, BranchPoint undock)
+        {
+            var ids = new List<string>();
+            var next = new Queue<string>(undock?.ParentRecordingIds ?? new List<string>());
+            while (next.Count > 0)
+            {
+                string id = next.Dequeue();
+                if (string.IsNullOrEmpty(id) || ids.Contains(id)
+                    || !tree.Recordings.TryGetValue(id, out Recording rec) || rec == null)
+                    continue;
+                ids.Add(id);
+                if (!string.IsNullOrEmpty(rec.ChainId))
+                    foreach (Recording other in tree.Recordings.Values)
+                        if (other != null && string.Equals(other.ChainId, rec.ChainId, StringComparison.Ordinal)
+                            && other.ChainBranch == rec.ChainBranch && other.ChainIndex < rec.ChainIndex)
+                            next.Enqueue(other.RecordingId);
+                BranchPoint before = string.IsNullOrEmpty(rec.ParentBranchPointId)
+                    ? null : FindBranchPoint(tree, rec.ParentBranchPointId);
+                if (before?.ParentRecordingIds == null || before.Type != BranchPointType.EVA)
+                    continue;
+                foreach (string parent in before.ParentRecordingIds)
+                    if (parent != null && tree.Recordings.TryGetValue(parent, out Recording pair) && pair != null
+                        && StaysDocked(tree, pair, before.Type, id))
+                        next.Enqueue(parent);
+            }
+            return ids;
+        }
+
         // The approach at one dock with one station.
         private static LoopStationApproachPlan BuildForDock(
             in StationMeetingCandidate dock, uint stationPid, string stationGuid, double lead,
@@ -604,15 +679,25 @@ namespace Parsek
         {
             if (tree?.BranchPoints == null || tree.Recordings == null || string.IsNullOrEmpty(dockBranchPointId))
                 return Array.Empty<int>();
-            BranchPoint dockBp = FindBranchPoint(tree, dockBranchPointId);
-            if (dockBp?.ChildRecordingIds == null)
+            return CollectStationMembers(
+                tree, FindBranchPoint(tree, dockBranchPointId)?.ChildRecordingIds, memberWindows, committed,
+                carrierIndex, stationPid, stationGuid);
+        }
+
+        // The same from the docked recordings themselves.
+        private static int[] CollectStationMembers(
+            RecordingTree tree, List<string> docked,
+            IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows,
+            IReadOnlyList<Recording> committed, int carrierIndex, uint stationPid, string stationGuid)
+        {
+            if (docked == null || tree.BranchPoints == null || tree.Recordings == null)
                 return Array.Empty<int>();
 
             var ids = new HashSet<string>(StringComparer.Ordinal);
             var left = new HashSet<string>(StringComparer.Ordinal); // drawn: the ship after its undock
             var queue = new Queue<string>();
-            for (int i = 0; i < dockBp.ChildRecordingIds.Count; i++)
-                queue.Enqueue(dockBp.ChildRecordingIds[i]);
+            for (int i = 0; i < docked.Count; i++)
+                queue.Enqueue(docked[i]);
             while (queue.Count > 0)
             {
                 string id = queue.Dequeue();

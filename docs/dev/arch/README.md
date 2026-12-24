@@ -848,24 +848,24 @@ for instructions, and the leaks of the headless ones (`*`):
 | Core * | 315 | 5% | 2% | 3% | 15,842 | 6% | 2% | 14 |
 | LogIO | 298 | 6% | 3% | 3% | 10,703 | 12% | 7% |  |
 | Trajectory * | 404 | 16% | 12% | 3% | 27,890 | 19% | 8% | 80 |
-| Missions * | 2,085 | 10% | 3% | 7% | 174,902 | 21% | 3% | 188 |
+| Missions * | 2,146 | 10% | 3% | 7% | 180,521 | 22% | 3% | 189 |
 | Timeline * | 127 | 9% | 0% | 9% | 9,678 | 26% | 0% | 5 |
 | GameActions | 2,938 | 20% | 9% | 10% | 206,367 | 31% | 16% |  |
 | SwitchIntent | 96 | 25% | 5% | 20% | 9,346 | 32% | 1% |  |
-| Logistics | 1,749 | 18% | 6% | 12% | 157,449 | 32% | 10% |  |
-| Recording | 4,645 | 22% | 14% | 8% | 364,422 | 33% | 19% |  |
-| Reaim * | 761 | 12% | 6% | 7% | 53,301 | 33% | 15% | 92 |
-| MapRender | 856 | 15% | 7% | 8% | 36,117 | 34% | 19% |  |
+| Logistics | 1,744 | 18% | 6% | 12% | 157,164 | 32% | 10% |  |
+| Recording | 4,645 | 22% | 14% | 8% | 364,436 | 33% | 19% |  |
+| Reaim * | 759 | 13% | 6% | 7% | 53,294 | 33% | 15% | 92 |
+| MapRender | 856 | 15% | 7% | 8% | 36,100 | 34% | 19% |  |
 | Rewind | 1,438 | 21% | 8% | 13% | 124,920 | 35% | 12% |  |
 | Crew | 425 | 24% | 17% | 6% | 34,279 | 36% | 21% |  |
-| Rendering | 219 | 24% | 15% | 9% | 17,554 | 44% | 20% |  |
-| Display | 390 | 23% | 18% | 5% | 34,825 | 48% | 42% |  |
-| Ghost | 4,891 | 33% | 24% | 9% | 373,837 | 55% | 44% |  |
+| Rendering | 219 | 24% | 15% | 9% | 17,555 | 44% | 20% |  |
+| Display | 390 | 23% | 18% | 5% | 34,771 | 48% | 42% |  |
+| Ghost | 4,899 | 33% | 24% | 9% | 374,498 | 55% | 44% |  |
 | UI | 2,459 | 36% | 23% | 13% | 138,177 | 56% | 41% |  |
-| Controllers | 5,366 | 42% | 28% | 14% | 399,947 | 63% | 47% |  |
+| Controllers | 5,368 | 42% | 28% | 14% | 400,341 | 63% | 47% |  |
 | Config | 123 | 37% | 16% | 20% | 4,018 | 66% | 13% |  |
 | Patches | 1,290 | 66% | 49% | 17% | 58,355 | 79% | 64% |  |
-At the pin: 379 leaks in 178 methods, 74 seam calls.
+At the pin: 380 leaks in 178 methods, 78 seam calls.
 The live things leaked to most: `CelestialBody` 80, `Orbit` 66, `UnityEngine.Object` 59, `Vessel` 24, `Contracts.Contract` 13, `KSP.UI.Screens.MissionControl` 10, `ProtoVessel` 10, `VesselNaming` 9, `PatchedConicSolver` 6, `UnityEngine.UI.Button` 6.
 
 **What is declared, and why.** The choice reads each module's description

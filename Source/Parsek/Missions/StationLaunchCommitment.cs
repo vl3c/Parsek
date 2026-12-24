@@ -75,13 +75,48 @@ namespace Parsek
             };
         }
 
+        /// <summary>What a loop flew at its last build (<c>MissionLoopUnitBuilder.FinishesItsRun</c>).</summary>
+        internal sealed class LoopRun
+        {
+            /// <summary>The settings and drawn recordings it was built from.</summary>
+            public string Flight;
+            public GhostPlaybackLogic.LoopUnit Unit;
+            /// <summary>No launch stands before this; 0 while its clock never changed.</summary>
+            public double LaunchesFromUT;
+            /// <summary>The clock it had before that, with the run it finishes on it; null while its clock never changed.</summary>
+            public GhostPlaybackLogic.EarlierLoopRun Finishing;
+        }
+
+        private static readonly Dictionary<string, LoopRun> runs = new Dictionary<string, LoopRun>(StringComparer.Ordinal);
+
+        /// <summary>The loop's last build, null when it was another flight or there was none.</summary>
+        internal static LoopRun RunOf(string missionId, string flight)
+            => missionId != null && runs.TryGetValue(missionId, out LoopRun run) && run.Flight == flight ? run : null;
+
+        internal static void KeepRun(string missionId, LoopRun run)
+        {
+            if (!string.IsNullOrEmpty(missionId))
+                runs[missionId] = run;
+        }
+
+        internal static void ForgetRun(string missionId)
+        {
+            if (missionId != null)
+                runs.Remove(missionId);
+        }
+
         /// <summary>Drops one mission's launches (<see cref="StationLoopCancel.ForgetTrialBuild"/>).</summary>
-        internal static void Forget(string missionId) => byMission.Remove(missionId);
+        internal static void Forget(string missionId)
+        {
+            byMission.Remove(missionId);
+            ForgetRun(missionId);
+        }
 
         /// <summary>Every OnLoad: a load starts another timeline, so no launch of the last one
         /// is kept.</summary>
         internal static void ResetForLoad()
         {
+            runs.Clear();
             if (byMission.Count == 0)
                 return;
             ParsekLog.Verbose("StationApproach",
@@ -95,6 +130,7 @@ namespace Parsek
 
         internal static void ResetForTesting()
         {
+            runs.Clear();
             byMission.Clear();
         }
     }

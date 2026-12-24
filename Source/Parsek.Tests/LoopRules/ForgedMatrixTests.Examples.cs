@@ -46,7 +46,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.PlanetToTiltedMoon, Route, "kerbin-station-minmus-base").Gap(S5Moon, EdgeJump(1.31)),
             Row(Situations.StationToPlanet, Loop, "kerbin-station-duna-base").Gap(S5Real, EdgeJump(1), Jump(1.46e6)).Gap(BaseStay, Wait(600)),
             Row(Situations.StationToPlanet, Route, "kerbin-station-duna-base").Gap(S5Real, EdgeJump(1), Jump(1.46e6)),
-            Row(Situations.LongWait, Loop, "mun-base-mun-station").Gap(LoopStations, Dock(4.33e5), Jump(4.35e5)),
+            Row(Situations.LongWait, Loop, "mun-base-mun-station").Gap(LeavesB, Jump(2780)),
             Row(Situations.StationToStation, Route, "mun-base-mun-station").Meets(),
             Row(Situations.StationToStation, Loop, "mun-station-mun-base").Gap(LoopStations, Jump(2.91e5)).Gap(BaseStay, Wait(600)),
             Row(Situations.StationToStation, Route, "mun-station-mun-base").Gap(S5Ground, Jump(8680)),
