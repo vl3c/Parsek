@@ -203,6 +203,10 @@ started the same day.
 | RealPlume | 1.10M | SmokeScreen plumes on replays: to measure |
 | RemoteTech | 0.69M | Replayed relays stand down (built in, not tried in game) |
 
+Kerbal Engineer Redux: its source was read on 2026-12-24 (owner's question). It works beside Parsek by
+that reading, except that its "Switch to Target" button skips Parsek's switch rules (todo
+KER-SWITCH-TO-TARGET-SKIPS-GATES). It was not tried in game.
+
 ### Far Future Technologies (Nertea)
 
 Added 2026-12-24 after the owner asked about Nertea's mods. 0.36M CKAN downloads (its companion
