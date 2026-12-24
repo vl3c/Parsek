@@ -101,6 +101,45 @@ namespace Parsek.Tests
             }
         }
 
+        // catches: a restart after KSP itself crashed in flight no longer counting the flight as merged for the
+        // multiplayer load rule (design-competitive-multiplayer.md 7.16, case 49).
+        [Fact]
+        public void ColdSpaceCenterLoad_AfterACrashInFlight_TheFlightsQuicksaveIsOlderThanItsMerge()
+        {
+            Func<RecordingTree> flight = () => MakeLimboTree(withActiveRecording: true);
+            ConfigNode quicksave = RaceLoadRuleTests.File((int)GameScenes.FLIGHT, new RecordingTree[0], flight());
+            RaceLink link = RaceLaunchRulesTests.Link(false);
+            List<RaceMergedFlight> merged = null;
+            var scenario = new Scenario
+            {
+                Kind = "Cold", Scene = GameScenes.SPACECENTER, PrimeWithColdLoad = false,
+                SaveNode = () =>
+                {
+                    var node = new ConfigNode("SCENARIO");
+                    ConfigNode treeNode = node.AddNode("RECORDING_TREE");
+                    flight().Save(treeNode);
+                    treeNode.AddValue("isActive", "True");
+                    return node;
+                },
+                AfterLoad = () => merged = Patches.RaceSaveLoadGuard.MergedNow(),
+            };
+
+            try
+            {
+                RunScenario(scenario);
+
+                Assert.Null(RaceLoadRule.Refuse(quicksave, link, new RaceMergedFlight[0], true, out _));
+                Assert.Equal(LimboRecordingId, Assert.Single(merged).Id);
+                Assert.Equal(RaceLoadRule.LacksFlightPrefix + LimboRecordingId,
+                    RaceLoadRule.Refuse(quicksave, link, merged, true, out _));
+            }
+            finally
+            {
+                ParsekScenario.ScheduleActiveTreeRestoreOnFlightReady =
+                    ParsekScenario.ActiveTreeRestoreMode.None;
+            }
+        }
+
         // catches: the drop keyed on "the commit ran" rather than on the slot, so a commit
         // that threw with the tree still stashed loses the restore the next FLIGHT entry needs.
         [Fact]

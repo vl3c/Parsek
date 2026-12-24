@@ -3083,7 +3083,7 @@ the sync, and must not vanish between two looks at the folder.
 |---|---|
 | presses F9, or picks a quicksave in the flight's Load window, in the flight it was made in | loads |
 | flies on with a ship that was merged before, and presses F9 | loads: the older part is in the save as merged |
-| comes back after KSP crashed in a flight, and loads that flight's quicksave at the Space Center | loads |
+| comes back after KSP itself crashed or was closed in a flight | usually refused: the game's last save had the flight in the air, and starting again at the Space Center merges it as of that save, as in single player. The ship is where that save has it, and is flown on from the Tracking Station. Only if KSP had not saved the game since the flight began does the quicksave load |
 | comes back after KSP crashed right after a merge in the air, and loads a save made after that merge | loads, and the merged flight is back: a save may have more than the running game, never less |
 | loads a quicksave of a flight that is merged since: by going to the Space Center or the main menu, by switching to a ship that is far away, or by a merge in the air | refused |
 | loads a save made at the Space Center, the newest one too | refused |
@@ -3117,6 +3117,10 @@ there is none.
 **Chosen by the designer** (13.B): that no Space Center save loads, although one with every merged flight would
 take nothing back from the others. It is the plain reading of "the current unmerged session", and easy to loosen
 later.
+
+**After KSP itself crashes** a quicksave could give back a little more than the last autosave, or a moment before a
+mistake. It is refused all the same (13.B): the restart has merged the flight, the first exchange after it may
+share it at once, and a rule that asked "but was it shared yet?" would answer differently from one minute to the next.
 
 **Later, if the owner wants it:** a setting for the creator that allows older saves. It was offered with this ruling and
 not taken; the reasons above are the ones to answer first.
@@ -3342,8 +3346,9 @@ not taken; the reasons above are the ones to answer first.
     anything new (7.2).
 48. **My lander explodes because of a bug, before I went home.** F9 brings back the quicksave of this
     flight. Nobody has seen the flight, so nothing changes for them (7.16).
-49. **KSP itself crashes in the middle of a flight.** I open the game again and load that flight's quicksave
-    from the Space Center: it has every merged flight, and the flight in the air is not merged (7.16).
+49. **KSP itself crashes in the middle of a flight.** I open the game again, at the Space Center. The flight was
+    merged as of KSP's last own save (by default one every 5 minutes), so its quicksaves no longer load. My ship is
+    where that save has it: I fly it on from the Tracking Station, or rewind to its launch (7.16).
 50. **I made a quicksave, went home, and want it back.** Going home merged the flight. The save is refused, with
     the ship's name; I rewind instead (7.16).
 51. **I switched to a ship far away in the middle of a flight, and now F9 is refused.** Switching to a ship that
@@ -3832,6 +3837,7 @@ so none was asked; the owner can overrule any of them.
 | Nothing is imported before the player's own finished flight is out | "no retakes" blocks only what a player had seen (Q-15) | 7.5, 7.11 |
 | Opening an older save withdraws nothing until the player plays on in it | a load that drops flights drops them from the race (7.5) | 7.5 |
 | A save made at the Space Center does not load in a running game, even one that has every merged flight | only the current unmerged flight is loaded (2026-12-24) | 7.16 |
+| After KSP itself crashed in a flight, that flight's quicksaves are refused once the restart merged it | a merged flight stays (2026-12-24); the ship is flown on from the last autosave | 7.16 |
 | A flight's save that has more merged flights than the running game loads | after a KSP crash it brings back what was lost, and takes nothing away | 7.16 |
 | While Parsek is off, a Space Center save with every merged flight loads too | the way out of teleport test mode is a load (7.12) | 7.16 |
 | A share is dated by the newest change in it, never earlier | the last standing stamped before the end counts (D2) | 6.5, 7.5 |
