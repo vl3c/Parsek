@@ -2501,16 +2501,16 @@
   "Mission": {
    "levels": {
     "INFO": 47,
-    "VERBOSE": 66,
+    "VERBOSE": 67,
     "WARN": 15
    },
    "modules": {
     "Controllers": 3,
-    "Ghost": 1,
+    "Ghost": 2,
     "Missions": 80,
     "UI": 44
    },
-   "sites": 128
+   "sites": 129
   },
   "MissionLoopFirstRun": {
    "levels": {
@@ -3484,17 +3484,17 @@
   "Route": {
    "helperSites": 1,
    "levels": {
-    "ERROR": 3,
-    "INFO": 182,
-    "VERBOSE": 191,
-    "WARN": 79
+    "ERROR": 4,
+    "INFO": 185,
+    "VERBOSE": 195,
+    "WARN": 81
    },
    "modules": {
     "Controllers": 4,
     "InGameTests": 1,
-    "Logistics": 450
+    "Logistics": 460
    },
-   "sites": 455
+   "sites": 465
   },
   "RouteEventLog": {
    "levels": {
@@ -4107,16 +4107,16 @@
    "helperSites": 7,
    "levels": {
     "ERROR": 12,
-    "INFO": 506,
-    "VERBOSE": 236,
+    "INFO": 507,
+    "VERBOSE": 237,
     "WARN": 192,
     "mixed": 4
    },
    "modules": {
-    "InGameTests": 949,
+    "InGameTests": 951,
     "TestCommands": 1
    },
-   "sites": 950
+   "sites": 952
   },
   "TestSub": {
    "levels": {
@@ -4433,7 +4433,7 @@
  "totals": {
   "forwarders": 81,
   "nonLiteralSites": 241,
-  "sites": 13156,
+  "sites": 13169,
   "tags": 377
  }
 }

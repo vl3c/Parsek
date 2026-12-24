@@ -8,14 +8,14 @@
 # [coupling] records the facts.toml lists the leaks were measured under, and the
 # DLL-free suite reds when facts.toml differs or the declared modules change without
 # a re-pin, so widening the inert list is a deliberate diff here.
-# 392 leaks in 5 modules.
+# 393 leaks in 5 modules.
 # Pinned from Parsek.dll 2026-12-24
 
 # The measure at this pin, which the README section prints (not gated against a build).
 [measured]
-leaks = 392
-leaking_methods = 187
-seams = 89
+leaks = 393
+leaking_methods = 188
+seams = 90
 top_things = [
     { thing = "game:CelestialBody", count = 82 },
     { thing = "game:Orbit", count = 67 },
@@ -32,21 +32,21 @@ modules = [
     { name = "Core", headless = true, methods = 315, reachMethods = 16, directMethods = 6, instructions = 15842, reachInstructions = 911, directInstructions = 264, leaks = 14 },
     { name = "LogIO", headless = false, methods = 298, reachMethods = 19, directMethods = 10, instructions = 10703, reachInstructions = 1323, directInstructions = 782 },
     { name = "Trajectory", headless = true, methods = 411, reachMethods = 63, directMethods = 50, instructions = 28602, reachInstructions = 5187, directInstructions = 2247, leaks = 80 },
-    { name = "Missions", headless = true, methods = 2345, reachMethods = 254, directMethods = 68, instructions = 193972, reachInstructions = 45955, directInstructions = 5216, leaks = 198 },
+    { name = "Missions", headless = true, methods = 2353, reachMethods = 256, directMethods = 68, instructions = 194754, reachInstructions = 46310, directInstructions = 5216, leaks = 199 },
     { name = "Timeline", headless = true, methods = 127, reachMethods = 11, directMethods = 0, instructions = 9701, reachInstructions = 2472, directInstructions = 0, leaks = 5 },
     { name = "GameActions", headless = false, methods = 2959, reachMethods = 579, directMethods = 268, instructions = 207785, reachInstructions = 63559, directInstructions = 32818 },
     { name = "SwitchIntent", headless = false, methods = 96, reachMethods = 24, directMethods = 5, instructions = 9346, reachInstructions = 2963, directInstructions = 115 },
-    { name = "Logistics", headless = false, methods = 1763, reachMethods = 312, directMethods = 103, instructions = 159011, reachInstructions = 50846, directInstructions = 15285 },
     { name = "Reaim", headless = true, methods = 870, reachMethods = 102, directMethods = 45, instructions = 59454, reachInstructions = 19162, directInstructions = 8582, leaks = 95 },
     { name = "Recording", headless = false, methods = 4702, reachMethods = 1037, directMethods = 673, instructions = 367846, reachInstructions = 120623, directInstructions = 71418 },
-    { name = "MapRender", headless = false, methods = 861, reachMethods = 135, directMethods = 57, instructions = 36506, reachInstructions = 12447, directInstructions = 6937 },
+    { name = "Logistics", headless = false, methods = 1848, reachMethods = 355, directMethods = 106, instructions = 164982, reachInstructions = 54739, directInstructions = 15505 },
     { name = "Rewind", headless = false, methods = 1441, reachMethods = 299, directMethods = 119, instructions = 124953, reachInstructions = 43165, directInstructions = 14431 },
+    { name = "MapRender", headless = false, methods = 861, reachMethods = 136, directMethods = 57, instructions = 36530, reachInstructions = 12643, directInstructions = 6937 },
     { name = "Crew", headless = false, methods = 425, reachMethods = 100, directMethods = 73, instructions = 34279, reachInstructions = 12507, directInstructions = 7250 },
     { name = "Rendering", headless = false, methods = 219, reachMethods = 52, directMethods = 32, instructions = 17564, reachInstructions = 7745, directInstructions = 3570 },
     { name = "Display", headless = false, methods = 393, reachMethods = 92, directMethods = 72, instructions = 34872, reachInstructions = 16783, directInstructions = 14734 },
-    { name = "UI", headless = false, methods = 2464, reachMethods = 879, directMethods = 556, instructions = 138494, reachInstructions = 78197, directInstructions = 56304 },
-    { name = "Ghost", headless = false, methods = 5027, reachMethods = 1736, directMethods = 1205, instructions = 379886, reachInstructions = 215715, directInstructions = 168749 },
-    { name = "Controllers", headless = false, methods = 5513, reachMethods = 2325, directMethods = 1562, instructions = 408217, reachInstructions = 258708, directInstructions = 191790 },
+    { name = "UI", headless = false, methods = 2465, reachMethods = 879, directMethods = 556, instructions = 138576, reachInstructions = 78197, directInstructions = 56304 },
+    { name = "Ghost", headless = false, methods = 5041, reachMethods = 1740, directMethods = 1205, instructions = 380271, reachInstructions = 215791, directInstructions = 168769 },
+    { name = "Controllers", headless = false, methods = 5513, reachMethods = 2325, directMethods = 1562, instructions = 408228, reachInstructions = 258719, directInstructions = 191801 },
     { name = "Config", headless = false, methods = 123, reachMethods = 45, directMethods = 20, instructions = 4018, reachInstructions = 2643, directInstructions = 510 },
     { name = "Patches", headless = false, methods = 1314, reachMethods = 863, directMethods = 636, instructions = 58729, reachInstructions = 46416, directInstructions = 37768 },
 ]
@@ -308,6 +308,7 @@ leaks = [
     "Parsek.MissionLoopUnitBuilder::ResolveLiveUnits -> call:Parsek.GhostPlaybackLogic::IsLoopUnitBeforeFirstInstance",
     "Parsek.MissionLoopUnitBuilder::ShipsLeaveFrom -> call:Parsek.GhostPlaybackLogic::NextLoopLaunchUT",
     "Parsek.MissionLoopUnitBuilder::ShipsLeaveFrom -> call:Parsek.GhostPlaybackLogic::TryGetRunUnderWay",
+    "Parsek.MissionLoopUnitBuilder::TryBuildFlightForSelection -> call:Parsek.GhostPlaybackLogic/LoopUnit::OfFlight",
     "Parsek.MissionLoopUnitBuilder::TryBuildMissionUnit -> call:Parsek.GhostPlaybackLogic/LoopUnit::.ctor",
     "Parsek.MissionLoopUnitBuilder::TryBuildMissionUnitHandingOver -> call:Parsek.GhostPlaybackLogic::NextLoopLaunchUT",
     "Parsek.MissionLoopUnitBuilder::TryBuildMissionUnitHandingOver -> call:Parsek.GhostPlaybackLogic::TryGetRunUnderWay",

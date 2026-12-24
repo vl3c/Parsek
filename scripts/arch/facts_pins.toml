@@ -73,7 +73,7 @@ keys = [
 ]
 
 [uncalledInAssembly]
-bound = 401
+bound = 398
 keys = [
     "Parsek.BackgroundRecorder::GetOnRailsHasOpenSegment(uint32)",
     "Parsek.BackgroundRecorder::GetOnRailsIsLanded(uint32)",
@@ -153,9 +153,6 @@ keys = [
     "Parsek.GhostPlaybackEngine::ShouldCompleteParentAnchoredDebrisEndpointCoverageMiss(Parsek.IPlaybackTrajectory)",
     "Parsek.GhostPlaybackEngine::ShouldHoldInitialRelativeActivationHiddenThisFrame(Parsek.IPlaybackTrajectory,Parsek.GhostPlaybackState,float64)",
     "Parsek.GhostPlaybackLogic/ArrivalTurnSource::get_TurnedRiderCount()",
-    "Parsek.GhostPlaybackLogic/FlightShips::LaunchOf(int32,int64)",
-    "Parsek.GhostPlaybackLogic/FlightShips::TryGetShip(int64,int32&,int64&)",
-    "Parsek.GhostPlaybackLogic/FlightShips::get_Item(int32)",
     "Parsek.GhostPlaybackLogic/LoopUnitSet::CountBeforeFirstInstance(float64)",
     "Parsek.GhostPlaybackLogic::AppendIfNotNull(System.Collections.Generic.List`1<Parsek.AudioGhostInfo>,Parsek.AudioGhostInfo)",
     "Parsek.GhostPlaybackLogic::BuildEngineFxEmissionDiagnostic(string,uint32,int32,float32,string,string,UnityEngine.Vector3,UnityEngine.Quaternion,UnityEngine.Vector3,UnityEngine.Vector3,UnityEngine.Vector3,float32,float32,bool)",
