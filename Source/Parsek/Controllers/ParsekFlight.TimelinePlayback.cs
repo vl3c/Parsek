@@ -580,10 +580,11 @@ namespace Parsek
 
         /// <summary>The live-anchor bind for the ghosts of <paramref name="focusedRecordingId"/>. A loop whose real station
         /// was moved flies beside the recorded one (<see cref="StationsAsFlown"/>), so its ghosts are not placed by the
-        /// real one; those of another flight to that station are.</summary>
+        /// real one; those of another flight to that station are. Every ship of one flight is asked as the recorded one.</summary>
         internal static Func<Recording, double, (Vector3d pos, Quaternion rot)?> LiveLaunchMatchedAnchorFor(string focusedRecordingId)
         {
-            uint[] asRecorded = Instance?.cachedLoopUnits?.StationsAsRecordedFor(focusedRecordingId, RecordingStore.CommittedRecordings);
+            uint[] asRecorded = Instance?.cachedLoopUnits?.StationsAsRecordedFor(
+                ShipRowId.Recorded(focusedRecordingId), RecordingStore.CommittedRecordings);
             return asRecorded == null ? TryResolveLiveLaunchMatchedAnchorPoseForResolver : LiveLaunchMatchedAnchorExcept(asRecorded);
         }
 

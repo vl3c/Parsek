@@ -379,6 +379,8 @@ namespace Parsek.Tests
             rec.SplitRuleVersion = RecordingOptimizer.SplitRuleVersionPassRules;
             rec.SettingsHold = (int)SettingsHoldKind.Merge;
             rec.VesselDestroyed = true;
+            // Never what a row's own path answers, so a phase worked out again is told from one handed on.
+            rec.EndpointPhase = RecordingEndpointPhase.SurfacePosition;
             return rec;
         }
 

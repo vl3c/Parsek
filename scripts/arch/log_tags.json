@@ -255,17 +255,17 @@
   "Anchor": {
    "levels": {
     "INFO": 15,
-    "VERBOSE": 21,
+    "VERBOSE": 22,
     "WARN": 14
    },
    "modules": {
-    "Controllers": 10,
+    "Controllers": 11,
     "Ghost": 3,
     "Recording": 35,
     "Rendering": 1,
     "Rewind": 1
    },
-   "sites": 50
+   "sites": 51
   },
   "AutoHireReservation": {
    "levels": {
@@ -307,15 +307,15 @@
    "helperSites": 8,
    "levels": {
     "INFO": 90,
-    "VERBOSE": 112,
+    "VERBOSE": 113,
     "WARN": 27,
     "mixed": 7
    },
    "modules": {
     "Controllers": 1,
-    "Recording": 235
+    "Recording": 236
    },
-   "sites": 236
+   "sites": 237
   },
   "Boundary": {
    "levels": {
@@ -356,16 +356,16 @@
   "CameraFollow": {
    "levels": {
     "ERROR": 2,
-    "INFO": 146,
+    "INFO": 147,
     "VERBOSE": 65,
     "WARN": 31
    },
    "modules": {
-    "Controllers": 228,
+    "Controllers": 229,
     "Ghost": 13,
     "Patches": 3
    },
-   "sites": 244
+   "sites": 245
   },
   "CareerSettings": {
    "levels": {
@@ -2289,12 +2289,12 @@
   },
   "LiveGhostReentryFx": {
    "levels": {
-    "INFO": 1
+    "INFO": 2
    },
    "modules": {
-    "InGameTests": 1
+    "InGameTests": 2
    },
-   "sites": 1
+   "sites": 2
   },
   "LiveOnlyIncome": {
    "levels": {
@@ -2587,6 +2587,15 @@
    },
    "sites": 10
   },
+  "OneFailingRecording": {
+   "levels": {
+    "INFO": 1
+   },
+   "modules": {
+    "InGameTests": 1
+   },
+   "sites": 1
+  },
   "Optimizer": {
    "levels": {
     "INFO": 12,
@@ -2620,16 +2629,16 @@
   "PartParity": {
    "helperSites": 11,
    "levels": {
-    "INFO": 35,
-    "VERBOSE": 12,
+    "INFO": 37,
+    "VERBOSE": 13,
     "WARN": 25,
     "mixed": 9
    },
    "modules": {
     "InGameTests": 6,
-    "TestCommands": 75
+    "TestCommands": 78
    },
-   "sites": 81
+   "sites": 84
   },
   "PartPurchasePatch": {
    "levels": {
@@ -2996,18 +3005,18 @@
   },
   "Reaim": {
    "levels": {
-    "INFO": 57,
+    "INFO": 58,
     "VERBOSE": 21,
-    "WARN": 3
+    "WARN": 4
    },
    "modules": {
     "Controllers": 4,
     "Ghost": 9,
     "InGameTests": 3,
-    "Missions": 43,
+    "Missions": 45,
     "Reaim": 22
    },
-   "sites": 81
+   "sites": 83
   },
   "ReaimArrival": {
    "levels": {
@@ -3695,6 +3704,15 @@
    },
    "sites": 37
   },
+  "ShipRows": {
+   "levels": {
+    "INFO": 1
+   },
+   "modules": {
+    "Recording": 1
+   },
+   "sites": 1
+  },
   "Snapshot": {
    "levels": {
     "VERBOSE": 2,
@@ -3762,15 +3780,15 @@
     "ERROR": 14,
     "INFO": 66,
     "VERBOSE": 88,
-    "WARN": 53
+    "WARN": 54
    },
    "modules": {
-    "Controllers": 170,
+    "Controllers": 171,
     "Core": 18,
     "Ghost": 8,
     "Recording": 25
    },
-   "sites": 221
+   "sites": 222
   },
   "SplashFx": {
    "levels": {
@@ -4084,14 +4102,14 @@
   "TestCommands": {
    "levels": {
     "ERROR": 180,
-    "INFO": 475,
+    "INFO": 478,
     "VERBOSE": 50,
-    "WARN": 441
+    "WARN": 444
    },
    "modules": {
-    "TestCommands": 1146
+    "TestCommands": 1152
    },
-   "sites": 1146
+   "sites": 1152
   },
   "TestHelper": {
    "helperSites": 1,
@@ -4251,7 +4269,7 @@
   },
   "UI": {
    "levels": {
-    "INFO": 137,
+    "INFO": 138,
     "VERBOSE": 180,
     "WARN": 32
    },
@@ -4259,9 +4277,9 @@
     "Config": 1,
     "Controllers": 10,
     "Missions": 1,
-    "UI": 337
+    "UI": 338
    },
-   "sites": 349
+   "sites": 350
   },
   "UIScale": {
    "levels": {
@@ -4436,7 +4454,7 @@
  "totals": {
   "forwarders": 81,
   "nonLiteralSites": 241,
-  "sites": 13158,
-  "tags": 377
+  "sites": 13177,
+  "tags": 379
  }
 }
