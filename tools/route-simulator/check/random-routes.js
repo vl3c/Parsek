@@ -38,7 +38,9 @@ let bad = 0,
 // flight: the innermost one exactly, the next one as near as half a lap of it lets it
 const stand = (m, t) => TAU * t * (1 / O[m].T - 1 / O[O[m].par].T),
   // T: the lap of a station that decides the moment before the moons do, in a loop
-  moonsOff = (C, t, t0, T = 0) => C.some(({ m }, i) => Math.abs(near(stand(m, t) - stand(m, t0), TAU)) > 2e-3 + Math.abs(stand(m, 0.5 * (i ? C[i - 1].T : T))));
+  // (half a lap of each one inside it, together)
+  moonsOff = (C, t, t0, T = 0) =>
+    C.some(({ m }, i) => Math.abs(near(stand(m, t) - stand(m, t0), TAU)) > 2e-3 + Math.abs(stand(m, 0.5 * C.slice(0, i).reduce((a, q) => a + q.T, T))));
 const lap = (l, s) => (loops() || !on(l, s == l.X ? "dep" : "arr") ? (clock(l, s)[0] || { T: 0 }).T : 0);
 // The windows of a route, worked out from the laps of the bodies alone: how often the two that a trip joins stand the same way to each other, and
 // how often a moon at one of its ends comes by; [] for a trip that has none
@@ -110,12 +112,12 @@ for (let q = 0; q < +(process.argv[2] || 0); q++) {
       // two ships that come home together: no launch of its own for the second
       if (i && r.end - A[i - 1].end < 60) err("together", name, i);
       if (i) {
-        // A route has one ship under way, unless its flight takes longer than the time between two windows: then one leaves at every window, or at
+        // A route has one ship under way, unless it goes to another planet and takes longer than the time between two windows: then one leaves at every window, or at
         // every nth with 20 ships under way. Looked at for one trip between two planets: a moon at an
         // end, or a trip before it, makes some ships be there sooner than one that left a window earlier, which is then left out.
         const p = A[i - 1],
           gap = r.L - p.L;
-        if (mode == "route" && r.L < p.end - 1 && !(p.end - p.L > wide && wide)) err("overlap", name, [i, (p.end - p.L) / KY, wide / KY]);
+        if (mode == "route" && r.L < p.end - 1 && !(R.legs.some((l) => l.c && l.c.anc == "Sun") && p.end - p.L > wide && wide)) err("overlap", name, [i, (p.end - p.L) / KY, wide / KY]);
         if (mode == "route" && R.legs.length == 1 && R.P.every((q) => O[q.b].par == "Sun") && wide && p.end - p.L > 1.5 * wide && gap > (R.nth + 2.1) * wide) err("window left out", name, [i, gap / wide, R.nth]);
         // one launch for each rare window, for a loop too
         W.forEach(([w], j) => {
