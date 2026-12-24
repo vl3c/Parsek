@@ -16,6 +16,7 @@ fits-no-rule loop duna-one-recorded: LeavingEdge=21171
 fits-no-rule loop duna3-landing-stock: LeavingEdge=4960 EveryWindow=2
 fits-no-rule loop kerbin-duna-base-and-back: LeavingEdge=20377
 fits-no-rule loop kerbin-duna-orbit-sun-orbit: EveryWindow=2
+fits-no-rule loop kerbin-eve-orbit-duna-ground-and-back: FlightTime=34
 fits-no-rule loop kerbin-past-eve-duna-airbrake-ike: FlightTime=104
 fits-no-rule loop kerbin-past-eve-moho: FlightTime=42
 fits-no-rule loop kerbin-past-jool-sarnus: FlightTime=117
@@ -87,6 +88,7 @@ planet-to-planet loop kerbin-dres-orbit: LeavingEdge=17932 EveryWindow=2
 planet-to-planet loop kerbin-duna-airbrake-station: LeavingEdge=18559
 planet-to-planet loop kerbin-duna-direct-base: LeavingEdge=18601
 planet-to-planet loop kerbin-duna-direct-landing: LeavingEdge=18612
+planet-to-planet loop kerbin-duna-lander-mother-ship: LeavingEdge=18961
 planet-to-planet loop kerbin-duna-landing: LeavingEdge=18963
 planet-to-planet loop kerbin-duna-orbit: LeavingEdge=18944
 planet-to-planet loop kerbin-duna-tilted-orbit-landing: LeavingEdge=18955

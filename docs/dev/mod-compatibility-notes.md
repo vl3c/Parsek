@@ -149,7 +149,7 @@ the part, turns off its colliders and renderers. Not checked on a modded install
 ## CustomBarnKit
 CustomBarnKit modifies facility upgrade costs and tier counts. Parsek's FacilitiesModule stores facility levels as integers from KSP's normalized values. The dynamic slot limit mapping in LedgerOrchestrator assumes stock 3-tier progression (levels 0/1/2). CustomBarnKit compatibility requires verifying that the normalized-to-integer level conversion still produces correct values with non-standard tier counts.
 
-**Status:** Untested. The conversion formula `(int)Math.Round(valueAfter * 2)` may produce incorrect levels with CustomBarnKit's modified tier structure.
+**Status:** Not tried in game. Guarded since 1.0.6 (2026-12-22): on a building without three levels a recalculation never undoes a paid level (`FacilityStatePatcher`). Left: a level bought later on the timeline does not come back by itself after a rewind on such a building.
 
 ## Strategia
 Strategia completely replaces the stock strategy system. StrategiesModule tracks strategy activate/deactivate actions and applies contract reward transforms. If Strategia uses different strategy IDs or transform mechanics, the module may produce incorrect results.
@@ -315,7 +315,7 @@ Todo DMAGIC-SCIENCE-REPLAY, version 1.4.3, read 2026-12-22 from the decompiled D
 | `DMBathymetry` | the deploy events, and `lightsOn`: LightOn / LightOff | the clip, the red and blue lamps and their lights |
 | `DMSeismicHammer` | the deploy events, and ModuleClipPlayed -1 per blow | the arm, and the hammer clip once per blow |
 
-`ModuleClipPlayed` (51) is additive: no format bump, and an older Parsek ignores it. `moduleIndex` is the clip's slot in its table row, so a new clip goes last in the row. A split seeds a one-shot clip as already run (value 1). A stock install has none of these modules: the recorders cache nothing and the ghost builder builds nothing.
+`ModuleClipPlayed` (51) is additive: no format bump, and an older Parsek ignores it. `moduleIndex` is the clip's slot in its table row, so a new clip goes last in the row (pinned by `AModulesClipSlots_StartAsTheyWereSaved`). The event names no module, so on a part with several deploy modules only the first one's clips are recorded and shown (`ModPartModulePoll.HoldsPartClips`); the log names the other. A split seeds a one-shot clip as already run (value 1). A stock install has none of these modules: the recorders cache nothing and the ghost builder builds nothing.
 
 NEVER read `IScalarModule.OnStop` on `DMSoilMoisture` or `DMUniversalStorageSoilMoisture`: the getter returns itself, and the stack overflow kills KSP. `ModPartMember.IsForbidden` refuses that member by name for every module.
 
@@ -509,6 +509,21 @@ Todo HULLCAM-CAMERAS-IN-WATCH, HullcamVDS Continued 0.2.2.6 (commit 92696bb3), r
 **Not shown.** Zoom, filter and camera choice are the watcher's own; what the pilot looked through on the flight is not recorded. The mod's telescope science is untouched.
 
 **Status:** xUnit-proven (`WatchMountedCameraTests`), in-game cells `HullcamCameras` (2, FLIGHT, skip without the mod); lanes HUL-1, PP-51 and PP-52 on the `modded-parts` install, green 2026-12-24.
+
+## Trajectories - off in Watch and Rewatch
+Todo TRAJECTORIES-OFF-IN-WATCH, Trajectories 2.4.5.6 (linuxgurugamer), read 2026-12-24 from its source (GPLv3: nothing of it is copied).
+
+**Why.** The mod predicts `FlightGlobals.ActiveVessel`. In a near watch that is the player's own unattended ship, in a far watch and a Mission Rewatch the camera drone, never the ghost on screen. The owner wants it off for the watch.
+
+**What Parsek does.** `Trajectories.Trajectories.Update()` attaches to the active vessel, reads the mod's keys with no input lock group (Left Alt + T the line, Right Alt + T the window by default), computes and draws. `TrajectoriesWatchPatch` skips it while `HoldsFlightCameraForWatch` or a rewatch is running. On every skipped step `TrajectoriesWatchOff` runs the mod's own `MapOverlay.Update` and `FlightOverlay.Update` once with `Settings.DisplayTrajectories` off, which takes the lines and crosses down, puts the setting back, and calls `MainGUI.Hide` and `NavBallOverlay.SetDisplayEnabled(false)`. It repeats because a rewatch loads a scene, where the mod spawns its window shown. The toolbar button (`AppLauncherButton.toolbarControl`) is disabled through ToolbarControl's `Enabled`, stock's greyed state, which also refuses the click. The two input locks the window can hold (`TrajectoriesGUILockout`, `TrajectoriesKeyboardLockout`) are released once.
+
+**What is never written.** The mod saves its settings when its window is destroyed, which a scene change in a watch does, so no choice of the player's may be off at that moment. The setting above is off only inside one call. After the watch the next step shows the line and the window again as they were.
+
+**When the mod changes.** Every member is found by name once; one that is gone is named in one warning and costs only what it served. `Update` itself gone: a warning, and the mod stays on in a watch.
+
+**Log** (tag `Trajectories`): `Trajectories found: version=`, `Trajectories off for the watch: line= inFlight= window=` (the player's choices), `Trajectories back after the watch: ...`.
+
+**Status:** xUnit-proven (`TrajectoriesWatchOffTests`), in-game cells `TrajectoriesTurnOn` and `TrajectoriesWatch` (1 each, FLIGHT, skip without the mod); lane TRJ-1 on the `modded-parts` install, not yet flown.
 
 ## StageRecovery - recovered stages end Recovered
 StageRecovery (linuxgurugamer, assembly `StageRecovery`) listens on `onVesselWillDestroy`. When KSP deletes an unloaded stage in the home body's atmosphere (or StageRecovery pre-recovers a crewed one and then calls `Vessel.Die`), it pays the stage's value with `Funding.AddFunds(..., TransactionReasons.VesselRecovery)`, returns its crew to the roster and fires `onVesselRecovered(protoVessel, false)`, all before the vessel is gone.

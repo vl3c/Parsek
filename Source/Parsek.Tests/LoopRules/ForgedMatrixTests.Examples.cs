@@ -119,6 +119,10 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.FitsNoRule, Route, "kerbin-past-tylo-jool-station").Gap(S6, EdgeJump(12.5), Seen(25)),
             Row(Situations.FitsNoRule, Loop, "kerbin-past-eve-duna-station").Gap(S6, Dock(7.24e5), EdgeJump(262), Jump(1.33e6)),
             Row(Situations.FitsNoRule, Route, "kerbin-past-eve-duna-station").Gap(S6, Dock(7.11e5), EdgeJump(647), Jump(1.36e6)),
+            Row(Situations.PlanetToOwnMoon, Loop, "kerbin-mun-lander-mother-ship-and-back").Meets(),
+            Row(Situations.PlanetToOwnMoon, Route, "kerbin-mun-lander-mother-ship-and-back").Refused("MissingRouteProof"),
+            Row(Situations.PlanetToPlanet, Loop, "kerbin-duna-lander-mother-ship").Meets(),
+            Row(Situations.PlanetToPlanet, Route, "kerbin-duna-lander-mother-ship").Refused("MissingRouteProof"),
         };
     }
 }
