@@ -208,6 +208,31 @@ for (let q = 0; q < +(process.argv[2] || 0); q++) {
   }
 }
 useReplay("route");
+// today's game from one station by the ground to another round the same body, straight up or by a low orbit, and down again or not: both
+// stations and the ground stand to the flown path as they have to, and no wait is as long as the time between two passes of the first one
+for (const [b, a, z] of [["Kerbin", 100, 600], ["Mun", 20, 200], ["Mun", 300, 100], ["Minmus", 25, 60], ["Duna", 100, 300]])
+  for (const dep of [false, true])
+    for (const more of [[], [g(b, 20, 80)]]) {
+      const S = [ob_(b, a), { ...g(b, 5, 30), dep }, ob_(b, z), ...more],
+        R = build(S, false),
+        name = `today ${b} ${a} ${z} ${dep} ${more.length}`;
+      setEnds(R, S);
+      const B = runsOld(R, 6),
+        pass = oldByGround(R);
+      if (!pass || B.length != 6) err("by the ground", name, pass);
+      B.forEach((r, i) => {
+        if (i && r.L < B[i - 1].end - 1) err("overlap", name, i);
+        for (const q of r.o) {
+          const { X, Y } = q.l,
+            da = near((q.at ? q.at(q.G) : R.ang(X.o, q.L) + X.sw) + Math.PI + Y.sd - R.ang(Y.o, q.dock), TAU);
+          if (!q.at2 && Math.abs(da) > 2e-3) err("place", name, da);
+        }
+        const [p, q] = r.o;
+        if (Math.abs(near(p.L - p.l.s0, pass)) > 1) err("off the pass", name, p.L);
+        if (q.G - q.l.X.up - p.dock - q.l.X.stay > pass) err("waits too long", name, q.G - p.dock);
+        if (dep ? q.L - p.dock - q.l.X.stay > 1 : q.G - q.L - q.l.X.up > 1) err("waits at the wrong place", name, q.L - p.dock);
+      });
+    }
 console.log("random", nr, "route runs,", nl, "legs, bad", bad, "worst m", worst.toFixed(3));
 if (SYS == "stock") for (const k in PR) {
   const R = build(...PR[k]);

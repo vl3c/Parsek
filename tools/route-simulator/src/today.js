@@ -216,6 +216,26 @@ const oldLowOrbit = (R) => {
     l.kind == "same" && on(l, "dep") && pass > 2 * per(O[l.X.b].mu, O[l.X.b].R + O[l.X.b].lo * 1e3)
   );
 };
+// From one station down to the ground of the same body and up to another one, and down again or not: the time between two passes of the first
+// station over the recorded ground (MissionLoopUnitBuilder.GroundBetweenStations.cs), 0 for any other route. A third station, or
+// the first one again, is not timed.
+const oldByGround = ({ P }) =>
+  (P.length == 3 || (P.length == 4 && P[3].g)) && !P[0].g && P[1].g && !P[2].g && P[2].o != P[0].o && P.every((p) => p.b == P[0].b)
+    ? TAU / Math.abs(P[0].o.w - P[1].o.w)
+    : 0;
+// Such a ship leaves on a pass, so it lands on its place as recorded. After the climb it circles in the low orbit that was flown (LowOrbitLaunch.cs),
+// or without one stands on the ground (GroundWaitLaunch.cs), until the second station is in place. When that takes until the next pass or
+// longer, it waits docked at the first station for that pass.
+function oldFromStation(R, d, pass) {
+  let o;
+  for (let z = 0, due = d; z < 4096; z++, due = o[0].L + pass / 2) {
+    o = [fly(R.legs[0], due, false)];
+    for (const l of R.legs.slice(1)) o.push(o[l.i - 1] && fly(l, o[l.i - 1].dock + (l.X.stay || 0)));
+    const up = o[1];
+    if (!o.every(Boolean) || up.G - up.l.X.up - up.due < pass) break;
+  }
+  return o;
+}
 function runsOld(R, N = 12) {
   const o = [],
     l0 = R.legs[0],
@@ -233,11 +253,12 @@ function runsOld(R, N = 12) {
     // a run to a station waits there for the next one; a run to a moon is flown as recorded
     circled = circles || (pass && R.cr < 0),
     sun = F && F.c.turn && F.c.anc == "Sun" ? planetTrip(R) : null;
-  const low = oldLowOrbit(R);
+  const low = oldLowOrbit(R),
+    ground = oldByGround(R);
   for (let i = 0; i < N; i++) {
-    if (low) {
-      const o1 = [];
-      for (const [j, l] of R.legs.entries()) o1.push(fly(l, j ? o1[j - 1].dock + (l.X.stay || 0) : d));
+    if (low || ground) {
+      const o1 = ground ? oldFromStation(R, d, ground) : [];
+      if (low) for (const [j, l] of R.legs.entries()) o1.push(fly(l, j ? o1[j - 1].dock + (l.X.stay || 0) : d));
       if (o1.every(Boolean)) {
         const r = pack(R, o1);
         r.old = true;
@@ -581,6 +602,14 @@ function today(R, l, i, text) {
     }
     return fits(l.Y) ? `The launch also waits until ${l.Y.g ? "this ground" : "this station"} is back at its recorded place.` : none;
   }
+  if (oldByGround(R))
+    return [
+      "Leaves when the station passes over the landing place as recorded, so the ship lands on its place.",
+      on(l, "dep")
+        ? "Takes off at once and circles in the low orbit of your flight until the station is in place."
+        : "Waits on the ground until the station passes over it as recorded.",
+      "Circles in its last orbit until the landing place is under it.",
+    ][i] + (i == 1 ? " When that takes longer than until the first station comes by again, waits docked at that one instead." : "");
   if (oldLowOrbit(R))
     return i ? "Circles in its last orbit until the landing place is under it." : "Takes off at once and circles in the low orbit of your flight until the station is in place.";
   if (both(l0) || (i && oldTurned(R)))
@@ -600,12 +629,14 @@ function today(R, l, i, text) {
 }
 // what the table of the page says about trip i: today's rule, and how much of the ideal one is built
 function game(R, l, i, id) {
-  const { old = "Not worked out.", st } = GAME[id];
+  const { old = "Not worked out.", st } = GAME[id],
+    ground = oldByGround(R);
   return {
     old: !GAME[id].old || l.tour ? old : today(R, l, i, old),
-    st:
-      id == "ground-to-station" && !oldTurned(R)
-        ? "Built only for a route that stays round this body, with no stop on the ground on the way. Leaving out the waiting laps is not built."
+    st: ground && i < 2
+      ? "Built, for looped missions too, for a flight from one station by the ground to another. A third station, or the first one again, is not timed."
+      : id == "ground-to-station" && !oldTurned(R)
+        ? "Built only for a route that stays round this body, with no stop on the ground on the way except between two stations. Leaving out the waiting laps is not built."
         : st,
   };
 }
