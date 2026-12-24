@@ -906,7 +906,7 @@ Future route analysis produces:
 
 **What a trimmed route draws.** The route's ghost starts where the loop starts: at the undock from the start depot, or landed at the mining site with its drills out and converters running, so the player sees the miners and refiners working before the transport leaves (owner ruling R4). Staging and other part changes before the start are applied silently when the ghost appears, so nothing puffs or explodes at the spawn. Stages and vessels that left the transport before the start are not drawn, nor is a depot once the transport has left it. The route's Watch follows the trimmed span. What the docked stretch at a dropped stop draws is in 6.8.
 
-**Timing.** One run takes from the start to the dock at the last kept stop, so a trimmed route is shorter and its cadence (N times one run, 0.9) shrinks with it; N itself is kept.
+**Timing.** One run takes from the start to the dock at the last kept stop, so a trimmed route is shorter and its cadence (N times one run, 0.9) shrinks with it; N itself is kept. The window's summary line says how far apart the runs will be ("Runs about every 2y 57d.", and the longest gap when it is over 1.5 times the usual one), read off the launches of the loop unit the previewed route would fly (`RouteTrimService.FillRunGaps`).
 
 **When a trimmed route pauses or waits.**
 

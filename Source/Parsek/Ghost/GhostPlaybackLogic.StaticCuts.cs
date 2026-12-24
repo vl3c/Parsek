@@ -14,7 +14,7 @@ namespace Parsek
         internal static bool CarriesStaticCuts(in LoopUnit unit)
         {
             return unit.LoiterCuts != null && unit.LoiterCuts.Count > 0
-                && unit.RelaunchSchedule == null
+                && !unit.Launches.IsListed
                 && !unit.ReaimPlan.HasValue && !unit.ReaimSchedule.HasValue;
         }
 
@@ -25,7 +25,7 @@ namespace Parsek
         /// </summary>
         internal static bool LeavesOutDockedTime(in LoopUnit unit)
         {
-            return unit.RelaunchSchedule != null ? unit.RelaunchSchedule.CarriesStayCuts : CarriesStaticCuts(unit);
+            return unit.Launches.IsListed ? unit.Launches.CarriesStayCuts : CarriesStaticCuts(unit);
         }
 
         /// <summary>

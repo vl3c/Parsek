@@ -34,6 +34,7 @@ namespace Parsek.Tests.Logistics
         {
             RouteOrchestrator.LoopUnitResolverForTesting = null;
             RouteStore.ResetForTesting();
+            ParsekTimeFormat.ResetForTesting();
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = true;
         }
@@ -381,6 +382,47 @@ namespace Parsek.Tests.Logistics
             Assert.False(RouteWindowBasisPresentation.IsWindowedBasis(RouteWindowBasis.FlatInterval));
             Assert.True(RouteWindowBasisPresentation.IsWindowedBasis(RouteWindowBasis.ZeroDriftSchedule));
             Assert.True(RouteWindowBasisPresentation.IsWindowedBasis(RouteWindowBasis.ReaimWindows));
+        }
+
+        // catches: the shown time between two runs that leaves out the windows a route skips, or that
+        // builds a route nobody is flying.
+        [Theory]
+        [InlineData(1, 3000.0)]
+        [InlineData(3, 9000.0)]
+        public void RunGaps_OfATransferRoute_CountTheWindowsItSkips(int multiplier, double expected)
+        {
+            int resolves = 0;
+            var unit = RouteWindowBasisTests.BuildReaimUnit(
+                spanStartUT: 0.0, spanEndUT: 300.0, synodicCadence: 3000.0, phaseAnchorUT: 1000.0);
+            RouteOrchestrator.LoopUnitResolverForTesting = (r, ut) => { resolves++; return unit; };
+
+            Assert.True(RouteOrchestrator.TryGetRunGaps(
+                BuildRoute(cadenceMultiplier: multiplier), 2000.0, out double typical, out double longest));
+            Assert.Equal((expected, expected), (typical, longest));
+            Assert.Equal(1, resolves);
+            Assert.False(RouteOrchestrator.TryGetRunGaps(
+                BuildRoute(status: RouteStatus.Paused), 2000.0, out typical, out longest));
+            Assert.True(double.IsNaN(typical) && double.IsNaN(longest));
+            Assert.Equal(1, resolves);
+        }
+
+        [Fact]
+        public void RunGapText_SaysTheLongestOnlyWhenItIsMuchLonger()
+        {
+            ParsekTimeFormat.KerbinTimeOverrideForTesting = true;
+            Assert.Equal("about every 2d", LogisticsRoutePresentation.FormatRunGap(43200.0, 43200.0));
+            Assert.Equal("about every 2d", LogisticsRoutePresentation.FormatRunGap(43200.0, 64800.0));
+            Assert.Equal("about every 2d, at times only after 5d", LogisticsRoutePresentation.FormatRunGap(43200.0, 108000.0));
+            Assert.Equal("about every 2d", LogisticsRoutePresentation.FormatRunGap(43200.0, double.NaN));
+            Assert.Null(LogisticsRoutePresentation.FormatRunGap(double.NaN, double.NaN));
+            Assert.Null(LogisticsRoutePresentation.FormatRunGap(0.0, 10.0));
+
+            Assert.Equal("How often this route runs: on launch windows (Duna transfer), about every 2y. Advanced mode can change it.",
+                LogisticsRoutePresentation.EveryTooltip(true, "(Duna transfer)", "about every 2y"));
+            Assert.Equal("How often this route runs. Advanced mode can change it.",
+                LogisticsRoutePresentation.EveryTooltip(false, null, "about every 2y"));
+            Assert.StartsWith("Runs 3x (every 3rd window) (Duna transfer), about every 6y. The route delivers",
+                LogisticsIntervalPresentation.BuildNxCellTooltip(true, 3, "(Duna transfer)", null, "about every 6y"));
         }
 
         // catches: a non-ghost-driving route reaching the LoopUnit resolve (the

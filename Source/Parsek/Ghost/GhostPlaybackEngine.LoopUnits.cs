@@ -185,26 +185,8 @@ namespace Parsek
             // pre-launch absence under borrow-repay: later instances borrow the previous cycle's idle tail, and
             // instance 0 borrows the time before the anchor (floored at the span end), where the unit is already
             // live (GhostPlaybackLogic.ComputeFirstLoopInstanceStartUT), so the watch clock resolves an in-span UT.
-            if (!GhostPlaybackLogic.TryComputeSpanLoopUT(
-                    currentUT,
-                    unit.PhaseAnchorUT,
-                    unit.SpanStartUT,
-                    unit.SpanEndUT,
-                    unit.CadenceSeconds,
-                    out double spanLoopUT,
-                    out long unitCycle,
-                    out bool inInterCycleTail,
-                    unit.RelaunchSchedule,
-                    unit.LoiterCuts,
-                    unit.ArrivalHoldSeconds,
-                    unit.ArrivalHoldAtUT,
-                    unit.ArrivalAlignPeriodSeconds,
-                    unit.LaunchBodyRotationPeriodSeconds,
-                    unit.LaunchHoldEngaged,
-                    unit.RecordedSoiExitUT,
-                    unit.ArrivalJointSecondaryPeriodSeconds,
-                    unit.ArrivalJointSecondaryToleranceSeconds,
-                    unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource, unit.MoonLaunch))
+            if (!GhostPlaybackLogic.TryComputeUnitLoopUT(
+                    unit, currentUT, out double spanLoopUT, out long unitCycle, out bool inInterCycleTail))
             {
                 return false;
             }
@@ -323,14 +305,9 @@ namespace Parsek
             // (2) Shared mission clock + THIS member's own-window check, via the pure (xUnit-tested)
             // decision helper. No cross-member selection: the decision keys ONLY on whether the
             // shared spanLoopUT is in THIS member's [StartUT, EndUT].
-            var decision = GhostPlaybackLogic.DecideUnitMemberRender(
-                ctx.currentUT, unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT, unit.CadenceSeconds,
-                memberStartUT, memberEndUT, out double spanLoopUT, out long unitCycle,
-                out bool isInInterCycleTail, unit.RelaunchSchedule, unit.LoiterCuts,
-                unit.ArrivalHoldSeconds, unit.ArrivalHoldAtUT, unit.ArrivalAlignPeriodSeconds,
-                unit.LaunchBodyRotationPeriodSeconds, unit.LaunchHoldEngaged, unit.RecordedSoiExitUT,
-                unit.ArrivalJointSecondaryPeriodSeconds, unit.ArrivalJointSecondaryToleranceSeconds,
-                unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource, unit.MoonLaunch);
+            var decision = GhostPlaybackLogic.DecideUnitMemberRenderAt(
+                unit, ctx.currentUT, memberStartUT, memberEndUT, out double spanLoopUT, out long unitCycle,
+                out bool isInInterCycleTail);
 
             // Cycle-wrap / camera-handoff diagnostics + watch retarget: the first member of the unit
             // to run this frame observes the unit-wide transition and acts once (rate-limited per
@@ -586,17 +563,11 @@ namespace Parsek
             // the descent would be double-shifted off the recorded site. Gate it off for descent members (the
             // resolver path applies no such shift either, so this keeps engine/map parity).
             double bodyFixedShift = 0.0;
-            if (!descentMember && unit.RelaunchSchedule != null
-                && unit.RelaunchSchedule.TryResolveActiveLaunch(
-                    ctx.currentUT, out double knobLaunchUT, out long knobLaunchCycle)
-                && unit.RelaunchSchedule.LaunchRetimesCoast(knobLaunchCycle))
-            {
-                bodyFixedShift = GhostPlaybackLogic.ComputeScheduledBodyFixedShiftSeconds(
-                    unit.RelaunchSchedule, ctx.currentUT, knobLaunchUT, spanLoopUT, unit.SpanStartUT);
-            }
-            // A re-aimed loop has no schedule; past its cut parking orbit the same derotation keeps
+            if (!descentMember && unit.Launches.IsListed)
+                bodyFixedShift = unit.Launches.PlanetTurnSeconds(ctx.currentUT, spanLoopUT, onStationClock: false);
+            // A re-aimed loop has no list; past its cut parking orbit the same derotation keeps
             // the recorded burn on the orbit it leaves (0 before the cut and past the SOI exit).
-            else if (!descentMember && unit.RelaunchSchedule == null)
+            else if (!descentMember)
                 bodyFixedShift = LaunchCutShift(i, traj, unit, spanLoopUT, unitCycle);
             LaunchCutClock launchCut = launchCutScope;
             // (5d) The station approach carrier is drawn at its skewed recorded UT: the body-fixed
@@ -1015,14 +986,9 @@ namespace Parsek
             // the wrong rotation again). Suppress it for descent members.
             if (unit.LaunchHoldEngaged && !descentMember)
             {
-                boundarySecondaryDecision = GhostPlaybackLogic.DecideBoundaryOverlapSecondaryRender(
-                    currentUT, unit.PhaseAnchorUT, unit.SpanStartUT, unit.SpanEndUT, unit.CadenceSeconds,
-                    memberStartUT, memberEndUT, out boundarySecondaryLoopUT, out boundarySecondaryCycle,
-                    unit.RelaunchSchedule, unit.LoiterCuts,
-                    unit.ArrivalHoldSeconds, unit.ArrivalHoldAtUT, unit.ArrivalAlignPeriodSeconds,
-                    unit.LaunchBodyRotationPeriodSeconds, unit.LaunchHoldEngaged, unit.RecordedSoiExitUT,
-                    unit.ArrivalJointSecondaryPeriodSeconds, unit.ArrivalJointSecondaryToleranceSeconds,
-                    unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource);
+                boundarySecondaryDecision = GhostPlaybackLogic.DecideUnitSecondaryRenderAt(
+                    unit, currentUT, memberStartUT, memberEndUT,
+                    out boundarySecondaryLoopUT, out boundarySecondaryCycle);
             }
             return boundarySecondaryDecision;
         }
@@ -1336,7 +1302,7 @@ namespace Parsek
             // The slot's trajectory is the continuing instance N's window; this ghost flies N+1's.
             traj = CopyTrajectory(index, traj, secondaryCycle);
             // Its own place on the launch side, which can already be past the cut parking orbit.
-            double launchCutShift = unit.RelaunchSchedule == null
+            double launchCutShift = !unit.Launches.IsListed
                 ? LaunchCutShift(index, traj, unit, secondaryLoopUT, secondaryCycle, secondGhost: true) : 0.0;
 
             // Warp suppression: the secondary is the in-SOI launching ghost (moving), so hide its MESH at high warp

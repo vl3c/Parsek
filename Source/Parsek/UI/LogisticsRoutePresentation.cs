@@ -501,12 +501,32 @@ namespace Parsek
             return formattedInterval;
         }
 
-        /// <summary>The read-only Every cell's hover.</summary>
-        internal static string EveryTooltip(bool windowedBasis, string basisLabel)
+        /// <summary>A longest gap this many times the usual one is said beside it.</summary>
+        internal const double UnevenGapFactor = 1.5;
+
+        /// <summary>
+        /// The time between two runs in words: "about every 2y 42d", and "about every 6h 0m, at times
+        /// only after 2d 1h" when some gaps are much longer (<see cref="UnevenGapFactor"/>). Null when it
+        /// is not known. Pure.
+        /// </summary>
+        internal static string FormatRunGap(double typicalSeconds, double longestSeconds)
+        {
+            if (!(typicalSeconds > 0.0) || double.IsInfinity(typicalSeconds))
+                return null;
+            string usual = "about every " + ParsekTimeFormat.FormatDuration(typicalSeconds);
+            return longestSeconds > UnevenGapFactor * typicalSeconds && !double.IsInfinity(longestSeconds)
+                ? usual + ", at times only after " + ParsekTimeFormat.FormatDuration(longestSeconds)
+                : usual;
+        }
+
+        /// <summary>The read-only Every cell's hover. <paramref name="runGap"/> is the time between two
+        /// runs (<see cref="LogisticsRoutePresentation.FormatRunGap"/>), which the cell of a route on
+        /// launch windows does not say; null leaves it out.</summary>
+        internal static string EveryTooltip(bool windowedBasis, string basisLabel, string runGap = null)
         {
             return windowedBasis
                 ? "How often this route runs: on launch windows " + (basisLabel ?? string.Empty)
-                  + ". Advanced mode can change it."
+                  + (string.IsNullOrEmpty(runGap) ? string.Empty : ", " + runGap) + ". Advanced mode can change it."
                 : "How often this route runs. Advanced mode can change it.";
         }
 

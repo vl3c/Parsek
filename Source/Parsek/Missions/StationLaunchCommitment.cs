@@ -67,6 +67,9 @@ namespace Parsek
             };
         }
 
+        /// <summary>Drops one mission's launches (<see cref="StationLoopCancel.ForgetTrialBuild"/>).</summary>
+        internal static void Forget(string missionId) => byMission.Remove(missionId);
+
         /// <summary>Every OnLoad: a load starts another timeline, so no launch of the last one
         /// is kept.</summary>
         internal static void ResetForLoad()
