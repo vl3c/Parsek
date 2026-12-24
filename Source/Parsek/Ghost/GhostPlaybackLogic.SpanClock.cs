@@ -926,8 +926,9 @@ namespace Parsek
 
             internal LoopUnitSet(
                 Dictionary<int, LoopUnit> unitsByOwner,
-                Dictionary<int, int> ownerByIndex)
-                : this(unitsByOwner, ownerByIndex, null, false)
+                Dictionary<int, int> ownerByIndex,
+                ShipUnits ships = null)
+                : this(unitsByOwner, ownerByIndex, null, false, ships)
             {
             }
 
@@ -935,13 +936,20 @@ namespace Parsek
                 Dictionary<int, LoopUnit> unitsByOwner,
                 Dictionary<int, int> ownerByIndex,
                 IReadOnlyList<IPlaybackTrajectory> standaloneLoopSource,
-                bool drawsFallCopies)
+                bool drawsFallCopies,
+                ShipUnits ships)
             {
+                Ships = ships;
                 this.unitsByOwner = unitsByOwner ?? new Dictionary<int, LoopUnit>();
                 this.ownerByIndex = ownerByIndex ?? new Dictionary<int, int>();
                 this.standaloneLoopSource = standaloneLoopSource;
                 this.drawsFallCopies = drawsFallCopies;
             }
+
+            /// <summary>The flights of this set with several ships under way at once, and the rows of the
+            /// further ones; null when every flight has one. The further ships' units are units of this
+            /// set like any other.</summary>
+            internal ShipUnits Ships { get; }
 
             /// <summary>
             /// True in the flight scene's and the Tracking Station's sets: a member whose fall outlasts
@@ -959,7 +967,7 @@ namespace Parsek
             {
                 return drawsFallCopies || unitsByOwner.Count == 0
                     ? this
-                    : new LoopUnitSet(unitsByOwner, ownerByIndex, standaloneLoopSource, true);
+                    : new LoopUnitSet(unitsByOwner, ownerByIndex, standaloneLoopSource, true, Ships);
             }
 
             /// <summary>
@@ -989,7 +997,7 @@ namespace Parsek
                 if (standaloneView != null && ReferenceEquals(committed, standaloneViewSource))
                     return standaloneView;
                 standaloneViewSource = committed;
-                standaloneView = new LoopUnitSet(unitsByOwner, ownerByIndex, committed, drawsFallCopies);
+                standaloneView = new LoopUnitSet(unitsByOwner, ownerByIndex, committed, drawsFallCopies, Ships);
                 return standaloneView;
             }
 
@@ -1060,7 +1068,7 @@ namespace Parsek
                     timed.Add(kv.Key, kv.Value.At(currentUT));
                 }
                 timedViewOwners = owners;
-                timedView = new LoopUnitSet(timed, ownerByIndex, standaloneLoopSource, drawsFallCopies);
+                timedView = new LoopUnitSet(timed, ownerByIndex, standaloneLoopSource, drawsFallCopies, Ships);
                 return timedView;
             }
 
@@ -1139,7 +1147,7 @@ namespace Parsek
                 }
 
                 liveViewPendingOwners = pendingOwners;
-                liveView = new LoopUnitSet(liveUnits, liveOwnerByIndex, standaloneLoopSource, drawsFallCopies);
+                liveView = new LoopUnitSet(liveUnits, liveOwnerByIndex, standaloneLoopSource, drawsFallCopies, Ships);
                 return liveView;
             }
 

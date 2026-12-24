@@ -411,6 +411,7 @@ namespace Parsek
         {
             committedRecordings.Add(rec);
             BumpStateVersion();
+            PlaybackRows.OnCommittedAppended(committedRecordings.Count - 1);
         }
 
         /// <summary>
@@ -580,6 +581,7 @@ namespace Parsek
             // judged by the current split rules from here on (owner ruling Q5).
             RecordingOptimizer.StampSplitRulesAtCommit(rec, "tree commit");
             committedRecordings.Add(rec);
+            PlaybackRows.OnCommittedAppended(committedRecordings.Count - 1);
         }
 
         /// <summary>
@@ -659,6 +661,7 @@ namespace Parsek
             RecordingOptimizer.StampSplitRulesAtCommit(rec, "Re-Fly provisional");
             committedRecordings.Add(rec);
             BumpStateVersion();
+            PlaybackRows.OnCommittedAppended(committedRecordings.Count - 1);
             ParsekLog.Verbose("RecordingStore",
                 $"AddProvisional: rec={rec.RecordingId} state={rec.MergeState} " +
                 $"supersedeTarget={rec.SupersedeTargetId ?? "<none>"} " +
@@ -717,6 +720,7 @@ namespace Parsek
         /// </summary>
         internal static void ClearCommittedInternal()
         {
+            PlaybackRows.Publish(null);
             int count = committedRecordings.Count;
             for (int i = count - 1; i >= 0; i--)
                 RemoveCommittedAtWithNotifications(i);
@@ -985,6 +989,7 @@ namespace Parsek
 
             BackwardPointRepair.ResetForTesting();
             committedRecordings.Clear();
+            PlaybackRows.Clear();
             committedTrees.Clear();
             InertRecordingTrees.ResetForTesting();
             BumpStateVersion();

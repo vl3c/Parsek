@@ -96,7 +96,9 @@ namespace Parsek
         /// warn (the realistic same-tree case, since same-tree variants share the trunk root and so
         /// the same earliest/owner index); a stray shared member index is kept on its FIRST claimant
         /// in OwnerByIndex, so the engine's per-index dispatch always routes a shared index to one
-        /// unit.
+        /// unit. A flight with several ships under way adds a unit per further ship on rows after the
+        /// committed ones (<see cref="GhostPlaybackLogic.LoopUnitSet.Ships"/>), so a scene that draws by the
+        /// set publishes its rows first (<see cref="PlaybackRows.Publish"/>).
         /// </summary>
         internal static GhostPlaybackLogic.LoopUnitSet Build(
             IReadOnlyList<Mission> missions,
@@ -116,7 +118,7 @@ namespace Parsek
 
             var unitsByOwner = new Dictionary<int, GhostPlaybackLogic.LoopUnit>();
             var ownerByIndex = new Dictionary<int, int>();
-            int builtUnits = 0;
+            var built = new List<KeyValuePair<Mission, GhostPlaybackLogic.LoopUnit>>();
 
             for (int mi = 0; mi < missions.Count; mi++)
             {
@@ -159,13 +161,16 @@ namespace Parsek
                         "kept the first claimant (expected one loop per tree)");
 
                 unitsByOwner[unit.OwnerIndex] = unit;
-                builtUnits++;
+                built.Add(new KeyValuePair<Mission, GhostPlaybackLogic.LoopUnit>(mission, unit));
             }
 
-            if (builtUnits == 0)
+            if (built.Count == 0)
                 return GhostPlaybackLogic.LoopUnitSet.Empty;
 
-            return new GhostPlaybackLogic.LoopUnitSet(unitsByOwner, ownerByIndex);
+            GhostPlaybackLogic.ShipUnits ships = AddShips(
+                built, trees, committed, autoLoopIntervalSeconds, bodyInfo, transitedBodyRotationMode, forceFaithful,
+                supersedes, unitsByOwner, ownerByIndex);
+            return new GhostPlaybackLogic.LoopUnitSet(unitsByOwner, ownerByIndex, ships);
         }
 
         /// <summary>
