@@ -305,16 +305,16 @@
   "BgRecorder": {
    "helperSites": 8,
    "levels": {
-    "INFO": 89,
+    "INFO": 90,
     "VERBOSE": 112,
     "WARN": 27,
     "mixed": 7
    },
    "modules": {
     "Controllers": 1,
-    "Recording": 234
+    "Recording": 235
    },
-   "sites": 235
+   "sites": 236
   },
   "Boundary": {
    "levels": {
@@ -1339,17 +1339,17 @@
    "helperSites": 1,
    "levels": {
     "ERROR": 3,
-    "INFO": 266,
+    "INFO": 267,
     "VERBOSE": 213,
     "WARN": 128
    },
    "modules": {
-    "Controllers": 578,
+    "Controllers": 579,
     "Ghost": 8,
     "Logistics": 22,
     "Recording": 2
    },
-   "sites": 610
+   "sites": 611
   },
   "FlightCutShort": {
    "levels": {
@@ -2478,16 +2478,16 @@
   "Mission": {
    "levels": {
     "INFO": 46,
-    "VERBOSE": 64,
+    "VERBOSE": 65,
     "WARN": 15
    },
    "modules": {
     "Controllers": 3,
     "Ghost": 1,
-    "Missions": 77,
+    "Missions": 78,
     "UI": 44
    },
-   "sites": 125
+   "sites": 126
   },
   "MissionLoopFirstRun": {
    "levels": {
@@ -3101,16 +3101,16 @@
     "ERROR": 4,
     "INFO": 75,
     "VERBOSE": 162,
-    "WARN": 32,
+    "WARN": 33,
     "mixed": 10
    },
    "modules": {
     "Controllers": 2,
     "Logistics": 19,
     "Patches": 3,
-    "Recording": 259
+    "Recording": 260
    },
-   "sites": 283
+   "sites": 284
   },
   "Recording": {
    "levels": {
@@ -4075,16 +4075,16 @@
    "helperSites": 7,
    "levels": {
     "ERROR": 12,
-    "INFO": 498,
+    "INFO": 505,
     "VERBOSE": 236,
     "WARN": 192,
     "mixed": 4
    },
    "modules": {
-    "InGameTests": 941,
+    "InGameTests": 948,
     "TestCommands": 1
    },
-   "sites": 942
+   "sites": 949
   },
   "TestSub": {
    "levels": {
@@ -4174,6 +4174,17 @@
     "Controllers": 45
    },
    "sites": 45
+  },
+  "Trajectories": {
+   "levels": {
+    "INFO": 3,
+    "WARN": 3
+   },
+   "modules": {
+    "Controllers": 5,
+    "Patches": 1
+   },
+   "sites": 6
   },
   "TrajectoryMath": {
    "levels": {
@@ -4390,7 +4401,7 @@
  "totals": {
   "forwarders": 80,
   "nonLiteralSites": 242,
-  "sites": 13117,
-  "tags": 373
+  "sites": 13134,
+  "tags": 374
  }
 }
