@@ -196,6 +196,8 @@ namespace Parsek.Tests
                         Now = saveUT;
                         if (savedRoutes == null) break;
                         RouteStore.LoadRoutesFrom(savedRoutes);
+                        // The cold load: a run under way in the save is finished on the timing it was started with.
+                        RouteLoadReconcile.CountTodaysTimingFrom(RouteStore.CommittedRoutes, saveUT);
                         To(Now + BootSeconds, 1.0);
                         break;
                     case "SaveGame":

@@ -4,7 +4,9 @@ tier = "operator"
 # =====================================================================================
 # IR-18: TWO SUPPLY ROUTES THAT DO NOT FLY EVERY WINDOW (todo ROUTES-FINISH-1-0-6 B8, plan T5.8).
 #
-# AUTHORED 2026-12-24, never flown.
+# AUTHORED 2026-12-24. First flight `2026-12-24_1023` red on a fault of the game: the Duna route's saved
+# interval stayed 8527534.18 (every loop) after the change to every second one, because an earlier Duna run was
+# still finishing on the old timing. The value below is the right one; the lane flies again on the fix.
 #
 # WHAT IS NEW HERE. No lane has a route on "every N loops". The game reads N in two ways: a route to
 # the Mun keeps at least N runs between two launches, a route to another planet delivers on every Nth
@@ -38,7 +40,7 @@ tier = "operator"
 #     reads, the counters exact. 8 tier operator (expected wall about 14 min).
 #     9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
-description = "NOT FLOWN YET. IR-18 two supply routes on every N loops (plan T5.8, todo ROUTES-FINISH-1-0-6 B8): on interbody-route-recorded the Mun route keeps eight runs between its first two docks (UT 96453104.49 and 97430523.76); the Duna route on every second window delivers at 111640952.17, lets 131287213.58 go and delivers at 150933474.99. Tanks exact after each step."
+description = "NOT GREEN YET. IR-18 two supply routes on every N loops (plan T5.8, todo ROUTES-FINISH-1-0-6 B8): on interbody-route-recorded the Mun route keeps eight runs between its first two docks (UT 96453104.49 and 97430523.76); the Duna route on every second window delivers at 111640952.17, lets 131287213.58 go and delivers at 150933474.99. Tanks exact after each step."
 instanceProfile = "stock-minimal"
 tags = ["logistics", "route-delivery", "inter-body", "re-aim", "live-state", "warp", "duna", "mun", "IR-18", "pending-flight"]
 
