@@ -180,6 +180,36 @@ namespace Parsek
             };
         }
 
+        /// <summary>Key in a ContractAccepted event's detail: the fee stock took for the accept.</summary>
+        internal const string AcceptFeeDetailKey = "feeCharged";
+
+        /// <summary>The funds pool before and after stock's last ContractAdvance change.</summary>
+        internal struct AdvanceChange
+        {
+            public double UT;
+            public double Before;
+            public double After;
+        }
+
+        private AdvanceChange? lastAdvanceChange;
+
+        /// <summary>
+        /// Pure: the fee stock took for an accept at <paramref name="acceptUT"/> whose contract
+        /// has a negative <paramref name="advance"/>; 0 without one, or when stock's own change
+        /// for it was not seen (the pool reference then files what left the pool). Stock's
+        /// <c>Funding.AddFunds</c> stops at 0, so a pool the fee emptied paid only what it held.
+        /// A strategy's part of the change is a conversion leg of its own and is not in the fee.
+        /// </summary>
+        internal static double ResolveAcceptFee(double advance, double acceptUT, AdvanceChange? change)
+        {
+            if (!(advance < 0.0) || !change.HasValue)
+                return 0.0;
+            AdvanceChange c = change.Value;
+            if (c.UT != acceptUT || double.IsNaN(c.Before) || !(c.After < c.Before))
+                return 0.0;
+            return c.After == 0.0 ? Math.Min(-advance, c.Before) : -advance;
+        }
+
         private void OnContractAccepted(Contract contract)
         {
             if (contract == null)
@@ -199,9 +229,20 @@ namespace Parsek
             Exception snapshotFailure = facts.SnapshotFailure;
             string detail = facts.Detail;
 
+            double acceptUT = Planetarium.GetUniversalTime();
+            double fee = ResolveAcceptFee(advanceFunds, acceptUT, lastAdvanceChange);
+            lastAdvanceChange = null;
+            if (advanceFunds < 0f)
+                ParsekLog.Info("GameStateRecorder",
+                    $"Contract accept fee: guid={guid} advance={advanceFunds.ToString("R", CultureInfo.InvariantCulture)} " +
+                    $"charged={fee.ToString("R", CultureInfo.InvariantCulture)}" +
+                    (fee > 0.0 ? "" : " (stock's change was not seen, or the pool was empty: the row names no fee)"));
+            if (fee > 0.0)
+                detail += $";{AcceptFeeDetailKey}={((float)fee).ToString("R", CultureInfo.InvariantCulture)}";
+
             var evt = new GameStateEvent
             {
-                ut = Planetarium.GetUniversalTime(),
+                ut = acceptUT,
                 eventType = GameStateEventType.ContractAccepted,
                 key = guid,
                 detail = detail

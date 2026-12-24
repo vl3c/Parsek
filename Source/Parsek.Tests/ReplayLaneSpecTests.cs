@@ -232,38 +232,14 @@ namespace Parsek.Tests
             }
         }
 
+        /// <summary>Every LP and FFL lane that switches a loop on. Read from the specs, so a new lane is flown here with
+        /// no list to add it to; two branches that each add one would write the same line of such a list.</summary>
+        public static IEnumerable<object[]> LoopLanes() => Directory.GetFiles(Path.Combine(FixtureCorpus.RepoRoot(), "harness", "scenarios"), "*.toml")
+            .Where(f => Regex.IsMatch(Path.GetFileName(f), "^(LP|FFL)-") && Steps(SourceTextCache.ReadAllText(f).Replace("\r\n", "\n")).Any(s => s.Cmd == "MissionConfig"))
+            .Select(Path.GetFileName).OrderBy(f => f, StringComparer.Ordinal).Select(f => new object[] { f });
+
         [Theory]
-        [InlineData("LP-1-vall-tylo-three-launches-reload.toml")]
-        [InlineData("LP-2-laythe-tylo-warp-over-edges-ts.toml")]
-        [InlineData("LP-3-laythe-vall-ten-years-on.toml")]
-        [InlineData("LP-4-kerbin-jool-tylo-three-launches.toml")]
-        [InlineData("LP-5-kerbin-jool-bop-three-launches-reload.toml")]
-        [InlineData("LP-6-moho-landing-two-launches.toml")]
-        [InlineData("LP-7-mun-landing-v4-three-launches.toml")]
-        [InlineData("LP-8-two-loops-beside-a-mun-route.toml")]
-        [InlineData("LP-9-kerbin-duna-ike-three-launches.toml")]
-        [InlineData("LP-10-kerbin-eve-gilly-three-launches.toml")]
-        [InlineData("LP-11-kerbin-eeloo-three-launches.toml")]
-        [InlineData("LP-12-sun-orbit-dres-three-launches.toml")]
-        [InlineData("LP-15-ike-station-three-launches.toml")]
-        [InlineData("LP-13-minmus-station-three-launches.toml")]
-        [InlineData("FFL-3-kerbin-duna-burn-round-the-sun.toml")]
-        [InlineData("FFL-7-minmus-ground-duna-orbit.toml")]
-        [InlineData("FFL-8-minmus-orbit-duna-landing.toml")]
-        [InlineData("FFL-17-bop-ground-kerbin-orbit.toml")]
-        [InlineData("FFL-18-gilly-orbit-duna-orbit.toml")]
-        [InlineData("FFL-4-opm-polta-priax.toml")]
-        [InlineData("FFL-5-opm-neidon-thatmo-orbit.toml")]
-        [InlineData("FFL-6-opm-kerbin-tal-landing.toml")]
-        [InlineData("FFL-9-kerbin-past-eve-moho.toml")]
-        [InlineData("FFL-10-kerbin-past-eve-duna-ike.toml")]
-        [InlineData("FFL-11-kerbin-duna-and-back.toml")]
-        [InlineData("FFL-12-kerbin-sun-orbit.toml")]
-        [InlineData("FFL-13-kerbin-jool-burn-round-the-sun.toml")]
-        [InlineData("FFL-14-opm-tal-kerbin-orbit.toml")]
-        [InlineData("FFL-21-kerbin-gilly-landing.toml")]
-        [InlineData("FFL-15-opm-tal-orbit-kerbin-orbit.toml")]
-        [InlineData("FFL-23-duna-lander-mother-ship.toml")]
+        [MemberData(nameof(LoopLanes))]
         public void ALaneFliesItsRecordedFlight_AndItsPatternsReadTheCodesOwnLines(string lane)
         {
             string spec = DepartureTurnLaneSyncTests.ReadSpec(lane);

@@ -67,8 +67,22 @@ namespace Parsek.Tests
             Assert.Contains("double rewindWorldUT = ResolvePlainRewindWorldUT( "
                 + "KerbalsModule.ReadLoadedSaveUT(), RewindContext.RewindSaveOwnClockUT, "
                 + "RewindContext.RewindSaveLedgerHeldThroughUT);", flat);
+            // Not SavedLedgerNode(node): the node a plain rewind loads carries the session's ledger.
             Assert.Contains("StockShadowTakeBack.NoteLoad( LoadKind.PlainRewind, rewindWorldUT, "
-                + "CaptureSequence.CurrentHighWater());", flat);
+                + "CaptureSequence.CurrentHighWater(), RewindContext.RewindSaveLedger);", flat);
+        }
+
+        // catches: the rewind save's ledger read after the splice put the session's in its place.
+        [Fact]
+        public void ThePlainRewindKeepsTheSavesOwnLedgerBeforeItWritesPersistent()
+        {
+            string path = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
+                "..", "..", "..", "..", "..", "Source", "Parsek", "Rewind", "RewindLauncher.cs"));
+            string body = Collapse(SourceScanText.StripCommentsAndMaskLiterals(SourceTextCache.ReadAllText(path)));
+            int keep = body.IndexOf("RewindContext.SetRewindSaveLedger(ParsekScenario.SavedLedgerNode( "
+                + "RevertInterceptor.FindParsekScenarioProtoNode(game)));", StringComparison.Ordinal);
+            int write = body.IndexOf("WriteRewindGameAsPersistent(game, messageLabel,", StringComparison.Ordinal);
+            Assert.True(keep >= 0 && keep < write);
         }
 
         [Fact]
@@ -86,7 +100,7 @@ namespace Parsek.Tests
                 "timeline-break gate: the in-session call follows ClassifyRefined and precedes "
                 + "the refined kind's consumers");
             Assert.Contains("StockShadowTakeBack.NoteLoad( refinedLoadKind, loadedWorldUT, "
-                + "CaptureSequence.CurrentHighWater());", Collapse(body.Substring(inSession)));
+                + "CaptureSequence.CurrentHighWater(), SavedLedgerNode(node));", Collapse(body.Substring(inSession)));
             Assert.Contains("double loadedWorldUT = LedgerHeldWindow.ResolveLedgerNowUT(KerbalsModule.ReadLoadedSaveUT());",
                 Collapse(body.Substring(refined, inSession - refined)));
         }
