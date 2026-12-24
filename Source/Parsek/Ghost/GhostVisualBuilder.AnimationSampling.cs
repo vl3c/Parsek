@@ -1161,10 +1161,6 @@ namespace Parsek
             return result;
         }
 
-        // The clip lengths of SampleEveryAnimationClip's own samples, by their keys: one part holds
-        // shapes whose clips of one name differ in length.
-        private static readonly Dictionary<string, float> everyAnimationSeconds = new Dictionary<string, float>();
-
         /// <summary>
         /// A deploy row's clip on this placed part: on every animation of the shapes the part shows
         /// (<see cref="ModPartModuleRow.everyAnimation"/>), and to the part's own opening limit
@@ -1177,10 +1173,10 @@ namespace Parsek
             if (!row.everyAnimation || string.IsNullOrEmpty(animationName))
                 return SampleModPartClipStates(prefab, animationName, row.StowedTime, row.deployedTime);
             string partKey = ProceduralPartCopy.CacheName(prefab);
-            List<int> shown = ShownAnimations(prefab, partNode, animationName);
+            // Shapes of one part may have clips of one name but not of one length.
+            List<int> shown = ShownAnimations(prefab, partNode, animationName, out float seconds);
             var all = new List<(string path, Vector3 sPos, Quaternion sRot, Vector3 sScale,
                 Vector3 dPos, Quaternion dRot, Vector3 dScale)>();
-            float seconds = 0f;
             for (int i = 0; i < shown.Count; i++)
             {
                 string key = string.Format(CultureInfo.InvariantCulture,
@@ -1191,11 +1187,8 @@ namespace Parsek
                         AnimLookup.ByTransformThenClipSearch, null, row.StowedTime, deployedTime,
                         useScoring: false, ordinal: shown[i]);
                     animationSampleCache[key] = states;
-                    everyAnimationSeconds[key] = ResolveDeployableClipSeconds(ClipLengthKey(partKey, animationName));
                 }
-                if (states == null) continue;
-                all.AddRange(states);
-                if (everyAnimationSeconds.TryGetValue(key, out float own)) seconds = System.Math.Max(seconds, own);
+                if (states != null) all.AddRange(states);
             }
             ParsekLog.VerboseRateLimited("GhostVisual", $"deploy-every-animation-{partKey}",
                 string.Format(CultureInfo.InvariantCulture,
@@ -1209,9 +1202,11 @@ namespace Parsek
         }
 
         /// <summary>The model's animations that hold the clip, by their order among those, less the ones
-        /// inside a shape the part's mesh switches hide.</summary>
-        private static List<int> ShownAnimations(Part prefab, ConfigNode partNode, string animationName)
+        /// inside a shape the part's mesh switches hide, and the longest one's length.</summary>
+        private static List<int> ShownAnimations(
+            Part prefab, ConfigNode partNode, string animationName, out float seconds)
         {
+            seconds = 0f;
             var shown = new List<int>();
             Transform modelRoot = FindModelRoot(prefab);
             HashSet<Transform> hidden = SwitchedOffObjects(prefab.partInfo?.partConfig, partNode, modelRoot);
@@ -1222,7 +1217,11 @@ namespace Parsek
                 bool off = false;
                 for (Transform t = candidate.transform; !off && hidden != null && t != null && t != modelRoot; t = t.parent)
                     off = hidden.Contains(t);
-                if (!off) shown.Add(ordinal);
+                if (!off)
+                {
+                    shown.Add(ordinal);
+                    seconds = Mathf.Max(seconds, candidate[animationName].length);
+                }
                 ordinal++;
             }
             return shown;
