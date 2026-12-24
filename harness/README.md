@@ -1754,7 +1754,9 @@ copies flying. One, two and three copies all ran at full speed (no slowdown),
 three with 1.7 GB of RAM free; RAM is the limit. So: 2 copies while the owner
 uses the PC, 3 when the owner is away; 4 does not fit. A copy is about 0.7 GB on disk (Squad and SquadExpansion
 are junctions to the dev install, and the 3.7 GB of Unity asset files in `KSP_x64_Data` are hard links
-to it, design `docs/dev/design-autotest-stack-setup.md` CLONE "Shared asset files").
+to it, design `docs/dev/design-autotest-stack-setup.md` CLONE "Shared asset files"). A copy with a
+junction or hard link that leads out of the umbrella is refused, by provisioning and by `run.py`
+(same doc, "No copy leads out of the umbrella").
 
 **Disk floor.** `run.py` refuses a lane `INVALID(disk-floor)` before staging or booting KSP when the disk
 that holds the instance has under 15 GB free (`hlib.DISK_FLOOR_DEFAULT_GB`; `PARSEK_HARNESS_DISK_FLOOR_GB`
@@ -3341,8 +3343,9 @@ in either list is a preset by its name alone: no table here, in `hlib` or in `in
 
 - What the save gets: the tree, its sidecars and its mission entry (loop off), written by the product; the clock 100 s
   past the flight's end; and each station the flight docks at as a live vessel, `Forged Station A` (pid 2710512000) and
-  `B` (2710513000), with a tank of 660 of 720 LiquidFuel, on the recorded orbit. The host's own vessels stay. A station
-  at a body of the planet pack is refused (`ForgedSave`).
+  `B` (2710513000), with a tank of 660 of 720 LiquidFuel, on the recorded orbit. The host's own vessels stay. A save
+  names a station's body by its number in the running game, for the Outer Planets Mod `OuterPlanetsTable.GameNumber`; a
+  lane with a station at a body of the mod needs that body's `index=` pinned in FFL-4.
 - Ids are made from the flight's own definition, so a spec names its tree outright: `tree = "<id>"`. `ForgedSaveTests`
   prints the right one when a changed definition moves it, and reads every injected save back.
 - The tree reads sealed: `RouteCommand action=create` needs no `SealSlot`.
