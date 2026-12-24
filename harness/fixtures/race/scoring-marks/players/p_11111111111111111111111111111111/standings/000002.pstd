@@ -1,0 +1,208 @@
+STANDING
+{
+	raceFormat = 1
+	seq = 2
+	playerId = p_11111111111111111111111111111111
+	exportedRealTime = 2026-12-22T19:30:00Z
+	prevSeq = 1
+	prevHash = 7aeefbf0ce7225d0c4a7900495895e77b90f0015b845e104d09b35e78cdf38c6
+	frontierUT = 70400
+	LOOK
+	{
+		displayName = Ada
+		look = 0
+		siteSlot = 0
+	}
+	RECORDINGS
+	{
+		REC
+		{
+			id = ada-lander
+			tree = tree-ada-lander
+			startUT = 70000
+			endUT = 70400
+			prec = edced05fc23563d4
+			ghost = 72b4834b53ce4202
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = ada-mun
+			tree = tree-ada-mun
+			startUT = 22000
+			endUT = 50000
+			prec = b03406bb7ca7f85a
+			ghost = 461c6d21bd88e592
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+			TOOL
+			{
+				kind = TestTooling
+				detail = seam
+				ut = 22000
+			}
+		}
+		REC
+		{
+			id = ada-orbit
+			tree = tree-ada-orbit
+			startUT = 3000
+			endUT = 9000
+			prec = ab748ed50d1237cb
+			ghost = b9ca06ea87ecc392
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+	}
+	TREES
+	{
+		TREE
+		{
+			id = tree-ada-lander
+			hash = bddcd811c78bf219
+			proof = bbbcf76e977cd5130f33e8610d87c91c1b278772ae7c869f5ee3db0c5aaef1a9
+		}
+		TREE
+		{
+			id = tree-ada-mun
+			hash = 16e70fa3a74a4acf
+			proof = 0ce29e0de8c645ffde55931d8a0829a006af9a557e2a857e70f36e9c5a3252c4
+		}
+		TREE
+		{
+			id = tree-ada-orbit
+			hash = e707243e9af339b3
+			proof = 50d1a97a86171a8b20a345ea893a418b8a1e0f335adecf80ee01e0c316ce5ee2
+		}
+	}
+	MILESTONES
+	{
+		M
+		{
+			id = Kerbin/Orbit
+			ut = 3200
+			recordingId = ada-orbit
+			since = 1
+		}
+		M
+		{
+			id = Mun/FlagPlant
+			ut = 70300
+			recordingId = ada-lander
+			since = 2
+		}
+		M
+		{
+			id = Mun/Flyby
+			ut = 38513
+			recordingId = ada-mun
+			since = 2
+		}
+		M
+		{
+			id = Mun/Landing
+			ut = 70200
+			recordingId = ada-lander
+			since = 2
+		}
+		M
+		{
+			id = ReachedSpace
+			ut = 3160
+			recordingId = ada-orbit
+			since = 1
+		}
+	}
+	LEFTOVERS
+	{
+		L
+		{
+			recordingId = ada-lander
+			fromUT = 70400
+			untilUT = 
+			vtype = Ship
+		}
+		L
+		{
+			recordingId = ada-mun
+			fromUT = 50000
+			untilUT = 
+			vtype = Lander
+		}
+		L
+		{
+			recordingId = ada-orbit
+			fromUT = 9000
+			untilUT = 
+			vtype = Probe
+		}
+	}
+	FLAGS
+	{
+		F
+		{
+			recordingId = ada-lander
+			site = First Steps
+			placedBy = Ada Kerman
+			plaque = We came by the long way round.
+			flagUrl = Squad/Flags/orbs
+			body = Mun
+			lat = 0.7746
+			lon = -124.6859
+			alt = 3850.03
+			rot = 0,0,0,1
+			ut = 70300
+			pickupUT = 
+		}
+	}
+	NAMES
+	{
+		VESSEL
+		{
+			id = ada-lander
+			name = Ada Lander
+		}
+		VESSEL
+		{
+			id = ada-mun
+			name = Ada Scout
+		}
+		VESSEL
+		{
+			id = ada-orbit
+			name = Ada Orbiter
+		}
+		MISSION
+		{
+			id = tree-ada-lander
+			name = Ada Lander
+		}
+		MISSION
+		{
+			id = tree-ada-mun
+			name = Ada Scout
+		}
+		MISSION
+		{
+			id = tree-ada-orbit
+			name = Ada Orbiter
+		}
+	}
+	DISCLOSURE
+	{
+		testTooling = True
+		SAVE_MARK
+		{
+			kind = debug-progression
+			detail = technology
+			ut = 60000
+		}
+		DEBUG_COMPLETION
+		{
+			id = Minmus/Flyby
+			ut = 60000
+		}
+	}
+}
+// parsek-proof 3013 c176585aa4720bb66dcb2f08fe1d6b2956adbd598a0f30df834c8291ff0f4b2e

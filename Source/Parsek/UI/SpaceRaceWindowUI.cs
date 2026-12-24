@@ -164,6 +164,22 @@ namespace Parsek
             return texts.TryGetValue(player, out text) ? text.text : null;
         }
 
+        /// <summary><see cref="PlayersLine"/> with the names as they were last drawn.</summary>
+        internal string PlayersDrawnForTesting => view == null ? "" : PlayersLine(view, NameDrawnForTesting);
+
+        /// <summary>
+        /// Name and third line of each player's column, <c>! Ada, day 4, not scoring; Bela, at day 1</c>: for the
+        /// automation seam.
+        /// </summary>
+        internal static string PlayersLine(SpaceRaceView view, Func<RacePlayerBlock, string> nameOf)
+        {
+            return string.Join("; ", view.Players.ConvertAll(player =>
+            {
+                string frontier = SpaceRaceText.Frontier(player);
+                return nameOf(player) + (frontier.Length == 0 ? "" : ", " + frontier);
+            }));
+        }
+
         private float headerLeft;
 
         /// <summary>

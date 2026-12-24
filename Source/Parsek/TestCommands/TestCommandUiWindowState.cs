@@ -94,6 +94,7 @@ namespace Parsek.TestCommands
         internal const string RaceStatusKey = "raceStatus";
         internal const string RacePlayerKey = "racePlayer";
         internal const string RaceSyncKey = "raceSync";
+        internal const string RacePlayersKey = "racePlayers";
 
         /// <summary><see cref="RaceFolderKey"/>'s two values. The path itself is never repeated.</summary>
         internal const string FolderSetToken = "set", FolderNoneToken = "none";
@@ -186,8 +187,18 @@ namespace Parsek.TestCommands
             NewKey(ScrollYKey, UiStateKeyKind.Value),
         };
 
+        /// <summary>
+        /// What the Space Race window has drawn above its columns (multiplayer plan T-40), likewise READ ONLY:
+        /// <c>SpaceRaceWindowUI.PlayersDrawnForTesting</c>.
+        /// </summary>
+        private static readonly UiStateKeySpec[] SpaceRaceKeys = new[]
+        {
+            NewKey(RacePlayersKey, UiStateKeyKind.Value),
+        };
+
         internal static bool IsReadOnlyKey(string key)
-            => key == RaceFolderKey || key == RaceStatusKey || key == RacePlayerKey || key == RaceSyncKey;
+            => key == RaceFolderKey || key == RaceStatusKey || key == RacePlayerKey || key == RaceSyncKey
+               || key == RacePlayersKey;
 
         private static UiStateKeySpec NewKey(string key, UiStateKeyKind kind)
             => new UiStateKeySpec { Key = key, Kind = kind };
@@ -199,6 +210,7 @@ namespace Parsek.TestCommands
             if (window == TestCommandUiAction.TimelineWindow) return TimelineKeys;
             if (window == TestCommandUiAction.MissionsWindow) return MissionsKeys;
             if (window == TestCommandUiAction.SettingsWindow) return SettingsKeys;
+            if (window == TestCommandUiAction.SpaceRaceWindow) return SpaceRaceKeys;
             return null;
         }
 
@@ -206,7 +218,7 @@ namespace Parsek.TestCommands
         /// message.</summary>
         internal static string StatefulWindowNames =>
             TestCommandUiAction.TimelineWindow + "," + TestCommandUiAction.MissionsWindow
-            + "," + TestCommandUiAction.SettingsWindow;
+            + "," + TestCommandUiAction.SettingsWindow + "," + TestCommandUiAction.SpaceRaceWindow;
 
         /// <summary>One window's key tokens, comma-joined, for the reject message.</summary>
         internal static string StateKeyNamesFor(string window)
