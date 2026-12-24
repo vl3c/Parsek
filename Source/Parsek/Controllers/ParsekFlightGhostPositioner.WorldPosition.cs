@@ -117,7 +117,7 @@ namespace Parsek
 
             if (traj.TrackSections != null && traj.TrackSections.Count > 0)
             {
-                int sectionIdx = TrajectoryMath.FindTrackSectionForUT(traj.TrackSections, playbackUT);
+                int sectionIdx = GhostPlaybackEngine.DrawnSectionIndex(traj, playbackUT, shadowSections);
                 if (sectionIdx >= 0)
                 {
                     var section = traj.TrackSections[sectionIdx];

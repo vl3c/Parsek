@@ -431,8 +431,9 @@ namespace Parsek
                 && situation != Vessel.Situations.LANDED
                 && situation != Vessel.Situations.SPLASHED)
                 return null;
-            if (LaunchSiteRegistry.IsStockName(landedAt))
-                return landedAt;
+            string stockSite = LaunchSiteRegistry.StockSiteOfLandedAt(landedAt);
+            if (stockSite != null)
+                return stockSite;
             return LaunchSiteRegistry.TryGetBody(landedAt, out string siteBody)
                 && string.Equals(siteBody, bodyName, StringComparison.Ordinal)
                     ? landedAt
