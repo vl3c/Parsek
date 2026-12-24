@@ -129,6 +129,12 @@ class ProvisionContext:
         return provlib.resolve_base_install(self.umbrella_root, self.profile.get("baseInstall"))[0]
 
     @property
+    def stock_install(self) -> str:
+        """Where Squad / SquadExpansion are junctioned to: the dev install, also for
+        a read-only base (provlib.stock_payload_install)."""
+        return provlib.stock_payload_install(self.umbrella_root, self.profile)
+
+    @property
     def base_read_only(self) -> bool:
         """``baseInstallReadOnly``: the base install is never written. Without
         ``baseInstallLinkAssets`` nothing in it is hard-linked into the instance;
@@ -1033,7 +1039,7 @@ def phase_clone(ctx: ProvisionContext):
     for tree in provlib.STOCK_JUNCTION_TREES:
         junctions[tree] = os.path.join(ctx.dev_install, tree)
     for name in provlib.STOCK_JUNCTION_GAMEDATA:
-        junctions["GameData/%s" % name] = os.path.join(ctx.dev_install, "GameData", name)
+        junctions["GameData/%s" % name] = os.path.join(ctx.stock_install, "GameData", name)
 
     dev = ctx.profile.get("devSourcedMods", []) or []
     log(ctx, "Info", "Clone",
@@ -1044,6 +1050,8 @@ def phase_clone(ctx: ProvisionContext):
         kind = (provlib.classify_gamedata_entry(os.path.basename(link), dev)
                 if link.startswith("GameData/") else "junction-stock-tree")
         log(ctx, "Info", "Clone", "junction %s -> %s (%s)" % (link, target, kind))
+    if not _check_stock_payload(ctx, junctions):
+        return junctions, dev_status
 
     # EC-12: optional mods may be absent from the dev GameData. required=false ->
     # record absent-source + WARN; required=true and absent -> ABORT. Present ones join
@@ -1120,6 +1128,15 @@ def phase_clone(ctx: ProvisionContext):
     gd_instance = os.path.join(ctx.instance_dir, "GameData")
     os.makedirs(_long(gd_instance), exist_ok=True)
     prior_dev = (ctx.prior_manifest or {}).get("devSourcedMods", {}) or {}
+    # A copy placed by an older link rule hashes the same as a right one, so the
+    # hash alone would keep a link that must be a copy now.
+    relink = set()
+    if ctx.links_base_assets:
+        shared, _ = _paths_shared_with_base(ctx, "GameData")
+        relink = {rel.split("/")[1] for rel in shared if rel.count("/") >= 1}
+        if relink:
+            log(ctx, "Info", "Clone", "re-placing entries that share a writable file with the base: %s"
+                % ",".join(sorted(relink)))
     skipped_mods = 0
     for name in copy_mods:
         src = os.path.join(ctx.dev_install, "GameData", name)
@@ -1141,7 +1158,8 @@ def phase_clone(ctx: ProvisionContext):
         current = _content_tree_hash(dst, ctx) if os.path.isdir(dst) or os.path.isfile(dst) else None
         source_matches_recorded = recorded_hash is not None and recorded_hash == src_hash
         decision = provlib.decide_idempotent_skip(
-            ctx.prior_complete and source_matches_recorded, src_hash, current)
+            ctx.prior_complete and source_matches_recorded and name not in relink,
+            src_hash, current)
         if decision.skip:
             dev_status[name] = current
             skipped_mods += 1
@@ -1162,6 +1180,97 @@ def phase_clone(ctx: ProvisionContext):
             "base GameData placed: hard-linked files=%d bytes=%d, copied files=%d bytes=%d"
             % (t["linked"], t["linkedBytes"], t["copied"], t["copiedBytes"]))
     return junctions, dev_status
+
+
+def _real(path: str) -> str:
+    return os.path.normcase(os.path.normpath(os.path.realpath(path)))
+
+
+def _check_stock_payload(ctx: ProvisionContext, junctions: Dict[str, str]) -> bool:
+    """A read-only base only: refuse (EC-16) a junction whose target resolves into
+    the base install, because everything KSP writes below it would land there, and
+    refuse (EC-3) a stock payload of another KSP build than the base's. Runs before
+    the first instance write. Always True for every other profile."""
+    if not ctx.base_read_only:
+        return True
+    base = _real(ctx.dev_install)
+    for link, target in junctions.items():
+        if provlib.is_path_within(_real(target), base):
+            abort(ctx, "Clone", "EC-16",
+                  "junction %s would lead into the read-only base install: target=%s base=%s"
+                  % (link, target, ctx.dev_install))
+            return False
+    base_id = _dev_buildid64_sha(ctx)
+    stock_id_path = os.path.join(ctx.stock_install, "buildID64.txt")
+    stock_id = sha256_file(stock_id_path) if os.path.isfile(stock_id_path) else None
+    if base_id != stock_id:
+        abort(ctx, "Clone", "EC-3",
+              "stock payload at %s is another KSP build than the read-only base %s (buildID64 %s vs %s)"
+              % (ctx.stock_install, ctx.dev_install, stock_id, base_id))
+        return False
+    log(ctx, "Info", "Clone", "stock payload junctioned from %s, none into the read-only base %s"
+        % (ctx.stock_install, ctx.dev_install))
+    return True
+
+
+def _paths_shared_with_base(ctx: ProvisionContext, root_rel: str = "") -> Tuple[List[str], int]:
+    """``(violations, linked)`` below ``<instance>/<root_rel>``: every way a write in
+    the instance could reach the read-only base. A violation is a junction (any
+    depth, never descended into) that resolves into the base, or a file that is the
+    SAME file as a base file although the link rules say it must be a copy
+    (provlib.base_gamedata_file_link_decision under GameData, the shared asset files
+    of the KSP data dir, nothing anywhere else). ``linked`` counts the allowed ones."""
+    base = _real(ctx.dev_install)
+    data_dir = _find_ksp_data_dir(ctx.dev_install)
+    bad: List[str] = []
+    linked = 0
+
+    def allowed(rel: str, path: str) -> bool:
+        head, _, rest = rel.partition("/")
+        if head == "GameData":
+            return (ctx.links_base_assets and provlib.base_gamedata_file_link_decision(
+                rest, _has_readonly_attr(path)) == provlib.BASE_LINK)
+        return (head == data_dir and ctx.links_shared_assets
+                and provlib.ksp_data_file_is_shared_asset(rest)
+                and not _has_readonly_attr(path))
+
+    # (st_dev, st_ino) of every base file, so a link to ANY base file is seen, not
+    # only one to the same relative path.
+    base_ids = set()
+    for r, dirs, names in os.walk(_long(ctx.dev_install)):
+        dirs[:] = [d for d in dirs if not _is_reparse_point(os.path.join(r, d))]
+        for n in names:
+            try:
+                st = os.lstat(os.path.join(r, n))
+            except OSError:
+                continue
+            if st.st_nlink > 1:
+                base_ids.add((st.st_dev, st.st_ino))
+
+    def visit(rel: str, path: str) -> None:
+        nonlocal linked
+        if _is_reparse_point(path):
+            if provlib.is_path_within(_real(path), base):
+                bad.append(rel)
+            return
+        if os.path.isdir(_long(path)):
+            for child in sorted(os.listdir(_long(path))):
+                visit(rel + "/" + child if rel else child, os.path.join(path, child))
+            return
+        try:
+            st = os.lstat(_long(path))
+        except OSError:
+            return
+        if st.st_nlink > 1 and (st.st_dev, st.st_ino) in base_ids:
+            if allowed(rel, path):
+                linked += 1
+            else:
+                bad.append(rel)
+
+    root = os.path.join(ctx.instance_dir, *root_rel.split("/")) if root_rel else ctx.instance_dir
+    if os.path.lexists(_long(root)):
+        visit(root_rel, root)
+    return bad, linked
 
 
 def _clone_surface_skips(ctx: ProvisionContext, junctions: Dict[str, str]) -> bool:
@@ -1862,6 +1971,16 @@ def phase_verify(ctx: ProvisionContext, manifest: Dict) -> bool:
                    ",".join(added) or "-", ",".join(removed) or "-"))
             if not ok_base:
                 _drift("baseGameData.folders", base_rec.get("folders"), current[0])
+
+    if ctx.base_read_only:
+        shared, linked = _paths_shared_with_base(ctx)
+        for rel in shared:
+            log(ctx, "Error", "Verify",
+                "%s leads into the read-only base install (a write there would change it)" % rel)
+            _drift("baseInstall.shared.%s" % rel, None, "shared")
+        if not shared:
+            log(ctx, "Info", "Verify",
+                "no junction into the read-only base; %d read-only asset files hard-linked" % linked)
 
     _verify_pinned_mods(ctx, manifest, _drift)
 

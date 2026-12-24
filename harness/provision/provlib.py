@@ -1792,6 +1792,17 @@ def resolve_base_install(umbrella_root: str, base_install: Optional[str]) -> Tup
     return _osp.join(umbrella_root, value), False
 
 
+def stock_payload_install(umbrella_root: str, profile: Dict) -> str:
+    """The install Squad / SquadExpansion are junctioned to. A junction makes every
+    write below it a write to its target, and KSP does write there: each start
+    rewrites ``Squad/squadcorefx.ksp`` and ``Squad/KSPedia/squadcorefx.ksp``, and the
+    editor saves part pictures under ``Parts/@thumbs``. So a ``baseInstallReadOnly``
+    profile (steam-mirror) takes the stock payload from the umbrella's dev install,
+    like every other profile, never from its own base."""
+    base = None if profile.get("baseInstallReadOnly") else profile.get("baseInstall")
+    return resolve_base_install(umbrella_root, base)[0]
+
+
 def base_gamedata_exclusion_reason(name: str, profile_excludes: Sequence[str] = ()) -> Optional[str]:
     """Why a base-install GameData entry is left out of a ``baseGameDataCopy =
     "all"`` profile's copy set, or None when it is copied. Squad / SquadExpansion
@@ -1909,26 +1920,20 @@ def profile_links_base_gamedata_assets(profile: Dict) -> bool:
     return bool(profile.get("baseInstallReadOnly")) and bool(profile.get("baseInstallLinkAssets"))
 
 
-# Read-only base, linked: the file types a hard link may carry. Each is an asset
-# the game and its mods only READ after install (textures, models, sounds, asset
-# bundles, compiled plugins and their symbols, a shipped archive). Everything else
-# (``*.cfg`` and every other text or settings type, binary data a mod may write,
-# extensionless files) is a real copy, because a mod rewriting a file in place
-# (.NET File.WriteAll*, StreamWriter, ConfigNode.Save all truncate and rewrite the
-# SAME file) would write through a link into the base install. ``.cfg`` is copied
-# on purpose although part configs are read-only in stock play: Scatterer, EVE and
-# TUFX save their in-game editors' settings into their own ``*.cfg`` files, no
-# rule tells those apart from part configs, and all ``.cfg`` files together are
-# about 12 MB.
-BASE_LINK_FILE_EXTENSIONS: Tuple[str, ...] = (
-    ".argb32", ".bundle", ".dds", ".dll", ".jpeg", ".jpg", ".mdb", ".mp3", ".mu",
-    ".ogg", ".pdb", ".png", ".r8", ".shab", ".tga", ".truecolor", ".unity3d",
-    ".wav", ".zip")
+# Read-only base, linked: the file types a hard link may carry. A write through
+# either name of a hard link is a write to the base install's file (.NET
+# File.WriteAll*, StreamWriter and ConfigNode.Save truncate and rewrite the SAME
+# file), so only Unity asset bundles are linked: they are built by the Unity editor
+# and only ever read by a running game, and they are most of the size. Every other
+# type is a real copy, pictures and plugins included: KSP saves ``.png`` part
+# pictures under ``Parts/@thumbs``, and no rule tells which mod saves what else.
+BASE_LINK_FILE_EXTENSIONS: Tuple[str, ...] = (".unity3d", ".bundle", ".shab")
 
 # Link decision vocabulary (log + tests).
 BASE_LINK = "link"
 BASE_LINK_COPY_CACHE = "copy-cache"
 BASE_LINK_COPY_TYPE = "copy-type"
+BASE_LINK_COPY_RUNTIME_DIR = "copy-runtime-dir"
 BASE_LINK_COPY_READONLY_ATTR = "copy-readonly-attr"
 
 
@@ -1940,6 +1945,8 @@ def base_gamedata_file_link_decision(rel_path: str, read_only_attr: bool = False
     - any path segment (directory or file name) containing ``cache``, case
       insensitive: a cache a mod regenerates (KSPCommunityFixes' TextureCache,
       Kopernicus/Cache, ScattererAtmosphereCache), whatever its type;
+    - any path segment named ``PluginData`` (where mods save at runtime), whatever
+      the file's type;
     - a file with the read-only attribute: removing a name of such a file needs
       the attribute cleared, and the attribute belongs to the FILE, so clearing it
       would change the base install's file;
@@ -1949,6 +1956,8 @@ def base_gamedata_file_link_decision(rel_path: str, read_only_attr: bool = False
     segs = [x for x in norm.split("/") if x]
     if any("cache" in x.lower() for x in segs):
         return BASE_LINK_COPY_CACHE
+    if any(is_runtime_writable_dir(x) for x in segs):
+        return BASE_LINK_COPY_RUNTIME_DIR
     if read_only_attr:
         return BASE_LINK_COPY_READONLY_ATTR
     name = segs[-1] if segs else ""
@@ -2450,8 +2459,9 @@ def build_action_plan(pins: Dict, profile: Dict) -> List[PlannedAction]:
     if profile_links_base_gamedata_assets(profile):
         plan.append(PlannedAction("CLONE", "LINK",
             "read-only base %s: KSP data dir shared asset files and GameData asset files "
-            "(%s) hard-linked; caches, read-only-attribute files and every other type "
-            "copied; nothing in the base is written"
+            "(%s) hard-linked; caches, PluginData, read-only-attribute files and "
+            "every other type copied; Squad / SquadExpansion from the dev install; nothing "
+            "in the base is written"
             % (profile.get("baseInstall"), " ".join(BASE_LINK_FILE_EXTENSIONS))))
     elif profile.get("baseInstallReadOnly"):
         plan.append(PlannedAction("CLONE", "COPY",

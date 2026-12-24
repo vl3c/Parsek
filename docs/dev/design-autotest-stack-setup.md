@@ -566,42 +566,47 @@ them behaves exactly as before:
 
 - `baseInstall` may be ABSOLUTE (`provlib.resolve_base_install`: a Windows or POSIX
   absolute path is taken as given, a relative one joins the umbrella root as always).
-  Every phase reads the base where it read the dev install (mutable surface, Squad /
-  SquadExpansion junction targets, settings.cfg, buildID64, the BUILD-TT Managed
-  references, the Parsek aux fallback).
+  Every phase reads the base where it read the dev install (mutable surface,
+  settings.cfg, buildID64, the BUILD-TT Managed references, the Parsek aux fallback),
+  except the Squad / SquadExpansion junction targets of a read-only base (below).
 - `baseInstallReadOnly = true`: the base is never written. On its own it turns every
   hard link off: the KSP data dir's shared Unity asset files are copied and the SF9
   relink pass is skipped (`provlib.profile_links_shared_assets`). The provision run also
   never clears an attribute of a file that has more than one name
   (`provision._unlink_existing_file`: the read-only attribute belongs to the FILE, so
   clearing it through an instance name would change the base's file); such a refusal
-  surfaces instead. Squad / SquadExpansion stay junctions (read only; every delete
-  unlinks a junction, never follows it).
-- `baseInstallLinkAssets = true` (only with `baseInstallReadOnly`): files the game only
-  reads are hard-linked from the base, everything else is a real copy, so a runtime
+  surfaces instead. Squad / SquadExpansion are junctioned to the umbrella's DEV
+  install (`provlib.stock_payload_install`), never to the base: a junction carries every
+  write to its target, and KSP does write there (each start rewrites
+  `Squad/squadcorefx.ksp` and `Squad/KSPedia/squadcorefx.ksp`, the editor saves part
+  pictures under `Parts/@thumbs`; todo STEAM-MIRROR-WROTE-INTO-STEAM). Before its first
+  write CLONE refuses a junction whose target resolves into the base (EC-16) and a dev
+  install of another KSP build than the base (EC-3, `provision._check_stock_payload`).
+  VERIFY walks the whole instance (`provision._paths_shared_with_base`) and drifts
+  `baseInstall.shared.<path>` for any junction into the base and for any file that IS a
+  base file although the link rule below says copy, so an instance that could write into
+  the base is never admitted. No targeted repair converges that; a full re-provision
+  does (it re-places every such entry although its content hash matches).
+- `baseInstallLinkAssets = true` (only with `baseInstallReadOnly`): Unity's own asset
+  files are hard-linked from the base, everything else is a real copy, so a runtime
   write never reaches the base through a link (a hard link makes the two names ONE file,
   and .NET `File.WriteAll*`, `StreamWriter` and `ConfigNode.Save` rewrite a file in
   place). Linked: the KSP data dir's shared asset files (as every dev-install profile
-  links them; one with the read-only attribute is copied), and each file of a copied
-  GameData entry that `provlib.base_gamedata_file_link_decision` names: a type in
-  `BASE_LINK_FILE_EXTENSIONS` (textures `.dds .png .jpg .jpeg .tga .truecolor .argb32 .r8`,
-  models `.mu`, asset bundles `.unity3d .bundle .shab`, sounds `.wav .ogg .mp3`, plugins
-  `.dll .pdb .mdb`, a shipped `.zip`), PluginData included (EVE's 1.4 GB of cloud
-  textures sit in one). Copied: any path with a segment containing `cache`
-  (KSPCommunityFixes' TextureCache, Kopernicus/Cache, ScattererAtmosphereCache), a file
-  with the read-only attribute, and every other type: every `.cfg` (part configs too:
-  Scatterer, EVE and TUFX save their editors' settings into their own `.cfg` files and
-  no rule tells those apart; all of them are about 12 MB), `.txt .xml .json`, binary
-  data such as `.bin .half .sdf`, extensionless files. The rest of the mutable surface
+  links them), and the asset bundles among the copied GameData entries
+  (`BASE_LINK_FILE_EXTENSIONS`: `.unity3d .bundle .shab`), which the Unity editor builds
+  and a running game only reads. Copied, by `provlib.base_gamedata_file_link_decision`:
+  every other type (textures, sounds, models, plugins, every `.cfg`), and whatever the
+  type any path with a `PluginData` segment (where mods save) or a segment containing
+  `cache`, and a file with the read-only attribute. The rest of the mutable surface
   (settings.cfg, the top-level PluginData with KSPBurst's extracted compiler, Managed)
   is copied as on every profile, and the ModuleManager cache is regenerated.
   `provision._copy_dev_mod_payload` places each entry by that rule for CLONE and
   `--repair`; every rewrite unlinks the instance name first (`_unlink_existing_file`),
   so a re-copy never writes through a link. The hashes are unchanged (a linked file
   hashes as its base file); CLONE logs the linked / copied totals and the manifest's
-  `baseGameData.linkAssets` records the mode. Measured for the owner's install on
-  2026-12-03: about 1.3 GB copied (GameData 0.32 GB, the rest of the surface 0.98 GB)
-  and about 10.1 GB hard-linked (GameData 6.44 GB, shared assets 3.69 GB).
+  `baseGameData.linkAssets` records the mode. For the owner's install on 2026-12-24:
+  about 4.2 GB copied and about 7.3 GB hard-linked (GameData bundles 3.6 GB, KSP data
+  dir 3.7 GB).
 - `baseGameDataCopy = "all"` replaces `devSourcedMods` (both at once is refused by
   `provlib.validate_base_install_profile`, checked in `main`). At the start of `run`
   (`provision._expand_base_gamedata`) the base GameData is listed and
