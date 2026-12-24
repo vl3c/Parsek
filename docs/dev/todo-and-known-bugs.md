@@ -520,14 +520,15 @@ Since 2026-12-24 a landing that can turn does not wait at the edge of a planet t
 
 These arrivals do not turn and keep today's look:
 
-- a landing after a parking path round the Sun in an older loop or a route (A3), at a station, or on a moon;
+- a landing after a parking path round the Sun in an older loop or a route (A3), or at a station;
+- a flight to a moon of the target that is not round and level (Ike, Gilly, Bop, Pol: `moon-off-the-turn`), to several moons (`several-moons`), or that also touches the air or ground of the target itself (`touches-target`). Laythe, Vall and Tylo turn since 2026-12-24 (`Reaim/OrbitArrivalTurn.MoonArrival.cs`; design doc, "Arrival at a moon of the target");
 - a landing whose other ship the turn does not reach: it visits a moon of the target, came to the target by itself, or leaves it again;
 - several ships that all stay in orbit at the target (`member-at-target`, `debris-at-target` of the orbit turn);
 - a low pass over a planet with no air, a pass of a moon of the target, and a flight straight from the Mun or Minmus that touches air or ground at the target.
 
 The ship also stands still at the target through every burn of a launch that does not turn (widened 2026-12-24, computed over the recorded flights, not looked at in the game). Watched at the target, it stops where the burn begins and jumps to where it ends; the map marker flies on, because it is placed from the recording. Loops and routes alike:
 
-- the capture at Jool of all seven Jool moon flights 469 s, and up to 12 later burns of 53 to 240 s; Ike 243 s and four more; Gilly 817, 145 and 94 s; `duna-one` 85, 29 and 23 s; the Duna trip of `interbody-route-recorded` 156 s and its dock.
+- the capture at Jool of the Bop, Pol and several-moons flights 469 s (Laythe, Vall and Tylo turn since 2026-12-24 and are drawn), and up to 12 later burns of 53 to 240 s; Ike 243 s and four more; Gilly 817, 145 and 94 s; `duna-one` 85, 29 and 23 s; the Duna trip of `interbody-route-recorded` 156 s and its dock.
 - Cause: such a launch hands the engine its orbits and no samples (`Reaim/ReaimedTrajectory.cs:339-340`). Where no orbit covers the time, `ParsekFlightGhostPositioner.Orbit.cs:64-71` asks the recorded launch (`DrawnSourceAt`, so burns at home are drawn) and the sections of a turned landing, and leaves the model where it is for the rest. The read of the place (`WorldPosition.cs:285`) refuses the same stretch, so a far watch gets no place either.
 - Smallest fix: name the target's recorded sections for a launch with no turn as well (turn 0), as `TryFindLandingTurnSection` does for a turned one; for a moon of the target its orbits already play on the recorded clock. A launch whose capture is moved in time (`captureShiftSeconds`) needs that shift on the sections.
 - Test: `LoopDefectPinsTests.ABurnAtTheTarget_HasNoPlaceInFlight_AndOneOnTheMap`; the `Seen` rows of `SituationMatrixTests`.
