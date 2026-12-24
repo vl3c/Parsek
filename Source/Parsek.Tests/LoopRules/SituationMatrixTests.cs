@@ -44,7 +44,7 @@ namespace Parsek.Tests.LoopRules
         private const string S2 = "step 2", S5Waits = "step 5.1", S5Moon = "step 5.3", S5Stay = "step 5.6", S5Ground = "step 5.7",
             S5Real = "step 5.2", S6 = "step 6", S7 = "step 7";
         // Entries of docs/dev/todo-and-known-bugs.md.
-        private const string ArrivalTurn = "REAIM-LANDING-ARRIVAL-TURN", PausePerDock = "ROUTE-GROUND-PAUSE-PER-DOCK";
+        private const string ArrivalTurn = "REAIM-LANDING-ARRIVAL-TURN";
         // Found here, in no list yet. A ship is drawn beside a live station as long as it was recorded beside it, and then on
         // its own recorded path, with a step of as far as the station is from its recorded place: only an approach is blended.
         private const string Leaving = Unfiled + "leaving a station ends in a step";
@@ -81,8 +81,8 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.GroundToStation, Route, "bdock-second-dock-recorded").Gap(S5Ground, Dock, Parts),
             Row(Situations.GroundToStation, Route, "depot-route-ground-stop-derived").Meets(),
             Row(Situations.GroundToStation, Route, "rover-route-recorded").Meets(),
-            Row(Situations.GroundToStation, Route, "rover-relay-recorded").Gap(PausePerDock, Wait),
-            Row(Situations.GroundToStation, Route, "rover-relay-c-recorded").Gap(PausePerDock, Wait),
+            Row(Situations.GroundToStation, Route, "rover-relay-recorded").Meets(),
+            Row(Situations.GroundToStation, Route, "rover-relay-c-recorded").Meets(),
             Row(Situations.StationToStation, Route, "station-direct-recorded").Gap(Leaving, Jump),
             Row(Situations.StationToStation, Route, "station-phasing-recorded").Meets(),
             Row(Situations.StationToStation, Route, "bdock-origin-redock-recorded").Meets(),

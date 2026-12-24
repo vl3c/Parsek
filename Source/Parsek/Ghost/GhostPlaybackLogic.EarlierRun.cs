@@ -36,12 +36,9 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The live UT the unit's next launch leaves at, strictly the launch the clock draws: a scheduled
-        /// unit's next launch, a moon launch's next window, or the uniform clock's next instance with the
-        /// time it leaves early taken off. The interval is the overlap cadence where the mission overlaps
-        /// itself, else the span clock's. While an earlier run is being finished
-        /// (<see cref="LoopUnit.EarlierRun"/>) its unit's launches count until it ends. NaN when the unit has
-        /// none; a degenerate interval names the anchor. Pure.
+        /// The live UT the unit's next launch leaves at (<see cref="LaunchTimings.NextLaunchUT"/>). While an
+        /// earlier run is being finished (<see cref="LoopUnit.EarlierRun"/>) its unit's launches count until it
+        /// ends. Pure.
         /// </summary>
         internal static double NextLoopLaunchUT(in LoopUnit unit, double nowUT)
         {
@@ -51,40 +48,7 @@ namespace Parsek
                 return earlier < unit.EarlierRun.UntilUT
                     ? earlier : NextLoopLaunchUT(unit, unit.EarlierRun.UntilUT);
             }
-            // A scheduled unit relaunches at non-uniform UTs; NaN when its schedule names no launch.
-            if (unit.RelaunchSchedule != null)
-                return unit.RelaunchSchedule.NextLaunchAfter(nowUT);
-
-            double anchor = unit.PhaseAnchorUT;
-            if (double.IsNaN(anchor) || double.IsInfinity(anchor))
-                return double.NaN;
-
-            // A flight that starts at a moon launches at its own offsets, not on the even step.
-            if (unit.MoonLaunch != null)
-                return unit.MoonLaunch.NextLaunchUT(anchor, nowUT);
-
-            double interval = OverlapsItself(unit) ? unit.OverlapCadenceSeconds : unit.CadenceSeconds;
-            if (double.IsNaN(interval) || double.IsInfinity(interval) || interval <= 0.0)
-                return anchor;
-
-            // Clamped at 0 so a loop still waiting for its first window names the anchor.
-            double n = Math.Max(0.0, Math.Ceiling((nowUT - anchor) / interval - 1e-9));
-            double next = anchor + n * interval;
-            if (next < nowUT - 1e-6)
-                next += interval;
-
-            // The launch hold leaves the pad early by each window's own advance; once that launch has
-            // passed, the next window's is the next one. The countdown and the warp both aim at it; the
-            // warp's own lead is added at the warp site, not here.
-            if (unit.LaunchHoldEngaged)
-            {
-                long win = (long)Math.Round((next - anchor) / interval);
-                next -= ComputeLoopInstanceLaunchAdvanceSeconds(unit, win, interval);
-                if (next < nowUT - 1e-6)
-                    next = anchor + (win + 1) * interval
-                        - ComputeLoopInstanceLaunchAdvanceSeconds(unit, win + 1, interval);
-            }
-            return next;
+            return unit.Launches.NextLaunchUT(nowUT);
         }
 
         /// <summary>

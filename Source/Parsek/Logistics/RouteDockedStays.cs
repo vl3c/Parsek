@@ -64,6 +64,12 @@ namespace Parsek.Logistics
         /// whose net cargo is nothing, or an empty claw grab, dropped by the analysis).</summary>
         public int StopIndex = -1;
 
+        /// <summary>The stop on the ground this dock belongs to, for the pause it keeps
+        /// (<see cref="GroundDockPause.SecondsPerStop"/>): the docks of one stop share a number.
+        /// Unlike <see cref="StopIndex"/> it also tells the docks where the route moves nothing.
+        /// Read for a stored route.</summary>
+        public int GroundStop;
+
         /// <summary>The cargo window's id as the analysis and the Trim window name it.</summary>
         public string WindowId;
 
@@ -145,6 +151,10 @@ namespace Parsek.Logistics
         /// a landed stay, in degrees; NaN when it was not or could not be measured.</summary>
         public double TurnedDegrees = double.NaN;
 
+        /// <summary>Another event (an EVA, another ship leaving) split a landed stay into several
+        /// recordings (<see cref="RouteSplitStay"/>). Its movement is not measured.</summary>
+        public bool Split;
+
         /// <summary>The section 4 row the stay falls in (a <c>Row*</c> token), "-" when none.</summary>
         public string Row = "-";
 
@@ -182,7 +192,10 @@ namespace Parsek.Logistics
     /// <para>Where the tree holds a stay: the window is captured on the dock-merged child, the
     /// combined vessel's recording, which runs from the dock to the undock (an optimizer cut
     /// inside the stay leaves the earlier part on a chain sibling and moves the window to the
-    /// later one), so the stay's pieces are the window's carrier and its chain siblings.</para>
+    /// later one), so the stay's pieces are the window's carrier and its chain siblings. An EVA or
+    /// another ship leaving ends that recording before the undock; the later legs are not read:
+    /// a landed stay is then kept as recorded (<see cref="RouteDockedStay.Split"/>), and in orbit
+    /// the lap and the laps on rails come from the first leg alone.</para>
     /// </summary>
     internal static class RouteDockedStays
     {
@@ -215,8 +228,12 @@ namespace Parsek.Logistics
         internal const int MaxLoggedStays = 8;
 
         /// <summary>A landed stay's movement is only known when its recorded places start and end
-        /// within this many seconds of the dock and the undock: the pause the ghost keeps there.</summary>
+        /// within this many seconds of the dock and the undock: half the pause of a stop.</summary>
         internal const double MovementEdgeSeconds = 5.0;
+
+        /// <summary>A stay whose recordings end at least this many seconds before its undock went on
+        /// in other recordings; a sampling gap at the undock is shorter.</summary>
+        internal const double SplitStayGapSeconds = 1.0;
 
         internal const string RowNone = "-";
         internal const string RowLandedGround = "landed-ground";
@@ -333,9 +350,12 @@ namespace Parsek.Logistics
                 return stays;
             List<WindowEntry> windows = CollectWindows(recordings, transportRecordingIds, NoAnalysisStops);
             int visit = -1;
+            int groundStop = 0;
             for (int i = 0; i < windows.Count; i++)
             {
                 RouteConnectionWindow w = windows[i].Window;
+                if (i > 0 && !ContinuesGroundStop(windows[i - 1].Window, w, recordings, transportRecordingIds, bodyRadius))
+                    groundStop = i;
                 int stop = FindStoredStop(stops, w.DockUT);
                 if (stop >= 0)
                     visit = stop;
@@ -345,6 +365,7 @@ namespace Parsek.Logistics
                     continue;
                 RouteDockedStay stay = Describe(windows[i], NoAnalysisStops);
                 stay.StopIndex = visit;
+                stay.GroundStop = groundStop;
                 stay.CargoMoved = visit >= 0 && MovesCargo(stops[visit]);
                 stay.Reason = placement;
                 if (placement == null)
@@ -356,6 +377,22 @@ namespace Parsek.Logistics
         }
 
         private static readonly List<RouteAnalysisStop> NoAnalysisStops = new List<RouteAnalysisStop>();
+
+        private static bool ContinuesGroundStop(RouteConnectionWindow before, RouteConnectionWindow w,
+            IDictionary<string, Recording> recordings, ICollection<string> transportRecordingIds,
+            Func<string, double> bodyRadius)
+        {
+            if (!RouteVisits.IsSameStop(before, w,
+                    body => TryLookup(bodyRadius, body, out double radius) ? radius : double.NaN))
+                return false;
+            foreach (string id in transportRecordingIds)
+            {
+                if (id != null && recordings.TryGetValue(id, out Recording rec) && rec != null
+                    && rec.MinedBetween(before.UndockUT, w.DockUT))
+                    return false;
+            }
+            return true;
+        }
 
         // The stop recorded at this dock; a one-stop route keeps no dock on its stop, and that
         // stop's dock ends the run, so it has no stay to name.
@@ -746,11 +783,17 @@ namespace Parsek.Logistics
         /// NaN, which keeps the stay, when the body's radius is unknown, when the recorded places
         /// do not reach from near the dock to near the undock (<see cref="MovementEdgeSeconds"/>),
         /// when a stretch holds only offsets from another vessel, which say nothing about the
-        /// ground, or when a place or a rotation is no number.
+        /// ground, when a place or a rotation is no number, or when the stay is split.
         /// </summary>
         private static void MeasureMovement(
             List<Recording> pieces, RouteDockedStay stay, Func<string, double> bodyRadius)
         {
+            double lastEndUT = double.NegativeInfinity;
+            for (int p = 0; p < pieces.Count; p++)
+                lastEndUT = Math.Max(lastEndUT, pieces[p].EndUT);
+            stay.Split = lastEndUT > stay.DockUT && lastEndUT < stay.UndockUT - SplitStayGapSeconds;
+            if (stay.Split)
+                return;
             if (!TryLookup(bodyRadius, stay.BodyName, out double radius) || !(radius > 0.0))
                 return;
             var places = new List<TrajectoryPoint>();

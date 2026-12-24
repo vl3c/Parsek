@@ -132,7 +132,7 @@ namespace Parsek
             {
                 extraction = MissionLoopUnitBuilder.ExtractPeriodicityConstraints(
                     view, compRoots, committed, mission.ExcludedIntervalKeys,
-                    FlightGlobalsBodyInfo.Instance);
+                    FlightGlobalsBodyInfo.Instance, supersedes: EffectiveState.CurrentSupersedesOrEmpty());
                 solution = MissionPeriodicity.Solve(
                     extraction.Constraints, extraction.Support, extraction.UT0, nowUT,
                     FlightGlobalsBodyInfo.Instance);
@@ -172,20 +172,20 @@ namespace Parsek
                 : double.NaN;
             // Zero-drift: a scheduled (drifting) unit's cadence is non-uniform -> the period cell
             // shows a "varies" RANGE off the schedule's min / max gap, not the fixed Solution.P.
-            result.IsScheduled = result.UnitBuilt && unit.RelaunchSchedule != null;
+            result.IsScheduled = result.UnitBuilt && unit.Launches.IsListed;
             // Range ends for the "varies" period cell: the schedule's min / max gap over its eager
             // prefix. Shown as "~min-max (basis, varies)" (collapsing to a single value when tight).
             result.ScheduledMinIntervalSeconds = result.IsScheduled
-                ? unit.RelaunchSchedule.MinIntervalSeconds
+                ? unit.Launches.MinIntervalSeconds
                 : double.NaN;
             result.ScheduledMaxIntervalSeconds = result.IsScheduled
-                ? unit.RelaunchSchedule.MaxIntervalSeconds
+                ? unit.Launches.MaxIntervalSeconds
                 : double.NaN;
             // R3: surface the schedule's OWN worst-launch tolerance for the amber tint. Benign default
             // true when not scheduled (the non-scheduled amber path then reads Solution.WithinTolerance,
             // unchanged). For a scheduled unit this reflects whether any cached launch fell to bounded-best.
             result.ScheduleAllLaunchesWithinTolerance = !result.IsScheduled
-                || unit.RelaunchSchedule.AllLaunchesWithinTolerance;
+                || unit.Launches.AllWithinTolerance;
 
             // Re-aim (cross-parent interplanetary): the unit carries a synodic schedule the faithful
             // periodicity Solve cannot represent (it reports UnsupportedCrossParent). Surface it so the
@@ -261,7 +261,7 @@ namespace Parsek
             var (_, view) = GetMissionView(tree);
             var windows = MissionMemberWindows.ComputeTrimmedMemberWindows(
                 view, GetCompositionRoots(tree), committed, excludedIntervalKeys,
-                null, out _, out _);
+                GetCountingIndex(committed), out _, out _);
 
             GhostPlaybackLogic.LoopUnitSet units = GetLoopUnitSet();
             foreach (int idx in windows.Keys)

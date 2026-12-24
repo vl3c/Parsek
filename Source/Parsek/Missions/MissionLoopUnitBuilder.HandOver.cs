@@ -16,41 +16,6 @@ namespace Parsek
         // Two clocks launch together when their spacing and their first launch agree this closely.
         private const double SameClockSeconds = 1.0;
 
-        /// <summary>Which rules time one build of a unit. The default is today's, from the switch-on.</summary>
-        private readonly struct UnitTiming
-        {
-            private readonly bool earlierReserve;
-            private readonly double notBeforeUT;
-
-            private UnitTiming(
-                bool earlierRules, bool earlierReserve, double notBeforeUT, GhostPlaybackLogic.EarlierLoopRun earlierRun)
-            {
-                EarlierRules = earlierRules;
-                this.earlierReserve = earlierReserve;
-                this.notBeforeUT = notBeforeUT;
-                EarlierRun = earlierRun;
-            }
-
-            /// <summary>The clock released with 1.0.5, frozen: whole-day launch windows, no room kept for a
-            /// landing's wait, no turned departure or arrival, no moon launch, no kept first leg.
-            /// <paramref name="reserve"/> keeps the room, as unreleased builds did for routes.</summary>
-            internal static UnitTiming Earlier(bool reserve = false)
-                => new UnitTiming(true, reserve, 0.0, null);
-
-            /// <summary>Today's rules with no launch before <paramref name="notBeforeUT"/>.</summary>
-            internal static UnitTiming From(double notBeforeUT, GhostPlaybackLogic.EarlierLoopRun earlierRun = null)
-                => new UnitTiming(false, false, notBeforeUT, earlierRun);
-
-            internal bool EarlierRules { get; }
-
-            /// <summary>The run the built unit finishes first.</summary>
-            internal GhostPlaybackLogic.EarlierLoopRun EarlierRun { get; }
-
-            internal bool ReservesLandingRoom => !EarlierRules || earlierReserve;
-
-            internal double FloorLaunches(double ut) => Math.Max(ut, notBeforeUT);
-        }
-
         /// <summary>
         /// The one door to <see cref="TryBuildMissionUnit"/>: today's timing, and for a loop that already ran
         /// when that timing began (<see cref="Mission.LoopTrueWindowsFromUT"/> after its first possible
@@ -70,17 +35,18 @@ namespace Parsek
             bool forceFaithful,
             DockEventGraph dockGraph,
             IReadOnlyList<Mission> allMissions,
+            IReadOnlyList<RecordingSupersedeRelation> supersedes,
             out GhostPlaybackLogic.LoopUnit unit,
             out int[] memberArray)
         {
             bool Build(in UnitTiming timing, out GhostPlaybackLogic.LoopUnit built, out int[] members)
                 => TryBuildMissionUnit(
                     mission, trees, committed, indexById, autoLoopIntervalSeconds, bodyInfo,
-                    transitedBodyRotationMode, forceFaithful, dockGraph, allMissions, timing, out built, out members);
+                    transitedBodyRotationMode, forceFaithful, dockGraph, allMissions, supersedes, timing, out built, out members);
             bool BuildUnseen(in UnitTiming timing, out GhostPlaybackLogic.LoopUnit built)
             {
                 using (ParsekLog.SuppressScope())
-                    return Build(timing, out built, out _);
+                    return Build(timing.AsTrial(), out built, out _);
             }
 
             if (!Build(default, out unit, out memberArray))
@@ -146,7 +112,7 @@ namespace Parsek
             bool forceFaithful, out GhostPlaybackLogic.LoopUnit unit)
             => TryBuildMissionUnit(
                 mission, trees, committed, MissionMemberWindows.BuildIndexById(committed), autoLoopIntervalSeconds,
-                bodyInfo, transitedBodyRotationMode, forceFaithful, null, null, UnitTiming.Earlier(), out unit, out _);
+                bodyInfo, transitedBodyRotationMode, forceFaithful, null, null, null, UnitTiming.Earlier().AsTrial(), out unit, out _);
 
         // The loop was on, and its flight over, before today's timing began: it can have launched on another
         // clock. A loop switched on since carries the switch-on itself.

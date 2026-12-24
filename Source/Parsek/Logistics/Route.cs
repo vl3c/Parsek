@@ -443,8 +443,8 @@ namespace Parsek.Logistics
         public RouteIntermediateStopRender IntermediateStopRenderCache;
 
         /// <summary>Runtime-only cache key of <see cref="IntermediateStopRenderCache"/>: the
-        /// backing tree's topology signature plus the stops' recorded dock UTs (and a trimmed
-        /// start's loop start).</summary>
+        /// backing tree's topology signature plus the stops' recorded dock UTs, the loop's
+        /// start and end and the depot it starts at.</summary>
         public string IntermediateStopRenderSignature;
 
         /// <summary>

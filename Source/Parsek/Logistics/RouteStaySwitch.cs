@@ -22,7 +22,7 @@ namespace Parsek.Logistics
     /// <summary>
     /// Moves a supply route to the run its loop can really play
     /// (docs/dev/plans/plan-route-instant-docks.md, rulings O1 and O8): the recorded run less the
-    /// docked time beyond the pause at each dock, or back to the recorded run when the loop no
+    /// docked time beyond the pause at each stop, or back to the recorded run when the loop no
     /// longer takes the cuts. The run length and the interval (same multiple) are written only
     /// after a dry build of the loop unit took the cuts, or the relaunch schedule the route runs on
     /// can take them, so the clock, the ghosts and every number the player reads change together.
@@ -117,7 +117,7 @@ namespace Parsek.Logistics
             bool betweenRunsOnly = !flat || launchMoves;
             bool started = RouteLoopClock.TryGetRouteLoopState(
                 unit, currentUT, out double loopUT, out long cycle, out bool inTail);
-            double launchUT = started ? LaunchUT(unit, flat, cycle, currentUT) : double.NaN;
+            double launchUT = started ? LaunchUT(unit, flat, cycle) : double.NaN;
             // Time went back past the remembered launch: the run flying now is another one.
             if (started && flat && !(launchUT >= state.WaitLaunchUT - SameLaunchSeconds))
                 state.WaitLaunchUT = launchUT;
@@ -162,14 +162,9 @@ namespace Parsek.Logistics
         }
 
         // The launch of the run the clock is in, or parked after; NaN on a re-aimed clock.
-        private static double LaunchUT(GhostPlaybackLogic.LoopUnit unit, bool flat, long cycle, double currentUT)
+        private static double LaunchUT(GhostPlaybackLogic.LoopUnit unit, bool flat, long cycle)
         {
-            if (flat)
-                return unit.PhaseAnchorUT + cycle * unit.CadenceSeconds;
-            return unit.RelaunchSchedule != null
-                && unit.RelaunchSchedule.TryResolveActiveLaunch(currentUT, out double launchUT, out _)
-                ? launchUT
-                : double.NaN;
+            return flat || unit.Launches.IsListed ? unit.Launches.LaunchUT(cycle) : double.NaN;
         }
 
         // The first recorded instant of a run after which a restart at its launch would deliver a
