@@ -41,7 +41,8 @@ SWEEP_VERB = partparity.SWEEP_VERB
 PROFILE_ORDER: Tuple[str, ...] = ("stock-minimal", "modded-compat", "modded-restock",
                                   "modded-realchute", "modded-parts",
                                   "modded-planes", "modded-rockets", "modded-bluedog",
-                                  "modded-procedural", "modded-nertea")
+                                  "modded-procedural", "modded-nertea",
+                                  "modded-stations")
 
 KIND_SWEEP = "sweep"        # PartParitySweep labels, harvested into <runId>_partparity/
 KIND_PICTURES = "pictures"  # screenshots into <runId>_shots/ (FXC-1)
