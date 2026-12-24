@@ -15,7 +15,7 @@ id = "FFL-27-moho-ground-kerbin-orbit"
 # to seven from the best one, and jumped by one sphere at Moho's edge (todo LOOP-LAUNCH-FROM-A-SLOW-PLANET).
 #
 # THE FLIGHT IS MADE UP. `moho-ground-kerbin-orbit` of `ForgedFlights`: the ground of Moho, straight up and away, an orbit
-# of Kerbin, 3 rows. The preset `forged-moho-ground-kerbin-orbit` (`LoopRules/ForgedSave.cs`) writes it into
+# of Kerbin, 5 rows. The preset `forged-moho-ground-kerbin-orbit` (`LoopRules/ForgedSave.cs`) writes it into
 # `pad-runway-pair` through the product's own writers.
 #
 # WHAT IT PROVES, on launch 0, 1 and 2:
@@ -95,7 +95,7 @@ allowedAnomalies = []
 
 [expectations.recordings]
 # The rows of the injected flight: watching a loop records nothing.
-count = { min = 3, max = 3 }
+count = { min = 5, max = 5 }
 
 [expectations.logContracts]
 required = [

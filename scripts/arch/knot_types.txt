@@ -535,6 +535,7 @@ TimelineRowHover                        core
 TimelineScrollTarget                    core
 TimelineWindowUI                        core
 TourAimer                               cut 1
+TourGrid                                cut 1
 TourLaunch                              cut 1
 TourLaunches                            cut 1
 TourPath                                cut 1

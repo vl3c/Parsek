@@ -26,10 +26,14 @@ namespace Parsek.Reaim
             plan = tour.Plan;
             this.launch = launch;
             Func<string, double, double> groundAngleDeg = (name, ut) => tour.Bodies.Find(name)?.GroundAngleDeg(ut) ?? double.NaN;
-            var turns = new LaunchSideTurn[plan.Pieces.Count];
-            for (int i = 0; i < turns.Length; i++)
-                turns[i] = LaunchSideTurn.OfPiece(launch.Aim.Turn[i], plan.FromUT(i), plan.UntilUT(i), plan.Pieces[i].Planet, groundAngleDeg);
-            Clock = LaunchCutClock.OfTour(turns);
+            var turns = new List<LaunchSideTurn>();
+            // A ship that stands on the ground for longer than recorded goes round with it.
+            foreach (TourArc link in plan.Arcs)
+                if (link.Stay != null && link.Stay.OnTheGround)
+                    turns.Add(LaunchSideTurn.OnTheGround(link.Stay.FromUT, link.Stay.UntilUT));
+            for (int i = 0; i < plan.Pieces.Count; i++)
+                turns.Add(LaunchSideTurn.OfPiece(launch.Aim.Turn[i], plan.FromUT(i), plan.UntilUT(i), plan.Pieces[i].Planet, groundAngleDeg));
+            Clock = LaunchCutClock.OfTour(turns.ToArray());
         }
 
         /// <summary>True when what was recorded at <paramref name="recordedUT"/> is drawn, turned; false on the way
@@ -81,7 +85,7 @@ namespace Parsek.Reaim
         /// <summary>How well the launch fits, for the log.</summary>
         public override string ToString()
             => string.Format(CultureInfo.InvariantCulture, "way={0} corner={1:F1} misfit={2:F0}",
-                string.Join("-", plan.Pieces.Select(p => p.Planet)), launch.Aim.CornerDeg, launch.Aim.SpeedMisfit);
+                string.Join("-", plan.Planets), launch.Aim.CornerDeg, launch.Aim.SpeedMisfit);
 
         /// <summary>
         /// <paramref name="recorded"/> as this launch flies it. Up to <paramref name="lineUntilUT"/>
@@ -136,7 +140,7 @@ namespace Parsek.Reaim
                 bool near = IsNearAPlanet(e.ut);
                 if (near && held.Count > 0)
                 {
-                    double edgeUT = plan.Pieces[plan.PieceAt(e.ut)].EntryUT;
+                    double edgeUT = plan.ArrivesUT(plan.PieceAt(e.ut));
                     foreach (PartEvent h in held)
                     {
                         PartEvent lit = h;

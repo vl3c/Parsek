@@ -20,6 +20,9 @@ namespace Parsek
                 return request.Periods.Support == Support.UnsupportedCrossParent ? LaunchRefusals.ToAnotherPlanet
                     : request.Periods.Support == Support.UnsupportedRendezvous ? LaunchRefusals.StationNotUsable
                     : LaunchRefusals.NoCommonPeriod;
+            // A drive between bases waits for nothing: it keeps the player's own interval, to the second.
+            if (request.Extraction.BasesLeftOut > 0 && request.Extraction.Constraints.Count == 0)
+                return LaunchRefusals.NoCommonPeriod;
             Mission mission = request.Mission;
             RecordingTree tree = request.Tree;
             ConstraintExtraction extraction = request.Extraction;

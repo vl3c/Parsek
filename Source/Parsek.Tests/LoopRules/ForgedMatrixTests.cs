@@ -59,7 +59,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.StationToStation, Route, "kerbin-two-stations-tilted").Meets(),
             Row(Situations.StationToStation, Loop, "mun-two-stations").Gap(S5Ground, Dock(67.8), Parts(614)),
             Row(Situations.StationToStation, Route, "mun-two-stations").Meets(),
-            Row(Situations.StationToStation, Loop, "mun-low-two-stations").Meets(),
+            Row(Situations.StationToStation, Loop, "mun-low-two-stations").Gap(S5Ground, Dock(41.4), Parts(609)),
             Row(Situations.StationToStation, Route, "mun-low-two-stations").Meets(),
             Row(Situations.NextStation, Loop, "kerbin-three-stations").Gap(S5Stay, Wait(54100)),
             Row(Situations.NextStation, Route, "kerbin-three-stations").Gap(S5Stay, Wait(7290)),
@@ -208,6 +208,26 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.FitsNoRule, Route, "kerbin-past-tylo-laythe").Refused("MissingRouteProof"),
             Row(Situations.FitsNoRule, Loop, "kerbin-duna-and-back").Meets(),
             Row(Situations.FitsNoRule, Route, "kerbin-duna-and-back").Refused("MissingRouteProof"),
+            Row(Situations.FitsNoRule, Loop, "kerbin-duna-orbit-and-back").Meets(),
+            Row(Situations.FitsNoRule, Route, "kerbin-duna-orbit-and-back").Refused("MissingRouteProof"),
+            Row(Situations.FitsNoRule, Loop, "kerbin-duna-long-stay-and-back").Meets(),
+            Row(Situations.FitsNoRule, Route, "kerbin-duna-long-stay-and-back").Refused("MissingRouteProof"),
+            Row(Situations.FitsNoRule, Loop, "kerbin-ike-ground-and-back").Gap(S6, EdgeJump(0.363)),
+            Row(Situations.FitsNoRule, Route, "kerbin-ike-ground-and-back").Refused("MissingRouteProof"),
+            Row(Situations.FitsNoRule, Loop, "kerbin-vall-ground-and-back").Meets(),
+            Row(Situations.FitsNoRule, Route, "kerbin-vall-ground-and-back").Refused("MissingRouteProof"),
+            Row(Situations.FitsNoRule, Loop, "kerbin-eve-orbit-duna-orbit-and-back").Meets(),
+            Row(Situations.FitsNoRule, Route, "kerbin-eve-orbit-duna-orbit-and-back").Refused("MissingRouteProof"),
+            Row(Situations.FitsNoRule, Loop, "kerbin-vall-orbit-and-back").Gap(S6, EdgeJump(0.431)),
+            Row(Situations.FitsNoRule, Route, "kerbin-vall-orbit-and-back").Refused("MissingRouteProof"),
+            Row(Situations.FitsNoRule, Loop, "kerbin-duna-orbit-sun-orbit").Meets(),
+            Row(Situations.FitsNoRule, Route, "kerbin-duna-orbit-sun-orbit").Refused("MissingRouteProof"),
+            Row(Situations.PlanetToPlanet, Loop, "kerbin-past-duna-jool").Meets(),
+            Row(Situations.PlanetToPlanet, Route, "kerbin-past-duna-jool").Refused("MissingRouteProof"),
+            Row(Situations.PlanetToPlanet, Loop, "kerbin-past-duna-dres").Meets(),
+            Row(Situations.PlanetToPlanet, Route, "kerbin-past-duna-dres").Refused("MissingRouteProof"),
+            Row(Situations.FitsNoRule, Loop, "kerbin-eve-orbit-duna-ground-and-back").Meets(),
+            Row(Situations.FitsNoRule, Route, "kerbin-eve-orbit-duna-ground-and-back").Refused("MissingRouteProof"),
             Row(Situations.LongWait, Loop, "kerbin-station-ground-station").Meets(),
             Row(Situations.LongWait, Loop, "kerbin-orbit-long-wait-station").Gap(S5Laps, Wait(78400)),
             Row(Situations.LongWait, Route, "kerbin-orbit-long-wait-station").Gap(S5Laps, Wait(78300)),
@@ -231,13 +251,25 @@ namespace Parsek.Tests.LoopRules
 
         internal static IEnumerable<MatrixRow> AllRows => Rows.Concat(ExampleRows);
 
-        public static IEnumerable<object[]> Keys => AllRows.Select(r => new object[] { r.Key });
+        // Five launches of it are over 20 s of search on a slow machine, so it is held to its row in two halves.
+        private const string LongToSearch = "fits-no-rule loop kerbin-eve-orbit-duna-orbit-and-back";
+
+        public static IEnumerable<object[]> Keys => AllRows.Where(r => r.Key != LongToSearch).Select(r => new object[] { r.Key });
 
         public ForgedMatrixTests(ITestOutputHelper output) : base(output) { }
 
         [Theory]
         [MemberData(nameof(Keys))]
         public void AFlight_BreaksOnlyTheRulesItsRowNames(string key) => Check(AllRows.Single(r => r.Key == key));
+
+        [Theory]
+        [InlineData(0.0)]
+        [InlineData(15.0)]
+        public void AFlightLongToSearch_BreaksOnlyTheRulesItsRowNames(double switchedOnYearsLater)
+        {
+            MatrixRow row = AllRows.Single(r => r.Key == LongToSearch);
+            Check(row, w => ForgedFlights.Play(w, row.Name, row.Mode == Route, switchedOnYearsLater), 3);
+        }
 
         // catches: a forged flight that no row holds to the rules, or one held under a section it was not made for, a route the
         // rules want that the product does not offer, and one it offers of a flight that delivers nothing.

@@ -136,8 +136,11 @@ namespace Parsek.Tests
                 LoopFlight f = ForgedFlights.Play(turned, "moho-ground-kerbin-orbit", false);
                 GhostPlaybackLogic.LoopUnit u = f.Unit;
                 Assert.Equal(way * Day, u.MoonLaunch.Ground.DaySeconds, 3);
-                Recording climb = f.Committed.Single(r => u.ReaimPlan.Value.LaunchPieces.TurnedIds.Contains(r.RecordingId));
+                List<Recording> climbs = f.Committed.Where(r => u.ReaimPlan.Value.LaunchPieces.TurnedIds.Contains(r.RecordingId)
+                    && r.OrbitSegments.Any(o => o.bodyName == "Moho")).ToList();
+                Assert.NotEmpty(climbs);
                 ReaimMemberKey ship = u.ResolveReaimMemberKey(u.LaterPieceTransferRecordingId, u.LaterPieceTransferSegments);
+                foreach (Recording climb in climbs)
                 for (long k = 0; k < 3; k++)
                 {
                     Assert.True(ReaimPlaybackResolver.Shared.TryResolvePieceWindowSegments(ship, u.LaterPieceTransferSegments,
