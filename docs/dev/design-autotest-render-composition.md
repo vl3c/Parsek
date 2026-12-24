@@ -432,6 +432,10 @@ a window whose arrival chain was turned by theta fires its trigger
 theta / 360 of a target day later and still lands on the recorded site, so
 the congruence and the event's own residual (`detailC`, measured with the
 offset by `DescentTrigger.SiteRotationResidualDeg`) both count it.
+A launch from a moon goes when that moon is in place, not on the even step
+`phaseAnchorUT + cycle * cadence`: its event carries what the window adds to
+that step in `detailG` (`LoopUnit.WindowAnchorOffsetSeconds`), and the recompute
+counts from there. Absent = the even step.
 
 **RC-CYCLE (FAIL)** - cycles compared WITHIN the same warp bucket have
 isomorphic dwell/transition structure, with segment identity by ROLE
@@ -768,7 +772,9 @@ Two further facts a reader of this design needs about what shipped:
   `CLOCK_EVENT` (today only the `descent-phase` capture shift its trigger and
   entry were timed off; added 2026-12-20, not in the debounce key), `detailF` on
   `CLOCK_EVENT` (today only the `descent-phase` S4 site-align offset in its trigger;
-  added 2026-12-22, not in the debounce key), `ownerIndex` and the
+  added 2026-12-22, not in the debounce key), `detailG` on `CLOCK_EVENT` (today only
+  what a moon launch's `descent-phase` window adds to the even step; added
+  2026-12-24, not in the debounce key), `ownerIndex` and the
   recorded-clock stamps `openLoopUT` / `closeLoopUT` on `DWELL`, `jumpUtStep` on
   `DWELL` (the widest step a clock jump made, which `maxUtStep` leaves out; added
   2026-12-22; the verifier still judges that dwell at the wider of the two, so no

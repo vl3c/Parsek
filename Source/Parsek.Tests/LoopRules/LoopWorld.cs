@@ -159,7 +159,7 @@ namespace Parsek.Tests.LoopRules
             b.sphereOfInfluence = row.Parent == null ? double.PositiveInfinity : row.Soi;
             b.rotationPeriod = row.RotationPeriod;
             b.initialRotation = row.InitialRotationDeg;
-            b.rotates = row.RotationPeriod != 0.0;
+            b.rotates = row.TidallyLocked || row.RotationPeriod != 0.0; // a locked body turns once per orbit
             b.tidallyLocked = row.TidallyLocked;
             b.atmosphere = row.AtmosphereDepth > 0.0;
             b.atmosphereDepth = row.AtmosphereDepth;

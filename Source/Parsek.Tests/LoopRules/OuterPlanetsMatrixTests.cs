@@ -50,7 +50,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.StationToStation, Route, "tal-two-stations").Meets(),
             Row(Situations.NextStation, Loop, "thatmo-three-stations").Gap(S2, Dock(1.34e6), Jump(1.27e6)),
             Row(Situations.NextStation, Route, "thatmo-three-stations").Gap(S5Stay, Wait(5570)).Gap(Leaving, Jump(21500)),
-            Row(Situations.OrbitToLanding, Loop, "tekto-orbit-landing").Meets(),
+            Row(Situations.OrbitToLanding, Loop, "tekto-orbit-landing").Gap(S5Landing, Wait(7330)),
             Row(Situations.OrbitToLanding, Route, "tekto-orbit-landing").Refused("MissingRouteProof"),
             Row(Situations.OrbitToLanding, Loop, "plock-tilted-orbit-landing").Gap(S5Laps, Wait(2.56e5)),
             Row(Situations.OrbitToLanding, Route, "plock-tilted-orbit-landing").Refused("MissingRouteProof"),

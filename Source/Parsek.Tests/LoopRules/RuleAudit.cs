@@ -50,8 +50,9 @@ namespace Parsek.Tests.LoopRules
     }
 
     /// <summary>Where a ship waits. Circling: its recorded time stands still while it goes round the orbit. Laps: the turns it
-    /// flies of one orbit, recorded or added. Landed: from a landing to the next liftoff.</summary>
-    internal enum WaitWhere { Ground, Docked, Orbit, Edge, Circling, Elsewhere, Laps, Landed }
+    /// flies of one orbit, recorded or added. Landed: from a landing to the next liftoff.
+    /// FlyingOn: the recorded time stands before an edge and the ship flies its orbit on meanwhile.</summary>
+    internal enum WaitWhere { Ground, Docked, Orbit, Edge, FlyingOn, Circling, Elsewhere, Laps, Landed }
 
     internal struct AuditWait
     {
@@ -63,6 +64,8 @@ namespace Parsek.Tests.LoopRules
         internal bool Leaving;
         /// <summary>Laps only: how long one takes.</summary>
         internal double LapSeconds;
+        /// <summary>The orbit lies in the plane its body turns in.</summary>
+        internal bool Level;
     }
 
     /// <summary>What one launch did as a whole.</summary>
@@ -510,11 +513,11 @@ namespace Parsek.Tests.LoopRules
                             continue;
                         double circling = launch.Waits.Where(w => w.Where == WaitWhere.Circling && w.LiveUT >= first - 1.0 && w.LiveUT <= last)
                             .Sum(w => w.Seconds);
-                        if (last - first - circling > 1.5 * lap)
+                        if (last - first - circling > (o.bodyName == f.World.Root ? 1.0 : 1.5) * lap)
                             launch.Waits.Add(new AuditWait
                             {
                                 Launch = launch.Cycle, LiveUT = first, Seconds = last - first - circling, ReplayUT = b, Body = o.bodyName,
-                                Where = WaitWhere.Laps, LapSeconds = lap,
+                                Where = WaitWhere.Laps, LapSeconds = lap, Level = Math.Abs(o.inclination) < 1.0 || Math.Abs(o.inclination - 180.0) < 1.0,
                             });
                     }
                 }
@@ -632,7 +635,7 @@ namespace Parsek.Tests.LoopRules
                 LoopEvent edge = events.Where(e => e.Kind == LoopEventKind.Edge && Math.Abs(e.UT - last.ReplayUT) < 120.0)
                     .OrderBy(e => Math.Abs(e.UT - last.ReplayUT)).FirstOrDefault();
                 WaitWhere where = probe.Circling(last.Member, last.Live - 0.5 * seconds, last.ReplayUT) ? WaitWhere.Circling
-                    : edge != null ? WaitWhere.Edge
+                    : edge != null ? (FliesOn(launch.Cycle, edge.Body, from, last.Live) ? WaitWhere.FlyingOn : WaitWhere.Edge)
                     : OnGround(rec, last.ReplayUT) == true ? WaitWhere.Ground
                     : events.Any(e => (e.Kind == LoopEventKind.Dock && last.ReplayUT >= e.UT - 1.0) && last.ReplayUT <= e.UT + 30.0) ? WaitWhere.Docked
                     : OnOrbit(last) ? WaitWhere.Orbit : WaitWhere.Elsewhere;
@@ -642,6 +645,16 @@ namespace Parsek.Tests.LoopRules
                     Body = ReplayProbe.BodyAt(rec, last.ReplayUT), Where = where,
                     Leaving = edge != null && !edge.Entering,
                 });
+            }
+
+            // A ship that waits stands: with the body whose edge it is at, or round that body's own centre.
+            private bool FliesOn(long cycle, string edgeBody, double from, double to)
+            {
+                double mid = 0.5 * (from + to);
+                foreach (string body in new[] { edgeBody, f.World.ParentOf(edgeBody) })
+                    if (to - from < 4.0 || !Vel(cycle, mid - 1.0, mid + 1.0, body, out _, out Vector3d v, out _) || v.magnitude < 1.0)
+                        return false;
+                return true;
             }
 
             private bool OnOrbit(Shown s)
@@ -774,6 +787,8 @@ namespace Parsek.Tests.LoopRules
                 // A ship waiting at the edge rides with the body, so its way in is the one before the wait and its way on
                 // the one after it, and the step is what lies between the two in the body's own frame.
                 double fliesIn = StillUntil(track, lo, -1), fliesOut = StillUntil(track, hi, +1);
+                if (FliesOn(cycle, e.Body, fliesIn, lo))
+                    fliesIn = lo;
                 if (!Vel(cycle, fliesIn - Clear - Over, fliesIn - Clear, e.Body, out Vector3d p0, out Vector3d v0, out string why)
                     || !Vel(cycle, fliesOut + Clear, fliesOut + Clear + Over, e.Body, out Vector3d p1, out Vector3d v1, out why))
                 {

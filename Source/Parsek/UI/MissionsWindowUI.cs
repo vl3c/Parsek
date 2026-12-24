@@ -428,6 +428,12 @@ namespace Parsek
         // from the tree's read models only (span, vessel count, crew union, terminal word), never
         // from a Mission's selection, so every Mission over one tree shares them. Dropped with
         // missionViewCache.
+        private readonly Dictionary<string, MissionCountingFlight> countingFlightCache =
+            new Dictionary<string, MissionCountingFlight>(System.StringComparer.Ordinal);
+        private Dictionary<string, int> countingIndexCache;
+        private IReadOnlyList<Recording> countingIndexSource;
+        private int countingIndexCount;
+        private int countingIndexFrame = -1;
         private readonly Dictionary<string, MissionPresentation.MissionSummaryFacts> summaryFactsCache =
             new Dictionary<string, MissionPresentation.MissionSummaryFacts>();
 
@@ -1409,7 +1415,8 @@ namespace Parsek
                 // mission draws only its bar and needs no names, so it reads that event off the
                 // composition roots instead of building the named rows.
                 string startEventText = collapsed
-                    ? MissionVesselRowBuilder.FirstRowStartEvent(GetCompositionRoots(tree))
+                    ? MissionVesselRowBuilder.FirstRowStartEvent(
+                        GetCountingFlight(tree).RowRoots(GetCompositionRoots(tree)))
                     : MissionPresentation.MissionStartEventText(GetVesselRows(tree));
                 DrawMissionHeader(mission, ordered[i].index, view, periodicity,
                     GetSummaryFacts(tree), startEventText, collapsed);

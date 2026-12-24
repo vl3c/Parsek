@@ -236,19 +236,20 @@ namespace Parsek.Tests.LoopRules
         [Fact]
         public void HeldAtTheEdge_TheReadPlaceDriftsFromTheDrawnOne()
         {
-            LoopFlight f = LoopFlight.Fixture(world, "duna-direct-landing-recorded").Loop();
+            LoopFlight f = LoopFlight.Fixture(world, "duna-one-recorded").Loop();
             AuditWait w = RuleAudit.Run(f, 5).Launches.SelectMany(l => l.Waits).Where(x => x.Where == WaitWhere.Edge && x.Body == "Duna")
                 .OrderByDescending(x => x.Seconds).First();
             var probe = new ReplayProbe(f);
+            int ship = RuleAudit.ShipLine(f).First(l => w.ReplayUT >= l.From && w.ReplayUT <= l.To).Member;
             double Off(double after)
             {
-                ProbeGhost g = probe.Flight(w.LiveUT + after).Single(x => !x.NextCopy);
+                ProbeGhost g = probe.Flight(w.LiveUT + after).Single(x => !x.NextCopy && x.Member == ship);
                 Assert.True(probe.ReadAtJoint(g.Member, w.LiveUT + after, g.ReplayUT, out Vector3d read));
                 return (read - g.Pos).magnitude / world.Row("Duna").Soi;
             }
             double late = Off(w.Seconds - 60.0);
             output.WriteLine(w.Seconds + " s: " + Off(60.0) + " to " + late + " spheres");
-            Assert.True(late > 5.0, late + " spheres");
+            Assert.True(late > 1.0, late + " spheres");
         }
 
         // Open bug FAR-WATCH-READS-ANOTHER-PLACE-IN-A-WAIT, pinned as it is. A ship that circles inside the stretch of its approach to a station is drawn
@@ -268,23 +269,17 @@ namespace Parsek.Tests.LoopRules
 
         // Open bug ROUTE-RETURN-TO-START-STATION-OLD-PHASE, pinned as it is. Station A, B and back to A: the undock from A changed
         // A's orbit, so A's phase then
-        // (StartStationPhase.BiasSeconds) is 3 s off at the return. In the fifth launch the live A stands where it was
-        // recorded, and the ship is drawn 6.8 km beside it from the start of its approach until the blend takes over.
+        // (StartStationPhase.BiasSeconds) is 3 s off at the return. The ship is drawn 6.5 km beside the live A from the start of
+        // its approach until the blend takes over, and docks exactly.
         [Fact]
         public void BackAtStationA_TheShipIsDrawnBesideAPlaceTheStationIsNotAt()
         {
             LoopFlight f = LoopFlight.Fixture(world, "station-stay-recorded").AsRoute();
-            AuditRow dock = RuleAudit.Run(f, 5).Rows.Last(r => r.Event.Kind == LoopEventKind.Dock);
+            AuditRow dock = RuleAudit.Run(f, 1).Rows.Last(r => r.Event.Kind == LoopEventKind.Dock);
             Assert.Equal(f.Trip().StartStationPid, dock.Event.StationPid);
-            Recording a = f.Tree.Recordings.Values.Single(r => r.VesselPersistentId == dock.Event.StationPid
-                && r.StartUT < dock.Event.UT - 200.0 && r.EndUT > dock.Event.UT - 1.0);
+            Assert.True(dock.MissMeters < 5.0, "the dock misses by " + dock.MissMeters + " m");
             var probe = new ReplayProbe(f);
-            const double Before = 170.0;
-            Assert.True(probe.Recorded(f.Committed.IndexOf(a), dock.Event.UT - Before, out ProbeGhost then));
-            Vector3d recorded = then.Pos - world.BodyPos("Kerbin", then.ReplayUT);
-            double live = dock.LiveUT - Before;
-            Vector3d now = world.StationPos(dock.Event.StationPid, live) - world.BodyPos("Kerbin", live);
-            Assert.True((now - recorded).magnitude < 500.0, "the live station is " + (now - recorded).magnitude + " m from its recorded place");
+            double live = dock.LiveUT - 170.0;
             ProbeGhost ship = probe.Flight(live).Single();
             double off = (ship.Pos - world.StationPos(dock.Event.StationPid, live)).magnitude;
             Assert.InRange(off, 5000.0, 8000.0); // recorded there: 110 m

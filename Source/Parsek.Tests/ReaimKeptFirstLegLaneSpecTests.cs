@@ -104,13 +104,14 @@ namespace Parsek.Tests
                 OrbitSegment leg = segs[MapRenderProbe.FindCoveringOrbitSegmentIndex(segs, head)];
                 Assert.True(leg.bodyName == body, at.ToString("R", IC) + " is at " + leg.bodyName + ", not " + body);
                 OrbitSegment drawn = leg;
-                drawn.epoch += live - head;
+                double shift = live - head - GhostPlaybackLogic.ComputeUnitMemberCoastLeadSeconds(unit, live, head, rec);
+                drawn.epoch += shift;
                 found.Clear();
-                census.Observe(new SeamCrossingTracker.Sample
+                census.Observe(SeamCrossingTracker.OnStandingClock(new SeamCrossingTracker.Sample
                 {
-                    Pid = 100000, RecId = rec.RecordingId, Cycle = "u" + cycle.ToString(IC), HeadUT = head, Shift = live - head,
+                    Pid = 100000, RecId = rec.RecordingId, Cycle = "u" + cycle.ToString(IC), HeadUT = live - shift, Shift = shift,
                     Conic = drawn, Seed = leg, OnConic = true, Reaimed = true, Segments = rec.OrbitSegments,
-                }, found);
+                }, unit, live), found);
                 lines.AddRange(found.Select(c => "[Parsek][VERBOSE][MapRender] " + SeamCrossingTracker.FormatCrossing(c)));
                 if (census.TryGetJoin(out SeamCrossingTracker.Join join))
                     lines.Add("[Parsek][VERBOSE][MapRender] " + SeamCrossingTracker.FormatJoin(join));

@@ -9,16 +9,17 @@ namespace Parsek.Tests.Logistics
 {
     /// <summary>
     /// What a supply route's loop leaves out of its docked stays
-    /// (plan-route-instant-docks.md step 2): 10 s kept per dock on the ground, everything else
+    /// (plan-route-instant-docks.md step 2): 10 s kept per stop on the ground, everything else
     /// kept with a reason. The fixture's own numbers are pinned in
     /// <c>RouteDockedStaysTests.RoverRelayFixture_HoldsOneLandedGroundStayAtRoverB</c>.
     /// </summary>
     public class RouteStayCutsTests
     {
-        private static RouteDockedStay Ground(string id, double dock, double undock)
+        private static RouteDockedStay Ground(string id, double dock, double undock, int stop = -1)
         {
             return new RouteDockedStay
             {
+                GroundStop = stop >= 0 ? stop : (int)dock,
                 WindowId = id,
                 DockUT = dock,
                 UndockUT = undock,
@@ -126,21 +127,52 @@ namespace Parsek.Tests.Logistics
             Assert.Empty(plan.Cuts);
         }
 
-        // catches: one pause per visit instead of one per dock (two docks at one depot), or the
-        // flight between the undock and the re-dock cut with them; and cuts out of order (the
-        // clock walks them by start).
-        [Fact]
-        public void TwoStays_EachDockKeepsItsPause_InOrder()
+        // catches: the pause taken at every dock of one stop, two stops sharing one pause, the flight
+        // between the undock and the re-dock cut with the docks; and cuts out of order (the clock
+        // walks them by start).
+        [Theory]
+        [InlineData(0, 0, 200.25, 229.75)]
+        [InlineData(0, 1, 205.0, 225.0)]
+        public void TwoStays_OnePausePerStop_InOrder(int stopA, int stopB, double start, double end)
         {
-            RouteDockedStay first = Ground("a", 100.0, 160.0);
-            RouteDockedStay redock = Ground("a2", 200.0, 230.0);
-            first.StopIndex = redock.StopIndex = 0;
+            RouteStayCutPlan plan = Plan(Ground("a2", 200.0, 230.0, stopB), Ground("a", 100.0, 160.0, stopA));
 
-            RouteStayCutPlan plan = Plan(redock, first);
+            Assert.Equal(new[] { 105.0, start }, plan.Cuts.Select(c => c.StartUT).ToArray());
+            Assert.Equal(new[] { 155.0, end }, plan.Cuts.Select(c => c.EndUT).ToArray());
+            Assert.Equal(stopA == stopB, plan.PausingAtEveryDock != null);
+            if (plan.PausingAtEveryDock != null)
+                Assert.Equal(new[] { 105.0, 205.0 }, plan.PausingAtEveryDock.Cuts.Select(c => c.StartUT).ToArray());
+        }
 
-            Assert.Equal(new[] { 105.0, 205.0 }, plan.Cuts.Select(c => c.StartUT).ToArray());
-            Assert.Equal(new[] { 155.0, 225.0 }, plan.Cuts.Select(c => c.EndUT).ToArray());
-            Assert.Equal(60.0 + 30.0 - 2 * RouteStayCuts.GroundPauseSecondsPerDock, plan.CutSeconds, 9);
+        // catches: the rest of a pause lost when the first dock was shorter, spent twice, or a first dock
+        // that is played as recorded followed by another whole pause.
+        [Theory]
+        [InlineData(104.0, 0.0, "203..227 300.25..329.75")]     // 4 s, then the 6 s left
+        [InlineData(109.8, 0.0, "200.25..229.75 300.25..329.75")]
+        [InlineData(160.0, 30.0, "200.25..229.75 300.25..329.75")]   // drove while docked, kept whole
+        [InlineData(160.0, 0.0, "105..155 200.25..229.75 300.25..329.75")]
+        public void ThePauseOfAStop_GoesToItsDocksInOrder(double firstUndock, double moved, string cuts)
+        {
+            RouteDockedStay first = Ground("a", 100.0, firstUndock, 7);
+            first.MovedMeters = moved;
+            RouteStayCutPlan plan = Plan(first, Ground("b", 200.0, 230.0, 7), Ground("c", 300.0, 330.0, 7),
+                Ground("d", 400.0, 400.4, 7));
+
+            Assert.Equal(cuts, string.Join(" ", plan.Cuts.Select(c =>
+                c.StartUT.ToString("0.###", CultureInfo.InvariantCulture) + ".."
+                + c.EndUT.ToString("0.###", CultureInfo.InvariantCulture))));
+            Assert.Equal(RouteStayCuts.KeptShort, plan.Kept.Last().Reason);
+        }
+
+        // catches: a route on the shorter run handed the cuts of the longer one, or the reverse.
+        [Fact]
+        public void PlayedBy_FollowsTheRunLength()
+        {
+            RouteStayCutPlan plan = Plan(Ground("a", 100.0, 160.0, 7), Ground("b", 200.0, 230.0, 7));
+            Assert.Same(plan, RouteStayCuts.PlayedBy(plan, 1000.0, 1000.0 - 79.5));
+            Assert.Same(plan.PausingAtEveryDock, RouteStayCuts.PlayedBy(plan, 1000.0, 1000.0 - 70.0));
+            Assert.Same(plan, RouteStayCuts.PlayedBy(plan, 1000.0, double.NaN));
+            Assert.Null(RouteStayCuts.PlayedBy(null, 1000.0, 930.0));
         }
 
         // catches: a stay cut that the reader could not tell, or whose row is not the ground one

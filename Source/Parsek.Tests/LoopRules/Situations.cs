@@ -255,10 +255,14 @@ namespace Parsek.Tests.LoopRules
                         break;
                     case WaitWhere.Laps:
                     case WaitWhere.Landed:
-                        if (w.Seconds > Need(f, audit, w) + (w.Where == WaitWhere.Laps ? 2.0 * w.LapSeconds : StopSeconds + PartSeconds))
+                        // "Drifting round the Sun: only the last part of a turn." The recorded turn may itself be up to one.
+                        double allowed = w.Where == WaitWhere.Landed ? Need(f, audit, w) + StopSeconds + PartSeconds
+                            : w.Body == f.World.Root ? w.LapSeconds : Need(f, audit, w) + 2.0 * w.LapSeconds;
+                        if (w.Seconds > allowed)
                             Break(LoopRule.Wait, w.Seconds, wait);
                         break;
                     // Circling is the route's own wait and goes on until the station is there: its bound is fuel, not time.
+                    // Flying on is no wait: the way round the Sun takes that much longer.
                 }
             }
             double years = audit.Events.Any(e => e.Body == "Eeloo" && f.World.ParentOf(e.Body) == f.World.Root) ? 30.0 : 20.0;
@@ -278,7 +282,8 @@ namespace Parsek.Tests.LoopRules
                 switch (e.Kind)
                 {
                     case LoopEventKind.Landing:
-                        return need + Math.Abs(world[e.Body].rotationPeriod);
+                        // "From a level orbit: lands within one lap": its way down passes the same latitudes on every lap.
+                        return w.Where == WaitWhere.Laps && w.Level ? need : need + Math.Abs(world[e.Body].rotationPeriod);
                     case LoopEventKind.Dock:
                         if (e.OnGround || w.Where == WaitWhere.Landed)
                             return need + Math.Abs(world[e.Body].rotationPeriod);

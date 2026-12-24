@@ -7,7 +7,7 @@
 #     (3d48ea63d91b4ef484fdb9936a438474, the deorbit row) no longer declines the landing turn: the
 #     unit is ELIGIBLE, the later-piece set is switched on with that row turned, and the
 #     row is substituted with the arrival's own psi in two windows (window 0 psi
-#     54.787, window 1 psi 112.424);
+#     54.779, window 1 psi 112.555);
 #   - the FLIGHT scene draws the turned conic where the body-fixed descent picks up: the
 #     lane far-watches the ghost at Duna from 60 s before the deorbit through the
 #     touchdown with the flight tracer on. The row alternates body-fixed samples (burn),
@@ -16,12 +16,12 @@
 #     logs as a same-body jump of its follow target (forbidden below: it is kept out of
 #     maxGhostDevM, and the flight tracer's large-delta row is not a Tier-C anomaly, so
 #     neither of those would red). maxGhostDevM ties the drawn ghost to that target;
-#   - the map draws the arrival, the edge hold and the park of window 0 with no map anomaly;
-#   - the ship waits 12,252.8 s where it enters Duna's space, on Duna's leg, and moves on with Duna
-#     (added 2026-12-22, NOT YET FLOWN; todo REAIM-ARRIVAL-WAIT-READS-AS-JUMP). Flight `2026-12-22_2233`
-#     read `verdict=jump ratio=0.0616` there: the census took Duna 383 s after the ship's last Sun
-#     frame. Both are now read at one instant, so the crossing is clean at any warp; the 50x steps draw
-#     frames on both sides of each end of the wait for the anomaly sweep.
+#   - the map draws the arrival, the edge and the park of window 0 with no map anomaly;
+#   - the ship never stands still at Duna (2026-12-24, NOT YET FLOWN; todo REAIM-LANDING-ARRIVAL-TURN): its path
+#     round the Sun arrives 12,251.4 s later than recorded (window 1: 32,426.7 s), when the landing place has
+#     come round. Until then it stood at the edge for that long. The loop's clock still stands over the last
+#     second of the Sun leg while the ship flies on, so the 50x steps draw frames on both sides of both
+#     ends of that stretch for the anomaly sweep, and the census reads the crossing at its end.
 #
 # WHAT IT DOES NOT PROVE: the Kerbin departures (tracers off there, as V3L: the known
 # one-frame map blinks MAP-LINE-BLINK-POLYLINE-HANDOFF-ONE-FRAME), the Tracking Station,
@@ -40,8 +40,8 @@
 # read back through TryResolveLiveUTAtLoopUT with the solved psi as the turn source):
 #   span [4653504.3, 9169648.2], cadence 19645697.250, hold W 2281.932 s, T 65517.859 s
 # RE-DERIVED 2026-12-22 with the departure turn (todo REAIM-SOI-EDGE-DEPARTURE-JUMP), NOT YET FLOWN:
-# both ends are solved together, so the arrival turn that is drawn and waited for is 54.787 (window 0)
-# and 112.424 (window 1). The `landing turn engaged` lines print the arrival-only solve, which still runs
+# both ends are solved together, so the arrival turn that is drawn is 54.779 (window 0)
+# and 112.555 (window 1), since 2026-12-24 with the later arrival. The `landing turn engaged` lines print the arrival-only solve, which still runs
 # first (55.522, 112.988). Window 1 re-derived 2026-12-23 on the true windows (todo
 # REAIM-PAD-ALIGNED-WINDOWS-DRIFT): it leaves 7,378.5 s nearer the true window after 6,087.2 s beside Kerbin
 # instead of 13,465.4; window 0 is unchanged.
@@ -49,16 +49,16 @@
 #   launch                 24289886.6       43946190.1
 #   at Kerbin's SOI edge   24379341.0       44035644.6
 #   Kerbin departure       24396034.5       44041731.7
-#   Duna SOI entry         28781317.9       48427015.1
-#   leaves the edge        28793570.7       48459417.9
-#   deorbit row starts     28831386.5       48497233.7
-#   touchdown              28834855.6       48500702.8
-#   span end               28834976.8       48500824.0
+#   the clock stands       28781316.9       48427014.1
+#   Duna SOI entry         28793569.3       48459441.8
+#   deorbit row starts     28831385.1       48497257.6
+#   touchdown              28834854.2       48500726.7
+#   span end               28834975.4       48500847.9
 
 schema = 1
 id = "V3L2-duna-landing-loop"
 tier = "nightly"
-description = "Looped re-aimed Kerbin->Duna direct landing on duna-direct-landing-recorded (W1 landings step E2, todo REAIM-LATER-PIECE-TURN): the deorbit recording after the transfer holds a Duna conic and is turned with the arrival. From a Jumping Flea on the pad, map view through window 0's approach, SOI hold and park, then a far watch at Duna from before the deorbit through the touchdown with the flight tracer on, then on through window 1. Gates the landing turn ELIGIBLE line, the later-piece set switched on, the piece turned by the arrival's psi in both windows, and no map or flight anomaly from the approach to the touchdown."
+description = "Looped re-aimed Kerbin->Duna direct landing on duna-direct-landing-recorded (W1 landings step E2, todo REAIM-LATER-PIECE-TURN): the deorbit recording after the transfer holds a Duna conic and is turned with the arrival. From a Jumping Flea on the pad, map view through window 0's approach, the entry and the park, then a far watch at Duna from before the deorbit through the touchdown with the flight tracer on, then on through window 1. Gates the landing turn ELIGIBLE line, the later-piece set switched on, the piece turned by the arrival's psi in both windows, and no map or flight anomaly from the approach to the touchdown."
 instanceProfile = "stock-minimal"
 tags = ["V3L2", "reaim", "landing-turn", "later-piece", "loop-playback", "interplanetary",
         "duna", "map-render", "scene-map", "far-watch", "editor-route", "w1-landings"]
@@ -86,8 +86,8 @@ steps = [
   { cmd = "SetSetting", args = { name = "mapRenderTracing",   value = "true" }, expect = "OK" },
   # The heliocentric coast and the seam census.
   { cmd = "WarpToUT", args = { ut = "28770000", maxRate = "100000" }, expect = "OK", budget = 300 },
-  # Both ends of the wait beside Duna at 50x, 300 s to each side: the SOI entry 28,781,317.9 (the census reads
-  # the crossing there) and the instant the ship flies on, 28,793,570.7.
+  # Both ends of the clock's stand at 50x, 300 s to each side: 28,781,317.9, where only the clock stops, and
+  # the entry into Duna's space 28,793,569.3 (the census reads the crossing there).
   { cmd = "WarpToUT", args = { ut = "28781018", maxRate = "10000" },  expect = "OK", budget = 120 },
   { cmd = "WarpToUT", args = { ut = "28781618", maxRate = "50" },     expect = "OK", budget = 120 },
   { cmd = "WarpToUT", args = { ut = "28793270", maxRate = "10000" },  expect = "OK", budget = 120 },
@@ -139,17 +139,20 @@ required = [
   "\\[ReaimPlayback\\] member=[\\w-]+ window=1 landing turn engaged: psi=112\\.988deg .* gap=0\\.0m twoBodyGap=0\\.00[0-9]m ",
   # The departure turn (DepartureTurnLaneSyncTests holds numbers and patterns); the Kerbin edge
   # itself is not watched here (tracers off), V2 reads it on the same flight's orbits.
-  "departure turn engaged member=[\\w-]+ window=0 psiD=81\\.1[0-9]{2} left=0\\.[78][0-9] advance=1669[0-9]\\.[0-9]",
-  "departure turn engaged member=[\\w-]+ window=1 psiD=135\\.0[0-9]{2} left=0\\.[67][0-9] advance=608[0-9]\\.[0-9]",
+  "departure turn engaged member=[\\w-]+ window=0 psiD=81\\.0[78][0-9] left=0\\.[78][0-9] advance=1669[0-9]\\.[0-9]",
+  "departure turn engaged member=[\\w-]+ window=1 psiD=134\\.9[0-9]{2} left=0\\.[67][0-9] advance=609[0-9]\\.[0-9]",
+  # No wait at Duna: the path round the Sun arrives when the landing place has come round.
+  "landing place: member=[\\w-]+ window=0 way=arrives-later psi=54\\.7[78][0-9] wait=0\\.0 [^\\r\\n]*later=122[45][0-9]\\.",
+  "landing place: member=[\\w-]+ window=1 way=arrives-later psi=112\\.5[56][0-9] wait=0\\.0 [^\\r\\n]*later=324[23][0-9]\\.",
   # A landing may bend in mid-course too (T5 of plan-reaim-transfer-plane.md); Duna's corners are small,
   # so this one keeps one arc and says so.
   "transfer plane: member=[\\w-]+ window=0 legs=one reason=corners-small foldUT=NaN mid=0\\.00 arrive=0\\.0[0-9] depart=0\\.[78][0-9]",
   # The later piece, turned by the arrival's own angle in both windows, and drawn turned.
-  "\\[Reaim\\] later piece turned: piece=3d48ea63d91b4ef484fdb9936a438474 use=landing window=0 psi=54\\.7[89]",
-  "\\[Reaim\\] later piece turned: piece=3d48ea63d91b4ef484fdb9936a438474 use=landing window=1 psi=112\\.42",
+  "\\[Reaim\\] later piece turned: piece=3d48ea63d91b4ef484fdb9936a438474 use=landing window=0 psi=54\\.7[78]",
+  "\\[Reaim\\] later piece turned: piece=3d48ea63d91b4ef484fdb9936a438474 use=landing window=1 psi=112\\.5[56]",
   "re-aim later piece=[0-9]+ id=3d48ea63d91b4ef484fdb9936a438474 window=0 turned with the arrival",
   "\\[MapRenderTrace\\] seam-endpoint summary evaluated=1 outsideSoi=0",
-  # The edge itself: the ship waits ON Duna, so the crossing is clean at any warp (ArrivalHoldSeamTests flies these steps).
+  # The edge itself, at 50x (ArrivalHoldSeamTests flies these steps).
   "seam-crossing pid=\\d+ recId=[\\w-]+ cycle=[uo]0 from=Sun to=Duna verdict=clean ratio=0\\.00[0-5][0-9] [^\\r\\n]*readAt=frame reaimed=true",
   # The watch beside the ghost at Duna.
   # Entered while the orbit row plays between its conics (FARWATCH-REAIMED-LANDING-NEVER-FOLLOWS),
@@ -164,6 +167,7 @@ forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
   "landing turn not eligible reason=",
   "landing turn declined: member=[\\w-]+",
+  "landing place: member=[\\w-]+ window=[01] way=(edge-wait|turned-way-in)",
   "departure turn declined: member=[\\w-]+",
   "later piece not turned: ",
   "later pieces not switched on: ",

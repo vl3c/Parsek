@@ -11739,6 +11739,9 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "LSD-18-route-three-stations-docked-wait.toml": "tier=operator by the calibration discipline (live-proven 2026-12-23 `2026-12-23_1016`), NOT debt; todo ROUTES-FINISH-1-0-6 T2.6 on station-trio-recorded: a route A to B to C waits docked at B and docks at live C on both runs",
         "RDK-5-origin-redock-route.toml": "tier=operator by the calibration discipline (live-proven 2026-12-23 `2026-12-23_1025`), NOT debt; todo ROUTES-FINISH-1-0-6 T6.1 on bdock-origin-redock-recorded: two docks in a row at the start station are one visit, one Send moves 75 Ore",
         "RDK-6-station-flown-redock-route.toml": "tier=operator by the calibration discipline (live-proven 2026-12-23 `2026-12-23_1116`), NOT debt; todo ROUTES-FINISH-1-0-6 T6.6 on bdock-station-flown-recorded: a dock flown by the station joins that station's stop, one Send moves the net 15 Ore",
+        "RDK-7-split-stay-eva-undock.toml": "tier=operator by the calibration discipline (authored 2026-12-24, never flown, tag `pending-flight`), NOT debt; todo ROUTE-SPLIT-STAY-WINDOW-NEVER-CLOSED on bdock-second-dock-recorded: a kerbal goes out and comes back while docked, 50 LiquidFuel move, and the undock closes the dock's window three recordings back; owed: the first flight, then the ordinary promotion call",
+        "LX-3-loop-after-merged-refly.toml": "tier=operator by the calibration discipline (authored 2026-12-24, never flown, tag `pending-flight`), NOT debt; todo LOOP-TIMED-FROM-REPLACED-ATTEMPT on refly-split-crewed-merged: a mission with a merged Re-Fly is looped, its clock and its ghosts are the new attempt's and the Log shows one Launch and one Flown again row; owed: the first flight, then the ordinary promotion call",
+        "FW-39-far-watch-looped-dropped-stage.toml": "tier=operator by the calibration discipline (authored 2026-12-24, never flown, tag `pending-flight`), NOT debt; todo FAR-WATCH-LOOPED-DEBRIS-HELD-AT-END on bdock-relative-recorded: a far watch follows the booster a looped launch drops, on the loop's clock, for 32 s; owed: the first flight, then the ordinary promotion call",
         "LSD-17-route-orbital-f9-and-cold-load.toml": "tier=operator by the calibration discipline (live-proven 2026-12-23), NOT debt; todo ROUTES-FINISH-1-0-6 B10 (plan-routes-1-0-6 T5.10) on bdock-redock-transfer-recorded: a route between two orbiting stations loaded with F9 and through the main menu in the middle of a run, each delivery once",
         "RVR-30-route-window-trim-goto-watch.toml": "tier=operator by the calibration discipline (authored 2026-12-23, green the same day, tag `flown`), NOT debt; todo ROUTES-FINISH-1-0-6 B4 and B5 (plan-routes-1-0-6 T5.4, T5.5) on rover-relay-c-recorded: the Trim window's Apply, then the route row's Go to and Watch",
         "RVR-29-route-ended-at-earlier-stop.toml": "tier=operator by the calibration discipline (live-proven 2026-12-23), NOT debt; todo ROUTES-FINISH-1-0-6 B3 (plan-routes-1-0-6 T5.3) on depot-route-ground-stop-derived: a two-stop route trimmed at its end only runs twice to its first stop, nothing at the dropped one",
@@ -16679,8 +16682,8 @@ class AnomalyGroundTruthEnumerationTests(unittest.TestCase):
         # the contract - the membership is.
         self.assertEqual(
             [("unaccounted-drawn-recording", "Source/Parsek/MapRender/MapRenderProbe.cs:590"),
-             ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:864"),
-             ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:3039")],
+             ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:886"),
+             ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:3042")],
             list(hlib.ANOMALY_REASONS_RAISED_UNGATED),
             "the report-only instrument list changed - that is a calibration "
             "decision (defect signal vs instrument), not a bookkeeping edit")

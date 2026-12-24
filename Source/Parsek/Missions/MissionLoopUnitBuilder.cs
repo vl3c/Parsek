@@ -103,12 +103,13 @@ namespace Parsek
             IBodyInfo bodyInfo = null,
             TransitedBodyRotationMode transitedBodyRotationMode = TransitedBodyRotationMode.Tight,
             bool forceFaithful = false,
-            DockEventGraph dockGraph = null)
+            DockEventGraph dockGraph = null,
+            IReadOnlyList<RecordingSupersedeRelation> supersedes = null)
         {
             if (missions == null)
                 return GhostPlaybackLogic.LoopUnitSet.Empty;
 
-            Dictionary<string, int> indexById = MissionMemberWindows.BuildIndexById(committed);
+            Dictionary<string, int> indexById = MissionCountingFlight.BuildIndexById(committed, supersedes);
 
             var unitsByOwner = new Dictionary<int, GhostPlaybackLogic.LoopUnit>();
             var ownerByIndex = new Dictionary<int, int>();
@@ -122,7 +123,7 @@ namespace Parsek
 
                 if (!TryBuildMissionUnit(
                         mission, trees, committed, indexById, autoLoopIntervalSeconds, bodyInfo,
-                        transitedBodyRotationMode, forceFaithful, dockGraph, missions,
+                        transitedBodyRotationMode, forceFaithful, dockGraph, missions, supersedes,
                         out GhostPlaybackLogic.LoopUnit unit, out int[] memberArray))
                     continue;
 
@@ -193,17 +194,18 @@ namespace Parsek
             IBodyInfo bodyInfo,
             TransitedBodyRotationMode transitedBodyRotationMode,
             bool forceFaithful,
-            out GhostPlaybackLogic.LoopUnit unit)
+            out GhostPlaybackLogic.LoopUnit unit,
+            IReadOnlyList<RecordingSupersedeRelation> supersedes = null)
         {
             unit = default;
             if (mission == null || !mission.LoopPlayback)
                 return false;
-            Dictionary<string, int> indexById = MissionMemberWindows.BuildIndexById(committed);
+            Dictionary<string, int> indexById = MissionCountingFlight.BuildIndexById(committed, supersedes);
             // No dock graph: the route-delivery clock consumes the unit's TIMING, never its seam
             // markers (they are raised by the flight engine only), so this door stays marker-free.
             return TryBuildMissionUnit(
                 mission, trees, committed, indexById, autoLoopIntervalSeconds, bodyInfo,
-                transitedBodyRotationMode, forceFaithful, null, null, out unit, out int[] _);
+                transitedBodyRotationMode, forceFaithful, null, null, supersedes, out unit, out int[] _);
         }
 
         /// <summary>
@@ -227,6 +229,7 @@ namespace Parsek
             bool forceFaithful,
             DockEventGraph dockGraph,
             IReadOnlyList<Mission> allMissions,
+            IReadOnlyList<RecordingSupersedeRelation> supersedes,
             out GhostPlaybackLogic.LoopUnit unit,
             out int[] memberArray)
         {
@@ -258,7 +261,8 @@ namespace Parsek
             //      exclusions every window spans the whole vessel (no behavior change).
             var memberWindowByIndex = MissionMemberWindows.ComputeTrimmedMemberWindows(
                 view, compRoots, committed, mission.ExcludedIntervalKeys, indexById,
-                out int vesselWindowCount, out int skippedNotCommitted, mission.SpanStartFloorUT);
+                out int vesselWindowCount, out int skippedNotCommitted, mission.SpanStartFloorUT,
+                mission.RouteHiddenRecordingIds);
 
             // M-MIS-8: merge the included cross-tree PARTNER-JOURNEY members (the docked stretch
             // + the partner's post-undock offshoot, derived from the foreign controller's tree
@@ -272,6 +276,17 @@ namespace Parsek
                     mission, tree, trees, committed, indexById, memberWindowByIndex,
                     out int _, out int _);
             }
+
+            // Everything below times the flight that counts. The windows above needed the raw
+            // structure (its keys are the ones the mission stores); a replaced attempt's docks and
+            // legs would lend a station lock or a vessel line the loop never plays.
+            MissionCountingFlight counting = MissionCountingFlight.Of(tree, structure, supersedes);
+            tree = counting.Tree;
+            structure = counting.Structure;
+            if (counting.AnyReplaced)
+                ParsekLog.Verbose("Mission",
+                    $"MissionLoopUnit: mission='{mission.Name}' tree={tree.Id} leaves out " +
+                    $"replaced={counting.ReplacedIds.Count} for reflights={counting.Reflights.Count}");
 
             var memberIndices = new List<int>(memberWindowByIndex.Keys);
             if (memberIndices.Count == 0)
@@ -470,7 +485,7 @@ namespace Parsek
                 StationLockFocus routeFocus = trip?.DestinationFocus ?? StationLockFocus.None;
                 ConstraintExtraction extraction = ExtractPeriodicityConstraints(
                     view, compRoots, committed, mission.ExcludedIntervalKeys, bodyInfo,
-                    mission.SpanStartFloorUT, routeFocus);
+                    mission.SpanStartFloorUT, routeFocus, supersedes, mission.RouteHiddenRecordingIds);
                 departureExtraction = extraction;
                 stationConstraintState = ClassifyStationConstraintState(extraction, out emittedStationPid);
                 // The lock is focused only when the extraction was: a cross-parent route keeps
@@ -1008,7 +1023,7 @@ namespace Parsek
             for (int m = 0; m < memberIndices.Count; m++)
                 if (memberIndices[m] >= 0 && memberIndices[m] < committed.Count && committed[memberIndices[m]] != null)
                     members.Add(committed[memberIndices[m]]);
-            List<Recording> riders = CollectLoopRiders(committed, memberIndices, mission.TreeId);
+            List<Recording> riders = CollectLoopRiders(committed, memberIndices, tree);
             bool falls = fallMembers > 0;
             for (int r = 0; r < riders.Count && !falls; r++)
                 falls = GhostPlaybackLogic.HasPredictedDataPast(riders[r], spanEndUT + LoopTiming.BoundaryEpsilon);
@@ -1162,7 +1177,9 @@ namespace Parsek
                 turnedRiderIds: landing ? plan.LandingTurnRiderIds : null,
                 launchTurnDegreesForWindow: launch
                     ? window => Decision(window).DepartureTurnDeg : (Func<long, double>)null,
-                unturnedLaunchIsAligned: unturnedLaunchIsAligned);
+                unturnedLaunchIsAligned: unturnedLaunchIsAligned,
+                arrivesLaterSecondsForWindow: landing
+                    ? window => Decision(window).ArrivesLaterSeconds : (Func<long, double>)null);
         }
 
         /// <summary>The transfer member's window decisions, a default one for a window that is not re-aimed;
@@ -2628,7 +2645,7 @@ namespace Parsek
                     // (OrbitArrivalTurn.AirPass.cs), so every parking orbit there stays whole where the cadence
                     // has room for it (one that stays in orbit after a low pass: only where the turn takes it).
                     if (KeepLoiterAfterAirPassWhole(
-                            mission, structure, committed, memberIndices, transferMemberIndex, extraction, plan, destTrim,
+                            mission, tree, structure, committed, memberIndices, transferMemberIndex, extraction, plan, destTrim,
                             loiterCuts, launchSideCuts, transitedBodyRotationMode, phaseAnchorUT, spanStartUT,
                             spanEndUT, bodyInfo, effectiveCadence, span,
                             launchHoldEngaged ? launchHoldRotationPeriod : double.NaN,
@@ -3071,7 +3088,7 @@ namespace Parsek
                             if (tidx >= 0 && tidx < committed.Count && committed[tidx] != null)
                                 turnMembers.Add(committed[tidx]);
                         }
-                        List<Recording> turnRiders = CollectLoopRiders(committed, memberIndices, mission.TreeId);
+                        List<Recording> turnRiders = CollectLoopRiders(committed, memberIndices, tree);
                         IBodyInfo turnBodies = bodyInfo;
                         var turnInputs = new Parsek.Reaim.OrbitArrivalTurn.EligibilityInputs
                         {
@@ -3454,14 +3471,17 @@ namespace Parsek
             ICollection<string> excludedIntervalKeys,
             IBodyInfo bodyInfo,
             double spanStartFloorUT = -1.0,
-            StationLockFocus rendezvousFocus = default(StationLockFocus))
+            StationLockFocus rendezvousFocus = default(StationLockFocus),
+            IReadOnlyList<RecordingSupersedeRelation> supersedes = null,
+            ICollection<string> hiddenRecordingIds = null)
         {
             Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows = null;
             if (committed != null && bodyInfo != null)
                 memberWindows = MissionMemberWindows.ComputeTimingMemberWindows(
                     MissionMemberWindows.ComputeTrimmedMemberWindows(
-                        view, compRoots, committed, excludedIntervalKeys, null,
-                        out _, out _, spanStartFloorUT),
+                        view, compRoots, committed, excludedIntervalKeys,
+                        MissionCountingFlight.BuildIndexById(committed, supersedes),
+                        out _, out _, spanStartFloorUT, hiddenRecordingIds),
                     committed);
             return MissionPeriodicity.ExtractConstraints(view, memberWindows, committed, bodyInfo, rendezvousFocus);
         }
@@ -3480,6 +3500,7 @@ namespace Parsek
         /// set + their rotation/orbit periods, so a body-geometry change (e.g. a planet pack / a
         /// different save's universe) re-derives P and rebuilds the unit. Constant "none:" prefix
         /// when no mission loops, so toggling looping off still rebuilds to Empty exactly once.
+        /// A looping tree with a merged Re-Fly adds the supersede version and its rows.
         /// Pure: no Unity calls, no shared mutable state.
         /// </summary>
         internal static string BuildSignature(
@@ -3489,7 +3510,9 @@ namespace Parsek
             double autoLoopIntervalSeconds,
             IBodyInfo bodyInfo = null,
             TransitedBodyRotationMode transitedBodyRotationMode = TransitedBodyRotationMode.Tight,
-            bool forceFaithful = false)
+            bool forceFaithful = false,
+            IReadOnlyList<RecordingSupersedeRelation> supersedes = null,
+            int supersedeVersion = 0)
         {
             var ic = CultureInfo.InvariantCulture;
             var sb = new System.Text.StringBuilder(128);
@@ -3534,6 +3557,7 @@ namespace Parsek
                     AppendRouteNextStation(sb, m, bodyInfo);
                     AppendKnownTrip(sb, m);
                     AppendHiddenPartDigest(sb, m, ic);
+                    AppendHiddenRecordingDigest(sb, m);
                     // Sorted + joined so set order never perturbs the signature. The interval-level
                     // trim keys (ExcludedIntervalKeys) drive the unit's members + span, so fold
                     // them in (a start/end-trim change must rebuild).
@@ -3549,6 +3573,7 @@ namespace Parsek
                     RecordingTree loopTree = FindTree(trees, m.TreeId);
                     sb.Append((loopTree?.BranchPoints?.Count ?? 0).ToString(ic)).Append('/');
                     sb.Append((loopTree?.Recordings?.Count ?? 0).ToString(ic)).Append('#');
+                    MissionCountingFlight.AppendSignature(sb, loopTree, supersedes, supersedeVersion);
 
                     // M-MIS-8: included cross-tree dock links change the unit's members (the
                     // partner journey joins from a FOREIGN tree), so fold the sorted link ids
@@ -3573,6 +3598,7 @@ namespace Parsek
                                 sb.Append(other.Id ?? "").Append(':');
                                 sb.Append((other.BranchPoints?.Count ?? 0).ToString(ic)).Append('/');
                                 sb.Append((other.Recordings?.Count ?? 0).ToString(ic)).Append(',');
+                                MissionCountingFlight.AppendSignature(sb, other, supersedes, supersedeVersion);
                             }
                         }
                         sb.Append('#');
@@ -3666,6 +3692,17 @@ namespace Parsek
                 sb.Append('~');
             }
             sb.Append('|');
+        }
+
+        // The recordings a route-owned mission keeps out of its loop (RouteHiddenRecordingIds), sorted.
+        // Nothing for a mission that hides none, which keeps its signature byte-identical.
+        private static void AppendHiddenRecordingDigest(System.Text.StringBuilder sb, Mission mission)
+        {
+            if (mission.RouteHiddenRecordingIds == null || mission.RouteHiddenRecordingIds.Count == 0)
+                return;
+            var ids = new List<string>(mission.RouteHiddenRecordingIds);
+            ids.Sort(StringComparer.Ordinal);
+            sb.Append("HR:").Append(string.Join(",", ids)).Append('|');
         }
 
         /// <summary>
@@ -4260,10 +4297,11 @@ namespace Parsek
         /// re-aimed, so the orbit-arrival turn reads them (OrbitArrivalTurn reason
         /// <c>debris-at-target</c>), and the landing turn classifies each one
         /// (OrbitArrivalTurn.ClassifyLandingRider: an unlinked one at the target declines it,
-        /// <c>debris-unlinked</c>). Pure.
+        /// <c>debris-unlinked</c>). <paramref name="tree"/> is the counting tree, so the stages of a
+        /// replaced attempt are no riders. Pure.
         /// </summary>
         internal static List<Recording> CollectLoopRiders(
-            IReadOnlyList<Recording> committed, IReadOnlyList<int> memberIndices, string treeId)
+            IReadOnlyList<Recording> committed, IReadOnlyList<int> memberIndices, RecordingTree tree)
         {
             var riders = new List<Recording>();
             if (committed == null)
@@ -4278,8 +4316,9 @@ namespace Parsek
                 if (cr == null || members.Contains(ci))
                     continue;
                 bool linked = cr.LoopSyncParentIdx >= 0 && members.Contains(cr.LoopSyncParentIdx);
-                bool treeDebris = cr.IsDebris && !string.IsNullOrEmpty(treeId)
-                    && string.Equals(cr.TreeId, treeId, StringComparison.Ordinal);
+                bool treeDebris = cr.IsDebris && !string.IsNullOrEmpty(tree?.Id)
+                    && string.Equals(cr.TreeId, tree.Id, StringComparison.Ordinal)
+                    && cr.RecordingId != null && tree.Recordings.ContainsKey(cr.RecordingId);
                 if (linked || treeDebris)
                     riders.Add(cr);
             }

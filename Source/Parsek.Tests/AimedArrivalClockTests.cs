@@ -1,0 +1,182 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Parsek.MapRender;
+using Parsek.Reaim;
+using Xunit;
+
+namespace Parsek.Tests
+{
+    /// <summary>
+    /// What every surface reads while the ship of a later arrival flies on and the loop clock stands: one
+    /// lead for the ship, none for what it left behind, one map offset and one line over the whole leg. The
+    /// flight itself is held by <see cref="ArrivalHoldSeamTests"/> and <see cref="ReaimResolverStockOrbitTests"/>.
+    /// </summary>
+    [Collection("Sequential")]
+    public class AimedArrivalClockTests : IDisposable
+    {
+        private readonly StockReaimBodies stock;
+        private readonly GhostPlaybackLogic.LoopUnit unit;
+        private readonly Recording ship;
+        private readonly GhostPlaybackLogic.LoopUnitSet units;
+        private readonly double entry, later;
+
+        public AimedArrivalClockTests()
+        {
+            Reset();
+            ParsekLog.SuppressLogging = true;
+            stock = new StockReaimBodies();
+            unit = DepartureTurnLaneSyncTests.Unit("duna-direct-landing-recorded", 0.0, out ship, trueWindows: true);
+            units = new GhostPlaybackLogic.LoopUnitSet(
+                new Dictionary<int, GhostPlaybackLogic.LoopUnit> { { unit.OwnerIndex, unit } },
+                unit.MemberIndices.ToDictionary(i => i, i => unit.OwnerIndex));
+            later = unit.ArrivalTurnSource.ArrivesLaterSeconds(0);
+            entry = unit.PhaseAnchorUT + GhostPlaybackLogic.CompressSpanUT(unit.ArrivalHoldAtUT, unit.LoiterCuts) - unit.SpanStartUT;
+            Assert.InRange(later, 12000.0, 12500.0);
+        }
+
+        public void Dispose()
+        {
+            stock.Dispose();
+            Reset();
+        }
+
+        private static void Reset()
+        {
+            ReaimPlaybackResolver.Shared.ResetForTesting();
+            GhostPlaybackLogic.ResetForTesting();
+            ParsekLog.ResetTestOverrides();
+            OptimizerRepeatPassSweepTests.Reset();
+        }
+
+        private double LoopUT(double live)
+        {
+            Assert.True(GhostPlaybackLogic.TryComputeUnitLoopUT(unit, live, out double loopUT, out long window));
+            Assert.Equal(0, window);
+            return loopUT;
+        }
+
+        private OrbitSegment SunLeg(double loopUT)
+        {
+            Assert.True(ReaimPlaybackResolver.Shared.TryResolveWindowSegments(
+                unit.ResolveReaimMemberKey(ship.RecordingId, ship.OrbitSegments), ship.OrbitSegments,
+                unit.ReaimPlan.Value, unit.ReaimSchedule.Value, 0, out List<OrbitSegment> legs, out _));
+            return legs[TrajectoryMath.FindOrbitSegmentIndex(legs, loopUT)];
+        }
+
+        // catches: an icon that runs off its line or a line that stops short of the planet while the ship flies
+        // the last hours of its trip, and an offset that is stored anew each frame.
+        [Fact]
+        public void TheMap_HasOneOffsetAndOneLine_OverTheWholeLeg()
+        {
+            double Shift(double live) => GhostMapPresence.ResolveMapLoopEpochShift(unit.TransferMemberIndex, ship,
+                GhostMapPresence.TrackingStationGhostSource.Segment, live, LoopUT(live), units);
+            double before = Shift(entry - 5000.0);
+            foreach (double at in new[] { -5000.0, -2.0, -0.5, 0.0, 1.0, later / 2.0, later - 1e-3 })
+            {
+                double live = entry + at, loopUT = LoopUT(live), shift = Shift(live);
+                OrbitSegment leg = SunLeg(loopUT);
+                Assert.Equal("Sun", leg.bodyName);
+                Assert.InRange(shift - before, -1e-5, 1e-5);
+                double start = leg.startUT + shift, end = leg.endUT + shift;
+                Assert.True(GhostPlaybackLogic.TryWidenCoastHoldBounds(
+                    unit.TransferMemberIndex, leg, live, loopUT, units, ref start, ref end));
+                Assert.InRange(end - (entry + later), -1e-3, 1e-3);
+                Assert.InRange(live, start, end);
+            }
+            // Past the edge the offset has the whole wait in it and nothing is widened.
+            double past = entry + later + 10.0, a = 0.0, b = 1.0;
+            Assert.InRange(Shift(past) - before - later, -1e-3, 1e-3);
+            OrbitSegment target = SunLeg(LoopUT(past));
+            Assert.Equal(unit.ReaimPlan.Value.TargetBody, target.bodyName);
+            Assert.False(GhostPlaybackLogic.TryWidenCoastHoldBounds(
+                unit.TransferMemberIndex, target, past, LoopUT(past), units, ref a, ref b));
+        }
+
+        // catches: a stage left on an orbit of its own round the Sun drawn hours ahead, and a lead read for an
+        // instant the clock does not show.
+        [Fact]
+        public void OnlyTheShipThatArrives_FliesOn()
+        {
+            double live = entry + later / 2.0, loopUT = LoopUT(live);
+            Assert.Equal(unit.ArrivalHoldAtUT - GhostPlaybackLogic.AimedArrivalStandSeconds, loopUT);
+            Assert.InRange(GhostPlaybackLogic.ComputeUnitMemberCoastLeadSeconds(unit, live, loopUT, ship) - later / 2.0, 0.99, 1.01);
+            var stage = new Recording { RecordingId = "stage", OrbitSegments = ship.OrbitSegments.ToList() };
+            Assert.True(GhostPlaybackLogic.MemberFliesOrbitAt(stage, loopUT));
+            Assert.Equal(0.0, GhostPlaybackLogic.ComputeUnitMemberCoastLeadSeconds(unit, live, loopUT, stage));
+            Assert.Equal(0.0, GhostPlaybackLogic.ComputeUnitMemberCoastLeadSeconds(unit, live, loopUT - 5.0, ship));
+            foreach (double at in new[] { -2.0, later + 1e-3 })
+                Assert.Equal(0.0, GhostPlaybackLogic.ComputeUnitCoastLeadSeconds(unit, entry + at, LoopUT(entry + at)));
+        }
+
+        // catches: a trip recorded on a path that leaves the Sun, whose map icon (it asks with the recording) stood
+        // still while the ghost (it asks with the window's own closed path) flew on.
+        [Fact]
+        public void AShipRecordedOnAnOpenPath_FliesOnOnTheMapToo()
+        {
+            double live = entry + later / 2.0, loopUT = LoopUT(live);
+            var open = new Recording { RecordingId = ship.RecordingId, OrbitSegments = ship.OrbitSegments.ToList() };
+            int at = TrajectoryMath.FindOrbitSegmentIndex(open.OrbitSegments, loopUT);
+            OrbitSegment leg = open.OrbitSegments[at];
+            leg.eccentricity = 1.001;
+            leg.semiMajorAxis = -1.36e13;
+            open.OrbitSegments[at] = leg;
+            Assert.False(GhostPlaybackLogic.MemberFliesOrbitAt(open, loopUT));
+            Assert.Equal(GhostPlaybackLogic.ComputeUnitMemberCoastLeadSeconds(unit, live, loopUT, ship),
+                GhostPlaybackLogic.ComputeUnitMemberCoastLeadSeconds(unit, live, loopUT, open));
+        }
+
+        // catches: the icon placed for one frame on the orbit round the Sun by the clock of the target's leg, a
+        // whole wait of the ship's way off (V3L2 2026-12-24_0300, 88,000 km).
+        [Fact]
+        public void AtTheEdge_LastFramesOrbitIsNotDrawnOnTheNewClock()
+        {
+            const uint pid = 4242;
+            double before = entry + later - 5.0, past = entry + later + 5.0;
+            OrbitSegment sun = SunLeg(LoopUT(before)), target = SunLeg(LoopUT(past));
+            double Shift(double live) => GhostMapPresence.ResolveMapLoopEpochShift(unit.TransferMemberIndex, ship,
+                GhostMapPresence.TrackingStationGhostSource.Segment, live, LoopUT(live), units);
+            bool Seeded(int frame) => ShadowRenderDriver.TryGetFreshStockConicSeed(pid, frame, out _, out _);
+            void Seed() => ShadowRenderDriver.SetStockConicSeedForTesting(pid, 10, sun, sun.bodyName);
+            ShadowRenderDriver.Reset();
+            try
+            {
+                Seed();
+                Assert.True(ShadowRenderDriver.DropStockConicSeedOfAnotherClock(pid, 11, target, Shift(before), Shift(past)));
+                Assert.False(Seeded(11));
+                // One clock over both legs, and a clock that moves on one leg: the seed stays.
+                Seed();
+                Assert.False(ShadowRenderDriver.DropStockConicSeedOfAnotherClock(pid, 11, target, Shift(before), Shift(before)));
+                Assert.False(ShadowRenderDriver.DropStockConicSeedOfAnotherClock(pid, 11, sun, Shift(before), Shift(past)));
+                // This frame's own seed is never dropped.
+                Assert.False(ShadowRenderDriver.DropStockConicSeedOfAnotherClock(pid, 10, target, Shift(before), Shift(past)));
+                Assert.True(Seeded(11));
+            }
+            finally { ShadowRenderDriver.Reset(); }
+        }
+
+        // catches: the drop moved behind the drive call that reads the seed.
+        [Fact]
+        public void TheMapOrbit_DropsTheSeedBeforeItIsDriven()
+        {
+            string body = SourceTextCache.ReadAllText(System.IO.Path.Combine(
+                AppContext.BaseDirectory, "..", "..", "..", "..", "..", "Source", "Parsek", "Ghost", "GhostMapPresence.ProtoVesselLifecycle.cs"));
+            body = body.Substring(body.IndexOf("private static void ApplyOrbitToVessel(", StringComparison.Ordinal));
+            int drop = body.IndexOf("DropStockConicSeedOfAnotherClock(", StringComparison.Ordinal);
+            int store = body.IndexOf("ghostOrbitEpochShift[vessel.persistentId] = ", StringComparison.Ordinal);
+            int drive = body.IndexOf("vessel.orbitDriver.updateFromParameters();", StringComparison.Ordinal);
+            Assert.True(0 < drop && drop < store && store < drive);
+        }
+
+        // catches: the arrival probe reading the drawn leg where it was recorded to end, hours before the planet.
+        [Fact]
+        public void TheArrival_IsReadWhereTheLegEnds()
+        {
+            foreach (double at in new[] { -1e6, -10.0, later / 2.0 })
+                Assert.Equal(later, GhostPlaybackLogic.ArrivesLaterSecondsAt(unit, entry + at, unit.ArrivalHoldAtUT));
+            Assert.Equal(0.0, GhostPlaybackLogic.ArrivesLaterSecondsAt(unit, entry, unit.ReaimPlan.Value.RecordedDepartureUT));
+            Assert.True(GhostPlaybackLogic.TryResolveLiveUTAtLoopUT(unit, entry - 1e5, unit.ArrivalHoldAtUT, out double live));
+            Assert.InRange(live - (entry + later), -0.01, 0.01);
+        }
+    }
+}
