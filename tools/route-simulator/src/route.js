@@ -820,7 +820,7 @@ function waitsFor(l) {
   return [{ T: c.P, by: [c.k1 || c.b1, c.k2 || c.b2] }, ...(k ? of([...k.C1, ...k.C2]) : [])];
 }
 // For a route R and its ships Q (runsNew): what sets the time between two launches, which is the rarest of all it waits for, and what comes of
-// it. between: the places and bodies; beat: how often they line up; gap: how often a ship leaves; flight: how long one takes (all in
+// it. between: the places and bodies; also: what else has to be in place on that trip; beat: how often they line up; gap: how often a ship leaves; flight: how long one takes (all in
 // seconds, on average); every: each how many-th time is used; longer: one flight takes longer than the beat; ships: under way at the same time at
 // most; trip: which trip of the route it is; rare: a ship took the cheapest path of 30 years. When a ship can leave at any time between is
 // empty and beat is 0. gap can be shorter than beat: circling, or an aimed path, makes more launches fit.
@@ -833,6 +833,7 @@ function reason(R, Q) {
     w = all.reduce((a, b) => (a && a.T >= b.T ? a : b), null);
   return {
     between: w ? w.by : [],
+    also: w ? [...new Set(all.filter((q) => q.trip == w.trip).flatMap((q) => q.by))].filter((q) => !w.by.includes(q)) : [],
     beat: w ? w.T : 0,
     trip: w ? w.trip : -1,
     gap,

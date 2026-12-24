@@ -3841,7 +3841,7 @@ function waitsFor(l) {
   return [{ T: c.P, by: [c.k1 || c.b1, c.k2 || c.b2] }, ...(k ? of([...k.C1, ...k.C2]) : [])];
 }
 // For a route R and its ships Q (runsNew): what sets the time between two launches, which is the rarest of all it waits for, and what comes of
-// it. between: the places and bodies; beat: how often they line up; gap: how often a ship leaves; flight: how long one takes (all in
+// it. between: the places and bodies; also: what else has to be in place on that trip; beat: how often they line up; gap: how often a ship leaves; flight: how long one takes (all in
 // seconds, on average); every: each how many-th time is used; longer: one flight takes longer than the beat; ships: under way at the same time at
 // most; trip: which trip of the route it is; rare: a ship took the cheapest path of 30 years. When a ship can leave at any time between is
 // empty and beat is 0. gap can be shorter than beat: circling, or an aimed path, makes more launches fit.
@@ -3854,6 +3854,7 @@ function reason(R, Q) {
     w = all.reduce((a, b) => (a && a.T >= b.T ? a : b), null);
   return {
     between: w ? w.by : [],
+    also: w ? [...new Set(all.filter((q) => q.trip == w.trip).flatMap((q) => q.by))].filter((q) => !w.by.includes(q)) : [],
     beat: w ? w.T : 0,
     trip: w ? w.trip : -1,
     gap,
@@ -5155,66 +5156,74 @@ function how() {
       .join("") +
     "</tbody>";
 }
-// ---- one sentence that says why the time between two deliveries is what it is. All of it is here: when the rules (route.js) give a
-// reason with the route, that one is shown.
-// what has to come round again before a trip can start: [seconds, in words], or nothing when it can leave at any time
-function beat(l) {
-  const { c, X, Y } = l,
-    from = cap(nm(X)),
-    lap = (w) => (Math.abs(w) < 1e-9 * Math.abs(X.o.w) ? 0 : TAU / Math.abs(w));
-  let t = 0,
-    say = "";
-  if (l.kind == "hop") return null;
-  if (l.kind == "cross" && c.turn) {
-    if (!c.still) t = c.P;
-    say = `${c.k1 ? The(c.k1) : from} and ${c.k2 ? the(c.k2) : nm(Y)} line up`;
-  } else if (l.kind == "same") {
-    if (turns(l) && !on(l, "dep") && !on(l, "arr")) t = lap(X.o.w - Y.o.w);
-    say = X.g ? `${cap(nm(Y))} passes over ${nm(X)}` : `${from} passes the place where the way down to ${nm(Y)} begins`;
-  } else if (!deep(l) && !on(l, "dep")) {
-    t = lap(X.o.w - TAU / O[c.k1 || c.k2].T);
-    say = c.k2 ? `${from} and ${the(c.k2)} line up` : `${from} is on the right side of ${the(c.k1)}`;
-  }
-  return t && t < LONG * 1e3 ? [t, say] : null;
+// ---- one sentence that says why the time between two deliveries is what it is. For the ideal rules it only puts into words what reason()
+// in route.js says, so it cannot differ from the rules.
+// what lines up on trip l, in words. by: the places and bodies, as reason() gives them
+const placeName = (q) => (typeof q == "string" ? the(q) : nm(q));
+function lineUp(l, by) {
+  const [a, b] = by.map(placeName);
+  if (l.kind == "same" && !b) return `${cap(a)} stands right for a ship in the low orbit`;
+  if (l.kind == "same" && l.X.g) return `${cap(b)} passes over ${a}`;
+  if (l.kind == "same" && l.Y.g) return `${cap(a)} passes the place where the way down to ${b} begins`;
+  return b ? `${cap(a)} and ${b} line up` : `${cap(a)} is in the right place`;
 }
+// the sentence about the ships that are under way at once, or nothing when it is one at a time. Where all of Q are, there are more than Q shows
+function atOnce(Q, flight, gap) {
+  const n = Math.max(...Q.map((r, i) => 1 + Q.slice(Math.max(0, i - 40), i).filter((z) => z.end > r.L + 1).length)),
+    all = n == Q.length ? Math.max(n, Math.ceil(flight / gap)) : n;
+  return n > 1 ? ` One flight takes ${dur(flight)}, so up to ${all} ${loop() ? "copies" : "ships"} are under way at once.` : "";
+}
+const nth = (n) => (n == 2 ? "second" : n == 3 ? "third" : n + "th");
 function whyBetween(R, Q, old) {
-  if (!old && typeof R.reason == "string") return R.reason;
   if (Q.length < 2) return "";
   const c = cad(Q),
     tot = Q.reduce((a, r) => a + r.end - r.L, 0) / Q.length,
-    under = 1 + Math.max(...Q.map((r, i) => Q.slice(Math.max(0, i - 40), i).filter((z) => z.end > r.L + 1).length)),
-    flight = ` One flight takes ${dur(tot)}`,
-    many1 = under > 1 ? `${flight}, so up to ${under} ${loop() ? "copies" : "ships"} are under way at once.` : "",
-    F = R.legs[R.cr],
-    tour = R.legs.find((l) => l.tour);
-  if (tour) {
+    many = atOnce(Q, tot, c),
+    one = loop() ? "copy" : "ship";
+  if (old) return whyOld(R, c, tot, many);
+  const w = reason(R, Q),
+    l = R.legs[w.trip],
+    T = l && l.tour;
+  if (T) {
     const g = gaps(Q),
-      q = tour.tour.q.map(the);
+      q = T.q.map(the);
     return (
-      (tour.tour.M
-        ? `${The(q[0])} and ${q[1]} line up every ${dur(tour.c.P)}, but only some of those windows reach ${list(tour.tour.M.map(the))} from nearly the same side.`
-        : `${list(q.map((b, i) => (i ? b : cap(b))))} line up closely enough ${Math.max(...g) > 1.5 * Math.min(...g) ? "only now and then" : "every " + dur(cad(Q))}.`) +
-      (tour.tour.L.some((w) => w.c > 10 || w.p > 1000) ? " When they do not within 20 years, the best launch of those years is flown." : "") +
-      many1
+      (T.M
+        ? `${The(q[0])} and ${q[1]} line up every ${dur(l.c.P)}, but only some of those windows reach ${list(T.M.map(the))} from nearly the same side.`
+        : `${list(q.map((b, i) => (i ? b : cap(b))))} line up closely enough ${Math.max(...g) > 1.5 * Math.min(...g) ? "only now and then" : "every " + dur(c)}.`) +
+      (T.L.some((w) => w.c > 10 || w.p > 1000) ? " When they do not within 20 years, the best launch of those years is flown." : "") +
+      many
     );
   }
-  // between which two bodies a window comes, else what the first trip waits for
-  const l = old ? (F && F.c.anc == "Sun" && F.c.turn ? F : oldTurned(R) ? R.legs.find((l) => l.kind == "same") : null) : R.legs[Math.max(0, R.wi)],
-    b = l && (old && l.kind == "same" ? [oldTurned(R), beat({ ...l, dep: false, arr: false })[1]] : beat(l)),
-    windows = l && l.kind == "cross" && l.c.turn,
-    k = b && c / b[0],
-    nth = (n) => (n == 2 ? "second" : n == 3 ? "third" : n + "th");
-  const far = !old && R.legs.find((l) => l.kind == "cross" && l.c.turn && !l.c.still && l.c.P > 20 * KY);
-  if (far) return `${beat(far)[1]} only every ${dur(far.c.P)}. A ship that would wait longer than ${[far.c.k1, far.c.k2].some((n) => O[n].T > FAR_OUT * KY) ? 30 : 20} years flies the best path of those years.${many1}`;
-  if (b && (windows || k < 3.5)) {
-    const moons = windows && !old ? [l.c.m1 && outer(l.c.C1).m, l.c.m2 && !l.via && outer(l.c.C2).m].filter(Boolean).map(the) : [];
-    return (
-      `${b[1]} every ${dur(b[0])}.` +
-      (moons.length ? ` ${cap(list(moons))} ${moons.length > 1 ? "have" : "has"} to be in the right place too.` : "") +
-      (k > 1.5 ? `${flight}, so ${Math.abs(k - Math.round(k)) < 0.1 ? "every" : "about every"} ${nth(Math.round(k))} time is used.` : many1 || (Math.abs(k - 1) < 0.06 ? ` One ${loop() ? "copy" : "ship"} flies each time.` : ` With the waits that makes ${dur(c)} on average.`))
-    );
+  if (!w.between.length) return `A ${one} can leave at any time.${many || ` One flight takes ${dur(tot)}, and the next ${one} leaves when it is done.`}`;
+  const say = lineUp(l, w.between);
+  if (w.beat > RARE) return `${say} only every ${dur(w.beat)}. A ${one} that would wait longer than ${YEARS / KY} years flies the best path of those years.${many}`;
+  const k = c / w.beat,
+    also = w.also.length ? ` ${cap(list(w.also.map(placeName)))} ${w.also.length > 1 ? "have" : "has"} to be in the right place too.` : "",
+    start = `${say} every ${dur(w.beat)}.${also}`;
+  if (R.nth > 1) return `${start} One flight takes ${dur(tot)}. At most ${MOST} ${loop() ? "copies" : "ships"} are sent at the same time (proposed), so only every ${nth(Math.max(R.nth, Math.round(k)))} time is used.`;
+  if (many) return start + (k < 0.7 ? " Several launches fit around each of these moments." : "") + many;
+  if (k > 3.5) return `${start} One flight takes ${dur(tot)}, and the next ${one} leaves as soon as it can after that.`;
+  if (k > 1.5) return `${start} One flight takes ${dur(tot)}, so ${Math.abs(k - Math.round(k)) < 0.1 ? "every" : "about every"} ${nth(Math.round(k))} time is used.`;
+  if (Math.abs(k - 1) < 0.06) return `${start} One ${one} flies each time.`;
+  return k > 1
+    ? `${start} With the ${dur(tot)} of a flight that makes ${dur(c)} on average.`
+    : `${start} ${l.kind == "cross" && !on(l, "arr") && !on(l, "dep") ? "The path can be aimed a little" : "The ship can circle for the rest"}, so more launches fit.`;
+}
+// the same for today's game. c: the time between deliveries, tot: of one flight, many: the sentence about ships under way at once
+function whyOld(R, c, tot, many) {
+  const F = R.legs[R.cr],
+    l0 = R.legs[0],
+    pass = oldTurned(R),
+    time = F && F.c.anc == "Sun" && F.c.turn ? [F.c.P, lineUp(F, [F.c.k1 || F.X, F.c.k2 || F.Y])] : pass ? [pass, lineUp({ kind: "same", X: R.P[0], Y: R.P[1] }, [R.P[0], R.P.find((p) => !p.g)])] : null;
+  if (time) {
+    const k = c / time[0],
+      start = `${time[1]} every ${dur(time[0])}.`;
+    if (many) return start + many;
+    if (k > 1.5) return `${start} One flight takes ${dur(tot)}, so ${Math.abs(k - Math.round(k)) < 0.1 ? "every" : "about every"} ${nth(Math.round(k))} time is used.`;
+    return start + (Math.abs(k - 1) < 0.06 ? " One ship flies each time." : ` With the waits that makes ${dur(c)} on average.`);
   }
-  if (old && !(R.cr < 0 && R.legs[0].kind == "same" && !R.legs[0].X.g && !R.legs[0].Y.g) && R.legs.some((l) => l.kind != "hop")) {
+  if (!(R.cr < 0 && l0.kind == "same" && !l0.X.g && !l0.Y.g) && R.legs.some((l) => l.kind != "hop")) {
     // today every one of these has to be back where the recording had it (runsOld)
     const X = R.P[0],
       st = R.P.find((p, i) => i && !p.g && p.o != X.o),
@@ -5228,13 +5237,10 @@ function whyBetween(R, Q, old) {
       ? `${cap(list([...new Set(a)]))} ${a.length > 2 ? "all" : "both"} have to be back at their recorded places at the same time.`
       : `${cap(a[0])} has to be back at its recorded place.`;
   }
-  if (under > 1) return many1.trim();
+  if (many) return many.trim();
   const idle = c - tot,
     ends = `it has ${R.P[R.P.length - 1].g ? "landed" : "docked"}`;
-  return (
-    `One ${loop() ? "copy" : "ship"} at a time, and a flight takes ${dur(tot)}. The next one leaves ` +
-    (idle > 0.08 * c ? `${dur(idle)} on average after ${ends}, when everything fits again.` : `when ${ends}.`)
-  );
+  return `One ship at a time, and a flight takes ${dur(tot)}. The next one leaves ${idle > 0.08 * c ? `${dur(idle)} on average after ${ends}, when everything fits again.` : `when ${ends}.`}`;
 }
 // How much more a launch burns than the recorded flight to leave for its first planet, m/s. The path past other planets is another
 // one in every launch, and no fuel is charged for that, so the page has to say it.
