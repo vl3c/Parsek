@@ -576,6 +576,13 @@ geometry source (`IStationGeometrySource`), after the extraction, with one live 
 
 ### 5.6 Looped docking to another mission's live station: owner decisions (2026-12-10)
 
+**Replaced for loops by the owner on 2026-12-24 (11:08, 11:16 and 11:17Z), not built yet:** the stop of Q2 and
+of 5.8, and "docks and disappears" of Q4. A loop is timed to the real station and docks with it while that one still flies where the
+recording left it; when it was moved or is gone the loop goes on with a ghost of the station, without a wait, a stop or a message. Near the
+station the ship is drawn relative to it coming, docked and going, and then flies on to its end. A supply route keeps the hold (5.9): it
+needs the real station, because the cargo has to arrive there. The rule and its cases: "Ghosts for loops, real ships for routes" in
+`route-and-loop-rules.md`. What follows describes what is built.
+
 The owner's request of 2026-12-10 (todo LOOPED-DOCK-LIVE-STATION): a looped launch that docks
 with a station launched by another mission launches when the live station and the launch site
 line up as recorded, the way a moon mission waits for its moon. Decided:
@@ -715,6 +722,8 @@ section records only how it hangs off the station lock.
   scan of the live vessels is Guid compares and allocates nothing.
 
 ### 5.8 The loop stops while the station is off its orbit (step 6)
+
+To be replaced for loops (owner, 2026-12-24, see the top of 5.6): the loop goes on with a ghost of the station.
 
 A looped mission that meets one station outside it loops only while the live station still
 passes the recorded meeting point. When the lock of 5.5 reads the station `NotMatched` (class

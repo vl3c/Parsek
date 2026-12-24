@@ -133,6 +133,7 @@ function build(stops, back, wl = waits(stops), at = null) {
       asThen(c.C1, l.G0);
       asThen(c.C2, l.E0);
       c.done = null; // the moons are timed by this flight from here on
+      if (c.turn && !l.tour) c.tof = l.E0 - l.G0;
       if (l.tour) {
         const z = l.tour.rec;
         l.s0 = (l.G0 = z[0]) - X.up;
@@ -334,7 +335,13 @@ function ownTrip(l, due, D, A, any) {
     };
   if (!C.length) {
     const G = X.g && D ? a + part(facing(l, X, a) - place(l, X, a)) / (TAU / (4 * X.o.quarter) - TAU / m.T) : a;
-    return out(G, G + c.tau, 0);
+    const r = out(G, G + c.tau, 0);
+    if (!A || !Y.g || clockless(l, Y)) return r;
+    // It may leave at any time and circles until its landing place comes round. A start from which no circling is left may land sooner.
+    const d = Y.o.w - TAU / m.T,
+      wait = d > 0 ? until(place(l, Y, G + c.tau) - facing(l, Y, G + c.tau), d) + 1 : 0,
+      q = wait && out(G + wait, G + wait + c.tau, 0);
+    return q && q.dock < r.dock - 1 ? q : r;
   }
   const { p, T } = outer(C),
     aims = !rec && X.o.no ? ((l.aims = l.aims || {})[[D, A]] = l.aims[[D, A]] || new Map()) : new Map(), // the same for every ship
@@ -424,7 +431,8 @@ function turnedOut(l, c) {
   const M = c.C2.length ? outer(c.C2) : null,
     // the moment near e when the target is in place
     snap = (e) => (M ? settle(c.C2, e + near(M.p - e, M.T)) : e),
-    cost = (g, e) => (e > g + 0.3 * c.tau && Math.abs(cornerOut(l, g, e)) <= OUTMOST ? trip(c, g, e) : Infinity);
+    cost = (g, e) => (e > g + 0.3 * c.tau && Math.abs(cornerOut(l, g, e)) <= OUTMOST ? trip(c, g, e) : Infinity),
+    off = (g, e) => offTime(c, [0, e, g]);
   return {
     ...c,
     done: null,
@@ -434,16 +442,25 @@ function turnedOut(l, c) {
       // the ground stands right again after one turn against the planet's way round the Sun, so half of that is far enough
       const far = Math.PI / Math.abs(l.X.o.w - TAU / O[l.X.b].T),
         w = Math.max(far, 0.2 * c.tau);
-      let b = [Infinity, e, g];
-      const at = (g, e) => {
-        const z = snap(e),
-          q = cost(g, z);
-        if (q < b[0]) b = [q, z, g];
+      // the cheapest one of all, and the cheapest one that takes about as long as the recorded flight (G7)
+      const search = (ok) => {
+        let b = [Infinity, e, g];
+        const at = (g, e) => {
+          const z = snap(e),
+            q = ok(g, z) ? cost(g, z) : Infinity;
+          if (q < b[0]) b = [q, z, g];
+        };
+        for (let i = -30; i <= 30; i++) for (let k = -30; k <= 30; k++) at(g + (i * far) / 30, e + (k * w) / 30);
+        for (let s = w / 30; s > 60; s /= 2) {
+          const [, e, g] = b;
+          for (let i = -2; i <= 2; i++) for (let k = -2; k <= 2; k++) at(g + (i * s) / 2, e + (k * s) / 2);
+        }
+        return b;
       };
-      for (let i = -30; i <= 30; i++) for (let k = -30; k <= 30; k++) at(g + (i * far) / 30, e + (k * w) / 30);
-      for (let s = w / 30; s > 60; s /= 2) {
-        const [, e, g] = b;
-        for (let i = -2; i <= 2; i++) for (let k = -2; k <= 2; k++) at(g + (i * s) / 2, e + (k * s) / 2);
+      let b = search(() => true);
+      if (off(b[2], b[1]) > NEAR) {
+        const n = search((g, e) => off(g, e) <= NEAR);
+        if (n[0] <= mayCost(c, b[0])) b = n;
       }
       return b[0] < Infinity ? b : null;
     },
@@ -486,6 +503,7 @@ function byPlanet(l, due) {
       { ...t, X, Y: V, c: cross(X.b, X.o.h, V.b, V.h) },
       { ...t, X: V, Y, c: cross(V.b, V.h, Y.b, Y.o.h) },
     ];
+    l.v[0].c.tof = c.tof;
     // the same moons in place as on the whole trip
     l.v[0].c.C1 = c.C1;
     l.v[1].c.C2 = c.C2.slice(0, l.v[1].c.C2.length);
@@ -528,6 +546,7 @@ function bySling(l, due) {
       { ...t, X, Y: V, c, in: l.in },
       { ...t, X: V, Y, c: cross(V.b, V.h, Y.b, Y.o.h), from: m.n },
     ];
+    l.v[0].c.tof = l.c.tof;
     if (loops()) {
       const d = Y.o.w - TAU / m.T;
       c.C2.unshift({ T: TAU / Math.abs(d), p: until(l.ang(Y.o, l.v[1].c.tau) - m.l0 - Math.PI, d), m: m.n, s: Y });
@@ -674,12 +693,14 @@ function tryAt(c, k, g) {
   let b = c.tries.get(k);
   if (!b) {
     if (c.M1) g = settle(c.C1, g + near(outer(c.C1).p - g, c.M1));
+    const all = [];
     for (let f = 0.35; f <= 2; f += 0.03) {
       let e = g + f * c.tau;
       if (c.M2) e = settle(c.C2, e + near(outer(c.C2).p - e, c.M2));
-      const q = trip(c, g, e);
-      if (!b || q < b.q) b = { q, g, e };
+      all.push([trip(c, g, e), e, g]);
     }
+    const [q, e] = nearFlown(c, all);
+    b = { q, g, e };
     if (c.move) [b.q, b.e, b.g] = c.move([b.q, b.e, b.g]) || [b.q, b.e, b.g];
     c.tries.set(k, b);
   }
@@ -840,6 +861,7 @@ function following(R, r) {
 const MOST = 20;
 function runsNew(R0, N = 12) {
   const R = R0.best || R0,
+    far = R.legs.some((l) => windowed(l) && l.c.anc == "Sun"),
     ships = (next, n) => {
       const o = [];
       for (let r = runNew(R, R0.end0, sinceRare(R, (l) => l.G0)); r && o.length < n; r = next(r)) {
@@ -850,10 +872,10 @@ function runsNew(R0, N = 12) {
       return o;
     },
     next = (r) => {
-      // A route flies one ship at a time. Only when one flight takes longer than the time between two windows there is a ship for each of them. A
-      // loop starts a copy at every launch that fits, whatever the mission is.
+      // A route flies one ship at a time. Only a trip from one planet to another has a ship for every window, when one flight takes longer than
+      // the time between two. A loop starts a copy at every launch that fits, whatever the mission is.
       const w = between(R, r),
-        q = loops() || (w && r.end - r.L > w) ? following(R, r) : null;
+        q = loops() || (far && r.end - r.L > w) ? following(R, r) : null;
       // when a ship can leave at any time, the next one leaves when this one is done
       return q && (w || q.L - r.L > 120) ? q : runNew(R, r.end, after1(R, r));
     },
