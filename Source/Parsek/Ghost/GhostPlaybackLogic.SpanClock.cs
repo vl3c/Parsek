@@ -1169,7 +1169,7 @@ namespace Parsek
         {
             // The search for the first launch of a tour goes on after the anchor.
             if (unit.DrawsEachLaunch && !double.IsNaN(currentUT))
-                return !unit.RelaunchSchedule.TryResolveActiveLaunch(currentUT, out _, out _);
+                return !unit.Launches.TryGetActive(currentUT, out _);
             if (!(unit.SpanEndUT > unit.SpanStartUT)
                 || double.IsNaN(unit.PhaseAnchorUT)
                 || double.IsNaN(currentUT)
