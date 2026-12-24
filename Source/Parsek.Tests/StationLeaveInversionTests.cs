@@ -226,6 +226,14 @@ namespace Parsek.Tests
         }
 
         // Relative to the world's origin, which stands at the body.
+        // The live station as the made-up flight had it beside the ship, turned with Kerbin as both were recorded, and moved.
+        private (Vector3d, Quaternion) Station(ParsekFlightGhostPositioner own, Recording ship, double ut, Vector3d moved)
+        {
+            Vector3d at = Read(own, ship, ut, "Kerbin");
+            Quaternion attitude = world.GroundAttitude("Kerbin", ut);
+            return (at + (Vector3d)TrajectoryMath.PureRotateVector(attitude, new Vector3(5f, 0f, (float)(10.0 + 2.0 * (ut - Undock)))) + moved, attitude);
+        }
+
         private Vector3d Read(ParsekFlightGhostPositioner positioner, Recording rec, double ut, string body)
         {
             world.StandAt(ut, body);
@@ -362,7 +370,7 @@ namespace Parsek.Tests
             ParsekFlightGhostPositioner own = ReplayProbe.NewPositioner(null, out _), live = ReplayProbe.NewPositioner(null, out _);
             double end = f.Derive(out _).EndUT;
             live.LiveAnchorPoseForTesting = (r, ut) => r.RecordingId != "station" ? ((Vector3d, Quaternion)?)null
-                : (Read(own, f.Ship, ut, "Kerbin") + new Vector3d(5.0, 0.0, 10.0 + 2.0 * (ut - Undock)) + moved, Quaternion.identity);
+                : Station(own, f.Ship, ut, moved);
             double Off(double after) => (Read(live, f.Ship, Undock + after, "Kerbin") - Read(own, f.Ship, Undock + after, "Kerbin")).magnitude;
 
             Assert.InRange(Off(0.0), 799.0, 801.0);
@@ -411,7 +419,7 @@ namespace Parsek.Tests
             }
             ParsekFlightGhostPositioner own = ReplayProbe.NewPositioner(null, out _), live = ReplayProbe.NewPositioner(units, out _);
             live.LiveAnchorPoseForTesting = (r, ut) => r.RecordingId != "station" ? ((Vector3d, Quaternion)?)null
-                : (Read(own, f.Ship, ut, "Kerbin") + new Vector3d(5.0, away, 10.0 + 2.0 * (ut - Undock)), Quaternion.identity);
+                : Station(own, f.Ship, ut, new Vector3d(0.0, away, 0.0));
             foreach (double after in new[] { 0.0, 0.5, 40.0 })
             {
                 double off = (Read(live, f.Ship, Undock + after, "Kerbin") - Read(own, f.Ship, Undock + after, "Kerbin")).magnitude;
