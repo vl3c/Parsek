@@ -14,6 +14,9 @@ tier = "operator"
 # `motion=all` holds them all, so the lane names no family. The other three FSwing parts name
 # no flap and no slat and get none.
 #
+# The closing ModPartPoses batch plays every pose of every loaded part on a ghost, on both sides
+# of the ship, against the module's own formula (ModPartPoseGhostTests).
+#
 # WHAT TO READ FIRST. The wing steps once a rendered FRAME and the replay takes 60 frames a
 # second, so a flap or slat that runs at another rate has another duration by nature: ghost
 # over real is frames per second over 60. Below 36 or above 100 frames a second the duration
@@ -65,6 +68,8 @@ steps = [
   # One time-boxed step holds the whole selection with room to spare.
   { cmd = "PartParitySweep", args = { label = "pp70", op = "reset" }, expect = "OK", budget = 120 },
   { cmd = "PartParitySweep", args = { label = "pp70", op = "run", source = "Firespitter", motion = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  # The same poses on ghosts alone, against the modules' own formulas.
+  { cmd = "RunTests",   args = { category = "ModPartPoses" }, expect = "OK", budget = 300 },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
 
@@ -94,15 +99,17 @@ required = [
   # also says at what frame rate the real part moved (a wing's speed follows it, design D.13).
   "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] case fsfighterjetwing--[^ ]*: pose FSwing\\.flapTarget moved for [0-9.]+s at [0-9.]+ frames a game second, steps=frame .* poseEvents=[1-9]",
   "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] case fsairbrake--[^ ]*: pose FSairBrake\\.targetAngle moved for [0-9.]+s at [0-9.]+ frames a game second, steps=tick poseEvents=[1-9][0-9]* activeVesselTicks=[1-9][0-9]*",
+  # Interim: predicted 3 / 0, pinned whole after the first flight.
+  "BATCH_COMPLETE v1 total=3 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=ModPartPoses scene=FLIGHT",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
 ]
 
 [runtime]
-# The step budgets (LoadGame 300, the warp 120, 1 reset of 120 s, 1 run step) come to 1080 s;
+# The step budgets (LoadGame 300, the warp 120, 1 reset of 120 s, 1 run step, the in-game batch 300) come to 1380 s;
 # the rest is the slower boot of the modded install.
-budgetSeconds = 1320
+budgetSeconds = 1620
 
 [retry]
 policy = "none"
