@@ -148,6 +148,7 @@ call ParsekScenario.TakeLoadDroppedRecordingIds
 call LedgerOrchestrator.OnKspLoad
 phase routes
 call RouteStore.LoadRoutesFrom
+call RouteLoadReconcile.CountTodaysTimingFrom
 call RouteLoadReconcile.ReconcileColdLoadAfterDiscard
 call RouteStore.RevalidateSources
 call RouteRunPrompt.ResumeUnseenOffer

@@ -357,7 +357,7 @@ namespace Parsek
         /// infinity) falls back to the anchor itself.
         /// </summary>
         internal static double ComputeNextRelaunchUT(GhostPlaybackLogic.LoopUnit unit, double nowUT)
-            => unit.Launches.NextLaunchUT(nowUT);
+            => GhostPlaybackLogic.NextLoopLaunchUT(unit, nowUT);
 
         /// <summary>
         /// The next-launch text for the four states (design doc UX); the summary line shows it when

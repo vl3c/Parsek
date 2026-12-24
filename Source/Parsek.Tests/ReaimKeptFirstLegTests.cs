@@ -58,7 +58,7 @@ namespace Parsek.Tests
         internal static OrbitArrivalTurnFixtureTests.LoadedUnit Load(string fixture, Action<List<Recording>> mutate = null)
             => OrbitArrivalTurnFixtureTests.BuildUnit(fixture,
                 c => { mutate?.Invoke(c); CommittedListOptimizer.PopulateLoopSyncParentIndices(c); },
-                new OrbitArrivalTurnFixtureTests.RotatingStockBodies(true), trueWindows: true);
+                new OrbitArrivalTurnFixtureTests.RotatingStockBodies(true), keptLeg: true);
 
         internal static bool Ask(OrbitArrivalTurnFixtureTests.LoadedUnit u, long window,
             out List<OrbitSegment> segments, out ReaimPlaybackResolver.WindowDecision decision)
@@ -732,7 +732,7 @@ namespace Parsek.Tests
         // ------------------------------------------------------------------ everything else
 
         // Every value of a unit that a clock, a ghost or a route could read, and its first windows' orbits.
-        internal static string Dump(string fixture, bool keepLegs, bool trueWindows = true)
+        internal static string Dump(string fixture, bool keepLegs, bool earlierRules = false)
         {
             OptimizerRepeatPassSweepTests.Reset();
             ReaimPlaybackResolver.Shared.ResetForTesting();
@@ -746,11 +746,14 @@ namespace Parsek.Tests
             {
                 var mission = new Mission("m-" + tree.Id, tree.Id, fixture)
                 { LoopPlayback = true, LoopTimeUnit = LoopTimeUnit.Auto, LoopIntervalSeconds = 0.0 };
-                if (trueWindows)
-                    mission.LoopTrueWindowsFromUT = mission.LoopAnchorUT = 1.0;
-                if (!MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(mission, trees, committed, 30.0,
-                        new OrbitArrivalTurnFixtureTests.RotatingStockBodies(true), TransitedBodyRotationMode.Loose, false,
-                        out GhostPlaybackLogic.LoopUnit unit))
+                mission.LoopTrueWindowsFromUT = mission.LoopAnchorUT = 1.0;
+                var bodies = new OrbitArrivalTurnFixtureTests.RotatingStockBodies(true);
+                GhostPlaybackLogic.LoopUnit unit;
+                if (!(earlierRules
+                        ? MissionLoopUnitBuilder.TryBuildEarlierLoopUnitForTesting(
+                            mission, trees, committed, 30.0, bodies, TransitedBodyRotationMode.Loose, false, out unit)
+                        : MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(
+                            mission, trees, committed, 30.0, bodies, TransitedBodyRotationMode.Loose, false, out unit)))
                 { sb.Append("none;"); continue; }
                 Walk(sb, unit, 0);
                 for (long k = 0; k < 4; k++)
@@ -817,22 +820,19 @@ namespace Parsek.Tests
             }
         }
 
-        // A loop an older build switched on and a supply route's own mission carry no true-windows key.
-        // catches: a running loop or a route whose launches and arrivals move under it.
+        // catches: a run started before the update whose launches and arrivals move under it.
         [Theory]
         [InlineData(Return)]
         [InlineData("duna3-landing-stock")]
         [InlineData("moho2-landing-stock")]
-        public void ALoopSwitchedOnBeforeTheUpdate_KeepsItsClock_AndTheLogSaysSo(string fixture)
+        public void ARunStartedBeforeTheUpdate_IsNeverAimedFromItsBurn(string fixture)
         {
             using (new StockReaimBodies())
             {
-                string without = Dump(fixture, false, trueWindows: false);
+                string without = Dump(fixture, false, earlierRules: true);
                 Listen();
-                Assert.Equal(without, Dump(fixture, true, trueWindows: false));
-                string said = Assert.Single(lines, l => l.Contains("kept first leg: "));
-                Assert.Contains(" loop=refused reason=not-asked ", said);
-                Assert.EndsWith(" - today's look", said);
+                Assert.Equal(without, Dump(fixture, true, earlierRules: true));
+                Assert.DoesNotContain(lines, l => l.Contains("kept first leg: "));
             }
         }
     }

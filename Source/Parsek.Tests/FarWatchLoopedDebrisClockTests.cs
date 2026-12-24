@@ -358,7 +358,7 @@ namespace Parsek.Tests
             using (var stock = new StockReaimBodies())
             {
                 GhostPlaybackLogic.LoopUnit unit = DepartureTurnLaneSyncTests.Unit(
-                    "duna3-landing-stock", 149661300.0, out _, trueWindows: true);
+                    "duna3-landing-stock", 149661300.0, out _);
                 SetUnit(unit);
                 var rows = RecordingStore.CommittedRecordings;
                 for (int i = 0; i < rows.Count; i++)
