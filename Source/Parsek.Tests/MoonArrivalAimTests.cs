@@ -103,7 +103,7 @@ namespace Parsek.Tests
             double lap = Orbit(MoonOrbit(0.55, 12.0), PlanetGM).Period;
             var hold = new LandingTurnHold.Terms
             {
-                Usable = true, FirstHoldSeconds = 0.3 * lap, CadenceSeconds = 41.37 * lap, TargetDaySeconds = lap,
+                FirstHoldSeconds = 0.3 * lap, CadenceSeconds = 41.37 * lap, TargetDaySeconds = lap,
                 ClockDegreesOf = aim.ClockDegrees, PathDegreesOf = aim.PathDegrees,
             };
             for (long window = 0; window < 12; window++)

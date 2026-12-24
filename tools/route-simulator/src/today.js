@@ -99,9 +99,10 @@ function oldPlanet({ syn, span, due, first = due, day = 0, year = Infinity, turn
 const oldTurnsIn = ({ c, Y }) => c.anc == "Sun" && !c.m2 && Y.g && !locked(Y.b) && Y.o.T > 86400;
 // a landing on any other planet: the path is aimed so that the ship arrives when the landing place has come round
 const oldComesLater = ({ c, Y }) => c.anc == "Sun" && !c.m2 && Y.g && !locked(Y.b) && Y.o.T <= 86400;
-// a landing on a round, level moon of another planet, with no station on the way: the same, until that moon has come round
+// a landing on a moon of another planet that keeps one side to it, with no station on the way: the same, until that moon has
+// come round
 const oldMeetsMoon = ({ c, Y }, R) =>
-  c.anc == "Sun" && !c.m1 && c.m2 == Y.b && Y.g && locked(Y.b) && O[Y.b].even && R.P.every((p) => p.g);
+  c.anc == "Sun" && !c.m1 && c.m2 == Y.b && Y.g && locked(Y.b) && R.P.every((p) => p.g);
 // what oldPlanet needs to know of a route whose first trip to another body goes to another planet
 function planetTrip(R) {
   const l0 = R.legs[0],
@@ -467,8 +468,8 @@ const GAME = {
     st: "Built, with the wait far out for a station.",
   },
   "planet-to-far-moon": {
-    old: "A new path for every launch window, aimed at the planet. Waits far out until the moon is back at its recorded place. A station round that moon is not timed.",
-    st: "Not built.",
+    old: "A new path for every launch window, aimed at the planet. Arrives when the moon is in place, and one small burn on the way meets a moon on a tilted or stretched orbit; where that burn would cost too much, and for a stop at a station, waits far out until the moon is in place. A station round that moon is not timed.",
+    st: "Built without the station, and without the wait in an orbit round the planet on the way.",
   },
   "ground-to-ground": {
     old: "Leaves at once, as recorded.",

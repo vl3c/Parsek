@@ -1309,13 +1309,9 @@ function useSystem(name) {
       // its plane against the plane of its planet's equator. A body that runs backwards is drawn running forwards
       plane: { inc: (b.inc > 90 ? 180 - b.inc : b.inc) * RAD, lan: b.lan * RAD },
       steep: null,
-      even: false,
     };
   }
-  for (const n in O) {
-    O[n].steep = steepOf(D[n], O[n]);
-    O[n].even = offTheTurn(D[n], O[n]) <= 0.01;
-  }
+  for (const n in O) O[n].steep = steepOf(D[n], O[n]);
   // outwards, every body followed by all that goes round it
   const from = (n) => [n, ...Object.keys(O).filter((m) => O[m].par == n && m != DOT).sort((x, y) => O[x].a - O[y].a).flatMap(from)],
     root = Object.keys(O).find((n) => !O[n].par);
@@ -1350,11 +1346,8 @@ const SAME = 2e-3,
 // can be more than the size of the moon's space, the turned flight can miss it: the moon is steep, and the ship has to change
 // its plane on the way. Stock: Minmus, Gilly, Bop and Pol are, and the Mun, Ike, Laythe, Vall and Tylo are not.
 function steepOf(b, o) {
-  return offTheTurn(b, o) > 1 ? o.plane : null;
+  return o.par && O[o.par].par && 2 * o.a * (Math.sin(o.plane.inc) + (b.e || 0)) > o.soi ? o.plane : null;
 }
-// how far that can be, in sizes of the moon's space. Up to 0.01 of it (even: Laythe, Vall and Tylo) today's game turns a whole
-// arrival from another planet to the moon
-const offTheTurn = (b, o) => (o.par && O[o.par].par ? (2 * o.a * (Math.sin(o.plane.inc) + (b.e || 0))) / o.soi : 0);
 const locked = (b) => O[b].same,
   rot = (b) => O[b].T0, // seconds for one turn of the ground
   hasGround = (b) => O[b].ground,
@@ -4068,9 +4061,10 @@ function oldPlanet({ syn, span, due, first = due, day = 0, year = Infinity, turn
 const oldTurnsIn = ({ c, Y }) => c.anc == "Sun" && !c.m2 && Y.g && !locked(Y.b) && Y.o.T > 86400;
 // a landing on any other planet: the path is aimed so that the ship arrives when the landing place has come round
 const oldComesLater = ({ c, Y }) => c.anc == "Sun" && !c.m2 && Y.g && !locked(Y.b) && Y.o.T <= 86400;
-// a landing on a round, level moon of another planet, with no station on the way: the same, until that moon has come round
+// a landing on a moon of another planet that keeps one side to it, with no station on the way: the same, until that moon has
+// come round
 const oldMeetsMoon = ({ c, Y }, R) =>
-  c.anc == "Sun" && !c.m1 && c.m2 == Y.b && Y.g && locked(Y.b) && O[Y.b].even && R.P.every((p) => p.g);
+  c.anc == "Sun" && !c.m1 && c.m2 == Y.b && Y.g && locked(Y.b) && R.P.every((p) => p.g);
 // what oldPlanet needs to know of a route whose first trip to another body goes to another planet
 function planetTrip(R) {
   const l0 = R.legs[0],
@@ -4436,8 +4430,8 @@ const GAME = {
     st: "Built, with the wait far out for a station.",
   },
   "planet-to-far-moon": {
-    old: "A new path for every launch window, aimed at the planet. Waits far out until the moon is back at its recorded place. A station round that moon is not timed.",
-    st: "Not built.",
+    old: "A new path for every launch window, aimed at the planet. Arrives when the moon is in place, and one small burn on the way meets a moon on a tilted or stretched orbit; where that burn would cost too much, and for a stop at a station, waits far out until the moon is in place. A station round that moon is not timed.",
+    st: "Built without the station, and without the wait in an orbit round the planet on the way.",
   },
   "ground-to-ground": {
     old: "Leaves at once, as recorded.",
