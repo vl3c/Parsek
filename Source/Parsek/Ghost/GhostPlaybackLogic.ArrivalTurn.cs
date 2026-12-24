@@ -44,6 +44,8 @@ namespace Parsek
 
             private readonly Func<long, double> launchTurnDegreesForWindow;
 
+            private readonly Func<long, double> arrivesLaterSecondsForWindow;
+
             private readonly HashSet<string> turnedRiderIds;
 
             internal ArrivalTurnSource(
@@ -54,8 +56,10 @@ namespace Parsek
                 string targetBody = null,
                 IReadOnlyList<string> turnedRiderIds = null,
                 Func<long, double> launchTurnDegreesForWindow = null,
-                bool unturnedLaunchIsAligned = false)
+                bool unturnedLaunchIsAligned = false,
+                Func<long, double> arrivesLaterSecondsForWindow = null)
             {
+                this.arrivesLaterSecondsForWindow = arrivesLaterSecondsForWindow;
                 this.launchTurnDegreesForWindow = launchTurnDegreesForWindow;
                 UnturnedLaunchIsAligned = unturnedLaunchIsAligned;
                 MemberId = memberId;
@@ -121,6 +125,11 @@ namespace Parsek
             /// planet's own spin. 0 on the same terms as <see cref="TurnDegrees"/>.
             /// </summary>
             internal double LaunchTurnDegrees(long window) => Answer(launchTurnDegreesForWindow, window);
+
+            /// <summary>How much later than the loop clock's own arrival window <paramref name="window"/>'s
+            /// path round the Sun reaches the target, so that the ship flies through the arrival hold instead
+            /// of standing at the edge: that hold's length, or 0 where the ship waits.</summary>
+            internal double ArrivesLaterSeconds(long window) => Answer(arrivesLaterSecondsForWindow, window);
 
             private static double Answer(Func<long, double> degreesForWindow, long window)
             {
