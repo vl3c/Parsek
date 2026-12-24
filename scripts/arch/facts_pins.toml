@@ -536,6 +536,7 @@ keys = [
     "Parsek.ParsekTrackingStation::DrawAtmosphericMarkers",
     "Parsek.PartStateSeeder::TryParseSnapshotPartBaseline",
     "Parsek.ReFlyInvokeHold::Classify",
+    "Parsek.Reaim.ReaimClassifier::Classify",
     "Parsek.Reaim.ReaimPlaybackResolver::BuildWindowSegments",
     "Parsek.Reaim.TourSearch::MakeExact",
     "Parsek.RecordThresholdBook::Credit",
