@@ -3,7 +3,7 @@ id = "V5-ts-loop-arrival"
 # 2026-12-24 RE-TIMED FOR THE WINDOWS' OWN PATHS, RE-FLIGHT OWED
 # (docs/dev/route-and-loop-rules.md, G7): each transfer window now leaves some days before or
 # after its even step and flies a little shorter or longer than recorded. Launch 0 lifts off at
-# 25,043,222.1 and enters Duna's space at 30,412,445.5; the park is 135.5 s after it, as before.
+# 25,064,765.2 and enters Duna's space at 30,416,400.7; the park is 135.5 s after it, as before.
 # Every stop stands at the same moment of the flight as before. UTs, run ids and readings named
 # below are the even clock's and are history.
 # =====================================================================================
@@ -180,7 +180,7 @@ steps = [
   { cmd = "StartLoopPlayback", args = { tree = "ccb5e4afd7974dbe9118090468ac00ae" }, expect = "OK", budget = 300 },
   # FORWARD TO 135.5 s PAST THE CORRECTED CYCLE-0 ARRIVAL SEAM (FLIGHT-only):
   # the ghost is now just inside Duna's SOI.
-  { cmd = "TimeJump", args = { ut = "30412581" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "30416536" }, expect = "OK", budget = 300 },
   # PERSIST the armed mission state + the jumped clock. Ghost ProtoVessels are
   # stripped by ParsekScenario.OnSave -> GhostMapPresence.StripFromSave, so the
   # save carries no transient ghost vessels into the TS half.

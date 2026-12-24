@@ -3,11 +3,11 @@ id = "V4-player-loop-workflow"
 # 2026-12-24 RE-TIMED FOR THE WINDOWS' OWN PATHS, RE-FLIGHT OWED
 # (docs/dev/route-and-loop-rules.md, G7): each transfer window now leaves some days before or
 # after its even step and flies a little shorter or longer than recorded. Launch 0 lifts off at
-# 25,043,222.1 (was 24,306,580.1 when this lane was last pinned), leaves Kerbin's space at
-# 25,150,258.9, the clock stands from 29,535,413.4 while the ship flies on, and Duna's edge is
-# 30,412,445.5: the steps stand 185 s and 65 s before it, 135 s and 31,757 s after it. The watch
-# at the parked tail is still refused: 599 km over the ground and 1,180 km on the orbit from the
-# pad, both past the 300 km limit. Every stop stands at the same moment of the flight as before.
+# 25,064,765.2 (was 24,306,580.1 when this lane was last flown), at the hour at which its ground
+# points it the right way, so it no longer waits at the edge of Kerbin's space: it leaves it at
+# 25,154,214.1. Duna's edge is 30,416,400.7: the steps stand 185 s and 65 s before it, 135 s and
+# 31,756 s after it. The watch at the parked tail is still refused: on its orbit the ghost is
+# 977 km from the parked probe, over the ground at least 489 km, both past the 300 km limit. Every stop stands at the same moment of the flight as before.
 # UTs, run ids and readings named below are the even clock's and are history.
 # =====================================================================================
 # V4: THE PLAYER WORKFLOW, END TO END, UNATTENDED -- the first run that drives the
@@ -329,14 +329,14 @@ steps = [
   # inter-step dwell is whatever 1x the harness poll takes, so the seam is CROSSED
   # by the third jump rather than dwelled through - which is all a 400x-out-of-zone
   # observer could ever do with it.
-  { cmd = "TimeJump", args = { ut = "30412261" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "30412381" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "30412581" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "30416216" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "30416336" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "30416536" }, expect = "OK", budget = 300 },
   # THE PARKED-TAIL EPOCH: D0 + 4,416,912.223. Here the ghost is flying the
   # recorded Duna park - the ONLY epoch in the whole cycle where the auto-select's
   # body test can pass for a Duna-parked observer, so it is the only place the
   # watchable-chord question can actually be asked.
-  { cmd = "TimeJump", args = { ut = "30444202" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "30448157" }, expect = "OK", budget = 300 },
   # STEP 4: "Watch" again, same auto-select. PREDICTED REJECTED, and MEASURED
   # REJECTED at 643,913 m.
   # THE REFUSING TERM IS THE RANGE TERM, RE-POINTED 2026-08-28. This comment used to
