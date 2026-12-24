@@ -179,10 +179,7 @@ namespace Parsek
             in LoopUnit unit, double currentUT, out IReadOnlyList<LoopInsert> inserts)
         {
             inserts = null;
-            MissionRelaunchSchedule schedule = unit.RelaunchSchedule;
-            if (schedule == null
-                || !schedule.TryResolveActiveLaunch(currentUT, out _, out long cycleIndex)
-                || !schedule.TryGetLaunchTiming(cycleIndex, out LaunchTimingEntry timing)
+            if (!unit.Launches.TryGetActiveTiming(currentUT, out _, out LaunchTimingEntry timing)
                 || !AnyInsertHolds(timing.Inserts))
                 return false;
             inserts = timing.Inserts;
