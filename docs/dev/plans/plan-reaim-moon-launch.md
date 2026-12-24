@@ -910,6 +910,12 @@ the hole are put on the aimed coast. It was so before this section too, at the p
 `TryAimAtTurnedEntry` took that for a departure given up for the arrival, so the landing lost its aimed way in. It asks
 the moon's own decision first now.
 
+**From such a moon to another one.** The aim on the way out (`MoonLaunchAim`, `ReaimMissionPlan.MoonExitAim`) and the
+aim on the way in (`MoonArrivalAim`, `ReaimMissionPlan.MoonAim`) are independent: the path round the Sun is solved
+between them. Both read their ships' passings with `MoonTrip.ReadNear`. From Ike's ground to Gilly and from an orbit
+round Bop to a landing on Ike every launch leaves with its moon and meets the other within metres; what is left is
+the wait at the target's edge where arriving later costs more than 100 m/s.
+
 Read from numbers alone, never from a moon's name. A flight kept up to a burn round the Sun (`KeptLeg`) is refused.
 
 Measured over 200 launches each (`ForgedFlights`, `OuterPlanetsFlights`):

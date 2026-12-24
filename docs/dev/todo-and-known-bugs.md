@@ -239,12 +239,19 @@ What the player sees: the watched ship is gone from the picture during a wait, a
 
 ---
 
+## MAP-MARKER-OFF-THE-AIMED-COAST: over samples recorded on a coast that is aimed again, the map marker sits on the recorded path [FILED 2026-12-24 by the Outer Planets work, computed: 56 to 175 km off for Pol and Bop; map look, low]
+
+Where a ghost has no orbit icon (a small burn or the few samples on the way between a planet and its moon), the flight map and the Tracking Station place its marker with `GhostMapPlacementResolver` from the committed recording, not from the aimed one the ship is drawn with (`GhostPlaybackLogic.SubstituteAimedLaunch`, `ReaimPlaybackResolver`). The map line there is hidden already. Every flight with aimed coasts has it: to and from Minmus, Gilly, Bop, Pol and Ike.
+
+**Fix:** hand the resolver the trajectory the launch in the air draws, for the plain marker and for each copy's own launch, in both scenes.
+
 ## ~~LOOP-FROM-A-MOON-NOT-TIMED~~: looped flights from three kinds of moon to another planet leave without waiting for it [FILED 2026-12-24 from `minmus-ground-duna-orbit`, `ike-ground-kerbin-orbit`, `tekto-ground-kerbin-orbit`; FIXED 2026-12-24 (1.0.6); lanes FFL-7 and FFL-8 green, FFL-17 red once on the map icon, fixed and to fly again, FFL-18 never flown; mission loops, medium]
 
 - From the ground of a moon that turns, with no orbit before the transfer (Minmus): 293 spheres off at Duna. Fixed: only a window that does not turn needs an orbit to wait in, so the flight is timed when its windows turn (`MoonPadWait.WithoutParking`). `minmus-ground-duna-orbit` meets Minmus and Duna within 5 m on every launch.
 - From a moon no turn carries along: a stretched orbit (Ike, Gilly, Bop, Pol, Outer Planets' Tekto), or a tilted one over ground a tilted turn would move. It launched on whole laps of the moon and jumped by one sphere at the planet's edge. Fixed: the way past the planet turns about the planet's pole, and each ship is aimed on the way from the moon's edge to the planet's by one course change (`Reaim/MoonLaunchAim.cs`, on `MoonBends` of todo MOON-TURN). Plan `plan-reaim-moon-launch.md` 18, rules file section 16.
 - Three faults of the first build, found by 48 computed flights of 150 launches each: a third of the launches from Bop to Dres still jumped (their step at Bop's edge is up to 0.87 of the ship's speed, the limit was 0.75, now 1); a launch could lie 0.54 of a lap from its best day and overlap the one before it; a launch that keeps a whole lap lost the aimed way in of its landing.
 - The map icon jumped away for one frame at a sphere's edge (FFL-17, 2026-12-24_1008): the recorder ends one orbit a physics frame before it starts the next, and the ship was drawn at the recorded samples in that hole. Older than this fix: every re-aimed launch had it at its planet's edge, and so did an aimed way back from a moon. The drawn orbits now meet there (`TrajectoryMath.CloseEdgeHoles`).
+- Joined with PR 3655 (flights that end at such a moon): two computed flights do both (`ike-ground-gilly-orbit`, `bop-orbit-ike-landing`).
 - Gilly's course change is up to 1,660 m/s, far above the limit of the flights to a moon. Why, and what was tried instead: rules file section 16.
 - Rows: `ike-ground-kerbin-orbit` and five new flights (`ike-orbit-kerbin-landing`, `gilly-ground-kerbin-orbit`, `gilly-orbit-duna-orbit`, `bop-ground-kerbin-orbit`, `pol-orbit-kerbin-orbit`) read `Meets()`. `tekto-ground-kerbin-orbit` reads `Meets()` too, now that an orbit in a second row turns (PR 3657).
 - A flight with a big burn round the Sun on the way is not aimed from such a moon (`it is aimed from its burn round the Sun`) and keeps its whole laps, with one `moon turn not eligible` line.
@@ -592,14 +599,14 @@ Since 2026-12-24 a landing that can turn does not wait at the edge of a planet t
 These arrivals do not turn and keep today's look:
 
 - a landing after a parking path round the Sun in an older loop or a route (A3), or at a station;
-- a flight to a moon of the target that is not round and level (Ike, Gilly, Bop, Pol: `moon-off-the-turn`), to several moons (`several-moons`), or that also touches the air or ground of the target itself (`touches-target`). Laythe, Vall and Tylo turn since 2026-12-24 (`Reaim/OrbitArrivalTurn.MoonArrival.cs`; design doc, "Arrival at a moon of the target");
+- a landing on a moon of the target that does not keep one side to it (Gilly: `moon-spins`), a flight to several moons (`several-moons`), or one that also touches the air or ground of the target itself (`touches-target`). Every other flight to one moon turns since 2026-12-24 (`Reaim/OrbitArrivalTurn.MoonArrival.cs`, `Missions/MoonArrivalAim.cs`; design doc, "Arrival at a moon of the target"); Ike, Bop, Pol and Gilly flown green 2026-12-24 (LP-9 `2026-12-24_0932`, LP-5 `_0943`, LP-10 `_1008`, V31T, V32T, V36M, V37M). Some of its launches still wait at the edge, turned: the path comes in from a side the moon cannot be reached on (`landing place: ... way=edge-wait ... why=moon-out-of-reach`);
 - a landing whose other ship the turn does not reach: it visits a moon of the target, came to the target by itself, or leaves it again;
 - several ships that all stay in orbit at the target (`member-at-target`, `debris-at-target` of the orbit turn);
 - a low pass over a planet with no air, a pass of a moon of the target, and a flight straight from the Mun or Minmus that touches air or ground at the target.
 
 The ship also stands still at the target through every burn of a launch that does not turn (widened 2026-12-24, computed over the recorded flights, not looked at in the game). Watched at the target, it stops where the burn begins and jumps to where it ends; the map marker flies on, because it is placed from the recording. Loops and routes alike:
 
-- the capture at Jool of the Bop, Pol and several-moons flights 469 s (Laythe, Vall and Tylo turn since 2026-12-24 and are drawn), and up to 12 later burns of 53 to 240 s; Ike 243 s and four more; Gilly 817, 145 and 94 s; `duna-one` 85, 29 and 23 s; the Duna trip of `interbody-route-recorded` 156 s and its dock.
+- the capture at Jool of the several-moons flights 469 s, and up to 12 later burns of 53 to 240 s (the flights to one moon turn since 2026-12-24 and are drawn); `duna-one` 85, 29 and 23 s; the Duna trip of `interbody-route-recorded` 156 s and its dock.
 - Cause: such a launch hands the engine its orbits and no samples (`Reaim/ReaimedTrajectory.cs:339-340`). Where no orbit covers the time, `ParsekFlightGhostPositioner.Orbit.cs:64-71` asks the recorded launch (`DrawnSourceAt`, so burns at home are drawn) and the sections of a turned landing, and leaves the model where it is for the rest. The read of the place (`WorldPosition.cs:285`) refuses the same stretch, so a far watch gets no place either.
 - Smallest fix: name the target's recorded sections for a launch with no turn as well (turn 0), as `TryFindLandingTurnSection` does for a turned one; for a moon of the target its orbits already play on the recorded clock. A launch whose capture is moved in time (`captureShiftSeconds`) needs that shift on the sections.
 - Test: `LoopDefectPinsTests.ABurnAtTheTarget_HasNoPlaceInFlight_AndOneOnTheMap`; the `Seen` rows of `SituationMatrixTests`.

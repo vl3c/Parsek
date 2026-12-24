@@ -196,12 +196,7 @@ namespace Parsek.Reaim
                 reason = "the moon's orbit or the ship's does not propagate";
                 return null;
             }
-            var trip = new MoonTrip
-            {
-                MoonName = moonName,
-                PlanetName = planet.BodyName,
-                ShipCrossings = MoonTrip.CrossingsBetween(moonName, planet.BodyName, planetExitUT, pieces),
-            };
+            MoonTrip trip = MoonTrip.ReadNear(pieces, planet.BodyName, moonName, planetExitUT);
             leaving.GetStateAtUT(planetExitUT, out _, out Vector3d exitVelocity);
             TwoBodyOrbit path = moon;
             path.GetStateAtUT(moonExitUT, out Vector3d recorded, out _);

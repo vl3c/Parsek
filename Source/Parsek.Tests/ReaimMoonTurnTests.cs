@@ -289,7 +289,7 @@ namespace Parsek.Tests
                 OrbitArrivalTurnFixtureTests.LoadedUnit on = Load(fixture);
                 Assert.False(on.Plan.MoonTurnEligible);
                 Assert.Null(on.Plan.MoonTurnAxis);
-                Assert.Null(on.Plan.MoonAim);
+                Assert.Null(on.Plan.MoonExitAim);
                 Assert.Null(on.Unit.MoonLaunch.Turns);
                 Assert.Single(lines, l => l.Contains("moon turn not eligible reason=moon-orbit-not-round at=miss=")
                     && l.EndsWith("km; not aimed: the bodies' orbits are not known: leaves Minmus on whole orbits of it", StringComparison.Ordinal));

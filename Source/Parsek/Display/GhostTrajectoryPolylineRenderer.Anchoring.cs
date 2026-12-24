@@ -209,7 +209,7 @@ namespace Parsek.Display
                 filter.Transfer = resolved;
                 filter.TransferBody = unit.ReaimPlan.Value.CommonAncestor;
             }
-            filter.Coasts = unit.ReaimPlan.Value.MoonAim?.AimedPartOf(rec.RecordingId, resolved);
+            filter.Coasts = unit.ReaimPlan.Value.MoonExitAim?.AimedPartOf(rec.RecordingId, resolved);
             return filter.Any;
         }
 

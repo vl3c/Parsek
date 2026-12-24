@@ -47,8 +47,8 @@ namespace Parsek.Tests
         {
             Assert.True(f.Unit.ReaimPlan.Value.MoonTurnEligible);
             Assert.Null(f.Unit.ReaimPlan.Value.MoonTurnAxis);
-            Assert.NotNull(f.Unit.ReaimPlan.Value.MoonAim);
-            return f.Unit.ReaimPlan.Value.MoonAim;
+            Assert.NotNull(f.Unit.ReaimPlan.Value.MoonExitAim);
+            return f.Unit.ReaimPlan.Value.MoonExitAim;
         }
 
         private static void State(OrbitSegment seg, double mu, double ut, out Vector3d position, out Vector3d velocity)
@@ -216,7 +216,7 @@ namespace Parsek.Tests
             ReaimMissionPlan plan = f.Unit.ReaimPlan.Value;
             ReaimWindowPlanner.ReaimWindowSchedule whole = MoonLaunchPlanner.OnWholeOrbits(f.Unit.ReaimSchedule.Value);
             whole = MoonLaunchPlanner.WithTurns(whole, whole.MoonLaunch.TurnsFrom(whole.FirstDepartureUT,
-                (ut, fixedExit) => new MoonTurnAnswer { Decline = "no-way-out" }, plan.MoonAim));
+                (ut, fixedExit) => new MoonTurnAnswer { Decline = "no-way-out" }, plan.MoonExitAim));
             Recording ship = f.Committed[f.Unit.TransferMemberIndex];
             int landings = 0;
             for (long k = 0; k < 8; k++)

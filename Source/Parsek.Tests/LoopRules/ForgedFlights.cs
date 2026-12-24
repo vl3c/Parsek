@@ -144,6 +144,8 @@ namespace Parsek.Tests.LoopRules
             Add("gilly-orbit-duna-orbit", "moon-to-planet planet-to-tilted-moon", () => S(Low("Gilly", 10e3, 2), Low("Duna", 80e3, 2)));
             Add("bop-ground-kerbin-orbit", "moon-to-planet planet-to-tilted-moon", () => S(Down("Bop"), Low("Kerbin", 120e3, 2)));
             Add("pol-orbit-kerbin-orbit", "moon-to-planet planet-to-tilted-moon", () => S(Low("Pol", 20e3, 2), Low("Kerbin", 120e3, 2)));
+            Add("ike-ground-gilly-orbit", "moon-to-planet planet-to-far-moon planet-to-tilted-moon", () => S(Down("Ike"), Low("Gilly", 10e3, 2)));
+            Add("bop-orbit-ike-landing", "moon-to-planet planet-to-far-moon planet-to-tilted-moon", () => S(Low("Bop", 40e3, 2), Down("Ike")));
             Add("kerbin-ike-orbit", "planet-to-far-moon", () => S(Pad(), Low("Ike", 30e3, 2)));
             Add("kerbin-ground-ike-station", "planet-to-far-moon", () => S(Pad(), Stop.Station("I", "Ike", 50e3)));
             Add("kerbin-duna-orbit-ike", "planet-to-far-moon", () => S(Pad(), Low("Duna", 80e3, 3), Low("Ike", 30e3, 2)));

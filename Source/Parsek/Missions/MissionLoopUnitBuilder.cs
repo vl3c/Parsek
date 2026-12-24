@@ -1053,7 +1053,8 @@ namespace Parsek
                 TurnedBodies turned = Parsek.Reaim.ReaimPlaybackResolver.LandingTurnSectionsBodies(
                     plan, decision.OrbitArrivalTurnDeg, decision.CaptureShiftSeconds);
                 return turned.IsNone ? null : LaunchSideTurn.AtArrival(
-                    decision.OrbitArrivalTurnDeg, plan.RecordedArrivalUT, turned.Planet, day, turned.Moon, moonDay);
+                    decision.OrbitArrivalTurnDeg, plan.RecordedArrivalUT, turned.Planet, day, turned.Moon, moonDay,
+                    turned.MoonExtraDegrees);
             };
         }
 

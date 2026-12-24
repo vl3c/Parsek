@@ -4302,6 +4302,9 @@ class RealTreeSmokeTests(unittest.TestCase):
         # Its aimed coasts (MoonBends), which read the recordings, join: 538.
         # MoonTrip.TryRead takes the drawn pieces instead of the unit's member windows, so the moon
         # trip and its aimed coasts (MoonBends) leave: 536.
+        # The same for a flight that ends at a moon of its target (MoonArrivalAim) takes the pieces too and
+        # stays out. The re-aim plan carries it as IMoonAim; naming the class there would pull in eleven
+        # re-aim types.
         # It was [301, 7, 4, 2, 2] on 2026-09-25,
         # [286, 4, 2, 2] on 2026-09-22 and [391, 4, 2] before the 2026-09-14
         # arch PRs shrank the kernel.

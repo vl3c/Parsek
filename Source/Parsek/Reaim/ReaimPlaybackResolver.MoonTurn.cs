@@ -186,7 +186,7 @@ namespace Parsek.Reaim
         /// there (<see cref="MoonLaunchAim"/>); null on every other window.</summary>
         private static AimedMoonExit AimedExitOf(
             in ReaimMissionPlan plan, in ReaimWindowPlanner.ReaimWindowSchedule schedule, long window)
-            => plan.MoonTurnEligible && plan.MoonAim != null && schedule.MoonLaunch?.Turns != null
+            => plan.MoonTurnEligible && plan.MoonExitAim != null && schedule.MoonLaunch?.Turns != null
                 ? schedule.MoonLaunch.Turns.For(window).Exit : null;
 
         /// <summary>The line of a window whose ships are aimed on the way from their moon. Harness lanes match

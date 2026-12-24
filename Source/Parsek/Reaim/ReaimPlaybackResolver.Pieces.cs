@@ -35,7 +35,8 @@ namespace Parsek.Reaim
             if (!TryResolvePieceEntry(transfer, transferSegments, piece, plan, schedule,
                     window, out CacheEntry entry, out windowIndex))
                 return piece;
-            return new ReaimedPieceTrajectory(piece, entry.PieceSurface, entry.PieceTurnDeg, entry.PieceTurnBodies);
+            return new ReaimedPieceTrajectory(
+                AimedAtItsMoon(plan, piece, entry.OrbitArrivalTurnDeg), entry.PieceSurface, entry.PieceTurnDeg, entry.PieceTurnBodies);
         }
 
         /// <summary>
@@ -118,7 +119,9 @@ namespace Parsek.Reaim
 
             bool launch = set.Use == LaterPieceUse.Launch;
             // From a moon, what the piece flew round that moon turns by the same angle.
-            TurnedBodies turnBodies = launch ? new TurnedBodies(plan.LaunchBody, launchMoon) : plan.ArrivalBodies;
+            TurnedBodies turnBodies = launch ? new TurnedBodies(plan.LaunchBody, launchMoon) : plan.ArrivalBodiesAt(psi);
+            if (!launch)
+                piece = AimedAtItsMoon(plan, piece, psi);
             string label = launch ? "launch piece" : "later piece";
             if (!OrbitArrivalTurn.PieceTurnHasRotationPeriod(set.Use, set.TargetRotationPeriodSeconds))
             {

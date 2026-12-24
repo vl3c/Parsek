@@ -114,35 +114,26 @@ namespace Parsek
             return true;
         }
 
-        /// <summary>Every passing of a ship between <paramref name="moon"/> and <paramref name="planet"/> up to
-        /// <paramref name="untilUT"/>, read from the recorded orbits of <paramref name="pieces"/>, sorted. Pure.</summary>
-        internal static Crossing[] CrossingsBetween(
-            string moon, string planet, double untilUT, IReadOnlyList<Piece> pieces)
+        /// <summary>
+        /// The part of a longer flight that <paramref name="pieces"/> draw near <paramref name="planet"/> up to
+        /// <paramref name="untilUT"/>, read as a trip to or from <paramref name="moon"/> of it: when each ship
+        /// passes between the two. Nothing else of
+        /// the answer is set but the names, and no crossing when no ship does. Pure.
+        /// </summary>
+        internal static MoonTrip ReadNear(
+            IReadOnlyList<Piece> pieces, string planet, string moon, double untilUT = double.PositiveInfinity)
         {
-            var ships = new Dictionary<uint, List<Stretch>>();
-            for (int i = 0; pieces != null && i < pieces.Count; i++)
-            {
-                Recording rec = pieces[i].Recording;
-                if (rec?.OrbitSegments == null)
-                    continue;
-                if (!ships.TryGetValue(rec.VesselPersistentId, out List<Stretch> own))
-                    ships[rec.VesselPersistentId] = own = new List<Stretch>();
-                foreach (OrbitSegment s in rec.OrbitSegments)
-                    Add(own, s.bodyName, s.startUT, s.endUT, pieces[i].FromUT, Math.Min(pieces[i].ToUT, untilUT));
-            }
+            var stretches = new List<Stretch>();
             var crossings = new List<Crossing>();
-            foreach (KeyValuePair<uint, List<Stretch>> ship in ships)
-            {
-                ship.Value.Sort((a, b) => a.StartUT.CompareTo(b.StartUT));
-                for (int i = 1; i < ship.Value.Count; i++)
-                {
-                    string from = ship.Value[i - 1].Body, to = ship.Value[i].Body;
-                    if ((from == moon && to == planet) || (from == planet && to == moon))
-                        crossings.Add(new Crossing { Ship = ship.Key, UT = ship.Value[i].StartUT });
-                }
-            }
+            foreach (Piece piece in pieces)
+                AddStretches(piece.Recording, piece.FromUT, Math.Min(piece.ToUT, untilUT), stretches, crossings, body =>
+                    string.Equals(body, planet, StringComparison.Ordinal) || string.Equals(body, moon, StringComparison.Ordinal));
+            AddCrossingsBetweenRecordings(stretches, crossings);
             crossings.Sort((a, b) => a.UT.CompareTo(b.UT));
-            return crossings.ToArray();
+            return new MoonTrip
+            {
+                PlanetName = planet, MoonName = moon, ShipCrossings = crossings.ToArray(), CrossingUTs = Distinct(crossings),
+            };
         }
 
         private static bool IsParent(string planet, string moon, IBodyInfo bodyInfo)
@@ -150,7 +141,8 @@ namespace Parsek
 
         // The recording's stretches, in order; a change of body inside it is a crossing.
         private static void AddStretches(
-            Recording rec, double fromUT, double toUT, List<Stretch> into, List<Crossing> crossings)
+            Recording rec, double fromUT, double toUT, List<Stretch> into, List<Crossing> crossings,
+            Predicate<string> near = null)
         {
             if (rec == null)
                 return;
@@ -168,6 +160,8 @@ namespace Parsek
             if (rec.TrackSections == null || rec.TrackSections.Count == 0)
                 for (int i = 0; rec.Points != null && i < rec.Points.Count; i++)
                     Add(own, rec.Points[i].bodyName, rec.Points[i].ut, rec.Points[i].ut, fromUT, toUT);
+            if (near != null)
+                own.RemoveAll(s => !near(s.Body));
             own.Sort((a, b) => a.StartUT.CompareTo(b.StartUT));
             int first = into.Count;
             for (int i = 0; i < own.Count; i++)

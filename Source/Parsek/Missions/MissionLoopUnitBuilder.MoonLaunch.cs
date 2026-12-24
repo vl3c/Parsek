@@ -353,7 +353,7 @@ namespace Parsek
             }
             plan.MoonTurnEligible = decline == null;
             plan.MoonTurnAxis = decline == null ? axis : null;
-            plan.MoonAim = decline == null ? aim : null;
+            plan.MoonExitAim = decline == null ? aim : null;
             if (decline == null)
                 plan.LaunchPieces = pieces;
             else if (!SuppressLogging)
@@ -421,7 +421,7 @@ namespace Parsek
                     transfer.RecordingId, transfer.OrbitSegments, turning, unturned);
                 turns = unturned.MoonLaunch.TurnsFrom(unturned.FirstDepartureUT,
                     (ut, exitFixed) => ReaimPlaybackResolver.Shared.SolveMoonTurnAt(
-                        key, transfer.OrbitSegments, turning, unturned, ut, exitFixed), plan.MoonAim);
+                        key, transfer.OrbitSegments, turning, unturned, ut, exitFixed), plan.MoonExitAim);
                 first = turns.For(0);
                 sched = MoonLaunchPlanner.WithTurns(whole, turns);
                 if (start > 0 || whole.FirstDepartureUT + (sched.PhaseAnchorUT - whole.PhaseAnchorUT)
@@ -443,7 +443,7 @@ namespace Parsek
                 var ic = System.Globalization.CultureInfo.InvariantCulture;
                 ParsekLog.Info("Reaim", "MissionLoopUnit: mission='" + missionName + "' moon turn ELIGIBLE ("
                     + sched.MoonLaunch.LaunchMoon + (plan.MoonTurnAxis != null ? ", about its own orbit" : string.Empty)
-                    + (plan.MoonAim != null ? ", aimed on the way [" + plan.MoonAim + "]" : string.Empty)
+                    + (plan.MoonExitAim != null ? ", aimed on the way [" + plan.MoonExitAim + "]" : string.Empty)
                     + (sched.MoonLaunch.Pad == null ? string.Empty : ", from its ground")
                     + "): window 0 "
                     + (first.Decline == null

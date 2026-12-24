@@ -39,7 +39,7 @@ namespace Parsek
         /// <summary>True when the member's launches are aimed on the way to a moon or from one. Pure.</summary>
         internal static bool AimsItsCoasts(LoopUnitSet units, int memberIndex)
             => units != null && units.TryGetUnitForMember(memberIndex, out LoopUnit unit)
-                && (unit.IsReaim ? unit.ReaimPlan?.MoonAim != null : DrawsOwnOrbits(unit));
+                && (unit.IsReaim ? unit.ReaimPlan?.MoonExitAim != null : DrawsOwnOrbits(unit));
 
         /// <summary>
         /// Puts the aimed coasts of the launch in the air into <paramref name="trajectories"/>, for the
