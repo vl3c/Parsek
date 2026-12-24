@@ -894,6 +894,7 @@ namespace Parsek
                 HasLaunchStation = station,
                 LaunchOrbitOnly = !coupled.Contains(plan.LaunchBody ?? ""),
                 KeepsFirstLeg = plan.KeptLeg != null,
+                FlightRows = plan.FlightRows,
                 FallsPastSpan = falls,
                 TransferMember = transferMemberIndex >= 0 && transferMemberIndex < committed.Count
                     ? committed[transferMemberIndex] : null,

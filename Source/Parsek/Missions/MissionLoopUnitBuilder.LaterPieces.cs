@@ -95,19 +95,19 @@ namespace Parsek
                           $"turned={set.TurnedIds.Length.ToString(CultureInfo.InvariantCulture)}" +
                           (set.TurnedIds.Length > 0 ? $" [{string.Join(",", set.TurnedIds)}]" : "")
                         : $"declined reason={set.Decline} piece={set.DeclinedPieceId}") +
-                    $" switch={(OrbitArrivalTurn.IsPieceSwitchOn(set.Use) ? "on" : "off")}");
+                    $" switch={(OrbitArrivalTurn.IsPieceSwitchOn(set) ? "on" : "off")}");
             return set;
         }
 
         /// <summary>The orbit turn's piece inputs: the line's pieces and whether they were accepted,
-        /// only while the parked-ship re-fly switch is on for a re-fly line (null otherwise).
+        /// only while the switch is on for a re-fly line (null otherwise).
         /// Pure.</summary>
         internal static List<Recording> OrbitTurnLinePieces(
             LaterPieceSet set, IReadOnlyList<Recording> committed, out bool accepted)
         {
             accepted = set != null && set.Accepted;
             if (set == null || set.Use != LaterPieceUse.ParkedRefly
-                || !OrbitArrivalTurn.IsPieceSwitchOn(LaterPieceUse.ParkedRefly))
+                || !OrbitArrivalTurn.IsPieceSwitchOn(set))
                 return null;
             return OrbitArrivalTurn.PieceRecordings(set, committed, set.LineIndices);
         }
@@ -152,7 +152,7 @@ namespace Parsek
         {
             if (set == null || set.Use == LaterPieceUse.None || !set.Accepted || set.TurnedIds.Length == 0)
                 return set;
-            if (OrbitArrivalTurn.IsPieceSwitchOn(set.Use))
+            if (OrbitArrivalTurn.IsPieceSwitchOn(set))
             {
                 if (!turnEligible)
                     return set;
@@ -186,7 +186,7 @@ namespace Parsek
         {
             if (decline != OrbitArrivalTurn.ReasonMemberAtTarget || set == null
                 || set.Use != LaterPieceUse.ParkedRefly || !set.Accepted
-                || OrbitArrivalTurn.IsPieceSwitchOn(set.Use))
+                || OrbitArrivalTurn.IsPieceSwitchOn(set))
                 return false;
             inputs.LinePieces = OrbitArrivalTurn.PieceRecordings(set, committed, set.AcceptedIndices);
             inputs.LinePiecesAccepted = true;
@@ -202,7 +202,7 @@ namespace Parsek
         {
             if (decline != OrbitArrivalTurn.ReasonPieceHasConic || set == null
                 || set.Use != LaterPieceUse.Landing || !set.Accepted || set.TurnedIds.Length == 0
-                || OrbitArrivalTurn.IsPieceSwitchOn(set.Use))
+                || OrbitArrivalTurn.IsPieceSwitchOn(set))
                 return false;
             inputs.TurnedLinePieces = OrbitArrivalTurn.PieceRecordings(set, committed, set.TurnedIndices);
             return OrbitArrivalTurn.DecideLandingEligibility(inputs) == null;
