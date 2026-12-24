@@ -602,10 +602,13 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
-## REAIM-MOON-LAUNCH: a looped mission from the Mun or Minmus that lands at the other planet, and a supply route that starts there, are not aimed [launches that end in orbit BUILT and flown green 2026-12-23 (V49M, V49K, V50M, V49G); OPEN: the two below; missions, re-aim, medium]
+## REAIM-MOON-LAUNCH: a looped mission from the Mun or Minmus that lands at the other planet, and a supply route that starts there, are not aimed [BUILT: launches that end in orbit 2026-12-23, flown green (V49M, V49K, V50M, V49G); every other end and supply routes 2026-12-24; OPEN: their own test flights; missions, re-aim, low]
 
-- Left: landings and stations at the target (any part in air or at the ground after the moon exit keeps today's look; one `keeps today's look: reason=` line per build).
-- ~~Left: supply routes.~~ Built 2026-12-24: a route takes the per-window launch by the same rule as a loop, and one that already ran finishes its run first (plan section 10). Every route ends at a station or a base, so in play it waits for the line above and for the same rule at a station.
+- ~~Landings, stations and moons at the target.~~ Built 2026-12-24 (plan section 15): the ship leaves with its moon and waits at the target as any other loop, each window by its own arrival. The moon's times are left out only when they would put something out of place that is in place without them (`MissionLoopUnitBuilder.MoonArrivalRefusal`), or when the flight passes a third body on the way.
+- ~~Found on the way, for loops from a planet too.~~ A dock at a station and a landing after it dropped the wait for both when no wait of up to 64 station laps suited the landing place, or when the ship had circled there for some laps; the station is now in place. A landing on a moon whose day does not fit its month (Gilly) dropped the wait for the moon; the moon is now in place. Two moons of the target were checked at the wrong spacing when the loop flies every second window or fewer (`alignedWindows=` read too high).
+- Left: a recorded flight from a moon that ends in a landing, and one that ends at a station, with their loop lanes. No committed fixture has either.
+- Left: two moons of Jool drift apart after about 9 launches from a moon, which a wait cannot mend; the aimed path between moons is decided and not built (`route-and-loop-rules.md` section 7).
+- ~~Left: supply routes.~~ Built 2026-12-24: a route takes the per-window launch by the same rule as a loop, and one that already ran finishes its run first (plan section 10). Every route ends at a station or a base, so it takes the line above too.
 
 Full history: `done/todo-and-known-bugs-v13.md`.
 
