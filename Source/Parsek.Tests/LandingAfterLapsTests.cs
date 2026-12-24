@@ -339,7 +339,7 @@ namespace Parsek.Tests
             {
                 "legClock.Spin(ForwardLegSeamSpinSeconds(legSeamUT, headUT))",
                 "inSpaceHeadUT = headUT - legClock.ExtraSeconds,",
-                "legClock.LiveUT, legClock.DrawnUT, committed, loopUnits),",
+                "legClock.LiveUT, legClock.DrawnUT, committed, loopUnits, FlownAt(leg)),",
                 "member.index, wayDown.LiveUT, wayDown.DrawnUT, committed, loopUnits);",
             })
                 Assert.Contains(call, map);
