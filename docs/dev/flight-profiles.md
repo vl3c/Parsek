@@ -30,8 +30,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile modded-discovery | 1 |
 | autopilot (mission) lanes | 202 |
 | seam-only lanes | 832 |
-| LIVE-PROVEN date in status row | 917 |
-| no LIVE-PROVEN date | 117 |
+| LIVE-PROVEN date in status row | 918 |
+| no LIVE-PROVEN date | 116 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -85,7 +85,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | EX | 2 | - | 2 | - | - | - | 2 |
 | FAR | 6 | - | - | 6 | - | - | 6 |
 | FFC | 1 | - | - | 1 | - | - | 1 |
-| FFL | 17 | - | - | 17 | - | - | 16 |
+| FFL | 17 | - | - | 17 | - | - | 17 |
 | FGV | 1 | - | - | 1 | - | - | 1 |
 | FLG | 2 | - | 2 | - | - | - | 2 |
 | FLY | 7 | - | 6 | 1 | - | - | 7 |
@@ -525,13 +525,13 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 
 | body | lanes | autopilot | live-proven | families |
 |---|---|---|---|---|
-| Kerbin | 715 | 165 | 645 | PP 38, V 33, B 31, FW 30, QL 30, RF 29, RW 29, EVA 23 +143 |
+| Kerbin | 715 | 165 | 646 | PP 38, V 33, B 31, FW 30, QL 30, RF 29, RW 29, EVA 23 +143 |
 | Mun | 110 | 16 | 99 | RW 24, V 9, FW 8, B 6, MRW 6, RSQ 6, CS 5, SOI 5, CT 4 +28 |
 | Minmus | 27 | 9 | 23 | V 9, B 8, FFL 2, MDK 2, MRW 2, AP 1, GA 1, IR 1, TP 1 |
 | Moho | 6 | 1 | 5 | V 3, B 1, FFL 1, LP 1 |
 | Eve | 16 | 4 | 10 | V 7, B 4, FFL 3, FAR 1, LP 1 |
 | Gilly | 8 | 2 | 6 | V 3, B 2, FAR 1, FFL 1, LP 1 |
-| Duna | 65 | 20 | 53 | V 20, B 11, FFL 7, FAR 4, TP 3, IR 2, LH 2, LP 2, AT 1 +13 |
+| Duna | 65 | 20 | 54 | V 20, B 11, FFL 7, FAR 4, TP 3, IR 2, LH 2, LP 2, AT 1 +13 |
 | Ike | 17 | 4 | 17 | FAR 3, V 3, B 2, DSI 2, CHEAT 1, DUP 1, FFL 1, FLY 1 +3 |
 | Dres | 11 | 7 | 6 | B 5, FORGE 1, LCO 1, LH 1, LP 1, SUN 1, V 1 |
 | Jool | 57 | 20 | 51 | V 24, B 18, LP 5, FFL 2, SPW 2, FAR 1, OC 1, S 1, SUN 1 +2 |
@@ -1580,7 +1580,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | FFL-17-bop-ground-kerbin-orbit | operator | pad-runway-pair +inj forged-bop... | seam | Kerbin, Jool, Bop | warp, time-jump | - | LIVE-PROVEN 2026-12-24 |
 | FFL-18-gilly-orbit-duna-orbit | operator | pad-runway-pair +inj forged-gil... | seam | Eve, Gilly, Duna | warp, time-jump | - | LIVE-PROVEN 2026-12-24 |
 | FFL-2-forged-low-mun-stations-route | operator | pad-runway-pair +inj forged-mun... | seam | Mun | reload, save, warp | - | LIVE-PROVEN 2026-12-24 |
-| FFL-23-duna-lander-mother-ship | operator | pad-runway-pair +inj forged-ker... | seam | Kerbin, Duna | warp, time-jump | - | stock-minimal, pad-runway-pair + preset f... |
+| FFL-23-duna-lander-mother-ship | operator | pad-runway-pair +inj forged-ker... | seam | Kerbin, Duna | warp, time-jump | - | LIVE-PROVEN 2026-12-24 |
 | FFL-3-kerbin-duna-burn-round-the-sun | operator | pad-runway-pair +inj forged-ker... | seam | Kerbin, Duna, Sun | warp, time-jump | - | LIVE-PROVEN 2026-12-24 |
 | FFL-4-opm-polta-priax | operator | gloops-airshow +inj forged-opm-... | seam | - | warp, time-jump | OuterPlanetsReplay | LIVE-PROVEN 2026-12-24 |
 | FFL-5-opm-neidon-thatmo-orbit | operator | gloops-airshow +inj forged-opm-... | seam | - | warp, time-jump | - | LIVE-PROVEN 2026-12-24 |

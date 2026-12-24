@@ -30,7 +30,7 @@ leaves is often a row of the mission too, is met again on the way back, and its 
 "none" for every trip there and back, although the real station is what the trip is lined up with. Fix: leave the locked stations
 out of the other ships, then ask.
 
-## ~~LOOP-CUTS-A-LANDING-BESIDE-ITS-MOTHER-SHIP~~: a loop to another planet leaves out the lander's landing when its mother ship waits in orbit [FILED and FIXED 2026-12-24 from made-up flights (`MotherShipTests`), 1.0.6; lane FFL-23 owed; loops and routes, high]
+## ~~LOOP-CUTS-A-LANDING-BESIDE-ITS-MOTHER-SHIP~~: a loop to another planet leaves out the lander's landing when its mother ship waits in orbit [FILED and FIXED 2026-12-24 from made-up flights (`MotherShipTests`), 1.0.6; lane FFL-23 green; loops and routes, high]
 
 Seen in a computed flight: Kerbin to Duna, the lander lets go of its ship in the last lap before the landing, stays 1,000,000 s
 and docks with it again. Every launch left out 1,013,428 s: the landing, the stay and the climb of the lander, and the mother

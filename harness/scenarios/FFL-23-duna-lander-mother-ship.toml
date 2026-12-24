@@ -5,7 +5,7 @@ id = "FFL-23-duna-lander-mother-ship"
 # ON THREE LAUNCHES RUNNING.
 # AUTHORED 2026-12-24. FIRST FLIGHT RED (2026-12-24_1223, 318 s): the lane did not switch the flight ghost census on, and the
 # reader of the crossings wrote none on launches 1 and 2 (it took the hidden marker of the docked ship for the new launch).
-# The launches, the stops and both edges of launch 0 were as computed. Both corrected; to be flown again.
+# Both corrected. LIVE-PROVEN the same day: `2026-12-24_1314` PASS (5345be598), 313 s, one attempt.
 #
 # RULES (docs/dev/route-and-loop-rules.md, section 11, example 37 of the simulator): two ships of the same mission that part
 # and meet again stay together as recorded, and laps are added or trimmed for both at once. Until 2026-12-24 a launch left
@@ -36,13 +36,13 @@ id = "FFL-23-duna-lander-mother-ship"
 #   2 waits: explicit-UT.                      3 dwells: 12 s at 1x a stop: a crossing is read on the
 #     frame it is drawn and counted every 5 s, and the census repeats itself every 10 s.
 #   4/5 not applicable.                        6 fail fast: retry "none", deterministic.
-#   7 windows: exact recording count.          8 tier: operator; expected wall about 420 s.
-#   9 flight_efficiency.py owed after the first green flight.
+#   7 windows: exact recording count.          8 tier: operator; measured wall 313 s.
+#   9 flight_efficiency.py owed.
 # =====================================================================================
 tier = "operator"
-description = "NOT GREEN YET. A made-up flight (preset forged-kerbin-duna-lander-mother-ship) of a lander that leaves its mother ship round Duna, lands and docks with it again, looped for three launches running: both ships are there during the stay on the ground and at the dock, and no step at the edge of Kerbin or of Duna."
+description = "A made-up flight (preset forged-kerbin-duna-lander-mother-ship) of a lander that leaves its mother ship round Duna, lands and docks with it again, looped for three launches running: both ships are there during the stay on the ground and at the dock, and no step at the edge of Kerbin or of Duna."
 instanceProfile = "stock-minimal"
-tags = ["FFL-23", "forged-flight", "player-loop", "loop-playback", "re-aim", "mother-ship", "seam-census", "kerbin", "duna", "map-render", "pending-flight"]
+tags = ["FFL-23", "forged-flight", "player-loop", "loop-playback", "re-aim", "mother-ship", "seam-census", "kerbin", "duna", "map-render", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/pad-runway-pair"

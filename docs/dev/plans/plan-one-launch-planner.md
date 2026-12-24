@@ -205,7 +205,7 @@ Rules: `docs/dev/route-and-loop-rules.md`. The detail is in the plan named.
 10. ~~Two ships of one mission that part and meet again (a lander and its mother ship): they stay together
     as recorded, so laps are added or trimmed for both at once.~~ Built 2026-12-24
     (`Missions/LapsBesideOtherShips.cs`, todo LOOP-CUTS-A-LANDING-BESIDE-ITS-MOTHER-SHIP); lane FFL-23
-    owed. A new place that changes laps read from recorded orbits asks
+    is green. A new place that changes laps read from recorded orbits asks
     `MissionLoopUnitBuilder.LapsEveryShipLetsChange`; trips between two stations do not yet (todo
     TWO-STATION-LAPS-BESIDE-A-LANDER).
 
