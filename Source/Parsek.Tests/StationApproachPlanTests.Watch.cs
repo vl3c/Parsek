@@ -139,13 +139,13 @@ namespace Parsek.Tests
         // Members: #0 the docking ship (the carrier, [1000,1200]), #1 the merged ship and station
         // after the dock, which kept the ship's launch guid ([1200,1300], hidden while the live
         // station exists), #2 another vessel of the mission ([1000,1300]).
-        private static GhostPlaybackLogic.LoopUnit WatchUnit(LoopStationApproachPlan plan)
+        private static GhostPlaybackLogic.LoopUnit WatchUnit(LoopStationApproachPlan plan, double thirdFrom = 1000.0)
         {
             var windows = new Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow>
             {
                 { 0, new GhostPlaybackLogic.LoopUnit.MemberWindow(1000.0, 1200.0) },
                 { 1, new GhostPlaybackLogic.LoopUnit.MemberWindow(1200.0, 1300.0) },
-                { 2, new GhostPlaybackLogic.LoopUnit.MemberWindow(1000.0, 1300.0) },
+                { 2, new GhostPlaybackLogic.LoopUnit.MemberWindow(thirdFrom, 1300.0) },
             };
             return new GhostPlaybackLogic.LoopUnit(
                 0, new[] { 0, 1, 2 }, 1000.0, 1300.0, 1.0e5, 1000.0, 1.0e5, windows, BiasedSchedule(),
@@ -195,10 +195,11 @@ namespace Parsek.Tests
             internal readonly GhostPlaybackState State = new GhostPlaybackState { loopCycleIndex = 0 };
             internal int Watched;
 
-            internal DockWatch(LoopStationApproachPlan plan, bool stationLive, bool branchResolver)
+            internal DockWatch(
+                LoopStationApproachPlan plan, bool stationLive, bool branchResolver, double thirdFrom = 1000.0)
             {
                 Positioner = new FakeStationPositioner { StationLive = stationLive };
-                Unit = WatchUnit(plan);
+                Unit = WatchUnit(plan, thirdFrom);
                 Engine = NewEngine(Positioner, new GhostPlaybackLogic.LoopUnitSet(
                     new Dictionary<int, GhostPlaybackLogic.LoopUnit> { { 0, Unit } },
                     new Dictionary<int, int> { { 0, 0 }, { 1, 0 }, { 2, 0 } }));
@@ -274,6 +275,22 @@ namespace Parsek.Tests
             w.HideWatched(1210.0, GhostPlaybackEngine.WatchHoldCycleIndex);
             Assert.False(w.Retargeted);
             Assert.False(w.HoldAsked);
+        }
+
+        // Fails if: the ship is drawn again after its undock under the same launch guid, and the watch
+        // stays on its hidden ghost through the whole docked stretch with no end to it.
+        [Fact]
+        public void LiveApproach_TheShipFliesOnAfterItsUndock_WatchEndsAtTheDock()
+        {
+            var w = new DockWatch(EnginePlan(), stationLive: true, branchResolver: true, thirdFrom: 1250.0);
+            MockTrajectory on = Traj("ship-on", 1250.0, 1300.0);
+            on.RecordedVesselGuid = ShipGuid;
+            w.Trajs[2] = on;
+            w.HandOff(1150.0);
+            w.HandOff(1201.0);
+            Assert.False(w.Retargeted);
+            w.HideWatched(1201.0, 0L);
+            Assert.True(w.HoldAsked);
         }
 
         // The control: with no live station nothing is hidden, so the watch follows the merged
