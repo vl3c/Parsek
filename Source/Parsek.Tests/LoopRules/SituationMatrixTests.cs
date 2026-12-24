@@ -47,10 +47,10 @@ namespace Parsek.Tests.LoopRules
         private const string ArrivalTurn = "REAIM-LANDING-ARRIVAL-TURN", PausePerDock = "ROUTE-GROUND-PAUSE-PER-DOCK";
         // Found here, in no list yet. A ship is drawn beside a live station as long as it was recorded beside it, and then on
         // its own recorded path, with a step of as far as the station is from its recorded place: only an approach is blended.
-        private const string Leaving = Unfiled + "leaving a station ends in a step";
+        private const string Leaving = "LOOP-LEAVING-A-STATION-ENDS-IN-A-STEP";
         // Back at the station it started from, the ship is drawn beside where that station's phase at the undock puts it, but
         // the undock itself had changed the station's orbit.
-        private const string Return = Unfiled + "the return to Station A reads its phase at the undock";
+        private const string Return = "ROUTE-RETURN-TO-START-STATION-OLD-PHASE";
 
         private const LoopRule EdgeJump = LoopRule.EdgeJump, EdgeWait = LoopRule.EdgeWait, Wait = LoopRule.Wait, Dock = LoopRule.Dock,
             Seen = LoopRule.Seen, Parts = LoopRule.Parts, Jump = LoopRule.Jump;

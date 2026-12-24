@@ -228,7 +228,7 @@ namespace Parsek.Tests.LoopRules
 
         // ------------------------------------------------------------------ places the game reads other than it draws
 
-        // OPEN PRODUCT BUG, pinned as it is. A loop that waits at the edge of its target holds the recorded time on the joint
+        // Open bug FAR-WATCH-READS-ANOTHER-PLACE-IN-A-WAIT, pinned as it is. A loop that waits at the edge of its target holds the recorded time on the joint
         // of two orbits. The draw takes the later orbit (TrajectoryMath.FindOrbitSegmentIndex, half open); the world position
         // that the far watch, the zone distance and the near-ghost rule read takes the earlier one, the way round the Sun
         // (ParsekFlightGhostPositioner.TryResolveOrbitWorldPosition, closed), which leaves the planet behind.
@@ -251,7 +251,7 @@ namespace Parsek.Tests.LoopRules
             Assert.True(late > 5.0, late + " spheres");
         }
 
-        // OPEN PRODUCT BUG, pinned as it is. A ship that circles inside the stretch of its approach to a station is drawn
+        // Open bug FAR-WATCH-READS-ANOTHER-PLACE-IN-A-WAIT, pinned as it is. A ship that circles inside the stretch of its approach to a station is drawn
         // carried round the orbit (GhostPlaybackEngine.SetCirclingScope), but the read asks HasCircledAwayFromStation first
         // (ResolveQueryCircling), which is false from the start of that stretch on, so it reads the ship as standing still.
         [Fact]
@@ -266,7 +266,7 @@ namespace Parsek.Tests.LoopRules
             Assert.False(GhostPlaybackLogic.HasCircledAwayFromStation(g.Member, f.Committed[g.Member], live, g.ReplayUT, f.Units));
         }
 
-        // OPEN PRODUCT BUG, pinned as it is. Station A, B and back to A: the undock from A changed A's orbit, so A's phase then
+        // Open bug ROUTE-RETURN-TO-START-STATION-OLD-PHASE, pinned as it is. Station A, B and back to A: the undock from A changed A's orbit, so A's phase then
         // (StartStationPhase.BiasSeconds) is 3 s off at the return. The live A stands where it was recorded, and the ship is
         // drawn 6.8 km beside it from the start of its approach until the blend takes over.
         [Fact]
