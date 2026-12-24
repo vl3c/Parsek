@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using System.Text.RegularExpressions;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -133,6 +135,48 @@ namespace Parsek.Tests.LoopRules
             Assert.True(double.IsNaN(plan.DockedHoldEndUT));
             double dock = RuleAudit.Run(f, 1).Rows.First(r => r.Event.Kind == LoopEventKind.Dock).LiveUT;
             Assert.Empty(Drawn(new ReplayProbe(f), plan, dock + 1.0));
+        }
+
+        // Lane LSD-24 flown dry: its slow stretch holds the approach, the whole hold and the whole way out, and its patterns
+        // fit the lines the code writes.
+        [Fact]
+        public void Lane_Lsd24_SeesTheHoldAndTheLeave()
+        {
+            string spec = System.IO.File.ReadAllText(System.IO.Path.GetFullPath(System.IO.Path.Combine(
+                FixtureCorpus.HarnessSavesRoot(), "..", "..", "scenarios", "LSD-24-looped-ship-docked-and-leaving.toml")));
+            double[] stops = Regex.Matches(spec, @"\$\{slp\.relaunchUt\+([0-9.]+)\}").Cast<Match>()
+                .Select(m => double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture)).ToArray();
+            string[] patterns = Regex.Matches(spec, "(?m)^  \"(.*)\",$").Cast<Match>()
+                .Select(m => m.Groups[1].Value.Replace("\\\"", "\"").Replace("\\\\", "\\")).ToArray();
+
+            LoopFlight f = LoopFlight.Fixture(world, "minmus-station-recorded").Loop();
+            LoopStationApproachPlan plan = f.Unit.StationApproach;
+            double launch = MissionsWindowUI.ComputeNextRelaunchUT(f.Unit, f.NowUT + 5.0);
+            var probe = new ReplayProbe(f);
+            Recording carrier = f.Committed[plan.CarrierIndex], next = f.Committed[plan.DockedHoldNextIndex];
+            var seen = new List<double>();
+            double held = 0.0, left = 0.0;
+            for (double at = stops[0]; at <= stops[1]; at += 0.1)
+            {
+                List<ProbeGhost> drawn = Drawn(probe, plan, launch + at);
+                if (drawn.Count == 0) continue;
+                seen.Add(at);
+                Assert.True(drawn[0].Beside != 0u || at < stops[0] + 45.0, "on its own path at +" + at.ToString("F1", CultureInfo.InvariantCulture));
+                held += drawn[0].Held ? 0.1 : 0.0;
+                left += drawn[0].Member == plan.DockedHoldNextIndex ? 0.1 : 0.0;
+            }
+            output.WriteLine("drawn +" + seen.First() + " .. +" + seen.Last() + ", held " + held + " s, leaving " + left + " s");
+            Assert.InRange(seen.First() - stops[0], 30.0, 60.0);
+            Assert.InRange(stops[1] - seen.Last(), 5.0, 20.0);
+            Assert.InRange(held, 38.0, 41.0);
+            Assert.InRange(left, 14.0, 16.0);
+
+            StationLeaveStretch turned = StationLeaveInversion.Derive(f.Tree, next, out string refusal);
+            Assert.Contains(patterns, p => Regex.IsMatch("[StationApproach] " + StationLeaveInversion.Describe(next, turned, refusal), p));
+            Assert.Contains(patterns, p => Regex.IsMatch("[StationApproach] MissionLoopUnit: mission='m' tree=" + f.Tree.Id
+                + " station approach plan: " + plan.Describe() + " ", p));
+            Assert.True(GhostPlaybackLogic.TryGetDockOffset(plan, carrier, out Vector3d offset, out _));
+            Assert.Contains(patterns, p => p.Contains("docked hold start") && p.Contains("offset=2\\.9") && offset.magnitude >= 2.9 && offset.magnitude < 3.0);
         }
 
         // On the map the ship is not drawn while docked: the live station has its own icon there.

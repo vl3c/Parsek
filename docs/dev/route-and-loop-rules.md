@@ -133,7 +133,7 @@ this replaces "docks and disappears" (12-10). Checked in the code and the record
 | | Coming | Going |
 |---|---|---|
 | Recorded | Relative to the station, also another mission's. Flights from before 12-11 are not: they get the timing only | Relative to the station, whichever half the player keeps (from 12-24 on). In older flights where he stayed with the ship it is the wrong way round, the station relative to the ship; the replay turns it round, so the ship is drawn beside the real station there too (in space, while that station exists). A station with no crew and no command part gets no recording, and the ship then stays on its own path |
-| Loop, today | At the real station, blended in; docked, on its port up to the undock (from 12-24 on). When it was moved or is gone: with the recorded ghosts | At the real station, blended out onto its own path within a minute or two (from 12-24 on). When it was moved or is gone: with the recorded ghosts |
+| Loop, today | At the real station, blended in; docked, on its port up to the undock (from 12-24 on). When it was moved or is gone: with the recorded ghosts | At the real station, blended out onto its own path within a minute or two (from 12-24 on). When it was moved or is gone, or the launch does not meet it: with the recorded ghosts |
 | Route, today | At the real station, blended in; docked, on its port up to the undock (from 12-24 on) | At the real station, blended out onto its own path within a minute or two (from 12-24 on) |
 | On the ground | The recorded ground path, right while the base stands where it stood | The same |
 
