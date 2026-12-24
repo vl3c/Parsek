@@ -82,6 +82,7 @@ namespace Parsek.Tests
             private double now;
             private bool watching;
             private int watched = -1;
+            private bool tracingShips;
 
             /// <param name="labels">The launches named so far, shared by the loops of one lane.</param>
             internal DryFlight(ReplayLaneModel model, List<string> log, Dictionary<string, double> labels)
@@ -151,7 +152,19 @@ namespace Parsek.Tests
                                 Follow();
                                 now = from;
                             }
+                            if (tracingShips)
+                            {
+                                var probe = new ReplayProbe(m.World, m.Units, m.Committed);
+                                for (double at = now; at < to; at += 1.0)
+                                    log.AddRange(m.NearVesselLines(probe, at));
+                            }
                             MoveTo(to, "a warp");
+                            break;
+                        case "SetSetting":
+                            if (s.Args["name"] == "ghostRenderTracing") tracingShips = s.Args["value"] == "true";
+                            break;
+                        case "MissionMark":
+                            log.Add("[Parsek][INFO][TestCommands] " + Parsek.TestCommands.TestCommandMissionMark.FormatMarkMessage(s.Args["label"], now));
                             break;
                         case "RunTests":
                             Assert.Equal("OuterPlanetsReplay", s.Args["category"]);
@@ -224,6 +237,7 @@ namespace Parsek.Tests
         [InlineData("LP-10-kerbin-eve-gilly-three-launches.toml")]
         [InlineData("LP-11-kerbin-eeloo-three-launches.toml")]
         [InlineData("LP-12-sun-orbit-dres-three-launches.toml")]
+        [InlineData("LP-15-ike-station-three-launches.toml")]
         [InlineData("FFL-3-kerbin-duna-burn-round-the-sun.toml")]
         [InlineData("FFL-7-minmus-ground-duna-orbit.toml")]
         [InlineData("FFL-8-minmus-orbit-duna-landing.toml")]
