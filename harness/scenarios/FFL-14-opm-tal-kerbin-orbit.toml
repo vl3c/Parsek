@@ -4,7 +4,7 @@ id = "FFL-14-opm-tal-kerbin-orbit"
 # OUTER PLANETS: A LOOPED FLIGHT FROM THE GROUND OF TAL, THE MOON OF URLUM'S MOON WAL, TO KERBIN (TODO
 # OPM-MOON-OF-A-MOON-NOT-TIMED).
 # AUTHORED 2026-12-24, LIVE-PROVEN the same day: `2026-12-24_0908` PASS (71c02a380, first flight), with
-# steps at Wal and Urlum, which the aim past both moons took away: RE-FLIGHT OWED. Fly FFL-4 first: it holds the bodies of the install to the table.
+# steps at Wal and Urlum, which the aim past both moons took away: PASS again, `2026-12-24_1227` (86eaff8c8). Fly FFL-4 first: it holds the bodies of the install to the table.
 #
 # RULES (docs/dev/route-and-loop-rules.md, "From a moon to another planet"): the ship leaves its moon where the
 # recording left it. From a moon of a moon it leaves two, and no turn of the path has both in place: the ship is

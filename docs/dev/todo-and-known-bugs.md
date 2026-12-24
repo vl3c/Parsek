@@ -310,7 +310,7 @@ Where a ghost has no orbit icon (a small burn or the few samples on the way betw
 - OPEN, a station round Wal met on the way out from Tal: not timed, and not refused either.
 - OPEN, a station round Tal: both moons are waited for, the station is not (a station round a moon of the target is not timed at all yet, `DestinationConstraintExtractor`).
 - Between Wal and Tal alone every rule is met; such a flight never leaves Wal, so Wal's own place is not waited for.
-- Tests: `MoonOfAMoonTests`, `MoonLaunchAimTests`, `MoonArrivalAimTests`, `MoonArrivalRuleTests`, `OuterPlanetsMatrixTests`. Lanes: `FFL-6-opm-kerbin-tal-landing` (green on its first flight, `2026-12-24_0733`: clean at Tal on three launches; now asks for a clean edge at Wal too, re-flight owed), `FFL-14-opm-tal-kerbin-orbit` (green on its first flight, `2026-12-24_0908`: clean at Tal and Kerbin; now asks for clean edges at Wal and Urlum too, re-flight owed), `FFL-15-opm-tal-orbit-kerbin-orbit` (from an orbit round Tal, never flown).
+- Tests: `MoonOfAMoonTests`, `MoonLaunchAimTests`, `MoonArrivalAimTests`, `MoonArrivalRuleTests`, `OuterPlanetsMatrixTests`. Lanes: `FFL-6-opm-kerbin-tal-landing` (green on its first flight, `2026-12-24_0733`: clean at Tal on three launches; now asks for a clean edge at Wal too, re-flight owed), `FFL-14-opm-tal-kerbin-orbit` (green on its first flight, `2026-12-24_0908`: clean at Tal and Kerbin; and again with clean edges at Wal and Urlum, `2026-12-24_1227`), `FFL-15-opm-tal-orbit-kerbin-orbit` (from an orbit round Tal, green on its first flight, `2026-12-24_1243`).
 
 ---
 
