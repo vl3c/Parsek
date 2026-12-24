@@ -106,6 +106,9 @@ namespace Parsek
             string rewards = pairedComplete != null
                 ? JoinRewards(pairedComplete.FundsReward, pairedComplete.RepReward, pairedComplete.ScienceReward, " + ")
                 : null;
+            if (accept.AdvanceFunds < 0f)
+                AppendSentence(sb, "Accepting it cost "
+                    + FormatWhole(accept.HasAcceptFee ? accept.AcceptFeeCharged : -accept.AdvanceFunds) + " funds.");
             bool hasAdvance = accept.AdvanceFunds > 0f;
             if (hasAdvance && rewards != null)
                 AppendSentence(sb, "Advance " + FormatWhole(accept.AdvanceFunds) + ", reward " + rewards + ".");
