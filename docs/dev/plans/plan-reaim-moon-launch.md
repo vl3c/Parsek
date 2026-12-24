@@ -942,13 +942,25 @@ four find no flight time (`tof-candidate`) and two, from Gilly's ground to Dres,
 recorded coast time: Gilly stands 14 to 48 million metres from Eve, and the ship covers the rest in the same time.
 Tests `MoonLaunchAimTests`, rows in the loop rule matrices. Lanes FFL-17 (Bop's ground) and FFL-18 (Gilly's orbit).
 
-## 19. From the ground of a planet with a long day (2026-12-24, todo LOOP-LAUNCH-FROM-A-SLOW-PLANET)
+## 19. From the ground of a planet (2026-12-24, todos LOOP-LAUNCH-FROM-A-SLOW-PLANET and REAIM-SOI-EDGE-DEPARTURE-JUMP)
 
 A start on the ground of Moho has the shape of a start on a moon: its climb is drawn over ground that turns with the
 clock (once in 14 Kerbin days), so the launch time says where the ship leaves. `MoonLaunchTiming.Ground` (`GroundLaunch`)
 puts the planet and its day in the place of the moon and its round; everything drawn up to the planet's edge turns by
-the ground's own angle, and nothing waits there. It is asked for only where the turn with a wait is refused for the
-length of the day (`launch-day`), so Kerbin, Duna, Eve and Plock keep theirs.
+the ground's own angle, and nothing waits there. Built first for Moho alone; since step 5.1 of `plan-one-launch-planner.md`
+(owner 2026-12-24, no wait at the edge when leaving) for every start from the ground whose launch side can turn.
+
+Where the day is short (Kerbin, Duna, Eve, Eeloo, Plock) every direction comes round within half a day of the best hour, so
+the launch turns exactly, as from the Mun. The best hour is the one of the window's own path (`WindowPaths`, rule G7): the
+path is chosen first, on whole days, then the launch goes to the hour nearest it at which the ground points the climb
+along it, and the ship flies that path's time. `WindowPathLaunches` reads its offsets from `MoonLaunchTiming` then.
+The loop needs one day of the launch planet between two flights, as the wait did.
+
+Starts that keep whole days and the wait are named in the log (`keeps whole days: reason=`): `launch-station` and `launch-moon`
+(a station or a moon of the launch planet on the way out), `launch-data-after-exit`, `fall-past-span` (a dropped stage still falling
+when the mission ends).
+
+### On a planet with a long day
 
 Different from a moon: a whole turn would put the launch up to half a day (28 Kerbin days) from the window's best hour,
 where the path round the Sun is dear or does not exist. So the exit is held where the ground points it (`ExitFixed`)
