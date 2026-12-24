@@ -104,6 +104,8 @@ namespace Parsek.Reaim
         internal double CoastMiddleUT;
         /// <summary>The way round.</summary>
         internal bool Prograde;
+        /// <summary>True when the ship flew some of it faster than any orbit round the parent.</summary>
+        internal bool Open;
 
         internal double Seconds => EndUT - StartUT;
     }
@@ -151,6 +153,17 @@ namespace Parsek.Reaim
         internal Vector3d FreeStartVel { get; private set; }
         /// <summary>True for a flight from one planet to another and no further, whatever moons it passes there.</summary>
         internal bool IsDirect { get; private set; }
+        /// <summary>True when an arc is no closed orbit: the way between two planets the other methods aim is always one.</summary>
+        internal bool FliesAnOpenArc
+        {
+            get
+            {
+                foreach (TourArc arc in Arcs)
+                    if (arc.Open)
+                        return true;
+                return false;
+            }
+        }
         /// <summary>True when the flight passes a planet or a moon between its start and its end: only such a
         /// flight has to fit.</summary>
         internal bool PassesOthers { get; private set; }
@@ -515,6 +528,7 @@ namespace Parsek.Reaim
             for (int i = 0; i < orbits.Count; i++)
             {
                 OrbitSegment o = orbits[i];
+                arc.Open |= o.eccentricity >= 1.0;
                 double seconds = (i + 1 < orbits.Count ? orbits[i + 1].startUT : endUT) - o.startUT;
                 double period = ReaimLoiterCompressor.OrbitalPeriod(o.semiMajorAxis, mu);
                 if (!double.IsNaN(period) && o.eccentricity < 1.0)

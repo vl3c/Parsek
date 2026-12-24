@@ -73,6 +73,9 @@ namespace Parsek.Reaim
         private double[] cost;
         private List<TourGrid.Way>[] ways;
         private TourAim best;
+        // On a trip between two planets that passes no other: the time between two windows, else 0.
+        private double betweenWindows;
+        private bool bestIsAtTheStart;
         // The launch being made exact, a piece of the work at a time.
         private IEnumerator<TourAim> refining;
 
@@ -87,8 +90,9 @@ namespace Parsek.Reaim
         internal void Start(double fromUT, double waitSeconds)
         {
             double lap = aimer.Planets[0].LapSeconds;
-            if (plan.IsDirect && !plan.PassesOthers)
-                waitSeconds = Math.Min(waitSeconds, 1.05 * TourGrid.Synodic(lap, aimer.Planets[1].LapSeconds));
+            betweenWindows = plan.IsDirect && !plan.PassesOthers ? TourGrid.Synodic(lap, aimer.Planets[1].LapSeconds) : 0.0;
+            if (betweenWindows > 0.0)
+                waitSeconds = Math.Min(waitSeconds, 1.05 * betweenWindows);
             this.fromUT = fromUT;
             first = (long)Math.Ceiling(fromUT / grid.Step[0]);
             near = Math.Max(1, (int)Math.Round(BestWithinLaps * lap / grid.Step[0]));
@@ -132,11 +136,16 @@ namespace Parsek.Reaim
                     Found = aim;
                     return true;
                 }
-                // Of two that do not fit the one nearer to the flown time is better.
+                // Of two that do not fit the one nearer to the flown time is better. The next window is not this one's
+                // cheaper launch, unless the best of this window was over when the search began.
+                if (aim != null && best != null && !bestIsAtTheStart && Fits(best) && betweenWindows > 0.0
+                    && aim.AnchorUT[0] - best.AnchorUT[0] > 0.5 * betweenWindows)
+                    aim = null;
                 if (aim != null && (best == null || (Fits(aim) || share == bestShare ? Score(aim) < Score(best) : share < bestShare)))
                 {
                     best = aim;
                     bestShare = share;
+                    bestIsAtTheStart = aim.AnchorUT[0] - fromUT < 0.1 * grid.Step[0];
                 }
                 if (plan.Arcs.Count == 0)
                 {
