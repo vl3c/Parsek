@@ -722,7 +722,13 @@ Step 6, the same day: a trip of more than a turn with no burn on the way (`duna-
 
 First flights, 2026-12-24: LH-3 (`2026-12-24_1336`, PARSEK-FAIL) found that a probe left in orbit round Kerbin moved 2,554 km on the map at the instant the turn was left out; what the ship left behind now flies on from where it is (`KeptFirstLeg.RunOnOverTheCuts`). LP-6 (`2026-12-24_1325`) failed only on the last digit of the left-out time its own pattern asked for.
 
-Open: a wait with a small course correction in it flies up to two part turns; waits round one planet; a ship left behind with no orbit round the launch planet (a probe at the Mun) still moves at the cut; laps left out of a parking orbit may do the same to ships left there (not checked).
+Open: a wait with a small course correction in it flies up to two part turns; waits round one planet; a ship left behind with no orbit round the launch planet (a probe at the Mun) still moves at the cut; laps left out of a parking orbit at the target move a ship left round the launch planet the same way (`duna-park-recorded`: the probe round Kerbin moves 2,157 km when 7,993 s of laps round Duna are left out; older than this item, see LEFT-BEHIND-SHIPS-MOVE-AT-A-LAP-CUT).
+
+---
+
+## LEFT-BEHIND-SHIPS-MOVE-AT-A-LAP-CUT: a probe left round the launch planet moves on the map when a loop leaves out laps of the target's parking orbit [FOUND 2026-12-24 by review of PR 3678; re-aim, loops and routes, small]
+
+Every ship of a mission shares the loop clock. Laps left out of one ship's parking orbit are no whole laps of another ship's orbit, so the other ship jumps at that instant: 2,157 km for the probe of `duna-park-recorded`. The turns round the Sun are handled (`KeptFirstLeg.RunOnOverTheCuts`). Fix: the same for every cut of the clock, for every ship whose orbit is not the one the cut was made in. Also: the later pieces of such an orbit keep their own predicted flag and attitude, and points recorded between two pieces of the same orbit (a visit to the probe) move with them.
 
 ---
 
