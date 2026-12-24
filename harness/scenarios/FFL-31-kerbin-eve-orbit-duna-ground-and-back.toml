@@ -2,7 +2,7 @@ schema = 1
 id = "FFL-31-kerbin-eve-orbit-duna-ground-and-back"
 # =====================================================================================
 # A LOOPED FLIGHT TO AN ORBIT OF EVE, THE GROUND OF DUNA AND HOME: ALL SIX EDGES ON TWO LAUNCHES RUNNING.
-# AUTHORED 2026-12-24, not flown yet.
+# LIVE-PROVEN 2026-12-24 (`2026-12-24_1540` PASS, 402 s).
 #
 # RULES (docs/dev/route-and-loop-rules.md, section 14 and "Rare alignments" line 6; docs/dev/plans/plan-slingshot-missions.md):
 # every part near a planet keeps its shape and is only turned; the arcs round the Sun are aimed anew for each launch; a stay
@@ -37,7 +37,7 @@ id = "FFL-31-kerbin-eve-orbit-duna-ground-and-back"
 tier = "operator"
 description = "A made-up flight (preset forged-kerbin-eve-orbit-duna-ground-and-back) to an orbit of Eve, the ground of Duna and home in one recording, looped for two launches running: laps and a part of a lap round Eve are added and the time on Duna is cut, and no edge has a step."
 instanceProfile = "stock-minimal"
-tags = ["FFL-31", "forged-flight", "player-loop", "loop-playback", "tour", "seam-census", "kerbin", "eve", "duna", "there-and-back", "map-render", "pending-flight"]
+tags = ["FFL-31", "forged-flight", "player-loop", "loop-playback", "tour", "seam-census", "kerbin", "eve", "duna", "there-and-back", "map-render", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/pad-runway-pair"
