@@ -137,8 +137,9 @@ namespace Parsek
                 ParsekScenario.Instance?.ActiveReFlySessionMarker);
             // Default, so never a Relative one, when the caller names no section.
             TrackSection focusSection = default(TrackSection);
+            Recording focusRecording = null;
             if (focusTree.Recordings != null
-                && focusTree.Recordings.TryGetValue(recordingId, out Recording focusRecording)
+                && focusTree.Recordings.TryGetValue(recordingId, out focusRecording)
                 && focusRecording?.TrackSections != null
                 && sectionIndex >= 0 && sectionIndex < focusRecording.TrackSections.Count)
                 focusSection = focusRecording.TrackSections[sectionIndex];
@@ -210,6 +211,8 @@ namespace Parsek
             pose.worldRotation = anchorPose.WorldRotation;
             TurnRecordedAnchorPoseBack(turnBack, anchorPose, recordingId,
                 ref pose.worldPos, ref pose.worldRotation);
+            if (anchorPose.IsLiveVessel)
+                HandBackToOwnPath(focusTree, focusRecording, sectionIndex, targetUT, turnBack, ref pose);
             pose.fromRecordedTrajectory = true;
             GhostRenderTrace.EmitRelativeResolver(
                 recordingId,
@@ -227,6 +230,95 @@ namespace Parsek
                 localOffset: Vector3d.zero,
                 outputPosition: pose.worldPos);
             return true;
+        }
+
+        /// <summary>
+        /// The end of a stretch drawn beside a live station (<see cref="StationLeaveBlend"/>): moves the
+        /// anchor from the live station to where the ship's own body-fixed samples put it, so the ship is on
+        /// its own path when the stretch ends. Every place that draws or reads the ship asks for the anchor
+        /// here, so all of them see the one hand-over. Keeps the live pose without such samples or when they
+        /// lie too far off.
+        /// </summary>
+        private void HandBackToOwnPath(
+            RecordingTree focusTree, Recording focusRecording, int sectionIndex, double targetUT,
+            LoopTurnBack turnBack, ref ParsekFlight.RelativeAnchorPose pose)
+        {
+            if (!StationLeaveBlend.TryFindHandOver(focusRecording?.TrackSections, sectionIndex, focusTree.Recordings,
+                    out double startUT, out double endUT))
+                return;
+            double weight = StationLeaveBlend.LiveWeight(targetUT, startUT, endUT);
+            if (weight >= 1.0)
+                return;
+            double gap = double.NaN;
+            string outcome = "no samples of its own path, stays on the live station";
+            if (TryResolveOwnPathAnchor(focusRecording.TrackSections[sectionIndex], targetUT, turnBack,
+                    out Vector3d place, out Quaternion attitude))
+                outcome = StationLeaveBlend.TryApply(weight, place, attitude, ref pose.worldPos, ref pose.worldRotation, out gap)
+                    ? "handing over to its own path" : "the station is too far from its recorded place, stays beside it";
+            if (ParsekLog.IsVerboseEnabled)
+                LogHandBack(focusRecording.RecordingId, targetUT, startUT, endUT, weight, gap, outcome);
+        }
+
+        // Every frame of a hand-over asks; the text is built only for the line that is written.
+        private static void LogHandBack(
+            string recordingId, double targetUT, double startUT, double endUT, double weight, double gap, string outcome)
+            => ParsekLog.VerboseRateLimited(LoopStationAnchor.Tag, "station-leave|" + recordingId,
+                () => "leaving a station: rec=" + ShortRecordingId(recordingId)
+                    + " ut=" + targetUT.ToString("F2", CultureInfo.InvariantCulture)
+                    + " stretch=" + startUT.ToString("F2", CultureInfo.InvariantCulture)
+                    + ".." + endUT.ToString("F2", CultureInfo.InvariantCulture)
+                    + " liveWeight=" + weight.ToString("F3", CultureInfo.InvariantCulture)
+                    + " gap=" + gap.ToString("F1", CultureInfo.InvariantCulture) + "m: " + outcome,
+                1.0);
+
+        /// <summary>
+        /// The anchor pose that puts a Relative section's ship on its own body-fixed samples: the samples'
+        /// place and attitude, turned as the ship's Absolute sections are, less the recorded offset from the
+        /// anchor. Read from the ship alone: the station's recording often ends a few seconds after an undock.
+        /// </summary>
+        internal bool TryResolveOwnPathAnchor(
+            TrackSection section, double targetUT, LoopTurnBack turnBack, out Vector3d worldPos, out Quaternion worldRotation)
+        {
+            worldPos = Vector3d.zero;
+            worldRotation = Quaternion.identity;
+            List<TrajectoryPoint> own = section.bodyFixedFrames;
+            if (own == null || own.Count < 2
+                || !LoopStationAnchor.TryInterpolateRelativeOffset(section.frames, targetUT, out Vector3d offset, out Quaternion relative))
+                return false;
+            // A section runs a sample interval past its last sample: carried on at the speed it had.
+            double last = own[own.Count - 1].ut, sampleUT = System.Math.Min(targetUT, last);
+            CoastArcScope coast = CoastArcScope.ForSection(section);
+            int cached = 0;
+            if (!TryResolvePointWorldPosition(own, ref cached, sampleUT, out Vector3d place, coastScope: coast))
+                return false;
+            double before = own[own.Count - 2].ut;
+            if (targetUT > last && last > before && targetUT - last <= LoopStationAnchor.RunGapToleranceSeconds)
+            {
+                if (!TryResolvePointWorldPosition(own, ref cached, before, out Vector3d earlier, coastScope: coast))
+                    return false;
+                place += (place - earlier) * ((targetUT - last) / (last - before));
+            }
+            cached = 0;
+            Quaternion surface = TrajectoryMath.InterpolatePoints(own, ref cached, sampleUT,
+                    out TrajectoryPoint a, out TrajectoryPoint b, out float t)
+                ? TrajectoryMath.PureSlerp(a.rotation, b.rotation, t)
+                : TrajectoryMath.SanitizeQuaternion(a.rotation);
+            CelestialBody body = FindBodyByNameOrNull(ParsekFlight.PlaybackBodies(), a.bodyName);
+            if (body == null)
+                return false;
+            Quaternion attitude = TrajectoryMath.PureMultiply(
+                body.bodyTransform != null ? body.bodyTransform.rotation : Quaternion.identity, surface);
+            turnBack.ShadowSections = true;
+            BodyFixedTurn shift = turnBack.BodyFixedShiftFor(a.bodyName);
+            if (!shift.IsNone
+                && GhostPlaybackLogic.TryResolveTailPlanetTurn(body, shift, out GhostPlaybackLogic.TailPlanetTurn turn))
+            {
+                place = turn.Apply(body.position, place);
+                attitude = turn.ApplyRotation(attitude);
+            }
+            worldRotation = TrajectoryMath.PureMultiply(attitude, TrajectoryMath.PureInverse(TrajectoryMath.PureNormalize(relative)));
+            worldPos = TrajectoryMath.ResolveRelativePlaybackPosition(place, worldRotation, -offset.x, -offset.y, -offset.z);
+            return ParsekFlight.IsFiniteVector3d(worldPos);
         }
 
         /// <summary>

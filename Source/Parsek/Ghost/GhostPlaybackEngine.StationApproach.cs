@@ -279,8 +279,8 @@ namespace Parsek
         /// <paramref name="memberIndex"/> is its carrier, on every frame of the carrier's flight
         /// (from its departure, so the ship never jumps when its lead starts), else unset (a
         /// mission loop's plan, which has no ladder, keeps the live station as it is). The carrier
-        /// of a later dock too: on the way back the approach's hand-over closes from that place
-        /// onto the live start station, and a launch that does not meet the dock leaves it unset.
+        /// of a later dock too, read as the station was at that dock (the dock it flies to picks the
+        /// reading): on the way back the approach's hand-over closes from that place onto the live start station, and a launch that does not meet the dock leaves it unset.
         /// Pure over the unit.
         /// </summary>
         internal static StartStationPhase ResolveCarrierStartStationPhase(
@@ -290,7 +290,7 @@ namespace Parsek
             if (plan == null
                 || !GhostPlaybackLogic.LaunchMeetsStation(unit, plan, currentUT)
                 || !unit.Launches.TryGetStartStation(
-                    out uint pid, out double bias, out double period))
+                    out uint pid, out double bias, out double period, plan.DockUT))
                 return default(StartStationPhase);
             return new StartStationPhase(pid, bias, period);
         }

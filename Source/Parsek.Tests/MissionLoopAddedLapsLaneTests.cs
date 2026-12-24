@@ -23,6 +23,7 @@ namespace Parsek.Tests
         private const string Spec = "LSD-13-mission-loop-added-laps.toml";
         private const string Ship = "a85a7ae00da043c28e13fe221630ce85", Depot = "0c8ec58d618246e38eafedc116a262c8";
         private const string ShipLaunch = "44129e52aec64f08b25cdd3ca22ea34d", Docked = "70667ab4a1d34ef0bc05ce9911bfcd30";
+        private const string Undocked = "efb9be7191284013983a9f3662604bc4";
         private const uint DepotPid = 3620499050u;
         private const double KerbinDay = 21549.425183089825;
         private readonly List<string> lines = new List<string>();
@@ -117,9 +118,13 @@ namespace Parsek.Tests
             Assert.Equal(1420.25, unit.SpanStartUT, 2);
             double lapsOver = t.Inserts[0].AtUT + t.Inserts[0].LapSeconds - unit.SpanStartUT + GhostPlaybackLogic.TotalInsertLength(t.Inserts);
             Assert.Equal(19167.69, lapsOver, 2);
-            // The dock is one of the mission's own: no station approach hides what follows it.
-            Assert.Null(unit.StationApproach);
-            Assert.Contains(lines, l => l.Contains("no station approach: no Dock branch point with station pid=3620499050"));
+            // The dock is with a station of the mission's own recording: lined up with the live Depot, which stands in for the
+            // docked stretch and for its own piece after the undock. The ship is drawn again from there on.
+            Assert.NotNull(unit.StationApproach);
+            Assert.Equal(DepotPid, unit.StationApproach.StationPid);
+            Assert.Contains(lines, l => l.Contains(unit.StationApproach.Describe()));
+            Assert.True(unit.StationApproach.IsHiddenAfterDock(F.IndexOf(f, Docked)), unit.StationApproach.Describe());
+            Assert.False(unit.StationApproach.IsHiddenAfterDock(F.IndexOf(f, Undocked)), unit.StationApproach.Describe());
 
             // The jump: whole Depot orbits, landing past the added laps and before the first look.
             double period = 2.0 * Math.PI * Math.Sqrt(
@@ -127,26 +132,26 @@ namespace Parsek.Tests
             double jump = double.Parse(Regex.Match(spec, "deltaSeconds = \"([0-9.]+)\"").Groups[1].Value, CultureInfo.InvariantCulture);
             Assert.Equal(8.0 * period, jump, 3);
             List<double> looks = LaunchRelativeWarps(spec);
-            Assert.Equal(new[] { 21375.0, 21500.0, 21645.0, 21680.0 }, looks);
+            Assert.Equal(new[] { 21375.0, 21500.0, 21645.0, 21760.0 }, looks);
             Assert.InRange(jump - RecordingStore.RewindToLaunchLeadTimeSeconds, lapsOver + 60.0, looks[0] - 60.0);
 
             // The looks, and what each surface turns its body-fixed samples by.
             double drawn = 0.0;
             LoopTurnBack turnBack = default(LoopTurnBack);
-            void Look(double rel, double stays, string recordingId, ReferenceFrame frame)
+            void Look(double rel, double stays, string recordingId, ReferenceFrame frame, string seconds = "5581.9")
             {
                 double shift = SurfaceShift(f, units, unit, recordingId, launch + rel, launch, out drawn, out turnBack);
-                Assert.Equal(GhostPlaybackLogic.TotalInsertLength(t.Inserts), shift, 6);
-                Assert.Equal("5581.9", shift.ToString("F1", CultureInfo.InvariantCulture));
+                Assert.Equal(seconds, shift.ToString("F1", CultureInfo.InvariantCulture));
                 double from = drawn;
                 Assert.Contains(f.Committed[F.IndexOf(f, recordingId)].TrackSections, x => x.referenceFrame == frame
                     && x.startUT <= from && from + stays <= x.endUT);
             }
             // The ship alone, closing in; the look has 25 s before the burn's stretch ends.
-            Look(looks[0], 25.0, Ship, ReferenceFrame.Absolute);
-            Assert.Equal(17213.36, drawn, 2);
+            // Its clock runs 5 s ahead by now, onto the live Depot: 5 s less of a turn at the same instant.
+            Look(looks[0], 25.0, Ship, ReferenceFrame.Absolute, "5576.9");
+            Assert.Equal(17218.36, drawn, 2);
             // Beside its Depot, which is recorded against the ship and takes the ship's turn.
-            Look(looks[1], 25.0, Ship, ReferenceFrame.Absolute);
+            Look(looks[1], 20.0, Ship, ReferenceFrame.Absolute, "5576.9");
             Look(looks[1], 25.0, Depot, ReferenceFrame.Relative);
             TrackSection against = f.Committed[F.IndexOf(f, Depot)].TrackSections.Single(
                 x => x.startUT <= drawn && drawn <= x.endUT);
@@ -156,10 +161,13 @@ namespace Parsek.Tests
             Assert.Equal(GhostPlaybackLogic.TotalInsertLength(t.Inserts), ParsekFlightGhostPositioner.RecordedAnchorTurnSeconds(turnBack,
                 new AnchorPose(
                 Vector3d.zero, Quaternion.identity, 0, ShipLaunch, ShipLaunch, "Kerbin")).Seconds, 6);
-            // Docked, in flight and then at the Space Center.
+            // Docked, in flight; then the ship on its own again, at the Space Center.
             Look(looks[2], 25.0, Docked, ReferenceFrame.Absolute);
-            Look(looks[3], 25.0, Docked, ReferenceFrame.Absolute);
-            Assert.True(ParsekKSC.IsKscDrawEligible(f.Committed[F.IndexOf(f, Docked)]));
+            Look(looks[3], 10.0, Undocked, ReferenceFrame.Relative);
+            string beside = f.Committed[F.IndexOf(f, Undocked)].TrackSections.Single(
+                x => x.startUT <= drawn && drawn <= x.endUT).anchorRecordingId;
+            Assert.Equal(5581.89, turnBack.AnchoredBodyFixedShiftFor(beside, "Kerbin").Seconds, 2);
+            Assert.True(ParsekKSC.IsKscDrawEligible(f.Committed[F.IndexOf(f, Undocked)]));
             Assert.Equal(93.2, GhostPlaybackLogic.LoopTurnBackDegrees(GhostPlaybackLogic.TotalInsertLength(t.Inserts), KerbinDay), 1);
 
             // The jump keeps the launch, with the Depot up to 10 s ahead of or behind its phase.
