@@ -202,6 +202,14 @@ namespace Parsek
                     // The spin is one state per part, so one module reports it.
                     if (spinFound) entry.spin = null;
                     spinFound |= entry.spin != null;
+                    if (entry.clips != null && !HoldsPartClips(names, m, stockDeploy))
+                    {
+                        ParsekLog.VerboseRateLimited(logTag, "mod-part-clips-second-module-" + p.persistentId + "-" + m,
+                            $"Mod part clips of {row.moduleName} on '{p.partInfo?.name ?? "unknown"}' " +
+                            $"pid={p.persistentId} midx={m.ToString(CultureInfo.InvariantCulture)} not recorded: " +
+                            "an earlier deploy module of the part holds the clip slots", 60.0);
+                        entry.clips = null;
+                    }
                     if (row.transformField != null) entry.panels = FindPanels(p, module, row);
                     BindClipAnimations(p, entry.clips);
                     if (row.clipStartsState) entry.deployClipPlaying = BindClipPlaying(p, entry.deployClip);
@@ -210,6 +218,20 @@ namespace Parsek
                     result.Add(entry);
                 }
             }
+        }
+
+        /// <summary>
+        /// Pure: whether this module's <see cref="ModPartModuleRow.clips"/> are the part's. A
+        /// <see cref="PartEventType.ModuleClipPlayed"/> event carries the part and the slot but no
+        /// module, so one module per part records clips: the first deploy module, the one the ghost
+        /// builder takes them from.
+        /// </summary>
+        internal static bool HoldsPartClips(IList<string> moduleNames, int moduleIndex, bool stockDeploy)
+        {
+            for (int i = 0; i < moduleIndex; i++)
+                if (ModPartModuleTable.TryGetOwningRow(
+                    moduleNames, i, ModPartStateFamily.Deploy, stockDeploy, out _)) return false;
+            return true;
         }
 
         /// <summary>The transforms the named shroud's config names, on the live model; null for a
@@ -591,7 +613,7 @@ namespace Parsek
         }
 
         /// <summary>The slot and limit of each held clip of the part whose level the module saves; null
-        /// for none. A slot names a clip of one module, so the first module with clips answers.</summary>
+        /// for none. At most one module of the part has clips (<see cref="HoldsPartClips"/>).</summary>
         internal static List<KeyValuePair<int, float>> SavedClipLimits(Part p)
         {
             List<ModPartModuleEntry> entries = FindDeployEntries(p);
@@ -715,13 +737,26 @@ namespace Parsek
                 key, e.part.persistentId, partName, glow, sets.heatLevels, ut, e.moduleIndex);
         }
 
-        /// <summary>The module's 0..1 glow through stock's IScalarModule; false when it is not a number.</summary>
+        /// <summary>The module's 0..1 glow through stock's IScalarModule; false when it is not a number.
+        /// The getter is the mod's code and the poll runs before the trajectory sample, so an
+        /// exception here would cost the recording that frame's position.</summary>
         internal static bool TryReadGlow(object module, out float glow)
         {
             glow = 0f;
             var scalar = module as IScalarModule;
             if (scalar == null) return false;
-            float raw = scalar.GetScalar;
+            float raw;
+            try
+            {
+                raw = scalar.GetScalar;
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.WarnRateLimited("Recorder", "mod-part-glow-threw-" + module.GetType().Name,
+                    $"Mod part module {module.GetType().Name} threw when its glow was read " +
+                    $"({ex.GetType().Name}: {ex.Message}); its glow keeps its last state", 60.0);
+                return false;
+            }
             if (float.IsNaN(raw) || float.IsInfinity(raw)) return false;
             glow = Math.Min(Math.Max(raw, 0f), 1f);
             return true;

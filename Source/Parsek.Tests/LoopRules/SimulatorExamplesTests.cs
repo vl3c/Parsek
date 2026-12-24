@@ -64,8 +64,7 @@ namespace Parsek.Tests.LoopRules
             Flown("KSC, Kerbin station, Duna station, Ike base", "kerbin-ground-station-duna-station-ike-base"),
             Flown("Mun station to Ike station", "mun-station-ike-station"),
             Flown("KSC to a station round the Sun", "kerbin-ground-sun-station"),
-            NotFlown("KSC, Mun base and back, with a mother ship round the Mun",
-                "the forge flies one ship: a lander that leaves its mother ship and comes back to it is two"),
+            Flown("KSC, Mun base and back, with a mother ship round the Mun", "kerbin-mun-lander-mother-ship-and-back"),
             Flown("KSC past Tylo to Jool station", "kerbin-past-tylo-jool-station"),
             Flown("KSC past Eve to Duna station", "kerbin-past-eve-duna-station"),
             NotFlown("KSC past Eve, Duna and Ike to Jool station",
@@ -145,9 +144,18 @@ namespace Parsek.Tests.LoopRules
             List<KeyValuePair<string, string>> page = Stock(File.ReadAllText(SourceFile));
             for (int k = 0; k < Table.Length; k++)
                 foreach (string flight in Table[k].Flights)
-                    Assert.True(StopsOf(page[k].Value) == StopsOf(ForgedFlights.Get(flight).Stops()),
+                    Assert.True(StopsOf(page[k].Value) == StopsOf(WithTheMotherShip(ForgedFlights.Get(flight))),
                         "example " + (k + 1) + " " + page[k].Key + " stops at " + StopsOf(page[k].Value) + ", " + flight + " at "
-                        + StopsOf(ForgedFlights.Get(flight).Stops()));
+                        + StopsOf(WithTheMotherShip(ForgedFlights.Get(flight))));
+        }
+
+        // The page writes the mother ship as a station before and after the lander's stop.
+        private static Stop[] WithTheMotherShip(ForgedFlights.Entry flight)
+        {
+            Stop[] stops = flight.Stops();
+            for (int k = flight.LanderStop - 1; flight.LanderStop > 0 && k <= flight.LanderStop + 1; k += 2)
+                stops[k] = Stop.Station("mother ship", stops[k].Body, stops[k].Altitude);
+            return stops;
         }
 
         // The short ways to write a stop at the head of the file.
