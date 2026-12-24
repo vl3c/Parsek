@@ -972,7 +972,9 @@ namespace Parsek.Logistics
             {
                 route.CountedLaunch = up;
                 route.CountedLaunchUT = unit.Launches.LaunchUT(up);
-                route.CountedDock = NewestPassedCycleDockIndex(route, unit, currentUT, out _);
+                // A dock already paid stays passed when the list moves it to later.
+                route.CountedDock = Math.Max(NewestPassedCycleDockIndex(route, unit, currentUT, out _),
+                    Math.Min(up, HighestCursor(route)));
             }
             else if (route.CountedLaunch < 0 && HighestCursor(route) >= 0)
                 return;
@@ -1054,14 +1056,16 @@ namespace Parsek.Logistics
         /// was <paramref name="countedDock"/>. It is <paramref name="dockPassed"/>, the newest launch of the new
         /// list whose first dock had passed at that tick, except for the launch that was up
         /// (<paramref name="counted"/>, now at <paramref name="same"/>, -1 when the new list has not got it): its
-        /// dock can move by seconds across that tick, so a dock paid stays paid and one still ahead stays owed. Pure.
+        /// dock can move by seconds across that tick, so a dock paid stays paid and one still ahead stays owed, once also when
+        /// a later launch of the new list has docked by then. Pure.
         /// </summary>
         internal static long CaughtUpPlaceOnNewList(long counted, long countedDock, long same, long dockPassed)
         {
             if (same < 0)
                 return dockPassed;
             long place = same - (counted - countedDock);
-            return countedDock >= counted ? Math.Max(dockPassed, place) : Math.Min(dockPassed, place);
+            return countedDock >= counted ? Math.Max(dockPassed, place)
+                : Math.Max(Math.Min(dockPassed, place), dockPassed - 1);
         }
 
         // The launch of the list that is the one which left at `ut`, a station read anew having moved it by less

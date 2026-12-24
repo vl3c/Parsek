@@ -929,6 +929,40 @@ namespace Parsek.Tests.Logistics
             }
         }
 
+        // catches: a dock that was paid and then moved to later by the list read as not passed, so that the next
+        // list starts one place too far on and its first dock is lost.
+        [Fact]
+        public void AListThatChangesTwice_LosesNoDock()
+        {
+            Route route = ListRoute(25.0, 0, 0);
+            GhostPlaybackLogic.LoopUnit first = ListedUnit(1000.0), later = ListedUnit(1000.0, 20.0);
+            Assert.Equal((1000.0, 1020.0), (first.Launches.LaunchUT(0), later.Launches.LaunchUT(0)));
+            RouteOrchestrator.ReconcileCursorClock(route, first, 1026.0);
+            RouteOrchestrator.ReconcileCursorClock(route, later, 1027.0);
+            Assert.Equal((0L, 0L, 0L),
+                (route.LastObservedLoopCycleIndex, route.CountedLaunch, route.CountedDock));
+            GhostPlaybackLogic.LoopUnit last = ListedUnit(5000.0, -3500.0);
+            Assert.Equal(1500.0, last.Launches.LaunchUT(0));
+            RouteOrchestrator.ReconcileCursorClock(route, last, 1028.0);
+            RouteOrchestrator.ReconcileCursorClock(route, last, 1501.0);
+            Assert.Equal(1, Owed(route, last, 1530.0));
+        }
+
+        // catches: the run in the air paid more than once when launches after it have docked on the new list.
+        [Theory]
+        [InlineData(0L, -1L, 0L, 1L, 0L)]   // in the air, and the launch after it has docked
+        [InlineData(0L, -1L, 0L, 4L, 3L)]
+        [InlineData(19L, 18L, 19L, 19L, 18L)]
+        [InlineData(19L, 18L, 19L, 18L, 18L)]
+        [InlineData(19L, 19L, 19L, 18L, 19L)] // docked, and its dock moved to later
+        [InlineData(19L, 19L, 40L, 45L, 45L)]
+        [InlineData(19L, 18L, -1L, 7L, 7L)]
+        public void TheCaughtUpPlace_OwesTheRunInTheAirOnce(
+            long counted, long countedDock, long same, long dockPassed, long expected)
+        {
+            Assert.Equal(expected, RouteOrchestrator.CaughtUpPlaceOnNewList(counted, countedDock, same, dockPassed));
+        }
+
         // catches: a run between its two docks while its cursors wait to be seeded, one stop moved without the other;
         // and a route that has fired nothing moved before its seed.
         [Theory]
