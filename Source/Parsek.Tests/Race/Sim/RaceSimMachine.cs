@@ -114,6 +114,8 @@ namespace Parsek.Tests.Race.Sim
         internal int FilesPerFrame = int.MaxValue;
         /// <summary>Planted: a mission that cannot be read is not named.</summary>
         internal bool LeavesHeldOut;
+        /// <summary>Planted: a mission whose files are still being written is said to be unreadable for good.</summary>
+        internal bool GivesHeldUp;
 
         internal SimPublicState(FakePublicState own)
         {
@@ -154,9 +156,21 @@ namespace Parsek.Tests.Race.Sim
         {
             PublicStateResult result = own.Snapshot(sharedFlights);
             if (LeavesHeldOut && result.Shared != null)
-                result.Shared = new PublicState(result.Shared.Recordings.ToList(), result.Shared.Trees.ToList(), new List<PublicTreeNotReady>(),
-                    result.Shared.Milestones.ToList(), null, null, result.Shared.SaveMarks, result.Shared.DebugCompletions);
+                result.Shared = WithHeld(result.Shared, new List<PublicTreeNotReady>());
+            if (GivesHeldUp && result.Shared != null)
+                result.Shared = WithHeld(result.Shared, result.Shared.NotReadyTrees.Select(GivenUp).ToList());
             return result;
+        }
+
+        private static PublicState WithHeld(PublicState of, List<PublicTreeNotReady> held)
+        {
+            return new PublicState(of.Recordings.ToList(), of.Trees.ToList(), held, of.Milestones.ToList(), null, null, of.SaveMarks, of.DebugCompletions);
+        }
+
+        private static PublicTreeNotReady GivenUp(PublicTreeNotReady held)
+        {
+            held.CanPass = false;
+            return held;
         }
 
         public Func<bool> Derive(PublicState state, Func<PublicFile, string> keep)
@@ -325,6 +339,7 @@ namespace Parsek.Tests.Race.Sim
             own.NotReady = InReFly ? "re-fly" : null;
             source.FilesPerFrame = FilesPerFrame;
             source.LeavesHeldOut = Plant == SimPlant.HeldMissionLeftOut;
+            source.GivesHeldUp = Plant == SimPlant.HeldMissionKeepsNobodyWaiting;
             Disk.IsFull = DiskIsFull;
             Transport.Missing = FolderIsAway;
             Transport.PerStep = CopiesPerFrame;
@@ -409,6 +424,10 @@ namespace Parsek.Tests.Race.Sim
             bool goesOn = driver.Step();
             SharedThrough = driver.SharedThrough;
             NoteRivals();
+            string file = Plant == SimPlant.RivalFileGone
+                ? Files.Files.Keys.FirstOrDefault(p => p.StartsWith("rivals/", StringComparison.Ordinal) && p.Contains("/payload/")) : null;
+            if (file != null)
+                Files.Files.Remove(file);
             return goesOn;
         }
 

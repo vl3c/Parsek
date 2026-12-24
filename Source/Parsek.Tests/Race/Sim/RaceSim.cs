@@ -37,6 +37,7 @@ namespace Parsek.Tests.Race.Sim
     internal enum SimPlant
     {
         None, StandingBeforeItsFiles, StandingKeptBack, HeldMissionLeftOut, SaysItAgain, NumberGivenTwice, OlderStandingShown, LookTakenForPlayingOn,
+        HeldMissionKeepsNobodyWaiting, RivalFileGone,
     }
 
     /// <summary>A rule that did not hold.</summary>

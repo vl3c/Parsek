@@ -2912,7 +2912,8 @@ Since MP-WITNESS `RaceSim.Rival` answers with the import's own verdict.
 
 Owed: ~~R3E-20 (one seat on two PCs)~~ (MP-SELF-HEAL).
 
-Gates: `RaceSyncSimulatorTests` (with six planted defects that the rules have to find), `FakeSyncedStoreTests`,
+Gates: `RaceSyncSimulatorTests` (with nine planted defects that the rules have to find; since 2026-12-24
+also "receiving n of m" and no import while an own flight is not out), `FakeSyncedStoreTests`,
 `RaceSyncCopyOutTests.ADamagedNewestStanding_IsSaidAgain_OnlyWhenItNeverWentOut`.
 
 ## MP-STANDING-EXPORT: a player's flights are written as a standing beside the save [BUILT 2026-12-22, branch `mp/r3e-04-write-standing`; multiplayer R3E-04 and R3E-28, design 6.1, 6.3, 6.5, 7.5; no player-visible change: only a race save writes, into its own `Parsek/Race/own/`; what leaves the PC is MP-COPY-OUT]

@@ -120,6 +120,8 @@ namespace Parsek.Tests
         [InlineData("LookTakenForPlayingOn", "look", 200)]
         [InlineData("SaysItAgain", "log", 1)]
         [InlineData("NumberGivenTwice", "number", 1)]
+        [InlineData("HeldMissionKeepsNobodyWaiting", "ahead", 225)]
+        [InlineData("RivalFileGone", "count", 1)]
         public void APlantedDefect_IsFound(string plantName, string rule, int from)
         {
             var plant = (SimPlant)Enum.Parse(typeof(SimPlant), plantName);

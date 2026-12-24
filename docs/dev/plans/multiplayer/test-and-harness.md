@@ -816,9 +816,11 @@ Dropped: replaced by R1-06 (OV-11).
     lost: one that never did showed no rival its flights, seed 5423 of `Meddled`), `look`
     (a look at an older save changes no flight), `invented`, `incomplete` and `back` (what
     is taken of a rival), `log` (at most 12 lines a scene, 4 a doing in it and 3 a standing, a warning once a game), `error`,
-    `ends`; and at rest `agree` (each PC goes by the newest standing of each rival, which says what his save says,
-    and each standing in sight has its files) and `rest` (another scene changes nothing).
-  - **Anti-vacuity:** each shape names the controls and acts that have to occur in its runs, and six planted
+    `ends`, `count` ("receiving n of m": n is the files that are on this PC, per rival and in all, and never more than m), `ahead`
+    (no standing of a rival comes in while a mission is flown or an own flight is in no standing yet, but for a newcomer's first
+    look and a flight that cannot be read for good; what lay on this PC before the flight was seen before it); and at rest `agree` (each PC goes by the newest standing of each rival, which says what his save says,
+    each standing in sight has its files, and nobody says to be receiving any more) and `rest` (another scene changes nothing).
+  - **Anti-vacuity:** each shape names the controls and acts that have to occur in its runs, and nine planted
     defects (`SimPlant`) are each found by the rule that is there for them.
   - **The import's seam is `RaceSim.Rival`**: since R3E-19 the import's own verdict (`RaceSimMachine.VerdictOf`), so all of
     this tests the import. `PlainRivalReader` reads the shared folder itself and is left to the planted defects. A file of
