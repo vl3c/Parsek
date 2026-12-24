@@ -502,12 +502,12 @@ Lane LP-3 reads the first line in the game on launch 0 and after ten years.
 
 ---
 
-## LONGER-LOW-ORBIT: a flight from the ground to a high, stretched or tilted station waits in the low orbit it flew [FILED and BUILT 2026-12-24 (1.0.6), owner 10:57Z "Yes, at any point"; loops and supply routes; no lane flown]
+## LONGER-LOW-ORBIT: a flight from the ground to a high, stretched or tilted station waits in the low orbit it flew [FILED and BUILT 2026-12-24 (1.0.6), owner 10:57Z "Yes, at any point"; loops and supply routes; lane FFL-40 written, not flown]
 
 - Built: `LowOrbitLaunch`, row `longer-low-orbit` of the launch table (`MissionLoopUnitBuilder.LowOrbit.cs`). The ship leaves its first round, level orbit up to a lap later than recorded, when the station is in place; from there the path is turned by one angle, and a landing after it waits for its ground (`LandingAfterLaps`). Taken only where it arrives sooner by more than a lap.
 - Shared with a station round a moon (MOON-TURN, `MoonMeeting`): `LowOrbitMeeting`, `LowOrbitWait`, `LowOrbitCompanions`, `LoopPathTurn.From` and the ladder chain that keeps the launches. The last coast is aimed at the station too (`StationApproachCoast`).
 - A launch every 1.7 to 2.4 hours instead of every 6 to 33 on the made-up flights (`LowOrbitLaunchTests`, five rows of `ForgedMatrixTests`).
-- Open: a flight that goes on to another station; a low orbit tilted by more than 2 degrees, which keeps its launches; another ship of the mission that burns or docks in orbit during the wait. Owed: a lane, no recorded flight has the shape.
+- Open: a flight that goes on to another station; a low orbit tilted by more than 2 degrees, which keeps its launches; another ship of the mission that burns or docks in orbit during the wait. Owed: the flight of FFL-40, a loop on the made-up high station (no recorded flight has the shape).
 
 ---
 

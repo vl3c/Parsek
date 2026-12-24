@@ -1,0 +1,156 @@
+schema = 1
+id = "FFL-40-low-orbit-high-station-loop"
+# =====================================================================================
+# A LOOPED FLIGHT FROM THE PAD WAITS IN ITS LOW ORBIT AND DOCKS WITH THE REAL STATION 2,000 KM UP, TWO LAUNCHES RUNNING.
+# AUTHORED 2026-12-24, NEVER FLOWN. Flown dry by `ReplayLaneSpecTests`.
+#
+# RULES (docs/dev/route-and-loop-rules.md section 2; todo LONGER-LOW-ORBIT, owner 2026-12-24 10:57Z "Yes, at any
+# point"): a flight that flew a low, round, level orbit first may leave it at any point of a lap. A station this
+# high seldom passes the launch site as recorded, so the ship leaves the pad when it can, waits a part of a lap in its
+# low orbit, and flies on when the station is in place (`LowOrbitLaunch`, row `longer-low-orbit` of the launch table).
+#
+# THE FLIGHT IS MADE UP. `kerbin-ground-orbit-high-station` of `ForgedFlights`: pad, one lap at 100 km, dock at
+# 2,000 km, 10 LiquidFuel left, undock. 6 rows. No recording of ours has the shape. The preset (`LoopRules/ForgedSave.cs`)
+# writes it into `pad-runway-pair` through the product's own writers and stands the station in the save, pid 2710512000.
+# The high station and not the stretched or the tilted one of the same rows: those two are met at their recorded
+# place, so their last coast is flown as recorded, and here it is aimed.
+#
+# THE DRIVE: the player sits on the station. Such a station can be met on any launch, one every 28.4 s, so the loop is
+# switched on at a fixed time, 25 s before the launch it then takes: how long the load took does not matter.
+#
+# THE NUMBERS come from flying these steps with no game (`ReplayLaneSpecTests` prints them when they move): launches
+# 106955.23 and 113768.51; the low orbit is held from +2178.3 for 394.8 s and for 781.5 s, of a lap of 1958 s; the dock is
+# at +6146.1 and at +6532.9. The largest step of the drawn ship on both launches is under 5 m.
+#
+# WHAT IT PROVES, on launch 0 and on launch 1:
+#   1. The launch is planned by the longer low orbit.
+#   2. The ship goes into the wait and leaves it, in the flight scene and on the map, inside a stretch flown at 1x with the
+#      map open, and no `icon-teleport`, `line-blink` or `loop-seam-teleport` is raised (allowedAnomalies is empty).
+#   3. It docks at the real station, under 100 m, on the coast aimed at it (launch 0, whose station is 8 km from its
+#      recorded place; on launch 1 it is so near that the coast may stay as recorded, so that one is not asked for).
+# A RED MEANS: at `circling ends`, the wait has another length than the plan says; on an anomaly there, the path after
+# the wait is turned by another angle than the ship flew in it; at `dock reached`, the ship is drawn off the station.
+#
+# FIRST-FLIGHT WATCH ITEMS: `scene=map` lines need the ship's map vessel to be there, which no lane has pinned yet; and
+# the station is loaded, so the plan reads its orbit as it is then: a launch may stand up to about a second beside the pins.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: LP-13 waits in a low orbit for a station round a moon and does not dock; FFL-1 docks as a route, with no wait.
+#   2 explicit-UT waits only.                  3 dwells at 1x: 12 s into the wait, 16 s out of it, 60 s to the dock.
+#   4 the rest of 13,400 game s at 50x to 100x (about 150 s wall). 5 no burn.
+#   6 fail fast: retry "none", deterministic.  7 windows: exact recording count.
+#   8 tier operator; expected wall about 420 s. 9 flight_efficiency.py owed.
+# =====================================================================================
+tier = "operator"
+description = "A made-up flight (preset forged-kerbin-ground-orbit-high-station) from the pad by a low orbit to a station 2,000 km up, looped: on two launches running the ship waits a part of a lap in its low orbit, leaves it with no step, and docks at the live station while the player watches from it (todo LONGER-LOW-ORBIT)."
+instanceProfile = "stock-minimal"
+tags = ["FFL-40", "forged-flight", "player-loop", "loop-playback", "ground-launch", "low-orbit", "station", "docking", "kerbin", "map-render", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/pad-runway-pair"
+injectedRecordings = "forged-kerbin-ground-orbit-high-station"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", focusPid = "2710512000" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  # The loop is switched on 3 s after one chance to launch, 25 s before the next.
+  { cmd = "WarpToUT", args = { ut = "106930", maxRate = "50" }, expect = "OK", budget = 300 },
+  { cmd = "MissionConfig", args = { tree = "d3895420d62ce0289a172e93bf5aa91b", loop = "true" }, label = "mc", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "ffl40-on" }, expect = "OK" },
+  # Launch 0: into the wait in the low orbit (+2178.3) and out of it (+2573.1) at 1x, on the map.
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+2172}", maxRate = "100" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+2184}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+2565}", maxRate = "50" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark", args = { label = "ffl40-waits0" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+2581}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl40-left0" }, expect = "OK" },
+  { cmd = "ExitMapView", expect = "OK", budget = 60 },
+  # Launch 0: the last 40 s beside the station and the dock (+6146.1) at 1x.
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+6091}", maxRate = "100" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+6151}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "ffl40-docked0" }, expect = "OK" },
+  # "Warp to...": launch 1, which waits twice as long (+2178.3 to +2959.8).
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "StartLoopPlayback", args = { tree = "d3895420d62ce0289a172e93bf5aa91b" }, label = "s1", expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+2172}", maxRate = "100" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+2184}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+2952}", maxRate = "50" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark", args = { label = "ffl40-waits1" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+2968}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "ffl40-left1" }, expect = "OK" },
+  { cmd = "ExitMapView", expect = "OK", budget = 60 },
+  # Launch 1: the dock (+6532.9).
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+6478}", maxRate = "100" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+6538}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "ffl40-docked1" }, expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D9  = ["fast-forward"]
+D11 = ["zero-drift-schedule"]
+D14 = ["kerbin", "sandbox", "scene-flight", "warp-rails"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The rows of the injected flight: watching a loop records nothing.
+count = { min = 6, max = 6 }
+
+[expectations.logContracts]
+required = [
+  "missionconfig applied: mission='[^']*' tree=d3895420d62ce0289a172e93bf5aa91b loop=True [^\\r\\n]*unitBuilt=True ",
+  "SetLoopEnabled: loop ON",
+  # THE PLAN: the low orbit is stayed in, the station is met anywhere on its own.
+  "Launch plan: mission='[^']*' method=longer-low-orbit refused=\\[",
+  "MissionLoopUnit: mission='[^']*' tree=d3895420d62ce0289a172e93bf5aa91b turns with Kerbin: \\[arrivals every=30\\.00s [^\\r\\n]*anywhere on its orbit low orbit=\\[leaves=102178\\.30 [^\\r\\n]*firstLaunch=10695[0-9]\\.[0-9]{2} ",
+  "MissionLoopUnit: mission='[^']*' tree=d3895420d62ce0289a172e93bf5aa91b station approach plan: mode=LiveApproach station=2710512000 [^\\r\\n]* dock=105751\\.45 ",
+  # LAUNCH 0: into the wait, out of it between the two marks round its end, and the dock at the real station.
+  "(?s)MISSIONMARK label=ffl40-on (?:(?!MISSIONMARK label=ffl40-waits0 ).)*?circling starts: scene=flight rec=6b3c5d947747eaa8a2a897052f8cbf0b holdUT=102178\\.30 ",
+  "(?s)MISSIONMARK label=ffl40-on (?:(?!MISSIONMARK label=ffl40-waits0 ).)*?circling starts: scene=map rec=6b3c5d947747eaa8a2a897052f8cbf0b holdUT=102178\\.30 ",
+  "(?s)MISSIONMARK label=ffl40-waits0 (?:(?!MISSIONMARK label=ffl40-left0 ).)*?circling ends: scene=flight rec=6b3c5d947747eaa8a2a897052f8cbf0b",
+  "(?s)MISSIONMARK label=ffl40-waits0 (?:(?!MISSIONMARK label=ffl40-left0 ).)*?circling ends: scene=map rec=6b3c5d947747eaa8a2a897052f8cbf0b",
+  "\\[StationApproach\\] coast to the station: rec=6b3c5d947747eaa8a2a897052f8cbf0b launched 695[0-9]\\.[0-9]s after the recorded flight, station [0-9]+m from its recorded place: aimed from ut=[0-9.]+ in [1-9][0-9]* coast\\(s\\), [0-9.]+m/s, ",
+  "(?s)MISSIONMARK label=ffl40-left0 (?:(?!MISSIONMARK label=ffl40-docked0 ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=0 mode=LiveApproach origin=[a-z-]+ dockUT=105751\\.45 [^\\r\\n]*ghostToStation=[0-9]{1,2}\\.[0-9]{2}m ",
+  # LAUNCH 1: the same after the longer wait.
+  "(?s)MISSIONMARK label=ffl40-docked0 (?:(?!MISSIONMARK label=ffl40-waits1 ).)*?circling starts: scene=flight rec=6b3c5d947747eaa8a2a897052f8cbf0b holdUT=102178\\.30 ",
+  "(?s)MISSIONMARK label=ffl40-waits1 (?:(?!MISSIONMARK label=ffl40-left1 ).)*?circling ends: scene=flight rec=6b3c5d947747eaa8a2a897052f8cbf0b",
+  "(?s)MISSIONMARK label=ffl40-waits1 (?:(?!MISSIONMARK label=ffl40-left1 ).)*?circling ends: scene=map rec=6b3c5d947747eaa8a2a897052f8cbf0b",
+  "(?s)MISSIONMARK label=ffl40-left1 (?:(?!MISSIONMARK label=ffl40-docked1 ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=1 mode=LiveApproach origin=[a-z-]+ dockUT=105751\\.45 [^\\r\\n]*ghostToStation=[0-9]{1,2}\\.[0-9]{2}m ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "missionconfig (?:rejected|error)",
+  "startloopplayback (?:rejected|error|timeout)",
+  "timejump refused reason=",
+  "warptout refused",
+  "stays in its low orbit as recorded",
+  "no coast reaches it",
+  "StationApproach\\] station lost mid-cycle",
+  "ghostToStation=[0-9]{3,}\\.",
+]
+
+[expectations.rewind]
+# Reported, not gated, until the first flight.
+rewindPoints  = { max = 0 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
