@@ -1103,14 +1103,14 @@
    "levels": {
     "ERROR": 1,
     "INFO": 15,
-    "VERBOSE": 98,
+    "VERBOSE": 99,
     "WARN": 9
    },
    "modules": {
     "Controllers": 3,
-    "Ghost": 120
+    "Ghost": 121
    },
-   "sites": 123
+   "sites": 124
   },
   "EngineFx": {
    "levels": {
@@ -2475,16 +2475,16 @@
   "Mission": {
    "levels": {
     "INFO": 45,
-    "VERBOSE": 63,
+    "VERBOSE": 64,
     "WARN": 15
    },
    "modules": {
     "Controllers": 3,
     "Ghost": 1,
-    "Missions": 75,
+    "Missions": 76,
     "UI": 44
    },
-   "sites": 123
+   "sites": 124
   },
   "MissionLoopFirstRun": {
    "levels": {
@@ -3459,16 +3459,16 @@
    "helperSites": 1,
    "levels": {
     "ERROR": 3,
-    "INFO": 179,
+    "INFO": 180,
     "VERBOSE": 190,
     "WARN": 78
    },
    "modules": {
     "Controllers": 4,
     "InGameTests": 1,
-    "Logistics": 445
+    "Logistics": 446
    },
-   "sites": 450
+   "sites": 451
   },
   "RouteEventLog": {
    "levels": {
@@ -3793,14 +3793,14 @@
   "StationApproach": {
    "levels": {
     "INFO": 6,
-    "VERBOSE": 5
+    "VERBOSE": 6
    },
    "modules": {
-    "Controllers": 1,
+    "Controllers": 2,
     "Ghost": 6,
     "Missions": 4
    },
-   "sites": 11
+   "sites": 12
   },
   "StockPoolReference": {
    "levels": {
@@ -4072,16 +4072,16 @@
    "helperSites": 7,
    "levels": {
     "ERROR": 12,
-    "INFO": 496,
+    "INFO": 498,
     "VERBOSE": 236,
     "WARN": 192,
     "mixed": 4
    },
    "modules": {
-    "InGameTests": 939,
+    "InGameTests": 941,
     "TestCommands": 1
    },
-   "sites": 940
+   "sites": 942
   },
   "TestSub": {
    "levels": {
@@ -4387,7 +4387,7 @@
  "totals": {
   "forwarders": 80,
   "nonLiteralSites": 237,
-  "sites": 13090,
+  "sites": 13096,
   "tags": 373
  }
 }

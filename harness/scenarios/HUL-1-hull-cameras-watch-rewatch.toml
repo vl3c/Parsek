@@ -1,0 +1,161 @@
+schema = 1
+id = "HUL-1-hull-cameras-watch-rewatch"
+# =====================================================================================
+# HUL-1: V STEPS THROUGH THE HULLCAMVDS CAMERAS OF THE WATCHED SHIP, IN A MISSION REWATCH
+# AND IN A NEAR WATCH, AND THE PICTURE IS TAKEN FROM THE CAMERA'S PLACE ON THE SHIP.
+# AUTHORED 2026-12-24 (branch `agent/project-thread-4cikn7`, todo HULLCAM-CAMERAS-IN-WATCH,
+# design `docs/dev/design-far-watch.md` 7.8). NEVER FLOWN.
+#
+# THE HOST. GA-1's, act A only: on `eva2-lko-crewed` (Kerbal X, pid 3620499050, 93 x 106 km,
+# `Kerbal X Probe` pid 2614652043 16 m beside it) Kerbal X is recorded for 60 s at 1x and
+# committed. Its docking port (dockingPort2) gets the mod's NavCam from the mod's own
+# ModuleManager patch, so its ghost has exactly one camera: 60 degrees, the docking filter.
+#
+# THE ACTS.
+#   0. The HullcamCameras batch: every camera part of the mod is read, and the mod's own view
+#      from the flown ship's NavCam stands where Parsek places it (the oracle of the lane).
+#   1. A Mission Rewatch of the flight from the Space Center (the far watch's drone): V three
+#      times: Horizon, NavCam, Free, with a picture of each view.
+#   2. Rewind-to-Launch, the probe focused, a near watch of the ghost 16 m away: the same three
+#      presses, and the map opened and closed while NavCam is on screen.
+#
+# WHAT IS GATED. Each press's answer (`rewatch probe check=VKey ... camera= cameraIndex=
+# cameraCount=`), and for each act the picture check three frames after the view comes on: the
+# main, planet and sky cameras within 0.1 m / 0.1 degree of the port's camera. The map suspends
+# the view and gives it back. No view is dropped by anything but the V key.
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): 1 reuse: GA-1's build, one
+# recording; no host flies on an install with the mod. 2 explicit-UT WarpToUT only. 3 dwells:
+# 60 s recorded, since both acts press inside it. 4/5 no burns, no coasts. 6 retry "none".
+# 7 exact count 1. 8 tier operator (modded install). 9 flight_efficiency.py owed after the first
+# green flight. Takes no mouse and no focus.
+# =====================================================================================
+tier = "operator"
+description = "NEVER FLOWN (todo HULLCAM-CAMERAS-IN-WATCH). On eva2-lko-crewed with HullcamVDS, Kerbal X is recorded for 60 s and committed; in a Mission Rewatch of it, then in a near watch from the probe beside it, three V presses go Horizon, the docking port's NavCam and Free. The HullcamCameras batch checks the camera's place against the mod's own view."
+instanceProfile = "modded-parts"
+tags = ["HUL-1", "hullcam", "watch-mode", "far-watch", "rewatch", "watch-camera", "modded-parts",
+        "ingame-batch", "rewind-to-launch", "kerbin", "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft              = []
+
+# Ast. VPA-167, FLIGHTSTATE index 0 (GA-1's recipe).
+[[fixture.liveState]]
+pid    = 1490391000
+remove = true
+
+[driver]
+kind = "seam"
+steps = [
+  # Through the Space Center first, so the mods' scenario modules join a save made without them.
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  # LOAD-BEARING: `Watch mounted camera view waits` is Verbose.
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # ---- act 0: the mod's parts, and its own view against Parsek's place ----
+  { cmd = "RunTests",   args = { category = "HullcamCameras" }, expect = "OK", budget = 180 },
+  # ---- the flight ----
+  { cmd = "WarpToUT",   args = { ut = "480", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",   args = { ut = "540", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "ca", expect = "OK" },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  # ---- act 1: a Mission Rewatch ----
+  { cmd = "Rewatch",    args = { op = "start", tree = "${ca.rec0tree}" }, label = "rw", expect = "OK", budget = 420 },
+  { cmd = "WarpToUT",   args = { ut = "490", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "hul1-rewatch-start" }, expect = "OK" },
+  { cmd = "Rewatch",    args = { op = "probe", check = "vkey" }, expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",   args = { ut = "494", maxRate = "1" }, expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "hul1-rewatch-horizon" }, expect = "OK" },
+  { cmd = "Rewatch",    args = { op = "probe", check = "vkey" }, expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",   args = { ut = "498", maxRate = "1" }, expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "hul1-rewatch-navcam" }, expect = "OK" },
+  { cmd = "Rewatch",    args = { op = "probe", check = "vkey" }, expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",   args = { ut = "502", maxRate = "1" }, expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "hul1-rewatch-free" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "hul1-rewatch-done" }, expect = "OK" },
+  { cmd = "Rewatch",    args = { op = "stop" }, expect = "OK", budget = 420 },
+  # ---- act 2: a near watch from the probe beside the ghost ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "${ca.rec0tree}" }, expect = "OK", budget = 300 },
+  { cmd = "SaveGame",   args = { name = "hul1-rewound" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "hul1-rewound", focusPid = "2614652043" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "485", maxRate = "5" }, expect = "OK", budget = 180 },
+  { cmd = "EnterWatchMode", args = { tree = "${ca.rec0tree}" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",   args = { ut = "490", maxRate = "1" }, expect = "OK", budget = 60 },
+  { cmd = "MissionMark", args = { label = "hul1-near-start" }, expect = "OK" },
+  { cmd = "Rewatch",    args = { op = "probe", check = "vkey" }, expect = "OK", budget = 60 },
+  { cmd = "Rewatch",    args = { op = "probe", check = "vkey" }, expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",   args = { ut = "495", maxRate = "1" }, expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "hul1-near-navcam" }, expect = "OK" },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "ExitMapView", expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",   args = { ut = "510", maxRate = "1" }, expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "hul1-near-navcam-after-map" }, expect = "OK" },
+  { cmd = "Rewatch",    args = { op = "probe", check = "vkey" }, expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",   args = { ut = "514", maxRate = "1" }, expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "hul1-near-free" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "hul1-near-done" }, expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+# Boot facts only until the first green flight (the H35 claim-is-not-gate rule).
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 1, max = 1 }
+
+[expectations.logContracts]
+required = [
+  "\\[Hullcam\\] HullcamVDS found: currentCamera=True restore=True filter=True dockingScreen=True version=",
+  "BATCH_COMPLETE v1 total=2 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=HullcamCameras scene=FLIGHT",
+  "PASSED: HullcamInGameTests\\.EveryCameraPartIsRead ",
+  "PASSED: HullcamInGameTests\\.TheModsOwnViewStandsWhereParsekPlacesIt ",
+  "\\[Rewatch\\] Adopted drone=[0-9]+ member=[0-9a-z_]+",
+  "loadgame focus pid=2614652043 idx=[0-9]+ name='Kerbal X Probe' ",
+  # Rewatch: Horizon, the port's camera, Free.
+  "(?s)MISSIONMARK label=hul1-rewatch-start .*?rewatch probe check=VKey modeBefore=Free modeAfter=HorizonLocked camera=none cameraIndex=-1 cameraCount=1 .*?Watch mounted camera chosen: [^\\r\\n]*index=1/1 fov=60\\.0 [^\\r\\n]*filter=1 .*?rewatch probe check=VKey modeBefore=HorizonLocked modeAfter=HorizonLocked camera=NavCam cameraIndex=0 cameraCount=1 .*?Watch mounted camera picture check: [^\\r\\n]*posErrM=0\\.0[0-9]+ turnErrDeg=0\\.0[0-9]* planetsTurnErrDeg=0\\.0[0-9]* skyTurnErrDeg=0\\.0[0-9]* fov=60\\.0 .*?Watch mounted camera left: [^\\r\\n]*reason=v-key.*?rewatch probe check=VKey modeBefore=HorizonLocked modeAfter=Free camera=none cameraIndex=-1 cameraCount=1 .*?MISSIONMARK label=hul1-rewatch-done ",
+  # Near: Horizon, the port's camera, Free.
+  "(?s)MISSIONMARK label=hul1-near-start .*?rewatch probe check=VKey modeBefore=Free modeAfter=HorizonLocked camera=none cameraIndex=-1 cameraCount=1 .*?Watch mounted camera chosen: [^\\r\\n]*index=1/1 fov=60\\.0 [^\\r\\n]*filter=1 .*?rewatch probe check=VKey modeBefore=HorizonLocked modeAfter=HorizonLocked camera=NavCam cameraIndex=0 cameraCount=1 .*?Watch mounted camera picture check: [^\\r\\n]*posErrM=0\\.0[0-9]+ turnErrDeg=0\\.0[0-9]* planetsTurnErrDeg=0\\.0[0-9]* skyTurnErrDeg=0\\.0[0-9]* fov=60\\.0 .*?Watch mounted camera left: [^\\r\\n]*reason=v-key.*?rewatch probe check=VKey modeBefore=HorizonLocked modeAfter=Free camera=none cameraIndex=-1 cameraCount=1 .*?MISSIONMARK label=hul1-near-done ",
+  # The map takes the picture and gives it back.
+  "(?s)MISSIONMARK label=hul1-near-start .*?Watch mounted camera view waits: [^\\r\\n]*reason=not-flight-view.*?Watch mounted camera view on: .*?MISSIONMARK label=hul1-near-done ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "\\[Hullcam\\] HullcamVDS call failed",
+  "\\[Hullcam\\] HullcamVDS is loaded but ",
+  # Only the V key leaves a camera here.
+  "Watch mounted camera left: [^\\r\\n]*reason=(?!v-key)",
+  # Every picture is taken from the port's camera, with the planet and the sky turned alike.
+  "Watch mounted camera picture check: [^\\r\\n]*posErrM=(?:0\\.[1-9]|[1-9])",
+  "Watch mounted camera picture check: [^\\r\\n]*[tT]urnErrDeg=(?:0\\.[1-9]|[1-9]|-)",
+  "\\[Rewatch\\] Entry refused",
+  "\\[Rewatch\\] Aborted phase=",
+  "invokerewindtolaunch (?:refused|failed)",
+  "enterwatchmode rejected",
+  "warptout refused",
+]
+
+[runtime]
+budgetSeconds = 3000
+kspSettings = { DECLUTTER_KSC = false }
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
