@@ -2102,28 +2102,52 @@ namespace Parsek
             for (int i = flags.Length; i < rows.Count; i++)
             {
                 int recorded = PlaybackRows.RecordedIndexOf(i);
-                rowFlagsScratch[i] = ShipRowFlags(
-                    recorded >= 0 && recorded < flags.Length ? flags[recorded] : default,
-                    rows[i], recorded < 0 || GhostPlaybackLogic.IsIdleShipRow(rows[i], i, rows, host.cachedLoopUnits));
+                Recording row = rows[i];
+                TrajectoryPlaybackFlags of = recorded >= 0 && recorded < flags.Length ? flags[recorded] : default;
+                bool idle = recorded < 0 || GhostPlaybackLogic.IsIdleShipRow(row, i, rows, host.cachedLoopUnits);
+                rowFlagsScratch[i] = ShipRowFlags(of, row, idle, !idle && IsShipRowDoubleOfRealVessel(of, row));
             }
             return rowFlagsScratch;
         }
 
         /// <summary>
+        /// Whether a further ship's copy of a vessel is hidden because the real one stands there: the
+        /// recording's own rule, except that the station a ship docks at is hidden on that ship alone
+        /// (<see cref="GhostPlaybackLogic.IsLiveAnchorDoubleSuppressed"/> asked with the row).
+        /// </summary>
+        private bool IsShipRowDoubleOfRealVessel(TrajectoryPlaybackFlags recorded, Recording row)
+        {
+            if (GhostPlaybackLogic.IsLiveAnchorDoubleSuppressed(row, loopingLike: true))
+            {
+                ParsekLog.VerboseRateLimited("Anchor", BuildStep2LiveBindSuppressKey(row.RecordingId),
+                    BuildStep2LiveBindSuppressMessage(row.RecordingId, row.VesselName), 5.0);
+                return true;
+            }
+            return recorded.skipReason == GhostPlaybackSkipReason.ExternalVesselSuppressed
+                && GhostPlaybackLogic.ShouldSkipExternalVesselGhost(
+                    row.ShipRowOf, IsActiveTreeRecording(row.ShipRowOf));
+        }
+
+        /// <summary>
         /// The flags of a further ship's row: hidden for the reasons its recording is, apart from what only
         /// a recorded first run can have (a replay that waits for its turn, a hand-off at a chain or seat
-        /// seam, a vessel to spawn), and while the ship is not under way (<paramref name="idle"/>). Pure.
+        /// seam, a vessel to spawn), and while the ship is not under way (<paramref name="idle"/>). A real
+        /// vessel in its place hides each ship's row by itself (<paramref name="doubleOfRealVessel"/>). Pure.
         /// </summary>
-        internal static TrajectoryPlaybackFlags ShipRowFlags(TrajectoryPlaybackFlags recorded, Recording row, bool idle)
+        internal static TrajectoryPlaybackFlags ShipRowFlags(
+            TrajectoryPlaybackFlags recorded, Recording row, bool idle, bool doubleOfRealVessel)
         {
             TrajectoryPlaybackFlags of = recorded;
             of.recordingId = row.RecordingId;
             of.needsSpawn = false;
             of.isChainSeamSuccessor = false;
             of.isSeatDismountSuccessor = false;
+            bool ownReason = recorded.skipReason == GhostPlaybackSkipReason.HistoricalNotReplayed
+                || recorded.skipReason == GhostPlaybackSkipReason.ExternalVesselSuppressed;
             of.skipReason = idle ? GhostPlaybackSkipReason.BeforeActivation
-                : recorded.skipReason == GhostPlaybackSkipReason.HistoricalNotReplayed
-                    ? GhostPlaybackSkipReason.None : recorded.skipReason;
+                : !ownReason && recorded.skipReason != GhostPlaybackSkipReason.None ? recorded.skipReason
+                : doubleOfRealVessel ? GhostPlaybackSkipReason.ExternalVesselSuppressed
+                : GhostPlaybackSkipReason.None;
             of.skipGhost = of.skipReason != GhostPlaybackSkipReason.None;
             return of;
         }

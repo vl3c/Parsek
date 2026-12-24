@@ -13,6 +13,13 @@ namespace Parsek
     {
         private const string Mark = "#ship";
 
+        // Row id to recorded id of the rows in play: the drawing code asks in every frame, and is
+        // answered with the recording's own string. PlaybackRows sets it with the rows.
+        private static IReadOnlyDictionary<string, string> recordedInPlay;
+
+        internal static void SetInPlay(IReadOnlyDictionary<string, string> recordedByRowId)
+            => recordedInPlay = recordedByRowId;
+
         internal static string Of(string id, int ship)
             => string.IsNullOrEmpty(id) || ship <= 0
                 ? id : id + Mark + ship.ToString(CultureInfo.InvariantCulture);
@@ -22,7 +29,10 @@ namespace Parsek
         internal static string Recorded(string id)
         {
             int at = id != null ? id.IndexOf(Mark, StringComparison.Ordinal) : -1;
-            return at < 0 ? id : id.Substring(0, at);
+            if (at < 0)
+                return id;
+            return recordedInPlay != null && recordedInPlay.TryGetValue(id, out string recorded)
+                ? recorded : id.Substring(0, at);
         }
 
         /// <summary>The number of the ship, 0 for the recorded flight's own row.</summary>
@@ -43,20 +53,36 @@ namespace Parsek
 
         private readonly List<Recording> rows;
         private readonly Dictionary<string, int> positionById;
+        private readonly Dictionary<string, string> recordedIdById;
         // The committed list the rows were last made from.
         private int madeAtCount = -1, madeAtVersion = -1;
+        private readonly int[] recordedIndexAt;
 
         internal ShipRows(List<Recording> rows)
         {
             this.rows = rows;
             positionById = new Dictionary<string, int>(rows.Count, StringComparer.Ordinal);
+            recordedIdById = new Dictionary<string, string>(rows.Count, StringComparer.Ordinal);
+            recordedIndexAt = new int[rows.Count];
             for (int i = 0; i < rows.Count; i++)
+            {
                 positionById[rows[i].RecordingId] = i;
+                if (rows[i].ShipRowOf?.RecordingId != null)
+                    recordedIdById[rows[i].RecordingId] = rows[i].ShipRowOf.RecordingId;
+                recordedIndexAt[i] = -1;
+            }
         }
 
         internal int Count => rows.Count;
         internal Recording this[int position] => rows[position];
         internal bool Contains(string id) => id != null && positionById.ContainsKey(id);
+
+        /// <summary>The recorded id behind the id of each row.</summary>
+        internal IReadOnlyDictionary<string, string> RecordedIds => recordedIdById;
+
+        /// <summary>Where the last <see cref="Refresh"/> found the recording of a row, -1 for nowhere. The
+        /// list may have changed since: a reader checks the id there.</summary>
+        internal int RecordedIndexAt(int position) => recordedIndexAt[position];
 
         /// <summary>Keeps the rows like the recordings they show: made anew when the committed list has
         /// changed, and between two changes only what the game writes in place.</summary>
@@ -80,7 +106,11 @@ namespace Parsek
             {
                 // A deleted recording keeps its row until the next build drops it.
                 if (!recordedIndex.TryGetValue(rows[i].ShipRowOf.RecordingId, out int recorded))
+                {
+                    recordedIndexAt[i] = -1;
                     continue;
+                }
+                recordedIndexAt[i] = recorded;
                 Recording of = committed[recorded];
                 int ship = ShipRowId.ShipOf(rows[i].RecordingId), parent = of.LoopSyncParentIdx;
                 Recording row = rows[i] = of.CreateShipRow(ship);
@@ -125,10 +155,27 @@ namespace Parsek
             if (!IsShipRow(index))
                 return index;
             string id = ships[index - Committed.Count].ShipRowOf.RecordingId;
+            // Asked for every row in every frame: the place it had at the last refresh first.
+            int last = ships.RecordedIndexAt(index - Committed.Count);
+            if (last >= 0 && last < Committed.Count
+                && string.Equals(Committed[last]?.RecordingId, id, StringComparison.Ordinal))
+                return last;
             for (int i = 0; i < Committed.Count; i++)
                 if (string.Equals(Committed[i]?.RecordingId, id, StringComparison.Ordinal))
                     return i;
             return -1;
+        }
+
+        /// <summary>The id the ship that draws the row <paramref name="ofRowId"/> has for the recording
+        /// <paramref name="recordedId"/>: its own row's, the recording's own when it has no row of it.
+        /// An anchor or a neighbour named by its recorded id is looked for on the same ship with this.</summary>
+        internal static string IdOnShipOf(string recordedId, string ofRowId)
+        {
+            int ship = ships.Count == 0 ? 0 : ShipRowId.ShipOf(ofRowId);
+            if (ship == 0 || string.IsNullOrEmpty(recordedId))
+                return recordedId;
+            string id = ShipRowId.Of(ShipRowId.Recorded(recordedId), ship);
+            return ships.Contains(id) ? id : recordedId;
         }
 
         /// <summary>
@@ -153,7 +200,7 @@ namespace Parsek
                 Recording row = now[k];
                 RecordingStore.NotifyCommittedRecordingRemoving(committed + k, row);
                 now.RemoveAt(k);
-                ships = new ShipRows(new List<Recording>(now));
+                Set(new ShipRows(new List<Recording>(now)));
                 RecordingStore.NotifyCommittedRecordingRemoved(committed + k, row, null);
                 gone++;
             }
@@ -162,11 +209,11 @@ namespace Parsek
                 if (k < now.Count && string.Equals(now[k].RecordingId, next[k].RecordingId, StringComparison.Ordinal))
                     continue;
                 now.Insert(k, next[k]);
-                ships = new ShipRows(new List<Recording>(now));
+                Set(new ShipRows(new List<Recording>(now)));
                 RecordingStore.NotifyCommittedRecordingInserted(committed + k);
                 come++;
             }
-            ships = next;
+            Set(next);
             Refresh();
             if (gone > 0 || come > 0)
                 ParsekLog.Info("ShipRows",
@@ -193,7 +240,13 @@ namespace Parsek
         }
 
         /// <summary>Forgets the rows without a word: a scene that starts or ends holds no state for them.</summary>
-        internal static void Clear() => ships = ShipRows.None;
+        internal static void Clear() => Set(ShipRows.None);
+
+        private static void Set(ShipRows next)
+        {
+            ships = next;
+            ShipRowId.SetInPlay(next.Count == 0 ? null : next.RecordedIds);
+        }
 
         // The rows both hold stand in the same order.
         private static bool KeepsOrder(List<Recording> now, ShipRows next)

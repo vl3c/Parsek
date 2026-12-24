@@ -76,6 +76,18 @@ reason = "named as a test seam"
 # are carried across one LoadGame are `load-transition` (the helper clears them too).
 
 [[type]]
+name = "Parsek.PlaybackRows"
+reason = "the rows of further ships of looped flights"
+[type.fields]
+ships = "scene: the rows of further ships the flight scene plays; Clear forgets them when the flight scene loads and a cleared committed list publishes none"
+
+[[type]]
+name = "Parsek.ShipRowId"
+reason = "the ids of the rows of further ships"
+[type.fields]
+recordedInPlay = "scene: the recorded ids of PlaybackRows.ships, set with it by PlaybackRows.Set"
+
+[[type]]
 name = "Parsek.RecordingStore"
 default = "save"
 reason = "reset by ResetSaveScopedSessionState (SaveScopedSessionResetTests)"

@@ -96,7 +96,7 @@ namespace Parsek
             Vector3d parentGhostWorld = Vector3d.zero;
             bool parentGhostFound = host.engine != null
                 && host.engine.TryGetGhostWorldByRecordingId(
-                    traj.ParentAnchorRecordingId, out parentGhostWorld);
+                    PlaybackRows.IdOnShipOf(traj.ParentAnchorRecordingId, traj.RecordingId), out parentGhostWorld);
             double renderedParentDist = parentGhostFound
                 ? (ghostWorld - parentGhostWorld).magnitude
                 : double.NaN;

@@ -139,7 +139,7 @@ namespace Parsek
             TrackSection focusSection = default(TrackSection);
             Recording focusRecording = null;
             if (focusTree.Recordings != null
-                && focusTree.Recordings.TryGetValue(recordingId, out focusRecording)
+                && focusTree.Recordings.TryGetValue(ShipRowId.Recorded(recordingId), out focusRecording)
                 && focusRecording?.TrackSections != null
                 && sectionIndex >= 0 && sectionIndex < focusRecording.TrackSections.Count)
                 focusSection = focusRecording.TrackSections[sectionIndex];
@@ -368,6 +368,7 @@ namespace Parsek
             focusTree = null;
             if (string.IsNullOrEmpty(recordingId))
                 return false;
+            recordingId = ShipRowId.Recorded(recordingId);
 
             List<RecordingTree> committedTrees = RecordingStore.CommittedTrees;
             if (committedTrees != null)

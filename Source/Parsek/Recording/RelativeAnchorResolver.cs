@@ -284,7 +284,8 @@ namespace Parsek
                 resolvedSectionIndex: -1,
                 resolvedRecordingId: recording.RecordingId,
                 isLiveVessel: true);
-            RecordLiveBoundAnchor(recording.RecordingId);
+            // Only the ghost of the ship that docks doubles the live vessel.
+            RecordLiveBoundAnchor(PlaybackRows.IdOnShipOf(recording.RecordingId, context.FocusRecordingId));
             LogLiveAnchorBindDecision(context, recording, ut, bound: true);
             return true;
         }
@@ -441,23 +442,24 @@ namespace Parsek
             focus = null;
             if (string.IsNullOrWhiteSpace(context.FocusRecordingId))
                 return false;
+            string focusId = ShipRowId.Recorded(context.FocusRecordingId);
 
             if (context.ProvisionalRecordings != null
-                && context.ProvisionalRecordings.TryGetValue(context.FocusRecordingId, out focus)
+                && context.ProvisionalRecordings.TryGetValue(focusId, out focus)
                 && focus != null)
             {
                 return true;
             }
 
             if (context.FocusTree?.Recordings != null
-                && context.FocusTree.Recordings.TryGetValue(context.FocusRecordingId, out focus)
+                && context.FocusTree.Recordings.TryGetValue(focusId, out focus)
                 && focus != null)
             {
                 return true;
             }
 
             if (context.PendingTree?.Recordings != null
-                && context.PendingTree.Recordings.TryGetValue(context.FocusRecordingId, out focus)
+                && context.PendingTree.Recordings.TryGetValue(focusId, out focus)
                 && focus != null)
             {
                 return true;

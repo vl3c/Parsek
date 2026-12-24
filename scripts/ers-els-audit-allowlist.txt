@@ -24,6 +24,11 @@ Source/Parsek/Recording/RecordingStoreTestSnapshot.cs
 # committed-list indices, as they did inside the store. No ledger reads.
 Source/Parsek/Recording/RecordingChainQueries.cs
 
+# PlaybackRows is the list a scene draws ghosts by: the raw committed list, then
+# the rows of further ships of looped flights. Every ghost slot is a position in
+# it, so an effective-state filter would shift the indices. No ledger reads.
+Source/Parsek/Recording/PlaybackRows.cs
+
 # RewindSpawnScope holds the rewind spawn-scope predicates moved out of the
 # RecordingStore partials verbatim (the RecordingStore services plan, PR5). The
 # owner strip collects EVA child names over every committed recording of the
