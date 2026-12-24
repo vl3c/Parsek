@@ -498,7 +498,7 @@ namespace Parsek.Tests
             try
             {
                 engine.TryUpdateLoopSyncedDebris(Debris, trajs[Debris], default(TrajectoryPlaybackFlags), ctx,
-                    trajs, false, false, 0.0, true, true, false, false, ref state, ref active);
+                    trajs, false, false, 0.0, true, ref state, ref active);
             }
             catch (OperationCanceledException) { }
             Assert.Equal(wantShift, Assert.Single(probe.Shifts), 6);

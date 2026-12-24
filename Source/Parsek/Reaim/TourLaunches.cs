@@ -9,28 +9,34 @@ namespace Parsek.Reaim
     /// done in small steps by whoever has time (<see cref="Step"/>), and until it is over the next launch is not
     /// known. What was found depends on the plan and the first time alone, not on how the work was cut up.
     /// </summary>
-    internal sealed class TourLaunches
+    internal sealed class TourLaunches : ISearchedLaunches
     {
+        private readonly MissionTour tour;
         private readonly TourPlan plan;
         private readonly ITourBodies bodies;
         private readonly TourSearch search;
-        private readonly double waitSeconds;
+        private readonly double waitSeconds, spacingSeconds;
         private readonly List<TourLaunch> found = new List<TourLaunch>();
         private readonly List<TourPath> paths = new List<TourPath>();
         private double notBeforeUT;
         private bool searching;
 
         /// <param name="firstNotBeforeUT">The live time the first run may start at.</param>
-        internal TourLaunches(MissionTour tour, double firstNotBeforeUT, double homeYearSeconds)
+        /// <param name="spacingSeconds">The least time from one launch to the next, 0 when only the run itself counts.</param>
+        internal TourLaunches(MissionTour tour, double firstNotBeforeUT, double spacingSeconds)
         {
+            this.tour = tour;
             plan = tour.Plan;
             bodies = tour.Bodies;
             search = new TourSearch(plan, bodies);
-            waitSeconds = search.WaitSeconds(homeYearSeconds);
+            waitSeconds = search.WaitSeconds(tour.Bodies.HomeYearSeconds());
+            this.spacingSeconds = spacingSeconds;
             notBeforeUT = firstNotBeforeUT;
         }
 
-        internal int Count => found.Count;
+        public string RootBody => plan.Root;
+
+        public int Count => found.Count;
 
         /// <summary>True once a search ended with no path at all: there will be no further launch.</summary>
         internal bool Ended { get; private set; }
@@ -42,15 +48,24 @@ namespace Parsek.Reaim
         {
             while (paths.Count <= index)
                 paths.Add(null);
-            return paths[index] ?? (paths[index] = new TourPath(plan, found[index], bodies));
+            return paths[index] ?? (paths[index] = new TourPath(tour, found[index]));
+        }
+
+        public double LaunchUTOf(int index) => found[index].LaunchUT;
+
+        public LaunchTimingEntry TimingOf(int index)
+        {
+            LaunchTimingEntry timing = found[index].Timing;
+            timing.Path = PathOf(index);
+            return timing;
         }
 
         /// <summary>True when the launch after <paramref name="liveUT"/> is known, or that there is none.</summary>
-        internal bool IsKnownAfter(double liveUT)
+        public bool IsKnownAfter(double liveUT)
             => Ended || (found.Count > 0 && found[found.Count - 1].LaunchUT > liveUT);
 
         /// <summary>The last launch at or before <paramref name="liveUT"/>, -1 before the first.</summary>
-        internal int IndexAt(double liveUT)
+        public int IndexAt(double liveUT)
         {
             int low = 0, high = found.Count;
             while (low < high)
@@ -86,13 +101,13 @@ namespace Parsek.Reaim
             }
             TourLaunch launch = TourLaunch.Build(plan, search.Found, bodies);
             found.Add(launch);
-            notBeforeUT = launch.LaunchUT + launch.Timing.EffectiveSpanSeconds;
+            notBeforeUT = launch.LaunchUT + Math.Max(launch.Timing.EffectiveSpanSeconds, spacingSeconds);
             return true;
         }
 
         /// <summary>Works until the launch after <paramref name="liveUT"/> is known or <paramref name="mayGoOn"/> says
         /// stop. True when anything new was found.</summary>
-        internal bool WorkOut(double liveUT, Func<bool> mayGoOn)
+        public bool WorkOut(double liveUT, Func<bool> mayGoOn)
         {
             int before = found.Count;
             bool ended = Ended;

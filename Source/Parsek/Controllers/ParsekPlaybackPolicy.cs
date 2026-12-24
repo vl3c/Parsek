@@ -1589,11 +1589,13 @@ namespace Parsek
             // Collect indices to release and retry-time updates (cannot modify dict during iteration)
             List<KeyValuePair<int, string>> toRelease = null;  // index + destroy reason
             List<KeyValuePair<int, float>> retryTimeUpdates = null;
+            List<int> holdRestarts = null;
 
             foreach (var kvp in heldGhosts)
             {
                 int index = kvp.Key;
                 HeldGhostInfo info = kvp.Value;
+                bool rewatchHold = IsHeldForRewatchHandOver(info.recordingId, index, ref holdRestarts);
 
                 bool spawnBlockedChainTip = index >= 0 && index < committed.Count
                     && IsSpawnBlockedChainTipForHold(committed[index]);
@@ -1611,7 +1613,7 @@ namespace Parsek
                     currentUT,
                     spawnBlockedChainTip,
                     holdForWarpWatch,
-                    TimeJumpManager.IsSpawnDeferredForPendingPlacement(info.recordingId));
+                    rewatchHold || TimeJumpManager.IsSpawnDeferredForPendingPlacement(info.recordingId));
                 if (holdForWarpWatch && decision == HeldGhostAction.Hold)
                 {
                     ParsekLog.VerboseRateLimited("Policy",
@@ -1726,6 +1728,8 @@ namespace Parsek
                 }
             }
 
+            RestartHolds(heldGhosts, holdRestarts, now);
+
             if (toRelease != null)
             {
                 for (int i = 0; i < toRelease.Count; i++)
@@ -1779,6 +1783,33 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The rewatch camera is still leaving this recording's ship (design-mission-rewatch.md
+        /// 14.1 rule 3): its spawn waits, and <paramref name="key"/> joins the holds whose
+        /// timeout starts when the hand-over is done.
+        /// </summary>
+        private static bool IsHeldForRewatchHandOver<TKey>(string recordingId, TKey key, ref List<TKey> holdRestarts)
+        {
+            if (!RewatchHooks.CallHoldsRealSpawnOf(recordingId))
+                return false;
+            if (holdRestarts == null) holdRestarts = new List<TKey>();
+            holdRestarts.Add(key);
+            return true;
+        }
+
+        private static void RestartHolds<TKey>(Dictionary<TKey, HeldGhostInfo> holds, List<TKey> keys, float now)
+        {
+            if (keys == null)
+                return;
+            for (int i = 0; i < keys.Count; i++)
+            {
+                if (!holds.TryGetValue(keys[i], out HeldGhostInfo held))
+                    continue;
+                held.holdStartTime = now;
+                holds[keys[i]] = held;
+            }
+        }
+
+        /// <summary>
         /// Drives <see cref="ghostlessSpawnRetries"/> through <see cref="DecideHeldGhostAction"/>,
         /// the held-ghost decision: retry, release when spawned or retired, give up on timeout.
         /// No ghost is touched. While warp runs a retry is handed to the deferred-spawn queue
@@ -1804,6 +1835,7 @@ namespace Parsek
 
             List<string> done = null;
             List<string> retried = null;
+            List<string> holdRestarts = null;
             foreach (var kvp in ghostlessSpawnRetries)
             {
                 string id = kvp.Key;
@@ -1819,6 +1851,8 @@ namespace Parsek
                     }
                 }
 
+                bool rewatchHold = IsHeldForRewatchHandOver(id, id, ref holdRestarts);
+
                 HeldGhostAction decision = index < 0
                     ? HeldGhostAction.InvalidIndex
                     : DecideHeldGhostAction(
@@ -1828,7 +1862,8 @@ namespace Parsek
                         currentUT,
                         spawnBlockedChainTip: false,
                         holdForWarpWatch: false,
-                        spawnDeferredForPlacement: TimeJumpManager.IsSpawnDeferredForPendingPlacement(id));
+                        spawnDeferredForPlacement: rewatchHold
+                            || TimeJumpManager.IsSpawnDeferredForPendingPlacement(id));
 
                 if (decision == HeldGhostAction.RetrySpawn && warpActive)
                 {
@@ -1893,6 +1928,7 @@ namespace Parsek
                     }
                 }
             }
+            RestartHolds(ghostlessSpawnRetries, holdRestarts, now);
             if (done != null)
             {
                 for (int i = 0; i < done.Count; i++)

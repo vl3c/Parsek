@@ -78,12 +78,24 @@ namespace Parsek.Tests
 
         [Theory]
         [InlineData("sun-orbit-duna", TourPlan.ReasonStartsRoundTheSun)]
-        [InlineData("kerbin-sun-orbit", TourPlan.ReasonNothingToAim)]
         [InlineData("kerbin-mun-and-back", MissionTour.ReasonNoShip)]
         public void AFlightWithNoSuchShape_IsRefusedWithTheReason(string flight, string why)
         {
             Assert.Null(Read(Forged(flight), out string reason));
             Assert.Equal(why, reason);
+        }
+
+        // One piece, nothing to aim: the orbits round the Sun are kept as flown and turned with the launch.
+        [Fact]
+        public void AFlightThatEndsRoundTheSun_IsReadWithItsFreeEnd()
+        {
+            MissionTour tour = Read(Forged("kerbin-sun-orbit"), out string reason);
+            Assert.Null(reason);
+            Assert.Equal("Kerbin", Assert.Single(tour.Plan.Pieces).Planet);
+            Assert.Empty(tour.Plan.Arcs);
+            Assert.All(tour.Plan.FreeEnd, s => Assert.Equal("Sun", s.bodyName));
+            Assert.NotEmpty(tour.Plan.FreeEnd);
+            Assert.False(tour.Plan.IsDirect);
         }
 
         [Fact]
@@ -217,6 +229,7 @@ namespace Parsek.Tests
         {
             internal ITourBodies From;
             internal int Asked;
+            public string HomeName => From.HomeName;
             public TourBody Find(string name) { Asked++; return From.Find(name); }
         }
 
