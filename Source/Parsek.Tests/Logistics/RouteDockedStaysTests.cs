@@ -456,7 +456,7 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(RouteDockedStays.ReasonOtherStationSearch, Assert.Single(off.Kept).Reason);
             var untouched = new Mission();
             RouteBackingMission.HandOverWaits(off, 100u, untouched);
-            Assert.False(untouched.RouteNextStation.IsSet);
+            Assert.False(untouched.RouteWaitsForNextStation);
             Assert.False(untouched.RouteLadderStay.IsSet);
 
             RouteStayCutPlan on = RouteStayCuts.Plan(stays, 0.0, last, 1000.0, true);
@@ -467,9 +467,7 @@ namespace Parsek.Tests.Logistics
             var mission = new Mission();
             RouteBackingMission.HandOverWaits(on, 100u, mission);
             Assert.False(mission.RouteGoesBack);
-            Assert.Equal(1099u, mission.RouteNextStation.StationPid);
-            Assert.Equal(last, mission.RouteNextStation.DockUT);
-            Assert.Equal("guid-C", mission.RouteNextStation.StationGuid);
+            Assert.True(mission.RouteWaitsForNextStation);
             Assert.True(mission.RouteLadderStay.HoldsClock);
             Assert.Equal(stay.OnRailsLapSeconds, mission.RouteLadderStay.LapSeconds);
             // A dock the route is not timed to waits for nobody.

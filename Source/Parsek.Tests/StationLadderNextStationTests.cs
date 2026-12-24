@@ -279,7 +279,8 @@ namespace Parsek.Tests
         // ---------------- the loop unit ----------------
 
         // The LSD-6 host's tug leaves Station A at 471.57, docks at B at 633.95 and, after leaving
-        // it, at B again at 958.55: that second dock stands for C here.
+        // it, at B again at 958.55: that second dock stands for C here. The recording says it is B, so
+        // only a route whose recording cannot be read is timed to it.
         private const double SecondDockUT = 958.55;
 
         internal static Mission Backing(F.Loaded f, double nextDockUT, uint nextPid)
@@ -291,12 +292,17 @@ namespace Parsek.Tests
             route.ExcludedIntervalKeys = RouteBackingMission.ComputeExcludedIntervalKeys(f.Tree, SecondDockUT, 471.57);
             route.DispatchInterval = route.TransitDuration = SecondDockUT - 471.57;
             Mission m = RouteBackingMission.BuildMission(route, 4201.57);
-            Assert.False(m.RouteNextStation.IsSet);
+            Assert.False(m.RouteWaitsForNextStation);
             m.RouteLadderStay = new StationLadderStay
             {
                 StationPid = F.StationBPid, StartUT = 634.5, EndUT = 640.0, HoldUT = 637.0, LapSeconds = 1957.13,
             };
-            m.RouteNextStation = new StationLockFocus { StationPid = nextPid, DockUT = nextDockUT };
+            m.RouteWaitsForNextStation = true;
+            m.KnownTrip.Stops.Add(new MissionTripStop
+            {
+                Station = new MissionTripStation(nextPid, null), StationPid = nextPid, DockUT = nextDockUT,
+            });
+            MissionTripTestSupport.MakeUnreadable(f.Tree);
             return m;
         }
 
@@ -324,13 +330,13 @@ namespace Parsek.Tests
             Assert.Contains(logLines, x => x.Contains("station ladder: base=") && x.Contains(" next=NoConstraint "));
 
             string sig = Signature(f, m);
-            Assert.Contains("NS:" + F.StationBPid + "//958.55/634.5+640/1957.13/637@", sig);
-            StationLockFocus next = m.RouteNextStation;
-            m.RouteNextStation = default;
+            Assert.Contains("NS:634.5+640/1957.13/637@", sig);
+            Assert.Contains(",s" + F.StationBPid + "//958.55@", sig);
+            m.RouteWaitsForNextStation = false;
             Assert.DoesNotContain("NS:", Signature(f, m));
             Unit(f, m);
             Assert.False(StationLoopCancel.TryGetRouteBackingNextReading(m.Id, out _));
-            m.RouteNextStation = next;
+            m.RouteWaitsForNextStation = true;
             m.RouteLadderStay.HoldUT = 638.0;
             Assert.NotEqual(sig, Signature(f, m));
         }

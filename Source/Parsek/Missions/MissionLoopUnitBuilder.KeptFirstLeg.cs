@@ -22,7 +22,7 @@ namespace Parsek
             List<int> memberIndices, Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindowByIndex,
             TransitedBodyRotationMode rotationMode, bool forceFaithful, double spanStartUT, double spanEndUT,
             double referenceUT, in ConstraintExtraction extraction, in ConstraintExtraction departureExtraction,
-            double span, RecordingTree tree, int fallMembers,
+            double span, RecordingTree tree, MissionTrip trip, int fallMembers,
             double phaseAnchorUT, double effectiveCadence, double effectiveOverlapCadence)
         {
             if (KeptFirstLeg.OffForTesting || !OrbitDepartureTurn.IsSwitchOn || forceFaithful
@@ -52,14 +52,14 @@ namespace Parsek
             {
                 ApplyReaim(
                     mission, structure, committed, bodyInfo, memberIndices, memberWindowByIndex, rotationMode,
-                    false, true, spanStartUT, spanEndUT, referenceUT, extraction, span, tree, fallMembers,
+                    false, true, spanStartUT, spanEndUT, referenceUT, extraction, span, tree, trip, fallMembers,
                     ref phaseAnchorUT, ref effectiveCadence, ref effectiveOverlapCadence, ref relaunch, ref plan,
                     ref schedule, ref cuts, ref hold, ref retimedForUT, ref launchHold, ref holdPeriod, ref holdUT, ref descent,
                     ref deorbitUT, ref descentEnd, ref descentDay, ref descentLoiter, ref descentShift, ref conicEnd,
                     ref transferMember, ref firstDeorbitLeg, ref transferId, ref unreservedCadence, ref unreservedAnchor);
                 if (plan.HasValue)
                     plan = StampDepartureTurn(
-                        mission, tree, committed, memberIndices, departureExtraction, bodyInfo, plan.Value,
+                        mission, tree, trip, committed, memberIndices, departureExtraction, bodyInfo, plan.Value,
                         transferMember, spanStartUT, spanEndUT, phaseAnchorUT, fallMembers, schedule, launchHold);
             }
             // Another member flew an ordinary transfer: that one is aimed, as today.

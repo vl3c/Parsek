@@ -220,7 +220,7 @@ Not in the core: reading places from a recording, the clock, the save, the annou
 ### 4.4 A to B to a different C, and the second approach (R8, as built 2026-12-23)
 
 Built and on. `StationLadder.NextStationWaitsEnabled` (read once, by `RouteBackingMission.ResolveStayCutPlan`) is the
-switch: with it off `Mission.RouteNextStation` is never set and the later docks are flown as recorded. Proven headless
+switch: with it off `Mission.RouteWaitsForNextStation` is never set and the later docks are flown as recorded. Proven headless
 only: no lane has flown it.
 
 - Shape. `RouteDockedStays` tells `RouteDockedStay.NextStation` for a stay in orbit whose next dock at another vessel is

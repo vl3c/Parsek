@@ -14,22 +14,26 @@ namespace Parsek
         /// Pure.</summary>
         internal static string MemoKey(string missionId) => (missionId ?? "") + "|next";
 
-        /// <summary>True when <paramref name="mission"/> is a route's backing mission that names a
-        /// next station. Pure.</summary>
-        internal static bool HasNextStation(Mission mission)
+        /// <summary>The next station of <paramref name="trip"/> and its recorded dock, for a mission
+        /// whose launches wait for it (<see cref="Mission.RouteWaitsForNextStation"/>): the first one
+        /// after the docked wait. Unset for every other mission. Pure.</summary>
+        internal static StationLockFocus FocusFor(Mission mission, MissionTrip trip)
         {
-            return mission != null && mission.RouteNextStation.IsSet
-                && StationLoopCancel.IsRouteBackingMissionId(mission.Id);
+            if (mission == null || trip == null || !mission.RouteWaitsForNextStation)
+                return StationLockFocus.None;
+            StationLadderStay stay = mission.RouteLadderStay;
+            return trip.NextFocusAfter(stay.IsSet ? stay.EndUT : double.NaN);
         }
 
-        /// <summary>Reads the next station at its recorded dock against the live one, by the rule
-        /// and with the states of the return dock's (<see cref="StationOriginLock.ReadDock"/>).</summary>
+        /// <summary>Reads the next station at its recorded dock (<paramref name="next"/>) against the
+        /// live one, by the rule and with the states of the return dock's
+        /// (<see cref="StationOriginLock.ReadDock"/>).</summary>
         internal static StationLockResult Read(
-            Mission mission, RecordingTree tree,
+            in StationLockFocus next, RecordingTree tree,
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> timingWindows,
             IReadOnlyList<Recording> committed, IStationGeometrySource source)
         {
-            if (source == null || tree == null || !HasNextStation(mission))
+            if (source == null || tree == null || !next.IsSet)
                 return new StationLockResult
                 {
                     State = StationLockState.NotEvaluated,
@@ -38,7 +42,7 @@ namespace Parsek
                     BiasSeconds = double.NaN,
                 };
             return StationOriginLock.ReadDock(
-                mission.RouteNextStation, "next station's dock point unresolved", tree, timingWindows, committed, source);
+                next, "next station's dock point unresolved", tree, timingWindows, committed, source);
         }
     }
 }

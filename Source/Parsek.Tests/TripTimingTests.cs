@@ -1,0 +1,221 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using Parsek.Logistics;
+using Xunit;
+using F = Parsek.Tests.RouteDestinationLockTests;
+using T = Parsek.Tests.MissionTripTestSupport;
+
+namespace Parsek.Tests
+{
+    /// <summary>
+    /// Which stations time a mission's launches (TripTiming): the trip read from the recording, the
+    /// one a route knows when that cannot be read, and the identity a station is followed by. The
+    /// LSD-6 host's tug leaves Station A at 471.57 and docks at B at 633.95.
+    /// </summary>
+    [Collection("Sequential")]
+    public class TripTimingTests : IDisposable
+    {
+        private const uint NewPid = 4242u;
+        private readonly List<string> lines = new List<string>();
+
+        public TripTimingTests()
+        {
+            Reset();
+            ParsekLog.TestSinkForTesting = l => lines.Add(l);
+            ParsekLog.VerboseOverrideForTesting = true;
+            MissionLoopUnitBuilder.SuppressLogging = false;
+        }
+
+        public void Dispose()
+        {
+            Reset();
+            ParsekLog.ResetTestOverrides();
+            ParsekLog.SuppressLogging = true;
+        }
+
+        private static void Reset()
+        {
+            StationLockMemo.ResetForTesting();
+            StationLaunchCommitment.ResetForTesting();
+            StationLoopCancel.ResetForTesting();
+            ParsekLog.ResetRateLimitsForTesting();
+        }
+
+        private static GhostPlaybackLogic.LoopUnit Unit(F.Loaded f, Mission m) => Assert.Single(
+            MissionLoopUnitBuilder.Build(new List<Mission> { m }, new[] { f.Tree }, f.Committed, 30.0, f.Source)
+                .UnitsByOwner.Values);
+
+        private static Mission Backing(F.Loaded f)
+            => RouteBackingMission.BuildMission(RouteStationLadderFixtureTests.Lsd6Route(f), 4201.57);
+
+        [Fact]
+        public void Deciding_TheReadTrip_ElseTheKnownOne_AndNoneForALoop()
+        {
+            MissionTrip known = T.Trip(1u, 100.0, (2u, 200.0)), read = T.Trip(1u, 100.0, (3u, 150.0), (2u, 200.0));
+            var route = new Mission("r" + StationLoopCancel.RouteBackingIdSuffix, "t", "Route") { KnownTrip = known };
+
+            Assert.Same(read, TripTiming.Deciding(route, read));
+            Assert.Same(known, TripTiming.Deciding(route, null));
+            read.Problem = MissionTripReader.ProblemUndockSides;
+            Assert.Same(known, TripTiming.Deciding(route, read));
+            route.KnownTrip = null;
+            Assert.Null(TripTiming.Deciding(route, read));
+            Assert.Null(TripTiming.Deciding(new Mission("m", "t", "Loop") { KnownTrip = known }, T.Trip(1u, 100.0)));
+            Assert.Null(TripTiming.Deciding(null, known));
+        }
+
+        // catches: the two trips merged, or the cargo's stations preferred, where both can be read.
+        [Fact]
+        public void BothReadable_ButDifferent_TheReadTripTimesTheRoute_AndTheLogSaysSo()
+        {
+            F.Loaded f = F.Load();
+            Mission mission = Backing(f);
+            string expected = T.Describe(Unit(f, mission));
+            Assert.Contains(lines, l => l.Contains("[VERBOSE][Mission] Mission trip:") && l.EndsWith("route=same"));
+            Reset();
+
+            mission.KnownTrip = T.Trip(F.StationAPid, 471.57, (NewPid, 800.0));
+            Assert.Equal(expected, T.Describe(Unit(f, mission)));
+            Assert.Contains(lines, l => l.Contains("[INFO][Mission] Mission trip:")
+                && l.EndsWith("route=differs: destination route=4242@800.00"));
+        }
+
+        // catches: a route that loses its start station when that station has a new pid and guid after
+        // the recorded undock. The reader names it as it was first met; only the route's identity
+        // finds the live vessel, and nothing else of the known trip may come with it.
+        [Fact]
+        public void ARekeyedStartStation_IsReadLiveByTheRoutesIdentity()
+        {
+            F.Loaded f = F.Load();
+            Mission mission = Backing(f);
+            StationLiveOrbit live = f.Source.Live[F.StationAPid];
+            live.LaunchGuid = mission.KnownTrip.StartStationGuid = "99999999999999999999999999999999";
+            mission.KnownTrip.StartStationPid = NewPid;
+            f.Source.Live.Remove(F.StationAPid);
+            f.Source.Live[NewPid] = live;
+            f.Source.Vessels.RemoveAll(v => v.Pid == F.StationAPid);
+            f.Source.Vessels.Add(TestLiveVessel.Of(NewPid, live.LaunchGuid));
+
+            Assert.True(Unit(f, mission).RelaunchSchedule.IsStationLadder);
+
+            Assert.True(StationLoopCancel.TryGetRouteBackingOriginReading(mission.Id, out StationLoopReading start));
+            Assert.Equal(NewPid, start.StationPid);
+            Assert.False(start.NotMatched);
+            Assert.DoesNotContain(lines, l => l.Contains(" route=used"));
+        }
+
+        [Fact]
+        public void WithIdentitiesOf_TakesOnlyWhoAStationIs_AtTheSameUndockOrDock()
+        {
+            MissionTrip read = T.Trip(1u, 100.0, (2u, 200.0), (3u, 300.0), (1u, 400.0));
+            Assert.Same(read, read.WithIdentitiesOf(null));
+            Assert.Same(read, read.WithIdentitiesOf(T.Trip(1u, 100.0, (2u, 200.0))));
+
+            // The station of the stop at 300 is met by the route at another time: not taken.
+            MissionTrip known = T.Trip(11u, 100.4, (12u, 200.4), (13u, 350.0));
+            MissionTrip trip = read.WithIdentitiesOf(known);
+
+            Assert.Equal(11u, trip.StartFocus.StationPid);
+            Assert.Equal(100.0, trip.StartFocus.DockUT);
+            Assert.Equal(12u, trip.DestinationFocus.StationPid);
+            Assert.Equal(200.0, trip.DestinationFocus.DockUT);
+            Assert.Equal(3u, trip.NextFocusAfter(double.NaN).StationPid);
+            Assert.Equal(11u, trip.ReturnFocus.StationPid);
+            Assert.Equal(400.0, trip.ReturnFocus.DockUT);
+            Assert.Equal(1u, read.StartStationPid);
+
+            // Another start: neither its undock nor who it is agrees.
+            Assert.Equal(1u, read.WithIdentitiesOf(T.Trip(11u, 150.0, (12u, 200.0))).StartStationPid);
+        }
+
+        // A flight that stops at C, goes back to B and then flies on to D: after the wait at B on the
+        // way the next station is D, before it C.
+        [Fact]
+        public void NextStation_IsTheFirstThirdOneAfterTheWait()
+        {
+            MissionTrip trip = T.Trip(1u, 100.0);
+            trip.AddStop(2u, null, 200.0, false);
+            trip.AddStop(3u, null, 300.0, false);
+            trip.AddStop(2u, null, 400.0, false);
+            trip.AddStop(5u, null, 450.0, true);
+            trip.AddStop(1u, null, 460.0, false);
+            trip.AddStop(4u, null, 500.0, false);
+            Mission Waiting(double stayEndUT) => new Mission("r" + StationLoopCancel.RouteBackingIdSuffix, "t", "Route")
+            {
+                RouteWaitsForNextStation = true,
+                RouteLadderStay = new StationLadderStay
+                {
+                    StationPid = 2u, StartUT = stayEndUT - 10.0, EndUT = stayEndUT, LapSeconds = 5.0,
+                },
+            };
+
+            Assert.Equal(3u, StationNextLock.FocusFor(Waiting(250.0), trip).StationPid);
+            Assert.Equal(4u, StationNextLock.FocusFor(Waiting(440.0), trip).StationPid);
+            Assert.False(StationNextLock.FocusFor(Waiting(600.0), trip).IsSet);
+            Mission flies = Waiting(250.0);
+            flies.RouteWaitsForNextStation = false;
+            Assert.False(StationNextLock.FocusFor(flies, trip).IsSet);
+            Assert.False(StationNextLock.FocusFor(Waiting(250.0), null).IsSet);
+        }
+
+        // catches: the station the run flies on to lost because the route does not deliver there, or
+        // named twice because it does.
+        [Fact]
+        public void KnownTrip_StartsAtTheDestination_AndEndsWithTheNextStation()
+        {
+            RouteStop Stop(uint pid, double dockUT, bool surface = false) => new RouteStop
+            {
+                Endpoint = new RouteEndpoint { VesselPersistentId = pid, IsSurface = surface }, RecordedDockUT = dockUT,
+            };
+            var route = new Route
+            {
+                Origin = new RouteEndpoint { VesselPersistentId = 1u, LaunchGuid = "a" }, RecordedOriginUndockUT = 100.0,
+                Stops = new List<RouteStop>
+                {
+                    Stop(9u, 150.0, true), Stop(2u, 200.0), null, Stop(0u, 250.0), Stop(8u, double.NaN), Stop(7u, 280.0, true),
+                    Stop(3u, 300.0),
+                },
+            };
+            RouteBackingMission.RouteDestinationStation destination = RouteBackingMission.ResolveDestinationStation(route);
+            string Stops(MissionTrip t) => string.Join(" ", t.Stops.Select(s => s.StationPid + (s.OnGround ? "g" : "s")));
+
+            Assert.Equal("2s 7g 3s", Stops(RouteBackingMission.KnownTripFor(route, true, destination, null)));
+            var next = new RouteDockedNext { StationPid = 3u, StationGuid = "c", DockUT = 300.5 };
+            MissionTrip trip = RouteBackingMission.KnownTripFor(route, true, destination, next);
+            Assert.Equal("2s 7g 3s", Stops(trip));
+            Assert.Equal("c", trip.NextFocusAfter(double.NaN).StationGuid);
+            Assert.Equal(300.5, trip.NextFocusAfter(double.NaN).DockUT);
+            route.Stops.RemoveAt(route.Stops.Count - 1);
+            Assert.Equal("2s 7g 3s", Stops(RouteBackingMission.KnownTripFor(route, true, destination, next)));
+
+            Assert.Empty(RouteBackingMission.KnownTripFor(route, true, default, null).Stops);
+            Assert.False(RouteBackingMission.KnownTripFor(route, false, destination, null).StartFocus.IsSet);
+            Assert.Null(RouteBackingMission.KnownTripFor(route, false, default, null));
+        }
+
+        // catches: a reader that fails taking the unit down with it (the whole build throws).
+        [Fact]
+        public void AReaderThatThrows_IsAProblem_WithOneWarning()
+        {
+            F.Loaded f = F.Load();
+            var windows = new Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow>
+            {
+                [0] = new GhostPlaybackLogic.LoopUnit.MemberWindow(0.0, 1.0),
+            };
+            for (int i = 0; i < 2; i++)
+                Assert.Equal(MissionTripReader.ProblemThrew,
+                    TripTiming.Read(Backing(f), f.Tree, windows, new Broken()).Problem);
+            Assert.Single(lines, l => l.Contains("[WARN]") && l.Contains("reading failed: InvalidOperationException"));
+        }
+
+        private sealed class Broken : IReadOnlyList<Recording>
+        {
+            public Recording this[int index] => throw new InvalidOperationException("broken");
+            public int Count => 1;
+            public IEnumerator<Recording> GetEnumerator() => throw new InvalidOperationException("broken");
+            IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+        }
+    }
+}
