@@ -77,13 +77,15 @@ namespace Parsek.InGameTests
                 Set("OverridePhysics", false);
             }
 
-            internal int Particles()
+            internal int Particles() => CountParticles(Systems());
+
+            internal List<ParticleSystem> Systems()
             {
-                int count = 0;
+                var list = new List<ParticleSystem>();
                 if (Get(Get(module, "fxVessel"), "allParticles") is IDictionary all)
                     foreach (object p in all.Values)
-                        if (Get(p, "system") is ParticleSystem ps && ps != null) count += ps.particleCount;
-                return count;
+                        if (Get(p, "system") is ParticleSystem ps && ps != null) list.Add(ps);
+                return list;
             }
 
             private void Set(string name, object value)
@@ -114,6 +116,12 @@ namespace Parsek.InGameTests
             int count = 0;
             foreach (ParticleSystem ps in systems) if (ps != null) count += ps.particleCount;
             return count;
+        }
+
+        private static void ShowParticles(List<ParticleSystem> systems, bool shown)
+        {
+            foreach (ParticleSystem ps in systems)
+                if (ps != null) ps.GetComponent<ParticleSystemRenderer>().enabled = shown;
         }
 
         private static Vessel RequireFireflyScene()
@@ -153,7 +161,7 @@ namespace Parsek.InGameTests
         }
 
         [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
-            Description = "Firefly: a real ship burning through Firefly's own override beside its ghost at the same strength, photographed in one frame (Mach effects, full entry, the smoke trail); their added light and their particle counts agree")]
+            Description = "Firefly: a real ship burning through Firefly's own override beside its ghost at the same strength, photographed in one frame (Mach effects, full entry, its flames alone, the smoke trail); their added light and their particle counts agree")]
         public IEnumerator RealShipAndGhostBurnAlike()
         {
             Vessel active = RequireFireflyScene();
@@ -270,6 +278,9 @@ namespace Parsek.InGameTests
                 }
                 InGameAssert.IsTrue(GhostAeroFxRenderer.FireflyUsableForTesting,
                     "Firefly is installed but ghosts cannot use it, see the [ReentryFx] warning");
+                // A ghost is drawn only in a frame that drives it, so the photographed one does.
+                Frame(near, nearDistance, 0f);
+                Burn(machAltitude, machSpeed);
                 yield return Grab((px, ww, hh) => lit = px);
                 Report(subject, "mach", info, fire, dark, lit, w, h, out _, out _);
 
@@ -282,8 +293,24 @@ namespace Parsek.InGameTests
                 }
                 InGameAssert.IsTrue(info.lastSheathDecision == GhostAeroSheathDecision.Draw,
                     "the ghost should draw its Firefly flames, got " + info.lastSheathDecision);
+                Frame(near, nearDistance, 0f);
+                Burn(altitude, speed);
                 yield return Grab((px, ww, hh) => lit = px);
                 Report(subject, "entry", info, fire, dark, lit, w, h, out double lightRatio, out _);
+
+                // Each one's smoke reaches over both halves of the picture, so a ghost with no
+                // flames would still look bright: once more without sparks and smoke.
+                List<ParticleSystem> all = fire.Systems();
+                all.AddRange(GhostParticles());
+                ShowParticles(all, false);
+                Frame(near, nearDistance, 0f);
+                Burn(altitude, speed);
+                yield return null;
+                Frame(near, nearDistance, 0f);
+                Burn(altitude, speed);
+                yield return Grab((px, ww, hh) => lit = px);
+                ShowParticles(all, true);
+                Report(subject, "flame", info, fire, dark, lit, w, h, out double flameRatio, out _);
 
                 // The trail: the two moved apart, since each smoke column is 60 m wide.
                 const float far = 300f;
@@ -294,10 +321,14 @@ namespace Parsek.InGameTests
                     Burn(altitude, speed);
                     yield return null;
                 }
+                Frame(far, 1100f, 520f);
+                Burn(altitude, speed);
                 yield return Grab((px, ww, hh) => lit = px);
                 Report(subject, "trail", info, fire, null, lit, w, h, out _, out double particleRatio);
                 InGameAssert.IsTrue(lightRatio > 0.5 && lightRatio < 2.0, string.Format(IC,
                     "the ghost's fire adds {0:F2} times the light of the real ship's", lightRatio));
+                InGameAssert.IsTrue(flameRatio > 0.5 && flameRatio < 2.0, string.Format(IC,
+                    "the ghost's flames alone add {0:F2} times the light of the real ship's", flameRatio));
                 InGameAssert.IsTrue(particleRatio > 0.7 && particleRatio < 1.4, string.Format(IC,
                     "the ghost carries {0:F2} times the real ship's sparks and smoke", particleRatio));
             }
@@ -364,7 +395,7 @@ namespace Parsek.InGameTests
         // =====================================================================================
 
         [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
-            Description = "Firefly smoke on a ghost travels with it through a jump of the frame, is dropped when the ghost starts over, dies out after the fire and leaves nothing behind")]
+            Description = "Firefly smoke on a ghost travels with it through a jump of the frame, is dropped when the ghost starts over, dies out after the fire even out of sight and leaves nothing behind")]
         public IEnumerator SmokeFollowsTheGhostAndEnds()
         {
             Vessel vessel = RequireFireflyScene();
@@ -407,7 +438,8 @@ namespace Parsek.InGameTests
 
             yield return For(3f, 200f, speed);
             int again = CountParticles(systems);
-            yield return For(14f, 200f, 0f);
+            // Behind the camera: smoke out of sight has to die out as well.
+            yield return For(14f, -200f, 0f);
             int left = GhostParticles().Count;
             ParsekLog.Info(Tag, string.Format(IC,
                 "Firefly smoke life: burning={0} afterMove={1} afterRestart={2} again={3} systemsAfterFire={4}",

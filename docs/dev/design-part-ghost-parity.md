@@ -5253,7 +5253,9 @@ As built:
 - Smoke and sparks live in a frame that travels with the ghost and never turns. Firefly itself runs
   them in the world and adds the vessel's speed against the active one, which holds only while nothing
   but the origin moves; a ghost also moves by warp, by jumps and by origin shifts. The picture is the
-  same and no particle is moved by hand. After the fire the smoke goes on following the ghost until the
+  same and no particle is moved by hand. They run on out of sight (Firefly's prefabs pause there, which
+  suits smoke that stays where it was laid): paused under the map, the old trail would come back on a
+  ghost that has long landed. After the fire the smoke goes on following the ghost until the
   last puff is gone; a jump in time, a loop starting over or a hidden ghost drops it at once.
 - Meshes come from the ghost as drawn, and a mesh that is hidden, shown or folded out makes the buffer
   be recorded again (`FoldVisibility`). Parts Firefly leaves bare (parachutes, decals, radial drills,

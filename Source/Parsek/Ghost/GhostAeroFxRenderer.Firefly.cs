@@ -534,6 +534,10 @@ namespace Parsek
                 ParticleSystem system = go.GetComponent<ParticleSystem>();
                 ParticleSystem.MainModule main = system.main;
                 main.simulationSpace = ParticleSystemSimulationSpace.Local;
+                // The prefabs pause off screen. A real ship's smoke then stays where it was laid,
+                // but this one travels with the ghost: paused under the map, it would come back
+                // on a ghost that has long landed.
+                main.cullingMode = ParticleSystemCullingMode.AlwaysSimulate;
                 main.startLifetime = new ParticleSystem.MinMaxCurve(spec.lifetime.x, spec.lifetime.y);
                 ParticleSystem.VelocityOverLifetimeModule velocity = system.velocityOverLifetime;
                 velocity.radialMultiplier = 1f;

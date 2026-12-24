@@ -22694,7 +22694,7 @@ class FireflyLanesShapeTests(unittest.TestCase):
             self.LANES[0]: [
                 "[Parsek][INFO][FireflyGhost] Firefly real beside ghost: subject=%s shot=%s strength=2600 "
                 "state=1.00 realLight=14.20 ghostLight=13.90 realParticles=410 ghostParticles=402" % pair
-                for pair in (("ship", "mach"), ("ship", "entry"), ("ship", "trail"), ("apollo", "entry"))] + [
+                for pair in (("ship", "mach"), ("ship", "entry"), ("ship", "flame"), ("ship", "trail"), ("apollo", "entry"))] + [
                 "[Parsek][INFO][FireflyGhost] Firefly smoke life: burning=380 afterMove=378 "
                 "afterRestart=0 again=120 systemsAfterFire=0",
                 "[Parsek][INFO][FireflyGhost] Firefly flame shapes: part=bluedog.Apollo.CrewPod "

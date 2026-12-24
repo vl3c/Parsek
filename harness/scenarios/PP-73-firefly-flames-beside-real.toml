@@ -10,19 +10,21 @@ tier = "operator"
 # WHAT IT DOES. The in-game category `FireflyGhost`, four FLIGHT cells in low Kerbin orbit:
 #   RealShipAndGhostBurnAlike    burns the active Kerbal X through Firefly's own override and
 #                                its ghost through Parsek at the same direction and strength,
-#                                60 m apart, both in one frame: Mach effects, full entry, the
-#                                smoke trail from 900 m;
+#                                side by side, both in one frame: Mach effects, full entry, the same
+#                                without sparks and smoke, the trail from 1.1 km;
 #   ApolloPodAndGhostBurnAlike   the same with Bluedog's Apollo pod, which wears a flame shape
 #                                of Firefly's own (an `atmofx_envelope` mesh);
 #   SmokeFollowsTheGhostAndEnds  the smoke travels with the ghost through a jump of the frame,
-#                                is dropped at a restart, dies out after the fire;
+#                                is dropped at a restart, dies out after the fire even
+#                                behind the camera;
 #   FlameShapesAreNotHull        no loaded part's flame shape is drawn as hull on a ghost.
 #
-# READING IT. One line per picture, and the pictures `firefly-<ship|apollo>-<mach|entry|trail>.png`
+# READING IT. One line per picture, and the pictures `firefly-<ship|apollo>-<mach|entry|flame|trail>.png`
 # in results/<runId>_shots/ (the real ship on the left, its ghost on the right):
 #   [FireflyGhost] Firefly real beside ghost: subject= shot= strength= state= realLight= ghostLight=
 #     realParticles= ghostParticles=
-# The cells hold the added light within half and double and the particles within 0.7 and 1.4.
+# The cells hold the added light (with the smoke, and of the flames alone) within half and
+# double and the particles within 0.7 and 1.4.
 #
 # REACHABILITY OF THE SKIPS. Every cell skips without Firefly, the Apollo cells without Bluedog
 # Design Bureau; this install has both, and the host is in orbit round Kerbin (an atmosphere),
@@ -76,6 +78,7 @@ required = [
   "\\[Parsek\\]\\[INFO\\]\\[ReentryFx\\] Ghosts draw Firefly's own flames \\(.*\\): particleSystems=[1-9][0-9]* ",
   "\\[FireflyGhost\\] Firefly real beside ghost: subject=ship shot=mach ",
   "\\[FireflyGhost\\] Firefly real beside ghost: subject=ship shot=entry ",
+  "\\[FireflyGhost\\] Firefly real beside ghost: subject=ship shot=flame ",
   "\\[FireflyGhost\\] Firefly real beside ghost: subject=ship shot=trail ",
   "\\[FireflyGhost\\] Firefly real beside ghost: subject=apollo shot=entry ",
   "\\[FireflyGhost\\] Firefly smoke life: burning=[1-9][0-9]* afterMove=[1-9][0-9]* ",
