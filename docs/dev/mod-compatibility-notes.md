@@ -517,11 +517,11 @@ Todo CAMERA-TOOLS-IN-WATCH, Camera Tools Continued 1.37.1 (BrettRyland), read 20
 
 **What Parsek reads and writes.** `CameraToolsBridge` finds the members by name: the mode and the path in use, the anchor, `lastVesselCoM`, the aim part, the ship's radius, the preset place, the velocity options, the chase camera's aim point, and the three flags for the return from the map. One missing member keeps the mod off in every watch, with one warning; giving the camera back still works.
 
-**What is patched.** `CameraActivate`, `RevertCamera` and the chase camera's step `UpdateDogfightCamera` (`CameraToolsWatchPatches`, optional: absent mod or renamed method, no patch). Outside a watch all three run untouched.
+**What is patched.** `CameraActivate`, the two buttons of the path window that start the camera without it (`CreateNewKeyframe`, `ViewKeyframe(int)`), `RevertCamera` and the chase camera's step `UpdateDogfightCamera` (`CameraToolsWatchPatches`, optional: absent mod or renamed method, no patch). Outside a watch they run untouched.
 
 **Not covered.** The mod's random mode picks its camera at each vessel switch, which a watch does not make. Its engine sounds and shake read real vessels near the camera, so a ghost makes none. In normal flight the mod cannot aim at a ghost (owner's choice).
 
-**Status:** xUnit-proven (`CameraToolsWatchTests`; the member names were also checked in the 1.37.1 release DLL). Lane CAM-1 on the `modded-parts` install, authored 2026-12-24, first flight owed.
+**Status:** xUnit-proven (`CameraToolsWatchTests`; the member names were also checked in the 1.37.1 release DLL). Lanes CAM-1 (orbit), CAM-2 (a launch) and CAM-3 (a distant watch: path, warp, next copy of a loop) on the `modded-parts` install, authored 2026-12-24, first flights owed.
 
 ## Cockpit mods in the cabin (IVA) view of a Watch
 Todo IVA-VIEW-IN-WATCH, `design-far-watch.md` 7.9. A cabin whose interior a mod replaces or adds is shown like a stock one, by the interior's name in the part config. Parsek removes every script of its copy, because those of RasterPropMonitor, MOARdV's Avionics Systems and Free IVA read the active vessel, so their screens stay blank and their switches do nothing. Props, offset or scale written in a part's own `INTERNAL` node (not in the interior's config) are ignored; no pack looked at uses them.

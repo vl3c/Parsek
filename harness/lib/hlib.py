@@ -5796,7 +5796,7 @@ REWATCH_VESSEL_AMBIGUOUS_REASON = "vessel-ambiguous"
 # op=probe (step 2, design 8 row 2) drives one entry point of the mission-only rule through
 # its real code in the visit's flight: check=<one of these>, a target exactly for the five
 # that name one (a body name, a vessel's persistent id, look's up/down/left/right/ahead, or
-# cameratools' flyby/chase/end).
+# cameratools' flyby/chase/newkey/path/end).
 REWATCH_PROBE_OP = "probe"
 REWATCH_PROBE_CHECKS: Tuple[str, ...] = ("cycle", "mapfocus", "mapmenu", "switch", "exitwatch", "gates", "maptab",
                                           "ghostmenu", "nextkey", "prevkey", "pauseexit", "leavecancel",

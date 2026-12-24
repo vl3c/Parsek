@@ -69,6 +69,24 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The path window's first key is about to be taken with the mod's camera off. The mod reads
+        /// the camera's place in the drone's axes and a path is shown in the replayed ship's, so the
+        /// camera is put by the drone as it stands by the ship.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal void OnCameraToolsFirstKey()
+        {
+            GhostPlaybackState state = FindWatchedGhostState();
+            Vessel drone = FlightGlobals.ActiveVessel;
+            if (state == null || state.ghost == null || drone == null || FlightCamera.fetch == null) return;
+            Transform camera = FlightCamera.fetch.transform;
+            Transform ship = state.ghost.transform;
+            Quaternion turn = drone.transform.rotation * Quaternion.Inverse(ship.rotation);
+            camera.SetPositionAndRotation(drone.transform.position + turn * (camera.position - ship.position),
+                turn * camera.rotation);
+        }
+
+        /// <summary>
         /// The mod is about to give the camera back with the zoom and mode it found. The watch went
         /// on underneath, so its own of now are kept for the view after.
         /// </summary>

@@ -1,5 +1,6 @@
 using System;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using HarmonyLib;
 using UnityEngine;
 
@@ -32,6 +33,9 @@ namespace Parsek
         internal const string ActivateMethod = "CameraActivate";
         internal const string RevertMethod = "RevertCamera";
         internal const string ChaseStepMethod = "UpdateDogfightCamera";
+        // The path window's "New Key" button and a click on a key start the camera by themselves.
+        internal const string NewKeyMethod = "CreateNewKeyframe";
+        internal const string ViewKeyMethod = "ViewKeyframe";
 
         private const BindingFlags Any = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
 
@@ -114,9 +118,9 @@ namespace Parsek
             return m;
         }
 
-        internal static MethodInfo FindMethod(Type type, string name)
+        internal static MethodInfo FindMethod(Type type, string name, params Type[] arguments)
         {
-            return type != null ? type.GetMethod(name, Any, null, Type.EmptyTypes, null) : null;
+            return type != null ? type.GetMethod(name, Any, null, arguments, null) : null;
         }
 
         /// <summary>The mod's addon in this scene, or null.</summary>
@@ -250,7 +254,9 @@ namespace Parsek
         /// <summary>
         /// For the seam: "flyby" and "chase" are the mod's activate key with that mode chosen in
         /// its window (the fly-by placed by itself and aimed with Target Self), "end" its revert
-        /// key. False for another word or with no usable mod.
+        /// key. "newkey" is its path window's New Path (when its camera is off) and New Key, the
+        /// next key 40 m to the side; "path" flies the path from its first key. False for another
+        /// word or with no usable mod.
         /// </summary>
         internal bool PressForSeam(string what, Vessel ship)
         {
@@ -270,11 +276,33 @@ namespace Parsek
                     AimPart = null;
                     Set(ref mode, Enum.Parse(mode.FieldType, "DogfightCamera"));
                     return Call(ref activate, "seam");
+                case "newkey":
+                    Set(ref mode, Enum.Parse(mode.FieldType, "Pathing"));
+                    if (!IsActive) Button(tool, "CreateNewPath");
+                    else MoveCameraAside(40f);
+                    return Button(tool, NewKeyMethod);
+                case "path":
+                    Set(ref randomMode, false);
+                    Set(ref mode, Enum.Parse(mode.FieldType, "Pathing"));
+                    return Button(tool, "DeselectKeyframe") && Call(ref activate, "seam");
                 case "end":
                     return Call(ref revert, "seam");
                 default:
                     return false;
             }
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void MoveCameraAside(float metres)
+        {
+            Transform camera = FlightCamera.fetch.transform;
+            camera.position += camera.right * metres;
+        }
+
+        private bool Button(object tool, string name)
+        {
+            MethodInfo button = FindMethod(tool.GetType(), name);
+            return button != null && Call(ref button, "seam");
         }
 
         private bool Call(ref MethodInfo method, string context)

@@ -1,0 +1,139 @@
+schema = 1
+id = "CAM-3-camera-tools-path-and-next-lap"
+# =====================================================================================
+# CAM-3: CAMERA TOOLS CONTINUED IN A DISTANT WATCH: A CAMERA PATH BY THE WATCHED SHIP, THE CHASE
+# CAMERA UNDER 10x WARP, A FLY-BY CAMERA THAT GOES ALONG TO THE NEXT COPY OF A LOOP, AND THE
+# HAND-BACK TO A NEAR WATCH WITH THE MOD ON. AUTHORED 2026-12-24 (branch
+# `agent/project-thread-sqcpa4`, todo CAMERA-TOOLS-IN-WATCH; docs/dev/design-far-watch.md 7.10).
+# NEVER FLOWN.
+#
+# THE HOST. FW-30's, with its flight and its times (its header has the geometry): the coast row
+# of a Kerbal X looping alone every 300 s, the player's ship the debris on the pad.
+#   UT 1340  a direct far start on copy 3, about 386 km out. New Key twice (the second 40 m to
+#            the side), then the path between them.
+#   UT 1355  the chase camera, through the 10x warp to UT 1622.
+#   UT 1624  a fly-by camera; the ship is kilometres off by 1632.
+#   UT 1632  W to copy 4, hundreds of kilometres away: the camera is placed again by it.
+#   UT 1800  W to copy 5, 80 km from the player's ship: the far watch hands back to a near watch,
+#            and the mod lets the camera go and stays off.
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): 1 reuse: FW-30's host and
+# times. 2 explicit-UT WarpToUT. 3 dwells of 5 to 15 s at 1x. 4/5 none flown. 6 retry "none".
+# 7 exact counts. 8 tier operator (modded install). 9 flight_efficiency.py owed. No mouse, no focus.
+# =====================================================================================
+tier = "operator"
+description = "NEVER FLOWN (authored 2026-12-24, todo CAMERA-TOOLS-IN-WATCH). Camera Tools Continued in a distant watch on FW-30's overlap loop: a path of two keys flown by the watched ship, the chase camera under 10x warp, a fly-by camera placed again at the next copy of the loop after W, and the mod off when the watch hands back to a near one."
+instanceProfile = "modded-parts"
+tags = ["CAM-3", "camera-tools", "far-watch", "loop-playback", "watch-camera", "modded-parts", "kerbin"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/kerbin-splashdown-overlap-loop"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  # LOAD-BEARING: `Camera Tools picture` is Verbose.
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "ExitMapView", expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "1330", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "1340", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "FarWatch", args = { op = "start", index = "1", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "cam3-path" }, expect = "OK" },
+  { cmd = "Rewatch",  args = { op = "probe", check = "cameratools", target = "newkey" }, expect = "OK", budget = 60 },
+  { cmd = "Rewatch",  args = { op = "probe", check = "cameratools", target = "newkey" }, expect = "OK", budget = 60 },
+  { cmd = "Rewatch",  args = { op = "probe", check = "cameratools", target = "path" }, expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "cam3-path-start" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "1355", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "cam3-path-end" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "cam3-chase" }, expect = "OK" },
+  { cmd = "Rewatch",  args = { op = "probe", check = "cameratools", target = "chase" }, expect = "OK", budget = 60 },
+  { cmd = "WarpToUT", args = { ut = "1622", maxRate = "10" }, expect = "OK", budget = 240 },
+  { cmd = "CaptureScreenshot", args = { label = "cam3-chase-after-warp" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "1624", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "cam3-flyby" }, expect = "OK" },
+  { cmd = "Rewatch",  args = { op = "probe", check = "cameratools", target = "flyby" }, expect = "OK", budget = 60 },
+  { cmd = "WarpToUT", args = { ut = "1632", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "cam3-flyby" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "cam3-far-w" }, expect = "OK" },
+  { cmd = "FarWatch", args = { op = "cycle" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "1647", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "cam3-flyby-next-copy" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "1790", maxRate = "10" }, expect = "OK", budget = 240 },
+  { cmd = "WarpToUT", args = { ut = "1800", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "cam3-near-w" }, expect = "OK" },
+  { cmd = "FarWatch", args = { op = "cycle" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "1808", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "Rewatch",  args = { op = "probe", check = "cameratools", target = "flyby" }, expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "cam3-near" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "cam3-done" }, expect = "OK" },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.logContracts]
+required = [
+  "\\[CameraTools\\] Camera Tools found: version=1\\.37\\.",
+  "farwatch start complete ",
+  "(?s)MISSIONMARK label=cam3-path .*?cameratools=newkey answer=on.*?cameratools=newkey answer=on.*?cameratools=path answer=on.*?Camera Tools picture: rec=#1 mode=Path ut=134[0-9]\\.[0-9]+ shipM=[0-9]{1,3}\\.[0-9] .*?Camera Tools picture: rec=#1 mode=Path ut=135[0-9]\\.[0-9]+ shipM=[0-9]{1,3}\\.[0-9] .*?MISSIONMARK label=cam3-chase ",
+  "(?s)MISSIONMARK label=cam3-chase .*?cameratools=chase answer=on.*?Camera Tools picture: rec=#1 mode=Chase ut=1[45][0-9]{2}\\.[0-9]+ shipM=[0-9]{1,2}\\.[0-9] .*?MISSIONMARK label=cam3-flyby ",
+  "(?s)MISSIONMARK label=cam3-flyby .*?cameratools=flyby answer=on.*?Camera Tools picture: rec=#1 mode=Stationary ut=16[0-9]{2}\\.[0-9]+ shipM=[0-9]{4,}\\.[0-9] nearestShipM=[0-9.]+ shipOffDeg=[01]\\.[0-9]+ strayM=[01]\\.[0-9] .*?MISSIONMARK label=cam3-far-w ",
+  "(?s)MISSIONMARK label=cam3-far-w .*?W in far watch: followed the newer copy of the overlap loop rec=#1 fromCycle=[0-9]+ toCycle=[0-9]+ moved=True.*?Camera Tools camera placed again: rec=#1 movedKm=[0-9]{3}\\.[0-9].*?Camera Tools picture: rec=#1 mode=Stationary ut=16[34][0-9]\\.[0-9]+ shipM=[0-9]{4,5}\\.[0-9] nearestShipM=[0-9.]+ shipOffDeg=[01]\\.[0-9]+ strayM=[01]\\.[0-9] .*?MISSIONMARK label=cam3-near-w ",
+  "(?s)MISSIONMARK label=cam3-near-w .*?decision=HandBackThenNearWatch step=HandBack.*?Camera Tools switched off: context=.*?near watch resumes after the hand-back .*?cameratools=flyby answer=off.*?MISSIONMARK label=cam3-done ",
+  "farwatch status state=Idle ",
+]
+forbidden = [
+  # The step takes the key: today's list never runs in this lane's two W presses.
+  "WatchCycle: advancing",
+  "WatchCycle: no advance",
+  # PLAIN-LOOP-WATCH-ENDS-AT-ONCE: the watch on a recording that loops on its own stays.
+  "left the loop unit",
+  "left its mission loop unit",
+  "W in far watch: newer copy of the overlap loop .* step=Refused",
+  "not ready for the camera; W walks the list",
+  "followed the newer copy of the overlap loop .* moved=False",
+  "SanitizeNonLoopableLoopPlayback: cleared",
+  "rails=restore-refused",
+  "rails warp mode restore threw",
+  "follow watch lost its watch-mode target",
+  "reason=GhostNearShip",
+  "FarWatch transition from=[A-Za-z]+ to=[A-Za-z]+ reason=WatchExit",
+  "farwatch rejected reason=",
+  "takeover requested rec=",
+  "\\[Parsek\\]\\[WARN\\]\\[FarWatchFence\\]",
+  "\\[Parsek\\]\\[ERROR\\]\\[FarWatch\\]",
+  "\\[Parsek\\]\\[ERROR\\]\\[CameraDrone\\]",
+  "a camera drone is left in the flight",
+  "player ship lost during far watch",
+  "takeover refused reason=",
+  "invalid drone state",
+  "reason=InvalidState",
+  "maxGhostDevM=[0-9]{5,}",
+  "ghostDevM=[0-9]{5,}",
+  "timejump refused reason=backward-jump",
+  "Camera Tools call failed",
+  "Camera Tools has another shape",
+  "Camera Tools is loaded but ",
+  "Camera Tools picture: rec=#[0-9]+ mode=Stationary [^\\r\\n]*strayM=(?:[2-9]|[1-9][0-9]+)\\.",
+  # A chase or path camera that lets the ship go.
+  "Camera Tools picture: rec=#[0-9]+ mode=(?:Chase|Path) [^\\r\\n]*shipM=[0-9]{4,}\\.",
+]
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

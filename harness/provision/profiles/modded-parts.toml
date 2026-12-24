@@ -243,7 +243,7 @@ reason = "Owner request 2026-12-24: Trajectories 2.4.5.6, off while a replayed s
 name = "CameraTools"
 required = true
 pin = "cameratools"
-reason = "Owner request 2026-12-24: Camera Tools Continued 1.37.1 in a Rewatch and a distant watch; lane CAM-1."
+reason = "Owner request 2026-12-24: Camera Tools Continued 1.37.1 in a Rewatch and a distant watch; lanes CAM-1 to CAM-3."
 
 # Same determinism-oriented settings deltas as stock-minimal (GT-8 keys).
 [settings]

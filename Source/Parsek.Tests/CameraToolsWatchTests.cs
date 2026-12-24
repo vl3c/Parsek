@@ -61,6 +61,9 @@ namespace Parsek.Tests
             internal int Activations, Reverts;
             internal bool Throws;
 
+            private void CreateNewKeyframe() { }
+            private void ViewKeyframe(int index) { }
+            private void DeselectKeyframe() { }
             public void CameraActivate() { Activations++; cameraToolActive = true; }
             public void RevertCamera()
             {
@@ -208,6 +211,27 @@ namespace Parsek.Tests
             tool.useOrbital = true;
             Assert.False(bridge.UsesOrbit); // no orbit kept yet
             Assert.Equal(2500f, bridge.SpeedLimit);
+        }
+
+        /// <summary>The path window starts the camera past the activate key, so both ways in are
+        /// found for the near watch's block, each by its own arguments.</summary>
+        [Fact]
+        public void PathWindowsWaysIn_AreFoundByTheirArguments()
+        {
+            Type tool = typeof(FakeCamTools);
+            Assert.NotNull(CameraToolsBridge.FindMethod(tool, CameraToolsBridge.NewKeyMethod));
+            Assert.NotNull(CameraToolsBridge.FindMethod(tool, CameraToolsBridge.ViewKeyMethod, typeof(int)));
+            Assert.Null(CameraToolsBridge.FindMethod(tool, CameraToolsBridge.ViewKeyMethod));
+        }
+
+        [Fact]
+        public void Path_FliesFromItsFirstKeyThroughTheActivateKey()
+        {
+            CameraToolsBridge bridge = Bridge(typeof(FakeCamTools));
+            Assert.True(bridge.PressForSeam("path", null));
+            Assert.Equal(CameraToolsMode.Path, bridge.Mode);
+            Assert.Equal(1, FakeCamTools.fetch.Activations);
+            Assert.False(bridge.PressForSeam("other", null));
         }
 
         [Fact]

@@ -102,6 +102,7 @@ steps = [
   { cmd = "WarpToUT",   args = { ut = "490", maxRate = "1" }, expect = "OK", budget = 60 },
   { cmd = "MissionMark", args = { label = "cam1-near-start" }, expect = "OK" },
   { cmd = "Rewatch",    args = { op = "probe", check = "cameratools", target = "flyby" }, expect = "OK", budget = 60 },
+  { cmd = "Rewatch",    args = { op = "probe", check = "cameratools", target = "newkey" }, expect = "OK", budget = 60 },
   { cmd = "WarpToUT",   args = { ut = "493", maxRate = "1" }, expect = "OK", budget = 60 },
   { cmd = "CaptureScreenshot", args = { label = "cam1-near" }, expect = "OK" },
   { cmd = "MissionMark", args = { label = "cam1-near-done" }, expect = "OK" },
@@ -125,8 +126,8 @@ required = [
   # The fly-by stands still: the ship is over 2 km off, in the middle of the picture, and the
   # camera is where it was put.
   "(?s)MISSIONMARK label=cam1-rewatch-start .*?rewatch probe check=CameraTools cameratools=flyby answer=on.*?Camera Tools films the watched ship: rec=#[0-9]+ mode=Stationary.*?Camera Tools picture: rec=#[0-9]+ mode=Stationary ut=49[0-9]\\.[0-9]+ shipM=(?:[2-9]|[1-9][0-9]+)[0-9]{3}\\.[0-9] nearestShipM=[0-9.]+ shipOffDeg=[01]\\.[0-9]+ strayM=[01]\\.[0-9] .*?rewatch probe check=CameraTools cameratools=chase answer=on.*?Camera Tools picture: rec=#[0-9]+ mode=Chase ut=50[0-9]\\.[0-9]+ shipM=[0-9]{1,2}\\.[0-9] .*?rewatch probe check=VKey .*?Camera Tools camera over: .*?rewatch probe check=CameraTools cameratools=flyby answer=on.*?rewatch probe check=CameraTools cameratools=end answer=off.*?Camera Tools camera over: .*?MISSIONMARK label=cam1-rewatch-done ",
-  # Near: the key does nothing.
-  "(?s)MISSIONMARK label=cam1-near-start .*?Camera Tools stays off: the watch is near the player's ship.*?rewatch probe check=CameraTools cameratools=flyby answer=off.*?MISSIONMARK label=cam1-near-done ",
+  # Near: the key and the path window's New Key do nothing.
+  "(?s)MISSIONMARK label=cam1-near-start .*?Camera Tools stays off: the watch is near the player's ship.*?rewatch probe check=CameraTools cameratools=flyby answer=off.*?rewatch probe check=CameraTools cameratools=newkey answer=off.*?MISSIONMARK label=cam1-near-done ",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

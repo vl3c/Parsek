@@ -83,8 +83,8 @@ namespace Parsek.TestCommands
         /// <summary>The head's turn in a cabin (IVA) view, as far as it goes: target up, down, left,
         /// right, or ahead (straight again).</summary>
         Look,
-        /// <summary>Camera Tools Continued's keys: target flyby, chase (its activate key in that
-        /// mode) or end (its revert key).</summary>
+        /// <summary>Camera Tools Continued's keys: target flyby, chase or path (its activate
+        /// key in that mode), newkey (its path window's New Key) or end (its revert key).</summary>
         CameraTools,
         /// <summary>
         /// The mod notice hiding (design 16): stock's own <c>ScreenMessages.PostScreenMessage</c>
