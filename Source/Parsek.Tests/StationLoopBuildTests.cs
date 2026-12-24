@@ -357,6 +357,44 @@ namespace Parsek.Tests
             Assert.NotEqual(first, Signature(f, m));
         }
 
+        // The lane's drive: Station A's own row taken out as its include click does, an interval as long as
+        // the flight, switched on at about UT 7360.
+        [Fact]
+        public void LaneLsd20_LeavesTheRealStationA_AndDocksWithTheRealStationB()
+        {
+            F.Loaded f = RouteStationLadderDirectLaneTests.LoadLane();
+            Mission Lane(double interval, double anchorUT)
+            {
+                var m = new Mission("m", f.Tree.Id, "LSD5 Tug")
+                {
+                    LoopPlayback = true, LoopTimeUnit = LoopTimeUnit.Sec, LoopIntervalSeconds = interval, LoopAnchorUT = anchorUT,
+                };
+                MissionVesselRow row = Assert.Single(MissionVesselRowBuilder.Build(
+                    MissionCompositionBuilder.Build(MissionStructureBuilder.Build(f.Tree))),
+                    r => r.OwnerHeadId == "e6c11e6cd03545399e7608354c127c08");
+                Assert.True(MissionVesselRowBuilder.ApplyVesselInclusion(row, false, m.ExcludedIntervalKeys) > 0);
+                return m;
+            }
+            foreach (double anchorUT in new[] { 7350.0, 7440.0 })
+            {
+                StationLaunchCommitment.ResetForTesting();
+                GhostPlaybackLogic.LoopUnit unit = Assert.Single(Build(f, Lane(20000.0, anchorUT)).UnitsByOwner.Values);
+                Assert.Contains("method=both-stations refused=[]", PlanLine());
+                double launch = unit.Launches.NextLaunchUT(anchorUT), shift = launch - unit.SpanStartUT;
+                Assert.Equal(59762.79, launch, 2);
+                OrbitSegment a = f.Source.Live[TrioA].Elements, b = f.Source.Live[TrioB].Elements;
+                Assert.InRange((At(a, launch) - At(a, unit.SpanStartUT)).magnitude, 0.0, 100.0);
+                Assert.InRange((At(b, 2674.77 + shift) - At(b, 2674.77)).magnitude, 8000.0, 9000.0);
+                LoopStationApproachPlan plan = unit.StationApproach;
+                Assert.Equal(StationApproachMode.LiveApproach, plan.Mode);
+                Assert.Equal(new[] { "1133.18", "1153.18", "1629.82" }, new[] { plan.MeetingUT, plan.HandOverEndUT, plan.DockUT }
+                    .Select(ut => (ut - unit.SpanStartUT).ToString("F2", System.Globalization.CultureInfo.InvariantCulture)));
+            }
+            // The interval nobody set: copies side by side, and no station times them.
+            Build(f, Lane(10.0, 7360.0));
+            Assert.Contains("method=none refused=[both-stations: copies-overlap; ", PlanLine());
+        }
+
         // The setting off: the loop is timed as before 1.0.6, by no station at all here.
         [Fact]
         public void WhatIsNoTripBetweenStations_IsLeftAlone()

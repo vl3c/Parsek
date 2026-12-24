@@ -32,7 +32,7 @@ When referencing prior item numbers from source comments or plans, consult the r
 - Not covered: a flight that starts elsewhere, docks with A and flies on to B (it starts at no station).
 - Cost: a loop's chain is worked out from its switch-on, so the first question to a pad loop 10 or more Kerbin years old takes about 25 ms, and the Missions window builds its units every frame.
 - Known limit: the flight arrives where the ground is right, so a station whose orbit is stretched stands up to its own height difference away from the recorded dock (LSD-2: up to 15 km). A recorded station-relative approach takes it up in the hand-over; a timing-only one does not.
-- Owed: flights of LSD-1, LSD-2 and LSD-13 with their new numbers.
+- Owed: flights of LSD-1, LSD-2 and LSD-13 with their new numbers, and the first flight of LSD-20 (Station A to Station B, launch 59762.79). On to a third station has no lane: the stations of `station-trio-recorded` line up too rarely.
 
 ---
 
