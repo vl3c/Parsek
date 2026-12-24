@@ -397,17 +397,8 @@ namespace Parsek
         /// </summary>
         internal static bool IsFundsCostRow(GameAction action)
         {
-            return action != null && (IsFundsCostRow(action.Type) || HasAcceptFee(action))
+            return action != null && (IsFundsCostRow(action.Type) || action.HasAcceptFee)
                 && !IsLiveOnlyFundsLoss(action);
-        }
-
-        /// <summary>Pure: a contract accept that names the fee stock took for it
-        /// (<see cref="GameAction.AcceptFeeCharged"/>): a cost the player chose, like a
-        /// purchase.</summary>
-        internal static bool HasAcceptFee(GameAction action)
-        {
-            return action != null && action.Type == GameActionType.ContractAccept
-                && action.AcceptFeeCharged > 0f;
         }
 
         /// <summary>
@@ -418,7 +409,7 @@ namespace Parsek
         /// </summary>
         internal static double AcceptFunds(GameAction action)
         {
-            if (HasAcceptFee(action))
+            if (action.HasAcceptFee)
                 return -(double)action.AcceptFeeCharged;
             return Math.Max(0.0, (double)action.AdvanceFunds);
         }
@@ -547,7 +538,7 @@ namespace Parsek
                         setupCostCount++;
                         break;
                     case GameActionType.ContractAccept:
-                        if (!HasAcceptFee(a)) break;
+                        if (!a.HasAcceptFee) break;
                         totalCommittedSpendings += (double)a.AcceptFeeCharged;
                         acceptFeeCount++;
                         break;

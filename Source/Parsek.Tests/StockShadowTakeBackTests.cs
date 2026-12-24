@@ -314,6 +314,44 @@ namespace Parsek.Tests
             return node;
         }
 
+        private static ConfigNode ScenarioWithBreaks(params string[] values)
+        {
+            var node = new ConfigNode("SCENARIO");
+            node.AddValue("name", nameof(ParsekScenario));
+            node.AddNode("GAME_STATE").AddNode(LedgerWithBreaks(values));
+            return node;
+        }
+
+        // catches: a plain rewind naming the timeline of the node it loads. That node is the
+        // rewind save's with the session's Parsek data spliced in, breaks included, so it always
+        // names the timeline the player just left.
+        [Fact]
+        public void APlainRewind_NamesTheTimelineOfTheRewindSave_NotOfTheSplicedNode()
+        {
+            // A rewind to launch 1 (UT 50), then to launch 2 (UT 250), whose save has no break.
+            Assert.True(StockShadowTakeBack.NoteLoad(LoadKind.PlainRewind, 50, 10, LedgerWithBreaks()));
+            ConfigNode rewindSave = ScenarioWithBreaks();
+            RewindContext.BeginRewind(250, default(BudgetSummary), 0, 0, 0);
+            try
+            {
+                RewindContext.SetRewindSaveLedger(ParsekScenario.SavedLedgerNode(rewindSave));
+                Assert.Null(RevertInterceptor.SpliceLiveParsekScenarioNode(
+                    rewindSave, ScenarioWithBreaks("10 50 PlainRewind 0")));
+                Assert.Single(ParsekScenario.SavedLedgerNode(rewindSave).GetValues(StockShadowTakeBack.TimelineBreakKey));
+
+                Assert.True(StockShadowTakeBack.NoteLoad(
+                    LoadKind.PlainRewind, 250, 20, RewindContext.RewindSaveLedger));
+                Assert.Equal(1, StockShadowTakeBack.Breaks[1].SavedOnPlusOne);
+                Assert.False(StockShadowTakeBack.IsWitnessForgotten(
+                    IdentityWitness.At(200, 5, "w"), 30, StockShadowTakeBack.Breaks.ToList()));
+            }
+            finally
+            {
+                RewindContext.EndRewind();
+            }
+            Assert.Null(RewindContext.RewindSaveLedger);
+        }
+
         // catches: the loaded save's timeline not read off its own ledger, guessed for a save
         // without one or of another line of play, or lost in the save.
         [Fact]

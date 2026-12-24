@@ -108,7 +108,7 @@ namespace Parsek
                 : null;
             if (accept.AdvanceFunds < 0f)
                 AppendSentence(sb, "Accepting it cost "
-                    + FormatWhole(FundsModule.HasAcceptFee(accept) ? accept.AcceptFeeCharged : -accept.AdvanceFunds) + " funds.");
+                    + FormatWhole(accept.HasAcceptFee ? accept.AcceptFeeCharged : -accept.AdvanceFunds) + " funds.");
             bool hasAdvance = accept.AdvanceFunds > 0f;
             if (hasAdvance && rewards != null)
                 AppendSentence(sb, "Advance " + FormatWhole(accept.AdvanceFunds) + ", reward " + rewards + ".");

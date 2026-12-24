@@ -1251,6 +1251,10 @@ namespace Parsek
         /// </summary>
         public float AcceptFeeCharged;
 
+        /// <summary>A contract accept that names the fee stock took for it: a cost the player
+        /// chose, like a purchase.</summary>
+        internal bool HasAcceptFee => Type == GameActionType.ContractAccept && AcceptFeeCharged > 0f;
+
         /// <summary>
         /// ABSOLUTE expiration UT (stock <c>Contract.DateDeadline</c>). NaN when the
         /// contract carries no deadline (stock <c>DeadlineType.None</c>).

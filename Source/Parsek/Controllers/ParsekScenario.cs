@@ -1681,8 +1681,10 @@ namespace Parsek
             double rewindWorldUT = ResolvePlainRewindWorldUT(
                 KerbalsModule.ReadLoadedSaveUT(), RewindContext.RewindSaveOwnClockUT,
                 RewindContext.RewindSaveLedgerHeldThroughUT);
+            // Its ledger too: the node here carries the session's.
             StockShadowTakeBack.NoteLoad(
-                LoadKind.PlainRewind, rewindWorldUT, CaptureSequence.CurrentHighWater(), SavedLedgerNode(node));
+                LoadKind.PlainRewind, rewindWorldUT, CaptureSequence.CurrentHighWater(),
+                RewindContext.RewindSaveLedger);
             // Live-only income (design 3.15 step 9): the rewind save's stock state
             // forgets income no ledger channel converts that was earned after its UT.
             LiveOnlyIncome.DropAfterTimeTravelLoad(LoadKind.PlainRewind, rewindWorldUT);
