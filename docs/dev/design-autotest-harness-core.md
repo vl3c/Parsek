@@ -277,7 +277,9 @@ craft = []
 # (multiplayer T-21) holds windows over what the players shared, with a gating key of
 # its own (RACE_STRUCTURE_ARMED_SPECS): one that does not hold reds
 # PARSEK-FAIL(race-structure). Contract: harness/README.md
-# "The raceParse row (the gated leak scan)".
+# "The raceParse row (the gated leak scan)". [expectations.race.board] (multiplayer
+# T-51) gets the raceBoardOracle row: the board against stock's own awards, report-only
+# until gating = true (RACE_BOARD_ARMED_SPECS), then PARSEK-FAIL(race-board).
 
 [driver]
 kind = "seam"                        # v1 ONLY. "autopilot" is RESERVED (M-B1) -> spec-validation reject.
@@ -2618,7 +2620,9 @@ retry_policy)` maps to the taxonomy:
   is the cause the later rows would each red on as a symptom), or something private in
   the shared race folder (race-folder-leak, same row, design 4.3, checked second), or an
   armed window over what the players shared does not hold (race-structure, same row,
-  multiplayer T-21, design 6.3, checked after save-structure). NOT retried (a defect is a
+  multiplayer T-21, design 6.3, checked after save-structure), or the armed raceBoardOracle
+  row found another holder than stock's awards give (race-board, multiplayer T-51, right
+  after it). NOT retried (a defect is a
   defect). Wording note on `mission-outcome`: it is the one subkind that is not
   strictly "a Parsek defect" - a kerbal killed by stock physics is a FLIGHT failure -
   but it is classified here rather than as a driver-INVALID because a driver-stage

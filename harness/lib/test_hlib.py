@@ -33,6 +33,7 @@ import soakcheck
 import ghostlife
 import hlib
 import partparity
+import raceboard
 import raceparse
 import rendercompose
 import saveparse
@@ -34315,6 +34316,12 @@ class RaceParseRowSpecTests(unittest.TestCase):
     # itself here with their run ids in the commit that does.
     RACE_STRUCTURE_ARMED_SPECS = set()
 
+    # The committed specs that arm the board oracle (`[expectations.race.board] gating = true`,
+    # T-51), in the same way after two reading runs; and the ones that have it.
+    RACE_BOARD_ARMED_SPECS = set()
+    RACE_BOARD_SPECS = {"RCA-1-first-orbit.toml", "RCA-2-mun-flyby.toml",
+                        "RCB-1-earlier-orbit.toml"}
+
     def _spec(self, race_exp=None, race_fixture=True):
         spec = {
             "schema": hlib.SCHEMA_VERSION, "id": "RACE-x", "tier": "operator",
@@ -34354,6 +34361,7 @@ class RaceParseRowSpecTests(unittest.TestCase):
                               ({"leakScan": True}, "unknown key 'leakScan'"),
                               ({"structure": {"gating": True}}, "asserts nothing"),
                               ({"structure": {"players": 1, "chain": 0}}, "unknown key 'chain'"),
+                              ({"board": {"readings": ["x"]}}, "no MissionMark step has the label 'x'"),
                               ("on", "must be a table")):
             with self.subTest(block=block):
                 errs = self._race_lines(self._validate(self._spec(block)).errors)
@@ -34385,6 +34393,8 @@ class RaceParseRowSpecTests(unittest.TestCase):
     def test_the_subkinds_are_in_the_verdict_tables(self):
         self.assertEqual("race-structure", hlib.RACE_STRUCTURE_SUBKIND)
         self.assertIn(hlib.RACE_STRUCTURE_SUBKIND, hlib.PARSEK_FAIL_SUBKINDS)
+        self.assertEqual("race-board", hlib.RACE_BOARD_SUBKIND)
+        self.assertIn(hlib.RACE_BOARD_SUBKIND, hlib.PARSEK_FAIL_SUBKINDS)
         self.assertEqual("race-folder-leak", hlib.RACE_FOLDER_LEAK_SUBKIND)
         self.assertIn(hlib.RACE_FOLDER_LEAK_SUBKIND, hlib.PARSEK_FAIL_SUBKINDS)
         self.assertEqual("race-isolation", hlib.RACE_ISOLATION_SUBKIND)
@@ -34452,6 +34462,19 @@ class RaceParseRowSpecTests(unittest.TestCase):
                     self.assertEqual(hlib.VERDICT_PARSEK_FAIL, v.verdict)
                     self.assertEqual(first, v.subkind == hlib.RACE_STRUCTURE_SUBKIND, v.subkind)
 
+    def test_an_armed_board_oracle_reds_right_after_the_structure(self):
+        flag = {raceboard.FLAG_BOARD: True}
+        alone = self._classify(flag)
+        self.assertEqual((hlib.VERDICT_PARSEK_FAIL, hlib.RACE_BOARD_SUBKIND),
+                         (alone.verdict, alone.subkind))
+        self.assertFalse(hlib.should_retry(alone, 1, "once"))
+        for other, subkind in ((raceparse.FLAG_STRUCTURE, hlib.RACE_STRUCTURE_SUBKIND),
+                               ("expectation_mismatch", "expectation"),
+                               ("ledger_drift", hlib.RACE_BOARD_SUBKIND),
+                               (raceparse.FLAG_UNEVALUABLE, hlib.RACE_BOARD_SUBKIND)):
+            with self.subTest(other=other):
+                self.assertEqual(subkind, self._classify(dict(flag, **{other: True})).subkind)
+
     def test_an_unevaluable_armed_scan_only_turns_a_pass(self):
         alone = self._classify({raceparse.FLAG_UNEVALUABLE: True})
         self.assertEqual((hlib.VERDICT_INVALID, hlib.RACE_PARSE_INVALID_SUBKIND),
@@ -34483,6 +34506,17 @@ class RaceParseRowSpecTests(unittest.TestCase):
                  and raceparse.race_structure_armed(
                      load_toml(os.path.join(SCENARIOS_DIR, name)).get("expectations") or {})}
         self.assertEqual(self.RACE_STRUCTURE_ARMED_SPECS, armed)
+
+    def test_the_specs_with_a_board_oracle_and_the_ones_that_arm_it(self):
+        has, armed = set(), set()
+        for name in (n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml")):
+            block = (load_toml(os.path.join(SCENARIOS_DIR, name)).get("expectations")
+                     or {}).get("race")
+            if raceboard.board_block(block) is not None:
+                has.add(name)
+            if raceboard.armed(block):
+                armed.add(name)
+        self.assertEqual((self.RACE_BOARD_SPECS, self.RACE_BOARD_ARMED_SPECS), (has, armed))
 
     def test_only_the_race_lanes_run_the_row(self):
         # The row runs only for a spec with [fixture.race]: the lanes that arm it, and the

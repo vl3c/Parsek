@@ -11,7 +11,8 @@ and writes ``results/<runId>.json`` (its ``snapshot`` block) and the
 Environment: ``FAKE_CHILD_STATE``, ``FAKE_CHILD_UMBRELLA``, ``FAKE_CHILD_HARNESS``
 (the temp harness root: its scenarios, fixtures and results), ``FAKE_CHILD_SLEEP``,
 ``FAKE_CHILD_VERDICTS`` (lane -> verdict; ``NOSNAP`` reports PASS with no
-snapshot), ``FAKE_CHILD_CLOBBER=1`` (before staging, overwrite every other run's
+snapshot), ``FAKE_CHILD_AWARDS`` (lane -> the awards of its raceBoardOracle row; no row
+without), ``FAKE_CHILD_CLOBBER=1`` (before staging, overwrite every other run's
 snapshot and every instance save, as a sibling run re-staging a shared template
 would).
 """
@@ -110,6 +111,7 @@ def main() -> int:
         refusal, real = run._race_from_refusal(args.race_from, [lane], run.Runtime())
         record["refusal"] = record["refusal"] or refusal
         run._CTX.race_from = None if refusal else real
+        record["raceAwards"] = run._race_awards_beside(real)
         if refusal:
             verdict = "INVALID"
     run_id = "run-%s-%s" % (lane, uuid.uuid4().hex[:8])
@@ -168,9 +170,12 @@ def main() -> int:
         else:
             snapshot = {"ran": False, "path": None, "reason": "snapshot-failed"}
             verdict = "PASS"
+    awards = json.loads(os.environ.get("FAKE_CHILD_AWARDS") or "{}").get(lane)
     with open(os.path.join(results, run_id + ".json"), "w", encoding="utf-8") as fh:
         json.dump({"runId": run_id, "scenarioId": lane, "verdict": verdict,
-                   "snapshot": snapshot, "raceSnapshot": race_snapshot}, fh)
+                   "snapshot": snapshot, "raceSnapshot": race_snapshot,
+                   "verifiers": {"raceBoardOracle": {"status": "PASS", "awards": awards}}
+                   if awards is not None else {}}, fh)
     with open(os.path.join(state, "stage-%s-%d.json" % (lane, os.getpid())), "w") as fh:
         json.dump(record, fh)
     entry = {"id": lane, "verdict": verdict, "attempts": 1, "runIds": [run_id],

@@ -224,8 +224,8 @@ def prepare_stage(ctx: pr.Context, run_dir: str, loaded: Loaded, stage: campaign
         except OSError:
             pass
     os.makedirs(sdir, exist_ok=True)
-    race = prepare_race_folder(run_dir, loaded, stage, records, token, log)
     source, prev_id = campaign.stage_source(loaded.ladder, stage, records)
+    race = prepare_race_folder(ctx, run_dir, loaded, stage, prev_id, records, token, log)
     if source != campaign.HANDOVER_CHAIN:
         log.info("Handover", "stage=%s stages its committed fixture %s (%s)"
                  % (stage.spec_id, stage.template_leaf, stage.reason))
@@ -267,11 +267,13 @@ def _io_path(path: str) -> str:
     return path
 
 
-def prepare_race_folder(run_dir: str, loaded: Loaded, stage: campaign.Stage,
-                        records: Dict[str, campaign.StageRecord], token: str,
-                        log: pr.RunnerLog) -> List[str]:
+def prepare_race_folder(ctx: pr.Context, run_dir: str, loaded: Loaded, stage: campaign.Stage,
+                        save_from: Optional[str], records: Dict[str, campaign.StageRecord],
+                        token: str, log: pr.RunnerLog) -> List[str]:
     """The run.py argv of a stage with a ``raceFrom``: a fresh copy of that stage's
-    harvested race folder and its marker. [] for any other stage."""
+    harvested race folder and its marker, which also has what stock awarded in the lanes
+    before (that stage's and ``save_from``'s, whose save this one stages). [] for any other
+    stage."""
     if not stage.race_from:
         return []
     prev, rec = loaded.ladder.stage(stage.race_from), records.get(stage.race_from)
@@ -282,11 +284,18 @@ def prepare_race_folder(run_dir: str, loaded: Loaded, stage: campaign.Stage,
     sdir = stage_dir(run_dir, stage)
     target = os.path.join(sdir, campaign.RACE_IN_DIRNAME)
     shutil.copytree(_io_path(src), _io_path(target))
-    pr.write_json_atomic(os.path.join(sdir, campaign.RACE_HANDOVER_FILE),
-                         campaign.handover_marker(loaded.plan.get("name"), stage,
-                                                  stage.race_from, rec.run_ids, token))
-    log.info("Handover", "stage=%s starts from %s's race folder %s (runIds=%s)"
-             % (stage.spec_id, stage.race_from, src, ",".join(rec.run_ids) or "-"))
+    runs = [records[sid].run_ids for sid in dict.fromkeys((stage.race_from, save_from))
+            if sid in records]
+    awards = campaign.race_awards([
+        pr.read_json(os.path.join(ctx.results_dir, "%s.json" % ids[-1])) if ids else None
+        for ids in runs])
+    marker = campaign.handover_marker(loaded.plan.get("name"), stage, stage.race_from,
+                                      rec.run_ids, token)
+    marker[campaign.RACE_AWARDS_KEY] = awards
+    pr.write_json_atomic(os.path.join(sdir, campaign.RACE_HANDOVER_FILE), marker)
+    log.info("Handover", "stage=%s starts from %s's race folder %s (runIds=%s awards=%s)"
+             % (stage.spec_id, stage.race_from, src, ",".join(rec.run_ids) or "-",
+                "none" if awards is None else len(awards)))
     return ["--race-from", target]
 
 

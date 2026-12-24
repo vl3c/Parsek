@@ -1872,6 +1872,37 @@ could not be read whole, or a save that could not while `mirrorDiffs` is declare
 names itself in `RACE_STRUCTURE_ARMED_SPECS` in `lib/test_hlib.py` in that commit; no
 lane has yet (RACE-6 declares its windows, report-only). The witness log gets its facet with R3E-19.
 
+### The raceBoardOracle row (`[expectations.race.board]`)
+
+Who should hold each first, worked out without Parsek, against what the game's board
+says (multiplayer T-51, `lib/raceboard.py`). Only a spec with the block gets the row:
+
+```toml
+[expectations.race.board]
+gating = false                          # report-only until two reading runs
+readings = ["rcb1-synced", "rcb1-shared"]   # MissionMark labels, each after a ListHandles kind=board
+```
+
+The expected holder of a row is the player whom stock awarded it first. That comes from
+the award lines of the log (`Milestone enriched:`), the date from the event line before
+each, the player from the save that was loaded, and the row's points from `LADDER`, a
+copy of `standard-1` that `test_raceboard.SourceSyncTests` holds to the game's. The awards
+of the lanes flown before come with the shared folder: each row lists its own and the
+handed ones (`awards`), and `tools/campaign_runner.py` writes them into the next stage's
+`race-handover.json`. At every reading the row compares the holder and points of each
+first, that nothing else is on the board, and each player's points and count.
+
+`FAIL` is a board that differs (armed: `PARSEK-FAIL(race-board)`, right after
+`race-structure`); `ERROR` a log or hand-over that does not say enough and `VACUOUS` one
+where nobody had reached anything (armed: `INVALID(race-parse)`). Two dates less than two
+seconds apart let either player hold the row. A lane that takes a flight back, uses a
+debug tool that costs the date its points, plays without retakes or past the end date, or
+starts from a committed folder in which somebody has flown must not declare the block:
+the oracle does not know those rules (it notices only a clock that ran back and a second
+award). The three campaign lanes have it; a lane that arms it names itself in
+`RACE_BOARD_ARMED_SPECS` in `lib/test_hlib.py`. `tools/mutation_check.py --race-only` gives
+each first on each board to the other player, to nobody and leaves it out, and wants red.
+
 ## The machine lock (one PC owner at a time)
 
 The machine has ONE owner at a time: a serial `run.py`, a
@@ -3402,7 +3433,7 @@ python tools/mutation_check.py --save-only        # save-level edits only, no KS
 python tools/mutation_check.py --ledger-only      # ledger-oracle edits only
 python tools/mutation_check.py --mission-only     # mission-chain edits only
 python tools/mutation_check.py --forbidden-only   # forbidden-token injection only
-python tools/mutation_check.py --race-only        # the race-leak mutator only (raceParse)
+python tools/mutation_check.py --race-only        # the race-leak and race-board mutators only
 ```
 
 `--race-only` serves every spec that arms the raceParse leak scan from the newest
@@ -4637,6 +4668,7 @@ added here in the same commit.
 `test_racefolder.WriterSourceSyncTests` reads the C# writers of the shared race files under `Source/Parsek/RaceCore/` and `Source/Parsek/RaceExport/`, and `GoldenFolderTests` the folders `Source/Parsek.Tests/Fixtures/FormatGolden/v4` and `v5`, so every key a writer shares is on `racefolder.py`'s list and a clean exported folder reads clean. It also reads the format numbers, `CreatorSlot`, the `copiedOut` note of `OwnMirrorIndex.cs` and the `MISSION` / `treeId` names the scan goes by. A new shared key is added there in the same commit.
 
 `test_racestructure.RaceSourceSyncTests` reads `StandingCodec*.cs`, `RaceManifest.cs`, `RaceLink.cs`, `RaceFormat.cs`, `RaceFileNames.cs`, `OwnMirror.cs` and `RaceLookTable.cs` under `Source/Parsek/RaceCore/` and `RaceExport/RaceExportSource.cs` for the names and limits `racestructure.py` reads a standing by; its other cells read the race and the save of `Source/Parsek.Tests/Fixtures/FormatGolden/v5`. A new race format updates the reader in the same commit.
+`test_raceboard.SourceSyncTests` reads `LadderStandard1.cs`, `RaceFormat.cs` and `RacePoints.cs` under `Source/Parsek/RaceCore/` for the ladder, and `TestCommandListHandlesBoard.cs`, `ParsekTestCommandAddon.ListHandles.cs`, `TestCommandMissionMark.cs`, `ParsekRaceBoot.cs` and `GameStateStore.cs` for the lines `raceboard.py` reads.
 
 `RaceCampaignLaneLogTests` (xUnit) reads the generated `RCA-*` and `RCB-*` specs, so a race pattern changed in `lib/racecampaign.py` is held against the C# that writes its line.
 

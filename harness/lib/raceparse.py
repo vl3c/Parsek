@@ -795,7 +795,9 @@ def save_equivalence(save_a: str, save_b: str,
 # row reports and never moves the verdict. T-21 adds the structure facet keys here.
 RACE_BLOCK = "race"
 GATING_KEY = "gating"
-RACE_BLOCK_KEYS: Tuple[str, ...] = (GATING_KEY, racestructure.STRUCTURE_BLOCK)
+RACE_BOARD_BLOCK = "board"           # raceboard.BOARD_BLOCK, a row of its own (T-51)
+RACE_BLOCK_KEYS: Tuple[str, ...] = (GATING_KEY, racestructure.STRUCTURE_BLOCK,
+                                    RACE_BOARD_BLOCK)
 
 # The race mark (multiplayer R1-03): one SCENARIO node of this name in the save's
 # persistent.sfs, carrying the save's own player id. Mirrors RaceFormat.ScenarioModuleName

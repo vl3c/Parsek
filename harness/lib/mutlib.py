@@ -1546,11 +1546,12 @@ def check_save_lane(spec: Dict, label: str, save_text: Optional[str],
     return lane
 
 
-def check_race_lane(spec: Dict, label: str, folder_files, saves) -> LaneReport:
+def check_race_lane(spec: Dict, label: str, folder_files, saves, board=None) -> LaneReport:
     """The race lane (``mutation_check.py --race-only``, multiplayer T-38): the
     baseline is the ARMED raceParse row over one archived race run (its
     ``results/<runId>_race/`` files and produced saves), then the ``race-leak``
-    edits (``mutsave.mutate_race_leak``)."""
+    edits (``mutsave.mutate_race_leak``). ``board`` is ``(log text, handed-over awards)`` of a
+    run whose spec has the board oracle: its ``race-board`` edits too."""
     import mutsave
     import raceparse
     spec_id = str(spec.get("id", "?"))
@@ -1565,6 +1566,11 @@ def check_race_lane(spec: Dict, label: str, folder_files, saves) -> LaneReport:
     lane.mutations.extend(check.mutations)
     lane.save_gates.extend(check.gates)
     lane.notes.extend(check.notes)
+    if board is not None:
+        check = mutsave.mutate_race_board(expectations, *board)
+        lane.mutations.extend(check.mutations)
+        lane.save_gates.extend(check.gates)
+        lane.notes.extend(check.notes)
     return lane
 
 
