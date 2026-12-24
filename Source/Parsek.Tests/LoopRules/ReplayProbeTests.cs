@@ -357,5 +357,17 @@ namespace Parsek.Tests.LoopRules
             Assert.True(beside > 5, beside + " places");
             Assert.True(worst < 20000.0, worst + " m");
         }
+
+        // The Mun trip's loop docks with a station of its own flight: lined up with the live one, like the route's dock.
+        [Fact]
+        public void ADockWithAStationOfTheSameFlight_IsMadeAtTheLiveStation()
+        {
+            LoopFlight f = LoopFlight.Fixture(world, "interbody-route-recorded", "02382fcd").Loop();
+            AuditResult audit = RuleAudit.Run(f, 3);
+            output.WriteLine((f.Unit.StationApproach?.Describe() ?? "no approach") + "\n" + audit.Table());
+            Assert.NotNull(f.Unit.StationApproach);
+            foreach (AuditRow dock in audit.Rows.Where(r => r.Event.Kind == LoopEventKind.Dock))
+                Assert.True(dock.MissMeters < 100.0, "the dock misses by " + dock.MissMeters + " m"); // was 5 to 32 km
+        }
     }
 }

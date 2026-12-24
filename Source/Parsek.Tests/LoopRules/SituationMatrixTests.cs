@@ -88,7 +88,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.OrbitToLanding, Loop, "kerbin-splashdown-recorded").Meets(),
             Row(Situations.PlanetToOwnMoon, Loop, "mun-landing-recorded").Gap(S5Moon, EdgeJump, Jump),
             Row(Situations.PlanetToOwnMoon, Loop, "mun-orbit-recorded").Gap(S5Moon, EdgeJump),
-            Row(Situations.PlanetToOwnMoon, Loop, "interbody-route-recorded", "02382fcd").Gap(S5Moon, EdgeJump).Gap(S2, Dock),
+            Row(Situations.PlanetToOwnMoon, Loop, "interbody-route-recorded", "02382fcd").Gap(S5Moon, EdgeJump, Dock, Parts),
             Row(Situations.PlanetToOwnMoon, Route, "interbody-route-recorded", "02382fcd").Gap(S5Moon, EdgeJump, Dock, Parts),
             Row(Situations.PlanetToOwnMoon, Loop, "ike-orbit-recorded").Meets(),
             Row(Situations.PlanetToOwnMoon, Loop, "laythe-orbit-recorded").Meets(),
