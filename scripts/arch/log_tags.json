@@ -302,16 +302,16 @@
   "BgRecorder": {
    "helperSites": 8,
    "levels": {
-    "INFO": 89,
+    "INFO": 90,
     "VERBOSE": 112,
     "WARN": 27,
     "mixed": 7
    },
    "modules": {
     "Controllers": 1,
-    "Recording": 234
+    "Recording": 235
    },
-   "sites": 235
+   "sites": 236
   },
   "Boundary": {
    "levels": {
@@ -1336,17 +1336,17 @@
    "helperSites": 1,
    "levels": {
     "ERROR": 3,
-    "INFO": 266,
+    "INFO": 267,
     "VERBOSE": 213,
     "WARN": 128
    },
    "modules": {
-    "Controllers": 578,
+    "Controllers": 579,
     "Ghost": 8,
     "Logistics": 22,
     "Recording": 2
    },
-   "sites": 610
+   "sites": 611
   },
   "FlightCutShort": {
    "levels": {
@@ -4398,7 +4398,7 @@
  "totals": {
   "forwarders": 80,
   "nonLiteralSites": 237,
-  "sites": 13120,
+  "sites": 13122,
   "tags": 374
  }
 }
