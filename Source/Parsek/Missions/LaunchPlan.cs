@@ -22,6 +22,9 @@ namespace Parsek
         /// <summary>A method timed the launches round one planet; false for the flight as recorded and
         /// between planets.</summary>
         public bool PhaseLocked;
+        /// <summary>What of each member the launches draw, where that is less than the mission shows of it; null
+        /// otherwise.</summary>
+        public Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> MemberWindows;
         /// <summary>The launches round one planet, one by one; null for an even cadence.</summary>
         public MissionRelaunchSchedule RelaunchSchedule;
         public bool ScheduleRejectedForOverlap;

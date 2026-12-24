@@ -45,8 +45,7 @@ namespace Parsek
         internal bool TryUpdateLoopSyncedDebris(
             int i, IPlaybackTrajectory traj, TrajectoryPlaybackFlags f, FrameContext ctx,
             IReadOnlyList<IPlaybackTrajectory> trajectories, bool suppressGhosts, bool suppressVisualFx,
-            double activationStartUT, bool hasPointData, bool hasInterpolatedPoints,
-            bool hasSurfaceData, bool hasOrbitData, ref GhostPlaybackState state, ref bool ghostActive)
+            double activationStartUT, bool hasPointData, ref GhostPlaybackState state, ref bool ghostActive)
         {
             // Widen the seam (Phase D2): reach the parent-loop path when the parent is a Mission
             // loop unit member even if it is not per-recording looping (unit members carry no own
@@ -233,7 +232,7 @@ namespace Parsek
                             state = null;
                             ghostActive = false;
                         }
-                        if (!parentUnit.Launches.IsListed)
+                        if (parentUnit.TakesLaunchCut)
                             launchCutUnit = parentUnit;
                         landingRiderBody = GhostPlaybackLogic.ResolveLandingTurnRiderBody(
                             parentUnit.ArrivalTurnSource, traj.RecordingId, parentCycle);
@@ -328,7 +327,7 @@ namespace Parsek
                         try
                         {
                             if (RenderInRangeGhost(i, traj, f, syncCtx, suppressVisualFx,
-                                    hasPointData, hasInterpolatedPoints, hasSurfaceData, hasOrbitData,
+                                    hasPointData,
                                     allowEarlyDestroyedDebrisCompletion: false,
                                     ref state, ref ghostActive))
                             {

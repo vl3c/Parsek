@@ -82,6 +82,8 @@ namespace Parsek
         private static int endingWarpDrops;
         // Stock's TIMEWARP control lock is held while Ending (RewatchDecisions.EndingBlocksWarpRaise).
         private static bool endingWarpLockSet;
+        /// <summary>The visit runs a countdown or a wait at 1x and blocks the warp raise: an automated warp waits too.</summary>
+        internal static bool BlocksWarpRaise => endingWarpLockSet;
         internal const string EndingWarpLockId = "ParsekRewatchEndingWarp";
         // The visit's one on-screen message (the countdown, then the restore message), replaced in place.
         private static ScreenMessage visitMessage;
@@ -164,7 +166,7 @@ namespace Parsek
                 () => RewatchDecisions.IsRewoundWorld(state) ? visitStartedUtcTicks : 0L);
             RewatchHooks.InstallInteraction(() => RewatchDecisions.BlocksVesselInteraction(state));
             InstallJumpHooks();
-            RewatchHooks.InstallNextShip(MemberLineEndUT);
+            RewatchHooks.InstallNextShip(MemberLineEndUT, HoldsRealSpawnOf);
         }
 
         // The mission-only rule's reads (design 12), for the map patches through RewatchHooks.

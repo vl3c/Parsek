@@ -127,7 +127,9 @@ namespace Parsek.Tests
         {
             double nominal = u.PhaseAnchorUT + n * u.CadenceSeconds;
             double back = nominal - u.SpanStartUT - psi / 360.0 * Day;
-            double live = nominal - (back % Day + Day) % Day + (ut - u.SpanStartUT);
+            // A flight that starts in orbit turns where it stands: no launch moves.
+            double early = u.ReaimPlan.Value.DepartureTurnInPlace ? 0.0 : (back % Day + Day) % Day;
+            double live = nominal - early + (ut - u.SpanStartUT);
             foreach (GhostPlaybackLogic.LoopCut cut in u.LoiterCuts ?? new GhostPlaybackLogic.LoopCut[0])
                 if (cut.EndUT <= ut)
                     live -= cut.EndUT - cut.StartUT;
@@ -191,6 +193,10 @@ namespace Parsek.Tests
                                 double live = LiveAt(b.Unit, n, psi, pt.ut);
                                 // Past a cut parking orbit the playback shifts the samples by the cut time.
                                 double shift = GhostPlaybackLogic.ResolveLaunchCutShiftSeconds(b.Unit, pt.ut, 0);
+                                // A flight that starts in orbit draws its samples at their recorded place in space,
+                                // turned like the orbits.
+                                if (b.Plan.DepartureTurnInPlace)
+                                    shift = live - pt.ut + b.Unit.LaunchCutAt(live).Turn.ShiftSecondsFor("Kerbin");
                                 // A path that ends on the ground is turned by the playback itself (R4b).
                                 double tail = GhostPlaybackLogic.ResolveTailPlanetTurnSeconds(
                                     drawn[i], turned, true, pt.ut, live, shift);

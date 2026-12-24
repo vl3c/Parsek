@@ -24,7 +24,7 @@ namespace Parsek
             LogMissionLoopRowTransition(mission, ResolveLoopRowKind(
                 missionRouteBound,
                 mission.LoopPlayback,
-                periodicity.IsPhaseLockedConstrained || periodicity.IsReaim,
+                periodicity.IsTimedByNature,
                 mission.LoopTimeUnit == LoopTimeUnit.Auto));
 
             if (missionRouteBound)
@@ -326,7 +326,7 @@ namespace Parsek
             // dropped here (the value is a fixed physical period, not a user-typed value in a unit).
             // An unconstrained (continuous) or unsupported (not-aligned) config falls through to the
             // normal editable cell below. End any stale edit focus on this field first.
-            if (enabled && (periodicity.IsPhaseLockedConstrained || periodicity.IsReaim))
+            if (enabled && periodicity.IsTimedByNature)
             {
                 if (loopPeriodFocusedMissionId == mission.Id)
                     loopPeriodFocusedMissionId = null;
@@ -337,16 +337,17 @@ namespace Parsek
                 // with its qualifier ("~13d-19d (Mun window, varies)") and the locked-state
                 // sentence ride the hover (owner decision 2026-09-30: the value alone keeps the
                 // loop grid narrow, so the mission summary keeps its width).
-                string lockedFull = periodicity.IsReaim
+                bool evenWindows = periodicity.IsReaim && !periodicity.IsScheduled;
+                string lockedFull = evenWindows
                     ? BuildReaimPeriodCellDisplay(periodicity.ReaimSynodicSeconds, periodicity.ReaimTargetBody)
                     : periodicity.IsScheduled
                         ? BuildScheduledPeriodCellDisplay(
                             periodicity.ScheduledMinIntervalSeconds,
                             periodicity.ScheduledMaxIntervalSeconds, periodicity.DominantKind,
-                            periodicity.DominantBodyName)
+                            periodicity.IsReaim ? null : periodicity.DominantBodyName)
                         : BuildPeriodCellDisplay(
                             periodicity.Solution.P, periodicity.DominantKind, periodicity.DominantBodyName);
-                string locked = periodicity.IsReaim
+                string locked = evenWindows
                     ? FormatPeriodCompact(periodicity.ReaimSynodicSeconds)
                     : periodicity.IsScheduled
                         ? FormatScheduledIntervalRange(

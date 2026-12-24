@@ -166,9 +166,9 @@ namespace Parsek.Tests
                 Points = new List<TrajectoryPoint>(),
                 OrbitSegments = new List<OrbitSegment>
                 {
-                    new OrbitSegment { startUT = 10, endUT = 100, bodyName = "Kerbin", semiMajorAxis = 700000, eccentricity = 0.001, epoch = 10 },
-                    new OrbitSegment { startUT = 150, endUT = 300, bodyName = "Kerbin", semiMajorAxis = 700000, eccentricity = 0.001, epoch = 150 }, // 50s gap
-                    new OrbitSegment { startUT = 311, endUT = 351, bodyName = "Kerbin", semiMajorAxis = 700000, eccentricity = 0.001, epoch = 311 }, // 11s gap, ~40s tail
+                    new OrbitSegment { startUT = 10, endUT = 100, bodyName = "Kerbin", semiMajorAxis = 700000, eccentricity = 0.001, epoch = 10, meanAnomalyAtEpoch = 0.032 },
+                    new OrbitSegment { startUT = 150, endUT = 300, bodyName = "Kerbin", semiMajorAxis = 700000, eccentricity = 0.001, epoch = 150, meanAnomalyAtEpoch = 0.481 }, // 50s gap
+                    new OrbitSegment { startUT = 311, endUT = 351, bodyName = "Kerbin", semiMajorAxis = 700000, eccentricity = 0.001, epoch = 311, meanAnomalyAtEpoch = 0.998 }, // 11s gap, ~40s tail
                     new OrbitSegment { startUT = 400, endUT = 5000, bodyName = "Kerbin", semiMajorAxis = -380000, eccentricity = 1.2, epoch = 400 }, // escape burn
                 },
             };

@@ -261,6 +261,7 @@ namespace Parsek.Tests
             {
                 "bdock-relative-recorded: Kerbal X <- Kerbal X" + dock,
                 "duna-two-stations-recorded: Duna Station II <- Duna Supply 1" + dock,
+                "ike-station-recorded: Ike Station <- Duna Supply 1" + dock,
                 "miner-launch-recorded: Ore Depot <- Mining Rover RC" + dock,
                 "minmus-station-recorded: Minmus Station <- Kerbal X" + dock,
                 "rover-relay-c-recorded-career: A <- C" + dock,
