@@ -251,13 +251,25 @@ namespace Parsek.Tests.LoopRules
 
         internal static IEnumerable<MatrixRow> AllRows => Rows.Concat(ExampleRows);
 
-        public static IEnumerable<object[]> Keys => AllRows.Select(r => new object[] { r.Key });
+        // Five launches of it are over 20 s of search on a slow machine, so it is held to its row in two halves.
+        private const string LongToSearch = "fits-no-rule loop kerbin-eve-orbit-duna-orbit-and-back";
+
+        public static IEnumerable<object[]> Keys => AllRows.Where(r => r.Key != LongToSearch).Select(r => new object[] { r.Key });
 
         public ForgedMatrixTests(ITestOutputHelper output) : base(output) { }
 
         [Theory]
         [MemberData(nameof(Keys))]
         public void AFlight_BreaksOnlyTheRulesItsRowNames(string key) => Check(AllRows.Single(r => r.Key == key));
+
+        [Theory]
+        [InlineData(0.0)]
+        [InlineData(15.0)]
+        public void AFlightLongToSearch_BreaksOnlyTheRulesItsRowNames(double switchedOnYearsLater)
+        {
+            MatrixRow row = AllRows.Single(r => r.Key == LongToSearch);
+            Check(row, w => ForgedFlights.Play(w, row.Name, row.Mode == Route, switchedOnYearsLater), 3);
+        }
 
         // catches: a forged flight that no row holds to the rules, or one held under a section it was not made for, a route the
         // rules want that the product does not offer, and one it offers of a flight that delivers nothing.
