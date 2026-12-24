@@ -21566,7 +21566,11 @@ class MapGeometrySeamVerbSourceSyncTests(unittest.TestCase):
                            ("PitchKey", hlib.MAPCAMERA_PITCH_KEY),
                            ("HeadingKey", hlib.MAPCAMERA_HEADING_KEY),
                            ("DistanceKey", hlib.MAPCAMERA_DISTANCE_KEY),
-                           ("HoldKey", hlib.MAPCAMERA_HOLD_KEY)):
+                           ("HoldKey", hlib.MAPCAMERA_HOLD_KEY),
+                           ("RecordingKey", hlib.MAPCAMERA_RECORDING_KEY),
+                           ("CopyKey", hlib.MAPCAMERA_COPY_KEY),
+                           ("CopyOldest", hlib.MAPCAMERA_COPY_VALUES[0]),
+                           ("CopyNewest", hlib.MAPCAMERA_COPY_VALUES[1])):
             self.assertIn('internal const string %s = "%s";' % (const, key), text)
         for const, value in (("MinPitchDeg", hlib.MAPCAMERA_PITCH_RANGE[0]),
                              ("MaxPitchDeg", hlib.MAPCAMERA_PITCH_RANGE[1]),
@@ -21641,6 +21645,8 @@ class MapGeometrySeamVerbSourceSyncTests(unittest.TestCase):
         self.assertEqual([], v(0, {"focus": "Mun", "hold": "4.5"}))
         self.assertEqual([], v(0, {"focus": "Mun", "hold": "0"}))
         self.assertEqual([], v(0, {"focus": "Mun", "hold": "10"}))
+        self.assertEqual([], v(0, {"recording": "${ca.rec0}", "copy": "oldest", "pitch": "80"}))
+        self.assertEqual([], v(0, {"recording": "abc"}))
         cases = (
             ({}, "mapcamera-focus-arg-missing"),
             ({"focus": "  "}, "mapcamera-focus-arg-missing"),
@@ -21657,6 +21663,10 @@ class MapGeometrySeamVerbSourceSyncTests(unittest.TestCase):
             ({"focus": "Kerbin", "hold": "4,5"}, "mapcamera-hold-invalid"),
             ({"focus": "Kerbin", "hold": "soon"}, "mapcamera-hold-invalid"),
             ({"focus": "Kerbin", "zoom": "1"}, "silently ignored"),
+            ({"focus": "Kerbin", "recording": "abc"}, "mapcamera-recording-invalid"),
+            ({"recording": " "}, "mapcamera-recording-invalid"),
+            ({"recording": "abc", "copy": "first"}, "mapcamera-copy-invalid"),
+            ({"focus": "Kerbin", "copy": "oldest"}, "mapcamera-copy-invalid"),
         )
         for args, needle in cases:
             with self.subTest(args=args):
