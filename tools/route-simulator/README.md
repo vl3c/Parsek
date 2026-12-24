@@ -40,7 +40,7 @@ Edit `src/`, then run `python tools/route-simulator/build.py` and commit `index.
 | `check/examples.js` | Every numbered example, both views, against `check/examples.json`; `--write` after a change that was meant |
 | `check/flown-lanes.js` | Today's rules against launch and dock times read from KSP.log of green lanes |
 | `check/ground.js` | Ground launches: where the station really is at every dock |
-| `check/random-routes.js` | `node check/random-routes.js 300 [seed]`: random routes, every place checked at every launch and dock |
+| `check/random-routes.js` | `node check/random-routes.js 300 [stock or opm] [seed]`: random routes, every place checked at every launch and dock. The same seed gives the same routes; exit code 1 when one is wrong |
 
 Simplified: round orbits in one plane ("Two stations in detail" also has stretched and tilted ones), the cheapest trip between two places, a landing always starts from a low orbit.
 The font is Overpass (SIL Open Font License 1.1).

@@ -56,7 +56,7 @@ function why2(p) {
   if (p.k == "circ2")
     return r.hold
       ? `today the ship is held far out until ${l.c.m2 ? the(l.c.m2) + " is back at its recorded place" : Y.g ? "the landing site is under it" : nm(Y) + " comes round"}`
-      : Y.g && locked(Y.b)
+      : l.c && faces(l, Y)
         ? "once round before the landing"
       : Y.g
         ? r.at2 ? "until the landing site is under the ship" : "until the landing site has turned under the ship"
@@ -212,7 +212,7 @@ const bodiesIn = () => {
   R.P.forEach((p) => s.add(p.b));
   R.legs.forEach((l) => l.kind == "cross" && s.add(l.c.anc) && [l.c.k1, l.c.k2].forEach((k) => k && s.add(k)));
   R.P.forEach((p) => p.past && s.add(p.past));
-  R.legs.forEach((l) => l.tour && [...l.tour.q, ...(l.tour.M || []), ...(l.tour.q.includes("Duna") && l.tour.q.length > 3 ? ["Ike"] : [])].forEach((b) => s.add(b)));
+  R.legs.forEach((l) => l.tour && [...l.tour.q, ...(l.tour.M || []), ...(l.tour.by || [])].forEach((b) => s.add(b)));
   return [...NAMES, DOT].filter((n) => s.has(n));
 };
 function draw() {

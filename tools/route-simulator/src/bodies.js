@@ -74,6 +74,11 @@ const SAME = 2e-3,
   // two bodies whose laps differ by less than this never move against each other in the time that a route is flown (Polta and
   // Priax share one orbit): no window comes or goes between them, it is always there
   STILL = 1e-6,
+  // the ground of a planet that turns this nearly with its moon always has the moon at the same place in its sky: waiting for a
+  // better one makes no sense (Duna and Ike; Plock and Karen, which move 5 degrees a year)
+  CREEP = 1e-3,
+  // the longest a route waits for its start to come back under the way to a moon before it circles instead
+  LONG = KY,
   // a planet with a lap of more years than this is far out: a trip there may wait longer for a rare window (see rare, route.js)
   FAR_OUT = 15;
 // A flight that is turned as a whole round the axis of the planet, to where its moon is now, keeps its height above the
