@@ -1698,8 +1698,8 @@ CAPTURE_PERIAPSIS_WARP_LEAD_SECONDS = 900.0
 # lights the engine, not comfortably before it. TRANSFER-BURN survived the same
 # mechanism only by luck: in LKO the craft DID settle after ~55 s at 1x
 # (ut 1265 -> 1321) and MechJeb re-warped, so the static run never reached the
-# bound. (TRANSFER-BURN also deliberately ignores the no-start signal, so the
-# flyby family is untouched by everything below.)
+# bound. (TRANSFER-BURN reads the no-start signal through the same node
+# clock since DSI-1 flight 1, 2026-12-24.)
 #
 # DOCUMENTATION CONSTANT: nothing in the code reads this number, and that is
 # deliberate. The disambiguation does NOT rest on any numeric relation between
@@ -17638,10 +17638,7 @@ def b5_decide(state: B5State, snapshot: TelemetrySnapshot) -> Tuple[B5State, Lis
         # (first live B5 flight 2026-07-21). Stray leftover nodes (that unwanted
         # capture burn) are aborted+cleared at the exit so the executor never
         # flies them and the coast hops are not suppressed by node_count > 0.
-        # TRANSFER-BURN uses only the after-burn wedge signal: a no-start TLI
-        # has produced no transfer, and the phase budget owns that outcome
-        # (six live flights: the TLI executor always started).
-        state, stuck, _nostart, burned = _b5_track_burn_stagnation(state, snapshot)
+        state, stuck, nostart, burned = _b5_track_burn_stagnation(state, snapshot)
         consumed = snapshot.node_count < max(state.planned_node_count, 1)
         # Burn-done evidence: the B5/B6 apoapsis floor, or the B7 hyperbolic
         # ejection gate when ejection_ecc_floor > 0 (an escape burn drives the
@@ -17684,6 +17681,22 @@ def b5_decide(state: B5State, snapshot: TelemetrySnapshot) -> Tuple[B5State, Lis
                 % (b5_burn_done_evidence_text(state.params, state.relay_stage),
                    _obs_fmt(snapshot.apoapsis), _obs_fmt(snapshot.eccentricity),
                    snapshot.node_count, _obs_fmt(snapshot.liquid_fuel)),
+                peak), []
+        if nostart and classify_capture_nostart(
+                snapshot.node_ut, snapshot.ut, snapshot.node_count,
+                MAX_CAPTURE_REPLANS) == CAPTURE_NOSTART_FLAKE:
+            # The burn never began and its time is past (DSI-1 flight 1: a ship
+            # that could not turn sat 2280 s behind its node, and the phase
+            # budget is 40,000 s at 1x). A frame before the node is MechJeb's
+            # own hold at 1x, as in CAPTURE-BURN; there is no second plan here.
+            return _b5_named_flake(
+                state,
+                "phase %s: transfer-executor-no-start (orbit unchanged and "
+                "static at 1x for %.0f s with the burn's time past, nodes=%d "
+                "nodeUt=%s ut=%s apErr=%s)"
+                % (B5_TRANSFER_BURN, state.params.burn_nostart_seconds,
+                   snapshot.node_count, _obs_fmt(snapshot.node_ut),
+                   _obs_fmt(snapshot.ut), _obs_fmt(snapshot.ap_error)),
                 peak), []
         stayed = _b5_stay_or_flake(state, snapshot, peak)
         if stayed.done:
