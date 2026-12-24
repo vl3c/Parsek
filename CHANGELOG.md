@@ -36,8 +36,8 @@ Not released yet.
   on. A ship already on its way finishes as it started. (REAIM-PAD-ALIGNED-WINDOWS-DRIFT)
 - **Loops and routes from a moon to another planet leave with that moon** and meet the station,
   base or moon at the end. (REAIM-MOON-LAUNCH)
-- **Loops and routes to the Mun, or home from it, launch about once a day,** when the Mun stands
-  over the launch site as recorded: the whole path turns to where the Mun is now. (MOON-TURN)
+- **Loops and routes to a moon, or home from it, launch about once a day,** when it stands over the
+  launch site as recorded. Minmus and other tilted moons take one small burn on the way. (MOON-TURN)
 - **A looped flight to another planet starts with a fresh launch when you switch it on,** never
   with a first ship that is already on its way. (REAIM-LAUNCH-BEFORE-LOOP-ANCHOR)
 - **A looped flight that burns hard on its way round the Sun now meets its target planet,** in orbit

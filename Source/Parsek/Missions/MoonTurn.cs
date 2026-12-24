@@ -30,12 +30,17 @@ namespace Parsek
     // Only a moon on a round orbit over the equator is on the turned path every time. On any other the
     // path misses it, so each launch is asked how far off the moon is whenever the flight is near it;
     // a moon that is mostly out of reach declines, one that is so for long, and one that a whole lap would
-    // serve better. Nothing here names a body or knows a route. Pure.
-    internal sealed class MoonTurn : ITurnedLaunchGrid
+    // serve better. A moon that declines is asked again with the ship aimed at it on the way
+    // (MoonTurn.Bend.cs). Nothing here names a body or knows a route. Pure.
+    internal sealed partial class MoonTurn : ITurnedLaunchGrid
     {
         /// <summary>How far from its place on the turned path the moon may be, as a share of the reach
         /// of its gravity. The path steps by that much where the moon's gravity begins.</summary>
         internal const double MissShareOfReach = 0.2;
+
+        /// <summary>A path that steps by no more than this share of that reach is as good as unbroken.
+        /// Where the moon is further off on some launch the ship is aimed at it instead, when it can be.</summary>
+        internal const double SeamlessShareOfReach = 0.01;
 
         /// <summary>The smallest share of launches the moon must be in place on: a moon off the
         /// planet's equator is so twice a lap at best. Where any time is a launch time it is all of
@@ -77,6 +82,9 @@ namespace Parsek
 
         /// <summary>How far from its place on the turned path the moon may be.</summary>
         public double MissLimitMeters { get; private set; }
+
+        /// <summary>The furthest the moon gets from its place on the turned path anywhere on its lap.</summary>
+        public double FurthestMissMeters { get; private set; }
 
         /// <summary>The largest leftover a launch within <see cref="MissLimitMeters"/> has.</summary>
         public double ToleranceSeconds => MissLimitMeters / moonSpeed;
@@ -186,6 +194,13 @@ namespace Parsek
             missMeters = double.NaN;
             if (!Finite(offsetSeconds))
                 return false;
+            if (bends != null)
+            {
+                bool met = TryAim(offsetSeconds, out _);
+                leftoverSeconds = met ? 0.0 : double.NaN;
+                missMeters = met ? 0.0 : double.PositiveInfinity;
+                return true;
+            }
             double angle = TurnRadians(offsetSeconds) % TwoPi;
             double c = Math.Cos(angle), s = Math.Sin(angle);
             double worst = 0.0;
@@ -209,31 +224,43 @@ namespace Parsek
 
         /// <summary>The angle (radians, about the planet's axis) a flight launched
         /// <paramref name="offsetSeconds"/> after the recorded one is turned by. Pure.</summary>
-        internal double TurnRadians(double offsetSeconds) => turnRate * offsetSeconds;
+        internal double TurnRadians(double offsetSeconds)
+            => turnRate * offsetSeconds + (followsMoon ? AheadOfItsMean(offsetSeconds) : 0.0);
 
         // Read over one lap of the moon when any time is a launch time, else at the steps ahead. On a step
         // the path has turned by as much as the moon has gone round, so the moon's place on its lap says
         // all: the lap is read once and the steps are looked up in it.
         private double ReadUsableShare()
         {
-            int good = 0;
             if (AnyTime)
             {
+                int good = 0;
                 for (int i = 0; i < ShareSamples; i++)
-                    if (!double.IsNaN(LeftoverOrNaN(i * (moon.Period / ShareSamples))))
+                {
+                    TryReadPass(i * (moon.Period / ShareSamples), out _, out double miss);
+                    FurthestMissMeters = Math.Max(FurthestMissMeters, miss);
+                    if (miss <= MissLimitMeters)
                         good++;
+                }
                 return good / (double)ShareSamples;
             }
             var inPlace = new bool[PhaseCells];
             for (int i = 0; i < PhaseCells; i++)
                 inPlace[i] = IsInPlaceAfter((i + 0.5) / PhaseCells);
+            return ReadStepsAhead((steps, laps) => inPlace[(int)((laps - Math.Floor(laps)) * PhaseCells) % PhaseCells]);
+        }
+
+        // The share of the steps ahead the moon is in place on, and the longest run it is not.
+        private double ReadStepsAhead(Func<int, double, bool> inPlace)
+        {
+            int good = 0;
             int steps = (int)Math.Min(MaxStepsAhead, Math.Max(ShareSamples, HoldsForSeconds / PeriodSeconds));
             double lapsPerStep = PeriodSeconds / moon.Period;
             int silent = 0;
             for (int i = 0; i < steps; i++)
             {
                 double laps = i * lapsPerStep;
-                if (i == 0 || inPlace[(int)((laps - Math.Floor(laps)) * PhaseCells) % PhaseCells])
+                if (i == 0 || inPlace(i, laps))
                 {
                     good++;
                     silent = 0;
@@ -248,15 +275,16 @@ namespace Parsek
         private bool IsInPlaceAfter(double shareOfLap)
         {
             double angle = TwoPi * shareOfLap * Math.Sign(moonRate), c = Math.Cos(angle), s = Math.Sin(angle);
+            double worst = 0.0;
             for (int i = 0; i < crossingUTs.Length; i++)
             {
                 Vector3d r = recorded[i];
                 moon.GetStateAtUT(crossingUTs[i] + shareOfLap * moon.Period, out Vector3d now, out _);
                 double dx = c * r.x - s * r.y - now.x, dy = s * r.x + c * r.y - now.y, dz = r.z - now.z;
-                if (!(dx * dx + dy * dy + dz * dz <= MissLimitMeters * MissLimitMeters))
-                    return false;
+                worst = Math.Max(worst, Math.Sqrt(dx * dx + dy * dy + dz * dz));
             }
-            return true;
+            FurthestMissMeters = Math.Max(FurthestMissMeters, worst);
+            return worst <= MissLimitMeters;
         }
 
         private static bool Finite(double v) => !double.IsNaN(v) && !double.IsInfinity(v);
@@ -268,7 +296,7 @@ namespace Parsek
                 + (TurnRadians(PeriodSeconds) * 180.0 / Math.PI % 360.0).ToString("F2", ic) + "deg missLimit="
                 + MissLimitMeters.ToString("F0", ic) + "m usable=" + UsableShare.ToString("F3", ic)
                 + (AnyTime ? " anyTime" : " silent=" + SilentSteps.ToString(ic))
-                + " drawn=" + PathTurn;
+                + " drawn=" + PathTurn + (bends != null ? " aimed=[" + bends + "]" : "");
         }
     }
 }

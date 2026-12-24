@@ -1,3 +1,12 @@
+# 2026-12-24 RE-TIMED FOR THE AIMED MOON TURN, GREEN 2026-12-24_0805 (`docs/dev/plans/plan-
+# route-catch-up-hop.md` section 10): a loop from Eve's orbit to Gilly leaves where
+# Gilly's oval, tilted orbit lets it, with the whole flight turned about Eve's axis and
+# one burn of at most 203.3 m/s on the way. PREDICTED: launches 16132111.604 /
+# 16520698.982 (were 16152620.423 / 16541207.759); the cadence stays one lap of Gilly,
+# 388587.378. Every jump keeps its number of seconds after its own launch and is written
+# `${slp.relaunchUt+N}`. Absolute UTs and the schedule arithmetic further down are the
+# older clock's and are history.
+#
 schema = 1
 id = "V15M-gilly-player-loop"
 # =====================================================================================
@@ -556,7 +565,7 @@ id = "V15M-gilly-player-loop"
 #   inversion) stays its save-structure control.
 #
 tier = "operator"
-description = "LIVE-PROVEN AND ARMED on the full three-run discipline: reading 2026-08-19_1736 (PASS attempt 1, all 21 steps met, anomalySweep hits=[], recordings 1, every rewind facet 0). The player workflow (arm -> Warp-to -> cross the arrival -> Watch), twice over, on B24's Eve->Gilly recording. THE ROUTING PREDICTION HELD at the second orbit-rooted subject: `ExtractConstraints ... members=1 launchBody=Eve constraints=1 [Orbital(Gilly) same-parent P=388587.37684792886 off=114979.43693914078]` and `PhaseLock APPLIED ... method=single-orbital ... fixedCadenceResidual=0 zeroDrift=no`, with cycle 2 landing at exactly cycle 1 + one P - so an orbit-rooted single-moon subject reaching single-orbital BY CONSTRUCTION is now measured twice, at two parents. The derived anchor agreed with the product to 0.041 s and no jump UT moved. IT ALSO INVERTED EVERY PRIOR LOOP LANE'S WATCH PREDICTION AND WAS RIGHT: the cycle-1 EnterWatchMode is a GENUINE ENTRY at a 775 m ghost separation - only the suite's second ever, after V7M's, and the first at a non-Kerbin parent - while the cycle-2 step answered `already-watching`, measuring idempotency and survival across a loop re-arm rather than a second entry. TWO LIMITATIONS ARE MEASURED AND WRITTEN INTO THE HEADER: the seam-endpoint census fired ONCE (cycle 1, `evaluated=1 outsideSoi=0`) because both summaries are VerboseRateLimited on a shared key and this lane's two brackets are ~1.4 wall-s apart, so the cycle-1-vs-cycle-2 comparison the lane was designed around is NOT readable from one run; and the ghost-to-observer separation walked 775 m -> 115.6 km between cycles, which is co-orbital phase (neither the observer's ~17,244 s park nor Gilly's 28,255 s rotation is commensurate with the 388,587 s cadence), NOT a ghost-vs-moon desync. Report-only and not armed: 447 NullReferenceExceptions during the watched stretch, the same family as V7M's filed teardown NRE. DISCIPLINE COMPLETE: armed re-flight 2026-08-19_1808 (PASS attempt 1, all 12 required and 6 forbidden met, count {1,1}, both gated save-structure blocks PASS, and the NRE storm reproducing at 443 against 447 - a 0.9% spread on a byte-identical shape, which is what a pacing-dependent per-frame rate looks like); negative control 2026-08-19_1810, the pair's SINGLE shared inversion (a temporary supersedeRows={min=1}, correctly PARSEK-FAIL(save-structure) on mismatches=['rewind.supersedeRows 0 < min 1'], reverted). ONE BONUS FINDING from the control run, kept strict: it also swept hits=['line-blink'] - NOT icon-off-orbit, so this lane's stepped-shape control claim is untouched - at the cycle-2 park epoch on the ghost's Gilly proto orbit line, dark edge, sinceFrames=8 with the OFF decided by director-traced-path-suppress, a case the window-exit exemption deliberately does not cover. It is INTERMITTENT 1-of-3 (the reading and armed runs swept clean). allowedAnomalies STAYS [], so a future red on line-blink is a real reading to be read rather than retried away, and retry=once will spend an attempt when it fires - priced, not dodged."
+description = "RE-TIMED FOR THE AIMED MOON TURN, GREEN 2026-12-24_0805 (see the top of this file); what follows is the older clock's. LIVE-PROVEN AND ARMED on the full three-run discipline: reading 2026-08-19_1736 (PASS attempt 1, all 21 steps met, anomalySweep hits=[], recordings 1, every rewind facet 0). The player workflow (arm -> Warp-to -> cross the arrival -> Watch), twice over, on B24's Eve->Gilly recording. THE ROUTING PREDICTION HELD at the second orbit-rooted subject: `ExtractConstraints ... members=1 launchBody=Eve constraints=1 [Orbital(Gilly) same-parent P=388587.37684792886 off=114979.43693914078]` and `PhaseLock APPLIED ... method=single-orbital ... fixedCadenceResidual=0 zeroDrift=no`, with cycle 2 landing at exactly cycle 1 + one P - so an orbit-rooted single-moon subject reaching single-orbital BY CONSTRUCTION is now measured twice, at two parents. The derived anchor agreed with the product to 0.041 s and no jump UT moved. IT ALSO INVERTED EVERY PRIOR LOOP LANE'S WATCH PREDICTION AND WAS RIGHT: the cycle-1 EnterWatchMode is a GENUINE ENTRY at a 775 m ghost separation - only the suite's second ever, after V7M's, and the first at a non-Kerbin parent - while the cycle-2 step answered `already-watching`, measuring idempotency and survival across a loop re-arm rather than a second entry. TWO LIMITATIONS ARE MEASURED AND WRITTEN INTO THE HEADER: the seam-endpoint census fired ONCE (cycle 1, `evaluated=1 outsideSoi=0`) because both summaries are VerboseRateLimited on a shared key and this lane's two brackets are ~1.4 wall-s apart, so the cycle-1-vs-cycle-2 comparison the lane was designed around is NOT readable from one run; and the ghost-to-observer separation walked 775 m -> 115.6 km between cycles, which is co-orbital phase (neither the observer's ~17,244 s park nor Gilly's 28,255 s rotation is commensurate with the 388,587 s cadence), NOT a ghost-vs-moon desync. Report-only and not armed: 447 NullReferenceExceptions during the watched stretch, the same family as V7M's filed teardown NRE. DISCIPLINE COMPLETE: armed re-flight 2026-08-19_1808 (PASS attempt 1, all 12 required and 6 forbidden met, count {1,1}, both gated save-structure blocks PASS, and the NRE storm reproducing at 443 against 447 - a 0.9% spread on a byte-identical shape, which is what a pacing-dependent per-frame rate looks like); negative control 2026-08-19_1810, the pair's SINGLE shared inversion (a temporary supersedeRows={min=1}, correctly PARSEK-FAIL(save-structure) on mismatches=['rewind.supersedeRows 0 < min 1'], reverted). ONE BONUS FINDING from the control run, kept strict: it also swept hits=['line-blink'] - NOT icon-off-orbit, so this lane's stepped-shape control claim is untouched - at the cycle-2 park epoch on the ghost's Gilly proto orbit line, dark edge, sinceFrames=8 with the OFF decided by director-traced-path-suppress, a case the window-exit exemption deliberately does not cover. It is INTERMITTENT 1-of-3 (the reading and armed runs swept clean). allowedAnomalies STAYS [], so a future red on line-blink is a real reading to be read rather than retried away, and retry=once will spend an attempt when it fires - priced, not dodged."
 instanceProfile = "stock-minimal"
 tags = ["V15", "player-loop", "watch-mode", "loop-playback", "phase-lock", "single-orbital",
         "gilly", "eve", "same-parent", "moon", "eccentric-moon", "flown"]
@@ -638,22 +647,22 @@ steps = [
   { cmd = "MissionConfig", args = { tree = "355840bc81bf45f8868b7d2508ca6de4", loop = "true" }, expect = "OK" },
   # STEP 2: "Warp to..." -> ComputeNextRelaunchUT -> FastForwardToEventUT, an
   # INSTANTANEOUS Planetarium clock set (no rails warp to budget). CYCLE 1.
-  { cmd = "StartLoopPlayback", args = { tree = "355840bc81bf45f8868b7d2508ca6de4" }, expect = "OK", budget = 300 },
+  { cmd = "StartLoopPlayback", args = { tree = "355840bc81bf45f8868b7d2508ca6de4" }, label = "slp", expect = "OK", budget = 300 },
   # CYCLE-1 ARRIVAL BRACKET, strictly forward, straddling the DERIVED Eve->Gilly SOI
   # seam 16,267,599.819 at -180 / -60 / +140 s (V14M's offsets, whole seconds).
   # Instantaneous, so the seam is CROSSED by the third jump rather than dwelled
   # through. DERIVED FROM THE HARVESTED BYTES - see header section 3 for the full
   # arithmetic and the jump table these three come from.
-  { cmd = "TimeJump", args = { ut = "16267420" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "16267540" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "16267740" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${slp.relaunchUt+114800}" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${slp.relaunchUt+114920}" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${slp.relaunchUt+115120}" }, expect = "OK", budget = 300 },
   # CYCLE-1 PARK EPOCH: phaseAnchor + 115,249.110, deep inside the recorded Gilly
   # phase - the only epoch where the auto-select's body test can pass for a
   # Gilly-parked observer, so the only place the watchable question can be asked at
   # all. DERIVED: 70.7% into the MEASURED 381.490 s Gilly phase and 111.8 s clear of
   # the recording's end. There is no more room than that - the destination tail is six
   # minutes long.
-  { cmd = "TimeJump", args = { ut = "16267870" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${slp.relaunchUt+115250}" }, expect = "OK", budget = 300 },
   # STEP 3: "Watch", auto-select over all committed recordings. PINNED **OK**, inverting
   # every prior loop lane: the DELIVERED 27,024 x 26,321 m park puts the observer and the
   # ghost at most 2a = 79,345 m apart, 1.51x inside the 120 km render-zone boundary that
@@ -664,23 +673,27 @@ steps = [
   # STEP 4: "Warp to..." AGAIN - the desync hunt's second half. The verb rebuilds
   # the unit and resolves NextLaunchAfter(now); with `now` past cycle 1's park it
   # should land on CYCLE 2 (derived anchor + one P = 16,541,207.800).
-  { cmd = "StartLoopPlayback", args = { tree = "355840bc81bf45f8868b7d2508ca6de4" }, expect = "OK", budget = 300 },
+  { cmd = "StartLoopPlayback", args = { tree = "355840bc81bf45f8868b7d2508ca6de4" }, label = "slp2", expect = "OK", budget = 300 },
   # CYCLE-2 ARRIVAL BRACKET, the same -180 / -60 / +140 offsets about the derived
   # cycle-2 seam 16,656,187.197. Identical instrument set: whatever differs from
   # cycle 1 is the desync signal - and the `seam-endpoint ... outsideSoi=` reading
   # HERE against cycle 1's is this lane's headline comparison (header section 2).
-  { cmd = "TimeJump", args = { ut = "16656007" }, expect = "OK", budget = 300 },
-  # That jump ends the first watch's 3 s hold: the watch follows the relaunched copy, now far away,
-  # into a far watch (todo WATCH-HOLD-END-MISSES-RELAUNCHED-COPY), which refuses the next TimeJump.
-  # 3 s at 1x let it take over in full, then it is ended; the watch below is a fresh request.
-  { cmd = "WarpToUT", args = { ut = "16656010", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "${slp2.relaunchUt+114800}" }, expect = "OK", budget = 300 },
+  # That jump ends the first watch's 3 s hold: the watch follows the relaunched copy (todo
+  # WATCH-HOLD-END-MISSES-RELAUNCHED-COPY), 3 s at 1x let it do so. The copy is 144.6 km from the
+  # probe here, inside the 190 km of the near watch.
+  { cmd = "WarpToUT", args = { ut = "${slp2.relaunchUt+114803}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "${slp2.relaunchUt+114920}" }, expect = "OK", budget = 300 },
+  # Here it is 196.3 km away (measured 2026-12-24_0753), so the far watch takes over and would refuse
+  # the next TimeJump. 3 s at 1x let it take over in full, then it is ended; the watch below is a
+  # fresh request.
+  { cmd = "WarpToUT", args = { ut = "${slp2.relaunchUt+114923}", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
-  { cmd = "TimeJump", args = { ut = "16656127" }, expect = "OK", budget = 300 },
-  { cmd = "TimeJump", args = { ut = "16656327" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${slp2.relaunchUt+115120}" }, expect = "OK", budget = 300 },
   # CYCLE-2 PARK EPOCH: the same +115,249.110 offset off the cycle-2 anchor.
-  { cmd = "TimeJump", args = { ut = "16656457" }, expect = "OK", budget = 300 },
-  # STEP 5 since 2026-12-23: a fresh second entry, at about 116 km (the far watch was ended above).
-  # Before that, until the hold-end fix:
+  { cmd = "TimeJump", args = { ut = "${slp2.relaunchUt+115250}" }, expect = "OK", budget = 300 },
+  # STEP 5 since 2026-12-23: a fresh second entry (the far watch was ended above). Before that, until
+  # the hold-end fix:
   # STEP 5: "Watch" again - and READ WHAT IT ACTUALLY MEASURES, which is not a second
   # entry. It answers `enterwatchmode already-watching`, i.e. watch mode SURVIVED the
   # second StartLoopPlayback and the four cycle-2 jumps: idempotency + survival across a
@@ -882,13 +895,16 @@ required  = [
   # The hold at the first watch's end hands over to the relaunched copy.
   "enterwatchmode complete: index=0[\\s\\S]*?Overlap: hold ended, now following cycle=1\\b[\\s\\S]*?farwatch stop requested state=",
   "missionconfig applied:",
+  # 2026-12-24 (moon turn): turned to where the moon is, with one burn on the way.
+  "turns to Gilly round Eve: \\[every=1079\\.41s [^\\r\\n]*aimed=\\[to ",
+  "launched [0-9.]+s after the recorded flight is aimed again: to the moon [^\\r\\n]*burn=[0-9.]+m/s",
   "SetLoopEnabled: loop ON",
   "startloopplayback initiated:",
   "FastForwardToEventUT: jumping to UT=",
   "Orbital\\(Gilly\\) same-parent",
   "support=Supported",
-  "PhaseLock APPLIED: mission=.*method=single-orbital.*zeroDrift=no",
-  "factory chain rec=[\\w-]+ idx=\\d+ inst=\\d+ phases=\\d+ reaimed=False",
+  "PhaseLock APPLIED: mission=.*method=single-orbital.*zeroDrift=yes",
+  "factory chain rec=[\\w-]+ idx=\\d+ inst=\\d+ phases=\\d+ reaimed=True",
   "phase=body-orbit surface=ProtoOrbitLine .*body=Gilly",
   # `seamSkipped=0` pinned (known-gate 17): a producer seam short-circuiting this
   # boundary would mean the coast was not kept by the exo-coast rule; every archived
