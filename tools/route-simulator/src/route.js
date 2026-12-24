@@ -189,19 +189,36 @@ function after(l, E) {
 // the ends of a trip for crossGen, with laps or without
 const sides = (l, D = true, A = true) => ({ soon: true, up: l.X.up, dn: l.Y.dn, before: (G) => (D ? before(l, G) : NO), after: (E) => (A ? after(l, E) : NO) });
 const own = (l) => l.kind == "cross" && !l.c.turn, // between a planet and what goes round it: no launch window
-  tilt = (l) => (own(l) && O[l.c.k1 || l.c.k2].steep) || null,
-  tilts = (l) => !!tilt(l) && !l.c.k1,
+  // the change of plane on the way: between a planet and a moon that is steep (bodies.js), or between two moons when one of them is.
+  // inc: how much; lan: where the two planes cross, seen from the planet
+  tilt = (l) => {
+    const { c } = l;
+    if (l.kind != "cross" || !O[c.anc].par) return null;
+    const [a, b] = [c.k1, c.k2].map((k) => (k ? O[k] : null));
+    if (!a || !b) return (a || b).steep;
+    if (!a.steep && !b.steep) return null;
+    const [p, q] = [a, b].map(({ plane: { inc, lan } }) => [Math.sin(inc) * Math.sin(lan), -Math.sin(inc) * Math.cos(lan), Math.cos(inc)]);
+    return {
+      inc: Math.acos(Math.min(1, p[0] * q[0] + p[1] * q[1] + p[2] * q[2])),
+      lan: Math.atan2(p[2] * q[0] - p[0] * q[2], p[1] * q[2] - p[2] * q[1]),
+    };
+  },
+  tilts = (l) => own(l) && !l.c.k1 && !!tilt(l),
   turns = (l) => (l.kind == "same" ? !!(l.X.g || l.Y.g) : own(l) && !tilts(l)),
   // between a planet and a moon of its moon, or further down
   deep = (l) => own(l) && !!(l.c.m1 || l.c.m2);
-// what the change of plane costs at its cheapest place on the way. th: how far the moon is then from the line where the two
-// planes cross
-function wayTilt(l, th) {
-  const lo = Math.min(l.c.r1, l.c.r2),
-    hi = Math.max(l.c.r1, l.c.r2),
+// What the change of plane costs on a flight (m/s), at its cheapest place on the way. It depends on how far the outer end then is
+// from the line where the two planes cross.
+function wayTilt(l, r) {
+  const t = tilt(l);
+  if (!t) return 0;
+  const { c } = l,
+    [k, at] = c.k2 && (!c.k1 || c.r2 > c.r1) ? [c.k2, r.E] : [c.k1, r.G],
+    lo = Math.min(c.r1, c.r2),
+    hi = Math.max(c.r1, c.r2),
     e = (hi - lo) / (hi + lo),
-    h = Math.sqrt(l.c.mu / ((2 * lo * hi) / (lo + hi))),
-    up = Math.abs(Math.sin(tilt(l).inc) * Math.sin(th));
+    h = Math.sqrt(c.mu / ((2 * lo * hi) / (lo + hi))),
+    up = Math.abs(Math.sin(t.inc) * Math.sin(O[k].l0 + (TAU * at) / O[k].T - t.lan));
   let b = Infinity;
   for (let d = 90; d < 180; d += 0.5) {
     const s = up / Math.sin((180 - d) * RAD);
@@ -299,7 +316,7 @@ function ownTrip(l, due, D, A) {
         if (Y.o.th == null) Y.o.th = heading(l, Y, E) + Y.sd - Y.o.w * (E + Y.dn);
         e = { ...NO, w: until(place(l, Y, E) - heading(l, Y, E), Y.o.w) };
       }
-      const r = flown(L, G, E, w, e, Y.dn, x + (tilt(l) && X.o.no ? wayTilt(l, moon(c.k2 ? E : G) - tilt(l).lan) : 0));
+      const r = flown(L, G, E, w, e, Y.dn, x + (X.o.no ? wayTilt(l, { G, E }) : 0));
       return { ...r, ...(atM.length && KP.length ? { aim: true } : {}), ...(bend ? { bend: corner(l, r) } : {}) };
     };
   if (!C.length) {
@@ -624,7 +641,7 @@ function fly(l, due, circle) {
   } else if (l.via) return byPlanet(l, due);
   else if (l.past) return bySling(l, due);
   else if (l.tour) return byTour(l, due);
-  else r = turnTrip(l, due, D, A);
+  else if ((r = turnTrip(l, due, D, A))) r = { ...r, x: r.x + wayTilt(l, r) };
   return r && { ...r, l, due };
 }
 // how far the recorded way in is turned for a landing (degrees), measured from the side the ship comes from, which turns with
@@ -722,16 +739,27 @@ function following(R, r) {
   }
   return q;
 }
+// At most this many ships of one flight are under way at the same time (G6): above that every second or third launch is used.
+const MOST = 20;
 function runsNew(R0, N = 12) {
-  const o = [],
-    R = R0.best || R0,
+  const R = R0.best || R0,
     // a flight between two planets, or two moons, that takes longer than the time between two launch windows: a ship for each of them
-    windows = R.legs.some((l) => l.kind == "cross" && l.c.turn);
-  for (let r = runNew(R, R0.end0); r && o.length < N; r = windows ? following(R, r) : runNew(R, r.end)) {
-    // a ship that leaves later and is there sooner than the one before replaces it
-    while (o.length && r.end < o[o.length - 1].end + 60) o.pop();
-    o.push(r);
-  }
+    windows = R.legs.some((l) => l.kind == "cross" && l.c.turn),
+    ships = (next, n) => {
+      const o = [];
+      for (let r = runNew(R, R0.end0); r && o.length < n; r = next(r)) {
+        // a ship that leaves later and is there sooner than the one before replaces it
+        while (o.length && r.end < o[o.length - 1].end + 60) o.pop();
+        o.push(r);
+      }
+      return o;
+    },
+    next = windows ? (r) => following(R, r) : (r) => runNew(R, r.end),
+    a = ships(next, 4),
+    gap = a.length > 1 ? (a[a.length - 1].L - a[0].L) / (a.length - 1) : Infinity,
+    nth = Math.ceil((a.length && (a[0].end - a[0].L) / gap / MOST) - 1e-9),
+    o = nth > 1 ? ships((r) => runNew(R, r.L + (nth - 0.5) * gap), N) : N > 4 ? ships(next, N) : a.slice(0, N);
   R0.over = o.some((r, i) => i && r.L < o[i - 1].end - 1);
+  R0.nth = Math.max(1, nth);
   return o;
 }

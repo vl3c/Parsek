@@ -47,6 +47,8 @@ function useSystem(name) {
       ground: !!b.par && !b.gas,
       col: b.col,
       ...turning(b, T),
+      // its plane against the plane of its planet's equator. A body that runs backwards is drawn running forwards
+      plane: { inc: (b.inc > 90 ? 180 - b.inc : b.inc) * RAD, lan: b.lan * RAD },
       steep: null,
     };
   }
@@ -85,9 +87,7 @@ const SAME = 2e-3,
 // can be more than the size of the moon's space, the turned flight can miss it: the moon is steep, and the ship has to change
 // its plane on the way. Stock: Minmus, Gilly, Bop and Pol are, and the Mun, Ike, Laythe, Vall and Tylo are not.
 function steepOf(b, o) {
-  if (!o.par || !O[o.par].par) return null;
-  const inc = (b.inc > 90 ? 180 - b.inc : b.inc) * RAD;
-  return 2 * o.a * (Math.sin(inc) + (b.e || 0)) > o.soi ? { inc, lan: b.lan * RAD } : null;
+  return o.par && O[o.par].par && 2 * o.a * (Math.sin(o.plane.inc) + (b.e || 0)) > o.soi ? o.plane : null;
 }
 const locked = (b) => O[b].same,
   rot = (b) => O[b].T0, // seconds for one turn of the ground

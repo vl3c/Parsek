@@ -70,7 +70,7 @@ function methods(R) {
     return {
       l,
       id,
-      plan: (tilt(l) && l.c.k1 ? TILTED.back : HOW[id]) + switched(l),
+      plan: (own(l) && tilt(l) && l.c.k1 ? TILTED.back : HOW[id]) + switched(l),
       ...game(R, l, i, id),
     };
   });
