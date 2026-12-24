@@ -549,7 +549,7 @@ Derived from seam verbs: rewind-to-launch `InvokeRewindToLaunch`; re-fly `Invoke
 | revert | 28 | QL 5, IR 4, RW 4, VN 3, LAB 2, FAR 1, FXR 1, LX 1, REV 1, RF 1 +5 |
 | reload | 262 | QL 28, V 27, RF 16, EVA 12, LAB 10, RW 9, SPW 9, FW 8, LSD 8, IR 7 +70 |
 | save | 461 | QL 29, RW 29, MRW 23, RVR 23, V 21, EVA 18, LAB 15, LSD 15 +106 |
-| warp | 568 | V 36, FW 35, PP 33, RW 29, LSD 21, MRW 21, LAB 19, QL 19, EVA 18 +129 |
+| warp | 569 | V 37, FW 35, PP 33, RW 29, LSD 21, MRW 21, LAB 19, QL 19, EVA 18 +129 |
 | physics-warp | 25 | QL 5, ASR 4, MRW 4, PWR 3, RF 2, CA 1, FAR 1, FXC 1, L 1, SPW 1 +2 |
 | time-jump | 205 | V 50, RVR 19, FW 13, FFL 10, LP 10, RF 9, TP 8, IR 7, QL 7, MINE 6 +36 |
 | scene-change | 324 | V 32, RW 29, QL 16, MRW 15, CS 11, IR 11, RF 11, LAB 9, RLH 9 +91 |
@@ -569,7 +569,7 @@ Lanes per body (rows) per timeline operation (columns). `-` is zero: a body neve
 | Moho | 5 | - | - | - | - | 1 | 3 | - | 3 | 1 | - | - |
 | Eve | 14 | - | - | - | 4 | 4 | 5 | - | 8 | 4 | 1 | - |
 | Gilly | 8 | - | - | - | 3 | 3 | 3 | - | 5 | 2 | 1 | - |
-| Duna | 62 | 3 | - | 1 | 13 | 18 | 30 | - | 26 | 16 | 1 | - |
+| Duna | 62 | 3 | - | 1 | 13 | 18 | 31 | - | 26 | 16 | 1 | - |
 | Ike | 16 | 1 | 1 | 1 | 8 | 9 | 8 | - | 4 | 6 | 1 | - |
 | Dres | 10 | - | - | - | - | 6 | 4 | - | 4 | 1 | - | - |
 | Jool | 57 | 2 | - | - | 17 | 12 | 26 | 1 | 24 | 13 | 1 | - |
@@ -764,7 +764,7 @@ Lanes per family (rows) per timeline operation (columns).
 | TSG | 1 | - | - | - | - | - | 1 | - | - | 1 | - | - |
 | TSS | 3 | 2 | - | - | 3 | 3 | 3 | - | - | 2 | - | - |
 | UIS | 1 | - | - | - | - | - | - | - | - | - | - | - |
-| V | 73 | - | - | - | 27 | 21 | 36 | 1 | 50 | 32 | - | - |
+| V | 73 | - | - | - | 27 | 21 | 37 | 1 | 50 | 32 | - | - |
 | VB | 1 | - | - | - | - | 1 | 1 | - | - | - | - | - |
 | VN | 16 | 2 | 3 | 3 | 7 | 9 | 9 | - | - | 3 | - | - |
 | W | 1 | - | - | - | - | - | 1 | - | 1 | - | - | - |
@@ -856,7 +856,7 @@ Lanes per family (rows) per timeline operation (columns).
 | LoadGame | 1028 | H 75, V 73, B 48, PP 38, FW 35, RF 32, QL 31, RW 29, GUI 28 +178 |
 | SetSetting | 1016 | H 75, V 73, B 48, PP 38, FW 35, QL 31, RF 31, RW 29, GUI 28 +177 |
 | StopRecording | 595 | V 66, FW 30, RVR 28, RW 28, RF 26, EVA 23, LSD 21, B 18, LAB 18 +117 |
-| WarpToUT | 568 | V 36, FW 35, PP 33, RW 29, LSD 21, MRW 21, LAB 19, QL 19, EVA 18 +129 |
+| WarpToUT | 569 | V 37, FW 35, PP 33, RW 29, LSD 21, MRW 21, LAB 19, QL 19, EVA 18 +129 |
 | SaveGame | 461 | QL 29, RW 29, MRW 23, RVR 23, V 21, EVA 18, LAB 15, LSD 15 +106 |
 | DiscardTree | 423 | V 66, FW 30, RVR 28, B 18, EVA 18, LAB 18, LSD 18, MINE 16, H 15 +81 |
 | MissionMark | 392 | RW 29, EVA 20, LSD 19, LAB 18, MINE 14, QL 14, IR 13, SPW 11 +111 |
@@ -1825,7 +1825,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | H51-save-load | nightly | mun-orbit-recorded | seam | Mun | - | SaveLoad | LIVE-PROVEN 2026-08-28 |
 | H52-reentry-fx | nightly | gloops-airshow | seam | - | - | ReentryFx | LIVE-PROVEN 2026-12-02 |
 | H53-scene-and-patch | nightly | gloops-airshow +inj all-synthetic | seam | - | - | SceneAndPatch | FLOWN 2026-08-28_2227, PASS attempt 1, 70... |
-| H54-missions | nightly | duna-one-recorded | seam | Duna | - | Missions | FLOWN 2026-08-28_2228, PASS attempt 1, 52... |
+| H54-missions | nightly | duna-one-recorded | seam | Duna | - | Missions | IN-GAME TEST CHANGED 2026-12-24, RE-FLIGH... |
 | H55-route-dock-capture-isolated | nightly | logi-cargo-pad | seam | - | - | RouteDockCapture | LIVE-PROVEN 2026-09-02 |
 | H56-route-dock-capture-landed | nightly | rover-route-recorded | seam | - | - | RouteDockCapture | LIVE-PROVEN 2026-09-02 |
 | H57-route-start-docked-origin-landed | nightly | rover-route-recorded | seam | - | - | RouteStartDockedOrigin | LIVE-PROVEN 2026-09-02 |
@@ -3036,7 +3036,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | V38M-jool-moon-tour-player-loop | nightly | jool-tour-recorded | seam | Kerbin, Jool, Laythe, Vall +1 | reload, scene-change | MoonArrivalHold | LIVE-PROVEN 2026-11-16 |
 | V39M-jool-laythe-bop-player-loop | nightly | jool-laythe-bop-recorded | seam | Kerbin, Jool, Laythe, Bop | reload, scene-change | MoonArrivalHold | LIVE-PROVEN 2026-11-16 |
 | V3A-duna-aerocapture-loop | operator | duna-aerocapture-recorded | seam | Kerbin, Duna | warp, scene-change | - | LIVE-PROVEN 2026-12-23 |
-| V3C-flight-arrival-companion | nightly | b17-duna-pad +inj looped-interp... | b17_duna_direct | Duna | time-jump | - | LIVE-PROVEN 2026-09-07 |
+| V3C-flight-arrival-companion | nightly | b17-duna-pad +inj looped-interp... | b17_duna_direct | Duna | warp, time-jump | - | LIVE-PROVEN 2026-09-07 |
 | V3F-flight-arrival-faithful | operator | duna-direct-recorded | m3_loop_arrival_dwell | Duna | - | - | LIVE-PROVEN 2026-08-07 |
 | V3L-eve3-landing-loop | nightly | eve3-landing-stock | seam | Kerbin, Eve | warp, scene-change | - | LIVE-PROVEN 2026-12-21 |
 | V3L2-duna-landing-loop | nightly | duna-direct-landing-recorded | seam | Kerbin, Duna | warp, scene-change | - | LIVE-PROVEN 2026-12-22 |
