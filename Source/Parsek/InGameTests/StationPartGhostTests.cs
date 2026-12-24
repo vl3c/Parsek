@@ -97,7 +97,7 @@ namespace Parsek.InGameTests
                 if (problem != null || string.IsNullOrEmpty(head)) return problem;
                 Quaternion saved = Quaternion.Euler(0f, 70f, 0f);
                 Recording turnedAway = Fixture(prefab, t0, (Turbine, "deployState", "EXTENDED"), (Turbine, "savedRotation",
-                    string.Format(CultureInfo.InvariantCulture, "{0},{1},{2},{3}", saved.x, saved.y, saved.z, saved.w)));
+                    string.Format(CultureInfo.InvariantCulture, "({0:G9}, {1:G9}, {2:G9}, {3:G9})", saved.x, saved.y, saved.z, saved.w)));
                 WithGhost(turnedAway, state =>
                 {
                     Transform pivot = GhostVisualBuilder.FindTransformRecursive(state.ghost.transform, head);

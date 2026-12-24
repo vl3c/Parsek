@@ -538,11 +538,13 @@ namespace Parsek
         }
 
         /// <summary>Pure: the saved heading of a turbine that is not folded, as x, y, z, w; false for one
-        /// that never turned (the identity it starts with) or cannot be read.</summary>
+        /// that never turned (the identity it starts with) or cannot be read. Stock saves a Quaternion field
+        /// as "(x, y, z, w)" (<c>BaseField.GetStringValue</c>).</summary>
         internal static bool TryReadTurbineHeading(ConfigNode saved, out float[] heading)
         {
             heading = null;
-            string[] items = saved.GetValue("savedRotation")?.Split(',');
+            string[] items = saved.GetValue("savedRotation")?.Split(
+                new[] { '(', ')', ',', ' ' }, StringSplitOptions.RemoveEmptyEntries);
             if (saved.GetValue("deployState") == "RETRACTED" || items == null || items.Length != 4) return false;
             var q = new float[4];
             float length = 0f;

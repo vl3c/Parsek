@@ -236,7 +236,7 @@ namespace Parsek
 
         /// <summary>
         /// <c>USModuleGreeble.OnStart</c>: details that show while switched on and, on a part that checks its
-        /// bottom node, while something hangs on it. The first of several nodes that the part has decides. A
+        /// bottom node, while something hangs on it. The last of several nodes that the part has decides. A
         /// node the part has no longer (another shape's) does not count.
         /// </summary>
         private static void AddDetails(
@@ -247,9 +247,7 @@ namespace Parsek
                 foreach (string node in (config.GetValue("BottomNodeName") ?? string.Empty).Split(SemicolonOnly))
                 {
                     bool? attached = IsAttached(snapshotPart, node.Trim());
-                    if (!attached.HasValue) continue;
-                    shown = attached.Value;
-                    break;
+                    if (attached.HasValue) shown = attached.Value;
                 }
             AddShown(plan, UsGreeble, config.GetValue("GreebleTransform"), shown, true);
         }

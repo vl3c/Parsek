@@ -171,18 +171,18 @@ namespace Parsek.Tests
         }
 
         [Theory]
-        [InlineData("EXTENDED", "0,0.7071068,0,0.7071068", true)]
-        [InlineData("BROKEN", "0,0.7071068,0,0.7071068", true)]
-        [InlineData("RETRACTED", "0,0.7071068,0,0.7071068", false)]
-        [InlineData("EXTENDED", "0,0,0,1", false)]
-        [InlineData("EXTENDED", "0,0,0,0", false)]
-        [InlineData("EXTENDED", "0,0,1", false)]
+        [InlineData("EXTENDED", "(0, 0.707106769, 0, 0.707106769)", true)]
+        [InlineData("BROKEN", "(0, 0.707106769, 0, 0.707106769)", true)]
+        [InlineData("RETRACTED", "(0, 0.707106769, 0, 0.707106769)", false)]
+        [InlineData("EXTENDED", "(0, 0, 0, 1)", false)]
+        [InlineData("EXTENDED", "(0, 0, 0, 0)", false)]
+        [InlineData("EXTENDED", "(0, 0, 1)", false)]
         [InlineData("EXTENDED", null, false)]
         public void AnUnfoldedTurbine_KeepsItsHeading(string state, string rotation, bool turned)
         {
             string saved = $"name={Turbine}|deployState={state}" + (rotation == null ? "" : "|savedRotation=" + rotation);
             Assert.Equal(turned, GhostVisualBuilder.TryReadTurbineHeading(Node("MODULE", saved), out float[] q));
-            Assert.Equal(turned ? 0.7071068f : (float?)null, q?[1]);
+            Assert.Equal(turned ? 0.707106769f : (float?)null, q?[1]);
         }
 
         // ------------------------------------------------------------- the recorders
@@ -341,6 +341,9 @@ namespace Parsek.Tests
         // A part without the node shows its details.
         [InlineData("True", "top, 2", false)]
         [InlineData("True", "bottom, 3, mesh", false)]
+        // Of several nodes the last one named decides.
+        [InlineData("True", "other, 3|bottom, -1", true)]
+        [InlineData("True", "other, -1|bottom, 3", false)]
         public void Details_ShowWhileSomethingHangsBelow(string active, string nodes, bool hidden)
         {
             ConfigNode saved = Part(Node("MODULE", "name=USModuleGreeble|IsActive=" + active));
