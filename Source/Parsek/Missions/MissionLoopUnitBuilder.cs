@@ -436,7 +436,7 @@ namespace Parsek
                 StationLockFocus routeFocus = trip?.DestinationFocus ?? StationLockFocus.None;
                 ConstraintExtraction extraction = ExtractPeriodicityConstraints(
                     view, compRoots, committed, mission.ExcludedIntervalKeys, bodyInfo,
-                    mission.SpanStartFloorUT, routeFocus, supersedes, mission.RouteHiddenRecordingIds);
+                    mission.SpanStartFloorUT, routeFocus, supersedes, mission.RouteHiddenRecordingIds, settings.FollowsEarlierRules);
                 departureExtraction = extraction;
                 stationConstraintState = ClassifyStationConstraintState(extraction, out emittedStationPid);
                 // The lock is focused only when the extraction was: a cross-parent route keeps
@@ -451,7 +451,8 @@ namespace Parsek
                 // match leaves the extraction untouched.
                 var timingWindows = MissionMemberWindows.ComputeTimingMemberWindows(memberWindowByIndex, committed);
                 stationLock = StationPhaseLock.Apply(
-                    ref extraction, tree, timingWindows, committed, bodyInfo, bodyInfo as IStationGeometrySource, lockFocus);
+                    ref extraction, tree, timingWindows, committed, bodyInfo, bodyInfo as IStationGeometrySource, lockFocus,
+                    settings.FollowsEarlierRules);
                 if (settings.CountsFromItsAnchor && routeFocus.IsSet && !TimesByDestination(extraction, stationLock, trip))
                 {
                     // A loop that needs more than its two stations in place is read again without them.
@@ -1517,7 +1518,8 @@ namespace Parsek
             double spanStartFloorUT = -1.0,
             StationLockFocus rendezvousFocus = default(StationLockFocus),
             IReadOnlyList<RecordingSupersedeRelation> supersedes = null,
-            ICollection<string> hiddenRecordingIds = null)
+            ICollection<string> hiddenRecordingIds = null,
+            bool followsEarlierRules = false)
         {
             Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows = null;
             if (committed != null && bodyInfo != null)
@@ -1527,7 +1529,8 @@ namespace Parsek
                         MissionCountingFlight.BuildIndexById(committed, supersedes),
                         out _, out _, spanStartFloorUT, hiddenRecordingIds),
                     committed);
-            return MissionPeriodicity.ExtractConstraints(view, memberWindows, committed, bodyInfo, rendezvousFocus);
+            return MissionPeriodicity.ExtractConstraints(
+                view, memberWindows, committed, bodyInfo, rendezvousFocus, followsEarlierRules);
         }
 
         /// <summary>

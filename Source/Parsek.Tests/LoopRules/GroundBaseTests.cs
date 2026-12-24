@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Parsek.Logistics;
+using Parsek.Tests.Generators;
 using UnityEngine;
 using Xunit;
 
@@ -60,6 +61,33 @@ namespace Parsek.Tests.LoopRules
 
             Assert.Equal(there, Launches(after));
             Assert.True(Situations.Judge(after, RuleAudit.Run(after, 5)).Where(b => b.Rule == LoopRule.EdgeJump).All(b => b.Size < 0.03));
+        }
+
+        // As the game builds it, which knows the moons' own orbits: the whole flight turns to where the Mun is. And catches the
+        // ghost on its way when the player updates moved to another place, because the base is its ground from then on.
+        [Fact]
+        public void AFlightToAMunBase_TurnsToTheMun_AndARunUnderWayAtTheUpdateIsFinishedAsItWasStarted()
+        {
+            LoopFlight f = ForgedFlights.Play(world, "kerbin-ground-mun-base", false);
+            GhostPlaybackLogic.LoopUnit Unit(double trueFromUT)
+            {
+                f.Mission.LoopTrueWindowsFromUT = trueFromUT;
+                return MissionLoopUnitBuilder.Build(new List<Mission> { f.Mission }, f.Trees, f.Committed, 30.0, new MoonSystemBodies())
+                    .UnitsByOwner.Values.Single();
+            }
+            double run = f.Unit.SpanEndUT - f.Unit.SpanStartUT, updated = f.NowUT + 2.5 * run;
+
+            GhostPlaybackLogic.LoopUnit unit = Unit(f.NowUT);
+            Assert.IsType<MoonTurn>(unit.RelaunchSchedule?.LadderGrid);
+            Assert.InRange(LaunchTable.First(unit, 1).Single().UT, f.NowUT, f.NowUT + 7.0 * 3600.0);
+            Assert.Null(unit.EarlierRun);
+
+            unit = Unit(updated);
+            Assert.NotNull(unit.EarlierRun);
+            // 1.0.5 waited for nothing: it launched as it was switched on, and again as soon as it could.
+            Assert.Equal(f.NowUT, unit.EarlierRun.Unit.PhaseAnchorUT, 3);
+            Assert.InRange(unit.EarlierRun.UntilUT, updated, updated + unit.EarlierRun.Unit.CadenceSeconds);
+            Assert.InRange(LaunchTable.First(unit, 1).Single().UT, unit.EarlierRun.UntilUT - 0.01, double.MaxValue);
         }
 
         // catches: a base that has since been flown into orbit left out as if it still stood on the ground.

@@ -151,7 +151,8 @@ namespace Parsek
             IReadOnlyList<Recording> committed,
             IBodyInfo bodyInfo,
             IStationGeometrySource source,
-            StationLockFocus focus = default(StationLockFocus))
+            StationLockFocus focus = default(StationLockFocus),
+            bool followsEarlierRules = false)
         {
             var result = new StationLockResult
             {
@@ -215,7 +216,7 @@ namespace Parsek
                 for (int i = 0; i < docks.Count; i++)
                 {
                     if (IsSameStation(candidate.StationPid, candidate.StationGuid, docks[i])
-                        || StationLoopCancel.IsGroundMeeting(docks[i]))
+                        || (!followsEarlierRules && StationLoopCancel.IsGroundMeeting(docks[i])))
                         continue;
                     result.State = StationLockState.MultipleStations;
                     result.Reason = "the mission meets two different vessels (station pid=" +

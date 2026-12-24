@@ -490,7 +490,8 @@ namespace Parsek
             Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows,
             IReadOnlyList<Recording> committed,
             IBodyInfo bodyInfo,
-            StationLockFocus rendezvousFocus = default(StationLockFocus))
+            StationLockFocus rendezvousFocus = default(StationLockFocus),
+            bool followsEarlierRules = false)
         {
             var result = new ConstraintExtraction
             {
@@ -610,9 +611,10 @@ namespace Parsek
             }
 
             // 2a. A vessel that stood on the ground asks for that ground, which the ship's own landing usually asks for
-            //     already. A drive or a hop with no orbit in it waits for no ground and keeps its clock.
+            //     already. A drive or a hop with no orbit in it waits for no ground and keeps its clock. The run that was under
+            //     way when the timing changed (LaunchSettings.FollowsEarlierRules) is finished on the clock it started on.
             var baseGround = new Dictionary<string, double>(StringComparer.Ordinal);
-            if (earliestOrbitStartByBody.Count > 0)
+            if (earliestOrbitStartByBody.Count > 0 && !followsEarlierRules)
                 TakeOutGroundAnchors(vesselAnchors, selfPid, selfGuid, bodyInfo, committed, baseGround);
             foreach (var kv in baseGround)
                 if (!earliestSurfaceStartByBody.ContainsKey(kv.Key))
