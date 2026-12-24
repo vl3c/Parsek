@@ -9163,6 +9163,122 @@ namespace Parsek.Tests
                 });
         }
 
+        // ----- ksc-missing-part-loop: a looped craft made only of a part no install has -----
+        //
+        // The subject of KSG-1 (todo PAT-4). Two committed single-recording trees beside the
+        // Launch Pad, each 8 s long and looped every 10 s: "Removed Mod Probe", whose one part has
+        // a name no part config has, so its ghost can never be built, and "Ordinary Probe", which
+        // builds. Neither carries an end snapshot, so no real vessel comes of the first runs.
+
+        internal const string KscMissingPartLoopVesselName = "Removed Mod Probe";
+        internal const string KscMissingPartLoopRecordingId = "ksc-missing-part-loop-a";
+        internal const string KscOrdinaryLoopVesselName = "Ordinary Probe";
+        internal const string KscOrdinaryLoopRecordingId = "ksc-missing-part-loop-b";
+        internal const double KscMissingPartLoopDurationSeconds = 8.0;
+        internal const double KscMissingPartLoopPeriodSeconds = 10.0;
+
+        internal static RecordingBuilder KscMissingPartLoopRecording(double baseUT)
+            => KscLoopedProbe(baseUT, KscMissingPartLoopRecordingId, KscMissingPartLoopVesselName,
+                SpawnControlTargetLat, ship => ship.AddPart(SpawnMissingPartPartName));
+
+        internal static RecordingBuilder KscOrdinaryLoopRecording(double baseUT)
+            => KscLoopedProbe(baseUT, KscOrdinaryLoopRecordingId, KscOrdinaryLoopVesselName,
+                SpawnControlOverlapLat, null);
+
+        private static RecordingBuilder KscLoopedProbe(
+            double baseUT, string id, string vesselName, double lat, Action<VesselSnapshotBuilder> onlyParts)
+        {
+            double t0 = baseUT + SpawnControlTargetStartOffsetSeconds;
+            double tEnd = t0 + KscMissingPartLoopDurationSeconds;
+            var b = new RecordingBuilder(vesselName)
+                .WithRecordingId(id)
+                .WithRecordedVesselGuid(ScenarioWriter.DeriveVesselLaunchGuid(id))
+                .WithDefaultRotation(KscRotX, KscRotY, KscRotZ, KscRotW)
+                .WithSegmentPhase("surface")
+                .WithLoopPlayback(true, KscMissingPartLoopPeriodSeconds)
+                .WithRecordingGroup("Synthetic");
+            for (int i = 0; i <= 8; i++)
+                b.AddPoint(t0 + i * (KscMissingPartLoopDurationSeconds / 8), lat,
+                    SpawnControlTargetLon, SpawnControlTargetAlt);
+            b.AddTrackSection(
+                SegmentEnvironment.SurfaceStationary, ReferenceFrame.Absolute,
+                TrackSectionSource.Active, t0, tEnd, sampleRateHz: 1.0f);
+            b.WithTerminalState((int)TerminalState.Landed);
+            b.WithTerrainHeightAtEnd(SpawnControlTargetAlt - 2.0);
+            uint pid = ScenarioWriter.DeriveVesselPersistentId(id);
+            VesselSnapshotBuilder ship = onlyParts == null
+                ? VesselSnapshotBuilder.ProbeShip(vesselName, pid: pid)
+                : new VesselSnapshotBuilder().WithName(vesselName).WithPersistentId(pid);
+            onlyParts?.Invoke(ship);
+            b.WithGhostVisualSnapshot(ship
+                .WithLaunchGuid(ScenarioWriter.DeriveVesselLaunchGuid(id))
+                .AsLanded(lat, SpawnControlTargetLon, SpawnControlTargetAlt));
+            return b;
+        }
+
+        [Fact]
+        public void KscMissingPartLoop_OneProbeCannotBeBuilt_BothLoopWithAGap_AndTheLaneReadsTheProductsLine()
+        {
+            const double saveUT = 21.16;
+            Recording gone = MaterializeSpawnSafetyRecording(
+                KscMissingPartLoopRecording(saveUT), KscMissingPartLoopRecordingId);
+            Recording ordinary = MaterializeSpawnSafetyRecording(
+                KscOrdinaryLoopRecording(saveUT), KscOrdinaryLoopRecordingId);
+
+            ConfigNode part = Assert.Single(gone.GhostVisualSnapshot.GetNodes("PART"));
+            Assert.Equal(SpawnMissingPartPartName, part.GetValue("name"));
+            Assert.DoesNotContain(ordinary.GhostVisualSnapshot.GetNodes("PART"),
+                p => p.GetValue("name") == SpawnMissingPartPartName);
+            foreach (Recording rec in new[] { gone, ordinary })
+            {
+                Assert.Null(rec.VesselSnapshot);
+                Assert.True(GhostPlaybackEngine.ShouldLoopPlayback(rec));
+                Assert.True(ParsekKSC.ShouldShowInKSC(rec));
+                double duration = GhostPlaybackEngine.EffectiveLoopDuration(rec);
+                Assert.Equal(KscMissingPartLoopDurationSeconds, duration, 3);
+                Assert.False(GhostPlaybackLogic.IsOverlapLoop(KscMissingPartLoopPeriodSeconds, duration));
+            }
+
+            var logLines = new List<string>();
+            ParsekLog.TestSinkForTesting = line => logLines.Add(line);
+            try
+            {
+                ParsekKSC.RememberFailedKscGhostBuild(new PlaybackEntryFailurePause(), 0, gone, 3);
+                string spec = File.ReadAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
+                    "..", "..", "..", "..", "..", "harness", "scenarios",
+                    "KSG-1-looped-craft-of-a-missing-part.toml"));
+                Match pin = Regex.Match(spec, "\"(Ghost #[^\r\n]*its build made no ghost[^\r\n]*)\",");
+                Assert.True(pin.Success, "the lane pins the memo's line");
+                Assert.Matches(pin.Groups[1].Value.Replace("\\\\", "\\"), Assert.Single(logLines));
+            }
+            finally
+            {
+                ParsekLog.ResetTestOverrides();
+            }
+        }
+
+        /// <summary>
+        /// Injects the <c>ksc-missing-part-loop</c> preset behind <c>KSG-1</c>:
+        /// <see cref="KscMissingPartLoopRecording"/> and <see cref="KscOrdinaryLoopRecording"/> as two
+        /// committed single-recording trees, no RewindPoint sidecar. Same env contract and guarded
+        /// purge as every sibling injector.
+        /// </summary>
+        [Trait("Category", "Manual")]
+        [InjectTargetFact("ksc-missing-part-loop-fixture")]
+        public void InjectKscMissingPartLoop()
+        {
+            InjectSingleSubjectPreset("ksc-missing-part-loop-fixture",
+                (writer, baseUT) => writer
+                    .AddRecordingAsTree(KscMissingPartLoopRecording(baseUT))
+                    .AddRecordingAsTree(KscOrdinaryLoopRecording(baseUT)),
+                content =>
+                {
+                    Assert.Contains("vesselName = " + KscMissingPartLoopVesselName, content);
+                    Assert.Contains("vesselName = " + KscOrdinaryLoopVesselName, content);
+                    Assert.Contains("loopPlayback = True", content);
+                });
+        }
+
         // ----- future-recording-map: one recording that starts well after the save's clock -----
         //
         // The subject of FRM-1-future-recording-draws-nothing-early (todo

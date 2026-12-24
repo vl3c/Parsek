@@ -225,6 +225,8 @@ RP_SIDECAR_BY_PRESET = {
     "spawn-missing-part": None,
     # TSS-4's lander on Mun ground below zero altitude: one committed tree, no RP.
     "spawn-below-zero": None,
+    # KSG-1's two looped probes by the pad, one of a part no install has: two trees, no RP.
+    "ksc-missing-part-loop": None,
     # FRM-1's one recording that starts after the save's clock: one committed tree, no RP.
     "future-recording-map": None,
     # FRM-2's ghost that leaves its parking orbit: one committed tree, no RP.

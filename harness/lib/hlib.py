@@ -598,6 +598,15 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # InjectSpawnBelowZero`. No RP.
                                         # Consumer: TSS-4-lander-below-zero-altitude-ground.
                                         "spawn-below-zero",
+                                        # ksc-missing-part-loop: TWO committed
+                                        # single-recording trees by the Launch
+                                        # Pad, 8 s long and looped every 10 s
+                                        # from 1 s after the save's clock: one
+                                        # made only of a part no install has,
+                                        # one ordinary probe. `--filter
+                                        # InjectKscMissingPartLoop`. No RP.
+                                        # Consumer: KSG-1-looped-craft-of-a-missing-part.
+                                        "ksc-missing-part-loop",
                                         # future-recording-map: ONE committed,
                                         # NON-looped single-recording tree
                                         # opening 600 s after the save's
