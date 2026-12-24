@@ -406,7 +406,8 @@ namespace Parsek
         /// The route Watch's candidate members: the route-owned backing mission's trimmed
         /// member windows, clipped at its span floor (a mining start) the way
         /// <see cref="MissionLoopUnitBuilder"/> clips the loop unit it draws, so a member that
-        /// ends before the floor (the launch of a mining-start route) is never a target. Pure.
+        /// ends before the floor (the launch of a mining-start route) is never a target, nor a
+        /// recording the route hides (<see cref="Mission.RouteHiddenRecordingIds"/>). Pure.
         /// </summary>
         internal static Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> ComputeRouteWatchMemberWindows(
             Mission backing, MissionThroughLineView view, List<MissionCompositionNode> compRoots,
@@ -414,7 +415,7 @@ namespace Parsek
         {
             return MissionMemberWindows.ComputeTrimmedMemberWindows(
                 view, compRoots, committed, backing.ExcludedIntervalKeys,
-                null, out _, out _, backing.SpanStartFloorUT);
+                null, out _, out _, backing.SpanStartFloorUT, backing.RouteHiddenRecordingIds);
         }
 
         /// <summary>

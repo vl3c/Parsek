@@ -27,8 +27,10 @@ namespace Parsek
         /// the whole vessel, so each member keeps its full range. A positive
         /// <paramref name="spanStartFloorUT"/> (a mining-site route's start,
         /// <see cref="Mission.SpanStartFloorUT"/>) also clips every window to start at or after
-        /// it, dropping a member that ends at or before it; -1 clips nothing. Pure: no Unity, no
-        /// shared state.
+        /// it, dropping a member that ends at or before it; -1 clips nothing. The recordings of
+        /// <paramref name="hiddenRecordingIds"/> (<see cref="Mission.RouteHiddenRecordingIds"/>)
+        /// are never members: a hole in their vessel's window, which leaves the vessel's other
+        /// recordings and their windows as they are. Pure: no Unity, no shared state.
         /// </summary>
         internal static Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> ComputeTrimmedMemberWindows(
             MissionThroughLineView view,
@@ -38,7 +40,8 @@ namespace Parsek
             Dictionary<string, int> indexById,
             out int vesselWindowCount,
             out int skippedNotCommitted,
-            double spanStartFloorUT = -1.0)
+            double spanStartFloorUT = -1.0,
+            ICollection<string> hiddenRecordingIds = null)
         {
             var memberWindowByIndex = new Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow>();
             vesselWindowCount = 0;
@@ -61,7 +64,8 @@ namespace Parsek
                 for (int i = 0; i < members.Count; i++)
                 {
                     string id = members[i];
-                    if (string.IsNullOrEmpty(id))
+                    if (string.IsNullOrEmpty(id)
+                        || (hiddenRecordingIds != null && hiddenRecordingIds.Contains(id)))
                         continue;
                     if (!indexById.TryGetValue(id, out int idx))
                     {

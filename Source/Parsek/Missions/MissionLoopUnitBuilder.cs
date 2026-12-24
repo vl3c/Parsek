@@ -258,7 +258,8 @@ namespace Parsek
             //      exclusions every window spans the whole vessel (no behavior change).
             var memberWindowByIndex = MissionMemberWindows.ComputeTrimmedMemberWindows(
                 view, compRoots, committed, mission.ExcludedIntervalKeys, indexById,
-                out int vesselWindowCount, out int skippedNotCommitted, mission.SpanStartFloorUT);
+                out int vesselWindowCount, out int skippedNotCommitted, mission.SpanStartFloorUT,
+                mission.RouteHiddenRecordingIds);
 
             // M-MIS-8: merge the included cross-tree PARTNER-JOURNEY members (the docked stretch
             // + the partner's post-undock offshoot, derived from the foreign controller's tree
@@ -462,7 +463,7 @@ namespace Parsek
                 StationLockFocus routeFocus = StationPhaseLock.RouteFocusFor(mission);
                 ConstraintExtraction extraction = ExtractPeriodicityConstraints(
                     view, compRoots, committed, mission.ExcludedIntervalKeys, bodyInfo,
-                    mission.SpanStartFloorUT, routeFocus);
+                    mission.SpanStartFloorUT, routeFocus, mission.RouteHiddenRecordingIds);
                 departureExtraction = extraction;
                 stationConstraintState = ClassifyStationConstraintState(extraction, out emittedStationPid);
                 // The lock is focused only when the extraction was: a cross-parent route keeps
@@ -3431,14 +3432,15 @@ namespace Parsek
             ICollection<string> excludedIntervalKeys,
             IBodyInfo bodyInfo,
             double spanStartFloorUT = -1.0,
-            StationLockFocus rendezvousFocus = default(StationLockFocus))
+            StationLockFocus rendezvousFocus = default(StationLockFocus),
+            ICollection<string> hiddenRecordingIds = null)
         {
             Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows = null;
             if (committed != null && bodyInfo != null)
                 memberWindows = MissionMemberWindows.ComputeTimingMemberWindows(
                     MissionMemberWindows.ComputeTrimmedMemberWindows(
                         view, compRoots, committed, excludedIntervalKeys, null,
-                        out _, out _, spanStartFloorUT),
+                        out _, out _, spanStartFloorUT, hiddenRecordingIds),
                     committed);
             return MissionPeriodicity.ExtractConstraints(view, memberWindows, committed, bodyInfo, rendezvousFocus);
         }
@@ -3510,6 +3512,7 @@ namespace Parsek
                     AppendRouteWayBack(sb, m);
                     AppendRouteNextStation(sb, m, bodyInfo);
                     AppendHiddenPartDigest(sb, m, ic);
+                    AppendHiddenRecordingDigest(sb, m);
                     // Sorted + joined so set order never perturbs the signature. The interval-level
                     // trim keys (ExcludedIntervalKeys) drive the unit's members + span, so fold
                     // them in (a start/end-trim change must rebuild).
@@ -3649,6 +3652,17 @@ namespace Parsek
                 sb.Append('~');
             }
             sb.Append('|');
+        }
+
+        // The recordings a route-owned mission keeps out of its loop (RouteHiddenRecordingIds), sorted.
+        // Nothing for a mission that hides none, which keeps its signature byte-identical.
+        private static void AppendHiddenRecordingDigest(System.Text.StringBuilder sb, Mission mission)
+        {
+            if (mission.RouteHiddenRecordingIds == null || mission.RouteHiddenRecordingIds.Count == 0)
+                return;
+            var ids = new List<string>(mission.RouteHiddenRecordingIds);
+            ids.Sort(StringComparer.Ordinal);
+            sb.Append("HR:").Append(string.Join(",", ids)).Append('|');
         }
 
         /// <summary>

@@ -459,6 +459,7 @@ namespace Parsek.Tests.Logistics
                 "the dock at C must stay in the loop, got span end " + unit.SpanEndUT);
             foreach (string id in new[] { "stack1", "stack2" })
                 Assert.Equal(new HashSet<uint> { 10, 11, 12 }, mission.RouteHiddenPartPidsByRecordingId[id]);
+            Assert.False(members.Contains("stationB"), "the station's leg between its two docks must not draw");
             Assert.False(members.Contains("stationB2"), "the station's leg after the last undock at B must not draw");
         }
 

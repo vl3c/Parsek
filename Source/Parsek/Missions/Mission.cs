@@ -78,6 +78,12 @@ namespace Parsek
         // the transporter, not the station it docked to. Null = hide nothing.
         public Dictionary<string, HashSet<uint>> RouteHiddenPartPidsByRecordingId;
 
+        // Route-owned backing missions only (never saved): recordings the loop does not hold
+        // although their vessel's window covers them. A station the ship docks at twice keeps one
+        // vessel line over both docked stretches, and its own leg between them is not drawn
+        // (RouteBackingMission.ComputeIntermediateStopRender). Null = none.
+        public HashSet<string> RouteHiddenRecordingIds;
+
         // Route-owned backing missions only (never saved): the orbital station a supply route
         // starts docked at (a Stop start or a mid-tree docked origin), and the recorded undock
         // that starts its loop. The loop-unit build reads that station against the orbit it was
