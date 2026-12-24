@@ -29,6 +29,10 @@ namespace Parsek
                 ReaimMissionPlan plan = launch.Reaim.Value;
                 if (plan.LandingTurnEligible)
                     plan.LandingHold.WindowOffsetSeconds = schedule.Paths.ArrivalOffsetSeconds;
+                if (plan.DepartureTurnNoRoomBeforeFirst)
+                    plan.DepartureTurnNoRoomBeforeFirst = !OrbitDepartureTurn.FirstCopyHasRoom(
+                        launch.PhaseAnchorUT + schedule.Paths.DepartureOffsetSeconds(0), request.SpanEndUT,
+                        request.Bodies.RotationPeriod(plan.LaunchBody));
                 launch.Reaim = plan;
             }
             if (!SuppressLogging)
@@ -81,6 +85,7 @@ namespace Parsek
             double part = Math.Min(1.0, spare / (2.0 * shift + longer));
             if (!(part > 0.0) || !(shift * part >= step))
                 return "no-room";
+            double earlier = launch.PhaseAnchorUT - (spins && !TurnsInPlace(plan) ? day : 0.0) - request.LaunchNotBeforeUT;
             terms = new WindowPathTerms
             {
                 Launch = from, Target = to, RootMu = mu,
@@ -91,7 +96,7 @@ namespace Parsek
                 // The longer way of a dear window may take what the others leave.
                 MaxLaterSeconds = spare - 2.0 * shift * part,
                 MayLeave = plan.MayLeaveTheSun,
-                FirstMaxEarlierSeconds = Math.Max(0.0, launch.PhaseAnchorUT - (spins && !TurnsInPlace(plan) ? day : 0.0) - request.ReferenceUT),
+                FirstMaxEarlierSeconds = request.LaunchNotBeforeUT > request.ReferenceUT ? earlier : Math.Max(0.0, earlier),
             };
             return null;
         }

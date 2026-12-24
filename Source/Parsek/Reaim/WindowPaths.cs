@@ -44,8 +44,9 @@ namespace Parsek.Reaim
         /// <summary>How far from the even step a window may leave, and how much longer than recorded it may fly,
         /// before two launches of the unit would meet.</summary>
         internal double MaxShiftSeconds, MaxLaterSeconds;
-        /// <summary>How much earlier than the even step window 0 may leave (not negative): the loop's first
-        /// launch comes after the recorded flight.</summary>
+        /// <summary>How much earlier than the even step window 0 may leave: the loop's first launch comes after
+        /// the switch-on and the recorded flight. Negative where that step itself is over by then and the
+        /// window leaves at least that much later.</summary>
         internal double FirstMaxEarlierSeconds;
         /// <summary>The recorded flight went so fast that it would have left the Sun, so a window may too
         /// (<see cref="ReaimMissionPlan.MayLeaveTheSun"/>).</summary>
@@ -170,6 +171,17 @@ namespace Parsek.Reaim
             return path;
         }
 
+        /// <summary>True when the window before these, whose even step is over, still has a path near the recorded
+        /// flight time that leaves in time: a loop switched on now flies that one first.</summary>
+        internal bool WindowBeforeIsOpen()
+        {
+            WindowPathTerms before = Terms;
+            before.FirstDepartureUT -= Terms.SynodicSeconds;
+            before.FirstMaxEarlierSeconds -= Terms.SynodicSeconds;
+            return before.FirstMaxEarlierSeconds < 0.0 && -before.FirstMaxEarlierSeconds <= Terms.MaxShiftSeconds
+                && For(before).At(0).Kind == WindowPathKind.NearTheRecordedTime;
+        }
+
         private WindowPath Settle(long window)
         {
             double nominal = Terms.FirstDepartureUT + window * Terms.CadenceSeconds;
@@ -179,8 +191,9 @@ namespace Parsek.Reaim
             var path = new WindowPath { Cheapest = cheapest, Allowed = AllowedCost(cheapest, RecordedExtraCost()) };
 
             int mostLater = Steps(Terms.MaxShiftSeconds, Terms.StepSeconds);
-            int mostEarlier = window == 0
-                ? Math.Min(mostLater, Steps(Terms.FirstMaxEarlierSeconds, Terms.StepSeconds)) : mostLater;
+            int mostEarlier = window != 0 ? mostLater
+                : Terms.FirstMaxEarlierSeconds < 0.0 ? -Steps(Terms.StepSeconds - Terms.FirstMaxEarlierSeconds, Terms.StepSeconds)
+                : Math.Min(mostLater, Steps(Terms.FirstMaxEarlierSeconds, Terms.StepSeconds));
             int near = Steps(NearTime * Terms.RecordedFlightSeconds, timeStep);
             int longest = Steps(Terms.MaxLaterSeconds, timeStep);
             var room = new Search(this, nominal, Terms.RecordedFlightSeconds, Terms.StepSeconds, timeStep, true);
