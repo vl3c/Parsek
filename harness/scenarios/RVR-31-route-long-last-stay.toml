@@ -1,0 +1,120 @@
+schema = 1
+id = "RVR-31-route-long-last-stay"
+tier = "operator"
+# RVR-31: A SUPPLY ROUTE WHOSE SHIP STAYED DOCKED AT ITS LAST STOP LONGER THAN THE DRIVE TO IT
+# STILL REACHES THAT STOP (todo ROUTE-LONG-LAST-STAY-CUTS-HOP). NEVER FLOWN.
+#
+# THE BUG. The loop of a route is cut at the undock that ends the last stay. That undock was
+# picked as the one nearest the last dock on either side, so with a last stay longer than the hop
+# the pick was the undock the hop STARTED from: the hop was cut, every run took the fuel at rover B
+# and never delivered any to rover A, with no message.
+#
+# THE HOST. RVR-27's `rover-relay-c-recorded` (what it is: RVR-7's header) with the
+# `long-last-stay` preset (`LongLastStayLaneTests.LengthenLastStay`). As recorded, rover C drives
+# 61.64 s from B to A and stays docked there 61.14 s. The preset lets the docked pair stand 20 s
+# longer: every recording time after its last standing sample moves by 20 s, in the save and in the four
+# recordings that hold one. No sample, part event or cargo number changes.
+#   recorded UT          111.44 launch  155.82..212.54 docked at B  274.18 dock at A
+#   undock at A          335.32 -> 355.32, so the stay is 81.14 s
+#   end of the flight    375.64 -> 395.64, still before the save's clock (410.40)
+# The three rovers' own lastUT, lct and travel record in the save move with it.
+#
+# THE DRIVE. RVR-27's: create, send once at P, two jumps. Its numbers hold, because a run ends at
+# the last dock: the run is 162.74 s recorded and 116.02 s without the docked wait at B beyond
+# 10 s. P + 49 reads the pickup (it comes at P + 44.38), P + 120 the delivery (P + 116.02).
+# Rover A stands at 200 of 400 LiquidFuel with three free slots, so the 200 and the four items fit.
+#
+# RED ON THE UNFIXED CODE. Its loop ends at 227.76, 46 s before the dock at A, so
+# `MissionLoopUnit ... spanDur=162.74` has no line (it reads 116.3), `delivered=1` and
+# `Delivery write ... dest=A` never come, and rover A reads 200 instead of 400. With only the old
+# pick put back, today's create refuses the route (`origin-span-mismatch`), which reds the create
+# step. RVR-7, RVR-9 and RVR-27 stay green on it: their stay is 0.5 s shorter than the hop.
+# Proof with no game: `LongLastStayLaneTests` (the preset, the drive, these patterns, the old pick).
+#
+# FAST-LANE CHECKLIST: 1 reuse, no: the flight needs a save of its own. 2 explicit-UT jumps only.
+# 3 no dwell. 4, 5, 10 no burn, coast or canopy. 6 no retry. 7 recordings 10..10. 8 the tier by its
+# first measured time. 9 flight_efficiency.py owed after the first green flight.
+description = "RVR-31: on rover-relay-c-recorded with its docked stay at rover A made 20 s longer than recorded (81.14 s after a 61.64 s drive), create the two-stop relay route and send it once. The loop ends at the dock at A, and in one run the fuel is picked up at rover B (200 to 45.6) and delivered to rover A (200 to 400)."
+instanceProfile = "stock-minimal"
+tags = ["seam-verbs", "logistics", "route-create", "route-pickup", "route-delivery",
+        "recorded-fixture", "injected-recordings", "pending-flight", "RVR-31"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/rover-relay-c-recorded"
+injectedRecordings = "long-last-stay"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                    expect = "OK" },
+  { cmd = "DiscardTree",                                                      expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
+  { cmd = "SealSlot",     args = { tree = "88c012a6eed94bf09ff73397a4a31410" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand", args = { action = "create", tree = "88c012a6eed94bf09ff73397a4a31410", name = "relay-c" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand", args = { action = "send-once", route = "relay-c" },  expect = "OK", budget = 120 },
+  { cmd = "MissionMark",  args = { label = "rvr31-sent" }, label = "act",      expect = "OK" },
+  # Docked at B: the pickup is flown.
+  { cmd = "TimeJump",     args = { ut = "${act.ut+49}" },                     expect = "OK", budget = 300 },
+  { cmd = "MissionMark",  args = { label = "rvr31-docked" },                  expect = "OK" },
+  { cmd = "ListHandles",  args = { kind = "routes" },                         expect = "OK" },
+  # 4 s after the dock at A.
+  { cmd = "TimeJump",     args = { ut = "${act.ut+120}" },                    expect = "OK", budget = 300 },
+  { cmd = "MissionMark",  args = { label = "rvr31-delivered" },               expect = "OK" },
+  { cmd = "ListHandles",  args = { kind = "routes" },                         expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "90564594", resources = "LiquidFuel", expect = "LiquidFuel:45.6", tolerance = "0.01" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "4280917262", resources = "LiquidFuel", expect = "LiquidFuel:400", tolerance = "0.01" }, expect = "OK" },
+  { cmd = "SaveGame",                                                         expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                     expect = "OK" },
+]
+
+[dimensionsCovered]
+# Boot facts only until the first green flight (the H35 claim-is-not-gate rule).
+D14 = ["sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 10, max = 10 }
+
+[expectations.logContracts]
+required  = [
+  "loadgame complete scene=FLIGHT save=.* game-loaded=true expected=Flight",
+  # The route is built from the longer stay: its last undock is the moved one.
+  "Built route id=[0-9a-f]{8} [^\\r\\n]*tree=88c012a6eed94bf09ff73397a4a31410 [^\\r\\n]*undockUT=355\\.3[0-9]* dockUT=274\\.18[0-9]* [^\\r\\n]*stops=2 ",
+  "routecommand complete action=create tree=88c012a6eed94bf09ff73397a4a31410 route=[0-9a-f]{32} name='relay-c' status=Paused [^\\r\\n]*stops=2 ",
+  # The loop runs from the launch to the dock at A. The unfixed code ends it at 227.76.
+  "MissionLoopUnit: mission='relay-c' tree=88c012a6eed94bf09ff73397a4a31410 members=3 foreignMembers=0 skipped=0 span=\\[111\\.4[0-9]*,274\\.1[78][0-9]*\\] spanDur=162\\.7[0-9]* [^\\r\\n]*cadence=116\\.0[12]",
+  # One run: the pickup at B, then the delivery at A.
+  "(?s)MISSIONMARK label=rvr31-docked (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='relay-c' status=Active completed=0 skipped=0 [^\\r\\n]* dispatched=1 debited=0 pickedUp=1 delivered=0 ",
+  "(?s)MISSIONMARK label=rvr31-delivered (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='relay-c' status=Paused completed=1 skipped=0 [^\\r\\n]* dispatched=1 debited=0 pickedUp=1 delivered=1 ",
+  "Origin debit: route=\\S+ origin=B pid=90564594 resource=LiquidFuel requested=154\\.(?:4|39999)[0-9]* debited=154\\.(?:4|39999)[0-9]* tankBefore=200 tankAfter=45\\.[56][0-9]* ",
+  "Delivery write: route=\\S+ dest=A pid=4280917262 resource=LiquidFuel requested=200 written=200 tankBefore=200 tankAfter=400 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "routecommand rejected",
+  "BLOCKED kind=",
+  "a stop is outside the loop",
+]
+
+[expectations.routes]
+# Report-only (no `gating` key) until a reading run matches every window.
+count    = { min = 1, max = 1 }
+dormant  = { min = 0, max = 0 }
+stops    = { min = 2, max = 2 }
+completedCycles = { min = 1, max = 1 }
+skippedCycles   = { min = 0, max = 0 }
+statuses = { Paused = { min = 1, max = 1 } }
+
+[runtime]
+budgetSeconds = 1200
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

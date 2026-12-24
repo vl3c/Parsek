@@ -9,7 +9,9 @@ namespace Parsek.InGameTests
     /// Live half of <see cref="LiveGhostReentryFx"/>: samples every live flight-scene ghost on
     /// consecutive rendered frames for up to <see cref="MaxWaitSeconds"/> of real time,
     /// re-derives the reentry intensity the engine aims at for it, and checks that a hot ghost
-    /// is lit. Passes on the first lit hot sample with no defect run; skips when no live ghost
+    /// is lit. The engine draws a ghost's effects only near the ship or while it is watched, so the
+    /// cell first watches a hot ghost (the batch start has just ended any watch) and leaves it at
+    /// the end. Passes on the first lit hot sample with no defect run; skips when no live ghost
     /// was hot in the window (a lane that pins <c>passed=1</c> reds then).
     /// </summary>
     public class LiveGhostReentryFxInGameTests
@@ -19,6 +21,7 @@ namespace Parsek.InGameTests
 
         internal const float MaxWaitSeconds = 8f;
         internal const int NoGhostGiveUpFrames = 60;
+        internal const int WatchWaitFrames = 120;
 
         private sealed class Run
         {
@@ -37,6 +40,53 @@ namespace Parsek.InGameTests
                 yield break;
             }
 
+            int watched = -1;
+            float searchStarted = Time.realtimeSinceStartup;
+            while (watched < 0 && Time.realtimeSinceStartup - searchStarted < MaxWaitSeconds)
+            {
+                yield return new WaitForEndOfFrame();
+                if (ParsekFlight.Instance != flight || flight.Engine == null) break;
+                watched = FindHotGhost(flight.Engine);
+            }
+            if (watched >= 0)
+            {
+                flight.EnterWatchMode(watched);
+                for (int f = 0; f < WatchWaitFrames && !IsWatching(flight, watched); f++)
+                    yield return null;
+                ParsekLog.Info(Tag, "LiveGhostReentryFx watch ghost=#" + watched.ToString(IC)
+                    + " watching=" + (IsWatching(flight, watched) ? "true" : "false"));
+            }
+
+            try
+            {
+                yield return SampleHotGhosts(flight);
+            }
+            finally
+            {
+                if (ParsekFlight.Instance == flight && flight.IsWatchingGhost)
+                    flight.ExitWatchMode();
+            }
+        }
+
+        private static bool IsWatching(ParsekFlight flight, int index)
+            => flight != null && flight.IsWatchingGhost && flight.WatchedRecordingIndex == index;
+
+        private static int FindHotGhost(GhostPlaybackEngine engine)
+        {
+            foreach (KeyValuePair<int, GhostPlaybackState> kv in engine.ghostStates)
+            {
+                GhostPlaybackState state = kv.Value;
+                if (state == null || state.ghost == null || !state.ghost.activeInHierarchy
+                    || !state.positionedThisFrame)
+                    continue;
+                if (TryRawIntensity(state, out float raw) && LiveGhostReentryFx.IsHot(raw, false))
+                    return kv.Key;
+            }
+            return -1;
+        }
+
+        private static IEnumerator SampleHotGhosts(ParsekFlight flight)
+        {
             var runs = new Dictionary<int, Run>();
             var vessels = new SortedSet<string>(System.StringComparer.Ordinal);
             var failures = new List<string>();
@@ -69,7 +119,7 @@ namespace Parsek.InGameTests
                         if (!TryRawIntensity(state, out float raw)) continue;
                         inAtmosphere++;
                         if (raw > maxRaw) maxRaw = raw;
-                        if (!LiveGhostReentryFx.IsHot(raw, suppressed)) continue;
+                        if (!LiveGhostReentryFx.IsHot(raw, suppressed || state.visualFxSuppressed)) continue;
                         hot++;
                         vessels.Add(state.vesselName ?? "?");
                         ReentryFxInfo info = state.reentryFxInfo;

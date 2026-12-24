@@ -10,10 +10,14 @@ Not released yet.
 
 ### Ghosts
 
+- **A ship you flew on after its replay, then docked to later, no longer appears twice** after a
+  rewind to before that dock. (RESIDUALS-OF-ENTRIES-ARCHIVED)
 - **The Trajectories mod is off in a Watch and in a Mission Rewatch,** its button and keys too,
   and comes back afterwards as you had it. (TRAJECTORIES-OFF-IN-WATCH)
 - **With HullcamVDS Continued, V also steps through the cameras on the ship you watch,** in a
   Watch and in a Mission Rewatch. (HULLCAM-CAMERAS-IN-WATCH)
+- **V also puts you in the cockpit of a crewed ship you watch,** with the flight outside the
+  windows and every kerbal in the seat they had at that moment. (IVA-VIEW-IN-WATCH)
 - **A looped or route ship that flies more or fewer laps than recorded now lands on its place,**
   after a wait in orbit; a stage that cannot is not drawn. (LOOP-EXTRA-LAPS-MOVE-A-LATER-LANDING)
 - **Looping one piece of a flight no longer shows a second ghost of the ship** beside the real one
@@ -22,12 +26,14 @@ Not released yet.
   a flight whose part mod you removed no longer stutters the Space Center. (PAT-4)
 - **A looped flight to another planet no longer jumps where it leaves home.** From the pad it lifts
   off up to a day earlier and waits at that planet's edge. (REAIM-SOI-EDGE-DEPARTURE-JUMP)
-- **Looped flights from the ground of Eeloo, Moho or Plock straight to another planet now meet it.**
-  From Moho the ship still jumps as it leaves. (LOOP-CUT-TRANSFER-NEVER-AIMED)
+- **Looped flights from the ground of Eeloo, Moho or Plock straight to another planet now meet it,**
+  and leave Moho without a jump at the hour that suits them best. (LOOP-CUT-TRANSFER-NEVER-AIMED)
 - **Looped flights to and from a moon of a moon, such as Tal of the Outer Planets Mod,** now meet
   what they fly to and do not jump on the way. (OPM-MOON-OF-A-MOON-NOT-TIMED)
 - **A looped ship that only passes low over an airless moon no longer waits for its ground** nor
   jumps at a low braking burn. (REAIM-LOW-BURN-DRAWN-OVER-THE-GROUND)
+- **A looped ship that docks with your station and undocks again is now shown after the undock,**
+  so the rest of its flight plays. (LOOP-HIDES-ITS-SHIP-AT-THE-FIRST-DOCK)
 - **A looped ship that brakes in another planet's air, or very low over one without air, and stays
   in orbit no longer jumps** as it reaches that planet. (REAIM-AEROCAPTURE-ARRIVAL-JUMP)
 - **A looped landing on Moho flies at every window and no longer waits far from the planet.** Its
@@ -36,8 +42,8 @@ Not released yet.
   probe along: the ship arrives when its landing place has come round. (REAIM-LANDING-ARRIVES-LATER)
 - **A looped lander no longer skips its landing while its mother ship waits in orbit,** and docks
   with it again on every launch. (LOOP-CUTS-A-LANDING-BESIDE-ITS-MOTHER-SHIP)
-- **Loops and routes to moons of other planets arrive when the moon is in place,** not far out from
-  the planet. Landings on Gilly and a few other launches still wait. (REAIM-LANDING-ARRIVAL-TURN)
+- **Loops and routes to moons of other planets arrive when the moon is in place,** also down to the
+  ground of Gilly or Minmus; a few launches still wait far out. (REAIM-LANDING-ARRIVAL-TURN)
 - **The few looped flights that still jump there now wait beside their planet** and jump once, when
   they leave, not hours before it. (REAIM-UNTURNED-WAIT-LEAVES-PLANET)
 - **Loops and routes between planets launch at the true transfer windows,** from their next launch
@@ -82,14 +88,18 @@ Not released yet.
   (CHAIN-MAP-GHOST-BEFORE-VESSEL-BORN)
 - **A looped ship's map line no longer goes out for a moment** where two parts of its path meet.
   (LOOP-MAP-LINE-DARK-AT-JOIN)
-- **A ghost ship no longer blinks out for a frame** in flight near a ship whose own recording
-  has already ended. (GHOST-BLINKS-IN-RELATIVE-SECTION-TAIL)
+- **A ghost ship no longer blinks out for a moment** near a ship whose own recording has ended,
+  in flight, on the map and at the Space Center. (GHOST-TAIL-LEFTOVERS)
 - **A ghost ship no longer shows two map icons** while its own recording is playing.
   (CHAIN-STAND-IN-BESIDE-RECORDING-GHOST)
 - **Removed ghosts no longer pile up in memory** over a long session, and the smoke a ghost
   leaves behind keeps its look until it fades. (GHOST-REMOVAL-LEAKS)
-- **A ghost coasting in orbit no longer bobs up and down beside a real ship:** it follows its
-  orbit's curve between recorded positions. (GHOST-COAST-CHORD-BOB)
+- **A ghost no longer bobs up and down beside a real ship,** coasting or with its engines on: it
+  follows the curve between its recorded positions. (GHOST-COAST-CHORD-BOB)
+- **A part with two folding solar panels or antennas now shows both open on its ghost,** such as
+  the double solar wing of Bluedog's Skylab. (SECOND-DEPLOYABLE-NOT-RECORDED)
+- **A flap that is open when its ship splits off now stays open to the right side** on the ghost.
+  (SPLIT-OFF-OPEN-FLAP-WRONG-SIDE)
 - **When a ship's next recorded part starts, its old ghost now goes in the same frame** in most
   cases, also under time warp, instead of staying beside the new one. (SEAM-DOUBLE-GHOST)
 - **A looped replay no longer offers to become a real ship:** Warp to Spawn is greyed for it and
@@ -289,8 +299,14 @@ Not released yet.
 
 ### Missions and Re-Fly
 
+- **A looped mission to a station now leaves when the real station is in place,** from the ground
+  or from another one that lines up at least once a year. (LOOPS-FOLLOW-STATIONS)
+- **A looped mission no longer stops when you move or lose its station:** it goes on and docks with
+  a ghost of the station where it was. (LOOPED-DOCK-LIVE-STATION)
 - **After a Re-Fly a looped mission, the Missions tab and the Mission Log use the new flight only,**
   not the lost one: no long wait, no second launch. (LOOP-TIMED-FROM-REPLACED-ATTEMPT)
+- **A loop period you are typing in the Recordings tab no longer lands on another recording** when
+  the list changes meanwhile. (PROJECT-REVIEW-2026-12-22)
 - **The Mission Profile counts a burn that runs across two recorded parts of a flight** as one burn.
   (GAP3-1)
 - **Long missions now count years and days** (`T+2y 371d 1:51:18`) in the Mission Log, the
@@ -662,6 +678,8 @@ Not released yet.
 
 ### Performance
 
+- **Many stages dropped at once no longer do their crash guesses on the same frame,** which could
+  cost a short hitch every few seconds while they fell. (ABANDONED-STAGE-MANY-BOOSTERS-COST)
 - **Fewer short freezes in flight in a big career:** Parsek no longer makes garbage each frame for
   every recording, nor for log lines it does not write. (PLAYBACK-FLAGS-GARBAGE-PER-FRAME)
 - **Flight runs faster in a big career with flights stored in many pieces.**

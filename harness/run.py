@@ -195,6 +195,8 @@ RP_SIDECAR_BY_PRESET = {
     "standalone-loop-ends": None,
     # LCO-1's flight to Dres that brakes low and stays in orbit: one committed tree, no RP.
     "low-capture-orbit": None,
+    # LCO-2's flight to Dres that brakes low, circles and lands: one committed tree of four rows, no RP.
+    "low-capture-landing": None,
     # V3M's flight that lands straight on Moho: one committed tree, no RP.
     "moho-direct-landing": None,
     # RB-1 / RB-3's resurrection RP: the two-slot tree under rp_rb_root, whose
@@ -215,6 +217,9 @@ RP_SIDECAR_BY_PRESET = {
     # RVR-28's old supply route: a ROUTE and its event log APPENDED to a recorded host, no
     # recording and no RP.
     "old-ground-route": None,
+    # RVR-31's longer docked stay: times moved in a recorded host's own recordings, no recording
+    # added and no RP.
+    "long-last-stay": None,
     # RSC-2's leaves-departure recording: one committed single-recording tree, no RP.
     "leaves-departure": None,
     # RSC-3's spawn-room recording: one committed single-recording tree, no RP.
@@ -224,6 +229,14 @@ RP_SIDECAR_BY_PRESET = {
     "spawn-stack": None,
     # CI-13's landed ship with a part no install has: one committed tree, no RP.
     "spawn-missing-part": None,
+    # TSS-4's lander on Mun ground below zero altitude: one committed tree, no RP.
+    "spawn-below-zero": None,
+    # CI-14's resumed tug and its launch-id link row: one committed tree, no RP.
+    "resumed-spawn-dock": None,
+    # CI-15's split flight under rp_hcr_root, whose quicksave re-admits the host's own ships.
+    "hold-copy-refly": "rp_hcr_root",
+    # KSG-1's two looped probes by the pad, one of a part no install has: two trees, no RP.
+    "ksc-missing-part-loop": None,
     # FRM-1's one recording that starts after the save's clock: one committed tree, no RP.
     "future-recording-map": None,
     # FRM-2's ghost that leaves its parking orbit: one committed tree, no RP.
@@ -254,6 +267,9 @@ SAVE_TOKEN_BY_METADATA_ONLY_PRESET = {
     "drill-harvest-route": "tree-drill-harvest-m2",
     # No recording at all: the route's own id (OldGroundRouteLaneTests.RouteId).
     "old-ground-route": "0c1d9b7a4e5f46d2a3b8c7e6f5041327",
+    # The recorded host's own sidecars, edited: the last undock, moved from 335.32 to 355.32. The
+    # preset writes the save after them (LongLastStayLaneTests.LengthenLastStay).
+    "long-last-stay": "undockUT = 355.3",
 }
 
 # Presets that APPEND a tree to a RECORDED host, whose own Parsek/Recordings/ is

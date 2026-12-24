@@ -444,6 +444,7 @@ namespace Parsek
             // The pair is drawn on its coast arc (CoastArc); LateUpdate rebuilds the arc from
             // the two positions it re-reads.
             public bool coastArc;
+            public CoastArcKick coastArcKick;
             // A turn that tilts, when both ends take the same one: the ends then stay as recorded and
             // the point between them is turned whole, as every read of the place turns it.
             public BodyFixedTurn pairTurn;
@@ -801,6 +802,9 @@ namespace Parsek
         // Where the loaded tree vessels keep their science data; writes each change of what a
         // vessel or kerbal holds onto its tree recording for the vessel Log (ScienceHoldingsTracker).
         internal ScienceHoldingsTracker scienceHoldings;
+
+        // Who sits in which seat of the loaded tree vessels, for the cabin view alone.
+        internal CrewSeatingTracker crewSeating;
 
         // #267: reentrancy guard for RestoreActiveTreeFromPending / ForVesselSwitch.
         // Set at coroutine entry, cleared in finally. Guards OnVesselSwitchComplete,
@@ -1378,6 +1382,8 @@ namespace Parsek
             StartCoroutine(PostPhysicsPoseCaptureLoop());
             scienceHoldings = new ScienceHoldingsTracker();
             scienceHoldings.Subscribe();
+            crewSeating = new CrewSeatingTracker();
+            crewSeating.Subscribe();
 
             CaptureFreshRolloutVesselPidIfApplicable();
 
@@ -1482,9 +1488,11 @@ namespace Parsek
             // to prevent ghost spawns and other work into the dying scene.
             if (sceneChangeInProgress) return;
 
-            // Real time since the previous Update over 2 s warns with the GC and playback
-            // flags pass numbers of the gap (todo PLAYBACK-FLAGS-STALL-UNTIMED).
+            // A long frame is logged with the GC, frame work and playback flags pass numbers of
+            // the gap (todos PLAYBACK-FLAGS-STALL-UNTIMED, REWATCH-UNEXPLAINED-SHORT-STALLS). The
+            // timed scopes here, in LateUpdate and in OnGUI are the frame work it names.
             frameGapWatchdog.Tick(FlightRecorder.GetFrameCount(), PlaybackHost.LastPlaybackFlagsPass);
+            using var updateWork = frameGapWatchdog.Time(FrameWorkPart.Update);
 
             // Far watch per-frame waits and the camera net (design-far-watch.md 7.5).
             farWatch?.Update();
@@ -1561,7 +1569,8 @@ namespace Parsek
                 // Still run playback and input
                 HandleInput();
                 if (isPlaying) PlaybackHost.UpdatePlayback();
-                PlaybackHost.UpdateTimelinePlaybackViaEngine();
+                using (frameGapWatchdog.Time(FrameWorkPart.Playback))
+                    PlaybackHost.UpdateTimelinePlaybackViaEngine();
                 TimeJumpManager.TickPlacementWatch();
                 SpawnHost.TickSpawnWarpWatch();
                 return;
@@ -1572,6 +1581,7 @@ namespace Parsek
             // Science data changes of the loaded tree vessels (about 1 Hz; skipped above while
             // a split is being processed, so the vessel -> recording map is settled).
             scienceHoldings?.Tick(activeTree, recorder, Time.realtimeSinceStartup, Time.frameCount);
+            crewSeating?.Tick(activeTree, recorder, Time.realtimeSinceStartup, Time.frameCount);
 
             HandleInput();
 
@@ -1580,7 +1590,8 @@ namespace Parsek
                 PlaybackHost.UpdatePlayback();
             }
 
-            PlaybackHost.UpdateTimelinePlaybackViaEngine();
+            using (frameGapWatchdog.Time(FrameWorkPart.Playback))
+                PlaybackHost.UpdateTimelinePlaybackViaEngine();
             TimeJumpManager.TickPlacementWatch();
             SpawnHost.TickSpawnWarpWatch();
             SpawnHost.UpdateProximityCheck();
@@ -1594,6 +1605,7 @@ namespace Parsek
         void LateUpdate()
         {
             if (sceneChangeInProgress) return;
+            using var lateUpdateWork = frameGapWatchdog.Time(FrameWorkPart.LateUpdate);
 
             // Ghost icon popup: check for outside clicks (runs after UI event processing)
             Patches.GhostIconClickPatch.CheckOutsideClick();
@@ -1674,6 +1686,7 @@ namespace Parsek
 
         void OnGUI()
         {
+            using var guiWork = frameGapWatchdog.Time(FrameWorkPart.Gui);
             // The Esc / pause overlay lives on KSP's Canvas and sorts above
             // our IMGUI layer, so without this gate the custom map markers,
             // watch-mode HUD, ghost labels, and Parsek windows render on top
@@ -1822,6 +1835,7 @@ namespace Parsek
             Camera.onPreCull -= OnCameraPreCull;
             GhostRenderTrace.ExpectedAttitudeSource = null;
             scienceHoldings?.Unsubscribe();
+            crewSeating?.Unsubscribe();
             // First, before anything below can throw: a dead instance left on these static
             // events would run ahead of the next scene's ParsekFlight and abort its reindex.
             RecordingStore.CommittedRecordingRemoving -= OnCommittedRecordingRemoving;
@@ -2339,6 +2353,7 @@ namespace Parsek
         internal void ReleaseShipHullCameraForFarWatch() => watchMode.ReleaseShipHullCamera("far-watch-start");
         /// <summary>The watched ship's chosen mounted camera, for the seam's vkey probe.</summary>
         internal void ReadMountedCameraForSeam(out string name, out int index, out int count) => watchMode.ReadMountedCameraForSeam(out name, out index, out count);
+        internal bool TryTurnCabinHeadForSeam(string direction, out float pitch, out float yaw) => watchMode.TryTurnCabinHeadForSeam(direction, out pitch, out yaw);
         internal bool IsFarWatchSoiTurnActive => farWatch != null && farWatch.IsRunning && farWatch.IsSoiTurnActive;
         internal bool IsRewatchCurtainDrawnForWatch => farWatch != null && farWatch.IsRewatchCurtainDrawn;
 

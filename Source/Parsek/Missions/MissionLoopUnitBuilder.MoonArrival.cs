@@ -12,20 +12,41 @@ namespace Parsek
         private static bool IsHeldForOneMoon(in ArrivalHoldPlanner.ArrivalHoldResult hold)
             => hold.Applied && hold.IsConfigHold && hold.ConfigMoonCount == 1;
 
+        /// <summary>
+        /// The hold that waits for the moon alone, for a flight down to a moon that turns by itself: every launch
+        /// then takes a turn that has the landing place under it (<see cref="LandingTurnHold.Terms.TurnsOntoItsGround"/>),
+        /// so a wait for both together, laps longer, is not needed. <paramref name="hold"/> itself for every
+        /// other flight.
+        /// </summary>
+        private static ArrivalHoldPlanner.ArrivalHoldResult HoldForTheMoonAlone(
+            in ArrivalHoldPlanner.ArrivalHoldResult hold,
+            in DestinationConstraintExtractor.DestinationConstraintSet destination, double arrivalShiftSeconds, IBodyInfo bodies)
+        {
+            if (!hold.Applied || hold.ConfigMoonCount != 1 || destination.HasLandingRotation || destination.HasStation
+                || destination.MoonRotations == null || destination.MoonRotations.Count == 0)
+                return hold;
+            string moon = destination.MoonRotations[0].BodyName;
+            double lap = bodies.OrbitPeriod(moon), day = bodies.RotationPeriod(moon);
+            return hold.AlignPeriodSeconds == lap || OrbitArrivalTurn.KeepsItsSide(lap, day)
+                    || !LandingTurnHold.GroundComesRound(lap, day)
+                ? hold : ArrivalHoldPlanner.HoldForOneMoon(hold.HoldAtUT, arrivalShiftSeconds, lap);
+        }
+
         // How much later than recorded the unit's first launch reaches the target's edge, before any wait.
         private static double FirstArrivalShiftSeconds(LaunchPlan launch, double recordedArrivalUT, double spanStartUT)
             => ArrivalAnchorUT(launch) + (GhostPlaybackLogic.CompressSpanUT(recordedArrivalUT, launch.LoiterCuts) - spanStartUT)
                 - recordedArrivalUT;
 
         // The wait at the target the landing turn is asked with: the unit's own, or on a flight to a moon of a moon
-        // the one for the outer moon alone.
+        // the one for the outer moon alone, and down to a moon that turns by itself the one for that moon alone.
         private static ArrivalHoldPlanner.ArrivalHoldResult HoldToTurnWith(
-            LaunchPlan launch, in OrbitArrivalTurn.LandingEligibilityInputs unit, double arrivalShiftSeconds, IBodyInfo bodies)
+            LaunchPlan launch, in OrbitArrivalTurn.LandingEligibilityInputs unit,
+            in DestinationConstraintExtractor.DestinationConstraintSet destination, double arrivalShiftSeconds, IBodyInfo bodies)
         {
             ArrivalHoldPlanner.ArrivalHoldResult own = launch.ArrivalHold;
             if (!own.Applied || own.IsStationHold || !(own.IsJointHold || own.IsConfigHold)
                 || !OrbitArrivalTurn.TryFindMoon(unit, out _, out string outerMoon) || outerMoon == null)
-                return own;
+                return HoldForTheMoonAlone(own, destination, arrivalShiftSeconds, bodies);
             ArrivalHoldPlanner.ArrivalHoldResult one =
                 ArrivalHoldPlanner.HoldForOneMoon(unit.RecordedArrivalUT, arrivalShiftSeconds, bodies.OrbitPeriod(outerMoon));
             return one.Applied ? one : own;
@@ -52,7 +73,7 @@ namespace Parsek
                 OffTheTurnOf = m => ReaimPlaybackResolver.MoonOffPoleTurn(m, arrivalUT, bodies.OrbitPeriod(m)),
                 AimAt = (m, outerMoon) =>
                 {
-                    MoonArrivalAim one = AimAtTheMoon(outerMoon ?? target, m, arrivalUT, touched.Contains(m),
+                    MoonArrivalAim one = AimAtTheMoon(outerMoon ?? target, m, arrivalUT, touched.Contains(m) && !GroundTurnsByItself(m),
                         memberWindows, committed, riders, memberIndices, bodies, out string why);
                     if (one == null)
                         return why;
@@ -85,7 +106,11 @@ namespace Parsek
             clock = aimedClock;
             if (aimed != null && !SuppressLogging)
                 ParsekLog.Info("Reaim", $"MissionLoopUnit: the ships are aimed at {aimed} of {target} on their last coast");
+            if (touched.Contains(moon) && GroundTurnsByItself(moon))
+                clock.GroundDaySeconds = bodies.RotationPeriod(moon);
             return null;
+
+            bool GroundTurnsByItself(string m) => !OrbitArrivalTurn.KeepsItsSide(bodies.OrbitPeriod(m), bodies.RotationPeriod(m));
         }
 
         // How the clock of an aimed arrival goes with its turn (LandingTurnHold.Terms); empty where they are one angle.
@@ -93,11 +118,13 @@ namespace Parsek
         {
             public Func<double, double, double> DegreesOf;
             public Func<double, double> PathDegreesOf;
+            /// <summary><see cref="LandingTurnHold.Terms.GroundDaySeconds"/>.</summary>
+            public double GroundDaySeconds;
         }
 
         // Everything the unit draws from the arrival on, read for its ships' ways to and from the moon.
         private static MoonArrivalAim AimAtTheMoon(
-            string planet, string moon, double arrivalUT, bool touchesMoon,
+            string planet, string moon, double arrivalUT, bool groundTurnsWithMoon,
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows,
             IReadOnlyList<Recording> committed, IReadOnlyList<Recording> riders, IReadOnlyCollection<int> memberIndices,
             IBodyInfo bodies, out string reason, string moonOfTheMoon = null)
@@ -116,7 +143,7 @@ namespace Parsek
                     Add(DrawnPiece(rider, double.NegativeInfinity, double.PositiveInfinity));
             return MoonArrivalAim.TryRead(
                 MoonTrip.ReadNear(pieces, planet, moon, moonOfTheMoon: moonOfTheMoon), pieces, orbits.ReadBodyOrbit(moon), planetBody.Value,
-                bodies.GravParameter(moon), bodies.SoiRadius(moon), touchesMoon, out reason);
+                bodies.GravParameter(moon), bodies.SoiRadius(moon), groundTurnsWithMoon, out reason);
 
             void Add(MoonTrip.Piece piece)
             {

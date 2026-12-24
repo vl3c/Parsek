@@ -1,0 +1,121 @@
+schema = 1
+id = "LSD-23-mission-loop-two-stations"
+tier = "operator"
+# =====================================================================================
+# LSD-23: A LOOPED MISSION FROM ONE ORBITING STATION TO ANOTHER WAITS UNTIL BOTH ARE WHERE THE
+# FLIGHT NEEDS THEM, THEN DOCKS WITH THE REAL SECOND ONE (rule "station-to-station" of
+# docs/dev/route-and-loop-rules.md; todo LOOPS-FOLLOW-STATIONS).
+#
+# Authored 2026-12-24, flown green the same day on its first flight (`2026-12-24_1532`).
+#
+# THE FIXTURE: `station-direct-recorded` (lane PHC-1; LSD-12 flies it as a supply route), tree
+# 52781a54, seven recordings. The tug left Station A (pid 2710512000) at UT 1044.95, met Station B
+# (pid 2710513000) at 2178.13 and docked with it at 2674.77; the recording ends at 7350.07. Save UT
+# 7350.27. LSD-6's stations cannot serve: they line up once in 1.35 Kerbin years, so a loop there is
+# timed by Station B alone.
+#
+# THE DRIVE:
+#   1. LoadGame focused on Station B, so the dock is next to the player.
+#   2. The Missions tab's include click on Station A's own row (head e6c11e6c): the mission then
+#      starts at the undock. With that row in, it starts 105.00 s earlier, docks with the real A
+#      first and launches at 59657.79 (StationLoopBuildTests); no lane flies that form.
+#   3. The loop on with an interval of 20000 s. The interval nobody set would do too; one the
+#      player set shorter than the flight (6305 s) asks for copies and keeps the old timing.
+#   4. StartLoopPlayback to the first launch, then 50x to launch + 1120 and 10x to launch + 1650.
+#
+# THE NUMBERS, computed from the fixture by
+# `StationLoopBuildTests.LaneLsd23_LeavesTheRealStationA_AndDocksWithTheRealStationB`:
+#   Station A's lap 1957.26 s, Station B's 1894.25 s, tolerance 15.79 s, never longer than 589135 s
+#   apart; from any switch-on between 7350 and 7440 the first launch is 59762.79, 30 of A's laps
+#   after the recorded one, with B 8.6 km (3.9 s) from its place at the dock.
+#   The approach: meeting launch + 1133.18, on the live station from + 1153.18, dock + 1629.82.
+#   Recordings: the fixture's 7; this lane records nothing.
+#
+# WATCH ITEMS on the first flight: whether `UiAction op=select` finds Station A's row by that head
+# id (a refusal lists the ids there are); the live laps read in flight can move the launch by one
+# lap of A (1957 s): the pin would then be re-read, not loosened.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: LSD-12's host; its lane is a route, whose launches the ladder's rungs time.
+#   2 explicit-UT waits only.  3 minimal dwells: none.
+#   4 the wait for the launch is one instant fast-forward; 1120 game s at 50x, 530 at 10x.
+#   5 no coast lead needed (no burn).  6 fail fast: a seam lane; retry once.
+#   7 tight windows: recordings 7..7.  8 tier operator (expected wall about 2 to 3 min).
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+description = "LSD-23 mission loop between two stations (rule station-to-station): on station-direct-recorded the tug's flight from Station A to Station B is looped, waits docked until both stations are where the flight needs them, leaves at 59762.79 and docks with the live Station B next to the player."
+instanceProfile = "stock-minimal"
+tags = ["LSD-23", "missions", "loop-playback", "docking", "station", "two-stations", "flown"]
+
+[fixture]
+saveTemplate = "fixtures/saves/station-direct-recorded"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent", focusPid = "2710513000" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "DiscardTree",                                                                  expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "autoRecordOnLaunch", value = "false" },   expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },        expect = "OK" },
+  # 2: the mission without Station A's own recording. The step settles on a drawn window.
+  { cmd = "UiAction",          args = { op = "complexity", mode = "advanced" },           expect = "OK" },
+  { cmd = "UiAction",          args = { op = "open", window = "main" },                   expect = "OK" },
+  { cmd = "UiAction",          args = { op = "open", window = "missions" },               expect = "OK" },
+  { cmd = "UiAction",          args = { op = "tab", window = "missions", tab = "missions" }, expect = "OK" },
+  { cmd = "UiAction",          args = { op = "select", window = "missions", key = "vessel:e6c11e6cd03545399e7608354c127c08", include = "false" }, expect = "OK" },
+  { cmd = "UiAction",          args = { op = "close", window = "missions" },              expect = "OK" },
+  { cmd = "UiAction",          args = { op = "close", window = "main" },                  expect = "OK" },
+  # 3 and 4: the loop and its first launch.
+  { cmd = "MissionConfig",     args = { tree = "52781a5417d44142ac0c3067fa74c7ae", loop = "true", unit = "sec", intervalSeconds = "20000" }, expect = "OK" },
+  { cmd = "StartLoopPlayback", args = { tree = "52781a5417d44142ac0c3067fa74c7ae" }, label = "slp", expect = "OK", budget = 300 },
+  { cmd = "MissionMark",       args = { label = "lsd20-launched" },                       expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "${slp.relaunchUt+1120}", maxRate = "50" },  expect = "OK", budget = 300 },
+  { cmd = "MissionMark",       args = { label = "lsd20-near" },                           expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "${slp.relaunchUt+1650}", maxRate = "10" },  expect = "OK", budget = 200 },
+  { cmd = "MissionMark",       args = { label = "lsd20-docked" },                         expect = "OK" },
+  { cmd = "FlushAndQuit",                                                                 expect = "OK" },
+]
+
+[dimensionsCovered]
+D11 = ["whole-mission-loop", "phase-lock", "zero-drift-schedule", "station-phase-lock"]
+D14 = ["kerbin", "sandbox", "scene-flight", "warp-rails"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# PHC-1's committed tree; this lane records nothing.
+count = { min = 7, max = 7 }
+
+[expectations.logContracts]
+required = [
+  "uiaction select vessel mission=[^ \\r\\n]+ head=e6c11e6cd03545399e7608354c127c08 [^\\r\\n]*include=false keysChanged=[1-9]",
+  # THE LAUNCH: both stations time it.
+  "MissionLoopUnit: mission='[^'\\r\\n]*' tree=52781a5417d44142ac0c3067fa74c7ae loops between its stations: start=2710512000 destination=2710513000 firstLaunch=5976[0-9]\\.[0-9]{2} spacing=20000\\.00s ",
+  "Launch plan: mission='[^'\\r\\n]*' method=both-stations refused=\\[\\]",
+  "startloopplayback complete: mission='[^'\\r\\n]*' tree=52781a5417d44142ac0c3067fa74c7ae relaunchUt=5976[0-9]\\.",
+  # THE APPROACH to the live Station B and the dock at its port.
+  "station approach plan: mode=LiveApproach station=2710513000 guid=[0-9a-f]+ carrier=#[0-9]+ carrierId=7cf9ba6a4a054634b29fddbb67cf2490 rampStart=1044\\.9[4-9] meeting=2178\\.1[0-9] handOverEnd=2198\\.1[0-9] dock=2674\\.77 ",
+  "(?s)MISSIONMARK label=lsd20-near (?:(?!MISSIONMARK label=lsd20-docked ).)*?stretch Lead->HandOver member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=[0-9]+ mode=LiveApproach ",
+  "(?s)MISSIONMARK label=lsd20-near (?:(?!MISSIONMARK label=lsd20-docked ).)*?dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=[0-9]+ mode=LiveApproach origin=(?:skewed-clock|window-end) dockUT=2674\\.77 [^\\r\\n]*ghostToStation=[0-9]{1,2}\\.[0-9]{2}m ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "uiaction rejected",
+  "missionconfig (?:rejected|error)",
+  "startloopplayback (?:rejected|error|timeout)",
+  "warptout refused",
+  "loops by its destination alone",
+  "\\[StationApproach\\] stretch [^\\r\\n]* seamJump=[0-9]{3,}\\.",
+  "\\[StationApproach\\] station lost mid-cycle",
+]
+
+[runtime]
+# A LoadGame (300 s), the loop's fast-forward and about 80 s of warp.
+budgetSeconds = 1000
+
+[retry]
+policy = "once"

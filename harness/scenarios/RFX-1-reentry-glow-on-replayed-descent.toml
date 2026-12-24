@@ -1,0 +1,86 @@
+schema = 1
+id = "RFX-1-reentry-glow-on-replayed-descent"
+# =====================================================================================
+# RFX-1: THE GHOST OF A REAL FLOWN REENTRY GLOWS. AUTHORED 2026-12-24, NEVER FLOWN.
+# =====================================================================================
+#
+# WHAT IT PROVES (todo LIVE-GHOST-REENTRY-FX-NO-VIEWER-2026-11-23). The category
+# `LiveGhostReentryFx` watches a ghost that is hot enough for reentry glow, works out the
+# glow stock would draw from the ghost's own height and speed, and fails when the ghost
+# stays dark. It had no host, because a replayed descent played far from any ship.
+#
+# THE HOST. `kerbin-splashdown-recorded` (W1 / FW-2's): the B4 pod stands where its own
+# flight ended, so the looped descent comes down to it. W1 section 2A measured the chain:
+# index 2 is the descent member, loopUT = UT - 21549.425.
+#
+# THE TIME (from the recording's points; `harness/lib/test_reentry_glow_lane.py`):
+#   UT       height   speed      distance to the pod
+#   22577    38 km    1933 m/s   120 km
+#   22585    37 km    1886 m/s   107 km   <- the jump
+#   22609    31 km    1619 m/s    67 km
+#   22630    25 km    1135 m/s    39 km
+# Stock's own scalar is at full from about UT 22577 to 22619 and above the cell's 0.1 line
+# until about UT 22640, so the cell (a ghost respawn, a watch, 8 s at most) has 50 s. From
+# UT 22577 the ghost is inside the 120 km drawing range and the 200 km watch range.
+#
+# The batch start ends any watch and rebuilds the ghosts, so the cell enters the watch
+# itself: beyond 10 km only a watched ghost gets effects.
+#
+# FAST-LANE CHECKLIST. 1 FW-2 flies past this moment, but a batch puts back the save FW-2
+# counts its recordings in; this lane is FW-2's prefix alone. 2 One jump, no wait. 8 operator
+# until its first flight (est. 75 s wall).
+# =====================================================================================
+tier = "operator"
+description = "The ghost of a real flown reentry glows: on kerbin-splashdown-recorded the looped B4 flight is jumped to its hottest stretch (37 km, 1.9 km/s, 107 km from the landed pod) and the LiveGhostReentryFx cell watches the ghost and requires its reentry effect lit wherever stock's own numbers say it should be."
+instanceProfile = "stock-minimal"
+tags = ["RFX-1", "loop-playback", "ghost-fx", "reentry-fx", "watch-mode", "ingame-batch",
+        "kerbin", "sandbox", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/kerbin-splashdown-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "DiscardTree",                                                     expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" }, expect = "OK" },
+  { cmd = "MissionConfig", args = { tree = "c05c834cd2754892b4588e7ce9220c3f", loop = "true" }, expect = "OK" },
+  { cmd = "StartLoopPlayback", args = { tree = "c05c834cd2754892b4588e7ce9220c3f" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "22585" },                               expect = "OK", budget = 300 },
+  { cmd = "ExitMapView",                                                     expect = "OK" },
+  { cmd = "RunTests", args = { category = "LiveGhostReentryFx" },            expect = "OK", budget = 300 },
+  { cmd = "FlushAndQuit",                                                    expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.logContracts]
+required = [
+  "startloopplayback initiated:",
+  "exitmapview ok mapOpen=false",
+  "\\[LiveGhostReentryFx\\] LiveGhostReentryFx watch ghost=#2 watching=true",
+  "\\[LiveGhostReentryFx\\] LiveGhostReentryFx summary scene=FLIGHT frames=[1-9][0-9]* ghosts=[1-9][0-9]* inAtmosphere=[1-9][0-9]* hot=[1-9][0-9]* hotLit=[1-9][0-9]* hotUnlit=[0-9]+ longestUnlitFrames=[0-9]+ maxRaw=(?:0\\.[5-9][0-9]*|1\\.000) vessels=Kerbal X",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=LiveGhostReentryFx scene=FLIGHT",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "timejump refused reason=backward-jump",
+]
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""
