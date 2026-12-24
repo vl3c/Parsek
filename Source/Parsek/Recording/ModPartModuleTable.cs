@@ -501,6 +501,10 @@ namespace Parsek
                 new ModClipRow { kind = ModClipKind.DeployLoop, clipField = "LoopAnimationName", startsWithDeploy = true }),
             SpaceDustRow("ModuleSpaceDustScanner", "ScanAnimationName", "EnableScanner"),
             SpaceDustRow("ModuleSpaceDustTelescope", "ScanAnimationName", "EnableTelescope"),
+            // Far Future Technologies' fusion reactors, alone and in an engine. The ghost builder of
+            // their lamps is AppendFusionReactorLamps, so the rows name none.
+            FusionReactorRow("FusionReactor"),
+            FusionReactorRow("ModuleFusionEngine"),
         };
 
         private static readonly ModPartModuleRow[] NoRows = new ModPartModuleRow[0];
@@ -635,6 +639,14 @@ namespace Parsek
             moduleName = moduleName, family = ModPartStateFamily.Spin, stateField = "EngineIgnited",
             vetoField = "flameout",
         };
+
+        private static ModPartModuleRow FusionReactorRow(string moduleName) => new ModPartModuleRow
+        {
+            moduleName = moduleName, family = ModPartStateFamily.Light, stateField = "Enabled",
+        };
+
+        internal static bool IsFusionReactor(string moduleName)
+            => moduleName == "FusionReactor" || moduleName == "ModuleFusionEngine";
 
         // Enabled turns the module on and sends its clip out, both at the press.
         private static ModPartModuleRow SpaceDustRow(
