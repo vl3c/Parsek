@@ -99,8 +99,13 @@ namespace Parsek.Reaim
         // with LandingTurnEligible; null on a flight that ends at the target itself.
         public string ArrivalMoon;
 
-        /// <summary>The bodies whose orbits a turned arrival turns.</summary>
-        internal TurnedBodies ArrivalBodies => new TurnedBodies(TargetBody, ArrivalMoon);
+        // The ships' last coast is aimed at that moon again in every window; null for a moon a turn alone
+        // leads to.
+        internal IMoonAim MoonAim;
+
+        /// <summary>The bodies whose orbits an arrival turned by <paramref name="psiDeg"/> turns.</summary>
+        internal TurnedBodies ArrivalBodiesAt(double psiDeg)
+            => new TurnedBodies(TargetBody, ArrivalMoon, MoonAim == null ? 0.0 : MoonAim.MoonExtraDegrees(psiDeg));
 
         // The first failing reason when LandingTurnEligible is false after the stamp ran (null
         // when it never ran). Diagnostic only.

@@ -22,6 +22,28 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~SUN-ORBIT-COAST-STARTS-A-RECORDING~~: a ship that only coasts on a round orbit, a level one or round the Sun starts a recording by itself [FILED and FIXED 2026-12-24 from lane SUN-1 `2026-12-24_0811`, branch `fix-round-orbit-auto-record`; recorder, auto-record after a switch, medium]
+
+Seen: a ship put on a round level Sun orbit of 25,000,000 km. `Post-switch orbit baseline moved to
+the new body` and, 4 ms later, `Post-switch trigger accepted ... trigger=OrbitChange
+decision=StartFreshRecording`, with nobody touching the ship.
+
+Cause. `HasMeaningfulOrbitChange` compared the elements with fixed limits: 5 m of semi-major axis,
+1e-6 of eccentricity, 0.01 degree of LAN and of argument of periapsis. The periapsis of a round
+orbit and the node of a level one point anywhere, round any body, which is most likely what SUN-1
+met (that build logged no elements). In a low orbit the eccentricity did the same: when the active
+ship changes, every loaded ship's orbit steps by about half a physics step of gravity (0.07 m/s in
+low Kerbin orbit, eccentricity 3.1e-5). In lane DKN-4 (`2026-12-23_0051`, `2026-12-23_0633`) three
+idle ships started `OrbitChange` 41 ms after their baseline that way.
+
+Fix. The plane is compared as a direction. The size (semi-major axis) and the shape (eccentricity
+and periapsis as one vector) also have to be worth a change of speed: 1 mm/s, and one physics step
+of the local gravity (0.14 m/s in low Kerbin orbit), both where the baseline was taken and where the
+ship is now, because a step taken low is worth more by the same measure once the ship has climbed.
+Smaller pushes of engines, RCS and staging have their own triggers. The values are in the log when
+it fires (`Post-switch orbit change: pid= from=(...) to=(...)`). `PostSwitchPassiveChangeTests`;
+SUN-1 requires `startrecording ... already=false`.
+
 ## ROUTE-INTERVAL-CHANGE-PAYS-A-RUN-AGAIN: changing "every N loops" on a running supply route to a moon delivers its last run a second time, at once [FILED 2026-12-24 from the dry run of lane IR-18; computed with the production tick, not looked at in the game; routes, high]
 
 Every press of + or - in the Logistics window's Every cell delivers one full run within a tick, dated at the last dock, with no ship at the station: 1 to 2 and back pays twice, on a route from the Space Center out of nothing. `RouteCadence.ApplyMultiplier` sets the cursors to -1 and marks the seed pending, so the newest dock, already delivered, is owed again under a new cycle id that the duplicate check cannot see. A route on transfer windows (Duna) does not: it re-baselines to the current dock cycle, for exactly this reason (its comment, "M5 D3 / review C4"); a route on a station ladder keeps its cursors. Left are the routes on the zero-drift launch list (to a moon) and the flat clock (`RouteCadenceTests`). The M5 plan accepted "one immediate fire" there; the owner's later rule is that cargo arrives when the ship that is drawn docks.
@@ -587,14 +609,14 @@ Since 2026-12-24 a landing that can turn does not wait at the edge of a planet t
 These arrivals do not turn and keep today's look:
 
 - a landing after a parking path round the Sun in an older loop or a route (A3), or at a station;
-- a flight to a moon of the target that is not round and level (Ike, Gilly, Bop, Pol: `moon-off-the-turn`), to several moons (`several-moons`), or that also touches the air or ground of the target itself (`touches-target`). Laythe, Vall and Tylo turn since 2026-12-24 (`Reaim/OrbitArrivalTurn.MoonArrival.cs`; design doc, "Arrival at a moon of the target");
+- a landing on a moon of the target that does not keep one side to it (Gilly: `moon-spins`), a flight to several moons (`several-moons`), or one that also touches the air or ground of the target itself (`touches-target`). Every other flight to one moon turns since 2026-12-24 (`Reaim/OrbitArrivalTurn.MoonArrival.cs`, `Missions/MoonArrivalAim.cs`; design doc, "Arrival at a moon of the target"); Ike, Bop, Pol and Gilly flown green 2026-12-24 (LP-9 `2026-12-24_0932`, LP-5 `_0943`, LP-10 `_1008`, V31T, V32T, V36M, V37M). Some of its launches still wait at the edge, turned: the path comes in from a side the moon cannot be reached on (`landing place: ... way=edge-wait ... why=moon-out-of-reach`);
 - a landing whose other ship the turn does not reach: it visits a moon of the target, came to the target by itself, or leaves it again;
 - several ships that all stay in orbit at the target (`member-at-target`, `debris-at-target` of the orbit turn);
 - a low pass over a planet with no air, a pass of a moon of the target, and a flight straight from the Mun or Minmus that touches air or ground at the target.
 
 The ship also stands still at the target through every burn of a launch that does not turn (widened 2026-12-24, computed over the recorded flights, not looked at in the game). Watched at the target, it stops where the burn begins and jumps to where it ends; the map marker flies on, because it is placed from the recording. Loops and routes alike:
 
-- the capture at Jool of the Bop, Pol and several-moons flights 469 s (Laythe, Vall and Tylo turn since 2026-12-24 and are drawn), and up to 12 later burns of 53 to 240 s; Ike 243 s and four more; Gilly 817, 145 and 94 s; `duna-one` 85, 29 and 23 s; the Duna trip of `interbody-route-recorded` 156 s and its dock.
+- the capture at Jool of the several-moons flights 469 s, and up to 12 later burns of 53 to 240 s (the flights to one moon turn since 2026-12-24 and are drawn); `duna-one` 85, 29 and 23 s; the Duna trip of `interbody-route-recorded` 156 s and its dock.
 - Cause: such a launch hands the engine its orbits and no samples (`Reaim/ReaimedTrajectory.cs:339-340`). Where no orbit covers the time, `ParsekFlightGhostPositioner.Orbit.cs:64-71` asks the recorded launch (`DrawnSourceAt`, so burns at home are drawn) and the sections of a turned landing, and leaves the model where it is for the rest. The read of the place (`WorldPosition.cs:285`) refuses the same stretch, so a far watch gets no place either.
 - Smallest fix: name the target's recorded sections for a launch with no turn as well (turn 0), as `TryFindLandingTurnSection` does for a turned one; for a moon of the target its orbits already play on the recorded clock. A launch whose capture is moved in time (`captureShiftSeconds`) needs that shift on the sections.
 - Test: `LoopDefectPinsTests.ABurnAtTheTarget_HasNoPlaceInFlight_AndOneOnTheMap`; the `Seen` rows of `SituationMatrixTests`.

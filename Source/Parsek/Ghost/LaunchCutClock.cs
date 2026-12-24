@@ -24,6 +24,7 @@ namespace Parsek
         private readonly string planet, moon;
         private readonly double planetDaySeconds, moonDaySeconds;
         private readonly LaunchTurnAxis axis;
+        private double moonExtraDegrees;
         private readonly Func<string, double, double> groundAngleDeg; // null on every turn but one OfPiece
 
         internal double Degrees { get; }
@@ -49,11 +50,12 @@ namespace Parsek
 
         /// <summary>The turn of the orbits round <paramref name="target"/>, and round the
         /// <paramref name="moon"/> of it the flight ends at (null for none), from
-        /// <paramref name="arrivalUT"/> on, each about its body's pole. Pure.</summary>
+        /// <paramref name="arrivalUT"/> on, each about its body's pole; the moon's
+        /// <paramref name="moonExtraDegrees"/> further. Pure.</summary>
         internal static LaunchSideTurn AtArrival(double degrees, double arrivalUT, string target, double targetDaySeconds,
-            string moon = null, double moonDaySeconds = 0.0)
+            string moon = null, double moonDaySeconds = 0.0, double moonExtraDegrees = 0.0)
             => new LaunchSideTurn(degrees, double.PositiveInfinity, target, targetDaySeconds, moon, moonDaySeconds)
-                { StartUT = arrivalUT };
+                { StartUT = arrivalUT, moonExtraDegrees = moonExtraDegrees };
 
         /// <summary>The turn of everything flown near <paramref name="planet"/> between two recorded instants of a tour
         /// (<c>Reaim.TourLaunch</c>), in the frame stored elements live in: every body there takes it, so it asks how far
@@ -117,9 +119,10 @@ namespace Parsek
         {
             if (Tilts)
                 return 0.0;
-            double day = string.Equals(bodyName, planet, StringComparison.Ordinal) ? planetDaySeconds
+            bool atPlanet = string.Equals(bodyName, planet, StringComparison.Ordinal);
+            double day = atPlanet ? planetDaySeconds
                 : string.Equals(bodyName, moon, StringComparison.Ordinal) ? moonDaySeconds : 0.0;
-            return -Degrees / 360.0 * day;
+            return -(atPlanet ? Degrees : Degrees + moonExtraDegrees) / 360.0 * day;
         }
     }
 
