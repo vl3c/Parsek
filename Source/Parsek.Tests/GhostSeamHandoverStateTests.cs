@@ -222,7 +222,7 @@ namespace Parsek.Tests
             { typeof(WaterfallPlumeController), "values:Redriven pushed:Redriven eventReady:Redriven eventTime:Redriven plan:Built engine:Built rcs:Built nozzles:Built engineModuleIndex:Built rcsModuleIndex:Built speedX:Built speedY:Built seed:Built" },
             { typeof(WaterfallPlumeInstance), "groupHidden:Redriven groupStale:Redriven visible:Redriven hidden:Redriven plan:Built index:Built lightScale:Built root:Built intensity:Built others:Built plainRenderers:Built plainLights:Built plain:Built" },
             { typeof(WaterfallPlumeDrive), "last:Redriven written:Redriven drawn:Redriven plan:Built transform:Built renderer:Built material:Built light:Built propertyId:Built initial:Built" },
-            { typeof(GhostPulseEngine), "running:Redriven progress:Redriven sequence:Redriven clipSeconds:Redriven clipRate:Redriven steady:Redriven partPersistentId:Built engineModuleIndex:Built plan:Built effects:Built clip:Built light:Built emissive:Built engine:Built" },
+            { typeof(GhostPulseEngine), "running:Redriven progress:Redriven sequence:Redriven clipSeconds:Redriven clipRate:Redriven steady:Redriven partPersistentId:Built engineModuleIndex:Built plan:Built effects:Built clip:Built lookAtConstraints:Built light:Built emissive:Built engine:Built" },
             { typeof(GhostPulseEffect), "plan:Built controllers:Built colors:Built" },
             { typeof(GhostAnimatedColor), "writtenLevel:Written moduleId:Built colors:Built" },
             { typeof(ColorChangerGhostInfo), "peakCharIntensity:Reset partPersistentId:Built shaderProperty:Built isCabinLight:Built isAblationChar:Built materials:Built throttleGlow:Built throttleGlowUnder:Built" },

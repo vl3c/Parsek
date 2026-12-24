@@ -1677,11 +1677,14 @@ namespace Parsek
 
             // FXModuleLookAtConstraint / ReStock ModuleRestockConstraints: the live part re-aims
             // gimbal, door, claw and wheel linkages every frame; the ghost applies them once here,
-            // after every build-time pose, and again after each gimbal / deployable / robotic
-            // pose write.
-            BuildLookAtConstraints(prefab.partInfo?.partConfig, modelRoot, modelNode.transform,
+            // after every build-time pose, and again after each gimbal / deployable / robotic /
+            // pulse clip pose write.
+            List<LookAtConstraintGhostInfo> constraints = BuildLookAtConstraints(
+                prefab.partInfo?.partConfig, modelRoot, modelNode.transform,
                 partRoot.transform, cloneMap, synthesizedMotionInfos, deployableInfo, roboticInfos,
                 persistentId, partName);
+            for (int p = 0; constraints != null && pulseEngines != null && p < pulseEngines.Count; p++)
+                if (pulseEngines[p].partPersistentId == persistentId) pulseEngines[p].lookAtConstraints = constraints;
 
             // Wheel damage swap: resolved LAST, against the fully populated cloneMap, so every
             // cloned busted transform is found and hidden before the ghost is ever shown.

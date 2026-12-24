@@ -316,7 +316,6 @@ Known gaps, all small:
 - The ghost's pulses start at the recorded ignition, or where the ghost comes into view, so a replay is not flash for flash the flight.
 - The Orion's five explosion puffs, which it leaves behind in space, are not drawn; its flash, cloud and glow are. Its flash sits at the mod's full distance, also near the ground.
 - The lamps of an antimatter tank, and the charge and mode lamps of a reactor, are those of the last saved look of the ship: a tank that runs empty in the recording keeps its green lamp. The alert lamp, which blinks before a tank blows up, is not shown.
-- `ModuleAdvancedLookAtConstraint` (struts that follow a moving part on `fft-nswr-1` and `fft-fusion-inertial-laser-1`) is not replayed.
 - The charge of a `ModuleChargeableEngine` shows nothing: the mod itself does not light it.
 - SpaceDust's found resource bands (`SpaceDustScenario`) come back as of the rewind point like the state of any mod without an adapter ("Any mod with its own saved state").
 

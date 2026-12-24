@@ -158,6 +158,8 @@ namespace Parsek
         public PulseEnginePlan plan;
         public List<GhostPulseEffect> effects = new List<GhostPulseEffect>();
         public ModClipGhostInfo clip;
+        /// <summary>The part's struts, aimed again after each pose of the clip.</summary>
+        public List<LookAtConstraintGhostInfo> lookAtConstraints;
         public Light light;
         public GhostAnimatedColor emissive;
         public EngineGhostInfo engine;
@@ -277,7 +279,9 @@ namespace Parsek
         {
             if (pulse.clip == null) return;
             double position = Math.Min(pulse.clipSeconds / pulse.clip.seconds, 1.0);
-            if (position != pulse.clip.writtenPosition) GhostPlaybackLogic.WriteModClip(pulse.clip, position);
+            if (position == pulse.clip.writtenPosition) return;
+            GhostPlaybackLogic.WriteModClip(pulse.clip, position);
+            if (pulse.lookAtConstraints != null) GhostPlaybackLogic.ApplyLookAtConstraints(pulse.lookAtConstraints);
         }
 
         private static void Apply(GhostPulseEngine pulse, float at, bool wholeSequence, bool brightest)
