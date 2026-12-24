@@ -297,6 +297,7 @@ namespace Parsek
                 // The off-timeline state lives while its game is loaded: a load from the main
                 // menu reads the save's own marker again (design-teleport-test-mode.md 5).
                 OffTimelineMode.Clear("main-menu");
+                CheatSwitchMemory.PutBack("main-menu");
                 CheatTeleportTestMode.ClearPending("main-menu");
                 // The next game reads the stock launch sites again rather than keeping the
                 // circles of the game being unloaded.

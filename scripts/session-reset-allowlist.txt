@@ -121,3 +121,4 @@ RewindLauncher.RewindWritePersistentForTesting test seam
 FactCapture.commandSeamArmed the command seam is armed at boot, before any save loads, until the game quits; the race host's arm after the reset marks the save with it
 FactCapture.batchTool the in-game test batch that runs now, which loads saves itself; its save's mark is made again by the arm after the reset
 FactCapture.batchStillRunning asks the runner whether that batch still runs; dropped when it answers no
+FactCapture.contentLook the look at the install, installed once by the race host at the game's start; asked only while the switch is armed

@@ -68,6 +68,7 @@ namespace Parsek.Tests
         [InlineData("RaceLoadGatePatch", "the multiplayer rules")]
         [InlineData("RaceLaunchSiteListPatch", "the multiplayer rules")]
         [InlineData("VesselEndCapturePatch", "the multiplayer rules")]
+        [InlineData("DebugActionPressPatch", "the multiplayer rules")]
         [InlineData("HackGravityPatch", "the Hack Gravity cheat block")]
         [InlineData("HackGravityTogglePatch", "the Hack Gravity cheat block")]
         [InlineData("HackGravitySliderPatch", "the Hack Gravity cheat block")]

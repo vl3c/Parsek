@@ -26,8 +26,17 @@ namespace Parsek
         /// </summary>
         internal readonly List<StandingMark> SaveMarks = new List<StandingMark>();
 
-        internal void Note(bool testTooling, IEnumerable<StandingMark> saveMarks)
+        /// <summary>The milestones a debug button completed, each id and date once (<see cref="Standing.DebugCompletions"/>).</summary>
+        internal readonly List<StandingDebugCompletion> DebugCompletions = new List<StandingDebugCompletion>();
+        private readonly HashSet<string> completions = new HashSet<string>();
+
+        internal void Note(bool testTooling, IEnumerable<StandingMark> saveMarks, IEnumerable<StandingDebugCompletion> debugCompletions = null)
         {
+            foreach (StandingDebugCompletion completion in debugCompletions ?? new StandingDebugCompletion[0])
+            {
+                if (completions.Add(KeyOf(completion)))
+                    DebugCompletions.Add(completion);
+            }
             TestTooling |= testTooling;
             foreach (StandingMark mark in saveMarks)
             {
@@ -42,7 +51,8 @@ namespace Parsek
         public void Load(ConfigNode child)
         {
             loaded = child.CreateCopy();
-            Note(child.GetValue(StandingCodec.KeyTestTooling) == bool.TrueString, ReadMarks(child).Values);
+            Note(child.GetValue(StandingCodec.KeyTestTooling) == bool.TrueString, ReadMarks(child).Values,
+                ReadDebugCompletions(child));
         }
 
         public void Save(ConfigNode child)
@@ -70,6 +80,39 @@ namespace Parsek
                 added.AddValue(StandingCodec.KeyDetail, mark.Detail);
                 added.AddValue(StandingCodec.KeyUT, ut);
             }
+            var there = new HashSet<string>(ReadDebugCompletions(child).ConvertAll(KeyOf));
+            foreach (StandingDebugCompletion completion in DebugCompletions)
+            {
+                if (there.Contains(KeyOf(completion)))
+                    continue;
+                ConfigNode added = child.AddNode(StandingCodec.NodeDebugCompletion);
+                added.AddValue(StandingCodec.KeyId, completion.MilestoneId);
+                added.AddValue(StandingCodec.KeyUT, completion.UT.ToString("R", CultureInfo.InvariantCulture));
+            }
+        }
+
+        private static string KeyOf(StandingDebugCompletion completion)
+        {
+            return completion.UT.ToString("R", CultureInfo.InvariantCulture) + " " + completion.MilestoneId;
+        }
+
+        private static List<StandingDebugCompletion> ReadDebugCompletions(ConfigNode child)
+        {
+            var read = new List<StandingDebugCompletion>();
+            foreach (ConfigNode row in child.GetNodes(StandingCodec.NodeDebugCompletion))
+            {
+                string id = row.GetValue(StandingCodec.KeyId);
+                double ut;
+                if (!string.IsNullOrEmpty(id) && TryReadDate(row, out ut))
+                    read.Add(new StandingDebugCompletion { MilestoneId = id, UT = ut });
+            }
+            return read;
+        }
+
+        private static bool TryReadDate(ConfigNode row, out double ut)
+        {
+            return double.TryParse(row.GetValue(StandingCodec.KeyUT), NumberStyles.Float, CultureInfo.InvariantCulture, out ut)
+                && !double.IsNaN(ut) && !double.IsInfinity(ut);
         }
 
         private static bool IsSame(StandingMark a, StandingMark b) => a.MarkKind == b.MarkKind && a.Detail == b.Detail;
@@ -82,9 +125,7 @@ namespace Parsek
             {
                 string kind = row.GetValue(StandingCodec.KeyKind), detail = row.GetValue(StandingCodec.KeyDetail);
                 double ut;
-                if (!string.IsNullOrEmpty(kind) && !string.IsNullOrEmpty(detail)
-                    && double.TryParse(row.GetValue(StandingCodec.KeyUT), NumberStyles.Float, CultureInfo.InvariantCulture, out ut)
-                    && !double.IsNaN(ut) && !double.IsInfinity(ut))
+                if (!string.IsNullOrEmpty(kind) && !string.IsNullOrEmpty(detail) && TryReadDate(row, out ut))
                     marks.Add(row, new StandingMark { MarkKind = kind, Detail = detail, UT = ut });
             }
             return marks;

@@ -113,6 +113,8 @@ namespace Parsek
         internal readonly RacePoints[] Scores;
         /// <summary>One per player: the firsts held, shared ones too.</summary>
         internal readonly int[] HeldCounts;
+        /// <summary>One per player: the dates left out because the debug menu made them.</summary>
+        internal readonly int[] DebugDrops;
 
         private RaceBoard(string ladderId, IReadOnlyList<RacePlayerRecord> players, int rows)
         {
@@ -121,6 +123,7 @@ namespace Parsek
             Rows = new BoardRow[rows];
             Scores = new RacePoints[players.Count];
             HeldCounts = new int[players.Count];
+            DebugDrops = new int[players.Count];
         }
 
         /// <param name="race">The race's own rules.</param>
@@ -183,15 +186,23 @@ namespace Parsek
             var all = new List<BoardEntry>();
             Standing standing = Players[player].Applied;
             List<StandingMilestone>[] reached = standing != null ? LadderFilter.Apply(standing.Milestones, ladder) : null;
+            // Not one of them is a date the player reached, so it is not shown, holds nothing and blocks nothing (7.12).
+            var fromDebugMenu = new HashSet<string>(StringComparer.Ordinal);
+            foreach (StandingDebugCompletion completion in standing?.DebugCompletions ?? new List<StandingDebugCompletion>())
+                fromDebugMenu.Add(SecondOf(completion.MilestoneId, completion.UT));
             for (int row = 0; row < Rows.Length; row++)
             {
                 BoardCell cell = Rows[row].Cells[player] = new BoardCell();
+                if (reached != null && fromDebugMenu.Count > 0)
+                    DebugDrops[player] += reached[row].RemoveAll(claim => fromDebugMenu.Contains(SecondOf(claim.MilestoneId, claim.UT)));
                 if (reached != null)
                     cell.Entries.AddRange(reached[row].ConvertAll(claim => new BoardEntry(claim)));
                 all.AddRange(cell.Entries);
             }
             return all;
         }
+
+        private static string SecondOf(string milestoneId, double ut) => Math.Floor(ut).ToString("R", CultureInfo.InvariantCulture) + " " + milestoneId;
 
         private static void CheckClaims(RacePlayerRecord player, List<BoardEntry> entries, bool testGame)
         {

@@ -661,6 +661,9 @@ namespace Parsek
             for (int player = 0; isNew && player < Board.Players.Count; player++)
             {
                 int uncounted = Board.CountOf(ClaimStatus.UncountedParts, player), saveMarked = Board.CountOf(ClaimStatus.AfterSaveMark, player);
+                if (Board.DebugDrops[player] > 0)
+                    ParsekLog.Verbose(BoardTag, "Debug completions dropped: player=" + Board.Players[player].PlayerId
+                        + " count=" + Board.DebugDrops[player].ToString(CultureInfo.InvariantCulture));
                 if (uncounted + saveMarked > 0)
                     ParsekLog.Verbose(BoardTag, string.Format(CultureInfo.InvariantCulture,
                         "Parts and save marks: player={0} uncounted={1} saveMarked={2}", Board.Players[player].PlayerId, uncounted, saveMarked));
