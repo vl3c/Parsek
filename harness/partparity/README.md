@@ -17,7 +17,7 @@ history: `docs/dev/design-part-ghost-parity.md`. The contracts of the two tools 
 | PP-3 | stock-minimal | `pp3` (deployed states) | yes |
 | PP-5 | stock-minimal | `pp5`, `pp5fx`, `pp5mo` (in the air over KSC) | no |
 | PP-7 | stock-minimal | `pp7` (effects) | yes |
-| PP-12 | stock-minimal | `pp12burst`, `pp12dust` (P9 bursts, launch dust) | no, never flown |
+| PP-12 | stock-minimal | `pp12burst` (P9 bursts; the dust half dropped, see the spec) | no, not green yet |
 | PP-14 | stock-minimal | `pp14` (motion) | yes |
 | PP-2 | modded-compat | `pp2` (stowed, every skin) | yes |
 | PP-4 | modded-compat | `pp4` (deployed states) | yes |
@@ -105,7 +105,7 @@ Why some lanes stay report-only (2026-12-11):
 Regenerating everything: `python tools/parity_regen.py run --provision`, about 767
 minutes on one copy (stock-minimal about 171, modded-compat about 71, modded-restock
 about 29, from each lane's last measured wall; modded-realchute about 80, modded-parts
-about 416 and PP-12 are estimated from their budgets, PP-12's rig measured about 22 minutes), about half with
+about 416 and PP-12 are estimated from their budgets, PP-12's rig measured about 8 minutes), about half with
 `--slots 2`. Lanes PP-30 to PP-35 add about 100 minutes (measured).
 
 ## Where outputs live
@@ -127,7 +127,7 @@ the site folder to start clean.
 
 The P9 bursts, dust, reentry and splash readings were flown with throwaway rigs, and
 their pictures live only on branch `p9-y-flights` (about 90 MB; page:
-https://claude.ai/artifact/GqmBVdnHRTodk4jAMtXUjb). PP-12 reflies the burst / dust rig,
+https://claude.ai/artifact/GqmBVdnHRTodk4jAMtXUjb). PP-12 reflies the burst half of the burst / dust rig (no lane photographs the dust),
 FXC-1 the reentry and splash marks and SPL-1 the splash, but only on today's build: the
 before / after pictures of the Y fixes cannot be made again from `main`. The sea crash
 (SCR-1), decoupler force (DCF-1), shroud (P9-shroud-wl1) and fire cap (PPS-20c-fire-cap)

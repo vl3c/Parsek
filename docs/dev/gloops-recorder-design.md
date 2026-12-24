@@ -150,7 +150,7 @@ For contrast with section 5. Parsek records a tree that follows every vessel tha
 | Dock / claw | `Dock` merge, parents stamped `Docked`, merged child with a full merged snapshot; a claw differs only by `TransferKind=Grapple` |
 | EVA / Board | `EVA` split (never a Rewind Point); `Board` merge, both parents stamped `Boarded` |
 | Vessel switch | `[`/`]`: old vessel to background, new one continues its own recording or starts a `Launch` branch; Map / TS / KSC Fly: a `VesselSwitchContinuation` segment |
-| Not recorded | vessels outside the tree; unloaded physics; background dock / undock; crew transfers as events (`SegmentEventType.CrewTransfer`, `PartEventType.Docked` / `Undocked` are declared but never emitted in production) |
+| Not recorded | vessels outside the tree; unloaded physics; background dock / undock; crew transfers as events (who sits where is a list of its own, `Recording.CrewSeatings`; `SegmentEventType.CrewTransfer`, `PartEventType.Docked` / `Undocked` are declared but never emitted in production) |
 
 Only trackable vessels branch (`ParsekFlight.IsTrackableVessel`: a `ModuleCommand`, an EVA kerbal, or a SpaceObject).
 

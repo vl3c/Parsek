@@ -53,7 +53,7 @@ id = "RSQ-5-rescue-pod-held-until-pickup"
 #   reload     LoadGame rsq5-held (in-session, no playerLoad): memory's hold stays.
 #   warp 2     the same warp.
 #   save       the default slot (persistent), read by saveParse: Rayvan aboard no vessel at the Space
-#              Center (`crewAboard`, report-only until the first green flight arms it; 1 would mean
+#              Center (`crewAboard`, armed 2026-12-24; 1 would mean
 #              the pod stayed live with him).
 #
 # STEP SAVES (temporary analysis artifacts): rsq5-held.
@@ -187,10 +187,12 @@ allowedAnomalies = []
 # EVA, the EVA and F after the board (flight 1: 39).
 count = { min = 39, max = 39 }
 
-# REPORT-ONLY until the first green flight: at the Space Center no vessel carries Rayvan (the pod is
+# Report-only until 2026-12-24: at the Space Center no vessel carries Rayvan (the pod is
 # held, F's and the pod's orbital end spawns wait for the flight scene). 1 would mean the pod stayed
 # live with him.
 [expectations.recordings.structure]
+# ARMED 2026-12-24 (second reading) off `2026-12-01_0039`, `2026-12-22_2013`.
+gating = true
 crewAboard = { "Rayvan Kerman" = 0 }
 
 [expectations.logContracts]

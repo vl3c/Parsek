@@ -10,12 +10,14 @@ Not released yet.
 
 ### Ghosts
 
+- **A ship you flew on after its replay, then docked to later, no longer appears twice** after a
+  rewind to before that dock. (RESIDUALS-OF-ENTRIES-ARCHIVED)
 - **The Trajectories mod is off in a Watch and in a Mission Rewatch,** its button and keys too,
   and comes back afterwards as you had it. (TRAJECTORIES-OFF-IN-WATCH)
 - **With HullcamVDS Continued, V also steps through the cameras on the ship you watch,** in a
   Watch and in a Mission Rewatch. (HULLCAM-CAMERAS-IN-WATCH)
-- **V also puts you in the cockpit of a crewed ship you watch, in the first kerbal's seat,** with
-  the flight outside the windows and on the navball. (IVA-VIEW-IN-WATCH)
+- **V also puts you in the cockpit of a crewed ship you watch,** with the flight outside the
+  windows and every kerbal in the seat they had at that moment. (IVA-VIEW-IN-WATCH)
 - **A looped or route ship that flies more or fewer laps than recorded now lands on its place,**
   after a wait in orbit; a stage that cannot is not drawn. (LOOP-EXTRA-LAPS-MOVE-A-LATER-LANDING)
 - **Looping one piece of a flight no longer shows a second ghost of the ship** beside the real one
@@ -58,6 +60,8 @@ Not released yet.
   planet that bent their way.** Launches can be years apart. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
 - **A looped flight that burns hard on its way round the Sun now meets its target planet,** in orbit
   or landing there, also when it burns far out on the way to Jool. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
+- **Loops and routes leave out whole turns round the Sun:** they fly only the last part of a turn,
+  so they launch more often, and a slow trip now meets its target planet. (REAIM-SUN-STAY-CUT)
 - **A looped ship on its way to another planet now coasts the way round it was flown,** so it is
   already turned when its next burn starts. (GHOST-ATTITUDE-FOLLOW-RECORDING)
 - **A looped landing that first waits in orbit around the Sun keeps its ship in view** all the way
@@ -303,6 +307,8 @@ Not released yet.
   a ghost of the station where it was. (LOOPED-DOCK-LIVE-STATION)
 - **After a Re-Fly a looped mission, the Missions tab and the Mission Log use the new flight only,**
   not the lost one: no long wait, no second launch. (LOOP-TIMED-FROM-REPLACED-ATTEMPT)
+- **A loop period you are typing in the Recordings tab no longer lands on another recording** when
+  the list changes meanwhile. (PROJECT-REVIEW-2026-12-22)
 - **The Mission Profile counts a burn that runs across two recorded parts of a flight** as one burn.
   (GAP3-1)
 - **Long missions now count years and days** (`T+2y 371d 1:51:18`) in the Mission Log, the
@@ -674,6 +680,8 @@ Not released yet.
 
 ### Performance
 
+- **Many stages dropped at once no longer do their crash guesses on the same frame,** which could
+  cost a short hitch every few seconds while they fell. (ABANDONED-STAGE-MANY-BOOSTERS-COST)
 - **Fewer short freezes in flight in a big career:** Parsek no longer makes garbage each frame for
   every recording, nor for log lines it does not write. (PLAYBACK-FLAGS-GARBAGE-PER-FRAME)
 - **Flight runs faster in a big career with flights stored in many pieces.**

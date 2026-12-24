@@ -106,5 +106,30 @@ namespace Parsek
             cycle = 0;
             return false;
         }
+
+        /// <summary>
+        /// Read-only: every live map vessel of one recording by launch cycle, its overlap copies
+        /// and its one per-recording vessel (under <paramref name="singleKey"/>). Empty when the
+        /// map shows none. For the automation seam's <c>MapCamera recording=</c>.
+        /// </summary>
+        internal static Dictionary<long, Vessel> CollectMapVesselsForRecordingId(
+            string recordingId, long singleKey)
+        {
+            var live = new Dictionary<long, Vessel>();
+            if (string.IsNullOrEmpty(recordingId))
+                return live;
+            foreach (KeyValuePair<uint, string> kv in vesselPidToRecordingId)
+            {
+                if (!string.Equals(kv.Value, recordingId, System.StringComparison.Ordinal))
+                    continue;
+                if (TryGetOverlapCycleForPid(kv.Key, out int recIdx, out long cycle))
+                    live[cycle] = overlapInstanceVessels[(recIdx, cycle)];
+                else if (vesselPidToRecordingIndex.TryGetValue(kv.Key, out int index)
+                    && vesselsByRecordingIndex.TryGetValue(index, out Vessel single)
+                    && single != null && single.persistentId == kv.Key)
+                    live[singleKey] = single;
+            }
+            return live;
+        }
     }
 }
