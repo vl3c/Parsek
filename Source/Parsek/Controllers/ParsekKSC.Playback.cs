@@ -405,7 +405,7 @@ namespace Parsek
 
             GhostPlaybackLogic.TailPlanetTurn turn = ResolveKscTailTurn(
                 rec, tailSegment, targetUT, tailTurnLookup, replayOffsetSeconds, loopTurnBack.KnobShiftSeconds,
-                loopTurnBack.TurnsWithGround);
+                loopTurnBack.TurnsConic(tailSegment));
             Vector3d worldPos = turn.Apply(bodyPos, bodyPos + offset);
             TrajectoryPoint lastPoint = rec.Points[rec.Points.Count - 1];
             TrackSection? lastSection = FindKscTrackSection(rec, lastPoint.ut);
@@ -531,7 +531,7 @@ namespace Parsek
             }
             GhostPlaybackLogic.TailPlanetTurn turn = ResolveKscTailTurn(
                 rec, slideSegment, targetUT, tailTurnLookup, replayOffsetSeconds, loopTurnBack.KnobShiftSeconds,
-                loopTurnBack.TurnsWithGround);
+                loopTurnBack.TurnsConic(slideSegment));
             if (!GhostPlaybackLogic.TryComputeTailWorldOffset(
                     slideSegment, mu, slideSegment.startUT, out Vector3d startOffset, out Vector3d startVelocity)
                 || !GhostPlaybackLogic.TryComputeTailSlideWorldPosition(

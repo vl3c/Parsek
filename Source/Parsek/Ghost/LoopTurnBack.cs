@@ -37,6 +37,11 @@ namespace Parsek
         /// </summary>
         internal bool TurnsWithGround { get; set; }
 
+        /// <summary>The recorded instant from which the drawn member's conics turn with the ground (its
+        /// way down after changed laps, <see cref="LandingAfterLaps"/>); null for none. Set once,
+        /// like <see cref="TurnsWithGround"/>.</summary>
+        internal double? ConicsTurnFromUT { get; set; }
+
         /// <summary>The set of a position read that has no ghost state of such a loop: it stays at
         /// one body, so there is nothing else to know of it.</summary>
         internal static readonly LoopTurnBackBodies GroundTurned =
@@ -176,6 +181,8 @@ namespace Parsek
         /// <summary>True when every conic of the replay turns with the planet
         /// (<see cref="LoopTurnBackBodies.TurnsWithGround"/>).</summary>
         public bool TurnsWithGround;
+        /// <summary><see cref="LoopTurnBackBodies.ConicsTurnFromUT"/> of the placement.</summary>
+        public double? ConicsTurnFromUT;
         /// <summary>The body whose conics the placement's trajectory hands out already turned (a
         /// turned later piece of a re-aimed arrival), or that stay where they stand in space (the moon a
         /// ground launch waits round); null for every other placement.</summary>
@@ -213,7 +220,14 @@ namespace Parsek
             ReplayOffsetSeconds = replayOffsetSeconds;
             Bodies = bodies;
             TurnsWithGround = bodies != null && bodies.TurnsWithGround;
+            ConicsTurnFromUT = bodies?.ConicsTurnFromUT;
         }
+
+        /// <summary>True when the orbit <paramref name="segment"/> turns with the planet by the replay
+        /// offset less the shift: every one of a loop that turns whole, and those of a way down after
+        /// changed laps. Pure.</summary>
+        internal bool TurnsConic(in OrbitSegment segment)
+            => TurnsWithGround || segment.startUT >= ConicsTurnFromUT;
 
         // Composed once per pid: the positioner asks every frame.
         private static readonly Dictionary<uint, string> liveAnchorKeys = new Dictionary<uint, string>();

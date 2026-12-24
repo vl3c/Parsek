@@ -173,8 +173,8 @@ namespace Parsek.Tests
                     double at = LoopUT(whole, launch + t, out _);
                     Assert.Equal(at, LoopUT(cut, launch + t, out _), 6);
                     Assert.Equal(
-                        GhostPlaybackLogic.ComputeScheduledBodyFixedShiftSeconds(whole, launch + t, launch, at, 0.0),
-                        GhostPlaybackLogic.ComputeScheduledBodyFixedShiftSeconds(cut, launch + t, launch + Lead, at, 0.0), 6);
+                        GhostPlaybackLogic.ComputeScheduledBodyFixedShiftSeconds(whole, 0, 0, launch + t, launch, at, 0.0),
+                        GhostPlaybackLogic.ComputeScheduledBodyFixedShiftSeconds(cut, 0, 0, launch + t, launch + Lead, at, 0.0), 6);
                 }
                 // The later stop only ends the run sooner.
                 Assert.Equal(2800.0, LoopUT(cut, launch + toTail + 100.0, out bool parked), 6);
@@ -196,7 +196,7 @@ namespace Parsek.Tests
             Assert.Equal(0.0, plain.StayCutSecondsBefore(2900.0));
             Assert.Equal(
                 GhostPlaybackLogic.ComputeScheduledBodyFixedShiftSeconds(first + 700.1, first, 700.0, 0.0),
-                GhostPlaybackLogic.ComputeScheduledBodyFixedShiftSeconds(plain, first + 700.1, first, 700.0, 0.0));
+                GhostPlaybackLogic.ComputeScheduledBodyFixedShiftSeconds(plain, 0, 0, first + 700.1, first, 700.0, 0.0));
             Assert.False(Build(true, 1203.0, StayCuts()).TryGetLaunchTiming(-1, out _));
             Assert.False(Build(false, 1203.0, StayCuts()).TryGetLaunchTiming(-1, out _));
             Assert.False(Build(false, 1203.0, StayCuts()).TryGetLaunchTiming(long.MaxValue, out _));

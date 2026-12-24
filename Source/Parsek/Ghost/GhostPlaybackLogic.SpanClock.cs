@@ -1711,12 +1711,16 @@ namespace Parsek
         /// <summary>The same for a launch of <paramref name="schedule"/>, whose docked time left out
         /// before <paramref name="loopUT"/> is no shift: before the flight it is what the run starts
         /// later by, so the flight stands against the body as recorded, and the ground legs are
-        /// fixed to the body anyway. Pure.</summary>
+        /// fixed to the body anyway. Nor are the laps changed before a stretch of member
+        /// <paramref name="memberIndex"/> that keeps its place over the ground
+        /// (<see cref="MissionRelaunchSchedule.GroundRestoredSeconds"/>). Pure.</summary>
         internal static double ComputeScheduledBodyFixedShiftSeconds(
-            MissionRelaunchSchedule schedule, double currentUT, double launchUT, double loopUT, double spanStartUT)
+            MissionRelaunchSchedule schedule, int memberIndex, long launchCycle,
+            double currentUT, double launchUT, double loopUT, double spanStartUT)
         {
             return ComputeScheduledBodyFixedShiftSeconds(currentUT, launchUT, loopUT, spanStartUT)
-                + schedule.StayCutSecondsBefore(loopUT);
+                + schedule.StayCutSecondsBefore(loopUT)
+                - schedule.GroundRestoredSeconds(memberIndex, loopUT, launchCycle);
         }
 
         /// <summary>
@@ -1748,7 +1752,7 @@ namespace Parsek
             if (!retimed && !approachCarrier)
                 return 0.0;
             double shift = ComputeScheduledBodyFixedShiftSeconds(
-                sched, currentUT, launchUT, loopUT, unit.SpanStartUT);
+                sched, committedIndex, launchCycle, currentUT, launchUT, loopUT, unit.SpanStartUT);
             return retimed || LoopTurnBack.IsUsableOffset(shift) ? shift : 0.0;
         }
 

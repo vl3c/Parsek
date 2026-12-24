@@ -203,7 +203,7 @@ recorded, confirmed on the simulator (example 2, 12-23 19:59).
 
 | | As flown (loops) | Ideal (routes) |
 |---|---|---|
-| **Today** | Waits for whole turns of the body, with the station it leaves also back near its recorded place (when the undock is in the replayed part; not flown yet). After added laps it lands beside its place, which is a known bug. | Same. |
+| **Today** | Waits for whole turns of the body, with the station it leaves also back near its recorded place (when the undock is in the replayed part; not flown yet). After added or left out laps it circles once more in its last orbit, less than one lap from a level orbit and at most 24 hours from a tilted one, and lands on its place (built 12-24, not flown yet). Without such an orbit it flies only the recorded laps. | Same. |
 | **Decided** | Landing stays exactly on its recorded ground (general rule). | Landings stay exact (12-23 17:10 and 19:12). |
 
 ## 6. `planet-to-own-moon`: between a planet and its own moon
