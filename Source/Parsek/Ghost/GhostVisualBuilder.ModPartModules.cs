@@ -509,6 +509,53 @@ namespace Parsek
                     $"    Mod legs '{partName}' pid={persistentId}: posed={posed} of {leg} feet={feet}", 60.0);
         }
 
+        /// <summary>
+        /// A wind turbine's head (<c>ModulePETTurbine</c>), turned into the wind as it was saved. The mod
+        /// folds it from its modelled heading, so a folded one keeps that. A turn of the wind during the
+        /// recording is not followed.
+        /// </summary>
+        private static void PoseWindTurbineHead(
+            Part prefab, ConfigNode partNode, uint persistentId, string partName, Transform modelRoot,
+            Transform modelNode, Dictionary<Transform, Transform> cloneMap)
+        {
+            ConfigNode saved = FindModuleNode(partNode, ModPartModuleTable.WindTurbineModuleName, 0);
+            if (saved == null || !TryReadTurbineHeading(saved, out float[] q)) return;
+            string pivotName = null;
+            for (int m = 0; m < prefab.Modules.Count && pivotName == null; m++)
+                if (prefab.Modules[m] != null
+                    && prefab.Modules[m].moduleName == ModPartModuleTable.WindTurbineModuleName)
+                    pivotName = ModPartMember.ReadText(prefab.Modules[m], "rotationPivotName");
+            if (string.IsNullOrEmpty(pivotName)) return;
+            Transform pivot = ResolveModPartTransform(pivotName, modelRoot, modelNode, cloneMap, out _);
+            if (pivot == null)
+            {
+                LogModPartMiss(partName, persistentId, ModPartModuleTable.WindTurbineModuleName, $"no pivot '{pivotName}'");
+                return;
+            }
+            pivot.localRotation = new Quaternion(q[0], q[1], q[2], q[3]);
+            ParsekLog.VerboseRateLimited("GhostVisual", $"wind-turbine-{partName}",
+                $"    Wind turbine '{partName}' pid={persistentId}: head at {pivot.localRotation.eulerAngles}", 60.0);
+        }
+
+        /// <summary>Pure: the saved heading of a turbine that is not folded, as x, y, z, w; false for one
+        /// that never turned (the identity it starts with) or cannot be read.</summary>
+        internal static bool TryReadTurbineHeading(ConfigNode saved, out float[] heading)
+        {
+            heading = null;
+            string[] items = saved.GetValue("savedRotation")?.Split(',');
+            if (saved.GetValue("deployState") == "RETRACTED" || items == null || items.Length != 4) return false;
+            var q = new float[4];
+            float length = 0f;
+            for (int i = 0; i < 4; i++)
+            {
+                if (!float.TryParse(items[i], NumberStyles.Float, CultureInfo.InvariantCulture, out q[i])) return false;
+                length += q[i] * q[i];
+            }
+            if (!(length > 0.9f && length < 1.1f) || Math.Abs(q[3]) >= 1f) return false;
+            heading = q;
+            return true;
+        }
+
         /// <summary>Pure: how far a leg's extender stands below its base, from the saved 0 to 100.</summary>
         internal static bool TryResolveLegTravel(string legExtension, float min, float max, out float travel)
         {

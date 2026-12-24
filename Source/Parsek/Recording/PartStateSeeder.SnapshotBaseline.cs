@@ -339,7 +339,9 @@ namespace Parsek
                 // ModuleDeployablePart is abstract: the persisted node names are the
                 // concrete subclasses (ModuleDeployableSolarPanel / Antenna / Radiator,
                 // plus any mod subclass). Match on the KEY rather than the class name so
-                // a differently-named subclass still resolves.
+                // a differently-named subclass still resolves. A covered mod module that saves the
+                // same key is read by its own row.
+                if (ModPartModuleTable.Covers(moduleName)) continue;
                 if (firstDeployable < 0)
                 {
                     string deployState = module.GetValue("deployState");

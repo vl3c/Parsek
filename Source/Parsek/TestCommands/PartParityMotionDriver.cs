@@ -1135,12 +1135,12 @@ namespace Parsek.TestCommands
                 case PartParityMotionRules.KindSurface:
                     if (GhostPlaybackLogic.FindDeployableClip(state, pid, o.ModuleIndex) is DeployableGhostInfo d && d.transforms != null)
                     {
-                        Transform pivot = null;
+                        var pivots = new List<Transform>();
                         if (state.synthesizedMotionInfos?.sunTrackers != null)
                             foreach (var s in state.synthesizedMotionInfos.sunTrackers)
-                                if (s != null && s.partPersistentId == pid) pivot = s.pivotTransform;
+                                if (s != null && s.partPersistentId == pid) pivots.Add(s.pivotTransform);
                         foreach (DeployableTransformState ts in d.transforms)
-                            if (ts.t != null && ts.t != pivot && !list.Contains(ts.t)) list.Add(ts.t);
+                            if (ts.t != null && !pivots.Contains(ts.t) && !list.Contains(ts.t)) list.Add(ts.t);
                     }
                     break;
                 case PartParityMotionRules.KindServo:

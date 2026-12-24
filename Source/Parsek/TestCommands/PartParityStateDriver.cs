@@ -639,7 +639,11 @@ namespace Parsek.TestCommands
             if (run.SunTracker)
             {
                 ModuleDeployablePart dep = null;
-                foreach (PartModule pm in part.Modules)
+                // The pressed panel's own pivot on a part with several; the part's first one otherwise.
+                int own = run.Option.ModuleIndex;
+                if (own >= 0 && own < part.Modules.Count && part.Modules[own] is ModuleDeployablePart pressed
+                    && pressed.isTracking && pressed.panelRotationTransform != null) dep = pressed;
+                else foreach (PartModule pm in part.Modules)
                     if (pm is ModuleDeployablePart dp && dp.isTracking && dp.panelRotationTransform != null) { dep = dp; break; }
                 run.RealPivot = dep != null ? dep.panelRotationTransform : null;
             }
@@ -941,7 +945,7 @@ namespace Parsek.TestCommands
             switch (opt.Family)
             {
                 case PartParityStateRules.FamilyDeployable:
-                    var dep = part.FindModuleImplementing<ModuleDeployablePart>();
+                    var dep = m as ModuleDeployablePart;
                     o.DeployState = dep != null ? dep.deployState.ToString() : null;
                     field = "deployState"; value = o.DeployState;
                     break;
@@ -1242,8 +1246,8 @@ namespace Parsek.TestCommands
             List<double> primes = PartParityStateWave.StartRoutePrimeUTs(t1, run.SunTracker);
             GhostCoOrbitalRig.ApplySeedPrefix(g, primes[0]);
             run.StartFirstFrameAtTarget = OutcomeOf(run, g.State, subjectPid) == PartParityStateRules.GhostApplied;
-            Transform pivot = GhostPivot(g.State, subjectPid);
-            if (pivot != null) run.SunStartFirstFrameDeg = PivotAngle(g.State, subjectPid, pivot.localRotation);
+            Transform pivot = GhostPivot(g.State, subjectPid, run.Option.ModuleIndex);
+            if (pivot != null) run.SunStartFirstFrameDeg = PivotAngle(g.State, subjectPid, run.Option.ModuleIndex, pivot.localRotation);
             for (int i = 1; i < primes.Count; i++) GhostCoOrbitalRig.ApplySeedPrefix(g, primes[i]);
             run.GhostStart = OutcomeOf(run, g.State, subjectPid);
             SplitGhost(g, run.FillerPids, run.StartShown, run.GhostHidden);
@@ -1286,11 +1290,11 @@ namespace Parsek.TestCommands
         {
             if (!run.SunTracker || run.StowedGhost == null) return;
             uint pid = part.persistentId;
-            SunTrackingGhostInfo neutral = SunInfo(run.StowedGhost.State, pid);
+            SunTrackingGhostInfo neutral = SunInfo(run.StowedGhost.State, pid, run.Option.ModuleIndex);
             if (neutral == null || neutral.pivotTransform == null) return;
             Transform realPivot = run.RealPivot ?? part.FindModelTransform(neutral.pivotTransform.name);
             if (realPivot != null) run.SunTargetDeg = Quaternion.Angle(neutral.neutralRotation, realPivot.localRotation);
-            Transform evPivot = wc.Ghost != null ? GhostPivot(wc.Ghost.State, pid) : null;
+            Transform evPivot = wc.Ghost != null ? GhostPivot(wc.Ghost.State, pid, run.Option.ModuleIndex) : null;
             if (evPivot != null) run.SunEventDeg = Quaternion.Angle(neutral.neutralRotation, evPivot.localRotation);
             ParsekLog.Verbose(Tag, $"case {wc.CaseId}: sun tracker targetDeg={Fmt(run.SunTargetDeg)} eventDeg={Fmt(run.SunEventDeg)} " +
                 $"startFirstFrameDeg={Fmt(run.SunStartFirstFrameDeg)}");
@@ -1298,21 +1302,29 @@ namespace Parsek.TestCommands
 
         private static string Fmt(double? d) => d.HasValue ? d.Value.ToString("0.0", Ic) : "-";
 
-        private static double? PivotAngle(GhostPlaybackState state, uint pid, Quaternion local)
+        private static double? PivotAngle(GhostPlaybackState state, uint pid, int moduleIndex, Quaternion local)
         {
-            SunTrackingGhostInfo s = SunInfo(state, pid);
+            SunTrackingGhostInfo s = SunInfo(state, pid, moduleIndex);
             return s != null ? (double?)Quaternion.Angle(s.neutralRotation, local) : null;
         }
 
-        private static SunTrackingGhostInfo SunInfo(GhostPlaybackState state, uint pid)
+        /// <summary>The tracker of the pressed module, else the part's first one.</summary>
+        private static SunTrackingGhostInfo SunInfo(GhostPlaybackState state, uint pid, int moduleIndex)
         {
             List<SunTrackingGhostInfo> list = state?.synthesizedMotionInfos?.sunTrackers;
             if (list == null) return null;
-            foreach (var s in list) if (s != null && s.partPersistentId == pid) return s;
-            return null;
+            SunTrackingGhostInfo first = null;
+            foreach (var s in list)
+            {
+                if (s == null || s.partPersistentId != pid) continue;
+                if (s.moduleIndex == moduleIndex) return s;
+                if (first == null) first = s;
+            }
+            return first;
         }
 
-        private static Transform GhostPivot(GhostPlaybackState state, uint pid) => SunInfo(state, pid)?.pivotTransform;
+        private static Transform GhostPivot(GhostPlaybackState state, uint pid, int moduleIndex)
+            => SunInfo(state, pid, moduleIndex)?.pivotTransform;
 
         internal static string NewRecId() => "pp-" + Guid.NewGuid().ToString("N").Substring(0, 8);
 

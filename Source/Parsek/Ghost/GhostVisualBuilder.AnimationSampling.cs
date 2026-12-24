@@ -1195,7 +1195,7 @@ namespace Parsek
                 }
                 if (states == null) continue;
                 all.AddRange(states);
-                if (everyAnimationSeconds.TryGetValue(key, out float own)) seconds = Math.Max(seconds, own);
+                if (everyAnimationSeconds.TryGetValue(key, out float own)) seconds = System.Math.Max(seconds, own);
             }
             ParsekLog.VerboseRateLimited("GhostVisual", $"deploy-every-animation-{partKey}",
                 string.Format(CultureInfo.InvariantCulture,

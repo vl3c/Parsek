@@ -655,6 +655,21 @@ namespace Parsek.TestCommands
                 else
                     acc.Case(FamilyDeployable, mods[dep], StateDeployed, ActionExtend);
             }
+            // The deployables after the first: PollFurtherDeployables (PartStateSeeder.IsFurtherDeployable).
+            for (int i = dep + 1; dep >= 0 && i < mods.Count; i++)
+            {
+                PartParityStateModule m = mods[i];
+                if (m == null || !m.Implements(TypeDeployablePart) || m.Named(ModuleRobotArmScanner)) continue;
+                string clip = m.Value(KeyAnimationName);
+                bool ownClip = !string.IsNullOrEmpty(clip);
+                for (int e = dep; ownClip && e < i; e++)
+                    if (mods[e] != null && mods[e].Implements(TypeDeployablePart)
+                        && mods[e].Value(KeyAnimationName) == clip) ownClip = false;
+                if (!ownClip)
+                    acc.Exclude(FamilyDeployable, m, ExcludeNoPose);
+                else
+                    acc.Case(FamilyDeployable, m, StateDeployed, ActionExtend);
+            }
 
             // Landing gear, legs, deploying wheels: PollGear (as ModuleWheelDeployment, first).
             int gear = FirstImplementing(mods, TypeWheelDeployment);

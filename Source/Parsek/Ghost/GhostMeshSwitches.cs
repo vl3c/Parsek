@@ -63,7 +63,9 @@ namespace Parsek
     /// <summary>
     /// Pure rules for the mesh and texture switch modules that are not B9PartSwitch: Firespitter's
     /// (Firespitter 7.17, also in Airplane Plus and SpaceY), Interstellar Fuel Switch's (3.30.0),
-    /// Bluedog's mirrored parts (1.14.0) and the logos and soot of Tundra's Falcon parts (7.2.0), from their decompiled <c>OnStart</c>. Each leaves the part
+    /// Bluedog's mirrored parts (1.14.0), the logos and soot of Tundra's Falcon parts (7.2.0), Universal
+    /// Storage 2's shapes, solar cells and details (4.0.4) and HabTech2's roll-out array mounts (1.1.0),
+    /// from their decompiled <c>OnStart</c>. Each leaves the part
     /// prefab untouched and applies the saved choice when the part starts, so the ghost, which clones
     /// the prefab, applies the snapshot's choice itself. The module lists come from the part config,
     /// the choice from the snapshot's module of the same name and position among its name.
@@ -81,17 +83,26 @@ namespace Parsek
 
         internal const string TundraSoot = "ModuleTundraSoot";
 
+        internal const string UsMeshSwitch = "USMeshSwitch";
+        internal const string UsSolarSwitch = "USSolarSwitch";
+        internal const string UsGreeble = "USModuleGreeble";
+        internal const string UsAdvancedScience = "USAdvancedScience";
+        internal const string HabTechUpgrades = "ModuleHabTechSolarPanel";
+        private const string HabTechItem = "ModuleHabTechItem";
+
         internal static readonly string[] ModuleNames =
         {
             FsMeshSwitch, FsTextureSwitch, FsTextureSwitch2, IfsMeshSwitch, IfsTextureSwitch, IfsTextureSwitch2,
-            BdbSymmetricalPart, TundraSoot,
+            BdbSymmetricalPart, TundraSoot, UsMeshSwitch, UsSolarSwitch, UsGreeble, UsAdvancedScience, HabTechUpgrades,
         };
 
         private static readonly char[] SemicolonOnly = { ';' };
         private static readonly char[] SemicolonOrComma = { ';', ',' };
 
-        /// <summary>What the part's switch modules show; null for a part without one.</summary>
-        internal static GhostSwitchPlan Resolve(ConfigNode partConfig, ConfigNode snapshotPart)
+        /// <summary>What the part's switch modules show; null for a part without one.
+        /// <paramref name="partConfigOf"/> gives the config of a part stored in this one, by its name.</summary>
+        internal static GhostSwitchPlan Resolve(
+            ConfigNode partConfig, ConfigNode snapshotPart, Func<string, ConfigNode> partConfigOf = null)
         {
             if (partConfig == null) return null;
             GhostSwitchPlan plan = null;
@@ -107,7 +118,10 @@ namespace Parsek
                 }
                 seen.TryGetValue(name, out int ordinal);
                 seen[name] = ordinal + 1;
-                Add(plan, name, module, FindModule(snapshotPart, name, ordinal));
+                ConfigNode saved = FindModule(snapshotPart, name, ordinal);
+                if (name == UsGreeble) AddDetails(plan, module, saved, snapshotPart);
+                else if (name == HabTechUpgrades) AddUpgradeMounts(plan, module, saved, partConfigOf);
+                else Add(plan, name, module, saved);
             }
             return plan;
         }
@@ -125,6 +139,18 @@ namespace Parsek
                     break;
                 case TundraSoot:
                     AddSootAndDecals(plan, config, saved);
+                    break;
+                case UsMeshSwitch:
+                    AddShapes(plan, config, saved);
+                    break;
+                case UsSolarSwitch:
+                    if (!IsTrue(config.GetValue("SolarPanelsLocked")))
+                        AddShown(plan, name, config.GetValue("solarMeshTransformName"),
+                            IsTrue(saved?.GetValue("IsActive") ?? config.GetValue("IsActive")), true);
+                    break;
+                case UsAdvancedScience:
+                    AddShown(plan, name, config.GetValue("greebleTransform"),
+                        IsTrue(saved?.GetValue("greeblesActive") ?? config.GetValue("greeblesActive") ?? "True"), false);
                     break;
                 case FsTextureSwitch2:
                     AddListedTextures(plan, name, config, saved, SemicolonOnly);
@@ -183,6 +209,84 @@ namespace Parsek
             rule.Groups.Add(new List<string> { (config.GetValue("transformNameA") ?? string.Empty).Trim() });
             rule.Groups.Add(new List<string> { (config.GetValue("transformNameB") ?? string.Empty).Trim() });
             return rule;
+        }
+
+        /// <summary>One object, or every one of its name, shown or hidden.</summary>
+        private static void AddShown(GhostSwitchPlan plan, string name, string target, bool shown, bool everyMatch)
+        {
+            if (string.IsNullOrEmpty(target?.Trim())) return;
+            var rule = new MeshSwitchRule { ModuleName = name, EveryMatch = everyMatch, Selected = shown ? 0 : -1 };
+            rule.Groups.Add(new List<string> { target.Trim() });
+            plan.Meshes.Add(rule);
+        }
+
+        /// <summary><c>USMeshSwitch.UpdateMesh</c>: a choice past the last group changes nothing.</summary>
+        private static void AddShapes(GhostSwitchPlan plan, ConfigNode config, ConfigNode saved)
+        {
+            string meshes = config.GetValue("MeshTransforms");
+            if (string.IsNullOrEmpty(meshes) || string.IsNullOrEmpty(config.GetValue("SwitchID"))) return;
+            var rule = new MeshSwitchRule
+            {
+                ModuleName = UsMeshSwitch, Selected = ReadIndex("CurrentSelection", config, saved),
+            };
+            foreach (string group in meshes.Split(SemicolonOnly))
+                rule.Groups.Add(new List<string>(Array.ConvertAll(group.Split(','), item => item.Trim())));
+            if (rule.Selected >= 0 && rule.Selected < rule.Groups.Count) plan.Meshes.Add(rule);
+        }
+
+        /// <summary>
+        /// <c>USModuleGreeble.OnStart</c>: details that show while switched on and, on a part that checks its
+        /// bottom node, while something hangs on it. The first of several nodes that the part has decides. A
+        /// node the part has no longer (another shape's) does not count.
+        /// </summary>
+        private static void AddDetails(
+            GhostSwitchPlan plan, ConfigNode config, ConfigNode saved, ConfigNode snapshotPart)
+        {
+            bool shown = IsTrue(saved?.GetValue("IsActive") ?? config.GetValue("IsActive") ?? "True");
+            if (shown && IsTrue(config.GetValue("CheckBottomNode") ?? "True"))
+                foreach (string node in (config.GetValue("BottomNodeName") ?? string.Empty).Split(SemicolonOnly))
+                {
+                    bool? attached = IsAttached(snapshotPart, node.Trim());
+                    if (!attached.HasValue) continue;
+                    shown = attached.Value;
+                    break;
+                }
+            AddShown(plan, UsGreeble, config.GetValue("GreebleTransform"), shown, true);
+        }
+
+        /// <summary>Pure: whether a part hangs on the named stack node of a saved part (its
+        /// <c>attN = id, partIndex</c> lines, -1 for none); null when it has no such node.</summary>
+        internal static bool? IsAttached(ConfigNode snapshotPart, string node)
+        {
+            if (snapshotPart == null || string.IsNullOrEmpty(node)) return null;
+            foreach (string line in snapshotPart.GetValues("attN"))
+            {
+                string[] fields = line.Split(',');
+                if (fields.Length < 2 || fields[0].Trim() != node
+                    || !int.TryParse(fields[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out int index)) continue;
+                return index >= 0;
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// <c>ModuleHabTechSolarPanel.FinishUpgradeApplying</c>: each upgrade's objects show only while a part
+        /// that gives this upgrade is stored in the module's own inventory.
+        /// </summary>
+        private static void AddUpgradeMounts(
+            GhostSwitchPlan plan, ConfigNode config, ConfigNode saved, Func<string, ConfigNode> partConfigOf)
+        {
+            var stored = new HashSet<string>(StringComparer.Ordinal);
+            ConfigNode[] parts = saved?.GetNode("STOREDPARTS")?.GetNodes("STOREDPART") ?? new ConfigNode[0];
+            foreach (ConfigNode part in parts)
+            {
+                string upgrade = FindModule(partConfigOf?.Invoke(part.GetValue("partName")), HabTechItem, 0)
+                    ?.GetValue("upgradeName");
+                if (upgrade != null) stored.Add(upgrade);
+            }
+            foreach (ConfigNode upgrade in config.GetNodes("UPGRADES"))
+                foreach (string target in upgrade.GetValues("transform"))
+                    AddShown(plan, HabTechUpgrades, target, stored.Contains(upgrade.GetValue("upgradeName") ?? string.Empty), false);
         }
 
         /// <summary>
