@@ -2263,7 +2263,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
 |---|---|---|---|---|---|---|---|
 | OPM-1-outer-planets-replays | operator | gloops-airshow +inj outer-planets | seam | Eeloo | warp, scene-change | OuterPlanetsReplay, ModdedCalendar | LIVE-PROVEN 2026-12-22 |
-| OPM-2-tekto-stations-supply-route | operator | gloops-airshow +inj forged-opm-... | seam | - | reload, save, warp | - | AUTHORED 2026-12-24, NEVER FLOWN. |
+| OPM-2-tekto-stations-supply-route | operator | gloops-airshow +inj forged-opm-... | seam | - | reload, save, warp | - | AUTHORED 2026-12-24, NOT YET GREEN |
 
 ### OSC (1)
 

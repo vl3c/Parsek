@@ -3,7 +3,7 @@ id = "OPM-2-tekto-stations-supply-route"
 tier = "operator"
 # =====================================================================================
 # OUTER PLANETS: A SUPPLY ROUTE BETWEEN TWO STATIONS ROUND TEKTO, A MOON OF SARNUS, DOCKS AND DELIVERS TWICE.
-# AUTHORED 2026-12-24, NEVER FLOWN. The first supply route flown at a body of the mod (V, 2026-12-24: the README
+# AUTHORED 2026-12-24, NOT YET GREEN. The first supply route flown at a body of the mod (V, 2026-12-24: the README
 # says that supply routes work at these planets).
 #
 # RULES (docs/dev/route-and-loop-rules.md): between two stations round one body the ship leaves docked, circles
@@ -20,8 +20,9 @@ tier = "operator"
 #
 # THE NUMBERS come from flying these steps with no game (`RouteTimelineLaneTests`): launches
 # 112030.49 and 123310.99, docks 119782.62 and 135845.54, one and two extra laps of 4782 s on the way; the drawn
-# ship is at the port, 0 m off. The chance 25 s after the save's clock, 104510, has
-# passed before the route is made.
+# ship is at the port, 0 m off. The chance at 104510, seconds after the load, is warped past before the route is
+# made: the first flight (2026-12-24_1356) made it 29 s before and took it, so every number was one launch off;
+# its three docks were right, 0.00 m off the live station.
 #
 # WHAT IT PROVES: 1. a route is made and started at a moon the mod adds. 2. The ship leaves the low station
 # itself. 3. The drawn ship reaches the live high station twice. 4. 10 LiquidFuel move each time.
@@ -56,6 +57,8 @@ steps = [
   { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "true" }, expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:660", tolerance = "0.01" }, label = "r0a", expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "LiquidFuel", expect = "LiquidFuel:660", tolerance = "0.01" }, label = "r0b", expect = "OK" },
+  # Past the chance at 104510, so the route's first launch is 112030.5 however long the load took.
+  { cmd = "WarpToUT", args = { ut = "104600", maxRate = "50" }, expect = "OK", budget = 180 },
   { cmd = "RouteCommand", args = { action = "create", tree = "7aa72ee5bb160331b99580d5ed69ef1f", name = "OPM2 Tekto Run" }, expect = "OK", budget = 120 },
   { cmd = "RouteCommand", args = { action = "activate", route = "OPM2 Tekto Run" }, expect = "OK", budget = 120 },
   { cmd = "MissionMark", args = { label = "opm2-active" }, expect = "OK" },
