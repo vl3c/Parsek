@@ -260,7 +260,8 @@ the `Mission trip:` log line until step 2 widens `TripTiming.UsesTripStations`, 
 - A route also hands over the trip it knows from its cargo (`Mission.KnownTrip`, built by
   `RouteBackingMission.KnownTripFor`). It is used when no trip was read, when the read one has a
   problem, and when the read one leaves its start station or first docks at its destination at another
-  time than the route knows (`MissionTrip.OtherVisitThan`; the log line says `route=used: ...`). So a
+  time than the route knows, or does not have the dock at the station the route flies on to
+  (`MissionTrip.OtherVisitThan`; the log line says `route=used: ...`). So a
   route stays timed to the station it delivers to. Any other difference (a return dock, a later
   station) leaves the read trip in charge, and the log line says `route=differs: ...`. Both at Info.
 - The route's trip does give one thing to the read one: the pid and guid of a station at the same

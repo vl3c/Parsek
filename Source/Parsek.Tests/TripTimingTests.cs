@@ -151,7 +151,7 @@ namespace Parsek.Tests
             Assert.Equal(100.0, trip.StartFocus.DockUT);
             Assert.Equal(12u, trip.DestinationFocus.StationPid);
             Assert.Equal(200.0, trip.DestinationFocus.DockUT);
-            Assert.Equal(3u, trip.NextFocusAfter(double.NaN).StationPid);
+            Assert.Equal(3u, trip.FocusAt(300.0).StationPid);
             Assert.Equal(11u, trip.ReturnFocus.StationPid);
             Assert.Equal(400.0, trip.ReturnFocus.DockUT);
             Assert.Equal(1u, read.StartStationPid);
@@ -160,34 +160,36 @@ namespace Parsek.Tests
             Assert.Equal(1u, read.WithIdentitiesOf(T.Trip(11u, 150.0, (12u, 200.0))).StartStationPid);
         }
 
-        // A flight that stops at C, goes back to B and then flies on to D: after the wait at B on the
-        // way the next station is D, before it C.
+        // catches: the wait at B given to another station than the one the route flies on to: D between
+        // two visits at B, also when no docked wait is known (a stay at B without a coast on rails).
         [Fact]
-        public void NextStation_IsTheFirstThirdOneAfterTheWait()
+        public void NextStation_IsTheOneOfTheRoutesLastDock()
         {
-            MissionTrip trip = T.Trip(1u, 100.0);
-            trip.AddStop(2u, null, 200.0, false);
-            trip.AddStop(3u, null, 300.0, false);
-            trip.AddStop(2u, null, 400.0, false);
-            trip.AddStop(5u, null, 450.0, true);
-            trip.AddStop(1u, null, 460.0, false);
-            trip.AddStop(4u, null, 500.0, false);
-            Mission Waiting(double stayEndUT) => new Mission("r" + StationLoopCancel.RouteBackingIdSuffix, "t", "Route")
+            MissionTrip Trip(bool toC)
             {
-                RouteWaitsForNextStation = true,
-                RouteLadderStay = new StationLadderStay
-                {
-                    StationPid = 2u, StartUT = stayEndUT - 10.0, EndUT = stayEndUT, LapSeconds = 5.0,
-                },
-            };
+                MissionTrip trip = T.Trip(1u, 100.0);
+                trip.AddStop(2u, null, 200.0, false);
+                trip.AddStop(4u, null, 300.0, false);
+                trip.AddStop(2u, null, 400.0, false);
+                if (toC)
+                    trip.AddStop(3u, null, 500.0, false);
+                return trip;
+            }
+            var route = new Mission("r" + StationLoopCancel.RouteBackingIdSuffix, "t", "Route") { KnownTrip = Trip(true) };
 
-            Assert.Equal(3u, StationNextLock.FocusFor(Waiting(250.0), trip).StationPid);
-            Assert.Equal(4u, StationNextLock.FocusFor(Waiting(440.0), trip).StationPid);
-            Assert.False(StationNextLock.FocusFor(Waiting(600.0), trip).IsSet);
-            Mission flies = Waiting(250.0);
-            flies.RouteWaitsForNextStation = false;
-            Assert.False(StationNextLock.FocusFor(flies, trip).IsSet);
-            Assert.False(StationNextLock.FocusFor(Waiting(250.0), null).IsSet);
+            Assert.False(StationNextLock.FocusFor(route, Trip(true)).IsSet);
+            route.RouteNextDockUT = 500.4;
+            Assert.Equal(3u, StationNextLock.FocusFor(route, Trip(true)).StationPid);
+            Assert.False(StationNextLock.FocusFor(route, null).IsSet);
+
+            // C launched by the mission itself is no stop of the read trip: the route's own trip decides.
+            MissionTrip read = Trip(false);
+            Assert.Same(route.KnownTrip, TripTiming.Deciding(route, read));
+            Assert.EndsWith(" route=used: next station route=3@500.00", TripTiming.FormatLine(route, read, out _));
+            route.RouteNextDockUT = double.NaN;
+            Assert.Same(read, TripTiming.Deciding(route, read));
+            route.RouteNextDockUT = 500.0;
+            Assert.NotSame(route.KnownTrip, TripTiming.Deciding(route, Trip(true)));
         }
 
         // catches: the station the run flies on to lost because the route does not deliver there, or
@@ -215,8 +217,8 @@ namespace Parsek.Tests
             var next = new RouteDockedNext { StationPid = 3u, StationGuid = "c", DockUT = 300.5 };
             MissionTrip trip = RouteBackingMission.KnownTripFor(route, true, destination, next);
             Assert.Equal("2s 7g 3s", Stops(trip));
-            Assert.Equal("c", trip.NextFocusAfter(double.NaN).StationGuid);
-            Assert.Equal(300.5, trip.NextFocusAfter(double.NaN).DockUT);
+            Assert.Equal("c", trip.FocusAt(300.5).StationGuid);
+            Assert.Equal(300.5, trip.FocusAt(300.5).DockUT);
             route.Stops.RemoveAt(route.Stops.Count - 1);
             Assert.Equal("2s 7g 3s", Stops(RouteBackingMission.KnownTripFor(route, true, destination, next)));
 

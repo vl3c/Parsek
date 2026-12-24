@@ -456,7 +456,7 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(RouteDockedStays.ReasonOtherStationSearch, Assert.Single(off.Kept).Reason);
             var untouched = new Mission();
             RouteBackingMission.HandOverWaits(off, 100u, untouched);
-            Assert.False(untouched.RouteWaitsForNextStation);
+            Assert.True(double.IsNaN(untouched.RouteNextDockUT));
             Assert.False(untouched.RouteLadderStay.IsSet);
 
             RouteStayCutPlan on = RouteStayCuts.Plan(stays, 0.0, last, 1000.0, true);
@@ -467,11 +467,70 @@ namespace Parsek.Tests.Logistics
             var mission = new Mission();
             RouteBackingMission.HandOverWaits(on, 100u, mission);
             Assert.False(mission.RouteGoesBack);
-            Assert.True(mission.RouteWaitsForNextStation);
+            Assert.Equal(last, mission.RouteNextDockUT);
             Assert.True(mission.RouteLadderStay.HoldsClock);
             Assert.Equal(stay.OnRailsLapSeconds, mission.RouteLadderStay.LapSeconds);
             // A dock the route is not timed to waits for nobody.
             Assert.Null(RouteStayCuts.Plan(stays, 0.0, last, 500.0, true).NextStation);
+        }
+
+        // A -> B -> D -> B -> C, the second visit at B with and without a coast on rails: C is waited for.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void NextStation_AfterASecondVisitAtB(bool secondStayOnRails)
+        {
+            double undock = 2000.0, last = 9000.0;
+            var s = new Shape(Kerbin, false, Kerbin, false, dockA: 1000.0, undockA: undock, dockB: last, rootA: 777u, rootB: 555u);
+            RouteEndpoint b = s.WindowA.EndpointAtDock.Value; b.VesselPersistentId = 200u; b.LaunchGuid = "guid-B"; s.WindowA.EndpointAtDock = b;
+            s.WindowA.TransferTargetVesselPid = 200u;
+            RouteConnectionWindow W(string id, double d, double u, uint root, uint pid, string guid)
+            {
+                RouteConnectionWindow w = Window(id, d, u, Kerbin, false, root);
+                RouteEndpoint e = w.EndpointAtDock.Value; e.VesselPersistentId = pid; e.LaunchGuid = guid; w.EndpointAtDock = e;
+                w.TransferTargetVesselPid = pid;
+                return w;
+            }
+            s.LegB.RouteConnectionWindows = new List<RouteConnectionWindow>
+            {
+                W("d", 4000.0, 4100.0, 999u, 400u, "guid-D"), W("b2", 6000.0, 6100.0, 777u, 200u, "guid-B"),
+            };
+            s.DockB.RouteConnectionWindows.Clear();
+            s.DockB.RouteConnectionWindows.Add(W("c", last, last + 50.0, 555u, 300u, "guid-C"));
+            s.DockA.OrbitSegments.Add(Segment(Kerbin, 700000.0, 1010.0, undock - 10.0));
+            s.LegB.TrackSections.Add(Section(SegmentEnvironment.ExoBallistic, undock, last));
+            if (secondStayOnRails)
+                s.LegB.OrbitSegments.Add(Segment(Kerbin, 700000.0, 6010.0, 6090.0));
+            var route = new Route
+            {
+                Id = "r", Origin = new RouteEndpoint { VesselPersistentId = 1u, LaunchGuid = "guid-A" }, RecordedOriginUndockUT = 100.0,
+                RecordedDockUT = last,
+                Stops = new List<RouteStop>
+                {
+                    new RouteStop { RecordedDockUT = 1000.0, Endpoint = b },
+                    new RouteStop { RecordedDockUT = 4000.0, Endpoint = s.LegB.RouteConnectionWindows[0].EndpointAtDock.Value },
+                    new RouteStop { RecordedDockUT = 6000.0, Endpoint = b },
+                    new RouteStop { RecordedDockUT = last, Endpoint = s.DockB.RouteConnectionWindows[0].EndpointAtDock.Value },
+                },
+            };
+            List<RouteDockedStay> stays = RouteDockedStays.ReadStored(route.Stops, s.Tree.Recordings,
+                new List<string> { "launch", "dockA", "legB", "dockB" },
+                new List<RouteDrawnStretch> { Drawn(s.LegB, undock, last) }, 0.0, last,
+                x => KerbinMu, x => MunDay, null, e => e.VesselPersistentId == 1u);
+            RouteStayCutPlan plan = RouteStayCuts.Plan(stays, 0.0, last, 1000.0, true);
+            Assert.Equal(300u, plan.NextStation.StationPid);          // the plan waits for C (its last dock)
+            Assert.Equal(secondStayOnRails, plan.NextStay != null);
+            var mission = new Mission("r" + StationLoopCancel.RouteBackingIdSuffix, "tree", "R");
+            RouteBackingMission.HandOverWaits(plan, 200u, mission);
+            mission.KnownTrip = RouteBackingMission.KnownTripFor(
+                route, true, RouteBackingMission.ResolveDestinationStation(route), plan.NextStation);
+            Assert.Equal(last, mission.RouteNextDockUT);
+            MissionTrip read = MissionTripTestSupport.Trip(1u, 100.0);
+            read.AddStop(200u, "guid-B", 1000.0, false); read.AddStop(400u, "guid-D", 4000.0, false);
+            read.AddStop(200u, "guid-B", 6000.0, false); read.AddStop(300u, "guid-C", last, false);
+            Assert.Null(read.DifferenceFrom(mission.KnownTrip, last)); // "route=same"
+            Assert.Equal("300 300", StationNextLock.FocusFor(mission, TripTiming.Deciding(mission, read)).StationPid
+                + " " + StationNextLock.FocusFor(mission, TripTiming.Deciding(mission, null)).StationPid);
         }
 
         // catches: a station stay followed by a stop at ANOTHER station given a whole-orbit
