@@ -1,4 +1,5 @@
-"""Drift, shape and timeline gates for the `gs1-low-chute-drop` fixture (ASR-10's host).
+"""Drift, shape and timeline gates for the `gs1-low-chute-drop` fixture (host of ASR-10 and
+ASR-11).
 
 It is DERIVED from `gs1-two-stage-pad` by `harness/tools/build_gs1_low_chute_drop.py`: the
 GS1 Auto-Chute Booster at rest 1500 m above the pad, on its side. These cells keep the
@@ -14,6 +15,7 @@ HARNESS_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BUILDER = os.path.join(HARNESS_ROOT, "tools", "build_gs1_low_chute_drop.py")
 SOURCE = os.path.join(HARNESS_ROOT, "fixtures", "saves", "gs1-two-stage-pad", "persistent.sfs")
 FIXTURE = os.path.join(HARNESS_ROOT, "fixtures", "saves", "gs1-low-chute-drop", "persistent.sfs")
+REALCHUTE_SPEC = os.path.join(HARNESS_ROOT, "scenarios", "ASR-11-realchute-stage-ends-landed.toml")
 SPEC = os.path.join(HARNESS_ROOT, "scenarios", "ASR-10-stock-lands-a-predicted-crash.toml")
 
 
@@ -77,6 +79,57 @@ class Gs1LowChuteDropTests(unittest.TestCase):
         slowest_touchdown_ut = commit_ut + 10.0 + 1000.0 / 5.0
         self.assertGreater(end_ut, slowest_touchdown_ut + 2.0 * 12.5)
         self.assertGreater(slowest_touchdown_ut, crash_ut + 10.0)
+
+    # RealChute 1.4.10.1: Parachute.cs (DragDeployment, UpdateParachute) and
+    # RealChuteModule.DragCalculation, with the diameters, opening times and 1000 m of
+    # RC_ReStockPatches.cfg and Nylon's drag coefficient of 1. No body drag: the fall is the
+    # fastest it can be. Returns (half-open UT, full-open UT, height, speed) at `until`.
+    @staticmethod
+    def _realchute_fall(save_ut, height, mass_t, canopies, half_d, full_d, press_ut, until):
+        def area(d):
+            return math.pi * d * d / 4.0
+
+        def grown(since, seconds):
+            return 1.0 if since > seconds else math.exp(since - seconds) * since / seconds
+
+        t, v, dt, half_ut, full_ut = save_ut, 0.0, 0.02, None, None
+        while t < until:
+            canopy = 0.0
+            if full_ut is not None:
+                canopy = area(half_d) + (area(full_d) - area(half_d)) * grown(t - full_ut, 6.0)
+            elif half_ut is not None:
+                canopy = area(half_d) * grown(t - half_ut, 2.0)
+                if height <= 1000.0:
+                    full_ut = t
+            elif t >= press_ut + 1.0:  # randomTime: up to a second
+                half_ut = t
+            rho = 1.225 * math.exp(-(height + 75.0) / 7300.0)
+            drag_kn = rho * v * v * canopy * canopies / 2000.0
+            v += (9.81 - drag_kn / mass_t) * dt
+            height -= v * dt
+            t += dt
+        return half_ut, full_ut, height, v
+
+    def test_asr11_commits_the_booster_hanging_under_full_realchute_canopies(self):
+        save_ut = float(re.search(r"\n\t\tUT = ([^\n]+)\n", self.text).group(1))
+        (commit_ut,) = [float(m) for m in re.findall(
+            r'cmd = "WarpToUT",\s+args = \{ ut = "([0-9.]+)"', _read(REALCHUTE_SPEC))]
+        self.assertEqual(6, self.vessel.count("name = parachuteRadial\n"))
+        self.assertEqual(1, self.vessel.count("name = parachuteSingle\n"))
+        # The presses land at about UT 28; 6 s later still commits under full canopies.
+        for press_ut in (27.0, 28.0, 34.0):
+            _, full_ut, height, speed = self._realchute_fall(
+                save_ut, self.builder.LIFT_METERS, 2.8, 6, 1.6, 41.3, press_ut, commit_ut)
+            _, pod_full_ut, pod_height, pod_speed = self._realchute_fall(
+                save_ut, self.builder.LIFT_METERS, 1.1, 1, 0.8, 20.7, press_ut, commit_ut)
+            # Filled (6 s) and settled before the commit; falling faster than the 1 m/s the
+            # planner needs to measure a rate, slower than the 12 m/s a stage survives.
+            self.assertGreater(commit_ut - full_ut, 6.0 + 3.0)
+            self.assertTrue(1.5 < speed < 6.0, speed)
+            self.assertGreater(height, 500.0)
+            self.assertGreater(commit_ut - pod_full_ut, 6.0 + 3.0)
+            self.assertTrue(1.5 < pod_speed < 12.0, pod_speed)
+            self.assertGreater(pod_height, 300.0)
 
 
 if __name__ == "__main__":

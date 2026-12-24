@@ -102,7 +102,7 @@ namespace Parsek
             if (!underWay)
                 untilUT = fromUT;
             string finishes = underWay ? "run-under-way" : "none";
-            double nearSeconds = 0.5 * Math.Min(WindowSeconds(unit), WindowSeconds(earlier));
+            double nearSeconds = SameWindowSeconds(unit, earlier);
             double launchesFromUT = LaunchesFrom(untilUT, lastLaunchUT, nearSeconds);
             if (!underWay)
             {
@@ -281,10 +281,12 @@ namespace Parsek
                 && !(fromUT <= mission.LoopAnchorUT);
 
         /// <summary>True for a unit whose launches today's rules time differently from the earlier ones: a
-        /// flight between planets or past several of them, one that turns to a planet's moon, a loop its stations time, and one whose
+        /// flight between planets or past several of them, one that turns to a planet's moon, one that meets a
+        /// base, a loop its stations time, and one whose
         /// changed laps are followed by a landing. Every other unit keeps the one clock it has always had. Pure.</summary>
         private static bool TimingRulesMatter(in GhostPlaybackLogic.LoopUnit unit)
-            => unit.ReaimPlan.HasValue || unit.DrawsEachLaunch || TurnsToMoon(unit) || IsTimedByItsStations(unit) || IsTimedForItsLanding(unit);
+            => unit.ReaimPlan.HasValue || unit.DrawsEachLaunch || TurnsToMoon(unit) || unit.LeavesOutBases
+                || IsTimedByItsStations(unit) || IsTimedForItsLanding(unit);
 
         // Its run waits before the way down, or flies its recorded laps alone; the earlier rules do neither.
         private static bool IsTimedForItsLanding(in GhostPlaybackLogic.LoopUnit unit)
@@ -321,6 +323,13 @@ namespace Parsek
             double synodic = unit.ReaimSchedule.HasValue ? unit.ReaimSchedule.Value.SynodicPeriodSeconds : double.NaN;
             return synodic > 0.0 && synodic < unit.CadenceSeconds ? synodic : unit.CadenceSeconds;
         }
+
+        // How far apart a launch of each clock may be and still be the same window's: half a window. A flight that
+        // now leaves whole turns round the Sun out has windows of its own, so none of them is an earlier one's.
+        private static double SameWindowSeconds(in GhostPlaybackLogic.LoopUnit unit, in GhostPlaybackLogic.LoopUnit earlier)
+            => unit.ReaimPlan?.KeptLeg?.LeftOutSeconds > 0.0
+                ? 0.0
+                : 0.5 * Math.Min(WindowSeconds(unit), WindowSeconds(earlier));
 
         // Half a window clear of the last earlier launch: the two clocks name the same window up to days
         // apart, and a window that has flown must not fly again.

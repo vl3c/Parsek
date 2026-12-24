@@ -818,7 +818,8 @@ apart sideways, so neither lands on the other's canopy. At rest at UT 25.34 it r
 ground no earlier than UT 42.8. Built and drift-gated by
 `harness/tools/build_gs1_low_chute_drop.py` (`--check`) and
 `harness/lib/test_gs1_low_chute_drop.py`; no `AddOns/` and no `Ships/VAB` overlay. Host of
-`ASR-10-stock-lands-a-predicted-crash`.
+`ASR-10-stock-lands-a-predicted-crash` and, on `modded-realchute`, of
+`ASR-11-realchute-stage-ends-landed`.
 
 ## docked-pair-one-key-lko (GAME Mode = SANDBOX, derived from bdock-second-dock-recorded)
 
@@ -1270,7 +1271,7 @@ save edits, UT 355.83). Ships about to join, for three docking cases no recorded
   and `DKN Derelict` (type Ship, pid 2710521000, a full X200-16 tank with an OKTO) 60 m ahead,
   standing on world up so its round side always faces the approach. The derelict outranks the
   probe, so stock merges the probe INTO it.
-- `dkn-drift-dock-lko` (DKN-2): `DKN Watcher` (active, pid 2710522000) 100 m behind `DKN Station`
+- `dkn-drift-dock-lko` (DKN-2, DKN-7): `DKN Watcher` (active, pid 2710522000) 100 m behind `DKN Station`
   (type Ship, pid 2710523000), and `DKN Tug` (type Probe, pid 2710524000) 8 m above the station,
   Jr port to Jr port, coming down at 0.15 m/s. The ports meet about 49 s after the save's UT
   with nobody flying.
@@ -2074,7 +2075,7 @@ Harvested with `--keep-parsek`.
 Recorded by lane `TOF-1-slow-duna-trip-record` on `kerbin-park-nerv-duna`: a nuclear ship leaves an orbit
 round Kerbin on a computed burn, goes 1.6 times round the Sun (21 million s) and into orbit round Duna. One
 recording in one committed tree; the save also holds the tree's in-flight copy. The first recorded trip of
-more than one and a half turns, which the re-aim does not fly yet. Harvested with `--keep-parsek`.
+more than one and a half turns; its loop leaves the whole turn out (LP-15). Harvested with `--keep-parsek`.
 
 ### jool-fast-trip-recorded (GAME Mode = SANDBOX, flown and recorded)
 
