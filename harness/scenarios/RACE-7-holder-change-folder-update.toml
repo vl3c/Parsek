@@ -1,0 +1,170 @@
+schema = 1
+id = "RACE-7-holder-change-folder-update"
+tier = "operator"
+# =====================================================================================
+# A RIVAL TAKES OVER A FIRST THIS PLAYER HOLDS, AND THE GAME SAYS SO ONCE (multiplayer T-32,
+# docs/dev/plans/multiplayer/test-and-harness.md; design docs/dev/design-competitive-multiplayer.md
+# 7.13). AUTHORED 2026-12-24, NEVER FLOWN.
+#
+# WHAT IT PROVES, in a running Space Center and with nobody flying:
+#   start over Ada takes their own seat again from the committed folder `holder-gen1`, with an empty
+#              save. What they had shared is still in the race: a new save takes nothing back
+#              until something is done in it (`reason=withdrawal`), so Ada still holds the first
+#              orbit of Kerbin, at 3200, and Bela the first to space.
+#   taken over The folder becomes `holder-gen2`, as a sync program brings a newer share: Bela has
+#              been in orbit at 1200. "Sync now" is pressed, and the board has Bela on both rows with both
+#              points, `Holder changed:` is in the log once and one message is on the screen.
+#   told once  A second look at the same folder says nothing.
+#   not shared Ada's save writes no standing in the whole lane.
+#   isolation  The raceParse row (armed): Ada's save holds nothing of Bela outside its race directory.
+#
+# WHY "SYNC NOW". A scene looks at the shared folder as it begins and then once a minute.
+# `RaceCommand action=sync` only waits for work that has begun, so after the folder step the lane
+# presses the button of the Settings window (`UiAction op=setup setupFrom=settingsSync`) and then waits.
+#
+# HOW THE PATTERNS WERE CHECKED BEFORE A FLIGHT. Race7LaneLogTests (xUnit) plays these steps over the two
+# committed folders through the game's own setup, exchange, import, board and seam formatters, and
+# matches every pattern below, required and forbidden, against what they wrote.
+#
+# PRE-REGISTERED READINGS:
+#   - `exported seq=` at all: opening a new save counted as doing something in it
+#     (EffectiveState.ContentToken, IsBookedByLoad), so starting over takes flights back before the
+#     player has done anything. A product defect.
+#   - a mark on either row: `cannot-watch-here` is a part of the fixture's ships that this install
+#     lacks, `unverified` the import's check of the committed files.
+#   - `racecommand-sync-timeout`: read the last `[RaceSync]` lines, `shared folder: state=` first.
+#   - no `Message posted:` with a `Holder changed:`: the notice waits for a settled scene
+#     (SettledSceneNotices).
+#
+# TO LOOK AT after the flight: `race7-taken`, the board with Bela on both rows, and the message if it
+# is still up (10 s).
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) reuse - no lane changes a folder under a running game;
+# (2)-(5) no waits, burns or coasts; (6) every step is deterministic, retry none; (7) recordings {0,0}:
+# the save the lane was staged with stays as it was; (8) operator, as every race lane; (9)
+# flight_efficiency.py is owed after a flight. EXPECTED 60 to 75 s: one boot, one load, one new game.
+# =====================================================================================
+description = "A rival takes over a first while the Space Center is open (multiplayer T-32): Ada starts over in the race of the folder holder-gen1 and still holds the first orbit of Kerbin; the folder becomes holder-gen2, where Bela was there earlier; after Sync now the board has Bela, one message says so, and a second look says nothing."
+instanceProfile = "stock-tree"
+tags = ["race", "RACE-7", "career", "new-game", "board"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/fresh-career"
+injectedRecordings = "none"
+craft              = []
+snapshotSaves      = ["${runSave}-ada"]
+
+[fixture.race]
+sharedFolder = "fixtures/race/holder-gen1"
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+
+  # ---- Ada is back in the race, with an empty save ----
+  { cmd = "RaceSetup",         args = { action = "join", folder = "${raceShared}", startOverPlayerId = "p_11111111111111111111111111111111", as = "fresh-career-ada" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },           expect = "OK" },
+  { cmd = "RaceCommand",       args = { action = "sync" },                                   expect = "OK", budget = 60 },
+  { cmd = "ListHandles",       args = { kind = "board" },                                    expect = "OK" },
+  { cmd = "MissionMark",       args = { label = "race7-before" },                            expect = "OK" },
+
+  # ---- Bela's newer share arrives ----
+  { harness = "raceFolder",    args = { op = "replace", from = "fixtures/race/holder-gen2" } },
+  { cmd = "UiAction",          args = { op = "setup", setupAct = "open", setupFrom = "settingsSync", setupThen = "Closed" }, expect = "OK" },
+  { cmd = "RaceCommand",       args = { action = "sync" },                                   expect = "OK", budget = 60 },
+  { cmd = "ListHandles",       args = { kind = "board" },                                    expect = "OK" },
+  { cmd = "MissionMark",       args = { label = "race7-taken" },                             expect = "OK" },
+  { cmd = "UiAction",          args = { op = "open", window = "main" },                      expect = "OK" },
+  { cmd = "UiAction",          args = { op = "open", window = "spacerace" },                 expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "race7-taken" },                             expect = "OK" },
+
+  # ---- the same folder again ----
+  { cmd = "UiAction",          args = { op = "setup", setupAct = "open", setupFrom = "settingsSync", setupThen = "Closed" }, expect = "OK" },
+  { cmd = "RaceCommand",       args = { action = "sync" },                                   expect = "OK", budget = 60 },
+  { cmd = "MissionMark",       args = { label = "race7-again" },                             expect = "OK" },
+  { cmd = "FlushAndQuit",                                                                    expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["career", "scene-ksc"]
+D19 = ["join", "holder-change"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.race]
+gating = true
+
+# Report-only until its reading runs (T-21): the folder at the end is holder-gen2 as it was laid there.
+[expectations.race.structure]
+gating = false
+players = 2
+[[expectations.race.structure.player]]
+slot = 0
+standings = 1
+latestSeq = 1
+latestComplete = 1
+links = 0
+behind = 0
+brokenLinks = 0
+gaps = 0
+unusable = 0
+missingFiles = 0
+changedFiles = 0
+mirrorDiffs = 0
+[[expectations.race.structure.player]]
+slot = 1
+standings = 2
+latestSeq = 2
+latestComplete = 2
+links = 1
+behind = 0
+brokenLinks = 0
+gaps = 0
+unusable = 0
+missingFiles = 0
+changedFiles = 0
+
+[expectations.logContracts]
+required = [
+  # ---- Ada's own seat, in the race of the committed folder ----
+  "\\[Race\\] StartOver: raceId=race_0123456789abcdef0123456789abcdef playerId=p_1{32} save=fresh-career-ada slot=0 look=0 mode=CAREER [\\s\\S]*?MISSIONMARK label=race7-before ut=",
+
+  # ---- before: what Ada shared stays in the race, and Bela's first share is here with its files ----
+  "\\[Race\\] StartOver: [\\s\\S]*?\\[RaceSync\\] rival's standing applied: player=p_2{32} seq=1 flights=1 [\\s\\S]*?\\[RaceSync\\] not shared: reason=withdrawal\\s[\\s\\S]*?racecommand sync: lastSync=\\d{4}-\\S+Z ownSeq=1 ownFlights=1 rivals=1 rival1=p_2{32},1,1,3/3\\s[\\s\\S]*?MISSIONMARK label=race7-before ut=",
+  "\\[Race\\] StartOver: [\\s\\S]*?\\[RaceBoard\\] Board computed: players=2 rows=89 held=2\\s[\\s\\S]*?listhandles kind=board count=2 [^\\n]* players=2 held=2\\s[\\s\\S]*?listhandles board row index=0 id=ReachedSpace holders=p_2{32} names='Bela' ut=220 points=1\\.00 marks=''\\s[\\s\\S]*?listhandles board row index=1 id=Kerbin/Orbit holders=p_1{32} names='Ada' ut=3200 points=1\\.00 marks=''\\s[\\s\\S]*?MISSIONMARK label=race7-before ut=",
+
+  # ---- taken over: one change, one message, and the board ----
+  "MISSIONMARK label=race7-before ut=[\\s\\S]*?\\[RaceSync\\] Sync now requested\\s[\\s\\S]*?\\[RaceSync\\] rival's standing applied: player=p_2{32} seq=2 flights=2 [\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=1 ownFlights=1 rivals=1 rival1=p_2{32},2,2,6/6\\s[\\s\\S]*?MISSIONMARK label=race7-taken ut=",
+  "MISSIONMARK label=race7-before ut=[\\s\\S]*?\\[RaceBoard\\] Holder changed: milestone=Kerbin/Orbit from=p_1{32} to=p_2{32} ut=1200\\s[\\s\\S]*?\\[RaceBoard\\] Board computed: players=2 rows=89 held=2\\s[\\s\\S]*?\\[RaceSync\\] Message posted: Bela took Kerbin Orbit: day 1, 0:20:00 beats your day 1, 0:53:20\\s[\\s\\S]*?MISSIONMARK label=race7-taken ut=",
+  "MISSIONMARK label=race7-before ut=[\\s\\S]*?listhandles board player index=0 id=p_1{32} name='Ada' seq=1 points=0\\.00 held=0\\s[\\s\\S]*?listhandles board player index=1 id=p_2{32} name='Bela' seq=2 points=2\\.00 held=2\\s[\\s\\S]*?listhandles board row index=1 id=Kerbin/Orbit holders=p_2{32} names='Bela' ut=1200 points=1\\.00 marks=''\\s[\\s\\S]*?MISSIONMARK label=race7-taken ut=",
+
+  # ---- the second look ----
+  "MISSIONMARK label=race7-taken ut=[\\s\\S]*?\\[RaceSync\\] Sync now requested\\s[\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=1 ownFlights=1 rivals=1 rival1=p_2{32},2,2,6/6\\s[\\s\\S]*?MISSIONMARK label=race7-again ut=",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # Told once, of this one row, and of nothing before the folder changed.
+  "\\[RaceBoard\\] Holder changed: [\\s\\S]*\\[RaceBoard\\] Holder changed: ",
+  "\\[RaceSync\\] Message posted: [\\s\\S]*\\[RaceSync\\] Message posted: ",
+  "\\[RaceSync\\] Message posted: [\\s\\S]*MISSIONMARK label=race7-before ut=",
+  # A new save that nothing was done in shares nothing.
+  "\\[RaceSync\\] exported seq=",
+  # Nothing in the two committed folders is damaged or refused.
+  "\\[RaceSync\\] own mirror: [^\\n]*(?:chain=(?!ok )|gaps=[1-9]|refused=[1-9])",
+  "\\[RaceSync\\] rival: player=\\S+ outcome=(?:NewerFormat|Refused) ",
+  "\\[RaceSync\\] rival's standing withdrawn: ",
+]
+
+[runtime]
+budgetSeconds = 1200
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

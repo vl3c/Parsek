@@ -1165,6 +1165,16 @@ after the end date are T-37 (wave 12).
 - **Registers:** catalog, D19 `holder-change`, status.
 - **Size:** S. **Depends on:** T-17, T-19, T-30, T-06, R4-07. **PC:** yes.
 - **Risk:** low.
+- **As built (2026-12-24, not flown):** the lane's own player is Ada, who starts over in the race, because a
+  message is posted only for a first that is or was the player's own (design 7.13): a third player would
+  see the board change and no message. A new save takes nothing back until something is done in it, so
+  Ada holds the row until Bela's newer share comes, and the lane writes no standing.
+  - `RaceCommand action=sync` only waits. A scene looks at the shared folder as it begins and then once a
+    minute, so after the folder step the lane presses "Sync now" (`UiAction op=setup setupFrom=settingsSync`).
+    The dry play found this: without the press the wait ends before Bela's share is seen.
+  - Then a second press with nothing new, and still one message and one `Holder changed:`.
+  - Dry-checked by `Race7LaneLogTests`. What it shares with RACE-6's class (the saves on the disk, the
+    exchange, the seam's lines, the checks of the patterns) is in `RaceLanePlay` and `LanePatterns`.
 
 ### T-33 Lane RACE-12-flown-rival-campaign (harvest by T-59)
 

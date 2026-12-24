@@ -18,184 +18,10 @@ namespace Parsek.Tests.Race
     /// lane is matched against what that wrote.
     /// </summary>
     [Collection("Sequential")]
-    public class Race6LaneLogTests : IDisposable
+    public class Race6LaneLogTests : RaceLanePlay
     {
-        private const string Seam = "TestCommands", Ana = "fresh-career-a", Bob = "fresh-career-b";
+        private const string Ana = "fresh-career-a", Bob = "fresh-career-b";
         private const string Before = "race6-before-flight";
-
-        private readonly List<string> log = new List<string>();
-        private readonly List<string> messages = new List<string>();
-        private readonly ParsekRaceBoot boot = new ParsekRaceBoot { OwnVesselForTesting = () => false };
-        private readonly string root = Path.Combine(Path.GetTempPath(), "parsek-race6-" + Guid.NewGuid().ToString("N"));
-        private RaceSession session;
-        private string save;
-
-        public Race6LaneLogTests()
-        {
-            Reset();
-            ParsekLog.TestSinkForTesting = log.Add;
-            ParsekLog.ScreenMessageSinkForTesting = (text, seconds) => messages.Add(text);
-            ParsekGameModeGate.ModeOverrideForTesting = Game.Modes.CAREER;
-            RaceSites.WorldForTesting = new FakeRaceSitesWorld();
-            Directory.CreateDirectory(SharedPath);
-        }
-
-        public void Dispose()
-        {
-            RaceSites.Reconcile(SitesState.Stock, "test");
-            RaceSites.WorldForTesting = null;
-            Reset();
-            ParsekLog.SuppressLogging = true;
-            Directory.Delete(root, true);
-        }
-
-        private static void Reset()
-        {
-            RaceGate.Clear(out _);
-            RaceFreeze.ResetForTesting();
-            ParsekGameModeGate.ResetForTesting();
-            RecordingPaths.SaveRootOverrideForTesting = null;
-            RecordingStore.ResetForTesting();
-            Ledger.ResetForTesting();
-            ParsekScenario.ResetInstanceForTesting();
-            EffectiveState.ResetCachesForTesting();
-            ParsekLog.ResetTestOverrides();
-        }
-
-        // ------------------------------------------------------------------ the two saves
-
-        private string SharedPath => Path.Combine(root, "shared");
-
-        private string SaveDirectory(string name)
-        {
-            return Path.Combine(root, "saves", name);
-        }
-
-        /// <summary>A new save with its race directory on the disk.</summary>
-        private sealed class DiskSave : IRaceNewSave
-        {
-            internal string Directory;
-            internal Action BeforeStart;
-
-            public bool Exists => false;
-            public IRaceFolder RaceFolder => Parsek.RaceFolder.ForSave(Directory);
-
-            public bool Create(out string detail)
-            {
-                detail = null;
-                System.IO.Directory.CreateDirectory(Path.Combine(Directory, "Parsek", "Recordings"));
-                return true;
-            }
-
-            public bool Mark(RaceLink link, out string detail)
-            {
-                detail = null;
-                return true;
-            }
-
-            public bool Start(bool unscoredAccepted)
-            {
-                BeforeStart();
-                return true;
-            }
-
-            public bool Discard() => true;
-        }
-
-        private readonly Dictionary<string, RaceLink> links = new Dictionary<string, RaceLink>();
-
-        private void Setup(RaceSavePlan plan)
-        {
-            boot.DecideAtRequest(GameScenes.MAINMENU, default(ParsekRaceBoot.GameFacts));
-            links[plan.SaveName] = plan.Link;
-            string reason;
-            var made = new DiskSave { Directory = SaveDirectory(plan.SaveName), BeforeStart = () => Load(plan.SaveName) };
-            Assert.True(ParsekRaceSetup.Run(plan, made, RaceSharedFolder.Open(SharedPath), out reason), reason);
-            Begin(false, true);
-            ParsekLog.Info(Seam, TestCommandNewGame.FormatCompleteLine(TestCommandRaceSetup.BuildCompletePayload(plan,
-                TestCommandNewGame.BuildCompletePayload(NewGameMode.Career, NewGamePreset.Easy, plan.SaveName, "SPACECENTER", 1, 250000, 0, 0)), 11.0));
-        }
-
-        private static RaceInstall Install()
-        {
-            RaceInstall install = RaceCreatePlanTests.Install();
-            install.UtcNow = DateTime.UtcNow;
-            return install;
-        }
-
-        /// <summary>A save is loaded, with the flights it holds.</summary>
-        private void Load(string name, params Recording[] flights)
-        {
-            save = name;
-            RecordingPaths.SaveRootOverrideForTesting = SaveDirectory(name);
-            RecordingStore.ResetForTesting();
-            Ledger.ResetForTesting();
-            EffectiveState.ResetCachesForTesting();
-            foreach (Recording rec in flights)
-                Commit(rec);
-            var mark = new ConfigNode("SCENARIO");
-            RaceLinkCodec.Write(mark, links[name]);
-            var facts = new ParsekRaceBoot.GameFacts { HasGame = true, RaceNode = mark, ActiveGameMode = true, SaveFolder = name };
-            Assert.Null(ParsekRaceBoot.RefuseStart(facts, "SPACECENTER"));
-            boot.DecideAtRequest(GameScenes.SPACECENTER, facts);
-            ParsekRaceBoot.ApplyAfterLoad(ParsekRaceBoot.DecideFor(facts), "SPACECENTER");
-        }
-
-        /// <summary>A scene of the loaded save begins; the one before it ends.</summary>
-        private void Begin(bool inFlight = false, bool loadedSave = false)
-        {
-            session?.Sync.Stop();
-            // lastSyncRealTime counts whole seconds, and between two scenes of the game there is more than one.
-            if (session != null)
-                Thread.Sleep(1000 - DateTime.UtcNow.Millisecond);
-            session = RaceSession.Open(links[save], RaceFolder.ForSave(SaveDirectory(save)));
-            boot.StartSync(session, save, inFlight, loadedSave);
-        }
-
-        private void LoadGame(string name, params Recording[] flights)
-        {
-            Load(name, flights);
-            Begin(false, true);
-        }
-
-        // ------------------------------------------------------------------ the lane's steps
-
-        private void Label(string label)
-        {
-            ParsekLog.Info(Seam, TestCommandMissionMark.FormatMarkMessage(label, 12.5));
-        }
-
-        /// <summary><c>RaceCommand action=sync</c>, as its applier polls it.</summary>
-        /// <param name="afterADoing">The verb's shortest time is waited out only where it matters.</param>
-        private void Sync(bool afterADoing = false)
-        {
-            Assert.Null(TestCommandRaceCommand.DecideSyncStart(true, session.HasFolder, false, null));
-            DateTime began = DateTime.UtcNow;
-            string lastSync;
-            do
-            {
-                Thread.Sleep(5);
-                lastSync = session.Runtime.ReadLastSync();
-                Assert.True((DateTime.UtcNow - began).TotalSeconds < 20, "the exchange does not end:\n" + string.Join("\n", log));
-            }
-            while (!TestCommandRaceCommand.IsSyncDone(session.Local.LastSyncRealTime, lastSync,
-                (DateTime.UtcNow - began).TotalSeconds + (afterADoing ? 0 : TestCommandRaceCommand.SyncMinSeconds), session.Sync.Step()));
-            ParsekLog.Info(Seam, TestCommandRaceCommand.FormatLine(TestCommandRaceCommand.BuildSyncPayload(lastSync,
-                session.Runtime.ReadOwnStanding(), session.Runtime.ReadRivals())));
-        }
-
-        private void ListHandles(ListHandlesKind kind)
-        {
-            List<KeyValuePair<string, string>> payload = kind == ListHandlesKind.Board
-                ? TestCommandBoardReadback.BuildPayload(session.Runtime.Board, session.Manifest)
-                : TestCommandListHandles.BuildCommittedPayload(RecordingStore.CommittedRecordings.Select(r =>
-                    (IReadOnlyList<CommittedRow>)new[] { new CommittedRow { RecordingId = r.RecordingId } }).ToList());
-            ParsekLog.Info(Seam, string.Format("listhandles kind={0} count={1} truncated={2}{3}", TestCommandListHandles.KindToken(kind),
-                TestCommandListHandles.CountFromPayload(payload, kind), TestCommandListHandles.TruncatedFromPayload(payload),
-                kind == ListHandlesKind.Board ? TestCommandBoardReadback.SummaryTail(payload) : TestCommandListHandles.ChainsLogTail(payload, kind)));
-            foreach (string line in TestCommandBoardReadback.LogLines(payload, kind))
-                ParsekLog.Info(Seam, line);
-        }
 
         /// <summary>The recorder's flight, with the files its commit writes: at 40 a teleport takes it into orbit.</summary>
         private Recording Fly()
@@ -216,14 +42,6 @@ namespace Parsek.Tests.Race
             rec.PrecHash = SidecarContentHash.ComputeFile(Path.Combine(folder, id + ".prec"));
             rec.GhostSnapshotHash = SidecarContentHash.ComputeFile(Path.Combine(folder, id + "_ghost.craft"));
             return rec;
-        }
-
-        private static void Commit(Recording rec)
-        {
-            var tree = new RecordingTree { Id = rec.TreeId, TreeName = "Jumping Flea", RootRecordingId = rec.RecordingId };
-            tree.AddOrReplaceRecording(rec);
-            RecordingStore.AddCommittedInternal(rec);
-            RecordingStore.AddCommittedTreeInternal(tree);
         }
 
         /// <summary>What stock pays in that flight, as its commit books it.</summary>
@@ -338,16 +156,9 @@ namespace Parsek.Tests.Race
 
         private string Played => played ?? (played = PlayLane(1.1));
 
-        private static string[] Patterns(string key)
-        {
-            return SinglePlayerInertnessTests.Patterns(File.ReadAllText(Race1LaneLogTests.Repo("harness", "scenarios", "RACE-6-two-saves-in-turn.toml")), key);
-        }
+        private static string[] Patterns(string key) => LanePatterns.Of("RACE-6-two-saves-in-turn", key);
 
-        private static List<string> Reds(string text)
-        {
-            return Patterns("required").Where(p => !Regex.IsMatch(text, p))
-                .Concat(Patterns("forbidden").Where(p => Regex.IsMatch(text, p))).ToList();
-        }
+        private static List<string> Reds(string text) => LanePatterns.Reds("RACE-6-two-saves-in-turn", text);
 
         [Fact]
         public void EveryPattern_ReadsWhatTheExchangeWrites()
@@ -465,8 +276,7 @@ namespace Parsek.Tests.Race
         [InlineData("RaceSync.CopyOut.cs", NotCopiedLine)]
         public void TheTypedLines_AreInTheSource(string file, string line)
         {
-            string path = Directory.GetFiles(Race1LaneLogTests.Repo("Source", "Parsek"), file, SearchOption.AllDirectories).Single();
-            Assert.Contains("\"" + line, SourceTextCache.ReadAllText(path));
+            LanePatterns.IsInTheSource(file, line);
         }
     }
 }

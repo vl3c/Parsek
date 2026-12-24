@@ -110,10 +110,10 @@ merged tasks):
 - **MS-2:** R1-27 and the lanes T-42 (in review), T-46 and the lane T-36. SITES-2 is green (2026-12-24).
 - **MS-3:** R3E-19 (#3565) and R3E-29 (#3568) are merged; R3E-20, then R3E-24 and the lanes.
 - **MS-8:** R3E-21, R6-02, R6-03, R6-04, R6-07 and R6-08 are merged (#3568, #3574); R6-11 (#3582) is
-  too; then T-37 (in review) and the lanes T-40 and T-56.
+  too, and T-37 (#3610); then the lanes T-40 and T-56.
 - **MS-9, MS-10:** nothing of them is merged. T-51 (MS-10) is in review; S8 (MS-9) comes after T-28.
 - **MS-4:** the lanes T-27 and T-33. Owed flight: RACE-24, green.
-- **MS-5:** the lane T-32, and the camera half of R4-11, which is deferred.
+- **MS-5:** the lane T-32 (in review; not flown), and the camera half of R4-11, which is deferred.
 - **MS-6:** the test tooling of R3E-15 and R6-05, the debug completions of R6-01; R3E-09, R3E-25,
   R6-12 and the lane T-41 (in review, not flown).
 - **MS-7:** no task. Owed flights: H15, RACE-9 and RACE-10's `RaceLooksFlight` (T-35).
