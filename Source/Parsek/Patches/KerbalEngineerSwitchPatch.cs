@@ -64,7 +64,7 @@ namespace Parsek.Patches
         }
 
         /// <summary>Where one press of the button goes.</summary>
-        internal enum Route
+        internal enum PressPath
         {
             /// <summary>The mod's own switch runs: no live target, or a ghost, whose
             /// <c>SetActiveVessel</c> opens the watch (<c>GhostVesselSwitchPatch</c>).</summary>
@@ -80,12 +80,12 @@ namespace Parsek.Patches
 
         /// <summary>Pure: the route of one press. In a rewatch only a ghost of the watched
         /// mission is left to the mod, as on the map.</summary>
-        internal static Route Decide(bool targetLive, bool inRewatch, bool missionGhost, bool ghost, bool reFlyRefused)
+        internal static PressPath Decide(bool targetLive, bool inRewatch, bool missionGhost, bool ghost, bool reFlyRefused)
         {
-            if (!targetLive) return Route.LeaveToMod;
-            if (inRewatch) return missionGhost ? Route.LeaveToMod : Route.RefuseRewatch;
-            if (ghost) return Route.LeaveToMod;
-            return reFlyRefused ? Route.RefuseReFly : Route.FlightGates;
+            if (!targetLive) return PressPath.LeaveToMod;
+            if (inRewatch) return missionGhost ? PressPath.LeaveToMod : PressPath.RefuseRewatch;
+            if (ghost) return PressPath.LeaveToMod;
+            return reFlyRefused ? PressPath.RefuseReFly : PressPath.FlightGates;
         }
     }
 
@@ -133,17 +133,24 @@ namespace Parsek.Patches
             bool reFlyRefused = live && visit == null && !ghost
                 && ReFlySwitchGate.IsRefused(pid, ReFlySwitchGate.PathKerbalEngineer);
 
-            KerbalEngineerSwitch.Route route =
+            KerbalEngineerSwitch.PressPath route =
                 KerbalEngineerSwitch.Decide(live, visit != null, missionGhost, ghost, reFlyRefused);
-            bool modSwitches = route == KerbalEngineerSwitch.Route.LeaveToMod;
-            if (route == KerbalEngineerSwitch.Route.FlightGates)
+            bool modSwitches = route == KerbalEngineerSwitch.PressPath.LeaveToMod;
+            try
             {
-                HandTargetOver(target, Request.HandOver);
-                modSwitches = MapFocusObjectOnSelectPatch.PrepareOwnedVesselSwitch(
-                    target, ReFlySwitchGate.PathKerbalEngineer, KerbalEngineerSwitch.Label, out __state);
+                if (route == KerbalEngineerSwitch.PressPath.FlightGates)
+                {
+                    HandTargetOver(target, Request.HandOver);
+                    modSwitches = MapFocusObjectOnSelectPatch.PrepareOwnedVesselSwitch(
+                        target, ReFlySwitchGate.PathKerbalEngineer, KerbalEngineerSwitch.Label, out __state);
+                }
             }
-            if (!modSwitches)
-                Request.Drop();
+            finally
+            {
+                // Also when a gate throws: a request left set would come back every frame.
+                if (!modSwitches)
+                    Request.Drop();
+            }
             ParsekLog.Info(KerbalEngineerSwitch.Tag,
                 $"{KerbalEngineerSwitch.Label} targetPid={pid} route={route} modSwitches={modSwitches} " +
                 $"intentArmed={__state != Guid.Empty}");
