@@ -39,6 +39,8 @@ tags = ["LSD25", "missions", "loop", "docking", "station", "minmus", "map-render
 saveTemplate       = "fixtures/saves/minmus-station-recorded"
 injectedRecordings = "none"
 craft              = []
+# Stock's first-visit lesson in the Tracking Station refuses warp above 1x.
+trackingStationIntroDone = true
 
 [driver]
 kind = "seam"
