@@ -163,6 +163,31 @@ namespace Parsek.Tests.LoopRules
         internal static AuditResult Run(LoopFlight flight, int launches = 5, double afterUT = double.NegativeInfinity)
             => new Runner(flight).Run(launches, afterUT);
 
+        /// <summary>The first launches, and a way to ask where their ship is and when it comes to a recorded time.</summary>
+        internal static Film Play(LoopFlight flight, int launches) => new Film(flight, launches);
+
+        /// <summary>Launches played once, to be looked at again.</summary>
+        internal sealed class Film
+        {
+            private readonly Runner runner;
+            private readonly Dictionary<long, List<Shown>> tracks = new Dictionary<long, List<Shown>>();
+
+            internal readonly AuditResult Result;
+
+            internal Film(LoopFlight flight, int launches)
+            {
+                runner = new Runner(flight) { Tracks = tracks };
+                Result = runner.Run(launches, double.NegativeInfinity);
+            }
+
+            /// <summary>Where the ship of a launch is at a live time; false when it is not drawn or has no place.</summary>
+            internal bool Where(long cycle, double live, out ProbeGhost ghost) => runner.Ship(cycle, live, out ghost) && ghost.Placed;
+
+            /// <summary>When a launch is first at a recorded time, and when it goes on from it for good.</summary>
+            internal bool When(long cycle, double recorded, out double first, out double last)
+                => runner.When(tracks[cycle], recorded, out first, out last);
+        }
+
         // ------------------------------------------------------------------ the ship and its events
 
         /// <summary>The recordings the mission's ship flies in order, as committed indices with their drawn windows: the
@@ -440,6 +465,9 @@ namespace Parsek.Tests.LoopRules
             private readonly Dictionary<int, int> place = new Dictionary<int, int>();
             private readonly List<ProbeGhost> scratch = new List<ProbeGhost>();
 
+            /// <summary>Keeps the track of every launch when set.</summary>
+            internal Dictionary<long, List<Shown>> Tracks;
+
             internal Runner(LoopFlight flight)
             {
                 f = flight;
@@ -459,7 +487,7 @@ namespace Parsek.Tests.LoopRules
             }
 
             // The ship of one launch at a live time: the last recording of the line that is drawn.
-            private bool Ship(long cycle, double live, out ProbeGhost ghost, bool clockOnly = false)
+            internal bool Ship(long cycle, double live, out ProbeGhost ghost, bool clockOnly = false)
             {
                 ghost = default(ProbeGhost);
                 bool any = false;
@@ -498,6 +526,8 @@ namespace Parsek.Tests.LoopRules
                 // An early next copy lifts off up to one turn of the launch body before its slot.
                 double slack = LaunchTable.SlotSlackSeconds(f.Unit), from = launchUT - slack - 1.0, to = nextUT + slack - 1e-3;
                 List<Shown> track = Track(cycle, from, to, launchUT);
+                if (Tracks != null)
+                    Tracks[cycle] = track;
                 if (!track.Any(s => s.Any))
                 {
                     launch.Reason = "the launch shows no ship";
@@ -797,6 +827,21 @@ namespace Parsek.Tests.LoopRules
                     last = span < 1e-9 ? b.Live : live;
                 }
                 return !double.IsNaN(first);
+            }
+
+            // Any recording of the ship's line that has the recorded time.
+            internal bool When(List<Shown> track, double ut, out double first, out double last)
+            {
+                first = double.PositiveInfinity;
+                last = double.NegativeInfinity;
+                foreach ((int m, double from, double to) in line)
+                    if (ut >= from - StepSeconds && ut <= to + StepSeconds && WhenShown(track, ut, m, out double a, out double b))
+                    {
+                        first = Math.Min(first, a);
+                        // Two samples side by side can both have the instant, and the later one a hair earlier.
+                        last = Math.Max(last, Math.Max(a, b));
+                    }
+                return last >= first;
             }
 
             private AuditRow Measure(long cycle, LoopEvent e, List<Shown> track)
