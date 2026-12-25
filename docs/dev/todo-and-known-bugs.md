@@ -190,7 +190,7 @@ Owner, 2026-12-24: "we need to check if we can add support for "Camera Tools con
 - On a station orbit stretched by 0.1 to 1.5% the ship is 5 to 35 km off the real station just after the undock, however long it waited (LOOP-LEAVES-A-STRETCHED-STATION-ACROSS); round, it is beside it. The docked pair goes round at the pace of the real station (`LowOrbitWait.ReadShare`), not of the circle through its place.
 - Left with the earlier timing, with one log line: a station tilted by more than 2 degrees or stretched by more than 2%, one that goes round too slowly, two moons, a moon passed before the dock, the ground of a moon that turns by itself (Gilly), a flight that also goes through the planet's air or lands there.
 - A supply route holds while that station is moved or gone, and the run under way keeps its times: without the recorded station in its place the clock lost the docked wait at once and the moon's cargo was handed over up to a lap of the moon early (`RouteStationAwayTests`).
-- A second dock at the station on the way back from the moon comes within 7 km by itself, because the two stand to each other as recorded from the undock on; the last stretch is ROUTE-LATER-STATIONS-NOT-TIMED.
+- A second dock at the station on the way back from the moon: LOOP-BACK-TO-THE-SAME-STATION, fixed.
 - A station round the planet and one round its moon in the same flight (Duna, then Ike; `ike-station-recorded`): BUILT 2026-12-25, lane LP-17 (green `2026-12-25_1351`). The first one was missed by up to 1,120 km. The docked wait now ends when the moon is in reach and the station round it is in its place too, at most 20 laps of the moon (`MeetsBothStations`, `LandingTurnHold.PlaceAtMoon`). Both docks fit within 5 m over 12 launches each of six made-up flights and on the recorded one, loop and route (`StationThenItsMoonsStationTests`); the recorded flight waits 2 hours to 13 days. A review found launches with no way to both at all (up to 1 in 6 of some flights, with a first station tilted by 1 to 2 degrees or a burn soon after the second): they left at once and jumped up to 2,177 km at the moon's edge. Such a launch now takes a corner sharper than 120 degrees there, or waits docked for the moon alone and flies the time at the second station as recorded, as every launch did before. A route's launch of that kind (2 of the first 60 launches of one made-up flight, none in 60 launches each of 49 others) still hands over its cargo there. Example 73 of the simulator, in its Today's game too.
 - Left: that flight with a landing on the moon as well, or with a third station; the station round the moon alone is timed then, or the first one and the moon.
 
@@ -546,7 +546,17 @@ stay on the ground of a planet or a moon is not shortened when the ship flies on
 
 ---
 
-## ROUTE-NEXT-STATION-ROUND-ANOTHER-BODY: a route or loop that flies from a station to one round another body docks up to 1,020 km from the real second one [SPLIT 2026-12-24 from ROUTE-LATER-STATIONS-NOT-TIMED; supply routes and mission loops, medium; not built]
+## ~~LOOP-BACK-TO-THE-SAME-STATION~~: a looped or route ship that comes back to a station it has docked with misses it by up to 17 km the second time [FOUND in the rule tables and FIXED 2026-12-25 (1.0.6); mission loops and supply routes, medium; lane FFL-96 owed]
+
+- What the player saw: from a Duna station to a base on Ike and back, the ship docked with the real station the first time and with nothing the second time, 1.2 to 6.6 km beside it; from Kerbin's ground to a station, down and back up to it, 2.5 to 16.6 km.
+- Cause: the unit had an approach to the real station at the first dock alone. The station is there in time at the later one, but the turned path comes back beside it where the station's orbit is a little tilted or oval. The rule check read one dock a stop, so it never saw the second flight.
+- Fix: every later dock with the timed station has its approach too (`MissionLoopUnitBuilder.DocksBack.cs`; `docs/parsek-missions-design.md` 7.5 "Back at the same station"). Both docks fit within 5 m on 12 loop launches and 6 route launches of the first flight and 6 of the second, on five more made-up flights and on a flight by way of a station round Ike (was 10 km).
+- Left: the ship still slides up to 3.2 km sideways in the ten seconds after such an undock (LOOP-LEAVES-ITS-SECOND-STATION-WITH-A-STEP).
+- Left: a supply route that ends at that second dock can stop drawing its ship 12 to 16 s early, 165 to 316 m short of the station, where the ship comes late (3 of 5 launches of a made-up flight: Kerbin station tilted by 1 degree, Mun base, same station; it missed by 25 to 35 km before). Probably the drawn time ends at the recorded dock, with no docked time left to finish the approach in; not looked into.
+
+---
+
+## ~~ROUTE-NEXT-STATION-ROUND-ANOTHER-BODY~~: a route or loop that flies from a station to one round another body docks up to 1,020 km from the real second one [SPLIT 2026-12-24 from ROUTE-LATER-STATIONS-NOT-TIMED; supply routes and mission loops, medium; DONE 2026-12-25 by LOOP-TWO-STATIONS-THERE, LOOP-STATION-THEN-ITS-MOON and MOON-TURN]
 
 - The next leg is timed round one body alone, so Station B round the Mun after Station A round Kerbin is flown to as recorded. Seen on `duna-two-stations-recorded` (1,020 km) and the made-up flights `kerbin-ground-station-mun-station` and `-base` (440 km). Rows `Owner.SecondStation`.
 - What it takes: the wait docked at A has to bring the moon or the window and Station B into place together, which is the planner's step 5.2.
