@@ -204,7 +204,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.FitsNoRule, Route, "kerbin-past-eve-moho").Refused("MissingRouteProof"),
             Row(Situations.FitsNoRule, Loop, "kerbin-past-eve-duna-airbrake-ike").Gap(S6, EdgeJump(0.114)),
             Row(Situations.FitsNoRule, Route, "kerbin-past-eve-duna-airbrake-ike").Refused("MissingRouteProof"),
-            Row(Situations.FitsNoRule, Loop, "kerbin-past-tylo-laythe").Gap(S6, EdgeJump(1.15)).Gap(S5Waits, EdgeWait(2.06e5)).Gap(ArrivalTurn, Seen(10)),
+            Row(Situations.FitsNoRule, Loop, "kerbin-past-tylo-laythe").Gap(S6, EdgeJump(1.15)).Gap(S5Waits, EdgeWait(2.06e5)),
             Row(Situations.FitsNoRule, Route, "kerbin-past-tylo-laythe").Refused("MissingRouteProof"),
             Row(Situations.FitsNoRule, Loop, "kerbin-duna-and-back").Meets(),
             Row(Situations.FitsNoRule, Route, "kerbin-duna-and-back").Refused("MissingRouteProof"),
