@@ -1347,17 +1347,6 @@
    },
    "sites": 32
   },
-  "FireflyGhost": {
-   "helperSites": 2,
-   "levels": {
-    "INFO": 5,
-    "mixed": 1
-   },
-   "modules": {
-    "InGameTests": 6
-   },
-   "sites": 6
-  },
   "FlagReplay": {
    "levels": {
     "INFO": 4,
@@ -1469,15 +1458,15 @@
   "FxFlightCompare": {
    "helperSites": 3,
    "levels": {
-    "INFO": 43,
+    "INFO": 42,
     "VERBOSE": 1,
     "WARN": 3,
     "mixed": 2
    },
    "modules": {
-    "InGameTests": 49
+    "InGameTests": 48
    },
-   "sites": 49
+   "sites": 48
   },
   "GameAction": {
    "levels": {
@@ -1786,15 +1775,15 @@
    "levels": {
     "ERROR": 1,
     "INFO": 6,
-    "VERBOSE": 258,
+    "VERBOSE": 257,
     "WARN": 24
    },
    "modules": {
-    "Ghost": 287,
+    "Ghost": 286,
     "Patches": 1,
     "Recording": 1
    },
-   "sites": 289
+   "sites": 288
   },
   "GhostWarpFx": {
    "levels": {
@@ -3261,15 +3250,15 @@
   "ReentryFx": {
    "helperSites": 1,
    "levels": {
-    "INFO": 17,
-    "VERBOSE": 36,
-    "WARN": 11
+    "INFO": 16,
+    "VERBOSE": 29,
+    "WARN": 9
    },
    "modules": {
-    "Ghost": 62,
+    "Ghost": 52,
     "InGameTests": 2
    },
-   "sites": 64
+   "sites": 54
   },
   "RelativeAnchorResolver": {
    "levels": {
@@ -4466,7 +4455,7 @@
  "totals": {
   "forwarders": 82,
   "nonLiteralSites": 241,
-  "sites": 13228,
-  "tags": 380
+  "sites": 13210,
+  "tags": 379
  }
 }

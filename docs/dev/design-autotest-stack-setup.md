@@ -240,11 +240,11 @@ on drift or partial failure.
   `Code\Parsek\Kerbal Space Program`. Never modified by this script (read-only
   source for cloning and for mod payloads).
 - **Automation instance**: a cloned KSP directory the harness launches.
-  Sixteen profiles: `stock-minimal`, `modded-compat`, `stock-tree`, `modded-restock`,
+  Seventeen profiles: `stock-minimal`, `modded-compat`, `stock-tree`, `modded-restock`,
   `c1-career`, `steam-mirror` (cloned from the owner's Steam install instead of
   the dev install, below), `modded-realchute`, `modded-parts`, `modded-planets`,
   `modded-sites`, `modded-planes`, `modded-rockets`, `modded-bluedog`, `modded-discovery`,
-  `modded-procedural`, `modded-b9aero`, `modded-stations` and `stock-nofixes`.
+  `modded-procedural`, `modded-nertea`, `modded-b9aero`, `modded-stations` and `stock-nofixes`.
 - **Profile**: a declarative spec (a file) naming the mod set, settings deltas,
   and component pins that define one automation instance.
 - **Component**: a pinned installable (kRPC, TestingTools, MechJeb2,
@@ -536,6 +536,14 @@ Fairings 6.8.1.0 and B9 Procedural Wings 0.46.1 (the B9-PWings-Modified fork; it
 the zip), with the libraries they need, ROUtils 1.2.0.0 and KSP Serialization Fix 1.0.1. Zips 22 MB.
 `test_provlib.PartPackProfileTests` asserts every other key equal to modded-restock's. kRPC port base
 50320. Lanes PP-49 and PP-50.
+
+`modded-nertea.toml` (2026-12-24, todo NERTEA-PARTS-2) is `modded-compat` plus Nertea's engine and tank
+packs, each pinned: Kerbal Atomics 1.3.4, Cryogenic Engines 2.0.8, Cryo Tanks 1.6.7 and Far Future
+Technologies 1.4.2, with SpaceDust 0.5.5 and SystemHeat 0.9.1, which Far Future Technologies needs. Its
+pin also owns the CommunityResourcePack, DeployableEngines and DynamicBatteryStorage folders every one of
+these zips bundles. Its plumes need Waterfall 0.10.3 or newer, which comes from the dev install. Zips 490
+MB. `test_provlib.ModdedNerteaProfileTests` asserts every other key equal to modded-compat's. kRPC port
+base 50340. Lanes PP-53 to PP-56.
 
 `modded-b9aero.toml` (2026-12-24, todo B9-SXT-VEN-PARTS) is `modded-restock` without ReStock and
 ReStockPlus (Ven's Stock Revamp conflicts with ReStock) plus ten pinned mods: B9 Aerospace 6.6.0 with
@@ -974,7 +982,7 @@ a SLOT; the contract (names, ports, lock paths) is `harness/lib/slots.py`.
   modded-realchute 50120, modded-parts 50140, modded-planets 50160,
   modded-sites 50180, modded-planes 50200, modded-rockets 50220,
   modded-bluedog 50240, modded-discovery 50300, modded-procedural 50320,
-  modded-b9aero 50360, modded-stations 50380, stock-nofixes 50420) + `2*(K-1)` for RPC and the next port for the stream.
+  modded-nertea 50340, modded-b9aero 50360, modded-stations 50380, stock-nofixes 50420) + `2*(K-1)` for RPC and the next port for the stream.
   Copy 1 of stock-minimal keeps 50000/50001. run.py stamps the same bytes
   before every launch, so copy 1 of stock-tree and modded-compat moves to
   50020 / 50040 on its next provision or its next run, with no re-provision

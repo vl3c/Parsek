@@ -53,6 +53,10 @@ history: `docs/dev/design-part-ghost-parity.md`. The contracts of the two tools 
 | PP-50 | modded-procedural | `pp50fx` (reshaped boosters' plumes), `pp50st` (deployed states, reshaped), `pp50mo` (turning control surfaces, reshaped) | no |
 | PP-51 | modded-parts | `pp51` (HullcamVDS Continued, stowed, every skin) | no |
 | PP-52 | modded-parts | `pp52` (HullcamVDS Continued, deployed states) | no |
+| PP-53 | modded-nertea | `pp53` (Kerbal Atomics, Cryogenic Engines, Cryo Tanks, Far Future Technologies, SpaceDust, stowed, every skin) | no |
+| PP-54 | modded-nertea | `pp54` (the same mods, deployed states) | no |
+| PP-55 | modded-nertea | `pp55` (the same mods, visual effects) | no |
+| PP-56 | modded-nertea | `pp56` (the same mods, motion) | no |
 | PP-58 | modded-b9aero | `pp58` (B9 Aerospace, HX, Legacy, stowed, every skin), `pp58sxt` (SXT Continued), `pp58sq` (the SXT parts built from a Squad model), `pp58ven` (Ven's Stock Revamp and the stock parts it re-models) | no |
 | PP-59 | modded-b9aero | `pp59` (PP-58's packs, deployed states), `pp59mo` (the same, live through their motion) | no |
 | PP-60 | modded-b9aero | `pp60` (PP-58's packs: plumes, RCS, glow, lamps in orbit) | no |
