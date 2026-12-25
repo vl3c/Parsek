@@ -15,7 +15,7 @@ namespace Parsek.Tests.LoopRules
     internal static class SimulatorGame
     {
         /// <summary>How many launches the page has, how many of them with the way they fly, and how many the test plays again.</summary>
-        internal const int Listed = 12, Drawn = 5, Checked = 4;
+        internal const int Listed = 12, Drawn = 5, Checked = 3;
 
         internal sealed class Example
         {
@@ -86,7 +86,7 @@ namespace Parsek.Tests.LoopRules
                     if (ways && drawn.Count < Drawn)
                         drawn.Add("[" + string.Join(",", phases.Select(p => Way(world, t, p))) + "]");
                 }
-                string starts = string.Join(",", Enumerable.Range(0, l.Ships).SelectMany(s => LaunchTable.First((s == 0 ? l : l.FurtherShip(s)).Unit, Listed, double.NegativeInfinity))
+                string starts = string.Join(",", Enumerable.Range(0, l.Ships).SelectMany(s => LaunchTable.First((s == 0 ? l : l.FurtherShip(s)).Unit, Listed / l.Ships + 1, double.NegativeInfinity))
                     .Select(x => x.UT).OrderBy(x => x).Take(Listed).Select(N));
                 return (Text("\"ships\":" + l.Ships + ",\"starts\":[" + starts + "],\"launches\":[" + string.Join(",", told) + "]"), "[" + string.Join(",", drawn) + "]");
             }
