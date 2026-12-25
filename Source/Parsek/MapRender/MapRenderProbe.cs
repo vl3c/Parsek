@@ -327,6 +327,7 @@ namespace Parsek
             firstPositionEmittedPids.Clear();
             lastUnaccountedEmitRealtime.Clear();
             lastBakedSynthEpochByPid.Clear();
+            seenSeedByPid.Clear();
             ClearSeamCrossingState();
         }
 
@@ -1394,9 +1395,15 @@ namespace Parsek
                     // same bodyRelPos frame the off-orbit check uses) so the diff is body-world-motion-free.
                     // loopShift is the SAME value the live orbit was baked with (GetGhostOrbitEpochShift).
                     double parityLoopShift = GhostMapPresence.GetGhostOrbitEpochShift(pid);
-                    TrySampleAndEmitFaithfulOrbitParity(
-                        offOrbit, body, bodyRelPos, offEffUT, offShift, parityLoopShift, currentUT,
-                        pid, pidKey, recId, lineActive, bodyName, realtime);
+                    bool seedNotDrivenYet = Parsek.MapRender.ShadowRenderDriver.TryGetFreshStockConicSeed(
+                            pid, frame, out OrbitSegment seedNow, out string _)
+                        && IsSeedNotDrivenYet(seenSeedByPid, pid, seedNow, ElementsOf(offOrbit, bodyName), Time.fixedTime);
+                    if (seedNotDrivenYet)
+                        CountLensSkip(faithfulParitySkipCounts, "seed-not-driven-yet");
+                    else
+                        TrySampleAndEmitFaithfulOrbitParity(
+                            offOrbit, body, bodyRelPos, offEffUT, offShift, parityLoopShift, currentUT,
+                            pid, pidKey, recId, lineActive, bodyName, realtime);
 
                     // --- A1 cutover-instrument / design §14: SYNTHESIZED-mode conic parity ---
                     // Where the FAITHFUL path above asks "did the rendered orbit match the RECORDED segment?"
@@ -1426,9 +1433,10 @@ namespace Parsek
                     // epoch-bake gate - so it passes its own icon clock currentUT - loopShift to phase-match;
                     // production, only ever epoch-baked here, passes currentUT.) parityLoopShift is the value the
                     // reference epoch is baked with (GetGhostOrbitEpochShift(pid), computed above).
-                    TrySampleAndEmitSynthesizedConicParity(
-                        offOrbit, body, bodyRelPos, currentUT, currentUT, parityLoopShift, pid, pidKey, recId,
-                        lineActive, bodyName, realtime);
+                    if (!seedNotDrivenYet)
+                        TrySampleAndEmitSynthesizedConicParity(
+                            offOrbit, body, bodyRelPos, currentUT, currentUT, parityLoopShift, pid, pidKey, recId,
+                            lineActive, bodyName, realtime);
 
                     // --- ENCOUNTER GEOMETRY: does the rendered arc actually REACH the next SOI? ---
                     // The two parity lenses above each measure ONE segment against its OWN reference, so
@@ -2057,9 +2065,7 @@ namespace Parsek
             // The seed-vs-covering gate above compares the RAW segments; the reference the rendered
             // conic is measured against is the copy the map draws: turned with the planet for a looped
             // ground-ending predicted tail (R4b), the covering segment itself otherwise.
-            OrbitSegment drawnCovering = GhostPlaybackLogic.TurnMapTailSegment(
-                rec, covering, loopShift, recordedBody, "probe-faithful",
-                GhostMapPresence.ResolveMapConicTurnBack(recordingIndex, covering, loopShift));
+            OrbitSegment drawnCovering = CoveringAsDrawn(rec, recordingIndex, covering, lookupUT, loopShift, recordedBody);
             Orbit recordedOrbit = BuildPhaseMatchedReferenceOrbit(drawnCovering, recordedBody, loopShift);
             if (recordedOrbit == null)
                 return FaithfulParitySample.Skip("reference-orbit-build-failed");
@@ -2094,6 +2100,60 @@ namespace Parsek
                 true, null, result, scale,
                 covering.semiMajorAxis, covering.eccentricity, covering.bodyName);
         }
+
+        /// <summary>The recorded leg <paramref name="covering"/> as the map draws it at the ghost's recorded clock:
+        /// turned like the piece of it the launch flies there. A launch aimed again on the way flies only the rest of
+        /// the leg as recorded, and that rest turns with where the ship goes.</summary>
+        internal static OrbitSegment CoveringAsDrawn(
+            Recording rec, int recordingIndex, OrbitSegment covering, double lookupUT, double loopShift, CelestialBody body)
+        {
+            covering = GhostMapPresence.PieceOfLegFlownAt(recordingIndex, rec, covering, lookupUT);
+            return GhostPlaybackLogic.TurnMapTailSegment(
+                rec, covering, loopShift, body, "probe-faithful",
+                GhostMapPresence.ResolveMapConicTurnBack(recordingIndex, covering, loopShift));
+        }
+
+        // The seed of each pid, the physics time it was first seen at, and the orbit drawn before that and last.
+        private readonly Dictionary<uint, SeenSeed> seenSeedByPid = new Dictionary<uint, SeenSeed>();
+
+        internal struct SeenSeed
+        {
+            internal OrbitSegment Seed;
+            internal float SinceFixedTime;
+            internal OrbitSegment DrawnBefore;
+            internal OrbitSegment DrawnLast;
+        }
+
+        /// <summary>
+        /// True while the orbit of <paramref name="pid"/> cannot carry <paramref name="seed"/> yet: the Director hands
+        /// out another conic after the drive has run, and the drive puts the orbit on it at the next physics step.
+        /// Until then the last leg is drawn, which ends where this one begins. The epoch gate names that frame only when the
+        /// two legs differ in epoch; an aimed coast keeps the recorded one. An orbit that is not the one drawn before, on
+        /// the clock it was drawn on (<paramref name="drawn"/>, its epoch included), was placed wrong and is measured.
+        /// Pure over <paramref name="seen"/>.
+        /// </summary>
+        internal static bool IsSeedNotDrivenYet(
+            Dictionary<uint, SeenSeed> seen, uint pid, in OrbitSegment seed, in OrbitSegment drawn, float fixedTime)
+        {
+            if (!seen.TryGetValue(pid, out SeenSeed last))
+                last = new SeenSeed { Seed = seed, SinceFixedTime = float.NaN };
+            else if (!TrajectoryMath.AreOrbitSegmentsEquivalentForMapDisplay(last.Seed, seed))
+            {
+                last.Seed = seed;
+                last.SinceFixedTime = fixedTime;
+                last.DrawnBefore = last.DrawnLast;
+            }
+            last.DrawnLast = drawn;
+            seen[pid] = last;
+            return last.SinceFixedTime == fixedTime && AreSameConicElements(last.DrawnBefore, drawn);
+        }
+
+        private static OrbitSegment ElementsOf(Orbit orbit, string bodyName) => new OrbitSegment
+        {
+            inclination = orbit.inclination, eccentricity = orbit.eccentricity, semiMajorAxis = orbit.semiMajorAxis,
+            longitudeOfAscendingNode = orbit.LAN, argumentOfPeriapsis = orbit.argumentOfPeriapsis,
+            meanAnomalyAtEpoch = orbit.meanAnomalyAtEpoch, epoch = orbit.epoch, bodyName = bodyName,
+        };
 
         // --- A1 cutover-instrument / design §14: SYNTHESIZED-mode conic parity (Unity capture) ---
         //

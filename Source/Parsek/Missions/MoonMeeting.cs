@@ -1,21 +1,23 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 
 namespace Parsek
 {
-    // The launches of a flight from a planet to a station round one of its own moons (rules file section 6,
+    // The launches of a flight between a planet and a station round one of its own moons (rules file section 6,
     // plan-route-catch-up-hop.md section 11).
     //
-    // Three things have to fit at once: the launch site, the moon and the station. A launch site and a moon
-    // stand to each other as recorded about once a day (MoonTurn), and the station is then anywhere on its
-    // orbit. A ship that circled low round the planet first can wait there for a part of a lap
-    // (LowOrbitWait), and that wait takes the launch site out of it: up to it the path turns with the ground,
-    // after it with the moon. So the arrival alone is timed, a launch and a wait later than recorded together:
-    // the path is turned to where the moon is then (MoonTurn, any time is one), and the station passes the
-    // meeting point as it would on a flight over a planet that turns as slowly as the moon goes round
-    // (StationOverhead), once per lap of the station. What the wait has to be follows from it (LowOrbitMeeting).
+    // A flight that meets no station at the moon is timed by the moon alone (MoonTurn's own steps), and its planet's
+    // end by the station there.
     //
-    // A flight that leaves nothing on the planet's ground needs no wait: it leaves when it has to arrive.
+    // Three things have to fit at once: where the flight starts or ends at the planet, the moon and the station.
+    // A launch site and a moon stand to each other as recorded about once a day (MoonTurn), and the station is
+    // then anywhere on its orbit. So the time at the moon alone is timed: the path there is turned to where the
+    // moon is then (MoonTurn, any time is one), and the station passes the meeting point as it would on a flight
+    // over a planet that turns as slowly as the moon goes round (StationOverhead), once per lap of the station.
+    // What the way out and the way home have to change for the planet's end to fit follows from it (MoonWay).
+    //
+    // A flight that leaves nothing at the planet changes nothing: it leaves when it has to arrive.
     // Nothing here names a body or knows a route. Pure.
     internal sealed class MoonMeeting : LowOrbitMeeting
     {
@@ -26,43 +28,107 @@ namespace Parsek
         private const int StepsProbed = 4096;
         private const int StepsWanted = 64;
 
+        /// <summary>One launch, which changes something on each of its two ways.</summary>
+        internal sealed class MetLaunch : Launch
+        {
+            public readonly MoonWay.FlownWay Out, Home;
+            /// <summary>What its ships are aimed by.</summary>
+            public readonly MoonLaunch Aim;
+
+            internal MetLaunch(
+                MoonMeeting meeting, double arrivesAfterSeconds, in MoonWay.FlownWay way, in MoonWay.FlownWay home,
+                double leftoverSeconds, PathChange[] changes)
+                : base(arrivesAfterSeconds - way.Seconds, arrivesAfterSeconds, way.Wait,
+                    meeting.DocksAtHome ? meeting.homeWay.LateAtStation(arrivesAfterSeconds, home) : leftoverSeconds, changes,
+                    new LoopPathLaunch(arrivesAfterSeconds - way.Seconds, meeting.atTheMoonUT, changes, meeting.BodyAt))
+            {
+                Out = way;
+                Home = home;
+                Aim = new MoonLaunch(arrivesAfterSeconds, way.Way, home.Way);
+            }
+
+            internal override bool LeavesStagesOut => Out.Changes;
+
+            internal override LadderCircling WaitAt(double ut)
+                => Home.Wait != null && Home.Wait.AtUT == ut ? Home.Wait : base.WaitAt(ut);
+
+            internal override string Words() => Home.Wait != null ? $"home=[{Home.Wait}] " : "";
+
+            internal override LadderWait[] ToWaits()
+            {
+                List<LadderWait> waits = null;
+                foreach (PathChange c in Changes)
+                    if (Out.Wait == null || c.AtUT != Out.Wait.AtUT)
+                        (waits = waits ?? new List<LadderWait>()).Add(new LadderWait
+                        {
+                            Kind = Home.Wait != null && c.AtUT == Home.Wait.AtUT ? WaitKind.LowOrbit : WaitKind.CoastStretch,
+                            AtUT = c.AtUT, Steps = 1, StepSeconds = c.Seconds,
+                        });
+                return waits?.ToArray();
+            }
+        }
+
         private readonly MoonTurn moon;
-        private readonly StationOverhead station;
+        // What the flight meets at the moon: its station, else the moon itself.
+        private readonly ITurnedLaunchGrid met;
+        // Null for a flight that touches nothing of the planet on that way.
+        /// <summary>The way out; null for a flight that does not start at the planet.</summary>
+        internal readonly MoonWay OutWay;
+        private readonly MoonWay homeWay;
+        private readonly MoonTrip trip;
+        // A recorded instant between the two ways.
+        private readonly double atTheMoonUT;
 
         internal MoonTurn Moon => moon;
+
+        /// <summary>The station it docks with is the one its way home ends at.</summary>
+        internal bool DocksAtHome { get; private set; }
+
+        /// <summary>False for a flight that meets no station there.</summary>
+        internal bool MeetsAtTheMoon => met is StationOverhead;
+
+        internal override string Name => "moon meeting";
 
         /// <summary>The share of the station's passes a launch can be taken on, of those asked (0 to 1).</summary>
         internal double UsableShare { get; private set; }
 
         private MoonMeeting(
-            MoonTurn moon, StationOverhead station, LowOrbitWait lowOrbit, double planetDaySeconds, LowOrbitCompanions companions)
-            : base(lowOrbit, planetDaySeconds, companions)
+            MoonTurn moon, ITurnedLaunchGrid met, in MoonTrip trip, MoonWay outWay, MoonWay homeWay, LowOrbitCompanions companions)
+            : base(outWay?.LowOrbit, companions)
         {
             this.moon = moon;
-            this.station = station;
-            PeriodSeconds = station.PeriodSeconds;
-            BiasSeconds = station.BiasSeconds;
-            PathTurn = lowOrbit == null ? moon.PathTurn : moon.PathTurn.From(lowOrbit.LeaveUT);
+            this.met = met;
+            PeriodSeconds = met.PeriodSeconds;
+            BiasSeconds = met.BiasSeconds;
+            this.trip = trip;
+            OutWay = outWay;
+            this.homeWay = homeWay;
+            atTheMoonUT = trip.CrossingUTs[0];
+            PathTurn = outWay == null && homeWay == null ? moon.PathTurn
+                : moon.PathTurn.Between(outWay?.TurnsAtUT ?? double.NaN, outWay?.Tie.PathTurnAt(trip.PlanetName),
+                    homeWay?.TurnsAtUT ?? double.NaN, homeWay?.Tie.PathTurnAt(trip.PlanetName));
         }
 
         /// <summary>
-        /// The launches that meet <paramref name="station"/> with the path turned to <paramref name="moon"/>,
-        /// whose launches must be any time. <paramref name="lowOrbit"/> is where the ship waits, null when
-        /// the flight touches nothing of the planet, which turns in <paramref name="planetDaySeconds"/>.
+        /// The launches that meet <paramref name="station"/> with the path of <paramref name="trip"/> turned to
+        /// <paramref name="moon"/>, whose launches must be any time then; null for a flight that meets none there. <paramref name="outWay"/> and
+        /// <paramref name="homeWay"/> are null for a way on which the flight touches nothing of the planet.
         /// Null with <paramref name="reason"/> when no pass within reach can be flown. Pure.
         /// </summary>
         internal static MoonMeeting TryBuild(
-            MoonTurn moon, StationOverhead station, LowOrbitWait lowOrbit, double planetDaySeconds, out string reason,
-            LowOrbitCompanions companions = null)
+            MoonTurn moon, StationOverhead station, in MoonTrip trip, MoonWay outWay, MoonWay homeWay, out string reason,
+            LowOrbitCompanions companions = null, bool docksAtHome = false)
         {
             reason = null;
-            if (moon == null || station == null || !moon.AnyTime)
+            if (moon == null || (station != null && !moon.AnyTime))
+            {
                 reason = "the flight cannot follow its moon at any time";
-            else if (lowOrbit != null && moon.Bends != null && !(moon.Bends.FirstStartUT >= lowOrbit.LeaveUT))
-                reason = "the ship is aimed at the moon before it leaves the low orbit";
-            if (reason != null)
                 return null;
-            var meeting = new MoonMeeting(moon, station, lowOrbit, planetDaySeconds, companions);
+            }
+            var meeting = new MoonMeeting(moon, station ?? (ITurnedLaunchGrid)moon, trip, outWay, homeWay, companions)
+            {
+                DocksAtHome = docksAtHome,
+            };
             int good = 0, asked = 0;
             while (asked < StepsProbed && (asked < StepsWanted || good == 0))
                 if (meeting.TryReadLaunch(asked++, out _))
@@ -70,41 +136,99 @@ namespace Parsek
             meeting.UsableShare = good / (double)asked;
             if (good > 0)
                 return meeting;
-            reason = $"no pass of the station can be flown [{meeting}]";
+            reason = $"no launch can be flown [{meeting}]";
             return null;
         }
 
-        // False when the station passes too far off or the moon is out of reach.
-        protected override bool TryReadArrival(long step, out double arrives, out double leftover)
+        private string BodyAt(double ut) => trip.BodyAt(ut);
+
+        internal override double LastWaitBefore(double ut)
+            => homeWay?.LowOrbit != null && homeWay.LowOrbit.LeaveUT < ut ? homeWay.LowOrbit.LeaveUT : base.LastWaitBefore(ut);
+
+        private MetLaunch Make(double arrives, in MoonWay.FlownWay way, in MoonWay.FlownWay home, double leftover)
         {
-            arrives = step * PeriodSeconds - BiasSeconds;
-            leftover = double.NaN;
+            var changes = new List<PathChange>();
+            OutWay?.AddChanges(way, changes);
+            homeWay?.AddChanges(home, changes);
+            return new MetLaunch(this, arrives, way, home, leftover, changes.ToArray());
+        }
+
+        /// <summary>The launch that meets the station on pass <paramref name="step"/>; false when it passes too far
+        /// off, the moon is out of reach or one of the two ways cannot be flown. Pure.</summary>
+        internal override bool TryReadLaunch(long step, out Launch launch)
+        {
+            launch = null;
+            double arrives = step * PeriodSeconds - BiasSeconds;
+            double leftover = double.NaN;
             for (int i = 0; i < SettleSteps; i++)
             {
-                leftover = station.LeftoverOrNaN(arrives);
+                leftover = met.LeftoverOrNaN(arrives);
                 if (double.IsNaN(leftover))
                     return false;
                 if (Math.Abs(leftover) <= SettledSeconds)
                     break;
                 arrives -= leftover;
             }
-            return Math.Abs(leftover) <= SettledSeconds && !double.IsNaN(moon.LeftoverOrNaN(arrives));
+            return Math.Abs(leftover) <= SettledSeconds && TryFly(arrives, leftover, out launch);
         }
 
-        protected override double TurnForArrival(double arrivesAfterSeconds) => moon.TurnRadians(arrivesAfterSeconds);
+        private bool TryFly(double arrives, double leftover, out Launch launch)
+        {
+            launch = null;
+            MoonWay.FlownWay way = default, home = default;
+            if ((OutWay != null && !OutWay.TryFly(arrives, out way)) || (homeWay != null && !homeWay.TryFly(arrives, out home)))
+                return false;
+            MetLaunch found = Make(arrives, way, home, leftover);
+            if (moon.Bends != null ? !moon.TryAim(found.Aim, out _) : double.IsNaN(moon.LeftoverOrNaN(arrives)))
+                return false;
+            launch = found;
+            return true;
+        }
+
+        internal override Launch Restore(
+            double leavesAfterSeconds, LadderCircling circling, IReadOnlyList<LadderWait> later, out string problem)
+        {
+            problem = null;
+            double outWait = circling?.Seconds ?? 0.0, outExtra = 0.0, homeExtra = 0.0, homeWait = 0.0;
+            for (int i = 0; i < (later?.Count ?? 0); i++)
+            {
+                double seconds = later[i].Steps * later[i].StepSeconds;
+                if (later[i].Kind == WaitKind.LowOrbit && homeWay != null && homeWay.WaitsAt(later[i].AtUT))
+                    homeWait = seconds;
+                else if (later[i].Kind == WaitKind.CoastStretch && OutWay != null && OutWay.StretchesAt(later[i].AtUT))
+                    outExtra = seconds;
+                else if (later[i].Kind == WaitKind.CoastStretch && homeWay != null && homeWay.StretchesAt(later[i].AtUT))
+                    homeExtra = seconds;
+                else
+                {
+                    problem = later[i] + ": " + StationLadder.WaitPlaceGone;
+                    return null;
+                }
+            }
+            double arrives = leavesAfterSeconds + outWait + outExtra;
+            MoonWay.FlownWay way = default, home = default;
+            if (OutWay != null ? !OutWay.TryRestore(arrives, outWait, outExtra, out way) : outWait != 0.0)
+                problem = "the low orbit is gone";
+            else if (homeWay != null && !homeWay.TryRestore(arrives, homeWait, homeExtra, out home))
+                problem = "the low orbit on the way home is gone";
+            return problem == null ? Make(arrives, way, home, met.LeftoverOrNaN(arrives)) : null;
+        }
 
         /// <summary>How the station passes an arrival <paramref name="offsetSeconds"/> after the recorded one.</summary>
         public override bool TryReadPass(double offsetSeconds, out double leftoverSeconds, out double missMeters)
-            => station.TryReadPass(offsetSeconds, out leftoverSeconds, out missMeters);
+            => met.TryReadPass(offsetSeconds, out leftoverSeconds, out missMeters);
 
         public override double LeftoverOrNaN(double offsetSeconds)
-            => double.IsNaN(moon.LeftoverOrNaN(offsetSeconds)) ? double.NaN : station.LeftoverOrNaN(offsetSeconds);
+        {
+            double leftover = met.LeftoverOrNaN(offsetSeconds);
+            return !double.IsNaN(leftover) && TryFly(offsetSeconds, leftover, out _) ? leftover : double.NaN;
+        }
 
         public override string ToString()
         {
             var ic = CultureInfo.InvariantCulture;
-            return "station=[" + station + "] moon=[" + moon + "] low orbit=[" + (LowOrbit == null ? "none needed" : LowOrbit + ", " + Companions)
-                + "] flown=" + UsableShare.ToString("F3", ic);
+            return (MeetsAtTheMoon ? "station=[" + met + "] " : "") + "moon=[" + moon + "] out=[" + (OutWay?.ToString() ?? "as recorded") + "] home=["
+                + (homeWay?.ToString() ?? "as recorded") + "] beside=[" + Companions + "] flown=" + UsableShare.ToString("F3", ic);
         }
     }
 }
