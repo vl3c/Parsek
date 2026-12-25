@@ -22,7 +22,13 @@ namespace Parsek
         /// them, meets a station round the Sun, or passes a moon on its way out and all fits at its end; and not for one that meets a station it cannot be timed to
         /// (<see cref="ReadTourStations"/>).
         /// </summary>
-        internal static string TimeByTour(in LaunchPlanRequest request, LaunchPlan launch)
+        internal static string TimeByTour(in LaunchPlanRequest request, LaunchPlan launch) => TimeByTour(request, launch, false);
+
+        /// <summary>The same for a flight straight to one planet that no method for such flights could read: one with a burn of
+        /// its own soon after the edge, or cut into recordings of several ships.</summary>
+        internal static string TimeDirectByTour(in LaunchPlanRequest request, LaunchPlan launch) => TimeByTour(request, launch, true);
+
+        private static string TimeByTour(in LaunchPlanRequest request, LaunchPlan launch, bool direct)
         {
             if (request.Settings.FollowsEarlierRules)
                 return DeclineEarlierRun;
@@ -41,7 +47,7 @@ namespace Parsek
                 request.Bodies is IStationGeometrySource geometry ? geometry.BodyRotationOf : (Func<string, TrajectoryMath.BoundaryFrame.BodyRotation?>)null);
             if (tour == null)
                 return reason;
-            if (tour.Plan.IsDirect && tour.Plan.LeftOut.Count == 0 && !tour.Plan.FliesAnOpenArc && !tour.Plan.MeetsAStationRoundTheRoot
+            if (!direct && tour.Plan.IsDirect && tour.Plan.LeftOut.Count == 0 && !tour.Plan.FliesAnOpenArc && !tour.Plan.MeetsAStationRoundTheRoot
                 && !(tour.Plan.PassesAMoonAtHome && tour.Plan.OneTimeSuitsTheArrival(tour.Bodies)))
                 return LaunchRefusals.Direct;
             launch.RelaunchSchedule = new MissionRelaunchSchedule(

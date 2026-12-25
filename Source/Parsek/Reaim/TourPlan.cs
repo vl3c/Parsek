@@ -210,6 +210,11 @@ namespace Parsek.Reaim
         /// <summary>The whole laps a launch leaves out of the piece, in recorded order.</summary>
         internal readonly List<GhostPlaybackLogic.LoopCut> Cuts = new List<GhostPlaybackLogic.LoopCut>();
 
+        /// <summary>Set where a big burn just past the edge belongs to the piece, which then ends with it.</summary>
+        internal TourLeadOut LeadOut;
+        /// <summary>The recorded time up to which it is flown in the planet's own space.</summary>
+        internal double EdgeUT => LeadOut?.EdgeUT ?? UntilUT;
+
         internal bool HasEntry => !double.IsNaN(EntryUT);
         internal bool HasExit => !double.IsNaN(ExitUT);
         /// <summary>True when an arc leads to, or away from, what turns with this piece as one.</summary>
@@ -266,7 +271,7 @@ namespace Parsek.Reaim
         /// <summary>Set when the two pieces are at one planet; the rest is then unset.</summary>
         internal TourStay Stay;
         internal double StartUT, EndUT;
-        /// <summary>How long it took less the whole turns in it: where the search looks first.</summary>
+        /// <summary>How long it took less the whole turns in it, which no launch flies: what its own time is measured by.</summary>
         internal double PartTurnSeconds;
         /// <summary>The middle of the longest stretch coasted on one orbit: where a launch's cut or wait goes.</summary>
         internal double CoastMiddleUT;
@@ -472,6 +477,9 @@ namespace Parsek.Reaim
                 }
                 else if (planet == null)
                 {
+                    TourPiece left = pieces[pieces.Count - 1];
+                    if (left.Station == null)
+                        TourLeadOut.TryTake(left, bodies.Find(left.Planet), run, OneOrbitEach(run), plan.RootMu);
                     arcs.Add(ReadArc(run, segments[end].startUT, plan.RootMu));
                 }
                 else

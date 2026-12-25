@@ -41,7 +41,8 @@ namespace Parsek.Reaim
         internal bool IsNearAPlanet(double recordedUT) => plan.PieceAt(recordedUT) >= 0;
 
         // Beside a station round the Sun nothing stands on what was recorded: the ship is on the launch's own orbits there too.
-        private bool IsTurned(double recordedUT) => plan.PieceAt(recordedUT) is int at && at >= 0 && plan.Pieces[at].Station == null;
+        private bool IsTurned(double recordedUT) => plan.PieceAt(recordedUT) is int at && at >= 0 && plan.Pieces[at].Station == null
+            && recordedUT <= plan.Pieces[at].EdgeUT;
 
         internal bool TryGetTurnAt(double recordedUT, out TrajectoryMath.AxisTurn turn)
         {

@@ -169,7 +169,7 @@ namespace Parsek.Reaim
             double worst = 0.0;
             for (int a = 0; a < Plan.Arcs.Count; a++)
                 if (Plan.Arcs[a].Stay == null)
-                    worst = Math.Max(worst, Math.Abs((anchors[a + 1] - ExitUT(anchors, a)) / Plan.Arcs[a].Seconds - 1.0));
+                    worst = Math.Max(worst, Math.Abs((anchors[a + 1] - ExitUT(anchors, a)) / Plan.Arcs[a].PartTurnSeconds - 1.0));
             return worst;
         }
 
@@ -360,8 +360,11 @@ namespace Parsek.Reaim
                     aim.EndPos[a] = to[a + 1];
                     if (pass > 0)
                     {
-                        aim.StartPos[a] += Plan.Pieces[a].Station != null ? OffTheStation(a, anchors, true)
-                            : EdgePoint(Plan.Pieces[a].ExitPos, aim.Turn[a], leaving[a].Value, 1.0, out _);
+                        if (Plan.Pieces[a].LeadOut != null)
+                            Plan.Pieces[a].LeadOut.Fly(Planets[a], aim.Turn[a], ExitUT(anchors, a)).GetStateAtUT(ExitUT(anchors, a), out aim.StartPos[a], out _);
+                        else
+                            aim.StartPos[a] += Plan.Pieces[a].Station != null ? OffTheStation(a, anchors, true)
+                                : EdgePoint(Plan.Pieces[a].ExitPos, aim.Turn[a], leaving[a].Value, 1.0, out _);
                         aim.EndPos[a] += Plan.Pieces[a + 1].Station != null ? OffTheStation(a + 1, anchors, false)
                             : EdgePoint(Plan.Pieces[a + 1].EntryPos, aim.Turn[a + 1], arriving[a].Value, -1.0, out aim.JumpsIn[a + 1]);
                     }

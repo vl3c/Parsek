@@ -157,8 +157,8 @@ namespace Parsek.Reaim
                 // Without a limit round the recorded length and round half a lap between the two orbits: a burn on the
                 // way makes the recorded one a poor hint.
                 bool any = double.IsPositiveInfinity(aimer.TimeShare);
-                shortest[a] = any ? ShortestArc * Math.Min(arc.PartTurnSeconds, half[a]) : (1.0 - aimer.TimeShare) * arc.Seconds;
-                longest[a] = any ? LongestArc * Math.Max(arc.PartTurnSeconds, half[a]) : (1.0 + aimer.TimeShare) * arc.Seconds;
+                shortest[a] = any ? ShortestArc * Math.Min(arc.PartTurnSeconds, half[a]) : (1.0 - aimer.TimeShare) * arc.PartTurnSeconds;
+                longest[a] = any ? LongestArc * Math.Max(arc.PartTurnSeconds, half[a]) : (1.0 + aimer.TimeShare) * arc.PartTurnSeconds;
             }
             foreach (Dictionary<long, Row> r in rows)
                 r.Clear();
