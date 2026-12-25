@@ -79,6 +79,7 @@ keys = [
     "Parsek.GhostMapPresence::ghostMapVesselPids",
     "Parsek.GhostMapPresence::ghostNamesAppliedVersion",
     "Parsek.GhostMapPresence::ghostNoBoundsSuppressLastFrame",
+    "Parsek.GhostMapPresence::ghostOrbitAimedClock",
     "Parsek.GhostMapPresence::ghostOrbitBounds",
     "Parsek.GhostMapPresence::ghostOrbitEpochShift",
     "Parsek.GhostMapPresence::ghostOrbitLoopShiftedPids",
