@@ -30,7 +30,7 @@ tier = "operator"
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: LSD-24's host, drive and seconds. 2 explicit-UT waits only. 3 one stretch of 155 s at 1x, the length
-#     of what is looked at. 4 no burn. 5 one jump, 280,540 game s at up to 100000x. 6 a seam
+#     of what is looked at. 4 no burn. 5 one jump, 279,401 game s at up to 100000x. 6 a seam
 #     lane; retry once. 7 exact recording count. 8 tier operator (wall 270 s). 9 flight_efficiency.py owed.
 # =====================================================================================
 description = "RE-TIMED 2026-12-25 for stations on tilted orbits, RE-FLIGHT OWED. LSD-25 a looped ship at its live station in the Tracking Station (todo MARKER-BESIDE-A-STATION-THAT-MOVED): on minmus-station-recorded the last approach and the undock are watched from the Tracking Station, whose line, icon and marker must stand at the live station."
@@ -92,7 +92,7 @@ forbidden = [
 ]
 
 [runtime]
-# A cold load, a jump, a warp of 280,540 game s, a second load and 155 s at 1x.
+# A cold load, a jump, a warp of 279,401 game s, a second load and 155 s at 1x.
 budgetSeconds = 1200
 
 [retry]

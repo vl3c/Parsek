@@ -80,10 +80,10 @@ Not released yet.
   another one, or a moon on the way home. (LOOP-FROM-A-MOON-NOT-TIMED)
 - **Loops and routes to a moon, or home from it, launch about once a day,** or when their stations
   fit, at both ends and on the way; to Minmus with one small burn. (MOON-TURN)
-- **A station on a tilted orbit round a moon no longer makes loops and routes wait for days:** they
-  now launch about as often as to a level one. (TILTED-MOON-STATION-FEW-LAUNCHES)
+- **Loops and routes to a station on a slightly tilted orbit round a moon launch far more often,**
+  about as often as to a level one. (TILTED-MOON-STATION-FEW-LAUNCHES)
 - **Looped flights that visit several moons meet every moon,** also after a flight from another
-  planet, and dock at stations round them. Mun to Minmus: every 15 days. (LOOP-MOON-TOUR-DRIFTS)
+  planet, and their stations; routes skip a launch that would miss one. (LOOP-MOON-TOUR-DRIFTS)
 - **Loops and routes to a high, stretched or tilted station launch far more often:** the ship waits
   in the low orbit you flew until the station is in place. (LONGER-LOW-ORBIT)
 - **A looped flight to another planet starts with a fresh launch when you switch it on,** never
@@ -289,6 +289,8 @@ Not released yet.
   (CUT-BRINGS-BACK-REMOVED-PARTS)
 - **A ghost's map icon no longer sweeps round the planet** when its path crosses longitude 180.
   (DATE-LINE-LONGITUDE-AVERAGED)
+- **A dropped stage that lands safely is no longer kept as crashed** when you then discard the rest
+  of that flight. (STAGE-OF-A-DROPPED-FLIGHT-STAYS-CRASHED)
 - **A booster you dropped lands on the ground in the replay,** instead of hanging in the air above
   it, by about 60 m near the launch pad. (TERRAIN-HEIGHT-AT-END-HOLDS-HEIGHT-ABOVE-GROUND)
 - **When your ship and another ship of the flight break up in the same moment,** each piece is

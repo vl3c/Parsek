@@ -137,7 +137,7 @@ steps = [
   { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+15360}", maxRate = "1" }, expect = "OK", budget = 180 },
   { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+33119}" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+33154}", maxRate = "1" }, expect = "OK", budget = 180 },
-  # Launch 1: up to 300 s before its dock at the Mun (+39848.8) from the pad, then loaded on that station.
+  # Launch 1: up to 300 s before its dock at the Mun (+38981.1) from the pad, then loaded on that station.
   { cmd = "ExitMapView", expect = "OK", budget = 60 },
   { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+38681}" }, expect = "OK", budget = 300 },
   { cmd = "SaveGame", args = { name = "ffl66-m1" }, expect = "OK", budget = 120 },

@@ -397,6 +397,11 @@ namespace Parsek.Logistics
         internal static bool HasShip(in GhostPlaybackLogic.LoopUnit unit, long launch)
             => unit.Ships == null || unit.Ships.TryGetShip(launch, out _, out _);
 
+        /// <summary>False for a launch the route sends no ship on: a number no ship flies (<see cref="HasShip"/>), or one that
+        /// would miss a station of the flight (<see cref="LaunchTimings.LeavesOut"/>).</summary>
+        internal static bool SendsShip(in GhostPlaybackLogic.LoopUnit unit, long launch)
+            => HasShip(unit, launch) && !unit.Launches.LeavesOut(launch);
+
         /// <summary>The unit that flies launch <paramref name="launch"/> and that unit's own number of it:
         /// the ship's on a flight with several under way, else the unit itself. Pure.</summary>
         internal static GhostPlaybackLogic.LoopUnit UnitOfLaunch(

@@ -202,6 +202,7 @@ namespace Parsek
             => new MoonTour.StationStop
             {
                 Moon = meeting.BodyName, Station = station, Meeting = meeting, Live = live, ToleranceSeconds = toleranceSeconds,
+                LeadSeconds = leadSeconds,
                 // The clock keeps the station on time, so only how far off and how aslant it passes is asked. The
                 // way it flew through the recorded meeting is read where it was, not where it has drifted to.
                 PassesOn = turn => StationOverhead.TryBuild(
@@ -239,6 +240,7 @@ namespace Parsek
                     refusal = LaunchRefusals.StationOutOfReach;
                     return null;
                 }
+                moons?.TurnIntoStationOrbits();
                 MoonTurn several = moons == null ? null
                     : MoonTurn.TryBuildTour(trip, pieces, moons, planet.Value, out reason);
                 if (several != null)

@@ -442,6 +442,7 @@ namespace Parsek.Tests.Logistics
             Assert.Equal("about every 2d", LogisticsRoutePresentation.FormatRunGap(43200.0, 64800.0));
             Assert.Equal("about every 2d, at times only after 5d", LogisticsRoutePresentation.FormatRunGap(43200.0, 108000.0));
             Assert.Equal("about every 2d", LogisticsRoutePresentation.FormatRunGap(43200.0, double.NaN));
+            Assert.Equal("about every 2d, when its stations are in place", LogisticsRoutePresentation.FormatRunGap(43200.0, 43200.0, true));
             Assert.Null(LogisticsRoutePresentation.FormatRunGap(double.NaN, double.NaN));
             Assert.Null(LogisticsRoutePresentation.FormatRunGap(0.0, 10.0));
 

@@ -115,6 +115,8 @@ namespace Parsek.Reaim
             if (plan.MoonAim != null)
                 foreach (double number in plan.MoonAim.TellsApart)
                     h = Mix(h, number);
+            for (int s = 0; plan.MoonStations != null && s < plan.MoonStations.Length; s++)
+                h = Mix(Mix(h, plan.MoonStations[s].Pid), plan.MoonStations[s].AsRecorded);
             plan.FlightRows?.ForEachBound((id, startUT, endUT) => h = Mix(Mix(Mix(h, id), startUT), endUT));
 
             h = Mix(h, schedule.Valid);
@@ -245,7 +247,7 @@ namespace Parsek.Reaim
             return h;
         }
 
-        private static ulong Mix(ulong h, ulong value)
+        internal static ulong Mix(ulong h, ulong value)
         {
             for (int i = 0; i < 8; i++)
             {
