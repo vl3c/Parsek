@@ -4,7 +4,7 @@ id = "LP-17-ike-station-three-launches"
 # A LOOPED FLIGHT FROM KERBIN DOCKS WITH A REAL STATION ROUND DUNA, WAITS DOCKED, AND DOCKS WITH A REAL STATION ROUND IKE, ON
 # THREE LAUNCHES RUNNING.
 # AUTHORED 2026-12-24 for the dock round Ike alone. Green 2026-12-24_2326 at 0d3cf4532 and 2026-12-24_2348 at 8b125948d.
-# RE-TIMED 2026-12-25, RE-FLIGHT OWED: a ship no longer waits at Kerbin's edge ("Where a wait goes" of the rules), and the
+# RE-TIMED 2026-12-25, green 2026-12-25_1351 at 7ce0161dfc (387 s): a ship no longer waits at Kerbin's edge ("Where a wait goes" of the rules), and the
 # loop now meets both stations (todo LOOP-STATION-THEN-ITS-MOON), so the lane watches the dock round Duna too.
 #
 # RULES (docs/dev/route-and-loop-rules.md, sections 9 and 11): the ship docks with the first station up to one lap of it
@@ -42,7 +42,7 @@ id = "LP-17-ike-station-three-launches"
 #   1 reuse: FFL-42 has two stations round Duna, FFL-39 a station there and then ground on Ike.
 #   2 waits: explicit-UT.                      3 dwells: 12 s at 1x a stop, 10 s at a dock.
 #   4/5 not applicable.                        6 fail fast: retry "none", deterministic.
-#   7 windows: exact recording count.          8 tier: operator; expected wall about 750 s.
+#   7 windows: exact recording count.          8 tier: operator; measured wall 387 s.
 #   9 flight_efficiency.py owed.
 # =====================================================================================
 tier = "operator"
