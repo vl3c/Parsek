@@ -216,5 +216,25 @@ for (const [id, to, span, every, target] of [
     [10001, 10255.73, 2, 1987.81],
   ]);
 }
+// Between a station round Kerbin (200 km) and one round the Mun (50 km): FFL-63 there, FFL-64 back.
+{
+  const lap = (b, h) => per(O[b].mu, O[b].R + h * 1e3),
+    K = { o: { T: lap("Kerbin", 200), w: TAU / lap("Kerbin", 200) } },
+    pass = 1 / (1 / lap("Mun", 50) - 1 / O.Mun.T),
+    there = { X: K, c: cross("Kerbin", 200, "Mun", 50), ang: () => 0 },
+    back = { c: cross("Mun", 50, "Kerbin", 200) },
+    r = oldLeaves(there, 10 * pass);
+  ck("FFL-63 docks apart", 10 * pass, 31469.9, 0.5);
+  ck("FFL-63 wait in orbit", r && r.w.w, 541.7, 0.5);
+  ck("FFL-63 launches apart", r && 10 * pass - r.x - r.w.w, 31100.8, 0.5);
+  let n = 0;
+  for (const [apart, longer] of [[138467.6, 290.1], [276935.2, 580.3]]) {
+    let x = null;
+    n += 10; // the ship before is still under way
+    while (x == null) x = oldCoast(back, K, ++n * pass, 1);
+    ck("FFL-64 launches apart", n * pass, apart, 0.5);
+    ck("FFL-64 coast longer by", x, longer, 0.5);
+  }
+}
 console.log("bad", bad);
 process.exit(bad ? 1 : 0);
