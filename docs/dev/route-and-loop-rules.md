@@ -108,7 +108,7 @@ i actually prefer one ship at a time for the Mun, it looks better on the map". G
 - A player can make a route rarer still with "Every N" (Advanced mode).
 - **Loops too** (12-25 15:24, card "One ship at a time"): the next launch of a loop is the first fitting one after the flight has ended, with several under
   way only between planets, one for each window. This replaces his card of 12-23 21:04, which kept "one ship at a time" for routes. It is what the game
-  does, but for a station round the Sun, where up to 20 copies fly at once. An interval the player sets by hand can still be shorter than the flight.
+  does. An interval the player sets by hand can still be shorter than the flight.
 
 **Today**: a loop or a route from one planet, or one of its moons, to another sends a ship at every window since 12-24, at most 20 at once. Everything
 else on a route is one ship at a time; so is a flight past several planets. Every launch of a route is checked against the room that all ships under way
