@@ -125,7 +125,8 @@ namespace Parsek
         /// <summary>True for the synthesized mission of a supply route. Pure.</summary>
         internal static bool IsRouteBackingMissionId(string missionId)
         {
-            return missionId != null && missionId.EndsWith(RouteBackingIdSuffix, StringComparison.Ordinal);
+            return missionId != null
+                && ShipRowId.Recorded(missionId).EndsWith(RouteBackingIdSuffix, StringComparison.Ordinal);
         }
 
         /// <summary>

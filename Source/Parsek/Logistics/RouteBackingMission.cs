@@ -2014,6 +2014,7 @@ namespace Parsek.Logistics
             mission.LoopTrueWindowsFromUT = route.CountsTodaysLaunches ? double.NaN : route.TrueWindowsFromUT;
             mission.EarlierCadenceSeconds = route.BackingCadenceSeconds;
             mission.EarlierPhaseAnchorUT = route.BackingPhaseAnchorUT;
+            mission.RouteShipsFromUT = route.ShipsFromUT;
 
             // Rate-limited (per route): BuildMission is called UNCONDITIONALLY every
             // render frame by the ghost-driving selector (and every delivery-clock tick /

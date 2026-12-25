@@ -280,6 +280,7 @@ namespace Parsek.Logistics
             string builderSignature = route.LoopUnitBuilderSignature;
             string topologySignature = route.LoopUnitTopologySignature;
             int readingsEpoch = route.LoopUnitStationReadingsEpoch;
+            string inputsInPlace = route.LoopUnitInputsInPlace;
             try
             {
                 route.RunLengthSeconds = cutRun;
@@ -298,6 +299,7 @@ namespace Parsek.Logistics
                 route.LoopUnitBuilderSignature = builderSignature;
                 route.LoopUnitTopologySignature = topologySignature;
                 route.LoopUnitStationReadingsEpoch = readingsEpoch;
+                route.LoopUnitInputsInPlace = inputsInPlace;
             }
         }
 

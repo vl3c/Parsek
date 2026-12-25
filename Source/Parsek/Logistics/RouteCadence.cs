@@ -290,8 +290,9 @@ namespace Parsek.Logistics
             bool windowedRebase = false;
             bool handingOver = false;
             bool idle = route.Status == RouteStatus.Paused && !RouteOrchestrator.IsRunUnderWay(route);
-            double loopUT = 0.0;
-            long cycleIndex = 0;
+            double windowedUT = 0.0;
+            // Before the first launch of a started route no window has passed, so all of them are owed from here on.
+            double owedFromUT = double.NaN;
             GhostPlaybackLogic.LoopUnit windowedUnit = default(GhostPlaybackLogic.LoopUnit);
             if (currentUT > 0.0 && route.IsLoopRoute)
             {
@@ -331,8 +332,11 @@ namespace Parsek.Logistics
                 {
                     windowedUnit = RouteOrchestrator.CursorClock(unitOpt.Value, currentUT, out double clockUT);
                     windowedRebase = RouteLoopClock.TryGetRouteLoopState(
-                        windowedUnit, clockUT, out loopUT, out cycleIndex, out _);
+                        windowedUnit, clockUT, out _, out _, out _);
+                    windowedUT = clockUT;
                     handingOver = windowedRebase && !idle && unitOpt.Value.EarlierRun != null;
+                    if (!windowedRebase && !idle)
+                        owedFromUT = currentUT;
                 }
             }
 
@@ -350,23 +354,28 @@ namespace Parsek.Logistics
                 // M5 (D3 / review C4): re-baseline to the CURRENT dock cycle
                 // index - the already-delivered window stays consumed, the next
                 // window still fires (and re-anchors via D3 adoption).
-                long dockCycle = RouteLoopClock.ComputeDockCycleIndex(
-                    loopUT, cycleIndex, route.RecordedDockUT);
-                route.LastObservedLoopCycleIndex = dockCycle;
+                long dockCycle = RouteLoopClock.DockCycleIndexAt(windowedUnit, route.RecordedDockUT, windowedUT);
+                // Between two docks of a run that was not flown (every Nth window) all its stops are done: a
+                // later one still owed would start a run there, with nothing aboard.
+                long doneCycle = -1L;
+                if (route.Stops != null && route.Stops.Count > 1 && !RouteOrchestrator.IsLoopCycleUnderWay(route))
+                    doneCycle = RouteOrchestrator.NewestPassedCycleDockIndex(route, windowedUnit, windowedUT, out _);
+                dockCycle = System.Math.Max(dockCycle, doneCycle);
                 int stopsSnapped = 0;
-                if (route.Stops != null)
+                // The runs under way keep their numbers, and the stops they have ahead.
+                RouteOrchestrator.RunShift runs = RouteOrchestrator.RunsBeforeShift(route);
+                route.LastObservedLoopCycleIndex = dockCycle;
+                for (int i = 0; route.Stops != null && i < route.Stops.Count; i++)
                 {
-                    for (int i = 0; i < route.Stops.Count; i++)
-                    {
-                        RouteStop s = route.Stops[i];
-                        if (s == null) continue;
-                        double stopDockUT = s.RecordedDockUT >= 0.0
-                            ? s.RecordedDockUT : route.RecordedDockUT;
-                        s.LastFiredCycleIndex = RouteLoopClock.ComputeDockCycleIndex(
-                            loopUT, cycleIndex, stopDockUT);
-                        stopsSnapped++;
-                    }
+                    RouteStop s = route.Stops[i];
+                    if (s == null) continue;
+                    double stopDockUT = s.RecordedDockUT >= 0.0
+                        ? s.RecordedDockUT : route.RecordedDockUT;
+                    s.LastFiredCycleIndex = System.Math.Max(
+                        RouteLoopClock.DockCycleIndexAt(windowedUnit, stopDockUT, windowedUT), doneCycle);
+                    stopsSnapped++;
                 }
+                RouteOrchestrator.KeepRuns(route, runs);
                 long prevAnchor = route.WindowAnchorCycleIndex;
                 route.WindowAnchorCycleIndex = -1;
                 // The snapped cursors count the windowed unit's clock, never a ladder chain.
@@ -376,7 +385,7 @@ namespace Parsek.Logistics
                     RouteOrchestrator.StampCursorClock(route, windowedUnit);
                 // Warp catch-up (plan-route-warp-catch-up.md 4.2, kind 2): the anchor is
                 // kept and the cursors re-baselined, so the time before owes no backlog.
-                RouteOrchestrator.MarkCursorSeedPending(route, "cadence-change-windowed");
+                RouteOrchestrator.MarkCursorSeedPending(route, "cadence-change-windowed", currentUT);
 
                 ParsekLog.Info("Route",
                     $"RouteCadence: route {ShortId(route.Id)} cadence {oldN}x->{clamped}x " +
@@ -392,6 +401,7 @@ namespace Parsek.Logistics
 
             // The cursors count launches the interval spaces, and no unit says which: they start over
             // (Activate and Send restart an idle route's clock; the seed below serves the rest).
+            RouteOrchestrator.DropOpenRuns(route);
             route.LastObservedLoopCycleIndex = -1;
             // The reset cursors count no clock (W1 landings PR M).
             route.ClearBackingClock();
@@ -407,7 +417,7 @@ namespace Parsek.Logistics
             // kept, so a cursor of -1 would read every cycle since it as owed. The seed asks
             // for the newest crossing only (the -1 reset's first-observation result).
             if (route.IsLoopRoute)
-                RouteOrchestrator.MarkCursorSeedPending(route, "cadence-change");
+                RouteOrchestrator.MarkCursorSeedPending(route, "cadence-change", owedFromUT);
 
             ParsekLog.Info("Route",
                 $"RouteCadence: route {ShortId(route.Id)} cadence {oldN}x->{clamped}x " +
