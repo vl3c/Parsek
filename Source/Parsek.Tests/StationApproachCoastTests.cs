@@ -314,6 +314,8 @@ namespace Parsek.Tests
         // A ship aimed at a moon first, then at the station round it.
         private sealed class Moon : IAimedLaunch
         {
+            public TrajectoryMath.AxisTurn? TiltAt(string bodyName) => null;
+
             internal readonly List<OrbitSegment> Coast = new List<OrbitSegment>();
 
             public bool TryGetAimedSegments(string recordingId, List<OrbitSegment> recorded, double offsetSeconds,
