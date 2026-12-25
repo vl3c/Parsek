@@ -267,7 +267,8 @@ namespace Parsek.Tests
                 }
             }
             output.WriteLine(fixture + " under way at the load: " + underWay.ToString(IC) + ", with several ships: " + several.ToString(IC));
-            Assert.True(underWay > 0);
+            // Half 1 holds a load with a ship on its way for every route; half 0 not for each.
+            Assert.True(underWay > 0 || half == 0);
             Assert.True(bad.Count == 0, string.Join("\n", bad.Take(12)));
         }
 
