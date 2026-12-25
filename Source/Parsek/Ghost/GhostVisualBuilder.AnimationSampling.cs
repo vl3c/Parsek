@@ -1174,21 +1174,21 @@ namespace Parsek
                 return SampleModPartClipStates(prefab, animationName, row.StowedTime, row.deployedTime);
             string partKey = ProceduralPartCopy.CacheName(prefab);
             // Shapes of one part may have clips of one name but not of one length.
-            List<int> shown = ShownAnimations(prefab, partNode, animationName, out float seconds);
+            List<KeyValuePair<int, float>> shown = ShownAnimations(prefab, partNode, animationName, out float seconds);
             var all = new SampledDeployPoseList(new List<(string path, Vector3 sPos, Quaternion sRot, Vector3 sScale,
                 Vector3 dPos, Quaternion dRot, Vector3 dScale)>());
             for (int i = 0; i < shown.Count; i++)
             {
                 string key = string.Format(CultureInfo.InvariantCulture,
-                    "{0}|everyAnimation|{1}|{2}|{3:R}", partKey, animationName, shown[i], deployedTime);
+                    "{0}|everyAnimation|{1}|{2}|{3:R}", partKey, animationName, shown[i].Key, deployedTime);
                 if (!animationSampleCache.TryGetValue(key, out var states))
                 {
                     states = SampleAnimationStates(prefab, animationName, "ModPart",
                         AnimLookup.ByTransformThenClipSearch, null, row.StowedTime, deployedTime,
-                        useScoring: false, ordinal: shown[i]);
+                        useScoring: false, ordinal: shown[i].Key);
                     animationSampleCache[key] = states;
                 }
-                if (states != null) AddSampledAnimation(all, states);
+                if (states != null) AddSampledAnimation(all, states, shown[i].Value, seconds);
             }
             ParsekLog.VerboseRateLimited("GhostVisual", $"deploy-every-animation-{partKey}",
                 string.Format(CultureInfo.InvariantCulture,
@@ -1201,13 +1201,14 @@ namespace Parsek
             return all;
         }
 
-        /// <summary>The model's animations that hold the clip, by their order among those, less the ones
-        /// inside a shape the part's mesh switches hide, and the longest one's length.</summary>
-        private static List<int> ShownAnimations(
+        /// <summary>The model's animations that hold the clip, by their order among those and with the
+        /// clip's length on each, less the ones inside a shape the part's mesh switches hide; and the
+        /// longest one's length.</summary>
+        private static List<KeyValuePair<int, float>> ShownAnimations(
             Part prefab, ConfigNode partNode, string animationName, out float seconds)
         {
             seconds = 0f;
-            var shown = new List<int>();
+            var shown = new List<KeyValuePair<int, float>>();
             Transform modelRoot = FindModelRoot(prefab);
             HashSet<Transform> hidden = SwitchedOffObjects(prefab.partInfo?.partConfig, partNode, modelRoot);
             int ordinal = 0;
@@ -1219,8 +1220,9 @@ namespace Parsek
                     off = hidden.Contains(t);
                 if (!off)
                 {
-                    shown.Add(ordinal);
-                    seconds = Mathf.Max(seconds, candidate[animationName].length);
+                    float length = candidate[animationName].length;
+                    shown.Add(new KeyValuePair<int, float>(ordinal, length));
+                    seconds = Mathf.Max(seconds, length);
                 }
                 ordinal++;
             }

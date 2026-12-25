@@ -37,14 +37,25 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The two-pose sample list with the clip shape attached, one per animation it was sampled
-        /// from. Kept a List subtype so the six sampler signatures and every cache keep their shape.
+        /// One animation's rows in a sample list: its clip shape (null for a straight blend) and the
+        /// part of the motion it runs in, when a longer animation runs beside it.
+        /// </summary>
+        private struct SampledDeployAnimation
+        {
+            public int rows;
+            public DeployPoseTrack track;
+            public DeployClipSpan span;
+        }
+
+        /// <summary>
+        /// The two-pose sample list with what each animation it was sampled from adds. Kept a List
+        /// subtype so the six sampler signatures and every cache keep their shape.
         /// </summary>
         private sealed class SampledDeployPoseList
             : List<(string path, Vector3 sPos, Quaternion sRot, Vector3 sScale,
                 Vector3 dPos, Quaternion dRot, Vector3 dScale)>
         {
-            public readonly List<DeployPoseTrack> tracks = new List<DeployPoseTrack>();
+            public readonly List<SampledDeployAnimation> animations = new List<SampledDeployAnimation>();
 
             public SampledDeployPoseList(
                 IEnumerable<(string path, Vector3 sPos, Quaternion sRot, Vector3 sScale,
@@ -221,21 +232,30 @@ namespace Parsek
                 $"  {label} '{partKey}': clip shape sampled dense={intervals} keys={keys.Length} " +
                 $"tracked={trackIndex.Count} midOnly={midOnlyCount} midOnlySkippedOffRest={midOnlySkippedOffRest}");
             var shaped = new SampledDeployPoseList(result);
-            shaped.tracks.Add(track);
+            shaped.animations.Add(new SampledDeployAnimation { rows = result.Count, track = track });
             return shaped;
         }
 
         /// <summary>
         /// Appends one animation's samples to a part's list with its clip shape: a plain AddRange
         /// copies the two end poses alone, and a clip that ends where it began then moves nothing.
+        /// An animation shorter than <paramref name="motionSeconds"/>, the part's longest, runs at its
+        /// own pace and waits, both ways (USAnimateGeneric starts all of them on one press).
         /// </summary>
         private static void AddSampledAnimation(
             SampledDeployPoseList all,
             List<(string path, Vector3 sPos, Quaternion sRot, Vector3 sScale,
-                Vector3 dPos, Quaternion dRot, Vector3 dScale)> states)
+                Vector3 dPos, Quaternion dRot, Vector3 dScale)> states,
+            float seconds, float motionSeconds)
         {
+            var shaped = states as SampledDeployPoseList;
             all.AddRange(states);
-            if (states is SampledDeployPoseList shaped) all.tracks.AddRange(shaped.tracks);
+            all.animations.Add(new SampledDeployAnimation
+            {
+                rows = states.Count,
+                track = shaped != null && shaped.animations.Count > 0 ? shaped.animations[0].track : null,
+                span = GhostPlaybackLogic.SpanInMotion(seconds, motionSeconds),
+            });
         }
 
         private static bool MovesBetweenEnds(Vector3[] p, Quaternion[] q, Vector3[] s)
@@ -265,24 +285,43 @@ namespace Parsek
         private static void ApplyDeployPoseTrack(
             List<(string path, Vector3 sPos, Quaternion sRot, Vector3 sScale,
                 Vector3 dPos, Quaternion dRot, Vector3 dScale)> sampledStates,
-            List<DeployableTransformState> resolved, List<string> resolvedPaths,
+            List<DeployableTransformState> resolved, List<int> resolvedRows,
             Transform modelNodeTransform, string partName, uint persistentId, string moduleLabel)
         {
             if (!(sampledStates is SampledDeployPoseList list)) return;
-            for (int i = 0; i < list.tracks.Count; i++)
-                ApplyDeployPoseTrack(list.tracks[i], resolved, resolvedPaths,
-                    modelNodeTransform, partName, persistentId, moduleLabel);
+            int firstRow = 0;
+            for (int a = 0; a < list.animations.Count; a++)
+            {
+                SampledDeployAnimation animation = list.animations[a];
+                // The mid-only transforms of an earlier animation stand after the resolved rows.
+                for (int i = 0; i < resolvedRows.Count; i++)
+                {
+                    if (resolvedRows[i] < firstRow || resolvedRows[i] >= firstRow + animation.rows) continue;
+                    DeployableTransformState ts = resolved[i];
+                    ts.span = animation.span;
+                    resolved[i] = ts;
+                }
+                if (animation.track != null)
+                    ApplyDeployPoseTrack(sampledStates, animation, firstRow, resolved, resolvedRows,
+                        modelNodeTransform, partName, persistentId, moduleLabel);
+                firstRow += animation.rows;
+            }
         }
 
         private static void ApplyDeployPoseTrack(
-            DeployPoseTrack track, List<DeployableTransformState> resolved, List<string> resolvedPaths,
+            List<(string path, Vector3 sPos, Quaternion sRot, Vector3 sScale,
+                Vector3 dPos, Quaternion dRot, Vector3 dScale)> sampledStates,
+            SampledDeployAnimation animation, int firstRow,
+            List<DeployableTransformState> resolved, List<int> resolvedRows,
             Transform modelNodeTransform, string partName, uint persistentId, string moduleLabel)
         {
+            DeployPoseTrack track = animation.track;
             int shaped = 0;
-            // The mid-only transforms of an earlier track follow the resolved ones and have no path here.
-            for (int i = 0; i < resolvedPaths.Count; i++)
+            for (int i = 0; i < resolvedRows.Count; i++)
             {
-                if (!track.byPath.TryGetValue(resolvedPaths[i], out DeployPoseTrackEntry entry)) continue;
+                int row = resolvedRows[i];
+                if (row < firstRow || row >= firstRow + animation.rows) continue;
+                if (!track.byPath.TryGetValue(sampledStates[row].path, out DeployPoseTrackEntry entry)) continue;
                 DeployableTransformState ts = resolved[i];
                 ts.curveFractions = track.keyFractions;
                 ts.curvePos = entry.pos;
@@ -310,7 +349,8 @@ namespace Parsek
                     curveFractions = track.keyFractions,
                     curvePos = mid.track.pos,
                     curveRot = mid.track.rot,
-                    curveScale = mid.track.scale
+                    curveScale = mid.track.scale,
+                    span = animation.span
                 });
                 midOnlyAdded++;
             }

@@ -222,6 +222,9 @@ namespace Parsek.TestCommands
         /// <summary>The electric charge a light case's part carries (design D.3 step 1).</summary>
         internal const double LightChargeAmount = 50.0;
 
+        /// <summary>A servo case's: HabTech2's mobile transporter draws 11 a second.</summary>
+        internal const double ServoChargeAmount = 1000.0;
+
         // =====================================================================================
         // the state part (D.1 inputs)
         // =====================================================================================
@@ -256,6 +259,9 @@ namespace Parsek.TestCommands
                 }
                 if (m is ModuleAnimateGeneric mag && !string.IsNullOrEmpty(mag.animationName))
                     module.ClipMovesNoTransform = GhostVisualBuilder.ClipMovesTransforms(prefab, mag.animationName) == false;
+                // HabTech2's array and radiator joints: a lock that opens with nothing to see.
+                if (m is ModuleDeployablePart dp && !string.IsNullOrEmpty(dp.animationName))
+                    module.ClipMovesNoTransform = GhostVisualBuilder.ClipMovesTransforms(prefab, dp.animationName) == false;
                 sp.Modules.Add(module);
             }
             foreach (ModPartModuleEntry e in ModPartModulePoll.DeployModules(prefab) ?? new List<ModPartModuleEntry>())
@@ -428,12 +434,12 @@ namespace Parsek.TestCommands
                 ParsekLog.Verbose(Tag, $"authored stowed pose {info.name}: {d}");
         }
 
-        internal static void AddCharge(ConfigNode part)
+        internal static void AddCharge(ConfigNode part, double amount = LightChargeAmount)
         {
             ConfigNode r = part.AddNode("RESOURCE");
             r.AddValue("name", "ElectricCharge");
-            r.AddValue("amount", LightChargeAmount.ToString("R", Ic));
-            r.AddValue("maxAmount", LightChargeAmount.ToString("R", Ic));
+            r.AddValue("amount", amount.ToString("R", Ic));
+            r.AddValue("maxAmount", amount.ToString("R", Ic));
             r.AddValue("flowState", "True");
             r.AddValue("isTweakable", "True");
             r.AddValue("hideFlow", "False");

@@ -197,6 +197,16 @@ namespace Parsek.Tests
 
         // ------------------------------------------------------------- the recorders
 
+        [Theory]
+        [InlineData(1f, 0.25f, false, 0.5f)]  // the small cover of a pair is half way when the big one is a quarter there
+        [InlineData(1f, 0.75f, false, 1f)]    // and then waits
+        [InlineData(1f, 0.75f, true, 0.5f)]   // on the way back it starts with the big one too
+        [InlineData(1f, 0.25f, true, 0f)]
+        [InlineData(2f, 0.25f, false, 0.25f)]
+        public void AShorterAnimation_RunsAtItsOwnPace(float seconds, float fraction, bool retracting, float expected)
+            => Assert.Equal(expected, GhostPlaybackLogic.ClipFraction(
+                GhostPlaybackLogic.SpanInMotion(seconds, 2f), fraction, retracting), 0.00001f);
+
         internal sealed class StationStub : PartModule
         {
             public string deployState;

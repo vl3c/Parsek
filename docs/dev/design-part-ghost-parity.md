@@ -6616,7 +6616,8 @@ scanner switches its screen colour only) is `no-pose` too: the live builder samp
 the prefab's model (`GhostVisualBuilder.ClipMovesTransforms`, the rest-state sample the ghost
 builder reads) into `PartParityStateModule.ClipMovesNoTransform`, which the pure enumeration reads
 (todo PARTPARITY-P7-SURFACESCANNER-NO-PROGRESS; the committed part lists carry no such field, so
-their counts are unchanged). Its colour is judged by the still deployed state.
+their counts are unchanged). Its colour is judged by the still deployed state. A stock deployable whose
+clip moves nothing (the joint locks of HabTech2's ISS trusses) is `no-pose` the same way.
 
 Not in P7, each a manifest exclusion with its reason (never silently dropped). An exclusion names
 a MOTION, not a part: `synthesized-from-trajectory` and `loop-phase` also stand beside a case of the
