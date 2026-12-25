@@ -1775,15 +1775,15 @@
    "levels": {
     "ERROR": 1,
     "INFO": 6,
-    "VERBOSE": 256,
+    "VERBOSE": 257,
     "WARN": 24
    },
    "modules": {
-    "Ghost": 285,
+    "Ghost": 286,
     "Patches": 1,
     "Recording": 1
    },
-   "sites": 287
+   "sites": 288
   },
   "GhostWarpFx": {
    "levels": {
@@ -4455,7 +4455,7 @@
  "totals": {
   "forwarders": 82,
   "nonLiteralSites": 241,
-  "sites": 13209,
+  "sites": 13210,
   "tags": 379
  }
 }
