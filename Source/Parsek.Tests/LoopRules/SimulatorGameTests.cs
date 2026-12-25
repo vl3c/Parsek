@@ -17,7 +17,7 @@ namespace Parsek.Tests.LoopRules
     [Collection("Sequential")]
     public class SimulatorGameTests : IDisposable
     {
-        private const int Parts = 70;
+        private const int Parts = 140;
         private static string GameFile => Path.Combine(Path.GetDirectoryName(SimulatorExamplesTests.SourceFile), "game.json");
         private static bool Writes => Environment.GetEnvironmentVariable("PARSEK_SIMULATOR_GAME_WRITE") == "1";
 
@@ -91,29 +91,48 @@ namespace Parsek.Tests.LoopRules
                 ut + " not in " + string.Join(", ", game.Select(t => t.Starts.ToString("F1") + " to " + t.Delivers.ToString("F1")))));
         }
 
-        private static readonly Regex Number = new Regex(@"-?\d+(\.\d+)?");
+        private static readonly Regex Number = new Regex(@"-?\d+(\.\d+)?"), Key = new Regex("\"(from|stops|flown|parts|ships|starts|launches)\":");
 
-        // The words the same, and the numbers but for the rounding of another machine. The game's text has the first launches only,
-        // and the parts that they alone have need not be there.
+        // The words the same, and the numbers but for the rounding of another machine: a place to 0.01 degrees or km, a time to 5 s,
+        // the number of ships exactly. The game's text has the first launches only, and may lack the parts of the later ones.
         private static bool Same(string page, string game)
         {
-            string[] a = Head(page), b = Head(game);
+            string[] a = Key.Split(page), b = Key.Split(game);
+            if (a.Length != b.Length)
+                return false;
+            string key = "";
             for (int k = 0; k < a.Length; k++)
             {
                 string all = Number.Replace(a[k], "#"), first = Number.Replace(b[k], "#");
-                if (k == a.Length - 1 ? !all.StartsWith(first.TrimEnd('}', ']'), StringComparison.Ordinal) : all != first)
+                if (key == "parts" || key == "launches" ? !all.StartsWith(first.TrimEnd(',', '}', ']'), StringComparison.Ordinal) : all != first)
                     return false;
+                double most = key == "stops" ? 0.01 : key == "ships" ? 0.0 : 5.0;
                 double[] x = Values(a[k]), y = Values(b[k]);
-                if (y.Where((v, n) => Math.Abs(v - x[n]) > 5.0 + 1e-6 * Math.Abs(v)).Any())
+                if (y.Where((v, n) => Math.Abs(v - x[n]) > most + (key == "ships" ? 0.0 : 1e-6 * Math.Abs(v))).Any())
                     return false;
+                key = k % 2 == 1 ? a[k] : "";
             }
             return true;
         }
 
-        // What stands before the list of parts, and what stands after it.
-        private static string[] Head(string s) => Regex.Split(s, "\"parts\":\\[\\[.*?\\]\\],");
-
         private static double[] Values(string s)
             => Number.Matches(s).Cast<Match>().Select(m => double.Parse(m.Value, CultureInfo.InvariantCulture)).ToArray();
+
+        // catches: a comparison that lets another flight through.
+        [Theory]
+        [InlineData("\"ships\":1", "\"ships\":2")]
+        [InlineData("[\"b\",0,\"a\",9000", "[\"a\",0,\"a\",9000")]
+        [InlineData("\"w on\"", "\"w edge\"")]
+        [InlineData("20.5,3600", "20.6,3600")]
+        [InlineData("[70000,", "[70020,")]
+        [InlineData("99940", "99960")]
+        public void AnotherFlight_IsNotTheSame(string was, string now)
+        {
+            const string Shown = "{\"from\":100,\"stops\":[[\"Mun\",0,20.5,3600]],\"flown\":[\"a\",0,500],\"parts\":{\"a\":[\"u\",\"Kerbin\"],\"b\":[\"w on\",\"Mun\"]},"
+                + "\"ships\":1,\"starts\":[140,69940,99940],\"launches\":[[200,300,[\"a\",0,300],[]],[70000,9500,[\"b\",0,\"a\",9000,9500],[]]]}";
+            Assert.Contains(was, Shown);
+            Assert.True(Same(Shown, Shown.Replace("9500", "9502")));
+            Assert.False(Same(Shown, Shown.Replace(was, now)));
+        }
     }
 }

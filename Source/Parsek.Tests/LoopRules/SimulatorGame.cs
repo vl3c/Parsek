@@ -60,7 +60,8 @@ namespace Parsek.Tests.LoopRules
         /// <summary>One example as a loop or as a route: two JSON texts, what happens and the ways it flies. The first has
         /// <c>from</c>, when the recorded flight ends and the replay is switched on; <c>stops</c>, <see cref="StopsOf"/>;
         /// <c>parts</c>, the parts that <c>flown</c> (the recorded flight) and every launch are made of, <see cref="Phase"/>;
-        /// <c>ships</c>, how many are under way at once; and <c>launches</c>, each [leaves, delivers, [part, start, part, start, ...
+        /// <c>ships</c>, how many are under way at once; <c>starts</c>, when the clock of each of the first <see cref="Listed"/> launches starts
+        /// (for the test, which plays only the first ones again); and <c>launches</c>, each [leaves, delivers, [part, start, part, start, ...
         /// end], what goes wrong]. The times of a launch count from when it leaves.</summary>
         internal static (string Launches, string Ways) Write(Example e, bool route, int launches, bool ways)
         {
@@ -73,7 +74,7 @@ namespace Parsek.Tests.LoopRules
                 double leaves = LeavesUT(f), from = l.NowUT;
                 string flown = Parts(Phases(world, f, leaves, ut => (ut, ut), new AuditWait[0]), leaves, parts), stops = string.Join(",", StopsOf(world, f));
                 string Text(string rest) => "{\"from\":" + N(from) + ",\"stops\":[" + stops + "],\"flown\":" + flown
-                    + ",\"parts\":[" + string.Join(",", parts) + "]," + rest + "}";
+                    + ",\"parts\":{" + string.Join(",", parts.Select((p, i) => "\"" + Letters(i) + "\":" + p)) + "}," + rest + "}";
                 if (l.Refusal != null)
                     return (Text("\"refused\":\"" + l.Refusal.Replace("\"", "'").Trim() + "\""), "[]");
                 var told = new List<string>();
@@ -85,7 +86,9 @@ namespace Parsek.Tests.LoopRules
                     if (ways && drawn.Count < Drawn)
                         drawn.Add("[" + string.Join(",", phases.Select(p => Way(world, t, p))) + "]");
                 }
-                return (Text("\"ships\":" + l.Ships + ",\"launches\":[" + string.Join(",", told) + "]"), "[" + string.Join(",", drawn) + "]");
+                string starts = string.Join(",", Enumerable.Range(0, l.Ships).SelectMany(s => LaunchTable.First((s == 0 ? l : l.FurtherShip(s)).Unit, Listed, double.NegativeInfinity))
+                    .Select(x => x.UT).OrderBy(x => x).Take(Listed).Select(N));
+                return (Text("\"ships\":" + l.Ships + ",\"starts\":[" + starts + "],\"launches\":[" + string.Join(",", told) + "]"), "[" + string.Join(",", drawn) + "]");
             }
         }
 
@@ -242,14 +245,17 @@ namespace Parsek.Tests.LoopRules
             internal string Json => "[\"" + Kind + "\",\"" + Body + "\"" + (Lap > 0.0 || Burn > 0.0 ? "," + N(Lap) : "") + (Burn > 0.0 ? "," + N(Burn) : "") + "]";
         }
 
-        // [part, start, part, start, ... end], where a part is its number in the list; a new one goes to the end of it.
+        // a, b, ... z, ba, bb, ...: a name and not a number, so that the test compares it as a word.
+        private static string Letters(int i) => (i < 26 ? "" : Letters(i / 26)) + (char)('a' + i % 26);
+
+        // [part, start, part, start, ... end], where a part is its name in the list; a new one goes to the end of it.
         private static string Parts(List<Phase> phases, double leaves, List<string> parts)
         {
             var text = new List<string>();
             foreach (Phase p in phases)
             {
                 if (!parts.Contains(p.Json)) parts.Add(p.Json);
-                text.Add(parts.IndexOf(p.Json).ToString(CultureInfo.InvariantCulture));
+                text.Add("\"" + Letters(parts.IndexOf(p.Json)) + "\"");
                 text.Add(N(p.From - leaves));
             }
             return "[" + string.Join(",", text) + (phases.Count > 0 ? "," + N(phases[phases.Count - 1].To - leaves) : "") + "]";

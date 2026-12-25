@@ -76,7 +76,7 @@ Parsek.Tests.LoopRules.OuterPlanetsMatrixTests	13.844
 Parsek.Tests.LoopRules.MinorPlanetsMatrixTests	28.000
 Parsek.Tests.LoopRules.SituationMatrixTests	23.990
 Parsek.Tests.LoopRules.MarkerMatrixTests	50.000
-Parsek.Tests.LoopRules.SimulatorGameTests	45.000
+Parsek.Tests.LoopRules.SimulatorGameTests	60.000
 Parsek.Tests.RouteTimelineLaneTests	24.343
 Parsek.Tests.LoopRules.FlightForgeTests	5.930
 Parsek.Tests.LoopRules.OuterPlanetsFlightsTests	3.584

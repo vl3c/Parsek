@@ -21,7 +21,8 @@ const FAULTS = [
     "",
     "The station lies level here. In the game a tilted one gets fewer launches: a Minmus station tilted by 2 degrees about a third as many, by 5 degrees one in about 50 days.",
   ],
-  [["KSC to a station round the Sun"], "", "Known fault of the game: it does not aim at a station round the Sun, so the ship comes to where the station was in your flight."],
+  [["KSC to a station round the Sun"], "", "Known fault of the game: it does not aim at a station round the Sun, so the ship comes to where the station was in your flight. A loop sends a new copy long before the last one is there."],
+  [["KSC straight down to Moho base"], "", "Known fault of the game: the path does not lead into Moho's space the way the ship came down in your flight, so there it jumps and turns sharply."],
   [["KSC, Laythe station, Vall station, Tylo station"], "", "Known fault of the game: the ship passes all three stations at some distance."],
 ];
 // Why the game makes no supply route of a flight.
@@ -61,7 +62,12 @@ function gameOf(name, replay, P) {
     }),
     flown = lengths(g.flown),
     Q = g.launches.map(([L, takes, parts, miss], i) => flight(g, stops, flown, L, takes, parts, miss, ways[i]));
-  return { Q, T0: g.from, stops, ships: g.ships, flown: g.flown[g.flown.length - 1], note: (FAULTS.find(([names, how]) => names.includes(name) && (!how || how == replay)) || [])[2] };
+  return { Q, T0: g.from, stops, ships: g.ships, flown: g.flown[g.flown.length - 1], home: replay == "route" && fliesHome(g), note: (FAULTS.find(([names, how]) => names.includes(name) && (!how || how == replay)) || [])[2] };
+}
+// does the recorded flight go on after its last dock? A ship of a route ends there
+function fliesHome(g) {
+  const kinds = g.flown.filter((_, i) => i % 2 == 0 && i + 2 < g.flown.length).map((k) => g.parts[k][0]);
+  return kinds.slice(kinds.lastIndexOf("l")).some((k) => "tod".includes(k));
 }
 // how long every part of the recorded flight took: { part: [seconds, ...] }
 function lengths(parts) {
@@ -72,17 +78,24 @@ function lengths(parts) {
 const PART = { g: "load", u: "up", d: "down", c: "circ", t: "trip", o: "out", i: "in", p: "past", l: "load", "w on": "trip" };
 function flight(g, stops, flown, L, takes, parts, miss, way) {
   const ph = [],
-    used = {};
+    used = {},
+    rest = (i) => ph[i - 1] && ph[i - 1].game.kind[0] == "w" && ph.slice(0, i - 1).reverse().find((q) => q.game.kind[0] != "w"); // before the wait
   for (let i = 0; i + 2 < parts.length; i += 2) {
     const [kind, b, lap = 0, burn = 0] = g.parts[parts[i]],
-      nth = (used[parts[i]] = (used[parts[i]] || 0) + 1) - 1;
+      z = rest(i / 2),
+      // a wait in the middle of a part: what comes after it is still that part of the recorded flight
+      on = z && kind[0] != "w" && z.game.kind == kind && z.game.b == b ? z.game.on || z : null,
+      nth = on || kind[0] == "w" ? -1 : (used[parts[i]] = (used[parts[i]] || 0) + 1) - 1,
+      a = L + parts[i + 1],
+      e = L + parts[i + 3 < parts.length ? i + 3 : i + 2];
+    if (on) on.game.all += e - a;
     ph.push({
       k: PART[kind] || "wait",
-      a: L + parts[i + 1],
-      b: L + parts[i + 3 < parts.length ? i + 3 : i + 2],
+      a,
+      b: e,
       // the rest of the page asks a part for its trip: here there is none
       r: { Tp: lap, l: { X: {}, Y: {} } },
-      game: { kind, b, lap, burn, way: way && way[i / 2], was: (flown[parts[i]] || [])[nth] },
+      game: { kind, b, lap, burn, way: way && way[i / 2], was: (flown[parts[i]] || [])[nth], all: e - a, on },
     });
   }
   // where the ship is at the start of every part, and where it goes: a stop, or nothing on the way
@@ -220,7 +233,7 @@ function whyGame(p) {
     say = [];
   if (z.kind[0] == "w") say.push(z.kind == "w ground" ? "until the game launches it" : z.kind == "w orbit" ? "the recording stands still meanwhile" : z.kind == "w on" ? "the way takes that much longer than in your flight" : "until the next part of the flight fits");
   else if (z.was != null) {
-    const d = p.b - p.a - z.was;
+    const d = z.all - z.was;
     if (Math.abs(d) > Math.max(30, 0.02 * z.was)) say.push(`${dur(Math.abs(d))} ${d > 0 ? "longer" : "shorter"} than in your flight`);
   }
   if (z.kind != "c" && z.burn >= 20) say.push(`begins with a burn, ${ms(z.burn)} in your flight`);
@@ -238,7 +251,7 @@ function whyGameFlies(G, Q) {
     lasts = mean((r) => r.end),
     tot = loop() ? lasts : mean((r) => r.got),
     c = (Q[Q.length - 1].L - Q[0].L) / (Q.length - 1),
-    ships = Math.max(G.ships, ...Q.map((r) => Q.filter((x) => x.L <= r.L && x.end > r.L + 60).length));
+    ships = Math.max(G.ships, lasts > c + 60 ? Math.round(lasts / c) : 1);
   if (ships > 1) return `One flight takes ${dur(tot)}, so up to ${ships} ${loop() ? "copies" : "ships"} are under way at once. One leaves every ${dur(c)} on average.`;
   const idle = c - lasts;
   return `One flight takes ${dur(tot)}. The next ${loop() ? "copy" : "ship"} leaves ${idle > 0.05 * c ? `${dur(idle)} on average after it is over, when the next launch fits.` : "as soon as it is over."}`;

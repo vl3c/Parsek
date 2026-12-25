@@ -896,9 +896,9 @@ function nums() {
       [dur(av((r) => r.end - r.L)), `for one ${one}, from start to end`],
       [dur(av((r) => sum(r, "trip", "in", "out", "past", "up", "down"))), "of that is flying"],
       [dur(circling < 30 ? 0 : circling), "is circling"],
-      [dur(av((r) => sum(r, "wait") + far(r))), "is waiting: docked, on the ground or far out"],
+      [dur(av((r) => sum(r, "wait", ...(G ? ["load"] : [])) + far(r))), "is waiting: docked, on the ground or far out"],
       ...(G
-        ? [[dur(G.flown), "took your flight, from start to end"]]
+        ? [[dur(G.flown), `took your flight, from start to end${G.home ? ", with the way back" : ""}`]]
         : loop()
         ? []
         : burns >= 0.5
@@ -908,7 +908,10 @@ function nums() {
       .map(([b, s]) => `<div><b>${b}</b>${s}</div>`)
       .join("");
   let W = null;
-  for (const r of Q) for (const p of r.ph) if (KN[p.k] != "f" && p.k != "load" && (!W || p.b - p.a > W.b - W.a)) W = p;
+  // in the game a ship also waits docked, on the ground, and by more laps of a stretched orbit
+  const laps = (p) => p.game.kind == "t" && O[p.game.b].par && p.game.was && p.game.all > 1.5 * p.game.was,
+    waits = (p) => (KN[p.k] != "f" && (G || p.k != "load")) || (G && laps(p));
+  for (const r of Q) for (const p of r.ph) if (waits(p) && (!W || p.b - p.a > W.b - W.a)) W = p;
   let s =
     W && W.b - W.a > 3600
       ? `Longest wait on any of these flights: ${dur(W.b - W.a)}. ${what(W)}${why2(W) ? ", " + why2(W) : ""}.`

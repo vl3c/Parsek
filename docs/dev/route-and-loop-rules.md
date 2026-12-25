@@ -106,9 +106,9 @@ i actually prefer one ship at a time for the Mun, it looks better on the map". G
   ship already under way will fill does not count, and neither does cargo that the start station needs for that ship. On arrival the
   room is read again, and the start station pays for what lands (12-23).
 - A player can make a route rarer still with "Every N" (Advanced mode).
-- Loops too: the next launch of a loop is the first fitting one after the flight has ended, with several under way only between planets (read from his
-  words of 12-24 11:03, and from 09-24 "a copy never starts before the recorded flight has ended"; it is what the game does). Until 12-25 this line
-  let a loop start a copy at every launch that fits. An interval the player sets by hand can still be shorter than the flight.
+- **Loops too** (12-25 15:24, card "One ship at a time"): the next launch of a loop is the first fitting one after the flight has ended, with several under
+  way only between planets, one for each window. This replaces his card of 12-23 21:04, which kept "one ship at a time" for routes. It is what the game
+  does, but for a station round the Sun, where up to 20 copies fly at once. An interval the player sets by hand can still be shorter than the flight.
 
 **Today**: a loop or a route from one planet, or one of its moons, to another sends a ship at every window since 12-24, at most 20 at once. Everything
 else on a route is one ship at a time; so is a flight past several planets. Every launch of a route is checked against the room that all ships under way
