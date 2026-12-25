@@ -23,7 +23,9 @@ tier = "operator"
 #       the end. Five end spawns, exactly four of them satellites; LeafVesselPlacement reads
 #       each against its recording.
 #   (d) Loop the mission every 1000 s (longer than its 480 s, so one copy flies at a time),
-#       jump 300 s into the next run and dump the flight map: five ghosts.
+#       jump 6 s into the next run and dump the flight map at 9 s: five ghosts. The commit
+#       cuts a satellite's quiet coast 10 s after its last event (`TrimBoringTail`: UT 420.8
+#       to 430.9, run `2026-12-25_1413`), so in a run the four fly from 2.8 s to 12.9 s.
 #
 # CHILD-BRANCH-SINGLE-SLOT-OVERWRITE DOES NOT LIMIT THIS: it is about a SECOND split of the
 # same recording. One press is one breakup window, so the four children sit on one branch
@@ -91,8 +93,8 @@ steps = [
   { cmd = "StartLoopPlayback", args = { tree = "latest" }, label = "slp",        expect = "OK", budget = 300 },
   { cmd = "MissionMark", args = { label = "sat1-loop" },                         expect = "OK" },
   { cmd = "EnterMapView",                                                        expect = "OK", budget = 60 },
-  { cmd = "TimeJump",   args = { ut = "${slp.relaunchUt+300}" },                 expect = "OK", budget = 300 },
-  { cmd = "WarpToUT",   args = { ut = "${slp.relaunchUt+303}", maxRate = "1" },  expect = "OK", budget = 120 },
+  { cmd = "TimeJump",   args = { ut = "${slp.relaunchUt+6}" },                 expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",   args = { ut = "${slp.relaunchUt+9}", maxRate = "1" },  expect = "OK", budget = 120 },
   { cmd = "CaptureScreenshot", args = { label = "sat1-loop-map" },               expect = "OK" },
   { cmd = "DumpMapGeometry",   args = { label = "sat1-loop-map" },               expect = "OK" },
   { cmd = "FlushAndQuit",                                                        expect = "OK" },
