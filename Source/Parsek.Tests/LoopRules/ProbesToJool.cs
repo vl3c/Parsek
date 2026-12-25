@@ -174,7 +174,7 @@ namespace Parsek.Tests.LoopRules
             // The way to Jool's edge is the recorded one; the first burn is aimed at where that begins.
             ForgeConic to = Around("Jool", by, edge), off = Carrier.Pieces[Carrier.Pieces.Count - 1].Conic;
             ship.Pieces.Add(Coast("Sun", off, n.ReleaseUT, n.FirstBurnUT));
-            if (!ForgeSky.TryAim(to.Mu, off.Pos(n.FirstBurnUT), Orbit("Sun", n.AfterFirstBurn).Vel(n.FirstBurnUT), n.FirstBurnUT, to.Pos(SecondBurnUT), SecondBurnUT, 40, out ForgeConic aimed))
+            if (!ForgeSky.TryAim(to.Mu, off.Pos(n.FirstBurnUT), Orbit("Sun", n.AfterFirstBurn).Vel(n.FirstBurnUT), n.FirstBurnUT, to.Pos(SecondBurnUT), SecondBurnUT, 40, true, out ForgeConic aimed))
                 throw new InvalidOperationException(n.Name + ": the first burn does not lead to the second");
             AddBurn(ship, n.FirstBurnUT, aimed.Vel(n.FirstBurnUT), SecondBurnUT);
             AddBurn(ship, SecondBurnUT, to.Vel(SecondBurnUT), edge);
