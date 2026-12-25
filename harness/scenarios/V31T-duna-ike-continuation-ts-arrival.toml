@@ -1,6 +1,6 @@
 schema = 1
 id = "V31T-duna-ike-continuation-ts-arrival"
-# 2026-12-24 RE-TIMED FOR THE WINDOWS' OWN PATHS, NO WAIT AT THE EDGE WHEN LEAVING AND THE WAIT IN DUNA'S ORBIT, RE-FLIGHT OWED
+# 2026-12-24 RE-TIMED FOR THE WINDOWS' OWN PATHS, NO WAIT AT THE EDGE WHEN LEAVING AND THE WAIT IN DUNA'S ORBIT, RE-FLOWN GREEN `2026-12-25_0157`
 # (docs/dev/route-and-loop-rules.md, G7): each transfer window now leaves some days before or
 # after its even step and flies a little shorter or longer than recorded. The launch flies longer
 # than recorded, waits in its orbit round Duna and enters Ike's sphere 5,412,706.8 s after it; the jump is 140 s after that, as
@@ -41,7 +41,7 @@ id = "V31T-duna-ike-continuation-ts-arrival"
 # ABSORBED V31M-duna-ike-continuation-player-loop 2026-12-22 (lane review): its steps are this lane's first steps and its
 # gates were the same list, token for token.
 tier = "operator"
-description = "RE-TIMED 2026-12-24 for the windows' own paths, RE-FLIGHT OWED (see the top of this file). AUTHORED 2026-11-07, NEVER FLOWN. The Tracking Station half of the Kerbin->Duna->Ike loop (tree harvested by B36-duna-ike-continuation): after a jump past the replayed Ike SOI entry, the TS ghost icon sits on Ike with the lone-moon arrival hold engaged; the live MoonArrivalHold cell runs at the Space Center."
+description = "RE-TIMED 2026-12-24 for the windows' own paths, RE-FLOWN GREEN 2026-12-25 (see the top of this file). AUTHORED 2026-11-07, NEVER FLOWN. The Tracking Station half of the Kerbin->Duna->Ike loop (tree harvested by B36-duna-ike-continuation): after a jump past the replayed Ike SOI entry, the TS ghost icon sits on Ike with the lone-moon arrival hold engaged; the live MoonArrivalHold cell runs at the Space Center."
 instanceProfile = "stock-minimal"
 tags = ["V31", "tracking-station", "loop-arrival", "reaim", "arrival-hold", "lone-moon-hold", "duna", "ike", "moon", "map-render", "ingame-batch", "pending-flight"]
 

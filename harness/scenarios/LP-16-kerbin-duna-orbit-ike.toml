@@ -4,7 +4,7 @@ id = "LP-16-kerbin-duna-orbit-ike"
 # A LOOPED FLIGHT THAT STOPS IN AN ORBIT ROUND DUNA AND GOES ON TO IKE: THE SHIP WAITS IN THAT ORBIT UNTIL IKE IS IN
 # PLACE, ON THREE LAUNCHES RUNNING. AUTHORED 2026-12-24, LIVE-PROVEN
 # the next day: `2026-12-25_0056` PASS (569078826, first flight, 766 s, nine edges clean, the largest step 0.0001).
-# RE-TIMED 2026-12-25, RE-FLIGHT OWED: a start from the ground no longer waits at Kerbin's edge (`Reaim/GroundLaunch.cs`).
+# RE-TIMED 2026-12-25, RE-FLOWN GREEN `2026-12-25_0138` (3ded2b6a7, 818 s): a start from the ground no longer waits at Kerbin's edge (`Reaim/GroundLaunch.cs`).
 #
 # RULES (docs/dev/route-and-loop-rules.md, "Where a wait goes" and section 11): a flown, round and level orbit round the
 # planet may be left at any point of the lap, so the wait for the moon goes there and not to the planet's edge
