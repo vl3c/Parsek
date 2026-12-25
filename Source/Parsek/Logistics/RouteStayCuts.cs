@@ -95,7 +95,8 @@ namespace Parsek.Logistics
     /// (plan-route-instant-docks.md step 2, owner rulings O1, O5, O7, O10). Pure. Only a landed
     /// stay is cut, and only when the run before it or the run after it stays on the ground
     /// (plan-one-wait-schedule.md 4.5); every other row keeps the stay as recorded, with a reason. Fail closed: a stay the reader could not tell, or whose docked pair
-    /// drove or cannot be shown to have stood still, is kept.
+    /// drove or cannot be shown to have stood still, is kept, and so is one during which another ship of the
+    /// launch moves, flies, comes or goes (<see cref="MissionStayCuts.AnotherShip"/>).
     /// </summary>
     internal static class RouteStayCuts
     {
@@ -266,6 +267,8 @@ namespace Parsek.Logistics
                 return KeptOverlap;
             if (stay.Split)
                 return KeptSplit;
+            if (stay.OtherShip != null)
+                return stay.OtherShip;
             if (double.IsNaN(stay.MovedMeters) || double.IsNaN(stay.TurnedDegrees))
                 return KeptMovementUnread;
             if (stay.MovedMeters > MaxDockedMovementMeters || stay.TurnedDegrees > MaxDockedTurnDegrees)
@@ -311,6 +314,8 @@ namespace Parsek.Logistics
                 if (string.Equals(plan.Kept[i].Reason, KeptMoved, StringComparison.Ordinal))
                     sb.Append(" moved=").Append(plan.Kept[i].Stay.MovedMeters.ToString("0.##", ic)).Append('m')
                         .Append(" turned=").Append(plan.Kept[i].Stay.TurnedDegrees.ToString("0.##", ic)).Append("deg");
+                if (plan.Kept[i].Stay.OtherShip != null && string.Equals(plan.Kept[i].Reason, plan.Kept[i].Stay.OtherShip, StringComparison.Ordinal))
+                    sb.Append(" ship=").Append(plan.Kept[i].Stay.OtherShipRecordingId ?? "<none>");
                 sb.Append(']');
             }
             if (plan.NextStation == null && plan.NextUntoldReason != null)

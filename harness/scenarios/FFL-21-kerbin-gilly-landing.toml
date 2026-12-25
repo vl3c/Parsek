@@ -22,8 +22,8 @@ id = "FFL-21-kerbin-gilly-landing"
 #      ground, so a moon or a ground out of place is a camera that jumps.
 # All three arrive later, when the moon is in place, and none waits at Eve's edge (until each window flew its own path
 # launches 0 and 1 waited there, 100 and 56 hours).
-# The `gap` of launch 2 at Eve is read 180 s after the edge: 260.6 km, 1,453 m for every second since the ship turned there,
-# and 0 at the edge itself. Launches 0 and 1 wait there and read 0.
+# The `gap` at Eve is read 180 s after the edge and is the ship's turn there, not a jump: launches 0, 1 and 2 change their
+# speed by 396, 1,145 and 2,072 m/s at the edge, which makes 71, 206 and 373 km. At the edge itself the step is under 2 m.
 # NOT READ: the edge of Gilly. The ship flies through it under power, and the crossing count reads orbits.
 # A RED MEANS: at Kerbin or Eve, the path of that window; at the last change of rows, the turn of that launch does not
 # have the moon or its ground in place.

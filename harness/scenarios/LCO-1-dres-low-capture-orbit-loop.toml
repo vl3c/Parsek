@@ -27,7 +27,7 @@
 
 schema = 1
 id = "LCO-1-dres-low-capture-orbit-loop"
-# 2026-12-24 RE-TIMED FOR THE WINDOWS' OWN PATHS, RE-FLIGHT OWED
+# 2026-12-24 RE-TIMED FOR THE WINDOWS' OWN PATHS, RE-FLOWN GREEN 2026-12-24_2253
 # (docs/dev/route-and-loop-rules.md, G7): each transfer window now leaves some days before or
 # after its even step and flies a little shorter or longer than recorded. The loop is switched on
 # after the even step of a window but before that window's own launch, so launch 0 takes that window:
@@ -38,7 +38,7 @@ id = "LCO-1-dres-low-capture-orbit-loop"
 # Every stop stands at the same moment of the flight as before. UTs, run ids and readings named
 # below are the even clock's and are history.
 tier = "operator"
-description = "RE-TIMED 2026-12-24 for the windows' own paths, RE-FLIGHT OWED (see the top of this file). Loops a computed flight that brakes 10 km over Dres and stays in orbit (preset low-capture-orbit): the map on both sides of Kerbin's edge and of Dres's on two launches running, and a far watch through the capture burn and the burn that raises the orbit"
+description = "RE-TIMED 2026-12-24 for the windows' own paths, RE-FLOWN GREEN 2026-12-24_2253 (see the top of this file). Loops a computed flight that brakes 10 km over Dres and stays in orbit (preset low-capture-orbit): the map on both sides of Kerbin's edge and of Dres's on two launches running, and a far watch through the capture burn and the burn that raises the orbit"
 instanceProfile = "stock-minimal"
 tags = ["LCO-1", "reaim", "landing-turn", "low-capture", "loop-playback", "interplanetary", "dres", "map-render", "scene-map", "far-watch", "synthetic"]
 
