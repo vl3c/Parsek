@@ -752,6 +752,66 @@ namespace Parsek.Tests
             Assert.False(GhostIconPlacedFadePatch.ShouldRefade(false, false, 3f));
         }
 
+        /// <summary>
+        /// A line that faded out while its ghost was elsewhere comes back once the camera is where
+        /// stock shows that orbit, however many planet radii away it stands, and stays away where
+        /// stock hides it. The rule and the fade feed each other (faded out holds the ghost off its
+        /// conic, and the ghost's fade decides when it is faded out), so they are run together here.
+        /// The first row is FFL-97 `2026-12-25_1825`: a coast past Pol whose low point is inside
+        /// Jool, the map 400,000 km from Jool; by the planet's radius the ghost was off its conic
+        /// for good.
+        /// </summary>
+        [Theory]
+        [InlineData(400e6, -94_275_088.0, 6_000_000.0, true)]
+        [InlineData(400e6, 94_275_088.0, 6_000_000.0, true)]
+        [InlineData(100e6, -94_275_088.0, 6_000_000.0, true)]
+        // Too far away for the orbit itself: it stays faded.
+        [InlineData(2500e6, -94_275_088.0, 6_000_000.0, false)]
+        // An orbit smaller than the planet: at 12,000 km the planet's radius says shown and the
+        // orbit says hidden, so by the radius the line would blink.
+        [InlineData(12e6, 400_000.0, 600_000.0, false)]
+        [InlineData(8e6, 400_000.0, 600_000.0, true)]
+        public void AFadedOutLine_ComesBackWhereStockShowsTheOrbit(
+            double cameraMeters, double sma, double radius, bool stockShows)
+        {
+            const float lower = 0.03f, upper = 25f, frame = 0.02f;
+            const double scale = 1.0 / 6000.0;
+            float opacity = 0f;
+            int changes = 0;
+            GhostStockLineRule last = GhostStockLineRule.HeldFadedOut;
+            for (int i = 0; i < 300; i++)
+            {
+                GhostStockLineRule rule = GhostIconPlacement.ResolveLineRule(
+                    true, lowPointAboveSurface: false, clipThisFrame: true, lineFadedOut: opacity <= 0f);
+                if (rule != last)
+                    changes++;
+                last = rule;
+                double length = rule == GhostStockLineRule.HeldFadedOut
+                    ? GhostIconPlacedFadePatch.ResolveFadeLength(rule, true, sma, radius)
+                    : sma;
+                opacity = GhostIconPlacedFadePatch.ComputePlacedOpacity(opacity,
+                    GhostIconPlacedFadePatch.ComputeCamVsRadiusRatio(cameraMeters * scale, length, scale),
+                    lower, upper, frame);
+            }
+
+            Assert.Equal(stockShows ? GhostStockLineRule.Clipped : GhostStockLineRule.HeldFadedOut, last);
+            Assert.Equal(stockShows ? 1 : 0, changes);
+            Assert.True(stockShows ? opacity > 0.9f : opacity == 0f);
+        }
+
+        [Fact]
+        public void PlacedFade_KeepsThePlanetRadius_WhenTheLineIsNotWhatHoldsTheGhost()
+        {
+            foreach (GhostStockLineRule rule in Enum.GetValues(typeof(GhostStockLineRule)))
+            {
+                double expected = rule == GhostStockLineRule.HeldFadedOut ? -9e7 : 6e6;
+                Assert.Equal(expected, GhostIconPlacedFadePatch.ResolveFadeLength(rule, true, -9e7, 6e6));
+                Assert.Equal(6e6, GhostIconPlacedFadePatch.ResolveFadeLength(rule, false, -9e7, 6e6));
+                Assert.Equal(6e6, GhostIconPlacedFadePatch.ResolveFadeLength(rule, true, double.NaN, 6e6));
+                Assert.Equal(6e6, GhostIconPlacedFadePatch.ResolveFadeLength(rule, true, 0.0, 6e6));
+            }
+        }
+
         // ---- the situation input ----
 
         [Theory]

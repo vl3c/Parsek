@@ -46,6 +46,8 @@ Not released yet.
   a second later. (MAP-LINE-DARK-AFTER-A-BURN)
 - **After a time jump over a burn, a ghost coasting down to land is on its new orbit on the map,**
   no longer on the one from before the burn. (MAP-KEEPS-THE-OLD-ORBIT-AFTER-A-JUMP)
+- **A ghost on an orbit that dips into the planet shows on the map again** once you look at that
+  planet after looking elsewhere. (MAP-LINE-STAYS-FADED-OUT-ON-A-LOW-ORBIT)
 - **A looped ship that docks with your station and undocks again is now shown after the undock,**
   so the rest of its flight plays. (LOOP-HIDES-ITS-SHIP-AT-THE-FIRST-DOCK)
 - **A looped ship that brakes in another planet's air, or very low over one without air, and stays

@@ -71,11 +71,20 @@ namespace Parsek.Patches
         [MethodImpl(MethodImplOptions.NoInlining)]
         internal static bool TryReadFreshPlacement(uint pid, out GhostIconMode mode)
         {
+            return TryReadFreshPlacement(pid, out mode, out _);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static bool TryReadFreshPlacement(
+            uint pid, out GhostIconMode mode, out GhostStockLineRule lineRule)
+        {
             mode = GhostIconMode.Conic;
+            lineRule = GhostStockLineRule.NotAsked;
             if (!GhostIconPlacement.TryGetLatest(pid, out GhostIconPlacement placement)
                 || !GhostIconPlacement.IsFreshForDrive(placement.Frame, Time.frameCount))
                 return false;
             mode = placement.Mode;
+            lineRule = placement.LineRule;
             return true;
         }
     }
@@ -88,6 +97,12 @@ namespace Parsek.Patches
     /// stock judged renderable, recomputes the ratio from the body radius and re-runs stock's own
     /// opacity step from the kept value (<see cref="ComputePlacedOpacity"/>). Every other renderer
     /// keeps stock's result.
+    ///
+    /// A ghost that is Placed only because its line had faded out (<see
+    /// cref="GhostStockLineRule.HeldFadedOut"/>) fades by its own conic, the one kept aside
+    /// (<see cref="ResolveFadeLength"/>): it goes back on that conic when the opacity is above 0
+    /// again, so any other length can hold it off for as long as the camera stands where the two
+    /// lengths disagree (todo MAP-LINE-STAYS-FADED-OUT-ON-A-LOW-ORBIT).
     /// </summary>
     [HarmonyPatch(typeof(OrbitRendererBase), "SplineOpacityUpdate")]
     internal static class GhostIconPlacedFadePatch
@@ -119,6 +134,21 @@ namespace Parsek.Patches
         }
 
         /// <summary>
+        /// PURE: the length a Placed ghost's fade is measured by: the semi-major axis of the conic
+        /// kept aside when the faded line alone holds the ghost off it, so that the line comes and
+        /// goes where stock's own rule has it; else the body's radius.
+        /// </summary>
+        internal static double ResolveFadeLength(
+            GhostStockLineRule lineRule, bool hasHeldConic, double heldSemiMajorAxis, double bodyRadius)
+        {
+            return lineRule == GhostStockLineRule.HeldFadedOut && hasHeldConic
+                    && !double.IsNaN(heldSemiMajorAxis) && !double.IsInfinity(heldSemiMajorAxis)
+                    && heldSemiMajorAxis != 0.0
+                ? heldSemiMajorAxis
+                : bodyRadius;
+        }
+
+        /// <summary>
         /// PURE: does the Postfix re-run the fade for this renderer? A Placed ghost, not focused,
         /// whose orbit stock judged renderable (stock wrote a non-zero ratio).
         /// </summary>
@@ -145,15 +175,18 @@ namespace Parsek.Patches
                 uint pid = __instance.vessel.persistentId;
                 if (!GhostMapPresence.IsGhostMapVessel(pid))
                     return;
-                bool placed = GhostTargetApproachMarksPatch.TryReadFreshPlacement(pid, out GhostIconMode mode)
+                bool placed = GhostTargetApproachMarksPatch.TryReadFreshPlacement(
+                        pid, out GhostIconMode mode, out GhostStockLineRule lineRule)
                     && mode == GhostIconMode.Placed;
                 if (!ShouldRefade(placed, __instance.isFocused, ___CamVsSmaRatio))
                     return;
                 CelestialBody body = __instance.driver != null ? __instance.driver.referenceBody : null;
                 if (body == null || MapView.MapCamera == null)
                     return;
+                bool held = GhostIconPlacedWriter.TryGetHeldSemiMajorAxis(pid, out double heldSma);
                 float ratio = ComputeCamVsRadiusRatio(
-                    MapView.MapCamera.Distance, body.Radius, ScaledSpace.InverseScaleFactor);
+                    MapView.MapCamera.Distance, ResolveFadeLength(lineRule, held, heldSma, body.Radius),
+                    ScaledSpace.InverseScaleFactor);
                 ___CamVsSmaRatio = ratio;
                 ___lineOpacity = ComputePlacedOpacity(__state, ratio,
                     __instance.lowerCamVsSmaRatio, __instance.upperCamVsSmaRatio, Time.deltaTime);
