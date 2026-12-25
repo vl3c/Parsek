@@ -1,0 +1,162 @@
+schema = 1
+id = "CAM-1-camera-tools-in-watch"
+# =====================================================================================
+# CAM-1: CAMERA TOOLS CONTINUED FILMS THE WATCHED SHIP IN A MISSION REWATCH, AND STAYS OFF IN A
+# NEAR WATCH. AUTHORED 2026-12-24 (branch `agent/project-thread-sqcpa4`, todo
+# CAMERA-TOOLS-IN-WATCH, owner decision; docs/dev/design-far-watch.md 7.10). FLOWN GREEN
+# 2026-12-25: `2026-12-25_0132` PASS attempt 1 (299 s, 868f736b3): the fly-by camera strayed at most
+# 0.2 m while the ship went from 3.5 km off past it at 136 m to 14.5 km, always in the middle; the
+# chase camera held 48.3 m. The far start is the mod's own rule (4 s of flight ahead, at most 3500 m).
+#
+# THE QUESTION. A fly-by camera of the mod stands still because it moves back by what the active
+# vessel moved in the scene. In a Rewatch that vessel is the camera drone, and Parsek keeps the
+# scene's origin on it, so the mod alone sees no movement. Parsek therefore holds the camera by
+# the planet. At orbital speed (2.2 km/s) a wrong hold is kilometres off within seconds.
+#
+# THE HOST. HUL-1's: on `eva2-lko-crewed` (Kerbal X, pid 3620499050, 93 x 106 km, `Kerbal X
+# Probe` pid 2614652043 16 m beside it) Kerbal X is recorded for 60 s at 1x and committed. It is
+# at 103 km there, where the scene's axes stand still.
+#
+# THE ACTS.
+#   1. A Mission Rewatch from the Space Center. A fly-by with Target Self (the mod puts it up to
+#      3.5 km ahead of the ship), then the chase camera, then V back to the watch view, then a
+#      fly-by again and the mod's own End key.
+#   2. Rewind-to-Launch, the probe focused, a near watch of the ghost 16 m away: the mod's key
+#      does nothing.
+#
+# WHAT IS GATED. `Camera Tools picture` (once a second, read after the frame's ghosts are
+# placed): the fly-by camera strayed under 2 m from its place while the ship is over 2 km away
+# and in the middle of the picture; the chase camera stays near the ship; the answers of the
+# presses; no failed call into the mod. Not here: a launch (lower speed, the turning scene axes
+# below 100 km), a camera path, the next lap of a loop.
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): 1 reuse: HUL-1's build, one
+# recording. 2 explicit-UT WarpToUT only. 3 dwells: 60 s recorded, act 1 runs inside it. 4/5 no
+# burns, no coasts. 6 retry "none". 7 exact count 1. 8 tier operator (modded install).
+# 9 flight_efficiency.py owed. Takes no mouse and no focus.
+# =====================================================================================
+tier = "operator"
+description = "LIVE-PROVEN 2026-12-25 (`2026-12-25_0132`; todo CAMERA-TOOLS-IN-WATCH). On eva2-lko-crewed with Camera Tools Continued, Kerbal X is recorded for 60 s in orbit and committed; in a Mission Rewatch of it a fly-by camera of the mod stands still while the ship passes, the chase camera stays by the ship, V and End give the watch view back; in a near watch the mod stays off."
+instanceProfile = "modded-parts"
+tags = ["CAM-1", "camera-tools", "watch-mode", "far-watch", "rewatch", "watch-camera", "modded-parts",
+        "rewind-to-launch", "kerbin", "sandbox", "flown"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft              = []
+
+# Ast. VPA-167, FLIGHTSTATE index 0 (GA-1's recipe).
+[[fixture.liveState]]
+pid    = 1490391000
+remove = true
+
+[driver]
+kind = "seam"
+steps = [
+  # Through the Space Center first, so the mods' scenario modules join a save made without them.
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  # LOAD-BEARING: `Camera Tools picture` is Verbose.
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # ---- the flight ----
+  { cmd = "WarpToUT",   args = { ut = "480", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "StartRecording", expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",   args = { ut = "540", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "CommitTree", expect = "OK", budget = 120 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "ca", expect = "OK" },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
+  # ---- act 1: a Mission Rewatch ----
+  { cmd = "Rewatch",    args = { op = "start", tree = "${ca.rec0tree}" }, label = "rw", expect = "OK", budget = 420 },
+  { cmd = "WarpToUT",   args = { ut = "488", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "cam1-rewatch-start" }, expect = "OK" },
+  { cmd = "Rewatch",    args = { op = "probe", check = "cameratools", target = "flyby" }, expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "cam1-flyby-start" }, expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "496", maxRate = "1" }, expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "cam1-flyby-after" }, expect = "OK" },
+  { cmd = "Rewatch",    args = { op = "probe", check = "cameratools", target = "chase" }, expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",   args = { ut = "504", maxRate = "1" }, expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "cam1-chase" }, expect = "OK" },
+  { cmd = "Rewatch",    args = { op = "probe", check = "vkey" }, expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",   args = { ut = "508", maxRate = "1" }, expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "cam1-after-v" }, expect = "OK" },
+  { cmd = "Rewatch",    args = { op = "probe", check = "cameratools", target = "flyby" }, expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",   args = { ut = "513", maxRate = "1" }, expect = "OK", budget = 60 },
+  { cmd = "Rewatch",    args = { op = "probe", check = "cameratools", target = "end" }, expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",   args = { ut = "516", maxRate = "1" }, expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "cam1-after-end" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "cam1-rewatch-done" }, expect = "OK" },
+  { cmd = "Rewatch",    args = { op = "stop" }, expect = "OK", budget = 420 },
+  # ---- act 2: a near watch from the probe beside the ghost ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "${ca.rec0tree}" }, expect = "OK", budget = 300 },
+  { cmd = "SaveGame",   args = { name = "cam1-rewound" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "cam1-rewound", focusPid = "2614652043" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "WarpToUT",   args = { ut = "485", maxRate = "5" }, expect = "OK", budget = 180 },
+  { cmd = "EnterWatchMode", args = { tree = "${ca.rec0tree}" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",   args = { ut = "490", maxRate = "1" }, expect = "OK", budget = 60 },
+  { cmd = "MissionMark", args = { label = "cam1-near-start" }, expect = "OK" },
+  { cmd = "Rewatch",    args = { op = "probe", check = "cameratools", target = "flyby" }, expect = "OK", budget = 60 },
+  { cmd = "Rewatch",    args = { op = "probe", check = "cameratools", target = "newkey" }, expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",   args = { ut = "493", maxRate = "1" }, expect = "OK", budget = 60 },
+  { cmd = "CaptureScreenshot", args = { label = "cam1-near" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "cam1-near-done" }, expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 1, max = 1 }
+
+[expectations.logContracts]
+required = [
+  "\\[CameraTools\\] Camera Tools found: version=1\\.37\\.",
+  "\\[Rewatch\\] Adopted drone=[0-9]+ member=[0-9a-z_]+",
+  "loadgame focus pid=2614652043 idx=[0-9]+ name='Kerbal X Probe' ",
+  # The fly-by stands still: the ship is over 2 km off, in the middle of the picture, and the
+  # camera is where it was put.
+  "(?s)MISSIONMARK label=cam1-rewatch-start .*?rewatch probe check=CameraTools cameratools=flyby answer=on.*?Camera Tools films the watched ship: rec=#[0-9]+ mode=Stationary.*?Camera Tools picture: rec=#[0-9]+ mode=Stationary ut=49[0-9]\\.[0-9]+ shipM=(?:[2-9]|[1-9][0-9]+)[0-9]{3}\\.[0-9] nearestShipM=[0-9.]+ shipOffDeg=[01]\\.[0-9]+ strayM=[01]\\.[0-9] .*?rewatch probe check=CameraTools cameratools=chase answer=on.*?Camera Tools picture: rec=#[0-9]+ mode=Chase ut=50[0-9]\\.[0-9]+ shipM=[0-9]{1,2}\\.[0-9] .*?rewatch probe check=VKey .*?Camera Tools camera over: .*?rewatch probe check=CameraTools cameratools=flyby answer=on.*?rewatch probe check=CameraTools cameratools=end answer=off.*?Camera Tools camera over: .*?MISSIONMARK label=cam1-rewatch-done ",
+  # Near: the key and the path window's New Key do nothing.
+  "(?s)MISSIONMARK label=cam1-near-start .*?Camera Tools stays off: the watch is near the player's ship.*?rewatch probe check=CameraTools cameratools=flyby answer=off.*?rewatch probe check=CameraTools cameratools=newkey answer=off.*?MISSIONMARK label=cam1-near-done ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "Camera Tools call failed",
+  "Camera Tools has another shape",
+  "Camera Tools is loaded but ",
+  # No jump and no switch-off but the presses' own.
+  "Camera Tools camera placed again",
+  "Camera Tools switched off: context=(?!v-key)",
+  # A fly-by camera that moves, or a chase camera that lets the ship go (from UT 500, 4 s in).
+  "Camera Tools picture: rec=#[0-9]+ mode=Stationary [^\\r\\n]*strayM=(?:[2-9]|[1-9][0-9]+)\\.",
+  "Camera Tools picture: rec=#[0-9]+ mode=Chase ut=50[0-9]\\.[0-9]+ shipM=(?:-|[0-9]{3,}\\.)",
+  "(?s)MISSIONMARK label=cam1-near-start .*?Camera Tools films the watched ship",
+  "\\[Rewatch\\] Entry refused",
+  "\\[Rewatch\\] Aborted phase=",
+  "invokerewindtolaunch (?:refused|failed)",
+  "enterwatchmode rejected",
+  "warptout refused",
+]
+
+[runtime]
+budgetSeconds = 3000
+kspSettings = { DECLUTTER_KSC = false }
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

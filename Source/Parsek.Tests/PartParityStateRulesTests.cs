@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Parsek.TestCommands;
+using UnityEngine;
 using Xunit;
 
 namespace Parsek.Tests
@@ -207,6 +208,59 @@ namespace Parsek.Tests
             Assert.Equal(pressed ? new string[0] : new[] { "no-control" }, r.Exclusions.Select(e => e.Reason));
         }
 
+        [Theory]
+        [InlineData("EnableHarvester", "Open", "deployed/alone", null)]
+        [InlineData(null, "Open", null, "no-press")]
+        [InlineData("EnableScanner", "", null, "no-animation")]
+        [InlineData("EnableScanner", null, null, "no-animation")]
+        public void ModDeploy_IsPressedByItsRowsOwnButton(string press, string clip, string pair, string reason)
+        {
+            PartParityStateModule m = Mod(3, "SomeModule");
+            m.ModDeployRow = new ModPartModuleRow { moduleName = "SomeModule", pressEvent = press };
+            m.ModDeployClip = clip;
+            var r = Enumerate(Part("scoop", "", m));
+            Assert.Equal(pair == null ? new string[0] : new[] { pair }, r.Cases.Select(Pair));
+            Assert.Equal(reason == null ? new string[0] : new[] { reason }, r.Exclusions.Select(e => e.Reason));
+            if (pair == null) return;
+            PartParityStateOption o = r.Cases[0].StateOption;
+            Assert.Equal(PartParityStateRules.FamilyModDeploy, o.Family);
+            Assert.Equal(press, o.Action);
+            Assert.Equal(3, o.ModuleIndex);
+        }
+
+        [Theory]
+        [InlineData("attach")]
+        [InlineData(null)]
+        public void ModDeploy_AShapeThatWaitsForANeighbour_GetsOneOnItsNode(string node)
+        {
+            PartParityStateModule m = Mod(1, "SomeModule");
+            m.ModDeployRow = new ModPartModuleRow { moduleName = "SomeModule", pressEvent = "Open" };
+            m.ModDeployClip = "Door";
+            m.ModDeployNode = node;
+            var r = Enumerate(Part("core", "", m));
+            Assert.Equal(new[] { "deployed/alone" }, r.Cases.Select(Pair));
+            Assert.Equal(node == null ? new string[0] : new[] { node }, r.Cases[0].StateOption.NodeNames);
+        }
+
+        [Fact]
+        public void ModDeploy_AModuleWithNoRow_IsNoCaseAndNoExclusion()
+        {
+            var r = Enumerate(Part("scoop", "", Mod(0, "SomeModule")));
+            Assert.Empty(r.Cases);
+            Assert.Empty(r.Exclusions);
+        }
+
+        [Theory]
+        [InlineData(true, null, true)]
+        [InlineData(true, true, true)]
+        [InlineData(true, false, false)]
+        [InlineData(false, true, false)]
+        [InlineData(null, true, false)]
+        public void ModDeploy_IsReachedWhenItsClipIsDone_NotAtThePress(bool? on, bool? clipDone, bool reached)
+            => Assert.Equal(reached, PartParityStateRules.StateReached(
+                new PartParityStateOption { Family = PartParityStateRules.FamilyModDeploy, State = "deployed", Action = "Enable" },
+                new PartParityStateObservation { ClassifierDeployed = on, DeployClipDone = clipDone }));
+
         [Fact]
         public void Airbrake_IsAKspAction_AndNeverAControlSurfaceCase()
         {
@@ -317,7 +371,7 @@ namespace Parsek.Tests
             Assert.Equal(TestCommandPartParitySweep.DefaultState, PartParityStateRules.StateStowed);
             Assert.Equal(TestCommandPartParitySweep.DefaultContext, PartParityStateRules.ContextAlone);
             Assert.Equal(PartParityStateRules.KnownStates.Length, PartParityStateRules.KnownStates.Distinct().Count());
-            Assert.Equal(12, PartParityStateRules.Families.Length);
+            Assert.Equal(13, PartParityStateRules.Families.Length);
             Assert.All(PartParityStateRules.ExclusionReasons, r => Assert.Equal(r.ToLowerInvariant(), r));
         }
 
@@ -681,6 +735,22 @@ namespace Parsek.Tests
         }
 
         // ----- the ghost side -----
+
+        [Fact]
+        public void DeployablePoseShown_ATrackersLockClipNeedsNoPose()
+        {
+            // HabTech2's truss: the first deployable's clip opens a lock and moves nothing.
+            var o = Opt("deployable");
+            Assert.True(PartParityStateRules.DeployablePoseShown(o, true, null, false));
+            Assert.True(PartParityStateRules.DeployablePoseShown(o, false, false, true));
+            Assert.False(PartParityStateRules.DeployablePoseShown(o, false, true, true));
+            Assert.False(PartParityStateRules.DeployablePoseShown(o, false, null, true));
+            Assert.False(PartParityStateRules.DeployablePoseShown(o, false, false, false));
+            Assert.False(PartParityStateRules.DeployablePoseShown(Opt("mod-deploy"), false, false, true));
+
+            Assert.False(PartParityStateRules.PoseMoved(new Vector3(1f, 0f, 0f), new Vector3(1.0005f, 0f, 0f)));
+            Assert.True(PartParityStateRules.PoseMoved(new Vector3(1f, 0f, 0f), new Vector3(1.002f, 0f, 0f)));
+        }
 
         [Fact]
         public void GhostStateReached_ReadsTheGhostsOwnPlaybackState()

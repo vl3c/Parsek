@@ -595,10 +595,12 @@ namespace Parsek
             // A tracking mount leaves an info with the break subtree only.
             if ((deployableInfo == null || deployableInfo.transforms.Count == 0) && HasModPartVisualModule(prefab))
             {
-                DeployableGhostInfo modDeploy = TryBuildModPartDeploy(prefab, partNode, modelNodeTransform, persistentId, partName);
+                DeployableGhostInfo modDeploy = TryBuildModPartDeploy(
+                    prefab, partNode, modelNodeTransform, cloneMap, persistentId, partName);
                 if (modDeploy != null)
                 {
-                    modDeploy.breakSubtreeRoot = deployableInfo?.breakSubtreeRoot;
+                    if (deployableInfo?.breakSubtreeRoot != null)
+                        modDeploy.breakSubtreeRoot = deployableInfo.breakSubtreeRoot;
                     deployableInfo = modDeploy;
                 }
             }
@@ -849,7 +851,7 @@ namespace Parsek
                 return null;
 
             var resolvedTransforms = new List<DeployableTransformState>();
-            var resolvedPaths = new List<string>();
+            var resolvedRows = new List<int>();
             int unresolved = 0;
             for (int s = 0; s < sampledStates.Count; s++)
             {
@@ -857,7 +859,7 @@ namespace Parsek
                 Transform ghostT = FindTransformByPath(modelNodeTransform, path);
                 if (ghostT != null)
                 {
-                    resolvedPaths.Add(path);
+                    resolvedRows.Add(s);
                     resolvedTransforms.Add(new DeployableTransformState
                     {
                         t = ghostT,
@@ -880,7 +882,7 @@ namespace Parsek
 
             if (resolvedTransforms.Count > 0)
             {
-                ApplyDeployPoseTrack(sampledStates, resolvedTransforms, resolvedPaths,
+                ApplyDeployPoseTrack(sampledStates, resolvedTransforms, resolvedRows,
                     modelNodeTransform, partName, persistentId, moduleLabel);
                 return new DeployableGhostInfo
                 {

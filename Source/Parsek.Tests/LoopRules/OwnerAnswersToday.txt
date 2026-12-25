@@ -5,13 +5,18 @@
 # LeavingEdge  plan-one-launch-planner.md step 5.1: seconds a ship waits at the edge of the planet it leaves
 # EveryWindow  plan-one-launch-planner.md step 7: windows from one launch to the next, when the trip is longer than one
 burn-round-the-sun loop moho2-landing-stock: LeavingEdge=20519
-fits-no-rule loop kerbin-duna-base-and-back: LeavingEdge=20377
+burn-round-the-sun route kerbin-ground-jool-station-eeloo-station: FlightTime=43
 fits-no-rule loop kerbin-duna-orbit-sun-orbit: EveryWindow=2
+fits-no-rule loop kerbin-duna-station-and-back: FlightTime=44
 fits-no-rule loop kerbin-eve-orbit-duna-ground-and-back: FlightTime=34
 fits-no-rule loop kerbin-past-eve-duna-airbrake-ike: FlightTime=104
+fits-no-rule loop kerbin-past-eve-duna-station: FlightTime=102
 fits-no-rule loop kerbin-past-eve-moho: FlightTime=42
 fits-no-rule loop kerbin-past-jool-sarnus: FlightTime=117
 fits-no-rule loop sun-orbit-duna-orbit-jool: EveryWindow=3
+fits-no-rule route kerbin-past-eve-duna-station: FlightTime=102
+fits-no-rule route kerbin-past-tylo-jool-station: EveryWindow=4
+moon-to-planet route minmus-station-bop-station: EveryWindow=4
 past-a-moon loop eve-gilly-recorded: LeavingEdge=19581
 past-a-moon loop urlum-past-wal-kerbin: EveryWindow=14
 planet-to-planet loop kerbin-past-duna-dres: FlightTime=23

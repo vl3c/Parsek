@@ -24,10 +24,24 @@ namespace Parsek.TestCommands
         /// <summary>The module's MODULE node of the part config; null when it has none.</summary>
         internal ConfigNode Config;
 
-        /// <summary>A <c>ModuleAnimateGeneric</c> whose clip was found on the part's model and
-        /// moves no transform between its two ends (it changes colours only, ReStock's surface
-        /// scanner screen): read from the prefab by the live builder, false when unknown.</summary>
+        /// <summary>A <c>ModuleAnimateGeneric</c> (or a <see cref="ModDeployRow"/> module) whose clip
+        /// was found on the part's model and moves no transform between its two ends (it changes
+        /// colours only, ReStock's surface scanner screen): read from the prefab by the live builder,
+        /// false when unknown.</summary>
         internal bool ClipMovesNoTransform;
+
+        /// <summary>The Deploy row of <see cref="ModPartModuleTable"/> that owns this module (the
+        /// recorder's own one-owner rule, read from the prefab by the live builder); null for a
+        /// stock module and for one another module answers for.</summary>
+        internal ModPartModuleRow ModDeployRow;
+
+        /// <summary>The clip that row plays on this part; null or empty for none.</summary>
+        internal string ModDeployClip;
+
+        /// <summary>The stack node something must hang on for that clip's shape to show at all (the door
+        /// of a Universal Storage probe core is one of the details its <c>USModuleGreeble</c> hides on a
+        /// free node); null for none. The case then carries a filler there.</summary>
+        internal string ModDeployNode;
 
         internal bool Implements(string typeName)
             => string.Equals(Name, typeName, StringComparison.Ordinal)
@@ -271,6 +285,8 @@ namespace Parsek.TestCommands
         internal const string FamilyParachute = "parachute";
         internal const string FamilyJettison = "jettison";
         internal const string FamilyFairing = "fairing";
+        /// <summary>A mod's own deploying module: a Deploy row of <see cref="ModPartModuleTable"/>.</summary>
+        internal const string FamilyModDeploy = "mod-deploy";
 
         /// <summary>Every family, in the D.1 table order (the viewer's state order and the
         /// press gate's family table read this order).</summary>
@@ -278,7 +294,7 @@ namespace Parsek.TestCommands
         {
             FamilyDeployable, FamilyGear, FamilyLadder, FamilyAnimationGroup, FamilyCargoBay,
             FamilyAnimateGeneric, FamilyAirbrake, FamilyLight, FamilyCabinLight, FamilyParachute,
-            FamilyJettison, FamilyFairing,
+            FamilyJettison, FamilyFairing, FamilyModDeploy,
         };
 
         // ----- state words and contexts -----
@@ -414,6 +430,8 @@ namespace Parsek.TestCommands
         internal const string ExcludeFairingNoContext = "fairing-no-context";
         internal const string ExcludeAutoDeploy = "auto-deploy";
         internal const string ExcludeNoControl = "no-control";
+        /// <summary>A mod's deploying module whose table row names no button to press.</summary>
+        internal const string ExcludeNoPress = "no-press";
 
         /// <summary>Every exclusion reason a state run writes.</summary>
         internal static readonly string[] ExclusionReasons =
@@ -421,7 +439,7 @@ namespace Parsek.TestCommands
             ExcludeGroundDeploy, ExcludeNoPose, ExcludeFairingBay, ExcludeBayDeployNotAnimated,
             ExcludeCsDeploySign, ExcludeJettisonBlockedByNode, ExcludeJettisonNodeMissing,
             ExcludeP7Robotics, ExcludeP8Heat, ExcludeP8Fx, ExcludeNotPolled, ExcludeNoAnimation,
-            ExcludeFairingNoContext, ExcludeAutoDeploy, ExcludeNoControl,
+            ExcludeFairingNoContext, ExcludeAutoDeploy, ExcludeNoControl, ExcludeNoPress,
         };
 
         internal const string ContextFgv1 = "fgv-1-plain-capped";
@@ -600,6 +618,7 @@ namespace Parsek.TestCommands
             EnumerateBaysAndDoors(acc);
             EnumerateLightsAndChutes(acc);
             EnumerateJettison(acc.Name, part, acc.Cases, acc.Contexts, r);
+            EnumerateModDeploy(acc);
 
             EnumerateFgvContexts(acc);
 
@@ -654,6 +673,21 @@ namespace Parsek.TestCommands
                     acc.Exclude(FamilyDeployable, mods[dep], ExcludeNoPose);
                 else
                     acc.Case(FamilyDeployable, mods[dep], StateDeployed, ActionExtend);
+            }
+            // The deployables after the first: PollFurtherDeployables (PartStateSeeder.IsFurtherDeployable).
+            for (int i = dep + 1; dep >= 0 && i < mods.Count; i++)
+            {
+                PartParityStateModule m = mods[i];
+                if (m == null || !m.Implements(TypeDeployablePart) || m.Named(ModuleRobotArmScanner)) continue;
+                string clip = m.Value(KeyAnimationName);
+                bool ownClip = !string.IsNullOrEmpty(clip);
+                for (int e = dep; ownClip && e < i; e++)
+                    if (mods[e] != null && mods[e].Implements(TypeDeployablePart)
+                        && mods[e].Value(KeyAnimationName) == clip) ownClip = false;
+                if (!ownClip)
+                    acc.Exclude(FamilyDeployable, m, ExcludeNoPose);
+                else
+                    acc.Case(FamilyDeployable, m, StateDeployed, ActionExtend);
             }
 
             // Landing gear, legs, deploying wheels: PollGear (as ModuleWheelDeployment, first).
@@ -728,6 +762,23 @@ namespace Parsek.TestCommands
             foreach (PartParityStateModule m in mods)
                 if (m != null && m.Named(ModuleAeroSurface))
                     acc.Case(FamilyAirbrake, m, StateDeployed, ActionToggleBrakes, true);
+        }
+
+        /// <summary>A mod's own deploying modules (<see cref="ModPartModulePoll"/>), each pressed by
+        /// the button its table row names.</summary>
+        private static void EnumerateModDeploy(Accumulator acc)
+        {
+            foreach (PartParityStateModule m in acc.Mods)
+            {
+                if (m?.ModDeployRow == null) continue;
+                if (string.IsNullOrEmpty(m.ModDeployClip)) acc.Exclude(FamilyModDeploy, m, ExcludeNoAnimation);
+                else if (string.IsNullOrEmpty(m.ModDeployRow.pressEvent)) acc.Exclude(FamilyModDeploy, m, ExcludeNoPress);
+                else
+                {
+                    acc.Case(FamilyModDeploy, m, StateDeployed, m.ModDeployRow.pressEvent);
+                    if (!string.IsNullOrEmpty(m.ModDeployNode)) acc.Cases[acc.Cases.Count - 1].NodeNames.Add(m.ModDeployNode);
+                }
+            }
         }
 
         /// <summary>The light, cabin light and parachute families.</summary>
@@ -1111,6 +1162,8 @@ namespace Parsek.TestCommands
                 case FamilyGear:
                     FlightRecorder.ClassifyGearState(o.GearState, out bool gearDeployed, out _);
                     return gearDeployed;
+                case FamilyModDeploy:
+                    // A start-marked row's flag flips at the press, before its clip plays.
                 case FamilyAnimationGroup:
                     // The classifier reads isDeployed, which DeployModule sets before its clip
                     // plays (a ReStock drill's 10.7 s clip outlasted the settle cap): done once
@@ -1330,6 +1383,19 @@ namespace Parsek.TestCommands
         // =====================================================================================
         // the ghost side (D.5)
         // =====================================================================================
+
+        /// <summary>1 mm, or about 0.06 degrees of a unit axis.</summary>
+        internal static bool PoseMoved(UnityEngine.Vector3 before, UnityEngine.Vector3 after)
+            => (after - before).sqrMagnitude > 1e-6f;
+
+        /// <summary>
+        /// Whether the ghost has what a deployable case shows. A tracker whose own clip moves
+        /// nothing on the real part (<paramref name="realPoseMoved"/> false: a lock that opens) has
+        /// no pose to sample, and its ghost shows the state by a tracker of its own.
+        /// </summary>
+        internal static bool DeployablePoseShown(
+            PartParityStateOption option, bool poseSampled, bool? realPoseMoved, bool ghostTracks)
+            => poseSampled || (option != null && option.Family == FamilyDeployable && realPoseMoved == false && ghostTracks);
 
         /// <summary>
         /// Whether a ghost represents the case's state after its prime, read-only from its own

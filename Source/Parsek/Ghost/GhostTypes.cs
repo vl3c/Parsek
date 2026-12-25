@@ -1364,6 +1364,10 @@ namespace Parsek
         // True while an isolation frame keeps the sheath off; the next drive that does not
         // isolate offers it again.
         public bool fireHiddenForIsolation;
+        // Firefly's entry strength before the planet's multiplier, smoothed (GhostFireflyFx).
+        public float fireflyStrength;
+        // Counts the times this ghost started its flight over: smoke of the last run is dropped.
+        public int fireRestarts;
     }
 
     /// <summary>
@@ -1458,6 +1462,7 @@ namespace Parsek
         public List<CompoundPartGhostInfo> compoundPartInfos = new List<CompoundPartGhostInfo>();
         public List<AudioGhostInfo> audioInfos = new List<AudioGhostInfo>();
         public List<WaterfallPlumeSet> waterfallPlumeSets = new List<WaterfallPlumeSet>();
+        public List<GhostPulseEngine> pulseEngines = new List<GhostPulseEngine>();
         /// <summary>The skin each variant part's visuals were built with, keyed by persistentId.</summary>
         public Dictionary<uint, GhostAppliedSkin> appliedSkins = new Dictionary<uint, GhostAppliedSkin>();
         /// <summary>

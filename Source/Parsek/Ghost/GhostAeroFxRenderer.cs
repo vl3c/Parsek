@@ -223,13 +223,15 @@ namespace Parsek
 
         /// <summary>
         /// A ghost's request for its sheath (and the light) this frame. Free for a ghost whose
-        /// scalar is 0 and for a ghost with no built root (headless tests); the live half queues
+        /// scalar is 0 (unless Firefly's flames, which start earlier, may still burn) and for a
+        /// ghost with no built root (headless tests); the live half queues
         /// the offer for this frame's LateUpdate, creating the renderer in a flight scene.
         /// </summary>
         internal static void OfferSheath(ReentryFxInfo info, GameObject ghost, float fx,
             float aeroState, Vector3 surfaceVelocity, int recIdx, bool isolated)
         {
-            if (info == null || ReferenceEquals(ghost, null) || !(fx > 0f)) return;
+            if (info == null || ReferenceEquals(ghost, null)) return;
+            if (!(fx > 0f) && !FireflyMayBurn(info)) return;
             OfferSheathCore(info, ghost, fx, aeroState, surfaceVelocity, recIdx, isolated);
         }
 
@@ -406,6 +408,7 @@ namespace Parsek
             if (pendingCapture != null) FinishCapture(null, "abandoned: renderer destroyed");
             Unsubscribe();
             RestoreMask("destroy");
+            DestroyFireflyGhosts("scene end");
             DestroyCopies();
             DestroyGlowAssets();
             if (instance == this) instance = null;
@@ -679,6 +682,16 @@ namespace Parsek
                 ParsekLog.WarnRateLimited("ReentryFx", "aero-frame-failed",
                     $"Ghost aero FX frame failed, no ghost sheath this frame: {e.GetType().Name}: {e.Message}", 30.0);
             }
+            try
+            {
+                FinishFireflyFrame(Time.frameCount);
+            }
+            catch (Exception e)
+            {
+                DestroyFireflyGhosts("frame failed");
+                ParsekLog.WarnRateLimited("ReentryFx", "firefly-frame-failed",
+                    $"Firefly flames on ghosts failed to close the frame: {e.GetType().Name}: {e.Message}", 30.0);
+            }
         }
 
         private void DriveFrame()
@@ -700,9 +713,12 @@ namespace Parsek
             }
 
             bool ready = ResolveStock();
+            bool useFirefly = EnsureFirefly();
             bool mapView = MapView.MapIsEnabled;
             bool thermalDebug = PhysicsGlobals.ThermalColorsDebug;
-            int detailLevel = ready ? GhostDetailLevel() : (stockFx != null ? stockFx.detailLevel : 0);
+            // Firefly's own on / off switch is what it draws the real vessels by, not stock's quality.
+            int detailLevel = useFirefly ? (firefly.EffectsOn ? 1 : 0)
+                : ready ? GhostDetailLevel() : (stockFx != null ? stockFx.detailLevel : 0);
             bool stockOn = ready && stockCameraComponent != null && stockCameraComponent.enabled;
             bool stockLightAvailable = ready && stockLight != null;
             fxLayerMask = ready && stockCameraComponent != null ? stockCameraComponent.cullingMask : ~0;
@@ -732,10 +748,12 @@ namespace Parsek
 
             // Every offer's gates and distance first, then the cap keeps the nearest candidates
             // (with hysteresis), then the sheaths and glows are drawn.
-            int candidates = EvaluateOffers(cameraPos, reach, mapView, thermalDebug, detailLevel, ready, frame);
+            int candidates = EvaluateOffers(cameraPos, reach, mapView, thermalDebug, detailLevel,
+                ready || useFirefly, frame, useFirefly);
             SelectFullFire(candidates, frame);
 
             int drawn = 0, outOfReach = 0, overCap = 0, glows = 0, isolated = 0, other = 0;
+            int fireflyMeshes = 0;
             bool haveLight = false;
             float lightDistance = 0f;
             Offer lightOffer = default;
@@ -749,9 +767,11 @@ namespace Parsek
                 GhostAeroSheathDecision decision = e.decision;
                 if (decision == GhostAeroSheathDecision.Draw)
                 {
-                    if (DrawSheath(o, e.bounds, e.distance, drawn, stockOn, now))
+                    if (useFirefly ? DrawFirefly(o, e.fireflyStrength, mainCamera, frame)
+                        : DrawSheath(o, e.bounds, e.distance, drawn, stockOn, now))
                     {
-                        if (drawn == 0) { captureOffer = o; haveCaptureOffer = true; }
+                        if (useFirefly) fireflyMeshes += fireflyGhosts[o.info].drawnMeshes;
+                        else if (drawn == 0) { captureOffer = o; haveCaptureOffer = true; }
                         drawn++;
                         farthestDrawn = Mathf.Max(farthestDrawn, e.distance + e.bounds.extents.magnitude);
                     }
@@ -788,8 +808,10 @@ namespace Parsek
                 }
             }
 
-            SetCameras(drawn > 0);
-            if (drawn > 0)
+            // The stock camera copies draw only the stock-style sheath.
+            bool copiesOn = drawn > 0 && !useFirefly;
+            SetCameras(copiesOn);
+            if (copiesOn)
             {
                 framesCopiesOn++;
                 DriveCameras(mainCamera, GhostAeroFx.CopyFarClip(stockReach, farthestDrawn));
@@ -799,27 +821,28 @@ namespace Parsek
                     ParsekLog.Info("ReentryFx", "Ghost aero FX camera state: " + DescribeCameras(mainCamera));
                 }
             }
-            DrivePendingCapture(mainCamera, drawn, frame);
+            DrivePendingCapture(mainCamera, copiesOn ? drawn : 0, frame);
             // Last, so no camera write or manual render of this frame can come after it.
-            lastSubmitted = drawn > 0 ? SubmitPrepared() : 0;
+            lastSubmitted = copiesOn ? SubmitPrepared() : fireflyMeshes;
             prepared.Clear();
             if (haveLight) DriveLight(lightOffer, lightBounds);
             else SetLight(false, int.MinValue);
-            TrimDepthPool(drawn, now);
+            TrimDepthPool(copiesOn ? drawn : 0, now);
 
             frameWatch.Stop();
             lastFrameCost = new GhostAeroFxFrameCost
             {
                 Frame = frame, Drawn = drawn, OutOfReach = outOfReach, OverCap = overCap, Glows = glows,
                 Submeshes = lastSubmitted, Reach = reach,
-                FarClip = drawn > 0 ? GhostAeroFx.CopyFarClip(stockReach, farthestDrawn) : 0f,
+                FarClip = copiesOn ? GhostAeroFx.CopyFarClip(stockReach, farthestDrawn) : 0f,
                 CpuMs = frameWatch.Elapsed.TotalMilliseconds,
+                Firefly = useFirefly, Particles = useFirefly ? FireflyParticleCount() : 0,
             };
             int failedMaskWrites = mask.TakeFailedWrites();
             if (ParsekLog.IsVerboseEnabled)
                 LogFrame(offers.Count, candidates, drawn, outOfReach, overCap, glows, isolated, other, haveLight,
                     lightOffer.recIdx, reach, stockOn, ready, maskedGhosts, failedMaskWrites,
-                    frameWatch.Elapsed.TotalMilliseconds);
+                    frameWatch.Elapsed.TotalMilliseconds, useFirefly, lastFrameCost.Particles);
             offers.Clear();
             maskGhosts.Clear();
         }
@@ -834,7 +857,8 @@ namespace Parsek
             public int lightRecIdx, maskedGhosts;
             public int maskRenderers, lastMasked, failedMaskWrites, depthMaps, depthRes;
             public int fxCopyRenders, depthCopyRenders, framesCopiesOn, submitted;
-            public bool haveLight, stockOn, ready;
+            public bool haveLight, stockOn, ready, firefly;
+            public int particles;
             public float reach;
             public double cpuMs;
             public GhostAeroFxDiagnosticMode mode;
@@ -846,17 +870,19 @@ namespace Parsek
                 "overCap={23} glow={24} isolated={3} other={4} " +
                 "light={5} reach={6:F0}m stockOn={7} ready={8} maskGhosts={9} maskRenderers={10} " +
                 "lastMasked={11} maskWriteFailures={12} depthMaps={13} depthRes={14} cpuMs={15:F3} " +
-                "fxCopyRenders={16} depthCopyRenders={17} framesCopiesOn={18} mode={19} submitted={20}",
+                "fxCopyRenders={16} depthCopyRenders={17} framesCopiesOn={18} mode={19} submitted={20} " +
+                "firefly={25} particles={26}",
                 st.offerCount, st.drawn, st.outOfReach, st.isolated, st.other,
                 st.haveLight ? "#" + st.lightRecIdx.ToString(CultureInfo.InvariantCulture) : "none",
                 st.reach, st.stockOn, st.ready, st.maskedGhosts, st.maskRenderers, st.lastMasked,
                 st.failedMaskWrites, st.depthMaps, st.depthRes,
                 st.cpuMs, st.fxCopyRenders, st.depthCopyRenders, st.framesCopiesOn,
-                st.mode, st.submitted, st.candidates, GhostAeroFx.FullFireCap, st.overCap, st.glows);
+                st.mode, st.submitted, st.candidates, GhostAeroFx.FullFireCap, st.overCap, st.glows,
+                st.firefly, st.particles);
 
         private void LogFrame(int offerCount, int candidates, int drawn, int outOfReach, int overCap, int glows,
             int isolated, int other, bool haveLight, int lightRecIdx, float reach, bool stockOn, bool ready,
-            int maskedGhosts, int failedMaskWrites, double cpuMs)
+            int maskedGhosts, int failedMaskWrites, double cpuMs, bool useFirefly, int particles)
         {
             var st = new AeroFrameLogState
             {
@@ -868,7 +894,7 @@ namespace Parsek
                 failedMaskWrites = failedMaskWrites, depthMaps = depthPool.Count,
                 depthRes = depthPoolResolution, cpuMs = cpuMs, fxCopyRenders = fxCopyRenders,
                 depthCopyRenders = depthCopyRenders, framesCopiesOn = framesCopiesOn,
-                mode = diagMode, submitted = lastSubmitted,
+                mode = diagMode, submitted = lastSubmitted, firefly = useFirefly, particles = particles,
             };
             ParsekLog.VerboseRateLimitedComposed("ReentryFx", AeroFrameLogKey, st, FormatAeroFrame, 5.0);
         }
@@ -1712,6 +1738,8 @@ namespace Parsek
         public int Frame, Drawn, OutOfReach, OverCap, Glows, Submeshes;
         public float Reach, FarClip;
         public double CpuMs;
+        public bool Firefly;
+        public int Particles;
     }
 
     /// <summary>

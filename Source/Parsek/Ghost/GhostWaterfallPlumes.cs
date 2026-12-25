@@ -58,6 +58,8 @@ namespace Parsek
         public int[] nozzles;
         public int engineModuleIndex = -1;
         public int rcsModuleIndex = -1;
+        /// <summary>Pushed: what the engine's own module last set.</summary>
+        public float pushed;
         public bool eventReady;
         public float eventTime;
         public float speedX;
@@ -118,6 +120,8 @@ namespace Parsek
     internal sealed class GhostWaterfallPlumes
     {
         public List<WaterfallPlumeSet> sets = new List<WaterfallPlumeSet>();
+        /// <summary>The engines that burn in pulses, which set the plumes' custom controllers.</summary>
+        public List<GhostPulseEngine> pulses = new List<GhostPulseEngine>();
         public bool usesAir;
         public bool hidden;
         public bool hdr;
@@ -129,10 +133,12 @@ namespace Parsek
         public float lastReport = float.NaN;
 
         /// <summary>The plumes of a finished build, which starts hidden; null for none.</summary>
-        internal static GhostWaterfallPlumes From(List<WaterfallPlumeSet> sets)
+        internal static GhostWaterfallPlumes From(List<WaterfallPlumeSet> sets, List<GhostPulseEngine> pulses = null)
         {
-            if (sets == null || sets.Count == 0) return null;
+            bool any = pulses != null && pulses.Count > 0;
+            if (sets == null || (sets.Count == 0 && !any)) return null;
             var plumes = new GhostWaterfallPlumes { sets = sets, hidden = true };
+            if (any) plumes.pulses = pulses;
             for (int i = 0; i < sets.Count; i++) plumes.usesAir |= sets[i].plan.usesAir;
             return plumes;
         }
@@ -205,6 +211,10 @@ namespace Parsek
                         moved = Move(controller, 0, power, frame.deltaTime, snap || !ramps);
                         break;
                     }
+                    case WaterfallPlumeInput.Pushed:
+                        moved = controller.values[0] != controller.pushed;
+                        controller.values[0] = controller.pushed;
+                        break;
                     case WaterfallPlumeInput.EngineEvent:
                         moved = UpdateEvent(controller, frame.deltaTime, snap);
                         break;

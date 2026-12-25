@@ -32,7 +32,7 @@ id = "V38M-jool-moon-tour-player-loop"
 # deliberately not pinned until the reading.
 # Since 2026-12-24 the hold named above is only what a launch falls back to that no arrival suits: the ship arrives
 # later instead, when all three moons can be flown to (todo LOOP-MOON-TOUR-DRIFTS), and the unit says so in one more
-# line. The hold's own line is still written before it. Not flown since.
+# line. The hold's own line is still written before it. Green so on 2026-12-25 (run 2026-12-25_0445, 54 s).
 # =====================================================================================
 # NIGHTLY since 2026-12-22 (coverage promotion, docs/dev/research/lane-review-2026-12-22.md section 3).
 tier = "nightly"
