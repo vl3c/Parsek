@@ -6,7 +6,8 @@ Step 6 of `plan-one-launch-planner.md`. The rules are `../route-and-loop-rules.m
 **Who gets it.** A flight with more than one arc round the Sun (a slingshot, or the way back in the same recording) or that
 starts or ends round the Sun and passes more than one planet or ends round it too. Also a flight from one planet to one other that flew
 an open path between them (`TourPlan.FliesAnOpenArc`): the other methods draw closed orbits only. Later: an arc of more than one turn.
-A flight from one planet, or from an orbit round the Sun, to one planet and no further is aimed as before and keeps its path bit for bit.
+And every flight that leaves or docks with a station round the Sun.
+A flight from one planet, or from an orbit round the Sun, to one planet and no further is otherwise aimed as before and keeps its path bit for bit.
 "Sun" below is the common parent of the bodies, so a system deeper down works the same way.
 
 ## 1. What is read from the recording: pieces and arcs
@@ -94,7 +95,41 @@ the real one while it is on its orbit and else goes on with a ghost of it, a rou
   (`Steady`): launches are years apart, and a lap changed by a millionth adds up to a third of a turn in 30 years.
 - **Left out**, each with one log line, and played as before: docked time taken out by a route's Trim; a station together with a
   landing or another station in one piece, or one on a tilted orbit together with a moon (`a-station-and-more-in-one-piece`); a
-  station round the Sun (`a-station-round-no-planet`) or round a moon of a planet on the way.
+  station round a moon of a planet on the way (`a-station-in-no-part-of-the-flight`).
+
+### Stations round the Sun
+
+Coverage case 2: such a station is timed like a planet (`TourStationVisit`, `TourStation.RoundTheRoot`).
+
+- **It is a piece of its own.** The station stands for a planet with no pull of its own (`TourStation.Body`): the grid, the search
+  and the arcs aim at it as at any other, and on its orbit of today. Nothing there hangs on a pole, so the piece is never turned
+  or held to a time, and an edge asks only how fast the ship came and went, not from where.
+- **Where the piece begins and ends.** On the orbits to and from it the ship is more than 100 m/s faster or slower than the station
+  (`PassingSpeed`). The slower ones next to a dock, hours or days of closing in, belong to the piece.
+- **What is drawn in it.** Docked, the ship is on the station's orbit. Else it is at every time as far from the station, along the
+  station's orbit (`OrbitAxes`), as it was: `AddOrbits` puts as few orbits through its recorded coasts and samples as follow them
+  to 5 m or half a percent. The last stretch before a dock is then guided onto the live station as near a planet, from the start
+  of the piece on. Another ship of the mission is drawn the same way where it was recorded, and nowhere else.
+- **Where the station was** is read anew at every dock and undock, from the ship that was at it (`TourStation.SeenAt`,
+  `RecordedStateAt`). An undock pushes a station by about 1 m/s, which is 70,000 km of its way after 295 days docked, so what is
+  read at the dock says nothing of the undock.
+- **What stays at the station is no second ship round the Sun**: the recorder goes on with the station after the undock, so an orbit
+  on which a ship goes along with it is none of the flight's ways (`TourStationVisit.IsBeside`). A way there that was itself never
+  100 m/s faster than the station, as to one that drifts off from Kerbin, counts as one when no other is left.
+- **A ship that takes the "station" along** (a craft towed home: a dock, no undock, and off) is on the station's orbit up to where its
+  samples begin, and goes as the pair went from there on. One undocked at a planet or on another orbit leaves the flight as recorded.
+- **A loaded station trembles.** The orbit read last is kept while the new one has it within 1 km, on rails also 30 years on
+  (`Steady`), so the search does not start over while the player is beside it.
+- **The time docked** is a stay for any time, like one on the ground (`TourStay.BesideAStation`): the way on begins when it suits.
+- **A station that is pushed or gone** is read as near a planet: the run under way ends as it began, the next one meets the
+  station where it then is; a loop goes on with a ghost of one that is off its orbit, a route holds.
+- **Who gets it.** Every flight with such a dock or start, also one between a planet and the station and no further. The moon and
+  two-station methods, which time by laps, leave it to this one (`station-round-the-sun`). Two stations that go round side by side,
+  never 100 m/s apart from the ship between them, are one place to a tour: they keep the two-station method, which waits until
+  both stand as they did.
+- **Left out**: a flight that starts in an orbit round the Sun and goes to such a station and no planet (`starts-round-the-sun`), two
+  such stations in one visit (`a-station-and-more-in-one-piece`), docked time taken out by a route's Trim. A station that passes
+  just outside Kerbin's sphere (about 13.25 million km up) gets no launch.
 
 ## 2. The search, once per launch
 
@@ -210,7 +245,7 @@ code for a single transfer window runs. Readers ask one of three questions:
 | Are the body-fixed samples shifted by the launch's own turns? | `TakesLaunchCut`, `LaunchCutForCycle` |
 
 - **Who takes it**: the row `tour` of `MissionLoopUnitBuilder.LaunchMethods`, before the whole periods, which would time such a
-  flight by its first part alone. It refuses a flight between two planets and no further (`direct`) unless its path round the Sun was open, one with a dock it cannot time ("Docks"), a
+  flight by its first part alone. It refuses a flight between two planets and no further (`direct`) unless its path round the Sun was open or a station goes round the Sun, one with a dock it cannot time ("Docks"), a
   run that finishes on earlier rules and a "faithful" loop; those go on to the rows after it, as before.
 - **The launches found are shared** by every scene and window of the session, by flight, start and interval
   (`tourLaunches`). They are not saved: after a load they are searched again from the start of the loop, one after the other.

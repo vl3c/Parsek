@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using TwoBodyOrbit = Parsek.BallisticExtrapolator.TwoBodyOrbit;
 
 namespace Parsek.Reaim
@@ -36,7 +37,7 @@ namespace Parsek.Reaim
 
         /// <summary>What a part that meets it turns about: the normal of its orbit where the planet's pole does not carry it;
         /// null for the pole.</summary>
-        internal Vector3d? Axis => lap.Axis?.Normal;
+        internal Vector3d? Axis => lap?.Axis?.Normal;
 
         /// <param name="passUT">When it passes the place the flight met it at.</param>
         internal TourStation(uint pid, StationLap lap, double lapSeconds, double passUT)
@@ -47,6 +48,58 @@ namespace Parsek.Reaim
             this.passUT = passUT;
         }
 
+        /// <summary>A station round the common parent of the planets itself: no part of a flight is turned to it, it is flown
+        /// to like a planet, with <see cref="Body"/> to stand for it.</summary>
+        /// <param name="laterSeconds">How much later than <paramref name="recordedUT"/> the station passes the place it was
+        /// at then, on the orbit it is on now.</param>
+        /// <param name="recorded">That place, which the orbit may pass a little off.</param>
+        internal static TourStation RoundTheRoot(
+            uint pid, string root, in TwoBodyOrbit orbit, double laterSeconds, double recordedUT, Vector3d recorded)
+        {
+            var station = new TourStation(pid, null, orbit.Period, recordedUT + laterSeconds)
+            {
+                LaterSeconds = laterSeconds,
+                Body = new TourBody { Name = "station-" + pid.ToString(CultureInfo.InvariantCulture), Parent = root, Orbit = orbit },
+            };
+            station.Body.StateAt(recordedUT + laterSeconds, out Vector3d position, out Vector3d velocity);
+            OrbitAxes.TryInto(position, velocity, recorded - position, out station.off);
+            return station;
+        }
+
+        /// <summary>The same station on the same orbit, by where it was at another recorded time.</summary>
+        internal TourStation SeenAt(double recordedUT, Vector3d recorded)
+        {
+            TwoBodyOrbit orbit = Body.Orbit;
+            double passUT = recordedUT + LaterSeconds;
+            for (int i = 0; i < SeenSteps; i++)
+                passUT = StationOrbitMatch.RefinePassUT(orbit, recorded, passUT);
+            TourStation seen = RoundTheRoot(Pid, Body.Parent, orbit, passUT - recordedUT, recordedUT, recorded);
+            seen.Body = Body;
+            return seen;
+        }
+
+        private const int SeenSteps = 4;
+
+        internal bool GoesAlong(in TwoBodyOrbit ship, double recordedUT, double withinSpeed)
+        {
+            RecordedStateAt(recordedUT, out _, out Vector3d goes);
+            ship.GetStateAtUT(recordedUT, out _, out Vector3d velocity);
+            return (velocity - goes).magnitude <= withinSpeed;
+        }
+
+        /// <summary>The station as a body of the common parent, null for one round a planet.</summary>
+        internal TourBody Body { get; private set; }
+        internal double LaterSeconds { get; private set; }
+        private Vector3d off;
+
+        /// <summary>Where such a station was at a recorded time, and how fast it went.</summary>
+        internal void RecordedStateAt(double recordedUT, out Vector3d position, out Vector3d velocity)
+        {
+            Body.StateAt(recordedUT + LaterSeconds, out position, out velocity);
+            if (OrbitAxes.TryOutOf(position, velocity, off, out Vector3d beside))
+                position += beside;
+        }
+
         /// <summary>How far it still has to go round to stand where a part turned by <paramref name="turnDeg"/> meets it, as
         /// degrees of its clock, in (-180, 180]. Pure.</summary>
         internal double LagDeg(double liveUT, double turnDeg)
@@ -54,16 +107,30 @@ namespace Parsek.Reaim
 
         /// <summary>True when the two readings of a station differ by so little that a launch meets it either way: what a live
         /// orbit trembles by must not move the launches found. Pure.</summary>
-        internal bool SameAs(TourStation other, double nowUT)
-            => other != null && Pid == other.Pid && Math.Abs(LapSeconds - other.LapSeconds) <= SameLapShare * LapSeconds
+        internal bool SameAs(TourStation other, double nowUT, double metres = double.NaN)
+            => Body != null ? other?.Body != null && Pid == other.Pid && (PlaceAt(nowUT) - other.PlaceAt(nowUT)).magnitude <= metres
+                : other != null && other.Body == null && Pid == other.Pid && Math.Abs(LapSeconds - other.LapSeconds) <= SameLapShare * LapSeconds
                 && Axis.HasValue == other.Axis.HasValue && (!Axis.HasValue || (Axis.Value - other.Axis.Value).magnitude <= SameAxis)
                 && Math.Abs(OrbitArrivalTurn.Wrap180(LagDeg(nowUT, 0.0) - other.LagDeg(nowUT, 0.0))) <= SamePlaceDeg
                 && Math.Abs(OrbitArrivalTurn.Wrap180(LagDeg(nowUT, 90.0) - other.LagDeg(nowUT, 90.0))) <= SamePlaceDeg;
 
         private const double SameLapShare = 1e-6, SamePlaceDeg = 0.2, SameAxis = 0.002;
 
+        private Vector3d PlaceAt(double ut)
+        {
+            Body.StateAt(ut, out Vector3d position, out _);
+            return position;
+        }
+
         internal ulong Mix(ulong digest)
         {
+            if (Body != null)
+            {
+                Body.StateAt(0.0, out Vector3d position, out Vector3d velocity);
+                foreach (double part in new[] { Pid, LaterSeconds, position.x, position.y, position.z, velocity.x, velocity.y, velocity.z })
+                    digest = ReaimWindowDigest.Mix(digest, part);
+                return digest;
+            }
             Vector3d axis = Axis ?? Vector3d.zero;
             foreach (double part in new[] { Pid, LapSeconds, LagDeg(0.0, 90.0), axis.x, axis.y, axis.z })
                 digest = ReaimWindowDigest.Mix(digest, part);
@@ -98,7 +165,22 @@ namespace Parsek.Reaim
         internal bool IsDocked;
 
         /// <summary>The recorded instant the two pieces meet at.</summary>
-        internal double AtUT => OnTheGround ? 0.5 * (FromUT + UntilUT) : FromUT;
+        internal double AtUT => IsLaps ? FromUT : 0.5 * (FromUT + UntilUT);
+
+        /// <summary>Docked with a station that goes round the common parent: the ship goes on with it for as long as the way on
+        /// needs, and the pieces before and after are flown beside it wherever it is then (<see cref="TourStationVisit"/>).</summary>
+        internal bool IsBesideAStation;
+
+        /// <summary>True for laps in an orbit, false where the ship stands with something that goes on for any time.</summary>
+        internal bool IsLaps => !OnTheGround && !IsBesideAStation;
+
+        internal static TourStay BesideAStation(double fromUT, double untilUT)
+        {
+            TourStay stay = Standing(fromUT, untilUT);
+            stay.OnTheGround = false;
+            stay.IsBesideAStation = stay.IsDocked = true;
+            return stay;
+        }
 
         /// <summary>The body-fixed samples of a stay on the ground stay on it, however long it is made.</summary>
         internal static TourStay Standing(double fromUT, double untilUT)
@@ -122,6 +204,9 @@ namespace Parsek.Reaim
         /// one: a piece before whole laps in an orbit has the speed out of the piece after them, and that one the speed in.</summary>
         internal Vector3d EntryPos, EntryVel, ExitPos, ExitVel;
         internal readonly List<TourTie> Ties = new List<TourTie>();
+        /// <summary>Set on a piece flown beside a station that goes round the common parent, <see cref="Planet"/> being its
+        /// name then. It is not turned, and of the speeds only the sizes count.</summary>
+        internal TourStationVisit Station;
         /// <summary>The whole laps a launch leaves out of the piece, in recorded order.</summary>
         internal readonly List<GhostPlaybackLogic.LoopCut> Cuts = new List<GhostPlaybackLogic.LoopCut>();
 
@@ -148,9 +233,21 @@ namespace Parsek.Reaim
 
         /// <summary>A pass that touches no ground and no moon: nothing holds it to its planet's pole, so it may be
         /// tipped as well as turned. The ends of a flight are not, their orbits keep their tilt.</summary>
-        internal bool TurnsFreely => (ComesIn && GoesOut || AtARoundOrbit) && Ties.Count == 0 && !TurnsWithATie;
+        internal bool TurnsFreely => Station != null || (ComesIn && GoesOut || AtARoundOrbit) && Ties.Count == 0 && !TurnsWithATie;
         /// <summary>True when a round orbit joins it to the other piece at its planet (<see cref="TourStay.Round"/>).</summary>
         internal bool AtARoundOrbit;
+
+        internal void TakeEdges(TourStationVisit visit)
+        {
+            if (visit.HasEntry)
+                FromUT = EntryUT = visit.FromUT;
+            if (visit.HasExit)
+                UntilUT = ExitUT = visit.UntilUT;
+            EntryPos = visit.EntryPos;
+            EntryVel = visit.EntryVel;
+            ExitPos = visit.ExitPos;
+            ExitVel = visit.ExitVel;
+        }
 
         /// <summary>The recorded time a launch is counted from in this piece: the entry, the exit of a first piece.</summary>
         internal double AnchorUT => HasEntry ? EntryUT : ExitUT;
@@ -195,7 +292,7 @@ namespace Parsek.Reaim
         internal const string ReasonEdge = "edge-state";
         internal const string ReasonBody = "body";
         internal const string ReasonTwoGrounds = "two-grounds-in-one-piece";
-        internal const string ReasonStationFarOut = "a-station-round-no-planet";
+        internal const string ReasonStationFarOut = "a-station-in-no-part-of-the-flight";
         internal const string ReasonStationAndMore = "a-station-and-more-in-one-piece";
         internal const string ReasonStillGround = "ground-that-does-not-turn";
 
@@ -226,6 +323,8 @@ namespace Parsek.Reaim
         internal Vector3d FreeStartVel { get; private set; }
         /// <summary>True for a flight from one planet to another and no further, whatever moons it passes there.</summary>
         internal bool IsDirect { get; private set; }
+        /// <summary>True for a flight that leaves or docks with a station that goes round the common parent itself.</summary>
+        internal bool MeetsAStationRoundTheRoot { get; private set; }
         /// <summary>True when an arc is no closed orbit: the way between two planets the other methods aim is always one.</summary>
         internal bool FliesAnOpenArc
         {
@@ -293,7 +392,7 @@ namespace Parsek.Reaim
         internal bool TurnAsOne(int i) => IsInOrbit(i) && !Arcs[i].Stay.Round.HasValue;
 
         /// <summary>True when link <paramref name="i"/> is laps in an orbit.</summary>
-        internal bool IsInOrbit(int i) => Arcs[i].Stay != null && !Arcs[i].Stay.OnTheGround;
+        internal bool IsInOrbit(int i) => Arcs[i].Stay != null && Arcs[i].Stay.IsLaps;
 
         /// <summary>The time from the anchor of the piece before stay <paramref name="i"/> to that of the piece after it
         /// with the stay as it was recorded, but for the laps left out elsewhere.</summary>
@@ -321,7 +420,7 @@ namespace Parsek.Reaim
             ITourBodies bodies, double spanStartUT, double spanEndUT, out string reason,
             IReadOnlyList<KeyValuePair<string, double>> moonsMetByOthers = null,
             IReadOnlyList<GhostPlaybackLogic.LoopUnit.MemberWindow> stands = null, Func<double, double, bool, bool> alone = null,
-            Func<string, double, bool> leftThere = null, IReadOnlyList<TourTie> stations = null)
+            Func<string, double, bool> leftThere = null, IReadOnlyList<TourTie> stations = null, TourShipPlaces ship = null)
         {
             var segments = new List<OrbitSegment>();
             for (int i = 0; recorded != null && i < recorded.Count; i++)
@@ -351,6 +450,9 @@ namespace Parsek.Reaim
 
             var pieces = new List<TourPiece>();
             var arcs = new List<TourArc>();
+            List<TourStationVisit> visits = TourStationVisit.TakeOut(segments, stations, root, plan.RootMu, out reason, ship);
+            if (visits == null)
+                return null;
             plan.FreeStart = plan.FreeEnd = new List<OrbitSegment>();
             int at = 0;
             while (at < segments.Count)
@@ -374,8 +476,17 @@ namespace Parsek.Reaim
                 }
                 else
                 {
-                    var piece = new TourPiece { Planet = planet };
-                    if (at > 0)
+                    var piece = new TourPiece { Planet = planet, Station = visits.Find(v => v.Station.Body.Name == planet && v.IsAt(run[0].startUT)) };
+                    if (piece.Station != null)
+                    {
+                        piece.TakeEdges(piece.Station);
+                        if (pieces.Count == 0)
+                        {
+                            plan.FreeStartVel = piece.EntryVel;
+                            piece.EntryVel = Vector3d.zero;
+                        }
+                    }
+                    if (at > 0 && piece.Station == null)
                     {
                         piece.FromUT = piece.EntryUT = run[0].startUT;
                         if (!TryEdge(run[0], planet, piece.EntryUT, bodies, out piece.EntryPos, out piece.EntryVel))
@@ -386,7 +497,7 @@ namespace Parsek.Reaim
                             piece.EntryVel = Vector3d.zero;
                         }
                     }
-                    if (end < segments.Count)
+                    if (end < segments.Count && piece.Station == null)
                     {
                         piece.UntilUT = piece.ExitUT = segments[end].startUT;
                         if (!TryEdge(run[run.Count - 1], planet, piece.ExitUT, bodies, out piece.ExitPos, out piece.ExitVel))
@@ -395,7 +506,7 @@ namespace Parsek.Reaim
                     // Only a way on to another planet has a time it needs; out round the Sun any will do.
                     bool leadsOn = segments.FindIndex(end, s => PlanetOf(s.bodyName, root, bodies) != null) >= 0;
                     // To the first piece a ship comes whenever the way on suits, so no stay in it needs another length.
-                    TourStay stay = leadsOn && (at == 0 || pieces.Count > 0) ? StayIn(piece, run, groundTouches, stations, stands, alone, bodies) : null;
+                    TourStay stay = !leadsOn || at > 0 && pieces.Count == 0 ? null : piece.Station != null ? piece.Station.LongestDocked(alone) : StayIn(piece, run, groundTouches, stations, stands, alone, bodies);
                     IReadOnlyList<KeyValuePair<string, double>> grounds = groundTouches;
                     if (at == 0 && piece.HasExit && segments[0].bodyName == planet && run.Exists(s => s.bodyName != planet))
                     {
@@ -414,6 +525,8 @@ namespace Parsek.Reaim
                             arcs.Add(new TourArc { Stay = stay });
                         pieces.Add(part);
                         // The laps of the stay itself are the launch's to leave out.
+                        if (part.Station != null)
+                            continue;
                         double lapsFromUT = stay != null && !stay.OnTheGround && part.FromUT == stay.AtUT ? stay.UntilUT : part.FromUT;
                         reason = ReadTiesAndCuts(part, Between(run, part), lapsFromUT, grounds, moonsMetByOthers, stations, bodies);
                         if (reason != null)
@@ -422,7 +535,7 @@ namespace Parsek.Reaim
                         if (plan.LowOrbit != null)
                             part.Cuts.RemoveAll(cut => plan.LowOrbit.LeaveUT > cut.StartUT && plan.LowOrbit.LeaveUT <= cut.StartUT + cut.LengthSeconds);
                     }
-                    if (stay != null && !stay.OnTheGround && !TryJoin(pieces[pieces.Count - 2], pieces[pieces.Count - 1], stay))
+                    if (stay != null && stay.IsLaps && !TryJoin(pieces[pieces.Count - 2], pieces[pieces.Count - 1], stay))
                         return Refuse(ReasonStationAndMore, out reason);
                 }
                 at = end;
@@ -432,13 +545,13 @@ namespace Parsek.Reaim
                 return Refuse(ReasonStartsRoundTheSun, out reason);
             if (!pieces[0].HasExit)
                 return Refuse(ReasonNeverLeft, out reason);
-            // A station round the root is none a part of the flight can be turned to.
             for (int i = 0; stations != null && i < stations.Count; i++)
-                if (!pieces.Exists(p => p.Ties.Exists(tie => tie.Station != null && tie.RecordedUT == stations[i].RecordedUT)))
+                if (stations[i].Station.Body == null && !pieces.Exists(p => p.Ties.Exists(tie => tie.Station != null && tie.RecordedUT == stations[i].RecordedUT)))
                     return Refuse(ReasonStationFarOut, out reason);
             plan.Pieces = pieces;
             plan.Arcs = arcs;
             plan.IsDirect = arcs.FindAll(arc => arc.Stay == null).Count == 1 && plan.FreeStart.Count == 0 && plan.FreeEnd.Count == 0;
+            plan.MeetsAStationRoundTheRoot = visits.Count > 0;
             // The moon of the first planet is back in place within days of any launch.
             plan.PassesOthers = !plan.IsDirect || PassesAMoon(segments.FindAll(s => s.startUT > pieces[0].ExitUT), segments[0].bodyName, bodies);
             plan.StaysAtEach = arcs.Count > 0;
@@ -453,6 +566,18 @@ namespace Parsek.Reaim
         internal double FromUT(int piece) => Pieces[piece].FromUT;
 
         internal double UntilUT(int piece) => Pieces[piece].UntilUT;
+
+        /// <summary>When the piece begins that is flown beside a station round the root, with a dock at
+        /// <paramref name="dockUT"/> in it (or right after it, for one read on the way in); NaN for any other station.</summary>
+        internal double BesideFromUT(uint stationPid, double dockUT)
+        {
+            for (int i = Pieces.Count - 1; i >= 0; i--)
+                if (Pieces[i].Station != null && Pieces[i].Station.Station.Pid == stationPid && dockUT >= Pieces[i].FromUT - BesideSlackSeconds)
+                    return ArrivesUT(i);
+            return double.NaN;
+        }
+
+        private const double BesideSlackSeconds = 1.0;
 
         /// <summary>The start of all that was flown at the planet of a piece, over the stays in it.</summary>
         internal double ArrivesUT(int piece)
@@ -744,9 +869,9 @@ namespace Parsek.Reaim
         {
             if (stay == null)
                 return new[] { whole };
-            var before = new TourPiece { Planet = whole.Planet, FromUT = whole.FromUT, UntilUT = stay.AtUT,
+            var before = new TourPiece { Planet = whole.Planet, Station = whole.Station, FromUT = whole.FromUT, UntilUT = stay.AtUT,
                 EntryUT = whole.EntryUT, EntryPos = whole.EntryPos, EntryVel = whole.EntryVel };
-            var after = new TourPiece { Planet = whole.Planet, FromUT = stay.AtUT, UntilUT = whole.UntilUT,
+            var after = new TourPiece { Planet = whole.Planet, Station = whole.Station, FromUT = stay.AtUT, UntilUT = whole.UntilUT,
                 ExitUT = whole.ExitUT, ExitPos = whole.ExitPos, ExitVel = whole.ExitVel };
             return new[] { before, after };
         }
