@@ -6,21 +6,27 @@ system or with Outer Planets Mod, flies it again and again, and shows every flig
 - **Open it:** double click `index.html`. It needs no server and no network.
 - **Online:** https://vl3c.github.io/Parsek/ (GitHub Pages, only this one file, `.github/workflows/route-simulator-page.yml`).
 
-It is a planning tool: all numbers are calculated, none are flown. Timing rules of routes and loops are decided here
-first and kept, situation by situation, in `docs/dev/route-and-loop-rules.md`, then written in the design docs, then built. A PR that changes them in the game updates this page, in `src/today.js` only.
+It is a planning tool: all numbers are calculated, none are flown in KSP. Timing rules of routes and loops are decided here
+first and kept, situation by situation, in `docs/dev/route-and-loop-rules.md`, then written in the design docs, then built. A PR that changes them in the game updates this page: it writes `src/game.json` again (below).
 
 | Choice in the page | What it is |
 |---|---|
 | Ideal | The rules of `docs/dev/route-and-loop-rules.md`, built or not. What is not decided there yet is marked "proposed" in the text of the trip |
-| Today's game | The rules of the route scheduler on `main`, checked against flight logs by `check/flown-lanes.js` |
+| Today's game, a numbered example | What the game's own scheduler and replay on `main` do with a test flight of it, as a supply route and as a looped mission, faults included: `src/game.json`, written by `SimulatorGameTests` in `Source/Parsek.Tests/LoopRules/`, which also holds the same code to launch times of lanes flown in KSP |
+| Today's game, a setup of one's own | An estimate by `src/today.js`, for supply routes only, checked against flight logs by `check/flown-lanes.js`. It can be far off for moons and bases, so the page links the nearest example beside it |
 
 Every setup has its own address: the list of stops, the loiter orbits, the planets (`&opm` for Outer Planets Mod, nothing for stock), what is replayed (`&loop` for a looped mission, nothing for a supply route) and, on that tab, the two orbits of "Two stations in detail" are kept after the `#`
-("Copy a link to this setup"). The number of an example alone works too: `index.html#59`, also with `&loop`, `&today` or `&two=...` behind it. A looped mission has no "Today's game" view: that is only worked out for supply routes. "Compare all loiter choices" works out every combination of the loiter orbit switches for the ideal timing.
+("Copy a link to this setup"). The number of an example alone works too: `index.html#59`, also with `&loop`, `&today` or `&two=...` behind it. "Compare all loiter choices" works out every combination of the loiter orbit switches for the ideal timing.
 
 ## Changing it
 
 Edit `src/`, then run `python tools/route-simulator/build.py` and commit `index.html` with the change
 (`scripts/test_ci_route_simulator.py` fails when the two differ, and runs the checks below that end within seconds when `node` is installed).
+
+**When the timing of loops or routes changes in the game**, `SimulatorGameTests` fails and names the examples that moved. Run that class with
+`PARSEK_SIMULATOR_GAME_WRITE=1` (about 3 minutes), then `build.py`, and commit `src/game.json` and `index.html` with the change. `FAULTS` in
+`src/game.js` holds the texts about known faults of the game: take a line out with the PR that corrects it. After a merge that conflicts in
+`src/game.json` or `index.html`, write both again instead of resolving them.
 
 What a rule needs to know about a body is a property of the body, worked out in `src/bodies.js` from `src/bodies.json`. No rule
 names a body, so another planet system is one more block in `src/bodies.json`, a name in `SYSTEMS` and a run of `check/pairs.js`.
@@ -37,8 +43,8 @@ open questions, what is recommended, and links to the examples that show them. T
 The ideal rules are one general rule. A path is turned as a whole or aimed anew, and every place at its two ends that has to be in
 place is a clock (`clock` and `clocks` in `src/route.js` and `src/model.js`). A trip takes the launch that arrives first, then every trip starts as late as
 it can for the same arrival (`runNew`). `useReplay("loop")`, before `build`, makes the same rules fly a looped mission instead of a
-supply route: nothing circles beside a station, a dock in orbit lasts one lap of the station, and a new copy leaves at every launch that fits.
-A route sends one ship at a time. Only when a trip from one planet to another lasts longer than the launch window comes round does the next ship leave
+supply route: nothing circles beside a station, and a dock in orbit lasts one lap of the station.
+Routes and loops send one ship at a time. Only when a trip from one planet to another lasts longer than the launch window comes round does the next ship leave
 before (`windowed`, `following`, `runsNew`). Each window flies the cheapest path within 20% of the recorded flight time (`nearFlown`). When the window is rarer than the search is long, the best path of 30 years is flown, and only once in those 30 years,
 for routes and loops (`rare`, `sinceRare`).
 `reason(R, ships)` says which places have to line up for a launch, how often they do, and how long one flight takes.
@@ -50,7 +56,9 @@ for routes and loops (`rare`, `sinceRare`).
 | `src/model.js` | The trips and the 2% circling rule for one pair of places |
 | `src/ground.js` | From the ground to a station of any shape and tilt round the same body, straight up or, for a station in a level orbit, round or stretched, by the low orbit that was flown |
 | `src/route.js` | Whole routes: the recorded flight, the ideal rules for a route and for a looped mission, and why the ships leave as often as they do |
-| `src/today.js` | All of "Today's game": its launches, the words about them, and the routes it is not worked out for |
+| `src/game.json` | "Today's game" of the numbered examples: 12 launches of each, as a route and as a loop, and the way the first 5 fly. Written by `SimulatorGameTests`; `SimulatorGame.Write` says what each number is |
+| `src/game.js` | Reads `src/game.json` for the page: where the ship is, the words about it, and the known faults |
+| `src/today.js` | "Today's game" of any other route, an estimate: its launches, the words about them, and the routes it is not worked out for |
 | `src/methods.js` | How each trip is timed in the ideal view, under the names of `docs/dev/route-and-loop-rules.md` |
 | `src/examples.js` | The numbered examples of the page |
 | `src/routes-view.js` | The list of stops, the animation and the timelines of a route. `whyBetween` writes why the time between deliveries is what it is |
@@ -64,6 +72,7 @@ for routes and loops (`rare`, `sinceRare`).
 | `check/pairs.js` | Writes `src/pairs.json` (about 20 seconds); `--check 7` compares every 7th pair with the rules |
 | `check/tours.js` | Finds the flights past several bodies and writes `src/tours.json` (some minutes). Only needed for a new one |
 | `check/flown-lanes.js` | Today's rules against launch and dock times read from KSP.log of green lanes |
+| `check/game.js` | Every way in `src/game.json`: each part begins where the one before ends, docks are at their places, and what the game does wrong is told on the page |
 | `check/ground.js` | Ground launches: where the station really is at every dock |
 | `check/random-routes.js` | `node check/random-routes.js 300 [stock or opm] [seed]`: random routes, flown as a route and as a looped mission. Every place is checked at every launch and dock, that no ship starts earlier than its delivery needs, that ships of a route overlap only on a trip from one planet to another that lasts longer than the window (worked out in the check itself, from the laps of the bodies), and that a rare window is used once. The same seed gives the same routes; exit code 1 when one is wrong |
 
