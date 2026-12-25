@@ -51,6 +51,10 @@ namespace Parsek.Reaim
         /// <see cref="WayOnExtraDegrees"/> turns further is left to the clock's turn (<c>LaunchSideTurn</c>).</summary>
         IPlaybackTrajectory TrajectoryOf(IPlaybackTrajectory recorded, double pathDeg);
 
+        /// <summary>Whether such a path leads to the moon at a time when the station there that the flight waits for too
+        /// (<see cref="ReaimMissionPlan.NextStation"/>) is not in its place.</summary>
+        bool MissesTheStation(double pathDeg);
+
         /// <summary>The words that say what a window turned by <paramref name="pathDeg"/> asks of its ships.</summary>
         string Describe(double pathDeg);
     }

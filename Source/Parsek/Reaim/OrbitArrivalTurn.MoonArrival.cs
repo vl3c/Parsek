@@ -141,7 +141,8 @@ namespace Parsek.Reaim
                 return ReasonLeavesTarget;
             for (int t = 0; tm.TrackSections != null && t < tm.TrackSections.Count; t++)
                 if (tm.TrackSections[t].endUT > arr && tm.TrackSections[t].referenceFrame == ReferenceFrame.Relative
-                    && !(m.StationLapSeconds != 0.0 && StandsAt(tm.TrackSections[t], moon)))
+                    && !(m.StationLapSeconds != 0.0 && StandsAt(tm.TrackSections[t], moon))
+                    && i.IsBesideItsStation?.Invoke(tm.TrackSections[t]) != true)
                     return ReasonRelativeSection;
             if (HasGroundEndingPredictedTailAfter(tm, arr))
                 return ReasonPredictedGroundTail;
