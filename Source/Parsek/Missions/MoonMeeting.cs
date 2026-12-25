@@ -33,7 +33,7 @@ namespace Parsek
     {
         // A launch is moved until the station stands at the meeting point to this many seconds.
         private const double SettledSeconds = 1e-5;
-        private const int SettleSteps = 8;
+        private const int SettleSteps = 20;
         // The passes of about a year at the slowest useful station are asked for one that can be flown.
         private const int StepsProbed = 4096;
         private const int StepsWanted = 64;
@@ -182,7 +182,7 @@ namespace Parsek
         {
             launch = null;
             double arrives = step * PeriodSeconds - BiasSeconds;
-            double leftover = double.NaN;
+            double leftover = double.NaN, catchUp = (met as StationOverhead)?.CatchUp ?? 1.0;
             for (int i = 0; i < SettleSteps; i++)
             {
                 leftover = met.LeftoverOrNaN(arrives);
@@ -190,7 +190,7 @@ namespace Parsek
                     return false;
                 if (Math.Abs(leftover) <= SettledSeconds)
                     break;
-                arrives -= leftover;
+                arrives -= leftover * catchUp;
             }
             return Math.Abs(leftover) <= SettledSeconds && TryFly(arrives, leftover, out launch);
         }

@@ -10,6 +10,7 @@ no network, no filesystem writes.
 
 import inspect
 import os
+import re
 import tomllib
 import unittest
 
@@ -415,6 +416,43 @@ class ModdedB9AeroProfileTests(unittest.TestCase):
             if key in ("name", "instanceDir", "optionalMods", "devSourcedMods"):
                 continue
             self.assertEqual(mr.get(key), b9.get(key), key)
+
+
+class ModdedMinorPlanetsProfileTests(unittest.TestCase):
+    """modded-minor-planets (todo PLANET-MOD-SUPPORT-PRIORITY, lanes OPM-10 to OPM-13) is
+    modded-planets plus EXACTLY Minor Planets Expansion and the right names of three of its rock
+    textures, appended last, so a red lane there can only be about its bodies."""
+
+    def _load(self, name):
+        with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
+            return tomllib.load(fh)
+
+    def test_it_adds_exactly_the_minor_planets_pin(self):
+        pl = self._load("modded-planets.toml")
+        mp = self._load("modded-minor-planets.toml")
+        n = len(pl["optionalMods"])
+        self.assertEqual(pl["optionalMods"], mp["optionalMods"][:n])
+        self.assertEqual([("MinorPlanetsExpansion", "minorplanetsexpansion", None, True),
+                          ("ParsekTestMinorPlanetsTextures", None, "gamedata/ParsekTestMinorPlanetsTextures", True)],
+                         [(o["name"], o.get("pin"), o.get("repoFolder"), o["required"]) for o in mp["optionalMods"][n:]])
+
+    def test_the_rock_textures_have_the_names_of_the_game(self):
+        with open(os.path.join(os.path.dirname(PROFILES_DIR), "gamedata", "ParsekTestMinorPlanetsTextures",
+                               "BoulderTextures.cfg"), encoding="utf-8") as fh:
+            text = fh.read()
+        self.assertEqual(["Flake", "Havous", "Kal"], re.findall(r"@Body\[(\w+)\]", text))
+        names = re.findall(r"BUILTIN/(.*)", text)
+        self.assertEqual(12, len(names))
+        self.assertTrue(all(n.endswith("Boulder [Diffuse]") for n in names), names)
+        self.assertEqual(text.count("{"), text.count("}"))
+
+    def test_it_matches_modded_planets_everywhere_else(self):
+        pl = self._load("modded-planets.toml")
+        mp = self._load("modded-minor-planets.toml")
+        self.assertEqual("modded-minor-planets", mp["name"])
+        self.assertEqual("automation/modded-minor-planets", mp["instanceDir"])
+        for key in (set(pl) | set(mp)) - {"name", "instanceDir", "optionalMods"}:
+            self.assertEqual(pl.get(key), mp.get(key), key)
 
 
 class ModdedPlanetsProfileTests(unittest.TestCase):
