@@ -4,7 +4,8 @@ tier = "operator"
 # =====================================================================================
 # A LOOPED FLIGHT FROM KERBIN'S GROUND DOCKS WITH THE REAL STATION ROUND MINMUS AND THEN GOES ROUND MINMUS UNTIL THE GROUND OF
 # ITS BASE IS BACK UNDER IT, TWO LAUNCHES RUNNING.
-# AUTHORED 2026-12-25, NEVER FLOWN (todo MOON-TURN). Flown dry by `ReplayLaneSpecTests`.
+# AUTHORED 2026-12-25 (todo MOON-TURN). Green on its first flight (2026-12-25_1342, 539 s). Flown dry by
+# `ReplayLaneSpecTests`.
 #
 # RULES (docs/dev/route-and-loop-rules.md section 6): Minmus turns under a ship round it, so its station and its ground stand
 # as recorded together once in 37 days or more. The arrival is timed to the station, and after the undock the ship goes round
