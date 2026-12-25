@@ -1359,7 +1359,7 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
-## ~~MAP-KEEPS-THE-OLD-ORBIT-AFTER-A-JUMP~~: after a time jump over a burn, a ghost coasting into the ground is drawn on its orbit of before the jump, line and icon [FILED and FIXED 2026-12-25 from lane LCO-2 `2026-12-25_1230`; map, every ghost, medium; re-flight of LCO-2 owed]
+## ~~MAP-KEEPS-THE-OLD-ORBIT-AFTER-A-JUMP~~: after a time jump over a burn, a ghost coasting into the ground is drawn on its orbit of before the jump, line and icon [FILED and FIXED 2026-12-25 from lane LCO-2 `2026-12-25_1230`, PR 3768; re-flown green `2026-12-25_1424`; map, every ghost, medium]
 
 LCO-2 (Dres low capture and landing) went red on one `line-blink`. The dark frame itself is harmless: the map looks at Kerbin and the line there has faded out. It showed a real fault. The lane jumps the clock over the capture and the deorbit burn into the coast down to the landing burn, and for the whole 60 s of that coast the map ghost was driven on the way in to Dres (sma -5978 km, ecc 25.8) instead of its own orbit (809 km, 0.854). A coast whose orbit dips under the ground is in no segment of the map chain (FIX #27), so it is a gap, and `GhostRenderDirector` held in a gap whatever was drawn in the frame before it.
 
@@ -1368,7 +1368,7 @@ LCO-2 (Dres low capture and landing) went red on one `line-blink`. The dark fram
 
 Fix: the chain lists the coasts it leaves out, and the Director drives such a coast on its own orbit however the clock came there, also right after a scene load, where the way down to the ground was missing (`GhostRenderChain.LeftOutCoasts`; contract in `design-map-ts-render-architecture.md`, "What a gap in the chain draws"). In any other gap an orbit is held only when it runs up to the gap, else it is dropped with its seed (`ShadowRenderDriver.DropConicLeftBehind`). A burn flown into the coast stays held, as before. `MarkerMatrixTests.AfterAJump_TheMapDrawsNoOrbitTheShipHasLeft` tries every orbit of a flight before every gap of it, over all 522 situation rows: 337 failed before, none now.
 
-- OPEN, low: after a burn into such a coast at the end of a recording the map shows no line for the coast (the burn is held and its path ends there), while after a jump or a scene load it shows the orbit.
+- OPEN, low: when the map comes from a flown path into such a coast at the end of a recording (the burn into it, or a jump out of the climb), it shows no line for the coast, only the icon: the path is held and ends there. From an orbit, or after a scene load, it shows the coast's orbit.
 
 ---
 

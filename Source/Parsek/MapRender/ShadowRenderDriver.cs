@@ -590,7 +590,7 @@ namespace Parsek.MapRender
                     bool memberIsReaimOwner =
                         units != null && units.TryGetUnitForMember(idx, out GhostPlaybackLogic.LoopUnit ownerUnit)
                         && ownerUnit.FliesAimedOrbits;
-                    bool sampleInSegment = sample.Coverage == Coverage.InSegment;
+                    bool sampleInSegment = sample.HasOwnGeometry;
                     if (ShouldSkipReaimSegment(
                             intent.Visible, scene.IsStarBody(intent.FrameBodyName),
                             memberIsReaimOwner, chainHasReaimedSegments, sampleInSegment))
@@ -672,8 +672,9 @@ namespace Parsek.MapRender
         // The Kerbin-escape / destination-arrival legs (frame body NOT a star) never reach the skip test, so
         // they always render. <paramref name="frameBodyIsStar"/> is the live
         // <c>IGhostMapScene.IsStarBody(intent.FrameBodyName)</c> result (kept out so this stays Unity-free /
-        // unit-testable); <paramref name="sampleInSegment"/> is <c>sample.Coverage == Coverage.InSegment</c>
-        // for THIS frame (false for a held interior gap, which intent.Visible alone cannot distinguish).
+        // unit-testable); <paramref name="sampleInSegment"/> is <c>sample.HasOwnGeometry</c>
+        // for THIS frame (false for a held interior gap, which intent.Visible alone cannot distinguish; true on a
+        // coast the chain leaves out, one that grazes the star).
         internal static bool ShouldSkipReaimSegment(
             bool intentVisible, bool frameBodyIsStar, bool memberIsReaimOwner,
             bool chainHasReaimedSegments, bool sampleInSegment)

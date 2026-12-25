@@ -57,8 +57,11 @@ namespace Parsek.Tests.LoopRules
                             continue;
                         OrbitSegment orbit = held.Payload.Conic;
                         if (ShadowRenderDriver.ShouldSkipReaimSegment(true, orbit.bodyName == "Sun",
-                            f.Unit.FliesAimedOrbits, gap.Aimed, sampleInSegment: false))
+                            f.Unit.FliesAimedOrbits, gap.Aimed, gap.Sample.HasOwnGeometry))
+                        {
+                            undrawn += gap.Sample.LeftOutCoast.Payload.HasConic ? 1 : 0;
                             continue;
+                        }
                         double off = OffTheShip(world, orbit, gap);
                         if (off <= worst)
                             continue;

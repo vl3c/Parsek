@@ -30,6 +30,9 @@ namespace Parsek.MapRender
         /// (<see cref="GhostRenderChain.LeftOutCoasts"/>); a default segment when there is none.</summary>
         internal RenderSegment LeftOutCoast { get; }
 
+        /// <summary>Is the orbit or path this sample stands for the one the ship is on, and not one held over a gap?</summary>
+        internal bool HasOwnGeometry => Coverage == Coverage.InSegment || LeftOutCoast.Payload.HasConic;
+
         private GhostSample(
             Coverage coverage, RenderSegment segment, int segmentIndex,
             Treatment treatment, string frameBodyName, double driveUT, double gapStartUT = double.NaN,
