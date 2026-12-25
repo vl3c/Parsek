@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Parsek.TestCommands;
+using UnityEngine;
 using Xunit;
 
 namespace Parsek.Tests
@@ -720,6 +721,22 @@ namespace Parsek.Tests
         }
 
         // ----- the ghost side -----
+
+        [Fact]
+        public void DeployablePoseShown_ATrackersLockClipNeedsNoPose()
+        {
+            // HabTech2's truss: the first deployable's clip opens a lock and moves nothing.
+            var o = Opt("deployable");
+            Assert.True(PartParityStateRules.DeployablePoseShown(o, true, null, false));
+            Assert.True(PartParityStateRules.DeployablePoseShown(o, false, false, true));
+            Assert.False(PartParityStateRules.DeployablePoseShown(o, false, true, true));
+            Assert.False(PartParityStateRules.DeployablePoseShown(o, false, null, true));
+            Assert.False(PartParityStateRules.DeployablePoseShown(o, false, false, false));
+            Assert.False(PartParityStateRules.DeployablePoseShown(Opt("mod-deploy"), false, false, true));
+
+            Assert.False(PartParityStateRules.PoseMoved(new Vector3(1f, 0f, 0f), new Vector3(1.0005f, 0f, 0f)));
+            Assert.True(PartParityStateRules.PoseMoved(new Vector3(1f, 0f, 0f), new Vector3(1.002f, 0f, 0f)));
+        }
 
         [Fact]
         public void GhostStateReached_ReadsTheGhostsOwnPlaybackState()

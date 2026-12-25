@@ -122,6 +122,11 @@ namespace Parsek.TestCommands
         internal string EndpointValue;
         internal bool StillTracking;
         internal Transform RealPivot;
+
+        /// <summary>The real part's transforms at the press of a deployable case, and whether the
+        /// reached state holds any other than the tracker's pivot off them (null when not read).</summary>
+        internal Dictionary<Transform, Vector3[]> RealRest;
+        internal bool? RealPoseMoved;
         internal Transform AirbrakeSurface;
         internal readonly List<KeyValuePair<float, Quaternion>> Samples = new List<KeyValuePair<float, Quaternion>>();
 
@@ -636,6 +641,8 @@ namespace Parsek.TestCommands
                 ParsekLog.Warn(Tag, $"case {wc.CaseId}: {wc.Detail}; not pressed");
                 return;
             }
+            AnimateUnseen(wc, part);
+            if (run.Option.Family == PartParityStateRules.FamilyDeployable) run.RealRest = LocalPoses(part);
             run.Pressed = true;
             string result = PartParityStateRules.ActionInvoked;
             string detail = null;
@@ -677,6 +684,50 @@ namespace Parsek.TestCommands
                     if (pm is ModuleDeployablePart dp && dp.isTracking && dp.panelRotationTransform != null) { dep = dp; break; }
                 run.RealPivot = dep != null ? dep.panelRotationTransform : null;
             }
+        }
+
+        /// <summary>
+        /// Lets the part's clips run while no camera shows it: Universal Storage's USAnimateGeneric
+        /// sets its animations to BasedOnRenderers, and Unity then holds a clip still while the part
+        /// is out of view, where a case vessel beside the camera's host stands.
+        /// </summary>
+        private static void AnimateUnseen(WaveCase wc, Part part)
+        {
+            int changed = 0;
+            foreach (Animation an in part.GetComponentsInChildren<Animation>(true))
+            {
+                if (an == null || an.cullingType == AnimationCullingType.AlwaysAnimate) continue;
+                an.cullingType = AnimationCullingType.AlwaysAnimate;
+                changed++;
+            }
+            if (changed > 0)
+                ParsekLog.Verbose(Tag, $"case {wc.CaseId}: {changed.ToString(Ic)} animation(s) that stop out of view set to always run");
+        }
+
+        private static Dictionary<Transform, Vector3[]> LocalPoses(Part part)
+        {
+            var poses = new Dictionary<Transform, Vector3[]>();
+            foreach (Transform t in part.FindModelComponents<Transform>())
+                if (t != null && !poses.ContainsKey(t))
+                    poses[t] = new[] { t.localPosition, t.localRotation * Vector3.forward, t.localRotation * Vector3.up, t.localScale };
+            return poses;
+        }
+
+        /// <summary>Whether anything on the real part but the tracker's own pivot stands off its
+        /// pose at the press: a tracker's lock clip (HabTech2's SARJ_unlock) moves nothing.</summary>
+        private static bool? ReadRealPoseMoved(PartParityStateRun run)
+        {
+            if (run.RealRest == null || run.RealPivot == null) return null;
+            foreach (KeyValuePair<Transform, Vector3[]> kv in run.RealRest)
+            {
+                Transform t = kv.Key;
+                if (t == null || t == run.RealPivot) continue;
+                if (PartParityStateRules.PoseMoved(kv.Value[0], t.localPosition)
+                    || PartParityStateRules.PoseMoved(kv.Value[1], t.localRotation * Vector3.forward)
+                    || PartParityStateRules.PoseMoved(kv.Value[2], t.localRotation * Vector3.up)
+                    || PartParityStateRules.PoseMoved(kv.Value[3], t.localScale)) return true;
+            }
+            return false;
         }
 
         /// <summary>The option's action on each of its modules: the KSPAction (Activate) or
@@ -1441,12 +1492,16 @@ namespace Parsek.TestCommands
         private const int MaxCanopiesRead = 16;
 
         private static string OutcomeOf(PartParityStateRun run, GhostPlaybackState state, uint pid)
-            => run.GhostOutcomeOverride != null ? run.GhostOutcomeOverride(state, pid) : GhostOutcome(run.Option, state, pid);
+        {
+            if (run.GhostOutcomeOverride != null) return run.GhostOutcomeOverride(state, pid);
+            PartParityGhostStateInput g = ReadGhostInput(run.Option, state, pid);
+            if (!run.RealPoseMoved.HasValue) run.RealPoseMoved = ReadRealPoseMoved(run);
+            g.PoseSampled = PartParityStateRules.DeployablePoseShown(run.Option, g.PoseSampled, run.RealPoseMoved,
+                GhostPivot(state, pid, run.Option.ModuleIndex) != null);
+            return PartParityStateRules.GhostStateReached(run.Option, g);
+        }
 
         /// <summary>The ghost's own playback state for the case's family, read-only (D.5).</summary>
-        internal static string GhostOutcome(PartParityStateOption opt, GhostPlaybackState state, uint pid)
-            => PartParityStateRules.GhostStateReached(opt, ReadGhostInput(opt, state, pid));
-
         internal static PartParityGhostStateInput ReadGhostInput(PartParityStateOption opt, GhostPlaybackState state, uint pid)
         {
             var g = new PartParityGhostStateInput();

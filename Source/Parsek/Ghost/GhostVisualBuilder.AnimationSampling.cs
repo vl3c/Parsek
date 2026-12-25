@@ -1175,8 +1175,8 @@ namespace Parsek
             string partKey = ProceduralPartCopy.CacheName(prefab);
             // Shapes of one part may have clips of one name but not of one length.
             List<int> shown = ShownAnimations(prefab, partNode, animationName, out float seconds);
-            var all = new List<(string path, Vector3 sPos, Quaternion sRot, Vector3 sScale,
-                Vector3 dPos, Quaternion dRot, Vector3 dScale)>();
+            var all = new SampledDeployPoseList(new List<(string path, Vector3 sPos, Quaternion sRot, Vector3 sScale,
+                Vector3 dPos, Quaternion dRot, Vector3 dScale)>());
             for (int i = 0; i < shown.Count; i++)
             {
                 string key = string.Format(CultureInfo.InvariantCulture,
@@ -1188,7 +1188,7 @@ namespace Parsek
                         useScoring: false, ordinal: shown[i]);
                     animationSampleCache[key] = states;
                 }
-                if (states != null) all.AddRange(states);
+                if (states != null) AddSampledAnimation(all, states);
             }
             ParsekLog.VerboseRateLimited("GhostVisual", $"deploy-every-animation-{partKey}",
                 string.Format(CultureInfo.InvariantCulture,

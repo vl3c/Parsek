@@ -37,14 +37,14 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The two-pose sample list with the clip shape attached. Kept a List subtype so the six
-        /// sampler signatures and every cache keep their shape.
+        /// The two-pose sample list with the clip shape attached, one per animation it was sampled
+        /// from. Kept a List subtype so the six sampler signatures and every cache keep their shape.
         /// </summary>
         private sealed class SampledDeployPoseList
             : List<(string path, Vector3 sPos, Quaternion sRot, Vector3 sScale,
                 Vector3 dPos, Quaternion dRot, Vector3 dScale)>
         {
-            public DeployPoseTrack track;
+            public readonly List<DeployPoseTrack> tracks = new List<DeployPoseTrack>();
 
             public SampledDeployPoseList(
                 IEnumerable<(string path, Vector3 sPos, Quaternion sRot, Vector3 sScale,
@@ -220,7 +220,22 @@ namespace Parsek
             ParsekLog.Verbose("GhostVisual",
                 $"  {label} '{partKey}': clip shape sampled dense={intervals} keys={keys.Length} " +
                 $"tracked={trackIndex.Count} midOnly={midOnlyCount} midOnlySkippedOffRest={midOnlySkippedOffRest}");
-            return new SampledDeployPoseList(result) { track = track };
+            var shaped = new SampledDeployPoseList(result);
+            shaped.tracks.Add(track);
+            return shaped;
+        }
+
+        /// <summary>
+        /// Appends one animation's samples to a part's list with its clip shape: a plain AddRange
+        /// copies the two end poses alone, and a clip that ends where it began then moves nothing.
+        /// </summary>
+        private static void AddSampledAnimation(
+            SampledDeployPoseList all,
+            List<(string path, Vector3 sPos, Quaternion sRot, Vector3 sScale,
+                Vector3 dPos, Quaternion dRot, Vector3 dScale)> states)
+        {
+            all.AddRange(states);
+            if (states is SampledDeployPoseList shaped) all.tracks.AddRange(shaped.tracks);
         }
 
         private static bool MovesBetweenEnds(Vector3[] p, Quaternion[] q, Vector3[] s)
@@ -253,11 +268,19 @@ namespace Parsek
             List<DeployableTransformState> resolved, List<string> resolvedPaths,
             Transform modelNodeTransform, string partName, uint persistentId, string moduleLabel)
         {
-            DeployPoseTrack track = (sampledStates as SampledDeployPoseList)?.track;
-            if (track == null) return;
+            if (!(sampledStates is SampledDeployPoseList list)) return;
+            for (int i = 0; i < list.tracks.Count; i++)
+                ApplyDeployPoseTrack(list.tracks[i], resolved, resolvedPaths,
+                    modelNodeTransform, partName, persistentId, moduleLabel);
+        }
 
+        private static void ApplyDeployPoseTrack(
+            DeployPoseTrack track, List<DeployableTransformState> resolved, List<string> resolvedPaths,
+            Transform modelNodeTransform, string partName, uint persistentId, string moduleLabel)
+        {
             int shaped = 0;
-            for (int i = 0; i < resolved.Count; i++)
+            // The mid-only transforms of an earlier track follow the resolved ones and have no path here.
+            for (int i = 0; i < resolvedPaths.Count; i++)
             {
                 if (!track.byPath.TryGetValue(resolvedPaths[i], out DeployPoseTrackEntry entry)) continue;
                 DeployableTransformState ts = resolved[i];

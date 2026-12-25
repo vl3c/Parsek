@@ -1375,6 +1375,19 @@ namespace Parsek.TestCommands
         // the ghost side (D.5)
         // =====================================================================================
 
+        /// <summary>1 mm, or about 0.06 degrees of a unit axis.</summary>
+        internal static bool PoseMoved(UnityEngine.Vector3 before, UnityEngine.Vector3 after)
+            => (after - before).sqrMagnitude > 1e-6f;
+
+        /// <summary>
+        /// Whether the ghost has what a deployable case shows. A tracker whose own clip moves
+        /// nothing on the real part (<paramref name="realPoseMoved"/> false: a lock that opens) has
+        /// no pose to sample, and its ghost shows the state by a tracker of its own.
+        /// </summary>
+        internal static bool DeployablePoseShown(
+            PartParityStateOption option, bool poseSampled, bool? realPoseMoved, bool ghostTracks)
+            => poseSampled || (option != null && option.Family == FamilyDeployable && realPoseMoved == false && ghostTracks);
+
         /// <summary>
         /// Whether a ghost represents the case's state after its prime, read-only from its own
         /// playback state: <c>no-info</c> (the engine built no info of the family for the part),
