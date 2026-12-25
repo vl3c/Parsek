@@ -1083,6 +1083,7 @@ namespace Parsek.Tests.Logistics
                 case nameof(Route.LoopUnitBuilderSignature):
                 case nameof(Route.LoopUnitTopologySignature):
                 case nameof(Route.LoopUnitStationReadingsEpoch):
+                case nameof(Route.LoopUnitInputsInPlace):
                 case nameof(Route.PendingCirclingFuel):
                 case nameof(Route.PendingRoomClaims):
                 case nameof(Route.JudgesLaunch):

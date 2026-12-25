@@ -126,7 +126,7 @@ namespace Parsek
                 {
                     for (int s = 0; s < ships.Count && anyHeld; s++)
                         if (ships[s].Launches.TryGetActive(currentUT, out long launch)
-                            && mission.StayedHome(ships[s].Launches.LaunchUT(launch), HeldLaunchTolerance(ships[s])))
+                            && mission.StayedHome(ships[s].Launches.LaunchUT(launch), HeldLaunchTolerance(ships[s], ships.Count)))
                             AddOwner(ref owners, ships[s].OwnerIndex);
                 }
                 else if (mission.WaitsForLaunch)
@@ -143,14 +143,21 @@ namespace Parsek
                 owners.Add(owner);
         }
 
-        // How far a held launch may have moved since it was held (a clock change on the way), and the share of the
-        // run length that caps it on a short run.
-        private const double HeldLaunchMatchSeconds = 60.0;
-        private const double HeldLaunchMatchSpanShare = 0.25;
+        /// <summary>
+        /// The share of the shorter of the step between two launches and the run: a launch moves by up to a lap
+        /// of its start station when that station is elsewhere on its orbit than when the launch was held, and by
+        /// hours when its path is searched again, always far less than a step.
+        /// </summary>
+        private const double HeldLaunchMatchShare = 0.25;
 
-        /// <summary>Launches of <paramref name="unit"/> this close are one. Pure.</summary>
-        internal static double HeldLaunchTolerance(in GhostPlaybackLogic.LoopUnit unit) =>
-            Math.Min(HeldLaunchMatchSeconds, HeldLaunchMatchSpanShare * (unit.SpanEndUT - unit.SpanStartUT));
+        /// <summary>A held launch and a launch of <paramref name="unit"/> this close are one: the launch times
+        /// are worked out again on every build. The unit of one of a flight's ships launches once in as many
+        /// steps as there are <paramref name="ships"/>. Pure.</summary>
+        internal static double HeldLaunchTolerance(in GhostPlaybackLogic.LoopUnit unit, int ships = 1)
+        {
+            double span = unit.SpanEndUT - unit.SpanStartUT, step = unit.CadenceSeconds / ships;
+            return HeldLaunchMatchShare * (step > 0.0 ? Math.Min(step, span) : span);
+        }
 
         /// <summary>
         /// Builds the LoopUnitSet for every looping Mission (one unit per Mission). Multiple Missions

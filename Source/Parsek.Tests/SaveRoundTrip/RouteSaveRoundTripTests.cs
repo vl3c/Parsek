@@ -48,7 +48,7 @@ namespace Parsek.Tests.SaveRoundTrip
                         "AutoExcludedNewIntervalKeys", "AutoExcludeTopologySignature",
                         "IntermediateStopRenderCache", "IntermediateStopRenderSignature",
                         "CachedLoopUnit", "LoopUnitBuilderSignature", "LoopUnitTopologySignature",
-                        "LoopUnitStationReadingsEpoch", "StayCutPlan", "StayCutPlanSignature",
+                        "LoopUnitStationReadingsEpoch", "LoopUnitInputsInPlace", "StayCutPlan", "StayCutPlanSignature",
                         "StayCutPlanMissingBody", "StayLoopCuts")
                     .NotPersisted("what the run length switch saw of the route's runs; a load must look again",
                         "StaySwitch")

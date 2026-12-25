@@ -678,6 +678,7 @@ namespace Parsek.Logistics
             route.LoopUnitBuilderSignature = null;
             route.LoopUnitTopologySignature = null;
             route.LoopUnitStationReadingsEpoch = 0;
+            route.LoopUnitInputsInPlace = null;
             route.PendingCirclingFuel = null;
             route.PendingRoomClaims = null;
             route.JudgesLaunch = false;

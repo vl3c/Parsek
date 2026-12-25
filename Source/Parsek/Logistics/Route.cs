@@ -548,6 +548,13 @@ namespace Parsek.Logistics
         public int LoopUnitStationReadingsEpoch;
 
         /// <summary>
+        /// Runtime-only (NOT serialized): what <see cref="CachedLoopUnit"/> was built from apart from where the
+        /// bodies and stations are, when every station of the route was in place; null when one was not. While
+        /// one is off its orbit and this still holds, the route keeps that unit's clock.
+        /// </summary>
+        internal string LoopUnitInputsInPlace;
+
+        /// <summary>
         /// Recorded dock UT lifted from the leaf (dock-child) recording's
         /// <c>RouteConnectionWindow.DockUT</c>. The loop clock fires delivery
         /// when it crosses this UT within the backing-mission span each cycle

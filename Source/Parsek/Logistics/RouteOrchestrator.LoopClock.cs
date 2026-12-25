@@ -524,6 +524,20 @@ namespace Parsek.Logistics
                 MissionCrossTreeDock.SuppressLogging = prevCrossTreeSuppress;
             }
 
+            string inputs = MissionLoopUnitBuilder.BuildSignature(
+                missionList, trees, committed, autoLoopIntervalSeconds, null, tbrMode, forceFaithful,
+                supersedes, EffectiveState.CurrentSupersedeStateVersion()) + "|" + topologySignature;
+            bool stationMoved = RouteStationOrbitGate.TryGetHold(route, mission.Id, out string moved, out _, out _);
+            if (KeepsClockInPlace(route.CachedLoopUnit, route.LoopUnitInputsInPlace, inputs, stationMoved))
+            {
+                unit = route.CachedLoopUnit.Value;
+                built = true;
+                ParsekLog.VerboseRateLimited(Tag, "loop-unit-station-moved-" + route.Id,
+                    $"ResolveLoopUnit: route {ShortIdForLog(route)} keeps the clock it had: {moved} " +
+                    $"at ut={currentUT.ToString("R", IC)}");
+            }
+            else
+                route.LoopUnitInputsInPlace = stationMoved ? null : inputs;
             route.CachedLoopUnit = built ? unit : (GhostPlaybackLogic.LoopUnit?)null;
             route.LoopUnitBuilderSignature = builderSignature;
             route.LoopUnitTopologySignature = topologySignature;
@@ -539,5 +553,17 @@ namespace Parsek.Logistics
                 $"tree={route.BackingMissionTreeId ?? "<null>"} at ut={currentUT.ToString("R", IC)}");
             return route.CachedLoopUnit;
         }
+
+        /// <summary>
+        /// While a station of a route to another planet is off its orbit the route holds, and the loop built then
+        /// is timed without that station: without the start station every window's path is another, its docks up
+        /// to a month earlier, and a dock still ahead would read as passed and its run as lost. So the route
+        /// keeps the clock it had, whatever else shaped it being the same, until the station is back. Pure.
+        /// </summary>
+        internal static bool KeepsClockInPlace(
+            GhostPlaybackLogic.LoopUnit? cached, string inputsInPlace, string inputs, bool stationMoved)
+            => stationMoved && cached.HasValue && cached.Value.IsReaim
+                && inputsInPlace != null
+                && string.Equals(inputsInPlace, inputs, StringComparison.Ordinal);
     }
 }

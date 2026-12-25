@@ -217,6 +217,7 @@ namespace Parsek.Logistics
             PassHeldLaunches(run, cycle);
             if (!IsStillToFly(run, cycle))
                 return;
+            ForgetHeldLaunch(run, launchUT);
             if (KeepsForTheLastRun(run, cycle, launchUT))
             {
                 HoldLaunch(route, new HeldLaunch { LaunchUT = launchUT, NotSent = true });
@@ -267,6 +268,15 @@ namespace Parsek.Logistics
             }
             HoldLaunch(route, new HeldLaunch { LaunchUT = launchUT, Hold = hold });
             route.RecordHold(told.Kind, told.Reason, told.Shortfall, currentUT);
+        }
+
+        // A launch held before that has moved past the clock since is checked again: the new answer stands.
+        private static void ForgetHeldLaunch(LoopRouteRun run, double launchUT)
+        {
+            List<HeldLaunch> held = run.Route.HeldLaunches;
+            double tolerance = HeldLaunchTolerance(run.Unit);
+            if (held?.RemoveAll(h => !h.Counted && Math.Abs(h.LaunchUT - launchUT) <= tolerance) > 0 && held.Count == 0)
+                run.Route.HeldLaunches = null;
         }
 
         private static void HoldLaunch(Route route, HeldLaunch held) =>
