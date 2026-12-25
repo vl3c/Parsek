@@ -25,10 +25,6 @@ namespace Parsek
         // The gap still changes a little until the ship is back on its own path.
         private const double LeaveGapShare = 0.9;
 
-        // Three tilted stations are in place together about once in ten windows: a wait docked at each of them would bring the next
-        // (todo SEVERAL-MOON-STATIONS-DOCKED-WAIT).
-        private const int MostStationsOfARoute = 2;
-
         // A route is not timed to stations that no window within so long finds together, about 20 Kerbin years.
         private const double LongestSearchSeconds = 20.0 * 9203545.0;
 
@@ -36,8 +32,8 @@ namespace Parsek
         /// The docks with stations in orbit round moons of another planet, for a flight that visits several of them; null for
         /// none. One that is not where the flight met it is read as recorded (<see cref="StationsAsFlown"/>): a loop goes on
         /// with a ghost of it, and a supply route holds and keeps its launches (<see cref="HoldByMoonStations"/>). A route sends
-        /// no ship that would miss one, so with more stations than <see cref="MostStationsOfARoute"/> it is not timed to them. Pure apart
-        /// from the reads of the stations.
+        /// no ship that would miss one, so it is not timed to stations that too few windows find together
+        /// (<see cref="MoonsArrivalAim.FindsAllStationsWithin"/>). Pure apart from the reads of the stations.
         /// </summary>
         private static StationsAtMoons ReadStationsAtMoons(in LaunchPlanRequest request)
         {
@@ -48,9 +44,6 @@ namespace Parsek
             List<StationLockFocus> flown = StationsAsFlown.DocksOf(
                 by.ReadTrip ?? by.Trip, by.Tree, by.MemberWindowByIndex, by.Committed);
             StationsAtMoons read = ReadStationsAtMoons(by, flown, out bool away);
-            if (read != null && !request.Settings.ReadsStationsAsFlown
-                && read.Stops.Select(s => s.Station).Distinct().Count() > MostStationsOfARoute)
-                return null;
             if (!away || request.Settings.ReadsStationsAsFlown)
                 return read;
             by = WithStationsInTheirRecordedPlace(by);

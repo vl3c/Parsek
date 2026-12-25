@@ -45,6 +45,8 @@ namespace Parsek.Tests.LoopRules
         private static readonly Dictionary<string, Stop[]> Flights = new Dictionary<string, Stop[]>
         {
             ["three"] = new[] { Pad, At("L", "Laythe", 70e3), At("V", "Vall", 20e3), At("T", "Tylo", 50e3) },
+            ["three level ones"] = new[] { Pad, Stop.Station("L", "Laythe", 70e3, 0.0), Stop.Station("V", "Vall", 20e3, 0.0), Stop.Station("T", "Tylo", 50e3, 0.0) },
+            ["three, one tilted"] = new[] { Pad, Stop.Station("L", "Laythe", 70e3, 0.0), Stop.Station("V", "Vall", 20e3, 0.0), Stop.Station("T", "Tylo", 50e3, 5.0) },
             ["two"] = new[] { Pad, At("L", "Laythe", 70e3), At("V", "Vall", 20e3) },
             ["orbit, then a station"] = new[] { Pad, Stop.Orbit("Laythe", 80e3, 2), At("V", "Vall", 20e3) },
             ["station, then an orbit"] = new[] { Pad, At("L", "Laythe", 70e3), Stop.Orbit("Vall", 50e3, 2) },
@@ -118,6 +120,8 @@ namespace Parsek.Tests.LoopRules
         // station out of its way.
         [Theory]
         [InlineData("three", false, 1)]
+        [InlineData("three level ones", true, 8)]
+        [InlineData("three, one tilted", true, 7)]
         [InlineData("two", false, 7)]
         [InlineData("orbit, then a station", false, 8)]
         [InlineData("station, then an orbit", false, 8)]
@@ -159,9 +163,9 @@ namespace Parsek.Tests.LoopRules
             Assert.True(all >= (route ? launches : meetAll), all + " launches meet all");
         }
 
-        // catches: a route timed to three stations, which seldom are in place together, so hardly a ship would leave.
+        // catches: a route timed to three stations in steep orbits, which seldom are in place together, so hardly a ship would leave.
         [Fact]
-        public void ARouteWithThreeStations_IsTimedToTheMoonsAlone()
+        public void ARouteWithThreeSteepStations_IsTimedToTheMoonsAlone()
         {
             LoopFlight l = Played(true, Flights["three"]);
             ReaimMissionPlan plan = l.Unit.ReaimPlan.Value;

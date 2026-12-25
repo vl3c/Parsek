@@ -268,10 +268,12 @@ namespace Parsek
             return meeting == null ? Math.Min(waitUnaimed(arrivalShiftSeconds), withinSeconds - stepSeconds) : meeting.WaitSeconds;
         }
 
-        // Fewer than so many windows with every station in place are none to fly by.
-        private const int FewestWindows = 2;
+        // Fewer than so many windows with every station in place are none to fly by. Of three stations or more, a third of
+        // the windows: when all of them are steeply tilted a route would send a ship about once in ten windows.
+        private const int FewestWindows = 2, PairOfStations = 2;
+        private const double ShareWithMoreStations = 1.0 / 3.0;
 
-        /// <summary>Whether windows within <paramref name="seconds"/> after the recorded flight, one every
+        /// <summary>Whether enough windows within <paramref name="seconds"/> after the recorded flight, one every
         /// <paramref name="windowSeconds"/>, find every station in place. It asks the geometry alone and not the launches of
         /// this unit, so every ship of a flight, and every build of it, gets the same answer.</summary>
         internal bool FindsAllStationsWithin(double seconds, double windowSeconds)
@@ -281,12 +283,14 @@ namespace Parsek
                 return false;
             if (everMet.TryGetValue((digestOfAll, windowSeconds), out bool known))
                 return known;
-            int found = 0;
-            for (double shift = windowSeconds; found < FewestWindows && shift <= seconds; shift += windowSeconds)
+            int left = (int)(seconds / windowSeconds), found = 0;
+            int needed = ways[0].Stations.Count <= PairOfStations ? FewestWindows
+                : Math.Max(FewestWindows, (int)Math.Ceiling(left * ShareWithMoreStations));
+            for (double shift = windowSeconds; found < needed && found + left >= needed; shift += windowSeconds, left--)
                 found += MeetingsIn(ways[0], shift).Count > 0 ? 1 : 0;
             if (everMet.Count >= AnswersKeptOfAll)
                 everMet.Clear();
-            return everMet[(digestOfAll, windowSeconds)] = found >= FewestWindows;
+            return everMet[(digestOfAll, windowSeconds)] = found >= needed;
         }
 
         /// <summary>The stations by their pid, with their numbers; null for a flight with none.</summary>

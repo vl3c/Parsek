@@ -3,7 +3,7 @@ id = "FFL-45-laythe-station-tylo-station-route"
 tier = "operator"
 # =====================================================================================
 # A SUPPLY ROUTE TO A STATION ROUND LAYTHE AND ONE ROUND TYLO DOCKS WITH BOTH, AND SENDS NO SHIP THAT WOULD MISS ONE.
-# AUTHORED 2026-12-25, not flown yet.
+# AUTHORED 2026-12-25, LIVE-PROVEN the same day on its first flight: 2026-12-25_1542 at 1cb38f1f65 (399 s).
 #
 # RULES (docs/dev/route-and-loop-rules.md, section 11; docs/dev/supply-routes-index.md, 5.4): the ship reaches Jool when both
 # moons and both stations are in place. A launch that cannot meet both stations is left out: no ship, no cargo, no missed run.
@@ -35,11 +35,11 @@ tier = "operator"
 #   2 explicit-UT waits only.                  3 dwells: 25 s at 10x and 1x at each dock.
 #   4 no years at warp: jumped from the pad, 15,000 s at 1000x before a dock. 5 no burn, no coast.
 #   6 fail fast: retry "none".                 7 windows: recordings, counters and tank reads exact.
-#   8 tier operator; expected wall about 600 s. 9 flight_efficiency.py owed after the first green flight.
+#   8 tier operator; measured wall 399 s.       9 flight_efficiency.py owed.
 # =====================================================================================
 description = "A supply route from the pad to a station round Laythe and one round Tylo (made-up flight, preset forged-kerbin-ground-laythe-tylo-stations): the first ship docks with both real stations and leaves 10 LiquidFuel at each, the second launch would miss the Tylo station and sends no ship, and the third brings its 10 to each again."
 instanceProfile = "stock-minimal"
-tags = ["FFL-45", "forged-flight", "logistics", "route", "route-delivery", "multi-stop", "inter-body", "re-aim", "station", "docking", "time-jump", "kerbin", "jool", "laythe", "tylo", "pending-flight"]
+tags = ["FFL-45", "forged-flight", "logistics", "route", "route-delivery", "multi-stop", "inter-body", "re-aim", "station", "docking", "time-jump", "kerbin", "jool", "laythe", "tylo", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/pad-runway-pair"
