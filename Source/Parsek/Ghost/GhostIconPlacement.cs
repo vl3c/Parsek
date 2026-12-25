@@ -367,8 +367,9 @@ namespace Parsek
         /// above the surface, or when the arc clip is computed this frame (the line then draws
         /// only the recorded window); else it is held off. A conic branch over a carrier orbit (map
         /// icons step 8) is <see cref="GhostStockLineRule.Carrier"/>, whatever the shape of the
-        /// carrier: it is never the path, so its line never shows. <paramref name="lineFadedOut"/>: the zoom fade has the
-        /// line at opacity 0, where stock's <c>DrawOrbit</c> returns before it recomputes the spline,
+        /// carrier: it is never the path, so its line never shows. <paramref name="lineFadedOut"/>: the zoom fade will have the
+        /// line at opacity 0 when stock draws this frame (its own step included, or the first frame of
+        /// a line that comes back is held off for nothing), where stock's <c>DrawOrbit</c> returns before it recomputes the spline,
         /// so a clip that would run on a drawn line does not run
         /// (<see cref="GhostStockLineRule.HeldFadedOut"/>).
         /// </summary>

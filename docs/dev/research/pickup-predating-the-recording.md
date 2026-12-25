@@ -11,6 +11,11 @@ recording in place, and the ordinary in-recording window path already covers it.
 count, which is the wrong-debit the design forbids. The evidence has to come from the
 window the PREVIOUS recording of the same vessel already holds.
 
+**Since 2026-12-25** the window of an EARLIER recording of the same docked stay
+(`RouteSplitStay.WindowsOfStay`) is asked first, over the whole stay: its dock to this undock
+(todo ROUTE-SPLIT-STAY-WINDOW-NEVER-CLOSED). The one-edge walk below answers only when no such
+window is found. Current rules: `docs/dev/dock-undock-recording-structure.md` 6.5.
+
 ## (a) Where the lookup runs
 
 At the undock bind, on the `ParsekFlight` side. `CreateSplitBranch`

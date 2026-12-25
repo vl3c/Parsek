@@ -4,9 +4,17 @@
 #              here only when its next launch leaves no room for one (step 7)
 # LeavingEdge  plan-one-launch-planner.md step 5.1: seconds a ship waits at the edge of the planet it leaves
 # EveryWindow  plan-one-launch-planner.md step 7: windows from one launch to the next, when the trip is longer than one
+burn-round-the-sun loop carrier-four-probes-jool-moons to Bop: FlightTime=69 EveryWindow=10
+burn-round-the-sun loop carrier-four-probes-jool-moons to Pol: FlightTime=70 EveryWindow=10
+burn-round-the-sun loop carrier-four-probes-jool-moons to Vall: FlightTime=71 EveryWindow=10
+burn-round-the-sun loop carrier-probe-bop to Bop: FlightTime=70 EveryWindow=7
+burn-round-the-sun loop carrier-probe-pol to Pol: FlightTime=72 EveryWindow=11
+burn-round-the-sun loop carrier-probe-vall to Vall: FlightTime=72 EveryWindow=3
 burn-round-the-sun loop kerbin-past-duna-vant: FlightTime=60
 burn-round-the-sun loop moho2-landing-stock: LeavingEdge=20519
 burn-round-the-sun route kerbin-ground-jool-station-eeloo-station: FlightTime=43
+fits-no-rule loop carrier-four-probes-jool-moons to Laythe: FlightTime=69 EveryWindow=10
+fits-no-rule loop carrier-probe-laythe to Laythe: FlightTime=72 EveryWindow=3
 fits-no-rule loop kerbin-duna-orbit-sun-orbit: EveryWindow=2
 fits-no-rule loop kerbin-duna-station-and-back: FlightTime=44
 fits-no-rule loop kerbin-eve-orbit-duna-ground-and-back: FlightTime=34

@@ -143,6 +143,8 @@ namespace Parsek.Logistics
                 $"predecessor={(havePredecessor ? predecessorRec.RecordingId : "<none>")} " +
                 $"predecessorWindows={(havePredecessor ? (predecessorRec.RouteConnectionWindows?.Count ?? 0) : 0)}");
 
+            List<RouteConnectionWindow> stayWindows =
+                WindowsOfStay(tree, undocked, undockUT, out Recording windowCarrier);
             bool bound = RouteProofCapture.TryBindStartDockedOriginAtUndock(
                 proof,
                 firstPids,
@@ -156,12 +158,14 @@ namespace Parsek.Logistics
                 undockUT,
                 undocked.RecordingId,
                 backgroundSideSnapshot: otherSnapshot,
-                recordingConnectionWindows: WindowsOfStay(tree, undocked, undockUT),
+                recordingConnectionWindows: stayWindows,
                 activeSideLiveVesselPid: firstLivePid,
                 activeSideLiveVesselGuid: firstLiveGuid,
                 predecessorConnectionWindows: havePredecessor ? predecessorRec.RouteConnectionWindows : null,
                 recordingStartUT: undocked.StartUT,
-                predecessorContext: havePredecessor ? predecessorRec.RecordingId : null);
+                predecessorContext: havePredecessor ? predecessorRec.RecordingId : null,
+                stayWindowRecordingId: windowCarrier != null && windowCarrier != undocked
+                    ? windowCarrier.RecordingId : null);
 
             if (bound)
                 undocked.MarkFilesDirty();
@@ -180,10 +184,12 @@ namespace Parsek.Logistics
         /// parts: the recording's own, else the ones of the nearest earlier leg of the stay that were
         /// open until this undock. Null when none. The start-docked origin bind reads them, because
         /// a leg after a split opens already docked and would read a delivery as an unknown pickup.
+        /// <paramref name="carrier"/> is the recording that holds them.
         /// </summary>
         internal static List<RouteConnectionWindow> WindowsOfStay(
-            RecordingTree tree, Recording undocked, double undockUT)
+            RecordingTree tree, Recording undocked, double undockUT, out Recording carrier)
         {
+            carrier = undocked;
             if (undocked?.RouteConnectionWindows != null && undocked.RouteConnectionWindows.Count > 0)
                 return undocked.RouteConnectionWindows;
             List<Recording> legs = CollectLegsBack(tree, undocked, out _);
@@ -192,8 +198,12 @@ namespace Parsek.Logistics
                 List<RouteConnectionWindow> open = legs[i].RouteConnectionWindows?.FindAll(
                     w => w != null && (!w.IsComplete || Math.Abs(w.UndockUT - undockUT) <= SameInstantSeconds));
                 if (open != null && open.Count > 0)
+                {
+                    carrier = legs[i];
                     return open;
+                }
             }
+            carrier = null;
             return null;
         }
 

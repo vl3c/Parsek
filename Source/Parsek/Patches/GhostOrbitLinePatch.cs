@@ -1630,10 +1630,55 @@ namespace Parsek.Patches
     /// <summary>
     /// Stock's protected <c>OrbitRendererBase.lineOpacity</c> (KSP 1.12.5: <c>family float32</c>),
     /// the zoom fade <c>DrawOrbit</c> returns on at 0 before it recomputes the spline. Resolved on
-    /// first use (never in a headless test that does not read it); a missing field reads unknown.
+    /// first use (never in a headless test that does not read it); a missing field reads unknown. The
+    /// pure half is stock's step of that fade, verbatim.
     /// </summary>
     internal static class StockLineOpacity
     {
+        /// <summary>
+        /// PURE: stock's <c>SplineOpacityUpdate</c> opacity step, verbatim (decompiled KSP 1.12.5):
+        /// strictly inside (lower, upper) with the opacity under 1, it rises by 0.25 per second,
+        /// capped at 1; otherwise a positive opacity falls by 0.25 per second, floored at 0.
+        /// </summary>
+        internal static float NextStep(
+            float opacity, float ratio, float lower, float upper, float deltaTime)
+        {
+            if (ratio > lower && ratio < upper && opacity < 1f)
+                return Math.Min(1f, opacity + 0.25f * deltaTime);
+            if (opacity > 0f)
+                return Math.Max(0f, opacity - 0.25f * deltaTime);
+            return opacity;
+        }
+
+        /// <summary>
+        /// PURE: stock's <c>getCamVsSmaRatio</c> for a length: the map camera distance over the
+        /// length in scaled space, 0 for a NaN.
+        /// </summary>
+        internal static float CamVsLengthRatio(
+            double cameraDistance, double length, double inverseScaleFactor)
+        {
+            double ratio = cameraDistance / (Math.Abs(length) * inverseScaleFactor);
+            return double.IsNaN(ratio) ? 0f : (float)ratio;
+        }
+
+        /// <summary>
+        /// PURE: the opacity stock's <c>SplineOpacityUpdate</c> leaves for the line it is about to
+        /// draw on an orbit of <paramref name="length"/> (decompiled KSP 1.12.5): 1 when focused,
+        /// else one step from <paramref name="opacity"/>, with ratio 0 for an orbit it does not
+        /// render from here.
+        /// </summary>
+        internal static float PredictOpacityAtDraw(
+            float opacity, bool isFocused, bool renderable, double cameraDistance, double length,
+            double inverseScaleFactor, float lower, float upper, float deltaTime)
+        {
+            if (isFocused)
+                return 1f;
+            float ratio = renderable
+                ? CamVsLengthRatio(cameraDistance, length, inverseScaleFactor)
+                : 0f;
+            return NextStep(opacity, ratio, lower, upper, deltaTime);
+        }
+
         private static class Holder
         {
             internal static readonly AccessTools.FieldRef<OrbitRendererBase, float> Ref = Resolve();
@@ -1669,6 +1714,32 @@ namespace Parsek.Patches
             {
                 return false;
             }
+        }
+
+        /// <summary>
+        /// The opacity the line will have when stock draws it this frame on <paramref name="orbit"/>:
+        /// the value now carried through stock's own step
+        /// (<see cref="PredictOpacityAtDraw"/>). The value now belongs to the
+        /// last frame's orbit: a ghost that leaves a moon carries that orbit's 0 onto the planet's.
+        /// The value now when the map camera cannot be read; false when the opacity cannot.
+        /// </summary>
+        internal static bool TryPredictAtDraw(OrbitRendererBase renderer, Orbit orbit, out float opacity)
+        {
+            if (!TryRead(renderer, out opacity))
+                return false;
+            MapObject target = PlanetariumCamera.fetch != null ? PlanetariumCamera.fetch.target : null;
+            if (orbit == null || orbit.referenceBody == null || target == null || MapView.MapCamera == null)
+                return true;
+            CelestialBody looksAt = target.celestialBody != null
+                ? target.celestialBody
+                : target.orbit?.referenceBody;
+            bool landed = renderer.vessel != null && renderer.vessel.LandedOrSplashed;
+            opacity = PredictOpacityAtDraw(opacity, renderer.isFocused,
+                looksAt != null && renderer.IsRenderableOrbit(orbit, looksAt),
+                MapView.MapCamera.Distance, landed ? orbit.referenceBody.Radius : orbit.semiMajorAxis,
+                ScaledSpace.InverseScaleFactor,
+                renderer.lowerCamVsSmaRatio, renderer.upperCamVsSmaRatio, Time.deltaTime);
+            return true;
         }
 
         /// <summary>The renderer's line opacity; false when it cannot be read.</summary>

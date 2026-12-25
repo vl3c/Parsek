@@ -106,6 +106,8 @@ namespace Parsek
                 laterRow = GhostPlaybackLogic.HasLaterSameVesselRow(unit, trajectories, i, memberEndUT,
                     idx => IsUnitMemberHiddenByStationApproach(u, idx, nowUT, loopUT));
             }
+            // Its later row may be drawn with another ship of the flight: one lets the other go, and the vessel goes on there.
+            laterRow |= currentLoopUnits.GoesOnWithAnotherShip(unit, i, trajectories, memberEndUT);
             bool lineOver = GhostPlaybackLogic.IsWatchedUnitLineOver(
                 decision, hiddenForDescentHandoff, spanLoopUT, memberEndUT, laterRow, hiddenByStation);
             bool handoffPending = lastUnitSelection.TryGetValue(unit.OwnerIndex, out var sel) && sel.handoffFrom == i;
