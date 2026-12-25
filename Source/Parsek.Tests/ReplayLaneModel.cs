@@ -80,6 +80,8 @@ namespace Parsek.Tests
             if (all.Ships != null && all.Ships.TryGet(Unit.OwnerIndex, out GhostPlaybackLogic.FlightShips ships))
                 for (int ship = 1; ship < ships.Count; ship++)
                     FurtherShips.Add(new ReplayLaneModel(this, ship, ships[ship]));
+            foreach (GhostPlaybackLogic.LoopUnit parted in Unit.Parted)
+                FurtherShips.Add(new ReplayLaneModel(this, FurtherShips.Count + 1, parted));
         }
 
         /// <summary>Has the map show this unit, a route's over the same flight, in place of the loop's own.</summary>
@@ -92,7 +94,8 @@ namespace Parsek.Tests
             GhostMapPresence.NoteMapLoopUnits(Units);
         }
 
-        /// <summary>The further ships of a flight that leaves at every window, each on rows of its own.</summary>
+        /// <summary>The further ships of a flight that leaves at every window, each on rows of its own, and those that part from
+        /// the first on the way and fly on by themselves.</summary>
         internal readonly List<ReplayLaneModel> FurtherShips = new List<ReplayLaneModel>();
         private readonly int ship;
 
@@ -206,6 +209,15 @@ namespace Parsek.Tests
                     break;
                 best.AddRange(onward);
                 flownBy.AddRange(rows.Except(before).ToList());
+            }
+            // A ship that others part from may have been let go itself: until then it is the one that carried it.
+            if (Unit.Parted.Count > 0 && flownBy.Count > 0)
+            {
+                List<int> own = flownBy;
+                double letGo = Committed[own[0]].StartUT;
+                List<Edge> carried = MostEdges(Unit.MemberIndices.Except(own), out List<int> rows);
+                best.InsertRange(0, carried.Where(e => e.UT < letGo));
+                flownBy = rows.Where(r => Committed[r].StartUT < letGo).Concat(own).ToList();
             }
             return best;
         }

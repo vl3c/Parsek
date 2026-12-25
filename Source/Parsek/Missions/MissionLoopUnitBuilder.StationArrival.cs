@@ -195,7 +195,7 @@ namespace Parsek
         private static bool IsPassedBefore(in LaunchPlanRequest request, string planet, string moon, double meetUT)
         {
             double[] crossings = MoonTrip.ReadNear(
-                DrawnFrom(double.NegativeInfinity, request.MemberWindowByIndex, request.Committed, new List<Recording>(), request.MemberIndices),
+                MoonTripPieces.DrawnFrom(double.NegativeInfinity, request.MemberWindowByIndex, request.Committed, new List<Recording>(), request.MemberIndices),
                 planet, moon).CrossingUTs;
             return crossings.Length > 0 && crossings.Length % 2 == 0 && crossings[crossings.Length - 1] < meetUT;
         }
@@ -344,7 +344,7 @@ namespace Parsek
                 reason = "the flight comes down to that moon too";
                 return null;
             }
-            MoonArrivalAim aim = AimAtTheMoon(planet, moon, arrivalUT,
+            MoonArrivalAim aim = MoonArrivalAim.AimAtTheMoon(planet, moon, arrivalUT,
                 toStation ? MoonArrivalAim.MoonPart.StaysWithStation
                     : touched.Contains(moon) ? MoonArrivalAim.MoonPart.TurnsWithGround : MoonArrivalAim.MoonPart.TurnsWithPath,
                 request.MemberWindowByIndex, request.Committed, unit.LoopRiders, request.MemberIndices, request.Bodies, out reason);
@@ -352,7 +352,7 @@ namespace Parsek
                 return null;
             if (toStation)
                 aim.MetLaterBy = (laterSeconds, psi) => laterSeconds;
-            List<MoonTrip.Piece> pieces = DrawnFrom(
+            List<MoonTrip.Piece> pieces = MoonTripPieces.DrawnFrom(
                 arrivalUT, request.MemberWindowByIndex, request.Committed, unit.LoopRiders, request.MemberIndices);
             double atMoonUT = MoonTrip.ReadNear(pieces, planet, moon).CrossingUTs[0];
             double undockUT = stay.UndockUTs.FindLast(ut => ut > stay.DockUT && ut <= atMoonUT);
@@ -493,7 +493,7 @@ namespace Parsek
             else if (next != null)
                 wait = AimFromTheStation(
                     request, unit, new NextStationAim(next, read.Match.PeriodSeconds, next.Lap.Eccentricity),
-                    DrawnFrom(unit.RecordedArrivalUT, request.MemberWindowByIndex, request.Committed, unit.LoopRiders, request.MemberIndices),
+                    MoonTripPieces.DrawnFrom(unit.RecordedArrivalUT, request.MemberWindowByIndex, request.Committed, unit.LoopRiders, request.MemberIndices),
                     stay, undockUT, lap, holdSeconds, firstShiftSeconds, out why);
             if ((next != null || why != null) && !SuppressLogging)
                 ParsekLog.InfoRateLimited("Reaim", "next-station|" + request.Mission.Id + "|" + why,

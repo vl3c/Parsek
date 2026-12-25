@@ -65,8 +65,8 @@ The ship's recorded orbits are walked once and give, in order, piece, arc, piece
   is stretched; nothing else hangs on it. A stay at that first planet is as recorded.
 
 The ship may have come with another: a stage that flies home from Duna has the flight there before it, and the one it left
-stays in its piece, though its recording goes on. Refused, with one log line, and played as today: two ships of the mission that are on the arcs
-at once (coverage case 3, line 9), a dock that "Docks" below leaves out, a piece whose edges cannot be read, a cross-tree partner, "faithful" loops.
+stays in its piece, though its recording goes on. A ship that goes its own way round the Sun from a split on is a flight of its own ("Ships that split up" below).
+Refused, with one log line, and played as today: a dock that "Docks" below leaves out, a piece whose edges cannot be read, a cross-tree partner, "faithful" loops.
 
 ### Docks
 
@@ -130,6 +130,34 @@ Coverage case 2: such a station is timed like a planet (`TourStationVisit`, `Tou
 - **Left out**: a flight that starts in an orbit round the Sun and goes to such a station and no planet (`starts-round-the-sun`), two
   such stations in one visit (`a-station-and-more-in-one-piece`), docked time taken out by a route's Trim. A station that passes
   just outside Kerbin's sphere (about 13.25 million km up) gets no launch.
+
+### Ships that split up
+
+Coverage case 3, line 9; rules file section 14, point 9. Loops only: a route flies one ship at a time (`OneShipAtATime`) and refuses.
+
+- **One plan for each ship** (`MissionTour.Ships`, `TourShip`). The first ship's plan begins with the mission. Every other one's begins where it
+  leaves the ship it came with (`PartsUT`, `PartsFrom`), which may itself have left another. What it flew before its own record begins is
+  read from the other one's orbits (`TourParting.AlongWith`), so a burn made in that time is seen as a burn.
+- **Where it begins in a launch is given** (`TourParting.From`). Round the Sun its first piece is a point on the other ship's way in that launch, a
+  piece without gravity like a station round the Sun (`TourPlan.StartsAtThePoint`); near a planet it is the rest of the other ship's piece, turned as that
+  one. From there its search has only the lengths of its arcs and the turns of its pieces to choose.
+- **A burn soon after the split** belongs to the point (`TakeTheBurn`), as a burn soon after the edge of a planet belongs to that planet's piece (next).
+- **One launch for all** (`TourLaunches`): the first ship's launches are gone through in order and the first is taken in which every ship fits. After
+  24 of them, or the years of the search, the cheapest is taken.
+- **At a split nothing moves** (`TourPartings`): no lap is cut across it, no stay is made longer or shorter there, a pass where a ship was let go is not
+  left out, and what a ship meets near the planet before it leaves it (ground, moons) is a tie of the piece both fly.
+- **A clock for each ship.** Each has a `LoopUnit` with its own span and cuts (`LoopUnit.Parted`); the launch number is the same in all.
+  `FlightOwnerIndex` says they are one flight: the camera goes on with the carrier when that is in the other unit, and a row that ended is not the end of its ship
+  while the ship is drawn there.
+- **Left out**: `ships-part-and-dock-again`, `parts-where-the-first-ship-does-not-go`.
+
+**A burn long after the edge** (`TourBurns`, `TourLeadOut`): a ship that leaves Kerbin slowly and burns for Jool within 10 degrees of its lap round the Sun
+flies up to that burn with Kerbin's piece, turned with it, and the arc begins after the burn. A burn counts from 250 m/s.
+
+**The last moon** (`TourMoonAim`): a last piece that only a moon on a tilted or stretched orbit ties to a time meets it with aimed coasts, by the rules of a flight to such a
+moon (`MoonArrivalAim`, `MoonBends`). The coast after it is aimed back at the recorded path only where something hangs on it. A ship that coasts to the end of its
+record in less than a lap goes free (`MoonBend.GoesFree`): that burn cost up to 690 m/s after Pol and left one launch in three.
+No coast leads into the planet's ground or air, unless the ship itself flew that low (`MoonBend.GroundRadius`).
 
 ## 2. The search, once per launch
 

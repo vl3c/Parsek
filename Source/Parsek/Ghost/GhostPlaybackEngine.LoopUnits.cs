@@ -1568,6 +1568,14 @@ namespace Parsek
                 }
             }
 
+            // Not in this unit: the vessel may go on with another ship of the flight, which has a unit of its own.
+            if (hasWatched && !liveMatchesWatched && currentLoopUnits.TryGetUnitForMember(watchedIndex, out GhostPlaybackLogic.LoopUnit own) && own.OwnerIndex == unit.OwnerIndex
+                && currentLoopUnits.FindLiveWithAnotherShip(unit, watchedIndex, trajectories, currentUT) is int elsewhere)
+            {
+                liveMemberIdx = elsewhere;
+                liveMatchesWatched = true;
+            }
+
             // Is the watched member rendering this frame (for the retarget transition)? Use the
             // TRIMMED member window so this matches the actual render decision (a trimmed watched
             // member is "not rendering" once the shared clock leaves its trimmed window, even if it
@@ -1763,12 +1771,13 @@ namespace Parsek
                 && spanLoopUT >= held.DockedHoldEndUT
                 && IsLiveMember(unit, trajectories, held.DockedHoldNextIndex, spanLoopUT, currentUT))
                 return held.DockedHoldNextIndex;
-            if (ResolveWatchedBranchContinuation == null || isInInterCycleTail || members == null
+            if (ResolveWatchedBranchContinuation == null || members == null
                 || watchedIndex < 0 || Array.IndexOf(members, watchedIndex) < 0)
                 return -1;
 
             return ResolveWatchedBranchContinuation(watchedIndex, idx =>
-                IsLiveMember(unit, trajectories, idx, spanLoopUT, currentUT));
+                !isInInterCycleTail && IsLiveMember(unit, trajectories, idx, spanLoopUT, currentUT)
+                || currentLoopUnits.IsLiveWithAnotherShip(unit, idx, trajectories, currentUT));
         }
 
         private bool IsLiveMember(

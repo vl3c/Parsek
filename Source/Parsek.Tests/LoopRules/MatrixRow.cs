@@ -217,7 +217,5 @@ namespace Parsek.Tests.LoopRules
         // (re-aimed-unit) and not on a loop whose copies overlap (overlapping-copies).
         internal const string BaseStay = "ROUTE-DOCKED-TIME-IN-RUN";
         internal const string DockedWaits = "SEVERAL-MOON-STATIONS-DOCKED-WAIT";
-        // A probe let go on the way to another planet: its way and the carrier's are not read as one flight, and nothing times it.
-        internal const string LetGoOnTheWay = "LOOP-PROBES-LET-GO-ON-THE-WAY-MISS-THEIR-MOONS";
     }
 }

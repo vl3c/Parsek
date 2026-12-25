@@ -25,6 +25,10 @@ namespace Parsek
         /// <summary>What of each member the launches draw, where that is less than the mission shows of it; null
         /// otherwise.</summary>
         public Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> MemberWindows;
+        /// <summary>The ships that part from this flight's and go their own way round the Sun, each on a unit of its own; null
+        /// for none. The unit of the first ship then holds no recording of theirs and ends with its own last.</summary>
+        public List<PartedShip> Parted;
+        public double SpanEndUT = double.NaN;
         /// <summary>The launches round one planet, one by one; null for an even cadence.</summary>
         public MissionRelaunchSchedule RelaunchSchedule;
         public bool ScheduleRejectedForOverlap;
@@ -61,6 +65,15 @@ namespace Parsek
         public EarlyLaunch LaunchHold = EarlyLaunch.None;
         public DescentWait Descent = DescentWait.None;
         public ReserveClock Unreserved = ReserveClock.None;
+
+        internal sealed class PartedShip
+        {
+            public int[] MemberIndices;
+            public Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> MemberWindows;
+            /// <summary>From where it parts to the end of its last recording.</summary>
+            public double SpanStartUT, SpanEndUT;
+            public MissionRelaunchSchedule RelaunchSchedule;
+        }
 
         /// <summary>Each launch leaves early enough that the ground is where it was, and waits the
         /// difference out before the edge of the launch planet's space

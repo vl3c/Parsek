@@ -255,8 +255,17 @@ RP_SIDECAR_BY_PRESET = {
     "outer-planets": None,
 }
 INJECTION_PRESETS = tuple(RP_SIDECAR_BY_PRESET)
-# The tree of every `forged-<flight>` preset (ForgeWriter names it), in the save as the product writes it.
+# The tree of a `forged-<flight>` preset (ForgeWriter names it), in the save as the product writes it.
 FORGED_TREE_TOKEN = "treeName = Forged ship"
+
+
+def forged_tree_token(preset):
+    """The tree line of a forged preset. A flight of several ships (ForgeWriter.WriteShips, ProbesToJool)
+    names its tree after the flight."""
+    if preset.startswith("forged-carrier-"):
+        return "treeName = " + preset[len("forged-"):]
+    return FORGED_TREE_TOKEN
+
 
 # Presets whose subject is METADATA-ONLY: a RECORDING_TREE authored as a ConfigNode, whose
 # recordings carry no trajectory and so get no sidecar at all (they load as the #422
@@ -2253,11 +2262,11 @@ def _inject_postcondition_missing(save_dir: str, preset: str) -> List[str]:
         # The sidecars are written before the save, so they do not prove that the save holds the flight.
         try:
             with open(os.path.join(save_dir, "persistent.sfs"), "r", encoding="utf-8", errors="replace") as fh:
-                has_flight = FORGED_TREE_TOKEN in fh.read()
+                has_flight = forged_tree_token(preset) in fh.read()
         except OSError:
             has_flight = False
         if not has_flight:
-            missing.append("persistent.sfs carrying %s" % FORGED_TREE_TOKEN)
+            missing.append("persistent.sfs carrying %s" % forged_tree_token(preset))
     rp_id = RP_SIDECAR_BY_PRESET.get(preset)
     if rp_id:
         # The point quicksave is stored plain (<rpId>.sfs) or compressed

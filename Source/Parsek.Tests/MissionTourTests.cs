@@ -211,7 +211,8 @@ namespace Parsek.Tests
         // The recording of a carrier goes on when a ship leaves it by a decoupler, here to the end of the mission.
         [Theory]
         [InlineData("Duna", null)]
-        [InlineData("Sun", MissionTour.ReasonTwoShips)]
+        // Straight from low over Duna onto an orbit round the Sun: a way of its own that no edge leads to.
+        [InlineData("Sun", TourPlan.ReasonEdge)]
         public void AShipThatGoesOnAfterTheOtherLeft_IsNotPartOfTheWayHome(string where, string why)
         {
             MissionTour whole = Read(Forged("kerbin-duna-and-back"), out _);
@@ -339,14 +340,14 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void TwoShipsRoundTheSunAtOnce_AreRefused()
+        public void ASecondShipRoundTheSun_ThatNeverLeftAPlanet_RefusesTheMission()
         {
             LoopFlight f = Forged("kerbin-duna-and-back");
             MissionTour whole = Read(f, out _);
             var along = new Recording { RecordingId = "along" };
             along.OrbitSegments.Add(whole.Plan.Recorded.Last(s => s.bodyName == "Sun"));
             Assert.Null(ReadCutInTwo(f, r => r.StartUT < whole.Plan.Pieces[1].EntryUT + 1.0, out string reason, along));
-            Assert.Equal(MissionTour.ReasonTwoShips, reason);
+            Assert.Equal(TourPlan.ReasonEdge, reason);
         }
 
         [Fact]
