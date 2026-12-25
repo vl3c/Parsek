@@ -55,6 +55,35 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void StockConstrainPosition_CopiesWhatItsFlagsSay_OntoEveryMover()
+        {
+            // B9 Aerospace's F119 plates: rotation only. The second module has stock's defaults.
+            var part = new ConfigNode("PART");
+            ConfigNode plates = part.AddNode("MODULE");
+            plates.AddValue("name", "FXModuleConstrainPosition");
+            plates.AddValue("matchRotation", "true");
+            plates.AddValue("matchPosition", "false");
+            AddConstraint(plates, "CONSTRAINFX", "moversName", "plate1_holder", "lookatfx_target1");
+            AddConstraint(plates, "CONSTRAINFX", "moversName", "plate2_holder", "lookatfx_target2");
+            ConfigNode both = part.AddNode("MODULE");
+            both.AddValue("name", "FXModuleConstrainPosition");
+            AddConstraint(both, "CONSTRAINFX", "moversName", "mover", "target");
+
+            List<GhostVisualBuilder.TransformConstraintSpec> specs =
+                GhostVisualBuilder.ParseTransformConstraints(part);
+
+            Assert.Equal(4, specs.Count);
+            Assert.Equal(GhostTransformConstraintKind.CopyRotation, specs[0].kind);
+            Assert.Equal("plate1_holder", specs[0].moverName);
+            Assert.Equal("lookatfx_target1", specs[0].targetName);
+            Assert.False(specs[0].isLocal);
+            Assert.Equal("plate2_holder", specs[1].moverName);
+            Assert.Equal(GhostTransformConstraintKind.CopyPosition, specs[2].kind);
+            Assert.Equal(GhostTransformConstraintKind.CopyRotation, specs[3].kind);
+            Assert.All(specs, s => Assert.True(s.allMovers));
+        }
+
+        [Fact]
         public void WheelLinkage_ReadsCopyKindsTheirMoverKeysAndIsLocal_InNodeOrder()
         {
             var part = new ConfigNode("PART");

@@ -45,6 +45,44 @@ namespace Parsek.Tests
             Assert.Equal(v2.z, nv2.z);
         }
 
+        // Random arcs of every angle and both ways round, from far faster than an escape to almost a whole turn.
+        // catches: SolveFast on another conic than Solve, or without an answer where that has one.
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void SolveFast_FindsTheConicSolveFinds(bool withNormal)
+        {
+            var rng = new System.Random(7);
+            int solved = 0;
+            for (int k = 0; k < 20000; k++)
+            {
+                double angle = 2.0 * System.Math.PI * rng.NextDouble(), size = System.Math.Pow(10.0, 1.6 * rng.NextDouble() - 0.8);
+                var r1 = new Vector3d(10000.0, 0.0, 0.0);
+                var r2 = new Vector3d(System.Math.Cos(angle), System.Math.Sin(angle), 0.4 * rng.NextDouble() - 0.2) * (10000.0 * size);
+                double tof = System.Math.Sqrt(1e12 * System.Math.Pow(1.0 + size, 3.0) / MuEarthKm) * System.Math.Pow(10.0, 2.5 * rng.NextDouble() - 1.5);
+                Vector3d normal = withNormal ? new Vector3d(0.05, -0.03, 1.0) : Vector3d.zero;
+                if (!UvLambert.Solve(MuEarthKm, r1, r2, tof, k % 4 != 0, normal, out Vector3d v1, out Vector3d v2))
+                    continue;
+                solved++;
+                Assert.True(UvLambert.SolveFast(MuEarthKm, r1, r2, tof, k % 4 != 0, normal, out Vector3d f1, out Vector3d f2), "arc " + k + " has no fast answer");
+                double off = System.Math.Max((f1 - v1).magnitude / v1.magnitude, (f2 - v2).magnitude / v2.magnitude);
+                Assert.True(off < 1e-8, "arc " + k + " is off by " + off.ToString("E2", CultureInfo.InvariantCulture));
+            }
+            Assert.True(solved > 15000, "solved " + solved);
+        }
+
+        // catches: a fast solve that answers where there is no arc.
+        [Fact]
+        public void SolveFast_OfNoArc_ReturnsFalse()
+        {
+            var r = new Vector3d(7000.0, 0.0, 0.0);
+            var other = new Vector3d(0.0, 8000.0, 1000.0);
+            Assert.False(UvLambert.SolveFast(MuEarthKm, r, 2.0 * r, 2000.0, true, Vector3d.zero, out _, out _));
+            Assert.False(UvLambert.SolveFast(MuEarthKm, r, other, 0.0, true, Vector3d.zero, out _, out _));
+            Assert.False(UvLambert.SolveFast(MuEarthKm, r, other, double.NaN, true, Vector3d.zero, out _, out _));
+            Assert.False(UvLambert.SolveFast(MuEarthKm, Vector3d.zero, other, 2000.0, true, Vector3d.zero, out _, out _));
+        }
+
         [Fact]
         public void Solve_SolvedVelocity_PropagatesBackToTarget()
         {

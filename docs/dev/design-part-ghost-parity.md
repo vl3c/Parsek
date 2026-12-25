@@ -410,7 +410,7 @@ proof that the instrument sees what it claims to.
 | `ctl-ghost-rot90` | `mk1pod.v2` (hatch and ladder: no rotational symmetry), ghost rotated 90 deg about +Y | fails `side-a` / `side-b` on shape |
 | `ctl-ghost-flip` | `mk1pod.v2`, ghost rotated 180 deg about +X | fails every view |
 | `ctl-ghost-missing-mesh` | `fuelTankSmallFlat` with a small cube planted on the REAL part's +X face (the ghost lacks it) | fails on the local-defect measures (6) while whole-image IoU stays above 0.99, and the structure lists a rendered mesh missing on the ghost |
-| `ctl-wrong-skin` | a stock part with a colour-only variant (chosen at run time, FGV's `ChooseColourVariant`), ghost built from a snapshot naming another variant | fails on colour with IoU near 1 |
+| `ctl-wrong-skin` | a stock part with a colour-only variant (chosen at run time, FGV's `ChooseColourVariant`; the first of `WrongSkinCandidates` whose two skins show the same objects, as Ven's Stock Revamp ships skins with another model), ghost built from a snapshot naming another variant | fails on colour with IoU near 1 |
 
 The missing-mesh control plants a DETERMINISTIC defect. Four flights on 2026-11-21 tried to hide a
 small mesh of a stock part's ghost and showed that stock still parts carry no separable small
@@ -1934,8 +1934,10 @@ BUILT (S4, `harness/lib/partparity.py`; Python only, no flight). What the judge 
   - Spin rule (`spin-phase`, todo PARTPARITY-SPIN-PHASE). A running loop is not phase-locked to
     the live one, so a still catches the two at different angles. For a state or FX case of a
     part in `SPIN_TRANSFORMS` (by the sidecar's `part`, lower case: `orbitalscanner` ->
-    `Scanner_Body` (ReStock) and `scanner/scanner` (stock), `turbofansize2` -> `FanCone`, `FanBlades`), on a route whose ghost outcome is
-    `applied` (the ghost runs the loop; `no-info` is the flag's finding), the rule applies when the route
+    `Scanner_Body` (ReStock) and `scanner/scanner` (stock), `turbofansize2` -> `FanCone`, `FanBlades`; B9's two jet pods -> `fan_holder`; `sxtvtolturbofan` ->
+    `spinJETVTOL3`; `sxtnk12m` -> `propHub`, `propHub1`), on a route whose ghost outcome is
+    `applied` (the ghost runs the loop; `no-info` is the flag's finding) or that an engine without
+    exhaust names (below), the rule applies when the route
     has at least one transform entry and every entry is a renderer under a spinning transform
     (a `/` segment of its key, as the canopy's), `scaleDeltaPct <= 1.0`, and an entry that moved
     over 1 mm also turned over 0.5 deg. The turn and the move are not bounded (the spin carries a
@@ -1951,6 +1953,13 @@ BUILT (S4, `harness/lib/partparity.py`; Python only, no flight). What the judge 
   `light-not-shown:<route>` is added in its place (the viewer's state-flag filter lists it). The
   KV pods (the ablator char owns the window), the `NoTunnel` service modules (the variant hides
   every emissive material) and the modded `telescopicLadderBay` (no `Light`) are the cases seen.
+- Engines without exhaust (`no-exhaust:<route>`, todo B9-SXT-VEN-PARTS). A propeller has no flame
+  or smoke, so its ghost carries no exhaust info and its route reads `no-info` while its blades and
+  disc turn. A `plume` case where neither side drew anything at a reached state (the
+  `fx-no-real-effect` stand-down's rule), whose real part emitted no particle, and whose FX
+  structure lists nothing missing on the ghost is not applicable on such a route: the same two
+  flags are dropped and the report-only `no-exhaust:<route>` is added. An effect the real part
+  holds and does not show here (a plume that needs vacuum) is listed as missing, so its flag stands.
 - Press proof (a writer contradiction, design decision of S4): on a case whose setup is not a
   fault (`ok`, `still-animating`), a state case must carry a `stateProof` with a non-null
   `action`, and any proof with a non-null `action` must read `actionResult == "invoked"` and
@@ -6900,7 +6909,7 @@ subject) and the slow control on `airbrake1` (below), each judged RELATIVE to it
 
 | Control | Subject and change | Required |
 | --- | --- | --- |
-| `ctl-motion-real-vs-real` | two `longAntenna` in one wave, pressed in the same frame; copy B's live frames stand in for the ghost rows (same index; no matched row) | both copies' curves agree: `|lagS|` at most one frame interval or 0.02 T, `|durationRatio - 1| <= 0.05`, `curveShapeDev <= 0.05`; frame 0 and the last frame within the real-vs-real allowance of 4.5. This is the timing noise floor of the live capture. |
+| `ctl-motion-real-vs-real` | two of one antenna in one wave (the first of `RealVsRealCandidates` with a stock model: `longAntenna`, else `commDish`), pressed in the same frame; copy B's live frames stand in for the ghost rows (same index; no matched row) | both copies' curves agree: `|lagS|` at most one frame interval or 0.02 T, `|durationRatio - 1| <= 0.05`, `curveShapeDev <= 0.05`; frame 0 and the last frame within the real-vs-real allowance of 4.5. This is the timing noise floor of the live capture. |
 | `ctl-motion-ghost-slow` | `airbrake1`, a START-marked family: its event marks the start of stock's motion, so the ghost's transition starts at the event and runs its built clip. The normal case plus a second event route whose built deploy info has its clip length doubled (the rig's own ghost instance, after the build; no production code changes). Not `longAntenna`: an END-marked family plays its motion over [event UT - motion, event UT] with the motion time stamped from the clip at build (#2838, `GhostPlaybackLogic.DeployMotionEnd.cs`), so a doubled clip after the build changes nothing and a doubled motion time moves the start before the press | `durationRatio(slow) / durationRatio(normal)` in [1.9, 2.1], the onset unchanged within one frame interval, the slow route failing on duration while its last frame passes the P6 end-state rules: an end-state comparison cannot see it, the motion judge does |
 | `ctl-motion-ghost-late` | the normal case plus a second event route with every polled event moved 1.0 s later | `lagS(late) - lagS(normal)` in [0.98, 1.02] s (exact by construction: the ghost is posed at the real frames' UTs), `durationRatio` unchanged within 0.02; the late route failing on lag only when the 1.0 s shift is past that motion's lag fail line, `max(0.5 s, 0.25 T_real)`, i.e. for T_real under 4 s, since a longer real motion holds a 1 s lag inside its line and the relative requirement is then the whole test |
 

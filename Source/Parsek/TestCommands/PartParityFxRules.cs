@@ -187,7 +187,8 @@ namespace Parsek.TestCommands
         /// <summary>The prefab carries a <c>ModuleWaterfallFX</c>.</summary>
         internal bool HasWaterfall;
 
-        /// <summary>The <c>UnityEngine.LightType</c> names of the prefab's <c>Light</c> components.</summary>
+        /// <summary>The <c>UnityEngine.LightType</c> names of the prefab's <c>Light</c> components
+        /// that reach anything (<see cref="PartParityFxRules.CanLightThePlate"/>).</summary>
         internal List<string> LightTypes = new List<string>();
 
         /// <summary>The prefab's model carries the <c>ModuleAnimateHeat</c> clip the module names.</summary>
@@ -1435,8 +1436,12 @@ namespace Parsek.TestCommands
         internal static readonly string[] SpotPlateControlParts =
         {
             "spotLight1", "spotLight2", "spotLight3", "spotLight1.v2", "spotLight2.v2", "groundLight1",
-            "groundLight2", "navLight1", "domeLight1", "stripLight1",
+            "groundLight2", "navLight1", "domeLight1", "stripLight1", "B9.Utility.Light.A1.White",
         };
+
+        /// <summary>A lamp the model authors with range 0 (Ven's spot lights) stays dark on the real
+        /// part, so it cannot be a plate control's subject.</summary>
+        internal static bool CanLightThePlate(float range) => range > 0.001f;
 
         /// <summary>A control's preference list, or null for the point-light control (any part
         /// of the install whose prefab light is a point light, in the stable part order).</summary>

@@ -28,10 +28,10 @@ tier = "operator"
 # Recording count pinned at 0. (8) Tier: operator, not measured yet. (9) flight_efficiency.py
 # check owed.
 #
-# AUTHORED 2026-12-24, never flown.
-description = "AUTHORED 2026-12-24, never flown (todo STATION-PACKS): part ghost parity of HabTech2 with its robotics and shared parts, Planetside Exploration Technologies, Shuttle Orbiter Construction Kit and Universal Storage 2 on modded-stations: every transforming part pressed for real in LKO and photographed live through its motion beside its Parsek ghost at the same time and progress, over two resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+# LIVE-PROVEN 2026-12-25 (run 2026-12-25_0516).
+description = "LIVE-PROVEN 2026-12-25 (todo STATION-PACKS): part ghost parity of HabTech2 with its robotics and shared parts, Planetside Exploration Technologies, Shuttle Orbiter Construction Kit and Universal Storage 2 on modded-stations: every transforming part pressed for real in LKO and photographed live through its motion beside its Parsek ghost at the same time and progress, over two resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
 instanceProfile = "modded-stations"
-tags = ["part-parity", "ghost-visual", "modded-stations", "pending-flight", "PP-64"]
+tags = ["part-parity", "ghost-visual", "modded-stations", "flown", "PP-64"]
 
 [fixture]
 saveTemplate = "fixtures/saves/eva2-lko-crewed"
