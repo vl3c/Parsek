@@ -62,10 +62,36 @@ namespace Parsek
                     StationLockResult returnLock = StationOriginLock.ReadReturn(
                         trip, tree, MissionMemberWindows.ComputeTimingMemberWindows(memberWindowByIndex, committed),
                         committed, bodyInfo as IStationGeometrySource);
-                    bool returnStrict = StationLadder.TryAppendReturnConstraint(ref ladderExtraction, returnLock);
-                    bool fliesOn = AppendNextStation(mission, trip, tree, memberWindowByIndex, committed, bodyInfo,
-                        ref ladderExtraction, out StationLockResult nextLock);
+                    bool fliesOn = ReadNextStation(mission, trip, tree, memberWindowByIndex, committed, bodyInfo,
+                        out StationLockFocus next, out StationLockResult nextLock);
+                    // A run back to the start station, or on to one more, also waits after its first
+                    // dock: docked, and on the leg that follows.
                     bool waitsAfterDock = mission.RouteGoesBack || fliesOn;
+                    // The ship is another vessel after its undock there.
+                    LapsBesideOtherShips besideLater = waitsAfterDock
+                        ? ShipsBeside(request, FindMemberIndex(committed, memberIndices, (fliesOn ? nextLock : returnLock).Candidate.Carrier))
+                        : null;
+                    StationLadderStay stay = LadderStayOf(mission, waitsAfterDock, spanStartUT, spanEndUT, besideLater);
+                    string noCoastBack = "not asked";
+                    StationLadderCoast coastBack = waitsAfterDock && stationLock.HaveMeeting
+                        ? ReadCoastBack(committed, memberIndices, tree, fliesOn ? nextLock : returnLock, stationLock.Meeting,
+                            spanStartUT, spanEndUT, bodyInfo, out noCoastBack, besideLater)
+                        : null;
+                    FurtherStations further = fliesOn
+                        ? ReadFurtherLegs(request, next, nextLock, fromGround: false, HasLaps(stay) || coastBack != null) : FurtherStations.None;
+                    string furtherWords = further.Words;
+                    if (!further.MayWait)
+                    {
+                        fliesOn = false;
+                        further = FurtherStations.None;
+                        waitsAfterDock = mission.RouteGoesBack;
+                        stay = LadderStayOf(mission, false, spanStartUT, spanEndUT, null);
+                        coastBack = null;
+                    }
+                    // A run on is brought back to the start station by its own waits.
+                    bool returnStrict = !fliesOn && StationLadder.TryAppendReturnConstraint(ref ladderExtraction, returnLock);
+                    if (fliesOn)
+                        StationLadder.AppendNextConstraint(ref ladderExtraction, nextLock, next);
                     // The coast rung 2 changes the laps of: the ship's last whole-lap coast before
                     // the destination dock. Read on the docking ship's own line (the unit's owner can
                     // be the start station's piece the undock left behind) and with the
@@ -95,18 +121,6 @@ namespace Parsek
                         ladderExtraction.Constraints, originLock.Candidate.UT, spanStartUT, spanEndUT,
                         bodyInfo, mission.Id,
                         StationLadder.RunningCoastLapSeconds(mission.RouteLadderBase, pins), beside);
-                    // A run back to the start station, or on to one more, also waits after its first
-                    // dock: docked, and on the leg that follows.
-                    // The ship is another vessel after its undock there.
-                    LapsBesideOtherShips besideLater = waitsAfterDock
-                        ? ShipsBeside(request, FindMemberIndex(committed, memberIndices, (fliesOn ? nextLock : returnLock).Candidate.Carrier))
-                        : null;
-                    StationLadderStay stay = LadderStayOf(mission, waitsAfterDock, spanStartUT, spanEndUT, besideLater);
-                    string noCoastBack = "not asked";
-                    StationLadderCoast coastBack = waitsAfterDock && stationLock.HaveMeeting
-                        ? ReadCoastBack(committed, memberIndices, tree, fliesOn ? nextLock : returnLock, stationLock.Meeting,
-                            spanStartUT, spanEndUT, bodyInfo, out noCoastBack, besideLater)
-                        : null;
                     CirclingRefusal noCircling = CirclingRefusal.None;
                     CirclingDeparture circling = mayCircle
                         ? ReadCirclingDeparture(committed, memberIndices, carrierIndex, tree, extraction,
@@ -122,7 +136,8 @@ namespace Parsek
                             request.ReferenceUT, bodyInfo, out MissionRelaunchSchedule sched, minSpacing,
                             ladderExtraction.LaunchBodyName, request.RotationMode, null, pins, false,
                             mission.RouteLadderBase, mission.Id, coast, mission.RouteLadderBuildUT,
-                            stay, coastBack, ladderCircling: circling, ladderCirclingBack: circlingBack)
+                            stay, coastBack, ladderCircling: circling, ladderCirclingBack: circlingBack,
+                            ladderFurther: further.Legs)
                         && sched.IsStationLadder)
                     {
                         // Without a clock a launch let go may have been re-derived in the past: the
@@ -132,6 +147,7 @@ namespace Parsek
                         launch.PhaseLocked = true;
                         launch.RelaunchSchedule = sched;
                         launch.LaterDockLock = fliesOn ? nextLock : returnStrict ? returnLock : default;
+                        launch.FurtherDockLocks = further.Readings;
                         // No launch that meets the next station found yet: the unit parks like a
                         // station-locked one with none.
                         launch.PhaseAnchorUT = sched.IsPendingNoLaunch ? sched.NoLaunchScannedUntilUT : sched.FirstLaunchUT;
@@ -156,7 +172,7 @@ namespace Parsek
                                     ? $" stay=[{(stay.IsSet ? stay.ToString() : "none")}] " +
                                       $"coastBack=[{(coastBack != null ? coastBack.ToString() : "none: " + noCoastBack)}]" +
                                       (mayCircle ? $" circlingBack=[{circlingBack?.ToString() ?? "none: " + noCirclingBack}]" : "")
-                                    : ""),
+                                    : "") + furtherWords,
                                 60.0);
                         return null;
                     }

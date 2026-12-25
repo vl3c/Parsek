@@ -128,20 +128,23 @@ namespace Parsek
                     request.Bodies as IStationGeometrySource, out PhaseConstraint station, out refusal, out reason);
                 if (overhead != null)
                 {
-                    StationLegOn legOn = ReadGroundLegOn(request, out StationLockResult nextLock, out string legWords);
+                    StationLegOn legOn = ReadGroundLegOn(
+                        request, out StationLockResult nextLock, out FurtherStations further, out string legWords);
                     double startUT = fromAnchor ? extraction.UT0 : double.NaN, buildUT = BuildClockUT(request);
                     IReadOnlyList<StationCommittedLaunch> pins = StationLaunchCommitment.For(mission.Id, cadence, startUT);
                     if (pins == null && !fromAnchor && mission.RouteLadderNextSet)
                         pins = new[] { mission.RouteLadderNext };
                     if (StationLadder.TryBuildOverheadSchedule(
                             station, overhead, extraction.UT0, request.ReferenceUT, out MissionRelaunchSchedule sched, cadence,
-                            pins, fromAnchor ? default : mission.RouteLadderBase, mission.Id, buildUT, next: legOn, loopChain: fromAnchor))
+                            pins, fromAnchor ? default : mission.RouteLadderBase, mission.Id, buildUT, next: legOn, loopChain: fromAnchor,
+                            further: further.Legs))
                     {
                         if (request.Settings.AnnouncesLaunches && !fromAnchor && !double.IsNaN(buildUT))
                             StationLaunchCommitment.Publish(mission.Id, cadence, sched.ResolvedStationLaunches);
                         launch.PhaseLocked = true;
                         launch.RelaunchSchedule = sched;
                         launch.LaterDockLock = legOn != null ? nextLock : default;
+                        launch.FurtherDockLocks = further.Readings;
                         launch.PhaseAnchorUT = sched.IsPendingNoLaunch ? sched.NoLaunchScannedUntilUT : sched.FirstLaunchUT;
                         launch.CadenceSeconds = double.IsNaN(sched.MinIntervalSeconds)
                             ? Math.Max(span, cadence)

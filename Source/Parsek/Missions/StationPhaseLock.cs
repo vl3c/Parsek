@@ -706,12 +706,10 @@ namespace Parsek
             return !ReferenceEquals(token, e.GoneToken) && e.CachedClass == StationOrbitClass.Match;
         }
 
-        /// <summary>Drops what is kept under a key, for a station the mission no longer reads.</summary>
-        internal static void Forget(string missionId)
-        {
-            if (!string.IsNullOrEmpty(missionId))
-                byMission.Remove(missionId);
-        }
+        /// <summary>Drops what is kept under a key, for a station the mission no longer reads. False when
+        /// there was nothing.</summary>
+        internal static bool Forget(string missionId)
+            => !string.IsNullOrEmpty(missionId) && byMission.Remove(missionId);
 
         /// <summary>
         /// The signature token for one mission: <c>-</c> before its first build or when it meets

@@ -107,11 +107,11 @@ namespace Parsek
         internal virtual MissionRelaunchSchedule StationLadder => null;
 
         /// <summary>The launch up at <paramref name="ut"/> and by how much time it misses the station it
-        /// docks at: the one it is timed to, or the one its way back ends at
-        /// (<paramref name="laterDock"/>). False when the launch meets no station there, which costs
+        /// docks at: the one it is timed to, or its later dock number
+        /// <paramref name="laterDock"/> (<see cref="LoopStationApproachPlan.LaterDock"/>). False when the launch meets no station there, which costs
         /// nothing to ask without a list.</summary>
         internal virtual bool TryGetActiveStationLeftover(
-            double ut, bool laterDock, out long launch, out double leftoverSeconds)
+            double ut, int laterDock, out long launch, out double leftoverSeconds)
         {
             launch = 0;
             leftoverSeconds = double.NaN;
@@ -316,12 +316,12 @@ namespace Parsek
         }
 
         internal override bool TryGetActiveStationLeftover(
-            double ut, bool laterDock, out long launch, out double leftoverSeconds)
+            double ut, int laterDock, out long launch, out double leftoverSeconds)
         {
             leftoverSeconds = double.NaN;
             return schedule.TryResolveActiveLaunch(ut, out _, out launch)
-                && (laterDock
-                    ? schedule.TryGetLaterStationLeftoverSeconds(launch, out leftoverSeconds)
+                && (laterDock > 0
+                    ? schedule.TryGetLaterStationLeftoverSeconds(launch, laterDock, out leftoverSeconds)
                     : schedule.TryGetStationLeftoverSeconds(launch, out leftoverSeconds));
         }
 

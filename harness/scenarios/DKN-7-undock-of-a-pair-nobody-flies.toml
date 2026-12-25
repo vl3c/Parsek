@@ -5,7 +5,7 @@ tier = "operator"
 # DKN-7: A RECORDED TUG DOCKS WITH A STATION, THE PLAYER GOES TO A THIRD SHIP, AND THE PAIR PARTS BY ITSELF
 # (todo ROUTE-BACKGROUND-UNDOCK-NOT-READ).
 #
-# AUTHORED 2026-12-24. Run 2026-12-24_2231 stopped at a switch click to the tug 3 s after the load: stock
+# AUTHORED 2026-12-24, GREEN in run 2026-12-24_2250. The run before stopped at a switch click to the tug 3 s after the load: stock
 # refuses one while the ship just loaded still reads an acceleration. The load now puts the player in the tug.
 #
 # THE DEFECT. The background recorder wrote every parting as a joint break. The undock of a pair nobody

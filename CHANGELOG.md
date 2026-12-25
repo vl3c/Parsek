@@ -64,8 +64,12 @@ Not released yet.
   fit, at both ends; to Minmus with one small burn on the way. (MOON-TURN)
 - **A looped flight to another planet starts with a fresh launch when you switch it on,** never
   with a first ship that is already on its way. (REAIM-LAUNCH-BEFORE-LOOP-ANCHOR)
-- **Looped flights with gravity assists, there and back, or ending round the Sun now meet every
+- **Looped flights with gravity assists, there and back, from or to Sun orbits now meet every
   planet that bent their way.** Launches can be years apart. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
+- **A looped flight to a planet that passes the Mun on the way now meets the Mun too:** it leaves up
+  to about 3 days earlier or later. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
+- **A looped flight to another planet flown much faster than usual now meets both planets** at its
+  transfer windows. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
 - **A looped flight that burns hard on its way round the Sun now meets its target planet,** in orbit
   or landing there, also when it burns far out on the way to Jool. (FLYBY-SEAM-CENSUS-MISSES-JUMPS)
 - **Loops and routes leave out whole turns round the Sun:** they fly only the last part of a turn,
@@ -626,7 +630,7 @@ Not released yet.
 - **A route that flies from one station to another and back picks its wait there for each trip,** so
   both docks line up when they can, not repeating yours. (ROUTE-DOCKED-TIME-IN-RUN)
 - **A supply route on to another station waits docked at the one before it** until that lines up,
-  from the ground too. Its first two docks are at the real stations. (ROUTES-FINISH-1-0-6)
+  from the ground too, at every station of its trip and on the way back. (ROUTES-FINISH-1-0-6)
 - **A route's ship is drawn again after it leaves a station on the way,** not hidden for the rest of
   its trip. (ROUTE-SHIP-HIDDEN-AFTER-MIDDLE-STATION)
 - **Changing how often a supply route flies no longer delivers its last cargo again:** the ship on

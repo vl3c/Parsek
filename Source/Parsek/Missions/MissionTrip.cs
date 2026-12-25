@@ -103,6 +103,20 @@ namespace Parsek
             }
         }
 
+        /// <summary>The first stop after the destination that is not just the way back a run ends with: a
+        /// third station, or the start station when the run docks elsewhere after it. -1 without one, and
+        /// when the ship lands or calls at a base there.</summary>
+        public int WayOnIndex
+        {
+            get
+            {
+                int on = DestinationIndex + 1;
+                if (DestinationIndex < 0 || on >= Stops.Count || Stops[on].OnGround)
+                    return -1;
+                return NextStationIndex >= 0 || Stops.FindIndex(on + 1, s => !s.OnGround) >= 0 ? on : -1;
+            }
+        }
+
         /// <summary>The first dock back at the start station after the destination, or on a flight that
         /// docks with no other station in space; NaN without one.</summary>
         public double ReturnDockUT
@@ -168,6 +182,9 @@ namespace Parsek
 
         /// <summary>The third station the ship flies on to and the first dock with it.</summary>
         internal StationLockFocus NextFocus => FocusOfStop(NextStationIndex);
+
+        /// <summary>The stop at <see cref="WayOnIndex"/>.</summary>
+        internal StationLockFocus WayOnFocus => FocusOfStop(WayOnIndex);
 
         /// <summary>The start station again at the return dock; unset when the trip has none.</summary>
         internal StationLockFocus ReturnFocus => StartFocus.IsSet

@@ -31,8 +31,8 @@ namespace Parsek.Reaim
             foreach (TourArc link in plan.Arcs)
                 if (link.Stay != null && link.Stay.OnTheGround)
                     turns.Add(LaunchSideTurn.OnTheGround(link.Stay.FromUT, link.Stay.UntilUT));
-            for (int i = 0; i < plan.Pieces.Count; i++)
-                turns.Add(LaunchSideTurn.OfPiece(launch.Aim.Turn[i], plan.FromUT(i), plan.UntilUT(i), plan.Pieces[i].Planet, groundAngleDeg));
+            foreach (TourLaunch.TurnedPart part in launch.Parts)
+                turns.Add(LaunchSideTurn.OfPiece(part.Turn, part.FromUT, part.UntilUT, part.Planet, groundAngleDeg));
             Clock = LaunchCutClock.OfTour(turns.ToArray());
         }
 
@@ -42,9 +42,14 @@ namespace Parsek.Reaim
 
         internal bool TryGetTurnAt(double recordedUT, out TrajectoryMath.AxisTurn turn)
         {
-            int i = plan.PieceAt(recordedUT);
-            turn = i >= 0 ? launch.Aim.Turn[i] : default(TrajectoryMath.AxisTurn);
-            return i >= 0;
+            foreach (TourLaunch.TurnedPart part in launch.Parts)
+                if (recordedUT >= part.FromUT && recordedUT <= part.UntilUT)
+                {
+                    turn = part.Turn;
+                    return true;
+                }
+            turn = default(TrajectoryMath.AxisTurn);
+            return false;
         }
 
         public bool FliesAnArcAt(string recordingId, double recordedUT)
@@ -105,9 +110,9 @@ namespace Parsek.Reaim
         {
             var segments = new List<OrbitSegment>();
             foreach (OrbitSegment s in recorded ?? new List<OrbitSegment>())
-                for (int i = 0; i < plan.Pieces.Count; i++)
+                foreach (TourLaunch.TurnedPart part in launch.Parts)
                     if (!string.Equals(s.bodyName, plan.Root, StringComparison.Ordinal))
-                        Add(segments, launch.Aim.Turn[i].Turn(s), Math.Max(from, plan.FromUT(i)), Math.Min(until, plan.UntilUT(i)));
+                        Add(segments, part.Turn.Turn(s), Math.Max(from, part.FromUT), Math.Min(until, part.UntilUT));
             if (lineUntilUT > from)
                 foreach (OrbitSegment s in launch.Segments)
                     if (string.Equals(s.bodyName, plan.Root, StringComparison.Ordinal))
