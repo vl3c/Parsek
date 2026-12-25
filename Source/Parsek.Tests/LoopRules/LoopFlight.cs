@@ -231,6 +231,8 @@ namespace Parsek.Tests.LoopRules
             ships = null;
             besideStations = all.BesideStations;
             List<GhostPlaybackLogic.LoopUnit> recorded = all.UnitsByOwner.Values.Where(u => u.OwnerIndex < Committed.Count).ToList();
+            var parted = new HashSet<int>(recorded.SelectMany(u => u.Parted).Select(u => u.OwnerIndex));
+            recorded.RemoveAll(u => parted.Contains(u.OwnerIndex));
             Refusal = recorded.Count != 1 ? "the builder made " + recorded.Count + " loop units" : null;
             if (Refusal == null)
             {
@@ -274,17 +276,31 @@ namespace Parsek.Tests.LoopRules
         internal void SetUnit(GhostPlaybackLogic.LoopUnit unit)
         {
             Unit = unit;
+            var ships = new[] { unit }.Concat(unit.Parted).ToList();
             Units = new GhostPlaybackLogic.LoopUnitSet(
-                new Dictionary<int, GhostPlaybackLogic.LoopUnit> { { unit.OwnerIndex, unit } },
-                unit.MemberIndices.ToDictionary(i => i, i => unit.OwnerIndex)).WithBesideStations(besideStations);
+                ships.ToDictionary(u => u.OwnerIndex),
+                ships.SelectMany(u => u.MemberIndices.Select(i => (Member: i, u.OwnerIndex))).ToDictionary(m => m.Member, m => m.OwnerIndex))
+                .WithBesideStations(besideStations);
         }
+
+        /// <summary>The recordings of the flight, those of the ships that part from it (<see cref="GhostPlaybackLogic.LoopUnit.Parted"/>)
+        /// among them.</summary>
+        internal IEnumerable<int> Members => Unit.MemberIndices.Concat(Unit.Parted.SelectMany(u => u.MemberIndices));
+
+        internal GhostPlaybackLogic.LoopUnit UnitOf(int member)
+            => Units.TryGetUnitForMember(member, out GhostPlaybackLogic.LoopUnit of) ? of : Unit;
+
+        internal double StartOf(int member) => UnitOf(member).MemberStartUT(member, Committed[member].StartUT);
+
+        internal double EndOf(int member) => UnitOf(member).MemberEndUT(member, Committed[member].EndUT);
+
+        internal double EndUT => Unit.Parted.Select(u => u.SpanEndUT).Append(Unit.SpanEndUT).Max();
 
         internal MissionTrip Trip()
         {
             var windows = new Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow>();
-            foreach (int i in Unit.MemberIndices)
-                windows[i] = new GhostPlaybackLogic.LoopUnit.MemberWindow(
-                    Unit.MemberStartUT(i, Committed[i].StartUT), Unit.MemberEndUT(i, Committed[i].EndUT));
+            foreach (int i in Members)
+                windows[i] = new GhostPlaybackLogic.LoopUnit.MemberWindow(StartOf(i), EndOf(i));
             return MissionTripReader.Read(Tree, windows, Committed);
         }
     }
