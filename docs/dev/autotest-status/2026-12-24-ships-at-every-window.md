@@ -8,7 +8,7 @@ the last ship of every looped flight, and the dry flight of the lanes (`ReplayLa
 
 Nineteen older lanes of long loops judge the recorded ship by itself now (`recId=[0-9a-f]+ cycle=`): a further ship
 crosses its edges inside their jumps, which the census calls `unmeasured`. V20M's census count is a lower bound for
-the same reason. None of the nineteen has flown on it yet.
+the same reason. V20M, V20T, LP-4 and LP-11 are green on it (2026-12-25, main bf8734a180); the other fifteen fly with the backlog.
 
 | Test case | Tier | Parsek surface verified | Coverage cells |
 | --- | --- | --- | --- |
