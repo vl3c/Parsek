@@ -70,8 +70,8 @@ namespace Parsek
         /// The launches of a loop between two orbiting stations: it leaves the real start station,
         /// waits docked there in whole laps until the destination is where it was, and never circles.
         /// On the way to a third station it waits docked at the destination too (<see cref="ReadWayOn"/>).
-        /// Counted from the loop's own switch-on. Refused when the two never line up or too rarely: the
-        /// destination alone then times it. Every refusal is logged with its reason.
+        /// Counted from the loop's own switch-on. When the two never line up or too rarely, it flies the
+        /// closest launch of 20 years. Every refusal is logged with its reason: the destination alone then times it.
         /// </summary>
         private static string TimeLoopByBothStations(in LaunchPlanRequest request, LaunchPlan launch)
         {
@@ -106,8 +106,7 @@ namespace Parsek
                             $"kept={sched.CommittedLaunchesKept.ToString(ic)}" + (wayOn != null ? " next=" + wayOn : ""), 60.0);
                     return null;
                 }
-                refusal = reason != null && reason.StartsWith(StationLadder.LoopNeverLinesUp, StringComparison.Ordinal)
-                    ? LaunchRefusals.StationsNeverLineUp : LaunchRefusals.NoSchedule;
+                refusal = LaunchRefusals.NoSchedule;
             }
             if (!SuppressLogging)
                 ParsekLog.InfoRateLimited("Mission", "station-loop-skip|" + mission.Id + "|" + refusal,
@@ -150,10 +149,12 @@ namespace Parsek
             // wait stay, because a run under way keeps the waits it left with.
             StationLadder.AppendNextConstraint(ref stations, reading, next);
             nextLock = reading;
-            string noStay = ReadWaitAtDestination(request, out stay);
+            LapsBesideOtherShips beside = ShipsBeside(
+                request, FindMemberIndex(request.Committed, request.MemberIndices, reading.Candidate.Carrier));
+            string noStay = ReadWaitAtDestination(request, beside, out stay);
             coastOn = ReadCoastBack(
                 request.Committed, request.MemberIndices, request.Tree, reading, request.StationLock.Meeting,
-                request.SpanStartUT, request.SpanEndUT, request.Bodies, out string noCoast);
+                request.SpanStartUT, request.SpanEndUT, request.Bodies, out string noCoast, beside);
             return words + (inPlace ? "" : " as recorded") + $" stay=[{(noStay == null ? stay.ToString() : "none: " + noStay)}]" +
                 $" coast=[{(coastOn != null ? coastOn.ToString() : "none: " + noCoast)}]";
         }
@@ -184,7 +185,8 @@ namespace Parsek
 
         // Where the docked pair flew on rails between the ship's dock at its destination and its undock.
         // A ship that undocked and docked there again waited in two pieces: none is told.
-        private static string ReadWaitAtDestination(in LaunchPlanRequest request, out StationLadderStay stay)
+        private static string ReadWaitAtDestination(
+            in LaunchPlanRequest request, LapsBesideOtherShips beside, out StationLadderStay stay)
         {
             stay = default;
             MissionTripStop stop = request.Trip.Stops[request.Trip.DestinationIndex];
@@ -203,7 +205,8 @@ namespace Parsek
             };
             if (stay.RecordedLaps == 0)
                 stay.HoldUT = orbit.HoldUT;
-            return null;
+            stay = StayBeside(stay, beside);
+            return stay.IsSet ? null : "another ship moves meanwhile";
         }
     }
 }

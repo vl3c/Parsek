@@ -73,6 +73,8 @@ namespace Parsek
                     // at once).
                     int carrierIndex = FindMemberIndex(
                         committed, memberIndices, stationLock.HaveDock ? stationLock.Dock.Carrier : null);
+                    LapsBesideOtherShips beside = ShipsBeside(request, carrierIndex);
+                    LaunchPlanRequest asked = request;
                     double minSpacing = cadence;
                     IReadOnlyList<StationCommittedLaunch> pins = StationLaunchCommitment.For(mission.Id, minSpacing);
                     string pinSource = pins != null ? "session" : "none";
@@ -86,29 +88,34 @@ namespace Parsek
                         StationLadderCoast.From(
                             BuildPhasingKnobInput(
                                 committed, memberIndices, carrierIndex,
-                                extraction, spanStartUT, spanEndUT, bodyInfo, mission.Name),
+                                extraction, spanStartUT, spanEndUT, bodyInfo, mission.Name,
+                                orbits => LapsEveryShipLetsChange(asked, carrierIndex, orbits, StationLadder.MaxExtraLaps)),
                             originLock.Candidate.UT),
                         committed, memberIndices, carrierIndex, tree, extraction,
                         ladderExtraction.Constraints, originLock.Candidate.UT, spanStartUT, spanEndUT,
                         bodyInfo, mission.Id,
-                        StationLadder.RunningCoastLapSeconds(mission.RouteLadderBase, pins));
+                        StationLadder.RunningCoastLapSeconds(mission.RouteLadderBase, pins), beside);
                     // A run back to the start station, or on to one more, also waits after its first
                     // dock: docked, and on the leg that follows.
-                    StationLadderStay stay = LadderStayOf(mission, waitsAfterDock, spanStartUT, spanEndUT);
+                    // The ship is another vessel after its undock there.
+                    LapsBesideOtherShips besideLater = waitsAfterDock
+                        ? ShipsBeside(request, FindMemberIndex(committed, memberIndices, (fliesOn ? nextLock : returnLock).Candidate.Carrier))
+                        : null;
+                    StationLadderStay stay = LadderStayOf(mission, waitsAfterDock, spanStartUT, spanEndUT, besideLater);
                     string noCoastBack = "not asked";
                     StationLadderCoast coastBack = waitsAfterDock && stationLock.HaveMeeting
                         ? ReadCoastBack(committed, memberIndices, tree, fliesOn ? nextLock : returnLock, stationLock.Meeting,
-                            spanStartUT, spanEndUT, bodyInfo, out noCoastBack)
+                            spanStartUT, spanEndUT, bodyInfo, out noCoastBack, besideLater)
                         : null;
                     CirclingRefusal noCircling = CirclingRefusal.None;
                     CirclingDeparture circling = mayCircle
                         ? ReadCirclingDeparture(committed, memberIndices, carrierIndex, tree, extraction,
-                            ladderExtraction.Constraints, originLock.Candidate.UT, stationLock, spanStartUT, spanEndUT, bodyInfo, out noCircling)
+                            ladderExtraction.Constraints, originLock.Candidate.UT, stationLock, spanStartUT, spanEndUT, bodyInfo, out noCircling, beside)
                         : null;
                     CirclingRefusal noCirclingBack = CirclingRefusal.None;
                     CirclingDeparture circlingBack = mayCircle && waitsAfterDock && stationLock.HaveMeeting
                         ? ReadCirclingBack(committed, memberIndices, tree, fliesOn ? nextLock : returnLock, stationLock.Meeting,
-                            spanStartUT, spanEndUT, bodyInfo, out noCirclingBack)
+                            spanStartUT, spanEndUT, bodyInfo, out noCirclingBack, besideLater)
                         : null;
                     if (MissionPeriodicity.TryBuildRelaunchSchedule(
                             ladderExtraction.Constraints, ladderExtraction.Support, ladderExtraction.UT0,
@@ -174,14 +181,15 @@ namespace Parsek
         /// stations at every build, so a coast near that limit could come and go: while a launch
         /// with changed laps is under way or announced (<paramref name="runningLapSeconds"/>,
         /// <see cref="StationLadder.RunningCoastLapSeconds"/>) its coast is kept, whatever the
-        /// reading says. Pure apart from that line.
+        /// reading says. <paramref name="beside"/>: the other ships the launch draws, null for none.
+        /// Pure apart from that line.
         /// </summary>
         internal static StationLadderCoast ChooseLadderCoast(
             bool directHopLaps, StationLadderCoast wholeLap,
             IReadOnlyList<Recording> committed, IReadOnlyList<int> memberIndices, int carrierIndex,
             RecordingTree tree, ConstraintExtraction extraction, IReadOnlyList<PhaseConstraint> ladderConstraints,
             double undockUT, double spanStartUT, double spanEndUT, IBodyInfo bodyInfo, string missionId,
-            double runningLapSeconds = 0.0)
+            double runningLapSeconds = 0.0, LapsBesideOtherShips beside = null)
         {
             if (!directHopLaps
                 || (wholeLap != null && StationLadder.IsSameCoastLap(wholeLap.PeriodSeconds, runningLapSeconds)))
@@ -223,6 +231,7 @@ namespace Parsek
                 DestinationToleranceSeconds = tolerance,
                 SpanSeconds = spanEndUT - spanStartUT,
                 RunningLapSeconds = runningLapSeconds > 0.0 ? runningLapSeconds : 0.0,
+                Beside = beside,
             };
             StationLadderCoast direct = StationLadderCoast.FromDirect(query, out DirectCoastRefusal refusal, out string detail);
             if (wholeLapHelps && (direct == null || !StationLadder.IsSameCoastLap(direct.PeriodSeconds, runningLapSeconds)))

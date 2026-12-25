@@ -1,4 +1,5 @@
 ActivePartPollSink                      core
+AimedApproach                           core
 AnchorCandidateBuilder                  core
 AnchorCorrectionInterval                core
 AnchorFrameResolver                     core
@@ -29,6 +30,7 @@ ChapterCacheEntry                       core
 CheatTeleportDecision                   core
 ChildSlot                               core
 CirclingDeparture                       cut 1
+CirclingDepartureQuery                  cut 1
 ClaimedPartsLookup                      core
 ClaimedVesselRemoval                    core
 ClickReservation                        core
@@ -67,6 +69,7 @@ DestinationConstraintExtractor          cut 1
 DestinationLoiterTrim                   cut 1
 DestinationLoiterTrimResult             cut 1
 DigestCacheEntry                        core
+DirectCoastQuery                        cut 1
 DiscardReFlyLoadIntent                  core
 DiscardSidecarReap                      cut 3
 DockEventGraph                          core
@@ -481,12 +484,14 @@ SplitMutationLedger                     core
 SplitParentLinks                        core
 SplitRuleV4                             core
 SplitSnapshot                           core
+StationApproachCoast                    core
 StationApproachPlanBuilder              core
 StationLadder                           cut 1
 StationLadderCoast                      cut 1
 StationLadderInput                      cut 1
 StationLaunchCommitment                 cut 1
 StationLeaveBlend                       cut 1
+StationLeftOrbit                        core
 StationLegOn                            cut 1
 StationLockMemo                         core
 StationLoopCancel                       core

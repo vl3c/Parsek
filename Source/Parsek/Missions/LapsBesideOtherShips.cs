@@ -95,10 +95,12 @@ namespace Parsek
         /// <summary>
         /// The parts of <paramref name="runs"/> in which a lap may change, each a run of its own; a run no other
         /// ship cares about comes back as it is. <paramref name="orbits"/>: the orbits the runs were read from,
-        /// by start; a part begins on one of them.
+        /// by start; a part begins on one of them. <paramref name="mostExtraLaps"/>: the most a launch may
+        /// add, which a ship met again has to go through and still be in its place.
         /// </summary>
         internal List<ReaimLoiterCompressor.LoiterRun> FreeParts(
-            List<ReaimLoiterCompressor.LoiterRun> runs, IReadOnlyList<OrbitSegment> orbits, List<string> notes = null)
+            List<ReaimLoiterCompressor.LoiterRun> runs, IReadOnlyList<OrbitSegment> orbits, List<string> notes = null,
+            long mostExtraLaps = MissionPeriodicity.MaxExtraLoiterRevs)
         {
             if (ships.Count == 0 || runs == null)
                 return runs;
@@ -112,7 +114,7 @@ namespace Parsek
                     var left = new List<ReaimLoiterCompressor.LoiterRun>();
                     foreach (ReaimLoiterCompressor.LoiterRun part in parts)
                         foreach (Free time in ship.FreeTimes)
-                            if (TryShare(part, time, orbits, out ReaimLoiterCompressor.LoiterRun shared))
+                            if (TryShare(part, time, orbits, mostExtraLaps, out ReaimLoiterCompressor.LoiterRun shared))
                                 left.Add(shared);
                     if (left.Count != parts.Count || Seconds(left) != Seconds(parts))
                         because = because == null ? ship.Name : because + "," + ship.Name;
@@ -126,6 +128,48 @@ namespace Parsek
             return free;
         }
 
+        /// <summary>
+        /// The parts of [<paramref name="fromUT"/>, <paramref name="untilUT"/>] at whose instants the clock may
+        /// wait while the ship flies up to <paramref name="mostExtraLaps"/> laps of <paramref name="lapSeconds"/>, by start: every other ship
+        /// goes on with whatever it does meanwhile. NaN for a wait of any length, as on a circling orbit: a
+        /// ship met again is then never back in time. Pure.
+        /// </summary>
+        internal List<(double StartUT, double EndUT)> WhereToWait(double fromUT, double untilUT, double lapSeconds, long mostExtraLaps)
+        {
+            var parts = new List<(double StartUT, double EndUT)> { (fromUT, untilUT) };
+            foreach (Ship ship in ships)
+            {
+                var left = new List<(double StartUT, double EndUT)>();
+                foreach ((double StartUT, double EndUT) part in parts)
+                    foreach (Free time in ship.FreeTimes)
+                    {
+                        // Inside the free time by a second: at its ends a ship comes, goes or burns.
+                        double start = Math.Max(part.StartUT, time.StartUT + SeamSeconds);
+                        double end = Math.Min(part.EndUT, time.EndUT - SeamSeconds);
+                        if (end > start && (double.IsNaN(time.LapSeconds)
+                                || LapsInPlace(lapSeconds, time.LapSeconds, time.TopSpeed) >= mostExtraLaps))
+                            left.Add((start, end));
+                    }
+                parts = left;
+            }
+            parts.Sort((a, b) => a.StartUT.CompareTo(b.StartUT));
+            return parts;
+        }
+
+        /// <summary>The instant of <see cref="WhereToWait"/> nearest to <paramref name="ut"/>, NaN without
+        /// one. Pure.</summary>
+        internal double WaitNear(double ut, double fromUT, double untilUT, double lapSeconds, long mostExtraLaps)
+        {
+            double best = double.NaN;
+            foreach ((double StartUT, double EndUT) part in WhereToWait(fromUT, untilUT, lapSeconds, mostExtraLaps))
+            {
+                double near = Math.Max(part.StartUT, Math.Min(ut, part.EndUT));
+                if (double.IsNaN(best) || Math.Abs(near - ut) < Math.Abs(best - ut))
+                    best = near;
+            }
+            return best;
+        }
+
         private static double Seconds(List<ReaimLoiterCompressor.LoiterRun> parts)
         {
             double sum = 0.0;
@@ -136,7 +180,7 @@ namespace Parsek
 
         private static bool TryShare(
             in ReaimLoiterCompressor.LoiterRun run, in Free time, IReadOnlyList<OrbitSegment> orbits,
-            out ReaimLoiterCompressor.LoiterRun shared)
+            long mostExtraLaps, out ReaimLoiterCompressor.LoiterRun shared)
         {
             shared = run;
             if (time.StartUT > run.StartUT)
@@ -146,7 +190,7 @@ namespace Parsek
             {
                 double laps = LapsInPlace(run.PeriodSeconds, time.LapSeconds, time.TopSpeed);
                 // A launch may also add laps, and how many is not known here.
-                if (laps < MissionPeriodicity.MaxExtraLoiterRevs)
+                if (laps < mostExtraLaps)
                     return false;
                 // One lap is always flown, so this is the longest stretch that leaves out no more than those.
                 shared.EndUT = Math.Min(shared.EndUT, shared.StartUT + (laps + 1.0) * run.PeriodSeconds);
@@ -163,6 +207,7 @@ namespace Parsek
         internal static double LapsInPlace(double lap, double otherLap, double topSpeed)
         {
             double whole = Math.Round(lap / otherLap);
+            // Not a number either: a wait of any length.
             if (!(whole >= 1.0))
                 return 0.0;
             double metersPerLap = Math.Abs(lap - whole * otherLap) * topSpeed;
@@ -323,6 +368,22 @@ namespace Parsek
                                     next.Enqueue(later);
                 }
             }
+        }
+
+        /// <summary>The ships and their free times, for the log.</summary>
+        public override string ToString()
+        {
+            CultureInfo ic = CultureInfo.InvariantCulture;
+            var words = new List<string>();
+            foreach (Ship ship in ships)
+            {
+                var times = new List<string>();
+                foreach (Free time in ship.FreeTimes)
+                    times.Add(time.StartUT.ToString("F0", ic) + ".." + time.EndUT.ToString("F0", ic)
+                        + (double.IsNaN(time.LapSeconds) ? "" : " lap=" + time.LapSeconds.ToString("F0", ic)));
+                words.Add(ship.Name + " free [" + string.Join("; ", times) + "]");
+            }
+            return string.Join(", ", words);
         }
 
         private static string Describe(
