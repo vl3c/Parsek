@@ -31,6 +31,9 @@ namespace Parsek.Tests.LoopRules
         internal double NowUT;
         /// <summary>How the ground of a body it lands on is timed: as the game builds every loop and route.</summary>
         internal TransitedBodyRotationMode Mode = ParsekSettings.LandingBodyAlignmentMode;
+        /// <summary>The first recording of the ship <see cref="RuleAudit"/> follows, by the start of its id: with several ships let
+        /// go by one carrier each is held to the rules by itself. Null: the one that goes to the most bodies.</summary>
+        internal string AuditedShip;
 
         internal static void ResetProduct()
         {
@@ -261,7 +264,7 @@ namespace Parsek.Tests.LoopRules
             var of = new LoopFlight
             {
                 World = World, Name = Name + " ship " + ship, Tree = tree, Committed = rows, NowUT = NowUT, Mission = Mission,
-                Trees = Trees.Select(t => ReferenceEquals(t, Tree) ? tree : t).ToList(), besideStations = besideStations,
+                Trees = Trees.Select(t => ReferenceEquals(t, Tree) ? tree : t).ToList(), besideStations = besideStations, AuditedShip = AuditedShip,
             };
             of.SetUnit(ships[ship]);
             return of;
