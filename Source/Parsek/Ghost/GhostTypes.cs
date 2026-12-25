@@ -916,8 +916,9 @@ namespace Parsek
         // Created for glows on materials of their own (NozzleGlowInfo.isColorChanger) or clips that
         // only move transforms: no heat visual, so the part keeps the reentry glow (which leaves those materials' property to them).
         public bool throttleGlowsOnly;
-        // The part's ModuleAnimateHeat names a clip its model lacks: stock drives nothing, so a
-        // heat event draws nothing here and the part counts as any other for the reentry glow.
+        // The part's ModuleAnimateHeat names a clip its model lacks, or one that animates nothing of
+        // the model: stock drives nothing, so a heat event draws nothing here and the part counts as
+        // any other for the reentry glow.
         public bool heatClipMissing;
     }
 

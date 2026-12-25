@@ -141,10 +141,13 @@ namespace Parsek
             entry.groupName = groupName;
             entry.rawLocalRotation = modelNode.GetValue("localRotation");
 
-            string localOffset = modelNode.GetValue("localPosition");
-            if (string.IsNullOrEmpty(localOffset))
-                localOffset = modelNode.GetValue("localOffset");
-            GhostVisualBuilder.TryParseVector3(localOffset, out entry.localPos);
+            // ModelMultiParticleFX, ModelParticleFX and SmokeScreen's node all read localPosition;
+            // localOffset is PREFAB_PARTICLE's key, and one written here (Ven's LV-T15) does nothing.
+            // An older SmokeScreen's node, which no build of ours reads, keeps the guess.
+            string localPosition = modelNode.GetValue("localPosition");
+            if (string.IsNullOrEmpty(localPosition) && nodeType == "MODEL_MULTI_PARTICLE_PERSIST")
+                localPosition = modelNode.GetValue("localOffset");
+            GhostVisualBuilder.TryParseVector3(localPosition, out entry.localPos);
             return true;
         }
 
@@ -566,14 +569,20 @@ namespace Parsek
             {
                 ParticleSystem ps = info.particleSystems[i];
                 if (ps == null) continue;
-                var main = ps.main;
-                ParticleSystem.MinMaxCurve life = main.startLifetime;
-                ParticleSystem.MinMaxCurve size = main.startSize;
-                var rule = new GhostEngineFxRule { kind = kind, system = ps };
-                GhostEngineFxPower.LegacyRange(life.constantMin, life.constantMax, out rule.minLife, out rule.maxLife);
-                GhostEngineFxPower.LegacyRange(size.constantMin, size.constantMax, out rule.minSize, out rule.maxSize);
-                info.fxRules.Add(rule);
+                info.fxRules.Add(NewLegacyFxRule(kind, ps));
             }
+        }
+
+        /// <summary>The rule of one system of a stock <c>FXGroup</c>, engine or plain RCS.</summary>
+        internal static GhostEngineFxRule NewLegacyFxRule(GhostEngineFxRuleKind kind, ParticleSystem ps)
+        {
+            var main = ps.main;
+            ParticleSystem.MinMaxCurve life = main.startLifetime;
+            ParticleSystem.MinMaxCurve size = main.startSize;
+            var rule = new GhostEngineFxRule { kind = kind, system = ps };
+            GhostEngineFxPower.LegacyRange(life.constantMin, life.constantMax, out rule.minLife, out rule.maxLife);
+            GhostEngineFxPower.LegacyRange(size.constantMin, size.constantMax, out rule.minSize, out rule.maxSize);
+            return rule;
         }
 
         private static GhostEngineFxRule NewEffectsRule(

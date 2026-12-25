@@ -1527,6 +1527,15 @@ namespace Parsek.Tests
         public void HeatClipMissing_OnlyForAModuleAnimateHeatWithoutItsClip(string source, bool modelHoldsClip, bool expected)
             => Assert.Equal(expected, GhostVisualBuilder.IsHeatClipMissing(source, modelHoldsClip));
 
+        // PP-60: Ven's Twitch and SXT's Commodore stay dark in stock (their clip's target is not
+        // in the model); the ghost's nozzle glowed orange with the generic colours.
+        [Theory]
+        [InlineData("ModuleAnimateHeat", false)]
+        [InlineData("FXModuleAnimateThrottle", true)]
+        [InlineData("FXModuleAnimateRCS", true)]
+        public void GenericHeatColours_AreNotForAModuleAnimateHeat(string source, bool expected)
+            => Assert.Equal(expected, GhostVisualBuilder.UsesGenericHeatRamp(source));
+
         [Fact]
         public void HeatEvents_OnAPartWhoseClipIsMissing_DrawNothing()
         {

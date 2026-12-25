@@ -69,7 +69,7 @@ Owner, 2026-12-24: "should we record kerbal transfers on the ship so that kerbal
 - Fix: the two stock folders come from the dev install, as on every other copy, and every other file is a real copy; nothing is linked to Steam any more. For every copy, provisioning refuses a junction that leads out of the harness's own folder before it writes anything, VERIFY fails on any junction or hard link that does, and `run.py` refuses to fly such a copy (`lib/outsidelinks.py`, `design-autotest-stack-setup.md` "No copy leads out of the umbrella").
 - The dev install shared 804 mod files with Steam through hard links as well (ReStock, Waterfall and five more, most likely made by CKAN). They were replaced by its own copies on 2026-12-24; the Steam files kept their size, date and checksum.
 
-## B9-SXT-VEN-PARTS: support B9 Aerospace, SXT Continued and Ven's Stock Revamp [FILED 2026-12-24 on the owner's go ("start work on these"); mods, ghosts, medium; fixes built, lanes PP-58 to PP-61 authored, never flown]
+## B9-SXT-VEN-PARTS: support B9 Aerospace, SXT Continued and Ven's Stock Revamp [FILED 2026-12-24 on the owner's go ("start work on these"); mods, ghosts, medium; PP-60 flown once 2026-12-25, its findings fixed and the repeat owed; PP-58, PP-59 and PP-61 not flown yet]
 
 Install profile `modded-b9aero` (B9 Aerospace 6.6.0 with HX and Legacy, SXT Continued 0.3.31.1, Ven's Stock Revamp 1.16.1). Read from the configs and the decompiled plugins on 2026-12-24, not yet seen in game. Most parts use stock modules, B9PartSwitch and the Firespitter modules `ModPartModuleTable` already knows. Built from that reading (`docs/dev/mod-compatibility-notes.md`, "B9 Aerospace, SXT Continued and Ven's Stock Revamp"):
 
@@ -79,9 +79,24 @@ Install profile `modded-b9aero` (B9 Aerospace 6.6.0 with HX and Legacy, SXT Cont
 - `SXTRotatingMk2Ring`: an `FSanimateGeneric` with a looping clip, which replayed as one turn.
 - In-game cells `B9AeroParts` (4) at the end of PP-59.
 
+PP-60 (`2026-12-25_0317`, 222 cases: 169 pass, 15 warn, 28 fail, 10 error; the picture of every warn and fail was read). Fixed from it, repeat owed:
+
+- A nozzle glowed orange on the ghost where the real one stays dark (Ven's Twitch `smallRadialEngine`, SXT's Commodore and Vernier 885): their `ModuleAnimateHeat` clip targets nothing the model has, and the ghost fell back to generic heat colours. It now shows the clip's own colours or nothing.
+- Eight lamps shone on the ghost and not on the real part (Ven's four lamps, SXT's truck cabins): the models hold a light of range or intensity 0, which the ghost raised. The lane's own lamp control took such a lamp as its subject and made the run INVALID; it now takes one that reaches something.
+- The thrusters of SXT's MEM and X-405 drew no puffs: they are a plain `ModuleRCS`, which stock gives its own prefab and no EFFECTS node.
+- The flame of Ven's bare LV-T15 stood 0.69 m too low: the ghost read `localOffset`, a key stock ignores on that node.
+- B9's flames of short-lived particles were up to a quarter thinner in space: SmokeScreen emits after Unity's particle step there, the ghost before it.
+
+Known limits from the same pictures, left as they are:
+
+- A thruster fired at under a fifth of its power (Ven's `heavyRCS`, SXT's `rcsBoonExt`) shows a faint puff on the ghost where the real one shows next to none.
+- At low throttle a flame is a few large particles, so two pictures of it never match exactly (nine burn-low warnings, the same look on both sides).
+- The lamps of the docking ports were still brightening on the real part when photographed; the ghost follows the same fade.
+- SXT's electric fan needs air, so it never lit in the orbit lane; PP-61 is its lane.
+
 Open:
 
-- The first flights of PP-58 to PP-61, and what their pictures show. The stock gear `SmallGearBay` carries `FXModuleConstrainPosition` as well, so its replay changes too: compare its pictures.
+- The first flights of PP-58, PP-59 and PP-61, the repeat of PP-60, and what their pictures show. The stock gear `SmallGearBay` carries `FXModuleConstrainPosition` as well, so its replay changes too: compare its pictures.
 - `FSVTOLrotator`: the holder of B9's VS1 and VA1 engines, which the player tilts. Built with Firespitter's own wings, not here.
 - `SXTAlouetteI` has four solar panel modules and only the first is recorded: SECOND-DEPLOYABLE-NOT-RECORDED.
 

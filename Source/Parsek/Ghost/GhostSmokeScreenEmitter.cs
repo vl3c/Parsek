@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 using UnityEngine;
 
 namespace Parsek
@@ -105,6 +106,27 @@ namespace Parsek
         }
 
         private void Update()
+        {
+            if (!EmitsLate(CurrentWarpMode())) Step();
+        }
+
+        private void LateUpdate()
+        {
+            if (EmitsLate(CurrentWarpMode())) Step();
+        }
+
+        /// <summary>
+        /// Whether SmokeScreen emits after Unity's particle step (its <c>LateUpdate</c>), so a
+        /// frame's new particles are drawn at age 0. It does so in the on-rails warp mode, which is
+        /// the mode at 1x outside an atmosphere too; else it emits in <c>FixedUpdate</c>, before the
+        /// step. A flame of short-lived particles is a fifth shorter when this is a frame off.
+        /// </summary>
+        internal static bool EmitsLate(TimeWarp.Modes mode) => mode == TimeWarp.Modes.HIGH;
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static TimeWarp.Modes CurrentWarpMode() => TimeWarp.WarpMode;
+
+        private void Step()
         {
             if (emitter == null || system == null) return;
             float dt = Time.deltaTime;

@@ -98,6 +98,13 @@ namespace Parsek
                     : -1;
                 if (!GhostEngineFxPower.IsRcsNozzleDrawn(drawnMask, nozzleIndex)) continue;
                 GhostEngineFxRule rule = info.fxRules[i];
+                if (rule.kind == GhostEngineFxRuleKind.LegacyPower)
+                {
+                    // A plain ModuleRCS puff: ModuleRCS.UpdatePowerFX hands FXGroup the nozzle's power.
+                    WriteLegacy(rule, power);
+                    written++;
+                    continue;
+                }
                 emission = GhostEngineFxPower.RcsEmission(
                     rule.curves.emission.Value(power), power, emitting);
                 WriteModelEmitter(rule, emission, power);

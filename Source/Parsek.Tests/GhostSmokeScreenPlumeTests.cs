@@ -56,6 +56,14 @@ namespace Parsek.Tests
             "mach = 0 1", "mach = 10 10", "}",
             "offset {", "mach = 0 1", "mach = 6 10", "}");
 
+        // ModelMultiShurikenPersistFX.EmitOnUpdate: LateUpdate in the on-rails warp mode (space, 1x
+        // included), before Unity's particle step otherwise.
+        [Theory]
+        [InlineData(TimeWarp.Modes.HIGH, true)]
+        [InlineData(TimeWarp.Modes.LOW, false)]
+        public void ParticlesAreEmitted_OnTheSideOfTheParticleStepSmokeScreenDoes(TimeWarp.Modes mode, bool late)
+            => Assert.Equal(late, GhostSmokeScreenEmitter.EmitsLate(mode));
+
         [Fact]
         public void B9FlameAtSeaLevel_TakesItsPowerCurvesAndScale()
         {
