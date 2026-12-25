@@ -153,7 +153,8 @@ namespace Parsek
             // [ERS-exempt] reason: the watch path feeds ghost-engine APIs (HasActiveGhost /
             // IsGhostOnWatchableBody / IsGhostWatchableAtRange / WatchedRecordingIndex /
             // EnterWatchMode) that are keyed on the RAW committed index, not the ERS index
-            // (which shifts after a Re-Fly supersede). Same rationale as TimelineWindowUI.
+            // (which shifts after a Re-Fly supersede). Same rationale as TimelineWindowUI. The
+            // rows of further ships follow the committed ones (PickMissionShipTarget).
             var committed = RecordingStore.CommittedRecordings;
             int watchTarget = ResolveMissionWatchTarget(mission, view, committed, flight,
                 out bool isWatchingThisMission, out string farRefusal);
@@ -650,9 +651,60 @@ namespace Parsek
                 view, GetCompositionRoots(tree), committed, mission.ExcludedIntervalKeys,
                 GetCountingIndex(committed), out _, out _);
 
-            return PickMissionWatchTarget(committed.Count, windows.ContainsKey, flight.WatchedRecordingIndex,
+            int target = PickMissionWatchTarget(committed.Count, windows.ContainsKey, flight.WatchedRecordingIndex,
                 flight.HasActiveGhost, flight.IsGhostOnWatchableBody, flight.IsGhostWatchableAtRange,
                 out isWatchingThisMission, out farRefusal);
+            // A rewatch shows the flight that was flown, never a ship of its loop.
+            if (!PlaybackRows.HasShipRows || RewatchHooks.CallIsWatchingMission(mission.TreeId))
+                return target;
+            GhostPlaybackLogic.LoopUnitSet units = flight.Engine.CurrentLoopUnits;
+            double nowUT = Planetarium.GetUniversalTime();
+            return PickMissionShipTarget(target, committed.Count, PlaybackRows.All.Count,
+                i => windows.ContainsKey(PlaybackRows.RecordedIndexOf(i)), flight.WatchedRecordingIndex,
+                flight.HasActiveGhost, flight.IsGhostOnWatchableBody, flight.IsGhostWatchableAtRange,
+                i => units != null && units.TryGetUnitForMember(i, out GhostPlaybackLogic.LoopUnit unit)
+                    ? GhostPlaybackLogic.LastLoopLaunchUT(unit, nowUT) : double.NaN,
+                ref isWatchingThisMission, ref farRefusal);
+        }
+
+        /// <summary>
+        /// The mission's Watch target among the ships of a flight that has several under way
+        /// (<see cref="PlaybackRows"/>, rows <paramref name="recordedCount"/> and up): the ship already
+        /// watched stays, else <paramref name="recordedTarget"/>, the recorded flight's own, else the
+        /// watchable ship that launched last, its first watchable member as for the recorded flight.
+        /// Pure for unit testing.
+        /// </summary>
+        internal static int PickMissionShipTarget(int recordedTarget, int recordedCount, int rowCount,
+            Func<int, bool> isMemberRow, int watchedIdx, Func<int, bool> hasGhost, Func<int, bool> onWatchableBody,
+            MissionMemberWatchableAtRange atRange, Func<int, double> launchUT,
+            ref bool isWatchingThisMission, ref string farRefusal)
+        {
+            if (watchedIdx >= recordedCount && watchedIdx < rowCount && isMemberRow(watchedIdx))
+            {
+                isWatchingThisMission = true;
+                return watchedIdx;
+            }
+            if (recordedTarget >= 0)
+                return recordedTarget;
+            int target = -1;
+            double lastLaunchUT = double.NaN;
+            for (int i = recordedCount; i < rowCount; i++)
+            {
+                if (!isMemberRow(i) || !hasGhost(i) || !onWatchableBody(i))
+                    continue;
+                if (!atRange(i, out string refusal))
+                {
+                    if (farRefusal == null && !string.IsNullOrEmpty(refusal))
+                        farRefusal = refusal;
+                    continue;
+                }
+                double launched = launchUT(i);
+                if (target >= 0 && !(launched > lastLaunchUT || (double.IsNaN(lastLaunchUT) && !double.IsNaN(launched))))
+                    continue;
+                target = i;
+                lastLaunchUT = launched;
+            }
+            return target;
         }
 
         /// <summary>A member's range and safety half (<c>ParsekFlight.IsGhostWatchableAtRange</c>).</summary>

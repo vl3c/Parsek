@@ -71,6 +71,8 @@ namespace Parsek.Tests.SaveRoundTrip
                 "ViewPathKey")
             .NotPersisted("one-frame marker for the finalize that follows a committed-copy repair",
                 "RestoredFromCommittedTreeThisFrame")
+            .NotPersisted("names the recording a further ship's row is made from; the row is built, never stored",
+                "ShipRowOf")
             .NotPersisted("marks a transient serializer-only Recording, never a stored one",
                 "IsDetachedSyntheticSnapshot")
             .NotPersisted(SpawnRetryState,

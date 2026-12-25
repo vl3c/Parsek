@@ -293,7 +293,7 @@ namespace Parsek
                 snapshotUT = g.initialUT;
             }
             Recording rec = ResolveNozzleGlowHistoryRecording(traj);
-            if (rec != null && !ReferenceEquals(rec, traj))
+            if (rec != null && !(traj is Recording))
                 ParsekLog.VerboseRateLimited("GhostFx", "nozzle-glow-wrapped-" + (state.recordingId ?? string.Empty),
                     $"Nozzle glow walk reads the wrapped recording: vessel='{state.vesselName ?? "unknown"}' " +
                     $"rec={rec.RecordingId ?? "(none)"} wrapper={traj.GetType().Name}", 5.0);
@@ -444,10 +444,14 @@ namespace Parsek
         /// the recording a re-aim window (<see cref="Parsek.Reaim.ReaimedTrajectory"/>) or a turned
         /// later piece (<see cref="Parsek.Reaim.ReaimedPieceTrajectory"/>) wraps. A window re-places
         /// the orbit segments only; the chain, the split parent and the engine events before the
-        /// row are the recording's own.
+        /// row are the recording's own. For a further ship's row the recording it shows, which is the
+        /// one chains, trees and branch points name.
         /// </summary>
         internal static Recording ResolveNozzleGlowHistoryRecording(IPlaybackTrajectory traj)
-            => Parsek.Reaim.ReaimedTrajectory.UnwrapRecorded(traj) as Recording;
+        {
+            var rec = Parsek.Reaim.ReaimedTrajectory.UnwrapRecorded(traj) as Recording;
+            return rec?.ShipRowOf ?? rec;
+        }
 
         private static Recording GetNozzleGlowSplitParent(Recording rec)
             => ResolveNozzleGlowSplitParent(rec, FindTreeById(RecordingStore.CommittedTrees, rec?.TreeId));

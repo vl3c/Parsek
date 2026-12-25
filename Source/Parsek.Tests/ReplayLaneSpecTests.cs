@@ -44,7 +44,7 @@ namespace Parsek.Tests
         {
             "V20M-jool-kerbin-player-loop.toml", "V20T-jool-kerbin-ts-arrival.toml", "V3S-duna-sun-burn-landing-loop.toml",
             "V49G-minmus-ground-duna-player-loop.toml", "IR-5-mun-route-dispatch-delivery.toml",
-            "IR-6T-route-warp-in-tracking-station.toml",
+            "IR-6T-route-warp-in-tracking-station.toml", "V20K-jool-kerbin-ksc-arrival.toml",
         };
 
         public ReplayLaneSpecTests()
@@ -82,12 +82,16 @@ namespace Parsek.Tests
         {
             private readonly ReplayLaneModel m;
             private readonly SeamCrossingTracker census;
+            private readonly List<SeamCrossingTracker> shipCensus;
             private readonly List<string> log;
             private readonly Dictionary<string, double> labels, saves = new Dictionary<string, double>();
             internal readonly List<(string Label, double At, long Cycle)> Launches = new List<(string, double, long)>();
             private double now;
             private bool watching;
             private int watched = -1;
+            private ReplayLaneModel watchedShip;
+            private bool atSpaceCenter;
+            private readonly HashSet<int> shownThere = new HashSet<int>();
             private string watchedId; // the recording a watch names, else the ship that flies the most edges
             private string followBody;
             private bool flightCensus; // the game writes it only while ghostRenderTracing is on
@@ -113,6 +117,7 @@ namespace Parsek.Tests
                 this.log = log;
                 now = model.SwitchOnUT;
                 census = model.NewCensus();
+                shipCensus = model.FurtherShips.Select(s => s.NewCensus()).ToList();
                 drawn = LoopFlight.FromStore(model.World, "lane", model.Tree.Id);
                 drawn.SetUnit(model.Unit);
             }
@@ -142,13 +147,17 @@ namespace Parsek.Tests
 
             private void NoteWaits(double ut)
             {
-                if (!looping || !GhostPlaybackLogic.TryComputeUnitLoopUT(m.Unit, ut, out double head, out _)) return;
-                foreach (int i in m.Unit.MemberIndices)
+                if (!looping) return;
+                foreach (ReplayLaneModel ship in new[] { m }.Concat(m.FurtherShips))
                 {
-                    Recording r = m.Committed[i];
-                    if (r.StartUT <= head && head < r.EndUT)
-                        flightWaits.Note(r.RecordingId, GhostPlaybackLogic.TryGetCirclingOrbit(i, r, ut, head, drawn.Units, out LoopCircling flown, CoastLeadClock.Flight) ? flown : null);
-                    mapWaits.Note(r.RecordingId, GhostMapPresence.TryResolveCirclingSegments(i, ut, drawn.Units, out _, out LoopCircling onMap, out _) ? onMap : null);
+                    if (!GhostPlaybackLogic.TryComputeUnitLoopUT(ship.Unit, ut, out double head, out _)) continue;
+                    foreach (int i in ship.Unit.MemberIndices)
+                    {
+                        Recording r = ship.Committed[i];
+                        if (r.StartUT <= head && head < r.EndUT)
+                            flightWaits.Note(r.RecordingId, GhostPlaybackLogic.TryGetCirclingOrbit(i, r, ut, head, m.Units, out LoopCircling flown, CoastLeadClock.Flight) ? flown : null);
+                        mapWaits.Note(r.RecordingId, GhostMapPresence.TryResolveCirclingSegments(i, ut, m.Units, out _, out LoopCircling onMap, out _) ? onMap : null);
+                    }
                 }
             }
 
@@ -168,22 +177,32 @@ namespace Parsek.Tests
                 NoteWaits(now);
                 foreach (SeamCrossingTracker.Crossing c in m.ObserveAt(census, now))
                     log.Add("[Parsek][VERBOSE][MapRender] " + SeamCrossingTracker.FormatCrossing(c));
+                for (int i = 0; i < shipCensus.Count; i++)
+                    foreach (SeamCrossingTracker.Crossing c in m.FurtherShips[i].ObserveAt(shipCensus[i], now))
+                        log.Add("[Parsek][VERBOSE][MapRender] " + SeamCrossingTracker.FormatCrossing(c));
+                foreach (ReplayLaneModel ship in atSpaceCenter ? new[] { m }.Concat(m.FurtherShips) : Enumerable.Empty<ReplayLaneModel>())
+                {
+                    int row = ship.WatchedRowAt(now, out string body, out double head);
+                    if (row < 0 || body != "Kerbin" || !shownThere.Add(row)) continue;
+                    GhostPlaybackLogic.TryComputeUnitLoopUT(ship.Unit, now, out _, out long cycle);
+                    log.Add("[Parsek][VERBOSE][KSCGhost] " + ParsekKSC.FormatEnteredRange(row, ship.Committed[row], head, cycle));
+                }
                 if (!flightCensus) return;
-                List<FlightGhostCensusRow> rows = m.RowsAt(now);
+                List<FlightGhostCensusRow> rows = m.RowsAt(now).Concat(m.FurtherShips.SelectMany(s => s.RowsAt(now))).ToList();
                 log.Add("[Parsek][VERBOSE][" + FlightGhostCensus.LogTag + "] "
                     + FlightGhostCensus.FormatLine(now, 1f, rows, FlightGhostCensus.FormatRows(rows), false));
             }
 
             private void Follow()
             {
-                int at = m.WatchedRowAt(now, out string body, out double head, watchedId);
+                int at = watchedShip.WatchedRowAt(now, out string body, out double head, watchedId);
                 if (at == watched || at < 0) return;
                 if (watched >= 0)
                 {
-                    log.Add("[Parsek][INFO][CameraFollow] unit watch retarget owner=" + m.Unit.OwnerIndex.ToString(IC) + " member #"
+                    log.Add("[Parsek][INFO][CameraFollow] unit watch retarget owner=" + watchedShip.Unit.OwnerIndex.ToString(IC) + " member #"
                         + watched.ToString(IC) + "->#" + at.ToString(IC) + " at loopUT=" + head.ToString("F2", IC) + " via=same-vessel");
                     log.Add("[Parsek][INFO][FarWatch] follow re-keyed to the watched recording from=#" + watched.ToString(IC)
-                        + " id=" + m.Committed[watched].RecordingId + " to=#" + at.ToString(IC) + " id=" + m.Committed[at].RecordingId);
+                        + " id=" + watchedShip.Committed[watched].RecordingId + " to=#" + at.ToString(IC) + " id=" + watchedShip.Committed[at].RecordingId);
                 }
                 watched = at;
                 // The game names the body once a watch and again when it changes, not at every row.
@@ -261,6 +280,8 @@ namespace Parsek.Tests
                             if (s.Args["op"] == "start")
                             {
                                 watched = -1;
+                                watchedShip = s.Args.TryGetValue("index", out string row)
+                                    ? new[] { m }.Concat(m.FurtherShips).Single(x => x.Unit.MemberIndices.Contains(int.Parse(row, IC))) : m;
                                 watchedId = s.Args.TryGetValue("rec", out string rec) ? rec : null;
                                 followBody = null;
                             }
@@ -275,6 +296,8 @@ namespace Parsek.Tests
                             if (s.Args.TryGetValue("focusPid", out string focus)) SitOn(uint.Parse(focus, IC));
                             log.Add("[Parsek][INFO][TestCommands] loadgame complete scene="
                                 + (s.Args.TryGetValue("scene", out string scene) ? scene.ToUpperInvariant() : "FLIGHT") + " ");
+                            atSpaceCenter = scene == "spacecenter";
+                            shownThere.Clear();
                             if (saves.TryGetValue(s.Args["name"], out double saved)) now = saved;
                             break;
                     }
@@ -316,6 +339,16 @@ namespace Parsek.Tests
                         o.Append("\n  ").Append(label).Append(' ').Append(e.From).Append('>').Append(e.To).Append(" +")
                             .Append((m.LiveAt(cycle, e.UT) - at).ToString("F1", IC)).Append(' ').Append(c.Verdict).Append(' ')
                             .Append(c.Ratio.ToString("F4", IC));
+                    }
+                    // The other ships' launches until this one's next.
+                    for (int i = 0; i < m.FurtherShips.Count; i++)
+                    {
+                        ReplayLaneModel s = m.FurtherShips[i];
+                        double leaves = MissionsWindowUI.ComputeNextRelaunchUT(s.Unit, at);
+                        GhostPlaybackLogic.TryComputeUnitLoopUT(s.Unit, leaves + 1.0, out _, out long own);
+                        o.Append("\n  ").Append(label).Append(" ship ").Append(i + 1).Append(" leaves +").Append((leaves - at).ToString("F1", IC)).Append("/u").Append(own);
+                        foreach (ReplayLaneModel.Edge e in s.Edges())
+                            o.Append(", ").Append(e.From).Append('>').Append(e.To).Append(" +").Append((s.LiveAt(own, e.UT) - at).ToString("F1", IC)).Append(' ').Append(s.Cross(e, own).Verdict);
                     }
                     if (m.Unit.Launches.TryGetActiveTiming(at + 1.0, out _, out LaunchTimingEntry timing))
                         foreach (LoopInsert wait in timing.Inserts ?? new LoopInsert[0])
