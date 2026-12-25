@@ -809,6 +809,8 @@ namespace Parsek
         public List<ModSpinGhostInfo> modSpins;
         /// <summary>The mod modules' clips beside their deploy clip.</summary>
         public List<ModClipGhostInfo> modClips;
+        /// <summary>The transforms mod modules move by code: flaps, slats, air brakes, tilting engines.</summary>
+        public List<ModPoseGhostInfo> modPoses;
         /// <summary>Parts whose connecting pieces follow the neighbours still on the ghost.</summary>
         public List<AttachedMeshGhostInfo> attachedMeshes;
 
@@ -819,6 +821,7 @@ namespace Parsek
             && (converterLoops == null || converterLoops.Count == 0)
             && (modSpins == null || modSpins.Count == 0)
             && (modClips == null || modClips.Count == 0)
+            && (modPoses == null || modPoses.Count == 0)
             && (attachedMeshes == null || attachedMeshes.Count == 0);
     }
 
