@@ -127,6 +127,25 @@ namespace Parsek.Tests.LoopRules
             DocksEveryTime(f, Audit(f, 2));
         }
 
+        // catches: the first stretch after an undock drawn from the ship's own samples, off the real station it leaves by whatever
+        // the aim misses it by.
+        [Fact]
+        public void BesideTheRealStation_TheShipIsDrawnAgainstIt()
+        {
+            LoopFlight f = Fly("to a station and back", false);
+            Assert.True(f.Unit.DrawsEachLaunch);
+            LaunchTable.Launch first = LaunchTable.First(f.Unit, 1).Single();
+            int read = 0;
+            foreach (int member in f.Unit.MemberIndices)
+                foreach (TrackSection s in f.Committed[member].TrackSections.Where(t => !string.IsNullOrEmpty(t.anchorRecordingId)))
+                {
+                    double ut = 0.5 * (s.startUT + s.endUT);
+                    Assert.False(GhostPlaybackLogic.DrawsFromOwnSamples(f.Unit, f.Committed[member], first.UT + ut - f.Unit.SpanStartUT, ut));
+                    read++;
+                }
+            Assert.True(read > 0, "nothing is recorded beside the station's own row");
+        }
+
         // The player pushed the station along its orbit while a ship is on its way to it.
         // catches: that ship put on another path in mid flight; and launches that miss the station from then on.
         [Theory]

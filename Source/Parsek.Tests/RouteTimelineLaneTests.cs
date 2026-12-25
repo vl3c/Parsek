@@ -149,7 +149,7 @@ namespace Parsek.Tests
                 Assert.True(drawn.Refusal == null, drawn.Refusal);
                 RouteStore.ResetForTesting();
                 List<string> plans = lines.ToList();
-                AuditResult seen = RuleAudit.Run(drawn, 3);
+                AuditResult seen = RuleAudit.Run(drawn, 2); // no lane stays for a third launch
                 var probe = new ReplayProbe(drawn);
                 lines.Clear();
                 lines.AddRange(plans);

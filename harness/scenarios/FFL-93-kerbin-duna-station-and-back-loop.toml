@@ -4,7 +4,7 @@ tier = "operator"
 # =====================================================================================
 # A LOOPED FLIGHT FROM THE PAD TO A STATION ROUND DUNA AND HOME: EVERY EDGE, THE DOCK WITH THE REAL STATION AND THE WAIT AT IT
 # FOR THE WAY HOME, ON TWO LAUNCHES RUNNING.
-# AUTHORED 2026-12-24, NEVER FLOWN.
+# AUTHORED 2026-12-24, flown green on its first flight (`2026-12-25_0347`, 393 s).
 #
 # RULES (docs/dev/route-and-loop-rules.md, section 14; docs/dev/plans/plan-slingshot-missions.md, "Docks"): the parts near
 # Kerbin and Duna keep their shape and are only turned, both trips round the Sun are aimed anew for each launch, and the ship
@@ -33,9 +33,9 @@ tier = "operator"
 #   7 windows: exact recording count.          8 tier: operator; expected wall about 480 s.
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
-description = "NOT FLOWN YET. A made-up flight (preset forged-kerbin-duna-station-and-back) from the pad to a station round Duna and home, looped for two launches running: no step at any edge, a dock with the real station each time, and the wait at it as long as the way home needs (todo FLYBY-SEAM-CENSUS-MISSES-JUMPS)."
+description = "A made-up flight (preset forged-kerbin-duna-station-and-back) from the pad to a station round Duna and home, looped for two launches running: no step at any edge, a dock with the real station each time, and the wait at it as long as the way home needs (todo FLYBY-SEAM-CENSUS-MISSES-JUMPS)."
 instanceProfile = "stock-minimal"
-tags = ["FFL-93", "forged-flight", "player-loop", "loop-playback", "tour", "seam-census", "station", "docking", "there-and-back", "kerbin", "duna", "map-render", "pending-flight"]
+tags = ["FFL-93", "forged-flight", "player-loop", "loop-playback", "tour", "seam-census", "station", "docking", "there-and-back", "kerbin", "duna", "map-render", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/pad-runway-pair"

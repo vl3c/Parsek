@@ -283,11 +283,18 @@ namespace Parsek.Tests.LoopRules
 
         internal static IEnumerable<MatrixRow> AllRows => Rows.Concat(ExampleRows);
 
-        // Five launches of it are over 20 s of play on a slow machine, so it is held to its row in two halves. Switched on 12 to
-        // 20 years later one launch in three takes 23 to 29% longer or shorter on an arc: no path within 20% fits its window.
-        private const string LongToSearch = "fits-no-rule loop kerbin-eve-orbit-duna-orbit-and-back";
+        // Five launches of these take 10 to 20 s of play on a slow machine, so each is held to its row in two halves, the second
+        // switched on this many years later. Of the flight past Eve switched on 12 to 20 years later one launch in three takes
+        // 23 to 29% longer or shorter on an arc: no path within 20% fits its window.
+        private static readonly Dictionary<string, double> LongToSearch = new Dictionary<string, double>
+        {
+            ["fits-no-rule loop kerbin-eve-orbit-duna-orbit-and-back"] = 25.0,
+            ["burn-round-the-sun loop kerbin-ground-jool-station-eeloo-station"] = 68.0,
+            ["burn-round-the-sun route kerbin-ground-jool-station-eeloo-station"] = 100.0,
+        };
 
-        public static IEnumerable<object[]> Keys => AllRows.Where(r => r.Key != LongToSearch).Select(r => new object[] { r.Key });
+        public static IEnumerable<object[]> Keys => AllRows.Where(r => !LongToSearch.ContainsKey(r.Key)).Select(r => new object[] { r.Key });
+        public static IEnumerable<object[]> Halves => LongToSearch.SelectMany(l => new[] { new object[] { l.Key, 0.0 }, new object[] { l.Key, l.Value } });
 
         public ForgedMatrixTests(ITestOutputHelper output) : base(output) { }
 
@@ -296,11 +303,10 @@ namespace Parsek.Tests.LoopRules
         public void AFlight_BreaksOnlyTheRulesItsRowNames(string key) => Check(AllRows.Single(r => r.Key == key));
 
         [Theory]
-        [InlineData(0.0)]
-        [InlineData(25.0)]
-        public void AFlightLongToSearch_BreaksOnlyTheRulesItsRowNames(double switchedOnYearsLater)
+        [MemberData(nameof(Halves))]
+        public void AFlightLongToSearch_BreaksOnlyTheRulesItsRowNames(string key, double switchedOnYearsLater)
         {
-            MatrixRow row = AllRows.Single(r => r.Key == LongToSearch);
+            MatrixRow row = AllRows.Single(r => r.Key == key);
             Check(row, w => ForgedFlights.Play(w, row.Name, row.Mode == Route, switchedOnYearsLater), 3);
         }
 

@@ -175,6 +175,10 @@ One answer per launch, on the types that are there (`LaunchTimingEntry` is the o
   and passed in another. In a piece that is tied to the ground the two cancel to whole days, so the climb stands on its
   pad. No body is an exception to it (`LoopTurnBackBodies.DrawnInSpace`), and what was recorded beside another ship goes
   along: lander, stage and ship keep their places to each other.
+- What was recorded relative to another ship of the flight, such as the last minutes of a lander that comes back to its waiting
+  mother ship, is drawn from the ship's own ground-fixed samples (`GhostPlaybackLogic.IsBesideAShipOfItsTour`), which take the
+  turn. The other ship's recorded pose does not when that ship was recorded as an orbit: the lander was drawn up to hundreds
+  of km away. A station the launch is timed to is the real one and stands where it is (`MissionRelaunchSchedule.StationsMet`).
 - A predicted path that ends on the ground takes its part's turn like every other orbit, and not the turn with the ground
   that a loop elsewhere gives it (`LoopTurnBack.ConicsTurned`).
 - The two halves of an arc round a cut or a wait are one orbit at two times. The map must not join them

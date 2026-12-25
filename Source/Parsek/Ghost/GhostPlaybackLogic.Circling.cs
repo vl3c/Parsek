@@ -239,11 +239,13 @@ namespace Parsek
         /// True where a stretch recorded relative to a station is drawn from the ship's own body-fixed samples, turned
         /// like the rest of the flight (<see cref="LoopTurnBack.ShadowSections"/>): the ship circled away from that
         /// station (<see cref="HasCircledAwayFromStation"/>), came to it on an arrival timed to another one, or flies to or
-        /// from one that was moved or lost, so the real one stands somewhere else. Pure over the unit.
+        /// from one that was moved or lost, so the real one stands somewhere else; or it is beside another ship of a tour.
+        /// Pure over the unit.
         /// </summary>
         internal static bool DrawsFromOwnSamples(
             in LoopUnit unit, IPlaybackTrajectory traj, double currentUT, double loopUT)
-            => HasCircledAwayFromStation(unit, currentUT, loopUT) || IsBesideAnUntimedStation(unit, traj, loopUT);
+            => HasCircledAwayFromStation(unit, currentUT, loopUT) || IsBesideAnUntimedStation(unit, traj, loopUT)
+                || IsBesideAShipOfItsTour(unit, traj, loopUT);
 
         /// <summary><see cref="DrawsFromOwnSamples(in LoopUnit, IPlaybackTrajectory, double, double)"/> for a member or
         /// the debris on its clock.</summary>
@@ -264,6 +266,20 @@ namespace Parsek
             int s = TrajectoryMath.FindTrackSectionForUT(sections, loopUT);
             return s >= 0 && sections[s].referenceFrame == ReferenceFrame.Relative
                 && !(arrived && unit.ReaimPlan.Value.IsBesideTheArrivalStation(sections[s]));
+        }
+
+        // A launch of a tour turns every part of the flight by a turn of its own. The pose of another ship of it, such as the
+        // mother ship a lander comes back to, is its recorded one where that ship was recorded as an orbit, which no launch
+        // flies; the ship's own samples take the turn. A real station stands where it is.
+        private static bool IsBesideAShipOfItsTour(in LoopUnit unit, IPlaybackTrajectory traj, double loopUT)
+        {
+            if (!unit.DrawsEachLaunch)
+                return false;
+            List<TrackSection> sections = LoopTurnBackBodies.Unwrap(traj)?.TrackSections;
+            int s = TrajectoryMath.FindTrackSectionForUT(sections, loopUT);
+            return s >= 0 && sections[s].referenceFrame == ReferenceFrame.Relative
+                && !string.IsNullOrEmpty(sections[s].anchorRecordingId)
+                && unit.RelaunchSchedule.StationsMet?.Contains(sections[s].anchorRecordingId) != true;
         }
 
         /// <summary>

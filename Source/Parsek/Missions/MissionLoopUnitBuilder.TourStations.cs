@@ -71,6 +71,21 @@ namespace Parsek
             return found || !(request.HasDestinationStation || request.StationLock.HaveCandidate) ? null : "no dock was found";
         }
 
+        // The recordings of the real stations a launch meets. One that is flown to as recorded is a ghost of the flight.
+        private static HashSet<string> StationsMetBy(in LaunchPlanRequest request, List<StationLockResult> docks)
+        {
+            var met = new HashSet<string>(StringComparer.Ordinal);
+            foreach (StationLockFocus dock in StationsAsFlown.DocksOf(
+                         request.ReadTrip ?? request.Trip, request.Tree, request.MemberWindowByIndex, request.Committed))
+                if (!docks.Exists(d => d.AsRecorded && MissionPeriodicity.IsSameAnchorIdentity(
+                        d.Candidate.StationPid, d.Candidate.StationGuid, dock.StationPid, dock.StationGuid)))
+                    met.UnionWith(RecordingsOf(dock.StationPid, dock.StationGuid, request.Committed));
+            if (request.Bodies is IStationGeometrySource source && TryReadStartStation(request, source, out StationLockResult start)
+                && !start.AsRecorded)
+                met.UnionWith(RecordingsOf(start.Candidate.StationPid, start.Candidate.StationGuid, request.Committed));
+            return met;
+        }
+
         // Every station a supply route docks with holds it while that one is off its orbit, and times its launches: the route's own
         // readings are of its destination and of the next one it was told. Of the others the one that is off speaks, else the first,
         // so that a hold ends when that one is back.

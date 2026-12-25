@@ -413,7 +413,7 @@ namespace Parsek.Tests.LoopRules
             StayInOrbit(f, ship, park.EndUT - 60.0);
             Recording waiting = ship.Last(r => f.Tree.Recordings.ContainsKey(r.RecordingId));
             Dock(f, waiting, lander, meet);
-            CloseIn(lander.Last(r => f.Tree.Recordings.ContainsKey(r.RecordingId)), waiting, meet - 300.0, meet);
+            CloseIn(world, lander.Last(r => f.Tree.Recordings.ContainsKey(r.RecordingId)), waiting, meet - 300.0, meet);
             LoopFlight l = Looped(f);
             Assert.True(l.Unit.ReaimPlan.Value.LandingTurnEligible, l.Unit.ReaimPlan.Value.LandingTurnDecline);
 
@@ -430,10 +430,10 @@ namespace Parsek.Tests.LoopRules
         }
 
         // The lander closes in from 300 m to 10 m.
-        private static double Ahead(double ut, double meet) => 10.0 + 290.0 * (meet - ut) / 300.0;
+        internal static double Ahead(double ut, double meet) => 10.0 + 290.0 * (meet - ut) / 300.0;
 
         // The row's last part, from "from" on, as the recorder writes it beside a ship on its orbit.
-        private void CloseIn(Recording row, Recording anchor, double from, double to)
+        internal static void CloseIn(LoopWorld world, Recording row, Recording anchor, double from, double to)
         {
             Until(row, from);
             row.ExplicitEndUT = to;
