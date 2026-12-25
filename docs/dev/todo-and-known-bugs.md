@@ -22,6 +22,14 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## MAP-LINE-DARK-ONE-FRAME-AFTER-JUMP: a looped ship's orbit line is dark for one frame when a time jump lands on its next recording [FILED 2026-12-25 from lane LCO-2 `2026-12-25_1230` on `145e2623a5`, its first flight; map, loops, low]
+
+- Seen: LCO-2 went red on one `line-blink` (`rec=4166ab23 frame=37585 body=Dres sinceFrames=1`); its log patterns and seams were all met.
+- The lane jumps 80466 s in one step (`timejump start target=58939820.8`). On the landing frame the chain's map ghost is re-pointed from `#0` to `#1`, and `Icon placement` answers `mode=Placed pose=Tail lineRule=held-faded-out source=OrbitTail`, so the orbit line is out. On the next frame it is `mode=Conic lineRule=above` and the line is back.
+- Fix: to do. The re-point frame has an applied orbit that covers the head (`segment=[21104034.9,21119335.1]`, head 21119274.9), so the line can stay on. Same family as MAP-LINE-DARK-AFTER-A-BURN and LOOP-MAP-LINE-DARK-AT-JOIN. LCO-2 proves it.
+
+---
+
 ## ~~REWATCH-ENDS-AT-A-WARPED-UNDOCK~~: a rewatch warped over an undock ends within seconds although the ship flies on for hours [FILED 2026-12-24 from lane MRW-16 `2026-12-24_1139` on `ab95babb1a`; Mission Rewatch; FIXED 2026-12-24 (1.0.6), branch `agent/project-thread-p7991l`; MRW-16 green `2026-12-24_1234`]
 
 - Seen: "Mun 9 - CL2", the watched lander taken at 125x over its dock (3402852) and its undock (3402957). The camera follows the lander's own piece `1bcae28b`, which lasts 10 s and stays in orbit. The ship `bce61cff` flies on to 3430615.
