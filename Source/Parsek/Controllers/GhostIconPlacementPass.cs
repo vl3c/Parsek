@@ -756,7 +756,7 @@ namespace Parsek
                 idx, ut, sampleUT, loopUnits, loopTurnBackCache);
             if (!cachedIndices.TryGetValue(idx, out int cachedIndex))
                 cachedIndex = -1;
-            pose = ResolveRecordedPose(resolver, rec, idx, sampleUT, shift, ref cachedIndex, turnBack,
+            pose = ResolveRecordedPose(resolver, GhostPlaybackLogic.DrawnRecording(loopUnits, idx, rec, ut), idx, sampleUT, shift, ref cachedIndex, turnBack,
                 GhostMapPresence.AimedOrbitAt(idx, rec, sampleUT, ut, loopUnits));
             cachedIndices[idx] = cachedIndex;
             if (pose.Kind != GhostIconPoseKind.Recorded && pose.Kind != GhostIconPoseKind.Tail)

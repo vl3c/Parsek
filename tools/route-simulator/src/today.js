@@ -471,11 +471,11 @@ function lost(l, F, sh) {
 // not worked out. st: how much of the ideal rule is built.
 const GAME = {
   "ground-to-station": {
-    old: "Launches when the station passes over the launch site. The whole flight is turned, as recorded with its waiting laps.",
+    old: "Launches when the station passes over the launch site. The whole flight is turned, as recorded with its waiting laps. The last coast is bent a little, so that the ship reaches the station where it is.",
     st: "Built, for looped missions too. Leaving out the waiting laps is not built.",
   },
   "station-to-station": {
-    old: "Leaves the real station and circles until the next one is in place, with up to 2% extra fuel.",
+    old: "Leaves the real station and circles until the next one is in place, with up to 2% extra fuel. The last coast is bent a little, so that the ship reaches the next one where it is.",
     st: "Built for the first two trips of a route round one body. A looped mission that starts at the first station waits until both line up, and never circles.",
   },
   "next-station": {

@@ -40,6 +40,9 @@ namespace Parsek.Tests
         /// <summary>With <c>ghostRenderTracing</c> on: the ghosts near the loaded vessel at an instant, a line each.</summary>
         internal Func<double, IEnumerable<string>> Near;
 
+        /// <summary>With the same setting: the flight ghost census at the end of a step.</summary>
+        internal Func<double, string> Census;
+
         /// <summary>The docks between two instants that the player sees from the station: what
         /// <c>GhostPlaybackEngine.LogStationDockReached</c> writes of each.</summary>
         internal Func<double, double, IEnumerable<string>> Docked;
@@ -173,6 +176,8 @@ namespace Parsek.Tests
             if (Frame != null)
                 for (double at = Now; at < ut; at += Math.Max(0.5, (ut - Now) / 200.0))
                     Frame(at);
+            if (tracing && Census != null)
+                log.Add("[Parsek][VERBOSE][" + FlightGhostCensus.LogTag + "] " + Census(ut));
             foreach (string line in Docked?.Invoke(Now, ut) ?? Enumerable.Empty<string>())
                 Typed("Ghost/GhostPlaybackEngine.StationApproach.cs", "StationApproach", line,
                     "dock reached: member=#", " cycle=", " mode=", " origin=", " dockUT=", " positionUT=", " ghostToStation=", " recorded=");
