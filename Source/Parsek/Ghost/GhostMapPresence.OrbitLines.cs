@@ -1008,7 +1008,7 @@ namespace Parsek
                 return true;
             }
 
-            var committed = RecordingStore.CommittedRecordings;
+            var committed = PlaybackRows.All;
             if (recordingIndex >= 0
                 && committed != null
                 && recordingIndex < committed.Count
@@ -1187,7 +1187,7 @@ namespace Parsek
         private static void ExpandStoredBoundsAcrossEquivalentSegments(
             uint vesselPid, int recordingIndex, ref double startUT, ref double endUT, string reason)
         {
-            var committed = RecordingStore.CommittedRecordings;
+            var committed = PlaybackRows.All;
             if (recordingIndex < 0
                 || committed == null
                 || recordingIndex >= committed.Count

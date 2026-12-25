@@ -40,6 +40,32 @@ When referencing prior item numbers from source comments or plans, consult the r
 - In the real game: H60's sixth cell `launch-waits-for-room` (two Space Center routes, one live station), green 2026-12-24 (`2026-12-24_1508`, 6 of 6).
 - Flown green 2026-12-24 for the rule and its hold: H60, RVR-2, RVR-13, RVR-16, GUI-22. Flights owed. Lanes whose station was full, changed so that a ship leaves: V18T, TP-7, V27M, H59. Same lines expected: RVR-3, RVR-14, RVR-20, RVR-22, RVR-24, IR-6b, LSD-8.
 
+---
+
+## LOOPS-SHIP-AT-EVERY-WINDOW: a flight between planets that is longer than its window skipped windows [FILED 2026-12-24 as planner step 7; the loop part BUILT the same day, branch `agent/project-thread-z0wxk8`; routes open; lanes FFL-28 and FFL-29 green 2026-12-25, FFL-30 red on MAP-ICON-ON-THE-RECORDED-TAIL alone]
+
+- Before: a flight longer than the time between two transfer windows left at every 2nd (Dres), 3rd (Jool) or 5th (Eeloo) window, with one ship at a time. Owner, 2026-12-24: one ship for each window, at most 20 of one flight at once, only for trips from one planet to another.
+- Loops: BUILT. Every further ship is a loop unit of its own on rows of its own after the committed ones (`MissionLoopUnitBuilder.Ships.cs`, `PlaybackRows`, `docs/dev/plans/plan-ships-at-every-window.md`). A ship whose build disagrees leaves the flight with one ship and a `keeps ONE ship` line. The flight matrix judges the recorded, the second and the last ship of every looped flight.
+- Cost, measured on the cloud machine with 18 ships of 12 rows each: about 0.5 ms for a pass of the loop clock over all rows, about 0.4 s for a rebuild of the units (switching the loop on or changing it, a commit). FFL-30 (a made-up flight from Moho to Eeloo, 19 ships of 7 rows) reads the frame times in the game.
+- Waits seen in FFL-30 (6.05 s at the switch-on, 4.89 s at a jump), FIXED 2026-12-25: a start from the ground of a slowly turning planet (Moho) asks each launch for 31 hours, about 0.33 s for each ship, and 19 ships overflowed the 512 kept answers, so every build of the units solved them all again. Room for 8,192 now, and a window that cannot have left yet is not worked out. A build after the first takes 0.05 s (`LoopShipsTests.TheMadeUpFlightToEeloo_HasTheMostShipsUnderWay`).
+- OPEN, small: the first build of such a loop in a session still takes about 0.33 s for each ship (6 s for the 19 of the made-up flight), and the Missions window's next launch as much again once. Starts from Kerbin do not ask this: 5 ships to Eeloo build in 0.01 s, their first windows in 0.1 s.
+- FFL-29's red frame, FIXED 2026-12-25: in the frame a marker is placed the Director has no seed yet, and the faithful map check then measured the low orbit its window had turned by 153 degrees against the recorded one. It now asks the map for the launch's own orbit (`GhostMapPresence.TryGetOwnLegOfTheLaunch`). The picture was right.
+- A loop that changed its timing while a run was under way: a further ship on its window's own path could leave up to 23 days before the hand-over and appear in the middle of its flight. FIXED 2026-12-25, it leaves at its next window (`LoopThatRanBefore_NoShipLeavesEarlyOnItsWindowsOwnPath`).
+- A real station at the other planet that was moved or is gone: every ship flies to the recorded one, like the recorded ship (`StationsAsFlown`, `TourShipsTests.EveryShipToAMovedStation_FliesToTheRecordedOne`).
+- A real station at the other planet that stands a little later or earlier on its orbit (every docking shifts it): each ship on its way finishes its own run, then leaves again at its own window (`MissionLoopUnitBuilder.TryBuildShip`, `FinishesItsRun`, `StationsOfOtherPlanetsTests.AStationThatIsLaterOnItsOrbit_EveryShipOnItsWayFinishesItsRun`). Before 2026-12-25 only the recorded ship did, and the others were gone until its flight was over. A flight merged after such a shift moves the further ships' rows, and the kept runs with them (`LoopUnit.WithRowsMoved`).
+- OPEN, one made-up flight (`minmus-station-bop-station`): on the window of its fourth ship no turn is found, so the ship leaves on whole orbits of Minmus while its station stands on the other side of it, and steps 158 km just after the undock. Same cause as that flight's step at Jool's edge (`LOOP-STATIONS-OF-TWO-PLANETS`).
+- Left as it is: a flight past several planets keeps one ship, because each of its launches is searched for by itself and has no fixed window.
+- OPEN: routes. The route clock, its cycle ids and `RouteLaunchGate.ShowsNoShip` know one ship (part 2 of the plan).
+- Owed flights: FFL-30 once MAP-ICON-ON-THE-RECORDED-TAIL is fixed, and nineteen older loop lanes whose patterns now judge the recorded ship by itself (`docs/dev/autotest-status/2026-12-24-ships-at-every-window.md`).
+
+---
+
+## MAP-ICON-ON-THE-RECORDED-TAIL: a looped ship's map icon stands beside its orbit for a quarter of a second after a burn that ends the samples [FILED 2026-12-25 from FFL-30 `2026-12-25_0333` at `6a7757978d`; map view and Tracking Station, low; OPEN]
+
+- Seen: the Tracking Station at 1000x, ship 16 leaving Moho. Its last sample is at the end of the burn (ut 637992.1), its way out an orbit from 637994.1. For 13 frames the icon is `mode=Placed source=OrbitTail`, then it goes over to the conic and jumps 2,193 km (`icon-teleport PLACED-TELEPORT step=PlacedToConic`). The conic is right: the ship is 1,571 km from Moho's centre, as its orbit says.
+- Cause, read from the code: past the last sample `GhostMapPlacementResolver.OnAimedOrbit` keeps the recording's own orbit ("a tail stays the recording's"), while the conic is the launch's own (`GhostMapPresence.AimedOrbitAt`), turned with its window. The same on `main` for the one ship of any loop between planets: nothing in it asks which ship it is. At lower warp the step is smaller and below the check's limit, and the time is a quarter of a real second at any warp.
+- Fix to try: a tail that is a recorded orbit (not a predicted one that ends on the ground) takes the launch's own orbit at that time. Then FFL-30 again.
+
 ## ~~TEST-COPIES-WITH-SOUND~~: the modded test copies played sound although their volume is 0 [FILED and FIXED 2026-12-24, branch `silent-copies`; test tooling; owner request]
 
 - Measured on steam-mirror (MRW-11, `2026-12-24_1545`): peaks up to 1.46 of full scale for 18 s after the flight loaded, at `MASTER_VOLUME = 0`. A stock copy measured exactly 0.

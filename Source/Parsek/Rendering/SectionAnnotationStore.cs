@@ -17,6 +17,7 @@ namespace Parsek.Rendering
     /// </summary>
     internal static class SectionAnnotationStore
     {
+        // Filled per recording; a reader may ask with the id of a further ship's row (ShipRowId).
         private static readonly object Lock = new object();
         private static readonly Dictionary<string, Dictionary<int, SmoothingSpline>> Splines
             = new Dictionary<string, Dictionary<int, SmoothingSpline>>(StringComparer.Ordinal);
@@ -73,7 +74,7 @@ namespace Parsek.Rendering
 
             lock (Lock)
             {
-                if (!Splines.TryGetValue(recordingId, out var perSection))
+                if (!Splines.TryGetValue(ShipRowId.Recorded(recordingId), out var perSection))
                     return false;
                 return perSection.TryGetValue(sectionIndex, out spline);
             }
@@ -125,7 +126,7 @@ namespace Parsek.Rendering
 
             lock (Lock)
             {
-                if (!Candidates.TryGetValue(recordingId, out var perSection))
+                if (!Candidates.TryGetValue(ShipRowId.Recorded(recordingId), out var perSection))
                     return false;
                 return perSection.TryGetValue(sectionIndex, out candidates);
             }
@@ -167,7 +168,7 @@ namespace Parsek.Rendering
             if (string.IsNullOrEmpty(recordingId)) return false;
             lock (Lock)
             {
-                if (!OutlierFlagsByRecording.TryGetValue(recordingId, out var perSection))
+                if (!OutlierFlagsByRecording.TryGetValue(ShipRowId.Recorded(recordingId), out var perSection))
                     return false;
                 return perSection.TryGetValue(sectionIndex, out flags);
             }
