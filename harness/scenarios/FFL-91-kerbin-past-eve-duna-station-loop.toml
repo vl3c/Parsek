@@ -14,7 +14,7 @@ tier = "operator"
 # a station. The preset `forged-kerbin-past-eve-duna-station` (`LoopRules/ForgedSave.cs`) writes it into `pad-runway-pair`
 # through the product's own writers and stands the station in the save, pid 2710512000, 60 km over Duna.
 #
-# WHAT IT PROVES, on launch 0 and 1, the player on the station round Duna:
+# WHAT IT PROVES, on launch 0 and 1, the player on the pad, and at each dock on the station round Duna:
 #   1. no step at the edge of Kerbin, at both edges of Eve, nor at the edge of Duna;
 #   2. the drawn ship reaches the live station (`dock reached ... ghostToStation=` under 100 m) both times, 7,639,939 and 12,155,521 s after its
 #      launch.
@@ -44,7 +44,7 @@ craft              = []
 [driver]
 kind = "seam"
 steps = [
-  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", focusPid = "2710512000" }, expect = "OK", budget = 300 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", focusPid = "95298807" }, expect = "OK", budget = 300 },
   { cmd = "StopRecording", expect = "OK" },
   { cmd = "DiscardTree", expect = "OK" },
   { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
@@ -74,13 +74,22 @@ steps = [
   { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+7615422}", maxRate = "1" }, expect = "OK", budget = 180 },
   { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+7615650}" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+7615662}", maxRate = "1" }, expect = "OK", budget = 180 },
-  # Launch 0: from 150 s before its dock, beside the station.
+  # Launch 0: its dock, seen from beside the station. The jumps are made from the pad: one beside the station would move
+  # it on its orbit.
   { cmd = "ExitMapView", expect = "OK", budget = 60 },
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+7639789}" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+7639639}" }, expect = "OK", budget = 300 },
+  { cmd = "SaveGame", args = { name = "ffl91-dock0" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "ffl91-dock0", focusPid = "2710512000" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
   { cmd = "MissionMark", args = { label = "ffl91-near0" }, expect = "OK" },
   { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+7639919}", maxRate = "10" }, expect = "OK", budget = 120 },
   { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+7639945}", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "MissionMark", args = { label = "ffl91-docked0" }, expect = "OK" },
+  { cmd = "SaveGame", args = { name = "ffl91-away0" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "ffl91-away0", focusPid = "95298807" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
   { cmd = "EnterMapView", expect = "OK", budget = 60 },
   # "Warp to...": the next launch.
   { cmd = "StartLoopPlayback", args = { tree = "fc1b95964e4a1f5077c596209eb42669" }, label = "s1", expect = "OK", budget = 300 },
@@ -104,9 +113,14 @@ steps = [
   { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+12131004}", maxRate = "1" }, expect = "OK", budget = 180 },
   { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+12131232}" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+12131244}", maxRate = "1" }, expect = "OK", budget = 180 },
-  # Launch 1: from 150 s before its dock, beside the station.
+  # Launch 1: its dock, seen from beside the station. The jumps are made from the pad: one beside the station would move
+  # it on its orbit.
   { cmd = "ExitMapView", expect = "OK", budget = 60 },
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+12155371}" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+12155221}" }, expect = "OK", budget = 300 },
+  { cmd = "SaveGame", args = { name = "ffl91-dock1" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "ffl91-dock1", focusPid = "2710512000" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
   { cmd = "MissionMark", args = { label = "ffl91-near1" }, expect = "OK" },
   { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+12155501}", maxRate = "10" }, expect = "OK", budget = 120 },
   { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+12155527}", maxRate = "1" }, expect = "OK", budget = 120 },

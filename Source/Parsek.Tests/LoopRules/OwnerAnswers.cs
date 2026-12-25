@@ -10,7 +10,7 @@ namespace Parsek.Tests.LoopRules
     /// <summary>The answers of 2026-12-24 in <c>docs/dev/route-and-loop-rules.md</c> that a launch list can be held to.</summary>
     internal enum OwnerAnswer
     {
-        /// <summary>"The flight time stays within 20% of the flown one": round the Sun, from planet to planet. Per cent.</summary>
+        /// <summary>"The flight time stays within 20% of the flown one": round the Sun, from planet to planet, but for the whole turns left out. Per cent.</summary>
         FlightTime,
         /// <summary>"No wait at the edge of a planet's space on either side": here the side it leaves. Seconds.</summary>
         LeavingEdge,
@@ -53,8 +53,12 @@ namespace Parsek.Tests.LoopRules
                 foreach (AuditLaunch l in audit.Launches)
                 {
                     double Live(LoopEvent e) => audit.Rows.First(r => r.Launch == l.Cycle && ReferenceEquals(r.Event, e)).LiveUT;
-                    double off = Math.Abs((Live(enters) - Live(leaves)) / (enters.UT - leaves.UT) - 1.0);
-                    if (off > FlightTimeShare)
+                    // Whole turns round the Sun are left out and no part of the time (section 15, a long wait). The other cuts
+                    // of a launch may be how it flies a shorter way, so they do not count.
+                    double flown = enters.UT - leaves.UT - (f.Unit.ReaimPlan?.KeptLeg?.Cuts ?? new KeptFirstLeg.LeftOutTurns[0])
+                        .Sum(c => Math.Max(0.0, Math.Min(enters.UT, c.EndUT) - Math.Max(leaves.UT, c.StartUT)));
+                    double longer = Live(enters) - Live(leaves) - flown, off = Math.Abs(longer) / flown;
+                    if (off > FlightTimeShare && !IsTheWindowsPath(f, audit, l.Cycle, leaves.Body, enters.Body, longer))
                         Break(OwnerAnswer.FlightTime, 100.0 * off);
                 }
             }
@@ -82,6 +86,30 @@ namespace Parsek.Tests.LoopRules
             return broken;
         }
 
+        /// <summary>Whether the launch flies the path its window chose, and that path is one the answer allows (G7): within 20%,
+        /// or the nearest to it that is not too dear. On top of the path a ship that lands comes up to one day of the
+        /// target later, so that the place it lands on has turned to where it was, and one that goes on to a moon of the target up
+        /// to one lap of that moon. One timed to a real station there comes up to the time later that brings the station, or the
+        /// station and the landing place together, round again.</summary>
+        private static bool IsTheWindowsPath(LoopFlight f, AuditResult audit, long launch, string from, string to, double longer)
+        {
+            ReaimMissionPlan? plan = f.Unit.ReaimPlan;
+            WindowPaths paths = f.Unit.ReaimSchedule?.Paths;
+            if (paths == null || !plan.HasValue || plan.Value.LaunchBody != from || plan.Value.TargetBody != to)
+                return false;
+            WindowPath path = paths.At(launch);
+            double turn = longer - path.FlightTimeChangeSeconds, most = Math.Abs(f.World[to].rotationPeriod);
+            foreach (LoopEvent e in audit.Events.Where(e => e.Kind == LoopEventKind.Edge && e.Entering && f.World.ParentOf(e.Body) == to))
+                most = Math.Max(most, f.World.Bodies.OrbitPeriod(e.Body));
+            if (plan.Value.ArrivalStationPid != 0)
+                most = Math.Max(most, f.Unit.ArrivalAlignPeriodSeconds);
+            if (turn < -1.0 || turn > most + 1.0)
+                return false;
+            return path.Kind == WindowPathKind.NearestAffordable ? path.Cost <= path.Allowed
+                : path.Kind == WindowPathKind.NearTheRecordedTime
+                    && Math.Abs(path.FlightTimeChangeSeconds) <= FlightTimeShare * f.Unit.ReaimSchedule.Value.TofSeconds + 1.0;
+        }
+
         /// <summary>One line of <see cref="OwnerAnswersToday"/>, without the flight.</summary>
         internal static string Line(SortedDictionary<OwnerAnswer, double> broken)
             => string.Join(" ", broken.Select(b => string.Format(CultureInfo.InvariantCulture, "{0}={1:0}", b.Key, b.Value)));
@@ -99,7 +127,8 @@ namespace Parsek.Tests.LoopRules
         private static readonly string Header = string.Join("\n",
             "# Flights that break an answer of 2026-12-24 today (OwnerAnswers.cs), and by how much. Who builds what is missing:",
             "# FlightTime   plan-one-launch-planner.md step 6, flights past other planets: per cent off the flown time on a leg between two",
-            "#              planets. Right only where every path within 20% costs too much (route-and-loop-rules.md G7), which no one has checked",
+            "#              planets. A flight to one planet picks its path at every window (route-and-loop-rules.md G7) and is",
+            "#              here only when its next launch leaves no room for one (step 7)",
             "# LeavingEdge  plan-one-launch-planner.md step 5.1: seconds a ship waits at the edge of the planet it leaves",
             "# EveryWindow  plan-one-launch-planner.md step 7: windows from one launch to the next, when the trip is longer than one") + "\n";
 

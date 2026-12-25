@@ -1,0 +1,108 @@
+schema = 1
+id = "DKN-7-undock-of-a-pair-nobody-flies"
+tier = "operator"
+# =====================================================================================
+# DKN-7: A RECORDED TUG DOCKS WITH A STATION, THE PLAYER GOES TO A THIRD SHIP, AND THE PAIR PARTS BY ITSELF
+# (todo ROUTE-BACKGROUND-UNDOCK-NOT-READ).
+#
+# AUTHORED 2026-12-24, GREEN in run 2026-12-24_2250. The run before stopped at a switch click to the tug 3 s after the load: stock
+# refuses one while the ship just loaded still reads an acceleration. The load now puts the player in the tug.
+#
+# THE DEFECT. The background recorder wrote every parting as a joint break. The undock of a pair nobody
+# flies was no Undock in the saved flight, the open window of the dock was never closed and no supply
+# route could be made of the trip.
+#
+# HOST: DKN-2's `dkn-drift-dock-lko` (harness/tools/build_dock_neighbours_fixtures.py), save UT 355.83:
+#   `DKN Watcher` (active, pid 2710522000) 100 m behind `DKN Station` (pid 2710523000), and `DKN Tug`
+#   (pid 2710524000) drifting onto the station at 0.15 m/s; the ports close about UT 405 and the pair
+#   keeps the station's pid. DKN-2 records the watcher, DKN-3 and DKN-5 undock the ship they fly.
+#
+# THE ROUTE, no mission: load into the tug and record it, wait at 1x to UT 425 (docked), switch to the
+# watcher, undock the pair beside it, wait 15 s, then the scene exit with autoMerge on commits.
+#
+# A RED MEANS: `type=JointBreak` or no `Background undock:`: the undock was not read as one.
+#   `dockWindowClosedOn=(none)`: the dock wrote no window or the undock did not find it.
+#
+# FAST-LANE CHECKLIST: (1) reuse: DKN-2's save; (2) explicit-UT waits only; (3) about 90 s of 1x, 50 s of
+# it the drift the recording needs before the couple; (4) to (5) no burn, no coast; (6) an undock with no
+# docked pair is refused by the seam; no retry (deterministic); (7) count 4..6 until the first green
+# flight; (8) about 3 min of wall expected; (9) flight_efficiency.py owed.
+# =====================================================================================
+description = "DKN-7: a recorded tug docks with a station by drift, the player switches to a third ship 100 m away and the docked pair is undocked while nobody flies it; the background recorder must write an Undock and close the dock's cargo window (todo ROUTE-BACKGROUND-UNDOCK-NOT-READ)."
+instanceProfile = "stock-minimal"
+tags = ["dock", "undock", "background", "logistics", "DKN-7"]
+
+[fixture]
+saveTemplate = "fixtures/saves/dkn-drift-dock-lko"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",                 args = { save = "${runSave}", name = "persistent", focusPid = "2710524000" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                                     expect = "OK" },
+  { cmd = "DiscardTree",                                                                       expect = "OK" },
+  { cmd = "SetSetting",               args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  # The watcher records nothing of its own after the switch back.
+  { cmd = "SetSetting",               args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",               args = { name = "autoMerge", value = "true" },           expect = "OK" },
+  { cmd = "SetSetting",               args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "StartRecording",                                                                    expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",                 args = { ut = "425", maxRate = "1" },                    expect = "OK", budget = 240 },
+  { cmd = "MissionMark",              args = { label = "dkn7-docked" },                        expect = "OK" },
+  { cmd = "SimulateStockSwitchClick", args = { pid = "2710522000" },                           expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",                 args = { ut = "432", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "MissionMark",              args = { label = "dkn7-undock" },                        expect = "OK" },
+  { cmd = "PartAction",               args = { button = "undock", pid = "2710523000" }, label = "und", expect = "OK" },
+  { cmd = "WarpToUT",                 args = { ut = "447", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "MissionMark",              args = { label = "dkn7-apart" },                         expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                                 expect = "OK", budget = 120 },
+  { cmd = "ListHandles",              args = { kind = "committed" }, label = "c0",             expect = "OK" },
+  { cmd = "MissionMark",              args = { label = "dkn7-committed-${c0.count}" },         expect = "OK" },
+  { cmd = "SaveGame",                 args = { name = "persistent" },                          expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                      expect = "OK" },
+]
+
+[dimensionsCovered]
+# cross-tree-foreign-dock <- `Tree merge created: type=Dock, ...`
+# undock-split            <- `Background split branch complete: ... type=Undock `
+# bg-recording            <- the pair and its halves, recorded while the watcher is flown
+D5  = ["bg-recording", "cross-tree-foreign-dock", "undock-split"]
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-ksc", "warp-1x"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The tug, the joined pair and the two halves.
+count = { min = 4, max = 6 }
+
+[expectations.recordings.structure]
+# REPORT-ONLY until the windows are read off the green run.
+gating         = false
+trees          = { min = 1, max = 1 }
+branchPoints   = { Dock = { min = 1, max = 1 }, Undock = { min = 1, max = 1 }, JointBreak = { min = 0, max = 0 } }
+
+[expectations.logContracts]
+required = [
+  "startrecording recordingId=[0-9a-f]+ already=(?:false|true)",
+  "Tree merge created: type=Dock, [\\s\\S]*MISSIONMARK label=dkn7-docked ",
+  # The undock of the pair, with the watcher flown.
+  "MISSIONMARK label=dkn7-undock [\\s\\S]*Scheduled deferred split check for background vessel: parentPid=2710523000 [^\\r\\n]*cause=UNDOCK undockedPort=[1-9][0-9]*[\\s\\S]*MISSIONMARK label=dkn7-apart ",
+  "MISSIONMARK label=dkn7-undock [\\s\\S]*Background undock: parent=[0-9a-f]+ parentPid=2710523000 ut=4[34][0-9]\\.?[0-9]* newVessels=1 dockWindowClosedOn=[0-9a-f]+[\\s\\S]*Background split branch complete: bp=[0-9a-f]+ type=Undock ",
+  "MISSIONMARK label=dkn7-committed-[4-6] ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "partaction refused",
+  "Background split branch complete: bp=[0-9a-f]+ type=JointBreak ",
+]
+
+[runtime]
+# LoadGame 300, the start 180, the three waits 480, the switch, the exit and the save 120 each, and the
+# synchronous steps' own allowance.
+budgetSeconds = 3000
+
+[retry]
+policy = "none"

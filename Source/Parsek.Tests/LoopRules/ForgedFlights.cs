@@ -46,16 +46,18 @@ namespace Parsek.Tests.LoopRules
         internal static IEnumerable<string> Names => entries.Select(e => e.Name);
         internal static Entry Get(string name) => entries.Find(e => e.Name == name) ?? throw new ArgumentException("no forged flight " + name);
 
-        /// <summary>The flight as the player loops it, or as the supply route the product offers of it, with its stations live.
-        /// </summary>
-        internal static LoopFlight Play(LoopWorld world, string name, bool route) => Play(world, Make(world, name), route);
+        /// <summary>The flight as the player loops it, or as the supply route the product offers of it, with its stations live;
+        /// switched on <paramref name="laterYears"/> after its end.</summary>
+        internal static LoopFlight Play(LoopWorld world, string name, bool route, double laterYears = 0.0)
+            => Play(world, Make(world, name), route, laterYears);
 
-        internal static LoopFlight Play(LoopWorld world, ForgedFlight f, bool route)
+        internal static LoopFlight Play(LoopWorld world, ForgedFlight f, bool route, double laterYears = 0.0)
         {
             f.AddStationsTo(world);
             f.PutInStore();
             HashSet<string> leftOut = f.AsLoopMission().ExcludedIntervalKeys;
             LoopFlight l = LoopFlight.FromStore(world, f.Name);
+            l.NowUT += laterYears * Situations.YearSeconds;
             return route ? l.AsRoute() : l.Loop(m => m.ExcludedIntervalKeys.UnionWith(leftOut));
         }
 

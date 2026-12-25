@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using Parsek.Reaim;
 
 namespace Parsek.Tests.LoopRules
 {
@@ -172,7 +173,10 @@ namespace Parsek.Tests.LoopRules
             for (int n = 1; n < audit.Events.Count; n++)
             {
                 LoopEvent a = audit.Events[n - 1], b = audit.Events[n];
-                if (a.Kind == LoopEventKind.Dock && b.Kind == LoopEventKind.Undock || a.Kind == LoopEventKind.Landing && b.Kind == LoopEventKind.Liftoff)
+                int dock = b.Kind == LoopEventKind.Undock ? RuleAudit.DockBefore(audit.Events, n) : -1;
+                if (dock >= 0)
+                    longest = Math.Max(longest, b.UT - audit.Events[dock].UT);
+                if (a.Kind == LoopEventKind.Landing && b.Kind == LoopEventKind.Liftoff)
                     longest = Math.Max(longest, b.UT - a.UT);
                 // The orbit the flight ends in is no wait.
                 if (b.Kind != LoopEventKind.End)
@@ -194,6 +198,9 @@ namespace Parsek.Tests.LoopRules
             List<string> moons = audit.Events.Select(e => e.Body).Where(b => b != null && f.World.ParentOf(b) == body).Distinct().ToList();
             return moons.Count == 1 ? f.World.Bodies.OrbitPeriod(moons[0]) : day;
         }
+
+        /// <summary>Ends the line of a part left out that is the last of the way to a station.</summary>
+        internal const string UpToTheDock = ", up to the dock";
 
         /// <summary>Every rule the launches break, one line each with the worst launch.</summary>
         internal static List<RuleBreak> Judge(LoopFlight f, AuditResult audit)
@@ -236,7 +243,8 @@ namespace Parsek.Tests.LoopRules
                 if (l.OutOfOrder)
                     Break(LoopRule.Parts, PartSeconds, string.Format(ic, "launch {0} goes back in the recording", l.Cycle));
                 foreach (var m in l.Missing.Where(m => m.To - m.From > PartSeconds))
-                    Break(LoopRule.Parts, m.To - m.From, string.Format(ic, "launch {0} leaves out {1:F1} s from {2:F1}", l.Cycle, m.To - m.From, m.From));
+                    Break(LoopRule.Parts, m.To - m.From, string.Format(ic, "launch {0} leaves out {1:F1} s from {2:F1}{3}", l.Cycle, m.To - m.From, m.From,
+                        audit.Rows.Any(r => r.Event.Kind == LoopEventKind.Dock && Math.Abs(r.Event.UT - m.To) < 1.0) ? UpToTheDock : ""));
                 foreach (var m in l.Unplaced.Where(m => m.To - m.From > PartSeconds))
                     Break(LoopRule.Seen, 1, string.Format(ic, "launch {0} has no place for {1:F1} s from {2:F1}: {3}", l.Cycle, m.To - m.From, m.From, m.Why));
                 if (l.WorstJumpMeters > JumpMeters)
@@ -253,6 +261,9 @@ namespace Parsek.Tests.LoopRules
                         break;
                     case WaitWhere.Ground:
                     case WaitWhere.Docked:
+                        // On its way from one station by the ground to another it stands until that one comes.
+                        if (w.Where == WaitWhere.Ground && f.Unit.RelaunchSchedule?.LadderGrid is GroundWaitLaunch)
+                            break;
                         double most = f.Route == null && w.Where == WaitWhere.Docked ? Lap(f, w) : StopSeconds;
                         // A ship that came from another planet stands there, or stays docked, until the way on to the next one is open.
                         if (CameFromAPlanet(f, audit, w) && audit.Events.Any(e => e.Kind == LoopEventKind.Edge
@@ -267,8 +278,9 @@ namespace Parsek.Tests.LoopRules
                         break;
                     case WaitWhere.FlyingOn:
                         // "An arrival up to one day of the target later, never earlier": the way round the Sun takes that much
-                        // longer. For a flight to one of its moons the place that has to come round is the moon.
-                        if (w.Leaving || w.Seconds > ComesRoundIn(f, audit, w.EdgeBody) + StopSeconds)
+                        // longer. For a flight to one of its moons the place that has to come round is the moon. Before that,
+                        // the window's own path takes up to a fifth longer than the recorded flight, or what its cost asks for.
+                        if (w.Leaving || w.Seconds > LongerWay(f, w) + ComesRoundIn(f, audit, w.EdgeBody) + StopSeconds)
                             Break(LoopRule.EdgeWait, w.Seconds, wait);
                         break;
                     case WaitWhere.Elsewhere:
@@ -331,6 +343,17 @@ namespace Parsek.Tests.LoopRules
 
         private static double Period(LoopWorld world, double sma, string body)
             => 2.0 * Math.PI * Math.Sqrt(Math.Pow(sma, 3) / world[body].gravParameter);
+
+        // G7: how much longer than recorded the launch may fly between two planets.
+        private static double LongerWay(LoopFlight f, AuditWait w)
+        {
+            WindowPaths paths = f.Unit.ReaimSchedule?.Paths;
+            if (paths == null || w.EdgeBody != f.Unit.ReaimPlan.Value.TargetBody)
+                return 0.0;
+            WindowPath path = paths.At(w.Launch);
+            return path.Kind == WindowPathKind.NearTheRecordedTime
+                ? 0.2 * f.Unit.ReaimSchedule.Value.TofSeconds : path.FlightTimeChangeSeconds;
+        }
 
         // One lap of the orbit the ship waits in.
         private static double Lap(LoopFlight f, AuditWait w)

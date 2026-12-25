@@ -5782,7 +5782,9 @@ class IsolatedBatchWiringGroupTests(unittest.TestCase):
         # 2 -> 3 on 2026-10-16: the IR-10 scene-switch rebuild cell.
         # 3 -> 5 on 2026-11-16: the two ROUTE-DOCKED-ORIGIN-IGNORES-ESCROW cells
         # (docked-origin competitor holds; short pickup caps the delivery).
-        "H60-route-escrow-contention": ("RouteEscrowContention", 5),
+        # 5 -> 6 on 2026-12-24: the launch check cell (a launch waits while a ship on the
+        # way will fill the station).
+        "H60-route-escrow-contention": ("RouteEscrowContention", 6),
         # THE FOURTH RECORDED `Logistics` HOST, and the first THREE-TREE,
         # NINE-RECORDING, TWO-WINDOW forest any isolated batch has booted. Its
         # fixture `rover-relay-recorded` is the operator's 2026-09-02 two-hop
@@ -6448,6 +6450,10 @@ class IsolatedBatchWiringGroupTests(unittest.TestCase):
     # EMPTY AGAIN 2026-11-17: H60's reading run (`2026-11-16_2354`, PASS attempt 1,
     # `total=5 passed=5 failed=0 skipped=0`) measured the predicted split; the spec pins
     # it whole and the id left this set in the same commit.
+    # NON-EMPTY AGAIN 2026-12-24 for `H60-route-escrow-contention`: the never-flown launch
+    # check cell (ROUTE-SHIPS-SENT-TO-A-STATION-THAT-WILL-BE-FULL) moved its total 5 -> 6.
+    # EMPTY AGAIN 2026-12-24: the reading run (`2026-12-24_1508`) measured 6/6/0/0; the spec
+    # pins it whole and the id left this set.
     INTERIM_PIN_IDS: set = set()
 
     # id -> measured `skipped=` for members whose RUN-TIME InGameAssert.Skip guards
@@ -11372,7 +11378,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "FFL-1-forged-synchronous-station-route.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day `2026-12-24_0612`, tag `flown`), NOT debt; a made-up flight from the pad to a station in a synchronous orbit of Kerbin, run as a supply route: the drawn ship at the live station and 10 LiquidFuel on two launches; its steps and lines are checked headless (RouteTimelineLaneTests); owed: the ordinary promotion call",
         "FFL-2-forged-low-mun-stations-route.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day `2026-12-24_1149`, tag `flown`), NOT debt; a made-up route between two Mun stations, the first 20 km up (todo ROUTE-LOW-STATION-READS-AS-GROUND, fixed): the ship leaves the low station and docks at the live high one on two launches; its steps and lines are checked headless (RouteTimelineLaneTests); owed: the ordinary promotion call",
         "FFL-3-kerbin-duna-burn-round-the-sun.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day `2026-12-24_0747`, tag `flown`), NOT debt; loops a made-up trip to Duna with a second burn round the Sun for three launches, both edges each time; its stops and lines are checked headless (ReplayLaneSpecTests); owed: the ordinary promotion call",
-        "FFL-4-opm-polta-priax.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day `2026-12-24_0723`, tag `flown`), NOT debt; on modded-planets: holds seven bodies of the install to the table the made-up flights are computed with, then loops a flight between two moons of Urlum for three launches; its stops and lines are checked headless (ReplayLaneSpecTests); owed: the ordinary promotion call",
+        "FFL-4-opm-polta-priax.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day `2026-12-24_0723`, tag `flown`), NOT debt; on modded-planets: holds nine bodies of the install to the table the made-up flights are computed with, then loops a flight between two moons of Urlum for three launches; its stops and lines are checked headless (ReplayLaneSpecTests); owed: the ordinary promotion call",
         "FFL-9-kerbin-past-eve-moho.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day at 0d6218323, tag `flown`), NOT debt; loops a made-up flight past Eve to Moho for two launches, every edge each time; its stops and lines are checked headless (ReplayLaneSpecTests); owed: the first flight, then the ordinary promotion call",
         "FFL-10-kerbin-past-eve-duna-ike.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day at 0d6218323, tag `flown`), NOT debt; loops a made-up flight past Eve and through Duna's air to Ike for two launches, every edge each time; its stops and lines are checked headless (ReplayLaneSpecTests); owed: the first flight, then the ordinary promotion call",
         "FFL-11-kerbin-duna-and-back.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day at 0d6218323, tag `flown`), NOT debt; loops a made-up flight to Duna and back in one recording for two launches, every edge each time; its stops and lines are checked headless (ReplayLaneSpecTests); owed: the first flight, then the ordinary promotion call",
@@ -11402,6 +11408,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "LP-9-kerbin-duna-ike-three-launches.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day `2026-12-24_0642`, tag `flown`), NOT debt; loops DD1's `duna-ike-recorded` for three launches, Kerbin's edge and Ike's each time, the third in the Tracking Station; its stops and lines are checked headless (ReplayLaneSpecTests); owed: the ordinary promotion call",
         "LP-10-kerbin-eve-gilly-three-launches.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day `2026-12-24_0705`, tag `flown`), NOT debt; loops `eve-gilly-recorded` for three launches, Gilly's edge each time, with a save and an F9 before the third; its stops and lines are checked headless (ReplayLaneSpecTests); owed: the ordinary promotion call",
         "LP-12-sun-orbit-dres-three-launches.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day `2026-12-24_1136`, tag `flown`), NOT debt; loops SUN-1's `sun-orbit-dres-recorded`, the flight that starts round the Sun, for three launches, Dres's edge each time; its stops and lines are checked headless (ReplayLaneSpecTests); owed: the ordinary promotion call",
+        "LP-15-slow-duna-trip-three-launches.toml": "tier=operator by the calibration discipline (authored and LIVE-PROVEN 2026-12-24, `2026-12-24_1456`), NOT debt; loops TOF-1's `duna-slow-trip-recorded`, 1.6 turns round the Sun, for three launches with the whole turn left out, Kerbin's edge and Duna's each time; its stops and lines are checked headless (ReplayLaneSpecTests); owed: the ordinary promotion call",
         "LP-13-minmus-station-three-launches.toml": "tier=operator by the calibration discipline (authored 2026-12-24, first flight `2026-12-24_1308` red on a fault of the game, a launch in the air moved with its station; LIVE-PROVEN on the fix `2026-12-24_1413`, tag `flown`), NOT debt; loops MDK-1's `minmus-station-recorded` for three launches: the wait in the low orbit and Minmus's edge each time (todo MOON-TURN); its stops and lines are checked headless (ReplayLaneSpecTests); owed: the ordinary promotion call",
         "LP-11-kerbin-eeloo-three-launches.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day `2026-12-24_0646`, tag `flown`), NOT debt; loops `eeloo-orbit-recorded` for three launches, Kerbin's edge and Eeloo's each time; its stops and lines are checked headless (ReplayLaneSpecTests); owed: the ordinary promotion call",
         # REPLAYS OF RECORDED FLIGHTS, 2026-12-24: loops at their edges, late launches and landings.
@@ -11514,6 +11521,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "RBD-1-hidden-planet-finds.toml": "tier=operator by PURPOSE, NOT debt: ResearchBodies, planets hidden until found (todo RESEARCHBODIES-SUPPORT, owner go 2026-12-22) on modded-discovery. LIVE-PROVEN 2026-12-23 (`_0200`)",
         "OPM-1-outer-planets-replays.toml": "tier=operator by PURPOSE, NOT debt: the planet pack lane (todo PLANET-MOD-SUPPORT-PRIORITY, owner approval 2026-12-21) on modded-planets (modded-compat plus Outer Planets Mod): three injected recordings in orbit of Sarnus, Urlum and Eeloo replayed on the flight map, under a far watch, in the Tracking Station and in a Mission Rewatch. LIVE-PROVEN 2026-12-22 (run 2026-12-22_0139)",
         "OPM-2-tekto-stations-supply-route.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN the same day at af8d0677c, tag `flown`), NOT debt; a made-up supply route between two stations round Tekto, a moon of the Outer Planets Mod, on modded-planets: two docks at the live station, 10 LiquidFuel each; its steps and lines are checked headless (RouteTimelineLaneTests); owed: the ordinary promotion call",
+        "OPM-3-kerbin-ground-sarnus-station-supply-route.toml": "tier=operator by the calibration discipline (authored 2026-12-24, LIVE-PROVEN 2026-12-25 at fcb143487, tag `flown`), NOT debt; a made-up supply route from Kerbin's launch pad to a station round Sarnus of the Outer Planets Mod, on modded-planets: two docks at the live station, 10 LiquidFuel each, the years between by time jumps; its steps and lines are checked headless (RouteTimelineLaneTests); owed: the ordinary promotion call",
         "PP-26-part-parity-dmagic-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-11's shape on modded-parts (todo DMAGIC-SCIENCE-REPLAY): the parts of DMagic Orbital Science stowed in every skin beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-22 (run 2026-12-22_0358)",
         "PP-27-part-parity-dmagic-states.toml": "tier=operator by PURPOSE, NOT debt: PP-4's shape on modded-parts (todo DMAGIC-SCIENCE-REPLAY): the parts of DMagic Orbital Science in every orbit state case beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps, then the DMagicPartModules in-game cells; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-22 (run 2026-12-22_0423)",
         "PP-28-part-parity-kpbs-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-11's shape on modded-parts (todo KPBS-BASE-MODULES): the parts of Kerbal Planetary Base Systems stowed in every skin beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-22 (run 2026-12-22_2154)",
@@ -11536,7 +11544,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "PP-65-part-parity-stations-fx.toml": "tier=operator by PURPOSE, NOT debt: PP-8's shape on modded-stations (todo STATION-PACKS): the plumes, thruster puffs, heat glow and lamp light of PP-62's packs beside their Parsek ghosts on a test stand in LKO over three resumable PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-24, never flown",
         "PP-46-part-parity-scansat-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-11's shape on modded-parts (todo SCANSAT-SCANNERS-AND-MAPS): the parts of SCANsat stowed in every skin beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-23 (run 2026-12-23_0134)",
         "IVA-1-cabin-view-watch-rewatch.toml": "tier=operator by the calibration discipline, NOT debt: V through the cabin view of a watched ship on stock-minimal (todo IVA-VIEW-IN-WATCH, owner request 2026-12-24), in a Mission Rewatch and in a near watch. AUTHORED 2026-12-24; LIVE-PROVEN 2026-12-24 (run 2026-12-24_1345); owed: the ordinary promotion call",
-        "TRJ-1-trajectories-off-in-watch.toml": "tier=operator by the calibration discipline, NOT debt: the Trajectories mod on modded-parts is off in a Mission Rewatch and in a near watch and back after each (todo TRAJECTORIES-OFF-IN-WATCH, owner request 2026-12-24). AUTHORED 2026-12-24, NEVER FLOWN; owed: the first flight, then the ordinary promotion call",
+        "TRJ-1-trajectories-off-in-watch.toml": "tier=operator by the calibration discipline, NOT debt: the Trajectories mod on modded-parts is off in a Mission Rewatch and in a near watch and back after each (todo TRAJECTORIES-OFF-IN-WATCH, owner request 2026-12-24). AUTHORED 2026-12-24, LIVE-PROVEN 2026-12-25 (run 2026-12-25_0137); owed: the ordinary promotion call",
         "HUL-1-hull-cameras-watch-rewatch.toml": "tier=operator by the calibration discipline, NOT debt: V through the HullcamVDS cameras of a watched ship on modded-parts (todo HULLCAM-CAMERAS-IN-WATCH, owner request 2026-12-24), in a Mission Rewatch and in a near watch. AUTHORED 2026-12-24; LIVE-PROVEN 2026-12-24 (run 2026-12-24_1258); owed: the ordinary promotion call",
         "SCN-1-scansat-map-across-rewind.toml": "tier=operator by PURPOSE, NOT debt: a SCANsat map across a Rewind-to-Launch (todo SCANSAT-SCANNERS-AND-MAPS, owner request 2026-12-22) on modded-parts: a strip of the Mun scanned in a pad flight is off the map at the rewind point and back on the date it was scanned at. LIVE-PROVEN 2026-12-23 (run 2026-12-23_0138)",
         "CI-13-found-rover-destroyed-base-missing-part.toml": "tier=operator by the calibration discipline (the put-back second and everything after the first rewind are unmeasured), NOT debt; todo DESIGN-REVIEW-2026-12-23 (S1-G1, S14-G1, S2-G1) on MINE-13's host plus the spawn-missing-part preset: an unowned rover is recorded when driven, a ship with a part not installed is held, a base another flight destroyed stays destroyed; AUTHORED 2026-12-23, flown twice (2026-12-23_0438 and _0439), INVALID at step 17 of 43 on a wrong recording index; LIVE-PROVEN 2026-12-23 (2026-12-23_0700); owed: the ordinary promotion call",
@@ -11780,6 +11788,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "DKN-4-two-background-ships-dock.toml": "tier=operator by the calibration discipline (authored 2026-12-22 on branch closeout/round2, flown 2026-12-23_0051 EXPECTED-FAIL without the fix, re-pinned 2026-12-23 for it, LIVE-PROVEN 2026-12-23 (`2026-12-23_0633`)), NOT debt; todo BACKGROUND-SHIP-ABSORBED-KEEPS-NO-ENDING on dkn-drift-dock-lko: a station and a drifting tug are taken into the watcher's flight by a switch and a roll each, then dock with nobody flying them; both must end Docked with one background recording of the joined ship; owed: the ordinary promotion call",
         "DKN-5-control-leaves-a-dead-depot.toml": "tier=operator by the calibration discipline (authored and LIVE-PROVEN 2026-12-23, PASS `2026-12-23_0902`, tag `flown`), NOT debt; todo UNDOCK-FOCUS-MOVE-RECORDS-UNDER-WRONG-VESSEL on dkn-drift-dock-depot: a tug docks by drift with a depot that has no command part, is controlled from its own core and undocks, and each half must get its own recording; owed: the ordinary promotion call",
         "DKN-6-undock-first-thing-after-the-switch.toml": "tier=operator by the calibration discipline (authored and LIVE-PROVEN 2026-12-23, PASS `2026-12-23_0856`, tag `flown`), NOT debt; todo POST-SWITCH-WATCH-SPLIT-NOT-RECORDED on dkn-drift-dock-lko: a docked pair no flight owns is opened and undocked at once, which must start a recording for each half; owed: the ordinary promotion call",
+        "DKN-7-undock-of-a-pair-nobody-flies.toml": "tier=operator by the calibration discipline (authored and flown green 2026-12-24), NOT debt; todo ROUTE-BACKGROUND-UNDOCK-NOT-READ on dkn-drift-dock-lko: a docked pair is undocked while the player flies a third ship, which must be written as an Undock with the cargo window closed; owed: the exact recording count",
         "LSD-11-route-extra-laps.toml": "tier=operator by the calibration discipline (authored 2026-12-21, LIVE-PROVEN 2026-12-22 `2026-12-22_0045` PASS attempt 1, 303 s, tag `flown`), NOT debt; todo ROUTES-FINISH-1-0-6 C3 (lock plan step 4) on station-phasing-recorded: Station B 78 degrees back on its own orbit, the first run on rung 2 at 14695.34 with one extra lap of the recorded coast, a save and a player's load inside that lap, the dock at 22063.15 next to the player; owed: the ordinary promotion call",
         "LSD-12-route-direct-hop-laps.toml": "tier=operator by the calibration discipline (authored 2026-12-22 on branch claude/route-direct-hop-local, live-proven 2026-12-22, run `2026-12-22_2353`), NOT debt; todo ROUTES-FINISH-1-0-6 C3 (lock plan step 5) on station-direct-recorded, whose coast is 0.45 of a lap: Station B 54 degrees back on its own orbit, the first run on rung 2 at 8874.01 with one extra lap flown while the recorded clock waits at 1587.73, the icon on that orbit in the Tracking Station, a save and a player's load inside the lap, the dock at 12429.27 next to the player",
         "LSD-13-mission-loop-added-laps.toml": "tier=operator by the calibration discipline (live-proven `2026-12-23_0148`), NOT debt; re-pinned 2026-12-24 for the loop's turned ground launch (depot-route-recorded, launch 37087.64, no lap added); owed: a flight with these numbers",
@@ -14546,7 +14555,7 @@ class RenderComposeVerifierWiringTests(unittest.TestCase):
         # bucket: warp100 10602 -> 10626, warp1000 2170 -> 2160, warpHigh 0 -> 0,
         # warpPhys 0 -> 0, warp1x 322078 -> 322868. unevaluable 334342 -> 335146.
         # WINDOWS: dwells {1,32} (the sibling lanes' identical anti-vacuity floor),
-        # unevaluable {max 500000}, requireSeamKinds ["rigid","flexible-soi"], and -
+        # unevaluable {max 1700, was 500000}, requireSeamKinds ["rigid","flexible-soi"], and -
         # THE FIRST IN THE SUITE - warpBuckets ["warp100","warp1000"]. That key is
         # what this lane exists to author: both armed lanes above may NEVER declare it
         # (their clocks are instantaneous TimeJumps, 1x-only by construction), and
@@ -15417,6 +15426,7 @@ class RenderComposeVerifierWiringTests(unittest.TestCase):
     def test_v8_declares_the_render_composition_block_armed_without_a_cycles_floor(self):
         """V8, ARMED 2026-08-25 off reading run `2026-08-25_0956`: dwells 2,
         unevaluable 76, seamKinds {rigid 6, flexible-soi 4} - and cycles 0.
+        `unevaluable` measured again on 2026-12-24 (314) for the lane's 1x part.
 
         THE OMISSION IS THE POINT and is pinned as such. This subject closed ZERO
         cycles (one `cycle-rollover` bounding none), so a `min = 1` floor would red
@@ -15431,7 +15441,7 @@ class RenderComposeVerifierWiringTests(unittest.TestCase):
                          "render-composition block; every armed window needs its own "
                          "report-only reading run behind it")
         self.assertEqual({"min": 1, "max": 32}, block["dwells"])
-        self.assertEqual({"max": 250}, block["unevaluable"])
+        self.assertEqual({"max": 1000}, block["unevaluable"])
         self.assertEqual(["rigid", "flexible-soi"], block["requireSeamKinds"])
         self.assertNotIn("cycles", block)
         self.assertNotIn("warpBuckets", block)
@@ -15439,7 +15449,7 @@ class RenderComposeVerifierWiringTests(unittest.TestCase):
     def test_v24w_declares_the_render_composition_block_armed_with_the_warp_buckets(self):
         """V24W, ARMED 2026-08-25 off the PAIR `2026-08-25_1502` (full measurement,
         pre-registered anomaly red) + `2026-08-25_1616` (clean PASS re-fly): dwells 2
-        (+2 open), cycles 1, unevaluable 334342 / 335146, seamKinds
+        (+2 open), cycles 1, unevaluable 518 twice (dropped records once), seamKinds
         {rigid 11, flexible-soi 4}, and the histogram warp100 10602/10626 and
         warp1000 2170/2160 with warpHigh and warpPhys ZERO on both.
 
@@ -15474,7 +15484,7 @@ class RenderComposeVerifierWiringTests(unittest.TestCase):
                          "reading run behind it - and this lane's arming rests on a "
                          "MATCHING PAIR of readings, not one")
         self.assertEqual({"min": 1, "max": 32}, block["dwells"])
-        self.assertEqual({"max": 500000}, block["unevaluable"])
+        self.assertEqual({"max": 1700}, block["unevaluable"])
         self.assertEqual(["warp100", "warp1000"], block["warpBuckets"])
         self.assertEqual(["rigid", "flexible-soi"], block["requireSeamKinds"])
         self.assertNotIn("cycles", block)

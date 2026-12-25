@@ -189,6 +189,7 @@ namespace Parsek
             vesselRowsCache.Clear();
             foreignLinksCache.Clear();
             journeyLegsCache.Clear();
+            partnerTreeCache.Clear();
             dockPartnerTextCache.Clear();
             summaryFactsCache.Clear();
             countingFlightCache.Clear();
@@ -205,6 +206,7 @@ namespace Parsek
             foreignLinksCache.Remove(liveTreeId);
             summaryFactsCache.Remove(liveTreeId);
             countingFlightCache.Remove(liveTreeId);
+            partnerTreeCache.Remove(liveTreeId);
             journeyLegsCache.Clear();
             dockPartnerTextCache.Clear();
         }

@@ -14,8 +14,8 @@ tier = "operator"
 # `pad-runway-pair` and stands the station in the save, pid 2710512000, a tank of 660 of 720 LiquidFuel, a port and a probe
 # core.
 #
-# THE DRIVE: make and start the route on the station; from the Space Center warp to just before the dock, see the ship dock
-# from beside the station; the same dock one launch later.
+# THE DRIVE: make and start the route on the pad and jump over the years with no launch; from the Space Center warp to just
+# before the dock, see the ship dock from beside the station; the same dock one launch later.
 #
 # THE NUMBERS come from flying these steps with no game (`RouteTimelineLaneTests`): docks 224129914.10 and 301568272.70.
 #
@@ -44,7 +44,7 @@ craft              = []
 [driver]
 kind = "seam"
 steps = [
-  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", focusPid = "2710512000" }, expect = "OK", budget = 300 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", focusPid = "95298807" }, expect = "OK", budget = 300 },
   { cmd = "StopRecording", expect = "OK" },
   { cmd = "DiscardTree", expect = "OK" },
   { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
@@ -55,7 +55,8 @@ steps = [
   { cmd = "RouteCommand", args = { action = "create", tree = "fc1b95964e4a1f5077c596209eb42669", name = "FFL92 Eve Run" }, expect = "OK", budget = 120 },
   { cmd = "RouteCommand", args = { action = "activate", route = "FFL92 Eve Run" }, expect = "OK", budget = 120 },
   { cmd = "MissionMark", args = { label = "ffl92-active" }, expect = "OK" },
-  # Eighteen years with no launch are jumped over; the ship is flown for real from before its launch.
+  # Eighteen years with no launch are jumped over from the pad, for a jump beside the station would move it on its orbit;
+  # the ship is flown for real from before its launch.
   { cmd = "TimeJump", args = { ut = "215489974" }, expect = "OK", budget = 300 },
   { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
   # Dock 1, 224129914.10, seen from the station.
@@ -72,6 +73,10 @@ steps = [
   { cmd = "ListHandles", args = { kind = "routes" }, expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "LiquidFuel", expect = "LiquidFuel:670", tolerance = "0.01" }, label = "r1", expect = "OK" },
   # The same to the next launch.
+  { cmd = "SaveGame", args = { name = "ffl92-between" }, expect = "OK", budget = 120 },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "ffl92-between", focusPid = "95298807" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording", expect = "OK" },
+  { cmd = "DiscardTree", expect = "OK" },
   { cmd = "TimeJump", args = { ut = "288412751" }, expect = "OK", budget = 300 },
   { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
   # Dock 2, 301568272.70, seen from the station.

@@ -1,0 +1,7 @@
+# DKN-7: the undock of a pair nobody flies
+
+Authored and flown green 2026-12-24 (branch `agent/project-thread-43jrfa`, PR 3685, todo ROUTE-BACKGROUND-UNDOCK-NOT-READ). It records the tug of DKN-2's save into its dock, switches to the third ship and undocks the pair beside it: the background recorder must write an `Undock` and close the cargo window. It has no headless check. IR-19 (a route round Minmus whose station moves after the first delivery) was written beside it and taken out before any flight: since PR 3677 that route keeps its launch list through the move, so it no longer shows ROUTE-DENSER-LAUNCH-LIST-OWES-OLD-LAUNCHES, which stays with its unit tests.
+
+| Test case | Tier | Parsek surface verified | Coverage cells |
+| --- | --- | --- | --- |
+| DKN-7-undock-of-a-pair-nobody-flies | operator (stock-minimal, `dkn-drift-dock-lko`) | **GREEN 2026-12-24** at 4f0e4577 (run 2026-12-24_2250, 141 s; todo ROUTE-BACKGROUND-UNDOCK-NOT-READ). The run before stopped 3 s after the load at a switch stock refused, so the load now puts the player in the tug. A recorded tug drifts onto a station, the player switches to a third ship 100 m away and the pair is undocked while nobody flies it: the background recorder must write type `Undock` with its port and close the dock's cargo window. Owed: the exact recording count in place of 4 to 6 | D5 bg-recording, cross-tree-foreign-dock, undock-split; D14 kerbin, sandbox, scene-flight, scene-ksc, warp-1x |

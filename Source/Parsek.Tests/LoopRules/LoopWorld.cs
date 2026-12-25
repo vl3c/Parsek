@@ -56,6 +56,7 @@ namespace Parsek.Tests.LoopRules
         private readonly PatchedConics.CalculatePatchDelegate priorPatch = PatchedConics.CalculatePatch;
         private readonly Func<string, CelestialBody> priorReaim = ReaimPlaybackResolver.BodyLookupForTesting;
         private readonly List<CelestialBody> priorPlayback = ParsekFlight.PlaybackBodiesForTesting;
+        private readonly Func<CelestialBody, UnityEngine.Quaternion> priorRotation = ParsekFlight.PlaybackBodyRotationForTesting;
         private readonly LiveVesselSnapshot.ResolveBodyByNameDelegate priorByName = LiveVesselSnapshot.BodyResolverForTesting;
         private readonly LiveVesselSnapshot.ResolveBodyNameByIndexDelegate priorNameByIndex = LiveVesselSnapshot.BodyNameResolverForTesting;
         private readonly LiveVesselSnapshot.ResolveBodyIndexDelegate priorIndex = LiveVesselSnapshot.BodyIndexResolverForTesting;
@@ -73,6 +74,26 @@ namespace Parsek.Tests.LoopRules
 
         /// <summary>All 17 stock bodies.</summary>
         internal static LoopWorld Stock(double zupAngleDeg = 0.0) => new LoopWorld(StockTable(), zupAngleDeg);
+
+        /// <summary>All 17 stock bodies with the digits the game computes with: the Sun's pull unrounded and the
+        /// orbits as the single-precision numbers its files hold, which the flown pins of V10, V12A and V13A give away. A window's times and orbits then agree
+        /// with a flight's as far as a lane pins them.</summary>
+        internal static LoopWorld StockAsTheGameReadsIt()
+        {
+            LoopWorldBody[] rows = StockTable();
+            foreach (LoopWorldBody r in rows)
+            {
+                r.MeanAnomalyAtEpoch = (float)r.MeanAnomalyAtEpoch;
+                if (r.Name == "Dres" || r.Name == "Eeloo") // these two hold the rest in full
+                    continue;
+                r.Ecc = (float)r.Ecc;
+                r.IncDeg = (float)r.IncDeg;
+            }
+            rows.Single(r => r.Name == "Sun").Mu = 1.1723327948324897e18;
+            rows.Single(r => r.Name == "Jool").Soi = 2455985185.0;
+            rows.Single(r => r.Name == "Eeloo").Soi = 119082942.0;
+            return new LoopWorld(rows, 0.0);
+        }
 
         /// <summary>A planet pack. Parents may stand after their moons; the one body without a parent is the root.</summary>
         internal static LoopWorld From(LoopWorldBody[] table, double zupAngleDeg = 0.0) => new LoopWorld(table, zupAngleDeg);
@@ -146,6 +167,7 @@ namespace Parsek.Tests.LoopRules
                 List<CelestialBody> all = table.Select(r => bodies[r.Name]).ToList();
                 ReaimPlaybackResolver.BodyLookupForTesting = n => Has(n) ? bodies[n] : null;
                 ParsekFlight.PlaybackBodiesForTesting = all;
+                ParsekFlight.PlaybackBodyRotationForTesting = b => GroundAttitude(b.bodyName, clock.time);
                 LiveVesselSnapshot.BodyResolverForTesting = (string n, out CelestialBody b) => { b = Has(n) ? bodies[n] : null; return Has(n); };
                 LiveVesselSnapshot.BodyNameResolverForTesting = (int i, out string n) => { n = i >= 0 && i < all.Count ? all[i].bodyName : null; return n != null; };
                 GhostMapPresence.FindBodyByNameForTesting = n => Has(n) ? bodies[n] : null;
@@ -185,6 +207,7 @@ namespace Parsek.Tests.LoopRules
         {
             ReaimPlaybackResolver.BodyLookupForTesting = priorReaim;
             ParsekFlight.PlaybackBodiesForTesting = priorPlayback;
+            ParsekFlight.PlaybackBodyRotationForTesting = priorRotation;
             LiveVesselSnapshot.BodyResolverForTesting = priorByName;
             LiveVesselSnapshot.BodyNameResolverForTesting = priorNameByIndex;
             LiveVesselSnapshot.BodyIndexResolverForTesting = priorIndex;
@@ -391,6 +414,16 @@ namespace Parsek.Tests.LoopRules
 
         internal bool HasStation(uint pid) => stations.Any(x => x.Pid == pid);
         internal IEnumerable<uint> StationPids => stations.Select(x => x.Pid);
+
+        /// <summary>Puts a station so many seconds ahead on its own orbit, as the seam's op=phase does.</summary>
+        internal void PutStationAhead(uint pid, double seconds)
+        {
+            Station s = Get(pid);
+            OrbitSegment o = s.Orbit;
+            o.epoch -= seconds;
+            s.Orbit = o;
+        }
+
         internal string StationBody(uint pid) => Get(pid).Orbit.bodyName;
         internal OrbitSegment StationOrbit(uint pid) => Get(pid).Orbit;
         internal bool StationOnSurface(uint pid) => Get(pid).OnSurface;

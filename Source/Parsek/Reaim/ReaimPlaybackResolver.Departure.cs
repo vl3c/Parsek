@@ -160,7 +160,7 @@ namespace Parsek.Reaim
             return SolveDepartureTurn(launchBody, targetBody, departureUT, tofSeconds, prograde,
                 exitPos, exitVel, exitFixed, oneArcTurnsArrival, entryPos, entryVel, centreTiltRepinned,
                 arrivalMayTurn, FoldPolicyOf(plan), out solution, out detail, arriveFixedPsiDeg,
-                ArrivalAxisInSpace(plan, targetBody));
+                ArrivalAxisInSpace(plan, targetBody), LatestFoldSeconds(plan), plan.MayLeaveTheSun);
         }
 
         // A recorded leg's body-relative state at one instant, in the synthesizer's .xzy frame.
@@ -211,7 +211,7 @@ namespace Parsek.Reaim
             bool turnArrival, Vector3d entryPos, Vector3d entryVel, bool centreTiltRepinned,
             bool arrivalMayTurn, TransferFoldPolicy fold,
             out DepartureTurnSolution solution, out string detail, double? arriveFixedPsiDeg = null,
-            Vector3d arrivalAxis = default(Vector3d))
+            Vector3d arrivalAxis = default(Vector3d), double? latestFoldSeconds = null, bool mayLeave = false)
         {
             var ic = CultureInfo.InvariantCulture;
             solution = default(DepartureTurnSolution);
@@ -252,6 +252,8 @@ namespace Parsek.Reaim
                     ArrivalMayTurn = arrivalMayTurn,
                     ArriveFixedPsiDeg = arriveFixedPsiDeg,
                     Fold = fold,
+                    LatestFoldSeconds = latestFoldSeconds,
+                    MayLeave = mayLeave,
                 };
                 OrbitDepartureTurn.Result r = OrbitDepartureTurn.SolveJoint(inputs);
                 Orbit orbit = null, second = null;
@@ -324,7 +326,8 @@ namespace Parsek.Reaim
             double raw = double.IsNaN(plan.DepartureTurnLaunchOffsetSeconds)
                 ? 0.0
                 : OrbitDepartureTurn.UnturnedLaunchAdvanceSeconds(
-                    plan.DepartureTurnLaunchOffsetSeconds, 0.0, window, schedule.CadenceSeconds, launchDaySeconds);
+                    plan.DepartureTurnLaunchOffsetSeconds + (schedule.Paths?.DepartureOffsetSeconds(window) ?? 0.0),
+                    0.0, window, schedule.CadenceSeconds, launchDaySeconds);
             return plan.DepartureTurnInPlace ? raw
                 : OrbitDepartureTurn.TurnedLaunchAdvanceSeconds(raw, departPsiDeg, launchDaySeconds);
         }

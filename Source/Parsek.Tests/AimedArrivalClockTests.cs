@@ -32,7 +32,7 @@ namespace Parsek.Tests
                 unit.MemberIndices.ToDictionary(i => i, i => unit.OwnerIndex));
             later = unit.ArrivalTurnSource.ArrivesLaterSeconds(0);
             entry = unit.PhaseAnchorUT + GhostPlaybackLogic.CompressSpanUT(unit.ArrivalHoldAtUT, unit.LoiterCuts) - unit.SpanStartUT;
-            Assert.InRange(later, 12000.0, 12500.0);
+            Assert.InRange(later, 28800.0, 29000.0);
         }
 
         public void Dispose()
@@ -230,17 +230,18 @@ namespace Parsek.Tests
             finally { ShadowRenderDriver.Reset(); }
         }
 
-        // catches: the drop moved behind the drive call that reads the seed.
+        // catches: the drop, and the orbit put on the live clock in the seed's place, moved behind the drive call.
         [Fact]
         public void TheMapOrbit_DropsTheSeedBeforeItIsDriven()
         {
             string body = SourceTextCache.ReadAllText(System.IO.Path.Combine(
                 AppContext.BaseDirectory, "..", "..", "..", "..", "..", "Source", "Parsek", "Ghost", "GhostMapPresence.ProtoVesselLifecycle.cs"));
             body = body.Substring(body.IndexOf("private static void ApplyOrbitToVessel(", StringComparison.Ordinal));
-            int drop = body.IndexOf("DropStockConicSeedOfAnotherClock(", StringComparison.Ordinal);
+            int drop = body.IndexOf("ReplaceSeedOfAnotherClock(", StringComparison.Ordinal);
+            int before = body.IndexOf("double shiftBefore = StoredEpochShift(vessel.persistentId);", StringComparison.Ordinal);
             int store = body.IndexOf("ghostOrbitEpochShift[vessel.persistentId] = ", StringComparison.Ordinal);
             int drive = body.IndexOf("vessel.orbitDriver.updateFromParameters();", StringComparison.Ordinal);
-            Assert.True(0 < drop && drop < store && store < drive);
+            Assert.True(0 < before && before < drop && drop < store && store < drive);
         }
 
         // catches: the arrival probe reading the drawn leg where it was recorded to end, hours before the planet.

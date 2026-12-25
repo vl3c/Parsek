@@ -32,6 +32,9 @@ namespace Parsek
         public StationLockResult LaterDockLock;
         /// <summary>The same of every dock in orbit of a flight past other planets, in order; null when it meets no station.</summary>
         public List<StationLockResult> TourDocks;
+        /// <summary>The same for every dock after that one the launches are timed to, in order
+        /// (<see cref="StationLadderInput.FurtherLegs"/>); null for none.</summary>
+        public IReadOnlyList<StationLockResult> FurtherDockLocks;
 
         /// <summary>The path aimed anew for every window between planets, and those windows.</summary>
         public ReaimMissionPlan? Reaim;
@@ -40,6 +43,10 @@ namespace Parsek
         public int TransferMemberIndex = -1;
         /// <summary>Set only when the descent waits for the landing place.</summary>
         public string TransferMemberRecordingId;
+
+        /// <summary>A start on the ground of a planet launches on whole days of it although it could leave at
+        /// the hour that suits it: that way it flies more of the windows.</summary>
+        public bool KeepsWholeDays;
 
         /// <summary>The time left out of every run.</summary>
         public IReadOnlyList<GhostPlaybackLogic.LoopCut> LoiterCuts;

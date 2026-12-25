@@ -343,6 +343,13 @@ namespace Parsek
             {
                 sampled = PlanFromSamples(
                     rec.Points, rec.TrackSections, sampleUT, ref cachedIndex, SampleFrames.FlatPoints);
+                // A moment of its own path between two stretches beside a station turns with that station, as they do.
+                int drawnIdx = sectionIdx < 0 ? -1 : GhostPlaybackEngine.DrawnSectionIndex(rec, sampleUT, false);
+                if (drawnIdx != sectionIdx && sampled.Refusal == PlacementRefusal.None)
+                {
+                    sampled.FromRelativeShadow = true;
+                    sampled.ShadowAnchorRecordingId = GhostPlaybackLogic.TurnBackAnchorKey(rec.TrackSections[drawnIdx]);
+                }
             }
             sampled.SurfaceHold = surfaceHold && sampled.Refusal == PlacementRefusal.None;
             return sampled;

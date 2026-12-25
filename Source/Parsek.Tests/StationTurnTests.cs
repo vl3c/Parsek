@@ -278,7 +278,7 @@ namespace Parsek.Tests
             MoonTurnAnswer Solve(double ut) => neverSettles
                 ? new MoonTurnAnswer { PsiDeg = asked++ % 2 == 0 ? 170.0 : 10.0 } : new MoonTurnAnswer { PsiDeg = 36.0 };
             var laps = new MoonGroundSteps(lap, w => w * lap, ut => default(MoonTurnAnswer), late);
-            MoonLaunchTurns turns = MoonLaunchTurns.FromStation(w => 1e6 + w * lap, w => best, lap, Solve, laps, lapsOnly);
+            MoonLaunchTurns turns = MoonLaunchTurns.FromStation(w => 1e6 + w * lap, w => best, lap, (w, ut) => Solve(ut), laps, lapsOnly);
             MoonWindowTurn turn = turns.For(4);
             Assert.Null(turn.Decline);
             Assert.Equal(lapsOnly || neverSettles, turn.ExitFixed);

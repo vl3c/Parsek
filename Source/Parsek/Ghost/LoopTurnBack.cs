@@ -241,16 +241,18 @@ namespace Parsek
         /// before. The placement itself for a launch that does not wait. Pure.</summary>
         internal LoopTurnBack For(double recordedUT)
         {
-            if (PathTurn == null || !(PathWait.Seconds > 0.0) || double.IsNaN(recordedUT))
+            if (PathTurn == null || !(PathWait.Seconds + PathWait.LandingSeconds > 0.0) || double.IsNaN(recordedUT))
                 return this;
             bool over = PathTurn.IsPastWait(recordedUT);
             double flown = over ? PathWait.Seconds : 0.0;
+            double landing = PathTurn.IsPastLandingWait(recordedUT) ? PathWait.LandingSeconds : 0.0;
             LoopTurnBack line = this;
-            line.ReplayOffsetSeconds += flown - PathWait.FlownSeconds;
+            line.ReplayOffsetSeconds += flown - PathWait.FlownSeconds + landing - PathWait.LandingFlownSeconds;
             // The wait is the knob's while it lasts, and for good on a ship that goes on alone beside it.
-            line.KnobShiftSeconds -= PathWait.IsOver && PathTurn.ChangesAtAWait ? 0.0 : PathWait.FlownSeconds;
+            line.KnobShiftSeconds -= PathTurn.WaitsOnTheGround || (PathWait.IsOver && PathTurn.ChangesAtAWait) ? 0.0 : PathWait.FlownSeconds + PathWait.LandingFlownSeconds;
             line.PathWait.FlownSeconds = flown;
             line.PathWait.IsOver = over;
+            line.PathWait.LandingFlownSeconds = landing;
             line.DrawnUT = recordedUT;
             return line;
         }
@@ -279,6 +281,20 @@ namespace Parsek
         /// orbit. Pure.</summary>
         internal LoopPathTurn ConicTurn(in OrbitSegment segment)
             => PathTurn?.At(DrawnUT > segment.startUT && DrawnUT <= segment.endUT ? DrawnUT : segment.startUT) ?? (segment.startUT >= ConicsTurnFromUT ? LoopPathTurn.WithGround : null);
+
+        /// <summary>
+        /// This placement for the orbits on both sides of a leg that begins at <paramref name="legStartUT"/>:
+        /// on a way down that turns with the ground the orbit before the leg (from
+        /// <paramref name="beforeStartUT"/>) turns too. The ship left that orbit where the wait ended, over
+        /// the place the leg was flown from, not where the recording left it. Pure.
+        /// </summary>
+        internal LoopTurnBack ForSeamsOf(double legStartUT, double beforeStartUT)
+        {
+            LoopTurnBack seams = this;
+            if (legStartUT >= ConicsTurnFromUT && beforeStartUT < ConicsTurnFromUT)
+                seams.ConicsTurnFromUT = beforeStartUT;
+            return seams;
+        }
 
         // Composed once per pid: the positioner asks every frame.
         private static readonly Dictionary<uint, string> liveAnchorKeys = new Dictionary<uint, string>();

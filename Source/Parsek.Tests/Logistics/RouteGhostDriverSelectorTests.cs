@@ -34,12 +34,14 @@ namespace Parsek.Tests.Logistics
             ParsekLog.VerboseOverrideForTesting = true;
             ParsekLog.TestSinkForTesting = line => logLines.Add(line);
             RouteStore.ResetForTesting();
+            RouteLaunchGate.ShowsNoShipForTesting = null;
             logLines.Clear();
         }
 
         public void Dispose()
         {
             RouteStore.ResetForTesting();
+            RouteLaunchGate.ShowsNoShipForTesting = null;
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = true;
         }
@@ -241,6 +243,62 @@ namespace Parsek.Tests.Logistics
                 RouteStore.CommittedRoutes, 99.0);
 
             Assert.Equal(2, logLines.Count(l => l.Contains("SelectGhostDrivingBackingMissions")));
+        }
+
+        // A ship that did not leave: the mission stays selected (its unit stays built) and carries the
+        // flag; every other route's is false. The flag is set anew on every selection.
+        [Fact]
+        public void ShipThatDidNotLeave_StaysSelected_WithTheFlagSet()
+        {
+            RouteStore.AddRoute(RouteForGhost("route-full", "tree-A", RouteStatus.Active));
+            RouteStore.AddRoute(RouteForGhost("route-flies", "tree-B", RouteStatus.Active));
+            double askedUT = double.NaN;
+            RouteLaunchGate.ShowsNoShipForTesting = (r, ut) =>
+            {
+                askedUT = ut;
+                return r.Id == "route-full";
+            };
+
+            IReadOnlyList<Mission> result =
+                RouteGhostDriverSelector.SelectGhostDrivingBackingMissions(RouteStore.CommittedRoutes, 1234.0);
+
+            Assert.Equal(1234.0, askedUT);
+            Assert.True(result.Single(m => m.Id == "route-full-backing").WaitsForLaunch);
+            Assert.False(result.Single(m => m.Id == "route-flies-backing").WaitsForLaunch);
+            Assert.Contains(logLines, l => l.Contains(GhostTag)
+                && l.Contains("route route-full ghost hidden: its ship did not leave, ut=1234.0"));
+
+            RouteLaunchGate.ShowsNoShipForTesting = null;
+            Assert.All(RouteGhostDriverSelector.SelectGhostDrivingBackingMissions(
+                RouteStore.CommittedRoutes, 1235.0), m => Assert.False(m.WaitsForLaunch));
+        }
+
+        // waiting= stands last: lane patterns pin the text before it. A change of it alone re-emits.
+        [Fact]
+        public void Summary_EndsWithTheWaitingCount()
+        {
+            RouteStore.AddRoute(RouteForGhost("route-A", "tree-A", RouteStatus.Active));
+            RouteGhostDriverSelector.SelectGhostDrivingBackingMissions(RouteStore.CommittedRoutes, 0.0);
+            Assert.EndsWith("ghostDriving=1 skippedByStatus=0 skippedNull=0 skippedByStation=0 totalRoutes=1 waiting=0",
+                logLines.Last(l => l.Contains("totalRoutes=")));
+
+            RouteLaunchGate.ShowsNoShipForTesting = (r, ut) => true;
+            RouteGhostDriverSelector.SelectGhostDrivingBackingMissions(RouteStore.CommittedRoutes, 1.0);
+            Assert.EndsWith("totalRoutes=1 waiting=1", logLines.Last(l => l.Contains("totalRoutes=")));
+        }
+
+        // A gate that throws costs only its own route.
+        [Fact]
+        public void GateThatThrows_SkipsItsRouteAlone()
+        {
+            RouteStore.AddRoute(RouteForGhost("route-bad", "tree-A", RouteStatus.Active));
+            RouteStore.AddRoute(RouteForGhost("route-ok", "tree-B", RouteStatus.Active));
+            RouteLaunchGate.ShowsNoShipForTesting = (r, ut) =>
+                r.Id == "route-bad" ? throw new System.InvalidOperationException("x") : false;
+
+            Mission m = Assert.Single(
+                RouteGhostDriverSelector.SelectGhostDrivingBackingMissions(RouteStore.CommittedRoutes, 0.0));
+            Assert.Equal("route-ok-backing", m.Id);
         }
     }
 }

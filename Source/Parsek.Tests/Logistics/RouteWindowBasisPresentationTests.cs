@@ -112,6 +112,34 @@ namespace Parsek.Tests.Logistics
                 && l.Contains("basis=ReaimWindows"));
         }
 
+        // catches: the Every cell of a paused route on launch windows naming N times its run length, not
+        // the windows it runs on once it is active.
+        [Fact]
+        public void APausedRoute_NamesTheWindowsItWillRunOn_AndCountsToNone()
+        {
+            var unit = RouteWindowBasisTests.BuildReaimUnit(
+                spanStartUT: 1000.0, spanEndUT: 1300.0,
+                synodicCadence: 3000.0, phaseAnchorUT: 1000.0, targetBody: "Duna");
+            RouteOrchestrator.LoopUnitResolverForTesting = (r, ut) => unit;
+            var route = BuildRoute(cadenceMultiplier: 2);
+            RouteStore.AddRoute(route);
+            Assert.True(RouteOrchestrator.TryGetRunGaps(route, 2000.0, out double activeGap, out double activeLongest));
+            route.Status = RouteStatus.Paused;
+            // Its row reads the unit it was last looked at with, and builds none.
+            route.CachedLoopUnit = unit;
+            RouteOrchestrator.LoopUnitResolverForTesting = (r, ut) => throw new InvalidOperationException("built for a row");
+
+            Assert.False(RouteOrchestrator.TryComputeSecondsToNextDispatchWindow(
+                route, 2000.0, out double seconds, out RouteWindowBasis basis, out string target, out double recheck));
+            Assert.Equal(RouteWindowBasis.ReaimWindows, basis);
+            Assert.Equal("Duna", target);
+            Assert.Equal(0.0, seconds);
+            Assert.Equal(0.0, recheck);
+            Assert.True(RouteOrchestrator.TryGetRunGaps(route, 2000.0, out double gap, out double longest));
+            Assert.Equal(activeGap, gap);
+            Assert.Equal(activeLongest, longest);
+        }
+
         // catches: a re-aimed ship that leaves the pad before its window (up to one turn of the
         // launch body) counted down to the window, so the row named a launch already under way.
         [Theory]

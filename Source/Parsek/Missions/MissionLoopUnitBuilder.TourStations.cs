@@ -131,8 +131,8 @@ namespace Parsek
             LoopStationApproachPlan first = null, last = null;
             for (int i = 0; launch.TourDocks != null && i < launch.TourDocks.Count; i++)
             {
-                LoopStationApproachPlan next = AddLaterApproach(
-                    null, launch.TourDocks[i], request.Mission, request.Tree, request.MemberWindowByIndex, request.Committed);
+                LoopStationApproachPlan next = LaterApproach(
+                    launch.TourDocks[i], i + 1, null, request.Mission, request.Tree, request.MemberWindowByIndex, request.Committed);
                 if (next == null)
                     continue;
                 GuideOntoTheStation(next, launch.TourDocks[i], request);

@@ -10,8 +10,9 @@ namespace Parsek
         private readonly double notBeforeUT;
 
         private UnitTiming(bool earlierRules, bool earlierReserve, double notBeforeUT,
-            GhostPlaybackLogic.EarlierLoopRun earlierRun, bool isTrial)
+            GhostPlaybackLogic.EarlierLoopRun earlierRun, bool isTrial, double windowBeforeSeconds = 0.0)
         {
+            WindowBeforeSeconds = windowBeforeSeconds;
             EarlierRules = earlierRules;
             this.earlierReserve = earlierReserve;
             this.notBeforeUT = notBeforeUT;
@@ -32,7 +33,16 @@ namespace Parsek
 
         /// <summary>The same timing for a unit worked out only to be read: it announces nothing.</summary>
         internal UnitTiming AsTrial()
-            => new UnitTiming(EarlierRules, earlierReserve, notBeforeUT, EarlierRun, true);
+            => new UnitTiming(EarlierRules, earlierReserve, notBeforeUT, EarlierRun, true, WindowBeforeSeconds);
+
+        /// <summary>The same timing counted from the transfer window before its first, one period of
+        /// <paramref name="synodicSeconds"/> earlier: its even step is over, its own path not yet
+        /// (<see cref="Reaim.WindowPaths.WindowBeforeIsOpen"/>).</summary>
+        internal UnitTiming FromTheWindowBefore(double synodicSeconds)
+            => new UnitTiming(EarlierRules, earlierReserve, notBeforeUT, EarlierRun, IsTrial, synodicSeconds);
+
+        /// <summary>How much before the first possible launch the even steps are counted from.</summary>
+        internal double WindowBeforeSeconds { get; }
 
         internal bool EarlierRules { get; }
 

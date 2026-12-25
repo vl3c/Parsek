@@ -169,6 +169,13 @@ namespace Parsek.Reaim
                     surface.Sections = surface.Sections ?? sections;
                 if (!ReferenceEquals(points, piece.Points))
                     surface.Points = surface.Points ?? points;
+                if (launch && plan.ClockCuts != null && plan.ClockCuts.Count > 0)
+                {
+                    List<TrackSection> flown = surface.Sections ?? piece.TrackSections;
+                    LeftBehindShips.RunOnOverTheCuts(plan.ClockCuts, ref surface.Segments, ref flown);
+                    if (!ReferenceEquals(flown, piece.TrackSections))
+                        surface.Sections = flown;
+                }
                 if (set.Use == LaterPieceUse.Landing)
                     OrbitArrivalTurn.ReadRelativeOverTheGround(ref surface, piece.TrackSections, piece.Points);
             }

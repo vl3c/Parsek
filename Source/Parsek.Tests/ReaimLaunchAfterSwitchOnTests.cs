@@ -71,16 +71,17 @@ namespace Parsek.Tests
             return list;
         }
 
-        // Every second time of the census in each case: all of them in one take over 10 s.
+        // Every third save a case: all of them in one test take over 10 s.
         [Theory]
         [InlineData(0)]
         [InlineData(1)]
-        public void EveryCommittedReaimLoop_SwitchedOnAtAnyTime_LaunchesItsFirstCopyAfterThat(int half)
+        [InlineData(2)]
+        public void EveryCommittedReaimLoop_SwitchedOnAtAnyTime_LaunchesItsFirstCopyAfterThat(int third)
         {
             var bad = new List<string>();
             int units = 0, early = 0;
             using (new StockReaimBodies())
-                foreach (string fx in FixtureCorpus.FixturesWithTrees())
+                foreach (string fx in FixtureCorpus.FixturesWithTrees().Where((_, i) => i % 3 == third))
                 {
                     OptimizerRepeatPassSweepTests.Reset();
                     OptimizerRepeatPassSweepTests.LoadFixture(Path.Combine(FixtureCorpus.HarnessSavesRoot(), fx));
@@ -95,7 +96,7 @@ namespace Parsek.Tests
                         units++;
                         double day = Math.Abs(new OrbitArrivalTurnFixtureTests.RotatingStockBodies().RotationPeriod(probe.ReaimPlan.Value.LaunchBody));
                         double synodic = probe.ReaimSchedule.Value.SynodicPeriodSeconds;
-                        List<double> anchors = Anchors(probe).Where((_, i) => i % 2 == half).ToList();
+                        List<double> anchors = Anchors(probe);
                         int before = 0, moved = 0;
                         double worst = 0.0;
                         foreach (double anchor in anchors)
@@ -125,7 +126,8 @@ namespace Parsek.Tests
                             + " aWindowLaterNow=" + moved.ToString(IC));
                     }
                 }
-            Assert.True(units >= 20, units.ToString(IC));
+            output.WriteLine("units=" + units.ToString(IC));
+            Assert.True(units >= 7, units.ToString(IC));
             Assert.True(early > 0, "no anchor of the census falls in the gap");
             Assert.True(bad.Count == 0, bad.Count.ToString(IC) + " of them:\n" + string.Join("\n", bad.Take(60)));
         }
@@ -156,7 +158,9 @@ namespace Parsek.Tests
                         Assert.True(TryUnit(tree, trees, committed, anchor, true, out GhostPlaybackLogic.LoopUnit now));
                         // A flight from a moon goes to one of that moon's orbits instead of the planet's window.
                         // A flight that starts in orbit has no pad, so it no longer waits for a whole day of the planet.
-                        double off = now.MoonLaunch != null ? 1.5 * now.MoonLaunch.MoonPeriodSeconds
+                        // One that leaves whole turns round the Sun out has windows of its own.
+                        double off = now.ReaimPlan.Value.KeptLeg?.LeftOutSeconds > 0.0 ? now.ReaimSchedule.Value.SynodicPeriodSeconds
+                            : now.MoonLaunch != null ? 1.5 * now.MoonLaunch.MoonPeriodSeconds
                             : now.ReaimPlan.Value.DepartureTurnInPlace ? 21549.425183 : 0.01;
                         Assert.True(Math.Abs(now.PhaseAnchorUT - old.PhaseAnchorUT) < off, fx + " "
                             + old.PhaseAnchorUT.ToString("R", IC) + " -> " + now.PhaseAnchorUT.ToString("R", IC));

@@ -200,7 +200,7 @@ namespace Parsek
             hold.AlignPeriodSeconds = both.PeriodSeconds;
             clock.DegreesOf = both.ClockDegrees;
             clock.PathDegreesOf = both.PathDegrees;
-            clock.GroundDaySeconds = daySeconds;
+            clock.Place.PeriodSeconds = daySeconds;
             return null;
         }
 
@@ -211,8 +211,8 @@ namespace Parsek
             LoopStationApproachPlan approaches = null;
             if (request.TargetStation.HaveDock && IsHeldForTheStation(request, launch.ArrivalHold))
             {
-                approaches = AddLaterApproach(
-                    null, request.TargetStation, request.Mission, request.Tree, request.MemberWindowByIndex, request.Committed);
+                approaches = LaterApproach(
+                    request.TargetStation, 1, null, request.Mission, request.Tree, request.MemberWindowByIndex, request.Committed);
                 GuideOntoTheStation(approaches, request.TargetStation, request);
             }
             MissionTrip trip = launch.ReaimSchedule?.MoonLaunch?.Station != null

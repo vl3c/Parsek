@@ -26,6 +26,7 @@ namespace Parsek.Tests
         private readonly SortedSet<int> seen = new SortedSet<int>();
         internal readonly LoopWorld World;
         internal readonly GhostPlaybackLogic.LoopUnit Unit;
+        internal readonly GhostPlaybackLogic.LoopUnitSet Units;
         internal readonly bool Built;
         internal readonly Mission Mission;
         internal readonly RecordingTree Tree;
@@ -37,11 +38,12 @@ namespace Parsek.Tests
         /// <param name="switchOnUT">When the lane switches the loop on; NaN is 5 s after the save's own clock.</param>
         /// <param name="forged">The forged flight the lane injects into the fixture, by its preset name.</param>
         /// <param name="interval">The seconds between launches the lane asks for; NaN is as often as it can.</param>
-        internal ReplayLaneModel(string fixture, string treeId = null, double switchOnUT = double.NaN, string forged = null, double interval = double.NaN)
+        /// <param name="gameSun">With the Sun's pull to the digit the game has: the numbers a lane pins whole.</param>
+        internal ReplayLaneModel(string fixture, string treeId = null, double switchOnUT = double.NaN, string forged = null, double interval = double.NaN, bool gameSun = false)
         {
             dir = Path.Combine(FixtureCorpus.HarnessSavesRoot(), fixture);
             if (forged != null) dir = temporary = ForgedSave.InjectIntoCopy(forged, dir);
-            World = forged != null ? ForgedSave.World(forged) : LoopWorld.Stock();
+            World = forged != null ? ForgedSave.World(forged) : gameSun ? LoopWorld.StockAsTheGameReadsIt() : LoopWorld.Stock();
             FlightState = FixtureCorpus.LoadTextNode(Path.Combine(dir, "persistent.sfs")).GetNode("GAME").GetNode("FLIGHTSTATE");
             World.AddStationsFromSave(FlightState);
             ReaimPlaybackResolver.Shared.ResetForTesting();
@@ -69,9 +71,10 @@ namespace Parsek.Tests
             Built = MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(Mission, trees, Committed, 30.0, World.Bodies,
                 TransitedBodyRotationMode.Loose, false, out Unit);
             // The map asks these which way a launch's whole path is turned.
-            GhostMapPresence.NoteMapLoopUnits(Built ? new GhostPlaybackLogic.LoopUnitSet(
+            Units = Built ? new GhostPlaybackLogic.LoopUnitSet(
                 new Dictionary<int, GhostPlaybackLogic.LoopUnit> { [Unit.OwnerIndex] = Unit },
-                Unit.MemberIndices.ToDictionary(i => i, i => Unit.OwnerIndex)) : null);
+                Unit.MemberIndices.ToDictionary(i => i, i => Unit.OwnerIndex)) : null;
+            GhostMapPresence.NoteMapLoopUnits(Units);
         }
 
         public void Dispose()
@@ -113,8 +116,9 @@ namespace Parsek.Tests
         /// read off the unit's own clock.</summary>
         internal double LiveAt(long cycle, double recordedUT)
         {
-            bool Reached(double ut) => GhostPlaybackLogic.TryComputeUnitLoopUT(Unit, ut, out double head, out long c)
-                && (c > cycle || (c == cycle && head >= recordedUT));
+            // No clock after the launch: that run is over and the next one waits.
+            bool Reached(double ut) => !GhostPlaybackLogic.TryComputeUnitLoopUT(Unit, ut, out double head, out long c)
+                || c > cycle || (c == cycle && head >= recordedUT);
             double lo = LaunchUT(cycle), step = Math.Max(1.0, recordedUT - Unit.SpanStartUT), hi = lo + step;
             for (int i = 0; i < 60 && !Reached(hi); i++)
                 hi = lo + (step *= 1.5);
@@ -135,7 +139,7 @@ namespace Parsek.Tests
         {
             if (Unit.DrawsEachLaunch)
                 return Unit.PathOf(cycle)?.OrbitsOf(Committed.IndexOf(rec), rec.OrbitSegments) ?? rec.OrbitSegments;
-            if (GhostPlaybackLogic.TryGetAimedLaunch(Unit, double.NaN, cycle, out MoonTurn moon, out double offsetSeconds, out _)
+            if (GhostPlaybackLogic.TryGetAimedLaunch(Unit, double.NaN, cycle, out IAimedLaunch moon, out double offsetSeconds, out _)
                 && moon.TryGetAimedSegments(rec.RecordingId, rec.OrbitSegments, offsetSeconds, out List<OrbitSegment> aimed, out _))
                 return aimed;
             if (Unit.IsReaim && ReaimPlaybackResolver.Shared.TryResolveWindowSegments(
@@ -254,14 +258,16 @@ namespace Parsek.Tests
 
         /// <summary>What the flight census says of the loop's ships, all of them too far away to be drawn: the rows whose window
         /// the loop's clock is in.</summary>
-        internal List<FlightGhostCensusRow> RowsAt(double live)
+        internal List<FlightGhostCensusRow> RowsAt(double live) => RowsAt(Unit, Committed, live);
+
+        internal static List<FlightGhostCensusRow> RowsAt(GhostPlaybackLogic.LoopUnit unit, List<Recording> committed, double live)
         {
-            if (!GhostPlaybackLogic.TryComputeUnitLoopUT(Unit, live, out double head, out long _))
+            if (!GhostPlaybackLogic.TryComputeUnitLoopUT(unit, live, out double head, out long _))
                 return new List<FlightGhostCensusRow>();
-            return Unit.MemberIndices.Where(i => !Committed[i].IsDebris && Committed[i].StartUT <= head && head < Committed[i].EndUT)
+            return unit.MemberIndices.Where(i => !committed[i].IsDebris && committed[i].StartUT <= head && head < committed[i].EndUT)
                 .Select(i => new FlightGhostCensusRow
                 {
-                    Index = i, RecordingId = Committed[i].RecordingId, ShortId = GhostPlaybackEngine.FormatRecordingIdShort(Committed[i].RecordingId),
+                    Index = i, RecordingId = committed[i].RecordingId, ShortId = GhostPlaybackEngine.FormatRecordingIdShort(committed[i].RecordingId),
                     State = FlightGhostCensusState.Hidden, Reason = FlightGhostCensus.ReasonDistance, VisibleParts = -1,
                 }).ToList();
         }
@@ -285,6 +291,21 @@ namespace Parsek.Tests
             return -1;
         }
 
+        /// <summary>The lines <see cref="GhostNearVesselTrace"/> writes for one drawn frame, with the save's vessels in the
+        /// place of the loaded ones.</summary>
+        internal IEnumerable<string> NearVesselLines(ReplayProbe probe, double live)
+        {
+            foreach (ProbeGhost g in probe.Flight(live).Where(x => x.Placed))
+            {
+                uint pid = World.StationPids.OrderBy(p => (World.StationPos(p, live) - g.Pos).magnitude).First();
+                Vector3d at = World.StationPos(pid, live), off = g.Pos - at;
+                if (off.magnitude < GhostNearVesselTrace.MaxDistanceMeters && GhostNearVesselTrace.TrySplit(
+                        off, at - World.BodyPos(World.StationBody(pid), live), World.StationVel(pid, live), out double radial, out double along, out double cross))
+                    yield return "[Parsek][VERBOSE][" + GhostNearVesselTrace.Tag + "] " + GhostNearVesselTrace.FormatLine(
+                        Committed[g.Member].RecordingId, pid, true, live, 0, radial, along, cross);
+            }
+        }
+
         private bool Surface(string body, out GhostTrajectoryPolylineRenderer.BodySurfaceInfo info)
         {
             info = new GhostTrajectoryPolylineRenderer.BodySurfaceInfo
@@ -298,7 +319,14 @@ namespace Parsek.Tests
         internal List<SeamCrossingTracker.Crossing> ObserveAt(SeamCrossingTracker census, double live)
         {
             var found = new List<SeamCrossingTracker.Crossing>();
-            int row = WatchedRowAt(live, out _, out _);
+            int row = WatchedRowAt(live, out _, out double shown);
+            if (row < 0)
+            {
+                // A flight that docks on its way goes on as another vessel: its first ship crosses the edges.
+                List<int> crossing = Edges().SelectMany(e => new[] { e.Before, e.After }).Select(r => Committed.IndexOf(r)).ToList();
+                if (!ShipRows().Intersect(crossing).Any())
+                    row = crossing.Concat(new[] { -1 }).First(i => i < 0 || Committed[i].StartUT <= shown && shown < Committed[i].EndUT);
+            }
             if (row >= 0 && Committed[row].OrbitSegments?.Count > 0)
             {
                 GhostPlaybackLogic.TryComputeUnitLoopUT(Unit, live, out double head, out long cycle);
