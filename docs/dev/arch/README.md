@@ -849,24 +849,24 @@ for instructions, and the leaks of the headless ones (`*`):
 | Core * | 315 | 5% | 2% | 3% | 15,842 | 6% | 2% | 14 |
 | LogIO | 298 | 6% | 3% | 3% | 10,703 | 12% | 7% |  |
 | Trajectory * | 412 | 15% | 12% | 3% | 28,623 | 18% | 8% | 80 |
-| Missions * | 2,481 | 12% | 3% | 9% | 203,395 | 25% | 3% | 198 |
+| Missions * | 2,540 | 12% | 3% | 9% | 209,129 | 24% | 3% | 198 |
 | Timeline * | 127 | 9% | 0% | 9% | 9,701 | 25% | 0% | 5 |
 | GameActions | 2,959 | 20% | 9% | 11% | 207,785 | 31% | 16% |  |
 | SwitchIntent | 96 | 25% | 5% | 20% | 9,346 | 32% | 1% |  |
-| Recording | 4,692 | 22% | 14% | 8% | 368,067 | 33% | 19% |  |
-| Logistics | 1,840 | 19% | 6% | 13% | 163,903 | 33% | 9% |  |
+| Recording | 4,693 | 22% | 14% | 8% | 368,089 | 33% | 19% |  |
+| Logistics | 1,841 | 19% | 6% | 13% | 164,070 | 33% | 9% |  |
 | Reaim * | 1,033 | 12% | 4% | 7% | 70,833 | 34% | 12% | 95 |
 | MapRender | 862 | 16% | 7% | 9% | 36,602 | 34% | 19% |  |
 | Rewind | 1,441 | 21% | 8% | 12% | 124,953 | 35% | 12% |  |
 | Crew | 425 | 24% | 17% | 6% | 34,279 | 36% | 21% |  |
 | Rendering | 219 | 24% | 15% | 9% | 17,555 | 44% | 20% |  |
-| Display | 393 | 23% | 18% | 5% | 34,965 | 48% | 42% |  |
+| Display | 395 | 24% | 18% | 6% | 35,073 | 48% | 42% |  |
 | UI | 2,462 | 36% | 23% | 13% | 138,429 | 57% | 41% |  |
-| Ghost | 5,061 | 34% | 24% | 11% | 381,541 | 57% | 44% |  |
-| Controllers | 5,519 | 42% | 28% | 14% | 408,403 | 63% | 47% |  |
+| Ghost | 5,072 | 34% | 24% | 11% | 381,801 | 57% | 44% |  |
+| Controllers | 5,519 | 42% | 28% | 14% | 408,432 | 63% | 47% |  |
 | Config | 123 | 37% | 16% | 20% | 4,018 | 66% | 13% |  |
 | Patches | 1,314 | 66% | 48% | 17% | 58,727 | 79% | 64% |  |
-At the pin: 392 leaks in 188 methods, 107 seam calls.
+At the pin: 392 leaks in 188 methods, 108 seam calls.
 The live things leaked to most: `CelestialBody` 82, `Orbit` 67, `UnityEngine.Object` 59, `Vessel` 24, `Contracts.Contract` 13, `KSP.UI.Screens.MissionControl` 10, `ProtoVessel` 10, `VesselNaming` 9, `PatchedConicSolver` 6, `Planetarium` 6.
 
 **What is declared, and why.** The choice reads each module's description
