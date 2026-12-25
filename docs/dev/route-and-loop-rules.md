@@ -139,9 +139,9 @@ this replaces "docks and disappears" (12-10). Checked in the code and the record
 
 | | Coming | Going |
 |---|---|---|
-| Recorded | Relative to the station, also another mission's. Flights from before 12-11 are not: they get the timing only | Relative to the station, whichever half the player keeps (from 12-24 on). In older flights where he stayed with the ship it is the wrong way round: the ship on its own path, the station relative to it. A station with no crew and no command part gets no recording, and the ship then stays on its own path |
-| Loop, today | At the real station, blended in. When it was moved or is gone: with the recorded ghosts | On its recorded path. It is hidden only while it is docked with the real station |
-| Route, today | At the real station, blended in | At the real station, then a step of 0.3 to 7 km a minute or two later, because nothing blends it out |
+| Recorded | Relative to the station, also another mission's. Flights from before 12-11 are not: they get the timing only | Relative to the station, whichever half the player keeps (from 12-24 on). In older flights where he stayed with the ship it is the wrong way round, the station relative to the ship; the replay turns it round, so the ship is drawn beside the real station there too (in space, while that station exists). A station with no crew and no command part gets no recording, and the ship then stays on its own path |
+| Loop, today | At the real station, blended in; docked, on its port up to the undock (from 12-24 on). When it was moved or is gone: with the recorded ghosts | At the real station, blended out onto its own path within a minute or two (from 12-24 on). When it was moved or is gone, or the launch does not meet it: with the recorded ghosts |
+| Route, today | At the real station, blended in; docked, on its port up to the undock (from 12-24 on) | At the real station, blended out onto its own path within a minute or two (from 12-24 on) |
 | On the ground | The recorded ground path, right while the base stands where it stood | The same |
 
 A stop of a route is a dock, a transfer of resources or stored parts, and an undock. Owner, 12-24 11:10: "we do not deliver crew; a route is defined by
@@ -182,9 +182,9 @@ Worked out from that, case by case:
 In the sections below, what a loop does about a station (wait, line up, leave the real one) counts only while the real one is in place. What this replaces:
 the loop that stops while its station is moved or gone, with its message (12-10 and 12-12).
 
-**Today** (BUILT 2026-12-24, no lane flown yet): a loop times its launches to the real station and docks with it. For loops and routes, the coast before the dock is aimed for each launch
-at the place its station has then, so the ship arrives on time and where the station is. The docked pair is hidden while the real station
-stands there, and the ship is drawn again after its undock. While the station is moved or gone the loop keeps its launches, timed by the station's recorded
+**Today** (BUILT 2026-12-24): a loop times its launches to the real station and docks with it. For loops and routes, the coast before the dock is aimed for each launch
+at the place its station has then, so the ship arrives on time and where the station is. While docked, the ship stands on the real station's port in the flight view
+(flights from before 12-11 have no recorded place there and stay hidden while docked), and it leaves from there. While the station is moved or gone the loop keeps its launches, timed by the station's recorded
 orbit, and docks at the recorded place; nothing stops and there is no message. No loop draws a ghost of a station from another mission before the dock; only the
 docked pair is in the recording of the ship. Routes do what the table says, and no ship leaves for a full station.
 
