@@ -63,33 +63,33 @@ steps = [
   # "Warp to...": the first launch.
   { cmd = "StartLoopPlayback", args = { tree = "46675adb034a895c2f95fc4d11d2d306" }, label = "s0", expect = "OK", budget = 300 },
   # Launch 0: 60 s before the edge Kerbin to Sun, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+35439}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+35451}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+35679}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+35691}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+56410}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+56422}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+56650}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+56662}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 0: over the edge Sun to Edas at 1x, from 20 s before it to 10 s after it.
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+8384338}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+8384368}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+10076921}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+10076951}", maxRate = "1" }, expect = "OK", budget = 180 },
   # "Warp to...": the next launch.
   { cmd = "StartLoopPlayback", args = { tree = "46675adb034a895c2f95fc4d11d2d306" }, label = "s1", expect = "OK", budget = 300 },
   # Launch 1: 60 s before the edge Kerbin to Sun, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+44483}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+44495}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+44723}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+44735}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+43671}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+43683}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+43911}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+43923}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 1: over the edge Sun to Edas at 1x, from 20 s before it to 10 s after it.
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+8387251}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+8387281}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+9755104}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+9755134}", maxRate = "1" }, expect = "OK", budget = 180 },
   # "Warp to...": and the one after it.
   { cmd = "StartLoopPlayback", args = { tree = "46675adb034a895c2f95fc4d11d2d306" }, label = "s2", expect = "OK", budget = 300 },
   # Launch 2: 60 s before the edge Kerbin to Sun, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+53553}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+53565}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+53793}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+53805}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+52532}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+52544}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+52772}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+52784}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 2: over the edge Sun to Edas at 1x, from 20 s before it to 10 s after it.
-  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+8396804}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+8396834}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+9237350}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+9237380}", maxRate = "1" }, expect = "OK", budget = 180 },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
 

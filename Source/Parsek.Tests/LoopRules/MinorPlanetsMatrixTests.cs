@@ -16,8 +16,8 @@ namespace Parsek.Tests.LoopRules
     [Collection("Sequential")]
     public class MinorPlanetsMatrixTests : MatrixTests
     {
-        // The flown time fits in some windows only: Geito (0.97), Ervo (0.4) and Crokslev, flown to straight and fast, are far
-        // from where they were in the others ("degenerate transfer conic").
+        // No path near the flown time fits in some windows: Geito (0.97) is far from where it was in the others
+        // ("degenerate transfer conic").
         private const string OvalPlanet = "LOOP-FROM-AN-OVAL-PLANET-TIME-DOES-NOT-FIT";
 
         private static MatrixRow Row(string situation, string mode, string name) => new MatrixRow
@@ -39,7 +39,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.GroundToStation, Route, "ervo-ground-station-tilted").Refused("UndockedStartOrigin"),
             Row(Situations.StationToStation, Loop, "zore-two-stations").Gap(S5Ground, Dock(36.8), Parts(676), Seen(1)),
             Row(Situations.StationToStation, Route, "zore-two-stations").Meets(),
-            Row(Situations.StationToStation, Loop, "flake-two-stations").Gap(LoopStations, Jump(9970)),
+            Row(Situations.StationToStation, Loop, "flake-two-stations").Meets(),
             Row(Situations.StationToStation, Route, "flake-two-stations").Meets(),
             Row(Situations.NextStation, Loop, "zore-three-stations").Gap(S5Ground, Dock(44.4), Parts(672), Seen(2)).Gap(S5Stay, Wait(2.27e5)),
             Row(Situations.NextStation, Route, "zore-three-stations").Gap(S5Stay, Wait(26500)),
@@ -87,17 +87,17 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.PlanetToPlanet, Route, "lintmikey-ground-kerbin-orbit").Refused("MissingRouteProof"),
             Row(Situations.PlanetToPlanet, Loop, "kerbin-geito-orbit").Gap(OvalPlanet, EdgeJump(1.35e5), Seen(3)),
             Row(Situations.PlanetToPlanet, Route, "kerbin-geito-orbit").Refused("MissingRouteProof"),
-            Row(Situations.PlanetToPlanet, Loop, "geito-ground-kerbin-orbit").Gap(OvalPlanet, EdgeJump(285), EdgeWait(36300), Seen(3)),
+            Row(Situations.PlanetToPlanet, Loop, "geito-ground-kerbin-orbit").Gap(S5Waits, EdgeWait(49900)),
             Row(Situations.PlanetToPlanet, Route, "geito-ground-kerbin-orbit").Refused("MissingRouteProof"),
-            Row(Situations.PlanetToPlanet, Loop, "kerbin-crokslev-direct-landing").Gap(OvalPlanet, EdgeJump(11400), EdgeWait(13400)),
+            Row(Situations.PlanetToPlanet, Loop, "kerbin-crokslev-direct-landing").Meets(),
             Row(Situations.PlanetToPlanet, Route, "kerbin-crokslev-direct-landing").Refused("MissingRouteProof"),
             Row(Situations.PlanetToPlanet, Loop, "kerbin-havous-orbit").Gap(S7, Rare(72.2)),
             Row(Situations.PlanetToPlanet, Route, "kerbin-havous-orbit").Refused("MissingRouteProof"),
             Row(Situations.PlanetToPlanet, Loop, "kerbin-mracksis-landing").Gap(S7, Rare(97.3)),
             Row(Situations.PlanetToPlanet, Route, "kerbin-mracksis-landing").Refused("MissingRouteProof"),
-            Row(Situations.PlanetToPlanet, Loop, "kerbin-ervo-direct-landing").Gap(OvalPlanet, EdgeJump(296), EdgeWait(3880)).Gap(S7, Rare(44.1)),
+            Row(Situations.PlanetToPlanet, Loop, "kerbin-ervo-direct-landing").Gap(S7, Rare(44.1)),
             Row(Situations.PlanetToPlanet, Route, "kerbin-ervo-direct-landing").Refused("MissingRouteProof"),
-            Row(Situations.PlanetToPlanet, Loop, "ervo-ground-kerbin-orbit").Gap(ArrivalTurn, EdgeJump(1), Seen(1)).Gap(S5Waits, EdgeWait(22900)).Gap(S7, Rare(134)),
+            Row(Situations.PlanetToPlanet, Loop, "ervo-ground-kerbin-orbit").Gap(S5Waits, EdgeWait(25000)).Gap(S7, Rare(134)),
             Row(Situations.PlanetToPlanet, Route, "ervo-ground-kerbin-orbit").Refused("MissingRouteProof"),
             Row(Situations.PlanetToPlanet, Loop, "kerbin-soden-orbit").Gap(S5Waits, Jump(120)).Gap(S7, Rare(2790)),
             Row(Situations.PlanetToPlanet, Route, "kerbin-soden-orbit").Refused("MissingRouteProof"),
@@ -105,7 +105,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.MoonToPlanet, Route, "archae-ground-kerbin-orbit").Refused("MissingRouteProof"),
             Row(Situations.MoonToPlanet, Loop, "flake-orbit-kerbin-orbit").Gap(S7, Rare(87.3)),
             Row(Situations.MoonToPlanet, Route, "flake-orbit-kerbin-orbit").Refused("MissingRouteProof"),
-            Row(Situations.PlanetToFarMoon, Loop, "kerbin-archae-landing").Gap(S5Waits, Jump(106)).Gap(S7, Rare(84.2)),
+            Row(Situations.PlanetToFarMoon, Loop, "kerbin-archae-landing").Gap(S7, Rare(84.2)),
             Row(Situations.PlanetToFarMoon, Route, "kerbin-archae-landing").Refused("MissingRouteProof"),
             Row(Situations.PlanetToFarMoon, Loop, "kerbin-kal-orbit").Gap(S7, Rare(72.2)),
             Row(Situations.PlanetToFarMoon, Route, "kerbin-kal-orbit").Refused("MissingRouteProof"),
@@ -115,7 +115,7 @@ namespace Parsek.Tests.LoopRules
             Row(Situations.BurnRoundTheSun, Route, "kerbin-vant-burn-round-the-sun").Refused("MissingRouteProof"),
             Row(Situations.BurnRoundTheSun, Loop, "kerbin-past-duna-vant").Gap(S5Laps, Wait(1.92e7)),
             Row(Situations.BurnRoundTheSun, Route, "kerbin-past-duna-vant").Refused("MissingRouteProof"),
-            Row(Situations.FitsNoRule, Loop, "kerbin-vant-and-back").Gap(S7, Rare(21)),
+            Row(Situations.FitsNoRule, Loop, "kerbin-vant-and-back").Meets(),
             Row(Situations.FitsNoRule, Route, "kerbin-vant-and-back").Refused("MissingRouteProof"),
             Row(Situations.PastAMoon, Loop, "sarnus-past-tekto-havous").Gap(S6, EdgeJump(22.5)).Gap(S5Waits, EdgeWait(28100)).Gap(S7, Rare(61.5)),
             Row(Situations.PastAMoon, Route, "sarnus-past-tekto-havous").Refused("MissingRouteProof"),

@@ -8,7 +8,7 @@ id = "OPM-12-lintmikey-ground-kerbin-orbit"
 # RULES (docs/dev/route-and-loop-rules.md): planet to planet from the ground, one launch per true window. Lint Mikey is the
 # lightest body of any supported mod: the path out of its 35 km sphere takes 31 s and its semi-major axis is 0.7 mm.
 #
-# THE FLIGHT IS MADE UP. `lintmikey-ground-kerbin-orbit` of `MinorPlanetsFlights`: up from the ground, an orbit, the Sun, Kerbin, two laps, 4 rows.
+# THE FLIGHT IS MADE UP. `lintmikey-ground-kerbin-orbit` of `MinorPlanetsFlights`: up from the ground, an orbit, the Sun, Kerbin, two laps, 6 rows.
 # The preset `forged-mpe-lintmikey-ground-kerbin-orbit` (`LoopRules/ForgedSave.cs`) writes it into `gloops-airshow` through the product's own
 # writers: tree, sidecars, mission entry (loop off), the clock 100 s past its end.
 #
@@ -54,33 +54,33 @@ steps = [
   # "Warp to...": the first launch.
   { cmd = "StartLoopPlayback", args = { tree = "81452303c011e66232471590a0c8ad36" }, label = "s0", expect = "OK", budget = 300 },
   # Launch 0: over the edge LintMikey to Sun at 1x, from 20 s before it to 10 s after it.
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+313899}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+313929}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+314034}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+314064}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 0: 60 s before the edge Sun to Kerbin, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+29943426}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+29943438}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+29943666}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+29943678}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+19721368}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+19721380}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s0.relaunchUt+19721608}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s0.relaunchUt+19721620}", maxRate = "1" }, expect = "OK", budget = 180 },
   # "Warp to...": the next launch.
   { cmd = "StartLoopPlayback", args = { tree = "81452303c011e66232471590a0c8ad36" }, label = "s1", expect = "OK", budget = 300 },
   # Launch 1: over the edge LintMikey to Sun at 1x, from 20 s before it to 10 s after it.
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+312733}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+312763}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+312885}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+312915}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 1: 60 s before the edge Sun to Kerbin, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+29942260}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+29942272}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+29942500}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+29942512}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+30683164}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+30683176}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s1.relaunchUt+30683404}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s1.relaunchUt+30683416}", maxRate = "1" }, expect = "OK", budget = 180 },
   # "Warp to...": and the one after it.
   { cmd = "StartLoopPlayback", args = { tree = "81452303c011e66232471590a0c8ad36" }, label = "s2", expect = "OK", budget = 300 },
   # Launch 2: over the edge LintMikey to Sun at 1x, from 20 s before it to 10 s after it.
-  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+307867}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+307897}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+308013}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+308043}", maxRate = "1" }, expect = "OK", budget = 180 },
   # Launch 2: 60 s before the edge Sun to Kerbin, then 180 s after it.
-  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+29937394}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+29937406}", maxRate = "1" }, expect = "OK", budget = 180 },
-  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+29937634}" }, expect = "OK", budget = 300 },
-  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+29937646}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+18678312}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+18678324}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "TimeJump", args = { ut = "${s2.relaunchUt+18678552}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${s2.relaunchUt+18678564}", maxRate = "1" }, expect = "OK", budget = 180 },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
 
@@ -94,7 +94,7 @@ allowedAnomalies = []
 
 [expectations.recordings]
 # The rows of the injected flight: watching a loop records nothing.
-count = { min = 4, max = 4 }
+count = { min = 6, max = 6 }
 
 [expectations.logContracts]
 required = [
