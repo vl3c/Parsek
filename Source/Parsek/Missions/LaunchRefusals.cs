@@ -12,7 +12,6 @@ namespace Parsek
         internal const string TripNotRead = "trip-not-read";
         internal const string CopiesOverlap = "copies-overlap";
         internal const string MoreThanTwoStations = "more-than-two-stations-to-meet";
-        internal const string StationsNeverLineUp = "stations-never-line-up";
 
         // Both kinds of launch that count from a route's chain base.
         internal const string BaseDeferred = "base-deferred";
@@ -27,6 +26,11 @@ namespace Parsek
         internal const string BodyTurningUnknown = "body-turning-unknown";
         internal const string NoPassOverTheSite = "no-pass-over-the-site";
         internal const string RarerThanWaiting = "rarer-than-waiting";
+
+        // A longer low orbit on the way to the station.
+        internal const string OtherShipInOrbit = "another-ship-in-orbit";
+        internal const string FliesOnToAnotherStation = "flies-on-to-another-station";
+        internal const string NoSooner = "no-sooner-by-a-longer-low-orbit";
 
         // Turned to a moon.
         internal const string TimedAsBefore = "timed-as-before";

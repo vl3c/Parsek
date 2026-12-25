@@ -163,13 +163,14 @@ namespace Parsek.Reaim
         internal static bool TryFold(in ShellInputs i, in ShellResult one, out ShellResult f, out string refusal)
         {
             f = one;
+            double latestFold = i.LatestFoldSeconds ?? double.PositiveInfinity;
             Vector3d sweepNormal = Vector3d.Cross(i.R1, i.LaunchVelocity) * (i.Prograde ? 1.0 : -1.0);
             // About a tilted axis the way in stands higher or lower with each turn.
             double entryLatitude = 0.0;
             if (!TryBearing(i.ArrivalAxis, i.EntryVel, out double entryVelBearing, out _)
                 || !TryBearing(EntryVelAt(i, i.FixedPsiDeg ?? one.PsiDeg), out _, out entryLatitude)
                 || !BrokenPlaneTransfer.TryChooseHinge(i.Solver, i.Mu, i.R1, i.TargetPos, i.TofSeconds,
-                    sweepNormal, i.TargetVel, entryLatitude, out BrokenPlaneTransfer.Choice hinge)
+                    sweepNormal, i.TargetVel, entryLatitude, out BrokenPlaneTransfer.Choice hinge, latestFold, i.MayLeave)
                 || !TryBearing(i.ArrivalAxis, hinge.Legs.V2 - i.TargetVel, out double centreBearing, out double centreLat))
             {
                 refusal = PlaneNoFold;
@@ -207,7 +208,7 @@ namespace Parsek.Reaim
                 if (i.TurnDeparture)
                     r1 = i.R1 + RotateAboutPole(i.ExitPos, psiDBuilt);
                 if (!BrokenPlaneTransfer.TrySolve(i.Solver, i.Mu, r1, r2, i.TofSeconds, sweepNormal,
-                        hinge.HingeDir, out legs)
+                        hinge.HingeDir, out legs, i.MayLeave)
                     || !TryBearing(i.ArrivalAxis, legs.V2 - i.TargetVel, out double b, out _))
                 {
                     refusal = FoldGateReason(ReasonSolver);
@@ -223,6 +224,11 @@ namespace Parsek.Reaim
                     return false;
                 }
                 psiD = i.ExitFixed ? 0.0 : Wrap180(d - exitBearing);
+            }
+            if (!(legs.HingeSeconds < latestFold))
+            {
+                refusal = ReaimSegmentAssembler.FoldOutsideLeg;
+                return false;
             }
             if (legs.BendDeg < MinFoldBendDeg)
             {

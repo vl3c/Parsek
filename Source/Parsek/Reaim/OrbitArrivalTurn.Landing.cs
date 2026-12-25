@@ -169,7 +169,7 @@ namespace Parsek.Reaim
         /// Null when the looped landing may be turned, else the FIRST failing reason in this fixed
         /// order: no transfer member; a transfer not about the system root; a solar parking
         /// departure (the parking path keeps today's look); the vessel line (the transfer member
-        /// and its later pieces of the same vessel) not ending Landed or Splashed on the target nor in
+        /// and its later pieces of the same vessel) not ending Landed, Splashed or docked at a base on the target nor in
         /// orbit there after an air pass (<see cref="LineEndsInOrbitAfterAirPass"/>); a
         /// destination station; Drop mode; a loop anchor on any member; no plain single-period
         /// rotation hold of the target's day at the recorded SOI entry; the descent trigger; for the
@@ -585,13 +585,35 @@ namespace Parsek.Reaim
         }
 
         /// <summary>True when the line's last piece (the latest data) ends Landed or Splashed on
-        /// <paramref name="target"/>. Pure.</summary>
+        /// <paramref name="target"/>, or docks there with a base (<see cref="EndsDockedAtABase"/>). Pure.</summary>
         internal static bool LineEndsOnTargetSurface(Recording tm, IReadOnlyList<Recording> pieces, string target)
         {
             Recording last = LastOfLine(tm, pieces);
+            if (last.TerminalStateValue == TerminalState.Docked)
+                return EndsDockedAtABase(last, target);
             if (last.TerminalStateValue != TerminalState.Landed && last.TerminalStateValue != TerminalState.Splashed)
                 return false;
             return string.Equals(EndBodyOf(last), target, StringComparison.Ordinal);
+        }
+
+        // A run that ends at a dock is never Landed. Docked while landed, or while still coming down (the
+        // environments under an orbit) straight onto the port, it met a vessel on the ground: a station in
+        // orbit is met in one of the in-space environments.
+        private static bool EndsDockedAtABase(Recording rec, string target)
+        {
+            if (rec.TrackSections == null || rec.TrackSections.Count == 0)
+                return false;
+            TrackSection end = rec.TrackSections[0];
+            for (int t = 1; t < rec.TrackSections.Count; t++)
+                if (rec.TrackSections[t].endUT >= end.endUT)
+                    end = rec.TrackSections[t];
+            // Coasting after that section, it was back in orbit when it docked.
+            for (int o = 0; rec.OrbitSegments != null && o < rec.OrbitSegments.Count; o++)
+                if (rec.OrbitSegments[o].endUT > end.endUT)
+                    return false;
+            return end.environment != SegmentEnvironment.ExoBallistic
+                && end.environment != SegmentEnvironment.ExoPropulsive
+                && IsRecordedOver(end, target);
         }
 
         // The line's last piece: the latest data.

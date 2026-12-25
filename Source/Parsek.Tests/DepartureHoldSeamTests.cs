@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using Parsek.MapRender;
 using Parsek.Reaim;
+using Parsek.Tests.LoopRules;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -29,10 +30,15 @@ namespace Parsek.Tests
             Reset();
         }
 
-        public void Dispose() => Reset();
+        public void Dispose()
+        {
+            Reset();
+            GroundLaunch.OffForTesting = false;
+        }
 
         private static void Reset()
         {
+            GroundLaunch.OffForTesting = true; // the wait before the edge, which a start whose hour cannot turn it keeps
             OrbitDepartureTurn.SwitchOffForTesting = false;
             ReaimPlaybackResolver.FoldPolicyForTesting = null;
             ReaimPlaybackResolver.Shared.ResetForTesting();
@@ -43,12 +49,12 @@ namespace Parsek.Tests
 
         private sealed class StockGeometry : SeamCrossingTracker.IGeometry
         {
-            private readonly StockReaimBodies stock;
-            internal StockGeometry(StockReaimBodies stock) { this.stock = stock; }
+            private readonly Func<string, CelestialBody> stock;
+            internal StockGeometry(Func<string, CelestialBody> stock) { this.stock = stock; }
 
             internal Vector3d Place(OrbitSegment s, double readUT, double liveUT)
             {
-                CelestialBody body = stock[s.bodyName];
+                CelestialBody body = stock(s.bodyName);
                 Vector3d p = new Orbit(s.inclination, s.eccentricity, s.semiMajorAxis, s.longitudeOfAscendingNode,
                     s.argumentOfPeriapsis, s.meanAnomalyAtEpoch, s.epoch, body).getRelativePositionAtUT(readUT);
                 return s.bodyName == "Sun" ? p : p + body.orbit.getRelativePositionAtUT(liveUT);
@@ -62,7 +68,7 @@ namespace Parsek.Tests
             }
 
             public double SoiRadius(string bodyName)
-                => bodyName == "Sun" ? double.PositiveInfinity : stock[bodyName].sphereOfInfluence;
+                => bodyName == "Sun" ? double.PositiveInfinity : stock(bodyName).sphereOfInfluence;
             public double PhaseLockAllowance(string bodyName, double shift) => 0.0;
             public bool TryNextRecording(string recId, out string nextRecId, out IReadOnlyList<OrbitSegment> legs)
             { nextRecId = null; legs = null; return false; }
@@ -72,7 +78,7 @@ namespace Parsek.Tests
         {
             internal GhostPlaybackLogic.LoopUnit Unit;
             internal Recording Transfer;
-            internal StockReaimBodies Stock;
+            internal Func<string, CelestialBody> Stock;
             internal ReaimMissionPlan Plan => Unit.ReaimPlan.Value;
             internal double Departure(long window) => Unit.ReaimSchedule.Value.DepartureUTForWindow(window);
             internal double Advance(long window) => Unit.LaunchHoldEngaged
@@ -102,7 +108,7 @@ namespace Parsek.Tests
             internal double PlanetDistance(double live)
             {
                 OrbitSegment leg = Drawn(live, out double loopUT, out _);
-                CelestialBody planet = Stock[Plan.LaunchBody];
+                CelestialBody planet = Stock(Plan.LaunchBody);
                 return (new StockGeometry(Stock).Place(leg, loopUT, live)
                     - planet.orbit.getRelativePositionAtUT(live)).magnitude / planet.sphereOfInfluence;
             }
@@ -130,9 +136,20 @@ namespace Parsek.Tests
         private Loop Load(StockReaimBodies stock, string fixture, double anchor, bool turn)
         {
             Reset();
+            GroundLaunch.OffForTesting = true; // the wait before the edge
             ParsekLog.SuppressLogging = true;
             OrbitDepartureTurn.SwitchOffForTesting = !turn;
-            return new Loop { Unit = DepartureTurnLaneSyncTests.Unit(fixture, anchor, out Recording t), Transfer = t, Stock = stock };
+            return new Loop { Unit = DepartureTurnLaneSyncTests.Unit(fixture, anchor, out Recording t), Transfer = t, Stock = n => stock[n] };
+        }
+
+        // The loop as the game flies it: every window its own path.
+        private Loop LoadLane(LoopWorld world, string fixture, double anchor, bool turn)
+        {
+            Reset();
+            ParsekLog.SuppressLogging = true;
+            GroundLaunch.OffForTesting = !turn;
+            OrbitDepartureTurn.SwitchOffForTesting = !turn;
+            return new Loop { Unit = DepartureTurnLaneSyncTests.Unit(fixture, anchor, out Recording t, bodies: world.Bodies), Transfer = t, Stock = n => world[n] };
         }
 
         // The lanes' flights: V10, V12A, V2 (V3R), V3L, V11A, V13A, V3L2 (V8's passes the Mun and is never turned),
@@ -222,15 +239,13 @@ namespace Parsek.Tests
 
         // The lanes' own warp steps, flown over the real unit clock two frames to a stop: what the crossing and
         // bend lines read at those steps, against every pattern the spec requires and forbids. A lane may
-        // read its first departure and its first bend and nothing else of cycle 0 before the arrival. V8's ship
-        // never turns: its departure line is the one jump, at the end of its wait beside Kerbin.
+        // read its first departure and its first bend and nothing else of cycle 0 before the arrival.
         [Theory]
-        [InlineData("V10-dres-loop-arrival.toml", "dres-orbit-recorded", true)]
-        [InlineData("V11A-moho-loop-arrival.toml", "moho-orbit-recorded", true)]
-        [InlineData("V12A-eeloo-loop-arrival.toml", "eeloo-orbit-recorded", true)]
-        [InlineData("V13A-jool-loop-arrival.toml", "jool-orbit-recorded", true)]
-        [InlineData("V8-eve-player-loop.toml", "eve-orbit-recorded", false)]
-        public void TheLanesSteps_ReadTheLinesTheSpecRequires(string specName, string fixture, bool turned)
+        [InlineData("V10-dres-loop-arrival.toml", "dres-orbit-recorded")]
+        [InlineData("V11A-moho-loop-arrival.toml", "moho-orbit-recorded")]
+        [InlineData("V12A-eeloo-loop-arrival.toml", "eeloo-orbit-recorded")]
+        [InlineData("V13A-jool-loop-arrival.toml", "jool-orbit-recorded")]
+        public void TheLanesSteps_ReadTheLinesTheSpecRequires(string specName, string fixture)
         {
             string spec = DepartureTurnLaneSyncTests.ReadSpec(specName);
             Assert.Contains("fixtures/saves/" + fixture + "\"", spec);
@@ -238,14 +253,14 @@ namespace Parsek.Tests
                 .Where(p => p.StartsWith("seam-crossing ", StringComparison.Ordinal) || p.StartsWith("seam-join ", StringComparison.Ordinal)
                     || p.StartsWith("from=", StringComparison.Ordinal)).ToArray();
             string[] required = Mine("required"), forbidden = Mine("forbidden");
-            Assert.Equal(turned ? 3 : 2, required.Length);
-            Assert.Equal(turned ? 2 : 1, forbidden.Length);
-            using (var stock = new StockReaimBodies(230.0))
+            Assert.Equal(3, required.Length);
+            Assert.Equal(2, forbidden.Length);
+            using (LoopWorld world = LoopWorld.StockAsTheGameReadsIt())
             {
                 foreach (bool turn in new[] { true, false })
                 {
-                    Loop loop = Load(stock, fixture, 0.0, turn);
-                    var tracker = new SeamCrossingTracker(new StockGeometry(stock));
+                    Loop loop = LoadLane(world, fixture, 0.0, turn);
+                    var tracker = new SeamCrossingTracker(new StockGeometry(loop.Stock));
                     var crossings = new List<SeamCrossingTracker.Crossing>();
                     var said = new List<string>();
                     double at = double.NaN, arrival = LiveOf(loop, loop.Plan.RecordedArrivalUT, loop.Departure(0) + 1.0);
@@ -301,19 +316,26 @@ namespace Parsek.Tests
         {
             string spec = DepartureTurnLaneSyncTests.ReadSpec(specName);
             Assert.Contains("fixtures/saves/" + fixture + "\"", spec);
-            using (var stock = new StockReaimBodies(230.0))
+            using (LoopWorld world = LoopWorld.StockAsTheGameReadsIt())
             {
-                Loop loop = Load(stock, fixture, anchor, turn: true);
-                output.WriteLine("eligible=" + loop.Plan.DepartureTurnEligible + " " + loop.Plan.DepartureTurnDecline);
-                Assert.Equal(turned, loop.Plan.DepartureTurnEligible);
+                Loop loop = LoadLane(world, fixture, anchor, turn: true);
+                Assert.NotNull(loop.Unit.PathClock);
+                output.WriteLine("eligible=" + loop.Plan.MoonTurnEligible + " " + loop.Plan.DepartureTurnDecline);
+                Assert.Equal(turned, loop.Plan.MoonTurnEligible);
                 var launches = new List<double>();
                 for (long w = 0; w < 3; w++)
                 {
-                    double launch = loop.Unit.PhaseAnchorUT + w * loop.Unit.CadenceSeconds - loop.Advance(w);
+                    double launch = loop.Unit.LaunchUTForCycle(w);
                     launches.Add(launch);
-                    output.WriteLine("w" + w + " psiD=" + (loop.Unit.ArrivalTurnSource?.LaunchTurnDegrees(w) ?? 0.0).ToString("F3", IC)
-                        + " advance=" + loop.Advance(w).ToString("F3", IC) + " launch=" + launch.ToString("F3", IC));
-                    Assert.Equal(turned, (loop.Unit.ArrivalTurnSource?.LaunchTurnDegrees(w) ?? 0.0) != 0.0);
+                    // The launch time is the turn: the clock then runs from the pad to the edge with no wait.
+                    double psi = loop.Unit.ReaimSchedule.Value.MoonLaunch?.Turns.For(w).TurnDegrees ?? 0.0;
+                    double exit = loop.Plan.RecordedSoiExitUT;
+                    double waits = LiveOf(loop, exit, launch + 1.0) - launch
+                        - (GhostPlaybackLogic.CompressSpanUT(exit, loop.Unit.LoiterCuts) - loop.Unit.SpanStartUT);
+                    output.WriteLine("w" + w + " psiD=" + psi.ToString("F3", IC) + " waits=" + waits.ToString("F3", IC)
+                        + " launch=" + launch.ToString("F3", IC));
+                    Assert.Equal(turned, psi != 0.0);
+                    Assert.InRange(waits, -0.05, 0.05);
                 }
                 // The header's own list, to the millisecond (LH-1 lists the two launches it flies).
                 foreach (double l in turned ? launches : launches.Take(2))
@@ -357,7 +379,7 @@ namespace Parsek.Tests
                 Assert.Equal(2, arcs.Count);
                 double seam = loop.Plan.RecordedArrivalUT, d = loop.Departure(0), live = LiveOf(loop, seam, d + 1.0);
                 CelestialBody target = stock[loop.Plan.TargetBody];
-                double Ratio(OrbitSegment arc) => (new StockGeometry(stock).Place(arc, seam, live)
+                double Ratio(OrbitSegment arc) => (new StockGeometry(n => stock[n]).Place(arc, seam, live)
                     - target.orbit.getRelativePositionAtUT(live)).magnitude / target.sphereOfInfluence;
                 output.WriteLine(fixture + " first arc " + Ratio(arcs[0]).ToString("F4", IC) + " second " + Ratio(arcs[1]).ToString("F4", IC));
                 Assert.InRange(Ratio(arcs[0]), flownRatio * 0.999, flownRatio * 1.001);
@@ -389,7 +411,7 @@ namespace Parsek.Tests
                 double fold = arcs[1].startUT, bend = LiveOf(loop, fold, loop.Departure(0) + 1.0);
                 List<SeamCrossingTracker.Join> Joins(double off, params double[] lives)
                 {
-                    var tracker = new SeamCrossingTracker(new StockGeometry(stock));
+                    var tracker = new SeamCrossingTracker(new StockGeometry(n => stock[n]));
                     var crossings = new List<SeamCrossingTracker.Crossing>();
                     var joins = new List<SeamCrossingTracker.Join>();
                     OrbitSegment last = arcs[0];
@@ -441,7 +463,7 @@ namespace Parsek.Tests
                 double starts = Math.Max(31.8, endsBefore + 10.0);
                 var loop = new Loop
                 {
-                    Stock = stock,
+                    Stock = n => stock[n],
                     Unit = DepartureTurnLaneSyncTests.Unit("duna-direct-recorded", 0.0, out Recording t, r =>
                     {
                         int sun = r.OrbitSegments.FindIndex(o => o.bodyName == "Sun");
@@ -480,7 +502,7 @@ namespace Parsek.Tests
                 double end = loop.Plan.RecordedSoiExitUT, day = loop.Unit.LaunchBodyRotationPeriodSeconds;
                 Assert.True(loop.Plan.DepartureTurnEligible, loop.Plan.DepartureTurnDecline);
                 Assert.Equal(end - waitsBefore, loop.Plan.DepartureTurnHoldUT, 6);
-                var geometry = new StockGeometry(stock);
+                var geometry = new StockGeometry(n => stock[n]);
                 Vector3d Kerbin(double live) => stock["Kerbin"].orbit.getRelativePositionAtUT(live);
                 // The recorded ship over the planet, turned about the pole (z in the orbit frame).
                 Vector3d Recorded(double ut, double turn)
@@ -537,8 +559,8 @@ namespace Parsek.Tests
             Assert.True(double.IsNaN(GhostPlaybackLogic.LaunchHoldPhasePos(double.NaN, null, 1000.0)));
         }
 
-        // Every other committed unit that launches early: its departure may not turn (V8 and V32T's Eve flight goes
-        // by the Mun, a Duna flight with a parking orbit round the Sun that is not aimed from its burn), so a jump is left at the
+        // Every other committed unit that launches early: its departure may not turn (an Eve flight that goes by the
+        // Mun, for a loop on the earlier rules or one that goes on to Gilly, a Duna flight with a parking orbit round the Sun that is not aimed from its burn), so a jump is left at the
         // departure. The wait before it is with the planet all the same.
         // catches: a ship that leaves its planet when the wait starts, to stand where the planet's centre will
         // be at the departure and be driven over by it, and a second jump.

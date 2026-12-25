@@ -426,12 +426,13 @@ namespace Parsek
             lastLifecycleGateUT = tsNowUT;
             bool timerElapsed = Time.time >= nextLifecycleCheckTime;
             bool headCrossedEdge = !timerElapsed
-                && GhostMapPresence.AnyGhostHeadCrossedAppliedSegmentEdge(previousLifecycleGateUT, tsNowUT);
+                && (GhostMapPresence.AnyGhostHeadCrossedAppliedSegmentEdge(previousLifecycleGateUT, tsNowUT)
+                    || GhostMapPresence.AnyGhostHeadReachedItsNextConic(previousLifecycleGateUT, tsNowUT));
             if (!timerElapsed && !headCrossedEdge) return;
             if (headCrossedEdge)
                 ParsekLog.VerboseRateLimited(Tag, "ts-lifecycle-edge",
                     string.Format(CultureInfo.InvariantCulture,
-                        "Lifecycle tick forced by a head crossing its applied conic: {0:F2} -> {1:F2}",
+                        "Lifecycle tick forced by a head at the edge of a conic: {0:F2} -> {1:F2}",
                         previousLifecycleGateUT, tsNowUT),
                     5.0);
             nextLifecycleCheckTime = Time.time + LifecycleCheckIntervalSec;
@@ -734,7 +735,7 @@ namespace Parsek
             Parsek.MapRender.RenderCompositionRecorder.NotePlan(
                 "TrackingStation", signature, builtLoopUnits, committed, unioned, routeSelectUT);
             cachedLoopUnits = MissionLoopUnitBuilder.ResolveLiveUnits(
-                "TrackingStation", builtLoopUnits, cachedLoopUnits, routeSelectUT, committed);
+                "TrackingStation", builtLoopUnits, cachedLoopUnits, routeSelectUT, committed, unioned);
         }
 
         void OnGUI()
@@ -1025,7 +1026,7 @@ namespace Parsek
                 if (!resolved)
                 {
                     resolved = TryResolveRecordingWorldPosition(
-                        rec,
+                        GhostPlaybackLogic.DrawnRecording(loopUnits, i, rec, currentUT),
                         i,
                         effUT,
                         ref cached,
@@ -1487,7 +1488,8 @@ namespace Parsek
             // between legs). A fresh local cache index per call is fine (N <= 20 cycles).
             int cached = -1;
             bool placed = TryResolveRecordingWorldPosition(
-                rec, recordingIndex, headUT, ref cached, out Vector3d worldPos, out _, out _, out _,
+                GhostPlaybackLogic.DrawnRecording(cachedLoopUnits, recordingIndex, rec, currentUT, cycle),
+                recordingIndex, headUT, ref cached, out Vector3d worldPos, out _, out _, out _,
                 out GhostMapPlacementResolver.PlacementRefusal refusal,
                 GhostPlaybackLogic.ResolveCopyMarkerShiftSeconds(recordingIndex, headUT, cachedLoopUnits),
                 GhostPlaybackLogic.ResolveSampleLoopTurnBack(

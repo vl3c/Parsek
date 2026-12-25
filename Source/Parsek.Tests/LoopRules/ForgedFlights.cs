@@ -46,16 +46,18 @@ namespace Parsek.Tests.LoopRules
         internal static IEnumerable<string> Names => entries.Select(e => e.Name);
         internal static Entry Get(string name) => entries.Find(e => e.Name == name) ?? throw new ArgumentException("no forged flight " + name);
 
-        /// <summary>The flight as the player loops it, or as the supply route the product offers of it, with its stations live.
-        /// </summary>
-        internal static LoopFlight Play(LoopWorld world, string name, bool route) => Play(world, Make(world, name), route);
+        /// <summary>The flight as the player loops it, or as the supply route the product offers of it, with its stations live;
+        /// switched on <paramref name="laterYears"/> after its end.</summary>
+        internal static LoopFlight Play(LoopWorld world, string name, bool route, double laterYears = 0.0)
+            => Play(world, Make(world, name), route, laterYears);
 
-        internal static LoopFlight Play(LoopWorld world, ForgedFlight f, bool route)
+        internal static LoopFlight Play(LoopWorld world, ForgedFlight f, bool route, double laterYears = 0.0)
         {
             f.AddStationsTo(world);
             f.PutInStore();
             HashSet<string> leftOut = f.AsLoopMission().ExcludedIntervalKeys;
             LoopFlight l = LoopFlight.FromStore(world, f.Name);
+            l.NowUT += laterYears * Situations.YearSeconds;
             return route ? l.AsRoute() : l.Loop(m => m.ExcludedIntervalKeys.UnionWith(leftOut));
         }
 
@@ -170,14 +172,27 @@ namespace Parsek.Tests.LoopRules
 
             // 12 to 15: passes, burns on the way, round trips, long waits.
             Add("kerbin-past-mun-duna", "past-a-moon", () => S(Pad(), Stop.FlyBy("Mun", 20e3), Low("Duna", 80e3, 2)));
+            Add("kerbin-tilted-past-mun-duna", "past-a-moon", () => S(Pad(), Stop.Orbit("Kerbin", 90e3, 2, inc: 12.0), Stop.FlyBy("Mun", 20e3), Low("Duna", 80e3, 2)));
             Add("kerbin-duna-burn-round-the-sun", "burn-round-the-sun", () => S(Pad(), Stop.Orbit("Sun", 17e9, 0.1), Low("Duna", 80e3, 2)));
             Add("kerbin-jool-burn-round-the-sun", "burn-round-the-sun", () => S(Pad(), Stop.Orbit("Sun", 30e9, 0.1), Low("Jool", 1000e3, 2)));
             Add("kerbin-sun-orbit", "fits-no-rule", () => S(Pad(), Stop.Orbit("Sun", 16e9, 0.2)));
+            Add("sun-orbit-duna-orbit-jool", "fits-no-rule", () => S(Stop.Orbit("Sun", 16e9, 0.2), Low("Duna", 80e3, 5), Low("Jool", 1000e3, 2)));
+            Add("sun-orbit-duna-orbit-sun-orbit", "fits-no-rule", () => S(Stop.Orbit("Sun", 16e9, 0.2), Low("Duna", 80e3, 5), Stop.Orbit("Sun", 25e9, 0.2)));
             Add("sun-orbit-duna", "fits-no-rule", () => S(Stop.Orbit("Sun", 16e9, 0.2), Low("Duna", 80e3, 2)));
             Add("kerbin-past-eve-moho", "fits-no-rule", () => S(Pad(), Stop.FlyBy("Eve", 120e3), Low("Moho", 50e3, 2)));
             Add("kerbin-past-eve-duna-airbrake-ike", "fits-no-rule", () => S(Pad(), Stop.FlyBy("Eve", 120e3), Stop.AirBrake("Duna", 15e3, 2000e3), Low("Ike", 30e3, 2)));
             Add("kerbin-past-tylo-laythe", "fits-no-rule", () => S(Pad(), Stop.FlyBy("Tylo", 50e3), Low("Laythe", 80e3, 2)));
             Add("kerbin-duna-and-back", "fits-no-rule", () => S(Pad(), Down("Duna"), Down("Kerbin")));
+            Add("kerbin-duna-orbit-and-back", "fits-no-rule", () => S(Pad(), Low("Duna", 80e3, 3), Down("Kerbin")));
+            Add("kerbin-duna-long-stay-and-back", "fits-no-rule", () => S(Pad(), Down("Duna", 4e7), Down("Kerbin")));
+            Add("kerbin-ike-ground-and-back", "fits-no-rule", () => S(Pad(), Down("Ike"), Down("Kerbin")));
+            Add("kerbin-vall-ground-and-back", "fits-no-rule", () => S(Pad(), Down("Vall"), Down("Kerbin")));
+            Add("kerbin-eve-orbit-duna-ground-and-back", "fits-no-rule", () => S(Pad(), Low("Eve", 150e3, 3), Down("Duna"), Down("Kerbin")));
+            Add("kerbin-eve-orbit-duna-orbit-and-back", "fits-no-rule", () => S(Pad(), Low("Eve", 150e3, 3), Low("Duna", 80e3, 3), Down("Kerbin")));
+            Add("kerbin-vall-orbit-and-back", "fits-no-rule", () => S(Pad(), Low("Vall", 50e3, 5), Down("Kerbin")));
+            Add("kerbin-duna-orbit-sun-orbit", "fits-no-rule", () => S(Pad(), Low("Duna", 80e3, 5), Stop.Orbit("Sun", 25e9, 0.2)));
+            Add("kerbin-past-duna-jool", "planet-to-planet", () => S(Pad(), Stop.FlyBy("Duna", 20e3), Low("Jool", 2000e3, 2)));
+            Add("kerbin-past-duna-dres", "planet-to-planet", () => S(Pad(), Stop.FlyBy("Duna", 20e3), Low("Dres", 50e3, 2)));
             Add("kerbin-orbit-long-wait-station", "long-wait", () => S(Pad(), Low("Kerbin", 100e3, 40), Stop.Station("A", "Kerbin", 200e3)));
             Add("kerbin-station-long-stay", "long-wait next-station", () => S(Stop.Station("A", "Kerbin", 150e3), Stop.Station("B", "Kerbin", 400e3, waitSeconds: 216000.0), Stop.Station("C", "Kerbin", 700e3)));
             Add("mun-long-stay-and-back", "long-wait", () => S(Pad(), Down("Mun", 432000.0), Down("Kerbin")));

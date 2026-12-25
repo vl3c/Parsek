@@ -64,23 +64,24 @@ namespace Parsek.Logistics
         /// <summary>
         /// What cycle <paramref name="cycle"/> of <paramref name="unit"/> burns on top of its
         /// recorded flight: the circling of the way out and of the leg after it. Null when the run
-        /// does not circle, or nothing can be charged for it (no engine resolves).
+        /// does not circle, or nothing can be charged for it (no engine resolves). <paramref name="ahead"/>
+        /// = asked before the run loads, again and again, so it is not logged.
         /// </summary>
         internal static Dictionary<string, double> ForRun(
-            Route route, in GhostPlaybackLogic.LoopUnit unit, long cycle)
+            Route route, in GhostPlaybackLogic.LoopUnit unit, long cycle, bool ahead = false)
         {
             if (!RouteRunCargo.OriginPays(route))
                 return null;
             Dictionary<string, double> total = null;
             if (unit.Launches.TryGetCircling(cycle, false, out LadderCircling circling, out CirclingDeparture departure))
-                AddLeg(route, cycle, "out", circling, departure, ref total);
+                AddLeg(route, cycle, "out", circling, departure, !ahead, ref total);
             if (unit.Launches.TryGetCircling(cycle, true, out circling, out departure))
-                AddLeg(route, cycle, "on", circling, departure, ref total);
+                AddLeg(route, cycle, "on", circling, departure, !ahead, ref total);
             return total;
         }
 
         private static void AddLeg(Route route, long cycle, string leg,
-            LadderCircling circling, CirclingDeparture table, ref Dictionary<string, double> total)
+            LadderCircling circling, CirclingDeparture table, bool log, ref Dictionary<string, double> total)
         {
             if (!(circling.DeltaV > 0.0))
                 return;
@@ -90,19 +91,21 @@ namespace Parsek.Logistics
                     : null;
             if (amounts == null)
             {
-                ParsekLog.Info(RouteOrchestrator.Tag,
-                    $"CirclingFuel: route {RouteIds.Short(route.Id)} cycle={cycle.ToString(IC)} leg={leg} " +
-                    $"dv={circling.DeltaV.ToString("F2", IC)} not charged: {why ?? "no propellant with mass"}");
+                if (log)
+                    ParsekLog.Info(RouteOrchestrator.Tag,
+                        $"CirclingFuel: route {RouteIds.Short(route.Id)} cycle={cycle.ToString(IC)} leg={leg} " +
+                        $"dv={circling.DeltaV.ToString("F2", IC)} not charged: {why ?? "no propellant with mass"}");
                 return;
             }
             if (total == null)
                 total = new Dictionary<string, double>(StringComparer.Ordinal);
             foreach (KeyValuePair<string, double> kv in amounts)
                 total[kv.Key] = (total.TryGetValue(kv.Key, out double had) ? had : 0.0) + kv.Value;
-            ParsekLog.Info(RouteOrchestrator.Tag,
-                $"CirclingFuel: route {RouteIds.Short(route.Id)} cycle={cycle.ToString(IC)} leg={leg} " +
-                $"dv={circling.DeltaV.ToString("F2", IC)} mass={massTons.ToString("F3", IC)}t " +
-                $"engines={fired.Count.ToString(IC)} fuel={Describe(amounts)}");
+            if (log)
+                ParsekLog.Info(RouteOrchestrator.Tag,
+                    $"CirclingFuel: route {RouteIds.Short(route.Id)} cycle={cycle.ToString(IC)} leg={leg} " +
+                    $"dv={circling.DeltaV.ToString("F2", IC)} mass={massTons.ToString("F3", IC)}t " +
+                    $"engines={fired.Count.ToString(IC)} fuel={Describe(amounts)}");
         }
 
         /// <summary>

@@ -129,7 +129,7 @@ namespace Parsek.Tests.LoopRules
         [Fact]
         public void AfterABurnRoundTheSun_ARefusedLaterPathWaitsAtTheEdge_WithoutAJump()
         {
-            LoopFlight f = Fly(false, Stop.Ground("Kerbin", -0.0972, -74.5577), Stop.Orbit("Sun", 9e9, 0.1), Station("D", "Moho", 50e3, 0.0, 0.0));
+            LoopFlight f = Fly(false, Stop.Ground("Kerbin", -0.0972, -74.5577), Stop.Orbit("Sun", 10e9, 0.0), Station("D", "Moho", 1500e3, 0.0, 0.0));
             AuditResult audit = Audit(f, 13);
             Assert.NotNull(f.Unit.ReaimPlan.Value.KeptLeg);
             Assert.NotEqual(0u, f.Unit.ReaimPlan.Value.ArrivalStationPid);

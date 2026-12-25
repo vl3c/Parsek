@@ -31,7 +31,7 @@ namespace Parsek
             upFirst = read?.FromFirstStationAboveTheGround();
             if (upFirst == null || ReferenceEquals(upFirst, read) || !(upFirst.StartUndockUT < plan.RecordedDepartureUT))
                 return false;
-            start = StationOriginLock.Read(upFirst, request.Tree, geometry);
+            start = StationOriginLock.Read(upFirst, request.Tree, request.MemberWindowByIndex, geometry);
             if (!request.Settings.ReadsStationsAsFlown)
             {
                 StationLockMemo.Remember(StationLockMemo.FirstKey(request.Mission.Id), start);
@@ -40,7 +40,7 @@ namespace Parsek
                 {
                     geometry = StationsAsFlown.InPlaceOf(
                         request.Mission, request.Tree, read, request.MemberWindowByIndex, request.Committed, request.Bodies);
-                    start = StationOriginLock.Read(upFirst, request.Tree, geometry);
+                    start = StationOriginLock.Read(upFirst, request.Tree, request.MemberWindowByIndex, geometry);
                 }
             }
             return start.HaveMeeting && start.LiveRead;

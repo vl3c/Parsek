@@ -16,8 +16,9 @@ namespace Parsek.Tests.LoopRules
     /// under power or in air as body-fixed samples, the way to and from a station as samples relative to it, one row between
     /// two docks or undocks, the docked pair as a row with the station's own pid and launch. At a base on the ground (read off
     /// rover-route-recorded) everything that stands or drives is body-fixed samples, the endpoint of the transfer is a landed one
-    /// on the surface, and only the way down to it and up from it is relative to it, as in flight near any vessel. The rows are
-    /// then cut by the product's commit pass.
+    /// on the surface. The recorder takes no landed vessel for an anchor (ForeignAnchorSelection.IsLiveAnchorVesselShapeEligible),
+    /// so the way down to it and up from it are body-fixed samples too; only the first second after an undock is relative to it,
+    /// while both ships hop (rover-relay-recorded, rover-relay-c-recorded). The rows are then cut by the product's commit pass.
     /// </summary>
     internal sealed class ForgeWriter
     {
@@ -26,10 +27,12 @@ namespace Parsek.Tests.LoopRules
         /// <summary>In how many recordings a docked stay is recorded in samples all through, as one flown at normal speed
         /// is; the second begins where a kerbal went outside. 0: on an orbit after the first seconds.</summary>
         internal static int SampledStays;
-        // The recorder's own ranges round another vessel, going in and coming out.
-        private const double NearBaseMeters = DistanceThresholds.RelativeFrame.EntryMeters, AwayFromBaseMeters = DistanceThresholds.RelativeFrame.ExitMeters;
-        // LANDED and ORBITING of Vessel.Situations.
-        private const int Landed = 1, InOrbit = 32;
+        // Two ships that undock on the ground push each other up, and until they stand again they count as flying.
+        private const double HopSeconds = 1.0;
+        // How far off the ship is when a base that it undocked from is no longer recorded.
+        private const double AwayFromBaseMeters = DistanceThresholds.RelativeFrame.ExitMeters;
+        // LANDED, FLYING, SUB_ORBITAL, ORBITING and ESCAPING of Vessel.Situations.
+        private const int Landed = 1, Flying = 8, SubOrbital = 16, InOrbit = 32, Escaping = 64;
 
         private readonly LoopWorld world;
         private readonly ForgeSky sky;
@@ -279,6 +282,11 @@ namespace Parsek.Tests.LoopRules
         {
             Piece p = pieces[i];
             double from = r.TrackSections.Count > 0 ? Math.Max(p.StartUT, r.TrackSections[r.TrackSections.Count - 1].endUT) : p.StartUT, to = p.EndUT;
+            if (i > 0 && pieces[i - 1].Kind == PieceKind.Docked && pieces[i - 1].Station.OnGround)
+            {
+                Beside(r, besideRow, 0u, pieces[i - 1].Station, from, from + HopSeconds, p.Kind == PieceKind.Ground ? AtRest(p) : p.Path);
+                from += HopSeconds;
+            }
             switch (p.Kind)
             {
                 case PieceKind.Ground:
@@ -310,15 +318,8 @@ namespace Parsek.Tests.LoopRules
                     Samples(r, p.Body, from, to, p.Path, false, surface: true);
                     return;
                 case PieceKind.Descent when p.Station != null:
-                    double near = Passes(p, NearBaseMeters, false);
-                    Samples(r, p.Body, from, near, p.Path, true);
-                    ForeignAnchorList.AddOrKeep(ref r.ForeignAnchors, p.Station.Pid, p.Station.LaunchGuid, p.Station.Name, near);
-                    Beside(r, null, p.Station.Pid, p.Station, near, to, p.Path);
-                    return;
                 case PieceKind.Climb when p.Station != null:
-                    double away = Passes(p, AwayFromBaseMeters, true);
-                    Beside(r, besideRow, 0u, p.Station, from, away, p.Path);
-                    Samples(r, p.Body, away, to, p.Path, true);
+                    Samples(r, p.Body, from, to, p.Path, true);
                     return;
                 default:
                     Samples(r, p.Body, from, to, p.Path, p.Kind != PieceKind.Air);
@@ -326,15 +327,29 @@ namespace Parsek.Tests.LoopRules
             }
         }
 
-        private SegmentEnvironment Environment(string body, double altitude, bool thrust, bool surface, double groundSpeed = 0.0)
-            => EnvironmentDetector.Classify(sky.Air(body) > 0.0, altitude, sky.Air(body), surface ? Landed : 8, surface ? groundSpeed : 100.0, thrust,
+        private SegmentEnvironment Environment(string body, double altitude, bool thrust, int situation, double groundSpeed = 100.0)
+            => EnvironmentDetector.Classify(sky.Air(body) > 0.0, altitude, sky.Air(body), situation, groundSpeed, thrust,
                 sky.Air(body) > 0.0 ? 0.0 : FlightRecorder.ComputeApproachAltitude(world[body]));
+
+        // What stock calls a ship in flight there (Vessel.updateSituation): a closed orbit clear of the air and the ground is
+        // ORBITING however low it is, and only then is a stretch low over an airless moon no approach.
+        private int InFlight(string body, Func<double, Vector3d> path, double ut, double from, double to)
+        {
+            double a = Math.Max(from, ut - 0.05), b = Math.Min(to, ut + 0.05), air = sky.Air(body);
+            Vector3d at = path(0.5 * (a + b));
+            if (at.magnitude - sky.Radius(body) < air)
+                return Flying;
+            ForgeConic orbit = ForgeConic.FromState(sky.Mu(body), at, (path(b) - path(a)) / (b - a), 0.5 * (a + b));
+            if (!(orbit.Ecc < 1.0) || !(orbit.Sma * (1.0 + orbit.Ecc) < world[body].sphereOfInfluence))
+                return Escaping;
+            return orbit.Sma * (1.0 - orbit.Ecc) - sky.Radius(body) < air ? SubOrbital : InOrbit;
+        }
 
         private void Coast(Recording r, Piece p, double from, double to)
         {
             r.TrackSections.Add(new TrackSection
             {
-                environment = Environment(p.Body, p.Conic.Pos(from).magnitude - sky.Radius(p.Body), false, false),
+                environment = Environment(p.Body, p.Conic.Pos(from).magnitude - sky.Radius(p.Body), false, InFlight(p.Body, p.Conic.Pos, from, from, to)),
                 referenceFrame = ReferenceFrame.OrbitalCheckpoint, source = TrackSectionSource.Checkpoint, startUT = from, endUT = to,
                 checkpoints = new List<OrbitSegment> { p.Conic.ToSegment(p.Body, from, to) }, frames = new List<TrajectoryPoint>(),
                 minAltitude = float.NaN, maxAltitude = float.NaN,
@@ -364,7 +379,8 @@ namespace Parsek.Tests.LoopRules
             {
                 double ut = i == count - 1 ? to : from + (to - from) * i / (count - 1);
                 TrajectoryPoint pt = Point(body, ut, path, of);
-                SegmentEnvironment env = Environment(body, pt.altitude, thrust, surface, speed);
+                SegmentEnvironment env = surface ? Environment(body, pt.altitude, thrust, Landed, speed)
+                    : Environment(body, pt.altitude, thrust, InFlight(body, path, ut, from, to));
                 if (i > 0 && env != s.environment && i < count - 1)
                 {
                     s.frames.Add(pt);
@@ -401,7 +417,7 @@ namespace Parsek.Tests.LoopRules
         private void Beside(Recording r, string anchorRow, uint anchorPid, ForgedStation st, double from, double to, Func<double, Vector3d> path)
         {
             int count = Math.Max(3, Math.Min(150, (int)Math.Ceiling(to - from) + 1));
-            TrackSection s = Open(st.OnGround ? Environment(st.Body, st.Alt, true, false) : SegmentEnvironment.ExoBallistic, from);
+            TrackSection s = Open(Environment(st.Body, Point(st.Body, from, path).altitude, st.OnGround, InFlight(st.Body, path, from, from, to)), from);
             s.referenceFrame = ReferenceFrame.Relative;
             s.anchorVesselId = anchorPid;
             s.anchorRecordingId = anchorRow;

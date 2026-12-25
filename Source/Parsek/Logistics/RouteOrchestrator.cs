@@ -319,7 +319,7 @@ namespace Parsek.Logistics
             // The reset cursors count no clock yet (W1 landings PR M): the first tick stamps
             // the unit's.
             route.ClearBackingClock();
-            route.TrueWindowsFromUT = double.NaN;
+            route.SettleOnTodaysTiming();
             route.ClearLadderBase();
             // M4a A3 (OQ3): the per-stop fire sub-gates must reset alongside the
             // route-level cycle cursor, else a multi-stop route restarted after a
@@ -341,6 +341,7 @@ namespace Parsek.Logistics
             // this restart drops that run, and no run of the new count is under way.
             if (RouteIntervalSwitch.IntervalIsStale(route))
                 route.DispatchInterval = RouteCadence.DeriveDispatchInterval(route.CadenceMultiplier, route.RunSeconds);
+            RestartLaunchChecks(route, currentUT);
             // Deliberately NOT reset: ReaimWindowBasisEngaged. It is the D6
             // flip-detector's MEMORY, not cycle state - keeping it across a stop
             // lets the first tick after the restart still detect a basis flip that

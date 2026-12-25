@@ -519,6 +519,10 @@ the others are sequenced by the span clock and the existing presence lifecycle.
   at `dockUT` and the merged-child chain begins (a make-before-break *member* swap). v1 renders this via
   the span-clock member sequencing + the presence lifecycle; the unified *docked-stretch* presence
   across two trees is deferred (§17 cross-tree dock).
+- **The first instant of a piece:** a recording starts at its branch point and its first sample follows a
+  physics tick or more later. A traced first phase at most 0.5 s ahead owns that gap
+  (`ChainSampler.TrySampleTracedLeadIn`): there is no prior intent to hold, and a hidden one would leave the
+  ghost to the stock line of its end orbit for those frames (todo MAP-LINE-FLASH-AT-A-DOCK).
 - **Undock / EVA split** (one vessel → N at `splitUT`): the parent chain ends, each child begins a
   faithful member chain at `splitUT`. EVA is the same seam (a kerbal becomes its own vessel, rendered as
   a faithful `TracedPath`/`SuppressedMarker` member). Claw grab/release is the generic couple/decouple

@@ -29,6 +29,10 @@ namespace Parsek.Tests.LoopRules
         internal string Refusal;
         /// <summary>The live clock the loop is switched on at: the recording's own end.</summary>
         internal double NowUT;
+        /// <summary>How the ground of a body it lands on is timed. The game always builds in
+        /// <see cref="ParsekSettings.LandingBodyAlignmentMode"/>; the rows of the matrices are still read in the builder's
+        /// default (todo LOOP-MATRIX-READS-ANOTHER-LANDING-MODE).</summary>
+        internal TransitedBodyRotationMode Mode = TransitedBodyRotationMode.Tight;
 
         internal static void ResetProduct()
         {
@@ -58,6 +62,12 @@ namespace Parsek.Tests.LoopRules
             string dir = Path.Combine(FixtureCorpus.HarnessSavesRoot(), fixture);
             Assert.True(Directory.Exists(dir), "fixture missing: " + fixture);
             OptimizerRepeatPassSweepTests.LoadFixture(dir);
+            // Which half of an undock is the station is read from the parts (StationLeaveInversion).
+            foreach (RecordingTree tree in RecordingStore.CommittedTrees)
+            {
+                if (tree.BranchPoints.Exists(b => b.Type == BranchPointType.Undock))
+                    UndockStationHalfTests.LoadSnapshots(dir, tree);
+            }
             VesselNameStore.Load(FixtureCorpus.ScenarioNode(dir));
             world.AddStationsFromSave(FixtureCorpus.LoadTextNode(Path.Combine(dir, "persistent.sfs")));
             return FromStore(world, fixture, treePrefix);
@@ -154,6 +164,7 @@ namespace Parsek.Tests.LoopRules
                 again.Mission = Mission.Load(node);
             }
             ForgetBuilds();
+            MissionLoopUnitBuilder.ForgetToursForTesting();
             World.TellStationsAnewAt(ut);
             if (again.Route != null)
                 again.Mission = RouteBackingMission.BuildMission(again.Route, ut);
@@ -166,7 +177,24 @@ namespace Parsek.Tests.LoopRules
             StationLockMemo.ResetForTesting();
             StationLaunchCommitment.ResetForTesting();
             StationLoopCancel.ResetForTesting();
-            MissionLoopUnitBuilder.ForgetToursForTesting();
+        }
+
+        // What the launches found for a tour do not say: the bodies they were found among. A search is seconds of work and
+        // finds the same launches again, so the tests of one flight share it, as the scenes of one game do.
+        private static string toursFoundIn;
+
+        private static void KeepToursOf(LoopWorld world)
+        {
+            if (toursFoundIn != world.Numbers)
+                MissionLoopUnitBuilder.ForgetToursForTesting();
+            toursFoundIn = world.Numbers;
+        }
+
+        /// <summary>The same loop or route after a change to its recordings.</summary>
+        internal LoopFlight Rebuild()
+        {
+            ForgetBuilds();
+            return Build();
         }
 
         /// <summary>The same loop built again at <paramref name="ut"/> in the same game, as when its station's orbit reads
@@ -181,7 +209,8 @@ namespace Parsek.Tests.LoopRules
         internal LoopFlight Build()
         {
             World.BuildUT = NowUT;
-            Units = MissionLoopUnitBuilder.Build(new List<Mission> { Mission }, Trees, Committed, 30.0, World.Bodies);
+            KeepToursOf(World);
+            Units = MissionLoopUnitBuilder.Build(new List<Mission> { Mission }, Trees, Committed, 30.0, World.Bodies, Mode);
             Refusal = Units == null || Units.Count != 1 ? "the builder made " + (Units?.Count ?? 0) + " loop units" : null;
             if (Refusal == null)
                 Unit = Units.UnitsByOwner.Values.Single();

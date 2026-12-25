@@ -105,6 +105,7 @@
       isBoundarySeam=False
       maxAltitude=NaN
       minAltitude=NaN
+      recordedCheckpoints=null
       referenceFrame=Absolute
       sampleRateHz=0
       source=Background
@@ -367,6 +368,7 @@
       isBoundarySeam=False
       maxAltitude=NaN
       minAltitude=NaN
+      recordedCheckpoints=null
       referenceFrame=Absolute
       sampleRateHz=0
       source=Background
@@ -517,6 +519,7 @@
       isBoundarySeam=False
       maxAltitude=NaN
       minAltitude=NaN
+      recordedCheckpoints=null
       referenceFrame=Absolute
       sampleRateHz=0
       source=Background
@@ -740,6 +743,7 @@
       isBoundarySeam=False
       maxAltitude=NaN
       minAltitude=NaN
+      recordedCheckpoints=null
       referenceFrame=Absolute
       sampleRateHz=0
       source=Background
@@ -921,6 +925,7 @@
       isBoundarySeam=False
       maxAltitude=NaN
       minAltitude=NaN
+      recordedCheckpoints=null
       referenceFrame=Absolute
       sampleRateHz=0
       source=Background
@@ -1109,6 +1114,7 @@
       isBoundarySeam=False
       maxAltitude=NaN
       minAltitude=NaN
+      recordedCheckpoints=null
       referenceFrame=Absolute
       sampleRateHz=0
       source=Background
@@ -1290,6 +1296,7 @@
       isBoundarySeam=False
       maxAltitude=NaN
       minAltitude=NaN
+      recordedCheckpoints=null
       referenceFrame=Absolute
       sampleRateHz=0
       source=Background
@@ -1471,6 +1478,7 @@
       isBoundarySeam=False
       maxAltitude=NaN
       minAltitude=NaN
+      recordedCheckpoints=null
       referenceFrame=Absolute
       sampleRateHz=0
       source=Background
@@ -1659,6 +1667,7 @@
       isBoundarySeam=False
       maxAltitude=NaN
       minAltitude=NaN
+      recordedCheckpoints=null
       referenceFrame=Absolute
       sampleRateHz=0
       source=Background
@@ -1841,6 +1850,7 @@
       isBoundarySeam=False
       maxAltitude=NaN
       minAltitude=NaN
+      recordedCheckpoints=null
       referenceFrame=Absolute
       sampleRateHz=0
       source=Background
@@ -2022,6 +2032,7 @@
       isBoundarySeam=False
       maxAltitude=NaN
       minAltitude=NaN
+      recordedCheckpoints=null
       referenceFrame=Absolute
       sampleRateHz=0
       source=Background
@@ -2203,6 +2214,7 @@
       isBoundarySeam=False
       maxAltitude=NaN
       minAltitude=NaN
+      recordedCheckpoints=null
       referenceFrame=Absolute
       sampleRateHz=0
       source=Background
@@ -2392,6 +2404,7 @@
       isBoundarySeam=False
       maxAltitude=900
       minAltitude=900
+      recordedCheckpoints=null
       referenceFrame=Absolute
       sampleRateHz=0
       source=Background
@@ -2581,6 +2594,7 @@
       isBoundarySeam=False
       maxAltitude=NaN
       minAltitude=NaN
+      recordedCheckpoints=null
       referenceFrame=Absolute
       sampleRateHz=0
       source=Background
@@ -2763,6 +2777,7 @@
       isBoundarySeam=False
       maxAltitude=NaN
       minAltitude=NaN
+      recordedCheckpoints=null
       referenceFrame=Absolute
       sampleRateHz=0
       source=Background
@@ -2956,6 +2971,7 @@
       isBoundarySeam=False
       maxAltitude=NaN
       minAltitude=NaN
+      recordedCheckpoints=null
       referenceFrame=Absolute
       sampleRateHz=0
       source=Background
@@ -3034,7 +3050,7 @@
     surfaceMobileSamplesThisSection=0
     trackSectionActive=True
     trackSections=count=1
-      - {anchorRecordingId=null; anchorVesselId=0; bodyFixedFrames=null; boundaryDiscontinuityMeters=0; checkpoints=count=0; endUT=200; environment=Atmospheric; frames=count=0; isBoundarySeam=False; maxAltitude=NaN; minAltitude=NaN; referenceFrame=Absolute; sampleRateHz=0; source=Background; startUT=199}
+      - {anchorRecordingId=null; anchorVesselId=0; bodyFixedFrames=null; boundaryDiscontinuityMeters=0; checkpoints=count=0; endUT=200; environment=Atmospheric; frames=count=0; isBoundarySeam=False; maxAltitude=NaN; minAltitude=NaN; recordedCheckpoints=null; referenceFrame=Absolute; sampleRateHz=0; source=Background; startUT=199}
     vesselPid=4101
   onRailsStates:
     currentOrbitSegment=
@@ -3138,6 +3154,7 @@
       isBoundarySeam=False
       maxAltitude=NaN
       minAltitude=NaN
+      recordedCheckpoints=null
       referenceFrame=Absolute
       sampleRateHz=0
       source=Background
@@ -3216,7 +3233,7 @@
     surfaceMobileSamplesThisSection=0
     trackSectionActive=True
     trackSections=count=1
-      - {anchorRecordingId=null; anchorVesselId=0; bodyFixedFrames=null; boundaryDiscontinuityMeters=0; checkpoints=count=0; endUT=200; environment=Atmospheric; frames=count=0; isBoundarySeam=False; maxAltitude=NaN; minAltitude=NaN; referenceFrame=Absolute; sampleRateHz=0; source=Background; startUT=199}
+      - {anchorRecordingId=null; anchorVesselId=0; bodyFixedFrames=null; boundaryDiscontinuityMeters=0; checkpoints=count=0; endUT=200; environment=Atmospheric; frames=count=0; isBoundarySeam=False; maxAltitude=NaN; minAltitude=NaN; recordedCheckpoints=null; referenceFrame=Absolute; sampleRateHz=0; source=Background; startUT=199}
     vesselPid=4101
   onRailsStates:
     currentOrbitSegment=
@@ -3320,6 +3337,7 @@
       isBoundarySeam=False
       maxAltitude=NaN
       minAltitude=NaN
+      recordedCheckpoints=null
       referenceFrame=Absolute
       sampleRateHz=0
       source=Background
@@ -3398,7 +3416,7 @@
     surfaceMobileSamplesThisSection=0
     trackSectionActive=True
     trackSections=count=1
-      - {anchorRecordingId=null; anchorVesselId=0; bodyFixedFrames=null; boundaryDiscontinuityMeters=0; checkpoints=count=0; endUT=200; environment=Atmospheric; frames=count=0; isBoundarySeam=False; maxAltitude=NaN; minAltitude=NaN; referenceFrame=Absolute; sampleRateHz=0; source=Background; startUT=199}
+      - {anchorRecordingId=null; anchorVesselId=0; bodyFixedFrames=null; boundaryDiscontinuityMeters=0; checkpoints=count=0; endUT=200; environment=Atmospheric; frames=count=0; isBoundarySeam=False; maxAltitude=NaN; minAltitude=NaN; recordedCheckpoints=null; referenceFrame=Absolute; sampleRateHz=0; source=Background; startUT=199}
     vesselPid=4101
   onRailsStates:
     currentOrbitSegment=
@@ -3514,6 +3532,7 @@
       isBoundarySeam=False
       maxAltitude=NaN
       minAltitude=NaN
+      recordedCheckpoints=null
       referenceFrame=Absolute
       sampleRateHz=0
       source=Background
@@ -3592,7 +3611,7 @@
     surfaceMobileSamplesThisSection=0
     trackSectionActive=True
     trackSections=count=1
-      - {anchorRecordingId=null; anchorVesselId=0; bodyFixedFrames=null; boundaryDiscontinuityMeters=0; checkpoints=count=0; endUT=200; environment=Atmospheric; frames=count=0; isBoundarySeam=False; maxAltitude=NaN; minAltitude=NaN; referenceFrame=Absolute; sampleRateHz=0; source=Background; startUT=199}
+      - {anchorRecordingId=null; anchorVesselId=0; bodyFixedFrames=null; boundaryDiscontinuityMeters=0; checkpoints=count=0; endUT=200; environment=Atmospheric; frames=count=0; isBoundarySeam=False; maxAltitude=NaN; minAltitude=NaN; recordedCheckpoints=null; referenceFrame=Absolute; sampleRateHz=0; source=Background; startUT=199}
     vesselPid=4101
   onRailsStates:
     currentOrbitSegment=

@@ -1738,10 +1738,10 @@ namespace Parsek.Tests
             var tree = new RecordingTree { Id = "tree" };
             var context = (RelativeAnchorResolverContext)method.Invoke(
                 null,
-                new object[] { tree, "focus-rec", null, true });
+                new object[] { tree, "focus-rec", null, true, null });
             var recorderContext = (RelativeAnchorResolverContext)method.Invoke(
                 null,
-                new object[] { tree, "focus-rec", null, false });
+                new object[] { tree, "focus-rec", null, false, null });
 
             Assert.NotNull(context.CoastArcBodies);
             Assert.Null(recorderContext.CoastArcBodies);

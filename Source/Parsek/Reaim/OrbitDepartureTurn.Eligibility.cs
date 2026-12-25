@@ -27,6 +27,8 @@ namespace Parsek.Reaim
         /// <summary>The launch planet does not turn, or its day is longer than
         /// <see cref="LongestLaunchDay"/>: the ghost would stand at the SOI edge for days.</summary>
         internal const string ReasonLaunchDay = "launch-day";
+        /// <summary>The launch hour is the turn (<see cref="GroundLaunch"/>): the ship waits nowhere.</summary>
+        internal const string ReasonLaunchTimeTurns = "launch-time-turns";
         /// <summary>Ground or air data, a point-recorded burn or a ground-ending predicted fall at the
         /// launch planet after the ship's exit, or the ship itself back there: the early launch is waited
         /// out before the exit (<see cref="LaunchHoldUT"/>), so the planet no longer stands psiD further
@@ -56,6 +58,8 @@ namespace Parsek.Reaim
             double from = LastCoastStartUT(LaunchLegs(i), i.LaunchBody, i.RecordedSoiExitUT, out double end);
             return double.IsNaN(from) ? MaxLaunchDaySeconds : Math.Max(MaxLaunchDaySeconds, end - from);
         }
+
+        internal static bool IsLongDay(in EligibilityInputs i) => !(Math.Abs(i.LaunchDaySeconds) <= LongestLaunchDay(i));
 
         /// <summary>How far an orbit segment's end may sit from the recorded SOI exit and still carry
         /// the exit state, and the slack on "before / after the exit".</summary>
@@ -246,7 +250,7 @@ namespace Parsek.Reaim
             // A loop aimed from its burn flies as recorded when refused, so it has no aimed look with a falling
             // copy per launch to keep: with the hold on, each launch's fall plays on in the wait
             // (TryComputeFallLoopUT). A launch turned in place has no hold.
-            return i.FallsPastSpan && (!i.KeepsFirstLeg || i.LaunchOrbitOnly) ? ReasonFallPastSpan : null;
+            return i.FallsPastSpan && (!i.KeepsFirstLeg || i.LaunchOrbitOnly || i.LaunchTimeTurns) ? ReasonFallPastSpan : null;
         }
 
         private static bool AnyRecording(in EligibilityInputs i, Func<Recording, bool> test, out string id)
