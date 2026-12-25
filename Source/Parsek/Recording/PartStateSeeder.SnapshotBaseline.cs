@@ -260,6 +260,10 @@ namespace Parsek
                             && wheelDamaged)
                             baseline.wheelDamaged = true;
                         continue;
+                    case KspWheelModule.BaseModuleName:
+                        if (KspWheelModule.IsBrokenState(module.GetValue(KspWheelModule.StateField)))
+                            baseline.wheelDamaged = true;
+                        continue;
                     case "ModuleParachute":
                         if (string.IsNullOrEmpty(baseline.parachutePersistentState))
                         {

@@ -3,7 +3,7 @@ id = "FFL-52-jool-route-two-stops-five-runs"
 # =====================================================================================
 # A SUPPLY ROUTE WITH A STOP ROUND KERBIN AND ONE AT JOOL HAS SEVERAL RUNS BETWEEN THE TWO AT ONCE.
 # AUTHORED 2026-12-24. Green 2026-12-25 at 7653a99c (run 0534). Re-timed after it for a flight that goes up to a station
-# first (LOOP-STATIONS-OF-TWO-PLANETS): it lifts off when that station passes over the pad. One flight owed with these times.
+# first (LOOP-STATIONS-OF-TWO-PLANETS): it lifts off when that station passes over the pad. Flown with these times 2026-12-25 (`2026-12-25_1011`), green.
 #
 # RULES (docs/dev/route-and-loop-rules.md): a route between planets sends one ship at every transfer window, however far
 # apart its stops are. Design: docs/dev/plans/plan-ships-at-every-window.md, step 2. FFL-50 and FFL-51 are the same rule
@@ -48,7 +48,7 @@ id = "FFL-52-jool-route-two-stops-five-runs"
 tier = "operator"
 description = "A supply route from the pad with a stop at a station round Kerbin and one at a station round Jool (made-up flight, preset forged-kerbin-ground-station-jool-station), more than three transfer windows apart: a ship leaves at every window, three runs are between the two stops at once, a save and a load keep them, and each brings its 10 LiquidFuel to Jool once, under its own cycle id."
 instanceProfile = "stock-minimal"
-tags = ["FFL-52", "forged-flight", "logistics", "route", "route-delivery", "multi-stop", "inter-body", "re-aim", "ships-at-every-window", "tracking-station", "time-jump", "kerbin", "jool", "pending-flight"]
+tags = ["FFL-52", "forged-flight", "logistics", "route", "route-delivery", "multi-stop", "inter-body", "re-aim", "ships-at-every-window", "tracking-station", "time-jump", "kerbin", "jool"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/pad-runway-pair"

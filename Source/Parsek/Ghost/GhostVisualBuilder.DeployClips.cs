@@ -318,6 +318,7 @@ namespace Parsek
         {
             info.clipLengthSeconds = share * ResolveModPartClipSeconds(
                 info.clipLengthSeconds, row.speedField, 1f, module);
+            if (row.retractSpeed != 1f) info.retractClipSeconds = info.clipLengthSeconds / row.retractSpeed;
             info.startSeedSnaps = true;
         }
 

@@ -144,6 +144,9 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # modded-stations is modded-restock plus HabTech2, Planetside Exploration Technologies, Shuttle
 # Orbiter Construction Kit and Universal Storage 2, the host of the part parity lanes PP-62 to
 # PP-65 (todo STATION-PACKS).
+# modded-usi is modded-restock plus USI Exploration Pack, Freight Transport Technologies,
+# Karbonite and Kerbal Foundries, the host of the part parity lanes PP-66 to PP-69 (todo
+# USI-FOUNDRIES-PARTS).
 # modded-nertea is modded-compat plus Kerbal Atomics, Cryogenic Engines, Cryo Tanks and Far Future
 # Technologies, the host of the part parity lanes PP-53 to PP-56 (todo NERTEA-PARTS-2).
 # stock-nofixes is stock-minimal without KSPCommunityFixes and the config-only mods (only what
@@ -157,7 +160,7 @@ INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-t
                                       "modded-sites", "modded-planes", "modded-rockets",
                                       "modded-bluedog", "modded-discovery",
                                       "modded-procedural", "modded-nertea", "modded-b9aero",
-                                      "modded-stations", "stock-nofixes",
+                                      "modded-stations", "modded-usi", "stock-nofixes",
                                       "modded-minor-planets")
 
 # v1 injectedRecordings value set (design S4). Any other value is rejected;
