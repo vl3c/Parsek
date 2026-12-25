@@ -401,9 +401,10 @@ Lane LP-3 reads the first line in the game on launch 0 and after ten years.
 
 Read from the mods' configs and decompiled plugins. The engines, tanks and radiators of the first three packs use modules Parsek already covers; SpaceDust and Far Future Technologies bring their own.
 
-- Done: the install `modded-nertea` and the picture lanes PP-53 to PP-56 (stowed, deployed, effects, motion), not flown yet. The sweeps press a mod's own deploying module when its table row names the button (family `mod-deploy`, `design-part-ghost-parity.md` D.1). SpaceDust's harvester (and its fan), scanner and telescope are recorded and replayed.
+- Done: the install `modded-nertea` and the picture lanes PP-53 to PP-56 (stowed, deployed, effects, motion). The sweeps press a mod's own deploying module when its table row names the button (family `mod-deploy`, `design-part-ghost-parity.md` D.1). SpaceDust's harvester (and its fan), scanner and telescope are recorded and replayed.
 - Done: Far Future Technologies' six pulsed engines (flash, plume, moving nozzle and lasers run the mod's own pulses from the recorded throttle), the bell and throttle glow of its `ModuleColorAnimator`, the lamps of its antimatter tanks, reactors and fusion engines. Contract and known gaps: `mod-compatibility-notes.md`, "Far Future Technologies".
-- Left: fly the four lanes, look at every picture that warns or fails, fix it or write it down.
+- PP-54 flown 2026-12-25 (run 2026-12-25_0159): 53 pictures pass, 3 warn, none fail, and all three warned parts look the same as their replays. Four of the five `NerteaParts` cells were red on the test's own reading of the mods (a black flare counted as lit, a fan sampled once a whole turn, a tank with no lamps, a bell and a clip that do nothing in the mod either); the cells are corrected, the replays needed no change.
+- Left: fly PP-54 again and PP-53, PP-55, PP-56, look at every picture that warns or fails, fix it or write it down.
 
 ---
 

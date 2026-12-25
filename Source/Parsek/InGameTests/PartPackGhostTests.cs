@@ -49,9 +49,12 @@ namespace Parsek.InGameTests
 
         /// <summary>The poses of all the ghost's transforms, by object.</summary>
         internal static Dictionary<Transform, (Vector3, Quaternion, Vector3)> Poses(GhostPlaybackState state)
+            => Poses(state.ghost);
+
+        internal static Dictionary<Transform, (Vector3, Quaternion, Vector3)> Poses(GameObject root)
         {
             var poses = new Dictionary<Transform, (Vector3, Quaternion, Vector3)>();
-            foreach (Transform t in state.ghost.GetComponentsInChildren<Transform>(true))
+            foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
                 poses[t] = (t.localPosition, t.localRotation, t.localScale);
             return poses;
         }

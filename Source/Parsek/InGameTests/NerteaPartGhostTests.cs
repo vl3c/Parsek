@@ -31,17 +31,18 @@ namespace Parsek.InGameTests
                         return;
                     }
                     for (int p = 0; p < pulses.Count && problem == null; p++)
-                        problem = CheckPulses(state.waterfallPlumes, pulses[p]);
+                        problem = CheckPulses(prefab, state.waterfallPlumes, pulses[p]);
                 });
                 return problem;
             }, Category);
 
-        private static string CheckPulses(GhostWaterfallPlumes plumes, GhostPulseEngine pulse)
+        private static string CheckPulses(Part prefab, GhostWaterfallPlumes plumes, GhostPulseEngine pulse)
         {
             string id = "'" + pulse.plan.engineId + "'";
             if (pulse.engine == null) return id + " has no engine to follow";
             if (pulse.plan.lightTransformName.Length > 0 && pulse.light == null) return id + " has no flash";
-            if (pulse.plan.animationName.Length > 0 && pulse.clip == null) return id + " has no clip";
+            // The laser engine's clip holds one pose from start to end: the real part does not move either.
+            if (pulse.clip == null && ClipMoves(prefab, pulse.plan.animationName)) return id + " has no clip";
             if (!pulse.effects.Any(e => e.controllers.Count > 0)) return id + " feeds no plume";
             foreach (GhostPulseEffect effect in pulse.effects)
                 if (effect.plan.animatorIds != null && effect.colors.Count != effect.plan.animatorIds.Length)
@@ -61,7 +62,7 @@ namespace Parsek.InGameTests
             }
             pulse.engine.currentPower = 0f;
             for (int i = 0; i < 100; i++) Frame(plumes, pulse);
-            bool lit = plumes.sets.Exists(s => s.anyVisible);
+            bool lit = plumes.sets.Exists(s => s.instances.Exists(i => i.visible && !IsBlack(i)));
             ParsekLog.Info("TestRunner", string.Format(System.Globalization.CultureInfo.InvariantCulture,
                 "NerteaParts pulse {0}: flash={1:F2} glow={2:F2} clip={3:F2} plume={4} litAfter={5}",
                 id, flash, glow, clip, plume, lit));
@@ -69,8 +70,43 @@ namespace Parsek.InGameTests
             if (pulse.emissive != null && glow <= 0f) return id + " never glows";
             if (pulse.clip != null && clip < 0.5) return id + " does not play its clip";
             if (!plume) return id + " draws no plume";
-            if (lit || (pulse.light != null && pulse.light.enabled)) return id + " stays lit after the shutdown";
+            if (lit || (pulse.light != null && pulse.light.enabled)
+                || (pulse.emissive != null && pulse.emissive.writtenLevel > 0f)) return id + " stays lit after the shutdown";
             return null;
+        }
+
+        /// <summary>A flare the mod dims by its colour stays on the screen in the live game too: black in
+        /// an additive shader, it draws nothing.</summary>
+        private static bool IsBlack(WaterfallPlumeInstance instance)
+            => System.Array.Exists(instance.others, d =>
+                d.plan.target == WaterfallDriveTarget.Color && d.written && d.last == Vector4.zero);
+
+        /// <summary>Whether a clip of the part's model changes any pose.</summary>
+        private static bool ClipMoves(Part prefab, string clipName)
+        {
+            Transform model = prefab.transform.Find("model");
+            if (string.IsNullOrEmpty(clipName) || model == null) return false;
+            GameObject copy = Object.Instantiate(model.gameObject);
+            try
+            {
+                foreach (Animation animation in copy.GetComponentsInChildren<Animation>(true))
+                {
+                    AnimationClip clip = animation.GetClip(clipName);
+                    if (clip == null) continue;
+                    clip.SampleAnimation(animation.gameObject, 0f);
+                    Dictionary<Transform, (Vector3, Quaternion, Vector3)> start = Poses(copy);
+                    for (int s = 1; s <= 20; s++)
+                    {
+                        clip.SampleAnimation(animation.gameObject, clip.length * s / 20f);
+                        if (MovedSince(start) > 0) return true;
+                    }
+                }
+                return false;
+            }
+            finally
+            {
+                Object.Destroy(copy);
+            }
         }
 
         private static bool Frame(GhostWaterfallPlumes plumes, GhostPulseEngine pulse)
@@ -101,7 +137,9 @@ namespace Parsek.InGameTests
                         glows = heat.nozzleGlows?.FindAll(g => g.rampsToLevel);
                     if (glows == null || glows.Count == 0)
                     {
-                        problem = "no bell on the ghost";
+                        // The animator skips an object whose shader lacks its colour, as the
+                        // microfission engine's bell: the real one stays cold too.
+                        if (HasAnimatedBell(prefab)) problem = "no bell on the ghost";
                         return;
                     }
                     GhostPlaybackLogic.BindNozzleGlows(state, rec);
@@ -122,13 +160,29 @@ namespace Parsek.InGameTests
                 return problem;
             }, Category);
 
+        /// <summary>Whether a colour animator the throttle drives finds a material on the real part.</summary>
+        private static bool HasAnimatedBell(Part prefab)
+        {
+            ConfigNode[] modules = prefab.partInfo.partConfig.GetNodes("MODULE");
+            var driven = new HashSet<string>(modules.Where(m => m.GetValue("name") == nameof(FXModuleThrottleEffects))
+                .SelectMany(m => (m.GetValue("fxModuleNames") ?? "").Split(',')).Select(n => n.Trim()));
+            return modules.Any(m => m.GetValue("name") == GhostVisualBuilder.ColorAnimatorModule
+                && driven.Contains(m.GetValue("moduleID") ?? "")
+                && (m.GetValue("includedTransformList") ?? "").Split(',').Any(n => n.Length > 0
+                    && prefab.FindModelTransforms(n).Any(t => t.GetComponent<Renderer>()?.sharedMaterial != null
+                        && t.GetComponent<Renderer>().sharedMaterial.HasProperty(m.GetValue("shaderProperty")))));
+        }
+
         [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
             Description = "A full antimatter tank has another lamp lit than an empty one")]
         public void EveryAntimatterTankShowsItsLamps()
             => OnEveryPart("tanks", new[] { GhostVisualBuilder.AntimatterTankModule }, prefab =>
             {
-                string fuel = prefab.partInfo.partConfig.GetNodes("MODULE")
-                    .First(m => m.GetValue("name") == GhostVisualBuilder.AntimatterTankModule).GetValue("FuelName");
+                ConfigNode tank = prefab.partInfo.partConfig.GetNodes("MODULE")
+                    .First(m => m.GetValue("name") == GhostVisualBuilder.AntimatterTankModule);
+                // The ring tank has no lamps.
+                if (string.IsNullOrEmpty(tank.GetValue("OnLightAnimatorName"))) return null;
+                string fuel = tank.GetValue("FuelName");
                 List<Color> empty = Colours(prefab, fuel, "0"), full = Colours(prefab, fuel, "10");
                 int changed = 0;
                 for (int i = 0; i < empty.Count && i < full.Count; i++)
@@ -207,7 +261,8 @@ namespace Parsek.InGameTests
                     Play(rec, state, t0 + 99.0);
                     Dictionary<Transform, (Vector3, Quaternion, Vector3)> before = Poses(state);
                     int moved = 0;
-                    for (double after = 101.0; moved == 0 && after < 130.0; after += 1.0)
+                    // Not a whole number of turns of any fan: a step of 1 s finds one of 0.5 s where it started.
+                    for (double after = 101.0; moved == 0 && after < 130.0; after += 0.13)
                     {
                         Play(rec, state, t0 + after);
                         moved = MovedSince(before);
