@@ -886,7 +886,8 @@ namespace Parsek
         /// non-converter one (ModuleResourceScanner, ModuleGPS, ModuleOrbitalSurveyor) reports
         /// active as soon as the deploy enables it; <c>alwaysActive</c> does the same. Driven by
         /// the DeployableExtended / Retracted events and the snapshot's isDeployed instead of the
-        /// converter edges (the M4435 orbital scanner's 'miniscanner' / ReStock 'Spin').
+        /// converter edges (the M4435 orbital scanner's 'miniscanner' / ReStock 'Spin'), and only
+        /// from the end of the deploy motion on, as stock waits for its deploy clip to stop.
         /// </summary>
         public bool followsDeploy;
         /// <summary>True while the part's converter is running and the loop should advance.</summary>

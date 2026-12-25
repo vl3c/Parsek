@@ -43,9 +43,9 @@ tier = "operator"
 # (7) Recording count pinned at 0. (8) Tier: operator, like every parity lane of a mod
 # install. (9) flight_efficiency.py check owed after the first green flight.
 #
-# AUTHORED 2026-12-24. Flown once, 2026-12-25: the sweep was good (61 of 64 pass), two UsiParts
-# cells failed through their own set-up and are fixed.
-description = "AUTHORED 2026-12-24 (todo USI-FOUNDRIES-PARTS): part ghost parity of USI Exploration Pack, Freight Transport Technologies, Karbonite and Kerbal Foundries on modded-usi: every transforming part deployed, open or lit beside its Parsek ghosts in LKO, over two resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+# LIVE-PROVEN 2026-12-25 (run 2026-12-25_0549, PASS, 220 s): 64 cases in one run step (133 s), 61
+# pass; UsiParts 4 of 4. (9) done: one step covers the sweep, the second answers at once.
+description = "LIVE-PROVEN 2026-12-25 (todo USI-FOUNDRIES-PARTS): part ghost parity of USI Exploration Pack, Freight Transport Technologies, Karbonite and Kerbal Foundries on modded-usi: every transforming part deployed, open or lit beside its Parsek ghosts in LKO, over two resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
 instanceProfile = "modded-usi"
 tags = ["part-parity", "ghost-visual", "modded-usi", "PP-67"]
 
@@ -96,8 +96,7 @@ required = [
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp67 elapsed=[0-9.]+s label=pp67 done=(true|false) ",
   # Proof that the step planned a run of this kind.
   "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] state cases: states=all contexts=none install=[1-9][0-9]* \\(",
-  # INTERIM: `total=` literal, the split regexed until the first flight; no cell may fail.
-  "BATCH_COMPLETE v1 total=4 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=UsiParts scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=4 passed=4 failed=0 skipped=0 category=UsiParts scene=FLIGHT",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

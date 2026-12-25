@@ -448,6 +448,8 @@ namespace Parsek
             {
                 ConverterLoopGhostInfo loop = synth.converterLoops[i];
                 if (loop == null || !loop.active) continue;
+                // The part is still folding out, and that clip owns the pieces.
+                if (loop.followsDeploy && currentUT < loop.activeSinceUT) continue;
                 if (loop.transforms == null || loop.transforms.Count == 0) continue;
 
                 float phase = ComputeConverterLoopPhase(
@@ -518,7 +520,7 @@ namespace Parsek
         /// <summary>
         /// Starts or stops the deploy-driven loops of one part
         /// (<see cref="ConverterLoopGhostInfo.followsDeploy"/>): called by the DeployableExtended /
-        /// Retracted events with the recorded event UT and by the snapshot baseline's
+        /// Retracted events with the UT the deploy motion ends and by the snapshot baseline's
         /// ModuleAnimationGroup isDeployed. The converter edges never touch these loops, and these
         /// calls never touch a converter-driven one.
         /// </summary>
