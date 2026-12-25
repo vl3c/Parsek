@@ -121,7 +121,7 @@ namespace Parsek.Tests
         {
             string engine = Source("EngineFxBuilder.cs");
             Assert.Contains("fxInstance.transform.localScale = GhostVisualBuilder.NestedModelFxScale(", engine);
-            Assert.Contains("single || srcFxTransform == firstMount, Vector3.one);", engine);
+            Assert.Contains("single || srcFxTransform == firstMount, fxCurves.localScale);", engine);
             // Stock nests under every mount, so the first is taken before the variant filter.
             int firstMount = engine.IndexOf("Transform firstMount =", StringComparison.Ordinal);
             Assert.True(firstMount >= 0

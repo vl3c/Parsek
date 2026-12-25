@@ -177,7 +177,8 @@ namespace Parsek.Reaim
                         surface.Sections = flown;
                 }
                 if (set.Use == LaterPieceUse.Landing)
-                    OrbitArrivalTurn.ReadRelativeOverTheGround(ref surface, piece.TrackSections, piece.Points);
+                    OrbitArrivalTurn.ReadRelativeOverTheGround(ref surface, piece.TrackSections, piece.Points,
+                        plan.IsBesideTheArrivalStation);
             }
             catch (Exception ex)
             {
