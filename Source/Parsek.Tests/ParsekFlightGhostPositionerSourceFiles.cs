@@ -39,6 +39,7 @@ namespace Parsek.Tests
             "ParsekFlightGhostPositioner.RecordedRelative.cs",
             "ParsekFlightGhostPositioner.RelativeAnchor.cs",
             "ParsekFlightGhostPositioner.StationApproach.cs",
+            "ParsekFlightGhostPositioner.StationLeave.cs",
             "ParsekFlightGhostPositioner.TailLift.cs",
             "ParsekFlightGhostPositioner.Trace.cs",
             "ParsekFlightGhostPositioner.WorldPosition.cs",
