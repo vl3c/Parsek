@@ -33,7 +33,8 @@ tier = "operator"
 # (7) Recording count pinned at 0. (8) Tier: operator, like every parity lane of a mod
 # install. (9) flight_efficiency.py check owed after the first green flight.
 #
-# LIVE-PROVEN 2026-12-25 (run 2026-12-25_0544, PASS, 248 s): 35 cases in one run step (162 s), 32
+# LIVE-PROVEN 2026-12-25 (run 2026-12-25_0544, PASS, 248 s; again with the scanner fix, run
+# 2026-12-25_1320, PASS, 245 s, 33 pass, 2 warn): 35 cases in one run step (162 s), 32
 # pass, 3 warn.
 description = "LIVE-PROVEN 2026-12-25 (todo USI-FOUNDRIES-PARTS): part ghost parity of USI Exploration Pack, Freight Transport Technologies, Karbonite and Kerbal Foundries on modded-usi: every transforming part photographed through its motion beside its Parsek ghost in LKO, over two resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
 instanceProfile = "modded-usi"
