@@ -25,7 +25,7 @@ namespace Parsek
             LowOrbitMeeting low = ReadGroundBetweenStations(request, out PhaseConstraint station, out string refusal);
             if (low == null)
                 return refusal;
-            return TimeByTurnedGrid(request, launch, station, low, null, default, " from station to station by the ground",
+            return TimeByTurnedGrid(request, launch, station, low, null, default, FurtherStations.None, " from station to station by the ground",
                 fromAnchor || request.Settings.KeepsLaunchChain) ? null : LaunchRefusals.NoSchedule;
         }
 

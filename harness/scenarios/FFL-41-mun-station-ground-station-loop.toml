@@ -2,7 +2,7 @@ schema = 1
 id = "FFL-41-mun-station-ground-station-loop"
 # =====================================================================================
 # A LOOPED FLIGHT LEAVES STATION A ROUND THE MUN, LANDS, CLIMBS AND DOCKS WITH THE REAL STATION B, TWO LAUNCHES RUNNING.
-# AUTHORED 2026-12-24. 2026-12-25_0028: red on three `line-blink`; 2026-12-25_0107: no blink, red on one wrong pattern. Flown dry by `ReplayLaneSpecTests`.
+# AUTHORED 2026-12-24. 2026-12-25_0028: red on three `line-blink`; 2026-12-25_0107: green (one pattern corrected and judged against its stored log). Flown dry by `ReplayLaneSpecTests`.
 #
 # RULES (docs/dev/route-and-loop-rules.md sections 3 and 5; todo STATION-GROUND-STATION): each launch leaves Station A when
 # that passes over the recorded ground, so all of the flight up to the climb is flown over it and the landing is on its
@@ -53,7 +53,7 @@ id = "FFL-41-mun-station-ground-station-loop"
 tier = "operator"
 description = "A made-up flight (preset forged-mun-station-ground-station-one-lap) from a station round the Mun down to the ground and up to another station, looped: on two launches running it lands on its place, waits a part of a lap in its low orbit after the climb, and docks at the live second station while the player watches from it (todo STATION-GROUND-STATION)."
 instanceProfile = "stock-minimal"
-tags = ["FFL-41", "forged-flight", "player-loop", "loop-playback", "two-stations", "landing", "low-orbit", "station", "docking", "far-watch", "mun", "map-render", "pending-flight"]
+tags = ["FFL-41", "forged-flight", "player-loop", "loop-playback", "two-stations", "landing", "low-orbit", "station", "docking", "far-watch", "mun", "map-render", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/pad-runway-pair"

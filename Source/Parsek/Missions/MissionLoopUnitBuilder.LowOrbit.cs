@@ -35,7 +35,7 @@ namespace Parsek
                 LowOrbitLaunch low = ReadLowOrbitLaunch(request, out PhaseConstraint station, out refusal, out reason);
                 if (low != null)
                 {
-                    if (TimeByTurnedGrid(request, launch, station, low, null, default, " by a longer low orbit", keepsChain))
+                    if (TimeByTurnedGrid(request, launch, station, low, null, default, FurtherStations.None, " by a longer low orbit", keepsChain))
                         return null;
                     refusal = LaunchRefusals.NoSchedule;
                     reason = "the schedule did not build";

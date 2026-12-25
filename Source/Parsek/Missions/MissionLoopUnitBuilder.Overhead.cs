@@ -129,8 +129,9 @@ namespace Parsek
                     request.Bodies as IStationGeometrySource, out PhaseConstraint station, out refusal, out reason);
                 if (overhead != null)
                 {
-                    StationLegOn legOn = ReadGroundLegOn(request, out StationLockResult nextLock, out string legWords);
-                    if (TimeByTurnedGrid(request, launch, station, overhead, legOn, nextLock, legWords, true))
+                    StationLegOn legOn = ReadGroundLegOn(
+                        request, out StationLockResult nextLock, out FurtherStations further, out string legWords);
+                    if (TimeByTurnedGrid(request, launch, station, overhead, legOn, nextLock, further, legWords, true))
                         return null;
                     refusal = LaunchRefusals.NoSchedule;
                     reason = "the schedule did not build";
@@ -148,7 +149,7 @@ namespace Parsek
         // an earlier clock starts its chain at the first launch. False when the schedule does not build.
         private static bool TimeByTurnedGrid(
             in LaunchPlanRequest request, LaunchPlan launch, in PhaseConstraint station, ITurnedLaunchGrid grid,
-            StationLegOn legOn, in StationLockResult nextLock, string words, bool keepsChain)
+            StationLegOn legOn, in StationLockResult nextLock, FurtherStations further, string words, bool keepsChain)
         {
             Mission mission = request.Mission;
             double cadence = request.CadenceSeconds, span = request.Span;
@@ -160,13 +161,14 @@ namespace Parsek
             if (!StationLadder.TryBuildOverheadSchedule(
                     station, grid, request.Extraction.UT0, request.ReferenceUT, out MissionRelaunchSchedule sched, cadence,
                     pins, fromAnchor || !keepsChain ? default : mission.RouteLadderBase, mission.Id, buildUT, next: legOn,
-                    loopChain: fromAnchor, spanSeconds: span))
+                    loopChain: fromAnchor, spanSeconds: span, further: further.Legs))
                 return false;
             if (request.Settings.AnnouncesLaunches && !fromAnchor && !double.IsNaN(buildUT))
                 StationLaunchCommitment.Publish(mission.Id, cadence, sched.ResolvedStationLaunches);
             launch.PhaseLocked = true;
             launch.RelaunchSchedule = sched;
             launch.LaterDockLock = legOn != null ? nextLock : default;
+            launch.FurtherDockLocks = further.Readings;
             launch.PhaseAnchorUT = sched.IsPendingNoLaunch ? sched.NoLaunchScannedUntilUT : sched.FirstLaunchUT;
             launch.CadenceSeconds = double.IsNaN(sched.MinIntervalSeconds)
                 ? Math.Max(span, cadence)
